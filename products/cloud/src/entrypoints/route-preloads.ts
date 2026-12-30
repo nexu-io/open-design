@@ -271,6 +271,9 @@ export function routePreloadKeyForPath(
     return null;
   }
   if (findMediaStudio(page)) {
+    // The Cinema landing renders LazyCinemaStudioPage, which has no manifest bucket; only its
+    // scene/editor routes preload the shared CreativeWorkspace chunks.
+    if (page === 'cinema' && !effectiveQuery.get('scene') && !effectiveQuery.get('model')) return null;
     return 'create';
   }
   return null;

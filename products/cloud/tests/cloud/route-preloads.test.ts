@@ -85,6 +85,14 @@ test('routePreloadKeyForPath covers canonical and alias Explore, Design, and Gam
   assert.equal(routePreloadKeyForPath('/sound'), 'create');
   assert.equal(routePreloadKeyForPath('/audio/tts'), 'create');
 
+  // Cinema landing renders LazyCinemaStudioPage (no manifest bucket); scene/editor routes use Create.
+  assert.equal(routePreloadKeyForPath('/cinema'), null);
+  assert.equal(routePreloadKeyForPath('/cinema/'), null);
+  assert.equal(routePreloadKeyForPath('/studios/cinema'), null);
+  assert.equal(routePreloadKeyForPath('/cinema/text-to-video'), 'create');
+  assert.equal(routePreloadKeyForPath('/cinema/image-to-video'), 'create');
+  assert.equal(routePreloadKeyForPath('/cinema', new URLSearchParams('model=v1')), 'create');
+
   // Unrelated routes
   assert.equal(routePreloadKeyForPath('/settings/account'), null);
   assert.equal(routePreloadKeyForPath('/editor'), null);

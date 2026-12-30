@@ -87,3 +87,40 @@ it('pauses background task polling while the document is hidden and resumes when
     vi.useRealTimers();
   }
 });
+
+it('does not start a second refresh when the document becomes visible mid-poll', async () => {
+  vi.useFakeTimers();
+  const originalVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+  let visibility: DocumentVisibilityState = 'visible';
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+  const request = Promise.withResolvers<unknown>();
+  try {
+    getChat.mockReset();
+    getChat.mockReturnValue(request.promise);
+    list.mockResolvedValue({
+      conversations: [{ id: 'bg-1', title: 'Background run', state: 'running', updatedAt: 10 }],
+      externalTasks: [],
+    });
+    mountHost(<AgentTasksProvider activeChatId={null}><div /></AgentTasksProvider>);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(getChat).toHaveBeenCalledTimes(1);
+
+    visibility = 'hidden';
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      visibility = 'visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+      await Promise.resolve();
+    });
+    expect(getChat).toHaveBeenCalledTimes(1);
+
+    request.resolve({ conversation: { id: 'bg-1', state: 'running', updatedAt: 20 } });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  } finally {
+    cleanupMounted();
+    if (originalVisibility) Object.defineProperty(document, 'visibilityState', originalVisibility);
+    else delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
+    vi.useRealTimers();
+  }
+});

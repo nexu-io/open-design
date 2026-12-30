@@ -4,6 +4,7 @@ import { readWorkspacePage } from '../motion/workspacePageRouting';
 import { isPricingRedirectPath } from '../../../shared/spa-routes';
 import { lazyWithChunkReload } from '../utils/chunkReload';
 import { isCloudFeatureEnabled } from '../utils/cloudFeatures';
+import { getCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { cachedPageImport, loadExplorePage, loadSuperAgentPage } from './pageImports';
 import { resolveActiveWorkspaceRoute } from './routeRegistry';
 
@@ -232,7 +233,12 @@ export function preloadStudioRoute(target: string): void {
   if (target === 'html-community') { preloadWorkspacePage('htmlCommunity'); return; }
   if (target === 'profile') { preloadWorkspacePage('profile'); return; }
   if (target === 'design') {
-    if (!isCloudFeatureEnabled('opendesignCloud')) preloadWorkspacePage('design');
+    // Mirrors RouteViewport: Design Studio only mounts inside Super Agent when cloud diskless mode
+    // is active alongside the designStudio and opendesignCloud features.
+    const designInsideCloudAgent = getCachedCloudDisklessMode()
+      && isCloudFeatureEnabled('designStudio')
+      && isCloudFeatureEnabled('opendesignCloud');
+    if (!designInsideCloudAgent) preloadWorkspacePage('design');
     preloadWorkspacePage('agent');
     return;
   }

@@ -67,6 +67,7 @@ export function useBackgroundTasksPolling(
     if (!enabled || !hasBackgroundTask) return;
     let cancelled = false;
     let timer: number | undefined;
+    let inFlight = false;
 
     const clearTimer = () => {
       if (timer !== undefined) {
@@ -82,8 +83,10 @@ export function useBackgroundTasksPolling(
     };
 
     async function refreshBackgroundTasks() {
-      timer = undefined;
+      if (inFlight) return;
       if (cancelled || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+      inFlight = true;
+      timer = undefined;
       try {
         const outcomes = await Promise.allSettled(
           getBackgroundTaskIds().map(id => getSuperAgentChat(id, { fresh: true })),
@@ -110,6 +113,7 @@ export function useBackgroundTasksPolling(
           });
         }
       } finally {
+        inFlight = false;
         if (!cancelled && (ownerKey === 'local' || superAgentCacheOwner() === ownerKey)) {
           scheduleNext();
         }
@@ -119,7 +123,7 @@ export function useBackgroundTasksPolling(
     const onVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
         clearTimer();
-      } else if (!cancelled && timer === undefined) {
+      } else if (!cancelled && timer === undefined && !inFlight) {
         void refreshBackgroundTasks();
       }
     };

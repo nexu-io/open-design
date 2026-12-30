@@ -261,44 +261,47 @@
 }
 .guide .remix:hover { background: var(--guide-action-hover); }
 /* Shorter panels need wider cards to keep wrapped captions and prompt text legible. */
-@container asset-gallery (width > 625px) {
-  .guide {
-    --guide-vh: max(320px, calc(100dvh - 240px));
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    padding-block: clamp(var(--motion-space-4), calc(var(--guide-vh) * 0.07 - var(--motion-space-28)), var(--motion-space-40));
+/* Viewport height stands in for the panel height now that the container only tracks inline size. */
+@media (min-height: 665px) {
+  @container asset-gallery (width > 625px) {
+    .guide {
+      --guide-vh: max(320px, calc(100dvh - 240px));
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding-block: clamp(var(--motion-space-4), calc(var(--guide-vh) * 0.07 - var(--motion-space-28)), var(--motion-space-40));
+    }
+    .guide h2, .subtitle, .guide .remix { flex: none; }
+    .guide h2 { font-size: clamp(var(--motion-text-section), min(3.35cqw, calc(var(--guide-vh) * 0.054)), calc(var(--motion-text-display) * 1.25)); }
+    .subtitle { margin-bottom: clamp(var(--motion-space-16), calc(var(--guide-vh) * 0.07 - var(--motion-space-18)), var(--motion-space-44)); }
+    .steps { min-height: 0; grid-template-rows: auto minmax(0, 1fr); row-gap: 0; }
+    .card {
+      grid-row: span 2;
+      display: grid;
+      grid-template-rows: subgrid;
+      padding: clamp(var(--motion-space-6), min(1.2cqw, calc(var(--guide-vh) * 0.02)), var(--motion-space-16));
+    }
+    .visual {
+      width: 100%;
+      min-height: 0;
+      max-height: 100%;
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .references { width: min(100%, calc(var(--guide-vh) * 0.42 * 465 / 382)); }
+    .player { width: min(90%, calc(var(--guide-vh) * 0.52)); }
+    .demo { gap: clamp(var(--motion-space-8), calc(var(--guide-vh) * 0.04 - var(--motion-space-8)), var(--motion-space-32)); }
+    .prompt {
+      padding: clamp(var(--motion-space-8), min(1.35cqw, calc(var(--guide-vh) * 0.02)), var(--motion-space-18));
+      font-size: clamp(var(--motion-text-sm), min(1.3cqw, calc(var(--guide-vh) * 0.022)), var(--motion-text-body));
+    }
+    .settings > span { min-height: clamp(34px, min(5.4cqw, calc(var(--guide-vh) * 0.08)), 64px); }
+    .caption { padding-block: clamp(var(--motion-space-4), calc(var(--guide-vh) * 0.028 - var(--motion-space-8)), var(--motion-space-16)) clamp(var(--motion-space-4), calc(var(--guide-vh) * 0.012), var(--motion-space-10)); }
+    .caption h3 { font-size: clamp(var(--motion-text-body), min(1.78cqw, calc(var(--guide-vh) * 0.03)), var(--motion-text-title)); }
+    .caption p { font-size: clamp(var(--motion-text-xs), min(1.3cqw, calc(var(--guide-vh) * 0.023)), var(--motion-text-body)); }
+    .guide .remix { margin-top: clamp(var(--motion-space-8), calc(var(--guide-vh) * 0.07 - var(--motion-space-24)), var(--motion-space-32)); }
   }
-  .guide h2, .subtitle, .guide .remix { flex: none; }
-  .guide h2 { font-size: clamp(var(--motion-text-section), min(3.35cqw, calc(var(--guide-vh) * 0.054)), calc(var(--motion-text-display) * 1.25)); }
-  .subtitle { margin-bottom: clamp(var(--motion-space-16), calc(var(--guide-vh) * 0.07 - var(--motion-space-18)), var(--motion-space-44)); }
-  .steps { min-height: 0; grid-template-rows: auto minmax(0, 1fr); row-gap: 0; }
-  .card {
-    grid-row: span 2;
-    display: grid;
-    grid-template-rows: subgrid;
-    padding: clamp(var(--motion-space-6), min(1.2cqw, calc(var(--guide-vh) * 0.02)), var(--motion-space-16));
-  }
-  .visual {
-    width: 100%;
-    min-height: 0;
-    max-height: 100%;
-    grid-template-rows: minmax(0, 1fr);
-  }
-  .references { width: min(100%, calc(var(--guide-vh) * 0.42 * 465 / 382)); }
-  .player { width: min(90%, calc(var(--guide-vh) * 0.52)); }
-  .demo { gap: clamp(var(--motion-space-8), calc(var(--guide-vh) * 0.04 - var(--motion-space-8)), var(--motion-space-32)); }
-  .prompt {
-    padding: clamp(var(--motion-space-8), min(1.35cqw, calc(var(--guide-vh) * 0.02)), var(--motion-space-18));
-    font-size: clamp(var(--motion-text-sm), min(1.3cqw, calc(var(--guide-vh) * 0.022)), var(--motion-text-body));
-  }
-  .settings > span { min-height: clamp(34px, min(5.4cqw, calc(var(--guide-vh) * 0.08)), 64px); }
-  .caption { padding-block: clamp(var(--motion-space-4), calc(var(--guide-vh) * 0.028 - var(--motion-space-8)), var(--motion-space-16)) clamp(var(--motion-space-4), calc(var(--guide-vh) * 0.012), var(--motion-space-10)); }
-  .caption h3 { font-size: clamp(var(--motion-text-body), min(1.78cqw, calc(var(--guide-vh) * 0.03)), var(--motion-text-title)); }
-  .caption p { font-size: clamp(var(--motion-text-xs), min(1.3cqw, calc(var(--guide-vh) * 0.023)), var(--motion-text-body)); }
-  .guide .remix { margin-top: clamp(var(--motion-space-8), calc(var(--guide-vh) * 0.07 - var(--motion-space-24)), var(--motion-space-32)); }
 }
-@media (max-height: 740px) {
+@media (min-height: 665px) and (max-height: 740px) {
   @container asset-gallery (width > 625px) {
     :global(.om-assets-heading):has(+ .guide) { margin-bottom: 0; }
     .subtitle { margin-top: var(--motion-space-2); font-size: var(--motion-text-md); }
@@ -320,4 +323,21 @@
   .references { width: min(100%, calc(var(--visual-height-limit) * 465 / 382)); }
   .player { width: min(90%, calc(var(--visual-height-limit) * 1.6)); aspect-ratio: 16 / 9; }
   .caption { padding: var(--motion-space-6) var(--motion-space-6) var(--motion-space-12); }
+}
+/* Restore the single-column fallback for short panels that are still wide. */
+@media (max-height: 664.99px) {
+  @container asset-gallery (width > 625px) {
+    .guide { flex: none; }
+    .steps {
+      --visual-height-limit: 192px;
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 540px;
+      gap: var(--motion-space-20);
+    }
+    .card { padding: var(--motion-space-12); }
+    .visual { aspect-ratio: 1.8; max-height: var(--visual-height-limit); }
+    .references { width: min(100%, calc(var(--visual-height-limit) * 465 / 382)); }
+    .player { width: min(90%, calc(var(--visual-height-limit) * 1.6)); aspect-ratio: 16 / 9; }
+    .caption { padding: var(--motion-space-6) var(--motion-space-6) var(--motion-space-12); }
+  }
 }
