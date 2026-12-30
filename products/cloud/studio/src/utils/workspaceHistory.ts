@@ -190,9 +190,8 @@ export function navigateWorkspaceHistory(
   if (activeBridge) {
     const existing = (activeBridge.getLocationState() as WorkspaceLocationState | null | undefined) ?? {};
     const shouldReplace = replace || (url.href === currentHref && !hasNewProjectVisit);
-    const nextState = sources
-      ? { ...existing, ...sourceState }
-      : (shouldReplace ? existing : { ...existing, newProjectVisit: null });
+    const baseState = shouldReplace ? existing : { ...existing, newProjectVisit: null };
+    const nextState = sources ? { ...baseState, ...sourceState } : baseState;
     const stateChanged = Boolean(
       sources && (
         existing[sourceKey] !== sources.page || existing[settingsSourceKey] !== sources.settings
@@ -221,10 +220,11 @@ export function navigateWorkspaceHistory(
   initializeWorkspaceHistory();
   const index = workspaceHistoryIndex()!;
   const session = workspaceHistorySession()!;
-  const visit = typeof sourceState.newProjectVisit === 'number' && Number.isSafeInteger(sourceState.newProjectVisit)
-    ? sourceState.newProjectVisit
-    : (sources?.newProjectVisit === null ? null : workspaceNewProjectVisit());
-  if ((url.href === currentHref && !hasNewProjectVisit) || replace) {
+  const isReplace = (url.href === currentHref && !hasNewProjectVisit) || replace;
+  const visit = sources?.newProjectVisit !== undefined
+    ? (typeof sources.newProjectVisit === 'number' && Number.isSafeInteger(sources.newProjectVisit) ? sources.newProjectVisit : null)
+    : (isReplace ? workspaceNewProjectVisit() : null);
+  if (isReplace) {
     if (url.href !== currentHref || Object.entries(sourceState).some(([key, value]) => history.state?.[key] !== value)) {
       history.replaceState({ ...history.state, ...sourceState }, '', url);
     }

@@ -3436,6 +3436,22 @@ it('keeps desktop New Project drafts recoverable after Back -> Explore -> Home w
     expect(location.pathname + location.search).toBe('/agent');
     expect(editor().textContent).toBe('');
     expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+
+    // 5. Pushes passing `sources` without `newProjectVisit` must not leak the visit into history.
+    await emitNewProject();
+    await typeInComposer(editor(), 'Sources-push orphaned draft');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'fifth upload');
+    const sourcesDraft = editor().textContent!;
+    await traverse(-1);
+    await act(async () => {
+      await navigateWorkspaceHistory('/explore', false, { page: null, settings: null });
+    });
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered after sources push');
+    expect(editor().textContent).toBe(sourcesDraft);
   } finally {
     delete window.__OPENMOTION_HOST__;
   }
