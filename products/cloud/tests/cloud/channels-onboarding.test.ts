@@ -1232,3 +1232,178 @@ test('Service preserves ownerClaimCode on update/toggle, expires stale owner cod
   await regStore.releaseLock('reg-lock-1', token1);
   assert.ok(await regStore.acquireLock('reg-lock-1', 5000), 'Matching token releases lock');
 });
+
+test('Open Feishu channels keep owner redemption private, single-use and independent of access', async () => {
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const turns: string[] = [];
+  const router = createChannelRouter({
+    store, coordinator, runner: makeStubRunner((text) => turns.push(text)), publicOrigin: 'https://studio.example.test',
+    fetchImpl: async () => Response.json({ code: 0, tenant_access_token: 'mock', data: { message_id: 'om_sent' } }),
+  });
+  const owner = { workspaceId: 'ws', ownerId: 'creator' };
+  const service = createChannelService({ store, coordinator, router, publicOrigin: 'https://studio.example.test' });
+  const created = await service.create(owner, {
+    platform: 'feishu', credentials: { appId: 'cli_test', appSecret: 'mock' },
+    config: { accessPolicy: 'open', allowedSenders: ['ou_member'], collaboratorSenders: ['ou_member'] },
+  });
+  const id = created.channel.id;
+  const code = created.ownerClaimCode;
+  assert.ok(code);
+  assert.equal((await service.list({ ...owner, ownerId: 'other' })).channels.length, 0);
+  await assert.rejects(service.get({ ...owner, ownerId: 'other' }, id));
+  assert.equal((await service.update(owner, id, { config: { accessPolicy: 'allowlist' } })).channel.ownerClaimCode?.code, code);
+  await service.update(owner, id, { config: { accessPolicy: 'open' } });
+  let seq = 0;
+  const send = async (senderId: string, text: string, chatType: 'dm' | 'group' = 'dm') =>
+    router.handleInbound(store.channels.get(id)!, {
+      platform: 'feishu', channelId: id, chatId: 'oc_test', threadKey: 'oc_test',
+      chatType, eventId: String(++seq), isMentioned: true, senderId, text,
+    });
+  assert.equal((await send('ou_member', code)).handled, false);
+  assert.equal((await send('unknown', code)).handled, false);
+  assert.equal((await send('ou_stranger', '/claim WRONG123')).handled, false);
+  assert.equal((await send('ou_stranger', code, 'group')).handled, false);
+  assert.equal((await send('ou_stranger', code)).handled, false);
+  const replacement = (await service.list(owner)).channels[0]?.ownerClaimCode;
+  assert.ok(replacement && replacement.code !== code);
+  const row = await store.findPairingByCode(id, replacement.code);
+  assert.ok(row);
+  store.pairings.set(row.id, { ...row, expiresAt: new Date(0).toISOString() });
+  assert.equal((await send('ou_stranger', replacement.code)).handled, false);
+  const fresh = (await service.get(owner, id)).channel.ownerClaimCode?.code;
+  assert.ok(fresh && fresh !== replacement.code);
+  const claims = await Promise.all([send('ou_owner', fresh.toLowerCase()), send('ou_owner', fresh)]);
+  assert.equal(claims.filter((r) => r.handled).length, 1);
+  assert.equal((await send('ou_stranger', fresh)).handled, false);
+  const bound = (await service.get(owner, id)).channel;
+  assert.equal(bound.ownerClaimCode, undefined);
+  assert.deepEqual(bound.config.allowedSenders.sort(), ['ou_member', 'ou_owner']);
+  assert.deepEqual(bound.config.collaboratorSenders, ['ou_member']);
+  assert.deepEqual(turns, []);
+  await send('ou_stranger', 'abcdefgh');
+  assert.deepEqual(turns, ['abcdefgh']);
+});
+
+test('Feishu quick registration without a scanner identity issues the fallback owner code', async () => {
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const owner = { workspaceId: 'ws', ownerId: 'user' };
+  const router = createChannelRouter({ store, coordinator, runner: makeStubRunner(), publicOrigin: 'https://studio.example.test' });
+  const service = createChannelService({
+    store, coordinator, router, publicOrigin: 'https://studio.example.test',
+    fetchImpl: async (url, init) => {
+      const action = new URLSearchParams(String(init?.body)).get('action');
+      if (action === 'begin') return Response.json({
+        device_code: 'test', user_code: 'sample', expires_in: 600, interval: 5,
+        verification_uri_complete: 'https://open.feishu.cn/page/launcher?user_code=sample',
+      });
+      if (action === 'poll') return Response.json({ client_id: 'cli_sample', client_secret: 'mock' });
+      if (String(url).includes('tenant_access_token')) return Response.json({ code: 0, tenant_access_token: 'mock' });
+      return Response.json({ code: 0, bot: { open_id: 'ou_bot' } });
+    },
+  });
+  const start = await service.beginFeishuRegistration(owner, {});
+  const result = await service.pollFeishuRegistration(owner, start.registrationId);
+  assert.equal(result.autoBoundOwner, false);
+  assert.equal(result.channel?.config.accessPolicy, 'open');
+  assert.deepEqual(result.channel.config.allowedSenders, []);
+  assert.ok(result.channel.ownerClaimCode?.code);
+});
+
+test('Feishu usage reads only exact positive media debits across both workspace usage projections', async () => {
+  const { createUsageReader } = await import('../../src/channels/feishu-usage.ts');
+  const debit = {
+    type: 'model_usage', usageType: 'payg', balanceImpact: 'debit', amountUsd: '-0.0025',
+    chargeCredits: '25', listChargeCredits: '900', actorMemberId: 'member', settlementWaived: false,
+  };
+  const entries = [
+    { ...debit, id: 'other-user-job' }, { ...debit, id: 'workspace-usage:a' }, { ...debit, id: 'b' },
+    { ...debit, id: 'c', settlementWaived: true }, { ...debit, id: 'd', usageType: 'design_plan' },
+    { ...debit, id: 'e', actorMemberId: 'other' }, { ...debit, id: 'f', chargeCredits: undefined },
+    { ...debit, id: 'g', amountUsd: '0.0000' }, { ...debit, id: 'h', chargeCredits: '900' },
+    { ...debit, id: 'i' }, { ...debit, id: 'i' },
+  ];
+  let workspaceId = 'external';
+  const read = createUsageReader({
+    apiUrl: 'https://api.example.test', internalToken: 'fake',
+    resolveIdentity: async () => ({
+      appUserId: 'user', externalWorkspaceId: 'external', amrWorkspaceMemberId: 'member',
+    } as import('../../src/channels/cloud-runtime-helpers.ts').ResolvedOwnerAmrIdentity),
+    fetchImpl: async (url, init) => {
+      assert.equal(new URL(String(url)).pathname, '/api/internal/admin/users/user/workspaces/external/usage');
+      assert.equal(new Headers(init?.headers).get('x-internal-token'), 'fake');
+      return Response.json({ workspaceId, entries });
+    },
+  });
+  const owner = { workspaceId: 'local', ownerId: 'creator' };
+  assert.deepEqual([...await read(owner, [...'abcdefghi'])], [['a', '25'], ['b', '25']]);
+  workspaceId = 'different';
+  assert.equal((await read(owner, ['a'])).size, 0);
+});
+
+test('Group usage receipts go to the bound owner once without prompts, estimates or links', async () => {
+  const { notifyFeishuUsage } = await import('../../src/channels/feishu-usage.ts');
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const owner = { workspaceId: 'ws', ownerId: 'creator' };
+  const deps = {
+    store, coordinator, runner: makeStubRunner(), publicOrigin: 'https://studio.example.test',
+    readUsage: async () => new Map([['job', '123']]),
+    fetchImpl: async () => Response.json({ code: 0, tenant_access_token: 'mock', data: { name: '产品群' } }),
+  };
+  const service = createChannelService({ ...deps, router: createChannelRouter(deps) });
+  const created = await service.create(owner, {
+    platform: 'feishu', credentials: { appId: 'cli_usage', appSecret: 'mock' },
+    config: { accessPolicy: 'open', allowedSenders: ['ou_owner', 'ou_member'], collaboratorSenders: ['ou_member'] },
+  });
+  const event = {
+    platform: 'feishu' as const, channelId: created.channel.id, chatId: 'oc_test', threadKey: 'oc_test',
+    chatType: 'group' as const, eventId: 'event', isMentioned: true, senderId: 'ou_member', text: 'private-prompt',
+  };
+  const result = {
+    state: 'idle' as const, chatId: 'sa', assistantText: '', artifacts: [], mediaRequestIds: ['job'],
+    approvals: [{ id: 'approval', title: 'quote', estimatedCredits: 999 }],
+  };
+  const sent: import('../../src/channels/types.ts').OutboundChannelMessage[] = [];
+  const adapter: Pick<import('../../src/channels/types.ts').ChannelAdapter, 'sendMessage'> = {
+    sendMessage: async (_, message) => { sent.push(message); return {}; },
+  };
+  await notifyFeishuUsage(deps, owner, { ...event, chatType: 'dm' }, result, adapter, 0);
+  await notifyFeishuUsage(deps, owner, event, { ...result, state: 'failed' }, adapter, 0);
+  await notifyFeishuUsage({ ...deps, readUsage: async () => new Map() }, owner, event, result, adapter, 0);
+  await notifyFeishuUsage({ ...deps, readUsage: async () => { throw new Error('offline'); } }, owner, event, result, adapter, 0);
+  assert.equal(sent.length, 0);
+  await Promise.all([1, 2].map(() => notifyFeishuUsage(deps, owner, event, result, adapter, 0)));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]?.chatId, 'ou_owner');
+  assert.equal(sent[0]?.contextMeta?.receiveIdType, 'open_id');
+  assert.match(sent[0]!.title!, /产品群/);
+  assert.match(sent[0]!.text, /123 积分.*[\s\S]*移出/);
+  assert.doesNotMatch(JSON.stringify(sent), /999|private-prompt|https:|links|actions|oc_test|ou_member/);
+});
+
+test('Feishu credit errors do not expose workspace billing actions to group members', async () => {
+  const { buildChannelErrorOutbound } = await import('../../src/channels/error-presenter.ts');
+  for (const code of ['BILLING_INSUFFICIENT_CREDITS', 'BILLING_DAILY_LIMIT_EXCEEDED']) {
+    const card = buildChannelErrorOutbound({
+      platform: 'feishu', chatId: 'oc_group', isZh: true, code, contextMeta: { feishuAuthor: 'ou_guest' },
+      workspaceName: 'private', publicOrigin: 'https://example.test',
+    });
+    assert.match(card.text, /Odi 拥有者/);
+    assert.equal(card.links, undefined);
+    assert.doesNotMatch(JSON.stringify(card), /private|https:/);
+  }
+});
+
+test('A later message never inherits the previous media request IDs', async () => {
+  const { mapChatToTurnResult } = await import('../../src/channels/cloud-bridge-turn.ts');
+  const chat = {
+    id: 'sa', state: 'idle', artifacts: [], approvals: [],
+    messages: [{ id: 'first', role: 'user', text: 'Generate', createdAt: 1 }],
+    lastTurnMediaRequests: { messageId: 'first', ids: ['remote'] },
+  } as unknown as import('../../shared/super-agent.ts').SuperAgentChat;
+  assert.deepEqual(mapChatToTurnResult(chat).mediaRequestIds, ['remote']);
+  chat.messages.push({ id: 'next', role: 'user', text: 'Hi', createdAt: 2 });
+  assert.equal(mapChatToTurnResult(chat).mediaRequestIds, undefined);
+});

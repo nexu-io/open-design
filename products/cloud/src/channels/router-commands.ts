@@ -1,3 +1,4 @@
+import { notifyFeishuUsage } from './feishu-usage.ts';
 import type { ChannelSessionRecord, ChannelSimulateResult } from '../../shared/channels.ts';
 import {
   recordChannelInbound,
@@ -51,7 +52,7 @@ export async function handleJoinOrClaimCommand(params: {
 }): Promise<ChannelSimulateResult> {
   const { deps, fetchImpl, owner, channel, event, parsed, dryRun, adapter } = params;
   const { store, publicOrigin } = deps;
-  const isZh = isChinesePrompt(event.text);
+  const isZh = channel.platform === 'feishu' ? channel.config.domain !== 'lark' : isChinesePrompt(event.text);
   const copy = channelMessages(isZh);
   const code = parsed.args.trim().toUpperCase();
 
@@ -74,7 +75,12 @@ export async function handleJoinOrClaimCommand(params: {
   // (externalSenderId set) always require approval in Studio.
   const isClaimableOwnerCode = event.chatType === 'dm'
     && pairing?.kind === 'pairing_request'
+    && pairing.role === 'owner'
     && !pairing.externalSenderId
+    && (channel.platform !== 'feishu' || (
+      latestBeforeClaim.enabled && /^ou_[A-Za-z0-9_-]+$/.test(event.senderId)
+      && !latestBeforeClaim.config.collaboratorSenders?.includes(event.senderId)
+    ))
     && !hasExistingOwner;
   const allowedKind = isClaimableOwnerCode || pairing?.kind === 'collaborator_invite';
   if (!pairing || !allowedKind || pairing.status !== 'pending' || Date.parse(pairing.expiresAt) <= Date.now()) {
@@ -82,7 +88,9 @@ export async function handleJoinOrClaimCommand(params: {
     const isSupersededOwnerCode = Boolean(
       pairing?.kind === 'pairing_request' && !pairing.externalSenderId && hasExistingOwner,
     );
-    if (pairing && pairing.status === 'pending' && (isExpired || isSupersededOwnerCode)) {
+    const exposed = channel.platform === 'feishu' && event.chatType === 'group'
+      && pairing?.kind === 'pairing_request' && pairing.role === 'owner' && !pairing.externalSenderId;
+    if (!dryRun && pairing && pairing.status === 'pending' && (isExpired || isSupersededOwnerCode || exposed)) {
       await store.updatePairingStatus(channel.id, pairing.id, 'expired');
     }
     if (!dryRun) {
@@ -102,7 +110,10 @@ export async function handleJoinOrClaimCommand(params: {
       chatId: event.chatId,
       threadId: event.threadId,
       replyToMessageId: event.messageId,
-      text: copy.joinInvalidOrExpired,
+      text: exposed
+        ? (isZh ? '认领码已失效。请创建者在设置中获取新码，仅私聊发送给 Odi。'
+          : 'This code is no longer valid. Get a new code from settings and send it privately.')
+        : copy.joinInvalidOrExpired,
       contextMeta: event.contextMeta,
     }], dryRun, adapter);
     return {
@@ -117,7 +128,11 @@ export async function handleJoinOrClaimCommand(params: {
     return { handled: false, command: parsed.command, ignoredReason: 'dry_run', replies: [] };
   }
 
-  const claimed = store.claimPairing
+  const ownerClaim = isClaimableOwnerCode && channel.platform === 'feishu';
+  const atomicBind = ownerClaim && store.bindFeishuOwner;
+  const claimed = atomicBind
+    ? await atomicBind(channel, pairing.id, event.senderId)
+    : store.claimPairing
     ? await store.claimPairing(channel.id, pairing.id, { platform: channel.platform, chatId: event.chatId })
     : await store.updatePairingStatus(channel.id, pairing.id, 'used');
   if (!claimed) {
@@ -142,24 +157,30 @@ export async function handleJoinOrClaimCommand(params: {
     return { handled: false, command: parsed.command, ignoredReason: 'pairing_already_claimed', replies };
   }
 
-  const latestChannel = (await store.getByIdPublic(channel.id)) ?? channel;
-  const nextAllowed = [...new Set([...latestChannel.config.allowedSenders, event.senderId])];
-  const currentCollaborators = latestChannel.config.collaboratorSenders ?? [];
-  const isExistingOwner = isBoundChannelOwner(latestChannel.config, event.senderId);
-  const nextCollaborators = pairing.kind === 'collaborator_invite'
-    ? (isExistingOwner
-      ? latestChannel.config.collaboratorSenders
-      : [...new Set([...currentCollaborators, event.senderId])])
-    : pairing.role === 'owner'
-      ? currentCollaborators.filter((senderId) => senderId !== event.senderId)
-      : latestChannel.config.collaboratorSenders;
-  await store.update(owner, channel.id, {
-    config: {
-      ...latestChannel.config,
-      allowedSenders: nextAllowed,
-      ...(nextCollaborators !== undefined ? { collaboratorSenders: nextCollaborators } : {}),
-    },
-  });
+  if (!atomicBind) {
+    const latestChannel = (await store.getByIdPublic(channel.id)) ?? channel;
+    const nextAllowed = [...new Set([...latestChannel.config.allowedSenders, event.senderId])];
+    const currentCollaborators = latestChannel.config.collaboratorSenders ?? [];
+    const isExistingOwner = isBoundChannelOwner(latestChannel.config, event.senderId);
+    const nextCollaborators = pairing.kind === 'collaborator_invite'
+      ? (isExistingOwner
+        ? latestChannel.config.collaboratorSenders
+        : [...new Set([...currentCollaborators, event.senderId])])
+      : pairing.role === 'owner'
+        ? currentCollaborators.filter((senderId) => senderId !== event.senderId)
+        : latestChannel.config.collaboratorSenders;
+    await store.update(owner, channel.id, {
+      config: {
+        ...latestChannel.config,
+        allowedSenders: nextAllowed,
+        ...(nextCollaborators !== undefined ? { collaboratorSenders: nextCollaborators } : {}),
+      },
+    });
+  }
+  if (ownerClaim) {
+    await deps.coordinator.publishSync({ channelId: channel.id, action: 'reload' })
+      .catch(() => deps.logger?.warn('Owner bound but channel refresh failed', { channelId: channel.id }));
+  }
   recordChannelPairing({ platform: channel.platform, outcome: 'confirmed' });
   recordChannelInbound({ platform: channel.platform, outcome: 'accepted', reason: 'none' });
 
@@ -167,11 +188,14 @@ export async function handleJoinOrClaimCommand(params: {
     chatId: event.chatId,
     threadId: event.threadId,
     replyToMessageId: event.messageId,
-    title: copy.joinSuccessTitle,
+    title: ownerClaim ? (isZh ? '飞书账号已绑定' : 'Feishu account linked') : copy.joinSuccessTitle,
     statusLabel: copy.joinSuccessStatus,
     cardTone: 'done',
-    text: copy.joinSuccessText,
-    footer: copy.joinSuccessFooter,
+    text: ownerClaim
+      ? (isZh ? '你已成为这个 Odi 的拥有者。发布申请和额度提醒会私聊发给你。'
+        : 'You are now the owner of this Odi. Publication requests and credit notices will arrive here.')
+      : copy.joinSuccessText,
+    footer: ownerClaim ? undefined : copy.joinSuccessFooter,
     brandPortals: buildOpenDesignStudioPortals(publicOrigin, isZh, deps.mergedSiteBase),
     contextMeta: event.contextMeta,
   }], dryRun, adapter);
@@ -438,6 +462,7 @@ export async function handleChannelSlashCommand(params: {
       return { handled: true, command: cmd, superAgentChatId: approvalSessionId, replies };
     }
     const updated = await runner.answerApproval(owner, approvalSessionId, targetApproval.id, cmd === 'approve');
+    if (!dryRun && cmd === 'approve') void notifyFeishuUsage(deps, owner, event, updated, adapter);
     const msg = await formatDirectTurnResult(deps, owner, event, updated, dryRun);
     const replies = await emitChannelReplies(deps, fetchImpl, channel, event, [msg], dryRun, adapter, updated.chatId);
     return { handled: true, command: cmd, superAgentChatId: updated.chatId, replies };

@@ -17,6 +17,8 @@ import {
   deriveChannelBotUniqueKey,
   isPgBotUniqueViolation,
 } from '../bot-identity-key.ts';
+import { hasBoundChannelOwner } from '../types.ts';
+import { generatePairingCode } from '../crypto.ts';
 import type { ChannelCredentialCipher } from '../crypto.ts';
 import type {
   ChannelOwner,
@@ -518,6 +520,57 @@ export function createPgChannelStore(db: Database, cipher: ChannelCredentialCiph
         .where(and(...conditions))
         .returning();
       return row ? toPairingRecord(row) : null;
+    },
+
+    // Serialize issuance and redemption on the same channel row across API and worker replicas.
+    async ensureFeishuOwnerCode(channel, ttlMs) {
+      return db.transaction(async (tx) => {
+        const [current] = await tx.select().from(channels).where(and(
+          eq(channels.id, channel.id), eq(channels.workspaceId, channel.workspaceId),
+          eq(channels.ownerId, channel.ownerId), eq(channels.platform, 'feishu'),
+        )).for('update');
+        if (!current || hasBoundChannelOwner(current.configJson)) return null;
+        const now = new Date();
+        const [active] = await tx.select().from(channelPairings).where(and(
+          eq(channelPairings.channelId, channel.id), eq(channelPairings.kind, 'pairing_request'),
+          eq(channelPairings.role, 'owner'), isNull(channelPairings.externalSenderId),
+          eq(channelPairings.status, 'pending'), gt(channelPairings.expiresAt, now),
+        )).orderBy(desc(channelPairings.createdAt)).limit(1);
+        if (active) return toPairingRecord(active);
+        const [created] = await tx.insert(channelPairings).values(asInsert(channelPairings, {
+          channelId: channel.id, kind: 'pairing_request', role: 'owner', code: generatePairingCode(8),
+          externalSenderName: 'Owner', status: 'pending', expiresAt: new Date(now.getTime() + ttlMs),
+        })).returning();
+        return toPairingRecord(created!);
+      });
+    },
+
+    async bindFeishuOwner(channel, pairingId, senderId) {
+      return db.transaction(async (tx) => {
+        const [current] = await tx.select().from(channels).where(and(
+          eq(channels.id, channel.id), eq(channels.workspaceId, channel.workspaceId),
+          eq(channels.ownerId, channel.ownerId), eq(channels.platform, 'feishu'),
+        )).for('update');
+        if (!current?.enabled || hasBoundChannelOwner(current.configJson)
+          || current.configJson.collaboratorSenders?.includes(senderId)
+          || current.botUniqueKey !== channel.botUniqueKey) return false;
+        const now = new Date();
+        const pending = and(
+          eq(channelPairings.channelId, channel.id), eq(channelPairings.kind, 'pairing_request'),
+          eq(channelPairings.role, 'owner'), eq(channelPairings.status, 'pending'),
+        );
+        const [claimed] = await tx.update(channelPairings).set({ status: 'used', updatedAt: now })
+          .where(and(pending, eq(channelPairings.id, pairingId), isNull(channelPairings.externalSenderId),
+            gt(channelPairings.expiresAt, now))).returning();
+        if (!claimed) return false;
+        const config = current.configJson;
+        await tx.update(channels).set({ configJson: {
+          ...config, allowedSenders: [...new Set([senderId, ...config.allowedSenders])],
+          collaboratorSenders: (config.collaboratorSenders ?? []).filter((id) => id !== senderId),
+        }, updatedAt: now }).where(eq(channels.id, channel.id));
+        await tx.update(channelPairings).set({ status: 'expired', updatedAt: now }).where(pending);
+        return true;
+      });
     },
 
     async claimPairing(channelId: string, pairingId: string) {

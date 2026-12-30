@@ -123,8 +123,10 @@ export function ChannelSavedCard({
           <div className="om-channel-owner-claim-copy">
             <RemixIcon name="shield-check-line" size={15} className="om-channel-owner-claim-icon" />
             <div>
-              <strong>{t('Link your account')}</strong>
-              <p>{t('Send this code to this bot in DM (valid 24h)')}</p>
+              <strong>{t(channel.platform === 'feishu' ? 'Link your Feishu account as owner' : 'Link your account')}</strong>
+              <p>{t(channel.platform === 'feishu'
+                ? 'Send this code privately to Odi from your Feishu account within 24 hours. Do not share it.'
+                : 'Send this code to this bot in DM (valid 24h)')}</p>
             </div>
           </div>
           <div className="om-channel-owner-claim-actions">

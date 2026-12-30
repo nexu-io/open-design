@@ -1,3 +1,4 @@
+import { createUsageReader } from '../channels/feishu-usage.ts';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { z } from 'zod';
@@ -750,6 +751,10 @@ export async function bootstrapChannelsWorkerFromEnv(
   });
 
   const router = createChannelRouter({
+    readUsage: createUsageReader({
+      apiUrl: env.AMR_API_INTERNAL_URL?.trim() || env.OPENDESIGN_API_URL?.trim(),
+      internalToken, resolveIdentity: ownerIdentityResolver, fetchImpl: workerFetch,
+    }),
     store,
     coordinator,
     runner: durableRunner,

@@ -1110,6 +1110,7 @@ export type SuperAgentChat = {
   queueDurationMs?: number;
   /** Turn start through gateway prompt assembly, before runtime dispatch. */
   prepareDurationMs?: number;
+  lastTurnMediaRequests?: { messageId: string; ids: string[] };
   lastTurnUsage?: SuperAgentUsage;
   /** Cumulative token usage across the active Agent thread, used to compute per-turn deltas. */
   threadUsage?: SuperAgentUsage;

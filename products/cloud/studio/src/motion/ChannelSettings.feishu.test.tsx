@@ -134,6 +134,8 @@ describe('Feishu registration and onboarding', () => {
       if (!autoBoundOwner) {
         expect(guide).toBeNull();
         expect(container.textContent).toContain('BIND123');
+        expect(container.textContent).toContain('Link your Feishu account as owner');
+        expect(container.textContent).toContain('Do not share it.');
         return;
       }
       const link = guide?.querySelector('a');

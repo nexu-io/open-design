@@ -13633,6 +13633,17 @@ export class SuperAgentConversations {
       active.chat.lastTurnUsage = resolvedTurnUsage;
       this.storeTurnUsageDelta(active, resolvedTurnUsage);
     }
+    // Preserve upstream identifiers before discarding transient progress. Never infer
+    // a billing request from a local artifact, prompt, or timestamp.
+    const mediaIds = new Set<string>();
+    for (const job of active.liveMediaJobs?.values() ?? []) {
+      const upstream = job.provider === 'opendesign' || (!job.provider && job.remoteEndpoint);
+      if (job.state === 'completed' && !job.superseded && upstream && job.remoteTaskId) {
+        mediaIds.add(job.remoteTaskId);
+      }
+    }
+    const mediaUser = mediaIds.size ? [...active.chat.messages].reverse().find(m => m.role === 'user') : undefined;
+    active.chat.lastTurnMediaRequests = mediaUser ? { messageId: mediaUser.id, ids: [...mediaIds] } : undefined;
     active.chat.turnActivity = undefined;
     let unsettledPilotWriteTool = false;
     const isPilotRuntime = active.runtimeId === PILOT_RUNTIME_ID;

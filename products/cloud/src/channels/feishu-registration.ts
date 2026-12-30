@@ -467,7 +467,7 @@ export async function pollFeishuAppRegistration(
       : typeof data.open_id === 'string'
         ? data.open_id
         : '';
-    const openId = rawOpenId.trim();
+    const openId = /^ou_[A-Za-z0-9_-]+$/.test(rawOpenId.trim()) ? rawOpenId.trim() : '';
     const resolvedDomain = resolveTenantBrandDomain(userInfo?.tenant_brand ?? data.tenant_brand, session.domain);
 
     const allowedSenders = openId ? [openId] : [];

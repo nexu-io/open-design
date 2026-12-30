@@ -1,3 +1,4 @@
+import { notifyFeishuUsage } from './feishu-usage.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { isClientRequestId, uuidForRequest } from '../../gateway/request-uuid.ts';
@@ -1020,6 +1021,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
               ...(originSenderId ? { originSenderId } : {}),
               payload: outbound,
             });
+            void notifyFeishuUsage(routerDeps, payload.owner, event, result);
           }
           await turnJobs.completeJob?.(job.id, result);
           // The durable channel job owns the single `turn_finished` for external-channel turns;

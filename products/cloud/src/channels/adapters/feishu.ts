@@ -235,7 +235,8 @@ export function parseFeishuEventPayload(
       ...(threadId ? { threadId } : {}),
       messageId: context?.open_message_id,
       senderId: String(operator?.open_id ?? 'unknown'),
-      chatType: 'dm',
+      chatType: val.groupApproval === true && (kind === 'approve' || kind === 'reject')
+        && context?.open_chat_id === val.chatId && !!val.chatId ? 'group' : 'dm',
       isMentioned: true,
       text: kind === 'approve' ? '/approve' : kind === 'reject' ? '/reject' : kind === 'deploy' ? '/deploy' : '',
       ...(callbackLocale ? { contextMeta: { locale: callbackLocale } } : {}),

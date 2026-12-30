@@ -383,6 +383,7 @@ export function buildFeishuCardPayload(
                   targetId: act.id,
                   ...(act.sessionId ? { sessionId: act.sessionId } : {}),
                   chatId: message.chatId,
+                  ...(author && (act.kind === 'approve' || act.kind === 'reject') ? { groupApproval: true } : {}),
                   ...(message.threadId ? { threadId: message.threadId } : {}),
                   locale: copy.localeCode,
                 },

@@ -1,3 +1,4 @@
+import { notifyFeishuUsage } from './feishu-usage.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import type { ChannelPairingRecord, ChannelSimulateResult } from '../../shared/channels.ts';
 import { DEFAULT_PERSONAL_AGENT_NAME } from '../../shared/personal-agent.ts';
@@ -366,6 +367,21 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
     const isAllowedSender = channel.config.accessPolicy === 'open'
       || channel.config.allowedSenders.includes(event.senderId);
 
+    if (channel.platform === 'feishu' && !dryRun && !parsed && !event.interactionAction) {
+      // The owner code is independent of the use policy. Never pass a known
+      // owner code into a model turn, including a code pasted into a group.
+      const candidate = parseUnpairedDmClaimCommand(event.text);
+      const code = candidate?.kind === 'bare_code' ? candidate.code : candidate?.parsed.args;
+      if (code) {
+        const match = await store.findPairingByCode(channel.id, code);
+        if (match?.kind === 'pairing_request' && match.role === 'owner' && !match.externalSenderId) {
+          return handleJoinOrClaimCommand({
+            deps, fetchImpl, owner, channel, event, parsed: { command: 'claim', args: code }, dryRun, adapter,
+          });
+        }
+      }
+    }
+
     if (event.chatType === 'group' && channel.config.groupRequireMention && !event.isMentioned && !parsed && !event.interactionAction) {
       const followUp = channel.platform === 'feishu' && event.threadId && !event.contextMeta?.hasMentions
         && /^(?:请)?(?:改成|换成|把.+改|再做|再来|继续生成|帮我改|make it |change the |try again)/i.test(event.text.trim());
@@ -379,13 +395,18 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
 
     // Handle bare `/claim` gracefully instead of replying with `/join` usage.
     if (parsed?.command === 'claim' && !parsed.args.trim()) {
+      const needsOwner = channel.platform === 'feishu' && !isBoundChannelOwner(channel.config, event.senderId);
       if (dryRun || isAllowedSender) {
         const copy = channelMessages(isChinesePrompt(event.text));
         const replies = await emitChannelReplies(deps, fetchImpl, channel, event, [{
           chatId: event.chatId,
           threadId: event.threadId,
           replyToMessageId: event.messageId,
-          text: copy.claimAlreadyBound,
+          text: needsOwner
+            ? (channel.config.domain === 'lark'
+              ? 'The creator can find the owner code in channel settings and send it here in a private chat.'
+              : '请创建者在聊天软件设置中复制拥有者认领码，私聊发送给 Odi。')
+            : copy.claimAlreadyBound,
           contextMeta: event.contextMeta,
         }], dryRun, adapter);
         return { handled: true, command: 'claim', replies };
@@ -437,7 +458,8 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       if (claimCandidate?.kind === 'bare_code') {
         const matchingPairing = await store.findPairingByCode(channel.id, claimCandidate.code);
         const allowBare = matchingPairing
-          && (event.chatType === 'dm' || matchingPairing.kind === 'collaborator_invite');
+          && (event.chatType === 'dm' || matchingPairing.kind === 'collaborator_invite'
+            || (channel.platform === 'feishu' && matchingPairing.role === 'owner' && !matchingPairing.externalSenderId));
         if (allowBare) {
           return handleJoinOrClaimCommand({
             deps,
@@ -1042,6 +1064,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       const outbound = await formatDirectTurnResult(deps, owner, event, result, dryRun);
       const tone = result.state === 'failed' ? 'error' : result.state === 'waiting' ? 'approval' : 'done';
       await directInteraction.finish(outbound, { tone });
+      if (!dryRun) void notifyFeishuUsage(deps, owner, event, result, adapter);
       return { handled: true, superAgentChatId: result.chatId, replies: [toSimulateReply(outbound)] };
     } catch (error) {
       if (

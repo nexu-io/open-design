@@ -55,6 +55,7 @@ const MAX_MEDIA_COUNT = 3;
 export type ChannelActorAction = 'read' | 'write' | 'invite' | 'deploy_read' | 'deploy_write';
 
 export type ChannelRouterDeps = {
+  readUsage?: (owner: ChannelOwner, requestIds: string[]) => Promise<Map<string, string>>;
   store: ChannelStorePort;
   coordinator: ChannelCoordinatorPort;
   runner: ChannelSuperAgentRunner;
@@ -444,6 +445,14 @@ export async function formatDirectTurnResult(
   }
 
   if (result.state === 'failed') {
+    if (event.platform === 'feishu' && event.chatType === 'group') {
+      return finalize({
+        chatId: event.chatId, threadId: event.threadId, replyToMessageId: event.messageId,
+        title: copy.turnFailedTitle, forceCard: true, cardTone: 'error',
+        text: isZh ? '请稍后再试。如果仍未完成，请联系 Odi 拥有者。' : 'Please retry later. If this persists, contact the Odi owner.',
+        contextMeta: baseMeta,
+      });
+    }
     return finalize({
       chatId: event.chatId,
       threadId: event.threadId,

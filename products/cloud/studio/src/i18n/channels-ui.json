@@ -1,5 +1,7 @@
 {
   "zh-CN": {
+    "Link your Feishu account as owner": "绑定你的飞书账号，成为 Odi 拥有者",
+    "Send this code privately to Odi from your Feishu account within 24 hours. Do not share it.": "用你的飞书账号私聊 Odi，发送下方认领码。24 小时内有效，请勿转发或发到群里。",
     "Who can use Odi": "谁可以使用 Odi",
     "Approval required": "需申请",
     "Selected members only": "仅指定成员",
@@ -733,6 +735,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "该机器人未连接到你当前所在的工作区。请切换工作区，或在下方连接你自己的机器人。"
   },
   "ja": {
+    "Link your Feishu account as owner": "Feishu アカウントを所有者として連携",
+    "Send this code privately to Odi from your Feishu account within 24 hours. Do not share it.": "24 時間以内に Feishu で Odi にこのコードを個別に送信してください。共有しないでください。",
     "Who can use Odi": "Odi を使える人",
     "Approval required": "承認が必要",
     "Selected members only": "指定メンバーのみ",
@@ -1466,6 +1470,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "このボットは現在のワークスペースに接続されていません。ワークスペースを切り替えるか、下で自分のボットを接続してください。"
   },
   "ko": {
+    "Link your Feishu account as owner": "Feishu 계정을 소유자로 연결",
+    "Send this code privately to Odi from your Feishu account within 24 hours. Do not share it.": "24시간 내에 Feishu에서 Odi에게 이 코드를 개인 메시지로 보내세요. 코드를 공유하지 마세요.",
     "Who can use Odi": "Odi 사용 대상",
     "Approval required": "승인 필요",
     "Selected members only": "지정된 멤버만",
@@ -2199,6 +2205,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "이 봇은 현재 워크스페이스에 연결되어 있지 않습니다. 워크스페이스를 전환하거나 아래에서 내 봇을 연결하세요."
   },
   "de": {
+    "Link your Feishu account as owner": "Feishu-Konto als Inhaber verknüpfen",
+    "Send this code privately to Odi from your Feishu account within 24 hours. Do not share it.": "Sende den Code innerhalb von 24 Stunden über Feishu privat an Odi. Teile ihn nicht mit anderen.",
     "Who can use Odi": "Wer kann Odi nutzen?",
     "Approval required": "Genehmigung erforderlich",
     "Selected members only": "Nur ausgewählte Mitglieder",
@@ -2932,6 +2940,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Dieser Bot ist in deinem aktuellen Workspace nicht verbunden. Wechsle den Workspace oder verbinde unten deinen eigenen Bot."
   },
   "fr": {
+    "Link your Feishu account as owner": "Associer votre compte Feishu en tant que propriétaire",
+    "Send this code privately to Odi from your Feishu account within 24 hours. Do not share it.": "Envoyez ce code à Odi en privé sur Feishu dans les 24 heures. Ne le partagez pas.",
     "Who can use Odi": "Qui peut utiliser Odi ?",
     "Approval required": "Approbation requise",
     "Selected members only": "Membres sélectionnés uniquement",
@@ -3665,6 +3675,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Ce bot n’est pas connecté dans votre espace de travail actuel. Changez d’espace de travail ou connectez votre propre bot ci-dessous."
   },
   "ru": {
+    "Link your Feishu account as owner": "Привязать аккаунт Feishu как владельца",
+    "Send this code privately to Odi from your Feishu account within 24 hours. Do not share it.": "Отправьте код Odi в личном сообщении в Feishu в течение 24 часов. Не передавайте его другим.",
     "Who can use Odi": "Кто может использовать Odi",
     "Approval required": "Требуется одобрение",
     "Selected members only": "Только выбранные участники",
@@ -4398,6 +4410,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Этот бот не подключён в вашем текущем рабочем пространстве. Переключите рабочее пространство или подключите своего бота ниже."
   },
   "es": {
+    "Link your Feishu account as owner": "Vincula tu cuenta de Feishu como propietario",
+    "Send this code privately to Odi from your Feishu account within 24 hours. Do not share it.": "Envía este código a Odi por mensaje privado en Feishu en 24 horas. No lo compartas.",
     "Who can use Odi": "Quién puede usar Odi",
     "Approval required": "Requiere aprobación",
     "Selected members only": "Solo miembros seleccionados",
@@ -5131,6 +5145,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Este bot no está conectado en tu espacio de trabajo actual. Cambia de espacio de trabajo o conecta tu propio bot abajo."
   },
   "pt-BR": {
+    "Link your Feishu account as owner": "Vincule sua conta Feishu como proprietário",
+    "Send this code privately to Odi from your Feishu account within 24 hours. Do not share it.": "Envie este código para o Odi por mensagem privada no Feishu em até 24 horas. Não compartilhe o código.",
     "Who can use Odi": "Quem pode usar o Odi",
     "Approval required": "Aprovação necessária",
     "Selected members only": "Apenas membros selecionados",
@@ -5864,6 +5880,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Este bot não está conectado no seu espaço de trabalho atual. Troque de espaço de trabalho ou conecte seu próprio bot abaixo."
   },
   "it": {
+    "Link your Feishu account as owner": "Collega il tuo account Feishu come proprietario",
+    "Send this code privately to Odi from your Feishu account within 24 hours. Do not share it.": "Invia il codice a Odi in privato su Feishu entro 24 ore. Non condividerlo.",
     "Who can use Odi": "Chi può usare Odi",
     "Approval required": "Approvazione richiesta",
     "Selected members only": "Solo membri selezionati",
@@ -6597,6 +6615,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Questo bot non è connesso nella tua area di lavoro attuale. Cambia area di lavoro o collega il tuo bot qui sotto."
   },
   "tr": {
+    "Link your Feishu account as owner": "Feishu hesabını sahip olarak bağla",
+    "Send this code privately to Odi from your Feishu account within 24 hours. Do not share it.": "Kodu 24 saat içinde Feishu üzerinden Odi’ye özel mesajla gönder. Kodu paylaşma.",
     "Who can use Odi": "Odi’yi kimler kullanabilir",
     "Approval required": "Onay gerekli",
     "Selected members only": "Yalnızca seçili üyeler",

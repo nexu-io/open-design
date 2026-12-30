@@ -73,6 +73,8 @@ export function mapChatToTurnResult(chat: SuperAgentChat): ChannelSuperAgentTurn
     .trim();
   return {
     chatId: chat.id,
+    ...(chat.lastTurnMediaRequests && chat.lastTurnMediaRequests.messageId === chat.messages[lastUserIdx]?.id
+      ? { mediaRequestIds: chat.lastTurnMediaRequests.ids } : {}),
     state: chat.state,
     assistantText,
     error: chat.error,
