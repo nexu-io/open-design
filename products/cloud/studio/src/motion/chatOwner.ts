@@ -52,5 +52,4 @@ export function captureHandoffSubmission() {
   return capture(false, () => resolveOwner());
 }
 
-// Attach the owner to a request without including private state in the gateway JSON.
-export const generationSubmission = Symbol('generationSubmission');
+export { generationSubmission } from '../../../shared/chat-submission';

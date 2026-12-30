@@ -1,6 +1,7 @@
 import { assetRequestContext, type AssetGenerationWorkbench } from '../../../../../shared/asset-request-context.ts';
 import { accountGatewayRequest, reportAuthFailure } from '../../../../../studio/src/gameHostBoundary/account.ts';
 import { DEFAULT_READ_TIMEOUT_MS, retryOnTimeout, runWithRequestTimeout } from '../../../../../studio/src/motion/requestTimeout.ts';
+import { chatHeaders, generationSubmission, type ChatSubmission } from '../../../../../shared/chat-submission.ts';
 import type { GatewayStatus, Model } from '../../../../../shared/gateway.ts';
 import { assetUseTool } from '../../../../../shared/asset-tools.ts';
 import type { AssetListArgs, AssetListResult } from '../../../../../studio/src/motion/assetCache.ts';
@@ -8,7 +9,7 @@ import { getGameHost } from '../binding.ts';
 import { mediaModels, shellCatalog } from './models.ts';
 import { apiUrl } from './paths.ts';
 
-type Options = { signal?: AbortSignal; timeoutMs?: number; suppressAuthRecovery?: boolean };
+type Options = { signal?: AbortSignal; timeoutMs?: number; suppressAuthRecovery?: boolean; submission?: ChatSubmission };
 
 async function json<T>(endpoint: string, init: RequestInit, suppressAuthRecovery?: boolean): Promise<T> {
   const { api, storage, signal } = getGameHost();
@@ -59,10 +60,11 @@ export async function gatewayRequest<T>(path: string, method = 'GET', body?: unk
   if (relative === 'account/summary' || /^settings\/account(?:[/?]|$)/.test(relative)) {
     return await accountGatewayRequest(relative, method, body) as T;
   }
+  const owner = await chatHeaders(options.submission);
   const timeout = options.timeoutMs ?? (/^(GET|HEAD)$/i.test(method) ? DEFAULT_READ_TIMEOUT_MS : 0);
   return runWithRequestTimeout(signal => json<T>(apiUrl(path), {
     method, signal,
-    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json', ...owner }, body: JSON.stringify(body) }),
   }, options.suppressAuthRecovery), timeout, options.signal);
 }
 
@@ -95,10 +97,13 @@ export async function loadGateway({ refresh = false } = {}) {
   }
 }
 
-export function assetRequest<T>(args: Record<string, unknown>, workbench?: AssetGenerationWorkbench) {
+export function assetRequest<T>(
+  { [generationSubmission]: submission, ...args }: Record<string, unknown> & { [generationSubmission]?: ChatSubmission },
+  workbench?: AssetGenerationWorkbench,
+) {
   return gatewayRequest<T>('phase1/call', 'POST', {
     name: assetUseTool.name, arguments: args, channel: 'gui', ...assetRequestContext(args, workbench),
-  }, { suppressAuthRecovery: ['list', 'get', 'jobs'].includes(String(args.action)) });
+  }, { submission, suppressAuthRecovery: ['list', 'get', 'jobs'].includes(String(args.action)) });
 }
 
 export function listAssetsCached(args: AssetListArgs) {

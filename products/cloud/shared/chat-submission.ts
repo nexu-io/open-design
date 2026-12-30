@@ -1,5 +1,8 @@
 export const workspaceRetryKey = 'om:sa-workspace-retry';
 
+// Attach the owner to a request without including private state in its JSON. Shared with mounted Game.
+export const generationSubmission = Symbol('generationSubmission');
+
 export type ChatOwner = { user: string; workspace?: string };
 type Binding = { owner?: ChatOwner };
 
