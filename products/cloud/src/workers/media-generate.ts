@@ -105,6 +105,7 @@ import {
   isMediaJobCancelledError,
   MediaJobCancelledError,
   resolveCloudMediaPollTimeoutMs,
+  type BalanceCircuitBlock,
   type MediaDownloadSemaphore,
   type MediaQueueCoordinationStore,
 } from './media-queue-coordination.ts';
@@ -258,6 +259,25 @@ async function delayWithSignal(ms: number, signal: AbortSignal): Promise<void> {
     signal.addEventListener('abort', onAbort, { once: true });
   });
 }
+
+async function walletBlockResolved(
+  { gateway, logger }: Pick<MediaGenerateDeps, 'gateway' | 'logger'>,
+  ctx: GatewayCallContext,
+  block: BalanceCircuitBlock,
+): Promise<boolean> {
+  // Account-wide quota and past-due blocks can carry a generic 402 code.
+  if (block.accountWide || !isWalletInsufficientBalanceCode(block.errorCode)) return false;
+  if (!ctx.externalWorkspaceId?.trim() || !gateway.getBillingSummary) return false;
+  // A top-up may have cleared the API circuit while this model block is still live.
+  // Keep the block for other jobs unless they independently confirm spendable wallet funds.
+  const billing = await gateway.getBillingSummary(ctx, { refresh: true }).catch(() => {
+    if (!ctx.signal.aborted) logger.warn('Wallet refresh failed during media cooldown', { workspaceId: ctx.workspaceId });
+    return null;
+  });
+  ctx.signal.throwIfAborted();
+  return billing?.mediaEntitlement === 'included' && !billing.unavailable && billing.hasWalletBalance === true;
+}
+
 async function writeGatewayOutputToFile(
   gateway: PlatformModelGateway,
   callCtx: GatewayCallContext,
@@ -853,7 +873,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
           modality: spec.modality,
           modelId: spec.modelId,
         });
-        if (balanceBlock) {
+        if (balanceBlock && !(await walletBlockResolved(deps, callCtx, balanceBlock))) {
           submitRefused = true;
           throw new GatewayError(balanceBlock.errorCode, balanceBlock.errorMessage, {
             status: 402,
