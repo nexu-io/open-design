@@ -18,6 +18,38 @@
       "examplePrompt": "Create a three-page HyperFrames editorial sequence in a dark haute-couture style: premium serif typography, magenta accent, elegant chapter transitions, and cinematic grain. Keep each page under 3 seconds."
     },
     {
+      "id": "ai-anime-comic-drama",
+      "title": "AI Anime & Knowledge Comic Strip",
+      "description": "Consistent anime illustration and multi-panel comic strip workflow unifying character sheets, panel pacing, visual storytelling, and theatrical cel-shaded lighting.",
+      "scenario": "poster",
+      "category": "general",
+      "examplePrompt": "Turn my story beat or knowledge topic into a cohesive 4-panel anime comic strip with locked character designs, clear panel flow, and warm cel-shaded art."
+    },
+    {
+      "id": "ai-digital-human-presenter",
+      "title": "Digital Human Lip-Sync Presenter",
+      "description": "Broadcast-grade digital human presenter workflow locking speaker identity, natural studio framing, conversational script cadence, voiceover pacing, and clean lip-sync delivery.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Create a realistic studio digital-human presenter video delivering my 30-second product announcement with natural cadence, subtle hand gestures, and clean lip-sync."
+    },
+    {
+      "id": "ai-documentary-storyteller",
+      "title": "Archival & History Documentary",
+      "description": "Archival and historical micro-documentary direction pairing period-accurate lighting, tactile film grain, restrained narration scripts, and visually grounded reenactment shots.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Direct a 45-second historical micro-documentary on the invention of the marine chronometer with archival visuals, restrained voiceover script, and period lighting notes."
+    },
+    {
+      "id": "ai-music-video-mv",
+      "title": "AI Music Video & Beat Storyboard",
+      "description": "Beat-synced AI music video director mapping song sections, BPM transitions, performance setups, and visual motifs into a cohesive storyboard and multi-shot MV sequence.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Plan a beat-synced music video storyboard for my song lyrics and mood, locking visual motifs, stage lighting shifts, and chorus climax shots."
+    },
+    {
       "id": "animate",
       "title": "Animate",
       "description": "Purposeful UI component micro-interaction craft covering spring physics, custom cubic-bezier easing, interruptible transitions, exit choreography, and prefers-reduced-motion support.",
@@ -34,12 +66,28 @@
       "examplePrompt": "Use the Magazine Article template to turn my content into a Huashu / huashu-md-html-inspired long-form HTML essay. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
     },
     {
+      "id": "brand-mascot-ip-designer",
+      "title": "Brand Mascot & IP Character Kit",
+      "description": "Original brand mascot and IP identity workflow crafting memorable silhouettes, locked color tokens, turnaround views, expression sheets, and merch-ready application boards.",
+      "scenario": "poster",
+      "category": "general",
+      "examplePrompt": "Design an original mascot IP for my specialty coffee brand including primary hero pose, 3-view turnaround sheet, 6 emotion stickers, and cup-sleeve application."
+    },
+    {
       "id": "brand-packaging-system",
       "title": "Brand Identity & Packaging System",
       "description": "Comprehensive brand identity and packaging visual system unifying mark hierarchy, typography, tactile material finishes, die-line mockups, and cohesive collateral applications.",
       "scenario": "poster",
       "category": "general",
       "examplePrompt": "Create a unified brand identity and packaging visual system for my product line including logo lockups, color and print finishes, box/bottle packaging concepts, and brand applications."
+    },
+    {
+      "id": "brand-tvc-commercial-film",
+      "title": "Luxury Brand TVC Film",
+      "description": "Five-act luxury brand TVC production workflow choreographing high-speed macro textures, chiaroscuro rim lighting, cohesive shot pacing, and an uncropped hero packshot.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Direct a 15-second luxury TVC commercial for my uploaded product featuring high-speed macro light sweeps, atmospheric sound cues, and a crisp closing packshot."
     },
     {
       "id": "brandkit",
@@ -144,6 +192,14 @@
       "scenario": "document",
       "category": "general",
       "examplePrompt": "Use the Kami Parchment Document template to turn my content into a warm parchment document with monochrome ink-blue accents, one serif family, and editorial-grade typography. Preserve the template's visual signature, use real content and data, and avoid lorem ipsum or placeholder images."
+    },
+    {
+      "id": "ecommerce-hero-resize-adapt",
+      "title": "E-Commerce Multi-Ratio Outpaint",
+      "description": "Lossless e-commerce hero outpainting and multi-aspect adaptation extending studio backgrounds cleanly across 1:1, 3:4, 16:9, and 9:16 placements with channel safe-zone margins.",
+      "scenario": "poster",
+      "category": "general",
+      "examplePrompt": "Adapt my uploaded product hero photo into seamless 1:1, 3:4, 16:9 banner, and 9:16 story ratios while preserving exact lighting, horizon, and copy safe zones."
     },
     {
       "id": "ecommerce-image-workflow",
@@ -282,12 +338,28 @@
       "examplePrompt": "Design and build a production-quality SaaS analytics dashboard for a finance team, with real interaction states, refined typography, and a distinctive visual direction."
     },
     {
+      "id": "game-level-and-feel-polish",
+      "title": "Game Level & Combat Feel Polish",
+      "description": "Game level-design pacing and game-feel juice engineering auditing jump reachability, teach-test-twist cadence, hit-stop timing, micro-screen shake, and accessibility toggles.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Audit and polish my platformer or action game project: verify jump reachability, tune hit-stop and recoil feedback, and add screen-shake accessibility toggles."
+    },
+    {
       "id": "game-pv-assets-pack",
       "title": "Game Art Assets & Promo PV",
       "description": "Cohesive game asset pack and promotional trailer workflow aligning character sprites, props, UI emblems, and cel-shaded or 3D trailer beats under one unified art bible.",
       "scenario": null,
       "category": "general",
       "examplePrompt": "Design a cohesive game art asset pack (hero sprite, key props, HUD badge) and a 15-second promotional PV storyboard matching my game's genre and visual style."
+    },
+    {
+      "id": "giant-product-surreal-ad",
+      "title": "Giant Product FOOH Surreal Ad",
+      "description": "Fake Out-Of-Home (FOOH) surreal commercial direction scaling your product into a monumental city-landmark installation with physically grounded shadows and viral motion hooks.",
+      "scenario": "poster",
+      "category": "general",
+      "examplePrompt": "Turn my uploaded perfume bottle into a 4-story surreal FOOH installation floating down a golden-hour boulevard with realistic street shadows and matching 5s video motion."
     },
     {
       "id": "gpt-tasteskill",
@@ -362,6 +434,30 @@
       "examplePrompt": null
     },
     {
+      "id": "handdrawn-live-doodle-video",
+      "title": "Hand-Drawn Doodle Over Live Video",
+      "description": "Mixed-media live-action plus frame-by-frame Posca-marker doodle VFX direction synchronizing neon lightning, comic speed lines, and playful hand-drawn callouts to real footage.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Add energetic yellow and coral hand-drawn marker lightning bolts, speed arcs, and playful doodle accents synced to key motion beats on my uploaded clip."
+    },
+    {
+      "id": "hero-entrance-spotlight",
+      "title": "Character Hero Entrance Shot",
+      "description": "Blockbuster hero-entrance cinematography direction combining low-angle anamorphic staging, backlit volumetric smoke, slow-motion reveal timing, and locked character continuity.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Direct an IMAX-style hero entrance sequence for my uploaded character stepping out of golden backlit smoke with slow-motion cloak physics and dramatic rim light."
+    },
+    {
+      "id": "high-conversion-ad-copy",
+      "title": "High-Conversion Landing & Ad Copy",
+      "description": "Conversion copywriting workflow structuring scroll-stopping ad hooks, crisp landing-page hero headlines, proof blocks, objection handling, and testable A/B variants without fluff.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Rewrite my product landing-page hero and 5 paid-social ad hooks using concrete customer outcomes, clear proof points, and sharp CTAs with A/B test hypotheses."
+    },
+    {
       "id": "html-ppt-retro-quarterly-review",
       "title": "HTML PPT Retro Quarterly Review",
       "description": "Print-inspired retro editorial quarterly review deck featuring saturated cobalt-blue and burnt-orange color blocking, bold geometric framing, and crisp roadmap/metric slides.",
@@ -418,12 +514,36 @@
       "examplePrompt": "Use impeccable-design-polish on the current HTML artifact: audit visual hierarchy, remove AI tells, tighten copy, add restrained motion, and harden responsive/accessibility issues."
     },
     {
+      "id": "interactive-visual-novel",
+      "title": "Branching Visual Novel Builder",
+      "description": "Playable branching visual novel builder generating verified story-graph state machines, typewriter dialogue engines, character portrait transitions, localized strings, and save/load slots.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Build a playable branching mystery visual novel with 3 suspects, verified state flags, character portrait mood swaps, typewriter dialogue, and working save/load."
+    },
+    {
+      "id": "lifestyle-handheld-vlog",
+      "title": "Natural Handheld Lifestyle Vlog",
+      "description": "Authentic handheld lifestyle vlog direction balancing sunlit candid framing, gentle micro-movement, ambient sound design, and natural slice-of-life pacing free of stiff ad gloss.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Direct a warm sunlit 20-second morning coffee and city-walk lifestyle vlog sequence with natural handheld framing, candid moments, and grounded ambient sound cues."
+    },
+    {
       "id": "login-flow",
       "title": "Login Flow",
       "description": "Mobile-first authentication and onboarding screen pattern covering phone/SMS OTP verification, password sign-in, validation states, and clean touch-friendly form ergonomics.",
       "scenario": "prototype",
       "category": "general",
       "examplePrompt": null
+    },
+    {
+      "id": "miniature-product-world",
+      "title": "Miniature Product World Ad",
+      "description": "Tilt-shift miniature Lilliputian commercial direction staging tiny craftspeople around a hero product with authentic macro depth of field, warm studio light, and seamless motion loops.",
+      "scenario": "poster",
+      "category": "general",
+      "examplePrompt": "Stage my uploaded beverage or skincare bottle inside a sunlit miniature workshop where tiny artisans polish, fill, and ship it in warm tilt-shift macro photography."
     },
     {
       "id": "minimalist-skill",
@@ -466,6 +586,14 @@
       "examplePrompt": "Keep my uploaded subject identical while generating three new camera angles (45-degree hero, close-up detail, top-down flatlay) with crisp warm studio rim lighting."
     },
     {
+      "id": "novel-to-short-drama",
+      "title": "Novel to Vertical Short Drama",
+      "description": "Vertical 9:16 micro-drama adaptation workflow distilling novel chapters into high-hook episode arcs, sharp conflict dialogue, character bibles, and production-ready shot lists.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Adapt this novel chapter into a 3-episode 9:16 vertical short-drama script pack with 3-second cliffhanger hooks, character visual bibles, and shot breakdowns."
+    },
+    {
       "id": "oil-motion",
       "title": "Oil Motion Interactive Media",
       "description": "Scroll-scrubbed, pointer-driven, and state-triggered interactive media choreography combining frame sequences, alpha atlases, and smooth web canvas runtimes.",
@@ -474,12 +602,36 @@
       "examplePrompt": null
     },
     {
+      "id": "painting-scene-flythrough",
+      "title": "Famous Painting & Scene FPV Flight",
+      "description": "First-person FPV drone fly-through direction animating classic paintings, artworks, or architectural scenes into continuous parallax journeys with smooth depth cues and speed ramps.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Create a continuous FPV fly-through journey entering my uploaded landscape painting, gliding across foreground details into sunlit distant mountains without jarring cuts."
+    },
+    {
+      "id": "pet-portrait-studio",
+      "title": "Pet Studio Portrait 4-Shot Set",
+      "description": "Identity-locked 4-shot studio pet photography suite preserving unique fur markings, ear geometry, eye catchlights, and anatomy across cohesive portrait, playful, and macro frames.",
+      "scenario": "poster",
+      "category": "general",
+      "examplePrompt": "Turn my uploaded pet photo into a cohesive 4-shot studio portrait set preserving exact fur markings, ear shape, and lively eye catchlights on a warm editorial backdrop."
+    },
+    {
       "id": "playable-game-builder",
       "title": "Playable Game Builder",
       "description": "End-to-end playable web game creation blueprint combining core gameplay loop, responsive game feel, progressive level pacing, cohesive art direction, and legible HUD controls.",
       "scenario": null,
       "category": "general",
       "examplePrompt": "Build a polished, instantly playable arcade game with crisp controls, juicy hit feedback, progressive difficulty waves, clear HUD indicators, and cohesive art style."
+    },
+    {
+      "id": "podcast-video-repurpose",
+      "title": "Podcast & Interview Clip Repurposer",
+      "description": "Multi-format podcast and interview repurposing engine extracting verbatim highlight clips, standalone short-video hooks, structured show notes, and threaded social posts from transcripts.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Analyze this podcast transcript to extract the top 5 standalone short-clip moments with exact hooks, chapter timestamps, and a ready-to-publish newsletter recap."
     },
     {
       "id": "poster-hero",
@@ -512,6 +664,14 @@
       "scenario": null,
       "category": "general",
       "examplePrompt": "Turn my uploaded product photo and three key benefits into a 15-second vertical UGC product ad with a strong problem-solution hook, demo shots, and clear closing CTA."
+    },
+    {
+      "id": "product-unboxing-reveal",
+      "title": "Creative Paper-Tear & Wipe Reveal",
+      "description": "Tactile stop-motion paper-tear and frosted-glass wipe reveal direction matching start and end frames seamlessly to unveil your hero product with crisp physics and zero cuts.",
+      "scenario": null,
+      "category": "general",
+      "examplePrompt": "Create a tactile paper-tear reveal video where matte terracotta paper rips open seamlessly to unveil my uploaded product on sunlit stone."
     },
     {
       "id": "redesign-skill",
@@ -584,6 +744,14 @@
       "scenario": "document",
       "category": "general",
       "examplePrompt": "Diagnose my short drama outline or Episode 1 draft, strengthen the opening 3-second conflict hook, tighten dialogue rhythm, and output a revised scene-by-scene script."
+    },
+    {
+      "id": "social-og-share-cards",
+      "title": "Social OG & Expressive Title Cards",
+      "description": "Social OpenGraph (1200×630) and expressive typographic share-card system crafting crisp hierarchy, preview-safe margins, and distinct visual polish for X, LinkedIn, and launches.",
+      "scenario": "poster",
+      "category": "general",
+      "examplePrompt": "Design a crisp 1200x630 OpenGraph launch card and matching 4:5 editorial quote card with bold typography, clean margins, and zero visual clutter."
     },
     {
       "id": "social-reddit-card",
@@ -712,6 +880,30 @@
       "scenario": null,
       "category": "general",
       "examplePrompt": "Analyze my uploaded reference video's 3-second hook, shot rhythm, and transitions, then recreate the same pacing showcasing my product with fresh visuals and captions."
+    },
+    {
+      "id": "virtual-try-on-outfit",
+      "title": "AI Virtual Try-On & Outfit Swap",
+      "description": "Identity-locked virtual garment try-on and outfit replacement preserving model face, body pose, fabric drape, creases, and scene lighting across e-commerce lookbooks.",
+      "scenario": "poster",
+      "category": "general",
+      "examplePrompt": "Dress my uploaded model photo in the uploaded emerald silk blazer and cream trousers while preserving face, pose, studio lighting, and realistic fabric creases."
+    },
+    {
+      "id": "visual-infographic-designer",
+      "title": "Visual Infographic & Diagram Maker",
+      "description": "Editorial infographic and diagram design workflow transforming dense concepts, comparisons, timelines, and datasets into crisp high-hierarchy visual explainers built for instant comprehension.",
+      "scenario": "poster",
+      "category": "general",
+      "examplePrompt": "Turn my pasted notes and metrics into a clean editorial visual infographic with clear hierarchy, chart callouts, and mobile-readable layout."
+    },
+    {
+      "id": "visual-slide-deck-maker",
+      "title": "Visual-First Pitch & Slide Deck",
+      "description": "Visual-first presentation deck architecture pairing conclusion-led headlines, disciplined 3-color palettes, data callouts, and uncluttered 16:9 slide layouts for keynotes and pitches.",
+      "scenario": "deck",
+      "category": "general",
+      "examplePrompt": "Build a visual-first 10-slide Series A pitch deck with one clear takeaway per slide, clean traction visuals, generous margins, and cohesive typography."
     },
     {
       "id": "web-design-guidelines",

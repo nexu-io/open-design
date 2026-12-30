@@ -65,7 +65,7 @@ test('design catalog resolves all scenarios, templates, systems, curated style s
   }
 
   const skills = catalog.skills();
-  assert.equal(skills.length, 91, `expected 91 curated design style & craft skills, got ${skills.length}`);
+  assert.equal(skills.length, 115, `expected 115 curated design style & craft skills, got ${skills.length}`);
   const skillIds = new Set<string>();
   for (const summary of skills) {
     assert(!skillIds.has(summary.id), `duplicate skill id ${summary.id}`);
@@ -321,7 +321,7 @@ test('designCatalog().system resolves case-insensitive slugs, prefixed IDs, and 
   assert.equal(catalog.system('does-not-exist-xyz'), null);
 });
 
-test('flagship 19 creation skills load cleanly with valid frontmatter, licenses, zh-CN aliases, and zero unregistered opentv_* tools', () => {
+test('flagship 43 creation skills (Wave 1 + Wave 2) load cleanly with valid frontmatter, licenses, zh-CN aliases, and zero unregistered opentv_* tools', () => {
   resetDesignCatalogCache();
   const catalog = designCatalog();
   const zh = JSON.parse(readFileSync(zhMentionsPath, 'utf8')) as {
@@ -330,6 +330,7 @@ test('flagship 19 creation skills load cleanly with valid frontmatter, licenses,
   };
 
   const flagshipIds = [
+    // Wave 1 (19)
     'viral-video-remix',
     'first-last-frame-vfx-transition',
     'ecommerce-listing-kit',
@@ -349,6 +350,31 @@ test('flagship 19 creation skills load cleanly with valid frontmatter, licenses,
     'film-lookbook-style-bible',
     'playable-game-builder',
     'game-pv-assets-pack',
+    // Wave 2 (24)
+    'virtual-try-on-outfit',
+    'giant-product-surreal-ad',
+    'miniature-product-world',
+    'brand-tvc-commercial-film',
+    'ecommerce-hero-resize-adapt',
+    'product-unboxing-reveal',
+    'ai-music-video-mv',
+    'ai-anime-comic-drama',
+    'ai-digital-human-presenter',
+    'novel-to-short-drama',
+    'hero-entrance-spotlight',
+    'handdrawn-live-doodle-video',
+    'painting-scene-flythrough',
+    'lifestyle-handheld-vlog',
+    'brand-mascot-ip-designer',
+    'visual-infographic-designer',
+    'ai-documentary-storyteller',
+    'high-conversion-ad-copy',
+    'social-og-share-cards',
+    'visual-slide-deck-maker',
+    'podcast-video-repurpose',
+    'game-level-and-feel-polish',
+    'interactive-visual-novel',
+    'pet-portrait-studio',
   ];
 
   for (const id of flagshipIds) {
@@ -367,7 +393,7 @@ test('flagship 19 creation skills load cleanly with valid frontmatter, licenses,
     assert.ok(zh.skills[id]?.trim().length >= 2, `flagship skill "${id}" must have a zh-CN title`);
     assert.ok((zh.skillAliases?.[id]?.length ?? 0) >= 1, `flagship skill "${id}" must have zh-CN search aliases`);
   }
-  for (const apacheGameSkill of ['playable-game-builder', 'game-pv-assets-pack']) {
+  for (const apacheGameSkill of ['playable-game-builder', 'game-pv-assets-pack', 'game-level-and-feel-polish', 'interactive-visual-novel']) {
     const noticePath = path.join(designLibraryRoot, 'skills', apacheGameSkill, 'NOTICE');
     assert.ok(existsSync(noticePath), `${apacheGameSkill} must bundle Apache-2.0 NOTICE`);
     const noticeBody = readFileSync(noticePath, 'utf8');

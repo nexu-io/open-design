@@ -1,0 +1,14 @@
+awesome-gamedev-agent-skills
+Copyright 2026 Abhishek Barali and the awesome-gamedev-agent-skills contributors
+Source: https://github.com/gamedev-skills/awesome-gamedev-agent-skills (Apache-2.0)
+
+Adapted and integrated for OpenDesign (Copyright 2026 OpenDesign Contributors).
+
+This product is licensed under the Apache License, Version 2.0 (see ../../LICENSE-open-design for the full license text and LICENSE for per-skill attribution).
+
+Game engine, framework, and platform names referenced in this skill (including
+but not limited to Godot, Unity, Unreal Engine, Phaser, PixiJS, three.js,
+Babylon.js, Bevy, GameMaker, LÖVE, MonoGame, Ren'Py, Ink, and Yarn Spinner) are
+trademarks of their respective owners and are used for identification and
+descriptive purposes only. Their use does not imply any affiliation with or
+endorsement by those owners.

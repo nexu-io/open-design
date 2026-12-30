@@ -25,6 +25,31 @@ const shortNames = new Map([
   ['multi-angle-relight', '多角度重拍打光'],
   ['film-lookbook-style-bible', '影视光影圣经'],
   ['video-dubbing-lipsync', '多语翻译与配音'],
+  // Wave-2 24 high-value creation skills
+  ['virtual-try-on-outfit', 'AI虚拟试衣换装'],
+  ['giant-product-surreal-ad', '巨物创意广告大片'],
+  ['miniature-product-world', '微观小人国商品片'],
+  ['brand-tvc-commercial-film', '大牌质感TVC广告'],
+  ['ecommerce-hero-resize-adapt', '电商主图多尺寸扩图'],
+  ['product-unboxing-reveal', '创意破纸开箱特效'],
+  ['ai-music-video-mv', 'AI音乐MV卡点分镜'],
+  ['ai-anime-comic-drama', 'AI漫剧与知识条漫'],
+  ['ai-digital-human-presenter', '数字人口播主播'],
+  ['novel-to-short-drama', '小说改编竖屏短剧'],
+  ['hero-entrance-spotlight', '角色高燃登场大片'],
+  ['handdrawn-live-doodle-video', '实拍加手绘涂鸦特效'],
+  ['painting-scene-flythrough', '名画实景FPV穿越'],
+  ['lifestyle-handheld-vlog', '松弛感生活Vlog导演'],
+  ['brand-mascot-ip-designer', '品牌吉祥物IP设计'],
+  ['visual-infographic-designer', '高颜值信息图制作'],
+  ['ai-documentary-storyteller', '历史人物纪录片导演'],
+  ['high-conversion-ad-copy', '高转化广告落地文案'],
+  ['social-og-share-cards', '社媒OG与艺术字卡'],
+  ['visual-slide-deck-maker', '视觉系PPT路演画册'],
+  ['podcast-video-repurpose', '播客访谈精华拆条'],
+  ['game-level-and-feel-polish', '游戏关卡与打击感调优'],
+  ['interactive-visual-novel', '互动剧情视觉小说'],
+  ['pet-portrait-studio', '萌宠影棚大片写真'],
   // Competitor & top Motion skills
   ['higgsfield-faceless-video', '无人出镜科普'],
   ['higgsfield-product-photoshoot', '商品棚拍大片'],
@@ -277,6 +302,31 @@ const PRIORITY_ORDER = [
   'cinema-camera-action-director', // 动作控制/大师运镜
   'image-hd-upscale-restore', // 画质增强/高清修复
   'multi-angle-relight', // 多角度视角/智能打光
+  // #17–#40: High-demand Wave-2 competitor-validated hits & core creative flagships
+  'virtual-try-on-outfit', // AI虚拟试衣换装
+  'giant-product-surreal-ad', // 巨物创意广告大片
+  'ai-music-video-mv', // AI音乐MV卡点分镜
+  'ai-anime-comic-drama', // AI漫剧与知识条漫
+  'ai-digital-human-presenter', // 数字人口播主播
+  'brand-tvc-commercial-film', // 大牌质感TVC广告
+  'miniature-product-world', // 微观小人国商品片
+  'product-unboxing-reveal', // 创意破纸开箱特效
+  'novel-to-short-drama', // 小说改编竖屏短剧
+  'hero-entrance-spotlight', // 角色高燃登场大片
+  'handdrawn-live-doodle-video', // 实拍加手绘涂鸦特效
+  'painting-scene-flythrough', // 名画实景FPV穿越
+  'pet-portrait-studio', // 萌宠影棚大片写真
+  'ecommerce-hero-resize-adapt', // 电商主图多尺寸扩图
+  'lifestyle-handheld-vlog', // 松弛感生活Vlog导演
+  'brand-mascot-ip-designer', // 品牌吉祥物IP设计
+  'visual-infographic-designer', // 高颜值信息图制作
+  'ai-documentary-storyteller', // 历史人物纪录片导演
+  'high-conversion-ad-copy', // 高转化广告落地文案
+  'social-og-share-cards', // 社媒OG与艺术字卡
+  'visual-slide-deck-maker', // 视觉系PPT路演画册
+  'podcast-video-repurpose', // 播客访谈精华拆条
+  'game-level-and-feel-polish', // 游戏关卡与打击感调优
+  'interactive-visual-novel', // 互动剧情视觉小说
   'video-dubbing-lipsync', // 多语翻译/对口型配音
   'viral-3d-blindbox-portrait', // AI写真/3D潮玩手办
   'film-lookbook-style-bible', // 影视光影/风格统一
@@ -348,6 +398,24 @@ const suggestedIds = new Set<string>([
   'film-lookbook-style-bible',
   'playable-game-builder',
   'game-pv-assets-pack',
+  // Wave-2 flagship suggested hits
+  'virtual-try-on-outfit',
+  'giant-product-surreal-ad',
+  'miniature-product-world',
+  'brand-tvc-commercial-film',
+  'product-unboxing-reveal',
+  'ai-music-video-mv',
+  'ai-anime-comic-drama',
+  'ai-digital-human-presenter',
+  'novel-to-short-drama',
+  'hero-entrance-spotlight',
+  'handdrawn-live-doodle-video',
+  'painting-scene-flythrough',
+  'brand-mascot-ip-designer',
+  'visual-infographic-designer',
+  'visual-slide-deck-maker',
+  'interactive-visual-novel',
+  'pet-portrait-studio',
   'card-xiaohongshu',
   'poster-hero',
   'brandkit',
@@ -374,6 +442,31 @@ const explicitClassification = new Map<string, SkillClassification>([
   ['playable-game-builder', { scenes: ['games'], studio: 'game' }],
   ['game-pv-assets-pack', { scenes: ['games'], studio: 'game' }],
   ['viral-3d-blindbox-portrait', { scenes: ['games', 'marketing'], studio: 'image' }],
+  // Wave-2 24 high-value creation skills
+  ['virtual-try-on-outfit', { scenes: ['ecommerce', 'marketing'], studio: 'image', extraStudios: ['video'] }],
+  ['giant-product-surreal-ad', { scenes: ['ecommerce', 'marketing'], studio: 'image', extraStudios: ['video'] }],
+  ['miniature-product-world', { scenes: ['ecommerce', 'marketing'], studio: 'image', extraStudios: ['video'] }],
+  ['brand-tvc-commercial-film', { scenes: ['marketing', 'ecommerce'], studio: 'video' }],
+  ['ecommerce-hero-resize-adapt', { scenes: ['ecommerce'], studio: 'image' }],
+  ['product-unboxing-reveal', { scenes: ['ecommerce', 'marketing'], studio: 'video' }],
+  ['ai-music-video-mv', { scenes: ['content', 'marketing'], studio: 'video' }],
+  ['ai-anime-comic-drama', { scenes: ['content'], studio: 'short-drama', extraStudios: ['image'] }],
+  ['ai-digital-human-presenter', { scenes: ['marketing', 'content'], studio: 'video' }],
+  ['novel-to-short-drama', { scenes: ['content'], studio: 'short-drama' }],
+  ['hero-entrance-spotlight', { scenes: ['content', 'games'], studio: 'video', extraStudios: ['short-drama'] }],
+  ['handdrawn-live-doodle-video', { scenes: ['content', 'marketing'], studio: 'video' }],
+  ['painting-scene-flythrough', { scenes: ['content', 'marketing'], studio: 'video' }],
+  ['lifestyle-handheld-vlog', { scenes: ['content', 'marketing'], studio: 'video' }],
+  ['brand-mascot-ip-designer', { scenes: ['marketing'], studio: 'image', extraStudios: ['design'] }],
+  ['visual-infographic-designer', { scenes: ['marketing', 'product'], studio: 'image', extraStudios: ['design'] }],
+  ['ai-documentary-storyteller', { scenes: ['content', 'marketing'], studio: 'video' }],
+  ['high-conversion-ad-copy', { scenes: ['marketing', 'ecommerce'], studio: 'design' }],
+  ['social-og-share-cards', { scenes: ['marketing', 'content'], studio: 'image', extraStudios: ['design'] }],
+  ['visual-slide-deck-maker', { scenes: ['product', 'marketing'], studio: 'design', extraStudios: ['image'] }],
+  ['podcast-video-repurpose', { scenes: ['product', 'content'], studio: 'video', extraStudios: ['design'] }],
+  ['game-level-and-feel-polish', { scenes: ['games'], studio: 'game' }],
+  ['interactive-visual-novel', { scenes: ['games', 'content'], studio: 'game' }],
+  ['pet-portrait-studio', { scenes: ['games', 'content'], studio: 'image' }],
   // Competitor & key Motion skills
   ['higgsfield-product-photoshoot', { scenes: ['ecommerce'], studio: 'image', extraStudios: ['video'] }],
   ['higgsfield-marketplace-cards', { scenes: ['ecommerce'], studio: 'image', extraStudios: ['video'] }],

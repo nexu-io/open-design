@@ -405,10 +405,19 @@ const DESIGN_SKILL_DELIVERABLES: Readonly<Record<string, DesignSkillDeliverable>
   'video-image-reverse-prompt': 'text-plan',
   'short-drama-hook-script-doctor': 'text-plan',
   'script-to-cinema-storyboard': 'text-plan',
+  'novel-to-short-drama': 'text-plan',
+  'high-conversion-ad-copy': 'text-plan',
+  'podcast-video-repurpose': 'text-plan',
+  'painting-scene-flythrough': 'text-plan',
+  'lifestyle-handheld-vlog': 'text-plan',
+  'ai-documentary-storyteller': 'text-plan',
   // Multimodal realism polish (adapts to image, video, or prompt input in general Agent mode)
   'remove-ai-slop-realism': 'adaptive',
-  // Brand identity & visual collateral (not an interactive web page)
+  // Brand identity, vector infographics & visual collateral (Design Studio poster/SVG boards, not interactive web pages)
   'brand-packaging-system': 'brand-visual',
+  'brand-mascot-ip-designer': 'brand-visual',
+  'social-og-share-cards': 'brand-visual',
+  'visual-infographic-designer': 'brand-visual',
   brandkit: 'brand-visual',
   // Video & audio production skills stored in the bundled design skill catalog
   'viral-video-remix': 'media',
@@ -416,6 +425,13 @@ const DESIGN_SKILL_DELIVERABLES: Readonly<Record<string, DesignSkillDeliverable>
   'cinema-camera-action-director': 'media',
   'first-last-frame-vfx-transition': 'media',
   'video-dubbing-lipsync': 'media',
+  'brand-tvc-commercial-film': 'media',
+  'product-unboxing-reveal': 'media',
+  'miniature-product-world': 'media',
+  'ai-music-video-mv': 'media',
+  'ai-digital-human-presenter': 'media',
+  'hero-entrance-spotlight': 'media',
+  'handdrawn-live-doodle-video': 'media',
   // Image-first & visual lookbook skills stored in the bundled design skill catalog
   'ecommerce-listing-kit': 'image',
   'character-turnaround-sheet': 'image',
@@ -424,9 +440,16 @@ const DESIGN_SKILL_DELIVERABLES: Readonly<Record<string, DesignSkillDeliverable>
   'image-hd-upscale-restore': 'image',
   'multi-angle-relight': 'image',
   'film-lookbook-style-bible': 'image',
+  'virtual-try-on-outfit': 'image',
+  'giant-product-surreal-ad': 'image',
+  'ecommerce-hero-resize-adapt': 'image',
+  'ai-anime-comic-drama': 'image',
+  'pet-portrait-studio': 'image',
   // Game skills stored in the bundled design skill catalog
   'playable-game-builder': 'game',
   'game-pv-assets-pack': 'game',
+  'game-level-and-feel-polish': 'game',
+  'interactive-visual-novel': 'game',
 };
 
 function designSkillDeliverable(ref: { id: string; scenario?: string }): DesignSkillDeliverable {
@@ -781,6 +804,10 @@ export function buildSuperAgentHandoff(
           prompt = zh
             ? `使用「${ref.title}」技能生成一组视觉图片作品。`
             : `Use the "${ref.title}" skill to generate a visual image set.`;
+        } else if (ref.scenario === 'deck') {
+          prompt = zh
+            ? `使用「${ref.title}」设计技能制作一套演示文稿。`
+            : `Use the "${ref.title}" design skill to build a presentation deck.`;
         } else {
           prompt = zh
             ? `使用「${ref.title}」设计技能创建一个交互页面。`
