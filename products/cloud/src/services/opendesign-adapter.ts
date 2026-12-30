@@ -6,12 +6,12 @@ import { Readable } from 'node:stream';
 import {
   ProviderError,
   isTransientNetworkError,
-  publicProviderFetch,
   readCappedText,
   retryRead,
   streamMedia,
   type Fetcher,
 } from '../../gateway/network.ts';
+import { resolveOpenDesignGatewayFetchers } from './opendesign-gateway-fetcher.ts';
 import { OPEN_DESIGN_MEDIA_MODELS_PATH, OPEN_DESIGN_MEDIA_PATH } from '../../gateway/opendesign.ts';
 import { httpGatewayError, isTimeoutErrorLike, parseErrorBody, readErrorDetails } from './amr-error.ts';
 import { signupRestrictionMessage } from './signup-restriction.ts';
@@ -94,7 +94,7 @@ export interface OpenDesignGatewayOptions {
   userHeaderName?: string;
   /** Product sent as `X-AMR-Client-Source` (defaults to the running product). */
   clientSource?: ProductId;
-  /** Custom HTTP fetcher (defaults to SSRF-pinned `publicProviderFetch` for HTTPS URLs). */
+  /** Custom HTTP fetcher (defaults to per-target routing: `publicProviderFetch` for HTTPS and unconfigured URLs, `fetch` for configured `http://` internal targets). */
   fetcher?: Fetcher;
   /** Custom streaming media fetcher for credential-free output downloads (tests/local HTTP). */
   mediaStreamer?: (url: string, init: RequestInit) => Promise<Response>;
@@ -186,12 +186,10 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     this.workspaceHeaderName = options.workspaceHeaderName ?? 'x-vela-workspace-id';
     this.userHeaderName = options.userHeaderName ?? 'X-OpenDesign-User-Id';
     this.allowHttpTargets = Boolean(options.fetcher) || this.apiUrl.startsWith('http://');
-    const baseFetcher: Fetcher =
-      options.fetcher ??
-      (this.apiUrl.startsWith('https://') ? publicProviderFetch : fetch);
     const internalTargets = [this.apiUrl, this.linkUrl, ...(this.asrUrl ? [this.asrUrl] : [])];
-    this.rawFetcher = baseFetcher;
-    this.fetcher = options.wrapFetcher ? options.wrapFetcher(baseFetcher, internalTargets) : baseFetcher;
+    ({ rawFetcher: this.rawFetcher, fetcher: this.fetcher } = resolveOpenDesignGatewayFetchers({
+      customFetcher: options.fetcher, internalTargets, allowHttpTargets: this.allowHttpTargets, wrapFetcher: options.wrapFetcher,
+    }));
     this.mediaStreamer =
       options.mediaStreamer ??
       (options.fetcher
