@@ -94,6 +94,18 @@ function toolbarAction(label: 'Share' | 'Export'): HTMLButtonElement {
   return node;
 }
 
+function mockToolbarPosition(left: number) {
+  const exp = toolbarAction('Export');
+  const share = toolbarAction('Share');
+  vi.spyOn(exp, 'getBoundingClientRect').mockImplementation(() => new DOMRect(left, 20, 84, 32));
+  vi.spyOn(share, 'getBoundingClientRect').mockImplementation(() => new DOMRect(left + 90, 20, 80, 32));
+  vi.spyOn(exp.parentElement!, 'getBoundingClientRect').mockImplementation(() => new DOMRect(left, 20, 170, 32));
+  return (nextLeft: number) => {
+    left = nextLeft;
+    fireEvent(window, new Event('resize'));
+  };
+}
+
 async function waitForToolbar(): Promise<void> {
   await waitFor(() => expect(document.querySelector('button.chrome-action-unified[aria-label="Share"]')).not.toBeNull());
 }
@@ -131,6 +143,34 @@ describe('OPEND-2552 · 右上角 Share / Export 是可反复开关的入口', (
 
     fireEvent.click(toolbarAction('Export'));
     await waitFor(() => expect(exportPanel(), '收起之后再也打不开了').not.toBeNull());
+  });
+
+  it('窄窗口中 Share 被完全裁掉时，仍能从可见的 Export 打开菜单', async () => {
+    stubFetch();
+    renderViewer();
+    await waitForToolbar();
+    const exp = toolbarAction('Export');
+    const moveToolbar = mockToolbarPosition(window.innerWidth - 86);
+
+    fireEvent.click(exp);
+    await waitFor(() => expect(exportPanel()).not.toBeNull());
+    expect(exp).toHaveAttribute('aria-expanded', 'true');
+
+    moveToolbar(window.innerWidth + 1);
+    await waitFor(() => expect(exportPanel()).toBeNull());
+  });
+
+  it('缩窄窗口后 Share 被完全裁掉时，即使 Export 仍可见也要收起分享菜单', async () => {
+    stubFetch();
+    renderViewer();
+    await waitForToolbar();
+    const moveToolbar = mockToolbarPosition(window.innerWidth - 180);
+    fireEvent.click(toolbarAction('Share'));
+    await waitFor(() => expect(sharePanel()).not.toBeNull());
+
+    moveToolbar(window.innerWidth - 86);
+    await waitFor(() => expect(sharePanel()).toBeNull());
+    expect(toolbarAction('Share')).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('两枚互斥:开着 Share 时点 Export 换页签,不叠出第二块面板', async () => {
