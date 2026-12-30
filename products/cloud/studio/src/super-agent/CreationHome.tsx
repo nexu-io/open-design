@@ -143,11 +143,11 @@ export function CreationHome({ active, composer, examples, templates, onModeInte
           >
             {card.hub === 'seedance-2-6' ? (
               <span className="om-sa-seedance-cover om-home-model-seedance">
-                <SeedanceCover compactBrand={false} active={active && previewReady} poster={card.art} src={seedanceVideo} wordmark={seedanceWordmark} />
+                <SeedanceCover compactBrand={false} eager active={active && previewReady} poster={card.art} src={seedanceVideo} wordmark={seedanceWordmark} />
               </span>
             ) : (
               <span className="om-sa-starter-surface">
-                <img className="om-sa-tile-art" src={card.art} alt="" loading="lazy" decoding="async" draggable={false} />
+                <img className="om-sa-tile-art" src={card.art} alt="" width={86} height={66} loading="eager" decoding="async" draggable={false} />
                 <span className="om-sa-tile-copy">
                   <strong>{card.hub ? card.title : t(card.title)}</strong>
                   <small>{t(card.description)}</small>

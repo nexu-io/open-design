@@ -3919,6 +3919,21 @@ describe('Cloud API Entrypoint — Static Assets, Read-Only GSAP & API 404 vs SP
         isolatedHtml,
         /<link rel="preconnect" href="https:\/\/r\.open-design\.ai" crossorigin>/,
       );
+      assert.equal(
+        (isolatedHtml.match(/rel="preconnect" href="https:\/\/r\.open-design\.ai"/g) ?? []).length,
+        1,
+      );
+      const isolatedAgent = await isolated.app.request('/agent');
+      assert.equal(isolatedAgent.status, 200);
+      const isolatedAgentHtml = await isolatedAgent.text();
+      assert.doesNotMatch(
+        isolatedAgentHtml,
+        /<link rel="preconnect" href="https:\/\/preview\.example\.test"/,
+      );
+      assert.equal(
+        (isolatedAgentHtml.match(/rel="preconnect" href="https:\/\/r\.open-design\.ai"/g) ?? []).length,
+        1,
+      );
     }
   });
 });

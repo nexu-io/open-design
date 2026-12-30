@@ -5937,6 +5937,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       },
     });
   });
+  gallery.get('/cards', c => publicGames.cards(c));
   gallery.get('/:id/card', optionalGameAuth(authMiddleware), async c => {
     const auth = c.get('auth');
     if (auth && hasScope(auth, 'projects:read')) return toCloudBridge(c);
@@ -6387,9 +6388,21 @@ export function createApiApp(deps: CreateApiAppDeps): {
         injectRuntimeConfigIntoHtml(localizedHtml, browserObservabilityConfig),
         cloudTracking.browserConfig(),
       );
+      const opendesignCloudPreload = designStudioEnabled && externalOpenDesignConfigured(config);
+      const resolvedRoutePreloadKey = notFoundRoute
+        ? null
+        : routePreloadKeyForPath(pathname, requestUrl.searchParams, { opendesignCloud: opendesignCloudPreload });
+      // Only a direct, explicit project open needs the editor inventory and root source.
+      // The normal authenticated GETs consume these navigation-scoped browser preloads.
+      const projectId = editorProjectIdFromPath(pathname) ?? requestUrl.searchParams.get('project');
+      const sessionId = requestUrl.searchParams.get('session');
+      const needsPreviewPreconnect = previewHostIsolationEnabled && previewOriginUrl
+        && (resolvedRoutePreloadKey !== 'agent' || Boolean(projectId));
       const preconnectHints = [
-        '<link rel="preconnect" href="https://r.open-design.ai" crossorigin>',
-        ...(previewHostIsolationEnabled && previewOriginUrl
+        ...(renderedHtml.includes('rel="preconnect" href="https://r.open-design.ai"')
+          ? []
+          : ['<link rel="preconnect" href="https://r.open-design.ai" crossorigin>']),
+        ...(needsPreviewPreconnect
           ? [
               // Non-CORS preconnect warms the navigation socket pool used by game/motion iframes;
               // the crossorigin hint warms the anonymous CORS socket pool for module/asset fetches.
@@ -6413,18 +6426,13 @@ export function createApiApp(deps: CreateApiAppDeps): {
         ? oneTapGuestProbeMeta(config) : '';
       const popupOrigin = notFoundRoute || previewHostRequests.has(c.req.raw) ? null : hostedPopupOrigin(config, publicOrigin, requestUrl);
       const authMeta = `<meta name="openmotion-auth" content="${cloudAuthState}" data-one-tap="${oneTapEnabled ? '1' : '0'}" data-embedded-auth="${embeddedAuth ? '1' : '0'}"${guestProbe}${hostedPopupMeta(config, popupOrigin)}${mergedSiteAmrSignoutMeta(config, c.req.raw)}>`;
-      // Only a direct, explicit project open needs the editor inventory and root source.
-      // The normal authenticated GETs consume these navigation-scoped browser preloads.
-      const projectId = editorProjectIdFromPath(pathname) ?? requestUrl.searchParams.get('project');
-      const sessionId = requestUrl.searchParams.get('session');
       const projectHints = (cloudAuthState === 'session' || cloudAuthState === 'dev') && isEditorSpaPath(pathname, requestUrl.search) && isUuid(projectId)
         && (!sessionId || isUuid(sessionId)) && requestUrl.searchParams.get('templates') !== '1'
         ? `<link rel="preload" as="fetch" crossorigin data-editor-bootstrap href="/api/projects/${projectId}?view=editor" fetchpriority="high"><link rel="preload" as="fetch" crossorigin data-editor-bootstrap href="${projectSourceReadUrl(projectId, 'index.html')}">`
         : '';
-      const opendesignCloudPreload = designStudioEnabled && externalOpenDesignConfigured(config);
       const routePreloadManifest = notFoundRoute ? null : await loadRoutePreloadManifest(studioBuildDir);
       const routePreloadHints = renderRoutePreloadHints(
-        routePreloadManifest, notFoundRoute ? null : routePreloadKeyForPath(pathname, requestUrl.searchParams, { opendesignCloud: opendesignCloudPreload }),
+        routePreloadManifest, resolvedRoutePreloadKey,
         renderedHtml, { acceptLanguage: c.req.header('accept-language'), pathname: notFoundRoute ? undefined : pathname, query: notFoundRoute ? undefined : requestUrl.searchParams, opendesignCloud: opendesignCloudPreload },
       );
       const productScript = runtimeProductTag(runtimeProductId);
