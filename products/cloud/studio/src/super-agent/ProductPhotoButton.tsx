@@ -1,6 +1,8 @@
 import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
+import { stageDramaProductPhoto } from '../apps/workflowAppsClient';
 import { StudioToastViewport } from '../components/StudioToastViewport';
+import { inferUploadMimeType } from '../hooks/cloudDirectUpload';
 import { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { uploadLibraryAsset } from '../motion/assetClient';
@@ -53,9 +55,10 @@ export function ProductPhotoButton({ active }: { active: boolean }) {
     if (active) openAds?.({ reference: { assetId, versionId }, name });
   });
 
-  const fail = useEffectEvent((name: string, reason: unknown) => {
-    const message = reason instanceof AssetUploadError && reason.outcome === 'unknown'
-      ? t('Check the asset library before uploading unconfirmed files again.')
+  const fail = useEffectEvent((name: string, kind: 'auth' | 'network' | 'unknown' | 'failed') => {
+    const message = kind === 'auth' ? t('Sign-in timed out.')
+      : kind === 'network' ? t('Upload failed: network error')
+      : kind === 'unknown' ? t('Check the asset library before uploading unconfirmed files again.')
       : t('Could not upload {name}', { name });
     showToast(message, 'error', 'feedback');
   });
@@ -81,7 +84,13 @@ export function ProductPhotoButton({ active }: { active: boolean }) {
       setSelection(null);
       return;
     }
-    if (hydrating) return;
+    if (hydrating) {
+      const timer = window.setTimeout(() => {
+        setSelection(null);
+        fail(selection.file.name, 'auth');
+      }, 12_000);
+      return () => window.clearTimeout(timer);
+    }
     if (guest) {
       setSelection(null);
       // A cold tab can finish checking the session after the picker closes.
@@ -92,18 +101,46 @@ export function ProductPhotoButton({ active }: { active: boolean }) {
     const controller = new AbortController();
     const epoch = getPrivateStorageEpoch();
     const current = () => !controller.signal.aborted && isCurrentPrivateStorageEpoch(epoch);
-    void uploadLibraryAsset(file, { signal: controller.signal }).then(asset => {
+    // A stalled request can outlive the browser's UI. Release the picker even
+    // when a transport ignores abort, and ignore its eventual completion.
+    let timer: number;
+    const watch = (idleMs: number, confirming = false) => {
+      if (!current()) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        if (current()) fail(file.name, confirming ? 'unknown' : 'network');
+        controller.abort();
+        setSelection(null);
+      }, idleMs);
+    };
+    watch(15_000);
+    // The same-origin staging endpoint only accepts JPEG, PNG and WebP up to 10 MiB.
+    const canStage = file.size <= 10 * 1024 * 1024 &&
+      ['image/jpeg', 'image/png', 'image/webp'].includes(inferUploadMimeType(file));
+    void uploadLibraryAsset(file, {
+      signal: controller.signal,
+      directTimeoutMs: 20_000,
+      onProgress: update => watch(30_000, update.phase === 'processing'),
+      stageFallback: canStage ? (photo, mimeType, signal) => {
+        watch(25_000);
+        return stageDramaProductPhoto(photo, mimeType, signal);
+      } : undefined,
+    }).then(asset => {
       checkMissedLogout();
       if (current()) finish(asset.id, asset.currentVersionId, asset.name || file.name);
     }).catch(reason => {
       if (!current()) return;
       if (!handleAdsMonetizationError(reason, { modality: 'image' })) {
-        fail(file.name, reason);
+        fail(file.name, reason instanceof AssetUploadError && reason.outcome === 'unknown' ? 'unknown' : 'failed');
       }
     }).finally(() => {
+      window.clearTimeout(timer);
       if (!controller.signal.aborted) setSelection(null);
     });
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
   }, [selection, active, guest, hydrating]);
 
   if (!openAds) return null;
