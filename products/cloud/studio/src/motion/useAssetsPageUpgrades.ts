@@ -12,7 +12,7 @@ import type { AssetDraft } from './AssetComposer';
 import type { AssetQuickStudioAction } from './AssetDetailWorkspace';
 import type { AssetToolbarTabCounts } from './AssetGalleryToolbar';
 import { mediaEditorDestination, type StudioDestination } from './studioDestinations';
-import type { AssetVisibilityFilter, StudioProjectSelection } from './StudioProjectsSection';
+import { designScenarioLabel, type AssetVisibilityFilter, type StudioProjectSelection } from './StudioProjectsSection';
 import type { GameCard } from '../../../shared/game-contract';
 import type { TvProjectCard } from './tv/TvAssetsSection';
 import { motionApi, type SavedProject } from './useWorkspace';
@@ -186,6 +186,7 @@ export function useAssetsLibrarySummary({
   opentvCloudEnabled: boolean;
   gameRowColumns: number;
 }) {
+  const { t } = useI18n();
   const trashedProjectCount = trashedDesignProjects.length + trashedMotionProjects.length;
 
   const toGameSearchable = (g: GameCard) => ({
@@ -199,15 +200,119 @@ export function useAssetsLibrarySummary({
     ],
   });
 
-  const hasMatchingProjectsInAll = useMemo(() => {
+  const {
+    filteredDesignProjects,
+    allDesignResults,
+    filteredMotionProjects,
+    filteredGames,
+    filteredTvProjects,
+    allMatchingProjectsCount,
+    hasMatchingProjectsInAll,
+    activeSearchResultCount,
+    hasRenderedProjectCreateAction,
+  } = useMemo(() => {
+    const matchesVisibility = (visibility?: 'private' | 'team') => (
+      visibilityFilter === 'all'
+        ? true
+        : visibilityFilter === 'team'
+          ? visibility === 'team'
+          : visibility !== 'team'
+    );
     const trimmed = query.trim();
-    if (!showAllProjectsShelf || !trimmed) return false;
-    if (rankSearchResults(designProjects ?? [], trimmed, p => ({ id: p.id, title: p.title, subtitle: p.scenario ?? 'design', tags: [p.scenario ?? 'design'] })).length > 0) return true;
-    if (rankSearchResults(motionProjects ?? [], trimmed, p => ({ id: p.id, title: p.title, subtitle: 'Motion' })).length > 0) return true;
-    if (gameStudioEnabled && rankSearchResults(games ?? [], trimmed, toGameSearchable).length > 0) return true;
-    if (opentvCloudEnabled && rankSearchResults(tvProjects ?? [], trimmed, p => ({ id: p.id, title: p.title, subtitle: p.kind ?? 'tv', tags: [p.kind ?? 'tv'] })).length > 0) return true;
-    return false;
-  }, [showAllProjectsShelf, query, designProjects, motionProjects, gameStudioEnabled, games, opentvCloudEnabled, tvProjects]);
+    const toDesignSearchable = (project: AssetDesignProject) => ({
+      id: project.id,
+      title: project.title,
+      subtitle: designScenarioLabel(project.scenario, t),
+      tags: [project.scenario ?? 'design'],
+    });
+    const designBase = (designProjects ?? []).filter(project => {
+      const scenarioOk = !designScenarioFilter
+        || project.scenario === designScenarioFilter
+        || (designScenarioFilter === 'design-system' && Boolean(project.scenario && project.designSystemId));
+      return scenarioOk && matchesVisibility(project.visibility);
+    });
+    const nextFilteredDesign = trimmed
+      ? rankSearchResults(designBase, trimmed, toDesignSearchable).map(r => r.item)
+      : designBase;
+
+    const motionBase = (motionProjects ?? []).filter(project => matchesVisibility(project.visibility));
+    const nextFilteredMotion = trimmed
+      ? rankSearchResults(motionBase, trimmed, p => ({ id: p.id, title: p.title, subtitle: 'Motion' })).map(r => r.item)
+      : motionBase;
+
+    const gamesBase = gameStudioEnabled ? (games ?? []).filter(game => matchesVisibility(game.visibility)) : [];
+    const nextFilteredGames = trimmed
+      ? rankSearchResults(gamesBase, trimmed, toGameSearchable).map(r => r.item)
+      : gamesBase;
+
+    const tvBase = opentvCloudEnabled ? (tvProjects ?? []).filter(project => matchesVisibility(project.visibility)) : [];
+    const nextFilteredTv = trimmed
+      ? rankSearchResults(tvBase, trimmed, p => ({ id: p.id, title: p.title, subtitle: p.kind ?? 'tv', tags: [p.kind ?? 'tv'] })).map(r => r.item)
+      : tvBase;
+
+    const allDesignResults = trimmed
+      ? rankSearchResults(designProjects ?? [], trimmed, toDesignSearchable).map(r => r.item)
+      : designProjects ?? [];
+    const allMotionMatches = trimmed
+      ? rankSearchResults(motionProjects ?? [], trimmed, p => ({ id: p.id, title: p.title, subtitle: 'Motion' })).length
+      : (motionProjects ?? []).length;
+    const allGameMatches = gameStudioEnabled
+      ? (trimmed ? rankSearchResults(games ?? [], trimmed, toGameSearchable).length : (games ?? []).length)
+      : 0;
+    const allTvMatches = opentvCloudEnabled
+      ? (trimmed ? rankSearchResults(tvProjects ?? [], trimmed, p => ({ id: p.id, title: p.title, subtitle: p.kind ?? 'tv', tags: [p.kind ?? 'tv'] })).length : (tvProjects ?? []).length)
+      : 0;
+    const nextAllProjectsCount = showAllProjectsShelf
+      ? allDesignResults.length + allMotionMatches + allGameMatches + allTvMatches
+      : 0;
+
+    let nextActiveSearchResultCount = browserTotal ?? 0;
+    let nextHasRenderedProjectCreateAction = false;
+    if (!studio && studioProjectView === 'design') {
+      nextActiveSearchResultCount = nextFilteredDesign.length;
+      nextHasRenderedProjectCreateAction = nextFilteredDesign.length > 0;
+    } else if (!studio && studioProjectView === 'motion') {
+      nextActiveSearchResultCount = nextFilteredMotion.length;
+      nextHasRenderedProjectCreateAction = nextFilteredMotion.length > 0;
+    } else if (!studio && studioProjectView === 'games' && gameStudioEnabled) {
+      nextActiveSearchResultCount = nextFilteredGames.length;
+      nextHasRenderedProjectCreateAction = nextFilteredGames.length > 0;
+    } else if (!studio && studioProjectView === 'tv' && opentvCloudEnabled) {
+      nextActiveSearchResultCount = nextFilteredTv.length;
+      nextHasRenderedProjectCreateAction = nextFilteredTv.length > 0;
+    } else if (showAllProjectsShelf) {
+      nextActiveSearchResultCount = (browserTotal ?? 0) + nextAllProjectsCount;
+      nextHasRenderedProjectCreateAction = nextAllProjectsCount > 0;
+    }
+
+    return {
+      filteredDesignProjects: nextFilteredDesign,
+      allDesignResults,
+      filteredMotionProjects: nextFilteredMotion,
+      filteredGames: nextFilteredGames,
+      filteredTvProjects: nextFilteredTv,
+      allMatchingProjectsCount: nextAllProjectsCount,
+      hasMatchingProjectsInAll: Boolean(showAllProjectsShelf && trimmed && nextAllProjectsCount > 0),
+      activeSearchResultCount: nextActiveSearchResultCount,
+      hasRenderedProjectCreateAction: !studio && !workspaceReadOnly && nextHasRenderedProjectCreateAction,
+    };
+  }, [
+    studio,
+    studioProjectView,
+    t,
+    designScenarioFilter,
+    visibilityFilter,
+    showAllProjectsShelf,
+    workspaceReadOnly,
+    query,
+    browserTotal,
+    designProjects,
+    motionProjects,
+    gameStudioEnabled,
+    games,
+    opentvCloudEnabled,
+    tvProjects,
+  ]);
 
   const tabCounts = useMemo<AssetToolbarTabCounts>(() => {
     const counts: AssetToolbarTabCounts = {};
@@ -244,6 +349,7 @@ export function useAssetsLibrarySummary({
     trashedProjectCount,
   ]);
 
+  const visibleAssetIds = useMemo(() => visibleAssets.map(asset => asset.id), [visibleAssets]);
   const { visibleBulkIds, unmanageableBulkIds } = useMemo(() => {
     const ids: string[] = [];
     const unmanageable = new Set<string>();
@@ -253,66 +359,36 @@ export function useAssetsLibrarySummary({
       ids.push(fullId);
       if (!canManage(isOwner)) unmanageable.add(fullId);
     };
-    const matchesVisibility = (visibility?: 'private' | 'team') => (
-      visibilityFilter === 'all'
-        ? true
-        : visibilityFilter === 'team'
-          ? visibility === 'team'
-          : visibility !== 'team'
-    );
     const q = query.trim();
     if (!studio && kind === 'trash' && !workspaceReadOnly) {
       for (const project of trashedDesignProjects) {
         if (project.canManageProject) ids.push(`trash-design:${project.id}`);
       }
       for (const project of trashedMotionProjects) ids.push(`trash-motion:${project.id}`);
-      for (const asset of visibleAssets) ids.push(asset.id);
-      return { visibleBulkIds: ids, unmanageableBulkIds: unmanageable };
+      return { visibleBulkIds: ids.concat(visibleAssetIds), unmanageableBulkIds: unmanageable };
     }
     if (!studio && !workspaceReadOnly && studioProjectView === 'design') {
-      const base = (designProjects ?? []).filter(project => {
-        const scenarioOk = !designScenarioFilter
-          || project.scenario === designScenarioFilter
-          || (designScenarioFilter === 'design-system' && Boolean(project.designSystemId));
-        return scenarioOk && matchesVisibility(project.visibility);
-      });
-      const shown = q
-        ? rankSearchResults(base, q, p => ({ id: p.id, title: p.title, subtitle: p.scenario ?? 'design', tags: [p.scenario ?? 'design'] })).map(r => r.item)
-        : base;
-      for (const project of shown) {
+      for (const project of filteredDesignProjects) {
         if (project.scenario) pushProject('design', project.id, project.isOwner);
       }
       return { visibleBulkIds: ids, unmanageableBulkIds: unmanageable };
     }
     if (!studio && !workspaceReadOnly && studioProjectView === 'motion') {
-      const base = (motionProjects ?? []).filter(project => matchesVisibility(project.visibility));
-      const shown = q
-        ? rankSearchResults(base, q, p => ({ id: p.id, title: p.title, subtitle: 'Motion' })).map(r => r.item)
-        : base;
-      for (const project of shown) pushProject('motion', project.id, project.isOwner);
+      for (const project of filteredMotionProjects) pushProject('motion', project.id, project.isOwner);
       return { visibleBulkIds: ids, unmanageableBulkIds: unmanageable };
     }
     if (!studio && !workspaceReadOnly && studioProjectView === 'games' && gameStudioEnabled) {
-      const base = (games ?? []).filter(game => matchesVisibility(game.visibility));
-      const shown = q
-        ? rankSearchResults(base, q, toGameSearchable).map(r => r.item)
-        : base;
-      for (const game of shown) pushProject('game', game.id, game.isOwner);
+      for (const game of filteredGames) pushProject('game', game.id, game.isOwner);
       return { visibleBulkIds: ids, unmanageableBulkIds: unmanageable };
     }
     if (!studio && !workspaceReadOnly && studioProjectView === 'tv' && opentvCloudEnabled) {
-      const base = (tvProjects ?? []).filter(project => matchesVisibility(project.visibility));
-      const shown = q
-        ? rankSearchResults(base, q, p => ({ id: p.id, title: p.title, subtitle: p.kind ?? 'tv', tags: [p.kind ?? 'tv'] })).map(r => r.item)
-        : base;
-      for (const project of shown) pushProject('tv', project.id, project.isOwner);
+      for (const project of filteredTvProjects) pushProject('tv', project.id, project.isOwner);
       return { visibleBulkIds: ids, unmanageableBulkIds: unmanageable };
     }
     if (showAllProjectsShelf && !workspaceReadOnly) {
-      const designBase = designProjects ?? [];
       const designShelf = (q
-        ? rankSearchResults(designBase, q, p => ({ id: p.id, title: p.title, tags: [p.scenario ?? 'design'] })).map(r => r.item)
-        : [...designBase].sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0))
+        ? allDesignResults
+        : [...allDesignResults].sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0))
       ).slice(0, 5);
       for (const project of designShelf) {
         if (project.scenario) pushProject('design', project.id, project.isOwner);
@@ -340,31 +416,41 @@ export function useAssetsLibrarySummary({
         for (const project of tvShelf) pushProject('tv', project.id, project.isOwner);
       }
     }
-    for (const asset of visibleAssets) ids.push(asset.id);
-    return { visibleBulkIds: ids, unmanageableBulkIds: unmanageable };
+    return { visibleBulkIds: ids.length ? ids.concat(visibleAssetIds) : visibleAssetIds, unmanageableBulkIds: unmanageable };
   }, [
     studio,
     kind,
     studioProjectView,
-    designScenarioFilter,
-    visibilityFilter,
+    filteredDesignProjects,
+    allDesignResults,
+    filteredMotionProjects,
+    filteredGames,
+    filteredTvProjects,
     trashedDesignProjects,
     trashedMotionProjects,
     showAllProjectsShelf,
     workspaceReadOnly,
     isTeamWorkspace,
     query,
-    designProjects,
     motionProjects,
     gameStudioEnabled,
     gameRowColumns,
     games,
     opentvCloudEnabled,
     tvProjects,
-    visibleAssets,
+    visibleAssetIds,
   ]);
 
-  return { trashedProjectCount, hasMatchingProjectsInAll, tabCounts, visibleBulkIds, unmanageableBulkIds };
+  return {
+    trashedProjectCount,
+    hasMatchingProjectsInAll,
+    allMatchingProjectsCount,
+    activeSearchResultCount,
+    hasRenderedProjectCreateAction,
+    tabCounts,
+    visibleBulkIds,
+    unmanageableBulkIds,
+  };
 }
 
 export function resolveBulkSuperAgentAttachments({

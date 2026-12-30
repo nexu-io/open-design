@@ -68,8 +68,8 @@ export async function hasPreviewRisk(runtime: DesktopShellRuntime, signal?: Abor
   return false;
 }
 
-// No production editor save acknowledgement exists yet. A clean unload
-// probe and an unchanged main editor revision are mandatory.
+// Studio's save state only replaces the shell's scan of its own fields. A clean
+// unload probe and an unchanged main editor revision stay mandatory.
 export async function prepareRestart(
   runtime: DesktopShellRuntime, owner: BrowserWindow, recheck: Recheck,
   commit: (others: readonly Editor[]) => void,

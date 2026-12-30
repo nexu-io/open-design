@@ -50,12 +50,12 @@ describe('editor language resources', () => {
     const keys = Object.keys(authRecoveryUi['zh-CN']).sort();
     // These form and modal labels include shared core messages outside this resource.
     const embeddedFormLabels = [
-      'Email', 'Password', 'Verify', 'and', 'Your name', 'Change', 'Continue', 'Sign in',
+      'Email', 'Password', 'and', 'Nickname', 'Continue', 'Log in',
       'Continue with', 'Opens provider page', 'Choose a provider on OpenDesign to continue.',
-      'Verification code', 'Enter the verification code sent to your email.', 'Resend code',
-      'Hide password', 'Show password', 'Start again', 'Set password', 'Create account',
+      'Verification code', 'Resend code',
+      'Hide password', 'Show password', 'Start again', 'Set password and log in', 'Create your account',
       'Continue on OpenDesign', 'By continuing, you agree to the', 'Terms of Service', 'Privacy Policy',
-      'Close', 'Welcome to OpenDesign', 'Turn your ideas into designs.', 'Connecting…',
+      'Close', 'Welcome to OpenDesign', 'Connecting…',
       'Sign-in failed. Please try again or choose another sign-in method.',
       'Email sign-in continues on OpenDesign.', 'Google may open an account selection or provider window.',
     ];

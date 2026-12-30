@@ -12,7 +12,8 @@ import { MediaTabsHost } from './MediaTabsHost';
 import { createPortal } from 'react-dom';
 import { Button } from 'open-design-ui/button';
 import * as tracking from './pageTracking';
-import { trackV2ElementClicked } from './trackingV2';
+import { trackV2ElementClicked, trackV2ElementViewed, trackV2SearchFinished } from './trackingV2';
+import { newTrackingId } from './reporting';
 import { destinationTarget, reportCreativePageView, reportHubClick } from './exploreTracking';
 import { type CSSProperties, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -93,7 +94,7 @@ import { resolveCommunityRemixModelSelection, useUnavailableHubModelFallback } f
 import type { ShowcaseCaseEntry, ShowcaseRemixMeta } from './ModelShowcaseGallery';
 import { isSupportedReferenceMime, OPEN_DESIGN_MAX_REFERENCE_BYTES, prepareReferenceImage, ReferenceImageError } from './compressReferenceImage';
 import { isOpenDesignProvider, modelFamilyLabel } from './imageMenuModels';
-import { AssetGalleryToolbar, type AssetToolbarTabCounts } from './AssetGalleryToolbar';
+import { AssetGalleryToolbar } from './AssetGalleryToolbar';
 import { assetPromptForReuse } from './assetPromptForReuse';
 import { useAccountSummary } from './AccountSettings';
 import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
@@ -1150,7 +1151,15 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
   const visibleAssets = useMemo(() => (browser.data?.assets ?? []), [browser.data?.assets]);
   const [gameRowColumns, setGameRowColumns] = useState(estimateGameRowColumns);
   const showAllProjectsShelf = !studio && kind === 'all' && browser.source === 'all';
-  const { trashedProjectCount, hasMatchingProjectsInAll, tabCounts, visibleBulkIds, unmanageableBulkIds } = useAssetsLibrarySummary({
+  const {
+    trashedProjectCount,
+    hasMatchingProjectsInAll,
+    activeSearchResultCount,
+    hasRenderedProjectCreateAction,
+    tabCounts,
+    visibleBulkIds,
+    unmanageableBulkIds,
+  } = useAssetsLibrarySummary({
     studio: Boolean(studio), kind, studioProjectView, designScenarioFilter, visibilityFilter, showAllProjectsShelf, workspaceReadOnly, isTeamWorkspace,
     query: browser.query, source: browser.source, browserTotal: browser.data?.total ?? null, visibleAssets,
     designProjects: myDesignProjects.projects, motionProjects: myMotionProjects.projects,
@@ -1175,12 +1184,150 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     closePreview, refresh, update, startDraft, openInSuperAgent: chrome?.openInSuperAgent,
     locale, t, showToast: toast.showToast, onError,
   });
+  const inProjectTab = !studio && (designView || motionView || (gameStudioEnabled && gamesView) || (opentvCloudEnabled && tvView));
+  const renderedMediaAssets = useMemo(
+    () => (
+      !inProjectTab && kind !== 'trash' && !browser.error && !browser.authRequired && !browser.stale
+        ? visibleAssets.filter(asset => !asset.trashedAt)
+        : []
+    ),
+    [inProjectTab, kind, browser.error, browser.authRequired, browser.stale, visibleAssets],
+  );
+  const hasRenderedCreateAction = useMemo(() => {
+    if (studio || workspaceReadOnly || !chrome?.openInSuperAgent || selected || libraryActions.bulkSelecting) return false;
+    if (inProjectTab) return hasRenderedProjectCreateAction;
+    if (kind === 'trash') return false;
+    return renderedMediaAssets.length > 0 || (showAllProjectsShelf && hasRenderedProjectCreateAction);
+  }, [studio, workspaceReadOnly, chrome?.openInSuperAgent, selected, libraryActions.bulkSelecting, inProjectTab, hasRenderedProjectCreateAction, kind, renderedMediaAssets, showAllProjectsShelf]);
+  const hasRenderedLastFrameAction = useMemo(() => {
+    if (studio || workspaceReadOnly) return false;
+    if (selected) return !selected.trashedAt && selected.modality === 'video' && Boolean(version);
+    if (libraryActions.bulkSelecting || inProjectTab || kind === 'trash') return false;
+    return renderedMediaAssets.some(asset => asset.modality === 'video');
+  }, [studio, workspaceReadOnly, selected, version, libraryActions.bulkSelecting, inProjectTab, kind, renderedMediaAssets]);
+  useEffect(() => {
+    if (studio || !active || signedOutLibrary || localGuestEntry || !hasRenderedCreateAction) return;
+    trackV2ElementViewed(
+      { page: 'home', scene: 'my_works', area: 'assets_library', element: 'continue_in_agent' },
+      { studio: 'none', workType: 'none', viewKey: 'assets_library_continue_in_agent' },
+    );
+  }, [studio, active, signedOutLibrary, localGuestEntry, hasRenderedCreateAction]);
+  useEffect(() => {
+    if (studio || !active || signedOutLibrary || localGuestEntry || !hasRenderedLastFrameAction) return;
+    trackV2ElementViewed(
+      { page: 'home', scene: 'my_works', area: 'assets_library', element: 'use_as_reference' },
+      { studio: 'none', workType: 'none', viewKey: 'assets_library_video_last_frame' },
+    );
+  }, [studio, active, signedOutLibrary, localGuestEntry, hasRenderedLastFrameAction]);
+  const lastReportedSearchKeyRef = useRef<string | null>(null);
+  const searchTimingRef = useRef<{ key: string; startedAt: number } | null>(null);
+  const trimmedSearchQuery = browser.query.trim();
+  const activeSearchKey = trimmedSearchQuery
+    ? [
+        studioProjectView ?? kind,
+        browser.audioKind,
+        browser.source,
+        browser.sort,
+        designScenarioFilter ?? '',
+        visibilityFilter,
+        trimmedSearchQuery,
+        browser.searchSubmitSeq,
+      ].join('|')
+    : '';
+  useEffect(() => {
+    if (!trimmedSearchQuery) {
+      lastReportedSearchKeyRef.current = null;
+      searchTimingRef.current = null;
+      return;
+    }
+    if (searchTimingRef.current?.key !== activeSearchKey) {
+      searchTimingRef.current = { key: activeSearchKey, startedAt: Date.now() };
+    }
+  }, [trimmedSearchQuery, activeSearchKey]);
+  const mediaSearchSettled = browser.page === 0
+    && Boolean(browser.data)
+    && !browser.stale
+    && !browser.loading
+    && !browser.error
+    && !browser.authRequired;
+  const designCatalogSettled = myDesignProjects.projects !== null || myDesignProjects.error;
+  const motionCatalogSettled = myMotionProjects.projects !== null || myMotionProjects.error;
+  const gamesCatalogSettled = !gameStudioEnabled || myGames.games !== null || myGames.error;
+  const tvCatalogSettled = !(cloudWeb && opentvCloudEnabled && Boolean(tvWorkspaceId))
+    || myTvWorkspace.projects !== null
+    || myTvWorkspace.error;
+  const activeSearchSettled = !trimmedSearchQuery
+    ? false
+    : designView
+      ? myDesignProjects.projects !== null && !myDesignProjects.error
+      : motionView
+        ? myMotionProjects.projects !== null && !myMotionProjects.error
+        : gameStudioEnabled && gamesView
+          ? myGames.games !== null && !myGames.error
+          : opentvCloudEnabled && tvView
+            ? (!tvWorkspaceId || (myTvWorkspace.projects !== null && !myTvWorkspace.error))
+            : mediaSearchSettled && (!showAllProjectsShelf || (designCatalogSettled && motionCatalogSettled && gamesCatalogSettled && tvCatalogSettled));
+  useEffect(() => {
+    if (studio || !active || signedOutLibrary || localGuestEntry || !trimmedSearchQuery || !activeSearchSettled) return;
+    if (lastReportedSearchKeyRef.current === activeSearchKey) return;
+    const emitSearch = () => {
+      if (lastReportedSearchKeyRef.current === activeSearchKey) return;
+      lastReportedSearchKeyRef.current = activeSearchKey;
+      const startedAt = searchTimingRef.current?.key === activeSearchKey ? searchTimingRef.current.startedAt : Date.now();
+      const filterCategory = designView
+        ? 'design'
+        : motionView
+          ? 'motion'
+          : gameStudioEnabled && gamesView
+            ? 'game'
+            : !inProjectTab && kind === 'all'
+              ? 'all'
+              : !inProjectTab && kind === 'video'
+                ? 'video'
+                : 'other';
+      try {
+        trackV2SearchFinished(
+          {
+            search_id: newTrackingId(),
+            search_scope: 'asset',
+            query_text: trimmedSearchQuery,
+            result_count: activeSearchResultCount,
+            filter_category: filterCategory,
+            duration_ms: Math.max(0, Date.now() - startedAt),
+          },
+          { studio: 'none', workType: 'none' },
+        );
+      } catch {
+        // fail-open: telemetry must not interrupt or discard search results
+      }
+    };
+    if (inProjectTab && !browser.submitted) {
+      const timer = setTimeout(emitSearch, 180);
+      return () => clearTimeout(timer);
+    }
+    emitSearch();
+  }, [
+    studio,
+    active,
+    signedOutLibrary,
+    localGuestEntry,
+    trimmedSearchQuery,
+    activeSearchSettled,
+    activeSearchKey,
+    activeSearchResultCount,
+    inProjectTab,
+    browser.submitted,
+    designView,
+    motionView,
+    gameStudioEnabled,
+    gamesView,
+    kind,
+  ]);
   const totalTrashCount = libraryActions.trashAssets.length + trashedProjectCount;
   const { bulkSelectedIdSet, toggleBulkSelectId, quickToggleSelectId } = libraryActions;
   useReportKeepAliveState(!studio && Boolean(creating || uploading || hasActiveGenerationJob || extendingVideoId || updatingAssets.size > 0 || libraryActions.importUrlBusy || libraryActions.bulkDeleting || libraryActions.bulkActionBusy || libraryActions.deletingBusy || libraryActions.trashingBusy || draft.prompt.trim() || draft.references.length > 0 || agentReferences.length > 0), onKeepAliveStateChange);
   const shelfSelecting = !studio && !workspaceReadOnly && libraryActions.bulkSelecting;
   const shelfSelections = useProjectShelfSelections(shelfSelecting, bulkSelectedIdSet, toggleBulkSelectId, !studio && !workspaceReadOnly ? quickToggleSelectId : undefined);
-  const inProjectTab = !studio && (designView || motionView || gamesView || tvView);
   const bulkActionBar = <AssetsBulkActionBar kind={kind} workspaceReadOnly={workspaceReadOnly} visibleAssets={visibleAssets} selectableIds={visibleBulkIds} totalTrashCount={totalTrashCount} actions={libraryActions} onExitTrash={() => { setKind('all'); libraryActions.setBulkSelecting(false); libraryActions.setBulkSelectedIds([]); }} />;
   const libraryToolbar = <AssetGalleryToolbar
     browser={browser} hideSearch={!studio}
@@ -1364,7 +1511,30 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
         if (invalidReason) { onError(invalidReason); return; }
         studio.useAsFirstFrame?.({ reference: { assetId: selected.id, versionId: version.id }, name: selected.name });
       } : undefined}
-      onContinueFromLastFrame={!workspaceReadOnly && selected.modality === 'video' && version ? () => { void continueFromVideoLastFrame(selected, version.id); } : undefined}
+      onContinueFromLastFrame={!workspaceReadOnly && selected.modality === 'video' && version ? () => {
+        if (studio) {
+          trackV2ElementClicked(
+            {
+              page: 'studio',
+              scene: 'video',
+              area: 'assets_library',
+              element: 'use_as_reference',
+              option_value: 'video',
+            },
+            { studio: 'motion', workType: 'motion' },
+          );
+        } else {
+          trackV2ElementClicked({
+            page: 'home',
+            scene: 'my_works',
+            area: 'assets_library',
+            element: 'use_as_reference',
+            option_value: 'video',
+            nav_target: 'studio',
+          });
+        }
+        void continueFromVideoLastFrame(selected, version.id);
+      } : undefined}
       continuingLastFrame={extendingVideoId === selected.id}
       onOpenReference={reference => { void openReference(reference); }}
       onUpload={workspaceReadOnly ? undefined : () => { tracking.reportAssetsClick('asset_detail', 'upload', { modality: selected.modality }); replace.current?.click(); }}

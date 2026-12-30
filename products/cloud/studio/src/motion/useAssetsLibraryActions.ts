@@ -515,8 +515,18 @@ export function useAssetsLibraryActions({
       onReuse: workspaceReadOnly ? undefined : asset => {
         const current = assetVersion(asset);
         if (!current) return;
-        tracking.reportAssetsClick('assets_library', 'create_asset', { modality: asset.modality });
         if (openInSuperAgent) {
+          const optionValue = asset.modality === 'image' || asset.modality === 'video' || asset.modality === 'audio' || asset.modality === '3d'
+            ? asset.modality
+            : 'other';
+          trackV2ElementClicked({
+            page: 'home',
+            scene: 'my_works',
+            area: 'assets_library',
+            element: 'continue_in_agent',
+            option_value: optionValue,
+            nav_target: 'chat',
+          });
           openInSuperAgent(buildSuperAgentHandoff({
             kind: 'asset',
             id: asset.id,
@@ -533,6 +543,7 @@ export function useAssetsLibraryActions({
           }));
           return;
         }
+        tracking.reportAssetsClick('assets_library', 'create_asset', { modality: asset.modality });
         if (asset.modality === '3d') return;
         startDraft({
           modality: asset.modality,

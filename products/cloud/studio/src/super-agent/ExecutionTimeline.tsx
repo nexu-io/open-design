@@ -3,7 +3,7 @@ import { Input } from 'open-design-ui/input';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
 import { editorProjectIdFromPath } from '../../../shared/spa-routes';
-import { PILOT_MODEL_AUTH_FAILED_MESSAGE, isPilotModelAuthFailedMessage } from '../../../shared/pilot-errors';
+import { PILOT_SAVE_UNCONFIRMED_MESSAGE, PILOT_MODEL_AUTH_FAILED_MESSAGE, isPilotModelAuthFailedMessage } from '../../../shared/pilot-errors';
 import { stripWorkflowSummaryForDisplay } from '../../../shared/workflow-summary';
 import {
   APPROVAL_CONNECTION_MESSAGE,
@@ -3300,7 +3300,7 @@ export function ExecutionTimeline({
           );
         }
         const rateLimited = quotaOrRateLimited === 'rate_limited';
-        if (!turnFailure && !rateLimited) return null;
+        if ((!turnFailure && !rateLimited) || (chat.state !== 'failed' && turnFailure === PILOT_SAVE_UNCONFIRMED_MESSAGE)) return null;
         const formattedErr = formatConsumerChatError(turnFailure, t);
         const retry = rateLimited || chat.errorCode === 'MODEL_ERROR' || /Click Retry\b/i.test(turnFailure);
         const action = retry && onRecoverTurn ? () => {

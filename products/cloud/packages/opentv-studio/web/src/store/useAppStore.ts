@@ -212,9 +212,14 @@ function parseLinkBilling(raw: unknown): LinkBilling | undefined {
   if (!raw || typeof raw !== 'object') return;
   const billing = raw as Partial<LinkBilling>;
   if (billing.code !== 'insufficient_balance' && billing.code !== 'tier_limit_exceeded') return;
+  const requiredUsd =
+    typeof billing.requiredUsd === 'number' && Number.isFinite(billing.requiredUsd) && billing.requiredUsd > 0
+      ? billing.requiredUsd
+      : undefined;
   return {
     code: billing.code,
     ...(typeof billing.resetAt === 'string' && billing.resetAt ? { resetAt: billing.resetAt } : {}),
+    ...(requiredUsd !== undefined ? { requiredUsd } : {}),
     rechargeUrl: safeRechargeUrl(billing.rechargeUrl),
   };
 }
