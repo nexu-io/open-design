@@ -1,46 +1,82 @@
 import type { DesignExportCompletion } from '../packages/opendesign-contracts/src/analytics.ts';
 import { designExportFinished, exportFinishedProps } from '../shared/design-export-tracking.ts';
-import { runtimeEnv } from '../shared/runtime-env.ts';
-import { CREATOR_TRACERT_SPM_A, parseTracertEndpoint as parseConfiguredEndpoint } from '../shared/tracking-runtime-config.ts';
+import { runtimeEnv, type RuntimeEnv } from '../shared/runtime-env.ts';
+import { CREATOR_TRACERT_SPM_A, normalizeTracertEnvironment, parseTracertEndpoint } from '../shared/tracking-runtime-config.ts';
 import { unknownDevice } from './device.ts';
-import { buildTracertEnvelope, DEFAULT_TRACERT_ENDPOINT, parseTracertEndpoint, postTracertBatch } from './node.ts';
+import { buildTracertEnvelope, DEFAULT_TRACERT_ENDPOINT, parseTracertSpmA, postTracertBatch, type TracertEndpoint } from './node.ts';
 import { deterministicV2EventId, sanitizeAppCommit, sanitizeV2EntityId, sanitizeV2Uuid, validateV2Event } from './v2/contract.ts';
 import { TRACKING_V2_PRODUCT, TRACKING_V2_SCHEMA_VERSION } from './v2/enums.ts';
-import { InternalPrincipalsMatcher, parseProdHostList, resolveTrackingEnvironmentGate } from './v2/ingest-helpers.ts';
+import { InternalPrincipalsMatcher, ProdHostAllowlistGate, resolveTrackingEnvironmentGate } from './v2/ingest-helpers.ts';
+
+function isHostedOrigin(vars: RuntimeEnv): boolean {
+  const env = vars.source;
+  // The gateway's production list also includes other products. Only these hosts opt in to export reporting.
+  const hosts = new ProdHostAllowlistGate([
+    'open-design.ai', '*.open-design.ai', '*.powerformer.net', ...(env.APP_TRACKING_PROD_HOSTS ?? '').split(','),
+  ]);
+  return [vars.get('publicOrigin'), ...(env.APP_MERGED_SITE_ORIGIN ?? '').split(',')].some(raw => {
+    const url = URL.parse(raw?.trim() ?? '');
+    return url?.protocol === 'https:' && !url.username && !url.password &&
+      hosts.checkClientHost('production', url.origin).allowed;
+  });
+}
+
+function resolveCollector(vars: RuntimeEnv): URL | undefined {
+  const env = vars.source;
+  const enabled = env.TRACERT_ENABLED?.trim().toLowerCase();
+  if (enabled === 'false' || enabled === '0') return;
+  const appEndpoint = vars.get('tracertEndpoint');
+  if (appEndpoint && !parseTracertEndpoint(appEndpoint)) return;
+  const endpoint = appEndpoint || env.TRACERT_ENDPOINT?.trim() || env.LENS_TRACERT_ENDPOINT?.trim();
+  const apiHost = env.TRACERT_API_HOST?.trim() || env.LENS_TRACERT_API_HOST?.trim();
+  const route = endpoint || apiHost;
+  if (!route) {
+    if (enabled !== 'true' && enabled !== '1' && !isHostedOrigin(vars)) return;
+    return new URL(DEFAULT_TRACERT_ENDPOINT);
+  }
+
+  if (endpoint?.startsWith('/')) {
+    const origin = URL.parse(vars.get('publicOrigin') ?? '');
+    if (!origin || !parseTracertEndpoint(origin.href) || !parseTracertEndpoint(endpoint)) return;
+    const resolved = URL.parse(endpoint, origin.origin);
+    return resolved?.origin === origin.origin ? resolved : undefined;
+  }
+  // Match the standalone API's HTTP(S) collector contract, including internal service hosts.
+  // Invalid explicit routes must never fall through to a different collector.
+  const url = URL.parse(route);
+  if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) return;
+  return endpoint ? url : new URL('/t/events', url.origin);
+}
 
 /** Standalone Design API has no gateway tracking bridge or PostHog dependency. */
 export async function trackDesignExport(input: DesignExportCompletion, env = runtimeEnv.source): Promise<void> {
   const vars = runtimeEnv.with(env);
-  if (env.TRACERT_ENABLED?.trim().toLowerCase() === 'false' || env.DO_NOT_TRACK === '1' || !vars.bool('telemetry', true)) return;
+  if (env.DO_NOT_TRACK === '1' || !vars.bool('telemetry', true)) return;
   const testRunId = sanitizeV2Uuid(vars.get('trackingTestRunId'));
   if ((env.NODE_TEST_CONTEXT || env.NODE_ENV?.trim().toLowerCase() === 'test') && !testRunId) return;
-  const publicOrigin = vars.get('publicOrigin');
-  const tracertEnv = (env.TRACERT_ENVIRONMENT?.trim() || env.LENS_ENVIRONMENT?.trim())?.toLowerCase();
+
+  const url = resolveCollector(vars);
+  if (!url) return;
+  const scopeId = env.LENS_SCOPE_ID?.trim() || env.TRACERT_SCOPE_ID?.trim();
+  if (scopeId && !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/.test(scopeId)) return;
+  const writeKey = env.TRACERT_WRITE_KEY?.trim() || env.LENS_TRACERT_WRITE_KEY?.trim();
+  if (writeKey && (writeKey.length > 512 || /[\r\n]/.test(writeKey))) return;
+  const spmA = parseTracertSpmA(
+    vars.get('tracertSpmA') || env.TRACERT_SPMA?.trim() || env.LENS_TRACERT_SPMA?.trim() || CREATOR_TRACERT_SPM_A,
+  );
+  if (spmA === null) return;
+
+  // Match observability/lens.ts and tracert.ts after applying the v2 environment override.
+  const environment = env.TRACERT_ENVIRONMENT?.trim() || env.LENS_ENVIRONMENT?.trim() || env.NODE_ENV?.trim() || 'prod';
   const gate = resolveTrackingEnvironmentGate({
-    rawTrackingEnv: vars.get('trackingEnv') ?? (tracertEnv === 'prod' ? 'production' : tracertEnv),
-    nodeEnv: env.NODE_ENV,
-    publicOrigin,
-    prodHostAllowlist: parseProdHostList(env.APP_TRACKING_PROD_HOSTS),
+    rawTrackingEnv: vars.get('trackingEnv') ?? (normalizeTracertEnvironment(environment) === 'prod' ? 'production' : 'test'),
     hasAnySinkConfigured: true,
   });
   if (!gate.enabled) return;
-  let collector = parseConfiguredEndpoint(
-    vars.get('tracertEndpoint') || env.TRACERT_ENDPOINT?.trim() || env.LENS_TRACERT_ENDPOINT,
-  );
-  if (collector === null) return;
-  if (collector?.startsWith('/')) {
-    const origin = URL.parse(publicOrigin ?? '');
-    if (!origin || !parseConfiguredEndpoint(origin.href)) return;
-    const resolved = URL.parse(collector, origin.origin);
-    if (!resolved || resolved.origin !== origin.origin) return;
-    collector = resolved.href;
-  }
-  const endpoint = parseTracertEndpoint({
-    endpoint: collector ?? DEFAULT_TRACERT_ENDPOINT,
-    spmA: vars.get('tracertSpmA') || env.TRACERT_SPMA?.trim() || env.LENS_TRACERT_SPMA?.trim() || CREATOR_TRACERT_SPM_A,
-    env: gate.env,
+  const endpoint: TracertEndpoint = {
+    url, spmA, env: gate.env, tracertEnv: gate.env === 'production' ? 'prod' : 'test',
     testRunId: gate.env === 'test' ? testRunId : undefined,
-  });
+  };
   const event = designExportFinished({ ...input, workId: sanitizeV2EntityId(input.workId) ?? 'unknown' });
   const eventId = deterministicV2EventId('export_finished', event.exportId, event.attemptNo);
   const occurredAt = new Date(input.finishedMs).toISOString();
@@ -68,5 +104,5 @@ export async function trackDesignExport(input: DesignExportCompletion, env = run
   const capture = accountId
     ? { ...envelope, identity: { user_id: accountId, anonymous_id: null, session_id: null } }
     : envelope;
-  await postTracertBatch({ endpoint, batch: [capture], signal: new AbortController().signal });
+  await postTracertBatch({ endpoint, scopeId, writeKey, batch: [capture], signal: new AbortController().signal });
 }

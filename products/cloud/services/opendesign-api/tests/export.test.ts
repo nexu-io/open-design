@@ -75,10 +75,13 @@ async function failure(response: Response, status: number, code: string) {
   assert.equal((await response.json()).error.code, code);
 }
 
-function captureExports(t: TestContext) {
+function captureExports(t: TestContext, env: NodeJS.ProcessEnv = {
+  APP_PUBLIC_ORIGIN: 'https://apps.open-design.ai', APP_TRACKING_ENV: 'test', APP_TRACKING_TEST_RUN_ID: crypto.randomUUID(),
+}) {
   const originalFetch = globalThis.fetch;
-  const calls: { url: string; body: {
-    spmA: number;
+  const calls: { url: string; authorization: string | null; body: {
+    spmA: number | string;
+    scope_id?: string;
     batch: {
       event: string;
       context: { environment: string };
@@ -86,12 +89,11 @@ function captureExports(t: TestContext) {
       properties: Record<string, unknown>;
     }[];
   } }[] = [];
-  const env: NodeJS.ProcessEnv = { APP_TRACKING_ENV: 'test', APP_TRACKING_TEST_RUN_ID: crypto.randomUUID() };
   const sent = new EventTarget();
   const track: NonNullable<ExportDependencies['trackExport']> = input => trackExport(input, env);
   t.mock.method(globalThis, 'fetch', async (url: string | URL, init?: RequestInit) => {
     if (String(url).startsWith('http://127.0.0.1:')) return originalFetch(url, init);
-    calls.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+    calls.push({ url: String(url), authorization: new Headers(init?.headers).get('authorization'), body: JSON.parse(String(init?.body)) });
     sent.dispatchEvent(new Event('sent'));
     return Response.json({ results: [{ status: 'accepted' }] });
   });
@@ -123,7 +125,106 @@ const completedExport = {
   startedMs: 1000, finishedMs: 1100, outcome: 'success',
 } as const;
 
-test('empty or whitespace Tracert overrides preserve the default collector and site', async t => {
+test('unconfigured standalone exports succeed without sending identifiers to any collector', async t => {
+  const { track, calls, env } = captureExports(t, { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://studio.customer.dev' });
+  const sender = t.mock.fn(track);
+  const f = await fixture(t, undefined, sender);
+  assert.equal(await (await f.get('format=html')).text(), 'hello');
+  await sender.mock.calls[0]!.result;
+  Object.assign(env, {
+    APP_TRACERT_ENDPOINT: ' ', TRACERT_ENDPOINT: '', LENS_TRACERT_ENDPOINT: '  ',
+    TRACERT_API_HOST: ' ', LENS_TRACERT_API_HOST: '', LENS_ENVIRONMENT: 'prod', APP_TRACKING_ENV: 'production',
+  });
+  assert.equal((await f.get('format=zip')).status, 200);
+  assert.equal(sender.mock.callCount(), 2);
+  await sender.mock.calls[1]!.result;
+  for (const origin of ['', 'https://open-design.ai.evil.dev', 'https://evilpowerformer.net', 'http://open-design.ai',
+    'https://open-design.ai@customer.dev', 'https://powerformer.net', 'https://open-design.app']) {
+    env.APP_PUBLIC_ORIGIN = origin;
+    await track(completedExport);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('only hosted origins, configured hosts or explicit opt-in authorize the default collector', async t => {
+  const { calls } = captureExports(t);
+  for (const env of [
+    { LENS_ENVIRONMENT: 'prod', APP_PUBLIC_ORIGIN: 'https://apps.open-design.ai' },
+    { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://open-design.ai' },
+    { NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://new.cloud.open-design.ai' },
+    { APP_PUBLIC_ORIGIN: 'https://custom.dev', APP_MERGED_SITE_ORIGIN: 'https://custom.dev, https://studio.powerformer.net' },
+    { APP_MERGED_SITE_ORIGIN: 'https://host.customer.dev', APP_TRACKING_PROD_HOSTS: 'other.dev,host.customer.dev' },
+    { TRACERT_ENABLED: 'true', APP_PUBLIC_ORIGIN: 'https://custom.dev' },
+  ]) {
+    await trackExport(completedExport, env);
+    assert.equal(calls.length, 1);
+    const { url, body, authorization } = calls.shift()!;
+    assert.equal(url, 'https://tracert-analytics.com/t/events');
+    assert.equal(authorization, null);
+    assert.equal(body.spmA, 3);
+    assert.equal(body.batch[0]!.context.environment, 'prod');
+    assert.equal(body.batch[0]!.properties.env, 'production');
+  }
+});
+
+test('explicit collectors use the standalone API routing, authentication, scope and environment precedence', async t => {
+  const { calls } = captureExports(t);
+  const env: NodeJS.ProcessEnv = {
+    NODE_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://custom.dev', APP_TRACKING_TEST_RUN_ID: crypto.randomUUID(),
+    LENS_TRACERT_API_HOST: 'https://lens.example/base', LENS_TRACERT_SPMA: 'export-site',
+    LENS_TRACERT_WRITE_KEY: ' lens-key ', TRACERT_SCOPE_ID: 'team_1',
+  };
+  async function expectCollector(url: string, key: string, scope: string, production: boolean) {
+    await trackExport(completedExport, env);
+    assert.equal(calls.length, 1);
+    const call = calls.shift()!;
+    assert.equal(call.url, url);
+    assert.equal(call.authorization, 'Bearer ' + key);
+    assert.equal(JSON.stringify(call.body).includes(key), false);
+    assert.equal(call.body.scope_id, scope);
+    assert.equal(call.body.spmA, 'export-site');
+    assert.equal(call.body.batch.length, 1);
+    const { context, properties } = call.body.batch[0]!;
+    assert.equal(context.environment, production ? 'prod' : 'test');
+    assert.equal(properties.env, production ? 'production' : 'test');
+    assert.equal(properties.test_run_id, production ? undefined : env.APP_TRACKING_TEST_RUN_ID);
+  }
+  await expectCollector('https://lens.example/t/events', 'lens-key', 'team_1', true);
+  env.TRACERT_API_HOST = 'https://api.example:8443/base';
+  env.TRACERT_WRITE_KEY = 'api-key';
+  env.LENS_SCOPE_ID = 'tenant-A.v2';
+  env.LENS_ENVIRONMENT = 'test';
+  await expectCollector('https://api.example:8443/t/events', 'api-key', 'tenant-A.v2', false);
+  env.LENS_TRACERT_ENDPOINT = 'https://private.example/ingest';
+  env.TRACERT_ENVIRONMENT = 'prod';
+  await expectCollector('https://private.example/ingest', 'api-key', 'tenant-A.v2', true);
+  env.TRACERT_ENDPOINT = 'https://collector.example/events';
+  delete env.TRACERT_ENVIRONMENT;
+  delete env.LENS_ENVIRONMENT;
+  await expectCollector('https://collector.example/events', 'api-key', 'tenant-A.v2', true);
+  env.TRACERT_ENDPOINT = 'http://collector.internal:8080/events';
+  env.TRACERT_ENVIRONMENT = 'staging';
+  await expectCollector('http://collector.internal:8080/events', 'api-key', 'tenant-A.v2', false);
+});
+
+test('invalid explicit settings and opt-outs never fall back to the public or unscoped collector', async t => {
+  const { calls, env } = captureExports(t);
+  for (const overrides of [
+    { APP_TRACERT_ENDPOINT: 'http://collector.example', TRACERT_ENDPOINT: 'https://other.example' },
+    { TRACERT_API_HOST: 'ftp://collector.example' }, { LENS_TRACERT_API_HOST: '/relative' },
+    { TRACERT_ENDPOINT: 'https://collector.example/?x=1', TRACERT_API_HOST: 'https://api.example' },
+    { LENS_TRACERT_ENDPOINT: 'https://user@collector.example' },
+    { LENS_SCOPE_ID: 'bad scope', TRACERT_SCOPE_ID: 'valid' }, { TRACERT_SCOPE_ID: 's'.repeat(129) },
+    { TRACERT_WRITE_KEY: 'bad\nkey', LENS_TRACERT_WRITE_KEY: 'valid' }, { LENS_TRACERT_WRITE_KEY: 'w'.repeat(513) },
+    { TRACERT_ENABLED: 'false', TRACERT_ENDPOINT: 'https://collector.example' },
+    { TRACERT_ENABLED: '0' }, { APP_TELEMETRY: 'off' }, { DO_NOT_TRACK: '1' },
+  ]) {
+    await trackExport(completedExport, { ...env, ...overrides });
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('empty or whitespace Tracert overrides preserve the hosted default collector and site', async t => {
   const { track, event, env } = captureExports(t);
   env.LENS_TRACERT_ENDPOINT = '  ';
   env.LENS_TRACERT_SPMA = '';
@@ -200,6 +301,7 @@ test('relative Tracert endpoints use the public origin and APP settings take pre
 test('relative Tracert endpoints require a valid public origin and cannot switch hosts', async t => {
   const { track, calls, env } = captureExports(t);
   env.APP_TRACERT_ENDPOINT = '/t/events';
+  delete env.APP_PUBLIC_ORIGIN;
   await track(completedExport);
   env.APP_PUBLIC_ORIGIN = 'http://open-design.ai';
   await track(completedExport);
@@ -261,7 +363,6 @@ test('export failures retain their HTTP status and use the gateway failure dimen
   f.shelf.listFiles = async () => { throw new Error('private shelf error'); };
   let count = 0;
   for (const [query, status, code, stage, reason, category] of [
-    ['format=invalid', 400, 'INVALID_ARGUMENT', 'validation', 'invalid_project', 'user'],
     ['format=zip', 403, 'WORKSPACE_FORBIDDEN', 'validation', 'entitlement_required', 'user'],
     ['format=html&versionId=missing', 404, 'VERSION_NOT_FOUND', 'validation', 'invalid_project', 'user'],
     ['format=html&filePath=../x', 400, 'INVALID_ARGUMENT', 'validation', 'invalid_project', 'user'],
@@ -286,7 +387,7 @@ test('throwing, rejecting or stalled tracking cannot change or delay export resp
   const track = t.mock.fn(() => { throw new Error('tracking failure'); });
   const f = await fixture(t, undefined, track);
   assert.equal(await (await f.get('format=html')).text(), 'hello');
-  await failure(await f.get('format=bad'), 400, 'INVALID_ARGUMENT');
+  await failure(await f.get('format=html&filePath=../x'), 400, 'INVALID_ARGUMENT');
   assert.equal(track.mock.callCount(), 2);
 
   const rejecting = await fixture(t, undefined, async () => { throw new Error('rejected'); });
@@ -312,10 +413,12 @@ test('an interrupted ZIP stream reports one packaging failure even after sending
 
 test('only HTML and ZIP are offered, format validation precedes all lookups', async t => {
   assert.deepEqual(CLOUD_EXPORT_FORMATS, ['html', 'zip']);
-  const f = await fixture(t);
-  for (const query of ['', 'format=', 'format=opendesign', 'format=zip&format=pdf']) {
+  const track = t.mock.fn(() => {});
+  const f = await fixture(t, undefined, track);
+  for (const query of ['', 'format=', 'format=pptx', 'format=opendesign', 'format=zip&format=pdf', 'format=html&format=html']) {
     await failure(await f.get(query), 400, 'INVALID_ARGUMENT');
   }
+  assert.equal(track.mock.callCount(), 0);
   assert.equal(f.queries.length, 0);
   assert.equal(f.list.mock.callCount(), 0);
   assert.equal(f.read.mock.callCount(), 0);

@@ -195,12 +195,14 @@ export async function handleProjectExport(req: IncomingMessage, res: ServerRespo
   } finally {
     req.off('close', requestClosed);
     res.off('close', abort);
-    const finishedMs = Date.now();
-    void Promise.resolve().then(() => (deps.trackExport ?? trackExport)({
-      workId: id, actor, scenario, format: format ?? undefined, startedMs, finishedMs, outcome, error: exportError,
-    })).catch(() => {
-      // fail-open: loading or invoking the analytics sender must never affect the response.
-    });
+    if (metricFormat) {
+      const completion = {
+        workId: id, actor, scenario, format: metricFormat, startedMs, finishedMs: Date.now(), outcome, error: exportError,
+      };
+      void Promise.resolve().then(() => (deps.trackExport ?? trackExport)(completion)).catch(() => {
+        // fail-open: loading or invoking the analytics sender must never affect the response.
+      });
+    }
   }
   return true;
 }
