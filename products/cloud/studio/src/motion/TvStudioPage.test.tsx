@@ -11,7 +11,12 @@ import { recordAuthReturnExpectation } from './authRecoveryStore';
 const workspace = { id: 'first', effectiveWriteAccess: 'read_only' };
 let mockAccount: Record<string, unknown> = { activeWorkspace: workspace };
 const runtimes = [{ status: 'online', agents: [{ models: [{ id: 'test/model', label: 'Model' }] }] }];
-vi.mock('./useAgentRuntimes', () => ({ useAgentRuntimes: () => ({ data: { runtimes } }) }));
+vi.mock('./useAgentRuntimes', () => ({
+  // Model the hook's disabled state so a regression that skips the guest catalog is caught.
+  useAgentRuntimes: (options?: { enabled?: boolean }) => (
+    options?.enabled === false ? { data: null } : { data: { runtimes } }
+  ),
+}));
 vi.mock('./AccountSettings', () => ({ useAccountSummary: () => ({ account: mockAccount }) }));
 vi.mock('../i18n/I18n', () => ({ useI18n: () => ({ locale: 'en', t: (s: string) => s }) }));
 vi.mock('./authRecoveryStore', () => ({ recordAuthReturnExpectation: vi.fn() }));
@@ -144,6 +149,8 @@ it('mounts the authentic OpenTV Home iframe in guest=1 mode when signed out and 
     expect(send).toHaveBeenLastCalledWith(expect.objectContaining({
       type: 'opentv:host-sync',
       guest: true,
+      agentModels: [{ id: 'test/model', label: 'Model', provider: 'test' }],
+      defaultAgentModelId: 'test/model',
     }), window.location.origin);
 
     reportFrameMessage(frame, {
