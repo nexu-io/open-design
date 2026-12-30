@@ -198,7 +198,7 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
           const fragment = data.getData(COMPOSER_FRAGMENT_MIME);
           if (fragment && !draft.current.text) {
             try {
-              const parsed = readComposerFragment(fragment, props.fixedSkill);
+              const parsed = readComposerFragment(fragment, props);
               if (parsed) {
                 const snapshot = snapshotFromSegments(parsed.segments, parsed.mentions);
                 event.preventDefault();

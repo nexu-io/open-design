@@ -556,6 +556,18 @@ async function renderNewConversation(chatId: string | null, changeChat: (...args
   await flush();
 }
 
+async function switchCreationMode(from: string, to: string) {
+  const trigger = () => [...container.querySelectorAll<HTMLButtonElement>('.om-creation-mode-trigger')]
+    .find(button => button.textContent?.includes(from));
+  await vi.waitFor(async () => { await flush(); expect(trigger(), from).toBeTruthy(); }, { timeout: 5000 });
+  await act(async () => trigger()!.click());
+  await flush();
+  const option = document.querySelector<HTMLElement>(`[data-creation-option="${to}"]`);
+  expect(option).toBeTruthy();
+  await act(async () => option!.click());
+  await flush();
+}
+
 describe('project conversation drafts', () => {
   const owner = { userId: 'alice', workspaceId: 'one' };
   const secondId = '22222222-2222-4222-8222-222222222222';
@@ -600,17 +612,6 @@ describe('project conversation drafts', () => {
 
   it('keeps one Skill and its brief in Create across image mode and a visit to a different chat', async () => {
     await visit(null, true);
-    const mode = async (from: string, to: string) => {
-      const trigger = () => [...container.querySelectorAll<HTMLButtonElement>('.om-creation-mode-trigger')]
-        .find(button => button.textContent?.includes(from));
-      await vi.waitFor(async () => { await flush(); expect(trigger(), from).toBeTruthy(); }, { timeout: 5000 });
-      await act(async () => trigger()!.click());
-      await flush();
-      const option = document.querySelector<HTMLElement>(`[data-creation-option="${to}"]`);
-      expect(option).toBeTruthy();
-      await act(async () => option!.click());
-      await flush();
-    };
     const brief = 'Keep this Agent brief';
     const expectHome = () => {
       const editor = getComposerEditor();
@@ -626,8 +627,8 @@ describe('project conversation drafts', () => {
     });
     await typeInComposer(getComposerEditor(), brief);
     expectHome();
-    await mode('Agent mode', 'image');
-    await mode('Image generation', 'agent');
+    await switchCreationMode('Agent mode', 'image');
+    await switchCreationMode('Image generation', 'agent');
     expectHome();
     await visit(CHAT_ID);
     expect(getComposerEditor().textContent).toBe('');
@@ -1305,7 +1306,8 @@ it('keeps the home upload tile separate from the workspace resources menu', asyn
   expect(editor.querySelector('.om-sa-inline-mention')?.textContent).toContain('Neon Arcade');
 });
 
-it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and switches skills without duplicating the mention', async entry => {
+async function renderSkillLibraryHost() {
+  const setDetailOpen = vi.fn();
   setupDesignStudioMocks();
   const changeChat = vi.fn();
   function CreationHost() {
@@ -1315,12 +1317,49 @@ it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and s
         <SuperAgentWorkspace active chatId={null} onChatIdChange={changeChat}
           onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
           onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
-        {library?.render(() => open(null), vi.fn())}
+        {library?.render(() => open(null), setDetailOpen)}
       </CreationSkillsContext.Provider>
     );
   }
   await act(async () => root.render(<I18nProvider initialLocale="en"><CreationHost /></I18nProvider>));
   await flush();
+  return { changeChat, setDetailOpen };
+}
+
+it('opens and closes Skill details without replacing the Agent brief in a media thread', async () => {
+  const threads = await import('../composer/mediaThreads');
+  const useThreads = threads.useMediaThreads;
+  const thread: import('../composer/mediaThreads').MediaThread = {
+    id: 'image-thread', turns: [{ kind: 'image', scene: 'text-to-image', ids: ['image-turn'] }],
+  };
+  const spy = vi.spyOn(threads, 'useMediaThreads').mockImplementation(() => ({ ...useThreads(false), active: thread }));
+  onTestFinished(() => { spy.mockRestore(); });
+  const { changeChat, setDetailOpen } = await renderSkillLibraryHost();
+  await switchCreationMode('Image generation', 'agent');
+  const brief = 'Keep this image thread brief';
+  await typeInComposer(getComposerEditor(), brief);
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-skill-btn')!.click());
+  await act(async () => document.querySelector<HTMLButtonElement>('.om-skill-scenes button')!.click());
+  const card = () => container.querySelector<HTMLButtonElement>('.om-skill-open[aria-label="Editorial Layout Skill"]');
+  await vi.waitFor(() => expect(card()).toBeTruthy());
+  await act(async () => card()!.click());
+  await flush();
+  expect(setDetailOpen).toHaveBeenLastCalledWith(true);
+  const dialog = document.querySelector<HTMLElement>('.om-creation-skill-dialog');
+  expect(dialog?.querySelector('h2')?.textContent).toBe('Editorial Layout Skill');
+  await typeInComposer(dialog!.querySelector<HTMLElement>('.om-sa-composer-editor')!, 'Private preview');
+  await act(async () => dialog!.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+  await flush();
+  expect(setDetailOpen).toHaveBeenLastCalledWith(false);
+  expect(document.querySelector('.om-creation-skill-dialog')).toBeNull();
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-creation-skills header [aria-label="Close"]')!.click());
+  await flush();
+  expect(getComposerEditor().textContent).toBe(brief);
+  expect(changeChat).not.toHaveBeenCalled();
+});
+
+it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and switches skills without duplicating the mention', async entry => {
+  const { changeChat } = await renderSkillLibraryHost();
   const buttons = container.querySelectorAll<HTMLButtonElement>('.om-home-skills button');
   for (const index of [0, 1, 1, 2]) {
     await act(async () => buttons[index].click());

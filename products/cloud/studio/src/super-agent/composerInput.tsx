@@ -7,15 +7,17 @@ import type { ComposerMentionTrigger, ComposerPromptEditorProps } from './Compos
 
 export const COMPOSER_FRAGMENT_MIME = `application/x-${LEGACY_STORAGE_NAMESPACE}-mention-fragment+json`;
 
-// A preview already owns its skill. Keep the rest of a copied prompt intact.
-export function readComposerFragment(raw: string, fixedSkill = false) {
+// A preview already owns its skill. Create keeps just the last skill in
+// clipboard order, even if the same chip was copied more than once.
+export function readComposerFragment(raw: string, { fixedSkill, singleSkill }: { fixedSkill?: boolean; singleSkill?: boolean } = {}) {
   const { segments, mentions } = JSON.parse(raw) as ComposerSnapshot;
   if (!Array.isArray(segments) || !Array.isArray(mentions) || !mentions.length) return null;
-  if (!fixedSkill) return { segments, mentions };
-  const blocked = new Set(mentions.filter(isSkillResource).map(resourceAttachmentKey));
+  if (!fixedSkill && !singleSkill) return { segments, mentions };
+  const skillKeys = new Set(mentions.filter(isSkillResource).map(resourceAttachmentKey));
+  const selected = fixedSkill ? undefined : segments.findLast(s => s.type === 'mention' && skillKeys.has(s.attachmentKey));
   return {
-    segments: segments.filter(s => s.type !== 'mention' || (!isSkillResource(s) && !blocked.has(s.attachmentKey))),
-    mentions: mentions.filter(item => !isSkillResource(item)),
+    segments: segments.filter(s => s === selected || s.type !== 'mention' || (!isSkillResource(s) && !skillKeys.has(s.attachmentKey))),
+    mentions: mentions.filter(item => !isSkillResource(item) || (selected?.type === 'mention' && selected.attachmentKey === resourceAttachmentKey(item))),
   };
 }
 
