@@ -14,6 +14,7 @@ import {
   $getSelection,
   $isRangeSelection,
   $isTextNode,
+  $nodesOfType,
   COMMAND_PRIORITY_HIGH,
   COMMAND_PRIORITY_LOW,
   FOCUS_COMMAND,
@@ -25,7 +26,8 @@ import {
 } from 'lexical';
 import { useEffect, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { type SuperAgentResourceAttachment } from '../../../shared/super-agent';
-import { $createMentionNode, MentionNode } from './ComposerMention';
+import { $createMentionNode, $removeSkillMention, MentionNode } from './ComposerMention';
+import { isSkillResource } from './skillDisplay';
 import { composerInput, composerTrigger, COMPOSER_FRAGMENT_MIME, extractClipboardFiles, readComposerFragment } from './composerInput';
 export type { ComposerSnapshot } from './composerSnapshot';
 export { COMPOSER_FRAGMENT_MIME } from './composerInput';
@@ -58,6 +60,7 @@ function EditorPlugins({
   onPasteFiles,
   onRestoreMentions,
   fixedSkill,
+  singleSkill,
   onEmptyChange,
 }: {
   editorRef?: React.MutableRefObject<LexicalEditor | null>;
@@ -69,6 +72,7 @@ function EditorPlugins({
   onSubmit?: (oppositeFollowUp: boolean) => void;
   onPasteFiles?: (files: File[]) => void;
   fixedSkill?: boolean;
+  singleSkill?: boolean;
   onRestoreMentions?: (items: SuperAgentResourceAttachment[]) => void;
   onEmptyChange: (empty: boolean) => void;
 }) {
@@ -162,9 +166,14 @@ function EditorPlugins({
           const rawFrag = clipboardData.getData(COMPOSER_FRAGMENT_MIME);
           if (rawFrag) {
             try {
-              const parsed = readComposerFragment(rawFrag, fixedSkill);
+              const parsed = readComposerFragment(rawFrag, { fixedSkill, singleSkill });
               if (parsed) {
                 event!.preventDefault();
+                if (singleSkill && parsed.mentions.some(isSkillResource)) {
+                  for (const node of $nodesOfType(MentionNode)) {
+                    if (isSkillResource(node.getAttachment())) $removeSkillMention(node);
+                  }
+                }
                 const byKey = new Map(parsed.mentions.map(m => [resourceAttachmentKey(m), m]));
                 let selection = $getSelection();
                 if (!$isRangeSelection(selection)) {
@@ -211,7 +220,7 @@ function EditorPlugins({
     return () => {
       for (const unregister of cleanups) unregister();
     };
-  }, [editor, fixedSkill]);
+  }, [editor, fixedSkill, singleSkill]);
 
   return null;
 }
@@ -240,6 +249,7 @@ export type ComposerPromptEditorProps = {
   onSubmit?: (oppositeFollowUp: boolean) => void;
   onPasteFiles?: (files: File[]) => void;
   fixedSkill?: boolean;
+  singleSkill?: boolean;
   onRestoreMentions?: (items: SuperAgentResourceAttachment[]) => void;
   editorRef?: React.MutableRefObject<LexicalEditor | null>;
   children?: React.ReactNode;
@@ -290,6 +300,7 @@ export function ComposerPromptEditor(props: ComposerPromptEditorProps) {
         onSubmit={onSubmit}
         onPasteFiles={onPasteFiles}
         fixedSkill={props.fixedSkill}
+        singleSkill={props.singleSkill}
         onRestoreMentions={onRestoreMentions}
         onEmptyChange={setIsEmpty}
       />

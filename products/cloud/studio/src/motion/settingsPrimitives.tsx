@@ -20,7 +20,7 @@ export function SettingsLoading() {
   const { t } = useI18n();
   return <div className="om-settings-loading" role="status" aria-label={t('Loading settings…')}><Skeleton style={{ width: '40%', height: 28 }} /><Skeleton style={{ width: '100%', height: 120 }} /><Skeleton style={{ width: '100%', height: 180 }} /></div>;
 }
-export function SettingsError({ retry }: { retry: () => void }) {
+export function SettingsError({ retry, loading }: { retry: () => void; loading?: boolean }) {
   const { t } = useI18n();
   return (
     <EmptyState
@@ -29,7 +29,7 @@ export function SettingsError({ retry }: { retry: () => void }) {
       titleAs="h2"
       title={t('Could not load settings')}
       description={t('Check your connection and try again.')}
-      actions={[{ label: t('Retry'), icon: 'refresh-line', onClick: retry }]}
+      actions={[{ label: t('Retry'), icon: 'refresh-line', onClick: retry, loading }]}
     />
   );
 }

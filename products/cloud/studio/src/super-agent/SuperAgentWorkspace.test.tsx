@@ -48,6 +48,11 @@ import { readBuildWait, writeBuildWait } from './buildWaitStore';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+// Keep the real creation-mode switcher without mounting the full media job history.
+vi.mock('../motion/AssetsPage', () => ({
+  AssetsPage: ({ studio }: { studio?: import('../motion/CreativeWorkspace').StudioCreation }) => studio?.homeMediaControls?.mode ?? null,
+}));
+
 vi.mock('../motion/WebBrowser', async () => {
   const React = await import('react');
   const WebBrowser = React.forwardRef(function MockWebBrowser(
@@ -551,6 +556,18 @@ async function renderNewConversation(chatId: string | null, changeChat: (...args
   await flush();
 }
 
+async function switchCreationMode(from: string, to: string) {
+  const trigger = () => [...container.querySelectorAll<HTMLButtonElement>('.om-creation-mode-trigger')]
+    .find(button => button.textContent?.includes(from));
+  await vi.waitFor(async () => { await flush(); expect(trigger(), from).toBeTruthy(); }, { timeout: 5000 });
+  await act(async () => trigger()!.click());
+  await flush();
+  const option = document.querySelector<HTMLElement>(`[data-creation-option="${to}"]`);
+  expect(option).toBeTruthy();
+  await act(async () => option!.click());
+  await flush();
+}
+
 describe('project conversation drafts', () => {
   const owner = { userId: 'alice', workspaceId: 'one' };
   const secondId = '22222222-2222-4222-8222-222222222222';
@@ -592,6 +609,37 @@ describe('project conversation drafts', () => {
     </I18nProvider>));
     await flush();
   }
+
+  it('keeps one Skill and its brief in Create across image mode and a visit to a different chat', async () => {
+    await visit(null, true);
+    const brief = 'Keep this Agent brief';
+    const expectHome = () => {
+      const editor = getComposerEditor();
+      expect(editor.textContent).toContain(brief);
+      expect(editor.querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+      expect(container.querySelectorAll('.om-sa-composer-tools .om-sa-skill-btn')).toHaveLength(1);
+      expect(container.querySelector('.om-home-skills button[aria-pressed="true"]')?.textContent).toContain('Video composition');
+    };
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
+    await vi.waitFor(async () => {
+      await flush();
+      expect(getComposerEditor().querySelector('.om-sa-inline-mention')).toBeTruthy();
+    });
+    await typeInComposer(getComposerEditor(), brief);
+    expectHome();
+    await switchCreationMode('Agent mode', 'image');
+    await switchCreationMode('Image generation', 'agent');
+    expectHome();
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('');
+    expect(getComposerEditor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await typeInComposer(getComposerEditor(), 'Chat only');
+    await visit(null, true);
+    expectHome();
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('Chat only');
+    expect(turns).not.toHaveBeenCalled();
+  });
 
   it('restores each conversation independently after leaving the workspace view', async () => {
     await visit(CHAT_ID);
@@ -844,7 +892,19 @@ it('parks vertical studio drafts when opening a feature mode and never resurrect
   expect(container.querySelector('.om-sa-template-chip')).toBeNull();
 });
 
-it('clears an active Create starter template when the user explicitly attaches another template via + -> Templates', async () => {
+async function chooseComposerMention(title: string) {
+  await typeInComposer(getComposerEditor(container), ' @' + title.split(' ')[0]);
+  const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
+    .find(row => row.textContent?.includes(title));
+  await vi.waitFor(async () => {
+    await flush();
+    expect(option()).toBeDefined();
+  }, { timeout: 3000 });
+  await act(async () => option()!.click());
+  await flush();
+}
+
+it('clears an active Create starter template when the user explicitly attaches another template via @', async () => {
   clearSuperAgentCache();
   const turns = vi.fn();
   const fallback = globalThis.fetch;
@@ -872,24 +932,7 @@ it('clears an active Create starter template when the user explicitly attaches a
   await seedHomeDraft('Interactive brand site');
   expect(container.querySelector('.om-sa-template-chip')?.textContent).toContain('Interactive brand site');
 
-  // Open + menu -> Templates -> select custom-saas-kit.
-  await act(async () => container.querySelector<HTMLButtonElement>('[data-mention-trigger="plus"]')!.click());
-  await flush();
-  const menu = document.querySelector<HTMLElement>('.om-sa-mention-menu[data-source="design-attachments"]')!;
-  const tplOption = [...menu.querySelectorAll<HTMLButtonElement>('[role="option"]')]
-    .find(btn => btn.textContent?.trim() === 'Templates')!;
-  expect(tplOption).toBeDefined();
-  await act(async () => tplOption.click());
-  const submenu = document.querySelector<HTMLElement>('[data-composer-submenu][data-source="templates"]')!;
-  await vi.waitFor(async () => {
-    await flush();
-    expect(submenu.textContent).toContain('SaaS Dashboard Kit');
-  }, { timeout: 3000 });
-  const pickBtn = [...submenu.querySelectorAll<HTMLButtonElement>('[role="option"]')]
-    .find(btn => btn.textContent?.includes('SaaS Dashboard Kit'))!;
-  expect(pickBtn).toBeDefined();
-  await act(async () => pickBtn.click());
-  await flush();
+  await chooseComposerMention('SaaS Dashboard Kit');
   expect(container.querySelector('.om-sa-template-chip')).toBeNull();
   await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
   await vi.waitFor(() => expect(turns).toHaveBeenCalledTimes(1));
@@ -1128,7 +1171,7 @@ it.each([
   });
 });
 
-it('renders Super Agent empty home with the Design Studio attachment menu and adds a project to the draft', async () => {
+it('keeps the home upload tile separate from the workspace resources menu', async () => {
   await act(async () => {
     root.render(
       <I18nProvider initialLocale="en">
@@ -1174,6 +1217,14 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   );
   expect(standaloneResBtn).toBeUndefined();
 
+  const upload = container.querySelector<HTMLButtonElement>('.om-sa-motion-media-add[aria-label="Upload media"]')!;
+  await act(async () => upload.click());
+  await flush();
+  const uploadActions = [...document.querySelectorAll('[role="menuitem"]')];
+  expect(uploadActions.map(action => action.textContent)).toEqual(['Upload files', 'Add from asset library']);
+  await act(async () => upload.click());
+  await flush();
+
   // The creation home uses the compact menu and its project submenu.
   const plusBtn = [...document.querySelectorAll('button')].find(
     b => b.getAttribute('aria-label') === 'Attach workspace resources',
@@ -1186,9 +1237,10 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   expect(menu.querySelector('input')).toBeNull();
   const actions = [...menu.querySelectorAll<HTMLButtonElement>('[role="option"]')];
   expect(actions.map(action => action.textContent)).toEqual([
-    'Local upload', 'From asset library', 'Brand Kit', 'Reference other projects', 'Templates',
+    'Brand Kit', 'Reference other projects', 'Templates',
   ]);
-  await act(async () => actions[3].click());
+  const projectAction = actions.find(action => action.textContent === 'Reference other projects')!;
+  await act(async () => projectAction.click());
   const projects = document.querySelector<HTMLElement>('[data-composer-submenu][data-source="projects"]')!;
   await vi.waitFor(async () => {
     await flush();
@@ -1241,7 +1293,7 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   await scrollTo(254);
   expect(homeComposer.dataset.position).toBe('compact');
   expect(editor.closest('[inert]')).toBeTruthy();
-  const summary = homeComposer.querySelector<HTMLButtonElement>('.om-sa-dock-summary')!;
+  const summary = homeComposer.querySelector<HTMLButtonElement>('.om-home-compact button')!;
   expect(summary.textContent).toContain('Aura Pro');
   await act(async () => summary.click());
   expect(homeComposer.dataset.position).toBe('expanded');
@@ -1254,22 +1306,114 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   expect(editor.querySelector('.om-sa-inline-mention')?.textContent).toContain('Neon Arcade');
 });
 
-it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and switches skills without duplicating the mention', async entry => {
+async function renderSkillLibraryHost(setup?: () => Promise<void>) {
+  const setDetailOpen = vi.fn();
   setupDesignStudioMocks();
+  await setup?.();
   const changeChat = vi.fn();
   function CreationHost() {
     const [library, open] = useState<CreationLibrary | null>(null);
     return (
-      <CreationSkillsContext.Provider value={open}>
+      <CreationSkillsContext.Provider value={library => {
+        open(library);
+        return () => open(current => current === library ? null : current);
+      }}>
         <SuperAgentWorkspace active chatId={null} onChatIdChange={changeChat}
           onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
           onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
-        {library?.render(() => open(null), vi.fn())}
+        {library?.render(() => open(null), setDetailOpen)}
       </CreationSkillsContext.Provider>
     );
   }
-  await act(async () => root.render(<I18nProvider initialLocale="en"><CreationHost /></I18nProvider>));
+  const renderHost = () => act(async () => root.render(<I18nProvider initialLocale="en"><CreationHost /></I18nProvider>));
+  await renderHost();
   await flush();
+  return { changeChat, setDetailOpen, renderHost };
+}
+
+it.each(['close', 'back'])('opens and closes Skill details in a media thread via %s', async action => {
+  const threads = await import('../composer/mediaThreads');
+  const useThreads = threads.useMediaThreads;
+  const thread: import('../composer/mediaThreads').MediaThread = {
+    id: 'image-thread', turns: [{ kind: 'image', scene: 'text-to-image', ids: ['image-turn'] }],
+  };
+  let inThread = true;
+  const spy = vi.spyOn(threads, 'useMediaThreads').mockImplementation(() => ({ ...useThreads(false), active: inThread ? thread : undefined }));
+  onTestFinished(() => { spy.mockRestore(); });
+  const account = await import('../motion/AccountSettings');
+  const workspace = (id: string) => ({ id, slug: id, name: id, role: 'owner' as const });
+  let current = workspace('team');
+  const signIn = async () => {
+    const fallback = globalThis.fetch;
+    setCachedCloudDisklessMode(true);
+    onTestFinished(() => {
+      setCachedCloudDisklessMode(null);
+      setCloudAuthHint(null);
+      setPrivateSwrIdentity(null);
+      account.resetAccountSummaryCacheForTest();
+      clearSuperAgentCache();
+    });
+    globalThis.fetch = async (input, init) => /\/account\/summary(?:\?|$)/.test(String(input))
+      ? Response.json({ authenticated: true, user: { id: 'alice' }, activeWorkspace: current, billing: { plan: 'free' } })
+      : fallback(input, init);
+    expect((await account.syncHostedAccountAfterSignIn())?.state).toBe('signed-in');
+  };
+  const { changeChat, setDetailOpen, renderHost } = await renderSkillLibraryHost(action === 'close' ? signIn : undefined);
+  await switchCreationMode('Image generation', 'agent');
+  const brief = action === 'back' ? 'Keep this image thread brief' : '';
+  if (brief) await typeInComposer(getComposerEditor(), brief);
+  const card = () => container.querySelector<HTMLButtonElement>('.om-skill-open[aria-label="Editorial Layout Skill"]');
+  async function openPreview() {
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-skill-btn')!.click());
+    await act(async () => document.querySelector<HTMLButtonElement>('.om-skill-scenes button')!.click());
+    await vi.waitFor(() => expect(card()).toBeTruthy());
+    await act(async () => card()!.click());
+    await flush();
+  }
+  await openPreview();
+  expect(setDetailOpen).toHaveBeenLastCalledWith(true);
+  const dialog = document.querySelector<HTMLElement>('.om-creation-skill-dialog');
+  expect(dialog?.querySelector('h2')?.textContent).toBe('Editorial Layout Skill');
+  await typeInComposer(dialog!.querySelector<HTMLElement>('.om-sa-composer-editor')!, 'Private preview');
+  if (action === 'back') {
+    inThread = false;
+    await renderHost();
+  } else {
+    await act(async () => dialog!.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+  }
+  await flush();
+  expect(setDetailOpen).toHaveBeenLastCalledWith(false);
+  expect(document.querySelector('.om-creation-skill-dialog')).toBeNull();
+  if (inThread) {
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-creation-skills header [aria-label="Close"]')!.click());
+    await flush();
+    expect(getComposerEditor().textContent).toBe('');
+    expect(collectDirtyWorkspaceDrafts()).toContainEqual(expect.objectContaining({ text: 'Private preview' }));
+    for (const id of ['personal', 'team']) {
+      current = workspace(id);
+      await act(async () => account.syncHostedActiveWorkspace(current));
+      await flush();
+      expect(collectDirtyWorkspaceDrafts().some(draft => draft.text === 'Private preview')).toBe(id === 'team');
+    }
+  } else {
+    expect(card()).toBeFalsy();
+    expect(getComposerEditor().textContent).toBe('');
+    await typeInComposer(getComposerEditor(), 'New Create brief');
+    expect(getComposerEditor().textContent).toBe('New Create brief');
+    inThread = true;
+    await renderHost();
+    await flush();
+    await switchCreationMode('Image generation', 'agent');
+    expect(getComposerEditor().textContent).toBe(brief);
+  }
+  if (!container.querySelector('.om-sa-skill-btn')) await switchCreationMode('Image generation', 'agent');
+  await openPreview();
+  expect(document.querySelector('.om-creation-skill-dialog .om-sa-composer-editor')?.textContent).toBe('Private preview');
+  expect(changeChat).not.toHaveBeenCalled();
+});
+
+it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and switches skills without duplicating the mention', async entry => {
+  const { changeChat } = await renderSkillLibraryHost();
   const buttons = container.querySelectorAll<HTMLButtonElement>('.om-home-skills button');
   for (const index of [0, 1, 1, 2]) {
     await act(async () => buttons[index].click());
@@ -1305,6 +1449,15 @@ it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and s
   await vi.waitFor(() => expect(container.querySelector(library)?.textContent).toContain('Editorial Layout Skill'));
   expect(container.querySelector(library + ' header [aria-pressed="true"]')?.textContent).toBe('All');
   expect(container.querySelector(library)?.textContent).toContain('Design style library');
+  const search = container.querySelector<HTMLInputElement>(library + ' input')!;
+  for (const query of ['Sale countdown', 'openmotion-sale-countdown', '大促倒计时', '']) {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, query);
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await vi.waitFor(() => expect(container.querySelector(library + ' .om-skill-open[aria-label="Sale countdown"]')).toBeTruthy());
+    expect(container.querySelector(library)?.textContent?.includes('Editorial Layout Skill')).toBe(!query);
+  }
   const card = [...container.querySelectorAll(library + ' article')].find(node => node.textContent?.includes('Editorial Layout Skill'))!;
   await act(async () => card.querySelector<HTMLButtonElement>('button[aria-label="Use Editorial Layout Skill"]')!.click());
   await flush();
@@ -1314,6 +1467,48 @@ it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and s
   expect(getComposerEditor(container).textContent).toContain('Editorial Layout Skill');
   expect(changeChat).not.toHaveBeenCalled();
   expect(document.querySelector('[data-skill-scenes]')).toBeNull();
+});
+
+it.each(['@', 'paste', 'multi-paste'])('accepts a Tab example after removing a skill replaced through %s', async source => {
+  setupDesignStudioMocks();
+  await renderNewConversation(null, vi.fn());
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
+  await flush();
+  const editor = getComposerEditor();
+  if (source === '@') {
+    await typeInComposer(editor, '@Editorial');
+    const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
+      .find(row => row.textContent?.includes('Editorial Layout Skill'));
+    await vi.waitFor(async () => { await flush(); expect(option()).toBeTruthy(); }, { timeout: 3000 });
+    await act(async () => option()!.click());
+  } else {
+    const { COMPOSER_FRAGMENT_MIME } = await import('./composerInput');
+    const skills = source === 'multi-paste' ? ['Other', 'Campaign'] : ['Campaign'];
+    const fragment = JSON.stringify({
+      segments: skills.flatMap(label => [
+        { type: 'mention', attachmentKey: `workflow:${label.toLowerCase()}:`, label, kind: 'workflow' },
+        { type: 'text', text: ' ' },
+      ]),
+      mentions: skills.map(title => ({ kind: 'workflow', id: title.toLowerCase(), title })),
+    });
+    await act(async () => {
+      editor.focus();
+      editor.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+        clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+      }));
+    });
+  }
+  await flush();
+  expect(editor.querySelector('.om-sa-inline-mention')?.textContent).toContain(source === '@' ? 'Editorial' : 'Campaign');
+  await act(async () => editor.querySelector<HTMLButtonElement>('.om-sa-remove-skill')!.click());
+  await flush();
+  expect(editor.textContent).toBe('');
+  await act(async () => {
+    editor.focus();
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+  });
+  await flush();
+  expect(editor.textContent?.trim()).toBeTruthy();
 });
 
 it('replaces a recommended skill through @ in the submitted Create turn', async () => {
@@ -10998,7 +11193,7 @@ it('auto-attaches sample reference images for edit cards, syncs scene/audioType,
   await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
   // Failed turn restores draft text & sample attachment cleanly
   await flush();
-  expect(editor.textContent).toContain('Keep the speaker in place');
+  expect(getComposerEditor(container).textContent).toContain('Keep the speaker in place');
   expect(container.querySelector('.om-sa-composer-chips')?.textContent).toContain('speaker-studio.webp');
 
   // Now submit while /turn fetch stays in-flight: composer must clear immediately before response resolves
@@ -11011,7 +11206,7 @@ it('auto-attaches sample reference images for edit cards, syncs scene/audioType,
   });
   expect(sendClickDone).toBe(true);
   await vi.waitFor(() => {
-    expect(editor.textContent).toBe('');
+    expect(getComposerEditor(container).textContent).toBe('');
     expect(container.querySelector('.om-sa-composer-chips')).toBeNull();
   }, { timeout: 2000 });
   expect(container.querySelector('.om-sa-followup-pill')).toBeNull();

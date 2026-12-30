@@ -30,7 +30,7 @@ import {
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { type SuperAgentPromptSegment, type SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { isSkillResource } from './skillDisplay';
-import { MentionNode, $createMentionNode, $isMentionNode, MentionEditorContext, MentionView } from './ComposerMention';
+import { MentionNode, $createMentionNode, $isMentionNode, $removeSkillMention, MentionEditorContext, MentionView } from './ComposerMention';
 import { HANDOFF_UPLOAD_TAG } from './ComposerHandoff';
 import { ComposerPromptEditor, COMPOSER_FRAGMENT_MIME, type ComposerPromptEditorProps } from './ComposerPromptEditor';
 import { MentionDecoratorView } from './MentionNode';
@@ -420,12 +420,12 @@ export const ConversationPromptEditor = forwardRef<
         editor.update(() => {
           if (opts?.singleSkill) {
             const [current, ...extra] = $nodesOfType(MentionNode).filter(node => isSkillResource(node.getAttachment()));
-            extra.forEach(node => node.remove());
+            extra.forEach($removeSkillMention);
             if (current && !opts.replaceTrigger) {
               current.replace($createMentionNode(item));
               return;
             }
-            current?.remove();
+            if (current) $removeSkillMention(current);
           }
           let selection = $getSelection();
           if (!$isRangeSelection(selection)) {
@@ -495,12 +495,8 @@ export const ConversationPromptEditor = forwardRef<
           const visit = (nodes: LexicalNode[]) => {
             for (const node of nodes) {
               if ($isMentionNode(node) && resourceAttachmentKey(node.getAttachment()) === attachmentKey) {
-                // Skill insertion adds a separator before the user's prompt.
-                const next = node.getNextSibling();
-                if (isSkillResource(node.getAttachment()) && $isTextNode(next) && next.getTextContent().startsWith(' ')) {
-                  next.spliceText(0, 1, '');
-                }
-                node.remove();
+                if (isSkillResource(node.getAttachment())) $removeSkillMention(node);
+                else node.remove();
               } else if ($isElementNode(node)) {
                 visit(node.getChildren());
               }

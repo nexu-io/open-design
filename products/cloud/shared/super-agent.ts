@@ -704,6 +704,8 @@ export type SuperAgentMessage = {
   status?: 'streaming' | 'completed';
   phase?: SuperAgentMessagePhase;
   durationMs?: number;
+  /** User turns only: persisted terminal outcome for Pilot turns so follow-ups preserve prior failed/stopped badges. */
+  turnOutcome?: 'completed' | 'failed' | 'cancelled';
   attachments?: SuperAgentResourceAttachment[];
   segments?: SuperAgentPromptSegment[];
   contextTags?: SuperAgentContextTag[];

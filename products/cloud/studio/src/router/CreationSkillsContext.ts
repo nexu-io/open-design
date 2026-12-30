@@ -5,4 +5,4 @@ export type CreationLibrary = {
   trigger: HTMLElement;
   render: (close: () => void, setDetailOpen: (open: boolean) => void) => ReactNode;
 };
-export const CreationSkillsContext = createContext<((library: CreationLibrary) => void) | null>(null);
+export const CreationSkillsContext = createContext<((library: CreationLibrary) => void | (() => void)) | null>(null);

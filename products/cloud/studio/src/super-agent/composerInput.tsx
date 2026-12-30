@@ -7,15 +7,36 @@ import type { ComposerMentionTrigger, ComposerPromptEditorProps } from './Compos
 
 export const COMPOSER_FRAGMENT_MIME = `application/x-${LEGACY_STORAGE_NAMESPACE}-mention-fragment+json`;
 
-// A preview already owns its skill. Keep the rest of a copied prompt intact.
-export function readComposerFragment(raw: string, fixedSkill = false) {
+// Remove just the automatic space after a discarded skill, as in Lexical.
+export function removeMentions(segments: ComposerSnapshot['segments'], remove: (segment: ComposerSnapshot['segments'][number]) => boolean) {
+  const kept: ComposerSnapshot['segments'] = [];
+  let trimSeparator = false;
+  for (const segment of segments) {
+    if (segment.type === 'mention' && remove(segment)) {
+      trimSeparator = isSkillResource(segment);
+      continue;
+    }
+    if (trimSeparator && segment.type === 'text' && segment.text.startsWith(' ')) {
+      if (segment.text.length > 1) kept.push({ type: 'text', text: segment.text.slice(1) });
+    } else {
+      kept.push(segment);
+    }
+    trimSeparator = false;
+  }
+  return kept;
+}
+
+// A preview already owns its skill. Create keeps just the last skill in
+// clipboard order, even if the same chip was copied more than once.
+export function readComposerFragment(raw: string, { fixedSkill, singleSkill }: { fixedSkill?: boolean; singleSkill?: boolean } = {}) {
   const { segments, mentions } = JSON.parse(raw) as ComposerSnapshot;
   if (!Array.isArray(segments) || !Array.isArray(mentions) || !mentions.length) return null;
-  if (!fixedSkill) return { segments, mentions };
-  const blocked = new Set(mentions.filter(isSkillResource).map(resourceAttachmentKey));
+  if (!fixedSkill && !singleSkill) return { segments, mentions };
+  const skillKeys = new Set(mentions.filter(isSkillResource).map(resourceAttachmentKey));
+  const selected = fixedSkill ? undefined : segments.findLast(s => s.type === 'mention' && skillKeys.has(s.attachmentKey));
   return {
-    segments: segments.filter(s => s.type !== 'mention' || (!isSkillResource(s) && !blocked.has(s.attachmentKey))),
-    mentions: mentions.filter(item => !isSkillResource(item)),
+    segments: removeMentions(segments, s => s !== selected && s.type === 'mention' && (isSkillResource(s) || skillKeys.has(s.attachmentKey))),
+    mentions: mentions.filter(item => !isSkillResource(item) || (selected?.type === 'mention' && selected.attachmentKey === resourceAttachmentKey(item))),
   };
 }
 

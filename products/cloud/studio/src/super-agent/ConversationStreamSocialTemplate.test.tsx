@@ -16,6 +16,7 @@ import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTes
 import { I18nProvider } from '../i18n/I18n';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
+import { collectDirtyWorkspaceDrafts, confirmWorkspaceSwitchIfDirty, readRecoveredWorkspaceDraft } from '../../../shared/workspace-switch-guard';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { ConversationStream, preloadModeResourceShowcase } from './ConversationStream';
 import { preloadConversationPromptEditor } from './DeferredPromptEditor';
@@ -117,13 +118,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], openLibrary: ((library: CreationLibrary) => void) | null = null, initialStudio: 'create' | 'design' | 'chat' = 'create') {
+function createHarness(
+  initialAttachments: SuperAgentResourceAttachment[] = [],
+  openLibrary: ((library: CreationLibrary) => void) | null = null,
+  initialStudio: 'create' | 'design' | 'chat' = 'create',
+  failFirstSend = false,
+) {
   const sends: Array<{ text: string; meta?: Record<string, unknown> }> = [];
+  const onHasDraftChange = vi.fn();
   let setAttachmentsExternal: ((next: SuperAgentResourceAttachment[]) => void) | null = null;
   let setSeedExternal: ((seed: { id: number; text: string; preserveExistingText?: boolean } | null) => void) | null = null;
   let latestAttachments: SuperAgentResourceAttachment[] = initialAttachments;
   let rerenderKey = 0;
   let studio: 'create' | 'design' | 'chat' = initialStudio;
+  let draftOwner = 'account-a';
+  let draftAccountUserId: string | undefined;
   let populated = initialStudio === 'chat';
   let scope = 0;
 
@@ -146,6 +155,9 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], 
             messages: [{ id: 'preview', role: 'user', text: 'Send once', createdAt: 1001 }],
           } : null}
           composerScopeKey={scope}
+          draftOwner={draftOwner}
+          draftAccountUserId={draftAccountUserId}
+          onHasDraftChange={onHasDraftChange}
           draftStudio={studio === 'chat' ? null : studio}
           routedChatId={studio === 'chat' ? 'new-chat' : null}
           requestedMode={studio === 'design' ? 'design' : null}
@@ -170,7 +182,7 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], 
           onChangePermissionMode={vi.fn()}
           onSend={async (text, meta) => {
             sends.push({ text, meta: meta as Record<string, unknown> | undefined });
-            return true;
+            return !failFirstSend || sends.length > 1;
           }}
           onStop={vi.fn()}
           onApprove={vi.fn()}
@@ -195,8 +207,14 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], 
 
   return {
     sends,
+    onHasDraftChange,
     getAttachments: () => latestAttachments,
     rerender: renderNow,
+    switchAccount(owner = 'account-b', userId?: string) {
+      draftOwner = owner;
+      draftAccountUserId = userId;
+      renderNow();
+    },
     showMessages() {
       populated = true;
       renderNow();
@@ -526,7 +544,7 @@ it.each([
   }
 });
 
-function guestPreviewSession() {
+function guestPreviewSession(failFirstSend = false) {
   const originalPath = location.pathname + location.search + location.hash;
   history.replaceState(null, '', '/agent');
   cloudState.guest = true;
@@ -557,7 +575,7 @@ function guestPreviewSession() {
       expect(consumeAuthCancelledFromUrl()).toBe(true);
     }
     root = createRoot(container!);
-    const restored = createHarness([], openLibrary, studio);
+    const restored = createHarness([], openLibrary, studio, failFirstSend && outcome === 'success');
     await flush();
     return restored;
   }
@@ -749,6 +767,61 @@ it.each([
   }
 });
 
+it.each(['short', 'long', 'retry', 'logout', 'account change'])('keeps unsent previews after reloading an ordinary Create chat: %s', async scenario => {
+  const { openLibrary, item, redirect, dispose, writePreview } = guestPreviewSession(scenario === 'retry');
+  const leave = scenario === 'logout' || scenario === 'account change';
+  const previews = [
+    [item, scenario === 'long' ? '预览🎨'.repeat(3000) : 'X'],
+    [{ kind: 'workflow', id: 'campaign', title: 'Campaign' }, 'Other preview'],
+  ] as const;
+  const close = async () => {
+    await act(async () => document.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+    await flush();
+  };
+  try {
+    createHarness([], openLibrary);
+    await flush();
+    for (const [skill, text] of previews) {
+      await writePreview(skill, text, false);
+      await close();
+    }
+    await typeInComposer(editor(), 'Ordinary Create brief');
+    await act(async () => sendBtn().click());
+    const sent = await redirect('success');
+    if (scenario === 'retry') {
+      expect(editor().textContent).toBe('Ordinary Create brief');
+      await act(async () => sendBtn().click());
+      await flush();
+    }
+    expect(sent.sends.map(send => send.text)).toEqual(Array(scenario === 'retry' ? 2 : 1).fill('Ordinary Create brief'));
+    sent.showMessages();
+    await flush();
+    const saved = JSON.parse(readStorage('session', 'om:sa-guest-send-draft')!);
+    expect(saved).toMatchObject({ text: '', returnTo: '/agent', skillPreviews: previews.map(([, text]) => ({ text })) });
+    expect(saved.autoSend).toBeUndefined();
+    expect(saved.idempotencyKey).toBeUndefined();
+    history.replaceState(null, '', '/agent?chat=new-chat');
+    sent.visit('chat');
+    await flush();
+    if (scenario === 'account change') setPrivateSwrIdentity({ userId: 'other', workspaceId: 'other' });
+    if (scenario === 'logout') setPrivateSwrIdentity(null);
+    const restored = await redirect('refresh', false, 'chat');
+    history.replaceState(null, '', '/agent');
+    restored.visit('create');
+    await flush();
+    expect(editor().textContent).toBe('');
+    expect(restored.getAttachments()).toEqual([]);
+    for (const [skill, text] of previews) {
+      await openSkillPreview(openLibrary, skill);
+      expect(document.querySelector('.om-creation-skill-dialog .om-sa-composer-editor')?.textContent).toBe(leave ? '' : text);
+      await close();
+    }
+    expect(restored.sends).toHaveLength(0);
+  } finally {
+    dispose();
+  }
+});
+
 it.each(['', 'Create brief'])('recovers the skill preview after interrupted Design verification with Create text "%s"', async brief => {
   const { openLibrary, item, redirect, dispose, writePreview } = guestPreviewSession();
   const previewText = brief ? '预览🎨'.repeat(3000) : 'Z';
@@ -849,6 +922,193 @@ it.each(['close', 'navigate', 'send'])('keeps failed Create uploads retryable af
   expect(harness.sends.at(-1)?.meta?.overrideAttachments).toEqual([expect.objectContaining({ title: 'retry.txt' })]);
 });
 
+it.each(['outside', 'Escape', 'navigation', 'failed send', 'sent', 'cleared', 'account change'])('remembers signed-in previews by skill after %s', async action => {
+  const first = { kind: 'workflow', id: 'campaign', title: 'Campaign' } as const;
+  const second = { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' } as const;
+  const openLibrary = vi.fn<(library: CreationLibrary) => void>();
+  const harness = createHarness([], openLibrary, 'create', action === 'failed send');
+  const dialog = () => document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+  const input = () => dialog().querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  const close = async () => {
+    await act(async () => dialog().querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+    await flush();
+  };
+  await flush();
+  const text = 'Brief 🎬 '.repeat(1100);
+  await openSkillPreview(openLibrary, second);
+  await typeInComposer(input(), 'Independent preview');
+  await close();
+  await openSkillPreview(openLibrary, first);
+  await typeInComposer(input(), text);
+  if (action === 'sent' || action === 'failed send') {
+    await act(async () => dialog().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    await flush();
+    expect(harness.sends).toHaveLength(1);
+    if (action === 'failed send') await close();
+    else {
+      harness.visit('chat');
+      await flush();
+      harness.visit('create');
+    }
+  } else if (action === 'navigation') {
+    harness.visit('design');
+    await flush();
+    harness.visit('create');
+  } else if (action === 'outside') {
+    await act(async () => { dialog().dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+  } else if (action === 'Escape') {
+    await act(async () => { input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  } else {
+    await close();
+    if (action === 'cleared') {
+      await openSkillPreview(openLibrary, first);
+      expect(input().textContent).toBe(text);
+      await typeInComposer(input(), '', { clear: true });
+      await close();
+    } else {
+      harness.switchAccount();
+    }
+  }
+  await flush();
+  expect(dialog()).toBeNull();
+  await openSkillPreview(openLibrary, first);
+  expect(input().textContent).toBe(['sent', 'cleared', 'account change'].includes(action) ? '' : text);
+  await close();
+  await openSkillPreview(openLibrary, second);
+  expect(input().textContent).toBe(action === 'account change' ? '' : 'Independent preview');
+});
+
+it.each(['closed', 'open', 'failed send'])('protects a %s preview across workspace switches', async action => {
+  const openLibrary = vi.fn<(library: CreationLibrary) => void>();
+  const harness = createHarness([], openLibrary, 'create', action === 'failed send');
+  let epoch = 0;
+  async function visit(workspaceId: string, userId = 'alice') {
+    setPrivateSwrIdentity({ userId, workspaceId });
+    harness.switchAccount(`cloud:${++epoch}`, userId);
+    await flush();
+  }
+  const open = () => openSkillPreview(openLibrary, { kind: 'workflow', id: 'campaign', title: 'Campaign' });
+  const dialog = () => document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+  const input = () => dialog().querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  const close = async () => {
+    await act(async () => dialog().querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+    await flush();
+  };
+  await visit('team');
+  await open();
+  const brief = action === 'closed' ? 'x' : 'Brief 🎬 '.repeat(1100);
+  await typeInComposer(input(), brief);
+  if (action === 'failed send') {
+    await act(async () => dialog().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    await flush();
+    expect(harness.sends).toHaveLength(1);
+  }
+  if (action !== 'open') await close();
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  try {
+    expect(confirmWorkspaceSwitchIfDirty(false)).toBe(false);
+    if (action !== 'open') await open();
+    expect(input().textContent).toBe(brief);
+    if (action !== 'open') await close();
+    expect(confirmWorkspaceSwitchIfDirty(false)).toBe(true);
+    expect(confirm).toHaveBeenCalledTimes(2);
+  } finally {
+    confirm.mockRestore();
+  }
+  await visit('personal');
+  expect(collectDirtyWorkspaceDrafts()).toEqual([]);
+  expect(readRecoveredWorkspaceDraft({ currentUserId: 'alice' })).toBeNull();
+  await open();
+  expect(input().textContent).toBe('');
+  await typeInComposer(input(), 'Other workspace');
+  await close();
+  await visit('team');
+  expect(collectDirtyWorkspaceDrafts()).toEqual([expect.objectContaining({ text: brief })]);
+  await open();
+  expect(input().textContent).toBe(brief);
+  await close();
+  await visit('personal', 'bob');
+  await open();
+  expect(input().textContent).toBe('');
+  await close();
+  await visit('team');
+  await open();
+  expect(input().textContent).toBe('');
+});
+
+it.each(['cleared', 'sent', 'account change'])('retains a failed preview until it is removed: %s', async action => {
+  const openLibrary = vi.fn<(library: CreationLibrary) => void>();
+  const harness = createHarness([], openLibrary, 'create', true);
+  const item = { kind: 'workflow', id: 'campaign', title: 'Campaign' } as const;
+  const brief = 'Unsent🎬 '.repeat(1100);
+  const dialog = () => document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+  const input = () => dialog().querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  const click = async (selector: string) => {
+    await act(async () => dialog().querySelector<HTMLButtonElement>(selector)!.click());
+    await flush();
+  };
+  await flush();
+  await openSkillPreview(openLibrary, item);
+  await typeInComposer(input(), brief);
+  await click('.om-sa-send-btn');
+  await click('.om-creation-skill-dialog-close');
+  expect(editor().textContent).toBe('');
+  expect(harness.onHasDraftChange).toHaveBeenLastCalledWith(true);
+  harness.visit('design');
+  await flush();
+  harness.visit('create');
+  await flush();
+  await openSkillPreview(openLibrary, item);
+  expect(input().textContent).toBe(brief);
+  if (action === 'sent') {
+    await click('.om-sa-send-btn');
+  } else {
+    if (action === 'cleared') await typeInComposer(input(), '', { clear: true });
+    await click('.om-creation-skill-dialog-close');
+    if (action === 'account change') harness.switchAccount();
+  }
+  await flush();
+  expect(harness.onHasDraftChange).toHaveBeenLastCalledWith(false);
+  expect(harness.sends).toHaveLength(action === 'sent' ? 2 : 1);
+});
+
+it.each(['single', 'multiple'])('replaces the selected workflow with a pasted skill and keeps the brief and photo: %s', async scenario => {
+  const openLibrary = vi.fn<(library: CreationLibrary) => void>();
+  const harness = createHarness([USER_PHOTO], openLibrary);
+  await flush();
+  await typeInComposer(editor(), 'Keep this brief');
+  await pickHomeStarter('More skills');
+  const library = openLibrary.mock.calls.at(-1)![0];
+  const view = library.render(vi.fn(), vi.fn()) as ReactElement<{ onSelect: (item: SuperAgentResourceAttachment) => void }>;
+  await act(async () => view.props.onSelect({ kind: 'workflow', id: 'campaign', title: 'Campaign' }));
+  await flush();
+  expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('Campaign');
+  const replacement = { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' };
+  const mentions = [...(scenario === 'multiple' ? [{ kind: 'skill', id: 'extra', title: 'Extra' }] : []), replacement];
+  const fragment = JSON.stringify({
+    mentions,
+    segments: [...mentions.map(({ kind, id, title }) => ({ type: 'mention', kind, label: title, attachmentKey: kind + ':' + id + ':' })),
+      { type: 'text', text: ' pasted text' }],
+  });
+  await act(async () => {
+    editor().focus();
+    editor().dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+      clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+    }));
+  });
+  await flush();
+  expect(editor().querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+  expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain(replacement.title);
+  await act(async () => sendBtn().click());
+  await flush();
+  expect(harness.sends).toHaveLength(1);
+  const [sent] = harness.sends;
+  expect(sent.text).toContain('Keep this brief');
+  expect(sent.text).toContain('pasted text');
+  expect(sent.meta?.overrideAttachments).toEqual([USER_PHOTO, replacement]);
+  expect(JSON.stringify(sent)).not.toMatch(/Campaign|Extra/);
+});
+
 it('isolates the fixed skill draft and sends it through the home agent exactly once', async () => {
   const item: SuperAgentResourceAttachment = { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' };
   const openLibrary = vi.fn<(library: CreationLibrary) => void>();
@@ -878,6 +1138,8 @@ it('isolates the fixed skill draft and sends it through the home agent exactly o
   expect(editor().textContent).toContain('My home draft');
   expect(harness.getAttachments()).toEqual([USER_PHOTO]);
   await open();
+  expect(detailEditor().textContent).toBe('First attempt');
+  await typeInComposer(detailEditor(), '', { clear: true });
   const fragment = JSON.stringify({
     segments: [
       { type: 'mention', attachmentKey: 'workflow:other:', label: 'Other workflow', kind: 'workflow' },

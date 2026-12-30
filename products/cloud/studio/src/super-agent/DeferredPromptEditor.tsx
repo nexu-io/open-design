@@ -4,7 +4,7 @@ import { loadOptionalModule } from '../utils/chunkLoadRecovery';
 import { isSkillResource } from './skillDisplay';
 import { nativeSelection, reconcileInput, snapshotFromSegments, spliceDraft } from './nativeComposerDraft';
 import { ComposerHandoff, createComposerHandoff } from './ComposerHandoff';
-import { COMPOSER_FRAGMENT_MIME, composerInput, composerTrigger, extractClipboardFiles, readComposerFragment } from './composerInput';
+import { COMPOSER_FRAGMENT_MIME, composerInput, composerTrigger, extractClipboardFiles, readComposerFragment, removeMentions } from './composerInput';
 import type { ComposerSnapshot, ConversationPromptEditor, ConversationPromptEditorHandle } from './ConversationPromptEditor';
 
 type Editor = typeof ConversationPromptEditor;
@@ -135,7 +135,7 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
       const inserted = previous
         ? current.segments.map(s => s === previous ? mention : s)
         : spliceDraft(current, from, end, [mention, { type: 'text', text: space }], mentions).segments;
-      const segments = options?.singleSkill ? inserted.filter(s => s === mention || !isSkill(s)) : inserted;
+      const segments = options?.singleSkill ? removeMentions(inserted, s => s !== mention && isSkill(s)) : inserted;
       const snapshot = snapshotFromSegments(segments, mentions);
       if (options?.handoffUpload && handoff?.submit != null && !handoff.consumed) handoff.submit = snapshot.text;
       const before = segments.slice(0, segments.indexOf(mention));
@@ -145,7 +145,7 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
     },
     removeMentionByKey(key) {
       const { segments, mentions } = draft.current;
-      const kept = segments.filter(segment => segment.type !== 'mention' || segment.attachmentKey !== key);
+      const kept = removeMentions(segments, segment => segment.type === 'mention' && segment.attachmentKey === key);
       if (kept.length !== segments.length) replace(snapshotFromSegments(kept, mentions));
     },
     clearTrigger() {
@@ -198,7 +198,7 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
           const fragment = data.getData(COMPOSER_FRAGMENT_MIME);
           if (fragment && !draft.current.text) {
             try {
-              const parsed = readComposerFragment(fragment, props.fixedSkill);
+              const parsed = readComposerFragment(fragment, props);
               if (parsed) {
                 const snapshot = snapshotFromSegments(parsed.segments, parsed.mentions);
                 event.preventDefault();

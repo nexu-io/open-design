@@ -349,6 +349,7 @@ type MentionMenuProps = {
   source: ComposerMentionMenuSource;
   toolbarAction?: 'brand-kit' | 'skills';
   assetsOnly?: boolean;
+  hasUploadTile?: boolean;
   anchorRef: React.RefObject<HTMLElement | null>;
   query: string;
   category?: MentionMenuCategory;
@@ -418,6 +419,7 @@ const MentionPanel = forwardRef<ComposerMentionMenuHandle, MentionMenuProps & {
     source,
     toolbarAction,
     assetsOnly,
+    hasUploadTile = false,
     anchorRef,
     query: searchQuery,
     category: requestedCategory = 'all',
@@ -596,8 +598,10 @@ const MentionPanel = forwardRef<ComposerMentionMenuHandle, MentionMenuProps & {
     if (!open) return [];
     if (isDesignMenu) {
       const entries: MenuActionEntry[] = [
-        { entryType: 'action', id: 'upload-files', label: t('Local upload'), icon: 'file-add-line' },
-        { entryType: 'action', id: 'asset', label: t('From asset library'), icon: 'image-line' },
+        ...(hasUploadTile && !assetsOnly ? [] : [
+          { entryType: 'action', id: 'upload-files', label: t('Local upload'), icon: 'file-add-line' },
+          { entryType: 'action', id: 'asset', label: t('From asset library'), icon: 'image-line' },
+        ] as const),
       ];
       if (!assetsOnly) {
         if (toolbarAction !== 'brand-kit') entries.push({ entryType: 'action', id: 'brand-kit', label: t('Brand Kit'), icon: 'palette-line' });
@@ -855,7 +859,7 @@ const MentionPanel = forwardRef<ComposerMentionMenuHandle, MentionMenuProps & {
     }
 
     return built;
-  }, [open, source, isDesignMenu, toolbarAction, assetsOnly, isAttachmentMenu, category, queryLower, terms, activeArtifacts, workspaceFiles, conversations, currentChatId, catalog, onRunCommand, t]);
+  }, [open, source, isDesignMenu, toolbarAction, assetsOnly, hasUploadTile, isAttachmentMenu, category, queryLower, terms, activeArtifacts, workspaceFiles, conversations, currentChatId, catalog, onRunCommand, t]);
 
   const flatEntries = useMemo(
     () => sections.flatMap(sec => sec.entries),

@@ -207,9 +207,12 @@ export function useGuestSendDraftLifecycle(params: {
   const latestStudio = useRef(draftStudio);
   latestStudio.current = draftStudio;
   const canCarryDraft = () => carried.current && mountRevision !== undefined && mountRevision === logoutRevision();
-  function saveRemainingGuestDraft(input: GuestSendDraftBuildInput) {
+  function saveRemainingGuestDraft(home: GuestSendDraftBuildInput | { returnTo: string }, skillPreviews: SkillPreviewText[]) {
     if (!canCarryDraft()) return;
-    const { hasSavedDraft, serializedDraft } = buildGuestSendDraftSnapshot(input);
+    const { hasSavedDraft, serializedDraft } = buildGuestSendDraftSnapshot({
+      text: '', gameTemplate: null, modeId: null, modeOptions: DEFAULT_MODE_COMPOSER_OPTIONS,
+      appliedMoneyDefaultPortrait: false, cloneUrl: '', ...home, skillPreviews,
+    });
     saveGuestSendDraft(hasSavedDraft, serializedDraft);
   }
   useGuestDraftBackup(active, identity, () => (cloudGuest || (!hasMessages && canCarryDraft()))
