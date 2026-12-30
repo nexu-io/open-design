@@ -9695,6 +9695,7 @@ export class SuperAgentConversations {
           ...(ev.activeToolName !== undefined ? { activeToolName: ev.activeToolName } : {}),
         }, true);
       } else if (ev.type === 'reasoning.discard') {
+        if (active.stopped || active.deleted) return;
         const msgId = 'reasoning:' + ev.messageId;
         active.reasoningStartedAt?.delete(msgId);
         active.chat.messages = active.chat.messages.filter(message => message.id !== msgId);
@@ -9711,9 +9712,19 @@ export class SuperAgentConversations {
           const text = ev.replace ? ev.delta : (existing?.text ?? '') + ev.delta;
           this.pushMessage(active, { ...step, text, status: 'streaming' });
         } else {
-          const durationMs = ev.durationMs ?? Math.max(0, Date.now() - started);
+          const durationMs = ev.durationMs
+            ?? (existing?.status === 'completed' && existing.durationMs !== undefined
+              ? existing.durationMs
+              : Math.max(0, Date.now() - started));
           const text = ev.text || existing?.text || '';
           this.pushMessage(active, { ...step, text, status: 'completed', durationMs }, true);
+        }
+      } else if (ev.type === 'message.discard') {
+        if (active.stopped || active.deleted) return;
+        const next = active.chat.messages.filter(message => message.id !== ev.messageId);
+        if (next.length !== active.chat.messages.length) {
+          active.chat.messages = next;
+          void this.persist(active, true);
         }
       } else if (ev.type === 'plan.update') {
         this.updateActivity(active, { plan: ev.entries }, true);
@@ -13632,7 +13643,14 @@ export class SuperAgentConversations {
     let unsettledPilotWriteTool = false;
     const isPilotRuntime = active.runtimeId === PILOT_RUNTIME_ID;
     for (const msg of active.chat.messages) {
-      if (active.runtimeId === PILOT_RUNTIME_ID && msg.id === active.turnUserMessageId) msg.durationMs = active.chat.lastTurnDurationMs;
+      if (isPilotRuntime && msg.id === active.turnUserMessageId) {
+        msg.durationMs = active.chat.lastTurnDurationMs;
+        msg.turnOutcome = error || state === 'failed'
+          ? 'failed'
+          : state === 'cancelled'
+            ? 'cancelled'
+            : 'completed';
+      }
       if (msg.status === 'streaming') {
         msg.status = 'completed';
         if (msg.role === 'reasoning' && msg.durationMs === undefined) {

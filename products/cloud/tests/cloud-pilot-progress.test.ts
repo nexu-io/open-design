@@ -1431,3 +1431,25 @@ test('Pilot replaces revised reasoning and removes a discarded attempt before re
   assert.equal(events[2]?.type, 'reasoning.discard');
   assert.equal(events.filter(e => e.type === 'reasoning.complete').length, 0);
 });
+
+test('Pilot discard emits message.discard for streamed draft text so retries keep chronological order', async () => {
+  const events: AgentRunEvent[] = [];
+  const translator = createPilotEventTranslator(e => { events.push(e); }, 'retry-draft');
+  await translator.apply({ kind: 'draft', text: '', thinking: 'Bad thought', tools: [], reset: true });
+  await translator.apply({ kind: 'draft', text: 'Partial draft', thinking: 'Bad thought', thinkingComplete: true, tools: [], reset: false });
+  await translator.apply({ kind: 'settled', event: settled('1', { type: 'discarded', outcome: 'error', usage }) });
+  await translator.apply({ kind: 'draft', text: '', thinking: 'Retry thought', tools: [], reset: true });
+  await translator.apply({ kind: 'settled', event: assistant('2', '', [{ id: 'c1', name: 'read', arguments: { path: 'a.ts' } }]) });
+  assert.deepEqual(events.map(e => e.type), [
+    'reasoning.delta',
+    'reasoning.complete',
+    'message.delta',
+    'reasoning.discard',
+    'message.discard',
+    'reasoning.delta',
+    'reasoning.discard',
+    'tool.started',
+    'usage.update',
+  ]);
+  assert.deepEqual(events[4], { type: 'message.discard', messageId: 'pilot:retry-draft:0' });
+});

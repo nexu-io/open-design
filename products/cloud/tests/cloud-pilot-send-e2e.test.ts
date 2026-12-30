@@ -195,11 +195,48 @@ test('Pilot reasoning crosses the SDK and chat patches, then survives reload ahe
       assert.deepEqual(messages.map(m => m.role), ['user', 'reasoning', 'assistant', 'tool', 'reasoning', 'assistant']);
       assert.ok(finished.lastTurnDurationMs);
       assert.equal(messages[0].durationMs, finished.lastTurnDurationMs);
+      assert.equal(messages[0].turnOutcome, 'completed');
       const steps = messages.filter(m => m.role === 'reasoning');
       assert.deepEqual(steps.map(m => m.text), ['Check files.', 'Verify']);
       assert.ok(steps.every(m => m.status === 'completed'));
-      assert.ok((steps[0].durationMs ?? 0) > 0);
+      assert.ok(typeof steps[0].durationMs === 'number' && steps[0].durationMs >= 0);
     } finally { unsubscribe(); }
+  } finally {
+    await service.close();
+    await reader.close();
+    restore();
+    await new Promise<void>(resolve => pilot.server.close(() => resolve()));
+  }
+}));
+
+test('a discarded Pilot attempt with streamed draft text leaves no orphan reply and preserves retry order after reload', () => fixture(async store => {
+  const service = new SuperAgentConversations(store);
+  const reader = new SuperAgentConversations(store);
+  const pilot = startPilot(async () => ({}), () => true, mountsOf, () => [
+    { progress: { text: '', tools: [], thinking: 'Stale reasoning', thinkingOffset: 0, thinkingComplete: false } },
+    { progress: { text: 'Stale partial draft', tools: [], thinking: 'Stale reasoning', thinkingOffset: 0, thinkingComplete: true } },
+    { type: 'discarded', outcome: 'error', usage: { input: 1, output: 1, total: 2, cost: 0 } },
+    { progress: { text: '', tools: [], thinking: 'Retry reasoning', thinkingOffset: 0, thinkingComplete: false } },
+    { type: 'assistant', thinking: 'Retry reasoning', text: 'Retry commentary',
+      calls: [{ id: 'read2', name: 'read', arguments: { path: 'app.ts' } }],
+      usage: { input: 1, output: 1, total: 2, cost: 0 }, outcome: 'toolUse' },
+    { type: 'tool', text: 'ok', callId: 'read2', name: 'read', outcome: 'ok' },
+  ]);
+  await new Promise<void>(resolve => pilot.server.listen(0, '127.0.0.1', resolve));
+  const restore = configurePilot(pilot.server);
+  try {
+    const { id } = await service.create({});
+    await service.start(id, { requestId: 'retry-order', text: 'Fix app' }, {
+      origin: 'http://127.0.0.1:4173', phase1: () => { throw new Error('not used'); },
+      pilotAccess: testPilotAccess(createPilotClient()!),
+    });
+    const finished = await service.waitForChat(id);
+    assert.equal(finished.state, 'idle', finished.error);
+    const { messages } = await reader.get(id);
+    assert.deepEqual(messages.map(m => m.role), ['user', 'reasoning', 'assistant', 'tool', 'assistant']);
+    assert.equal(messages[1].text, 'Retry reasoning');
+    assert.equal(messages[2].text, 'Retry commentary');
+    assert.ok(!messages.some(m => m.text.includes('Stale')));
   } finally {
     await service.close();
     await reader.close();

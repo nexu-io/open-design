@@ -129,6 +129,11 @@ function toolHealKey(event?: SuperAgentToolEvent, isPilot = false): string {
   if (event.healKey) return event.healKey;
   // A subsequent shell call need not be a retry of the failed one.
   if (isPilot && event.category === 'command') return '';
+  // On Pilot, isolate file mutation healing by target path so an unrelated write never masks an earlier failure.
+  if (isPilot && (event.category === 'file_write' || event.category === 'file_edit' || event.category === 'file_delete')) {
+    const targetPath = event.fileOp?.path ?? event.files?.[0]?.path;
+    return targetPath ? `${event.category}:${targetPath}` : '';
+  }
   return normalizeOpenMotionToolName(event.tool ?? '');
 }
 
@@ -395,7 +400,7 @@ function groupMessagesIntoTurns(chat: SuperAgentChat, isChatActive: boolean): Tu
         const recoveredLater = workItems.slice(wi + 1).some(later => {
           const lev = later.toolEvent;
           if (!lev) return false;
-          return toolHealKey(lev) === curHealKey && lev.status === 'completed' && !isFailedGameValidation(lev);
+          return toolHealKey(lev, chat.engine === 'pilot') === curHealKey && lev.status === 'completed' && !isFailedGameValidation(lev);
         });
         if (recoveredLater) return false;
       }
@@ -1142,7 +1147,7 @@ function ToolStepRow({
     if (isPilot && isRunning) {
       return ev.category === 'file_read' ? t('Reading project files…') : presentProgressiveToolStatus(t, ev.tool, ev);
     }
-    if (isPilot && fileOp && ev.status === 'failed') return t('Failed') + ' · ' + fileOp.path;
+    if (isPilot && fileOp && status === 'failed') return t('Failed') + ' · ' + fileOp.path;
     // A write can replace an existing file. Only the workspace knows whether it was new.
     if (isPilot && ev.category === 'file_write' && ev.status === 'completed' && ev.label?.startsWith('Created ')) {
       return t('Wrote {target}', { target: ev.label.slice('Created '.length) });
@@ -1602,9 +1607,9 @@ function WorkLogSection({
             <PilotSummary
               running={isRunning}
               waiting={isActiveTurn && hasPendingApproval}
-              failed={isLastTurn && chat.state === 'failed'}
-              stopped={isLastTurn && chat.state === 'cancelled'}
-              finished={isTurnFinished}
+              failed={turn.user?.turnOutcome ? turn.user.turnOutcome === 'failed' : (isLastTurn && chat.state === 'failed')}
+              stopped={turn.user?.turnOutcome ? turn.user.turnOutcome === 'cancelled' : (isLastTurn && chat.state === 'cancelled')}
+              finished={turn.user?.turnOutcome ? turn.user.turnOutcome === 'completed' : isTurnFinished}
               duration={isRunning ? liveRunningMs : turn.durationMs}
             />
           ) : (
@@ -1733,7 +1738,7 @@ function WorkLogSection({
                 const healedSameTool = Boolean(curHealKey) && laterEntries.some(later => {
                   const lev = later.toolEvent;
                   if (!lev) return false;
-                  return toolHealKey(lev) === curHealKey && lev.status === 'completed' && !isFailedGameValidation(lev);
+                  return toolHealKey(lev, chat.engine === 'pilot') === curHealKey && lev.status === 'completed' && !isFailedGameValidation(lev);
                 });
                 const hasLaterProgress = laterEntries.some(later =>
                   (later.role === 'tool' && later.toolEvent?.status === 'completed' && !isFailedGameValidation(later.toolEvent))

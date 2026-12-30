@@ -222,8 +222,9 @@
 }
 
 @media (max-width: 480px) {
-  .om-sa-reasoning-row[data-live] .om-sa-reasoning-trigger {
-    min-height: 44px;
+  .om-sa-work-log[data-pilot] .om-sa-work-summary-main {
+    flex-wrap: wrap;
+    row-gap: var(--motion-space-2);
   }
 
   .om-sa-work-log[data-pilot] .om-sa-work-items {
@@ -233,5 +234,10 @@
   .om-sa-work-log[data-pilot] .om-sa-tool-trigger,
   .om-sa-work-log[data-pilot] .om-sa-reasoning-trigger {
     min-height: 32px;
+  }
+
+  .om-sa-work-log[data-pilot] .om-sa-reasoning-row[data-live] .om-sa-reasoning-trigger,
+  .om-sa-reasoning-row[data-live] .om-sa-reasoning-trigger {
+    min-height: 44px;
   }
 }

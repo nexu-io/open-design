@@ -139,6 +139,7 @@ export type AgentRunEvent =
   | { type: 'usage.update'; usage: SuperAgentUsage; cumulative?: boolean }
   | { type: 'context.compacted'; count?: number; itemId?: string }
   | { type: 'message.delta'; messageId?: string; delta: string; phase?: SuperAgentMessagePhase }
+  | { type: 'message.discard'; messageId: string }
   | { type: 'message.complete'; messageId?: string; text: string; phase?: SuperAgentMessagePhase }
   | {
       type: 'tool.started';

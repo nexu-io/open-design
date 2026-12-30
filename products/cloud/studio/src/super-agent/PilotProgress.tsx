@@ -8,16 +8,35 @@ import { formatElapsedDuration } from './timelineDuration';
 export function usePilotFollow(active: boolean, content: unknown) {
   const ref = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  const lastScrollTop = useRef(0);
+  const programmatic = useRef(false);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!active || !el) {
       follow.current = true;
+      lastScrollTop.current = 0;
+      programmatic.current = false;
     } else if (follow.current) {
+      programmatic.current = true;
       el.scrollTop = el.scrollHeight;
+      lastScrollTop.current = el.scrollTop;
     }
   }, [active, content]);
   function onScroll({ currentTarget: el }: UIEvent<HTMLDivElement>) {
-    follow.current = el.scrollHeight - el.clientHeight - el.scrollTop <= 12;
+    const top = el.scrollTop;
+    const nearBottom = el.scrollHeight - el.clientHeight - top <= 12;
+    if (programmatic.current && top >= lastScrollTop.current && nearBottom) {
+      programmatic.current = false;
+      lastScrollTop.current = top;
+      return;
+    }
+    programmatic.current = false;
+    if (top < lastScrollTop.current) {
+      follow.current = false;
+    } else if (nearBottom) {
+      follow.current = true;
+    }
+    lastScrollTop.current = top;
   }
   return { ref, onScroll: active ? onScroll : undefined };
 }
@@ -43,6 +62,10 @@ export function PilotSummary({ running, waiting, failed, stopped, finished, dura
   const unit = (value: number, unit: string) => formatNumber(value, { style: 'unit', unit, unitDisplay: 'short' });
   const time = seconds < 60 ? unit(seconds, 'second')
     : [unit(Math.floor(seconds / 60), 'minute'), unit(seconds % 60, 'second')].join(' ');
+  const showWorkedFor = finished && !active && !waiting && !failed && !stopped;
+  const formattedTime = !active && duration !== undefined && duration < 1000
+    ? formatElapsedDuration(duration)
+    : time;
   return (
     <>
       <span className={active ? 'om-sa-work-summary-spinner' : 'om-sa-pilot-result'} aria-hidden="true">
@@ -50,9 +73,9 @@ export function PilotSummary({ running, waiting, failed, stopped, finished, dura
       </span>
       <span className="om-sa-work-summary-label">{title}</span>
       {duration !== undefined && (
-        <span className="om-sa-work-summary-timer">· {active ? time : t('Worked for {duration}', {
-          duration: duration < 1000 ? formatElapsedDuration(duration) : time,
-        })}</span>
+        <span className="om-sa-work-summary-timer">· {showWorkedFor ? t('Worked for {duration}', {
+          duration: formattedTime,
+        }) : formattedTime}</span>
       )}
     </>
   );

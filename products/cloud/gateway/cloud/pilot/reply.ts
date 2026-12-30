@@ -31,6 +31,7 @@ export function createPilotReply(sink: PilotEventSink, turnKey: string, resume?:
   let messageIndex = resume?.replies ?? 0;
   let messageId = pilotMessageId(turnKey, messageIndex);
   let draftText = resume?.draft ?? '';
+  let draftEmitted = Boolean(draftText);
   let thinking = resume?.thinking ?? '';
   let thinkingComplete = resume?.thinkingComplete ?? false;
 
@@ -59,6 +60,7 @@ export function createPilotReply(sink: PilotEventSink, turnKey: string, resume?:
     messageIndex += 1;
     messageId = pilotMessageId(turnKey, messageIndex);
     draftText = '';
+    draftEmitted = false;
     thinking = '';
     thinkingComplete = false;
     replaceNext = false;
@@ -80,6 +82,7 @@ export function createPilotReply(sink: PilotEventSink, turnKey: string, resume?:
         await sink({ type: 'message.complete', messageId, text });
       }
       draftText = text;
+      draftEmitted = true;
       replaceNext = false;
     }
   };
@@ -102,6 +105,10 @@ export function createPilotReply(sink: PilotEventSink, turnKey: string, resume?:
 
   const discard = async () => {
     await syncThinking('', false);
+    if (draftEmitted) {
+      await sink({ type: 'message.discard', messageId });
+      draftEmitted = false;
+    }
     draftText = '';
     replaceNext = true;
   };

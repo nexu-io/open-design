@@ -369,4 +369,85 @@ describe('Pilot execution timeline', () => {
     await act(async () => command.click());
     expect(expanded!.querySelector('.om-sa-tool-body')?.textContent).toContain('shell-output-raw');
   });
+
+  it('preserves historical failed or stopped Pilot turn outcomes across follow-up turns', async () => {
+    const now = Date.now();
+    const chat: SuperAgentChat = {
+      id: 'multi-turn-outcomes', title: 'Outcomes', model: 'default', permissionMode: 'auto', state: 'idle',
+      createdAt: now - 30_000, updatedAt: now, artifacts: [], approvals: [], engine: 'pilot', intent: 'coding',
+      messages: [
+        { id: 'u1', role: 'user', text: 'First attempt', createdAt: now - 30_000, durationMs: 4200, turnOutcome: 'cancelled' },
+        { id: 'r1', role: 'reasoning', text: 'Check first', status: 'completed', durationMs: 900, createdAt: now - 29_000 },
+        { id: 'a1', role: 'assistant', phase: 'commentary', text: 'Started work', status: 'completed', createdAt: now - 28_000 },
+        { id: 'u2', role: 'user', text: 'Second attempt', createdAt: now - 20_000, durationMs: 5100, turnOutcome: 'failed' },
+        { id: 'r2', role: 'reasoning', text: 'Check second', status: 'completed', durationMs: 1100, createdAt: now - 19_000 },
+        { id: 'a2', role: 'assistant', phase: 'commentary', text: 'Hit error', status: 'completed', createdAt: now - 18_000 },
+        { id: 'u3', role: 'user', text: 'Third attempt', createdAt: now - 10_000, durationMs: 3000, turnOutcome: 'completed' },
+        { id: 'r3', role: 'reasoning', text: 'Wrap up', status: 'completed', durationMs: 800, createdAt: now - 9_000 },
+        { id: 'a3', role: 'assistant', text: 'All done', status: 'completed', createdAt: now - 7_000 },
+      ],
+    };
+    await render(<ExecutionTimeline {...timelineCallbacks} chat={chat} busy={false} sending={false} />);
+    const summaries = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-work-summary-btn')].map(el => el.textContent ?? '');
+    expect(summaries).toHaveLength(3);
+    expect(summaries[0]).toContain('Stopped');
+    expect(summaries[0]).not.toContain('Completed');
+    expect(summaries[0]).not.toContain('Worked for');
+    expect(summaries[1]).toContain('Failed');
+    expect(summaries[1]).not.toContain('Completed');
+    expect(summaries[1]).not.toContain('Worked for');
+    expect(summaries[2]).toContain('Completed');
+    expect(summaries[2]).toContain('Worked for');
+  });
+
+  it('isolates Pilot file write failure healing by target path and preserves failure attention badge', async () => {
+    const now = Date.now();
+    const chat: SuperAgentChat = {
+      id: 'write-heal', title: 'Writes', model: 'default', permissionMode: 'auto', state: 'idle',
+      createdAt: now - 10_000, updatedAt: now, artifacts: [], approvals: [], engine: 'pilot', intent: 'coding',
+      messages: [
+        { id: 'u1', role: 'user', text: 'Write files', createdAt: now - 10_000, durationMs: 6000, turnOutcome: 'completed' },
+        {
+          id: 't-fail-a', role: 'tool', text: 'write', createdAt: now - 9_000,
+          toolEvent: {
+            callId: 'w1', tool: 'write', label: 'Created a.html', category: 'file_write',
+            fileOp: { action: 'create', path: 'a.html' }, status: 'failed', startedAt: now - 9_000, durationMs: 200,
+          },
+        },
+        {
+          id: 't-ok-b', role: 'tool', text: 'write', createdAt: now - 8_000,
+          toolEvent: {
+            callId: 'w2', tool: 'write', label: 'Created b.css', category: 'file_write',
+            fileOp: { action: 'create', path: 'b.css' }, status: 'completed', startedAt: now - 8_000, durationMs: 150,
+          },
+        },
+        {
+          id: 't-fail-c', role: 'tool', text: 'write', createdAt: now - 7_000,
+          toolEvent: {
+            callId: 'w3', tool: 'write', label: 'Created c.js', category: 'file_write',
+            fileOp: { action: 'create', path: 'c.js' }, status: 'failed', startedAt: now - 7_000, durationMs: 120,
+          },
+        },
+        {
+          id: 't-ok-c', role: 'tool', text: 'write', createdAt: now - 6_000,
+          toolEvent: {
+            callId: 'w4', tool: 'write', label: 'Created c.js', category: 'file_write',
+            fileOp: { action: 'create', path: 'c.js' }, status: 'completed', startedAt: now - 6_000, durationMs: 110,
+          },
+        },
+        { id: 'a1', role: 'assistant', text: 'Finished', status: 'completed', createdAt: now - 5_000 },
+      ],
+    };
+    await render(<ExecutionTimeline {...timelineCallbacks} chat={chat} busy={false} sending={false} />);
+    // Collapsed turn still shows Needs attention because a.html failed and was not retried on the same path.
+    expect(container!.querySelector('.om-sa-work-pill')?.textContent).toContain('Needs attention');
+    await act(async () => container!.querySelector<HTMLButtonElement>('.om-sa-work-summary-btn')!.click());
+    const rows = [...container!.querySelectorAll('.om-sa-tool-row')].map(el => el.textContent ?? '');
+    expect(rows[0]).toContain('Failed · a.html');
+    expect(rows[0]).not.toContain('Adjusted parameters and retried automatically');
+    expect(rows[1]).toContain('Wrote b.css');
+    // Same-path retry c.js heals cleanly without rendering contradictory "Failed · c.js".
+    expect(rows[2]).not.toContain('Failed · c.js');
+    expect(rows[2]).toContain('Adjusted parameters and retried automatically');
+  });
 });
