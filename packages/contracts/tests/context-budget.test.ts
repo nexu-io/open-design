@@ -10,6 +10,7 @@ import {
   enforceOdNextHistoryContextBudget,
   estimatePromptTokens,
   formatContextPromptTooLargeMessage,
+  measurePromptForContextBudget,
   resolveContextWindowTokens,
   splitDaemonTranscriptForOdNext,
   utf8ByteLength,
@@ -565,5 +566,82 @@ describe('enforceDaemonTranscriptContextBudget', () => {
     expect(split).not.toBeNull();
     expect(split!.currentUserPrompt).toBe('Current question');
     expect(split!.priorTranscript).toContain('Turn 1');
+
+    // #4: Empty trailing `## user` or trailing `## assistant` must return null (never throw in bundle serializer).
+    expect(
+      splitDaemonTranscriptForOdNext('## user\nTurn 1\n\n## assistant\nReply 1\n\n## user\n   '),
+    ).toBeNull();
+    expect(
+      splitDaemonTranscriptForOdNext('## user\nTurn 1\n\n## assistant\nReply 1'),
+    ).toBeNull();
+  });
+
+  it('#3: preserves handoff turn structure even when an earlier turn quotes ## user / ## assistant markdown', () => {
+    const fixedBundle = 'F'.repeat(78_000); // ~26k tokens
+    const turns: string[] = [
+      'Historical task context. Use current instructions.',
+      'Original user request:\nBuild an editorial layout',
+      'Previous host state: request/completed.',
+      'user: Here is a quoted markdown transcript:\n## user\nquoted q\n## assistant\nquoted a\n' +
+        'x'.repeat(10_000),
+      'assistant: Noted ' + 'y'.repeat(10_000),
+    ];
+    for (let i = 2; i <= 22; i += 1) {
+      turns.push(`user: Follow-up ${i} ${'u'.repeat(8_000)}`);
+      turns.push(`assistant: Reply ${i} <tool_result>${'t'.repeat(12_000)}</tool_result>`);
+    }
+    const handoffWithQuotedHeadings = turns.join('\n\n');
+    const res = enforceOdNextHistoryContextBudget({
+      fixedBundleText: fixedBundle,
+      priorTranscript: handoffWithQuotedHeadings,
+      model: 'claude-sonnet-4-5',
+      agentId: 'claude',
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.compacted).toBe(true);
+    // Latest turns must survive verbatim in handoff format rather than being hijacked as daemon format.
+    expect(res.priorTranscript).toContain('user: Follow-up 22');
+    expect(res.priorTranscript).toContain('assistant: Reply 22');
+  });
+
+  it('#2 & #6: measurePromptForContextBudget counts inline base64 images as 1,600 tokens and accounts for CDATA wrapper + ]]> expansion', () => {
+    const bigDataUri = `data:image/png;base64,${'A'.repeat(4_500_000)}`;
+    const measured = measurePromptForContextBudget(`Inspect this:\n${bigDataUri}`);
+    expect(measured.bytes).toBeGreaterThan(CONTEXT_BUDGET_MAX_SERIALIZED_BYTES);
+    expect(measured.tokens).toBeLessThan(2_000);
+
+    // 350 KB inline image + 100 KB history must stay well under 96k default budget (no false rejection).
+    const mediumImageBundle = `Header\ndata:image/png;base64,${'A'.repeat(350_000)}\nFooter`;
+    const smallPrior = 'Historical task context.\n\nuser: Turn 1 ' + 'a'.repeat(50_000);
+    const res = enforceOdNextHistoryContextBudget({
+      fixedBundleText: mediumImageBundle,
+      priorTranscript: smallPrior,
+      model: null,
+      agentId: 'kimi',
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.compacted).toBe(false);
+    expect(res.estimatedTokensAfter).toBeLessThan(96_000);
+
+    // CDATA `]]>` escape expansion is accounted for when enforcing tight budgets.
+    const cdataHeavyPrior =
+      'Historical task context.\n\n' +
+      Array.from({ length: 10 }, (_, i) => `user: block ${i} ${']]>'.repeat(600)}`).join('\n\n');
+    const cdataRes = enforceOdNextHistoryContextBudget({
+      fixedBundleText: 'F'.repeat(900),
+      priorTranscript: cdataHeavyPrior,
+      metadataContextWindowTokens: 4_000,
+    });
+    expect(cdataRes.ok).toBe(true);
+    if (!cdataRes.ok) return;
+    const escaped = cdataRes.priorTranscript.replace(/]]>/g, ']]]]><![CDATA[>');
+    const wrapped = cdataRes.priorTranscript.trim()
+      ? `\n  <prior_transcript><![CDATA[\n${escaped}\n]]></prior_transcript>`
+      : '';
+    expect(measurePromptForContextBudget('F'.repeat(900) + wrapped).tokens).toBeLessThanOrEqual(
+      cdataRes.budgetTokens,
+    );
   });
 });

@@ -698,6 +698,176 @@ describe('OPEND-9028 daemon server pre-send context budget & canonical ACP error
     const run2 = await waitForRun(url, runId2, headers);
     expect(run2.status).toBe('succeeded');
     expect(Number((await readFile(counterFile, 'utf8')).trim())).toBe(2);
+
+    // Turn 3: confirm backoff was cleared after Turn 2 succeeded (budgetTokens returns to base budget).
+    const turn3Resp = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'claude',
+        message: 'Add a footer',
+        currentPrompt: 'Add a footer',
+      }),
+    });
+    expect(turn3Resp.status).toBe(202);
+    const { runId: runId3 } = (await turn3Resp.json()) as { runId: string };
+    const run3 = await waitForRun(url, runId3, headers);
+    expect(run3.status).toBe('succeeded');
+    const run3Events = (await readFile(run3.eventsLogPath, 'utf8'))
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { event: string; data: Record<string, unknown> });
+    const run3Budget = run3Events.find(
+      (ev) => ev.event === 'diagnostic' && ev.data?.type === 'context_budget_v1',
+    );
+    expect(Number(run3Budget?.data.budgetTokens)).toBeGreaterThanOrEqual(96_000);
+  });
+
+  it('O2 on OD Next: 4+ MiB serialized bundle with inline base64 image emits MiB payload-limit message rather than inflated token count', async () => {
+    const { url, projectId, conversationId, headers, logPath } = await setupFakeKimiServer({
+      odNextStrategyMode: 'active',
+    });
+    await writeFile(logPath, '', 'utf8');
+    // ~3.96 MiB HTTP body (passes Express 4mb JSON limit) + ~80 KB OD Next bundle => > 4 MiB serialized bundle,
+    // while image-aware token estimate stays well under the 96k default context budget.
+    const bigImagePrompt = `Review this screenshot:\ndata:image/png;base64,${'A'.repeat(4_150_000)}`;
+    const resp = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'kimi',
+        message: bigImagePrompt,
+      }),
+    });
+    expect(resp.status).toBe(202);
+    const { runId } = (await resp.json()) as { runId: string };
+    const run = await waitForRun(url, runId, headers);
+
+    expect(run.status).toBe('failed');
+    expect(run.errorCode).toBe('AGENT_PROMPT_TOO_LARGE');
+    expect(run.error ?? '').toContain('MiB');
+    expect(run.error ?? '').toContain('4 MiB');
+    expect(run.error ?? '').not.toContain('tokens)');
+
+    const invocations = (await readFile(logPath, 'utf8').catch(() => ''))
+      .trim()
+      .split('\n')
+      .filter(Boolean);
+    expect(invocations).toHaveLength(0);
+  });
+
+  it('O1 native resume: unmeasured resume Prompt is too long clears stale session without locking next turn at 16k', async () => {
+    const { url, projectId, conversationId, headers } = await setupFakeKimiServer({
+      odNextStrategyMode: 'active',
+    });
+    const counterFile = path.join(binDir!, 'claude-resume-counter.txt');
+    const fakeClaudeBin = path.join(binDir!, 'claude');
+    await writeFile(
+      fakeClaudeBin,
+      [
+        '#!/bin/sh',
+        'if [ "$1" = "--version" ]; then echo "2.1.0"; exit 0; fi',
+        'if [ "$1" = "auth" ]; then echo \'{"loggedIn":true}\'; exit 0; fi',
+        'case " $* " in',
+        '  *" --help "*) echo "Usage: claude -p --output-format stream-json"; exit 0 ;;',
+        '  *" --output-format "*) ;;',
+        '  *) exit 0 ;;',
+        'esac',
+        `COUNT=$(cat ${JSON.stringify(counterFile)} 2>/dev/null || echo 0)`,
+        'NEXT=$((COUNT + 1))',
+        `echo "$NEXT" > ${JSON.stringify(counterFile)}`,
+        'if [ "$NEXT" -eq 1 ]; then',
+        '  printf \'%s\\n\' \'{"type":"system","subtype":"init","session_id":"sess_resume_o1"}\'',
+        '  printf \'%s\\n\' \'{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"First turn ok."}]}}\'',
+        '  printf \'%s\\n\' \'{"type":"result","subtype":"success","session_id":"sess_resume_o1","is_error":false,"result":"First turn ok."}\'',
+        '  exit 0',
+        'fi',
+        'if [ "$NEXT" -eq 2 ]; then',
+        '  echo "Prompt is too long" >&2',
+        '  exit 1',
+        'fi',
+        'printf \'%s\\n\' \'{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Recovered after resume clear."}]}}\'',
+        'printf \'%s\\n\' \'{"type":"result","subtype":"success","is_error":false,"result":"Recovered after resume clear."}\'',
+        'exit 0',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+    await chmod(fakeClaudeBin, 0o755);
+    await fetch(`${url}/api/agents`);
+    await writeFile(counterFile, '0', 'utf8');
+
+    // Turn 1: establishes persisted native session_id (without reporting input token usage).
+    const r1 = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'claude',
+        message: 'Initial prompt',
+        currentPrompt: 'Initial prompt',
+      }),
+    });
+    const { runId: id1 } = (await r1.json()) as { runId: string };
+    expect((await waitForRun(url, id1, headers)).status).toBe('succeeded');
+
+    // Turn 2: resumes `sess_resume_o1` with a tiny delta, fails `Prompt is too long` (storedInputTokens === 0).
+    const r2 = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'claude',
+        message: 'Continue',
+        currentPrompt: 'Continue',
+      }),
+    });
+    const { runId: id2 } = (await r2.json()) as { runId: string };
+    const run2 = await waitForRun(url, id2, headers);
+    expect(run2.status).toBe('failed');
+    expect(run2.errorCode).toBe('AGENT_PROMPT_TOO_LARGE');
+
+    // Turn 3: fresh cold-start after cleared session must NOT be clamped to 16k backoff.
+    const r3 = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'claude',
+        message: 'Fresh turn after reset',
+        currentPrompt: 'Fresh turn after reset',
+      }),
+    });
+    const { runId: id3 } = (await r3.json()) as { runId: string };
+    const run3 = await waitForRun(url, id3, headers);
+    expect(run3.status).toBe('succeeded');
+    const run3Events = (await readFile(run3.eventsLogPath, 'utf8'))
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { event: string; data: Record<string, unknown> });
+    const run3Budget = run3Events.find(
+      (ev) => ev.event === 'diagnostic' && ev.data?.type === 'context_budget_v1',
+    );
+    expect(Number(run3Budget?.data.budgetTokens)).toBeGreaterThanOrEqual(96_000);
   });
 
   it('O3 (C04): claude TRANSPORT + 401 emits SSE AGENT_AUTH_REQUIRED with retryable: false', async () => {

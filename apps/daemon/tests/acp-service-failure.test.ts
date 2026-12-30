@@ -364,6 +364,46 @@ describe('withAcpServiceFailureCode', () => {
     });
   });
 
+  it('forces retryable: false on already-classified RATE_LIMITED membership concurrency and non-retryable canonical codes', () => {
+    expect(
+      withAcpServiceFailureCode(
+        {
+          message: 'tier_limit_exceeded: membership concurrency limit exceeded',
+          error: {
+            code: 'RATE_LIMITED',
+            message: 'tier_limit_exceeded: membership concurrency limit exceeded',
+            retryable: true,
+          },
+        },
+        { agentId: 'amr' },
+      ),
+    ).toMatchObject({
+      error: {
+        code: 'RATE_LIMITED',
+        retryable: false,
+      },
+    });
+
+    expect(
+      withAcpServiceFailureCode(
+        {
+          message: 'Not authenticated',
+          error: {
+            code: 'AGENT_AUTH_REQUIRED',
+            message: 'Not authenticated',
+            retryable: true,
+          },
+        },
+        { agentId: 'claude' },
+      ),
+    ).toMatchObject({
+      error: {
+        code: 'AGENT_AUTH_REQUIRED',
+        retryable: false,
+      },
+    });
+  });
+
   it('returns the payload by reference when no class applies', () => {
     // The normal case. Most ACP failures are ordinary process failures, and the
     // path has to degrade to exactly today's behavior rather than inventing a

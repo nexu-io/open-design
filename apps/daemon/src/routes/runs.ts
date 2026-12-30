@@ -2576,6 +2576,7 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
         createdTaskInputSnapshot = null;
         preparedPromptBundleText = null;
         frozenSkillPackage = undefined;
+        meta.odNextContextBudget = null;
         if (!await fallbackAutomaticBeforeStart(error)) return;
       }
     }
@@ -2596,13 +2597,16 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
                 }
                 if (createdTaskInputSnapshot) {
                   candidate.odNextTaskInputSnapshot = createdTaskInputSnapshot;
-                  candidate.odNextContextBudget = meta.odNextContextBudget ?? null;
                   // `createOrReuse` persisted the optimistic Run before the
                   // claim hook ran. Persist the daemon-owned descriptor now,
                   // while the frozen bytes already exist and before the
                   // assistant/task claim can commit, so daemon restart never
                   // falls back to mutable request paths.
                   design.runs.persistState(candidate);
+                  // In-memory pre-freeze budget metadata forwarded to
+                  // `startChatRun` on this process (non-terminal runs are
+                  // cancelled on daemon restart rather than resumed).
+                  candidate.odNextContextBudget = meta.odNextContextBudget ?? null;
                 }
                 seedRunUserMessage(candidate);
                 if (

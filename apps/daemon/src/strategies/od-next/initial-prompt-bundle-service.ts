@@ -6,12 +6,11 @@ import {
   computeEffectiveContextBudgetTokens,
   detectOdNextDevicePlatformFromText,
   enforceOdNextHistoryContextBudget,
-  estimatePromptTokens,
   executionProfileFromStreamFormat,
+  measurePromptForContextBudget,
   renderChatTurnHostProtocolInstructions,
   resolveContextWindowTokens,
   splitDaemonTranscriptForOdNext,
-  utf8ByteLength,
   type OdNextPromptBundleHeadV2,
   type OdNextPromptBundleRecipeIdentityV2,
   type OdNextStrategyRequestRecipeV2,
@@ -73,7 +72,7 @@ type ResearchInput = {
 
 export interface OdNextContextBudgetSummary {
   compacted: boolean;
-  action: 'pass' | 'compacted' | 'rejected_prompt_too_large';
+  action: 'compacted' | 'rejected_prompt_too_large';
   estimatedTokensBefore: number;
   estimatedTokensAfter: number;
   budgetTokens: number;
@@ -86,6 +85,7 @@ export interface OdNextContextBudgetSummary {
 export interface OdNextInitialPromptMeta {
   agentId: string;
   model?: unknown;
+  byokProvider?: unknown;
   doneKey?: unknown;
   message?: unknown;
   currentPrompt?: unknown;
@@ -140,15 +140,17 @@ interface OdNextInitialPromptBundleServiceDeps {
   composeDaemonSystemPrompt: (
     input: Record<string, unknown>,
   ) => Promise<DaemonSystemPromptResult>;
-  resolveContextWindowMetadata?: (
-    agentId: string,
-    model: string | null,
-  ) => number | null;
-  getContextBudgetBackoff?: (
-    conversationId: string | null,
-    agentId: string,
-    model: string | null,
-  ) => number | null;
+  resolveContextBudgetInputs?: (input: {
+    agentId: string;
+    model: unknown;
+    byokProvider?: unknown;
+    conversationId: string | null;
+    workspaceScope?: RunWorkspaceScope | null;
+  }) => Promise<{
+    model: string | null;
+    metadataContextWindowTokens: number | null;
+    overrideBudgetTokens: number | null;
+  }>;
 }
 
 export interface PrepareOdNextInitialPromptBundleInput {
@@ -425,14 +427,26 @@ export function createOdNextInitialPromptBundleService(
     const rawPriorTranscript = typeof priorTranscript === 'string' ? priorTranscript : '';
     const rawResult = composeBundle(userPrompt, rawPriorTranscript);
 
-    const safeModel =
+    const fallbackSafeModel =
       typeof meta.model === 'string' && meta.model.trim() && meta.model.trim() !== 'default'
         ? meta.model.trim()
         : null;
-    const metadataContextWindowTokens =
-      deps.resolveContextWindowMetadata?.(def.id, safeModel) ?? null;
-    const overrideBudgetTokens =
-      deps.getContextBudgetBackoff?.(conversationId ?? null, def.id, safeModel) ?? null;
+    const resolvedBudgetInputs = deps.resolveContextBudgetInputs
+      ? await deps.resolveContextBudgetInputs({
+          agentId: def.id,
+          model: meta.model,
+          byokProvider: meta.byokProvider,
+          conversationId: conversationId ?? null,
+          workspaceScope: meta.workspaceScope ?? null,
+        })
+      : {
+          model: fallbackSafeModel,
+          metadataContextWindowTokens: null,
+          overrideBudgetTokens: null,
+        };
+    const safeModel = resolvedBudgetInputs.model;
+    const metadataContextWindowTokens = resolvedBudgetInputs.metadataContextWindowTokens;
+    const overrideBudgetTokens = resolvedBudgetInputs.overrideBudgetTokens;
     const windowResolution = resolveContextWindowTokens({
       model: safeModel,
       agentId: def.id,
@@ -442,8 +456,9 @@ export function createOdNextInitialPromptBundleService(
       windowResolution.windowTokens,
       overrideBudgetTokens,
     );
-    const rawTokens = estimatePromptTokens(rawResult.composedPrompt);
-    const rawBytes = utf8ByteLength(rawResult.composedPrompt);
+    const rawMetrics = measurePromptForContextBudget(rawResult.composedPrompt);
+    const rawTokens = rawMetrics.tokens;
+    const rawBytes = rawMetrics.bytes;
 
     if (rawTokens <= effectiveBudgetTokens && rawBytes <= CONTEXT_BUDGET_MAX_SERIALIZED_BYTES) {
       return { text: rawResult.composedPrompt };
@@ -499,7 +514,7 @@ export function createOdNextInitialPromptBundleService(
     }
 
     const compactedResult = composeBundle(effectiveUserPrompt, budgetResult.priorTranscript);
-    const compactedTokens = estimatePromptTokens(compactedResult.composedPrompt);
+    const compactedTokens = measurePromptForContextBudget(compactedResult.composedPrompt).tokens;
     return {
       text: compactedResult.composedPrompt,
       contextBudget: {

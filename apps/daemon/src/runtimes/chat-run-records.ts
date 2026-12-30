@@ -28,6 +28,7 @@ import type {
 import type { RunEventForFailureClassification } from '../run-failure-classification.js';
 import type { RunWorkspaceScope } from './project-amr-trace-env.js';
 import type { OdNextRolloutDecision } from '../strategies/od-next/rollout.js';
+import type { OdNextContextBudgetSummary } from '../strategies/od-next/initial-prompt-bundle-service.js';
 import type { OdNextTaskInputSnapshotDescriptor } from '../strategies/od-next/task-input-snapshot.js';
 import type { RunTerminalLifecycleV1 } from '../observability/run-terminal-lifecycle.js';
 
@@ -195,17 +196,7 @@ export interface ChatRun {
   /** Latest pre-send estimated token count for process-local 70% backoff on 400/413. */
   lastContextBudgetEstimate?: number | null;
   /** Pre-freeze compaction summary produced when preparing an OD Next initial bundle. */
-  odNextContextBudget?: {
-    compacted: boolean;
-    action: 'pass' | 'compacted' | 'rejected_prompt_too_large';
-    estimatedTokensBefore: number;
-    estimatedTokensAfter: number;
-    budgetTokens: number;
-    windowTokens: number;
-    windowSource: 'model_metadata' | 'default';
-    foldedTurnCount: number;
-    truncatedToolBlockCount: number;
-  } | null;
+  odNextContextBudget?: OdNextContextBudgetSummary | null;
   clients: Set<SseClient>;
   analyticsContext?: AnalyticsContext;
   analyticsRecovery?: { context?: AnalyticsContext } | null;

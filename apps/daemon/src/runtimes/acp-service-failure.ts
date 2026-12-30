@@ -61,17 +61,30 @@
  * `AGENT_EXECUTION_FAILED`, or no code at all where `fail()` emitted none.
  */
 
-import { isMembershipConcurrencyLimitFailure } from '@open-design/contracts';
+import { isNonRetryableCanonicalErrorCode } from '../run-failure-classification.js';
 import { classifyAgentServiceFailure } from './auth.js';
 
-const NON_RETRYABLE_ACP_CODES = new Set([
-  'AGENT_AUTH_REQUIRED',
-  'AMR_AUTH_REQUIRED',
-  'AMR_INSUFFICIENT_BALANCE',
-  'PROVIDER_PAYMENT_REQUIRED',
-  'QUOTA_EXCEEDED',
-  'AGENT_PROMPT_TOO_LARGE',
-]);
+function withForcedNonRetryableIfNeeded(
+  frame: AcpErrorFrame,
+  nested: Record<string, unknown> | null,
+  code: string | null,
+  evidenceText: string,
+): unknown {
+  if (
+    nested &&
+    nested.retryable === true &&
+    isNonRetryableCanonicalErrorCode(code, evidenceText)
+  ) {
+    return {
+      ...frame,
+      error: {
+        ...nested,
+        retryable: false,
+      },
+    };
+  }
+  return frame;
+}
 
 /**
  * The code `fail()` stamps when it has nothing better to say. It is the only
@@ -137,21 +150,32 @@ export function withAcpServiceFailureCode(
 
   // A specific code someone already chose outranks a text match — including the
   // handshake verdict stamped a moment ago. Only generic or overly coarse codes
-  // may be refined to a more specific canonical class.
+  // may be refined to a more specific canonical class. Even when the code is
+  // kept unchanged, converge `retryable: true` to `false` on non-retryable
+  // canonical codes so SSE matches `run_finished.retryable`.
   const existingCode = readable(nested?.code);
-  if (existingCode && !OVERRIDABLE_COARSE_ACP_CODES.has(existingCode)) return payload;
+  const message = readable(nested?.message) ?? readable(frame.message);
+  const detailsText = detailsEvidence(nested?.details);
+  const combinedEvidence = message
+    ? (detailsText ? `${message}\n${detailsText}` : message)
+    : detailsText;
+
+  if (existingCode && !OVERRIDABLE_COARSE_ACP_CODES.has(existingCode)) {
+    return withForcedNonRetryableIfNeeded(frame, nested, existingCode, combinedEvidence);
+  }
 
   // Same precedence `extractErrorDetails` uses to fill `run.error`, so the text
   // classified here is the text the user would otherwise have been shown.
-  const message = readable(nested?.message) ?? readable(frame.message);
-  if (!message) return payload;
+  if (!message) {
+    return withForcedNonRetryableIfNeeded(frame, nested, existingCode, combinedEvidence);
+  }
 
-  const detailsText = detailsEvidence(nested?.details);
-  const rawCode = classifyAgentServiceFailure(
-    detailsText ? `${message}\n${detailsText}` : message,
-    { agentId: options?.agentId ?? null },
-  );
-  if (!rawCode) return payload;
+  const rawCode = classifyAgentServiceFailure(combinedEvidence, {
+    agentId: options?.agentId ?? null,
+  });
+  if (!rawCode) {
+    return withForcedNonRetryableIfNeeded(frame, nested, existingCode, combinedEvidence);
+  }
 
   const code =
     rawCode === 'AGENT_AUTH_REQUIRED' && options?.agentId === 'amr'
@@ -170,14 +194,14 @@ export function withAcpServiceFailureCode(
       (existingCode === 'UPSTREAM_UNAVAILABLE' && code === 'AGENT_PROMPT_TOO_LARGE') ||
       (existingCode === 'TRANSPORT' &&
         (code === 'AMR_AUTH_REQUIRED' || code === 'AGENT_AUTH_REQUIRED'));
-    if (!allowedUpgrade) return payload;
+    if (!allowedUpgrade) {
+      return withForcedNonRetryableIfNeeded(frame, nested, existingCode, combinedEvidence);
+    }
   }
 
-  const combinedEvidence = detailsText ? `${message}\n${detailsText}` : message;
   const forceNonRetryable =
     nested?.retryable === true &&
-    (NON_RETRYABLE_ACP_CODES.has(code) ||
-      (code === 'RATE_LIMITED' && isMembershipConcurrencyLimitFailure(combinedEvidence)));
+    isNonRetryableCanonicalErrorCode(code, combinedEvidence);
 
   return {
     ...frame,

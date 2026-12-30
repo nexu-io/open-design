@@ -44,6 +44,7 @@ import {
   estimatePromptTokens,
   executionProfileFromStreamFormat,
   formatContextPromptTooLargeMessage,
+  measurePromptForContextBudget,
   PLUGIN_SHARE_ACTION_PLUGIN_IDS,
   renderChatTurnHostProtocolInstructions,
   resolveContextWindowTokens,
@@ -11554,14 +11555,107 @@ export async function startServer({
     getAgentDef,
     createAgentRuntimeToolPrompt,
     composeDaemonSystemPrompt,
-    resolveContextWindowMetadata: (agentId, model) => {
-      const agentDef = getAgentDef(agentId);
-      if (!agentDef) return null;
-      return findKnownModel(agentDef, model)?.metadata?.contextWindowTokens ?? null;
-    },
-    getContextBudgetBackoff: (conversationId, agentId, model) => {
-      const key = contextBudgetBackoffKey(conversationId, agentId, model);
-      return key ? (conversationContextBudgetBackoff.get(key) ?? null) : null;
+    resolveContextBudgetInputs: async ({
+      agentId,
+      model,
+      byokProvider,
+      conversationId,
+      workspaceScope,
+    }) => {
+      const agentDef = applyCodexTransportOverride(getAgentDef(agentId));
+      if (!agentDef) {
+        return {
+          model: null,
+          metadataContextWindowTokens: null,
+          overrideBudgetTokens: null,
+        };
+      }
+      const appConfig = await readAppConfig(RUNTIME_DATA_DIR).catch(() => null);
+      const configuredAgentEnv =
+        appConfig?.agentCliEnv?.[agentDef.id] &&
+        typeof appConfig.agentCliEnv[agentDef.id] === 'object'
+          ? appConfig.agentCliEnv[agentDef.id]
+          : {};
+      const byokOpenCodeProvider =
+        agentDef.id === 'byok-opencode'
+          ? buildOpenCodeByokProviderConfig(
+              byokProvider,
+              typeof model === 'string' ? model : null,
+            )
+          : null;
+      const requestedRuntimeModel =
+        agentDef.id === 'byok-opencode'
+          ? byokOpenCodeProvider?.modelId ?? null
+          : model;
+      let liveModelScope: string | null =
+        agentDef.id === 'amr'
+          ? amrModelScope({
+              ...process.env,
+              ...(agentDef.env || {}),
+              ...configuredAgentEnv,
+              ...(workspaceScope?.workspaceId
+                ? { VELA_WORKSPACE_ID: workspaceScope.workspaceId }
+                : {}),
+            })
+          : null;
+      const configuredModel =
+        typeof appConfig?.agentModels?.[agentDef.id]?.model === 'string'
+          ? appConfig.agentModels[agentDef.id].model
+          : null;
+      let safeModel = resolveModelForAgent(
+        agentDef,
+        typeof requestedRuntimeModel === 'string'
+          ? isKnownModel(agentDef, requestedRuntimeModel, liveModelScope)
+            ? requestedRuntimeModel
+            : sanitizeCustomModel(requestedRuntimeModel)
+          : configuredModel,
+        process.env,
+        liveModelScope,
+      );
+      if (agentDef.id === 'amr') {
+        const askedForDefault =
+          typeof model !== 'string' ||
+          !model.trim() ||
+          model.trim().toLowerCase() === 'default';
+        const rememberedAmrModels = getRememberedLiveModels(agentDef.id, liveModelScope);
+        if ((!safeModel || safeModel === 'default' || askedForDefault) && rememberedAmrModels.length > 0) {
+          const defaultRunModel = resolveDefaultModelFromOptions(rememberedAmrModels);
+          if (defaultRunModel) safeModel = defaultRunModel;
+        } else if (!safeModel || safeModel === 'default' || !findKnownModel(agentDef, safeModel, liveModelScope)) {
+          try {
+            const probe = await resolveAmrModelProbe({
+              dataDir: RUNTIME_DATA_DIR,
+              env: process.env,
+              readAppConfig,
+              workspaceId: workspaceScope?.workspaceId,
+            });
+            liveModelScope = probe.modelScope;
+            const catalog = await amrModelLoadingCache.get(probe.cacheKey, {
+              fetchPreset: () => fetchVelaPresetModels(probe.launchPath, probe.env),
+              fetchRemote: () => fetchVelaRemoteModelsWithRetry(probe.launchPath, probe.env),
+            });
+            const liveModels = amrRunModels(agentDef.id, liveModelScope, catalog);
+            const defaultRunModel = resolveDefaultModelFromOptions(liveModels);
+            if ((!safeModel || safeModel === 'default' || askedForDefault) && defaultRunModel) {
+              safeModel = defaultRunModel;
+            }
+          } catch {
+            // Fall back to remembered/default metadata below.
+          }
+        }
+      }
+      const metadataContextWindowTokens =
+        findKnownModel(agentDef, safeModel, liveModelScope)?.metadata?.contextWindowTokens ??
+        null;
+      const key = contextBudgetBackoffKey(conversationId, agentDef.id, safeModel);
+      const overrideBudgetTokens = key
+        ? (conversationContextBudgetBackoff.get(key) ?? null)
+        : null;
+      return {
+        model: safeModel ?? null,
+        metadataContextWindowTokens,
+        overrideBudgetTokens,
+      };
     },
   });
   // Plan §3.I1 / §3.D / spec §10.1: fire the pipeline schedule on a
@@ -13055,8 +13149,9 @@ export async function startServer({
         strategyRunMapping?.coldStartFinalText
           ? strategyRunMapping.coldStartFinalText.text
           : (candidateIncremental ?? persistedStrategyFinalText);
-      const exactFinalBytes = utf8ByteLength(exactFinalText);
-      const exactFinalTokens = estimatePromptTokens(exactFinalText);
+      const exactFinalMetrics = measurePromptForContextBudget(exactFinalText);
+      const exactFinalBytes = exactFinalMetrics.bytes;
+      const exactFinalTokens = exactFinalMetrics.tokens;
       const estimatedTokensAfter =
         (agentResumeCtx.isResuming ? storedTokens : 0) + exactFinalTokens;
       // Only attribute pre-freeze compaction when the run actually sends the
@@ -17186,9 +17281,7 @@ export async function startServer({
             }
             if (!run.cancelRequested) {
               send('error', createSseErrorPayload(code, message, {
-                retryable:
-                  code === 'DSH_PROFILE_RESUME_REJECTED' &&
-                  !isNonRetryableCanonicalErrorCode(code, message),
+                retryable: code === 'DSH_PROFILE_RESUME_REJECTED',
               }));
             }
             return;

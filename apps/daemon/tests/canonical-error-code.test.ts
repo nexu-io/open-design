@@ -201,6 +201,50 @@ describe('canonicalErrorCodeForFailure (OPEND-9028)', () => {
     ).toBe('PROVIDER_PAYMENT_REQUIRED');
   });
 
+  it('separates Vela Key balance events (amr_insufficient_balance) from third-party BYOK credit failures (provider_payment_required) under coarse error codes', () => {
+    const velaKeyRun = classifyRunFailure({
+      result: 'failed',
+      status: { status: 'failed', error: 'HTTP 402 insufficient credits', errorCode: 'AGENT_EXECUTION_FAILED' },
+      errorCode: 'AGENT_EXECUTION_FAILED',
+      agentId: 'byok-opencode',
+      events: [
+        {
+          event: 'error',
+          data: {
+            message: 'HTTP 402 insufficient credits',
+            error: {
+              code: 'AGENT_EXECUTION_FAILED',
+              retryable: false,
+              details: { kind: 'vela_key_balance' },
+            },
+          },
+        },
+      ],
+    });
+    expect(velaKeyRun?.failure_detail).toBe('amr_insufficient_balance');
+
+    const byokThirdPartyRun = classifyRunFailure({
+      result: 'failed',
+      status: {
+        status: 'failed',
+        error: 'Your credit balance is too low to access the Anthropic API.',
+        errorCode: 'AGENT_EXECUTION_FAILED',
+      },
+      errorCode: 'AGENT_EXECUTION_FAILED',
+      agentId: 'byok-opencode',
+      events: [
+        {
+          event: 'error',
+          data: {
+            message: 'Your credit balance is too low to access the Anthropic API.',
+            error: { code: 'AGENT_EXECUTION_FAILED', retryable: false },
+          },
+        },
+      ],
+    });
+    expect(byokThirdPartyRun?.failure_detail).toBe('provider_payment_required');
+  });
+
   it('marks non-retryable canonical codes and membership concurrency limits as non-retryable', () => {
     for (const code of [
       'AMR_INSUFFICIENT_BALANCE',

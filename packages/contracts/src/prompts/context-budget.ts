@@ -153,6 +153,14 @@ export function estimatePromptTokens(text: string): number {
   return Math.ceil(utf8ByteLength(text) / 3);
 }
 
+/** Image-aware token + exact UTF-8 byte measurement for context-budget gates. */
+export function measurePromptForContextBudget(text: string): {
+  bytes: number;
+  tokens: number;
+} {
+  return measureContentForBudget(text);
+}
+
 /** Slices a string to at most `maxUnits` UTF-16 code units without splitting a surrogate pair. */
 function safeHeadSlice(text: string, maxUnits: number): string {
   if (maxUnits <= 0) return '';
@@ -467,7 +475,10 @@ export function formatContextPromptTooLargeMessage(input: {
     estimatedTokens <= budgetTokens
   ) {
     const actualMiB = (estimatedBytes / (1024 * 1024)).toFixed(2);
-    const limitMiB = (maxBytes / (1024 * 1024)).toFixed(0);
+    const limitMiB =
+      maxBytes < 1024 * 1024
+        ? (maxBytes / (1024 * 1024)).toFixed(2)
+        : (maxBytes / (1024 * 1024)).toFixed(0);
     return (
       `This message (${actualMiB} MiB) exceeds the ${limitMiB} MiB request payload limit. ` +
       `Remove or compress large images or attachments and try again.`
@@ -945,16 +956,15 @@ export function splitDaemonTranscriptForOdNext(
 ): { priorTranscript: string; currentUserPrompt: string } | null {
   const parsed = parseDaemonTranscript(message);
   if (parsed.turns.length < 2) return null;
-  let lastUserIdx = -1;
-  for (let i = parsed.turns.length - 1; i >= 0; i -= 1) {
-    if (parsed.turns[i]?.role === 'user') {
-      lastUserIdx = i;
-      break;
-    }
+  const lastIdx = parsed.turns.length - 1;
+  const currentTurn = parsed.turns[lastIdx];
+  // Only split when the transcript ends with a non-empty `## user` turn so
+  // trailing `## assistant` blocks are never dropped and `userFirstPrompt`
+  // never becomes empty (which would fail OD Next bundle serialization).
+  if (!currentTurn || currentTurn.role !== 'user' || !currentTurn.content.trim()) {
+    return null;
   }
-  if (lastUserIdx <= 0) return null;
-  const priorTurns = parsed.turns.slice(0, lastUserIdx);
-  const currentTurn = parsed.turns[lastUserIdx]!;
+  const priorTurns = parsed.turns.slice(0, lastIdx);
   return {
     priorTranscript: renderDaemonTranscript(parsed.preamble, priorTurns),
     currentUserPrompt: currentTurn.content,
@@ -962,6 +972,8 @@ export function splitDaemonTranscriptForOdNext(
 }
 
 const HANDOFF_TURN_HEADER_RE = /^(user|assistant): /gm;
+const HANDOFF_PREAMBLE_SIGNATURE_RE =
+  /^Historical task context\b|^(?:Original user request|Previous host state):/m;
 
 interface ParsedOdNextPriorTranscript {
   format: 'daemon' | 'handoff' | 'raw';
@@ -969,16 +981,7 @@ interface ParsedOdNextPriorTranscript {
   turns: Array<{ role: string; content: string }>;
 }
 
-function parseOdNextPriorTranscript(text: string): ParsedOdNextPriorTranscript {
-  const daemonParsed = parseDaemonTranscript(text);
-  if (daemonParsed.turns.length > 0) {
-    return {
-      format: 'daemon',
-      preamble: daemonParsed.preamble,
-      turns: daemonParsed.turns,
-    };
-  }
-
+function parseHandoffPriorTranscript(text: string): ParsedOdNextPriorTranscript | null {
   // `strategyHandoffTranscript` emits header paragraphs followed by
   // `\n\n`-separated `user: ...` / `assistant: ...` turns.
   const matches: Array<{ role: string; headerStart: number; bodyStart: number }> = [];
@@ -997,9 +1000,7 @@ function parseOdNextPriorTranscript(text: string): ParsedOdNextPriorTranscript {
       bodyStart: start + match[0].length,
     });
   }
-  if (matches.length === 0) {
-    return { format: 'raw', preamble: '', turns: [] };
-  }
+  if (matches.length === 0) return null;
   const preamble = text.slice(0, matches[0]!.headerStart).trim();
   const turns: Array<{ role: string; content: string }> = [];
   for (let i = 0; i < matches.length; i += 1) {
@@ -1011,6 +1012,30 @@ function parseOdNextPriorTranscript(text: string): ParsedOdNextPriorTranscript {
     });
   }
   return { format: 'handoff', preamble, turns };
+}
+
+function parseOdNextPriorTranscript(text: string): ParsedOdNextPriorTranscript {
+  // Detect `strategyHandoffTranscript` BEFORE `parseDaemonTranscript` so a
+  // quoted `## user` / `## assistant` heading inside a historical handoff turn
+  // never hijacks the parser and drops trailing turns.
+  if (HANDOFF_PREAMBLE_SIGNATURE_RE.test(text.trimStart())) {
+    const handoffParsed = parseHandoffPriorTranscript(text);
+    if (handoffParsed) return handoffParsed;
+  }
+
+  const daemonParsed = parseDaemonTranscript(text);
+  if (daemonParsed.turns.length > 0) {
+    return {
+      format: 'daemon',
+      preamble: daemonParsed.preamble,
+      turns: daemonParsed.turns,
+    };
+  }
+
+  const handoffParsed = parseHandoffPriorTranscript(text);
+  if (handoffParsed) return handoffParsed;
+
+  return { format: 'raw', preamble: '', turns: [] };
 }
 
 function renderOdNextPriorTranscript(
@@ -1066,7 +1091,18 @@ export function enforceOdNextHistoryContextBudget(input: {
       : CONTEXT_BUDGET_DEFAULT_KEEP_RECENT_TURNS;
 
   const fixedMetrics = measureContentForBudget(input.fixedBundleText);
-  const initialPriorMetrics = measureContentForBudget(input.priorTranscript);
+  // Mirror `serializeOdNextPromptBundleV2`'s `<prior_transcript>` CDATA node
+  // (including `]]>` escape inflation) so a tight post-compaction fit never
+  // exceeds `server.ts`'s exact serialized bundle check by a few dozen bytes.
+  const measureSerializedPriorSlot = (candidatePrior: string): { bytes: number; tokens: number } => {
+    const trimmed = candidatePrior.trim();
+    if (!trimmed) return { bytes: 0, tokens: 0 };
+    const cdataEscaped = trimmed.replace(/]]>/g, ']]]]><![CDATA[>');
+    return measureContentForBudget(
+      `\n  <prior_transcript><![CDATA[\n${cdataEscaped}\n]]></prior_transcript>`,
+    );
+  };
+  const initialPriorMetrics = measureSerializedPriorSlot(input.priorTranscript);
   const initialTotal = {
     bytes: fixedMetrics.bytes + initialPriorMetrics.bytes,
     tokens: fixedMetrics.tokens + initialPriorMetrics.tokens,
@@ -1076,7 +1112,7 @@ export function enforceOdNextHistoryContextBudget(input: {
   const fitsBase = (m: { bytes: number; tokens: number }) =>
     m.tokens <= baseBudgetTokens && m.bytes <= maxBytes;
   const measureWithPrior = (candidatePrior: string) => {
-    const pm = measureContentForBudget(candidatePrior);
+    const pm = measureSerializedPriorSlot(candidatePrior);
     return {
       bytes: fixedMetrics.bytes + pm.bytes,
       tokens: fixedMetrics.tokens + pm.tokens,
