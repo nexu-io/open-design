@@ -1414,21 +1414,50 @@ export function ConversationStream({
           ? previous.draftKey
           : null;
       }
-      if (
-        isInitialMount
-        && draftKey
+      const isBlockedDraftKey = Boolean(
+        draftKey && (
+          (draftKey.startsWith('chat:') && deletedChatIds.has(draftKey.slice('chat:'.length)))
+          || (draftKey.startsWith('create:np:') && isNewProjectVisitDiscarded(Number(draftKey.slice('create:np:'.length))))
+        ),
+      );
+      if (isBlockedDraftKey && draftKey) {
+        drafts.delete(draftKey);
+        deleteFailedSubmissionDraft(draftOwner, draftKey);
+      } else if (
+        draftKey
+        && (isInitialMount || previous.draftKey !== draftKey)
         && !(draftSeed && draftSeed.id !== appliedDraftSeedRef.current)
-        && !(draftKey.startsWith('chat:') && deletedChatIds.has(draftKey.slice('chat:'.length)))
-        && !(draftKey.startsWith('create:np:') && isNewProjectVisitDiscarded(Number(draftKey.slice('create:np:'.length))))
       ) {
-        const recovered = consumeFailedSubmissionDraft(draftOwner, draftKey);
-        if (recovered && hasUnsentDraft(recovered)) {
-          restoredStudioRef.current = true;
-          pendingDraftRequestIdRef.current = recovered.request ?? null;
-          firstSendRef.current = recovered.firstSend ?? null;
-          autoSampleKeyRef.current = recovered.sampleKey ?? null;
-          setEditingQueuedId(recovered.editingQueuedId ?? null);
-          applyComposerDraft(recovered, true);
+        let shouldRestore = isInitialMount;
+        if (!isInitialMount) {
+          const currentSnap = composerRef.current && composerOwnerKeyRef.current === previous.draftKey
+            ? composerRef.current.getSnapshot()
+            : { text: liveComposerStateRef.current.text, mentions: liveComposerStateRef.current.mentions };
+          const pendingRestore = pendingComposerRestoreRef.current?.key === draftKey
+            ? pendingComposerRestoreRef.current
+            : null;
+          const liveHasTextOrMentions = Boolean(currentSnap.text.trim() || currentSnap.mentions.length > 0);
+          shouldRestore = !(
+            liveHasTextOrMentions
+            || attachmentsRef.current.length > 0
+            || (pendingRestore && (pendingRestore.text.trim() || pendingRestore.attachments.length > 0))
+            || effectivePendingSubmissionRef.current
+            || submittingRef.current
+          );
+        }
+        if (shouldRestore) {
+          const localSaved = !isInitialMount ? drafts.get(draftKey) : undefined;
+          const failedSaved = consumeFailedSubmissionDraft(draftOwner, draftKey);
+          const recovered = localSaved && hasUnsentDraft(localSaved) ? localSaved : (failedSaved ?? localSaved);
+          if (recovered && hasUnsentDraft(recovered)) {
+            drafts.delete(draftKey);
+            restoredStudioRef.current = true;
+            pendingDraftRequestIdRef.current = recovered.request ?? null;
+            firstSendRef.current = recovered.firstSend ?? null;
+            autoSampleKeyRef.current = recovered.sampleKey ?? null;
+            setEditingQueuedId(recovered.editingQueuedId ?? null);
+            applyComposerDraft(recovered, true);
+          }
         }
       }
       return;
@@ -1574,7 +1603,7 @@ export function ConversationStream({
     pendingDraftRequestIdRef.current = saved?.request ?? null;
     firstSendRef.current = saved?.firstSend ?? null;
     autoSampleKeyRef.current = saved?.sampleKey ?? null;
-    setEditingQueuedId(!loadFailed ? (saved?.editingQueuedId ?? null) : null);
+    setEditingQueuedId(saved?.editingQueuedId ?? null);
     const resolvedSaved = saved
       ? (!hasUnsentDraft(saved) && saved.modeId === null && initialResolvedMode.modeId !== null
           ? {
@@ -1661,7 +1690,10 @@ export function ConversationStream({
   useEffect(() => {
     if (
       editingQueuedId
-      && (loadFailed || (chat && (!activeUploadChatId || chat.id === activeUploadChatId) && !queuedMessages.some(item => item.id === editingQueuedId)))
+      && !loadFailed
+      && chat
+      && (!activeUploadChatId || chat.id === activeUploadChatId)
+      && !queuedMessages.some(item => item.id === editingQueuedId)
     ) {
       setEditingQueuedId(null);
     }

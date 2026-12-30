@@ -4210,6 +4210,33 @@ it('visibly restores a failed Audio draft after Clear mode and ignores stale unm
   });
   await waitForMount(() => editor().textContent === 'Newer in-flight coding prompt', 'restored newer prompt');
   expect(editor().textContent).toBe('Newer in-flight coding prompt');
+
+  // 3. Submit Audio prompt + attachment -> Explore -> Coding before HTTP 500 -> switch directly back to Audio (modeSwitch) -> restores immediately.
+  await act(async () => writeWorkspaceHistory('/agent?mode=audio'));
+  await waitForMount(() => container.querySelector('.om-sa-stream[data-mode="audio"]'), 'audio mode');
+  await typeInComposer(editor(), 'Direct mode-switch failed audio');
+  await uploadDraftAttachment(container);
+  await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded audio attachment');
+  const expectedModeSwitchDraft = editor().textContent!;
+  await waitForMount(() => !sendButton().disabled, 'enabled Audio Send button');
+  await act(async () => { sendButton().click(); });
+  await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending audio submit for modeSwitch');
+
+  await click('Explore inspiration');
+  await act(async () => writeWorkspaceHistory('/agent?mode=coding'));
+  await waitForMount(() => container.querySelector('.om-sa-stream[data-mode="coding"]'), 'coding mode before 500');
+  expect(editor().textContent).toBe('');
+
+  await act(async () => {
+    pendingCreateResolvers.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(editor().textContent).toBe('');
+
+  await act(async () => writeWorkspaceHistory('/agent?mode=audio'));
+  await waitForMount(() => container.querySelector('.om-sa-stream[data-mode="audio"]'), 'returned directly to audio mode');
+  await waitForMount(() => editor().textContent === expectedModeSwitchDraft, 'restored failed Audio draft after modeSwitch');
+  expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
 }, 20_000);
 
 it('keeps separate drafts across workspace destinations and direct visits to OpenAds', async () => {
