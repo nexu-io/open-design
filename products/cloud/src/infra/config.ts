@@ -375,11 +375,15 @@ export function maintenanceDatabaseUrl(env = new RuntimeEnv().source): string {
 }
 
 // The pre-rollout job needs no database, auth or application secrets.
-export const studioAssetArchiveConfig = rawConfigSchema.pick({
+const studioAssetArchiveSchema = rawConfigSchema.pick({
   STUDIO_ASSET_ARCHIVE_ENABLED: true,
   S3_BUCKET: true, S3_REGION: true, S3_ENDPOINT: true, S3_FORCE_PATH_STYLE: true,
   S3_ACCESS_KEY_ID: true, S3_SECRET_ACCESS_KEY: true,
 });
+
+export function studioAssetArchiveConfig(env = new RuntimeEnv().source) {
+  return studioAssetArchiveSchema.parse(env);
+}
 
 export type AppConfig = z.infer<typeof rawConfigSchema> & {
   readonly gameTestVerifier?: GameTestConfig;

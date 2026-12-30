@@ -60,7 +60,7 @@ export async function archiveStudioAssets(storage: Pick<StorageService, 'putObje
 if (import.meta.main) {
   let storage: StorageService | undefined;
   try {
-    const config = studioAssetArchiveConfig.parse(process.env);
+    const config = studioAssetArchiveConfig();
     if (config.STUDIO_ASSET_ARCHIVE_ENABLED) {
       storage = new StorageService({
         bucket: config.S3_BUCKET, region: config.S3_REGION, endpoint: config.S3_ENDPOINT,
