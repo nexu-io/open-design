@@ -349,7 +349,6 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   };
   const dismissible = activeCmsNotice?.dismissible !== false;
   const ctaTargetProps = cmsCta?.openInNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : pricingLinkTargetProps();
-  const offerClassName = cmsNotices.length > 1 ? `${styles.offer} ${styles.offerRotating}` : styles.offer;
   const isCustomTheme = activeCmsNotice?.theme?.preset === 'custom';
   const showSlateHalo = !cmsOverride && !isCustomTheme;
 
@@ -418,7 +417,7 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
         >
           {activeCmsNotice?.contentHtml ? (
             <PlacementShadowHtml
-              className={offerClassName}
+              className={styles.offer}
               html={activeCmsNotice.contentHtml}
               tracking={activeCmsNotice.tracking}
               fallbackAttributedUrl={pricingHref}
@@ -431,7 +430,7 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
               onLinkClick={trackShadowLinkClick}
             />
           ) : (
-            <p className={offerClassName}>
+            <p className={styles.offer}>
               {copy.offerBefore}
               <b>{copy.offerHighlight}</b>
               {copy.offerAfter}
