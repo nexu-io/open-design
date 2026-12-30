@@ -697,6 +697,25 @@ describe('AssetLibraryService: Presigned Tickets, Confirm Ownership, URL Import 
 });
 
 describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, Export Snapshots & SSE', () => {
+  it('searches generated images by model display name while preserving raw model searches', async () => {
+    const date = new Date();
+    const versions = ['opendesign:nano-banana-3', 'nano-banana-3-pro', 'seedream-5.5'].map((model, index) => ({
+      assetId: String(index), id: `v${index}`, model, source: 'generated', createdAt: date,
+    }));
+    const assetRows = versions.map(({ assetId, id }) => ({
+      id: assetId, name: 'Photo', modality: 'image', createdAt: date, updatedAt: date, currentVersionId: id,
+    }));
+    const search = async (query: string) => {
+      const { db } = createScriptedDb({ selectQueue: [assetRows, versions] });
+      const service = new AssetLibraryService({ db, storage: new MemoryStorage(), queues: { enqueueMediaIngest: async () => ({}) as never } });
+      return (await service.listAssets(authFor(), { query })).assets.map(asset => asset.id);
+    };
+    assert.deepEqual(await search('nano'), ['0', '1']);
+    assert.deepEqual(await search('Nano Banana 3'), ['0']);
+    assert.deepEqual(await search('  NANO   banana3 PRO  '), ['1']);
+    assert.deepEqual(await search('Seedream 5.5'), ['2']);
+  });
+
   it('filters by the current audio version and persisted generation mode before counting and paging', async () => {
     const date = new Date();
     const assetRows = ['music', 'narration', 'vivi', 'rachel', 'upload'].map(id => ({
