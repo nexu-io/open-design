@@ -3,7 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { mcpCapabilities, mcpScenarios, platformExportExample, mcpBenefits, mcpReviewGuide, mcpFaq, mcpClientComparison } from '../studio/src/motion/mcpCapabilities.ts';
+import { cloudMcpCapabilities, cloudMcpFaq } from '../studio/src/motion/mcpCloudGuide.ts';
 import { assetNamingInstruction } from '../shared/asset-names.ts';
+import { settledAudioInstruction } from '../shared/external-media-mcp.ts';
 import { phase1Tools } from '../shared/phase1-tools.ts';
 import { cloudPhase1Tools } from '../shared/cloud-phase1-tools.ts';
 import { agentGuide, buildCloudIntegrationInfo, claudeDesktopManualConnection, integrationConfig, isIntegrationInfo, isStreamableHttpTransport, manualConnection, setupPrompt, supportsChatgptCloud, type IntegrationInfo } from '../shared/integration.ts';
@@ -138,6 +140,7 @@ test('connection guidance exposes the maintained media workflow without asking f
   const info: IntegrationInfo = { name: 'OpenMotion', version: '1.0.0', dataDirectory: '/fixture/data', previewUrl: 'http://127.0.0.1:4567', tools: phase1Tools,
     transport: { type: 'stdio', command: 'node', args: ['/fixture/mcp.ts'], cwd: '/fixture', env: { APP_DATA_DIR: '/fixture/data' } } };
   const guide = agentGuide(info, 'codex');
+  assert.ok(guide.includes(settledAudioInstruction));
   const v2Info: IntegrationInfo = { ...info, kernelMode: 'v2', mcpProfile: 'opendesign', tools: [{ name: 'opendesign_discover', description: 'Discover the workspace' }] };
   for (const text of [agentGuide(v2Info, 'codex'), setupPrompt(v2Info, 'codex', 'en')]) {
     assert.match(text, /opendesign_discover\(target="workspace"\)/);
@@ -146,6 +149,9 @@ test('connection guidance exposes the maintained media workflow without asking f
   assert.ok(guide.includes(reviewCommentsPrompt({ dataDirectory: info.dataDirectory, previewUrl: info.previewUrl })));
   for (const operation of ['openmotion_capability_discover', 'openmotion_capability_run', 'openmotion_job_manage', 'openmotion_asset_manage', 'openmotion_media_use', 'inspect', 'reference', 'models', 'schema', 'generate', 'status', 'cancel', 'requestId', 'jobId']) assert.ok(guide.includes(operation), operation);
   const profiles = JSON.parse(readFileSync(new URL('../shared/mcp-profiles.json', import.meta.url), 'utf8'));
+  for (const profile of ['phase1', 'phase1-cloud']) {
+    assert.ok(profiles[profile].instructions.includes(settledAudioInstruction), profile);
+  }
   for (const metaTool of ['openmotion_capability_discover', 'openmotion_capability_run', 'openmotion_job_manage', 'openmotion_asset_manage']) {
     assert.ok(profiles.phase1.instructions.includes(metaTool), `phase1.instructions: ${metaTool}`);
   }
@@ -356,6 +362,45 @@ test('library handbook capability documents single maxEdge and batch contact-she
   assert.match(library.prompt, /contact sheet.*action=read items=/);
 });
 
+test('MCP recovery instructions distinguish settled Cloud audio from interrupted tasks and pending saves', () => {
+  assert.match(settledAudioInstruction, /failed or cancelled Cloud audio task with audio_outcome_unknown and no pending save is terminal/);
+  assert.match(settledAudioInstruction, /remoteTerminal=true.*retryable=false/);
+  assert.match(settledAudioInstruction, /do not resume or poll it again/i);
+  assert.match(settledAudioInstruction, /resume.*409.*Studio no longer offers .*Check original task/);
+  assert.match(settledAudioInstruction, /MCP.*HTTP 200.*isError=true.*structuredContent\.error\.status=409/);
+  assert.match(settledAudioInstruction, /direct API.*HTTP 409/);
+  const reference = readFileSync(new URL('../docs/mcp-phase1-tools.md', import.meta.url), 'utf8');
+  assert.ok(reference.replaceAll('`', '').includes(settledAudioInstruction));
+  for (const tools of [phase1Tools, cloudPhase1Tools()]) {
+    for (const name of ['openmotion_assets', 'openmotion_assets_use', 'openmotion_media_use']) {
+      const { description } = tools.find(tool => tool.name === name)!;
+      assert.match(description, /resume.*original jobId.*stable requestId.*eligible.*remoteId/);
+      assert.match(description, /retry_save.*savePending|savePending.*retry_save/);
+      assert.ok(description.includes(settledAudioInstruction), name);
+    }
+  }
+});
+
+test('both library examples and FAQs explain settled Cloud audio in every MCP locale', () => {
+  const translations = loadMcpUiTranslations();
+  for (const [capabilities, faq] of [[cloudMcpCapabilities, cloudMcpFaq], [mcpCapabilities, mcpFaq]] as const) {
+    const library = capabilities.find(item => item.id === 'library')!;
+    const [question, answer] = faq.find(([q]) => q === 'Can I resume a Cloud audio task with an unknown result?')!;
+    assert.match(library.prompt, /action=resume.*original jobId.*stable requestId/);
+    assert.match(answer, /savePending.*retry_save/);
+    const messages = [library.description, library.prompt, answer];
+    for (const key of messages) assert.ok(key.includes(settledAudioInstruction));
+    for (const [locale, values] of Object.entries(translations)) {
+      assert.ok(values[question]?.trim(), locale);
+      for (const key of messages) {
+        for (const token of ['audio_outcome_unknown', 'remoteTerminal=true', 'retryable=false', 'HTTP 200', 'isError=true', 'structuredContent.error.status=409', 'HTTP 409']) {
+          assert.ok(values[key]?.includes(token), locale + ' missing ' + token);
+        }
+      }
+    }
+  }
+});
+
 test('capability-center handbook documents live sound-effects, 3d-asset (.glb), and 3d-world capabilities with spend approval and requestId resumption', () => {
   const center = mcpCapabilities.find(item => item.id === 'capability-center')!;
   assert.match(center.description, /sound effects/i);
@@ -420,6 +465,7 @@ test('cloud Streamable HTTP guidance describes cloud media import and deferred o
     tools: [{ name: 'openmotion_get_project', description: 'Read a workspace project.' }],
   });
   const cloudGuide = agentGuide(cloudInfo, 'codex');
+  assert.ok(cloudGuide.includes(settledAudioInstruction));
   const grantPolicy = cloudGuide.split('\n').find(line => line.includes('requireSignupGrant=true'))!;
   assert.doesNotMatch(cloudGuide, /yellow flower/i);
   for (const token of ['action=inspect', 'eligible model', 'user', 'once', 'unique requestId', 'same jobId', 'signupImageCredit', 'pricing', 'signup_grant_restricted', 'retryable=false', 'allowed', 'defaultValue', 'new requestId']) {

@@ -12,7 +12,7 @@ import { cancelChannel, jobChannel } from '../infra/redis.ts';
 import { findWorkspaceMediaRequest } from '../services/media-job-lookup.ts';
 import { emitUnclaimedMediaJobTelemetry } from '../services/media-job-telemetry.ts';
 import { settleLibraryQuotaReservation } from '../services/library-quota-ledger.ts';
-import { serializeJob } from './media-job-response.ts';
+import { hasSettledAudioOutcome, serializeJob } from './media-job-response.ts';
 
 export const MAX_ACTIVE_MEDIA_GENERATIONS = 100;
 const ACTIVE_MEDIA_JOB_STATES = ['queued', 'running', 'cancelling'] as const;
@@ -274,7 +274,7 @@ export async function resumeWorkspaceMediaJob(
 ): Promise<Record<string, unknown>> {
   requireMediaRequestId(requestId);
   const existing = await loadWorkspaceMediaJobOrThrow(deps, auth, jobId);
-  if (!existing.remoteId || existing.remoteTerminal || existing.savePending || existing.state !== 'failed') {
+  if (!existing.remoteId || existing.remoteTerminal || hasSettledAudioOutcome(existing) || existing.savePending || existing.state !== 'failed') {
     throw new CloudError(
       'INVALID_ARGUMENT',
       'Only failed media jobs with an active upstream remoteId can be resumed without re-submitting.',
@@ -308,6 +308,8 @@ export async function resumeWorkspaceMediaJob(
         eq(jobs.state, 'failed'),
         isNotNull(jobs.remoteId),
         eq(jobs.remoteTerminal, false),
+        // Do not resume a different failure that settled after the eligibility check.
+        existing.errorCode === null ? isNull(jobs.errorCode) : eq(jobs.errorCode, existing.errorCode),
         eq(jobs.savePending, false),
       ),
     )

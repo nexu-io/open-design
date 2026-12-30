@@ -304,10 +304,15 @@ it('preserves cloud connection, manual download and project-file guidance on the
     const card = document.querySelector('[data-mcp-scenario="project-file"]')!;
     await act(async () => card.querySelector('button')!.click());
     expect(copy.mock.calls[0][0]).toContain('openmotion_get_project({"projectId":"project","file":{"path":"index.html","mode":"sync"');
+    const library = document.querySelector('[data-mcp-scenario="library"]')!;
+    expect(library.textContent).toContain('audio_outcome_unknown');
+    await act(async () => library.querySelector('button')!.click());
+    expect(copy).toHaveBeenLastCalledWith(expect.stringMatching(/do not resume or poll it again.*409.*savePending.*retry_save/i));
     await act(async () => tab('Costs & local permissions').click());
     await act(async () => button('Model settings').click());
     expect(openProviders).toHaveBeenCalledOnce();
     await act(async () => tab('More troubleshooting Q&A').click());
+    expect(document.querySelector('.om-mcp-dev-faq-list')?.textContent).toContain('audio_outcome_unknown');
     expect(document.querySelector('.om-mcp-dev-faq-list')?.textContent).not.toMatch(/open.source/i);
   } finally {
     setCloudFeatureOverridesForTest(null);
@@ -580,6 +585,7 @@ describe('hosted OpenDesign MCP onboarding', () => {
     expect(faq?.textContent).toContain('16 MiB');
     expect(faq?.textContent).toContain('confirm_upload');
     expect(faq?.textContent).toContain('check or retrieve saved results in Assets');
+    expect(faq?.textContent).toContain('audio_outcome_unknown');
     expect(faq?.textContent).toContain(hostedDesignImport.help);
     expect(faq?.textContent).not.toContain('pause the batch');
     expect(faq?.textContent).toContain('anyone with the link can open it without signing in');
