@@ -718,7 +718,8 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
         });
         assert.equal(res.status, 200);
       };
-      return { submittedKeys, newRunner, read, reroll };
+      const cancel = () => store.cancelRun({ workspaceId, userId }, 'drama-ad', runId);
+      return { submittedKeys, newRunner, read, reroll, cancel };
     }
 
     it('keeps reading an accepted task through transient status failures', async () => {
@@ -894,6 +895,28 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
       assert.equal(run.state.shots?.[1].status, 'failed');
       assert.equal(run.state.shots?.[0].durationSec, 7);
       assert.deepEqual(submittedKeys, []);
+    });
+
+    it('submits nothing when the run is cancelled during the reference upload', async () => {
+      const uploading = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<string>();
+      const { submittedKeys, newRunner, read, cancel } = await setup(
+        {
+          async uploadMedia() {
+            uploading.resolve();
+            return release.promise;
+          },
+        },
+        [{}, {}],
+        true,
+      );
+      const tick = newRunner().tickOnce();
+      await uploading.promise;
+      await cancel();
+      release.resolve('asset_1');
+      await tick;
+      assert.deepEqual(submittedKeys, []);
+      assert.equal((await read()).status, 'cancelled');
     });
 
     it('rerolls one of two failed shots without submitting the other', async () => {

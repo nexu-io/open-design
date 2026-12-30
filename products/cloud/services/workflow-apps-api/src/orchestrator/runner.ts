@@ -660,8 +660,9 @@ export class StandaloneWorkflowRunner {
           // An accepted task keeps the duration it was submitted with, whatever model is selected now.
           const duration = taskId ? shot.durationSec : snapDuration(shot.durationSec, matchedVideo);
           try {
-            await this.assertRunActive(run, signal);
             const amrRefAssetId = taskId ? undefined : await (reference ??= uploadReference());
+            // After the upload, so a run cancelled meanwhile submits nothing.
+            await this.assertRunActive(run, signal);
             const compiledPrompt = compileDramaAdVideoPromptWithSkill(
               { plan, shot, script: run.input.script, aspectRatio, maxLength: MAX_DRAMA_VIDEO_PROMPT_LENGTH },
               skill,
