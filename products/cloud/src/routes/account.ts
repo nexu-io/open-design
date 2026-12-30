@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import { imageResolutionCapForModel } from '../../shared/image-resolution-cap.ts';
 import { buildCloudIntegrationInfo } from '../../shared/integration.ts';
-import { cloudPhase1Tools } from '../../shared/cloud-phase1-tools.ts';
 import { VERSION } from '../../shared/version.ts';
 import type { AmrIdentityClient } from '../auth/amr-identity.ts';
 import { getAuthContext, type AuthEnv } from '../auth/middleware.ts';
@@ -16,7 +15,7 @@ import {
 import type { Logger } from '../infra/logger.ts';
 import { resolveEffectiveWriteAccess, type EffectiveWriteAccess } from '../contracts/auth.ts';
 import { isCloudError } from '../contracts/errors.ts';
-import { isCloudBridgeEnabled, type AppConfig } from '../infra/config.ts';
+import type { AppConfig } from '../infra/config.ts';
 import { loadAccountPlan } from '../services/account-plan.ts';
 import { clearMediaBalanceCircuit, type MediaBalanceCircuitRedis } from '../services/media-balance-circuit.ts';
 import {
@@ -27,6 +26,7 @@ import {
 
 export interface AccountRoutesDeps {
   config: AppConfig;
+  cloudTools: readonly { name: string; description: string }[];
   authStore: AuthStore;
   gateway: PlatformModelGateway;
   amrIdentity?: AmrIdentityClient;
@@ -333,7 +333,7 @@ export function createAccountRoutes(deps: AccountRoutesDeps): Hono<AuthEnv> {
       patEnabled: deps.config.PAT_AUTH_ENABLED,
       authorizationServerUrl: oauthCfg.issuer,
       resourceMetadataUrl: oauthCfg.resourceMetadataUrl,
-      tools: cloudPhase1Tools(deps.config.APP_PUBLIC_ORIGIN, isCloudBridgeEnabled(deps.config)).map(tool => ({ name: tool.name, description: tool.description })),
+      tools: deps.cloudTools.map(tool => ({ name: tool.name, description: tool.description })),
     });
     return c.json(info);
   });
