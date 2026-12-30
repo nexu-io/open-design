@@ -3858,6 +3858,183 @@ it.each([
   }
 }, 20_000);
 
+it.each([
+  ['Audio', '/agent?mode=audio', 'explore', 'a'],
+  ['Audio', '/agent?mode=audio', 'brand-kit', 'a'.repeat(24_000)],
+  ['Audio attachment-only', '/agent?mode=audio', 'explore', ''],
+  ['Audio attachment-only', '/agent?mode=audio', 'brand-kit', ''],
+  ['Coding', '/agent?mode=coding', 'explore', 'Coding prompt across explore'],
+  ['Coding', '/agent?mode=coding', 'brand-kit', 'Coding prompt across brand kit'],
+  ['Coding attachment-only', '/agent?mode=coding', 'explore', ''],
+  ['Coding attachment-only', '/agent?mode=coding', 'brand-kit', ''],
+] as const)('recovers failed %s submission across %s when returning Back', async (_label, startUrl, destination, promptText) => {
+  setCachedCloudDisklessMode(true);
+  setCloudFeatureOverridesForTest({ brandKit: true });
+  mockDraftUpload(fetcher);
+  const pendingCreateResolvers: Array<() => void> = [];
+  const baseFetcher = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
+    const { pathname } = new URL(input, location.origin);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    if (pathname.endsWith('/account/summary')) {
+      return Response.json({
+        authenticated: true,
+        authMode: 'oidc',
+        user: { id: 'user-1', email: 'ada@example.com', displayName: 'Ada', appUserId: 'app-ada' },
+        plan: 'free',
+      });
+    }
+    if (pathname.endsWith('/agent-runtimes')) {
+      return Response.json({
+        deploymentMode: 'cloud',
+        localDirectAvailable: false,
+        runtimes: [{
+          id: 'pilot', kind: 'cloud', name: 'Pilot', status: 'online',
+          agents: [{ id: 'pilot', label: 'Pilot', icon: 'pilot', installed: true, auth: 'signed-in', models: [] }],
+          runnableAgentIds: ['pilot'],
+        }],
+      });
+    }
+    if (pathname.endsWith('/super-agent/chats') && method === 'POST') {
+      await new Promise<void>(resolve => { pendingCreateResolvers.push(resolve); });
+      return new Response(JSON.stringify({ error: 'Upstream failure' }), {
+        status: 500, headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (pathname.endsWith('/super-agent/chats')) {
+      return Response.json({ conversations: [] });
+    }
+    return baseFetcher(input, init);
+  });
+
+  history.replaceState(null, '', startUrl);
+  await mount();
+  const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  const sendButton = () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+
+  await waitForMount(editor, 'originating mode composer');
+  if (promptText) await typeInComposer(editor(), promptText);
+  await uploadDraftAttachment(container);
+  await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded attachment');
+  const expectedText = editor().textContent!;
+  await waitForMount(() => !sendButton().disabled, 'enabled Send button');
+  await act(async () => { sendButton().click(); });
+  await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending chat creation');
+
+  if (destination === 'explore') {
+    await click('Explore inspiration');
+    expect(location.pathname).toBe('/explore');
+  } else {
+    await waitForMount(() => button('Account menu'), 'account menu trigger');
+    await accountAction('Brand Kit');
+    expect(page().settings).toBe('brand-kit');
+  }
+
+  await act(async () => {
+    pendingCreateResolvers.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+
+  await traverse(-1);
+  expect(location.pathname + location.search).toBe(startUrl);
+  await waitForMount(() => editor().textContent === expectedText, 'restored prompt and attachment on Back');
+  expect(editor().textContent).toBe(expectedText);
+  expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+}, 20_000);
+
+it.each([
+  ['Audio', '/agent?mode=audio', 'audio'],
+  ['Coding', '/agent?mode=coding', 'coding'],
+] as const)('recovers failed %s submission even if workspace unmounts before HTTP 500 and preserves mode and newer edits on early return', async (_label, startUrl, expectedMode) => {
+  setCachedCloudDisklessMode(true);
+  setCloudFeatureOverridesForTest({ brandKit: true });
+  mockDraftUpload(fetcher);
+  const pendingCreateResolvers: Array<() => void> = [];
+  const baseFetcher = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
+    const { pathname } = new URL(input, location.origin);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    if (pathname.endsWith('/account/summary')) {
+      return Response.json({
+        authenticated: true,
+        authMode: 'oidc',
+        user: { id: 'user-1', email: 'ada@example.com', displayName: 'Ada', appUserId: 'app-ada' },
+        plan: 'free',
+      });
+    }
+    if (pathname.endsWith('/agent-runtimes')) {
+      return Response.json({
+        deploymentMode: 'cloud',
+        localDirectAvailable: false,
+        runtimes: [{
+          id: 'pilot', kind: 'cloud', name: 'Pilot', status: 'online',
+          agents: [{ id: 'pilot', label: 'Pilot', icon: 'pilot', installed: true, auth: 'signed-in', models: [] }],
+          runnableAgentIds: ['pilot'],
+        }],
+      });
+    }
+    if (pathname.endsWith('/super-agent/chats') && method === 'POST') {
+      await new Promise<void>(resolve => { pendingCreateResolvers.push(resolve); });
+      return new Response(JSON.stringify({ error: 'Upstream failure' }), {
+        status: 500, headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (pathname.endsWith('/super-agent/chats')) {
+      return Response.json({ conversations: [] });
+    }
+    return baseFetcher(input, init);
+  });
+
+  history.replaceState(null, '', startUrl);
+  await mount(0);
+  const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  const sendButton = () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+
+  // 1. Unmount workspace before HTTP 500 resolves -> remounting on originating route still restores draft.
+  await waitForMount(editor, 'originating mode composer');
+  await typeInComposer(editor(), `Pending ${_label} prompt`);
+  await uploadDraftAttachment(container);
+  await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded attachment');
+  const expectedText = editor().textContent!;
+  await waitForMount(() => !sendButton().disabled, 'enabled Send button');
+  await act(async () => { sendButton().click(); });
+  await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending chat creation (unmount)');
+
+  await click('Explore inspiration');
+  expect(location.pathname).toBe('/explore');
+  await act(async () => { root.unmount(); });
+  root = createRoot(container);
+
+  await act(async () => {
+    pendingCreateResolvers.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+
+  await traverse(-1);
+  expect(location.pathname + location.search).toBe(startUrl);
+  await mount(1);
+  await waitForMount(() => editor().textContent === expectedText, 'restored draft after workspace unmount');
+  expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+  expect(container.querySelector(`.om-sa-stream[data-mode="${expectedMode}"]`)).not.toBeNull();
+
+  // 2. Return before HTTP 500 resolves -> mode is retained; newer replacement edit is preserved when 500 lands.
+  await waitForMount(() => !sendButton().disabled, 're-enabled Send button');
+  await act(async () => { sendButton().click(); });
+  await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending chat creation (early return)');
+  await click('Explore inspiration');
+  expect(location.pathname).toBe('/explore');
+  await traverse(-1);
+  expect(location.pathname + location.search).toBe(startUrl);
+  await waitForMount(() => container.querySelector(`.om-sa-stream[data-mode="${expectedMode}"]`), 'retained mode on early return');
+  await typeInComposer(editor(), 'Replacement edit');
+  await act(async () => {
+    pendingCreateResolvers.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(editor().textContent).toBe('Replacement edit');
+  expect(container.querySelector(`.om-sa-stream[data-mode="${expectedMode}"]`)).not.toBeNull();
+}, 20_000);
+
 it('keeps separate drafts across workspace destinations and direct visits to OpenAds', async () => {
   history.replaceState(null, '', '/agent');
   await mount();

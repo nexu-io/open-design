@@ -1,4 +1,16 @@
 import type { AgentSelection, ComposerDraft, ComposerSendMeta, DraftStudio } from './composerDraftTypes';
+import {
+  bumpPlainHomeResetSeq,
+  clearFailedSubmissionDraftsForOwner,
+  consumeFailedSubmissionDraft,
+  deleteFailedSubmissionDraft,
+  getPlainHomeResetSeq,
+  isDraftOwnerCurrent,
+  peekFailedSubmissionDrafts,
+  saveFailedSubmissionDraft,
+  subscribeFailedSubmissionOwner,
+  type ParkedSubmissionDraft,
+} from './failedSubmissionDraftStore';
 import { resolveStudioEntryMode, useStudioEntryTracking } from './studioEntryTracking';
 export type { AgentSelection, DraftStudio } from './composerDraftTypes';
 import type { SuperAgentMotionHandoffOptions } from '../../../shared/capability-hub';
@@ -633,7 +645,7 @@ export function ConversationStream({
   attachmentsRef.current = attachments;
   const liveComposerStateRef = useRef({ text, mentions: inlineMentions });
   liveComposerStateRef.current = { text, mentions: inlineMentions };
-  const plainHomeResetSeqRef = useRef(0);
+  const initialRecoveryCheckedRef = useRef(false);
   const prevInlineKeysRef = useRef<Set<string>>(new Set());
   const prevChatIdRef = useRef<string | undefined>(chat?.id);
   const autoFocusedHandoffRef = useRef<string | null>(null);
@@ -886,7 +898,7 @@ export function ConversationStream({
     prevScopeKeyRef.current = effectiveScopeKey;
     invalidatePendingUploads();
     setPendingSubmission(null);
-    setEditingQueuedId(null);
+    if (!restoredStudioRef.current) setEditingQueuedId(null);
     // A game scaffold (`copy` / `create`) belongs to the composer scope that started it: reset its locked sending
     // state so the new scope can submit immediately instead of waiting for (or being blocked by) the old request.
     scaffoldTokenRef.current += 1;
@@ -1335,11 +1347,7 @@ export function ConversationStream({
     ? `media:${mediaThread.id}`
     : activeUploadChatId ? `chat:${activeUploadChatId}` : homeDraftKey;
   currentDraftKeyRef.current = draftKey;
-  const studioDrafts = useRef(new Map<DraftKey, ComposerDraft & {
-    sampleKey: string | null;
-    request: typeof pendingDraftRequestIdRef.current;
-    firstSend: typeof firstSendRef.current;
-  }>());
+  const studioDrafts = useRef(new Map<DraftKey, ParkedSubmissionDraft>());
   const parkedDrafts = () => Array.from(studioDrafts.current)
     .filter(([key, draft]) => !(key.startsWith('chat:') && deletedChatIds.has(key.slice('chat:'.length))) && hasUnsentDraft(draft))
     .map(([, draft]) => draft);
@@ -1381,8 +1389,29 @@ export function ConversationStream({
   useLayoutEffect(() => {
     const previous = previousDraft.current;
     previousDraft.current = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, homeVisit, attachments };
-    if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner) return;
+    const isInitialMount = !initialRecoveryCheckedRef.current;
+    initialRecoveryCheckedRef.current = true;
     const drafts = studioDrafts.current;
+    if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner) {
+      if (
+        isInitialMount
+        && draftKey
+        && !(draftSeed && draftSeed.id !== appliedDraftSeedRef.current)
+        && !(draftKey.startsWith('chat:') && deletedChatIds.has(draftKey.slice('chat:'.length)))
+        && !(draftKey.startsWith('create:np:') && isNewProjectVisitDiscarded(Number(draftKey.slice('create:np:'.length))))
+      ) {
+        const recovered = consumeFailedSubmissionDraft(draftOwner, draftKey);
+        if (recovered && hasUnsentDraft(recovered)) {
+          restoredStudioRef.current = true;
+          pendingDraftRequestIdRef.current = recovered.request ?? null;
+          firstSendRef.current = recovered.firstSend ?? null;
+          autoSampleKeyRef.current = recovered.sampleKey ?? null;
+          setEditingQueuedId(recovered.editingQueuedId ?? null);
+          applyComposerDraft(recovered, true);
+        }
+      }
+      return;
+    }
     const starter = pendingStarter.current;
     pendingStarter.current = null;
     const isSameHomeOrigin = previous.draftKey === 'create' || Boolean(previous.draftKey?.startsWith('create:np:'));
@@ -1392,7 +1421,7 @@ export function ConversationStream({
     const isDiscardedNewProject = previousNewProjectVisit !== null && isNewProjectVisitDiscarded(previousNewProjectVisit);
     const isHomeNewTaskReset = (previous.homeVisit !== homeVisit && isSameHomeOrigin && (draftKey === 'create' || Boolean(draftKey?.startsWith('create:np:'))))
       || (isDiscardedNewProject && (draftKey === 'create' || Boolean(draftKey?.startsWith('create:np:'))));
-    let saved: ReturnType<typeof drafts.get> = undefined;
+    let saved: ParkedSubmissionDraft | undefined = undefined;
     const readOutgoingDraftContent = (outgoingKey: DraftKey | null) => {
       if (outgoingKey && composerRef.current && composerOwnerKeyRef.current === outgoingKey) {
         return composerRef.current.getSnapshot();
@@ -1417,9 +1446,16 @@ export function ConversationStream({
         },
       });
       drafts.clear();
+      clearFailedSubmissionDraftsForOwner(previous.draftOwner);
     } else if (isHomeNewTaskReset) {
-      if (previous.draftKey === 'create' && draftKey === 'create') plainHomeResetSeqRef.current += 1;
-      if (previous.draftKey?.startsWith('create:np:')) drafts.delete(previous.draftKey);
+      if (previous.draftKey === 'create' && draftKey === 'create') {
+        bumpPlainHomeResetSeq(draftOwner);
+        deleteFailedSubmissionDraft(draftOwner, 'create');
+      }
+      if (previous.draftKey?.startsWith('create:np:')) {
+        drafts.delete(previous.draftKey);
+        deleteFailedSubmissionDraft(draftOwner, previous.draftKey);
+      }
     } else if (previous.draftKey === draftKey) {
       detachedComposerSnapshotRef.current = null;
       if (composerRef.current) composerOwnerKeyRef.current = draftKey;
@@ -1444,8 +1480,12 @@ export function ConversationStream({
       pendingComposerRestoreRef.current = null;
     }
     if (!isHomeNewTaskReset && previous.draftOwner === draftOwner) {
-      saved = draftKey ? drafts.get(draftKey) : undefined;
+      const localSaved = draftKey ? drafts.get(draftKey) : undefined;
       if (draftKey) drafts.delete(draftKey);
+      const failedSaved = draftKey ? consumeFailedSubmissionDraft(draftOwner, draftKey) : undefined;
+      saved = localSaved && hasUnsentDraft(localSaved)
+        ? localSaved
+        : (failedSaved ?? localSaved);
       if (draftKey === 'create' && (!saved || !hasUnsentDraft(saved))) {
         let latestOrphanedKey: `create:np:${number}` | null = null;
         let latestVisit = -1;
@@ -1461,6 +1501,23 @@ export function ConversationStream({
         if (latestOrphanedKey) {
           saved = drafts.get(latestOrphanedKey);
           drafts.delete(latestOrphanedKey);
+          deleteFailedSubmissionDraft(draftOwner, latestOrphanedKey);
+        } else {
+          const failedMap = peekFailedSubmissionDrafts(draftOwner);
+          if (failedMap) {
+            for (const [key, draft] of failedMap) {
+              if (!key.startsWith('create:np:') || !hasUnsentDraft(draft)) continue;
+              const visit = Number(key.slice('create:np:'.length));
+              if (isNewProjectVisitInHistory(visit)) continue;
+              if (visit > latestVisit) {
+                latestVisit = visit;
+                latestOrphanedKey = key as `create:np:${number}`;
+              }
+            }
+            if (latestOrphanedKey) {
+              saved = consumeFailedSubmissionDraft(draftOwner, latestOrphanedKey);
+            }
+          }
         }
       }
     }
@@ -1477,10 +1534,22 @@ export function ConversationStream({
     pendingDraftRequestIdRef.current = saved?.request ?? null;
     firstSendRef.current = saved?.firstSend ?? null;
     autoSampleKeyRef.current = saved?.sampleKey ?? null;
-    const isSameStudioNewProject = !saved
+    setEditingQueuedId(saved?.editingQueuedId ?? null);
+    const resolvedSaved = saved
+      ? (!hasUnsentDraft(saved) && saved.modeId === null && initialResolvedMode.modeId !== null
+          ? {
+              ...saved,
+              modeId: initialResolvedMode.modeId,
+              modeOptions: saved.editedKeys.length > 0
+                ? saved.modeOptions
+                : { ...saved.modeOptions, ...initialResolvedMode.optionsPatch },
+            }
+          : saved)
+      : undefined;
+    const isSameStudioNewProject = !resolvedSaved
       && Boolean(draftKey?.startsWith('create:np:'))
       && (previous.draftKey === 'create' || Boolean(previous.draftKey?.startsWith('create:np:')));
-    applyComposerDraft(saved ?? {
+    applyComposerDraft(resolvedSaved ?? {
       text: '', segments: [], mentions: [], attachments: [],
       modeId: initialResolvedMode.modeId,
       modeOptions: initialModeOptions(),
@@ -1549,14 +1618,15 @@ export function ConversationStream({
   const queuedMessages = chat?.queuedMessages ?? [];
 
   useEffect(() => {
-    setEditingQueuedId(null);
-  }, [chat?.id]);
-
-  useEffect(() => {
-    if (editingQueuedId && !queuedMessages.some(item => item.id === editingQueuedId)) {
+    if (
+      editingQueuedId
+      && chat
+      && (!activeUploadChatId || chat.id === activeUploadChatId)
+      && !queuedMessages.some(item => item.id === editingQueuedId)
+    ) {
       setEditingQueuedId(null);
     }
-  }, [editingQueuedId, queuedMessages]);
+  }, [editingQueuedId, chat, activeUploadChatId, queuedMessages]);
 
   const hasBrowserAnnotation = attachments.some(att => att.kind === 'browser-annotation');
   const hasAttachedGameProject = attachments.some(att => att.kind === 'game-project');
@@ -1852,7 +1922,6 @@ export function ConversationStream({
     setRenaming(false);
     // The retained editor can already have opened a menu during the initial mount.
     if (prevId !== chat?.id) setMentionMenuOpen(false);
-    setEditingQueuedId(null);
     if (restoredStudioRef.current || (prevId && !chat && draftStudio)) return;
     if (prevId && prevId !== chat?.id && !seededThisCommitRef.current) {
       setText('');
@@ -2297,48 +2366,7 @@ export function ConversationStream({
     }
   };
 
-  const restoreComposerDraft = (snapshot: ComposerDraft & {
-    scopeKey: string;
-    draftKey?: DraftKey | null;
-    draftOwner?: string;
-    editingQueuedId?: string | null;
-    plainHomeResetSeq?: number;
-    sampleKey?: string | null;
-    request?: typeof pendingDraftRequestIdRef.current;
-    firstSend?: typeof firstSendRef.current;
-  }) => {
-    const expectedOwner = snapshot.draftOwner ?? draftOwner;
-    if (!mountedRef.current || previousDraft.current.draftOwner !== expectedOwner) {
-      return;
-    }
-    const targetKey = snapshot.draftKey ?? null;
-    if (
-      targetKey === 'create'
-      && snapshot.plainHomeResetSeq !== undefined
-      && snapshot.plainHomeResetSeq !== plainHomeResetSeqRef.current
-    ) {
-      return;
-    }
-    if (targetKey?.startsWith('chat:') && deletedChatIds.has(targetKey.slice('chat:'.length))) {
-      return;
-    }
-    if (targetKey?.startsWith('create:np:') && isNewProjectVisitDiscarded(Number(targetKey.slice('create:np:'.length)))) {
-      return;
-    }
-    const matchesLiveScope = effectiveScopeKeyRef.current === snapshot.scopeKey;
-    const matchesLiveDraftKey = targetKey !== null && currentDraftKeyRef.current === targetKey;
-    if (!matchesLiveScope && !matchesLiveDraftKey) {
-      if (!targetKey) return;
-      const parked = studioDrafts.current.get(targetKey);
-      if (parked && hasUnsentDraft(parked)) return;
-      studioDrafts.current.set(targetKey, {
-        ...snapshot,
-        sampleKey: snapshot.sampleKey ?? null,
-        request: snapshot.request ?? null,
-        firstSend: snapshot.firstSend ?? null,
-      });
-      return;
-    }
+  const applyRecoveredDraftToLiveComposer = (snapshot: ParkedSubmissionDraft, targetKey: DraftKey | null) => {
     const currentSnap = composerRef.current?.getSnapshot();
     const pendingRestore = targetKey && pendingComposerRestoreRef.current?.key === targetKey
       ? pendingComposerRestoreRef.current
@@ -2386,6 +2414,98 @@ export function ConversationStream({
     }
   };
 
+  const restoreComposerDraft = (snapshot: ComposerDraft & {
+    scopeKey: string;
+    draftKey?: DraftKey | null;
+    draftOwner?: string;
+    editingQueuedId?: string | null;
+    plainHomeResetSeq?: number;
+    sampleKey?: string | null;
+    request?: typeof pendingDraftRequestIdRef.current;
+    firstSend?: typeof firstSendRef.current;
+  }) => {
+    const expectedOwner = snapshot.draftOwner ?? draftOwner;
+    const targetKey = snapshot.draftKey ?? null;
+    if (
+      targetKey === 'create'
+      && snapshot.plainHomeResetSeq !== undefined
+      && snapshot.plainHomeResetSeq !== getPlainHomeResetSeq(expectedOwner)
+    ) {
+      return;
+    }
+    if (targetKey?.startsWith('chat:') && deletedChatIds.has(targetKey.slice('chat:'.length))) {
+      return;
+    }
+    if (targetKey?.startsWith('create:np:') && isNewProjectVisitDiscarded(Number(targetKey.slice('create:np:'.length)))) {
+      return;
+    }
+    const entry: ParkedSubmissionDraft = {
+      ...snapshot,
+      sampleKey: snapshot.sampleKey ?? null,
+      request: snapshot.request ?? null,
+      firstSend: snapshot.firstSend ?? null,
+      ...(snapshot.editingQueuedId !== undefined ? { editingQueuedId: snapshot.editingQueuedId } : {}),
+      ...(snapshot.plainHomeResetSeq !== undefined ? { plainHomeResetSeq: snapshot.plainHomeResetSeq } : {}),
+    };
+    if (!mountedRef.current) {
+      if (!targetKey || !isDraftOwnerCurrent(expectedOwner)) return;
+      saveFailedSubmissionDraft(expectedOwner, targetKey, entry, { deliverToActive: true });
+      return;
+    }
+    if (previousDraft.current.draftOwner !== expectedOwner) {
+      return;
+    }
+    const matchesLiveScope = effectiveScopeKeyRef.current === snapshot.scopeKey;
+    const matchesLiveDraftKey = targetKey !== null && currentDraftKeyRef.current === targetKey;
+    if (!matchesLiveScope && !matchesLiveDraftKey) {
+      if (!targetKey) return;
+      const parked = studioDrafts.current.get(targetKey);
+      if (parked && hasUnsentDraft(parked)) return;
+      studioDrafts.current.set(targetKey, entry);
+      if (hasUnsentDraft(entry)) {
+        saveFailedSubmissionDraft(expectedOwner, targetKey, entry);
+        onHasDraftChange?.(true);
+      }
+      return;
+    }
+    applyRecoveredDraftToLiveComposer(entry, targetKey);
+  };
+
+  const applyRecoveredDraftRef = useRef(applyRecoveredDraftToLiveComposer);
+  applyRecoveredDraftRef.current = applyRecoveredDraftToLiveComposer;
+  const onHasDraftChangeRef = useRef(onHasDraftChange);
+  onHasDraftChangeRef.current = onHasDraftChange;
+  useEffect(() => {
+    return subscribeFailedSubmissionOwner(draftOwner, (key, recovered) => {
+      const targetKey = key as DraftKey;
+      if (
+        targetKey === 'create'
+        && recovered.plainHomeResetSeq !== undefined
+        && recovered.plainHomeResetSeq !== getPlainHomeResetSeq(draftOwner)
+      ) {
+        return true;
+      }
+      if (targetKey.startsWith('chat:') && deletedChatIds.has(targetKey.slice('chat:'.length))) {
+        return true;
+      }
+      if (targetKey.startsWith('create:np:') && isNewProjectVisitDiscarded(Number(targetKey.slice('create:np:'.length)))) {
+        return true;
+      }
+      if (currentDraftKeyRef.current === targetKey) {
+        applyRecoveredDraftRef.current(recovered, targetKey);
+        return true;
+      }
+      const parked = studioDrafts.current.get(targetKey);
+      if (parked && hasUnsentDraft(parked)) return true;
+      studioDrafts.current.set(targetKey, recovered);
+      if (hasUnsentDraft(recovered)) {
+        saveFailedSubmissionDraft(draftOwner, targetKey, recovered);
+        onHasDraftChangeRef.current?.(true);
+      }
+      return true;
+    });
+  }, [draftOwner]);
+
   const handleSubmit = async (overrideBehavior?: SuperAgentFollowUpMode, turnRequestId?: string) => {
     if (!canSubmit || submittingRef.current) return;
     submittingRef.current = true;
@@ -2426,7 +2546,7 @@ export function ConversationStream({
 
       const draftKeyAtStart = currentDraftKeyRef.current;
       const draftOwnerAtStart = previousDraft.current.draftOwner;
-      const plainHomeResetSeqAtStart = plainHomeResetSeqRef.current;
+      const plainHomeResetSeqAtStart = getPlainHomeResetSeq(draftOwnerAtStart);
       if (await tryRunInstantStarterSubmit({
         hasChat: Boolean(chat), editingQueuedId, attachments: attachmentsRef.current, localMotionFilesCount: localMotionFiles.length, hasBrowserAnnotation, hasGameTemplate: Boolean(modeOptionsRef.current.gameTemplate), selectedStarterId,
         exampleDraft: exampleDraftRef.current, snap, snapText, snapHasMentions, starterStudio, locale, t, isHomeComposer, routeCtx, isInstantPreviewMode, activeChoiceCardDraft: activeChoiceCardDraftRef.current,
