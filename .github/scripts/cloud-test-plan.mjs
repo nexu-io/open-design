@@ -61,7 +61,7 @@ function related(changed) {
   return seen;
 }
 
-const changed = ["products/cloud/src/auth/legacy-host-handoff.ts", "products/cloud/studio/src/motion/odSilentSignIn.test.ts", "products/cloud/studio/src/motion/odSilentSignIn.ts", "products/cloud/tests/cloud/studio-passthrough.test.ts"]; // Trial of c07b6f1a, reverted next.
+const changed = process.argv[2] ? git('diff', '--name-only', '--no-renames', process.argv[2]) : ['.github/workflows/cloud-tests.yml'];
 const wanted = changed.some(file => everything.test(file)) ? files
   : related(changed.filter(file => file.startsWith(root)).map(file => file.slice(root.length)));
 const jobs = [], tests = {}, taken = new Set();
