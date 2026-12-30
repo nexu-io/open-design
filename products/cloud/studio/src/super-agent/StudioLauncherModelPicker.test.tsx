@@ -179,6 +179,63 @@ describe('StudioLauncherModelPicker', () => {
     expect(onSelectionChange.mock.calls.every(([sel]) => sel === null)).toBe(true);
   });
 
+  it('passes the restored and explicitly selected cloud model to Odi direct turns', async () => {
+    mockState.runtimesDir = { runtimes: [PILOT_RUNTIME], defaultRuntimeId: PILOT_RUNTIME_ID };
+    const onSelectionChange = vi.fn();
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <StudioLauncherModelPicker active studioId="odi" onSelectionChange={onSelectionChange} />
+        </I18nProvider>,
+      );
+    });
+    expect(onSelectionChange).toHaveBeenLastCalledWith(expect.objectContaining({ model: 'cloud-last-model' }));
+    await act(async () => {
+      mockState.pickerOnChange?.({
+        runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'cloud-picked-model', reasoning: 'default',
+      });
+    });
+    expect(onSelectionChange).toHaveBeenLastCalledWith(expect.objectContaining({ model: 'cloud-picked-model' }));
+    await act(async () => {
+      mockState.pickerOnChange?.({
+        runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'default', reasoning: 'default',
+      });
+    });
+    expect(onSelectionChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('keeps the Odi trigger and outgoing model in sync after a completed catalog refresh', async () => {
+    const onSelectionChange = vi.fn();
+    const renderCatalog = async (models: LocalAgent['models'], loading = false) => {
+      mockState.runtimesLoading = loading;
+      mockState.runtimesDir = { runtimes: [{ ...PILOT_RUNTIME, agents: [{ ...PILOT_RUNTIME.agents[0]!, models }] }] };
+      await act(async () => root.render(
+        <I18nProvider initialLocale="en">
+          <StudioLauncherModelPicker active studioId="odi" onSelectionChange={onSelectionChange} />
+        </I18nProvider>,
+      ));
+    };
+    const restored = { id: 'provider/restored', label: 'Restored' };
+    const chosen = { id: 'provider/picked', label: 'Picked' };
+    const fallback = { id: 'provider/fallback', label: 'Fallback', default: true };
+    mockState.lastCloudModel = restored.id;
+    const trigger = () => host.querySelector('[data-mock-agent-picker]')?.getAttribute('data-model');
+    await renderCatalog([restored, chosen, fallback]);
+    expect(trigger()).toBe(restored.id);
+    expect(onSelectionChange).toHaveBeenLastCalledWith(expect.objectContaining({ model: restored.id }));
+    await act(async () => mockState.pickerOnChange?.({
+      runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: chosen.id, reasoning: 'default',
+    }));
+    await renderCatalog([fallback], true);
+    expect(trigger()).toBe(chosen.id);
+    await renderCatalog([fallback]);
+    expect(trigger()).toBe(fallback.id);
+    expect(onSelectionChange).toHaveBeenLastCalledWith(expect.objectContaining({ model: fallback.id }));
+    await renderCatalog([]);
+    expect(trigger()).toBe('default');
+    expect(onSelectionChange).toHaveBeenLastCalledWith(null);
+  });
+
   it('emits an explicit agentSelection only after user selection and resets to null on account change', async () => {
     const onSelectionChange = vi.fn();
     mockState.runtimesDir = {

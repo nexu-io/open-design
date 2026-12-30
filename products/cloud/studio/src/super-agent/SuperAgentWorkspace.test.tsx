@@ -48,6 +48,11 @@ import { readBuildWait, writeBuildWait } from './buildWaitStore';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+// Keep the real creation-mode switcher without mounting the full media job history.
+vi.mock('../motion/AssetsPage', () => ({
+  AssetsPage: ({ studio }: { studio?: import('../motion/CreativeWorkspace').StudioCreation }) => studio?.homeMediaControls?.mode ?? null,
+}));
+
 vi.mock('../motion/WebBrowser', async () => {
   const React = await import('react');
   const WebBrowser = React.forwardRef(function MockWebBrowser(
@@ -593,6 +598,48 @@ describe('project conversation drafts', () => {
     await flush();
   }
 
+  it('keeps one Skill and its brief in Create across image mode and a visit to a different chat', async () => {
+    await visit(null, true);
+    const mode = async (from: string, to: string) => {
+      const trigger = () => [...container.querySelectorAll<HTMLButtonElement>('.om-creation-mode-trigger')]
+        .find(button => button.textContent?.includes(from));
+      await vi.waitFor(async () => { await flush(); expect(trigger(), from).toBeTruthy(); }, { timeout: 5000 });
+      await act(async () => trigger()!.click());
+      await flush();
+      const option = document.querySelector<HTMLElement>(`[data-creation-option="${to}"]`);
+      expect(option).toBeTruthy();
+      await act(async () => option!.click());
+      await flush();
+    };
+    const brief = 'Keep this Agent brief';
+    const expectHome = () => {
+      const editor = getComposerEditor();
+      expect(editor.textContent).toContain(brief);
+      expect(editor.querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+      expect(container.querySelectorAll('.om-sa-composer-tools .om-sa-skill-btn')).toHaveLength(1);
+      expect(container.querySelector('.om-home-skills button[aria-pressed="true"]')?.textContent).toContain('Video composition');
+    };
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
+    await vi.waitFor(async () => {
+      await flush();
+      expect(getComposerEditor().querySelector('.om-sa-inline-mention')).toBeTruthy();
+    });
+    await typeInComposer(getComposerEditor(), brief);
+    expectHome();
+    await mode('Agent mode', 'image');
+    await mode('Image generation', 'agent');
+    expectHome();
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('');
+    expect(getComposerEditor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await typeInComposer(getComposerEditor(), 'Chat only');
+    await visit(null, true);
+    expectHome();
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('Chat only');
+    expect(turns).not.toHaveBeenCalled();
+  });
+
   it('restores each conversation independently after leaving the workspace view', async () => {
     await visit(CHAT_ID);
     await typeInComposer(getComposerEditor(), 'First revision');
@@ -844,7 +891,19 @@ it('parks vertical studio drafts when opening a feature mode and never resurrect
   expect(container.querySelector('.om-sa-template-chip')).toBeNull();
 });
 
-it('clears an active Create starter template when the user explicitly attaches another template via + -> Templates', async () => {
+async function chooseComposerMention(title: string) {
+  await typeInComposer(getComposerEditor(container), ' @' + title.split(' ')[0]);
+  const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
+    .find(row => row.textContent?.includes(title));
+  await vi.waitFor(async () => {
+    await flush();
+    expect(option()).toBeDefined();
+  }, { timeout: 3000 });
+  await act(async () => option()!.click());
+  await flush();
+}
+
+it('clears an active Create starter template when the user explicitly attaches another template via @', async () => {
   clearSuperAgentCache();
   const turns = vi.fn();
   const fallback = globalThis.fetch;
@@ -872,24 +931,7 @@ it('clears an active Create starter template when the user explicitly attaches a
   await seedHomeDraft('Interactive brand site');
   expect(container.querySelector('.om-sa-template-chip')?.textContent).toContain('Interactive brand site');
 
-  // Open + menu -> Templates -> select custom-saas-kit.
-  await act(async () => container.querySelector<HTMLButtonElement>('[data-mention-trigger="plus"]')!.click());
-  await flush();
-  const menu = document.querySelector<HTMLElement>('.om-sa-mention-menu[data-source="design-attachments"]')!;
-  const tplOption = [...menu.querySelectorAll<HTMLButtonElement>('[role="option"]')]
-    .find(btn => btn.textContent?.trim() === 'Templates')!;
-  expect(tplOption).toBeDefined();
-  await act(async () => tplOption.click());
-  const submenu = document.querySelector<HTMLElement>('[data-composer-submenu][data-source="templates"]')!;
-  await vi.waitFor(async () => {
-    await flush();
-    expect(submenu.textContent).toContain('SaaS Dashboard Kit');
-  }, { timeout: 3000 });
-  const pickBtn = [...submenu.querySelectorAll<HTMLButtonElement>('[role="option"]')]
-    .find(btn => btn.textContent?.includes('SaaS Dashboard Kit'))!;
-  expect(pickBtn).toBeDefined();
-  await act(async () => pickBtn.click());
-  await flush();
+  await chooseComposerMention('SaaS Dashboard Kit');
   expect(container.querySelector('.om-sa-template-chip')).toBeNull();
   await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
   await vi.waitFor(() => expect(turns).toHaveBeenCalledTimes(1));
@@ -1128,7 +1170,7 @@ it.each([
   });
 });
 
-it('renders Super Agent empty home with the Design Studio attachment menu and adds a project to the draft', async () => {
+it('keeps the home upload tile separate from the workspace resources menu', async () => {
   await act(async () => {
     root.render(
       <I18nProvider initialLocale="en">
@@ -1174,6 +1216,14 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   );
   expect(standaloneResBtn).toBeUndefined();
 
+  const upload = container.querySelector<HTMLButtonElement>('.om-sa-motion-media-add[aria-label="Upload media"]')!;
+  await act(async () => upload.click());
+  await flush();
+  const uploadActions = [...document.querySelectorAll('[role="menuitem"]')];
+  expect(uploadActions.map(action => action.textContent)).toEqual(['Upload files', 'Add from asset library']);
+  await act(async () => upload.click());
+  await flush();
+
   // The creation home uses the compact menu and its project submenu.
   const plusBtn = [...document.querySelectorAll('button')].find(
     b => b.getAttribute('aria-label') === 'Attach workspace resources',
@@ -1186,9 +1236,10 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   expect(menu.querySelector('input')).toBeNull();
   const actions = [...menu.querySelectorAll<HTMLButtonElement>('[role="option"]')];
   expect(actions.map(action => action.textContent)).toEqual([
-    'Local upload', 'From asset library', 'Brand Kit', 'Reference other projects', 'Templates',
+    'Brand Kit', 'Reference other projects', 'Templates',
   ]);
-  await act(async () => actions[3].click());
+  const projectAction = actions.find(action => action.textContent === 'Reference other projects')!;
+  await act(async () => projectAction.click());
   const projects = document.querySelector<HTMLElement>('[data-composer-submenu][data-source="projects"]')!;
   await vi.waitFor(async () => {
     await flush();
@@ -1241,7 +1292,7 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   await scrollTo(254);
   expect(homeComposer.dataset.position).toBe('compact');
   expect(editor.closest('[inert]')).toBeTruthy();
-  const summary = homeComposer.querySelector<HTMLButtonElement>('.om-sa-dock-summary')!;
+  const summary = homeComposer.querySelector<HTMLButtonElement>('.om-home-compact button')!;
   expect(summary.textContent).toContain('Aura Pro');
   await act(async () => summary.click());
   expect(homeComposer.dataset.position).toBe('expanded');
@@ -11007,7 +11058,7 @@ it('auto-attaches sample reference images for edit cards, syncs scene/audioType,
   await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
   // Failed turn restores draft text & sample attachment cleanly
   await flush();
-  expect(editor.textContent).toContain('Keep the speaker in place');
+  expect(getComposerEditor(container).textContent).toContain('Keep the speaker in place');
   expect(container.querySelector('.om-sa-composer-chips')?.textContent).toContain('speaker-studio.webp');
 
   // Now submit while /turn fetch stays in-flight: composer must clear immediately before response resolves
@@ -11020,7 +11071,7 @@ it('auto-attaches sample reference images for edit cards, syncs scene/audioType,
   });
   expect(sendClickDone).toBe(true);
   await vi.waitFor(() => {
-    expect(editor.textContent).toBe('');
+    expect(getComposerEditor(container).textContent).toBe('');
     expect(container.querySelector('.om-sa-composer-chips')).toBeNull();
   }, { timeout: 2000 });
   expect(container.querySelector('.om-sa-followup-pill')).toBeNull();

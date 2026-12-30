@@ -33,7 +33,7 @@ test('HTTP and SDK paths use the same closed set of fields and reasons', () => {
     { invalidParams: ['model'], invalidReason: 'model_unavailable' });
 });
 
-for (const code of ['invalid_request', 'request_state_unknown', 'idempotency_key_reused', 'request_in_progress']) {
+for (const code of ['invalid_request', 'request_state_unknown', 'server_busy', 'idempotency_key_reused', 'request_in_progress']) {
   test('one safe terminal event for ' + code, async (t) => {
     const events: { event: string; properties: Record<string, unknown> }[] = [];
     const dropped: string[] = [];
@@ -67,7 +67,7 @@ for (const code of ['invalid_request', 'request_state_unknown', 'idempotency_key
               },
             }, '/images/generations', { prompt: 'user_secret' }, { headers: {} });
           }
-          throw new GatewayError(code, 'user_secret', { status: 409 });
+          throw new GatewayError(code, 'user_secret', { status: code === 'server_busy' ? 503 : 409 });
         },
         async uploadReference() { throw new Error('unexpected upload'); },
         async pollTask() { throw new Error('unexpected poll'); },
@@ -86,6 +86,12 @@ for (const code of ['invalid_request', 'request_state_unknown', 'idempotency_key
     assert.equal(event.attempt_no, 1);
     assert.equal(event.outcome, 'failure');
     assert.equal(event.error_code, code);
+    if (code === 'request_state_unknown' || code === 'server_busy') {
+      assert.equal(event.failure_code, code);
+      assert.equal(event.upstream_error_code, code);
+      assert.equal(event.failure_category, code === 'server_busy' ? 'upstream' : 'infra');
+      assert.equal(stats.report().failures[0]?.upstream, code);
+    }
     assert.equal(event.invalid_field, code === 'invalid_request' ? 'size' : undefined);
     assert.equal(event.error_reason, code === 'invalid_request' ? 'size_conflicts_with_output' : undefined);
     assert.doesNotMatch(JSON.stringify(events), /user_secret|Cinematic cyberpunk|structured output/);

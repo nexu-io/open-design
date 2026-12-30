@@ -6,10 +6,11 @@ import { HomePromptOptions, useHomeSkills } from './HomePromptOptions';
 import type { AgentSelection, ComposerDraft, ComposerSendMeta, DraftStudio } from './composerDraftTypes';
 import { resolveStudioEntryMode, useStudioEntryTracking } from './studioEntryTracking';
 export type { AgentSelection, DraftStudio } from './composerDraftTypes';
+import type { SuperAgentMotionHandoffOptions } from '../../../shared/capability-hub';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
+import { CreationTypeMenu, type CreationType } from './CreationTypeMenu';
 import { SuspenseMountSignal } from './SuspenseMountSignal';
-import { Input } from 'open-design-ui/input';
 import { applyFullDraftSeed, applyPreservedDraftSeed, buildSocialTemplateHiddenDirective, findSocialTemplateAttachment, getSocialUploadChipLabel, pickerAuthSuccessHandler, removeSocialTemplatesFromRef, SocialTemplateUploadChip, stageGuestFilesForSignIn, usePendingGuestUploads } from './socialTemplateComposer';
 import { SessionActions } from '../contexts/SessionActions';
 import { buildResendTurnOptions, resolveFallbackCloudModel, type TurnRecoveryMode } from './pilotFallbackModel';
@@ -23,13 +24,17 @@ import { ComposerHandoff, useComposerHandoff } from './ComposerHandoff';
 import { gameOptionsDifferFrom } from './gameRemixOptions';
 import { createPortal } from 'react-dom';
 import { hasUnsentDraft, type HomeStarter } from './composerDraftTypes';
+import type { AssetDraft } from '../motion/AssetComposer';
+import { readPersistedStudioDrafts } from '../motion/authRecoveryStore';
+import { isUnsent as isUnsentAssetDraft } from '../motion/studioDraftContent';
 import { useGameDraftGuard, useGameDraftReady, useGameSessionRetry, useUnsentContent } from '../gameHostBoundary/availability';
 import { gameFetch } from '../gameHostBoundary/api';
 import { getGameRoot } from '../gameHostBoundary/chrome';
 import { captureStorageScope } from '../gameHostBoundary/storage';
 import { Button } from 'open-design-ui/button';
-import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowRightLine, RiArrowUpLine, RiCheckboxBlankFill, RiClapperboardLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiEyeLine, RiFileCopyLine, RiFolderLine, RiGitForkLine, RiLayoutColumnLine, RiLayoutLine, RiLoader4Line, RiLockLine, RiMovieLine, RiPlugLine, RiRefreshLine, RiShieldCheckLine, RiSideBarLine, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
-import { Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { IconButton } from 'open-design-ui/icon-button';
+import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowRightLine, RiArrowRightUpLine, RiArrowUpLine, RiCheckboxBlankFill, RiClapperboardLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiEyeLine, RiFileCopyLine, RiFolderLine, RiGitForkLine, RiLayoutColumnLine, RiLayoutLine, RiLoader4Line, RiLockLine, RiMovieLine, RiPlugLine, RiRefreshLine, RiRobotLine, RiShieldCheckLine, RiSideBarLine, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
+import { startTransition, Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { PILOT_AGENT_ID, PILOT_RUNTIME_ID, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import { designRoutes, findDesignScenario } from '../../../shared/design-project';
 import { isTvStudioArtifact } from '../../../shared/tv-studio-host';
@@ -51,6 +56,7 @@ import {
   type SuperAgentEngine,
   type SuperAgentFileOperation,
   type SuperAgentFollowUpMode,
+  type SuperAgentInteractionTrack,
   type SuperAgentPermissionMode,
   type SuperAgentPromptSegment,
   type SuperAgentQueuedMessage,
@@ -72,12 +78,14 @@ import { useOptionalWorkspaceChrome } from '../motion/WorkspaceChromeContext';
 import { useV2RouteContext } from '../router/V2RouteContext';
 import { normalizeStudio, sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
 import { getRemixState } from '../motion/game/gameSkins';
+import { HomeInspirationIcon, HomeSendButton } from '../composer/HomePromptInput';
 import { ComposerSurface } from './ComposerSurface';
-import { DockableModeComposer, type DockableComposerHandle } from './DockableModeComposer';
+import { DockableModeComposer, type DockableComposerHandle } from '../composer/DockableModeComposer';
 import {
   collectDroppedFiles, initialUploadReport, MAX_TURN_ATTACHMENTS, selectUploads, updateUploadReport, uploadBatch,
   type UploadBatchItem, type UploadRequest,
 } from './composerUploads';
+import { reportAuthFailure } from '../gameHostBoundary/account';
 import { uploadSuperAgentFile } from './superAgentClient';
 import {
   anchorsToAttachmentButton,
@@ -223,7 +231,8 @@ import {
   type MediaPromptExtra,
   type ModeComposerOptions,
 } from './modeComposerHelpers';
-import type { SuperAgentMotionHandoffOptions } from '../../../shared/capability-hub';
+import { ConversationTitle, ConversationTitleIcon } from '../composer/ConversationTitle';
+import { mediaAgentInstructions, useMediaThreads } from '../composer/mediaThreads';
 import { CreationHome } from './CreationHome';
 import { getCachedCloudDisklessMode, useCloudDisklessMode, useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import { getPrivateSwrIdentity } from '../motion/swrCache';
@@ -317,7 +326,6 @@ export function ConversationStream({
   modelSwitching = false,
   sidebarOpen, viewerOpen, activeViewerArtifactId = null, failedExportIds,
   readOnlyDesignProject = null,
-  counts,
   attachments: workspaceAttachments,
   draftSeed = null,
   gameTemplateSeed = null,
@@ -590,18 +598,7 @@ export function ConversationStream({
   const sampleUploadAbortRef = useRef<AbortController | null>(null);
   const activeUploadChatId = (routedChatId !== undefined ? routedChatId : chat?.id) ?? undefined;
   const activeUploadChatIdRef = useRef<string | undefined>(activeUploadChatId);
-  const effectiveScopeKey = composerScopeKey !== undefined
-    ? `scope:${composerScopeKey}`
-    : `chat:${routedChatId !== undefined ? (routedChatId ?? '') : (chat?.id ?? '')}`;
-  const effectiveScopeKeyRef = useRef<string>(effectiveScopeKey);
-  useLayoutEffect(() => {
-    activeRef.current = active;
-    activeUploadChatIdRef.current = activeUploadChatId;
-    effectiveScopeKeyRef.current = effectiveScopeKey;
-  }, [active, activeUploadChatId, effectiveScopeKey]);
   const [renaming, setRenaming] = useState(false);
-  const [draftTitle, setDraftTitle] = useState('');
-  const cancelRenameRef = useRef(false);
   const [mentionMenuOpen, setMentionMenuOpen] = useState(false);
   const [mentionMenuMounted, setMentionMenuMounted] = useState(false);
   useEffect(() => {
@@ -638,6 +635,53 @@ export function ConversationStream({
   const [skillsOpen, setSkillsOpen] = useState(false);
   const mentionMenuSourceRef = useRef(mentionMenuSource);
   mentionMenuSourceRef.current = mentionMenuSource;
+  const prevInlineKeysRef = useRef<Set<string>>(new Set());
+  const prevChatIdRef = useRef<string | undefined>(chat?.id);
+  const autoFocusedHandoffRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!active || !chat?.id || !chat.externalHandoff || chat.messages.length > 0) return;
+    setActiveModeId(null);
+    if (autoFocusedHandoffRef.current === chat.id) return;
+    autoFocusedHandoffRef.current = chat.id;
+    requestAnimationFrame(() => composerRef.current?.focus());
+  }, [active, chat?.id, chat?.externalHandoff, chat?.messages.length]);
+  const [modelMenuOpen, setModelMenuOpen] = useState(false);
+  const [browsingEngine, setBrowsingEngine] = useState<SuperAgentEngine>(selection.engine);
+  const [inspectingEngine, setInspectingEngine] = useState<SuperAgentEngine | null>(null);
+  const inspectedEnginesRef = useRef<Set<SuperAgentEngine>>(new Set());
+  const initialResolvedMode = resolveCreationModeEntry(requestedMode, requestedDesignModule);
+  const opentvCloudEnabled = useCloudFeatureEnabled('opentvCloud');
+  const [selectedModeId, setActiveModeId] = useState<SuperAgentCreationModeId | null>(() => initialResolvedMode.modeId);
+  const activeModeId = selectedModeId === 'tv' && !opentvCloudEnabled ? null : selectedModeId;
+  const previousRequestedMode = useRef(requestedMode);
+  const previousModeExplicit = useRef(requestedModeExplicit);
+  const previousHomeVisit = useRef(homeVisit);
+  const initialModeOptions = (): ModeComposerOptions => ({
+    ...DEFAULT_MODE_COMPOSER_OPTIONS,
+    ...initialResolvedMode.optionsPatch,
+    explicitOptionKeys: requestedModeExplicit ? ['mode'] : [],
+  });
+  const [modeOptions, setModeOptions] = useState(initialModeOptions);
+  const [scaffoldingGame, setScaffoldingGame] = useState(false);
+  const [pendingSubmission, setPendingSubmission] = useState<SuperAgentPendingSubmission | null>(null);
+  const effectivePendingSubmission = pendingSubmission ?? externalPendingSubmission;
+  const effectivePendingSubmissionRef = useRef<SuperAgentPendingSubmission | null>(effectivePendingSubmission);
+  effectivePendingSubmissionRef.current = effectivePendingSubmission;
+  const activeMode = findSuperAgentMode(activeModeId);
+  const starterStudio = resolvePromptStarterStudio(activeMode?.id, modeOptions.audioType);
+  const isHomeComposer = !chat && !effectivePendingSubmission && starterStudio === 'default';
+  const media = useMediaThreads(active && isHomeComposer);
+  const mediaThread = !chat && starterStudio === 'default' && !cloudGuest ? media.active : undefined;
+  const effectiveScopeKey = mediaThread ? `media:${mediaThread.id}` : composerScopeKey !== undefined
+    ? `scope:${composerScopeKey}`
+    : `chat:${routedChatId !== undefined ? (routedChatId ?? '') : (chat?.id ?? '')}`;
+  const effectiveScopeKeyRef = useRef<string>(effectiveScopeKey);
+  useLayoutEffect(() => {
+    activeRef.current = active;
+    activeUploadChatIdRef.current = activeUploadChatId;
+    effectiveScopeKeyRef.current = effectiveScopeKey;
+  }, [active, activeUploadChatId, effectiveScopeKey]);
+  const prevScopeKeyRef = useRef<string>(effectiveScopeKey);
   type ParkedDraft = ComposerDraft & {
     guestHome?: GuestSendDraftBuildInput;
     sampleKey: string | null;
@@ -667,37 +711,6 @@ export function ConversationStream({
   const onAttachmentsChange = detailItem ? setPreviewAttachments : setWorkspaceAttachments;
   const attachmentsRef = useRef(attachments);
   attachmentsRef.current = attachments;
-  const prevInlineKeysRef = useRef<Set<string>>(new Set());
-  const prevChatIdRef = useRef<string | undefined>(chat?.id);
-  const prevScopeKeyRef = useRef<string>(effectiveScopeKey);
-  const autoFocusedHandoffRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!active || !chat?.id || !chat.externalHandoff || chat.messages.length > 0) return;
-    setActiveModeId(null);
-    if (autoFocusedHandoffRef.current === chat.id) return;
-    autoFocusedHandoffRef.current = chat.id;
-    requestAnimationFrame(() => composerRef.current?.focus());
-  }, [active, chat?.id, chat?.externalHandoff, chat?.messages.length]);
-  const [modelMenuOpen, setModelMenuOpen] = useState(false);
-  const [browsingEngine, setBrowsingEngine] = useState<SuperAgentEngine>(selection.engine);
-  const [inspectingEngine, setInspectingEngine] = useState<SuperAgentEngine | null>(null);
-  const inspectedEnginesRef = useRef<Set<SuperAgentEngine>>(new Set());
-  const initialResolvedMode = resolveCreationModeEntry(requestedMode, requestedDesignModule);
-  const opentvCloudEnabled = useCloudFeatureEnabled('opentvCloud');
-  const [selectedModeId, setActiveModeId] = useState<SuperAgentCreationModeId | null>(() => initialResolvedMode.modeId);
-  const activeModeId = selectedModeId === 'tv' && !opentvCloudEnabled ? null : selectedModeId;
-  const previousRequestedMode = useRef(requestedMode);
-  const previousModeExplicit = useRef(requestedModeExplicit);
-  const previousHomeVisit = useRef(homeVisit);
-  const initialModeOptions = (): ModeComposerOptions => ({
-    ...DEFAULT_MODE_COMPOSER_OPTIONS,
-    ...initialResolvedMode.optionsPatch,
-    explicitOptionKeys: requestedModeExplicit ? ['mode'] : [],
-  });
-  const [modeOptions, setModeOptions] = useState(initialModeOptions);
-  const [scaffoldingGame, setScaffoldingGame] = useState(false);
-  const [pendingSubmission, setPendingSubmission] = useState<SuperAgentPendingSubmission | null>(null);
-  const effectivePendingSubmission = pendingSubmission ?? externalPendingSubmission;
   const [previewingChipKey, setPreviewingChipKey] = useState<string | null>(null);
   const mediaModelsRef = useRef<Model[]>([]);
   const mediaRoutesRef = useRef<GatewayStatus['routes']>({});
@@ -714,7 +727,6 @@ export function ConversationStream({
   const scaffoldTokenRef = useRef(0);
   /** The ID of the game conversation's first send; an identical resend reuses it (OPEND-6092). */
   const firstSendRef = useRef<{ id: string; key: string } | null>(null);
-  const activeMode = findSuperAgentMode(activeModeId);
   const isExternalMirrorView = Boolean(!chat && !effectivePendingSubmission && externalMirrorGame && !loading && !loadFailed);
   const headerPresentation = chat ? superAgentChatPresentation(chat) : effectivePendingSubmission?.mode ? {
     intent: modeToSuperAgentIntent(effectivePendingSubmission.mode),
@@ -728,23 +740,8 @@ export function ConversationStream({
     isGeneratedVideo: (activeMode?.id === 'motion' && modeOptions.motionEngine === 'video-model')
       || (activeMode?.id === 'media' && modeOptions.mediaSubMode === 'video'),
   };
-  const headerIntentMeta = superAgentIntentMeta(headerPresentation.intent, headerPresentation);
-  const isGameHeader = headerPresentation.intent === 'game';
   const isMotionHeader = activeMode?.id === 'motion' || (headerPresentation.intent === 'video' && !headerPresentation.isGeneratedVideo);
   const setSidebarTriggerHost = useOptionalWorkspaceChrome()?.setSidebarTriggerHost;
-  const sidebarTriggerHost = active && (routedChatId || chat || isMotionHeader || playingGameId != null) && setSidebarTriggerHost && (
-    <span ref={setSidebarTriggerHost} className="om-sa-sidebar-trigger-host" />
-  );
-  const headerIntentIcon = !isGameHeader && (
-    <span
-      className="om-sa-stream-title-icon"
-      data-tone={headerIntentMeta.tone}
-      title={t(headerIntentMeta.label)}
-      aria-hidden="true"
-    >
-      <RemixIcon name={headerIntentMeta.icon} size={15} />
-    </span>
-  );
   const modeOptionsRef = useRef<ModeComposerOptions>(modeOptions);
   modeOptionsRef.current = modeOptions;
   const appliedMoneyDefaultPortraitRef = useRef(false);
@@ -933,6 +930,7 @@ export function ConversationStream({
       setSegments([]);
       setInlineMentions([]);
       prevInlineKeysRef.current = new Set();
+      pendingComposerRestoreRef.current = null;
       composerRef.current?.clear();
       attachmentsRef.current = [];
       onAttachmentsChange([]);
@@ -959,6 +957,41 @@ export function ConversationStream({
   const folderInputRef = useRef<HTMLInputElement>(null);
   const mentionMenuRef = useRef<ComposerMentionMenuHandle>(null);
   const composerRef = useRef<ConversationPromptEditorHandle>(null);
+  // Media conversations lazily mount the Agent editor only when the user switches to Agent.
+  // Queue draft restoration until the editor ref attaches so switching between media threads
+  // restores each thread's parked Agent prompt without losing it to an empty initial mount.
+  const pendingComposerRestoreRef = useRef<{
+    key: DraftKey;
+    text: string;
+    segments: SuperAgentPromptSegment[];
+    attachments: SuperAgentResourceAttachment[];
+    resetHistory: boolean;
+  } | null>(null);
+  const composerOwnerKeyRef = useRef<DraftKey | null>(null);
+  const detachedComposerSnapshotRef = useRef<{
+    key: DraftKey;
+    snapshot: ReturnType<ConversationPromptEditorHandle['getSnapshot']>;
+  } | null>(null);
+  const currentDraftKeyRef = useRef<DraftKey | null>(null);
+  const attachComposerRef = useCallback((handle: ConversationPromptEditorHandle | null) => {
+    if (!handle && composerRef.current && composerOwnerKeyRef.current) {
+      detachedComposerSnapshotRef.current = {
+        key: composerOwnerKeyRef.current,
+        snapshot: composerRef.current.getSnapshot(),
+      };
+    }
+    composerRef.current = handle;
+    if (handle) {
+      composerOwnerKeyRef.current = currentDraftKeyRef.current;
+      if (pendingComposerRestoreRef.current && pendingComposerRestoreRef.current.key === currentDraftKeyRef.current) {
+        const pending = pendingComposerRestoreRef.current;
+        pendingComposerRestoreRef.current = null;
+        handle.setStructuredContent(pending.text, pending.segments, pending.attachments, { resetHistory: pending.resetHistory });
+      }
+    } else {
+      composerOwnerKeyRef.current = null;
+    }
+  }, []);
   const dockRef = useRef<DockableComposerHandle>(null);
   // A single portal keeps the Lexical editor, mentions and undo history alive as its placement changes.
   const [composerHost] = useState(() => {
@@ -1139,7 +1172,6 @@ export function ConversationStream({
   const approvalKey = pendingApprovals.map(item => item.id).join(',');
   const busy = chat?.state === 'running' || chat?.state === 'waiting';
   const isRunning = chat?.state === 'running' && !hasPendingApproval;
-  const starterStudio = resolvePromptStarterStudio(activeMode?.id, modeOptions.audioType);
   const routeCtx = useV2RouteContext({ page: 'chat', studio: normalizeStudio(starterStudio) });
   const designScenarioKey = modeOptions.designSceneExplicit
     ? (modeOptions.designFormat === 'image' ? 'image' : modeOptions.designScenario)
@@ -1149,7 +1181,10 @@ export function ConversationStream({
     if (starterStudio === 'design') return getDesignScenarioInspirations(designScenarioKey, locale, t);
     return getStudioRandomInspirations(starterStudio, locale, t);
   }, [starterStudio, designScenarioKey, locale, t]);
-  const isHomeComposer = !chat && !effectivePendingSubmission && starterStudio === 'default';
+  const [creationType, setCreationType] = useState<CreationType>('agent');
+  const creationTypeRef = useRef<CreationType>(creationType);
+  creationTypeRef.current = creationType;
+  const [visitedMedia, setVisitedMedia] = useState<Exclude<CreationType, 'agent'>[]>([]);
   const motionTabs = useMemo(
     () => !chat && starterStudio === 'motion' && modeOptions.motionEngine === 'motion'
       ? getMotionSceneTabs(locale) : null,
@@ -1290,7 +1325,20 @@ export function ConversationStream({
     setSegments(snapshot.segments);
     setInlineMentions(snapshot.mentions);
     prevInlineKeysRef.current = new Set(snapshot.mentions.map(resourceKey));
-    composerRef.current?.setStructuredContent(snapshot.text, snapshot.segments, resources, { resetHistory });
+    if (composerRef.current) {
+      pendingComposerRestoreRef.current = null;
+      composerRef.current.setStructuredContent(snapshot.text, snapshot.segments, resources, { resetHistory });
+    } else if (currentDraftKeyRef.current && (snapshot.text || snapshot.segments.length || resources.length)) {
+      pendingComposerRestoreRef.current = {
+        key: currentDraftKeyRef.current,
+        text: snapshot.text,
+        segments: snapshot.segments,
+        attachments: resources,
+        resetHistory,
+      };
+    } else {
+      pendingComposerRestoreRef.current = null;
+    }
   };
   const applyComposerDraft = (snapshot: ComposerDraft, resetHistory = false, setAttachments = onAttachmentsChange) => {
     setSelectedStarter(snapshot.starter);
@@ -1321,6 +1369,7 @@ export function ConversationStream({
       back();
       return false;
     }
+    setCreationType('agent');
     // Lexical may not have committed the restored text before this layout effect.
     const snapshot = resume?.previewHome
       ? guestComposerSnapshot(resume.previewHome)
@@ -1356,8 +1405,11 @@ export function ConversationStream({
   }
 
   // Route IDs survive a round trip. Scope keys only identify a single visit.
-  type DraftKey = DraftStudio | `chat:${string}`;
-  const draftKey: DraftKey | null = activeUploadChatId ? `chat:${activeUploadChatId}` : draftStudio;
+  type DraftKey = DraftStudio | `chat:${string}` | `media:${string}`;
+  const draftKey: DraftKey | null = mediaThread
+    ? `media:${mediaThread.id}`
+    : activeUploadChatId ? `chat:${activeUploadChatId}` : draftStudio;
+  currentDraftKeyRef.current = draftKey;
   const studioDrafts = useRef(new Map<DraftKey, ParkedDraft>());
   const parkedDrafts = () => Array.from(studioDrafts.current)
     .filter(([key, draft]) => !(key.startsWith('chat:') && deletedChatIds.has(key.slice('chat:'.length))) && hasUnsentDraft(draft))
@@ -1381,7 +1433,9 @@ export function ConversationStream({
   // Protect unsent text & attachments across workspace switches (OPEND-8266 review #03).
   useEffect(() => {
     return registerWorkspaceSwitchDirtyCheck('super-agent-composer', () => {
-      const snapshot = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
+      const snapshot = (composerRef.current && composerOwnerKeyRef.current === draftKey)
+        ? composerRef.current.getSnapshot()
+        : { text, segments, mentions: inlineMentions };
       const manualText = !active || (exampleDraftRef.current && hasUntouchedExample(snapshot, exampleDraftRef.current))
         ? ''
         : snapshot.text.trim();
@@ -1402,6 +1456,17 @@ export function ConversationStream({
     const drafts = studioDrafts.current;
     const starter = pendingStarter.current;
     pendingStarter.current = null;
+    const readOutgoingDraftContent = (outgoingKey: DraftKey | null) => {
+      if (outgoingKey && composerRef.current && composerOwnerKeyRef.current === outgoingKey) {
+        return composerRef.current.getSnapshot();
+      }
+      if (outgoingKey && detachedComposerSnapshotRef.current?.key === outgoingKey) {
+        const captured = detachedComposerSnapshotRef.current.snapshot;
+        detachedComposerSnapshotRef.current = null;
+        return captured;
+      }
+      return { text, segments, mentions: inlineMentions };
+    };
     if (previous.draftOwner !== draftOwner) {
       unsentPreviews.current.clear();
       resetSelection({ discardPending: true });
@@ -1411,15 +1476,17 @@ export function ConversationStream({
         previousOwner: previous.draftOwner,
         attachmentCount: previous.attachments.length,
         readManualText: () => {
-          const content = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
+          const content = readOutgoingDraftContent(previous.draftKey);
           return exampleDraftRef.current && hasUntouchedExample(content, exampleDraftRef.current) ? '' : content.text.trim();
         },
       });
       drafts.clear();
     } else if (previous.draftKey === draftKey) {
+      detachedComposerSnapshotRef.current = null;
+      if (composerRef.current) composerOwnerKeyRef.current = draftKey;
       return;
     } else if (previous.draftKey && !editingQueuedId) {
-      const content = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
+      const content = readOutgoingDraftContent(previous.draftKey);
       // A route change bypasses closeDetail. Park the underlying Create draft.
       if (detail?.scope === previous.effectiveScopeKey && (cloudGuest || unsentPreviews.current.has(resourceKey(detail.item)))) {
         rememberSkillPreview(detail.item, content.text);
@@ -1427,7 +1494,12 @@ export function ConversationStream({
       const snapshot = detail?.scope === previous.effectiveScopeKey
         ? detail.home
         : parkDraft(captureComposerDraft(content, previous.attachments));
-      if (!previous.draftKey.startsWith('chat:') || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, snapshot);
+      if (!(previous.draftKey.startsWith('chat:') || previous.draftKey.startsWith('media:')) || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, snapshot);
+    }
+    detachedComposerSnapshotRef.current = null;
+    composerOwnerKeyRef.current = composerRef.current ? draftKey : null;
+    if (pendingComposerRestoreRef.current && pendingComposerRestoreRef.current.key !== draftKey) {
+      pendingComposerRestoreRef.current = null;
     }
     const saved = draftKey ? drafts.get(draftKey) : undefined;
     if (draftKey) drafts.delete(draftKey);
@@ -1560,15 +1632,19 @@ export function ConversationStream({
     && (activeMode ? activeMode.id === 'game' : !chat?.messages.length || chat.intent === 'game')
     && localDirectAvailable && (!activeRuntime || activeRuntime.kind === 'local-direct');
   const cloneUrl = activeMode?.id === 'design' ? designReferenceUrl(modeOptions) : '';
-  const hasMotionMedia = motionTabs && (localMotionFiles.length > 0 || attachments.some(isMotionMedia));
+  const hasMotionMedia = (motionTabs && localMotionFiles.length > 0)
+    || ((isHomeComposer || motionTabs) && attachments.some(isMotionMedia));
   const hasSocialTemplate = attachments.some(att => att.kind === 'social-template');
   const hasDraft = Boolean(text.trim() || cloneUrl || hasMotionMedia || hasSocialTemplate) || inlineMentions.length > 0 || hasBrowserAnnotation || hasGameStudioBrief;
   useUnsentContent(() => uploading || activeChoiceCardDraftRef.current?.isDirty === true || hasBrowserAnnotation || localMotionFiles.length > 0
     || hasUnsentDraft(captureComposerDraft({ text, segments, mentions: inlineMentions }, attachments))
-    || parkedDrafts().length > 0);
+    || parkedDrafts().length > 0
+    || Object.entries(readPersistedStudioDrafts<AssetDraft>()).some(([key, draft]) =>
+      (key.startsWith('home-') || key.startsWith('media-')) && isUnsentAssetDraft(draft)));
   useGameDraftGuard(hasDraft || attachments.length > 0 || uploading);
   useReportKeepAliveState(Boolean(scaffoldingGame || effectivePendingSubmission || uploading || attachments.length > 0 || cloneUrl || localMotionFiles.length > 0 || hasGameStudioBrief || selectedStarter || hasManualComposerDraft({ text, segments, mentions: inlineMentions }, exampleDraftRef.current) || Array.from(studioDrafts.current.values()).some(draft => draft.attachments.length > 0 || Boolean(draft.starter || draft.modeOptions.gameTemplate || designReferenceUrl(draft.modeOptions)) || hasManualComposerDraft(draft, draft.example))), onHasDraftChange);
   const waitingForBriefRuntime = Boolean(pendingGameBrief.current && selection.runtimeId !== PILOT_RUNTIME_ID);
+  const mediaMode = isHomeComposer && creationType !== 'agent';
   const isInstantPreviewMode = isInstantStarterChat(chat);
   const instantStarterMatch = resolveEligibleInstantStarterMatch({
     hasChat: Boolean(chat), editingQueuedId, attachmentsCount: attachments.length, localMotionFilesCount: localMotionFiles.length,
@@ -1849,6 +1925,7 @@ export function ConversationStream({
       setSegments([]);
       setInlineMentions([]);
       prevInlineKeysRef.current = new Set();
+      pendingComposerRestoreRef.current = null;
       composerRef.current?.clear();
     }
     if (requestedMode && !chat?.messages.length && !(seededThisCommitRef.current && draftSeed?.mode)) {
@@ -2053,6 +2130,7 @@ export function ConversationStream({
     selectedId: attachments.find(isSkillResource)?.id,
     disabled: uploading || loading || hasPendingApproval,
     onSelect: item => {
+      setCreationType('agent');
       mentionMenuSourceRef.current = 'plus';
       setMentionMenuSource('plus');
       handleSelectMentionItem(item);
@@ -2346,7 +2424,24 @@ export function ConversationStream({
       setEditingQueuedId(snapshot.editingQueuedId);
     }
     if (motionTabs) restoreSelection(motionSelection);
+    const returningToMediaThread = Boolean(
+      currentDraftKeyRef.current?.startsWith('media:')
+      && (!composerRef.current || effectivePendingSubmissionRef.current),
+    );
     applyComposerDraft(snapshot);
+    if (
+      returningToMediaThread
+      && currentDraftKeyRef.current
+      && (snapshot.text || snapshot.segments.length || snapshot.attachments.length)
+    ) {
+      pendingComposerRestoreRef.current = {
+        key: currentDraftKeyRef.current,
+        text: snapshot.text,
+        segments: snapshot.segments,
+        attachments: snapshot.attachments,
+        resetHistory: false,
+      };
+    }
   };
 
   const handleSubmit = async (overrideBehavior?: SuperAgentFollowUpMode, turnRequestId?: string) => {
@@ -2974,7 +3069,7 @@ export function ConversationStream({
         }
       }
 
-      const hiddenInstructions = [
+      const baseInstructions = [
         scaffoldNote,
         buildSocialTemplateHiddenDirective(cappedAttachments),
         motionStarterTemplate && !scaffoldNote
@@ -2988,6 +3083,9 @@ export function ConversationStream({
         ].filter(Boolean).join('\n'),
         pendingHiddenInstructionsRef.current,
       ].filter(Boolean).join('\n\n') || undefined;
+      const hiddenInstructions = mediaThread
+        ? mediaAgentInstructions(mediaThread, media.jobs, baseInstructions)
+        : baseInstructions;
       const builtTags = settingsMode
         ? buildModeContextTags(settingsMode, promptModeOptions, mediaModelsRef.current, t, locale, mediaExtra)
         : [];
@@ -3208,11 +3306,11 @@ export function ConversationStream({
     activeUploadIdRef.current = id;
     setUploading(true);
     try {
-      const { added, uploaded, failed, uploadedMedia } = await uploadBatch(all.slice(0, room), {
+      const { added, uploaded, failed, uploadedMedia, authMessage } = await uploadBatch(all.slice(0, room), {
         id, chatId: activeUploadChatIdRef.current, signal: controller.signal, t,
         insert: attachment => {
-          // Motion uploads live in the media stack. Explicit @ mentions stay in the prompt.
-          if (showMotionMedia && isMotionMedia(attachment)) return;
+          // Uploaded media lives in the thumbnail tray. Explicit @ mentions stay in the prompt.
+          if (showUploadTile && isMotionMedia(attachment)) return;
           composerRef.current?.insertMention(attachment, { replaceTrigger: false, handoffUpload: source === 'handoff' });
         },
       });
@@ -3232,7 +3330,9 @@ export function ConversationStream({
       } else {
         setUploadBatchItems(initialUploadReport(id, failed, uploaded, omitted, t));
       }
-      if (failed.length) {
+      if (authMessage) {
+        await reportAuthFailure({ status: 401, code: 'auth_required' });
+      } else if (failed.length) {
         const shown = failed.map(item => `${item.name} (${item.reason})`).join('; ');
         notify(`${failed.length} files were not uploaded: ${shown}`);
       }
@@ -3317,6 +3417,7 @@ export function ConversationStream({
   const startingPendingChat = Boolean(!chat && effectivePendingSubmission);
   const hasModeLanding = hasCreationLanding && Boolean(activeMode);
   const showMotionMedia = Boolean(motionTabs && hasModeLanding);
+  const showUploadTile = showMotionMedia || (isHomeComposer && !detailItem);
   const showDesignLandingTabs = activeMode?.id === 'design' && hasModeLanding && !isExternalHandoffReady && !startingPendingChat;
   const showGameLandingTabs = Boolean(activeMode?.id === 'game' && hasModeLanding && !isExternalHandoffReady && !startingPendingChat);
   // A skill chip makes Lexical nonempty even before the user writes a brief.
@@ -3325,12 +3426,12 @@ export function ConversationStream({
     ? inlineMentions[0] : null;
   const inlineKeySet = new Set(inlineMentions.map(resourceKey));
   const detached = attachments.filter(item => !(detailItem && isSkillResource(item)) && !inlineKeySet.has(resourceKey(item)));
-  const motionMedia = showMotionMedia ? detached.filter(isMotionMedia) : [];
+  const motionMedia = showUploadTile ? detached.filter(isMotionMedia) : [];
   const { rememberFile, rememberPreview } = useMotionPreviewTracking({
     visible: showMotionMedia, active, tracking: motionTracking,
     starters: showPromptStarters ? visibleStarters : null, media: motionMedia, localFiles: localMotionFiles,
   });
-  const trayAttachments = showMotionMedia ? detached.filter(item => !isMotionMedia(item)) : detached;
+  const trayAttachments = showUploadTile ? detached.filter(item => !isMotionMedia(item)) : detached;
   const composerPlacement = <div className="om-sa-composer-placement" ref={mountComposer} />;
   const hasGameLanding = activeMode?.id === 'game' && hasModeLanding;
   const hasStudioLandingWithoutHeader = (activeMode?.id === 'design' || activeMode?.id === 'motion') && hasModeLanding;
@@ -3370,6 +3471,14 @@ export function ConversationStream({
       onRemove={removeTemplate}
     />
   );
+  const changeCreationType = (next: CreationType) => startTransition(() => {
+    setMentionMenuOpen(false);
+    setSkillsOpen(false);
+    if (next !== 'agent') {
+      setVisitedMedia(current => current.includes(next) ? current : [...current, next]);
+    }
+    setCreationType(next);
+  });
   const sendAction = !busy && (sessionRetry ? (
     <Button
       variant="plain" className="om-sa-send-btn"
@@ -3378,6 +3487,11 @@ export function ConversationStream({
     >
       {sessionRetry.pending ? <RiLoader4Line size={18} /> : <RiRefreshLine size={18} />}
     </Button>
+  ) : isHomeComposer ? (
+    <HomeSendButton label={signInToSend ? t('Sign in to send') : t('Send')}
+      loading={sending || startingSignIn || scaffoldingGame}
+      disabled={signInToSend ? startingSignIn || (!detailItem && !hasDraft) : !canSubmit}
+      onClick={() => void (signInToSend ? startSignInToSend() : handleSubmit())} />
   ) : (
     <Button
       variant="plain"
@@ -3409,7 +3523,7 @@ export function ConversationStream({
   const integratedComposer = designIntegratedComposer || motionIntegratedComposer || gameIntegratedComposer;
   const compactAgentPicker = integratedComposer || isGameStudioRoute || isHomeComposer;
   const exampleIdle = !isRunning && !sending && !hasPendingApproval && !editingQueuedId && !starterTemplate && !remixBorderGlow;
-  const examplePrompt = (showDesignLandingTabs && exampleIdle && !designReferenceUrl(modeOptions)
+  const examplePrompt = mediaThread ? undefined : (showDesignLandingTabs && exampleIdle && !designReferenceUrl(modeOptions)
     ? t(designModuleExamplePrompt(modeOptions.designFormat, modeOptions.designScenario)) : undefined)
     ?? (showGameLandingTabs && exampleIdle && !modeOptions.gameTemplate && !scaffoldingGame
       ? (modeOptions.gameGenre ? t(genrePlaceholders[modeOptions.gameGenre]) : placeholderPrompts[Math.max(0, starterPlaceholderIndex) % Math.max(1, placeholderPrompts.length)]) : undefined)
@@ -3419,7 +3533,7 @@ export function ConversationStream({
   // Motion's opaque input sits above the dock and its starter row. Sweep only the input.
   const landingComposer = detailItem ? null : activeMode?.id === 'coding' || (!activeMode && !isHomeComposer)
     ? composerPlacement
-    : <DockableModeComposer ref={dockRef} scrollRef={listRef} mountEditor={mountComposer}
+    : <DockableModeComposer home={isHomeComposer} ref={dockRef} scrollRef={listRef} mountEditor={mountComposer}
         focusEditor={focusEditor} templateRevision={showMotionMedia ? 0 : templateRevision}
         remixGlow={remixBorderGlow && activeMode?.id === 'game'}
         onDismissRemixGlow={dismissRemixGlow}
@@ -3475,11 +3589,11 @@ export function ConversationStream({
     <Button
       type="button"
       variant="plain"
-      className="om-sa-inspire-btn"
+      className={isHomeComposer ? 'om-sa-inspire-btn om-creation-mode-trigger' : 'om-sa-inspire-btn'}
       disabled={loading || sending || scaffoldingGame || hasPendingApproval}
       onClick={handlePickRandomStarter}
     >
-      <RiSparklingLine size={14} />
+      {isHomeComposer ? <HomeInspirationIcon /> : <RiSparklingLine size={14} />}
       <span>{t('Random inspiration')}</span>
     </Button>
   );
@@ -3541,6 +3655,32 @@ export function ConversationStream({
     if (nextScene !== 'social') aspectBeforeSocial.current = null;
   };
 
+  const sidebarTriggerHost = active && (routedChatId || chat || (isHomeComposer && media.active) || isMotionHeader || playingGameId != null) && setSidebarTriggerHost && (
+    <span ref={setSidebarTriggerHost} className="om-sa-sidebar-trigger-host" />
+  );
+  const headerNavigation = (
+    <>
+      {sidebarTriggerHost}
+      {onBack && <WorkspaceBack inline fallback={onBack} />}
+      {!sidebarOpen && (
+        <Tooltip label={t('Open sidebar')}>
+          <IconButton
+            variant="ghost"
+            className="motion-icon-button"
+            aria-label={t('Open sidebar')}
+            onClick={onOpenSidebar}
+            icon={<RemixIcon name="side-bar-line" size={16} />}
+          />
+        </Tooltip>
+      )}
+    </>
+  );
+  if (isHomeComposer && mediaThread) {
+    return <CreationHome conversation={{
+      thread: mediaThread, media, active, headerNavigation,
+      renderAgent: switchMode => <>{composerPlacement}{renderComposer(switchMode)}</>,
+    }} />;
+  }
   const stream = (
     <section
       ref={entries.host}
@@ -3551,6 +3691,7 @@ export function ConversationStream({
         if (!event.dataTransfer?.types?.includes('Files')) return;
         // Always claim the file drag so dropping while uploads are disabled cannot navigate the tab away.
         event.preventDefault();
+        if (mediaMode) return;
         if (loading || hasPendingApproval) {
           if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
           setDragging(false);
@@ -3566,7 +3707,7 @@ export function ConversationStream({
       onDrop={event => {
         event.preventDefault();
         setDragging(false);
-        if (loading || hasPendingApproval) return;
+        if (mediaMode || loading || hasPendingApproval) return;
         const sessionAtDrop = uploadSessionRef.current;
         void collectDroppedFiles(event.dataTransfer).then(dropped => {
           if (uploadSessionRef.current !== sessionAtDrop) return;
@@ -3584,74 +3725,13 @@ export function ConversationStream({
       {hideGameLandingHeader && sidebarTriggerHost}
       {!hideGameLandingHeader && <header className="om-sa-stream-head">
         <div className="om-sa-stream-head-left">
-          {sidebarTriggerHost}
-          {onBack && <WorkspaceBack inline fallback={onBack} />}
-          {!sidebarOpen && (
-            <Tooltip label={t('Open sidebar')}>
-              <Button size="xs"
-                variant="ghost"
-                className="motion-icon-button"
-                aria-label={t('Open sidebar')}
-                onClick={onOpenSidebar}
-                icon={<RiSideBarLine size={16} />}
-              />
-            </Tooltip>
-          )}
-          {chat && renaming ? (
-            <form
-              className="om-sa-head-rename"
-              onSubmit={event => {
-                event.preventDefault();
-                const next = draftTitle.trim();
-                setRenaming(false);
-                if (next && next !== chat.title) void onRenameChat(next);
-              }}
-            >
-              {headerIntentIcon}
-              <Input
-                autoFocus
-                maxLength={100}
-                className="h-auto min-w-0 flex-1 rounded-none border-0 bg-transparent ring-0 focus-within:ring-0"
-                inputClassName="px-0"
-                value={draftTitle}
-                aria-label={t('Conversation name')}
-                onFocus={event => event.currentTarget.select()}
-                onChange={event => setDraftTitle(event.target.value)}
-                onBlur={() => {
-                  if (cancelRenameRef.current) {
-                    cancelRenameRef.current = false;
-                    return;
-                  }
-                  const next = draftTitle.trim();
-                  setRenaming(false);
-                  if (next && next !== chat.title) void onRenameChat(next);
-                }}
-                onKeyDown={event => {
-                  if (event.key === 'Escape') {
-                    cancelRenameRef.current = true;
-                    setRenaming(false);
-                  }
-                }}
-              />
-            </form>
-          ) : chat ? (
-            <Button
-              variant="plain"
-              type="button"
-              className="om-sa-stream-title"
-              title={isGameHeader ? t('Rename conversation') : undefined}
-              onClick={() => {
-                setDraftTitle(chat.title);
-                setRenaming(true);
-              }}
-            >
-              {headerIntentIcon}
-              <span>{chat.title}</span>
-              {!isGameHeader && <RiEditLine size={12} />}
-            </Button>
+          {headerNavigation}
+          {chat ? (
+            <ConversationTitle key={chat.id} presentation={headerPresentation} title={chat.title}
+              editing={renaming} onEditingChange={setRenaming} onRename={onRenameChat} />
           ) : effectivePendingSubmission ? (
             <span className="om-sa-stream-title" data-pending="true">
-              {headerIntentIcon}
+              <ConversationTitleIcon presentation={headerPresentation} />
               <span>{effectivePendingSubmission.title || effectivePendingSubmission.text.slice(0, 60) || t('New conversation')}</span>
             </span>
           ) : null}
@@ -3912,8 +3992,13 @@ export function ConversationStream({
                 void warmModule(() => import('./ModeResourceShowcase'));
                 void warmModule(() => import('./ModeComposerControls'));
               }}
-              onHomePrompt={applyHomeExample}
+              onHomePrompt={(prompt, starter?: StudioPromptStarter) => {
+                setCreationType('agent');
+                applyHomeExample(prompt, starter);
+              }}
               composer={landingComposer}
+              media={{ owner: draftOwner, visited: visitedMedia, type: mediaMode ? creationType : 'agent', scrollRef: listRef,
+                guest: cloudGuest, onJobs: (jobs, tool) => media.append(undefined, jobs, tool, { navigate: creationTypeRef.current === tool.kind }), onChange: changeCreationType }}
               examples={isHomeComposer && showPromptStarters && (
                 <HomePromptOptions skills={homeSkills} />
               )}
@@ -4102,7 +4187,31 @@ export function ConversationStream({
           {composerPlacement}
         </SkillDetail>
       ) : !hasCreationLanding && !isExternalMirrorView && composerPlacement}
-      {createPortal(<div className="om-sa-composer-wrap" data-home-composer={isHomeComposer || Boolean(detailItem) || undefined}>
+      {renderComposer()}
+    </section>
+  );
+
+  return (
+    <>
+      {!hideGameLandingHeader && (routedChatId || !(hasCreationLanding && isHomeComposer)) && (
+        <Tooltip label={viewerOpen ? t('Close viewer') : artifactCount > 0 ? `${t('Artifact Viewer')} (${artifactCount})` : t('Artifact Viewer')}>
+          <Button
+            variant="plain"
+            className="om-sa-viewer-toggle"
+            aria-label={t('Artifact Viewer')}
+            aria-pressed={viewerOpen}
+            onClick={onToggleViewer}
+          >
+            <RiLayoutColumnLine size={16} />
+          </Button>
+        </Tooltip>
+      )}
+      {stream}
+    </>
+  );
+
+  function renderComposer(switchMode?: (type: CreationType) => void) {
+    return createPortal(<div className="om-sa-composer-wrap" data-home-composer={isHomeComposer || Boolean(detailItem) || undefined}>
         {hasPendingApproval && (
           <div className="om-sa-approval-dock" role="region" aria-label={t('Approval needed')}>
             <Suspense fallback={null}>
@@ -4263,7 +4372,23 @@ export function ConversationStream({
 
         {!integratedComposer && modeTopBar}
 
+        <input
+          ref={uploadInputRef}
+          type="file"
+          multiple
+          hidden
+          onChange={event => void runUploads({ files: event.target.files })}
+        />
+        <input
+          ref={folderInputRef}
+          type="file"
+          multiple
+          hidden
+          onChange={event => void runUploads({ files: event.target.files })}
+        />
+
         <ComposerSurface
+          home={!chat && starterStudio === 'default'}
           motion={showMotionMedia}
           ref={composerShellRef}
           className="om-sa-composer"
@@ -4525,6 +4650,7 @@ export function ConversationStream({
                 source={mentionMenuSource}
                 assetsOnly={Boolean(detailItem)}
                 toolbarAction={isHomeComposer ? 'skills' : designIntegratedComposer ? 'brand-kit' : undefined}
+                hasUploadTile={showUploadTile}
                 anchorRef={anchorsToAttachmentButton(mentionMenuSource) ? attachmentTriggerRef : composerShellRef}
                 query={mentionQuery}
                 category={mentionCategory}
@@ -4683,12 +4809,13 @@ export function ConversationStream({
               )}
             </div>
           )}
-          <div className="om-sa-prompt-layout" data-motion-media={showMotionMedia || undefined}>
-            {showMotionMedia && (
+          <div className="om-sa-prompt-layout" data-motion-media={showUploadTile || undefined}>
+            {showUploadTile && (
               <Suspense fallback={null}>
                 <LazyMotionMediaPicker
-                  tracking={motionTracking}
-                  scene={activeScene}
+                  tracking={showMotionMedia ? motionTracking : undefined}
+                  scene={showMotionMedia ? activeScene : undefined}
+                  accept={isHomeComposer ? '' : undefined}
                   items={motionMedia}
                   attachments={attachments}
                   localFiles={localMotionFiles}
@@ -4712,7 +4839,7 @@ export function ConversationStream({
               </span>}
               {starterTemplateLabel && templateChip}
               <DeferredPromptEditor
-                ref={composerRef}
+                ref={attachComposerRef}
                 eager={!isHomeComposer || attachments.length > 0 || dragging}
                 ariaLabel={t('Message Super Agent')}
                 inlinePlaceholder={inlineSkill ? t(skillHint(inlineSkill.id)) : undefined}
@@ -4742,6 +4869,7 @@ export function ConversationStream({
                     const followUp = resolveChatFollowUpPlaceholder({ activeMode: Boolean(activeMode), artifacts: chat.artifacts, chatTitle: chat.title, rotatingPlaceholder: rotatingFollowUpPlaceholder, t });
                     if (followUp) return followUp;
                   }
+                  if (mediaThread) return t('Message Super Agent');
                   return isHomeComposer ? '' : getModeComposerPlaceholder(activeMode, modeOptions, t);
                 })()}
                 example={!detailItem && examplePrompt ? {
@@ -4814,21 +4942,6 @@ export function ConversationStream({
             </div>
           </div>
 
-          <input
-            ref={uploadInputRef}
-            type="file"
-            multiple
-            hidden
-            onChange={event => void runUploads({ files: event.target.files })}
-          />
-          <input
-            ref={folderInputRef}
-            type="file"
-            multiple
-            hidden
-            onChange={event => void runUploads({ files: event.target.files })}
-          />
-
           <div className="om-sa-composer-bar">
             <div className="om-sa-composer-tools">
               {!showMotionMedia && (
@@ -4858,6 +4971,7 @@ export function ConversationStream({
                   {uploading ? <RiLoader4Line size={18} /> : <RiAddLine size={18} />}
                 </Button>
               )}
+              {isHomeComposer && !detailItem && <CreationTypeMenu value={switchMode ? 'agent' : creationType} onChange={switchMode ?? changeCreationType} />}
 
               {isHomeComposer && !detailItem && (
                 <HomeSkillButton
@@ -4992,26 +5106,6 @@ export function ConversationStream({
             {integratedComposer && randomInspiration}
           </div>
         )}
-      </div>, composerHost)}
-    </section>
-  );
-
-  return (
-    <>
-      {!hideGameLandingHeader && (routedChatId || !(hasCreationLanding && isHomeComposer)) && (
-        <Tooltip label={viewerOpen ? t('Close viewer') : artifactCount > 0 ? `${t('Artifact Viewer')} (${artifactCount})` : t('Artifact Viewer')}>
-          <Button
-            variant="plain"
-            className="om-sa-viewer-toggle"
-            aria-label={t('Artifact Viewer')}
-            aria-pressed={viewerOpen}
-            onClick={onToggleViewer}
-          >
-            <RiLayoutColumnLine size={16} />
-          </Button>
-        </Tooltip>
-      )}
-      {stream}
-    </>
-  );
+      </div>, composerHost);
+  }
 }

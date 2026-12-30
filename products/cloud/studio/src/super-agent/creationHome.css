@@ -12,7 +12,7 @@
 .om-sa-home > .om-sa-prompt-starters {
   margin-top: var(--motion-space-16);
 }
-[data-home-composer] .om-sa-composer-icon-btn[data-mention-trigger='plus']:not([data-active]) {
+.om-creation-skill-dialog .om-sa-composer-icon-btn[data-mention-trigger='plus']:not([data-active]) {
   background-color: light-dark(var(--motion-inset), var(--motion-creation-home-secondary-surface));
 }
 /* Reset the shared hover fill as soon as the preview closes, even under a stationary pointer. */
@@ -75,11 +75,34 @@
     white-space: normal;
   }
 }
-/* Use the Game Studio options row and gap as extra writing space on both landing pages. */
+/* Keep the same writing space across modes, including audio without an upload tile. */
+:root[data-motion-ui][data-motion-studio] .om-home-media .om-dock-prompt-input,
 [data-home-composer] .om-sa-composer-editor,
 .om-sa-composer[data-design-integrated] .om-sa-composer-editor {
   min-height: calc(44px + var(--motion-control) + var(--motion-space-10));
 }
+
+/* Reserve two toolbar rows on narrow screens instead of wrapping by model name. */
+@container creation-home (max-width: 640px) {
+  .om-sa-home .om-sa-composer-bar,
+  .om-home-media .om-dock-bottom-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: var(--motion-space-4) var(--motion-space-6);
+  }
+  .om-home-media .om-dock-bottom-bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    justify-items: start;
+  }
+  .om-home-media .om-dock-controls-row { display: contents; }
+  .om-home-media .om-creation-model.om-dock-model-slot {
+    display: flex;
+    grid-column: 2 / -1;
+  }
+  .om-home-media .om-dock-actions { grid-area: 2 / 3; }
+}
+
 @media (forced-colors: none) {
   [data-home-composer] .om-sa-composer,
   .om-sa-composer[data-design-integrated] {
