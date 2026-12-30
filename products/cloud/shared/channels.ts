@@ -144,6 +144,8 @@ const CHANNEL_ROUTING_MODES = [
 export type ChannelRoutingMode = typeof CHANNEL_ROUTING_MODES[number];
 
 export type ChannelConfig = {
+  /** Missing on legacy rows. Null explicitly means no verified owner. */
+  ownerSenderId?: string | null;
   domain?: 'feishu' | 'lark';
   sandbox?: boolean;
   wechatMode?: 'ilink' | 'wecom';
@@ -473,6 +475,7 @@ export function normalizeChannelConfig(
     config.autoClaimOwner = raw.autoClaimOwner;
   }
   if (platform === 'feishu') {
+    if (raw?.ownerSenderId !== undefined) config.ownerSenderId = raw.ownerSenderId;
     config.domain = raw?.domain === 'lark' ? 'lark' : 'feishu';
   }
   if (typeof raw?.defaultModel === 'string' && raw.defaultModel.trim()) {

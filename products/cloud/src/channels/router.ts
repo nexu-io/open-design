@@ -1,3 +1,4 @@
+import { isBoundChannelOwner } from './types.ts';
 import { randomUUID } from 'node:crypto';
 import type { ChannelSimulateResult } from '../../shared/channels.ts';
 import { DEFAULT_PERSONAL_AGENT_NAME } from '../../shared/personal-agent.ts';
@@ -111,6 +112,22 @@ function toSimulateReply(outbound: OutboundChannelMessage) {
   };
 }
 
+export async function interceptOwnerCode(store: ChannelRouterDeps['store'], channel: DecryptedChannel, event: InboundChannelEvent) {
+  if (channel.platform !== 'feishu' || event.interactionAction) return null;
+  const parsed = parseSlashCommand(event.text);
+  const candidate = parseUnpairedDmClaimCommand(event.text);
+  const code = parsed && ['claim', 'join'].includes(parsed.command)
+    ? parsed.args.trim().toUpperCase()
+    : candidate?.kind === 'bare_code' ? candidate.code : candidate?.parsed.args;
+  if (!code || (channel.config.ownerSenderId !== undefined && !code.startsWith('ODI-'))) return null;
+  const record = await store.findPairingByCode(channel.id, code);
+  if (record?.kind !== 'pairing_request' || record.role !== 'owner' || record.externalSenderId) return null;
+  if (event.chatType === 'group' && record.status === 'pending') {
+    await store.updatePairingStatus(channel.id, record.id, 'expired');
+  }
+  return code;
+}
+
 export function createChannelRouter(deps: ChannelRouterDeps) {
   const { store, coordinator, runner, logger } = deps;
   const fetchImpl = deps.fetchImpl ?? fetch;
@@ -154,6 +171,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
   }
 
   async function handleConcurrencyLimited(channel: DecryptedChannel, event: InboundChannelEvent): Promise<void> {
+    if (await interceptOwnerCode(store, channel, event)) return;
     const outbound = buildChannelErrorOutbound({
       platform: channel.platform,
       chatId: event.chatId,
@@ -256,6 +274,18 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       return { handled: false, ignoredReason: 'bot_echo', replies: [] };
     }
 
+    if (!dryRun && channel.platform === 'feishu' && event.chatType === 'dm'
+      && /^(?:\/?(?:claim|join)\s+)?ODI-/i.test(event.text.trim())) {
+      let allowed = false;
+      for (let i = 0; i < 6 && !allowed; i++) {
+        allowed = await coordinator.claimEventDedup(channel.id, `owner-attempt:${event.senderId}:${i}`, 60);
+      }
+      if (!allowed) return { handled: false, ignoredReason: 'rate_limited', replies: [] };
+    }
+    const ownerCode = !dryRun && await interceptOwnerCode(store, channel, event);
+    if (ownerCode && event.chatType === 'group') {
+      return { handled: false, ignoredReason: 'pairing_expired', replies: [] };
+    }
     if (!dryRun && event.eventId) {
       const claimed = await coordinator.claimEventDedup(channel.id, event.eventId, 300);
       if (!claimed) {
@@ -271,7 +301,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       return handlePairingApprovalInteraction({ deps, fetchImpl, channel, event, dryRun, adapter });
     }
 
-    const parsed = parseSlashCommand(event.text);
+    const parsed = ownerCode ? { command: 'claim', args: ownerCode } : parseSlashCommand(event.text);
     const isAllowedSender = channel.config.accessPolicy === 'open'
       || channel.config.allowedSenders.includes(event.senderId);
 
@@ -281,7 +311,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
 
     // Handle bare `/claim` gracefully instead of replying with `/join` usage.
     if (parsed?.command === 'claim' && !parsed.args.trim()) {
-      if (dryRun || isAllowedSender) {
+      if (dryRun || (channel.platform === 'feishu' ? isBoundChannelOwner(channel.config, event.senderId) : isAllowedSender)) {
         const copy = channelMessages(isChinesePrompt(event.text));
         const replies = await emitChannelReplies(deps, fetchImpl, channel, event, [{
           chatId: event.chatId,
@@ -292,7 +322,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
         }], dryRun, adapter);
         return { handled: true, command: 'claim', replies };
       }
-      if (channel.config.accessPolicy === 'allowlist') {
+      if (channel.platform === 'feishu' || channel.config.accessPolicy === 'allowlist') {
         const copy = channelMessages(isChinesePrompt(event.text));
         const replies = await emitChannelReplies(deps, fetchImpl, channel, event, [{
           chatId: event.chatId,
@@ -425,6 +455,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       && event.chatType === 'dm'
       && cmd !== 'invite'
       && !isCollaborator
+      && (dryRun || channel.platform !== 'feishu' || isBoundChannelOwner(channel.config, event.senderId))
       && (dryRun || channel.config.accessPolicy !== 'open');
 
     if (deps.authorizeActor) {

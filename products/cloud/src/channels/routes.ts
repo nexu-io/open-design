@@ -101,9 +101,17 @@ export function createChannelRoutes(deps: ChannelRoutesDeps): Hono<AuthEnv> {
     await next();
   });
 
+  function canSeeCodes(c: Context<AuthEnv>) {
+    const auth = getAuthContext(c);
+    return hasScope(auth, 'projects:write') && hasMinRole(auth, 'editor')
+      && (auth.effectiveWriteAccess === undefined || auth.effectiveWriteAccess === 'writable');
+  }
+
   authed.get('/', async (c) => {
     const owner = requireChannelRead(c);
-    return c.json(await deps.service!.list(owner));
+    const result = await deps.service!.list(owner);
+    if (!canSeeCodes(c)) for (const channel of result.channels) delete channel.ownerClaimCode;
+    return c.json(result);
   });
 
   authed.post('/', async (c) => {
@@ -134,7 +142,9 @@ export function createChannelRoutes(deps: ChannelRoutesDeps): Hono<AuthEnv> {
 
   authed.get('/:id', async (c) => {
     const owner = requireChannelRead(c);
-    return c.json(await deps.service!.get(owner, assertUuidParam(c.req.param('id'))));
+    const result = await deps.service!.get(owner, assertUuidParam(c.req.param('id')));
+    if (!canSeeCodes(c)) delete result.channel.ownerClaimCode;
+    return c.json(result);
   });
 
   authed.patch('/:id', async (c) => {
@@ -151,6 +161,11 @@ export function createChannelRoutes(deps: ChannelRoutesDeps): Hono<AuthEnv> {
   authed.post('/:id/test', async (c) => {
     const owner = requireChannelWrite(c);
     return c.json(await deps.service!.testSaved(owner, assertUuidParam(c.req.param('id'))));
+  });
+
+  authed.post('/:id/owner-claim', async (c) => {
+    const owner = requireChannelWrite(c);
+    return c.json(await deps.service!.issueOwnerClaim(owner, assertUuidParam(c.req.param('id'))));
   });
 
   authed.post('/:id/reconnect', async (c) => {
@@ -176,7 +191,9 @@ export function createChannelRoutes(deps: ChannelRoutesDeps): Hono<AuthEnv> {
 
   authed.get('/:id/pairings', async (c) => {
     const owner = requireChannelRead(c);
-    return c.json(await deps.service!.listPairings(owner, assertUuidParam(c.req.param('id'))));
+    const result = await deps.service!.listPairings(owner, assertUuidParam(c.req.param('id')));
+    if (!canSeeCodes(c)) result.pairings = result.pairings.filter(pairing => Boolean(pairing.externalSenderId));
+    return c.json(result);
   });
 
   authed.post('/:id/pairings/invite', async (c) => {

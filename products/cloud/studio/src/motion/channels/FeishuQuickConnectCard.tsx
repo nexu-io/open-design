@@ -47,6 +47,7 @@ export type FeishuQuickConnectCardProps = {
   authRequired?: boolean;
   onSignIn?: () => void;
   onAuthRequired?: () => void;
+  onPendingChange?: (pending: boolean) => void;
   onConnected: (channel: ChannelSummary, autoBoundOwner: boolean) => void;
   trackingContext?: ChannelTrackingContext;
 };
@@ -70,6 +71,7 @@ const MAX_TRANSIENT_POLL_ERRORS = 3;
 
 export function FeishuQuickConnectCard({
   domain,
+  onPendingChange,
   onDomainChange,
   accessPolicy,
   groupRequireMention,
@@ -82,6 +84,8 @@ export function FeishuQuickConnectCard({
 }: FeishuQuickConnectCardProps) {
   const { t } = useI18n();
   const [phase, setPhase] = useState<QuickConnectPhase>('idle');
+  const locked = phase === 'starting' || phase === 'pending';
+  useEffect(() => { onPendingChange?.(locked); }, [locked, onPendingChange]);
   const [session, setSession] = useState<FeishuRegistrationBeginResult | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [errorMeta, setErrorMeta] = useState<ChannelErrorMeta | null>(null);
@@ -373,6 +377,7 @@ export function FeishuQuickConnectCard({
             type="button"
             className="om-nav-item"
             aria-pressed={!isLark}
+            disabled={locked}
             onClick={() => handleSelectDomain('feishu')}
           >
             {t('Feishu (China)')}
@@ -382,6 +387,7 @@ export function FeishuQuickConnectCard({
             type="button"
             className="om-nav-item"
             aria-pressed={isLark}
+            disabled={locked}
             onClick={() => handleSelectDomain('lark')}
           >
             {t('Lark (International)')}

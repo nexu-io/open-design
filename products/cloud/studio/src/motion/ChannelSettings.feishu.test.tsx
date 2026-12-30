@@ -113,6 +113,8 @@ describe('Feishu registration and onboarding', () => {
       await flushMicrotasks();
       const qrImg = container.querySelector<HTMLImageElement>('.om-channel-qr-img');
       expect(qrImg).not.toBeNull();
+      expect(container.querySelector<HTMLButtonElement>('.om-channel-disclosure-toggle')?.disabled).toBe(true);
+      expect(container.querySelector<HTMLButtonElement>('.om-channel-region-segmented button')?.disabled).toBe(true);
       expect(qrImg!.getAttribute('src')).toMatch(/^data:image\//);
       const openLink = container.querySelector<HTMLAnchorElement>('.om-channel-quick-qr-buttons a');
       expect(openLink?.getAttribute('href')).toBe(`${FEISHU_OPEN_ORIGIN}/page/launcher?user_code=FAST-9999`);
@@ -134,6 +136,8 @@ describe('Feishu registration and onboarding', () => {
       if (!autoBoundOwner) {
         expect(guide).toBeNull();
         expect(container.textContent).toContain('BIND123');
+        expect(container.textContent).toContain('Link your Feishu account as owner');
+        expect(container.textContent).toContain('Do not share it.');
         return;
       }
       const link = guide?.querySelector('a');

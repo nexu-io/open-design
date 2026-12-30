@@ -222,10 +222,10 @@ export function parseFeishuEventPayload(
       ...(threadId ? { threadId } : {}),
       messageId: context?.open_message_id,
       senderId: String(operator?.open_id ?? 'unknown'),
-      chatType: 'dm',
+      chatType: val.group === true ? 'group' : 'dm',
       isMentioned: true,
       text: kind === 'approve' ? '/approve' : kind === 'reject' ? '/reject' : kind === 'deploy' ? '/deploy' : '',
-      ...(callbackLocale ? { contextMeta: { locale: callbackLocale } } : {}),
+      contextMeta: { ...(callbackLocale ? { locale: callbackLocale } : {}), ...(val.group === true ? { feishuGroup: true } : {}) },
       ...(kind
         ? {
             interactionAction: {
@@ -291,6 +291,7 @@ export function parseFeishuEventPayload(
     ? CHANNEL_STATIC_COPY.feishuImageUnsupported
     : CHANNEL_STATIC_COPY.feishuFileUnsupported;
   const contextMeta: Record<string, unknown> = {
+    ...(chatType === 'group' ? { feishuGroup: true } : {}),
     ...(isNonTextAttachment
       ? { nonTextAttachment: true, ...(!text ? { syntheticAttachmentPlaceholder: true } : {}) }
       : {}),

@@ -1039,7 +1039,7 @@ test('gateway manager cancels in-flight channel starts on stop or reload without
   }
 });
 
-test('first DM pairing_request assigns owner role and routes approved owner to Odi while later senders stay collaborators', async () => {
+test('Feishu pairing approval grants only collaborator access, even to the first sender', async () => {
   const owner = { workspaceId: 'ws-test-1', ownerId: 'owner-1' };
   const channel = makeTestChannel({
     config: normalizeChannelConfig('feishu', {
@@ -1097,7 +1097,7 @@ test('first DM pairing_request assigns owner role and routes approved owner to O
     publicOrigin: 'https://cloud.example.test',
   });
 
-  // 1. Fresh channel: first DM creates pending pairing_request with role='owner' (never auto-approved)
+  // 1. Fresh channel: first DM creates a pending collaborator request (never auto-approved)
   const firstDm = await router.handleInbound(channel, {
     channelId: channel.id,
     platform: 'feishu',
@@ -1118,15 +1118,15 @@ test('first DM pairing_request assigns owner role and routes approved owner to O
   assert.equal(pairingsAfterFirst.length, 1);
   assert.equal(pairingsAfterFirst[0]!.kind, 'pairing_request');
   assert.equal(pairingsAfterFirst[0]!.status, 'pending');
-  assert.equal(pairingsAfterFirst[0]!.role, 'owner');
+  assert.equal(pairingsAfterFirst[0]!.role, 'collaborator');
 
-  // 2. Owner explicitly approves pairing -> added to allowedSenders ONLY (not collaboratorSenders)
+  // 2. Owner explicitly approves pairing -> grants usage only
   const ownerDecision = await service.decidePairing(owner, channel.id, pairingsAfterFirst[0]!.id, true);
   assert.equal(ownerDecision.pairing.status, 'approved');
   assert.deepEqual(ownerDecision.channel.config.allowedSenders, ['ou_owner']);
-  assert.deepEqual(ownerDecision.channel.config.collaboratorSenders ?? [], []);
+  assert.deepEqual(ownerDecision.channel.config.collaboratorSenders, ['ou_owner']);
 
-  // 3. Subsequent DM from approved owner routes to Odi (personalAgent), NOT direct Super Agent
+  // 3. The first approved sender cannot use the private agent
   const afterApproveChannel = (await store.getByIdPublic(channel.id))!;
   const ownerDm = await router.handleInbound(afterApproveChannel, {
     channelId: channel.id,
@@ -1140,8 +1140,8 @@ test('first DM pairing_request assigns owner role and routes approved owner to O
     text: 'status please',
   }, { dryRun: false });
   assert.equal(ownerDm.handled, true);
-  assert.deepEqual(personalAgentTurns, ['status please']);
-  assert.deepEqual(directTurns, []);
+  assert.deepEqual(personalAgentTurns, []);
+  assert.deepEqual(directTurns, ['status please']);
 
   // 4. Second sender's pairing_request gets role='collaborator' and does NOT reach Owner's Odi
   const collabFirstDm = await router.handleInbound(afterApproveChannel, {
@@ -1165,7 +1165,7 @@ test('first DM pairing_request assigns owner role and routes approved owner to O
 
   const collabDecision = await service.decidePairing(owner, channel.id, collabPairing.id, true);
   assert.deepEqual(collabDecision.channel.config.allowedSenders, ['ou_owner', 'ou_collab']);
-  assert.deepEqual(collabDecision.channel.config.collaboratorSenders, ['ou_collab']);
+  assert.deepEqual(collabDecision.channel.config.collaboratorSenders, ['ou_owner', 'ou_collab']);
 
   const withCollabChannel = (await store.getByIdPublic(channel.id))!;
   const collabDm = await router.handleInbound(withCollabChannel, {
@@ -1180,10 +1180,10 @@ test('first DM pairing_request assigns owner role and routes approved owner to O
     text: 'direct task from collaborator',
   }, { dryRun: false });
   assert.equal(collabDm.handled, true);
-  assert.deepEqual(personalAgentTurns, ['status please'], 'Collaborator must never reach owner Odi');
-  assert.deepEqual(directTurns, ['direct task from collaborator']);
+  assert.deepEqual(personalAgentTurns, [], 'Collaborator must never reach owner Odi');
+  assert.deepEqual(directTurns, ['status please', 'direct task from collaborator']);
 
-  // 5. Legacy pairing_request (role='collaborator') on a channel with no owner still promotes to owner and strips stale collaborator entry; collaborator_invite stays strictly collaborator
+  // 5. Approving a collaborator must never silently assign ownership to the first participant.
   const legacyChannel = makeTestChannel({
     id: 'ch-legacy-1',
     config: normalizeChannelConfig('feishu', {
@@ -1212,7 +1212,7 @@ test('first DM pairing_request assigns owner role and routes approved owner to O
   });
   const legacyDecision = await service.decidePairing(owner, storedLegacy.id, legacyReq.id, true);
   assert.deepEqual(legacyDecision.channel.config.allowedSenders, ['ou_legacy_owner']);
-  assert.deepEqual(legacyDecision.channel.config.collaboratorSenders, []);
+  assert.deepEqual(legacyDecision.channel.config.collaboratorSenders, ['ou_legacy_owner']);
 
   // Even on a fresh channel with no owner, collaborator_invite remains strictly collaborator
   const inviteChannel = await store.create({

@@ -552,6 +552,19 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
       if (mountedRef.current) setSaving(false);
     }
   };
+  const handleOwnerClaim = async (channel: ChannelSummary) => {
+    if (!window.confirm(t('Disconnect the current owner and issue a new private code?'))) return;
+    setBusyChannelId(channel.id);
+    try {
+      await gatewayRequest(`channels/${encodeURIComponent(channel.id)}/owner-claim`, 'POST', {});
+      await loadChannels({ silent: true });
+    } catch (err) {
+      toast.showToast(err instanceof Error ? err.message : t('Could not update channel.'), 'error');
+    } finally {
+      if (mountedRef.current) setBusyChannelId(null);
+    }
+  };
+
   const handleToggleEnabled = async (channel: ChannelSummary, enabled: boolean) => {
     setBusyChannelId(channel.id);
     try {
@@ -889,6 +902,7 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
       decidingPairingId={decidingPairingId}
       creatingInvite={creatingInvite}
       lastInviteCode={lastInviteCode}
+      onOwnerClaim={handleOwnerClaim}
       onToggleEnabled={handleToggleEnabled}
       onTestSaved={handleTestSaved}
       onTogglePairings={handleTogglePairings}

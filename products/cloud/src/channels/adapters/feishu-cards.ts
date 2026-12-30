@@ -378,6 +378,7 @@ export function buildFeishuCardPayload(
                   targetId: act.id,
                   ...(act.sessionId ? { sessionId: act.sessionId } : {}),
                   chatId: message.chatId,
+                  ...(message.contextMeta?.feishuGroup ? { group: true } : {}),
                   ...(message.threadId ? { threadId: message.threadId } : {}),
                   locale: copy.localeCode,
                 },

@@ -1,6 +1,6 @@
 import { getChannelAdapter } from './adapters/index.ts';
 import { logChannelStructured } from './observability.ts';
-import type { ChannelRouter } from './router.ts';
+import { interceptOwnerCode, type ChannelRouter } from './router.ts';
 import type {
   ChannelRateLimitDimension,
   ChannelRateLimiter,
@@ -306,6 +306,8 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
               || event.contextMeta?.botMessage === true
               || (fresh.botIdentity?.botId && event.senderId === fresh.botIdentity.botId)
             ) return;
+            // Invalidate leaked owner codes even when the chat has no concurrency slots.
+            if (event.chatType === 'group' && await interceptOwnerCode(store, fresh, event)) return;
             const command = event.text.trim().toLowerCase().split(/\s+/, 1)[0];
             const isControlCommand = new Set(['/new', '/compact', '/reset', '/help', '/status']).has(command);
             if (!isControlCommand && !(await allowInbound({ ...event, workspaceId: fresh.workspaceId }))) {

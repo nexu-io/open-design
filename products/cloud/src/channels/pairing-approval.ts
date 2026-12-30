@@ -276,7 +276,7 @@ export async function handlePairingRequiredPolicy(params: {
       code: generatePairingCode(8),
       externalSenderId: event.senderId,
       externalSenderName: event.senderName ?? null,
-      role: hasExistingOwner ? 'collaborator' : 'owner',
+      role: channel.platform === 'feishu' || hasExistingOwner ? 'collaborator' : 'owner',
       expiresAt: new Date(Date.now() + PAIRING_TTL_MS).toISOString(),
     });
     if (!dryRun) {
@@ -601,6 +601,7 @@ export async function handlePairingApprovalInteraction(params: {
       ? currentCollaborators.filter((senderId) => senderId !== pairing.externalSenderId)
       : [...new Set([...currentCollaborators, pairing.externalSenderId])];
     await deps.store.update(owner, latestChannel.id, {
+      expectedConfig: refreshed.config,
       config: {
         ...refreshed.config,
         allowedSenders: nextAllowed,
