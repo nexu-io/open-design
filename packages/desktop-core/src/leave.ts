@@ -18,5 +18,7 @@ export function draftAnswer(status: DraftStatus | null, switching: boolean): Dra
 // stopped being saved, invalidates the answer the user or shell acted on.
 export function unchangedDraft(before: DraftStatus | null, current: DraftStatus | null): boolean {
   if (!before || before.state === "unknown") return true;
-  return current?.revision === before.revision && (before.state !== "saved" || current.state === "saved");
+  if (current?.revision !== before.revision) return false;
+  // A copy that is now only on this device may not survive an account switch.
+  return before.state !== "saved" || (current.state === "saved" && (!!before.localOnly || !current.localOnly));
 }

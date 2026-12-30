@@ -19,6 +19,8 @@ it("rejects an answer after an edit, a lost save or a lost page", () => {
   assert.ok(!unchangedDraft(at("saved"), at("saved", 2)));
   assert.ok(!unchangedDraft(at("saved"), at("saving")));
   assert.ok(!unchangedDraft(at("saved"), null));
+  assert.ok(!unchangedDraft(at("saved"), at("saved", 1, true)));
+  assert.ok(unchangedDraft(at("saved", 1, true), at("saved")));
   // Consent to discard survives a save that finishes, not a new edit.
   assert.ok(unchangedDraft(at("unsaved"), at("saved")));
   assert.ok(!unchangedDraft(at("unsaved"), at("unsaved", 2)));

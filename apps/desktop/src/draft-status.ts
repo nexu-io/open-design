@@ -32,5 +32,6 @@ export async function settleDrafts(view: WebContents, budgetMs: number, switchin
   const status = await readDrafts(view);
   if (draftAnswer(status, switching) !== "unsaved") return status;
   await flushDrafts(view, budgetMs);
-  return readDrafts(view);
+  // The page scan cannot see an attachment. Losing the answer keeps the known risk.
+  return await readDrafts(view) ?? status;
 }

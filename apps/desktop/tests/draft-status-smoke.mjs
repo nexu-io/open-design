@@ -8,7 +8,7 @@ import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import { bootstrapDesktopShell } from "../dist/main.js";
 import { initializeCloud } from "../dist/cloud.js";
-import { cancelLeave, confirmLeave, guardClose, lockForLeave, unlockEditor } from "../dist/close.js";
+import { cancelLeave, confirmLeave, guardClose, lockForLeave, navigateEditor, unlockEditor } from "../dist/close.js";
 import { flushDrafts } from "../dist/draft-status.js";
 
 const studio = "http://127.0.0.1:5173/";
@@ -99,17 +99,25 @@ app.whenReady().then(async () => {
   assert.ok(performance.now() - started < 5000);
   await answer({ state: "saving" }, "async () => ({ state: 'saved', revision: 0 })");
   await expected("cancel", 2);
+  prompts = 0;
+  for (const mode of ["probe", "update"]) {
+    await answer({ state: "unsaved" }, "async () => { window.state = null; }");
+    await expected("cancel", 1, mode);
+  }
   console.log("PASS a pending save is flushed first, a stalled or unconfirmed one asks in time");
 
   // A local copy survives a restart, not a different account.
   await open();
   await answer({ state: "saved", localOnly: true });
   await expected("allow", 0);
+  assert.ok(await navigateEditor(win, () => true, () => view.reload(), { reason: "signIn" }));
+  assert.equal(prompts, 0);
+  await answer({ state: "saved", localOnly: true });
   assert.equal(await lockForLeave(win), undefined);
   assert.equal(prompts, 1);
   cancelLeave(win);
   unlockEditor(win);
-  console.log("PASS a local copy counts for closing, not for signing in");
+  console.log("PASS a local copy counts for closing, not for switching accounts");
 
   // The answer goes stale between the first read and the locked window.
   await open();

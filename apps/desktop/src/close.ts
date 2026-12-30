@@ -523,7 +523,7 @@ export async function navigateEditor(
   try {
     snapshot = approved?.snapshot ?? editorSnapshot(win);
     if (snapshot.win !== win) return false;
-    const answer = approved?.decision ?? await probeLeave(win, now() + 5000, until, false, snapshot, false, reason === "signIn");
+    const answer = approved?.decision ?? await probeLeave(win, now() + 5000, until, false, snapshot);
     const decision = decide(win, answer, reason);
     if (decision === "cancel") return false;
     if (until.aborted || win.isDestroyed()) return false;
