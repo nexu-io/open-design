@@ -5,6 +5,8 @@ description: "Cross-border video localization workflow adapting spoken scripts f
 
 # 视频多语翻译与口型配音（Video Translation, Dubbing & Lip-Sync）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 待翻译配音的原视频文件（必填）

@@ -5,6 +5,8 @@ description: "Consistent character design sheet workflow locking facial structur
 
 # 角色定妆三视图与人设卡（Character Turnaround & Casting Sheet）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 角色文字设定（年龄/性别/气质/时代/服装细节）或 1 张人脸参考图（必填）

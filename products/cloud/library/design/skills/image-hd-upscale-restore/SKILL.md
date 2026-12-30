@@ -5,6 +5,8 @@ description: "Fidelity-preserving image upscaling and restoration guidance recov
 
 # 智能画质增强与老图高清修复（AI Image Upscale & HD Restoration）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 需要高清修复/放大的原图（必填）

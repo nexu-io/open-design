@@ -2196,19 +2196,26 @@ export function ConversationStream({
     setMentionQuery('');
   }
 
+  const warnAttachmentLimit = useCallback(() => {
+    const message = t('Limit of {max} files reached', { max: MAX_TURN_ATTACHMENTS });
+    if (onNotify) onNotify(message, 'error'); else onError(message);
+  }, [onError, onNotify, t]);
+
   const handleSelectMentionItem = useCallback(
     (item: SuperAgentResourceAttachment) => {
       if (detailItem && isSkillResource(item)) return;
+      const singleSkill = isHomeComposer && isSkillResource(item);
+      const retained = singleSkill ? attachmentsRef.current.filter(existing => !isSkillResource(existing)) : attachmentsRef.current;
+      const key = resourceKey(item);
+      const alreadyPicked = retained.some(existing => resourceKey(existing) === key);
+      if (isSkillResource(item) && !alreadyPicked && retained.length >= MAX_TURN_ATTACHMENTS) {
+        warnAttachmentLimit();
+        return;
+      }
       clearStarterForTemplate([item]);
       const replaceTrigger = mentionMenuSourceRef.current === 'at';
-      const singleSkill = isHomeComposer && isSkillResource(item);
       composerRef.current?.insertMention(item, { replaceTrigger, singleSkill });
-      const key = resourceKey(item);
-      if (singleSkill) {
-        updatePickedResources([...attachmentsRef.current.filter(existing => !isSkillResource(existing)), item]);
-      } else if (!attachmentsRef.current.some(existing => resourceKey(existing) === key)) {
-        updatePickedResources([...attachmentsRef.current, item]);
-      }
+      if (!alreadyPicked) updatePickedResources([...retained, item]);
       if (item.kind === 'motion-template') {
         if (activeModeId === 'motion') updateModeOptions({ motionEngine: 'motion' });
         else if (activeModeId === 'media') updateModeOptions({ mediaSubMode: 'motion' });
@@ -2217,7 +2224,7 @@ export function ConversationStream({
       setMentionQuery('');
       requestAnimationFrame(() => composerRef.current?.focus());
     },
-    [detailItem, isHomeComposer, clearStarterForTemplate, updatePickedResources, activeModeId, updateModeOptions],
+    [detailItem, isHomeComposer, clearStarterForTemplate, updatePickedResources, activeModeId, updateModeOptions, warnAttachmentLimit],
   );
 
   const homeSkills = useHomeSkills({
@@ -2604,6 +2611,11 @@ export function ConversationStream({
         mergedAttachments = [detailItem, ...mergedAttachments.filter(item => !isSkillResource(item))];
       }
       const resources = (activeModeId === 'design' || isHomeComposer) ? keepLatestDesignTemplate(mergedAttachments) : mergedAttachments;
+      // Pasted and restored mentions can bypass the picker's capacity check.
+      if (resources.length > MAX_TURN_ATTACHMENTS && resources.some(isSkillResource)) {
+        warnAttachmentLimit();
+        return;
+      }
       let cappedAttachments = resources.slice(0, MAX_TURN_ATTACHMENTS);
       const draftSnapshot = {
         scopeKey: scopeAtStart,

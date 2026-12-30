@@ -5,6 +5,8 @@ description: "Subject-consistent camera angle reshoot and studio relighting dire
 
 # 多角度视角重拍与智能重新打光（Multi-Angle Reshoot & Smart Relight）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 1 张清晰的商品图、人像图或影视剧照（必填）
@@ -52,7 +54,7 @@ description: "Subject-consistent camera angle reshoot and studio relighting dire
 
 # OpenMotion · Relight Reveal
 
-Build the video as a native OpenMotion HTML/CSS/JS composition through the installed OpenMotion production Skill: create or open the project, author the composition, save with revision protection and preview. This library Skill adds creative direction only; it registers no MCP Tool or production route. Treat palette, font and timing values below as starting points; a supplied Brandkit or the user's brand wins. For missing images, voice or music, first discover providers and model IDs with `OpenDesign Studio tools`, then generate with `OpenDesign Studio tools`; get the user's consent before any paid generation. Never invent quotes, numbers, specs or dates.
+Use this section only for a separately requested video reveal. Build the video as a native OpenMotion HTML/CSS/JS composition through the installed OpenMotion production Skill: create or open the project, author the composition, save with revision protection and preview. This library Skill adds creative direction only; it registers no MCP Tool or production route. Treat palette, font and timing values below as starting points; a supplied Brandkit or the user's brand wins. For missing images, voice or music, first discover providers and model IDs with `OpenDesign Studio tools`, then generate with `OpenDesign Studio tools`; get the user's consent before any paid generation. Never invent quotes, numbers, specs or dates.
 
 **Status:** recipe / draft. No executable template or rendered comparison yet.
 

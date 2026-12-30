@@ -5,6 +5,8 @@ description: "Comprehensive brand identity and packaging visual system unifying 
 
 # 品牌全案 VI 与包装设计系统（Brand VI & 3D Packaging Design System）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 品牌名、产品品类与包装载体（如：瓶装茶饮 / 护肤礼盒 / 挂耳咖啡袋 / 潮玩盲盒）

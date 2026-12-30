@@ -5,6 +5,8 @@ description: "Shot-by-shot viral reference video remix workflow extracting hook 
 
 # 爆款视频复刻（Viral Video Remix）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 参考视频文件或公开链接（必填，用于抽帧拆解镜头节奏、景别与剪辑节拍）

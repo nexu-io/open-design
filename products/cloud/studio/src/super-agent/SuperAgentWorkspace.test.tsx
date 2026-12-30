@@ -1557,7 +1557,7 @@ it('replaces a recommended skill through @ in the submitted Create turn', async 
   expect(JSON.stringify(turnBodies[0])).not.toContain('viral-video-remix');
 });
 
-it('preserves surrounding minus signs, punctuation, and emoji when replacing a skill via @ before -20 degrees and retrying', async () => {
+it.each(['-20 degrees! 🎉', '，保持🌡️', '🙂!', '  two spaces'])('preserves %s after @ skill replacement on send and retry', async suffix => {
   const { turnBodies } = setupDesignStudioMocks();
   const baseFetch = globalThis.fetch;
   let failOnce = true;
@@ -1579,21 +1579,21 @@ it('preserves surrounding minus signs, punctuation, and emoji when replacing a s
     expect(getComposerEditor(container).querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
   });
   const editor = getComposerEditor(container);
-  await typeInComposer(editor, 'Keep -20 degrees! 🎉');
+  await typeInComposer(editor, 'Keep ' + suffix);
 
-  // Move caret immediately before "-20 degrees! 🎉" and type "@Editorial"
+  // Insert the query immediately before the suffix to exercise the actual DOM selection.
   const textNode = [...editor.querySelectorAll('*')].flatMap(el => [...el.childNodes])
-    .find((n): n is Text => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').includes('-20 degrees! 🎉'))!;
-  const minusIndex = textNode.textContent!.indexOf('-20 degrees! 🎉');
+    .find((n): n is Text => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').includes(suffix))!;
+  const insertAt = textNode.textContent!.indexOf(suffix);
   const range = document.createRange();
-  range.setStart(textNode, minusIndex);
+  range.setStart(textNode, insertAt);
   range.collapse(true);
   const sel = window.getSelection()!;
   sel.removeAllRanges();
   sel.addRange(range);
   await act(async () => {
-    textNode.insertData(minusIndex, '@Editorial');
-    range.setStart(textNode, minusIndex + '@Editorial'.length);
+    textNode.insertData(insertAt, '@Editorial');
+    range.setStart(textNode, insertAt + '@Editorial'.length);
     range.collapse(true);
     sel.removeAllRanges();
     sel.addRange(range);
@@ -1607,19 +1607,20 @@ it('preserves surrounding minus signs, punctuation, and emoji when replacing a s
   await act(async () => option()!.click());
   await flush();
 
-  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
-  await flush();
-  expect(turnBodies).toHaveLength(1);
-  expect(turnBodies[0].text).toContain('-20 degrees! 🎉');
-  expect(turnBodies[0].attachments).toEqual([expect.objectContaining({ id: 'design-editorial' })]);
-
-  // Retry after failure preserves the exact same surrounding text and single replacement skill
-  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
-  await flush();
-  expect(turnBodies).toHaveLength(2);
-  expect(turnBodies[1].text).toContain('-20 degrees! 🎉');
-  expect(turnBodies[1].attachments).toEqual([expect.objectContaining({ id: 'design-editorial' })]);
-  expect(JSON.stringify(turnBodies[1])).not.toContain('viral-video-remix');
+  const tail = suffix.startsWith(' ') ? suffix : ' ' + suffix;
+  for (const attempt of [0, 1]) {
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
+    await flush();
+    expect(turnBodies).toHaveLength(attempt + 1);
+    expect(turnBodies[attempt].text).toBe('Keep @Editorial Layout Skill' + tail);
+    expect(turnBodies[attempt].attachments).toEqual([expect.objectContaining({ id: 'design-editorial' })]);
+    expect(turnBodies[attempt].segments).toEqual([
+      { type: 'text', text: 'Keep ' },
+      expect.objectContaining({ type: 'mention', label: 'Editorial Layout Skill' }),
+      { type: 'text', text: tail },
+    ]);
+    expect(JSON.stringify(turnBodies[attempt])).not.toContain('viral-video-remix');
+  }
 });
 
 it('opens the home Skill picker and inserts a selected skill into the Agent draft', async () => {

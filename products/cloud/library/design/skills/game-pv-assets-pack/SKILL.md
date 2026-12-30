@@ -5,6 +5,8 @@ description: "Cohesive game asset pack and promotional trailer workflow aligning
 
 # 游戏宣传 PV 与美术资产包生成（Game PV Trailer & Visual Asset Pack）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 游戏名称、核心玩法与美术风格（赛璐璐二次元 / 像素复古 / 低模 3D / 暗黑奇幻，必填）

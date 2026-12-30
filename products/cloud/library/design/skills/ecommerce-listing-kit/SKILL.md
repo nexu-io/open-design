@@ -5,6 +5,8 @@ description: "Product-faithful e-commerce visual suite turning 1-3 product photo
 
 # 电商详情页与套图（E-Commerce Listing & A+ Kit）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 商品原图 1–3 张（白底图或实拍图，必填，严格锚定商品结构、Logo 与材质）

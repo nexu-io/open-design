@@ -126,6 +126,7 @@ function createHarness(
   failFirstSend = false,
 ) {
   const sends: Array<{ text: string; meta?: Record<string, unknown> }> = [];
+  const onError = vi.fn();
   const onHasDraftChange = vi.fn();
   let setAttachmentsExternal: ((next: SuperAgentResourceAttachment[]) => void) | null = null;
   let setSeedExternal: ((seed: { id: number; text: string; preserveExistingText?: boolean } | null) => void) | null = null;
@@ -194,7 +195,7 @@ function createHarness(
           onCopyText={vi.fn()}
           onOpenAgentSettings={vi.fn()}
           onOpenMcp={vi.fn()}
-          onError={vi.fn()}
+          onError={onError}
         />
         </CreationSkillsContext.Provider>
       </I18nProvider>
@@ -208,6 +209,7 @@ function createHarness(
 
   return {
     sends,
+    onError,
     onHasDraftChange,
     getAttachments: () => latestAttachments,
     rerender: renderNow,
@@ -1087,6 +1089,60 @@ it.each(['cleared', 'sent', 'account change'])('retains a failed preview until i
   await flush();
   expect(harness.onHasDraftChange).toHaveBeenLastCalledWith(false);
   expect(harness.sends).toHaveLength(action === 'sent' ? 2 : 1);
+});
+
+it('blocks submission of a pasted skill that would exceed the attachment limit', async () => {
+  const files = Array.from({ length: 30 }, (_, i) => ({ ...USER_PHOTO, id: 'image-' + i }));
+  const harness = createHarness(files);
+  await flush();
+  await typeInComposer(editor(), 'Keep the brief');
+  const fragment = JSON.stringify({
+    mentions: [{ kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' }],
+    segments: [{ type: 'mention', kind: 'design-skill', attachmentKey: 'design-skill:frontend-design:', label: 'Frontend design' }],
+  });
+  await act(async () => {
+    editor().focus();
+    editor().dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+      clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+    }));
+  });
+  await flush();
+  await act(async () => sendBtn().click());
+  await flush();
+  expect(harness.onError).toHaveBeenCalledWith('Limit of 30 files reached');
+  expect(harness.sends).toHaveLength(0);
+  expect(editor().textContent).toContain('Keep the brief');
+  expect(harness.getAttachments()).toEqual(files);
+});
+
+it('can replace a skill when the remaining 29 slots are occupied', async () => {
+  const files = Array.from({ length: 29 }, (_, i) => ({ ...USER_PHOTO, id: 'image-' + i }));
+  const harness = createHarness(files);
+  await flush();
+  await typeInComposer(editor(), 'Keep the brief');
+  await pickHomeStarter('Viral video remix');
+  await pickHomeStarter('One-take VFX');
+  expect(harness.onError).not.toHaveBeenCalled();
+  await act(async () => sendBtn().click());
+  await flush();
+  expect(harness.sends[0].meta?.overrideAttachments).toEqual([
+    ...files, expect.objectContaining({ id: 'first-last-frame-vfx-transition' }),
+  ]);
+});
+
+it('warns before adding a skill to a full tray and keeps every file and the brief', async () => {
+  const files = Array.from({ length: 30 }, (_, i) => ({ ...USER_PHOTO, id: 'image-' + i }));
+  const harness = createHarness(files);
+  await flush();
+  await typeInComposer(editor(), 'Keep the brief');
+  await pickHomeStarter('Viral video remix');
+  expect(harness.onError).toHaveBeenCalledWith('Limit of 30 files reached');
+  expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+  expect(harness.getAttachments()).toEqual(files);
+  await act(async () => sendBtn().click());
+  await flush();
+  expect(harness.sends[0].text).toBe('Keep the brief');
+  expect(harness.sends[0].meta?.overrideAttachments).toEqual(files);
 });
 
 it.each(['single', 'multiple'])('replaces the selected workflow with a pasted skill and keeps the brief and photo: %s', async scenario => {

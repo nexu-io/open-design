@@ -5,6 +5,8 @@ description: "Reverse-engineering workflow dissecting reference videos or images
 
 # 视频/图片爆款反推拆解（Video & Image Reverse Prompt Lab）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 任意喜欢的参考图片或参考视频（必填）
@@ -62,8 +64,8 @@ Turn a plain scene idea, emotional beat, or draft prompt into precise, model-exe
 
 ## 1. Execution & Cost Boundary
 
-- **Boundary**: `plan-only` (**zero generation spend**).
-- Never run `opendesign_studio_action(studio="tv", action="stage_produce")` (quote with `dryRun: true` first) or `opendesign_capability_run`.
+- **Planning**. For advice, shot design or prompt editing, deliver text only and stop before generation.
+- **Production**. A prompt rewrite alone does not authorize generating a sample or remix. Use `opendesign_capability_run` or `stage_produce` only for explicitly requested outputs after the applicable approval. Use `dryRun: true` to quote `stage_produce` first.
 - Only read existing canvas context (`opendesign_project_read`, `opendesign_project_read` / `opendesign_asset_read`, `opendesign_discover` (target="models")) when the user references an active node or asks to inspect current prompts.
 
 ## 2. Mode Triage (Answer First)

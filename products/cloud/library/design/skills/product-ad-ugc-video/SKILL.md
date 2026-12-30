@@ -5,6 +5,8 @@ description: "Performance-oriented product ad and UGC short-video direction turn
 
 # 爆款带货短视频 / UGC 广告（Product Ad & UGC Video）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 商品图片 / 商品链接 / 核心卖点简介（至少提供一项）
@@ -77,7 +79,7 @@ Produce punchy `9:16` 15-second product/UGC performance ads combining real produ
 
 - **Boundary**: `full-pipeline-confirm`.
 - Phase A imports user product photos (`opendesign_asset_write` / workspace asset attachments) if provided, lays out the 4-beat 15s DAG via `opendesign_studio_action` (`studio="tv"`, `action="canvas_author"`, zero paid spend), preserves exact brand/SKU claims without inventing unverified specs, and prints an itemized live quote from `dryRun: true` / current model rates for the chosen settings and clip durations.
-- **Confirmation Gate**: Pause after wiring nodes and wait for explicit approval before calling `opendesign_studio_action(studio="tv", action="stage_produce")` (quote with `dryRun: true` first), `opendesign_capability_run`, or Motion Studio composition assembly (`opendesign_project_write` + `opendesign_file_write` with `studio="motion"`) unless auto-run was requested.
+- **Confirmation Gate**: Pause after wiring nodes and wait for explicit approval before calling `opendesign_studio_action(studio="tv", action="stage_produce")` (quote with `dryRun: true` first), `opendesign_capability_run`, or Motion Studio composition assembly (`opendesign_project_write` + `opendesign_file_write` with `studio="motion"`). An auto-run request does not approve spending.
 
 ## 2. 4-Beat 15-Second Conversion Structure
 

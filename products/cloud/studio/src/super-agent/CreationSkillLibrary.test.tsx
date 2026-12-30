@@ -11,7 +11,7 @@ import { HomePromptOptions } from './HomePromptOptions';
 
 const mockResources: SuperAgentResourceAttachment[] = [
   { id: 'viral-video-remix', kind: 'design-skill', title: 'Viral video remix', subtitle: 'Remix hit videos' },
-  { id: 'first-last-frame-vfx-transition', kind: 'design-skill', title: 'One-take VFX', subtitle: 'Seamless transition' },
+  { id: 'first-last-frame-vfx-transition', kind: 'design-skill', title: 'First-Last Frame & VFX Transitions', subtitle: 'Seamless transition' },
   { id: 'ecommerce-listing-kit', kind: 'design-skill', title: 'E-commerce listing', subtitle: 'Main & A+ images' },
   { id: 'product-ad-ugc-video', kind: 'design-skill', title: 'Product ad video', subtitle: 'UGC product ad' },
   { id: 'script-to-cinema-storyboard', kind: 'design-skill', title: 'Script to storyboard', subtitle: 'Cinema storyboard' },
@@ -139,7 +139,7 @@ describe('CreationSkillLibrary & HomePromptOptions interactive flow', () => {
     expect(showLibrary).toHaveBeenCalledTimes(1);
   });
 
-  it('matches both updated and legacy Chinese Motion titles when searching with Han characters in English UI', async () => {
+  it('matches home recommendations and both updated and legacy Chinese Motion titles in English UI', async () => {
     await ensureLocaleNamespaces('zh-CN', ['skills']);
     await act(async () => {
       root.render(
@@ -157,7 +157,7 @@ describe('CreationSkillLibrary & HomePromptOptions interactive flow', () => {
       ['商品棚拍大片', 'Product showcase reel'],
       ['无人出镜讲解', 'Faceless explainer'],
       ['无人出镜科普', 'Faceless explainer'],
-      ['One-take VFX', 'One-take VFX'],
+      ['One-take VFX', 'First-Last Frame & VFX Transitions'],
     ] as const) {
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(searchInput, query);

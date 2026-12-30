@@ -5,6 +5,8 @@ description: "High-CTR thumbnail and cover design direction applying visual hier
 
 # 高点击封面图（小红书 / YouTube / 短剧）（High-CTR Thumbnail & Cover Maker）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 视频/笔记主题与封面核心大字（建议 4–10 字，必填）

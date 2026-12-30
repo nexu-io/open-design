@@ -5,6 +5,8 @@ description: "Stylized 3D blind-box figurine and editorial portrait direction pr
 
 # 照片一键变 3D 潮玩手办 / 爆款写真（Photo to 3D Blind-Box & Viral Portrait）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 1 张清晰的人物正面/半身照或宠物照（必填）

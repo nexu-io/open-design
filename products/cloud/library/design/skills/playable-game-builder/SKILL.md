@@ -5,6 +5,8 @@ description: "End-to-end playable web game creation blueprint combining core gam
 
 # 一键做可玩小游戏（Playable Game Builder）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 游戏玩法或主题灵感（如：猫咖合成经营 / 割草肉鸽 / 3D 抓取消除，必填）

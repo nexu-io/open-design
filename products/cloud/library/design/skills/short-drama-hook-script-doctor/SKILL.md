@@ -5,6 +5,8 @@ description: "Vertical short-drama script doctor diagnosing pacing bottlenecks, 
 
 # 短剧黄金前 3 秒钩子与剧本改稿（Short Drama 3s Hook & Script Doctor）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 一句话脑洞、小说片段或已有短剧初稿（必填）
@@ -56,16 +58,16 @@ Always provide:
 
 # OpenTV Short Drama (9:16 竖屏短剧) Playbook
 
-Use this playbook whenever the user asks to produce a live-action style or cinematic vertical short drama (`aspectRatio: '9:16'`, target resolution `1080x1920` or `720x1280`).
+Skip this production appendix for hook writing, diagnosis and script revisions. Only use it if the user separately requests footage. Quote the selected shots and obtain approval for paid rendering first.
 
 ## 1. Channel-First Model Selection (OpenDesign vs BYOK)
 
 **Always call `opendesign_discover` (target="models") first and pick ONLY models with `available: true`.**
 
 - **OpenDesign Account (signed in, no BYOK API keys)**: use `available: true` `opendesign:*` models (e.g. `opendesign:nano-banana-3`, `opendesign:happywan`, `opendesign:magi-2`, OpenDesign TTS), or **omit `model`** when adding nodes so OpenTV automatically binds the signed-in OpenDesign channel per modality/mode. Do NOT hardcode unconfigured AtlasCloud model IDs.
-- **AtlasCloud BYOK (configured, `available: true`)**: use the 1/10-cost & specialty stack below:
+- **AtlasCloud BYOK (configured, `available: true`)**: use available models matching the requested settings:
 
-| Stage | Recommended BYOK Model (`budget-10x`) | Standard / Flagship Alternative | Notes |
+| Stage | Recommended BYOK Model | Standard / Flagship Alternative | Notes |
 | --- | --- | --- | --- |
 | Script & Entity Extraction (`text` / `director`) | `deepseek-ai/deepseek-v4.1-flash` | `openai/gpt-6.3-astra-codex` | Strong Chinese/English drama hooks & structured `StoryEntity` JSON |
 | Keyframes & Character Sheets (`image`) | `google/nano-banana-3/text-to-image` | `openai/gpt-image-2.6-flare/text-to-image` | Use `google/nano-banana-3/edit` with locked character refs |

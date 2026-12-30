@@ -5,6 +5,8 @@ description: "Anti-AI-slop realism direction eliminating plastic skin, lifeless 
 
 # 去除 AI 感（真实质感优化）（De-AI & Realism Polish）
 
+For advice, analysis or rewrites, return text only. Media generation requires an explicit production request. Before any paid run, including samples, obtain a current quote for the selected model, settings and quantity, show the total and wait for user approval. If a quote is unavailable, stop before spending. Requote and confirm changes to the approved scope.
+
 ## 一、用户输入槽位（小白防跑偏 1–3 项）
 
 - 需要“去 AI 味”的素材（AI 生成的人物/画面图、提示词草稿，或页面/海报设计稿）

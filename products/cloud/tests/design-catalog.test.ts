@@ -359,6 +359,9 @@ test('flagship 19 creation skills load cleanly with valid frontmatter, licenses,
     assert.doesNotMatch(detail.content, /\bopentv_[a-z0-9_]+\b/i, `flagship skill "${id}" must not call unregistered opentv_* tools`);
     assert.doesNotMatch(detail.content, /data\.stage3d[^\n]*opendesign_(?:file|project)_write/i, `flagship skill "${id}" must author TV stage3d via canvas_author`);
     assert.doesNotMatch(detail.content, /\$\d+\.\d+/i, `flagship skill "${id}" must quote live rates instead of hardcoded dollar prices`);
+    assert.doesNotMatch(detail.content, /unless auto-run was requested|1\/10-cost/i, `${id} must not bypass approval or promise a fixed discount`);
+    assert.match(detail.content, /explicit production request/i, `${id} must distinguish advice from production`);
+    assert.match(detail.content, /current quote.*approval/i, `${id} must require approval of the current quote`);
     assert.doesNotMatch(detail.content, /feishu\.cn|LibTV|竞品调研附录/i, `flagship skill "${id}" must not retain internal competitor research notes`);
     assert.ok(existsSync(path.join(designLibraryRoot, 'skills', id, 'LICENSE')), `flagship skill "${id}" must bundle LICENSE`);
     assert.ok(zh.skills[id]?.trim().length >= 2, `flagship skill "${id}" must have a zh-CN title`);
