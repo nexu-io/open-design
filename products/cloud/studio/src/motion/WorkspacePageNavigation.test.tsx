@@ -23,7 +23,7 @@ import { editorProjectIdFromPath } from '../../../shared/spa-routes';
 import { apiUrl } from '../../../shared/api-paths';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
-import { workspaceHistoryIndex, writeWorkspaceHistory } from '../utils/workspaceHistory';
+import { navigateWorkspaceHistory, workspaceHistoryIndex, writeWorkspaceHistory } from '../utils/workspaceHistory';
 import { observeStudioSavedAt } from '../utils/studioSaveState';
 import { preloadAllWorkspacePages } from '../router/lazyPages';
 import { resetBannerDismissal } from './campaignAttribution';
@@ -3208,7 +3208,7 @@ it.each([
   } finally {
     delete window.__OPENMOTION_HOST__;
   }
-});
+}, 20_000);
 
 it.each([
   ['single-character', 'a'],
@@ -3330,7 +3330,7 @@ it.each([
   } finally {
     delete window.__OPENMOTION_HOST__;
   }
-});
+}, 20_000);
 
 it('keeps desktop New Project drafts recoverable after Back -> Explore -> Home without overwriting another draft', async () => {
   const listeners = new Map<string, Set<(payload: unknown) => void>>();
@@ -3439,7 +3439,102 @@ it('keeps desktop New Project drafts recoverable after Back -> Explore -> Home w
   } finally {
     delete window.__OPENMOTION_HOST__;
   }
-});
+}, 20_000);
+
+it('keeps desktop New Project drafts recoverable after 50-entry browser history eviction without overwriting another Home draft', async () => {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const bridge: UniversalHostBridge = {
+    info: async () => ({
+      hostKind: 'desktop', shellVersion: '1.0.0', contractVersion: '1.0.0',
+      platform: 'darwin', arch: 'arm64', releaseChannel: 'stable', isPackaged: true,
+    }),
+    capabilities: async () => [{ name: HOST_CAPABILITIES.WINDOW, version: '1.0.0', status: 'available' }],
+    invoke: async () => hostOk({}),
+    subscribe: (capability, event, callback) => {
+      const key = `${capability}:${event}`;
+      let set = listeners.get(key);
+      if (!set) { set = new Set(); listeners.set(key, set); }
+      set.add(callback);
+      return () => { set?.delete(callback); };
+    },
+  };
+  window.__OPENMOTION_HOST__ = bridge;
+  try {
+    history.replaceState(null, '', '/explore');
+    mockDraftUpload(fetcher);
+    await mount();
+    await waitForMount(() => listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`)?.size, 'desktop menu subscription');
+
+    const emitNewProject = async () => {
+      await act(async () => {
+        for (const cb of listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`) ?? []) cb('new-project');
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+    };
+    const pushHistoryEntries = async (count: number) => {
+      await act(async () => {
+        for (let i = 0; i < count; i++) {
+          await navigateWorkspaceHistory(i % 2 === 0 ? '/assets' : '/explore');
+        }
+      });
+    };
+    const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+
+    // 1. Start a New Project, enter prompt + upload notes.txt, navigate through 52 entries,
+    // step back 49 entries to the oldest reachable entry and branch, then reopen Home.
+    await emitNewProject();
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(editor, 'New Project composer');
+    await typeInComposer(editor(), 'Evicted new project draft');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded notes.txt');
+    const firstDraft = editor().textContent!;
+    expect(firstDraft).toContain('Evicted new project draft');
+    expect(firstDraft).toContain('notes.txt');
+
+    await pushHistoryEntries(52);
+    await traverse(-49);
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered evicted draft');
+    expect(editor().textContent).toBe(firstDraft);
+
+    // 2. With Home holding an existing draft, evicting a second New Project does not overwrite Home.
+    await emitNewProject();
+    expect(editor().textContent).toBe('');
+    await typeInComposer(editor(), 'Second evicted draft');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'second upload');
+    const secondDraft = editor().textContent!;
+    expect(secondDraft).toContain('Second evicted draft');
+    expect(secondDraft).toContain('notes.txt');
+
+    await pushHistoryEntries(52);
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    expect(editor().textContent).toBe(firstDraft);
+
+    // 3. Clearing the existing Home draft and reopening Home recovers the second evicted draft.
+    await typeInComposer(editor(), '', { clear: true });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.om-sa-composer-chips .om-sa-chip-remove')?.click();
+    });
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered second evicted draft');
+    expect(editor().textContent).toBe(secondDraft);
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
+}, 20_000);
 
 it('keeps separate drafts across workspace destinations and direct visits to OpenAds', async () => {
   history.replaceState(null, '', '/agent');

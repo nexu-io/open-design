@@ -24,6 +24,8 @@ type RouterHistoryBridge = {
 
 let activeBridge: RouterHistoryBridge | null = null;
 let fallbackSessionCounter = 0;
+// Chromium/Electron evicts session history entries past a 50-entry window.
+const BROWSER_HISTORY_ENTRY_LIMIT = 50;
 const liveNewProjectEntries = new Map<number, number>();
 
 export function recordNewProjectHistoryNavigation(
@@ -33,7 +35,9 @@ export function recordNewProjectHistoryNavigation(
 ): void {
   if (action === 'PUSH') {
     for (const recordedIndex of liveNewProjectEntries.keys()) {
-      if (recordedIndex >= index) liveNewProjectEntries.delete(recordedIndex);
+      if (recordedIndex >= index || index - recordedIndex >= BROWSER_HISTORY_ENTRY_LIMIT) {
+        liveNewProjectEntries.delete(recordedIndex);
+      }
     }
   } else if (action === 'REPLACE') {
     liveNewProjectEntries.delete(index);
@@ -185,8 +189,10 @@ export function navigateWorkspaceHistory(
 
   if (activeBridge) {
     const existing = (activeBridge.getLocationState() as WorkspaceLocationState | null | undefined) ?? {};
-    const nextState = sources ? { ...existing, ...sourceState } : existing;
     const shouldReplace = replace || (url.href === currentHref && !hasNewProjectVisit);
+    const nextState = sources
+      ? { ...existing, ...sourceState }
+      : (shouldReplace ? existing : { ...existing, newProjectVisit: null });
     const stateChanged = Boolean(
       sources && (
         existing[sourceKey] !== sources.page || existing[settingsSourceKey] !== sources.settings
