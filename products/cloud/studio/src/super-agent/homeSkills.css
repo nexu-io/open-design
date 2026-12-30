@@ -96,7 +96,7 @@
   border-radius: 12px;
 }
 
-.om-super-agent .om-sa-home .om-sa-composer-editor .om-sa-inline-mention:is([data-kind="skill"], [data-kind="design-skill"], [data-kind="workflow"]) {
+.om-super-agent [data-home-composer] :is(.om-sa-composer-editor, .om-sa-template-chip) .om-sa-inline-mention:is([data-kind="skill"], [data-kind="design-skill"], [data-kind="workflow"]) {
   position: relative;
   top: 2px;
   background: var(--motion-neutral-n10);

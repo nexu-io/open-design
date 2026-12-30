@@ -13,8 +13,9 @@ import { useShowcaseTabGlide } from './useShowcaseTabGlide';
 import { useComposerResources } from './useComposerResources';
 import './creationSkillLibrary.css';
 
-export function CreationSkillLibrary({ selectedId, onClose, onSelect }: {
+export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }: {
   selectedId?: string;
+  onDetail: (item: SuperAgentResourceAttachment, card: HTMLButtonElement) => void;
   onClose: () => void;
   onSelect: (item: SuperAgentResourceAttachment) => void;
 }) {
@@ -73,6 +74,7 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect }: {
         {!result && Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="aspect-video w-full" />)}
         {cards.map(({ item, title, subtitle }) => (
           <article key={resourceKey(item)}>
+            <Button variant="plain" type="button" className="om-skill-open" aria-label={title} onClick={event => onDetail(item, event.currentTarget)} />
             <div className="om-creation-skill-art" aria-hidden="true"><ResourceThumbnail item={item} iconSize={40} /></div>
             <div className="om-creation-skill-info">
               <h2>{title}</h2>

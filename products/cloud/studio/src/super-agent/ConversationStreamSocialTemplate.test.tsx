@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { act, useState } from 'react';
+import { CreationSkillsContext, type CreationLibrary } from '../router/CreationSkillsContext';
+import { act, useState, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { AgentRuntimeInfo } from '../../../shared/agent-runtimes';
@@ -108,7 +109,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function createHarness(initialAttachments: SuperAgentResourceAttachment[] = []) {
+function createHarness(initialAttachments: SuperAgentResourceAttachment[] = [], openLibrary: ((library: CreationLibrary) => void) | null = null) {
   const sends: Array<{ text: string; meta?: Record<string, unknown> }> = [];
   let setAttachmentsExternal: ((next: SuperAgentResourceAttachment[]) => void) | null = null;
   let setSeedExternal: ((seed: { id: number; text: string; preserveExistingText?: boolean } | null) => void) | null = null;
@@ -125,6 +126,7 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = []) 
 
     return (
       <I18nProvider initialLocale="en">
+        <CreationSkillsContext.Provider value={openLibrary}>
         <ConversationStream
           active
           chat={null}
@@ -163,6 +165,7 @@ function createHarness(initialAttachments: SuperAgentResourceAttachment[] = []) 
           onOpenMcp={vi.fn()}
           onError={vi.fn()}
         />
+        </CreationSkillsContext.Provider>
       </I18nProvider>
     );
   }
@@ -343,4 +346,53 @@ it('restores social template, upload chip, and note across full-page guest sign-
   } finally {
     unsubscribe();
   }
+});
+
+it('isolates the fixed skill draft and sends it through the home agent exactly once', async () => {
+  const item: SuperAgentResourceAttachment = { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' };
+  const openLibrary = vi.fn<(library: CreationLibrary) => void>();
+  const harness = createHarness([USER_PHOTO], openLibrary);
+  await flush();
+  const open = async () => {
+    await pickHomeStarter('More skills');
+    const library = openLibrary.mock.calls.at(-1)![0];
+    const close = vi.fn();
+    const setDetailOpen = vi.fn();
+    const view = library.render(close, setDetailOpen) as ReactElement<{ onDetail: (item: SuperAgentResourceAttachment, card: HTMLElement) => void }>;
+    await act(async () => view.props.onDetail(item, library.trigger));
+    expect(close).not.toHaveBeenCalled();
+    expect(setDetailOpen).toHaveBeenCalledWith(true);
+    await flush();
+  };
+  await typeInComposer(editor(), 'My home draft');
+  await open();
+  const dialog = () => document.body.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+  const detailEditor = () => dialog().querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  expect(dialog().parentElement).toBe(document.body);
+  expect(harness.getAttachments()).toEqual([item]);
+  expect(document.body.querySelector('.om-creation-skill-dialog .om-sa-inline-mention')?.textContent).toContain('Frontend design');
+  expect(document.body.querySelector('.om-creation-skill-dialog .om-sa-skill-btn')).toBeNull();
+  expect(detailEditor().textContent).not.toContain('My home draft');
+  const plus = dialog().querySelector<HTMLButtonElement>('[data-mention-trigger="plus"]')!;
+  await act(async () => plus.click());
+  await flush();
+  const menu = document.body.querySelector('.om-sa-mention-menu[data-source="design-attachments"]')!;
+  expect([...menu.querySelectorAll('[role="option"]')].map(row => row.textContent)).toEqual([
+    'Local upload', 'From asset library',
+  ]);
+  await act(async () => plus.click());
+  await flush();
+  await typeInComposer(detailEditor(), 'First attempt');
+  await act(async () => dialog().querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+  expect(editor().textContent).toContain('My home draft');
+  expect(harness.getAttachments()).toEqual([USER_PHOTO]);
+  await open();
+  await typeInComposer(detailEditor(), 'Build a dashboard');
+  await act(async () => dialog().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+  await flush();
+  expect(harness.sends).toHaveLength(1);
+  expect(harness.sends[0].text).toContain('Build a dashboard');
+  expect(harness.sends[0].meta?.overrideAttachments).toEqual([item]);
+  expect(harness.sends[0].meta?.segments).toContainEqual(expect.objectContaining({ type: 'mention', label: item.title }));
+  expect(document.body.querySelector('.om-creation-skill-dialog')).toBeNull();
 });

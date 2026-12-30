@@ -1,5 +1,7 @@
+import { SkillDetail } from './SkillDetail';
+import { InlineMentionChip } from './MentionNode';
 import { skillHint } from './skillHint';
-import { isSkillResource } from './skillDisplay';
+import { skillDisplay, isSkillResource } from './skillDisplay';
 import { HomePromptOptions } from './HomePromptOptions';
 import type { AgentSelection, ComposerDraft, DraftStudio } from './composerDraftTypes';
 import { resolveStudioEntryMode, useStudioEntryTracking } from './studioEntryTracking';
@@ -1200,6 +1202,32 @@ export function ConversationStream({
     editedOptionKeys.current = new Set(snapshot.editedKeys);
   };
 
+  const [detail, setDetail] = useState<{
+    item: SuperAgentResourceAttachment;
+    home: ComposerDraft;
+    back: () => void;
+    scope: string;
+  } | null>(null);
+  const detailItem = detail?.scope === effectiveScopeKey && !chat ? detail.item : null;
+  useLayoutEffect(() => {
+    if (detail && !detailItem) setDetail(null);
+  }, [detail, detailItem]);
+  function openDetail(item: SuperAgentResourceAttachment, back: () => void) {
+    const snapshot = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
+    setDetail({ item, back, home: captureComposerDraft(snapshot, attachmentsRef.current), scope: effectiveScopeKey });
+    applyComposerDraft({
+      text: '', segments: [], mentions: [], attachments: [item], modeId: null,
+      modeOptions: initialModeOptions(), editedKeys: [], appliedMoneyDefaultPortrait: false, starter: null, example: null,
+    }, true);
+  }
+  function closeDetail() {
+    if (!detail || submittingRef.current) return;
+    setMentionMenuOpen(false);
+    setDetail(null);
+    applyComposerDraft(detail.home, true);
+    detail.back();
+  }
+
   const studioDrafts = useRef(new Map<DraftStudio, ComposerDraft & {
     sampleKey: string | null;
     request: typeof pendingDraftRequestIdRef.current;
@@ -1736,7 +1764,7 @@ export function ConversationStream({
     // Replace before enforcing the limit so a full tray can still switch templates.
     const singleDesignTemplate = activeModeId === 'design' || isHomeComposer;
     const selected = singleDesignTemplate ? keepLatestDesignTemplate(items) : items;
-    const next = selected.slice(0, 30);
+    const next = (detailItem ? [detailItem, ...selected.filter(item => !isSkillResource(item))] : selected).slice(0, MAX_TURN_ATTACHMENTS);
     if (singleDesignTemplate) {
       // An old inline template would otherwise be added back by the editor on Send.
       for (const mention of composerRef.current?.getSnapshot().mentions ?? []) {
@@ -1748,7 +1776,7 @@ export function ConversationStream({
     attachmentsRef.current = next;
     onAttachmentsChange(next);
     return next;
-  }, [activeModeId, isHomeComposer, onAttachmentsChange]);
+  }, [activeModeId, isHomeComposer, onAttachmentsChange, detailItem]);
 
   const handoff = useContext(ComposerHandoff);
   const handleComposerSnapshotChange = useCallback(
@@ -1811,6 +1839,7 @@ export function ConversationStream({
 
   const handleSelectMentionItem = useCallback(
     (item: SuperAgentResourceAttachment) => {
+      if (detailItem && isSkillResource(item)) return;
       clearStarterForTemplate([item]);
       const replaceTrigger = mentionMenuSourceRef.current === 'at';
       const singleSkill = isHomeComposer && isSkillResource(item);
@@ -1829,7 +1858,7 @@ export function ConversationStream({
       setMentionQuery('');
       requestAnimationFrame(() => composerRef.current?.focus());
     },
-    [isHomeComposer, clearStarterForTemplate, updatePickedResources, activeModeId, updateModeOptions],
+    [detailItem, isHomeComposer, clearStarterForTemplate, updatePickedResources, activeModeId, updateModeOptions],
   );
 
   const changeSkillsOpen = (next: boolean) => {
@@ -2165,12 +2194,20 @@ export function ConversationStream({
         onRunInstantStarter, onResolveInstantHandoff, onHandoffInstantStarter, resourceKey, maxTurnAttachments: MAX_TURN_ATTACHMENTS,
         captureDraft: (content, atts) => ({ scopeKey: scopeAtStart, ...captureComposerDraft(content, atts) }), restoreDraft: restoreComposerDraft, clearAfterSubmit: () => clearComposerAfterSubmit({ clearAttachments: true }), markFollow: () => { followRef.current = true; },
       })) return;
-      const outgoingSegments = snapHasMentions ? snap.segments : undefined;
-      const mergedAttachments: SuperAgentResourceAttachment[] = [...attachmentsRef.current];
+      // Keep the fixed chip outside the editable document, but send the same
+      // resource and mention as a skill selected in the home composer.
+      const outgoingSegments: SuperAgentPromptSegment[] | undefined = detailItem ? [
+        { type: 'mention', attachmentKey: resourceKey(detailItem), label: detailItem.title, kind: detailItem.kind },
+        { type: 'text', text: ' ' }, ...snap.segments.filter(segment => segment.type !== 'mention' || !isSkillResource(segment)),
+      ] : snapHasMentions ? snap.segments : undefined;
+      let mergedAttachments: SuperAgentResourceAttachment[] = [...attachmentsRef.current];
       for (const m of snap.mentions) {
         if (!mergedAttachments.some(existing => resourceKey(existing) === resourceKey(m))) {
           mergedAttachments.push(m);
         }
+      }
+      if (detailItem) {
+        mergedAttachments = [detailItem, ...mergedAttachments.filter(item => !isSkillResource(item))];
       }
       const resources = (activeModeId === 'design' || isHomeComposer) ? keepLatestDesignTemplate(mergedAttachments) : mergedAttachments;
       let cappedAttachments = resources.slice(0, MAX_TURN_ATTACHMENTS);
@@ -2574,7 +2611,8 @@ export function ConversationStream({
         : '';
       const cloudGameFirstSendId = getCachedCloudDisklessMode() ? gameFirstSendId : undefined;
       const selectedSocialTemplate = findSocialTemplateAttachment(cappedAttachments);
-      const rawBody = [snapText.trim(), communityRemix].filter(Boolean).join('\n\n')
+      const userPrompt = detailItem ? `@${detailItem.title} ${snapText.trim()}` : snapText.trim();
+      const rawBody = [userPrompt, communityRemix].filter(Boolean).join('\n\n')
         || annotationSummary || cloneUrl || templatePrompt || (submitMode?.id === 'game' ? submitGameBrief : '')
         || (selectedSocialTemplate ? t('Create a video using the “{title}” template.', { title: selectedSocialTemplate.title }) : '')
         || snap.mentions.map(item => `@${item.title}`).join(' ')
@@ -2859,6 +2897,7 @@ export function ConversationStream({
           interactionTrack: enableCreativeAlign ? 'creative-align' : 'direct',
           supportsChoiceCard: enableCreativeAlign,
         });
+        if (ok && detailItem) setDetail(null);
         if (!ok) {
           if (canMergeChoiceCardDraft && activeCardDraft) {
             activeChoiceCardDraftRef.current = activeCardDraft;
@@ -3059,7 +3098,7 @@ export function ConversationStream({
     && !segments.some(segment => segment.type === 'text' && segment.text.trim())
     ? inlineMentions[0] : null;
   const inlineKeySet = new Set(inlineMentions.map(resourceKey));
-  const detached = attachments.filter(item => !inlineKeySet.has(resourceKey(item)));
+  const detached = attachments.filter(item => !(detailItem && isSkillResource(item)) && !inlineKeySet.has(resourceKey(item)));
   const motionMedia = showMotionMedia ? detached.filter(isMotionMedia) : [];
   const trayAttachments = showMotionMedia ? detached.filter(item => !isMotionMedia(item)) : detached;
   const composerPlacement = <div className="om-sa-composer-placement" ref={mountComposer} />;
@@ -3148,7 +3187,7 @@ export function ConversationStream({
       ? motionTab?.prompt ?? placeholderPrompts[starterPlaceholderIndex % placeholderPrompts.length] : undefined);
   useStarterPromptViewTracking({ active, hasVisibleStarterPlaceholder: Boolean(examplePrompt), isHomeComposer, routeCtx, starterStudio });
   // Motion's opaque input sits above the dock and its starter row. Sweep only the input.
-  const landingComposer = activeMode?.id === 'coding' || (!activeMode && !isHomeComposer)
+  const landingComposer = detailItem ? null : activeMode?.id === 'coding' || (!activeMode && !isHomeComposer)
     ? composerPlacement
     : <DockableModeComposer ref={dockRef} scrollRef={listRef} mountEditor={mountComposer}
         focusEditor={focusEditor} templateRevision={showMotionMedia ? 0 : templateRevision}
@@ -3631,6 +3670,7 @@ export function ConversationStream({
               composer={landingComposer}
               examples={isHomeComposer && showPromptStarters && (
                 <HomePromptOptions skills={{
+                  onDetail: openDetail,
                   selectedId: attachments.find(isSkillResource)?.id,
                   disabled: uploading || loading || hasPendingApproval,
                   onSelect: item => {
@@ -3815,8 +3855,13 @@ export function ConversationStream({
         })()}
       </div>
 
-      {!hasCreationLanding && !isExternalMirrorView && composerPlacement}
-      {createPortal(<div className="om-sa-composer-wrap">
+      {detailItem ? (
+        <SkillDetail item={detailItem} onClose={closeDetail} busy={uploading || sending || Boolean(effectivePendingSubmission)}
+          menuOpen={mentionMenuOpen || modelMenuOpen}>
+          {composerPlacement}
+        </SkillDetail>
+      ) : !hasCreationLanding && !isExternalMirrorView && composerPlacement}
+      {createPortal(<div className="om-sa-composer-wrap" data-home-composer={isHomeComposer || Boolean(detailItem) || undefined}>
         {hasPendingApproval && (
           <div className="om-sa-approval-dock" role="region" aria-label={t('Approval needed')}>
             <Suspense fallback={null}>
@@ -4217,7 +4262,7 @@ export function ConversationStream({
                     for (const item of inlineMentions) {
                       composerRef.current?.removeMentionByKey(resourceKey(item));
                     }
-                    onAttachmentsChange(motionMedia);
+                    onAttachmentsChange(detailItem ? [detailItem] : motionMedia);
                     if (trayTemplate) removeTemplate();
                   }}
                 >
@@ -4232,6 +4277,7 @@ export function ConversationStream({
             ref={mentionMenuRef}
             open={mentionMenuOpen && !hasPendingApproval}
             source={mentionMenuSource}
+            assetsOnly={Boolean(detailItem)}
             toolbarAction={isHomeComposer ? 'skills' : designIntegratedComposer ? 'brand-kit' : undefined}
             anchorRef={anchorsToAttachmentButton(mentionMenuSource) ? attachmentTriggerRef : composerShellRef}
             query={mentionQuery}
@@ -4409,12 +4455,16 @@ export function ConversationStream({
               />
             )}
             <div className="om-sa-prompt-row">
+              {detailItem && <span className="om-sa-template-chip" inert>
+                <InlineMentionChip attachment={skillDisplay(detailItem, locale)} inEditor />
+              </span>}
               {starterTemplateLabel && templateChip}
               <ConversationPromptEditor
                 ref={composerRef}
                 ariaLabel={t('Message Super Agent')}
                 inlinePlaceholder={inlineSkill ? t(skillHint(inlineSkill.id)) : undefined}
                 placeholder={(() => {
+                  if (detailItem) return t(skillHint(detailItem.id));
                   if (hasPendingApproval) return t('Confirm or decline the pending action above to continue…');
                   if (editingQueuedId) return t('Edit queued message…');
                   if (starterTemplate) return t('Describe what to change…');
@@ -4441,7 +4491,7 @@ export function ConversationStream({
                   }
                   return isHomeComposer ? '' : getModeComposerPlaceholder(activeMode, modeOptions, t);
                 })()}
-                example={examplePrompt ? {
+                example={!detailItem && examplePrompt ? {
                   text: examplePrompt,
                   placeholderText: defaultMotionPrompt
                     ? t('Describe the video you want to generate, for example “{prompt}”.', { prompt: examplePrompt })
@@ -4470,7 +4520,7 @@ export function ConversationStream({
                 onFocus={(isHomeComposer || showMotionMedia || showDesignLandingTabs || showGameLandingTabs) ? () => { if (isHomeComposer) setHomeComposerFocused(true); if (showMotionMedia || showDesignLandingTabs || showGameLandingTabs) setMotionSweepDismissed(true); } : undefined}
                 onBlur={isHomeComposer ? () => setHomeComposerFocused(false) : undefined}
                 onChange={handleComposerSnapshotChange}
-                onTriggerChange={handleComposerTriggerChange}
+                onTriggerChange={detailItem ? () => {} : handleComposerTriggerChange}
                 onSubmit={oppositeMeta => {
                   trackSend('send_enter');
                   if (signInToSend) {
@@ -4537,7 +4587,8 @@ export function ConversationStream({
                     if (mentionMenuOpen && mentionMenuSource !== 'at' && mentionMenuSource !== 'slash') {
                       setMentionMenuOpen(false);
                     } else {
-                      setMentionMenuSource(motionIntegratedComposer ? 'motion-attachments'
+                      setMentionMenuSource(detailItem ? 'design-attachments'
+                        : motionIntegratedComposer ? 'motion-attachments'
                         : isGameStudioRoute ? 'attachments'
                         : (designIntegratedComposer || isHomeComposer) ? 'design-attachments' : 'plus');
                       setMentionQuery('');
@@ -4550,7 +4601,7 @@ export function ConversationStream({
                 </Button>
               )}
 
-              {isHomeComposer && (
+              {isHomeComposer && !detailItem && (
                 <HomeSkillButton
                   disabled={uploading || loading || hasPendingApproval}
                   selected={attachments}
@@ -4559,7 +4610,7 @@ export function ConversationStream({
                   onSelect={handleSelectMentionItem}
                 />
               )}
-              {!integratedComposer && randomInspiration}
+              {!integratedComposer && !detailItem && randomInspiration}
 
               {active && activeMode && !isGameStudioRoute && !gameConversation
                 && activeMode.id !== 'game' && activeMode.id !== 'design' && activeMode.id !== 'motion' && (

@@ -1092,7 +1092,7 @@ it('switches home skill recommendations without duplicating the mention and open
         <SuperAgentWorkspace active chatId={null} onChatIdChange={changeChat}
           onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
           onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
-        {library?.render(() => open(null))}
+        {library?.render(() => open(null), vi.fn())}
       </CreationSkillsContext.Provider>
     );
   }

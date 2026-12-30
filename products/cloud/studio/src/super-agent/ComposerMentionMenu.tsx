@@ -349,6 +349,7 @@ type MentionMenuProps = {
   open: boolean;
   source: ComposerMentionMenuSource;
   toolbarAction?: 'brand-kit' | 'skills';
+  assetsOnly?: boolean;
   anchorRef: React.RefObject<HTMLElement | null>;
   query: string;
   category?: MentionMenuCategory;
@@ -417,6 +418,7 @@ const MentionPanel = forwardRef<ComposerMentionMenuHandle, MentionMenuProps & {
     open,
     source,
     toolbarAction,
+    assetsOnly,
     anchorRef,
     query: searchQuery,
     category: requestedCategory = 'all',
@@ -597,11 +599,13 @@ const MentionPanel = forwardRef<ComposerMentionMenuHandle, MentionMenuProps & {
       const entries: MenuActionEntry[] = [
         { entryType: 'action', id: 'upload-files', label: t('Local upload'), icon: 'file-add-line' },
         { entryType: 'action', id: 'asset', label: t('From asset library'), icon: 'image-line' },
-        ...(toolbarAction !== 'brand-kit' ? [{ entryType: 'action', id: 'brand-kit', label: t('Brand Kit'), icon: 'palette-line' } as const] : []),
-        { entryType: 'action', id: 'projects', label: t('Reference other projects'), icon: 'folder-line' },
-        ...(toolbarAction !== 'skills' ? [{ entryType: 'action', id: 'skills', label: t('Skills & Workflows'), icon: 'sparkling-line' } as const] : []),
-        { entryType: 'action', id: 'templates', label: t('Templates'), icon: 'layout-grid-line' },
       ];
+      if (!assetsOnly) {
+        if (toolbarAction !== 'brand-kit') entries.push({ entryType: 'action', id: 'brand-kit', label: t('Brand Kit'), icon: 'palette-line' });
+        entries.push({ entryType: 'action', id: 'projects', label: t('Reference other projects'), icon: 'folder-line' });
+        if (toolbarAction !== 'skills') entries.push({ entryType: 'action', id: 'skills', label: t('Skills & Workflows'), icon: 'sparkling-line' });
+        entries.push({ entryType: 'action', id: 'templates', label: t('Templates'), icon: 'layout-grid-line' });
+      }
       return [{ id: 'design-attachments', title: '', topScore: -1, entries }];
     }
     if (isAttachmentMenu) {
@@ -852,7 +856,7 @@ const MentionPanel = forwardRef<ComposerMentionMenuHandle, MentionMenuProps & {
     }
 
     return built;
-  }, [open, source, isDesignMenu, toolbarAction, isAttachmentMenu, category, queryLower, terms, activeArtifacts, workspaceFiles, conversations, currentChatId, catalog, onRunCommand, t]);
+  }, [open, source, isDesignMenu, toolbarAction, assetsOnly, isAttachmentMenu, category, queryLower, terms, activeArtifacts, workspaceFiles, conversations, currentChatId, catalog, onRunCommand, t]);
 
   const flatEntries = useMemo(
     () => sections.flatMap(sec => sec.entries),

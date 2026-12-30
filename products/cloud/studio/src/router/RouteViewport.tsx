@@ -311,7 +311,7 @@ export function RouteViewport({
   }), [accountEpoch]);
   useUnsentContent(() => Boolean(homeBriefRef.current.trim()) || Boolean(adsDraft.brief.current?.heroUrl.trim()) || [...skillBriefs.current.values()].some(hasSkillBriefContent));
   const designProjectCompanionActive = Boolean(designStudioCloudActive && page.designProject);
-  const [creationLibrary, setCreationLibrary] = useState<(CreationLibrary & { visit: number }) | null>(null);
+  const [creationLibrary, setCreationLibrary] = useState<(CreationLibrary & { visit: number; detailOpen?: boolean }) | null>(null);
   const showCreationSkills = creationLibrary !== null && creationLibrary.visit === agentHomeVisit
     && superAgentActive && !page.superAgentChat && !page.superAgentMode && !assetsOpen;
   const openCreationSkills = useCallback((library: CreationLibrary) => {
@@ -324,7 +324,8 @@ export function RouteViewport({
     setCreationLibrary(null);
     requestAnimationFrame(() => creationLibrary?.trigger.focus({ preventScroll: true }));
   };
-  const unifiedSuperAgentActive = (superAgentActive && !showCreationSkills) || gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive;
+  const showSkillDialog = showCreationSkills && Boolean(creationLibrary?.detailOpen);
+  const unifiedSuperAgentActive = (superAgentActive && (!showCreationSkills || showSkillDialog)) || gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive;
   const handleSuperAgentChatIdChange = useStableSuperAgentChatIdChange({
     navigatePage, page, studioRouteFlags, lastExplore,
     isSpecialtyLanding: gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive,
@@ -775,6 +776,7 @@ export function RouteViewport({
       <KeepAliveSlot
         routeId="agent"
         keepMounted={showCreationSkills}
+        covered={showCreationSkills}
         active={unifiedSuperAgentActive}
         visited={keepAliveVisited}
         className="om-super-agent-host"
@@ -1022,9 +1024,11 @@ export function RouteViewport({
       </KeepAliveSlot>}
 
       {showCreationSkills && (
-        <div className="om-skills-host om-route-surface">
+        <div className="om-skills-host om-route-surface" inert={showSkillDialog}>
           <RouteSurface surface="skills">
-            {creationLibrary.render(closeCreationSkills)}
+            {creationLibrary.render(closeCreationSkills, detailOpen => {
+              setCreationLibrary(current => current && { ...current, detailOpen });
+            })}
           </RouteSurface>
         </div>
       )}

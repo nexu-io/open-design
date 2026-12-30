@@ -86,7 +86,7 @@ export function skillDisplay(item: SuperAgentResourceAttachment, locale: string)
   return { ...item, title: title ?? subtitle ?? item.title, subtitle: title ? subtitle : undefined };
 }
 
-export function isSkillResource(item: SuperAgentResourceAttachment) {
+export function isSkillResource(item: Pick<SuperAgentResourceAttachment, 'kind'>) {
   return item.kind === 'skill' || item.kind === 'design-skill' || item.kind === 'workflow';
 }
 
