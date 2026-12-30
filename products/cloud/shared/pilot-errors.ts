@@ -8,3 +8,5 @@ export function isPilotModelAuthFailedMessage(message: string): boolean {
   return normalized === PILOT_MODEL_AUTH_FAILED_MESSAGE.toLowerCase()
     || normalized === LEGACY_PILOT_MODEL_AUTH_FAILED_MESSAGE.toLowerCase();
 }
+
+export const PILOT_SAVE_UNCONFIRMED_MESSAGE = 'We couldn’t confirm that the changes from this turn were saved. Check the latest version of your project first.';

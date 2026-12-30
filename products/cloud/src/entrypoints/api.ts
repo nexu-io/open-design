@@ -8,9 +8,11 @@ import {
   admitWorkspaceMediaGeneration,
   cancelWorkspaceMediaJob,
   findWorkspaceMediaRequest,
+  requireMediaRequestId,
   resumeWorkspaceMediaJob,
   retrySaveWorkspaceMediaJob,
 } from './media-job-lifecycle.ts';
+import { canUseGameMediaSdk, resolveGameMediaWorkbench } from './media-workbench.ts';
 import { mediaGenerationIdentity, splitCloudModelIdentity } from './media-job-request.ts';
 import { serializeJob, serializeListedJob } from './media-job-response.ts';
 import { sanitizeTelemetryIdentifier } from '../services/media-job-telemetry.ts';
@@ -119,6 +121,7 @@ import {
   buildCloudIntegrationInfo,
   externalAgentUnavailable,
   hostedOpenGameTools,
+  supportsHostedMediaMcp,
   integrationConfig,
   integrationHost,
 } from '../../shared/integration.ts';
@@ -132,7 +135,7 @@ import { resolveGenerationCatalog } from './media-generation-catalog.ts';
 import { assertQuotableAudioToggle, quoteMediaGeneration, quoteUnavailable } from '../services/media-quote.ts';
 import { buildCapabilityParameters, checkCapabilityGenerateInput, findCapability } from '../../shared/capability-registry.ts';
 import { cloudProjectArchiveDownloadInstructions } from '../../shared/project-archive.ts';
-import { isUuid, validateStableRequestId } from '../../shared/project-validation.ts';
+import { isUuid } from '../../shared/project-validation.ts';
 import { loadCaptionSourceOperations } from '../../shared/transcript-captions.ts';
 import {
   buildCloudBalanceLowGuidance,
@@ -208,7 +211,7 @@ import {
 } from '../auth/session.ts';
 import { htmlProbe } from '../auth/journey.ts';
 import { intersectScopesWithRole, timingSafeStringEqual } from '../auth/store.ts';
-import { PILOT_TURN_SCOPES, preventAuthStorage, resolveOptionalTrackingAuth } from '../auth/middleware.ts';
+import { PILOT_TURN_SCOPES, optionalBrowserAuth, preventAuthStorage, resolveOptionalTrackingAuth } from '../auth/middleware.ts';
 import { trackingTurnRuns, trackingWorks, workFeedback } from '../db/schema/tracking-v2.ts';
 import {
   exportContractEnumsDimension,
@@ -1154,7 +1157,11 @@ async function readGsapFile(runtimeRoot: string, fileName = 'gsap.min.js'): Prom
 // Media Generation Job Port (PG `jobs` + BullMQ `media-generate` + Cancel Bus)
 // ---------------------------------------------------------------------------
 
+type CloudMediaSubmissionContext = MediaJobSubmissionContext & { readonly mediaWorkbench?: 'game' };
+
 function createCloudMediaJobsPort(deps: {
+  unifiedCloud: boolean;
+  gameProduct: boolean;
   consoleUrl: string;
   db: Database;
   gateway: PlatformModelGateway;
@@ -1174,14 +1181,14 @@ function createCloudMediaJobsPort(deps: {
   handleMediaAction(
     auth: AuthContext,
     args: Record<string, unknown>,
-    context?: MediaJobSubmissionContext,
+    context?: CloudMediaSubmissionContext,
   ): Promise<Record<string, unknown>>;
 } {
   const processGeneration = async (
     operation: 'generate' | 'estimate',
     auth: AuthContext,
     input: Record<string, unknown>,
-    context?: MediaJobSubmissionContext,
+    context?: CloudMediaSubmissionContext,
   ): Promise<Record<string, unknown>> => {
     const modality = input.modality;
     if (modality !== 'image' && modality !== 'video' && modality !== 'audio') {
@@ -1190,8 +1197,8 @@ function createCloudMediaJobsPort(deps: {
         applied: false,
       });
     }
-    const hasRequestId = typeof input.requestId === 'string' && input.requestId.trim() !== '';
-    const requestId = hasRequestId ? validateStableRequestId(input.requestId) : randomUUID();
+    const hasRequestId = input.requestId !== undefined;
+    const requestId = hasRequestId ? requireMediaRequestId(input.requestId) : randomUUID();
     const findExisting = () => findWorkspaceMediaRequest(deps.db, auth.workspaceId, requestId);
     const throwBalanceLow = (entrySurface: string): never => {
       const guidance = buildCloudBalanceLowGuidance({
@@ -1457,7 +1464,15 @@ function createCloudMediaJobsPort(deps: {
       resolvedProject: resolvedProjectAttribution,
     });
     if (quoting && matchedCatalogModel) assertQuotableAudioToggle(matchedCatalogModel, parameters);
+    // Pin before local normalization. Retries read the stored choice, independent
+    // of later Admin changes and outside the user request hash.
+    // Only projectless requests from older standalone Game clients lack an explicit workbench.
+    const workbench = context?.mediaWorkbench ??
+      (!deps.unifiedCloud && deps.gameProduct && !rawProjectId ? 'game' : undefined);
+    const mediaSdkEnabled = canUseGameMediaSdk(resolvedProjectAttribution, workbench)
+      && await deps.gateway.resolveMediaSdk?.(gatewayCallContextFromAuth(auth)) === true;
     parameters = runMediaGenerationPreflight({
+      sdkMode: mediaSdkEnabled ? (quoting ? 'quote' : 'submit') : undefined,
       modelForValidation, matchedCatalogModel, catalogModels, parameters, prompt, resolvedRefs,
       ...(caller === 'external_client' || caller === 'own_agent' ? { toolRequest: { capabilityId } } : {}),
       requireSignupGrant: grantOnly, signupGrantModelIds,
@@ -1490,6 +1505,7 @@ function createCloudMediaJobsPort(deps: {
       ? settleLibraryQuotaReservation(deps.db, auth.workspaceId, `generation:${jobId}`, 'released')
       : Promise.resolve();
     const inputPayload: Record<string, unknown> = {
+      __velaRoute: mediaSdkEnabled ? 'sdk' : 'legacy',
       ...(grantOnly ? { requireSignupGrant: true } : {}),
       // Persist the policy for workers predating caller-based enforcement. Keep replay hashes stable.
       ...(modality === 'video' && caller === 'external_client' ? { preserveVideoParameters: true } : videoPolicy),
@@ -1807,7 +1823,7 @@ function createCloudMediaJobsPort(deps: {
   const handleMediaAction = async (
     auth: AuthContext,
     args: Record<string, unknown>,
-    context?: MediaJobSubmissionContext,
+    context?: CloudMediaSubmissionContext,
   ): Promise<Record<string, unknown>> => {
     const action = String(args.action ?? '');
     switch (action) {
@@ -1952,7 +1968,7 @@ export function createMcpDomainPorts(deps: {
     handleMediaAction(
       auth: AuthContext,
       args: Record<string, unknown>,
-      context?: MediaJobSubmissionContext,
+      context?: CloudMediaSubmissionContext,
     ): Promise<Record<string, unknown>>;
   };
 }): McpDomainPorts {
@@ -2715,6 +2731,7 @@ export function createMcpDomainPorts(deps: {
         if (['generate', 'jobs', 'status', 'cancel', 'resume', 'retry_save'].includes(action)) {
           return deps.mediaJobs.handleMediaAction(auth, args, {
             entrySurface: options.entrySurface,
+            ...(options.mediaWorkbench ? { mediaWorkbench: options.mediaWorkbench } : {}),
             hostContext: options.hostContext,
             ...(options.isSynthetic ? { isSynthetic: true } : {}),
           });
@@ -2867,7 +2884,9 @@ export function createPhase1CallHandler(deps: Phase1CallHandlerDeps) {
       }
     }
 
+    const mediaWorkbench = resolveGameMediaWorkbench(auth, body);
     const result = await deps.dispatch(toolName, body.arguments ?? {}, {
+      ...(mediaWorkbench ? { mediaWorkbench } : {}),
       auth,
       supportsMcpAppsUi: false,
       skipMcpToolTracking: true,
@@ -3478,7 +3497,11 @@ export function createApiApp(deps: CreateApiAppDeps): {
   const mcpRecovery =
     deps.mcpRecovery ?? mcpRecoveryReporterFromConfig(config, { redis: mcpRecoveryRedis, logger });
   const presence = deps.presence ?? createPresenceService();
+  const runtimeProductId = config.APP_PRODUCT;
+  const isGame = runtimeProductId === 'opengame';
   const mediaJobs = createCloudMediaJobsPort({
+    gameProduct: isGame,
+    unifiedCloud: config.APP_DEPLOYMENT_MODE === 'cloud' && cloudDesignStudioEnabled(config, Boolean(db)),
     db,
     queues,
     eventBus,
@@ -3625,7 +3648,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
         })
       : undefined;
 
-  const imageUpload = config.APP_PRODUCT === 'opengame'
+  const imageUpload = supportsHostedMediaMcp(config.APP_PRODUCT)
     ? createImageUpload({ db, storage, assets, origin: config.APP_PUBLIC_ORIGIN }) : undefined;
   const mcpDispatcher = new McpToolDispatcher(
     config,
@@ -4358,8 +4381,6 @@ export function createApiApp(deps: CreateApiAppDeps): {
   // 1. Unauthenticated Health Probes (`/api/health/live`, `/api/health/ready`, `/api/health`)
   // -------------------------------------------------------------------------
 
-  const runtimeProductId = config.APP_PRODUCT;
-  const isGame = runtimeProductId === 'opengame';
   const declareShell = config.APP_STUDIO_SHELL_DECLARATION && isGame ? installStudioShell(app) : undefined;
   const motionLane = isGame && ((config.APP_MOTION_LANE_ENABLED ?? config.APP_GAME_SHELL_ENABLED) ||
     appOriginUrl.hostname.split('.')[0] === `${runtimeProductId}-ogsd`);
@@ -5546,52 +5567,17 @@ export function createApiApp(deps: CreateApiAppDeps): {
 
   const cloudBridgeEnabled = isCloudBridgeEnabled(config);
 
-  const optionalGameAuth = (authenticate: typeof authMiddleware) => async (c: Context<AuthEnv>, next: () => Promise<void>) => {
-    if (previewHostRequests.has(c.req.raw)) {
-      await next();
-      return;
-    }
-    if (config.AUTH_MODE === 'oidc') {
-      const hasAuthHeader = c.req.header('authorization') !== undefined;
-      const hasSessionCookie = Boolean(readBrowserSessionToken(parseCookies(c.req.header('cookie'))));
-      if (!hasAuthHeader && !hasSessionCookie) {
-        await next();
-        return;
-      }
-      if (hasAuthHeader) return authenticate(c, next);
-      // Degrade expired/revoked session cookies gracefully to guest on read-only public game routes
-      // and optional-auth play pings (`POST /:id/play`), while preserving 400/403/503 responses and CSRF rejections.
-      const isGuestFallbackRoute =
-        c.req.method === 'GET' ||
-        c.req.method === 'HEAD' ||
-        c.req.method === 'OPTIONS' ||
-        (c.req.method === 'POST' && /^\/(?:motion-api|cloud-api)\/games\/(?:[^/]+\/play|random-trial)$/.test(c.req.path));
-      let authPassed = false;
-      try {
-        const authRes = await authenticate(c, async () => {
-          authPassed = true;
-        });
-        if (!authPassed) {
-          const authResponse = authRes instanceof Response ? authRes : undefined;
-          const canDegradeStatus = authResponse?.status === 401 || authResponse?.status === 404;
-          if (authResponse && (!isGuestFallbackRoute || !canDegradeStatus)) {
-            return authResponse;
-          }
-          await next();
-          return;
-        }
-      } catch (err) {
-        const canDegradeErr = isCloudError(err) && (err.status === 401 || err.code === 'PROJECT_NOT_FOUND');
-        if (!isGuestFallbackRoute || !canDegradeErr) {
-          throw err;
-        }
-        await next();
-        return;
-      }
-      await next();
-      return;
-    }
-    return authenticate(c, next);
+  const optionalGameAuth = (authenticate: typeof authMiddleware) => {
+    const optionalAuth = optionalBrowserAuth(authenticate, c =>
+      c.req.method === 'GET' ||
+      c.req.method === 'HEAD' ||
+      c.req.method === 'OPTIONS' ||
+      (c.req.method === 'POST' && /^\/(?:motion-api|cloud-api)\/games\/(?:[^/]+\/play|random-trial)$/.test(c.req.path)),
+    );
+    return async (c: Context<AuthEnv>, next: () => Promise<void>) => {
+      if (previewHostRequests.has(c.req.raw)) return next();
+      return config.AUTH_MODE === 'oidc' ? optionalAuth(c, next) : authenticate(c, next);
+    };
   };
 
   const modelPreview = modelPreviewTickets({
@@ -5972,6 +5958,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       },
     });
   });
+  gallery.get('/cards', c => publicGames.cards(c));
   gallery.get('/:id/card', optionalGameAuth(authMiddleware), async c => {
     const auth = c.get('auth');
     if (auth && hasScope(auth, 'projects:read')) return toCloudBridge(c);
@@ -6422,9 +6409,21 @@ export function createApiApp(deps: CreateApiAppDeps): {
         injectRuntimeConfigIntoHtml(localizedHtml, browserObservabilityConfig),
         cloudTracking.browserConfig(),
       );
+      const opendesignCloudPreload = designStudioEnabled && externalOpenDesignConfigured(config);
+      const resolvedRoutePreloadKey = notFoundRoute
+        ? null
+        : routePreloadKeyForPath(pathname, requestUrl.searchParams, { opendesignCloud: opendesignCloudPreload });
+      // Only a direct, explicit project open needs the editor inventory and root source.
+      // The normal authenticated GETs consume these navigation-scoped browser preloads.
+      const projectId = editorProjectIdFromPath(pathname) ?? requestUrl.searchParams.get('project');
+      const sessionId = requestUrl.searchParams.get('session');
+      const needsPreviewPreconnect = previewHostIsolationEnabled && previewOriginUrl
+        && (resolvedRoutePreloadKey !== 'agent' || Boolean(projectId));
       const preconnectHints = [
-        '<link rel="preconnect" href="https://r.open-design.ai" crossorigin>',
-        ...(previewHostIsolationEnabled && previewOriginUrl
+        ...(renderedHtml.includes('rel="preconnect" href="https://r.open-design.ai"')
+          ? []
+          : ['<link rel="preconnect" href="https://r.open-design.ai" crossorigin>']),
+        ...(needsPreviewPreconnect
           ? [
               // Non-CORS preconnect warms the navigation socket pool used by game/motion iframes;
               // the crossorigin hint warms the anonymous CORS socket pool for module/asset fetches.
@@ -6448,18 +6447,13 @@ export function createApiApp(deps: CreateApiAppDeps): {
         ? oneTapGuestProbeMeta(config) : '';
       const popupOrigin = notFoundRoute || previewHostRequests.has(c.req.raw) ? null : hostedPopupOrigin(config, publicOrigin, requestUrl);
       const authMeta = `<meta name="openmotion-auth" content="${cloudAuthState}" data-one-tap="${oneTapEnabled ? '1' : '0'}" data-embedded-auth="${embeddedAuth ? '1' : '0'}"${guestProbe}${hostedPopupMeta(config, popupOrigin)}${mergedSiteAmrSignoutMeta(config, c.req.raw)}>`;
-      // Only a direct, explicit project open needs the editor inventory and root source.
-      // The normal authenticated GETs consume these navigation-scoped browser preloads.
-      const projectId = editorProjectIdFromPath(pathname) ?? requestUrl.searchParams.get('project');
-      const sessionId = requestUrl.searchParams.get('session');
       const projectHints = (cloudAuthState === 'session' || cloudAuthState === 'dev') && isEditorSpaPath(pathname, requestUrl.search) && isUuid(projectId)
         && (!sessionId || isUuid(sessionId)) && requestUrl.searchParams.get('templates') !== '1'
         ? `<link rel="preload" as="fetch" crossorigin data-editor-bootstrap href="/api/projects/${projectId}?view=editor" fetchpriority="high"><link rel="preload" as="fetch" crossorigin data-editor-bootstrap href="${projectSourceReadUrl(projectId, 'index.html')}">`
         : '';
-      const opendesignCloudPreload = designStudioEnabled && externalOpenDesignConfigured(config);
       const routePreloadManifest = notFoundRoute ? null : await loadRoutePreloadManifest(studioBuildDir);
       const routePreloadHints = renderRoutePreloadHints(
-        routePreloadManifest, notFoundRoute ? null : routePreloadKeyForPath(pathname, requestUrl.searchParams, { opendesignCloud: opendesignCloudPreload }),
+        routePreloadManifest, resolvedRoutePreloadKey,
         renderedHtml, { acceptLanguage: c.req.header('accept-language'), pathname: notFoundRoute ? undefined : pathname, query: notFoundRoute ? undefined : requestUrl.searchParams, opendesignCloud: opendesignCloudPreload },
       );
       const productScript = runtimeProductTag(runtimeProductId);

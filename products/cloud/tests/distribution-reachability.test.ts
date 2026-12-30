@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { readdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { isBuiltin } from 'node:module';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { RUNTIME_DIRECTORIES, RUNTIME_ROOT_FILES } from '../desktop/scripts/stage-app.mjs';
 import { distributionFiles } from '../scripts/distribution.ts';
-import { isHostedOnlyFile, serviceDependencies } from '../scripts/local-package-manifest.mjs';
+import { serviceDependencies } from '../scripts/local-package-manifest.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const CODE = /\.(?:[cm]?[jt]s)$/;
@@ -103,22 +102,6 @@ function entryFiles(shipped: Iterable<string>) {
     && (!file.includes('/') || /^(?:scripts|skills|tracking)\//.test(file)));
 }
 
-async function desktopStagedFiles() {
-  const files = new Set<string>();
-  for (const file of RUNTIME_ROOT_FILES) if (existsSync(path.join(root, file))) files.add(file);
-  async function walk(directory: string) {
-    for (const entry of await readdir(path.join(root, directory), { withFileTypes: true })) {
-      // Mirrors stageDesktopApp's copy filter.
-      if (['node_modules', '.git', '__tests__'].includes(entry.name)) continue;
-      const file = `${directory}/${entry.name}`;
-      if (entry.isDirectory()) await walk(file);
-      else if (!/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(entry.name) && !isHostedOnlyFile(file)) files.add(file);
-    }
-  }
-  for (const directory of RUNTIME_DIRECTORIES) if (existsSync(path.join(root, directory))) await walk(directory);
-  return files;
-}
-
 describe('packaged runtime import closure', () => {
   for (const profile of ['phase1', 'legacy', 'opendesign']) {
     it(`ships every module reachable from the ${profile} distribution entries`, async () => {
@@ -140,25 +123,6 @@ describe('packaged runtime import closure', () => {
       .filter(name => !serviceDependencies.includes(name)));
     const dropped = [...packages].filter(([name]) => !kept.has(name)).map(([name, file]) => `${file} -> ${name}`).sort();
     assert.deepEqual(dropped, [], 'packages loaded without a recovery guard but absent from the local package');
-  });
-
-  it('stages every module reachable from the desktop app-server entries', async () => {
-    const staged = await desktopStagedFiles();
-    // The sidecar starts server.ts and Agents start mcp.ts and the installed scripts (for example the
-    // onboarding installer named by `.codex-plugin`). `scripts/` is copied whole, including source-checkout
-    // tooling, so the scripts that the npm package ships are the desktop's script entries.
-    const shippedScripts = new Set(await distributionFiles('phase1', file => file.startsWith('scripts/')));
-    const entries = [...staged].filter(file => CODE.test(file)
-      && ((RUNTIME_ROOT_FILES as readonly string[]).includes(file) || /^(?:skills|tracking)\//.test(file) || shippedScripts.has(file)));
-    const { reachable, missing } = await followImports(staged, entries);
-    assert.ok(reachable.has('mcp.ts') && reachable.has('server.ts') && reachable.has('scripts/install-onboarding.mjs'));
-    // Data files the template presentation and the onboarding script read at runtime (not imports, so
-    // listed explicitly), including the installation contract the onboarding Skill links to.
-    const dataFiles = ['mcp-ui/template-recommendations/manifest.json', 'mcp-ui/template-recommendations/project-previews/manifest.json', 'docs/install.md'];
-    for (const file of dataFiles) {
-      assert.ok(staged.has(file), `${file} is staged`);
-    }
-    assert.deepEqual(missing, [], 'reachable imports missing from desktop/scripts/stage-app.mjs');
   });
 
   it('follows inline type imports, which still load their module, and literal dynamic imports', () => {

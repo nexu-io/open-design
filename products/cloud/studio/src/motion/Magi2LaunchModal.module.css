@@ -443,6 +443,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  contain: layout style paint;
   font-family: var(--motion-promo-font-display);
   font-size: 14.5px;
   font-weight: 600;
@@ -456,6 +457,7 @@
   display: inline-flex;
   justify-content: center;
   min-width: 2.2ch;
+  contain: layout style;
   background: linear-gradient(180deg, var(--motion-promo-slate-white) 18%, var(--motion-promo-slate-text) 62%, var(--motion-promo-slate-edge) 100%);
   -webkit-background-clip: text;
   background-clip: text;

@@ -5,7 +5,7 @@ import { contentPolicyCategory } from '../../../../../packages/opentv-shared/con
 import { outputPolicyNotice } from '../i18n/content-policy.ts';
 import { failureGuide, localizeWorkflowSummary } from '../i18n/workflow-failure.ts';
 import type { Locale } from '../i18n/locale.ts';
-import { formatCloudCreditsAsUsd } from '../store/cloudQuotePlan.ts';
+import { formatCloudCreditsAsUsd, formatUsdTwoDecimals } from '../store/cloudQuotePlan.ts';
 
 // Defer the brand pattern so mounted builds can drop this module from the store entry.
 function archivePattern() {
@@ -35,14 +35,60 @@ export interface FormatUserErrorOptions {
   batchWarning?: boolean;
   errorCode?: string;
   context?: 'node' | 'agent' | 'toast' | 'general';
+  requiredUsd?: number;
 }
 
 export function extractRequiredCredits(message?: string | null): number | undefined {
   if (!message) return undefined;
-  const match = /required\s+credits\s*[:=]\s*(\d+)/i.exec(message);
+  const match = /required\s+credits\s*[:=]\s*(\d{1,3}(?:,\d{3})+|\d+)(?![\d.,])/i.exec(message);
   if (!match) return undefined;
-  const parsed = Number.parseInt(match[1], 10);
+  const parsed = Number.parseInt(match[1].replaceAll(',', ''), 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function readPositiveUsd(value: unknown): number | undefined {
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : undefined;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value.trim());
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+  }
+  return undefined;
+}
+
+export function extractRequiredUsdLabel(
+  input: unknown,
+  raw: string,
+  opts?: FormatUserErrorOptions,
+): string | undefined {
+  const optUsd = readPositiveUsd(opts?.requiredUsd);
+  if (optUsd !== undefined) return formatUsdTwoDecimals(optUsd);
+
+  if (input && typeof input === 'object') {
+    const rec = input as {
+      requiredUsd?: unknown;
+      billing?: { requiredUsd?: unknown };
+      body?: { requiredUsd?: unknown; billing?: { requiredUsd?: unknown } };
+    };
+    const structured =
+      readPositiveUsd(rec.requiredUsd)
+      ?? readPositiveUsd(rec.billing?.requiredUsd)
+      ?? readPositiveUsd(rec.body?.requiredUsd)
+      ?? readPositiveUsd(rec.body?.billing?.requiredUsd);
+    if (structured !== undefined) return formatUsdTwoDecimals(structured);
+  }
+
+  const usdLabelMatch = /\(?\brequired\s*(?:usd|amount)?\s*[:=]\s*(<)?\$(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)(?![\d.,])\)?/i.exec(raw);
+  if (usdLabelMatch?.[2]) {
+    const parsed = readPositiveUsd(usdLabelMatch[2].replaceAll(',', ''));
+    if (parsed !== undefined) {
+      if (usdLabelMatch[1] === '<' && parsed === 0.01) return '<$0.01';
+      return formatUsdTwoDecimals(parsed);
+    }
+  }
+
+  const credits = extractRequiredCredits(raw);
+  if (credits) return formatCloudCreditsAsUsd(credits);
+  return undefined;
 }
 
 function extractRawMessage(input: unknown): string {
@@ -91,11 +137,10 @@ function hasCjk(text: string): boolean {
   return /[\u4e00-\u9fff]/.test(text);
 }
 
-function formatByErrorCode(code: string, raw: string, isZh: boolean): string {
+function formatByErrorCode(code: string, raw: string, isZh: boolean, requiredAmount?: string): string {
   if (code === 'insufficient_balance') {
-    const credits = extractRequiredCredits(raw);
-    if (credits) {
-      const amount = formatCloudCreditsAsUsd(credits);
+    const amount = requiredAmount ?? extractRequiredUsdLabel(undefined, raw);
+    if (amount) {
       return isZh
         ? `OpenDesign 余额不足（本次需 ${amount}），本次未扣费`
         : `Insufficient OpenDesign balance (${amount} required, not charged)`;
@@ -201,8 +246,10 @@ export function formatUserError(
       : 'Content review failed. Edit the prompt or replace the reference image.';
   }
 
+  const requiredAmount = extractRequiredUsdLabel(input, raw, opts);
+
   if (opts?.errorCode) {
-    const known = formatByErrorCode(opts.errorCode, raw, isZh);
+    const known = formatByErrorCode(opts.errorCode, raw, isZh, requiredAmount);
     if (known) return known;
   }
 
@@ -250,7 +297,7 @@ export function formatUserError(
         ? `${byokProvider} 账户余额不足，请前往对应平台充值或切换其他模型`
         : `Insufficient balance on ${byokProvider}. Top up there or switch models.`;
     }
-    return formatByErrorCode('insufficient_balance', raw, isZh);
+    return formatByErrorCode('insufficient_balance', raw, isZh, requiredAmount);
   }
 
   // 2. Plan / Entitlement (403)

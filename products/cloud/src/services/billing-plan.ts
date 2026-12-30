@@ -30,7 +30,7 @@ export function normalizePlanTier(
   }
   const tier = raw.trim().toLowerCase();
   if (
-    ['plus', 'pro', 'max', 'team', 'enterprise'].includes(tier) ||
+    ['plus', 'pro', 'max', 'ultra_200', 'ultra_300', 'ultra_400', 'team', 'enterprise'].includes(tier) ||
     tier.startsWith('team_')
   ) {
     return { plan: tier, mediaEntitlement: 'included' };

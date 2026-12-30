@@ -8,6 +8,7 @@ import * as cloudExportImageModule from '../../../packages/opendesign-studio/src
 import { I18nProvider } from '../i18n/I18n';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import * as trackingV2 from '../motion/trackingV2';
 import { ArtifactDeliverableCard } from './ArtifactDeliverableCard';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -48,6 +49,7 @@ describe('ArtifactDeliverableCard cloud PNG/JPG export', () => {
     const exportSpy = vi.spyOn(cloudExportImageModule, 'runCloudBrowserExport').mockImplementation(
       async format => (format === 'png' ? 'Poster.png' : 'Poster.jpg'),
     );
+    const trackSpy = vi.spyOn(trackingV2, 'trackV2ElementClicked').mockReturnValue('queued');
 
     const artifact: SuperAgentArtifact = {
       id: 'design:d-poster-1',
@@ -105,5 +107,17 @@ describe('ArtifactDeliverableCard cloud PNG/JPG export', () => {
       fallbackTitle: 'Launch Poster',
     }));
     expect(onNotify).toHaveBeenCalledWith('Exported Poster.jpg', 'info');
+    expect(trackSpy).toHaveBeenCalledTimes(2);
+    expect(trackSpy).toHaveBeenNthCalledWith(
+      1,
+      { page: 'chat', area: 'chat_action_card', element: 'export', work_id: 'd-poster-1', option_value: 'png' },
+      { studio: 'super_agent', workType: 'design' },
+    );
+    expect(trackSpy).toHaveBeenNthCalledWith(
+      2,
+      { page: 'chat', area: 'chat_action_card', element: 'export', work_id: 'd-poster-1', option_value: 'jpg' },
+      { studio: 'super_agent', workType: 'design' },
+    );
+    expect(trackSpy).not.toHaveBeenCalledWith(expect.objectContaining({ element: 'download_export' }), expect.anything());
   });
 });
