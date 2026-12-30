@@ -166,7 +166,14 @@ export function directEmail(attempt: Attempt, fetcher: typeof fetch = fetch) {
   const transport: EmbeddedAuthTransport = {
     start: ({ email: address, locale, turnstileToken, resend }) => submit(async () => {
       const normalized = address.trim().toLowerCase();
-      if (stage !== (resend ? 'verify' : 'email') || !attempt.chooseEmail() || !turnstileToken || (resend && (!flowId || normalized !== email))) throw unavailable;
+      // Another address may replace an unfinished password or code step. A verified address may not.
+      const replacing = !resend && (stage === 'password' || stage === 'verify') && normalized !== email;
+      if ((!replacing && stage !== (resend ? 'verify' : 'email')) || !attempt.chooseEmail() || !turnstileToken || (resend && (!flowId || normalized !== email))) throw unavailable;
+      if (replacing) {
+        stage = 'email';
+        flowId = undefined;
+        attemptId = undefined;
+      }
       // Cancel a disconnected provider before starting any credential request.
       attempt.retirePopup();
       const remaining = (sentUntil.get(normalized) ?? 0) - Date.now();

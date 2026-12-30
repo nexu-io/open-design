@@ -460,6 +460,16 @@ button.om-app-brand {
   color: var(--motion-strong);
 }
 
+.om-app-sidebar-hover-icon > [data-variant='fill'] {
+  display: none;
+}
+
+.om-app-sidebar-hover-icon[data-filled='true'],
+.om-app-sidebar-item:hover .om-app-sidebar-hover-icon {
+  & > [data-variant='line'] { display: none; }
+  & > [data-variant='fill'] { display: block; }
+}
+
 .om-app-sidebar-item-label {
   flex: 1 1 auto;
   min-width: 0;
@@ -781,6 +791,21 @@ button.om-app-brand {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+}
+
+/* Keep the workspace controls above the first row of Explore cards. */
+.om-app-stage-body[data-workspace-explore] > :is(.om-stage-top-right-bar, .om-app-collapsed-bar[data-variant='bar']) {
+  position: relative;
+  flex-shrink: 0;
+  inset: auto;
+}
+
+.om-app-stage-body[data-workspace-explore] > .motion-workspace {
+  --stage-inset: 0px;
+}
+
+.om-app-stage-body[data-workspace-explore] .om-home-landing {
+  padding-top: var(--motion-space-8);
 }
 
 /* Top-right controls float over the stage; each page reserves only its own inner clearance. */

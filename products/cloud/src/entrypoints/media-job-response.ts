@@ -1,3 +1,4 @@
+import type { VelaBlock } from '../services/vela-preflight.ts';
 import { classifyAudioKind } from '../../shared/audio-kind.ts';
 import type { AuthContext } from '../contracts/auth.ts';
 import type { jobs } from '../db/schema/jobs.ts';
@@ -106,6 +107,7 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
       : typeof result.assetId === 'string' && typeof result.versionId === 'string'
         ? [{ assetId: result.assetId, versionId: result.versionId }]
         : [];
+  const preflight = row.state === 'failed' ? result.preflight as VelaBlock | undefined : undefined;
   const balanceLowGuidance =
     row.state === 'failed' && isInsufficientBalanceError(row.errorCode)
       ? buildCloudBalanceLowGuidance({
@@ -178,6 +180,17 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
           guidance: balanceLowGuidance.instruction,
         }
       : {}),
+    ...(preflight ? {
+      preflight,
+      retryable: false,
+      alternatives: preflight.alternatives,
+      guidance: row.errorMessage,
+      ...(preflight.upgradeUrl ? { upgradeUrl: preflight.upgradeUrl } : {}),
+      ...(preflight.rechargeUrl ? {
+        topupUrl: preflight.rechargeUrl,
+        topup: { ...balanceLowGuidance?.topup, url: preflight.rechargeUrl, instruction: row.errorMessage },
+      } : {}),
+    } : {}),
     createdAt: row.createdAt.getTime(),
     updatedAt: row.updatedAt.getTime(),
     ...(row.startedAt ? { startedAt: row.startedAt.getTime() } : {}),

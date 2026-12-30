@@ -14,7 +14,7 @@ export const serviceDependencies = [
 const serviceScripts = [
   'start:cloud', 'dev:cloud', 'test:cloud', 'typecheck:cloud', 'worker:media', 'worker:render',
   'catalog:sync', 'db:generate', 'db:migrate', 's3:init', 'templates:filmstrips',
-  'test:preview-collaboration', 'desktop:build:hosted',
+  'test:preview-collaboration',
 ];
 
 // These clips and posters belong to the hosted entitlement modal. Both Studio

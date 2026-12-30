@@ -13856,6 +13856,8 @@ button.om-sa-stream-title:hover:not(:disabled) {
 .om-sa-composer-placeholder:has(.om-sa-example-text) {
   display: flex;
   align-items: baseline;
+  justify-content: space-between;
+  width: 100%;
   column-gap: var(--motion-space-8);
 }
 
@@ -13865,12 +13867,16 @@ button.om-sa-stream-title:hover:not(:disabled) {
 }
 
 .om-sa-example-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .om-sa-example-hint {
   flex: none;
+  white-space: nowrap;
 }
 
 .om-sa-composer[data-motion-integrated] .om-sa-composer-placeholder:has(.om-sa-example-text) {

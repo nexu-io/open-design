@@ -63,7 +63,6 @@ const EXPIRED_CACHED_REFERENCE_CODES = new Set<string>([
   'reference_not_found',
   'input_not_found',
   'upload_expired',
-  'not_found',
 ]);
 
 export const CLOUD_MEDIA_MODALITY_POLL_TIMEOUT_MS: Readonly<Record<AssetModality, number>> = {
@@ -320,16 +319,9 @@ export function classifyBalanceCircuitTrigger(error: unknown): {
 
 export function isExpiredCachedReferenceSubmitError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
+  // Refreshing references rotates the paid submission key. A missing endpoint
+  // or an inconclusive receipt is not evidence that the asset expired.
   if ('outcomeUnknown' in error && error.outcomeUnknown === true) return false;
-  const status =
-    error instanceof GatewayError
-      ? error.status
-      : error instanceof ProviderError
-        ? error.status
-        : typeof (error as { status?: unknown }).status === 'number'
-          ? (error as { status: number }).status
-          : undefined;
-  if (status === 404 || status === 410) return true;
   const rawCode =
     error instanceof GatewayError
       ? error.code.toLowerCase()
