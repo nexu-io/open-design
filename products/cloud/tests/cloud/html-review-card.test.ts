@@ -7,7 +7,7 @@ import { createCardSender, pendingCard, resultCard, reviewSettings } from '../..
 import { seoVersion } from '../../src/services/html-community/seo-review.ts';
 import { reviewerPreviewRoutes } from '../../src/routes/html-community/reviewer-preview.ts';
 import { createFeishuReviewRoutes } from '../../src/routes/html-community/feishu-review.ts';
-import { author, bundle, config, fakeFeishu, payload, reviewerA, reviewerB, settings, signed, previewLink } from './html-review.fixture.ts';
+import { cardButtons, author, bundle, config, fakeFeishu, payload, reviewerA, reviewerB, settings, signed, previewLink } from './html-review.fixture.ts';
 
 test('manual submissions bypass the outbox without Feishu credentials', async t => {
   const h = await createHarness();
@@ -39,14 +39,23 @@ test('review cards name the work, the reviewer and the Beijing time in every sta
   const warnings = Array.from({ length: 5 }, (_, index) => 'Warning ' + index);
   const pending = JSON.stringify(pendingCard({ ...submission, preflight: { ...submission.preflight!, warnings } }, 'https://preview.example.invalid/review'));
   assert.ok(pending.includes('Warning 2') && !pending.includes('Warning 3') && pending.includes('还有 2 条提醒'));
+  const target = { submissionId: submission.id, version: seoVersion(submission) };
+  const approvedSnapshot = { revision: submission.snapshotRevision!, entryPath: submission.entryPath! };
   const at = Date.UTC(2026, 11, 29, 16, 5);
   for (const [decision, title] of [['approved', '作品已通过'], ['rejected', '作品未通过'], ['taken_down', '作品已下架']] as const) {
-    const content = JSON.stringify(resultCard(submission.id, { decision, actorId: reviewerA, at, work: submission }));
+    const content = JSON.stringify(resultCard(target, { decision, actorId: reviewerA, at, approvedSnapshot, work: submission }));
     for (const part of [title, submission.title, '12 月 30 日 00:05']) assert.ok(content.includes(part), part);
     assert.ok(content.includes('"tag":"person"') && content.includes(reviewerA));
-    assert.ok(!content.includes('"behaviors"'));
+    if (decision === 'approved') {
+      const original = cardButtons(pending).find(button => button.text.content === '下架')!;
+      assert.deepEqual(cardButtons(content), [{
+        ...original, type: 'danger',
+        behaviors: [{ type: 'callback', value: { ...target, decision: 'taken_down', fromApproved: true } }],
+      }]);
+    } else assert.ok(!content.includes('"behaviors"'));
   }
-  const expired = JSON.stringify(resultCard(submission.id, { decision: 'expired', actorId: '', at }));
+  const expired = JSON.stringify(resultCard(target, { decision: 'expired', actorId: '', at }));
+  assert.deepEqual(cardButtons(expired), []);
   assert.ok(expired.includes(submission.id) && expired.includes('已过期') && !expired.includes('"tag":"person"'));
 });
 

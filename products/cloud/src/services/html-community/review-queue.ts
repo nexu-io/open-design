@@ -27,20 +27,26 @@ export async function applyReviewAction(db: Database, service: HtmlCommunityServ
       eq(cards.submissionId, input.submissionId), eq(cards.version, input.version), eq(cards.messageId, input.messageId),
     )).for('update');
     if (!row) return { status: 'invalid' } as const;
-    if (row.result) return { status: row.result.decision === 'expired' ? 'expired' : 'processed' } as const;
-    if (row.status !== 'sent') return { status: 'invalid' } as const;
+    // A delayed click from the pending card must not override a concurrent approval.
+    const approvedSnapshot = row.result?.decision === 'approved' && input.fromApproved && input.decision === 'taken_down'
+      ? row.result.approvedSnapshot : undefined;
+    if (row.result && !approvedSnapshot) return { status: row.result.decision === 'expired' ? 'expired' : 'processed' } as const;
+    if (!row.result && (input.fromApproved || row.status !== 'sent')) return { status: 'invalid' } as const;
 
     const [receipt] = await tx.insert(receipts).values({ eventId: input.eventId, nonce: input.nonce })
       .onConflictDoNothing().returning();
     if (!receipt) return { status: 'replay' } as const;
     const store = createTransactionalHtmlCommunityStore(tx);
     const updated = input.decision === 'refresh' ? null
-      : await service.moderateReviewCard(store, { ...input, decision: input.decision });
+      : await service.moderateReviewCard(store, { ...input, decision: input.decision, approvedSnapshot });
     const refresh = input.decision === 'refresh' && isPendingTarget(await store.getSubmission(input.submissionId), input);
     // A job with an existing message and no decision refreshes the original pending card.
     const result: ReviewResult | null = refresh ? null : {
       decision: updated && input.decision !== 'refresh' ? input.decision : 'expired',
       actorId: input.actorId, at: updated?.updatedAt ?? Date.now(),
+      ...(updated?.snapshotRevision && updated.entryPath && input.decision === 'approved' && {
+        approvedSnapshot: { revision: updated.snapshotRevision, entryPath: updated.entryPath },
+      }),
       ...(updated && { work: { title: updated.title, authorName: updated.authorName, category: updated.category } }),
     };
     await tx.update(cards).set(asUpdate(cards, {

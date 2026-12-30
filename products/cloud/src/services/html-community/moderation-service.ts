@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { type HtmlCommunityItem, type HtmlCommunityModerationStatus } from '../../../shared/html-community.ts';
-import { previewSettings, reviewSettings, type ReviewConfig } from './review-card.ts';
+import { previewSettings, reviewSettings, type ReviewConfig, type ReviewResult } from './review-card.ts';
 import { requireIndependentReviewer, reviewerAccounts } from './reviewer-accounts.ts';
 import { createReviewerPreview } from './reviewer-preview.ts';
 import { createCloudHtmlCatalog } from './curated-catalog.ts';
@@ -223,10 +223,16 @@ export abstract class HtmlModerationService {
 
   async moderateReviewCard(store: HtmlCommunityStorePort, input: {
     submissionId: string; version: string; actorId: string; decision: 'approved' | 'rejected' | 'taken_down';
+    approvedSnapshot?: ReviewResult['approvedSnapshot'];
   }) {
     const item = await store.getSubmission(input.submissionId);
-    if (!item || item.id !== input.submissionId || item.visibility !== 'public' ||
-        item.moderationStatus !== 'pending' || seoVersion(item) !== input.version) return null;
+    if (!item || item.id !== input.submissionId || item.visibility !== 'public') return null;
+    const snapshot = input.approvedSnapshot;
+    if (snapshot) {
+      // SEO updates change seoVersion, but leave the approved files intact.
+      if (input.decision !== 'taken_down' || !acceptsSeoDraft(item) ||
+          item.snapshotRevision !== snapshot.revision || item.entryPath !== snapshot.entryPath) return null;
+    } else if (item.moderationStatus !== 'pending' || seoVersion(item) !== input.version) return null;
     requireIndependentReviewer(item, this.cardReviewers.get(input.actorId));
     try {
       return await this.writeModeration(store, item, input);
