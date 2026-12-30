@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import test from 'node:test';
 import type { PilotClient } from '@powerformer-internal/pilot-sdk';
 import type { SuperAgentChat } from '../../../shared/super-agent.ts';
 import { canonicalV2TurnId } from '../../../tracking/v2/contract.ts';
-import { createPilotClient } from './client.ts';
+import { sha256FromShelfEtag, shelfAttachmentStore } from '../shelf/attachments.ts';
+import { classifyObservedAttachmentCategory, preparePilotAttachments } from './attachments.ts';
+import { createPilotClient, type ObservedUserAttachment } from './client.ts';
 import { pilotInputRequestId, pilotTurnIdentity, runPilotTurn, type PilotSession, type PilotTurnDeps } from './run.ts';
 
 test('Pilot grant IDs take precedence for observation without changing MCP token ownership', () => {
@@ -252,4 +254,183 @@ test('Rebuilt sessions cannot silently change the admitted product', async () =>
   deps.sessions.rebuildSession = async () => ({ ...session, sessionId: 'new', mediaTarget: undefined });
   assert.equal((await runPilotTurn({ chat }, { requestId: 'attempt', text: 'Generate' }, deps)).state, 'failed');
   assert.deepEqual(sends.map(s => s.options.mediaProduct), ['design']);
+});
+
+test('preparePilotAttachments collects only user-uploaded files with persistent shelf refs across all categories (OPEND-7933)', async () => {
+  const shaImage = createHash('sha256').update('img-bytes').digest('hex');
+  const shaZip = createHash('sha256').update('zip-bytes').digest('hex');
+  const uploads = new Map([
+    ['u-img', { name: 'hero.png', relativePath: 'refs/hero.png', mimeType: 'image/png', sizeBytes: 100, sha256: shaImage, shelf: { projectId: 'proj-uploads', path: 'u-img/refs/hero.png' } }],
+    ['u-vid', { name: 'clip.mp4', relativePath: 'clip.mp4', mimeType: 'video/mp4', sizeBytes: 200, shelf: { projectId: 'proj-uploads', path: 'u-vid/clip.mp4' } }],
+    ['u-aud', { name: 'bgm.mp3', relativePath: 'bgm.mp3', mimeType: 'audio/mpeg', sizeBytes: 300, shelf: { projectId: 'proj-uploads', path: 'u-aud/bgm.mp3' } }],
+    ['u-doc', { name: 'spec.pdf', relativePath: 'spec.pdf', mimeType: 'application/pdf', sizeBytes: 400, shelf: { projectId: 'proj-uploads', path: 'u-doc/spec.pdf' } }],
+    ['u-zip', { name: 'bundle.zip', relativePath: 'bundle.zip', mimeType: 'application/octet-stream', sizeBytes: 500, sha256: shaZip, shelf: { projectId: 'proj-uploads', path: 'u-zip/bundle.zip' } }],
+    ['u-bin', { name: 'raw.dat', relativePath: 'raw.dat', mimeType: 'application/octet-stream', sizeBytes: 600, shelf: { projectId: 'proj-uploads', path: 'u-bin/raw.dat' } }],
+    ['u-special', { name: 'banner #1?100%\x7f.png', relativePath: 'banner #1?100%.png', mimeType: 'image/png; charset=utf-8', sizeBytes: 700, shelf: { projectId: 'proj-uploads', path: 'u-special/banner #1?100%.png' } }],
+    ['u-bad-proj', { name: 'escape.png', relativePath: 'escape.png', mimeType: 'image/png', sizeBytes: 800, shelf: { projectId: '..', path: 'u-bad-proj/escape.png' } }],
+    ['u-bad-bslash', { name: 'win\\file.png', relativePath: 'win\\file.png', mimeType: 'image/png', sizeBytes: 801, shelf: { projectId: 'proj-uploads', path: 'u-bad-bslash/win\\file.png' } }],
+    ['u-bad-long', { name: 'long.png', relativePath: 'long.png', mimeType: 'image/png', sizeBytes: 802, shelf: { projectId: 'proj-uploads', path: `u-bad-long/${'x'.repeat(385)}.png` } }],
+  ]);
+
+  const prepared = await preparePilotAttachments([
+    { id: 'u-img', kind: 'file', title: 'refs/hero.png', rootKey: 'upload', filePath: 'refs/hero.png' },
+    { id: 'u-vid', kind: 'file', title: 'clip.mp4', rootKey: 'upload', filePath: 'clip.mp4' },
+    { id: 'u-aud', kind: 'file', title: 'bgm.mp3', rootKey: 'upload', filePath: 'bgm.mp3' },
+    { id: 'u-doc', kind: 'file', title: 'spec.pdf', rootKey: 'upload', filePath: 'spec.pdf' },
+    { id: 'u-zip', kind: 'file', title: 'bundle.zip', rootKey: 'upload', filePath: 'bundle.zip' },
+    { id: 'u-bin', kind: 'file', title: 'raw.dat', rootKey: 'upload', filePath: 'raw.dat' },
+    { id: 'u-special', kind: 'file', title: 'banner #1?100%.png', rootKey: 'upload', filePath: 'banner #1?100%.png' },
+    { id: 'u-bad-proj', kind: 'file', title: 'escape.png', rootKey: 'upload', filePath: 'escape.png' },
+    { id: 'u-bad-bslash', kind: 'file', title: 'win\\file.png', rootKey: 'upload', filePath: 'win\\file.png' },
+    { id: 'u-bad-long', kind: 'file', title: 'long.png', rootKey: 'upload', filePath: 'long.png' },
+    // Non-upload attachments must be excluded from user original upload telemetry:
+    { id: 'gen-file', kind: 'file', title: 'index.html', rootKey: 'game:game-1', filePath: 'index.html' },
+    { id: 'lib-1', kind: 'asset', title: 'generated.png', versionId: 'v-1' },
+    { id: 'ann-1', kind: 'browser-annotation', title: 'Preview note', annotation: { mode: 'point', comment: 'Fix button', screenshotUrl: '/motion-api/super-agent/annotations/shot-1' } as never },
+  ], {
+    upload: async id => uploads.get(id) ?? null,
+    screenshot: async () => ({ shelf: { projectId: 'proj-uploads', path: 'shot-1/shot-1.png' }, sizeBytes: 50 }),
+    hasGame: async () => true,
+    libraryVersion: async () => ({
+      filename: 'generated.png',
+      mimeType: 'image/png',
+      sizeBytes: 99,
+      shelf: { projectId: 'proj-lib', path: 'generated.png', revision: '1' },
+    }),
+    copyToGame: async () => {},
+  });
+
+  assert.ok(prepared);
+  assert.deepEqual(prepared.observedUploads, [
+    { id: 'u-img', name: 'hero.png', mimeType: 'image/png', category: 'image', sizeBytes: 100, sha256: shaImage, storageRef: 'shelf://proj-uploads/u-img/refs/hero.png' },
+    { id: 'u-vid', name: 'clip.mp4', mimeType: 'video/mp4', category: 'video', sizeBytes: 200, storageRef: 'shelf://proj-uploads/u-vid/clip.mp4' },
+    { id: 'u-aud', name: 'bgm.mp3', mimeType: 'audio/mpeg', category: 'audio', sizeBytes: 300, storageRef: 'shelf://proj-uploads/u-aud/bgm.mp3' },
+    { id: 'u-doc', name: 'spec.pdf', mimeType: 'application/pdf', category: 'document', sizeBytes: 400, storageRef: 'shelf://proj-uploads/u-doc/spec.pdf' },
+    { id: 'u-zip', name: 'bundle.zip', mimeType: 'application/octet-stream', category: 'archive', sizeBytes: 500, sha256: shaZip, storageRef: 'shelf://proj-uploads/u-zip/bundle.zip' },
+    { id: 'u-bin', name: 'raw.dat', mimeType: 'application/octet-stream', category: 'other', sizeBytes: 600, storageRef: 'shelf://proj-uploads/u-bin/raw.dat' },
+    { id: 'u-special', name: 'banner #1?100%.png', mimeType: 'image/png', category: 'image', sizeBytes: 700, storageRef: 'shelf://proj-uploads/u-special/banner %231%3F100%25.png' },
+  ]);
+  assert.equal(classifyObservedAttachmentCategory('text/markdown', 'notes.md'), 'document');
+  assert.equal(classifyObservedAttachmentCategory('application/zip', 'archive'), 'archive');
+});
+
+test('shelfAttachmentStore.find exposes Shelf SHA-256 ETag fallback for pre-existing uploads (OPEND-7933)', async () => {
+  const digest = 'f'.repeat(64);
+  const store = shelfAttachmentStore({
+    workspaceKey: 'ws-1',
+    client: {
+      createProject: async () => ({ projectId: 'proj-att' }),
+      stat: async () => ({ path: 'u-1/ref.png', size: 123, etag: `"sha256:${digest}"` }),
+    } as never,
+  });
+  const found = await store.find({ kind: 'upload', id: 'u-1', name: 'ref.png', relativePath: 'ref.png' });
+  assert.deepEqual(found, { projectId: 'proj-att', path: 'u-1/ref.png', size: 123, etag: `"sha256:${digest}"` });
+  assert.equal(sha256FromShelfEtag(found?.etag), digest);
+  assert.equal(sha256FromShelfEtag('"md5:1234"'), undefined);
+});
+
+test('runPilotTurn records only newly uploaded attachments per turn across 3 turns and degrades silently on telemetry error (OPEND-7933)', async () => {
+  const { chat, sends, deps } = fixture('chat-7933');
+  const owner = { workspaceId: randomUUID(), userId: randomUUID() };
+  deps.owner = owner;
+  const warnings: Array<{ message: string; detail?: Record<string, unknown> }> = [];
+  deps.log = (message, detail) => warnings.push({ message, detail });
+
+  const attA: ObservedUserAttachment = {
+    id: 'up-a', name: 'a.png', mimeType: 'image/png', category: 'image',
+    sizeBytes: 101, sha256: 'a'.repeat(64), storageRef: 'shelf://proj-ws/up-a/a.png',
+  };
+  const attB: ObservedUserAttachment = {
+    id: 'up-b', name: 'b.mp4', mimeType: 'video/mp4', category: 'video',
+    sizeBytes: 202, sha256: 'b'.repeat(64), storageRef: 'shelf://proj-ws/up-b/b.mp4',
+  };
+  const attC: ObservedUserAttachment = {
+    id: 'up-c', name: 'c.zip', mimeType: 'application/zip', category: 'archive',
+    sizeBytes: 303, sha256: 'c'.repeat(64), storageRef: 'shelf://proj-ws/up-c/c.zip',
+  };
+
+  // Turn 1: uploads A
+  const msg1Id = randomUUID();
+  chat.messages.push({
+    id: msg1Id, role: 'user', text: 'Round 1 with A', createdAt: 1,
+    attachments: [{ id: 'up-a', kind: 'file', title: 'a.png', rootKey: 'upload' }],
+  } as SuperAgentChat['messages'][number]);
+  deps.attachments = {
+    hasFiles: true,
+    observedUploads: [attA],
+    conversationProject: async () => 'conv-att',
+    handOver: async () => ({ text: '', attachments: [] }),
+  };
+  assert.equal((await runPilotTurn({ chat, turnUserMessageId: msg1Id }, { requestId: 'r1', text: 'Round 1 with A' }, deps)).state, 'idle');
+
+  // Turn 2: text-only follow-up (no attachments; A must not bleed over)
+  const msg2Id = randomUUID();
+  chat.messages.push({ id: msg2Id, role: 'user', text: 'Round 2 text only', createdAt: 2 } as SuperAgentChat['messages'][number]);
+  deps.attachments = undefined;
+  assert.equal((await runPilotTurn({ chat, turnUserMessageId: msg2Id }, { requestId: 'r2', text: 'Round 2 text only' }, deps)).state, 'idle');
+
+  // Turn 3: uploads B and C (even if historical A were somehow listed, priorTurnUploadIds excludes A)
+  const msg3Id = randomUUID();
+  chat.messages.push({
+    id: msg3Id, role: 'user', text: 'Round 3 with B and C', createdAt: 3,
+    attachments: [
+      { id: 'up-b', kind: 'file', title: 'b.mp4', rootKey: 'upload' },
+      { id: 'up-c', kind: 'file', title: 'c.zip', rootKey: 'upload' },
+    ],
+  } as SuperAgentChat['messages'][number]);
+  deps.attachments = {
+    hasFiles: true,
+    observedUploads: [attA, attB, attC],
+    conversationProject: async () => 'conv-att',
+    handOver: async () => ({ text: '', attachments: [] }),
+  };
+  assert.equal((await runPilotTurn({ chat, turnUserMessageId: msg3Id }, { requestId: 'r3', text: 'Round 3 with B and C' }, deps)).state, 'idle');
+
+  // Turn 4: telemetry getter throws — must degrade silently, log warning, and complete turn
+  const msg4Id = randomUUID();
+  chat.messages.push({ id: msg4Id, role: 'user', text: 'Round 4 resilient', createdAt: 4 } as SuperAgentChat['messages'][number]);
+  deps.attachments = {
+    hasFiles: false,
+    get observedUploads(): readonly ObservedUserAttachment[] {
+      throw new Error('telemetry boom');
+    },
+    conversationProject: async () => 'conv-att',
+    handOver: async () => ({ text: '', attachments: [] }),
+  };
+  assert.equal((await runPilotTurn({ chat, turnUserMessageId: msg4Id }, { requestId: 'r4', text: 'Round 4 resilient' }, deps)).state, 'idle');
+
+  assert.equal(sends.length, 4);
+  assert.deepEqual(sends[0].options.observationContext, {
+    ...owner, chatId: 'chat-7933', turnId: pilotInputRequestId('chat-7933', 'r1'), attachments: [attA],
+  });
+  assert.deepEqual(sends[1].options.observationContext, {
+    ...owner, chatId: 'chat-7933', turnId: pilotInputRequestId('chat-7933', 'r2'),
+  });
+  assert.deepEqual(sends[2].options.observationContext, {
+    ...owner, chatId: 'chat-7933', turnId: pilotInputRequestId('chat-7933', 'r3'), attachments: [attB, attC],
+  });
+  assert.deepEqual(sends[3].options.observationContext, {
+    ...owner, chatId: 'chat-7933', turnId: pilotInputRequestId('chat-7933', 'r4'),
+  });
+  assert.ok(warnings.some(w => w.message.includes('user attachment telemetry')));
+
+  // Turn 5: omitted turnUserMessageId must not mistakenly treat current user message in chat.messages as prior history
+  const attD: ObservedUserAttachment = {
+    id: 'up-d', name: 'd.pdf', mimeType: 'application/pdf', category: 'document',
+    sizeBytes: 404, sha256: 'd'.repeat(64), storageRef: 'shelf://proj-ws/up-d/d.pdf',
+  };
+  chat.messages.push({
+    id: randomUUID(), role: 'user', text: 'Round 5 unanchored', createdAt: 5,
+    attachments: [{ id: 'up-d', kind: 'file', title: 'd.pdf', rootKey: 'upload' }],
+  } as SuperAgentChat['messages'][number]);
+  deps.attachments = {
+    hasFiles: true,
+    observedUploads: [attD],
+    conversationProject: async () => 'conv-att',
+    handOver: async () => ({ text: '', attachments: [] }),
+  };
+  assert.equal((await runPilotTurn({ chat }, { requestId: 'r5', text: 'Round 5 unanchored' }, deps)).state, 'idle');
+  assert.deepEqual(sends[4].options.observationContext, {
+    ...owner, chatId: 'chat-7933', turnId: pilotInputRequestId('chat-7933', 'r5'), attachments: [attD],
+  });
 });

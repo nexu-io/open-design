@@ -30,6 +30,7 @@ import { isWorkflowChannelPack, type WorkflowChannelPack } from '../../../shared
 import { SANDBOX_WORKSPACE_ROOT } from '../../../shared/agent-projects.ts';
 import { isShelfFileBytesLimit } from '../../../shared/asset-limits.ts';
 import { gameAttachmentPath, type GameAttachmentCopy } from '../shelf/attachments.ts';
+import type { ObservedUserAttachment, ObservedUserAttachmentCategory } from './client.ts';
 import { CloudTurnError } from './models.ts';
 import {
   buildPilotWorkflowContext,
@@ -101,7 +102,14 @@ export function catalogBrandKitId(value: string | undefined): string | undefined
 /** What the server knows about the attachments it stored; each lookup is scoped to the current workspace. */
 export type PilotAttachmentSources = {
   /** An upload of this workspace by its ID, with where its bytes are in Shelf; null when there is none. */
-  upload(id: string): Promise<{ relativePath: string; mimeType: string; sizeBytes: number; shelf: ShelfLocation | null } | null>;
+  upload(id: string): Promise<{
+    name?: string;
+    relativePath: string;
+    mimeType: string;
+    sizeBytes: number;
+    sha256?: string;
+    shelf: ShelfLocation | null;
+  } | null>;
   /**
    * An annotation screenshot by its ID and file name, with its Shelf location and size (null when the deployment
    * keeps attachments on the data disk); null when it is missing.
@@ -167,6 +175,11 @@ export type PilotTurnAttachments = {
   handOver(input: { target?: AttachmentTarget; showImages: boolean }): Promise<PilotHandover>;
   /** The workspace's titles of the attached Motion projects it checked, by project ID (OPEND-6673). */
   readonly motionTitles: ReadonlyMap<string, string>;
+  /**
+   * Lightweight metadata for original user-uploaded files on this turn, backed by persistent Shelf storage
+   * (OPEND-7933). Excludes mounted project files, library assets, catalog items, and preview annotations.
+   */
+  readonly observedUploads: readonly ObservedUserAttachment[];
 };
 
 /**
@@ -333,7 +346,7 @@ type ResolvedWorkflowPoolFile = {
 };
 
 type Resolved =
-  | { kind: 'upload'; uploadId: string; name: string; file: Stored & { sizeBytes: number } }
+  | { kind: 'upload'; uploadId: string; name: string; originalName: string; sha256?: string; file: Stored & { sizeBytes: number } }
   | { kind: 'asset'; name: string; assetId: string; versionId: string; file: Stored & { sizeBytes: number } }
   | { kind: 'project'; type: 'project-file' | 'project-folder'; gameId: string; path: string }
   | { kind: 'motion-project'; projectId: string; title?: string; checked: boolean }
@@ -534,7 +547,14 @@ async function resolve(attachments: readonly SuperAgentResourceAttachment[], sou
       if (attachment.kind !== 'file') throw unsupported();
       const file = await sources.upload(attachment.id);
       if (!file) throw missing();
-      resolved.push({ kind: 'upload', uploadId: attachment.id, name: file.relativePath, file });
+      resolved.push({
+        kind: 'upload',
+        uploadId: attachment.id,
+        name: file.relativePath,
+        originalName: file.name || file.relativePath,
+        ...(file.sha256 ? { sha256: file.sha256 } : {}),
+        file,
+      });
       continue;
     }
     const gameId = projectGameId(attachment);
@@ -632,6 +652,110 @@ function shownImages(files: readonly Stored[]): Set<Stored> {
   return shown;
 }
 
+const ARCHIVE_MIMES = new Set([
+  'application/zip',
+  'application/x-zip-compressed',
+  'application/x-tar',
+  'application/gzip',
+  'application/x-gzip',
+  'application/x-7z-compressed',
+  'application/vnd.rar',
+  'application/x-rar-compressed',
+  'application/x-bzip2',
+  'application/x-xz',
+]);
+const ARCHIVE_EXT_RE = /\.(?:zip|tar|gz|tgz|bz2|xz|7z|rar)$/i;
+const DOCUMENT_MIMES = new Set([
+  'application/pdf',
+  'application/json',
+  'application/xml',
+  'application/msword',
+  'application/rtf',
+  'application/yaml',
+  'application/x-yaml',
+]);
+const DOCUMENT_EXT_RE = /\.(?:pdf|txt|md|markdown|csv|tsv|json|xml|yaml|yml|doc|docx|xls|xlsx|ppt|pptx|rtf|html|htm)$/i;
+const SHA256_RE = /^[0-9a-f]{64}$/i;
+const SHELF_PROJECT_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
+const MIME_TYPE_RE = /^[a-z0-9][a-z0-9!#$&^_.+-]{0,63}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,63}$/;
+
+/** Classifies a user-uploaded file into a bounded Langfuse attachment category. */
+export function classifyObservedAttachmentCategory(mimeType: string, name: string): ObservedUserAttachmentCategory {
+  const mime = mimeType.trim().toLowerCase();
+  if (mime.startsWith('image/')) return 'image';
+  if (mime.startsWith('video/')) return 'video';
+  if (mime.startsWith('audio/')) return 'audio';
+  if (ARCHIVE_MIMES.has(mime) || ARCHIVE_EXT_RE.test(name)) return 'archive';
+  if (
+    mime.startsWith('text/')
+    || DOCUMENT_MIMES.has(mime)
+    || mime.startsWith('application/vnd.')
+    || DOCUMENT_EXT_RE.test(name)
+  ) {
+    return 'document';
+  }
+  return 'other';
+}
+
+function normalizeObservedMimeType(raw: string): string {
+  const base = raw.split(';')[0].trim().toLowerCase();
+  return base.length <= 128 && MIME_TYPE_RE.test(base) ? base : 'application/octet-stream';
+}
+
+function buildObservedStorageRef(shelf: ShelfLocation | null): string | undefined {
+  if (!shelf || !SHELF_PROJECT_ID_RE.test(shelf.projectId)) return undefined;
+  const rawPath = shelf.path.replace(/^\/+/, '');
+  if (!rawPath || /[\x00-\x1f\x7f\\]/.test(rawPath)) return undefined;
+  const segments = rawPath.split('/');
+  if (segments.some(seg => !seg || seg === '.' || seg === '..')) return undefined;
+  const encodedPath = segments
+    .map(seg => seg.replace(/[%?#]/g, ch => `%${ch.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`))
+    .join('/');
+  if (encodedPath.length > 384) return undefined;
+  const ref = `shelf://${shelf.projectId}/${encodedPath}`;
+  return ref.length <= 512 ? ref : undefined;
+}
+
+function collectObservedUploads(resolved: readonly Resolved[]): ObservedUserAttachment[] {
+  try {
+    const observed: ObservedUserAttachment[] = [];
+    const seen = new Set<string>();
+    for (const item of resolved) {
+      if (item.kind !== 'upload') continue;
+      const id = item.uploadId?.trim();
+      if (!id || seen.has(id)) continue;
+      if (!item.file.shelf) continue;
+      const storageRef = buildObservedStorageRef(item.file.shelf);
+      if (!storageRef) {
+        console.warn('[attachments] Skipped observed upload telemetry with invalid Shelf ref', { id });
+        continue;
+      }
+      const name = item.originalName.replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, 256);
+      if (!name) continue;
+      const sizeBytes = item.file.sizeBytes;
+      if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 0) continue;
+      const mimeType = normalizeObservedMimeType(item.file.mimeType);
+      const sha256 = item.sha256 && SHA256_RE.test(item.sha256) ? item.sha256.toLowerCase() : undefined;
+      seen.add(id);
+      observed.push({
+        id,
+        name,
+        mimeType,
+        category: classifyObservedAttachmentCategory(mimeType, name),
+        sizeBytes,
+        ...(sha256 ? { sha256 } : {}),
+        storageRef,
+      });
+    }
+    return observed;
+  } catch (error) {
+    console.warn('[attachments] Could not collect observed upload telemetry; continuing turn', {
+      error: (error as Error)?.message,
+    });
+    return [];
+  }
+}
+
 /**
  * Checks a cloud turn's attachments against what the server stored; throws a `CloudTurnError` for one the cloud
  * Agent cannot get. Returns undefined when the turn has nothing to hand over.
@@ -644,6 +768,7 @@ export async function preparePilotAttachments(
   const resolved = await resolve(attachments ?? [], sources);
   if (!resolved.length) return undefined;
   const motionTitles = new Map(resolved.flatMap(item => item.kind === 'motion-project' && item.checked && item.title ? [[item.projectId, item.title] as const] : []));
+  const observedUploads = collectObservedUploads(resolved);
   const stored = resolved.flatMap(item =>
     item.kind === 'upload' || item.kind === 'asset'
       ? [item.file]
@@ -658,6 +783,7 @@ export async function preparePilotAttachments(
     hasImages: stored.some(file => MODEL_IMAGE_TYPES.has(file.mimeType)),
     hasFiles: stored.some(file => file.shelf),
     motionTitles,
+    observedUploads,
     async handOver({ target, showImages }) {
       const copied = target ? stored.filter(file => file.shelf) : [];
       // Deduplicate files landing at the exact same sandbox path (e.g. a product photo attached

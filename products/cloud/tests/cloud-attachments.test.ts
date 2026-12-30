@@ -2,6 +2,7 @@
 // Shelf, and each cloud turn hands Pilot an attachment list built from what the server stored.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -602,6 +603,10 @@ test('cloud uploads: the record is kept where every replica reads it, and withou
     process.env.APP_DEPLOYMENT_MODE = 'cloud';
     const upload = await new SuperAgentConversations(store).saveUploadedFile('map.json', Buffer.from('{"level":1}'), 'application/json');
     assert.deepEqual(conversations.uploads.get(upload.id)?.shelf, { projectId: 'p-1', path: `${upload.id}/map.json` });
+    assert.equal(
+      conversations.uploads.get(upload.id)?.sha256,
+      createHash('sha256').update(Buffer.from('{"level":1}')).digest('hex'),
+    );
     await assert.rejects(readFile(`${store.directory}/super-agent/uploads/${upload.id}/meta.json`), { code: 'ENOENT' });
 
     setConversationStores(store.directory, conversations.replica('replica-b'));

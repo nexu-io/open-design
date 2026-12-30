@@ -345,7 +345,7 @@ import { diskAttachmentStore, type AttachmentLocation, type AttachmentStore } fr
 import { preparePilotAttachments, withMotionTitles, type CatalogKind, type PilotAttachmentSources } from './cloud/pilot/attachments.ts';
 import { designCatalog } from '../shared/design-catalog.ts';
 import { pilotCatalog } from './cloud/pilot/catalog.ts';
-import { ATTACHMENT_MESSAGES, shelfAttachmentStore, type ShelfAttachmentStore } from './cloud/shelf/attachments.ts';
+import { ATTACHMENT_MESSAGES, sha256FromShelfEtag, shelfAttachmentStore, type ShelfAttachmentStore } from './cloud/shelf/attachments.ts';
 import { chatOutputsFileUrl, chatOutputsShelfProject, createChatOutputsProject, OUTPUTS_MOUNT } from './cloud/shelf/outputs.ts';
 import { isClientRequestId, uuidForRequest } from './request-uuid.ts';
 import {
@@ -1934,6 +1934,8 @@ export type UploadMeta = {
   relativePath: string;
   mimeType: string;
   sizeBytes: number;
+  /** Lowercase 64-hex SHA-256 checksum of the uploaded bytes (OPEND-7933). */
+  sha256?: string;
   filePath: string;
   /** Conversation ID that owns this upload once scoped at upload time or first claimed by a turn. */
   chatId?: string;
@@ -5101,6 +5103,7 @@ export class SuperAgentConversations {
     const mimeType = providedMime && /^[a-z0-9.+/-]{3,120}$/i.test(providedMime.split(';')[0].trim())
       ? providedMime.split(';')[0].trim().toLowerCase()
       : inferAttachmentMimeType(safeName);
+    const sha256 = createHash('sha256').update(buffer).digest('hex');
     const location = await this.attachmentStore().write({ kind: 'upload', id, name: safeName, relativePath }, buffer, mimeType);
     const imported = location.filePath ? await this.autoImportUploadedMedia(id, location.filePath, safeName, mimeType) : undefined;
     const meta: UploadMeta = {
@@ -5109,6 +5112,7 @@ export class SuperAgentConversations {
       relativePath,
       mimeType,
       sizeBytes: buffer.length,
+      sha256,
       filePath: location.filePath ?? '',
       ...(scopedChatId ? { chatId: scopedChatId } : {}),
       ...imported,
@@ -6378,6 +6382,7 @@ export class SuperAgentConversations {
             && await this.cloudModelTakesImages(client ?? pilotClient(), chat.model, startingPilot?.abort.signal);
           pilotAttachmentList = {
             hasFiles: preparedAttachments.hasFiles,
+            observedUploads: preparedAttachments.observedUploads,
             conversationProject: () => this.conversationAttachmentProject(id),
             handOver: target => preparedAttachments.handOver({ ...(target ? { target } : {}), showImages }),
           };
@@ -8683,7 +8688,18 @@ export class SuperAgentConversations {
         const located = meta.shelf ? await (store as ShelfAttachmentStore).find(uploadFile(meta), uploadLocation(meta)) : null;
         if (meta.shelf && !located) return null;
         const shelf = located ? { projectId: located.projectId, path: located.path } : null;
-        return { relativePath: meta.relativePath, mimeType: meta.mimeType, sizeBytes: meta.sizeBytes, shelf };
+        const storedSha = typeof meta.sha256 === 'string' && /^[0-9a-f]{64}$/i.test(meta.sha256)
+          ? meta.sha256.toLowerCase()
+          : undefined;
+        const sha256 = storedSha ?? sha256FromShelfEtag(located?.etag);
+        return {
+          name: meta.name,
+          relativePath: meta.relativePath,
+          mimeType: meta.mimeType,
+          sizeBytes: meta.sizeBytes,
+          ...(sha256 ? { sha256 } : {}),
+          shelf,
+        };
       },
       screenshot: async (id, filename) => {
         const shelf = this.shelfAttachmentStore();
