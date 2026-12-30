@@ -367,7 +367,10 @@ for (const [routePath, theme, otherLogin] of [
             assert.deepEqual(writes, [], 'the intervening account change disarms automatic submission');
             await page.reload();
             await input.waitFor({ state: 'visible' });
-            assert.equal(await input.textContent(), '');
+            // The editor keeps guest text through a refresh. After a slow or failed account check the text
+            // was restored into an editor that never saw the guest, so that copy is not kept.
+            const restoredLate = ['slow account', 'temporary summary error'].includes(otherLogin);
+            assert.equal(await input.textContent(), differentOwner || noReceipt || restoredLate ? '' : prompt);
             assert.deepEqual(writes, []);
             return;
           }
