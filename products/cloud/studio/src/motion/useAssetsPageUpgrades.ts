@@ -1,10 +1,10 @@
 import { useCallback, useMemo } from 'react';
 import { assetMediaUrl, assetVersion, type AssetVersion, type LibraryAsset } from '../../../shared/asset-library';
 import { buildSuperAgentHandoff, capabilityRefToAttachment, type SuperAgentHandoffPayload } from '../../../shared/capability-hub';
-import { designRoutes, type DesignProject } from '../../../shared/design-project';
+import { designRoutes } from '../../../shared/design-project';
 import { rankSearchResults } from '../../../shared/fuzzy-search';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
-import { UnconfirmedDesignChange, type AssetDesignTrash, type TrashedDesign } from './assetDesignTrash';
+import { UnconfirmedDesignChange, type AssetDesignProject, type AssetDesignTrash, type TrashedDesign } from './assetDesignTrash';
 import { useI18n, type Translate } from '../i18n/I18n';
 import { publicUrl } from '../utils/publicBase';
 import type { AssetKind } from './AssetBrowser';
@@ -37,7 +37,7 @@ export function useTrashedProjectBatchActions({
   designTrash: AssetDesignTrash;
   trashedDesignProjects: RefreshableProjects<TrashedDesign>;
   trashedMotionProjects: RefreshableProjects<SavedProject>;
-  myDesignProjects: RefreshableNullableProjects<DesignProject>;
+  myDesignProjects: RefreshableNullableProjects<AssetDesignProject>;
   myMotionProjects: RefreshableNullableProjects<SavedProject>;
 }) {
   const { t } = useI18n();
@@ -176,7 +176,7 @@ export function useAssetsLibrarySummary({
   source: string;
   browserTotal: number | null;
   visibleAssets: LibraryAsset[];
-  designProjects: DesignProject[] | null;
+  designProjects: AssetDesignProject[] | null;
   motionProjects: SavedProject[] | null;
   games: GameCard[] | null;
   tvProjects: TvProjectCard[] | null;
@@ -279,7 +279,9 @@ export function useAssetsLibrarySummary({
       const shown = q
         ? rankSearchResults(base, q, p => ({ id: p.id, title: p.title, subtitle: p.scenario ?? 'design', tags: [p.scenario ?? 'design'] })).map(r => r.item)
         : base;
-      for (const project of shown) pushProject('design', project.id, project.isOwner);
+      for (const project of shown) {
+        if (project.scenario) pushProject('design', project.id, project.isOwner);
+      }
       return { visibleBulkIds: ids, unmanageableBulkIds: unmanageable };
     }
     if (!studio && !workspaceReadOnly && studioProjectView === 'motion') {
@@ -312,7 +314,9 @@ export function useAssetsLibrarySummary({
         ? rankSearchResults(designBase, q, p => ({ id: p.id, title: p.title, tags: [p.scenario ?? 'design'] })).map(r => r.item)
         : [...designBase].sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0))
       ).slice(0, 5);
-      for (const project of designShelf) pushProject('design', project.id, project.isOwner);
+      for (const project of designShelf) {
+        if (project.scenario) pushProject('design', project.id, project.isOwner);
+      }
       const motionBase = motionProjects ?? [];
       const motionShelf = (q
         ? rankSearchResults(motionBase, q, p => ({ id: p.id, title: p.title, subtitle: 'Motion' })).map(r => r.item)
@@ -373,7 +377,7 @@ export function resolveBulkSuperAgentAttachments({
 }: {
   selectedIds: readonly string[];
   visibleAssets: readonly LibraryAsset[];
-  designProjects?: readonly DesignProject[] | null;
+  designProjects?: readonly AssetDesignProject[] | null;
   motionProjects?: readonly SavedProject[] | null;
   games?: readonly GameCard[] | null;
   tvProjects?: readonly TvProjectCard[] | null;

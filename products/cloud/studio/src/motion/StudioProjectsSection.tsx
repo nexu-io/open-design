@@ -2,7 +2,7 @@ import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { apiPath } from '../../../shared/public-base';
 import { Button } from 'open-design-ui/button';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { designPreviewHref, designPreviewRenewAfterMs, type DesignProject } from '../../../shared/design-project';
+import { designPreviewHref, designPreviewRenewAfterMs } from '../../../shared/design-project';
 import { rankSearchResults } from '../../../shared/fuzzy-search';
 import { designClient } from '../design/designClient';
 import { ScaledPreviewThumb } from '../design/ScaledPreviewThumb';
@@ -11,6 +11,7 @@ import { useI18n, type Translate } from '../i18n/I18n';
 import { Skeleton } from '../components/ui/Skeleton';
 import { isKnownCloudGuest, useCloudDisklessMode } from '../utils/cloudRuntime';
 import { initializeWorkspaceHistory, workspaceHistoryIndex, writeWorkspaceHistory } from '../utils/workspaceHistory';
+import type { AssetDesignProject } from './assetDesignTrash';
 import { motionStudioEntry, resolveStudioEntryPatch } from './studioEntryRouting';
 import { navigateToStudioEntry, TvProjectsEmptyState } from './studioAssetsEmptyState';
 import { workspacePageHref } from './workspacePageRouting';
@@ -141,7 +142,7 @@ function navigateToMotionProject(id: string) {
   writeWorkspaceHistory(target, false, { page: index === null ? null : { href: location.href, index }, settings: null });
 }
 
-export type MyDesignProjects = { projects: DesignProject[] | null; error: boolean; retry: () => void; refresh: () => void };
+export type MyDesignProjects = { projects: AssetDesignProject[] | null; error: boolean; retry: () => void; refresh: () => void };
 
 function openTvProject(project: Pick<TvProjectSummary, 'id' | 'activeCanvasId'>) {
   const path = project.activeCanvasId
@@ -264,7 +265,7 @@ function useBoundedThumbAuthRefresh(refresh: () => void, resetKey?: unknown): ()
   }, [refresh]);
 }
 
-const loadMyDesignProjects = () =>
+const loadMyDesignProjects = (): Promise<AssetDesignProject[]> =>
   designClient.listProjects().then(res => (Array.isArray(res.projects) ? res.projects : []));
 
 export function useMyDesignProjects(active: boolean, workspaceKey = '', load = loadMyDesignProjects): MyDesignProjects {
@@ -376,7 +377,7 @@ export function DesignProjectsGrid({
   isTeamWorkspace?: boolean;
   readOnly?: boolean;
   currentUser?: ProjectOwnerFallback | null;
-  actions?: StudioProjectCardActions<DesignProject>;
+  actions?: StudioProjectCardActions<AssetDesignProject>;
   selection?: StudioProjectSelection;
   sort: string;
   viewMode: AssetLibraryViewMode;
@@ -392,18 +393,18 @@ export function DesignProjectsGrid({
     const base = (data.projects ?? []).filter(project => {
       const scenarioOk = !scenarioFilter
         || project.scenario === scenarioFilter
-        || (scenarioFilter === 'design-system' && Boolean(project.designSystemId));
+        || (scenarioFilter === 'design-system' && Boolean(project.scenario && project.designSystemId));
       if (!scenarioOk) return false;
       if (visibilityFilter === 'all') return true;
       if (visibilityFilter === 'team') return project.visibility === 'team';
       return project.visibility !== 'team';
     });
-    const filtered: DesignProject[] = query.trim()
+    const filtered: AssetDesignProject[] = query.trim()
       ? rankSearchResults(base, query, project => ({
           id: project.id,
           title: project.title,
           subtitle: designScenarioLabel(project.scenario, t),
-          tags: [project.scenario],
+          tags: [project.scenario ?? 'design'],
         })).map(entry => entry.item)
       : base;
     return [...filtered].sort((a, b) => {
@@ -413,14 +414,13 @@ export function DesignProjectsGrid({
     });
   }, [data.projects, scenarioFilter, visibilityFilter, query, sort, t]);
 
-  if (data.error) {
-    return (
-      <div className="om-asset-empty">
-        <p>{t('Could not load design projects')}</p>
-        <Button size="sm" variant="secondary" onClick={data.retry}>{t('Retry')}</Button>
-      </div>
-    );
-  }
+  const loadError = data.error && (
+    <div className="om-asset-empty">
+      <p>{t('Could not load design projects')}</p>
+      <Button size="sm" variant="secondary" onClick={data.retry}>{t('Retry')}</Button>
+    </div>
+  );
+  if (loadError && !shown.length) return loadError;
   if (!data.projects) return <ProjectSkeletonGrid />;
   if (shown.length === 0) {
     return (
@@ -451,7 +451,7 @@ export function DesignProjectsGrid({
 
   if (viewMode === 'list') {
     const selecting = Boolean(selection?.active);
-    return (
+    const list = (
       <div className="om-asset-list" role="list" aria-label={t('Design projects')}>
         {shown.map(project => {
           const canManage = !readOnly && (isTeamWorkspace ? project.isOwner !== false : true);
@@ -471,8 +471,8 @@ export function DesignProjectsGrid({
               typePill={`# ${designScenarioLabel(project.scenario, t)}`}
               selecting={selecting}
               canManage={canManage}
-              canSelect={!readOnly}
-              isSelected={selecting && !readOnly && Boolean(selection?.isSelected(project.id))}
+              canSelect={!readOnly && Boolean(project.scenario)}
+              isSelected={selecting && !readOnly && Boolean(project.scenario && selection?.isSelected(project.id))}
               onToggle={() => selection?.onToggle(project.id)}
               onOpen={() => openDesignProject(project.id)}
               menu={
@@ -491,9 +491,10 @@ export function DesignProjectsGrid({
         })}
       </div>
     );
+    return <>{loadError}{list}</>;
   }
 
-  return (
+  const grid = (
     <div className="om-asset-grid" data-card-size={cardSize} aria-label={t('Design projects')}>
       {shown.map(project => (
         <DesignProjectTile
@@ -511,6 +512,7 @@ export function DesignProjectsGrid({
       ))}
     </div>
   );
+  return <>{loadError}{grid}</>;
 }
 
 const motionThumbStateCache = new Map<string, 'ready' | 'missing'>();
@@ -662,11 +664,11 @@ function DesignProjectTile({
   onAuthExpired,
   t,
 }: {
-  project: DesignProject;
+  project: AssetDesignProject;
   isTeamWorkspace: boolean;
   readOnly?: boolean;
   currentUser?: ProjectOwnerFallback | null;
-  actions?: StudioProjectCardActions<DesignProject>;
+  actions?: StudioProjectCardActions<AssetDesignProject>;
   selection?: StudioProjectSelection;
   active?: boolean;
   onAuthExpired?: () => void;
@@ -676,7 +678,7 @@ function DesignProjectTile({
   const typeLabel = designScenarioLabel(project.scenario, t);
   const previewSrc = designPreviewHref(project, project.entry);
   const canManage = !readOnly && (isTeamWorkspace ? project.isOwner !== false : true);
-  const canSelect = !readOnly;
+  const canSelect = !readOnly && Boolean(project.scenario);
   const selecting = Boolean(selection?.active);
   const isSelected = selecting && canSelect && Boolean(selection?.isSelected(project.id));
   return (
@@ -976,7 +978,7 @@ export function DesignProjectsRow({
   isTeamWorkspace?: boolean;
   readOnly?: boolean;
   currentUser?: ProjectOwnerFallback | null;
-  actions?: StudioProjectCardActions<DesignProject>;
+  actions?: StudioProjectCardActions<AssetDesignProject>;
   selection?: StudioProjectSelection;
   onViewAll: () => void;
 }) {

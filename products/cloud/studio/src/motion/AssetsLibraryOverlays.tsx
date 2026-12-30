@@ -401,6 +401,7 @@ export function AssetsBulkActionBar({
                 variant="secondary"
                 className="om-button h-auto"
                 loading={bulkActionBusy}
+                disabled={!allSelectableIds.length}
                 onClick={() => void actions.runRestoreAllTrash()}
               >
                 <RiArrowGoBackLine size={15} />

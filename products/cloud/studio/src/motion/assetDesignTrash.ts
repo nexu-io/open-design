@@ -9,6 +9,7 @@ import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, subscribePrivateCacheInvalidation } from './swrCache';
 
+export type AssetDesignProject = Omit<DesignProject, 'scenario'> & { scenario: DesignProject['scenario'] | undefined };
 export type TrashedDesign = DesignTrashedProjectSummary & { id: string };
 export type AssetDesignTrash = ReturnType<typeof useAssetDesignTrash>;
 
@@ -43,7 +44,8 @@ export function useAssetDesignTrash(workspaceId: string, userId: string, readOnl
     const isCurrent = () => mounted && isCurrentPrivateStorageEpoch(epoch);
     // Bind each rendered object to its original operation and deletion generation.
     // Reusing an id across scopes cannot transfer permission.
-    const allowed = new WeakMap<DesignProject | TrashedDesign, string | null>();
+    const allowed = new WeakMap<AssetDesignProject | TrashedDesign, string | null>();
+    const scenarios = new Map<string, DesignProject['scenario']>();
     const pending = new Set<string>();
     let client: ReturnType<typeof createDesignCloudClient> | undefined;
 
@@ -62,7 +64,7 @@ export function useAssetDesignTrash(workspaceId: string, userId: string, readOnl
       return client;
     }
 
-    async function listActive(): Promise<DesignProject[]> {
+    async function listActive(): Promise<AssetDesignProject[]> {
       if (!designEnabled) return [];
       if (!remote) {
         const { projects } = await designClient.listProjects();
@@ -82,8 +84,9 @@ export function useAssetDesignTrash(workspaceId: string, userId: string, readOnl
       return workspaceRows(rows, workspaceId).map(row => {
         const card = cards.get(row.projectId);
         const isOwner = row.isOwner && row.ownerMemberId === api.workspaceMemberId;
-        const project: DesignProject = {
-          scenario: 'prototype', source: 'blank', designSystemId: null, versionLabel: null,
+        if (card) scenarios.set(row.projectId, card.scenario);
+        const project: AssetDesignProject = {
+          scenario: scenarios.get(row.projectId), source: 'blank', designSystemId: null, versionLabel: null,
           ...card, id: row.projectId, title: row.title, visibility: row.visibility,
           entry: row.entryPath, templateId: row.templateId, revision: row.headRevision, versionId: row.currentVersionId,
           createdAt: Date.parse(row.createdAt), updatedAt: Date.parse(row.updatedAt), trashedAt: null,
@@ -119,7 +122,7 @@ export function useAssetDesignTrash(workspaceId: string, userId: string, readOnl
       });
     }
 
-    async function change(project: DesignProject | TrashedDesign | undefined) {
+    async function change(project: AssetDesignProject | TrashedDesign | undefined) {
       const deletedAt = project && allowed.get(project);
       if (!isCurrent() || readOnly || !project || deletedAt === undefined || pending.has(project.id)) {
         throw new Error('Project unavailable or already being updated. Refresh the library.');

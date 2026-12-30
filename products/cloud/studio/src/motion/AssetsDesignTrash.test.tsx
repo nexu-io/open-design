@@ -8,7 +8,7 @@ import { designRoutes } from '../../../shared/design-project';
 import { DesignProjectsGrid } from './StudioProjectsSection';
 import { AssetsBulkActionBar, AssetsLibraryDialogs } from './AssetsLibraryOverlays';
 import { TrashedDesignProjectsPanel, useStudioProjectCardManager, useMyDesignProjects, useTrashedDesignProjects } from './AssetsProjectsBridge';
-import { useTrashedProjectBatchActions } from './useAssetsPageUpgrades';
+import { useAssetsLibrarySummary, useTrashedProjectBatchActions } from './useAssetsPageUpgrades';
 import { useAssetsLibraryActions } from './useAssetsLibraryActions';
 
 vi.mock('../utils/cloudRuntime', async importOriginal => ({
@@ -29,6 +29,9 @@ let active: ReturnType<typeof useMyDesignProjects>;
 let legacy: boolean;
 let gameDeleted: boolean;
 let manageable: boolean;
+let projectIds: string[];
+let catalog: string[] | null;
+let failWorkspaceList: boolean;
 let grid: 'grid' | 'list' | undefined;
 let posts: { path: string; body: object; headers: Headers }[];
 let reads: string[];
@@ -43,7 +46,9 @@ function captureActions(
   actions = library;
 }
 
-function Harness({ workspace, user, trash = false }: { workspace: string; user: string; trash?: boolean }) {
+function Harness({ workspace, user, trash = false, filter = null }: {
+  workspace: string; user: string; trash?: boolean; filter?: string | null;
+}) {
   const designTrash = useAssetDesignTrash(workspace, user, false, 'local');
   const active = useMyDesignProjects(!trash, designTrash.key, designTrash.listActive);
   const deleted = useTrashedDesignProjects(trash, designTrash.key, designTrash.listTrash);
@@ -55,8 +60,14 @@ function Harness({ workspace, user, trash = false }: { workspace: string; user: 
     designTrash, trashedDesignProjects: deleted, myDesignProjects: active,
     myMotionProjects: { projects: [], refresh: vi.fn() }, trashedMotionProjects: { projects: [], refresh: vi.fn() },
   });
-  const selectableIds = (trash ? deleted.projects : active.projects ?? []).map(p => (trash ? 'trash-design:' : 'design:') + p.id);
-  if (!trash) selectableIds.push('game:game');
+  const { visibleBulkIds } = useAssetsLibrarySummary({
+    studio: false, kind: trash ? 'trash' : 'all', studioProjectView: trash ? null : 'design',
+    designScenarioFilter: filter, showAllProjectsShelf: false, workspaceReadOnly: false, isTeamWorkspace: true,
+    query: '', source: 'all', browserTotal: null, visibleAssets: [], designProjects: active.projects,
+    motionProjects: [], games: [], tvProjects: [], trashedDesignProjects: deleted.projects, trashedMotionProjects: [],
+    gameStudioEnabled: false, opentvCloudEnabled: false, gameRowColumns: 1,
+  });
+  const selectableIds = trash || grid ? visibleBulkIds : [...visibleBulkIds, 'game:game'];
   const actions = useAssetsLibraryActions({
     designTrash, studio: false, kind: trash ? 'trash' : 'all', gamesView: false, designView: !trash,
     motionView: false, workspaceReadOnly: false, visibleAssets: [], designProjects: active.projects,
@@ -81,8 +92,13 @@ function Harness({ workspace, user, trash = false }: { workspace: string; user: 
         onToast={onToast} onError={onError} onRestored={active.refresh} />
     </>
   );
-  if (grid) return <DesignProjectsGrid data={active} actions={manager.designActions}
-    query="" scenarioFilter={null} sort="name" viewMode={grid} />;
+  if (grid) return (
+    <>
+      <AssetsBulkActionBar kind="all" workspaceReadOnly={false} visibleAssets={[]} selectableIds={selectableIds} actions={actions} onExitTrash={vi.fn()} />
+      <DesignProjectsGrid data={active} actions={manager.designActions}
+        query="" scenarioFilter={filter} sort="name" viewMode={grid} />
+    </>
+  );
   return <>{manager.dialogs}<AssetsLibraryDialogs actions={actions} workspaceReadOnly={false} />{active.projects?.map(project => (
     <button key={project.id} onClick={() => manager.designActions.onDelete?.(project)}>{project.id}</button>
   ))}</>;
@@ -96,6 +112,9 @@ beforeEach(() => {
   legacy = false;
   gameDeleted = false;
   manageable = true;
+  projectIds = ['same', 'two', 'three'];
+  catalog = projectIds;
+  failWorkspaceList = false;
   grid = undefined;
   setCloudFeatureOverridesForTest({ designStudio: true, opendesignCloud: true });
   posts = [];
@@ -136,13 +155,23 @@ beforeEach(() => {
     if (path === '/api/design/session') return Response.json({
       authenticated: true, activeWorkspaceId: workspaceId, user: { appUserId: user }, workspaces: [{ workspaceId, workspaceMemberId }],
     });
-    if (path === '/motion-api/design/projects') return Response.json({ projects: [] });
-    const rows = ['same', 'two', 'three', 'other', 'foreign'].map(projectId => ({
+    if (path === designRoutes.projects) {
+      if (!catalog) return Response.json({ error: 'Unavailable' }, { status: 503 });
+      return Response.json({ projects: catalog.map(id => ({
+        id, title: id, scenario: id === 'same' ? 'prototype' : 'deck', entry: 'index.html', source: 'blank',
+        createdAt: 1, updatedAt: 2, trashedAt: null, revision: 'r',
+        versionId: null, versionLabel: null, templateId: null, designSystemId: null,
+      })) });
+    }
+    const rows = projectIds.map(projectId => ({
       workspaceId: projectId === 'foreign' ? 'elsewhere' : workspaceId, projectId, title: projectId,
       ownerMemberId: projectId === 'other' ? 'someone' : workspaceMemberId, isOwner: projectId !== 'other',
-      capabilities: { canManageProject: manageable }, canManageProject: projectId !== 'other', deletedAt: projectId === 'three' ? '' : stamp,
+      capabilities: { canManageProject: manageable }, canManageProject: manageable && projectId !== 'other', deletedAt: projectId === 'three' ? '' : stamp,
     }));
-    if (path === '/api/design/workspaces/' + workspaceId + '/projects') return Response.json(rows);
+    if (path === '/api/design/workspaces/' + workspaceId + '/projects') {
+      if (failWorkspaceList) return Response.json({ error: 'Unavailable' }, { status: 503 });
+      return Response.json(rows);
+    }
     if (path.startsWith('/api/design/trash?')) return Response.json({ projects: rows });
     throw new Error('Unexpected request ' + path);
   });
@@ -202,6 +231,7 @@ it('reports successful, rejected and unconfirmed changes separately without retr
 });
 
 it('refuses foreign and teammate projects and never permanently deletes designs', async () => {
+  projectIds = [...projectIds, 'other', 'foreign'];
   await act(async () => root.render(<Harness workspace="team" user="user" />));
   for (const id of ['other', 'foreign']) await expect(manager.removeProjectByKind('design', id)).rejects.toThrow();
   await act(async () => root.render(<Harness workspace="team" user="user" trash />));
@@ -370,4 +400,83 @@ it('rechecks management rights after refresh and excludes blocked designs from b
   await act(async () => actions.setBulkSelectedIds(['design:same', 'game:game']));
   expect(actions.removableSelectedIds).toEqual(['game:game']);
   expect(actions.warnAboutDesignLinks).toBe(false);
+});
+
+function button(label: string) {
+  return [...document.querySelectorAll('button')].find(b => b.textContent === label)!;
+}
+
+async function selectAll() {
+  await act(async () => actions.setBulkSelecting(true));
+  await act(async () => button('Select all').click());
+}
+
+it.each(['failed', 'partial'])('only trashes the prototype with a %s catalog', async mode => {
+  grid = 'list';
+  if (mode === 'partial') catalog = ['same', 'two'];
+  await act(async () => root.render(<Harness workspace="team" user="user" filter="prototype" />));
+  if (mode === 'failed') {
+    catalog = null;
+    await act(async () => active.refresh());
+  }
+  await selectAll();
+  await act(async () => actions.runBulkTrashOrRestore(true));
+  expect(posts.map(p => p.path)).toEqual(['/api/design/projects/same/trash']);
+  expect(active.projects?.find(p => p.id === 'two')?.scenario).toBe('deck');
+  expect(document.body.textContent).not.toContain('three');
+});
+
+it('keeps unknown designs visible for individual trash but out of select all', async () => {
+  grid = 'grid';
+  catalog = ['same'];
+  await act(async () => root.render(<Harness workspace="team" user="user" />));
+  expect(document.body.textContent).toContain('two');
+  await selectAll();
+  expect(actions.bulkSelectedIds).toEqual(['design:same']);
+  await manager.removeProjectByKind('design', 'two');
+  expect(posts.map(p => p.path)).toEqual(['/api/design/projects/two/trash']);
+});
+
+it.each(['workspace', 'user', 'member'])('forgets verified types after a %s change', async change => {
+  grid = 'list';
+  await act(async () => root.render(<Harness workspace="team" user="user" filter="prototype" />));
+  expect(document.body.textContent).toContain('same');
+  catalog = null;
+  if (change === 'member') {
+    session.member = 'replacement';
+    await act(async () => active.refresh());
+  } else {
+    if (change === 'workspace') session.workspaceId = 'new-team';
+    else session.user = 'new-user';
+    await act(async () => root.render(<Harness workspace={session.workspaceId} user={session.user} filter="prototype" />));
+  }
+  expect(active.projects?.map(p => p.scenario)).toEqual([undefined, undefined, undefined]);
+  await act(async () => actions.setBulkSelecting(true));
+  expect(button('Select all')).toBeUndefined();
+  expect(document.body.textContent).not.toContain('same');
+});
+
+it.each(['grid', 'list'] as const)('keeps selectable cards visible with Retry after a failed %s refresh', async mode => {
+  grid = mode;
+  await act(async () => root.render(<Harness workspace="team" user="user" />));
+  failWorkspaceList = true;
+  await act(async () => active.refresh());
+  await selectAll();
+  expect(button('Retry')).toBeDefined();
+  expect(actions.bulkSelectedIds).toEqual(['design:same', 'design:two', 'design:three']);
+  for (const id of actions.bulkSelectedIds) expect(document.body.textContent).toContain(id.slice('design:'.length));
+  failWorkspaceList = false;
+  await act(async () => button('Retry').click());
+  expect(button('Retry')).toBeUndefined();
+});
+
+it('enables Restore all only when a restorable project appears', async () => {
+  manageable = false;
+  await act(async () => root.render(<Harness workspace="team" user="user" trash />));
+  expect(button('Restore all').disabled).toBe(true);
+  manageable = true;
+  await act(async () => batch.refreshAfterTrashProjectMutation(new Set(['design'])));
+  expect(button('Restore all').disabled).toBe(false);
+  await act(async () => button('Restore all').click());
+  expect(posts.map(p => p.path)).toEqual(['/api/design/projects/same/restore', '/api/design/projects/two/restore']);
 });

@@ -1,8 +1,7 @@
-import { UnconfirmedDesignChange, type AssetDesignTrash, type TrashedDesign } from './assetDesignTrash';
+import { UnconfirmedDesignChange, type AssetDesignProject, type AssetDesignTrash, type TrashedDesign } from './assetDesignTrash';
 import { useCallback, useEffect, useLayoutEffect, useRef, useMemo, useState, type MutableRefObject } from 'react';
 import { assetMediaUrl, assetVersion, type LibraryAsset } from '../../../shared/asset-library';
 import { buildSuperAgentHandoff } from '../../../shared/capability-hub';
-import type { DesignProject } from '../../../shared/design-project';
 import type { GameCard } from '../../../shared/game-contract';
 import type { Locale, Translate } from '../i18n/I18n';
 import type { AssetDraft } from './AssetComposer';
@@ -108,7 +107,7 @@ export function useAssetsLibraryActions({
   isTeamWorkspace?: boolean;
   workspaceReadOnly: boolean;
   visibleAssets: LibraryAsset[];
-  designProjects?: DesignProject[] | null;
+  designProjects?: AssetDesignProject[] | null;
   motionProjects?: SavedProject[] | null;
   games?: GameCard[] | null;
   tvProjects?: TvProjectCard[] | null;
@@ -280,7 +279,7 @@ export function useAssetsLibraryActions({
     () => {
       const blocked = new Set(unmanageableIds);
       for (const project of designProjects ?? []) {
-        if (project.canManageProject === false) blocked.add('design:' + project.id);
+        if (!project.scenario || project.canManageProject === false) blocked.add('design:' + project.id);
       }
       return bulkSelectedIds.filter(id => !blocked.has(id));
     },

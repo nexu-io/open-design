@@ -25,6 +25,7 @@ const scenarioUi = import.meta.glob<Record<string, string>>('./scenario-ui/*.jso
 describe('editor language resources', () => {
   it('localizes design trash feedback and preserves every result count', () => {
     const messages = [
+      'Move "{title}" to trash?',
       'Published public links will stop working. Restoring a design project will not restore its links. Publish again to create new links.',
       'Could not confirm the change. Check the refreshed list before trying again.',
       'Invalid design project list.',

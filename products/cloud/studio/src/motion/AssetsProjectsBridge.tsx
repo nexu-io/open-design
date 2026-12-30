@@ -1,10 +1,10 @@
-import { designTrashWarning, type AssetDesignTrash } from './assetDesignTrash';
+import { designTrashWarning, type AssetDesignProject, type AssetDesignTrash } from './assetDesignTrash';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { apiPath } from '../../../shared/public-base';
 import { publicUrl } from '../utils/publicBase';
 import { Button } from 'open-design-ui/button';
 import { useCallback, useEffect, useMemo, useState, useRef, useLayoutEffect, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { designRoutes, type DesignProject } from '../../../shared/design-project';
+import { designRoutes } from '../../../shared/design-project';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import type { GameCard } from '../../../shared/game-contract';
@@ -116,7 +116,7 @@ export function useAssetsTabSync({
 }
 
 type ManagedProjectTarget =
-  | { kind: 'design'; project: DesignProject }
+  | { kind: 'design'; project: AssetDesignProject }
   | { kind: 'motion'; project: SavedProject }
   | { kind: 'game'; project: GameCard }
   | { kind: 'tv'; project: TvProjectSummary | TvProjectCard };
@@ -176,7 +176,7 @@ export function useStudioProjectCardManager({
   onError,
 }: {
   designTrash: AssetDesignTrash;
-  designProjects: DesignProject[] | null;
+  designProjects: AssetDesignProject[] | null;
   tvWorkspaceId?: string;
   isTeamWorkspace?: boolean;
   readOnly?: boolean;
@@ -445,7 +445,7 @@ export function useStudioProjectCardManager({
 
   const canCreateWithAgent = !readOnly && Boolean(openInSuperAgent);
 
-  const designActions = useMemo<StudioProjectCardActions<DesignProject>>(() => ({
+  const designActions = useMemo<StudioProjectCardActions<AssetDesignProject>>(() => ({
     busyId,
     onOpenInNewTab: project => openInNewTab({ kind: 'design', project }),
     onCopyLink: project => void copyLink({ kind: 'design', project }),
@@ -809,7 +809,7 @@ export function AllStudioProjectsShelf({
   isTeamWorkspace: boolean;
   readOnly?: boolean;
   currentUser?: ProjectOwnerFallback | null;
-  designActions?: StudioProjectCardActions<DesignProject>;
+  designActions?: StudioProjectCardActions<AssetDesignProject>;
   motionActions?: StudioProjectCardActions<SavedProject>;
   tvActions?: StudioProjectCardActions<TvProjectCard>;
   designSelection?: StudioProjectSelection;
