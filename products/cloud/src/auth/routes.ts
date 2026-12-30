@@ -1220,7 +1220,6 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   });
 
   app.get('/auth/me', authMiddleware, async (c) => {
-    void authJourney.probe(c, deps.cache, deps.cloudTracking, parseCookies(c.req.header('cookie')), true);
     const auth = getAuthContext(c);
     const workspaces = await syncAmrWorkspacesForUser(
       {
@@ -1232,6 +1231,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       auth,
       { bypassCache: true },
     );
+    void authJourney.probe(c, deps.cache, deps.cloudTracking, parseCookies(c.req.header('cookie')), true);
     return c.json({
       authenticated: true,
       authMode: auth.authMode,

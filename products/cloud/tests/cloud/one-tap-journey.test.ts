@@ -165,6 +165,23 @@ describe('One Tap auth journey instrumentation', () => {
     } finally { await h.cleanup(); }
   });
 
+  it('leaves the first probe for a successful response after a workspace lookup fails', async t => {
+    const h = await harness();
+    try {
+      const { sessionToken } = await oneTapLogin(h.app as Hono<AuthEnv>);
+      const headers = { Cookie: `${SESSION_COOKIE_NAME}=${sessionToken}` };
+      const track = t.mock.method(h.cloudTracking, 'trackAuthJourneyStage');
+      t.mock.method(h.store, 'listUserWorkspaces', async () => { throw new Error('Workspace lookup failed'); }, { times: 1 });
+      const failed = await h.app.request('/auth/me', { headers });
+      assert.equal(failed.status, 500);
+      assert.equal(track.mock.callCount(), 0);
+      const retry = await h.app.request('/auth/me', { headers });
+      assert.equal(retry.status, 200);
+      assert.equal(track.mock.callCount(), 1);
+      assert.equal(track.mock.calls[0].arguments[1].stage, 'first_probe_succeeded');
+    } finally { await h.cleanup(); }
+  });
+
   it('uses a server-generated attempt ID when the challenge omits one', async () => {
     const h = await harness();
     try {
@@ -190,15 +207,38 @@ describe('One Tap auth journey instrumentation', () => {
     } finally { await h.cleanup(); }
   });
 
+  it('honors an opt-out at the first session probe without reporting it later', async () => {
+    const h = await harness();
+    try {
+      const { sessionToken } = await oneTapLogin(h.app as Hono<AuthEnv>);
+      const headers = { Cookie: `${SESSION_COOKIE_NAME}=${sessionToken}` };
+      for (const url of ['/auth/session?tracking=off', '/auth/session']) {
+        const response = await h.app.request(url, { headers });
+        assert.equal(response.status, 200);
+        assert.equal((await response.json()).authenticated, true);
+      }
+      await h.cloudTracking.shutdown({ timeoutMs: 2000 });
+      const stages = h.tracking.events.filter(event => event.event === 'auth_journey_stage_reached');
+      assert.deepEqual(stages.map(event => event.properties.stage), ['entry_start', 'session_established']);
+    } finally { await h.cleanup(); }
+  });
+
   for (const [label, headers, query] of [
     ['tracking=off', {}, '?tracking=off'],
     ['DNT', { dnt: '1' }, ''],
     ['GPC', { 'sec-gpc': '1' }, ''],
   ] as const) {
-    it(`suppresses journey events and probe marker under ${label}`, async () => {
+    it(`signs in without journey records or events under ${label}`, async t => {
       const h = await harness();
       try {
+        const writes = t.mock.method(h.cache, 'set');
         const result = await oneTapLogin(h.app as Hono<AuthEnv>, { attemptId: 'att-suppressed', headers, query });
+        assert.equal(writes.mock.calls.some(call => call.arguments[0].startsWith('om:journey:')), false);
+        const response = await h.app.request('/auth/session' + query, {
+          headers: { ...headers, Cookie: `${SESSION_COOKIE_NAME}=${result.sessionToken}` },
+        });
+        assert.equal(response.status, 200);
+        assert.equal((await response.json()).authenticated, true);
         await h.cloudTracking.shutdown({ timeoutMs: 2000 });
         assert.equal(result.sessionToken !== null, true);
         assert.equal(h.tracking.events.some(event => event.event === 'auth_journey_stage_reached'), false);
