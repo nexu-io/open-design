@@ -821,6 +821,21 @@ function pilotTurnResumable(chat: SuperAgentChat): boolean {
     || (chat.state === 'waiting' && chat.approvals?.some(item => item.singleUse)));
 }
 
+function settleRunningPilotToolMessage(msg: SuperAgentMessage, finishedAt: number): void {
+  if (msg.role !== 'tool' || msg.toolEvent?.status !== 'running') return;
+  msg.text = 'Tool result unavailable';
+  msg.toolEvent = {
+    ...msg.toolEvent,
+    label: msg.text,
+    fileOp: undefined,
+    files: undefined,
+    summary: undefined,
+    status: 'failed',
+    finishedAt,
+    durationMs: Math.max(0, finishedAt - msg.toolEvent.startedAt),
+  };
+}
+
 const requiresNewerCodex = (model: unknown) => model === 'gpt-6.2-astra' || model === 'gpt-6.2-sol';
 
 export function resolveGameArtifactPreviewUrl(gameId: string, cover: unknown): string | undefined {
@@ -9134,18 +9149,33 @@ export class SuperAgentConversations {
       cancelled = this.hasPendingPilotTurn(chat);
       const base = this.chatBases.get(chat);
       if (base?.pendingPilotInputId) this.chatBases.set(chat, { ...base, pendingPilotInputId: undefined });
+      const finishedAt = Date.now();
+      const turnStartedAt = chat.turnActivity?.startedAt;
       record.stopRequested = true;
       chat.state = 'cancelled';
       if (chat.approvals?.some(item => item.singleUse)) chat.approvals = chat.approvals.filter(item => !item.singleUse);
       chat.turnActivity = undefined;
       for (let idx = chat.messages.length - 1; idx >= 0; idx -= 1) {
         if (chat.messages[idx]?.role === 'user') {
-          chat.messages[idx]!.turnOutcome = 'cancelled';
+          const user = chat.messages[idx]!;
+          user.turnOutcome = 'cancelled';
+          const startedAt = turnStartedAt ?? user.createdAt;
+          const turnDurationMs = Math.max(0, finishedAt - startedAt);
+          user.durationMs = turnDurationMs;
+          chat.lastTurnDurationMs = turnDurationMs;
           break;
         }
       }
       for (const message of chat.messages) {
-        if (message.status === 'streaming') message.status = 'completed';
+        if (message.status === 'streaming') {
+          message.status = 'completed';
+          if (message.role === 'reasoning' && message.durationMs === undefined) {
+            message.durationMs = Math.max(0, finishedAt - message.createdAt);
+          }
+        }
+        if (message.role === 'tool' && message.toolEvent?.status === 'running') {
+          settleRunningPilotToolMessage(message, finishedAt);
+        }
       }
     }).catch(error => {
       if ((error as Error)?.message !== 'CONVERSATION_NOT_FOUND') throw error;
@@ -13672,14 +13702,16 @@ export class SuperAgentConversations {
         if (isPilotRuntime && (msg.toolEvent.tool === 'write' || msg.toolEvent.tool === 'edit')) {
           unsettledPilotWriteTool = true;
         }
-        if (isPilotRuntime) msg.text = 'Tool result unavailable';
-        msg.toolEvent = {
-          ...msg.toolEvent,
-          ...(isPilotRuntime ? { label: msg.text, fileOp: undefined, files: undefined, summary: undefined } : {}),
-          status: isPilotRuntime || error ? 'failed' : 'completed',
-          finishedAt,
-          durationMs: Math.max(0, finishedAt - msg.toolEvent.startedAt),
-        };
+        if (isPilotRuntime) {
+          settleRunningPilotToolMessage(msg, finishedAt);
+        } else {
+          msg.toolEvent = {
+            ...msg.toolEvent,
+            status: error ? 'failed' : 'completed',
+            finishedAt,
+            durationMs: Math.max(0, finishedAt - msg.toolEvent.startedAt),
+          };
+        }
       }
     }
     if (!active.deleted && !error && state === 'idle' && unsettledPilotWriteTool) {

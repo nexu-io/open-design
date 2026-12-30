@@ -264,6 +264,19 @@ export function countConversationTurns(messages: readonly SuperAgentMessage[] | 
   return splitMessagesIntoRawTurns(messages).length;
 }
 
+function isTerminatedTurnState(
+  turnOutcome: SuperAgentMessage['turnOutcome'],
+  chatState: SuperAgentChat['state'],
+  isLastTurn: boolean,
+  isActiveTurn: boolean,
+): boolean {
+  if (isActiveTurn) return false;
+  return turnOutcome === 'cancelled'
+    || turnOutcome === 'failed'
+    || turnOutcome === 'completed'
+    || (isLastTurn && (chatState === 'cancelled' || chatState === 'failed'));
+}
+
 function groupMessagesIntoTurns(chat: SuperAgentChat, isChatActive: boolean): TurnGroup[] {
   const artifactsById = new Map(chat.artifacts.map(a => [a.id, a]));
   const rawTurns = splitMessagesIntoRawTurns(chat.messages);
@@ -386,7 +399,13 @@ function groupMessagesIntoTurns(chat: SuperAgentChat, isChatActive: boolean): Tu
     const changedFiles = persistedFiles?.length ? persistedFiles : collectTurnFiles(
       chat.engine === 'pilot' ? workItems.filter(m => m.toolEvent?.status === 'completed') : workItems,
     );
-    const hasRunning = workItems.some(
+    const turnTerminated = isTerminatedTurnState(
+      group.user?.turnOutcome,
+      chat.state,
+      idx === rawTurns.length - 1,
+      isCurrentRunningTurn,
+    );
+    const hasRunning = !turnTerminated && workItems.some(
       m => m.status === 'streaming' || m.toolEvent?.status === 'running',
     );
     const hasUnrecoveredFailure = workItems.some((m, wi) => {
@@ -1101,6 +1120,7 @@ function ToolStepRow({
   hideSubSecondDuration = false,
   inCommandDetails = false,
   isPilot = false,
+  turnTerminated = false,
   onOpenArtifactId,
 }: {
   message: SuperAgentMessage;
@@ -1110,16 +1130,17 @@ function ToolStepRow({
   hideSubSecondDuration?: boolean;
   inCommandDetails?: boolean;
   isPilot?: boolean;
+  turnTerminated?: boolean;
   onOpenArtifactId: (artifactId: string) => void;
 }) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const ev = message.toolEvent;
-  const isRunning = ev?.status === 'running';
+  const isRunning = !turnTerminated && ev?.status === 'running';
   const liveElapsedMs = useLiveElapsedMs(ev?.startedAt, isRunning);
   if (!ev) return null;
   const failedValidation = isFailedGameValidation(ev);
-  const rawFailed = failedValidation || ev.status === 'failed';
+  const rawFailed = failedValidation || ev.status === 'failed' || (turnTerminated && ev.status === 'running');
   const status = rawFailed ? (selfHealed ? 'completed' : 'failed') : (ev.status ?? 'completed');
   const isMemoryProbe = isAgentMemoryShellCommand(ev);
   const fileOp = ev.fileOp ?? ev.files?.[0];
@@ -1322,6 +1343,7 @@ function CollapsibleStepsGroupRow({
   selfHealedIds,
   isPilot,
   isConsumerCreativeTurn = false,
+  turnTerminated = false,
   onOpenArtifactId,
 }: {
   icon: string;
@@ -1333,10 +1355,11 @@ function CollapsibleStepsGroupRow({
   selfHealedIds: ReadonlySet<string>;
   isPilot: boolean;
   isConsumerCreativeTurn?: boolean;
+  turnTerminated?: boolean;
   onOpenArtifactId: (artifactId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const running = items.some(item => item.toolEvent?.status === 'running');
+  const running = !turnTerminated && items.some(item => item.toolEvent?.status === 'running');
   const totalMs = items.reduce((sum, item) => sum + (item.toolEvent?.durationMs ?? 0), 0);
   const showGroupDuration = totalMs > 0 && (isPilot || !isConsumerCreativeTurn || totalMs >= 1000);
   return (
@@ -1373,6 +1396,7 @@ function CollapsibleStepsGroupRow({
               suppressArtifactAction
               isConsumerCreativeTurn={isConsumerCreativeTurn}
               isPilot={isPilot}
+              turnTerminated={turnTerminated}
               hideSubSecondDuration={isConsumerCreativeTurn && !isPilot}
               onOpenArtifactId={onOpenArtifactId}
             />
@@ -1388,12 +1412,14 @@ function PrepStepsGroupRow({
   selfHealedIds,
   isPilot,
   isConsumerCreativeTurn = false,
+  turnTerminated = false,
   onOpenArtifactId,
 }: {
   items: SuperAgentMessage[];
   selfHealedIds: ReadonlySet<string>;
   isPilot: boolean;
   isConsumerCreativeTurn?: boolean;
+  turnTerminated?: boolean;
   onOpenArtifactId: (artifactId: string) => void;
 }) {
   const { t } = useI18n();
@@ -1408,6 +1434,7 @@ function PrepStepsGroupRow({
       selfHealedIds={selfHealedIds}
       isPilot={isPilot}
       isConsumerCreativeTurn={isConsumerCreativeTurn}
+      turnTerminated={turnTerminated}
       onOpenArtifactId={onOpenArtifactId}
     />
   );
@@ -1449,9 +1476,11 @@ function WorkLogSection({
   onOpenFilePath?: (filePath: string, label?: string) => void;
 }) {
   const { t } = useI18n();
-  const isTurnFinished = !isActiveTurn && !turn.hasRunning && turn.assistantItems.length > 0;
+  const turnTerminated = isTerminatedTurnState(turn.user?.turnOutcome, chat.state, isLastTurn, isActiveTurn);
+  const effectiveHasRunning = turnTerminated ? false : turn.hasRunning;
+  const isTurnFinished = !isActiveTurn && !effectiveHasRunning && turn.assistantItems.length > 0;
   const effectiveActivity = activity ?? chat.turnActivity;
-  const isRunning = (isActiveTurn && !hasPendingApproval) || turn.hasRunning;
+  const isRunning = (isActiveTurn && !hasPendingApproval) || effectiveHasRunning;
   const isPilot = chat.engine === 'pilot';
   const showIndividualSteps = isPilot && isRunning;
   const shouldAutoExpand = isConsumerCreativeTurn && !isPilot
@@ -1498,7 +1527,7 @@ function WorkLogSection({
           ? t('Execution steps ({count})', { count: stepCount })
           : t('Thought');
 
-  const hasActiveWorkItem = turn.workItems.some(
+  const hasActiveWorkItem = !turnTerminated && turn.workItems.some(
     item => (item.role === 'tool' && item.toolEvent?.status === 'running')
       || (item.role === 'reasoning' && item.status === 'streaming'),
   );
@@ -1775,7 +1804,7 @@ function WorkLogSection({
               if (ev.category !== 'command' || ev.artifactId || ev.actionCard || ev.tuningCard) return false;
               if (isAgentMemoryShellCommand(ev)) return false;
               if (isPilot) {
-                return (ev.status === 'completed' || ev.status === 'running') && !commandDescription(ev)
+                return (ev.status === 'completed' || (!turnTerminated && ev.status === 'running')) && !commandDescription(ev)
                   && !ev.fileOp && !ev.files?.length && !ev.validation && ev.validationPassed === undefined;
               }
               if (ev.status !== 'completed' && !selfHealedIds.has(entry.id)) return false;
@@ -1802,6 +1831,7 @@ function WorkLogSection({
                       selfHealedIds={selfHealedIds}
                       isPilot={isPilot}
                       isConsumerCreativeTurn={isConsumerCreativeTurn}
+                      turnTerminated={turnTerminated}
                       onOpenArtifactId={onOpenArtifactId}
                     />,
                   );
@@ -1841,6 +1871,7 @@ function WorkLogSection({
                       selfHealedIds={selfHealedIds}
                       isPilot={isPilot}
                       isConsumerCreativeTurn={isConsumerCreativeTurn}
+                      turnTerminated={turnTerminated}
                       onOpenArtifactId={onOpenArtifactId}
                     />,
                   );
@@ -1875,6 +1906,7 @@ function WorkLogSection({
                       selfHealedIds={selfHealedIds}
                       isPilot={isPilot}
                       isConsumerCreativeTurn={isConsumerCreativeTurn}
+                      turnTerminated={turnTerminated}
                       onOpenArtifactId={onOpenArtifactId}
                     />,
                   );
@@ -1914,6 +1946,7 @@ function WorkLogSection({
                     message={item}
                     selfHealed={selfHealedIds.has(item.id)}
                     isPilot={isPilot}
+                    turnTerminated={turnTerminated}
                     suppressArtifactAction={suppressArtifactAction}
                     isConsumerCreativeTurn={isConsumerCreativeTurn}
                     onOpenArtifactId={onOpenArtifactId}

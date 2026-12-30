@@ -245,6 +245,106 @@ test('a discarded Pilot attempt with streamed draft text leaves no orphan reply 
   }
 }));
 
+test('stopDetachedPilot settles running tools, streaming reasoning, and turn duration on disk (OPEND-10179)', () => fixture(async store => {
+  const saved = { ...process.env };
+  process.env.APP_DEPLOYMENT_MODE = 'cloud';
+  const writer = new SuperAgentConversations(store);
+  const stopper = new SuperAgentConversations(store);
+  const verifier = new SuperAgentConversations(store);
+  try {
+    const created = await writer.create({ engine: 'pilot', permissionMode: 'on-request' });
+    const chatPath = await writer.file(created.id);
+    const persisted = JSON.parse(await readFile(chatPath, 'utf8')) as SuperAgentChat;
+    const now = Date.now();
+    const detached: SuperAgentChat = {
+      ...persisted,
+      engine: 'pilot',
+      runtimeId: PILOT_RUNTIME_ID,
+      state: 'running',
+      turnActivity: { phase: 'tool', startedAt: now - 5_000, updatedAt: now - 1_000 },
+      remote: {
+        ...persisted.remote,
+        activeInput: {
+          sessionId: 's-detached',
+          requestId: `og-turn:${created.id}:req-detached`,
+          startedAt: now - 5_000,
+        },
+      },
+      messages: [
+        { id: 'u-1', role: 'user', text: 'Run sleep 90', createdAt: now - 5_000 },
+        { id: 'r-1', role: 'reasoning', text: 'Running command', status: 'streaming', createdAt: now - 4_000 },
+        {
+          id: 'tool:cmd-1',
+          role: 'tool',
+          text: 'bash',
+          createdAt: now - 3_000,
+          toolEvent: {
+            callId: 'cmd-1',
+            tool: 'bash',
+            label: 'Executed command',
+            category: 'command',
+            command: 'sleep 90',
+            summary: 'sleep 90',
+            status: 'running',
+            startedAt: now - 3_000,
+          },
+        },
+        {
+          id: 'tool:write-1',
+          role: 'tool',
+          text: 'write',
+          createdAt: now - 2_000,
+          toolEvent: {
+            callId: 'write-1',
+            tool: 'write',
+            label: 'Created index.html',
+            category: 'file_write',
+            fileOp: { action: 'create', path: 'index.html' },
+            files: [{ action: 'create', path: 'index.html' }],
+            summary: 'index.html',
+            status: 'running',
+            startedAt: now - 2_000,
+          },
+        },
+      ],
+    };
+    await writeFile(chatPath, JSON.stringify(detached, null, 2));
+
+    const stopped = await stopper.stop(created.id, undefined, 'cancelled', { userCancelled: true });
+    const reloaded = await verifier.get(created.id);
+    for (const snapshot of [stopped, reloaded]) {
+      assert.equal(snapshot.state, 'cancelled');
+      assert.equal(snapshot.remote?.activeInput?.stopRequested, true);
+      assert.equal(snapshot.turnActivity, undefined);
+      const user = snapshot.messages.find(m => m.id === 'u-1');
+      assert.equal(user?.turnOutcome, 'cancelled');
+      assert.ok(typeof user?.durationMs === 'number' && user.durationMs >= 0);
+      assert.equal(snapshot.lastTurnDurationMs, user?.durationMs);
+      const reasoning = snapshot.messages.find(m => m.id === 'r-1');
+      assert.equal(reasoning?.status, 'completed');
+      assert.ok(typeof reasoning?.durationMs === 'number' && reasoning.durationMs >= 0);
+      assert.ok(!snapshot.messages.some(m => m.status === 'streaming'));
+      assert.ok(!snapshot.messages.some(m => m.toolEvent?.status === 'running'));
+      for (const toolId of ['tool:cmd-1', 'tool:write-1']) {
+        const msg = snapshot.messages.find(m => m.id === toolId);
+        assert.equal(msg?.text, 'Tool result unavailable');
+        assert.equal(msg?.toolEvent?.status, 'failed');
+        assert.equal(msg?.toolEvent?.label, 'Tool result unavailable');
+        assert.equal(msg?.toolEvent?.fileOp, undefined);
+        assert.equal(msg?.toolEvent?.files, undefined);
+        assert.equal(msg?.toolEvent?.summary, undefined);
+        assert.ok(typeof msg?.toolEvent?.finishedAt === 'number');
+        assert.ok(typeof msg?.toolEvent?.durationMs === 'number' && msg.toolEvent.durationMs >= 0);
+      }
+    }
+  } finally {
+    await writer.close();
+    await stopper.close();
+    await verifier.close();
+    process.env = saved;
+  }
+}));
+
 test('a Pilot write without a result never becomes a confirmed file change at turn end', () => fixture(async store => {
   const service = new SuperAgentConversations(store);
   const pilot = startPilot(async () => ({}), () => true, mountsOf, () => [

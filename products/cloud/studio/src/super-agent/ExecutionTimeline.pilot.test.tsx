@@ -450,4 +450,136 @@ describe('Pilot execution timeline', () => {
     expect(rows[2]).not.toContain('Failed · c.js');
     expect(rows[2]).toContain('Adjusted parameters and retried automatically');
   });
+
+  it('shows Stopped and stops tool spinners for detached-stopped turns and legacy dirty running tools (OPEND-10179)', async () => {
+    const now = Date.now();
+    const settledChat: SuperAgentChat = {
+      id: 'detached-stop-settled',
+      title: 'Detached stop',
+      model: 'default',
+      permissionMode: 'auto',
+      state: 'cancelled',
+      createdAt: now - 15_000,
+      updatedAt: now,
+      lastTurnDurationMs: 12_000,
+      artifacts: [],
+      approvals: [],
+      engine: 'pilot',
+      intent: 'coding',
+      messages: [
+        { id: 'u1', role: 'user', text: 'Run sleep 90', createdAt: now - 15_000, durationMs: 12_000, turnOutcome: 'cancelled' },
+        {
+          id: 'tool:cmd1',
+          role: 'tool',
+          text: 'Tool result unavailable',
+          createdAt: now - 14_000,
+          toolEvent: {
+            callId: 'cmd1',
+            tool: 'bash',
+            category: 'command',
+            command: 'sleep 90',
+            label: 'Tool result unavailable',
+            status: 'failed',
+            startedAt: now - 14_000,
+            finishedAt: now - 3_000,
+            durationMs: 11_000,
+          },
+        },
+      ],
+    };
+
+    await render(<ExecutionTimeline {...timelineCallbacks} chat={structuredClone(settledChat)} busy={false} sending={false} />);
+    const summaryText = () => container!.querySelector<HTMLButtonElement>('.om-sa-work-summary-btn')?.textContent ?? '';
+    expect(summaryText()).toContain('Stopped');
+    expect(summaryText()).not.toContain('Executing');
+    expect(container!.querySelector('.om-sa-work-summary-spinner')).toBeNull();
+    expect(container!.querySelector('[data-status="running"]')).toBeNull();
+    expect(container!.textContent).toContain('Tool result unavailable');
+
+    // Follow-up turn and reload keep the stopped turn terminal.
+    settledChat.state = 'idle';
+    settledChat.messages.push(
+      { id: 'u2', role: 'user', text: 'Check status', createdAt: now - 1_000, durationMs: 1_000, turnOutcome: 'completed' },
+      { id: 'a2', role: 'assistant', text: 'Ready.', status: 'completed', createdAt: now },
+    );
+    await act(async () => {
+      root!.render(
+        <I18nProvider initialLocale="en">
+          <ExecutionTimeline {...timelineCallbacks} chat={structuredClone(settledChat)} busy={false} sending={false} />
+        </I18nProvider>,
+      );
+    });
+    const firstSummary = container!.querySelector<HTMLButtonElement>('.om-sa-work-summary-btn')!;
+    expect(firstSummary.textContent).toContain('Stopped');
+    expect(firstSummary.textContent).not.toContain('Executing');
+    expect(container!.querySelector('.om-sa-work-summary-spinner')).toBeNull();
+    expect(container!.querySelector('[data-status="running"]')).toBeNull();
+
+    // Defensive guard: legacy dirty persisted turns whose turnOutcome is already cancelled/failed
+    // must never render as Executing or keep spinning tool timers.
+    const dirtyChat: SuperAgentChat = {
+      id: 'detached-stop-dirty',
+      title: 'Dirty stopped turn',
+      model: 'default',
+      permissionMode: 'auto',
+      state: 'idle',
+      createdAt: now - 30_000,
+      updatedAt: now,
+      artifacts: [],
+      approvals: [],
+      engine: 'pilot',
+      intent: 'coding',
+      messages: [
+        { id: 'u1', role: 'user', text: 'Cancelled with dirty tool', createdAt: now - 30_000, durationMs: 8_000, turnOutcome: 'cancelled' },
+        {
+          id: 'tool:dirty-cmd',
+          role: 'tool',
+          text: 'bash',
+          createdAt: now - 29_000,
+          toolEvent: {
+            callId: 'dirty-cmd',
+            tool: 'bash',
+            category: 'command',
+            command: 'sleep 90',
+            label: 'Executed command',
+            status: 'running',
+            startedAt: now - 29_000,
+          },
+        },
+        { id: 'u2', role: 'user', text: 'Failed with dirty tool', createdAt: now - 20_000, durationMs: 4_000, turnOutcome: 'failed' },
+        {
+          id: 'tool:dirty-write',
+          role: 'tool',
+          text: 'write',
+          createdAt: now - 19_000,
+          toolEvent: {
+            callId: 'dirty-write',
+            tool: 'write',
+            category: 'file_write',
+            label: 'Created index.html',
+            fileOp: { action: 'create', path: 'index.html' },
+            status: 'running',
+            startedAt: now - 19_000,
+          },
+        },
+        { id: 'u3', role: 'user', text: 'Follow up', createdAt: now - 5_000, durationMs: 2_000, turnOutcome: 'completed' },
+        { id: 'a3', role: 'assistant', text: 'Done', status: 'completed', createdAt: now - 3_000 },
+      ],
+    };
+    await act(async () => {
+      root!.render(
+        <I18nProvider initialLocale="en">
+          <ExecutionTimeline {...timelineCallbacks} chat={dirtyChat} busy={false} sending={false} />
+        </I18nProvider>,
+      );
+    });
+    const summaries = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-work-summary-btn')].map(el => el.textContent ?? '');
+    expect(summaries).toHaveLength(2);
+    expect(summaries[0]).toContain('Stopped');
+    expect(summaries[0]).not.toContain('Executing');
+    expect(summaries[1]).toContain('Failed');
+    expect(summaries[1]).not.toContain('Executing');
+    expect(container!.querySelector('.om-sa-work-summary-spinner')).toBeNull();
+    expect(container!.querySelector('[data-status="running"]')).toBeNull();
+  });
 });
