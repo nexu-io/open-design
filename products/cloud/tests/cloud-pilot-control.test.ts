@@ -6,7 +6,6 @@ import test from 'node:test';
 import { tvInteractiveHandoff } from '../shared/tv-interactive-handoff.ts';
 import { tvAdaptationHandoff, tvAdaptationSelection } from '../shared/tv-adaptation-handoff.ts';
 import assert from 'node:assert/strict';
-import { extractActionCardFromTool, type SuperAgentConversations } from '../gateway/super-agent.ts';
 import {
   APPROVAL_CONNECTION_MESSAGE,
   MockPilotApprovalSdk,
@@ -47,6 +46,7 @@ import {
 } from '../gateway/cloud/pilot/run.ts';
 import {
   CLUSTER_STOP_CONTROL_TIMEOUT_BUFFER_MS,
+  extractActionCardFromTool,
   SuperAgentConversations,
   setConversationStores,
   setPilotTurnStore,
@@ -59,7 +59,7 @@ import {
   rememberCloudTrackingActorForDir,
   runWithCloudTrackingActor,
 } from '../gateway/cloud-tracking-context.ts';
-import type { CloudBridgeTurnFinishedEvent, CloudTrackingBridgeActor, CloudTrackingBridgeHooks } from '../shared/cloud-tracking-bridge.ts';
+import type { CloudBridgeWorkUsableEvent, CloudBridgeTurnFinishedEvent, CloudTrackingBridgeActor, CloudTrackingBridgeHooks } from '../shared/cloud-tracking-bridge.ts';
 import { readWorkspacePaidGenerationPolicy } from '../gateway/settings-storage.ts';
 import { CHAT_SAVE_CONFLICT, CHAT_TURN_HELD_ELSEWHERE } from '../src/contracts/agent-conversations.ts';
 import { PILOT_TURN_HOLD_TTL_MS, type PilotTurnStore, type StoredPilotGrant } from '../src/contracts/pilot-turns.ts';
@@ -1821,12 +1821,17 @@ test('cloud turn: Stop hands the writable outputs project to the queue without i
   });
 }));
 
-function trackPilotTurns(t: test.TestContext, directory: string, onGenerationFinished?: CloudTrackingBridgeHooks['onGenerationFinished']) {
+function trackPilotTurns(
+  t: test.TestContext,
+  directory: string,
+  onGenerationFinished?: CloudTrackingBridgeHooks['onGenerationFinished'],
+  usable?: CloudBridgeWorkUsableEvent[],
+) {
   const turns: CloudBridgeTurnFinishedEvent[] = [];
   const starts: Array<boolean | undefined> = [];
   installCloudTrackingBridgeHooks({
     onWorkCreated() {},
-    onWorkUsableReached() {},
+    onWorkUsableReached(_actor, event) { usable?.push(event); },
     onTurnStarted: async (_actor, event) => {
       starts.push(event.isPilot);
       return { isWorkUsableBeforeTurn: false };
@@ -2236,6 +2241,47 @@ test('Pilot counts only authored Motion and independent saved media in a mixed t
   });
 }));
 
+for (const authored of [true, false]) {
+  test(`Pilot counts an early design save only for an authored entry (authored=${authored})`, t => fixture(async store => {
+    const usable: CloudBridgeWorkUsableEvent[] = [];
+    const turns = trackPilotTurns(t, store.directory, undefined, usable);
+    const pilot = new FakePilot();
+    await cloudService(store, pilot, async ({ service, runtime }) => {
+      const designs = designProjectsFor(store.directory);
+      const project = await designs.create({ requestId: 'early-design', title: 'Launch deck', scenario: 'deck' });
+      const chat = await service().create({ engine: 'codex' });
+      await chatProjectStoreFor(store.directory).add(chat.id, {
+        studio: 'design', projectId: project.id, shelfProjectId: 'shelf-d', access: 'rw',
+      });
+      const requestId = pilotInputRequestId(chat.id, 'early');
+      await service().start(chat.id, { requestId: 'early', text: 'Polish the deck' }, runtime);
+      await until(() => pilot.inputs.has(requestId), 'Pilot holds the input');
+      await writeFile(path.join(designs.projectDir(project.id), authored ? project.entry : 'README.md'), '<h1>Launch</h1>');
+      const saved = await designs.recordAgentChange(project.id, '', { chatId: chat.id, pilotRequestId: requestId });
+      assert.ok(saved.version);
+      const { tool, finish } = pilotMediaTurn(pilot);
+      const id = `design:${project.id}`;
+      tool('opendesign_present', { studio: 'design', target: 'artifact', projectId: project.id }, {
+        presented: true, artifact: {
+          id, kind: 'design-project', projectId: project.id, title: project.title, scenario: 'deck',
+          revision: saved.project.revision, url: saved.project.previewUrl,
+        },
+      });
+      const live = service().active.get(chat.id)!.chat;
+      await until(() => !!live.artifacts.find(item => item.id === id)?.presentedAt, 'Pilot already showed the card');
+      const presentedAt = live.artifacts.find(item => item.id === id)!.presentedAt;
+      finish(requestId, { 'shelf-d': saved.project.revision });
+      const done = await service().waitForChat(chat.id);
+      assert.equal(done.state, 'idle');
+      assert.deepEqual(done.artifacts.filter(item => item.id === id).map(item => item.presentedAt), [presentedAt]);
+      assert.equal(turns[0]?.isWorkModified, true);
+      assert.equal(turns[0]?.isUsableAfterTurn, authored);
+      assert.deepEqual(usable.map(event => [event.workId, event.workType, event.verification, event.dedupKey]),
+        authored ? [[project.id, 'ppt', 'preview_verified', `design:${saved.project.revision}`]] : []);
+    });
+  }));
+}
+
 test('cloud turn: a design project the Agent changed becomes one Agent version and a preview card; an unchanged one adds neither (OPEND-6489)', t => fixture(async store => {
   const turns = trackPilotTurns(t, store.directory);
   const pilot = new FakePilot();
@@ -2274,6 +2320,7 @@ test('cloud turn: a design project the Agent changed becomes one Agent version a
     const presentedAt = card?.presentedAt;
     const unchanged = await turn('req-2', { 'shelf-d': 'r-1' });
     assert.equal(await versions(), before + 3);
+    assert.equal(turns.at(-1)?.isUsableAfterTurn, false, 'a previous save alone does not count as this turn’s delivery');
     assert.equal(unchanged.artifacts.find(item => item.id === `design:${project.id}`)?.presentedAt, presentedAt);
     assert.deepEqual(turns.map(turn => turn.savedDelivery?.kinds), [[], [], ['ppt'], []]);
     assert.ok(turns[2].savedDelivery!.savedAt >= turns[2].occurredAt!);
