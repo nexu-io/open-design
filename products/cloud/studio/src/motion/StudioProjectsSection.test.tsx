@@ -235,14 +235,14 @@ describe('StudioProjectsSection visibility filtering & workspace-switch cache cl
         }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
       );
 
-    const listTrashedSpy = vi.spyOn(designClient, 'listProjects')
-      .mockResolvedValueOnce({ projects: [makeDesignProject('trash-team', 'Trashed Team', 'team')] })
-      .mockResolvedValueOnce({ projects: [] });
+    const listTrashedSpy = vi.fn()
+      .mockResolvedValueOnce([{ id: 'trash-team' }])
+      .mockResolvedValueOnce([]);
 
     const motionSnapshots: Array<string[] | null> = [];
     function Harness({ active, workspaceKey }: { active: boolean; workspaceKey: string }) {
       const motion = useMyMotionProjects(active, workspaceKey);
-      const trashed = useTrashedDesignProjects(active, workspaceKey);
+      const trashed = useTrashedDesignProjects(active, workspaceKey, listTrashedSpy);
       motionSnapshots.push(motion.projects ? motion.projects.map(p => p.id) : null);
       return (
         <div>
@@ -319,14 +319,14 @@ describe('StudioProjectsSection visibility filtering & workspace-switch cache cl
         headers: { 'Content-Type': 'application/json' },
       }),
     );
-    const trashListSpy = vi.spyOn(designClient, 'listProjects').mockImplementation(async () => {
+    const trashListSpy = vi.fn(async () => {
       clearPrivateSwrCache();
       throw Object.assign(new Error('Unauthorized'), { status: 401 });
     });
 
     function Harness() {
       const motion = useMyMotionProjects(true, 'ws-team');
-      const trashed = useTrashedDesignProjects(true, 'ws-team');
+      const trashed = useTrashedDesignProjects(true, 'ws-team', trashListSpy);
       return (
         <div>
           <span data-testid="motion">{motion.projects ? motion.projects.length : 'loading'}</span>
@@ -351,11 +351,10 @@ describe('StudioProjectsSection visibility filtering & workspace-switch cache cl
   });
 
   it('adopts initial workspaceKey hydration from empty without clearing or refetching across Design, Motion, Trash, and Games', async () => {
-    const designListSpy = vi.spyOn(designClient, 'listProjects').mockImplementation(async opts => (
-      opts?.trashed
-        ? { projects: [makeDesignProject('trash-1', 'Trashed Team', 'team')] }
-        : { projects: [makeDesignProject('d-1', 'Design Team', 'team')] }
-    ));
+    const designListSpy = vi.spyOn(designClient, 'listProjects').mockResolvedValue({
+      projects: [makeDesignProject('d-1', 'Design Team', 'team')],
+    });
+    const trashListSpy = vi.fn().mockResolvedValue([{ id: 'trash-1' }]);
     const motionFetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
       new Response(JSON.stringify({
         projects: [{ id: 'm-1', title: 'Motion Team', createdAt: 1, openedAt: 2 }],
@@ -372,7 +371,7 @@ describe('StudioProjectsSection visibility filtering & workspace-switch cache cl
     function Harness({ workspaceKey }: { workspaceKey: string }) {
       const design = useMyDesignProjects(true, workspaceKey);
       const motion = useMyMotionProjects(true, workspaceKey);
-      const trashed = useTrashedDesignProjects(true, workspaceKey);
+      const trashed = useTrashedDesignProjects(true, workspaceKey, trashListSpy);
       const games = useMyGames(true, workspaceKey);
       designSeen.push(design.projects ? design.projects.map(p => p.id) : null);
       motionSeen.push(motion.projects ? motion.projects.map(p => p.id) : null);
@@ -394,7 +393,8 @@ describe('StudioProjectsSection visibility filtering & workspace-switch cache cl
     expect(container.querySelector('[data-testid="motion"]')?.textContent).toBe('m-1');
     expect(container.querySelector('[data-testid="trashed"]')?.textContent).toBe('trash-1');
     expect(container.querySelector('[data-testid="games"]')?.textContent).toBe('g-1');
-    expect(designListSpy).toHaveBeenCalledTimes(2);
+    expect(designListSpy).toHaveBeenCalledTimes(1);
+    expect(trashListSpy).toHaveBeenCalledTimes(1);
     expect(motionFetchSpy).toHaveBeenCalledTimes(1);
     expect(gameCatalogSpy).toHaveBeenCalledTimes(1);
 
@@ -408,7 +408,8 @@ describe('StudioProjectsSection visibility filtering & workspace-switch cache cl
     expect(designSeen).not.toContain(null);
     expect(motionSeen).not.toContain(null);
     expect(gameSeen).not.toContain(null);
-    expect(designListSpy).toHaveBeenCalledTimes(2);
+    expect(designListSpy).toHaveBeenCalledTimes(1);
+    expect(trashListSpy).toHaveBeenCalledTimes(1);
     expect(motionFetchSpy).toHaveBeenCalledTimes(1);
     expect(gameCatalogSpy).toHaveBeenCalledTimes(1);
     expect(container.querySelector('[data-testid="design"]')?.textContent).toBe('d-1');
@@ -419,7 +420,8 @@ describe('StudioProjectsSection visibility filtering & workspace-switch cache cl
       root.render(<Harness workspaceKey="ws-personal" />);
     });
     expect(designSeen[0]).toBeNull();
-    expect(designListSpy).toHaveBeenCalledTimes(4);
+    expect(designListSpy).toHaveBeenCalledTimes(2);
+    expect(trashListSpy).toHaveBeenCalledTimes(2);
     expect(motionFetchSpy).toHaveBeenCalledTimes(2);
     expect(gameCatalogSpy).toHaveBeenCalledTimes(2);
   });

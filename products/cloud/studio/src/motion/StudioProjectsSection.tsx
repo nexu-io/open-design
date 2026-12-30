@@ -267,8 +267,8 @@ function useBoundedThumbAuthRefresh(refresh: () => void, resetKey?: unknown): ()
 const loadMyDesignProjects = () =>
   designClient.listProjects().then(res => (Array.isArray(res.projects) ? res.projects : []));
 
-export function useMyDesignProjects(active: boolean, workspaceKey = ''): MyDesignProjects {
-  const result = useCloudProjectList(active, loadMyDesignProjects, workspaceKey);
+export function useMyDesignProjects(active: boolean, workspaceKey = '', load = loadMyDesignProjects): MyDesignProjects {
+  const result = useCloudProjectList(active, load, workspaceKey);
   const loadedAtRef = useRef(0);
   const projectsRef = useRef(result.projects);
   if (projectsRef.current !== result.projects) {
@@ -413,7 +413,7 @@ export function DesignProjectsGrid({
     });
   }, [data.projects, scenarioFilter, visibilityFilter, query, sort, t]);
 
-  if (data.error && !data.projects) {
+  if (data.error) {
     return (
       <div className="om-asset-empty">
         <p>{t('Could not load design projects')}</p>

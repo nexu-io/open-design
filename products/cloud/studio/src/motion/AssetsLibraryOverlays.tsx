@@ -385,7 +385,7 @@ export function AssetsBulkActionBar({
               <Button size="sm"
                 variant="danger"
                 className="om-button h-auto"
-                disabled={bulkSelectedIds.length === 0}
+                disabled={bulkActionBusy || !bulkSelectedIds.length || bulkSelectedIds.some(id => id.startsWith('trash-design:'))}
                 onClick={() => actions.setBulkDeleteMode('selected')}
               >
                 <RiDeleteBinLine size={15} />
@@ -405,7 +405,11 @@ export function AssetsBulkActionBar({
                 <RiArrowGoBackLine size={15} />
                 {t('Restore all')}
               </Button>
-              <Button size="sm" variant="danger" className="om-button h-auto" onClick={() => actions.setBulkDeleteMode('all')}>
+              <Button
+                size="sm" variant="danger" className="om-button h-auto"
+                disabled={bulkActionBusy || actions.hasTrashedDesigns}
+                onClick={() => actions.setBulkDeleteMode('all')}
+              >
                 <RiDeleteBinLine size={15} />
                 {t('Empty trash')}
               </Button>

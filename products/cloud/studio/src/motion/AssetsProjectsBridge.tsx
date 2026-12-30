@@ -1,8 +1,9 @@
+import type { AssetDesignTrash } from './assetDesignTrash';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { apiPath } from '../../../shared/public-base';
 import { publicUrl } from '../utils/publicBase';
 import { Button } from 'open-design-ui/button';
-import { useCallback, useEffect, useMemo, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef, useLayoutEffect, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { designRoutes, type DesignProject } from '../../../shared/design-project';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
@@ -74,6 +75,7 @@ export function useStudioProjectCatalogs({
   kind,
   studioProjectView,
   workspaceKey,
+  designTrash,
   externalWorkspaceId,
 }: {
   active: boolean;
@@ -81,11 +83,12 @@ export function useStudioProjectCatalogs({
   kind: AssetKind;
   studioProjectView: StudioProjectView | null;
   workspaceKey: string;
+  designTrash: AssetDesignTrash;
   externalWorkspaceId?: string | null;
 }) {
   const opentvCloudEnabled = useCloudFeatureEnabled('opentvCloud');
   const showAll = kind === 'all' && !studioProjectView;
-  const design = useMyDesignProjects(active && (studioProjectView === 'design' || showAll), workspaceKey);
+  const design = useMyDesignProjects(active && (studioProjectView === 'design' || showAll), designTrash.key, designTrash.listActive);
   const motion = useMyMotionProjects(active && (studioProjectView === 'motion' || showAll), workspaceKey);
   const tv = useMyTvWorkspace(active && cloudWeb && opentvCloudEnabled && (studioProjectView === 'tv' || showAll), workspaceKey, externalWorkspaceId);
   return { design, motion, tv };
@@ -158,6 +161,8 @@ function resolveProjectHref(target: ManagedProjectTarget): string {
 }
 
 export function useStudioProjectCardManager({
+  designTrash,
+  designProjects,
   tvWorkspaceId,
   isTeamWorkspace = false,
   readOnly = false,
@@ -170,6 +175,8 @@ export function useStudioProjectCardManager({
   onToast,
   onError,
 }: {
+  designTrash: AssetDesignTrash;
+  designProjects: DesignProject[] | null;
   tvWorkspaceId?: string;
   isTeamWorkspace?: boolean;
   readOnly?: boolean;
@@ -189,6 +196,14 @@ export function useStudioProjectCardManager({
   const [deleting, setDeleting] = useState<ManagedProjectTarget | null>(null);
   const [dialogBusy, setDialogBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
+
+  const confirming = useRef(false);
+  useLayoutEffect(() => {
+    setDeleting(null);
+    setDialogBusy(false);
+    setDialogError(null);
+    confirming.current = false;
+  }, [designTrash]);
 
   const openInNewTab = useCallback((target: ManagedProjectTarget) => {
     const url = resolveProjectHref(target);
@@ -378,14 +393,15 @@ export function useStudioProjectCardManager({
   }, [dialogBusy, editing, isTeamWorkspace, isZh, onToast, refreshDesign, refreshGames, refreshMotion, refreshTv, t, tvWorkspaceId]);
 
   const confirmDelete = useCallback(async () => {
-    if (!deleting || dialogBusy) return;
+    if (!deleting || dialogBusy || confirming.current || readOnly) return;
+    confirming.current = true;
     setDialogBusy(true);
     setDialogError(null);
     try {
       const id = deleting.project.id;
       if (deleting.kind === 'design') {
-        await designClient.trashProject(id);
-        refreshDesign();
+        await designTrash.change(designProjects?.includes(deleting.project) ? deleting.project : undefined);
+        if (!designTrash.isCurrent()) return;
         onToast(isZh ? '已移入回收站，可在回收站恢复' : 'Moved to trash');
       } else if (deleting.kind === 'motion') {
         await motionApi(`/projects/${encodeURIComponent(id)}/trash`, {
@@ -410,11 +426,22 @@ export function useStudioProjectCardManager({
       }
       setDeleting(null);
     } catch (error) {
+      if (deleting.kind === 'design') {
+        if (designTrash.isCurrent()) {
+          setDeleting(null);
+          onError((error as Error).message);
+        }
+        return;
+      }
       setDialogError((error as Error).message || (isZh ? '删除项目失败' : 'Failed to delete project.'));
     } finally {
-      setDialogBusy(false);
+      if (designTrash.isCurrent()) {
+        if (deleting.kind === 'design') refreshDesign();
+        confirming.current = false;
+        setDialogBusy(false);
+      }
     }
-  }, [deleting, dialogBusy, isZh, onToast, refreshDesign, refreshGames, refreshMotion, refreshTv, t, tvWorkspaceId]);
+  }, [designTrash, designProjects, readOnly, onError, deleting, dialogBusy, isZh, onToast, refreshDesign, refreshGames, refreshMotion, refreshTv, t, tvWorkspaceId]);
 
   const canCreateWithAgent = !readOnly && Boolean(openInSuperAgent);
 
@@ -510,7 +537,7 @@ export function useStudioProjectCardManager({
 
   const removeProjectByKind = useCallback(async (kind: 'design' | 'motion' | 'game' | 'tv', id: string) => {
     if (kind === 'design') {
-      await designClient.trashProject(id);
+      await designTrash.change(designProjects?.find(project => project.id === id));
     } else if (kind === 'motion') {
       await motionApi(`/projects/${encodeURIComponent(id)}/trash`, {
         method: 'POST',
@@ -526,7 +553,7 @@ export function useStudioProjectCardManager({
         tvWorkspaceId,
       );
     }
-  }, [tvWorkspaceId]);
+  }, [designTrash, designProjects, tvWorkspaceId]);
 
   const refreshProjectKinds = useCallback((kinds: ReadonlySet<'design' | 'motion' | 'game' | 'tv'>) => {
     if (kinds.has('design')) refreshDesign();
@@ -632,10 +659,10 @@ function TrashedProjectsPanelBase<T extends { id: string; title: string }>({
 
 export function TrashedDesignProjectsPanel({
   active,
-  workspaceKey = '',
+  designTrash,
   cardSize = 'md',
   readOnly,
-  trashed: externalTrashed,
+  trashed,
   selection,
   onQuickToggleSelect,
   onRestored,
@@ -643,44 +670,51 @@ export function TrashedDesignProjectsPanel({
   onError,
 }: {
   active: boolean;
-  workspaceKey?: string;
+  designTrash: AssetDesignTrash;
   cardSize?: AssetCardSize;
   readOnly: boolean;
-  trashed?: ReturnType<typeof useTrashedDesignProjects>;
+  trashed: ReturnType<typeof useTrashedDesignProjects>;
   selection?: StudioProjectSelection;
   onQuickToggleSelect?: (projectId: string) => void;
-  onRestored?: () => void;
+  onRestored: () => void;
   onToast: (message: string) => void;
   onError: (message: string) => void;
 }) {
   const { t } = useI18n();
-  const internalTrashed = useTrashedDesignProjects(active && !externalTrashed, workspaceKey);
-  const trashed = externalTrashed ?? internalTrashed;
+  const pending = useRef(new Set<string>());
+  if (!active) return null;
+  if (trashed.error) {
+    return (
+      <div className="om-asset-empty">
+        <p>{t('Could not load design projects')}</p>
+        <Button size="sm" variant="secondary" onClick={trashed.refresh}>{t('Retry')}</Button>
+      </div>
+    );
+  }
+  if (!trashed.projects.length) return null;
   return (
-    <TrashedProjectsPanelBase
-      active={active}
-      trashed={trashed}
-      onRestoreApi={async project => { await designClient.restoreProject(project.id); }}
-      onDeleteApi={async project => { await designClient.deleteProject(project.id); }}
-      restoreErrorMessage={t('Failed to restore design project.')}
-      deleteSuccessMessage={t('Design project deleted permanently')}
-      deleteErrorMessage={t('Failed to delete design project.')}
-      deleteDialogTitle={t('Delete design project permanently')}
-      deleteConfirmMessage={project => t('Permanently delete design project "{title}"? This action cannot be undone.', { title: project.title })}
-      renderSection={({ projects, onRestore, onDeletePermanently }) => (
-        <TrashedDesignProjectsSection
-          projects={projects}
-          cardSize={cardSize}
-          readOnly={readOnly}
-          selection={selection}
-          onQuickToggleSelect={onQuickToggleSelect}
-          onRestore={onRestore}
-          onDeletePermanently={onDeletePermanently}
-        />
-      )}
-      onRestored={onRestored}
-      onToast={onToast}
-      onError={onError}
+    <TrashedDesignProjectsSection
+      projects={trashed.projects}
+      cardSize={cardSize}
+      readOnly={readOnly}
+      selection={selection}
+      onQuickToggleSelect={onQuickToggleSelect}
+      onRestore={async project => {
+        if (pending.current.has(project.id)) return;
+        pending.current.add(project.id);
+        try {
+          await designTrash.change(project);
+          if (designTrash.isCurrent()) onToast(t('Restored "{title}"', { title: project.title }));
+        } catch (error) {
+          if (designTrash.isCurrent()) onError((error as Error).message);
+        } finally {
+          pending.current.delete(project.id);
+          if (designTrash.isCurrent()) {
+            trashed.refresh();
+            onRestored();
+          }
+        }
+      }}
     />
   );
 }

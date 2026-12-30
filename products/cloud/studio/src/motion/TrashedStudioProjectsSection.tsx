@@ -1,14 +1,11 @@
 import { Button } from 'open-design-ui/button';
 import { RiArrowGoBackLine, RiCheckLine, RiDeleteBinLine, RiLayout2Line, RiMoreLine } from 'open-design-ui/icons';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { designPreviewHref, type DesignProject } from '../../../shared/design-project';
+import type { TrashedDesign } from './assetDesignTrash';
 import { Menu, MenuItem, MenuSeparator } from '../components/ui/Menu';
-import { designClient } from '../design/designClient';
-import { ScaledPreviewThumb } from '../design/ScaledPreviewThumb';
 import { useI18n, type Translate } from '../i18n/I18n';
 import { isKnownCloudGuest } from '../utils/cloudRuntime';
 import {
-  designScenarioLabel,
   formatRelativeTime,
   MotionProjectThumb,
   useWorkspaceScopeVersion,
@@ -24,7 +21,7 @@ function useTrashedProjectsList<T>(
   loader: () => Promise<T[]>,
 ) {
   const scopeVersion = useWorkspaceScopeVersion(workspaceKey);
-  const [state, setState] = useState<{ scopeVersion: number; projects: T[] }>({
+  const [state, setState] = useState<{ scopeVersion: number; projects: T[]; error?: boolean }>({
     scopeVersion,
     projects: [],
   });
@@ -49,20 +46,16 @@ function useTrashedProjectsList<T>(
         if (!cancelled) setState({ scopeVersion, projects: list });
       })
       .catch(() => {
-        if (!cancelled) setState({ scopeVersion, projects: [] });
+        if (!cancelled) setState({ scopeVersion, projects: [], error: true });
       });
     return () => { cancelled = true; };
   }, [active, attempt, loader, scopeVersion]);
   return {
+    error: state.scopeVersion === scopeVersion && state.error,
     projects: state.scopeVersion === scopeVersion ? state.projects : [],
     refresh: useCallback(() => setAttempt(v => v + 1), []),
   };
 }
-
-const loadTrashedDesignProjects = async (): Promise<DesignProject[]> => {
-  const res = await designClient.listProjects({ trashed: true });
-  return Array.isArray(res.projects) ? res.projects : [];
-};
 
 const loadTrashedMotionProjects = async (): Promise<SavedProject[]> => {
   const data = await motionApi<ProjectCatalog & { trashedProjects?: SavedProject[] }>('/projects', {
@@ -72,8 +65,8 @@ const loadTrashedMotionProjects = async (): Promise<SavedProject[]> => {
   return Array.isArray(data?.projects) ? data.projects.filter(item => Boolean(item.trashedAt)) : [];
 };
 
-export function useTrashedDesignProjects(active: boolean, workspaceKey = '') {
-  return useTrashedProjectsList(active, workspaceKey, loadTrashedDesignProjects);
+export function useTrashedDesignProjects(active: boolean, workspaceKey: string, load: () => Promise<TrashedDesign[]>) {
+  return useTrashedProjectsList(active, workspaceKey, load);
 }
 
 export function useTrashedMotionProjects(active: boolean, workspaceKey = '') {
@@ -86,7 +79,7 @@ function TrashedProjectCardMenu({
   t,
 }: {
   onRestore: () => void;
-  onDeletePermanently: () => void;
+  onDeletePermanently?: () => void;
   t: Translate;
 }) {
   return (
@@ -115,13 +108,17 @@ function TrashedProjectCardMenu({
           {t('Restore')}
         </span>
       </MenuItem>
-      <MenuSeparator />
-      <MenuItem tone="danger" onClick={onDeletePermanently}>
-        <span className="om-menu-label">
-          <RiDeleteBinLine size={15} />
-          {t('Delete permanently')}
-        </span>
-      </MenuItem>
+      {onDeletePermanently && (
+        <>
+          <MenuSeparator />
+          <MenuItem tone="danger" onClick={onDeletePermanently}>
+            <span className="om-menu-label">
+              <RiDeleteBinLine size={15} />
+              {t('Delete permanently')}
+            </span>
+          </MenuItem>
+        </>
+      )}
     </Menu>
   );
 }
@@ -148,7 +145,7 @@ function TrashedProjectCardsSection<T extends { id: string; title: string }>({
   selection?: StudioProjectSelection;
   onQuickToggleSelect?: (projectId: string) => void;
   onRestore: (project: T) => void;
-  onDeletePermanently: (project: T) => void;
+  onDeletePermanently?: (project: T) => void;
   renderPreview: (project: T) => ReactNode;
   getSubtitle: (project: T) => string;
   getTypePill: (project: T) => string;
@@ -156,12 +153,13 @@ function TrashedProjectCardsSection<T extends { id: string; title: string }>({
   const { t } = useI18n();
   if (!projects.length) return null;
   const selecting = Boolean(selection?.active);
-  const canSelect = !readOnly && Boolean(selection || onQuickToggleSelect);
   return (
     <section className="om-trashed-design-section" aria-label={ariaLabel}>
       <h2 className="om-subtitle">{heading}</h2>
       <div className="om-asset-grid" data-card-size={cardSize} role="list">
         {projects.map(project => {
+          const canManage = !readOnly && (!('canManageProject' in project) || project.canManageProject === true);
+          const canSelect = canManage && Boolean(selection || onQuickToggleSelect);
           const isSelected = Boolean(selection?.isSelected(project.id));
           const toggleSelect = () => {
             if (!canSelect) return;
@@ -211,10 +209,10 @@ function TrashedProjectCardsSection<T extends { id: string; title: string }>({
                   {isSelected && <RiCheckLine size={13} />}
                 </Button>
               )}
-              {!readOnly && !selecting && (
+              {canManage && !selecting && (
                 <TrashedProjectCardMenu
                   onRestore={() => onRestore(project)}
-                  onDeletePermanently={() => onDeletePermanently(project)}
+                  onDeletePermanently={onDeletePermanently && (() => onDeletePermanently(project))}
                   t={t}
                 />
               )}
@@ -233,15 +231,13 @@ export function TrashedDesignProjectsSection({
   selection,
   onQuickToggleSelect,
   onRestore,
-  onDeletePermanently,
 }: {
-  projects: DesignProject[];
+  projects: TrashedDesign[];
   cardSize?: AssetCardSize;
   readOnly?: boolean;
   selection?: StudioProjectSelection;
   onQuickToggleSelect?: (projectId: string) => void;
-  onRestore: (project: DesignProject) => void;
-  onDeletePermanently: (project: DesignProject) => void;
+  onRestore: (project: TrashedDesign) => void;
 }) {
   const { t } = useI18n();
   return (
@@ -254,30 +250,16 @@ export function TrashedDesignProjectsSection({
       selection={selection}
       onQuickToggleSelect={onQuickToggleSelect}
       onRestore={onRestore}
-      onDeletePermanently={onDeletePermanently}
-      renderPreview={project => {
-        const previewSrc = designPreviewHref(project, project.entry);
-        return (
-          <span className="om-asset-preview om-media-surface" data-kind="design">
-            {previewSrc ? (
-              <ScaledPreviewThumb
-                src={previewSrc}
-                title={project.title}
-                active
-                viewport={project.scenario === 'deck' ? { width: 1280, height: 720 } : undefined}
-                className="om-asset-design-thumb"
-              />
-            ) : (
-              <RiLayout2Line size={30} />
-            )}
-          </span>
-        );
-      }}
+      renderPreview={() => (
+        <span className="om-asset-preview om-media-surface" data-kind="design">
+          <RiLayout2Line size={30} />
+        </span>
+      )}
       getSubtitle={project => {
-        const timeLabel = formatRelativeTime(project.trashedAt ?? project.updatedAt ?? project.createdAt, t);
+        const timeLabel = formatRelativeTime(Date.parse(project.deletedAt), t);
         return `${t('Design Studio')}${timeLabel ? ` · ${timeLabel}` : ''}`;
       }}
-      getTypePill={project => `# ${designScenarioLabel(project.scenario, t)}`}
+      getTypePill={() => t('Design Studio')}
     />
   );
 }

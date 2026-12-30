@@ -4,7 +4,7 @@ import { buildSuperAgentHandoff, capabilityRefToAttachment, type SuperAgentHando
 import { designRoutes, type DesignProject } from '../../../shared/design-project';
 import { rankSearchResults } from '../../../shared/fuzzy-search';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
-import { designClient } from '../design/designClient';
+import { UnconfirmedDesignChange, type AssetDesignTrash, type TrashedDesign } from './assetDesignTrash';
 import type { Translate } from '../i18n/I18n';
 import { publicUrl } from '../utils/publicBase';
 import type { AssetKind } from './AssetBrowser';
@@ -28,19 +28,21 @@ type RefreshableNullableProjects<T> = {
 };
 
 export function useTrashedProjectBatchActions({
+  designTrash,
   trashedDesignProjects,
   trashedMotionProjects,
   myDesignProjects,
   myMotionProjects,
 }: {
-  trashedDesignProjects: RefreshableProjects<DesignProject>;
+  designTrash: AssetDesignTrash;
+  trashedDesignProjects: RefreshableProjects<TrashedDesign>;
   trashedMotionProjects: RefreshableProjects<SavedProject>;
   myDesignProjects: RefreshableNullableProjects<DesignProject>;
   myMotionProjects: RefreshableNullableProjects<SavedProject>;
 }) {
   const restoreTrashedProjectByKind = useCallback(async (projectKind: 'design' | 'motion', projectId: string) => {
     if (projectKind === 'design') {
-      await designClient.restoreProject(projectId);
+      await designTrash.change(trashedDesignProjects.projects.find(project => project.id === projectId));
     } else {
       await motionApi(`/projects/${encodeURIComponent(projectId)}/restore`, {
         method: 'POST',
@@ -48,11 +50,11 @@ export function useTrashedProjectBatchActions({
         body: JSON.stringify({}),
       });
     }
-  }, []);
+  }, [designTrash, trashedDesignProjects.projects]);
 
   const deleteTrashedProjectByKind = useCallback(async (projectKind: 'design' | 'motion', projectId: string) => {
     if (projectKind === 'design') {
-      await designClient.deleteProject(projectId);
+      throw new Error('Design projects can only be restored here.');
     } else {
       await motionApi(`/projects/${encodeURIComponent(projectId)}`, {
         method: 'DELETE',
@@ -74,15 +76,19 @@ export function useTrashedProjectBatchActions({
   const restoreAllTrashedProjects = useCallback(async () => {
     let restored = 0;
     let failed = 0;
+    let unconfirmed = 0;
     for (const project of trashedDesignProjects.projects) {
+      if (!designTrash.isCurrent()) break;
       try {
-        await designClient.restoreProject(project.id);
+        await designTrash.change(project);
         restored++;
-      } catch {
-        failed++;
+      } catch (error) {
+        if (error instanceof UnconfirmedDesignChange) unconfirmed++;
+        else failed++;
       }
     }
     for (const project of trashedMotionProjects.projects) {
+      if (!designTrash.isCurrent()) break;
       try {
         await motionApi(`/projects/${encodeURIComponent(project.id)}/restore`, {
           method: 'POST',
@@ -94,6 +100,7 @@ export function useTrashedProjectBatchActions({
         failed++;
       }
     }
+    if (!designTrash.isCurrent()) return { restored, failed, unconfirmed };
     if (trashedDesignProjects.projects.length > 0) {
       trashedDesignProjects.refresh();
       myDesignProjects.refresh();
@@ -102,21 +109,14 @@ export function useTrashedProjectBatchActions({
       trashedMotionProjects.refresh();
       myMotionProjects.refresh();
     }
-    return { restored, failed };
-  }, [myDesignProjects, myMotionProjects, trashedDesignProjects, trashedMotionProjects]);
+    return { restored, failed, unconfirmed };
+  }, [designTrash, myDesignProjects, myMotionProjects, trashedDesignProjects, trashedMotionProjects]);
 
   const emptyTrashedProjects = useCallback(async () => {
     let deleted = 0;
     let failed = 0;
-    for (const project of trashedDesignProjects.projects) {
-      try {
-        await designClient.deleteProject(project.id);
-        deleted++;
-      } catch {
-        failed++;
-      }
-    }
     for (const project of trashedMotionProjects.projects) {
+      if (!designTrash.isCurrent()) break;
       try {
         await motionApi(`/projects/${encodeURIComponent(project.id)}`, {
           method: 'DELETE',
@@ -126,10 +126,9 @@ export function useTrashedProjectBatchActions({
         failed++;
       }
     }
-    if (trashedDesignProjects.projects.length > 0) trashedDesignProjects.refresh();
     if (trashedMotionProjects.projects.length > 0) trashedMotionProjects.refresh();
     return { deleted, failed };
-  }, [trashedDesignProjects, trashedMotionProjects]);
+  }, [designTrash, trashedMotionProjects]);
 
   return {
     restoreTrashedProjectByKind,
@@ -179,7 +178,7 @@ export function useAssetsLibrarySummary({
   motionProjects: SavedProject[] | null;
   games: GameCard[] | null;
   tvProjects: TvProjectCard[] | null;
-  trashedDesignProjects: DesignProject[];
+  trashedDesignProjects: TrashedDesign[];
   trashedMotionProjects: SavedProject[];
   gameStudioEnabled: boolean;
   opentvCloudEnabled: boolean;
@@ -261,7 +260,9 @@ export function useAssetsLibrarySummary({
     );
     const q = query.trim();
     if (!studio && kind === 'trash' && !workspaceReadOnly) {
-      for (const project of trashedDesignProjects) ids.push(`trash-design:${project.id}`);
+      for (const project of trashedDesignProjects) {
+        if (project.canManageProject) ids.push(`trash-design:${project.id}`);
+      }
       for (const project of trashedMotionProjects) ids.push(`trash-motion:${project.id}`);
       for (const asset of visibleAssets) ids.push(asset.id);
       return { visibleBulkIds: ids, unmanageableBulkIds: unmanageable };
