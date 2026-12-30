@@ -80,7 +80,7 @@ describe('CreationModelPicker locked account model gating', () => {
   });
 
 
-  it.each(['free', 'plus'] as const)('keeps the NB3 Lite choice available and gates only the flagship for %s', async plan => {
+  it.each(['free', 'go', 'plus'] as const)('keeps Lite available and respects flagship availability for %s', async plan => {
     const onChoose = vi.fn();
     const onLockedModelClick = vi.fn();
     const models = buildOpenDesignPreviewModels();
@@ -97,7 +97,7 @@ describe('CreationModelPicker locked account model gating', () => {
       configured: true,
       credentialSource: 'environment',
       plan,
-      mediaEntitlement: plan === 'free' ? 'not-included' : 'included',
+      mediaEntitlement: plan === 'plus' ? 'included' : 'not-included',
       signupGrantState: plan === 'free' ? 'active' : 'none',
       signupGrantExpiresAt: new Date(Date.now() + 3600_000).toISOString(),
       entitledModelIds: plan === 'free' ? [lite.id] : [lite.id, flagship.id],
@@ -255,11 +255,11 @@ describe('CreationModelPicker locked account model gating', () => {
     expect(flareOption.querySelector('[data-testid="picker-option-lock-upgrade"]')?.textContent).toBe('Upgrade');
   });
 
-  it('keeps entitled models selectable without promising free usage', async () => {
+  it.each(['account', 'opendesign'] as const)('keeps Go Flare selectable without inferring free cloud usage for %s', async provider => {
     const onChoose = vi.fn();
     const flare: Model = {
-      id: 'account:gpt-image-2.6-flare',
-      provider: 'account',
+      id: `${provider}:gpt-image-2.6-flare`,
+      provider,
       modelId: 'gpt-image-2.6-flare',
       label: 'GPT Image 2.6 Flare',
       modality: 'image',
@@ -267,8 +267,8 @@ describe('CreationModelPicker locked account model gating', () => {
       source: 'live',
     };
     const sunburst: Model = {
-      id: 'account:gpt-image-2.6-sunburst',
-      provider: 'account',
+      id: `${provider}:gpt-image-2.6-sunburst`,
+      provider,
       modelId: 'gpt-image-2.6-sunburst',
       label: 'GPT Image 2.6 Sunburst',
       modality: 'image',
@@ -277,11 +277,11 @@ describe('CreationModelPicker locked account model gating', () => {
     };
     const providers: ProviderState[] = [
       {
-        id: 'account',
+        id: provider,
         label: 'OpenDesign',
         available: true,
         configured: true,
-        credentialSource: 'account',
+        credentialSource: provider === 'account' ? 'account' : 'environment',
         mediaEntitlement: 'not-included',
         plan: 'go',
         entitledModelIds: [flare.id],
@@ -310,6 +310,7 @@ describe('CreationModelPicker locked account model gating', () => {
     const flareOption = options.find(el => el.textContent?.includes('GPT Image 2.6 Flare'))!;
     expect(flareOption.getAttribute('data-locked')).toBeNull();
     expect(flareOption.textContent).not.toContain('Free');
+    expect(flareOption.querySelector('[data-testid="picker-option-free-badge"]')).toBeNull();
 
     await act(async () => { flareOption.click(); });
     expect(onChoose).toHaveBeenCalledExactlyOnceWith(flare.id);
@@ -376,7 +377,7 @@ describe('CreationModelPicker locked account model gating', () => {
     expect(document.querySelector('[data-testid="picker-free-badge"]')).toBeNull();
   });
 
-  it('shows Plus lock badge and invokes onLockedModelClick for non-image cloud video/audio models on Free accounts', async () => {
+  it.each(['free', 'go'] as const)('unlocks only listed live cloud videos on %s accounts', async plan => {
     const onChoose = vi.fn();
     const onLockedModelClick = vi.fn();
     const liteVideo: Model = {
@@ -405,7 +406,7 @@ describe('CreationModelPicker locked account model gating', () => {
         configured: true,
         credentialSource: 'environment',
         mediaEntitlement: 'not-included',
-        plan: 'free',
+        plan,
         entitledModelIds: [liteVideo.id],
       },
     ];
@@ -417,7 +418,7 @@ describe('CreationModelPicker locked account model gating', () => {
             models={[liteVideo, flagshipVideo]}
             providers={providers}
             selected={liteVideo}
-            account={{ state: 'signed-in', plan: 'free', balance: '0', billingUnavailable: false }}
+            account={{ state: 'signed-in', plan, balance: '0', billingUnavailable: false }}
             modelHeading={<span>Model</span>}
             disabled={false}
             onChoose={onChoose}
@@ -429,6 +430,9 @@ describe('CreationModelPicker locked account model gating', () => {
 
     await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Generation model"]')!.click());
     const options = [...document.querySelectorAll<HTMLButtonElement>('button[role="option"]')];
+    const liteOption = options.find(option => option.textContent?.includes('HappyWan Lite'))!;
+    expect(liteOption.getAttribute('data-locked')).toBeNull();
+    expect(liteOption.textContent).not.toContain('Free');
     const proOption = options.find(option => option.textContent?.includes('HappyWan 2.6 Pro'))!;
     expect(proOption.getAttribute('data-locked')).toBe('true');
     expect(proOption.querySelector('[data-testid="picker-option-lock-plus"]')?.textContent).toBe('Plus');
