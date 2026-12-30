@@ -131,6 +131,7 @@ export async function startAccountLogin(
   attribution: EntryAttribution & { workType?: string; onAuthCancel?: () => void; onAuthSuccess?: () => void },
   // A composer that reports a modal open leaves the next provider click to the dialog.
   onStart?: (opensModal: boolean) => void,
+  onRedirect?: () => void,
 ): Promise<AccountSummary | undefined> {
   if (attribution.hookId !== 'studio_generate') clearGuestStudioAutoSubmit();
   const returnTo = currentReturnToPath();
@@ -169,6 +170,7 @@ export async function startAccountLogin(
     clearAuthReturnExpectation();
     throw error;
   }
+  onRedirect?.();
 }
 
 /** Create is the default workspace. Keep the offer off existing chats and editor modes. */

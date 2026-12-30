@@ -9,7 +9,7 @@ import type { resolveInstantSignInContext } from './instantStarterComposer';
 import type { DraftStudio } from './composerDraftTypes';
 import { send as sendMotionReport } from '../motion/reporting';
 import { trackV2ElementClicked, trackV2ElementViewed } from '../motion/trackingV2';
-import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './ModeComposerControls';
+import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './modeComposerHelpers';
 import type { MotionGallerySelection, SuperAgentCreationModeId } from './ModeResourceShowcase';
 import type { MotionSelection } from './motionComposerTracking';
 import { consumeGuestDraft, logoutRevision, publicAttachments, useGuestDraftBackup, type GuestDraft } from '../utils/guestDraftStore';

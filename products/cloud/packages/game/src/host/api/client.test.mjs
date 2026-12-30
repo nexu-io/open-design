@@ -313,6 +313,15 @@ test('mounted clients route account operations to the host and isolate late tuni
   await ui.assetRequest({ action: 'list' });
   assert.equal(calls.at(-1).url, base + '/phase1/call');
   assert.equal(JSON.parse(calls.at(-1).init.body).arguments.action, 'list');
+  const drawingArgs = { action: 'generate', modality: 'image', parameters: { mediaWorkbench: 'design' } };
+  await ui.assetRequest(drawingArgs, 'game');
+  assert.deepEqual(JSON.parse(calls.at(-1).init.body), {
+    name: 'openmotion_assets_use', channel: 'gui', arguments: drawingArgs, mediaWorkbench: 'game',
+  });
+  await ui.assetRequest(drawingArgs);
+  assert.equal(JSON.parse(calls.at(-1).init.body).mediaWorkbench, undefined);
+  await ui.assetRequest({ action: 'status', jobId: 'one' }, 'game');
+  assert.equal(JSON.parse(calls.at(-1).init.body).mediaWorkbench, undefined);
   await ui.motionApi('/games?limit=3', {}, 'one two');
   assert.equal(calls.at(-1).url, base + '/games?limit=3&projectId=one%20two');
   await assert.rejects(ui.webPublishClient.list(), ui.WebPublishApiError);

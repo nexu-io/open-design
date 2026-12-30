@@ -107,7 +107,7 @@
   "Auto-approve tool runs": "Tool-Ausführung automatisch erlauben",
   "Paid media generation is disabled for this message. No paid media request was sent.": "Die kostenpflichtige Mediengenerierung ist für diese Nachricht deaktiviert. Es wurde keine kostenpflichtige Medienanfrage gesendet.",
   "Paid media approval is temporarily unavailable. No paid media request was sent. If you accept charges, enable automatic media generation and choose Auto-approve tool runs (Always allow), or try again later.": "Die Freigabe kostenpflichtiger Medien ist vorübergehend nicht verfügbar. Es wurde keine kostenpflichtige Medienanfrage gesendet. Wenn Sie die Kosten akzeptieren, aktivieren Sie die automatische Mediengenerierung und die automatische Tool-Freigabe (Immer erlauben) oder versuchen Sie es später erneut.",
-  "Estimated cost: {credits} credits": "Geschätzte Kosten: {credits} Credits",
+  "Estimated cost: {amount}": "Geschätzte Kosten: {amount}",
   "Paid media approval": "Genehmigung kostenpflichtiger Medien",
   "Paid media approved.": "Kostenpflichtige Mediengenerierung genehmigt.",
   "Paid media declined.": "Kostenpflichtige Mediengenerierung abgelehnt.",
@@ -423,6 +423,7 @@
   "Test": "Test",
   "{count} Agents": "{count} Agents",
   "Connecting to {agent}…": "Connecting to {agent}…",
+  "Thinking": "Denke nach",
   "Thinking…": "Thinking…",
   "Writing response…": "Writing response…",
   "Waiting for approval…": "Waiting for approval…",
@@ -2006,5 +2007,15 @@
   "Social template": "Social-Vorlage",
   "Creative notes (optional)": "Kreative Hinweise (optional)",
   "Leave blank to follow the template, or describe your twist": "Leer lassen für die Vorlage oder eigene Idee ergänzen",
-  "Create a video using the “{title}” template.": "Erstelle ein Video mit der Vorlage „{title}“."
+  "Create a video using the “{title}” template.": "Erstelle ein Video mit der Vorlage „{title}“.",
+  "Executing": "Wird ausgeführt",
+  "Reading project files…": "Projektdateien werden gelesen…",
+  "Finished thinking": "Nachgedacht",
+  "Wrote {target}": "{target} geschrieben",
+  "Execution details ({count})": "Ausführungsdetails ({count})",
+  "Command failed": "Befehl fehlgeschlagen",
+  "Tool result unavailable": "Kein Werkzeugergebnis erhalten",
+  "Billed by actual token usage": "Abrechnung nach tatsächlichem Token-Verbrauch",
+  "Confirm & run": "Bestätigen & starten",
+  "Includes {count} text node(s) billed separately by actual token usage.": "Enthält {count} Textknoten, die separat nach tatsächlichem Token-Verbrauch abgerechnet werden."
 }

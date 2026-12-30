@@ -27,7 +27,7 @@ export function useOwnerVerification(refresh: (billing: boolean, coalesce: boole
   return checking;
 }
 
-export function useAssetUploadSession() {
+export function useAssetUploadSession(homeMedia = false) {
   const uploadSession = useRef(0);
   const pickerSession = useRef(0);
   const uploadingRef = useRef(false);
@@ -44,16 +44,18 @@ export function useAssetUploadSession() {
     setUploading(false);
   };
   useEffect(() => () => {
+    // A mode switch hides the Home editor without ending the upload.
+    if (homeMedia && !isVerifyingPrivateOwner()) return;
     uploadSession.current++;
     pickerSession.current++;
     uploadingRef.current = false;
     setUploading(false);
     setExtendingVideoId(null);
-  }, []);
+  }, [homeMedia]);
   return { uploading, uploadingRef, uploadSession, pickerSession, beginUpload, endUpload, extendingVideoId, setExtendingVideoId };
 }
 
-export function useGenerationSubmit() {
+export function useGenerationSubmit(homeMedia = false) {
   const draftEpoch = getPrivateStorageEpoch();
   const submitRef = useRef<(autoRetry?: boolean) => Promise<void>>(async () => {});
   const [busy, setBusy] = useState(false);
@@ -62,21 +64,24 @@ export function useGenerationSubmit() {
   useEffect(() => {
     mounted.current = true;
     return () => {
-      // Activity can reconnect the same editor. Retire its request before releasing the button.
       mounted.current = false;
+      // Keep a Home request alive across mode switches, but retire it for owner verification.
+      if (homeMedia && !isVerifyingPrivateOwner()) return;
       generation.current = null;
       setBusy(false);
     };
-  }, []);
+  }, [homeMedia]);
   const beginGeneration = () => {
     const id = Symbol();
     generation.current = id;
     setBusy(true);
-    const isCurrent = () => mounted.current && generation.current === id;
+    const isCurrent = () => generation.current === id && (mounted.current || (homeMedia && isCurrentPrivateStorageEpoch(draftEpoch)));
     const onRecovered = () => {
-      if (isCurrent() && isCurrentPrivateStorageEpoch(draftEpoch)) return submitRef.current(true);
+      if (mounted.current && isCurrent() && isCurrentPrivateStorageEpoch(draftEpoch)) return submitRef.current(true);
     };
-    return { isCurrent, onRecovered, draftEpoch };
+    // A hidden Home request may settle during verification. Release only its own button.
+    const finish = () => { if (generation.current === id) setBusy(false); };
+    return { isCurrent, onRecovered, draftEpoch, finish };
   };
   return { busy, setBusy, mounted, submitRef, beginGeneration };
 }

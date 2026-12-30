@@ -432,15 +432,15 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
         </div>}
         {redirecting && <div className="om-embedded-auth-loading" role="status"><OpenDesignLoadingMark height={28} /><span>{t('Connecting…')}</span></div>}
         {!redirecting && !configuration && !failed && <div className="om-embedded-auth-loading" role="status"><OpenDesignLoadingMark height={28} /><span>{t('Connecting…')}</span></div>}
-        {failed && !redirecting && direct && <div className="om-auth-surface">
+        {failed && !redirecting && direct && <div className="om-auth-surface om-auth-failed">
           <Alert variant="error" compact className="w-full">{t('Check your internet connection and try again.')}</Alert>
           <Button size="sm" variant="primary" type="button" onClick={() => restart(savedEmail)}>{t('Retry')}</Button>
           <Button size="sm" variant="ghost" type="button" onClick={direct.fallback}>{t('Go to sign-in page')}</Button>
         </div>}
-        {failed && !redirecting && !direct && <>
+        {failed && !redirecting && !direct && <div className="om-auth-surface om-auth-failed">
           <Alert variant="error" compact className="w-full">{t('Sign-in failed. Please try again or choose another sign-in method.')}</Alert>
           <Button size="sm" variant="primary" type="button" onClick={hosted}>{t('Continue on OpenDesign')}</Button>
-        </>}
+        </div>}
         {configuration && !redirecting && <EmbeddedAuthForm key={emailExpired ? 'expired' : attemptVersion}
           expired={emailExpired} providerFailed={providerFailed} initialEmail={savedEmail} locale={locale} providers={{
           ...configuration,

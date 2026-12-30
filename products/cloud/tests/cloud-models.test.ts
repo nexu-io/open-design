@@ -18,6 +18,8 @@ import {
   splitModelValue,
   type CloudModel,
 } from '../gateway/cloud/pilot/models.ts';
+import { createHttpLlmBrainPort } from '../src/personal-agent/llm-client.ts';
+import { odiTurnModelId } from '../studio/src/motion/personal-agent/odiTurnModel.ts';
 import { runtimeEnv } from '../shared/runtime-env.ts';
 import { pilotPreviewModels } from '../gateway/cloud/pilot/preview-models.ts';
 import { AgentRuntimeRegistry, cloudRuntimeDirectory } from '../gateway/agent-runtimes.ts';
@@ -32,6 +34,45 @@ const quiet = <T>(run: () => Promise<T>) => {
   console.warn = () => {};
   return run().finally(() => { console.warn = warn; });
 };
+
+describe('Odi cloud model routing', () => {
+  it('Odi removes only the Pilot provider and leaves default model discovery to the gateway', () => {
+    assert.equal(odiTurnModelId('vendor/org/model'), 'org/model');
+    assert.equal(odiTurnModelId('plain-id'), 'plain-id');
+    assert.equal(odiTurnModelId('default'), undefined);
+    assert.equal(odiTurnModelId(), undefined);
+  });
+
+  it('Odi sends the public Pilot model ID to AMR Link for both replies and conversation summaries', async () => {
+    const requests: Array<{ url: string; model: string }> = [];
+    const brain = createHttpLlmBrainPort(
+      () => ({
+        protocol: 'openai', provider: 'amr', authMode: 'internal-token',
+        baseUrl: 'https://link.example.test/v1', apiKey: 'test-token', model: 'fallback',
+      }),
+      async (url, init) => {
+        requests.push({ url: String(url), model: JSON.parse(String(init?.body)).model });
+        return Response.json({ choices: [{ message: { role: 'assistant', content: 'ok' } }] });
+      },
+      { cloudMode: true },
+    );
+    const [picked] = normalizeModelList([{ provider: 'anthropic', id: 'claude-sonnet-5.6' }]);
+    assert.equal(picked?.value, 'anthropic/claude-sonnet-5.6');
+    const request = {
+      owner: { workspaceId: 'workspace', ownerId: 'user' },
+      instructions: 'Reply briefly.',
+      userText: 'Hello',
+      preferredModel: odiTurnModelId(picked.value),
+    };
+    await brain.runTurn({
+      ...request, contextBlock: '', history: [], tools: [],
+      async executeTool() { throw new Error('Unexpected tool call'); },
+    });
+    await brain.summarize!(request);
+    const expected = { url: 'https://link.example.test/v1/chat/completions', model: 'claude-sonnet-5.6' };
+    assert.deepEqual(requests, [expected, expected]);
+  });
+});
 
 describe('cloud model list', () => {
   it('builds one option per model and keeps a single default', () => {

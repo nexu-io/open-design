@@ -1,5 +1,6 @@
 import { chatHeaders, type ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatSubmission, generationSubmission } from './chatOwner';
+import { assetRequestContext, type AssetGenerationWorkbench } from '../../../shared/asset-request-context';
 import { gatewayRequest } from './gatewayClient';
 import type { LibraryAsset } from '../../../shared/asset-library';
 import type { GenerationJob } from '../../../shared/gateway';
@@ -90,7 +91,12 @@ export function prefetchAssetHistory(): void {
   });
 }
 
-export async function assetRequest<T>({ draftEpoch = getPrivateStorageEpoch(), ...args }: Record<string, unknown> & { draftEpoch?: number; [generationSubmission]?: ChatSubmission }, submission = args[generationSubmission]): Promise<T> {
+export async function assetRequest<T>(
+  { draftEpoch = getPrivateStorageEpoch(), [generationSubmission]: captured, ...args }: Record<string, unknown> & { draftEpoch?: number; [generationSubmission]?: ChatSubmission },
+  context?: ChatSubmission | AssetGenerationWorkbench,
+): Promise<T> {
+  const workbench = typeof context === 'string' ? context : undefined;
+  let submission = typeof context === 'object' ? context : captured;
   const action = typeof args.action === 'string' ? args.action : '';
   const isRead = action === 'list' || action === 'get' || action === 'jobs';
   if (!isRead) {
@@ -100,7 +106,9 @@ export async function assetRequest<T>({ draftEpoch = getPrivateStorageEpoch(), .
   }
   const epoch = getPrivateCacheEpoch();
   if (action === 'generate' || action === 'resume' || action === 'retry_save') submission ??= captureChatSubmission();
-  const result = await gatewayRequest<T>('phase1/call', 'POST', { name: 'openmotion_assets_use', arguments: args, channel: 'gui' }, isRead ? { suppressAuthRecovery: true } : submission ? { submission, rejectRedirects: true } : undefined);
+  const result = await gatewayRequest<T>('phase1/call', 'POST', {
+    name: 'openmotion_assets_use', arguments: args, channel: 'gui', ...assetRequestContext(args, workbench),
+  }, isRead ? { suppressAuthRecovery: true } : submission ? { submission, rejectRedirects: true } : undefined);
   if (epoch !== getPrivateCacheEpoch() || (!isRead && !isCurrentPrivateStorageEpoch(draftEpoch))) throw new DOMException('The active workspace changed.', 'AbortError');
   return result;
 }

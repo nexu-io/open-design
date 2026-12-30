@@ -1,5 +1,5 @@
 import type { SignupGrantState } from './signup-grant.ts';
-import type { AssetReferenceRole, LibraryGeneration } from './asset-library.ts';
+import type { AssetReference, AssetReferenceRole, LibraryGeneration } from './asset-library.ts';
 import type { ModelAudioKind } from './audio-kind.ts';
 import type { GenerationOptions } from './generation-options.ts';
 import { openDesignImageReferenceCap } from './opendesign-models.ts';
@@ -89,6 +89,7 @@ export type GenerateInput = { modality: Modality; prompt: string; model?: string
   usage?: { compositionId?: string; elementId?: string; property?: string } };
 export type GeneratedAsset = { path: string; mimeType: string; bytes: number; available?: boolean };
 export type GenerationJob = { id: string; projectId?: string; library?: LibraryGeneration & { assetId: string; createNew?: boolean }; libraryAssets?: { assetId: string; versionId: string }[]; state: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+  imageReferences?: (AssetReference & { isVideo?: boolean })[];
   /** New generation results also belong to the local workspace library. */
   saveToLibrary?: boolean;
   /** Existing outputs are eligible for retry_save without another generation. */

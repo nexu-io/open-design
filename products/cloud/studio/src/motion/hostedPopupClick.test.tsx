@@ -76,7 +76,7 @@ it.each([false, true])('reports one gate click per entry unless previously repor
   }
 });
 
-it.each([false, true])('shares a single primary click across email, change and provider selection (%s)', async signInClickReported => {
+it.each([false, true])('shares a single primary click across email, restart and provider selection (%s)', async signInClickReported => {
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
   try {
@@ -90,7 +90,7 @@ it.each([false, true])('shares a single primary click across email, change and p
         element: 'sign_in', entry_id: 'origin',
       }), { studio: 'game', workType: 'game' });
     }
-    await act(async () => host.querySelector<HTMLButtonElement>('.om-auth-account button')!.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('form .om-auth-footer button')!.click());
     await act(async () => host.querySelector<HTMLButtonElement>('[data-auth-provider=github]')!.click());
     expect(trackMotion).toHaveBeenCalledTimes(signInClickReported ? 0 : 1);
     expect(trackV2ElementClicked).toHaveBeenCalledTimes(signInClickReported ? 0 : 1);
@@ -100,7 +100,7 @@ it.each([false, true])('shares a single primary click across email, change and p
   }
 });
 
-it.each(['email', 'provider', 'cancel', 'change address', 'provider retry', 'stale account'])(
+it.each(['email', 'provider', 'cancel', 'start again', 'provider retry', 'stale account'])(
   'offers a manual workspace action only for the original completed login (%s)', async method => {
     const host = document.body.appendChild(document.createElement('div'));
     const root = createRoot(host);
@@ -108,7 +108,7 @@ it.each(['email', 'provider', 'cancel', 'change address', 'provider retry', 'sta
     try {
       await act(async () => root.render(<EmbeddedLoginModal open mode="guest" hookId="template_use"
         onOfferContinue={offer} onClose={() => {}} />));
-      const email = method === 'email' || method === 'change address' || method === 'stale account';
+      const email = method === 'email' || method === 'start again' || method === 'stale account';
       if (email) {
         await act(async () => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
         expect(host.querySelector('input[type=password]')).toBeTruthy();
@@ -119,9 +119,9 @@ it.each(['email', 'provider', 'cancel', 'change address', 'provider retry', 'sta
         await act(async () => provider.click());
         if (method === 'provider retry') await act(async () => provider.click());
       }
-      if (method === 'change address') await act(async () => host.querySelector<HTMLButtonElement>('.om-auth-account button')!.click());
+      if (method === 'start again') await act(async () => host.querySelector<HTMLButtonElement>('form .om-auth-footer button')!.click());
       expect(offer).not.toHaveBeenCalled();
-      const result = email && method !== 'change address'
+      const result = email && method !== 'start again'
         ? { method: 'email' as const, ownerEpoch: getPrivateStorageEpoch() + Number(method === 'stale account') }
         : { method: 'provider' as const };
       await act(async () => { await exchange.complete(result); await exchange.complete(result); });

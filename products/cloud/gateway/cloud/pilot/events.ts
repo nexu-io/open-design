@@ -7,6 +7,7 @@
  * tool gets the usual tool card. Rendering stays in the conversation's shared event handler.
  */
 import type { SettledEvent, StreamUpdate, ToolProgress } from '@powerformer-internal/pilot-sdk';
+import { createPilotReply, type PilotTranslatorResume } from './reply.ts';
 import type { AgentRunEvent } from '../../../shared/agent-runtimes.ts';
 import { isMountableProjectId, projectMountPath, SANDBOX_PROJECTS_DIR } from '../../../shared/agent-projects.ts';
 import { CONCURRENCY_GATE_ERROR_CODES } from '../../../shared/monetization-gate.ts';
@@ -628,8 +629,7 @@ export type PilotEventTranslator = {
   replies(): number;
 };
 
-/** Where a turn that was already partly shown continues: its settled replies and the text of the reply in progress. */
-export type PilotTranslatorResume = { replies: number; draft: string };
+export type { PilotTranslatorResume } from './reply.ts';
 /** The game the turn works on, whose files generated pictures are previewed from, plus optional live media callbacks. */
 export type PilotTranslatorContext = {
   gameId?: string;
@@ -663,11 +663,6 @@ export type PilotTranslatorContext = {
   onTvCanvasBypassGuard?: (detail: { tool: string; reason: string }) => Promise<boolean | void> | boolean | void;
 };
 
-/** The conversation message that shows a turn's reply number `index`. */
-export function pilotMessageId(turnKey: string, index: number): string {
-  return `pilot:${turnKey}:${index}`;
-}
-
 /**
  * Creates a translator for one turn. `turnKey` makes message IDs unique per turn; messages within the turn are
  * numbered in order, so the same update applied twice updates the same message. `resume` continues the
@@ -679,14 +674,7 @@ export function createPilotEventTranslator(
   resume?: PilotTranslatorResume,
   context: PilotTranslatorContext = {},
 ): PilotEventTranslator {
-  let messageIndex = resume?.replies ?? 0;
-  let messageId = pilotMessageId(turnKey, messageIndex);
-  let draftText = resume?.draft ?? '';
-  /**
-   * Pilot sends a reset draft after reconnecting or discarding an attempt; the next draft is the reply's full
-   * text again and replaces what is shown instead of extending it.
-   */
-  let replaceNext = false;
+  const reply = createPilotReply(sink, turnKey, resume);
   const startedTools = new Set<string>();
   const startedToolsWithArgs = new Set<string>();
   const finishedTools = new Set<string>();
@@ -711,13 +699,6 @@ export function createPilotEventTranslator(
 
   const resolveGameId = (): string | undefined =>
     context.getGameId?.() ?? discoveredGameId ?? context.gameId;
-
-  const nextMessage = () => {
-    messageIndex += 1;
-    messageId = pilotMessageId(turnKey, messageIndex);
-    draftText = '';
-    replaceNext = false;
-  };
 
   const startTool = async (callId: string, name: string, title?: string, args?: Record<string, unknown>) => {
     if (!callId) return;
@@ -763,19 +744,7 @@ export function createPilotEventTranslator(
     await context.onMediaJobs(updates, 'progress');
   };
 
-  const applyDraft = async (text: string, tools: PilotToolProgress[], reset: boolean) => {
-    // Nothing shown yet: the reset changes nothing and the reply streams as usual.
-    if (reset && draftText) replaceNext = true;
-    if (text && (replaceNext || text !== draftText)) {
-      // Drafts replace the previous text. Usually the new text extends it, which streams as a delta.
-      if (!replaceNext && text.startsWith(draftText)) {
-        await sink({ type: 'message.delta', messageId, delta: text.slice(draftText.length) });
-      } else {
-        await sink({ type: 'message.complete', messageId, text });
-      }
-      draftText = text;
-      replaceNext = false;
-    }
+  const applyDraftTools = async (tools: PilotToolProgress[]) => {
     const gameId = resolveGameId();
     for (const tool of tools) {
       const safeTitle = tool.text && isSafeDraftToolTitle(tool.name, tool.text) ? clip(tool.text) : undefined;
@@ -793,17 +762,7 @@ export function createPilotEventTranslator(
   };
 
   const applyAssistant = async (event: SettledOf<'assistant'>) => {
-    const text = event.text || draftText;
-    const phase = event.calls.length > 0 ? 'commentary' : undefined;
-    if (text.trim()) {
-      await sink({
-        type: 'message.complete',
-        messageId,
-        text,
-        ...(phase ? { phase } : {}),
-      });
-    }
-    nextMessage();
+    await reply.settle(event);
     await tvPolicy.onAssistantBatch(event.calls);
     for (const call of event.calls) {
       callArgs.set(call.id, call.arguments);
@@ -882,14 +841,18 @@ export function createPilotEventTranslator(
   };
 
   return {
-    replies: () => messageIndex,
+    replies: reply.replies,
     async apply(update) {
-      if (update.kind === 'draft') return applyDraft(update.text, update.tools as PilotToolProgress[], update.reset);
+      if (update.kind === 'draft') {
+        await reply.applyDraft(update);
+        return applyDraftTools(update.tools as PilotToolProgress[]);
+      }
       const event = update.event;
       if (event.type === 'assistant') return applyAssistant(event);
       if (event.type === 'tool') return applyTool(event);
       if (event.type === 'turn.start') return void (await sink({ type: 'status.update', phase: 'thinking' }));
-      // User echoes, discarded attempts, context and compaction records, turn ends and unknown types do not
+      if (event.type === 'discarded') return reply.discard();
+      // User echoes, context and compaction records, turn ends and unknown types do not
       // change what the conversation shows.
     },
   };

@@ -330,7 +330,7 @@ async function run(browser, scenario) {
         if (changeEmail) {
           await address.fill('first@example.test');
           await submit.click();
-          await page.getByRole('button', { name: 'Change', exact: true }).click();
+          await page.getByRole('button', { name: 'Start again', exact: true }).click();
         }
         await address.fill(email);
         await submit.click();

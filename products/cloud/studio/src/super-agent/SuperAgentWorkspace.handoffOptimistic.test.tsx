@@ -428,7 +428,7 @@ it('restores draft and attachments when no local agent is ready for an auto-send
 
   await vi.waitFor(() => {
     expect(noAgentHarness.container.querySelector('.om-sa-home')).not.toBeNull();
-    expect(noAgentHarness.container.textContent).toContain('hero.png');
+    expect(noAgentHarness.container.querySelector('.om-sa-motion-media-thumb[aria-label="hero.png"]')).toBeTruthy();
   });
   expect(noAgentHarness.createBodies.length).toBe(0);
 });
@@ -451,7 +451,7 @@ it('restores draft and attachments when an auto-send chat creation fails', async
   });
   await vi.waitFor(() => {
     expect(failHarness.container.querySelector('.om-sa-home')).not.toBeNull();
-    expect(failHarness.container.textContent).toContain('bottle.png');
+    expect(failHarness.container.querySelector('.om-sa-motion-media-thumb[aria-label="bottle.png"]')).toBeTruthy();
   });
 });
 
@@ -793,6 +793,7 @@ it.each([
     const send = () => act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
     const expectPrivate = () => {
       for (const value of [prompt, title, file]) expect.soft(container.textContent).not.toContain(value);
+      expect.soft(container.querySelector(`.om-sa-motion-media-thumb[aria-label="${file}"]`)).toBeNull();
       expect.soft(editor()).toBe('');
     };
     const staged = scenario === 'before announcement';
@@ -845,7 +846,7 @@ it.each([
       return;
     }
     expect(editor()).toBe(prompt);
-    expect(container.textContent).toContain(file);
+    expect(container.querySelector(`.om-sa-motion-media-thumb[aria-label="${file}"]`)).toBeTruthy();
     expect(createBodies).toHaveLength(posts);
     await send();
     expect(createBodies).toHaveLength(posts + 1);
@@ -874,6 +875,7 @@ it.each(['another user', 'signed out', 'same user in the new workspace', 'same u
     const send = () => act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
     const expectPrivate = () => {
       for (const value of [prompt, file]) expect.soft(container.textContent).not.toContain(value);
+      expect.soft(container.querySelector(`.om-sa-motion-media-thumb[aria-label="${file}"]`)).toBeNull();
       expect.soft(editor()).toBe('');
     };
     await publish('first');
@@ -900,7 +902,7 @@ it.each(['another user', 'signed out', 'same user in the new workspace', 'same u
       if (next === 'signed out') return expectPrivate();
     }
     expect(editor()).toBe(prompt);
-    expect(container.textContent).toContain(file);
+    expect(container.querySelector(`.om-sa-motion-media-thumb[aria-label="${file}"]`)).toBeTruthy();
     expect(createBodies).toHaveLength(1);
     await send();
     expect(createBodies).toHaveLength(2);
@@ -933,7 +935,8 @@ for (const autoSend of [true, false]) {
       expect(harness.onChatIdChange).not.toHaveBeenCalledWith(id, true);
       expect(peekCachedSuperAgentChat(id)).toBeUndefined();
       expect(harness.container.textContent?.includes(prompt)).toBe(restore);
-      expect(harness.container.textContent?.includes('bottle.png')).toBe(restore);
+      expect(Boolean(harness.container.querySelector('.om-sa-motion-media-thumb[aria-label="bottle.png"]'))).toBe(restore);
+      if (!restore) expect(harness.container.textContent).not.toContain('bottle.png');
     }
     expect(harness.container.querySelector('.om-sa-composer-editor')?.textContent).toBe(restore ? prompt : '');
   });
@@ -990,6 +993,7 @@ async function startHostedHandoff() {
     ...harness, posts, prompt, file, editor,
     privateContentHidden() {
       for (const value of [prompt, title, file]) expect.soft(harness.container.textContent).not.toContain(value);
+      expect.soft(harness.container.querySelector(`.om-sa-motion-media-thumb[aria-label="${file}"]`)).toBeNull();
       expect.soft(editor()).toBe('');
     },
     send: () => act(async () => harness.container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click()),
@@ -1103,7 +1107,7 @@ it.each(['summary first', 'conflict first', 'before storage', 'different user'])
       return;
     }
     expect(h.editor()).toBe(h.prompt);
-    expect(h.container.textContent).toContain(h.file);
+    expect(h.container.querySelector(`.om-sa-motion-media-thumb[aria-label="${h.file}"]`)).toBeTruthy();
     await h.send();
     expect(h.posts).toHaveLength(2);
     expect(h.posts[1].get('x-studio-draft-user-id')).toBe('first');

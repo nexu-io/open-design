@@ -16,6 +16,8 @@ import { TrashedMotionProjectsSection } from './TrashedStudioProjectsSection';
 import { useStudioProjectCardManager } from './AssetsProjectsBridge';
 import { useAssetDetailQuickActions, resolveBulkSuperAgentAttachments, buildBulkSuperAgentHandoff } from './useAssetsPageUpgrades';
 import { assetRequest } from './assetClient';
+import * as pageTracking from './pageTracking';
+import * as trackingV2 from './trackingV2';
 import { invalidateAssetListCache } from './assetCache';
 
 vi.mock('../i18n/I18n', () => ({
@@ -601,5 +603,84 @@ describe('Asset Library UX upgrades', () => {
     const designOnly = buildBulkSuperAgentHandoff([attachments[0]], 'en')!;
     expect(designOnly.mode).toBe('design');
     expect(designOnly.attachments?.map(a => a.kind)).toEqual(['design-project']);
+  });
+
+  it('tracks single-asset Super Agent handoff as continue_in_agent and isolates add_reference from use_as_reference', async () => {
+    const clickV2Spy = vi.spyOn(trackingV2, 'trackV2ElementClicked').mockReturnValue('queued');
+    const openInSuperAgent = vi.fn();
+    const videoAsset: LibraryAsset = {
+      id: 'vid-1',
+      name: 'Hero Clip',
+      modality: 'video',
+      currentVersionId: 'v1',
+      createdAt: 1000,
+      updatedAt: 1000,
+      versions: [{ id: 'v1', source: 'generated', mimeType: 'video/mp4', bytes: 4096, createdAt: 1000, references: [] }],
+    };
+    let onReuse: ((asset: LibraryAsset) => void) | undefined;
+    let onLastFrame: ((asset: LibraryAsset) => void) | undefined;
+    function ActionTrackingHarness() {
+      const selectedAssetRef = { current: undefined };
+      const actions = useAssetsLibraryActions({
+        studio: false,
+        kind: 'all',
+        gamesView: false,
+        designView: false,
+        motionView: false,
+        workspaceReadOnly: false,
+        visibleAssets: [videoAsset],
+        onContinueFromLastFrame: () => {},
+        selected: undefined,
+        selectedAssetRef,
+        versionId: '',
+        setSelected: () => {},
+        setVersionId: () => {},
+        closePreview: () => {},
+        refresh: () => {},
+        update: async () => true,
+        startDraft: () => {},
+        openInSuperAgent,
+        locale: 'en',
+        t: (text: string) => text,
+        showToast: () => {},
+        onError: () => {},
+      });
+      onReuse = actions.libraryCardActions?.onReuse;
+      onLastFrame = actions.libraryCardActions?.onContinueFromLastFrame;
+      return null;
+    }
+
+    await act(async () => root.render(<ActionTrackingHarness />));
+    await act(async () => { onReuse?.(videoAsset); });
+    expect(openInSuperAgent).toHaveBeenCalledTimes(1);
+    expect(clickV2Spy).toHaveBeenCalledWith({
+      page: 'home',
+      scene: 'my_works',
+      area: 'assets_library',
+      element: 'continue_in_agent',
+      option_value: 'video',
+      nav_target: 'chat',
+    });
+    expect(clickV2Spy).not.toHaveBeenCalledWith(expect.objectContaining({ element: 'create' }));
+
+    await act(async () => { onLastFrame?.(videoAsset); });
+    expect(clickV2Spy).toHaveBeenCalledWith({
+      page: 'home',
+      scene: 'my_works',
+      area: 'assets_library',
+      element: 'use_as_reference',
+      option_value: 'video',
+      nav_target: 'studio',
+    });
+
+    clickV2Spy.mockClear();
+    pageTracking.reportAssetsClick('asset_create', 'add_reference', { task_mode: 'direct' });
+    expect(clickV2Spy).toHaveBeenCalledWith(expect.objectContaining({
+      page: 'home',
+      scene: 'my_works',
+      area: 'asset_create',
+      element: 'add_reference',
+      option_value: 'direct',
+    }));
   });
 });
