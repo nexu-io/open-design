@@ -1,3 +1,6 @@
+import { V2_AUTH_JOURNEY_STAGES, V2_AUTH_JOURNEY_TRANSPORTS } from './auth-journey-enums.ts';
+export { V2_CLIENT_EVENT_NAMES, type V2ClientEventName } from './client-enums.ts';
+
 /**
  * OpenDesign Tracking v2 — Single-Source Enum Dictionaries.
  *
@@ -32,6 +35,7 @@ export const V2_EVENT_NAMES = [
   'element_viewed',
   'element_clicked',
   'signin_finished',
+  'auth_journey_stage_reached',
   'search_finished',
   'work_created',
   'work_usable_reached',
@@ -47,16 +51,8 @@ export const V2_EVENT_NAMES = [
 ] as const;
 export type V2EventName = (typeof V2_EVENT_NAMES)[number];
 
-export const V2_CLIENT_EVENT_NAMES = [
-  'page_viewed',
-  'element_viewed',
-  'element_clicked',
-  'search_finished',
-  'work_load_finished',
-] as const;
-export type V2ClientEventName = (typeof V2_CLIENT_EVENT_NAMES)[number];
-
 export const V2_OPENDESIGN_SERVER_EVENT_NAMES = [
+  'auth_journey_stage_reached',
   'work_created',
   'work_usable_reached',
   'turn_finished',
@@ -976,6 +972,8 @@ const ENUM_GROUP_SPECS: readonly EnumGroupSpec[] = [
   { group: 'label_failure_type', scope: 'scoped', owner: 'opendesign', values: V2_LABEL_FAILURE_TYPES },
   { group: 'sample_reason', scope: 'scoped', owner: 'opendesign', values: V2_SAMPLE_REASONS },
   { group: 'signin_method', scope: 'scoped', owner: 'amr', values: V2_SIGNIN_METHODS },
+  { group: 'auth_journey_stage_reached', scope: 'scoped', owner: 'opendesign', values: V2_AUTH_JOURNEY_STAGES },
+  { group: 'auth_journey_transport', scope: 'scoped', owner: 'opendesign', values: V2_AUTH_JOURNEY_TRANSPORTS },
   { group: 'signin_failure_stage', scope: 'scoped', owner: 'amr', values: V2_SIGNIN_FAILURE_STAGES },
   { group: 'signin_failure_code', scope: 'scoped', owner: 'amr', values: V2_SIGNIN_FAILURE_CODES },
   { group: 'checkout_kind', scope: 'scoped', owner: 'amr', values: V2_CHECKOUT_KINDS },

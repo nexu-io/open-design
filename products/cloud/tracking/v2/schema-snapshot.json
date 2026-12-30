@@ -100,6 +100,7 @@
         "element_viewed",
         "element_clicked",
         "signin_finished",
+        "auth_journey_stage_reached",
         "search_finished",
         "work_created",
         "work_usable_reached",
@@ -256,6 +257,80 @@
     }
   },
   "events": {
+    "auth_journey_stage_reached": {
+      "priority": "P0",
+      "emitter": "server",
+      "owner": "opendesign_server",
+      "requireTraceId": false,
+      "fields": {
+        "attempt_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "entry_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "hook_id": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "free_limit_gate",
+            "insufficient_balance_gate",
+            "plan_tier_gate",
+            "onetap_prompt",
+            "share_remix",
+            "pricing_cta",
+            "header_signin",
+            "cli_login",
+            "workspace_upgrade",
+            "recharge_prompt",
+            "campaign_cta",
+            "onboarding_signin",
+            "settings_signin",
+            "model_switcher_gate",
+            "artifact_upgrade",
+            "other_hook"
+          ]
+        },
+        "journey_id": {
+          "type": "uuid",
+          "required": true,
+          "nullable": false
+        },
+        "stage": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "entry_start",
+            "oidc_begin",
+            "callback_received",
+            "code_exchanged",
+            "session_established",
+            "first_probe_succeeded"
+          ]
+        },
+        "transport": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "oidc_redirect",
+            "oidc_popup",
+            "oidc_silent",
+            "onetap"
+          ]
+        }
+      }
+    },
     "checkout_finished": {
       "priority": "P1",
       "emitter": "server",

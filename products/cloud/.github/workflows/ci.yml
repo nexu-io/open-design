@@ -741,6 +741,7 @@ jobs:
         run: |
           node --test --test-concurrency=3 \
             tests/design-system.test.ts \
+            tests/game-session-toolbar-browser.ts \
             tests/studio-boot-loading-browser.ts \
             tests/studio-login-redirect-browser.mjs \
             tests/studio-upgrade-attribution-browser.mjs \
