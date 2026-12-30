@@ -74,9 +74,10 @@ describe('Drama ad reference video formats', () => {
       const parameters = { ratio: '9:16', resolution: dramaVideoResolution(magi), duration: 5 };
       const resolved = resolveGenerationParameters(magi, parameters, inputs);
       validateGenerationOptions(magi, resolved, true);
-      const payload = buildAmrVideoSubmitPayload({
-        jobId: 'job', modality: 'video', mode: 'text-to-video', modelId: magi.modelId, prompt: 'Demo', parameters, inputs,
-      }, resolved);
+      const payload = await buildAmrVideoSubmitPayload({
+        input: { jobId: 'job', modality: 'video', mode: 'text-to-video', modelId: magi.modelId, prompt: 'Demo', parameters, inputs },
+        resolved, modelForValidation: magi, hydrateVideoModel: async () => undefined,
+      });
       assert.equal(payload.ratio, '9:16');
       assert.equal(payload.resolution, '1080p');
       assert.equal(payload.duration, 5);

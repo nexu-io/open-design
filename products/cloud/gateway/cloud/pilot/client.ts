@@ -26,27 +26,16 @@ import { loadPilotSdk } from '../internal-sdk.ts';
 
 export const PILOT_MAX_APPROVAL_TIMEOUT_MS = 900_000;
 
-type PilotRouting = {
-  /** Derived from the authorized turn mount, never from chat settings. */
-  mediaProduct?: 'game' | 'design';
-};
-
-export type PilotSendInputOptions = SendInputOptions & PilotRouting & {
+export type PilotSendInputOptions = SendInputOptions & {
   mediaPolicy?: PilotMediaPolicy;
   /** Gateway-only guard, run by the SDK ticket supplier before each HTTP attempt, never serialized. */
   beforeSendAttempt?: () => Promise<boolean>;
 };
 
-export type PilotControlledInputOptions = ControlledInputOptions & PilotRouting & {
+export type PilotControlledInputOptions = ControlledInputOptions & {
   /** Gateway-only guard, run by the SDK ticket supplier before each HTTP attempt, never serialized. */
   beforeSendAttempt?: () => Promise<boolean>;
 };
-
-// The pinned SDK serializes the entire policy but drops unknown top-level fields.
-// Always normalize the caller's policy first so it cannot supply its own route.
-function routedPolicy<T>(policy: T, product: PilotRouting['mediaProduct']): T {
-  return product === 'game' || product === 'design' ? { ...policy, mediaProduct: product } : policy;
-}
 
 function normalizeMediaPolicy(policy: PilotMediaPolicy | undefined): PilotMediaPolicy {
   return {
@@ -111,10 +100,10 @@ function withMediaPolicyFence(client: PilotClient, beforeSend: AsyncLocalStorage
   const rawSendControlledInput = client.sendControlledInput.bind(client);
 
   client.sendInput = (id: string, text: string, requestId?: string, options?: PilotSendInputOptions) => {
-    const { beforeSendAttempt, mediaPolicy, mediaProduct, ...fields } = options ?? {};
+    const { beforeSendAttempt, mediaPolicy, ...fields } = options ?? {};
     const command = rawSendInput(id, text, requestId, {
       ...fields,
-      mediaPolicy: routedPolicy(normalizeMediaPolicy(mediaPolicy), mediaProduct),
+      mediaPolicy: normalizeMediaPolicy(mediaPolicy),
     });
     return fenceCommand(command, beforeSend, beforeSendAttempt);
   };
@@ -125,10 +114,10 @@ function withMediaPolicyFence(client: PilotClient, beforeSend: AsyncLocalStorage
     turnRequestId: string,
     options: PilotControlledInputOptions,
   ) => {
-    const { beforeSendAttempt, mediaPolicy, mediaProduct, ...fields } = options;
+    const { beforeSendAttempt, mediaPolicy, ...fields } = options;
     const command = rawSendControlledInput(sessionId, text, turnRequestId, {
       ...fields,
-      mediaPolicy: routedPolicy(normalizeControlledMediaPolicy(mediaPolicy), mediaProduct),
+      mediaPolicy: normalizeControlledMediaPolicy(mediaPolicy),
     });
     return fenceCommand(command, beforeSend, beforeSendAttempt);
   };
