@@ -8,6 +8,9 @@ import { assetAttachments } from './composerCatalog';
 import { MAX_TURN_ATTACHMENTS } from './composerUploads';
 import type { motionComposerTracking } from './motionComposerTracking';
 import type { MotionScene } from './motionStarterCards';
+import { isMotionMedia } from './useMotionPreviewTracking';
+import './motionMediaPicker.css';
+export { isMotionMedia };
 
 const AssetPicker = preloadableLazyWithChunkReload(() =>
   Promise.all([
@@ -21,11 +24,6 @@ const AssetPicker = preloadableLazyWithChunkReload(() =>
 function mediaType(item: Attachment) {
   if (item.kind === 'asset') return item.modality;
   if (item.kind === 'file') return item.mimeType?.split('/')[0];
-}
-
-export function isMotionMedia(item: Attachment) {
-  const type = mediaType(item);
-  return type === 'image' || type === 'video' || type === 'audio';
 }
 
 function MediaArtwork({ item, preview = false }: { item: Attachment; preview?: boolean }) {

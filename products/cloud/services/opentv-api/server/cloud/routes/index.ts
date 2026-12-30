@@ -171,6 +171,7 @@ export function cloudApp(
   };
   app.get('/api/health/live', liveHandler);
   app.get('/api/health/ready', readyHandler);
+  app.get('/api/health', readyHandler);
 
   const accountMcp = (
     callerSource: OpenTvMcpCallerSource,
@@ -277,6 +278,7 @@ export function cloudApp(
   app.use(cloudPrefix + '/*', site.project);
   app.get(cloudPrefix + '/health/live', liveHandler);
   app.get(cloudPrefix + '/health/ready', readyHandler);
+  app.get(cloudPrefix + '/health', readyHandler);
   const standaloneOidcConfigured = Boolean(env.OIDC_ISSUER || env.OIDC_CLIENT_ID || env.OIDC_CALLBACK_URL);
   if (standaloneOidcConfigured || resolvers.length === 0) {
     registerOidc(app, db, amr, env, publicUrl.origin, oidcOptions);
