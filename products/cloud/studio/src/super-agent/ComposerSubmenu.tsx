@@ -19,9 +19,10 @@ import { useComposerResources, type ComposerSubmenuKind } from './useComposerRes
 import { RiCheckLine, RiCloseLine, RiFolderLine, RiSearchLine } from 'open-design-ui/icons';
 
 export function ComposerSubmenu({
-  trigger, kind, label, showScenes = false, open, onOpenChange, parentList, selectedKeys, onSelect,
+  trigger, kind, label, showScenes = false, open, onOpenChange, parentList, selectedKeys, onSelect, onShowAllSkills,
 }: {
   showScenes?: boolean;
+  onShowAllSkills?: () => void;
   trigger: ReactElement;
   kind: ComposerSubmenuKind;
   label: string;
@@ -157,8 +158,17 @@ export function ComposerSubmenu({
         <div className="om-skill-scenes">
           <div>
             <span><SkillIcon /> Skill</span>
-            <Button variant="plain" type="button" aria-pressed={scene === -1} ref={scene === -1 ? sceneFocus : undefined}
-              onClick={() => { setScene(-1); setCursor(-1); }}>
+            <Button variant="plain" type="button" aria-pressed={onShowAllSkills ? undefined : scene === -1}
+              ref={scene === -1 ? sceneFocus : undefined}
+              onClick={() => {
+                if (onShowAllSkills) {
+                  onOpenChange(false);
+                  onShowAllSkills();
+                } else {
+                  setScene(-1);
+                  setCursor(-1);
+                }
+              }}>
               {t('All')} <RemixIcon name="arrow-right-s-line" size={16} />
             </Button>
           </div>

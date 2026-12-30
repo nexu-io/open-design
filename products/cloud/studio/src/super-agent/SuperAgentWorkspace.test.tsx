@@ -1254,7 +1254,7 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   expect(editor.querySelector('.om-sa-inline-mention')?.textContent).toContain('Neon Arcade');
 });
 
-it('switches home skill recommendations without duplicating the mention and opens the skills page', async () => {
+it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and switches skills without duplicating the mention', async entry => {
   setupDesignStudioMocks();
   const changeChat = vi.fn();
   function CreationHost() {
@@ -1273,8 +1273,10 @@ it('switches home skill recommendations without duplicating the mention and open
   const buttons = container.querySelectorAll<HTMLButtonElement>('.om-home-skills button');
   for (const index of [0, 1, 1, 2]) {
     await act(async () => buttons[index].click());
-    await flush();
-    expect(getComposerEditor(container).querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+    await vi.waitFor(async () => {
+      await flush();
+      expect(getComposerEditor(container).querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+    });
     expect(buttons[index].getAttribute('aria-pressed')).toBe('true');
     const editor = getComposerEditor(container);
     const hint = ['Describe the scenes', 'Describe the interface', 'Upload a product photo'][index];
@@ -1289,9 +1291,19 @@ it('switches home skill recommendations without duplicating the mention and open
   await act(async () => buttons[0].click());
   await flush();
   expect(getComposerEditor(container).style.getPropertyValue('--inline-placeholder')).toBe('');
-  await act(async () => buttons[6].click());
+  if (entry === 'More skills') {
+    await act(async () => buttons[6].click());
+  } else {
+    const trigger = container.querySelector<HTMLButtonElement>('.om-sa-composer-tools .om-sa-skill-btn')!;
+    await act(async () => trigger.click());
+    const all = document.querySelector<HTMLButtonElement>('.om-skill-scenes button')!;
+    expect(all.textContent).toContain('All');
+    await act(async () => all.click());
+    expect(document.querySelector('[data-skill-scenes]')).toBeNull();
+  }
   const library = '.om-creation-skills';
   await vi.waitFor(() => expect(container.querySelector(library)?.textContent).toContain('Editorial Layout Skill'));
+  expect(container.querySelector(library + ' header [aria-pressed="true"]')?.textContent).toBe('All');
   expect(container.querySelector(library)?.textContent).toContain('Design style library');
   const card = [...container.querySelectorAll(library + ' article')].find(node => node.textContent?.includes('Editorial Layout Skill'))!;
   await act(async () => card.querySelector<HTMLButtonElement>('button[aria-label="Use Editorial Layout Skill"]')!.click());

@@ -2,7 +2,7 @@ import { SkillDetail } from './SkillDetail';
 import { InlineMentionChip } from './MentionNode';
 import { skillHint } from './skillHint';
 import { skillDisplay, isSkillResource } from './skillDisplay';
-import { HomePromptOptions } from './HomePromptOptions';
+import { HomePromptOptions, useHomeSkills } from './HomePromptOptions';
 import type { AgentSelection, ComposerDraft, ComposerSendMeta, DraftStudio } from './composerDraftTypes';
 import { resolveStudioEntryMode, useStudioEntryTracking } from './studioEntryTracking';
 export type { AgentSelection, DraftStudio } from './composerDraftTypes';
@@ -1911,6 +1911,17 @@ export function ConversationStream({
     [detailItem, isHomeComposer, clearStarterForTemplate, updatePickedResources, activeModeId, updateModeOptions],
   );
 
+  const homeSkills = useHomeSkills({
+    onDetail: openDetail,
+    selectedId: attachments.find(isSkillResource)?.id,
+    disabled: uploading || loading || hasPendingApproval,
+    onSelect: item => {
+      mentionMenuSourceRef.current = 'plus';
+      setMentionMenuSource('plus');
+      handleSelectMentionItem(item);
+    },
+  });
+
   const changeSkillsOpen = (next: boolean) => {
     if (next) {
       setMentionMenuOpen(false);
@@ -3746,16 +3757,7 @@ export function ConversationStream({
               onHomePrompt={applyHomeExample}
               composer={landingComposer}
               examples={isHomeComposer && showPromptStarters && (
-                <HomePromptOptions skills={{
-                  onDetail: openDetail,
-                  selectedId: attachments.find(isSkillResource)?.id,
-                  disabled: uploading || loading || hasPendingApproval,
-                  onSelect: item => {
-                    mentionMenuSourceRef.current = 'plus';
-                    setMentionMenuSource('plus');
-                    handleSelectMentionItem(item);
-                  },
-                }} />
+                <HomePromptOptions skills={homeSkills} />
               )}
               onOpenModelHub={onOpenModelHub}
               onEnterMode={(mode, designModule, options) => {
@@ -4686,11 +4688,10 @@ export function ConversationStream({
 
               {isHomeComposer && !detailItem && (
                 <HomeSkillButton
-                  disabled={uploading || loading || hasPendingApproval}
+                  skills={homeSkills}
                   selected={attachments}
                   open={skillsOpen}
                   onOpenChange={changeSkillsOpen}
-                  onSelect={handleSelectMentionItem}
                 />
               )}
               {!integratedComposer && !detailItem && randomInspiration}

@@ -18,29 +18,28 @@ const recommendations = [
   ['frontend-design', 'Interface design'],
 ] as const;
 
-export type HomeSkills = {
+export type HomeSkills = ReturnType<typeof useHomeSkills>;
+
+export function useHomeSkills({ selectedId, disabled, onSelect, onDetail }: {
   selectedId?: string;
+  disabled: boolean;
   onSelect: (item: SuperAgentResourceAttachment) => void;
   onDetail: (item: SuperAgentResourceAttachment, back: () => void) => void;
-  disabled: boolean;
-};
-
-export function HomePromptOptions({ skills }: { skills: HomeSkills }) {
+}) {
   const openCreationSkills = useContext(CreationSkillsContext);
-  const { locale, t } = useI18n();
   const [pending, setPending] = useState<{ item: SuperAgentResourceAttachment; back?: () => void } | null>(null);
   // Apply the selection after the library changes visibility, using the current composer callbacks.
   useEffect(() => {
     if (!pending) return;
     setPending(null);
-    if (pending.back) skills.onDetail(pending.item, pending.back);
-    else skills.onSelect(pending.item);
-  }, [pending, skills]);
+    if (pending.back) onDetail(pending.item, pending.back);
+    else onSelect(pending.item);
+  }, [pending, onDetail, onSelect]);
   function showLibrary(trigger: HTMLElement) {
     openCreationSkills?.({
       trigger,
       render: (close, setDetailOpen) => (
-        <CreationSkillLibrary selectedId={skills.selectedId} onClose={close}
+        <CreationSkillLibrary selectedId={selectedId} onClose={close}
           onDetail={(item, card) => {
             setPending({ item, back: () => {
               setDetailOpen(false);
@@ -55,6 +54,11 @@ export function HomePromptOptions({ skills }: { skills: HomeSkills }) {
       ),
     });
   }
+  return { selectedId, disabled, onSelect, showLibrary: openCreationSkills ? showLibrary : undefined };
+}
+
+export function HomePromptOptions({ skills }: { skills: HomeSkills }) {
+  const { locale, t } = useI18n();
   return (
     <div className="om-home-options" data-composer-source>
       <div className="om-home-skills" role="group" aria-label={t('Recommended skills')}>
@@ -68,7 +72,7 @@ export function HomePromptOptions({ skills }: { skills: HomeSkills }) {
             </Button>
           );
         })}
-        <Button variant="plain" type="button" disabled={skills.disabled} onClick={event => showLibrary(event.currentTarget)}>
+        <Button variant="plain" type="button" disabled={skills.disabled} onClick={event => skills.showLibrary?.(event.currentTarget)}>
           {t('More skills')} <RemixIcon name="arrow-right-s-line" size={15} />
         </Button>
       </div>
