@@ -57,7 +57,9 @@ vi.mock('../super-agent/StudioLauncherModelPicker', () => ({
   ),
 }));
 
-import { ScenarioHub } from './ScenarioHub';
+import { ScenarioHub, type AdsStudioDraft } from './ScenarioHub';
+import { AdsPhotoHandoff } from './AdsPhotoHandoff';
+import { ProductPhotoButton } from '../super-agent/ProductPhotoButton';
 import { heroSignupGrantGuidance, productUrlGuidance } from './adsStudioSeed';
 
 function makeChrome(overrides: Partial<WorkspaceChrome> = {}): WorkspaceChrome {
@@ -104,12 +106,14 @@ describe('ScenarioHub review regressions', () => {
     vi.restoreAllMocks();
   });
 
-  async function renderHub(chrome: WorkspaceChrome) {
+  async function renderHub(chrome: WorkspaceChrome, draft?: AdsStudioDraft) {
     await act(async () => {
       root.render(
         <I18nProvider initialLocale="en">
           <WorkspaceChromeContext.Provider value={chrome}>
             <ScenarioHub
+              draft={draft}
+              isMarketingRoute={!!draft}
               category={null}
               active
               onCategory={vi.fn()}
@@ -123,6 +127,57 @@ describe('ScenarioHub review regressions', () => {
       await Promise.resolve();
     });
   }
+
+  it('opens Ads with the uploaded product after confirmation and only sends on submit', async () => {
+    const draft: AdsStudioDraft = { brief: { current: null }, template: { current: null } };
+    const chrome = makeChrome();
+    const handoff = vi.fn((photo: NonNullable<AdsStudioDraft['incomingPhoto']>) => {
+      draft.incomingPhoto = photo;
+    });
+    const file = new File(['test'], 'product.png', { type: 'image/png' });
+    const asset = { id: 'product', currentVersionId: 'v1', name: file.name, modality: 'image' };
+    const upload = Promise.withResolvers<typeof asset>();
+    hubMockState.uploadLibraryAsset.mockReturnValue(upload.promise);
+    await act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <AdsPhotoHandoff.Provider value={handoff}><ProductPhotoButton active /></AdsPhotoHandoff.Provider>
+      </I18nProvider>,
+    ));
+    const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [file] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(handoff).not.toHaveBeenCalled();
+    expect(host.querySelector('button')?.disabled).toBe(true);
+    await act(async () => upload.resolve(asset));
+    expect(handoff).toHaveBeenCalledOnce();
+    await renderHub(chrome, draft);
+    expect(draft.incomingPhoto).toBeUndefined();
+    expect(host.querySelector('.om-sume-file-chip-thumb')?.getAttribute('src')).toBe(assetMediaUrl('product', 'v1'));
+    expect(hubMockState.uploadLibraryAsset).toHaveBeenCalledOnce();
+    expect(chrome.openInSuperAgent).not.toHaveBeenCalled();
+    await act(async () => host.querySelector<HTMLButtonElement>('.om-sume-submit-btn')!.click());
+    expect(chrome.openInSuperAgent).toHaveBeenCalledWith(expect.objectContaining({
+      attachments: expect.arrayContaining([expect.objectContaining({ id: 'product', versionId: 'v1' })]),
+    }));
+  });
+
+  it('keeps the picker available without navigating on cancellation or failed upload', async () => {
+    const handoff = vi.fn();
+    hubMockState.uploadLibraryAsset.mockRejectedValue(new Error('offline'));
+    await act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <AdsPhotoHandoff.Provider value={handoff}><ProductPhotoButton active /></AdsPhotoHandoff.Provider>
+      </I18nProvider>,
+    ));
+    const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(hubMockState.uploadLibraryAsset).not.toHaveBeenCalled();
+    Object.defineProperty(input, 'files', { value: [new File(['test'], 'test.png', { type: 'image/png' })] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(handoff).not.toHaveBeenCalled();
+    expect(host.querySelector('[role=alert]')?.textContent).toContain('test.png');
+    expect(host.querySelector('button')?.disabled).toBe(false);
+  });
 
   async function openFirstTemplateAndClickFullKit(options?: { uploadFile?: File }) {
     const card = host.querySelector<HTMLButtonElement>('[data-curated-template]')!;

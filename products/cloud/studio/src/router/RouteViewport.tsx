@@ -2,6 +2,7 @@ import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import type { ExploreCampaign } from '../motion/campaignAttribution';
 import { Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { DeferredHomeTemplateGallery } from './DeferredHomeTemplateGallery';
+import { AdsPhotoHandoff } from '../scenario/AdsPhotoHandoff';
 import type { AdsStudioDraft } from '../scenario/ScenarioHub';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { ShortDramaPreview } from './ShortDramaPreview';
@@ -773,6 +774,10 @@ export function RouteViewport({
         className="om-super-agent-host"
       >
         <RouteSurface surface="agent" keepAlive domain={sharedBoundaryDomain} routeTemplate={sharedHiddenRouteTemplate}>
+          <AdsPhotoHandoff.Provider value={openAdsEnabled ? photo => {
+            adsDraft.incomingPhoto = photo;
+            openScenarioHub(true);
+          } : null}>
           <LazySuperAgentWorkspace
             active={unifiedSuperAgentActive}
             handoffDeferred={routeTransitionPending}
@@ -850,6 +855,7 @@ export function RouteViewport({
               />
             }
           />
+          </AdsPhotoHandoff.Provider>
         </RouteSurface>
       </KeepAliveSlot>
 

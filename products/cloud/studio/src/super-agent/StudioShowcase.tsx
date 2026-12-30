@@ -12,6 +12,7 @@ import '../scenario/scenarioSumeHub.css';
 import launchVideo from './art/bo-h100.mp4';
 import launchPoster from './art/bo-h100.jpg';
 import './studioShowcase.css';
+import { ProductPhotoButton } from './ProductPhotoButton';
 import { PrototypeShowcase } from './PrototypeShowcase';
 
 const GameShowcase = lazy(() => import('./GameShowcase'));
@@ -165,7 +166,7 @@ export function StudioShowcase({ active, onOpenGame, onMotionRemix, onPrototype 
         <div className="showcase-copy">
           <strong>一张图，出全套营销</strong>
           <span>一周的活5分钟完成</span>
-          <a className="showcase-upload" href={publicUrl('/studios/ads')}>上传商品图</a>
+          <ProductPhotoButton active={active} />
         </div>
         <CampaignKit active={active} />
       </div>

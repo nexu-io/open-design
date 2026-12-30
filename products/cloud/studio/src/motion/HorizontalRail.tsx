@@ -10,11 +10,10 @@ type Props = {
   viewportClassName: string;
   selection?: string | null;
   plainArrows?: boolean;
-  hideArrows?: boolean;
   children: ReactNode;
 };
 
-export function HorizontalRail({ label, className = '', viewportClassName, selection, plainArrows = false, hideArrows = false, children }: Props) {
+export function HorizontalRail({ label, className = '', viewportClassName, selection, plainArrows = false, children }: Props) {
   const { t } = useI18n();
   const id = useId();
   const count = Children.count(children);
@@ -77,7 +76,7 @@ export function HorizontalRail({ label, className = '', viewportClassName, selec
   </Button>;
   return <div className={'om-horizontal-rail ' + className} data-plain-arrows={plainArrows || undefined}>
     <div id={id} ref={viewport} className={'om-rail-viewport om-overflow-fade ' + viewportClassName} data-fade-start={edges.left || undefined} data-fade-end={edges.right || undefined} tabIndex={-1} role="group" aria-label={t(label)}>{children}</div>
-    {!hideArrows && edges.left && arrow('left')}
-    {!hideArrows && edges.right && arrow('right')}
+    {edges.left && arrow('left')}
+    {edges.right && arrow('right')}
   </div>;
 }

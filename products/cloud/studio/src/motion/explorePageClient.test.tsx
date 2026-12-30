@@ -25,6 +25,8 @@ import {
   seedExplorePageCacheForTests,
   type ExplorePageContent,
 } from './explorePageClient';
+import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { FeaturedModelRail } from './FeaturedModelRail';
 import { HomeLanding } from './HomeLanding';
 import { HomeModelGrid } from './HomeModelGrid';
 import { readBlackFridayCountdown } from './campaignAttribution';
@@ -403,6 +405,27 @@ describe('explorePageClient', () => {
       })?.environment,
     ).toBe('dev');
     expect(resolveDevServerPrismVisualConfig({ VITE_PRISM_CONTENT_ENV: 'prod' })?.environment).toBe('prod');
+  });
+
+  it('moves the full configured rail to Create in cloud mode, including links beyond the third card', async () => {
+    const items = ['seedance-2-6', 'nano-banana-3', 'happywan', 'seedance-2-5', 'gemini-4'] as const;
+    const content: ExplorePageContent = { featuredModels: { items: items.map(id => ({ id, title: id, vendor: 'Test' })) } };
+    const open = vi.fn();
+    setCachedCloudDisklessMode(true);
+    try {
+      await mount(<>
+        <HomeLanding active modelsFirst showCampaignHero={false} exploreConfig={content}
+          onExpireCampaign={vi.fn()} onOpenModelHub={open} onOpenAgent={vi.fn()} onOpenModel={vi.fn()} />
+        <FeaturedModelRail active updatesTitle="Latest updates" exploreConfig={content} onOpenModelHub={open} />
+      </>);
+      expect(container.querySelector('.om-home-landing [data-hub]')).toBeNull();
+      const cards = [...container.querySelectorAll<HTMLElement>('.om-home-updates [data-hub]')];
+      expect(cards.map(card => card.dataset.hub)).toEqual(items);
+      await act(async () => cards.at(-1)!.click());
+      expect(open).toHaveBeenCalledWith('gemini-4');
+    } finally {
+      setCachedCloudDisklessMode(null);
+    }
   });
 
   it('renders [data-prism-field="title"] anchors on every featured model card so /featuredModels/items is reorderable', async () => {
