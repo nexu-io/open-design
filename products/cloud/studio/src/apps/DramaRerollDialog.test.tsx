@@ -167,6 +167,7 @@ it.each([
     await render(false);
     expect(requests.at(-1)).toEqual([10]);
     expect(dialog().textContent).toContain('Flexible · 10s · 9:16');
+    expect(dialog().textContent).not.toContain('Only this clip changes. Dialogue and duration stay the same.');
     expect(dialog().textContent).toContain('Est. $1.00');
     const field = dialog().querySelector('textarea')!;
     await act(async () => {
@@ -177,6 +178,7 @@ it.each([
     await act(async () => { await vi.advanceTimersByTimeAsync(350); });
     expect(requests.at(-1)).toEqual([5]);
     expect(dialog().textContent).toContain('Flexible · 5s · 9:16');
+    expect(dialog().textContent).toContain('Only this clip changes. Dialogue and duration stay the same.');
     expect(dialog().textContent).toContain('Est. $0.50');
     await render(true);
     expect(requests.at(-1)?.toSorted((a, b) => b - a)).toEqual([10, 5]);

@@ -83,7 +83,7 @@ export function DramaRerollDialog({ run, charge, model, onClose, onConfirm }: Dr
             />
           </label>
           <div className="flex justify-between gap-2 text-text-muted">
-            <span>{t('Only this clip changes. Dialogue and duration stay the same.')}</span>
+            <span>{seconds !== undefined && seconds === shot.durationSec && t('Only this clip changes. Dialogue and duration stay the same.')}</span>
             <span className="shrink-0 tabular-nums">{draft.length}/{MAX_DRAMA_SHOT_EDIT}</span>
           </div>
           {warning && <div role="alert">{warning}</div>}
