@@ -66,7 +66,7 @@
 .om-motion-gallery .piece:focus-visible{outline:2px solid var(--motion-creation-showcase-focus);outline-offset:2px}
 .om-motion-gallery .piece:hover:after{content:'⤢';color:white;background:color-mix(in srgb, var(--motion-creation-showcase-prototype) 67%, transparent);position:absolute;right:7px;top:7px;border-radius:50%;width:24px;line-height:24px;font-size:17px}
 .om-motion-gallery dialog{border:1px solid var(--motion-neutral-n9);background:var(--motion-creation-showcase-prototype);color:white;padding:12px;border-radius:18px;width:min(760px,90vw);margin:auto}
-.om-motion-gallery dialog::backdrop{background:color-mix(in srgb, var(--motion-creation-showcase-shadow) 73%, transparent);backdrop-filter:blur(6px)}
+.om-motion-gallery dialog::backdrop{background:color-mix(in srgb, var(--motion-creation-showcase-shadow) 73%, transparent)}
 .om-motion-gallery dialog video{max-height:75dvh;width:100%;border-radius:10px;display:block}
 .om-motion-gallery header{display:flex;align-items:center;justify-content:space-between;padding:0 4px 10px;font-weight:600}
 .om-motion-gallery header button{background:var(--motion-neutral-n10);color:var(--motion-neutral-n0);border:0;border-radius:50%;width:30px;height:30px;font-size:20px;cursor:pointer}
