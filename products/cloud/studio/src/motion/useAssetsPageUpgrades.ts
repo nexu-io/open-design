@@ -5,7 +5,7 @@ import { designRoutes, type DesignProject } from '../../../shared/design-project
 import { rankSearchResults } from '../../../shared/fuzzy-search';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { UnconfirmedDesignChange, type AssetDesignTrash, type TrashedDesign } from './assetDesignTrash';
-import type { Translate } from '../i18n/I18n';
+import { useI18n, type Translate } from '../i18n/I18n';
 import { publicUrl } from '../utils/publicBase';
 import type { AssetKind } from './AssetBrowser';
 import type { AssetDraft } from './AssetComposer';
@@ -40,6 +40,7 @@ export function useTrashedProjectBatchActions({
   myDesignProjects: RefreshableNullableProjects<DesignProject>;
   myMotionProjects: RefreshableNullableProjects<SavedProject>;
 }) {
+  const { t } = useI18n();
   const restoreTrashedProjectByKind = useCallback(async (projectKind: 'design' | 'motion', projectId: string) => {
     if (projectKind === 'design') {
       await designTrash.change(trashedDesignProjects.projects.find(project => project.id === projectId));
@@ -54,13 +55,13 @@ export function useTrashedProjectBatchActions({
 
   const deleteTrashedProjectByKind = useCallback(async (projectKind: 'design' | 'motion', projectId: string) => {
     if (projectKind === 'design') {
-      throw new Error('Design projects can only be restored here.');
+      throw new Error(t('Design projects can only be restored here.'));
     } else {
       await motionApi(`/projects/${encodeURIComponent(projectId)}`, {
         method: 'DELETE',
       });
     }
-  }, []);
+  }, [t]);
 
   const refreshAfterTrashProjectMutation = useCallback((kinds: ReadonlySet<'design' | 'motion'>) => {
     if (kinds.has('design')) {
@@ -79,6 +80,7 @@ export function useTrashedProjectBatchActions({
     let unconfirmed = 0;
     for (const project of trashedDesignProjects.projects) {
       if (!designTrash.isCurrent()) break;
+      if (!project.canManageProject || !project.deletedAt?.trim()) continue;
       try {
         await designTrash.change(project);
         restored++;

@@ -277,8 +277,14 @@ export function useAssetsLibraryActions({
   }, [downloadableSelectedAssets, showToast, t]);
 
   const removableSelectedIds = useMemo(
-    () => (unmanageableIds?.size ? bulkSelectedIds.filter(id => !unmanageableIds.has(id)) : bulkSelectedIds),
-    [bulkSelectedIds, unmanageableIds],
+    () => {
+      const blocked = new Set(unmanageableIds);
+      for (const project of designProjects ?? []) {
+        if (project.canManageProject === false) blocked.add('design:' + project.id);
+      }
+      return bulkSelectedIds.filter(id => !blocked.has(id));
+    },
+    [bulkSelectedIds, unmanageableIds, designProjects],
   );
 
   const creatableSelectedAttachments = useMemo(
@@ -445,7 +451,11 @@ export function useAssetsLibraryActions({
       if (designTrash && !designTrash.isCurrent()) return;
       setBulkSelectedIds(skippedPermanentIds);
       if (failed === 0 && skippedPermanentIds.length === 0) setBulkSelecting(false);
-      if (failed || unconfirmed) {
+      if ((failed || unconfirmed) && options?.allowPermanentProjectDelete) {
+        onError(t('Permanently deleted {deleted}. Moved to trash {trashed}. Failed {failed}. Unconfirmed {unconfirmed}. Check the refreshed list.', {
+          deleted: permanentlyDeletedCount, trashed: trashedCount, failed, unconfirmed,
+        }));
+      } else if (failed || unconfirmed) {
         onError(t('Completed {completed}. Failed {failed}. Unconfirmed {unconfirmed}. Check the refreshed list.', {
           completed: trashedCount + permanentlyDeletedCount + restoredCount, failed, unconfirmed,
         }));
@@ -751,6 +761,7 @@ export function useAssetsLibraryActions({
     setBulkDeleteMode,
     bulkDeleting,
     bulkActionBusy,
+    warnAboutDesignLinks: designTrash?.remote && removableSelectedIds.some(id => id.startsWith('design:')),
     hasTrashedDesigns: Boolean(trashedDesignProjects?.length),
     trashAssets,
     downloadableSelectedAssets,

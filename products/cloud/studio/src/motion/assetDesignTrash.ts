@@ -1,14 +1,18 @@
-import { useLayoutEffect, useMemo, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useMemo, useReducer, useSyncExternalStore } from 'react';
 import type { DesignProject } from '../../../shared/design-project';
 import {
   createDesignCloudClient, DesignCloudApiError, resolveDesignCloudRuntime,
   type DesignTrashedProjectSummary,
 } from '../../../packages/opendesign-studio/src/providers/design-cloud-client';
-import { designClient } from '../design/designClient';
+import { DesignApiError, designClient } from '../design/designClient';
+import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
+import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, subscribePrivateCacheInvalidation } from './swrCache';
 
 export type TrashedDesign = DesignTrashedProjectSummary & { id: string };
 export type AssetDesignTrash = ReturnType<typeof useAssetDesignTrash>;
+
+export const designTrashWarning = 'Published public links will stop working. Restoring a design project will not restore its links. Publish again to create new links.';
 
 export class UnconfirmedDesignChange extends Error {
   constructor() {
@@ -27,8 +31,13 @@ function workspaceRows<T extends { workspaceId: string; projectId: string }>(row
 }
 
 export function useAssetDesignTrash(workspaceId: string, userId: string, readOnly: boolean, localId: string) {
+  const cloudDiskless = useCloudDisklessMode();
+  const designEnabled = useCloudFeatureEnabled('designStudio');
+  const remoteEnabled = useCloudFeatureEnabled('opendesignCloud');
+  const remote = cloudDiskless && remoteEnabled;
+  const [membershipVersion, resetMembership] = useReducer(version => version + 1, 0);
   const epoch = useSyncExternalStore(subscribePrivateCacheInvalidation, getPrivateStorageEpoch, getPrivateStorageEpoch);
-  const key = JSON.stringify([localId, workspaceId, userId, readOnly, epoch]);
+  const key = JSON.stringify([localId, workspaceId, userId, readOnly, epoch, designEnabled, remote, membershipVersion]);
   const scope = useMemo(() => {
     let mounted = false;
     const isCurrent = () => mounted && isCurrentPrivateStorageEpoch(epoch);
@@ -40,8 +49,13 @@ export function useAssetDesignTrash(workspaceId: string, userId: string, readOnl
 
     async function connect() {
       const runtime = await resolveDesignCloudRuntime({ expectedUserId: userId });
-      if (!isCurrent() || !userId || !workspaceId || runtime?.workspaceId !== workspaceId || !runtime.workspaceMemberId ||
-          (client && client.workspaceMemberId !== runtime.workspaceMemberId)) {
+      if (!isCurrent() || !userId || !workspaceId || runtime?.workspaceId !== workspaceId || !runtime.workspaceMemberId) {
+        throw new Error('Design workspace changed. Reload the library.');
+      }
+      if (client && client.workspaceMemberId !== runtime.workspaceMemberId) {
+        // Retire callbacks immediately. A new scope reloads both catalogs and clears selections.
+        mounted = false;
+        resetMembership();
         throw new Error('Design workspace changed. Reload the library.');
       }
       client ??= createDesignCloudClient(workspaceId, undefined, runtime.workspaceMemberId);
@@ -49,6 +63,14 @@ export function useAssetDesignTrash(workspaceId: string, userId: string, readOnl
     }
 
     async function listActive(): Promise<DesignProject[]> {
+      if (!designEnabled) return [];
+      if (!remote) {
+        const { projects } = await designClient.listProjects();
+        for (const project of projects) {
+          if (project.isOwner !== false && project.canManageProject !== false) allowed.set(project, null);
+        }
+        return projects;
+      }
       if (!workspaceId || !userId) return [];
       const api = await connect();
       // The card catalog supplies scenarios, creator profiles and signed thumbnail URLs.
@@ -59,19 +81,34 @@ export function useAssetDesignTrash(workspaceId: string, userId: string, readOnl
       const cards = new Map(catalog.projects.map(card => [card.id, card]));
       return workspaceRows(rows, workspaceId).map(row => {
         const card = cards.get(row.projectId);
+        const isOwner = row.isOwner && row.ownerMemberId === api.workspaceMemberId;
         const project: DesignProject = {
           scenario: 'prototype', source: 'blank', designSystemId: null, versionLabel: null,
           ...card, id: row.projectId, title: row.title, visibility: row.visibility,
           entry: row.entryPath, templateId: row.templateId, revision: row.headRevision, versionId: row.currentVersionId,
           createdAt: Date.parse(row.createdAt), updatedAt: Date.parse(row.updatedAt), trashedAt: null,
-          isOwner: row.isOwner && row.ownerMemberId === api.workspaceMemberId, writable: row.capabilities.canWrite,
+          isOwner, writable: row.capabilities.canWrite,
+          canManageProject: isOwner && row.capabilities.canManageProject === true,
         };
-        if (project.isOwner === true && row.capabilities.canManageProject === true) allowed.set(project, null);
+        if (project.canManageProject) allowed.set(project, null);
         return project;
       });
     }
 
     async function listTrash(): Promise<TrashedDesign[]> {
+      if (!designEnabled) return [];
+      if (!remote) {
+        const { projects } = await designClient.listProjects({ trashed: true });
+        return projects.map(({ id, title, trashedAt, isOwner, canManageProject }) => {
+          const deletedAt = trashedAt == null ? '' : new Date(trashedAt).toISOString();
+          const project = {
+            id, projectId: id, workspaceId, title, deletedAt,
+            canManageProject: isOwner !== false && canManageProject !== false && Boolean(deletedAt),
+          };
+          if (project.canManageProject) allowed.set(project, deletedAt);
+          return project;
+        });
+      }
       if (!workspaceId || !userId) return [];
       const rows = await (await connect()).listTrashedProjects();
       return workspaceRows(rows, workspaceId).map(row => {
@@ -84,22 +121,29 @@ export function useAssetDesignTrash(workspaceId: string, userId: string, readOnl
 
     async function change(project: DesignProject | TrashedDesign | undefined) {
       const deletedAt = project && allowed.get(project);
-      if (!isCurrent() || readOnly || !client || !project || deletedAt === undefined || pending.has(project.id)) {
+      if (!isCurrent() || readOnly || !project || deletedAt === undefined || pending.has(project.id)) {
         throw new Error('Project unavailable or already being updated. Refresh the library.');
       }
       const id = project.id;
       pending.add(id);
       allowed.delete(project);
       try {
-        const signal = AbortSignal.timeout(30_000);
         const restore = deletedAt !== null;
+        if (!remote) {
+          if (restore) await designClient.restoreProject(id);
+          else await designClient.trashProject(id);
+          return;
+        }
+        if (!client) throw new UnconfirmedDesignChange();
+        const signal = AbortSignal.timeout(30_000);
         const result = restore ? await client.restoreProject(id, deletedAt, signal) : await client.trashProject(id, signal);
         if (result.workspaceId !== workspaceId || result.projectId !== id ||
             (restore ? result.action !== 'restore' || result.deletedAt !== null : result.action !== 'trash' || !result.deletedAt?.trim())) {
           throw new UnconfirmedDesignChange();
         }
       } catch (error) {
-        if (error instanceof DesignCloudApiError && error.status < 500 && error.status !== 408 && !error.applied) throw error;
+        if ((error instanceof DesignApiError || (error instanceof DesignCloudApiError && !error.applied)) &&
+            error.status < 500 && error.status !== 408) throw error;
         throw new UnconfirmedDesignChange();
       } finally {
         pending.delete(id);
@@ -110,8 +154,8 @@ export function useAssetDesignTrash(workspaceId: string, userId: string, readOnl
       mounted = true;
       return () => { mounted = false; };
     }
-    return { key, isCurrent, listActive, listTrash, change, mount };
-  }, [key, workspaceId, userId, readOnly, epoch]);
-  useLayoutEffect(scope.mount, [scope]);
+    return { key, remote, isCurrent, listActive, listTrash, change, mount };
+  }, [key, workspaceId, userId, readOnly, epoch, designEnabled, remote]);
+  useLayoutEffect(() => scope.mount(), [scope]);
   return scope;
 }

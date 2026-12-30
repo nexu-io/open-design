@@ -482,7 +482,7 @@ export function DesignProjectsGrid({
                   isTeamWorkspace={isTeamWorkspace}
                   canToggleVisibility={canManage}
                   canRename={canManage}
-                  canDelete={canManage}
+                  canDelete={canManage && project.canManageProject !== false}
                   callbacks={buildProjectMenuCallbacks(project, actions, 'trash')}
                 />
               }
@@ -727,7 +727,7 @@ function DesignProjectTile({
           isTeamWorkspace={isTeamWorkspace}
           canToggleVisibility={canManage}
           canRename={canManage}
-          canDelete={canManage}
+          canDelete={canManage && project.canManageProject !== false}
           callbacks={buildProjectMenuCallbacks(project, actions, 'trash')}
         />
       }

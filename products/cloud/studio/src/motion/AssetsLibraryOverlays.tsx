@@ -1,3 +1,4 @@
+import { designTrashWarning } from './assetDesignTrash';
 import type { ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
@@ -507,6 +508,7 @@ export function AssetsLibraryDialogs({
           <SettingsDialog onClose={() => { if (!bulkActionBusy) actions.setTrashingBulk(false); }} title={dialogTitle}>
             <div className="om-asset-action-dialog">
               <p className="om-muted">{dialogCopy}</p>
+              {actions.warnAboutDesignLinks && <p className="om-muted">{t(designTrashWarning)}</p>}
               <div className="om-asset-action-dialog-foot">
                 <Button size="sm" type="button" variant="ghost" disabled={bulkActionBusy} onClick={() => actions.setTrashingBulk(false)}>{t('Cancel')}</Button>
                 <Button size="sm"

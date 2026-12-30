@@ -1,4 +1,4 @@
-import type { AssetDesignTrash } from './assetDesignTrash';
+import { designTrashWarning, type AssetDesignTrash } from './assetDesignTrash';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { apiPath } from '../../../shared/public-base';
 import { publicUrl } from '../utils/publicBase';
@@ -400,7 +400,7 @@ export function useStudioProjectCardManager({
     try {
       const id = deleting.project.id;
       if (deleting.kind === 'design') {
-        await designTrash.change(designProjects?.includes(deleting.project) ? deleting.project : undefined);
+        await designTrash.change(designProjects?.find(project => project.id === id));
         if (!designTrash.isCurrent()) return;
         onToast(isZh ? '已移入回收站，可在回收站恢复' : 'Moved to trash');
       } else if (deleting.kind === 'motion') {
@@ -429,7 +429,7 @@ export function useStudioProjectCardManager({
       if (deleting.kind === 'design') {
         if (designTrash.isCurrent()) {
           setDeleting(null);
-          onError((error as Error).message);
+          onError(t((error as Error).message));
         }
         return;
       }
@@ -509,21 +509,20 @@ export function useStudioProjectCardManager({
         <ProjectDeleteDialog
           title={
             deleting.kind === 'design' || deleting.kind === 'motion'
-              ? (isZh ? '移入回收站？' : 'Move to trash?')
+              ? t('Move to trash?')
               : (isZh ? '删除项目？' : 'Delete project?')
           }
           description={
             deleting.kind === 'design' || deleting.kind === 'motion'
-              ? (isZh
-                  ? `确定要将「${deleting.project.title}」移入回收站吗？`
-                  : `Move "${deleting.project.title}" to trash?`)
+              ? t('Move "{title}" to trash?', { title: deleting.project.title })
+                + (deleting.kind === 'design' && designTrash.remote ? ' ' + t(designTrashWarning) : '')
               : (isZh
                   ? `确定要删除「${deleting.project.title}」吗？此操作无法撤销。`
                   : `Delete "${deleting.project.title}"? This action cannot be undone.`)
           }
           confirmLabel={
             deleting.kind === 'design' || deleting.kind === 'motion'
-              ? (isZh ? '移入回收站' : 'Move to trash')
+              ? t('Move to trash')
               : (isZh ? '删除' : 'Delete')
           }
           busy={dialogBusy}
@@ -706,7 +705,7 @@ export function TrashedDesignProjectsPanel({
           await designTrash.change(project);
           if (designTrash.isCurrent()) onToast(t('Restored "{title}"', { title: project.title }));
         } catch (error) {
-          if (designTrash.isCurrent()) onError((error as Error).message);
+          if (designTrash.isCurrent()) onError(t((error as Error).message));
         } finally {
           pending.current.delete(project.id);
           if (designTrash.isCurrent()) {
