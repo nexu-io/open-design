@@ -927,7 +927,7 @@ export function AgentModelPicker({
         )}
 
         {!cloud && <div className="om-sa-model-menu-foot">
-          {externalAgentSetup && <Button
+          {externalAgentSetup && !isDesktopLocalRuntimeId(activeRuntime?.id) && <Button
             variant="plain"
             type="button"
             className="om-sa-model-foot-btn"

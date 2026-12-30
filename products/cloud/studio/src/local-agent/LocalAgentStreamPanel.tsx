@@ -32,6 +32,24 @@ import {
 import { normalizeDesktopLocalProviderId } from './desktopLocalAgentRuntime';
 import './desktopLocalAgent.css';
 
+function routeBadgeLabel(
+  route: string | undefined,
+  t: (key: string) => string,
+): string {
+  if (route === 'byok-media' || route === 'byok') return t('Local BYOK');
+  if (route === 'cloud-mcp') return t('Cloud MCP');
+  return t('Local');
+}
+
+function toolStatusLabel(
+  status: 'running' | 'completed' | 'failed',
+  t: (key: string) => string,
+): string {
+  if (status === 'completed') return t('Completed');
+  if (status === 'failed') return t('Failed');
+  return t('Running');
+}
+
 function LocalArtifactPreview({
   artifact,
   onOpenStudioUrl,
@@ -77,7 +95,7 @@ function LocalArtifactPreview({
       {artifact.kind === 'audio' && mediaSrc && <audio src={mediaSrc} controls />}
       <div className="om-dla-tool-head">
         <span>{artifact.title}</span>
-        {artifact.route && <span className="om-badge">{artifact.route}</span>}
+        {artifact.route && <span className="om-badge">{routeBadgeLabel(artifact.route, t)}</span>}
       </div>
       {artifact.studioUrl && onOpenStudioUrl && (
         <Button
@@ -653,7 +671,7 @@ export function LocalAgentStreamPanel({
                                 )}
                                 data-active={trace.status === 'completed' ? 'true' : undefined}
                               >
-                                {trace.route ?? 'local'} · {trace.status}
+                                {routeBadgeLabel(trace.route, t)} · {toolStatusLabel(trace.status, t)}
                               </span>
                             </div>
                             {trace.resultSummary && (

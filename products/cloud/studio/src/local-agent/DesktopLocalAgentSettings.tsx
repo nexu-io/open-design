@@ -95,6 +95,61 @@ function providerStatusLabel(
   }
 }
 
+function formatProviderVersion(
+  raw: string | undefined,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const builtInMatch = trimmed.match(/^built-in(?:\s+(.+))?$/i);
+  if (builtInMatch) {
+    return builtInMatch[1]
+      ? t('Built-in {version}', { version: builtInMatch[1] })
+      : t('Built-in');
+  }
+  const semver = trimmed.match(/\b(\d+\.\d+\.\d+(?:[-+][\w.-]+)?)\b/);
+  if (semver?.[1]) return `v${semver[1]}`;
+  return trimmed;
+}
+
+function formatProviderDetail(
+  detail: string | undefined,
+  t: (key: string, params?: Record<string, string | number>) => string,
+): string {
+  if (!detail) return t('Install locally and sign in via terminal');
+  const cliReady = detail.match(/^Local CLI ready \((.+)\)$/);
+  if (cliReady?.[1]) {
+    return t('Local CLI ready ({path})', { path: cliReady[1] });
+  }
+  const usingKeychain = detail.match(/^Using (.+) \((.+)\) directly via local Keychain$/);
+  if (usingKeychain?.[1] && usingKeychain[2]) {
+    return t('Using {provider} ({model}) directly via local Keychain', {
+      provider: usingKeychain[1],
+      model: usingKeychain[2],
+    });
+  }
+  if (detail.startsWith('Install Claude Code CLI')) {
+    return t('Install Claude Code CLI (`npm i -g @anthropic-ai/claude-code`) and sign in via terminal.');
+  }
+  if (detail.startsWith('Install Codex CLI')) {
+    return t('Install Codex CLI (`npm i -g @openai/codex`) and run `codex login`.');
+  }
+  if (detail.startsWith('Configure a local Text BYOK API key')) {
+    return t('Configure a local Text BYOK API key (or Ollama) in BYOK Settings to activate built-in Pi Agent.');
+  }
+  return detail;
+}
+
+function modalityLabel(
+  mod: ByokMediaModality,
+  t: (key: string) => string,
+): string {
+  if (mod === 'image') return t('Image');
+  if (mod === 'video') return t('Video');
+  return t('Audio');
+}
+
 function slugifyProviderId(label: string, fallback: string): string {
   const clean = label
     .toLowerCase()
@@ -366,9 +421,9 @@ export function DesktopLocalAgentSettings() {
                         <div className="om-dla-provider-meta">
                           <div className="om-dla-provider-title">
                             <span>{provider.label}</span>
-                            {provider.version && (
+                            {formatProviderVersion(provider.version, t) && (
                               <span className="om-muted">
-                                {/^\d/.test(provider.version) ? `v${provider.version}` : provider.version}
+                                {formatProviderVersion(provider.version, t)}
                               </span>
                             )}
                             <StatusPill tone={providerStatusTone(provider.authStatus)}>
@@ -376,7 +431,7 @@ export function DesktopLocalAgentSettings() {
                             </StatusPill>
                           </div>
                           <span className="om-dla-provider-sub">
-                            {provider.detail || t('Install locally and sign in via terminal')}
+                            {formatProviderDetail(provider.detail, t)}
                           </span>
                         </div>
                       </div>
@@ -429,11 +484,9 @@ export function DesktopLocalAgentSettings() {
                 </div>
                 <StatusPill tone={snapshot.cloudMcp.connected ? 'success' : 'neutral'}>
                   {snapshot.cloudMcp.connected
-                    ? t('Connected{tools}', {
-                        tools: snapshot.cloudMcp.toolCount
-                          ? ` · ${snapshot.cloudMcp.toolCount} tools`
-                          : '',
-                      })
+                    ? snapshot.cloudMcp.toolCount
+                      ? t('Connected · {count} tools', { count: snapshot.cloudMcp.toolCount })
+                      : t('Connected')
                     : t('Not connected')}
                 </StatusPill>
               </div>
@@ -822,7 +875,7 @@ export function DesktopLocalAgentSettings() {
                       <div className="om-dla-modalities">
                         {row.modalities.map(mod => (
                           <span key={mod} className="om-badge">
-                            {mod}
+                            {modalityLabel(mod, t)}
                           </span>
                         ))}
                       </div>
@@ -938,10 +991,10 @@ export function DesktopLocalAgentSettings() {
             <section className="om-dla-section">
               <div className="om-dla-section-head">
                 <div className="om-dla-section-copy">
-                  <h2 className="om-subtitle">{t('Migrate from Open Design 0.27.x')}</h2>
+                  <h2 className="om-subtitle">{t('Migrate from OpenDesign 0.27.x')}</h2>
                   <p className="om-muted">
                     {t(
-                      'Read-only import of provider endpoints and API keys from your previous Open Design desktop installation into the new OS Keychain store.',
+                      'Read-only import of provider endpoints and API keys from your previous OpenDesign desktop installation into the new OS Keychain store.',
                     )}
                   </p>
                 </div>

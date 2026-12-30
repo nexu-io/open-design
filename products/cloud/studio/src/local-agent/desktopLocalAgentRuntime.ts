@@ -135,12 +135,15 @@ function mapProviderToStudioAgent(
             source: 'custom' as const,
             ...(tp.isDefault ? { default: true } : {}),
           }))
-      : provider.models.map((item, idx) => ({
-          id: item.id,
-          label: item.label || item.id,
-          source: 'cli' as const,
-          ...(idx === 0 ? { default: true } : {}),
-        }));
+      : provider.models
+          // `AgentModelPicker` already synthesizes the top "Default" option for `id === 'default'`.
+          .filter(item => item.id !== 'default')
+          .map((item, idx) => ({
+            id: item.id,
+            label: item.label || item.id,
+            source: 'cli' as const,
+            ...(idx === 0 ? { default: true } : {}),
+          }));
 
   return {
     id: provider.id,

@@ -763,7 +763,9 @@ export function McpConnectionPage({
           >
             <div className="om-settings-row">
               <div className="om-control-row">
-                <span className="om-badge" data-active="true">{agent} · OpenMotion MCP</span>
+                <span className="om-badge" data-active="true">
+                  {agent} · {cloudWeb || isDesktopApp() ? 'OpenDesign MCP' : 'OpenMotion MCP'}
+                </span>
                 {'tag' in matchedExample && typeof matchedExample.tag === 'string' && matchedExample.tag ? <span className="om-badge">{t(matchedExample.tag)}</span> : null}
               </div>
               <Button

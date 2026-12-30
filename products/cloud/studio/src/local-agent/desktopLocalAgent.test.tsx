@@ -44,6 +44,7 @@ function createWireContractSnapshot(
         authStatus: 'ready',
         detail: 'Signed in via Claude CLI',
         models: [
+          { id: 'default', label: 'Claude CLI Default' },
           { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' },
           { id: 'claude-opus-4-1', label: 'Claude Opus 4.1' },
         ],
@@ -254,7 +255,7 @@ describe('desktopLocalAgentClient & wire-contract runtime mapping', () => {
     ]);
     expect(pickPreferredDesktopLocalEngine(snapshot)).toEqual({
       providerId: 'claude',
-      model: 'claude-sonnet-4-5',
+      model: 'default',
     });
   });
 });
