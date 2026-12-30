@@ -21,6 +21,32 @@
   gap: 12px;
 }
 .om-creation-skills > header > * { min-width: 0; }
+:root .om-creation-skills .om-chip-rail > .om-creation-skills-scenes {
+  gap: var(--motion-space-4);
+}
+:root .om-creation-skills .om-chip-rail > .om-creation-skills-scenes > .om-sa-showcase-tab {
+  gap: var(--od-space-6);
+  padding: 0 var(--motion-space-12);
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: transparent;
+  color: var(--sa-category-ink);
+  font-size: var(--motion-text-sm);
+  font-weight: var(--motion-weight-medium);
+  box-shadow: none;
+}
+:root .om-creation-skills .om-chip-rail > .om-creation-skills-scenes > .om-sa-showcase-tab:not([data-active]):not([aria-selected='true']):hover {
+  border: 0;
+  background: light-dark(color-mix(in srgb, var(--motion-text) 8%, transparent), var(--motion-hover));
+  color: var(--motion-text);
+}
+:root .om-creation-skills .om-chip-rail > .om-creation-skills-scenes > .om-sa-showcase-tab[data-active] {
+  border: 0;
+  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
+  color: var(--motion-text);
+  font-weight: var(--motion-weight-semibold);
+  box-shadow: none;
+}
 .om-creation-skills-studios {
   grid-column: 1 / -1;
   display: flex;

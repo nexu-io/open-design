@@ -1,4 +1,4 @@
-import type { ShowcaseTabGlideState } from './useShowcaseTabGlide';
+import type { ShowcaseTabGlideState } from '../components/useShowcaseTabGlide';
 
 export function ShowcaseTabGlide({ pill }: { pill: ShowcaseTabGlideState | null }) {
   return pill && (

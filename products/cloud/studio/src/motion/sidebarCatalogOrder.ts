@@ -5,7 +5,7 @@ export const WORKSPACE_STUDIO_ICONS: Partial<Record<string, string>> = {
   ads: 'ads-studio-line',
   motion: 'film-ai-line',
   design: 'pencil-ruler-2-line',
-  tv: 'clapperboard-line',
+  tv: 'drama-slate-line',
 };
 
 /** Same studios, same order as the cloud sidebar. Design Studio stays routable but is not listed yet. */

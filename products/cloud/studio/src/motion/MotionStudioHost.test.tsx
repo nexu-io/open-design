@@ -374,7 +374,7 @@ it.each([true, false])('preserves the desktop sidebar when opening and dismissin
   }
 });
 
-it.each([[1440, '灵感探索'], [800, '探索'], [1440, '返回'], [800, '返回']] as const)('leaves settings without replacing the current editor at %ipx via %s', async (width, label) => {
+it.each([[1440, '探索'], [800, '探索'], [1440, '返回'], [800, '返回']] as const)('leaves settings without replacing the current editor at %ipx via %s', async (width, label) => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
   render();
   const editorUrl = location.href;
@@ -396,7 +396,7 @@ it.each([[1440, '灵感探索'], [800, '探索'], [1440, '返回'], [800, '返�
       const openBtn = container.querySelector<HTMLButtonElement>('[aria-label="打开侧边栏"]');
       openBtn?.click();
       await new Promise(resolve => setTimeout(resolve, 0));
-      [...document.querySelectorAll<HTMLButtonElement>('.om-home-topnav button, .om-app-sidebar button')].find(el => el.textContent?.trim() === label || el.getAttribute('aria-label') === label || el.textContent?.trim() === '灵感探索')!.click();
+      [...document.querySelectorAll<HTMLButtonElement>('.om-home-topnav button, .om-app-sidebar button')].find(el => el.textContent?.trim() === label || el.getAttribute('aria-label') === label)!.click();
     }
   });
   expect(container.querySelector('[data-testid="settings-center"]')).toBeNull();

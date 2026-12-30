@@ -91,6 +91,7 @@ async function start(
     return Response.json({}, { status: 404 });
   }));
   await act(async () => root.render(<I18nProvider initialLocale="en"><WorkflowAppPage slug="drama-ad" /></I18nProvider>));
+  await act(async () => { await vi.dynamicImportSettled(); });
   return submitted;
 }
 
@@ -113,6 +114,10 @@ it('submits two scripts with independent frame choices through the real intake p
   await typeScript();
   expect(requests).toHaveLength(0);
   await act(async () => button('Generate turnarounds & queue').click());
+  const confirmation = document.querySelector('[role="dialog"]')!;
+  expect(confirmation.textContent).toContain('Estimate unavailable');
+  expect(requests).toHaveLength(0);
+  await act(async () => button('Generate turnarounds & queue', confirmation).click());
   expect(requests).toHaveLength(1);
   expect(requests[0]).toMatchObject({
     items: [
@@ -146,9 +151,9 @@ it('quotes smart timing against the selected frame, including a landscape-only s
   expect(draftRunItem(draft, 'Tea', landscape.id)).toMatchObject({ aspectRatio: '16:9', adaptedDurationsSec: durations });
 });
 
-it('keeps the approved ratio when reopening a run and blocks retries on an incompatible model', async () => {
+function landscapeDelivery(): WorkflowAppRunRecord {
   const now = new Date().toISOString();
-  const run: WorkflowAppRunRecord = {
+  return {
     ...actor, runId: 'wide', batchId: 'test', appSlug: 'drama-ad', title: 'Landscape run',
     mode: 'auto', status: 'succeeded', currentStep: 'completed', input: {
       title: 'Landscape run', videoModel: 'landscape', aspectRatio: '16:9',
@@ -165,25 +170,89 @@ it('keeps the approved ratio when reopening a run and blocks retries on an incom
       }],
     },
   };
+}
+
+it('keeps the approved ratio when reopening a run and blocks retries on an incompatible model', async () => {
+  const run = landscapeDelivery();
   const requests = await start([portrait, landscape], [run]);
   // A draft can have a different frame from a previously completed ad.
   await typeScript();
   await act(async () => {
-    button('24h Queue').click();
-    await vi.dynamicImportSettled();
-  });
-  await act(async () => {
-    button('Landscape run').click();
+    button('Landscape run', container.querySelector('#od-wa-queue')!).click();
     await vi.dynamicImportSettled();
   });
   const stage = container.querySelector('.od-wa-stage')!;
   expect(stage.getAttribute('data-ratio')).toBe('16:9');
   expect(stage.querySelector('video')?.getAttribute('src')).toBe('/wide.mp4');
-  await act(async () => stage.querySelector<HTMLButtonElement>('[data-tab-id="shots"]')!.click());
-  expect(button('Reroll').disabled).toBe(true);
+  await act(async () => button('Original clips (1)').click());
+  expect(button('Redo clip').disabled).toBe(true);
   expect(stage.textContent).toContain('portrait cannot use a turnaround for landscape video.');
   expect(stage.textContent).toContain('Compatible model: landscape.');
   expect(requests).toHaveLength(0);
+});
+
+const fiveOnly = { ...dual, nativeOptions: { ...dual.nativeOptions, durations: { values: [5] } } };
+
+function tenSecondRun(status: 'succeeded' | 'failed' | 'pending', { fixed = true, dialogue = false } = {}): WorkflowAppRunRecord {
+  const base = landscapeDelivery();
+  const done = status === 'succeeded';
+  return {
+    ...base, status: done ? 'succeeded' : 'failed', currentStep: done ? 'completed' : 'shots',
+    input: { ...base.input, ...(fixed && { targetDurationSec: 10, adaptedDurationsSec: [10] }) },
+    state: {
+      ...base.state, outputs: done ? base.state.outputs : {},
+      plan: { title: '', visualStyle: '', characters: [], beats: [], srt: '', sourceTimeline: dialogue },
+      shots: [{ ...base.state.shots![0], status, durationSec: 10, url: done ? '/wide-01.mp4' : undefined }],
+    },
+  };
+}
+
+it.each([
+  { video: fiveOnly, warning: 'magi-2 cannot render 10s clips.' },
+  { video: { ...dual, nativeOptions: { ratios: ['16:9', '9:16'] } }, warning: 'Choose a video model that supports a fixed duration.' },
+])('blocks incompatible redo on fixed-duration deliveries with "$warning"', async ({ video, warning }) => {
+  const run = tenSecondRun('succeeded');
+  await start([video], [run]);
+  await act(async () => button(run.title, container.querySelector('#od-wa-queue')!).click());
+  await act(async () => button('Original clips (1)').click());
+  expect(button('Redo clip').disabled).toBe(true);
+  expect(container.querySelector('.od-wa-stage')?.textContent).toContain(warning);
+  await act(async () => button('Redo clip').click());
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
+  expect(container.querySelector('.od-wa-stage video')?.getAttribute('src')).toBe('/wide.mp4');
+});
+
+it.each(['failed', 'pending'] as const)('blocks an incompatible fixed-duration %s batch before charging', async status => {
+  const run = tenSecondRun(status);
+  await start([fiveOnly], [run]);
+  await act(async () => button(run.title, container.querySelector('#od-wa-queue')!).click());
+  const stage = container.querySelector('.od-wa-stage')!;
+  expect(stage.textContent).toContain('magi-2 cannot render 10s clips.');
+  expect(button(status === 'failed' ? 'Retry failed with' : 'Continue with', stage).disabled).toBe(true);
+  if (status === 'failed') expect(button('Retry · Billed again', stage).disabled).toBe(true);
+});
+
+it('allows the two-part dialogue retry but keeps the unsupported single retry disabled', async () => {
+  const run = tenSecondRun('failed', { dialogue: true });
+  await start([fiveOnly], [run]);
+  await act(async () => button(run.title, container.querySelector('#od-wa-queue')!).click());
+  const stage = container.querySelector('.od-wa-stage')!;
+  expect(button('Split and retry with magi-2 (2 clips)', stage).disabled).toBe(false);
+  expect(button('Retry · Billed again', stage).disabled).toBe(true);
+  expect(stage.textContent).not.toContain('cannot render');
+});
+
+it.each([
+  { fixed: false, video: fiveOnly },
+  { fixed: true, video: { ...dual, nativeOptions: { ...dual.nativeOptions, durations: { values: [10] } } } },
+])('allows compatible free-form redo even when the quote is unavailable (fixed=$fixed)', async ({ fixed, video }) => {
+  const run = tenSecondRun('succeeded', { fixed });
+  await start([video], [run]);
+  await act(async () => button(run.title, container.querySelector('#od-wa-queue')!).click());
+  await act(async () => button('Original clips (1)').click());
+  expect(button('Redo clip').disabled).toBe(false);
+  await act(async () => button('Redo clip').click());
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain('Estimate unavailable');
 });
 
 it('localizes a cancelled step and never surfaces a parser exception in an upload toast', async () => {
@@ -221,7 +290,8 @@ it('requires separate consent for a landscape scene, ties the result to the righ
   await act(async () => button('Landscape 16:9').click());
   const first = await openScene();
   expect(first.textContent).toContain('Seedream · 16:9');
-  expect(first.textContent).toContain('$0.04');
+  expect(first.textContent).toContain('Estimate unavailable');
+  expect(first.textContent).not.toContain('$0.04');
   expect(first.textContent).toContain('One image is billed separately');
   await act(async () => button('Cancel', first).click());
   expect(order).not.toHaveBeenCalled();
@@ -251,6 +321,10 @@ it('requires separate consent for a landscape scene, ties the result to the righ
   await act(async () => button('Script 1').click());
   expect(scenePreview()?.src).toContain('/counter/versions/still-v1/file');
   await act(async () => button('Generate turnarounds & queue').click());
+  const confirmation = document.querySelector('[role="dialog"]')!;
+  expect(confirmation.textContent).toContain('Estimate unavailable');
+  expect(submitted).toHaveLength(0);
+  await act(async () => button('Generate turnarounds & queue', confirmation).click());
   expect(submitted).toHaveLength(1);
   const { items } = submitted[0] as { items: unknown[] };
   expect(items[0]).toMatchObject({ aspectRatio: '16:9', sceneReference: reference });
@@ -422,6 +496,10 @@ it('uploads a versioned scene without generating an image, rejects unsupported f
   expect(scenePreview()?.src).toContain('/room/versions/v2/file');
   expect(container.querySelector('[aria-label="Preview product photo"]')).toBeNull();
   await act(async () => button('Generate turnarounds & queue').click());
+  const confirmation = document.querySelector('[role="dialog"]')!;
+  expect(confirmation.textContent).toContain('Estimate unavailable');
+  expect(submitted).toHaveLength(0);
+  await act(async () => button('Generate turnarounds & queue', confirmation).click());
   expect(submitted).toHaveLength(1);
   const { items } = submitted[0] as { items: unknown[] };
   expect(items[0]).toMatchObject({ sceneReference: { assetId: 'room', versionId: 'v2' } });

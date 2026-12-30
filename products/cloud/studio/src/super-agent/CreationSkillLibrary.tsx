@@ -17,7 +17,7 @@ import {
   type SkillStudioKey,
 } from './skillDisplay';
 import { ShowcaseTabGlide } from './ShowcaseTabGlide';
-import { useShowcaseTabGlide } from './useShowcaseTabGlide';
+import { useShowcaseTabGlide } from '../components/useShowcaseTabGlide';
 import { useComposerResources } from './useComposerResources';
 import './creationSkillLibrary.css';
 

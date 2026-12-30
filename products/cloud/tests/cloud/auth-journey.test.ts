@@ -14,6 +14,7 @@ import {
   createAuthRoutes,
   type AuthEnv,
 } from '../../src/auth/index.ts';
+import { metricsRegistry, resetMetricsForTests } from '../../src/observability/metrics.ts';
 import { saveJourney } from '../../src/auth/journey.ts';
 import { OidcAttempt } from '../../src/auth/oidc-diagnostics.ts';
 import { createCloudTracking, type CloudTrackingHandle } from '../../src/cloud-tracking.ts';
@@ -49,7 +50,10 @@ function makeConfig(overrides: Record<string, string | undefined> = {}): AppConf
   });
 }
 
-async function createOidcHarness(options: { cloudTracking?: Pick<CloudTrackingHandle, 'trackAuthJourneyStage'> } = {}) {
+async function createOidcHarness(options: {
+  cloudTracking?: Pick<CloudTrackingHandle, 'trackAuthJourneyStage'>;
+  config?: AppConfig;
+} = {}) {
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const publicJwk = await exportJWK(publicKey);
   const kid = 'journey-test-kid';
@@ -58,7 +62,7 @@ async function createOidcHarness(options: { cloudTracking?: Pick<CloudTrackingHa
   publicJwk.use = 'sig';
   const jwks = createLocalJWKSet({ keys: [publicJwk] });
   let latestNonce = '';
-  const config = makeConfig();
+  const config = options.config ?? makeConfig();
   const store = new InMemoryAuthStore();
   const cache = new InMemoryAuthCache();
   const oidc = new OidcService({
@@ -110,8 +114,58 @@ function extractCookieValue(setCookieHeaders: string[], name: string): string | 
 }
 
 describe('Auth journey instrumentation', () => {
-  it('emits first_probe_succeeded once when the HTML fallback consumes the callback marker', async (t: TestContext) => {
-    const { config, store, cache, oidc, setLatestNonce } = await createOidcHarness();
+  const journeyMetric = 'opengame_tracking_v2_events_total{event_name="auth_journey_stage_reached",emitter="server",surface="cloud_web"}';
+
+  it('keeps trusted synthetic and Googlebot login stages in analytics but excludes them from the external auth funnel', async t => {
+    resetMetricsForTests();
+    const events: Array<{ event: string; properties: Record<string, unknown> }> = [];
+    const cloudTracking = createCloudTracking('1.0.0', trackingEnv, {
+      posthogFetch: async (_input, init) => {
+        events.push(...JSON.parse(String(init?.body)).batch);
+        return Response.json({ status: 1 });
+      },
+    });
+    t.after(() => cloudTracking.shutdown());
+    const token = randomUUID();
+    const config = makeConfig({
+      APP_DEPLOYMENT_MODE: 'cloud', APP_TRACKING_ENV: 'production', SYNTHETIC_PROBE_TOKEN: token,
+      PAT_AUTH_ENABLED: 'false', MODEL_GATEWAY_MODE: 'opendesign', OPENDESIGN_INTERNAL_API_TOKEN: randomUUID(),
+      PREVIEW_PUBLIC_ORIGIN: 'https://preview.example.test',
+    });
+    const { app } = await createOidcHarness({ cloudTracking, config });
+    const marker = { 'x-od-synthetic': '1' };
+    const trusted = { ...marker, 'x-od-synthetic-token': token };
+    const login = async (headers: Record<string, string>, expected: number) => {
+      const response = await app.request('/auth/login?hook_id=header_signin&studio=game', {
+        headers: { 'user-agent': 'Mozilla/5.0', 'x-forwarded-for': '203.0.113.10', ...headers },
+      });
+      assert.equal(response.status, 302);
+      assert.equal(new URL(response.headers.get('location')!).origin, 'https://idp.example.test');
+      await cloudTracking.flush();
+      assert.deepEqual(events.map(e => e.properties.stage), ['entry_start', 'oidc_begin']);
+      for (const { event, properties } of events) {
+        assert.equal(event, 'auth_journey_stage_reached');
+        assert.equal(properties.is_bot, false);
+        assert.equal('isBot' in properties || 'isSynthetic' in properties || 'is_synthetic' in properties, false);
+      }
+      assert.ok((await metricsRegistry.metrics()).includes(`${journeyMetric} ${expected}\n`));
+      return events.splice(0).map(e => Object.keys(e.properties).sort());
+    };
+    const syntheticFields = await login(trusted, 0);
+    await login(trusted, 0);
+    assert.deepEqual(await login({}, 2), syntheticFields);
+    await login({ 'user-agent': 'Googlebot/2.1' }, 2);
+    await login(marker, 4);
+    await login({ ...marker, 'x-od-synthetic-token': randomUUID() }, 6);
+  });
+
+  it('delivers each synthetic OIDC stage through the first HTML probe without counting it', async (t: TestContext) => {
+    resetMetricsForTests();
+    const token = randomUUID();
+    const headers = { 'x-od-synthetic': '1', 'x-od-synthetic-token': token };
+    const { config, store, cache, oidc, setLatestNonce } = await createOidcHarness({
+      config: makeConfig({ SYNTHETIC_PROBE_TOKEN: token }),
+    });
     const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'om-oidc-probe-'));
     await mkdir(path.join(tmpRoot, 'studio/build'), { recursive: true });
     await writeFile(path.join(tmpRoot, 'studio/build/index.html'), '<!doctype html><html><head></head><body>Studio</body></html>');
@@ -140,7 +194,7 @@ describe('Auth journey instrumentation', () => {
     });
     t.after(() => cloudTracking.shutdown({ timeoutMs: 2000 }));
 
-    const login = await app.request('/auth/login?returnTo=%2Fexplore');
+    const login = await app.request('/auth/login?returnTo=%2Fexplore', { headers });
     assert.equal(login.status, 302);
     const authorize = new URL(login.headers.get('location')!);
     setLatestNonce(authorize.searchParams.get('nonce')!);
@@ -148,7 +202,7 @@ describe('Auth journey instrumentation', () => {
     const txCookie = extractCookieValue(login.headers.getSetCookie(), 'om_oidc_tx');
     assert.ok(txCookie);
     const callback = await app.request(`/auth/callback?code=ok&state=${state}`, {
-      headers: { Cookie: `om_oidc_tx=${txCookie}` },
+      headers: { ...headers, Cookie: `om_oidc_tx=${txCookie}` },
     });
     assert.equal(callback.status, 302);
     const probeCookie = callback.headers.getSetCookie().find(header => header.startsWith('om_oidc_probe='))?.split(';')[0];
@@ -156,13 +210,14 @@ describe('Auth journey instrumentation', () => {
     assert.ok(probeCookie);
     assert.ok(sessionCookie);
 
-    const html = await app.request('/explore', { headers: { Cookie: `${sessionCookie}; ${probeCookie}` } });
+    const html = await app.request('/explore', { headers: { ...headers, Cookie: `${sessionCookie}; ${probeCookie}` } });
     assert.equal(html.status, 200);
     assert.match(html.headers.get('set-cookie') ?? '', /om_oidc_probe=.*Max-Age=0/);
 
     await cloudTracking.shutdown({ timeoutMs: 2000 });
-    const probes = events.filter(event => event.event === 'auth_journey_stage_reached' && event.properties.stage === 'first_probe_succeeded');
-    assert.equal(probes.length, 1);
+    const stages = events.filter(e => e.event === 'auth_journey_stage_reached').map(e => e.properties.stage);
+    assert.deepEqual(stages, ['entry_start', 'oidc_begin', 'callback_received', 'code_exchanged', 'session_established', 'first_probe_succeeded']);
+    assert.ok((await metricsRegistry.metrics()).includes(`${journeyMetric} 0\n`));
   });
 
   it('clears probe cookies without emitting journey events when request tracking is suppressed', async () => {

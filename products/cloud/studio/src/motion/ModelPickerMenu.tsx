@@ -45,8 +45,20 @@ export function ModelPickerSearch({
 }) {
   const { t } = useI18n();
   const labelText = ariaLabel ?? placeholder ?? t('Search models…');
+  const searchRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const search = searchRef.current;
+    if (!search) return;
+    // React wheel handlers are passive. Keep trackpad motion over search from scrolling
+    // the page behind the picker and dismissing it, without swallowing pinch zoom.
+    const containWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && event.deltaY) event.preventDefault();
+    };
+    search.addEventListener('wheel', containWheel, { passive: false });
+    return () => search.removeEventListener('wheel', containWheel);
+  }, []);
   return (
-    <div className="om-sa-model-search">
+    <div ref={searchRef} className="om-sa-model-search">
       <RiSearchLine size={14} aria-hidden="true" />
       <input
         ref={inputRef}

@@ -14,20 +14,22 @@ import { streamZip } from './zip-stream.js';
 
 export const CLOUD_EXPORT_FORMATS = ['html', 'zip'] as const;
 
+type ExportTrackingResult = 'sent' | 'skipped' | 'invalid';
+
 export interface ExportDependencies {
   workspaceId: string;
   authorizeDesign: AuthorizeDesign;
   db: Queryable;
   shelf: Pick<ShelfClient, 'listFiles' | 'readFileStream'>;
   metrics?: DesignBackendMetrics;
-  trackExport?: (input: DesignExportCompletion) => void | Promise<void>;
+  trackExport?: (input: DesignExportCompletion) => ExportTrackingResult | Promise<ExportTrackingResult>;
 }
 
 // The standalone API compiles independently. Load the shared Node sender only after responding.
-export async function trackExport(input: DesignExportCompletion, env?: NodeJS.ProcessEnv) {
+export async function trackExport(input: DesignExportCompletion, env?: NodeJS.ProcessEnv): Promise<ExportTrackingResult> {
   const moduleUrl = new URL('../../../../tracking/design-export-node.ts', import.meta.url);
   const { trackDesignExport }: { trackDesignExport: typeof trackExport } = await import(moduleUrl.href);
-  await trackDesignExport(input, env);
+  return trackDesignExport(input, env);
 }
 
 function validatePath(path: string) {
@@ -199,9 +201,11 @@ export async function handleProjectExport(req: IncomingMessage, res: ServerRespo
       const completion = {
         workId: id, actor, scenario, format: metricFormat, startedMs, finishedMs: Date.now(), outcome, error: exportError,
       };
-      void Promise.resolve().then(() => (deps.trackExport ?? trackExport)(completion)).catch(() => {
-        // fail-open: loading or invoking the analytics sender must never affect the response.
-      });
+      void Promise.resolve()
+        .then(() => (deps.trackExport ?? trackExport)(completion))
+        .then(result => result === 'invalid' ? 'failed' as const : result, () => 'failed' as const)
+        .then(outcome => deps.metrics?.recordTrackingV2Event({ eventName: 'export_finished', outcome }))
+        .catch(() => console.warn('Export tracking metric unavailable'));
     }
   }
   return true;
