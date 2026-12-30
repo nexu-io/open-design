@@ -319,29 +319,21 @@ it('distinguishes an empty history from a load failure and retries when reopened
   expect(listVersions).toHaveBeenCalledTimes(2);
 });
 
-it('opens recent editable projects in update order above the template catalog', async () => {
-  const onOpenProject = vi.fn();
+it('does not render a recent projects section above the template catalog even when editable projects exist', async () => {
   const projects = Array.from({ length: 8 }, (_, i) => ({
     projectId: String(i), title: 'Project ' + i, updatedAt: '2026-01-0' + (i + 1),
     projectMode: i === 7 ? 'archived' : 'editable',
   } as DesignProjectSummary));
-  const landing = (items: DesignProjectSummary[]) => (
+  const { container } = mount(
     <OpenDesignLocaleProvider locale="zh-CN">
       <CloudDesignLanding catalogOnly hosted={false} pilotEnabled workspaceReadOnly={false}
-        client={{} as DesignCloudClient} templates={[]} systems={[]} projects={items}
-        create={vi.fn()} onOpenProject={onOpenProject} renderProject={() => null} />
-    </OpenDesignLocaleProvider>
+        client={{} as DesignCloudClient} templates={[]} systems={[]} projects={projects}
+        create={vi.fn()} renderProject={() => null} />
+    </OpenDesignLocaleProvider>,
   );
-  const { container, root } = mount(landing(projects));
-  const all = () => container.querySelector('a[href="/assets?tab=design"]');
-  expect(all()?.textContent).toBe('全部');
-  expect(container.querySelector('h2')?.textContent).toBe('最近项目');
-  const cards = container.querySelectorAll<HTMLButtonElement>('section[aria-label="最近项目"] button');
-  expect(Array.from(cards, card => card.textContent)).toEqual([6, 5, 4, 3, 2, 1].map(i => 'Project ' + i));
-  await act(async () => cards[0]!.click());
-  expect(onOpenProject).toHaveBeenCalledWith(projects[6]);
-  await act(async () => root.render(landing(projects.slice(1))));
-  expect(all()).toBeNull();
+  expect(container.querySelector('section[aria-label="最近项目"]')).toBeNull();
+  expect(container.querySelector('a[href="/assets?tab=design"]')).toBeNull();
+  expect(container.querySelector('h2')?.textContent).toBe('探索模板');
 });
 
 it('hides My Designs and Trash in the embedded catalog and keeps categories available while searching systems', async () => {
@@ -352,7 +344,7 @@ it('hides My Designs and Trash in the embedded catalog and keeps categories avai
         client={{ buildTemplatePreviewUrl: () => 'about:blank' } as DesignCloudClient}
         templates={[{ templateId: 'mobile-app', title: 'Mobile demo', entryPath: 'index.html' }]}
         systems={[{ id: 'sample', name: 'Sample system', category: 'Brand', description: '', swatches: [], previewPages: [], readOnly: true }]}
-        projects={[]} create={vi.fn()} onOpenProject={vi.fn()} renderProject={() => null}
+        projects={[]} create={vi.fn()} renderProject={() => null}
         renderTrashedProject={() => null}
       />
     </OpenDesignLocaleProvider>,
@@ -1864,8 +1856,9 @@ describe('OPEND-7909 Cloud Design Trash tab and restore/delete lifecycle', () =>
     }
   });
 
-  it('hides the Trash tab and skips /api/design/trash when mounted in catalogOnly mode on /design (OPEND-8532)', async () => {
+  it('hides the Trash tab and skips /api/design/trash and workspace projects when mounted in catalogOnly mode on /design (OPEND-8532)', async () => {
     let trashFetched = false;
+    let projectsFetched = false;
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
       const url = new URL(typeof input === 'string' ? input : input.toString(), 'https://studio.test');
       if (url.pathname === '/api/design/trash') {
@@ -1876,7 +1869,8 @@ describe('OPEND-7909 Cloud Design Trash tab and restore/delete lifecycle', () =>
         return new Response(JSON.stringify([]), { status: 200 });
       }
       if (url.pathname === '/api/design/workspaces/ws_1/projects') {
-        return new Response(JSON.stringify([]), { status: 200 });
+        projectsFetched = true;
+        return new Response(JSON.stringify([{ projectId: 'p_recent', title: 'Recent demo', updatedAt: '2026-12-22T07:30:12Z', projectMode: 'editable' }]), { status: 200 });
       }
       return new Response('{}', { status: 404 });
     }));
@@ -1911,6 +1905,8 @@ describe('OPEND-7909 Cloud Design Trash tab and restore/delete lifecycle', () =>
       .find(btn => btn.textContent?.includes('回收站'));
     expect(trashTab).toBeUndefined();
     expect(trashFetched).toBe(false);
+    expect(projectsFetched).toBe(false);
+    expect(container.querySelector('section[aria-label="最近项目"]')).toBeNull();
   });
 });
 
