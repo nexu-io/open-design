@@ -421,7 +421,7 @@ export function HtmlCommunityDetailModal({
   const fullShareUrl = resolveCanonicalShareUrl(activeItem, communityLocale, true);
   const shareUrlWithRef = resolveShareUrlWithRef(fullShareUrl, activeItem?.authorHandle);
   const shareOnXUrl = activeItem && isVisibleInPublicHtmlCommunity(activeItem)
-    ? `${typeof window !== 'undefined' && window.location?.origin ? window.location.origin : ''}${localizedHtmlCommunityPath(communityLocale, activeItem.slug || activeItem.id)}`
+    ? `${typeof window !== 'undefined' && window.location?.origin ? window.location.origin : ''}${toPublic(localizedHtmlCommunityPath(communityLocale, activeItem.slug || activeItem.id))}`
     : shareUrlWithRef;
   const openTabHref = embedShareUrl || activeItem?.previewUrl || '';
 

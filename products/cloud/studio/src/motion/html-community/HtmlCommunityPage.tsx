@@ -1,4 +1,5 @@
 import { htmlItemForDisplay } from '../../../../shared/html-community-url';
+import { toPublic } from '../../../../shared/public-base';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -466,7 +467,7 @@ export function HtmlCommunityPage({
   const copyItemLink = async (item: HtmlCommunityItem) => {
     const { shareUrl } = htmlItemForDisplay(item);
     if (!shareUrl) return;
-    const full = shareUrl.startsWith('/') ? `${window.location.origin}${shareUrl}` : shareUrl;
+    const full = shareUrl.startsWith('/') ? `${window.location.origin}${toPublic(shareUrl)}` : shareUrl;
     trackHtmlExploreAction('copy_link', { page: 'explore', area: 'explore_feed', item });
     // fail-open: clipboard API may be restricted in non-HTTPS or unfocused frames
     await navigator.clipboard.writeText(full).catch(() => {});
