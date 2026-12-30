@@ -341,9 +341,9 @@ export function mountOpenDesignLoading(host: HTMLElement): () => void {
   const lost = (event: Event) => { event.preventDefault(); stop(); };
   canvas.addEventListener("webglcontextlost", lost);
   canvas.addEventListener("webglcontextrestored", start);
-  image.addEventListener("load", start);
   motion.addEventListener("change", start);
-  start();
+  if (image.complete && image.naturalWidth) start();
+  else image.addEventListener("load", start, { once: true });
   return () => {
     disposed = true;
     stop();
