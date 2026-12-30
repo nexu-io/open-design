@@ -1,4 +1,5 @@
-import { assetRequestContext, type AssetGenerationWorkbench } from '../../../shared/asset-request-context';
+import type { MediaWorkbench } from '../../../shared/media-workbench';
+import { assetRequestContext } from '../../../shared/asset-request-context';
 import { gatewayRequest } from './gatewayClient';
 import type { LibraryAsset } from '../../../shared/asset-library';
 import type { GenerationJob } from '../../../shared/gateway';
@@ -89,7 +90,7 @@ export function prefetchAssetHistory(): void {
   });
 }
 
-export async function assetRequest<T>(args: Record<string, unknown>, workbench?: AssetGenerationWorkbench): Promise<T> {
+export async function assetRequest<T>(args: Record<string, unknown>, workbench?: MediaWorkbench): Promise<T> {
   const action = typeof args.action === 'string' ? args.action : '';
   const isRead = action === 'list' || action === 'get' || action === 'jobs';
   if (!isRead) {

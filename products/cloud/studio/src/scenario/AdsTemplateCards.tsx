@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import '../components/studioTemplateReveal.css';
 import { useI18n } from '../i18n/I18n';
 import type { CinemaTemplate } from '../motion/cinemaTemplates';
 import { formatKitStyleTitle } from './adsKitStyleCatalog';
@@ -96,6 +97,13 @@ export function CollectionCuratedCard({
   const cardRef = useRef<HTMLElement | null>(null);
   const [hovered, setHovered] = useState(false);
   const [inView, setInView] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
+  useEffect(() => {
+    setImgLoaded(false);
+  }, [item.poster]);
+  const attachImg = useCallback((node: HTMLImageElement | null) => {
+    if (node && node.complete && node.naturalWidth > 0) setImgLoaded(true);
+  }, []);
 
   useEffect(() => {
     if (!isVideoTemplate || !active) {
@@ -150,13 +158,21 @@ export function CollectionCuratedCard({
           aria-hidden="true"
         />
       ) : (
-        <img
-          src={item.poster}
-          alt=""
-          loading={eager ? 'eager' : 'lazy'}
-          decoding="async"
-          draggable={false}
-        />
+        <>
+          <span className="om-sfr-media-shimmer" data-hidden={imgLoaded ? 'true' : undefined} aria-hidden="true" />
+          <img
+            ref={attachImg}
+            src={item.poster}
+            alt=""
+            loading={eager ? 'eager' : 'lazy'}
+            decoding="async"
+            draggable={false}
+            data-media-reveal="true"
+            data-loaded={imgLoaded ? 'true' : 'false'}
+            onLoad={() => setImgLoaded(true)}
+            onError={() => setImgLoaded(true)}
+          />
+        </>
       )}
     </TemplateMediaCardFrame>
   );
@@ -176,6 +192,13 @@ export function CollectionCinemaCard({
   const { t } = useI18n();
   const title = t(cinema.en.title);
   const typeLabel = t('Brand film');
+  const [imgLoaded, setImgLoaded] = useState(false);
+  useEffect(() => {
+    setImgLoaded(false);
+  }, [cinema.poster]);
+  const attachImg = useCallback((node: HTMLImageElement | null) => {
+    if (node && node.complete && node.naturalWidth > 0) setImgLoaded(true);
+  }, []);
 
   return (
     <TemplateMediaCardFrame
@@ -185,12 +208,18 @@ export function CollectionCinemaCard({
       onSelect={onSelect}
       dataAttrs={{ 'data-cinema-template': cinema.id }}
     >
+      <span className="om-sfr-media-shimmer" data-hidden={imgLoaded ? 'true' : undefined} aria-hidden="true" />
       <img
+        ref={attachImg}
         src={cinema.poster}
         alt=""
         loading={eager ? 'eager' : 'lazy'}
         decoding="async"
         draggable={false}
+        data-media-reveal="true"
+        data-loaded={imgLoaded ? 'true' : 'false'}
+        onLoad={() => setImgLoaded(true)}
+        onError={() => setImgLoaded(true)}
       />
     </TemplateMediaCardFrame>
   );

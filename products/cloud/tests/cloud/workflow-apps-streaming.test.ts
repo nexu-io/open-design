@@ -501,7 +501,7 @@ describe('workflow-apps artifact streaming and caching', () => {
     const totalEntries = zipBuf.readUInt16LE(eocdOffset + 10);
     const cdSize = zipBuf.readUInt32LE(eocdOffset + 12);
     const cdOffset = zipBuf.readUInt32LE(eocdOffset + 16);
-    assert.equal(totalEntries, 6); // clean, film, cast, subs, plan, shot_01 (shot_02 omitted fail-open)
+    assert.equal(totalEntries, 7); // clean, film, cast, script, subs, plan, shot_01 (shot_02 omitted fail-open)
     assert.equal(cdOffset + cdSize, eocdOffset);
 
     const extracted = new Map<string, Buffer>();
@@ -546,6 +546,7 @@ describe('workflow-apps artifact streaming and caching', () => {
     assert.deepEqual(extracted.get('剧情广告测试/cast.png'), castBytes);
     assert.deepEqual(extracted.get('剧情广告测试/raw_clips/01.mp4'), shot1Bytes);
     assert.equal(extracted.has('剧情广告测试/raw_clips/02.mp4'), false);
+    assert.equal(extracted.get('剧情广告测试/script.txt')!.toString('utf8'), 'A: 你好');
     assert.match(extracted.get('剧情广告测试/subs.srt')!.toString('utf8'), /你好/);
     assert.equal(JSON.parse(extracted.get('剧情广告测试/plan.json')!.toString('utf8')).title, '剧情广告测试');
   });

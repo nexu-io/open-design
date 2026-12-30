@@ -295,6 +295,7 @@ RUN python3 -I -B -X utf8 /app/src/services/commerce-dialogue/director.py \
 # Check API, game bridge server and initialization imports before publishing an image.
 RUN node --experimental-strip-types --input-type=module -e " \
   await import('./src/entrypoints/api.ts'); \
+  await import('./src/jobs/archive-studio-assets.ts'); \
   await import('./gateway/cloud-bridge.ts'); \
   await import('./server.ts'); \
   const { GameRuntime } = await import('./gateway/game-vm-runtime.ts'); \

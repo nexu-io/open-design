@@ -1,6 +1,6 @@
 import { observePreflight, type BillingGuidance, type PreflightEvent } from './vela-preflight.ts';
 import { createRequire } from 'node:module';
-import { GatewayError, type GatewayCallContext } from './model-gateway.ts';
+import { GatewayError, type GatewayCallContext, type MediaSdkProduct } from './model-gateway.ts';
 import type { VelaPrepareClient } from './vela-prepare.ts';
 
 type Factory = (options: {
@@ -13,16 +13,22 @@ type Factory = (options: {
   idempotentRetries: false;
 }) => VelaPrepareClient;
 
+function hasWorkspaceIdentity(ctx: GatewayCallContext): ctx is GatewayCallContext & { externalWorkspaceId: string } {
+  return Boolean(ctx.externalWorkspaceId?.trim() && ctx.amrWorkspaceMemberId?.trim() && ctx.amrWorkspaceRole?.trim());
+}
+
 /** Admission is independent of SDK installation and never retries a submission. */
 export async function resolveVelaRollout(
   ctx: GatewayCallContext,
+  product: MediaSdkProduct,
   apiUrl: string,
   read: (url: string) => Promise<Record<string, unknown>>,
 ): Promise<boolean> {
-  if (!ctx.externalWorkspaceId || !ctx.amrWorkspaceMemberId || !ctx.amrWorkspaceRole) return false;
+  if ((product !== 'game' && product !== 'design') || !hasWorkspaceIdentity(ctx)) return false;
+  const flag = product === 'design' ? 'designEnabled' : 'enabled';
   try {
     const decision = await read(`${apiUrl}/api/v1/media/sdk-rollout`);
-    return decision.enabled === true;
+    return Object.hasOwn(decision, flag) && decision[flag] === true;
   } catch (error) {
     ctx.signal?.throwIfAborted();
     console.warn('Media SDK rollout unavailable, using legacy admission', error instanceof Error ? error.name : 'unknown');
@@ -60,7 +66,7 @@ export function createVelaCloudClient(options: {
     if (!internalToken?.trim()) {
       throw new GatewayError('unauthorized', missingIdentity, { status: 401 });
     }
-    if (!ctx.externalWorkspaceId?.trim() || !ctx.amrWorkspaceMemberId?.trim() || !ctx.amrWorkspaceRole?.trim()) {
+    if (!hasWorkspaceIdentity(ctx)) {
       throw new GatewayError('forbidden_api_key', missingIdentity, { status: 403 });
     }
     const client = sdk.createMediaClient({
