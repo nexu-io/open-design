@@ -60,8 +60,8 @@ const messages: Record<string, string> = {
 
 const providerNames = { google: 'Google', github: 'GitHub', apple: 'Apple' };
 
-// These describe the request rate, not the value in a field.
-const throttled = new Set(['OTP_RATE_LIMITED', 'RATE_LIMITED', 'TOO_MANY_ATTEMPTS']);
+// Only these reject the value in a field. Every other failure belongs to the whole form.
+const rejected = new Set(['INVALID_EMAIL_OR_PASSWORD', 'INVALID_OTP', 'EMAIL_DOMAIN_BLOCKED', 'EMAIL_DELIVERY_REJECTED']);
 const consumed = new Set(['RESULT_UNKNOWN', 'EMAIL_FLOW_EXPIRED', 'EMAIL_FLOW_INVALID', 'AUTH_UNAVAILABLE', 'ACCOUNT_CHANGED',
   'PASSWORD_ALREADY_SET', 'ACCOUNT_BANNED', 'ACCOUNT_FROZEN', 'REGISTRATION_REQUIRED']);
 
@@ -115,8 +115,7 @@ export function EmbeddedAuthForm(props: EmbeddedAuthFormProps) {
   const [retryUntil, setRetryUntil] = useState(0);
   const [retrySeconds, setRetrySeconds] = useState(0);
   const locked = busy || restart || paused || retrySeconds > 0;
-  // Show a rejected value beside its field. Other failures belong to the whole form.
-  const field = !error || restart || paused || errorCode === 'NETWORK_ERROR' || throttled.has(errorCode) ? null
+  const field = restart || !rejected.has(errorCode) ? null
     : initial ? 'email' : verifying ? 'otp' : step === 'password' ? 'password' : null;
   const invalid = (name: typeof field) => ({
     'aria-invalid': field === name, 'aria-describedby': field === name ? errorId : undefined,
