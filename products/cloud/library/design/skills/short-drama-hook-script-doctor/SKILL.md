@@ -67,13 +67,13 @@ Use this playbook whenever the user asks to produce a live-action style or cinem
 
 | Stage | Recommended BYOK Model (`budget-10x`) | Standard / Flagship Alternative | Notes |
 | --- | --- | --- | --- |
-| Script & Entity Extraction (`text` / `director`) | `deepseek-ai/deepseek-v4.1-flash` ($0.14/1M tok) | `openai/gpt-6.3-astra-codex` | Strong Chinese/English drama hooks & structured `StoryEntity` JSON |
-| Keyframes & Character Sheets (`image`) | `google/nano-banana-3/text-to-image` ($0.017/img) | `openai/gpt-image-2.6-flare/text-to-image` | Use `google/nano-banana-3/edit` with locked character refs |
-| Image Upscale (`image` `mode: 'upscale'`) | `atlascloud/image-upscaler` ($0.01/img) | — | Sharpen hero keyframes before I2V |
-| Shot Video Clips (`video`) | `minimax/h3-developer/image-to-video` ($0.015/s) or `alibaba/happywan/image-to-video` ($0.045/s) | `sand-ai/magi-2/image-to-video` ($0.08/s) or `bytedance/seedance-2.5/image-to-video` ($0.125/s) | H3 Developer is ~1/8–1/10 the cost of Seedance 2.5 |
-| Reference / First-Last / Extend (`video`) | `minimax/h3-fast/reference-to-video` ($0.044/s), `alibaba/happywan/video-extend` ($0.045/s) | `black-forest-labs/flux-3/first-last-frame-to-video` ($0.17) | Lock character appearance or bridge keyframes seamlessly |
-| Lip-Sync & Video Upscale (`video`) | `veed/lipsync` ($0.013), `atlascloud/video-upscaler` ($0.018) | `sync/lipsync-v3` ($0.22) | Sync close-up dialogue clips to TTS audio |
-| Multi-Speaker TTS (`audio`) | `google/gemini-2.5-flash-tts` ($0.004/req) or `alibaba/qwen-audio-3.1-tts-flash/text-to-speech` ($0.003/req) | `elevenlabs/v4-turbo/text-to-speech` | Assign distinct `voiceId` values from the selected model's `inputContract.capabilities.voices` or omit for its default. Use `Zephyr` and `Puck` only with Gemini. |
+| Script & Entity Extraction (`text` / `director`) | `deepseek-ai/deepseek-v4.1-flash` | `openai/gpt-6.3-astra-codex` | Strong Chinese/English drama hooks & structured `StoryEntity` JSON |
+| Keyframes & Character Sheets (`image`) | `google/nano-banana-3/text-to-image` | `openai/gpt-image-2.6-flare/text-to-image` | Use `google/nano-banana-3/edit` with locked character refs |
+| Image Upscale (`image` `mode: 'upscale'`) | `atlascloud/image-upscaler` | — | Sharpen hero keyframes before I2V |
+| Shot Video Clips (`video`) | `minimax/h3-developer/image-to-video` or `alibaba/happywan/image-to-video` | `sand-ai/magi-2/image-to-video` or `bytedance/seedance-2.5/image-to-video` | Quote live rates via `dryRun: true` before generating |
+| Reference / First-Last / Extend (`video`) | `minimax/h3-fast/reference-to-video`, `alibaba/happywan/video-extend` | `black-forest-labs/flux-3/first-last-frame-to-video` | Lock character appearance or bridge keyframes seamlessly |
+| Lip-Sync & Video Upscale (`video`) | `veed/lipsync`, `atlascloud/video-upscaler` | `sync/lipsync-v3` | Sync close-up dialogue clips to TTS audio |
+| Multi-Speaker TTS (`audio`) | `google/gemini-2.5-flash-tts` or `alibaba/qwen-audio-3.1-tts-flash/text-to-speech` | `elevenlabs/v4-turbo/text-to-speech` | Assign distinct `voiceId` values from the selected model's `inputContract.capabilities.voices` or omit for its default. Use `Zephyr` and `Puck` only with Gemini. |
 | SFX & BGM (`audio`) | `elevenlabs/sfx-v3/text-to-sound-effects` / `minimax/music-3.0` | `elevenlabs/music-v2.5/text-to-music` | Tag `audioTrackKind: 'bgm'` (auto-ducked 0.25) or `'sfx'` |
 
 ### Plan the video input before generating realistic faces
@@ -110,8 +110,8 @@ Check the selected video model's portrait restrictions before choosing how to ge
 
 ### 参考工艺来源：`short-drama-hook-opener.md`
 
-# Execution Steps
+# Execution Steps (Script-First by Default; Rendering Only on Explicit Request)
 1. Distill `{{coreConflict}}` into an instant 3-shot opening hook strictly following `{{hookFormula}}`: Shot 1 (0-1.5s extreme visual shock/abnormal detail close-up), Shot 2 (1.5-3.2s immediate emotional reaction/power gaze), Shot 3 (3.2-5.0s dramatic reveal or cliffhanger cut). Never open with a slow scenic establishing shot.
-2. Anchor protagonist likeness and wardrobe to `{{leadPhoto}}` whenever provided.
-3. Render high-contrast vertical 9:16 commercial drama footage with dynamic lighting, crisp foreground motion, and zero embedded garbled captions or watermarks.
-4. Present the opening clip via `opendesign_present` alongside a punchy Chinese 3-shot edit & 4-layer SFX cue sheet (including the 3-frame head/tail trim tip for clean cuts).
+2. Anchor protagonist likeness and wardrobe to `{{leadPhoto}}` whenever provided in the shot plan.
+3. By default, deliver the 3-shot opening hook script, visual framing guide, and punchy 4-layer SFX cue sheet (including the 3-frame head/tail trim tip for clean cuts) **without running paid video generation**.
+4. **Only when the user explicitly requests rendering the opening clip and confirms a live cost quote (`dryRun: true`)**, render high-contrast vertical 9:16 drama footage with crisp foreground motion and zero embedded garbled captions/watermarks, and present it via `opendesign_present` alongside the cue sheet.

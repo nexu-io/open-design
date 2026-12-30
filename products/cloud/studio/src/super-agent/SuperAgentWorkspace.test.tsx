@@ -1535,9 +1535,11 @@ it('replaces a recommended skill through @ in the submitted Create turn', async 
   const { turnBodies } = setupDesignStudioMocks();
   await renderNewConversation(null, vi.fn());
   await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
-  await flush();
+  await vi.waitFor(async () => {
+    await flush();
+    expect(getComposerEditor(container).querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+  });
   const editor = getComposerEditor(container);
-  expect(editor.querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
   await typeInComposer(editor, 'Keep the brief @Editorial');
   const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
     .find(row => row.textContent?.includes('Editorial Layout Skill'));
@@ -1553,6 +1555,71 @@ it('replaces a recommended skill through @ in the submitted Create turn', async 
     .toEqual([expect.objectContaining({ label: 'Editorial Layout Skill' })]);
   expect(turnBodies[0].text).toContain('Keep the brief');
   expect(JSON.stringify(turnBodies[0])).not.toContain('viral-video-remix');
+});
+
+it('preserves surrounding minus signs, punctuation, and emoji when replacing a skill via @ before -20 degrees and retrying', async () => {
+  const { turnBodies } = setupDesignStudioMocks();
+  const baseFetch = globalThis.fetch;
+  let failOnce = true;
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (/\/chats\/[^/]+\/turn(?:\?|$)/.test(url) && (init?.method ?? 'GET').toUpperCase() === 'POST' && failOnce) {
+      failOnce = false;
+      const body = init?.body ? JSON.parse(String(init.body)) : {};
+      turnBodies.push(body);
+      return new Response(JSON.stringify({ error: 'temporary failure' }), { status: 503, headers: { 'content-type': 'application/json' } });
+    }
+    return baseFetch(input, init);
+  }) as typeof fetch;
+
+  await renderNewConversation(null, vi.fn());
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
+  await vi.waitFor(async () => {
+    await flush();
+    expect(getComposerEditor(container).querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+  });
+  const editor = getComposerEditor(container);
+  await typeInComposer(editor, 'Keep -20 degrees! 🎉');
+
+  // Move caret immediately before "-20 degrees! 🎉" and type "@Editorial"
+  const textNode = [...editor.querySelectorAll('*')].flatMap(el => [...el.childNodes])
+    .find((n): n is Text => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').includes('-20 degrees! 🎉'))!;
+  const minusIndex = textNode.textContent!.indexOf('-20 degrees! 🎉');
+  const range = document.createRange();
+  range.setStart(textNode, minusIndex);
+  range.collapse(true);
+  const sel = window.getSelection()!;
+  sel.removeAllRanges();
+  sel.addRange(range);
+  await act(async () => {
+    textNode.insertData(minusIndex, '@Editorial');
+    range.setStart(textNode, minusIndex + '@Editorial'.length);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '@Editorial' }));
+  });
+  await flush();
+
+  const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
+    .find(row => row.textContent?.includes('Editorial Layout Skill'));
+  await vi.waitFor(async () => { await flush(); expect(option()).toBeTruthy(); }, { timeout: 3000 });
+  await act(async () => option()!.click());
+  await flush();
+
+  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
+  await flush();
+  expect(turnBodies).toHaveLength(1);
+  expect(turnBodies[0].text).toContain('-20 degrees! 🎉');
+  expect(turnBodies[0].attachments).toEqual([expect.objectContaining({ id: 'design-editorial' })]);
+
+  // Retry after failure preserves the exact same surrounding text and single replacement skill
+  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
+  await flush();
+  expect(turnBodies).toHaveLength(2);
+  expect(turnBodies[1].text).toContain('-20 degrees! 🎉');
+  expect(turnBodies[1].attachments).toEqual([expect.objectContaining({ id: 'design-editorial' })]);
+  expect(JSON.stringify(turnBodies[1])).not.toContain('viral-video-remix');
 });
 
 it('opens the home Skill picker and inserts a selected skill into the Agent draft', async () => {

@@ -418,15 +418,20 @@ export const ConversationPromptEditor = forwardRef<
         const editor = editorRef.current;
         if (!editor) return;
         editor.update(() => {
-          if (opts?.singleSkill) {
-            const [current, ...extra] = $nodesOfType(MentionNode).filter(node => isSkillResource(node.getAttachment()));
+          const previousSkills = opts?.singleSkill
+            ? $nodesOfType(MentionNode).filter(node => isSkillResource(node.getAttachment()))
+            : [];
+          if (previousSkills.length && !opts?.replaceTrigger) {
+            const [current, ...extra] = previousSkills;
             extra.forEach($removeSkillMention);
-            if (current && !opts.replaceTrigger) {
-              current.replace($createMentionNode(item));
-              return;
-            }
-            if (current) $removeSkillMention(current);
+            current!.replace($createMentionNode(item));
+            return;
           }
+          // Insert or replace the @trigger before removing older skill chips so removing a leading
+          // chip + separator space never shifts selection.anchor.offset into adjacent brief text.
+          const removePreviousSkills = () => {
+            previousSkills.forEach($removeSkillMention);
+          };
           let selection = $getSelection();
           if (!$isRangeSelection(selection)) {
             $getRoot().selectEnd();
@@ -457,6 +462,7 @@ export const ConversationPromptEditor = forwardRef<
                   } else {
                     mentionNode.selectNext();
                   }
+                  removePreviousSkills();
                   return;
                 }
 
@@ -477,6 +483,7 @@ export const ConversationPromptEditor = forwardRef<
                 } else {
                   mentionNode.selectNext();
                 }
+                removePreviousSkills();
                 return;
               }
             }
@@ -486,6 +493,7 @@ export const ConversationPromptEditor = forwardRef<
           const trailingSpace = $createTextNode(' ');
           selection.insertNodes([mentionNode, trailingSpace]);
           trailingSpace.selectEnd();
+          removePreviousSkills();
         }, opts?.handoffUpload ? { discrete: true, tag: HANDOFF_UPLOAD_TAG } : undefined);
       },
       removeMentionByKey(attachmentKey) {

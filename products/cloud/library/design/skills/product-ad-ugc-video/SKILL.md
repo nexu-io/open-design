@@ -76,16 +76,16 @@ Produce punchy `9:16` 15-second product/UGC performance ads combining real produ
 ## 1. Execution & Cost Boundary
 
 - **Boundary**: `full-pipeline-confirm`.
-- Phase A imports user product photos (`opendesign_asset_write` / workspace asset attachments) if provided, lays out the 4-beat 15s DAG via `opendesign_studio_action` (`studio="tv"`, `action="canvas_author"`, zero paid spend), preserves exact brand/SKU claims without inventing unverified specs, and prints an itemized budget (`~$0.15–$0.30 / 15s ad`).
+- Phase A imports user product photos (`opendesign_asset_write` / workspace asset attachments) if provided, lays out the 4-beat 15s DAG via `opendesign_studio_action` (`studio="tv"`, `action="canvas_author"`, zero paid spend), preserves exact brand/SKU claims without inventing unverified specs, and prints an itemized live quote from `dryRun: true` / current model rates for the chosen settings and clip durations.
 - **Confirmation Gate**: Pause after wiring nodes and wait for explicit approval before calling `opendesign_studio_action(studio="tv", action="stage_produce")` (quote with `dryRun: true` first), `opendesign_capability_run`, or Motion Studio composition assembly (`opendesign_project_write` + `opendesign_file_write` with `studio="motion"`) unless auto-run was requested.
 
 ## 2. 4-Beat 15-Second Conversion Structure
 
 | Beat | Duration | Visual & OpenTV Model | Audio & Copy Role |
 | --- | --- | --- | --- |
-| Beat 1 · Pain Hook | `3s` | Relatable frustration close-up (`google/nano-banana-3/text-to-image` -> `minimax/h3-developer/image-to-video`, `$0.015/s`) | Punchy question hook (`rhythm-hook-3s`) |
-| Beat 2 · Hero Product Reveal | `4s` | Imported product photo -> `google/nano-banana-3/edit` -> `minimax/h3-fast/reference-to-video` (`$0.044/s`) | Key differentiator + crisp SFX hit (`elevenlabs/sfx-v3/text-to-sound-effects`) |
-| Beat 3 · Presenter Lip-Sync | `5s` | Talking-head clip + TTS audio (`alibaba/qwen-audio-3.1-tts-flash/text-to-speech`, `$0.003/req`) -> `veed/lipsync` (`mode: 'lipsync'`, `$0.013`) | Authentic UGC testimonial line |
+| Beat 1 · Pain Hook | `3s` | Relatable frustration close-up (`google/nano-banana-3/text-to-image` -> `minimax/h3-developer/image-to-video`) | Punchy question hook (`rhythm-hook-3s`) |
+| Beat 2 · Hero Product Reveal | `4s` | Imported product photo -> `google/nano-banana-3/edit` -> `minimax/h3-fast/reference-to-video` | Key differentiator + crisp SFX hit (`elevenlabs/sfx-v3/text-to-sound-effects`) |
+| Beat 3 · Presenter Lip-Sync | `5s` | Talking-head clip + TTS audio (`alibaba/qwen-audio-3.1-tts-flash/text-to-speech`) -> `veed/lipsync` (`mode: 'lipsync'`) | Authentic UGC testimonial line |
 | Beat 4 · CTA End Card | `3s` | Clean studio composition (`openai/gpt-image-2.6-flare/text-to-image` -> `minimax/h3-max-turbo/image-to-video`) | Offer reminder + clean bottom safe zone for SRT & CTA |
 
 ## 3. Compliance & Stitch Checklist
@@ -114,8 +114,8 @@ Transform user-provided product photos (or a detailed SKU brief) into high-craft
    - **Macro Material Detail**: 100mm macro focus on brushed metal, condensation droplets, glass refraction, or fabric weave.
    - **Lifestyle Context Shot**: Product resting naturally on a sunlit marble counter or warm minimalist desk.
 3. **Upscale & Turntable Motion**:
-   - Chain `atlascloud/image-upscaler` ($0.01/img) before hero export or I2V.
-   - Use slow, stabilized camera moves (`slow 30-degree orbital pan`, `gentle linear dolly push`) with `minimax/h3-fast/reference-to-video` ($0.044/s) or `kwaivgi/kling-v3.0-pro/image-to-video` ($0.095/s) for flagship glass/liquid reflections.
+   - Chain `atlascloud/image-upscaler` before hero export or I2V.
+   - Use slow, stabilized camera moves (`slow 30-degree orbital pan`, `gentle linear dolly push`) with `minimax/h3-fast/reference-to-video` or `kwaivgi/kling-v3.0-pro/image-to-video` for flagship glass/liquid reflections (quote live rates for chosen settings before generating).
 
 ### 参考工艺来源：`higgsfield-product-reel.md`
 

@@ -358,6 +358,7 @@ test('flagship 19 creation skills load cleanly with valid frontmatter, licenses,
     assert.ok(detail.content.length >= 400, `flagship skill "${id}" SKILL.md is unexpectedly short (${detail.content.length})`);
     assert.doesNotMatch(detail.content, /\bopentv_[a-z0-9_]+\b/i, `flagship skill "${id}" must not call unregistered opentv_* tools`);
     assert.doesNotMatch(detail.content, /data\.stage3d[^\n]*opendesign_(?:file|project)_write/i, `flagship skill "${id}" must author TV stage3d via canvas_author`);
+    assert.doesNotMatch(detail.content, /\$\d+\.\d+/i, `flagship skill "${id}" must quote live rates instead of hardcoded dollar prices`);
     assert.doesNotMatch(detail.content, /feishu\.cn|LibTV|竞品调研附录/i, `flagship skill "${id}" must not retain internal competitor research notes`);
     assert.ok(existsSync(path.join(designLibraryRoot, 'skills', id, 'LICENSE')), `flagship skill "${id}" must bundle LICENSE`);
     assert.ok(zh.skills[id]?.trim().length >= 2, `flagship skill "${id}" must have a zh-CN title`);

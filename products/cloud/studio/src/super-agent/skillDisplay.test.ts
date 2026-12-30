@@ -74,6 +74,10 @@ describe('skillDisplay 2-level scene x studio taxonomy and dedup', () => {
     expect(ecomImages).toContain('higgsfield-product-photoshoot');
     expect(ecomImages).not.toContain('openmotion-sale-promo');
 
+    const ecomVideos = skillsForScene(samplePool, ecomIndex, 'video').map(item => item.id);
+    expect(ecomVideos).toContain('product-ad-ugc-video');
+    expect(ecomVideos).toContain('higgsfield-product-photoshoot');
+
     const ecomMotion = skillsForScene(samplePool, ecomIndex, 'code-motion').map(item => item.id);
     expect(ecomMotion).toEqual(['openmotion-sale-promo']);
 

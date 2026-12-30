@@ -43,7 +43,7 @@ Build readable, physically grounded combat, pursuit, and stunt sequences without
    - **Impact (1–3.5s)**: Clean vector strike, spark/debris reaction, crisp motion blur (`rhythm-action-impact`).
    - **Follow-Through (3.5–5s)**: Recoil, dust settling, eye-line lock for the next cut.
 3. **First-Last Frame Bridging**:
-   - For high-precision combat transitions, wire two `image` nodes (Start Pose + End Pose) into one `video` node with `mode: 'first-last-frame'` (`targetHandle: 'end_frame'` on the 2nd edge), using `alibaba/happywan/image-to-video` ($0.045/s) or `black-forest-labs/flux-3/first-last-frame-to-video` ($0.17/req).
+   - For high-precision combat transitions, wire two `image` nodes (Start Pose + End Pose) into one `video` node with `mode: 'first-last-frame'` (`targetHandle: 'end_frame'` on the 2nd edge), using `alibaba/happywan/image-to-video` or `black-forest-labs/flux-3/first-last-frame-to-video` (quote live rates via `dryRun: true` before rendering).
    - For continuous 8–10s combo sequences, chain `alibaba/happywan/video-extend` (`mode: 'extend'`).
 4. **Impact Foley Layer**:
    - Pair every strike shot with an `audio` node (`audioTrackKind: 'sfx'`, `elevenlabs/sfx-v3/text-to-sound-effects`) describing crisp metallic clangs, fabric whooshes, or footsteps.

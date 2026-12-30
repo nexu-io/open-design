@@ -55,8 +55,8 @@ Replace abstract emotion labels ("sad", "tense", "epic") with observable physica
 - **Motivated Lighting**: Name the light source, color temperature, and shadow falloff (e.g. cold cyan vending-machine bounce vs warm tungsten hallway spill).
 - **Model Pairing Hint**:
   - Photoreal/cinematic keyframe: `google/nano-banana-3/text-to-image` or `minimax/h3-image/text-to-image`.
-  - Smooth acting/motion (budget): `minimax/h3-developer/image-to-video` ($0.015/s) or `alibaba/happywan/image-to-video` ($0.045/s).
-  - Complex camera physics: `sand-ai/magi-2/image-to-video` ($0.080/s) or `kwaivgi/kling-v3.0-pro/image-to-video` ($0.095/s).
+  - Smooth acting/motion (budget tier): `minimax/h3-developer/image-to-video` or `alibaba/happywan/image-to-video`.
+  - Complex camera physics (high-craft tier): `sand-ai/magi-2/image-to-video` or `kwaivgi/kling-v3.0-pro/image-to-video`.
 
 ## 4. Deliverable Contract
 

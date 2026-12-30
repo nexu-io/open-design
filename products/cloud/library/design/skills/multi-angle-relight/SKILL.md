@@ -99,9 +99,10 @@ Turn a plain scene idea, emotional beat, or draft prompt into precise, model-exe
 
 ## 1. Execution & Cost Boundary
 
-- **Boundary**: `plan-only` (**zero generation spend**).
-- Never run `opendesign_studio_action(studio="tv", action="stage_produce")` (quote with `dryRun: true` first) or `opendesign_capability_run`.
-- Only read existing canvas context (`opendesign_project_read`, `opendesign_project_read` / `opendesign_asset_read`, `opendesign_discover` (target="models")) when the user references an active node or asks to inspect current prompts.
+- **Boundary (Lighting Consultation vs. Relight Generation)**:
+  - For lighting/camera consultation, prompt diagnosis, or shot planning, stay **plan-only** (zero generation spend).
+  - When the user explicitly asks to generate relit images or motion shots, inspect current model rates / run a `dryRun: true` quote for the chosen settings and quantity, present the live estimate, and wait for explicit approval before calling `opendesign_capability_run` or `opendesign_studio_action(studio="tv", action="stage_produce")`.
+- Only read existing canvas context (`opendesign_project_read`, `opendesign_asset_read`, `opendesign_discover` (target="models")) when the user references an active node or asks to inspect current prompts.
 
 ## 2. Mode Triage (Answer First)
 
@@ -121,8 +122,9 @@ Replace abstract emotion labels ("sad", "tense", "epic") with observable physica
 - **Motivated Lighting**: Name the light source, color temperature, and shadow falloff (e.g. cold cyan vending-machine bounce vs warm tungsten hallway spill).
 - **Model Pairing Hint**:
   - Photoreal/cinematic keyframe: `google/nano-banana-3/text-to-image` or `minimax/h3-image/text-to-image`.
-  - Smooth acting/motion (budget): `minimax/h3-developer/image-to-video` ($0.015/s) or `alibaba/happywan/image-to-video` ($0.045/s).
-  - Complex camera physics: `sand-ai/magi-2/image-to-video` ($0.080/s) or `kwaivgi/kling-v3.0-pro/image-to-video` ($0.095/s).
+  - Smooth acting/motion (budget tier): `minimax/h3-developer/image-to-video` or `alibaba/happywan/image-to-video`.
+  - Complex camera physics (high-craft tier): `sand-ai/magi-2/image-to-video` or `kwaivgi/kling-v3.0-pro/image-to-video`.
+  - Always quote live pricing for the chosen model, duration, and quantity before generating.
 
 ## 4. Deliverable Contract
 

@@ -251,6 +251,7 @@ export const skillStudios: ReadonlyArray<{ key: Exclude<SkillStudioKey, 'all'>; 
 type SkillClassification = {
   scenes: ReadonlyArray<Exclude<SkillSceneKey, 'suggested'>>;
   studio: Exclude<SkillStudioKey, 'all'>;
+  extraStudios?: ReadonlyArray<Exclude<SkillStudioKey, 'all'>>;
 };
 
 // Ranked 1:1 after Jimeng AI's proven benchmark order:
@@ -374,8 +375,8 @@ const explicitClassification = new Map<string, SkillClassification>([
   ['game-pv-assets-pack', { scenes: ['games'], studio: 'game' }],
   ['viral-3d-blindbox-portrait', { scenes: ['games', 'marketing'], studio: 'image' }],
   // Competitor & key Motion skills
-  ['higgsfield-product-photoshoot', { scenes: ['ecommerce'], studio: 'image' }],
-  ['higgsfield-marketplace-cards', { scenes: ['ecommerce'], studio: 'image' }],
+  ['higgsfield-product-photoshoot', { scenes: ['ecommerce'], studio: 'image', extraStudios: ['video'] }],
+  ['higgsfield-marketplace-cards', { scenes: ['ecommerce'], studio: 'image', extraStudios: ['video'] }],
   ['higgsfield-faceless-video', { scenes: ['content', 'marketing'], studio: 'code-motion' }],
   ['higgsfield-brandkit', { scenes: ['marketing'], studio: 'code-motion' }],
   ['higgsfield-youtube-thumbnail', { scenes: ['marketing', 'content'], studio: 'image' }],
@@ -581,6 +582,11 @@ function matchPrimaryScene(item: SuperAgentResourceAttachment, scene: number): b
   return classifySkill(item).scenes.includes(spec.key);
 }
 
+function itemStudios(item: SuperAgentResourceAttachment): ReadonlyArray<Exclude<SkillStudioKey, 'all'>> {
+  const classified = classifySkill(item);
+  return classified.extraStudios?.length ? [classified.studio, ...classified.extraStudios] : [classified.studio];
+}
+
 export function availableStudiosForScene(
   items: SuperAgentResourceAttachment[],
   scene: number,
@@ -588,7 +594,7 @@ export function availableStudiosForScene(
   const visible = visibleLibrarySkills(items);
   const sceneItems = visible.filter(item => matchPrimaryScene(item, scene));
   const effective = sceneItems.length || scene !== 0 ? sceneItems : visible;
-  const present = new Set(effective.map(item => classifySkill(item).studio));
+  const present = new Set(effective.flatMap(item => itemStudios(item)));
   return skillStudios.filter(studio => present.has(studio.key));
 }
 
@@ -601,5 +607,5 @@ export function skillsForScene(
   const byScene = visible.filter(item => matchPrimaryScene(item, scene));
   const effective = byScene.length || scene !== 0 ? byScene : visible;
   if (studio === 'all') return effective;
-  return effective.filter(item => classifySkill(item).studio === studio);
+  return effective.filter(item => itemStudios(item).includes(studio));
 }

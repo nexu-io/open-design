@@ -157,6 +157,7 @@ describe('CreationSkillLibrary & HomePromptOptions interactive flow', () => {
       ['商品棚拍大片', 'Product showcase reel'],
       ['无人出镜讲解', 'Faceless explainer'],
       ['无人出镜科普', 'Faceless explainer'],
+      ['One-take VFX', 'One-take VFX'],
     ] as const) {
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(searchInput, query);

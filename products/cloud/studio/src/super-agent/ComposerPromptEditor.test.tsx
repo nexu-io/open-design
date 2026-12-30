@@ -299,6 +299,64 @@ describe('ComposerPromptEditor', () => {
     expect(ref.current!.getSnapshot().mentions).toHaveLength(3);
   });
 
+  it('preserves punctuation, minus signs, and emoji when replacing an active skill via @ mid-brief', async () => {
+    const { ref } = renderEditor();
+    const initialSkill: SuperAgentResourceAttachment = {
+      id: 'viral-video-remix',
+      kind: 'design-skill',
+      title: 'Viral video remix',
+    };
+    const nextSkill: SuperAgentResourceAttachment = {
+      id: 'design-editorial',
+      kind: 'design-skill',
+      title: 'Editorial Layout Skill',
+    };
+
+    const cases = [
+      {
+        suffix: ' @Editorial-20 degrees! 🎉',
+        caretAt: '@Viral video remix @Editorial'.length,
+        expected: '@Editorial Layout Skill -20 degrees! 🎉',
+      },
+      {
+        suffix: ' Keep @Editorial-20 degrees! 🎉',
+        caretAt: '@Viral video remix Keep @Editorial'.length,
+        expected: 'Keep @Editorial Layout Skill -20 degrees! 🎉',
+      },
+      {
+        suffix: ' Keep @Editorial🎉!',
+        caretAt: '@Viral video remix Keep @Editorial'.length,
+        expected: 'Keep @Editorial Layout Skill 🎉!',
+      },
+    ];
+
+    for (const testCase of cases) {
+      await act(async () => {
+        ref.current!.setStructuredContent(
+          `@Viral video remix${testCase.suffix}`,
+          [
+            { type: 'mention', attachmentKey: 'design-skill:viral-video-remix:', label: 'Viral video remix', kind: 'design-skill' },
+            { type: 'text', text: testCase.suffix },
+          ],
+          [initialSkill],
+          {
+            selection: { start: testCase.caretAt, end: testCase.caretAt, backward: false },
+          },
+        );
+        await new Promise(r => setTimeout(r, 10));
+      });
+
+      await act(async () => {
+        ref.current!.insertMention(nextSkill, { replaceTrigger: true, singleSkill: true });
+      });
+
+      const snap = ref.current!.getSnapshot();
+      expect(snap.mentions).toEqual([expect.objectContaining({ id: 'design-editorial' })]);
+      expect(snap.text).toBe(testCase.expected);
+      expect(snap.text).not.toContain('Viral video remix');
+    }
+  });
+
   it('invokes onPasteFiles when files are pasted and restores serialized mention fragments on paste', async () => {
     const onPasteFiles = vi.fn();
     const onRestoreMentions = vi.fn();
