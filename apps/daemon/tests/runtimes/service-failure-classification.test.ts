@@ -21,15 +21,50 @@ describe('classifyAgentServiceFailure', () => {
     }
   });
 
-  it('classifies quota / rate-limit / balance failures', () => {
+  it('classifies transient rate-limit failures as RATE_LIMITED', () => {
     for (const text of [
       'Error: 429 Too Many Requests',
       'rate_limit_error: rate limit exceeded',
-      'You exceeded your current quota, please check your plan and billing details.',
-      'Your credit balance is too low to access the Anthropic API.',
-      'insufficient_quota',
+      '速率限制: 请控制请求频率',
     ]) {
       expect(classifyAgentServiceFailure(text)).toBe('RATE_LIMITED');
+    }
+  });
+
+  it('classifies hard quota exhaustion as QUOTA_EXCEEDED', () => {
+    for (const text of [
+      'You exceeded your current quota, please check your plan and billing details.',
+      'insufficient_quota',
+      'Your workspace is out of credits. Add credits to continue.',
+      'RESOURCE_EXHAUSTED (code 429): Individual quota reached.',
+    ]) {
+      expect(classifyAgentServiceFailure(text)).toBe('QUOTA_EXCEEDED');
+    }
+  });
+
+  it('classifies insufficient balance failures separately from rate limiting', () => {
+    expect(
+      classifyAgentServiceFailure('Your credit balance is too low to access the Anthropic API.'),
+    ).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(
+      classifyAgentServiceFailure('insufficient wallet balance'),
+    ).toBe('AMR_INSUFFICIENT_BALANCE');
+    expect(
+      classifyAgentServiceFailure('insufficient balance', { agentId: 'amr' }),
+    ).toBe('AMR_INSUFFICIENT_BALANCE');
+    expect(
+      classifyAgentServiceFailure('insufficient balance', { agentId: 'byok-opencode' }),
+    ).toBe('PROVIDER_PAYMENT_REQUIRED');
+  });
+
+  it('classifies prompt/request too large failures as AGENT_PROMPT_TOO_LARGE', () => {
+    for (const text of [
+      '[code=request_too_large] request body exceeds configured limit',
+      'Prompt is too long',
+      'HTTP 413 Payload Too Large',
+      'maximum context length exceeded',
+    ]) {
+      expect(classifyAgentServiceFailure(text)).toBe('AGENT_PROMPT_TOO_LARGE');
     }
   });
 

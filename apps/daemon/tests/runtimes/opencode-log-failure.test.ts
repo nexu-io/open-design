@@ -41,10 +41,10 @@ describe('extractOpenCodeServiceFailure', () => {
     expect(readOpenCodePaymentFailure(error(402))).toBe('Add credits to continue');
     expect(readOpenCodePaymentFailure(error(429))).toBeNull();
   });
-  it('classifies a 429 usage-limit line as RATE_LIMITED with the real message', () => {
+  it('classifies a 429 usage-limit line as QUOTA_EXCEEDED with the real message', () => {
     const failure = extractOpenCodeServiceFailure(USAGE_LIMIT_LINE);
     expect(failure).not.toBeNull();
-    expect(failure!.code).toBe('RATE_LIMITED');
+    expect(failure!.code).toBe('QUOTA_EXCEEDED');
     expect(failure!.retryable).toBe(false);
     expect(failure!.statusCode).toBe(429);
     expect(failure!.message).toContain('Monthly usage limit reached');
@@ -73,7 +73,7 @@ describe('extractOpenCodeServiceFailure', () => {
     const line =
       'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=opencode-go ' +
       'error={"error":{"name":"ProviderError","message":"You have exceeded your current quota."}}';
-    expect(extractOpenCodeServiceFailure(line)!.code).toBe('RATE_LIMITED');
+    expect(extractOpenCodeServiceFailure(line)!.code).toBe('QUOTA_EXCEEDED');
   });
 
   it('picks the most recent llm error when several are present', () => {
@@ -82,7 +82,7 @@ describe('extractOpenCodeServiceFailure', () => {
       'ERROR 2026-05-29T10:00:10 +5ms service=llm error={"error":{"statusCode":429,"message":"usage limit reached"}}',
     ].join('\n');
     const failure = extractOpenCodeServiceFailure(tail);
-    expect(failure!.code).toBe('RATE_LIMITED');
+    expect(failure!.code).toBe('QUOTA_EXCEEDED');
     expect(failure!.statusCode).toBe(429);
   });
 
@@ -156,7 +156,7 @@ describe('readOpenCodeServiceFailure (end to end from env)', () => {
     writeFileSync(path.join(logDir, '2026-05-29T100000.log'), USAGE_LIMIT_LINE);
 
     const failure = readOpenCodeServiceFailure({ HOME: home });
-    expect(failure!.code).toBe('RATE_LIMITED');
+    expect(failure!.code).toBe('QUOTA_EXCEEDED');
     expect(failure!.message).toContain('Monthly usage limit reached');
   });
 

@@ -51,52 +51,33 @@ interface Row {
 }
 
 const ROWS: Row[] = [
-  // ---- balance: the family the product ruling is about ----
-  // Provenance: `acp-service-failure.test.ts` row A6.
-  { id: 'BAL1 insufficient balance', text: 'json-rpc id 2: insufficient balance', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
-  // DeepSeek's API returns exactly this string (HTTP 402) when the account is empty.
-  { id: 'BAL2 deepseek Insufficient Balance', text: 'Insufficient Balance', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
-  // Provenance: `acp-service-failure.test.ts` row D7.
-  { id: 'BAL3 insufficient wallet balance', text: 'json-rpc id 4: opencode event stream: insufficient wallet balance', serviceCode: null, acpCode: 'AGENT_EXECUTION_FAILED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
-  // Anthropic's own out-of-credit message. The WORST row in this table: the
-  // literal `credit balance is too low` is spelled out inside
-  // `AGENT_RATE_FAILURE_RE`, so the code axis calls it a rate limit — and the
-  // balance matcher in `integrations/vela-errors.ts` misses it (it carries
-  // `balance too low`, not `balance is too low`), so the verdict axis calls it
-  // a rate limit too. Both axes agree, and both are wrong.
-  { id: 'BAL4 anthropic credit balance too low', text: 'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}}', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
-  { id: 'BAL5 insufficient_balance code', text: '{"error":{"code":"insufficient_balance","message":"account has no funds"}}', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
-  // vela returns the wallet failure in Chinese.
-  { id: 'BAL6 zh yuebuzu', text: 'json-rpc id 4: 余额不足,请充值后重试', serviceCode: null, acpCode: 'AGENT_EXECUTION_FAILED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
-  { id: 'BAL7 zh prepay fail', text: 'json-rpc id 4: 预扣费额度失败', serviceCode: null, acpCode: 'AGENT_EXECUTION_FAILED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
-  { id: 'BAL8 insufficient credits', text: 'insufficient credits for this request', serviceCode: null, acpCode: 'AGENT_EXECUTION_FAILED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
-  { id: 'BAL9 insufficient funds', text: 'insufficient funds in account', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
-  { id: 'BAL10 not enough balance', text: 'not enough balance to complete this request', serviceCode: null, acpCode: 'AGENT_EXECUTION_FAILED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
-  { id: 'BAL11 balance too low', text: 'account balance too low', serviceCode: null, acpCode: 'AGENT_EXECUTION_FAILED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
-  // 402 is the HTTP status the whole family travels under, and nothing in the
-  // daemon reads it. Recorded as a known gap, not as a target of this table.
-  { id: 'BAL12 402 payment required', text: 'HTTP 402 Payment Required', serviceCode: null, acpCode: 'AGENT_EXECUTION_FAILED', verdictByok: 'process_exit/fatal_rpc_error/r=false/none', verdictAmr: 'process_exit/fatal_rpc_error/r=false/none' },
-  // OpenAI's `insufficient_quota`. A spend problem worded as a quota problem —
-  // the reason the two families were merged into one regex in the first place.
-  { id: 'BAL13 openai insufficient_quota', text: 'You exceeded your current quota, please check your plan and billing details. (insufficient_quota)', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
-  // A spend cap the user set, not an empty wallet: `hard_quota` is right here.
-  { id: 'BAL14 billing hard limit', text: 'Billing hard limit has been reached', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
-  { id: 'BAL15 workspace out of credits', text: 'Your workspace is out of credits. Add credits to continue.', serviceCode: null, acpCode: 'AGENT_EXECUTION_FAILED', verdictByok: 'rate_limit/workspace_credits_exhausted/r=false/recharge', verdictAmr: 'rate_limit/workspace_credits_exhausted/r=false/recharge' },
-  { id: 'BAL16 zh edu buzu', text: 'json-rpc id 4: 用户额度不足', serviceCode: null, acpCode: 'AGENT_EXECUTION_FAILED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
+  // ---- balance: aligned after OPEND-9028 (no longer misclassified as RATE_LIMITED) ----
+  { id: 'BAL1 insufficient balance', text: 'json-rpc id 2: insufficient balance', serviceCode: 'AMR_INSUFFICIENT_BALANCE', acpCode: 'AMR_INSUFFICIENT_BALANCE', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
+  { id: 'BAL2 deepseek Insufficient Balance', text: 'Insufficient Balance', serviceCode: 'AMR_INSUFFICIENT_BALANCE', acpCode: 'AMR_INSUFFICIENT_BALANCE', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
+  { id: 'BAL3 insufficient wallet balance', text: 'json-rpc id 4: opencode event stream: insufficient wallet balance', serviceCode: 'AMR_INSUFFICIENT_BALANCE', acpCode: 'AMR_INSUFFICIENT_BALANCE', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
+  { id: 'BAL4 anthropic credit balance too low', text: 'API Error: 400 {"type":"error","error":{"type":"invalid_request_error","message":"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits."}}', serviceCode: 'PROVIDER_PAYMENT_REQUIRED', acpCode: 'PROVIDER_PAYMENT_REQUIRED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
+  { id: 'BAL5 insufficient_balance code', text: '{"error":{"code":"insufficient_balance","message":"account has no funds"}}', serviceCode: 'AMR_INSUFFICIENT_BALANCE', acpCode: 'AMR_INSUFFICIENT_BALANCE', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
+  { id: 'BAL6 zh yuebuzu', text: 'json-rpc id 4: 余额不足,请充值后重试', serviceCode: 'AMR_INSUFFICIENT_BALANCE', acpCode: 'AMR_INSUFFICIENT_BALANCE', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
+  { id: 'BAL7 zh prepay fail', text: 'json-rpc id 4: 预扣费额度失败', serviceCode: 'AMR_INSUFFICIENT_BALANCE', acpCode: 'AMR_INSUFFICIENT_BALANCE', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
+  { id: 'BAL8 insufficient credits', text: 'insufficient credits for this request', serviceCode: 'AMR_INSUFFICIENT_BALANCE', acpCode: 'AMR_INSUFFICIENT_BALANCE', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
+  { id: 'BAL9 insufficient funds', text: 'insufficient funds in account', serviceCode: 'AMR_INSUFFICIENT_BALANCE', acpCode: 'AMR_INSUFFICIENT_BALANCE', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
+  { id: 'BAL10 not enough balance', text: 'not enough balance to complete this request', serviceCode: 'AMR_INSUFFICIENT_BALANCE', acpCode: 'AMR_INSUFFICIENT_BALANCE', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
+  { id: 'BAL11 balance too low', text: 'account balance too low', serviceCode: 'AMR_INSUFFICIENT_BALANCE', acpCode: 'AMR_INSUFFICIENT_BALANCE', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
+  { id: 'BAL12 402 payment required', text: 'HTTP 402 Payment Required', serviceCode: 'PROVIDER_PAYMENT_REQUIRED', acpCode: 'PROVIDER_PAYMENT_REQUIRED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
+  { id: 'BAL13 openai insufficient_quota', text: 'You exceeded your current quota, please check your plan and billing details. (insufficient_quota)', serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
+  { id: 'BAL14 billing hard limit', text: 'Billing hard limit has been reached', serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
+  { id: 'BAL15 workspace out of credits', text: 'Your workspace is out of credits. Add credits to continue.', serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/workspace_credits_exhausted/r=false/recharge', verdictAmr: 'rate_limit/workspace_credits_exhausted/r=false/recharge' },
+  { id: 'BAL16 zh edu buzu', text: 'json-rpc id 4: 用户额度不足', serviceCode: 'AMR_INSUFFICIENT_BALANCE', acpCode: 'AMR_INSUFFICIENT_BALANCE', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
 
-  // ---- rate limit: the reverse cases. None of these may move. ----
-  // Provenance: `acp-service-failure.test.ts` row A5.
+  // ---- rate limit vs hard quota ----
   { id: 'RATE1 rate limit exceeded', text: 'json-rpc id 2: rate limit exceeded', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
   { id: 'RATE2 http 429', text: 'HTTP 429 Too Many Requests', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
   { id: 'RATE3 status code 429', text: 'status code 429', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
   { id: 'RATE4 too many requests', text: 'too many requests, please slow down', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
-  // Provenance: `acp-service-failure.test.ts` row D6.
-  { id: 'RATE5 session limit reached', text: 'json-rpc id 4: session limit reached for this workspace', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
-  { id: 'RATE6 claude usage limit', text: 'Claude usage limit reached. Your limit will reset at 5pm.', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
-  { id: 'RATE7 antigravity resource exhausted', text: 'RESOURCE_EXHAUSTED (code 429): Individual quota reached.', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
-  // The code axis is English-only; the verdict axis reads Chinese. A second,
-  // pre-existing disagreement in the same family — recorded, not fixed here.
-  { id: 'RATE8 zh sulv xianzhi', text: '速率限制:请控制请求频率', serviceCode: null, acpCode: 'AGENT_EXECUTION_FAILED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
+  { id: 'RATE5 session limit reached', text: 'json-rpc id 4: session limit reached for this workspace', serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
+  { id: 'RATE6 claude usage limit', text: 'Claude usage limit reached. Your limit will reset at 5pm.', serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
+  { id: 'RATE7 antigravity resource exhausted', text: 'RESOURCE_EXHAUSTED (code 429): Individual quota reached.', serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
+  { id: 'RATE8 zh sulv xianzhi', text: '速率限制:请控制请求频率', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
 
   // ---- neighbours that must not be disturbed ----
   { id: 'AUTH1 http 401', text: 'json-rpc id 1: HTTP 401 Unauthorized', serviceCode: 'AGENT_AUTH_REQUIRED', acpCode: 'AGENT_AUTH_REQUIRED', verdictByok: 'auth/auth_required/r=false/login', verdictAmr: 'auth/auth_required/r=false/login' },
@@ -108,22 +89,10 @@ const ROWS: Row[] = [
 ];
 
 /**
- * Rows whose two axes contradict each other today: the run classifier reads the
- * text as a spend problem and prescribes `recharge`, while the code the client
- * receives says the user was throttled. This is the set the product ruling
- * names, expressed as data.
- *
- * BAL4 is deliberately NOT here. Its axes agree — on the wrong answer — so it
- * is a different defect with a different fix, and enumerating it here would
- * make this list mean two things at once.
+ * OPEND-9028 resolved every contradiction where a recharge verdict traveled
+ * under `RATE_LIMITED`. This list must stay empty.
  */
-const AXES_CONTRADICT = [
-  'BAL1 insufficient balance',
-  'BAL2 deepseek Insufficient Balance',
-  'BAL5 insufficient_balance code',
-  'BAL9 insufficient funds',
-  'BAL13 openai insufficient_quota',
-];
+const AXES_CONTRADICT: string[] = [];
 
 /** The ACP bridge as one function, matching `acp-service-failure.test.ts`. */
 function bridgeCode(text: string): string {
@@ -178,7 +147,7 @@ describe('balance vs rate-limit landing table', () => {
     expect(verdict(row.text, row.acpCode, 'amr')).toBe(row.verdictAmr);
   });
 
-  it('names exactly the rows whose two axes contradict each other', () => {
+  it('has zero remaining contradictions where recharge verdicts travel as RATE_LIMITED', () => {
     const contradicting = ROWS.filter((row) => {
       const prescribesRecharge = row.verdictByok.endsWith('/recharge');
       return prescribesRecharge && row.acpCode === 'RATE_LIMITED';
@@ -186,30 +155,29 @@ describe('balance vs rate-limit landing table', () => {
     expect(contradicting).toEqual(AXES_CONTRADICT);
   });
 
-  it('keeps every genuine throttle on RATE_LIMITED', () => {
-    // The reverse guard. A fix for the balance family that drags a real 429 out
-    // of `RATE_LIMITED` with it fails here rather than in production.
-    const throttles = ROWS.filter((row) => row.id.startsWith('RATE') && row.serviceCode !== null);
+  it('keeps every genuine transient throttle on RATE_LIMITED and hard quotas on QUOTA_EXCEEDED', () => {
+    const throttles = ROWS.filter((row) => row.serviceCode === 'RATE_LIMITED');
     expect(throttles.map((row) => row.id)).toEqual([
       'RATE1 rate limit exceeded',
       'RATE2 http 429',
       'RATE3 status code 429',
       'RATE4 too many requests',
+      'RATE8 zh sulv xianzhi',
+    ]);
+    const hardQuotas = ROWS.filter((row) => row.serviceCode === 'QUOTA_EXCEEDED');
+    expect(hardQuotas.map((row) => row.id)).toEqual([
+      'BAL13 openai insufficient_quota',
+      'BAL14 billing hard limit',
+      'BAL15 workspace out of credits',
       'RATE5 session limit reached',
       'RATE6 claude usage limit',
       'RATE7 antigravity resource exhausted',
     ]);
-    for (const row of throttles) {
-      expect(classifyAgentServiceFailure(row.text)).toBe('RATE_LIMITED');
-    }
   });
 
-  it('records the one row where both axes agree on the wrong answer', () => {
-    // Anthropic's out-of-credit sentence. Called out separately because it is
-    // the only row a balance fix confined to the code axis would NOT repair:
-    // `integrations/vela-errors.ts` has to learn the phrasing too.
+  it('routes Anthropic credit balance too low to PROVIDER_PAYMENT_REQUIRED on both axes', () => {
     const row = ROWS.find((r) => r.id === 'BAL4 anthropic credit balance too low');
-    expect(row?.serviceCode).toBe('RATE_LIMITED');
-    expect(row?.verdictByok).toBe('rate_limit/rate_limit_429/r=false/none');
+    expect(row?.serviceCode).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(row?.verdictByok).toBe('insufficient_balance/amr_insufficient_balance/r=false/recharge');
   });
 });

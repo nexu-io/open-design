@@ -99,14 +99,25 @@ function detailsEvidence(details: unknown): string {
   }
 }
 
+const OVERRIDABLE_COARSE_ACP_CODES = new Set([
+  GENERIC_ACP_FAILURE_CODE,
+  'RATE_LIMITED',
+  'UPSTREAM_UNAVAILABLE',
+  'TRANSPORT',
+]);
+
 /**
  * Invariant: an ACP failure whose own error frame names a model-service cause
- * leaves the daemon carrying that cause's code, not the generic one.
+ * leaves the daemon carrying that cause's canonical code, not a generic or
+ * overly coarse one.
  *
  * @param payload - The ACP error payload, forwarded unchanged when no class applies.
  * @returns The payload to send — the same object reference when nothing changed.
  */
-export function withAcpServiceFailureCode(payload: unknown): unknown {
+export function withAcpServiceFailureCode(
+  payload: unknown,
+  options?: { agentId?: string | null },
+): unknown {
   if (!payload || typeof payload !== 'object') return payload;
   const frame = payload as AcpErrorFrame;
   const nested =
@@ -114,10 +125,11 @@ export function withAcpServiceFailureCode(payload: unknown): unknown {
       ? (frame.error as Record<string, unknown>)
       : null;
 
-  // A code someone already chose outranks a text match — including the
-  // handshake verdict stamped a moment ago.
+  // A specific code someone already chose outranks a text match — including the
+  // handshake verdict stamped a moment ago. Only generic or overly coarse codes
+  // may be refined to a more specific canonical class.
   const existingCode = readable(nested?.code);
-  if (existingCode && existingCode !== GENERIC_ACP_FAILURE_CODE) return payload;
+  if (existingCode && !OVERRIDABLE_COARSE_ACP_CODES.has(existingCode)) return payload;
 
   // Same precedence `extractErrorDetails` uses to fill `run.error`, so the text
   // classified here is the text the user would otherwise have been shown.
@@ -125,10 +137,31 @@ export function withAcpServiceFailureCode(payload: unknown): unknown {
   if (!message) return payload;
 
   const detailsText = detailsEvidence(nested?.details);
-  const code = classifyAgentServiceFailure(
+  const rawCode = classifyAgentServiceFailure(
     detailsText ? `${message}\n${detailsText}` : message,
+    { agentId: options?.agentId ?? null },
   );
-  if (!code) return payload;
+  if (!rawCode) return payload;
+
+  const code =
+    rawCode === 'AGENT_AUTH_REQUIRED' && options?.agentId === 'amr'
+      ? 'AMR_AUTH_REQUIRED'
+      : rawCode;
+
+  // Only replace a non-generic existing code when the inferred class is
+  // strictly more specific (e.g. RATE_LIMITED -> QUOTA_EXCEEDED / balance,
+  // UPSTREAM_UNAVAILABLE -> AGENT_PROMPT_TOO_LARGE, TRANSPORT -> auth).
+  if (existingCode && existingCode !== GENERIC_ACP_FAILURE_CODE) {
+    const allowedUpgrade =
+      (existingCode === 'RATE_LIMITED' &&
+        (code === 'AMR_INSUFFICIENT_BALANCE' ||
+          code === 'PROVIDER_PAYMENT_REQUIRED' ||
+          code === 'QUOTA_EXCEEDED')) ||
+      (existingCode === 'UPSTREAM_UNAVAILABLE' && code === 'AGENT_PROMPT_TOO_LARGE') ||
+      (existingCode === 'TRANSPORT' &&
+        (code === 'AMR_AUTH_REQUIRED' || code === 'AGENT_AUTH_REQUIRED'));
+    if (!allowedUpgrade) return payload;
+  }
 
   return {
     ...frame,

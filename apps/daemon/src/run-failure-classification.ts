@@ -1115,6 +1115,7 @@ function classifyRunFailureBase(
 
   if (
     errorCode === 'AMR_INSUFFICIENT_BALANCE' ||
+    errorCode === 'PROVIDER_PAYMENT_REQUIRED' ||
     amrFailure?.code === 'AMR_INSUFFICIENT_BALANCE'
   ) {
     return classification(
@@ -1123,7 +1124,8 @@ function classifyRunFailureBase(
       'session_init',
       false,
       'recharge',
-      errorCode === 'AMR_INSUFFICIENT_BALANCE'
+      errorCode === 'AMR_INSUFFICIENT_BALANCE' ||
+      errorCode === 'PROVIDER_PAYMENT_REQUIRED'
         ? { evidenceLevel: 'structured_code' }
         : {},
     );
@@ -1323,6 +1325,7 @@ function classifyRunFailureBase(
   const environmentDetail = clientEnvironmentFailureDetail(text);
   const hasStructuredServiceCode = [
     'RATE_LIMITED',
+    'QUOTA_EXCEEDED',
     'UPSTREAM_UNAVAILABLE',
     'AGENT_CONNECTION_DROPPED',
   ].includes(errorCode ?? '');
@@ -1456,7 +1459,14 @@ function classifyRunFailureBase(
     );
   }
 
-  if (errorCode === 'RATE_LIMITED' || serviceFailure === 'RATE_LIMITED' || isHardQuotaText(text) || isRateLimitText(text)) {
+  if (
+    errorCode === 'RATE_LIMITED' ||
+    errorCode === 'QUOTA_EXCEEDED' ||
+    serviceFailure === 'RATE_LIMITED' ||
+    serviceFailure === 'QUOTA_EXCEEDED' ||
+    isHardQuotaText(text) ||
+    isRateLimitText(text)
+  ) {
     // Checked BEFORE the hard-quota reading: vela phrases its rolling per-model
     // window as "…usage limit…", which `isHardQuotaText` matches, so without
     // this branch a self-resetting window is reported as an exhausted quota —
@@ -1470,9 +1480,12 @@ function classifyRunFailureBase(
         'retry',
       );
     }
-    const hardQuota = isHardQuotaText(text);
     const workspaceCredits = isWorkspaceCreditsText(text);
-    const retryable = hardQuota ? false : (retryableHint ?? true);
+    const hardQuota =
+      errorCode === 'QUOTA_EXCEEDED' ||
+      serviceFailure === 'QUOTA_EXCEEDED' ||
+      isHardQuotaText(text);
+    const retryable = hardQuota || workspaceCredits ? false : (retryableHint ?? true);
     return classification(
       'rate_limit',
       workspaceCredits
@@ -1483,7 +1496,10 @@ function classifyRunFailureBase(
       'session_init',
       retryable,
       retryable ? 'retry' : workspaceCredits ? 'recharge' : 'none',
-      { structuredProviderEvidence: errorCode === 'RATE_LIMITED' },
+      {
+        structuredProviderEvidence:
+          errorCode === 'RATE_LIMITED' || errorCode === 'QUOTA_EXCEEDED',
+      },
     );
   }
 
@@ -1824,4 +1840,102 @@ export function classifyRunFailure(
     ...runFailureEvidence(input, evidenceFailure, evidenceEvents),
     ...(terminalTrigger ? { terminal_trigger: terminalTrigger } : {}),
   };
+}
+
+function isGenericCoarseErrorCode(code: string): boolean {
+  return (
+    !code ||
+    code === 'AGENT_EXECUTION_FAILED' ||
+    code === 'AGENT_TERMINATED_UNKNOWN' ||
+    code.startsWith('AGENT_EXIT_') ||
+    code.startsWith('AGENT_SIGNAL_')
+  );
+}
+
+/**
+ * Single source of truth mapping a classified run failure to its canonical
+ * `error_code` for both real-time SSE error frames and terminal telemetry
+ * (`run_finished` live & restart reconciliation).
+ *
+ * Only replaces missing, generic (`AGENT_EXECUTION_FAILED` / `AGENT_EXIT_*` /
+ * `AGENT_SIGNAL_*` / `AGENT_TERMINATED_UNKNOWN`), or explicitly overly-coarse
+ * codes (`RATE_LIMITED`, `TRANSPORT`, `UPSTREAM_UNAVAILABLE`) when the
+ * classifier proved a more specific business cause.
+ */
+export function canonicalErrorCodeForFailure(
+  failure: Pick<RunFailureClassification, 'failure_category' | 'failure_detail'> | null | undefined,
+  options: {
+    currentErrorCode?: string | null;
+    agentId?: string | null;
+    isVelaKeyBalance?: boolean;
+  } = {},
+): string | undefined {
+  const rawCurrent = readString(options.currentErrorCode);
+  if (!failure) return rawCurrent;
+  const current = normalizeCode(rawCurrent);
+  const genericCoarse = isGenericCoarseErrorCode(current);
+  const agentId = typeof options.agentId === 'string' ? options.agentId.trim() : '';
+
+  if (failure.failure_category === 'insufficient_balance') {
+    if (current === 'AMR_INSUFFICIENT_BALANCE' || current === 'PROVIDER_PAYMENT_REQUIRED') {
+      return current;
+    }
+    if (genericCoarse || current === 'RATE_LIMITED') {
+      if (agentId === 'amr' || options.isVelaKeyBalance === true) {
+        return 'AMR_INSUFFICIENT_BALANCE';
+      }
+      if (agentId && agentId !== 'amr') {
+        return 'PROVIDER_PAYMENT_REQUIRED';
+      }
+      return 'AMR_INSUFFICIENT_BALANCE';
+    }
+    return rawCurrent;
+  }
+
+  if (failure.failure_category === 'rate_limit') {
+    const isHardQuota =
+      failure.failure_detail === 'hard_quota' ||
+      failure.failure_detail === 'workspace_credits_exhausted';
+    if (isHardQuota) {
+      if (genericCoarse || current === 'RATE_LIMITED' || current === 'QUOTA_EXCEEDED') {
+        return 'QUOTA_EXCEEDED';
+      }
+      return rawCurrent;
+    }
+    if (genericCoarse || current === 'RATE_LIMITED') {
+      return 'RATE_LIMITED';
+    }
+    return rawCurrent;
+  }
+
+  if (failure.failure_category === 'auth') {
+    // Suspended accounts cannot be fixed by signing in again.
+    if (failure.failure_detail === 'account_suspended') {
+      return rawCurrent;
+    }
+    if (
+      genericCoarse ||
+      current === 'TRANSPORT' ||
+      current === 'AGENT_AUTH_REQUIRED' ||
+      current === 'AMR_AUTH_REQUIRED'
+    ) {
+      if (agentId === 'amr') return 'AMR_AUTH_REQUIRED';
+      if (current === 'AMR_AUTH_REQUIRED') return 'AMR_AUTH_REQUIRED';
+      return 'AGENT_AUTH_REQUIRED';
+    }
+    return rawCurrent;
+  }
+
+  if (failure.failure_category === 'prompt_too_large') {
+    if (
+      genericCoarse ||
+      current === 'UPSTREAM_UNAVAILABLE' ||
+      current === 'AGENT_PROMPT_TOO_LARGE'
+    ) {
+      return 'AGENT_PROMPT_TOO_LARGE';
+    }
+    return rawCurrent;
+  }
+
+  return rawCurrent;
 }

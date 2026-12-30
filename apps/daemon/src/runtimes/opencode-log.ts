@@ -117,12 +117,18 @@ function codeFromStatus(statusCode: number): OpenCodeServiceFailure['code'] | nu
 
 function defaultMessageForCode(code: OpenCodeServiceFailure['code']): string {
   switch (code) {
+    case 'AMR_INSUFFICIENT_BALANCE':
+      return 'AMR Cloud reported insufficient balance. Top up your balance and retry.';
     case 'PROVIDER_PAYMENT_REQUIRED':
       return 'The model provider requires payment. Check your balance with the provider.';
+    case 'QUOTA_EXCEEDED':
+      return 'OpenCode hit a provider quota or billing limit.';
     case 'AGENT_AUTH_REQUIRED':
       return 'OpenCode could not authenticate with the model provider.';
     case 'RATE_LIMITED':
       return 'OpenCode hit a provider usage or rate limit.';
+    case 'AGENT_PROMPT_TOO_LARGE':
+      return 'The conversation context exceeded the model limit. Shorten the prompt or start a new conversation.';
     case 'UPSTREAM_UNAVAILABLE':
       return "OpenCode's model provider is temporarily unavailable.";
   }
@@ -157,6 +163,9 @@ export function extractOpenCodeServiceFailure(
 
   let code: OpenCodeServiceFailure['code'] | null =
     statusCode != null ? codeFromStatus(statusCode) : null;
+  if (code === 'RATE_LIMITED' && message && HARD_QUOTA_MESSAGE_RE.test(message)) {
+    code = 'QUOTA_EXCEEDED';
+  }
   if (!code && message) code = classifyAgentServiceFailure(message);
   if (!code) return null;
   const retryable = code === 'UPSTREAM_UNAVAILABLE' || (
