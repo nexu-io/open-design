@@ -194,9 +194,15 @@ it.each(['verification', 'billing', 'failed', 'cancelled'])(
     expect(host.querySelector('textarea')?.value).toBe(prompt);
     await act(async () => submit().click());
     const ids = generate.mock.calls.map(([request]) => request.requestId);
-    expect(ids).toEqual([ids[0], ids[1], ids[1], ids[3]]);
-    expect(new Set(ids).size).toBe(3);
-    expect(originalIds).toEqual(expect.arrayContaining(ids));
+    if (interruption === 'failed' || interruption === 'cancelled') {
+      // The gateway returns the ended job again for its old ID. Only that item gets a new one.
+      expect(new Set(ids).size).toBe(4);
+      expect(ids).toHaveLength(4);
+    } else {
+      expect(ids).toEqual([ids[0], ids[1], ids[1], ids[3]]);
+      expect(new Set(ids).size).toBe(3);
+      expect(originalIds).toEqual(expect.arrayContaining(ids));
+    }
     expect(host.querySelector('textarea')?.value).toBe('');
   },
 );

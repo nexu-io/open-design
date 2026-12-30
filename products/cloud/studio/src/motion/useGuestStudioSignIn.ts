@@ -268,8 +268,11 @@ export function useStudioGeneration(cloudWeb: boolean, modality: string) {
       const rejectedReasons = results.flatMap(item => item.status === 'rejected' ? [item.reason] : []);
       // Resumed requests run serially. Only the successful prefix is complete.
       const stoppedAt = resumed ? results.findIndex(batchFailed) : -1;
+      const unfinished = stoppedAt >= 0 ? ids.slice(stoppedAt) : [];
+      // The gateway replays an ended job for its original ID, so only a new ID can run it again.
+      if (results[stoppedAt]?.status === 'fulfilled') unfinished[0] = crypto.randomUUID();
       const pending = submission && stoppedAt >= 0
-        ? { ids: ids.slice(stoppedAt), snapshot, canDispatch: submission.canDispatch }
+        ? { ids: unfinished, snapshot, canDispatch: submission.canDispatch }
         : undefined;
       return { createdJobs, rejectedReasons, pending };
     },
