@@ -59,6 +59,13 @@ export function estimateTvQuoteCostUsd(baselineCost: string): number | null {
   return credits / TV_QUOTE_CREDITS_PER_USD;
 }
 
+export function resolveTvQuoteUsd(directUsd: number | undefined, rawCredits?: string): number | null {
+  if (typeof directUsd === 'number' && Number.isFinite(directUsd) && directUsd >= 0) {
+    return directUsd;
+  }
+  return rawCredits !== undefined ? estimateTvQuoteCostUsd(rawCredits) : null;
+}
+
 function parseBalanceUsd(balance: string | number | null | undefined): number | null {
   if (typeof balance === 'number') return Number.isFinite(balance) ? balance : null;
   if (typeof balance !== 'string' || balance.trim() === '') return null;
@@ -114,8 +121,8 @@ const STAGE_LABEL_KEYS: Record<string, string> = {
   retake: 'Retake',
 };
 
-export function formatTvQuoteUsd(raw: string): string {
-  const usd = estimateTvQuoteCostUsd(raw);
+export function formatTvQuoteUsd(raw: string, directUsd?: number): string {
+  const usd = resolveTvQuoteUsd(directUsd, raw);
   if (usd === null) return raw;
   return formatBalance(String(usd));
 }
@@ -206,7 +213,10 @@ function TvStageQuoteSession({
   const isTeamMemberBillingCard = billingNotice.isTeamNonOwner;
   const isSignedInWithBilling = account?.state === 'signed-in' && !account.billingUnavailable;
   const balanceUsd = isSignedInWithBilling ? parseBalanceUsd(account.balance) : null;
-  const estimatedCostUsd = useMemo(() => estimateTvQuoteCostUsd(activeCard.baselineCost), [activeCard.baselineCost]);
+  const estimatedCostUsd = useMemo(
+    () => resolveTvQuoteUsd(activeCard.baselineCostUsd, activeCard.baselineCost),
+    [activeCard.baselineCostUsd, activeCard.baselineCost],
+  );
   const isConfirmed = state === 'confirmed';
   const isCovered = state === 'covered';
   const isSettled = isConfirmed || isCovered;
@@ -476,10 +486,13 @@ function TvStageQuoteSession({
     return activeCard.pricedNodeIds;
   }, [activeCard.nodeId, activeCard.nodeIds, activeCard.pricedNodeIds]);
 
-  const amountLabel = formatTvQuoteUsd(activeCard.baselineCost);
-  const retakeCapNum = Number(activeCard.retakeCap);
-  const hasRetakeCap = Number.isFinite(retakeCapNum) && retakeCapNum > 0;
-  const retakeCapLabel = formatTvQuoteUsd(activeCard.retakeCap);
+  const amountLabel = formatTvQuoteUsd(activeCard.baselineCost, activeCard.baselineCostUsd);
+  const retakeCapUsd = resolveTvQuoteUsd(activeCard.retakeCapUsd, activeCard.retakeCap);
+  const hasRetakeCap = retakeCapUsd !== null && retakeCapUsd > 0;
+  const retakeCapLabel = formatTvQuoteUsd(activeCard.retakeCap, activeCard.retakeCapUsd);
+  const usageBilledTextNodeCount = activeCard.usageBilledTextNodeCount ?? 0;
+  const isTokenBilledOnly = usageBilledTextNodeCount > 0 && (estimatedCostUsd ?? 0) === 0;
+  const hasMixedTokenBilledText = usageBilledTextNodeCount > 0 && (estimatedCostUsd ?? 0) > 0;
   const stageKey = activeCard.stage ? STAGE_LABEL_KEYS[activeCard.stage.toLowerCase()] : undefined;
   const nodeCount = activeCard.pricedNodeIds.length || focusNodeIds.length;
   const isPartial = isPartialTvStageQuote(activeCard);
@@ -630,8 +643,13 @@ function TvStageQuoteSession({
       {isSettled ? t('Focus on canvas') : t('Open canvas')}
     </Button>
   );
-  const estimate = t('Estimate: {amount}', { amount: amountLabel });
+  const estimate = isTokenBilledOnly
+    ? t('Billed by actual token usage')
+    : t('Estimate: {amount}', { amount: amountLabel });
   const reserve = hasRetakeCap && t('Retakes may cost up to {amount} extra.', { amount: retakeCapLabel });
+  const tokenNote = hasMixedTokenBilledText && t('Includes {count} text node(s) billed separately by actual token usage.', {
+    count: usageBilledTextNodeCount,
+  });
   const scope = nodeCount > 0 ? t('Items: {count}', { count: nodeCount }) : null;
   const items = nodeNames.length > 0 && (
     <ul className="om-sa-tv-items">{nodeNames.map((name, i) => <li key={activeCard.pricedNodeIds[i]}>{name}</li>)}</ul>
@@ -654,6 +672,7 @@ function TvStageQuoteSession({
           </summary>
           {items}
           {reserve && <div className="om-sa-tv-note">{reserve}</div>}
+          {tokenNote && <div className="om-sa-tv-note">{tokenNote}</div>}
           {!isLatest && focusAction}
         </details>
         {isLatest && (
@@ -679,9 +698,13 @@ function TvStageQuoteSession({
 
   const needsRefresh = errorInfo?.kind === 'expired_or_conflict';
   const canReview = activeCard.canConfirmInChat && workspaceId;
-  const showPriceInAction = canReview && !needsRefresh && !checkingQuote && !locked;
-  const budget = activeCard.fullEstimate && t('Full canvas estimate: {amount}', {
-    amount: formatTvQuoteUsd(activeCard.fullEstimate),
+  const showPriceInAction = canReview && !needsRefresh && !checkingQuote && !locked && !isTokenBilledOnly;
+  const fullEstimateUsdValue = resolveTvQuoteUsd(activeCard.fullEstimateUsd, activeCard.fullEstimate);
+  const showFullEstimate =
+    (activeCard.fullEstimate || activeCard.fullEstimateUsd !== undefined)
+    && !(isTokenBilledOnly && (fullEstimateUsdValue ?? 0) === 0);
+  const budget = showFullEstimate && t('Full canvas estimate: {amount}', {
+    amount: formatTvQuoteUsd(activeCard.fullEstimate ?? '', activeCard.fullEstimateUsd),
   });
   return (
     <section className="om-sa-approval om-sa-tv-quote" aria-label={heading}
@@ -706,6 +729,7 @@ function TvStageQuoteSession({
         {!showPriceInAction && <strong>{estimate}</strong>}
         {budget && <span>{budget}</span>}
         {reserve && <span className="om-sa-tv-note">{reserve}</span>}
+        {tokenNote && <span className="om-sa-tv-note">{tokenNote}</span>}
         {moreExpected && <span className="om-sa-tv-note">{t('Other items require separate confirmation.')}</span>}
       </div>
       {(errorInfo || overlapWarning) && (
@@ -733,7 +757,11 @@ function TvStageQuoteSession({
         ) : (
           <Button variant="plain" type="button" className="om-sa-approval-btn" data-primary disabled={locked}
             onClick={() => { void handleConfirm(); }}>
-            {locked ? t('Confirming…') : t('Confirm & run · {amount}', { amount: amountLabel })}
+            {locked
+              ? t('Confirming…')
+              : isTokenBilledOnly
+                ? t('Confirm & run')
+                : t('Confirm & run · {amount}', { amount: amountLabel })}
           </Button>
         )}
         {onAdjustTvQuote && (

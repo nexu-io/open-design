@@ -208,7 +208,7 @@ import {
 } from '../auth/session.ts';
 import { htmlProbe } from '../auth/journey.ts';
 import { intersectScopesWithRole, timingSafeStringEqual } from '../auth/store.ts';
-import { PILOT_TURN_SCOPES, preventAuthStorage, resolveOptionalTrackingAuth } from '../auth/middleware.ts';
+import { PILOT_TURN_SCOPES, optionalBrowserAuth, preventAuthStorage, resolveOptionalTrackingAuth } from '../auth/middleware.ts';
 import { trackingTurnRuns, trackingWorks, workFeedback } from '../db/schema/tracking-v2.ts';
 import {
   exportContractEnumsDimension,
@@ -5546,52 +5546,17 @@ export function createApiApp(deps: CreateApiAppDeps): {
 
   const cloudBridgeEnabled = isCloudBridgeEnabled(config);
 
-  const optionalGameAuth = (authenticate: typeof authMiddleware) => async (c: Context<AuthEnv>, next: () => Promise<void>) => {
-    if (previewHostRequests.has(c.req.raw)) {
-      await next();
-      return;
-    }
-    if (config.AUTH_MODE === 'oidc') {
-      const hasAuthHeader = c.req.header('authorization') !== undefined;
-      const hasSessionCookie = Boolean(readBrowserSessionToken(parseCookies(c.req.header('cookie'))));
-      if (!hasAuthHeader && !hasSessionCookie) {
-        await next();
-        return;
-      }
-      if (hasAuthHeader) return authenticate(c, next);
-      // Degrade expired/revoked session cookies gracefully to guest on read-only public game routes
-      // and optional-auth play pings (`POST /:id/play`), while preserving 400/403/503 responses and CSRF rejections.
-      const isGuestFallbackRoute =
-        c.req.method === 'GET' ||
-        c.req.method === 'HEAD' ||
-        c.req.method === 'OPTIONS' ||
-        (c.req.method === 'POST' && /^\/(?:motion-api|cloud-api)\/games\/(?:[^/]+\/play|random-trial)$/.test(c.req.path));
-      let authPassed = false;
-      try {
-        const authRes = await authenticate(c, async () => {
-          authPassed = true;
-        });
-        if (!authPassed) {
-          const authResponse = authRes instanceof Response ? authRes : undefined;
-          const canDegradeStatus = authResponse?.status === 401 || authResponse?.status === 404;
-          if (authResponse && (!isGuestFallbackRoute || !canDegradeStatus)) {
-            return authResponse;
-          }
-          await next();
-          return;
-        }
-      } catch (err) {
-        const canDegradeErr = isCloudError(err) && (err.status === 401 || err.code === 'PROJECT_NOT_FOUND');
-        if (!isGuestFallbackRoute || !canDegradeErr) {
-          throw err;
-        }
-        await next();
-        return;
-      }
-      await next();
-      return;
-    }
-    return authenticate(c, next);
+  const optionalGameAuth = (authenticate: typeof authMiddleware) => {
+    const optionalAuth = optionalBrowserAuth(authenticate, c =>
+      c.req.method === 'GET' ||
+      c.req.method === 'HEAD' ||
+      c.req.method === 'OPTIONS' ||
+      (c.req.method === 'POST' && /^\/(?:motion-api|cloud-api)\/games\/(?:[^/]+\/play|random-trial)$/.test(c.req.path)),
+    );
+    return async (c: Context<AuthEnv>, next: () => Promise<void>) => {
+      if (previewHostRequests.has(c.req.raw)) return next();
+      return config.AUTH_MODE === 'oidc' ? optionalAuth(c, next) : authenticate(c, next);
+    };
   };
 
   const modelPreview = modelPreviewTickets({
@@ -5972,6 +5937,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       },
     });
   });
+  gallery.get('/cards', c => publicGames.cards(c));
   gallery.get('/:id/card', optionalGameAuth(authMiddleware), async c => {
     const auth = c.get('auth');
     if (auth && hasScope(auth, 'projects:read')) return toCloudBridge(c);
@@ -6422,9 +6388,21 @@ export function createApiApp(deps: CreateApiAppDeps): {
         injectRuntimeConfigIntoHtml(localizedHtml, browserObservabilityConfig),
         cloudTracking.browserConfig(),
       );
+      const opendesignCloudPreload = designStudioEnabled && externalOpenDesignConfigured(config);
+      const resolvedRoutePreloadKey = notFoundRoute
+        ? null
+        : routePreloadKeyForPath(pathname, requestUrl.searchParams, { opendesignCloud: opendesignCloudPreload });
+      // Only a direct, explicit project open needs the editor inventory and root source.
+      // The normal authenticated GETs consume these navigation-scoped browser preloads.
+      const projectId = editorProjectIdFromPath(pathname) ?? requestUrl.searchParams.get('project');
+      const sessionId = requestUrl.searchParams.get('session');
+      const needsPreviewPreconnect = previewHostIsolationEnabled && previewOriginUrl
+        && (resolvedRoutePreloadKey !== 'agent' || Boolean(projectId));
       const preconnectHints = [
-        '<link rel="preconnect" href="https://r.open-design.ai" crossorigin>',
-        ...(previewHostIsolationEnabled && previewOriginUrl
+        ...(renderedHtml.includes('rel="preconnect" href="https://r.open-design.ai"')
+          ? []
+          : ['<link rel="preconnect" href="https://r.open-design.ai" crossorigin>']),
+        ...(needsPreviewPreconnect
           ? [
               // Non-CORS preconnect warms the navigation socket pool used by game/motion iframes;
               // the crossorigin hint warms the anonymous CORS socket pool for module/asset fetches.
@@ -6448,18 +6426,13 @@ export function createApiApp(deps: CreateApiAppDeps): {
         ? oneTapGuestProbeMeta(config) : '';
       const popupOrigin = notFoundRoute || previewHostRequests.has(c.req.raw) ? null : hostedPopupOrigin(config, publicOrigin, requestUrl);
       const authMeta = `<meta name="openmotion-auth" content="${cloudAuthState}" data-one-tap="${oneTapEnabled ? '1' : '0'}" data-embedded-auth="${embeddedAuth ? '1' : '0'}"${guestProbe}${hostedPopupMeta(config, popupOrigin)}${mergedSiteAmrSignoutMeta(config, c.req.raw)}>`;
-      // Only a direct, explicit project open needs the editor inventory and root source.
-      // The normal authenticated GETs consume these navigation-scoped browser preloads.
-      const projectId = editorProjectIdFromPath(pathname) ?? requestUrl.searchParams.get('project');
-      const sessionId = requestUrl.searchParams.get('session');
       const projectHints = (cloudAuthState === 'session' || cloudAuthState === 'dev') && isEditorSpaPath(pathname, requestUrl.search) && isUuid(projectId)
         && (!sessionId || isUuid(sessionId)) && requestUrl.searchParams.get('templates') !== '1'
         ? `<link rel="preload" as="fetch" crossorigin data-editor-bootstrap href="/api/projects/${projectId}?view=editor" fetchpriority="high"><link rel="preload" as="fetch" crossorigin data-editor-bootstrap href="${projectSourceReadUrl(projectId, 'index.html')}">`
         : '';
-      const opendesignCloudPreload = designStudioEnabled && externalOpenDesignConfigured(config);
       const routePreloadManifest = notFoundRoute ? null : await loadRoutePreloadManifest(studioBuildDir);
       const routePreloadHints = renderRoutePreloadHints(
-        routePreloadManifest, notFoundRoute ? null : routePreloadKeyForPath(pathname, requestUrl.searchParams, { opendesignCloud: opendesignCloudPreload }),
+        routePreloadManifest, resolvedRoutePreloadKey,
         renderedHtml, { acceptLanguage: c.req.header('accept-language'), pathname: notFoundRoute ? undefined : pathname, query: notFoundRoute ? undefined : requestUrl.searchParams, opendesignCloud: opendesignCloudPreload },
       );
       const productScript = runtimeProductTag(runtimeProductId);

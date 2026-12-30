@@ -81,4 +81,35 @@ describe('Explore performance and media delivery budgets', () => {
     expect(source).toContain('requestIdleCallback');
     expect(source).toContain("document.readyState === 'complete'");
   });
+
+  it('keeps Skeleton shimmer GPU-composited and avoids layout-thrashing CLS patterns on /studio/agent (OPEND-10044)', () => {
+    const skeletonCss = readRepoFile('studio/src/components/ui/Skeleton.module.css');
+    expect(skeletonCss).not.toMatch(/background-position\s*:/);
+    expect(skeletonCss).toContain('translate3d');
+    expect(skeletonCss).toContain('contain: strict');
+
+    const galleryCss = readRepoFile('studio/src/super-agent/homeTemplateGallery.css');
+    expect(galleryCss).toContain('content-visibility: auto');
+
+    const bannerCss = readRepoFile('studio/src/motion/BlackFridayTopBanner.module.css');
+    expect(bannerCss).not.toMatch(/@keyframes\s+bfBannerColdReveal[\s\S]*max-height/);
+  });
+
+  it('keeps /studio/agent landing decoupled from ModeComposerControls, MentionMenu, MotionMediaPicker, and route-only Odi/Channel CSS (OPEND-10044)', () => {
+    const stream = readRepoFile('studio/src/super-agent/ConversationStream.tsx');
+    expect(stream).not.toMatch(/^import\s+[\s\S]*?from\s+['"]\.\/ModeComposerControls['"]/m);
+    expect(stream).not.toMatch(/^import\s+[\s\S]*?from\s+['"]\.\/ComposerMentionMenu['"]/m);
+    expect(stream).not.toMatch(/^import\s+[\s\S]*?from\s+['"]\.\/MotionMediaPicker['"]/m);
+    expect(stream).not.toMatch(/^import\s+[\s\S]*?from\s+['"]\.\/ExternalMcpHandoffPanel['"]/m);
+    expect(stream).not.toMatch(/^import\s+[\s\S]*?from\s+['"]\.\/HostAppHandoff['"]/m);
+    expect(stream).not.toMatch(/^import\s+[\s\S]*?from\s+['"]\.\/GameRemixChatNote['"]/m);
+    expect(stream).toContain('LazyModeComposerControls');
+    expect(stream).toContain('LazyComposerMentionMenu');
+    expect(stream).toContain('LazyMotionMediaPicker');
+
+    const studioCss = readRepoFile('studio/src/styles/studio.css');
+    expect(studioCss).not.toContain('personalAgent.css');
+    expect(studioCss).not.toContain('personalAgentAvatar.css');
+    expect(studioCss).not.toContain('channelSettings.css');
+  });
 });

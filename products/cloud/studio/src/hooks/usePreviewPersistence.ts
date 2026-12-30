@@ -15,9 +15,13 @@ import { markScenesStale } from "../player/sceneSwap";
 import { createDomEditSaveQueue, type DomEditSaveDrainResult } from "../utils/domEditSaveQueue";
 import {
   flushStudioPendingEdits,
+  forgetStudioEditFailure,
+  hasStudioEditFailed,
   hasStudioPendingEdits,
+  isStudioEditSaving,
   type StudioPendingEditsDrainResult,
 } from "../utils/studioPendingEdits";
+import { registerDraftSource } from "../utils/desktopDrafts";
 import { trackStudioEvent } from "../utils/studioTelemetry";
 import {
   applyUndoRestoreToPreview,
@@ -190,8 +194,20 @@ export function usePreviewPersistence({
     setDomEditSaveQueuePaused(null);
   }, []);
 
-  useMountEffect(() => () => {
-    domEditSaveQueueRef.current?.destroy();
+  useMountEffect(() => {
+    forgetStudioEditFailure();
+    const unregister = registerDraftSource({
+      status: () => {
+        if (isStudioEditSaving() || domEditSaveQueueRef.current?.isIdle() === false) return "saving";
+        // Some edits never enter the queue, so both keep their last failure.
+        return hasStudioEditFailed() || domEditSaveQueueRef.current?.hasFailed() ? "unsaved" : "saved";
+      },
+      flush: () => drainPendingDomEditSaves(),
+    });
+    return () => {
+      unregister();
+      domEditSaveQueueRef.current?.destroy();
+    };
   });
 
   // ── Apply manual edits (HTML-baked — install seek hooks) ──
