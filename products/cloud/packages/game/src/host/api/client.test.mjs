@@ -31,6 +31,8 @@ test('mounted clients route account operations to the host and isolate late tuni
     export { bindGameHost } from '../src/host/binding';
     export { gatewayRequest } from '../../../studio/src/motion/gatewayClient';
     export { assetRequest } from '../../../studio/src/motion/assetClient';
+    export { captureChatSubmission } from '../../../studio/src/motion/chatOwner';
+    export { drawPicture } from '../../../studio/src/motion/game/heroDrawing';
     export { motionApi } from '../../../studio/src/motion/useWorkspace';
     export { useAgentRuntimes, useCloudPickerReturns, notifyRuntimesChanged } from '../../../studio/src/motion/useAgentRuntimes';
     export { useMediaCatalog } from '../../../studio/src/motion/useMediaCatalog';
@@ -95,6 +97,25 @@ test('mounted clients route account operations to the host and isolate late tuni
     assert.equal(ui.takeRejectedDraft('/').text, 'Retry');
     assert.equal(ui.takeRejectedDraft('/'), undefined);
     assert.equal(host.api.request.mock.callCount(), 0);
+  });
+  await t.test('a drawing keeps the account of the click', async t => {
+    const { host, state, account } = await mount(t, signedIn());
+    ui.bindGameHost(host);
+    ui.installCache(account, host.signal);
+    const requests = [];
+    host.storage.generation = () => 0;
+    host.api = { request: async (_url, init) => {
+      requests.push(init);
+      return Response.json({ job: { id: 'job', state: 'failed' } });
+    } };
+    const submission = ui.captureChatSubmission();
+    state.change(signedIn('next'));
+    await assert.rejects(ui.drawPicture({ id: 'account:image', provider: 'account', modelId: 'image', mode: 'text-to-image' }, 'A robot', { submission }));
+    assert.equal(requests.length, 1);
+    const headers = new Headers(requests[0].headers);
+    assert.equal(headers.get('x-studio-draft-user-id'), 'user');
+    assert.equal(headers.get('x-studio-draft-workspace-id'), 'first');
+    assert.equal(JSON.parse(requests[0].body).arguments.action, 'generate');
   });
   for (const diskless of [true, false]) {
     await t.test(diskless ? 'cloud skips unknown account plan refresh' : 'local consumers share plan discovery', async t => {

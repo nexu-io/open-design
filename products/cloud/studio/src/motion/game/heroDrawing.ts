@@ -6,9 +6,8 @@ import { gameFetch } from '../../gameHostBoundary/api';
 import type { AssetReference } from '../../../../shared/asset-library';
 import { modelReferenceLimit, type GenerationJob, type Model, type ProviderState } from '../../../../shared/gateway';
 import type { HeroAiSubject, HeroAiView } from '../../../../shared/game-contract';
-import type { ChatSubmission } from '../../../../shared/chat-submission';
+import { generationSubmission, type ChatSubmission } from '../../../../shared/chat-submission';
 import { assetRequest } from '../assetClient';
-import { generationSubmission } from '../chatOwner';
 import { loadGateway } from '../gatewayClient';
 import { generationAccountPrompt } from '../imageMenuModels';
 
