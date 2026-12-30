@@ -17,6 +17,7 @@ import type { Logger } from '../infra/logger.ts';
 import {
   detectDramaScriptLanguage,
   dialogueFromBeatLines,
+  directorScene,
   estimateDramaSpeechSeconds,
   estimateNaturalShotDurationSec,
   loadDramaAdDirectorSkill,
@@ -131,6 +132,8 @@ export function normalizeParsedDramaPlan(
   input: {
     readonly title: string;
     readonly script?: string;
+    readonly visualRequirements?: string;
+    readonly visualReferenceCount?: number;
     readonly timingMode?: WorkflowAppDramaPlan['timingMode'];
     readonly targetDurationsSec?: readonly number[];
     readonly maxClipSec?: number;
@@ -257,6 +260,7 @@ export function normalizeParsedDramaPlan(
     title,
     visualStyle,
     continuityNote: continuityNote || visualStyle,
+    ...directorScene(parsed, input),
     ...(productProp ? { productProp } : {}),
     ...(turnaroundPrompt ? { turnaroundPrompt } : {}),
     ...(lockedKeywords.length > 0 ? { lockedKeywords } : {}),
@@ -289,7 +293,7 @@ function buildDramaPlannerPrompts(input: WorkflowAppLlmPlanInput) {
   ].join('\n\n');
   const langDirective =
     scriptLang === 'zh'
-      ? 'Script language is Chinese. Write ALL JSON text fields (title, visualStyle, continuityNote, turnaroundPrompt, characters, beats[].camera, beats[].action and beats[].visualPrompt) in natural cinematic Chinese, keeping every spoken line verbatim.'
+      ? 'Script language is Chinese. Write ALL JSON text fields (title, visualStyle, continuityNote, scenePrompt, turnaroundPrompt, characters, beats[].camera, beats[].action and beats[].visualPrompt) in natural cinematic Chinese, keeping every spoken line verbatim.'
       : scriptLang === 'en'
         ? 'Script language is English. Write ALL JSON text fields in natural cinematic English, keeping every spoken line verbatim.'
         : 'Write ALL JSON text fields in the exact same language as the original script, keeping every spoken line verbatim.';
@@ -335,6 +339,8 @@ function buildDramaPlannerPrompts(input: WorkflowAppLlmPlanInput) {
       {
         title: 'Short catchy title in the script language',
         visualStyle: 'Visual medium, art style and lighting from user artDirection, then the script',
+        scenePrompt: 'Self-contained view of the empty primary location. Describe only its physical setting, layout, orientation, style and lighting.',
+        sceneReferenceIndices: [],
         continuityNote:
           'Shared continuity bible reused verbatim on EVERY video shot (in the script language): map each character to Reference Image 1 (explicitly note multi-angle views are the same single character, not clones), leave static appearance and wardrobe to the approved sheet. Include only stable facts about axis and voice profiles. Describe the prevailing set and light only if there is no fixed location image. Keep product names, appearance, ownership and reveals out of this field. Describe them only in shots where they are visible. Use location sound without background music.',
         productProp: 'List ALL key physical items actually shown in any shot including the last shot, separated by semicolons. Give color and shape. For real goods include the package front and contents. For services never invent packaging. Use an empty string when none appear.',

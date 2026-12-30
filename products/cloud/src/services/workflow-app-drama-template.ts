@@ -8,7 +8,7 @@ import { incompatibleDramaClip } from '../../shared/drama-ad-video.ts';
 import type { Model } from '../../shared/gateway.ts';
 import { isDramaVoiceOnly } from '../../shared/drama-ad-timeline.ts';
 import type { WorkflowAppDramaAdConfig, WorkflowAppDramaPlan } from '../../shared/workflow-apps.ts';
-import { dialogueFromBeatLines, estimateDramaSpeechSeconds, loadDramaAdDirectorSkill } from './workflow-app-drama-director.ts';
+import { dialogueFromBeatLines, directorScene, estimateDramaSpeechSeconds, loadDramaAdDirectorSkill } from './workflow-app-drama-director.ts';
 import { buildSrtFromBeats, type WorkflowAppLlmPlanInput } from './workflow-app-runner-helpers.ts';
 
 const director = fileURLToPath(new URL('./commerce-dialogue/bridge.py', import.meta.url));
@@ -229,6 +229,7 @@ export async function commercePlanner(input: WorkflowAppLlmPlanInput) {
       return {
         ...toPlan({ ...schedule, timeline: resolved }, plan, source.aspectRatio, model, delivery,
           typeof answer.visualStyle === 'string' ? answer.visualStyle.trim().slice(0, 400) : ''),
+        ...directorScene(answer, input),
         ...(voiceReadings && { voiceReadings }),
       };
     },

@@ -274,6 +274,10 @@ export interface WorkflowAppDramaPlan {
   readonly title: string;
   readonly visualStyle: string;
   readonly continuityNote?: string;
+  /** Standalone empty set description. Keep cast and video continuity out of this image. */
+  readonly scenePrompt?: string;
+  /** One-based indices of explicitly designated environment-only visual references. */
+  readonly sceneReferenceIndices?: readonly number[];
   readonly productProp?: string;
   readonly turnaroundPrompt?: string;
   readonly sourceTimeline?: boolean;

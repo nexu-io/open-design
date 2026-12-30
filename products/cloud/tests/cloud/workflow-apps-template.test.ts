@@ -50,6 +50,30 @@ describe('Commerce director contract', () => {
     assert.match(plan.srt, /水滴落在桌上/);
   });
 
+  it('keeps the director location independent of cast and dialogue across the Python bridge', async () => {
+    const input = {
+      title: '测试', requestId: 'test', config, script, commerce: commerceSchedule(script, 6),
+      hasSceneReference: true, visualReferenceCount: 3,
+    };
+    const visualRequirements = '图1、图3只参考店铺环境。图2为店主肖像。';
+    const planner = (await commercePlanner({ ...input, visualRequirements }))!;
+    assert.match(planner.instructions, /scenePrompt.*空景/);
+    assert.match(planner.instructions, /sceneReferenceIndices.*混合用途/);
+    assert.equal(JSON.parse(planner.text).artDirection.requirements, visualRequirements);
+    const scenePrompt = '水彩店铺，右窗暖光，后墙为原木色搁架。';
+    const answer = { ...output, scenePrompt, sceneReferenceIndices: [3, 0, '2', 3, 1.5, 4, 1] };
+    const plan = await planner.complete(answer, planner.model);
+    assert.equal(plan.scenePrompt, scenePrompt);
+    assert.deepEqual(plan.sceneReferenceIndices, [1, 3]);
+    assert.equal(plan.continuityNote, output.continuity);
+    const legacy = await planner.complete(output, planner.model);
+    assert.equal(legacy.scenePrompt, undefined);
+    assert.deepEqual(legacy.beats, plan.beats);
+    assert.equal(legacy.srt, plan.srt);
+    const unlabeled = (await commercePlanner(input))!;
+    assert.deepEqual((await unlabeled.complete(answer, unlabeled.model)).sceneReferenceIndices, []);
+  });
+
   it('guides long reads and carries a voice across cuts without changing the template or replayed shots', async () => {
     const read = '不用砍价，只要每天访问活动页面，完成简单任务参与抽奖，抽到就能1元带回家，';
     const sentence = read.slice(0, -1) + '。';

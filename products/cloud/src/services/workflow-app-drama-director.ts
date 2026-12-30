@@ -22,6 +22,19 @@ import type { Model } from '../../shared/gateway.ts';
 import { generationOptions, usesInputImageRatio } from '../../shared/generation-options.ts';
 import { MAX_GENERATION_PROMPT_LENGTH } from '../../shared/asset-limits.ts';
 
+/** Both director routes receive text and a reference count. Never infer a photo's purpose from its position. */
+export function directorScene(
+  answer: Record<string, unknown>,
+  input: { visualRequirements?: string; visualReferenceCount?: number },
+): Pick<WorkflowAppDramaPlan, 'scenePrompt' | 'sceneReferenceIndices'> {
+  const scenePrompt = typeof answer.scenePrompt === 'string' ? answer.scenePrompt.trim().slice(0, 1200) : '';
+  if (!scenePrompt) return {};
+  const count = input.visualRequirements?.trim() ? input.visualReferenceCount ?? 0 : 0;
+  const selected = Array.isArray(answer.sceneReferenceIndices) ? answer.sceneReferenceIndices : [];
+  const indices = selected.filter((i): i is number => Number.isInteger(i) && i >= 1 && i <= count);
+  return { scenePrompt, sceneReferenceIndices: [...new Set(indices)].sort((a, b) => a - b) };
+}
+
 /** Use the same price, punctuation and turn costs for Pilot-authored freeform beats. */
 export function estimateDramaSpeechSeconds(lines: readonly string[]): number {
   return lines.reduce((sum, text, i) => sum + (i ? 0.1 : 0) +
