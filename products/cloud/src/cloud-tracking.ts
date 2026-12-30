@@ -13,7 +13,12 @@ import {
   type BrowserTrackingRuntimeConfig,
 } from '../shared/tracking-runtime-config.ts';
 import { stripServerOwnedClientFields, v2AttributionContext } from './tracking-client-fields.ts';
-import { recordMediaGenerationFinished, recordTurnFinishedMetric } from './observability/metrics.ts';
+import {
+  recordMediaGenerationFinished,
+  recordTrackingV2Dropped,
+  recordTrackingV2Event,
+  recordTurnFinishedMetric,
+} from './observability/metrics.ts';
 import { APP_COMMIT as BUILD_APP_COMMIT } from '../shared/build-info.ts';
 import { runtimeEnv } from '../shared/runtime-env.ts';
 import {
@@ -138,6 +143,8 @@ export interface CloudTrackingOptions {
 }
 
 export interface BrowserBatchContext {
+  /** Trusted request marker, never read from the browser payload. */
+  readonly isSynthetic?: boolean;
   /** AMR external account ID (`app_user_id`, or fallback auth userId). */
   readonly accountId?: string | null;
   /** AMR external workspace ID (`external_workspace_id`). NEVER local DB UUID. */
@@ -615,11 +622,16 @@ export function createCloudTracking(
     flushTimer.unref?.();
   }
 
+  function reportDrop(reason: string, detail: { eventName?: string; event?: string; [key: string]: unknown }) {
+    recordTrackingV2Dropped({ reason, eventName: detail.eventName ?? detail.event });
+    options.onDroppedEvent?.(reason, detail);
+  }
+
   function enqueueValidated(record: V2EventRecord): boolean {
     if (!isActive()) return false;
     const validation = validateV2Event(record as unknown as Record<string, unknown>);
     if (!validation.ok) {
-      options.onDroppedEvent?.('validation_failed', {
+      reportDrop('validation_failed', {
         event: record.event_name,
         errors: validation.errors,
       });
@@ -657,7 +669,7 @@ export function createCloudTracking(
           properties: tracertProps as Record<string, string | number | boolean | string[]>,
         });
       } catch {
-        // Never disrupt callers
+        recordTrackingV2Dropped({ reason: 'tracert_capture_error', eventName: record.event_name });
       }
     }
 
@@ -676,7 +688,7 @@ export function createCloudTracking(
     if (!isActive()) return false;
     const spec = V2_EVENT_SPECS[eventName];
     if (!spec || spec.owner === 'amr_server' || spec.emitter !== emitter) {
-      options.onDroppedEvent?.('invalid_emitter_or_owner', { eventName, emitter });
+      reportDrop('invalid_emitter_or_owner', { eventName, emitter });
       return false;
     }
 
@@ -689,7 +701,7 @@ export function createCloudTracking(
       : null;
     const distinctId = accountId ?? deviceId ?? anonymousKey;
     if (!distinctId) {
-      options.onDroppedEvent?.('missing_distinct_id', { eventName });
+      reportDrop('missing_distinct_id', { eventName });
       return false;
     }
 
@@ -750,16 +762,18 @@ export function createCloudTracking(
     }) as unknown as V2EventRecord;
 
     const accepted = enqueueValidated(record);
-    if (!accepted || record.is_internal || record.is_bot || actor.isSynthetic === true) {
-      return accepted;
-    }
+    if (accepted) mirrorAcceptedEvent(record, actor.isSynthetic);
+    return accepted;
+  }
+
+  function mirrorAcceptedEvent(record: V2EventRecord, isSynthetic?: boolean): void {
+    if (record.is_internal || record.is_bot || isSynthetic === true) return;
+    // Lost reconciliation events can be replayed after dedup cache eviction or a restart.
+    if ('outcome' in record && record.outcome === 'lost') return;
+
+    const { event_name: eventName, emitter, surface } = record;
+    recordTrackingV2Event({ eventName, emitter, surface });
     const rec = record as unknown as Record<string, unknown>;
-    // `lost` is emitted by read-only reconciliation rescans whose deterministic event_id dedup is
-    // in-memory only; never mirror those rescans into Prometheus counters (they would inflate
-    // `outcome="lost"` forever across pods/restarts/cache eviction).
-    if (rec.outcome === 'lost') {
-      return accepted;
-    }
     if (eventName === 'generation_finished') {
       recordMediaGenerationFinished({
         surface: typeof rec.surface === 'string' ? rec.surface : undefined,
@@ -778,13 +792,12 @@ export function createCloudTracking(
         durationMs: typeof rec.duration_ms === 'number' ? rec.duration_ms : undefined,
       });
     }
-    return accepted;
   }
 
   function allowsBrowserOrigin(origin: string | null): boolean {
     const hostCheck = hostGate.checkClientHost(trackingEnv, origin);
     if (!hostCheck.allowed) {
-      options.onDroppedEvent?.('prod_host_not_allowlisted', { host: hostCheck.hostname });
+      reportDrop('prod_host_not_allowlisted', { host: hostCheck.hostname });
     }
     return hostCheck.allowed;
   }
@@ -879,7 +892,7 @@ export function createCloudTracking(
               ? rawItem.event
               : '';
         if (!CLIENT_EVENT_SET.has(eventName)) {
-          options.onDroppedEvent?.('non_v2_client_event', { eventName });
+          reportDrop('non_v2_client_event', { eventName });
           continue;
         }
         const spec = V2_EVENT_SPECS[eventName as V2ClientEventName];
@@ -894,25 +907,25 @@ export function createCloudTracking(
           Object.keys(item).find((k) => CLIENT_SPOOFED_IDENTITY_KEYS.has(k)) ??
           (nestedProps ? Object.keys(nestedProps).find((k) => CLIENT_SPOOFED_IDENTITY_KEYS.has(k)) : undefined);
         if (spoofedIdentityKey) {
-          options.onDroppedEvent?.('client_spoofed_identity_key', { eventName, key: spoofedIdentityKey });
+          reportDrop('client_spoofed_identity_key', { eventName, key: spoofedIdentityKey });
           continue;
         }
         const forbiddenKey =
           Object.keys(item).find((k) => V2_FORBIDDEN_PROPERTY_KEYS.has(k)) ??
           (nestedProps ? Object.keys(nestedProps).find((k) => V2_FORBIDDEN_PROPERTY_KEYS.has(k)) : undefined);
         if (forbiddenKey) {
-          options.onDroppedEvent?.('forbidden_property_key', { eventName, key: forbiddenKey });
+          reportDrop('forbidden_property_key', { eventName, key: forbiddenKey });
           continue;
         }
         if (nestedProps) {
           const unknownNestedKey = Object.keys(nestedProps).find((k) => !(k in spec.fields));
           if (unknownNestedKey) {
-            options.onDroppedEvent?.('unknown_private_property_key', { eventName, key: unknownNestedKey });
+            reportDrop('unknown_private_property_key', { eventName, key: unknownNestedKey });
             continue;
           }
           const unknownEnvelopeKey = Object.keys(item).find((k) => !CLIENT_ALLOWED_ENVELOPE_KEYS.has(k));
           if (unknownEnvelopeKey) {
-            options.onDroppedEvent?.('unknown_envelope_property_key', { eventName, key: unknownEnvelopeKey });
+            reportDrop('unknown_envelope_property_key', { eventName, key: unknownEnvelopeKey });
             continue;
           }
         } else {
@@ -920,7 +933,7 @@ export function createCloudTracking(
             (k) => !CLIENT_ALLOWED_ENVELOPE_KEYS.has(k) && !(k in spec.fields),
           );
           if (unknownFlatKey) {
-            options.onDroppedEvent?.('unknown_property_key', { eventName, key: unknownFlatKey });
+            reportDrop('unknown_property_key', { eventName, key: unknownFlatKey });
             continue;
           }
         }
@@ -948,7 +961,7 @@ export function createCloudTracking(
           sanitizeV2Uuid(batchDeviceId);
         const visitId = sanitizeV2Uuid(typeof item.visit_id === 'string' ? item.visit_id : undefined);
         if (!deviceId || !visitId) {
-          options.onDroppedEvent?.('missing_client_device_or_visit_id', { eventName });
+          reportDrop('missing_client_device_or_visit_id', { eventName });
           continue;
         }
 
@@ -1039,6 +1052,7 @@ export function createCloudTracking(
         }
 
         if (enqueueValidated(record)) {
+          mirrorAcceptedEvent(record, context.isSynthetic);
           accepted += 1;
         }
       }
@@ -1240,7 +1254,7 @@ export function createCloudTracking(
             properties: tracertProps as Record<string, string | number | boolean | string[]>,
           });
         } catch {
-          // Never disrupt callers
+          recordTrackingV2Dropped({ reason: 'tracert_capture_error', eventName });
         }
       }
       return true;

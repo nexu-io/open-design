@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { Hono } from 'hono';
+import { TracertNode } from '@powerformer/lens/plugins/tracert/node';
 import {
   CLOUD_V2_CLIENT_EVENTS,
   clampClientOccurredAt,
@@ -1576,6 +1577,7 @@ describe('OpenDesign Tracking v2 — Milestones, P1 Cold Archive, Offline Labeli
       const remaining = await archive.readRecordsForDate('2026-12-07');
       assert.equal(remaining.length, 1);
 
+      resetMetricsForTests();
       const capture = createPosthogCapture();
       const tracking = createCloudTracking('2.2.0', baseTestEnv(), { posthogFetch: capture.fetchFn });
       const batchRes = await runOfflineTurnLabelingBatch({
@@ -1593,6 +1595,9 @@ describe('OpenDesign Tracking v2 — Milestones, P1 Cold Archive, Offline Labeli
       assert.equal(labeled.event, 'turn_labeled');
       assert.equal(labeled.timestamp, recentOccurredAt);
       assert.equal(labeled.properties.emitter, 'offline');
+      assert.ok((await metricsRegistry.metrics()).includes(
+        'opengame_tracking_v2_events_total{event_name="turn_labeled",emitter="offline",surface="cloud_web"} 1\n',
+      ));
       assert.equal(labeled.properties.account_id, null);
       assert.equal(labeled.properties.workspace_id, null);
       assert.equal(labeled.properties.workspace_type, 'personal');
@@ -8384,6 +8389,64 @@ describe('OpenDesign Tracking v2 — R6 Collector $insert_id, Clock-Skew Clamp &
     assert.equal(disabledTracking.browserConfig().clarityProjectId, undefined);
   });
 
+  it('mirrors only accepted external browser events and counts bounded drops without changing callbacks', async () => {
+    resetMetricsForTests();
+    const capture = createPosthogCapture();
+    const drops: string[] = [];
+    const tracking = createCloudTracking('1.0.0', baseTestEnv({ APP_TRACKING_INTERNAL_ACCOUNTS: 'acct_internal_only' }), {
+      posthogFetch: capture.fetchFn,
+      onDroppedEvent: reason => drops.push(reason),
+    });
+    const page = {
+      event_name: 'page_viewed', device_id: randomUUID(), visit_id: randomUUID(), properties: { page: 'home' },
+    };
+    const external = { ...page, event_id: randomUUID() };
+    assert.equal(tracking.acceptBrowserBatch([external, external]), 1);
+    assert.equal(tracking.acceptBrowserBatch([page], { accountId: 'acct_internal_only' }), 1);
+    assert.equal(tracking.acceptBrowserBatch([page], { userAgent: 'Googlebot/2.1' }), 1);
+    assert.equal(tracking.acceptBrowserBatch([page], { isSynthetic: true }), 1);
+    assert.equal(tracking.acceptBrowserBatch([
+      { event_name: 'untrusted-browser-event' },
+      { ...page, visit_id: undefined },
+      { ...page, properties: { page: 'unknown-page-value' } },
+      { ...page, account_id: 'spoofed' },
+    ]), 0);
+    assert.equal(tracking.trackWorkCreated({}, { work_id: 'work_no_id', create_mode: 'brief', caller: 'user' }), false);
+    await tracking.shutdown();
+    assert.equal(capture.events.length, 4);
+    assert.deepEqual(drops, [
+      'non_v2_client_event', 'missing_client_device_or_visit_id', 'validation_failed',
+      'client_spoofed_identity_key', 'missing_distinct_id',
+    ]);
+    const text = await metricsRegistry.metrics();
+    assert.ok(text.includes('opengame_tracking_v2_events_total{event_name="page_viewed",emitter="client",surface="cloud_web"} 1\n'));
+    for (const [reason, eventName] of [
+      ['other', 'other'], ['missing_client_device_or_visit_id', 'page_viewed'], ['validation_failed', 'page_viewed'],
+      ['other', 'page_viewed'], ['missing_distinct_id', 'work_created'],
+    ]) {
+      assert.ok(text.includes(`opengame_tracking_v2_dropped_total{reason="${reason}",event_name="${eventName}"} 1\n`));
+    }
+    assert.doesNotMatch(text, /untrusted-browser-event/);
+  });
+
+  it('counts blocked production batches and capture errors without losing accepted events', async t => {
+    resetMetricsForTests();
+    const capture = createPosthogCapture();
+    t.mock.method(TracertNode.prototype, 'capture', () => { throw new Error('capture failed'); });
+    const tracking = createCloudTracking('1.0.0', baseTestEnv({
+      APP_TRACKING_ENV: 'production', APP_PUBLIC_ORIGIN: 'https://open-design.ai', APP_TRACERT_SPM_A: '3',
+    }), { posthogFetch: capture.fetchFn, prodHostAllowlist: ['open-design.ai'] });
+    const page = { event_name: 'page_viewed', device_id: randomUUID(), visit_id: randomUUID(), properties: { page: 'home' } };
+    assert.equal(tracking.acceptBrowserBatch([page], { origin: 'https://blocked.example' }), 0);
+    assert.equal(tracking.acceptBrowserBatch([page], { origin: 'https://open-design.ai' }), 1);
+    await tracking.shutdown();
+    assert.equal(capture.events.length, 1);
+    const text = await metricsRegistry.metrics();
+    assert.ok(text.includes('opengame_tracking_v2_dropped_total{reason="prod_host_not_allowlisted",event_name="other"} 1\n'));
+    assert.ok(text.includes('opengame_tracking_v2_dropped_total{reason="tracert_capture_error",event_name="page_viewed"} 1\n'));
+    assert.ok(text.includes('opengame_tracking_v2_events_total{event_name="page_viewed",emitter="client",surface="cloud_web"} 1\n'));
+  });
+
   it('mirrors external non-bot generation_finished and turn_finished events to Prometheus counters', async () => {
     resetMetricsForTests();
     const capture = createPosthogCapture();
@@ -8494,6 +8557,8 @@ describe('OpenDesign Tracking v2 — R6 Collector $insert_id, Clock-Skew Clamp &
           Object.entries(labels).every(([k, val]) => v.labels[k] === val),
         )?.value;
 
+    assert.equal(findVal('opengame_tracking_v2_events_total', { event_name: 'generation_finished' }), 1);
+    assert.equal(findVal('opengame_tracking_v2_events_total', { event_name: 'turn_finished' }), 1);
     assert.equal(
       findVal('opengame_media_generation_finished_total', {
         surface: 'cloud_web',
@@ -8671,6 +8736,8 @@ describe('OpenDesign Tracking v2 — R6 Collector $insert_id, Clock-Skew Clamp &
         .find((f) => f.name === name)
         ?.values.find((v) => Object.entries(labels).every(([k, val]) => v.labels[k] === val))?.value;
 
+    assert.equal(findVal('opengame_tracking_v2_events_total', { event_name: 'generation_finished' }), 2);
+    assert.equal(findVal('opengame_tracking_v2_events_total', { event_name: 'turn_finished' }), 1);
     assert.equal(
       findVal('opengame_media_generation_finished_total', {
         surface: 'cloud_web',
