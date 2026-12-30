@@ -14,7 +14,8 @@ import { bundledCommunityItems } from '../motion/game/gameCommunityFeedData';
 import * as trackingV2 from '../motion/trackingV2';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
-import { ConversationStream } from './ConversationStream';
+import { preloadConversationPromptEditor } from './DeferredPromptEditor';
+import { preloadModeResourceShowcase, ConversationStream } from './ConversationStream';
 
 const uploadFile = vi.hoisted(() => vi.fn());
 vi.mock('./superAgentClient', async importOriginal => ({
@@ -30,6 +31,8 @@ let root: Root | null = null;
 const flush = async () => {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 };
+
+await Promise.all([preloadModeResourceShowcase(), preloadConversationPromptEditor()]);
 
 beforeEach(() => {
   uploadFile.mockReset();
@@ -51,6 +54,8 @@ afterEach(() => {
   root = null;
   container?.remove();
   container = null;
+  // Leaving a guest editor saves its text for the next visit.
+  sessionStorage.clear();
   setCachedCloudDisklessMode(null);
   setCloudFeatureOverridesForTest(null);
   vi.unstubAllGlobals();
@@ -253,7 +258,8 @@ it('uses the composer model picker on the Game Studio landing and keeps a way to
   expect(picker.getAttribute('aria-label')).toContain('GPT-5');
   const actions = container!.querySelectorAll('.om-sa-composer-send button');
   expect(actions[0]).toBe(picker);
-  expect(actions[1].classList.contains('om-sa-settings-trigger')).toBe(true);
+  expect(container!.querySelector('.om-sa-settings-trigger')).toBeNull();
+  expect(actions[1].classList.contains('om-sa-send-btn')).toBe(true);
   expect(container!.querySelector('.om-sa-composer-tools .om-sa-model-trigger')).toBeNull();
   expect(container!.querySelector('.om-sa-game-footer-controls')).toBeTruthy();
 

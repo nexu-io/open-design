@@ -100,6 +100,7 @@
         "element_viewed",
         "element_clicked",
         "signin_finished",
+        "auth_journey_stage_reached",
         "search_finished",
         "work_created",
         "work_usable_reached",
@@ -256,6 +257,80 @@
     }
   },
   "events": {
+    "auth_journey_stage_reached": {
+      "priority": "P0",
+      "emitter": "server",
+      "owner": "opendesign_server",
+      "requireTraceId": false,
+      "fields": {
+        "attempt_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "entry_id": {
+          "type": "string",
+          "required": false,
+          "nullable": false,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9._:@/-]+$"
+        },
+        "hook_id": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "free_limit_gate",
+            "insufficient_balance_gate",
+            "plan_tier_gate",
+            "onetap_prompt",
+            "share_remix",
+            "pricing_cta",
+            "header_signin",
+            "cli_login",
+            "workspace_upgrade",
+            "recharge_prompt",
+            "campaign_cta",
+            "onboarding_signin",
+            "settings_signin",
+            "model_switcher_gate",
+            "artifact_upgrade",
+            "other_hook"
+          ]
+        },
+        "journey_id": {
+          "type": "uuid",
+          "required": true,
+          "nullable": false
+        },
+        "stage": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "entry_start",
+            "oidc_begin",
+            "callback_received",
+            "code_exchanged",
+            "session_established",
+            "first_probe_succeeded"
+          ]
+        },
+        "transport": {
+          "type": "enum",
+          "required": true,
+          "nullable": false,
+          "enumValues": [
+            "oidc_redirect",
+            "oidc_popup",
+            "oidc_silent",
+            "onetap"
+          ]
+        }
+      }
+    },
     "checkout_finished": {
       "priority": "P1",
       "emitter": "server",
@@ -509,6 +584,7 @@
             "cta_primary",
             "cta_secondary",
             "sign_in",
+            "open_sign_in_modal",
             "sign_up",
             "upgrade",
             "recharge",
@@ -694,7 +770,11 @@
             "odi_approval_confirm",
             "odi_approval_reject",
             "odi_artifact_download",
-            "odi_open_channels"
+            "odi_open_channels",
+            "scene_select",
+            "scene_clear",
+            "send_button",
+            "send_enter"
           ],
           "maxLength": 128,
           "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
@@ -902,7 +982,46 @@
             "discord",
             "slack",
             "odi",
-            "channels"
+            "channels",
+            "source_all",
+            "source_template",
+            "source_blank",
+            "source_import",
+            "source_duplicate",
+            "updated_desc",
+            "created_desc",
+            "updated_asc",
+            "title_asc",
+            "title_desc",
+            "explain",
+            "launch",
+            "social",
+            "logo",
+            "type",
+            "prompt",
+            "prompt_edited",
+            "random_inspiration",
+            "random_inspiration_edited",
+            "starter_prompt",
+            "starter_prompt_edited",
+            "use_template",
+            "use_template_edited",
+            "paste",
+            "unknown",
+            "asset_image",
+            "asset_video",
+            "asset_audio",
+            "asset_3d",
+            "motion_export",
+            "game_zip",
+            "brand_kit_zip",
+            "workspace_file",
+            "kit_zip",
+            "zip",
+            "pdf",
+            "png",
+            "pptx",
+            "open_design"
           ],
           "maxLength": 128,
           "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
@@ -967,6 +1086,7 @@
             "research",
             "visualization",
             "workflows",
+            "short_drama",
             "model_hub",
             "plugins",
             "odi",
@@ -1115,6 +1235,7 @@
             "cta_primary",
             "cta_secondary",
             "sign_in",
+            "open_sign_in_modal",
             "sign_up",
             "upgrade",
             "recharge",
@@ -1300,7 +1421,11 @@
             "odi_approval_confirm",
             "odi_approval_reject",
             "odi_artifact_download",
-            "odi_open_channels"
+            "odi_open_channels",
+            "scene_select",
+            "scene_clear",
+            "send_button",
+            "send_enter"
           ],
           "maxLength": 128,
           "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$",
@@ -1397,6 +1522,7 @@
             "research",
             "visualization",
             "workflows",
+            "short_drama",
             "model_hub",
             "plugins",
             "odi",
@@ -1999,6 +2125,7 @@
             "research",
             "visualization",
             "workflows",
+            "short_drama",
             "model_hub",
             "plugins",
             "odi",

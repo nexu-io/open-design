@@ -100,3 +100,17 @@ it('delays manual startup recovery until a legacy handoff is abandoned', async (
     expect(reload).not.toHaveBeenCalled();
   });
 });
+
+it('reveals manual startup recovery if an automatic reload was cancelled', async () => {
+  vi.useFakeTimers();
+  try {
+    await startAndCheck(async reload => {
+      await vi.dynamicImportSettled();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(reload).toHaveBeenCalledOnce();
+      expect(document.querySelector('#root > .motion-loading[role="alert"] button')).toBeTruthy();
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+});

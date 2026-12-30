@@ -1,6 +1,6 @@
 import { siteOrigin } from './navigationUrls';
 import { appendStudioReturnPage } from './billingReturn';
-import { appendLandingAttribution } from '../../../tracking/browser-attribution';
+import { appendLandingAttribution, appendPricingAttribution } from '../../../tracking/browser-attribution';
 import { useCallback, useEffect, useState } from 'react';
 import { attributedEntryId, buildPlacementId, currentProductId, directAttributedBillingUrl, type MonetizationModality } from '../../../shared/product-identity';
 import { toPlacementContext } from '../../../shared/template-attribution';
@@ -299,6 +299,7 @@ export type CampaignPricingContext = {
   utmContent?: string;
   at?: Date;
   campaign?: boolean;
+  neutral?: boolean;
   campaignId?: string;
   persistAuthContext?: boolean;
   /**
@@ -387,7 +388,8 @@ function publicCampaignPricingUrl(
   const context: CampaignPricingContext | undefined = isDate ? contextOverride : (atOrContext ?? contextOverride);
   const at = isDate ? atOrContext : (context?.at ?? new Date());
   const campaignId = context?.campaignId ?? YEAR_END_CAMPAIGN;
-  const campaign = context?.campaignId ? true : (campaignOverride ?? context?.campaign ?? blackFridayActive(at.getTime()));
+  const explicitCampaign = context?.campaignId ? true : campaignOverride ?? context?.campaign;
+  const campaign = explicitCampaign ?? blackFridayActive(at.getTime());
   const { gameId, templateId, hubId, skillId } = resolveTemplateAttribution(context) ?? {};
   const effectiveHookId = context?.hookId ?? entrySourceHookId[source];
   const customPlacementId = context?.placementId?.trim();
@@ -415,7 +417,7 @@ function publicCampaignPricingUrl(
     ...(templateId ? { template_id: templateId } : {}),
     ...(hubId ? { hub_id: hubId } : {}),
   });
-  appendLandingAttribution(searchParams);
+  appendPricingAttribution(searchParams, context?.neutral);
   if (context?.utmContent?.trim() && !searchParams.has('utm_content')) {
     searchParams.set('utm_content', context.utmContent.trim());
   }
@@ -498,32 +500,10 @@ export function campaignPricingHref(
   source: CampaignEntrySource,
   entryId: string,
   useUpgradeHandoff: boolean,
-  signedInBinding?: PricingHandoffBinding & {
-    hookId?: EntitlementHookId;
-    persistAuthContext?: boolean;
-    studioId?: string;
-    placementId?: string;
-    recommendedPlan?: 'plus' | 'pro' | 'max' | 'ultra';
-    billingCycle?: 'monthly' | 'yearly';
-  },
+  signedInBinding?: PricingHandoffBinding & Pick<CampaignPricingContext,
+    'hookId' | 'persistAuthContext' | 'studioId' | 'campaign' | 'neutral' | 'placementId' | 'recommendedPlan' | 'billingCycle'>,
 ): string {
-  const directContext: CampaignPricingContext | undefined =
-    signedInBinding?.hookId
-    || signedInBinding?.persistAuthContext
-    || signedInBinding?.studioId
-    || signedInBinding?.placementId
-    || signedInBinding?.recommendedPlan
-    || signedInBinding?.billingCycle
-      ? {
-          ...(signedInBinding.hookId ? { hookId: signedInBinding.hookId } : {}),
-          ...(signedInBinding.persistAuthContext ? { persistAuthContext: true } : {}),
-          ...(signedInBinding.studioId ? { studioId: signedInBinding.studioId } : {}),
-          ...(signedInBinding.placementId ? { placementId: signedInBinding.placementId } : {}),
-          ...(signedInBinding.recommendedPlan ? { recommendedPlan: signedInBinding.recommendedPlan } : {}),
-          ...(signedInBinding.billingCycle ? { billingCycle: signedInBinding.billingCycle } : {}),
-        }
-      : undefined;
-  const direct = publicCampaignPricingUrl(locale, source, entryId, directContext);
+  const direct = publicCampaignPricingUrl(locale, source, entryId, signedInBinding);
   return useUpgradeHandoff ? pricingHandoffUrl(locale, direct, signedInBinding) : direct;
 }
 

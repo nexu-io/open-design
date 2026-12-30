@@ -60,6 +60,7 @@ import {
   type TvCanvasSummaryFields,
 } from '../../shared/tv-capabilities.ts';
 import { pendingTvAdaptation, TV_BACKGROUND_GUIDANCE } from '../../shared/tv-adaptation-handoff.ts';
+import { CONCURRENCY_GATE_CODE_LIST } from '../../shared/monetization-gate.ts';
 import { ToolInputError } from '../../shared/tool-input-error.ts';
 import {
   buildTvInteractiveEmbedPath,
@@ -2656,8 +2657,8 @@ const TV_BALANCE_ERROR_CODES = new Set([
   'SIGNUP_GRANT_EXHAUSTED', 'SIGNUP_GRANT_EXPIRED', 'SIGNUP_GRANT_INSUFFICIENT', 'SIGNUP_GRANT_UNAVAILABLE',
 ]);
 const TV_RATE_LIMIT_ERROR_CODES = new Set([
-  'MEDIA_RATE_LIMITED', 'RATE_LIMITED', 'RATE_LIMIT_EXCEEDED', 'TIER_LIMIT_EXCEEDED',
-  'CONCURRENCY_LIMIT', 'CONCURRENCY_LIMIT_EXCEEDED', 'VIDEO_CONCURRENCY_LIMIT_EXCEEDED',
+  'MEDIA_RATE_LIMITED', 'RATE_LIMITED', 'RATE_LIMIT_EXCEEDED',
+  ...CONCURRENCY_GATE_CODE_LIST.map(code => code.toUpperCase()),
   'PROVIDER_CONCURRENCY_EXCEEDED', 'TOO_MANY_REQUESTS',
 ]);
 const TV_SERVICE_UNAVAILABLE_CODES = new Set([

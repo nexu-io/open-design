@@ -224,8 +224,6 @@ const BUSY_UPSTREAM_CODES = new Set([
   'rate_limited',
   'rate_limit_exceeded',
   'too_many_requests',
-  'tier_limit_exceeded',
-  'video_concurrency_limit_exceeded',
   ...CONCURRENCY_GATE_ERROR_CODES,
 ]);
 const isOpenDesignConcurrencyProvider = (provider: string) => provider === 'opendesign' || provider === 'account';

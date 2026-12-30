@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { LEGACY_API_PREFIX } from '../../../shared/api-paths';
 import { act } from 'react';
 import type { GameCard } from '../../../shared/game-contract';
 import { createRoot, type Root } from 'react-dom/client';
@@ -13,6 +14,7 @@ import nanoCatalog from '../motion/model-hubs/nano-banana-3/catalog.json';
 import { mediaEditorDestination } from '../motion/studioDestinations';
 import type { SocialTemplateCard } from '../../../shared/social-templates';
 import { consumeSuperAgentHandoff } from '../motion/superAgentHandoff';
+import * as gameCards from '../motion/game/gameCards';
 import * as runtime from '../motion/game/gameCatalogRuntime';
 import { setCachedCloudDisklessMode, setCloudAuthHint, useCloudDisklessMode } from '../utils/cloudRuntime';
 import { bundledFeaturedById, clearFeaturedGameCacheForTest, featuredGameIds, HomeTemplateGallery, selectRecommendedGames } from './HomeTemplateGallery';
@@ -47,7 +49,7 @@ vi.mock('./composerCatalog', () => ({
   loadDesignTemplateSummaries: async () => ['mobile-app', 'prototype', 'web-clone', 'deck', 'document', 'webgl']
     .map(scenario => ({ id: scenario, title: scenario, scenario, tags: [], previewUrl: 'about:blank' })),
 }));
-vi.mock('./ModeResourceShowcase', () => ({
+vi.mock('./modeResourceCards', () => ({
   buildImageCardsByCategory: () => [{ ...media, subtitle: ['GPT Image 2.6', 'Image'], optionsPatch: { imageModelId: 'image-model' } }],
   buildCinemaCardsByCategory: () => [{
     ...media, subtitle: ['Seedance 2.5', '9:16'], optionsPatch: { videoModelId: 'video-model' },
@@ -241,7 +243,10 @@ test('Chinese featured image picks keep the original IDs and hand off the locali
     const poster = card.querySelector('img')!.getAttribute('src');
     const { id } = nanoCatalog.aestheticTemplates.find(item => item.imageUrl === poster)!;
     const prompt = prompts[id as keyof typeof prompts];
-    await act(async () => card.click());
+    await act(async () => {
+      card.click();
+      await vi.dynamicImportSettled();
+    });
     expect(onNavigate.mock.lastCall?.[1]).toMatchObject({
       prompt, guideExample: { prompt, poster }, source: { templateId: id, initialPrompt: prompt, promptEdited: false },
     });
@@ -566,8 +571,8 @@ test('selectRecommendedGames backfills 8 cloud games when bundled templates are 
     maxPlayers: 1,
     status: 'published' as const,
     source: 'template' as const,
-    playUrl: `/motion-api/games/${id}/play/index.html`,
-    cover: `/motion-api/games/${id}/play/cover.webp`,
+    playUrl: `${LEGACY_API_PREFIX}/games/${id}/play/index.html`,
+    cover: `${LEGACY_API_PREFIX}/games/${id}/play/cover.webp`,
     plays: 0,
     likes: 0,
     dislikes: 0,
@@ -630,7 +635,7 @@ test('hydrates missing featured games via cloudCard when cloud builds prune mani
   const bundledId = featuredGameIds[0];
   const originalBundled = new Map(bundledFeaturedById);
   const bundle = vi.spyOn(runtime, 'loadBundledGames');
-  const cloudCardSpy = vi.spyOn(runtime.gameApi, 'cloudCard').mockImplementation(async (id: string) => ({
+  const cloudCardSpy = vi.spyOn(gameCards, 'fetchCloudGameCard').mockImplementation(async (id: string) => ({
     ...race, id, cover: `https://r.open-design.ai/files/${id}.webp`,
   }));
   try {

@@ -1,3 +1,4 @@
+import { upgradeReadiness } from './upgradeReadiness';
 import { useCloudWebMode } from './entitlementModalBus';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Button } from 'open-design-ui/button';
@@ -5,6 +6,7 @@ import { isDesktopApp, openBillingAndRefreshOnFocus } from '../utils/platformHos
 import { useI18n } from '../i18n/I18n';
 import styles from './BlackFridayTopBanner.module.css';
 import { useAccountSummary } from './AccountSettings';
+import { getHostedSubscriptionAccount } from './accountOffer';
 import { resolveWorkspaceBillingNotice } from './monetization/monetizationGateBus';
 import { COUNTDOWN_CYCLE_SECONDS, blackFridayActive, campaignPricingUrl, newCampaignEntryId, pricingLinkTargetProps, productCampaignSource, readBlackFridayCountdown } from './campaignAttribution';
 import { useCheckoutReturnRefresh } from './entitlementAttribution';
@@ -50,8 +52,8 @@ export function resetBlackFridayImpression() { impressionReported = false; }
 export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onClose: () => void; onExpire?: () => void; trackingPage: CreativePage }) {
   const cloudWeb = useCloudWebMode();
   const { locale, t } = useI18n();
-  const { account, error: accountError } = useAccountSummary();
-  const accountPending = cloudWeb && account === null && !accountError;
+  const { account } = useAccountSummary();
+  const readiness = upgradeReadiness(account, cloudWeb && !isDesktopApp(), { annualOffer: true });
   const isUltra = account?.state === 'signed-in' && !account.billingUnavailable && isUltraPlanTier(account.plan);
   const isTeamNonOwner = account?.state === 'signed-in' && resolveWorkspaceBillingNotice(account).isTeamNonOwner;
   const [time, setTime] = useState(() => readBlackFridayCountdown());
@@ -64,7 +66,7 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   // fall back to native campaign rendering if Prism is unreachable (`error`).
   const cmsEmpty = cmsStatus === 'ready' && cmsNotices.length === 0;
   const cmsHidden = cmsPending || cmsEmpty;
-  const bannerHidden = isUltra || isTeamNonOwner || cmsHidden || accountPending;
+  const bannerHidden = isUltra || isTeamNonOwner || cmsHidden || readiness !== 'ready';
   const [slideIndex, setSlideIndex] = useState(0);
   const [rotationPaused, setRotationPaused] = useState(false);
   const activeCmsNotice = cmsNotices.length > 0 ? cmsNotices[slideIndex % cmsNotices.length] : null;
@@ -77,14 +79,14 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   }, [cmsEmpty, onExpire]);
 
   useEffect(() => {
-    if (cmsHidden || cmsNotices.length < 2 || rotationPaused) return;
+    if (bannerHidden || cmsNotices.length < 2 || rotationPaused) return;
     const timer = window.setInterval(() => {
       if (!document.hidden) {
         setSlideIndex((idx) => (idx + 1) % cmsNotices.length);
       }
     }, rotationMs);
     return () => window.clearInterval(timer);
-  }, [cmsHidden, cmsNotices.length, rotationMs, rotationPaused]);
+  }, [bannerHidden, cmsNotices.length, rotationMs, rotationPaused]);
 
   // Publish the banner's rendered height on its host container so first-screen layouts below it
   // can subtract it instead of overflowing the viewport. Removed again when the banner unmounts or CMS hides it.
@@ -111,7 +113,6 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   const routeCtxRef = useRef(routeCtx);
   routeCtxRef.current = routeCtx;
   const v2ImpressionReportedRef = useRef(false);
-  // Touchpoint 03: the exposure may fire before the account is read (plan `unknown`); clicks carry the plan.
   const yearEnd = yearEndFields('ye_03', { account, campaign: true });
   const markCheckoutReturn = useCheckoutReturnRefresh(trackingPage, 'bf_banner');
   useEffect(() => {
@@ -195,7 +196,13 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
 
   // Hosted web builds open Pricing through this deployment's upgrade handoff (bound to the account and workspace).
   const bannerHref = (id: string, persistAuthContext?: boolean) => {
-    const basePricing = campaignPricingUrl(locale, productCampaignSource('bf_banner'), id, { studioId: 'header', modality: 'all', account, ...(persistAuthContext ? { persistAuthContext } : {}) });
+    const liveAccount = account ?? getHostedSubscriptionAccount();
+    const basePricing = campaignPricingUrl(locale, productCampaignSource('bf_banner'), id, {
+      studioId: 'header',
+      modality: 'all',
+      account: liveAccount,
+      ...(persistAuthContext ? { persistAuthContext } : {}),
+    });
     if (!cmsCta?.href) return basePricing;
     return mergeAttributedPlacementHref(cmsCta.href, {
       defaultQuery: cmsCta.defaultQuery,
@@ -335,7 +342,7 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
               tracking={activeCmsNotice.tracking}
               fallbackAttributedUrl={pricingHref}
               countdownText={countdownText}
-              extraCss=":host{display:inline-flex;align-items:center;max-width:100%;}span,b,strong{word-break:keep-all;overflow-wrap:break-word;}"
+              extraCss=":host{display:inline-flex;align-items:center;max-width:100%;text-wrap:balance;}span,b,strong{word-break:keep-all;overflow-wrap:break-word;}"
               onLinkClick={trackShadowLinkClick}
             />
           ) : (

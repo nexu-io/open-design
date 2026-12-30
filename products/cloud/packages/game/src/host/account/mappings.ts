@@ -4,7 +4,7 @@ export default [
   { from: 'studio/src/gameHostBoundary/guestSend.ts', to: './draft.ts',
     exports: ['canAccessGuestDraft', 'useGuestSendPermission'] },
   { from: 'studio/src/gameHostBoundary/availability.ts', to: './runtime.ts',
-    exports: ['modelCatalogAvailable', 'useGameDraftGuard', 'useGameSessionRetry', 'useGameDraftReady', 'useGameBillingAvailable'] },
+    exports: ['modelCatalogAvailable', 'useGameDraftGuard', 'useUnsentContent', 'useGameSessionRetry', 'useGameDraftReady', 'useGameBillingAvailable'] },
   { from: 'studio/src/gameHostBoundary/account.ts', to: './boundary.ts',
     exports: ['subscribeAccountChanged', 'notifyAccountChanged', 'notifyUpgradePlansOpened', 'startPublishSignIn', 'startHostedAuthRenewal', 'usePublishSession', 'runUpgradeHandoff', 'useAccountLifetime', 'accountGatewayRequest', 'reportAuthFailure'] },
   { from: 'studio/src/motion/AccountSettings.tsx', to: './runtime.ts', exports: ['useAccountSummary', 'markHostedAccountSignedOut'] },

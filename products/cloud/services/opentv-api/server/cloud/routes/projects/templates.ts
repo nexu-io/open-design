@@ -8,6 +8,7 @@ import type { TvProjectAspectRatio } from '../../../../../../packages/opentv-con
 import { BUILTIN_WORKFLOW_TEMPLATES } from '../../../../../../packages/opentv-shared/builtin-workflow-templates.ts';
 import type { WorkspaceActor } from '../../../../../../packages/opentv-shared/cloud-contracts.ts';
 import { isTemplateMedia } from '../../../../../../packages/opentv-shared/media-refs.ts';
+import { voiceOptionId } from '../../../../../../packages/opentv-shared/speech-selection.ts';
 import {
   adaptCanvasNodesForCloud,
   adaptWorkflowTemplateForCloud,
@@ -604,7 +605,9 @@ export function createCloudTemplateCatalog(request = fetch, cloudMedia?: Pick<Me
     }
     const catalogSig = liveCatalog
       ? liveCatalog
-          .map(m => (m.voices?.length ? `${m.id}:${m.defaultVoice ?? ''}:${m.voices.join('|')}` : m.id))
+          .map(m => (m.voices?.length
+            ? `${m.id}:${m.defaultVoice ?? ''}:${m.voices.map(v => voiceOptionId(v) ?? '').filter(Boolean).join('|')}`
+            : m.id))
           .join(',')
       : '';
     const cacheKey = `${locale ?? ''}\0${catalogSig}`;

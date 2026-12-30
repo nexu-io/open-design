@@ -12,6 +12,7 @@ import {
   DEFAULT_MCP_TOPUP_AMOUNT_USD,
   externalBillingTools,
 } from '../../shared/external-media-mcp.ts';
+import { isModelRunnableOnProvider, type GatewayStatus, type Model } from '../../shared/gateway.ts';
 import { isFailedBalanceJob } from './media-balance-result.ts';
 import type { AuthKeyValueCache } from '../auth/store.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
@@ -19,6 +20,8 @@ import { hasScope, resolveAuthClientAppRaw, type AuthContext } from '../contract
 import { CloudError } from '../contracts/errors.ts';
 import type { AppConfig } from '../infra/config.ts';
 import {
+  MCP_BILLING_EXAMPLE,
+  mcpBillingExampleInstruction,
   MCP_BILLING_TOKEN_TTL_SECONDS,
   MCP_PLAN_OPTIONS,
   MCP_TOPUP_PACKS,
@@ -238,7 +241,7 @@ export class McpBillingHandler {
             recommended: !nextPlan && pack.amountUsd === DEFAULT_MCP_TOPUP_AMOUNT_USD,
           }))
         : [],
-      nextStep,
+      nextStep: `${nextStep} ${mcpBillingExampleInstruction(this.config.APP_PRODUCT, auth)}`,
     };
 
     const [title, balance, cost, plans, recharge, unavailable, unavailableNotice, teamNotice, lockedNotice] = {
@@ -272,6 +275,7 @@ export class McpBillingHandler {
       `**OpenDesign — ${title}**`,
       `- **${balance}**: ${balanceUsd !== null ? `$${balanceUsd.toFixed(2)}` : unavailable} (${responseObj.plan} · ${responseObj.mediaEntitlement})`,
       `- **${cost}** (${modality}): ~$${estimatedCostUsd.toFixed(2)}`,
+      `  _${MCP_BILLING_EXAMPLE[locale]}_`,
       ...(billingUnavailable
         ? [`- ${unavailableNotice}`]
         : billingManagementBlocked
@@ -293,11 +297,12 @@ export class McpBillingHandler {
     };
   }
 
-  async enrichInspectResult<T extends { providers: Array<Record<string, unknown> & { available?: unknown }> }>(
+  async enrichInspectResult<T extends GatewayStatus>(
     auth: AuthContext,
     args: Record<string, unknown>,
     billing: GatewayBillingSummary | null,
     statusResult: T,
+    models: readonly Model[],
     hostContext?: { readonly host_agent?: string | null },
   ): Promise<T & Record<string, unknown>> {
     if (
@@ -314,6 +319,11 @@ export class McpBillingHandler {
       billing.mediaEntitlement === 'not-included'
         ? 'tier_model_not_entitled'
         : 'insufficient_balance';
+    if (reason === 'tier_model_not_entitled' && args.modality && models.some(model =>
+      model.modality === args.modality && model.source === 'live' && isModelRunnableOnProvider(model, statusResult.providers)
+    )) {
+      return statusResult;
+    }
     const guidance = await buildMcpBillingGuidanceAsync({
       config: this.config,
       auth,

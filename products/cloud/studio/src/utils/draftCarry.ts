@@ -28,7 +28,7 @@ import { safeLocalStorage, safeSessionStorage } from './safeStorage';
  * sessionStorage (per tab, unreadable and unwritable by other origins). Without a fresh marker the fragment is cleared
  * and discarded (`unexpected`), so a crafted link cannot seed drafts. The marker is consumed on every carry.
  *
- * Carried drafts never act on their own: a pending draft's `autoResume` is removed, so the user resumes it manually.
+ * Carried drafts lose both autoResume and autoSend so that the user resumes them manually.
  *
  * Merge rules (a value already on this host is never replaced by an older carried one):
  * - sign-in pending draft and Game Studio guest draft: written when this host has none, or when the carried `savedAt`
@@ -139,6 +139,23 @@ function savedAt(record: JsonRecord | null): number | null {
   return record && typeof record.savedAt === 'number' && Number.isFinite(record.savedAt) ? record.savedAt : null;
 }
 
+/** A missing time on either side leaves this host's draft alone. */
+function isNewer(carried: JsonRecord, own: JsonRecord | null): boolean {
+  if (!own) return true;
+  const ownAt = savedAt(own);
+  const carriedAt = savedAt(carried);
+  return ownAt !== null && carriedAt !== null && carriedAt > ownAt;
+}
+
+// Matches the slots in guestDraftStore: the main composer keeps one draft per studio.
+const ownerOf = (draft: JsonRecord) => `${draft.composer ?? 'agent'}:${(draft.composer ?? 'agent') === 'agent' && draft.modeId || ''}`;
+
+function guestDrafts(record: JsonRecord | null): JsonRecord[] {
+  if (!record) return [];
+  const { parked, ...current } = record;
+  return [current, ...(Array.isArray(parked) ? parked.filter((item): item is JsonRecord => Boolean(item) && typeof item === 'object') : [])];
+}
+
 interface MergeContext {
   readonly base: PublicBase;
   readonly now: number;
@@ -158,14 +175,17 @@ function mergeValue(key: string, carried: string, context: MergeContext): string
       return null;
     }
     const current = parseRecord(existing);
-    if (current) {
-      const currentAt = savedAt(current);
-      const carriedAt = savedAt(draft);
-      if (currentAt === null || carriedAt === null || currentAt >= carriedAt) return null;
-    }
-    const { autoResume: _ignored, ...rest } = draft;
-    const rewritten = rest.returnTo === undefined ? rest : { ...rest, returnTo: mergedHostReturnTo(rest.returnTo, base) };
-    return JSON.stringify(rewritten);
+    const rewrite = ({ autoResume: _ignored, autoSend: _send, ...rest }: JsonRecord) =>
+      rest.returnTo === undefined ? rest : { ...rest, returnTo: mergedHostReturnTo(rest.returnTo, base) };
+    if (key === CARRY_PENDING_DRAFT_KEY) return isNewer(draft, current) ? JSON.stringify(rewrite(draft)) : null;
+    // Each editor keeps its newer draft, whichever host saved it.
+    const here = guestDrafts(current);
+    const newer = guestDrafts(draft).filter(item => isNewer(item, here.find(own => ownerOf(own) === ownerOf(item)) ?? null));
+    if (!newer.length) return null;
+    const kept = here.filter(own => !newer.some(item => ownerOf(item) === ownerOf(own)));
+    const added = newer.map(rewrite);
+    const [first, ...parked] = kept[0] && kept[0] === here[0] && !isNewer(newer[0]!, kept[0]) ? [...kept, ...added] : [...added, ...kept];
+    return JSON.stringify(parked.length ? { ...first, parked: parked.map(({ autoSend: _send, ...item }) => item) } : first);
   }
   if (key === CARRY_STUDIO_DRAFTS_KEY) {
     const drafts = parseRecord(carried);
@@ -238,7 +258,9 @@ export function applyDraftCarry(options: ApplyDraftCarryOptions = {}): DraftCarr
     const written: string[] = [];
     const skipped: string[] = [];
     const conversationKeys = Object.keys(payload.drafts).filter(key => key.startsWith(CARRY_CONVERSATION_DRAFT_PREFIX));
-    const scope = conversationScope(payload.drafts[CARRY_PRIVATE_SCOPE_KEY], areas.localStorage, conversationKeys.length > 0 || CARRY_STUDIO_DRAFTS_KEY in payload.drafts);
+    const sessionKeys = [CARRY_STUDIO_DRAFTS_KEY, CARRY_GUEST_SEND_DRAFT_KEY, CARRY_PENDING_DRAFT_KEY];
+    const scope = conversationScope(payload.drafts[CARRY_PRIVATE_SCOPE_KEY], areas.localStorage,
+      conversationKeys.length > 0 || sessionKeys.some(key => key in payload.drafts));
     if (scope.write) {
       try {
         areas.localStorage!.setItem(CARRY_PRIVATE_SCOPE_KEY, scope.write);
@@ -256,7 +278,7 @@ export function applyDraftCarry(options: ApplyDraftCarryOptions = {}): DraftCarr
       }
       const storage = areas[draftCarryArea(key) ?? 'localStorage'];
       try {
-        if (storage && key === CARRY_STUDIO_DRAFTS_KEY) {
+        if (storage && sessionKeys.includes(key)) {
           const owner = areas.localStorage?.getItem(CARRY_PRIVATE_SCOPE_KEY) ?? null;
           if (!scope.allowed && (owner || payload.drafts[CARRY_PRIVATE_SCOPE_KEY])) {
             skipped.push(key);

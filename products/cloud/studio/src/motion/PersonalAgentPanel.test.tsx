@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { safeLocalStorage } from '../utils/safeStorage';
 import { apiUrl } from '../../../shared/api-paths';
 import { DEFAULT_PERSONAL_AGENT_PERSONA } from '../../../shared/personal-agent';
 import { makeSnapshot } from './personalAgentFixtures';
@@ -60,17 +61,50 @@ afterEach(() => {
 });
 
 describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
-  it('shows the Odi avatar on the first reply of a group and dismisses a nested popup before the drawer', async () => {
+  it('shows one avatar on the latest reply across turns and grouped messages', async () => {
     const snapshot = makeSnapshot();
-    snapshot.messages.push({ ...snapshot.messages[0]!, id: 'followup', text: 'One more thing.' });
-    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(snapshot)));
+    const first = snapshot.messages[0]!;
+    snapshot.messages.push(
+      { ...first, id: 'question', role: 'user', text: 'What is next?' },
+      { ...first, id: 'answer', text: 'Review the draft.' },
+      { ...first, id: 'followup', text: 'One more thing.' },
+      { ...first, id: 'pending', role: 'user', text: 'A saved request' },
+    );
+    const turn = Promise.withResolvers<Response>();
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes(apiUrl('personal-agent/turns')) ? turn.promise : jsonResponse(snapshot),
+    ));
     await act(async () => {
       root.render(<I18nProvider initialLocale="zh-CN"><PersonalAgentPanel channels={[]} /></I18nProvider>);
     });
     await flushMicrotasks();
     const slots = container.querySelectorAll('.om-pa-msg-avatar-slot');
-    expect(Array.from(slots, slot => slot.childElementCount)).toEqual([1, 0]);
+    expect(Array.from(slots, slot => slot.childElementCount)).toEqual([0, 0, 1]);
+    expect(container.querySelector('[data-message-id="followup"] .om-pa-mini-icon')).not.toBeNull();
 
+    const editor = container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea')!;
+    await act(async () => setNativeValue(editor, 'Continue'));
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-pa-send-circle')!.click());
+    const icons = () => container.querySelectorAll('.om-pa-msg-avatar-slot .om-pa-mini-icon');
+    expect(icons()).toHaveLength(1);
+    expect(icons()[0]!.closest('.om-pa-typing-row')).not.toBeNull();
+
+    snapshot.messages.push(
+      { ...first, id: 'next-question', role: 'user', text: 'Continue' },
+      { ...first, id: 'next-answer', text: 'Here is the update.' },
+    );
+    await act(async () => turn.resolve(jsonResponse({ state: snapshot })));
+    await flushMicrotasks();
+    expect(icons()).toHaveLength(1);
+    expect(icons()[0]!.closest('[data-message-id]')?.getAttribute('data-message-id')).toBe('next-answer');
+  });
+
+  it('dismisses a nested popup before the drawer', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(makeSnapshot())));
+    await act(async () => {
+      root.render(<I18nProvider initialLocale="zh-CN"><PersonalAgentPanel channels={[]} /></I18nProvider>);
+    });
+    await flushMicrotasks();
     await act(async () => container.querySelector<HTMLButtonElement>('.om-pa-drawer-trigger-wrap button')!.click());
     await act(async () => container.querySelectorAll<HTMLButtonElement>('.om-pa-drawer-tab')[2]!.click());
     const filter = container.querySelector<HTMLElement>('.om-pa-archive-search-controls [role="combobox"]')!;
@@ -100,12 +134,12 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
   });
 
   it.each([
-    ['idle', 0, 'Ready'],
-    ['running', 0, 'Working…'],
-    ['waiting', 0, 'Waiting'],
-    ['waiting', 1, 'Waiting for approval'],
-    ['failed', 0, 'Failed'],
-  ] as const)('keeps the task title in the composer when Odi is %s with %i approvals', async (state, pending, status) => {
+    ['idle', 0, 'Ready', 'idle'],
+    ['running', 0, 'Working…', 'working'],
+    ['waiting', 0, 'Waiting', 'waiting'],
+    ['waiting', 1, 'Waiting for approval', 'waiting'],
+    ['failed', 0, 'Failed', 'concerned'],
+  ] as const)('keeps the task title in the composer when Odi is %s with %i approvals', async (state, pending, status, expression) => {
     const snapshot = makeSnapshot();
     const session = snapshot.sessions[0]!;
     session.state = state;
@@ -119,7 +153,104 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
     });
     await flushMicrotasks();
     expect(container.querySelector('.om-pa-identity-meta')?.textContent).toBe(status);
+    expect(container.querySelector('.om-pa-topbar .om-pa-expression')?.getAttribute('data-state')).toBe(expression);
     expect(container.querySelector('.om-pa-status-pill-title')?.textContent).toBe(session.title);
+  });
+
+  it('selects a material for the current avatar and latest reply without overriding live expressions', async () => {
+    const snapshot = makeSnapshot();
+    snapshot.sessions[0]!.state = 'idle';
+    snapshot.sessions[0]!.pendingApprovalCount = 0;
+    snapshot.workspaceSummary.pendingApprovals = 0;
+    snapshot.workspaceSummary.runningSessions = 0;
+    snapshot.activities = [];
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(snapshot)));
+    await act(async () => {
+      root.render(<I18nProvider initialLocale="en"><PersonalAgentPanel channels={[]} /></I18nProvider>);
+    });
+    await flushMicrotasks();
+    const avatar = container.querySelector<HTMLButtonElement>('.om-pa-topbar .om-pa-dot-orb')!;
+    const face = avatar.querySelector('svg')!;
+    const open = async () => {
+      await act(async () => avatar.click());
+      await flushMicrotasks();
+      const choices = Array.from(document.querySelectorAll<HTMLButtonElement>('.om-pa-material-choice'));
+      expect(choices).toHaveLength(7);
+      expect(document.querySelector('.om-pa-material-wheel')?.textContent).toBe('');
+      expect(choices.map(choice => choice.getAttribute('aria-label'))).toEqual([
+        'Gummy', 'Frosted glass', 'Knit', 'Silver foil', 'Green knit', 'Liquid silver', 'Plush',
+      ]);
+      expect(choices.map(choice => choice.querySelector('svg')?.dataset.material)).toEqual([
+        'gummy', 'frosted', 'knit', 'foil', 'original', 'liquid', 'fur',
+      ]);
+      return choices;
+    };
+    try {
+      const choices = await open();
+      expect(face.dataset.state).toBe('idle');
+      expect(choices[4].getAttribute('aria-pressed')).toBe('true');
+      await act(async () => choices[1].click());
+      expect(avatar.getAttribute('aria-expanded')).toBe('false');
+      expect(face.dataset.material).toBe('frosted');
+      expect(safeLocalStorage()?.getItem('motion.odi.material')).toBe('frosted');
+      expect(container.querySelector('.om-pa-mini-icon svg')?.getAttribute('data-material')).toBe('frosted');
+      const editor = container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea')!;
+      await act(async () => editor.focus());
+      expect(face.dataset.state).toBe('listening');
+      await act(async () => setNativeValue(editor, 'Hello'));
+      expect(face.dataset.state).toBe('typing');
+      expect(face.dataset.material).toBe('frosted');
+      expect(avatar.querySelector('svg')).toBe(face);
+      const again = await open();
+      expect(again[1].getAttribute('aria-pressed')).toBe('true');
+      await act(async () => again[1].click());
+      expect(face.dataset.material).toBe('frosted');
+      const green = (await open())[4];
+      await act(async () => green.click());
+      expect(face.dataset.material).toBe('original');
+      expect(container.querySelector('.om-pa-mini-icon svg')?.getAttribute('data-material')).toBe('original');
+      expect(safeLocalStorage()?.getItem('motion.odi.material')).toBeNull();
+    } finally {
+      safeLocalStorage()?.removeItem('motion.odi.material');
+    }
+  });
+
+  it.each([
+    ['completed', 'happy', 2000],
+    ['failed', 'concerned', 2133],
+  ] as const)('keeps a saved finish for the full %s reaction', async (status, mood, duration) => {
+    vi.useFakeTimers();
+    const snapshot = makeSnapshot();
+    snapshot.sessions[0]!.pendingApprovalCount = 0;
+    snapshot.workspaceSummary.pendingApprovals = 0;
+    snapshot.activities[0]!.status = 'in_progress';
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(snapshot)));
+    safeLocalStorage()?.setItem('motion.odi.material', 'fur');
+    try {
+      await act(async () => {
+        root.render(<I18nProvider initialLocale="en"><PersonalAgentPanel channels={[]} /></I18nProvider>);
+      });
+      await flushMicrotasks();
+      const face = container.querySelector<SVGSVGElement>('.om-pa-topbar .om-pa-expression')!;
+      expect(face.dataset.state).toBe('working');
+      expect(face.dataset.material).toBe('fur');
+
+      snapshot.activities[0]!.status = status;
+      snapshot.sessions[0]!.state = 'idle';
+      snapshot.workspaceSummary.runningSessions = 0;
+      // Let the regular active-task poll deliver the completion.
+      await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+      await flushMicrotasks();
+      expect(face.dataset.state).toBe(mood);
+      expect(face.querySelector('animate')?.getAttribute('dur')).toBe(duration + 'ms');
+      await act(async () => { await vi.advanceTimersByTimeAsync(duration - 1); });
+      expect(face.dataset.state).toBe(mood);
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(face.dataset.state).toBe('idle');
+      expect(face.dataset.material).toBe('fur');
+    } finally {
+      safeLocalStorage()?.removeItem('motion.odi.material');
+    }
   });
 
   it('keeps channel management in the header and only command and mention shortcuts in the composer', async () => {
@@ -277,12 +408,13 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
       settingsBtn!.click();
     });
     await flushMicrotasks();
-    const memoryTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.om-pa-drawer-tab'))[2];
-    expect(memoryTab).toBeDefined();
-    await act(async () => {
-      memoryTab!.click();
-    });
-    await flushMicrotasks();
+    async function openDrawerTab(index: number) {
+      const tab = container.querySelectorAll<HTMLButtonElement>('.om-pa-drawer-tab')[index];
+      expect(tab).toBeDefined();
+      await act(async () => tab!.click());
+      await flushMicrotasks();
+    }
+    await openDrawerTab(2);
 
     expect(container.querySelector('.om-pa-archive-redact-note')).not.toBeNull();
 
@@ -309,13 +441,7 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
     expect(memCall!.body).toMatchObject({ key: 'tone', content: 'Concise Chinese', locale: 'zh-CN' });
 
     // 4. Drawer -> Customize tab -> toggle Proactive updates -> PATCH profile forwards locale.
-    const drawerTabs = Array.from(container.querySelectorAll<HTMLButtonElement>('.om-pa-drawer-tab'));
-    const customizeTab = drawerTabs[4];
-    expect(customizeTab).toBeDefined();
-    await act(async () => {
-      customizeTab!.click();
-    });
-    await flushMicrotasks();
+    await openDrawerTab(4);
 
     const pauseSwitch = container.querySelector<HTMLButtonElement>('.om-pa-setting-card [role="switch"]');
     expect(pauseSwitch).not.toBeNull();
@@ -330,11 +456,7 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
     expect(profileCall!.body).not.toHaveProperty('paused');
 
     // 5. Drawer -> Activity tab -> approve session action -> POST sessions/:chatId/action forwards locale.
-    const activityTab = drawerTabs[0];
-    await act(async () => {
-      activityTab!.click();
-    });
-    await flushMicrotasks();
+    await openDrawerTab(0);
 
     const approveActionBtn = container.querySelector<HTMLButtonElement>(
       '.om-pa-activity-urgent button[data-tone="primary"]',
@@ -352,21 +474,20 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
     expect(sessionActionCall!.body).toMatchObject({ action: 'approve', locale: 'zh-CN' });
 
     // 6. Switch to Follow up (schedules) tab inside the Odi modal -> verify cloud Phase 2 read-only notice & POST schedules forwards locale.
-    const schedulesTab = Array.from(container.querySelectorAll<HTMLButtonElement>('.om-pa-drawer-tab'))[3];
-    expect(schedulesTab).toBeDefined();
-    await act(async () => {
-      schedulesTab!.click();
-    });
-    await flushMicrotasks();
+    await openDrawerTab(3);
 
     // Cloud Phase 2 read-only automation notice is rendered.
     expect(container.querySelector('.om-pa-cloud-notice')).not.toBeNull();
 
-    const newFollowupBtn = container.querySelector<HTMLButtonElement>('.om-pa-banner-cta');
-    expect(newFollowupBtn).not.toBeNull();
+    const followupHeader = container.querySelector('.om-pa-view-head');
+    expect(followupHeader?.querySelector('h2, p')).toBeNull();
+    expect(followupHeader?.querySelectorAll('[role="tablist"] [role="tab"]')).toHaveLength(4);
+    const newFollowupBtn = followupHeader?.querySelector<HTMLButtonElement>('.om-pa-banner-cta');
+    expect(newFollowupBtn?.getAttribute('aria-expanded')).toBe('false');
     await act(async () => {
       newFollowupBtn!.click();
     });
+    expect(newFollowupBtn?.getAttribute('aria-expanded')).toBe('true');
     const schedTitle = container.querySelector<HTMLInputElement>('.om-pa-sched-sheet input.om-pa-field-input');
     const schedPrompt = container.querySelector<HTMLTextAreaElement>('.om-pa-sched-sheet textarea.om-pa-sched-textarea');
     expect(schedTitle).not.toBeNull();
@@ -641,6 +762,70 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
     });
     await flushMicrotasks();
     expect(container.querySelector('.om-pa-persona-prose')?.textContent).toBe('Custom director persona in English.');
+  });
+
+  it('previews the first visit without losing history or hiding new replies', async () => {
+    const originalUrl = window.location.href;
+    const snapshot = makeSnapshot();
+    snapshot.sessions = [];
+    snapshot.activities = [];
+    snapshot.workspaceSummary.pendingApprovals = 0;
+    snapshot.workspaceSummary.runningSessions = 0;
+    const previous = snapshot.messages[0]!;
+    const connect = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes(apiUrl('personal-agent/turns'))) {
+        snapshot.messages.push({ ...previous, id: 'new-reply', text: 'New reply' });
+        return jsonResponse({ state: snapshot });
+      }
+      return jsonResponse(snapshot);
+    }));
+    const open = async (path: string) => {
+      window.history.replaceState(null, '', path);
+      await act(async () => {
+        root.render(<I18nProvider initialLocale="en"><PersonalAgentPanel key={path} onConnectPlatform={connect} /></I18nProvider>);
+      });
+      await flushMicrotasks();
+    };
+    try {
+      await open('/odi?preview=odi-first-visit');
+      expect(container.querySelector('.om-pa-empty')).not.toBeNull();
+      expect(container.querySelector('.om-pa-empty-desc')?.textContent).toContain('@Odi');
+      expect(container.querySelector('.om-pa-im-kicker')?.textContent).toBe('Connect a messaging app');
+      expect(container.querySelector('.om-pa-im-card p')).toBeNull();
+      const greeting = container.querySelector<HTMLButtonElement>('.om-pa-empty-identity button')!;
+      expect(greeting.getAttribute('aria-label')).toBe('Choose a material for Odi');
+      const wave = greeting.querySelector<SVGSVGElement>('.om-pa-greeting')!;
+      const track = wave.querySelector('animate')!;
+      expect(wave.querySelector('animate')?.getAttribute('dur')).toBe('2600ms');
+      expect(wave.querySelector('animate')?.getAttribute('repeatCount')).toBe('1');
+      const editor = container.querySelector<HTMLTextAreaElement>('.om-pa-composer textarea')!;
+      await act(async () => greeting.click());
+      expect(greeting.getAttribute('aria-expanded')).toBe('true');
+      const center = document.querySelector<HTMLButtonElement>('.om-pa-material-current')!;
+      await act(async () => center.click());
+      expect(greeting.getAttribute('aria-expanded')).toBe('false');
+      expect(greeting.querySelector('.om-pa-greeting')).toBe(wave);
+      expect(wave.querySelector('animate')).toBe(track);
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-pa-im-platform-btn')!.click());
+      expect(connect).toHaveBeenCalledOnce();
+      await act(async () => editor.focus());
+      expect(wave.dataset.state).toBe('listening');
+      await act(async () => setNativeValue(editor, 'Hello'));
+      expect(wave.dataset.state).toBe('typing');
+      await act(async () => { editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+      await flushMicrotasks();
+      expect(container.querySelector('[data-message-id="new-reply"]')).not.toBeNull();
+      expect(container.querySelector('.om-pa-greeting')).toBeNull();
+      expect(container.querySelector('.om-pa-topbar .om-pa-sprig')).not.toBeNull();
+      expect(container.querySelector(`[data-message-id="${previous.id}"]`)).toBeNull();
+
+      await open('/odi');
+      expect(container.querySelector(`[data-message-id="${previous.id}"]`)).not.toBeNull();
+      expect(container.querySelector('[data-message-id="new-reply"]')).not.toBeNull();
+    } finally {
+      window.history.replaceState(null, '', originalUrl);
+    }
   });
 
   it('shows error toast for upstream service 401 on turn send without flipping to authRequired', async () => {

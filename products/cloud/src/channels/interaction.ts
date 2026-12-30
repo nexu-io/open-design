@@ -163,6 +163,8 @@ export type ChannelInteractionOptions = {
   fetchImpl: typeof fetch;
   dryRun: boolean;
   onOutboundRecorded?: (message: OutboundChannelMessage, status: 'accepted' | 'sent' | 'failed', error?: string) => Promise<void>;
+  /** Optional transform applied to outbound progress, handoff, and terminal messages (e.g. merged-site URL rewriting). */
+  transformOutbound?: (message: OutboundChannelMessage) => OutboundChannelMessage;
   ackDelayMs?: number;
   throttleMs?: number;
   typingIntervalMs?: number;
@@ -280,7 +282,10 @@ export function createChannelInteraction(opts: ChannelInteractionOptions) {
     return parts.join('\n\n');
   };
 
-  const buildProgressMessage = (): OutboundChannelMessage => ({
+  const applyTransform = (message: OutboundChannelMessage): OutboundChannelMessage =>
+    opts.transformOutbound ? opts.transformOutbound(message) : message;
+
+  const buildProgressMessage = (): OutboundChannelMessage => applyTransform({
     chatId: event.chatId,
     threadId: event.threadId,
     replyToMessageId: event.messageId,
@@ -557,11 +562,12 @@ export function createChannelInteraction(opts: ChannelInteractionOptions) {
         await flushPatch();
         return;
       }
+      const outgoing = applyTransform(initialOutbound);
       try {
-        const sendRes = await adapter.sendMessage(channel, initialOutbound, fetchImpl);
-        await onOutboundRecorded?.(initialOutbound, sendRes?.deliveryStage === 'provider_accepted' ? 'accepted' : 'sent');
+        const sendRes = await adapter.sendMessage(channel, outgoing, fetchImpl);
+        await onOutboundRecorded?.(outgoing, sendRes?.deliveryStage === 'provider_accepted' ? 'accepted' : 'sent');
       } catch (err) {
-        await onOutboundRecorded?.(initialOutbound, 'failed', err instanceof Error ? err.message : 'Failed to deliver reply');
+        await onOutboundRecorded?.(outgoing, 'failed', err instanceof Error ? err.message : 'Failed to deliver reply');
       }
     },
 
@@ -580,7 +586,7 @@ export function createChannelInteraction(opts: ChannelInteractionOptions) {
       const tone = finalOutbound.cardTone && finalOutbound.cardTone !== 'working' && finalOutbound.cardTone !== 'info'
         ? finalOutbound.cardTone
         : (finishOpts?.tone ?? 'done');
-      const payload: OutboundChannelMessage = {
+      const payload: OutboundChannelMessage = applyTransform({
         ...finalOutbound,
         ...(tone === 'approval' && !finalOutbound.title
           ? { title: formatChannelTemplate(copy.approvalTitle, { assistantName }) }
@@ -592,7 +598,7 @@ export function createChannelInteraction(opts: ChannelInteractionOptions) {
           ? { footer: copy.approvalFooter }
           : {}),
         cardTone: finalOutbound.cardTone ?? tone,
-      };
+      });
 
       try {
         let recordedStatus: 'accepted' | 'sent' = 'sent';
