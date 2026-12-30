@@ -4,6 +4,14 @@ import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 export type SkillSceneKey = 'suggested' | 'ecommerce' | 'marketing' | 'content' | 'product' | 'games';
 export type SkillStudioKey = 'all' | 'image' | 'video' | 'code-motion' | 'design' | 'short-drama' | 'game';
 
+export const homeSkillRecommendations = [
+  ['viral-video-remix', 'Viral video remix', 'Hot'],
+  ['first-last-frame-vfx-transition', 'One-take VFX', 'New'],
+  ['ecommerce-listing-kit', 'E-commerce listing', 'Hot'],
+  ['product-ad-ugc-video', 'Product ad video'],
+  ['remove-ai-slop-realism', 'Remove AI look'],
+] as const;
+
 const shortNames = new Map([
   // Flagship 19 new skills
   ['viral-video-remix', '爆款视频复刻'],

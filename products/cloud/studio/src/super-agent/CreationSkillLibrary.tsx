@@ -10,6 +10,7 @@ import { ResourceThumbnail, resourceDisplaySubtitle, resourceDisplayTitle, resou
 import titles from '../../../shared/design-mention-titles.zh-CN.json';
 import {
   availableStudiosForScene,
+  homeSkillRecommendations,
   skillDisplay,
   skillScenes,
   skillsForScene,
@@ -55,6 +56,9 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }
   const studios = availableStudiosForScene(result?.items ?? [], scene);
   const activeStudio: SkillStudioKey = studio === 'all' || studios.some(item => item.key === studio) ? studio : 'all';
   const railId = useId();
+  const recommendationLabels = new Map<string, string>(
+    homeSkillRecommendations.map(([id, label]) => [id, t(label)]),
+  );
   const cards = skillsForScene(result?.items ?? [], scene, activeStudio).map(item => {
     const display = skillDisplay(item, locale);
     const title = resourceDisplayTitle(display, t);
@@ -64,7 +68,8 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }
       : [];
     const chineseTitle = searchChinese && chineseReady ? translate('zh-CN', skillDisplay(item, 'zh-CN').title) : undefined;
     const legacyChineseTitle = (locale.startsWith('zh') || (searchChinese && chineseReady)) ? translate('zh-CN', item.title) : undefined;
-    const text = [title, subtitle, chineseTitle, legacyChineseTitle, item.id, item.title, item.subtitle, item.kind, ...(item.tags ?? []), ...aliases].join(' ').toLowerCase();
+    const recommendation = item.kind === 'design-skill' ? recommendationLabels.get(item.id) : undefined;
+    const text = [title, subtitle, recommendation, chineseTitle, legacyChineseTitle, item.id, item.title, item.subtitle, item.kind, ...(item.tags ?? []), ...aliases].join(' ').toLowerCase();
     return { item, title, subtitle, text };
   }).filter(card => terms.every(term => card.text.includes(term)));
 

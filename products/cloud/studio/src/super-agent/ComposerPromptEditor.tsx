@@ -169,11 +169,9 @@ function EditorPlugins({
               const parsed = readComposerFragment(rawFrag, { fixedSkill, singleSkill });
               if (parsed) {
                 event!.preventDefault();
-                if (singleSkill && parsed.mentions.some(isSkillResource)) {
-                  for (const node of $nodesOfType(MentionNode)) {
-                    if (isSkillResource(node.getAttachment())) $removeSkillMention(node);
-                  }
-                }
+                const previousSkills = singleSkill && parsed.mentions.some(isSkillResource)
+                  ? $nodesOfType(MentionNode).filter(node => isSkillResource(node.getAttachment()))
+                  : [];
                 const byKey = new Map(parsed.mentions.map(m => [resourceAttachmentKey(m), m]));
                 let selection = $getSelection();
                 if (!$isRangeSelection(selection)) {
@@ -195,7 +193,13 @@ function EditorPlugins({
                       });
                     }
                   }
-                  if (nodes.length) selection.insertNodes(nodes);
+                  if (nodes.length) {
+                    // Keep selection offsets intact until the fragment has replaced the selected text.
+                    selection.insertNodes(nodes);
+                    for (const node of previousSkills) {
+                      if (node.isAttached()) $removeSkillMention(node);
+                    }
+                  }
                 }
                 onRestoreMentionsRef.current?.(parsed.mentions);
                 return true;

@@ -124,6 +124,7 @@ function createHarness(
   openLibrary: ((library: CreationLibrary) => void) | null = null,
   initialStudio: 'create' | 'design' | 'chat' = 'create',
   failFirstSend = false,
+  instantHandoff?: () => Promise<boolean>,
 ) {
   const sends: Array<{ text: string; meta?: Record<string, unknown> }> = [];
   const onError = vi.fn();
@@ -136,6 +137,7 @@ function createHarness(
   let draftOwner = 'account-a';
   let draftAccountUserId: string | null | undefined;
   let populated = initialStudio === 'chat';
+  const chatId = instantHandoff ? '__instant_starter_preview__' : 'new-chat';
   let scope = 0;
 
   function Harness({ renderTick }: { renderTick: number }) {
@@ -152,8 +154,8 @@ function createHarness(
         <ConversationStream
           active
           chat={populated ? {
-            id: 'new-chat', title: 'Submitted preview', engine: 'codex', model: 'gpt-5', permissionMode: 'on-request',
-            createdAt: 1000, updatedAt: 1001, state: 'waiting', artifacts: [], approvals: [],
+            id: chatId, title: 'Submitted preview', engine: 'codex', model: 'gpt-5', permissionMode: 'on-request',
+            createdAt: 1000, updatedAt: 1001, state: instantHandoff ? 'idle' : 'waiting', artifacts: [], approvals: [],
             messages: [{ id: 'preview', role: 'user', text: 'Send once', createdAt: 1001 }],
           } : null}
           composerScopeKey={scope}
@@ -161,7 +163,7 @@ function createHarness(
           draftAccountUserId={draftAccountUserId}
           onHasDraftChange={onHasDraftChange}
           draftStudio={studio === 'chat' ? null : studio}
-          routedChatId={studio === 'chat' ? 'new-chat' : null}
+          routedChatId={studio === 'chat' ? chatId : null}
           requestedMode={studio === 'design' ? 'design' : null}
           requestedDesignModule={null}
           loading={false}
@@ -182,6 +184,8 @@ function createHarness(
           onRenameChat={vi.fn()}
           onChangeSelection={vi.fn()}
           onChangePermissionMode={vi.fn()}
+          onResolveInstantHandoff={instantHandoff ? () => ({ prompt: 'Customize' }) : undefined}
+          onHandoffInstantStarter={instantHandoff}
           onSend={async (text, meta) => {
             sends.push({ text, meta: meta as Record<string, unknown> | undefined });
             return !failFirstSend || sends.length > 1;
@@ -1091,29 +1095,58 @@ it.each(['cleared', 'sent', 'account change'])('retains a failed preview until i
   expect(harness.sends).toHaveLength(action === 'sent' ? 2 : 1);
 });
 
-it('blocks submission of a pasted skill that would exceed the attachment limit', async () => {
+it('removes only the rejected @ query and closes the menu at the attachment limit', async () => {
   const files = Array.from({ length: 30 }, (_, i) => ({ ...USER_PHOTO, id: 'image-' + i }));
+  const item = { kind: 'design-skill', id: 'design-editorial', title: 'Editorial Layout Skill' };
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ items: [item], counts: {}, skills: [] })));
   const harness = createHarness(files);
   await flush();
-  await typeInComposer(editor(), 'Keep the brief');
-  const fragment = JSON.stringify({
-    mentions: [{ kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' }],
-    segments: [{ type: 'mention', kind: 'design-skill', attachmentKey: 'design-skill:frontend-design:', label: 'Frontend design' }],
-  });
-  await act(async () => {
-    editor().focus();
-    editor().dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
-      clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
-    }));
-  });
-  await flush();
-  await act(async () => sendBtn().click());
+  await typeInComposer(editor(), 'Keep -20 degrees! 🎉 @Editorial');
+  const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
+    .find(row => row.textContent?.includes(item.title));
+  await vi.waitFor(async () => { await flush(); expect(option()).toBeTruthy(); }, { timeout: 3000 });
+  await act(async () => option()!.click());
   await flush();
   expect(harness.onError).toHaveBeenCalledWith('Limit of 30 files reached');
-  expect(harness.sends).toHaveLength(0);
-  expect(editor().textContent).toContain('Keep the brief');
+  expect(editor().textContent).toBe('Keep -20 degrees! 🎉 ');
+  expect(option()).toBeUndefined();
   expect(harness.getAttachments()).toEqual(files);
 });
+
+it.each([['create', 30], ['instant preview', 30], ['instant preview', 29]] as const)(
+  'checks pasted skill capacity in %s with %i assets', async (mode, count) => {
+    const files = Array.from({ length: count }, (_, i) => ({ ...USER_PHOTO, id: 'image-' + i }));
+    const handoff = vi.fn(async () => true);
+    const harness = mode === 'create' ? createHarness(files) : createHarness(files, null, 'chat', false, handoff);
+    await flush();
+    await typeInComposer(editor(), 'Keep the brief');
+    const skill = { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' };
+    const segment = { type: 'mention', kind: skill.kind, attachmentKey: 'design-skill:frontend-design:', label: skill.title };
+    const fragment = JSON.stringify({ mentions: [skill], segments: [segment] });
+    await act(async () => {
+      editor().focus();
+      editor().dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+        clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+      }));
+    });
+    await flush();
+    await act(async () => sendBtn().click());
+    await flush();
+    expect(harness.sends).toHaveLength(0);
+    if (count === 29) {
+      expect(harness.onError).not.toHaveBeenCalled();
+      expect(handoff).toHaveBeenCalledExactlyOnceWith({ prompt: 'Customize' }, {
+        extraAttachments: [...files, expect.objectContaining(skill)],
+        segments: expect.arrayContaining([expect.objectContaining(segment)]),
+      });
+      return;
+    }
+    expect(harness.onError).toHaveBeenCalledWith('Limit of 30 files reached');
+    expect(handoff).not.toHaveBeenCalled();
+    expect(editor().textContent).toContain('Keep the brief');
+    expect(harness.getAttachments()).toEqual(files);
+  },
+);
 
 it('can replace a skill when the remaining 29 slots are occupied', async () => {
   const files = Array.from({ length: 29 }, (_, i) => ({ ...USER_PHOTO, id: 'image-' + i }));

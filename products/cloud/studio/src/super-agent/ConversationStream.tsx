@@ -2188,13 +2188,13 @@ export function ConversationStream({
     }
   }, []);
 
-  function dismissMentionMenu() {
+  const dismissMentionMenu = useCallback(() => {
     if (mentionMenuSourceRef.current === 'at' || mentionMenuSourceRef.current === 'slash') {
       composerRef.current?.clearTrigger();
     }
     setMentionMenuOpen(false);
     setMentionQuery('');
-  }
+  }, []);
 
   const warnAttachmentLimit = useCallback(() => {
     const message = t('Limit of {max} files reached', { max: MAX_TURN_ATTACHMENTS });
@@ -2209,7 +2209,9 @@ export function ConversationStream({
       const key = resourceKey(item);
       const alreadyPicked = retained.some(existing => resourceKey(existing) === key);
       if (isSkillResource(item) && !alreadyPicked && retained.length >= MAX_TURN_ATTACHMENTS) {
+        dismissMentionMenu();
         warnAttachmentLimit();
+        requestAnimationFrame(() => composerRef.current?.focus());
         return;
       }
       clearStarterForTemplate([item]);
@@ -2224,7 +2226,7 @@ export function ConversationStream({
       setMentionQuery('');
       requestAnimationFrame(() => composerRef.current?.focus());
     },
-    [detailItem, isHomeComposer, clearStarterForTemplate, updatePickedResources, activeModeId, updateModeOptions, warnAttachmentLimit],
+    [detailItem, isHomeComposer, clearStarterForTemplate, updatePickedResources, activeModeId, updateModeOptions, dismissMentionMenu, warnAttachmentLimit],
   );
 
   const homeSkills = useHomeSkills({
@@ -2589,12 +2591,6 @@ export function ConversationStream({
       const snapText = snap.text || text;
       const snapHasMentions = snap.segments.some(seg => seg.type === 'mention');
 
-      if (await tryRunInstantStarterSubmit({
-        hasChat: Boolean(chat), editingQueuedId, attachments: attachmentsRef.current, localMotionFilesCount: localMotionFiles.length, hasBrowserAnnotation, hasGameTemplate: Boolean(modeOptionsRef.current.gameTemplate), selectedStarterId,
-        exampleDraft: exampleDraftRef.current, snap, snapText, snapHasMentions, starterStudio, locale, t, isHomeComposer, routeCtx, isInstantPreviewMode, activeChoiceCardDraft: activeChoiceCardDraftRef.current,
-        onRunInstantStarter, onResolveInstantHandoff, onHandoffInstantStarter, resourceKey, maxTurnAttachments: MAX_TURN_ATTACHMENTS,
-        captureDraft: (content, atts) => ({ scopeKey: scopeAtStart, ...captureComposerDraft(content, atts) }), restoreDraft: restoreComposerDraft, clearAfterSubmit: () => clearComposerAfterSubmit({ clearAttachments: true }), markFollow: () => { followRef.current = true; },
-      })) return;
       // Keep the fixed chip outside the editable document, but send the same
       // resource and mention as a skill selected in the home composer.
       const outgoingSegments: SuperAgentPromptSegment[] | undefined = detailItem ? [
@@ -2617,6 +2613,13 @@ export function ConversationStream({
         return;
       }
       let cappedAttachments = resources.slice(0, MAX_TURN_ATTACHMENTS);
+      // Validate the same attachments before either an instant handoff or a regular send.
+      if (await tryRunInstantStarterSubmit({
+        hasChat: Boolean(chat), editingQueuedId, attachments: cappedAttachments, localMotionFilesCount: localMotionFiles.length, hasBrowserAnnotation, hasGameTemplate: Boolean(modeOptionsRef.current.gameTemplate), selectedStarterId,
+        exampleDraft: exampleDraftRef.current, snap, snapText, snapHasMentions, starterStudio, locale, t, isHomeComposer, routeCtx, isInstantPreviewMode, activeChoiceCardDraft: activeChoiceCardDraftRef.current,
+        onRunInstantStarter, onResolveInstantHandoff, onHandoffInstantStarter,
+        captureDraft: (content, atts) => ({ scopeKey: scopeAtStart, ...captureComposerDraft(content, atts) }), restoreDraft: restoreComposerDraft, clearAfterSubmit: () => clearComposerAfterSubmit({ clearAttachments: true }), markFollow: () => { followRef.current = true; },
+      })) return;
       const draftSnapshot = {
         scopeKey: scopeAtStart,
         ...captureComposerDraft({ ...snap, text: snapText }, cappedAttachments),

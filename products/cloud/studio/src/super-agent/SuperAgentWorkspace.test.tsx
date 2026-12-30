@@ -1493,7 +1493,10 @@ it.each(['@', 'paste', 'multi-paste'])('accepts a Tab example after removing a s
   setupDesignStudioMocks();
   await renderNewConversation(null, vi.fn());
   await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
-  await flush();
+  await vi.waitFor(async () => {
+    await flush();
+    expect(getComposerEditor().querySelector('.om-sa-inline-mention')).toBeTruthy();
+  });
   const editor = getComposerEditor();
   if (source === '@') {
     await typeInComposer(editor, '@Editorial');
@@ -1557,21 +1560,12 @@ it('replaces a recommended skill through @ in the submitted Create turn', async 
   expect(JSON.stringify(turnBodies[0])).not.toContain('viral-video-remix');
 });
 
-it.each(['-20 degrees! 🎉', '，保持🌡️', '🙂!', '  two spaces'])('preserves %s after @ skill replacement on send and retry', async suffix => {
-  const { turnBodies } = setupDesignStudioMocks();
-  const baseFetch = globalThis.fetch;
-  let failOnce = true;
-  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-    if (/\/chats\/[^/]+\/turn(?:\?|$)/.test(url) && (init?.method ?? 'GET').toUpperCase() === 'POST' && failOnce) {
-      failOnce = false;
-      const body = init?.body ? JSON.parse(String(init.body)) : {};
-      turnBodies.push(body);
-      return new Response(JSON.stringify({ error: 'temporary failure' }), { status: 503, headers: { 'content-type': 'application/json' } });
-    }
-    return baseFetch(input, init);
-  }) as typeof fetch;
-
+it.each([
+  ['@', 'Keep ', '-20 degrees! 🎉'], ['@', 'Keep ', '，保持🌡️'], ['@', 'Keep ', '🙂!'], ['@', 'Keep ', '  two spaces'],
+  ['paste', '', '-20 degrees'], ['paste', 'Keep ', '-5 degrees!'], ['paste', '横向 ', '，保持🌡️'],
+  ['paste', 'Keep ', '🙂!'], ['paste', 'Keep ', '  two spaces'],
+])('preserves the brief around %s skill replacement in "%s%s" on send and retry', async (source, prefix, suffix) => {
+  const { turnBodies } = setupDesignStudioMocks({ failFirstTurn: true });
   await renderNewConversation(null, vi.fn());
   await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
   await vi.waitFor(async () => {
@@ -1579,43 +1573,56 @@ it.each(['-20 degrees! 🎉', '，保持🌡️', '🙂!', '  two spaces'])('pre
     expect(getComposerEditor(container).querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
   });
   const editor = getComposerEditor(container);
-  await typeInComposer(editor, 'Keep ' + suffix);
-
-  // Insert the query immediately before the suffix to exercise the actual DOM selection.
+  const target = source === 'paste' ? 'OLD' : '';
+  await typeInComposer(editor, prefix + target + suffix);
   const textNode = [...editor.querySelectorAll('*')].flatMap(el => [...el.childNodes])
-    .find((n): n is Text => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').includes(suffix))!;
-  const insertAt = textNode.textContent!.indexOf(suffix);
+    .find((n): n is Text => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').endsWith(target + suffix))!;
+  const insertAt = textNode.length - suffix.length - target.length;
   const range = document.createRange();
   range.setStart(textNode, insertAt);
-  range.collapse(true);
+  range.setEnd(textNode, insertAt + target.length);
   const sel = window.getSelection()!;
   sel.removeAllRanges();
   sel.addRange(range);
-  await act(async () => {
-    textNode.insertData(insertAt, '@Editorial');
-    range.setStart(textNode, insertAt + '@Editorial'.length);
-    range.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(range);
-    editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '@Editorial' }));
-  });
-  await flush();
+  if (source === 'paste') {
+    const { COMPOSER_FRAGMENT_MIME } = await import('./composerInput');
+    const fragment = JSON.stringify({
+      mentions: [{ kind: 'design-skill', id: 'design-editorial', title: 'Editorial Layout Skill' }],
+      segments: [{ type: 'mention', kind: 'design-skill', attachmentKey: 'design-skill:design-editorial:', label: 'Editorial Layout Skill' }],
+    });
+    await act(async () => { document.dispatchEvent(new Event('selectionchange')); });
+    await act(async () => {
+      editor.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+        clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+      }));
+    });
+    await flush();
+  } else {
+    await act(async () => {
+      textNode.insertData(insertAt, '@Editorial');
+      range.setStart(textNode, insertAt + '@Editorial'.length);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '@Editorial' }));
+    });
+    await flush();
 
-  const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
-    .find(row => row.textContent?.includes('Editorial Layout Skill'));
-  await vi.waitFor(async () => { await flush(); expect(option()).toBeTruthy(); }, { timeout: 3000 });
-  await act(async () => option()!.click());
-  await flush();
-
-  const tail = suffix.startsWith(' ') ? suffix : ' ' + suffix;
+    const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
+      .find(row => row.textContent?.includes('Editorial Layout Skill'));
+    await vi.waitFor(async () => { await flush(); expect(option()).toBeTruthy(); }, { timeout: 3000 });
+    await act(async () => option()!.click());
+    await flush();
+  }
+  const tail = source === 'paste' || suffix.startsWith(' ') ? suffix : ' ' + suffix;
   for (const attempt of [0, 1]) {
     await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
     await flush();
     expect(turnBodies).toHaveLength(attempt + 1);
-    expect(turnBodies[attempt].text).toBe('Keep @Editorial Layout Skill' + tail);
+    expect(turnBodies[attempt].text).toBe(prefix + '@Editorial Layout Skill' + tail);
     expect(turnBodies[attempt].attachments).toEqual([expect.objectContaining({ id: 'design-editorial' })]);
     expect(turnBodies[attempt].segments).toEqual([
-      { type: 'text', text: 'Keep ' },
+      ...(prefix ? [{ type: 'text', text: prefix }] : []),
       expect.objectContaining({ type: 'mention', label: 'Editorial Layout Skill' }),
       { type: 'text', text: tail },
     ]);
@@ -8144,7 +8151,7 @@ it('SuperAgentWorkspace shows task project directory in header and opens changed
   expect(container.textContent).toContain('.hud { color: red; }');
 });
 
-function setupDesignStudioMocks({ assetLoadFailures = 0, extraVideoAssets = 0, assetPageFailures = 0 } = {}) {
+function setupDesignStudioMocks({ assetLoadFailures = 0, extraVideoAssets = 0, assetPageFailures = 0, failFirstTurn = false } = {}) {
   const createdChats: any[] = [];
   const turnBodies: any[] = [];
   let chatCounter = 0;
@@ -8380,6 +8387,7 @@ function setupDesignStudioMocks({ assetLoadFailures = 0, extraVideoAssets = 0, a
     if (turnMatch && method === 'POST') {
       const body = JSON.parse(String(init?.body || '{}'));
       turnBodies.push(body);
+      if (failFirstTurn && turnBodies.length === 1) return Response.json({ error: 'Try again' }, { status: 503 });
       const found = createdChats.find(c => c.chat.id === turnMatch[1])?.chat ?? { ...sampleChat, id: turnMatch[1], intent: 'design', state: 'running', artifacts: [], approvals: [], messages: [] };
       return json({
         conversation: {

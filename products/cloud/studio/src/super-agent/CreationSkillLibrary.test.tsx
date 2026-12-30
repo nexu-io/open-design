@@ -139,6 +139,30 @@ describe('CreationSkillLibrary & HomePromptOptions interactive flow', () => {
     expect(showLibrary).toHaveBeenCalledTimes(1);
   });
 
+  it.each(['ja', 'fr', 'de', 'es'] as const)('finds the card using its localized recommendation in %s', async locale => {
+    await ensureLocaleNamespaces(locale, ['super-agent', 'skills']);
+    const onDetail = vi.fn();
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale={locale}>
+          <HomePromptOptions skills={{ disabled: false, onSelect: vi.fn(), showLibrary: vi.fn() }} />
+          <CreationSkillLibrary onClose={vi.fn()} onSelect={vi.fn()} onDetail={onDetail} />
+        </I18nProvider>,
+      );
+    });
+    const pill = container.querySelectorAll('.om-home-skills button[aria-pressed]')[1]!;
+    const label = [...pill.childNodes].find(node => node.nodeType === Node.TEXT_NODE)!.textContent!.trim();
+    expect(label).not.toBe('One-take VFX');
+    const search = container.querySelector<HTMLInputElement>('input[type="search"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, label);
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(container.querySelectorAll('.om-creation-skill-info h2')).toHaveLength(1);
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-skill-open')!.click());
+    expect(onDetail.mock.calls[0]?.[0]?.id).toBe('first-last-frame-vfx-transition');
+  });
+
   it('matches home recommendations and both updated and legacy Chinese Motion titles in English UI', async () => {
     await ensureLocaleNamespaces('zh-CN', ['skills']);
     await act(async () => {
