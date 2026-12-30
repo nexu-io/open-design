@@ -5,7 +5,7 @@ import { imageUploadActions } from '../../shared/mcp-image-upload.ts';
 import { requireToolScopes } from './tool-scopes.ts';
 import { dispatchExternalSocialCatalogTool, type SocialCatalogMcpPort } from './social-template-catalog.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
-import { balanceStopResult, isBalanceRefusal, isFailedBalanceJob } from './media-balance-result.ts';
+import { balanceStopResult, isBalanceRefusal, isFailedBalanceJob, standardBillingMessage } from './media-balance-result.ts';
 import { formatErrorResult, pilotGameToolError } from './tool-errors.ts';
 import { clearMediaBalanceCircuit, type MediaBalanceCircuitRedis } from '../services/media-balance-circuit.ts';
 import type { McpRecoveryReporter } from '../services/mcp-recovery-reporter.ts';
@@ -1147,10 +1147,7 @@ export class McpToolDispatcher {
           });
           if (!guidance) {
             // Use the standard message without the matching scope.
-            const message = billingReason === 'tier_model_not_entitled'
-              ? 'The current plan does not include this request. Choose another model or check plan access.'
-              : 'Check billing in OpenDesign Console before retrying.';
-            return formatErrorResult(new GatewayError(error.code, message, {
+            return formatErrorResult(new GatewayError(error.code, standardBillingMessage(billingReason), {
               status: error.status ?? 402, outcomeUnknown: false,
             }));
           }

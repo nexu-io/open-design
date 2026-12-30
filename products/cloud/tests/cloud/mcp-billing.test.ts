@@ -319,6 +319,40 @@ test('McpToolDispatcher enriches failed insufficient_balance job status once per
 });
 
 for (const code of ['insufficient_balance', 'tier_model_not_entitled'] as const) {
+  test(`Replayed MCP generation jobs use the standard ${code} error`, async () => {
+    const jobId = '40200000-0000-4000-8000-000000000402';
+    const fields = { id: jobId, state: 'failed', errorCode: code, retryable: false };
+    const job = {
+      ...fields, error: 'Stored message', topupUrl: 'https://example.test/topup', topup: {}, guidance: 'Stored guidance',
+      result: { error: { code, message: 'Stored result message', retryable: false } },
+    };
+    const original = structuredClone(job);
+    const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+      assets: { handleAssetsUse: async (_auth, args) => args.action === 'cancel' ? { job } : { job, replayed: true } },
+    });
+    const auth = makeMcpAuth({ scopes: ['mcp:tools', 'media:generate'] });
+    const generate = {
+      action: 'generate', requestId: 'replayed-request', model: 'opendesign:flux-3', modality: 'image', prompt: 'a cat',
+    };
+    const message = code === 'insufficient_balance'
+      ? 'Insufficient balance for this generation. Stop submitting this batch and do not retry automatically. Tell the user to check available credits for this model in OpenDesign Console. Wait for their confirmation before resuming.'
+      : 'The current plan does not include this request. Choose another model or check plan access.';
+    for (const args of [generate, { action: 'cancel', jobId }]) {
+      const response = await dispatcher.dispatch('openmotion_assets_use', args, { auth, supportsMcpAppsUi: false });
+      assert.deepEqual(response.structuredContent, {
+        job: { ...fields, error: message, result: { error: { code, message, retryable: false } } },
+        ...(args.action === 'generate' ? { replayed: true } : {}),
+        ...(args.action === 'generate' && code === 'insufficient_balance'
+          ? { error: { code, status: 402, message, retryable: false, stopBatch: true } } : {}),
+      });
+      assert.deepEqual(response.content, [{ type: 'text', text: JSON.stringify(response.structuredContent) }]);
+    }
+    assert.deepEqual(job, original);
+    const allowed = await dispatcher.dispatch('openmotion_assets_use', generate, { auth: makeMcpAuth(), supportsMcpAppsUi: false });
+    assert.deepEqual(allowed.structuredContent?.job, original);
+    assert.deepEqual(JSON.parse(firstTextContent(allowed)).job, original);
+  });
+
   test(`MCP generation keeps ${code} generic without assets:read and preserves authorized cards`, async () => {
     const { events, handle } = makeTrackingSpy();
     let reads = 0;
@@ -380,12 +414,14 @@ test('MCP job guidance checks the current grant before reading a cached card', a
   });
   const limited = makeMcpAuth({ scopes: ['mcp:tools', 'media:generate'] });
   for (const errorCode of ['insufficient_balance', 'tier_model_not_entitled']) {
-    const job = { id: 'job-' + errorCode, state: 'failed', errorCode };
+    const job = { id: 'job-' + errorCode, state: 'failed', errorCode, error: 'Stored message', guidance: 'Stored guidance' };
     for (const action of ['status', 'wait_all']) {
       const result = action === 'status' ? { job } : { jobs: [job] };
       const enrich = (auth: AuthContext) => handler.maybeEnrichToolResult('openmotion_assets_use', { action }, { auth }, result);
       assert.ok((await enrich(makeMcpAuth())).billing);
-      assert.deepEqual(await enrich(limited), result);
+      const standard = await enrich(limited);
+      assert.doesNotMatch(JSON.stringify(standard), /Stored|guidance/);
+      assert.match(JSON.stringify(standard), /Insufficient balance|current plan/);
     }
   }
   assert.equal(events.length, 2);
