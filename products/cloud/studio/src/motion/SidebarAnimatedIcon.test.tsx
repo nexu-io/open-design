@@ -8,7 +8,6 @@ import { creativeStudios } from '../../../shared/studio-catalog';
 import { SidebarAnimatedIcon } from './SidebarAnimatedIcon';
 import {
   SIDEBAR_MODALITY_ICONS,
-  WORKSPACE_SIDEBAR_MEDIA_ORDER,
   WORKSPACE_STUDIO_ICONS,
 } from './sidebarCatalogOrder';
 
@@ -78,7 +77,7 @@ describe('SidebarAnimatedIcon', () => {
         expect(studio, `missing studio catalog entry for ${id}`).toBeDefined();
         return WORKSPACE_STUDIO_ICONS[id] ?? studio!.icon;
       }),
-      ...WORKSPACE_SIDEBAR_MEDIA_ORDER.map(kind => SIDEBAR_MODALITY_ICONS[kind]),
+      ...Object.values(SIDEBAR_MODALITY_ICONS),
     ];
 
     expect(WORKSPACE_STUDIO_ICONS.tv).toBe('drama-slate-line');

@@ -1587,7 +1587,12 @@ it('lists primary destinations in the browse top bar and switches to the Super A
   const tvIcon = railNav.querySelector('[data-studio="tv"] svg.om-sidebar-anim-icon.om-ic-drama');
   expect(tvIcon?.getAttribute('data-sidebar-icon')).toBe('drama-slate-line');
   expect(tvIcon?.querySelector('.om-ic-clap-top')).not.toBeNull();
-  for (const buttonEl of railNav.querySelectorAll('button')) {
+  const animatedRailLabels = new Set(['Explore', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio']);
+  const animatedButtons = [...railNav.querySelectorAll('button')].filter(buttonEl =>
+    buttonEl.hasAttribute('data-studio') || animatedRailLabels.has(buttonEl.querySelector('.om-app-sidebar-item-label')?.textContent?.trim() ?? ''),
+  );
+  expect(animatedButtons).toHaveLength(animatedRailLabels.size);
+  for (const buttonEl of animatedButtons) {
     expect(buttonEl.querySelector('svg.om-sidebar-anim-icon')).not.toBeNull();
   }
   const createAction = container.querySelector('.om-app-sidebar .om-app-sidebar-new-task')!;
