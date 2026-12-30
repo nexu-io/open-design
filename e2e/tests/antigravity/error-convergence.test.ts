@@ -50,7 +50,7 @@ describe('Antigravity error convergence', () => {
     });
   });
 
-  test('marks the run and assistant message as failed with RATE_LIMITED when headless agy reports quota exhaustion', { timeout: 180_000 }, async () => {
+  test('marks the run and assistant message as failed with QUOTA_EXCEEDED when headless agy reports quota exhaustion', { timeout: 180_000 }, async () => {
     const suite = await createSmokeSuite('antigravity-rate-limited-convergence');
     const fakeAgy = await writeFakeAgyBin(
       join(suite.scratchDir, 'fake-antigravity-rate-limited'),
@@ -79,7 +79,7 @@ describe('Antigravity error convergence', () => {
         expect(terminal.status).toBe('failed');
 
         const events = await readRunEvents(webUrl, run.runId);
-        expect(events).toContain('RATE_LIMITED');
+        expect(events).toContain('QUOTA_EXCEEDED');
         expect(events).toContain('Switch Model picker');
 
         const messages = await listMessages(webUrl, project.project.id, project.conversationId);

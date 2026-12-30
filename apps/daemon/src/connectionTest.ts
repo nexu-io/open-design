@@ -2897,7 +2897,7 @@ async function testAgentConnectionInternal(
             }),
           };
         }
-        if (serviceFailure === 'RATE_LIMITED') {
+        if (serviceFailure === 'RATE_LIMITED' || serviceFailure === 'QUOTA_EXCEEDED') {
           console.warn(
             `[test:agent] ${def.name} → rate_limited (silent exit ${winner.code ?? 'null'})`,
           );

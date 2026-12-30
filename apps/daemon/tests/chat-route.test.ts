@@ -3319,7 +3319,7 @@ process.stdin.on('end', () => {
     });
   });
 
-  it('reports an exhausted Antigravity quota as RATE_LIMITED', async () => {
+  it('reports an exhausted Antigravity quota as QUOTA_EXCEEDED', async () => {
     await withFakeAgent('agy', fakeAgyReplaying('quota-exhausted', 3), async () => {
       const createResponse = await fetch(`${baseUrl}/api/runs`, {
         method: 'POST',
@@ -3338,7 +3338,7 @@ process.stdin.on('end', () => {
       const statusBody = await waitForRunStatus(baseUrl, runId);
 
       expect(eventsBody).toContain('event: error');
-      expect(eventsBody).toContain('RATE_LIMITED');
+      expect(eventsBody).toContain('QUOTA_EXCEEDED');
       expect(eventsBody).toContain('Individual quota reached');
       expect(eventsBody).toContain('Switch Model picker');
       expect(eventsBody).not.toContain('event: stdout');
