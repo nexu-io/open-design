@@ -1,9 +1,10 @@
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 import { Button } from 'open-design-ui/button';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
+import { lazyWithChunkReload } from '../utils/chunkReload';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { WorkflowAppsHostPage } from './WorkflowAppsHostPage';
@@ -21,10 +22,10 @@ const loadSchemaWorkflowAppMain = () =>
 const loadDramaAdModals = () =>
   import('./DramaAdModals').then((m) => ({ default: m.DramaAdModals }));
 
-const LazyDramaAdQueuePanel = lazy(loadDramaAdQueuePanel);
-const LazyDramaAdStagePanel = lazy(loadDramaAdStagePanel);
-const LazySchemaWorkflowAppMain = lazy(loadSchemaWorkflowAppMain);
-const LazyDramaAdModals = lazy(loadDramaAdModals);
+const LazyDramaAdQueuePanel = lazyWithChunkReload(loadDramaAdQueuePanel);
+const LazyDramaAdStagePanel = lazyWithChunkReload(loadDramaAdStagePanel);
+const LazySchemaWorkflowAppMain = lazyWithChunkReload(loadSchemaWorkflowAppMain);
+const LazyDramaAdModals = lazyWithChunkReload(loadDramaAdModals);
 
 interface WorkflowAppPageProps {
   readonly slug?: string | null;

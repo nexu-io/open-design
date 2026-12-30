@@ -291,7 +291,9 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
   useEffect(() => {
     if (!authRequired) return;
     const retryOnReturn = () => {
-      if (!document.hidden) void reloadWorkspace();
+      if (!document.hidden && !knownCloudGuestRef.current) {
+        void reloadWorkspace();
+      }
     };
     window.addEventListener('focus', retryOnReturn);
     document.addEventListener('visibilitychange', retryOnReturn);

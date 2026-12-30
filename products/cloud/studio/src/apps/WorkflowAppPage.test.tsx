@@ -1582,6 +1582,15 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       expect(workflowCallsBeforeSignIn).toHaveLength(0);
       expect(container.querySelector('.od-wa-notice-auth')?.textContent).toContain('Sign in to OpenDesign');
 
+      // Focusing the tab while still a known guest must not re-issue doomed 401 fetches.
+      await act(async () => {
+        window.dispatchEvent(new Event('focus'));
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      expect(
+        requests.mock.calls.filter(([url]) => String(url).startsWith(workflowAppsApiPath())),
+      ).toHaveLength(0);
+
       authMeta.content = 'authenticated';
       await act(async () => {
         dispatchPrivateAccountChanged(false);

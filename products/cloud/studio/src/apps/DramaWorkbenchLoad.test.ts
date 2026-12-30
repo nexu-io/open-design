@@ -12,6 +12,13 @@ describe('drama-ad initial load performance guards', () => {
     expect(source).not.toMatch(/import\s+\{[^}]*DramaAdStagePanel[^}]*\}\s+from\s+['"]\.\/DramaAdStagePanel['"]/);
     expect(source).not.toMatch(/import\s+\{[^}]*DramaAdModals[^}]*\}\s+from\s+['"]\.\/DramaAdModals['"]/);
     expect(source).not.toMatch(/import\s+\{[^}]*SchemaWorkflowAppMain[^}]*\}\s+from\s+['"]\.\/SchemaWorkflowAppMain['"]/);
+    expect(source).toContain('lazyWithChunkReload(loadDramaAdQueuePanel)');
+    expect(source).toContain('lazyWithChunkReload(loadSchemaWorkflowAppMain)');
+  });
+
+  it('retains workflowAppsStage.css on schema-form workflow app routes', () => {
+    const schemaSource = readFileSync(path.resolve(__dirname, 'SchemaWorkflowAppMain.tsx'), 'utf8');
+    expect(schemaSource).toMatch(/import\s+['"]\.\/workflowAppsStage\.css['"]/);
   });
 
   it('caps the default runs fetch limit well below 100 to keep initial/polled payloads bounded', () => {
