@@ -15,6 +15,7 @@ playwright-report/
 .idea/
 .claude/*
 !.claude/settings.json
+!.claude/skills/
 .codex/*
 !.codex/hooks.json
 !.codex/rules/
@@ -23,5 +24,6 @@ playwright-report/
 .cursor/
 .agents/*
 !.agents/hooks.json
+!.agents/skills/
 __pycache__/
 *.py[cod]

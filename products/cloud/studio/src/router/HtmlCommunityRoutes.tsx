@@ -150,6 +150,7 @@ export function HtmlCommunityRoutes({
             <LazyHtmlCommunityPage
               initialItemId={page.htmlCommunityItem}
               initialTopic={page.htmlCommunityTopic}
+              workspaceRail={Boolean(page.workspaceRail)}
               onItemRouteChange={handleItemRouteChange}
               onRemixItem={handleRemix}
               onOpenProfile={() => navigatePage({ profile: true, profileTab: 'links', settings: null, templates: false })}

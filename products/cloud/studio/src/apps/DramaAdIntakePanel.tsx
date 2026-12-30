@@ -1,6 +1,6 @@
 import { useDraftPrices } from './dramaDraftPrices';
 import { useDramaQuoteContext } from './dramaQuoteContext';
-import { DRAMA_VISUAL_LIMITS } from '../../../shared/workflow-apps';
+import { DRAMA_VISUAL_LIMITS, MAX_BATCH_ITEMS, type WorkflowAppRunMode } from '../../../shared/workflow-apps';
 import { DramaDuration, VisualReferences, type PhotoUpdate } from './DramaVisualFields';
 import { DramaSceneField, type SceneActions } from './DramaSceneField';
 import { Button } from 'open-design-ui/button';
@@ -10,7 +10,7 @@ import { Modal } from 'open-design-ui/modal';
 import { useId, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import type { Model, ProviderState } from '../../../shared/gateway';
-import { MAX_BATCH_ITEMS, type WorkflowAppRunMode } from '../../../shared/workflow-apps';
+import { FieldTrigger } from '../components/ui/FormField';
 import { Select, type SelectOption } from '../components/ui/Select';
 import { Tab, Tabs, TabsList } from '../components/ui/Tabs';
 import { Tooltip } from '../components/ui/Tooltip';
@@ -19,7 +19,10 @@ import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import type { CloudAccountSummary } from '../motion/AccountSettings';
 import { CreationModelPicker } from '../motion/GenerationModelPickers';
-import { clipSummary, fittedClipNotice, fmtUsd, type DraftProductPhoto, type PlannedDraft } from './dramaAdHelpers';
+import {
+  clipSummary, fittedClipNotice, fmtUsd, productPhotoWarning, targetDurationWarning, type DraftProductPhoto, type PlannedDraft,
+} from './dramaAdHelpers';
+import { visualWarning } from './dramaProduction';
 
 interface DramaAdIntakePanelProps extends SceneActions {
   readonly production?: boolean;
@@ -40,6 +43,7 @@ interface DramaAdIntakePanelProps extends SceneActions {
   readonly liveVideoModels: readonly Model[];
   readonly selectedImageModel: Model | undefined;
   readonly selectedVideoModel: Model | undefined;
+  readonly catalogLoading?: boolean;
   readonly previewCatalogNeeded: boolean;
   readonly catalogProviders: readonly ProviderState[];
   readonly unifiedCloudOnly: boolean;
@@ -207,6 +211,7 @@ export function DramaAdIntakePanel({
   liveVideoModels,
   selectedImageModel,
   selectedVideoModel,
+  catalogLoading = false,
   previewCatalogNeeded,
   catalogProviders,
   unifiedCloudOnly,
@@ -338,8 +343,10 @@ export function DramaAdIntakePanel({
 
   const draftRows = multiple ? drafts.map(item => {
     const expanded = item.id === expandedId;
-    const hasWarning = item.plan.warnings.length > 0 || item.sceneJob?.status === 'unconfirmed' ||
-      [item.scenePhoto, item.productPhoto].some(photo => photo?.status === 'invalid' || photo?.status === 'failed');
+    const warning = targetDurationWarning([item], t)
+      ?? visualWarning([item], Boolean(production), selectedImageModel, t)
+      ?? productPhotoWarning([item], selectedImageModel, selectedVideoModel, t);
+    const hasImage = [item.productPhoto, item.scenePhoto, ...item.visualPhotos ?? []].some(p => p?.status === 'ready');
     return (
       <div key={item.id} className="od-wa-draft-row" data-active={expanded} ref={expanded ? expandedRowRef : undefined}>
         {renderDraftCheckbox(item)}
@@ -347,6 +354,8 @@ export function DramaAdIntakePanel({
           variant="plain"
           type="button"
           className="od-wa-draft-select"
+          title={warning}
+          aria-description={warning}
           aria-expanded={expanded}
           aria-controls={expanded ? editorId : undefined}
           onClick={() => {
@@ -355,8 +364,8 @@ export function DramaAdIntakePanel({
           }}
         >
           <span className="od-wa-draft-name">{draftTitle(item)}</span>
-          {(item.productPhoto?.status === 'ready' || item.scenePhoto?.status === 'ready') && <RemixIcon name="image-line" size={13} />}
-          {hasWarning && <RemixIcon name="error-warning-line" size={13} />}
+          {hasImage && <RemixIcon name="image-line" size={13} />}
+          {(warning || item.plan.warnings.length > 0) && <RemixIcon name="error-warning-line" size={13} />}
           {item.aspectRatio === '16:9' && <span className="od-wa-mono">{item.aspectRatio}</span>}
           {item.sec > 0 && <span className="od-wa-draft-dur od-wa-mono">{`≈${t('{duration}s', { duration: item.sec })}`}</span>}
           <RemixIcon name={expanded ? 'arrow-down-s-line' : 'arrow-right-s-line'} size={16} />
@@ -531,7 +540,7 @@ export function DramaAdIntakePanel({
             </Checkbox>
           </div>
 
-          {pickerImageModels.length > 0 && (
+          {pickerImageModels.length > 0 ? (
             <div className="od-wa-field-group od-wa-model-picker">
               <CreationModelPicker
                 models={[...pickerImageModels]}
@@ -556,7 +565,20 @@ export function DramaAdIntakePanel({
                 onConfigureProvider={onConfigureProvider}
               />
             </div>
-          )}
+          ) : catalogLoading ? (
+            <div className="od-wa-field-group od-wa-model-picker" aria-busy="true">
+              <div className="om-generation-pickers">
+                <div className="om-generation-picker">
+                  <div className="od-wa-field-lbl">
+                    <span>{production && activeDraft?.generateScene ? t('Image model') : t('Turnaround image model')}</span>
+                  </div>
+                  <FieldTrigger appearance="boxed" className="om-picker-trigger" disabled>
+                    <span className="om-picker-trigger-label" data-placeholder>{t('Choose model')}</span>
+                  </FieldTrigger>
+                </div>
+              </div>
+            </div>
+          ) : null}
 
           <div className="od-wa-field-group od-wa-model-picker">
             {pickerVideoModels.length > 0 ? (
@@ -590,6 +612,25 @@ export function DramaAdIntakePanel({
                 onManageProviders={modelProvidersEnabled ? onOpenModelSettings : undefined}
                 onConfigureProvider={onConfigureProvider}
               />
+            ) : catalogLoading ? (
+              <div className="om-generation-pickers" aria-busy="true">
+                <div className="om-generation-picker">
+                  <div className="od-wa-field-lbl">
+                    <span>{t('Video model engine')}</span>
+                    <Button
+                      variant="plain"
+                      type="button"
+                      className="od-wa-link-accent"
+                      onClick={onOpenPricing}
+                    >
+                      {t('Compare pricing')}
+                    </Button>
+                  </div>
+                  <FieldTrigger appearance="boxed" className="om-picker-trigger" disabled>
+                    <span className="om-picker-trigger-label" data-placeholder>{t('Choose model')}</span>
+                  </FieldTrigger>
+                </div>
+              </div>
             ) : (
               <>
                 <div className="od-wa-field-lbl">

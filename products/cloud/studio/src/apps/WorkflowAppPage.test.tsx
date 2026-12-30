@@ -17,6 +17,7 @@ import { I18nProvider, translate, type Locale } from '../i18n/I18n';
 import * as assetClient from '../motion/assetClient';
 import { invalidateGatewayCache } from '../motion/gatewayClient';
 import { dispatchPrivateAccountChanged } from '../motion/swrCache';
+import * as chunkLoadRecovery from '../utils/chunkLoadRecovery';
 import { makeSampleRun } from './workflowAppRun.fixture';
 import { WorkflowAppPage } from './WorkflowAppPage';
 import { buildExportTreePreview } from './dramaAdHelpers';
@@ -144,6 +145,7 @@ async function renderWorkbench(
       </I18nProvider>,
     );
   });
+  await act(async () => { await vi.dynamicImportSettled(); });
   return { requests, server };
 }
 
@@ -186,7 +188,10 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const card = button(run.title, container.querySelector('#od-wa-queue')!);
     expect(card.querySelector('.od-wa-tag')?.textContent).toBe(status);
     expect(card.querySelector('.od-wa-q-meta')?.textContent).toBe([status, clips, model].join(' · '));
-    await act(async () => card.click());
+    await act(async () => {
+      card.click();
+      await vi.dynamicImportSettled();
+    });
     const stageText = container.querySelector('.od-wa-stage')?.textContent;
     expect(stageText).toContain(status);
     expect(stageText).not.toContain('cancelled');
@@ -876,7 +881,10 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
 
   it('keeps adaptive presets out of the price list while the live catalogue is unavailable', async () => {
     await renderWorkbench();
-    await act(async () => button('Compare pricing').click());
+    await act(async () => {
+      button('Compare pricing').click();
+      await vi.dynamicImportSettled();
+    });
     const dialog = document.querySelector('[aria-label="Compare pricing"]')!;
     expect(dialog.textContent).toContain('Magi 2');
     expect(dialog.textContent).toContain('Seedance 2.6');
@@ -1363,7 +1371,10 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(emptyText).toContain('Add or import scripts in Script Intake, then send them to the production queue.');
     expect(emptyText).not.toContain('on the left');
 
-    await act(async () => button('Compare pricing').click());
+    await act(async () => {
+      button('Compare pricing').click();
+      await vi.dynamicImportSettled();
+    });
     const dialog = document.querySelector('[aria-label="Compare pricing"]')!;
     expect(dialog).toBeTruthy();
     expect(dialog.textContent).toContain('Magi 2 Live');
@@ -1522,5 +1533,88 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
   it('reserves --stage-inset clearance on .od-wa-page so floating collapsed/top-right Studio bars never overlap the workbench topbar', () => {
     const css = readFileSync(path.resolve(__dirname, 'workflowApps.css'), 'utf8');
     expect(css).toMatch(/\.od-wa-page\s*\{[^}]*box-sizing:\s*border-box;[^}]*padding-block-start:\s*var\(--stage-inset,\s*0px\);/);
+  });
+
+  it('renders the sign-in notice immediately and skips doomed 401 workspace fetches for a known cloud guest, then reloads on sign-in', async () => {
+    const runtimeMeta = document.createElement('meta');
+    runtimeMeta.name = 'openmotion-runtime';
+    runtimeMeta.content = 'cloud-diskless';
+    const authMeta = document.createElement('meta');
+    authMeta.name = 'openmotion-auth';
+    authMeta.content = 'guest';
+    document.head.append(runtimeMeta, authMeta);
+    const listeners = vi.spyOn(window, 'addEventListener');
+    try {
+      const sampleRun = makeSampleRun();
+      const { requests } = await renderWorkbench([sampleRun]);
+      const workflowCallsBeforeSignIn = requests.mock.calls.filter(([url]) =>
+        String(url).startsWith(workflowAppsApiPath()),
+      );
+      expect(workflowCallsBeforeSignIn).toHaveLength(0);
+      expect(container.querySelector('.od-wa-notice-auth')?.textContent).toContain('Sign in to OpenDesign');
+
+      // Happy DOM does not implement window.focus(). Exercise the actual focus handlers.
+      const focus = listeners.mock.calls.filter(([name]) => name === 'focus');
+      expect(focus.length).toBeGreaterThan(0);
+      await act(async () => {
+        for (const [, listener] of focus) {
+          if (typeof listener === 'function') listener(new Event('focus'));
+          else listener.handleEvent(new Event('focus'));
+        }
+      });
+      expect(
+        requests.mock.calls.filter(([url]) => String(url).startsWith(workflowAppsApiPath())),
+      ).toHaveLength(0);
+
+      authMeta.content = 'authenticated';
+      await act(async () => {
+        dispatchPrivateAccountChanged(false);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      expect(container.querySelector('.od-wa-notice-auth')).toBeNull();
+      expect(requests).toHaveBeenCalledWith(workflowAppsApiPath('/drama-ad/bootstrap'), expect.anything());
+      expect(requests).toHaveBeenCalledWith(expect.stringContaining(`${dramaRunsPath}?`), expect.anything());
+    } finally {
+      runtimeMeta.remove();
+      authMeta.remove();
+    }
+  });
+
+  it('uses warmModule for Slots hover/focus prefetch so failed background downloads keep unsaved scripts intact', async () => {
+    await renderWorkbench();
+    const editor = container.querySelector<HTMLTextAreaElement>('section[aria-label="Script Intake"] textarea')!;
+    await enterDialogue(editor, 'My unsaved script');
+
+    vi.useFakeTimers();
+    const reload = vi.fn();
+    const events = new EventTarget();
+    const storage = { getItem: () => null, setItem: vi.fn() };
+    const dispose = chunkLoadRecovery.bindVitePreloadErrorReload(events, { storage, reload });
+    const warm = chunkLoadRecovery.warmModule;
+    const failedImport = vi.fn(async () => {
+      const payload = new TypeError('Failed to fetch dynamically imported module');
+      events.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload }));
+      throw payload;
+    });
+    vi.spyOn(chunkLoadRecovery, 'warmModule').mockImplementation(() => warm(failedImport));
+
+    try {
+      expect(queue()).toBeTruthy();
+      expect(stage()).toBeTruthy();
+      const slotsBtn = button('Slots');
+
+      await act(async () => {
+        slotsBtn.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        slotsBtn.focus();
+        await vi.runAllTimersAsync();
+      });
+
+      expect(failedImport).toHaveBeenCalledTimes(2);
+      expect(reload).not.toHaveBeenCalled();
+      expect(editor.isConnected).toBe(true);
+      expect(editor.value).toBe('My unsaved script');
+    } finally {
+      dispose();
+    }
   });
 });

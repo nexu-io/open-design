@@ -51,7 +51,7 @@ export function resolveCollapsedPageTitle(params: {
   if (navPage.assets && !navSettings && !navTemplatesPage) return t('Library');
   if (navPage.modelHub) return t('Model Hub');
   if (navPage.modelOverview) return t('Models');
-  if (navCurrentPage === 'html-community') return t('HTML Hub', undefined, 'home nav');
+  if (navCurrentPage === 'html-community') return navPage.workspaceRail ? t('HTML Community') : t('HTML Hub', undefined, 'home nav');
   if (navCurrentPage === 'profile') return t('My Profile');
   if (navCurrentPage === 'explore') return t('Explore');
   if (navCurrentPage === 'mcp') return 'MCP';

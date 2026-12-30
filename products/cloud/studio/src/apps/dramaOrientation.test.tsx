@@ -91,6 +91,7 @@ async function start(
     return Response.json({}, { status: 404 });
   }));
   await act(async () => root.render(<I18nProvider initialLocale="en"><WorkflowAppPage slug="drama-ad" /></I18nProvider>));
+  await act(async () => { await vi.dynamicImportSettled(); });
   return submitted;
 }
 
@@ -176,7 +177,10 @@ it('keeps the approved ratio when reopening a run and blocks retries on an incom
   const requests = await start([portrait, landscape], [run]);
   // A draft can have a different frame from a previously completed ad.
   await typeScript();
-  await act(async () => button('Landscape run', container.querySelector('#od-wa-queue')!).click());
+  await act(async () => {
+    button('Landscape run', container.querySelector('#od-wa-queue')!).click();
+    await vi.dynamicImportSettled();
+  });
   const stage = container.querySelector('.od-wa-stage')!;
   expect(stage.getAttribute('data-ratio')).toBe('16:9');
   expect(stage.querySelector('video')?.getAttribute('src')).toBe('/wide.mp4');

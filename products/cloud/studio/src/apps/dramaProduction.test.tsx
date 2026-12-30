@@ -104,6 +104,7 @@ async function start(
       <I18nProvider initialLocale={locale}><WorkflowAppPage slug="drama-ad" /></I18nProvider>
     </UnsentContent.Provider>,
   ));
+  await act(async () => { await vi.dynamicImportSettled(); });
   return submitted;
 }
 
@@ -309,6 +310,29 @@ it('keeps empty scripts with just a chosen frame or duration when another script
   expect(button('Landscape 16:9').getAttribute('aria-selected')).toBe('true');
   await act(async () => drafts[1].click());
   expect(container.querySelector('.od-wa-duration')?.textContent).toContain('45s');
+});
+
+it.each([
+  ['missing', 'Replace or remove the flagged references.'],
+  ['untagged', 'Choose a use for each reference image.'],
+  ['duration', 'This model cannot match the target duration.'],
+])('identifies a %s issue on a collapsed draft without changing selection', async (issue, warning) => {
+  const run = example();
+  const reference = { assetId: 'style', versionId: 'v1' };
+  const requests = await openReview({ ...run, input: { ...run.input, sceneReference: undefined,
+    ...(issue === 'duration' ? { targetDurationSec: 62 } : { visualReferences: [reference] }) } });
+  vi.spyOn(assets, 'assetRequest').mockResolvedValue({ asset: {
+    id: reference.assetId, modality: 'image', trashedAt: issue === 'missing' ? 1 : undefined,
+    versions: [{ id: reference.versionId, bytes: 20, mimeType: 'image/jpeg' }],
+  } });
+  await act(async () => button('Copy task', container.querySelector('.od-wa-stage')!).click());
+  await act(async () => button('New script').click());
+  const row = button('Afternoon shift copy', container.querySelector('.od-wa-intake')!);
+  expect(row.getAttribute('aria-expanded')).toBe('false');
+  expect(row.getAttribute('aria-description')).toContain(warning);
+  // Disclosure and warning icons, plus a thumbnail indicator only for usable images.
+  expect(row.querySelectorAll('svg')).toHaveLength(issue === 'untagged' ? 3 : 2);
+  expect(requests).toHaveLength(0);
 });
 
 it.each([true, false])('protects ordered image assignments when server support is %s', async targets => {

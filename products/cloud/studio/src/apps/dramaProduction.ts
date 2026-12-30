@@ -58,20 +58,31 @@ export function retireUploads(draft: DraftScriptItem) {
 }
 
 export function nextDraft(draft?: DraftScriptItem): DraftScriptItem {
+  // A pinned scene is not carried forward. Its original source images must
+  // not silently become active inputs for a new scene.
+  const visualPhotos = draft?.visualPhotos?.filter(photo =>
+    photo.status === 'ready' && !(draft.scenePhoto && photo.target === 'scene'));
   return {
     id: crypto.randomUUID(), title: '', script: '', selected: true, aspectRatio: draft?.aspectRatio,
     targetDurationSec: draft?.targetDurationSec,
-    visualRequirements: draft?.visualRequirements, visualPhotos: draft?.visualPhotos,
-    productPhoto: draft?.productPhoto,
+    // Free-form instructions can refer to the original image numbers in any language.
+    visualRequirements: visualPhotos?.length === draft?.visualPhotos?.length ? draft?.visualRequirements : undefined,
+    visualPhotos,
+    productPhoto: draft?.productPhoto?.status === 'ready' ? draft.productPhoto : undefined,
   };
 }
 
 export async function copyRunDraft(run: WorkflowAppRunRecord, t: Translate): Promise<DraftScriptItem> {
   const input = run.input;
   const photo = async (reference: NonNullable<typeof input.productReference>, name: string): Promise<DraftProductPhoto> => {
-    const { asset } = await assetRequest<{ asset: LibraryAsset }>({ action: 'get', ...reference });
+    const asset = await assetRequest<{ asset: LibraryAsset }>({ action: 'get', ...reference })
+      .then(result => result.asset, error => {
+        if (error?.status === 404) return undefined;
+        throw error;
+      });
+    if (!asset || asset.trashedAt != null) return { status: 'failed' };
     const version = asset.versions.find(v => v.id === reference.versionId);
-    if (asset.id !== reference.assetId || !version || asset.modality !== 'image') return { status: 'failed', name };
+    if (asset.id !== reference.assetId || !version || asset.modality !== 'image') return { status: 'failed' };
     return { status: 'ready', name, reference, mimeType: version.mimeType, sizeBytes: version.bytes };
   };
   const [visualPhotos, productPhoto, scenePhoto] = await Promise.all([
@@ -79,11 +90,8 @@ export async function copyRunDraft(run: WorkflowAppRunRecord, t: Translate): Pro
       // Untagged legacy sources also feed the cast, even when the director
       // selected them for the set. Only explicit scene-only sources can be idle.
       const idle = input.sceneReference && input.visualReferenceTargets?.[i] === 'scene';
-      const result = await photo(ref, t('Image {n}', { n: i + 1 })).catch(error => {
-        if (idle && error?.status === 404) return undefined;
-        throw error;
-      });
-      if (!result || (idle && result.status === 'failed')) {
+      const result = await photo(ref, t('Image {n}', { n: i + 1 }));
+      if (idle && result.status === 'failed') {
         return { status: 'unavailable', reference: ref, target: 'scene' };
       }
       const target = input.visualReferenceTargets?.[i] ??

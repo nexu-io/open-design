@@ -2,6 +2,7 @@ import { amrHeaders } from './amr-request.ts';
 import { contentPolicyCategory } from '../../../../packages/opentv-shared/content-policy.ts';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { extractRequiredUsdFromError } from '../../../../packages/opentv-contracts/quote-usd.ts';
 import { safeRechargeUrl, type LinkBilling } from '../../../../packages/opentv-shared/link-billing.ts';
 import { readErrorBody } from './error-body.ts';
 
@@ -88,6 +89,7 @@ export const storedLinkBilling = z.object({
   code: billingCode,
   resetAt: resetTime,
   rechargeUrl: z.unknown().optional().transform(value => safeRechargeUrl(value)),
+  requiredUsd: z.number().finite().positive().optional().catch(undefined),
 });
 
 const linkFailure = z.object({
@@ -102,7 +104,7 @@ const linkFailure = z.object({
 
 const messages: Record<number, string> = {
   401: 'Sign in to OpenDesign again. 请重新登录 OpenDesign。',
-  402: 'Insufficient credits or plan allowance. Top up or upgrade your plan. 余额或套餐额度不足，请充值或升级套餐。',
+  402: 'Insufficient balance or plan allowance. Top up or upgrade your plan. 余额或套餐额度不足，请充值或升级套餐。',
   429: 'Rate limit reached. Try again later. 请求过于频繁，请稍后重试。',
   503: 'Service unavailable. Try again later. 服务暂不可用，请稍后重试。',
 };
@@ -110,6 +112,7 @@ const messages: Record<number, string> = {
 export class LinkError extends Error {
   readonly policyCategory?: string;
   readonly status?: number;
+  readonly requiredUsd?: number;
   readonly billing?: LinkBilling;
 
   constructor(status?: number, body?: unknown) {
@@ -126,11 +129,26 @@ export class LinkError extends Error {
     const detail = root?.error;
     const fields = typeof detail === 'string' ? [detail] : [detail?.code, detail?.type, detail?.message];
     this.policyCategory = contentPolicyCategory([...fields, root?.code, root?.message].filter(v => typeof v === 'string').join(' '));
+    const payloadRecord = body && typeof body === 'object' && !Array.isArray(body)
+      ? (body as Record<string, unknown>)
+      : null;
+    const rawMsg = typeof detail === 'string'
+      ? detail
+      : typeof detail?.message === 'string'
+        ? detail.message
+        : typeof root?.message === 'string'
+          ? root.message
+          : '';
+    const requiredUsd = code === 'insufficient_balance'
+      ? extractRequiredUsdFromError(rawMsg, payloadRecord)
+      : undefined;
+    this.requiredUsd = requiredUsd;
     if (code) {
       this.billing = {
         code,
         resetAt: failure?.details?.reset_at,
         rechargeUrl: safeRechargeUrl(failure?.details?.recharge_url),
+        ...(requiredUsd !== undefined ? { requiredUsd } : {}),
       };
     }
   }

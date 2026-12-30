@@ -1,5 +1,5 @@
 import { Button } from 'open-design-ui/button';
-import { RiCheckLine, RiDownload2Line, RiErrorWarningLine, RiExternalLinkLine, RiFolderOpenLine, RiMusic2Line } from 'open-design-ui/icons';
+import { RiCheckLine, RiClapperboardLine, RiDownload2Line, RiErrorWarningLine, RiExternalLinkLine, RiFolderOpenLine, RiLoader4Line, RiMusic2Line, RiSparklingLine } from 'open-design-ui/icons';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   assetImagePreviewUrl,
@@ -43,7 +43,7 @@ function AssetPreviewContent({ asset, version, controls, previewing, autoPlay }:
       : asset.modality === '3d' ? (controls ? <ModelAssetPreview src={src} title={asset.name} /> : <div className="om-asset-media-symbol"><RiFolderOpenLine size={40} /><span>GLB</span></div>)
       : asset.modality === 'image' ? <>{!loaded && <Skeleton className="om-asset-poster-skeleton" />}<img ref={image} className={transparent ? 'motion-color-checkerboard' : undefined} src={imageSrc} alt={asset.name} width={version.width} height={version.height} loading={controls ? 'eager' : 'lazy'} decoding="async" onLoad={() => setLoaded(true)} onError={() => { if (imageSrc !== src) setThumbFailed(true); else setFailed(true); }} /></>
       : controls ? asset.modality === 'video' ? <video ref={video} src={src} controls autoPlay={autoPlay} playsInline preload="metadata" onError={() => setFailed(true)} /> : <AssetAudioPreview src={src} autoPlay={autoPlay} onError={() => setFailed(true)} />
-      : <>{asset.modality === 'video' ? <><VideoFrameThumbnail src={src} fallbackLabel={t('Preview unavailable')} />{previewing && <AssetHoverVideo src={src} />}</> : <div className="om-asset-media-symbol"><RiMusic2Line size={40} /></div>}<MediaDurationBadge duration={version.duration} className="absolute top-2 right-2" /></>}
+      : <>{asset.modality === 'video' ? <><VideoFrameThumbnail src={src} fallbackLabel={t('Preview unavailable')} />{previewing && <AssetHoverVideo src={src} />}</> : <div className="om-asset-media-symbol"><RiMusic2Line size={40} /></div>}<MediaDurationBadge duration={version.duration} className="om-asset-duration-badge absolute top-2 right-2" /></>}
   </div>;
 }
 
@@ -180,6 +180,49 @@ export function AssetCardHoverOverlay({
         >
           {isSelected && <RiCheckLine size={13} />}
         </Button>
+      )}
+      {!selectable && !isTrashed && (cardActions?.onReuse || (asset.modality === 'video' && cardActions?.onContinueFromLastFrame)) && (
+        <div className="om-asset-cover-cta-frame">
+          <div className="om-asset-cover-cta-bar">
+            {cardActions.onReuse && (
+              <Button
+                size="xs"
+                variant="plain"
+                type="button"
+                className="om-asset-cover-cta-btn"
+                data-testid="asset-card-quick-create"
+                aria-label={t('Create from asset')}
+                onClick={event => {
+                  event.stopPropagation();
+                  cardActions.onReuse!(asset);
+                }}
+              >
+                <RiSparklingLine size={12} />
+                <span>{t('Create', undefined, 'asset card quick action')}</span>
+              </Button>
+            )}
+            {asset.modality === 'video' && cardActions.onContinueFromLastFrame && (
+              <Button
+                size="xs"
+                variant="plain"
+                type="button"
+                className="om-asset-cover-cta-btn"
+                data-testid="asset-card-quick-last-frame"
+                aria-label={t(cardActions.continuingLastFrameAssetId === asset.id ? 'Extracting last frame…' : 'Continue from last frame')}
+                disabled={cardActions.continuingLastFrameAssetId === asset.id}
+                onClick={event => {
+                  event.stopPropagation();
+                  cardActions.onContinueFromLastFrame!(asset);
+                }}
+              >
+                {cardActions.continuingLastFrameAssetId === asset.id
+                  ? <RiLoader4Line size={12} className="animate-spin motion-reduce:animate-none" />
+                  : <RiClapperboardLine size={12} />}
+                <span>{t(cardActions.continuingLastFrameAssetId === asset.id ? 'Extracting…' : 'Last frame', undefined, 'asset card quick action')}</span>
+              </Button>
+            )}
+          </div>
+        </div>
       )}
       {!selectable && (showQuickDownload || showCardMenu || game) && (
         <div className="om-asset-card-quick-actions">

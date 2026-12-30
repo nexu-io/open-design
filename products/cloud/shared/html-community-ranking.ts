@@ -367,6 +367,17 @@ function scoreCandidate(
   const inNetworkBonus = retrievalSource === 'in_network' || retrievalSource === 'both' ? HTML_RANKING_WEIGHTS.inNetworkBonus : 0;
   const affinityBonus = Math.min(2.4, catAff * 0.35 + topicAff * 0.25 + authorAff * 0.25);
   const negativePenalty = HTML_RANKING_WEIGHTS.negative * pNegative;
+  const hasVideo = Boolean(item.previewVideoUrl?.trim());
+  const hasCover = Boolean(item.coverUrl?.trim());
+  const mediaVisualBoost = options.query?.trim()
+    ? 0
+    : hasVideo
+      ? 0.22
+      : hasCover
+        ? 0.1
+        : item.sourceKind === 'user-published'
+          ? 0
+          : -0.12;
 
   const baseScore =
     HTML_RANKING_WEIGHTS.click * pClick
@@ -379,7 +390,8 @@ function scoreCandidate(
     + editorialBoost
     + freshnessBoost
     + inNetworkBonus
-    + affinityBonus;
+    + affinityBonus
+    + mediaVisualBoost;
 
   let recommendReason: HtmlRecommendReason = 'fresh_discovery';
   if (ctx.followedAuthors.has(item.authorId)) recommendReason = 'followed_author';

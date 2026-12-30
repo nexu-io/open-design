@@ -73,6 +73,8 @@ export function VisualReferences({ photos, update, disabled, preview, label, val
                 </Button>
               ) : photo.status === 'unavailable' ? (
                 <span role="status">{name} · {t('Scene image')} · {t('Unavailable')}</span>
+              ) : photo.status === 'failed' && !photo.name ? (
+                <span role="status">{name} · {t('Unavailable')}</span>
               ) : <span role="status">{name} · {photo.status === 'uploading' ? t('Uploading reference...') : t('Upload failed')}</span>}
               {chooseTargets && photo.status === 'ready' && (
                 <Select label={t('Use for Image {n}', { n: i + 1 })} value={photo.target ?? 'unset'} disabled={disabled}
@@ -103,7 +105,8 @@ export function VisualReferences({ photos, update, disabled, preview, label, val
                 <img className="od-wa-product-thumb" alt="" src={assetMediaUrl(pinnedScene.reference.assetId, pinnedScene.reference.versionId)} />
                 {t('Scene image')}
               </Button>
-            ) : <span role="status">{pinnedScene.status === 'uploading' ? t('Uploading reference...') : t('Scene image')}</span>}
+            ) : <span role="status">{pinnedScene.status === 'uploading'
+              ? t('Uploading reference...') : <>{t('Scene image')} · {t('Unavailable')}</>}</span>}
             <Button type="button" size="sm" variant="ghost" aria-label={t('Remove scene image')}
               icon={<RemixIcon name="close-line" size={14} />} disabled={disabled} onClick={onRemoveScene} />
           </div>

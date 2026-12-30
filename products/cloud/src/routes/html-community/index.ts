@@ -14,8 +14,7 @@ import {
   HTML_COMMUNITY_VISIBILITIES,
   isSafeHtmlCommunityUrl,
 } from '../../services/html-community/helpers.ts';
-import type { AuthEnv } from '../../auth/middleware.ts';
-import { parseCookies, readBrowserSessionToken } from '../../auth/session.ts';
+import { optionalBrowserAuth, type AuthEnv } from '../../auth/middleware.ts';
 import type { AuthStore } from '../../auth/store.ts';
 import { isCloudPublishBrowserActor } from '../../services/publish-approval.ts';
 import { buildGamePlayCsp } from '../../infra/game-play-csp.ts';
@@ -201,12 +200,8 @@ export function createHtmlCommunityRoutes(deps: {
     c.header('CDN-Cache-Control', 'no-store');
   });
 
-  const optionalAuth: MiddlewareHandler<AuthEnv> = (c, next) => {
-    if (c.req.header('authorization') !== undefined || readBrowserSessionToken(parseCookies(c.req.header('cookie')))) {
-      return deps.authenticate(c, next);
-    }
-    return next();
-  };
+  const optionalAuth = optionalBrowserAuth(deps.authenticate);
+  const publicReadAuth = optionalBrowserAuth(deps.authenticate, c => c.req.method === 'GET');
 
   async function readJsonBody(c: Context): Promise<unknown> {
     try {
@@ -230,7 +225,7 @@ export function createHtmlCommunityRoutes(deps: {
     });
   }
 
-  app.get('/feed', optionalAuth, async (c) => {
+  app.get('/feed', publicReadAuth, async (c) => {
     try {
       const viewer = await resolveViewer(c);
       const rawSort = c.req.query('sort');
@@ -264,7 +259,7 @@ export function createHtmlCommunityRoutes(deps: {
     }
   });
 
-  app.get('/items/:id', optionalAuth, async (c) => {
+  app.get('/items/:id', publicReadAuth, async (c) => {
     try {
       const viewer = await resolveViewer(c);
       const data = await deps.service.getItem(viewer, c.req.param('id'));
