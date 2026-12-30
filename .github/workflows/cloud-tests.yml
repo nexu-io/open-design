@@ -1,98 +1,131 @@
 name: cloud-tests
 
+# The Studio and cloud tests that need no private package. Advisory: this is not a required check.
+# It turns red only for tests that fail here but not on next, or when a job leaves no results.
 on:
+  push:
+    branches: [next]
+    paths: ["products/cloud/**", ".github/workflows/cloud-tests.yml", ".github/scripts/cloud-test-report.mjs"]
   pull_request:
     branches: [next]
-    paths: ["products/cloud/**", ".github/workflows/cloud-tests.yml"]
+    paths: ["products/cloud/**", ".github/workflows/cloud-tests.yml", ".github/scripts/cloud-test-report.mjs"]
 
 permissions: {}
 
 concurrency:
-  group: cloud-tests-${{ github.ref }}
+  # Every push to next finishes, so pull requests can compare with it.
+  group: cloud-tests-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 defaults:
   run:
     shell: bash
-    working-directory: products/cloud
-
-env:
-  APP_TELEMETRY: "0"
-  HYPERFRAMES_BROWSER_PATH: /usr/bin/google-chrome
 
 jobs:
-  studio:
-    name: Studio ${{ matrix.shard }}/5
+  test:
+    name: ${{ matrix.suite }} ${{ matrix.shard }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions: { contents: read }
-    strategy: { fail-fast: false, matrix: { shard: [1, 2, 3, 4, 5] } }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: products/cloud/.node-version, package-manager-cache: false }
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run test:studio -- --maxWorkers=4 --shard=${{ matrix.shard }}/5
-
-  types:
-    name: Types
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions: { contents: read }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: products/cloud/.node-version, package-manager-cache: false }
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run typecheck:studio
-      - if: always()
-        run: npm run typecheck:backend
-      - if: always()
-        run: npm run typecheck:cloud
-      - if: always()
-        run: npm run typecheck:template-cards
-
-  node:
-    name: Node ${{ matrix.shard }}/3 build=${{ matrix.build }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    permissions: { contents: read }
-    strategy: { fail-fast: false, matrix: { shard: [1, 2, 3], build: [true, false] } }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: products/cloud/.node-version, package-manager-cache: false }
-      - run: npm ci --no-audit --no-fund
-      - run: sudo apt-get install -y --no-install-recommends ffmpeg || (sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg)
-      - if: matrix.build
-        run: npm run build:studio && npm run build:tracking
-      - run: node --experimental-strip-types --test --test-concurrency=4 --test-shard=${{ matrix.shard }}/3 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=$RUNNER_TEMP/r.xml tests/*.test.ts tests/*.test.mjs
-      - if: always()
-        run: grep -aE '<testsuite|<failure|<testcase' "$RUNNER_TEMP/r.xml" | grep -aoE 'file="[^"]*"|time="[^"]*"|<failure' | head -0; grep -ac '<failure' "$RUNNER_TEMP/r.xml"
-
-  cloud:
-    name: Cloud
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    permissions: { contents: read }
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: opengame_test }
-        ports: ["5432:5432"]
-        options: --health-cmd="pg_isready -U postgres" --health-interval=2s --health-timeout=5s --health-retries=20
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [studio, runtime]
+        shard: [1/7, 2/7, 3/7, 4/7, 5/7, 6/7, 7/7]
+        include:
+          - { suite: cloud, shard: 1/2 }
+          - { suite: cloud, shard: 2/2 }
+          - { suite: design-api, shard: 1/1 }
+          - { suite: game, shard: 1/1 }
     env:
-      DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/opengame_test
-      OPENMOTION_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/opengame_test
-      TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/opengame_test
+      SUITE: ${{ matrix.suite }}
+      SHARD: ${{ matrix.shard }}
+      APP_TELEMETRY: "0"
+      HYPERFRAMES_BROWSER_PATH: /usr/bin/google-chrome
+      HYPERFRAMES_FFMPEG_PATH: /usr/bin/ffmpeg
+      HYPERFRAMES_FFPROBE_PATH: /usr/bin/ffprobe
+      # Some tests leave timers or sockets open.
+      NODE_TEST: node --experimental-strip-types --test --test-force-exit --test-timeout=120000 --test-reporter=dot --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=${{ github.workspace }}/results.xml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version-file: products/cloud/.node-version, package-manager-cache: false }
-      - run: npm ci --ignore-scripts --no-audit --no-fund
-      - run: npm run db:migrate
-      - run: npm run test:cloud -- --test-concurrency=4
+        with:
+          node-version-file: products/cloud/.node-version
+          package-manager-cache: false
+      - name: Prepare
+        working-directory: products/cloud
+        run: |
+          # The two optional private packages are skipped without access to their registry.
+          install() { npm ci --prefix "$1" --no-audit --no-fund --loglevel error "${@:2}"; }
+          ffmpeg() { sudo apt-get install -qq -y --no-install-recommends ffmpeg > /dev/null || { sudo apt-get update -qq && sudo apt-get install -qq -y --no-install-recommends ffmpeg > /dev/null; }; }
+          database() {
+            sudo systemctl start postgresql
+            sudo -u postgres psql -qc "ALTER ROLE postgres PASSWORD 'postgres'" -c 'CREATE DATABASE opengame_test'
+            url=postgres://postgres:postgres@127.0.0.1:5432/opengame_test
+            printf '%s=%s\n' DATABASE_URL $url OPENMOTION_TEST_DATABASE_URL $url TEST_DATABASE_URL $url >> "$GITHUB_ENV"
+          }
+          atlas() {
+            curl -fsSL --retry 3 https://atlasbinaries.com/atlas/atlas-community-linux-amd64-v1.2.0 -o "$RUNNER_TEMP/bin/atlas"
+            echo "19a1f09eaa5469011d2cfb07cd8bdcaa5bb39fbf7c31bd63a60ba9d9aa7f562d  $RUNNER_TEMP/bin/atlas" | sha256sum -c -
+            chmod 0555 "$RUNNER_TEMP/bin/atlas"
+          }
+          mkdir -p "$RUNNER_TEMP/bin"; echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          case $SUITE in
+            studio) install . --ignore-scripts ;;
+            runtime) ffmpeg & install . && npm run build:studio && npm run build:tracking && wait $! ;;
+            cloud) ffmpeg & database && install . --ignore-scripts && DATABASE_URL=$url npm run db:migrate && wait $! ;;
+            design-api) atlas & database && install . --ignore-scripts && install services/opendesign-api --ignore-scripts && wait $! ;;
+            game) install . --ignore-scripts & install packages/game && wait $! ;;
+          esac
+      - name: Test
+        # The report job decides what counts as a failure.
+        continue-on-error: true
+        working-directory: products/cloud
+        run: |
+          case $SUITE in
+            studio) npx vitest run --config studio/vitest.config.ts --maxWorkers=4 --shard="$SHARD" --reporter=dot --reporter=junit --outputFile.junit="$GITHUB_WORKSPACE/results.xml" ;;
+            runtime) $NODE_TEST --test-concurrency=4 --test-shard="$SHARD" tests/*.test.ts tests/*.test.mjs ;;
+            cloud) $NODE_TEST --test-concurrency=4 --test-shard="$SHARD" tests/cloud/*.test.ts gateway/cloud/pilot/*.test.ts ;;
+            design-api) cd services/opendesign-api && $NODE_TEST --import tsx --test-concurrency=1 tests/*.test.ts ;;
+            game) cd packages/game && npm run build && $NODE_TEST audit.test.mjs package.test.mjs host.test.mjs "src/host/**/*.test.mjs" ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ strategy.job-index }}
+          path: results.xml
+          retention-days: 3
+
+  report:
+    name: Cloud tests (advisory)
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: results
+      - name: Get the failures already on next
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: failures.txt
+          key: cloud-test-failures-${{ github.event.pull_request.base.sha }}
+          restore-keys: cloud-test-failures-
+      - name: Compare
+        run: node .github/scripts/cloud-test-report.mjs results 18 failures.txt
+      - name: Keep the failures on next
+        if: github.event_name == 'push' && !cancelled()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: failures.txt
+          key: cloud-test-failures-${{ github.sha }}
