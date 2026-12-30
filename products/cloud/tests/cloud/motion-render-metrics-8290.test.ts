@@ -695,8 +695,15 @@ describe('OPEND-8290 Motion render queue wait & export active cancellation metri
       } as unknown as Database;
     };
 
+    const cancelMarkers: boolean[] = [];
     const exportSvc = new ExportService({
       db: makeStatefulExportDb(),
+      cloudTracking: {
+        trackExportFinished(actor: { isSynthetic?: boolean }) {
+          cancelMarkers.push(actor.isSynthetic === true);
+          return true;
+        },
+      } as never,
       storage,
       eventBus,
       surface: 'cloud',
@@ -816,6 +823,12 @@ describe('OPEND-8290 Motion render queue wait & export active cancellation metri
     });
     assert.equal(rSynth.status, 200);
     assert.equal(await getOutcomeCount('user_cancelled'), 1);
+    assert.deepEqual(cancelMarkers, [false, false, true]);
+
+    // A regular cancellation request must also preserve the synthetic marker from the queued job.
+    jobRow = { ...jobRow, id: randomUUID(), state: 'queued', inputPayload: { isSynthetic: true }, resultJson: null };
+    assert.equal((await exportRoutes.request(`http://localhost/exports/${jobRow.id}/cancel`, { method: 'POST' })).status, 200);
+    assert.deepEqual(cancelMarkers, [false, false, true, true]);
 
     // Studio render route CAS guard: when queued CAS loses to concurrent worker claim, zero outcome increment.
     const jidRace = randomUUID();

@@ -126,7 +126,7 @@ export function AgentModelPicker({
   compact = false,
   side = 'top',
 }: {
-  studioId?: 'super_agent' | 'game' | 'motion' | 'design' | 'tv';
+  studioId?: 'super_agent' | 'game' | 'motion' | 'design' | 'odi' | 'tv';
   open: boolean;
   onOpenChange: (next: boolean) => void;
   disabled?: boolean;

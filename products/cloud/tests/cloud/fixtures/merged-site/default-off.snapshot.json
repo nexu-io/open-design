@@ -393,6 +393,7 @@
     "status": 200,
     "headers": {
       "cache-control": "no-store",
+      "clear-site-data": "\"cache\"",
       "content-type": "application/json; charset=utf-8",
       "x-app-generation": "opengame-cloud"
     },
@@ -409,6 +410,7 @@
     "status": 200,
     "headers": {
       "cache-control": "no-store",
+      "clear-site-data": "\"cache\"",
       "content-type": "application/json; charset=utf-8",
       "x-app-generation": "opengame-cloud"
     },

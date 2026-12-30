@@ -91,6 +91,15 @@ it('serves Studio, Motion, assets and OIDC on one prefix and keeps legacy respon
   assert.equal(target.searchParams.get('returnTo'), '/studio/motion');
   assert.match(start.headers.get('set-cookie')!, /Path=\/studio\/auth\/legacy-handoff/);
   t.diagnostic(`GET /studio/auth/legacy-handoff/start (document navigation) ${start.status} to legacy host`);
+  // Studio's reachability check is a fetch: it gets the same kind of redirect, without any hand-off state.
+  const check = await app.request('/studio/auth/legacy-handoff/start?check=1&returnTo=%2Fstudio%2Fmotion', {
+    headers: { ...headers, 'sec-fetch-mode': 'cors', 'sec-fetch-dest': 'empty' },
+  });
+  assert.equal(check.status, 302);
+  // The site router drops any other location: same page, a 64-hex `sh`, a Studio `returnTo` and nothing else.
+  assert.equal(check.headers.get('location'), target.origin + '/auth/legacy-handoff?sh=' + '0'.repeat(64) + '&returnTo=%2Fstudio%2Fmotion');
+  assert.deepEqual([...new URL(check.headers.get('location')!).searchParams.keys()], [...target.searchParams.keys()]);
+  assert.equal(check.headers.get('set-cookie'), null);
   const asset = await app.request('/studio/editor-assets/index-fixture.js', { headers });
   assert.equal(await asset.text(), 'console.log("fixture");');
   const login = await app.request('/studio/auth/login?returnTo=%2Fstudio%2Fmotion', { headers });

@@ -1728,3 +1728,56 @@ test('Pilot attributes library limits before generic save and storage failures',
     assert.deepEqual({ outcome, failureStage, failureCode, failureCategory }, expected);
   }
 });
+
+test('Pilot preserves explicit submission codes across JSON, HTTP bodies and tool wrappers', async () => {
+  const { classifyMediaGenerationFailure } = await import('../../src/workers/media-generate-failure.ts');
+  const eventFor = (output: unknown) => extractPilotMediaGenerationEvents({
+    chatId: 'chat-submit', callId: 'call-submit', tool: 'opendesign_capability_run',
+    args: { requestId: 'req-submit', capabilityId: 'text-to-video', model: 'opendesign:happywan-lite' },
+    output, ok: false, durationMs: 20, boundProjects: [], activeArtifacts: [],
+  })[0]!;
+  for (const [code, status, category] of [
+    ['request_state_unknown', 409, 'infra'],
+    ['server_busy', 503, 'upstream'],
+  ] as const) {
+    const body = { error: { code, message: 'Submission failed' } };
+    for (const output of [
+      JSON.stringify(body),
+      { httpStatus: status, error: code },
+      { code: 'internal_error', status, body },
+      { code: 'capability_run_failed', status, body: JSON.stringify(body) },
+      { job: { id: 'job-1', state: 'failed', modality: 'video', errorCode: 'unknown_error', ...body } },
+      { code: 'service_unavailable', details: { legacyCode: code.toUpperCase() } },
+      `[media_error:provider_error] HTTP ${status}: ${JSON.stringify(body)}`,
+      `[media_error:${code}] Submission failed`,
+      `[media_error:unknown_error] HTTP ${status} [code=${code.toUpperCase()}]`,
+    ]) {
+      const event = eventFor(output);
+      assert.equal(event?.caller, 'own_agent', JSON.stringify(output));
+      assert.equal(event.failureCode, code, JSON.stringify(output));
+      assert.equal(event.failureCategory, category);
+      assert.equal(event.failureStage, 'upstream');
+      assert.equal(event.upstreamErrorCode, code);
+    }
+    assert.deepEqual(classifyMediaGenerationFailure('internal_error', 'generating', false, { upstreamCode: code }), {
+      failureStage: 'upstream', failureCode: code, failureCategory: category,
+    });
+    assert.equal(eventFor({ message: `not_${code}` }).upstreamErrorCode, `not_${code}`);
+    const uncoded = eventFor({ httpStatus: status });
+    assert.equal(uncoded.upstreamErrorCode, `http_${status}`);
+    assert.notEqual(uncoded.failureCode, code);
+  }
+  for (const output of [
+    { code: 'insufficient_balance', message: 'Previous failure: server_busy' },
+    '[media_error:insufficient_balance] Previous failure: server_busy',
+    'insufficient_balance: Previous failure: request_state_unknown',
+    '[code=insufficient_balance] Previous failure: server_busy',
+  ]) {
+    const balance = eventFor(output);
+    assert.equal(balance.failureCode, 'insufficient_balance', JSON.stringify(output));
+    assert.equal(balance.failureCategory, 'user');
+    assert.equal(balance.upstreamErrorCode, 'insufficient_balance');
+  }
+  assert.equal(eventFor({ code: 'UPSTREAM_REQUEST_STATE_UNKNOWN' }).upstreamErrorCode, 'request_state_unknown');
+  assert.equal(eventFor({ code: 'cancelled', error: 'server_busy' }).outcome, 'cancelled');
+});
