@@ -5,6 +5,7 @@ import {
   STUDIO_DRAFT_OWNER_KEY as ownerKey,
 } from '../../../shared/draft-carry';
 import { clearAdsHeroGuestDraft, clearAdsStudioSeed, RUN_VISUAL_PREFIX } from '../scenario/adsStudioSeed';
+import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
 import { checkMissedLogout, getPrivateSwrIdentity, subscribePrivateStorageInvalidation } from './swrCache';
@@ -54,7 +55,17 @@ export function revokeStudioIntent(storage: Storage) {
   removeStoredValue(storage, GUEST_STUDIO_AUTOSUBMIT_KEY);
 }
 
-export type RecoveredText = { text: string; returnTo?: string; composer?: string; modeId?: string | null; parked?: RecoveredText[] };
+export type SkillPreviewText = { skillKey: string; text: string };
+export type RecoveredText = {
+  text: string; returnTo?: string; composer?: string; modeId?: string | null;
+  parked?: RecoveredText[]; skillPreview?: SkillPreviewText;
+};
+
+// A retry can restore words to their editors, never a selection or permission to send.
+export function readSkillPreviewText(value?: SkillPreviewText): SkillPreviewText | undefined {
+  if (typeof value?.text !== 'string' || typeof value.skillKey !== 'string') return;
+  return { skillKey: value.skillKey, text: value.text };
+}
 
 // A different tab may have populated the cold account cache while this tab was at the identity provider.
 export function guestDraftForLogin(key: string, revision: string | null) {
@@ -64,8 +75,14 @@ export function guestDraftForLogin(key: string, revision: string | null) {
   if (!raw) return;
   const draft = JSON.parse(raw);
   if (typeof draft?.text !== 'string' || (key ? draft.idempotencyKey !== key : draft.autoSend)) return;
+  const preview = draft.composer === 'agent' && draft.previewHome?.composer === 'agent'
+    && draft.previewHome.modeId === null && typeof draft.previewHome.text === 'string';
+  const item = preview && draft.attachments?.[0];
+  const skillPreview = item && ['skill', 'design-skill', 'workflow'].includes(item.kind) && typeof item.id === 'string'
+    ? { skillKey: resourceAttachmentKey({ kind: item.kind, id: item.id }), text: draft.text as string }
+    : readSkillPreviewText(draft.skillPreview);
   return {
-    raw, text: draft.text as string,
+    raw, text: (preview ? draft.previewHome.text : draft.text) as string, skillPreview,
     returnTo: draft.returnTo as string | undefined,
     composer: draft.composer as string | undefined,
     modeId: draft.modeId as string | null | undefined,

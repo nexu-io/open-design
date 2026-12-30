@@ -233,6 +233,7 @@ import {
   buildGuestSendDraftSnapshot,
   clearMatchingGuestSendDraft,
   consumeGuestSendDraft,
+  guestComposerSnapshot,
   saveGuestSendDraft,
   useGuestSendDraftLifecycle,
   type GuestSendDraft,
@@ -651,6 +652,7 @@ export function ConversationStream({
     scope: string;
   } | null>(null);
   const detailItem = detail?.scope === effectiveScopeKey && !chat ? detail.item : null;
+  const unsentPreview = useRef<GuestSendDraft['skillPreview']>(undefined);
   // Preview files must never replace the workspace attachment tray, even if
   // closing the dialog and suspending the composer happen in the same commit.
   const [previewAttachments, setPreviewAttachments] = useState<SuperAgentResourceAttachment[]>([]);
@@ -1276,16 +1278,19 @@ export function ConversationStream({
     example: exampleDraftRef.current,
   });
 
-  const applyComposerDraft = (snapshot: ComposerDraft, resetHistory = false, setAttachments = onAttachmentsChange) => {
-    setSelectedStarter(snapshot.starter);
-    exampleDraftRef.current = snapshot.example;
+  const applyComposerContent = (snapshot: ComposerSnapshot, resources: SuperAgentResourceAttachment[], resetHistory: boolean) => {
     setText(snapshot.text);
     setSegments(snapshot.segments);
     setInlineMentions(snapshot.mentions);
     prevInlineKeysRef.current = new Set(snapshot.mentions.map(resourceKey));
+    composerRef.current?.setStructuredContent(snapshot.text, snapshot.segments, resources, { resetHistory });
+  };
+  const applyComposerDraft = (snapshot: ComposerDraft, resetHistory = false, setAttachments = onAttachmentsChange) => {
+    setSelectedStarter(snapshot.starter);
+    exampleDraftRef.current = snapshot.example;
     attachmentsRef.current = snapshot.attachments;
     setAttachments(snapshot.attachments);
-    composerRef.current?.setStructuredContent(snapshot.text, snapshot.segments, snapshot.attachments, { resetHistory });
+    applyComposerContent(snapshot, snapshot.attachments, resetHistory);
     pendingHiddenInstructionsRef.current = snapshot.hiddenInstructions;
     pendingContextTagsRef.current = snapshot.contextTags;
     setActiveModeId(snapshot.modeId);
@@ -1311,16 +1316,18 @@ export function ConversationStream({
     }
     // Lexical may not have committed the restored text before this layout effect.
     const snapshot = resume?.previewHome
-      ? { text: resume.previewHome.text, segments: [], mentions: [] }
+      ? guestComposerSnapshot(resume.previewHome)
       : composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
     const home = parkDraft(captureComposerDraft(snapshot, attachmentsRef.current));
+    const recovered = unsentPreview.current;
+    const previewText = recovered?.skillKey === resourceKey(item) ? recovered.text : '';
     setDetail({
       item, back, home: { ...home, uploads: uploadBatchItems }, scope: effectiveScopeKey,
-      guestHome: { ...guestDraftInput(), text: home.text, attachments: home.attachments },
+      guestHome: { ...guestDraftInput(), text: home.text, segments: home.segments, attachments: home.attachments },
     });
     setUploadBatchItems([]);
     applyComposerDraft({
-      text: resume?.text ?? '', segments: [], mentions: [],
+      ...(resume ? guestComposerSnapshot(resume) : { text: previewText, segments: [], mentions: [] }),
       attachments: [item, ...(resume?.attachments ?? []).filter(resource => !isSkillResource(resource))], modeId: null,
       modeOptions: initialModeOptions(), editedKeys: [], appliedMoneyDefaultPortrait: false, starter: null, example: null,
     }, true, setPreviewAttachments);
@@ -1328,6 +1335,9 @@ export function ConversationStream({
   }
   function closeDetail() {
     if (!detail || submittingRef.current) return;
+    if (unsentPreview.current?.skillKey === resourceKey(detail.item)) {
+      unsentPreview.current = text ? { skillKey: resourceKey(detail.item), text } : undefined;
+    }
     setMentionMenuOpen(false);
     setDetail(null);
     invalidatePendingUploads();
@@ -1384,6 +1394,7 @@ export function ConversationStream({
     const starter = pendingStarter.current;
     pendingStarter.current = null;
     if (previous.draftOwner !== draftOwner) {
+      unsentPreview.current = undefined;
       resetSelection({ discardPending: true });
       handleDraftOwnerTransition({
         previousUserId: previous.draftAccountUserId,
@@ -1569,7 +1580,7 @@ export function ConversationStream({
   const guestDraftIdentityRef = useRef(guestDraftIdentity); guestDraftIdentityRef.current = guestDraftIdentity;
   const awaitingCloudIdentity = getCachedCloudDisklessMode() && !cloudGuest && !getPrivateSwrIdentity();
   const guestDraftInput = (): GuestSendDraftBuildInput => ({
-    text, attachments, exampleText: exampleDraftRef.current?.text, gameTemplate, templateAttachment: findSocialTemplateAttachment(attachments), projectStarterId: projectStarter?.id,
+    text, segments, attachments, exampleText: exampleDraftRef.current?.text, gameTemplate, templateAttachment: findSocialTemplateAttachment(attachments), projectStarterId: projectStarter?.id,
     hasLocalMotionFiles: localMotionFiles.length > 0,
     motionGallery, motionSelection: motionTabs ? motionSelection : undefined, modeId: activeMode?.id ?? null, modeOptions,
     appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl,
@@ -1577,8 +1588,13 @@ export function ConversationStream({
   const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, approvedSendId, verifyingLogin } = useGuestSendDraftLifecycle({
     active, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length), draftStudio,
     canSubmit, submittingRef, identity: guestDraftIdentity, activeModeId: activeMode?.id, gameTemplateId: modeOptionsRef.current.gameTemplate?.id,
-    // A reload returns to Create. Only an explicit send should carry the preview through sign-in.
-    routeCtx, getPageHideSnapshot: () => buildGuestSendDraftSnapshot(detailItem && detail ? detail.guestHome : guestDraftInput()),
+    routeCtx, getPageHideSnapshot: () => {
+      // Only an explicit send can authorize a preview. Reloads keep the two texts separate.
+      const skillPreview = detailItem && (text || unsentPreview.current?.skillKey === resourceKey(detailItem))
+        ? { skillKey: resourceKey(detailItem), text }
+        : isHomeComposer ? unsentPreview.current : undefined;
+      return buildGuestSendDraftSnapshot({ ...(detailItem && detail ? detail.guestHome : guestDraftInput()), skillPreview });
+    },
     onAutoSubmit: () => handleSubmitRef.current(),
   });
   const pickerStudioId = resolvePickerStudioId(requestedMode, chat);
@@ -1592,7 +1608,16 @@ export function ConversationStream({
       setActiveModeId, updateModeOptions, clearFirstSend: () => { firstSendRef.current = null; },
       setSelectedRemix: p => { selectedRemix.current = gameRemixIntent(p); }, setSelectedStarter,
       currentAttachments: attachmentsRef.current, resourceKey, keepLatestDesignTemplate, maxTurnAttachments: MAX_TURN_ATTACHMENTS,
-      onAttachmentsChange, getGameRemixPrompt, fillExampleDraft, setPlainDraftText: tVal => { setText(tVal); composerRef.current?.setPlainText(tVal); },
+      onAttachmentsChange: items => {
+        // The editor can report restored mentions before the attachment state renders.
+        attachmentsRef.current = items;
+        onAttachmentsChange(items);
+      },
+      getGameRemixPrompt, fillExampleDraft, setPlainDraftText: value => {
+        const snapshot = guestComposerSnapshot(saved);
+        if (snapshot.mentions.length) applyComposerContent(snapshot, snapshot.mentions, true);
+        else { setText(value); composerRef.current?.setPlainText(value); }
+      },
     });
   };
   async function startSignInToSend({ pickerEntryId, instantHandoffOverride }: { pickerEntryId?: string; instantHandoffOverride?: InstantStarterHandoff } = {}) {
@@ -1605,11 +1630,12 @@ export function ConversationStream({
     const signIn = prepareComposerSignIn(routeCtx, signInCtx);
     const shouldAutoSend = !pickerEntryId && !resolvedInstantHandoff && hasDraft;
     const home = shouldAutoSend && detail && detailItem ? buildGuestSendDraftSnapshot(detail.guestHome) : null;
+    if (home && detailItem) unsentPreview.current = { skillKey: resourceKey(detailItem), text };
     const { draft, hasSavedDraft, serializedDraft } = buildInstantSignInDraftSnapshot({
       signInCtx, attachments, projectStarterId: projectStarter?.id, motionGallery, motionSelection: motionTabs ? motionSelection : undefined,
       appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl,
       shouldAutoSend, buildFallbackSnapshot: options => buildGuestSendDraftSnapshot({
-        ...guestDraftInput(), ...options, previewHome: home?.hasSavedDraft ? home.draft : undefined,
+        ...guestDraftInput(), ...options, previewHome: home?.draft,
       }),
     });
     const saveRedirectDraft = () => saveGuestSendDraft(hasSavedDraft, serializedDraft);
@@ -1881,6 +1907,9 @@ export function ConversationStream({
     );
     if (chat?.messages.length || draftSeed || gameTemplateSeed || hasLiveDraft || (gameDraftReady && hasDraft)) return;
     const original = saved.previewHome ?? saved;
+    const skill = saved.previewHome && saved.attachments?.find(isSkillResource);
+    if (skill) unsentPreview.current = { skillKey: resourceKey(skill), text: saved.text };
+    else if (saved.skillPreview) unsentPreview.current = saved.skillPreview;
     applyRestoredGuestDraft(original);
     if (saved.previewHome && approvedSendId(saved)) setResumePreview(saved);
     else onGuestDraftRestored(original);
@@ -3059,6 +3088,7 @@ export function ConversationStream({
           // The first send can materialize its chat without a scope change, so
           // the navigation effect may never get a chance to park Create.
           studioDrafts.current.set('create', detail.home);
+          if (unsentPreview.current?.skillKey === resourceKey(detailItem)) unsentPreview.current = undefined;
           setDetail(null);
         }
         if (!ok) {

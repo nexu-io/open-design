@@ -9,14 +9,16 @@ import type { AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import { PILOT_AGENT_ID, PILOT_RUNTIME_ID } from '../../../shared/agent-runtimes';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { readStorage } from '../gameHostBoundary/storage';
-import { completeRedirect, prepareRedirect } from '../../tests/guestLoginTestHarness';
+import { completeRedirect, prepareRedirect, signedIn } from '../../tests/guestLoginTestHarness';
+import { takeGuestLoginReturn, verifyGuestLoginReturn } from '../motion/guestAction';
 import { consumeAuthCancelledFromUrl } from '../motion/authRecoveryStore';
 import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTestUtils';
 import { I18nProvider } from '../i18n/I18n';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
-import { ConversationStream } from './ConversationStream';
+import { ConversationStream, preloadModeResourceShowcase } from './ConversationStream';
+import { preloadConversationPromptEditor } from './DeferredPromptEditor';
 import { typeInComposer } from './motionComposer.test-utils';
 import { mergeSocialHandoffAttachments } from './socialTemplateComposer';
 
@@ -43,6 +45,8 @@ vi.mock('../motion/trackingV2', async importOriginal => ({
   ...(await importOriginal<typeof import('../motion/trackingV2')>()),
   trackV2ElementClicked: vi.fn(() => 'queued'),
 }));
+
+await Promise.all([preloadModeResourceShowcase(), preloadConversationPromptEditor()]);
 
 const READY_RUNTIME: AgentRuntimeInfo = {
   id: PILOT_RUNTIME_ID,
@@ -400,22 +404,43 @@ it.each(['untouched', 'edited'])('restores the guest Create brief after refreshi
   expect(restored.sends).toHaveLength(0);
 });
 
-it.each(['cancel', 'cancel long brief', 'success', 'success long brief'])('separates Create and skill drafts across a sign-in redirect: %s', async result => {
+it.each([
+  'cancel', 'cancel long brief', 'success', 'success long brief', 'cancel inline', 'success inline',
+  'success workflow', 'interrupted', 'interrupted long brief',
+])('separates Create and skill drafts across a sign-in redirect: %s', async result => {
   cloudState.guest = true;
   const originalPath = location.pathname + location.search + location.hash;
   history.replaceState(null, '', '/agent');
   const success = result.startsWith('success');
+  const interrupted = result.startsWith('interrupted');
+  const workflow = { kind: 'workflow', id: 'ad-campaign', title: 'Ad campaign' } as const;
+  const design = { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' } as const;
+  const inline = result.endsWith('inline') ? workflow : result.endsWith('workflow') ? design : null;
+  const preview = result.endsWith('workflow') ? workflow : design;
   const brief = result.endsWith('long brief') ? '设计🎨'.repeat(3000) : 'My original brief';
+  const previewText = result.endsWith('long brief') ? '预览🎞'.repeat(3000) : 'Preview only';
   const openLibrary = vi.fn<(library: CreationLibrary) => void>();
   const requests: EntitlementModalRequest[] = [];
   const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
   try {
-    createHarness([SOCIAL_TEMPLATE], openLibrary);
+    const initial = createHarness([SOCIAL_TEMPLATE], openLibrary);
     await flush();
     await typeInComposer(editor(), brief);
-    await openSkillPreview(openLibrary, { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' });
+    if (inline) {
+      await pickHomeStarter('More skills');
+      const library = openLibrary.mock.calls.at(-1)![0];
+      const view = library.render(vi.fn(), vi.fn()) as ReactElement<{ onSelect: (item: SuperAgentResourceAttachment) => void }>;
+      await act(async () => view.props.onSelect(inline));
+      await flush();
+      expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain(inline.title);
+    }
+    const originalText = editor().textContent;
+    const originalAttachments = initial.getAttachments();
+    expect(originalText).toContain(brief);
+    expect(originalAttachments).toContainEqual(SOCIAL_TEMPLATE);
+    await openSkillPreview(openLibrary, preview);
     const dialog = document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
-    await typeInComposer(dialog.querySelector<HTMLElement>('.om-sa-composer-editor')!, 'Preview only');
+    await typeInComposer(dialog.querySelector<HTMLElement>('.om-sa-composer-editor')!, previewText);
     await act(async () => dialog.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
     await flush();
     expect(requests).toHaveLength(1);
@@ -423,10 +448,20 @@ it.each(['cancel', 'cancel long brief', 'success', 'success long brief'])('separ
     prepareRedirect(requests[0].entryId!);
     window.dispatchEvent(new PageTransitionEvent('pagehide'));
     expect(JSON.parse(readStorage('session', 'om:sa-guest-send-draft')!)).toMatchObject({
-      text: 'Preview only', autoSend: true, attachments: [{ id: 'frontend-design' }],
+      text: previewText, autoSend: true, attachments: [preview],
     });
     act(() => root!.unmount());
-    if (success) {
+    if (interrupted) {
+      await completeRedirect({ slow: true });
+      window.dispatchEvent(new PageTransitionEvent('pagehide'));
+      takeGuestLoginReturn();
+      await verifyGuestLoginReturn({ state: 'signed-in', userId: signedIn.userId, activeWorkspace: { id: signedIn.workspaceId } });
+      cloudState.guest = false;
+      const recovery = JSON.parse(readStorage('session', 'om:sa-guest-send-draft')!);
+      expect(recovery.autoSend).toBeUndefined();
+      expect(recovery.idempotencyKey).toBeUndefined();
+      expect(recovery.attachments).toBeUndefined();
+    } else if (success) {
       await completeRedirect();
       cloudState.guest = false;
     } else {
@@ -434,26 +469,47 @@ it.each(['cancel', 'cancel long brief', 'success', 'success long brief'])('separ
       expect(consumeAuthCancelledFromUrl()).toBe(true);
     }
     root = createRoot(container!);
-    const restored = createHarness();
+    const restored = createHarness([], openLibrary);
     await flush();
     if (success) {
       expect(restored.sends).toHaveLength(1);
-      expect(restored.sends[0].text).toContain('Preview only');
+      expect(restored.sends[0].text).toContain(previewText);
       expect(restored.sends[0].text).not.toContain(brief);
-      expect(restored.sends[0].meta?.overrideAttachments).toEqual([expect.objectContaining({ id: 'frontend-design' })]);
+      expect(restored.sends[0].meta?.overrideAttachments).toEqual([preview]);
       restored.visit('chat');
     } else {
       expect(restored.sends).toHaveLength(0);
-      expect(editor().textContent).toBe(brief);
-      expect(restored.getAttachments()).toEqual([SOCIAL_TEMPLATE]);
+      expect(editor().textContent).toBe(originalText);
+      expect(restored.getAttachments()).toEqual(interrupted ? [] : originalAttachments);
       restored.visit('design');
     }
     await flush();
     restored.visit('create');
     await flush();
-    expect(editor().textContent).toBe(brief);
-    expect(restored.getAttachments()).toEqual([SOCIAL_TEMPLATE]);
+    expect(editor().textContent).toBe(originalText);
+    expect(restored.getAttachments()).toEqual(interrupted ? [] : originalAttachments);
     expect(restored.sends).toHaveLength(success ? 1 : 0);
+    if (!success) {
+      for (const item of [workflow, preview]) {
+        await openSkillPreview(openLibrary, item);
+        const reopened = document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+        expect(reopened.querySelector('.om-sa-composer-editor')?.textContent).toBe(item === preview ? previewText : '');
+        await act(async () => reopened.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+        await flush();
+        expect(editor().textContent).toBe(originalText);
+        expect(restored.sends).toHaveLength(0);
+      }
+    }
+    if (inline) {
+      expect(editor().querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+      if (success) {
+        await act(async () => sendBtn().click());
+        await flush();
+        expect(restored.sends[1].meta?.segments).toContainEqual(
+          expect.objectContaining({ type: 'mention', kind: inline.kind, label: inline.title }),
+        );
+      }
+    }
   } finally {
     unsubscribe();
     history.replaceState(null, '', originalPath);

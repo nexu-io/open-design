@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { GameCard } from '../../../shared/game-contract';
+import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { sanitizeV2EntityId, sanitizeV2Uuid } from '../../../tracking/v2/contract.ts';
 import type { V2Page, V2PageScene, V2Studio } from '../../../tracking/v2/enums.ts';
 import { useGuestSendPermission } from '../gameHostBoundary/guestSend';
 import { currentReturnToPath } from '../motion/authRecoveryStore';
+import { readSkillPreviewText, type SkillPreviewText } from '../motion/studioDraftSession';
 import { trackV2ElementViewed } from '../motion/trackingV2';
 import type { DraftStudio } from './composerDraftTypes';
+import type { ComposerSnapshot } from './composerSnapshot';
+import { snapshotFromSegments } from './nativeComposerDraft';
 import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './modeComposerHelpers';
 import type { MotionGallerySelection, SuperAgentCreationModeId } from './ModeResourceShowcase';
 import type { MotionSelection } from './motionComposerTracking';
@@ -30,11 +34,14 @@ export type GuestSendDraft = GuestDraft & {
   modeOptions?: ModeComposerOptions;
   appliedMoneyDefaultPortrait?: boolean;
   savedAt?: number;
+  inlineMentions?: { offset: number; attachmentKey: string }[];
+  skillPreview?: SkillPreviewText;
   previewHome?: GuestSendDraft;
 };
 
 export function consumeGuestSendDraft() {
   const saved = consumeGuestDraft<GuestSendDraft>('agent');
+  if (saved?.skillPreview) saved.skillPreview = readSkillPreviewText(saved.skillPreview);
   const home = saved?.previewHome;
   if (saved && home) {
     // The underlying Create draft is never a second send intent.
@@ -43,6 +50,7 @@ export function consumeGuestSendDraft() {
           text: home.text, composer: 'agent', modeId: null, example: home.example,
           gameTemplate: home.gameTemplate, projectStarterId: home.projectStarterId, modeOptions: home.modeOptions,
           attachments: publicAttachments(home.attachments),
+          inlineMentions: home.inlineMentions,
           templateAttachment: home.templateAttachment && publicAttachments([home.templateAttachment])[0],
         }
       : undefined;
@@ -52,6 +60,8 @@ export function consumeGuestSendDraft() {
 
 export interface GuestSendDraftBuildInput {
   text: string;
+  segments?: ComposerSnapshot['segments'];
+  skillPreview?: SkillPreviewText;
   example?: boolean;
   exampleText?: string;
   gameTemplate: GameCard | null;
@@ -73,8 +83,37 @@ export interface GuestSendDraftBuildInput {
   previewHome?: GuestSendDraft;
 }
 
+// Offsets distinguish real chips from identical typed text without storing the whole brief twice.
+export function guestComposerSnapshot(saved: GuestSendDraft): ComposerSnapshot {
+  const { text, inlineMentions } = saved;
+  const segments: ComposerSnapshot['segments'] = [];
+  if (!Array.isArray(inlineMentions) || !inlineMentions.length) return { text, segments, mentions: [] };
+  const attachments = new Map(saved.attachments?.map(item => [resourceAttachmentKey(item), item]));
+  let cursor = 0;
+  for (const mention of inlineMentions) {
+    if (!Number.isInteger(mention?.offset) || mention.offset < cursor) continue;
+    const { offset, attachmentKey } = mention;
+    const item = attachments.get(attachmentKey);
+    if (!item || !text.startsWith('@' + item.title, offset)) continue;
+    if (cursor < offset) segments.push({ type: 'text', text: text.slice(cursor, offset) });
+    segments.push({ type: 'mention', attachmentKey, label: item.title, kind: item.kind });
+    cursor = offset + item.title.length + 1;
+  }
+  if (cursor < text.length) segments.push({ type: 'text', text: text.slice(cursor) });
+  return snapshotFromSegments(segments, [...attachments.values()]);
+}
+
 export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
   const attachments = publicAttachments(input.attachments);
+  const publicKeys = new Set(attachments.map(resourceAttachmentKey));
+  const inlineMentions: GuestSendDraft['inlineMentions'] = [];
+  let offset = 0;
+  for (const segment of input.segments ?? []) {
+    if (segment.type === 'mention' && publicKeys.has(segment.attachmentKey)) {
+      inlineMentions.push({ offset, attachmentKey: segment.attachmentKey });
+    }
+    offset += segment.type === 'mention' ? segment.label.length + 1 : segment.text.length;
+  }
   const templateAttachment = input.templateAttachment && publicAttachments([input.templateAttachment])[0];
   const modeOptions = { ...input.modeOptions, codingWorkdir: '' };
   const hasOptions = modeOptions.explicitOptionKeys?.some(key => {
@@ -82,7 +121,7 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     return JSON.stringify(modeOptions[field]) !== JSON.stringify(DEFAULT_MODE_COMPOSER_OPTIONS[field]);
   });
   const hasContent = Boolean(
-    input.text.trim() || input.gameTemplate || templateAttachment || input.projectStarterId || input.cloneUrl || attachments.length,
+    input.text.trim() || input.skillPreview?.text || input.gameTemplate || templateAttachment || input.projectStarterId || input.cloneUrl || attachments.length,
   );
   // Local files stay in memory. After a redirect the selection alone cannot be sent.
   const selectionOnly = !hasContent && input.hasLocalMotionFiles && input.motionSelection && input.motionSelection.category !== 'none';
@@ -93,6 +132,8 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
     example: input.example ?? (Boolean(input.text.trim()) && input.exampleText === input.text),
     gameTemplate: input.gameTemplate,
     ...(attachments.length ? { attachments } : {}),
+    ...(inlineMentions.length ? { inlineMentions } : {}),
+    ...(input.skillPreview?.text ? { skillPreview: input.skillPreview } : {}),
     ...(templateAttachment ? { templateAttachment } : {}),
     ...(input.instantHandoffRestore ? { instantHandoffRestore: true } : {}),
     ...(input.hiddenInstructions ? { hiddenInstructions: input.hiddenInstructions } : {}),
