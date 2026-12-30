@@ -52,7 +52,7 @@ const runPath = workflowAppsApiPath('/drama-ad/runs/' + completed.runId);
 
 async function render(run = completed) {
   const actions = {
-    onCopy: vi.fn(), onClone: vi.fn(), onExport: vi.fn(),
+    onCopy: vi.fn(), onExport: vi.fn(),
     onZoom: vi.fn(), onStitch: vi.fn(), onReroll: vi.fn(),
   };
   function Viewer() {
@@ -82,6 +82,7 @@ function checkVersion(slot: string) {
 
 it('switches the player and download together and keeps the full ZIP unfiltered', async () => {
   await render();
+  expect(container.querySelector('.od-wa-delivery-meta')?.textContent).not.toContain('$0.30');
   checkVersion('final');
   await act(async () => button('Clean · Dialogue only').click());
   checkVersion('clean');
@@ -143,7 +144,7 @@ it('links original assets and shows approved images and script settings without 
   expect(actions.onZoom).toHaveBeenLastCalledWith(workflowAssetContentPath('look', 'r2'));
   await act(async () => button('Product photo').click());
   expect(actions.onZoom).toHaveBeenLastCalledWith(workflowAssetContentPath('item', 'p1'));
-  expect(container.querySelector('.od-wa-pane-head button[aria-label="Close"]')).toBeNull();
+  expect(Array.from(container.querySelectorAll('.od-wa-pane-head button'), el => el.textContent?.trim())).toEqual(['Copy task']);
   await act(async () => button('Copy task').click());
   expect(actions.onCopy).toHaveBeenCalledExactlyOnceWith(completed);
 });

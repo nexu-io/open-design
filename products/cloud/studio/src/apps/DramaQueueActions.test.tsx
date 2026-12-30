@@ -2,18 +2,33 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { DRAMA_AD_MODEL_PRESETS, type WorkflowAppRunRecord } from '../../../shared/workflow-apps';
+import type { WorkflowAppRunRecord } from '../../../shared/workflow-apps';
+import type { Model } from '../../../shared/gateway';
+import { DramaQuoteContext } from './dramaQuoteContext';
 import { I18nProvider } from '../i18n/I18n';
 import { DramaAdQueuePanel } from './DramaAdQueuePanel';
 import { ApproveQueueTasks } from './DramaQueueActions';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const preset = { ...DRAMA_AD_MODEL_PRESETS[0], shotUsd: 0.17 };
+const video: Model = {
+  modelId: 'cinema', id: 'opendesign:cinema', provider: 'opendesign', label: 'Cinema', source: 'live',
+  mode: 'text-to-video', modality: 'video', maxInputImages: 2,
+  nativeOptions: { durations: [5, 8], ratios: ['9:16'], image_roles: ['reference'] },
+};
+const context = { scope: 'me', workspaceId: 'test', videoModels: [video], imageModels: [] };
+let unit: number;
+const fetchQuote = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+  const { items } = JSON.parse(String(init?.body));
+  return Response.json({ estimates: items.map(({ id, durationSec }: { id: string; durationSec: number }) => ({
+    id, costUsd: durationSec === 8 ? 0.41 : unit, exact: true, waived: false, batchCount: 1,
+  })) });
+});
+const settle = () => act(async () => { await vi.advanceTimersByTimeAsync(350); });
 const run: WorkflowAppRunRecord = {
   appSlug: 'drama-ad', batchId: 'batch', runId: 'mine', workspaceId: 'workspace', userId: 'me',
   mode: 'confirm_turnaround', title: 'Seaside', status: 'awaiting_confirmation', currentStep: 'confirm_turnaround',
-  input: { title: 'Seaside', videoModel: preset.modelId }, errorMessage: null, creditsCharged: 0,
+  input: { title: 'Seaside', videoModel: video.id }, errorMessage: null, creditsCharged: 0,
   createdAt: '', updatedAt: '', createdAtMs: 0, updatedAtMs: 0,
   state: {
     steps: [], traces: [], outputs: {},
@@ -32,6 +47,9 @@ let root: Root;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  unit = 0.17;
+  vi.useFakeTimers();
+  vi.stubGlobal('fetch', fetchQuote);
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -40,6 +58,8 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   container.remove();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]');
@@ -49,16 +69,17 @@ const click = async (label: string) => act(async () => button(label).click());
 
 async function panel(ownerId = 'me') {
   await act(async () => root.render(
-    <I18nProvider>
+    <I18nProvider><DramaQuoteContext.Provider value={context}>
       <DramaAdQueuePanel
-        production runs={[run, other]} ownerId={ownerId} presets={[preset]} onRename={rename}
+        production runs={[run, other]} ownerId={ownerId} onRename={rename}
         queueScope="team" queueFilter="all" queueCounts={{ all: 2, review: 2, running: 0, done: 0, error: 0 }}
         filteredRuns={[run, other]} selectedRun={null} todayCompleted={0} runVideoModelLabel={() => 'Video'}
         onScopeChange={vi.fn()} onFilterChange={vi.fn()} onManualRefresh={vi.fn()}
         onBatchApprove={approve} onSelectRun={select} onOpenExport={vi.fn()}
       />
-    </I18nProvider>,
+    </DramaQuoteContext.Provider></I18nProvider>,
   ));
+  await settle();
 }
 
 it('lets the owner rename a task without opening the card and ignores Enter from an active IME', async () => {
@@ -104,13 +125,15 @@ it('confirms only the signed-in owner’s pending clips at current workspace pri
 });
 
 it('withdraws consent when any reviewed version, run, clip, price or preview changes', async () => {
-  async function render(current = run, shotUsd = 0.17, blocked = false) {
+  async function render(current = run, rate = 0.17, blocked = false) {
+    unit = rate;
     await act(async () => root.render(
-      <I18nProvider>
-        <ApproveQueueTasks runs={[current]} ownerId="me" presets={[{ ...preset, shotUsd }]} batchBlocked={blocked}
+      <I18nProvider><DramaQuoteContext.Provider value={{ ...context, scope: 'plan-' + rate }}>
+        <ApproveQueueTasks runs={[current]} ownerId="me" batchBlocked={blocked}
           onBatchApprove={approve} />
-      </I18nProvider>,
+      </DramaQuoteContext.Provider></I18nProvider>,
     ));
+    await settle();
   }
   for (const update of [
     () => render({ ...run, runId: 'another' }),
@@ -131,4 +154,31 @@ it('withdraws consent when any reviewed version, run, clip, price or preview cha
   }
   await render({ ...run, input: { ...run.input, videoModel: 'no-price' } });
   expect(button('Approve all').disabled).toBe(true);
+});
+
+it('quotes each unsubmitted duration and blocks bulk approval on a missing price', async () => {
+  const clip = run.state.shots![0];
+  const current = { ...run, state: { ...run.state, shots: [
+    clip, { ...clip, slot: 'B', index: 2, durationSec: 8 }, { ...clip, slot: 'C', index: 3, mediaJobId: 'paid' },
+    { ...clip, slot: 'D', index: 4, stage: 'recovery_only' }, { ...clip, slot: 'E', index: 5, status: 'succeeded' as const },
+  ] } };
+  const render = (scope: string) => act(async () => root.render(
+    <I18nProvider><DramaQuoteContext.Provider value={{ ...context, scope }}>
+      <ApproveQueueTasks runs={[current]} ownerId="me" batchBlocked={false} onBatchApprove={approve} />
+    </DramaQuoteContext.Provider></I18nProvider>,
+  ));
+  await render('fresh');
+  expect(button('Approve all').disabled).toBe(true);
+  await settle();
+  await click('Approve all');
+  expect(dialog()?.textContent).toContain('Est. $0.58');
+  expect(dialog()?.textContent).toContain('2 clips');
+  fetchQuote.mockResolvedValueOnce(Response.json({ estimates: [
+    { id: '0', costUsd: 0.17, exact: true, waived: false, batchCount: 1 },
+  ] }));
+  await render('changed');
+  await settle();
+  expect(dialog()).toBeNull();
+  expect(button('Approve all').disabled).toBe(true);
+  expect(approve).not.toHaveBeenCalled();
 });

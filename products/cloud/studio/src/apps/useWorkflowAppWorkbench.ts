@@ -31,13 +31,10 @@ import {
   DEFAULT_SLUG,
   dramaVideoWarning,
   draftRunItem,
-  estimateDraftBatch,
   INITIAL_WORKFLOW_RUNS_LIMIT,
   shouldReloadWorkbenchOnAuth,
   productPhotoWarning,
   targetDurationWarning,
-  runPricingPreset,
-  turnaroundUnitUsd,
   type DraftScriptItem,
   type PlannedDraft,
   type DramaAdDeliverMode,
@@ -49,7 +46,6 @@ import { useWorkflowAppActionError, useWorkflowAppSessionOwners } from './useWor
 import {
   approveWorkflowAppRunsBatch,
   cancelWorkflowAppRun,
-  cloneWorkflowAppVariants,
   confirmWorkflowAppRun,
   getWorkflowAppBootstrap,
   changeDramaRun,
@@ -98,11 +94,6 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
   const [castAdjustNote, setCastAdjustNote] = useState('');
   const [viewingCastVersion, setViewingCastVersion] = useState<number | null>(null);
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
-
-  const [cloneModalOpen, setCloneModalOpen] = useState(false);
-  const [cloneCount, setCloneCount] = useState<number>(5);
-  const [cloneScenes, setCloneScenes] = useState<string[]>([]);
-  const [clonePersonas, setClonePersonas] = useState<string[]>([]);
 
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [exportIncludes, setExportIncludes] = useState<string[]>(['clean', 'raw_clips', 'subs', 'film', 'cast']);
@@ -341,14 +332,14 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
     }
     const next = ready.find((run) => run.runId === selectedRunId) ?? ready[0];
     if (!next) return;
-    if (exportModalOpen || cloneModalOpen || selectedRunId !== next.runId) {
+    if (exportModalOpen || selectedRunId !== next.runId) {
       showToast(`${next.title} · ${t('Completed')}`, 'info');
       return;
     }
     showRun(next);
   }, [
     activeApp.uiMode, bootstrap?.userId, runs, selectedRunId,
-    showRun, showToast, t, exportModalOpen, cloneModalOpen,
+    showRun, showToast, t, exportModalOpen,
   ]);
 
   const applyRunChanges = (changes: WorkflowAppRunRecord[], mode: 'insert' | 'update' = 'update') => {
@@ -381,12 +372,11 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
   const models = useDramaAdModels(account?.state === 'signed-in', bootstrap?.modelPresets, modelClips, modelRatios, runRatio);
   const selectedPreset = models.pricingRows.find((row) => row.isSelected)?.preset;
   const pricedModel = !models.modelCheckWarning ? models.selectedVideoModel : undefined;
-  const drafts = useMemo<readonly PlannedDraft[]>(
-    () => analyzeDraftsForVideoModel(draftInputs, baseDrafts, pricedModel, maxShots).map(draft => ({
-      ...draft, generateScene: production && shouldGenerateScene(draft, models.selectedImageModel, pricedModel),
-    })),
-    [draftInputs, baseDrafts, pricedModel, maxShots, production, models.selectedImageModel],
-  );
+  const planForModel = useCallback((model: typeof models.selectedVideoModel): readonly PlannedDraft[] =>
+    analyzeDraftsForVideoModel(draftInputs, baseDrafts, model, maxShots).map(draft => ({
+      ...draft, generateScene: production && shouldGenerateScene(draft, models.selectedImageModel, model),
+    })), [draftInputs, baseDrafts, maxShots, production, models.selectedImageModel]);
+  const drafts = useMemo(() => planForModel(pricedModel), [planForModel, pricedModel]);
   const activeDraft = useMemo(() => drafts.find((item) => item.id === activeDraftId) ?? drafts[0] ?? null, [drafts, activeDraftId]);
   const selectedDrafts = useMemo(() => drafts.filter((d) => d.selected && d.script.trim()), [drafts]);
   const selectedClips = useMemo(() => selectedDrafts.flatMap((draft) => draft.plan.shots), [selectedDrafts]);
@@ -396,11 +386,7 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
     ?? productPhotoWarning(selectedDrafts, models.selectedImageModel, models.selectedVideoModel, t)
     ?? dramaVideoWarning(models.selectedVideoModel, selectedClips, t, models.alternativeVideoModels.filter(model =>
       !productPhotoWarning(selectedDrafts, models.selectedImageModel, model, t)), selectedRatios) : undefined;
-  const selectedShotCounts = useMemo(() => selectedDrafts.map((d) => d.plan.shots.length), [selectedDrafts]);
-  const castUnitUsd = turnaroundUnitUsd(selectedPreset, bootstrap?.modelPresets);
   const sceneCount = selectedDrafts.filter(draft => draft.generateScene).length;
-  const castEstimateUsd = castUnitUsd === undefined ? undefined : (selectedDrafts.length + sceneCount) * castUnitUsd;
-  const liveEstimate = selectedPreset ? estimateDraftBatch(selectedPreset, selectedShotCounts, runMode, sceneCount) : null;
 
   const queueCounts = useMemo(() => {
     const counts = { all: runs.length, review: 0, running: 0, done: 0, error: 0 };
@@ -453,7 +439,7 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
   const scene = useDramaScene({
     activeDraft, setDrafts, authRequired, submitting, owner: dramaDraftSessionOwner, models,
     hasSceneJobs: draftInputs.some(d => d.sceneJob?.status === 'generating'),
-    triggerSignIn, reportActionError, castUnitUsd,
+    triggerSignIn, reportActionError,
   });
 
   const handleTaskChange = async (run: WorkflowAppRunRecord, change: DramaReviewImageEdit | { title: string }) => {
@@ -623,24 +609,6 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
     activeSlug, models, applyRunChanges, sessionOwner: runActionSessionOwner, reportActionError, notify,
   });
 
-  const handleCloneVariants = async () => {
-    if (!selectedRun) return;
-    try {
-      const res = await cloneWorkflowAppVariants(
-        activeSlug,
-        selectedRun.runId,
-        { count: cloneCount, scenes: cloneScenes, personas: clonePersonas, mode: 'auto' },
-        runActionSessionOwner,
-      );
-      applyRunChanges(res.runs, 'insert');
-      if (res.runs[0]) showRun(res.runs[0]);
-      setCloneModalOpen(false);
-      notify(t('Added {count} cloned variant(s) with locked dialogue to the production queue.', { count: res.runs.length }));
-    } catch (error) {
-      reportActionError(error);
-    }
-  };
-
   const handleCancelRun = async (run: WorkflowAppRunRecord) => {
     try {
       const updated = await cancelWorkflowAppRun(activeSlug, run.runId, runActionSessionOwner);
@@ -660,15 +628,14 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
     }
   };
 
-  const selectedRunPreset = runPricingPreset(selectedRun, bootstrap?.modelPresets);
-
   return {
     ...models,
     production,
     sceneCount, titleOffset,
     updateVisualPhotos,
     ownerId: bootstrap?.userId,
-    presets: bootstrap?.modelPresets,
+    workspaceId: bootstrap?.workspaceId,
+    planForModel,
     handleTaskChange,
     copyRun,
     activeSlug,
@@ -682,10 +649,6 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
     runs,
     filteredRuns,
     selectedRun,
-    selectedRunPreset,
-    selectedRunCastUsd: turnaroundUnitUsd(selectedRunPreset, bootstrap?.modelPresets),
-    rerollPreset: models.selectedVideoModel ? selectedPreset : selectedRunPreset,
-    selectedShotCounts,
     drafts,
     setDrafts,
     activeDraft,
@@ -694,8 +657,6 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
     batchWarning,
     runMode,
     setRunMode,
-    liveEstimate,
-    castEstimateUsd,
     queueScope,
     setQueueScope,
     queueFilter,
@@ -712,14 +673,6 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
     setViewingCastVersion,
     lightboxUrl,
     setLightboxUrl,
-    cloneModalOpen,
-    setCloneModalOpen,
-    cloneCount,
-    setCloneCount,
-    cloneScenes,
-    setCloneScenes,
-    clonePersonas,
-    setClonePersonas,
     exportModalOpen,
     setExportModalOpen,
     exportIncludes,
@@ -745,7 +698,6 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
     handleBatchApprove,
     handleRerollCast,
     ...clipRecovery,
-    handleCloneVariants,
     handleCancelRun,
     handleCopyShareLink,
   };

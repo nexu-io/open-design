@@ -252,13 +252,6 @@
   color: var(--wa-strong);
 }
 
-.od-wa-chip-opt-active {
-  background: var(--wa-accent-soft);
-  border-color: var(--wa-accent-border);
-  color: var(--wa-accent);
-  font-weight: 600;
-}
-
 .od-wa-inline-row {
   display: flex;
   align-items: center;

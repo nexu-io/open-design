@@ -5,7 +5,7 @@ import { assetMediaUrl } from '../../../shared/asset-library';
 import type { WorkflowAppRunRecord as Run, WorkflowAppShotState as Shot } from '../../../shared/workflow-apps';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
-import { clipSummary, distinctRoughCut, dramaMediaLabel, fmtUsd, type DramaAdDeliverMode } from './dramaAdHelpers';
+import { clipSummary, distinctRoughCut, dramaMediaLabel, type DramaAdDeliverMode } from './dramaAdHelpers';
 import { DramaImageReview } from './DramaImageReview';
 import { workflowArtifactDownloadUrl, workflowExportZipUrl } from './workflowAppsClient';
 import './dramaDelivery.css';
@@ -16,7 +16,6 @@ interface DeliveryProps {
   mode: DramaAdDeliverMode;
   selectMode: (mode: DramaAdDeliverMode) => void;
   onCopy?: (run: Run) => void;
-  onClone: () => void;
   onExport: () => void;
   onZoom: (url: string) => void;
   onStitch?: () => void;
@@ -103,12 +102,12 @@ export function DramaSettings({ run, videoModel, onZoom }: Pick<DeliveryProps, '
   );
 }
 
-export function DramaDelivery({ run, mode, selectMode, videoModel, onCopy, onClone, onExport,
+export function DramaDelivery({ run, mode, selectMode, videoModel, onCopy, onExport,
   onZoom, onStitch, retryWarning, canReroll, onReroll }: DeliveryProps) {
   const { t } = useI18n();
   const player = useRef<HTMLVideoElement>(null);
   const [preview, setPreview] = useState<{ src: string; label: string }>();
-  const { outputs = {}, shots = [], spentUsd, scene, turnaround } = run.state;
+  const { outputs = {}, shots = [], scene, turnaround } = run.state;
   const versions = (['final', 'clean'] as const).filter(slot => outputs[slot]?.url);
   const selected = versions.find(slot => slot === mode) ?? versions.at(0) ?? 'rough_cut';
   const current = outputs[selected];
@@ -129,17 +128,17 @@ export function DramaDelivery({ run, mode, selectMode, videoModel, onCopy, onClo
         <span className="od-wa-step-num od-wa-mono">3</span>
         <span className="od-wa-pane-title-text">{t('Final video and assets')}</span>
       </div>
-      <div className="od-wa-head-actions">
-        {run.input.script && onCopy && <Button type="button" variant="ghost" size="sm"
-          onClick={() => onCopy(run)}>{t('Copy task')}</Button>}
-        <Button type="button" variant="ghost" size="sm" onClick={onClone}>{t('Clone variants')}</Button>
-      </div>
+      {run.input.script && onCopy && (
+        <div className="od-wa-head-actions">
+          <Button type="button" variant="ghost" size="sm" onClick={() => onCopy(run)}>{t('Copy task')}</Button>
+        </div>
+      )}
     </div>
     <div className="od-wa-stage-body od-wa-delivery">
       <h3>{run.title}</h3>
       <div className="od-wa-delivery-meta">
-        {[run.input.aspectRatio ?? '9:16', clipSummary(shots, t), videoModel,
-          spentUsd !== undefined && t('Est. {usd}', { usd: fmtUsd(spentUsd) })].filter(Boolean).join(' · ')}
+        {/* Historical spentUsd was calculated from preset list prices, not settled charges. */}
+        {[run.input.aspectRatio ?? '9:16', clipSummary(shots, t), videoModel].filter(Boolean).join(' · ')}
       </div>
       {current?.url && <>
         <video key={current.url} ref={player} controls playsInline preload="metadata" src={current.url}

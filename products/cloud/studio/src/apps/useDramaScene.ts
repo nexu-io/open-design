@@ -27,7 +27,6 @@ interface SceneOptions {
   submitting: boolean;
   triggerSignIn: (hook: 'studio_generate') => void;
   reportActionError: (error: unknown) => void;
-  castUnitUsd?: number;
 }
 
 export function useDramaScene(options: SceneOptions) {
@@ -143,7 +142,6 @@ export function useDramaScene(options: SceneOptions) {
     }
   };
   return {
-    estimate: options.castUnitUsd,
     warning: options.authRequired ? undefined : warning,
     submit,
     check: () => {

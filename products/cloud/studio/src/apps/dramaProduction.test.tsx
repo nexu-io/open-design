@@ -11,6 +11,7 @@ import type { LoadedGateway } from '../motion/gatewayCache';
 import * as assets from '../motion/assetClient';
 import * as media from '../motion/useMediaCatalog';
 import * as gateway from '../motion/gatewayClient';
+import * as pricing from './dramaQuoteContext';
 import { WorkflowAppPage } from './WorkflowAppPage';
 import { analyzeDraft, draftRunItem } from './dramaAdHelpers';
 import { shouldGenerateScene } from './dramaProduction';
@@ -71,6 +72,12 @@ async function start(
   const submitted: unknown[] = [];
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    if (url.endsWith('/models/estimate-batch')) {
+      const { items } = JSON.parse(String(init?.body));
+      return Response.json({ estimates: items.map(({ id, nodeType }: { id: string; nodeType: string }) => ({
+        id, costUsd: nodeType === 'image' ? 0.018 : 0.4, exact: false, waived: false, batchCount: 1,
+      })) });
+    }
     if (url.startsWith(runsPath + '/') && init?.method === 'POST') {
       submitted.push({ url, ...JSON.parse(String(init.body)) });
       return Response.json({ run: runs[0] });
@@ -200,23 +207,27 @@ it('expands one script directly below its title without changing which scripts a
 });
 
 it('only submits automatic video generation after opting out of review and confirming the full charge', async () => {
+  vi.useFakeTimers();
+  vi.spyOn(pricing, 'useDramaQuoteOwner').mockReturnValue({ workspaceId: 'external', scope: 'owner' });
   const requests = await start();
   await typeScript();
+  expect(container.querySelector('.od-wa-est-usd')?.textContent).toBe('Estimating…');
+  await act(async () => { await vi.advanceTimersByTimeAsync(350); });
   const skip = checkbox('Skip image review and generate video directly');
   const estimate = () => container.querySelector('.od-wa-intake .od-wa-est-usd')?.textContent;
   expect(skip.checked).toBe(false);
-  expect(estimate()).toBe('$0.08');
+  expect(estimate()).toBe('$0.036');
   await act(async () => skip.click());
-  expect(estimate()).toBe('$0.19');
+  expect(estimate()).toBe('$0.436');
   await act(async () => button('Queue for automatic production').click());
-  expect(dialog().textContent).toContain('$0.19');
+  expect(dialog().textContent).toContain('$0.436');
   expect(dialog().textContent).toContain('Character turnaround × 1 · Scene image × 1');
   expect(dialog().textContent).toContain('This includes automatic video generation without image review.');
   await act(async () => button('Cancel', dialog()).click());
   expect(requests).toEqual([]);
 
   await act(async () => skip.click());
-  expect(estimate()).toBe('$0.08');
+  expect(estimate()).toBe('$0.036');
   expect(button('Queue cast and scenes').disabled).toBe(false);
   await act(async () => skip.click());
   await act(async () => button('Queue for automatic production').click());
@@ -277,15 +288,19 @@ it('preserves a pinned scene and reserves the product slot before adding another
 });
 
 it('only quotes and requests a turnaround when the video model accepts a single reference', async () => {
+  vi.useFakeTimers();
+  vi.spyOn(pricing, 'useDramaQuoteOwner').mockReturnValue({ workspaceId: 'external', scope: 'owner' });
   const requests = await start(true, [], 'en', { ...dual, maxInputImages: 1 });
   await typeScript();
-  expect(container.querySelector('.od-wa-intake .od-wa-est-usd')?.textContent).toBe('$0.04');
-  expect(container.querySelector('.od-wa-intake')?.textContent).toContain('Total: $0.15');
+  expect(container.querySelector('.od-wa-est-usd')?.textContent).toBe('Estimating…');
+  await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+  expect(container.querySelector('.od-wa-intake .od-wa-est-usd')?.textContent).toBe('$0.018');
+  expect(container.querySelector('.od-wa-intake')?.textContent).toContain('Total: $0.418');
   const submit = button('Generate turnarounds & queue');
   expect(submit.disabled).toBe(false);
   await act(async () => submit.click());
   expect(requests).toEqual([]);
-  expect(dialog().textContent).toContain('$0.04');
+  expect(dialog().textContent).toContain('$0.018');
   await act(async () => button('Generate turnarounds & queue', dialog()).click());
   expect(requests).toMatchObject([{ mode: 'confirm_turnaround', items: [{ script: sample }] }]);
   expect(requests[0]).not.toHaveProperty('items.0.generateScene');

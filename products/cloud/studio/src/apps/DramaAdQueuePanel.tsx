@@ -48,7 +48,6 @@ export function DramaAdQueuePanel({
   runs,
   ownerId,
   onRename,
-  presets,
   selectedRun,
   todayCompleted,
   runVideoModelLabel,
@@ -125,18 +124,9 @@ export function DramaAdQueuePanel({
         ))}
       </div>
 
-      {production ? (
-        <ApproveQueueTasks
-          runs={runs} ownerId={ownerId} presets={presets} batchBlocked={batchBlocked} onBatchApprove={onBatchApprove}
-        />
-      ) : queueCounts.review > 0 && (
-        <div className="od-wa-review-banner">
-          <span>{t('{count} turnaround(s) awaiting approval', { count: queueCounts.review })}</span>
-          <Button variant="primary" size="sm" type="button" disabled={batchBlocked} onClick={onBatchApprove}>
-            {t('Approve all')}
-          </Button>
-        </div>
-      )}
+      <ApproveQueueTasks
+        runs={runs} ownerId={ownerId} production={production} batchBlocked={batchBlocked} onBatchApprove={onBatchApprove}
+      />
 
       <div className="od-wa-pane-scroll">
         <div className="od-wa-q-list">

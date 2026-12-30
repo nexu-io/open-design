@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import type { Model } from '../../../shared/gateway';
-import { DRAMA_AD_MODEL_PRESETS } from '../../../shared/workflow-apps';
+import { draftVideoSpecs } from './dramaQuoteSpecs';
 import {
-  analyzeDraft, analyzeDraftsForVideoModel, draftRunItem, estimateDraftBatch, mediaStageLabel, pickPreferredCatalogModel, PREFERRED_VIDEO_MODEL_IDS,
+  analyzeDraft, analyzeDraftsForVideoModel, draftRunItem, mediaStageLabel, pickPreferredCatalogModel, PREFERRED_VIDEO_MODEL_IDS,
 } from './dramaAdHelpers';
 import { incompatibleDramaClip } from '../../../shared/drama-ad-video';
 import { maxDramaClipSeconds } from '../../../shared/drama-ad-video-options';
@@ -31,8 +31,8 @@ it('keeps the six original scenes and their timing when a short model cannot ren
   expect(draft.sec).toBe(55);
   expect(analyzeDraftsForVideoModel([draft], [draft], short)[0]).toBe(draft);
   expect(draftRunItem(draft, draft.title, short.modelId)).not.toHaveProperty('adaptedDurationsSec');
-  const preset = DRAMA_AD_MODEL_PRESETS.find(p => p.modelId === long.modelId)!;
-  expect(estimateDraftBatch(preset, [shots.length], 'auto').totalUsd).toBeCloseTo(preset.castUsd + 6 * preset.shotUsd);
+  expect(draftVideoSpecs(draft, long).map(spec => spec?.durationSec)).toEqual(seconds);
+  expect(draftVideoSpecs(draft, short).every(spec => !spec)).toBe(true);
 });
 
 it('respects a switch from original to smart timing and quotes the short-model split', () => {

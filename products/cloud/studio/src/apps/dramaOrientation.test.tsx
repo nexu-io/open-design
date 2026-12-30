@@ -113,6 +113,10 @@ it('submits two scripts with independent frame choices through the real intake p
   await typeScript();
   expect(requests).toHaveLength(0);
   await act(async () => button('Generate turnarounds & queue').click());
+  const confirmation = document.querySelector('[role="dialog"]')!;
+  expect(confirmation.textContent).toContain('Estimate unavailable');
+  expect(requests).toHaveLength(0);
+  await act(async () => button('Generate turnarounds & queue', confirmation).click());
   expect(requests).toHaveLength(1);
   expect(requests[0]).toMatchObject({
     items: [
@@ -214,7 +218,8 @@ it('requires separate consent for a landscape scene, ties the result to the righ
   await act(async () => button('Landscape 16:9').click());
   const first = await openScene();
   expect(first.textContent).toContain('Seedream · 16:9');
-  expect(first.textContent).toContain('$0.04');
+  expect(first.textContent).toContain('Estimate unavailable');
+  expect(first.textContent).not.toContain('$0.04');
   expect(first.textContent).toContain('One image is billed separately');
   await act(async () => button('Cancel', first).click());
   expect(order).not.toHaveBeenCalled();
@@ -244,6 +249,10 @@ it('requires separate consent for a landscape scene, ties the result to the righ
   await act(async () => button('Script 1').click());
   expect(scenePreview()?.src).toContain('/counter/versions/still-v1/file');
   await act(async () => button('Generate turnarounds & queue').click());
+  const confirmation = document.querySelector('[role="dialog"]')!;
+  expect(confirmation.textContent).toContain('Estimate unavailable');
+  expect(submitted).toHaveLength(0);
+  await act(async () => button('Generate turnarounds & queue', confirmation).click());
   expect(submitted).toHaveLength(1);
   const { items } = submitted[0] as { items: unknown[] };
   expect(items[0]).toMatchObject({ aspectRatio: '16:9', sceneReference: reference });
@@ -415,6 +424,10 @@ it('uploads a versioned scene without generating an image, rejects unsupported f
   expect(scenePreview()?.src).toContain('/room/versions/v2/file');
   expect(container.querySelector('[aria-label="Preview product photo"]')).toBeNull();
   await act(async () => button('Generate turnarounds & queue').click());
+  const confirmation = document.querySelector('[role="dialog"]')!;
+  expect(confirmation.textContent).toContain('Estimate unavailable');
+  expect(submitted).toHaveLength(0);
+  await act(async () => button('Generate turnarounds & queue', confirmation).click());
   expect(submitted).toHaveLength(1);
   const { items } = submitted[0] as { items: unknown[] };
   expect(items[0]).toMatchObject({ sceneReference: { assetId: 'room', versionId: 'v2' } });

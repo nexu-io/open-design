@@ -2,7 +2,6 @@ import type { DramaShotEdit } from '../../../shared/drama-ad-shot-edit';
 import type { DramaRetrySplit } from '../../../shared/drama-ad-video';
 import {
   workflowAppsApiPath,
-  type CloneVariantsInput,
   type DramaSceneResult,
   type DramaReviewImageEdit,
   type DramaReviewVersions,
@@ -298,22 +297,6 @@ export async function retryWorkflowAppStitch(
     },
   );
   return data.run;
-}
-
-export async function cloneWorkflowAppVariants(
-  slug: string,
-  runId: string,
-  input: CloneVariantsInput,
-  sessionOwner?: WorkflowAppSessionOwner,
-): Promise<{ batchId: string; runs: WorkflowAppRunRecord[] }> {
-  return requestJson<{ batchId: string; runs: WorkflowAppRunRecord[] }>(
-    `/${encodeURIComponent(slug)}/runs/${encodeURIComponent(runId)}/clone-variants`,
-    {
-      method: 'POST',
-      headers: sessionOwnerHeaders(sessionOwner),
-      body: JSON.stringify(input),
-    },
-  );
 }
 
 export async function cancelWorkflowAppRun(

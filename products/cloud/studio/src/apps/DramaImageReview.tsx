@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { supportsDramaProductReference } from '../../../shared/drama-ad-video';
 import { modelReferenceLimit, type Model } from '../../../shared/gateway';
 import {
-  DRAMA_VISUAL_LIMITS, estimateDramaVideoUsd, type DramaAdModelPreset, type DramaImageEditMode, type DramaReviewImageEdit,
+  DRAMA_VISUAL_LIMITS, type DramaImageEditMode, type DramaReviewImageEdit,
   type WorkflowAppRunRecord, type WorkflowAppTurnaroundVersion,
 } from '../../../shared/workflow-apps';
 import { useI18n } from '../i18n/I18n';
@@ -14,14 +14,16 @@ import { clipSummary, dramaJobError, fmtUsd, type DraftProductPhoto } from './dr
 import { TurnaroundImage, useImageReview } from './TurnaroundImage';
 import { VisualReferences, type PhotoUpdate } from './DramaVisualFields';
 import { readDramaPhoto } from './uploadDramaReference';
+import { useDramaQuoteContext } from './dramaQuoteContext';
+import { imageQuoteSpec } from './dramaQuoteSpecs';
+import { approvalOrder } from './dramaRunQuotes';
+import { useDramaQuotes } from './useDramaQuotes';
 
 export type EditImage = (run: WorkflowAppRunRecord, edit: DramaReviewImageEdit) => Promise<boolean>;
 type Target = DramaReviewImageEdit['target'];
 interface ReviewProps {
   run: WorkflowAppRunRecord;
-  unitUsd?: number;
   imageModel?: Model;
-  preset?: DramaAdModelPreset;
   onEdit?: EditImage;
   children?: ReactNode;
   onConfirm?: (run: WorkflowAppRunRecord) => void | Promise<void>;
@@ -97,7 +99,7 @@ function useImageDrafts(mode: DramaImageEditMode | 'replace') {
   };
 }
 
-export function DramaImageReview({ run, unitUsd, preset, imageModel, onEdit, onConfirm, preview, children }: ReviewProps) {
+export function DramaImageReview({ run, imageModel, onEdit, onConfirm, preview, children }: ReviewProps) {
   const { t } = useI18n();
   const { blocked, setInspectingHistory } = useImageReview();
   const [history, setHistory] = useState<Partial<Record<Target, number>>>({});
@@ -113,8 +115,12 @@ export function DramaImageReview({ run, unitUsd, preset, imageModel, onEdit, onC
   const targets: Target[] = run.state.scene || run.input.generateScene ? ['turnaround', 'scene'] : ['turnaround'];
   const approval = run.status === 'awaiting_confirmation';
   const shots = run.state.shots ?? [];
-  const videoUsd = preset && shots.length ? estimateDramaVideoUsd(preset, shots.length) : undefined;
-  const price = (usd?: number) => usd === undefined ? t('Estimate unavailable') : t('Est. {usd}', { usd: fmtUsd(usd) });
+  const { videoModels } = useDramaQuoteContext();
+  const order = approval && onEdit ? approvalOrder(run, videoModels) : undefined;
+  const videoQuotes = useDramaQuotes(order?.specs ?? []);
+  const videoUsd = order && videoQuotes.total(order.specs);
+  const price = (loading: boolean, usd?: number) => loading ? t('Estimating…')
+    : usd === undefined ? t('Estimate unavailable') : t('Est. {usd}', { usd: fmtUsd(usd) });
   const past = (target: Target) => run.state[target]?.versions?.find(v => v.version === history[target]);
   const historical = targets.some(target => past(target));
   useEffect(() => {
@@ -122,7 +128,7 @@ export function DramaImageReview({ run, unitUsd, preset, imageModel, onEdit, onC
     setInspectingHistory(true);
     return () => setInspectingHistory(false);
   }, [historical, approval, setInspectingHistory]);
-  const canConfirm = approval && !!onConfirm && !blocked(run) && !historical && !!onEdit && !!shots.length;
+  const canConfirm = approval && !!onConfirm && !blocked(run) && !historical && !!onEdit && !!order?.pending.length;
   const canEdit = (target: Target) => {
     const image = run.state[target];
     return !!onEdit && !!image && !image.confirmedAt && (approval && image.status === 'succeeded' ||
@@ -143,11 +149,17 @@ export function DramaImageReview({ run, unitUsd, preset, imageModel, onEdit, onC
   const unsupported = editing && imageModel && (referenceCount > modelReferenceLimit(imageModel) ||
     uploaded.some(photo => !supportsDramaProductReference(imageModel, photo)));
   const complete = method === 'adjust' ? adjustable && !!feedback.trim() : method !== 'reference' || ready.length > 0;
-  const valid = dialog && !busy && (dialog.mode === 'video' ? canConfirm : canEdit(dialog.target) &&
+  const image = editing && ready.length === photos.length && !unsupported && !duplicates &&
+    (method !== 'reference' || ready.length > 0)
+    ? imageQuoteSpec(imageModel, dialog.target === 'scene' ? 'scene' : 'cast', run.input.aspectRatio ?? '9:16', referenceCount)
+    : undefined;
+  const imageQuotes = useDramaQuotes(image ? [image] : []);
+  const chargeQuotes = editing ? imageQuotes : dialog?.mode === 'video' ? videoQuotes : undefined;
+  const valid = dialog && !busy && !chargeQuotes?.loading && (dialog.mode === 'video' ? canConfirm : canEdit(dialog.target) &&
     (dialog.mode === 'restore' ? !!past(dialog.target) : dialog.mode === 'replace' ? ready.length === 1 :
       complete && ready.length === photos.length && !duplicates && !unsupported));
   const confirm = async () => {
-    if (!dialog || !valid || submitting.current) return;
+    if (!dialog || !valid || submitting.current || (chargeQuotes && !chargeQuotes.current())) return;
     submitting.current = true;
     setBusy(true);
     try {
@@ -177,10 +189,11 @@ export function DramaImageReview({ run, unitUsd, preset, imageModel, onEdit, onC
     const photo = await readDramaPhoto(file, controller.signal);
     if (!controller.signal.aborted) update(() => [photo]);
   };
-  const charge = dialog?.mode === 'regenerate' || dialog?.mode === 'video';
+  const charge = Boolean(chargeQuotes);
   const action = charge ? t('Confirm and generate') :
     dialog?.mode === 'restore' ? t('Restore this version') : t('Replace image');
-  const summary = [run.input.videoModel, run.input.aspectRatio, clipSummary(shots, t), price(videoUsd)].filter(Boolean).join(' · ');
+  const summary = [order?.model?.label ?? run.input.videoModel, run.input.aspectRatio, clipSummary(order?.pending ?? shots, t),
+    price(videoQuotes.loading, videoUsd)].filter(Boolean).join(' · ');
   return (
     <div className="od-wa-review">
       <div className="od-wa-review-grid">
@@ -198,7 +211,7 @@ export function DramaImageReview({ run, unitUsd, preset, imageModel, onEdit, onC
         {historical && <span role="status">{t('Restore the selected version or return to the current image before approval.')}</span>}
         <Button type="button" variant="primary" disabled={!canConfirm || busy} className="od-wa-render-button od-wa-cta-full"
           onClick={() => setDialog({ mode: 'video' })}>
-          <span className="od-wa-render-label"><span>{t('Confirm & render')}</span><span className="od-wa-mono">{price(videoUsd)}</span></span>
+          <span className="od-wa-render-label"><span>{t('Confirm & render')}</span><span className="od-wa-mono">{price(videoQuotes.loading, videoUsd)}</span></span>
         </Button>
       </div>}
       {dialog && <Modal open title={charge ? t('Confirm generation charges') : action}
@@ -210,7 +223,7 @@ export function DramaImageReview({ run, unitUsd, preset, imageModel, onEdit, onC
         </>}>
         <strong>{run.title}</strong>
         <div>{dialog.mode === 'video' ? summary : [dialog.target === 'scene' ? t('Scene image') : t('Character turnaround'),
-          dialog.mode === 'regenerate' ? [run.input.imageModel, price(unitUsd)].filter(Boolean).join(' · ') : t('No generation charge')].join(' · ')}</div>
+          dialog.mode === 'regenerate' ? [run.input.imageModel, price(imageQuotes.loading, imageQuotes.price(image))].filter(Boolean).join(' · ') : t('No generation charge')].join(' · ')}</div>
         {editing && <Tabs value={method} variant="capsule" size="sm" scrollable onValueChange={value => {
           if (!busy && (value === 'adjust' || value === 'regenerate' || value === 'reference')) setMethod(value);
         }}>

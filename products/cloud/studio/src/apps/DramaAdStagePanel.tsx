@@ -5,9 +5,7 @@ import { retryDramaSplits, supportsDramaProductReference, supportsDramaSceneRefe
 import type { Model } from '../../../shared/gateway';
 import {
   canRecoverDuringRender,
-  estimateDramaVideoUsd,
   isWorkflowAppRunTerminal,
-  type DramaAdModelPreset,
   type WorkflowAppRunRecord,
   type WorkflowAppShotState,
 } from '../../../shared/workflow-apps';
@@ -33,16 +31,16 @@ import {
 } from './dramaAdHelpers';
 import { DramaRerollDialog, type RerollCharge } from './DramaRerollDialog';
 import { DramaImageReview, type EditImage } from './DramaImageReview';
+import { useDramaQuoteContext } from './dramaQuoteContext';
+import { runVideoSpecs } from './dramaQuoteSpecs';
+import { savedVideoModel, useRetryQuotes } from './dramaRunQuotes';
 import { DramaTurnaroundTab } from './DramaTurnaroundTab';
 import { workflowArtifactDownloadUrl } from './workflowAppsClient';
 
 interface DramaAdStagePanelProps {
   readonly activeSlug: string;
   readonly selectedRun: WorkflowAppRunRecord | null;
-  readonly selectedRunPreset: DramaAdModelPreset | undefined;
   readonly runImageModel?: Model;
-  readonly selectedRunCastUsd: number | undefined;
-  readonly rerollPreset: DramaAdModelPreset | undefined;
   readonly selectedVideoModel: Model | undefined;
   readonly modelCheckWarning?: string;
   readonly alternativeVideoModels: readonly Model[];
@@ -54,7 +52,6 @@ interface DramaAdStagePanelProps {
   readonly onCastAdjustNoteChange: (value: string) => void;
   readonly onViewingCastVersionChange: (version: number | null) => void;
   readonly onOpenLightbox: (url: string | null) => void;
-  readonly onOpenClone: () => void;
   readonly onOpenExport: () => void;
   readonly onConfirmRun: (run: WorkflowAppRunRecord) => void | Promise<void>;
   readonly onEditImage?: EditImage;
@@ -73,10 +70,7 @@ interface DramaAdStagePanelProps {
 export function DramaAdStagePanel({
   activeSlug,
   selectedRun,
-  selectedRunPreset,
   runImageModel,
-  selectedRunCastUsd,
-  rerollPreset,
   selectedVideoModel,
   modelCheckWarning,
   alternativeVideoModels,
@@ -88,7 +82,6 @@ export function DramaAdStagePanel({
   onCastAdjustNoteChange,
   onViewingCastVersionChange,
   onOpenLightbox,
-  onOpenClone,
   onOpenExport,
   onConfirmRun, onEditImage, onCopyRun,
   onRerollCast,
@@ -100,6 +93,7 @@ export function DramaAdStagePanel({
   onCancelRun,
 }: DramaAdStagePanelProps) {
   const { t } = useI18n();
+  const { videoModels, scope } = useDramaQuoteContext();
   const [charge, setCharge] = useState<RerollCharge | null>(null);
 
   const allShots = selectedRun?.state.shots ?? [];
@@ -148,22 +142,27 @@ export function DramaAdStagePanel({
   const retrySplits = selectedRun && !templateId && !modelCheckWarning && !missingReferenceSupport
     ? retryDramaSplits(selectedRun, selectedVideoModel) : undefined;
   const retryCount = errCount + pendingClips.length + (retrySplits?.length ?? 0);
-  // Invalidate consent if the run, selected model, rates or billable clips change during polling.
+  const retryModel = selectedVideoModel ?? (selectedRun ? savedVideoModel(selectedRun, videoModels) : undefined);
+  const retryClips = [...trouble, ...pendingClips];
+  const retry = useRetryQuotes(canHandleFailures ? selectedRun : null, retryModel, retryClips, retrySplits);
+  const retryPrice = (usd?: number) => retry.loading ? t('Estimating…')
+    : usd === undefined ? t('Estimate unavailable') : t('Est. {usd}', { usd: fmtUsd(usd) });
+  // Updating a quote must not discard an edited prompt. Data changes still invalidate the order.
   const chargeScope = JSON.stringify([
-    selectedRun?.runId, selectedRun?.status, selectedRun?.state.turnaround?.version, selectedRunCastUsd,
-    runRatio, scene, selectedRun?.mode, selectedRun?.input.imageModel, selectedRun?.input.videoModel, selectedRunPreset?.shotUsd,
-    selectedVideoModel?.modelId, modelCheckWarning, rerollPreset?.shotUsd, retryCount, Boolean(selectedRun?.state.plan),
+    scope, selectedRun?.runId, selectedRun?.status, selectedRun?.state.turnaround?.version, selectedRun?.state.scene?.version,
+    runRatio, scene, selectedRun?.mode, selectedRun?.input.imageModel, selectedRun?.input.videoModel,
+    retryModel?.id, modelCheckWarning, retrySplits, templateId, selectedRun?.input.productReference, Boolean(selectedRun?.state.plan),
     allShots.map(shot => [shot.index, shot.slot, shot.version, shot.durationSec, shot.status, shot.mediaJobId, shot.stage === 'recovery_only']),
   ]);
   const requestShot = (run: WorkflowAppRunRecord, index: number, batch = false) => {
     const count = batch ? retryCount : 1;
-    const clips = batch ? [...trouble, ...pendingClips] : [{ index }];
+    const clips = batch ? retryClips : allShots.filter(shot => shot.index === index);
     const ids = clips.map(shot => String(shot.index).padStart(2, '0')).join(', ');
     const model = selectedVideoModel?.label ?? runVideoModelLabel(run);
     setCharge({
       scope: chargeScope,
       target: t('Check clips {clips}', { clips: ids }) + ' · ' + model + ' × ' + count,
-      estimate: rerollPreset && estimateDramaVideoUsd(rerollPreset, count),
+      specs: batch ? retry.specs : runVideoSpecs(run, retryModel, clips),
       shot: { index, batch },
     });
   };
@@ -197,11 +196,11 @@ export function DramaAdStagePanel({
       variant="primary"
       size="sm"
       type="button"
-      disabled={retryingClips || Boolean(retryWarning)}
+      disabled={retryingClips || Boolean(retryWarning) || retry.loading}
       onClick={() => requestShot(selectedRun, firstPending.index, true)}
     >
       {t('Continue with {model} ({count})', { model: selectedVideoModel.label, count: pendingClips.length })}
-      {rerollPreset && ` · ${t('Est. {usd}', { usd: fmtUsd(estimateDramaVideoUsd(rerollPreset, pendingClips.length)) })}`}
+      {' · '}{retryPrice(retry.total)}
     </Button>
   );
 
@@ -211,7 +210,7 @@ export function DramaAdStagePanel({
       size="sm"
       type="button"
       icon={<RemixIcon name="refresh-line" size={12} />}
-      disabled={!selectedVideoModel || recoveringClips || retryingClips || Boolean(retryWarning) || !canHandleFailures}
+      disabled={!selectedVideoModel || recoveringClips || retryingClips || Boolean(retryWarning) || !canHandleFailures || retry.loading}
       onClick={() => requestShot(selectedRun, firstFailedShot.index, true)}
     >
       {retrySplits && selectedVideoModel
@@ -225,7 +224,7 @@ export function DramaAdStagePanel({
           })
         : t('Retry all failed ({count})', { count: errCount })}
       {` · ${t('Billed again')}`}
-      {rerollPreset && ` · ${t('Est. {usd}', { usd: fmtUsd(estimateDramaVideoUsd(rerollPreset, retryCount)) })}`}
+      {' · '}{retryPrice(retry.total)}
     </Button>
   );
   const waiting = trouble.filter(isUnconfirmed);
@@ -277,16 +276,15 @@ export function DramaAdStagePanel({
   const imagePanel = selectedRun && reviewImages && (
     selectedRun.state.scene || selectedRun.input.generateScene || (onEditImage && !selectedRun.state.turnaround?.confirmedAt) ? (
       <DramaImageReview key={JSON.stringify([selectedRun.runId, selectedRun.status, selectedRun.state.turnaround?.version,
-        selectedRun.state.scene?.version, selectedRunCastUsd, selectedRunPreset])}
-        run={selectedRun} unitUsd={selectedRunCastUsd} preset={selectedRunPreset} imageModel={runImageModel}
+        selectedRun.state.scene?.version, scope])}
+        run={selectedRun} imageModel={runImageModel}
         onEdit={onEditImage} onConfirm={onConfirmRun} preview={onOpenLightbox}>
         {details}
       </DramaImageReview>
     ) : <>
       <DramaTurnaroundTab
         selectedRun={selectedRun}
-        selectedRunPreset={selectedRunPreset}
-        selectedRunCastUsd={selectedRunCastUsd}
+        imageModel={runImageModel}
         videoModel={runVideoModelLabel(selectedRun)}
         cast={cast}
         summary={summary}
@@ -297,7 +295,7 @@ export function DramaAdStagePanel({
         onViewingCastVersionChange={onViewingCastVersionChange}
         onCastAdjustNoteChange={onCastAdjustNoteChange}
         onConfirmRun={onConfirmRun}
-        onRequestReroll={(target, estimate) => setCharge({ scope: chargeScope, target, estimate })}
+        onRequestReroll={(target, specs) => setCharge({ scope: chargeScope, target, specs })}
       />
       {details}
     </>
@@ -477,7 +475,7 @@ export function DramaAdStagePanel({
                   >
                     {isErr ? `${t('Retry')} · ${t('Billed again')}`
                       : selectedRun.state.plan && dramaShotEditor(shot, selectedRun.state.plan) ? t('Edit & Reroll') : t('Reroll')}
-                    {isErr && rerollPreset && ` · ${t('Est. {usd}', { usd: fmtUsd(rerollPreset.shotUsd) })}`}
+                    {isErr && !retrySplits && ` · ${retryPrice(retry.single(shot))}`}
                   </Button>
                 )}
               </div>}
@@ -494,7 +492,7 @@ export function DramaAdStagePanel({
         <DramaRerollDialog
           charge={charge}
           run={selectedRun}
-          model={selectedVideoModel}
+          model={retryModel}
           onClose={() => setCharge(null)}
           onConfirm={edit => {
             setCharge(null);
@@ -506,7 +504,7 @@ export function DramaAdStagePanel({
       {selectedRun?.status === 'succeeded' ? (
         <DramaDelivery key={selectedRun.runId} run={selectedRun} videoModel={runVideoModelLabel(selectedRun)}
           mode={deliverMode} selectMode={onDeliverModeChange}
-          onCopy={onCopyRun} onClone={onOpenClone} onExport={onOpenExport} onZoom={onOpenLightbox}
+          onCopy={onCopyRun} onExport={onOpenExport} onZoom={onOpenLightbox}
           onStitch={selectedRunAllShotsReady ? () => onRetryStitch(selectedRun) : undefined}
           retryWarning={retryWarning} canReroll={shot => canReroll(selectedRun, shot)}
           onReroll={shot => requestShot(selectedRun, shot.index)} />

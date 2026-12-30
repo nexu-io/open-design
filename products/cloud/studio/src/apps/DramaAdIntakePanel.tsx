@@ -1,3 +1,5 @@
+import { useDraftPrices } from './dramaDraftPrices';
+import { useDramaQuoteContext } from './dramaQuoteContext';
 import { DRAMA_VISUAL_LIMITS } from '../../../shared/workflow-apps';
 import { DramaDuration, VisualReferences, type PhotoUpdate } from './DramaVisualFields';
 import { DramaSceneField, type SceneActions } from './DramaSceneField';
@@ -8,7 +10,7 @@ import { Modal } from 'open-design-ui/modal';
 import { useId, useLayoutEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import type { Model, ProviderState } from '../../../shared/gateway';
-import { MAX_BATCH_ITEMS, type DramaAdCostEstimate, type WorkflowAppRunMode } from '../../../shared/workflow-apps';
+import { MAX_BATCH_ITEMS, type WorkflowAppRunMode } from '../../../shared/workflow-apps';
 import { Select, type SelectOption } from '../components/ui/Select';
 import { Tab, Tabs, TabsList } from '../components/ui/Tabs';
 import { Tooltip } from '../components/ui/Tooltip';
@@ -44,8 +46,6 @@ interface DramaAdIntakePanelProps extends SceneActions {
   readonly accountPrompt: 'sign-in' | 'upgrade' | undefined;
   readonly account: CloudAccountSummary | null;
   readonly modelProvidersEnabled: boolean;
-  readonly liveEstimate: Pick<DramaAdCostEstimate, 'stageNowUsd' | 'remainingAfterApprovalUsd' | 'totalUsd' | 'unitShotUsd'> | null;
-  readonly castEstimateUsd: number | undefined;
   readonly submitting: boolean;
   readonly onAddBlankDraft: () => void;
   readonly onSelectDraft: (id: string) => void;
@@ -213,8 +213,6 @@ export function DramaAdIntakePanel({
   accountPrompt,
   account,
   modelProvidersEnabled,
-  liveEstimate,
-  castEstimateUsd,
   submitting,
   onAddBlankDraft,
   onSelectDraft,
@@ -274,11 +272,13 @@ export function DramaAdIntakePanel({
   const frameLocked = submitting || activeDraft?.sceneJob?.status === 'generating';
   const tooManyScripts = selectedDraftCount > MAX_BATCH_ITEMS;
   const reviewFirst = runMode === 'confirm_turnaround';
-  const stageUsd = reviewFirst ? castEstimateUsd : liveEstimate?.stageNowUsd;
+  const prices = useDraftPrices(drafts, Boolean(batchWarning), selectedImageModel, selectedVideoModel);
+  const { scope: quoteScope } = useDramaQuoteContext();
+  const stageUsd = reviewFirst ? prices.images : prices.total;
   const fitNotice = fittedClipNotice(drafts, selectedVideoModel, t);
   const disabled = submitting || selectedDraftCount === 0 || tooManyScripts || Boolean(batchWarning) ||
-    Boolean(fitNotice && !liveEstimate);
-  const confirmCharge = fitNotice || production;
+    prices.loading || Boolean(fitNotice && prices.total === undefined);
+  const confirmCharge = fitNotice || production || (stageUsd === undefined && !onSignIn);
   const combined = sceneCount > 0 || (selectedDraftCount === 0 && production && activeDraft?.generateScene && !activeDraft.scenePhoto);
   const stageName = reviewFirst && combined
     ? t('Images now ({count})', { count: selectedDraftCount + sceneCount })
@@ -290,11 +290,14 @@ export function DramaAdIntakePanel({
     : reviewFirst
     ? t('Generate turnarounds & queue ({count})', { count: selectedDraftCount })
     : t('Queue for automatic production ({count})', { count: selectedDraftCount });
-  const videoEstimate = reviewFirst && liveEstimate && t('Est. video: {video} · Total: {total}', {
-    video: fmtUsd(liveEstimate.remainingAfterApprovalUsd), total: fmtUsd(liveEstimate.totalUsd),
-  });
+  const videoEstimate = reviewFirst && prices.video !== undefined && prices.total !== undefined
+    ? t('Est. video: {video} · Total: {total}', { video: fmtUsd(prices.video), total: fmtUsd(prices.total) }) : undefined;
   const [review, setReview] = useState<{ drafts: typeof drafts; scope: string }>();
-  const scope = JSON.stringify([selectedImageModel?.id, selectedVideoModel?.id, runMode, liveEstimate, stageUsd]);
+  const scope = JSON.stringify([quoteScope, selectedImageModel?.id, selectedVideoModel?.id, runMode, prices.total, stageUsd]);
+  useLayoutEffect(() => {
+    if (review && (disabled || review.drafts !== drafts || review.scope !== scope)) setReview(undefined);
+  }, [review, disabled, drafts, scope]);
+
   const draftTitle = (draft: PlannedDraft) =>
     draft.title.trim() || t('Script {num}', { num: titleOffset + drafts.indexOf(draft) + 1 });
 
@@ -613,7 +616,7 @@ export function DramaAdIntakePanel({
             title={fitNotice ? t('Confirm adjusted estimate') : t('Confirm generation charges')}
             labels={{ close: t('Close'), cancel: t('Cancel'), confirm: submitLabel }}
             onOpenChange={open => { if (!open) setReview(undefined); }}
-            onConfirm={() => { setReview(undefined); onSubmitBatch(); }}
+            onConfirm={() => { if (!prices.current()) return false; setReview(undefined); onSubmitBatch(); }}
           >
             {fitNotice && <strong>{fitNotice}</strong>}
             <div>{stageName} · {stageUsd === undefined ? t('Estimate unavailable') : fmtUsd(stageUsd)}</div>
@@ -630,7 +633,7 @@ export function DramaAdIntakePanel({
         <div className="od-wa-est-box">
           <span className="od-wa-field-dim">{stageName}</span>
           <span className="od-wa-est-usd od-wa-mono">
-            {!tooManyScripts && !batchWarning && stageUsd !== undefined ? fmtUsd(stageUsd) : t('Estimate unavailable')}
+            {prices.loading ? t('Estimating…') : !tooManyScripts && !batchWarning && stageUsd !== undefined ? fmtUsd(stageUsd) : t('Estimate unavailable')}
           </span>
         </div>
         <div className="od-wa-est-sub">
@@ -646,20 +649,18 @@ export function DramaAdIntakePanel({
               {batchWarning}
             </span>
           )}
-          {!tooManyScripts && !batchWarning && liveEstimate && selectedDraftCount > 0 && (
+          {!tooManyScripts && !batchWarning && selectedDraftCount > 0 && !prices.loading && (
             <>
               {fitNotice && <div role="status">{fitNotice}</div>}
-              {t('Est. per clip: {usd}', { usd: fmtUsd(liveEstimate.unitShotUsd) })}
-              {videoEstimate && ` · ${videoEstimate}`}
-              {` · ${t('Actual charges may vary.')}`}
-            </>
-          )}
-          {!tooManyScripts && !batchWarning && !liveEstimate && selectedVideoModel && selectedDraftCount > 0 && (
-            <>
-              {!reviewFirst && castEstimateUsd !== undefined &&
-                `${t('Turnaround')} ${t('Est. {usd}', { usd: fmtUsd(castEstimateUsd) })} · `}
-              {t('No video estimate for {model}.', { model: selectedVideoModel.label })}
-              {` ${t('Actual charges may vary.')}`}
+              {[
+                prices.perClip && t('Est. per clip: {usd}', { usd: prices.perClip }),
+                videoEstimate,
+                prices.images === undefined && t('Image estimate unavailable.'),
+                !reviewFirst && prices.images !== undefined && prices.video === undefined &&
+                  t('Images now ({count})', { count: selectedDraftCount + sceneCount }) + ' ' + fmtUsd(prices.images),
+                prices.video === undefined && selectedVideoModel && t('No video estimate for {model}.', { model: selectedVideoModel.label }),
+                t('Actual charges may vary.'),
+              ].filter(Boolean).join(' · ')}
             </>
           )}
         </div>
@@ -671,7 +672,11 @@ export function DramaAdIntakePanel({
           loading={submitting}
           icon={<RemixIcon name="sparkling-line" size={15} />}
           disabled={disabled}
-          onClick={() => confirmCharge ? setReview({ drafts, scope }) : onSubmitBatch()}
+          onClick={() => {
+            if (!prices.current()) return;
+            if (confirmCharge) setReview({ drafts, scope });
+            else onSubmitBatch();
+          }}
         >
           {submitting ? t('Submitting to the production queue...') : submitLabel}
         </Button>

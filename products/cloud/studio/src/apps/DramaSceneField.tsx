@@ -1,3 +1,6 @@
+import { useDramaQuotes } from './useDramaQuotes';
+import { useDramaQuoteContext } from './dramaQuoteContext';
+import { imageQuoteSpec } from './dramaQuoteSpecs';
 import { Button } from 'open-design-ui/button';
 import { Modal } from 'open-design-ui/modal';
 import { useRef, useState } from 'react';
@@ -29,11 +32,15 @@ export function DramaSceneField({
   const { scenePhoto: photo, sceneJob: job } = draft;
   const ratio = draft.aspectRatio ?? '9:16';
   const ready = photo?.status === 'ready' ? photo : undefined;
-  const scope = JSON.stringify([model?.id, scene.estimate, draft.script, ratio, ready?.reference]);
+  const owner = useDramaQuoteContext();
+  const scope = JSON.stringify([owner.scope, model?.id, draft.script, ratio, ready?.reference]);
+  const spec = imageQuoteSpec(model, 'scene', ratio, 0);
+  const quotes = useDramaQuotes(review === scope ? [spec] : []);
+  const estimate = quotes.price(spec);
   const busy = submitting || photo?.status === 'uploading' || Boolean(job);
   const disabled = busy || Boolean(scene.warning) || (!description.trim() && !draft.script.trim());
   const submit = () => {
-    if (disabled || review !== scope) return false;
+    if (disabled || review !== scope || !quotes.current()) return false;
     setReview(undefined);
     void scene.submit(description);
   };
@@ -96,7 +103,7 @@ export function DramaSceneField({
           onConfirm={submit}
           footer={<>
             <Button variant="ghost" type="button" onClick={() => setReview(undefined)}>{t('Cancel')}</Button>
-            <Button variant="primary" type="button" disabled={disabled} onClick={submit}>{charge}</Button>
+            <Button variant="primary" type="button" disabled={disabled || quotes.loading} onClick={submit}>{charge}</Button>
           </>}>
           <label className="block">
             <span className="font-medium">{t('Scene description')}</span>
@@ -104,8 +111,8 @@ export function DramaSceneField({
               placeholder={t('Leave blank to infer the setting from this script.')}
               value={description} onChange={e => setDescription(e.target.value)} />
           </label>
-          <div>{model?.label} · {ratio} · {scene.estimate === undefined
-            ? t('Estimate unavailable') : t('Est. {usd}', { usd: fmtUsd(scene.estimate) })}</div>
+          <div>{model?.label} · {ratio} · {quotes.loading ? t('Estimating…') : estimate === undefined
+            ? t('Estimate unavailable') : t('Est. {usd}', { usd: fmtUsd(estimate) })}</div>
           <div>{t('One image is billed separately. This will not start the video.')}</div>
           <div>{t('Actual charges may vary.')}</div>
           {scene.warning && <div role="alert">{scene.warning}</div>}

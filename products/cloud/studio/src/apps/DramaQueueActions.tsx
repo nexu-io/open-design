@@ -2,11 +2,14 @@ import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { Modal } from 'open-design-ui/modal';
 import { useState } from 'react';
-import { estimateDramaVideoUsd, type DramaAdModelPreset, type WorkflowAppRunRecord } from '../../../shared/workflow-apps';
+import type { WorkflowAppRunRecord } from '../../../shared/workflow-apps';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
-import { fmtUsd, runPricingPreset } from './dramaAdHelpers';
+import { fmtUsd } from './dramaAdHelpers';
+import { useDramaQuoteContext } from './dramaQuoteContext';
+import { approvalOrder } from './dramaRunQuotes';
+import { useDramaQuotes } from './useDramaQuotes';
 import './DramaQueueActions.css';
 
 type Rename = (run: WorkflowAppRunRecord, change: { title: string }) => Promise<boolean>;
@@ -14,7 +17,6 @@ type Rename = (run: WorkflowAppRunRecord, change: { title: string }) => Promise<
 export interface QueueActionsProps {
   readonly runs?: readonly WorkflowAppRunRecord[];
   readonly ownerId?: string;
-  readonly presets?: readonly DramaAdModelPreset[];
   readonly production?: boolean;
   readonly onRename?: Rename;
   readonly onBatchApprove: () => void | Promise<void>;
@@ -65,29 +67,28 @@ export function RenameQueueTask({ run, onRename }: { run: WorkflowAppRunRecord; 
   );
 }
 
-function quote(run: WorkflowAppRunRecord, presets?: readonly DramaAdModelPreset[]) {
-  const preset = runPricingPreset(run, presets);
-  const { shots, turnaround, scene } = run.state;
-  const pending = shots?.filter(s => s.status === 'pending' && !s.mediaJobId && s.stage !== 'recovery_only') ?? [];
-  const price = preset && pending.length && Number.isFinite(preset.shotUsd) && preset.shotUsd >= 0
-    ? estimateDramaVideoUsd(preset, pending.length) : undefined;
-  return {
-    runId: run.runId, workspace: run.workspaceId, owner: run.userId, title: run.title,
-    model: preset?.modelId, label: preset?.label, unit: preset?.shotUsd, price,
-    cast: turnaround?.version, scene: scene?.version,
-    images: [turnaround, scene].map(s => [s?.assetId, s?.versionId]),
-    clips: pending.map(s => [s.slot, s.version, s.durationSec]),
-  };
-}
-
 export function ApproveQueueTasks({
-  runs, ownerId, presets, batchBlocked, onBatchApprove,
-}: Pick<QueueActionsProps, 'runs' | 'ownerId' | 'presets' | 'onBatchApprove'> & { batchBlocked: boolean }) {
+  runs, ownerId, production = true, batchBlocked, onBatchApprove,
+}: Pick<QueueActionsProps, 'runs' | 'ownerId' | 'production' | 'onBatchApprove'> & { batchBlocked: boolean }) {
   const { t } = useI18n();
-  const rows = runs?.filter(run => ownerId && run.userId === ownerId && run.status === 'awaiting_confirmation')
-    .map(run => quote(run, presets)) ?? [];
-  if (!rows.length) return null;
+  const { videoModels, scope } = useDramaQuoteContext();
+  const orders = runs?.filter(run => run.status === 'awaiting_confirmation' &&
+    (!production || (ownerId && run.userId === ownerId)))
+    .map(run => ({ run, ...approvalOrder(run, videoModels) })) ?? [];
+  const quotes = useDramaQuotes(orders.flatMap(order => order.specs));
+  if (!orders.length) return null;
+  const rows = orders.map(({ run, model, pending, specs }) => {
+    const { turnaround, scene } = run.state;
+    return {
+      runId: run.runId, workspace: run.workspaceId, owner: run.userId, title: run.title,
+      model: model?.modelId, label: model?.label, price: quotes.total(specs), specs,
+      cast: turnaround?.version, scene: scene?.version,
+      images: [turnaround, scene].map(s => [s?.assetId, s?.versionId]),
+      clips: pending.map(s => [s.slot, s.version, s.durationSec]),
+    };
+  });
   const warning = batchBlocked ? t('Review each image before approving all tasks.')
+    : quotes.loading ? t('Estimating…')
     : rows.some(row => row.price === undefined) ? t('Price unavailable. Review each task separately.') : undefined;
   return (
     <div className="od-wa-review-banner">
@@ -97,36 +98,26 @@ export function ApproveQueueTasks({
       ) : (
         // Remount on any change to the order the user reviewed. A blocked
         // preview unmounts the modal even if the next poll restores it.
-        <BatchApproval key={JSON.stringify(rows)} rows={rows} onBatchApprove={onBatchApprove} />
+        <Modal key={JSON.stringify([scope, rows])} title={t('Confirm generation charges')}
+          trigger={<Button variant="primary" size="sm" type="button">{t('Approve all')}</Button>}
+          labels={{ close: t('Close'), cancel: t('Cancel'), confirm: t('Confirm and generate') }}
+          onConfirm={() => quotes.current() ? onBatchApprove() : false}>
+          <ul className="od-wa-queue-quotes">
+            {rows.map(row => (
+              <li key={row.runId}>
+                <div className="min-w-0">
+                  <strong>{row.title}</strong>
+                  <div>{row.label} · {t('{count} clips', { count: row.clips.length })}</div>
+                  <div>{t('Turnaround')} V{row.cast}{row.scene && <> · {t('Scene image')} V{row.scene}</>}</div>
+                </div>
+                <span className="tabular-nums">{fmtUsd(row.price!)}</span>
+              </li>
+            ))}
+          </ul>
+          <strong>{t('Est. {usd}', { usd: fmtUsd(rows.reduce((sum, row) => sum + row.price!, 0)) })}</strong>
+          {' '}{t('Actual charges may vary.')}
+        </Modal>
       )}
     </div>
-  );
-}
-
-function BatchApproval({ rows, onBatchApprove }: {
-  rows: ReturnType<typeof quote>[];
-  onBatchApprove: QueueActionsProps['onBatchApprove'];
-}) {
-  const { t } = useI18n();
-  const total = rows.reduce((sum, row) => sum + row.price!, 0);
-  return (
-    <Modal title={t('Confirm generation charges')}
-      trigger={<Button variant="primary" size="sm" type="button">{t('Approve all')}</Button>}
-      labels={{ close: t('Close'), cancel: t('Cancel'), confirm: t('Confirm and generate') }}
-      onConfirm={onBatchApprove}>
-      <ul className="od-wa-queue-quotes">
-        {rows.map(row => (
-          <li key={row.runId}>
-            <div className="min-w-0">
-              <strong>{row.title}</strong>
-              <div>{row.label} · {t('{count} clips', { count: row.clips.length })}</div>
-              <div>{t('Turnaround')} V{row.cast}{row.scene && <> · {t('Scene image')} V{row.scene}</>}</div>
-            </div>
-            <span className="tabular-nums">{fmtUsd(row.price!)}</span>
-          </li>
-        ))}
-      </ul>
-      <strong>{t('Est. {usd}', { usd: fmtUsd(total) })}</strong>{' '}{t('Actual charges may vary.')}
-    </Modal>
   );
 }

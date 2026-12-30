@@ -1,3 +1,5 @@
+import { useMemo } from 'react';
+import { DramaQuoteContext, useDramaQuoteOwner } from './dramaQuoteContext';
 import { Button } from 'open-design-ui/button';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { Tooltip } from '../components/ui/Tooltip';
@@ -24,8 +26,17 @@ interface WorkflowAppPageProps {
 export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
   const { t } = useI18n();
   const wb = useWorkflowAppWorkbench(slug);
+  const owner = useDramaQuoteOwner(wb.account, wb.ownerId, wb.workspaceId);
+  const quoteContext = useMemo(() => ({
+    workspaceId: owner.workspaceId, scope: owner.scope, videoModels: wb.liveVideoModels, imageModels: wb.liveImageModels,
+  }), [owner.workspaceId, owner.scope, wb.liveVideoModels, wb.liveImageModels]);
+  const savedImageId = wb.selectedRun?.input.imageModel?.replace(/^opendesign:/u, '') ?? wb.activeApp.config.dramaAd?.imageModel;
+  const comparison = useMemo(() => ({
+    hasScripts: wb.selectedDraftCount > 0, plan: wb.planForModel, ratio: wb.activeDraft?.aspectRatio ?? '9:16' as const,
+    production: wb.production, image: wb.selectedImageModel,
+  }), [wb.selectedDraftCount, wb.planForModel, wb.activeDraft?.aspectRatio, wb.production, wb.selectedImageModel]);
 
-  return (
+  const page = (
     <div className="od-wa-page">
       <header className="od-wa-topbar">
         <div className="od-wa-topbar-left">
@@ -104,8 +115,6 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
               accountPrompt={wb.accountPrompt}
               account={wb.account}
               modelProvidersEnabled={wb.modelProvidersEnabled}
-              liveEstimate={wb.liveEstimate}
-              castEstimateUsd={wb.castEstimateUsd}
               submitting={wb.submitting}
               onAddBlankDraft={wb.addBlankDraft}
               onSelectDraft={wb.setActiveDraftId}
@@ -139,7 +148,6 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
               runs={wb.runs}
               ownerId={wb.ownerId}
               onRename={wb.handleTaskChange}
-              presets={wb.presets}
               queueScope={wb.queueScope}
               queueFilter={wb.queueFilter}
               queueCounts={wb.queueCounts}
@@ -160,10 +168,7 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
               onCopyRun={wb.production && wb.ownerId && wb.selectedRun?.userId === wb.ownerId ? wb.copyRun : undefined}
               activeSlug={wb.activeSlug}
               selectedRun={wb.selectedRun}
-              selectedRunPreset={wb.selectedRunPreset}
-              runImageModel={wb.liveImageModels.find(model => model.modelId === wb.selectedRun?.input.imageModel)}
-              selectedRunCastUsd={wb.selectedRunCastUsd}
-              rerollPreset={wb.rerollPreset}
+              runImageModel={wb.liveImageModels.find(model => model.modelId === savedImageId || model.id === savedImageId)}
               modelCheckWarning={wb.modelCheckWarning}
               alternativeVideoModels={wb.alternativeVideoModels}
               selectedVideoModel={wb.selectedVideoModel}
@@ -175,7 +180,6 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
               onCastAdjustNoteChange={wb.setCastAdjustNote}
               onViewingCastVersionChange={wb.setViewingCastVersion}
               onOpenLightbox={wb.setLightboxUrl}
-              onOpenClone={() => { wb.setCloneScenes([]); wb.setClonePersonas([]); wb.setCloneModalOpen(true); }}
               onOpenExport={() => wb.setExportModalOpen(true)}
               onConfirmRun={wb.handleConfirmRun}
               onRerollCast={(run) => void wb.handleRerollCast(run)}
@@ -206,29 +210,13 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
       <DramaAdModals
         activeSlug={wb.activeSlug}
         selectedRun={wb.selectedRun}
-        selectedRunPreset={wb.selectedRunPreset}
         concurrencyLimit={wb.concurrencyLimit}
         pricingRows={wb.pricingRows}
-        selectedShotCounts={wb.selectedShotCounts}
-        cloneModalOpen={wb.cloneModalOpen}
-        cloneCount={wb.cloneCount}
-        cloneScenes={wb.cloneScenes}
-        clonePersonas={wb.clonePersonas}
+        comparison={comparison}
         exportModalOpen={wb.exportModalOpen}
         exportIncludes={wb.exportIncludes}
         pricingModalOpen={wb.pricingModalOpen}
         lightboxUrl={wb.lightboxUrl}
-        onCloneModalOpenChange={wb.setCloneModalOpen}
-        onCloneCountChange={wb.setCloneCount}
-        onToggleCloneScene={(scene) =>
-          wb.setCloneScenes((prev) => (prev.includes(scene) ? prev.filter((s) => s !== scene) : [...prev, scene]))
-        }
-        onToggleClonePersona={(persona) =>
-          wb.setClonePersonas((prev) =>
-            prev.includes(persona) ? prev.filter((p) => p !== persona) : [...prev, persona],
-          )
-        }
-        onSubmitCloneVariants={() => void wb.handleCloneVariants()}
         onExportModalOpenChange={wb.setExportModalOpen}
         onToggleExportInclude={(key, on) =>
           wb.setExportIncludes((prev) => (on ? [...prev, key] : prev.filter((k) => k !== key)))
@@ -238,4 +226,5 @@ export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
       />
     </div>
   );
+  return <DramaQuoteContext.Provider value={quoteContext}>{page}</DramaQuoteContext.Provider>;
 }

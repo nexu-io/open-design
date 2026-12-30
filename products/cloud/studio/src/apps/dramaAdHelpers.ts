@@ -12,12 +12,9 @@ import {
 } from '../../../shared/gateway';
 import {
   DRAMA_AD_MODEL_PRESETS,
-  estimateDramaAdCost,
-  findDramaAdModelPreset,
   type DramaAdModelPreset,
   type WorkflowAppRunInput,
   type WorkflowAppRunRecord,
-  type WorkflowAppRunMode,
   type WorkflowAppShotState,
 } from '../../../shared/workflow-apps';
 import { formatGenerationJobError } from '../motion/jobErrors';
@@ -55,6 +52,7 @@ export type DramaAdQueueFilter = 'all' | 'review' | 'running' | 'done' | 'error'
 export type DramaAdDeliverMode = 'final' | 'clean' | 'rough_cut' | 'turnaround';
 
 export interface PricingComparisonRow {
+  readonly model?: Model;
   readonly key: string;
   readonly modelId: string;
   readonly label: string;
@@ -65,20 +63,6 @@ export interface PricingComparisonRow {
 }
 
 export const DEFAULT_SLUG = 'drama-ad';
-
-export const CLONE_SCENE_POOL = [
-  'Late-night convenience store',
-  'Office pantry',
-  'Bustling street market',
-  'Warm cozy living room',
-  'Subway night food street',
-] as const;
-
-export const CLONE_PERSONA_POOL = [
-  'Savvy homemaker · crisp voice',
-  'Picky foodie · witty tone',
-  'Friendly stall boss · warm accent',
-] as const;
 
 export const CAST_QUICK_CHIPS = [
   'Switch lead to relatable 38yo everyday shopper',
@@ -105,8 +89,10 @@ export const PREFERRED_VIDEO_MODEL_IDS = [
   'doubao-seedance-2-5-flash-261115',
 ] as const;
 
+// Keep sub-cent estimates visible without introducing rounding between clips.
+const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
 export function fmtUsd(value: number): string {
-  return `$${value.toFixed(2)}`;
+  return usd.format(value);
 }
 
 type TimedClip = { readonly durationSec: number };
@@ -329,43 +315,6 @@ export function analyzeDraftsForVideoModel(
   });
 }
 
-/** The cast step is billable before any video. Without an exact video preset,
- * use the workspace cast rate only if it is shared by every preset. */
-export function turnaroundUnitUsd(
-  preset: DramaAdModelPreset | undefined,
-  presets: readonly DramaAdModelPreset[] = DRAMA_AD_MODEL_PRESETS,
-): number | undefined {
-  const usd = preset?.castUsd ?? presets[0]?.castUsd;
-  if (!Number.isFinite(usd) || usd < 0) return undefined;
-  return preset || presets.every(row => row.castUsd === usd) ? usd : undefined;
-}
-
-export function runPricingPreset(
-  run: WorkflowAppRunRecord | null,
-  presets: readonly DramaAdModelPreset[] = DRAMA_AD_MODEL_PRESETS,
-): DramaAdModelPreset | undefined {
-  if (!run) return undefined;
-  const { videoModel, modelPresetId } = run.input;
-  // Never borrow a price from a routing fallback or from the current draft's model.
-  if (videoModel) {
-    const modelId = videoModel.replace(/^opendesign:/u, '');
-    return presets.find((preset) => preset.modelId === modelId);
-  }
-  const id = modelPresetId === 'seedance25' || modelPresetId === 'minimax_h3' || !modelPresetId
-    ? findDramaAdModelPreset(modelPresetId).id
-    : modelPresetId;
-  return presets.find((preset) => preset.id === id);
-}
-
-export function estimateDraftBatch(
-  preset: DramaAdModelPreset,
-  shotCounts: readonly number[],
-  mode: WorkflowAppRunMode,
-  sceneCount = 0,
-) {
-  return estimateDramaAdCost({ preset, shotCounts, mode, sceneCount });
-}
-
 export function clampPercent(value: number | undefined): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   return Math.max(0, Math.min(100, Math.round(value)));
@@ -545,6 +494,7 @@ export function buildPricingComparisonRows(
       const preset = presets.find(item => item.modelId === model.modelId);
       rows.push({
         key: model.id,
+        model,
         modelId: model.modelId,
         label: model.label,
         translateLabel: false,
