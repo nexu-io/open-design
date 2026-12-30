@@ -9,6 +9,9 @@ import { RemixIcon } from '../icons/RemixIcons';
 import type { AssetDraft } from '../motion/AssetComposer';
 import { AssetsPage } from '../motion/AssetsPage';
 import { clearGuestStudioAutoSubmit, clearPersistedStudioDraft, readPersistedStudioDrafts, savePersistedStudioDraft } from '../motion/authRecoveryStore';
+import { asPrefilled, isUnsent } from '../motion/studioDraftContent';
+import { useUnsentContent } from '../motion/unsentContent';
+import { sameDraftReferences } from '../motion/useComposerGrant';
 import { mediaEditorDestination, scenesForStudio, supportsScene, type StudioScene } from '../motion/creativeStudios';
 import { guestMediaCatalog } from '../motion/guestMediaCatalog';
 import { resolveSoundTabs, type SoundTabId } from '../motion/soundTabs';
@@ -57,30 +60,75 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
   const sharedKey = `${prefix}__shared__`;
   const content = useRef<Pick<AssetDraft, 'prompt' | 'references'> | undefined>(undefined);
   const initialDraft = useMemo(() => {
-    const persisted = threadId ? undefined : readPersistedStudioDrafts<AssetDraft>();
-    const saved = drafts.current.get(draftKey) ?? (threadId
-      ? (tool?.sound ?? tool?.scene) === toolId ? seed : undefined
-      : persisted?.[draftKey]);
+    const persisted = readPersistedStudioDrafts<AssetDraft>();
+    const seedDraft = (tool?.sound ?? tool?.scene) === toolId ? seed : undefined;
+    const saved = drafts.current.get(draftKey) ?? persisted[draftKey] ?? seedDraft;
     const returningSaved = returningTool && returningTool === toolId ? saved : undefined;
-    const shared = content.current ?? returningSaved ?? persisted?.[sharedKey] ?? saved;
+    const shared = content.current ?? returningSaved ?? persisted[sharedKey] ?? saved;
     if (!shared) return;
     return {
-      ...saved, modality: kind === 'music' ? 'audio' as const : kind, prompt: shared.prompt,
+      ...seedDraft,
+      ...saved,
+      modality: kind === 'music' ? 'audio' as const : kind,
+      prompt: shared.prompt,
       references: editorScene === 'image-to-video' ? asFramePair(shared.references) : shared.references,
+      ...(!isUnsent(shared as AssetDraft) && !isUnsent((saved ?? shared) as AssetDraft) ? { submittedContentKey: saved?.submittedContentKey ?? (shared as AssetDraft).submittedContentKey } : {}),
     };
-  }, [draftKey, sharedKey, returningTool, threadId, tool, toolId, seed, kind, editorScene]);
-  const submitted = useRef(false);
-  const receiveJobs = (jobs: GenerationJob[]) => {
-    if (!threadId) {
-      submitted.current = true;
-      const keys = new Set<string>([sharedKey, ...drafts.current.keys()]);
-      for (const key of Object.keys(readPersistedStudioDrafts<AssetDraft>())) {
-        if (key.startsWith(prefix)) keys.add(key);
+  }, [draftKey, sharedKey, returningTool, tool, toolId, seed, kind, editorScene]);
+  useUnsentContent(() =>
+    [...drafts.current.values()].some(isUnsent)
+    || Object.entries(readPersistedStudioDrafts<AssetDraft>()).some(([key, entry]) =>
+      key.startsWith(prefix) && !drafts.current.has(key) && isUnsent(entry)),
+  );
+  const persistDraft = (key: string, draft: AssetDraft) => {
+    savePersistedStudioDraft(key, draft);
+    if (!draft.prompt.trim() && draft.references.length === 0) {
+      clearPersistedStudioDraft(sharedKey);
+      const persisted = readPersistedStudioDrafts<AssetDraft>();
+      for (const [entryKey, entry] of Object.entries(persisted)) {
+        if (entryKey.startsWith(prefix) && entryKey !== sharedKey && (entry.prompt || entry.references?.length)) {
+          savePersistedStudioDraft(entryKey, { ...entry, prompt: '', references: [], submittedContentKey: undefined });
+        }
       }
-      for (const key of keys) {
-        clearPersistedStudioDraft(key);
-        clearGuestStudioAutoSubmit(key);
+      return;
+    }
+    const sharedDraft: AssetDraft = {
+      modality: draft.modality,
+      prompt: draft.prompt,
+      references: draft.references,
+    };
+    savePersistedStudioDraft(sharedKey, isUnsent(draft) ? sharedDraft : asPrefilled(sharedDraft));
+  };
+  const clearPrefixDrafts = () => {
+    const keys = new Set<string>([sharedKey, ...drafts.current.keys()]);
+    for (const key of Object.keys(readPersistedStudioDrafts<AssetDraft>())) {
+      if (key.startsWith(prefix)) keys.add(key);
+    }
+    for (const key of keys) {
+      clearPersistedStudioDraft(key);
+      clearGuestStudioAutoSubmit(key);
+    }
+  };
+  const receiveJobs = (jobs: GenerationJob[], submittedDraft?: AssetDraft) => {
+    const accepted = jobs.some(job => job.state !== 'failed' && job.state !== 'cancelled');
+    if (!accepted) {
+      // Never clear the Create draft or navigate away when the submission immediately failed or was cancelled.
+      if (threadId) onJobs?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
+      return;
+    }
+    const liveDraft = drafts.current.get(draftKey);
+    const unchanged = !submittedDraft
+      ? !liveDraft || (!liveDraft.prompt.trim() && liveDraft.references.length === 0)
+      : !liveDraft || (liveDraft.prompt === submittedDraft.prompt && sameDraftReferences(liveDraft.references, submittedDraft.references));
+    if (unchanged) {
+      content.current = { prompt: '', references: [] };
+      if (liveDraft) {
+        drafts.current.set(draftKey, { ...liveDraft, prompt: '', references: [], submittedContentKey: undefined });
       }
+      clearPrefixDrafts();
+    } else if (liveDraft) {
+      // Keep newer edits typed while the generation request was pending.
+      persistDraft(draftKey, liveDraft);
     }
     onJobs?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
   };
@@ -129,28 +177,7 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       if (drafts.current.get(draftKey) === draft) return;
       content.current = { prompt: draft.prompt, references: draft.references };
       drafts.current.set(draftKey, draft);
-      if (threadId) return;
-      if (submitted.current) {
-        // Ignore the immediate post-submit empty draft cleanup, then resume saving once the user edits again.
-        if (!draft.prompt.trim() && draft.references.length === 0) return;
-        submitted.current = false;
-      }
-      savePersistedStudioDraft(draftKey, draft);
-      if (!draft.prompt.trim() && draft.references.length === 0) {
-        clearPersistedStudioDraft(sharedKey);
-        const persisted = readPersistedStudioDrafts<AssetDraft>();
-        for (const [key, entry] of Object.entries(persisted)) {
-          if (key.startsWith(prefix) && key !== sharedKey && (entry.prompt || entry.references?.length)) {
-            savePersistedStudioDraft(key, { ...entry, prompt: '', references: [] });
-          }
-        }
-      } else {
-        savePersistedStudioDraft(sharedKey, {
-          modality: draft.modality,
-          prompt: draft.prompt,
-          references: draft.references,
-        });
-      }
+      persistDraft(draftKey, draft);
     },
     chooseModel: next => setModels(prev => prev[toolId] === next ? prev : { ...prev, [toolId]: next }),
     homeMediaControls: { onJobs: onJobs && receiveJobs, scrollRef, mode: active ? <CreationTypeMenu value={kind} onChange={onChange} /> : null, feature },

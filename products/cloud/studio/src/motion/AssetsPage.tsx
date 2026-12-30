@@ -604,8 +604,8 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       updateJobs(mergeAssetJobs(knownJobs.current, [next]));
     } catch (error) { onError((error as Error).message.startsWith('SAVE_NOT_AVAILABLE:') ? t('The retained files are missing, changed or unreadable. Saving cannot be retried. No new generation was requested.') : (error as Error).message); }
   };
-  const registerGeneratedJob = (job: GenerationJob, { announce = true, batch = [job] } = {}) => {
-    if (studio?.homeMediaControls?.onJobs) return studio.homeMediaControls.onJobs(batch);
+  const registerGeneratedJob = (job: GenerationJob, { announce = true, batch = [job], submittedDraft }: { announce?: boolean; batch?: GenerationJob[]; submittedDraft?: AssetDraft } = {}) => {
+    if (studio?.homeMediaControls?.onJobs) return studio.homeMediaControls.onJobs(batch, submittedDraft);
     updateJobs(mergeAssetJobs(knownJobs.current, [job])); setTaskIds(current => ({ ...current, direct: job.id }));
     mediaReporter?.created(job);
     setSessionJobIds(prev => prev.includes(job.id) ? prev : [...prev, job.id]);
@@ -1044,7 +1044,15 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
   const inDock = (isImageDockStudio || homeMedia) && !selected;
   const composer = homeMedia && soundWorkbench && studioForm ? (
     <HomeSoundComposer studio={studioForm} active={active} draft={draft} setDraft={setDraft}
-      onCreated={registerGeneratedJob} onError={onError} onPickReference={openReferencePicker}
+      onCreated={(job, submittedDraft = draft) => {
+        const accepted = job.state !== 'failed' && job.state !== 'cancelled';
+        recordSubmission(
+          setDraft,
+          accepted ? { ...submittedDraft, prompt: '', references: [] } : submittedDraft,
+          job,
+        );
+        registerGeneratedJob(job, { submittedDraft });
+      }} onError={onError} onPickReference={openReferencePicker}
       onUploadReference={!uploading ? () => {
         if (hostedGuest) return openEntitlementModal({ mode: 'guest', hookId: 'studio_generate' });
         soundReferenceUpload.current?.click();
@@ -1064,11 +1072,19 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
         input.multiple = !role && studioAttachableReferences > 1;
         input.click();
       }
-    } : undefined} onUploadFiles={studioForm ? (files, source, framesTarget) => { void uploadReferenceFiles(files, source === 'paste' ? 'other' : 'library_drop', undefined, framesTarget); } : undefined} onReference={openReferencePicker} onCreated={(job, batch) => {
-      const clearedPrompt = isImageDockStudio && !draft.target && job.state !== 'failed' && job.state !== 'cancelled';
-      recordSubmission(setDraft, clearedPrompt ? { ...draft, prompt: '' } : draft, job);
+    } : undefined} onUploadFiles={studioForm ? (files, source, framesTarget) => { void uploadReferenceFiles(files, source === 'paste' ? 'other' : 'library_drop', undefined, framesTarget); } : undefined} onReference={openReferencePicker} onCreated={(job, batch, submittedDraft = draft) => {
+      const accepted = (batch ?? [job]).some(item => item.state !== 'failed' && item.state !== 'cancelled');
+      const clearHomeMedia = Boolean(homeMedia && accepted);
+      const clearedPrompt = ((isImageDockStudio && !submittedDraft.target) || clearHomeMedia) && accepted;
+      recordSubmission(
+        setDraft,
+        clearedPrompt
+          ? { ...submittedDraft, prompt: '', ...(clearHomeMedia ? { references: [] } : {}) }
+          : submittedDraft,
+        job,
+      );
       if (!studio) clearPersistedStudioDraft('assets/create');
-      registerGeneratedJob(job, { batch });
+      registerGeneratedJob(job, { batch, submittedDraft });
     }} onError={onError} onInfo={onInfo} onClose={() => {
       if (!studio) { clearGuestStudioAutoSubmit('assets/create'); clearPersistedStudioDraft('assets/create'); }
       selectionRequest.current++; setSelectingTask(false); setCreating(false); setPromptAppliedToken(0);

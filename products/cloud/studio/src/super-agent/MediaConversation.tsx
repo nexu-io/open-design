@@ -11,6 +11,7 @@ import { RemixIcon } from '../icons/RemixIcons';
 import type { AssetDraft } from '../motion/AssetComposer';
 import { assetPromptForReuse, extractPresetOptionsFromPrompt } from '../motion/assetPromptForReuse';
 import { assetRequest } from '../motion/assetClient';
+import { clearPersistedStudioDraft, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 import { isFeatureScene, mediaEditorDestination } from '../motion/creativeStudios';
 import { loadGateway } from '../motion/gatewayClient';
 import { getPrivateCacheEpoch } from '../motion/swrCache';
@@ -157,16 +158,22 @@ export default function MediaConversation({ thread, media, active, headerNavigat
       modes: kind === 'agent' || prev.modes.some(mode => mode.kind === kind) ? prev.modes : [...prev.modes, { kind, revision: 0 }],
     }));
   };
-  // Re-edit or submit only replaces the affected mode's draft.
-  const reset = (tool: MediaTool, seed?: AssetDraft) => setEditor(prev => {
-    const existing = prev.modes;
-    const revision = existing.find(mode => mode.kind === tool.kind)?.revision;
-    return {
-      kind: tool.kind,
-      modes: [...existing.filter(mode => mode.kind !== tool.kind),
-        { kind: tool.kind, tool, seed, revision: typeof revision === 'number' ? revision + 1 : 1 }],
-    };
-  });
+  // Re-edit explicitly loads the selected turn's prompt and references into that mode's composer.
+  const reset = (tool: MediaTool, seed?: AssetDraft) => {
+    const modePrefix = `media-${thread.id}/${tool.kind}/`;
+    for (const key of Object.keys(readPersistedStudioDrafts())) {
+      if (key.startsWith(modePrefix)) clearPersistedStudioDraft(key);
+    }
+    setEditor(prev => {
+      const existing = prev.modes;
+      const revision = existing.find(mode => mode.kind === tool.kind)?.revision;
+      return {
+        kind: tool.kind,
+        modes: [...existing.filter(mode => mode.kind !== tool.kind),
+          { kind: tool.kind, tool, seed, revision: typeof revision === 'number' ? revision + 1 : 1 }],
+      };
+    });
+  };
   const action = async (job: GenerationJob, source: MediaTool, command: 'cancel' | 'retry' | 'retry_save') => {
     setBusy(true);
     setError('');
@@ -208,7 +215,7 @@ export default function MediaConversation({ thread, media, active, headerNavigat
         <Activity key={kind} mode={currentKind === kind ? 'visible' : 'hidden'}>
           <HomeMediaComposer key={revision} threadId={thread.id} kind={kind} tool={tool} seed={seed}
             active={active && currentKind === kind} guest={false} scrollRef={dock}
-            onJobs={(batch, source) => { media.append(thread.id, batch, source); reset(source, draftFor(batch[0], false)); }}
+            onJobs={(batch, source) => { media.append(thread.id, batch, source); }}
             onChange={switchMode} />
         </Activity>
       ))}

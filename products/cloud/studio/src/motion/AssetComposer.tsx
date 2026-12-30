@@ -100,7 +100,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
   onChatChanged: (chat: AssetChatSummary) => void; onChatStarted: (id: string) => void;
   onCancel: (job: GenerationJob) => void; onView: (job: GenerationJob) => void; onRetrySave?: (job: GenerationJob) => Promise<void>; onRetryJob?: (job: GenerationJob) => Promise<void>; onReference: (targetRole?: AssetReferenceRole) => void; onUploadReference?: (role?: AssetReferenceRole) => void;
   onUploadFiles?: (files: File[], source?: 'drop' | 'paste', target?: { mode: 'frames'; supportsEndFrame: boolean }) => void; uploadingReferences?: boolean;
-  onCreated: (job: GenerationJob, batch?: GenerationJob[]) => void; onResume?: (job: GenerationJob) => Promise<void>; onError: (message: string) => void; onInfo?: (message: string) => void; onClose: () => void;
+  onCreated: (job: GenerationJob, batch?: GenerationJob[], submittedDraft?: AssetDraft) => void; onResume?: (job: GenerationJob) => Promise<void>; onError: (message: string) => void; onInfo?: (message: string) => void; onClose: () => void;
 }) {
   const { t, locale } = useI18n(), { openModelSettings, openProviderSettings, openAccountSettings, openSubscriptionSettings } = useWorkspaceChrome();
   const modelProvidersEnabled = useCloudFeatureEnabled('modelProviders');
@@ -564,8 +564,16 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
           // Never wipe the prompt when the backend immediately rejects or cancels the submission.
           // Deliver even when hidden inside React <Activity> so mode switching never drops accepted jobs.
           const accepted = result.job.state !== 'failed' && result.job.state !== 'cancelled';
-          setDraft(current => applySubmittedDraft(current, draft, { model: selected.id, parameters: { ...parameters.values, ...parsed } }, imageWorkspace && !draft.target && accepted));
-          onCreated(result.job);
+          const clearHomeMedia = Boolean(studio?.homeMediaControls && accepted);
+          setDraft(current => applySubmittedDraft(
+            current,
+            draft,
+            { model: selected.id, parameters: { ...parameters.values, ...parsed } },
+            (imageWorkspace && !draft.target && accepted) || clearHomeMedia,
+            clearHomeMedia,
+          ));
+          if (studio?.homeMediaControls?.onJobs) onCreated(result.job, undefined, draft);
+          else onCreated(result.job);
         }
         tracking.reportAssetGenerationSubmit(draft.modality, 'success', draft.references.length, Boolean(draft.target), studioContext, sourceContext);
       } else {
@@ -581,8 +589,15 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
           for (const job of createdJobs) trackNb3GiftJob(job.id, jobScope);
           if (getPrivateCacheEpoch() === submitEpoch) {
             const anyAccepted = createdJobs.some(job => job.state !== 'failed' && job.state !== 'cancelled');
-            setDraft(current => applySubmittedDraft(current, draft, { model: selected.id, parameters: { ...parameters.values, ...parsed } }, imageWorkspace && !draft.target && rejectedReasons.length === 0 && anyAccepted));
-            if (studio?.homeMediaControls?.onJobs) onCreated(createdJobs[0], createdJobs);
+            const clearHomeMedia = Boolean(studio?.homeMediaControls && rejectedReasons.length === 0 && anyAccepted);
+            setDraft(current => applySubmittedDraft(
+              current,
+              draft,
+              { model: selected.id, parameters: { ...parameters.values, ...parsed } },
+              (imageWorkspace && !draft.target && rejectedReasons.length === 0 && anyAccepted) || clearHomeMedia,
+              clearHomeMedia,
+            ));
+            if (studio?.homeMediaControls?.onJobs) onCreated(createdJobs[0], createdJobs, draft);
             else for (const job of createdJobs) onCreated(job);
             if (primaryFailure && mounted.current) {
               const gate = handleMonetizationGateError(

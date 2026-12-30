@@ -3,6 +3,8 @@ import { DockableModeComposer } from '../composer/DockableModeComposer';
 import { HomeMediaPrompt } from '../composer/HomeMediaPrompt';
 import { HomePromptInput, HomeSendButton } from '../composer/HomePromptInput';
 import { useIsKnownCloudGuest } from '../utils/cloudRuntime';
+import { trackedDraftField } from '../utils/desktopDrafts';
+import { applySubmittedDraft } from './useComposerGrant';
 import { CloudEmptyModelsNotice, isCloudEmptyCatalog, isUnifiedCloudGateway } from './ProviderSetupNotice';
 import { upgradePlan, useAccountSummary } from './AccountSettings';
 import { openEntitlementModal, useCloudWebMode } from './entitlementModalBus';
@@ -89,7 +91,7 @@ export function SoundComposer({
   voicePreview?: VoicePreviewController;
   onPickReference?: () => void;
   onUploadReference?: () => void;
-  onCreated: (job: GenerationJob) => void;
+  onCreated: (job: GenerationJob, submittedDraft?: AssetDraft) => void;
   onError: (message: string) => void;
 }) {
   const { t, locale } = useI18n();
@@ -260,8 +262,17 @@ export function SoundComposer({
       });
       if (getPrivateCacheEpoch() === submitEpoch) {
         // Deliver even when hidden inside React <Activity> so mode switching never drops accepted jobs.
-        setDraft(current => current === draft ? { ...current, model: selected.id, parameters: submitParams } : current);
-        onCreated(result.job);
+        const accepted = result.job.state !== 'failed' && result.job.state !== 'cancelled';
+        const clearHomeMedia = Boolean(studio?.homeMediaControls && accepted);
+        setDraft(current => applySubmittedDraft(
+          current,
+          draft,
+          { model: selected.id, parameters: submitParams },
+          clearHomeMedia,
+          clearHomeMedia,
+        ));
+        if (studio?.homeMediaControls?.onJobs) onCreated(result.job, draft);
+        else onCreated(result.job);
       }
       tracking.reportAssetGenerationSubmit('audio', 'success', references.length, false, studioContext);
     } catch (error) {
@@ -862,7 +873,7 @@ export function SoundComposer({
             <div className="om-image-dock-card">
               <div className="om-dock-body">
                 <div className="om-dock-prompt-row">
-                  <HomeMediaPrompt ref={promptRef} {...promptInput} className="om-media-prompt om-dock-prompt-input" rows={2}
+                  <HomeMediaPrompt ref={promptRef} {...promptInput} {...trackedDraftField} className="om-media-prompt om-dock-prompt-input" rows={2}
                     active={active} examples={showStarterChips ? soundRandomInspirations : []} onFill={updatePrompt} />
                 </div>
                 <div className="om-dock-bottom-bar">
@@ -901,7 +912,7 @@ export function SoundComposer({
             </label>
             {promptMeta}
           </div>
-          <textarea ref={promptRef} {...promptInput} className="om-sound-textarea" />
+          <textarea ref={promptRef} {...promptInput} {...trackedDraftField} className="om-sound-textarea" />
           {starters}
         </section>
         {primary}

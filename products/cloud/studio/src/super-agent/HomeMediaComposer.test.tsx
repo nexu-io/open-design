@@ -8,6 +8,10 @@ import { AssetComposer, type AssetDraft } from '../motion/AssetComposer';
 import type { StudioCreation } from '../motion/CreativeWorkspace';
 import { armGuestStudioAutoSubmit, clearGuestStudioAutoSubmit, hasPendingGuestStudioAutoSubmit,
   readPersistedStudioDrafts, savePersistedStudioDraft } from '../motion/authRecoveryStore';
+import { hasUnsentStudioDrafts } from '../motion/studioDraftContent';
+import { SignoutConfirmation } from '../motion/SignoutConfirmation';
+import { desktopDraftStatus } from '../utils/desktopDrafts';
+import HomeMediaComposer from './HomeMediaComposer';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { retireStudioDrafts } from '../motion/studioDraftSession';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
@@ -32,9 +36,9 @@ vi.mock('../motion/AssetsPage', () => ({
     });
     return <div data-draft={studio.draftKey} data-model={studio.destination.model}>
       {studio.homeMediaControls?.feature}
-      {studio.draftKey === imageKey
+      {studio.draftKey === imageKey || studio.draftKey?.startsWith('media-')
         ? <AssetComposer {...props} composerLayout="dock" draft={draft} setDraft={rememberDraft} studio={studio}
-            onCreated={(job, batch) => studio.homeMediaControls?.onJobs?.(batch ?? [job])} />
+            onCreated={(job, batch, submittedDraft) => studio.homeMediaControls?.onJobs?.(batch ?? [job], submittedDraft)} />
         : <>
             <span data-prompt>{studio.initialDraft?.prompt ?? draft.prompt}</span>
             <button type="button" data-save-relight onClick={() => rememberDraft({
@@ -223,4 +227,102 @@ it('delivers accepted jobs and re-enables Send when hidden inside React Activity
   });
   expect(container.querySelector<HTMLButtonElement>('.om-sa-send-btn')?.disabled).toBe(false);
   expect(readPersistedStudioDrafts<AssetDraft>()[imageKey]?.prompt).toBe('Follow-up prompt');
+});
+
+it('keeps newer edits made while a Create generation is pending and preserves desktop draft protection', async () => {
+  let resolveGenerate!: (value: { job: import('../../../shared/gateway').GenerationJob }) => void;
+  generate.mockReturnValueOnce(new Promise(resolve => { resolveGenerate = resolve; }));
+  loadGateway.mockResolvedValue({
+    mode: 'opendesign',
+    models: [{ id: model, provider: 'opendesign', modelId: 'gpt-image-2.6-flare', label: 'GPT Image 2.6 Flare',
+      modality: 'image', mode: 'text-to-image', source: 'live' }],
+    status: { providers: [{ id: 'opendesign', label: 'OpenDesign', enabled: true, configured: true, available: true,
+      mediaEntitlement: 'included' }], agents: [], routes: {}, capabilities: [] },
+  });
+  const onJobs = vi.fn();
+  await act(async () => root.render(<SignoutConfirmation><Home initialType="image" onJobs={onJobs} /></SignoutConfirmation>));
+  await vi.waitFor(() => expect(container.querySelector<HTMLButtonElement>('.om-sa-send-btn')?.disabled).toBe(false));
+  const send = container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+  await act(async () => { send.click(); });
+  // Edit prompt while the generation request is still pending.
+  const textarea = container.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, 'Newer prompt while pending');
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => {
+    resolveGenerate({
+      job: {
+        id: 'pending-edit-job', state: 'queued', modality: 'image', prompt,
+        model: { id: model, label: 'GPT Image 2.6 Flare', provider: 'opendesign' },
+        createdAt: 1, updatedAt: 1, phase: 'queued', assets: [], requestHash: 'h',
+      } as unknown as import('../../../shared/gateway').GenerationJob,
+    });
+  });
+  expect(onJobs).toHaveBeenCalledOnce();
+  expect(textarea.value).toBe('Newer prompt while pending');
+  expect(readPersistedStudioDrafts<AssetDraft>()[imageKey]?.prompt).toBe('Newer prompt while pending');
+  expect(hasUnsentStudioDrafts(new Map(), false)).toBe(true);
+  expect(desktopDraftStatus().state).toBe('unsaved');
+});
+
+it('preserves Create draft and stays on Create when the submitted job immediately fails', async () => {
+  generate.mockResolvedValueOnce({
+    job: {
+      id: 'failed-immediate-job', state: 'failed', modality: 'image', prompt,
+      model: { id: model, label: 'GPT Image 2.6 Flare', provider: 'opendesign' },
+      createdAt: 1, updatedAt: 1, phase: 'failed', assets: [], requestHash: 'h',
+    } as unknown as import('../../../shared/gateway').GenerationJob,
+  });
+  loadGateway.mockResolvedValue({
+    mode: 'opendesign',
+    models: [{ id: model, provider: 'opendesign', modelId: 'gpt-image-2.6-flare', label: 'GPT Image 2.6 Flare',
+      modality: 'image', mode: 'text-to-image', source: 'live' }],
+    status: { providers: [{ id: 'opendesign', label: 'OpenDesign', enabled: true, configured: true, available: true,
+      mediaEntitlement: 'included' }], agents: [], routes: {}, capabilities: [] },
+  });
+  const onJobs = vi.fn();
+  await act(async () => root.render(<SignoutConfirmation><Home initialType="image" onJobs={onJobs} /></SignoutConfirmation>));
+  await vi.waitFor(() => expect(container.querySelector<HTMLButtonElement>('.om-sa-send-btn')?.disabled).toBe(false));
+  const textarea = container.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, 'Preserve on immediate failure');
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => { container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click(); });
+  expect(onJobs).not.toHaveBeenCalled();
+  expect(textarea.value).toBe('Preserve on immediate failure');
+  expect(readPersistedStudioDrafts<AssetDraft>()[imageKey]?.prompt).toBe('Preserve on immediate failure');
+});
+
+it('retains media conversation follow-up drafts across unmount and reports unsaved desktop state', async () => {
+  loadGateway.mockResolvedValue({
+    mode: 'opendesign',
+    models: [{ id: model, provider: 'opendesign', modelId: 'gpt-image-2.6-flare', label: 'GPT Image 2.6 Flare',
+      modality: 'image', mode: 'text-to-image', source: 'live' }],
+    status: { providers: [{ id: 'opendesign', label: 'OpenDesign', enabled: true, configured: true, available: true,
+      mediaEntitlement: 'included' }], agents: [], routes: {}, capabilities: [] },
+  });
+  const renderThread = (threadId: string) => act(async () => root.render(
+    <SignoutConfirmation>
+      <HomeMediaComposer key={threadId} threadId={threadId} kind="image"
+        tool={{ kind: 'image', scene: 'text-to-image' }}
+        seed={{ modality: 'image', model, prompt: '', references: [] }}
+        active guest={false} scrollRef={{ current: null }} onChange={vi.fn()} onJobs={vi.fn()} />
+    </SignoutConfirmation>,
+  ));
+  await renderThread('thread-a');
+  const textarea = container.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, 'Follow-up in thread A');
+    textarea.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  expect(desktopDraftStatus().state).toBe('unsaved');
+  expect(hasUnsentStudioDrafts(new Map(), false)).toBe(true);
+  // Switch to another thread (unmounts thread A composer), then return to thread A.
+  await renderThread('thread-b');
+  expect(hasUnsentStudioDrafts(new Map(), false)).toBe(true);
+  await renderThread('thread-a');
+  expect(container.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.value).toBe('Follow-up in thread A');
+  expect(desktopDraftStatus().state).toBe('unsaved');
 });

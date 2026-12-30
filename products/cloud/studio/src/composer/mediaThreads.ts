@@ -8,6 +8,7 @@ import { gatewayRequest, type CloudApiError } from '../motion/gatewayClient';
 import { subscribePrivateCacheInvalidation } from '../motion/swrCache';
 import { readStorage, writeStorage, subscribeStorage } from '../gameHostBoundary/storage';
 import { useCloudWebMode } from '../motion/entitlementModalBus';
+import { clearPersistedStudioDraft, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 import type { StudioScene } from '../motion/creativeStudios';
 import type { SoundTabId } from '../motion/soundTabs';
 
@@ -342,6 +343,10 @@ function createStore(storageKey: string, cloudMode: boolean) {
     const thread = threads.find(item => item.id === id);
     if (!thread) return;
     deletedIds.add(id);
+    const draftPrefix = `media-${id}/`;
+    for (const key of Object.keys(readPersistedStudioDrafts())) {
+      if (key.startsWith(draftPrefix)) clearPersistedStudioDraft(key);
+    }
     pendingCloudSyncIds.delete(id);
     failedSaveIds.delete(id);
     unsyncedAppends.delete(id);
