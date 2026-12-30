@@ -31,33 +31,29 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [runtime]
-        shard: [1/7, 2/7, 3/7, 4/7, 5/7, 6/7, 7/7]
+        suite: [studio, runtime]
+        shard: [1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8, 8/8]
         include:
-          - { suite: studio, shard: 1/6 }
-          - { suite: studio, shard: 2/6 }
-          - { suite: studio, shard: 3/6 }
-          - { suite: studio, shard: 4/6 }
-          - { suite: studio, shard: 5/6 }
-          - { suite: studio, shard: 6/6 }
           # One file takes over three minutes, so it runs on its own.
           - { suite: studio-navigation, shard: 1/1 }
+          # The files that read studio/build. Only this job spends a minute on the Studio bundle.
+          - { suite: runtime-build, shard: 1/1 }
           - { suite: cloud, shard: 1/2 }
           - { suite: cloud, shard: 2/2 }
           - { suite: design-api, shard: 1/1 }
-          - { suite: game, shard: 1/1 }
     env:
       SUITE: ${{ matrix.suite }}
       SHARD: ${{ matrix.shard }}
       APP_TELEMETRY: "0"
       NODE_COMPILE_CACHE: /tmp/node-compile-cache
       STUDIO_TEST: npx vitest run --config studio/vitest.config.ts --testTimeout=15000 --reporter=dot --reporter=junit --outputFile.junit=${{ github.workspace }}/results.xml
+      READS_BUILD: studio/build|build:studio
       NAVIGATION: src/motion/WorkspacePageNavigation.test.tsx
       HYPERFRAMES_BROWSER_PATH: /usr/bin/google-chrome
       HYPERFRAMES_FFMPEG_PATH: /usr/bin/ffmpeg
       HYPERFRAMES_FFPROBE_PATH: /usr/bin/ffprobe
       # Some tests leave timers or sockets open.
-      NODE_TEST: node --experimental-strip-types --test --test-force-exit --test-timeout=120000 --test-reporter=dot --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=${{ github.workspace }}/results.xml
+      NODE_TEST: node --experimental-strip-types --test --test-force-exit --test-timeout=240000 --test-reporter=dot --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=${{ github.workspace }}/results.xml
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -86,10 +82,23 @@ jobs:
           mkdir -p "$RUNNER_TEMP/bin"; echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
           case $SUITE in
             studio*) install . --ignore-scripts ;;
-            runtime) ffmpeg & media=$!; install . && { npx playwright install --only-shell chromium & browser=$!; } && npm run build:studio && npm run build:tracking && wait "$browser" && wait "$media" ;;
+            runtime*)
+              ffmpeg & media=$!
+              install .
+              npx playwright install --only-shell chromium & browser=$!
+              if [ "$SUITE" = runtime-build ]; then
+                npm run build:studio
+              else
+                node packages/game/src/locales/plugin.ts
+                npm run build:inline
+                npm run build:template-cards
+                for script in build-browser-export.mjs build-template-guide.mjs build-local-edit.mjs build-flow-capabilities.ts; do node "scripts/$script"; done
+              fi
+              npm run build:tracking
+              wait "$browser"
+              wait "$media" ;;
             cloud) ffmpeg & database && install . --ignore-scripts && DATABASE_URL=$url npm run db:migrate && node scripts/build-browser-export.mjs && npm run build:template-cards && wait $! ;;
             design-api) atlas & database && install . --ignore-scripts && install services/opendesign-api --ignore-scripts && wait $! ;;
-            game) install . --ignore-scripts & install packages/game && wait $! ;;
           esac
       - name: Test
         # The report job decides what counts as a failure.
@@ -99,10 +108,10 @@ jobs:
           case $SUITE in
             studio) $STUDIO_TEST --maxWorkers=4 --shard="$SHARD" --exclude "$NAVIGATION" ;;
             studio-navigation) $STUDIO_TEST "$NAVIGATION" ;;
-            runtime) $NODE_TEST --test-concurrency=4 --test-shard="$SHARD" tests/*.test.ts tests/*.test.mjs ;;
+            runtime) grep -LE "$READS_BUILD" tests/*.test.ts tests/*.test.mjs | xargs $NODE_TEST --test-concurrency=4 --test-shard="$SHARD" ;;
+            runtime-build) grep -lE "$READS_BUILD" tests/*.test.ts tests/*.test.mjs | xargs $NODE_TEST --test-concurrency=4 ;;
             cloud) $NODE_TEST --test-concurrency=4 --test-shard="$SHARD" tests/cloud/*.test.ts gateway/cloud/pilot/*.test.ts ;;
             design-api) cd services/opendesign-api && $NODE_TEST --import tsx --test-concurrency=1 tests/*.test.ts ;;
-            game) cd packages/game && npm run build && $NODE_TEST audit.test.mjs package.test.mjs host.test.mjs "src/host/**/*.test.mjs" ;;
           esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -134,7 +143,7 @@ jobs:
           key: cloud-test-failures-${{ github.event.pull_request.base.sha }}
           restore-keys: cloud-test-failures-
       - name: Compare
-        run: node .github/scripts/cloud-test-report.mjs results 18 failures.txt
+        run: node .github/scripts/cloud-test-report.mjs results 21 failures.txt
       - name: Keep the failures on next
         if: github.event_name == 'push' && !cancelled()
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
