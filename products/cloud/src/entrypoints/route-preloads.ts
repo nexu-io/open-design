@@ -11,6 +11,7 @@ export type RoutePreloadKey =
   | 'explore'
   | 'design'
   | 'game'
+  | 'workflowApps'
   | 'odi'
   | 'assets'
   | 'mcp'
@@ -37,6 +38,7 @@ const ROUTE_LOCALE_NAMESPACES: Readonly<Record<RoutePreloadKey, readonly string[
   design: ['core', 'design'],
   // Matches resolveInitialI18nNamespaces: /game and /studios/game mount SuperAgentWorkspace.
   game: ['core', 'super-agent', 'game', 'settings'],
+  workflowApps: ['core', 'assets'],
   odi: ['core', 'settings', 'super-agent'],
   assets: ['core', 'assets', 'game', 'super-agent'],
   mcp: ['core', 'mcp', 'settings'],
@@ -147,7 +149,7 @@ export function resolvePreloadLocaleNamespaces(
     if (page === 'agent') return ROUTE_LOCALE_NAMESPACES.agent;
     if (page === 'short-drama') return ['core'];
     if (page === 'motion') return ['core', 'assets', 'skills'];
-    if (page === 'apps') return ['core', 'assets'];
+    if (page === 'apps') return ROUTE_LOCALE_NAMESPACES.workflowApps;
     if (page === 'assets') return CREATIVE_STUDIO_NAMESPACES;
     if (page === 'skills') return ['core', 'skills', 'assets'];
     if (page === 'plugins') return ['core', 'mcp', 'skills', 'settings', 'assets'];
@@ -234,6 +236,7 @@ export function routePreloadKeyForPath(
   if (page === null) return null;
   if (page === 'explore') return 'explore';
   if (page === 'agent') return 'agent';
+  if (page === 'apps') return 'workflowApps';
   if (page === 'odi') return 'odi';
   if (page === 'assets') return 'assets';
   if (page === 'mcp') return 'mcp';

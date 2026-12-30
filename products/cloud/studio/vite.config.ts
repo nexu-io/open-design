@@ -79,9 +79,14 @@ function openmotionBootLoadingPlugin() {
           minify: true,
           format: 'iife',
           write: false,
-          loader: { '.svg': 'dataurl' },
+          // Embed the wordmark in the shell only. The script reuses that image.
+          loader: { '.svg': 'file' },
+          outdir: 'boot',
+          assetNames: '[name]',
+          publicPath: '/design-system/brand',
         });
-        const code = result.outputFiles[0].text.replace(/<\/script>/gi, '<\\/script>');
+        const wordmark = result.outputFiles.find(file => file.path.endsWith('loading-wordmark.svg'))!;
+        const code = result.outputFiles.find(file => file.path.endsWith('.js'))!.text.replace(/<\/script>/gi, '<\\/script>');
         scriptHashes = [
           shellScript('theme'), shellScript('desktop'), code,
           presenterScript, videoEscapeScript, guideBridgeScript(false), guideBridgeScript(true),
@@ -90,11 +95,44 @@ function openmotionBootLoadingPlugin() {
           readFile(local('../packages/design-system/tokens.css'), 'utf8'),
           readFile(local('../packages/design-system/loading.css'), 'utf8'),
         ]);
+        // Full `packages/design-system/tokens.css` (~34 KB) is already bundled into the
+        // cacheable `main-*.css` stylesheet via `studio.css -> tailwind.css -> theme.css`.
+        // Inline only the CSS custom properties transitively needed by `loading.css` so
+        // uncached `no-store` HTML responses drop ~32 KB while keeping identical boot paint.
+        const neededVars = new Set<string>();
+        const collectVars = (text: string) => {
+          for (const match of text.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)/g)) {
+            neededVars.add(match[1]);
+          }
+        };
+        collectVars(loadingCss);
+        const tokenDefs = new Map<string, string[]>();
+        for (const match of tokensCss.matchAll(/(--[a-zA-Z0-9_-]+)\s*:\s*([^;]+);/g)) {
+          const list = tokenDefs.get(match[1]) ?? [];
+          list.push(match[2]);
+          tokenDefs.set(match[1], list);
+        }
+        let expanded = true;
+        while (expanded) {
+          expanded = false;
+          for (const name of Array.from(neededVars)) {
+            for (const val of tokenDefs.get(name) ?? []) {
+              for (const ref of val.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)/g)) {
+                if (!neededVars.has(ref[1])) {
+                  neededVars.add(ref[1]);
+                  expanded = true;
+                }
+              }
+            }
+          }
+        }
+        const prunedTokensCss = tokensCss.replace(
+          /^\s*(--[a-zA-Z0-9_-]+)\s*:[^;]+;\s*$/gm,
+          (line, varName: string) => (neededVars.has(varName) ? line : ''),
+        );
         const styles = await esbuild({
           stdin: {
-            // The pixel-scan script already embeds its wordmark. Keep the CSS
-            // fallback on the package-owned asset path instead of duplicating it.
-            contents: tokensCss + '\n' + loadingCss.replaceAll("url('./brand/", "url('/design-system/brand/"),
+            contents: prunedTokensCss + '\n' + loadingCss.replaceAll("url('./brand/", "url('/design-system/brand/"),
             loader: 'css',
           },
           minify: true,
@@ -106,6 +144,7 @@ function openmotionBootLoadingPlugin() {
         return html
           .replace('<link rel="stylesheet" href="/design-system/tokens.css" />', '<!-- openmotion:boot-css -->')
           .replace('<link rel="stylesheet" href="/design-system/loading.css" />', '')
+          .replace('src="/design-system/brand/loading-wordmark.svg"', `src="data:image/svg+xml;base64,${Buffer.from(wordmark.contents).toString('base64')}"`)
           .replace(tag, () => `<script>${code}</script>`);
       },
     },
@@ -212,6 +251,10 @@ function openmotionPreloadMainPlugin() {
           [findAsset('studio-glass-sculpture', '.avif')],
         ),
         game: buildRouteSpec([agentChunk, topNavChunk], []),
+        workflowApps: buildRouteSpec(
+          [['WorkflowAppPage', '/studio/src/apps/WorkflowAppPage.tsx']],
+          [],
+        ),
         odi: buildRouteSpec([['ChannelSettings', '/studio/src/motion/ChannelSettings.tsx']], []),
         assets: buildRouteSpec([['AssetsPage', '/studio/src/motion/AssetsPage.tsx']], []),
         mcp: buildRouteSpec([['McpConnectionPage', '/studio/src/motion/McpConnectionPage.tsx']], []),

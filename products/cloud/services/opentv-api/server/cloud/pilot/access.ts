@@ -13,6 +13,7 @@ export interface DeniedExtra {
   detail?: string;
   missingNodeIds?: string[];
   unpricedNodeIds?: string[];
+  requiredUsd?: number;
 }
 
 export class Denied extends Error {
@@ -20,6 +21,7 @@ export class Denied extends Error {
   readonly detail?: string;
   readonly missingNodeIds?: string[];
   readonly unpricedNodeIds?: string[];
+  readonly requiredUsd?: number;
   constructor(status: DeniedStatus, code: string, extra?: DeniedExtra | string) {
     super(code);
     this.status = status;
@@ -29,6 +31,7 @@ export class Denied extends Error {
       this.detail = extra?.detail;
       this.missingNodeIds = extra?.missingNodeIds;
       this.unpricedNodeIds = extra?.unpricedNodeIds;
+      this.requiredUsd = extra?.requiredUsd;
     }
   }
 }
@@ -55,6 +58,7 @@ export function router() {
           ...(error.detail ? { message: error.detail } : {}),
           ...(error.missingNodeIds?.length ? { missingNodeIds: error.missingNodeIds } : {}),
           ...(error.unpricedNodeIds?.length ? { unpricedNodeIds: error.unpricedNodeIds } : {}),
+          ...(error.requiredUsd !== undefined ? { requiredUsd: error.requiredUsd } : {}),
         },
         error.status,
       );

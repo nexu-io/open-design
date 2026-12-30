@@ -1,5 +1,8 @@
 {
   "zh-CN": {
+    "Could not update account": "未能更新账户",
+    "Account refreshed": "账户已刷新",
+    "Tokens refreshed": "令牌已刷新",
     "Desktop version {version}": "桌面客户端版本 {version}",
     "Web Studio build {version}": "Web Studio 构建版本 {version}",
     "Go back": "返回",
@@ -567,6 +570,9 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "登录后升级到 Plus，即可在 OpenGame 中直接生成 3D 资产、游戏原画、音效、配音与视频，无需配置 API 密钥。"
   },
   "ja": {
+    "Could not update account": "アカウントを更新できませんでした",
+    "Account refreshed": "アカウントを更新しました",
+    "Tokens refreshed": "トークンを更新しました",
     "Desktop version {version}": "デスクトップ版 {version}",
     "Web Studio build {version}": "Web Studio ビルド {version}",
     "About OpenDesign": "OpenDesign について",
@@ -1134,6 +1140,11 @@
     "OpenDesign sign-in requires the Vela connector. Run npm install -g @powerformer/vela-cli@0.1.10 in a terminal, then sign in again.": "OpenDesign へのサインインには Vela コネクターが必要です。ターミナルで npm install -g @powerformer/vela-cli@0.1.10 を実行してから、再度サインインしてください。"
   },
   "ko": {
+    "Could not update account": "계정을 업데이트할 수 없습니다",
+    "Could not load settings": "설정을 불러올 수 없습니다",
+    "Could not copy. Select and copy the text manually.": "복사할 수 없습니다. 텍스트를 선택해 직접 복사하세요.",
+    "Account refreshed": "계정을 새로 고쳤습니다",
+    "Tokens refreshed": "토큰을 새로 고쳤습니다",
     "Desktop version {version}": "데스크톱 버전 {version}",
     "Web Studio build {version}": "Web Studio 빌드 {version}",
     "About OpenDesign": "OpenDesign 정보",
@@ -1366,6 +1377,11 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "로그인 후 Plus로 업그레이드하면 OpenGame에서 3D 에셋, 게임 원화, 효과음, 내레이션, 영상을 바로 생성할 수 있습니다. API 키 설정이 필요 없습니다."
   },
   "de": {
+    "Could not update account": "Konto konnte nicht aktualisiert werden",
+    "Could not load settings": "Einstellungen konnten nicht geladen werden",
+    "Could not copy. Select and copy the text manually.": "Kopieren fehlgeschlagen. Markieren und kopieren Sie den Text manuell.",
+    "Account refreshed": "Konto aktualisiert",
+    "Tokens refreshed": "Token aktualisiert",
     "Desktop version {version}": "Desktop-Version {version}",
     "Web Studio build {version}": "Web Studio-Build {version}",
     "About OpenDesign": "Über OpenDesign",
@@ -1598,6 +1614,11 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "Melde dich an und upgrade auf Plus, um 3D-Assets, Game-Art, SFX, Voiceover und Videos direkt in OpenGame zu generieren. Keine API-Schlüssel nötig."
   },
   "fr": {
+    "Could not update account": "Impossible de mettre à jour le compte",
+    "Could not load settings": "Impossible de charger les paramètres",
+    "Could not copy. Select and copy the text manually.": "Impossible de copier. Sélectionnez et copiez le texte manuellement.",
+    "Account refreshed": "Compte actualisé",
+    "Tokens refreshed": "Jetons actualisés",
     "Desktop version {version}": "Version de bureau {version}",
     "Web Studio build {version}": "Build de Web Studio {version}",
     "About OpenDesign": "À propos d’OpenDesign",
@@ -1830,6 +1851,11 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "Connectez-vous puis passez à Plus pour générer des assets 3D, visuels de jeu, effets sonores, voix off et vidéos directement dans OpenGame. Aucune clé API à configurer."
   },
   "ru": {
+    "Could not update account": "Не удалось обновить аккаунт",
+    "Could not load settings": "Не удалось загрузить настройки",
+    "Could not copy. Select and copy the text manually.": "Не удалось скопировать. Выделите и скопируйте текст вручную.",
+    "Account refreshed": "Аккаунт обновлён",
+    "Tokens refreshed": "Токены обновлены",
     "Desktop version {version}": "Версия приложения {version}",
     "Web Studio build {version}": "Сборка Web Studio {version}",
     "About OpenDesign": "Об OpenDesign",
@@ -2062,6 +2088,11 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "Войдите и перейдите на Plus, чтобы генерировать 3D-ассеты, игровой арт, звуки, озвучку и видео прямо в OpenGame. Настройка API-ключей не требуется."
   },
   "es": {
+    "Could not update account": "No se pudo actualizar la cuenta",
+    "Could not load settings": "No se pudo cargar la configuración",
+    "Could not copy. Select and copy the text manually.": "No se pudo copiar. Selecciona y copia el texto manualmente.",
+    "Account refreshed": "Cuenta actualizada",
+    "Tokens refreshed": "Tokens actualizados",
     "Desktop version {version}": "Versión de escritorio {version}",
     "Web Studio build {version}": "Compilación de Web Studio {version}",
     "About OpenDesign": "Acerca de OpenDesign",
@@ -2294,6 +2325,11 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "Inicia sesión y actualiza a Plus para generar recursos 3D, arte de juegos, efectos de sonido, locuciones y video directamente en OpenGame. Sin configurar claves API."
   },
   "pt-BR": {
+    "Could not update account": "Não foi possível atualizar a conta",
+    "Could not load settings": "Não foi possível carregar as configurações",
+    "Could not copy. Select and copy the text manually.": "Não foi possível copiar. Selecione e copie o texto manualmente.",
+    "Account refreshed": "Conta atualizada",
+    "Tokens refreshed": "Tokens atualizados",
     "Desktop version {version}": "Versão para desktop {version}",
     "Web Studio build {version}": "Compilação do Web Studio {version}",
     "About OpenDesign": "Sobre o OpenDesign",
@@ -2526,6 +2562,11 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "Entre e faça upgrade para o Plus para gerar assets 3D, arte de jogos, efeitos sonoros, narrações e vídeos diretamente no OpenGame. Sem precisar configurar chaves de API."
   },
   "it": {
+    "Could not update account": "Impossibile aggiornare l’account",
+    "Could not load settings": "Impossibile caricare le impostazioni",
+    "Could not copy. Select and copy the text manually.": "Impossibile copiare. Seleziona e copia il testo manualmente.",
+    "Account refreshed": "Account aggiornato",
+    "Tokens refreshed": "Token aggiornati",
     "Desktop version {version}": "Versione desktop {version}",
     "Web Studio build {version}": "Build di Web Studio {version}",
     "About OpenDesign": "Informazioni su OpenDesign",
@@ -2758,6 +2799,11 @@
     "Sign in, then upgrade to Plus to generate 3D assets, game art, SFX, voiceovers, and video right in OpenGame. No API keys to set up.": "Accedi e passa a Plus per generare asset 3D, arte di gioco, SFX, voiceover e video direttamente in OpenGame. Nessuna chiave API da configurare."
   },
   "tr": {
+    "Could not update account": "Hesap güncellenemedi",
+    "Could not load settings": "Ayarlar yüklenemedi",
+    "Could not copy. Select and copy the text manually.": "Kopyalanamadı. Metni seçip elle kopyalayın.",
+    "Account refreshed": "Hesap yenilendi",
+    "Tokens refreshed": "Tokenlar yenilendi",
     "Desktop version {version}": "Masaüstü sürümü {version}",
     "Web Studio build {version}": "Web Studio derlemesi {version}",
     "About OpenDesign": "OpenDesign hakkında",

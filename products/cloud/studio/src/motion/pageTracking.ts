@@ -76,7 +76,7 @@ export function reportSkillSearch(searchId: string, query: string, resultCount: 
     result_count: resultCount,
     ...(category ? { filter_category: 'other' } : {}),
     duration_ms: 0,
-  });
+  }, skillsV2Context);
 }
 export function reportSkillCardOpened(skill: MotionSkill, position: number, searchId: string | undefined, placement?: 'black_friday') {
   trackV2ElementClicked({ page: 'explore', scene: 'skills', area: 'skills_library', element: 'open_detail', option_value: sanitizeSnakeEnum(skill.id), position }, skillsV2Context);
@@ -230,8 +230,9 @@ function mapAssetsClickElementToV2(element: Click['element']): string {
     case 'create_asset':
       return 'create';
     case 'use_as_reference':
-    case 'add_reference':
       return 'use_as_reference';
+    case 'add_reference':
+      return 'add_reference';
     case 'open_asset':
     case 'edit_version':
       return 'open_detail';
@@ -261,7 +262,7 @@ export function reportAssetsClick(area: AssetClickArea, element: Click['element'
   trackV2ElementClicked({
     page: 'home',
     scene: 'my_works',
-    area: 'assets_library',
+    area: area === 'asset_create' ? 'asset_create' : 'assets_library',
     element: mapAssetsClickElementToV2(element),
     position: rest.position,
     option_value: sanitizeSnakeEnum(rest.asset_kind ?? rest.task_mode ?? safeModality),

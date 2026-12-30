@@ -460,60 +460,22 @@ button.om-app-brand {
   color: var(--motion-strong);
 }
 
+.om-app-sidebar-hover-icon > [data-variant='fill'] {
+  display: none;
+}
+
+.om-app-sidebar-hover-icon[data-filled='true'],
+.om-app-sidebar-item:hover .om-app-sidebar-hover-icon {
+  & > [data-variant='line'] { display: none; }
+  & > [data-variant='fill'] { display: block; }
+}
+
 .om-app-sidebar-item-label {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.om-app-sidebar-item[data-modality] .om-app-sidebar-item-label {
-  flex: none;
-}
-
-.om-app-sidebar-model-slot {
-  container: model-slot / inline-size;
-  flex: 1;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.om-app-sidebar-item .om-badge.om-app-sidebar-model {
-  flex: none;
-  height: var(--motion-space-20);
-  padding-inline: var(--motion-space-6) var(--motion-space-8);
-  border: 0;
-  color: var(--motion-selected);
-  background: light-dark(
-    color-mix(in srgb, var(--motion-selected) 12%, transparent),
-    color-mix(in srgb, var(--motion-selected) 15%, transparent)
-  );
-  font-weight: var(--motion-weight-medium);
-  line-height: 1;
-  transition: color var(--motion-duration-fast) var(--motion-ease-out),
-    background-color var(--motion-duration-fast) var(--motion-ease-out);
-}
-
-.om-app-sidebar-item:is(:hover, [data-active='true']) .om-badge.om-app-sidebar-model {
-  background: light-dark(
-    color-mix(in srgb, var(--motion-selected) 15%, transparent),
-    color-mix(in srgb, var(--motion-selected) 20%, transparent)
-  );
-}
-
-/* Long translations take priority over the decorative mark. */
-@container model-slot (max-width: 112px) {
-  .om-app-sidebar-item .om-badge.om-app-sidebar-model {
-    padding-inline: var(--motion-space-4);
-    font-size: var(--motion-text-step-10);
-  }
-}
-
-@container model-slot (max-width: 100px) {
-  .om-app-sidebar-model svg {
-    display: none;
-  }
 }
 
 :root[data-motion-ui][data-motion-studio] .om-app-sidebar-external {
@@ -781,6 +743,21 @@ button.om-app-brand {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+}
+
+/* Keep the workspace controls above the first row of Explore cards. */
+.om-app-stage-body[data-workspace-explore] > :is(.om-stage-top-right-bar, .om-app-collapsed-bar[data-variant='bar']) {
+  position: relative;
+  flex-shrink: 0;
+  inset: auto;
+}
+
+.om-app-stage-body[data-workspace-explore] > .motion-workspace {
+  --stage-inset: 0px;
+}
+
+.om-app-stage-body[data-workspace-explore] .om-home-landing {
+  padding-top: var(--motion-space-8);
 }
 
 /* Top-right controls float over the stage; each page reserves only its own inner clearance. */

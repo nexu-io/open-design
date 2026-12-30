@@ -791,6 +791,7 @@ export class ExportService {
             workType: 'motion',
             surface: txOutcome.caller === 'external_client' ? 'external_mcp' : 'cloud_web',
             traceId: txOutcome.traceId,
+            ...(opts.synthetic ? { isSynthetic: true } : {}),
           },
           {
             export_id: txOutcome.row.id,
@@ -1056,12 +1057,13 @@ export class ExportService {
       return { row: updated[0], shouldPublishCancel: true, finalizedCancelled: false, wasQueued: false };
     });
 
+    const synthetic = opts.synthetic === true || isJobInputSynthetic(outcome.row.inputPayload);
     if (outcome.finalizedCancelled) {
       const effectiveReason = resolvePersistedCancelReason(outcome.row.resultJson, cancelReason);
       recordMotionExportOutcome({
         outcome: motionExportCancelOutcome(effectiveReason),
         surface: this.surface,
-        synthetic: opts.synthetic === true || isJobInputSynthetic(outcome.row.inputPayload),
+        synthetic,
       });
     }
 
@@ -1103,6 +1105,7 @@ export class ExportService {
               (typeof payload.traceId === 'string' && payload.traceId.trim()) ||
               outcome.row.requestId ||
               outcome.row.id,
+            ...(synthetic ? { isSynthetic: true } : {}),
           },
           {
             export_id: outcome.row.id,
