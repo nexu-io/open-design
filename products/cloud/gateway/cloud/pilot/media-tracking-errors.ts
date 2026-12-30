@@ -184,6 +184,11 @@ function readExplicitStage(obj: Record<string, unknown> | null): V2GenerationFai
   return undefined;
 }
 
+function isSpecificPilotCode(code: string): boolean {
+  return !PILOT_WRAPPER_ERROR_CODES.has(code) && !GENERIC_UPSTREAM_WRAPPER_CODES.has(code)
+    && !['internal_error', 'service_unavailable', 'media_conflict', 'version_conflict', 'http_409', 'http_503'].includes(code);
+}
+
 function extractLeadingTextCode(rawErrorText: string): string | undefined {
   if (!rawErrorText) return undefined;
   const trimmed = rawErrorText.trim();
@@ -191,9 +196,15 @@ function extractLeadingTextCode(rawErrorText: string): string | undefined {
   if (bracketCandidate) {
     return sanitizeV2UpstreamErrorCode(bracketCandidate);
   }
-  const match = LEADING_STRUCTURED_CODE_RE.exec(trimmed);
-  const candidate = match?.[1];
-  return candidate ? sanitizeV2UpstreamErrorCode(candidate) : undefined;
+  const candidate = LEADING_STRUCTURED_CODE_RE.exec(trimmed)?.[1];
+  if (candidate) return sanitizeV2UpstreamErrorCode(candidate);
+  // A media_error marker can itself carry a concrete code instead of a wrapper category.
+  const marker = AMR_MEDIA_ERROR_RE.exec(trimmed);
+  if (marker?.index === 0 && marker[1].includes('_')) {
+    const code = sanitizeV2UpstreamErrorCode(marker[1]);
+    if (code && isSpecificPilotCode(code)) return code;
+  }
+  return undefined;
 }
 
 function extractStructuredCodes(record: Record<string, unknown> | null): {
@@ -241,6 +252,7 @@ function extractStructuredCodes(record: Record<string, unknown> | null): {
 function pilotSubmissionFailure(
   record: Record<string, unknown> | null,
   codes: readonly string[],
+  leadingTextCode: string | undefined,
   rawErrorText: string,
 ) {
   const error = asNestedRecord(record, 'error');
@@ -253,11 +265,9 @@ function pilotSubmissionFailure(
     record?.errorCategory, record?.category,
   );
   if (structured) return structured;
-  // An incidental mention in a message must not replace a specific structured rejection.
-  if (codes.some(code => !PILOT_WRAPPER_ERROR_CODES.has(code) && !GENERIC_UPSTREAM_WRAPPER_CODES.has(code)
-    && !['internal_error', 'service_unavailable', 'media_conflict', 'version_conflict', 'http_409', 'http_503'].includes(code))) {
-    return undefined;
-  }
+  // Only scan prose when neither structured fields nor the leading code identifies the failure.
+  if (codes.some(isSpecificPilotCode)) return undefined;
+  if (leadingTextCode && isSpecificPilotCode(leadingTextCode)) return mediaSubmissionFailure(leadingTextCode);
   for (const text of [record?.body, error?.body, details?.body, rawErrorText, error?.message, record?.errorMessage]) {
     if (typeof text !== 'string') continue;
     const match = /\b(?:upstream_request_state_unknown|request_state_unknown|server_busy)\b/i.exec(text.slice(0, 4096));
@@ -295,7 +305,7 @@ export function extractPilotUpstreamErrorCode(
   ) {
     return undefined;
   }
-  const submission = pilotSubmissionFailure(record, allCodes, rawErrorText);
+  const submission = pilotSubmissionFailure(record, allCodes, leadingTextCode, rawErrorText);
   if (submission) return submission.failureCode;
   if (explicitUpstreamCode && !PILOT_INTERNAL_ERROR_CODES.has(explicitUpstreamCode)) {
     return explicitUpstreamCode;
@@ -466,7 +476,7 @@ export function classifyPilotMediaFailure(
     return { outcome: 'failure', failureStage: 'download', failureCode: 'download_failed', failureCategory: 'infra' };
   }
 
-  const submission = pilotSubmissionFailure(outputObj, allCodes, rawErrorText);
+  const submission = pilotSubmissionFailure(outputObj, allCodes, leadingTextCode, rawErrorText);
   if (submission) return { outcome: 'failure', failureStage: explicitStage ?? 'upstream', ...submission };
 
   // Control-plane / runtime-authority / wallet-admission / benefit-grants / media service outages

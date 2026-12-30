@@ -1767,9 +1767,17 @@ test('Pilot preserves explicit submission codes across JSON, HTTP bodies and too
     assert.equal(uncoded.upstreamErrorCode, `http_${status}`);
     assert.notEqual(uncoded.failureCode, code);
   }
-  const balance = eventFor({ code: 'insufficient_balance', message: 'Previous failure: server_busy' });
-  assert.equal(balance.failureCode, 'insufficient_balance');
-  assert.equal(balance.upstreamErrorCode, 'insufficient_balance');
+  for (const output of [
+    { code: 'insufficient_balance', message: 'Previous failure: server_busy' },
+    '[media_error:insufficient_balance] Previous failure: server_busy',
+    'insufficient_balance: Previous failure: request_state_unknown',
+    '[code=insufficient_balance] Previous failure: server_busy',
+  ]) {
+    const balance = eventFor(output);
+    assert.equal(balance.failureCode, 'insufficient_balance', JSON.stringify(output));
+    assert.equal(balance.failureCategory, 'user');
+    assert.equal(balance.upstreamErrorCode, 'insufficient_balance');
+  }
   assert.equal(eventFor({ code: 'UPSTREAM_REQUEST_STATE_UNKNOWN' }).upstreamErrorCode, 'request_state_unknown');
   assert.equal(eventFor({ code: 'cancelled', error: 'server_busy' }).outcome, 'cancelled');
 });

@@ -35,6 +35,7 @@ export const localRuntimeSourceFiles = [
   'packages/opentv-contracts/index.ts',
   'packages/opentv-contracts/canvas-nodes.ts',
   'packages/opentv-contracts/quote-scope.ts',
+  'packages/opentv-contracts/quote-usd.ts',
   'packages/opentv-contracts/text-sanitize.ts',
   'src/auth/amr-pilot-auth-error.ts', 'src/contracts/agent-conversations.ts', 'src/contracts/auth.ts',
   'src/contracts/errors.ts', 'src/contracts/game-store.ts', 'src/contracts/pilot-turns.ts',
