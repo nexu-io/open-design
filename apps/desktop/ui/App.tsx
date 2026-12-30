@@ -8,9 +8,24 @@ import type {
   NormalizedAgentEvent,
 } from "@open-design/bridge-contract";
 import { Alert } from "open-design-ui/alert";
+import { Badge } from "open-design-ui/badge";
 import { Button } from "open-design-ui/button";
+import { DarkMode, resolveThemeMode, type ThemeMode } from "open-design-ui/dark-mode";
+import { Divider } from "open-design-ui/divider";
+import {
+  Dropdown,
+  DropdownContent,
+  DropdownGroup,
+  DropdownGroupLabel,
+  DropdownItem,
+  DropdownRadioGroup,
+  DropdownRadioItem,
+  DropdownSeparator,
+  DropdownTrigger,
+} from "open-design-ui/dropdown";
 import {
   RiAddLine,
+  RiArrowDownSLine,
   RiArrowLeftLine,
   RiCloseLine,
   RiCloudLine,
@@ -20,18 +35,22 @@ import {
   RiExternalLinkLine,
   RiImageLine,
   RiLayoutRightLine,
-  RiMoonLine,
+  RiMore2Line,
   RiRobot2Line,
-  RiSendPlane2Fill,
+  RiSearchLine,
   RiSettings3Line,
-  RiShieldKeyholeLine,
+  RiSideBarLine,
   RiSparkling2Line,
   RiStopCircleLine,
-  RiSunLine,
   RiTerminalBoxLine,
   RiVideoLine,
 } from "open-design-ui/icons";
+import { Input } from "open-design-ui/input";
+import { PromptInput } from "open-design-ui/prompt-input";
+import { TaskProgress } from "open-design-ui/task-progress";
 import { ThinkingStatus } from "open-design-ui/thinking-status";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "open-design-ui/tooltip";
+import { Paragraph, Text, Title } from "open-design-ui/typography";
 import localAgentCopy from "../src/i18n/local-agent.json" with { type: "json" };
 import { createWorkbenchBridge } from "./bridge.js";
 import { SettingsModal } from "./SettingsModal.js";
@@ -41,17 +60,36 @@ const COPY_BY_KEY = {
   en: localAgentCopy.en,
 } as const;
 
+function OpenDesignMark({ className }: { readonly className?: string }) {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 291 291"
+      fill="currentColor"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M145.5 0C225.857 0 291 65.1426 291 145.5C291 225.857 225.857 291 145.5 291H19.3581C8.64385 291 0.000681982 282.358 0.000616442 271.644C0.000417939 239.193 1.50624e-09 174.523 0 145.5C0 65.1426 65.1426 5.2069e-06 145.5 0ZM145.501 29.1004C81.2147 29.1004 29.1004 81.2147 29.1004 145.501C29.1005 209.786 81.2147 261.9 145.501 261.9C209.786 261.9 261.9 209.786 261.9 145.501C261.9 81.2147 209.786 29.1004 145.501 29.1004Z"
+      />
+      <path d="M137.934 215.04L94.3119 100.247C92.9002 96.5317 96.5286 92.8895 100.219 94.3172L215.067 138.749C219.793 140.578 218.491 147.633 213.427 147.633H146.769V213.4C146.769 218.499 139.744 219.804 137.934 215.04Z" />
+    </svg>
+  );
+}
+
 function resolveInitialLang(): keyof typeof COPY_BY_KEY {
   const params = new URLSearchParams(window.location.search);
   const raw = params.get("lang");
   return raw === "en" ? "en" : "zh";
 }
 
-function resolveInitialTheme(): "light" | "dark" {
+function resolveInitialThemeMode(): ThemeMode {
   const params = new URLSearchParams(window.location.search);
   const raw = params.get("theme");
-  if (raw === "dark" || raw === "light") return raw;
-  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  if (raw === "dark" || raw === "light" || raw === "system") return raw;
+  return "system";
 }
 
 function applyEventToMessages(
@@ -152,7 +190,9 @@ export function App() {
   const lang = useMemo(() => resolveInitialLang(), []);
   const copy = COPY_BY_KEY[lang];
 
-  const [theme, setTheme] = useState<"light" | "dark">(() => resolveInitialTheme());
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => resolveInitialThemeMode());
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sessionQuery, setSessionQuery] = useState("");
   const [snapshot, setSnapshot] = useState<LocalAgentBootstrapSnapshot | null>(null);
   const [bootstrapError, setBootstrapError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -160,7 +200,6 @@ export function App() {
   const [messages, setMessages] = useState<readonly LocalAgentMessage[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<LocalAgentProviderId>("pi-byok");
   const [selectedModel, setSelectedModel] = useState<string>("default");
-  const [composerText, setComposerText] = useState("");
   const [streamingSessionId, setStreamingSessionId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"byoa" | "text" | "media" | "legacy">("byoa");
@@ -176,8 +215,18 @@ export function App() {
   }, [activeSessionId]);
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-  }, [theme]);
+    const apply = () => {
+      const resolved = resolveThemeMode(themeMode);
+      document.documentElement.setAttribute("data-od-ui", "");
+      document.documentElement.setAttribute("data-theme", resolved);
+      document.documentElement.style.colorScheme = resolved;
+    };
+    apply();
+    if (themeMode !== "system" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, [themeMode]);
 
   const loadBootstrap = useCallback(async () => {
     setBootstrapError(null);
@@ -247,6 +296,32 @@ export function App() {
     [snapshot, selectedProvider],
   );
 
+  const activeModelMeta = useMemo(() => {
+    const models = activeProviderMeta?.models ?? [{ id: "default", label: "Default" }];
+    return models.find((m) => m.id === selectedModel) ?? models[0];
+  }, [activeProviderMeta, selectedModel]);
+
+  const activeSession = useMemo(
+    () => snapshot?.sessions.find((s) => s.sessionId === activeSessionId) ?? null,
+    [snapshot, activeSessionId],
+  );
+
+  const filteredSessions = useMemo(() => {
+    if (!snapshot) return [];
+    const q = sessionQuery.trim().toLowerCase();
+    if (!q) return snapshot.sessions;
+    return snapshot.sessions.filter(
+      (s) => s.title.toLowerCase().includes(q) || s.providerId.toLowerCase().includes(q),
+    );
+  }, [snapshot, sessionQuery]);
+
+  const configuredByokCount = useMemo(() => {
+    if (!snapshot) return 0;
+    const textCount = snapshot.textProviders.filter((t) => t.hasApiKey).length;
+    const mediaCount = snapshot.mediaProviders.filter((m) => m.hasApiKey).length;
+    return textCount + mediaCount;
+  }, [snapshot]);
+
   const patchSnapshot = useCallback((patch: Partial<LocalAgentBootstrapSnapshot>) => {
     setSnapshot((prev) => (prev ? { ...prev, ...patch } : prev));
   }, []);
@@ -306,8 +381,8 @@ export function App() {
     }
   };
 
-  const handleSend = async (overrideText?: string): Promise<void> => {
-    const text = (overrideText ?? composerText).trim();
+  const handleSend = async (rawText: string): Promise<void> => {
+    const text = rawText.trim();
     if (!text || isStreaming) return;
     setActionError(null);
 
@@ -328,7 +403,6 @@ export function App() {
       return;
     }
 
-    setComposerText("");
     setStreamingSessionId(sessionId);
     const optimisticUser: LocalAgentMessage = {
       messageId: `pending_u_${String(Date.now())}`,
@@ -373,11 +447,10 @@ export function App() {
     }
   };
 
-  const handleToggleRouting = async (): Promise<void> => {
-    if (!snapshot) return;
+  const handleSetRoutingMode = async (next: "byok-first" | "cloud-only"): Promise<void> => {
+    if (!snapshot || snapshot.mediaRoutingMode === next) return;
     setActionError(null);
     try {
-      const next = snapshot.mediaRoutingMode === "byok-first" ? "cloud-only" : "byok-first";
       const updated = await bridge.updateMediaRouting({ mediaRoutingMode: next });
       patchSnapshot({
         mediaRoutingMode: updated.mediaRoutingMode,
@@ -429,15 +502,23 @@ export function App() {
     setSettingsOpen(true);
   };
 
+  const handleProviderSelect = (nextId: LocalAgentProviderId): void => {
+    setSelectedProvider(nextId);
+    const prov = snapshot?.providers.find((p) => p.id === nextId);
+    if (prov?.models[0]) {
+      setSelectedModel(prov.models[0].id);
+    }
+  };
+
   if (!snapshot) {
     if (bootstrapError) {
       return (
-        <div className="la-shell" style={{ alignItems: "center", justifyContent: "center", padding: 24 }}>
-          <div style={{ maxWidth: 480, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className="la-workspace" style={{ alignItems: "center", justifyContent: "center", padding: 24 }}>
+          <div style={{ maxWidth: 460, width: "100%", display: "flex", flexDirection: "column", gap: 12 }}>
             <Alert variant="error" title={copy.topbar.title} description={bootstrapError} />
             <div className="la-row-actions">
               <Button variant="primary" size="sm" onClick={() => void loadBootstrap()}>
-                Retry
+                {copy.chat.retry}
               </Button>
             </div>
           </div>
@@ -445,7 +526,7 @@ export function App() {
       );
     }
     return (
-      <div className="la-shell" style={{ alignItems: "center", justifyContent: "center" }}>
+      <div className="la-workspace" style={{ alignItems: "center", justifyContent: "center" }}>
         <ThinkingStatus label={copy.chat.thinking}>{copy.topbar.title}</ThinkingStatus>
       </div>
     );
@@ -456,11 +537,149 @@ export function App() {
     (snapshot.legacyScan.mediaEntries.length > 0 || snapshot.legacyScan.textHints.length > 0);
 
   const starters = [
-    { icon: <RiSparkling2Line size={16} />, text: copy.chat.starterGame },
-    { icon: <RiVideoLine size={16} />, text: copy.chat.starterTv },
-    { icon: <RiImageLine size={16} />, text: copy.chat.starterImage },
-    { icon: <RiCloudLine size={16} />, text: copy.chat.starterBalance },
+    { icon: <RiSparkling2Line size={15} />, label: copy.chat.starterGame, prompt: copy.chat.starterGamePrompt },
+    { icon: <RiVideoLine size={15} />, label: copy.chat.starterTv, prompt: copy.chat.starterTvPrompt },
+    { icon: <RiImageLine size={15} />, label: copy.chat.starterImage, prompt: copy.chat.starterImagePrompt },
+    { icon: <RiCloudLine size={15} />, label: copy.chat.starterBalance, prompt: copy.chat.starterBalancePrompt },
   ];
+
+  const byoaProviders = snapshot.providers.filter((p) => p.kind === "byoa-cli");
+  const byokProviders = snapshot.providers.filter((p) => p.kind === "byok-builtin");
+  const renderStatusDot = (status: string) =>
+    status === "ready" ? (
+      <Badge dot variant="success" size="sm" />
+    ) : status === "needs-key" ? (
+      <Badge dot variant="warning" size="sm" />
+    ) : (
+      <span className="la-dot-idle" aria-hidden="true" />
+    );
+
+  const composerTools = (
+    <div className="la-prompt-tools">
+      {/* Official open-design-ui Dropdown: Engine Selector */}
+      <Dropdown>
+        <DropdownTrigger
+          render={
+            <Button variant="ghost" size="sm" className="la-picker-trigger">
+              {renderStatusDot(activeProviderMeta?.authStatus ?? "not-installed")}
+              <span className="la-picker-label">{activeProviderMeta?.label ?? selectedProvider}</span>
+              <RiArrowDownSLine size={14} />
+            </Button>
+          }
+        />
+        <DropdownContent placement="top-start" className="la-dropdown-panel">
+          <DropdownRadioGroup
+            value={selectedProvider}
+            onValueChange={(val) => handleProviderSelect(val as LocalAgentProviderId)}
+          >
+            {byoaProviders.length > 0 && (
+              <DropdownGroup>
+                <DropdownGroupLabel>{copy.chat.engineGroupByoa}</DropdownGroupLabel>
+                {byoaProviders.map((p) => (
+                  <DropdownRadioItem
+                    key={p.id}
+                    value={p.id}
+                    icon={renderStatusDot(p.authStatus)}
+                  >
+                    {p.label}
+                  </DropdownRadioItem>
+                ))}
+              </DropdownGroup>
+            )}
+            {byokProviders.length > 0 && (
+              <>
+                <DropdownSeparator />
+                <DropdownGroup>
+                  <DropdownGroupLabel>{copy.chat.engineGroupByok}</DropdownGroupLabel>
+                  {byokProviders.map((p) => (
+                    <DropdownRadioItem
+                      key={p.id}
+                      value={p.id}
+                      icon={renderStatusDot(p.authStatus)}
+                    >
+                      {p.label}
+                    </DropdownRadioItem>
+                  ))}
+                </DropdownGroup>
+              </>
+            )}
+          </DropdownRadioGroup>
+          <DropdownSeparator />
+          <DropdownItem icon={<RiSettings3Line size={14} />} onClick={() => openSettingsAt("byoa")}>
+            {copy.chat.openEngineSettings}
+          </DropdownItem>
+        </DropdownContent>
+      </Dropdown>
+
+      {/* Official open-design-ui Dropdown: Model Selector */}
+      <Dropdown>
+        <DropdownTrigger
+          render={
+            <Button variant="ghost" size="sm" className="la-picker-trigger">
+              <span className="la-picker-label">{activeModelMeta?.label ?? selectedModel}</span>
+              <RiArrowDownSLine size={14} />
+            </Button>
+          }
+        />
+        <DropdownContent placement="top-start" className="la-dropdown-panel">
+          <DropdownGroup>
+            <DropdownGroupLabel>{copy.chat.modelGroupLabel}</DropdownGroupLabel>
+            <DropdownRadioGroup value={selectedModel} onValueChange={(val) => setSelectedModel(String(val))}>
+              {(activeProviderMeta?.models ?? [{ id: "default", label: "Default" }]).map((m) => (
+                <DropdownRadioItem key={m.id} value={m.id}>
+                  {m.label}
+                </DropdownRadioItem>
+              ))}
+            </DropdownRadioGroup>
+          </DropdownGroup>
+        </DropdownContent>
+      </Dropdown>
+
+      {/* Official open-design-ui Dropdown: Multimodal Routing Policy */}
+      <Dropdown>
+        <DropdownTrigger
+          render={
+            <Button variant="ghost" size="sm" className="la-picker-trigger">
+              <RiCpuLine size={14} />
+              <span>
+                {snapshot.mediaRoutingMode === "byok-first"
+                  ? copy.chat.routingByokFirst
+                  : copy.chat.routingCloudOnly}
+              </span>
+              <RiArrowDownSLine size={14} />
+            </Button>
+          }
+        />
+        <DropdownContent placement="top-start" className="la-dropdown-panel">
+          <DropdownGroup>
+            <DropdownGroupLabel>{copy.chat.routingGroupLabel}</DropdownGroupLabel>
+            <DropdownRadioGroup
+              value={snapshot.mediaRoutingMode}
+              onValueChange={(val) => void handleSetRoutingMode(val as "byok-first" | "cloud-only")}
+            >
+              <DropdownRadioItem value="byok-first">{copy.chat.routingByokFirst}</DropdownRadioItem>
+              <DropdownRadioItem value="cloud-only">{copy.chat.routingCloudOnly}</DropdownRadioItem>
+            </DropdownRadioGroup>
+          </DropdownGroup>
+          <DropdownSeparator />
+          <DropdownItem icon={<RiImageLine size={14} />} onClick={() => openSettingsAt("media")}>
+            {copy.chat.openMediaSettings}
+          </DropdownItem>
+        </DropdownContent>
+      </Dropdown>
+
+      {isStreaming && (
+        <Button
+          variant="danger"
+          size="xs"
+          icon={<RiStopCircleLine size={14} />}
+          onClick={() => void bridge.abortTurn()}
+        >
+          {copy.chat.stop}
+        </Button>
+      )}
+    </div>
+  );
 
   const renderArtifactCard = (artifact: LocalAgentArtifact) => (
     <div key={artifact.id} className="la-artifact-card">
@@ -468,19 +687,25 @@ export function App() {
         <img className="la-artifact-img" src={artifact.previewUrl} alt={artifact.title} />
       )}
       <div className="la-artifact-body">
-        <div className="la-row-actions" style={{ justifyContent: "space-between" }}>
-          <span className="la-artifact-title">{artifact.title}</span>
+        <div className="la-section-row-head">
+          <Text size="sm" strong>
+            {artifact.title}
+          </Text>
           {artifact.route && (
-            <span className={`la-pill ${artifact.route === "byok-media" ? "la-pill-brand" : "la-pill-info"}`}>
+            <Text size="xs" code tone={artifact.route === "byok-media" ? "success" : "muted"}>
               {artifact.route === "byok-media" ? copy.chat.routeByok : copy.chat.routeCloudMcp}
-            </span>
+            </Text>
           )}
         </div>
-        {artifact.localPath && <div className="la-artifact-sub">{artifact.localPath}</div>}
+        {artifact.localPath && (
+          <Text size="xs" tone="muted" ellipsis>
+            {artifact.localPath}
+          </Text>
+        )}
         {artifact.studioUrl && (
-          <div className="la-artifact-actions">
+          <div className="la-row-actions">
             <Button
-              variant="primary"
+              variant="secondary"
               size="xs"
               icon={<RiLayoutRightLine size={13} />}
               onClick={() => void handleOpenPreview(artifact.studioUrl!)}
@@ -488,7 +713,7 @@ export function App() {
               {copy.chat.openPreview}
             </Button>
             <Button
-              variant="outline"
+              variant="ghost"
               size="xs"
               icon={<RiExternalLinkLine size={13} />}
               onClick={() => void bridge.openExternalUrl(artifact.studioUrl!)}
@@ -501,172 +726,286 @@ export function App() {
     </div>
   );
 
+  const renderToolProgress = (toolCalls: readonly LocalAgentToolCall[]) => {
+    const steps = toolCalls.map((tc) => ({
+      id: tc.callId,
+      title: `${tc.name}${tc.route ? ` · ${tc.route === "byok-media" ? copy.chat.routeByok : tc.route === "cloud-mcp" ? copy.chat.routeCloudMcp : copy.chat.routeLocal}` : ""}`,
+      status:
+        tc.status === "running"
+          ? ("running" as const)
+          : ("done" as const),
+      details: (
+        <div className="la-tool-detail-mono">
+          {tc.resultSummary || tc.argsSummary || tc.status}
+        </div>
+      ),
+    }));
+    return (
+      <div className="la-task-wrap">
+        <TaskProgress
+          steps={steps}
+          labels={{
+            done: copy.chat.stepDone,
+            running: copy.chat.stepRunning,
+            pending: copy.chat.stepPending,
+          }}
+        />
+      </div>
+    );
+  };
+
   return (
-    <div className="la-shell">
-      {/* Topbar */}
-      <header className="la-topbar">
-        <div className="la-topbar-left">
-          <div className="la-brand">
-            <span className="la-brand-mark">OD</span>
-            <span className="la-brand-title">{copy.topbar.title}</span>
-          </div>
-
-          <button
-            type="button"
-            className={`la-pill la-pill-btn ${snapshot.cloudMcp.connected ? "la-pill-brand" : "la-pill-warning"}`}
-            onClick={() => openSettingsAt("byoa")}
-          >
-            <span className={`la-dot ${snapshot.cloudMcp.connected ? "la-dot-ok" : "la-dot-warn"}`} />
-            {snapshot.cloudMcp.connected
-              ? `${copy.topbar.mcpConnected}${snapshot.cloudMcp.toolCount ? ` (${String(snapshot.cloudMcp.toolCount)})` : ""}`
-              : copy.topbar.mcpDisconnected}
-          </button>
-
-          {showLegacyBanner && (
-            <button
-              type="button"
-              className="la-pill la-pill-btn la-pill-info"
-              onClick={() => openSettingsAt("legacy")}
-            >
-              <RiDownloadCloud2Line size={13} />
-              {copy.topbar.legacyImportBadge}
-            </button>
-          )}
-        </div>
-
-        <div className="la-topbar-right">
-          <Button
-            variant="outline"
-            size="sm"
-            icon={<RiSettings3Line size={15} />}
-            onClick={() => openSettingsAt("text")}
-          >
-            {copy.topbar.byokSettings}
-          </Button>
-
-          {previewUrl ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              icon={<RiCloseLine size={15} />}
-              onClick={() => void handleClosePreview()}
-            >
-              {copy.topbar.closeStudioPreview}
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={<RiLayoutRightLine size={15} />}
-              onClick={() => void handleOpenPreview("https://apps.open-design.ai/")}
-            >
-              {copy.topbar.openStudioPreview}
-            </Button>
-          )}
-
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="Toggle theme"
-            icon={theme === "dark" ? <RiSunLine size={15} /> : <RiMoonLine size={15} />}
-            onClick={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
-          />
-
-          <Button
-            variant="primary"
-            size="sm"
-            icon={<RiArrowLeftLine size={15} />}
-            onClick={() => void handleReturnCloud()}
-          >
-            {copy.topbar.returnCloud}
-          </Button>
-        </div>
-      </header>
-
-      {/* Main Split Body */}
-      <div className="la-body">
-        {/* Left Session Sidebar */}
-        <aside className="la-sidebar">
-          <Button
-            variant="primary"
-            size="md"
-            icon={<RiAddLine size={16} />}
-            onClick={() => void handleNewSession()}
-            style={{ width: "100%" }}
-          >
-            {copy.topbar.newSession}
-          </Button>
-
-          <div className="la-section-label">
-            <span>{copy.sidebar.sessionsTitle}</span>
-            <span>{String(snapshot.sessions.length)}</span>
-          </div>
-
-          <div className="la-session-list">
-            {snapshot.sessions.length === 0 ? (
-              <div style={{ fontSize: 12, color: "var(--od-dim)", padding: "8px 6px" }}>
-                {copy.sidebar.emptySessions}
+    <TooltipProvider delay={250}>
+      <div className="la-workspace">
+        {/* Left Navigation Sidebar — Quiet Open Design Shell */}
+        {sidebarOpen && (
+          <aside className="la-sidebar">
+            <div className="la-sidebar-header">
+              <div className="la-brand-lockup">
+                <OpenDesignMark className="la-brand-svg" />
+                <span className="la-brand-name">{copy.topbar.brandName}</span>
+                <Text size="xs" code tone="muted" className="la-brand-tag">
+                  {copy.topbar.localBadge}
+                </Text>
               </div>
-            ) : (
-              snapshot.sessions.map((session) => (
-                <div
-                  key={session.sessionId}
-                  className={`la-session-item ${session.sessionId === activeSessionId ? "active" : ""}`}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => void handleSelectSession(session.sessionId)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") void handleSelectSession(session.sessionId);
-                  }}
-                >
-                  <div className="la-session-meta">
-                    <div className="la-session-title">{session.title}</div>
-                    <div className="la-session-sub">
-                      {session.providerId} · {session.model}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    className="la-session-del"
-                    aria-label={copy.sidebar.deleteSession}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      void handleDeleteSession(session.sessionId);
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      aria-label={copy.topbar.collapseSidebar}
+                      icon={<RiSideBarLine size={15} />}
+                      onClick={() => setSidebarOpen(false)}
+                    />
+                  }
+                />
+                <TooltipContent placement="right">{copy.topbar.collapseSidebar}</TooltipContent>
+              </Tooltip>
+            </div>
+
+            <div className="la-sidebar-actions">
+              <Button
+                variant="outline"
+                size="md"
+                className="la-new-session-btn"
+                icon={<RiAddLine size={16} />}
+                onClick={() => void handleNewSession()}
+              >
+                {copy.topbar.newSession}
+              </Button>
+              <Input
+                size="small"
+                placeholder={copy.sidebar.searchPlaceholder}
+                prefix={<RiSearchLine size={14} />}
+                value={sessionQuery}
+                onValueChange={setSessionQuery}
+              />
+            </div>
+
+            <div className="la-section-head">
+              <Text size="xs" tone="muted">
+                {copy.sidebar.sessionsTitle}
+              </Text>
+              <Text size="xs" tone="muted">
+                {String(snapshot.sessions.length)}
+              </Text>
+            </div>
+
+            <div className="la-session-list">
+              {filteredSessions.length === 0 ? (
+                <div className="la-session-empty">
+                  <Text size="xs" tone="muted">
+                    {snapshot.sessions.length === 0
+                      ? copy.sidebar.emptySessions
+                      : copy.sidebar.noMatchingSessions}
+                  </Text>
+                </div>
+              ) : (
+                filteredSessions.map((session) => (
+                  <div
+                    key={session.sessionId}
+                    className="la-session-row"
+                    data-active={session.sessionId === activeSessionId ? "true" : undefined}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => void handleSelectSession(session.sessionId)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        void handleSelectSession(session.sessionId);
+                      }
                     }}
                   >
-                    <RiDeleteBin6Line size={14} />
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className="la-engine-panel">
-            <div className="la-section-label">
-              <span>{copy.sidebar.providersTitle}</span>
+                    <div className="la-session-row-body">
+                      <span className="la-session-row-title">{session.title}</span>
+                      <span className="la-session-row-sub">
+                        {session.providerId} · {session.model}
+                      </span>
+                    </div>
+                    <div
+                      className="la-session-row-menu"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Dropdown>
+                        <DropdownTrigger
+                          render={
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              aria-label={copy.sidebar.moreActions}
+                              icon={<RiMore2Line size={14} />}
+                            />
+                          }
+                        />
+                        <DropdownContent placement="bottom-end" density="compact">
+                          <DropdownItem
+                            tone="danger"
+                            icon={<RiDeleteBin6Line size={14} />}
+                            onClick={() => void handleDeleteSession(session.sessionId)}
+                          >
+                            {copy.sidebar.deleteSession}
+                          </DropdownItem>
+                        </DropdownContent>
+                      </Dropdown>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
-            {snapshot.providers.map((p) => (
-              <div key={p.id} className="la-engine-row">
-                <span className="la-engine-name">
-                  <span
-                    className={`la-dot ${p.authStatus === "ready" ? "la-dot-ok" : p.authStatus === "needs-key" ? "la-dot-warn" : "la-dot-muted"}`}
-                  />
-                  {p.label}
-                </span>
-                <span className="la-engine-tag">
-                  {p.authStatus === "ready"
-                    ? copy.settings.cliReady
-                    : p.authStatus === "needs-key"
-                      ? copy.settings.cliNeedsKey
-                      : copy.settings.cliMissing}
-                </span>
-              </div>
-            ))}
-          </div>
-        </aside>
 
-        {/* Center Chat Stream */}
+            {/* Quiet Bottom Utility Stack */}
+            <div className="la-sidebar-footer">
+              <Divider />
+
+              <Button
+                variant="ghost"
+                size="sm"
+                className="la-rail-btn"
+                onClick={() => openSettingsAt("byoa")}
+              >
+                <Badge dot variant={snapshot.cloudMcp.connected ? "success" : "warning"} size="sm" />
+                <span className="la-rail-btn-label">
+                  {snapshot.cloudMcp.connected
+                    ? `${copy.topbar.mcpConnected}${snapshot.cloudMcp.toolCount ? ` (${String(snapshot.cloudMcp.toolCount)})` : ""}`
+                    : copy.topbar.mcpDisconnected}
+                </span>
+              </Button>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                className="la-rail-btn"
+                icon={<RiSettings3Line size={15} />}
+                onClick={() => openSettingsAt("text")}
+              >
+                <span className="la-rail-btn-label">{copy.topbar.byokSettings}</span>
+                {configuredByokCount > 0 && <Badge count={configuredByokCount} variant="neutral" size="sm" />}
+              </Button>
+
+              {showLegacyBanner && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="la-rail-btn"
+                  icon={<RiDownloadCloud2Line size={15} />}
+                  onClick={() => openSettingsAt("legacy")}
+                >
+                  <span className="la-rail-btn-label">{copy.topbar.legacyImportBadge}</span>
+                  <Badge dot variant="info" size="sm" />
+                </Button>
+              )}
+
+              <Button
+                variant="ghost"
+                size="sm"
+                className="la-rail-btn"
+                icon={<RiArrowLeftLine size={15} />}
+                onClick={() => void handleReturnCloud()}
+              >
+                <span className="la-rail-btn-label">{copy.topbar.returnCloud}</span>
+              </Button>
+
+              <div className="la-sidebar-bottom-bar">
+                <Text size="xs" tone="muted">
+                  {copy.topbar.appearance}
+                </Text>
+                <DarkMode
+                  size="sm"
+                  value={themeMode}
+                  onValueChange={(nextMode) => setThemeMode(nextMode)}
+                  labels={{
+                    system: copy.topbar.themeSystem,
+                    light: copy.topbar.themeLight,
+                    dark: copy.topbar.themeDark,
+                  }}
+                />
+              </div>
+            </div>
+          </aside>
+        )}
+
+        {/* Main Workspace Surface */}
         <main className="la-main">
+          {/* Minimal Contextual Header */}
+          <header className="la-canvas-header" data-bordered={messages.length > 0 ? "true" : undefined}>
+            <div className="la-canvas-header-left">
+              {!sidebarOpen && (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label={copy.topbar.expandSidebar}
+                        icon={<RiSideBarLine size={15} />}
+                        onClick={() => setSidebarOpen(true)}
+                      />
+                    }
+                  />
+                  <TooltipContent placement="bottom">{copy.topbar.expandSidebar}</TooltipContent>
+                </Tooltip>
+              )}
+              {messages.length > 0 && activeSession && (
+                <Text size="sm" strong ellipsis>
+                  {activeSession.title}
+                </Text>
+              )}
+            </div>
+
+            <div className="la-canvas-header-right">
+              {previewUrl ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  icon={<RiCloseLine size={14} />}
+                  onClick={() => void handleClosePreview()}
+                >
+                  {copy.topbar.closeStudioPreview}
+                </Button>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<RiLayoutRightLine size={14} />}
+                  onClick={() => void handleOpenPreview("https://apps.open-design.ai/")}
+                >
+                  {copy.topbar.openStudioPreview}
+                </Button>
+              )}
+              {!sidebarOpen && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon={<RiSettings3Line size={14} />}
+                  onClick={() => openSettingsAt("text")}
+                >
+                  {copy.topbar.byokSettings}
+                </Button>
+              )}
+            </div>
+          </header>
+
           {actionError && (
             <div className="la-banner-wrap">
               <div className="la-banner-inner">
@@ -738,85 +1077,74 @@ export function App() {
             </div>
           )}
 
-          <div className="la-chat-scroll">
-            {messages.length === 0 ? (
-              <div className="la-welcome">
-                <div className="la-welcome-hero">
-                  <span className="la-welcome-badge">
-                    <RiShieldKeyholeLine size={14} />
-                    BYOA + Local BYOK · OS Keychain Encrypted
-                  </span>
-                  <h1 className="la-welcome-title">{copy.chat.welcomeTitle}</h1>
-                  <p className="la-welcome-sub">{copy.chat.welcomeSubtitle}</p>
+          {messages.length === 0 ? (
+            /* Empty / New Session Centered Open Design Hero */
+            <div className="la-hero-stage">
+              <div className="la-hero-inner">
+                <div className="la-hero-head">
+                  <OpenDesignMark className="la-hero-mark" />
+                  <Title level={2}>{copy.chat.welcomeTitle}</Title>
+                  <Paragraph tone="muted">{copy.chat.welcomeSubtitle}</Paragraph>
                 </div>
 
-                <div className="la-starter-grid">
+                <div className="la-prompt-wrap">
+                  <PromptInput
+                    mode="page"
+                    placeholder={copy.chat.placeholder}
+                    disabled={isStreaming}
+                    onSend={(msg) => void handleSend(msg)}
+                    tools={composerTools}
+                    labels={{ send: copy.chat.send }}
+                  />
+                </div>
+
+                <div className="la-starter-row">
                   {starters.map((s) => (
-                    <button
-                      key={s.text}
-                      type="button"
-                      className="la-starter-card"
-                      onClick={() => void handleSend(s.text)}
+                    <Button
+                      key={s.label}
+                      variant="outline"
+                      size="sm"
+                      icon={s.icon}
+                      disabled={isStreaming}
+                      onClick={() => void handleSend(s.prompt)}
                     >
-                      <span className="la-starter-icon">{s.icon}</span>
-                      <span>{s.text}</span>
-                    </button>
+                      {s.label}
+                    </Button>
                   ))}
                 </div>
               </div>
-            ) : (
-              <div className="la-chat-inner">
-                {messages.map((msg) =>
-                  msg.role === "user" ? (
-                    <div key={msg.messageId} className="la-msg la-msg-user">
-                      <div className="la-msg-user-bubble">{msg.content}</div>
-                    </div>
-                  ) : (
-                    <div key={msg.messageId} className="la-msg la-msg-assistant">
-                      <div className="la-msg-assistant-card">
-                        <div className="la-msg-header">
-                          <span className="la-row-actions">
+            </div>
+          ) : (
+            /* Active Conversation Stream + Docked PromptInput */
+            <>
+              <div className="la-chat-scroll">
+                <div className="la-chat-inner">
+                  {messages.map((msg) =>
+                    msg.role === "user" ? (
+                      <div key={msg.messageId} className="la-msg-user">
+                        <div className="la-msg-user-bubble">{msg.content}</div>
+                      </div>
+                    ) : (
+                      <div key={msg.messageId} className="la-msg-assistant">
+                        <div className="la-msg-assistant-head">
+                          {activeProviderMeta?.kind === "byoa-cli" ? (
+                            <RiTerminalBoxLine size={14} />
+                          ) : (
                             <RiRobot2Line size={14} />
-                            <strong>{activeProviderMeta?.label ?? selectedProvider}</strong>
-                          </span>
-                          <span>{msg.status}</span>
+                          )}
+                          <Text size="xs" strong>
+                            {activeProviderMeta?.label ?? selectedProvider}
+                          </Text>
+                          {msg.status === "streaming" && <Badge dot variant="brand" size="sm" />}
                         </div>
 
                         {msg.reasoning && (
-                          <ThinkingStatus label="Reasoning Trace">{msg.reasoning}</ThinkingStatus>
+                          <ThinkingStatus label={copy.chat.thinking}>{msg.reasoning}</ThinkingStatus>
                         )}
 
-                        {msg.toolCalls && msg.toolCalls.length > 0 && (
-                          <div className="la-tool-list">
-                            {msg.toolCalls.map((tc) => (
-                              <div key={tc.callId} className="la-tool-card">
-                                <div className="la-tool-head">
-                                  <span className="la-tool-name">
-                                    <RiTerminalBoxLine size={13} />
-                                    {tc.name}
-                                  </span>
-                                  <div className="la-row-actions">
-                                    {tc.route && (
-                                      <span
-                                        className={`la-pill ${tc.route === "byok-media" ? "la-pill-brand" : tc.route === "cloud-mcp" ? "la-pill-info" : ""}`}
-                                      >
-                                        {tc.route === "byok-media"
-                                          ? copy.chat.routeByok
-                                          : tc.route === "cloud-mcp"
-                                            ? copy.chat.routeCloudMcp
-                                            : copy.chat.routeLocal}
-                                      </span>
-                                    )}
-                                    <span className="la-pill">{tc.status}</span>
-                                  </div>
-                                </div>
-                                {tc.resultSummary && <div className="la-tool-summary">{tc.resultSummary}</div>}
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        {msg.toolCalls && msg.toolCalls.length > 0 && renderToolProgress(msg.toolCalls)}
 
-                        {msg.content && <div className="la-msg-content">{msg.content}</div>}
+                        {msg.content && <div className="la-msg-prose">{msg.content}</div>}
 
                         {msg.status === "streaming" && !msg.content && (
                           <ThinkingStatus label={copy.chat.thinking}>{copy.chat.thinking}</ThinkingStatus>
@@ -833,107 +1161,42 @@ export function App() {
                           <Alert variant="warning" compact description={copy.chat.aborted} />
                         )}
                       </div>
-                    </div>
-                  ),
-                )}
-                <div ref={chatEndRef} />
-              </div>
-            )}
-          </div>
-
-          {/* Composer */}
-          <div className="la-composer-wrap">
-            <div className="la-composer-box">
-              <textarea
-                className="la-composer-textarea"
-                placeholder={copy.chat.placeholder}
-                value={composerText}
-                onChange={(e) => setComposerText(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey) {
-                    e.preventDefault();
-                    void handleSend();
-                  }
-                }}
-              />
-              <div className="la-composer-bar">
-                <div className="la-composer-controls">
-                  <select
-                    className="la-select"
-                    aria-label="Local Agent Provider"
-                    value={selectedProvider}
-                    onChange={(e) => {
-                      const nextId = e.target.value as LocalAgentProviderId;
-                      setSelectedProvider(nextId);
-                      const prov = snapshot.providers.find((p) => p.id === nextId);
-                      if (prov?.models[0]) setSelectedModel(prov.models[0].id);
-                    }}
-                  >
-                    {snapshot.providers.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    className="la-select"
-                    aria-label="Model"
-                    value={selectedModel}
-                    onChange={(e) => setSelectedModel(e.target.value)}
-                  >
-                    {(activeProviderMeta?.models ?? [{ id: "default", label: "Default" }]).map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <button
-                    type="button"
-                    className={`la-pill la-pill-btn ${snapshot.mediaRoutingMode === "byok-first" ? "la-pill-brand" : ""}`}
-                    onClick={() => void handleToggleRouting()}
-                  >
-                    <RiCpuLine size={13} />
-                    {snapshot.mediaRoutingMode === "byok-first"
-                      ? copy.chat.routingByokFirst
-                      : copy.chat.routingCloudOnly}
-                  </button>
-                </div>
-
-                <div className="la-row-actions">
-                  {isStreaming ? (
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      icon={<RiStopCircleLine size={15} />}
-                      onClick={() => void bridge.abortTurn()}
-                    >
-                      {copy.chat.stop}
-                    </Button>
-                  ) : (
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      disabled={!composerText.trim()}
-                      icon={<RiSendPlane2Fill size={14} />}
-                      onClick={() => void handleSend()}
-                    >
-                      {copy.chat.send}
-                    </Button>
+                    ),
                   )}
+                  <div ref={chatEndRef} />
                 </div>
               </div>
-            </div>
-          </div>
+
+              <div className="la-composer-dock">
+                <div className="la-prompt-wrap">
+                  <PromptInput
+                    mode="page"
+                    placeholder={copy.chat.placeholder}
+                    disabled={isStreaming}
+                    onSend={(msg) => void handleSend(msg)}
+                    tools={composerTools}
+                    labels={{ send: copy.chat.send }}
+                  />
+                </div>
+              </div>
+            </>
+          )}
         </main>
 
         {/* Standalone Demo Split Studio Preview (in real Electron this is a native WebContentsView sharing Session) */}
         {bridge.isDemo && previewUrl && (
           <section className="la-split-preview">
             <div className="la-split-preview-bar">
-              <span className="la-artifact-sub">{previewUrl}</span>
-              <Button variant="ghost" size="xs" icon={<RiCloseLine size={14} />} onClick={() => void handleClosePreview()} />
+              <Text size="xs" tone="muted" ellipsis>
+                {previewUrl}
+              </Text>
+              <Button
+                variant="ghost"
+                size="xs"
+                aria-label={copy.topbar.closeStudioPreview}
+                icon={<RiCloseLine size={14} />}
+                onClick={() => void handleClosePreview()}
+              />
             </div>
             <div className="la-split-preview-body">
               <Alert
@@ -941,29 +1204,37 @@ export function App() {
                 title="Shared-Session Cloud Studio Preview"
                 description="In Electron Desktop this right pane renders a live WebContentsView reusing win.webContents.session (zero double sign-in)."
               />
-              <div className="la-settings-card">
-                <div className="la-artifact-title">GAME Studio · Neon Runner 2D</div>
-                <div className="la-artifact-sub">Origin: {previewUrl}</div>
+              <div className="la-section-panel">
+                <Text size="sm" strong>
+                  GAME Studio · Neon Runner 2D
+                </Text>
+                <Text size="xs" tone="muted">
+                  Origin: {previewUrl}
+                </Text>
                 <div className="la-row-actions">
-                  <span className="la-pill la-pill-brand">Session Cookie Shared</span>
-                  <span className="la-pill la-pill-info">MCP Sync Active</span>
+                  <Text size="xs" code tone="success">
+                    Session Cookie Shared
+                  </Text>
+                  <Text size="xs" code tone="muted">
+                    MCP Sync Active
+                  </Text>
                 </div>
               </div>
             </div>
           </section>
         )}
-      </div>
 
-      <SettingsModal
-        open={settingsOpen}
-        initialTab={settingsTab}
-        onClose={() => setSettingsOpen(false)}
-        snapshot={snapshot}
-        bridge={bridge}
-        copy={copy}
-        onSnapshotPatch={patchSnapshot}
-        onRefreshAll={loadBootstrap}
-      />
-    </div>
+        <SettingsModal
+          open={settingsOpen}
+          initialTab={settingsTab}
+          onClose={() => setSettingsOpen(false)}
+          snapshot={snapshot}
+          bridge={bridge}
+          copy={copy}
+          onSnapshotPatch={patchSnapshot}
+          onRefreshAll={loadBootstrap}
+        />
+      </div>
+    </TooltipProvider>
   );
 }

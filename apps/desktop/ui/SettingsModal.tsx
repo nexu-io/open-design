@@ -8,8 +8,20 @@ import type {
   MediaRoutingMode,
 } from "@open-design/bridge-contract";
 import { Alert } from "open-design-ui/alert";
+import { Badge } from "open-design-ui/badge";
 import { Button } from "open-design-ui/button";
+import { Divider } from "open-design-ui/divider";
 import {
+  Dropdown,
+  DropdownContent,
+  DropdownRadioGroup,
+  DropdownRadioItem,
+  DropdownTrigger,
+} from "open-design-ui/dropdown";
+import { Form, FormItem } from "open-design-ui/form";
+import {
+  RiArrowDownSLine,
+  RiArrowUpSLine,
   RiCheckLine,
   RiCloudLine,
   RiCloudOffLine,
@@ -26,6 +38,7 @@ import {
 import { Input } from "open-design-ui/input";
 import { Modal } from "open-design-ui/modal";
 import { Tabs, TabsList, TabsPanel, TabsTrigger } from "open-design-ui/tabs";
+import { Paragraph, Text } from "open-design-ui/typography";
 import type localAgentCopy from "../src/i18n/local-agent.json";
 import type { WorkbenchBridge } from "./bridge.js";
 
@@ -59,9 +72,8 @@ export function SettingsModal({
   onRefreshAll,
 }: SettingsModalProps) {
   const [tab, setTab] = useState<string>(initialTab);
-  useEffect(() => {
-    if (open) setTab(initialTab);
-  }, [open, initialTab]);
+  const [expandedTextId, setExpandedTextId] = useState<string | null>(null);
+  const [expandedMediaId, setExpandedMediaId] = useState<ByokMediaProviderId | null>(null);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [textDrafts, setTextDrafts] = useState<Record<string, ProviderDraft>>({});
   const [mediaDrafts, setMediaDrafts] = useState<Record<string, ProviderDraft>>({});
@@ -69,6 +81,21 @@ export function SettingsModal({
   const [notice, setNotice] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
   const [pasteText, setPasteText] = useState("");
   const [mediaFilter, setMediaFilter] = useState<"all" | "image" | "video" | "audio">("all");
+
+  useEffect(() => {
+    if (!open) return;
+    setTab(initialTab);
+    setExpandedTextId((prev) => {
+      if (prev) return prev;
+      const firstConfigured = snapshot.textProviders.find((p) => p.isDefault || p.hasApiKey);
+      return firstConfigured?.id ?? snapshot.textProviders[0]?.id ?? null;
+    });
+    setExpandedMediaId((prev) => {
+      if (prev) return prev;
+      const firstConfigured = snapshot.mediaProviders.find((p) => p.hasApiKey);
+      return firstConfigured?.providerId ?? snapshot.mediaProviders[0]?.providerId ?? null;
+    });
+  }, [open, initialTab, snapshot.textProviders, snapshot.mediaProviders]);
 
   const t = copy.settings;
 
@@ -305,6 +332,15 @@ export function SettingsModal({
   const configuredFor = (modality: "image" | "video" | "audio"): readonly ByokMediaProviderSummary[] =>
     snapshot.mediaProviders.filter((m) => m.hasApiKey && m.modalities.includes(modality));
 
+  const renderStatusDot = (status: string) =>
+    status === "ready" ? (
+      <Badge dot variant="success" size="sm" />
+    ) : status === "needs-key" ? (
+      <Badge dot variant="warning" size="sm" />
+    ) : (
+      <span className="la-dot-idle" aria-hidden="true" />
+    );
+
   return (
     <Modal
       open={open}
@@ -323,7 +359,7 @@ export function SettingsModal({
       }
     >
       <div className="la-settings-body">
-        <Alert variant="neutral" icon={<RiShieldKeyholeLine size={16} />} description={t.subtitle} />
+        <Alert variant="neutral" compact icon={<RiShieldKeyholeLine size={15} />} description={t.subtitle} />
 
         {notice && (
           <Alert
@@ -358,21 +394,33 @@ export function SettingsModal({
 
           {/* Tab 1: BYOA CLIs & Cloud MCP */}
           <TabsPanel value="byoa">
-            <div className="la-provider-list">
-              <div className="la-settings-card">
-                <div className="la-settings-card-head">
-                  <div>
-                    <div className="la-artifact-title">{t.cloudMcpSection}</div>
-                    <div className="la-artifact-sub">{snapshot.cloudMcp.endpoint}</div>
+            <div className="la-provider-stack">
+              <div className="la-section-panel">
+                <div className="la-section-row-head">
+                  <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                    <Text size="sm" strong>
+                      {t.cloudMcpSection}
+                    </Text>
+                    <Text size="xs" tone="muted">
+                      {snapshot.cloudMcp.endpoint}
+                    </Text>
                   </div>
-                  <span className={`la-pill ${snapshot.cloudMcp.connected ? "la-pill-brand" : ""}`}>
-                    <span className={`la-dot ${snapshot.cloudMcp.connected ? "la-dot-ok" : "la-dot-muted"}`} />
-                    {snapshot.cloudMcp.connected
-                      ? `${copy.topbar.mcpConnected}${snapshot.cloudMcp.toolCount ? ` · ${String(snapshot.cloudMcp.toolCount)} ${copy.sidebar.cloudMcpTools}` : ""}`
-                      : copy.topbar.mcpDisconnected}
+                  <span className="la-status-inline">
+                    {snapshot.cloudMcp.connected ? (
+                      <Badge dot variant="success" size="sm" />
+                    ) : (
+                      <span className="la-dot-idle" aria-hidden="true" />
+                    )}
+                    <Text size="xs" tone={snapshot.cloudMcp.connected ? "success" : "muted"}>
+                      {snapshot.cloudMcp.connected
+                        ? `${copy.topbar.mcpConnected}${snapshot.cloudMcp.toolCount ? ` · ${String(snapshot.cloudMcp.toolCount)} ${copy.sidebar.cloudMcpTools}` : ""}`
+                        : copy.topbar.mcpDisconnected}
+                    </Text>
                   </span>
                 </div>
-                <div style={{ fontSize: 12, color: "var(--od-muted)" }}>{t.cloudMcpDesc}</div>
+
+                <Paragraph tone="muted">{t.cloudMcpDesc}</Paragraph>
+
                 <div className="la-row-actions">
                   {snapshot.cloudMcp.connected ? (
                     <Button
@@ -418,301 +466,386 @@ export function SettingsModal({
                 </div>
               </div>
 
+              <Divider />
+
               {snapshot.providers.map((p) => (
-                <div key={p.id} className="la-settings-card">
-                  <div className="la-settings-card-head">
+                <div key={p.id} className="la-section-panel">
+                  <div className="la-section-row-head">
                     <div className="la-row-actions">
-                      <span className="la-artifact-title">{p.label}</span>
-                      {p.version && <span className="la-pill">{p.version}</span>}
+                      <Text size="sm" strong>
+                        {p.label}
+                      </Text>
+                      {p.version && (
+                        <Text size="xs" code tone="muted">
+                          {p.version}
+                        </Text>
+                      )}
                     </div>
-                    <span
-                      className={`la-pill ${p.authStatus === "ready" ? "la-pill-brand" : p.authStatus === "needs-key" ? "la-pill-warning" : ""}`}
-                    >
-                      <span
-                        className={`la-dot ${p.authStatus === "ready" ? "la-dot-ok" : p.authStatus === "needs-key" ? "la-dot-warn" : "la-dot-muted"}`}
-                      />
-                      {p.authStatus === "ready"
-                        ? t.cliReady
-                        : p.authStatus === "needs-key"
-                          ? t.cliNeedsKey
-                          : t.cliMissing}
+                    <span className="la-status-inline">
+                      {renderStatusDot(p.authStatus)}
+                      <Text
+                        size="xs"
+                        tone={
+                          p.authStatus === "ready"
+                            ? "success"
+                            : p.authStatus === "needs-key"
+                              ? "warning"
+                              : "muted"
+                        }
+                      >
+                        {p.authStatus === "ready"
+                          ? t.cliReady
+                          : p.authStatus === "needs-key"
+                            ? t.cliNeedsKey
+                            : t.cliMissing}
+                      </Text>
                     </span>
                   </div>
-                  {p.detail && <div className="la-artifact-sub">{p.detail}</div>}
+                  {p.detail && (
+                    <Text size="xs" tone="muted">
+                      {p.detail}
+                    </Text>
+                  )}
                 </div>
               ))}
             </div>
           </TabsPanel>
 
-          {/* Tab 2: Text BYOK for Built-in Pi Agent */}
+          {/* Tab 2: Text BYOK for Built-in Pi Agent (Compact Accordion + open-design-ui Form/Input) */}
           <TabsPanel value="text">
-            <div className="la-provider-list">
+            <div className="la-provider-stack">
               {snapshot.textProviders.map((p) => {
                 const draft = getTextDraft(p);
                 const test = testResults[`text:${p.id}`];
+                const isOpen = expandedTextId === p.id;
                 return (
-                  <div key={p.id} className="la-settings-card">
-                    <div className="la-settings-card-head">
-                      <div className="la-row-actions">
-                        <span className="la-artifact-title">{p.label}</span>
-                        <span className="la-pill">{p.protocol}</span>
-                        {p.isDefault && <span className="la-pill la-pill-brand">{t.isDefault}</span>}
+                  <div key={p.id} className="la-provider-item" data-expanded={isOpen ? "true" : undefined}>
+                    <button
+                      type="button"
+                      className="la-provider-summary"
+                      aria-expanded={isOpen}
+                      onClick={() => setExpandedTextId(isOpen ? null : p.id)}
+                    >
+                      <div className="la-provider-summary-left">
+                        {p.hasApiKey || !p.requiresApiKey ? (
+                          <Badge dot variant="success" size="sm" />
+                        ) : (
+                          <span className="la-dot-idle" aria-hidden="true" />
+                        )}
+                        <Text size="sm" strong>
+                          {p.label}
+                        </Text>
+                        <Text size="xs" code tone="muted">
+                          {p.protocol}
+                        </Text>
+                        {p.isDefault && (
+                          <Text size="xs" code tone="success">
+                            {t.isDefault}
+                          </Text>
+                        )}
                       </div>
-                      <span className={`la-pill ${p.hasApiKey ? "la-pill-brand" : ""}`}>
-                        {p.hasApiKey
-                          ? `${t.keychainTag} · ${p.keyMask ?? "••••"}`
-                          : p.requiresApiKey
-                            ? t.unconfiguredTag
-                            : "Local No-Key"}
-                      </span>
-                    </div>
+                      <div className="la-provider-summary-right">
+                        <Text size="xs" tone={p.hasApiKey ? "success" : "muted"}>
+                          {p.hasApiKey
+                            ? `${t.keychainTag} · ${p.keyMask ?? "••••"}`
+                            : p.requiresApiKey
+                              ? t.unconfiguredTag
+                              : t.localNoKeyTag}
+                        </Text>
+                        {isOpen ? <RiArrowUpSLine size={16} /> : <RiArrowDownSLine size={16} />}
+                      </div>
+                    </button>
 
-                    <div className="la-settings-grid">
-                      <label className="la-field">
-                        <span className="la-field-label">{t.providerBaseUrl}</span>
-                        <Input
-                          size="sm"
-                          value={draft.baseUrl}
-                          onValueChange={(val) => setTextDraftField(p, "baseUrl", val)}
-                        />
-                      </label>
-                      <label className="la-field">
-                        <span className="la-field-label">{t.providerModel}</span>
-                        <Input
-                          size="sm"
-                          value={draft.model}
-                          onValueChange={(val) => setTextDraftField(p, "model", val)}
-                        />
-                      </label>
-                    </div>
+                    {isOpen && (
+                      <div className="la-provider-editor">
+                        <Divider />
+                        <Form size="default" onSubmit={(e) => e.preventDefault()}>
+                          <div className="la-settings-grid-2">
+                            <FormItem label={t.providerBaseUrl}>
+                              <Input
+                                size="default"
+                                value={draft.baseUrl}
+                                onValueChange={(val) => setTextDraftField(p, "baseUrl", val)}
+                              />
+                            </FormItem>
+                            <FormItem label={t.providerModel}>
+                              <Input
+                                size="default"
+                                value={draft.model}
+                                onValueChange={(val) => setTextDraftField(p, "model", val)}
+                              />
+                            </FormItem>
+                          </div>
 
-                    {p.requiresApiKey && (
-                      <label className="la-field">
-                        <span className="la-field-label">{t.providerApiKey}</span>
-                        <Input
-                          size="sm"
-                          type="password"
-                          placeholder={p.keyMask ? `${p.keyMask} (${t.keychainTag})` : t.providerApiKeyPlaceholder}
-                          value={draft.apiKey}
-                          onValueChange={(val) => setTextDraftField(p, "apiKey", val)}
-                        />
-                      </label>
+                          {p.requiresApiKey && (
+                            <FormItem label={t.providerApiKey}>
+                              <Input
+                                size="default"
+                                type="password"
+                                placeholder={p.keyMask ? `${p.keyMask} (${t.keychainTag})` : t.providerApiKeyPlaceholder}
+                                value={draft.apiKey}
+                                onValueChange={(val) => setTextDraftField(p, "apiKey", val)}
+                              />
+                            </FormItem>
+                          )}
+                        </Form>
+
+                        <div className="la-row-actions">
+                          <Button
+                            variant="primary"
+                            size="xs"
+                            icon={<RiCheckLine size={13} />}
+                            loading={busyKey === `text-save-${p.id}`}
+                            onClick={() => void handleSaveText(p)}
+                          >
+                            {t.save}
+                          </Button>
+                          {!p.isDefault && (
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              loading={busyKey === `text-save-${p.id}`}
+                              onClick={() => void handleSaveText(p, true)}
+                            >
+                              {t.setDefault}
+                            </Button>
+                          )}
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            loading={busyKey === `text-test-${p.id}`}
+                            onClick={() => void handleTestText(p)}
+                          >
+                            {busyKey === `text-test-${p.id}` ? t.testing : t.test}
+                          </Button>
+                          {p.hasApiKey && (
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              icon={<RiDeleteBin6Line size={13} />}
+                              loading={busyKey === `text-del-${p.id}`}
+                              onClick={() => void handleClearText(p)}
+                            >
+                              {t.clearKey}
+                            </Button>
+                          )}
+                          {test && (
+                            <Text size="xs" tone={test.ok ? "success" : "danger"}>
+                              {test.message} ({String(test.latencyMs)}ms)
+                            </Text>
+                          )}
+                        </div>
+                      </div>
                     )}
-
-                    <div className="la-row-actions">
-                      <Button
-                        variant="primary"
-                        size="xs"
-                        icon={<RiCheckLine size={13} />}
-                        loading={busyKey === `text-save-${p.id}`}
-                        onClick={() => void handleSaveText(p)}
-                      >
-                        {t.save}
-                      </Button>
-                      {!p.isDefault && (
-                        <Button
-                          variant="outline"
-                          size="xs"
-                          loading={busyKey === `text-save-${p.id}`}
-                          onClick={() => void handleSaveText(p, true)}
-                        >
-                          {t.setDefault}
-                        </Button>
-                      )}
-                      <Button
-                        variant="outline"
-                        size="xs"
-                        loading={busyKey === `text-test-${p.id}`}
-                        onClick={() => void handleTestText(p)}
-                      >
-                        {busyKey === `text-test-${p.id}` ? t.testing : t.test}
-                      </Button>
-                      {p.hasApiKey && (
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          icon={<RiDeleteBin6Line size={13} />}
-                          loading={busyKey === `text-del-${p.id}`}
-                          onClick={() => void handleClearText(p)}
-                        >
-                          {t.clearKey}
-                        </Button>
-                      )}
-                      {test && (
-                        <span className={test.ok ? "la-status-msg" : "la-status-err"}>
-                          {test.message} ({String(test.latencyMs)}ms)
-                        </span>
-                      )}
-                    </div>
                   </div>
                 );
               })}
             </div>
           </TabsPanel>
 
-          {/* Tab 3: All 14 Legacy Multimodal BYOK Providers */}
+          {/* Tab 3: All 14 Legacy Multimodal BYOK Providers (Official Dropdown + Tabs + Accordion) */}
           <TabsPanel value="media">
-            <div className="la-provider-list">
-              <div className="la-settings-card">
-                <div className="la-settings-card-head">
-                  <span className="la-artifact-title">{t.mediaRoutingTitle}</span>
-                  <div className="la-row-actions">
-                    <Button
-                      variant={snapshot.mediaRoutingMode === "byok-first" ? "primary" : "outline"}
-                      size="xs"
-                      onClick={() => void handleRoutingChange("byok-first")}
-                    >
-                      {copy.chat.routingByokFirst}
-                    </Button>
-                    <Button
-                      variant={snapshot.mediaRoutingMode === "cloud-only" ? "primary" : "outline"}
-                      size="xs"
-                      onClick={() => void handleRoutingChange("cloud-only")}
-                    >
-                      {copy.chat.routingCloudOnly}
-                    </Button>
-                  </div>
+            <div className="la-provider-stack">
+              <div className="la-section-panel">
+                <div className="la-section-row-head">
+                  <Text size="sm" strong>
+                    {t.mediaRoutingTitle}
+                  </Text>
+                  <Tabs
+                    value={snapshot.mediaRoutingMode}
+                    onValueChange={(next) => void handleRoutingChange(next as MediaRoutingMode)}
+                    variant="capsule"
+                    size="mini"
+                  >
+                    <TabsList>
+                      <TabsTrigger value="byok-first">{copy.chat.routingByokFirst}</TabsTrigger>
+                      <TabsTrigger value="cloud-only">{copy.chat.routingCloudOnly}</TabsTrigger>
+                    </TabsList>
+                  </Tabs>
                 </div>
-                <div style={{ fontSize: 12, color: "var(--od-muted)" }}>{t.mediaRoutingDesc}</div>
 
-                <div className="la-settings-grid">
+                <Text size="xs" tone="muted">
+                  {t.mediaRoutingDesc}
+                </Text>
+
+                {/* Official open-design-ui Dropdowns for Default Image / Video / Audio Providers */}
+                <div className="la-settings-grid-3">
                   {(["image", "video", "audio"] as const).map((mod) => {
-                    const label = mod === "image" ? t.defaultImage : mod === "video" ? t.defaultVideo : t.defaultAudio;
+                    const label =
+                      mod === "image" ? t.defaultImage : mod === "video" ? t.defaultVideo : t.defaultAudio;
                     const options = configuredFor(mod);
+                    const currentId = snapshot.defaultMediaProviders[mod];
+                    const currentLabel =
+                      options.find((opt) => opt.providerId === currentId)?.label ?? t.autoSelect;
                     return (
-                      <label key={mod} className="la-field">
-                        <span className="la-field-label">{label}</span>
-                        <select
-                          className="la-select"
-                          value={snapshot.defaultMediaProviders[mod] ?? ""}
-                          onChange={(e) => {
-                            const val = e.target.value ? (e.target.value as ByokMediaProviderId) : null;
-                            void handleRoutingChange(snapshot.mediaRoutingMode, { [mod]: val });
-                          }}
-                        >
-                          <option value="">{t.autoSelect}</option>
-                          {options.map((opt) => (
-                            <option key={opt.providerId} value={opt.providerId}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
+                      <div key={mod} className="la-dropdown-field">
+                        <Text size="xs" tone="muted">
+                          {label}
+                        </Text>
+                        <Dropdown>
+                          <DropdownTrigger size="sm" className="la-dropdown-field-trigger">
+                            <span className="la-picker-label">{currentLabel}</span>
+                            <RiArrowDownSLine size={14} />
+                          </DropdownTrigger>
+                          <DropdownContent
+                            placement="bottom-start"
+                            positionerClassName="la-dropdown-above-modal"
+                            className="la-dropdown-panel"
+                          >
+                            <DropdownRadioGroup
+                              value={currentId ?? "__auto__"}
+                              onValueChange={(val) => {
+                                const resolved = val === "__auto__" ? null : (val as ByokMediaProviderId);
+                                void handleRoutingChange(snapshot.mediaRoutingMode, { [mod]: resolved });
+                              }}
+                            >
+                              <DropdownRadioItem value="__auto__">{t.autoSelect}</DropdownRadioItem>
+                              {options.map((opt) => (
+                                <DropdownRadioItem key={opt.providerId} value={opt.providerId}>
+                                  {opt.label}
+                                </DropdownRadioItem>
+                              ))}
+                            </DropdownRadioGroup>
+                          </DropdownContent>
+                        </Dropdown>
+                      </div>
                     );
                   })}
                 </div>
               </div>
 
-              <div className="la-row-actions">
-                {(["all", "image", "video", "audio"] as const).map((f) => (
-                  <Button
-                    key={f}
-                    variant={mediaFilter === f ? "secondary" : "ghost"}
-                    size="xs"
-                    icon={
-                      f === "image" ? (
-                        <RiImageLine size={13} />
-                      ) : f === "video" ? (
-                        <RiVideoLine size={13} />
-                      ) : f === "audio" ? (
-                        <RiVolumeUpLine size={13} />
-                      ) : undefined
-                    }
-                    onClick={() => setMediaFilter(f)}
-                  >
-                    {f.toUpperCase()} ({String(f === "all" ? snapshot.mediaProviders.length : snapshot.mediaProviders.filter((m) => m.modalities.includes(f)).length)})
-                  </Button>
-                ))}
-              </div>
+              {/* Official open-design-ui Tabs for Modality Filtering */}
+              <Tabs
+                value={mediaFilter}
+                onValueChange={(next) => setMediaFilter(next as "all" | "image" | "video" | "audio")}
+                variant="capsule"
+                size="mini"
+              >
+                <TabsList>
+                  <TabsTrigger value="all">
+                    {t.filterAll} ({String(snapshot.mediaProviders.length)})
+                  </TabsTrigger>
+                  <TabsTrigger value="image" icon={<RiImageLine size={13} />}>
+                    {t.filterImage} ({String(snapshot.mediaProviders.filter((m) => m.modalities.includes("image")).length)})
+                  </TabsTrigger>
+                  <TabsTrigger value="video" icon={<RiVideoLine size={13} />}>
+                    {t.filterVideo} ({String(snapshot.mediaProviders.filter((m) => m.modalities.includes("video")).length)})
+                  </TabsTrigger>
+                  <TabsTrigger value="audio" icon={<RiVolumeUpLine size={13} />}>
+                    {t.filterAudio} ({String(snapshot.mediaProviders.filter((m) => m.modalities.includes("audio")).length)})
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
 
+              {/* Compact Accordion List of All 14 Legacy Multimodal Providers */}
               {filteredMedia.map((p) => {
                 const draft = getMediaDraft(p);
                 const test = testResults[`media:${p.providerId}`];
+                const isOpen = expandedMediaId === p.providerId;
                 return (
-                  <div key={p.providerId} className="la-settings-card">
-                    <div className="la-settings-card-head">
-                      <div className="la-row-actions">
-                        <span className="la-artifact-title">{p.label}</span>
+                  <div key={p.providerId} className="la-provider-item" data-expanded={isOpen ? "true" : undefined}>
+                    <button
+                      type="button"
+                      className="la-provider-summary"
+                      aria-expanded={isOpen}
+                      onClick={() => setExpandedMediaId(isOpen ? null : p.providerId)}
+                    >
+                      <div className="la-provider-summary-left">
+                        {p.hasApiKey ? (
+                          <Badge dot variant="success" size="sm" />
+                        ) : (
+                          <span className="la-dot-idle" aria-hidden="true" />
+                        )}
+                        <Text size="sm" strong>
+                          {p.label}
+                        </Text>
                         {p.modalities.map((m) => (
-                          <span key={m} className="la-pill">
+                          <Text key={m} size="xs" code tone="muted">
                             {m}
-                          </span>
+                          </Text>
                         ))}
                       </div>
-                      <span className={`la-pill ${p.hasApiKey ? "la-pill-brand" : ""}`}>
-                        {p.source === "keychain"
-                          ? `${t.keychainTag} · ${p.keyMask ?? "••••"}`
-                          : p.source === "env"
-                            ? `${t.envTag} · ${p.keyMask ?? "••••"}`
-                            : t.unconfiguredTag}
-                      </span>
-                    </div>
+                      <div className="la-provider-summary-right">
+                        <Text size="xs" tone={p.hasApiKey ? "success" : "muted"}>
+                          {p.source === "keychain"
+                            ? `${t.keychainTag} · ${p.keyMask ?? "••••"}`
+                            : p.source === "env"
+                              ? `${t.envTag} · ${p.keyMask ?? "••••"}`
+                              : t.unconfiguredTag}
+                        </Text>
+                        {isOpen ? <RiArrowUpSLine size={16} /> : <RiArrowDownSLine size={16} />}
+                      </div>
+                    </button>
 
-                    <div className="la-settings-grid">
-                      <label className="la-field">
-                        <span className="la-field-label">{t.providerBaseUrl}</span>
-                        <Input
-                          size="sm"
-                          value={draft.baseUrl}
-                          onValueChange={(val) => setMediaDraftField(p, "baseUrl", val)}
-                        />
-                      </label>
-                      <label className="la-field">
-                        <span className="la-field-label">{t.providerModel}</span>
-                        <Input
-                          size="sm"
-                          value={draft.model}
-                          onValueChange={(val) => setMediaDraftField(p, "model", val)}
-                        />
-                      </label>
-                    </div>
+                    {isOpen && (
+                      <div className="la-provider-editor">
+                        <Divider />
+                        <Form size="default" onSubmit={(e) => e.preventDefault()}>
+                          <div className="la-settings-grid-2">
+                            <FormItem label={t.providerBaseUrl}>
+                              <Input
+                                size="default"
+                                value={draft.baseUrl}
+                                onValueChange={(val) => setMediaDraftField(p, "baseUrl", val)}
+                              />
+                            </FormItem>
+                            <FormItem label={t.providerModel}>
+                              <Input
+                                size="default"
+                                value={draft.model}
+                                onValueChange={(val) => setMediaDraftField(p, "model", val)}
+                              />
+                            </FormItem>
+                          </div>
 
-                    <label className="la-field">
-                      <span className="la-field-label">{t.providerApiKey}</span>
-                      <Input
-                        size="sm"
-                        type="password"
-                        placeholder={p.keyMask ? `${p.keyMask} (${p.source})` : t.providerApiKeyPlaceholder}
-                        value={draft.apiKey}
-                        onValueChange={(val) => setMediaDraftField(p, "apiKey", val)}
-                      />
-                    </label>
+                          <FormItem label={t.providerApiKey}>
+                            <Input
+                              size="default"
+                              type="password"
+                              placeholder={p.keyMask ? `${p.keyMask} (${p.source})` : t.providerApiKeyPlaceholder}
+                              value={draft.apiKey}
+                              onValueChange={(val) => setMediaDraftField(p, "apiKey", val)}
+                            />
+                          </FormItem>
+                        </Form>
 
-                    <div className="la-row-actions">
-                      <Button
-                        variant="primary"
-                        size="xs"
-                        icon={<RiCheckLine size={13} />}
-                        loading={busyKey === `media-save-${p.providerId}`}
-                        onClick={() => void handleSaveMedia(p)}
-                      >
-                        {t.save}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="xs"
-                        loading={busyKey === `media-test-${p.providerId}`}
-                        onClick={() => void handleTestMedia(p)}
-                      >
-                        {busyKey === `media-test-${p.providerId}` ? t.testing : t.test}
-                      </Button>
-                      {p.source === "keychain" && (
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          icon={<RiDeleteBin6Line size={13} />}
-                          loading={busyKey === `media-del-${p.providerId}`}
-                          onClick={() => void handleClearMedia(p)}
-                        >
-                          {t.clearKey}
-                        </Button>
-                      )}
-                      {test && (
-                        <span className={test.ok ? "la-status-msg" : "la-status-err"}>
-                          {test.message} ({String(test.latencyMs)}ms)
-                        </span>
-                      )}
-                    </div>
+                        <div className="la-row-actions">
+                          <Button
+                            variant="primary"
+                            size="xs"
+                            icon={<RiCheckLine size={13} />}
+                            loading={busyKey === `media-save-${p.providerId}`}
+                            onClick={() => void handleSaveMedia(p)}
+                          >
+                            {t.save}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            loading={busyKey === `media-test-${p.providerId}`}
+                            onClick={() => void handleTestMedia(p)}
+                          >
+                            {busyKey === `media-test-${p.providerId}` ? t.testing : t.test}
+                          </Button>
+                          {p.source === "keychain" && (
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              icon={<RiDeleteBin6Line size={13} />}
+                              loading={busyKey === `media-del-${p.providerId}`}
+                              onClick={() => void handleClearMedia(p)}
+                            >
+                              {t.clearKey}
+                            </Button>
+                          )}
+                          {test && (
+                            <Text size="xs" tone={test.ok ? "success" : "danger"}>
+                              {test.message} ({String(test.latencyMs)}ms)
+                            </Text>
+                          )}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -721,26 +854,32 @@ export function SettingsModal({
 
           {/* Tab 4: Clean Legacy 0.27.x Migration */}
           <TabsPanel value="legacy">
-            <div className="la-provider-list">
-              <div className="la-settings-card">
-                <div className="la-settings-card-head">
-                  <span className="la-artifact-title">{t.legacyScanTitle}</span>
+            <div className="la-provider-stack">
+              <div className="la-section-panel">
+                <div className="la-section-row-head">
+                  <Text size="sm" strong>
+                    {t.legacyScanTitle}
+                  </Text>
                   {snapshot.legacyScan.legacyDirLabel && (
-                    <span className="la-pill la-pill-brand">{snapshot.legacyScan.legacyDirLabel}</span>
+                    <Text size="xs" code tone="success">
+                      {snapshot.legacyScan.legacyDirLabel}
+                    </Text>
                   )}
                 </div>
-                <div style={{ fontSize: 12, color: "var(--od-muted)" }}>{snapshot.legacyScan.localStorageNote}</div>
+                <Text size="xs" tone="muted">
+                  {snapshot.legacyScan.localStorageNote}
+                </Text>
 
                 <div className="la-row-actions">
                   {snapshot.legacyScan.textHints.map((hint) => (
-                    <span key={`t:${hint.id}`} className="la-pill la-pill-info">
+                    <Text key={`t:${hint.id}`} size="xs" code>
                       Text · {hint.label} ({hint.keyMask})
-                    </span>
+                    </Text>
                   ))}
                   {snapshot.legacyScan.mediaEntries.map((entry) => (
-                    <span key={`m:${entry.providerId}`} className="la-pill la-pill-brand">
+                    <Text key={`m:${entry.providerId}`} size="xs" code tone="success">
                       Media · {entry.providerId} ({entry.keyMask ?? "••••"})
-                    </span>
+                    </Text>
                   ))}
                 </div>
 
@@ -759,8 +898,10 @@ export function SettingsModal({
                 )}
               </div>
 
-              <div className="la-settings-card">
-                <div className="la-artifact-title">{t.legacyPasteTitle}</div>
+              <div className="la-section-panel">
+                <Text size="sm" strong>
+                  {t.legacyPasteTitle}
+                </Text>
                 <textarea
                   className="la-textarea-paste"
                   placeholder={t.legacyPastePlaceholder}
