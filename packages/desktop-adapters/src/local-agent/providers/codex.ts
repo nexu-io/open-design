@@ -42,32 +42,6 @@ function escapeToml(value: string): string {
   return JSON.stringify(value);
 }
 
-const TABLE_HEADER_RE =
-  /^\s*(\[\[?)\s*([A-Za-z0-9_-]+|"[^"]+"|'[^']+')((?:\s*\.\s*(?:[A-Za-z0-9_-]+|"[^"]+"|'[^']+'))*)\s*(\]\]?)\s*(?:#.*)?$/;
-
-function unquoteTomlSegment(raw: string): string {
-  if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
-    return raw.slice(1, -1);
-  }
-  return raw;
-}
-
-function parseTomlTableRoot(line: string): string | null {
-  const match = TABLE_HEADER_RE.exec(line);
-  if (!match) return null;
-  const open = match[1] ?? "";
-  const firstRaw = match[2] ?? "";
-  const rest = match[3] ?? "";
-  const close = match[4] ?? "";
-  if (open.length !== close.length) return null;
-  const first = unquoteTomlSegment(firstRaw);
-  // Avoid misclassifying single-element string array lines like `["foo"]` inside multi-line arrays.
-  if (open.length === 1 && !rest && (firstRaw.startsWith('"') || firstRaw.startsWith("'")) && first !== "mcp_servers") {
-    return null;
-  }
-  return first;
-}
-
 const STRIPPED_CODEX_TABLE_ROOTS = new Set([
   "mcp_servers",
   "plugins",
@@ -77,51 +51,248 @@ const STRIPPED_CODEX_TABLE_ROOTS = new Set([
   "tui",
 ]);
 
+const STRIPPED_PROFILE_KEYS = new Set(["approval_policy", "notify"]);
+
+interface TomlValueState {
+  bracketDepth: number;
+  braceDepth: number;
+  tripleQuote: '"""' | "'''" | null;
+}
+
+function stripTomlInlineComment(line: string): string {
+  let inSingle = false;
+  let inDouble = false;
+  let escaped = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    if (inDouble) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inDouble = false;
+      continue;
+    }
+    if (inSingle) {
+      if (ch === "'") inSingle = false;
+      continue;
+    }
+    if (ch === '"') inDouble = true;
+    else if (ch === "'") inSingle = true;
+    else if (ch === "#") return line.slice(0, i);
+  }
+  return line;
+}
+
+function parseTomlSectionHeader(trimmed: string): string | null {
+  if (!trimmed.startsWith("[")) return null;
+  const noComment = stripTomlInlineComment(trimmed).trim();
+  if (noComment.startsWith("[[") && noComment.endsWith("]]")) return noComment.slice(2, -2).trim();
+  if (noComment.startsWith("[") && noComment.endsWith("]")) return noComment.slice(1, -1).trim();
+  return null;
+}
+
+function parseTomlKeySegments(raw: string): string[] | null {
+  const input = raw.trim();
+  if (!input) return null;
+  const segments: string[] = [];
+  let i = 0;
+  while (i < input.length) {
+    while (i < input.length && /\s/.test(input[i]!)) i += 1;
+    if (i >= input.length) break;
+    const ch = input[i];
+    if (ch === '"') {
+      let j = i + 1;
+      let escaped = false;
+      while (j < input.length) {
+        if (escaped) escaped = false;
+        else if (input[j] === "\\") escaped = true;
+        else if (input[j] === '"') break;
+        j += 1;
+      }
+      if (j >= input.length) return null;
+      const rawQuoted = input.slice(i, j + 1);
+      try {
+        const decoded: unknown = JSON.parse(rawQuoted);
+        segments.push(typeof decoded === "string" ? decoded : rawQuoted.slice(1, -1));
+      } catch {
+        segments.push(rawQuoted.slice(1, -1));
+      }
+      i = j + 1;
+    } else if (ch === "'") {
+      const end = input.indexOf("'", i + 1);
+      if (end < 0) return null;
+      segments.push(input.slice(i + 1, end));
+      i = end + 1;
+    } else {
+      const start = i;
+      while (i < input.length && /[A-Za-z0-9_-]/.test(input[i]!)) i += 1;
+      if (i === start) return null;
+      segments.push(input.slice(start, i));
+    }
+    while (i < input.length && /\s/.test(input[i]!)) i += 1;
+    if (i < input.length) {
+      if (input[i] !== ".") return null;
+      i += 1;
+      while (i < input.length && /\s/.test(input[i]!)) i += 1;
+      if (i >= input.length) return null;
+    }
+  }
+  return segments.length > 0 ? segments : null;
+}
+
+function splitTomlKeyValue(trimmedLine: string): { keyRaw: string; rhs: string } | null {
+  let inSingle = false;
+  let inDouble = false;
+  let escaped = false;
+  for (let i = 0; i < trimmedLine.length; i += 1) {
+    const ch = trimmedLine[i];
+    if (inDouble) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inDouble = false;
+      continue;
+    }
+    if (inSingle) {
+      if (ch === "'") inSingle = false;
+      continue;
+    }
+    if (ch === '"') inDouble = true;
+    else if (ch === "'") inSingle = true;
+    else if (ch === "#") return null;
+    else if (ch === "=") {
+      const keyRaw = trimmedLine.slice(0, i).trim();
+      if (!keyRaw) return null;
+      return { keyRaw, rhs: trimmedLine.slice(i + 1) };
+    }
+  }
+  return null;
+}
+
+function updateTomlValueState(segment: string, state: TomlValueState): void {
+  let inSingle = false;
+  let inDouble = false;
+  let escaped = false;
+  for (let i = 0; i < segment.length; i += 1) {
+    if (state.tripleQuote) {
+      if (segment.startsWith(state.tripleQuote, i)) {
+        state.tripleQuote = null;
+        i += 2;
+      } else if (state.tripleQuote === '"""' && segment[i] === "\\") {
+        i += 1;
+      }
+      continue;
+    }
+    const ch = segment[i];
+    if (inDouble) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inDouble = false;
+      continue;
+    }
+    if (inSingle) {
+      if (ch === "'") inSingle = false;
+      continue;
+    }
+    if (segment.startsWith('"""', i)) {
+      state.tripleQuote = '"""';
+      i += 2;
+      continue;
+    }
+    if (segment.startsWith("'''", i)) {
+      state.tripleQuote = "'''";
+      i += 2;
+      continue;
+    }
+    if (ch === '"') inDouble = true;
+    else if (ch === "'") inSingle = true;
+    else if (ch === "#") break;
+    else if (ch === "[") state.bracketDepth += 1;
+    else if (ch === "]") state.bracketDepth = Math.max(0, state.bracketDepth - 1);
+    else if (ch === "{") state.braceDepth += 1;
+    else if (ch === "}") state.braceDepth = Math.max(0, state.braceDepth - 1);
+  }
+}
+
+function isMultilineTomlValue(state: TomlValueState): boolean {
+  return state.bracketDepth > 0 || state.braceDepth > 0 || state.tripleQuote !== null;
+}
+
+function isStrippedTomlTable(segments: readonly string[]): boolean {
+  const first = segments[0];
+  if (!first) return false;
+  if (first === "profiles") {
+    if (segments.length === 1) return true;
+    const third = segments[2];
+    return Boolean(third && (STRIPPED_PROFILE_KEYS.has(third) || STRIPPED_CODEX_TABLE_ROOTS.has(third)));
+  }
+  return STRIPPED_CODEX_TABLE_ROOTS.has(first);
+}
+
+function isStrippedTomlKey(tablePath: readonly string[], keyPath: readonly string[]): boolean {
+  const first = keyPath[0];
+  if (!first) return false;
+  if (tablePath.length === 0) {
+    if (keyPath.length === 1 && STRIPPED_PROFILE_KEYS.has(first)) return true;
+    if (STRIPPED_CODEX_TABLE_ROOTS.has(first)) return true;
+    if (first === "profiles") {
+      if (keyPath.length === 1) return true;
+      if (keyPath.length === 2) return true;
+      const third = keyPath[2];
+      return Boolean(third && (STRIPPED_PROFILE_KEYS.has(third) || STRIPPED_CODEX_TABLE_ROOTS.has(third)));
+    }
+    return false;
+  }
+  if (tablePath[0] === "profiles") {
+    if (keyPath.length === 1 && STRIPPED_PROFILE_KEYS.has(first)) return true;
+    return STRIPPED_CODEX_TABLE_ROOTS.has(first);
+  }
+  return false;
+}
+
 /**
  * Builds an isolated Codex `config.toml` that inherits the user's provider, model,
  * custom base URL, profile, and catalog settings from `~/.codex/config.toml` (read-only),
  * enforces non-interactive `approval_policy = "never"`, strips desktop-only plugins,
- * notify hooks, and unrelated MCP servers (mirroring Claude Code's `--strict-mcp-config`),
- * and injects the scoped `[mcp_servers.opendesign]` local relay block.
+ * notify hooks, profile-level dangerous overrides, and unrelated MCP servers (mirroring
+ * Claude Code's `--strict-mcp-config`), and injects the scoped
+ * `[mcp_servers.opendesign]` local relay block.
  */
 export function mergeCodexConfigToml(userConfigToml: string, relayUrl: string, relayNonce: string): string {
   const keptLines: string[] = [];
-  let inTable = false;
-  let skippingSection = false;
-  let skippingTopLevelMultilineArray = false;
+  let currentTable: string[] = [];
+  let currentTableStripped = false;
+  let keepMultilineEntry = false;
+  const valueState: TomlValueState = { bracketDepth: 0, braceDepth: 0, tripleQuote: null };
 
   for (const line of userConfigToml.split(/\r?\n/)) {
-    const tableRoot = parseTomlTableRoot(line);
-    if (tableRoot !== null) {
-      inTable = true;
-      skippingTopLevelMultilineArray = false;
-      skippingSection = STRIPPED_CODEX_TABLE_ROOTS.has(tableRoot);
-      if (!skippingSection) {
-        keptLines.push(line);
-      }
+    if (isMultilineTomlValue(valueState)) {
+      updateTomlValueState(line, valueState);
+      if (!currentTableStripped && keepMultilineEntry) keptLines.push(line);
       continue;
     }
-    if (skippingSection) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) {
+      if (!currentTableStripped) keptLines.push(line);
       continue;
     }
-    if (!inTable) {
-      if (skippingTopLevelMultilineArray) {
-        if (line.includes("]")) {
-          skippingTopLevelMultilineArray = false;
-        }
-        continue;
-      }
-      const trimmed = line.trim();
-      // Drop top-level approval_policy, notify hooks, and dotted mcp_servers.* keys; we emit fresh ones below.
-      if (/^(?:approval_policy|notify)\s*=/.test(trimmed) || /^mcp_servers(?:\.|\s*=)/.test(trimmed)) {
-        const afterEq = trimmed.slice(trimmed.indexOf("=") + 1);
-        if (afterEq.includes("[") && !afterEq.includes("]")) {
-          skippingTopLevelMultilineArray = true;
-        }
-        continue;
-      }
+    const header = parseTomlSectionHeader(trimmed);
+    if (header !== null) {
+      const segments = parseTomlKeySegments(header);
+      currentTable = segments ?? [];
+      currentTableStripped = segments === null ? false : isStrippedTomlTable(segments);
+      keepMultilineEntry = false;
+      if (!currentTableStripped) keptLines.push(line);
+      continue;
     }
-    keptLines.push(line);
+    const kv = splitTomlKeyValue(trimmed);
+    if (!kv) {
+      if (!currentTableStripped) keptLines.push(line);
+      continue;
+    }
+    updateTomlValueState(kv.rhs, valueState);
+    const keyPath = parseTomlKeySegments(kv.keyRaw);
+    const stripped = currentTableStripped || keyPath === null || isStrippedTomlKey(currentTable, keyPath);
+    keepMultilineEntry = !stripped;
+    if (!stripped) keptLines.push(line);
   }
 
   const trimmedBase = keptLines.join("\n").trim();

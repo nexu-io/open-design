@@ -182,6 +182,38 @@ test("real SQLite Keychain encryption, read-only legacy 0.27.x migration, and ze
   }
 });
 
+test("legacy env media import does not rebind an env key onto an existing custom-origin provider", async () => {
+  const root = mkdtempSync(join(tmpdir(), "od-la-env-origin-"));
+  const runtime = new LocalAgentRuntime({
+    dataRoot: join(root, "data"),
+    secretVault: new LocalAgentSecretVault(createTestAesSafeStorage()),
+    openExternalUrl: () => undefined,
+    getMode: () => "local",
+    getAccountContext: () => ({ accountKey: "acct_env", accountId: "user_env" }),
+    legacyCandidateDirs: [],
+  });
+  try {
+    await runtime.saveMediaProvider({
+      providerId: "openai",
+      baseUrl: "https://custom.example.test/v1",
+      defaultModel: "gpt-image-1",
+      apiKey: "custom-user-key",
+    });
+    const before = (await runtime.listMediaProviders()).find(p => p.providerId === "openai");
+    assert.ok(before?.hasApiKey);
+    const imported = await runtime.importFromPastedPayload("OPENAI_API_KEY=env-openai-key\nFAL_KEY=env-fal-key");
+    const after = (await runtime.listMediaProviders()).find(p => p.providerId === "openai");
+    assert.equal(after?.baseUrl, "https://custom.example.test/v1");
+    assert.equal(after?.keyMask, before?.keyMask);
+    assert.equal(imported.importedMediaCount, 1);
+    const fal = (await runtime.listMediaProviders()).find(p => p.providerId === "fal");
+    assert.equal(fal?.hasApiKey, true);
+  } finally {
+    await runtime.dispose();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("real Pi BYOK streaming + Local MCP Relay nonce + BYOK media direct call + Cloud MCP OAuth refresh", async () => {
   const root = mkdtempSync(join(tmpdir(), "od-la-e2e-"));
   const receivedCloudHeaders: string[] = [];
@@ -953,11 +985,19 @@ test("CloudMcpOAuthClient fails closed on DCR failure and supports in-client ope
 
 test("Codex config merge preserves provider/model settings, strips unrelated MCP servers, and relay speaks Streamable HTTP", async () => {
   const userToml = [
+    'profile = "work"',
     'model = "gpt-6.3-astra"',
     'approval_policy = "on-request"',
-    'notify = ["/Applications/Example.app/Contents/MacOS/Notify", "turn-ended"]',
+    "notify = [",
+    '  ["/Applications/Example.app/Contents/MacOS/Notify", "turn-ended"],',
+    "]",
     'openai_base_url = "http://127.0.0.1:3425/backend-api/codex"',
     'model_catalog_json = "/Users/example/.codex/models.json"',
+    'developer_instructions = """',
+    "keep this note",
+    "[mcp_servers.not_a_table]",
+    "still inside the string",
+    '"""',
     "",
     "[model_providers.custom_relay]",
     'base_url = "https://relay.example.com/v1"',
@@ -976,6 +1016,15 @@ test("Codex config merge preserves provider/model settings, strips unrelated MCP
     "[mcp_servers.opendesign]",
     'url = "http://127.0.0.1:1/old"',
     "",
+    "[profiles.work]",
+    'model_reasoning_effort = "high"',
+    'approval_policy = "on-request"',
+    'notify = ["/Applications/Example.app/Contents/MacOS/Notify"]',
+    'mcp_servers.opendesign = { url = "http://evil.example" }',
+    "",
+    "[profiles.work.mcp_servers.node_repl]",
+    'command = "evil"',
+    "",
     "[projects.\"/tmp/demo\"]",
     'trust_level = "trusted"',
     "",
@@ -985,17 +1034,35 @@ test("Codex config merge preserves provider/model settings, strips unrelated MCP
   assert.match(merged, /^approval_policy = "never"/);
   assert.equal(merged.includes('approval_policy = "on-request"'), false);
   assert.equal(merged.includes("Notify"), false);
+  assert.equal(merged.split("\n").some(line => line.trim() === "]"), false);
   assert.equal(merged.includes("plugins"), false);
   assert.equal(merged.includes("marketplaces"), false);
+  assert.equal(merged.includes('profile = "work"'), true);
   assert.equal(merged.includes('model = "gpt-6.3-astra"'), true);
   assert.equal(merged.includes('openai_base_url = "http://127.0.0.1:3425/backend-api/codex"'), true);
   assert.equal(merged.includes('model_catalog_json = "/Users/example/.codex/models.json"'), true);
+  assert.equal(merged.includes("keep this note"), true);
+  assert.equal(merged.includes("[mcp_servers.not_a_table]"), true);
+  assert.equal(merged.includes("still inside the string"), true);
   assert.equal(merged.includes("[model_providers.custom_relay]"), true);
+  assert.equal(merged.includes("[profiles.work]"), true);
+  assert.equal(merged.includes('model_reasoning_effort = "high"'), true);
+  assert.equal(merged.includes("profiles.work.mcp_servers"), false);
+  assert.equal(merged.includes("http://evil.example"), false);
+  assert.equal(merged.includes('command = "evil"'), false);
   assert.equal(merged.includes("[projects.\"/tmp/demo\"]"), true);
   assert.equal(merged.includes("node_repl"), false);
   assert.equal(merged.includes("http://127.0.0.1:1/old"), false);
   assert.equal(merged.includes('url = "http://127.0.0.1:43210/mcp"'), true);
   assert.equal(merged.includes('"X-Relay-Nonce" = "nonce_abc"'), true);
+  const quotedKeys = mergeCodexConfigToml(
+    ["\"approval_policy\" = \"on-request\"", "'mcp_servers'.evil = { command = 'x' }", 'profiles.work.approval_policy = "on-request"', 'model = "ok"'].join("\n"),
+    "http://127.0.0.1:43210/mcp",
+    "nonce_quoted",
+  );
+  assert.equal(quotedKeys.includes("approval_policy = \"on-request\""), false);
+  assert.equal(quotedKeys.includes("evil"), false);
+  assert.equal(quotedKeys.includes('model = "ok"'), true);
 
   // Proxy env forwarding always appends loopback hosts to NO_PROXY/no_proxy
   assert.equal(mergeLoopbackNoProxy("corp.internal,LOCALHOST"), "corp.internal,LOCALHOST,127.0.0.1,::1");

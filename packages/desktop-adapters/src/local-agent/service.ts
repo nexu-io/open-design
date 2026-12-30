@@ -34,6 +34,7 @@ import {
   parseLegacyImportPayload,
   readEnvMediaKey,
   scanLegacyConfigs,
+  type LegacyImportedMediaCredential,
   type LegacyScanFullResult,
 } from "../storage/legacy-config-reader.js";
 import {
@@ -626,6 +627,22 @@ export class LocalAgentRuntime {
     return this.scanLegacy().summary;
   }
 
+  private async importMediaCredential(media: LegacyImportedMediaCredential): Promise<boolean> {
+    const preset = getMediaPreset(media.providerId);
+    const existing = this.store.getMediaProvider(media.providerId);
+    // Environment keys are bound to the preset origin; never rebind them onto a saved custom endpoint.
+    if (media.source === "env" && existing?.baseUrl && !sameUrlOrigin(existing.baseUrl, preset.defaultBaseUrl)) {
+      return false;
+    }
+    await this.saveMediaProvider({
+      providerId: media.providerId,
+      baseUrl: media.baseUrl ?? preset.defaultBaseUrl,
+      defaultModel: media.model,
+      apiKey: media.apiKey,
+    });
+    return true;
+  }
+
   public async importFromLegacyScan(options?: {
     readonly includeMedia?: boolean | undefined;
     readonly includeText?: boolean | undefined;
@@ -636,13 +653,7 @@ export class LocalAgentRuntime {
 
     if (options?.includeMedia !== false) {
       for (const media of scan.mediaCredentials) {
-        await this.saveMediaProvider({
-          providerId: media.providerId,
-          baseUrl: media.baseUrl,
-          defaultModel: media.model,
-          apiKey: media.apiKey,
-        });
-        importedMediaCount += 1;
+        if (await this.importMediaCredential(media)) importedMediaCount += 1;
       }
     }
     if (options?.includeText !== false) {
@@ -684,13 +695,7 @@ export class LocalAgentRuntime {
       importedTextCount += 1;
     }
     for (const media of parsed.mediaCredentials) {
-      await this.saveMediaProvider({
-        providerId: media.providerId,
-        baseUrl: media.baseUrl,
-        defaultModel: media.model,
-        apiKey: media.apiKey,
-      });
-      importedMediaCount += 1;
+      if (await this.importMediaCredential(media)) importedMediaCount += 1;
     }
     if (importedTextCount + importedMediaCount > 0) {
       this.store.saveSettings({ legacyMigrationDismissed: true });
