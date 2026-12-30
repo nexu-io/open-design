@@ -52,7 +52,7 @@ const FEATURED_STARTERS: (Starter & { art: string; description: string })[] = [
   { key: 'prototype', id: 'design', designModule: 'prototype', art: prototypeArt, title: 'Interactive Prototype', description: 'Create clickable prototypes' },
 ];
 
-export function CreationHome({ active, composer, examples, templates, onModeIntent, onHomePrompt, onEnterMode, onOpenModelHub, onOpenGame, onProductImage, onMotionRemix }: {
+export function CreationHome({ active, composer, examples, templates, onModeIntent, onHomePrompt, onEnterMode, onOpenModelHub, onOpenGame, onMotionRemix }: {
   active: boolean;
   composer: ReactNode;
   examples: ReactNode;
@@ -61,7 +61,6 @@ export function CreationHome({ active, composer, examples, templates, onModeInte
   onHomePrompt: (prompt: string) => void;
   onOpenGame?: (id?: string) => void;
   onMotionRemix?: MotionRemix;
-  onProductImage?: (file: File) => void;
   onOpenModelHub?: (id: string) => void;
   onEnterMode: (mode: SuperAgentCreationModeId, designModule?: SuperAgentDesignModuleId, patch?: Partial<ModeComposerOptions>) => void;
 }) {
@@ -166,7 +165,7 @@ export function CreationHome({ active, composer, examples, templates, onModeInte
       </div>
       <Suspense fallback={null}>
         <HomeShowcase active={active} onOpenModelHub={onOpenModelHub} onOpenGame={onOpenGame}
-          onMotionRemix={onMotionRemix} onProductImage={onProductImage} onPrototype={onHomePrompt} />
+          onMotionRemix={onMotionRemix} onPrototype={onHomePrompt} />
       </Suspense>
       {templates}
     </div>

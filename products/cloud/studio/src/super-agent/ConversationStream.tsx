@@ -3662,7 +3662,6 @@ export function ConversationStream({
                 updatePickedResources([...retained, item]);
                 handleApplyTemplate({ remix: true });
               }}
-              onProductImage={file => void runUploads({ files: [file] })}
               active={active}
               templates={homeTemplates}
               onModeIntent={() => { void warmModule(() => import('./ModeResourceShowcase')); }}

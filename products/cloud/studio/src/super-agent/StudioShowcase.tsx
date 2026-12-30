@@ -151,14 +151,12 @@ function DramaShowcase({ active }: { active: boolean }) {
   );
 }
 
-export function StudioShowcase({ active, onOpenGame, onProductImage, onMotionRemix, onPrototype }: {
+export function StudioShowcase({ active, onOpenGame, onMotionRemix, onPrototype }: {
   active: boolean;
   onOpenGame?: (id?: string) => void;
   onMotionRemix?: MotionRemix;
-  onProductImage?: (file: File) => void;
   onPrototype: () => void;
 }) {
-  const productImage = useRef<HTMLInputElement>(null);
   return (
     <div className="om-studio-showcase">
       <DramaShowcase active={active} />
@@ -166,14 +164,7 @@ export function StudioShowcase({ active, onOpenGame, onProductImage, onMotionRem
         <div className="showcase-copy">
           <strong>一张图，出全套营销</strong>
           <span>一周的活5分钟完成</span>
-          <input ref={productImage} type="file" accept="image/*" hidden onChange={event => {
-            const file = event.currentTarget.files?.[0];
-            if (file) onProductImage?.(file);
-            event.currentTarget.value = '';
-          }} />
-          <Button variant="plain" type="button" className="showcase-upload" onClick={() => productImage.current?.click()}>
-            上传商品图
-          </Button>
+          <a className="showcase-upload" href={assetPath('/studios/ads')}>上传商品图</a>
         </div>
         <CampaignKit active={active} />
       </div>

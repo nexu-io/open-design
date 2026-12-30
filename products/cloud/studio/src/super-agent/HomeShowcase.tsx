@@ -6,12 +6,11 @@ import { modelHubCards } from '../motion/modelHubCards';
 const featuredModels = modelHubCards.filter(hub => ['seedance-2-6', 'nano-banana-3', 'happywan'].includes(hub.id));
 const prototypePrompt = '帮我设计一个可点击的应用原型。先确认目标用户和核心任务，再设计首页、详情页和操作完成页，并把页面之间的交互串起来。';
 
-export default function HomeShowcase({ active, onOpenModelHub, onOpenGame, onPrototype, onProductImage, onMotionRemix }: {
+export default function HomeShowcase({ active, onOpenModelHub, onOpenGame, onPrototype, onMotionRemix }: {
   active: boolean;
   onOpenModelHub?: (id: string) => void;
   onOpenGame?: (id?: string) => void;
   onMotionRemix?: MotionRemix;
-  onProductImage?: (file: File) => void;
   onPrototype: (prompt: string) => void;
 }) {
   const { locale } = useI18n();
@@ -27,7 +26,7 @@ export default function HomeShowcase({ active, onOpenModelHub, onOpenGame, onPro
         </HorizontalRail>
       </div>
       <StudioShowcase active={active} onOpenGame={onOpenGame}
-        onMotionRemix={onMotionRemix} onProductImage={onProductImage} onPrototype={() => onPrototype(prototypePrompt)} />
+        onMotionRemix={onMotionRemix} onPrototype={() => onPrototype(prototypePrompt)} />
     </>
   );
 }
