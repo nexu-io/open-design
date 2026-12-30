@@ -8,6 +8,7 @@ Run this before the canonical filesystem or `text_artifact` handoff. P0 = must p
 - [ ] **No invented numbers.** The sprint counts are tallies of returned issues per status category, and they add up to the sprint's issue total. No story points, velocity, percentages, or burndown unless Jira returned them — and the page has no slot for them.
 - [ ] **Missing data is removed or labelled, never guessed.** No active sprint → no sprint block. No goal → no goal line. Empty field → `None` / `Unassigned` in the muted style, or the field pair is dropped. No changelog → no History block.
 - [ ] **Lozenge colour follows the status category.** To Do → grey, In Progress → blue, Done → green. The lozenge text is the workflow's own status name.
+- [ ] **Data came through Open Design's Jira connector.** Every Jira read went through `tools connectors`. No other Jira integration available to the agent (an MCP server, a CLI, a browser session) was used, even if it was already signed in.
 - [ ] **Read-only.** Nothing was created, transitioned, commented on, or assigned in Jira while building the digest.
 - [ ] **Bounded reads.** Each search was limited to the 24-hour window or to the current user's open work, and to 20 results or fewer. No project-wide or unbounded listing.
 - [ ] **No names borrowed from the example.** The current user appears as `you` / `You` unless the request or connector data explicitly names them. Priya, Tomás, and Lena do not appear unless they are real people in the returned data.

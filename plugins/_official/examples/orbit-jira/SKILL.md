@@ -74,6 +74,16 @@ tokens into the output.
 
 ## What to pull from Jira
 
+Read Jira **only through Open Design's Jira connector**. List its
+tools with `"$OD_NODE_BIN" "$OD_BIN" tools connectors list --use-case
+personal_daily_digest --format compact` (drop `--use-case` if it is
+rejected) and call them with `tools connectors execute`. Do not read
+Jira through any other integration you happen to have — an MCP server,
+a CLI, a browser session — because it may be signed in to a different
+site or account than the one the user connected here. If the connector
+list has no Jira tools, stop and say that Jira is not connected instead
+of falling back to another source.
+
 Use only read tools, and bound every search — never page through a
 whole project. Three bounded searches cover the digest; write them as
 JQL and ask for at most 20 results each:
