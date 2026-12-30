@@ -21,15 +21,20 @@
   gap: 12px;
 }
 .om-creation-skills > header > * { min-width: 0; }
-.om-creation-skills .om-category-strip-track button, .om-creation-skill-info button {
+.om-creation-skills .om-chip-rail > .om-creation-skills-scenes > button, .om-creation-skill-info button {
   border-radius: 999px;
   flex: none;
   padding-inline: 16px;
   background: var(--motion-panel);
   color: var(--motion-text);
 }
-.om-creation-skills .om-category-strip-track button { height: 34px; }
-.om-creation-skills .om-category-strip-track button[aria-pressed=true], .om-creation-skill-info button:hover {
+.om-creation-skills .om-chip-rail > .om-creation-skills-scenes > button {
+  height: 34px;
+  border: 0;
+  font-size: 13px;
+  font-weight: 500;
+}
+.om-creation-skills .om-chip-rail > .om-creation-skills-scenes > button[aria-pressed=true], .om-creation-skill-info button:hover {
   background: var(--motion-strong);
   color: var(--motion-bg);
 }
