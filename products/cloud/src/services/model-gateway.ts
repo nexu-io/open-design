@@ -12,6 +12,8 @@ import type { AppConfig } from '../infra/config.ts';
 import { MockModelGateway, type MockModelGatewayOptions } from './mock-model-adapter.ts';
 import { OpenDesignModelGateway, type OpenDesignGatewayOptions } from './opendesign-adapter.ts';
 
+export type MediaSdkProduct = 'game' | 'design';
+
 export interface GatewayCallContext {
   /** Server-side job snapshot. Never derived from model parameters. */
   readonly mediaSdkEnabled?: boolean;
@@ -158,7 +160,7 @@ export interface TranscriptSegment {
 export interface PlatformModelGateway {
   readonly providerId: 'opendesign';
   readonly mode: 'opendesign' | 'mock';
-  resolveMediaSdk?(ctx: GatewayCallContext): Promise<boolean>;
+  resolveMediaSdk?(ctx: GatewayCallContext, product?: MediaSdkProduct): Promise<boolean>;
   listMediaModels(ctx: GatewayCallContext, options?: { refresh?: boolean }): Promise<Model[]>;
   estimateMedia?(ctx: GatewayCallContext, spec: Record<string, unknown>): Promise<Record<string, unknown>>;
   listLinkModels?(ctx: GatewayCallContext): Promise<LinkModelEntry[]>;

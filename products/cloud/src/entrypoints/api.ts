@@ -12,7 +12,8 @@ import {
   resumeWorkspaceMediaJob,
   retrySaveWorkspaceMediaJob,
 } from './media-job-lifecycle.ts';
-import { canUseGameMediaSdk, resolveGameMediaWorkbench } from './media-workbench.ts';
+import type { MediaWorkbenchRoute } from '../../shared/media-workbench.ts';
+import { mediaSdkProduct, mediaWorkbenchRoute } from './media-workbench.ts';
 import { mediaGenerationIdentity, splitCloudModelIdentity } from './media-job-request.ts';
 import { serializeJob, serializeListedJob } from './media-job-response.ts';
 import { sanitizeTelemetryIdentifier } from '../services/media-job-telemetry.ts';
@@ -1157,7 +1158,7 @@ async function readGsapFile(runtimeRoot: string, fileName = 'gsap.min.js'): Prom
 // Media Generation Job Port (PG `jobs` + BullMQ `media-generate` + Cancel Bus)
 // ---------------------------------------------------------------------------
 
-type CloudMediaSubmissionContext = MediaJobSubmissionContext & { readonly mediaWorkbench?: 'game' };
+type CloudMediaSubmissionContext = MediaJobSubmissionContext & { readonly mediaWorkbench?: MediaWorkbenchRoute };
 
 function createCloudMediaJobsPort(deps: {
   unifiedCloud: boolean;
@@ -1469,8 +1470,9 @@ function createCloudMediaJobsPort(deps: {
     // Only projectless requests from older standalone Game clients lack an explicit workbench.
     const workbench = context?.mediaWorkbench ??
       (!deps.unifiedCloud && deps.gameProduct && !rawProjectId ? 'game' : undefined);
-    const mediaSdkEnabled = canUseGameMediaSdk(resolvedProjectAttribution, workbench)
-      && await deps.gateway.resolveMediaSdk?.(gatewayCallContextFromAuth(auth)) === true;
+    const product = mediaSdkProduct(deps.unifiedCloud, resolvedProjectAttribution, workbench);
+    const mediaSdkEnabled = product !== undefined
+      && await deps.gateway.resolveMediaSdk?.(gatewayCallContextFromAuth(auth), product) === true;
     parameters = runMediaGenerationPreflight({
       sdkMode: mediaSdkEnabled ? (quoting ? 'quote' : 'submit') : undefined,
       modelForValidation, matchedCatalogModel, catalogModels, parameters, prompt, resolvedRefs,
@@ -2884,7 +2886,7 @@ export function createPhase1CallHandler(deps: Phase1CallHandlerDeps) {
       }
     }
 
-    const mediaWorkbench = resolveGameMediaWorkbench(auth, body);
+    const mediaWorkbench = mediaWorkbenchRoute(auth, body);
     const result = await deps.dispatch(toolName, body.arguments ?? {}, {
       ...(mediaWorkbench ? { mediaWorkbench } : {}),
       auth,

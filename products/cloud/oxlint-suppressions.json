@@ -6518,9 +6518,6 @@
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
-    },
-    "unicorn/no-useless-fallback-in-spread": {
-      "count": 2
     }
   },
   "studio/src/motion/AssetConversation.tsx": {

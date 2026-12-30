@@ -70,6 +70,7 @@ import { AssetGenerationPlaceholder } from './AssetGenerationPlaceholder';
 import { MediaGenerationHistory } from './MediaGenerationHistory';
 import { useAssetJobRecovery } from './useAssetJobRecovery';
 import { assetRequest, uploadLibraryAsset } from './assetClient';
+import { requestStudioGeneration } from './studioAssetGeneration';
 import { captureVideoLastFrame } from './videoLastFrame';
 import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
 import { peekCachedAssetHistory, saveCachedAssetHistory } from './assetCache';
@@ -623,12 +624,12 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       return typeof mod.loadGateway === 'function' ? (await mod.loadGateway()).models : undefined;
     });
     assertRetryEpoch(accountEpoch, getPrivateCacheEpoch);
-    const { job: next } = await assetRequest<{ job: GenerationJob }>(request);
+    const { job: next } = await requestStudioGeneration(studio, request);
     assertRetryEpoch(accountEpoch, getPrivateCacheEpoch);
     registerGeneratedJob(next);
   };
   const retryFailedSoundJob = async (job: GenerationJob) => {
-    const { job: next } = await assetRequest<{ job: GenerationJob }>({
+    const { job: next } = await requestStudioGeneration(studio, {
       action: 'generate',
       requestId: crypto.randomUUID(),
       modality: 'audio',

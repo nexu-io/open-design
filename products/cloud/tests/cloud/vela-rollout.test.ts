@@ -47,14 +47,45 @@ it('uses only authenticated AMR workspace decisions and pins submission across a
   assert.deepEqual(calls, ['decision', 'decision', 'prepare', 'SDK', 'legacy']);
 });
 
+it('reads only the selected product flag and defaults existing callers to Game', async () => {
+  for (const [decision, game, design] of [
+    [{ enabled: true }, true, false],
+    [{ designEnabled: true }, false, true],
+    [{ enabled: true, designEnabled: false }, true, false],
+    [{ enabled: false, designEnabled: true }, false, true],
+    [{ enabled: true, designEnabled: true }, true, true],
+    [{ enabled: 'true', designEnabled: 1 }, false, false],
+    [{ enabled: 1, designEnabled: 'true' }, false, false],
+  ] as const) {
+    const gateway = new OpenDesignModelGateway({ ...options, fetcher: async () => Response.json(decision) });
+    assert.equal(await gateway.resolveMediaSdk(ctx), game);
+    assert.equal(await gateway.resolveMediaSdk(ctx, 'game'), game);
+    assert.equal(await gateway.resolveMediaSdk(ctx, 'design'), design);
+  }
+});
+
+it('does not read rollout for unknown products or incomplete authenticated identities', async () => {
+  let reads = 0;
+  const gateway = new OpenDesignModelGateway({
+    ...options, fetcher: async () => { reads++; return Response.json({ enabled: true, designEnabled: true }); },
+  });
+  // @ts-expect-error A runtime caller outside the contract must not inherit Game admission.
+  assert.equal(await gateway.resolveMediaSdk(ctx, 'other'), false);
+  assert.equal(await gateway.resolveMediaSdk({ ...ctx, externalWorkspaceId: ' ' }, 'design'), false);
+  assert.equal(await gateway.resolveMediaSdk({ ...ctx, amrWorkspaceMemberId: null }, 'design'), false);
+  assert.equal(await gateway.resolveMediaSdk({ ...ctx, amrWorkspaceRole: null }, 'game'), false);
+  assert.equal(reads, 0);
+});
+
 it('keeps missing identity, unavailable decisions and malformed responses on the original path', async () => {
   for (const value of [Response.json({ enabled: 'true' }), Response.json({}), new Response(null, { status: 404 }), new Response(null, { status: 503 })]) {
     let reads = 0;
-    const gateway = new OpenDesignModelGateway({ ...options, fetcher: async () => { reads++; return value; } });
+    const gateway = new OpenDesignModelGateway({ ...options, fetcher: async () => { reads++; return value.clone(); } });
     assert.equal(await gateway.resolveMediaSdk({ workspaceId: 'local' }), false);
     assert.equal(reads, 0);
     assert.equal(await gateway.resolveMediaSdk(ctx), false);
-    assert.equal(reads, 1);
+    assert.equal(await gateway.resolveMediaSdk(ctx, 'design'), false);
+    assert.equal(reads, 2);
   }
 });
 
