@@ -3633,25 +3633,7 @@ export function ConversationStream({
                     setMentionMenuSource('plus');
                     handleSelectMentionItem(item);
                   },
-                  onMore: () => changeSkillsOpen(true),
-                }}>
-                  <div className="om-sa-prompt-starters" role="group" aria-label={t('Quick start prompts')} data-composer-source>
-                    {visibleStarters.map((starter, index) => (
-                      <PromptStarterCard
-                        key={starter.id}
-                        coverUrl={starter.coverUrl}
-                        title={starter.hint}
-                        preview={starter.preview}
-                        onClick={() => {
-                          dismissStarterHand();
-                          applyStarterPrompt(starter, index + 1);
-                        }}
-                      >
-                        <span className="om-sa-prompt-starter-title">{starter.label}</span>
-                      </PromptStarterCard>
-                    ))}
-                  </div>
-                </HomePromptOptions>
+                }} />
               )}
               onOpenModelHub={onOpenModelHub}
               onEnterMode={(mode, designModule, options) => {

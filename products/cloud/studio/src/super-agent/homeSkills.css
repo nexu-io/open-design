@@ -1,17 +1,7 @@
 .om-sa-home > .om-home-options {
-  position: relative;
   width: min(100%, var(--sa-composer-max-width));
   margin-top: var(--motion-space-24);
 }
-.om-home-options { box-sizing: border-box; padding-inline: 28px; }
-.om-home-task-toggle {
-  position: absolute; right: 0; top: 50%; transform: translateY(-50%);
-  width: 28px; height: 28px; display: grid; place-items: center;
-  background: transparent; color: var(--motion-text); cursor: pointer;
-  border: none; border-radius: 50%;
-}
-.om-home-task-toggle:hover { background: var(--motion-hover); }
-.om-home-options > .om-sa-prompt-starters { margin-top: 0; }
 .om-home-skills {
   display: flex;
   justify-content: safe center;

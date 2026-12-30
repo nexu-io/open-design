@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { seedHomeDraft } from './homeDraft.test-utils';
 import { typeInComposer, isTemplateCatalogRequest, checkSceneFilters, checkTemplateReplacement } from './motionComposer.test-utils';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -597,12 +598,7 @@ it('keeps unedited starter prompt, parked studio drafts, and guest draft across 
 
   const changeChat = vi.fn();
   await renderNewConversation(null, changeChat);
-  // Click an unedited Create starter card ("Product launch film").
-  await act(async () => container!.querySelector<HTMLButtonElement>('.om-home-task-toggle')!.click());
-  const launchStarter = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-    .find(btn => btn.textContent?.includes('Product launch film'))!;
-  expect(launchStarter).toBeDefined();
-  await act(async () => launchStarter.click());
+  await seedHomeDraft('Product launch film');
   const starterText = getComposerEditor(container).textContent ?? '';
   expect(starterText.length).toBeGreaterThan(20);
 
@@ -664,11 +660,7 @@ it('parks vertical studio drafts when opening a feature mode and never resurrect
 
   // 2. Picking a Create starter, switching to Coding, typing an unrelated prompt, then Clear mode must not resurrect the starter.
   await renderWithMode(null);
-  await act(async () => container!.querySelector<HTMLButtonElement>('.om-home-task-toggle')!.click());
-  const launchStarter = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-    .find(btn => btn.textContent?.includes('Product launch film'))!;
-  expect(launchStarter).toBeDefined();
-  await act(async () => launchStarter.click());
+  await seedHomeDraft('Product launch film');
   expect(container.querySelector('.om-sa-template-chip')?.textContent).toContain('Product launch film');
   await renderWithMode('coding');
   await typeInComposer(getComposerEditor(container), 'Explain React hooks');
@@ -704,11 +696,7 @@ it('clears an active Create starter template when the user explicitly attaches a
     return fallback(input, init);
   });
   await renderNewConversation(null, vi.fn());
-  await act(async () => container!.querySelector<HTMLButtonElement>('.om-home-task-toggle')!.click());
-  const brandStarter = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-    .find(btn => btn.textContent?.includes('Interactive brand site'))!;
-  expect(brandStarter).toBeDefined();
-  await act(async () => brandStarter.click());
+  await seedHomeDraft('Interactive brand site');
   expect(container.querySelector('.om-sa-template-chip')?.textContent).toContain('Interactive brand site');
 
   // Open + menu -> Templates -> select custom-saas-kit.
@@ -954,10 +942,7 @@ it.each([
     return fallback(input, init);
   };
   await renderNewConversation(null, vi.fn());
-  await act(async () => container!.querySelector<HTMLButtonElement>('.om-home-task-toggle')!.click());
-  const card = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-    .find(item => item.textContent?.includes(label))!;
-  await act(async () => card.click());
+  await seedHomeDraft(label);
   await flush();
   await typeInComposer(getComposerEditor(), brief, { clear: true });
   expect(turns).toHaveLength(0);
@@ -997,8 +982,7 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   expect(homeComposer?.querySelector('.om-sa-example-hint kbd')?.textContent).toBe('Tab');
   const examples = homeComposer.nextElementSibling!;
   expect(examples.querySelectorAll('.om-home-skills [aria-pressed]')).toHaveLength(6);
-  await act(async () => examples.querySelector<HTMLButtonElement>('.om-home-task-toggle')!.click());
-  expect(examples.querySelector('.om-sa-prompt-starters')).toBeTruthy();
+  expect(examples.querySelector('.om-home-task-toggle, .om-sa-prompt-starters')).toBeNull();
   expect(examples.nextElementSibling?.classList.contains('om-sa-starter-grid')).toBe(true);
   expect(container.querySelector('.om-sa-home')?.textContent).not.toContain('Explore more');
   expect(container.querySelector('.om-sa-stream > .om-sa-stream-head')).toBeTruthy();
@@ -1046,9 +1030,7 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
 
   // An inline mention stays in the user's paragraph while examples change below it.
   const pick = async (label: string) => {
-    const button = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-      .find(item => item.textContent?.includes(label))!;
-    await act(async () => button.click());
+    await seedHomeDraft(label);
     await flush();
   };
   const editor = getComposerEditor();
@@ -1099,7 +1081,10 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   expect(editor.querySelector('.om-sa-inline-mention')?.textContent).toContain('Neon Arcade');
 });
 
-it('switches home skill recommendations without duplicating the mention and opens the scene picker', async () => {
+it('switches home skill recommendations without duplicating the mention and opens the skills page', async () => {
+  const chrome = await import('../motion/WorkspaceChromeContext');
+  const openSkills = vi.fn();
+  vi.spyOn(chrome, 'useOptionalWorkspaceChrome').mockReturnValue({ openSkills } as unknown as import('../motion/WorkspaceChromeContext').WorkspaceChrome);
   setupDesignStudioMocks();
   await renderNewConversation(null, vi.fn());
   const buttons = container.querySelectorAll<HTMLButtonElement>('.om-home-skills button');
@@ -1113,10 +1098,8 @@ it('switches home skill recommendations without duplicating the mention and open
   await flush();
   expect(getComposerEditor(container).querySelector('.om-sa-inline-mention')).toBeNull();
   await act(async () => buttons[6].click());
-  await vi.waitFor(() => expect(document.querySelectorAll('.om-skill-scenes button')).toHaveLength(6));
-  expect(document.querySelector('[data-skill-scenes] [role="searchbox"]')).toBeNull();
-  await act(async () => document.querySelector<HTMLButtonElement>('.om-skill-scenes button')!.click());
-  await vi.waitFor(() => expect(document.querySelector('[data-skill-scenes]')?.textContent).toContain('Editorial Layout Skill'));
+  expect(openSkills).toHaveBeenCalledWith(null, buttons[6]);
+  expect(document.querySelector('[data-skill-scenes]')).toBeNull();
 });
 
 it('opens the home Skill picker and inserts a selected skill into the Agent draft', async () => {
@@ -1125,6 +1108,10 @@ it('opens the home Skill picker and inserts a selected skill into the Agent draf
   const trigger = container.querySelector<HTMLButtonElement>('.om-sa-composer-tools .om-sa-skill-btn')!;
   expect(trigger.textContent).toBe('Skill');
   await act(async () => trigger.click());
+  await vi.waitFor(() => expect(document.querySelectorAll('.om-skill-scenes button')).toHaveLength(6));
+  expect(document.querySelector('[data-skill-scenes] [role="searchbox"]')).toBeNull();
+  await act(async () => document.querySelector<HTMLButtonElement>('.om-skill-scenes button')!.click());
+  await vi.waitFor(() => expect(document.querySelector('[data-skill-scenes]')?.textContent).toContain('Editorial Layout Skill'));
   const picker = '[data-composer-submenu][data-source="skills"]';
   await vi.waitFor(() => expect(document.querySelector(picker)?.textContent).toContain('Editorial Layout Skill'));
   const option = [...document.querySelectorAll<HTMLElement>(`${picker} [role="option"]`)]
