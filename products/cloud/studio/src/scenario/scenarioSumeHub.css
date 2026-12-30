@@ -1075,7 +1075,10 @@
 .om-kit-thumb-prog i {
   display: block;
   height: 100%;
-  width: 0%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0);
+  will-change: transform;
   background: color-mix(in srgb, var(--motion-strong) 72%, transparent);
   border-radius: 999px;
 }

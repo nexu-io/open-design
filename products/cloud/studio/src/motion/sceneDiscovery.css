@@ -25,7 +25,8 @@
 }
 .om-explore-sections { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--motion-space-40); }
 .om-explore-sections[data-explore-home="true"] { row-gap: var(--motion-space-56); }
-.om-explore-sections[data-explore-home="true"] > :not(.om-explore-features) { content-visibility: auto; contain-intrinsic-block-size: auto 480px; }
+.om-explore-sections[data-explore-home="true"] > :not(.om-explore-features),
+.om-home-templates > :is(section, .om-explore-shelf, .om-fable-marquee-banner) { content-visibility: auto; contain-intrinsic-block-size: auto 480px; }
 .om-explore-sections > :is(section, .om-explore-features) { contain: layout style; }
 .om-feed-template-placeholder { width: 100%; aspect-ratio: 16/9; }
 .om-explore-features { display: grid; gap: var(--motion-space-16); }

@@ -288,6 +288,7 @@ export function HomeLanding({ showCampaignHero, modelsFirst = false, exploreConf
   const campaignIndex = hubs.findIndex(hub => isSeedance26(hub.id));
   const modelRail = useSeedanceImpression('rail', active && campaignIndex >= 0, campaignIndex + 1);
   const [allowPreviewPlayback, setAllowPreviewPlayback] = useState(false);
+  const [hoveredHubId, setHoveredHubId] = useState<string | null>(null);
   useEffect(() => {
     if (typeof IntersectionObserver !== 'function' || typeof window.matchMedia !== 'function') return;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -355,23 +356,29 @@ export function HomeLanding({ showCampaignHero, modelsFirst = false, exploreConf
         <section ref={modelRail} className="om-home-row-studios-section" aria-label={modelsSectionLabel}>
           <HorizontalRail label={modelsSectionLabel} className="om-home-row-studios-rail" viewportClassName="om-home-row om-home-row-studios">
             {hubs.map((hub, index) => (
-              <ModelHubCard
+              <div
                 key={hub.id}
-                hub={hub}
-                active={active && allowPreviewPlayback}
-                onOpen={() => {
-                  trackV2ElementClicked({
-                    page: 'explore',
-                    area: 'home_model_rail',
-                    element: 'open',
-                    position: index + 1,
-                    option_value: sanitizeSnakeEnum(hub.id),
-                    nav_target: isSeedance26(hub.id) ? 'studio' : 'explore',
-                  });
-                  track({ ...slugField('hub_id', hub.id), nav_target: 'model-hub', ...(isSeedance26(hub.id) ? { position: index + 1 } : {}) });
-                  onOpenModelHub(hub.id);
-                }}
-              />
+                style={{ display: 'contents' }}
+                onMouseEnter={() => setHoveredHubId(hub.id)}
+                onMouseLeave={() => setHoveredHubId(prev => (prev === hub.id ? null : prev))}
+              >
+                <ModelHubCard
+                  hub={hub}
+                  active={active && allowPreviewPlayback && (index < 2 || hoveredHubId === hub.id)}
+                  onOpen={() => {
+                    trackV2ElementClicked({
+                      page: 'explore',
+                      area: 'home_model_rail',
+                      element: 'open',
+                      position: index + 1,
+                      option_value: sanitizeSnakeEnum(hub.id),
+                      nav_target: isSeedance26(hub.id) ? 'studio' : 'explore',
+                    });
+                    track({ ...slugField('hub_id', hub.id), nav_target: 'model-hub', ...(isSeedance26(hub.id) ? { position: index + 1 } : {}) });
+                    onOpenModelHub(hub.id);
+                  }}
+                />
+              </div>
             ))}
           </HorizontalRail>
         </section>

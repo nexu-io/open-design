@@ -44,7 +44,7 @@ export function TvStudioPage({
   const knownCloudGuest = useIsKnownCloudGuest();
   const { account } = useAccountSummary();
   const isSignedOutGuest = knownCloudGuest || account?.state === 'signed-out';
-  const { data: runtimesDir } = useAgentRuntimes();
+  const { data: runtimesDir } = useAgentRuntimes({ enabled: !isSignedOutGuest });
   const hostAgentModels = useMemo<TvHostAgentModelsSync | null>(() => {
     const runtimes = runtimesDir?.runtimes;
     if (!runtimes?.length) return null;

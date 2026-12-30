@@ -78,6 +78,37 @@ function TemplateMediaCardFrame({
   );
 }
 
+const MAX_CONCURRENT_ADS_CARD_VIDEOS = 2;
+const adsCardVideoSlots = new Set<string>();
+const adsCardVideoListeners = new Set<() => void>();
+let notifyingAdsCardVideoSlots = false;
+
+function notifyAdsCardVideoSlots() {
+  if (notifyingAdsCardVideoSlots) return;
+  notifyingAdsCardVideoSlots = true;
+  try {
+    for (const listener of [...adsCardVideoListeners]) listener();
+  } finally {
+    notifyingAdsCardVideoSlots = false;
+  }
+}
+
+function claimAdsCardVideoSlot(id: string, priority: boolean): boolean {
+  if (adsCardVideoSlots.has(id)) return true;
+  if (adsCardVideoSlots.size >= MAX_CONCURRENT_ADS_CARD_VIDEOS) {
+    if (!priority) return false;
+    const oldest = adsCardVideoSlots.values().next().value;
+    if (oldest) adsCardVideoSlots.delete(oldest);
+  }
+  adsCardVideoSlots.add(id);
+  notifyAdsCardVideoSlots();
+  return true;
+}
+
+function releaseAdsCardVideoSlot(id: string): void {
+  if (adsCardVideoSlots.delete(id)) notifyAdsCardVideoSlots();
+}
+
 export function CollectionCuratedCard({
   item,
   format,
@@ -96,6 +127,15 @@ export function CollectionCuratedCard({
   const cardRef = useRef<HTMLElement | null>(null);
   const [hovered, setHovered] = useState(false);
   const [inView, setInView] = useState(false);
+  const [docVisible, setDocVisible] = useState(() => (typeof document === 'undefined' ? true : !document.hidden));
+  const [slotGranted, setSlotGranted] = useState(false);
+
+  useEffect(() => {
+    if (!isVideoTemplate || typeof document === 'undefined') return;
+    const onVisibility = () => setDocVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [isVideoTemplate]);
 
   useEffect(() => {
     if (!isVideoTemplate || !active) {
@@ -116,7 +156,26 @@ export function CollectionCuratedCard({
     return () => observer.disconnect();
   }, [isVideoTemplate, active]);
 
-  const shouldPlayVideo = Boolean(isVideoTemplate && active && (hovered || inView));
+  const wantsVideo = Boolean(isVideoTemplate && active && docVisible && (hovered || inView));
+  useEffect(() => {
+    if (!isVideoTemplate) return;
+    const syncSlot = () => {
+      if (!wantsVideo) {
+        releaseAdsCardVideoSlot(item.id);
+        setSlotGranted(false);
+        return;
+      }
+      setSlotGranted(claimAdsCardVideoSlot(item.id, hovered));
+    };
+    adsCardVideoListeners.add(syncSlot);
+    syncSlot();
+    return () => {
+      adsCardVideoListeners.delete(syncSlot);
+      releaseAdsCardVideoSlot(item.id);
+    };
+  }, [isVideoTemplate, item.id, wantsVideo, hovered]);
+
+  const shouldPlayVideo = wantsVideo && slotGranted;
   const useDirectTitle = isVideoTemplate || MARKETPLACE_TEMPLATE_IDS.has(item.id);
   const title = useDirectTitle ? t(item.titleEn) : formatKitStyleTitle(item, t);
   const translatedBadge = t(item.badgeEn);

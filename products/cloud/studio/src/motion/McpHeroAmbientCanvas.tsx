@@ -18,7 +18,15 @@ type GuidePulse = {
   length: number;
 };
 
-type MatrixColors = { glyph: string; pulse: string; glow: string };
+type MatrixColors = {
+  glyph: string;
+  pulse: string;
+  glow: string;
+  pulseStop0: string;
+  pulseStopH: string;
+  pulseStopV: string;
+  glowStop: string;
+};
 
 function createGrid(cols: number, rows: number): GridCell[] {
   const cells: GridCell[] = [];
@@ -51,15 +59,27 @@ const centeredCoordinate = (index: number) => index * GRID_STEP + GRID_STEP * 0.
 const alignedCoordinate = (index: number) => Math.round(centeredCoordinate(index)) + 0.5;
 const colorAt = (color: string, opacity: number) => `color-mix(in srgb, ${color} ${opacity * 100}%, transparent)`;
 
+function buildMatrixColors(glyph: string, pulse: string, glow: string): MatrixColors {
+  return {
+    glyph,
+    pulse,
+    glow,
+    pulseStop0: colorAt(pulse, 0),
+    pulseStopH: colorAt(pulse, 0.22),
+    pulseStopV: colorAt(pulse, 0.20),
+    glowStop: colorAt(glow, 0.04),
+  };
+}
+
 function drawPulse(ctx: CanvasRenderingContext2D, pulse: GuidePulse, colors: MatrixColors) {
   const lane = alignedCoordinate(pulse.lane);
   const tail = centeredCoordinate(pulse.position - pulse.direction * pulse.length);
   const head = centeredCoordinate(pulse.position);
   const [startX, startY, endX, endY] = pulse.horizontal ? [tail, lane, head, lane] : [lane, tail, lane, head];
   const gradient = ctx.createLinearGradient(startX, startY, endX, endY);
-  gradient.addColorStop(0, colorAt(colors.pulse, 0));
-  gradient.addColorStop(0.72, colorAt(colors.pulse, pulse.horizontal ? 0.22 : 0.20));
-  gradient.addColorStop(1, colorAt(colors.glow, 0.04));
+  gradient.addColorStop(0, colors.pulseStop0);
+  gradient.addColorStop(0.72, pulse.horizontal ? colors.pulseStopH : colors.pulseStopV);
+  gradient.addColorStop(1, colors.glowStop);
   ctx.globalAlpha = 1;
   ctx.strokeStyle = gradient;
   ctx.beginPath();
@@ -140,15 +160,17 @@ export function McpHeroAmbientCanvas({ clientId }: { clientId: string }) {
     let cells: GridCell[] = [], pulses: GuidePulse[] = [];
     let rafId: number | null = null;
     let frameTime = 0;
+    let lastDrawTime = 0;
     let inView = true;
+    const TARGET_FRAME_MS = 40; // ~24fps ambient cadence preserves motion feel while cutting idle CPU >50%
 
     const resolveColors = () => {
       const style = getComputedStyle(host);
-      return {
-        glyph: style.getPropertyValue('--motion-mcp-matrix-glyph').trim(),
-        pulse: style.getPropertyValue('--motion-mcp-matrix-pulse').trim(),
-        glow: style.getPropertyValue('--motion-mcp-matrix-glow').trim(),
-      };
+      return buildMatrixColors(
+        style.getPropertyValue('--motion-mcp-matrix-glyph').trim(),
+        style.getPropertyValue('--motion-mcp-matrix-pulse').trim(),
+        style.getPropertyValue('--motion-mcp-matrix-glow').trim(),
+      );
     };
     let colors = resolveColors();
 
@@ -160,14 +182,18 @@ export function McpHeroAmbientCanvas({ clientId }: { clientId: string }) {
     };
 
     const tick = (now: number) => {
-      frameTime = now;
-      for (let i = 0; i < pulses.length; i++) {
-        const pulse = pulses[i];
-        pulse.position += pulse.direction * pulse.speed;
-        const limit = (pulse.horizontal ? cols : rows) + 6;
-        if (pulse.position < -6 || pulse.position > limit) pulses[i] = createPulse(cols, rows);
+      if (lastDrawTime === 0 || now - lastDrawTime >= TARGET_FRAME_MS) {
+        const dtScale = lastDrawTime === 0 ? 1 : Math.min((now - lastDrawTime) / 16.667, 4);
+        lastDrawTime = now;
+        frameTime = now;
+        for (let i = 0; i < pulses.length; i++) {
+          const pulse = pulses[i];
+          pulse.position += pulse.direction * pulse.speed * dtScale;
+          const limit = (pulse.horizontal ? cols : rows) + 6;
+          if (pulse.position < -6 || pulse.position > limit) pulses[i] = createPulse(cols, rows);
+        }
+        draw();
       }
-      draw();
       rafId = requestAnimationFrame(tick);
     };
 
@@ -196,7 +222,9 @@ export function McpHeroAmbientCanvas({ clientId }: { clientId: string }) {
       if (motion.matches || !inView || document.hidden) {
         if (rafId !== null) cancelAnimationFrame(rafId);
         rafId = null;
+        lastDrawTime = 0;
       } else if (rafId === null) {
+        lastDrawTime = 0;
         rafId = requestAnimationFrame(tick);
       }
     };

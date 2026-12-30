@@ -130,11 +130,11 @@ export const openAgentRuntimesSettings = () => {
   }
 };
 
-export function useAgentRuntimes() {
+export function useAgentRuntimes({ enabled = true }: { enabled?: boolean } = {}) {
   const cloudGuest = useIsKnownCloudGuest();
   const [data, setData] = useState<AgentRuntimeDirectory | null>(null);
   const [error, setError] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(enabled);
   const [revision, setRevision] = useState(0);
   const hasDataRef = useRef(false);
   const dataRef = useRef<AgentRuntimeDirectory | null>(null);
@@ -172,6 +172,11 @@ export function useAgentRuntimes() {
   }, []);
 
   useEffect(() => {
+    if (!enabled) {
+      setError(false);
+      setLoading(false);
+      return;
+    }
     let active = true;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     setError(false);
@@ -214,7 +219,7 @@ export function useAgentRuntimes() {
       pendingPromiseRef.current = null;
       if (retryTimer !== undefined) clearTimeout(retryTimer);
     };
-  }, [cloudGuest, revision]);
+  }, [cloudGuest, enabled, revision]);
 
   useEffect(() => {
     ensureModuleRuntimesInvalidation();
