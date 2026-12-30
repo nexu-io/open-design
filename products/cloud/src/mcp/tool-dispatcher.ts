@@ -44,22 +44,12 @@ import {
   type PilotDesignCreation,
   type PilotGameCreation,
 } from './pilot-game-kernel.ts';
-import {
-  handlePilotAssetRead,
-  handlePilotAssetWrite,
-  handlePilotProjectReadExtra,
-  handlePilotPresent,
-  handlePilotPublishCloudWeb,
-} from './pilot-kernel-extras.ts';
+import { handlePilotAssetRead, handlePilotAssetWrite, handlePilotProjectReadExtra, handlePilotPresent, handlePilotPublishCloudWeb } from './pilot-kernel-extras.ts';
+import { dispatchPilotWebResearch, FIRECRAWL_WEB_RESEARCH_TOOL_NAME, FirecrawlWorkspaceRateLimiter, firecrawlWebResearchTool } from './firecrawl-web-research.ts';
+import type { Fetcher } from '../../gateway/network.ts';
 import type { AccountPlanSource } from '../services/account-plan.ts';
 import { isHtmlCommunityPublishCall, dispatchHtmlCommunityPublish, type HtmlAgentPorts } from './html-community-tools.ts';
-import {
-  dispatchCloudCatalog,
-  handleDesignCatalog,
-  normalizeCloudCatalogArgs,
-  normalizeMotionKernelArgs,
-  preparePilotMotionOperation,
-} from './pilot-motion-kernel.ts';
+import { dispatchCloudCatalog, handleDesignCatalog, normalizeCloudCatalogArgs, normalizeMotionKernelArgs, preparePilotMotionOperation } from './pilot-motion-kernel.ts';
 import { dispatchPilotTvTool, normalizeTvKernelArgs, type PilotTvPort } from './pilot-tv-kernel.ts';
 import { argumentHint, isArgumentObject, normalizeToolArguments, recoverableTools } from './tool-arguments.ts';
 import { gameToolAnnotations } from '../../shared/game-tools.ts';
@@ -76,31 +66,10 @@ import type { CloudTrackingBridgeActor } from '../../shared/cloud-tracking-bridg
 import { identifyHost, type HostContext } from '../../tracking/host.ts';
 import type { MediaGenerationEntrySurface } from '../../tracking/tool-fields.ts';
 import type { MediaJobSubmissionContext } from '../routes/models.ts';
-import {
-  elapsedSecondsSince,
-  normalizeProductLabel,
-  recordMcpToolCall,
-  recordMcpToolOutcome,
-  resolveMcpCallerSource,
-} from '../observability/metrics.ts';
-import {
-  extractRejectedField,
-  sanitizeLogErrorMessage,
-  type Logger,
-} from '../infra/logger.ts';
-import {
-  canonicalV2TurnId,
-  normalizeToolName,
-  normalizeClientApp,
-  sanitizeV2EntityId,
-} from '../../tracking/v2/contract.ts';
-import type {
-  V2Caller,
-  V2FailureCategory,
-  V2Studio,
-  V2ToolFailureCode,
-  V2WorkType,
-} from '../../tracking/v2/enums.ts';
+import { elapsedSecondsSince, normalizeProductLabel, recordMcpToolCall, recordMcpToolOutcome, resolveMcpCallerSource } from '../observability/metrics.ts';
+import { extractRejectedField, sanitizeLogErrorMessage, type Logger } from '../infra/logger.ts';
+import { canonicalV2TurnId, normalizeToolName, normalizeClientApp, sanitizeV2EntityId } from '../../tracking/v2/contract.ts';
+import type { V2Caller, V2FailureCategory, V2Studio, V2ToolFailureCode, V2WorkType } from '../../tracking/v2/enums.ts';
 import { mapGameChannelExportFormat } from '../routes/games/publication.ts';
 import {
   hasMinRole,
@@ -340,6 +309,8 @@ export class McpToolDispatcher {
   private readonly toolTimeoutMs?: number;
   private readonly billingHandler: McpBillingHandler;
   private readonly phase1ByName: Map<string, ReturnType<typeof cloudPhase1Tools>[number]>;
+  private readonly firecrawlRateLimiter: FirecrawlWorkspaceRateLimiter;
+  private readonly firecrawlFetcher?: Fetcher;
 
   constructor(
     config: AppConfig,
@@ -349,6 +320,7 @@ export class McpToolDispatcher {
       readonly logger?: Logger;
       readonly toolTimeoutMs?: number;
       readonly authCache?: McpBillingCache;
+      readonly firecrawlFetcher?: Fetcher;
     },
   ) {
     this.config = config;
@@ -356,12 +328,9 @@ export class McpToolDispatcher {
     this.cloudTracking = options?.cloudTracking;
     this.logger = options?.logger;
     this.toolTimeoutMs = options?.toolTimeoutMs;
-    this.billingHandler = new McpBillingHandler({
-      config,
-      gateway: ports.gateway,
-      cloudTracking: options?.cloudTracking,
-      authCache: options?.authCache,
-    });
+    this.firecrawlFetcher = options?.firecrawlFetcher;
+    this.firecrawlRateLimiter = new FirecrawlWorkspaceRateLimiter({ maxPer5m: config.FIRECRAWL_MAX_CALLS_PER_5M, maxPerHour: config.FIRECRAWL_MAX_CALLS_PER_HOUR });
+    this.billingHandler = new McpBillingHandler({ config, gateway: ports.gateway, cloudTracking: options?.cloudTracking, authCache: options?.authCache });
     this.phase1ByName = new Map(cloudPhase1Tools(config.APP_PUBLIC_ORIGIN, Boolean(ports.wechatPublish), Boolean(ports.customizeGame), this.supportsHtmlAgent).map(tool => [tool.name, tool]));
   }
 
@@ -369,6 +338,7 @@ export class McpToolDispatcher {
   get supportsHtmlCommunity() { return this.config.HTML_COMMUNITY_ENABLED === true && Boolean(this.ports.htmlCommunity); }
   get supportsHtmlAgent() { return this.supportsHtmlCommunity && Boolean(this.ports.htmlAgent); }
   get supportsWechatPublish() { return Boolean(this.ports.wechatPublish); }
+  get supportsWebResearch() { return Boolean(this.config.FIRECRAWL_API_KEY?.trim()); }
 
   async dispatch(
     rawToolName: string,
@@ -384,7 +354,8 @@ export class McpToolDispatcher {
     let argsObj = pilotTurn ? inferPilotToolStudio(name, rawArgsObj) : rawArgsObj;
     let accepted = false;
     const externalTool = ctx.externalGame?.definition;
-    const definition = pilotTurn ? (this.supportsHtmlCommunity ? pilotTurnToolsByName : standardPilotToolsByName).get(name)
+    const definition = pilotTurn
+      ? (name === FIRECRAWL_WEB_RESEARCH_TOOL_NAME && this.supportsWebResearch ? firecrawlWebResearchTool : (this.supportsHtmlCommunity ? pilotTurnToolsByName : standardPilotToolsByName).get(name))
       : externalTool?.name === name ? externalTool : name === externalSocialCatalogTool.name ? externalSocialCatalogTool : this.phase1ByName.get(name);
     // Studio's manual phase-one bridge checks project locks against the original arguments.
     const agentCall = pilotTurn || ctx.auth.entry === 'mcp' || ctx.externalGame;
@@ -421,7 +392,7 @@ export class McpToolDispatcher {
       const normalizedFailureCode =
         errInfo?.code === 'invalid_arguments' ? 'invalid_input' : errInfo?.code;
       if (!ctx.skipMcpToolTracking) {
-        recordMcpToolCall({ tool: name, outcome: metricOutcome, durationSeconds: elapsedSecondsSince(startNs), knownTool: pilotTurnToolsByName.has(name) });
+        recordMcpToolCall({ tool: name, outcome: metricOutcome, durationSeconds: elapsedSecondsSince(startNs), knownTool: pilotTurnToolsByName.has(name) || name === FIRECRAWL_WEB_RESEARCH_TOOL_NAME });
         recordMcpToolOutcome({ product, callerSource, outcome: metricOutcome, failureCode: metricOutcome === 'ok' ? 'none' : normalizedFailureCode });
         if (outcome === 'failure' && normalizedFailureCode === 'invalid_input') {
           const rejectedField = extractRejectedField(extra?.error);
@@ -499,7 +470,9 @@ export class McpToolDispatcher {
       const canonicalToolName =
         name === 'opendesign_present' && argsObj.target === 'share'
           ? 'web_publish'
-          : normalizeToolName(name || legacyToolName(name));
+          : name === FIRECRAWL_WEB_RESEARCH_TOOL_NAME
+            ? (argsObj.action === 'search' ? 'web_search' : 'web_fetch')
+            : normalizeToolName(name || legacyToolName(name));
 
       this.cloudTracking.trackToolCallFinished(
         {
@@ -553,7 +526,10 @@ export class McpToolDispatcher {
       const job = result?.job as { id?: string; jobId?: string; modality?: string } | undefined;
       const guidance = await this.billingHandler.buildAndTrackGuidance(ctx, 'insufficient_balance', {
         modality: job?.modality ?? requestedModality ?? 'all', studioId: 'assets', jobId: job?.id ?? job?.jobId,
-      }).catch(() => null);
+      }).catch(() => {
+        // fail-open: billing summary lookup is best-effort; fall back to base balance stop card.
+        return null;
+      });
       if (!guidance) return stopped;
       const structuredContent = { ...stopped.structuredContent, billing: guidance, ...billingAction(guidance) };
       return {
@@ -593,6 +569,12 @@ export class McpToolDispatcher {
           });
         }
 
+        if (name === FIRECRAWL_WEB_RESEARCH_TOOL_NAME) {
+          accepted = true;
+          const res = await dispatchPilotWebResearch(ctx.auth, argsObj, this.config, this.firecrawlRateLimiter, this.firecrawlFetcher);
+          emitToolFinished('success');
+          return res;
+        }
         if (name === 'opendesign_catalog') {
           const catalogInput = normalizeCloudCatalogArgs(argsObj) as Record<string, unknown>;
           validateInput(definition.inputSchema, catalogInput);

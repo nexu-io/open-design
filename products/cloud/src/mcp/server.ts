@@ -174,10 +174,11 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
   // touch (OPEND-6489). Pilot owns the 4 built-in media/job tools (`opendesign_discover`, `opendesign_capability_run`,
   // `opendesign_job_read`, `opendesign_job_write`), which are strictly excluded here to avoid `mcp__app__*` collisions.
   const pilotTurn = options.auth.authMethod === 'pilot_turn' ? options.auth.pilotTurn : undefined;
+  const webResearch = options.dispatcher.supportsWebResearch;
   const tools = options.hostedOpenGame
     ? discoverExternalTools(options.auth, htmlAgent)
     : pilotTurn
-      ? pilotTurnTools(registry.tools, options.dispatcher.supportsHtmlCommunity)
+      ? pilotTurnTools(registry.tools, options.dispatcher.supportsHtmlCommunity, webResearch)
       : [
           ...registry.tools,
           ...(hasScope(options.auth, 'assets:read') ? externalBillingTools : []),
@@ -189,6 +190,9 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
         'Motion tools read Skills and templates and create, edit, preview and export Motion video projects in this workspace.',
         'Game and Design tools act only on projects mounted in this conversation, read-only for referenced projects, and read the Shelf revisions named by the X-Shelf-Revisions header.',
         'Workspace asset and presentation tools inspect/index library assets and return Studio preview handoffs; multimodal generation and async job tools are provided natively by the session runtime.',
+        ...(webResearch
+          ? ['Use opendesign_web_research(action="scrape"|"search") to inspect public webpages or search public web facts when a user shares a URL or needs live web context.']
+          : []),
       ]
     : options.hostedOpenGame ? [envLine, ...tools.map(tool => tool.description)] : [
         registry.instructions,

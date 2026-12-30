@@ -1,4 +1,5 @@
 import type { KernelToolDefinition } from '../../shared/opendesign-kernel-tools.ts';
+import { firecrawlWebResearchTool } from './firecrawl-web-research.ts';
 import { PILOT_RESERVED_MEDIA_TOOL_NAMES, htmlAgentPilotTools, pilotTurnKernelTools, standardPilotTools } from './pilot-game-kernel.ts';
 
 export { PILOT_RESERVED_MEDIA_TOOL_NAMES };
@@ -15,8 +16,15 @@ export const PILOT_TURN_TOOL_NAMES: ReadonlySet<string> = new Set(
 /**
  * Returns the pure `opendesign_*` Kernel v2 tool definitions for a cloud Pilot turn.
  * Accepts an optional registry argument for call-site compatibility with `createPerRequestMcpServer`.
+ * When `webResearch` is true (opt-in via `FIRECRAWL_API_KEY`), appends `opendesign_web_research`.
  */
-export function pilotTurnTools(registryTools?: readonly { readonly name: string }[], community = false): KernelToolDefinition[] {
-  if (!community) return [...standardPilotTools];
-  return [...(registryTools?.some(tool => tool.name === 'opendesign_publish') ? htmlAgentPilotTools : pilotTurnKernelTools)];
+export function pilotTurnTools(
+  registryTools?: readonly { readonly name: string }[],
+  community = false,
+  webResearch = false,
+): KernelToolDefinition[] {
+  const base = !community
+    ? [...standardPilotTools]
+    : [...(registryTools?.some(tool => tool.name === 'opendesign_publish') ? htmlAgentPilotTools : pilotTurnKernelTools)];
+  return webResearch ? [...base, firecrawlWebResearchTool] : base;
 }

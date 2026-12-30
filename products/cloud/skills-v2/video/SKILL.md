@@ -23,9 +23,10 @@ Author, adapt, edit, and export editable multi-scene motion videos and motion-gr
 
 ## 2. Core production & export workflow (80% path)
 
-1. **Ground cross-artifact inputs:** When creating a promo trailer for an existing Game or Website, read its summary (highlights, verified screenshots, palette, brand voice) first—inspect read-only mounted files if needed—and never mutate the source project.
-2. **Respect spend boundaries:** When the user asks for pure code / procedural motion or forbids paid media generation, execute **zero** paid image/video/audio generation calls.
-3. **Verify before export & delivery:**
+1. **Use project references first:** Consult available project sources and the relevant Tier-3 references before authoring. Avoid web lookups for routine animation framework documentation or schemas; use web research when the brief genuinely requires external evidence or inspection of supplied links.
+2. **Ground cross-artifact inputs:** When creating a promo trailer for an existing Game or Website, read its summary (highlights, verified screenshots, palette, brand voice) first—inspect read-only mounted files if needed—and never mutate the source project.
+3. **Respect spend boundaries:** When the user asks for pure code / procedural motion or forbids paid media generation, execute **zero** paid image/video/audio generation calls.
+4. **Verify before export & delivery:**
    - Inspect project structure, asset references, font availability, audio sync, safe zones, and frame layout before requesting export.
    - Request MP4 export, wait for completion via read-only status polling, and present the playable preview and download result. Never claim playback smoothness, audio quality, or visual polish without real observed evidence.
    - **Cloud archive & cross-project reuse:** Completed cloud Motion exports are automatically saved to workspace Assets (`source="render"`) in the background with automatic retries (inspect `job.archive` on the export job if needed; do not invoke manual save/retry actions from the agent). To reuse a previously rendered video in another Motion project, list rendered assets (`source="render"`) via the workspace asset read tool and import the chosen asset into the target project via the workspace asset import action (`projectId`, optional `versionId`).

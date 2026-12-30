@@ -823,12 +823,12 @@ export function loadCloudBridge(config: Pick<AppConfig,
   | 'APP_DATA_DIR' | 'APP_PUBLIC_ORIGIN' | 'AMR_API_INTERNAL_URL' | 'OPENDESIGN_API_URL' | 'OPENGAME_INTERNAL_API_TOKEN'
   | 'SESSION_SECRET' | 'DEV_PAT' | 'AUTH_MODE' | 'PILOT_TURN_TIMEOUT_MINUTES'
 > & Partial<Pick<AppConfig,
-  | 'PAT_AUTH_ENABLED' | 'PILOT_GRANT_ENCRYPTION_KEY' | 'ALLOW_INSECURE_DEV_AUTH' | 'NODE_ENV' | 'PREVIEW_PUBLIC_ORIGIN'
+  | 'PAT_AUTH_ENABLED' | 'PILOT_GRANT_ENCRYPTION_KEY' | 'ALLOW_INSECURE_DEV_AUTH' | 'NODE_ENV' | 'PREVIEW_PUBLIC_ORIGIN' | 'FIRECRAWL_API_KEY'
   | 'OPENDESIGN_INTERNAL_BASE_URL' | 'OPENDESIGN_SUPERAGENT_SERVICE_TOKEN' | 'OPENDESIGN_DISABLE_LEGACY_MOTION_DESIGN_WRITES'
 >>, authStore?: AuthStore, authCache?: Pick<AuthKeyValueCache, 'get'> & Partial<Pick<AuthKeyValueCache, 'set'>>, db?: Database, clusterDeps?: { redis: SuperAgentClusterRedisHash; eventBus: SuperAgentClusterEventBus; rateLimiter?: RateLimitConsumer }): Promise<CloudBridge> {
   cloudBridge ??= (async () => {
-    const moduleUrl = new URL('../../gateway/cloud-bridge.ts', import.meta.url).href;
-    const bridgeModule = (await import(moduleUrl)) as CloudBridgeModule;
+    const [bridgeModule, webRuleModule] = await Promise.all([import(new URL('../../gateway/cloud-bridge.ts', import.meta.url).href) as Promise<CloudBridgeModule>, import('../../gateway/cloud/pilot/web-research-rule.ts')]);
+    webRuleModule.setPilotWebResearchEnabled(Boolean(config.FIRECRAWL_API_KEY?.trim()));
     const pilotTurnTokens = authStore && createPilotTurnTokenIssuer(authStore, config);
     const amrPilotAuth = activeCloudBridgeAmrPilotAuth ?? amrPilotAuthFromConfig(config);
     const cluster = clusterDeps

@@ -25,6 +25,7 @@ const READ_ONLY_CANONICAL_TOOLS = new Set<string>([
   'opendesign_project_read',
   'opendesign_file_read',
   'opendesign_asset_read',
+  'opendesign_web_research',
   'opendesign_health',
   'motion_health',
   'motion_list_templates',
