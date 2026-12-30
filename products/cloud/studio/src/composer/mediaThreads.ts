@@ -114,6 +114,9 @@ function createStore(storageKey: string, cloudMode: boolean) {
   let legacyMigrationAttempted = false;
   const deletedIds = new Set<string>();
   const pendingCloudSyncIds = new Set<string>();
+  const unsyncedAppends = new Map<string, Array<{ id?: string; turn: MediaTurn; updatedAt?: number }>>();
+  const syncChains = new Map<string, Promise<void>>();
+  const confirmedTurnCounts = new Map<string, number>();
   const attemptedDeepLinkIds = new Set<string>();
   const unavailable = new Set<string>();
   let request: Promise<void> | undefined;
@@ -170,19 +173,29 @@ function createStore(storageKey: string, cloudMode: boolean) {
       if (deletedIds.has(item.id)) continue;
       byId.set(item.id, item as MediaThread);
     }
-    // Keep any optimistic local thread/turn whose POST is still in-flight.
+    // Keep optimistic/pending local threads and newer confirmed turns if a delayed GET snapshot lags behind.
     for (const local of threads) {
-      if (pendingCloudSyncIds.has(local.id) && !deletedIds.has(local.id)) {
-        const remote = byId.get(local.id);
-        if (!remote || local.turns.length > remote.turns.length) {
+      if (deletedIds.has(local.id)) continue;
+      const remote = byId.get(local.id);
+      const hasPending = pendingCloudSyncIds.has(local.id) || (unsyncedAppends.get(local.id)?.length ?? 0) > 0;
+      const confirmedTurns = confirmedTurnCounts.get(local.id) ?? 0;
+      if (hasPending) {
+        if (!remote || local.turns.length >= remote.turns.length) {
           byId.set(local.id, local);
         }
+      } else if (remote && local.turns.length > remote.turns.length && local.turns.length <= confirmedTurns) {
+        byId.set(local.id, local);
       }
     }
     save(sortMediaThreads([...byId.values()]));
   }
   function reconcileSingleThread(serverThread: MediaThreadRecord) {
     if (deletedIds.has(serverThread.id)) return;
+    confirmedTurnCounts.set(serverThread.id, Math.max(confirmedTurnCounts.get(serverThread.id) ?? 0, serverThread.turns.length));
+    const current = threads.find(item => item.id === serverThread.id);
+    if (current && current.turns.length > serverThread.turns.length && (unsyncedAppends.get(serverThread.id)?.length ?? 0) > 0) {
+      return;
+    }
     const next = sortMediaThreads([
       serverThread as MediaThread,
       ...threads.filter(item => item.id !== serverThread.id),
@@ -190,8 +203,53 @@ function createStore(storageKey: string, cloudMode: boolean) {
     save(next);
     publish();
   }
+  function flushUnsyncedThread(threadId: string): Promise<void> {
+    if (!cloudMode || !storageKey) return Promise.resolve();
+    const prev = syncChains.get(threadId) ?? Promise.resolve();
+    const run = prev.then(async () => {
+      pendingCloudSyncIds.add(threadId);
+      try {
+        while (!deletedIds.has(threadId)) {
+          const queue = unsyncedAppends.get(threadId);
+          if (!queue?.length) break;
+          const item = queue[0];
+          try {
+            const res = await gatewayRequest<{ thread: MediaThreadRecord }>('media-threads', 'POST', {
+              ...(item.id ? { id: item.id } : {}),
+              turn: item.turn,
+              updatedAt: item.updatedAt,
+            });
+            queue.shift();
+            if (!queue.length) unsyncedAppends.delete(threadId);
+            const normalized = normalizeMediaThreadRecord(res?.thread);
+            if (normalized) reconcileSingleThread(normalized);
+          } catch (err) {
+            if ((err as CloudApiError | undefined)?.status === 404 && item.id) {
+              unsyncedAppends.delete(threadId);
+              save(threads.filter(existing => existing.id !== item.id));
+              merge([]);
+            } else {
+              // Keep queued item for retry on next refresh while surfacing a non-destructive retry banner.
+              error = true;
+              publish();
+            }
+            break;
+          }
+        }
+      } finally {
+        if (!unsyncedAppends.get(threadId)?.length) {
+          pendingCloudSyncIds.delete(threadId);
+        }
+      }
+    });
+    syncChains.set(threadId, run);
+    return run;
+  }
   async function syncCloudThreads() {
     if (!cloudMode || !storageKey) return;
+    if (unsyncedAppends.size > 0) {
+      await Promise.allSettled([...unsyncedAppends.keys()].map(threadId => flushUnsyncedThread(threadId)));
+    }
     if (!legacyMigrationAttempted) {
       legacyMigrationAttempted = true;
       const legacy = readLegacyLocalThreads(storageKey);
@@ -211,7 +269,6 @@ function createStore(storageKey: string, cloudMode: boolean) {
       : [];
     const hashId = parseMediaHashId(location.hash);
     if (hashId && !deletedIds.has(hashId) && !serverThreads.some(item => item.id === hashId)) {
-      attemptedDeepLinkIds.add(hashId);
       try {
         const single = await gatewayRequest<{ thread: MediaThreadRecord }>(
           `media-threads/${encodeURIComponent(hashId)}`,
@@ -220,9 +277,15 @@ function createStore(storageKey: string, cloudMode: boolean) {
           { suppressAuthRecovery: true },
         );
         const normalized = normalizeMediaThreadRecord(single?.thread);
-        if (normalized) serverThreads.push(normalized);
-      } catch {
-        // fail-open: deep-linked thread does not exist or is inaccessible for this account/workspace
+        if (normalized) {
+          serverThreads.push(normalized);
+          attemptedDeepLinkIds.add(hashId);
+        }
+      } catch (err) {
+        if (isPermanentMissingJobError(err)) {
+          attemptedDeepLinkIds.add(hashId);
+        }
+        // fail-open: transient deep-link errors remain retryable on the next poll
       }
     }
     cloudThreadsLoaded = true;
@@ -260,18 +323,26 @@ function createStore(storageKey: string, cloudMode: boolean) {
     if (!thread) return;
     deletedIds.add(id);
     pendingCloudSyncIds.delete(id);
+    unsyncedAppends.delete(id);
     save(threads.filter(item => item !== thread));
     for (const turn of thread.turns) for (const jobId of turn.ids) unavailable.delete(jobId);
     if (location.hash === mediaHash(id)) history.replaceState(history.state, '', location.pathname + location.search);
     merge([]);
     if (cloudMode && storageKey) {
       void gatewayRequest(`media-threads/${encodeURIComponent(id)}`, 'DELETE')
-        .catch(() => {
-          // fail-open: optimistic delete already cleared UI; next refresh reconciles if server retained it
+        .catch(err => {
+          if (isPermanentMissingJobError(err)) return;
+          // Restore the thread and surface an error if server deletion failed.
+          deletedIds.delete(id);
+          if (!threads.some(item => item.id === id)) {
+            save(sortMediaThreads([thread, ...threads]));
+          }
+          error = true;
+          publish();
         });
     }
   }
-  function append(id: string | undefined, batch: GenerationJob[], tool: MediaTool) {
+  function append(id: string | undefined, batch: GenerationJob[], tool: MediaTool, options?: { navigate?: boolean }) {
     read();
     const previous = threads.find(thread => thread.id === id);
     // An in-flight follow-up must not recreate a thread that was just removed.
@@ -287,26 +358,12 @@ function createStore(storageKey: string, cloudMode: boolean) {
     deletedIds.delete(nextId);
     save(sortMediaThreads([next, ...threads.filter(thread => thread.id !== next.id)]));
     merge(batch);
-    if (!previous) navigateMedia(next.id);
+    if (!previous && options?.navigate !== false) navigateMedia(next.id);
     if (cloudMode && storageKey) {
-      pendingCloudSyncIds.add(nextId);
-      void gatewayRequest<{ thread: MediaThreadRecord }>('media-threads', 'POST', {
-        ...(id ? { id } : {}),
-        turn,
-        updatedAt: batch[0].updatedAt,
-      })
-        .then(res => {
-          pendingCloudSyncIds.delete(nextId);
-          const normalized = normalizeMediaThreadRecord(res?.thread);
-          if (normalized) reconcileSingleThread(normalized);
-        })
-        .catch(err => {
-          pendingCloudSyncIds.delete(nextId);
-          if ((err as CloudApiError | undefined)?.status === 404 && id) {
-            save(threads.filter(item => item.id !== id));
-            merge([]);
-          }
-        });
+      const queue = unsyncedAppends.get(nextId) ?? [];
+      queue.push({ ...(id ? { id } : {}), turn, updatedAt: batch[0].updatedAt });
+      unsyncedAppends.set(nextId, queue);
+      void flushUnsyncedThread(nextId);
     }
   }
   function missing(id: string) {
@@ -357,6 +414,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
     missing,
     unavailable,
     hasAttemptedDeepLink: (id: string) => attemptedDeepLinkIds.has(id) || deletedIds.has(id),
+    hasPendingCloudSync: () => unsyncedAppends.size > 0,
     loaded: () => loaded,
     threadsLoaded: () => cloudThreadsLoaded,
   };
@@ -381,7 +439,7 @@ export function useMediaThreads(enabled = true) {
   const hashId = parseMediaHashId(state.hash);
   const needsInitialCloudLoad = Boolean(cloudMode && storageKey && !store.threadsLoaded());
   const needsDeepLinkLoad = Boolean(cloudMode && storageKey && hashId && !active && !store.hasAttemptedDeepLink(hashId));
-  const waiting = needsInitialCloudLoad || needsDeepLinkLoad || state.threads.some(thread => thread.turns.some(turn => turn.ids.some(id =>
+  const waiting = needsInitialCloudLoad || needsDeepLinkLoad || store.hasPendingCloudSync() || state.threads.some(thread => thread.turns.some(turn => turn.ids.some(id =>
     pending(state.jobs.get(id)) || ((active === thread || !store.loaded()) && store.missing(id)))));
   useVisibilityPolling(store.refresh, { enabled: enabled && waiting, immediate: true, intervalMs: 2500, resetKey: storeKey });
   return useMemo(() => ({ ...state, ...store, active }), [state, store, active]);

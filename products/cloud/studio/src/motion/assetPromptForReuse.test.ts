@@ -2,7 +2,14 @@ import { expect, it } from 'vitest';
 import { buildCapabilityPrompt } from '../../../shared/capability-registry';
 import { imageFeaturePrompt } from '../../../shared/image-features';
 import { videoFeaturePrompt } from '../../../shared/video-features';
-import { assetPromptForReuse } from './assetPromptForReuse';
+import { assetPromptForReuse, extractPresetOptionsFromPrompt } from './assetPromptForReuse';
+
+it('extracts preset choices from expanded capability prompts when capabilityOptions is absent', () => {
+  const multiShot = buildCapabilityPrompt('multi-shot', 'A courier crosses a bridge.', { shots: '4', style: 'match' });
+  expect(extractPresetOptionsFromPrompt(multiShot, 'video')).toEqual({ shots: '4', style: 'match' });
+  const relight = buildCapabilityPrompt('relight', 'Keep logo sharp.', { direction: 'back', temperature: 'cool', mood: 'neon' });
+  expect(extractPresetOptionsFromPrompt(relight, 'image')).toEqual({ direction: 'back', temperature: 'cool', mood: 'neon' });
+});
 
 it('extracts the Chinese supplement from legacy cutout prompts, including already stacked prompts', () => {
   const note = '保留发丝和玻璃边缘。\n保留原本的阴影。';

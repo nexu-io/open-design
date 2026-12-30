@@ -160,6 +160,10 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
       input.parameters && typeof input.parameters === 'object' && !Array.isArray(input.parameters)
         ? (input.parameters as Record<string, unknown>)
         : {},
+    ...(typeof input.capabilityId === 'string' && input.capabilityId ? { capabilityId: input.capabilityId } : {}),
+    ...(input.capabilityOptions && typeof input.capabilityOptions === 'object' && !Array.isArray(input.capabilityOptions)
+      ? { capabilityOptions: input.capabilityOptions as Record<string, unknown> }
+      : {}),
     requestHash: row.requestHash ?? '',
     idempotencyKey: row.idempotencyKey ?? row.requestId ?? undefined,
     saveToLibrary: true,

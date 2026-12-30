@@ -1318,6 +1318,7 @@ function createCloudMediaJobsPort(deps: {
 
     const rawRefs = Array.isArray(input.references) ? input.references : [];
     const capabilityId = typeof input.capabilityId === 'string' ? input.capabilityId.trim() : '';
+    let capabilityOptions: Record<string, unknown> | undefined;
     if (capabilityId) {
       // Same static rules as the local gateway; model choice stays with the cloud catalog.
       const capability = findCapability(capabilityId);
@@ -1342,6 +1343,9 @@ function createCloudMediaJobsPort(deps: {
           applied: false,
           details: { reason: /^([A-Z_]+):/.exec(message)?.[1] ?? 'CAPABILITY_INPUT_INVALID' },
         });
+      }
+      if (Object.keys(options).length > 0) {
+        capabilityOptions = options;
       }
       if (capability.executor.kind === 'dedicated-model' || capability.executor.kind === 'prompt-preset') {
         parameters = buildCapabilityParameters(capability, options, parameters);
@@ -1500,6 +1504,7 @@ function createCloudMediaJobsPort(deps: {
       modelId,
       modelProvider: modelProvider || 'opendesign_gateway',
       ...(capabilityId ? { capabilityId } : {}),
+      ...(capabilityOptions ? { capabilityOptions } : {}),
       billingRoute: 'platform',
       attemptNo: 1,
       caller,

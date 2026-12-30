@@ -46,6 +46,34 @@ const prefixesByModality = {
   audio: [],
 };
 
+const optionEntriesByModality: Record<Modality, readonly { prefix: string; options: Record<string, string> }[]> = {
+  image: [
+    ...controlCombinations(relightCapabilityControls).map(options => ({ prefix: capabilityPromptPrefix('relight', options), options })),
+    ...controlCombinations(relightControls).map(options => ({ prefix: imageFeaturePromptPrefix('relight', options), options })),
+  ]
+    .filter(entry => Boolean(entry.prefix))
+    .sort((a, b) => b.prefix.length - a.prefix.length),
+  video: [
+    ...controlCombinations(cameraControlCapabilityControls).map(options => ({ prefix: capabilityPromptPrefix('camera-control', options), options })),
+    ...controlCombinations(multiShotCapabilityControls).map(options => ({ prefix: capabilityPromptPrefix('multi-shot', options), options })),
+    ...controlCombinations(nativeAudioCapabilityControls).map(options => ({ prefix: capabilityPromptPrefix('native-audio', options), options })),
+    ...Object.values(videoFeatures).flatMap(feature =>
+      controlCombinations(feature.controls).map(options => ({ prefix: videoFeaturePromptPrefix(feature.id, options), options })),
+    ),
+  ]
+    .filter(entry => Boolean(entry.prefix))
+    .sort((a, b) => b.prefix.length - a.prefix.length),
+  audio: [],
+};
+
+/** Recover preset control choices from an expanded model prompt when `capabilityOptions` was not stored. */
+export function extractPresetOptionsFromPrompt(prompt: string, modality: Modality): Record<string, string> | undefined {
+  const match = optionEntriesByModality[modality].find(
+    entry => prompt.startsWith(entry.prefix) || prompt === entry.prefix.trimEnd(),
+  );
+  return match ? { ...match.options } : undefined;
+}
+
 /** History keeps the model prompt. Unwrap full known prefixes, including previously stacked ones. */
 export function assetPromptForReuse(prompt: string, modality: Modality): string {
   const prefixes = prefixesByModality[modality];

@@ -9,7 +9,7 @@ import type { GenerationJob } from '../../../shared/gateway';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import type { AssetDraft } from '../motion/AssetComposer';
-import { assetPromptForReuse } from '../motion/assetPromptForReuse';
+import { assetPromptForReuse, extractPresetOptionsFromPrompt } from '../motion/assetPromptForReuse';
 import { assetRequest } from '../motion/assetClient';
 import { isFeatureScene, mediaEditorDestination } from '../motion/creativeStudios';
 import { loadGateway } from '../motion/gatewayClient';
@@ -97,7 +97,9 @@ function stringCapabilityOptions(raw?: Record<string, unknown>): Record<string, 
 
 function draftFor(job: GenerationJob, edit: boolean, tool?: MediaTool): AssetDraft {
   const feature = Boolean(tool && isFeatureScene(mediaEditorDestination(tool.scene).scene));
-  const capabilityOptions = edit ? stringCapabilityOptions(job.capabilityOptions) : undefined;
+  const capabilityOptions = edit
+    ? stringCapabilityOptions(job.capabilityOptions) ?? (feature ? extractPresetOptionsFromPrompt(job.prompt, job.modality) : undefined)
+    : undefined;
   return {
     modality: job.modality,
     model: job.model.id,

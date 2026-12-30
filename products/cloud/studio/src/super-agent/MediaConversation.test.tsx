@@ -307,12 +307,67 @@ it('unwraps feature preset directions and restores capability options on Edit ag
     ...job('ms-1', 'completed'),
     modality: 'video',
     prompt: buildCapabilityPrompt('multi-shot', 'A courier bikes across a rainy bridge.', { shots: '4', style: 'match' }),
-    capabilityOptions: { shots: '4', style: 'match' },
   };
   await act(async () => media.append('relight-1', [multiShotJob], { kind: 'video', scene: 'video-multi-shot' }));
   const articles = host.querySelectorAll('article');
   await act(async () => articles[articles.length - 1]!.querySelector<HTMLButtonElement>('.mc-tools button')!.click());
   expect(host.querySelector<HTMLTextAreaElement>('[data-editor] textarea')?.value).toBe('A courier bikes across a rainy bridge.');
+  expect(host.querySelector<HTMLElement>('[data-editor]')?.dataset.capabilityOptions).toBe(
+    JSON.stringify({ shots: '4', style: 'match' }),
+  );
+});
+
+it('records background jobs without navigating away when navigate is false and recovers from transient cloud POST/DELETE/deep-link failures', async () => {
+  setCachedCloudDisklessMode(true);
+  clearPrivateSwrCache();
+
+  let postAttempts = 0;
+  let deepLinkAttempts = 0;
+  const serverThreads: Array<{ id: string; turns: Array<MediaTool & { ids: string[] }>; updatedAt: number }> = [];
+  vi.mocked(gatewayRequest).mockImplementation(async (route, method = 'GET', body?: unknown) => {
+    if (route === 'media-threads' && method === 'GET') return { threads: [...serverThreads] };
+    if (route === 'media-threads' && method === 'POST') {
+      postAttempts += 1;
+      if (postAttempts === 1) throw Object.assign(new Error('Service unavailable'), { status: 503 });
+      const payload = body as { id?: string; turn: MediaTool & { ids: string[] }; updatedAt?: number };
+      const saved = { id: payload.id ?? payload.turn.ids[0]!, turns: [payload.turn], updatedAt: payload.updatedAt ?? 300 };
+      serverThreads.push(saved);
+      return { thread: saved };
+    }
+    if (route === 'media-threads/bg-1' && method === 'DELETE') {
+      throw Object.assign(new Error('Delete failed'), { status: 503 });
+    }
+    if (route === 'media-threads/retry-deep' && method === 'GET') {
+      deepLinkAttempts += 1;
+      if (deepLinkAttempts === 1) throw Object.assign(new Error('Temporary 503'), { status: 503 });
+      return { thread: { id: 'retry-deep', turns: [{ kind: 'image', scene: 'text-to-image', ids: ['retry-deep'] }], updatedAt: 400 } };
+    }
+    return {};
+  });
+  vi.mocked(assetRequest).mockResolvedValue({ jobs: [job('bg-1', 'completed'), job('retry-deep', 'completed')] });
+
+  await act(async () => root.render(<View />));
+  // Background job with navigate: false must NOT alter location.hash
+  await act(async () => media.append(undefined, [job('bg-1', 'completed')], tool, { navigate: false }));
+  expect(location.hash).toBe('');
+  expect(media.threads.map(t => t.id)).toEqual(['bg-1']);
+  // First POST failed with 503; refresh retries and preserves the thread instead of dropping it
+  await act(async () => media.refresh());
+  expect(postAttempts).toBe(2);
+  expect(media.threads.map(t => t.id)).toEqual(['bg-1']);
+
+  // Failed DELETE restores the thread and sets error state
+  await act(async () => media.remove('bg-1'));
+  await vi.waitFor(() => expect(media.threads.map(t => t.id)).toEqual(['bg-1']));
+  expect(media.error).toBe(true);
+
+  // Transient 503 on deep link retries on next refresh instead of staying permanently hidden
+  await act(async () => navigateMedia('retry-deep'));
+  await act(async () => media.refresh());
+  expect(media.active).toBeUndefined();
+  await act(async () => media.refresh());
+  expect(deepLinkAttempts).toBe(2);
+  expect(media.active?.id).toBe('retry-deep');
 });
 
 it('persists media threads in cloud PostgreSQL API, migrates legacy localStorage once, and retries transient 503 job lookups', async () => {

@@ -557,7 +557,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       if (attempted > 0) tracking.reportLibraryImport(entry, attempted, summary.uploaded);
     } finally {
       uploadingRef.current = false;
-      if (mountedRef.current) setUploading(false);
+      setUploading(false);
     }
   };
   const persistUpdate = async (assetId: string, changes: Record<string, unknown>) => {
@@ -817,10 +817,15 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     const uploadDraftKey = live.draftKey;
     const uploadEpoch = live.taskEpoch;
     const uploadSceneId = live.sceneId;
+    const uploadPrivateEpoch = getPrivateCacheEpoch();
     const request = selectionRequest.current;
     const preserveAlpha = studioForm.destination.scene.id === 'remove-background';
     const maxBytes = enforceOpenDesignLimits ? OPEN_DESIGN_MAX_REFERENCE_BYTES : Infinity;
-    const shouldContinue = () => mountedRef.current
+    // Under React <Activity mode="hidden"> (homeMedia), mountedRef flips false when switching modes
+    // while state stays alive; keep uploading for the same account/draft instead of stalling busy.
+    // On standalone AssetsPage (!homeMedia), stop the batch immediately on unmount.
+    const shouldContinue = () => (mountedRef.current || Boolean(homeMedia))
+      && getPrivateCacheEpoch() === uploadPrivateEpoch
       && draftContextRef.current.draftKey === uploadDraftKey
       && draftContextRef.current.taskEpoch === uploadEpoch
       && draftContextRef.current.sceneId === uploadSceneId;
@@ -870,7 +875,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
         try {
           const asset = ready.type.startsWith('video/') ? await uploadLibraryAsset(ready, { modality: 'video' }) : await uploadLibraryAsset(ready);
           summary.uploaded++;
-          if (!mountedRef.current || request !== selectionRequest.current || !shouldContinue()) continue;
+          if (request !== selectionRequest.current || !shouldContinue()) continue;
           if (asset.modality !== (file.type.startsWith('video/') ? 'video' : 'image')) { onError(t('Upload failed.')); continue; }
           const afterUpload = currentEffectiveCount();
           const item = { reference: { assetId: asset.id, versionId: asset.currentVersionId }, name: asset.name, ...(asset.modality === 'video' ? { isVideo: true } : {}) };
@@ -905,7 +910,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       if (truncated || hitLimit) toast.showToast(t('Reference limit reached.'), 'info');
     } finally {
       uploadingRef.current = false;
-      if (mountedRef.current) setUploading(false);
+      setUploading(false);
     }
   };
   const openReferencePicker = (targetRole?: AssetReferenceRole) => {

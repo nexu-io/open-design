@@ -131,11 +131,21 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       drafts.current.set(draftKey, draft);
       if (threadId || submitted.current) return;
       savePersistedStudioDraft(draftKey, draft);
-      savePersistedStudioDraft(sharedKey, {
-        modality: draft.modality,
-        prompt: draft.prompt,
-        references: draft.references,
-      });
+      if (!draft.prompt.trim() && draft.references.length === 0) {
+        clearPersistedStudioDraft(sharedKey);
+        const persisted = readPersistedStudioDrafts<AssetDraft>();
+        for (const [key, entry] of Object.entries(persisted)) {
+          if (key.startsWith(prefix) && key !== sharedKey && (entry.prompt || entry.references?.length)) {
+            savePersistedStudioDraft(key, { ...entry, prompt: '', references: [] });
+          }
+        }
+      } else {
+        savePersistedStudioDraft(sharedKey, {
+          modality: draft.modality,
+          prompt: draft.prompt,
+          references: draft.references,
+        });
+      }
     },
     chooseModel: next => setModels(prev => prev[toolId] === next ? prev : { ...prev, [toolId]: next }),
     homeMediaControls: { onJobs: onJobs && receiveJobs, scrollRef, mode: active ? <CreationTypeMenu value={kind} onChange={onChange} /> : null, feature },

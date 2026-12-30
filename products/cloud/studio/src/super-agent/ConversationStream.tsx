@@ -1044,6 +1044,8 @@ export function ConversationStream({
     return getStudioRandomInspirations(starterStudio, locale, t);
   }, [starterStudio, designScenarioKey, locale, t]);
   const [creationType, setCreationType] = useState<CreationType>('agent');
+  const creationTypeRef = useRef<CreationType>(creationType);
+  creationTypeRef.current = creationType;
   const [visitedMedia, setVisitedMedia] = useState<Exclude<CreationType, 'agent'>[]>([]);
   const motionTabs = useMemo(
     () => !chat && starterStudio === 'motion' && modeOptions.motionEngine === 'motion'
@@ -3634,7 +3636,7 @@ export function ConversationStream({
               }}
               composer={landingComposer}
               media={{ owner: draftOwner, visited: visitedMedia, type: mediaMode ? creationType : 'agent', scrollRef: listRef,
-                guest: cloudGuest, onJobs: (jobs, tool) => media.append(undefined, jobs, tool), onChange: changeCreationType }}
+                guest: cloudGuest, onJobs: (jobs, tool) => media.append(undefined, jobs, tool, { navigate: creationTypeRef.current === tool.kind }), onChange: changeCreationType }}
               examples={isHomeComposer && showPromptStarters && (
                 <div className="om-sa-prompt-starters" role="group" aria-label={t('Quick start prompts')} data-composer-source>
                   {visibleStarters.map((starter, index) => (

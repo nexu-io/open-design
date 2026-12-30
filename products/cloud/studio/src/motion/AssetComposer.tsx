@@ -279,9 +279,10 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
   const attachableReferences = scene ? attachableReferenceLimit(resolvedModels, scene, runtimeCapabilities) : maximumReferences;
   const showReferenceSection = Boolean(scene && (needsImage(scene) || ((scene.modality === 'image' || scene.modality === 'video' || Boolean(videoFeature)) && maximumReferences > 0)));
   const gridReferences = Boolean(isDock || (mediaWorkspace && attachableReferences > 1));
+  const hasFrameRoleReferences = draft.references.some(item => item.reference.role === 'first_frame' || item.reference.role === 'last_frame');
   const [videoMediaMode, setVideoMediaMode] = useState<'reference' | 'frames'>(() => {
+    if (hasFrameRoleReferences) return 'frames';
     if (studio?.homeMediaControls) return scene?.id === 'image-to-video' ? 'frames' : 'reference';
-    if (draft.references.some(item => item.reference.role === 'first_frame' || item.reference.role === 'last_frame')) return 'frames';
     if (draft.references.some(item => item.reference.role === 'reference')) return 'reference';
     return scene?.id === 'image-to-video' ? 'frames' : 'reference';
   });
@@ -294,10 +295,10 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
   useEffect(() => {
     if (prevSceneIdRef.current === scene?.id) return;
     prevSceneIdRef.current = scene?.id;
-    setVideoMediaMode(scene?.id === 'image-to-video' ? 'frames' : 'reference');
+    setVideoMediaMode(scene?.id === 'image-to-video' || hasFrameRoleReferences ? 'frames' : 'reference');
     setMentionOpen(false);
     setBatchCount(clampedBatchCount(draft.batchCount));
-  }, [scene?.id, draft.batchCount]);
+  }, [scene?.id, draft.batchCount, hasFrameRoleReferences]);
   useEffect(() => {
     if (draft.target) setBatchCount(1);
   }, [draft.target]);
@@ -1043,7 +1044,10 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     defaultValues={activeDefaultValues} appearance={formAppearance} layout={parametersLayout} compact={Boolean(studio?.homeMediaControls)} popupClassName={formPopupClass}
     references={submittedReferences} hidden={Object.keys(featureRule?.parameters ?? {})}
     batchCount={showStudioBatch ? batchCount : undefined}
-    onBatchCountChange={showStudioBatch ? setBatchCount : undefined}
+    onBatchCountChange={showStudioBatch ? next => {
+      setBatchCount(next);
+      setDraft(current => current.batchCount === next ? current : { ...current, batchCount: next });
+    } : undefined}
     modelLocked={Boolean(lockedPreview)}
     isLockedParameter={isLockedGrantParameter}
     onLockedParameterClick={() => lockedPreview ? openLockedModel(lockedPreview) : openGrantPricing('plan_locked')}
