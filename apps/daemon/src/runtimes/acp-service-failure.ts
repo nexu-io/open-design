@@ -61,7 +61,17 @@
  * `AGENT_EXECUTION_FAILED`, or no code at all where `fail()` emitted none.
  */
 
+import { isMembershipConcurrencyLimitFailure } from '@open-design/contracts';
 import { classifyAgentServiceFailure } from './auth.js';
+
+const NON_RETRYABLE_ACP_CODES = new Set([
+  'AGENT_AUTH_REQUIRED',
+  'AMR_AUTH_REQUIRED',
+  'AMR_INSUFFICIENT_BALANCE',
+  'PROVIDER_PAYMENT_REQUIRED',
+  'QUOTA_EXCEEDED',
+  'AGENT_PROMPT_TOO_LARGE',
+]);
 
 /**
  * The code `fail()` stamps when it has nothing better to say. It is the only
@@ -163,6 +173,12 @@ export function withAcpServiceFailureCode(
     if (!allowedUpgrade) return payload;
   }
 
+  const combinedEvidence = detailsText ? `${message}\n${detailsText}` : message;
+  const forceNonRetryable =
+    nested?.retryable === true &&
+    (NON_RETRYABLE_ACP_CODES.has(code) ||
+      (code === 'RATE_LIMITED' && isMembershipConcurrencyLimitFailure(combinedEvidence)));
+
   return {
     ...frame,
     error: {
@@ -171,6 +187,7 @@ export function withAcpServiceFailureCode(
       // before and after and only `run.errorCode` gains a value.
       ...(nested ?? { message: frame.message }),
       code,
+      ...(forceNonRetryable ? { retryable: false } : {}),
     },
   };
 }

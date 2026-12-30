@@ -43,6 +43,7 @@ import {
   enforceDaemonTranscriptContextBudget,
   estimatePromptTokens,
   executionProfileFromStreamFormat,
+  formatContextPromptTooLargeMessage,
   PLUGIN_SHARE_ACTION_PLUGIN_IDS,
   renderChatTurnHostProtocolInstructions,
   resolveContextWindowTokens,
@@ -11553,6 +11554,15 @@ export async function startServer({
     getAgentDef,
     createAgentRuntimeToolPrompt,
     composeDaemonSystemPrompt,
+    resolveContextWindowMetadata: (agentId, model) => {
+      const agentDef = getAgentDef(agentId);
+      if (!agentDef) return null;
+      return findKnownModel(agentDef, model)?.metadata?.contextWindowTokens ?? null;
+    },
+    getContextBudgetBackoff: (conversationId, agentId, model) => {
+      const key = contextBudgetBackoffKey(conversationId, agentId, model);
+      return key ? (conversationContextBudgetBackoff.get(key) ?? null) : null;
+    },
   });
   // Plan §3.I1 / §3.D / spec §10.1: fire the pipeline schedule on a
   // run's SSE stream. Synchronous first emit (the first
@@ -12984,11 +12994,18 @@ export async function startServer({
       strategyTaskAtStart &&
       typeof persistedStrategyFinalText === 'string'
     ) {
+      const preCompacted = isOdNextInitialRun
+        ? (chatBody.odNextContextBudget ?? run.odNextContextBudget ?? null)
+        : null;
       const odNextBudgetWindow = resolveContextWindowTokens({
         model: safeModel,
         agentId: def.id,
         metadataContextWindowTokens,
       });
+      const odNextBaseBudgetTokens = computeEffectiveContextBudgetTokens(
+        odNextBudgetWindow.windowTokens,
+        null,
+      );
       const odNextBudgetTokens = computeEffectiveContextBudgetTokens(
         odNextBudgetWindow.windowTokens,
         overrideBudgetTokens,
@@ -13042,28 +13059,58 @@ export async function startServer({
       const exactFinalTokens = estimatePromptTokens(exactFinalText);
       const estimatedTokensAfter =
         (agentResumeCtx.isResuming ? storedTokens : 0) + exactFinalTokens;
-      const estimatedTokensBefore = odNextResetNativeSession
-        ? Math.max(odNextBeforeTokens, estimatedTokensAfter)
-        : estimatedTokensAfter;
+      // Only attribute pre-freeze compaction when the run actually sends the
+      // compacted cold-start bundle (not a small resumed incremental delta).
+      const usedPreCompactedBundle = Boolean(
+        preCompacted?.compacted && !candidateIncremental,
+      );
+      const estimatedTokensBefore = usedPreCompactedBundle
+        ? Math.max(
+            odNextResetNativeSession ? odNextBeforeTokens : 0,
+            preCompacted!.estimatedTokensBefore,
+            estimatedTokensAfter,
+          )
+        : odNextResetNativeSession
+          ? Math.max(odNextBeforeTokens, estimatedTokensAfter)
+          : estimatedTokensAfter;
       run.lastContextBudgetEstimate = estimatedTokensAfter;
+      // Anti-deadlock guard: a temporary 70% backoff tightens history
+      // compaction and triggers session reset, but must never reject a minimal
+      // cold-start bundle that already fits within `odNextBaseBudgetTokens`
+      // and the 4 MiB wire ceiling (e.g. a 16k backoff against a ~26k bundle).
+      const rejectionBudgetTokens =
+        !agentResumeCtx.isResuming && odNextBudgetTokens < odNextBaseBudgetTokens
+          ? odNextBaseBudgetTokens
+          : odNextBudgetTokens;
       const exceedsBudget =
-        estimatedTokensAfter > odNextBudgetTokens ||
+        estimatedTokensAfter > rejectionBudgetTokens ||
         exactFinalBytes > CONTEXT_BUDGET_MAX_SERIALIZED_BYTES;
-      design.runs.emit(run, 'diagnostic', {
-        type: 'context_budget_v1',
-        contextCompacted: false,
-        contextBudgetAction: exceedsBudget
-          ? 'rejected_prompt_too_large'
+      const reportedBudgetTokens =
+        !exceedsBudget && estimatedTokensAfter > odNextBudgetTokens
+          ? odNextBaseBudgetTokens
+          : odNextBudgetTokens;
+      const contextBudgetAction = exceedsBudget
+        ? 'rejected_prompt_too_large'
+        : odNextResetNativeSession && usedPreCompactedBundle
+          ? 'session_reset_and_compacted'
           : odNextResetNativeSession
             ? 'session_reset'
-            : 'pass',
+            : usedPreCompactedBundle
+              ? 'compacted'
+              : 'pass';
+      design.runs.emit(run, 'diagnostic', {
+        type: 'context_budget_v1',
+        contextCompacted: !exceedsBudget && usedPreCompactedBundle,
+        contextBudgetAction,
         estimatedTokensBefore,
         estimatedTokensAfter,
-        budgetTokens: odNextBudgetTokens,
+        budgetTokens: reportedBudgetTokens,
         windowTokens: odNextBudgetWindow.windowTokens,
         windowSource: odNextBudgetWindow.source,
-        foldedTurnCount: 0,
-        truncatedToolBlockCount: 0,
+        foldedTurnCount: usedPreCompactedBundle ? preCompacted!.foldedTurnCount : 0,
+        truncatedToolBlockCount: usedPreCompactedBundle
+          ? preCompacted!.truncatedToolBlockCount
+          : 0,
         resetNativeSession: odNextResetNativeSession,
       });
       if (exceedsBudget) {
@@ -13072,7 +13119,12 @@ export async function startServer({
         }
         return failRun(
           'AGENT_PROMPT_TOO_LARGE',
-          `This message (~${estimatedTokensAfter.toLocaleString()} estimated tokens) exceeds the model's context budget (${odNextBudgetTokens.toLocaleString()} tokens). Shorten the message or remove large attachments and try again.`,
+          formatContextPromptTooLargeMessage({
+            estimatedTokens: estimatedTokensAfter,
+            budgetTokens: rejectionBudgetTokens,
+            estimatedBytes: exactFinalBytes,
+            maxBytes: CONTEXT_BUDGET_MAX_SERIALIZED_BYTES,
+          }),
           { retryable: false },
         );
       }
@@ -14141,11 +14193,34 @@ export async function startServer({
             stale_session_cleared: true,
           });
         }
-        const failedEstimate =
+        const observedStoredTokens = Math.max(
+          typeof agentResumeCtx.storedInputTokens === 'number' &&
+            Number.isFinite(agentResumeCtx.storedInputTokens) &&
+            agentResumeCtx.storedInputTokens > 0
+            ? Math.floor(agentResumeCtx.storedInputTokens)
+            : 0,
+          typeof observedInputTokensForSession === 'function'
+            ? (observedInputTokensForSession() ?? 0)
+            : 0,
+        );
+        const composedTokens = estimatePromptTokens(composed);
+        const resumeAwareEstimate = agentResumeCtx.isResuming
+          ? observedStoredTokens + composedTokens
+          : composedTokens;
+        const failedEstimate = Math.max(
           typeof run.lastContextBudgetEstimate === 'number' && run.lastContextBudgetEstimate > 0
             ? run.lastContextBudgetEstimate
-            : estimatePromptTokens(composed);
-        if (failedEstimate > 0 && runContextBackoffKey) {
+            : 0,
+          resumeAwareEstimate,
+        );
+        // When a native resume turn fails with `prompt_too_large` and we have
+        // no observed cumulative token count (`observedStoredTokens === 0`),
+        // clearing the stale CLI session above already recovers the
+        // conversation; backing off to 70% of only the tiny incremental prompt
+        // would clamp the next cold-start turn to 16k and deadlock OD Next.
+        const canRecordBackoff =
+          !agentResumeCtx.isResuming || observedStoredTokens > 0;
+        if (canRecordBackoff && failedEstimate > 0 && runContextBackoffKey) {
           const nextBackoff = computeContextBackoffBudgetTokens(failedEstimate);
           const prevBackoff = conversationContextBudgetBackoff.get(runContextBackoffKey);
           recordConversationContextBudgetBackoff(
@@ -16518,7 +16593,7 @@ export async function startServer({
           send('error', createSseErrorPayload(
             'AGENT_AUTH_REQUIRED',
             authFailure.message ?? cursorAuthGuidance(),
-            { retryable: true },
+            { retryable: false },
           ));
           return;
         }
@@ -17112,7 +17187,8 @@ export async function startServer({
             if (!run.cancelRequested) {
               send('error', createSseErrorPayload(code, message, {
                 retryable:
-                  failure.authRequired || code === 'DSH_PROFILE_RESUME_REJECTED',
+                  code === 'DSH_PROFILE_RESUME_REJECTED' &&
+                  !isNonRetryableCanonicalErrorCode(code, message),
               }));
             }
             return;
@@ -17519,7 +17595,7 @@ export async function startServer({
           send('error', createSseErrorPayload(
             'AGENT_AUTH_REQUIRED',
             authFailure.message ?? cursorAuthGuidance(),
-            { retryable: true },
+            { retryable: false },
           ));
           return finishWithRetryDecision('failed', code ?? 1, signal ?? null);
         }
@@ -17580,7 +17656,7 @@ export async function startServer({
           send('error', createSseErrorPayload(
             'AGENT_AUTH_REQUIRED',
             authFailure.message ?? `${def.name} authentication required. Please re-authenticate and retry.`,
-            { retryable: true },
+            { retryable: false },
           ));
           return finishWithRetryDecision('failed', 0, signal);
         }
@@ -17602,7 +17678,7 @@ export async function startServer({
           send('error', createSseErrorPayload(
             'AGENT_AUTH_REQUIRED',
             authFailure.message ?? `${def.name} authentication expired. Please re-authenticate and retry.`,
-            { retryable: true },
+            { retryable: false },
           ));
           return finishWithRetryDecision('failed', 0, signal);
         }

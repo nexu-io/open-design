@@ -44,6 +44,25 @@ describe('canonicalErrorCodeForFailure (OPEND-9028)', () => {
         { currentErrorCode: 'RATE_LIMITED', agentId: 'claude' },
       ),
     ).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(
+      canonicalErrorCodeForFailure(
+        { failure_category: 'insufficient_balance', failure_detail: 'provider_payment_required' },
+        { currentErrorCode: 'AGENT_EXECUTION_FAILED' },
+      ),
+    ).toBe('PROVIDER_PAYMENT_REQUIRED');
+
+    const providerVerdict = classifyRunFailure({
+      result: 'failed',
+      status: {
+        status: 'failed',
+        error: 'Your credit balance is too low to access the Anthropic API.',
+        errorCode: 'PROVIDER_PAYMENT_REQUIRED',
+      },
+      errorCode: 'PROVIDER_PAYMENT_REQUIRED',
+      agentId: 'claude',
+    });
+    expect(providerVerdict?.failure_category).toBe('insufficient_balance');
+    expect(providerVerdict?.failure_detail).toBe('provider_payment_required');
   });
 
   it('maps hard_quota and workspace_credits_exhausted to QUOTA_EXCEEDED over coarse codes', () => {

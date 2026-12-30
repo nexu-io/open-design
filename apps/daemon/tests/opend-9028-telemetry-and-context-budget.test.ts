@@ -505,6 +505,255 @@ describe('OPEND-9028 daemon server pre-send context budget & canonical ACP error
     expect(Number(promptBudgetDiag!.data.promptBytes)).toBeLessThan(longTranscript.length);
   });
 
+  it('F1 (C08): OD Next active mode compacts oversized multi-turn history before freezing SHA-256 and spawns child with compacted prompt', async () => {
+    const { url, projectId, conversationId, headers } = await setupFakeKimiServer({
+      odNextStrategyMode: 'active',
+      promptErrorMessage: 'session limit reached for this workspace',
+    });
+    // Build 12 large historical turns (~384 KB > 96k default kimi budget) + short current turn
+    const turns: string[] = [];
+    for (let i = 1; i <= 12; i += 1) {
+      turns.push(`## user\nTurn ${i}: ${'u'.repeat(16_000)}`);
+      turns.push(`## assistant\nReply ${i}: <tool_result>${'t'.repeat(16_000)}</tool_result>`);
+    }
+    turns.push('## user\nSummarize the latest change');
+    const longTranscript = turns.join('\n\n');
+
+    const resp = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'kimi',
+        message: longTranscript,
+      }),
+    });
+    expect(resp.status).toBe(202);
+    const { runId } = (await resp.json()) as { runId: string };
+    const run = await waitForRun(url, runId, headers);
+
+    // Must NOT reject pre-spawn as AGENT_PROMPT_TOO_LARGE — must compact and reach the agent.
+    expect(run.errorCode).toBe('QUOTA_EXCEEDED');
+
+    const rawEvents = await readFile(run.eventsLogPath, 'utf8');
+    const events = rawEvents
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { event: string; data: Record<string, unknown> });
+    const budgetDiag = events.find(
+      (ev) => ev.event === 'diagnostic' && ev.data?.type === 'context_budget_v1',
+    );
+    expect(budgetDiag?.data.contextCompacted).toBe(true);
+    expect(budgetDiag?.data.contextBudgetAction).toBe('compacted');
+    expect(Number(budgetDiag?.data.estimatedTokensAfter)).toBeLessThan(
+      Number(budgetDiag?.data.estimatedTokensBefore),
+    );
+    expect(
+      Number(budgetDiag?.data.foldedTurnCount ?? 0) +
+        Number(budgetDiag?.data.truncatedToolBlockCount ?? 0),
+    ).toBeGreaterThan(0);
+
+    // Confirm the actual frozen OD Next bundle sent over ACP was genuinely smaller.
+    const promptBudgetDiag = events.find(
+      (ev) => ev.event === 'agent' && ev.data?.type === 'diagnostic' && ev.data?.name === 'prompt_budget_v1',
+    );
+    expect(promptBudgetDiag).toBeDefined();
+    expect(Number(promptBudgetDiag!.data.promptBytes)).toBeLessThan(longTranscript.length);
+  });
+
+  it('F1 (C08 handoff): OD Next active mode compacts oversized strategyHandoffTranscript priorTranscript pre-freeze', async () => {
+    const { url, projectId, conversationId, headers } = await setupFakeKimiServer({
+      odNextStrategyMode: 'active',
+      promptErrorMessage: 'session limit reached for this workspace',
+    });
+    const handoffLines = [
+      'Historical task context from the preceding strategy task:',
+      'Original user request:\nBuild an editorial landing page',
+      'Previous host state: completed',
+    ];
+    for (let i = 1; i <= 10; i += 1) {
+      handoffLines.push(`user: Round ${i} feedback ${'u'.repeat(18_000)}`);
+      handoffLines.push(`assistant: Round ${i} response <tool_result>${'r'.repeat(18_000)}</tool_result>`);
+    }
+    const priorTranscript = handoffLines.join('\n\n');
+
+    const resp = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'kimi',
+        message: 'Tighten the typography hierarchy',
+        currentPrompt: 'Tighten the typography hierarchy',
+        priorTranscript,
+      }),
+    });
+    expect(resp.status).toBe(202);
+    const { runId } = (await resp.json()) as { runId: string };
+    const run = await waitForRun(url, runId, headers);
+
+    expect(run.errorCode).toBe('QUOTA_EXCEEDED');
+
+    const rawEvents = await readFile(run.eventsLogPath, 'utf8');
+    const events = rawEvents
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { event: string; data: Record<string, unknown> });
+    const budgetDiag = events.find(
+      (ev) => ev.event === 'diagnostic' && ev.data?.type === 'context_budget_v1',
+    );
+    expect(budgetDiag?.data.contextCompacted).toBe(true);
+    expect(budgetDiag?.data.contextBudgetAction).toBe('compacted');
+    expect(Number(budgetDiag?.data.estimatedTokensAfter)).toBeLessThan(
+      Number(budgetDiag?.data.estimatedTokensBefore),
+    );
+
+    const promptBudgetDiag = events.find(
+      (ev) => ev.event === 'agent' && ev.data?.type === 'diagnostic' && ev.data?.name === 'prompt_budget_v1',
+    );
+    expect(promptBudgetDiag).toBeDefined();
+    expect(Number(promptBudgetDiag!.data.promptBytes)).toBeLessThan(priorTranscript.length);
+  });
+
+  it('O1 (C10): small Prompt is too long failure does not deadlock the next normal OD Next turn at 16k and clears backoff on success', async () => {
+    const { url, projectId, conversationId, headers } = await setupFakeKimiServer({
+      odNextStrategyMode: 'active',
+    });
+    // Fake claude CLI: 1st run fails with "Prompt is too long"; 2nd run succeeds with stream-json output.
+    const counterFile = path.join(binDir!, 'claude-counter.txt');
+    const fakeClaudeBin = path.join(binDir!, 'claude');
+    await writeFile(
+      fakeClaudeBin,
+      [
+        '#!/bin/sh',
+        'if [ "$1" = "--version" ]; then echo "2.1.0"; exit 0; fi',
+        'if [ "$1" = "auth" ]; then echo \'{"loggedIn":true}\'; exit 0; fi',
+        'case " $* " in',
+        '  *" --help "*) echo "Usage: claude -p --output-format stream-json"; exit 0 ;;',
+        '  *" --output-format "*) ;;',
+        '  *) exit 0 ;;',
+        'esac',
+        `COUNT=$(cat ${JSON.stringify(counterFile)} 2>/dev/null || echo 0)`,
+        'NEXT=$((COUNT + 1))',
+        `echo "$NEXT" > ${JSON.stringify(counterFile)}`,
+        'if [ "$NEXT" -eq 1 ]; then',
+        '  echo "Prompt is too long" >&2',
+        '  exit 1',
+        'fi',
+        'printf \'%s\\n\' \'{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Recovered cleanly."}]}}\'',
+        'printf \'%s\\n\' \'{"type":"result","subtype":"success","is_error":false,"result":"Recovered cleanly."}\'',
+        'exit 0',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+    await chmod(fakeClaudeBin, 0o755);
+    await fetch(`${url}/api/agents`);
+    await writeFile(counterFile, '0', 'utf8');
+
+    // Turn 1: triggers upstream Prompt is too long on a normal OD Next bundle (~26k tokens or smaller)
+    const turn1Resp = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'claude',
+        message: 'Build a clean homepage',
+        currentPrompt: 'Build a clean homepage',
+      }),
+    });
+    expect(turn1Resp.status).toBe(202);
+    const { runId: runId1 } = (await turn1Resp.json()) as { runId: string };
+    const run1 = await waitForRun(url, runId1, headers);
+    expect(run1.status).toBe('failed');
+    expect(run1.errorCode).toBe('AGENT_PROMPT_TOO_LARGE');
+
+    // Turn 2: same conversationId, short user turn — must NOT be deadlocked pre-spawn at 16k!
+    const turn2Resp = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'claude',
+        message: 'Try again with a simpler hero',
+        currentPrompt: 'Try again with a simpler hero',
+      }),
+    });
+    expect(turn2Resp.status).toBe(202);
+    const { runId: runId2 } = (await turn2Resp.json()) as { runId: string };
+    const run2 = await waitForRun(url, runId2, headers);
+    expect(run2.status).toBe('succeeded');
+    expect(Number((await readFile(counterFile, 'utf8')).trim())).toBe(2);
+  });
+
+  it('O3 (C04): claude TRANSPORT + 401 emits SSE AGENT_AUTH_REQUIRED with retryable: false', async () => {
+    const { url, projectId, conversationId, headers } = await setupFakeKimiServer({
+      odNextStrategyMode: 'active',
+    });
+    // Place a fake `claude` CLI in the same binDir that exits 1 with TRANSPORT + 401.
+    const fakeClaudeBin = path.join(binDir!, 'claude');
+    await writeFile(
+      fakeClaudeBin,
+      [
+        '#!/bin/sh',
+        'if [ "$1" = "--version" ]; then echo "2.1.0"; exit 0; fi',
+        'if [ "$1" = "--help" ]; then echo "Usage: claude --print --output-format stream-json"; exit 0; fi',
+        'echo "TRANSPORT error: upstream responded 401 Unauthorized. Please log in again." >&2',
+        'exit 1',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+    await chmod(fakeClaudeBin, 0o755);
+    await fetch(`${url}/api/agents`);
+
+    const resp = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'claude',
+        message: 'hello',
+        currentPrompt: 'hello',
+      }),
+    });
+    expect(resp.status).toBe(202);
+    const { runId } = (await resp.json()) as { runId: string };
+    const run = await waitForRun(url, runId, headers);
+
+    expect(run.status).toBe('failed');
+    expect(run.errorCode).toBe('AGENT_AUTH_REQUIRED');
+
+    const rawEvents = await readFile(run.eventsLogPath, 'utf8');
+    const events = rawEvents
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { event: string; data: Record<string, unknown> });
+    const errEvent = events.find((ev) => ev.event === 'error');
+    expect(errEvent).toBeDefined();
+    const errPayload = errEvent!.data.error as { code?: string; retryable?: boolean } | undefined;
+    expect(errPayload?.code).toBe('AGENT_AUTH_REQUIRED');
+    expect(errPayload?.retryable).toBe(false);
+  });
+
   it('OD Next initial run measures exact persistedStrategyFinalText without false compaction and rejects oversized payloads pre-spawn', async () => {
     const { url, projectId, conversationId, headers, logPath } = await setupFakeKimiServer({
       odNextStrategyMode: 'active',

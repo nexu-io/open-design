@@ -7,8 +7,11 @@ import {
   computeEffectiveContextBudgetTokens,
   enforceDaemonTranscriptContextBudget,
   enforceMessageHistoryContextBudget,
+  enforceOdNextHistoryContextBudget,
   estimatePromptTokens,
+  formatContextPromptTooLargeMessage,
   resolveContextWindowTokens,
+  splitDaemonTranscriptForOdNext,
   utf8ByteLength,
 } from '../src/prompts/context-budget.js';
 
@@ -445,5 +448,122 @@ describe('enforceDaemonTranscriptContextBudget', () => {
     expect(resolveContextWindowTokens({ agentId: 'cursor-agent', model: 'default' }).windowTokens).toBe(200_000);
     expect(resolveContextWindowTokens({ agentId: 'antigravity', model: 'default' }).windowTokens).toBe(200_000);
     expect(resolveContextWindowTokens({ model: 'sonnet-4' }).windowTokens).toBe(200_000);
+  });
+
+  it('O2: reports MiB payload limit instead of contradictory token count when 4 MiB byte ceiling triggers', () => {
+    const hugeImageBase64 = 'A'.repeat(4_600_000); // > 4 MiB raw bytes, only 1,600 vision tokens
+    const res = enforceMessageHistoryContextBudget({
+      systemPrompt: 'System',
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Check this huge image' },
+            {
+              type: 'image',
+              source: { type: 'base64', media_type: 'image/png', data: hugeImageBase64 },
+            },
+          ],
+        },
+      ],
+      model: 'gpt-4o',
+    });
+    expect(res.ok).toBe(false);
+    if (res.ok) return;
+    expect(res.estimatedTokensAfter).toBeLessThan(res.budgetTokens);
+    expect(res.estimatedBytesAfter).toBeGreaterThan(CONTEXT_BUDGET_MAX_SERIALIZED_BYTES);
+    expect(res.message).toContain('MiB');
+    expect(res.message).not.toContain('estimated tokens');
+    expect(res.message).not.toContain('tokens)');
+
+    const directMsg = formatContextPromptTooLargeMessage({
+      estimatedTokens: 1_625,
+      budgetTokens: 96_000,
+      estimatedBytes: 4_500_000,
+      maxBytes: CONTEXT_BUDGET_MAX_SERIALIZED_BYTES,
+    });
+    expect(directMsg).toContain('4.29 MiB');
+    expect(directMsg).toContain('4 MiB');
+  });
+
+  it('O1: prevents 16k backoff from permanently deadlocking a conversation whose fixed system/OD Next prompt is 26k', () => {
+    const fixedBundle = 'S'.repeat(78_000); // ~26,000 tokens
+    const odNextRes = enforceOdNextHistoryContextBudget({
+      fixedBundleText: fixedBundle,
+      priorTranscript: 'Historical task context.\n\nuser: Old turn\n\nassistant: Old reply',
+      model: 'claude-sonnet-4-5',
+      agentId: 'claude',
+      overrideBudgetTokens: 16_000, // 16k backoff < 26k fixed bundle, but 26k << 150k baseBudget
+    });
+    expect(odNextRes.ok).toBe(true);
+    if (!odNextRes.ok) return;
+    expect(odNextRes.compacted).toBe(true);
+    expect(odNextRes.priorTranscript).toBe('');
+    expect(odNextRes.estimatedTokensAfter).toBeLessThanOrEqual(150_000);
+
+    const msgRes = enforceMessageHistoryContextBudget({
+      systemPrompt: fixedBundle,
+      messages: [
+        { role: 'user', content: 'Old turn' },
+        { role: 'assistant', content: 'Old reply' },
+        { role: 'user', content: 'Short follow-up' },
+      ],
+      model: 'claude-sonnet-4-5',
+      overrideBudgetTokens: 16_000,
+    });
+    expect(msgRes.ok).toBe(true);
+    if (!msgRes.ok) return;
+    expect(msgRes.compacted).toBe(true);
+    expect(msgRes.messages).toHaveLength(1);
+    expect(msgRes.messages[0]?.content).toBe('Short follow-up');
+  });
+
+  it('F1: compacts OD Next strategyHandoffTranscript (user:/assistant:) history with 4-level compaction and rejects oversized fixed bundles', () => {
+    const fixedBundle = 'F'.repeat(78_000); // ~26k tokens fixed OD Next head + current prompt
+    const turns: string[] = [
+      'Historical task context. Use current instructions.',
+      'Original user request:\nBuild a dashboard',
+      'Previous host state: request/completed.',
+    ];
+    for (let i = 1; i <= 20; i += 1) {
+      turns.push(`user: Turn ${i} request ${'u'.repeat(8_000)}`);
+      turns.push(`assistant: Turn ${i} reply <tool_result>${'t'.repeat(12_000)}</tool_result>`);
+    }
+    const longHandoff = turns.join('\n\n'); // > 400 KB (~133k tokens + 26k fixed > 150k)
+
+    const res = enforceOdNextHistoryContextBudget({
+      fixedBundleText: fixedBundle,
+      priorTranscript: longHandoff,
+      model: 'claude-sonnet-4-5',
+      agentId: 'byok-opencode',
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.compacted).toBe(true);
+    expect(res.action).toBe('compacted');
+    expect(res.estimatedTokensBefore).toBeGreaterThan(150_000);
+    expect(res.estimatedTokensAfter).toBeLessThanOrEqual(150_000);
+    expect(res.truncatedToolBlockCount + res.foldedTurnCount).toBeGreaterThan(0);
+    expect(res.priorTranscript).toContain('Turn 20');
+
+    // Oversized single current turn (480 KB fixed bundle > 150k budget) still rejects.
+    const rejected = enforceOdNextHistoryContextBudget({
+      fixedBundleText: 'X'.repeat(480_000),
+      priorTranscript: '',
+      model: 'claude-sonnet-4-5',
+    });
+    expect(rejected.ok).toBe(false);
+    if (!rejected.ok) {
+      expect(rejected.action).toBe('rejected_prompt_too_large');
+      expect(rejected.errorCode).toBe('AGENT_PROMPT_TOO_LARGE');
+    }
+
+    // Helper splits rendered daemon transcripts cleanly for OD Next callers without currentPrompt.
+    const split = splitDaemonTranscriptForOdNext(
+      '## user\nTurn 1\n\n## assistant\nReply 1\n\n## user\nCurrent question',
+    );
+    expect(split).not.toBeNull();
+    expect(split!.currentUserPrompt).toBe('Current question');
+    expect(split!.priorTranscript).toContain('Turn 1');
   });
 });

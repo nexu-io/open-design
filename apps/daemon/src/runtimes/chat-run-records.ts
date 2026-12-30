@@ -194,6 +194,18 @@ export interface ChatRun {
   promptBudgetDiagnostics?: Partial<RunDiagnosticsAnalytics> | null;
   /** Latest pre-send estimated token count for process-local 70% backoff on 400/413. */
   lastContextBudgetEstimate?: number | null;
+  /** Pre-freeze compaction summary produced when preparing an OD Next initial bundle. */
+  odNextContextBudget?: {
+    compacted: boolean;
+    action: 'pass' | 'compacted' | 'rejected_prompt_too_large';
+    estimatedTokensBefore: number;
+    estimatedTokensAfter: number;
+    budgetTokens: number;
+    windowTokens: number;
+    windowSource: 'model_metadata' | 'default';
+    foldedTurnCount: number;
+    truncatedToolBlockCount: number;
+  } | null;
   clients: Set<SseClient>;
   analyticsContext?: AnalyticsContext;
   analyticsRecovery?: { context?: AnalyticsContext } | null;

@@ -343,6 +343,27 @@ describe('ACP failure landing table', () => {
 });
 
 describe('withAcpServiceFailureCode', () => {
+  it('forces retryable: false when upgrading a retryable TRANSPORT frame to AGENT_AUTH_REQUIRED', () => {
+    expect(
+      withAcpServiceFailureCode(
+        {
+          message: 'TRANSPORT error: upstream responded 401 Unauthorized',
+          error: {
+            code: 'TRANSPORT',
+            message: 'TRANSPORT error: upstream responded 401 Unauthorized',
+            retryable: true,
+          },
+        },
+        { agentId: 'claude' },
+      ),
+    ).toMatchObject({
+      error: {
+        code: 'AGENT_AUTH_REQUIRED',
+        retryable: false,
+      },
+    });
+  });
+
   it('returns the payload by reference when no class applies', () => {
     // The normal case. Most ACP failures are ordinary process failures, and the
     // path has to degrade to exactly today's behavior rather than inventing a

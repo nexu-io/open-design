@@ -1,10 +1,17 @@
 import path from 'node:path';
 
 import {
+  CONTEXT_BUDGET_MAX_SERIALIZED_BYTES,
   OD_NEXT_BUNDLE_ECHO_GUARD_V2,
+  computeEffectiveContextBudgetTokens,
   detectOdNextDevicePlatformFromText,
+  enforceOdNextHistoryContextBudget,
+  estimatePromptTokens,
   executionProfileFromStreamFormat,
   renderChatTurnHostProtocolInstructions,
+  resolveContextWindowTokens,
+  splitDaemonTranscriptForOdNext,
+  utf8ByteLength,
   type OdNextPromptBundleHeadV2,
   type OdNextPromptBundleRecipeIdentityV2,
   type OdNextStrategyRequestRecipeV2,
@@ -64,8 +71,21 @@ type ResearchInput = {
   maxSources?: number;
 } | null;
 
+export interface OdNextContextBudgetSummary {
+  compacted: boolean;
+  action: 'pass' | 'compacted' | 'rejected_prompt_too_large';
+  estimatedTokensBefore: number;
+  estimatedTokensAfter: number;
+  budgetTokens: number;
+  windowTokens: number;
+  windowSource: 'model_metadata' | 'default';
+  foldedTurnCount: number;
+  truncatedToolBlockCount: number;
+}
+
 export interface OdNextInitialPromptMeta {
   agentId: string;
+  model?: unknown;
   doneKey?: unknown;
   message?: unknown;
   currentPrompt?: unknown;
@@ -120,6 +140,15 @@ interface OdNextInitialPromptBundleServiceDeps {
   composeDaemonSystemPrompt: (
     input: Record<string, unknown>,
   ) => Promise<DaemonSystemPromptResult>;
+  resolveContextWindowMetadata?: (
+    agentId: string,
+    model: string | null,
+  ) => number | null;
+  getContextBudgetBackoff?: (
+    conversationId: string | null,
+    agentId: string,
+    model: string | null,
+  ) => number | null;
 }
 
 export interface PrepareOdNextInitialPromptBundleInput {
@@ -130,6 +159,7 @@ export interface PrepareOdNextInitialPromptBundleInput {
 
 export interface PreparedOdNextInitialPromptBundle {
   text: string;
+  contextBudget?: OdNextContextBudgetSummary | null;
 }
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -343,48 +373,146 @@ export function createOdNextInitialPromptBundleService(
         'OD Next request Bundle requires a verified strategy recipe; refusing to compose an untyped payload.',
       );
     }
-    const result = composeChatAgentTextPayload({
-      formOverride,
-      daemonSystemPrompt: '',
-      runtimeToolPrompt,
-      researchCommandContract,
-      runContextPrompt,
-      connectedExternalMcpReference: renderConnectedExternalMcpDirective(connectedExternalMcp),
-      browserUnavailableGuard: renderBrowserUseUnavailablePrompt(browserUse),
-      titleGenerationDirective,
-      clientSystemPrompt: [
-        renderChatTurnHostProtocolInstructions(
-          stringValue(meta.doneKey) ?? '',
-          'od_next_request',
-          // Same run locale the Bundle's own system prompt was composed with
-          // (OPEND-2765): the follow-up suggestions are user-visible prose and
-          // must not fall back to English on a localized run.
-          stringValue(locale),
-        ).text,
-        typeof systemPrompt === 'string' ? systemPrompt : '',
-      ].filter(Boolean).join('\n\n---\n\n'),
-      cwdReference: '',
-      linkedDirectoryReferences: '',
-      echoGuard: OD_NEXT_BUNDLE_ECHO_GUARD_V2,
-      requestOrStageText: userPrompt,
-      projectAttachmentReferences: '',
-      commentAttachmentReferences: '',
-      imageReferences: '',
-      odNextRequestBundle: {
-        head: odNextBundleHead,
-        recipeIdentity: odNextRecipeIdentity,
-        runtimeFacts: odNextRuntimeFacts ?? '',
-        taskType: loadedTaskInputs.taskType,
-        attachments: loadedTaskInputs.attachmentFactsText,
-        taskConfiguration: loadedTaskInputs.taskConfigText,
-        stableContext: odNextStableContextPrompt ?? '',
-        priorTranscript: typeof priorTranscript === 'string' ? priorTranscript : '',
-        frozenSkillPackage: renderFrozenSkillRosterContext(frozenSkillPackage),
-        requestInputFacts: loadedTaskInputs.workspaceInputFactsText,
-        userSelectedSkills: resolveFrozenSkillBundleBodies(frozenSkillPackage),
-      },
-      strategyInputStage: 'request',
+    const clientSystemPrompt = [
+      renderChatTurnHostProtocolInstructions(
+        stringValue(meta.doneKey) ?? '',
+        'od_next_request',
+        // Same run locale the Bundle's own system prompt was composed with
+        // (OPEND-2765): the follow-up suggestions are user-visible prose and
+        // must not fall back to English on a localized run.
+        stringValue(locale),
+      ).text,
+      typeof systemPrompt === 'string' ? systemPrompt : '',
+    ].filter(Boolean).join('\n\n---\n\n');
+    const connectedExternalMcpReference = renderConnectedExternalMcpDirective(connectedExternalMcp);
+    const browserUnavailableGuard = renderBrowserUseUnavailablePrompt(browserUse);
+    const frozenSkillRosterContext = renderFrozenSkillRosterContext(frozenSkillPackage);
+    const userSelectedSkills = resolveFrozenSkillBundleBodies(frozenSkillPackage);
+    const composeBundle = (requestText: string, historyText: string) =>
+      composeChatAgentTextPayload({
+        formOverride,
+        daemonSystemPrompt: '',
+        runtimeToolPrompt,
+        researchCommandContract,
+        runContextPrompt,
+        connectedExternalMcpReference,
+        browserUnavailableGuard,
+        titleGenerationDirective,
+        clientSystemPrompt,
+        cwdReference: '',
+        linkedDirectoryReferences: '',
+        echoGuard: OD_NEXT_BUNDLE_ECHO_GUARD_V2,
+        requestOrStageText: requestText,
+        projectAttachmentReferences: '',
+        commentAttachmentReferences: '',
+        imageReferences: '',
+        odNextRequestBundle: {
+          head: odNextBundleHead,
+          recipeIdentity: odNextRecipeIdentity,
+          runtimeFacts: odNextRuntimeFacts ?? '',
+          taskType: loadedTaskInputs.taskType,
+          attachments: loadedTaskInputs.attachmentFactsText,
+          taskConfiguration: loadedTaskInputs.taskConfigText,
+          stableContext: odNextStableContextPrompt ?? '',
+          priorTranscript: historyText,
+          frozenSkillPackage: frozenSkillRosterContext,
+          requestInputFacts: loadedTaskInputs.workspaceInputFactsText,
+          userSelectedSkills,
+        },
+        strategyInputStage: 'request',
+      });
+
+    const rawPriorTranscript = typeof priorTranscript === 'string' ? priorTranscript : '';
+    const rawResult = composeBundle(userPrompt, rawPriorTranscript);
+
+    const safeModel =
+      typeof meta.model === 'string' && meta.model.trim() && meta.model.trim() !== 'default'
+        ? meta.model.trim()
+        : null;
+    const metadataContextWindowTokens =
+      deps.resolveContextWindowMetadata?.(def.id, safeModel) ?? null;
+    const overrideBudgetTokens =
+      deps.getContextBudgetBackoff?.(conversationId ?? null, def.id, safeModel) ?? null;
+    const windowResolution = resolveContextWindowTokens({
+      model: safeModel,
+      agentId: def.id,
+      metadataContextWindowTokens,
     });
-    return { text: result.composedPrompt };
+    const effectiveBudgetTokens = computeEffectiveContextBudgetTokens(
+      windowResolution.windowTokens,
+      overrideBudgetTokens,
+    );
+    const rawTokens = estimatePromptTokens(rawResult.composedPrompt);
+    const rawBytes = utf8ByteLength(rawResult.composedPrompt);
+
+    if (rawTokens <= effectiveBudgetTokens && rawBytes <= CONTEXT_BUDGET_MAX_SERIALIZED_BYTES) {
+      return { text: rawResult.composedPrompt };
+    }
+
+    // Over budget: compact priorTranscript (or historical turns inside a
+    // rendered multi-turn `message` when `currentPrompt` was omitted) BEFORE
+    // freezing `preparedPrompt.text` and its SHA-256 digest.
+    const hasExplicitCurrentPrompt = typeof currentPrompt === 'string';
+    let effectiveUserPrompt = userPrompt;
+    let effectivePriorTranscript = rawPriorTranscript;
+    if (!effectivePriorTranscript.trim() && !hasExplicitCurrentPrompt && typeof message === 'string') {
+      const split = splitDaemonTranscriptForOdNext(message);
+      if (split) {
+        effectivePriorTranscript = split.priorTranscript;
+        effectiveUserPrompt = split.currentUserPrompt;
+      }
+    }
+
+    if (!effectivePriorTranscript.trim()) {
+      return { text: rawResult.composedPrompt };
+    }
+
+    const fixedOnlyResult = composeBundle(effectiveUserPrompt, '');
+    const budgetResult = enforceOdNextHistoryContextBudget({
+      fixedBundleText: fixedOnlyResult.composedPrompt,
+      priorTranscript: effectivePriorTranscript,
+      model: safeModel,
+      agentId: def.id,
+      metadataContextWindowTokens,
+      overrideBudgetTokens,
+    });
+
+    if (!budgetResult.ok) {
+      return {
+        text: rawResult.composedPrompt,
+        contextBudget: {
+          compacted: false,
+          action: 'rejected_prompt_too_large',
+          estimatedTokensBefore: rawTokens,
+          estimatedTokensAfter: budgetResult.estimatedTokensAfter,
+          budgetTokens: budgetResult.budgetTokens,
+          windowTokens: budgetResult.windowTokens,
+          windowSource: budgetResult.windowSource,
+          foldedTurnCount: 0,
+          truncatedToolBlockCount: 0,
+        },
+      };
+    }
+
+    if (!budgetResult.compacted) {
+      return { text: rawResult.composedPrompt };
+    }
+
+    const compactedResult = composeBundle(effectiveUserPrompt, budgetResult.priorTranscript);
+    const compactedTokens = estimatePromptTokens(compactedResult.composedPrompt);
+    return {
+      text: compactedResult.composedPrompt,
+      contextBudget: {
+        compacted: true,
+        action: 'compacted',
+        estimatedTokensBefore: rawTokens,
+        estimatedTokensAfter: compactedTokens,
+        budgetTokens: budgetResult.budgetTokens,
+        windowTokens: budgetResult.windowTokens,
+        windowSource: budgetResult.windowSource,
+        foldedTurnCount: budgetResult.foldedTurnCount,
+        truncatedToolBlockCount: budgetResult.truncatedToolBlockCount,
+      },
+    };
   };
 }

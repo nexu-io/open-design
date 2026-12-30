@@ -99,6 +99,26 @@ export interface DaemonTranscriptBudgetRejected extends ContextBudgetMetrics {
   message: string;
 }
 
+export interface OdNextHistoryBudgetPassOrCompacted extends ContextBudgetMetrics {
+  ok: true;
+  action: 'pass' | 'compacted';
+  compacted: boolean;
+  priorTranscript: string;
+}
+
+export interface OdNextHistoryBudgetRejected extends ContextBudgetMetrics {
+  ok: false;
+  action: 'rejected_prompt_too_large';
+  compacted: false;
+  errorCode: 'AGENT_PROMPT_TOO_LARGE';
+  retryable: false;
+  message: string;
+}
+
+export type OdNextHistoryBudgetResult =
+  | OdNextHistoryBudgetPassOrCompacted
+  | OdNextHistoryBudgetRejected;
+
 export type DaemonTranscriptBudgetResult =
   | DaemonTranscriptBudgetPassOrCompacted
   | DaemonTranscriptBudgetRejected;
@@ -433,11 +453,44 @@ function groupIndicesIntoTurns(
   return turns;
 }
 
-function promptTooLargeMessage(estimatedTokens: number, budgetTokens: number): string {
+export function formatContextPromptTooLargeMessage(input: {
+  estimatedTokens: number;
+  budgetTokens: number;
+  estimatedBytes?: number | undefined;
+  maxBytes?: number | undefined;
+}): string {
+  const { estimatedTokens, budgetTokens, estimatedBytes, maxBytes } = input;
+  if (
+    typeof estimatedBytes === 'number' &&
+    typeof maxBytes === 'number' &&
+    estimatedBytes > maxBytes &&
+    estimatedTokens <= budgetTokens
+  ) {
+    const actualMiB = (estimatedBytes / (1024 * 1024)).toFixed(2);
+    const limitMiB = (maxBytes / (1024 * 1024)).toFixed(0);
+    return (
+      `This message (${actualMiB} MiB) exceeds the ${limitMiB} MiB request payload limit. ` +
+      `Remove or compress large images or attachments and try again.`
+    );
+  }
   return (
     `The current prompt and system context (~${estimatedTokens} tokens) exceed the safe context budget ` +
     `(${budgetTokens} tokens). Shorten the current message, reduce attached images/files, or start a new conversation.`
   );
+}
+
+function promptTooLargeMessage(
+  estimatedTokens: number,
+  budgetTokens: number,
+  estimatedBytes?: number,
+  maxBytes?: number,
+): string {
+  return formatContextPromptTooLargeMessage({
+    estimatedTokens,
+    budgetTokens,
+    estimatedBytes,
+    maxBytes,
+  });
 }
 
 /**
@@ -459,6 +512,7 @@ export function enforceMessageHistoryContextBudget<T extends ContextBudgetMessag
     agentId: input.agentId,
     metadataContextWindowTokens: input.metadataContextWindowTokens,
   });
+  const baseBudgetTokens = computeEffectiveContextBudgetTokens(window.windowTokens, null);
   const budgetTokens = computeEffectiveContextBudgetTokens(
     window.windowTokens,
     input.overrideBudgetTokens,
@@ -475,6 +529,8 @@ export function enforceMessageHistoryContextBudget<T extends ContextBudgetMessag
   const initial = measureMessagesPayload(input.systemPrompt, input.messages);
   const fits = (m: { bytes: number; tokens: number }) =>
     m.tokens <= budgetTokens && m.bytes <= maxBytes;
+  const fitsBase = (m: { bytes: number; tokens: number }) =>
+    m.tokens <= baseBudgetTokens && m.bytes <= maxBytes;
 
   if (fits(initial)) {
     return {
@@ -508,15 +564,25 @@ export function enforceMessageHistoryContextBudget<T extends ContextBudgetMessag
 
   const currentMessages = input.messages.slice(currentStartIndex);
   const currentOnly = measureMessagesPayload(input.systemPrompt, currentMessages);
-  if (!fits(currentOnly)) {
+  // Anti-deadlock guard: a temporary process-local 70% backoff (`budgetTokens <
+  // baseBudgetTokens`) aggressively compacts history, but must never reject a
+  // minimal current-turn-only payload that fits within the model's real
+  // `baseBudgetTokens` and `maxBytes` (otherwise a 16k backoff permanently
+  // locks out conversations whose fixed system prompt is > 16k).
+  if (!fitsBase(currentOnly)) {
     return {
       ok: false,
       action: 'rejected_prompt_too_large',
       compacted: false,
       errorCode: 'AGENT_PROMPT_TOO_LARGE',
       retryable: false,
-      message: promptTooLargeMessage(currentOnly.tokens, budgetTokens),
-      budgetTokens,
+      message: promptTooLargeMessage(
+        currentOnly.tokens,
+        baseBudgetTokens,
+        currentOnly.bytes,
+        maxBytes,
+      ),
+      budgetTokens: baseBudgetTokens,
       windowTokens: window.windowTokens,
       windowSource: window.source,
       estimatedTokensBefore: initial.tokens,
@@ -524,6 +590,25 @@ export function enforceMessageHistoryContextBudget<T extends ContextBudgetMessag
       estimatedBytesBefore: initial.bytes,
       estimatedBytesAfter: currentOnly.bytes,
       foldedTurnCount: 0,
+      truncatedToolBlockCount: 0,
+    };
+  }
+  if (!fits(currentOnly)) {
+    const droppedHistoryTurns = groupIndicesIntoTurns(input.messages, currentStartIndex).length;
+    const compacted = currentStartIndex > 0;
+    return {
+      ok: true,
+      action: compacted ? 'compacted' : 'pass',
+      compacted,
+      messages: [...currentMessages],
+      budgetTokens: baseBudgetTokens,
+      windowTokens: window.windowTokens,
+      windowSource: window.source,
+      estimatedTokensBefore: initial.tokens,
+      estimatedTokensAfter: currentOnly.tokens,
+      estimatedBytesBefore: initial.bytes,
+      estimatedBytesAfter: currentOnly.bytes,
+      foldedTurnCount: droppedHistoryTurns,
       truncatedToolBlockCount: 0,
     };
   }
@@ -691,6 +776,7 @@ export function enforceDaemonTranscriptContextBudget(input: {
     agentId: input.agentId,
     metadataContextWindowTokens: input.metadataContextWindowTokens,
   });
+  const baseBudgetTokens = computeEffectiveContextBudgetTokens(window.windowTokens, null);
   const budgetTokens = computeEffectiveContextBudgetTokens(
     window.windowTokens,
     input.overrideBudgetTokens,
@@ -755,14 +841,15 @@ export function enforceDaemonTranscriptContextBudget(input: {
     const transcriptMetrics = measureContentForBudget(input.transcript);
     const totalBytes = sysMetrics.bytes + transcriptMetrics.bytes;
     const totalTokens = sysMetrics.tokens + transcriptMetrics.tokens;
-    if (totalTokens <= budgetTokens && totalBytes <= maxBytes) {
+    const effectiveLimit = budgetTokens < baseBudgetTokens ? baseBudgetTokens : budgetTokens;
+    if (totalTokens <= effectiveLimit && totalBytes <= maxBytes) {
       return {
         ok: true,
         action: resetNativeSession ? 'session_reset_and_compacted' : 'pass',
         compacted: resetNativeSession,
         resetNativeSession,
         transcript: input.transcript,
-        budgetTokens,
+        budgetTokens: totalTokens <= budgetTokens ? budgetTokens : baseBudgetTokens,
         windowTokens: window.windowTokens,
         windowSource: window.source,
         estimatedTokensBefore: resetNativeSession
@@ -782,8 +869,8 @@ export function enforceDaemonTranscriptContextBudget(input: {
       resetNativeSession,
       errorCode: 'AGENT_PROMPT_TOO_LARGE',
       retryable: false,
-      message: promptTooLargeMessage(totalTokens, budgetTokens),
-      budgetTokens,
+      message: promptTooLargeMessage(totalTokens, effectiveLimit, totalBytes, maxBytes),
+      budgetTokens: effectiveLimit,
       windowTokens: window.windowTokens,
       windowSource: window.source,
       estimatedTokensBefore: totalTokens,
@@ -844,5 +931,387 @@ export function enforceDaemonTranscriptContextBudget(input: {
     estimatedBytesAfter: historyResult.estimatedBytesAfter,
     foldedTurnCount: historyResult.foldedTurnCount,
     truncatedToolBlockCount: historyResult.truncatedToolBlockCount,
+  };
+}
+
+/**
+ * Splits a rendered daemon transcript (`## user` / `## assistant` blocks) into
+ * historical prior transcript + latest user turn for OD Next callers that sent
+ * a multi-turn transcript in `message` without a separate `currentPrompt`.
+ * Returns `null` when `message` does not contain at least 2 structured turns.
+ */
+export function splitDaemonTranscriptForOdNext(
+  message: string,
+): { priorTranscript: string; currentUserPrompt: string } | null {
+  const parsed = parseDaemonTranscript(message);
+  if (parsed.turns.length < 2) return null;
+  let lastUserIdx = -1;
+  for (let i = parsed.turns.length - 1; i >= 0; i -= 1) {
+    if (parsed.turns[i]?.role === 'user') {
+      lastUserIdx = i;
+      break;
+    }
+  }
+  if (lastUserIdx <= 0) return null;
+  const priorTurns = parsed.turns.slice(0, lastUserIdx);
+  const currentTurn = parsed.turns[lastUserIdx]!;
+  return {
+    priorTranscript: renderDaemonTranscript(parsed.preamble, priorTurns),
+    currentUserPrompt: currentTurn.content,
+  };
+}
+
+const HANDOFF_TURN_HEADER_RE = /^(user|assistant): /gm;
+
+interface ParsedOdNextPriorTranscript {
+  format: 'daemon' | 'handoff' | 'raw';
+  preamble: string;
+  turns: Array<{ role: string; content: string }>;
+}
+
+function parseOdNextPriorTranscript(text: string): ParsedOdNextPriorTranscript {
+  const daemonParsed = parseDaemonTranscript(text);
+  if (daemonParsed.turns.length > 0) {
+    return {
+      format: 'daemon',
+      preamble: daemonParsed.preamble,
+      turns: daemonParsed.turns,
+    };
+  }
+
+  // `strategyHandoffTranscript` emits header paragraphs followed by
+  // `\n\n`-separated `user: ...` / `assistant: ...` turns.
+  const matches: Array<{ role: string; headerStart: number; bodyStart: number }> = [];
+  HANDOFF_TURN_HEADER_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = HANDOFF_TURN_HEADER_RE.exec(text)) !== null) {
+    const start = match.index;
+    // Only treat `user: ` / `assistant: ` as a turn delimiter at the start of
+    // the transcript or after a blank line (`\n\n`), matching `join('\n\n')`.
+    if (start > 0 && !/\r?\n\r?\n$/.test(text.slice(Math.max(0, start - 4), start))) {
+      continue;
+    }
+    matches.push({
+      role: match[1]!.toLowerCase(),
+      headerStart: start,
+      bodyStart: start + match[0].length,
+    });
+  }
+  if (matches.length === 0) {
+    return { format: 'raw', preamble: '', turns: [] };
+  }
+  const preamble = text.slice(0, matches[0]!.headerStart).trim();
+  const turns: Array<{ role: string; content: string }> = [];
+  for (let i = 0; i < matches.length; i += 1) {
+    const curr = matches[i]!;
+    const end = i + 1 < matches.length ? matches[i + 1]!.headerStart : text.length;
+    turns.push({
+      role: curr.role,
+      content: text.slice(curr.bodyStart, end).trim(),
+    });
+  }
+  return { format: 'handoff', preamble, turns };
+}
+
+function renderOdNextPriorTranscript(
+  format: 'daemon' | 'handoff',
+  preamble: string,
+  turns: ReadonlyArray<{ role: string; content: string }>,
+): string {
+  if (format === 'daemon') {
+    return renderDaemonTranscript(preamble, turns);
+  }
+  const sections: string[] = [];
+  if (preamble.trim()) sections.push(preamble.trim());
+  for (const turn of turns) {
+    sections.push(`${turn.role}: ${turn.content}`);
+  }
+  return sections.join('\n\n');
+}
+
+/**
+ * Deterministic 4-level pre-freeze compaction for OD Next's `priorTranscript`
+ * slot. Preserves `fixedBundleText` (OD Next head/recipe/skills/current user
+ * request) verbatim and compacts only `priorTranscript` so the frozen bundle
+ * fits within the model's context budget and 4 MiB serialized byte ceiling
+ * before its SHA-256 digest is computed.
+ */
+export function enforceOdNextHistoryContextBudget(input: {
+  fixedBundleText: string;
+  priorTranscript: string;
+  model?: string | null | undefined;
+  agentId?: string | null | undefined;
+  metadataContextWindowTokens?: number | null | undefined;
+  overrideBudgetTokens?: number | null | undefined;
+  maxBytes?: number | undefined;
+  keepRecentTurns?: number | undefined;
+}): OdNextHistoryBudgetResult {
+  const window = resolveContextWindowTokens({
+    model: input.model,
+    agentId: input.agentId,
+    metadataContextWindowTokens: input.metadataContextWindowTokens,
+  });
+  const baseBudgetTokens = computeEffectiveContextBudgetTokens(window.windowTokens, null);
+  const budgetTokens = computeEffectiveContextBudgetTokens(
+    window.windowTokens,
+    input.overrideBudgetTokens,
+  );
+  const maxBytes =
+    typeof input.maxBytes === 'number' && input.maxBytes > 0
+      ? Math.floor(input.maxBytes)
+      : CONTEXT_BUDGET_MAX_SERIALIZED_BYTES;
+  const keepRecentTurns =
+    typeof input.keepRecentTurns === 'number' && input.keepRecentTurns >= 0
+      ? Math.floor(input.keepRecentTurns)
+      : CONTEXT_BUDGET_DEFAULT_KEEP_RECENT_TURNS;
+
+  const fixedMetrics = measureContentForBudget(input.fixedBundleText);
+  const initialPriorMetrics = measureContentForBudget(input.priorTranscript);
+  const initialTotal = {
+    bytes: fixedMetrics.bytes + initialPriorMetrics.bytes,
+    tokens: fixedMetrics.tokens + initialPriorMetrics.tokens,
+  };
+  const fitsTarget = (m: { bytes: number; tokens: number }) =>
+    m.tokens <= budgetTokens && m.bytes <= maxBytes;
+  const fitsBase = (m: { bytes: number; tokens: number }) =>
+    m.tokens <= baseBudgetTokens && m.bytes <= maxBytes;
+  const measureWithPrior = (candidatePrior: string) => {
+    const pm = measureContentForBudget(candidatePrior);
+    return {
+      bytes: fixedMetrics.bytes + pm.bytes,
+      tokens: fixedMetrics.tokens + pm.tokens,
+    };
+  };
+
+  if (fitsTarget(initialTotal)) {
+    return {
+      ok: true,
+      action: 'pass',
+      compacted: false,
+      priorTranscript: input.priorTranscript,
+      budgetTokens,
+      windowTokens: window.windowTokens,
+      windowSource: window.source,
+      estimatedTokensBefore: initialTotal.tokens,
+      estimatedTokensAfter: initialTotal.tokens,
+      estimatedBytesBefore: initialTotal.bytes,
+      estimatedBytesAfter: initialTotal.bytes,
+      foldedTurnCount: 0,
+      truncatedToolBlockCount: 0,
+    };
+  }
+
+  // If even the fixed OD Next bundle + current user turn alone exceeds the real
+  // model budget or 4 MiB ceiling, reject immediately without losing history.
+  if (!fitsBase(fixedMetrics)) {
+    return {
+      ok: false,
+      action: 'rejected_prompt_too_large',
+      compacted: false,
+      errorCode: 'AGENT_PROMPT_TOO_LARGE',
+      retryable: false,
+      message: promptTooLargeMessage(
+        fixedMetrics.tokens,
+        baseBudgetTokens,
+        fixedMetrics.bytes,
+        maxBytes,
+      ),
+      budgetTokens: baseBudgetTokens,
+      windowTokens: window.windowTokens,
+      windowSource: window.source,
+      estimatedTokensBefore: initialTotal.tokens,
+      estimatedTokensAfter: fixedMetrics.tokens,
+      estimatedBytesBefore: initialTotal.bytes,
+      estimatedBytesAfter: fixedMetrics.bytes,
+      foldedTurnCount: 0,
+      truncatedToolBlockCount: 0,
+    };
+  }
+
+  // Anti-deadlock guard: if `overrideBudgetTokens` lowered `budgetTokens` below
+  // the fixed OD Next bundle itself (while `fixedMetrics` fits inside
+  // `baseBudgetTokens`), drop all prior history so the minimal cold-start turn
+  // can still reach upstream and clear the backoff on success.
+  if (!fitsTarget(fixedMetrics)) {
+    const parsedForCount = parseOdNextPriorTranscript(input.priorTranscript);
+    const hadHistory = input.priorTranscript.trim().length > 0;
+    const droppedTurns =
+      parsedForCount.turns.length > 0
+        ? groupIndicesIntoTurns(parsedForCount.turns, parsedForCount.turns.length).length
+        : hadHistory
+          ? 1
+          : 0;
+    return {
+      ok: true,
+      action: hadHistory ? 'compacted' : 'pass',
+      compacted: hadHistory,
+      priorTranscript: '',
+      budgetTokens: baseBudgetTokens,
+      windowTokens: window.windowTokens,
+      windowSource: window.source,
+      estimatedTokensBefore: initialTotal.tokens,
+      estimatedTokensAfter: fixedMetrics.tokens,
+      estimatedBytesBefore: initialTotal.bytes,
+      estimatedBytesAfter: fixedMetrics.bytes,
+      foldedTurnCount: droppedTurns,
+      truncatedToolBlockCount: 0,
+    };
+  }
+
+  // No prior transcript left to compact — fixed bundle alone fits `budgetTokens`.
+  if (!input.priorTranscript.trim()) {
+    return {
+      ok: true,
+      action: 'pass',
+      compacted: false,
+      priorTranscript: input.priorTranscript,
+      budgetTokens,
+      windowTokens: window.windowTokens,
+      windowSource: window.source,
+      estimatedTokensBefore: initialTotal.tokens,
+      estimatedTokensAfter: initialTotal.tokens,
+      estimatedBytesBefore: initialTotal.bytes,
+      estimatedBytesAfter: initialTotal.bytes,
+      foldedTurnCount: 0,
+      truncatedToolBlockCount: 0,
+    };
+  }
+
+  const parsed = parseOdNextPriorTranscript(input.priorTranscript);
+  let truncatedToolBlockCount = 0;
+
+  if (parsed.format === 'raw') {
+    const truncated = truncateHistoricalTextBlocks(input.priorTranscript);
+    truncatedToolBlockCount += truncated.truncatedCount;
+    const afterL1 = measureWithPrior(truncated.text);
+    if (fitsTarget(afterL1)) {
+      return {
+        ok: true,
+        action: 'compacted',
+        compacted: true,
+        priorTranscript: truncated.text,
+        budgetTokens,
+        windowTokens: window.windowTokens,
+        windowSource: window.source,
+        estimatedTokensBefore: initialTotal.tokens,
+        estimatedTokensAfter: afterL1.tokens,
+        estimatedBytesBefore: initialTotal.bytes,
+        estimatedBytesAfter: afterL1.bytes,
+        foldedTurnCount: 0,
+        truncatedToolBlockCount,
+      };
+    }
+    const placeholder = singleLinePlaceholderForContent('history', truncated.text);
+    const afterFold = measureWithPrior(placeholder);
+    const finalPrior = fitsTarget(afterFold) ? placeholder : '';
+    const finalMetrics = fitsTarget(afterFold) ? afterFold : fixedMetrics;
+    return {
+      ok: true,
+      action: 'compacted',
+      compacted: true,
+      priorTranscript: finalPrior,
+      budgetTokens,
+      windowTokens: window.windowTokens,
+      windowSource: window.source,
+      estimatedTokensBefore: initialTotal.tokens,
+      estimatedTokensAfter: finalMetrics.tokens,
+      estimatedBytesBefore: initialTotal.bytes,
+      estimatedBytesAfter: finalMetrics.bytes,
+      foldedTurnCount: 1,
+      truncatedToolBlockCount,
+    };
+  }
+
+  // Level 1: truncate bulky historical tool/code blocks, base64 blobs, and
+  // oversized turns (including a huge `Original user request:` preamble).
+  let preamble = parsed.preamble;
+  if (preamble.length > HISTORICAL_TURN_MAX_CHARS) {
+    const truncPreamble = truncateHistoricalTextBlocks(preamble);
+    preamble = truncPreamble.text;
+    truncatedToolBlockCount += truncPreamble.truncatedCount;
+  }
+  const level1Turns = parsed.turns.map((turn) => {
+    const res = truncateHistoricalTextBlocks(turn.content);
+    truncatedToolBlockCount += res.truncatedCount;
+    return res.truncatedCount > 0 ? { ...turn, content: res.text } : turn;
+  });
+  const level1Rendered = renderOdNextPriorTranscript(parsed.format, preamble, level1Turns);
+  const afterLevel1 = measureWithPrior(level1Rendered);
+  if (fitsTarget(afterLevel1)) {
+    return {
+      ok: true,
+      action: 'compacted',
+      compacted: true,
+      priorTranscript: level1Rendered,
+      budgetTokens,
+      windowTokens: window.windowTokens,
+      windowSource: window.source,
+      estimatedTokensBefore: initialTotal.tokens,
+      estimatedTokensAfter: afterLevel1.tokens,
+      estimatedBytesBefore: initialTotal.bytes,
+      estimatedBytesAfter: afterLevel1.bytes,
+      foldedTurnCount: 0,
+      truncatedToolBlockCount,
+    };
+  }
+
+  // Level 2 & Level 3: keep the most recent `keepRecentTurns` full turns and
+  // fold older turns to single-line placeholders; if still over budget,
+  // progressively fold remaining turns from oldest to newest down to 0.
+  const turnGroups = groupIndicesIntoTurns(level1Turns, level1Turns.length);
+  const startKeep = Math.min(keepRecentTurns, turnGroups.length);
+  for (let kept = startKeep; kept >= 0; kept -= 1) {
+    const foldCount = turnGroups.length - kept;
+    const foldedSet = new Set<number>();
+    for (let t = 0; t < foldCount; t += 1) {
+      for (const idx of turnGroups[t]!) foldedSet.add(idx);
+    }
+    const candidateTurns = level1Turns.map((turn, idx) =>
+      foldedSet.has(idx)
+        ? { ...turn, content: singleLinePlaceholderForContent(turn.role, turn.content) }
+        : turn,
+    );
+    const rendered = renderOdNextPriorTranscript(parsed.format, preamble, candidateTurns);
+    const measured = measureWithPrior(rendered);
+    if (fitsTarget(measured)) {
+      return {
+        ok: true,
+        action: 'compacted',
+        compacted: true,
+        priorTranscript: rendered,
+        budgetTokens,
+        windowTokens: window.windowTokens,
+        windowSource: window.source,
+        estimatedTokensBefore: initialTotal.tokens,
+        estimatedTokensAfter: measured.tokens,
+        estimatedBytesBefore: initialTotal.bytes,
+        estimatedBytesAfter: measured.bytes,
+        foldedTurnCount: foldCount,
+        truncatedToolBlockCount,
+      };
+    }
+  }
+
+  // Extreme case: hundreds of folded placeholders or preamble alone still exceed
+  // budget, even though fixedBundleText fits. Keep short preamble if it fits,
+  // otherwise omit priorTranscript entirely.
+  const shortPreamble = preamble ? singleLinePlaceholderForContent('history', preamble) : '';
+  const preambleMetrics = shortPreamble ? measureWithPrior(shortPreamble) : fixedMetrics;
+  const finalPrior = shortPreamble && fitsTarget(preambleMetrics) ? shortPreamble : '';
+  const finalMetrics = finalPrior ? preambleMetrics : fixedMetrics;
+  return {
+    ok: true,
+    action: 'compacted',
+    compacted: true,
+    priorTranscript: finalPrior,
+    budgetTokens,
+    windowTokens: window.windowTokens,
+    windowSource: window.source,
+    estimatedTokensBefore: initialTotal.tokens,
+    estimatedTokensAfter: finalMetrics.tokens,
+    estimatedBytesBefore: initialTotal.bytes,
+    estimatedBytesAfter: finalMetrics.bytes,
+    foldedTurnCount: turnGroups.length,
+    truncatedToolBlockCount,
   };
 }

@@ -908,6 +908,7 @@ function classification(
     'membership_concurrency_limit',
     'workspace_credits_exhausted',
     'amr_insufficient_balance',
+    'provider_payment_required',
     'amr_tier_upgrade_required',
   ].includes(failure_detail) || failure_category === 'entitlement_required';
   const localModel = [
@@ -1115,9 +1116,20 @@ function classifyRunFailureBase(
     errorCode === 'PROVIDER_PAYMENT_REQUIRED' ||
     amrFailure?.code === 'AMR_INSUFFICIENT_BALANCE'
   ) {
+    const serviceBalanceFailure =
+      errorCode === 'PROVIDER_PAYMENT_REQUIRED'
+        ? 'PROVIDER_PAYMENT_REQUIRED'
+        : errorCode === 'AMR_INSUFFICIENT_BALANCE'
+          ? 'AMR_INSUFFICIENT_BALANCE'
+          : hasVelaKeyBalanceErrorEvent(events)
+            ? 'AMR_INSUFFICIENT_BALANCE'
+            : classifyAgentServiceFailure(text, {
+                agentId: input.agentId ?? null,
+              });
+    const isProviderPayment = serviceBalanceFailure === 'PROVIDER_PAYMENT_REQUIRED';
     return classification(
       'insufficient_balance',
-      'amr_insufficient_balance',
+      isProviderPayment ? 'provider_payment_required' : 'amr_insufficient_balance',
       'session_init',
       false,
       'recharge',
@@ -1327,7 +1339,9 @@ function classifyRunFailureBase(
   ) {
     return classification(
       'insufficient_balance',
-      'amr_insufficient_balance',
+      serviceFailure === 'PROVIDER_PAYMENT_REQUIRED'
+        ? 'provider_payment_required'
+        : 'amr_insufficient_balance',
       'session_init',
       false,
       'recharge',
@@ -1894,6 +1908,9 @@ export function canonicalErrorCodeForFailure(
     if (genericCoarse || current === 'RATE_LIMITED') {
       if (agentId === 'amr' || options.isVelaKeyBalance === true) {
         return 'AMR_INSUFFICIENT_BALANCE';
+      }
+      if (failure.failure_detail === 'provider_payment_required') {
+        return 'PROVIDER_PAYMENT_REQUIRED';
       }
       if (agentId && agentId !== 'amr') {
         return 'PROVIDER_PAYMENT_REQUIRED';

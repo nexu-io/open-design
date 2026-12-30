@@ -379,6 +379,7 @@ interface RunCreateMeta extends InternalRunCreateInput, JsonRecord {
   projectMetadata?: ProjectMetadata;
   workspaceScope?: RunWorkspaceScope | null;
   odNextTaskInputSnapshot?: OdNextTaskInputSnapshotDescriptor | null;
+  odNextContextBudget?: ChatRun['odNextContextBudget'];
 }
 
 /**
@@ -607,6 +608,7 @@ export interface RegisterRunRoutesDeps {
       taskInputSnapshot: OdNextTaskInputSnapshotDescriptor;
     }) => Promise<{
       text: string;
+      contextBudget?: ChatRun['odNextContextBudget'];
     }>;
   };
   lifecycle: {
@@ -2564,6 +2566,7 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
           taskInputSnapshot: createdTaskInputSnapshot,
         });
         preparedPromptBundleText = preparedPrompt.text;
+        meta.odNextContextBudget = preparedPrompt.contextBudget ?? null;
       } catch (error) {
         removeOdNextTaskInputSnapshotBestEffort(
           createdTaskInputSnapshot,
@@ -2593,6 +2596,7 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
                 }
                 if (createdTaskInputSnapshot) {
                   candidate.odNextTaskInputSnapshot = createdTaskInputSnapshot;
+                  candidate.odNextContextBudget = meta.odNextContextBudget ?? null;
                   // `createOrReuse` persisted the optimistic Run before the
                   // claim hook ran. Persist the daemon-owned descriptor now,
                   // while the frozen bytes already exist and before the

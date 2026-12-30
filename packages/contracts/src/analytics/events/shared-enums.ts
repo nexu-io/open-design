@@ -322,6 +322,7 @@ export type TrackingRunFailureDetail =
   | 'workspace_credits_exhausted'
   | 'rate_limit_429'
   | 'amr_insufficient_balance'
+  | 'provider_payment_required'
   | 'amr_tier_upgrade_required'
   | 'model_not_found'
   | 'model_not_supported'
@@ -459,6 +460,7 @@ export type TrackingRunPolicyReason =
   | 'hard_quota'
   | 'workspace_credits_exhausted'
   | 'amr_insufficient_balance'
+  | 'provider_payment_required'
   | 'amr_tier_upgrade_required'
   | 'entitlement_required'
   | 'none';
