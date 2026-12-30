@@ -113,66 +113,54 @@ import { RiFolderOpenLine, RiLoginBoxLine } from 'open-design-ui/icons';
 
 // Split mutually-exclusive AssetsPage sub-surfaces so /studio/assets, /create/*, and /sound
 // only download the workspace UI they actually render.
-let resolvedAssetComposer: typeof AssetComposerComponent | null = null;
 let assetComposerPromise: Promise<{ default: typeof AssetComposerComponent }> | null = null;
 function loadAssetComposer() {
   assetComposerPromise ??= import('./AssetComposer').then(mod => {
-    resolvedAssetComposer = mod.AssetComposer;
     return { default: mod.AssetComposer };
   });
   return assetComposerPromise;
 }
 const LazyAssetComposer = lazy(loadAssetComposer);
 
-let resolvedAssetDetailWorkspace: typeof AssetDetailWorkspaceComponent | null = null;
 let assetDetailWorkspacePromise: Promise<{ default: typeof AssetDetailWorkspaceComponent }> | null = null;
 function loadAssetDetailWorkspace() {
   assetDetailWorkspacePromise ??= import('./AssetDetailWorkspace').then(mod => {
-    resolvedAssetDetailWorkspace = mod.AssetDetailWorkspace;
     return { default: mod.AssetDetailWorkspace };
   });
   return assetDetailWorkspacePromise;
 }
 const LazyAssetDetailWorkspace = lazy(loadAssetDetailWorkspace);
 
-let resolvedSoundStudioWorkspace: typeof SoundStudioWorkspaceComponent | null = null;
 let soundStudioWorkspacePromise: Promise<{ default: typeof SoundStudioWorkspaceComponent }> | null = null;
 function loadSoundStudioWorkspace() {
   soundStudioWorkspacePromise ??= import('./SoundStudioWorkspace').then(mod => {
-    resolvedSoundStudioWorkspace = mod.SoundStudioWorkspace;
     return { default: mod.SoundStudioWorkspace };
   });
   return soundStudioWorkspacePromise;
 }
 const LazySoundStudioWorkspace = lazy(loadSoundStudioWorkspace);
 
-let resolvedAudioStudioLanding: typeof AudioStudioLandingComponent | null = null;
 let audioStudioLandingPromise: Promise<{ default: typeof AudioStudioLandingComponent }> | null = null;
 function loadAudioStudioLanding() {
   audioStudioLandingPromise ??= import('./AudioStudioLanding').then(mod => {
-    resolvedAudioStudioLanding = mod.AudioStudioLanding;
     return { default: mod.AudioStudioLanding };
   });
   return audioStudioLandingPromise;
 }
 const LazyAudioStudioLanding = lazy(loadAudioStudioLanding);
 
-let resolvedStudioIdeas: typeof StudioIdeasComponent | null = null;
 let studioIdeasPromise: Promise<{ default: typeof StudioIdeasComponent }> | null = null;
 function loadStudioIdeas() {
   studioIdeasPromise ??= import('./StudioIdeas').then(mod => {
-    resolvedStudioIdeas = mod.StudioIdeas;
     return { default: mod.StudioIdeas };
   });
   return studioIdeasPromise;
 }
 const LazyStudioIdeas = lazy(loadStudioIdeas);
 
-let resolvedAssetsReferencePicker: typeof AssetsReferencePickerComponent | null = null;
 let assetsReferencePickerPromise: Promise<{ default: typeof AssetsReferencePickerComponent }> | null = null;
 function loadAssetsReferencePicker() {
   assetsReferencePickerPromise ??= import('./AssetsReferencePicker').then(mod => {
-    resolvedAssetsReferencePicker = mod.AssetsReferencePicker;
     return { default: mod.AssetsReferencePicker };
   });
   return assetsReferencePickerPromise;
@@ -1126,12 +1114,12 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     for (const node of targets) node.addEventListener('scroll', onScroll, { passive: true });
     return () => { for (const node of targets) node.removeEventListener('scroll', onScroll); };
   }, [canCollapseDock]);
-  const StudioIdeasView = resolvedStudioIdeas ?? LazyStudioIdeas;
-  const AssetComposerView = resolvedAssetComposer ?? LazyAssetComposer;
-  const AssetDetailWorkspaceView = resolvedAssetDetailWorkspace ?? LazyAssetDetailWorkspace;
-  const SoundStudioWorkspaceView = resolvedSoundStudioWorkspace ?? LazySoundStudioWorkspace;
-  const AudioStudioLandingView = resolvedAudioStudioLanding ?? LazyAudioStudioLanding;
-  const AssetsReferencePickerView = resolvedAssetsReferencePicker ?? LazyAssetsReferencePicker;
+  const StudioIdeasView = LazyStudioIdeas;
+  const AssetComposerView = LazyAssetComposer;
+  const AssetDetailWorkspaceView = LazyAssetDetailWorkspace;
+  const SoundStudioWorkspaceView = LazySoundStudioWorkspace;
+  const AudioStudioLandingView = LazyAudioStudioLanding;
+  const AssetsReferencePickerView = LazyAssetsReferencePicker;
 
   const guideModel = guestGrantSignup ? studioModels?.preferred : studioModels?.selected;
   const studioGuide = studio && <Suspense fallback={null}><StudioIdeasView destination={studio.destination} active={active} onPrompt={applyPrompt}
