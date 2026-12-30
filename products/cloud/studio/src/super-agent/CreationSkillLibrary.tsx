@@ -3,6 +3,7 @@ import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { RiCloseLine, RiSearchLine } from 'open-design-ui/icons';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import { CategoryStrip } from '../motion/CategoryStrip';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useI18n } from '../i18n/I18n';
 import { ResourceThumbnail, resourceDisplaySubtitle, resourceDisplayTitle, resourceKey } from './ResourcePickerDialog';
@@ -47,20 +48,17 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect }: {
       }
     }}>
       <header>
-        <div className="om-creation-skills-heading">
-          <h1>{t('Skill library')}</h1>
-          <Input type="search" value={query} onChange={event => setQuery(event.target.value)}
-            placeholder={t('Search skills and workflows…')} aria-label={t('Search skills and workflows…')}
-            prefix={<RiSearchLine size={16} />} />
-          <Button ref={closeButton} type="button" variant="ghost" aria-label={t('Close')}
-            icon={<RiCloseLine size={18} />} onClick={onClose} />
-        </div>
-        <div className="om-creation-skills-scenes">
+        <CategoryStrip label={t('Skill library')} selection={String(scene)} neutral>
           {filters.map(({ label, id }) => (
             <Button key={id} variant="plain" type="button" aria-pressed={scene === id}
               onClick={() => setScene(id)}>{label}</Button>
           ))}
-        </div>
+        </CategoryStrip>
+        <Input type="search" value={query} onChange={event => setQuery(event.target.value)}
+          placeholder={t('Search skills and workflows…')} aria-label={t('Search skills and workflows…')}
+          prefix={<RiSearchLine size={16} />} />
+        <Button ref={closeButton} type="button" variant="ghost" aria-label={t('Close')}
+          icon={<RiCloseLine size={18} />} onClick={onClose} />
       </header>
       {result?.failed && <div role="status">{t('Could not load workspace resources')}
         <Button variant="ghost" onClick={retry}>{t('Retry')}</Button>
