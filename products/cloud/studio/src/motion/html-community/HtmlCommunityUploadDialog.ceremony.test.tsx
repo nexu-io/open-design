@@ -219,7 +219,7 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
 
   it('keeps the draft preview on device before publication and after a sign-in prompt', async () => {
     const upload = vi.spyOn(htmlCommunityClient, 'uploadAndDeploy')
-      .mockRejectedValue(new HtmlCommunityApiError('Sign in to publish', 401, 'AUTH_REQUIRED'));
+      .mockRejectedValue(new HtmlCommunityApiError('Authentication required', 401, 'UNAUTHORIZED'));
     await act(async () => {
       root = createRoot(container);
       root.render(
@@ -244,7 +244,8 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
       button('Publish Now')!.click();
       await new Promise(resolve => setTimeout(resolve, 60));
     });
-    expect(document.body.querySelector('.om-html-step2-error-bar [role="alert"]')?.textContent).toContain('Sign in to publish');
+    expect(document.body.querySelector('.om-html-step2-error-bar [role="alert"]')?.textContent).toContain('Sign in to deploy to Cloud.');
+    expect(document.body.textContent).not.toContain('Authentication required');
     expect(document.body.querySelector('.om-html-step2-form [role="alert"]')).toBeNull();
     expect(button('Sign in to Cloud')).toBeDefined();
     expect(button('Save local preview')).toBeUndefined();
