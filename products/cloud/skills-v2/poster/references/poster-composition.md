@@ -9,7 +9,7 @@ Choose the deliverable format strictly from the user's requested output:
 | User asks for | Deliverable format | Rules |
 | --- | --- | --- |
 | Independent poster image, campaign KV, store cover, PNG/JPG visual, or explicitly forbids HTML boxes | **Standalone generated raster image (PNG)** | Use multimodal image generation (and image-edit passes if needed). Never fake a requested image file with an HTML screenshot or CSS card unless the user explicitly asks for an HTML poster. |
-| Editable poster layout, multi-card social carousel with dense Chinese/English copy, printable layout, or iterative text tweaks | **Editable HTML/SVG design project** | Author crisp semantic HTML/CSS/SVG at exact target canvas dimensions, verify zero clipping in a headless browser, and verify any requested export with available tools. Disclose unavailable formats. |
+| Editable poster layout, dense social carousel with no fixed format, printable layout, or iterative text tweaks | **Editable HTML/SVG design project** | Author crisp semantic HTML/CSS/SVG at exact target canvas dimensions, verify zero clipping in a headless browser, and verify any requested export with available tools. Disclose unavailable formats. |
 
 ## 2. Aspect ratios and safe margins
 
@@ -26,7 +26,7 @@ Choose the deliverable format strictly from the user's requested output:
    - Maintain clear scale separation: hero title ≥ 2.5× subtitle size; limit to 2 font families and 3 palette roles (dominant ground, secondary surface, 1 high-contrast accent).
 3. **Typography accuracy on generated raster images:**
    - Keep generated in-image text ultra-short (brand name or 2–6 words max).
-   - If the poster requires long Chinese paragraphs, bulleted specs, pricing tables, or pixel-exact CJK legibility, either generate clean art-only imagery and composite crisp typography via HTML/SVG export, or verify every single glyph visually before delivery—never ship garbled or hallucinated characters.
+   - If the poster requires long Chinese paragraphs, bulleted specs, pricing tables, or pixel-exact CJK legibility, verify every glyph visually. Keep an explicit image request on the raster route. For editable or open formats, pair clean art with crisp HTML/SVG typography. Never ship garbled or hallucinated characters.
 
 ## 4. Visual verification checklist
 

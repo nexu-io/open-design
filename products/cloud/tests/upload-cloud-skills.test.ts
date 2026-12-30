@@ -127,6 +127,7 @@ test('campaign posters load the packaged marketing profile before authoring', as
   assert.match(profile.content, /licensed user- or brand-supplied photographs/);
   assert.match(profile.content, /actual placement size/);
   assert.match(profile.content, /standalone PNG.*editable HTML\/SVG/i);
+  assert.match(profile.content, /explicit image request wins even with dense copy/i);
   assert.match(profile.content, /Never claim CMYK conversion/);
 });
 
@@ -157,6 +158,8 @@ test('packaged search workflows use bounded fact checks and carry selected image
   assert.match(motion, /before scripting.*fact-check/i);
   assert.match(motion, /"project": "_outputs".*image import item/);
   assert.match(motion, /action="import".*source: "conversation_outputs".*path: "assets\/stock\/<file>".*checkJobId.*confirmed/);
+  assert.match(motion, /writable Design or Game mount.*only if authorized/);
+  assert.match(motion, /params=\{ projectId, path: "assets\/stock\/<file>" \}.*same source and path/);
   assert.match(motion, /action="import".*assetId.*requestId.*params=\{ projectId, versionId \}/);
   assert.match(motion, /items\[0\]\.path.*Never embed raw.*assets\/stock/);
   assert.match(files.get('brand/SKILL.md')!, /brand name only or a blocked site.*brand-extraction\.md/i);

@@ -33,7 +33,7 @@ At 1080 px wide, start with minimum sizes of 48 px for headline, 32 for subhead,
 
 ## Verify the deliverable
 
-- Default to a standalone PNG through multimodal generation or editing. Use editable HTML/SVG only for requested layouts or dense text, with one canvas per size. Honor explicit file requests. Never substitute a page for an image or add an unrequested wrapper.
+- Default to a standalone PNG through multimodal generation or editing. An explicit image request wins even with dense copy. Check every glyph and disclose any text you cannot reproduce. Use editable HTML/SVG for requested layouts or dense text when the format is open, with one canvas per size. Never substitute a page for an image or add an unrequested wrapper.
 - Check each variant at full size, 50% and actual placement size. Can a viewer name the subject and offer immediately? Does the action still read? Fix broken fonts or assets, clipped glyphs, distorted hands or products, stray interface elements and weak contrast. Compare locked text and logo geometry with the originals again.
 - For print layouts, set physical trim dimensions, allow 3–5 mm bleed per side and keep critical content at least 5 mm inside trim unless the printer specifies otherwise. Record prepress targets for printer confirmation (300 dpi, or 150 dpi for approved large format, CMYK profile and single-ink black text). State what remains for prepress. Never claim CMYK conversion, a print-ready PDF or any export without a verified result.
 - List delivered files, sizes and source variants. Disclose unavailable exports and unresolved rights or copy issues.

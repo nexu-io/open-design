@@ -16,7 +16,7 @@ Produce striking, legible single-frame promotional visuals—either as standalon
    - When the user asks for an independent poster image, store box art, promotional cover, PNG/JPG file, or explicitly forbids HTML boxes, produce a real image file via multimodal generation/editing—**never fake a requested PNG poster with an HTML page or CSS frame**.
    - Never take a raw gameplay or product-page screenshot with UI buttons, browser chrome, or webpage card frames and slap text on top when commercial store art or an independent poster was requested—extract only the real subject and compose a clean focal visual with concise copy.
 2. **Editable HTML/SVG poster — only when requested or text-dense:**
-   - Use an editable design project when the user explicitly requests editable HTML/SVG layout, printable layout, or dense multi-paragraph CJK typography where pixel-perfect editable copy is essential (verify requested exports before promising files).
+   - Use an editable design project when the user explicitly requests editable HTML/SVG layout, printable layout, or when the format is open and dense copy needs precise typography (verify requested exports before promising files).
 
 ## 2. Core workflow (80% path)
 
