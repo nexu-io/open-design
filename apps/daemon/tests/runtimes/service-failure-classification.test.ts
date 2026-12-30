@@ -53,7 +53,19 @@ describe('classifyAgentServiceFailure', () => {
       classifyAgentServiceFailure('insufficient balance', { agentId: 'amr' }),
     ).toBe('AMR_INSUFFICIENT_BALANCE');
     expect(
+      classifyAgentServiceFailure('余额不足，请充值', { agentId: 'amr' }),
+    ).toBe('AMR_INSUFFICIENT_BALANCE');
+    expect(
       classifyAgentServiceFailure('insufficient balance', { agentId: 'byok-opencode' }),
+    ).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(
+      classifyAgentServiceFailure('余额不足，请充值', { agentId: 'byok-opencode' }),
+    ).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(
+      classifyAgentServiceFailure('预扣费额度失败', { agentId: 'claude' }),
+    ).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(
+      classifyAgentServiceFailure('insufficient wallet balance', { agentId: 'claude' }),
     ).toBe('PROVIDER_PAYMENT_REQUIRED');
   });
 

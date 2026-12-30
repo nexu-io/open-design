@@ -112,6 +112,55 @@ describe('OPEND-9028 web QUOTA_EXCEEDED guidance and card rendering', () => {
     expect(within(card).getByText('额度已用尽')).toBeTruthy();
     expect(within(card).queryByRole('button', { name: '重试' })).toBeNull();
   });
+
+  it('also hides the Retry button on Cloud for legacy persisted RATE_LIMITED + hard_quota records', () => {
+    const legacyQuotaEvent: Extract<AgentEvent, { kind: 'status' }> = {
+      kind: 'status',
+      label: 'error',
+      code: 'RATE_LIMITED',
+      detail: 'You exceeded your current quota',
+      failureCategory: 'rate_limit',
+      failureDetail: 'hard_quota',
+      retryable: false,
+    };
+    render(
+      <ChatPane
+        messages={[
+          { id: 'user-1', role: 'user', content: 'Design a pricing page', createdAt: 0 },
+          {
+            id: 'asst-legacy-quota',
+            role: 'assistant',
+            content: '',
+            createdAt: 1_000,
+            endedAt: 2_000,
+            runId: 'run-legacy-quota',
+            runStatus: 'failed',
+            agentId: 'amr',
+            events: [legacyQuotaEvent],
+          },
+        ]}
+        streaming={false}
+        error={null}
+        projectId="proj-quota"
+        projectFiles={[]}
+        onEnsureProject={async () => 'proj-quota'}
+        onSend={vi.fn()}
+        onStop={vi.fn()}
+        onRetry={vi.fn()}
+        conversations={[
+          { projectId: 'proj-quota', id: 'conv-1', title: 'Quota test', createdAt: 0, updatedAt: 0 },
+        ]}
+        activeConversationId="conv-1"
+        onSelectConversation={vi.fn()}
+        onDeleteConversation={vi.fn()}
+        config={{ mode: 'daemon', agentId: 'amr', agentCliEnv: {} } as AppConfig}
+      />,
+    );
+
+    const card = screen.getByTestId('chat-run-error-card');
+    expect(within(card).getByText('额度已用尽')).toBeTruthy();
+    expect(within(card).queryByRole('button', { name: '重试' })).toBeNull();
+  });
 });
 
 describe('OPEND-9028 pure BYOK API context budget compaction', () => {

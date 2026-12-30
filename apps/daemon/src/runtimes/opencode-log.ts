@@ -8,6 +8,10 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import {
+  isMembershipConcurrencyLimitFailure,
+  isModelWindowLimitFailure,
+} from '@open-design/contracts';
 import { redactSecrets } from '../redact.js';
 import { classifyAgentServiceFailure, type AgentServiceFailureCode } from './auth.js';
 
@@ -87,7 +91,7 @@ const SERVICE_ERROR_MESSAGE_RE =
   /usage limit|rate[ _-]?limit|quota|limit reached|insufficient|credit|balance|overloaded|unavailable|unauthor|authenticat|invalid[ _-]?(?:api[ _-]?)?key|api key|\/login|exhaust|too many requests/i;
 
 const HARD_QUOTA_MESSAGE_RE =
-  /\b(session limit|usage limit|limit reached|quota|billing (?:hard )?limit|insufficient[ _-]?(?:quota|credit|funds)|exceeded your current quota)\b/i;
+  /\b(session limit|usage limit|limit reached|quota|billing (?:hard )?limit|insufficient[ _-]?quota|exceeded your current quota)\b/i;
 
 function pickServiceErrorMessage(line: string): string | null {
   const re = /"message":"((?:[^"\\]|\\.)*)"/g;
@@ -140,6 +144,7 @@ function defaultMessageForCode(code: OpenCodeServiceFailure['code']): string {
 // first, and fall back to keyword matching the extracted message only.
 export function extractOpenCodeServiceFailure(
   logTail: string,
+  options: { agentId?: string | null } = {},
 ): OpenCodeServiceFailure | null {
   if (!logTail || !logTail.trim()) return null;
   const lines = logTail.split(/\r?\n/);
@@ -160,17 +165,37 @@ export function extractOpenCodeServiceFailure(
   const statusMatch = /"statusCode":\s*(\d{3})/.exec(line);
   const statusCode = statusMatch ? Number(statusMatch[1]) : null;
   const message = pickServiceErrorMessage(line);
+  const effectiveAgentId = options.agentId ?? 'opencode';
 
   let code: OpenCodeServiceFailure['code'] | null =
     statusCode != null ? codeFromStatus(statusCode) : null;
-  if (code === 'RATE_LIMITED' && message && HARD_QUOTA_MESSAGE_RE.test(message)) {
-    code = 'QUOTA_EXCEEDED';
+  if (code === 'RATE_LIMITED' && message) {
+    const isTransientWindow =
+      isModelWindowLimitFailure(message) || isMembershipConcurrencyLimitFailure(message);
+    if (!isTransientWindow) {
+      const classified = classifyAgentServiceFailure(message, { agentId: effectiveAgentId });
+      if (
+        classified === 'PROVIDER_PAYMENT_REQUIRED' ||
+        classified === 'AMR_INSUFFICIENT_BALANCE' ||
+        classified === 'QUOTA_EXCEEDED'
+      ) {
+        code = classified;
+      } else if (HARD_QUOTA_MESSAGE_RE.test(message)) {
+        code = 'QUOTA_EXCEEDED';
+      }
+    }
   }
-  if (!code && message) code = classifyAgentServiceFailure(message);
+  if (!code && message) {
+    code = classifyAgentServiceFailure(message, { agentId: effectiveAgentId });
+  }
   if (!code) return null;
-  const retryable = code === 'UPSTREAM_UNAVAILABLE' || (
-    code === 'RATE_LIMITED' && !HARD_QUOTA_MESSAGE_RE.test(message ?? '')
-  );
+  const isModelWindow = Boolean(message && isModelWindowLimitFailure(message));
+  const isConcurrencyLimit = Boolean(message && isMembershipConcurrencyLimitFailure(message));
+  const retryable =
+    code === 'UPSTREAM_UNAVAILABLE' ||
+    (code === 'RATE_LIMITED' &&
+      !isConcurrencyLimit &&
+      (isModelWindow || !HARD_QUOTA_MESSAGE_RE.test(message ?? '')));
 
   const detail = code === 'PROVIDER_PAYMENT_REQUIRED' && message
     ? redactSecrets(message).slice(0, 300) : message;
@@ -202,11 +227,11 @@ export function readOpenCodePaymentFailure(raw: string): string | null {
 // the current run via `since`), and classify it.
 export function readOpenCodeServiceFailure(
   env: Record<string, string | undefined>,
-  options: { since?: number } = {},
+  options: { since?: number; agentId?: string | null } = {},
 ): OpenCodeServiceFailure | null {
   const logDir = resolveOpenCodeLogDir(env);
   if (!logDir) return null;
   const tail = readLatestOpenCodeLogTail(logDir, options);
   if (!tail) return null;
-  return extractOpenCodeServiceFailure(tail);
+  return extractOpenCodeServiceFailure(tail, { agentId: options.agentId ?? 'opencode' });
 }

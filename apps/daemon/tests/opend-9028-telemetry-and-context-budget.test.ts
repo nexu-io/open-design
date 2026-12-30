@@ -294,6 +294,7 @@ describe('OPEND-9028 daemon server pre-send context budget & canonical ACP error
   const originalEnv: Record<string, string | undefined> = {
     PATH: process.env.PATH,
     OD_AGENT_HOME: process.env.OD_AGENT_HOME,
+    OD_NEXT_STRATEGY_ROLLOUT: process.env.OD_NEXT_STRATEGY_ROLLOUT,
     POSTHOG_KEY: process.env.POSTHOG_KEY,
     POSTHOG_HOST: process.env.POSTHOG_HOST,
     LANGFUSE_PUBLIC_KEY: process.env.LANGFUSE_PUBLIC_KEY,
@@ -321,7 +322,9 @@ describe('OPEND-9028 daemon server pre-send context budget & canonical ACP error
     }
   });
 
-  async function setupFakeKimiServer(opts: { promptErrorMessage?: string } = {}) {
+  async function setupFakeKimiServer(
+    opts: { promptErrorMessage?: string; odNextStrategyMode?: 'off' | 'active' } = {},
+  ) {
     agentHomeDir = await mkdtemp(path.join(os.tmpdir(), 'od-9028-home-'));
     binDir = await mkdtemp(path.join(os.tmpdir(), 'od-9028-bin-'));
     const logPath = path.join(binDir, 'invocations.jsonl');
@@ -340,6 +343,7 @@ describe('OPEND-9028 daemon server pre-send context budget & canonical ACP error
     await chmod(bin, 0o755);
 
     process.env.OD_AGENT_HOME = agentHomeDir;
+    process.env.OD_NEXT_STRATEGY_ROLLOUT = opts.odNextStrategyMode ?? 'off';
     process.env.PATH = [binDir, '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(delimiter);
     delete process.env.POSTHOG_KEY;
     delete process.env.POSTHOG_HOST;
@@ -354,6 +358,7 @@ describe('OPEND-9028 daemon server pre-send context budget & canonical ACP error
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         agentId: 'kimi',
+        odNextStrategyMode: opts.odNextStrategyMode ?? 'off',
         telemetry: { metrics: false, content: false, artifactManifest: false },
         privacyDecisionAt: Date.now(),
       }),
@@ -447,8 +452,9 @@ describe('OPEND-9028 daemon server pre-send context budget & canonical ACP error
     expect(invocations).toHaveLength(0);
   });
 
-  it('compacts an oversized multi-turn transcript pre-spawn and emits context_budget_v1 diagnostic', async () => {
+  it('compacts an oversized multi-turn transcript pre-spawn and sends the actually compacted prompt', async () => {
     const { url, projectId, conversationId, headers } = await setupFakeKimiServer({
+      odNextStrategyMode: 'off',
       promptErrorMessage: 'session limit reached for this workspace',
     });
     // Build 10 large historical turns (> 320 KB total) + small current turn
@@ -491,6 +497,58 @@ describe('OPEND-9028 daemon server pre-send context budget & canonical ACP error
     expect(Number(budgetDiag?.data.estimatedTokensAfter)).toBeLessThan(
       Number(budgetDiag?.data.estimatedTokensBefore),
     );
+    // Verify the actual prompt sent over ACP was genuinely compacted (no fake diagnostic).
+    const promptBudgetDiag = events.find(
+      (ev) => ev.event === 'agent' && ev.data?.type === 'diagnostic' && ev.data?.name === 'prompt_budget_v1',
+    );
+    expect(promptBudgetDiag).toBeDefined();
+    expect(Number(promptBudgetDiag!.data.promptBytes)).toBeLessThan(longTranscript.length);
+  });
+
+  it('OD Next initial run measures exact persistedStrategyFinalText without false compaction and rejects oversized payloads pre-spawn', async () => {
+    const { url, projectId, conversationId, headers, logPath } = await setupFakeKimiServer({
+      odNextStrategyMode: 'active',
+      promptErrorMessage: 'session limit reached for this workspace',
+    });
+    await writeFile(logPath, '', 'utf8');
+    const hugeOdNextRequest = 'Z'.repeat(320_000);
+    const resp = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'kimi',
+        message: hugeOdNextRequest,
+        currentPrompt: hugeOdNextRequest,
+      }),
+    });
+    expect(resp.status).toBe(202);
+    const { runId } = (await resp.json()) as { runId: string };
+    const run = await waitForRun(url, runId, headers);
+
+    expect(run.status).toBe('failed');
+    expect(run.errorCode).toBe('AGENT_PROMPT_TOO_LARGE');
+
+    const rawEvents = await readFile(run.eventsLogPath, 'utf8');
+    const events = rawEvents
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { event: string; data: Record<string, unknown> });
+    const budgetDiag = events.find(
+      (ev) => ev.event === 'diagnostic' && ev.data?.type === 'context_budget_v1',
+    );
+    expect(budgetDiag?.data.contextCompacted).toBe(false);
+    expect(budgetDiag?.data.contextBudgetAction).toBe('rejected_prompt_too_large');
+
+    const invocations = (await readFile(logPath, 'utf8').catch(() => ''))
+      .trim()
+      .split('\n')
+      .filter(Boolean);
+    expect(invocations).toHaveLength(0);
   });
 
   it('surfaces QUOTA_EXCEEDED over ACP when upstream reports hard quota exhaustion', async () => {

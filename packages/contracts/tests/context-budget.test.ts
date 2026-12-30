@@ -245,7 +245,7 @@ describe('enforceDaemonTranscriptContextBudget', () => {
       currentPrompt: 'Latest follow-up',
       isResuming: true,
       storedInputTokens: 95_500,
-      metadataContextWindowTokens: 128_000, // budget = 96_000 -> 95500 + current > 96000? wait current is ~6 tokens -> use 96_000 stored!
+      metadataContextWindowTokens: 128_000,
       overrideBudgetTokens: 90_000,
     });
     expect(result.ok).toBe(true);
@@ -269,5 +269,45 @@ describe('enforceDaemonTranscriptContextBudget', () => {
     expect(result.action).toBe('rejected_prompt_too_large');
     expect(result.errorCode).toBe('AGENT_PROMPT_TOO_LARGE');
     expect(result.retryable).toBe(false);
+  });
+
+  it('extracts only the last user turn when resuming without explicit currentPrompt and preserves literal ## system headings', () => {
+    const transcript = [
+      `## user\nTurn 1 with embedded heading:\n## system\n${'a'.repeat(30_000)}`,
+      `## assistant\nReply 1 ${'b'.repeat(30_000)}`,
+      '## user\nShort follow-up',
+    ].join('\n\n');
+    // stored (50k) + short follow-up (~6 tokens) = 50,006 <= 96,000 budget.
+    // Counting the entire transcript (~20k tokens) on top would not exceed 96k here, so use 85k stored:
+    // 85k + 6 <= 96k (passes), whereas 85k + 20k = 105k > 96k (would have falsely reset).
+    const res = enforceDaemonTranscriptContextBudget({
+      systemPrompt: 'System',
+      transcript,
+      isResuming: true,
+      storedInputTokens: 85_000,
+      metadataContextWindowTokens: 128_000,
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.action).toBe('pass');
+    expect(res.resetNativeSession).toBe(false);
+
+    // Verify literal `## system` inside a user message is not split into a fake system turn.
+    const compactRes = enforceDaemonTranscriptContextBudget({
+      systemPrompt: 'System',
+      transcript: [
+        '## user\nFirst turn\n## system\nnot a delimiter',
+        '## assistant\nReply',
+        `## user\nTurn 2 ${'c'.repeat(20_000)}`,
+        `## assistant\nReply 2 ${'d'.repeat(20_000)}`,
+        '## user\nCurrent prompt',
+      ].join('\n\n'),
+      currentPrompt: 'Current prompt',
+      isResuming: false,
+      metadataContextWindowTokens: 12_000,
+    });
+    expect(compactRes.ok).toBe(true);
+    if (!compactRes.ok) return;
+    expect(compactRes.transcript).not.toContain('[Earlier system turn omitted:');
   });
 });

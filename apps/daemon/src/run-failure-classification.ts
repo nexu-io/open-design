@@ -1939,3 +1939,120 @@ export function canonicalErrorCodeForFailure(
 
   return rawCurrent;
 }
+
+const STREAM_OVERRIDABLE_COARSE_CODES = new Set([
+  'RATE_LIMITED',
+  'UPSTREAM_UNAVAILABLE',
+  'TRANSPORT',
+]);
+
+/**
+ * Shared predicate checking whether any error event in a run carried Vela Key
+ * 402 balance metadata (`details.kind === 'vela_key_balance'`).
+ */
+export function hasVelaKeyBalanceErrorEvent(
+  events: ReadonlyArray<{ event: string; data: unknown }> | undefined,
+): boolean {
+  for (let i = (events?.length ?? 0) - 1; i >= 0; i -= 1) {
+    const rec = events?.[i];
+    if (!rec || rec.event !== 'error') continue;
+    const data = asObject(rec.data);
+    const err = asObject(data?.error);
+    const details = asObject(err?.details);
+    if (details?.kind === 'vela_key_balance') return true;
+  }
+  return false;
+}
+
+/**
+ * Resolve the canonical SSE error code for a stream/close failure without ever
+ * overwriting an already-specific domain code (e.g. `PI_PARENT_SESSION_FAILED`,
+ * `AGENT_CLI_SESSION_REFUSED`, `AMR_MODEL_UNAVAILABLE`).
+ */
+export function resolveStreamErrorCode(
+  failureText: string,
+  currentCode: string | null | undefined,
+  agentId: string | null | undefined,
+): string | null {
+  const rawCurrent = readString(currentCode);
+  const normCurrent = normalizeCode(rawCurrent);
+  const genericCoarse = isGenericCoarseErrorCode(normCurrent);
+  if (rawCurrent && !genericCoarse && !STREAM_OVERRIDABLE_COARSE_CODES.has(normCurrent)) {
+    return rawCurrent;
+  }
+
+  const serviceCode = classifyAgentServiceFailure(failureText, { agentId: agentId ?? null });
+  const candidateFromService =
+    serviceCode === 'AGENT_AUTH_REQUIRED' && agentId === 'amr'
+      ? 'AMR_AUTH_REQUIRED'
+      : serviceCode;
+
+  let candidate: string | null = candidateFromService;
+  if (!candidate) {
+    const failure = classifyRunFailure({
+      result: 'failed',
+      status: {
+        status: 'failed',
+        error: failureText,
+        errorCode: rawCurrent ?? 'AGENT_EXECUTION_FAILED',
+      },
+      errorCode: rawCurrent ?? 'AGENT_EXECUTION_FAILED',
+      agentId: agentId ?? null,
+    });
+    const canonical = canonicalErrorCodeForFailure(failure, {
+      currentErrorCode: rawCurrent ?? 'AGENT_EXECUTION_FAILED',
+      agentId: agentId ?? null,
+    });
+    if (canonical && canonical !== 'AGENT_EXECUTION_FAILED') {
+      candidate = canonical;
+    }
+  }
+
+  if (!candidate) return rawCurrent ?? null;
+
+  if (!genericCoarse) {
+    const allowedUpgrade =
+      (normCurrent === 'RATE_LIMITED' &&
+        (candidate === 'AMR_INSUFFICIENT_BALANCE' ||
+          candidate === 'PROVIDER_PAYMENT_REQUIRED' ||
+          candidate === 'QUOTA_EXCEEDED')) ||
+      (normCurrent === 'UPSTREAM_UNAVAILABLE' && candidate === 'AGENT_PROMPT_TOO_LARGE') ||
+      (normCurrent === 'TRANSPORT' &&
+        (candidate === 'AMR_AUTH_REQUIRED' || candidate === 'AGENT_AUTH_REQUIRED'));
+    return allowedUpgrade ? candidate : rawCurrent ?? null;
+  }
+
+  return candidate;
+}
+
+/**
+ * True when a canonical error code is definitively non-retryable and must not
+ * have `retryable: true` forced onto it by a coarse diagnostic fallback.
+ */
+export function isNonRetryableCanonicalErrorCode(
+  code: string | null | undefined,
+  failureText = '',
+): boolean {
+  const norm = normalizeCode(code);
+  if (!norm) return false;
+  if (
+    norm === 'AMR_INSUFFICIENT_BALANCE' ||
+    norm === 'PROVIDER_PAYMENT_REQUIRED' ||
+    norm === 'QUOTA_EXCEEDED' ||
+    norm === 'AGENT_PROMPT_TOO_LARGE' ||
+    norm === 'AMR_AUTH_REQUIRED' ||
+    norm === 'AGENT_AUTH_REQUIRED'
+  ) {
+    return true;
+  }
+  return norm === 'RATE_LIMITED' && isMembershipConcurrencyLimitFailure(failureText);
+}
+
+export function isStreamErrorRetryable(
+  code: string | null | undefined,
+  failureText: string,
+): boolean {
+  if (!code || isNonRetryableCanonicalErrorCode(code, failureText)) return false;
+  const norm = normalizeCode(code);
+  return norm === 'RATE_LIMITED' || norm === 'UPSTREAM_UNAVAILABLE';
+}

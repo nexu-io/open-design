@@ -317,12 +317,6 @@ const AGENT_PROMPT_TOO_LARGE_RE = new RegExp(
   'i',
 );
 
-export function isPromptTooLargeServiceFailureText(text: string): boolean {
-  const value = String(text || '');
-  if (!value.trim()) return false;
-  return AGENT_PROMPT_TOO_LARGE_RE.test(value);
-}
-
 // Authentication / authorization: a missing, invalid, or expired credential.
 const AGENT_AUTH_FAILURE_RE = new RegExp(
   `(\\b(unauthor(?:ized|ised)|authenticat(?:e|ed|ion)|invalid[ _-]?(?:api[ _-]?)?key|incorrect api key|no api key|x-api-key|missing[ _-]?credentials?|not (?:authenticated|logged[ _-]?in)|please (?:sign|log)[ _-]?in|oauth token (?:has )?expired|session expired|credentials? (?:are )?(?:missing|invalid|required))\\b|\\/login\\b|${STATUS_CTX}401\\b)`,
@@ -540,13 +534,13 @@ export function classifyAgentServiceFailure(
   if (AGENT_INSUFFICIENT_BALANCE_RE.test(value)) {
     const agentId = options?.agentId ?? null;
     if (agentId === 'amr') return 'AMR_INSUFFICIENT_BALANCE';
+    if (/\bamr_insufficient_balance\b/i.test(value)) return 'AMR_INSUFFICIENT_BALANCE';
+    // Any known non-AMR agent (BYOK / local CLI) maps provider balance errors to
+    // PROVIDER_PAYMENT_REQUIRED; Vela Key 402s on byok-opencode are already
+    // intercepted upstream by velaKeyBalanceError.
+    if (agentId && agentId !== 'amr') return 'PROVIDER_PAYMENT_REQUIRED';
     if (AMR_BALANCE_MARKER_RE.test(value)) return 'AMR_INSUFFICIENT_BALANCE';
-    if (
-      (agentId && agentId !== 'amr') ||
-      THIRD_PARTY_PROVIDER_PAYMENT_RE.test(value)
-    ) {
-      return 'PROVIDER_PAYMENT_REQUIRED';
-    }
+    if (THIRD_PARTY_PROVIDER_PAYMENT_RE.test(value)) return 'PROVIDER_PAYMENT_REQUIRED';
     return 'AMR_INSUFFICIENT_BALANCE';
   }
   if (AGENT_QUOTA_EXCEEDED_RE.test(value)) return 'QUOTA_EXCEEDED';

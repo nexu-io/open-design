@@ -22,6 +22,7 @@ import { recordStrategyTaskRunLifecycle } from '../strategies/task-display.js';
 import {
   canonicalErrorCodeForFailure,
   classifyRunFailure,
+  hasVelaKeyBalanceErrorEvent,
 } from '../run-failure-classification.js';
 import { summarizeRunDiagnosticsForAnalytics } from '../run-diagnostics.js';
 import { readRunStorageAnalytics } from '../storage/run-storage-analytics.js';
@@ -618,17 +619,11 @@ export async function reconcileDurableRunTerminals(
             events,
           })
         : undefined;
-      const isVelaKeyBalance = events.some((ev) => {
-        if (ev.event !== 'error' || !isObject(ev.data)) return false;
-        const errObj = isObject(ev.data.error) ? ev.data.error : null;
-        const details = errObj && isObject(errObj.details) ? errObj.details : null;
-        return details?.kind === 'vela_key_balance';
-      });
       const errorCode = failed
         ? canonicalErrorCodeForFailure(failure, {
             currentErrorCode: rawErrorCode,
             agentId: state.agentId,
-            isVelaKeyBalance,
+            isVelaKeyBalance: hasVelaKeyBalanceErrorEvent(events),
           }) ?? rawErrorCode
         : rawErrorCode;
       const properties: Record<string, unknown> = {

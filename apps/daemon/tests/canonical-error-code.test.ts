@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   canonicalErrorCodeForFailure,
   classifyRunFailure,
+  isNonRetryableCanonicalErrorCode,
+  isStreamErrorRetryable,
+  resolveStreamErrorCode,
 } from '../src/run-failure-classification.js';
 import { statusForError } from '../src/http/response.js';
 import { createApiError } from '@open-design/contracts';
@@ -153,5 +156,57 @@ describe('canonicalErrorCodeForFailure (OPEND-9028)', () => {
         { currentErrorCode: 'AGENT_CLI_SESSION_REFUSED', agentId: 'kimi' },
       ),
     ).toBe('AGENT_CLI_SESSION_REFUSED');
+  });
+
+  it('resolveStreamErrorCode preserves non-coarse codes like PI_PARENT_SESSION_FAILED even when stderr mentions HTTP 503', () => {
+    expect(
+      resolveStreamErrorCode(
+        'HTTP 503 Service temporarily unavailable',
+        'PI_PARENT_SESSION_FAILED',
+        'pi',
+      ),
+    ).toBe('PI_PARENT_SESSION_FAILED');
+    expect(
+      resolveStreamErrorCode(
+        'You exceeded your current quota',
+        'AGENT_EXECUTION_FAILED',
+        'amr',
+      ),
+    ).toBe('QUOTA_EXCEEDED');
+    expect(
+      resolveStreamErrorCode(
+        '余额不足',
+        'AGENT_EXECUTION_FAILED',
+        'claude',
+      ),
+    ).toBe('PROVIDER_PAYMENT_REQUIRED');
+  });
+
+  it('marks non-retryable canonical codes and membership concurrency limits as non-retryable', () => {
+    for (const code of [
+      'AMR_INSUFFICIENT_BALANCE',
+      'PROVIDER_PAYMENT_REQUIRED',
+      'QUOTA_EXCEEDED',
+      'AGENT_PROMPT_TOO_LARGE',
+      'AMR_AUTH_REQUIRED',
+      'AGENT_AUTH_REQUIRED',
+    ]) {
+      expect(isNonRetryableCanonicalErrorCode(code, 'error')).toBe(true);
+      expect(isStreamErrorRetryable(code, 'error')).toBe(false);
+    }
+    expect(
+      isNonRetryableCanonicalErrorCode(
+        'RATE_LIMITED',
+        'tier_limit_exceeded: membership concurrency limit exceeded',
+      ),
+    ).toBe(true);
+    expect(
+      isStreamErrorRetryable(
+        'RATE_LIMITED',
+        'tier_limit_exceeded: membership concurrency limit exceeded',
+      ),
+    ).toBe(false);
+    expect(isStreamErrorRetryable('RATE_LIMITED', '429 Too Many Requests')).toBe(true);
+    expect(isStreamErrorRetryable('UPSTREAM_UNAVAILABLE', '503 Service Unavailable')).toBe(true);
   });
 });

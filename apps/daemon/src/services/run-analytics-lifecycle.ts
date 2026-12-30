@@ -73,6 +73,7 @@ import { summarizeRunDiagnosticsForAnalytics } from '../run-diagnostics.js';
 import {
   canonicalErrorCodeForFailure,
   classifyRunFailure,
+  hasVelaKeyBalanceErrorEvent,
 } from '../run-failure-classification.js';
 import { deriveRunErrorCode, runResultFromStatus } from '../run-result.js';
 import { terminalLifecycleForPosthogLocalQueue } from '../observability/run-terminal-lifecycle.js';
@@ -398,18 +399,6 @@ async function workspaceAnalyticsForRun(
       ? { member_count: context.memberCount }
       : {}),
   };
-}
-
-function hasVelaKeyBalanceErrorEvent(events: ChatRun['events'] | undefined): boolean {
-  for (let i = (events?.length ?? 0) - 1; i >= 0; i -= 1) {
-    const rec = events?.[i];
-    if (!rec || rec.event !== 'error') continue;
-    const data = toJsonRecord(rec.data);
-    const err = toJsonRecord(data.error);
-    const details = toJsonRecord(err.details);
-    if (details.kind === 'vela_key_balance') return true;
-  }
-  return false;
 }
 
 /** Freeze the ledgers too: resumed requests continue folding into them. */

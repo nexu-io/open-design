@@ -19,7 +19,7 @@ const HISTORICAL_BLOCK_MAX_CHARS = 1_500;
 const HISTORICAL_TURN_MAX_CHARS = 4_000;
 const PLACEHOLDER_PREVIEW_MAX_CHARS = 120;
 const LARGE_FAMILY_MODEL_RE = /\b(?:claude|gemini)\b/i;
-const TRANSCRIPT_TURN_HEADER_RE = /^## (user|assistant|system)\r?$/gm;
+const TRANSCRIPT_TURN_HEADER_RE = /^## (user|assistant)\r?$/gm;
 const LONG_CODE_OR_TOOL_BLOCK_RE =
   /(```[\s\S]*?```|<tool_result\b[\s\S]*?<\/tool_result>|<output\b[\s\S]*?<\/output>)/gi;
 const BASE64_BLOB_RE = /data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]{512,}/gi;
@@ -621,10 +621,18 @@ export function enforceDaemonTranscriptContextBudget(input: {
       ? Math.floor(input.maxBytes)
       : CONTEXT_BUDGET_MAX_SERIALIZED_BYTES;
 
-  const currentPromptText =
-    typeof input.currentPrompt === 'string' && input.currentPrompt.length > 0
-      ? input.currentPrompt
-      : input.transcript;
+  const parsed = parseDaemonTranscript(input.transcript);
+  const currentPromptText = (() => {
+    if (typeof input.currentPrompt === 'string' && input.currentPrompt.length > 0) {
+      return input.currentPrompt;
+    }
+    for (let i = parsed.turns.length - 1; i >= 0; i -= 1) {
+      if (parsed.turns[i]?.role === 'user') {
+        return parsed.turns[i]!.content;
+      }
+    }
+    return input.transcript;
+  })();
 
   let resetNativeSession = false;
 
@@ -662,7 +670,6 @@ export function enforceDaemonTranscriptContextBudget(input: {
     resetNativeSession = true;
   }
 
-  const parsed = parseDaemonTranscript(input.transcript);
   if (parsed.turns.length === 0) {
     // Raw single-turn prompt without `## user` / `## assistant` headers.
     const totalBytes = utf8ByteLength(input.systemPrompt) + utf8ByteLength(input.transcript);

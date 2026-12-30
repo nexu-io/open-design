@@ -76,6 +76,31 @@ describe('extractOpenCodeServiceFailure', () => {
     expect(extractOpenCodeServiceFailure(line)!.code).toBe('QUOTA_EXCEEDED');
   });
 
+  it('keeps 429 rolling window limits on retryable RATE_LIMITED instead of QUOTA_EXCEEDED', () => {
+    const line =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=opencode-go ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"5-hour usage limit reached. Try again after 2026-05-29 14:00:00 UTC"}}';
+    const failure = extractOpenCodeServiceFailure(line, { agentId: 'opencode' });
+    expect(failure!.code).toBe('RATE_LIMITED');
+    expect(failure!.retryable).toBe(true);
+  });
+
+  it('classifies 429 or no-status insufficient credits/balance as non-retryable PROVIDER_PAYMENT_REQUIRED', () => {
+    const line429 =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=openrouter ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"Insufficient credits on account"}}';
+    const f1 = extractOpenCodeServiceFailure(line429, { agentId: 'byok-opencode' });
+    expect(f1!.code).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(f1!.retryable).toBe(false);
+
+    const lineNoStatus =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=deepseek ' +
+      'error={"error":{"name":"ProviderError","message":"Insufficient balance in your account"}}';
+    const f2 = extractOpenCodeServiceFailure(lineNoStatus, { agentId: 'byok-opencode' });
+    expect(f2!.code).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(f2!.retryable).toBe(false);
+  });
+
   it('picks the most recent llm error when several are present', () => {
     const tail = [
       'ERROR 2026-05-29T10:00:00 +5ms service=llm error={"error":{"statusCode":503,"message":"unavailable"}}',

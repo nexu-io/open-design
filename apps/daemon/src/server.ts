@@ -37,14 +37,17 @@ import {
   OD_NEXT_BUNDLE_ECHO_GUARD_V2,
   odNextStrategyRecipeIdentityV2,
   composeOdNextStrategyStableRequestContextV2,
+  CONTEXT_BUDGET_MAX_SERIALIZED_BYTES,
   computeContextBackoffBudgetTokens,
+  computeEffectiveContextBudgetTokens,
   enforceDaemonTranscriptContextBudget,
   estimatePromptTokens,
   executionProfileFromStreamFormat,
-  isMembershipConcurrencyLimitFailure,
   PLUGIN_SHARE_ACTION_PLUGIN_IDS,
   renderChatTurnHostProtocolInstructions,
+  resolveContextWindowTokens,
   resolveOdNextDeckFrameworkMode,
+  utf8ByteLength,
 } from '@open-design/contracts';
 
 import type {
@@ -584,7 +587,10 @@ import { deriveRunErrorCode, runResultFromStatus } from './run-result.js';
 import {
   canonicalErrorCodeForFailure,
   classifyRunFailure,
+  isNonRetryableCanonicalErrorCode,
   isResumableFailure,
+  isStreamErrorRetryable,
+  resolveStreamErrorCode,
 } from './run-failure-classification.js';
 import {
   deliverableSyntaxFinalizerEnabled,
@@ -1283,56 +1289,6 @@ import {
   contextBudgetAnalyticsFromDiagnostic,
   promptBudgetAnalyticsFromDiagnostic,
 } from './run-diagnostics.js';
-
-function resolveStreamErrorCode(
-  failureText: string,
-  currentCode: string | null | undefined,
-  agentId: string | null | undefined,
-): string | null {
-  const serviceCode = classifyAgentServiceFailure(failureText, { agentId: agentId ?? null });
-  if (serviceCode) {
-    if (serviceCode === 'AGENT_AUTH_REQUIRED' && agentId === 'amr') {
-      return 'AMR_AUTH_REQUIRED';
-    }
-    return serviceCode;
-  }
-  const failure = classifyRunFailure({
-    result: 'failed',
-    status: {
-      status: 'failed',
-      error: failureText,
-      errorCode: currentCode ?? 'AGENT_EXECUTION_FAILED',
-    },
-    errorCode: currentCode ?? 'AGENT_EXECUTION_FAILED',
-    agentId: agentId ?? null,
-  });
-  const canonical = canonicalErrorCodeForFailure(failure, {
-    currentErrorCode: currentCode ?? 'AGENT_EXECUTION_FAILED',
-    agentId: agentId ?? null,
-  });
-  if (canonical && canonical !== 'AGENT_EXECUTION_FAILED') {
-    return canonical;
-  }
-  return null;
-}
-
-function isStreamErrorRetryable(code: string | null | undefined, failureText: string): boolean {
-  if (!code) return false;
-  if (
-    code === 'AMR_INSUFFICIENT_BALANCE' ||
-    code === 'PROVIDER_PAYMENT_REQUIRED' ||
-    code === 'QUOTA_EXCEEDED' ||
-    code === 'AGENT_PROMPT_TOO_LARGE' ||
-    code === 'AMR_AUTH_REQUIRED' ||
-    code === 'AGENT_AUTH_REQUIRED'
-  ) {
-    return false;
-  }
-  if (code === 'RATE_LIMITED' && isMembershipConcurrencyLimitFailure(failureText)) {
-    return false;
-  }
-  return code === 'RATE_LIMITED' || code === 'UPSTREAM_UNAVAILABLE';
-}
 import {
   defaultBaseUrlForFinalizeProtocol,
   finalizeDesignPackage,
@@ -3297,18 +3253,28 @@ export async function startServer({
   // compacts automatically without requiring a new conversation.
   const MAX_CONTEXT_BACKOFF_ENTRIES = 500;
   const conversationContextBudgetBackoff = new Map<string, number>();
+  const contextBudgetBackoffKey = (
+    conversationId: string | null | undefined,
+    agentId: string | null | undefined,
+    model: string | null | undefined,
+  ): string | null => {
+    if (!conversationId) return null;
+    const normAgent = typeof agentId === 'string' && agentId.trim() ? agentId.trim() : 'default';
+    const normModel = typeof model === 'string' && model.trim() ? model.trim() : 'default';
+    return `${conversationId}\0${normAgent}\0${normModel}`;
+  };
   const recordConversationContextBudgetBackoff = (
-    conversationId: string,
+    backoffKey: string | null,
     budgetTokens: number,
   ) => {
-    if (!conversationId || !Number.isFinite(budgetTokens) || budgetTokens <= 0) return;
-    if (conversationContextBudgetBackoff.has(conversationId)) {
-      conversationContextBudgetBackoff.delete(conversationId);
+    if (!backoffKey || !Number.isFinite(budgetTokens) || budgetTokens <= 0) return;
+    if (conversationContextBudgetBackoff.has(backoffKey)) {
+      conversationContextBudgetBackoff.delete(backoffKey);
     } else if (conversationContextBudgetBackoff.size >= MAX_CONTEXT_BACKOFF_ENTRIES) {
       const oldestKey = conversationContextBudgetBackoff.keys().next().value;
       if (oldestKey !== undefined) conversationContextBudgetBackoff.delete(oldestKey);
     }
-    conversationContextBudgetBackoff.set(conversationId, Math.floor(budgetTokens));
+    conversationContextBudgetBackoff.set(backoffKey, Math.floor(budgetTokens));
   };
   const workspaceAuthorityCacheMode = resolveWorkspaceAuthorityCacheMode(
     process.env.OD_WORKSPACE_AUTHORITY_CACHE_MODE,
@@ -12927,14 +12893,19 @@ export async function startServer({
           invalidationReason: null,
         }
       : resolvedAgentResumeCtx;
+    const runContextBackoffKey = contextBudgetBackoffKey(
+      run.conversationId,
+      def.id,
+      safeModel,
+    );
+    const knownBudgetModel = findKnownModel(def, safeModel, requestedLiveModelScope);
+    const metadataContextWindowTokens =
+      knownBudgetModel?.metadata?.contextWindowTokens ?? null;
+    const overrideBudgetTokens = runContextBackoffKey
+      ? (conversationContextBudgetBackoff.get(runContextBackoffKey) ?? null)
+      : null;
     let effectiveMessage = message;
-    if (!forceInternalResume && !(strategyTaskAtStart && !isOdNextInitialRun)) {
-      const knownBudgetModel = findKnownModel(def, safeModel, requestedLiveModelScope);
-      const metadataContextWindowTokens =
-        knownBudgetModel?.metadata?.contextWindowTokens ?? null;
-      const overrideBudgetTokens = run.conversationId
-        ? (conversationContextBudgetBackoff.get(run.conversationId) ?? null)
-        : null;
+    if (!forceInternalResume && !strategyTaskAtStart) {
       const freshSystemPromptForBudget = [
         daemonSystemPrompt,
         odNextStableContextPrompt,
@@ -13301,12 +13272,102 @@ export async function startServer({
           odNextTaskInputSnapshot?.requestInputText ?? '',
         ].filter(Boolean).join('\n\n---\n\n')
       : '';
+    let odNextBudgetWindow: ReturnType<typeof resolveContextWindowTokens> | null = null;
+    let odNextBudgetTokens = 0;
+    let odNextResetNativeSession = false;
+    let odNextBeforeTokens = 0;
+    if (!forceInternalResume && strategyTaskAtStart && isOdNextInitialRun && typeof persistedStrategyFinalText === 'string') {
+      odNextBudgetWindow = resolveContextWindowTokens({
+        model: safeModel,
+        agentId: def.id,
+        metadataContextWindowTokens,
+      });
+      odNextBudgetTokens = computeEffectiveContextBudgetTokens(
+        odNextBudgetWindow.windowTokens,
+        overrideBudgetTokens,
+      );
+      const storedTokens =
+        agentResumeCtx.isResuming &&
+        typeof agentResumeCtx.storedInputTokens === 'number' &&
+        Number.isFinite(agentResumeCtx.storedInputTokens) &&
+        agentResumeCtx.storedInputTokens > 0
+          ? Math.floor(agentResumeCtx.storedInputTokens)
+          : 0;
+      if (storedTokens > 0) {
+        const resumeEstimateSource =
+          typeof currentPrompt === 'string' && currentPrompt.length > 0
+            ? currentPrompt
+            : persistedStrategyFinalText;
+        const resumeEstimated = storedTokens + estimatePromptTokens(resumeEstimateSource);
+        if (resumeEstimated > odNextBudgetTokens) {
+          odNextBeforeTokens = resumeEstimated;
+          odNextResetNativeSession = true;
+          if (run.conversationId) {
+            clearAgentSession(db, run.conversationId, def.id);
+          }
+          agentResumeCtx = {
+            ...agentResumeCtx,
+            resumeSessionId: null,
+            isResuming: false,
+            storedStablePromptHash: null,
+            storedInputTokens: null,
+            storedStableSections: null,
+          };
+        }
+      }
+    }
     if (isOdNextInitialRun && previousMarkerTask && agentResumeCtx.isResuming) {
       const incremental = composeResumedRequest(strategyTaskAtStart, previousMarkerTask);
       if (incremental) {
         const finalText = persistStrategyResumeText(db, run.id, incremental);
         strategyRunMapping = { ...strategyRunMapping, finalText, resumeFinalText: finalText };
         persistedStrategyFinalText = finalText.text;
+      }
+    }
+    if (odNextBudgetWindow && typeof persistedStrategyFinalText === 'string') {
+      const activeStoredTokens =
+        agentResumeCtx.isResuming &&
+        typeof agentResumeCtx.storedInputTokens === 'number' &&
+        Number.isFinite(agentResumeCtx.storedInputTokens) &&
+        agentResumeCtx.storedInputTokens > 0
+          ? Math.floor(agentResumeCtx.storedInputTokens)
+          : 0;
+      const exactFinalBytes = utf8ByteLength(persistedStrategyFinalText);
+      const exactFinalTokens = estimatePromptTokens(persistedStrategyFinalText);
+      const estimatedTokensAfter = activeStoredTokens + exactFinalTokens;
+      const estimatedTokensBefore = odNextResetNativeSession
+        ? odNextBeforeTokens
+        : estimatedTokensAfter;
+      run.lastContextBudgetEstimate = estimatedTokensAfter;
+      const exceedsBudget =
+        estimatedTokensAfter > odNextBudgetTokens ||
+        exactFinalBytes > CONTEXT_BUDGET_MAX_SERIALIZED_BYTES;
+      design.runs.emit(run, 'diagnostic', {
+        type: 'context_budget_v1',
+        contextCompacted: false,
+        contextBudgetAction: exceedsBudget
+          ? 'rejected_prompt_too_large'
+          : odNextResetNativeSession
+            ? 'session_reset_and_compacted'
+            : 'pass',
+        estimatedTokensBefore,
+        estimatedTokensAfter,
+        budgetTokens: odNextBudgetTokens,
+        windowTokens: odNextBudgetWindow.windowTokens,
+        windowSource: odNextBudgetWindow.source,
+        foldedTurnCount: 0,
+        truncatedToolBlockCount: 0,
+        resetNativeSession: odNextResetNativeSession,
+      });
+      if (exceedsBudget) {
+        if (agentResumeCtx.isResuming && run.conversationId) {
+          clearAgentSession(db, run.conversationId, def.id);
+        }
+        return failRun(
+          'AGENT_PROMPT_TOO_LARGE',
+          `This message (~${estimatedTokensAfter.toLocaleString()} estimated tokens) exceeds the model's context budget (${odNextBudgetTokens.toLocaleString()} tokens). Shorten the message or remove large attachments and try again.`,
+          { retryable: false },
+        );
       }
     }
     const composedResult = strategyTaskAtStart
@@ -14049,11 +14110,11 @@ export async function startServer({
           typeof run.lastContextBudgetEstimate === 'number' && run.lastContextBudgetEstimate > 0
             ? run.lastContextBudgetEstimate
             : estimatePromptTokens(composed);
-        if (failedEstimate > 0) {
+        if (failedEstimate > 0 && runContextBackoffKey) {
           const nextBackoff = computeContextBackoffBudgetTokens(failedEstimate);
-          const prevBackoff = conversationContextBudgetBackoff.get(run.conversationId);
+          const prevBackoff = conversationContextBudgetBackoff.get(runContextBackoffKey);
           recordConversationContextBudgetBackoff(
-            run.conversationId,
+            runContextBackoffKey,
             prevBackoff ? Math.min(prevBackoff, nextBackoff) : nextBackoff,
           );
         }
@@ -15064,6 +15125,7 @@ export async function startServer({
       if (agentId === 'opencode' || agentId === 'byok-opencode') {
         const logFailure = readOpenCodeServiceFailure(spawnedAgentEnv, {
           since: run.createdAt,
+          agentId: def.id,
         });
         if (logFailure && (agentId === 'opencode' || logFailure.code === 'PROVIDER_PAYMENT_REQUIRED')) {
           stallPayload = createSseErrorPayload(
@@ -16566,7 +16628,7 @@ export async function startServer({
           // child-exit so this path emits the specific class
           // (AGENT_CONNECTION_DROPPED) — retryable, with copy the web can
           // localize and triage can count by code.
-          const diagnostic = structuredCode
+          const rawDiagnostic = structuredCode
             ? null
             : diagnoseClaudeCliFailure({
                 agentId: def.id,
@@ -16578,7 +16640,16 @@ export async function startServer({
               });
           const serviceCode = structuredCode
             ? null
-            : resolveStreamErrorCode(failureText, diagnostic?.code ?? null, def.id);
+            : resolveStreamErrorCode(failureText, rawDiagnostic?.code ?? null, def.id);
+          const suppressUntypedAuthDiagnostic = Boolean(
+            rawDiagnostic &&
+              !rawDiagnostic.code &&
+              serviceCode &&
+              serviceCode !== 'AGENT_AUTH_REQUIRED' &&
+              serviceCode !== 'AMR_AUTH_REQUIRED' &&
+              isNonRetryableCanonicalErrorCode(serviceCode, failureText),
+          );
+          const diagnostic = suppressUntypedAuthDiagnostic ? null : rawDiagnostic;
           agentStreamError = structuredCode
             ? message
             : diagnostic?.message
@@ -16587,15 +16658,17 @@ export async function startServer({
           run.runtimeFailureObservedBeforeCancellation = true;
           const emittedClaudeCode =
             structuredCode ?? diagnostic?.code ?? serviceCode ?? 'AGENT_EXECUTION_FAILED';
+          const claudeRetryable =
+            structuredCode || isNonRetryableCanonicalErrorCode(emittedClaudeCode, failureText)
+              ? false
+              : diagnostic?.retryable
+                ?? isStreamErrorRetryable(emittedClaudeCode, failureText);
           send('error', withAcpHandshakeFailureGuidance(
             createSseErrorPayload(
               emittedClaudeCode,
               agentStreamError,
               {
-                retryable: structuredCode
-                  ? false
-                  : diagnostic?.retryable
-                    ?? isStreamErrorRetryable(emittedClaudeCode, failureText),
+                retryable: claudeRetryable,
                 ...(diagnostic ? { details: { detail: diagnostic.detail } } : {}),
               },
             ),
@@ -17542,7 +17615,7 @@ export async function startServer({
       // reopen the closed events-log stream. The run is finalized below
       // regardless (finish() no-ops once terminal).
       if (status === 'failed' && !design.runs.isTerminal(run.status)) {
-        const diagnostic = diagnoseClaudeCliFailure({
+        const rawCloseDiagnostic = diagnoseClaudeCliFailure({
           agentId: def.id,
           exitCode: code,
           signal,
@@ -17554,21 +17627,39 @@ export async function startServer({
         // A non-zero exit whose output reads as an auth / quota / upstream
         // problem (typical of Claude Code, codex, …) gets the specific code
         // rather than the generic execution-failed bucket; the human-readable
-        // message still prefers the richer CLI diagnostic when we have one.
+        // message still prefers the richer CLI diagnostic when we have one,
+        // except when an untyped auth sniff (e.g. `apiKeySource: none`) would
+        // mask a concrete non-auth business failure like quota or prompt size.
         const closeFailureText = `${agentStderrTail}\n${agentStdoutTail}`;
         const serviceCode = resolveStreamErrorCode(
           closeFailureText,
-          diagnostic?.code ?? null,
+          rawCloseDiagnostic?.code ?? null,
           def.id,
         );
+        const suppressUntypedCloseDiagnostic = Boolean(
+          rawCloseDiagnostic &&
+            !rawCloseDiagnostic.code &&
+            serviceCode &&
+            serviceCode !== 'AGENT_AUTH_REQUIRED' &&
+            serviceCode !== 'AMR_AUTH_REQUIRED' &&
+            isNonRetryableCanonicalErrorCode(serviceCode, closeFailureText),
+        );
+        const diagnostic = suppressUntypedCloseDiagnostic ? null : rawCloseDiagnostic;
         if (diagnostic) {
+          const emittedCloseCode = diagnostic.code ?? serviceCode ?? 'AGENT_EXECUTION_FAILED';
+          const closeRetryable = isNonRetryableCanonicalErrorCode(
+            emittedCloseCode,
+            closeFailureText,
+          )
+            ? false
+            : diagnostic.retryable;
           send('error', createSseErrorPayload(
             // A diagnostic that named its own failure class (e.g.
             // AGENT_CONNECTION_DROPPED) wins over the generic service-failure
             // sniff so the UI can localize by code and triage can count it.
-            diagnostic.code ?? serviceCode ?? 'AGENT_EXECUTION_FAILED',
+            emittedCloseCode,
             diagnostic.message,
-            { retryable: diagnostic.retryable, details: { detail: diagnostic.detail } },
+            { retryable: closeRetryable, details: { detail: diagnostic.detail } },
           ));
         } else if (serviceCode) {
           const detail = (agentStderrTail || agentStdoutTail || '').trim();
@@ -17587,7 +17678,10 @@ export async function startServer({
           // See issue #982.
           const openCodeFailure =
             def.id === 'opencode' || def.id === 'byok-opencode'
-              ? readOpenCodeServiceFailure(spawnedAgentEnv, { since: run.createdAt })
+              ? readOpenCodeServiceFailure(spawnedAgentEnv, {
+                  since: run.createdAt,
+                  agentId: def.id,
+                })
               : null;
           if (openCodeFailure && (def.id === 'opencode' || openCodeFailure.code === 'PROVIDER_PAYMENT_REQUIRED')) {
             send('error', createSseErrorPayload(
