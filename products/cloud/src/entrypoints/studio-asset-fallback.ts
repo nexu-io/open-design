@@ -1,6 +1,6 @@
 import type { StoragePort } from '../contracts/storage.ts';
 import type { Logger } from '../infra/logger.ts';
-import { STUDIO_ASSET_PREFIX, studioAssetMime } from './studio-asset-types.ts';
+import { isHashedAsset, STUDIO_ASSET_PREFIX, studioAssetMime } from './studio-asset-types.ts';
 import { matchesIfNoneMatch } from './api-static-helpers.ts';
 import { buildCompressedStaticResponse } from './static-compression.ts';
 
@@ -41,11 +41,12 @@ export function createStudioAssetFallback(storage: StoragePort, logger: Logger) 
   }
 
   return async (pathname: string, method: string, headers: Headers) => {
-    const match = /^\/editor-assets\/([\w.-]+-[\w-]{8}(\.[a-z0-9]+))$/.exec(pathname);
-    if (!match || match[1].length > 255 || match[1].includes('..') || match[2] === '.map') return null;
-    const mime = studioAssetMime(match[1]);
+    if (!pathname.startsWith('/editor-assets/')) return null;
+    const name = pathname.slice('/editor-assets/'.length);
+    if (!isHashedAsset(name)) return null;
+    const mime = studioAssetMime(name);
     if (!mime || (misses.get(pathname) ?? 0) > Date.now()) return null;
-    const key = STUDIO_ASSET_PREFIX + match[1];
+    const key = STUDIO_ASSET_PREFIX + name;
     try {
       const response = await buildCompressedStaticResponse(key, mime, matchesIfNoneMatch, {
         load: () => load(key),

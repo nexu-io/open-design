@@ -91,6 +91,23 @@ test('Vite build B serves the exact bytes of build A through the archive', async
   assert.deepEqual(writes, [prefix + a, prefix + b]);
 });
 
+test('another replica serves the archived local edit bundle with its original bytes and MIME type', async t => {
+  const { root, storage, objects } = await fixture(t);
+  const other = path.join(root, 'other');
+  await mkdir(other);
+  const name = 'openmotion-edit-' + 'a'.repeat(64) + '.cjs';
+  const bytes = Buffer.from('module.exports = "edit";');
+  await writeFile(path.join(other, name), bytes);
+  await archiveStudioAssets(storage, other);
+  assert.deepEqual(objects.get(prefix + name), bytes);
+
+  const app = createMergedSiteTestApp(root, { STUDIO_ASSET_ARCHIVE_ENABLED: 'true' }, undefined, undefined, { storage });
+  const response = await app.request('/editor-assets/' + name);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'application/octet-stream');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+});
+
 test('every run uploads all hashed assets again and leaves mutable files alone', async t => {
   const { directory, storage, writes } = await fixture(t);
   const assets = [

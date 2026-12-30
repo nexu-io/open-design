@@ -3,16 +3,11 @@ import path from 'node:path';
 import { studioAssetArchiveConfig } from '../infra/config.ts';
 import { createLogger, sanitizeLogErrorMessage } from '../infra/logger.ts';
 import { StorageService } from '../infra/storage.ts';
-import { STUDIO_ASSET_PREFIX as prefix, studioAssetMime } from '../entrypoints/studio-asset-types.ts';
-
-function isHashedAsset(name: string) {
-  if (name.startsWith('.') || name.includes('..') || name.length > 255 || name.endsWith('.map')) return false;
-  // Vite uses eight characters. The local edit bundle uses its full SHA-256.
-  return /^[\w.-]+-[\w-]{8}\.[a-z0-9]+$/.test(name) || /^openmotion-edit-[a-f0-9]{64}\.cjs$/.test(name);
-}
+import { isHashedAsset, STUDIO_ASSET_PREFIX as prefix, studioAssetMime } from '../entrypoints/studio-asset-types.ts';
 
 // Before enabling the switch, configure 14-day expiry on studio-editor-assets/
 // in that bucket or files will accumulate. Each upload restarts the 14 days.
+// Versioned buckets also need noncurrent-version expiration for studio-editor-assets/.
 export async function archiveStudioAssets(storage: Pick<StorageService, 'putObject'>, directory: string) {
   const logger = createLogger();
   const counts = { uploaded: 0, failed: 0 };
