@@ -70,7 +70,14 @@
   color: inherit;
   font-size: inherit;
 }
-.om-home-template-group { min-width: 0; scroll-margin-top: var(--motion-space-64); }
+.om-home-template-group {
+  min-width: 0;
+  padding: 3px;
+  margin: -3px;
+  scroll-margin-top: var(--motion-space-64);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+}
 .om-home-template-group-heading {
   margin-bottom: var(--motion-space-12);
   font-size: var(--motion-text-heading);
