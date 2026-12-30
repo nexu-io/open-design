@@ -6871,11 +6871,8 @@ button.om-sa-stream-title:hover:not(:disabled) {
 }
 
 /* Borderless showcase container — melts directly into the ambient canvas */
-.om-sa-showcase-panel,
-.om-creation-skills-scenes {
-  --sa-category-ink: light-dark(var(--motion-neutral-n9), var(--motion-neutral-n6));
-}
 .om-sa-showcase-panel {
+  --sa-category-ink: light-dark(var(--motion-neutral-n9), var(--motion-neutral-n6));
   display: flex;
   flex-direction: column;
   gap: var(--motion-space-16);

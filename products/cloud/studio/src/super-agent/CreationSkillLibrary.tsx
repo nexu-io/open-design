@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { RiCloseLine, RiSearchLine } from 'open-design-ui/icons';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
-import { ChipRail } from '../motion/game/ChipRail';
+import { StudioFilterRail, studioFilterTabId } from '../components/StudioFilterRail';
 import { Skeleton } from '../components/ui/Skeleton';
 import { ensureLocaleNamespaces, translate, useI18n } from '../i18n/I18n';
 import { ResourceThumbnail, resourceDisplaySubtitle, resourceDisplayTitle, resourceKey } from './ResourcePickerDialog';
@@ -16,8 +16,6 @@ import {
   visibleLibrarySkills,
   type SkillStudioKey,
 } from './skillDisplay';
-import { ShowcaseTabGlide } from './ShowcaseTabGlide';
-import { useShowcaseTabGlide } from '../components/useShowcaseTabGlide';
 import { useComposerResources } from './useComposerResources';
 import './creationSkillLibrary.css';
 
@@ -56,7 +54,7 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }
   ];
   const studios = availableStudiosForScene(result?.items ?? [], scene);
   const activeStudio: SkillStudioKey = studio === 'all' || studios.some(item => item.key === studio) ? studio : 'all';
-  const { trackRef, pill } = useShowcaseTabGlide(String(scene), 'creation-skills', filters.map(f => f.label).join('|'));
+  const railId = useId();
   const cards = skillsForScene(result?.items ?? [], scene, activeStudio).map(item => {
     const display = skillDisplay(item, locale);
     const title = resourceDisplayTitle(display, t);
@@ -78,14 +76,17 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }
       }
     }}>
       <header>
-        <ChipRail className="om-sa-showcase-tabs om-creation-skills-scenes" role="group" aria-label={t('Skill library')}
-          trackRef={trackRef} data-glide-ready={pill ? 'true' : undefined}>
-          <ShowcaseTabGlide pill={pill} />
-          {filters.map(({ label, id }) => (
-            <Button key={id} className="om-sa-showcase-tab" data-active={scene === id || undefined} variant="plain" type="button" aria-pressed={scene === id}
-              onClick={() => { setScene(id); setStudio('all'); }}>{label}</Button>
-          ))}
-        </ChipRail>
+        <StudioFilterRail
+          items={filters.map(({ label, id }) => ({ label, id: String(id) }))}
+          activeId={String(scene)}
+          scopeKey="creation-skills"
+          onSelect={id => { setScene(Number(id)); setStudio('all'); }}
+          ariaLabel={t('Skill library')}
+          idPrefix={railId}
+          getPanelId={() => railId}
+          sticky={false}
+          portalOverflow
+        />
         <Input type="search" value={query} onChange={event => setQuery(event.target.value)}
           placeholder={t('Search skills and workflows…')} aria-label={t('Search skills and workflows…')}
           prefix={<RiSearchLine size={16} />} />
@@ -106,7 +107,7 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }
         <Button variant="ghost" onClick={retry}>{t('Retry')}</Button>
       </div>}
       {result && !result.failed && !cards.length && <p role="status">{t('No matches')}</p>}
-      <div className="om-creation-skills-grid">
+      <div className="om-creation-skills-grid" role="tabpanel" id={railId} aria-labelledby={studioFilterTabId(railId, String(scene))}>
         {!result && Array.from({ length: 8 }, (_, index) => <Skeleton key={index} className="aspect-video w-full" />)}
         {cards.map(({ item, title, subtitle }) => (
           <article key={resourceKey(item)}>

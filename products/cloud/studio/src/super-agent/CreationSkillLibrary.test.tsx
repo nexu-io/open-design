@@ -66,7 +66,7 @@ describe('CreationSkillLibrary & HomePromptOptions interactive flow', () => {
     expect(imgs.some(img => img.getAttribute('src')?.includes('old-faceless.webp'))).toBe(false);
 
     // Click L1 scene "电商卖货" -> L2 studio bar appears -> click "图片" -> keeps only e-commerce image skills.
-    const ecomTab = [...container.querySelectorAll<HTMLButtonElement>('.om-creation-skills-scenes button')]
+    const ecomTab = [...container.querySelectorAll<HTMLButtonElement>('[data-studio-filter-rail] [role="tab"]')]
       .find(btn => btn.textContent === '电商卖货')!;
     expect(ecomTab).toBeTruthy();
     await act(async () => { ecomTab.click(); });
@@ -78,7 +78,7 @@ describe('CreationSkillLibrary & HomePromptOptions interactive flow', () => {
     expect(headings()).toEqual(['电商详情页', '商品棚拍大片', '电商大促全案物料']);
 
     // Switch back to "全部" and search by Chinese keyword "分镜" -> finds 剧本转电影分镜.
-    const allTab = [...container.querySelectorAll<HTMLButtonElement>('.om-creation-skills-scenes button')]
+    const allTab = [...container.querySelectorAll<HTMLButtonElement>('[data-studio-filter-rail] [role="tab"]')]
       .find(btn => btn.textContent === '全部')!;
     await act(async () => { allTab.click(); });
 
