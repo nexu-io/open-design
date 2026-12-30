@@ -1,6 +1,6 @@
 import { presenterScript } from './presenterScript';
 import { DesignDeployPopover } from './DesignDeployPopover';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { createPortal } from 'react-dom';
 import { Popover as ToolPopover } from '../components/ui/Popover';
@@ -37,6 +37,7 @@ import { buildDesignCodeSelectionAttachment, buildDesignSelectionAttachment, des
 import { useDesignPreviewDocument } from './useDesignPreviewDocument';
 import { looksLikeDeck, parseDeckSlides, parseSpeakerNotes, type PickedElement } from './previewBridge';
 import { ScaledPreviewThumb } from './ScaledPreviewThumb';
+import { readPrivateView, subscribePrivateView } from '../motion/privateSession';
 import { useDesignProject } from './useDesignProject';
 import { publicUrl } from '../utils/publicBase';
 import './design.css';
@@ -320,7 +321,13 @@ function designToolToExternalTool(tool: AnnotationTool): 'select' | 'region' | '
   return 'select';
 }
 
-export function DesignProjectEditor({
+export function DesignProjectEditor(props: DesignProjectEditorProps) {
+  // The next account may have access to the very same project. Its local edits are still private.
+  const { revision } = useSyncExternalStore(subscribePrivateView, readPrivateView);
+  return <ProjectEditor key={revision} {...props} />;
+}
+
+function ProjectEditor({
   projectId,
   onBack,
   onOpenMcp,
@@ -1641,7 +1648,7 @@ export function DesignProjectEditor({
   ));
 
   return (
-    <div className="om-design-shell" data-design-editor={project.id} data-embedded={embedded || undefined}>
+    <div className="om-design-shell" data-design-editor={project.id} style={loading ? { display: 'none' } : undefined} data-embedded={embedded || undefined}>
       {/* Standalone top header (omitted in Super Agent embedded mode where ArtifactBrowserPane owns the frame chrome) */}
       {!embedded && (
         <header className="om-design-header">

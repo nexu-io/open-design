@@ -1,11 +1,10 @@
+import { getPrivateUserLeaveEpoch, subscribePrivateStorageInvalidation } from '../motion/swrCache';
+import { readPrivateView, subscribePrivateView } from '../motion/privateSession';
+import { PoolUploadScope } from './poolUploadScope';
 import { buildScenarioRunProgress, type ScenarioLifecycleStatus } from '../../../shared/scenario-delivery';
 import { peekAdsStudioSeed, writeSavedOutputsPanelPref } from './adsStudioSeed';
 import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
+  useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from 'react';
@@ -75,26 +74,24 @@ import { RiArrowLeftLine, RiArrowRightLine, RiDownload2Line, RiErrorWarningLine,
 
 export type { ScenarioWorkspaceProps };
 
-export function ScenarioWorkspace({
-  scenarioId,
-  designEntry = false,
-  runId,
-  stepId,
-  mode: routedMode,
-  active,
-  onRoute,
-  onExplore,
-  onOpenHub,
-  breadcrumb,
-  onOpenDesignProject,
-  onOpenMotionProject,
+export function ScenarioWorkspace(props: ScenarioWorkspaceProps) {
+  const { revision } = useSyncExternalStore(subscribePrivateView, readPrivateView);
+  const userEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateUserLeaveEpoch);
+  const [draft, setDraft] = useState(0);
+  return <AccountWorkspace key={`${userEpoch}:${revision}:${draft}`} {...props} onWorkspaceRun={() => setDraft(count => count + 1)} />;
+}
+
+function AccountWorkspace({
+  scenarioId, designEntry = false, runId, stepId, mode: routedMode, active,
+  onRoute, onExplore, onOpenHub, breadcrumb,
+  onOpenDesignProject, onOpenMotionProject,
   onOpenModelHub,
   onOpenBlackFriday,
   onOpenTemplateLibrary,
   onOpenStudioScene,
   onOpenProviders,
-  onOpenMcp,
-}: ScenarioWorkspaceProps) {
+  onOpenMcp, onWorkspaceRun,
+}: ScenarioWorkspaceProps & { onWorkspaceRun: () => void }) {
   const { t, locale } = useI18n();
   const toast = useToast();
   const { info: integration, failed: integrationFailed } = useIntegrationInfo();
@@ -339,6 +336,7 @@ export function ScenarioWorkspace({
     onNewPoolItems: highlight,
     briefSaveRef,
     resumeLatest: !designEntry && !seededEntry,
+    onWorkspaceRun,
   });
 
   const { scenario, run, loading, deferred, error, busy, ensureRun, mutate, refresh, startNewRun, reload } = runState;
@@ -1053,6 +1051,7 @@ export function ScenarioWorkspace({
       : workspaceProgress.hasActivity;
 
   return (
+    <PoolUploadScope>
     <section
       ref={workspaceRef}
       className="om-scenario-workspace"
@@ -1669,5 +1668,6 @@ export function ScenarioWorkspace({
 
       <StudioToastViewport {...toast} />
     </section>
+    </PoolUploadScope>
   );
 }

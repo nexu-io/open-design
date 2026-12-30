@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl } from '../../../shared/api-paths';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-import type { ScenarioRun, ScenarioRunSummary, StepIteration } from '../../../shared/scenario-runs';
+import type { ScenarioRunSummary, StepIteration } from '../../../shared/scenario-runs';
 import { findScenario, scenarioDefinitions, scenarioSkills } from '../../../shared/scenarios';
 import { studioScenes } from '../../../shared/studio-catalog';
+import { jsonResponse, makeRun, RUN_ID } from './scenarioWorkspaceTestFixtures';
 import { I18nProvider } from '../i18n/I18n';
 import { clearAdsStudioSeed, peekAdsStudioSeed, saveRunVisualSeed, setAdsStudioSeed } from './adsStudioSeed';
 import { IterationHistory } from './IterationHistory';
@@ -16,50 +17,9 @@ import { buildShowcaseSlides } from './ScenarioStage';
 import { ScenarioWorkspace } from './ScenarioWorkspace';
 import { clearScenarioListCache } from './scenarioClient';
 
-const RUN_ID = '11111111-1111-4111-8111-111111111111';
 const ITER_1 = '22222222-2222-4222-8222-222222222222';
 const ITER_2 = '33333333-3333-4333-8333-333333333333';
 const ITER_3 = '44444444-4444-4444-8444-444444444444';
-
-function makeRun(overrides: Partial<ScenarioRun> = {}): ScenarioRun {
-  const scenario = findScenario('black-friday')!;
-  const steps: ScenarioRun['steps'] = {};
-  for (const step of scenario.steps) {
-    steps[step.id] = {
-      stepId: step.id,
-      status: step.type === 'brief' ? 'in-progress' : 'todo',
-      iterations: [],
-      activeIterationId: null,
-      bindings: {},
-      draft: {},
-      links: {},
-    };
-  }
-  const now = Date.now();
-  return {
-    schemaVersion: 1,
-    id: RUN_ID,
-    scenarioId: 'black-friday',
-    title: 'Holiday tote campaign',
-    locale: 'en',
-    createdAt: now,
-    updatedAt: now,
-    archivedAt: null,
-    revision: 1,
-    brief: { productName: 'Holiday Weekender Tote' },
-    activeStepId: 'brief',
-    steps,
-    pool: [],
-    ...overrides,
-  };
-}
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
 
 let container: HTMLDivElement;
 let root: Root;

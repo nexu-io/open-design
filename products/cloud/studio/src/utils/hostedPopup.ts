@@ -39,15 +39,22 @@ export function subscribeHostedPopup(change: () => void) {
   };
 }
 
+/** A session broadcast belongs to this tab. Do not remove another tab's popup claim. */
+export function cancelLocalHostedPopup() {
+  if (!cancelLocal) return false;
+  cancelLocal();
+  return true;
+}
+
 export function cancelHostedPopup() {
-  cancelLocal?.();
+  cancelLocalHostedPopup();
   if (hostedPopupApi) {
     try { safeLocalStorage()?.removeItem(key); } catch { /* fail-open: The local attempt has already been cancelled. */ }
   }
 }
 
 /** Store only an expiring random ownership marker. A newer tab supersedes an older popup. */
-export function claimHostedPopup(cancel: () => void, signal: AbortSignal) {
+export function claimHostedPopup(cancel: () => void, signal: AbortSignal, onSwitch = cancel) {
   cancelLocal?.();
   const storageArea = safeLocalStorage();
   if (!storageArea) throw new Error('Storage unavailable');
@@ -56,7 +63,11 @@ export function claimHostedPopup(cancel: () => void, signal: AbortSignal) {
   cancelLocal = cancel;
   const current = () => !signal.aborted && storageArea.getItem(key) === marker && Number(marker.split(':')[0]) > Date.now();
   const storage = (event: StorageEvent) => {
-    if (!current() || interruptsSignIn(event)) cancel();
+    if (!current()) return cancel();
+    if (!interruptsSignIn(event)) return;
+    // A storage event may arrive before the matching session broadcast cancels this claim.
+    if (event.key === 'om:account-switch-pending') onSwitch();
+    else cancel();
   };
   window.addEventListener('storage', storage);
   window.addEventListener('pagehide', cancel);

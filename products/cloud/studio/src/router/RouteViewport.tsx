@@ -466,7 +466,7 @@ export function RouteViewport({
         <div className={`om-assets-host om-scenario-host${designWorkflowEntry ? '' : ' om-route-surface'}`} style={{ padding: 0 }}>
           <RouteSurface surface="scenario">
             <LazyScenarioWorkspace
-              key={`${page.scenario}:${designWorkflowEntry}:${assetLibraryEpoch}`}
+              key={`${page.scenario}:${designWorkflowEntry}`}
               scenarioId={page.scenario}
               designEntry={designWorkflowEntry}
               runId={page.scenarioRun}

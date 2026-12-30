@@ -14,6 +14,7 @@ import { useUnsentContent } from '../motion/unsentContent';
 import { uploadLibraryAsset } from '../motion/assetClient';
 import { prepareReferenceImage, ReferenceImageError } from '../motion/compressReferenceImage';
 import { assetUploadMessage, recordAssetUploadFailure, type AssetUploadSummary } from '../i18n/assetUploadMessages';
+import { captureUploadOwner } from '../motion/libraryUploadBatch';
 import { mediaEditorDestination, type StudioDestination } from '../motion/creativeStudios';
 import type { PoolExportOptions } from './AssetPoolPanel';
 import { assetMediaUrl } from '../../../shared/asset-library';
@@ -905,6 +906,7 @@ export function ScenarioStudioView({
 
   const uploadFiles = async (files: File[]) => {
     if (!files.length) return;
+    const current = captureUploadOwner();
     setUploading(true);
     try {
       await api.ensureRun();
@@ -913,6 +915,7 @@ export function ScenarioStudioView({
       const uploadSummary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
       const failedNames: string[] = [];
       for (const file of files) {
+        if (!current()) return;
         let ready = file;
         if (file.type.startsWith('image/') || /\.(?:png|jpe?g|webp|gif|avif|heic|heif|bmp|tiff?)$/i.test(file.name)) {
           try {
@@ -930,7 +933,9 @@ export function ScenarioStudioView({
           }
         }
         try {
+          if (!current()) return;
           const asset = await uploadLibraryAsset(ready);
+          if (!current()) return;
           uploadSummary.uploaded += 1;
           items.push({
             ref: { type: 'asset', assetId: asset.id, versionId: asset.currentVersionId },
@@ -940,12 +945,14 @@ export function ScenarioStudioView({
             source: 'upload',
           });
         } catch (error) {
+          if (!current() || error instanceof DOMException && error.name === 'AbortError') return;
           if (!handleAdsMonetizationError(error, { sceneId: scenario.id, studioId: resolveScenarioMonetizationStudioId(scenario.id, designEntry), modality: 'image' })) {
             recordAssetUploadFailure(uploadSummary, ready, error);
             failedNames.push(file.name);
           }
         }
       }
+      if (!current()) return;
       if (failedNames.length > 0) {
         const detail = uploadSummary.reasons.size > 0 || uploadSummary.unknown > 0
           ? assetUploadMessage(uploadSummary, t)
@@ -957,6 +964,9 @@ export function ScenarioStudioView({
       }
       reportAdsReferenceUpload(files.length, items.length);
       if (items.length) await onAddPoolItems(items);
+    } catch (error) {
+      if (!current() || error instanceof DOMException && error.name === 'AbortError') return;
+      toast.showToast(t('Could not add uploaded files'), 'error', 'feedback');
     } finally {
       setUploading(false);
     }

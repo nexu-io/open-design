@@ -26,7 +26,11 @@ import {
   type MultipartPartsPayload,
   type PresignedTicketPayload,
 } from '../hooks/cloudDirectUpload';
-import { getPrivateCacheEpoch, getPrivateStorageEpoch, isCurrentPrivateStorageEpoch } from './swrCache';
+import { isCurrentPrivateView, readPrivateView, subscribePrivateView } from './privateSession';
+import {
+  getPrivateAccountLeaveEpoch, getPrivateCacheEpoch, getPrivateStorageEpoch,
+  isCurrentPrivateAccount, isCurrentPrivateStorageEpoch, subscribePrivateStorageInvalidation,
+} from './swrCache';
 import { isClientCacheEnabled } from '../utils/clientCacheMode';
 import {
   assetListCacheKey,
@@ -131,8 +135,25 @@ export async function uploadLibraryAsset(file: File, { assetId, parentVersionId,
     throw new AssetUploadError('rejected', 'unsupported');
   }
   // The cloud API has no single-request library upload; it stores bytes through upload tickets.
+  const view = readPrivateView();
+  const owner = getPrivateAccountLeaveEpoch();
   if (await resolvePendingCloudDisklessMode()) {
-    return uploadCloudLibraryAsset(file, { assetId, parentVersionId, modality, signal, onProgress, stageFallback });
+    // Bind all phases, including resume probes and fallback tickets, to the selected file's owner.
+    const current = () => isCurrentPrivateView(view) && isCurrentPrivateAccount(owner);
+    if (!current()) throw new AssetUploadError('rejected');
+    const controller = new AbortController();
+    const cancelIfStale = () => { if (!current()) controller.abort(); };
+    const unsubscribeView = subscribePrivateView(cancelIfStale);
+    const unsubscribeStorage = subscribePrivateStorageInvalidation(cancelIfStale);
+    try {
+      return await uploadCloudLibraryAsset(file, {
+        assetId, parentVersionId, modality, onProgress, stageFallback,
+        signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
+      }, current);
+    } finally {
+      unsubscribeView();
+      unsubscribeStorage();
+    }
   }
   const query = new URLSearchParams({ requestId: crypto.randomUUID() });
   if (assetId) query.set('assetId', assetId);
@@ -171,6 +192,7 @@ function committedFailure(data: ConfirmUploadPayload) {
 async function uploadCloudLibraryAsset(
   file: File,
   { assetId, parentVersionId, modality, signal, onProgress, stageFallback }: LibraryUploadOptions,
+  current: () => boolean,
 ): Promise<LibraryAsset> {
   if (signal?.aborted) throw new AssetUploadError('rejected');
   const mimeType = inferUploadMimeType(file);
@@ -192,7 +214,7 @@ async function uploadCloudLibraryAsset(
     const saved = currentStorageOwner() ? readSavedMultipartSession(storageKey) : null;
     if (saved) {
       const probe = await probeMultipartResumeSession(saved.uploadId, signal);
-      if (probe.status === 'aborted') throw new AssetUploadError('rejected');
+      if (!current() || signal?.aborted || probe.status === 'aborted') throw new AssetUploadError('rejected');
       if (probe.status === 'resumable') {
         resumedSessionParts = probe.payload;
         uploadId = saved.uploadId;
@@ -222,9 +244,11 @@ async function uploadCloudLibraryAsset(
         },
         signal,
       );
-    } catch {
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') throw error;
       throw new AssetUploadError('rejected');
     }
+    if (signal?.aborted) throw new AssetUploadError('rejected');
     if (!ticket.ok) throw ticketRefusal(ticket.status, ticket.data);
     ticketData = ticket.data;
     uploadId = ticketData.uploadId ?? ticketData.ticketId;
@@ -260,7 +284,7 @@ async function uploadCloudLibraryAsset(
   if (!transfer.ok) {
     if (!multipartTicket || signal?.aborted || transfer.category === 'too_large') {
       if (multipartTicket) clearResume();
-      abortUploadTicket(uploadId);
+      if (current()) abortUploadTicket(uploadId);
     }
     if (!stageFallback || multipartTicket || assetId || parentVersionId || modality || signal?.aborted ||
         !currentStorageOwner() || transfer.category === 'too_large') {
@@ -300,7 +324,7 @@ async function uploadCloudLibraryAsset(
       committed = poll.data;
     }
   } catch (error) {
-    if (error instanceof AssetUploadError) throw error;
+    if (error instanceof AssetUploadError || error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new AssetUploadError('unknown');
   }
 
@@ -311,7 +335,8 @@ async function uploadCloudLibraryAsset(
     const { asset } = await assetRequest<{ asset: LibraryAsset }>({ action: 'get', assetId: committedAssetId, versionId });
     if (!isConfirmedLibraryAsset(asset, modality)) throw new AssetUploadError('unknown');
     return asset;
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
     throw new AssetUploadError('unknown');
   }
 }

@@ -43,6 +43,10 @@ export function recordAssetUploadFailure(summary: AssetUploadSummary, file: File
   }
 }
 
+export function blockedUploadMessage(failed: number) {
+  return assetUploadMessage({ uploaded: 0, failed, unknown: 0, reasons: new Set() });
+}
+
 export function assetUploadMessage(summary: AssetUploadSummary, t: Translate = (key, values = {}) => key.replace(/\{(\w+)\}/g, (_, name) => String(values[name]))) {
   const { uploaded, failed, unknown } = summary;
   const key = failed && unknown ? 'Uploaded {uploaded}, not uploaded {failed}, awaiting confirmation {unknown}.'

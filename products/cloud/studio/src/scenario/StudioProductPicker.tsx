@@ -6,7 +6,7 @@ import { FieldInput, FieldTextarea } from '../components/ui/FormField';
 import type { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, subscribePrivateStorageInvalidation } from '../motion/swrCache';
-import { uploadLibraryAsset } from '../motion/assetClient';
+import { captureUploadOwner, uploadLibraryBatch } from '../motion/libraryUploadBatch';
 import { MAX_PRODUCT_IMAGES, type StudioProduct, type StudioProductImage } from './productLibrary';
 import { currentStudioProducts, refreshStudioProducts, saveStudioProduct, subscribeStudioProducts } from './productStore';
 import { RiAddLine, RiArrowLeftLine, RiBox3Line, RiCloseLine, RiUpload2Line } from 'open-design-ui/icons';
@@ -64,14 +64,12 @@ export function StudioProductPicker({ selected, onSelect, toast }: {
     setUploading(true);
     try {
       const added: StudioProductImage[] = [];
-      for (const file of images.slice(0, Math.max(0, room))) {
-        try {
-          const asset = await uploadLibraryAsset(file);
-          added.push({ assetId: asset.id, versionId: asset.currentVersionId, name: asset.name || file.name });
-        } catch {
-          toast.showToast(t('Could not upload {name}', { name: file.name }), 'error', 'feedback');
-        }
-      }
+      const current = captureUploadOwner();
+      const complete = await uploadLibraryBatch(images.slice(0, Math.max(0, room)), current, {
+        onUploaded: (asset, file) => added.push({ assetId: asset.id, versionId: asset.currentVersionId, name: asset.name || file.name }),
+        onFailure: (_, file) => toast.showToast(t('Could not upload {name}', { name: file.name }), 'error', 'feedback'),
+      });
+      if (!complete || !current()) return;
       // Photos land only in the draft that started the upload, never in one opened after cancelling it.
       setDraft(current => current && current.key === draftKey ? { ...current, images: [...current.images, ...added].slice(0, MAX_PRODUCT_IMAGES) } : current);
     } finally {

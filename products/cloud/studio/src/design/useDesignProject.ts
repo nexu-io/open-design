@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { readPrivateView, subscribePrivateView } from '../motion/privateSession';
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { DesignComment, DesignEditorApp, DesignProjectDetail, DesignVersion } from '../../../shared/design-project';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { isDeferredP2Error } from '../motion/p2Deferred';
@@ -27,6 +28,7 @@ const PREVIEW_ADDRESS_REFRESH_MS = 30 * 60_000;
  */
 
 export function useDesignProject(projectId: string): DesignProjectState {
+  const { revision, guest } = useSyncExternalStore(subscribePrivateView, readPrivateView);
   const [project, setProject] = useState<DesignProjectDetail | null>(null);
   const [versions, setVersions] = useState<DesignVersion[]>([]);
   const [comments, setComments] = useState<DesignComment[]>([]);
@@ -41,14 +43,17 @@ export function useDesignProject(projectId: string): DesignProjectState {
   const previewIssuedAtRef = useRef<number | null>(null);
 
   const applyProject = useCallback((next: DesignProjectDetail) => {
+    // A save can finish decoding after logout, even with previously accepted headers.
+    if (guest || readPrivateView().revision !== revision) return;
     revRef.current = next.revision;
     versionRef.current = next.versionId;
     commentsCountRef.current = next.openComments;
     previewIssuedAtRef.current = next.previewBase ? Date.now() : null;
     setProject(next);
-  }, []);
+  }, [guest, revision]);
 
   const loadAll = useCallback(async (silent = false) => {
+    if (guest || readPrivateView().revision !== revision) return;
     if (!silent) setLoading(true);
     try {
       const [{ project: detail }, verRes, comRes] = await Promise.all([
@@ -56,24 +61,29 @@ export function useDesignProject(projectId: string): DesignProjectState {
         designClient.listVersions(projectId).catch(() => ({ versions: [] as DesignVersion[], currentVersionId: null })),
         designClient.listComments(projectId).catch(() => ({ comments: [] as DesignComment[] })),
       ]);
+      if (readPrivateView().revision !== revision) return;
       setDeferred(false);
       applyProject(detail);
       setVersions(Array.isArray(verRes?.versions) ? verRes.versions : []);
       setComments(Array.isArray(comRes?.comments) ? comRes.comments : []);
       setError(null);
     } catch (err) {
+      if (readPrivateView().revision !== revision) return;
+      if (!silent) setProject(null);
+      if (err instanceof Error && err.name === 'AbortError') return;
       const unavailable = isDeferredP2Error(err);
       setDeferred(unavailable);
       setError(unavailable ? null : err instanceof Error ? err.message : 'Failed to load design project');
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent && readPrivateView().revision === revision) setLoading(false);
     }
-  }, [projectId, applyProject]);
+  }, [projectId, applyProject, revision, guest]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (guest) { setProject(null); setLoading(false); return; }
     void loadAll(false);
     designClient.detectEditors().then(res => setEditors(res.editors)).catch(() => setEditors([]));
-  }, [loadAll]);
+  }, [loadAll, guest]);
 
   useVisibilityPolling(
     async signal => {
@@ -84,13 +94,13 @@ export function useDesignProject(projectId: string): DesignProjectState {
         await loadAll(true);
       }
     },
-    { enabled: Boolean(projectId) && !deferred, intervalMs: 2500, immediate: false, resetKey: projectId },
+    { enabled: !guest && Boolean(projectId) && !deferred, intervalMs: 2500, immediate: false, resetKey: projectId },
   );
 
   return {
     project, versions, currentVersionId: project?.versionId ?? null, comments, editors, loading, error, deferred,
     refresh: () => loadAll(true),
     setProject: applyProject,
-    setComments,
+    setComments: next => { if (!guest && readPrivateView().revision === revision) setComments(next); },
   };
 }

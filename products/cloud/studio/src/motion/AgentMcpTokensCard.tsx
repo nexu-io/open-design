@@ -1,6 +1,7 @@
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { getPrivateStorageEpoch, subscribePrivateStorageInvalidation } from './swrCache';
 import {
   MCP_STATUS_API,
   MCP_TOKENS_API,
@@ -12,6 +13,7 @@ import { Select } from '../components/ui/Select';
 import type { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { RiDeleteBinLine, RiFileCopyLine, RiPlugLine, RiShieldCheckLine, RiTerminalBoxLine } from 'open-design-ui/icons';
+import { useOneTimeCredential } from './useOneTimeCredential';
 import { useAccountSummary } from './AccountSettings';
 import { McpPostCopyUpsellCard } from './monetization/McpPostCopyUpsellCard';
 
@@ -28,15 +30,19 @@ export function AgentMcpTokensCard({
   const [label, setLabel] = useState('');
   const [scope, setScope] = useState<McpTokenScope>('write');
   const [creating, setCreating] = useState(false);
-  const [created, setCreated] = useState<CreatedMcpToken | null>(null);
+  const [created, setCreated, isCurrent] = useOneTimeCredential<CreatedMcpToken>();
   const [revokingId, setRevokingId] = useState<string | null>(null);
 
+  const epoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateStorageEpoch);
   const loadStatus = useCallback(async () => {
+    if (epoch !== getPrivateStorageEpoch()) return;
     try {
       const response = await fetch(MCP_STATUS_API);
+      if (epoch !== getPrivateStorageEpoch()) return;
       if (response.status === 403) setManagementRestricted(true);
       if (!response.ok) return;
       const data = (await response.json()) as Partial<McpHttpStatus>;
+      if (epoch !== getPrivateStorageEpoch()) return;
       if (data && typeof data.publicEndpoint === 'string' && Array.isArray(data.tokens)) {
         setStatus(data as McpHttpStatus);
         setManagementRestricted(false);
@@ -44,9 +50,11 @@ export function AgentMcpTokensCard({
     } catch {
       // Optional status card stays quiet when offline or unmocked.
     }
-  }, []);
+  }, [epoch]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    setStatus(null);
+    setManagementRestricted(false);
     void loadStatus();
   }, [loadStatus]);
 
@@ -71,17 +79,20 @@ export function AgentMcpTokensCard({
           scope,
         }),
       });
+      if (!isCurrent()) return;
       if (response.status === 403) setManagementRestricted(true);
       if (!response.ok) {
         const err = await response.json().catch(() => ({}));
         throw new Error(err?.error || 'Could not create MCP token');
       }
       const next = (await response.json()) as CreatedMcpToken;
+      if (!isCurrent()) return;
       setCreated(next);
       setLabel('');
       showToast(t('MCP access token ready. Copy it now — it is shown once.'), 'info');
       void loadStatus();
     } catch (error) {
+      if (!isCurrent()) return;
       showToast(error instanceof Error ? error.message : t('Could not create MCP token'), 'error');
     } finally {
       setCreating(false);

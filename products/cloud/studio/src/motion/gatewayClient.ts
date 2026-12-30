@@ -1,3 +1,4 @@
+import { bindSummaryChange } from './privateSession';
 import { trackingContextForRequest } from '../utils/trackingContextFetch';
 import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
 import { getCachedCloudDisklessMode } from '../utils/cloudRuntime';
@@ -98,6 +99,7 @@ export async function gatewayRequest<T>(
     } catch {
       // Non-JSON response body.
     }
+    bindSummaryChange(response, data);
     return { response, data };
   };
   const { response, data } = timeoutMs > 0 || options?.signal

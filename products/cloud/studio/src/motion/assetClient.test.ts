@@ -9,6 +9,7 @@ import {
   uploadLibraryAsset,
 } from './assetClient';
 import { gatewayRequest } from './gatewayClient';
+import { apiUrl } from '../../../shared/api-paths';
 import { MAX_ASSET_BYTES } from '../../../shared/asset-limits';
 import { MULTIPART_DEFAULT_PART_BYTES, MULTIPART_STORAGE_PREFIX, MULTIPART_THRESHOLD_BYTES, UPLOAD_COMMIT_MAX_WAIT_MS } from '../hooks/cloudDirectUpload';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
@@ -98,6 +99,20 @@ describe('cloud library upload', () => {
   };
   const calls = (fetcher: ReturnType<typeof cloud>, url: string) => fetcher.mock.calls.filter(([input]) => String(input) === url);
   const committed = Response.json({ state: 'committed', result: { assetId: 'asset-1', versionId: 'version-2' } });
+
+  it.each(['missing', 'denied'])('uploads with a verified account when storage is %s', async mode => {
+    vi.stubGlobal('localStorage', mode === 'missing' ? undefined : {
+      getItem() { throw new DOMException('Denied', 'SecurityError'); },
+      setItem() { throw new DOMException('Denied', 'SecurityError'); },
+    });
+    setPrivateSwrIdentity({ userId: 'a', workspaceId: 'one' });
+    cloud({
+      [apiUrl('assets/uploads/tickets')]: () => Response.json({ uploadId: 'up', uploadUrl: 'https://s3.local/up' }),
+      'https://s3.local/up': () => new Response(null, { status: 200 }),
+      [apiUrl('assets/uploads/up/confirm')]: () => committed.clone(),
+    });
+    await expect(uploadLibraryAsset(file())).resolves.toEqual(asset);
+  });
 
   it('mints a library ticket, uploads to storage, confirms, polls until committed and reads the asset back', async () => {
     let polls = 0;

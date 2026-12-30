@@ -12,11 +12,12 @@ import { FilterChip } from '../../components/ui/FilterChip';
 import { FieldTextarea } from '../../components/ui/FormField';
 import { Popover } from '../../components/ui/Popover';
 import { Skeleton } from '../../components/ui/Skeleton';
-import { assetUploadFormatsHint, assetUploadMessage, recordAssetUploadFailure, type AssetUploadSummary } from '../../i18n/assetUploadMessages';
+import { assetUploadFormatsHint, assetUploadMessage } from '../../i18n/assetUploadMessages';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { AssetAudioPreview } from '../../motion/AssetAudioPreview';
 import { AssetPicker } from '../../motion/AssetBrowser';
+import { captureUploadOwner, uploadLibraryBatch } from '../../motion/libraryUploadBatch';
 import { uploadLibraryAsset } from '../../motion/assetClient';
 import { needsImage, sceneDestination, studioScenes } from '../../motion/creativeStudios';
 import { DurationControl } from '../../motion/GenerationParameters';
@@ -358,14 +359,12 @@ export function MediaStep(props: StepProps) {
     setUploading(true);
     try {
       const uploaded: LibraryAsset[] = [];
-      const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
-      for (const file of files) {
-        try {
-          uploaded.push(await uploadLibraryAsset(file, modality === 'video' ? { modality: 'video' } : {}));
-        } catch (error) {
-          recordAssetUploadFailure(summary, file, error);
-        }
-      }
+      const current = captureUploadOwner();
+      const summary = await uploadLibraryBatch(files, current, {
+        upload: file => uploadLibraryAsset(file, modality === 'video' ? { modality: 'video' } : {}),
+        onUploaded: asset => uploaded.push(asset),
+      });
+      if (!summary || !current()) return;
       if (modality !== 'image') summary.imageFormatHelp = false;
       if (!uploaded.length) {
         toast.showToast(assetUploadMessage(summary), 'error', 'feedback');
@@ -383,6 +382,7 @@ export function MediaStep(props: StepProps) {
           })),
         },
       );
+      if (!current()) return;
       await api.mutate(`upload-iter:${step.id}`, 'add_iteration', {
         stepId: step.id,
         iteration: {
@@ -392,7 +392,6 @@ export function MediaStep(props: StepProps) {
       });
       pool.highlight(addRes.poolItemIds);
       if (summary.failed || summary.unknown) {
-        summary.uploaded = uploaded.length;
         toast.showToast(assetUploadMessage(summary), 'error', 'feedback');
       } else {
         toast.showToast(t('Uploaded {count} files', { count: uploaded.length }), 'info', 'feedback');

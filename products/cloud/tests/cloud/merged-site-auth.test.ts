@@ -12,6 +12,7 @@ import {
   verifyCsrfOrigin,
   type AuthEnv,
 } from '../../src/auth/index.ts';
+import { studioOwner } from '../../src/auth/studio-owner.ts';
 import { resolveBrowserSession } from '../../src/auth/session.ts';
 import { parseConfig } from '../../src/infra/config.ts';
 import { internalReturnTo, mergedSiteCallbackUrl, publicAppUrl, publicPageFor, requestAppOrigin } from '../../src/auth/merged-site-auth.ts';
@@ -367,4 +368,50 @@ it('restricts legacy logout to the configured origin and matching Studio account
   assert.equal(repeated.status, 200);
   assert.deepEqual(await repeated.json(), { ok: true, status: 'no_session' });
   assert.equal(repeated.headers.has('set-cookie'), false);
+});
+
+for (const passthrough of [false, true]) it(`checks the owner before direct and merged writes (passthrough: ${passthrough})`, async () => {
+  const gateway = 'gateway.example.test';
+  const config = parseConfig({
+    ...MERGED_SITE_BASE_ENV, APP_MERGED_SITE_ORIGIN: MERGED_ORIGIN,
+    APP_MERGED_SITE_PASSTHROUGH: String(passthrough), APP_MERGED_SITE_GATEWAY_HOST: gateway,
+  });
+  const store = new InMemoryAuthStore();
+  const app = new Hono<AuthEnv>();
+  installMergedSite(app, config);
+  app.use('*', studioOwner);
+  app.use('*', createAuthMiddleware({ config, store }));
+  let writes = 0;
+  const path = '/cloud-api/super-agent/chats';
+  app.get(path, c => c.json({}));
+  app.post(path, c => c.json({ writes: ++writes }));
+  const session = async (user: string, workspace: string) => {
+    const account = await store.projectAmrUserAndWorkspace({
+      oidcSub: user, appUserId: user, email: user + '@example.test', displayName: user,
+      avatarUrl: null, externalWorkspaceId: workspace, workspaceName: workspace, role: 'owner',
+    });
+    const browser = await createBrowserSession(store, { userId: account.user.id, workspaceId: account.workspace.id });
+    return `${SESSION_COOKIE_NAME}=${browser.token}`;
+  };
+  const cookie = await session('first', 'one');
+  const label = (await app.request(path, { headers: { cookie } })).headers.get('X-Studio-Owner')!;
+  const other = [await session('first', 'two'), await session('second', 'one')];
+  assert.equal((await app.request(path, { method: 'POST', headers: { 'X-Studio-Owner': label } })).status, 401);
+  assert.equal(writes, 0);
+  for (const host of [{ origin: PUBLIC_ORIGIN }, { ...GATEWAY, origin: MERGED_ORIGIN, 'x-forwarded-host': gateway }]) {
+    const route = passthrough && host.origin === MERGED_ORIGIN ? '/studio' + path : path;
+    const write = (cookie: string, owner?: string) => app.request(route, {
+      method: 'POST', headers: { ...host, cookie, ...(owner && { 'X-Studio-Owner': owner }) },
+    });
+    const before: number = writes;
+    for (const changed of other) {
+      const rejected = await write(changed, label);
+      assert.equal(rejected.status, 409);
+      assert.equal((await rejected.json() as { errorCode: string }).errorCode, 'studio_owner_changed');
+    }
+    assert.equal(writes, before);
+    assert.equal((await write(cookie, label)).status, 200);
+    assert.equal((await write(other[0])).status, 200);
+    assert.equal(writes, before + 2);
+  }
 });

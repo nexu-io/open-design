@@ -1479,3 +1479,9 @@
   color: var(--motion-accent);
   font-weight: var(--motion-weight-medium);
 }
+
+/* Keep the editor mounted, including its unsaved source. Hide portals and native dialogs too. */
+body:has(> [data-session-check]) > :not([data-session-check]),
+body:has(> [data-session-check]) dialog {
+  display: none !important;
+}

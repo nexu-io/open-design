@@ -7,6 +7,7 @@ import { I18nProvider } from '../i18n/I18n';
 import { AgentSettings } from './AgentSettings';
 import { AgentMcpTokensCard } from './AgentMcpTokensCard';
 import { AgentAutomationCard } from './AgentAutomationCard';
+import { setPrivateSwrIdentity } from './swrCache';
 import { TRIGGERS_API } from '../../../shared/triggers';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -373,4 +374,46 @@ it('explains why the last trigger run failed and leaves successful triggers unch
   );
   expect(row('Broken').querySelector('[data-trigger-failure]')?.textContent).toBe('Last run failed');
   expect(row('Healthy').querySelector('[data-trigger-failure]')).toBeNull();
+});
+
+it.each([
+  ['automation', AgentAutomationCard, ['batch', 'trigger']],
+  ['MCP', AgentMcpTokensCard, ['client']],
+] as const)('clears and reloads the %s lists across workspace and account changes, ignoring late reads', async (_name, Card, labels) => {
+  const late = Promise.withResolvers<void>();
+  const pending = Promise.withResolvers<void>();
+  let source = 'first';
+  const rows = () => [...document.querySelectorAll('.om-runtime-list strong')].map(row => row.textContent);
+  const expected = (owner: string) => labels.map(label => owner + ' ' + label);
+  vi.stubGlobal('fetch', async () => {
+    const owner = source;
+    if (owner === 'delayed') await late.promise;
+    if (owner === 'second') await pending.promise;
+    return Response.json({
+      publicEndpoint: '/mcp', tokens: [{ id: 'token', label: owner + ' client' }],
+      batches: [{ id: 'batch', title: owner + ' batch', counts: { completed: 0, total: 1, failed: 0 } }],
+      triggers: [{ id: 'trigger', name: owner + ' trigger', kind: 'manual', target: { kind: 'mcp-tool' }, runCount: 0 }],
+    });
+  });
+  root = createRoot(document.body.appendChild(document.createElement('div')));
+  try {
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'one' });
+    await act(async () => root.render(<I18nProvider initialLocale="en"><Card showToast={vi.fn()} /></I18nProvider>));
+    expect(rows()).toEqual(expected('first'));
+    source = 'workspace';
+    await act(async () => { setPrivateSwrIdentity({ userId: 'first', workspaceId: 'two' }); });
+    expect(rows()).toEqual(expected('workspace'));
+    source = 'delayed';
+    await act(async () => { setPrivateSwrIdentity({ userId: 'first', workspaceId: 'three' }); });
+    expect(rows()).toEqual([]);
+    source = 'second';
+    await act(async () => { setPrivateSwrIdentity({ userId: 'second', workspaceId: 'one' }); });
+    expect(rows()).toEqual([]);
+    await act(async () => pending.resolve());
+    expect(rows()).toEqual(expected('second'));
+    await act(async () => late.resolve());
+    expect(rows()).toEqual(expected('second'));
+  } finally {
+    await act(async () => { setPrivateSwrIdentity(null); });
+  }
 });

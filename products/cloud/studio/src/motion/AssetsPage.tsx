@@ -70,10 +70,11 @@ import { MediaGenerationHistory } from './MediaGenerationHistory';
 import { useAssetJobRecovery } from './useAssetJobRecovery';
 import { assetRequest, uploadLibraryAsset } from './assetClient';
 import { captureVideoLastFrame } from './videoLastFrame';
+import { captureUploadOwner, uploadLibraryBatch } from './libraryUploadBatch';
 import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
 import { peekCachedAssetHistory, saveCachedAssetHistory } from './assetCache';
 import { AssetUploadError } from './assetUploadError';
-import { assetUploadMessage, type AssetUploadSummary } from '../i18n/assetUploadMessages';
+import { assetUploadMessage, blockedUploadMessage, type AssetUploadSummary } from '../i18n/assetUploadMessages';
 import { AssetDetailWorkspace } from './AssetDetailWorkspace';
 import { ResizablePane } from './ResizablePane';
 import type { StudioCreation } from './CreativeWorkspace';
@@ -519,36 +520,29 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     }).catch(error => { if (!cancelled && request === assetReadRequest.current) onError(error.message); });
     return () => { cancelled = true; };
   }, [active, selected?.id, revision, onError, closePreview, refresh]);
-  const importFiles = async (files: File[], newVersion = false, entry: 'library_button' | 'library_drop' | 'library_new_version' | 'other' = newVersion ? 'library_new_version' : 'library_button', onImported?: (asset: LibraryAsset) => void, shouldContinue?: () => boolean) => {
+  const importFiles = async (files: File[], newVersion = false, entry: 'library_button' | 'library_drop' | 'library_new_version' | 'other' = newVersion ? 'library_new_version' : 'library_button', onImported?: (asset: LibraryAsset) => void) => {
+    const current = captureUploadOwner(mountedRef);
     const targetId = newVersion ? selected?.id : undefined, parentVersionId = newVersion ? versionId : undefined, request = selectionRequest.current;
     if (!uploadingRef.current) referenceUploadPending.current = Boolean(onImported);
     if (newVersion && !targetId) return;
     if (uploadingRef.current || !files.length) return;
+    if (!current()) return void toast.showToast(blockedUploadMessage(files.length), 'error');
     uploadingRef.current = true;
     setUploading(true);
-    const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
-    let attempted = 0;
     try {
-      for (const file of files) {
-        if (!mountedRef.current || (shouldContinue && !shouldContinue())) break;
-        attempted++;
-        try { const asset = await uploadLibraryAsset(file, { assetId: targetId, parentVersionId }); summary.uploaded++; if (mountedRef.current && request === selectionRequest.current) onImported?.(asset); if (newVersion && mountedRef.current && request === selectionRequest.current && selectedAsset.current?.id === targetId) open(asset); }
-        catch (error) {
-          if (error instanceof AssetUploadError && error.outcome === 'rejected') {
-            summary.failed++; if (error.reason) summary.reasons.add(error.reason);
-            if ((error.reason === 'unsupported' || error.reason === 'unreadable') && (
-              file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|avif|svg|heic|heif|tiff?|bmp|psd)$/i.test(file.name)
-              || (newVersion && selected?.modality === 'image') || studio?.destination.scene.modality === 'image'
-            )) summary.imageFormatHelp = true;
-          } else summary.unknown++;
-        }
-      }
-      if (!mountedRef.current) return;
+      const summary = await uploadLibraryBatch(files, current, {
+        assetId: targetId, parentVersionId,
+        image: (newVersion && selected?.modality === 'image') || studio?.destination.scene.modality === 'image',
+        onUploaded(asset) {
+          if (request !== selectionRequest.current) return;
+          onImported?.(asset);
+          if (newVersion && selectedAsset.current?.id === targetId) open(asset);
+        },
+      });
+      if (!summary || !current()) return;
       if (summary.uploaded || summary.unknown) refresh();
-      if (attempted > 0 && (!shouldContinue || shouldContinue())) {
-        toast.showToast(assetUploadMessage(summary), summary.failed || summary.unknown ? 'error' : 'info');
-      }
-      if (attempted > 0) tracking.reportLibraryImport(entry, attempted, summary.uploaded);
+      toast.showToast(assetUploadMessage(summary), summary.failed || summary.unknown ? 'error' : 'info');
+      tracking.reportLibraryImport(entry, files.length, summary.uploaded);
     } finally {
       uploadingRef.current = false;
       if (mountedRef.current) setUploading(false);
@@ -828,13 +822,13 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     }
     referenceUploadPending.current = true;
     const skippedNonImage = imageFiles.length < picked.length;
-    const uploadDraftKey = live.draftKey;
-    const uploadEpoch = live.taskEpoch;
-    const uploadSceneId = live.sceneId;
+    const currentUpload = captureUploadOwner(mountedRef);
+    if (!currentUpload()) return void toast.showToast(blockedUploadMessage(imageFiles.length), 'error');
+    const { draftKey: uploadDraftKey, taskEpoch: uploadEpoch, sceneId: uploadSceneId } = live;
     const request = selectionRequest.current;
     const preserveAlpha = studioForm.destination.scene.id === 'remove-background';
     const maxBytes = enforceOpenDesignLimits ? OPEN_DESIGN_MAX_REFERENCE_BYTES : Infinity;
-    const shouldContinue = () => mountedRef.current
+    const shouldContinue = () => currentUpload()
       && draftContextRef.current.draftKey === uploadDraftKey
       && draftContextRef.current.taskEpoch === uploadEpoch
       && draftContextRef.current.sceneId === uploadSceneId;
@@ -899,13 +893,14 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
             references: mergeDraftReference(current.references, item, resolvedRole, draftContextRef.current.attachLimit),
           }));
         } catch (error) {
+          if (error instanceof DOMException && error.name === 'AbortError') return;
           if (error instanceof AssetUploadError && error.outcome === 'rejected') {
             summary.failed++; if (error.reason) summary.reasons.add(error.reason);
             if (error.reason === 'unsupported' || error.reason === 'unreadable') summary.imageFormatHelp = true;
           } else summary.unknown++;
         }
       }
-      if (!mountedRef.current) return;
+      if (!currentUpload()) return;
       if (summary.uploaded || summary.unknown) refresh();
       if (attempted > 0) {
         toast.showToast(assetUploadMessage(summary), summary.failed || summary.unknown ? 'error' : 'info');
@@ -936,11 +931,13 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     if (extendingVideoId) return;
     const targetVersion = assetVersion(asset, targetVersionId) ?? assetVersion(asset);
     if (!targetVersion || asset.modality !== 'video') return;
+    const current = captureUploadOwner(mountedRef);
     setExtendingVideoId(asset.id);
     try {
       const frameFile = await captureVideoLastFrame(assetMediaUrl(asset.id, targetVersion.id), asset.name);
+      if (!current()) return;
       const uploaded = await uploadLibraryAsset(frameFile);
-      if (!mountedRef.current) return;
+      if (!current()) return;
       refresh();
       const firstFrameItem = {
         reference: { assetId: uploaded.id, versionId: uploaded.currentVersionId, role: 'first_frame' as const },
@@ -970,7 +967,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       }
       toast.showToast(t('Last frame loaded as first frame'), 'info');
     } catch (error) {
-      onError(error instanceof Error ? error.message : t('Could not extract the video last frame.'));
+      if (current()) onError(error instanceof Error ? error.message : t('Could not extract the video last frame.'));
     } finally {
       if (mountedRef.current) setExtendingVideoId(null);
     }

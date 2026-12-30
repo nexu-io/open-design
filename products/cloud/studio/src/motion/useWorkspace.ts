@@ -1,3 +1,4 @@
+import { privateSessionEnabled } from './privateSession';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { newMotionTarget } from '../utils/motionLane';
 import { useI18n } from '../i18n/I18n';
@@ -128,7 +129,7 @@ export async function motionApi<T>(path: string, init?: MotionApiRequestInit, pr
     throw new DOMException('The active workspace changed.', 'AbortError');
   }
   if (!response.ok) {
-    if (response.status === 401 && currentAccount) {
+    if (response.status === 401 && currentAccount && !privateSessionEnabled()) {
       // Stop private polling before notifying invalidation subscribers, including
       // the subscriber that owns this read. Otherwise its immediate refresh can loop on 401.
       if (getCachedCloudDisklessMode()) setCloudAuthHint('guest');

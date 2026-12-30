@@ -44,6 +44,7 @@ import {
   recoverRevokedBrowserSessionWorkspace,
   syncSessionCachesAfterWorkspaceSwitch,
 } from './workspace-sync.ts';
+import { studioOwnerLabel } from './studio-owner.ts';
 import { intersectScopesWithRole, type AuthKeyValueCache, type AuthStore } from './store.ts';
 
 export type AuthEnv = {
@@ -385,6 +386,16 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps): MiddlewareHandle
   return async (c, next) => {
     const requestedWorkspaceId = c.req.header('x-openmotion-workspace-id') ?? null;
 
+    // The browser's label can only veto a write. Authentication and workspace selection are independent.
+    const proceed = async (auth: AuthContext) => {
+      const expected = c.req.header('x-studio-owner');
+      if (expected !== undefined && isMutatingMethod(c.req.method) && expected !== studioOwnerLabel(auth)) {
+        return c.json({ errorCode: 'studio_owner_changed', error: 'The active account or workspace changed.' }, 409);
+      }
+      c.set('auth', auth);
+      await next();
+    };
+
     // Branch A: Explicit Authorization header (always validated strictly; never falls back on invalid token).
     const authHeader = c.req.header('authorization');
     if (authHeader !== undefined) {
@@ -412,9 +423,7 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps): MiddlewareHandle
           );
         }
         const auth = await finalizeAuthContext(deps, rawAuth, 'api');
-        c.set('auth', auth);
-        await next();
-        return;
+        return await proceed(auth);
       } catch (error) {
         if (isCloudError(error)) {
           return c.json(error.toJSON(), error.status as 400 | 401 | 403 | 404 | 409 | 500 | 501 | 503);
@@ -505,11 +514,9 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps): MiddlewareHandle
             throw finalizeError;
           }
         }
-        c.set('auth', auth);
         c.set('csrfTokenHash', resolved.csrfTokenHash);
         c.set('sessionTokenHash', resolved.tokenHash);
-        await next();
-        return;
+        return await proceed(auth);
       } catch (error) {
         if (isCloudError(error)) {
           return c.json(error.toJSON(), error.status as 400 | 401 | 403 | 404 | 409 | 500 | 501 | 503);
@@ -521,9 +528,7 @@ export function createAuthMiddleware(deps: AuthMiddlewareDeps): MiddlewareHandle
     // Branch C: Local `AUTH_MODE=dev` auto-provisioned single tenant.
     if (deps.config.AUTH_MODE === 'dev') {
       const auth = { ...(await provisionDev()), entry: 'web' as const };
-      c.set('auth', auth);
-      await next();
-      return;
+      return proceed(auth);
     }
 
     // Branch D: Unauthenticated in OIDC mode.
