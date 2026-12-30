@@ -291,6 +291,21 @@ describe('Pilot generalized System Prompt (L1 + Cloud L2)', () => {
     assert.match(l2, /motion project takes `title` and `requirements` \(or `prompt`\), or `templateId` to clone a template/i);
   });
 
+  it('bounds web search and grounds claims in returned evidence (OPEND-7028)', () => {
+    const rule = buildCloudHostEnvironment().split('\n').find(line => line.includes('**Web search**'));
+    assert.ok(rule);
+    assert.match(rule, /`opendesign_web_search` only for requested searches or to verify external facts/);
+    assert.match(rule, /0 calls if absent or user forbids web access/);
+    assert.match(rule, /focused query.*Answer directly when evidence suffices/);
+    assert.match(rule, /unavailable, empty, stale or incomplete.*state the gap and stop immediately/);
+    assert.match(rule, /Never crawl sites via shell\/bash/);
+    assert.match(rule, /Cite only returned `\[title\]\(url\)` sources supporting the claim/);
+    assert.match(rule, /Snippets are not full pages.*page details only after reading the page/);
+    assert.match(rule, /Preserve source disagreements without guessing/);
+    assert.match(rule, /`opendesign_image_search` for image files/);
+    assert.doesNotMatch(rule, /<=5|topic=/);
+  });
+
   it('enforces cloud web/stock image search & project import guardrails across L2 and skills-v2 (OPEND-7028)', () => {
     const l2 = buildCloudHostEnvironment();
     const full = buildPilotInstructions();
@@ -302,18 +317,13 @@ describe('Pilot generalized System Prompt (L1 + Cloud L2)', () => {
       'utf8',
     );
 
-    assert.ok(PILOT_INSTRUCTIONS_VERSION >= 48);
+    assert.ok(PILOT_INSTRUCTIONS_VERSION >= 49);
     assert.ok(Buffer.byteLength(full, 'utf8') < PILOT_INSTRUCTIONS_MAX_BYTES);
 
     // Casual chat & factual/live Q&A stay exempt from project creation and Choice Cards in L1
     const l1 = buildBusinessInstructions();
     assert.match(l1, /casual chat, Q&A, consultation\/inspection and ask-first stay exempt/);
     assert.match(l1, /Answer casual chat, Q&A.*without creating\/editing projects, Choice Cards, or spending/i);
-
-    // General web search guardrails in L2
-    assert.match(l2, /only when `opendesign_web_search` is in this turn's tools/i);
-    assert.match(l2, /<=5` queries, `topic="general"\|"news"`/);
-    assert.match(l2, /cite returned `\[title\]\(url\)` sources \(never fabricate URLs\)/i);
 
     // Backward-compatible tool presence guard & offline/no-network zero-call redline
     assert.match(l2, /only when `opendesign_image_search` and `opendesign_image_import` are in this turn's tools/i);
@@ -333,7 +343,7 @@ describe('Pilot generalized System Prompt (L1 + Cloud L2)', () => {
     assert.match(l2, /`assets\/stock\/credits\.json`/);
     assert.match(l2, /`attribution_required: true`/);
     assert.match(l2, /cap per-slot retries at \*\*2\*\*.*`exhausted_slots`/i);
-    assert.match(l2, /`1280×768` and `390×844`/);
+    assert.match(l2, /follow runtime check limits when testing `1280×768` and `390×844`/);
 
     // Portable skills-v2 guidance stays aligned without hardcoding opendesign_* tool literals
     for (const [label, doc] of [
