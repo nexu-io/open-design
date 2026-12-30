@@ -879,6 +879,85 @@ describe('OPEND-9028 daemon server pre-send context budget & canonical ACP error
     expect(Number(run3Budget?.data.budgetTokens)).toBeGreaterThanOrEqual(96_000);
   });
 
+  it('OD Next rejection under active 70% backoff reports the same rejectionBudgetTokens in context_budget_v1 and error message', async () => {
+    const { url, projectId, conversationId, headers } = await setupFakeKimiServer({
+      odNextStrategyMode: 'active',
+    });
+    // Fake claude CLI: Turn 1 fails with "Prompt is too long" (recording a 70% backoff < base 150k).
+    const fakeClaudeBin = path.join(binDir!, 'claude');
+    await writeFile(
+      fakeClaudeBin,
+      [
+        '#!/bin/sh',
+        'if [ "$1" = "--version" ]; then echo "2.1.0"; exit 0; fi',
+        'if [ "$1" = "auth" ]; then echo \'{"loggedIn":true}\'; exit 0; fi',
+        'case " $* " in',
+        '  *" --help "*) echo "Usage: claude -p --output-format stream-json"; exit 0 ;;',
+        '  *" --output-format "*) ;;',
+        '  *) exit 0 ;;',
+        'esac',
+        'echo "Prompt is too long" >&2',
+        'exit 1',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+    await chmod(fakeClaudeBin, 0o755);
+    await fetch(`${url}/api/agents`);
+
+    // Turn 1: fails upstream with Prompt is too long, recording a tightened process-local backoff (< 150k).
+    const r1 = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'claude',
+        message: 'Short prompt that triggers backoff',
+        currentPrompt: 'Short prompt that triggers backoff',
+      }),
+    });
+    expect(r1.status).toBe(202);
+    const { runId: id1 } = (await r1.json()) as { runId: string };
+    const run1 = await waitForRun(url, id1, headers);
+    expect(run1.errorCode).toBe('AGENT_PROMPT_TOO_LARGE');
+
+    // Turn 2: oversized single user prompt (> 150k base budget = 450 KB) rejected pre-spawn under active backoff.
+    const hugePrompt = 'Q'.repeat(480_000);
+    const r2 = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'claude',
+        message: hugePrompt,
+        currentPrompt: hugePrompt,
+      }),
+    });
+    expect(r2.status).toBe(202);
+    const { runId: id2 } = (await r2.json()) as { runId: string };
+    const run2 = await waitForRun(url, id2, headers);
+    expect(run2.status).toBe('failed');
+    expect(run2.errorCode).toBe('AGENT_PROMPT_TOO_LARGE');
+
+    const run2Events = (await readFile(run2.eventsLogPath, 'utf8'))
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { event: string; data: Record<string, unknown> });
+    const run2Budget = run2Events.find(
+      (ev) => ev.event === 'diagnostic' && ev.data?.type === 'context_budget_v1',
+    );
+    expect(run2Budget?.data.contextBudgetAction).toBe('rejected_prompt_too_large');
+    expect(Number(run2Budget?.data.budgetTokens)).toBe(150_000);
+    expect(run2.error ?? '').toContain('(150000 tokens)');
+  });
+
   it('O3 (C04): claude TRANSPORT + 401 emits SSE AGENT_AUTH_REQUIRED with retryable: false', async () => {
     const { url, projectId, conversationId, headers } = await setupFakeKimiServer({
       odNextStrategyMode: 'active',

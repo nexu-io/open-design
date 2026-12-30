@@ -483,8 +483,29 @@ describe('enforceDaemonTranscriptContextBudget', () => {
       estimatedBytes: 4_500_000,
       maxBytes: CONTEXT_BUDGET_MAX_SERIALIZED_BYTES,
     });
-    expect(directMsg).toContain('4.29 MiB');
+    expect(directMsg).toContain('4.30 MiB');
     expect(directMsg).toContain('4 MiB');
+
+    // Barely over 4 MiB (4,194,305 = 4 MiB + 1 byte) must round up to 4.01 MiB, never 4.00 MiB.
+    const barelyOver4MiB = formatContextPromptTooLargeMessage({
+      estimatedTokens: 1_625,
+      budgetTokens: 96_000,
+      estimatedBytes: CONTEXT_BUDGET_MAX_SERIALIZED_BYTES + 1,
+      maxBytes: CONTEXT_BUDGET_MAX_SERIALIZED_BYTES,
+    });
+    expect(barelyOver4MiB).toContain('4.01 MiB');
+    expect(barelyOver4MiB).toContain('4 MiB');
+    expect(barelyOver4MiB).not.toContain('4.00 MiB');
+
+    // Sub-1 MiB ceiling barely exceeded also renders strictly above the limit.
+    const barelyOverSubMiB = formatContextPromptTooLargeMessage({
+      estimatedTokens: 100,
+      budgetTokens: 96_000,
+      estimatedBytes: 500_001,
+      maxBytes: 500_000,
+    });
+    expect(barelyOverSubMiB).toContain('0.49 MiB');
+    expect(barelyOverSubMiB).toContain('0.48 MiB');
   });
 
   it('O1: prevents 16k backoff from permanently deadlocking a conversation whose fixed system/OD Next prompt is 26k', () => {

@@ -388,6 +388,19 @@ const AGENT_RATE_FAILURE_RE = new RegExp(
 const AMR_BALANCE_MARKER_RE =
   /\b(?:amr|vela|wallet balance)\b|amr_insufficient_balance|预扣费额度失败|余额不足|用户额度不足|额度不足/i;
 
+// Unambiguous AMR / Vela gateway balance rejection signals that belong to the
+// user's AMR wallet even when proxied through a non-`amr` CLI agent (e.g.
+// `claude` or `opencode` routed to Vela). Generic phrases like `余额不足` or
+// `insufficient balance` are intentionally excluded so third-party BYOK
+// providers (DeepSeek, OpenRouter, Anthropic) still classify as
+// `PROVIDER_PAYMENT_REQUIRED`.
+const VELA_AMR_EXPLICIT_BALANCE_RE =
+  /\bamr_insufficient_balance\b|\binsufficient wallet balance\b|\bvela\b.*\b(?:balance|credits?|funds?|额度|余额)\b|预扣费额度失败/i;
+
+export function isExplicitAmrBalanceText(text: string): boolean {
+  return VELA_AMR_EXPLICIT_BALANCE_RE.test(String(text || ''));
+}
+
 const THIRD_PARTY_PROVIDER_PAYMENT_RE = new RegExp(
   `\\b(?:anthropic|openai|deepseek|openrouter|google|azure|requires more credits|can only afford)\\b|${STATUS_CTX}402\\b`,
   'i',
@@ -579,10 +592,10 @@ export function classifyAgentServiceFailure(
   if (AGENT_INSUFFICIENT_BALANCE_RE.test(value)) {
     const agentId = options?.agentId ?? null;
     if (agentId === 'amr') return 'AMR_INSUFFICIENT_BALANCE';
-    if (/\bamr_insufficient_balance\b/i.test(value)) return 'AMR_INSUFFICIENT_BALANCE';
-    // Any known non-AMR agent (BYOK / local CLI) maps provider balance errors to
-    // PROVIDER_PAYMENT_REQUIRED; Vela Key 402s on byok-opencode are already
-    // intercepted upstream by velaKeyBalanceError.
+    if (isExplicitAmrBalanceText(value)) return 'AMR_INSUFFICIENT_BALANCE';
+    // Any known non-AMR agent (BYOK / local CLI) maps generic/provider balance
+    // errors to PROVIDER_PAYMENT_REQUIRED; explicit Vela/AMR gateway markers
+    // above stay AMR_INSUFFICIENT_BALANCE even when proxied via claude/opencode.
     if (agentId && agentId !== 'amr') return 'PROVIDER_PAYMENT_REQUIRED';
     if (AMR_BALANCE_MARKER_RE.test(value)) return 'AMR_INSUFFICIENT_BALANCE';
     if (THIRD_PARTY_PROVIDER_PAYMENT_RE.test(value)) return 'PROVIDER_PAYMENT_REQUIRED';

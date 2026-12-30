@@ -474,11 +474,17 @@ export function formatContextPromptTooLargeMessage(input: {
     estimatedBytes > maxBytes &&
     estimatedTokens <= budgetTokens
   ) {
-    const actualMiB = (estimatedBytes / (1024 * 1024)).toFixed(2);
     const limitMiB =
       maxBytes < 1024 * 1024
         ? (maxBytes / (1024 * 1024)).toFixed(2)
         : (maxBytes / (1024 * 1024)).toFixed(0);
+    const limitMiBNum = Number(limitMiB);
+    // Round up to 2 decimal places and ensure the displayed size is strictly
+    // above the formatted limit so payloads barely over 4 MiB (e.g. 4,194,305
+    // bytes) never render as "(4.00 MiB) exceeds the 4 MiB ...".
+    const rawActualMiB = Math.ceil((estimatedBytes / (1024 * 1024)) * 100) / 100;
+    const minExceedingMiB = Number((limitMiBNum + 0.01).toFixed(2));
+    const actualMiB = Math.max(rawActualMiB, minExceedingMiB).toFixed(2);
     return (
       `This message (${actualMiB} MiB) exceeds the ${limitMiB} MiB request payload limit. ` +
       `Remove or compress large images or attachments and try again.`

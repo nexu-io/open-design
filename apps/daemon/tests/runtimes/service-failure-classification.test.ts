@@ -65,11 +65,16 @@ describe('classifyAgentServiceFailure', () => {
       classifyAgentServiceFailure('余额不足，请充值', { agentId: 'byok-opencode' }),
     ).toBe('PROVIDER_PAYMENT_REQUIRED');
     expect(
-      classifyAgentServiceFailure('预扣费额度失败', { agentId: 'claude' }),
+      classifyAgentServiceFailure('Your credit balance is too low to access the Anthropic API.', {
+        agentId: 'claude',
+      }),
     ).toBe('PROVIDER_PAYMENT_REQUIRED');
     expect(
+      classifyAgentServiceFailure('预扣费额度失败', { agentId: 'claude' }),
+    ).toBe('AMR_INSUFFICIENT_BALANCE');
+    expect(
       classifyAgentServiceFailure('insufficient wallet balance', { agentId: 'claude' }),
-    ).toBe('PROVIDER_PAYMENT_REQUIRED');
+    ).toBe('AMR_INSUFFICIENT_BALANCE');
     expect(
       classifyAgentServiceFailure(
         'This request requires more credits, or fewer max_tokens. You requested up to 8192 tokens, but can only afford 2048.',

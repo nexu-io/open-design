@@ -31,6 +31,7 @@ import { summarizeRunToolProgress } from './run-diagnostics.js';
 import { isAcpHandshakeRpcErrorText } from './runtimes/acp-handshake-id.js';
 import {
   classifyAgentServiceFailure,
+  isExplicitAmrBalanceText,
   isHardQuotaFailureText,
   reportsToolPrincipalAuthFailure,
 } from './runtimes/auth.js';
@@ -1116,16 +1117,17 @@ function classifyRunFailureBase(
     errorCode === 'PROVIDER_PAYMENT_REQUIRED' ||
     amrFailure?.code === 'AMR_INSUFFICIENT_BALANCE'
   ) {
-    const serviceBalanceFailure =
-      errorCode === 'PROVIDER_PAYMENT_REQUIRED'
+    const isExplicitAmrBalance =
+      errorCode === 'AMR_INSUFFICIENT_BALANCE' ||
+      hasVelaKeyBalanceErrorEvent(events) ||
+      isExplicitAmrBalanceText(text);
+    const serviceBalanceFailure = isExplicitAmrBalance
+      ? 'AMR_INSUFFICIENT_BALANCE'
+      : errorCode === 'PROVIDER_PAYMENT_REQUIRED'
         ? 'PROVIDER_PAYMENT_REQUIRED'
-        : errorCode === 'AMR_INSUFFICIENT_BALANCE'
-          ? 'AMR_INSUFFICIENT_BALANCE'
-          : hasVelaKeyBalanceErrorEvent(events)
-            ? 'AMR_INSUFFICIENT_BALANCE'
-            : classifyAgentServiceFailure(text, {
-                agentId: input.agentId ?? null,
-              });
+        : classifyAgentServiceFailure(text, {
+            agentId: input.agentId ?? null,
+          });
     const isProviderPayment = serviceBalanceFailure === 'PROVIDER_PAYMENT_REQUIRED';
     return classification(
       'insufficient_balance',

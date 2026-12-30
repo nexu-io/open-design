@@ -13211,8 +13211,9 @@ export async function startServer({
       const exceedsBudget =
         estimatedTokensAfter > rejectionBudgetTokens ||
         exactFinalBytes > CONTEXT_BUDGET_MAX_SERIALIZED_BYTES;
-      const reportedBudgetTokens =
-        !exceedsBudget && estimatedTokensAfter > odNextBudgetTokens
+      const reportedBudgetTokens = exceedsBudget
+        ? rejectionBudgetTokens
+        : estimatedTokensAfter > odNextBudgetTokens
           ? odNextBaseBudgetTokens
           : odNextBudgetTokens;
       const contextBudgetAction = exceedsBudget
