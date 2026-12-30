@@ -304,6 +304,7 @@ const windowsShimFiles = new Set([
   'tracking/v2/legacyHooks.ts',
   'tracking/v2/page-event.ts',
   'tracking/v2/sha256.ts',
+  'tracking/v2/turn-failure.ts',
   'package.json',
   'package-lock.json',
   '.node-version',
