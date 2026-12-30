@@ -27,30 +27,48 @@ export function useOwnerVerification(refresh: (billing: boolean, coalesce: boole
   return checking;
 }
 
-export function useAssetUploadSession(homeMedia = false) {
+// A media mode may already be hidden by Activity when verification starts.
+// Watch the request until it settles, even while the editor's effects are disconnected.
+function watchDraftOwner(epoch: number, interrupt: () => void) {
+  const unsubscribe = subscribePrivateSwrIdentity(() => {
+    if (isCurrentPrivateStorageEpoch(epoch)) return;
+    unsubscribe();
+    interrupt();
+  });
+  return unsubscribe;
+}
+
+export function useAssetUploadSession(homeMedia: boolean) {
+  const draftEpoch = getPrivateStorageEpoch();
+  const stopWatching = useRef<() => void>(undefined);
   const uploadSession = useRef(0);
   const pickerSession = useRef(0);
   const uploadingRef = useRef(false);
   const [uploading, setUploading] = useState(false);
   const [extendingVideoId, setExtendingVideoId] = useState<string | null>(null);
+  const interrupt = () => {
+    stopWatching.current?.();
+    uploadSession.current++;
+    pickerSession.current++;
+    uploadingRef.current = false;
+    setUploading(false);
+    setExtendingVideoId(null);
+  };
   const beginUpload = () => {
+    if (!isCurrentPrivateStorageEpoch(draftEpoch)) return;
+    stopWatching.current = watchDraftOwner(draftEpoch, interrupt);
     uploadingRef.current = true;
     setUploading(true);
     return uploadSession.current;
   };
   const endUpload = (session: number) => {
     if (session !== uploadSession.current) return;
+    stopWatching.current?.();
     uploadingRef.current = false;
     setUploading(false);
   };
   useEffect(() => () => {
-    // A mode switch hides the Home editor without ending the upload.
-    if (homeMedia && !isVerifyingPrivateOwner()) return;
-    uploadSession.current++;
-    pickerSession.current++;
-    uploadingRef.current = false;
-    setUploading(false);
-    setExtendingVideoId(null);
+    if (!homeMedia || isVerifyingPrivateOwner()) interrupt();
   }, [homeMedia]);
   return { uploading, uploadingRef, uploadSession, pickerSession, beginUpload, endUpload, extendingVideoId, setExtendingVideoId };
 }
@@ -72,15 +90,23 @@ export function useGenerationSubmit(homeMedia = false) {
     };
   }, [homeMedia]);
   const beginGeneration = () => {
+    if (!isCurrentPrivateStorageEpoch(draftEpoch)) return;
     const id = Symbol();
     generation.current = id;
     setBusy(true);
-    const isCurrent = () => generation.current === id && (mounted.current || (homeMedia && isCurrentPrivateStorageEpoch(draftEpoch)));
-    const onRecovered = () => {
-      if (mounted.current && isCurrent() && isCurrentPrivateStorageEpoch(draftEpoch)) return submitRef.current(true);
+    const stopWatching = watchDraftOwner(draftEpoch, () => {
+      if (generation.current !== id) return;
+      generation.current = null;
+      setBusy(false);
+    });
+    const isCurrent = () => generation.current === id && isCurrentPrivateStorageEpoch(draftEpoch);
+    const finish = () => {
+      stopWatching();
+      if (generation.current === id) setBusy(false);
     };
-    // A hidden Home request may settle during verification. Release only its own button.
-    const finish = () => { if (generation.current === id) setBusy(false); };
+    const onRecovered = () => {
+      if (mounted.current && isCurrent()) return submitRef.current(true);
+    };
     return { isCurrent, onRecovered, draftEpoch, finish };
   };
   return { busy, setBusy, mounted, submitRef, beginGeneration };

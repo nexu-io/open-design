@@ -64,7 +64,7 @@ function conversationStreamReader(onChat: (chat: SuperAgentChat) => void) {
     for (const frame of String(chunk).split('\n\n')) {
       const event = /^event: (.+)$/m.exec(frame)?.[1];
       const data = /^data: (.*)$/m.exec(frame)?.[1];
-      if (!data) continue;
+      if (!data || event === 'ping') continue;
       let parsed: unknown;
       try { parsed = JSON.parse(data); } catch { continue; }
       if (event === 'chat-patch') {
@@ -687,6 +687,40 @@ test('SuperAgentConversations runs Claude Code stream-json turns and extracts ar
   assert.ok(done.messages.some(m => m.role === 'assistant' && m.text === 'Created your editable Motion project.'));
 
   await service.close();
+}));
+
+test('Super Agent SSE sends named pings only after initialization and below the backpressure limit', t => fixture(async store => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const service = new SuperAgentConversations(store);
+  const frames: string[] = [];
+  const res = {
+    destroyed: false, writableLength: 0,
+    writeHead() {}, once() {}, end() {},
+    write(frame: string) { frames.push(frame); return true; },
+  };
+  try {
+    const chat = await service.create({ engine: 'codex', permissionMode: 'auto' });
+    const subscribing = service.subscribe(chat.id, res as unknown as import('node:http').ServerResponse);
+    t.mock.timers.tick(15_000);
+    assert.equal(frames.length, 0);
+    await subscribing;
+    assert.match(frames.shift()!, /^event: chat\n/);
+    t.mock.timers.tick(14_999);
+    assert.equal(frames.length, 0);
+    t.mock.timers.tick(1);
+    assert.deepEqual(frames, ['event: ping\ndata: {}\n\n']);
+    res.writableLength = 2 * 1024 * 1024;
+    t.mock.timers.tick(15_000);
+    assert.equal(frames.length, 1);
+    res.writableLength--;
+    t.mock.timers.tick(15_000);
+    assert.equal(frames.length, 2);
+    res.destroyed = true;
+    t.mock.timers.tick(15_000);
+    assert.equal(frames.length, 2);
+  } finally {
+    await service.close();
+  }
 }));
 
 test('HTTP /motion-api/super-agent/* routes serve resources, CRUD chats, SSE initial frame, and clean errors', () => fixture(async store => {

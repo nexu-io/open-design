@@ -222,7 +222,9 @@ export function SoundComposer({
   const submit = async (autoRetry = false, resumed = false) => {
     if (generation.blocked) return;
     if (!selected || accountNotIncluded || !promptReady || promptTooLong || !referencesReady || busy) return;
-    const { isCurrent, onRecovered, draftEpoch, finish } = beginGeneration();
+    const started = beginGeneration();
+    if (!started) return;
+    const { isCurrent, onRecovered, draftEpoch, finish } = started;
     const submitEpoch = getPrivateCacheEpoch();
     // Keep sources for other audio tools without sending unsupported inputs.
     const references = home && maxReferences === 0 ? [] : draft.references;

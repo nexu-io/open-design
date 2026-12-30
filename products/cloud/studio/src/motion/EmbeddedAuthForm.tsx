@@ -243,7 +243,7 @@ export function EmbeddedAuthForm(props: EmbeddedAuthFormProps) {
       <Input className="om-auth-control" type="email" name="email" {...invalid('email')}
         autoComplete="email" required maxLength={254} readOnly={profile}
         aria-label={t(english ? 'Email address' : 'Email')} placeholder={t(!initial || props.compact ? 'Enter your email address' : 'Enter your email address (work email recommended)')}
-        value={email} onChange={event => { setErrorCode(''); setPassword(''); setOtp(''); setEmail(event.target.value); }} disabled={locked} />
+        value={email} onChange={event => { setErrorCode(''); setPassword(''); setVisible(false); setOtp(''); setEmail(event.target.value); }} disabled={locked} />
       {field === 'email' && alert}
       {verifying && !changed && <div className="om-auth-field">
         <div className="om-auth-field-row">

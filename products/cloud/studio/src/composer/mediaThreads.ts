@@ -5,7 +5,7 @@ import { WORKSPACE_LOCATION_CHANGED } from '../utils/workspaceHistory';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { useAccountSummary } from '../motion/AccountSettings';
 import { gatewayRequest, type CloudApiError } from '../motion/gatewayClient';
-import { subscribePrivateCacheInvalidation } from '../motion/swrCache';
+import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateCacheInvalidation, subscribePrivateSwrIdentity } from '../motion/swrCache';
 import { readStorage, writeStorage, subscribeStorage } from '../gameHostBoundary/storage';
 import { useCloudWebMode } from '../motion/entitlementModalBus';
 import { clearPersistedStudioDraft, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
@@ -110,6 +110,8 @@ function sortMediaThreads(list: MediaThread[]): MediaThread[] {
 // of any legacy localStorage threads). In desktop/local mode, threads remain in localStorage.
 // Prompts and results always come from authenticated job history.
 function createStore(storageKey: string, cloudMode: boolean) {
+  const draftEpoch = getPrivateStorageEpoch();
+  const currentOwner = () => isCurrentPrivateStorageEpoch(draftEpoch);
   let persistLocal = Boolean(storageKey) && !cloudMode;
   let raw = '';
   let threads: MediaThread[] = [];
@@ -220,7 +222,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
     const run = prev.then(async () => {
       pendingCloudSyncIds.add(threadId);
       try {
-        while (!deletedIds.has(threadId)) {
+        while (currentOwner() && !deletedIds.has(threadId)) {
           const queue = unsyncedAppends.get(threadId);
           if (!queue?.length) break;
           const item = queue[0];
@@ -271,6 +273,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
     if (unsyncedAppends.size > 0) {
       await Promise.allSettled([...unsyncedAppends.keys()].map(threadId => flushUnsyncedThread(threadId)));
     }
+    if (!currentOwner()) return;
     if (!legacyMigrationAttempted) {
       legacyMigrationAttempted = true;
       const legacy = readLegacyLocalThreads(storageKey);
@@ -314,6 +317,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
     publish();
   }
   function update(id: string, changes: Pick<MediaThread, 'title' | 'pinned'>) {
+    if (!currentOwner()) return;
     read();
     save(sortMediaThreads(threads.map(thread => thread.id === id ? { ...thread, ...changes } : thread)));
     publish();
@@ -339,11 +343,13 @@ function createStore(storageKey: string, cloudMode: boolean) {
     update(id, { pinned });
   }
   function remove(id: string) {
+    if (!currentOwner()) return;
     read();
     const thread = threads.find(item => item.id === id);
     if (!thread) return;
     deletedIds.add(id);
     const clearThreadDrafts = () => {
+      if (!currentOwner()) return;
       const draftPrefix = `media-${id}/`;
       for (const key of Object.keys(readPersistedStudioDrafts())) {
         if (key.startsWith(draftPrefix)) clearPersistedStudioDraft(key);
@@ -362,6 +368,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
       // create cannot land after DELETE and resurrect the conversation on reload.
       const prev = syncChains.get(id) ?? Promise.resolve();
       const del = prev.then(async () => {
+        if (!currentOwner()) throw new DOMException('The active workspace changed.', 'AbortError');
         await gatewayRequest(`media-threads/${encodeURIComponent(id)}`, 'DELETE');
         clearThreadDrafts();
       }).catch(err => {
@@ -383,6 +390,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
     }
   }
   function append(id: string | undefined, batch: GenerationJob[], tool: MediaTool, options?: { navigate?: boolean }) {
+    if (!currentOwner()) return;
     read();
     const previous = threads.find(thread => thread.id === id);
     // An in-flight follow-up must not recreate a thread that was just removed.
@@ -410,6 +418,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
     return !jobs.has(id) && !unavailable.has(id);
   }
   function refresh() {
+    if (!currentOwner()) return Promise.resolve();
     return request ??= (async () => {
       if (cloudMode && storageKey) {
         await syncCloudThreads();
@@ -474,6 +483,7 @@ export function useMediaThreads(enabled = true) {
   const storeKey = `${cloudMode ? 'cloud' : 'local'}:${storageKey}`;
   let store = stores.get(storeKey);
   if (!store) { store = createStore(storageKey, cloudMode); stores.set(storeKey, store); }
+  const checking = useSyncExternalStore(subscribePrivateSwrIdentity, isVerifyingPrivateOwner, () => false);
   const state = useSyncExternalStore(subscribe, store.read, store.read);
   const active = state.threads.find(thread => mediaHash(thread.id) === state.hash);
   const hashId = parseMediaHashId(state.hash);
@@ -481,8 +491,10 @@ export function useMediaThreads(enabled = true) {
   const needsDeepLinkLoad = Boolean(cloudMode && storageKey && hashId && !active && !store.hasAttemptedDeepLink(hashId));
   const waiting = needsInitialCloudLoad || needsDeepLinkLoad || store.hasPendingCloudSync() || state.threads.some(thread => thread.turns.some(turn => turn.ids.some(id =>
     pending(state.jobs.get(id)) || ((active === thread || !store.loaded()) && store.missing(id)))));
-  useVisibilityPolling(store.refresh, { enabled: enabled && waiting, immediate: true, intervalMs: 2500, resetKey: storeKey });
-  return useMemo(() => ({ ...state, ...store, active }), [state, store, active]);
+  useVisibilityPolling(store.refresh, { enabled: enabled && !checking && waiting, immediate: true, intervalMs: 2500, resetKey: storeKey });
+  // The sidebar sits outside the hidden route. Keep its titles and previews private
+  // without unmounting the active editor inside the route.
+  return useMemo(() => ({ ...state, ...store, threads: checking ? [] : state.threads, active }), [state, store, active, checking]);
 }
 
 // Pass only the selected thread's job metadata, never media bytes or signed URLs.

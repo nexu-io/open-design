@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { registerFrameUploadCases } from './assetFrameUploadTestCases';
-import { act, type ReactNode } from 'react';
+import { Activity, act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { beginPrivateOwnerVerification, setPrivateSwrIdentity } from './swrCache';
 import { AssetsPage } from './AssetsPage';
 import type { AssetDraft } from './AssetComposer';
 import { assetRequest, uploadLibraryAsset } from './assetClient';
@@ -3052,7 +3053,7 @@ it('offers a secondary Explore inspiration CTA in the cloud Library guest empty 
   }
 });
 
-it('uploads a reference clip unchanged in home video creation and enforces the clip limit', async () => {
+async function renderHomeVideo() {
   const { mediaEditorDestination } = await import('./creativeStudios');
   const model = {
     id: 'opendesign:doubao-seedance-2-0-260128', provider: 'opendesign', modelId: 'doubao-seedance-2-0-260128', label: 'Seedance 2.0',
@@ -3060,12 +3061,56 @@ it('uploads a reference clip unchanged in home video creation and enforces the c
   };
   const catalog = { models: [model], status: { routes: {}, providers: [{ id: 'opendesign', label: 'OpenDesign Cloud', available: true }] } };
   const remember = vi.fn();
-  await act(async () => root.render(<AssetsPage active studio={{
+  const editor = <AssetsPage active studio={{
     destination: mediaEditorDestination('text-to-video', model.id),
     catalog: { catalog, failed: false, retry: vi.fn() }, remember, chooseModel: vi.fn(),
     homeMediaControls: { mode: 'Video generation', feature: 'All-in-one', scrollRef: { current: null } },
-  }} />));
+  }} />;
+  const renderMode = (mode: 'visible' | 'hidden') => act(async () => root.render(<Activity mode={mode}>{editor}</Activity>));
+  await renderMode('visible');
   await flush();
+  return { remember, renderMode };
+}
+
+it('stops home video uploads on verification even when the mode is already hidden', async () => {
+  const owner = { userId: 'first', workspaceId: 'team' };
+  setPrivateSwrIdentity(owner);
+  try {
+    const { renderMode, remember } = await renderHomeVideo();
+    const file = new File(['clip'], 'ref.mp4', { type: 'video/mp4' });
+    const pending = deferred<LibraryAsset>();
+    vi.mocked(uploadLibraryAsset).mockReturnValueOnce(pending.promise);
+    await act(async () => { lastComposerOnUploadFiles!([file], 'drop'); });
+    expect(uploadLibraryAsset).toHaveBeenCalledOnce();
+    await renderMode('hidden');
+    await act(async () => { beginPrivateOwnerVerification(); });
+    const input = container.querySelector<HTMLInputElement>('input[data-reference-upload="true"]')!;
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(uploadLibraryAsset).toHaveBeenCalledOnce();
+    await act(async () => { setPrivateSwrIdentity(owner); });
+    await renderMode('visible');
+    expect(lastComposerUploadingReferences).toBe(false);
+    await act(async () => pending.resolve({ ...fixture('late'), modality: 'video' }));
+    expect(remember.mock.lastCall?.[0].references).toEqual([]);
+    expect(uploadLibraryAsset).toHaveBeenCalledOnce();
+
+    // A normal mode switch must still accept a new upload for the verified owner.
+    const fresh = deferred<LibraryAsset>();
+    vi.mocked(uploadLibraryAsset).mockReturnValueOnce(fresh.promise);
+    await act(async () => { lastComposerOnUploadFiles!([file], 'drop'); });
+    await renderMode('hidden');
+    await act(async () => fresh.resolve({ ...fixture('fresh'), modality: 'video' }));
+    await renderMode('visible');
+    expect(remember.mock.lastCall?.[0].references).toMatchObject([{ reference: { assetId: 'fresh' } }]);
+    expect(lastComposerUploadingReferences).toBe(false);
+  } finally {
+    setPrivateSwrIdentity(null);
+  }
+});
+
+it('uploads a reference clip unchanged in home video creation and enforces the clip limit', async () => {
+  const { remember } = await renderHomeVideo();
   expect(lastComposerLayout).toBe('dock');
   const input = container.querySelector<HTMLInputElement>('input[data-reference-upload="true"]')!;
   expect(input.accept).toContain('video/mp4');

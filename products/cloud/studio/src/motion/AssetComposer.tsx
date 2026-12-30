@@ -489,8 +489,10 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       void refreshAccount(true).then(() => notifyProvidersChanged());
       return;
     }
+    const started = beginGeneration();
+    if (!started) return;
+    const { isCurrent, onRecovered, draftEpoch, finish } = started;
     setFailure(null);
-    const { isCurrent, onRecovered, draftEpoch, finish } = beginGeneration();
     const submitEpoch = getPrivateCacheEpoch();
     const jobScope = cloudWeb && selected.provider === 'opendesign' && selected.modelId === NB3_LITE_MODEL ? getPrivateSwrIdentity() : null;
     const studioContext = studio
@@ -631,7 +633,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
         },
         { openModal: mounted.current },
       );
-      if (!gate) {
+      if (!gate && mounted.current) {
         const message = (error as Error).message;
         setFailure({ message, batch: interrupted });
         if (mounted.current) onError(message);

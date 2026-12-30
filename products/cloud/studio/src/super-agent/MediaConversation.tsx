@@ -15,7 +15,8 @@ import { captureChatSubmission, generationSubmission } from '../motion/chatOwner
 import { clearPersistedStudioDraft, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 import { isFeatureScene, mediaEditorDestination } from '../motion/creativeStudios';
 import { loadGateway } from '../motion/gatewayClient';
-import { getPrivateCacheEpoch, getPrivateStorageEpoch } from '../motion/swrCache';
+import { getPrivateCacheEpoch } from '../motion/swrCache';
+import { useGenerationSubmit } from '../motion/useStudioDraftBoundary';
 import { assertRetryEpoch, buildRetryAssetRequest } from '../motion/videoSubmissionDefaults';
 import HomeMediaComposer from './HomeMediaComposer';
 import { MediaResultCaption, type OutputMetadata } from './MediaResultCaption';
@@ -136,7 +137,7 @@ export default function MediaConversation({ thread, media, active, headerNavigat
   const feed = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const [agentVisited, setAgentVisited] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, beginGeneration } = useGenerationSubmit(true);
   const [error, setError] = useState('');
   const last = thread.turns[thread.turns.length - 1];
   const latest = media.jobs.get(last.ids[0]);
@@ -176,12 +177,14 @@ export default function MediaConversation({ thread, media, active, headerNavigat
     });
   };
   const action = async (job: GenerationJob, source: MediaTool, command: 'cancel' | 'resume' | 'retry' | 'retry_save') => {
-    setBusy(true);
+    const generation = beginGeneration();
+    if (!generation) return;
+    const { isCurrent, draftEpoch, finish } = generation;
     setError('');
     try {
       if (command === 'cancel') {
         const { job: current } = await assetRequest<{ job: GenerationJob }>({ action: 'cancel', jobId: job.id });
-        media.merge([current]);
+        if (isCurrent()) media.merge([current]);
       } else if (command === 'resume') {
         const epoch = getPrivateCacheEpoch();
         const { job: current } = await assetRequest<{ job: GenerationJob }>({
@@ -190,22 +193,22 @@ export default function MediaConversation({ thread, media, active, headerNavigat
           requestId: 'resume-' + job.id,
         });
         if (epoch !== getPrivateCacheEpoch()) return;
-        media.merge([current]);
+        if (isCurrent()) media.merge([current]);
       } else {
         const epoch = getPrivateCacheEpoch();
         const submission = captureChatSubmission();
-        const draftEpoch = getPrivateStorageEpoch();
         const request = command === 'retry_save' ? { action: command, jobId: job.id, requestId: 'save-' + job.id }
           : await buildRetryAssetRequest(job, [], getPrivateCacheEpoch, async () => (await loadGateway()).models);
+        if (!isCurrent()) return;
         assertRetryEpoch(epoch, getPrivateCacheEpoch);
-        const { job: next } = await assetRequest<{ job: GenerationJob }>({
-          ...request, draftEpoch, ...(submission ? { [generationSubmission]: submission } : {}),
-        });
+        const { job: next } = await assetRequest<{ job: GenerationJob }>({ ...request, draftEpoch, ...(submission ? { [generationSubmission]: submission } : {}) });
+        if (!isCurrent()) return;
         if (command === 'retry_save') media.merge([next]);
         else media.append(thread.id, [next], source);
       }
-    } catch (reason) { setError((reason as Error).message); }
-    finally { setBusy(false); }
+    } catch (reason) {
+      if (isCurrent()) setError((reason as Error).message);
+    } finally { finish(); }
   };
   return <section className="om-sa-stream mc-thread">
     <header className="om-sa-stream-head">

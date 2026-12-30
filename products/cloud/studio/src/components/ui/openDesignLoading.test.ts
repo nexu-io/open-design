@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { brandPlayerLoading, mountOpenDesignLoading } from "./openDesignLoading";
 
 const disposers: (() => void)[] = [];
@@ -9,6 +9,7 @@ afterEach(() => {
   disposers.splice(0).forEach(stop => stop());
   document.body.replaceChildren();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 function mark() {
@@ -20,6 +21,55 @@ function mark() {
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
 describe("OpenDesign loading", () => {
+  beforeEach(() => {
+    vi.stubGlobal("navigator", { platform: "MacIntel" });
+  });
+
+  it.each([
+    ["Windows", "Linux x86_64", "", false],
+    ["", "Win32", "", false],
+    ["", "", "Mozilla/5.0 (Windows NT 10.0)", false],
+    ["", "Unknown", "", false],
+    ["Unknown", "MacIntel", "", false],
+    ["macOS", "Win32", "", true],
+    ["", "darwin", "", true],
+    ["", "Linux x86_64", "", true],
+    ["", "", "Mozilla/5.0 (Macintosh; Intel Mac OS X)", true],
+    ["iOS", "", "", true],
+    ["Android", "", "", true],
+    ["Chrome OS", "", "", true],
+  ])("decides whether to animate on %s / %s / %s", (hint, platform, userAgent, animate) => {
+    vi.stubGlobal("navigator", { userAgentData: { platform: hint }, platform, userAgent });
+    const host = mark();
+    const media = vi.spyOn(window, "matchMedia");
+    const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+    const stop = mountOpenDesignLoading(host);
+    const mounted = host.querySelector("img")!;
+    expect(mounted.src).toContain("loading-wordmark.svg");
+    Object.defineProperties(mounted, { complete: { value: true }, naturalWidth: { value: 1705 } });
+    mounted.dispatchEvent(new Event("load"));
+    if (animate) expect(getContext).toHaveBeenCalledWith("webgl", expect.any(Object));
+    else {
+      expect(getContext).not.toHaveBeenCalled();
+      expect(media).not.toHaveBeenCalled();
+    }
+    expect(mounted.hidden).toBe(false);
+    stop();
+    expect(host.childElementCount).toBe(0);
+  });
+
+  it.each(["Win32", "MacIntel"])("reuses the first paint image on %s", platform => {
+    vi.stubGlobal("navigator", { platform });
+    const host = mark();
+    const image = document.createElement("img");
+    const src = "data:image/svg+xml,<svg/>";
+    image.src = src;
+    host.append(image);
+    disposers.push(mountOpenDesignLoading(host));
+    expect(host.querySelector("img")).toBe(image);
+    expect(image.getAttribute("src")).toBe(src);
+  });
+
   it("keeps an independent static wordmark per instance when reduced motion is requested", () => {
     vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true, addEventListener() {}, removeEventListener() {} } as unknown as MediaQueryList);
     const getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext");

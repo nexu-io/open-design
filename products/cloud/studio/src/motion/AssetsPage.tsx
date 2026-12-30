@@ -531,6 +531,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     if (newVersion && !targetId) return;
     if (uploadingRef.current || !files.length) return;
     const session = beginUpload();
+    if (session === undefined) return;
     const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
     let attempted = 0;
     try {
@@ -827,6 +828,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     const preserveAlpha = studioForm.destination.scene.id === 'remove-background';
     const maxBytes = enforceOpenDesignLimits ? OPEN_DESIGN_MAX_REFERENCE_BYTES : Infinity;
     const session = beginUpload();
+    if (session === undefined) return;
     const shouldContinue = () => uploadSession.current === session
       && getPrivateCacheEpoch() === uploadPrivateEpoch
       && draftContextRef.current.draftKey === uploadDraftKey

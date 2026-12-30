@@ -8,9 +8,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTestUtils';
 import { I18nProvider } from '../i18n/I18n';
 import type { SuperAgentChat, SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import { beginPrivateOwnerVerification, setPrivateSwrIdentity } from '../motion/swrCache';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { typeInComposer } from './motionComposer.test-utils';
-import { ConversationStream } from './ConversationStream';
+import { ConversationStream, preloadModeResourceShowcase } from './ConversationStream';
 import { preloadConversationPromptEditor } from './DeferredPromptEditor';
 import { ResourcePickerPanel } from './ResourcePickerDialog';
 
@@ -50,7 +51,7 @@ vi.mock('./superAgentClient', async importOriginal => ({
 vi.mock('../motion/tracking', () => ({ trackMotion: vi.fn(async () => 'queued') }));
 
 // The full editor replaces the native field when it loads. Load it first so both reads see the same one.
-await preloadConversationPromptEditor();
+await Promise.all([preloadConversationPromptEditor(), preloadModeResourceShowcase()]);
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
@@ -111,6 +112,7 @@ beforeEach(() => {
 afterEach(() => {
   if (root) act(() => { root!.unmount(); });
   root = null;
+  setPrivateSwrIdentity(null);
   container?.remove();
   container = null;
   vi.unstubAllGlobals();
@@ -132,7 +134,7 @@ it.each(['failed send', 'failed copy', 'aborted copy', 'successful copy', 'owner
     try {
       const scaffold = outcome.endsWith('copy');
       const onAttachmentsChange = vi.fn();
-      const logo = { id: 'logo', kind: 'file', title: 'logo.png' } as const;
+      const logo = makeAttachment('logo', 'logo.png');
       function Composer({ original }: { original: boolean }) {
         const [attachments, setAttachments] = useState<SuperAgentResourceAttachment[]>(original ? [logo] : []);
         return <ConversationStream active chat={null} requestedMode={null} loading={false} loadFailed={false}
@@ -152,6 +154,8 @@ it.each(['failed send', 'failed copy', 'aborted copy', 'successful copy', 'owner
         </Activity>,
       ));
       await render('visible');
+      const thumbnail = () => container!.querySelector('.om-sa-motion-media-thumb[aria-label="logo.png"]');
+      expect(thumbnail()).toBeTruthy();
       if (scaffold) {
         const cards = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')];
         await act(async () => cards.find(card => card.textContent?.includes('Apex Drift 3D game'))!.click());
@@ -180,10 +184,12 @@ it.each(['failed send', 'failed copy', 'aborted copy', 'successful copy', 'owner
         await render('visible', 2);
         expect(editor()).not.toContain('Use a winter track.');
         expect(container!.textContent).not.toContain('logo.png');
+        expect(thumbnail()).toBeNull();
       } else {
         await render('visible');
         expect(editor()).toBe(text);
         expect(onAttachmentsChange).toHaveBeenLastCalledWith([logo]);
+        expect(thumbnail()).toBeTruthy();
         expect(container!.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.disabled).toBe(false);
         if (scaffold) expect(container!.querySelector('.om-sa-game-remix-chip')?.textContent).toBe('Apex Drift 3D game');
       }
@@ -197,6 +203,8 @@ it.each(['failed send', 'failed copy', 'aborted copy', 'successful copy', 'owner
 
 describe('ConversationStream upload session isolation (OPEND-6427)', () => {
   it('allows a fresh upload after owner verification without attaching the interrupted file', async () => {
+    const owner = { userId: 'first', workspaceId: 'team' };
+    setPrivateSwrIdentity(owner);
     const old = deferred<SuperAgentResourceAttachment>();
     const next = deferred<SuperAgentResourceAttachment>();
     uploadSuperAgentFile.mockReturnValueOnce(old.promise).mockReturnValueOnce(next.promise);
@@ -229,8 +237,12 @@ describe('ConversationStream upload session isolation (OPEND-6427)', () => {
     expect(send.disabled).toBe(false);
     await upload();
     expect(send.disabled).toBe(true);
+    beginPrivateOwnerVerification();
     await render('hidden');
     expect(uploadSuperAgentFile.mock.calls[0][2].signal.aborted).toBe(true);
+    await upload();
+    expect(uploadSuperAgentFile).toHaveBeenCalledOnce();
+    setPrivateSwrIdentity(owner);
     await render('visible');
     expect(container!.querySelector('[contenteditable="true"]')).toBe(editor);
     expect(editor.textContent).toContain('Keep this draft');
@@ -348,6 +360,7 @@ describe('ConversationStream upload session isolation (OPEND-6427)', () => {
     await flush();
     expect(latestAttachments).toEqual([]);
     expect(container!.textContent).not.toContain('red.png');
+    expect(container!.querySelector('.om-sa-motion-media-thumb[aria-label="red.png"]')).toBeNull();
     expect(attachButton().disabled).toBe(true);
 
     // Finally G2's own upload resolves cleanly.
@@ -358,6 +371,7 @@ describe('ConversationStream upload session isolation (OPEND-6427)', () => {
     expect(latestAttachments.map(item => item.title)).toEqual(['blue.png']);
     expect(container!.textContent).toContain('blue.png');
     expect(container!.textContent).not.toContain('red.png');
+    expect(container!.querySelector('.om-sa-motion-media-thumb[aria-label="red.png"]')).toBeNull();
     expect(attachButton().disabled).toBe(false);
     expect(onNotify).not.toHaveBeenCalled();
   });
@@ -435,6 +449,7 @@ describe('ConversationStream upload session isolation (OPEND-6427)', () => {
 
     expect(latestAttachments).toEqual([]);
     expect(container!.textContent).not.toContain('red.png');
+    expect(container!.querySelector('.om-sa-motion-media-thumb[aria-label="red.png"]')).toBeNull();
   });
 
   it('clears draft attachments when switching directly from one conversation to another', async () => {
