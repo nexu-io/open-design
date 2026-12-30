@@ -12,6 +12,7 @@ import {
 import {
   getHtmlCommunityLocaleCopy,
   getLocalizedHtmlDetailFaqs,
+  localizeHtmlItemSeo,
   localizedHtmlCommunityPath,
   type HtmlCommunityLocale,
 } from '../../../../shared/localized-html-community';
@@ -554,12 +555,12 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
 
 export function HtmlSeoDetails({ item, title, description, communityLocale = 'en' }: {
   communityLocale?: HtmlCommunityLocale;
-  item: Pick<HtmlCommunityItem, 'authorName' | 'category' | 'seoDisplay'>;
+  item: Pick<HtmlCommunityItem, 'authorName' | 'category' | 'seoDisplay' | 'i18n'>;
   title: string;
   description: string;
 }) {
   const { t, locale } = useI18n();
-  const display = locale === 'en' ? item.seoDisplay : undefined;
+  const display = localizeHtmlItemSeo(item, communityLocale);
   return (
     <details className="om-html-detail-seo-fold">
       <summary className="om-html-detail-seo-fold-summary">
