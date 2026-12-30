@@ -70,7 +70,7 @@
 .om-skill-scenes > div { display:flex; align-items:center; justify-content:space-between; color:var(--motion-text); font-size:14px; }
 .om-skill-scenes > div + div { margin-top: 4px; gap: 12px; overflow-x: auto; scrollbar-width: none; }
 .om-skill-scenes button {
-  display:inline-flex; align-items:center; gap:4px; color:inherit;
+  display:inline-flex; align-items:center; gap:4px; color:var(--motion-dim);
   background:none; border:0; padding:3px 0; white-space:nowrap; font:inherit; cursor:pointer;
 }
 .om-skill-scenes button:hover, .om-skill-scenes button[aria-pressed=true] { color:var(--motion-strong); }
@@ -80,18 +80,21 @@
 }
 .om-sa-mention-menu[data-composer-submenu][data-skill-scenes] .om-sa-mention-row { gap:12px; }
 .om-sa-mention-menu[data-skill-scenes] .om-sa-mention-row-main strong { font-size:14px; font-weight:500; }
-.om-sa-mention-menu[data-skill-scenes] .om-sa-mention-row-main small { color:var(--motion-muted); font-size:12px; }
+.om-sa-mention-menu[data-skill-scenes] .om-sa-mention-row-main small {
+  color: light-dark(var(--motion-dim), var(--motion-neutral-n6));
+  font-size: 12px;
+}
 .om-skill-scenes span { display: inline-flex; align-items: center; gap: 6px; }
 
 .om-sa-mention-menu[data-skill-scenes] .om-sa-mention-list { padding-top: 0; }
-.om-sa-mention-menu[data-skill-scenes] .om-skill-scenes button:hover {
-  background: transparent;
+.om-sa-mention-menu[data-skill-scenes] .om-skill-scenes button:hover { background: transparent; }
+.om-sa-mention-menu[data-skill-scenes] .om-skill-scenes > div:first-child button:is(:hover, [data-hovered]) {
+  background: transparent !important;
 }
 .om-sa-mention-menu[data-skill-scenes] .om-sa-mention-row:not([data-selected]):is(:hover, :focus-visible) {
   background: var(--motion-hover);
   border-radius: 12px;
 }
-.om-sa-mention-menu[data-skill-scenes] .om-sa-mention-row:hover small { color: var(--motion-text); }
 
 .om-super-agent .om-sa-home .om-sa-composer-editor .om-sa-inline-mention:is([data-kind="skill"], [data-kind="design-skill"], [data-kind="workflow"]) {
   position: relative;
