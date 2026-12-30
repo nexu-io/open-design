@@ -186,7 +186,7 @@ function Projects({
   const [catalogAttempt, retryCatalog] = useState(0);
   const reload = () => refresh(n => n + 1);
   const [projects, setProjects] = useState<DesignProjectSummary[] | undefined>(() =>
-    client.workspaceId === 'guest' ? [] : peekCachedWorkspaceProjects(client.workspaceId, client.workspaceMemberId),
+    catalogOnly || client.workspaceId === 'guest' ? [] : peekCachedWorkspaceProjects(client.workspaceId, client.workspaceMemberId),
   );
   const [trashedProjects, setTrashedProjects] = useState<DesignTrashedProjectSummary[]>();
   const [trashBusyId, setTrashBusyId] = useState<string | null>(null);
@@ -228,7 +228,7 @@ function Projects({
   // Reload only the list. A move in another tab can change either side of the catalog.
   const verifiedContext = oidc ? context : null;
   useEffect(() => {
-    if (client.workspaceId === 'guest') {
+    if (catalogOnly || client.workspaceId === 'guest') {
       setProjects([]);
       setListError(false);
       return;
@@ -255,7 +255,7 @@ function Projects({
       }
     });
     return () => { current = false; };
-  }, [client, revision, refreshSession, verifiedContext]);
+  }, [catalogOnly, client, revision, refreshSession, verifiedContext]);
 
   useEffect(() => {
     if (catalogOnly || isGuest || !client.workspaceMemberId || typeof client.listTrashedProjects !== 'function') {
@@ -475,7 +475,6 @@ function Projects({
             </div>
           </article>;
         }}
-        onOpenProject={openProject}
         renderProject={project => {
           const matchedTemplate = project.templateId ? templates.find(item => item.templateId === project.templateId) : undefined;
           const posterUrl = matchedTemplate?.previewPosterUrl;

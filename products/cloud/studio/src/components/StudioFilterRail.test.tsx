@@ -111,6 +111,31 @@ describe('StudioFilterRail accessibility, focus reveal, and layout guardrails', 
     expect(moreTrigger.tabIndex).toBe(0);
     expect(primaryTabs().map(tab => tab.tabIndex)).toEqual([-1, -1, -1]);
     expect(tabpanel().getAttribute('aria-labelledby')).toBe(moreTrigger.id);
+    expect(overflowOption.getAttribute('aria-controls')).toBeNull();
+
+    // Reopening the More popover keeps a single selected tab controlling the panel.
+    act(() => {
+      moreTrigger.click();
+    });
+    expect(moreTrigger.getAttribute('aria-expanded')).toBe('true');
+    expect(moreTrigger.getAttribute('role')).toBeNull();
+    expect(moreTrigger.getAttribute('aria-selected')).toBeNull();
+    expect(moreTrigger.getAttribute('aria-controls')).toBeNull();
+    const openSelectedTabs = container.querySelectorAll<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
+    expect(openSelectedTabs).toHaveLength(1);
+    expect(openSelectedTabs[0]).toBe(overflowOption);
+    expect(openSelectedTabs[0]!.id).toBe(studioFilterTabId('game-sfr', 'genre:puzzle'));
+    expect(openSelectedTabs[0]!.getAttribute('aria-controls')).toBe('panel-templates');
+    expect(tabpanel().getAttribute('aria-labelledby')).toBe(openSelectedTabs[0]!.id);
+
+    // Closing the More popover hands single-tab selection ownership back to the trigger.
+    act(() => {
+      moreTrigger.click();
+    });
+    expect(moreTrigger.getAttribute('role')).toBe('tab');
+    expect(moreTrigger.getAttribute('aria-selected')).toBe('true');
+    expect(moreTrigger.getAttribute('aria-controls')).toBe('panel-templates');
+    expect(overflowOption.getAttribute('aria-controls')).toBeNull();
 
     // Arrow navigation from the active overflow trigger moves cleanly back onto primary tabs.
     act(() => {
@@ -229,7 +254,6 @@ describe('StudioFilterRail accessibility, focus reveal, and layout guardrails', 
               ]}
               projects={[]}
               create={async () => {}}
-              onOpenProject={() => {}}
               renderProject={() => null}
               renderCatalogFilterRail={railProps => (
                 <StudioFilterRail

@@ -32,7 +32,7 @@ function stubWebGLCanvas(canvas: HTMLCanvasElement) {
     createTexture: () => ({}),
     createShader: () => ({}),
     shaderSource: () => {},
-    compileShader: () => {},
+    compileShader: vi.fn(),
     getShaderParameter: () => true,
     attachShader: () => {},
     linkProgram: () => {},
@@ -69,15 +69,51 @@ function stubWebGLCanvas(canvas: HTMLCanvasElement) {
   };
   const ctx2d = { clearRect: () => {}, drawImage: () => {} };
   vi.spyOn(canvas, 'getContext').mockImplementation((type: string) => (type === 'webgl' ? (gl as unknown as WebGLRenderingContext) : (ctx2d as unknown as CanvasRenderingContext2D)) as never);
+  return gl;
 }
 
 describe('mountPixelScanMark idle rAF guard', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     Object.defineProperty(document, 'hidden', { configurable: true, value: false });
   });
 
+  it('compiles each shader once when an already complete wordmark fires load after mount', () => {
+    vi.stubGlobal('navigator', { platform: 'MacIntel' });
+    const gl = stubWebGLCanvas(HTMLCanvasElement.prototype);
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    vi.spyOn(window, 'matchMedia').mockReturnValue(motion);
+    const host = document.createElement('div');
+    const image = document.createElement('img');
+    Object.defineProperties(image, { complete: { value: true }, naturalWidth: { value: 1705 } });
+    host.append(image);
+
+    const cleanup = mountOpenDesignLoading(host);
+    try {
+      const canvas = host.querySelector('canvas')!;
+      const webglCalls = () => vi.mocked(canvas.getContext).mock.calls.filter(([type]) => type === 'webgl');
+      expect(webglCalls()).toHaveLength(1);
+      image.dispatchEvent(new Event('load'));
+      expect(webglCalls()).toHaveLength(1);
+      expect(gl.compileShader).toHaveBeenCalledTimes(2);
+
+      canvas.dispatchEvent(new Event('webglcontextlost'));
+      canvas.dispatchEvent(new Event('webglcontextrestored'));
+      expect(webglCalls()).toHaveLength(2);
+      const matches = vi.spyOn(motion, 'matches', 'get').mockReturnValue(true);
+      motion.dispatchEvent(new Event('change'));
+      expect(webglCalls()).toHaveLength(2);
+      matches.mockReturnValue(false);
+      motion.dispatchEvent(new Event('change'));
+      expect(webglCalls()).toHaveLength(3);
+    } finally {
+      cleanup();
+    }
+  });
+
   it('does not schedule idle requestAnimationFrame loops while host is hidden (0x0) and pauses when document becomes hidden', () => {
+    vi.stubGlobal('navigator', { platform: 'Linux x86_64' });
     const origCreateElement = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation(((tag: string, options?: ElementCreationOptions) => {
       const el = origCreateElement(tag, options);

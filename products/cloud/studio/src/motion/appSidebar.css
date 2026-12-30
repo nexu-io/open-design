@@ -479,54 +479,6 @@ button.om-app-brand {
   white-space: nowrap;
 }
 
-.om-app-sidebar-item[data-modality] .om-app-sidebar-item-label {
-  flex: none;
-}
-
-.om-app-sidebar-model-slot {
-  container: model-slot / inline-size;
-  flex: 1;
-  display: flex;
-  justify-content: flex-end;
-}
-
-.om-app-sidebar-item .om-badge.om-app-sidebar-model {
-  flex: none;
-  height: var(--motion-space-20);
-  padding-inline: var(--motion-space-6) var(--motion-space-8);
-  border: 0;
-  color: var(--motion-selected);
-  background: light-dark(
-    color-mix(in srgb, var(--motion-selected) 12%, transparent),
-    color-mix(in srgb, var(--motion-selected) 15%, transparent)
-  );
-  font-weight: var(--motion-weight-medium);
-  line-height: 1;
-  transition: color var(--motion-duration-fast) var(--motion-ease-out),
-    background-color var(--motion-duration-fast) var(--motion-ease-out);
-}
-
-.om-app-sidebar-item:is(:hover, [data-active='true']) .om-badge.om-app-sidebar-model {
-  background: light-dark(
-    color-mix(in srgb, var(--motion-selected) 15%, transparent),
-    color-mix(in srgb, var(--motion-selected) 20%, transparent)
-  );
-}
-
-/* Long translations take priority over the decorative mark. */
-@container model-slot (max-width: 112px) {
-  .om-app-sidebar-item .om-badge.om-app-sidebar-model {
-    padding-inline: var(--motion-space-4);
-    font-size: var(--motion-text-step-10);
-  }
-}
-
-@container model-slot (max-width: 100px) {
-  .om-app-sidebar-model svg {
-    display: none;
-  }
-}
-
 :root[data-motion-ui][data-motion-studio] .om-app-sidebar-external {
   text-decoration: none;
   border: 1px solid transparent;

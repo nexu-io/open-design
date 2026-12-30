@@ -223,15 +223,18 @@ export function StudioFilterRail({
       isOverflow ? 'om-sfr-more-item' : undefined,
     ].filter(Boolean).join(' ');
     const baseTabDomId = selectionMode === 'tab' ? studioFilterTabId(resolvedIdPrefix, item.id) : undefined;
-    // When an overflow item is active, the visible More trigger owns the canonical tab id so the
-    // tabpanel's aria-labelledby resolves to a visible tab even after the overflow popover closes.
+    // When an overflow item is active and the popover is closed, the visible More trigger owns the
+    // canonical tab id, role="tab", aria-selected, and aria-controls so the tabpanel's aria-labelledby
+    // resolves to a single visible tab. When the popover opens, the More trigger releases tab ownership
+    // so only the active overflow option inside the menu is exposed as a selected tab.
+    const delegatedToTrigger = isOverflow && selected && !moreOpen;
     const tabDomId = baseTabDomId
-      ? (isOverflow && selected ? `${baseTabDomId}-option` : baseTabDomId)
+      ? (delegatedToTrigger ? `${baseTabDomId}-option` : baseTabDomId)
       : undefined;
     const tabIndex = selectionMode === 'tab' && !isOverflow
       ? (selected || (!hasActivePrimary && !activeOverflow && index === 0) ? 0 : -1)
       : undefined;
-    const controlsId = selectionMode === 'tab' ? getPanelId?.(item.id) : undefined;
+    const controlsId = selectionMode === 'tab' && !delegatedToTrigger ? getPanelId?.(item.id) : undefined;
 
     return (
       <Button
@@ -289,13 +292,13 @@ export function StudioFilterRail({
             className="om-sfr-more-popover"
             trigger={
               <Button
-                id={selectionMode === 'tab' && activeOverflow ? studioFilterTabId(resolvedIdPrefix, activeOverflow.id) : undefined}
+                id={selectionMode === 'tab' && activeOverflow && !moreOpen ? studioFilterTabId(resolvedIdPrefix, activeOverflow.id) : undefined}
                 variant="plain"
                 type="button"
-                role={selectionMode === 'tab' && activeOverflow ? 'tab' : undefined}
-                tabIndex={selectionMode === 'tab' && activeOverflow ? 0 : undefined}
-                aria-selected={selectionMode === 'tab' && activeOverflow ? true : undefined}
-                aria-controls={selectionMode === 'tab' && activeOverflow ? getPanelId?.(activeOverflow.id) : undefined}
+                role={selectionMode === 'tab' && activeOverflow && !moreOpen ? 'tab' : undefined}
+                tabIndex={selectionMode === 'tab' && activeOverflow && !moreOpen ? 0 : undefined}
+                aria-selected={selectionMode === 'tab' && activeOverflow && !moreOpen ? true : undefined}
+                aria-controls={selectionMode === 'tab' && activeOverflow && !moreOpen ? getPanelId?.(activeOverflow.id) : undefined}
                 aria-current={selectionMode === 'nav' && activeOverflow ? 'page' : undefined}
                 className="om-sfr-more-trigger"
                 aria-expanded={moreOpen}

@@ -142,6 +142,9 @@ describe('AudioNavMenu', () => {
       'Dubbing',
     ]);
 
+    const byteplusIcon = host.querySelector(`[data-audio-model="${byteplusVoice.id}"] .om-audio-menu-model-icon img`);
+    expect(byteplusIcon?.getAttribute('src')).toContain('bytedance-color.svg');
+
     // Voice changer renders two original circular avatars flanking a waveform.
     const voiceCard = host.querySelector<HTMLButtonElement>('[data-audio-card="voice-changer"]')!;
     expect(voiceCard.querySelectorAll('.om-audio-demo-avatar img')).toHaveLength(2);

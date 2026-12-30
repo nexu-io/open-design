@@ -372,7 +372,7 @@
 }
 
 /* Match PromptInput's action in both the rich editor and the compact dock. */
-:root[data-motion-ui][data-motion-studio] .om-sa-dock-slot .om-sa-send-btn.hf-od-primary {
+:root[data-motion-ui][data-motion-studio] .om-sa-dock-slot:not(:where([data-home-prompt])) .om-sa-send-btn.hf-od-primary {
   width: calc(var(--motion-space-4) * 9);
   height: calc(var(--motion-space-4) * 9);
   color: var(--od-bg);
