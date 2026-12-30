@@ -3,6 +3,8 @@ import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { RiCloseLine, RiSearchLine } from 'open-design-ui/icons';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import { CategoryStrip } from '../motion/CategoryStrip';
+import { stageFilterBar } from '../utils/stageFilterBar';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useI18n } from '../i18n/I18n';
 import { ResourceThumbnail, resourceDisplaySubtitle, resourceDisplayTitle, resourceKey } from './ResourcePickerDialog';
@@ -17,6 +19,8 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect }: {
 }) {
   const { locale, t } = useI18n();
   const [scene, setScene] = useState(-1);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchButton = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState('');
   const { result, retry } = useComposerResources('skills', true, locale, '', true);
   const scroll = useRef<HTMLElement>(null);
@@ -43,24 +47,37 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect }: {
     <section className="om-creation-skills" ref={scroll} aria-label={t('Skill library')} onKeyDown={event => {
       if (event.key === 'Escape' && !event.nativeEvent.isComposing && !event.defaultPrevented) {
         event.stopPropagation();
+        if (searchOpen) {
+          event.preventDefault();
+          setQuery('');
+          setSearchOpen(false);
+          requestAnimationFrame(() => searchButton.current?.focus());
+          return;
+        }
         onClose();
       }
     }}>
-      <header>
-        <div className="om-creation-skills-heading">
-          <h1>{t('Skill library')}</h1>
-          <Input type="search" value={query} onChange={event => setQuery(event.target.value)}
-            placeholder={t('Search skills and workflows…')} aria-label={t('Search skills and workflows…')}
-            prefix={<RiSearchLine size={16} />} />
-          <Button ref={closeButton} type="button" variant="ghost" aria-label={t('Close')}
-            icon={<RiCloseLine size={18} />} onClick={onClose} />
-        </div>
-        <div className="om-creation-skills-scenes">
+      <header ref={stageFilterBar} data-stage-always-pinned="">
+        <CategoryStrip label={t('Skill library')} selection={String(scene)} neutral>
           {filters.map(({ label, id }) => (
             <Button key={id} variant="plain" type="button" aria-pressed={scene === id}
               onClick={() => setScene(id)}>{label}</Button>
           ))}
-        </div>
+        </CategoryStrip>
+        {searchOpen ? (
+          <div className="om-creation-search-field">
+            <Input autoFocus type="search" value={query} onChange={event => setQuery(event.target.value)}
+              onBlur={() => { if (!query.trim()) setSearchOpen(false); }}
+              placeholder={t('Search skills and workflows…')} aria-label={t('Search skills and workflows…')}
+              prefix={<RiSearchLine size={16} />} />
+          </div>
+        ) : (
+          <Button ref={searchButton} className="om-creation-search" type="button" variant="ghost"
+            aria-label={t('Search skills and workflows…')} icon={<RiSearchLine size={18} />}
+            onClick={() => setSearchOpen(true)} />
+        )}
+        <Button ref={closeButton} type="button" variant="ghost" aria-label={t('Close')}
+          icon={<RiCloseLine size={18} />} onClick={onClose} />
       </header>
       {result?.failed && <div role="status">{t('Could not load workspace resources')}
         <Button variant="ghost" onClick={retry}>{t('Retry')}</Button>
