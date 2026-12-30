@@ -295,6 +295,7 @@ describe('Cloud Phase 1 feature gates', () => {
     vi.stubGlobal('innerWidth', width);
     vi.stubGlobal('innerHeight', height);
     await mountApp('/apps/drama-ad');
+    await act(() => vi.dynamicImportSettled());
     expect(container.textContent).toContain('Generate turnarounds & queue');
     expect(document.querySelector('[data-testid="floating-help-widget"]')).toBeNull();
     expect(container.querySelector('.od-wa-queue-toggle')).toBeNull();
