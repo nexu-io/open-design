@@ -270,7 +270,7 @@ export function parsePrismHtmlCommunityPublication(
       authorHandle,
       visibility: 'public',
       moderationStatus: entry.moderationStatus,
-      editorialRank: baseItem?.editorialRank ?? idx + 1,
+      editorialRank: idx + 1,
       allowRemix: entry.allowRemix,
       remixTarget: inferRemixTarget(entry, baseItem),
       qualityScore: entry.qualityScore,
