@@ -17,6 +17,14 @@ Both `api` and `worker-render` bake the exact same `/app/fonts/` catalog (bundle
 
 Service images built from this repository default to `APP_PRODUCT=opengame`. The Docker build argument selects the product for both the Vite Studio bundle and the Node service environment. To build OpenMotion, pass `--build-arg APP_PRODUCT=openmotion` to each target, including `studio-sourcemaps` when exporting matching source maps. The OpenMotion-only container publishing workflow passes this argument explicitly.
 
+### Private Vela SDK installation and runtime switch
+
+Run the commands in this guide from `products/cloud`. Use that directory as the BuildKit context so the service Dockerfile can mount the installer from `scripts/`.
+
+The standard Compose build always installs `@powerformer-internal/vela-sdk` in the `api` and `worker-media` images. Their shared build stage uses the `npm_registry` secret supplied by `OPENGAME_NPM_REGISTRY`. Update the exact version and SHA-512 digest together in [the installer](../scripts/install-vela-sdk.sh) and rebuild both images. A missing package or mismatched digest fails the build. Render and catalog images do not inherit the SDK.
+
+AMR Admin owns the rollout under Models → Multimodal. Deploy the AMR decision endpoint and both SDK-equipped images before enabling it. In OpenDesign mode the API resolves the authenticated AMR workspace once before admission and stores the choice on the job. Missing or unavailable decisions select the original path. Turning the master switch off affects new requests. Existing jobs retain their route and recover remote receipts without another submission.
+
 ## Local Docker Compose Quick Start (`AUTH_MODE=dev`)
 
 ### Prerequisites

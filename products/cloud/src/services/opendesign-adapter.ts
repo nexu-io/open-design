@@ -1,4 +1,7 @@
+import { fitVelaReference, type ReferenceUpload } from './vela-reference.ts';
 import { normalizeCapabilities } from './opendesign-media-capabilities.ts';
+import { OPEN_DESIGN_MAX_SOURCE_REFERENCE_BYTES, OPEN_DESIGN_UPLOAD_SOFT_BUDGET_BYTES } from '../../shared/asset-limits.ts';
+import { createHash } from 'node:crypto';
 import { Readable } from 'node:stream';
 import {
   ProviderError,
@@ -9,9 +12,8 @@ import {
   type Fetcher,
 } from '../../gateway/network.ts';
 import { resolveOpenDesignGatewayFetchers } from './opendesign-gateway-fetcher.ts';
-import { OPEN_DESIGN_MAX_SOURCE_REFERENCE_BYTES } from '../../shared/asset-limits.ts';
-import { OPEN_DESIGN_MEDIA_MODELS_PATH } from '../../gateway/opendesign.ts';
-import { httpGatewayError, parseErrorBody, readErrorDetails } from './amr-error.ts';
+import { OPEN_DESIGN_MEDIA_MODELS_PATH, OPEN_DESIGN_MEDIA_PATH } from '../../gateway/opendesign.ts';
+import { httpGatewayError, isTimeoutErrorLike, parseErrorBody, readErrorDetails } from './amr-error.ts';
 import { signupRestrictionMessage } from './signup-restriction.ts';
 import { signupGrantImageModel, parseSignupGrantOffer, type SignupGrantOffer } from '../../shared/signup-grant.ts';
 import { parseGatewayBillingSummary } from './opendesign-billing.ts';
@@ -19,11 +21,15 @@ import { currentProductId, type ProductId } from '../../shared/product-identity.
 import { buildAmrUpstreamHeaders } from './amr-upstream-headers.ts';
 import type { Modality, Model } from '../../shared/gateway.ts';
 import { classifyAudioKind } from '../../shared/audio-kind.ts';
-import { buildAmrVideoSubmitPayload, submitWithAmrVideoAdaptation } from './amr-video-adaptation.ts';
-import { generationOptions, resolveGenerationParameters, validateGenerationOptions } from '../../shared/generation-options.ts';
-import { normalizeImageParameters } from './image-profile-compat.ts';
-import { buildImageWireParameters } from './amr-image-parameters.ts';
-import { buildAudioSubmitRequest } from './opendesign-audio-routing.ts';
+import { adaptAmrVideoPayloadFromRejection, prepareLegacyVideo } from './legacy-video.ts';
+import { buildMediaSubmitRequest } from './media-submit-request.ts';
+import { generationOptions } from '../../shared/generation-options.ts';
+import { imageSubmissionPath } from './image-profile-compat.ts';
+import { createVelaCloudClient, resolveVelaRollout } from './vela-cloud-client.ts';
+import {
+  paidSubmissionError, preflightVelaReferences, prepareVelaRequest, recoverPreparedTask, submitPreparedTask, VALID_REMOTE_ID_REGEX,
+  type VelaPrepareClient,
+} from './vela-prepare.ts';
 import { featureDeferredP2 } from '../contracts/errors.ts';
 import {
   buildObserveMediaTaskUrl,
@@ -40,6 +46,8 @@ import {
   type GatewayCallContext,
   type GatewayMediaTaskEndpoint,
   type GatewayObservedMediaTask,
+  type GatewayRecoveryInput,
+  type GatewaySubmissionKey,
   type GatewaySubmitInput,
   type GatewayTaskOutput,
   type GatewayTaskPollResult,
@@ -49,7 +57,6 @@ import {
 } from './model-gateway.ts';
 
 const VALID_MODEL_ID_REGEX = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,179}$/;
-const VALID_REMOTE_ID_REGEX = /^[a-zA-Z0-9_-]{1,180}$/;
 const MAX_MODEL_LABEL_CHARS = 120;
 const MAX_JSON_BYTES = 16 * 1024 * 1024;
 const MAX_METADATA_BYTES = 2_000_000;
@@ -73,6 +80,8 @@ export function modelCatalogCacheKey(
 }
 
 export interface OpenDesignGatewayOptions {
+  consoleUrl?: string;
+  velaClient?: (ctx: GatewayCallContext) => VelaPrepareClient;
   apiUrl: string;
   linkUrl: string;
   /** AMR service-to-service internal token sent via `x-internal-token` (NEVER as Authorization: Bearer). */
@@ -105,14 +114,9 @@ export interface OpenDesignGatewayOptions {
   wrapFetcher?: (base: Fetcher, targets: readonly string[]) => Fetcher;
 }
 
-function isTimeoutErrorLike(error: unknown): boolean {
-  let current: unknown = error;
-  for (let depth = 0; depth < 3 && current && typeof current === 'object'; depth++) {
-    const candidate = current as { name?: unknown; cause?: unknown };
-    if (candidate.name === 'TimeoutError') return true;
-    current = candidate.cause;
-  }
-  return false;
+function pendingVideoId(body: Record<string, unknown>): string | undefined {
+  return readErrorDetails(body).rawCode === 'request_state_unknown' &&
+    typeof body.task_id === 'string' && VALID_REMOTE_ID_REGEX.test(body.task_id) ? body.task_id : undefined;
 }
 
 function bufferToStream(buf: Buffer): ReadableStream<Uint8Array> {
@@ -152,6 +156,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
   readonly providerId = 'opendesign' as const;
   readonly mode = 'opendesign' as const;
 
+  private readonly velaClient: (ctx: GatewayCallContext, onPendingVideo?: (id: string) => void) => VelaPrepareClient;
   private readonly apiUrl: string;
   private readonly linkUrl: string;
   private readonly internalToken: string;
@@ -178,7 +183,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     this.internalToken = options.internalToken ?? options.s2sApiKey ?? '';
     this.asrUrl = options.asrUrl?.replace(/\/$/, '');
     this.billingSyncEnabled = options.billingSyncEnabled ?? false;
-    this.maxRefImageBytes = options.maxRefImageBytes ?? DEFAULT_MAX_REF_IMAGE_BYTES;
+    this.maxRefImageBytes = Math.min(options.maxRefImageBytes ?? DEFAULT_MAX_REF_IMAGE_BYTES, DEFAULT_MAX_REF_IMAGE_BYTES);
     this.workspaceHeaderName = options.workspaceHeaderName ?? 'x-vela-workspace-id';
     this.userHeaderName = options.userHeaderName ?? 'X-OpenDesign-User-Id';
     this.allowHttpTargets = Boolean(options.fetcher) || this.apiUrl.startsWith('http://');
@@ -195,6 +200,40 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     this.retryBaseDelayMs = options.retryBaseDelayMs;
     this.requestTimeoutMs = options.requestTimeoutMs ?? 30_000;
     this.clientSource = options.clientSource ?? currentProductId();
+    this.velaClient = options.velaClient ?? ((ctx, onPendingVideo) =>
+      createVelaCloudClient({
+        consoleUrl: options.consoleUrl,
+        apiUrl: this.apiUrl,
+        fetcher: async (url, init) => {
+          const base = this.apiUrl + OPEN_DESIGN_MEDIA_PATH;
+          if (init?.method === 'POST' && String(url) === base + '/images/edits') {
+            const grant = new Headers(init.headers).get('x-vela-require-signup-grant') === 'true';
+            return this.fetcher(base + imageSubmissionPath('/images/edits', grant), init);
+          }
+          const response = await this.fetcher(url, init);
+          if (onPendingVideo && response.status === 409 && init?.method === 'POST' &&
+              String(url) === base + '/videos/tasks' && new Headers(init.headers).get('Idempotency-Key')?.trim()) {
+            // Let the SDK attempt its normal receipt lookup before using this poll target.
+            const raw = await readCappedText(response, MAX_JSON_BYTES);
+            const pending = pendingVideoId(parseErrorBody(raw));
+            if (pending) onPendingVideo(pending);
+            return new Response(raw, { status: response.status, headers: response.headers });
+          }
+          return response;
+        },
+        timeoutMs: this.requestTimeoutMs,
+        headers: ctx => this.buildHeaders(ctx),
+      })(ctx));
+  }
+
+  resolveMediaSdk(ctx: GatewayCallContext): Promise<boolean> {
+    return resolveVelaRollout(ctx, this.apiUrl, url => this.requestJson(url, {
+      method: 'GET', headers: this.buildHeaders(ctx), signal: ctx.signal, redirect: 'error',
+    }, Math.min(2_000, this.requestTimeoutMs)));
+  }
+
+  private usesSdk(ctx: GatewayCallContext): boolean {
+    return ctx.mediaSdkEnabled === true;
   }
 
   /**
@@ -243,14 +282,16 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
 
     if (!response.ok) {
       const body = parseErrorBody(rawText);
-      // AMR can issue a video task ID before the provider confirms acceptance.
-      // Keep the receipt so the worker polls that ID without another paid POST.
       if (response.status === 409 && init.method === 'POST' &&
-          url === `${this.apiUrl}/api/v1/media/videos/tasks` &&
-          new Headers(init.headers).get('Idempotency-Key')?.trim() &&
-          readErrorDetails(body).rawCode === 'request_state_unknown' &&
-          typeof body.task_id === 'string' && VALID_REMOTE_ID_REGEX.test(body.task_id)) {
-        return { body: { task_id: body.task_id }, headers: response.headers };
+          url === this.apiUrl + OPEN_DESIGN_MEDIA_PATH + '/videos/tasks' &&
+          new Headers(init.headers).get('Idempotency-Key')?.trim()) {
+        const pending = pendingVideoId(body);
+        if (pending) return { body: { task_id: pending }, headers: response.headers };
+      }
+      // A contradictory task receipt is never proof of a pre-billing rejection.
+      if (response.status === 400 && init.method === 'POST' && 'task_id' in body &&
+          url === this.apiUrl + OPEN_DESIGN_MEDIA_PATH + '/videos/tasks') {
+        throw new GatewayError('request_state_unknown', undefined, { status: 400, outcomeUnknown: true });
       }
       const retryAfterHeader = typeof response.headers?.get === 'function' ? response.headers.get('retry-after') : null;
       throw httpGatewayError(response.status, body, parseGatewayRetryAfterMs(retryAfterHeader), preserveVideoParameters);
@@ -454,9 +495,16 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
    */
   async uploadReference(
     ctx: GatewayCallContext,
-    input: { bytes: Buffer; mimeType: string; idempotencyKey: string },
+    input: ReferenceUpload,
   ): Promise<{ remoteAssetId: string }> {
-    if (input.bytes.byteLength === 0 || input.bytes.byteLength > this.maxRefImageBytes) {
+    const targetBytes = input.alreadyAdapted ? this.maxRefImageBytes : Math.min(
+      this.maxRefImageBytes, OPEN_DESIGN_UPLOAD_SOFT_BUDGET_BYTES,
+      input.softBudgetBytes ?? OPEN_DESIGN_UPLOAD_SOFT_BUDGET_BYTES,
+    );
+    const bytes = this.usesSdk(ctx) && input.bytes.length > targetBytes
+      ? await fitVelaReference(input, targetBytes)
+      : input.bytes;
+    if (bytes.byteLength === 0 || bytes.byteLength > this.maxRefImageBytes) {
       throw new GatewayError(
         'asset_too_large',
         `Reference upload must be between 1 and ${this.maxRefImageBytes} bytes`,
@@ -472,7 +520,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
         'Idempotency-Key': `${input.idempotencyKey}-upload`,
       }),
       body: JSON.stringify({
-        size_bytes: input.bytes.byteLength,
+        size_bytes: bytes.byteLength,
         mime_type: input.mimeType,
       }),
       signal: ctx.signal,
@@ -494,9 +542,9 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
       method: 'PUT',
       headers: {
         'Content-Type': input.mimeType,
-        'Content-Length': String(input.bytes.byteLength),
+        'Content-Length': String(bytes.byteLength),
       },
-      body: new Uint8Array(input.bytes),
+      body: new Uint8Array(bytes),
       redirect: 'error',
       signal: ctx.signal,
     });
@@ -618,18 +666,41 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     }
   }
 
-  // Use a stable idempotency key and never retry automatically to avoid double billing.
-  async submitTask(
-    ctx: GatewayCallContext,
-    input: GatewaySubmitInput,
-  ): Promise<{ remoteTaskId: string }> {
+  private submissionHeaders(input: GatewayRecoveryInput): Record<string, string> {
+    return {
+      ...(input.requireSignupGrant ? { 'x-vela-require-signup-grant': 'true' } : {}),
+      ...(this.apiUrl === 'https://amr-api.open-design.ai' && { 'X-Source-Product': this.clientSource, 'X-OpenMotion-Job-Id': input.jobId }),
+    };
+  }
+
+  // Detect a changed route, principal or attempt before looking up a paid receipt.
+  private submissionBinding(ctx: GatewayCallContext, input: GatewayRecoveryInput, key: Omit<GatewaySubmissionKey, 'binding'>) {
+    return createHash('sha256').update(JSON.stringify([
+      this.apiUrl, this.clientSource, this.workspaceHeaderName, this.userHeaderName,
+      ctx.workspaceId, ctx.externalWorkspaceId, ctx.externalUserId, ctx.appUserId,
+      ctx.amrWorkspaceMemberId, ctx.amrWorkspaceRole, ctx.amrWorkspaceLifecycleState,
+      input.jobId, input.modality, input.modelId, !!input.requireSignupGrant,
+      key.operation, key.idempotencyKey, key.fingerprint,
+    ])).digest('hex');
+  }
+
+  async recoverTask(ctx: GatewayCallContext, input: GatewayRecoveryInput, key: GatewaySubmissionKey) {
+    if (ctx.signal?.aborted || key.idempotencyKey !== ctx.idempotencyKey
+      || !/^[a-f0-9]{64}$/.test(key.fingerprint) || key.binding !== this.submissionBinding(ctx, input, key)) return;
+    const { operation, idempotencyKey, fingerprint } = key;
+    return recoverPreparedTask(this.velaClient(ctx), operation, { idempotencyKey, fingerprint }, {
+      signal: ctx.signal, headers: this.submissionHeaders(input),
+    });
+  }
+
+  private async buildSubmissionRequest(ctx: GatewayCallContext, input: GatewaySubmitInput, useSdk: boolean) {
     const inferredAudioKind =
       input.modality === 'audio' ? classifyAudioKind(input.modelId, input.mode) : undefined;
     const effectiveMode =
       input.modality === 'audio' && inferredAudioKind === 'speech' ? 'text-to-speech' : input.mode;
     const modelForValidation: Model =
       input.model ??
-      (input.modality === 'image'
+      (input.modality === 'image' && !useSdk
         ? await this.hydrateImageModel(ctx, input.modelId)
         : (input.modality === 'audio' && input.mode === 'text-to-audio'
             ? await this.hydrateAudioModel(ctx, input.modelId, input.mode)
@@ -646,99 +717,99 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
             source: 'live',
           });
 
-    const hasInputs = input.inputs.length > 0;
-    let resolved: Record<string, unknown>;
-    try {
-      resolved = resolveGenerationParameters(
-        modelForValidation,
-        normalizeImageParameters(modelForValidation, input.parameters, hasInputs),
-        input.inputs,
-      );
-      validateGenerationOptions(modelForValidation, resolved, hasInputs);
-    } catch (error) {
-      if (error instanceof GatewayError) throw error;
-      throw new GatewayError(
-        'invalid_request',
-        error instanceof Error ? error.message : 'Invalid generation parameters',
-        { status: 400, retryable: false },
-      );
-    }
-
-    const mediaApi = `${this.apiUrl}/api/v1/media`;
-    let endpoint: string;
-    let payload: Record<string, unknown>;
-
-    if (input.modality === 'audio') {
-      ({ endpoint, payload } = buildAudioSubmitRequest({
-        modelId: input.modelId,
-        prompt: input.prompt,
-        model: modelForValidation,
-        resolvedParameters: resolved,
-      }));
-    } else if (input.modality === 'image') {
-      if (modelForValidation.imageAccess === 'grant' && !input.requireSignupGrant) {
-        throw new GatewayError('invalid_request', 'This model requires signup credit.', { status: 403, retryable: false });
-      }
-      const wireParams = buildImageWireParameters(resolved);
-      const imageIds = input.inputs.map((entry) => entry.remoteAssetId);
-      const isEdit =
-        imageIds.length > 0 || (Array.isArray(resolved.images) && resolved.images.length > 0);
-      if (isEdit && !input.requireSignupGrant && (modelForValidation.supportsSignupGrantReference || modelForValidation.nativeOptions?.edits === false)) {
-        throw new GatewayError('invalid_request', 'This model does not support paid reference edits.', { status: 400 });
-      }
-      if (input.requireSignupGrant && (resolved.images !== undefined || imageIds.some(id => !id.trim()))) {
-        throw new GatewayError('invalid_request', 'Signup image references must use uploaded assets.', { status: 400 });
-      }
-      // Older generation handlers silently drop images. Never retry this as a paid edit.
-      endpoint = isEdit && input.requireSignupGrant
-        ? '/images/signup-grant/generations'
-        : isEdit ? '/images/edits' : '/images/generations';
-      payload = {
-        ...wireParams,
-        model: input.modelId,
-        prompt: input.prompt,
-        ...(imageIds.length > 0 ? { images: imageIds } : {}),
-      };
-    } else {
-      endpoint = '/videos/tasks';
-      payload = await buildAmrVideoSubmitPayload({
-        input, resolved, modelForValidation,
-        hydrateVideoModel: async (modelId) => this.listMediaModels(ctx).then((ms) => ms.find((m) => m.modelId === modelId && m.modality === 'video')).catch((e) => { if (ctx.signal?.aborted) throw e; return undefined; }),
-      });
-    }
-
-    const postSubmit = (submitPayload: Record<string, unknown>, idempotencyKey: string) => this.requestJsonWithHeaders(`${mediaApi}${endpoint}`, {
-      method: 'POST',
-      headers: this.buildHeaders(ctx, {
-        'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey,
-        ...(input.requireSignupGrant ? { 'x-vela-require-signup-grant': 'true' } : {}),
-        ...(this.apiUrl === 'https://amr-api.open-design.ai' && { 'X-Source-Product': 'openmotion', 'X-OpenMotion-Job-Id': input.jobId }),
-      }),
-      body: JSON.stringify(submitPayload), signal: ctx.signal,
-    }, this.requestTimeoutMs, input.preserveVideoParameters).then(({ body }) => body);
-    const rethrowOrTimeout = async (err: unknown): Promise<never> => {
-      if (ctx.signal?.aborted || !isTimeoutErrorLike(err)) throw err;
-      throw new GatewayError('upstream_timeout', undefined, { outcomeUnknown: true });
+    return {
+      ...buildMediaSubmitRequest(input, modelForValidation, useSdk),
+      headers: this.submissionHeaders(input),
     };
-    const submitted = await submitWithAmrVideoAdaptation({
-      modality: input.modality, payload, baseIdempotencyKey: ctx.idempotencyKey ?? input.jobId, postSubmit,
-      // External MCP and locked templates require the original specifications and reference roles.
-      isAdaptableError: (err) => !input.preserveVideoParameters && err instanceof GatewayError &&
-        err.status === 400 && err.code === 'invalid_request' && !err.outcomeUnknown ? (err.invalidParams ?? []) : null,
-      onRetryError: rethrowOrTimeout,
-      onNonAdaptableError: async (err) => {
-        if (err instanceof MissingSignupOptionsError) err.message = signupRestrictionMessage(signupGrantImageModel(await this.getSignupGrantOffer(ctx.signal), input.modelId)?.parameters);
-        return rethrowOrTimeout(err);
-      },
-    });
+  }
+
+  async preflightReferences(ctx: GatewayCallContext, input: GatewaySubmitInput, cachedCount = 0): Promise<void> {
+    const useSdk = this.usesSdk(ctx);
+    if (!useSdk || input.inputs.length === 0) return;
+    const { endpoint, payload, headers } = await this.buildSubmissionRequest(ctx, input, useSdk);
+    await preflightVelaReferences(
+      this.velaClient(ctx), endpoint, payload, { signal: ctx.signal, headers },
+      input.inputs.slice(cachedCount).map(reference => reference.remoteAssetId),
+    );
+  }
+
+  /**
+   * Submit a paid generation task with stable `Idempotency-Key`.
+   * Only explicitly legacy video jobs can adapt once after a definitive validation rejection.
+   */
+  async submitTask(
+    ctx: GatewayCallContext,
+    input: GatewaySubmitInput,
+    save?: (key: GatewaySubmissionKey) => Promise<void>,
+  ): Promise<{ remoteTaskId: string }> {
+    const useSdk = this.usesSdk(ctx);
+    const { endpoint, payload, headers } = await this.buildSubmissionRequest(ctx, input, useSdk);
+    const mediaApi = `${this.apiUrl}/api/v1/media`;
+    let pendingVideo: string | undefined;
+    const client = useSdk ? this.velaClient(ctx, id => { pendingVideo = id; }) : undefined;
+    const idempotencyKey = ctx.idempotencyKey ?? input.jobId;
+    const prepared = client && await prepareVelaRequest(client, endpoint, payload, { signal: ctx.signal, headers });
+    let submitted: Record<string, unknown>;
+    try {
+      if (prepared && client?.submitPrepared) {
+        const { operation } = prepared;
+        const remoteTaskId = await submitPreparedTask(client, prepared, {
+          idempotencyKey, signal: ctx.signal, headers,
+          ...(save && (operation === 'images.generations' || operation === 'images.edits' || operation === 'videos.tasks')
+            ? { onSubmissionKey: key => save({ ...key, operation, binding: this.submissionBinding(ctx, input, { ...key, operation }) }) }
+            : {}),
+        });
+        return { remoteTaskId };
+      }
+      const path = imageSubmissionPath(endpoint, input.requireSignupGrant === true);
+      const post = async (body: Record<string, unknown>, key: string) => (await this.requestJsonWithHeaders(`${mediaApi}${path}`, {
+        method: 'POST',
+        headers: this.buildHeaders(ctx, {
+          'Content-Type': 'application/json', 'Idempotency-Key': key, ...headers,
+        }),
+        body: JSON.stringify(body),
+        signal: ctx.signal,
+      }, this.requestTimeoutMs, input.preserveVideoParameters)).body;
+      if (ctx.mediaSdkEnabled === false && input.modality === 'video' && !input.preserveVideoParameters) {
+        const legacy = await prepareLegacyVideo(input, payload, async modelId => {
+          try {
+            return (await this.listMediaModels(ctx)).find(m => m.modelId === modelId && m.modality === 'video');
+          } catch (error) {
+            if (ctx.signal?.aborted) throw error;
+            return undefined;
+          }
+        });
+        try {
+          submitted = await post(legacy, idempotencyKey);
+        } catch (error) {
+          const adapted = adaptAmrVideoPayloadFromRejection(legacy, error);
+          if (!adapted || ctx.signal?.aborted) throw error;
+          submitted = await post(adapted, idempotencyKey + ':video-adapt');
+        }
+      } else {
+        submitted = await post(prepared?.request ?? payload, idempotencyKey);
+      }
+    } catch (err) {
+      if (err instanceof MissingSignupOptionsError) {
+        err.message = signupRestrictionMessage(signupGrantImageModel(await this.getSignupGrantOffer(ctx.signal), input.modelId)?.parameters);
+      }
+      if (pendingVideo && !ctx.signal?.aborted && err instanceof GatewayError &&
+          err.status === 409 && err.code === 'request_state_unknown') {
+        return { remoteTaskId: pendingVideo };
+      }
+      if (err instanceof GatewayError) throw paidSubmissionError(err);
+      if (ctx.signal?.aborted) throw err;
+      const code = isTimeoutErrorLike(err) ? 'upstream_timeout' : 'request_state_unknown';
+      throw new GatewayError(code, undefined, { outcomeUnknown: true });
+    }
 
     if (typeof submitted.task_id !== 'string' || !VALID_REMOTE_ID_REGEX.test(submitted.task_id)) {
       const details = readErrorDetails(submitted);
       if (details.rawCode || details.status) {
         const error = classifyGatewayError(details);
-        throw new GatewayError(error.code, error.message, { ...error, status: details.status });
+        throw paidSubmissionError(new GatewayError(error.code, error.message, { ...error, status: details.status }));
       }
-      throw new GatewayError('provider_error', 'OpenDesign gateway did not return a valid task ID');
+      throw new GatewayError('request_state_unknown', undefined, { outcomeUnknown: true });
     }
 
     return { remoteTaskId: submitted.task_id };
