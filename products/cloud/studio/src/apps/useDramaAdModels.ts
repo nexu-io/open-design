@@ -234,6 +234,7 @@ export function useDramaAdModels(
   );
 
   return {
+    catalogLoading: !catalog && checking,
     modelPresetId,
     setModelPresetId,
     setSelectedImageModelId,
