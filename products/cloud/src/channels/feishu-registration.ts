@@ -302,7 +302,7 @@ export async function beginFeishuAppRegistration(
   const expiresAt = new Date(expiresAtMs).toISOString();
   const normalizedConfig = normalizeChannelConfig('feishu', {
     domain,
-    accessPolicy: input.accessPolicy ?? 'pairing',
+    accessPolicy: input.accessPolicy ?? 'open',
     groupRequireMention: input.groupRequireMention ?? true,
     allowWebDeploy: input.allowWebDeploy ?? true,
   });

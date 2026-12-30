@@ -562,7 +562,12 @@ export async function handleChannelSlashCommand(params: {
         chatId: event.chatId,
         threadId: event.threadId,
         replyToMessageId: event.messageId,
-        text: copy.deployCollaboratorForbidden,
+        ...(channel.platform === 'feishu' ? {
+          title: channel.config.domain === 'lark' ? 'Owner confirmation required' : '需要 Odi 拥有者确认',
+          forceCard: true, cardTone: 'info' as const,
+        } : {}),
+        text: channel.platform === 'feishu' && channel.config.domain !== 'lark'
+          ? '只有 Odi 拥有者可以发布或停止发布。请联系拥有者处理。' : copy.deployCollaboratorForbidden,
         contextMeta: event.contextMeta,
       }], dryRun, adapter, existingSession?.superAgentChatId);
       return { handled: false, command: 'deploy', ignoredReason: 'forbidden', replies };

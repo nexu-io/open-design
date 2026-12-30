@@ -63,6 +63,7 @@ function formatChannelSubtitle(channel: DecryptedChannel, isZh: boolean): string
 function formatRequesterLabel(pairing: Pick<ChannelPairingRecord, 'externalSenderName' | 'externalSenderId'>, isZh: boolean): string {
   const name = pairing.externalSenderName?.trim();
   const id = pairing.externalSenderId?.trim();
+  if (id && /^ou_[A-Za-z0-9_-]+$/.test(id)) return `<person id='${id}' show_name=true show_avatar=true></person>`;
   if (name && id && name !== id) return `${name} (${id})`;
   return name || id || channelMessages(isZh).unknownRequester;
 }
@@ -200,17 +201,20 @@ async function notifyOwnersOfPairingRequest(params: {
     if (!target) continue;
     const approvalCard: OutboundChannelMessage = rewriteOutboundChannelMessageForMergedSite({
       chatId: target.chatId,
-      title: copy.pairingOwnerNotifyTitle,
+      title: channel.platform === 'feishu' ? (isZh ? '一起创作申请' : 'Request to create together') : copy.pairingOwnerNotifyTitle,
       subtitle: formatChannelSubtitle(channel, isZh),
-      statusLabel: copy.pairingRequiredStatus,
+      statusLabel: channel.platform === 'feishu' ? (isZh ? '待审核' : 'Pending') : copy.pairingRequiredStatus,
       cardTone: 'approval',
       forceCard: true,
-      text,
-      footer: copy.pairingOwnerNotifyFooter,
+      text: channel.platform === 'feishu'
+        ? (isZh ? `${requester} 想和你一起创作。通过后，对方使用 Odi 会消耗当前工作区的额度。`
+          : `${requester} wants to create with you. Their tasks will use this workspace’s credits.`)
+        : text,
+      footer: channel.platform === 'feishu' ? undefined : copy.pairingOwnerNotifyFooter,
       actions: [
         {
           id: pairing.id,
-          label: copy.pairingBtnApprove,
+          label: channel.platform === 'feishu' && isZh ? '同意' : copy.pairingBtnApprove,
           kind: 'pairing_approve',
           sessionId: copy.shortLocaleCode,
         },
@@ -221,7 +225,7 @@ async function notifyOwnersOfPairingRequest(params: {
           sessionId: copy.shortLocaleCode,
         },
       ],
-      ...(links.length > 0 ? { links } : {}),
+      ...(channel.platform !== 'feishu' && links.length > 0 ? { links } : {}),
       contextMeta: {
         locale: copy.localeCode,
         ...target.contextMeta,
@@ -300,6 +304,13 @@ export async function handlePairingRequiredPolicy(params: {
   const copy = channelMessages(isZh);
   const { channelsUrl, pairingUrl } = buildChannelsPairingDeepLinks(publicOrigin, channel.id, pairing.code);
 
+  const privateRequest = channel.platform === 'feishu' && hasExistingOwner;
+  const ttl = Math.ceil((Date.parse(pairing.expiresAt) - Date.now()) / 1000);
+  let retained = false;
+  if (privateRequest && !dryRun && pairing.role === 'collaborator' && ttl > 0) {
+    retained = await deps.coordinator.saveRequest?.(`${channel.id}:${pairing.id}`, event, ttl)
+      .catch(() => false) ?? false;
+  }
   let ownerNotified = false;
   if (!dryRun && hasExistingOwner) {
     ownerNotified = await notifyOwnersOfPairingRequest({
@@ -312,6 +323,40 @@ export async function handlePairingRequiredPolicy(params: {
       isZh,
       pairingUrl,
     });
+  }
+
+  if (privateRequest) {
+    const dm = event.chatType === 'dm';
+    const target = dm ? event.chatId : event.senderId;
+    if (!dm && !/^ou_[A-Za-z0-9_-]+$/.test(target)) {
+      return { handled: false, ignoredReason: 'pairing_required', replies: [] };
+    }
+    const pending: OutboundChannelMessage = {
+      chatId: target,
+      title: isZh ? '申请一起创作' : 'Request to create together',
+      statusLabel: isZh ? '审核中' : 'Pending',
+      cardTone: 'approval', forceCard: true,
+      text: ownerNotified
+        ? (isZh ? '已向拥有者发送申请，结果会在这里通知你。创建自己的 Odi 不会影响这次申请。'
+          : 'The owner has received your request. We’ll notify you here. Creating your own Odi won’t affect this request.')
+        : (isZh ? `未能通知拥有者，请将申请码 ${pairing.code} 私发给对方。请在 24 小时内完成审核。`
+          : `Couldn’t notify the owner. Share code ${pairing.code} privately with them for review within 24 hours.`),
+      links: channelsUrl ? [{ label: isZh ? '去创建我的 Odi' : 'Create my Odi', url: channelsUrl }] : [],
+      contextMeta: { locale: copy.localeCode, ...(!dm ? { receiveIdType: 'open_id' } : {}) },
+    };
+    if (retained && event.text.trim() && !event.contextMeta?.nonTextAttachment && !event.interactionAction) {
+      const quote = event.text.trim().slice(0, 180).replace(/[\r\n]+/g, ' ')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/([\[\]*_`])/g, '\\$1');
+      pending.text += `\n\n> ${quote}`;
+    }
+    const replies = await emitChannelReplies(deps, fetchImpl, channel, { ...event, chatId: target },
+      [pending], dryRun, adapter, undefined, async (messageId) => {
+        if (!retained) return;
+        await deps.coordinator.saveRequest?.(`card:${channel.id}:${pairing.id}`, {
+          ...event, messageId, text: '', contextMeta: undefined,
+        }, ttl);
+      });
+    return { handled: false, ignoredReason: 'pairing_required', replies };
   }
 
   const links: OutboundLinkItem[] = [];
@@ -378,6 +423,15 @@ function buildTerminalPairingCard(params: {
     : outcome === 'rejected'
       ? copy.pairingStatusRejected
       : copy.pairingStatusExpired;
+  if (channel.platform === 'feishu') {
+    return {
+      chatId: event.chatId, threadId: event.threadId,
+      title: isZh ? '一起创作申请' : 'Request to create together',
+      statusLabel, cardTone: outcome === 'approved' ? 'done' : 'info', forceCard: true,
+      text: isZh ? `${requester} 的申请${statusLabel}。` : `${requester} · ${statusLabel}`,
+      contextMeta: { ...event.contextMeta, locale: copy.localeCode },
+    };
+  }
   const title = outcome === 'approved'
     ? copy.pairingDecidedApprovedTitle
     : outcome === 'rejected'
@@ -425,6 +479,7 @@ function resolveEditableCardMessageId(event: InboundChannelEvent): string | unde
 }
 
 export async function handlePairingApprovalInteraction(params: {
+  onDecision?: (pairing: ChannelPairingRecord, approved: boolean) => Promise<void>;
   deps: ChannelRouterDeps;
   fetchImpl: typeof fetch;
   channel: DecryptedChannel;
@@ -609,6 +664,7 @@ export async function handlePairingApprovalInteraction(params: {
     });
   }
 
+  if (!dryRun) await params.onDecision?.(pairing, approved);
   const replies = await publishTerminalCard(approved ? 'approved' : 'rejected');
   return { handled: true, command: action.kind, replies };
 }

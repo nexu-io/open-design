@@ -175,6 +175,17 @@ export function buildChannelErrorOutbound(input: BuildChannelErrorOutboundInput)
     },
   });
 
+  if (input.platform === 'feishu' && resolved.code === 'CONCURRENCY_LIMITED') {
+    return {
+      chatId: input.chatId, threadId: input.threadId, replyToMessageId: input.replyToMessageId,
+      title: isZh ? '我现在有点忙' : 'I’m busy right now',
+      text: isZh ? '我正在处理其他任务，这次还没开始。请稍后再发一次。'
+        : 'I’m working on other tasks. This request hasn’t started. Please send it again later.',
+      cardTone: 'info', forceCard: true,
+      contextMeta: { ...input.contextMeta, errorCode: resolved.code, ...(isChatBusy ? { detailErrorCode: 'CHAT_BUSY' } : {}) },
+    };
+  }
+
   const rendered = renderPlatformText(input.platform, resolved);
   const baseLinks = buildLinks(resolved, safeOrigin, isZh);
   const links: OutboundLinkItem[] = [];

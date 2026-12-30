@@ -844,6 +844,9 @@ export function createChannelService(deps: ChannelServiceDeps) {
           await expireUnboundOwnerClaimCodes(updatedChannel.id);
         }
       }
+      await router.finishRequest?.(updatedChannel, pairing, approved).catch(() => {
+        // A delivery failure must not roll back a committed decision.
+      });
       const ownerClaim = await findActiveOwnerClaimCode(updatedChannel);
       const wsName = await resolveWorkspaceLabel(updatedChannel.workspaceId, updatedChannel.workspaceName);
       return {

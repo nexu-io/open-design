@@ -111,7 +111,7 @@ export type InboundAttachment = {
 };
 
 export type InboundInteractionAction = {
-  kind: 'approve' | 'reject' | 'deploy' | 'pairing_approve' | 'pairing_reject';
+  kind: 'approve' | 'reject' | 'deploy' | 'pairing_approve' | 'pairing_reject' | 'retry' | 'remix' | 'request_publish';
   targetId?: string;
   sessionId?: string;
 };
@@ -145,7 +145,7 @@ export type OutboundMediaItem = {
 export type OutboundActionItem = {
   id: string;
   label: string;
-  kind: 'approve' | 'reject' | 'deploy' | 'pairing_approve' | 'pairing_reject';
+  kind: 'approve' | 'reject' | 'deploy' | 'pairing_approve' | 'pairing_reject' | 'retry' | 'remix' | 'request_publish';
   sessionId?: string;
 };
 
@@ -339,6 +339,8 @@ export type ChannelSyncMessage = {
 
 export type ChannelCoordinatorPort = {
   readonly instanceId: string;
+  saveRequest?: (key: string, event: InboundChannelEvent, ttlSeconds: number) => Promise<boolean>;
+  takeRequest?: (key: string) => Promise<InboundChannelEvent | null>;
   acquireLease: (channelId: string, ttlMs?: number) => Promise<boolean>;
   renewLease: (channelId: string, ttlMs?: number) => Promise<boolean>;
   releaseLease: (channelId: string) => Promise<void>;

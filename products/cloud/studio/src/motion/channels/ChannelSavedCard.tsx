@@ -171,7 +171,10 @@ export function ChannelSavedCard({
         )}
         <span>
           <RemixIcon name="user-3-line" size={13} />
-          {channel.config.accessPolicy === 'pairing'
+          {channel.platform === 'feishu'
+            ? [t('Who can use Odi'), t(channel.config.accessPolicy === 'open' ? 'Anyone'
+              : channel.config.accessPolicy === 'pairing' ? 'Approval required' : 'Selected members only')].join(' · ')
+            : channel.config.accessPolicy === 'pairing'
             ? (channel.config.allowedSenders.length > 0
                 ? t('DM: {count} linked', { count: channel.config.allowedSenders.length })
                 : t('DM: pairing required'))

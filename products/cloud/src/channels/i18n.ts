@@ -146,6 +146,7 @@ export type ChannelLocaleMessages = {
   helpTitle: string;
   helpSubtitle: string;
   helpStatus: string;
+  groupWelcome: string;
   helpFooter: string;
   statusCardTitle: string;
   statusIdle: string;

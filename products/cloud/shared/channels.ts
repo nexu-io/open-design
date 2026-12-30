@@ -414,7 +414,7 @@ export type ChannelSimulateReplyLink = {
 export type ChannelSimulateReplyAction = {
   id: string;
   label: string;
-  kind: 'approve' | 'reject' | 'deploy' | 'pairing_approve' | 'pairing_reject';
+  kind: 'approve' | 'reject' | 'deploy' | 'pairing_approve' | 'pairing_reject' | 'retry' | 'remix' | 'request_publish';
 };
 
 export type ChannelSimulateResult = {

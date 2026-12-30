@@ -805,10 +805,15 @@ test('OPEND-8931: unbound owner receives self-pairing deep-link; collaborator tr
   });
   const boundStore = createRichMemoryChannelStore([boundChannel]);
   const feishuLog: Array<{ method: string; url: string; body?: Record<string, unknown> }> = [];
+  const runner = makeStubRunner();
+  const prompts: string[] = [];
   const boundRouter = createChannelRouter({
     store: boundStore,
     coordinator: createLocalChannelCoordinator(),
-    runner: makeStubRunner(),
+    runner: { ...runner, async runTurn(owner, input) {
+      prompts.push(input.text);
+      return runner.runTurn(owner, input);
+    } },
     publicOrigin: 'https://cloud.example.test',
     fetchImpl: makeFeishuFetch(feishuLog),
   });
@@ -834,10 +839,9 @@ test('OPEND-8931: unbound owner receives self-pairing deep-link; collaborator tr
   const pairing = pairingRecords[0]!;
   assert.equal(pairing.role, 'collaborator');
   assert.equal(pairing.status, 'pending');
-  assert.ok(
-    collabDm.replies[0]?.links?.some((l) => l.url === `https://cloud.example.test/settings/channels?channelId=${boundChannel.id}&pairingCode=${pairing.code}`),
-    'Requester card must include clickable Web deep-link',
-  );
+  assert.equal(collabDm.replies[0]?.links?.length, 1);
+  assert.equal(collabDm.replies[0]?.links?.[0]?.label, '去创建我的 Odi');
+  assert.equal(collabDm.replies[0]?.text.includes(pairing.code), false);
   assert.ok(
     collabDm.replies[0]?.links?.some((l) => l.url === 'https://cloud.example.test/settings/channels'),
     'Collaborator card must include Configure My Odi link',
@@ -847,7 +851,7 @@ test('OPEND-8931: unbound owner receives self-pairing deep-link; collaborator tr
   assert.ok(ownerPush, 'Bound Owner must receive proactive DM push via Feishu open_id');
   assert.equal(ownerPush.body?.receive_id, 'ou_bound_owner');
   const ownerPushCard = String(ownerPush.body?.content ?? '');
-  assert.ok(ownerPushCard.includes(pairing.code), 'Owner approval card must include pairing code');
+  assert.equal(ownerPushCard.includes(pairing.code), false);
   assert.ok(ownerPushCard.includes('pairing_approve'), 'Owner approval card must include pairing_approve button');
   assert.ok(ownerPushCard.includes('pairing_reject'), 'Owner approval card must include pairing_reject button');
   assert.ok(ownerPushCard.includes('Team Basic'), 'Owner approval card must include workspace name');
@@ -933,6 +937,7 @@ test('OPEND-8931: unbound owner receives self-pairing deep-link; collaborator tr
     interactionAction: { kind: 'pairing_approve', targetId: pairing.id, sessionId: 'zh' },
   }, { dryRun: false });
   assert.equal(dupApprove.handled, true);
+  assert.deepEqual(prompts, ['帮我画海报']);
   assert.equal(boundStore._pairings.get(pairing.id)?.status, 'approved');
 
   // 6. Reject flow + Expired pairing flow
@@ -1347,4 +1352,72 @@ test('OPEND-8931: Discord owner guild session never receives pairing approval ca
   assert.equal(dmOpenCalls, 2);
   assert.equal(dmSendAttempts, 1, 'Retry after failed first push must deliver the approval card to private DM');
   assert.ok(second.replies[0]?.text.includes('approval request'), 'Succeeded retry should reflect owner notification');
+});
+
+test('Feishu group access requests and retry tokens stay scoped to the initiating sender', async () => {
+  const channel = makeChannelFixture({
+    config: normalizeChannelConfig('feishu', { accessPolicy: 'pairing', allowedSenders: ['ou_owner'] }),
+  });
+  const messages: Record<string, unknown>[] = [];
+  const coordinator = createLocalChannelCoordinator();
+  const router = createChannelRouter({
+    store: createRichMemoryChannelStore([channel]), coordinator, runner: makeStubRunner(),
+    publicOrigin: 'https://cloud.example.test',
+    fetchImpl: async (url, init) => {
+      if (String(url).includes('tenant_access_token')) return Response.json({ code: 0, tenant_access_token: 'test' });
+      messages.push(JSON.parse(String(init?.body)));
+      return Response.json({ code: 0, data: { message_id: 'om_ok' } });
+    },
+  });
+  const event = {
+    platform: 'feishu', channelId: channel.id, chatId: 'oc_group', threadKey: 'oc_group:om_root',
+    senderId: 'ou_member', eventId: 'ev_1', chatType: 'group', isMentioned: true, text: '帮我画海报',
+  } as const;
+  await router.handleInbound(channel, event);
+  assert.deepEqual(messages.map((m) => m.receive_id), ['ou_owner', 'ou_member']);
+  assert.doesNotMatch(String(messages[0]?.content), /去创建我的 Odi/);
+  assert.match(String(messages[1]?.content), /去创建我的 Odi/);
+  assert.doesNotMatch(String(messages[1]?.content), /pairing_approve|pairingCode/);
+  await router.handleConcurrencyLimited(channel, event);
+  const id = String(messages.at(-1)?.content).match(/"targetId":"([^"]+)"/)?.[1];
+  assert.ok(id);
+  const action = { kind: 'retry', targetId: id } as const;
+  const click = { ...event, text: '', interactionAction: action };
+  const denied = await router.handleInbound(channel, { ...click, senderId: 'ou_other', eventId: 'ev_2' });
+  assert.equal(denied.ignoredReason, 'forbidden');
+  const allowed = await router.handleInbound(channel, { ...click, eventId: 'ev_3' });
+  assert.equal(allowed.ignoredReason, 'pairing_required');
+  const duplicate = await router.handleInbound(channel, { ...click, eventId: 'ev_4' });
+  assert.equal(duplicate.ignoredReason, 'forbidden');
+});
+
+test('Feishu publication requests notify the owner privately once and do not publish', async () => {
+  const channel = makeChannelFixture({
+    config: normalizeChannelConfig('feishu', { accessPolicy: 'open', allowedSenders: ['ou_owner'], allowWebDeploy: true }),
+  });
+  const messages: Record<string, unknown>[] = [];
+  const router = createChannelRouter({
+    store: createRichMemoryChannelStore([channel]), coordinator: createLocalChannelCoordinator(), runner: makeStubRunner(),
+    publicOrigin: 'https://cloud.example.test',
+    fetchImpl: async (url, init) => {
+      if (String(url).includes('tenant_access_token')) return Response.json({ code: 0, tenant_access_token: 'test' });
+      messages.push(JSON.parse(String(init?.body)));
+      return Response.json({ code: 0, data: { message_id: 'om_ok' } });
+    },
+  });
+  for (const kind of ['request_publish', 'deploy'] as const) {
+    const click = parseFeishuEventPayload(channel, {
+      header: { event_id: kind, event_type: 'card.action.trigger' },
+      event: { operator: { open_id: 'ou_member' }, context: { open_chat_id: 'oc_group' },
+        action: { value: { kind, sessionId: 'chat_1', targetId: 'chat_1', locale: 'zh-CN' } } },
+    });
+    assert.ok(click);
+    await router.handleInbound(channel, click);
+  }
+  assert.deepEqual(messages.map((m) => m.receive_id), ['ou_owner', 'ou_member', 'ou_member']);
+  assert.match(String(messages[0]?.content), /发布上线/);
+  assert.match(String(messages[0]?.content), /agent\/chat_1/);
+  assert.match(String(messages[1]?.content), /已通知 Odi 拥有者/);
+  assert.doesNotMatch(String(messages[1]?.content), /agent\/chat_1|发布上线/);
+  assert.match(String(messages[2]?.content), /未发送新通知/);
 });

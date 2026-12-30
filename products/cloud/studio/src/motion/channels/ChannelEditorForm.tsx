@@ -133,6 +133,11 @@ export function ChannelEditorForm({
         </div>
       )}
 
+      {form.platform === 'feishu' && form.accessPolicy === 'open' && (
+        <p className="om-channel-policy-warn">
+          {t('Anyone who can reach Odi can create without approval. Their tasks use this workspace’s credits.')}
+        </p>
+      )}
       {isFeishuCreate && (
         <FeishuQuickConnectCard
           domain={form.feishuDomain}
@@ -378,16 +383,16 @@ export function ChannelEditorForm({
               <div className="om-channel-policy-box">
                 <div className="om-channel-policy-row">
                   <div>
-                    <strong>{t('Direct messages')}</strong>
+                    <strong>{t(form.platform === 'feishu' ? 'Who can use Odi' : 'Direct messages')}</strong>
                   </div>
                   <div className="om-channel-policy-select">
                     <Select
-                      label={t('Direct messages')}
+                      label={t(form.platform === 'feishu' ? 'Who can use Odi' : 'Direct messages')}
                       value={form.accessPolicy}
                       onCommit={(value) => setForm((prev) => ({ ...prev, accessPolicy: value as ChannelAccessPolicy }))}
                       options={[
-                        { value: 'pairing', label: t('Pairing code') },
-                        { value: 'allowlist', label: t('Allowlist only') },
+                        { value: 'pairing', label: t(form.platform === 'feishu' ? 'Approval required' : 'Pairing code') },
+                        { value: 'allowlist', label: t(form.platform === 'feishu' ? 'Selected members only' : 'Allowlist only') },
                         { value: 'open', label: t('Anyone') },
                       ]}
                     />
