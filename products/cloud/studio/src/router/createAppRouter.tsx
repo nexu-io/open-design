@@ -382,6 +382,8 @@ export function StudioRouterProvider({
       : null;
 
     const unregister = registerWorkspaceHistoryBridge({
+      isNavigating: () => router.state.navigation.state !== 'idle'
+        || Array.from(router.state.blockers.values()).some(blocker => blocker.state !== 'unblocked'),
       navigate: (to, options) => {
         if (typeof to === 'number') {
           return Promise.resolve(router.navigate(to)).then(() => undefined);

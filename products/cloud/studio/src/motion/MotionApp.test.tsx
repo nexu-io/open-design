@@ -306,7 +306,7 @@ it.each(['server error', 'timeout', 'wrong project'])('blocks a new conversation
 
 it.each([
   [null, 'viewer'], ['existing-chat', 'viewer'], ['deleted-chat', 'viewer'],
-  [null, 'new task'], ['existing-chat', 'new task'], [null, 'first send'], [null, 'reload'],
+  [null, 'new task'], ['existing-chat', 'new task'], [null, 'first send'], [null, 'reload'], [null, 'pending navigation'],
 ] as const)('opens the cloud editor inside Agent with conversation %s and protects edits during %s', async (chatId, scenario) => {
   const sessionId = '22222222-2222-2222-2222-222222222222';
   const project = { id: 'motion:' + id, projectId: id, title: 'Film', kind: 'motion-project', createdAt: 1, updatedAt: 1 };
@@ -381,6 +381,14 @@ it.each([
       expect(location.hash).toBe(buildStudioHash(id, updated));
       expect(container.querySelector('.om-sa-viewer iframe') === frame).toBe(true);
       expect(frame.src).toBe(initial);
+      const seek = vi.fn();
+      frame.contentWindow!.addEventListener('hashchange', seek);
+      await act(async () => { await navigateWorkspaceHistory(buildStudioHash(id, saved)); });
+      // happy-dom also queues native hashchange events for history.replaceState.
+      expect(seek).toHaveBeenCalledWith(expect.objectContaining({ newURL: frame.contentWindow!.location.href }));
+      expect(parseStudioUrlStateFromHash(frame.contentWindow!.location.hash)).toMatchObject(saved);
+      expect(container.querySelector('.om-sa-viewer iframe') === frame).toBe(true);
+      await change(id);
     }
     const pausePlayback = vi.fn();
     const beforeViewChange = vi.fn(async () => {});
@@ -452,6 +460,20 @@ it.each([
       expect(frame.contentDocument?.contains(pendingField)).toBe(true);
       expect(pendingField.value).toBe('Unsaved title');
     };
+    if (scenario === 'pending navigation') {
+      let finish!: () => void;
+      beforeViewChange.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+      await act(async () => { await navigateWorkspaceHistory('/assets'); });
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalledTimes(1));
+      await act(async () => {
+        frame.contentWindow!.history.replaceState(null, '', buildStudioHash(id, updated));
+        frame.contentWindow!.dispatchEvent(new Event(WORKSPACE_LOCATION_CHANGED));
+      });
+      assertPending();
+      await act(async () => finish());
+      await vi.waitFor(() => expect(location.pathname).toBe('/assets'));
+      return;
+    }
     if (scenario === 'new task' || scenario === 'reload') {
       const navigate = async () => {
         const button = scenario === 'new task'
