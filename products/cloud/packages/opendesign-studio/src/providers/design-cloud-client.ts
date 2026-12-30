@@ -387,13 +387,17 @@ export async function getDesignAuthSession(): Promise<DesignAuthSession | null> 
 
 type WorkspaceResponse = { context: { workspaceId: string; workspaceMemberId?: string } | null };
 
-export async function resolveDesignCloudRuntime(options?: { force?: boolean; expectedUserId?: string }) {
+export async function resolveDesignCloudRuntime(options?: {
+  force?: boolean;
+  expectedUserId?: string;
+  requireActiveWorkspace?: boolean;
+}) {
   const load = () => json<CachedDesignSessionPayload>('/api/design/session');
   // A late account-bound read must not seed the shared session cache after a switch.
   const payload = options?.expectedUserId ? await load() : await getOrFetchDesignSession(load, { force: options?.force });
   if (!payload.authenticated || (options?.expectedUserId && payload.user?.appUserId !== options.expectedUserId)) return null;
   const selected = payload.workspaces?.find(w => w.workspaceId === payload.activeWorkspaceId);
-  const active = options?.expectedUserId ? selected : selected ?? payload.workspaces?.[0];
+  const active = options?.expectedUserId || options?.requireActiveWorkspace ? selected : selected ?? payload.workspaces?.[0];
   return {
     session: { authenticated: true, mode: 'oidc' as const, pilotEnabled: false },
     workspaceId: active?.workspaceId ?? null,

@@ -129,7 +129,7 @@
     "zod": "4.6.7"
   },
   "optionalDependencies": {
-    "@powerformer-internal/pilot-sdk": "0.8.3",
+    "@powerformer-internal/pilot-sdk": "0.9.0",
     "@powerformer-internal/shelf-sdk": "0.1.0"
   },
   "overrides": {

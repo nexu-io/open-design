@@ -1,7 +1,11 @@
+import { templateTimeline } from '../../shared/drama-ad-template.ts';
+import { checkUnquotedFeed } from './workflow-app-drama-template.ts';
 import { dramaScene } from './workflow-app-drama-scene.ts';
+import { checkedTargetDurations, preflightVideoTiming, type DramaVideoRetry } from './workflow-app-drama-target.ts';
 import { randomUUID } from 'node:crypto';
 import {
   workflowAssetContentPath,
+  type DramaReviewImageEdit,
   type WorkflowAppArtifactRecord,
   type WorkflowAppAtomicStepSpec,
   type WorkflowAppDefinition,
@@ -10,12 +14,14 @@ import {
   type WorkflowAppStepStatus,
 } from '../../shared/workflow-apps.ts';
 import type { Model } from '../../shared/gateway.ts';
-import { retryDramaSplits } from '../../shared/drama-ad-video.ts';
 import type { AuthContext } from '../contracts/auth.ts';
 import type { StoragePort } from '../contracts/storage.ts';
 import type { Logger } from '../infra/logger.ts';
 import type { MediaJobPort } from '../routes/models.ts';
-import { advanceDramaAdRun, checkDramaLandscape, preflightDramaProducts, type ResolveDramaProducts } from './workflow-app-drama-ad.ts';
+import { prepareDramaImage } from './workflow-app-drama-images.ts';
+import { hasDramaReferences, preflightReferences, resolveImages, validateDramaCasts } from './workflow-app-drama-references.ts';
+import { failUnsubmittedImageEdit, reviewReplacement, updateReviewImage } from './workflow-app-drama-review.ts';
+import { advanceDramaAdRun, dramaAdConfig, checkDramaLandscape, preflightDramaProducts, type ResolveDramaProducts } from './workflow-app-drama-ad.ts';
 import {
   DEFAULT_DRAMA_AD_CONFIG,
   authFromSnapshot,
@@ -79,6 +85,16 @@ export interface WorkflowAppRunnerDeps {
   readonly excludeSteps?: readonly string[];
 }
 
+function dramaMediaJobs(port: WorkflowAppRunnerDeps['mediaJobs']): WorkflowAppRunnerDeps['mediaJobs'] {
+  return {
+    submitGeneration: (actor, input, context) =>
+      port.submitGeneration(actor, input, { ...context, workflowApp: 'drama-ad' }),
+    getJob: (actor, jobId) => port.getJob(actor, jobId),
+    cancelJob: (actor, jobId) => port.cancelJob(actor, jobId),
+    resumeJob: port.resumeJob?.bind(port),
+  };
+}
+
 export class WorkflowAppRunner {
   private readonly store: WorkflowAppsStore;
   private readonly mediaJobs: WorkflowAppRunnerDeps['mediaJobs'];
@@ -119,32 +135,76 @@ export class WorkflowAppRunner {
   }
 
   sceneImage(actor: AuthContext, request: Parameters<typeof dramaScene>[2]) {
-    return dramaScene({ mediaJobs: this.mediaJobs, resolveProducts: this.resolveProducts, listModels: this.listModels },
+    return dramaScene({ mediaJobs: dramaMediaJobs(this.mediaJobs), resolveProducts: this.resolveProducts, listModels: this.listModels },
       actor, request);
+  }
+
+  // Only a new plan can incur extra clips. Reviews and retries already own
+  // an approved storyboard and must never be re-quoted against a new planner.
+  async preflightSubmission(actor: AuthContext, app: WorkflowAppDefinition, items: readonly WorkflowAppRunInput[]) {
+    if (app.orchestratorKind === 'drama_ad' && this.llm.commerceDirector) {
+      for (const input of items) {
+        if (input.adaptedDurationsSec || input.timingMode === 'original') continue;
+        checkUnquotedFeed(dramaAdConfig(app, input), templateTimeline(input.script || input.title));
+      }
+    }
+    return this.preflightProducts(actor, app, items);
   }
 
   async preflightProducts(
     actor: AuthContext,
     app: WorkflowAppDefinition,
     items: readonly WorkflowAppRunInput[],
-    videoOnly = false,
   ): Promise<void> {
     const models = await preflightDramaProducts(
-      { resolveProducts: this.resolveProducts, listModels: this.listModels }, actor, app, items, videoOnly,
+      { resolveProducts: this.resolveProducts, listModels: this.listModels }, actor, app, items,
     );
-    if (items.some(item => item.aspectRatio === '16:9')) {
-      checkDramaLandscape(app, items, models.length ? models : await this.listModels?.(actor) ?? []);
+    if (items.some(item => item.aspectRatio === '16:9' || item.targetDurationSec !== undefined)) {
+      const catalog = models.length ? models : await this.listModels?.(actor) ?? [];
+      checkDramaLandscape(app, items, catalog);
+      for (const item of items) checkedTargetDurations(item, catalog);
     }
   }
 
-  async planRetrySplits(actor: AuthContext, app: WorkflowAppDefinition, run: WorkflowAppRunRecord, videoModel: string) {
-    if (app.orchestratorKind !== 'drama_ad') return undefined;
-    const models = run.input.productReference || run.input.sceneReference
-      ? await preflightDramaProducts({ resolveProducts: this.resolveProducts, listModels: this.listModels },
-        actor, app, [{ ...run.input, videoModel }], true)
-      : await this.listModels?.(actor);
-    return retryDramaSplits(run, models?.find(m => m.modality === 'video' &&
-      (m.modelId === videoModel || m.id === videoModel)));
+  async preflightVideos(
+    actor: AuthContext, app: WorkflowAppDefinition, runs: readonly WorkflowAppRunRecord[], retry?: DramaVideoRetry,
+  ) {
+    const deps = { resolveProducts: this.resolveProducts, listModels: this.listModels };
+    if (app.orchestratorKind === 'drama_ad') {
+      const casts = runs.flatMap(run => run.state.turnaround?.status === 'succeeded' ? [run.state.turnaround] : []);
+      await validateDramaCasts(deps, actor, casts);
+    }
+    // Approval batches can mix template and free-form plans. Use the same saved
+    // plan as the video worker, even when a newer planner would route differently.
+    const plans = new Map(runs.map(run => [run.input, Boolean(run.state.plan?.templateId)]));
+    const items = runs.map(run => run.input);
+    const models = await preflightReferences(deps, actor, app, items, dramaAdConfig, 'video', plans);
+    if ((retry && app.orchestratorKind === 'drama_ad') ||
+        items.some(item => item.aspectRatio === '16:9' || item.targetDurationSec !== undefined)) {
+      const catalog = models.length ? models : await this.listModels?.(actor);
+      checkDramaLandscape(app, items, catalog ?? []);
+      for (const run of runs) preflightVideoTiming(run, catalog, dramaAdConfig(app, run.input), retry);
+    }
+  }
+
+  async preflightReviewImage(
+    actor: AuthContext, app: WorkflowAppDefinition, run: WorkflowAppRunRecord, edit: DramaReviewImageEdit,
+  ): Promise<string | undefined> {
+    const deps = { resolveProducts: this.resolveProducts, listModels: this.listModels };
+    const reference = reviewReplacement(run, edit);
+    if (reference) {
+      const resolved = await resolveImages(deps, actor, [reference]);
+      return resolved(reference).mimeType;
+    }
+    const { input, state } = updateReviewImage(run, edit, new Date().toISOString());
+    // prepareDramaImage validates the actual inputs for this revision, which can
+    // be much smaller than the original sheet's reference list.
+    const models = await preflightDramaProducts(deps, actor, app, [input], 'imageOrder', Boolean(state.plan?.templateId));
+    await prepareDramaImage(
+      deps, actor, { ...run, input, state }, dramaAdConfig(app, input),
+      models.length ? models : await this.listModels?.(actor) ?? [], edit.target,
+    );
+    return undefined;
   }
 
   /** Trigger a prompt background tick after creating or confirming a run. */
@@ -222,7 +282,7 @@ export class WorkflowAppRunner {
         status: 'failed',
         errorMessage: message.slice(0, 1000),
         state: {
-          ...state,
+          ...(currentStep === 'turnaround' ? failUnsubmittedImageEdit(state, message.slice(0, 500)) : state),
           steps: upsertStep(state.steps, currentStep, {
             status: 'failed',
             finishedAt: new Date().toISOString(),
@@ -239,12 +299,10 @@ export class WorkflowAppRunner {
   /** Cancels any in-flight `mediaJobs` owned by the run when user cancels the batch item. */
   async cancelInFlightMediaJobs(auth: AuthContext, run: WorkflowAppRunRecord): Promise<void> {
     const jobIds = new Set<string>();
-    if (
-      run.state.turnaround?.mediaJobId &&
-      run.state.turnaround.status !== 'succeeded' &&
-      run.state.turnaround.status !== 'failed'
-    ) {
-      jobIds.add(run.state.turnaround.mediaJobId);
+    for (const image of [run.state.turnaround, run.state.scene]) {
+      if (image?.mediaJobId && image.status !== 'succeeded' && image.status !== 'failed') {
+        jobIds.add(image.mediaJobId);
+      }
     }
     for (const shot of run.state.shots ?? []) {
       if (shot.mediaJobId && shot.status !== 'succeeded' && shot.status !== 'failed') {
@@ -290,7 +348,7 @@ export class WorkflowAppRunner {
       return;
     }
 
-    if ((run.input.productReference || run.input.sceneReference) && (!actorSnapshot?.scopes?.length ||
+    if ((hasDramaReferences(run.input) || run.state.turnaround?.editReferences) && (!actorSnapshot?.scopes?.length ||
       actorSnapshot.workspaceId !== run.workspaceId || actorSnapshot.userId !== run.userId)) {
       throw new Error('Missing or inconsistent product photo authorization.');
     }
@@ -299,7 +357,7 @@ export class WorkflowAppRunner {
       await advanceDramaAdRun(
         {
           store: this.store,
-          mediaJobs: this.mediaJobs,
+          mediaJobs: dramaMediaJobs(this.mediaJobs),
           listModels: this.listModels,
           resolveProducts: this.resolveProducts,
           readAssetBytes: this.readAssetBytes,

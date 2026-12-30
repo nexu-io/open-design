@@ -595,7 +595,8 @@ describe('OpenGame monetization attribution & gate hooks', () => {
     const action = dialog.querySelector<HTMLAnchorElement>('[data-testid="monetization-gate-cta"]')!;
     expect(dialog.textContent).toContain('Ultra plan');
     expect(dialog.textContent).toContain('0%');
-    expect(dialog.querySelector('.om-mg-tag')?.textContent).toBe('Weekly quota');
+    expect(dialog.textContent).toContain('Weekly quota');
+    expect(dialog.querySelector('.om-mg-tag')).toBeNull();
     expect(dialog.textContent).not.toContain('Upgrade plan');
     expect(dialog.textContent).not.toContain('Current balance');
     expect(dialog.querySelector('.om-mg-secondary')?.textContent).toBe('Close');
@@ -789,7 +790,8 @@ describe('OpenGame monetization attribution & gate hooks', () => {
       const dialog = document.querySelector<HTMLElement>('[data-testid="balance-gate-dialog"]')!;
       expect(dialog).not.toBeNull();
       expect(dialog.textContent).toContain('Upgrade to Pro');
-      expect(dialog.querySelector('.om-mg-tag')?.textContent).toBe('Pro or above');
+      expect(dialog.textContent).toContain('Pro or above');
+      expect(dialog.querySelector('.om-mg-tag')).toBeNull();
       expect(dialog.textContent).not.toContain('Upgrade to Plus');
       expect(dialog.textContent).not.toContain('Plus or above');
       const link = dialog.querySelector<HTMLAnchorElement>('a[href*="pricing"]')!;

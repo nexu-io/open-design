@@ -186,13 +186,15 @@
 }
 
 @media (hover: hover) {
+  /* Keep the stacking order stable while thumbnails move under a stationary pointer. */
+  .om-sa-motion-media:not([data-settled]) .om-sa-motion-media-remove,
   .om-sa-motion-media-item:not(:hover, :focus-within) .om-sa-motion-media-remove {
     opacity: 0;
     pointer-events: none;
   }
 }
 
-.om-sa-motion-media[data-open] .om-sa-motion-media-item:is(:hover, :focus-within) {
+.om-sa-motion-media[data-settled] .om-sa-motion-media-item:is(:hover, :focus-within) {
   z-index: 1;
   translate: 0 -2px;
 }
@@ -247,4 +249,18 @@
       margin-inline-start: calc(-1 * var(--media-tile-size));
     }
   }
+}
+
+.om-sa-motion-video-play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--color-white);
+  background: var(--motion-video-overlay);
+  pointer-events: none;
 }

@@ -849,7 +849,19 @@ it('parks vertical studio drafts when opening a feature mode and never resurrect
   expect(container.querySelector('.om-sa-template-chip')).toBeNull();
 });
 
-it('clears an active Create starter template when the user explicitly attaches another template via + -> Templates', async () => {
+async function chooseComposerMention(title: string) {
+  await typeInComposer(getComposerEditor(container), ' @' + title.split(' ')[0]);
+  const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
+    .find(row => row.textContent?.includes(title));
+  await vi.waitFor(async () => {
+    await flush();
+    expect(option()).toBeDefined();
+  }, { timeout: 3000 });
+  await act(async () => option()!.click());
+  await flush();
+}
+
+it('clears an active Create starter template when the user explicitly attaches another template via @', async () => {
   clearSuperAgentCache();
   const turns = vi.fn();
   const fallback = globalThis.fetch;
@@ -880,24 +892,7 @@ it('clears an active Create starter template when the user explicitly attaches a
   await act(async () => brandStarter.click());
   expect(container.querySelector('.om-sa-template-chip')?.textContent).toContain('Interactive brand site');
 
-  // Open + menu -> Templates -> select custom-saas-kit.
-  await act(async () => container.querySelector<HTMLButtonElement>('[data-mention-trigger="plus"]')!.click());
-  await flush();
-  const menu = document.querySelector<HTMLElement>('.om-sa-mention-menu[data-source="design-attachments"]')!;
-  const tplOption = [...menu.querySelectorAll<HTMLButtonElement>('[role="option"]')]
-    .find(btn => btn.textContent?.trim() === 'Templates')!;
-  expect(tplOption).toBeDefined();
-  await act(async () => tplOption.click());
-  const submenu = document.querySelector<HTMLElement>('[data-composer-submenu][data-source="templates"]')!;
-  await vi.waitFor(async () => {
-    await flush();
-    expect(submenu.textContent).toContain('SaaS Dashboard Kit');
-  }, { timeout: 3000 });
-  const pickBtn = [...submenu.querySelectorAll<HTMLButtonElement>('[role="option"]')]
-    .find(btn => btn.textContent?.includes('SaaS Dashboard Kit'))!;
-  expect(pickBtn).toBeDefined();
-  await act(async () => pickBtn.click());
-  await flush();
+  await chooseComposerMention('SaaS Dashboard Kit');
   expect(container.querySelector('.om-sa-template-chip')).toBeNull();
   await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
   await vi.waitFor(() => expect(turns).toHaveBeenCalledTimes(1));
@@ -1138,7 +1133,7 @@ it.each([
   });
 });
 
-it('renders Super Agent empty home with the Design Studio attachment menu and adds a project to the draft', async () => {
+it('keeps the home upload tile separate from the workspace resources menu', async () => {
   await act(async () => {
     root.render(
       <I18nProvider initialLocale="en">
@@ -1183,6 +1178,14 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   );
   expect(standaloneResBtn).toBeUndefined();
 
+  const upload = container.querySelector<HTMLButtonElement>('.om-sa-motion-media-add[aria-label="Upload media"]')!;
+  await act(async () => upload.click());
+  await flush();
+  const uploadActions = [...document.querySelectorAll('[role="menuitem"]')];
+  expect(uploadActions.map(action => action.textContent)).toEqual(['Upload files', 'Add from asset library']);
+  await act(async () => upload.click());
+  await flush();
+
   // The creation home uses the compact menu and its project submenu.
   const plusBtn = [...document.querySelectorAll('button')].find(
     b => b.getAttribute('aria-label') === 'Attach workspace resources',
@@ -1195,9 +1198,10 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   expect(menu.querySelector('input')).toBeNull();
   const actions = [...menu.querySelectorAll<HTMLButtonElement>('[role="option"]')];
   expect(actions.map(action => action.textContent)).toEqual([
-    'Local upload', 'From asset library', 'Brand Kit', 'Reference other projects', 'Skills & Workflows', 'Templates',
+    'Brand Kit', 'Reference other projects', 'Skills & Workflows', 'Templates',
   ]);
-  await act(async () => actions[3].click());
+  const projectAction = actions.find(action => action.textContent === 'Reference other projects')!;
+  await act(async () => projectAction.click());
   const projects = document.querySelector<HTMLElement>('[data-composer-submenu][data-source="projects"]')!;
   await vi.waitFor(async () => {
     await flush();
@@ -1252,7 +1256,7 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   await scrollTo(254);
   expect(homeComposer.dataset.position).toBe('compact');
   expect(editor.closest('[inert]')).toBeTruthy();
-  const summary = homeComposer.querySelector<HTMLButtonElement>('.om-sa-dock-summary')!;
+  const summary = homeComposer.querySelector<HTMLButtonElement>('.om-home-compact button')!;
   expect(summary.textContent).toContain('Aura Pro');
   await act(async () => summary.click());
   expect(homeComposer.dataset.position).toBe('expanded');
@@ -4500,7 +4504,7 @@ it('keeps multiplayer games playable in the standalone catalog and sends the gam
     const gameCount = Number(gameTab.querySelector('.om-sa-tab-count')?.textContent);
     expect(container.querySelector('.om-sa-showcase-bar .om-sa-showcase-more')).toBeNull();
     expect(container.querySelector('.om-sa-showcase-bar .om-sa-game-bar-controls .om-sa-game-search')).toBeTruthy();
-    expect(container.querySelector('.om-sa-showcase-bar .om-sa-game-bar-controls .om-sa-game-sort')).toBeTruthy();
+    expect(container.querySelector('.om-sa-showcase-bar .om-sa-game-bar-controls .om-sa-game-sort')).toBeNull();
     expect(container.querySelectorAll('.om-sa-game-showcase-card').length).toBeLessThan(gameCount);
     while (container.querySelector<HTMLButtonElement>('.om-sa-load-more-btn')) {
       const loadMore = container.querySelector<HTMLButtonElement>('.om-sa-load-more-btn')!;
@@ -5839,7 +5843,7 @@ it('auto-enters Game mode when opened from Game Studio, plays games in Artifact 
   expect(container.querySelector('.om-sa-mode-hero')).toBeNull();
   expect(container.querySelector('.om-sa-stream-head')).toBeNull();
   expect(container.querySelector('.om-sa-game-search input')).toBeTruthy();
-  expect(container.querySelector('.om-sa-game-sort [role="combobox"]')).toBeTruthy();
+  expect(container.querySelector('.om-sa-game-sort [role="combobox"]')).toBeNull();
   const landscapeTile = container.querySelector<HTMLElement>('article.om-sa-game-tile[data-orientation="landscape"] .om-sa-game-tile-cover');
   const portraitTile = container.querySelector<HTMLElement>('article.om-sa-game-tile[data-orientation="portrait"] .om-sa-game-tile-cover');
   expect(landscapeTile?.style.aspectRatio).toBe(`${16 / 10} / 1`);
@@ -6059,33 +6063,7 @@ it('auto-enters Game mode when opened from Game Studio, plays games in Artifact 
   expect(container.querySelector('.om-sa-mode-showcase[data-game-layout="tabs"]')).toBeTruthy();
   expect(container.querySelector('.om-sa-game-deck')).toBeTruthy();
   expect(container.querySelector('.om-sa-mode-hero-copy h2')?.textContent).toBe('Create and ship playable ads, all in one place');
-
-  // Random play from the primary navigation opens the right-hand viewer directly on a game from the feed pool without creating a chat,
-  // and clicking "Next game" switches in-place cleanly without stacking extra tabs.
-  const randomPlay = container.querySelector<HTMLButtonElement>('.om-sa-game-showcase-nav .om-sa-game-bar-surprise')!;
-  expect(randomPlay.textContent).toBe('Play a random game');
-  await act(async () => randomPlay.click());
-  await flush();
-
-  const feedViewer = container.querySelector('.om-sa-viewer');
-  expect(feedViewer).toBeTruthy();
-  expect(feedViewer?.querySelector('[data-game-feed-stage]')).toBeTruthy();
-  expect(chatCreateCalls).toBe(0);
-  const firstFeedGameId = feedViewer?.querySelector('[data-game-feed-stage]')?.getAttribute('data-game-id');
-  expect(firstFeedGameId).toBeTruthy();
-  expect(feedViewer?.querySelector('.om-sa-game-tab-count')).toBeNull();
-
-  const nextFeedBtn = feedViewer?.querySelector<HTMLButtonElement>('button[aria-label="Next game"]')!;
-  expect(nextFeedBtn).toBeTruthy();
-  await act(async () => nextFeedBtn.click());
-  await flush();
-
-  const secondFeedGameId = feedViewer?.querySelector('[data-game-feed-stage]')?.getAttribute('data-game-id');
-  expect(secondFeedGameId).toBeTruthy();
-  expect(secondFeedGameId).not.toBe(firstFeedGameId);
-  expect(feedViewer?.querySelector('.om-sa-game-tab-count')).toBeNull();
-
-  await closeAllPreviewTabs();
+  expect(container.querySelector('.om-sa-game-showcase-nav .om-sa-game-bar-surprise')).toBeNull();
   expect(container.querySelector('.om-sa-viewer')).toBeNull();
 });
 
@@ -10920,7 +10898,7 @@ it('auto-attaches sample reference images for edit cards, syncs scene/audioType,
   await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
   // Failed turn restores draft text & sample attachment cleanly
   await flush();
-  expect(editor.textContent).toContain('Keep the speaker in place');
+  expect(getComposerEditor(container).textContent).toContain('Keep the speaker in place');
   expect(container.querySelector('.om-sa-composer-chips')?.textContent).toContain('speaker-studio.webp');
 
   // Now submit while /turn fetch stays in-flight: composer must clear immediately before response resolves
@@ -10933,7 +10911,7 @@ it('auto-attaches sample reference images for edit cards, syncs scene/audioType,
   });
   expect(sendClickDone).toBe(true);
   await vi.waitFor(() => {
-    expect(editor.textContent).toBe('');
+    expect(getComposerEditor(container).textContent).toBe('');
     expect(container.querySelector('.om-sa-composer-chips')).toBeNull();
   }, { timeout: 2000 });
   expect(container.querySelector('.om-sa-followup-pill')).toBeNull();

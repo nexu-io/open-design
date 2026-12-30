@@ -55,6 +55,10 @@ export type StudioCreation = {
   openCreate?: (prompt?: string, tab?: SoundLiveTabId, modelId?: string) => void;
   /** Scene switcher rendered directly above the floating dock in Image Studio. */
   dockSceneSwitcher?: ReactNode;
+  homeMediaControls?: {
+    scrollRef: RefObject<HTMLDivElement | null>; mode: ReactNode; feature: ReactNode;
+    onJobs?: (jobs: import('../../../shared/gateway').GenerationJob[], submittedDraft?: AssetDraft) => void;
+  };
   setSceneTabsHost?: (element: HTMLDivElement | null) => void;
 };
 

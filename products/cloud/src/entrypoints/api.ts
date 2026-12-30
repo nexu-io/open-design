@@ -12,7 +12,8 @@ import {
   resumeWorkspaceMediaJob,
   retrySaveWorkspaceMediaJob,
 } from './media-job-lifecycle.ts';
-import { canUseGameMediaSdk, resolveGameMediaWorkbench } from './media-workbench.ts';
+import type { MediaWorkbenchRoute } from '../../shared/media-workbench.ts';
+import { dramaAdSdkProduct, mediaSdkProduct, mediaWorkbenchRoute } from './media-workbench.ts';
 import { mediaGenerationIdentity, splitCloudModelIdentity } from './media-job-request.ts';
 import { serializeJob, serializeListedJob } from './media-job-response.ts';
 import { sanitizeTelemetryIdentifier } from '../services/media-job-telemetry.ts';
@@ -475,6 +476,7 @@ type CloudDesignCreateCall = Parameters<NonNullable<PilotGamesPort['createDesign
 import { createArchivesRouter, emitMotionArchiveExportFinished } from '../routes/archives.ts';
 import { mountCloudBridgeRoutes } from '../routes/cloud-bridge.ts';
 import { mountAssetRoutes } from '../routes/assets.ts';
+import { mountMediaThreadRoutes } from '../routes/media-threads.ts';
 import { injectServerProductLibraryMeta, mountStudioProductRoutes } from '../routes/studio-products.ts';
 import { mountWorkflowAppsApi } from '../services/workflow-app-runtime.ts';
 import { createCatalogRoutes } from '../routes/catalog.ts';
@@ -1157,7 +1159,7 @@ async function readGsapFile(runtimeRoot: string, fileName = 'gsap.min.js'): Prom
 // Media Generation Job Port (PG `jobs` + BullMQ `media-generate` + Cancel Bus)
 // ---------------------------------------------------------------------------
 
-type CloudMediaSubmissionContext = MediaJobSubmissionContext & { readonly mediaWorkbench?: 'game' };
+type CloudMediaSubmissionContext = MediaJobSubmissionContext & { readonly mediaWorkbench?: MediaWorkbenchRoute };
 
 function createCloudMediaJobsPort(deps: {
   unifiedCloud: boolean;
@@ -1323,6 +1325,7 @@ function createCloudMediaJobsPort(deps: {
 
     const rawRefs = Array.isArray(input.references) ? input.references : [];
     const capabilityId = typeof input.capabilityId === 'string' ? input.capabilityId.trim() : '';
+    let capabilityOptions: Record<string, unknown> | undefined;
     if (capabilityId) {
       // Same static rules as the local gateway; model choice stays with the cloud catalog.
       const capability = findCapability(capabilityId);
@@ -1347,6 +1350,9 @@ function createCloudMediaJobsPort(deps: {
           applied: false,
           details: { reason: /^([A-Z_]+):/.exec(message)?.[1] ?? 'CAPABILITY_INPUT_INVALID' },
         });
+      }
+      if (Object.keys(options).length > 0) {
+        capabilityOptions = options;
       }
       if (capability.executor.kind === 'dedicated-model' || capability.executor.kind === 'prompt-preset') {
         parameters = buildCapabilityParameters(capability, options, parameters);
@@ -1469,8 +1475,12 @@ function createCloudMediaJobsPort(deps: {
     // Only projectless requests from older standalone Game clients lack an explicit workbench.
     const workbench = context?.mediaWorkbench ??
       (!deps.unifiedCloud && deps.gameProduct && !rawProjectId ? 'game' : undefined);
-    const mediaSdkEnabled = canUseGameMediaSdk(resolvedProjectAttribution, workbench)
-      && await deps.gateway.resolveMediaSdk?.(gatewayCallContextFromAuth(auth)) === true;
+    // A workflow is not a standalone Game composer, even when it has no project.
+    const product = context?.workflowApp === 'drama-ad'
+      ? dramaAdSdkProduct(deps.unifiedCloud, rawProjectId, modality)
+      : mediaSdkProduct(deps.unifiedCloud, resolvedProjectAttribution, workbench);
+    const mediaSdkEnabled = product !== undefined
+      && await deps.gateway.resolveMediaSdk?.(gatewayCallContextFromAuth(auth), product) === true;
     parameters = runMediaGenerationPreflight({
       sdkMode: mediaSdkEnabled ? (quoting ? 'quote' : 'submit') : undefined,
       modelForValidation, matchedCatalogModel, catalogModels, parameters, prompt, resolvedRefs,
@@ -1514,6 +1524,7 @@ function createCloudMediaJobsPort(deps: {
       modelId,
       modelProvider: modelProvider || 'opendesign_gateway',
       ...(capabilityId ? { capabilityId } : {}),
+      ...(capabilityOptions ? { capabilityOptions } : {}),
       billingRoute: 'platform',
       attemptNo: 1,
       caller,
@@ -2884,7 +2895,7 @@ export function createPhase1CallHandler(deps: Phase1CallHandlerDeps) {
       }
     }
 
-    const mediaWorkbench = resolveGameMediaWorkbench(auth, body);
+    const mediaWorkbench = mediaWorkbenchRoute(auth, body);
     const result = await deps.dispatch(toolName, body.arguments ?? {}, {
       ...(mediaWorkbench ? { mediaWorkbench } : {}),
       auth,
@@ -4912,6 +4923,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       headers: geoHeaders,
       traceId: c.req.header(V2_HEADER_NAMES.traceId) ?? c.req.header('x-request-id') ?? null,
       surface: 'cloud_web',
+      isSynthetic: c.get('isSynthetic'),
       doNotTrack: c.req.header('dnt') === '1' || c.req.header('sec-gpc') === '1',
     });
     return c.json({ ok: true, accepted: acceptedCount > 0, acceptedCount }, 202);
@@ -4942,7 +4954,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
         !cloudTracking.isEnabled() ||
         c.req.header('dnt') === '1' ||
         c.req.header('sec-gpc') === '1' ||
-        !cloudTracking.allowsBrowserOrigin(origin ?? c.req.header('host') ?? requestOrigin)
+        !cloudTracking.allowsBrowserOrigin(origin ?? c.req.header('host') ?? requestOrigin, { recordMetric: false })
       ) {
         return c.body(null, 204);
       }
@@ -5528,6 +5540,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   app.route('/', createArchivesRouter({ archives, cloudTracking, workUsableMilestones, logger, lens }));
   if (imageUpload) app.put(imageUploadPath, c => imageUpload.put(c.req.raw));
   mountAssetRoutes(app, { auth: authWithWelcome, assetService: assets });
+  mountMediaThreadRoutes(app, { auth: authWithWelcome, db });
   mountStudioProductRoutes(app, { config, authenticate: authWithWelcome, db });
   const workflowAppsRuntime = mountWorkflowAppsApi(app, { config, authenticate: authWithWelcome, db, assets, mediaJobs, listModels: (auth) => gateway.listMediaModels(gatewayCallContextFromAuth(auth)), storage, logger, startBackgroundLoop: Boolean(deps.startWorkflowAppRunner) });
   app.route('/', createLibraryUsageRoutes({ db, guard: assets.libraryQuota, auth: authWithWelcome }));

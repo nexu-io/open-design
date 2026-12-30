@@ -490,7 +490,7 @@ export function HtmlCommunityUploadDialog({
       let message: string;
       if (err instanceof HtmlCommunityApiError && (err.status === 401 || err.code === 'AUTH_REQUIRED' || err.code === 'UNAUTHORIZED')) {
         setNeedsSignInPrompt(true);
-        message = err.message || t('Sign in to deploy to Cloud.');
+        message = t('Sign in to deploy to Cloud.');
       } else if (err instanceof HtmlCommunityApiError && err.code === 'SAFETY_CHECK_FAILED' && err.message) {
         message = err.message;
       } else {

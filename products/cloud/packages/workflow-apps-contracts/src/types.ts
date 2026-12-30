@@ -7,6 +7,9 @@
  * - `studio/` (thin iframe host shell + legacy fallback during cutover)
  */
 
+import type { DramaReviewReference, WorkflowAppTurnaroundState } from './drama-image-review.ts';
+export type * from './drama-image-review.ts';
+
 export const WORKFLOW_APPS_API_PREFIX = '/api/workflow-apps';
 export const WORKFLOW_APPS_UI_PREFIX = '/workflow-apps-ui';
 
@@ -143,10 +146,9 @@ export interface DramaAdCostEstimate {
   readonly totalUsd: number;
 }
 
-export function estimateDramaAdCost(
-  input:
-    | { readonly mode: WorkflowAppRunMode; readonly modelPresetId?: string; readonly count: number }
-    | { readonly mode: WorkflowAppRunMode; readonly preset: DramaAdModelPreset; readonly shotCounts: readonly number[] },
+export function estimateDramaAdCost(input: { readonly sceneCount?: number } & (
+  | { readonly mode: WorkflowAppRunMode; readonly modelPresetId?: string; readonly count: number }
+  | { readonly mode: WorkflowAppRunMode; readonly preset: DramaAdModelPreset; readonly shotCounts: readonly number[] }),
 ): DramaAdCostEstimate {
   const preset = 'preset' in input ? input.preset : findDramaAdModelPreset(input.modelPresetId);
   const count = 'shotCounts' in input ? input.shotCounts.length : Math.max(0, Math.min(MAX_BATCH_ITEMS, Math.floor(input.count)));
@@ -154,7 +156,8 @@ export function estimateDramaAdCost(
   const video = 'shotCounts' in input
     ? input.shotCounts.reduce((sum, shots) => sum + estimateDramaVideoUsd(preset, shots), 0)
     : count * preset.videoUsd;
-  const cast = count * preset.castUsd;
+  const scenes = Math.min(count, Math.max(0, Math.floor(input.sceneCount || 0)));
+  const cast = (count + scenes) * preset.castUsd;
   const totalUsd = Number((cast + video).toFixed(2));
   const review = input.mode === 'confirm_turnaround';
   const stageNowUsd = review ? Number(cast.toFixed(2)) : totalUsd;
@@ -274,10 +277,14 @@ export interface WorkflowAppDramaPlan {
   readonly voiceReadings?: readonly (readonly DramaVoiceReading[] | null)[];
   /** Server-side snapshot for replaying an approved smart timeline after catalog changes. */
   readonly durationChoicesSec?: readonly number[];
-  readonly templateId?: 'commerce-dialogue/yam-v1' | 'commerce-dialogue' | 'commerce-dialogue/locked';
+  readonly templateId?: 'commerce-dialogue/yam-v1' | 'commerce-dialogue' | 'commerce-dialogue/locked' | 'commerce-dialogue/feed';
   readonly title: string;
   readonly visualStyle: string;
   readonly continuityNote?: string;
+  /** Standalone empty set description. Keep cast and video continuity out of this image. */
+  readonly scenePrompt?: string;
+  /** One-based indices of explicitly designated environment-only visual references. */
+  readonly sceneReferenceIndices?: readonly number[];
   readonly productProp?: string;
   readonly turnaroundPrompt?: string;
   readonly sourceTimeline?: boolean;
@@ -304,33 +311,6 @@ export interface WorkflowAppRunStepRecord {
   readonly mediaJobIds?: readonly string[];
   readonly summary?: string;
   readonly error?: string;
-}
-
-export interface WorkflowAppTurnaroundVersion {
-  readonly version: number;
-  readonly prompt: string;
-  readonly note?: string;
-  readonly mediaJobId?: string;
-  readonly assetId?: string;
-  readonly versionId?: string;
-  readonly url?: string;
-  readonly createdAt: string;
-}
-
-export interface WorkflowAppTurnaroundState {
-  readonly version: number;
-  readonly prompt: string;
-  readonly mediaJobId?: string;
-  readonly assetId?: string;
-  readonly versionId?: string;
-  readonly url?: string;
-  readonly status: WorkflowAppStepStatus;
-  readonly progress?: number;
-  readonly stage?: string;
-  readonly confirmedAt?: string;
-  readonly feedback?: string;
-  readonly error?: string;
-  readonly versions?: readonly WorkflowAppTurnaroundVersion[];
 }
 
 export interface WorkflowAppShotVersion {
@@ -394,16 +374,29 @@ export interface WorkflowAppAtomicTrace {
   readonly detail?: string;
 }
 
+/** Per-script intake bounds. Live image models can impose tighter limits. */
+export const DRAMA_VISUAL_LIMITS = { maxReferences: 6, maxRequirementChars: 1500 } as const;
+
 export interface WorkflowAppRunInput {
   readonly title: string;
   /** Output canvas for every video in this script. Existing jobs retain portrait delivery. */
   readonly aspectRatio?: '9:16' | '16:9';
   /** Exact clip lengths accepted in the estimate. Never infer permission to add paid shots. */
   readonly adaptedDurationsSec?: readonly number[];
+  /** Explicit user-selected runtime. Omit to keep script timing and automatic planning. */
+  readonly targetDurationSec?: number;
   /** Pin the user's product photo across approval, rerolls and variant cloning. */
   readonly productReference?: { readonly assetId: string; readonly versionId: string };
+  /** User art direction. Keep it separate from the source and its spoken lines. */
+  readonly visualRequirements?: string;
+  /** Pinned, one-based in prompt order. The dedicated product photo is separate. */
+  readonly visualReferences?: readonly DramaReviewReference[];
+  /** Same order and length as visualReferences. Older clients supplied only a written direction. */
+  readonly visualReferenceTargets?: readonly ('turnaround' | 'scene')[];
   /** Immutable image version used for the environment across this script's clips and retries. */
   readonly sceneReference?: { readonly assetId: string; readonly versionId: string };
+  /** Explicit opt-in. Older runs never acquire a second billable image on resume. */
+  readonly generateScene?: boolean;
   readonly timingMode?: 'smart' | 'original';
   readonly script?: string;
   readonly adaptationNote?: string;
@@ -423,6 +416,7 @@ export interface WorkflowAppRunState {
   readonly steps: readonly WorkflowAppRunStepRecord[];
   readonly plan?: WorkflowAppDramaPlan;
   readonly turnaround?: WorkflowAppTurnaroundState;
+  readonly scene?: WorkflowAppTurnaroundState;
   readonly shots?: readonly WorkflowAppShotState[];
   readonly outputs: Readonly<Record<string, WorkflowAppArtifactRecord>>;
   readonly traces: readonly WorkflowAppAtomicTrace[];
@@ -463,6 +457,10 @@ export interface WorkflowAppModelOption {
 }
 
 export interface WorkflowAppBootstrapInfo {
+  /** New clients must never send a paid multi-image job to a legacy runner. */
+  readonly dramaImageReview?: boolean;
+  /** Older APIs ignore the assignment and would charge for a different set of inputs. */
+  readonly dramaReferenceTargets?: boolean;
   readonly workspaceId: string;
   readonly userId: string;
   readonly role: string;

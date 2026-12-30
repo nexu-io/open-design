@@ -728,7 +728,7 @@ export function ScenarioHub({
             className="om-fr-section om-sume-templates-section"
             aria-labelledby="om-ads-templates-heading"
           >
-            <div className="om-sume-templates-head">
+            <div className="om-sume-templates-head sr-only">
               <div className="om-sume-templates-head-copy">
                 <h2 id="om-ads-templates-heading" className="om-sume-templates-title">
                   {t('Marketing templates')}
