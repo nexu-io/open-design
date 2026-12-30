@@ -1027,9 +1027,13 @@ export function SuperAgentWorkspace({
     (targetChatId: string) => viewerChoiceKey(superAgentCacheOwner(), targetChatId),
     [],
   );
+  // Async presentations and catalog downloads may finish after the user
+  // returned to a live film. Only explicit, save-guarded actions may leave it.
+  const filmEditorOpenRef = useRef(false);
   const handleOpenReadyVisualArtifact = useCallback((artifactId: string) => {
     setAutomaticallyOpenedMotionId(null);
     setOpenTabIds(current => (current.includes(artifactId) ? current : [...current, artifactId]));
+    if (filmEditorOpenRef.current) return;
     setActiveTabId(artifactId);
     setViewerOpen(true);
   }, []);
@@ -1218,6 +1222,7 @@ export function SuperAgentWorkspace({
     if (viewerOpenRef.current && isTvStudioArtifact(currentActiveTab) && !isTvStudioArtifact(latest)) {
       return;
     }
+    if (filmEditorOpenRef.current) return;
     setActiveTabId(latest.id);
     setViewerOpen(true);
   }, [active, activeChat, chatId, editorProjectId, cloud, chatArtifacts.artifacts]);
@@ -1226,6 +1231,7 @@ export function SuperAgentWorkspace({
     () => (activeTabId !== NEW_VIEWER_TAB_ID ? viewerArtifacts.find(item => item.id === activeTabId) ?? null : null),
     [activeTabId, viewerArtifacts],
   );
+  filmEditorOpenRef.current = cloud && viewerOpen && currentViewerArtifact?.kind === 'motion-project';
   // Until the explicit link opens, the previous route's active tab may still be mounted.
   // After that, closing tabs and quick-open change the same selection used for drafts and turns.
   const openedEntry = useRef<typeof motionEntry>(undefined);
@@ -1831,7 +1837,7 @@ export function SuperAgentWorkspace({
         && presentTargetArtifact.kind !== 'design-project'
         && presentTargetArtifact.kind !== 'motion-project',
       );
-      if (shouldPresent && presentTargetId && presentTargetArtifact && !keepTvCanvasForeground) {
+      if (shouldPresent && presentTargetId && presentTargetArtifact && !keepTvCanvasForeground && !filmEditorOpenRef.current) {
         if (shouldVerifyVisualAutoOpen && isVisualMediaArtifact(presentTargetArtifact)) {
           if (replaced.size) {
             setActiveTabId(current => replaced.get(current) ?? current);
@@ -2838,8 +2844,10 @@ export function SuperAgentWorkspace({
       artifacts: [...current.artifacts.filter(item => item.id !== artifact.id), artifact],
     } : current);
     setOpenTabIds(ids => ids.includes(artifact.id) ? ids : [...ids, artifact.id]);
-    setActiveTabId(artifact.id);
-    setViewerOpen(true);
+    if (!filmEditorOpenRef.current) {
+      setActiveTabId(artifact.id);
+      setViewerOpen(true);
+    }
     return artifact;
   };
 

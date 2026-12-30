@@ -4954,7 +4954,8 @@ it.each(['motion:film', 'model-catalog', 'motion:archived'])('restores a direct 
   expect(localStorage.getItem('motion.super-agent.viewer-ratio.v1')).toBe(preference);
 });
 
-it.each([false, true])('keeps the film tab when acquiring a catalog asset (reuse chat: %s)', async reuse => {
+it.each([[false, false], [true, false], [true, true]])('keeps the film tab when acquiring a catalog asset (reuse chat: %s, return: %s)', async (reuse, returnToFilm) => {
+  let complete!: () => void;
   setCachedCloudDisklessMode(true);
   setCloudAuthHint('authenticated');
   onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
@@ -4989,6 +4990,7 @@ it.each([false, true])('keeps the film tab when acquiring a catalog asset (reuse
     }
     if (path === apiUrl('model-catalog/acquire')) {
       acquisitions.push(JSON.parse(String(init?.body)));
+      if (returnToFilm) await new Promise<void>(resolve => { complete = resolve; });
       return Response.json({ artifact: { id: 'file', kind: 'workspace-file', title: 'fern.glb', filePath: 'fern.glb', createdAt: 3, updatedAt: 3 } });
     }
     return original(input, init);
@@ -5017,6 +5019,16 @@ it.each([false, true])('keeps the film tab when acquiring a catalog asset (reuse
   expect(additions).toMatchObject(reuse ? [film] : []);
   expect(acquisitions).toEqual([{ conversationId: chatId, id: 'fern' }]);
   expect(container.querySelector('.om-sa-viewer-tabs')?.textContent).toContain(entry.title);
+  if (returnToFilm) {
+    const tab = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-viewer-tab-btn')].find(t => t.textContent?.includes(entry.title))!;
+    await act(async () => tab.click());
+    await flush();
+    const pending = editFilmFrame();
+    await act(async () => complete());
+    await flush();
+    expect(container.querySelector('.om-sa-viewer-tabs')?.textContent).toContain('fern.glb');
+    pending.verify('pending');
+  }
 });
 
 it('restores the Motion project prompt when a saved catalog link was the only message', async () => {
@@ -11271,7 +11283,7 @@ function editFilmFrame() {
   };
 }
 
-it('keeps a mount-only film editor through file revisions and additions', async () => {
+it.each(['files', 'motion-project', 'motion-export', 'asset-video'])('keeps a mount-only editor through background updates (%s)', async kind => {
   setCachedCloudDisklessMode(true);
   setCloudAuthHint('authenticated');
   onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
@@ -11291,8 +11303,12 @@ it('keeps a mount-only film editor through file revisions and additions', async 
   const pending = editFilmFrame();
   const revised = { ...file, updatedAt: 2 };
   const added = { ...file, id: 'file:other', title: 'Other', filePath: 'other.md' };
-  for (const artifacts of [[revised], [revised, added]]) {
-    const next = { ...chat, updatedAt: chat.updatedAt + artifacts.length, artifacts, activeArtifactId: artifacts.at(-1)!.id };
+  const presented = { ...(kind === 'asset-video' ? { ...sampleChat.artifacts[1], kind, id: 'new-video' } : { id: 'motion:B', projectId: 'B', title: 'Other film', kind, createdAt: 3 }),
+    updatedAt: 4000, presentedAt: 4000, assetPresentationAt: kind === 'asset-video' ? 4000 : undefined };
+  for (const artifacts of kind === 'files' ? [[revised], [revised, added]] : [[file, presented]]) {
+    const id = artifacts.at(-1)!.id;
+    const messages = kind === 'files' ? [] : [{ id: 'presentation:' + id, role: 'assistant', text: '', artifactIds: [id], createdAt: 4000 }];
+    const next = { ...chat, messages, updatedAt: chat.updatedAt + artifacts.length, artifacts, activeArtifactId: id };
     await act(async () => {
       for (const listener of MockEventSource.instances.at(-1)!.listeners.get('chat') ?? []) {
         listener({ data: JSON.stringify(next) } as MessageEvent);
