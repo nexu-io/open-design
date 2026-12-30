@@ -610,6 +610,10 @@ test('legacy AMR billing preflight blocks 2xx responses that do not explicitly a
     '<html>Bad gateway</html>',
     '{}',
     '[]',
+    'null',
+    '"available"',
+    '1',
+    'true',
     JSON.stringify({ allowed: 'true' }),
     JSON.stringify({ allowed: null }),
     JSON.stringify({ balanceUsd: '5.00', funding: 'wallet' }),
@@ -624,6 +628,40 @@ test('legacy AMR billing preflight blocks 2xx responses that do not explicitly a
     assert.equal(result.status, 502, body);
     assert.equal(result.code, 'billing_upstream_error', body);
     assert.equal(result.errorCode, 'BILLING_SERVICE_UNAVAILABLE', body);
+
+    // The gate never reaches the paid model and reports a non-retryable service error.
+    let innerCalls = 0;
+    const blocked: BillingPreflightBlockedEvent[] = [];
+    const brain = createAmrGatedBrainPort({
+      inner: { async runTurn() { innerCalls += 1; return { text: 'must not run' }; } },
+      amrBaseUrl: 'http://amr.internal:8080',
+      internalToken: 'internal-tok',
+      fetchImpl: (async () => new Response(body, { status: 200 })) as typeof fetch,
+      onPreflightBlocked: (ev) => blocked.push(ev),
+    });
+    await assert.rejects(
+      () => brain.runTurn({
+        owner: OWNER_A,
+        instructions: 'Odi',
+        contextBlock: '',
+        history: [],
+        userText: 'hi',
+        requestId: 'req-unrecognized-200',
+        tools: [],
+        async executeTool() { return { ok: true, output: {} }; },
+      }),
+      (err: unknown) => isCloudError(err)
+        && err.code === 'SERVICE_UNAVAILABLE'
+        && err.status === 502
+        && err.retryable === false
+        && err.details?.errorCode === 'BILLING_SERVICE_UNAVAILABLE',
+      body,
+    );
+    assert.equal(innerCalls, 0, body);
+    assert.equal(blocked.length, 1, body);
+    assert.equal(blocked[0]?.status, 502, body);
+    assert.equal(blocked[0]?.code, 'billing_upstream_error', body);
+    assert.equal(blocked[0]?.reason, 'upstream_error', body);
   }
 
   assert.equal((await check(JSON.stringify({ allowed: true }))).allowed, true);
@@ -638,36 +676,6 @@ test('legacy AMR billing preflight blocks 2xx responses that do not explicitly a
   const broke = await check(JSON.stringify({ code: 'insufficient_balance' }));
   assert.equal(broke.allowed, false);
   assert.equal(broke.status, 402);
-
-  // The gate never reaches the paid model and reports a non-retryable service error.
-  let innerCalls = 0;
-  const blocked: BillingPreflightBlockedEvent[] = [];
-  const brain = createAmrGatedBrainPort({
-    inner: { async runTurn() { innerCalls += 1; return { text: 'must not run' }; } },
-    amrBaseUrl: 'http://amr.internal:8080',
-    internalToken: 'internal-tok',
-    fetchImpl: (async () => new Response('', { status: 200 })) as typeof fetch,
-    onPreflightBlocked: (ev) => blocked.push(ev),
-  });
-  await assert.rejects(
-    () => brain.runTurn({
-      owner: OWNER_A,
-      instructions: 'Odi',
-      contextBlock: '',
-      history: [],
-      userText: 'hi',
-      requestId: 'req-empty-200',
-      tools: [],
-      async executeTool() { return { ok: true, output: {} }; },
-    }),
-    (err: unknown) => isCloudError(err)
-      && err.code === 'SERVICE_UNAVAILABLE'
-      && err.status === 502
-      && err.retryable === false
-      && err.details?.errorCode === 'BILLING_SERVICE_UNAVAILABLE',
-  );
-  assert.equal(innerCalls, 0);
-  assert.equal(blocked.at(-1)?.reason, 'upstream_error');
 });
 
 test('AMR internal billing summary preflight and 401 never produce QUOTA_EXCEEDED or BILLING_DAILY_LIMIT_EXCEEDED', async () => {

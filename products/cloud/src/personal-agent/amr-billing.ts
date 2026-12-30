@@ -188,7 +188,9 @@ export async function preflightWorkspaceBilling(
     const rawText = await response.text();
     let payload: Record<string, unknown> = {};
     try {
-      payload = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {};
+      const parsed: unknown = rawText ? JSON.parse(rawText) : {};
+      const isObject = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed);
+      payload = response.ok && !useInternalSummary && !isObject ? {} : (parsed as Record<string, unknown>);
     } catch (parseErr) {
       // Non-JSON error body is handled using HTTP status semantics below.
       void parseErr;
