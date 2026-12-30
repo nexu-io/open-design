@@ -1182,18 +1182,97 @@ it('isolates the fixed skill draft and sends it through the home agent exactly o
   expect(document.body.querySelector('.om-creation-skill-dialog')).toBeNull();
 });
 
+async function uploadComposerFile(root: HTMLElement, name: string) {
+  const input = root.querySelector<HTMLInputElement>('input[type="file"]:not([webkitdirectory])')!;
+  await act(async () => {
+    const type = name.endsWith('.png') ? 'image/png' : 'text/plain';
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File(['test'], name, { type })] });
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await flush();
+}
+
+it.each(['close', 'file only', 'image', 'navigation', 'workspace switch', 'failed send', 'failed upload', 'account change'])(
+  'keeps the original skill preview attachment scoped to its editor after %s', async action => {
+    const openLibrary = vi.fn<(library: CreationLibrary) => void>();
+    const original = action === 'workspace switch' ? [] : [USER_PHOTO];
+    const harness = createHarness(original, openLibrary, 'create', action === 'failed send');
+    const skill = { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' } as const;
+    const file = action === 'image' ? 'cover.png' : 'brief.txt';
+    const dialog = () => document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+    const input = () => dialog().querySelector<HTMLElement>('.om-sa-composer-editor')!;
+    const close = async () => {
+      await act(async () => dialog().querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+      await flush();
+    };
+    const send = async () => {
+      await act(async () => dialog().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+      await flush();
+      const meta = harness.sends.at(-1)?.meta;
+      expect(meta?.overrideAttachments).toEqual([skill, expect.objectContaining({ id: 'uploaded:' + file })]);
+      expect(meta?.segments).toEqual(expect.any(Array));
+      if (Array.isArray(meta?.segments)) {
+        expect(meta.segments.filter(segment => segment.type === 'mention').map(segment => segment.label)).toEqual([skill.title, file]);
+      }
+    };
+    if (action === 'workspace switch') harness.switchAccount('cloud:alice|team');
+    await flush();
+    await typeInComposer(editor(), 'Create draft');
+    await openSkillPreview(openLibrary, skill);
+    if (action !== 'file only') await typeInComposer(input(), 'Preview brief');
+    if (action === 'failed upload') uploadSuperAgentFile.mockRejectedValueOnce(new Error('Upload failed'));
+    await uploadComposerFile(dialog(), file);
+    if (action === 'failed send') await send();
+    if (action === 'navigation') {
+      harness.visit('design');
+      await flush();
+      harness.visit('create');
+      await flush();
+    } else {
+      await close();
+    }
+    expect(editor().textContent).toBe('Create draft');
+    expect(harness.getAttachments()).toEqual(original);
+    await openSkillPreview(openLibrary, { kind: 'workflow', id: 'campaign', title: 'Campaign' });
+    expect(input().textContent).toBe('');
+    expect(dialog().querySelector('.om-sa-upload-status-retry')).toBeNull();
+    await close();
+    if (action === 'account change') {
+      harness.switchAccount();
+      await flush();
+    } else if (action === 'workspace switch') {
+      harness.switchAccount('cloud:alice|personal');
+      await flush();
+      await openSkillPreview(openLibrary, skill);
+      expect(input().textContent).toBe('');
+      await close();
+      harness.switchAccount('cloud:alice|team');
+      await flush();
+    }
+    await openSkillPreview(openLibrary, skill);
+    if (action === 'account change') {
+      expect(input().textContent).toBe('');
+      expect(dialog().textContent).not.toContain(file);
+      return;
+    }
+    if (action === 'failed upload') {
+      await act(async () => dialog().querySelector<HTMLButtonElement>('.om-sa-upload-status-retry')!.click());
+      await flush();
+    }
+    expect(input().querySelector('.om-sa-inline-mention')?.textContent).toContain(file);
+    expect(uploadSuperAgentFile).toHaveBeenCalledTimes(action === 'failed upload' ? 2 : 1);
+    await send();
+    expect(harness.sends).toHaveLength(action === 'failed send' ? 2 : 1);
+  },
+);
+
 it.each(['Close', 'Escape', 'Back and Forward', 'full tray'])('submits only the original Create draft after dismissing a skill via %s', async action => {
   const openLibrary = vi.fn<(library: CreationLibrary) => void>();
   const full = action === 'full tray';
   const initial = full ? Array.from({ length: 30 }, (_, i) => ({ ...USER_PHOTO, id: 'image-' + i })) : [];
   const harness = createHarness(initial, openLibrary);
   const upload = async (root: HTMLElement, name: string) => {
-    const input = root.querySelector<HTMLInputElement>('input[type="file"]:not([webkitdirectory])')!;
-    await act(async () => {
-      Object.defineProperty(input, 'files', { configurable: true, value: [new File(['test'], name, { type: 'text/plain' })] });
-      input.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-    await flush();
+    await uploadComposerFile(root, name);
     expect(root.querySelector('.om-sa-composer-editor')?.textContent).toContain(name);
   };
   await flush();
