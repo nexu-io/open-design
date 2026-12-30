@@ -287,17 +287,24 @@ async function handoffRedirects(): Promise<boolean> {
   }
 }
 
-async function startSilentSignInPageFallback(): Promise<void> {
+/** True while another tab runs the hand-off; this tab then refreshes its account when that one returns. */
+function watchActiveHandoff(): boolean {
+  const lease = readStorage(handoffLeaseKey);
+  const remaining = Number(lease?.split(':')[0]) - Date.now();
+  if (!lease || !(remaining > 0 && remaining <= handoffLeaseMs)) return false;
+  watchHandoff(lease, remaining);
+  return true;
+}
+
+async function startSilentSignInPageFallback(signal?: AbortSignal): Promise<void> {
   if (!isPassthrough()) {
     navigateToHandoff(false);
     return;
   }
-  if (navigator.onLine === false || !(await handoffRedirects())) return;
+  if (navigator.onLine === false || watchActiveHandoff() || !(await handoffRedirects())) return;
   const start = () => {
-    if (isOdSilentSignInOptedOut()) return;
-    const lease = readStorage(handoffLeaseKey);
-    const remaining = Number(lease?.split(':')[0]) - Date.now();
-    if (lease && remaining > 0 && remaining <= handoffLeaseMs) return watchHandoff(lease, remaining);
+    // An explicit sign-in may have started, or even finished, during the check.
+    if (signal?.aborted || (hostedPopupApi && isEntitlementModalOpen()) || isOdSilentSignInOptedOut() || watchActiveHandoff()) return;
     navigateToHandoff(true);
   };
   if (!navigator.locks) return start();
@@ -369,7 +376,7 @@ export function startOdSilentSignInIfEligible(): Promise<boolean> | null {
   inflight = frame.then(async authenticated => {
     if (controller?.signal.aborted || hostedPopupPending()) return false;
     // Recheck: another tab may have signed out while the frame ran.
-    if (!authenticated && !returning && !isOdSilentSignInOptedOut()) await startSilentSignInPageFallback();
+    if (!authenticated && !returning && !isOdSilentSignInOptedOut()) await startSilentSignInPageFallback(controller?.signal);
     return authenticated;
   }).finally(() => {
     unsubscribe();

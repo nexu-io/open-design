@@ -4,8 +4,8 @@ import { installMotionLane } from '../utils/motionLaneTestUtils';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const env = vi.hoisted(() => ({ cloud: true, desktop: false }));
-vi.mock('./entitlementModalBus', () => ({ isCloudWebMode: () => env.cloud }));
+const env = vi.hoisted(() => ({ cloud: true, desktop: false, dialog: false }));
+vi.mock('./entitlementModalBus', () => ({ isCloudWebMode: () => env.cloud, isEntitlementModalOpen: () => env.dialog }));
 vi.mock('../utils/platformHost', () => ({ isDesktopApp: () => env.desktop }));
 
 import {
@@ -37,6 +37,7 @@ const originalRun = odSilentSignInFrame.run;
 beforeEach(() => {
   env.cloud = true;
   env.desktop = false;
+  env.dialog = false;
   resetOdSilentSignInForTest();
   window.localStorage.clear();
 });
@@ -335,10 +336,59 @@ describe('merged host page fallback', () => {
       expect(init).toMatchObject({ redirect: 'manual', credentials: 'omit' });
     });
 
+    it.each(['nothing', 'a finished popup sign-in', 'an open sign-in dialog'])('leaves the page after the check only without explicit sign-in (%s)', async during => {
+      const meta = document.createElement('meta');
+      meta.setAttribute('data-hosted-popup-origin', 'https://id.example.test');
+      meta.setAttribute('data-hosted-popup-issuer', 'https://id.example.test');
+      document.head.append(meta);
+      vi.resetModules();
+      try {
+        const fresh = await import('./odSilentSignIn');
+        const { claimHostedPopup } = await import('../utils/hostedPopup');
+        const navigate = vi.fn();
+        fresh.odSilentSignInPage.navigate = navigate;
+        fresh.odSilentSignInFrame.run = vi.fn(async () => false);
+        check.mockImplementation(async () => {
+          if (during === 'an open sign-in dialog') env.dialog = true;
+          if (during === 'a finished popup sign-in') {
+            const attempt = new AbortController();
+            claimHostedPopup(() => attempt.abort(), attempt.signal);
+            attempt.abort();
+          }
+          return { type: 'opaqueredirect' };
+        });
+        await fresh.startOdSilentSignInIfEligible();
+        expect(check).toHaveBeenCalledOnce();
+        expect(navigate).toHaveBeenCalledTimes(during === 'nothing' ? 1 : 0);
+      } finally {
+        meta.remove();
+        vi.resetModules();
+      }
+    });
+
     it('does not navigate if the visitor signs out during the check', async () => {
       check.mockImplementation(async () => { optOutOfOdSilentSignIn(); return { type: 'opaqueredirect' }; });
       await signedOutVisit();
       expect(navigations).toEqual([]);
+    });
+
+    it('refreshes the account if another tab finishes its hand-off during the check', async () => {
+      await signedOutVisit();
+      const key = OD_SILENT_SIGNIN_PAGE_FALLBACK_KEY + '.inFlight';
+      const lease = safeLocalStorage()!.getItem(key);
+      safeSessionStorage()?.clear();
+      check.mockClear();
+      const refresh = vi.fn();
+      const unsubscribe = subscribePrivateAccountChanged(refresh);
+      try {
+        await signedOutVisit();
+        expect(check).not.toHaveBeenCalled();
+        window.dispatchEvent(new StorageEvent('storage', { key, oldValue: lease }));
+        expect(refresh).toHaveBeenCalledOnce();
+        expect(navigations).toHaveLength(1);
+      } finally {
+        unsubscribe();
+      }
     });
 
     it('skips only the landing when another tab abandoned authorization', async () => {
