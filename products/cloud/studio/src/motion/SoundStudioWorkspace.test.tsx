@@ -1604,6 +1604,148 @@ describe('SoundStudioWorkspace', () => {
     }
   });
 
+  it.each([true, false])('preserves the selected speech voice through guest sign-in when switching models (%s)', async (switchModels) => {
+    const sarahVoice = elevenSpeech.generationOptions?.fields
+      .find(field => field.key === 'voice')?.choices
+      ?.find(choice => choice.label === 'Sarah') ?? { value: 'EXAVITQu4vr4xnSDxMaL', label: 'Sarah' };
+    const secondSpeech: Model = {
+      ...kokoroSpeech,
+      id: 'account:byteplus-tts',
+      provider: 'account',
+      modelId: 'byteplus-tts',
+      label: 'BytePlus Speech',
+      generationOptions: {
+        delivery: 'provider',
+        fields: [{
+          key: 'voice',
+          label: 'Voice',
+          kind: 'choice',
+          default: 'byteplus_default',
+          choices: [
+            { value: 'byteplus_default', label: 'Default' },
+            { value: 'byteplus_mindy', label: 'Mindy' },
+          ],
+        }],
+      },
+    };
+    const draftKey = 'home-music/speech';
+    const prompt = 'Welcome back to OpenDesign studio.';
+    const makeHomeSpeechStudio = (selectedId: string, onChoose: (id: string | null) => void, guestPreview: boolean): StudioCreation => {
+      const base = makeStudio('speech', selectedId);
+      return {
+        ...base,
+        draftKey,
+        guestPreview,
+        chooseModel: onChoose,
+        catalog: {
+          ...base.catalog,
+          catalog: {
+            ...base.catalog.catalog!,
+            models: [elevenSpeech, secondSpeech],
+          },
+        },
+        homeMediaControls: { mode: 'Audio generation', feature: 'speech', scrollRef: { current: null } },
+      };
+    };
+
+    setCachedCloudDisklessMode(true);
+    resetAccountSummaryCacheForTest();
+    setCloudAuthHint('guest');
+    let fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ state: 'signed-out', authenticated: false }));
+    try {
+      function GuestHarness() {
+        const [selectedModel, setSelectedModel] = useState<string>(elevenSpeech.id);
+        const [draft, setDraft] = useState<AssetDraft>({
+          prompt,
+          modality: 'audio',
+          model: elevenSpeech.id,
+          references: [],
+        });
+        const studio = makeHomeSpeechStudio(selectedModel, next => { if (next) setSelectedModel(next); }, true);
+        return <>
+          <button type="button" data-select-eleven onClick={() => setSelectedModel(elevenSpeech.id)}>Eleven</button>
+          <HomeSoundComposer studio={studio} active draft={draft} setDraft={setDraft}
+            onCreated={vi.fn()} onError={vi.fn()} />
+        </>;
+      }
+      await act(async () => root.render(<I18nProvider initialLocale="en"><GuestHarness /></I18nProvider>));
+
+      // 1. Open settings on ElevenLabs and pick Sarah.
+      const trigger = () => host.querySelector<HTMLButtonElement>('.om-image-settings-trigger')!;
+      const selectVoice = async (label: string) => {
+        if (!document.querySelector('[data-home-sound-settings]')) {
+          await act(async () => trigger().click());
+        }
+        const panel = document.querySelector('[data-home-sound-settings]')!;
+        const choice = [...panel.querySelectorAll<HTMLButtonElement>('.om-sound-pill, .om-sound-voice-select')]
+          .find(button => button.textContent?.includes(label));
+        expect(choice, `voice option ${label}`).toBeTruthy();
+        await act(async () => choice!.click());
+      };
+      await selectVoice(sarahVoice.label);
+      if (document.querySelector('[data-home-sound-settings]')) {
+        await act(async () => trigger().click());
+      }
+
+      if (switchModels) {
+        // 2. Switch to BytePlus, pick Mindy, then switch back to ElevenLabs.
+        const pickModel = async (label: string) => {
+          if (!document.querySelector('[data-home-sound-settings]')) {
+            await act(async () => trigger().click());
+          }
+          const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="option"], button')]
+            .find(el => el.textContent?.includes(label) && !el.closest('.om-dock-model-slot'));
+          expect(item, `model option ${label}`).toBeTruthy();
+          await act(async () => item!.click());
+        };
+        await pickModel('BytePlus Speech');
+        await selectVoice('Mindy');
+        await pickModel(elevenSpeech.label);
+        if (document.querySelector('[data-home-sound-settings]')) {
+          await act(async () => trigger().click());
+        }
+      }
+
+      // 3. Submit as guest (persists draft and arms guest auto-submit).
+      await act(async () => host.querySelector<HTMLButtonElement>('.om-dock-actions button')!.click());
+      expect(assetRequestMock).not.toHaveBeenCalled();
+      const persisted = readPersistedStudioDrafts<AssetDraft>()[draftKey];
+      expect(persisted?.model).toBe(elevenSpeech.id);
+      expect(persisted?.parameters?.voice).toBe(sarahVoice.value);
+
+      // 4. Complete sign-in and remount hydrated HomeSoundComposer from persisted draft.
+      await act(async () => root.unmount());
+      root = createRoot(host);
+      fetchSpy.mockRestore();
+      fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ ...account, authenticated: true, state: 'signed-in', plan: 'plus' }));
+      resetAccountSummaryCacheForTest();
+      setCloudAuthHint('authenticated');
+      await loginRedirect(draftKey);
+      function SignedInHarness() {
+        const [selectedModel, setSelectedModel] = useState<string>(persisted.model ?? elevenSpeech.id);
+        const [draft, setDraft] = useState<AssetDraft>(persisted);
+        const studio = makeHomeSpeechStudio(selectedModel, next => { if (next) setSelectedModel(next); }, false);
+        return <HomeSoundComposer studio={studio} active draft={draft} setDraft={setDraft}
+          onCreated={vi.fn()} onError={vi.fn()} />;
+      }
+      await act(async () => root.render(<I18nProvider initialLocale="en"><SignedInHarness /></I18nProvider>));
+      expect(assetRequestMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        action: 'generate',
+        modality: 'audio',
+        prompt,
+        model: elevenSpeech.id,
+        parameters: expect.objectContaining({ voice: sarahVoice.value }),
+      }));
+    } finally {
+      fetchSpy.mockRestore();
+      clearGuestStudioAutoSubmit(draftKey);
+      clearPersistedStudioDraft(draftKey);
+      setCloudAuthHint(null);
+      setCachedCloudDisklessMode(null);
+      await act(async () => resetAccountSummaryCacheForTest());
+    }
+  });
+
   it.each(['cloud-entitled', 'account-entitled', 'local-key', 'account-locked'] as const)(
     'honors the runnable model and shows at most one upgrade gate for %s with a Go account',
     async scenario => {

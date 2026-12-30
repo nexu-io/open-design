@@ -315,10 +315,55 @@ export function SoundComposer({
     setBusy, onError, errorMessage: t('Could not update account'),
   });
 
+  const draftParametersForModel = (targetModel: Model | undefined, currentDraft: AssetDraft) => {
+    if (!targetModel) return { parameters: undefined, chosenParameterKeys: [] as string[] };
+    const targetDraft = parameterDrafts[targetModel.id];
+    if (!targetDraft) {
+      if (currentDraft.model === targetModel.id && currentDraft.parameters) {
+        return {
+          parameters: currentDraft.parameters,
+          chosenParameterKeys: currentDraft.chosenParameterKeys ?? [],
+        };
+      }
+      return { parameters: undefined, chosenParameterKeys: [] as string[] };
+    }
+    try {
+      const parsed = requestParameters(targetDraft, targetModel, false);
+      return {
+        parameters: Object.keys(parsed).length ? parsed : undefined,
+        chosenParameterKeys: chosenParameterKeys(requestParameters(targetDraft), targetModel),
+      };
+    } catch {
+      return { parameters: undefined, chosenParameterKeys: [] as string[] };
+    }
+  };
+  const chooseSoundModel = (nextModelId: string | null) => {
+    const nextModel = compatible.find(item => item.id === nextModelId);
+    setDraft(current => {
+      const synced = draftParametersForModel(nextModel, current);
+      return {
+        ...current,
+        model: nextModelId ?? undefined,
+        chosenModel: nextModelId ?? undefined,
+        parameters: synced.parameters,
+        chosenParameterKeys: synced.chosenParameterKeys,
+      };
+    });
+    studio.chooseModel(nextModelId);
+  };
+
   const submitOrSignIn = async () => {
     if (!cloudGuestSubmit) return submit();
     if (signInInFlightRef.current || busy) return;
-    savePersistedStudioDraft(soundDraftKey, home && modelId ? { ...draft, model: modelId } : draft);
+    const effectiveModel = selected ?? preferred;
+    const synced = draftParametersForModel(effectiveModel, draft);
+    const savedModelId = effectiveModel?.id ?? modelId ?? undefined;
+    savePersistedStudioDraft(soundDraftKey, {
+      ...draft,
+      ...(savedModelId ? { model: savedModelId } : {}),
+      parameters: synced.parameters,
+      chosenParameterKeys: synced.chosenParameterKeys,
+    });
     const hookId = 'studio_generate';
     const entryId = tracking.newTrackingId();
     const modality = 'audio';
@@ -590,7 +635,7 @@ export function SoundComposer({
             account,
           });
         }}
-        onChoose={studio.chooseModel}
+        onChoose={chooseSoundModel}
       />
     ) : hasPicker ? (
       <CreationModelPicker
@@ -620,10 +665,7 @@ export function SoundComposer({
         modelHeading={<span className="om-eyebrow">{t('Model')}</span>}
         suppressCampaign
         disabled={busy}
-        onChoose={model => {
-          setDraft(current => ({ ...current, chosenModel: model, chosenParameterKeys: [] }));
-          studio.chooseModel(model);
-        }}
+        onChoose={chooseSoundModel}
         onLockedModelClick={() => {
           const entryId = tracking.newTrackingId();
           trackV2ElementClicked(
