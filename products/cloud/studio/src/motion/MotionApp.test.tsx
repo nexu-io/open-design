@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { typeInComposer } from '../super-agent/motionComposer.test-utils';
 import { dispatchMotionToolbar } from './MotionStudioHost';
 import { navigateWorkspaceHistory } from '../utils/workspaceHistory';
 import { MotionApp } from './MotionApp';
@@ -302,7 +303,10 @@ it.each(['server error', 'timeout', 'wrong project'])('blocks a new conversation
   }
 }, 15000);
 
-it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside Agent with conversation %s and no automatic write', async chatId => {
+it.each([
+  [null, 'viewer'], ['existing-chat', 'viewer'], ['deleted-chat', 'viewer'],
+  [null, 'new task'], ['existing-chat', 'new task'], [null, 'first send'], [null, 'reload'],
+] as const)('opens the cloud editor inside Agent with conversation %s and protects edits during %s', async (chatId, scenario) => {
   const sessionId = '22222222-2222-2222-2222-222222222222';
   const project = { id: 'motion:' + id, projectId: id, title: 'Film', kind: 'motion-project', createdAt: 1, updatedAt: 1 };
   const historyText = 'Keep the original titles';
@@ -313,8 +317,18 @@ it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside 
       { id: 'model-catalog', kind: 'model-catalog', title: 'Game asset catalog', createdAt: 2, updatedAt: 2, assetPresentationAt: 2 }],
     activeArtifactId: 'model-catalog',
   };
-  const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+  if (scenario === 'first send') setCloudAuthHint('authenticated');
+  const created = { ...conversation, id: 'created-chat', artifacts: [project], activeArtifactId: project.id };
+  const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), location.origin);
+    if (scenario === 'first send' && url.pathname.endsWith('/settings/agents')) {
+      return Response.json({ agents: [{ id: 'codex', label: 'Codex', installed: true, auth: 'signed-in', models: [{ id: 'gpt-5', label: 'GPT-5' }] }] });
+    }
+    if (scenario === 'first send' && url.pathname.endsWith('/account/summary')) {
+      return Response.json({ authenticated: true, user: { id: 'test-user' }, activeWorkspace: { id: 'test-workspace' }, billing: { plan: 'free' } });
+    }
+    if (url.pathname.endsWith('/chats') && init?.method === 'POST') return Response.json({ conversation: created, turnStarted: true });
+    if (url.pathname.endsWith('/chats/created-chat')) return Response.json({ conversation: created });
     if (url.pathname.endsWith('/preview/open')) return Response.json({ projectId: id, sessionId, artifact: project });
     if (url.pathname.endsWith('/agent-chat')) return Response.json({ projectId: id, chatId });
     if (url.pathname.endsWith('/chats/existing-chat')) return Response.json({ conversation });
@@ -342,6 +356,12 @@ it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside 
     expect(container.querySelector('[data-viewer-project]')).toBeNull();
     expect(container.querySelector('.om-sa-showcase-card')).toBeNull();
     expect([...container.querySelectorAll('.om-sa-viewer-tab-btn')].map(tab => tab.textContent)).toEqual(['Film']);
+    if (scenario === 'first send') {
+      await typeInComposer(container.querySelector<HTMLElement>('.om-sa-composer-editor')!, 'Add a scene');
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-composer button[type="submit"], .om-sa-composer button[aria-label="Send"]')!.click());
+      await vi.waitFor(() => expect(container.querySelector('.om-sa-center-slot')?.textContent).toContain(historyText));
+      await vi.waitFor(() => expect(location.href).toContain('created-chat'));
+    }
     const frame = container.querySelector<HTMLIFrameElement>('.om-sa-viewer iframe')!;
     const pausePlayback = vi.fn();
     const beforeViewChange = vi.fn(async () => {});
@@ -356,8 +376,8 @@ it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside 
         layout: { disabled: false, selectedPreset: 'edit', selectPreset: vi.fn() },
       });
     });
-    const workspaceButton = navigationSlot.querySelector<HTMLButtonElement>('button[aria-label="Projects"]');
-    expect(workspaceButton).toBeTruthy();
+    const workspaceButton = () => navigationSlot.querySelector<HTMLButtonElement>('button[aria-label="Projects"]');
+    expect(workspaceButton()).toBeTruthy();
     const more = menuSlot.querySelector<HTMLButtonElement>('button[aria-label="Browser options"]')!;
     await act(async () => more.click());
     expect(more.getAttribute('aria-expanded')).toBe('true');
@@ -390,7 +410,7 @@ it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside 
     await act(async () => chatPane.querySelector<HTMLButtonElement>('button[aria-label="Open sidebar"]')!.click());
     await widenChat();
     expect(chatPane.dataset.motionAutoWidth).toBeUndefined();
-    await act(async () => workspaceButton!.click());
+    await act(async () => workspaceButton()!.click());
     const stage = frame.closest('.om-sa-viewer-stage')!;
     const drawer = stage.querySelector('.motion-sidebar-drawer');
     expect(stage.querySelector('.motion-sidebar-backdrop')).toBeTruthy();
@@ -413,6 +433,36 @@ it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside 
       expect(frame.contentDocument?.contains(pendingField)).toBe(true);
       expect(pendingField.value).toBe('Unsaved title');
     };
+    if (scenario === 'new task' || scenario === 'reload') {
+      const navigate = async () => {
+        const button = scenario === 'new task'
+          ? container.querySelector<HTMLButtonElement>('.om-app-sidebar-new-task')
+          : doc.querySelector<HTMLButtonElement>('button[aria-label="Reload"]') ?? container.querySelector<HTMLButtonElement>('button[aria-label="Reload"]');
+        expect(button).toBeTruthy();
+        await act(async () => button!.click());
+      };
+      let rejectSave!: (error: Error) => void;
+      beforeViewChange.mockImplementationOnce(() => new Promise<void>((_, reject) => { rejectSave = reject; }));
+      await navigate();
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalledTimes(1));
+      assertPending();
+      await act(async () => rejectSave(new Error('Save refused')));
+      assertPending();
+      expect(location.pathname).toBe('/editor/' + id);
+      await navigate();
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => {
+        if (scenario === 'new task') {
+          expect(location.pathname).toBe('/agent');
+          expect(container.querySelector('.om-sa-home')).toBeTruthy();
+        } else {
+          const fresh = container.querySelector<HTMLIFrameElement>('.om-sa-viewer iframe');
+          expect(fresh?.src).toContain('project=' + id);
+          expect(fresh === frame).toBe(false);
+        }
+      });
+      return;
+    }
     beforeViewChange.mockRejectedValue(new Error('Save refused'));
     for (const selector of ['.om-sa-new-tab-btn', '.om-sa-close-viewer', '.om-sa-viewer-toggle']) {
       beforeViewChange.mockClear();
@@ -421,6 +471,13 @@ it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside 
       assertPending();
     }
     const editorUrl = location.href;
+    if (scenario === 'first send') {
+      beforeViewChange.mockClear();
+      await act(async () => { await navigateWorkspaceHistory('/assets'); });
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalled());
+      expect(location.href).toBe(editorUrl);
+      assertPending();
+    }
     await act(async () => { await navigateWorkspaceHistory('/settings/general'); });
     await vi.waitFor(() => expect(document.querySelector('.om-settings-main')).toBeTruthy());
     assertPending();
@@ -434,13 +491,19 @@ it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside 
     await vi.waitFor(() => expect(document.querySelector('.om-settings-main')).toBeNull());
     assertPending();
     beforeViewChange.mockClear().mockResolvedValue(undefined);
+    if (scenario === 'first send') {
+      await act(async () => { await navigateWorkspaceHistory('/assets'); });
+      await vi.waitFor(() => expect(location.pathname).toBe('/assets'));
+      expect(beforeViewChange).toHaveBeenCalledTimes(1);
+      return;
+    }
     await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="View in full screen"]')!.click());
     expect(container.querySelector('[data-viewer-expanded]')).toBeTruthy();
-    await act(async () => workspaceButton!.click());
+    await act(async () => workspaceButton()!.click());
     expect(stage.querySelector('.motion-sidebar-drawer')).toBeTruthy();
     await act(async () => stage.querySelector<HTMLElement>('.motion-sidebar-backdrop')!.click());
     expect(stage.querySelector('.motion-sidebar-drawer:not([data-closed])')).toBeNull();
-    await act(async () => workspaceButton!.click());
+    await act(async () => workspaceButton()!.click());
     await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-new-tab-btn')!.click());
     expect(beforeViewChange).toHaveBeenCalledTimes(1);
     expect(stage.querySelector('.motion-sidebar-drawer')).toBeNull();
@@ -456,6 +519,7 @@ it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside 
   } finally {
     act(() => root.unmount());
     container.remove();
+    if (scenario === 'first send') setCloudAuthHint(null);
     setCachedCloudDisklessMode(null);
     history.replaceState(null, '', '/');
   }

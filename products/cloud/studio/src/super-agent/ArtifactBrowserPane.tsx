@@ -2875,6 +2875,7 @@ export function ArtifactBrowserPane({
   collapseMotionProjectListOnOpen,
   retainMotionEditor,
   motionSaveRef,
+  onMotionReload,
   expanded,
   workspaceItems,
   onSelectTab,
@@ -2927,6 +2928,7 @@ export function ArtifactBrowserPane({
   activeTabId: string;
   collapseMotionProjectListOnOpen?: boolean;
   retainMotionEditor?: boolean;
+  onMotionReload?: (reload: () => void) => void;
   motionSaveRef?: { current: (() => Promise<void>) | undefined };
   expanded: boolean;
   workspaceItems: SuperAgentResourceAttachment[];
@@ -3689,8 +3691,15 @@ export function ArtifactBrowserPane({
   const handleBack = () => { if (isRemoteWeb) void webRef.current?.command('back'); };
   const handleForward = () => { if (isRemoteWeb) void webRef.current?.command('forward'); };
   const handleReload = () => {
-    if (isRemoteWeb) void webRef.current?.command('reload');
-    else { handleClearConsole(); setReloadKey(v => v + 1); }
+    if (isRemoteWeb) { void webRef.current?.command('reload'); return; }
+    const reload = () => {
+      // Release the portals before replacing their iframe document.
+      if (activeArtifact?.kind === 'motion-project') setMotionToolbarHost(null);
+      handleClearConsole();
+      setReloadKey(v => v + 1);
+    };
+    if (activeArtifact?.kind === 'motion-project' && onMotionReload) onMotionReload(reload);
+    else reload();
   };
 
   const normalizedNewTabQuery = newTabQuery.trim();
@@ -4610,9 +4619,9 @@ export function ArtifactBrowserPane({
   }, [motionSaveRef, isMotionProject, waitForMotionSaves]);
   useLayoutEffect(() => {
     if ((!active && !retainMotionEditor) || !isMotionProject || !setMotionWorkspace || !registerMotionGuard || !waitForMotionSaves) return;
-    registerMotionGuard({ waitForSaves: waitForMotionSaves, blocked: false, saveState: '', message: '' });
+    registerMotionGuard({ motionProjectId: activeArtifact?.projectId, waitForSaves: waitForMotionSaves, blocked: false, saveState: '', message: '' });
     return () => registerMotionGuard(null);
-  }, [active, retainMotionEditor, isMotionProject, setMotionWorkspace, registerMotionGuard, waitForMotionSaves]);
+  }, [active, retainMotionEditor, isMotionProject, activeArtifact?.projectId, setMotionWorkspace, registerMotionGuard, waitForMotionSaves]);
   const browserMenuPopoverNode = activeArtifact ? (
     <Popover
       open={browserMenuOpen}
@@ -5349,7 +5358,7 @@ export function ArtifactBrowserPane({
             </div>
           </div>
 
-          {isOpenDesignCloudArtifact || (isTvCanvas && !showNewTab) ? null : isMotionProject && motionToolbarHost ? (
+          {isOpenDesignCloudArtifact || (isTvCanvas && !showNewTab) ? null : active && isMotionProject && motionToolbarHost ? (
             <>
               {createPortal(<>{viewerNavigation}{motionToolsNode}</>, motionToolbarHost.navigationSlot)}
               {createPortal(sharePopoverNode, motionToolbarHost.shareSlot)}

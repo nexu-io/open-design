@@ -11,6 +11,7 @@ import { publicUrl } from '../utils/publicBase';
 export type WorkspaceBlockerOptions = {
   enabled: boolean;
   retainedMotionProjectId?: string;
+  retainedMotionChatId?: string | null;
   actingRef: RefObject<boolean>;
   waitForSaves: () => Promise<void>;
   onBlockedError: (message: string | null) => void;
@@ -40,6 +41,7 @@ function isSameProjectAndSession(current: LocationLike, next: LocationLike): boo
 export function useWorkspaceBlocker({
   enabled,
   retainedMotionProjectId,
+  retainedMotionChatId,
   actingRef,
   waitForSaves,
   onBlockedError,
@@ -82,6 +84,7 @@ export function useWorkspaceBlocker({
     // workspace page removes it, including on push/replace with no project in either URL.
     if (enabled && retainedMotionProjectId && !actingRef.current) {
       const nextPage = readWorkspacePage(nextLocation.search, nextLocation.hash, nextLocation.pathname);
+      if (retainedMotionChatId && nextPage.superAgent && nextPage.superAgentChat === retainedMotionChatId) return false;
       if (nextPage.settings || editorProjectIdFromPath(nextLocation.pathname) === retainedMotionProjectId) return false;
       if (historyAction !== 'POP' || isSameProjectAndSession(currentLocation, nextLocation)) return true;
     }

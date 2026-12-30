@@ -211,6 +211,7 @@ function WorkspaceFrameInner({ children, motionEntry, waitForSaves, projectId, s
   const { setStudioVisit, ...draftBoundary } = useStudioDraftBoundary(routerLocation.pathname);
   const [communityHubArrival, setCommunityHubArrival] = useState(0);
   const [agentHomeVisit, setAgentHomeVisit] = useState(0);
+  const pendingNewTask = useRef(false);
   const libraryOpen = useRef(libraryRequested);
   const libraryClosed = useRef(onLibraryClose); libraryClosed.current = onLibraryClose;
   useEffect(() => {
@@ -219,10 +220,15 @@ function WorkspaceFrameInner({ children, motionEntry, waitForSaves, projectId, s
       if (libraryOpen.current && !next.templates) libraryClosed.current?.();
       libraryOpen.current = next.templates;
       const nextSource = locationState !== undefined ? readLocationWorkspaceSource(locationState) : workspaceHistorySource();
+      // The router can reject a requested task while the film is saving. Reset
+      // only once the new task's location and its page are committed together.
+      const newTask = pendingNewTask.current && next.superAgent && !next.superAgentChat && !next.settings && !next.superAgentMode;
+      if (newTask || locationState !== undefined) pendingNewTask.current = false;
       setNavPage(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
       startRouteTransition(() => {
         // Keep the mode metadata on the same route as the composer. An eager update
         // would reset the outgoing studio's options while the next page is loading.
+        if (newTask) setAgentHomeVisit(visit => visit + 1);
         setSelectedAgentMode(workspaceSelectedAgentMode());
         setPage(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
         setSource(previous => previous?.index === nextSource?.index
@@ -309,10 +315,10 @@ function WorkspaceFrameInner({ children, motionEntry, waitForSaves, projectId, s
   }, [routerLocation.pathname, routerLocation.search, routerLocation.hash, routeCapabilities, pendingCreateSceneUnsettled, redirectKind, redirectSettingsSection, page.studio?.studio.id, page.soundTab, soundEffectsEnabled, navigatePage]);
   const presentation = workspacePresentation(location.search);
   const guard = useRef<EditorGuard | null>(null);
-  const [editorState, setEditorState] = useState<Pick<EditorGuard, 'blocked' | 'saveState' | 'message'> | null>(null);
+  const [editorState, setEditorState] = useState<Pick<EditorGuard, 'motionProjectId' | 'blocked' | 'saveState' | 'message'> | null>(null);
   const registerEditor = useCallback((value: EditorGuard | null) => {
     guard.current = value;
-    setEditorState(previous => previous?.blocked === value?.blocked && previous?.saveState === value?.saveState && previous?.message === value?.message ? previous : value);
+    setEditorState(previous => previous?.motionProjectId === value?.motionProjectId && previous?.blocked === value?.blocked && previous?.saveState === value?.saveState && previous?.message === value?.message ? previous : value);
   }, []);
   const beforeViewChange = useCallback(async () => {
     if (guard.current?.blocked) throw new Error(guard.current.message || t('Working…'));
@@ -334,11 +340,13 @@ function WorkspaceFrameInner({ children, motionEntry, waitForSaves, projectId, s
   const [blockerError, setBlockerError] = useState<{ message: string } | null>(null);
   useEffect(() => { setBlockerError(null); }, [projectId, sessionId]);
   const handleBlockedError = useCallback((errorMessage: string | null) => {
+    if (errorMessage !== null) pendingNewTask.current = false;
     setBlockerError(errorMessage ? { message: errorMessage } : null);
   }, []);
   useWorkspaceBlocker({
     enabled: Boolean(onNavigate),
-    retainedMotionProjectId: page !== routePage || settings ? motionEntry?.projectId : undefined,
+    retainedMotionProjectId: (page.superAgent || settings) ? editorState?.motionProjectId ?? motionEntry?.projectId : undefined,
+    retainedMotionChatId: settings ? lastAgentChat.current : page.superAgentChat,
     actingRef: workspace.actingRef ?? fallbackActingRef,
     waitForSaves: beforeViewChange,
     onBlockedError: handleBlockedError,
@@ -1114,8 +1122,8 @@ function WorkspaceFrameInner({ children, motionEntry, waitForSaves, projectId, s
         navigatePage({ superAgent: true, superAgentChat: lastAgentChat.current, superAgentMode: null, settings: null, templates: false, template: null });
         return;
       }
+      pendingNewTask.current = true;
       navigatePage({ superAgent: true, superAgentChat: null, superAgentMode: null, settings: null, templates: false, template: null });
-      setAgentHomeVisit(visit => visit + 1);
       return;
     }
     openMcp(client, example, false, navCurrentPage === 'mcp' ? Boolean(navPage.workspaceRail) : dockWorkspaceRail);
@@ -1213,9 +1221,8 @@ function WorkspaceFrameInner({ children, motionEntry, waitForSaves, projectId, s
   const navEditorActive = navEditorRoute && !navConnectionsOpen;
 
   const openNewAgentTask = useCallback(() => {
+    pendingNewTask.current = true;
     navigatePage({ superAgent: true, superAgentChat: null, superAgentMode: null, settings: null, assets: false, skills: false, templates: false, template: null });
-    // Reset alongside the destination route, never in the studio we're leaving.
-    startRouteTransition(() => setAgentHomeVisit(visit => visit + 1));
   }, [navigatePage]);
   const openOdi = useCallback(() => {
     navigatePage({ odi: true, settings: null, assets: false, skills: false, templates: false, template: null });

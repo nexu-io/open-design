@@ -82,7 +82,7 @@ export type WorkspaceChrome = {
   registerEditor: (guard: EditorGuard | null) => void;
   beforeViewChange: () => Promise<void>;
 };
-export type EditorGuard = { waitForSaves: () => Promise<void>; blocked: boolean; saveState: string; message: string };
+export type EditorGuard = { motionProjectId?: string; waitForSaves: () => Promise<void>; blocked: boolean; saveState: string; message: string };
 export const WorkspaceChromeContext = createContext<WorkspaceChrome | null>(null);
 export const useOptionalWorkspaceChrome = () => useContext(WorkspaceChromeContext);
 export function useWorkspaceChrome() {
