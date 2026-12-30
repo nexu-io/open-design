@@ -24,7 +24,8 @@ const groups = {
     ...restart("draft-restart.mjs"),
   ],
   update: restart("update-restart.mjs"),
-  download: [...smoke("download-resume"), ...smoke("download-feedback"), ...smoke("electron")],
+  // storage-smoke checks denied writes, so it cannot pass as root.
+  download: [...smoke("storage"), ...smoke("download-resume"), ...smoke("download-feedback"), ...smoke("electron")],
 };
 
 const [group, ...rest] = process.argv.slice(2);
