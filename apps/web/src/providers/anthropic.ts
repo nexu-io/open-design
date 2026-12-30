@@ -8,6 +8,7 @@
  * your own backend.
  */
 import Anthropic from '@anthropic-ai/sdk';
+import { enforceMessageHistoryContextBudget } from '@open-design/contracts';
 import { effectiveMaxTokens } from '../state/maxTokens';
 import type { AppConfig, ChatMessage } from '../types';
 import { streamMessageAnthropicProxy } from './anthropic-compatible';
@@ -86,6 +87,24 @@ export async function streamMessage(
     return;
   }
 
+  const rawMessages = history.map((m) => ({ role: m.role, content: m.content }));
+  const budget = enforceMessageHistoryContextBudget({
+    systemPrompt: system,
+    messages: rawMessages,
+    model: cfg.model,
+    agentId: 'anthropic',
+  });
+  if (!budget.ok) {
+    const err = new Error(budget.message) as Error & {
+      code?: string;
+      retryable?: boolean;
+    };
+    err.code = budget.errorCode;
+    err.retryable = false;
+    handlers.onError(err);
+    return;
+  }
+
   const client = makeClient(cfg);
   let acc = '';
 
@@ -95,7 +114,7 @@ export async function streamMessage(
         model: cfg.model,
         max_tokens: effectiveMaxTokens(cfg),
         system,
-        messages: history.map((m) => ({ role: m.role, content: m.content })),
+        messages: budget.messages,
       },
       { signal },
     );

@@ -2561,7 +2561,12 @@ export function ChatPane({
   // OPEND-2807 / G16: the failed run selects one fixed recovery action.
   // The classifier still owns approved copy and handoffs, never extra buttons.
   const failedRunUsesCloud = retryAssistant?.agentId === 'amr';
-  const showCloudRetry = Boolean(retryAssistant && failedRunUsesCloud && onRetry);
+  const showCloudRetry = Boolean(
+    retryAssistant &&
+    failedRunUsesCloud &&
+    onRetry &&
+    failedRunErrorEvent?.code !== 'QUOTA_EXCEEDED',
+  );
   const showCloudSwitchCta = Boolean(
     retryAssistant && !failedRunUsesCloud && !failedKey
     && (onSwitchToAmrAndRetry || onOpenAmrSettings),

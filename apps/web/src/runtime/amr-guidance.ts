@@ -1854,6 +1854,14 @@ function resolveRunFailureUiIgnoringSelfPromotion(
         { secondaryRetry: true },
       );
     }
+    if (code === 'QUOTA_EXCEEDED') {
+      return failureCard(
+        { directFix: 'launch-terminal-switch-model' },
+        'chat.runError.title.quotaExhausted',
+        'chat.runError.quotaExhaustedMessage',
+        { secondaryRetry: true },
+      );
+    }
   }
   // S05 · key 填错了 —— 只在这把 key 归我们保管时才认。判据、摆位理由和它替谁
   // 让路,全写在 `apiKeyInvalidCardFor` 的注释里。不在这一档的 agent 返回 null,
@@ -1889,6 +1897,19 @@ function resolveRunFailureUiIgnoringSelfPromotion(
       'chat.runError.signInMessage.other',
       { cloudSwitchCta: true },
     );
+  }
+  // Hard quota / billing limit exhaustion (HTTP 429, non-retryable): distinct
+  // from transient RATE_LIMITED. Never offers Retry; steers non-Cloud agents to
+  // switch to Cloud and Cloud runs to contact-support via withoutCloudSelfPromotion.
+  if (code === 'QUOTA_EXCEEDED') {
+    return switchToCloud(
+      'chat.runError.title.quotaExhausted',
+      'chat.runError.quotaExhaustedMessage',
+    );
+  }
+  // Third-party BYOK payment/balance refusal (HTTP 402, non-retryable).
+  if (code === 'PROVIDER_PAYMENT_REQUIRED') {
+    return switchToCloud('chat.runError.title.balance', null);
   }
   // Non-antigravity rate limit / upstream outage: name the type and explain the
   // recovery (wait & retry / switch service), and still promote AMR as the

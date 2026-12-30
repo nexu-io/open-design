@@ -10725,12 +10725,17 @@ export function ProjectView({
           const unstarted = !observedModelWork && !streamedText.trim() && !latestAssistantMsg.content.trim()
             && !(latestAssistantMsg.events ?? []).some((event) => event.kind !== 'status' && event.kind !== 'done_key');
           const keyBalanceRefusal = (err as { details?: { kind?: string } }).details?.kind === 'vela_key_balance';
-          if (errorCode === AMR_INSUFFICIENT_BALANCE_CODE
-            && (keyBalanceRefusal || (config.mode === 'daemon' && assistantAgentId === 'amr'))
+          const promptTooLargePreSpawn = errorCode === 'AGENT_PROMPT_TOO_LARGE';
+          if (
+            (
+              (errorCode === AMR_INSUFFICIENT_BALANCE_CODE
+                && (keyBalanceRefusal || (config.mode === 'daemon' && assistantAgentId === 'amr')))
+              || promptTooLargePreSpawn
+            )
             && meta?.composerOwnedDraft && unstarted && canRestoreRejectedInput
             && runMayFinalize && !controller.signal.aborted && !cancelController.signal.aborted
             && latestRequestSendRef.current.get(runConversationId) === clientRequestId
-            && (keyBalanceRefusal
+            && (promptTooLargePreSpawn || keyBalanceRefusal
               ? currentWorkspaceAccountGeneration() === sendAccountGeneration && projectRunAuthorityKeyRef.current === projectRunAuthorityKey
               : modelRequestIdentityIsCurrent())
             && concurrencyIntentRef.current.generation === sendIntentGeneration
