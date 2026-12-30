@@ -1,9 +1,16 @@
 import { BrowserWindow, type Session } from "electron";
 import type { CloudMcpAuthorizeRequest } from "@open-design/desktop-adapters";
 import oauthCopy from "./i18n/local-agent-oauth.json" with { type: "json" };
+import { stagingStudioOrigin } from "./local-agent-origins.js";
 import { displayName } from "./next-identity.js";
 
 type AuthorizeDestination = "allow" | "callback" | "external-idp" | "deny";
+
+function isAllowedStagingHost(hostname: string, allowStagingHost: boolean): boolean {
+  if (!allowStagingHost) return false;
+  const staging = stagingStudioOrigin();
+  return staging !== null && URL.parse(staging)?.hostname === hostname;
+}
 
 function classifyAuthorizeUrl(
   rawUrl: string,
@@ -33,7 +40,7 @@ function classifyAuthorizeUrl(
       : "deny";
   }
 
-  if (allowStagingHost && parsed.hostname === "open-design.powerformer.net") {
+  if (isAllowedStagingHost(parsed.hostname, allowStagingHost)) {
     return "allow";
   }
 

@@ -6,13 +6,13 @@ import type { AddressInfo } from "node:net";
 import { extname, resolve } from "node:path";
 import type { NormalizedAgentEvent } from "@open-design/bridge-contract";
 import { LocalAgentRuntime, resolveSafeFilePath } from "@open-design/desktop-adapters";
+import { stagingStudioOrigin } from "./local-agent-origins.js";
 import type { DesktopShellRuntime } from "./main.js";
 
 export const LOCAL_AGENT_DAEMON_PROTOCOL = "local-agent-daemon-v1";
 const NONCE_TTL_MS = 30_000;
 const MAX_RPC_BODY_BYTES = 2 * 1024 * 1024;
 const ALLOWED_PRODUCTION_ORIGINS = new Set(["https://open-design.ai", "https://apps.open-design.ai"]);
-const ALLOWED_STAGING_ORIGINS = new Set(["https://open-design.powerformer.net"]);
 
 // Passive binary media MIME allowlist only (never HTML/JS/SVG).
 const MEDIA_MIME_BY_EXT: Readonly<Record<string, string>> = {
@@ -47,7 +47,7 @@ export function isAllowedStudioOrigin(rawOrigin: string | undefined, allowLoopba
   if (!rawOrigin) return false;
   if (ALLOWED_PRODUCTION_ORIGINS.has(rawOrigin)) return true;
   if (!allowLoopbackDev) return false;
-  if (ALLOWED_STAGING_ORIGINS.has(rawOrigin)) return true;
+  if (stagingStudioOrigin() === rawOrigin) return true;
   try {
     const parsed = new URL(rawOrigin);
     return (
