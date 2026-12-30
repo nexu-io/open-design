@@ -9,10 +9,6 @@
   pointer-events: none;
 }
 
-.om-sa-showcase-panel[data-design-gallery="true"] .om-sfr-sentinel {
-  margin-block-end: calc(-1 * var(--motion-space-18));
-}
-
 .om-ads-collection > .om-sfr-sentinel {
   margin-block-end: calc(-1 * var(--motion-space-16));
 }

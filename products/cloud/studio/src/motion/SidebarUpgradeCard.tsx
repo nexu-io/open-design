@@ -36,7 +36,7 @@ import {
 } from './yearEndFlagships';
 import { interactionMethod, reportYearEndClick, reportYearEndView, reportYearEndViewV2, useYearEndExposure, yearEndExposureKey, yearEndFields, type YearEndTargetTier } from './yearEndTracking';
 import styles from './SidebarUpgradeCard.module.css';
-import { RiArrowDownSLine, RiFlashlightFill } from 'open-design-ui/icons';
+import { RiArrowDownSLine, RiCheckLine, RiFlashlightFill } from 'open-design-ui/icons';
 
 const STRATEGY_VARIANT = {
   'non-annual-free': 'non_annual_free',
@@ -176,57 +176,48 @@ export function SidebarUpgradeCard({
       case 'annual-max':
         return isYearEndActive
           ? [
-              t('**From $200/mo** · up to $8,000/mo pool'),
-              t('**Nano Banana 3 4K & HappyWan** unlimited'),
-              t('**High-speed queue** & max concurrency'),
+              t('**Nano Banana 3 4K** unlimited'),
+              t('**Up to $8,000/mo** · max speed'),
             ]
           : [
-              t('**Nano Banana 3 4K & HappyWan** unlimited'),
-              t('**High-speed queue** & max concurrency'),
-              t('**Up to $8,000/mo** flagship quota pool'),
+              t('**Nano Banana 3 4K** unlimited'),
+              t('**Up to $8,000/mo** · max speed'),
             ];
       case 'annual-pro':
         return isYearEndActive
           ? [
-              t('**Nano Banana 3 2K & HappyWan** unlimited'),
-              t('**High-speed queue** & larger monthly pool'),
-              t('**Prorated upgrade** · pay only the difference'),
+              t('**Nano Banana 3 2K** unlimited'),
+              t('**Larger pool** · pay difference'),
             ]
           : [
-              t('**Nano Banana 3 2K & HappyWan** unlimited'),
-              t('**High-speed queue** & larger monthly pool'),
-              t('**Higher concurrency** for parallel cloud builds'),
+              t('**Nano Banana 3 2K** unlimited'),
+              t('**Larger pool** · higher speed'),
             ];
       case 'annual-low':
         return isYearEndActive
           ? [
-              t('**10 flagships unlimited** up to 365 days'),
-              t('**Unlock high-speed queue** & HD output'),
-              t('**Prorated upgrade** · pay only the difference'),
+              t('**10 flagships** up to 365d unlimited'),
+              t('**High-speed queue** · pay difference'),
             ]
           : [
-              t('**10 flagships unlimited** up to 365 days'),
-              t('**Unlock high-speed queue** & HD output'),
-              t('**Images, video, SFX & 3D** accelerated'),
+              t('**10 flagships** up to 365d unlimited'),
+              t('**High-speed queue** · HD output'),
             ];
       case 'non-annual-paid':
         return [
-          t('**Lock in annual pricing** · prorated credit'),
-          t('**Nano Banana 3 & HappyWan** up to 365d unlimited'),
-          t('**High-speed queue** on Pro & above'),
+          t('**10 flagships** up to 365d unlimited'),
+          t('**Prorated credit** from monthly'),
         ];
       case 'non-annual-free':
       default:
         return isYearEndActive
           ? [
-              t('**Nano Banana 3 & HappyWan** unlimited'),
-              t('**10 flagships unlimited** up to 365 days'),
+              t('**10 flagships** up to 365d unlimited'),
               t('**Go from $7/mo** · all studios'),
             ]
           : [
-              t('**Images, video, SFX & 3D** in one plan'),
-              t('**High-speed queue** on Pro & above'),
-              t('**Go from $7/mo** · save more annually'),
+              t('**Images, video, SFX & 3D**'),
+              t('**High-speed queue** on Pro+'),
             ];
     }
   })();
@@ -396,7 +387,7 @@ export function SidebarUpgradeCard({
             }}
           >
             <span className={styles.icon} aria-hidden="true">
-              <RiFlashlightFill size={12} />
+              <RiFlashlightFill size={13} />
             </span>
             <span className={styles.title}>{ready ? heading : neutralLabel}</span>
             {metaBadge}
@@ -427,7 +418,7 @@ export function SidebarUpgradeCard({
                 <ul className={styles.perks}>
                   {perks.map((perk, index) => (
                     <li key={index} className={styles.perk}>
-                      <span className={styles.dot} aria-hidden="true" />
+                      <RiCheckLine size={12} className={styles.perkCheck} aria-hidden="true" />
                       <span className={styles.perkText} title={perk.replaceAll('**', '')}>
                         {renderEmphasis(perk)}
                       </span>

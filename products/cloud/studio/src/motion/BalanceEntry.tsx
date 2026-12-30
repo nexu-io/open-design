@@ -167,7 +167,7 @@ export function BalanceMenuItem({
     }
     openUsage();
   }
-  return <MenuItem className={styles.item} onClick={open} aria-label={`${label} · ${t('Remaining')} ${left}${percent && wallet ? ` · ${t('Available balance')} ${wallet}` : ''}`}>
+  return <MenuItem className={styles.item} data-account-balance-row="true" onClick={open} aria-label={`${label} · ${t('Remaining')} ${left}${percent && wallet ? ` · ${t('Available balance')} ${wallet}` : ''}`}>
     <span className={styles.row}>
       <span>{label}</span>
       <span className={styles.left} data-low={lowQuota || undefined}>{t('Remaining')} {left}<RiArrowRightSLine size={14} /></span>
@@ -278,6 +278,7 @@ export function UltraLowBalanceTopUpMenuItem({
   return (
     <MenuItem
       className={styles.ultraTopUpItem}
+      data-sidebar-upgrade-control="true"
       data-testid="account-ultra-topup"
       data-placement-id={ACCOUNT_MENU_ULTRA_TOPUP_PLACEMENT_ID}
       render={
@@ -504,14 +505,15 @@ export function YearEndAccountMenuItem({
     ? t(tierOffer.lowQuotaTitleKey)
     : lowQuota
       ? t('Quota running low · Up to 60% off')
-      : t('Year-End · Up to 60% Off');
+      : t('Year-End Sale');
   const subtitleText = tierOffer
     ? t(tierOffer.lowQuotaSubtitleKey)
-    : t('10 flagships up to 365 days unlimited');
+    : t('10 flagships · up to 365d unlimited');
 
   return (
     <MenuItem
       className={styles.yearEndItem}
+      data-sidebar-upgrade-control="true"
       data-low-quota={lowQuota ? 'true' : undefined}
       data-target-plan={tierOffer?.targetPlan}
       data-placement-id={placementId}
@@ -525,15 +527,15 @@ export function YearEndAccountMenuItem({
         />
       }
     >
-      <span className={styles.yearEndRow}>
-        <span className={styles.yearEndMain}>
-          <RiFlashlightFill size={16} className={styles.yearEndIcon} />
-          <span className={styles.yearEndCopy}>
+      <span className={styles.yearEndCard}>
+        <span className={styles.yearEndHead}>
+          <span className={styles.yearEndTitle}>
+            <RiFlashlightFill size={14} className={styles.yearEndIcon} />
             <strong>{titleText}</strong>
-            <span>{subtitleText}</span>
           </span>
+          {campaign && <span className={styles.yearEndBadge}>{lowQuota ? t('60% off') : t('Up to 60% off')}</span>}
         </span>
-        {campaign && <span className={styles.yearEndBadge}>{t('60% off')}</span>}
+        <span className={styles.yearEndSub}>{subtitleText}</span>
       </span>
     </MenuItem>
   );

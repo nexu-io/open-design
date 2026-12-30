@@ -55,14 +55,14 @@ const render = async (node: ReactNode, locale: Locale = 'zh-CN') => {
   });
 };
 
-it('renders Year-End annual-first upgrade card with clear price discount badge, 3 perks, and attributed CTA during campaign window', async () => {
+it('renders Year-End annual-first upgrade card with clear price discount badge, 2 concise perks, and attributed CTA during campaign window', async () => {
   await render(<SidebarUpgradeCard trackingPage="explore" />);
 
   const card = container.querySelector('section[data-campaign="year-end"][data-strategy="non-annual-free"]');
   expect(card).toBeTruthy();
   expect(card?.querySelector('h3')?.textContent).toBe('升级会员');
   expect(card?.textContent?.match(/低至 4 折/g)).toHaveLength(1);
-  expect(card?.querySelectorAll('li').length).toBe(3);
+  expect(card?.querySelectorAll('li').length).toBe(2);
 
   const link = card?.querySelector('a') as HTMLAnchorElement | null;
   expect(link).toBeTruthy();
@@ -113,8 +113,8 @@ it('promotes annual plans for non-annual subscribers and upgrades annual lower t
   expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('non-annual-free');
   expect(container.querySelector('h3')?.textContent).toBe('升级会员');
   expect(container.textContent?.match(/低至 4 折/g)).toHaveLength(1);
-  expect(container.textContent).toContain('Nano Banana 3 & HappyWan');
-  expect(container.textContent).toContain('10 款旗舰无限用');
+  expect(container.textContent).toContain('10 款旗舰最高 365 天无限用');
+  expect(container.textContent).toContain('Go $7/月起');
   expect(container.querySelector('a')?.textContent).toBe('立即开通会员');
 
   // Non-annual monthly Go / Plus / Pro / Max / Ultra -> unified Switch to Annual
@@ -124,6 +124,7 @@ it('promotes annual plans for non-annual subscribers and upgrades annual lower t
     expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('non-annual-paid');
     expect(container.querySelector('h3')?.textContent).toBe('转为年付');
     expect(container.textContent?.match(/低至 4 折/g)).toHaveLength(1);
+    expect(container.querySelectorAll('li').length).toBe(2);
     expect(container.querySelector('a')?.textContent).toBe('转为年付');
   }
 
@@ -133,8 +134,8 @@ it('promotes annual plans for non-annual subscribers and upgrades annual lower t
   expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('annual-low');
   expect(container.querySelector('h3')?.textContent).toBe('升级年付 Pro');
   expect(container.textContent?.match(/6 折/g)).toHaveLength(1);
-  expect(container.textContent).toContain('10 款旗舰无限用');
-  expect(container.textContent).toContain('解锁高速队列');
+  expect(container.textContent).toContain('10 款旗舰最高 365 天无限用');
+  expect(container.textContent).toContain('高速队列');
   expect(container.querySelector('a')?.textContent).toBe('升级年付 Pro');
 
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'pro', billingInterval: 'year' })));
@@ -142,7 +143,7 @@ it('promotes annual plans for non-annual subscribers and upgrades annual lower t
   expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('annual-pro');
   expect(container.querySelector('h3')?.textContent).toBe('升级年付 Max');
   expect(container.textContent?.match(/5 折/g)).toHaveLength(1);
-  expect(container.textContent).toContain('Nano Banana 3 2K & HappyWan');
+  expect(container.textContent).toContain('Nano Banana 3 2K 无限用');
   expect(container.querySelector('a')?.textContent).toBe('升级年付 Max');
 
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'max', billingInterval: 'year' })));
@@ -150,7 +151,7 @@ it('promotes annual plans for non-annual subscribers and upgrades annual lower t
   expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('annual-max');
   expect(container.querySelector('h3')?.textContent).toBe('升级年付 Ultra');
   expect(container.textContent?.match(/4 折/g)).toHaveLength(1);
-  expect(container.textContent).toContain('Nano Banana 3 4K & HappyWan');
+  expect(container.textContent).toContain('Nano Banana 3 4K 无限用');
   expect(container.querySelector('a')?.textContent).toBe('升级年付 Ultra');
 
   // Annual Ultra (and Ultra without interval) -> hidden
@@ -214,7 +215,7 @@ it('collapses into a single-row bar and expands back while persisting preference
   });
 
   expect(container.querySelector('section[data-collapsed="false"]')).toBeTruthy();
-  expect(container.querySelectorAll('li').length).toBe(3);
+  expect(container.querySelectorAll('li').length).toBe(2);
   expect(safeLocalStorage()!.getItem('openmotion.sidebar-upgrade.collapsed')).toBe('0');
   // Collapsing / expanding is a layout preference: no click of its own.
   expect(clicks().map(props => props.element)).toEqual(['open_pricing']);
@@ -409,7 +410,7 @@ it('preserves up-to-365-day duration qualification for guest, free, and monthly 
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-out' })));
   await render(<SidebarUpgradeCard key="en-guest" trackingPage="explore" />, 'en');
   expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('non-annual-free');
-  expect(container.textContent).toContain('up to 365 days');
+  expect(container.textContent).toContain('up to 365d unlimited');
   expect(container.textContent).not.toContain('· 365d');
 
   // Free (English)
@@ -417,7 +418,7 @@ it('preserves up-to-365-day duration qualification for guest, free, and monthly 
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'free' })));
   await render(<SidebarUpgradeCard key="en-free" trackingPage="explore" />, 'en');
   expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('non-annual-free');
-  expect(container.textContent).toContain('up to 365 days');
+  expect(container.textContent).toContain('up to 365d unlimited');
 
   // Monthly paid (English)
   resetAccountSummaryCacheForTest();
@@ -426,15 +427,12 @@ it('preserves up-to-365-day duration qualification for guest, free, and monthly 
   expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('non-annual-paid');
   expect(container.textContent).toContain('up to 365d unlimited');
 
-  // All 11 locales must retain a ceiling/upper-bound qualifier alongside 365 on both keys.
+  // All 11 locales must retain a ceiling/upper-bound qualifier alongside 365.
   const qualifierPattern = /(up to|最高|最大|최대|bis|jusqu[’']à|до|hasta|até|fino a|kadar)/i;
   for (const { locale } of languages) {
-    const flagshipLine = translate(locale, '**10 flagships unlimited** up to 365 days');
-    const monthlyLine = translate(locale, '**Nano Banana 3 & HappyWan** up to 365d unlimited');
+    const flagshipLine = translate(locale, '**10 flagships** up to 365d unlimited');
     expect(flagshipLine, `flagship duration missing 365 in ${locale}`).toContain('365');
     expect(flagshipLine, `flagship duration missing upper-bound qualifier in ${locale}`).toMatch(qualifierPattern);
-    expect(monthlyLine, `monthly duration missing 365 in ${locale}`).toContain('365');
-    expect(monthlyLine, `monthly duration missing upper-bound qualifier in ${locale}`).toMatch(qualifierPattern);
   }
 
   // Regular perk text must use opaque semantic text tokens (no translucent dim washout).

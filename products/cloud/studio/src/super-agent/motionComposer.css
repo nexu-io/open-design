@@ -139,6 +139,7 @@
   grid-template-columns: repeat(5, minmax(max-content, 1fr));
   width: auto;
   max-width: none;
+  margin-top: 0;
   margin-inline: calc(-1 * var(--sa-frame-edge));
   margin-bottom: calc(-1 * var(--r6));
   padding-inline: 10px;
@@ -152,6 +153,8 @@
 .om-sa-design-deck + .om-sa-dock-slot[data-position='inline'] .om-sa-composer[data-design-integrated] {
   position: relative;
   isolation: isolate;
+  min-block-size: 162px;
+  justify-content: space-between;
   padding: var(--motion-space-16);
   border-radius: var(--r6);
   border: 1px solid transparent;
