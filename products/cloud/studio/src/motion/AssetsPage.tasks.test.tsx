@@ -74,6 +74,19 @@ async function selectTask(title: string) {
   expect(row).toBeDefined(); await act(async () => row!.click()); await flush();
 }
 
+it('keeps the Design route while editing a selected asset with the library form', async () => {
+  const destination = mediaEditorDestination('text-to-image');
+  await act(async () => root.render(<AssetsPage active routeId="picture" onAssetRoute={vi.fn()} studio={{
+    destination, initialTab: 'library', remember: vi.fn(), chooseModel: vi.fn(),
+    catalog: { catalog: undefined, failed: false, retry: vi.fn() },
+  }} />));
+  await flush();
+  await flush();
+  await click('Edit as new version');
+  expect(composer.studio).toBeUndefined();
+  expect(composer.generationStudio?.destination).toBe(destination);
+});
+
 it('retries a failed image from the active cloud Design studio without trusting historical parameters', async () => {
   setCachedCloudDisklessMode(true);
   try {

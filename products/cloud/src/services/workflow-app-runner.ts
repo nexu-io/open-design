@@ -309,7 +309,7 @@ export class WorkflowAppRunner {
       await advanceDramaAdRun(
         {
           store: this.store,
-          mediaJobs: run.appSlug === 'drama-ad' ? dramaMediaJobs(this.mediaJobs) : this.mediaJobs,
+          mediaJobs: dramaMediaJobs(this.mediaJobs),
           listModels: this.listModels,
           resolveProducts: this.resolveProducts,
           readAssetBytes: this.readAssetBytes,

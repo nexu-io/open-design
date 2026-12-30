@@ -4,6 +4,29 @@ import { workflowAppsApiPath, type WorkflowAppRunRecord } from '../../shared/wor
 import type { MediaJobPort } from '../../src/routes/models.ts';
 import { makeAuth, mountTestApp } from './workflow-apps-fixtures.ts';
 
+it('routes a workspace drama orchestrator through Design independently of the app slug', async () => {
+  const auth = makeAuth({ externalWorkspaceId: 'team', amrWorkspaceMemberId: 'member', amrWorkspaceRole: 'owner' });
+  const { app, runner, store, media } = mountTestApp({ defaultAuth: auth, pollsBeforeComplete: 0 });
+  runner.nudge = () => {};
+  const custom = await store.createApp({ userId: auth.userId, workspaceId: auth.workspaceId }, {
+    name: 'Custom drama', slug: 'custom-drama', orchestratorKind: 'drama_ad',
+  });
+  const response = await app.request(workflowAppsApiPath('/' + custom.slug + '/runs'), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mode: 'confirm_turnaround', items: [{ title: 'Ad', script: '(1) 4s\nA: Hello!' }] }),
+  });
+  assert.equal(response.status, 201);
+  const submit = media.port.submitGeneration;
+  const calls: unknown[] = [];
+  media.port.submitGeneration = async (actor, input, context) => {
+    calls.push([context?.workflowApp, input.modality, actor.externalWorkspaceId]);
+    return submit(actor, input, context);
+  };
+  await runner.tickOnce();
+  await runner.tickOnce();
+  assert.deepEqual(calls, [['drama-ad', 'image', 'team']]);
+});
+
 it('waits for drama image approval and resumes only clip five on concurrent recovery requests', async () => {
   const auth = makeAuth({ externalWorkspaceId: 'team', amrWorkspaceMemberId: 'member', amrWorkspaceRole: 'owner' });
   const { app, runner, media, memStorage } = mountTestApp({ defaultAuth: auth, pollsBeforeComplete: 0 });
