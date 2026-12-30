@@ -138,7 +138,9 @@ export function MediaModelPopover({
         onOpenChange(next);
       }}
       anchor={imageSettings?.anchor}
-      collisionAvoidance={imageSettings?.anchor ? { side: 'none', align: 'shift' } : undefined}
+      collisionAvoidance={imageSettings?.compact
+        ? { side: 'flip', align: 'shift', fallbackAxisSide: 'none' }
+        : imageSettings?.anchor ? { side: 'none', align: 'shift' } : undefined}
       side={imageSettings?.compact ? 'bottom' : side}
       align={align}
       initialFocus={false}

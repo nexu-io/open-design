@@ -469,3 +469,47 @@ it('persists media threads in cloud PostgreSQL API, migrates legacy localStorage
   await act(async () => media.refresh());
   expect(media.unavailable.has('older-deep')).toBe(true);
 });
+
+it.each([
+  { label: '1-char remoteId', id: 'resume-1', remoteId: 'r' },
+  { label: '180-char remoteId', id: 'resume-180', remoteId: 'x'.repeat(180) },
+])('offers action=resume before Generate again for unresolved interrupted jobs ($label)', async ({ id, remoteId }) => {
+  await act(async () => root.render(<View />));
+  const interrupted: GenerationJob = {
+    ...job(id, 'failed'),
+    model: { id: 'opendesign:nano-banana-3', label: 'Nano Banana 3', provider: 'opendesign', modelId: 'nano-banana-3', modality: 'image' },
+    remoteId,
+    error: 'Polling stopped before provider finished',
+  };
+  await act(async () => media.append(undefined, [interrupted], tool));
+
+  expect(host.querySelectorAll('article')).toHaveLength(1);
+  expect(host.textContent).toContain('Generation needs attention');
+  expect(host.textContent).not.toContain('Generation failed');
+  expect(host.textContent).toContain('Check original task');
+  expect(host.textContent).not.toContain('Generate again');
+
+  const checkButton = Array.from(host.querySelectorAll<HTMLButtonElement>('.mc-wait button'))
+    .find(btn => btn.textContent?.includes('Check original task'))!;
+  expect(checkButton).toBeTruthy();
+
+  vi.mocked(assetRequest).mockResolvedValueOnce({
+    job: { ...interrupted, state: 'running', phase: 'resuming', error: undefined },
+  });
+  await act(async () => checkButton.click());
+
+  expect(assetRequest).toHaveBeenCalledExactlyOnceWith({
+    action: 'resume',
+    jobId: id,
+    requestId: 'resume-' + id,
+  });
+  expect(host.querySelectorAll('article')).toHaveLength(1);
+  expect(media.active?.turns).toHaveLength(1);
+  expect(host.textContent).toContain('Generating');
+
+  // Once the provider confirms terminal failure, recovery hides and Generate again returns.
+  await act(async () => media.merge([{ ...interrupted, state: 'failed', remoteTerminal: true }]));
+  expect(host.textContent).toContain('Generation failed');
+  expect(host.textContent).not.toContain('Check original task');
+  expect(host.textContent).toContain('Generate again');
+});

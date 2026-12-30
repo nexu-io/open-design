@@ -172,3 +172,62 @@ it('submits a reference clip without converting it into a first frame or sending
   }));
   expect(generate.mock.calls[0][0]).not.toHaveProperty('capabilityId');
 });
+
+it.each([
+  { width: 1330, height: 890 },
+  { width: 1440, height: 900 },
+])('flips compact model settings above the bottom dock and allows selecting the second model and editing parameters at $width×$height', async ({ width, height }) => {
+  const { mediaEditorDestination } = await import('./creativeStudios');
+  const { buildOpenDesignPreviewModels } = await import('../../../shared/opendesign-preview-catalog');
+  const previews = buildOpenDesignPreviewModels().filter(candidate => candidate.modality === 'image').slice(0, 2);
+  const models: Model[] = previews.map(candidate => ({ ...candidate, source: 'live' as const }));
+  const chooseModel = vi.fn();
+
+  const prevWidth = window.innerWidth;
+  const prevHeight = window.innerHeight;
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+  const rectSpy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+    if (this.classList.contains('om-dock-card') || this.classList.contains('om-image-settings-trigger')) {
+      return new DOMRect(205, height - 180, 920, 156);
+    }
+    if (this.classList.contains('om-home-media-settings') || this.hasAttribute('data-side')) {
+      return new DOMRect(205, 0, 640, 368);
+    }
+    return new DOMRect(0, 0, width, height);
+  });
+
+  try {
+    function Harness() {
+      const [modelId, setModelId] = useState<string | null>(models[0].id);
+      const [draft, setDraft] = useState<AssetDraft>({ modality: 'image', prompt: 'Follow-up prompt', references: [], model: models[0].id });
+      return <AssetComposer {...props} composerLayout="dock" draft={draft} setDraft={setDraft}
+        studio={{
+          destination: mediaEditorDestination('text-to-image', modelId),
+          catalog: { catalog: cloudState(models), failed: false, retry: vi.fn() },
+          chooseModel: next => { chooseModel(next); setModelId(next); },
+          remember: vi.fn(),
+          homeMediaControls: { mode: 'Image generation', feature: 'All-in-one', scrollRef: { current: null } },
+        }} />;
+    }
+    await act(async () => root.render(<Harness />));
+    await openImageSettings();
+    await vi.waitFor(() => {
+      const popup = document.querySelector<HTMLElement>('.om-home-media-settings');
+      expect(popup).not.toBeNull();
+      expect(popup?.getAttribute('data-side')).toBe('top');
+    });
+    const options = Array.from(document.querySelectorAll<HTMLButtonElement>('.om-home-media-settings [role="listbox"] [role="option"]'));
+    expect(options.length).toBeGreaterThanOrEqual(2);
+    await act(async () => options[1]!.click());
+    expect(chooseModel).toHaveBeenCalledWith(models[1].id);
+    const countOptions = imageOptions('Output count');
+    expect(countOptions.length).toBeGreaterThanOrEqual(2);
+    await act(async () => countOptions[1]!.click());
+    expect(countOptions[1]!.getAttribute('aria-pressed')).toBe('true');
+  } finally {
+    rectSpy.mockRestore();
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: prevWidth });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: prevHeight });
+  }
+});

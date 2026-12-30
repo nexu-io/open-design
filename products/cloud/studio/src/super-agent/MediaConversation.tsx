@@ -5,7 +5,7 @@ import { Button } from 'open-design-ui/button';
 import { Slider } from 'open-design-ui/slider';
 import { Activity, useLayoutEffect, useRef, useState, type ReactEventHandler, type ReactNode } from 'react';
 import { assetMediaUrl } from '../../../shared/asset-library';
-import type { GenerationJob } from '../../../shared/gateway';
+import { resumableJob, type GenerationJob } from '../../../shared/gateway';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import type { AssetDraft } from '../motion/AssetComposer';
@@ -174,12 +174,21 @@ export default function MediaConversation({ thread, media, active, headerNavigat
       };
     });
   };
-  const action = async (job: GenerationJob, source: MediaTool, command: 'cancel' | 'retry' | 'retry_save') => {
+  const action = async (job: GenerationJob, source: MediaTool, command: 'cancel' | 'resume' | 'retry' | 'retry_save') => {
     setBusy(true);
     setError('');
     try {
       if (command === 'cancel') {
         const { job: current } = await assetRequest<{ job: GenerationJob }>({ action: 'cancel', jobId: job.id });
+        media.merge([current]);
+      } else if (command === 'resume') {
+        const epoch = getPrivateCacheEpoch();
+        const { job: current } = await assetRequest<{ job: GenerationJob }>({
+          action: 'resume',
+          jobId: job.id,
+          requestId: 'resume-' + job.id,
+        });
+        if (epoch !== getPrivateCacheEpoch()) return;
         media.merge([current]);
       } else {
         const epoch = getPrivateCacheEpoch();
@@ -227,7 +236,7 @@ function MediaTurnCard({ turn, media, busy, action, reset }: {
   turn: MediaTurn;
   media: ReturnType<typeof useMediaThreads>;
   busy: boolean;
-  action: (job: GenerationJob, source: MediaTool, command: 'cancel' | 'retry' | 'retry_save') => Promise<void>;
+  action: (job: GenerationJob, source: MediaTool, command: 'cancel' | 'resume' | 'retry' | 'retry_save') => Promise<void>;
   reset: (tool: MediaTool, seed?: AssetDraft) => void;
 }) {
   const { t } = useI18n();
@@ -275,18 +284,23 @@ function MediaTurnCard({ turn, media, busy, action, reset }: {
         if (!job) return <div key={turn.ids[index]} className="mc-placeholder" style={{ aspectRatio: sound ? undefined : ratio }} aria-busy="true" />;
         const running = pending(job);
         const queued = job?.state === 'queued' && !job.remoteId && job.phase !== 'resuming' && job.phase !== 'saving';
+        const resumable = resumableJob(job);
+        const accountImage = job.model.provider === 'account' && job.modality === 'image';
         return <div className="mc-wait" key={turn.ids[index]} style={{ aspectRatio: sound ? undefined : ratio }}>
           {sound && running && <div className="mc-skeleton" aria-hidden><RemixIcon name="voiceprint-line" size={26} /><i /></div>}
           <span role="status">{running ? <><Spinner />{cancelling(job) ? t('Cancelling') : queued ? t('Queued') : t('Generating')}</>
-            : job.state === 'cancelled' ? t('Cancelled') : job.state === 'failed' ? t('Generation failed') : t('Result unavailable')}</span>
+            : job.state === 'cancelled' ? t('Cancelled')
+              : resumable || job.savePending ? t('Generation needs attention')
+                : job.state === 'failed' ? t('Generation failed') : t('Result unavailable')}</span>
           {job && running && !cancelling(job) && <Button type="button" variant="plain" disabled={busy} onClick={() => action(job, turn, 'cancel')}>{t('Cancel')}</Button>}
+          {resumable && <Button type="button" variant="plain" disabled={busy} onClick={() => action(job, turn, 'resume')}>{t(accountImage ? 'Continue download' : 'Check original task')}</Button>}
           {job?.savePending && <Button type="button" variant="plain" disabled={busy} onClick={() => action(job, turn, 'retry_save')}>{t('Retry save')}</Button>}
         </div>;
       })}
     </div>
     <div className="mc-tools">
       <Button type="button" variant="plain" onClick={() => reset(turn, draftFor(first, true, turn))}><RemixIcon name="edit-line" size={15} />{t('Edit again')}</Button>
-      {!jobs.some(pending) && <Button type="button" variant="plain" disabled={busy} onClick={() => action(first, turn, 'retry')}><RemixIcon name="refresh-line" size={15} />{t('Generate again')}</Button>}
+      {!jobs.some(job => Boolean(job && (pending(job) || resumableJob(job) || job.savePending))) && <Button type="button" variant="plain" disabled={busy} onClick={() => action(first, turn, 'retry')}><RemixIcon name="refresh-line" size={15} />{t('Generate again')}</Button>}
     </div>
   </article>;
 }
