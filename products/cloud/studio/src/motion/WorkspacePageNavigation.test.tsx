@@ -2029,9 +2029,10 @@ it('keeps /scenarios/:slug detail pages accessible while redirecting the depreca
 it('excludes deprecated low-traffic studios from workspace search', async () => {
   setCachedCloudDisklessMode(true);
   history.replaceState(null, '', '/agent');
+  // The campaign dialog would take focus and close the search.
+  vi.setSystemTime(Date.parse('2027-01-02T12:00:00+08:00'));
   await mount();
   await click('Search workspace');
-  await waitForMount(sidebarInput, 'workspace search input');
   for (const deprecated of ['Cinema Studio', 'Shorts Studio', 'Explainer Studio', '3D Studio']) {
     await typeWorkspaceQuery(sidebarInput()!, deprecated);
     expect(document.querySelector(`.om-sidebar-search-results [aria-label="${deprecated}"]`)).toBeNull();
@@ -2561,6 +2562,7 @@ it('surfaces Game Studio on home through the top bar, the deduplicated game shel
   await click('Game Studio');
   expect(page().specialty?.id).toBe('game');
   expect(location.pathname).toBe('/studios/game');
+  await waitForMount(() => container.querySelector('.om-sa-stream[data-mode="game"] .om-sa-game-footer-controls'), 'game composer');
   const gameComposer = container.querySelector('.om-sa-stream[data-mode="game"] .om-sa-composer')!;
   expect(gameComposer.querySelector('.om-sa-game-footer-controls')).not.toBeNull();
   expect(gameComposer.querySelector('.om-sa-active-mode-pill')).toBeNull();
