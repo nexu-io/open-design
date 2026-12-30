@@ -5,19 +5,21 @@
   height: 22px;
   padding: 0 8px;
   border-radius: var(--motion-radius-full);
-  border: 1px solid color-mix(in srgb, var(--motion-accent) 34%, transparent);
-  background: color-mix(in srgb, var(--motion-accent) 14%, var(--motion-panel));
-  color: var(--motion-accent);
+  border: 1px solid var(--motion-promo-green-pill-border);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
   font-size: 11px;
   font-weight: var(--motion-weight-semibold);
   line-height: 1;
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
-  transition: background var(--motion-duration-fast) var(--motion-ease-out), border-color var(--motion-duration-fast) var(--motion-ease-out);
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    border-color var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 .om-sa-live-failure-gate-btn:hover {
-  background: color-mix(in srgb, var(--motion-accent) 22%, var(--motion-panel));
-  border-color: color-mix(in srgb, var(--motion-accent) 52%, transparent);
+  background: var(--motion-promo-green-pill-bg);
+  border-color: var(--motion-promo-green-border-hover);
 }

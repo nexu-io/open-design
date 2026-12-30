@@ -77,12 +77,15 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
       );
     }
 
-    // Zero overlapping Pilot built-in media/job tools or local-only automation leak into Pilot turns.
+    // Zero overlapping Pilot built-in media/job/image-search tools or local-only automation leak into Pilot turns.
     for (const forbidden of [
       'opendesign_discover',
       'opendesign_capability_run',
       'opendesign_job_read',
       'opendesign_job_write',
+      'opendesign_image_search',
+      'opendesign_image_import',
+      'opendesign_web_search',
       'opendesign_automation',
     ]) {
       assert.equal(PILOT_TURN_TOOL_NAMES.has(forbidden), false, `${forbidden} must not be exposed on Pilot turns`);

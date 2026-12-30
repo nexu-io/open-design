@@ -11,7 +11,7 @@ import { cloudLabels } from '../../collab/cloud-labels';
 import { CloudProjectActions } from './CloudProjectActions';
 import { migrationCopy } from './migration-copy';
 import { workspaceReadOnlyCopy, workspaceReadOnlyMessage, workspaceReadOnlyState } from './workspace-readonly-copy';
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../i18n';
 import { navigate, useRoute } from '../../router';
@@ -26,7 +26,7 @@ import {
   peekCachedWorkspaceProjects,
   setCachedWorkspaceProjects,
 } from '../../providers/design-cloud-cache';
-import { CloudDesignLanding } from './CloudDesignLanding';
+import { CloudDesignLanding, type CloudCatalogFilterRailProps } from './CloudDesignLanding';
 import { preloadableComponent } from '../../../../../shared/preloadableComponent';
 // Both browser entries lazy-load this module only for a cloud workspace.
 import './cloud-ui.css';
@@ -75,6 +75,7 @@ export function CloudWorkspace({
   hideWorkspaceControls = false,
   catalogToolsHost,
   activeScenario,
+  renderCatalogFilterRail,
   externalRevision,
   externalReloadKey,
   onAttachTemplate,
@@ -93,6 +94,7 @@ export function CloudWorkspace({
   hideWorkspaceControls?: boolean;
   catalogToolsHost?: HTMLElement | null;
   activeScenario?: string;
+  renderCatalogFilterRail?: (props: CloudCatalogFilterRailProps) => ReactNode;
   externalRevision?: string;
   externalReloadKey?: number;
   onAttachTemplate?: (item: DesignTemplate) => void;
@@ -122,6 +124,7 @@ export function CloudWorkspace({
         hideWorkspaceControls={hideWorkspaceControls}
         catalogToolsHost={catalogToolsHost}
         activeScenario={activeScenario}
+        renderCatalogFilterRail={renderCatalogFilterRail}
         onAttachTemplate={onAttachTemplate}
         onAttachSystem={onAttachSystem}
         onSelectImageCategory={onSelectImageCategory}
@@ -157,6 +160,7 @@ function Projects({
   hideWorkspaceControls = false,
   catalogToolsHost,
   activeScenario,
+  renderCatalogFilterRail,
   onAttachTemplate,
   onAttachSystem,
   onSelectImageCategory,
@@ -169,6 +173,7 @@ function Projects({
   hideWorkspaceControls?: boolean;
   catalogToolsHost?: HTMLElement | null;
   activeScenario?: string;
+  renderCatalogFilterRail?: (props: CloudCatalogFilterRailProps) => ReactNode;
   onAttachTemplate?: (item: DesignTemplate) => void;
   onAttachSystem?: (item: DesignSystemSummary) => void;
   onSelectImageCategory?: () => void;
@@ -188,7 +193,7 @@ function Projects({
   const [catalogAttempt, retryCatalog] = useState(0);
   const reload = () => refresh(n => n + 1);
   const [projects, setProjects] = useState<DesignProjectSummary[] | undefined>(() =>
-    client.workspaceId === 'guest' ? [] : peekCachedWorkspaceProjects(client.workspaceId, client.workspaceMemberId),
+    catalogOnly || client.workspaceId === 'guest' ? [] : peekCachedWorkspaceProjects(client.workspaceId, client.workspaceMemberId),
   );
   const [trashedProjects, setTrashedProjects] = useState<DesignTrashedProjectSummary[]>();
   const [trashBusyId, setTrashBusyId] = useState<string | null>(null);
@@ -230,7 +235,7 @@ function Projects({
   // Reload only the list. A move in another tab can change either side of the catalog.
   const verifiedContext = oidc ? context : null;
   useEffect(() => {
-    if (client.workspaceId === 'guest') {
+    if (catalogOnly || client.workspaceId === 'guest') {
       setProjects([]);
       setListError(false);
       return;
@@ -257,7 +262,7 @@ function Projects({
       }
     });
     return () => { current = false; };
-  }, [client, revision, refreshSession, verifiedContext]);
+  }, [catalogOnly, client, revision, refreshSession, verifiedContext]);
 
   useEffect(() => {
     if (catalogOnly || isGuest || !client.workspaceMemberId || typeof client.listTrashedProjects !== 'function') {
@@ -343,6 +348,7 @@ function Projects({
       const project = await client.createTemplateProject({ ...input, requestId: crypto.randomUUID() });
       if (!mounted.current) return;
       const pilotMod = prompt && pilotEnabled ? await import('./CloudPilot') : null;
+      if (!mounted.current) return;
       if (prompt && pilotEnabled && pilotMod) pilotMod.setInitialPrompt(client, project.projectId, prompt);
       navigate({ kind: 'project', projectId: project.projectId, fileName: null }, {
         onCancel: () => {
@@ -437,6 +443,7 @@ function Projects({
       <CloudDesignLanding hosted={hosted} pilotEnabled={pilotEnabled} client={client} templates={templates} systems={designSystems}
         projects={projects} trashedProjects={trashedProjects} workspaceReadOnly={workspaceReadOnly} isGuest={isGuest} creating={creating}
         catalogOnly={catalogOnly} activeScenario={activeScenario} headerTools={catalogToolsHost === undefined ? catalogHeaderTools : undefined}
+        renderCatalogFilterRail={renderCatalogFilterRail}
         onAttachTemplate={onAttachTemplate} onAttachSystem={onAttachSystem}
         onSelectImageCategory={onSelectImageCategory} onSelectScenarioCategory={onSelectScenarioCategory}
         create={create}
@@ -481,7 +488,6 @@ function Projects({
             </div>
           </article>;
         }}
-        onOpenProject={openProject}
         renderProject={project => {
           const matchedTemplate = project.templateId ? templates.find(item => item.templateId === project.templateId) : undefined;
           const posterUrl = matchedTemplate?.previewPosterUrl;

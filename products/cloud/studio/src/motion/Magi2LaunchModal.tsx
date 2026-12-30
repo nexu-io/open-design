@@ -43,6 +43,7 @@ import {
   resolveOverrideContent,
   resolvePlacementCta,
   resolvePlacementSpm,
+  sanitizePlacementHtml,
   useGlobalPlacementsState,
 } from './globalPlacementsClient';
 import { PlacementShadowHtml } from './PlacementShadowHtml';
@@ -58,6 +59,107 @@ function prefersReducedMotion(): boolean {
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
+}
+
+function extractNormalizedClause(node: Element): string {
+  let row = '';
+  const appendPart = (rawText: string, asSpecBadge = false) => {
+    const text = rawText.replace(/\s+/g, ' ').trim();
+    if (!text) return;
+    if (!row) {
+      row = text;
+    } else if (asSpecBadge) {
+      row = `${row} · ${text}`;
+    } else if (/^[,.;:!?，。；：！？)]/.test(text)) {
+      row = `${row}${text}`;
+    } else {
+      row = `${row} ${text}`;
+    }
+  };
+
+  const walk = (current: Node) => {
+    if (current.nodeType === 3) {
+      appendPart(current.textContent ?? '');
+      return;
+    }
+    if (current.nodeType !== 1) return;
+    const el = current as Element;
+    if (el.tagName === 'BR') return;
+    const isSpecBadge = el.tagName === 'SPAN' && (el.getAttribute('style') ?? '').includes('rgba');
+    if (isSpecBadge && !el.querySelector('br')) {
+      appendPart(el.textContent ?? '', true);
+      return;
+    }
+    if (el.childNodes.length === 0) return;
+    for (const child of Array.from(el.childNodes)) {
+      walk(child);
+    }
+  };
+
+  for (const child of Array.from(node.childNodes)) {
+    walk(child);
+  }
+  return row;
+}
+
+/**
+ * Normalizes multi-row CMS launch modal HTML into a clean two-part hierarchy:
+ * one headline (`<h2>`) followed by one continuous flowing subtitle paragraph (`<p>`)
+ * without forced per-clause line breaks. Interactive, media, or nested-heading bodies
+ * pass through untouched so CMS qualifiers and controls are never lost or duplicated.
+ */
+export function normalizeLaunchBodyHtml(html: string): string {
+  if (typeof document === 'undefined' || !html.includes('<h2')) return html;
+  const safeHtml = sanitizePlacementHtml(html);
+  const root = document.createElement('div');
+  root.innerHTML = safeHtml;
+  let container: Element = root;
+  while (
+    container.childElementCount === 1 &&
+    container.firstElementChild?.tagName === 'DIV' &&
+    Array.from(container.childNodes).every(node => node.nodeType === 1 || !(node.textContent ?? '').trim())
+  ) {
+    container = container.firstElementChild;
+  }
+  if (container.querySelector('a, button, img, svg, video, [data-placement-close], [data-placement-countdown]')) {
+    return html;
+  }
+  const headings = Array.from(container.querySelectorAll('h2'));
+  if (headings.length !== 1) return html;
+  const heading = headings[0]!;
+  if (heading.parentElement !== container) return html;
+  const headingText = extractNormalizedClause(heading);
+  if (!headingText) return html;
+
+  const clauses: string[] = [];
+  for (const child of Array.from(container.childNodes)) {
+    if (child === heading) continue;
+    if (child.nodeType === 3) {
+      const text = (child.textContent ?? '').replace(/\s+/g, ' ').trim();
+      if (text) clauses.push(text);
+      continue;
+    }
+    if (child.nodeType !== 1) continue;
+    const clause = extractNormalizedClause(child as Element);
+    if (clause) clauses.push(clause);
+  }
+  if (clauses.length === 0) return html;
+
+  const combinedText = clauses.join('');
+  const isCjk = /[\u4e00-\u9fff\u3040-\u30ff]/.test(combinedText);
+  const separator = isCjk ? '，' : ' · ';
+  const prose = clauses
+    .map(clause => clause.replace(/[，。,;；·\s]+$/g, ''))
+    .filter(Boolean)
+    .join(separator);
+
+  const out = document.createElement('div');
+  const h2 = document.createElement('h2');
+  h2.textContent = headingText;
+  const p = document.createElement('p');
+  p.textContent = prose;
+  out.append(h2, p);
+  return out.outerHTML;
 }
 
 function shouldSkipAutoplayVideo(): boolean {
@@ -110,7 +212,6 @@ export function Magi2LaunchModal({
   const hrsRef = useRef<HTMLSpanElement | null>(null);
   const minRef = useRef<HTMLSpanElement | null>(null);
   const secRef = useRef<HTMLSpanElement | null>(null);
-  const msRef = useRef<HTMLSpanElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const closingRef = useRef(false);
   const settledRef = useRef(false);
@@ -236,14 +337,12 @@ export function Magi2LaunchModal({
     let prevH = initial ? String(initial[0]).padStart(2, '0') : '';
     let prevM = initial ? String(initial[1]).padStart(2, '0') : '';
     let prevS = initial ? String(initial[2]).padStart(2, '0') : '';
-    let prevCs = initial ? String(initial[3]).padStart(2, '0') : '';
 
     const renderCountdown = () => {
-      const [h, m, s, cs] = readMagi2CountdownParts(Date.now(), forcePreview);
+      const [h, m, s] = readMagi2CountdownParts(Date.now(), forcePreview);
       const nextH = String(h).padStart(2, '0');
       const nextM = String(m).padStart(2, '0');
       const nextS = String(s).padStart(2, '0');
-      const nextCs = String(cs).padStart(2, '0');
       if (hrsRef.current && nextH !== prevH) {
         prevH = nextH;
         hrsRef.current.textContent = nextH;
@@ -255,10 +354,6 @@ export function Magi2LaunchModal({
       if (secRef.current && nextS !== prevS) {
         prevS = nextS;
         secRef.current.textContent = nextS;
-      }
-      if (msRef.current && nextCs !== prevCs) {
-        prevCs = nextCs;
-        msRef.current.textContent = nextCs;
       }
     };
 
@@ -307,7 +402,6 @@ export function Magi2LaunchModal({
       }
     });
 
-    const intervalMs = prefersReducedMotion() ? 1000 : 100;
     const clockTimer = window.setInterval(() => {
       if (document.hidden) return;
       if (!forcePreview && !blackFridayActive()) {
@@ -315,7 +409,7 @@ export function Magi2LaunchModal({
         return;
       }
       renderCountdown();
-    }, intervalMs);
+    }, 1000);
 
     const onVisibilityChange = () => {
       const video = videoRef.current;
@@ -382,7 +476,7 @@ export function Magi2LaunchModal({
   if (!initialCountdownRef.current) {
     initialCountdownRef.current = readMagi2CountdownParts(Date.now(), forcePreview);
   }
-  const [initH, initM, initS, initCs] = initialCountdownRef.current;
+  const [initH, initM, initS] = initialCountdownRef.current;
 
   const handleCtaClick = (event: MouseEvent<HTMLAnchorElement>) => {
     const clickedEntryId = entryId;
@@ -528,24 +622,50 @@ export function Magi2LaunchModal({
                 </svg>
               </Button>
 
+              {activeCmsModal?.countdown?.enabled !== false && (
+                <time
+                  className={styles.countdown}
+                  data-testid="magi2-launch-modal-clock"
+                  role="timer"
+                  aria-live="off"
+                >
+                  <span className={styles.countdownLabel}>{activeCmsModal?.countdown?.label || copy.countdownPrefix}</span>
+                  <span className={styles.countdownTime}>
+                    <span className={styles.digitSeg} ref={hrsRef}>{String(initH).padStart(2, '0')}</span>
+                    <span className={styles.colon} aria-hidden="true">:</span>
+                    <span className={styles.digitSeg} ref={minRef}>{String(initM).padStart(2, '0')}</span>
+                    <span className={styles.colon} aria-hidden="true">:</span>
+                    <span className={styles.digitSeg} ref={secRef}>{String(initS).padStart(2, '0')}</span>
+                  </span>
+                </time>
+              )}
+
               <div className={styles.heroCopy}>
                 {activeCmsModal?.bodyHtml ? (
                   <PlacementShadowHtml
-                    html={activeCmsModal.bodyHtml}
+                    html={normalizeLaunchBodyHtml(activeCmsModal.bodyHtml)}
                     tracking={activeCmsModal.tracking}
                     fallbackAttributedUrl={ctaHref}
-                    extraCss="h1,h2,h3,p,div{text-wrap:balance;}"
+                    extraCss="h2{text-wrap:balance;}"
+                    themeCss={
+                      "h2,h2[style*='linear-gradient']{margin:0!important;font-family:var(--motion-promo-font-display)!important;background:linear-gradient(96deg,var(--motion-promo-slate-white) 0%,var(--motion-promo-slate-white) 56%,var(--motion-promo-slate-sub) 100%)!important;-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent!important;color:var(--motion-promo-slate-white)!important;font-size:clamp(23px,2.3vw,26px)!important;font-weight:600!important;line-height:1.22!important;letter-spacing:-0.025em!important;}" +
+                      "p{margin:14px 0 0!important;font-size:13px!important;font-weight:400!important;line-height:1.68!important;letter-spacing:0!important;color:color-mix(in srgb,var(--motion-promo-slate-sub) 76%,transparent)!important;text-wrap:pretty;}" +
+                      "div[style*='gap:8px']{margin:14px 0 0!important;gap:5px!important;font-size:13px!important;font-weight:400!important;line-height:1.65!important;color:color-mix(in srgb,var(--motion-promo-slate-sub) 76%,transparent)!important;}" +
+                      "span[style*='linear-gradient'],span[style*='rgba']{background:none!important;border:0!important;padding:0!important;border-radius:0!important;font-size:inherit!important;font-weight:inherit!important;color:inherit!important;}" +
+                      "div[style*='linear-gradient']{background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;-webkit-text-fill-color:color-mix(in srgb,var(--motion-promo-slate-sub) 76%,transparent)!important;color:color-mix(in srgb,var(--motion-promo-slate-sub) 76%,transparent)!important;font-size:13px!important;font-weight:400!important;}"
+                    }
                     onClose={() => closeModal(true, 'pointer', 'close_button')}
                   />
                 ) : (
                   <>
-                    <div className={styles.eyebrow} data-testid="magi2-launch-modal-eyebrow">
-                      {copy.eyebrow}
-                    </div>
                     <Dialog.Title className={styles.headline} data-testid="magi2-launch-modal-headline">
                       {copy.headline}
                     </Dialog.Title>
                     <p className={styles.desc} data-testid="magi2-launch-modal-desc">
+                      <span className={styles.eyebrow} data-testid="magi2-launch-modal-eyebrow">
+                        {copy.eyebrow}
+                      </span>
+                      {' · '}
                       {copy.description.map((segment, index) =>
                         segment.strong ? (
                           <strong key={`${index}-${segment.text}`}>{segment.text}</strong>
@@ -586,28 +706,6 @@ export function Magi2LaunchModal({
                     </svg>
                   </a>
                 </div>
-
-                {activeCmsModal?.countdown?.enabled !== false && (
-                <time
-                  className={styles.countdown}
-                  data-testid="magi2-launch-modal-clock"
-                  role="timer"
-                  aria-live="off"
-                >
-                  <span className={styles.countdownLabel}>{activeCmsModal?.countdown?.label || copy.countdownPrefix}</span>
-                  <span className={styles.countdownTime}>
-                    <span className={styles.digitSeg} ref={hrsRef}>{String(initH).padStart(2, '0')}</span>
-                    <span className={styles.colon} aria-hidden="true">:</span>
-                    <span className={styles.digitSeg} ref={minRef}>{String(initM).padStart(2, '0')}</span>
-                    <span className={styles.colon} aria-hidden="true">:</span>
-                    <span className={styles.digitSeg} ref={secRef}>{String(initS).padStart(2, '0')}</span>
-                    <span className={styles.msGroup}>
-                      <span className={styles.dot} aria-hidden="true">.</span>
-                      <span className={styles.digitSeg} ref={msRef} data-testid="magi2-launch-modal-ms">{String(initCs).padStart(2, '0')}</span>
-                    </span>
-                  </span>
-                </time>
-                )}
               </div>
             </div>
               </>

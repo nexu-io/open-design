@@ -519,12 +519,13 @@ export class StorageService implements StoragePort {
       if (!response.Body) {
         throw new CloudError('STORAGE_ERROR', `Empty S3 response body for ${key}`, { status: 502 });
       }
+      const stream = response.Body as Readable;
       if (maxBytes !== undefined && response.ContentLength !== undefined && response.ContentLength > maxBytes) {
+        stream.destroy();
         throw new CloudError('INVALID_ARGUMENT', `Object ${key} exceeds maximum size of ${maxBytes} bytes`, {
           status: 413,
         });
       }
-      const stream = response.Body as Readable;
       if (signal) addAbortSignal(signal, stream);
       const chunks: Buffer[] = [];
       let total = 0;

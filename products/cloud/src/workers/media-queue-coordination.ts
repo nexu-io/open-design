@@ -16,6 +16,7 @@ export {
 };
 
 export interface BalanceCircuitBlock {
+  readonly accountWide: boolean;
   readonly errorCode: string;
   readonly errorMessage: string;
 }
@@ -122,12 +123,12 @@ function modelBalanceBlockKey(
   return `om:media:bal:${workspaceId}:${actorId}:${modality}:${modelId}`;
 }
 
-function parseBalanceBlockJson(raw: string | null): BalanceCircuitBlock | null {
+function parseBalanceBlockJson(raw: string | null, accountWide: boolean): BalanceCircuitBlock | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as { errorCode?: unknown; errorMessage?: unknown };
     if (typeof parsed.errorCode === 'string' && typeof parsed.errorMessage === 'string') {
-      return { errorCode: parsed.errorCode, errorMessage: parsed.errorMessage };
+      return { accountWide, errorCode: parsed.errorCode, errorMessage: parsed.errorMessage };
     }
   } catch {
     // fail-open: ignore malformed cached JSON in balance circuit-breaker key.
@@ -232,7 +233,7 @@ export class InMemoryMediaQueueCoordinationStore implements MediaQueueCoordinati
       !accountRaw && params.modelId !== FREE_GRANT_EXEMPT_MODEL_ID
         ? this.read(modelBalanceBlockKey(params.workspaceId, params.actorId, params.modality, params.modelId), nowMs)
         : null;
-    return parseBalanceBlockJson(accountRaw ?? modelRaw);
+    return parseBalanceBlockJson(accountRaw ?? modelRaw, accountRaw !== null);
   }
 
   async setBalanceBlock(params: {
@@ -338,7 +339,7 @@ export class RedisMediaQueueCoordinationStore implements MediaQueueCoordinationS
               modelBalanceBlockKey(params.workspaceId, params.actorId, params.modality, params.modelId),
             )
           : null;
-      return parseBalanceBlockJson(accountRaw ?? modelRaw);
+      return parseBalanceBlockJson(accountRaw ?? modelRaw, accountRaw !== null);
     } catch {
       // fail-open: best-effort balance circuit-breaker lookup.
       return null;

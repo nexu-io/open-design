@@ -192,7 +192,9 @@
     "**Go from $7/mo** · save more annually": "**Go $7/月起** · 年付更省更划算",
     "**Lock in annual pricing** · prorated credit": "**锁定年付低价** · 剩余周期按比例折抵",
     "**Prorated upgrade** · pay only the difference": "**补差价无缝升级** · 剩余年付余额直抵",
-    "**From $200/mo** · up to $8,000/mo pool": "**$200/月起** · 最高 $8,000/月顶配额度池"
+    "**From $200/mo** · up to $8,000/mo pool": "**$200/月起** · 最高 $8,000/月顶配额度池",
+    "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 & HappyWan** 无限用",
+    "**Go from $7/mo** · all studios": "**Go $7/月起** · 全工作室通用"
   },
   "ja": {
     "Black Friday campaign banner": "ブラックフライデーキャンペーンバナー",
@@ -387,7 +389,9 @@
     "**Prorated upgrade** · pay only the difference": "**差額のみでアップグレード** · 残額を自動充当",
     "**From $200/mo** · up to $8,000/mo pool": "**月額$200〜** · 最大$8,000/月の最上位枠",
     "**Higher concurrency** for parallel cloud builds": "**高同時実行**でクラウド並列制作を高速化",
-    "**10 flagships unlimited** across all studios": "**10モデル無制限** · 全スタジオ横断で創作"
+    "**10 flagships unlimited** across all studios": "**10モデル無制限** · 全スタジオ横断で創作",
+    "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3＆HappyWan** 無制限",
+    "**Go from $7/mo** · all studios": "**Go 月額$7〜** · 全スタジオ対応"
   },
   "ko": {
     "Black Friday campaign banner": "블랙프라이데이 캠페인 배너",
@@ -582,7 +586,9 @@
     "**Prorated upgrade** · pay only the difference": "**차액만 결제해 업그레이드** · 잔여 금액 자동 적용",
     "**From $200/mo** · up to $8,000/mo pool": "**월 $200부터** · 최대 월 $8,000 플래그십 한도",
     "**Higher concurrency** for parallel cloud builds": "**더 높은 동시 처리**로 클라우드 병렬 제작 가속",
-    "**10 flagships unlimited** across all studios": "**10개 플래그십 무제한** · 모든 스튜디오 지원"
+    "**10 flagships unlimited** across all studios": "**10개 플래그십 무제한** · 모든 스튜디오 지원",
+    "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 & HappyWan** 무제한",
+    "**Go from $7/mo** · all studios": "**Go 월 $7부터** · 전 스튜디오"
   },
   "de": {
     "Black Friday campaign banner": "Black-Friday-Aktionsbanner",
@@ -777,7 +783,9 @@
     "**Prorated upgrade** · pay only the difference": "**Anteiliges Upgrade** · nur Differenz zahlen",
     "**From $200/mo** · up to $8,000/mo pool": "**Ab 200 $/Monat** · bis zu 8.000 $/Monat Kontingent",
     "**Higher concurrency** for parallel cloud builds": "**Höhere Parallelität** für parallele Cloud-Builds",
-    "**10 flagships unlimited** across all studios": "**10 Flaggschiffe unbegrenzt** in allen Studios"
+    "**10 flagships unlimited** across all studios": "**10 Flaggschiffe unbegrenzt** in allen Studios",
+    "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 & HappyWan** unbegrenzt",
+    "**Go from $7/mo** · all studios": "**Go ab 7 $/Mo.** · alle Studios"
   },
   "fr": {
     "Black Friday campaign banner": "Bannière de la campagne Black Friday",
@@ -972,7 +980,9 @@
     "**Prorated upgrade** · pay only the difference": "**Mise à niveau au prorata** · payez la différence",
     "**From $200/mo** · up to $8,000/mo pool": "**Dès 200 $/mois** · jusqu'à 8 000 $/mois de quota",
     "**Higher concurrency** for parallel cloud builds": "**Concurrence accrue** pour vos builds cloud parallèles",
-    "**10 flagships unlimited** across all studios": "**10 modèles illimités** dans tous les studios"
+    "**10 flagships unlimited** across all studios": "**10 modèles illimités** dans tous les studios",
+    "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 & HappyWan** illimités",
+    "**Go from $7/mo** · all studios": "**Go dès 7 $/mois** · tous studios"
   },
   "ru": {
     "Black Friday campaign banner": "Баннер акции «Чёрная пятница»",
@@ -1167,7 +1177,9 @@
     "**Prorated upgrade** · pay only the difference": "**Доплата только разницы** · зачёт остатка года",
     "**From $200/mo** · up to $8,000/mo pool": "**От $200/мес** · пул лимитов до $8 000/мес",
     "**Higher concurrency** for parallel cloud builds": "**Выше параллельность** для облачных сборок",
-    "**10 flagships unlimited** across all studios": "**10 флагманов безлимитно** во всех студиях"
+    "**10 flagships unlimited** across all studios": "**10 флагманов безлимитно** во всех студиях",
+    "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 и HappyWan** безлимит",
+    "**Go from $7/mo** · all studios": "**Go от $7/мес** · все студии"
   },
   "es": {
     "Black Friday campaign banner": "Banner de la campaña Black Friday",
@@ -1362,7 +1374,9 @@
     "**Prorated upgrade** · pay only the difference": "**Mejora prorrateada** · paga solo la diferencia",
     "**From $200/mo** · up to $8,000/mo pool": "**Desde $200/mes** · cuota de hasta $8,000/mes",
     "**Higher concurrency** for parallel cloud builds": "**Mayor concurrencia** para tareas en paralelo en la nube",
-    "**10 flagships unlimited** across all studios": "**10 modelos ilimitados** en todos los estudios"
+    "**10 flagships unlimited** across all studios": "**10 modelos ilimitados** en todos los estudios",
+    "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 y HappyWan** ilimitados",
+    "**Go from $7/mo** · all studios": "**Go desde $7/mes** · todos los estudios"
   },
   "pt-BR": {
     "Black Friday campaign banner": "Banner da campanha Black Friday",
@@ -1557,7 +1571,9 @@
     "**Prorated upgrade** · pay only the difference": "**Upgrade proporcional** · pague só a diferença",
     "**From $200/mo** · up to $8,000/mo pool": "**A partir de US$ 200/mês** · até US$ 8.000/mês",
     "**Higher concurrency** for parallel cloud builds": "**Maior concorrência** para criações paralelas na nuvem",
-    "**10 flagships unlimited** across all studios": "**10 modelos ilimitados** em todos os estúdios"
+    "**10 flagships unlimited** across all studios": "**10 modelos ilimitados** em todos os estúdios",
+    "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 e HappyWan** ilimitados",
+    "**Go from $7/mo** · all studios": "**Go a partir de $7/mês** · tudo"
   },
   "it": {
     "Black Friday campaign banner": "Banner della campagna Black Friday",
@@ -1752,7 +1768,9 @@
     "**Prorated upgrade** · pay only the difference": "**Upgrade proporzionale** · paghi solo la differenza",
     "**From $200/mo** · up to $8,000/mo pool": "**Da 200 $/mese** · fino a 8.000 $/mese di quota",
     "**Higher concurrency** for parallel cloud builds": "**Maggiore concorrenza** per build cloud parallele",
-    "**10 flagships unlimited** across all studios": "**10 modelli illimitati** in tutti gli studi"
+    "**10 flagships unlimited** across all studios": "**10 modelli illimitati** in tutti gli studi",
+    "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 e HappyWan** illimitati",
+    "**Go from $7/mo** · all studios": "**Go da 7 $/mese** · tutti gli studi"
   },
   "tr": {
     "Black Friday campaign banner": "Black Friday kampanya banner'ı",
@@ -1947,6 +1965,8 @@
     "**Prorated upgrade** · pay only the difference": "**Kıstelyevm yükseltme** · yalnızca farkı öde",
     "**From $200/mo** · up to $8,000/mo pool": "**Ayda $200'dan** · aylık $8.000'a kadar kota",
     "**Higher concurrency** for parallel cloud builds": "Paralel bulut üretimleri için **daha yüksek eşzamanlılık**",
-    "**10 flagships unlimited** across all studios": "Tüm stüdyolarda **10 amiral gemisi sınırsız**"
+    "**10 flagships unlimited** across all studios": "Tüm stüdyolarda **10 amiral gemisi sınırsız**",
+    "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 & HappyWan** sınırsız",
+    "**Go from $7/mo** · all studios": "**Go ayda $7'dan** · tüm stüdyolar"
   }
 }

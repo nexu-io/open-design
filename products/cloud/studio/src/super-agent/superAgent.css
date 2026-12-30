@@ -2833,24 +2833,16 @@ button.om-sa-stream-title:hover:not(:disabled) {
 }
 
 .om-sa-model-tag[data-tone='yearend'] {
-  border: 0;
-  background: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 26%, transparent),
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 24%, transparent)
-  );
-  color: var(--motion-yearend-arcade-badge-fg);
+  border: 1px solid var(--motion-promo-green-pill-border);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
   font-weight: var(--motion-weight-semibold);
 }
 
 :where([data-theme='paper']) .om-sa-model-tag[data-tone='yearend'] {
-  border: 0;
-  background: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 12%, transparent),
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 18%, transparent)
-  );
-  color: var(--motion-yearend-arcade-extrude-1);
+  border: 1px solid var(--motion-promo-green-pill-border);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
 }
 
 .om-sa-model-yearend-bar {
@@ -2859,20 +2851,17 @@ button.om-sa-stream-title:hover:not(:disabled) {
   gap: var(--motion-space-6);
   margin: 0 var(--motion-space-8) var(--motion-space-6);
   padding: 6px 7px 6px 10px;
-  border: 0;
-  border-radius: var(--motion-radius-md);
-  background: linear-gradient(
-    108deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 54%, var(--motion-panel)) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-neon) 62%, var(--motion-panel)) 100%
-  );
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 14%, transparent);
-  color: var(--motion-yearend-arcade-white);
+  border: 1px solid var(--motion-promo-green-border);
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-promo-strip-bg);
+  background-clip: padding-box;
+  box-shadow: none;
+  color: var(--motion-strong);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-medium);
   line-height: 1.3;
   text-decoration: none;
-  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 .om-sa-model-yearend-copy {
@@ -2891,8 +2880,8 @@ button.om-sa-stream-title:hover:not(:disabled) {
   height: 22px;
   padding: 0 10px;
   border-radius: var(--motion-radius-full);
-  background: var(--motion-yearend-arcade-white);
-  color: var(--motion-yearend-arcade-ink-deep);
+  background: var(--motion-promo-mono-cta);
+  color: var(--motion-promo-mono-cta-ink);
   font-size: 11px;
   font-weight: var(--motion-weight-semibold);
   line-height: 1;
@@ -2900,44 +2889,35 @@ button.om-sa-stream-title:hover:not(:disabled) {
 }
 
 :where([data-theme='paper']) .om-sa-model-yearend-cta {
-  background: var(--motion-yearend-arcade-violet);
-  color: var(--motion-yearend-arcade-white);
+  background: var(--motion-promo-mono-cta);
+  color: var(--motion-promo-mono-cta-ink);
 }
 
 .om-sa-model-yearend-bar > svg:first-child {
-  color: var(--motion-creation-home-accent);
+  color: var(--motion-promo-green-accent);
   flex: none;
 }
 
 :where([data-theme='paper']) .om-sa-model-yearend-bar > svg:first-child {
-  color: var(--motion-success);
+  color: var(--motion-promo-green-accent);
 }
 
 .om-sa-model-yearend-bar:hover {
-  background: linear-gradient(
-    108deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 68%, var(--motion-panel)) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-neon) 76%, var(--motion-panel)) 100%
-  );
+  border-color: var(--motion-promo-green-border-hover);
+  background: var(--motion-promo-strip-bg);
   text-decoration: none;
 }
 
 :where([data-theme='paper']) .om-sa-model-yearend-bar {
-  background: linear-gradient(
-    108deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 12%, var(--motion-panel)) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, var(--motion-panel)) 100%
-  );
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-violet) 20%, transparent);
-  color: var(--motion-yearend-arcade-extrude-1);
+  border-color: var(--motion-promo-green-border);
+  background: var(--motion-promo-strip-bg);
+  box-shadow: none;
+  color: var(--motion-strong);
 }
 
 :where([data-theme='paper']) .om-sa-model-yearend-bar:hover {
-  background: linear-gradient(
-    108deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 15%, var(--motion-panel)) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, var(--motion-panel)) 100%
-  );
+  border-color: var(--motion-promo-green-border-hover);
+  background: var(--motion-promo-strip-bg);
 }
 
 .om-sa-model-thinking-col {
@@ -11003,24 +10983,24 @@ button.om-sa-stream-title:hover:not(:disabled) {
   text-align: center;
 }
 .om-sa-action-card[data-paid='true'] .om-sa-deliverable-btn[data-primary] {
-  background: var(--motion-creation-home-accent);
-  color: var(--motion-creation-home-accent-ink);
+  background: var(--motion-promo-green-cta);
+  color: var(--motion-promo-green-cta-ink);
   font-weight: var(--motion-weight-semibold);
 }
 
 .om-sa-action-card[data-paid='true'] .om-sa-deliverable-btn[data-primary]:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--motion-creation-home-accent) 88%, var(--motion-strong));
-  color: var(--motion-creation-home-accent-ink);
+  background: var(--motion-promo-green-cta-hover);
+  color: var(--motion-promo-green-cta-ink);
 }
 
 :where([data-theme="paper"]) .om-sa-action-card[data-paid='true'] .om-sa-deliverable-btn[data-primary] {
-  background: color-mix(in srgb, var(--motion-creation-home-accent) 92%, var(--motion-strong));
-  color: var(--motion-creation-home-accent-ink);
+  background: var(--motion-promo-green-cta);
+  color: var(--motion-promo-green-cta-ink);
 }
 
 :where([data-theme="paper"]) .om-sa-action-card[data-paid='true'] .om-sa-deliverable-btn[data-primary]:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--motion-creation-home-accent) 84%, var(--motion-strong));
-  color: var(--motion-creation-home-accent-ink);
+  background: var(--motion-promo-green-cta-hover);
+  color: var(--motion-promo-green-cta-ink);
 }
 
 /* Structured three-band layout for paid upgrade / concurrency cards (elevated panel surface) */
@@ -11044,14 +11024,16 @@ button.om-sa-stream-title:hover:not(:disabled) {
 }
 
 .om-sa-action-card-tag[data-tone='yearend'] {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-violet) 20%, transparent);
-  color: var(--motion-yearend-arcade-badge-fg);
+  border: 1px solid var(--motion-promo-green-pill-border);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
   font-weight: var(--motion-weight-semibold);
 }
 
 :where([data-theme='paper']) .om-sa-action-card-tag[data-tone='yearend'] {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-violet) 14%, transparent);
-  color: var(--motion-yearend-arcade-extrude-1);
+  border: 1px solid var(--motion-promo-green-pill-border);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
 }
 
 .om-sa-action-card-body {
@@ -11073,6 +11055,10 @@ button.om-sa-stream-title:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: var(--motion-space-6);
+  padding: 9px 12px;
+  border: 1px solid var(--motion-promo-kv-border);
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-promo-kv-bg);
 }
 
 .om-sa-action-card-kv {
@@ -11105,31 +11091,26 @@ button.om-sa-stream-title:hover:not(:disabled) {
   color: var(--motion-warning);
 }
 
-/* Understated Year-End discount incentive strip layered inside Super Agent upgrade cards during active campaigns. */
+/* Pricing 2026 airy pastel cool spring-green bottom-glow incentive strip layered inside Super Agent upgrade cards. */
 .om-sa-action-card-promo {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--motion-space-8);
-  padding: 7px 10px;
-  border-radius: var(--motion-radius-md);
-  background: linear-gradient(
-    108deg,
-    color-mix(in srgb, var(--motion-panel) 20%, var(--motion-yearend-arcade-violet)) 0%,
-    color-mix(in srgb, var(--motion-panel) 20%, var(--motion-yearend-arcade-neon)) 100%
-  );
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 14%, transparent);
-  color: var(--motion-yearend-arcade-white);
+  padding: 8px 11px;
+  border: 1px solid var(--motion-promo-green-border);
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-promo-strip-bg);
+  background-clip: padding-box;
+  box-shadow: none;
+  color: var(--motion-strong);
 }
 
 :where([data-theme="paper"]) .om-sa-action-card-promo {
-  background: linear-gradient(
-    108deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 12%, var(--motion-panel)) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, var(--motion-panel)) 100%
-  );
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-violet) 20%, transparent);
-  color: var(--motion-yearend-arcade-extrude-1);
+  border-color: var(--motion-promo-green-border);
+  background: var(--motion-promo-strip-bg);
+  box-shadow: none;
+  color: var(--motion-strong);
 }
 
 .om-sa-action-card-promo-copy {
@@ -11144,11 +11125,11 @@ button.om-sa-stream-title:hover:not(:disabled) {
 
 .om-sa-action-card-promo-copy > svg {
   flex: none;
-  color: var(--motion-creation-home-accent);
+  color: var(--motion-promo-green-accent);
 }
 
 :where([data-theme="paper"]) .om-sa-action-card-promo-copy > svg {
-  color: var(--motion-success);
+  color: var(--motion-promo-green-accent);
 }
 
 .om-sa-action-card-promo-copy > span {
@@ -11162,20 +11143,22 @@ button.om-sa-stream-title:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 19px;
+  height: 20px;
   padding: 0 7px;
-  border-radius: var(--motion-radius-sm);
-  background: color-mix(in srgb, var(--motion-yearend-arcade-ink-deep) 44%, transparent);
-  color: var(--motion-yearend-arcade-white);
-  font-family: var(--motion-font-mono);
+  border: 1px solid var(--motion-promo-green-pill-border);
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
+  font-family: var(--motion-font-sans);
   font-size: var(--motion-text-step-10);
-  font-weight: var(--motion-weight-bold);
+  font-weight: var(--motion-weight-semibold);
   line-height: 1;
 }
 
 :where([data-theme="paper"]) .om-sa-action-card-promo-badge {
-  background: var(--motion-yearend-arcade-violet);
-  color: var(--motion-yearend-arcade-white);
+  border-color: var(--motion-promo-green-pill-border);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
 }
 
 .om-sa-action-card-foot {

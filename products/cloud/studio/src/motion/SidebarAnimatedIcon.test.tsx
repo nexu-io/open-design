@@ -4,7 +4,12 @@ import path from 'node:path';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { creativeStudios } from '../../../shared/studio-catalog';
 import { SidebarAnimatedIcon } from './SidebarAnimatedIcon';
+import {
+  SIDEBAR_MODALITY_ICONS,
+  WORKSPACE_STUDIO_ICONS,
+} from './sidebarCatalogOrder';
 
 const ANIMATED_ICON_NAMES = [
   'sparkling-square-line',
@@ -62,6 +67,42 @@ describe('SidebarAnimatedIcon', () => {
     expect(marketingIcon?.querySelector('rect')).not.toBeNull();
     expect(marketingIcon?.querySelector('.om-ic-bag-handle')).not.toBeNull();
     expect(marketingIcon?.querySelector('.om-ic-mega-body')).toBeNull();
+  });
+
+  it('maps every workspace primary studio (including Film & Drama tv) and modality to an animated SVG icon', () => {
+    const primaryStudioIds = ['ads', 'tv', 'motion', 'design', 'game'] as const;
+    const resolvedIcons = [
+      ...primaryStudioIds.map(id => {
+        const studio = creativeStudios.find(entry => entry.id === id);
+        expect(studio, `missing studio catalog entry for ${id}`).toBeDefined();
+        return WORKSPACE_STUDIO_ICONS[id] ?? studio!.icon;
+      }),
+      ...Object.values(SIDEBAR_MODALITY_ICONS),
+    ];
+
+    expect(WORKSPACE_STUDIO_ICONS.tv).toBe('drama-slate-line');
+
+    act(() => {
+      root.render(
+        <div>
+          {resolvedIcons.map((name, index) => (
+            <SidebarAnimatedIcon key={`${name}-${index}`} name={name} />
+          ))}
+        </div>,
+      );
+    });
+
+    expect(host.querySelectorAll('svg.om-sidebar-anim-icon')).toHaveLength(resolvedIcons.length);
+    const dramaIcon = host.querySelector('svg[data-sidebar-icon="drama-slate-line"].om-ic-drama');
+    expect(dramaIcon?.querySelector('.om-ic-clap-top')).not.toBeNull();
+  });
+
+  it('also renders the animated clapperboard for clapperboard-line fallback names', () => {
+    act(() => {
+      root.render(<SidebarAnimatedIcon name="clapperboard-line" />);
+    });
+    const icon = host.querySelector('svg[data-sidebar-icon="clapperboard-line"].om-sidebar-anim-icon.om-ic-drama');
+    expect(icon?.querySelector('.om-ic-clap-top')).not.toBeNull();
   });
 
   it('falls back cleanly to RemixIcon for non-custom icon names', () => {

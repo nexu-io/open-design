@@ -44,6 +44,18 @@ describe('Workflow Apps server-persisted batch orchestration (V1 Workbench + Cha
       defaultAuth: authA,
       authByHeader: { teammate: authTeammate, other: authOtherWs },
       pollsBeforeComplete: 0,
+      listModels: async () => [{
+        id: 'opendesign:seedream-5.0-flash', modelId: 'seedream-5.0-flash', label: 'Seedream',
+        provider: 'opendesign', source: 'live', modality: 'image', mode: 'text-to-image',
+        maxInputImages: 1, supportsImageReference: true,
+      }, {
+        id: 'opendesign:doubao-seedance-2-6-261215', modelId: 'doubao-seedance-2-6-261215', label: 'Seedance',
+        provider: 'opendesign', source: 'live', modality: 'video', mode: 'text-to-video',
+        maxInputImages: 2, nativeOptions: { durations: [4], ratios: ['9:16'] },
+      }],
+      resolveProducts: async (_actor, refs) => refs.map(r => ({
+        ...r, modality: 'image', mimeType: 'image/png', sizeBytes: 123,
+      })),
     });
 
     // Bootstrap & Estimate endpoints
@@ -108,7 +120,7 @@ describe('Workflow Apps server-persisted batch orchestration (V1 Workbench + Cha
     const rerollCastRes = await app.request(workflowAppsApiPath(`/drama-ad/runs/${runId}/reroll-cast`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ adjustPrompt: 'Larger green snack bag' }),
+      body: JSON.stringify({ adjustPrompt: 'Larger green snack bag', version: 1, confirmed: true }),
     });
     assert.equal(rerollCastRes.status, 200);
     assert.equal(await runner.tickOnce(), true); // generates V2 turnaround -> awaiting_confirmation again
@@ -119,6 +131,9 @@ describe('Workflow Apps server-persisted batch orchestration (V1 Workbench + Cha
     assert.equal(v2Run.run.status, 'awaiting_confirmation');
     assert.equal(v2Run.run.state.turnaround.version, 2);
     assert.equal(v2Run.run.state.turnaround.versions.length, 2);
+    const [base, adjusted] = [...media.jobsById.values()];
+    assert.deepEqual(adjusted.references, [{ assetId: base.assetId, versionId: base.versionId }]);
+    assert.match(adjusted.prompt, /Larger green snack bag/);
 
     // Batch approve all awaiting_confirmation runs
     const approveBatchRes = await app.request(workflowAppsApiPath('/drama-ad/runs/approve-batch'), {
