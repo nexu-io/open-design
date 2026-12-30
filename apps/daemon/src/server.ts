@@ -12915,9 +12915,23 @@ export async function startServer({
       ]
         .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
         .join('\n\n---\n\n');
+      const resumeStableFingerprintForBudget = [
+        daemonSystemPrompt,
+        runtimeToolPrompt,
+        systemPrompt,
+      ]
+        .map((part) => (typeof part === 'string' ? part.trim() : ''))
+        .join('\n\n---\n\n');
+      const resumeWillResendStable = computeIncludeStable(
+        agentResumeCtx.isResuming,
+        agentResumeCtx.storedStablePromptHash,
+        hashStableInstructions(resumeStableFingerprintForBudget),
+      );
       const contextBudgetResult = enforceDaemonTranscriptContextBudget({
         systemPrompt: freshSystemPromptForBudget,
-        resumeSystemOverhead: typeof runContextPrompt === 'string' ? runContextPrompt : '',
+        resumeSystemOverhead: resumeWillResendStable
+          ? freshSystemPromptForBudget
+          : (typeof runContextPrompt === 'string' ? runContextPrompt : ''),
         transcript: typeof message === 'string' ? message : '',
         currentPrompt: typeof currentPrompt === 'string' ? currentPrompt : null,
         isResuming: agentResumeCtx.isResuming,
@@ -12968,7 +12982,6 @@ export async function startServer({
     } else if (
       !forceInternalResume &&
       strategyTaskAtStart &&
-      isOdNextInitialRun &&
       typeof persistedStrategyFinalText === 'string'
     ) {
       const odNextBudgetWindow = resolveContextWindowTokens({
@@ -12988,9 +13001,11 @@ export async function startServer({
           ? Math.floor(agentResumeCtx.storedInputTokens)
           : 0;
       let candidateIncremental =
-        previousMarkerTask && agentResumeCtx.isResuming
+        isOdNextInitialRun && previousMarkerTask && agentResumeCtx.isResuming
           ? composeResumedRequest(strategyTaskAtStart, previousMarkerTask)
           : null;
+      const canResetOdNextSession =
+        isOdNextInitialRun || Boolean(strategyRunMapping?.coldStartFinalText);
       const resumeCandidateText = candidateIncremental ?? persistedStrategyFinalText;
       const resumeCandidateTokens = estimatePromptTokens(resumeCandidateText);
       const resumeCandidateBytes = utf8ByteLength(resumeCandidateText);
@@ -12999,6 +13014,7 @@ export async function startServer({
         (agentResumeCtx.isResuming ? storedTokens : 0) + resumeCandidateTokens;
       if (
         agentResumeCtx.isResuming &&
+        canResetOdNextSession &&
         (odNextBeforeTokens > odNextBudgetTokens ||
           resumeCandidateBytes > CONTEXT_BUDGET_MAX_SERIALIZED_BYTES)
       ) {
@@ -13016,7 +13032,12 @@ export async function startServer({
           storedStableSections: null,
         };
       }
-      const exactFinalText = candidateIncremental ?? persistedStrategyFinalText;
+      const exactFinalText =
+        !isOdNextInitialRun &&
+        !agentResumeCtx.isResuming &&
+        strategyRunMapping?.coldStartFinalText
+          ? strategyRunMapping.coldStartFinalText.text
+          : (candidateIncremental ?? persistedStrategyFinalText);
       const exactFinalBytes = utf8ByteLength(exactFinalText);
       const exactFinalTokens = estimatePromptTokens(exactFinalText);
       const estimatedTokensAfter =
@@ -13046,7 +13067,7 @@ export async function startServer({
         resetNativeSession: odNextResetNativeSession,
       });
       if (exceedsBudget) {
-        if (agentResumeCtx.isResuming && run.conversationId) {
+        if (agentResumeCtx.isResuming && canResetOdNextSession && run.conversationId) {
           clearAgentSession(db, run.conversationId, def.id);
         }
         return failRun(
@@ -14096,6 +14117,9 @@ export async function startServer({
         events: run.events,
         admissionEvidence: runAdmissionEvidenceForRun(run),
       });
+      if (result === 'success' && runContextBackoffKey) {
+        conversationContextBudgetBackoff.delete(runContextBackoffKey);
+      }
       if (
         result === 'failed' &&
         failure?.failure_category === 'prompt_too_large' &&
@@ -16618,6 +16642,15 @@ export async function startServer({
             agentStdoutTail,
             agentStderrTail,
           ].join('\n');
+          // Do not scan `agentStdoutTail` for service error codes on a parsed
+          // Claude stream error frame: earlier assistant text frames live in
+          // `agentStdoutTail` and may quote phrases like "Prompt is too long"
+          // verbatim (#6979). Classify only the error frame and stderr.
+          const errorSignalText = [
+            message,
+            typeof (ev as any).code === 'string' ? (ev as any).code : '',
+            agentStderrTail,
+          ].join('\n');
           clearInactivityWatchdog();
           // A parsed terminal Claude result has stronger provenance than text
           // sniffing across the combined stdout/stderr tail. In particular,
@@ -16651,7 +16684,7 @@ export async function startServer({
               });
           const serviceCode = structuredCode
             ? null
-            : resolveStreamErrorCode(failureText, rawDiagnostic?.code ?? null, def.id);
+            : resolveStreamErrorCode(errorSignalText, rawDiagnostic?.code ?? null, def.id);
           const suppressUntypedAuthDiagnostic = Boolean(
             rawDiagnostic &&
               !rawDiagnostic.code &&
@@ -16664,16 +16697,16 @@ export async function startServer({
           agentStreamError = structuredCode
             ? message
             : diagnostic?.message
-              ?? rewriteKnownAgentStreamError(agentId, message, failureText);
+              ?? rewriteKnownAgentStreamError(agentId, message, errorSignalText);
           agentStreamErrorObservedBeforeCancellation = true;
           run.runtimeFailureObservedBeforeCancellation = true;
           const emittedClaudeCode =
             structuredCode ?? diagnostic?.code ?? serviceCode ?? 'AGENT_EXECUTION_FAILED';
           const claudeRetryable =
-            structuredCode || isNonRetryableCanonicalErrorCode(emittedClaudeCode, failureText)
+            structuredCode || isNonRetryableCanonicalErrorCode(emittedClaudeCode, errorSignalText)
               ? false
               : diagnostic?.retryable
-                ?? isStreamErrorRetryable(emittedClaudeCode, failureText);
+                ?? isStreamErrorRetryable(emittedClaudeCode, errorSignalText);
           send('error', withAcpHandshakeFailureGuidance(
             createSseErrorPayload(
               emittedClaudeCode,
