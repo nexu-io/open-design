@@ -228,7 +228,7 @@
 }
 
 .om-dla-btn-danger:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--motion-danger) 18%, transparent);
+  background: color-mix(in srgb, var(--motion-danger) 20%, transparent);
 }
 
 .om-dla-routing-stack {
