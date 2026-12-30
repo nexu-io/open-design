@@ -16,14 +16,20 @@ export function shouldGenerateScene(draft: PlannedDraft, image?: Model, video?: 
   return !ratios?.length || ratios.some(choice => choice.value === (draft.aspectRatio ?? '9:16'));
 }
 
-export function visualWarning(drafts: readonly PlannedDraft[], enabled: boolean, image: Model | undefined, t: Translate) {
+export function needsProductionSettings(draft: PlannedDraft) {
+  return Boolean(draft.generateScene || draft.visualPhotos?.length || draft.visualRequirements?.trim() ||
+    draft.targetDurationSec !== undefined);
+}
+
+export function visualWarning(
+  drafts: readonly PlannedDraft[], enabled: boolean | undefined, image: Model | undefined, t: Translate, checkModels = true,
+) {
   for (const draft of drafts) {
     const photos = draft.visualPhotos ?? [];
     if ((draft.visualRequirements?.length ?? 0) > DRAMA_VISUAL_LIMITS.maxRequirementChars) {
       return t('Shorten the visual requirements to {max} characters.', { max: DRAMA_VISUAL_LIMITS.maxRequirementChars });
     }
-    if (!enabled && (draft.generateScene || photos.length || draft.visualRequirements?.trim() ||
-      draft.targetDurationSec !== undefined)) return t('This server does not support the new production settings yet.');
+    if (enabled === false && needsProductionSettings(draft)) return t('This server does not support the new production settings yet.');
     if (photos.some(p => p.status === 'uploading')) return t('Uploading reference...');
     const pinned = draft.scenePhoto?.status === 'ready' && !draft.generateScene;
     if (photos.some(p => p.status !== 'ready' && !(pinned && p.status === 'unavailable'))) {
@@ -32,6 +38,7 @@ export function visualWarning(drafts: readonly PlannedDraft[], enabled: boolean,
     const ready = photos.filter(p => p.status === 'ready');
     if (new Set(ready.map(p => JSON.stringify(p.reference))).size !== ready.length) return t('Remove duplicate references.');
     if (ready.some(p => !p.target)) return t('Choose a use for each reference image.');
+    if (!checkModels) continue;
     const cast = ready.filter(p => p.target === 'turnaround');
     const scene = ready.filter(p => p.target === 'scene');
     if (scene.length && !draft.generateScene && !draft.scenePhoto) {

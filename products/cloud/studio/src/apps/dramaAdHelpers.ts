@@ -148,6 +148,7 @@ export function productPhotoWarning(
   imageModel: Model | undefined,
   videoModel: Model | undefined,
   t: Translate,
+  checkModels = true,
 ): string | undefined {
   for (const { productPhoto, scenePhoto, sceneJob, templateId } of selectedDrafts) {
     if (sceneJob) return sceneJob.status === 'generating'
@@ -155,13 +156,14 @@ export function productPhotoWarning(
     if (scenePhoto) {
       if (scenePhoto.status === 'uploading') return t('Uploading reference...');
       if (scenePhoto.status !== 'ready') return t('Replace or remove the flagged scene image.');
-      if (!supportsDramaSceneReference(videoModel, Boolean(!templateId && productPhoto), scenePhoto)) {
+      if (checkModels && !supportsDramaSceneReference(videoModel, Boolean(!templateId && productPhoto), scenePhoto)) {
         return t('Choose a video model that supports all reference images, including the scene.');
       }
     }
     if (!productPhoto) continue;
     if (productPhoto.status === 'uploading') return t('Uploading reference...');
     if (productPhoto.status !== 'ready') return t('Replace or remove the flagged product photo.');
+    if (!checkModels) continue;
     if (!supportsDramaProductReference(imageModel, productPhoto)) return t('Choose a turnaround model that supports product photos.');
     // Template videos consume the finished cast sheet, which already contains the product.
     if (!templateId && !supportsDramaProductReference(videoModel, productPhoto)) {

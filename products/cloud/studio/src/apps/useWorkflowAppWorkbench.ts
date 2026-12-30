@@ -1,5 +1,5 @@
 import { useDramaDraftActions } from './useDramaDraftActions';
-import { copyRunDraft, nextDraft, reviewVersions, shouldGenerateScene, visualWarning } from './dramaProduction';
+import { copyRunDraft, needsProductionSettings, nextDraft, reviewVersions, shouldGenerateScene, visualWarning } from './dramaProduction';
 import { useDramaScene } from './useDramaScene';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isModelRunnableOnProvider } from '../../../shared/gateway';
@@ -69,6 +69,7 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
 
   const [apps, setApps] = useState<WorkflowAppDefinition[]>([...BUILTIN_WORKFLOW_APPS]);
   const [bootstrap, setBootstrap] = useState<WorkflowAppBootstrapInfo | null>(null);
+  const [bootstrapFailed, setBootstrapFailed] = useState(false);
   const [runs, setRuns] = useState<WorkflowAppRunRecord[]>([]);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
   const [authRequired, setAuthRequired] = useState(() => cloudWeb && isKnownCloudGuest());
@@ -160,11 +161,13 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
 
   const refreshBootstrap = useCallback(async () => {
     const version = ++bootstrapVersion.current;
+    setBootstrapFailed(false);
     try {
       const info = await getWorkflowAppBootstrap(activeSlug);
       if (version === bootstrapVersion.current) setBootstrap(info);
     } catch (error) {
       if (version !== bootstrapVersion.current) return;
+      setBootstrapFailed(true);
       if (isWorkflowAppAuthError(error)) setAuthRequired(true);
     }
   }, [activeSlug]);
@@ -392,6 +395,9 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
   const selectedClips = useMemo(() => selectedDrafts.flatMap((draft) => draft.plan.shots), [selectedDrafts]);
   const batchWarning = selectedDrafts.length ? models.modelCheckWarning
     ?? targetDurationWarning(selectedDrafts, t)
+    ?? (!bootstrap && selectedDrafts.some(needsProductionSettings)
+      ? bootstrapFailed || authRequired ? t('Could not verify the account and workspace. Please try again.') : t('Loading…')
+      : undefined)
     ?? (bootstrap?.dramaReferenceTargets !== true && selectedDrafts.some(d => d.visualPhotos?.length)
       ? t('This server does not support the new production settings yet.') : undefined)
     ?? visualWarning(selectedDrafts, production, models.selectedImageModel, t)
@@ -643,6 +649,7 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
 
   return {
     ...models,
+    bootstrapReady: bootstrap !== null,
     production,
     sceneCount, titleOffset,
     updateVisualPhotos,

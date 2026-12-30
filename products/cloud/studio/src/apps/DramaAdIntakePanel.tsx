@@ -44,6 +44,7 @@ interface DramaAdIntakePanelProps extends SceneActions {
   readonly selectedImageModel: Model | undefined;
   readonly selectedVideoModel: Model | undefined;
   readonly catalogLoading?: boolean;
+  readonly modelCheckWarning?: string;
   readonly previewCatalogNeeded: boolean;
   readonly catalogProviders: readonly ProviderState[];
   readonly unifiedCloudOnly: boolean;
@@ -212,6 +213,7 @@ export function DramaAdIntakePanel({
   selectedImageModel,
   selectedVideoModel,
   catalogLoading = false,
+  modelCheckWarning,
   previewCatalogNeeded,
   catalogProviders,
   unifiedCloudOnly,
@@ -341,11 +343,14 @@ export function DramaAdIntakePanel({
     }
   };
 
+  // Restored drafts can be visible before the server flags or verified catalog.
+  // Keep local validation active even if the current models are still unknown.
+  const checkModels = production !== undefined && !catalogLoading && !modelCheckWarning;
   const draftRows = multiple ? drafts.map(item => {
     const expanded = item.id === expandedId;
     const warning = targetDurationWarning([item], t)
-      ?? visualWarning([item], Boolean(production), selectedImageModel, t)
-      ?? productPhotoWarning([item], selectedImageModel, selectedVideoModel, t);
+      ?? visualWarning([item], production, selectedImageModel, t, checkModels)
+      ?? productPhotoWarning([item], selectedImageModel, selectedVideoModel, t, checkModels);
     const hasImage = [item.productPhoto, item.scenePhoto, ...item.visualPhotos ?? []].some(p => p?.status === 'ready');
     return (
       <div key={item.id} className="od-wa-draft-row" data-active={expanded} ref={expanded ? expandedRowRef : undefined}>

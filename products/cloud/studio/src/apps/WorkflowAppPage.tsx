@@ -120,7 +120,7 @@ function LegacyWorkflowAppPage({ slug }: { readonly slug?: string | null }) {
         <TurnaroundReview runs={wb.runs} ownerId={wb.production ? wb.ownerId : undefined}>
           <main className="od-wa-workbench">
             <DramaAdIntakePanel
-              production={wb.production}
+              production={wb.bootstrapReady ? wb.production : undefined}
               sceneCount={wb.sceneCount}
               titleOffset={wb.titleOffset}
               onVisualPhotosChange={wb.updateVisualPhotos}
@@ -139,6 +139,7 @@ function LegacyWorkflowAppPage({ slug }: { readonly slug?: string | null }) {
               selectedImageModel={wb.selectedImageModel}
               selectedVideoModel={wb.selectedVideoModel}
               catalogLoading={wb.catalogLoading}
+              modelCheckWarning={wb.modelCheckWarning}
               previewCatalogNeeded={wb.previewCatalogNeeded}
               catalogProviders={wb.catalogProviders}
               unifiedCloudOnly={wb.unifiedCloudOnly}
