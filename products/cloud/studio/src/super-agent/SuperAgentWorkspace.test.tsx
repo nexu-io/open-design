@@ -1099,11 +1099,16 @@ it('switches home skill recommendations without duplicating the mention and open
   await act(async () => root.render(<I18nProvider initialLocale="en"><CreationHost /></I18nProvider>));
   await flush();
   const buttons = container.querySelectorAll<HTMLButtonElement>('.om-home-skills button');
-  for (const index of [0, 1, 1]) {
+  for (const index of [0, 1, 1, 2]) {
     await act(async () => buttons[index].click());
     await flush();
     expect(getComposerEditor(container).querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
     expect(buttons[index].getAttribute('aria-pressed')).toBe('true');
+    const editor = getComposerEditor(container);
+    const hint = ['Describe the scenes', 'Describe the interface', 'Upload a product photo'][index];
+    expect(editor.getAttribute('data-placeholder')).toContain(hint);
+    expect(editor.style.getPropertyValue('--inline-placeholder')).toContain(hint);
+    expect(editor.textContent).not.toContain(hint);
   }
   await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-remove-skill')!.click());
   await flush();
@@ -1111,12 +1116,13 @@ it('switches home skill recommendations without duplicating the mention and open
   await typeInComposer(getComposerEditor(container), 'Keep this brief');
   await act(async () => buttons[0].click());
   await flush();
+  expect(getComposerEditor(container).style.getPropertyValue('--inline-placeholder')).toBe('');
   await act(async () => buttons[6].click());
   const library = '.om-creation-skills';
   await vi.waitFor(() => expect(container.querySelector(library)?.textContent).toContain('Editorial Layout Skill'));
   expect(container.querySelector(library)?.textContent).toContain('Design style library');
   const card = [...container.querySelectorAll(library + ' article')].find(node => node.textContent?.includes('Editorial Layout Skill'))!;
-  await act(async () => card.querySelector('button')!.click());
+  await act(async () => card.querySelector<HTMLButtonElement>('button[aria-label="Use Editorial Layout Skill"]')!.click());
   await flush();
   expect(container.querySelector(library)).toBeNull();
   expect(getComposerEditor(container).textContent).toContain('Keep this brief');

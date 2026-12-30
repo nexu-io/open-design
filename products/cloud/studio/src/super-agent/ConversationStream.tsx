@@ -1,3 +1,4 @@
+import { skillHint } from './skillHint';
 import { isSkillResource } from './skillDisplay';
 import { HomePromptOptions } from './HomePromptOptions';
 import type { AgentSelection, ComposerDraft, DraftStudio } from './composerDraftTypes';
@@ -3053,6 +3054,10 @@ export function ConversationStream({
   const showMotionMedia = Boolean(motionTabs && hasModeLanding);
   const showDesignLandingTabs = activeMode?.id === 'design' && hasModeLanding && !isExternalHandoffReady && !startingPendingChat;
   const showGameLandingTabs = Boolean(activeMode?.id === 'game' && hasModeLanding && !isExternalHandoffReady && !startingPendingChat);
+  // A skill chip makes Lexical nonempty even before the user writes a brief.
+  const inlineSkill = isHomeComposer && inlineMentions.length === 1 && isSkillResource(inlineMentions[0])
+    && !segments.some(segment => segment.type === 'text' && segment.text.trim())
+    ? inlineMentions[0] : null;
   const inlineKeySet = new Set(inlineMentions.map(resourceKey));
   const detached = attachments.filter(item => !inlineKeySet.has(resourceKey(item)));
   const motionMedia = showMotionMedia ? detached.filter(isMotionMedia) : [];
@@ -4408,6 +4413,7 @@ export function ConversationStream({
               <ConversationPromptEditor
                 ref={composerRef}
                 ariaLabel={t('Message Super Agent')}
+                inlinePlaceholder={inlineSkill ? t(skillHint(inlineSkill.id)) : undefined}
                 placeholder={(() => {
                   if (hasPendingApproval) return t('Confirm or decline the pending action above to continue…');
                   if (editingQueuedId) return t('Edit queued message…');

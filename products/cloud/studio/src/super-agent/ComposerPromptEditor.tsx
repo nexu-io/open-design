@@ -23,7 +23,7 @@ import {
   type LexicalEditor,
   type LexicalNode,
 } from 'lexical';
-import { useEffect, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { type SuperAgentPromptSegment, type SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { $createMentionNode, MentionNode } from './ComposerMention';
 export type { ComposerSnapshot } from './composerSnapshot';
@@ -256,6 +256,7 @@ type ComposerExample = {
 export type ComposerPromptEditorProps = {
   ariaLabel: string;
   placeholder: string;
+  inlinePlaceholder?: string;
   example?: ComposerExample;
   disabled?: boolean;
   mentionMenuOpen?: boolean;
@@ -274,7 +275,7 @@ export type ComposerPromptEditorProps = {
 // The workspace adds menu navigation, structured editing and clipboard commands
 // to the same editor. History and input handling are live from the first key.
 export function ComposerPromptEditor({
-  editorRef, children, ariaLabel, placeholder, example, disabled = false, mentionMenuOpen = false,
+  editorRef, children, ariaLabel, placeholder, inlinePlaceholder, example, disabled = false, mentionMenuOpen = false,
   onMenuKey, onFocus, onBlur, onChange, onTriggerChange, onSubmit, onPasteFiles, onRestoreMentions,
 }: ComposerPromptEditorProps) {
   const handoff = useContext(ComposerHandoff);
@@ -314,8 +315,9 @@ export function ComposerPromptEditor({
             aria-multiline="true"
             aria-disabled={disabled ? 'true' : undefined}
             aria-keyshortcuts={tabExample ? 'Tab' : undefined}
-            aria-description={visibleExample ? (tabExample ? `${exampleLabel} ${tabExample.hint}` : exampleLabel) : undefined}
-            data-placeholder={exampleLabel ?? placeholder}
+            aria-description={inlinePlaceholder ?? (visibleExample ? (tabExample ? `${exampleLabel} ${tabExample.hint}` : exampleLabel) : undefined)}
+            data-placeholder={inlinePlaceholder ?? exampleLabel ?? placeholder}
+            style={inlinePlaceholder ? { '--inline-placeholder': JSON.stringify(inlinePlaceholder) } as CSSProperties : undefined}
             spellCheck
           />
         }
