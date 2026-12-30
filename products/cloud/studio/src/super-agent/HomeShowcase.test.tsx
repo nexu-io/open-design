@@ -9,7 +9,7 @@ import HomeShowcase from './HomeShowcase';
 it.each([
   ['en', 'Upload product image', 'Open Short Drama Studio', 'Pick a template', 'Create a set of ads', 'Help me design'],
   ['es', 'Subir foto', 'Abrir el estudio de miniseries', 'Elegir plantilla', 'Crea varios anuncios', 'Ayúdame a diseñar'],
-  ['zh-CN', '上传商品图', '进入短剧工作室', '挑个模版', '参考这条广告', '帮我设计'],
+  ['zh-CN', '上传商品图', '立即开拍', '挑个模版', '参考这条广告', '帮我设计'],
 ] as const)('localizes the Create controls and editable drafts in %s', async (locale, upload, drama, motion, ad, app) => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const host = document.body.appendChild(document.createElement('div'));
