@@ -202,6 +202,7 @@ import {
   saveGuestSendDraft,
   useGuestSendDraftLifecycle,
   type GuestSendDraft,
+  type GuestSendDraftBuildInput,
 } from './useGuestSendDraft';
 import { openEntitlementModal } from '../motion/entitlementModalBus';
 import { newTrackingId } from '../motion/reporting';
@@ -584,6 +585,7 @@ export function ConversationStream({
   const [detail, setDetail] = useState<{
     item: SuperAgentResourceAttachment;
     home: ParkedDraft;
+    guestHome: GuestSendDraftBuildInput;
     back: () => void;
     scope: string;
   } | null>(null);
@@ -1248,7 +1250,10 @@ export function ConversationStream({
     }
     const snapshot = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
     const home = parkDraft(captureComposerDraft(snapshot, attachmentsRef.current));
-    setDetail({ item, back, home: { ...home, uploads: uploadBatchItems }, scope: effectiveScopeKey });
+    setDetail({
+      item, back, home: { ...home, uploads: uploadBatchItems }, scope: effectiveScopeKey,
+      guestHome: { ...guestDraftInput(), text: home.text, attachments: home.attachments },
+    });
     setUploadBatchItems([]);
     applyComposerDraft({
       text: '', segments: [], mentions: [], attachments: [item], modeId: null,
@@ -1497,16 +1502,17 @@ export function ConversationStream({
   ]);
   const guestDraftIdentityRef = useRef(guestDraftIdentity); guestDraftIdentityRef.current = guestDraftIdentity;
   const awaitingCloudIdentity = getCachedCloudDisklessMode() && !cloudGuest && !getPrivateSwrIdentity();
-  const buildGuestDraftSnapshot = (options?: { autoSend?: boolean; idempotencyKey?: string }) => buildGuestSendDraftSnapshot({
+  const guestDraftInput = (): GuestSendDraftBuildInput => ({
     text, attachments, exampleText: exampleDraftRef.current?.text, gameTemplate, templateAttachment: findSocialTemplateAttachment(attachments), projectStarterId: projectStarter?.id,
     hasLocalMotionFiles: localMotionFiles.length > 0,
     motionGallery, motionSelection: motionTabs ? motionSelection : undefined, modeId: activeMode?.id ?? null, modeOptions,
-    appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl, ...options,
+    appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl,
   });
   const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, verifyingLogin } = useGuestSendDraftLifecycle({
     active, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length), draftStudio,
     canSubmit, submittingRef, identity: guestDraftIdentity, activeModeId: activeMode?.id, gameTemplateId: modeOptionsRef.current.gameTemplate?.id,
-    routeCtx, getPageHideSnapshot: () => buildGuestDraftSnapshot({ autoSend: false }),
+    // A reload returns to Create. Only an explicit send should carry the preview through sign-in.
+    routeCtx, getPageHideSnapshot: () => buildGuestSendDraftSnapshot(detailItem && detail ? detail.guestHome : guestDraftInput()),
     onAutoSubmit: () => handleSubmitRef.current(),
   });
   const pickerStudioId = resolvePickerStudioId(requestedMode, chat);
@@ -1535,7 +1541,7 @@ export function ConversationStream({
     const { draft, hasSavedDraft, serializedDraft } = buildInstantSignInDraftSnapshot({
       signInCtx, attachments, projectStarterId: projectStarter?.id, motionGallery, motionSelection: motionTabs ? motionSelection : undefined,
       appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl,
-      shouldAutoSend, buildFallbackSnapshot: buildGuestDraftSnapshot,
+      shouldAutoSend, buildFallbackSnapshot: options => buildGuestSendDraftSnapshot({ ...guestDraftInput(), ...options }),
     });
     const saveRedirectDraft = () => saveGuestSendDraft(hasSavedDraft, serializedDraft);
     const confirm = shouldAutoSend ? startAutoSend(entryId) : null;

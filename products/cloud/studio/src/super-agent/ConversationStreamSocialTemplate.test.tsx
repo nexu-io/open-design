@@ -373,6 +373,56 @@ async function openSkillPreview(openLibrary: Mock<(library: CreationLibrary) => 
   await flush();
 }
 
+it.each(['untouched', 'edited'])('restores the guest Create brief after refreshing an %s skill preview', async state => {
+  cloudState.guest = true;
+  const openLibrary = vi.fn<(library: CreationLibrary) => void>();
+  createHarness([], openLibrary);
+  await flush();
+  const brief = state === 'untouched' ? 'A' : '设计🎨'.repeat(1900);
+  await typeInComposer(editor(), brief);
+  await openSkillPreview(openLibrary, { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' });
+  const preview = document.querySelector<HTMLElement>('.om-creation-skill-dialog .om-sa-composer-editor')!;
+  if (state === 'edited') await typeInComposer(preview, 'Preview only');
+
+  window.dispatchEvent(new PageTransitionEvent('pagehide'));
+  const saved = JSON.parse(readStorage('session', 'om:sa-guest-send-draft')!);
+  expect(saved.text).toBe(brief);
+  expect(saved.attachments).toBeUndefined();
+  expect(saved.autoSend).toBeUndefined();
+  act(() => root!.unmount());
+  root = createRoot(container!);
+  const restored = createHarness();
+  await flush();
+  expect(editor().textContent).toBe(brief);
+  expect(restored.getAttachments()).toEqual([]);
+  expect(restored.sends).toHaveLength(0);
+});
+
+it('keeps the explicit guest skill submission during a sign-in redirect', async () => {
+  cloudState.guest = true;
+  const openLibrary = vi.fn<(library: CreationLibrary) => void>();
+  const requests: EntitlementModalRequest[] = [];
+  const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
+  try {
+    createHarness([], openLibrary);
+    await flush();
+    await typeInComposer(editor(), 'Original brief');
+    await openSkillPreview(openLibrary, { kind: 'design-skill', id: 'frontend-design', title: 'Frontend design' });
+    const dialog = document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+    await typeInComposer(dialog.querySelector<HTMLElement>('.om-sa-composer-editor')!, 'Preview only');
+    await act(async () => dialog.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    await flush();
+    expect(requests).toHaveLength(1);
+    await act(async () => { requests[0].onBeforeAuthRedirect?.(); });
+    window.dispatchEvent(new PageTransitionEvent('pagehide'));
+    expect(JSON.parse(readStorage('session', 'om:sa-guest-send-draft')!)).toMatchObject({
+      text: 'Preview only', autoSend: true, attachments: [{ id: 'frontend-design' }],
+    });
+  } finally {
+    unsubscribe();
+  }
+});
+
 it('keeps a pending Create upload in its editor if a skill card is chosen mid-upload', async () => {
   const openLibrary = vi.fn<(library: CreationLibrary) => void>();
   const harness = createHarness([], openLibrary);
