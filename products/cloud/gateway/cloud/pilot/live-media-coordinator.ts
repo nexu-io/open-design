@@ -42,6 +42,24 @@ export interface LiveMediaTurnState {
   v2PilotJobRemoteCompletedAt?: Map<string, PilotObservedRemoteCompletion>;
 }
 
+// Image billing retains the full task ID. Both queued and wallet video tasks
+// wrap the same AMR submission UUID. Provider-native IDs cannot be matched by suffix.
+export function completedMediaRequestIds(jobs: Iterable<SuperAgentLiveMediaJob>): string[] {
+  const ids = new Set<string>();
+  for (const job of jobs) {
+    const upstream = job.provider === 'opendesign' || (!job.provider && job.remoteEndpoint);
+    if (!upstream || job.state !== 'completed' || job.superseded || !job.remoteTaskId) continue;
+    const task = job.remoteTaskId;
+    if (job.modality === 'video' && /^(mvt|vwt)_/.test(task)) {
+      const uuid = task.slice(4);
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uuid)) ids.add(uuid);
+    } else {
+      ids.add(task);
+    }
+  }
+  return [...ids];
+}
+
 export function cleanupActiveLiveMediaResources(active: LiveMediaTurnState): void {
   active.pilotMediaObserver?.stop();
   active.pilotMediaObserver = undefined;
@@ -237,6 +255,7 @@ export function resolveLocalGatewayJobPatch(input: {
       modality: resolvedModality,
       ...(updated.capabilityId ? { capabilityId: updated.capabilityId } : {}),
       ...(updated.model?.provider ? { provider: updated.model.provider } : {}),
+      ...(updated.model?.provider === 'opendesign' && updated.remoteId ? { remoteTaskId: updated.remoteId } : {}),
       ...(updated.idempotencyKey ? { requestId: updated.idempotencyKey } : {}),
       state,
       stage,

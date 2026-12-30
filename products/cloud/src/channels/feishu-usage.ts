@@ -25,14 +25,35 @@ export function createUsageReader(options: UsageOptions) {
       + '/workspaces/' + encodeURIComponent(externalWorkspaceId) + '/usage', options.apiUrl);
     url.searchParams.set('limit', '100');
     url.searchParams.set('actorMemberId', amrWorkspaceMemberId);
-    const response = await (options.fetchImpl ?? fetch)(url, {
-      headers: { 'x-internal-token': options.internalToken }, redirect: 'error', signal: AbortSignal.timeout(4000),
-    });
-    if (!response.ok) return charges;
-    const data = await response.json() as { workspaceId?: string; entries?: Record<string, unknown>[] };
-    if (data.workspaceId !== externalWorkspaceId || !Array.isArray(data.entries)) return charges;
-    for (const id of ids) {
-      const matches = data.entries.filter(row => row.id === id || row.id === 'workspace-usage:' + id);
+    url.searchParams.set('skipTotal', '1');
+    const targets = new Set(ids);
+    const rows = new Map<string, Record<string, unknown>[]>();
+    const cursors = new Set<string>();
+    const signal = AbortSignal.timeout(12000);
+    // Follow the event-time cursor, bounded even on a busy workspace or a broken cursor.
+    for (let page = 0; page < 10; page++) {
+      const response = await (options.fetchImpl ?? fetch)(url.toString(), {
+        headers: { 'x-internal-token': options.internalToken }, redirect: 'error', signal,
+      });
+      if (!response.ok) break;
+      const data = await response.json() as {
+        workspaceId?: string; entries?: Record<string, unknown>[]; nextCursor?: string;
+      };
+      if (data.workspaceId !== externalWorkspaceId || !Array.isArray(data.entries)) return charges;
+      for (const row of data.entries) {
+        if (typeof row.id !== 'string') continue;
+        const id = row.id.replace(/^workspace-usage:/, '');
+        if (!targets.has(id)) continue;
+        const matches = rows.get(id) ?? [];
+        matches.push(row);
+        rows.set(id, matches);
+      }
+      const cursor = data.nextCursor;
+      if (rows.size === targets.size || typeof cursor !== 'string' || !cursor || cursors.has(cursor)) break;
+      cursors.add(cursor);
+      url.searchParams.set('cursor', cursor);
+    }
+    for (const [id, matches] of rows) {
       const row = matches[0];
       if (matches.length !== 1 || !row || row.actorMemberId !== amrWorkspaceMemberId
         || row.type !== 'model_usage' || row.balanceImpact !== 'debit' || row.usageType !== 'payg'
@@ -46,10 +67,13 @@ export function createUsageReader(options: UsageOptions) {
   };
 }
 
+// Check immediately and again about 15s, 1m, 3m and 10m after generation.
+const retryDelaysMs = [15_000, 45_000, 120_000, 420_000];
+
 export async function notifyFeishuUsage(
   deps: ChannelRouterDeps, owner: ChannelOwner, event: InboundChannelEvent,
   result: ChannelSuperAgentTurnResult, adapter: Pick<ChannelAdapter, 'sendMessage'> = feishuAdapter,
-  retries = 2,
+  retries = retryDelaysMs.length,
 ): Promise<void> {
   if (event.platform !== 'feishu' || event.chatType !== 'group' || result.state !== 'idle'
     || !result.mediaRequestIds?.length || !deps.readUsage) return;
@@ -103,7 +127,9 @@ export async function notifyFeishuUsage(
   }
   // Allow for delayed usage ingestion without holding the group response or replaying the turn.
   if (pending.size && retries > 0) {
-    setTimeout(() => void notifyFeishuUsage(deps, owner, event, { ...result, mediaRequestIds: [...pending] },
-      adapter, retries - 1), retries === 2 ? 15000 : 60000).unref();
+    const delay = retryDelaysMs[retryDelaysMs.length - retries];
+    const next = { ...result, mediaRequestIds: [...pending], assistantText: '', approvals: [], artifacts: [] };
+    const source = { ...event, text: '', attachments: undefined, contextMeta: undefined };
+    setTimeout(() => void notifyFeishuUsage(deps, owner, source, next, adapter, retries - 1), delay).unref();
   }
 }

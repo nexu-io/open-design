@@ -326,6 +326,7 @@ import {
   applyObservedPilotMediaBatch,
   buildRetainedLiveMediaList,
   cleanupActiveLiveMediaResources,
+  completedMediaRequestIds,
   mapLocalGatewayPhaseToStage,
   recordObservedRemoteCompletionOnTurn,
   removeLiveMediaJobsFromTurn,
@@ -11773,6 +11774,8 @@ export class SuperAgentConversations {
             ...(typeof job.title === 'string' && job.title.trim() ? { title: humanizeAssetTitle(job.title) || job.title.trim() } : {}),
             ...(typeof rec.capabilityId === 'string' ? { capabilityId: rec.capabilityId } : {}),
             ...(reqId ? { requestId: reqId } : {}),
+            ...(job.model?.provider === 'opendesign' && typeof job.remoteId === 'string'
+              ? { provider: 'opendesign', remoteTaskId: job.remoteId } : {}),
             state,
             stage,
             ...(typeof job.phase === 'string' ? { phase: job.phase } : {}),
@@ -13635,15 +13638,9 @@ export class SuperAgentConversations {
     }
     // Preserve upstream identifiers before discarding transient progress. Never infer
     // a billing request from a local artifact, prompt, or timestamp.
-    const mediaIds = new Set<string>();
-    for (const job of active.liveMediaJobs?.values() ?? []) {
-      const upstream = job.provider === 'opendesign' || (!job.provider && job.remoteEndpoint);
-      if (job.state === 'completed' && !job.superseded && upstream && job.remoteTaskId) {
-        mediaIds.add(job.remoteTaskId);
-      }
-    }
-    const mediaUser = mediaIds.size ? [...active.chat.messages].reverse().find(m => m.role === 'user') : undefined;
-    active.chat.lastTurnMediaRequests = mediaUser ? { messageId: mediaUser.id, ids: [...mediaIds] } : undefined;
+    const mediaIds = completedMediaRequestIds(active.liveMediaJobs?.values() ?? []);
+    const mediaUser = mediaIds.length ? [...active.chat.messages].reverse().find(m => m.role === 'user') : undefined;
+    active.chat.lastTurnMediaRequests = mediaUser ? { messageId: mediaUser.id, ids: mediaIds } : undefined;
     active.chat.turnActivity = undefined;
     let unsettledPilotWriteTool = false;
     const isPilotRuntime = active.runtimeId === PILOT_RUNTIME_ID;

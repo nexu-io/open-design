@@ -1296,7 +1296,9 @@ test('Feishu quick registration without a scanner identity issues the fallback o
       const action = new URLSearchParams(String(init?.body)).get('action');
       if (action === 'begin') return Response.json({
         device_code: 'test', user_code: 'sample', expires_in: 600, interval: 5,
-        verification_uri_complete: 'https://open.feishu.cn/page/launcher?user_code=sample',
+        verification_uri_complete: format({
+          protocol: 'https:', hostname: 'open.feishu.cn', pathname: '/page/launcher', query: { user_code: 'sample' },
+        }),
       });
       if (action === 'poll') return Response.json({ client_id: 'cli_sample', client_secret: 'mock' });
       if (String(url).includes('tenant_access_token')) return Response.json({ code: 0, tenant_access_token: 'mock' });
@@ -1331,7 +1333,8 @@ test('Feishu usage reads only exact positive media debits across both workspace 
       appUserId: 'user', externalWorkspaceId: 'external', amrWorkspaceMemberId: 'member',
     } as import('../../src/channels/cloud-runtime-helpers.ts').ResolvedOwnerAmrIdentity),
     fetchImpl: async (url, init) => {
-      assert.equal(new URL(String(url)).pathname, '/api/internal/admin/users/user/workspaces/external/usage');
+      assert.deepEqual(new URL(String(url)).pathname.split('/').slice(1),
+        ['api', 'internal', 'admin', 'users', 'user', 'workspaces', 'external', 'usage']);
       assert.equal(new Headers(init?.headers).get('x-internal-token'), 'fake');
       return Response.json({ workspaceId, entries });
     },
@@ -1406,4 +1409,102 @@ test('A later message never inherits the previous media request IDs', async () =
   assert.deepEqual(mapChatToTurnResult(chat).mediaRequestIds, ['remote']);
   chat.messages.push({ id: 'next', role: 'user', text: 'Hi', createdAt: 2 });
   assert.equal(mapChatToTurnResult(chat).mediaRequestIds, undefined);
+});
+
+test('Feishu keeps full image IDs and reconciles both AMR video routes across usage pages', async () => {
+  const { completedMediaRequestIds, resolveLocalGatewayJobPatch } = await import('../../gateway/cloud/pilot/live-media-coordinator.ts');
+  const { createUsageReader } = await import('../../src/channels/feishu-usage.ts');
+  const first = 'a4090312-7443-407a-8047-e8718e5a2195';
+  const second = 'a4090312-7443-407a-8047-e8718e5a2196';
+  const job = {
+    id: 'local', provider: 'opendesign', modality: 'video', title: '', startedAt: 1, updatedAt: 2, state: 'completed',
+  } as const;
+  const local = resolveLocalGatewayJobPatch({
+    active: { chat: {}, watchedGatewayJobIds: new Set(['local']) },
+    updated: {
+      id: 'local', modality: 'image', state: 'completed', model: { provider: 'opendesign' },
+      remoteId: 'mit_image', idempotencyKey: 'not-a-billing-id', phase: 'done',
+    } as import('../../shared/gateway.ts').GenerationJob,
+    inferModality: () => 'image', sanitizeError: () => undefined,
+  });
+  assert.equal(local?.patch.remoteTaskId, 'mit_image');
+  const ids = completedMediaRequestIds([
+    { ...job, modality: 'image', remoteTaskId: local?.patch.remoteTaskId },
+    { ...job, remoteTaskId: 'mvt_' + first },
+    { ...job, remoteTaskId: 'vwt_' + first },
+    { ...job, remoteTaskId: 'vwt_' + second },
+    { ...job, remoteTaskId: 'mvt_bad' },
+    { ...job, remoteTaskId: 'ignored', superseded: true },
+    { ...job, remoteTaskId: 'failed', state: 'failed' },
+    { ...job, provider: 'other', remoteTaskId: 'foreign' },
+  ]);
+  assert.deepEqual(ids, ['mit_image', first, second]);
+  const cursors: Array<string | null> = [];
+  const debit = {
+    type: 'model_usage', usageType: 'payg', balanceImpact: 'debit', amountUsd: '-0.0008',
+    chargeCredits: '8', actorMemberId: 'member', settlementWaived: false,
+  };
+  const read = createUsageReader({
+    apiUrl: 'https://api.example.test', internalToken: 'fake',
+    resolveIdentity: async () => ({
+      appUserId: 'user', externalWorkspaceId: 'ws', amrWorkspaceMemberId: 'member',
+    } as import('../../src/channels/cloud-runtime-helpers.ts').ResolvedOwnerAmrIdentity),
+    fetchImpl: async url => {
+      const params = new URL(String(url)).searchParams;
+      const cursor = params.get('cursor');
+      cursors.push(cursor);
+      assert.equal(params.get('actorMemberId'), 'member');
+      const entries = cursor
+        ? [{ ...debit, id: 'workspace-usage:' + first }, { ...debit, id: second }]
+        : [{ ...debit, id: 'mit_image' }, { ...debit, id: 'video_task_charge:provider:' + first }];
+      return Response.json({ workspaceId: 'ws', entries, nextCursor: 'next+page' });
+    },
+  });
+  const owner = { workspaceId: 'local', ownerId: 'creator' };
+  assert.deepEqual([...await read(owner, ids)], ids.map(id => [id, '8']));
+  assert.deepEqual(cursors, [null, 'next+page']);
+  assert.equal((await read(owner, ['missing'])).size, 0);
+  assert.equal(cursors.length, 4);
+});
+
+test('Delayed Feishu settlement retries only missing debits and stops after ten minutes', async t => {
+  const { notifyFeishuUsage } = await import('../../src/channels/feishu-usage.ts');
+  const owner = { workspaceId: 'ws', ownerId: 'creator' };
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const reads: string[][] = [];
+  const deps = {
+    store, coordinator, runner: makeStubRunner(), publicOrigin: 'https://studio.example.test',
+    readUsage: async (_owner: unknown, ids: string[]) => {
+      reads.push(ids);
+      if (reads.length === 1) return new Map([['image', '8']]);
+      if (reads.length === 4) return new Map([['video', '120']]);
+      return new Map<string, string>();
+    },
+  };
+  const service = createChannelService({ ...deps, router: createChannelRouter(deps) });
+  const created = await service.create(owner, {
+    platform: 'feishu', credentials: { appId: 'cli_delayed', appSecret: 'mock' },
+    config: { accessPolicy: 'open', allowedSenders: ['ou_owner'] },
+  });
+  const sent: string[] = [];
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await notifyFeishuUsage(deps, owner, {
+    platform: 'feishu', channelId: created.channel.id, chatId: 'group', threadKey: 'group',
+    chatType: 'group', eventId: 'event', isMentioned: true, senderId: 'ou_member', text: 'create',
+  }, {
+    state: 'idle', chatId: 'sa', assistantText: '', artifacts: [], approvals: [],
+    mediaRequestIds: ['image', 'video', 'unverified'],
+  }, { sendMessage: async (_, msg) => { sent.push(msg.text); return {}; } });
+  assert.equal(sent.length, 1);
+  for (const delay of [15000, 45000, 120000, 420000, 600000]) {
+    t.mock.timers.tick(delay);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.deepEqual(reads, [
+    ['image', 'video', 'unverified'], ['video', 'unverified'], ['video', 'unverified'],
+    ['video', 'unverified'], ['unverified'],
+  ]);
+  assert.equal(sent.length, 2);
+  assert.match(sent[1]!, /120 积分/);
 });
