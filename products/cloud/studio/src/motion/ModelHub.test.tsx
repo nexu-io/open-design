@@ -747,6 +747,7 @@ it('resolves the hub against live authorization and keeps scoped grants in the r
   expect(resolve([flagship, other, lite]).selected?.id).toBe(lite.id);
   expect(resolve([flagship, other]).selected).toBeUndefined();
   expect(resolve([lite, flagship], { ...free, hasWalletBalance: true }).selected?.id).toBe(flagship.id);
+  expect(resolve([flagship], { ...free, plan: 'go', entitledModelIds: [flagship.id] }).selected?.id).toBe(flagship.id);
   expect(isModelRunnableOnProvider(preview, [free])).toBe(false);
   expect(isModelRunnableOnProvider(lite, [{ ...free, plan: undefined, mediaEntitlement: 'unknown', signupGrantState: undefined, entitledModelIds: undefined }])).toBe(false);
   expect(isModelRunnableOnProvider(flagship, [free])).toBe(false);

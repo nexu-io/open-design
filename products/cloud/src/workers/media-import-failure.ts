@@ -101,7 +101,9 @@ export async function failMediaImport(
   await delivery?.assertLock();
   const defer = delivery && !retry;
   const settled = !defer && await settleMediaImportFailure(deps, payload, cause, retry);
-  if (!settled && 'uploadId' in payload) {
+  // A replacement's successful commit must not mask this attempt's quota rejection.
+  const quotaRejected = isCloudError(error) && error.code === 'LIBRARY_QUOTA_EXCEEDED';
+  if (!settled && 'uploadId' in payload && !quotaRejected) {
     const [ticket] = await deps.db.select().from(uploadTickets).where(and(
       eq(uploadTickets.id, payload.uploadId), eq(uploadTickets.workspaceId, payload.workspaceId),
     )).limit(1);
@@ -130,7 +132,12 @@ export async function settleMediaImportFailure(
     })).where(jobScope);
     if (updated.rowCount === 0) return null;
     const [failedTicket] = upload && !retry ? await tx.update(uploadTickets)
-      .set(asUpdate(uploadTickets, { state: 'failed', error: message, updatedAt: now }))
+      .set(asUpdate(uploadTickets, {
+        state: 'failed', error: message, updatedAt: now,
+        ...(errorCode === 'LIBRARY_QUOTA_EXCEEDED' ? {
+          resultPayload: sql`coalesce(${uploadTickets.resultPayload}, '{}'::jsonb) || jsonb_build_object('errorCode', ${errorCode}::text)`,
+        } : {}),
+      }))
       .where(and(eq(uploadTickets.id, payload.uploadId), eq(uploadTickets.workspaceId, payload.workspaceId)))
       .returning() : [];
     if (retry) await uploadDelivery(payload)?.assertLock(true);

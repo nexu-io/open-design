@@ -413,10 +413,12 @@ export function buildGatewayStatus(
   const freeWallet = nonIncluded && billing?.plan?.trim().toLowerCase() === 'free' && billing.hasWalletBalance === true;
   const entitledModelIds: string[] = [];
   const signupGrantOnlyModelIds: string[] = [];
+  const imageIds = new Set<string>();
+  const scopedGo = nonIncluded && billing.plan === 'go' && !billing.unavailable;
   for (const model of models) {
     if (!billing || model.provider !== 'opendesign' || model.source !== 'live') continue;
     if (model.modality !== 'image') {
-      if (freeWallet) entitledModelIds.push(model.id);
+      if (freeWallet || scopedGo) entitledModelIds.push(model.id);
       continue;
     }
     // Older Go catalogs also list locked models. Only Lite had implicit access.
@@ -427,9 +429,9 @@ export function buildGatewayStatus(
       if (billing.unavailable || grantState !== 'active' || !covered) continue;
       signupGrantOnlyModelIds.push(model.id);
     }
+    imageIds.add(model.id);
     entitledModelIds.push(model.id);
   }
-  const imageIds = new Set(entitledModelIds);
   const modalities: readonly Modality[] = ['image', 'video', 'audio'];
   const capabilities = modalities.map((modality) => {
     const matching = models.filter((model) => model.modality === modality

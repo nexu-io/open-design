@@ -7,36 +7,15 @@ import { withProcessLock } from '../shared/process-lock.ts';
 import { applyImageToHtml, scenarioStarterPage, type EmbedImageTarget } from '../shared/scenario-content.ts';
 import { generatedScenarioMediaName } from '../shared/scenario-media-names.ts';
 import { isAutomaticScenarioPrompt, scenarioStepPrompt } from '../shared/scenario-prompts.ts';
-import {
-  isScenarioJobPending,
-  SCENARIO_LIMITS,
-  type IterationOutput,
-  type PoolItem,
-  type PoolRef,
-  type ScenarioBundleReceipt,
-  type ScenarioJobState,
-  type ScenarioRun,
-  type ScenarioRunSummary,
-  type ScenarioStepState,
-  type StepIteration,
-} from '../shared/scenario-runs.ts';
-import {
-  findScenario,
-  findScenarioStep,
-  scenarioCategories,
-  scenarioDefinitions,
-  socialPlatforms,
-  type PoolKind,
-  type ScenarioDefinition,
-  type ScenarioId,
-  type ScenarioStepDefinition,
-} from '../shared/scenarios.ts';
+import { isScenarioJobPending, SCENARIO_LIMITS, type IterationOutput, type PoolItem, type PoolRef, type ScenarioBundleReceipt, type ScenarioJobState, type ScenarioRun, type ScenarioRunSummary, type ScenarioStepState, type StepIteration } from '../shared/scenario-runs.ts';
+import { findScenario, findScenarioStep, scenarioCategories, scenarioDefinitions, socialPlatforms, type PoolKind, type ScenarioDefinition, type ScenarioId, type ScenarioStepDefinition } from '../shared/scenarios.ts';
 import type { WorkspaceStore } from '../workspace.ts';
 import type { OmTracking } from '../shared/tracking.ts';
 import { slug } from '../tracking/core.ts';
 import { BundleBuildError, buildScenarioBundle } from './scenario-bundle.ts';
 import { summarizeRun } from './scenario-run-summary.ts';
 import type { ScenarioRecordStore } from '../src/contracts/scenario-store.ts';
+import { emitScenarioBundleExportFinished } from './scenario-export-tracking.ts';
 
 function safeScenarioSlug(value: string): string {
   return slug.test(value) ? value : 'other';
@@ -1961,10 +1940,14 @@ export class ScenarioRuns {
         includeStandaloneHtml: input.includeStandaloneHtml,
         includeMotionSource: input.includeMotionSource,
       }, this.records);
-      this.trackRun(run, 'export', 'success', Date.now() - startedAt);
+      const durationMs = Math.max(0, Date.now() - startedAt);
+      this.trackRun(run, 'export', 'success', durationMs);
+      emitScenarioBundleExportFinished(this.dataDirectory, { scenarioId: run.scenarioId, workId: run.id, exportId: bundle.bundleId, durationMs, outcome: 'success' });
       return { bundle };
     } catch (error) {
-      this.trackRun(run, 'export', 'failure', Date.now() - startedAt);
+      const durationMs = Math.max(0, Date.now() - startedAt);
+      this.trackRun(run, 'export', 'failure', durationMs);
+      emitScenarioBundleExportFinished(this.dataDirectory, { scenarioId: run.scenarioId, workId: run.id, exportId: input.requestId || randomUUID(), durationMs, outcome: 'failure', error });
       if (error instanceof BundleBuildError) {
         throw new ScenarioError(error.code, error.message.replace(/^[A-Z_]+:\s*/, ''));
       }
