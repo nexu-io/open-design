@@ -82,3 +82,20 @@ it('retries a dropped script at once and reports a second failure without waitin
   expect(unavailable).toHaveBeenCalledOnce();
   expect(requested()).toHaveLength(0);
 });
+
+it('keeps waiting for the second script when the late first one is empty', async () => {
+  await wait(15_000);
+  await act(async () => { requested()[0].onload!(new Event('load')); });
+  expect(unavailable).not.toHaveBeenCalled();
+  await arrive(requested()[1]);
+  expect(render).toHaveBeenCalledOnce();
+  expect(unavailable).not.toHaveBeenCalled();
+});
+
+it('leaves no listener behind after both requests fail', async () => {
+  const ready = 'motion:turnstile-ready';
+  const removed = vi.spyOn(window, 'removeEventListener');
+  await wait(30_000);
+  expect(unavailable).toHaveBeenCalledOnce();
+  expect(removed.mock.calls.filter(([type]) => type === ready)).toHaveLength(2);
+});

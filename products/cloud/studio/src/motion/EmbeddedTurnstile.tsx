@@ -35,6 +35,7 @@ function requestScript(): Promise<TurnstileApi> {
     const script = document.createElement('script');
     const settle = () => {
       window.clearTimeout(timeout);
+      window.removeEventListener(scriptReady, settle);
       const api = getApi();
       if (api) resolve(api);
       else reject(new Error('Security check unavailable'));
@@ -45,9 +46,13 @@ function requestScript(): Promise<TurnstileApi> {
     script.src = scriptRequests ? `${scriptUrl}&retry=${scriptRequests}` : scriptUrl;
     scriptRequests++;
     script.async = true;
-    script.onload = () => { settle(); window.dispatchEvent(new Event(scriptReady)); };
+    script.onload = () => {
+      settle();
+      // A response without a usable API must not end a request that is still pending.
+      if (getApi()) window.dispatchEvent(new Event(scriptReady));
+    };
     script.onerror = () => { script.remove(); settle(); };
-    window.addEventListener(scriptReady, settle, { once: true });
+    window.addEventListener(scriptReady, settle);
     document.head.append(script);
   });
 }
