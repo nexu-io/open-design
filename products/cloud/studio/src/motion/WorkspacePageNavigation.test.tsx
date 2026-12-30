@@ -1584,6 +1584,17 @@ it('lists primary destinations in the browse top bar and switches to the Super A
   expect(railDestinations).toEqual(['Explore', 'HTML Community', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio']);
   expect([...railNav.querySelectorAll('[data-badge]')].map(node => [node.getAttribute('data-studio'), node.getAttribute('data-badge')])).toEqual([['tv', 'NEW']]);
   expect(railNav.querySelector('[data-studio="ads"] [data-sidebar-icon]')?.getAttribute('data-sidebar-icon')).toBe('ads-studio-line');
+  const tvIcon = railNav.querySelector('[data-studio="tv"] svg.om-sidebar-anim-icon.om-ic-drama');
+  expect(tvIcon?.getAttribute('data-sidebar-icon')).toBe('drama-slate-line');
+  expect(tvIcon?.querySelector('.om-ic-clap-top')).not.toBeNull();
+  const animatedRailLabels = new Set(['Explore', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio']);
+  const animatedButtons = [...railNav.querySelectorAll('button')].filter(buttonEl =>
+    buttonEl.hasAttribute('data-studio') || animatedRailLabels.has(buttonEl.querySelector('.om-app-sidebar-item-label')?.textContent?.trim() ?? ''),
+  );
+  expect(animatedButtons).toHaveLength(animatedRailLabels.size);
+  for (const buttonEl of animatedButtons) {
+    expect(buttonEl.querySelector('svg.om-sidebar-anim-icon')).not.toBeNull();
+  }
   const createAction = container.querySelector('.om-app-sidebar .om-app-sidebar-new-task')!;
   expect(createAction.querySelector('.om-app-sidebar-item-label')?.textContent?.trim()).toBe('Create');
   expect(createAction.querySelector('[data-sidebar-icon]')?.getAttribute('data-sidebar-icon')).toBe('sparkling-square-line');
