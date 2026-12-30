@@ -252,7 +252,7 @@ describe('TV Studio SuperAgent Strategy (L1 / L2 / L3 / L4)', () => {
 
     assert.match(videoDesc, /code-rendered editable motion graphics/i);
     assert.match(videoDesc, /kinetic typography, data explainers, UI demos/i);
-    assert.match(videoDesc, /Do NOT trigger for multi-shot narrative AI video canvases \(tv\), standalone raw video clips \(media\)/i);
+    assert.match(videoDesc, /Do NOT trigger for anime\/stylized AI videos or multi-shot narrative AI video canvases \(tv\), standalone AI video clips \(media\)/i);
 
     assert.match(tvDesc, /multi-shot narrative AI video canvases in TV Studio/i);
     assert.match(tvDesc, /short dramas.*motion comics.*commercial.*music MVs.*uploaded game captures.*drama adaptation.*3D white-box spatial blocking.*interactive/i);
