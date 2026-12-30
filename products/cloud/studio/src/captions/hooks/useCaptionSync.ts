@@ -76,6 +76,7 @@ export function useCaptionSync(projectId: string | null) {
   // Bumped on every new edit: a PUT's success may only clear the pending flag
   // when no newer edit re-armed the debounce while it was in flight.
   const editSeqRef = useRef(0);
+  const inFlightRef = useRef<Promise<void> | null>(null);
 
   const save = useCallback(() => {
     const state = useCaptionStore.getState();
@@ -95,7 +96,7 @@ export function useCaptionSync(projectId: string | null) {
     const seqAtSave = editSeqRef.current;
     const overrides = buildOverrides(state.model);
 
-    return studioApiFetch(
+    const request = studioApiFetch(
       buildProjectApiPath(pid, `/files/${encodeURIComponent("caption-overrides.json")}`),
       {
         method: "PUT",
@@ -116,7 +117,11 @@ export function useCaptionSync(projectId: string | null) {
         // just telemetry. pendingRef stays true so beforeunload still warns.
         trackEvent("studio_caption_autosave_failed", { error: String(error) });
         useCaptionStore.getState().setSyncError("Caption changes couldn't be saved");
+      })
+      .finally(() => {
+        if (inFlightRef.current === request) inFlightRef.current = null;
       });
+    inFlightRef.current = request;
   }, []);
 
   // Auto-save on model changes with 800ms debounce
@@ -154,11 +159,14 @@ export function useCaptionSync(projectId: string | null) {
 
     const unregister = registerDraftSource({
       status: () => (pendingRef.current ? "saving" : "saved"),
-      flush() {
+      async flush() {
+        // Two overlapping writes could land in the wrong order.
+        while (inFlightRef.current) await inFlightRef.current;
         if (!pendingRef.current) return;
         if (debounceRef.current) clearTimeout(debounceRef.current);
         debounceRef.current = null;
-        return save();
+        save();
+        await inFlightRef.current;
       },
     });
 
@@ -167,7 +175,6 @@ export function useCaptionSync(projectId: string | null) {
 
     return () => {
       unsub();
-      unregister();
       window.removeEventListener("beforeunload", handleBeforeUnload);
       // Flush instead of discarding — clearTimeout alone drops the final edits.
       if (debounceRef.current) {
@@ -175,6 +182,9 @@ export function useCaptionSync(projectId: string | null) {
         debounceRef.current = null;
         if (pendingRef.current) save();
       }
+      // The final write outlives this editor. Report it until it settles.
+      if (inFlightRef.current) void inFlightRef.current.finally(unregister);
+      else unregister();
       useCaptionStore.getState().setRetrySave(null);
     };
   });

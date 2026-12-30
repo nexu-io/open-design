@@ -342,6 +342,11 @@ it.each(['remote logout', 'expiry', 'account switch'])('does not ask for %s', as
   expect(lane.beginLaneLogout).not.toHaveBeenCalled();
 });
 
+it.each(['/create/text-to-image', '/create/text-to-video'])('marks the prompt on %s as reported to the desktop client', async path => {
+  await mount([path, '.om-media-prompt']);
+  expect((await element('.om-media-prompt')).hasAttribute('data-draft-tracked')).toBe(true);
+});
+
 it('dismisses a pending confirmation when the account changes', async () => {
   await type(await mount(editors[1]));
   await click((await entry(false)).action);

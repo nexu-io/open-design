@@ -739,7 +739,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       )}
     </div>
     <div className="om-field" data-form-field="intrinsic" data-prompt-applied={promptHighlight}>
-      <FieldTextarea ref={promptRef} {...promptInput} appearance="embedded" className="om-media-prompt" />
+      <FieldTextarea ref={promptRef} {...promptInput} {...trackedDraftField} appearance="embedded" className="om-media-prompt" />
     </div>
   </div> : <div className="om-creation-prompt" data-prompt-applied={promptHighlight}>
     <div className="om-creation-row">
@@ -1508,7 +1508,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
           <div className="om-dock-prompt-row">
             {showDockReferenceStrip && renderReferenceSection()}
             <label className="sr-only" htmlFor={promptId}>{t('Prompt')}</label>
-            <FieldTextarea ref={promptRef} {...promptInput} appearance="embedded" className="om-media-prompt om-dock-prompt-input" rows={2} />
+            <FieldTextarea ref={promptRef} {...promptInput} {...trackedDraftField} appearance="embedded" className="om-media-prompt om-dock-prompt-input" rows={2} />
             {mentionOpen && draft.references.length > 0 && (
               <div className={cn('om-vertical-popover om-dock-mention-popover', formPopupClass)} role="listbox" aria-label={t('Reference asset')}>
                 <div className="om-vertical-popover-head">

@@ -16,8 +16,10 @@ import { createDomEditSaveQueue, type DomEditSaveDrainResult } from "../utils/do
 import {
   flushStudioPendingEdits,
   hasStudioPendingEdits,
+  isStudioEditSaving,
   type StudioPendingEditsDrainResult,
 } from "../utils/studioPendingEdits";
+import { registerDraftSource } from "../utils/desktopDrafts";
 import { trackStudioEvent } from "../utils/studioTelemetry";
 import {
   applyUndoRestoreToPreview,
@@ -190,8 +192,15 @@ export function usePreviewPersistence({
     setDomEditSaveQueuePaused(null);
   }, []);
 
-  useMountEffect(() => () => {
-    domEditSaveQueueRef.current?.destroy();
+  useMountEffect(() => {
+    const unregister = registerDraftSource({
+      status: () => (isStudioEditSaving() || domEditSaveQueueRef.current?.isIdle() === false ? "saving" : "saved"),
+      flush: () => drainPendingDomEditSaves(),
+    });
+    return () => {
+      unregister();
+      domEditSaveQueueRef.current?.destroy();
+    };
   });
 
   // ── Apply manual edits (HTML-baked — install seek hooks) ──

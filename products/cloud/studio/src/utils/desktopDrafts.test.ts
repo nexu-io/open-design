@@ -79,6 +79,28 @@ it('never vouches for text in a field that no source reports', () => {
   expect(drafts.desktopDraftStatus()).toEqual({ state: 'saved', revision: 3 });
 });
 
+it('ignores controls without text and releases removed fields', () => {
+  register({ workspace: true, status: () => 'saved' });
+  document.body.innerHTML = '<input type="checkbox"><input type="range">';
+  for (const control of document.querySelectorAll('input')) fire(control, new InputEvent('input', { bubbles: true }));
+  expect(drafts.desktopDraftStatus()).toEqual({ state: 'saved', revision: 2 });
+  const removed = field();
+  type(removed, 'gone');
+  removed.remove();
+  expect(drafts.desktopDraftStatus().state).toBe('saved');
+});
+
+it('reports and flushes the canvas of an embedded page', async () => {
+  register({ workspace: true, status: () => 'saved' });
+  let dirty = true;
+  const contentWindow = { hasUnsavedCanvas: () => dirty, flushCanvasSaves: async () => { dirty = false; return true; } };
+  cleanups.push(drafts.registerCanvasFrame(() => ({ contentWindow }) as unknown as HTMLIFrameElement));
+  expect(drafts.desktopDraftStatus().state).toBe('saving');
+  expect((await drafts.flushDesktopDrafts(100)).state).toBe('saved');
+  cleanups.push(drafts.registerCanvasFrame(() => null));
+  expect(drafts.desktopDraftStatus().state).toBe('saved');
+});
+
 it('treats an unfinished composition as unsaved', () => {
   register({ workspace: true, status: () => 'saved' });
   const input = field('data-draft-tracked');

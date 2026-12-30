@@ -30,9 +30,13 @@ let revision = 0;
 let composing = false;
 let published = false;
 
+const controls = /^(?:button|checkbox|color|file|hidden|image|radio|range|reset|submit)$/;
+
 function editable(target: EventTarget | null) {
   const element = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
   const field = element?.closest<HTMLElement>('input,textarea,[contenteditable]:not([contenteditable="false"])');
+  // A checkbox or slider always has a value, but holds no text to lose.
+  if (field instanceof HTMLInputElement && controls.test(field.type)) return null;
   return field?.closest('[data-draft-tracked]') ? null : field;
 }
 
@@ -42,7 +46,10 @@ function onEdit(event: Event) {
   // Removing a field mid-composition can swallow its compositionend.
   if (event instanceof InputEvent && !event.isComposing) composing = false;
   const field = editable(event.target);
-  if (field) strayFields.add(field);
+  if (!field || strayFields.has(field)) return;
+  // Nothing reads the status in a browser, so release removed fields here too.
+  for (const old of strayFields) if (!old.isConnected) strayFields.delete(old);
+  strayFields.add(field);
 }
 
 function onComposition(event: Event) {
@@ -89,6 +96,17 @@ export async function flushDesktopDrafts(deadlineMs: number): Promise<DraftFlush
   clearTimeout(timer);
   const status = desktopDraftStatus();
   return { state: status.state === 'saved' ? 'saved' : 'unsaved', revision: status.revision };
+}
+
+/** Canvas saves of an embedded Film & Drama page. */
+export function registerCanvasFrame(frame: () => HTMLIFrameElement | null): () => void {
+  const canvas = () => frame()?.contentWindow as (Window & {
+    hasUnsavedCanvas?: () => boolean; flushCanvasSaves?: () => Promise<boolean>;
+  }) | null | undefined;
+  return registerDraftSource({
+    status: () => (canvas()?.hasUnsavedCanvas?.() ? 'saving' : 'saved'),
+    flush: () => canvas()?.flushCanvasSaves?.(),
+  });
 }
 
 function publish() {

@@ -57,3 +57,30 @@ it('flushes a pending caption edit and keeps a failed one unsaved', async () => 
   await act(async () => { expect((await flushDesktopDrafts(1000)).state).toBe('saved'); });
   expect(request).toHaveBeenCalledTimes(2);
 });
+
+it('never overlaps caption writes and reports the last one after the editor closes', async () => {
+  const replies: (() => void)[] = [];
+  const request = vi.fn(() => new Promise<Response>(resolve => { replies.push(() => resolve(new Response('{}'))); }));
+  vi.stubGlobal('fetch', request);
+  function Captions() {
+    useCaptionSync('project');
+    return null;
+  }
+  await render(<Captions />);
+  const edit = () => act(async () => useCaptionStore.setState({
+    isEditMode: true, sourceFilePath: 'captions.html',
+    model: { width: 1, height: 1, duration: 1, segments: new Map(), groups: new Map(), groupOrder: [] } as never,
+  }));
+  await edit();
+  const first = flushDesktopDrafts(5000);
+  await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+  await edit();
+  const second = flushDesktopDrafts(5000);
+  await act(async () => { await Promise.resolve(); });
+  expect(request).toHaveBeenCalledTimes(1);
+  await render(null);
+  expect(desktopDraftStatus().state).toBe('saving');
+  while (replies.length) await act(async () => { replies.shift()!(); await new Promise(resolve => setTimeout(resolve)); });
+  await Promise.all([first, second]);
+  await vi.waitFor(() => expect(desktopDraftStatus().state).toBe('saved'));
+});
