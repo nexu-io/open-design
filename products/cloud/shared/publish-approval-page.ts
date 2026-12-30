@@ -50,9 +50,16 @@ const parameterLabels: Record<string, string> = {
   publication: 'Current public URL',
 };
 
-type ApprovalState = 'pending' | 'approved' | 'declined' | 'unavailable' | 'signed_out';
+type ApprovalState = 'published' | 'undelivered' | 'pending' | 'approved' | 'declined' | 'unavailable' | 'signed_out';
 
 function pageContent(state: ApprovalState, record: PublishApproval | undefined, locale: string) {
+  if (state === 'published' || state === 'undelivered') {
+    return {
+      lang: 'en', heading: 'Published', approve: '', decline: '', fields: '',
+      detail: state === 'published' ? 'The public link was sent to the requester in Feishu.'
+        : 'The work is live, but the link could not be delivered. Please share it with the requester manually.',
+    };
+  }
   if (record && isHtmlApproval(record) && state !== 'unavailable' && state !== 'signed_out') {
     const lang = Object.hasOwn(htmlApprovalCopy, locale) ? locale as keyof typeof htmlApprovalCopy : 'en';
     const copy = htmlApprovalCopy[lang];

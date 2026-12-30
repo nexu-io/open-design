@@ -21,6 +21,8 @@ import {
 import { createTurnJobConsumerHandler } from '../channels/cloud-turn-job-bridge.ts';
 import { ChannelCredentialCipher, type ChannelCipherConfig } from '../channels/crypto.ts';
 import { createRedisFeishuRegistrationStore } from '../channels/feishu-registration.ts';
+import { completeFeishuPublication } from '../channels/feishu-publish-request.ts';
+import { feishuAdapter } from '../channels/adapters/feishu.ts';
 import { createChannelRouter, type ChannelRouterDeps } from '../channels/router.ts';
 import { createChannelRoutes } from '../channels/routes.ts';
 import { createChannelService, type ChannelService } from '../channels/service.ts';
@@ -156,6 +158,7 @@ export type CreateChannelsAndOdiWiringInput = {
 };
 
 export function createChannelsAndOdiWiring(input: CreateChannelsAndOdiWiringInput): {
+  completeReview: (id: string, record: import('../../shared/publish-approval.ts').PublishApproval) => ReturnType<typeof completeFeishuPublication>;
   services: ChannelsOdiApiServices;
   getReadiness: (redisHealthy: boolean) => ChannelsReadinessStatus;
   mountRoutes: (
@@ -429,6 +432,13 @@ export function createChannelsAndOdiWiring(input: CreateChannelsAndOdiWiringInpu
   });
 
   return {
+    completeReview: (id, record) => completeFeishuPublication(id, record, {
+      coordinator: channelCoordinator, store: channelStore, deploy: cloudChannelAdapters.channelDeploy,
+      adapter: feishuAdapter, fetchImpl: channelFetch,
+    }).catch(() => {
+      logger.warn('Feishu publication could not be completed');
+      return 'unavailable' as const;
+    }),
     services: {
       channelService,
       channelCoordinator,

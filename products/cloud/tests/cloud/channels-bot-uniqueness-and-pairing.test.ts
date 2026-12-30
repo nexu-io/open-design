@@ -1,3 +1,7 @@
+import { LocalPublishApprovalStore, PublishApprovals } from '../../shared/publish-approval.ts';
+import { publishApprovalRoutes } from '../../src/routes/publish-approval.ts';
+import { createCloudChannelAdapters } from '../../src/channels/cloud-adapters.ts';
+import { completeFeishuPublication } from '../../src/channels/feishu-publish-request.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -1421,3 +1425,95 @@ test('Feishu publication requests notify the owner privately once and do not pub
   assert.doesNotMatch(String(messages[1]?.content), /agent\/chat_1|发布上线/);
   assert.match(String(messages[2]?.content), /未发送新通知/);
 });
+
+for (const scenario of ['success', 'decline', 'failed', 'no-url', 'dm-failed', 'revoked'] as const) {
+  test(`Feishu browser approval and requester receipt: ${scenario}`, async () => {
+    const origin = 'https://studio.example.test';
+    const channel = makeChannelFixture({
+      config: normalizeChannelConfig('feishu', { accessPolicy: 'open', allowedSenders: ['ou_owner'], allowWebDeploy: true }),
+    });
+    const store = createRichMemoryChannelStore([channel]);
+    const coordinator = createLocalChannelCoordinator();
+    const approvals = new PublishApprovals(new LocalPublishApprovalStore());
+    const url = 'https://play.example.test/games/arcade';
+    let changes = 0;
+    const { channelDeploy: deploy } = createCloudChannelAdapters({
+      cloudBridgeEnabled: false, loadBridge: async () => { throw new Error('unused'); },
+      resolveChannelSession: () => undefined, resolveTrackingActor: async () => undefined,
+      authMode: 'oidc', authStore: { findMembership: async () => ({ role: 'owner' }) as never },
+      assets: { openAssetVersionFile: async () => { throw new Error('unused'); } },
+      publishApprovals: approvals, appOrigin: origin,
+      publication: {
+        change: async (_actor, project, action) => {
+          assert.equal(project, 'project-1');
+          assert.equal(action, 'publish');
+          changes++;
+          return { publication: { status: scenario === 'failed' ? 'failed' : 'published', url: scenario === 'no-url' ? null : url } };
+        },
+        status: async () => ({}),
+      },
+    });
+    const bodies: string[] = [];
+    const router = createChannelRouter({
+      coordinator, store, deploy, publicOrigin: origin,
+      runner: { ...makeStubRunner(), getChat: async () => ({
+        chatId: 'chat-1', state: 'idle', assistantText: '', approvals: [],
+        artifacts: [{ id: 'a', kind: 'game-project', title: 'Arcade', projectId: 'project-1' }],
+      }) },
+      fetchImpl: async (path, init) => {
+        if (String(path).includes('tenant_access_token')) return Response.json({ code: 0, tenant_access_token: 'test' });
+        bodies.push(JSON.parse(String(init?.body)).content);
+        return Response.json({ code: 0, data: { message_id: 'om_ok' } });
+      },
+    });
+    const click = async (id: string, sender: string, kind: string, targetId: string) => {
+      const event = parseFeishuEventPayload(channel, {
+        header: { event_id: id, event_type: 'card.action.trigger' },
+        event: { operator: { open_id: sender }, context: { open_chat_id: 'oc_chat' },
+          action: { value: { kind, sessionId: 'chat-1', targetId, locale: 'zh-CN' } } },
+      });
+      assert.ok(event);
+      return router.handleInbound(channel, event);
+    };
+    await click('one', 'ou_requester', 'request_publish', 'chat-1');
+    const target = bodies[0]?.match(/"targetId":"(review:[a-f0-9-]+)"/)?.[1];
+    assert.ok(target);
+    const result = await click('two', 'ou_owner', 'deploy', target);
+    const approvalUrl = result.replies[0]?.links?.[0]?.url;
+    assert.ok(approvalUrl);
+    assert.equal(changes, 0);
+    const recipients: string[] = [];
+    const app = publishApprovalRoutes(approvals, async (c, next) => {
+      c.set('auth', {
+        userId: channel.ownerId, workspaceId: channel.workspaceId, authMode: 'oidc',
+        authMethod: 'session_cookie', role: 'owner', scopes: ['projects:write', 'mcp:tools'],
+      });
+      await next();
+    }, origin, (id, record) => completeFeishuPublication(id, record, {
+      coordinator, store, deploy, adapter: { sendMessage: async (_, msg) => {
+        recipients.push(msg.chatId);
+        assert.equal(msg.contextMeta?.receiveIdType, 'open_id');
+        assert.equal(msg.links?.[0]?.url, url);
+        assert.ok(msg.text.includes(url));
+        assert.equal(msg.title, '作品已上线');
+        if (scenario === 'dm-failed') throw new Error('DM unavailable');
+        return { messageId: 'sent' };
+      } },
+    }));
+    if (scenario === 'revoked') store._channels.set(channel.id, { ...channel, enabled: false });
+    const decide = () => app.request(approvalUrl.replace('/publish-approval', ''), {
+      method: 'POST',
+      headers: { Origin: origin, 'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Mode': 'navigate',
+        'Sec-Fetch-Dest': 'document', 'Sec-Fetch-User': '?1' },
+      body: new URLSearchParams({ decision: scenario === 'decline' ? 'decline' : 'approve' }),
+    });
+    const response = await decide();
+    assert.equal(response.status, scenario === 'failed' || scenario === 'revoked' ? 409 : 200);
+    const html = await response.text();
+    if (scenario === 'success') assert.match(html, /sent to the requester/);
+    if (scenario === 'dm-failed' || scenario === 'no-url') assert.match(html, /manually/);
+    assert.ok((await decide()).status >= 400);
+    assert.equal(changes, scenario === 'decline' || scenario === 'revoked' ? 0 : 1);
+    assert.deepEqual(recipients, scenario === 'success' || scenario === 'dm-failed' ? ['ou_requester'] : []);
+  });
+}

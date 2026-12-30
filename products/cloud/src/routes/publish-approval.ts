@@ -2,12 +2,15 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { parseAccept } from 'hono/utils/accept';
 import { matchStudioLocale } from '../../packages/design-system/metadata.js';
-import { isHtmlApproval, publishApprovalId, type PublishApprovals } from '../../shared/publish-approval.ts';
+import { isHtmlApproval, publishApprovalId, type PublishApproval, type PublishApprovals } from '../../shared/publish-approval.ts';
 import { isPublishApprovalSubmission, publishApprovalPage, publishApprovalPageHeaders } from '../../shared/publish-approval-page.ts';
 import { getAuthContext, type AuthEnv } from '../auth/middleware.ts';
 import { cloudPublishIdentity, isCloudPublishBrowserActor } from '../services/publish-approval.ts';
 
-export function publishApprovalRoutes(approvals: PublishApprovals, auth: MiddlewareHandler<AuthEnv>, origin: string) {
+export function publishApprovalRoutes(
+  approvals: PublishApprovals, auth: MiddlewareHandler<AuthEnv>, origin: string,
+  completeReview?: (id: string, record: PublishApproval) => Promise<'published' | 'undelivered' | 'unavailable'>,
+) {
   const router = new Hono<AuthEnv>();
   router.use('/:id', async (c, next) => {
     const response = await auth(c, next);
@@ -46,6 +49,11 @@ export function publishApprovalRoutes(approvals: PublishApprovals, auth: Middlew
     const decision = new URLSearchParams(await c.req.text()).get('decision');
     if (decision !== 'approve' && decision !== 'decline') return respond(400, 'unavailable');
     if (!await approvals.decide(id, identity, decision === 'approve')) return respond(409, 'unavailable');
+    if (decision === 'approve' && completeReview && record.action === 'deploy'
+      && record.parameters.channel === 'feishu' && record.parameters.feishuReview) {
+      const result = await completeReview(id, record);
+      return respond(result === 'unavailable' ? 409 : 200, result, record);
+    }
     return respond(200, decision === 'approve' ? 'approved' : 'declined', record);
   });
   return router;

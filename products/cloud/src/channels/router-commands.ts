@@ -9,6 +9,7 @@ import {
   OPENDESIGN_BRAND,
 } from './brand.ts';
 import { generatePairingCode } from './crypto.ts';
+import { reviewKey } from './feishu-publish-request.ts';
 import { channelMessages, formatChannelTemplate } from './i18n.ts';
 import { isChinesePrompt } from './interaction.ts';
 import { logChannelStructured } from './observability.ts';
@@ -263,7 +264,8 @@ export async function handleChannelSlashCommand(params: {
     adapter,
   } = params;
   const { store, coordinator, runner, deploy, collaboration, publicOrigin, previewOrigin } = deps;
-  const isZh = isChinesePrompt(event.text);
+  const isZh = channel.platform === 'feishu' && event.interactionAction?.kind === 'deploy'
+    ? event.contextMeta?.locale !== 'en-US' && channel.config.domain !== 'lark' : isChinesePrompt(event.text);
   const copy = channelMessages(isZh);
 
   if (cmd === 'help') {
@@ -590,7 +592,9 @@ export async function handleChannelSlashCommand(params: {
     const explicitKind = kindLower === 'game' || kindLower === 'design' || kindLower === 'motion'
       ? (tokens.shift()!.toLowerCase() as ChannelDeployTargetKind)
       : undefined;
-    const explicitProjectId = tokens[0] && tokens[0] !== targetChatId ? tokens[0] : undefined;
+    const review = channel.platform === 'feishu' && event.interactionAction?.kind === 'deploy'
+      ? /^review:([a-f0-9-]{36})$/.exec(event.interactionAction.targetId ?? '')?.[1] : undefined;
+    const explicitProjectId = !review && tokens[0] && tokens[0] !== targetChatId ? tokens[0] : undefined;
 
     const chat = targetChatId ? await runner.getChat(owner, targetChatId) : null;
     const target = resolveProjectTargetFromArtifacts(chat?.artifacts ?? [], explicitKind, explicitProjectId);
@@ -649,6 +653,9 @@ export async function handleChannelSlashCommand(params: {
           })
         : await deploy.publishProject(owner, {
             ...target,
+            ...(review && targetChatId ? {
+              feishuReview: reviewKey(review, channel.id, targetChatId, event.senderId),
+            } : {}),
             requireApproval: channel.config.requireDeployApproval,
             channelPlatform: channel.platform,
           });

@@ -468,6 +468,8 @@ export type ChannelDeployPort = {
   publishProject: (
     owner: ChannelOwner,
     input: {
+      feishuReview?: string;
+      approvalId?: string;
       targetKind: ChannelDeployTargetKind;
       projectId: string;
       requireApproval: boolean;

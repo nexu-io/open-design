@@ -268,6 +268,7 @@ export interface CloudPublishApprovalPort {
       action: 'deploy' | 'unpublish';
       parameters: Readonly<Record<string, string>>;
     },
+    approvalId?: string,
   ): Promise<{ approvalUrl: string; message: string } | null | undefined>;
 }
 
@@ -495,8 +496,11 @@ export function createCloudChannelAdapters(deps: {
         kind: input.targetKind,
         project: input.projectId,
         action: 'deploy',
-        parameters: { mode: 'publish', channel: input.channelPlatform },
-      });
+        parameters: {
+          mode: 'publish', channel: input.channelPlatform,
+          ...(input.feishuReview ? { feishuReview: input.feishuReview } : {}),
+        },
+      }, input.approvalId);
       if (required) {
         return {
           status: 'approval_required',
