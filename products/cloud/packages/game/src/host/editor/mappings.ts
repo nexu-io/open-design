@@ -1,6 +1,7 @@
 import type { HostMapping } from "../../../build/resolve-host.ts";
 
 export default [
+  { from: "studio/src/super-agent/DeferredPromptEditor.tsx", to: "./prompt.ts", exports: ["DeferredPromptEditor"] },
   { from: "studio/src/gameHostBoundary/editor.ts", to: "./boundary.ts", exports: ["embeddedEditors"] },
   { from: "studio/src/super-agent/gamePublish/usePublishMarket.ts", to: "./boundary.ts", exports: ["usePublishMarket"] },
   { from: "studio/src/motion/MotionEditorLink.tsx", to: "./views.tsx", exports: ["MotionEditorLink"] },

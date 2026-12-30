@@ -13,3 +13,16 @@ export function downloadGameFile(href: string, filename: string, root = gamePort
     link.remove();
   }
 }
+
+export function parseDispositionFilename(disposition: string): string | null {
+  const utf8Match = /filename\*=UTF-8''([^;\s]+)/i.exec(disposition);
+  if (utf8Match?.[1]) {
+    try {
+      return decodeURIComponent(utf8Match[1]);
+    } catch {
+      // fail-open: malformed percent-encoding in Content-Disposition falls back to plain filename
+    }
+  }
+  const plainMatch = /filename=(?:"([^"]+)"|([^";\s]+))/i.exec(disposition);
+  return plainMatch?.[1] ?? plainMatch?.[2] ?? null;
+}

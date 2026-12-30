@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createServer, request as httpRequest, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { Pool } from 'pg';
 import { createApp } from '../src/app.js';
 import { createOpenGameIdentityResolver } from '../src/auth/opengame-resolver.js';
@@ -520,6 +521,32 @@ test('Contract 2 atomic SuperAgent HTTP API & Two-Phase Offline Legacy Migration
       assert.equal(commitReplay.status, 200);
       assert.equal(commitReplay.json.revision, '2');
       assert.equal(commitReplay.json.versionId, commit1.json.versionId);
+
+      // A brief rename must not obscure an existing receipt or a confirmed miss.
+      const lookups = await db.withTransaction(async tx => {
+        await tx.query('UPDATE design_projects SET title = $1 WHERE project_id = $2', ['Renamed', projectId]);
+        const pending = [commitPayload.requestKey, 'req_new'].map(key =>
+          callInternal('projects/get', { actor, projectId, commitRequestKeys: [key] }));
+        await delay(60);
+        return pending;
+      });
+      const [existing, fresh] = await Promise.all(lookups);
+      assert.deepEqual([existing!.status, fresh!.status], [200, 200]);
+      assert.equal((existing!.json.commitReceipts as Record<string, { versionId: string }>).req_v2?.versionId,
+        commit1.json.versionId);
+      assert.deepEqual(fresh!.json.commitReceipts, { req_new: null });
+
+      // A browser save still needs a pool connection for its session recheck.
+      await db.withTransaction(async tx => {
+        await tx.query('SELECT project_id FROM design_projects WHERE project_id = $1 FOR UPDATE', [projectId]);
+        const lookup = await Promise.race([
+          callInternal('projects/get', { actor, projectId, commitRequestKeys: [commitPayload.requestKey] }),
+          delay(1000, null, { ref: false }),
+        ]);
+        assert.ok(lookup, 'receipt lookup waited for the writer');
+        assert.equal(lookup.status, 503);
+        assert.equal((lookup.json.error as { applied: string }).applied, 'unknown');
+      });
 
       // Optimistic concurrency conflict on stale basis
       const conflict = await callInternal('projects/commit', {

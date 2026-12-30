@@ -177,6 +177,18 @@ describe('Deck detection, print PDF sandbox hardening, and export menu gating', 
     expect(deniedItems.every(i => !i.enabled && i.disabledReason === 'forbidden')).toBe(true);
   });
 
+  it.each([
+    ['回归测试咖啡馆', '回归测试咖啡馆'],
+    ['カフェのメニュー', 'カフェのメニュー'],
+    ["Jane's Café & Co. (v2)", "Jane's Café & Co. (v2)"],
+    ['_Hello-world_', '_Hello-world_'],
+    ['مرحبا بالعالم', 'مرحبا بالعالم'],
+    ['Plan/A:B?C', 'Plan_A_B_C'],
+    ['<>:"/\\|?*\u0000\u001f', 'design'],
+  ])('uses a portable export name for %j', (title, expected) => {
+    expect(sanitizeExportBaseName(title)).toBe(expected);
+  });
+
   it('sanitizes export filenames and wraps markdown cleanly', () => {
     expect(sanitizeExportBaseName('Deck Guizang Editorial.html')).toBe('Deck Guizang Editorial');
     expect(sanitizeExportBaseName('Poster Export.png')).toBe('Poster Export');

@@ -14,7 +14,6 @@ import { designSkillToAttachment, loadCloudMotionTemplatesForMention, loadPublic
 import { useCloudAccountEpoch, useCloudDisklessMode, useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import { useWorkspaceResourceList } from './useWorkspaceResourceList';
 import { designClient } from '../design/designClient';
-import { gameApi } from '../motion/game/gameCatalogRuntime';
 import { motionApi, type ProjectCatalog } from '../motion/useWorkspace';
 import { useAccountSummary } from '../motion/AccountSettings';
 
@@ -170,7 +169,7 @@ async function loadReferenceProjects(
       }))),
     ] : []),
     ...(cloud ? [fetchTvReferenceProjects(workspaceId, tvOptions)] : []),
-    gameApi.catalog().then(({ games }) => games
+    import('../motion/game/gameCatalogRuntime').then(({ gameApi }) => gameApi.catalog()).then(({ games }) => games
       .filter(game => game.source === 'mine')
       .map((game): SuperAgentResourceAttachment => ({
         kind: 'game-project', id: game.id, title: game.title, subtitle: 'Game project',

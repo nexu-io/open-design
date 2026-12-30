@@ -4,7 +4,7 @@ import type { ExploreCampaign } from '../motion/campaignAttribution';
 import { Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { DeferredHomeTemplateGallery } from './DeferredHomeTemplateGallery';
 import type { AdsStudioDraft } from '../scenario/ScenarioHub';
-import { useCloudDisklessMode, usePrivateCacheEpoch } from '../utils/cloudRuntime';
+import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { ShortDramaPreview } from './ShortDramaPreview';
 import type { GameCard } from '../../../shared/game-contract';
 import { creativeStudios, type CreativeStudio, type TechniqueStudio } from '../../../shared/studio-catalog';
@@ -35,6 +35,8 @@ import {
   TV_HANDOFF_MAX_TOTAL_BYTES,
   TV_HANDOFF_UPLOAD_TIMEOUT_MS,
 } from '../../../shared/tv-studio-host';
+import { hasTvDraft } from '../../../shared/tv-draft-storage';
+import { safeLocalStorage } from '../utils/safeStorage';
 import type { SuperAgentContextTag, SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { useAccountSummary } from '../motion/AccountSettings';
 import { uploadSuperAgentFile } from '../super-agent/superAgentClient';
@@ -131,6 +133,7 @@ export type RouteViewportProps = {
   returnToExplore: () => void;
   returnToSuperAgent: () => void;
   selectAssetRoute: (assetId: string | null, assetVersion: string | null) => void;
+  onActiveGameChange?: (id: string | null) => void;
   onNotify?: (message: string, variant?: 'info' | 'error') => void;
 };
 
@@ -184,6 +187,7 @@ export function RouteViewport({
   returnToSuperAgent,
   selectAssetRoute,
   onNotify,
+  onActiveGameChange,
 }: RouteViewportProps) {
   const gameStudioEnabled = useCloudFeatureEnabled('gameStudio');
   const opentvCloudEnabled = useCloudFeatureEnabled('opentvCloud');
@@ -299,17 +303,18 @@ export function RouteViewport({
   // Media pages unmount for Settings, but the workspace still owns their drafts.
   useUnsentContent(() => hasUnsentStudioDrafts(studioDrafts.current, keepAliveVisited.has('assets')));
   // Retain the brief and the last template form without keeping the media-heavy hub mounted.
-  const accountEpoch = usePrivateCacheEpoch();
-  const prevSkillBriefEpoch = useRef(accountEpoch);
-  if (prevSkillBriefEpoch.current !== accountEpoch) {
-    prevSkillBriefEpoch.current = accountEpoch;
+  const skillBriefEpoch = useRef(assetLibraryEpoch);
+  if (skillBriefEpoch.current !== assetLibraryEpoch) {
+    skillBriefEpoch.current = assetLibraryEpoch;
     skillBriefs.current.clear();
   }
-  const homeBriefRef = useMemo(() => ({ current: '' }), [accountEpoch]);
+  const homeBriefRef = useMemo(() => ({ current: '' }), [assetLibraryEpoch]);
   const adsDraft = useMemo<AdsStudioDraft>(() => ({
     brief: { current: null }, template: { current: null },
-  }), [accountEpoch]);
+  }), [assetLibraryEpoch]);
   useUnsentContent(() => Boolean(homeBriefRef.current.trim()) || Boolean(adsDraft.brief.current?.heroUrl.trim()) || [...skillBriefs.current.values()].some(hasSkillBriefContent));
+  // Film & Drama saves its text, which the user can leave behind without opening that page again.
+  useUnsentContent(() => opentvCloudEnabled && hasTvDraft(safeLocalStorage()));
   const designProjectCompanionActive = Boolean(designStudioCloudActive && page.designProject);
   const [creationLibrary, setCreationLibrary] = useState<(CreationLibrary & { visit: number; detailOpen?: boolean }) | null>(null);
   const showCreationSkills = creationLibrary !== null && creationLibrary.visit === agentHomeVisit
@@ -455,7 +460,7 @@ export function RouteViewport({
         <div className="om-explore-host om-route-surface">
           <RouteSurface surface="scenario_hub">
             <LazyScenarioHub
-              key={adsStudioActive ? `ads-${accountEpoch}` : 'workflows'}
+              key={`${adsStudioActive ? 'ads' : 'workflows'}-${assetLibraryEpoch}`}
               draft={adsStudioActive ? adsDraft : undefined}
               category={page.scenarioCategory}
               active={!connectionsOpen}
@@ -476,7 +481,7 @@ export function RouteViewport({
         <div className={`om-assets-host om-scenario-host${designWorkflowEntry ? '' : ' om-route-surface'}`} style={{ padding: 0 }}>
           <RouteSurface surface="scenario">
             <LazyScenarioWorkspace
-              key={designWorkflowEntry ? `${page.scenario}:design` : page.scenario}
+              key={`${page.scenario}:${designWorkflowEntry}:${assetLibraryEpoch}`}
               scenarioId={page.scenario}
               designEntry={designWorkflowEntry}
               runId={page.scenarioRun}
@@ -588,6 +593,7 @@ export function RouteViewport({
         <div className="om-explore-host om-route-surface">
           <RouteSurface surface="model_hub">
             <LazyModelHub
+              key={assetLibraryEpoch}
               id={page.modelHub}
               hasProject={Boolean(projectId)}
               backLabel={fromSuperAgent ? t('Back to {studio}', { studio: backToStudioName ?? t('Game Studio') }) : undefined}
@@ -721,6 +727,7 @@ export function RouteViewport({
               />
             ) : (
               <LazyDesignScenePage
+                key={assetLibraryEpoch}
                 scene={page.designScene}
                 onSelectDesignScene={designScene =>
                   navigatePage({ designScene, designProject: null, templates: false })
@@ -741,6 +748,7 @@ export function RouteViewport({
         <div className="om-assets-host om-route-surface" style={{ padding: 0 }}>
           <RouteSurface surface="apps">
             <LazyWorkflowAppPage
+              key={assetLibraryEpoch}
               slug={page.workflowAppSlug}
               onSelectApp={nextSlug => navigatePage({ workflowApps: true, workflowAppSlug: nextSlug, templates: false })}
               onBack={returnToExplore}
@@ -811,6 +819,7 @@ export function RouteViewport({
                 : undefined
             }
             requestedGameId={(gameStudioActive || (page.superAgent && page.superAgentMode === 'game')) ? (page.gameId ?? null) : null}
+            onActiveGameChange={onActiveGameChange}
             requestedGamePublicationId={gameStudioActive ? page.gamePublicationId : undefined}
             onRequestedGameIdChange={nextGameId => {
               // Outside Game Studio, only sync an existing Game-mode selection.
@@ -871,6 +880,8 @@ export function RouteViewport({
       >
         <RouteSurface surface="tv" keepAlive domain="opentv" routeTemplate={!tvStudioActive ? '/studios/tv' : undefined}>
           <LazyTvStudioPage
+            // The embedded app keeps drafts in memory, so it must not outlive the account.
+            key={assetLibraryEpoch}
             active={tvStudioActive}
             subPath={tvCanvasCompanionActive ? '/' : (page.tvPath ?? null)}
             onSubPathChange={nextPath => navigatePage({ tvPath: nextPath }, true)}
@@ -1045,7 +1056,7 @@ export function RouteViewport({
                 previewsEnabled={!connectionsOpen}
                 briefs={skillBriefs.current}
                 onCreate={openStudioFromPage}
-                key={`${accountEpoch}:${page.specialty?.id ?? 'skills'}`}
+                key={`${assetLibraryEpoch}:${page.specialty?.id ?? 'skills'}`}
                 studio={page.specialty ?? undefined}
                 onExplore={returnToExplore}
                 onClose={skillsOpen ? closeSkills : undefined}

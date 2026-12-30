@@ -135,7 +135,8 @@ test('manual review remains specific to the original hosted destination', async 
   await h.check('approved', 200);
   assert.equal((await h.withdraw()).status, 200);
   await h.check('none', 200);
-  assert.equal((await h.submit(await h.current(), { previewUrl: h.shareOrigin + '/share/html/another/' })).status, 201);
+  const { submission: another } = await h.service.uploadAndDeploy(author, { title: 'Another', files: files(true, 9), visibility: 'unlisted' });
+  assert.equal((await h.submit(await h.current(), { previewUrl: another.shareUrl })).status, 201);
   await h.check('pending', 404);
   assert.equal((await h.withdraw()).status, 200);
   await h.check('pending', 404);

@@ -24,6 +24,7 @@ import {
 } from './deliverableKitZip';
 import { resolveArtifactMediaUrl } from './MediaPreviewLightbox';
 import { SupportingAssetsSection } from './SupportingAssetsSection';
+import { trackSuperAgentDownloadClick } from './superAgentDownloadTracking';
 import './deliverableKitBundle.css';
 import { RiArrowRightUpLine, RiDownload2Line, RiPlayFill } from 'open-design-ui/icons';
 
@@ -249,6 +250,7 @@ function DeliverableKitBundleCard({
     if (downloadingItemId) return;
     const spec = resolveDeliverableDownloadSpec(artifact, { cloud });
     if (!spec || spec.method !== 'GET') return;
+    trackSuperAgentDownloadClick(artifact, { workType: resolveArtifactWorkType(artifact) });
     setDownloadingItemId(artifact.id);
     try {
       const fallback = `${safeFilenameSlug(artifact.title, artifact.id)}.${spec.defaultExtension}`;
@@ -500,7 +502,7 @@ export function DeliverablesTurnGroup({
   const versions = motionExportMetaById ?? computeMotionExportVersionMeta(heroDeliverables);
   const renderHistory = (id: string) => {
     const clips = history.get(id);
-    return clips && <MotionExportHistory clips={clips} versions={versions} onOpen={onOpenArtifactId} />;
+    return clips && <MotionExportHistory onNotify={onNotify} clips={clips} versions={versions} onOpen={onOpenArtifactId} />;
   };
   const paired = new Set(cards.filter(card => card.kind === 'motion-export' && card.projectId).map(card => card.projectId!));
   const motionPair = history.size > 0 || cards.some(card => card.kind === 'motion-project' && card.projectId && paired.has(card.projectId));

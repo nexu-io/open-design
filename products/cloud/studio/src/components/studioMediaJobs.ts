@@ -7,6 +7,10 @@ import { studioProjectUrl } from '../utils/studioApiFetch';
 const MEDIA_JOB_RECONNECT_TIMEOUT_MS = 15_000;
 export { hasRelativeLutSource } from "../../../packages/edit-core/color-grading";
 
+export function mediaJobProgressUrl(jobId: string, projectId?: string): string {
+  return studioProjectUrl(`/api/media-jobs/${encodeURIComponent(jobId)}/progress`, projectId);
+}
+
 function parseProgressEvent(event: Event): BackgroundRemovalProgress | Error {
   try {
     return JSON.parse((event as MessageEvent).data) as BackgroundRemovalProgress;
@@ -49,7 +53,7 @@ export function waitForMediaJob(
       reject(new DOMException("Background removal was cancelled", "AbortError"));
       return;
     }
-    const events = new EventSource(studioProjectUrl(`/api/media-jobs/${encodeURIComponent(jobId)}/progress`));
+    const events = new EventSource(mediaJobProgressUrl(jobId));
     let settled = false;
     let reconnectTimer: number | null = null;
 

@@ -47,7 +47,7 @@ beforeEach(async () => {
   v2.viewed.mockClear();
   v2.clicked.mockClear();
   checkout.external.mockClear();
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'free' })));
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'free', user: { appUserId: 'usr_test' }, activeWorkspace: { externalWorkspaceId: 'ws_test' } })));
   // Cloud Web reports the click synchronously (Pricing opens in a new tab from the link itself).
   setCachedCloudDisklessMode(true);
   container = document.createElement('div');

@@ -32,6 +32,12 @@ export const AMR_VIDEO_ADAPTABLE_PARAMS = new Set<string>([
   'omni_reference_task_type',
 ]);
 
+// Diagnostics can name rejected fields that must never become adaptation candidates.
+const VIDEO_DIAGNOSTIC_PARAMS = new Set([
+  ...AMR_VIDEO_ADAPTABLE_PARAMS, 'model', 'prompt', 'audios', 'dynamic_range', 'enhance_prompt',
+  'return_last_frame', 'negative_prompt', 'prompt_extend', 'draft', 'draft_task_id', 'callback_url',
+]);
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
@@ -39,12 +45,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function readInvalidAmrVideoParams(
   body: Record<string, unknown>,
   error?: Record<string, unknown>,
+  purpose: 'diagnostic' | 'adaptation' = 'diagnostic',
 ): string[] {
+  const allowed = purpose === 'diagnostic' ? VIDEO_DIAGNOSTIC_PARAMS : AMR_VIDEO_ADAPTABLE_PARAMS;
   const params = new Set<string>();
   const add = (raw: unknown) => {
     if (typeof raw !== 'string') return;
     const key = raw.trim().toLowerCase();
-    if (AMR_VIDEO_ADAPTABLE_PARAMS.has(key)) params.add(key);
+    if (allowed.has(key)) params.add(key);
   };
   add(error?.param);
   add(body.param);
@@ -55,7 +63,9 @@ export function readInvalidAmrVideoParams(
       : [];
   for (const issue of issues) {
     if (!isRecord(issue)) continue;
-    if (Array.isArray(issue.path) && issue.path.length > 0) add(issue.path[0]);
+    // Legacy adaptive submissions only use array paths to select a narrower retry.
+    if (Array.isArray(issue.path)) add(issue.path[0]);
+    else if (purpose === 'diagnostic' && typeof issue.path === 'string') add(issue.path.split('.', 1)[0]);
     add(issue.param);
     add(issue.field);
   }

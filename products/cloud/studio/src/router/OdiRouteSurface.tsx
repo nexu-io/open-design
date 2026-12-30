@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { RouteBriefsContext } from '../motion/unsentContent';
 import { DEFAULT_PERSONAL_AGENT_NAME } from '../../../shared/personal-agent';
 import { SettingsSurfaceBoundary } from '../motion/SettingsSurfaceBoundary';
 import type { SettingsSection, WorkspacePagePatch } from '../motion/workspacePageRouting';
@@ -9,8 +11,9 @@ export type OdiRouteSurfaceProps = {
 };
 
 export function OdiRouteSurface({ openSettings, navigatePage }: OdiRouteSurfaceProps) {
+  const briefs = useContext(RouteBriefsContext);
   return (
-    <SettingsSurfaceBoundary key="odi" surface="odi" domain="agent">
+    <SettingsSurfaceBoundary key={briefs?.epoch} surface="odi" domain="agent">
       <main className="om-channels-standalone-main" aria-label={DEFAULT_PERSONAL_AGENT_NAME}>
         <LazyChannelSettings
           view="personal-agent"
