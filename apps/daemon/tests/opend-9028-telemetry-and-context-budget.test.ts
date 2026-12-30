@@ -1,0 +1,520 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { Server } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { delimiter } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import Database from 'better-sqlite3';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  contextBudgetAnalyticsFromDiagnostic,
+  summarizeRunDiagnosticsForAnalytics,
+} from '../src/run-diagnostics.js';
+import { reconcileDurableRunTerminals } from '../src/runtimes/run-terminal-reconciliation.js';
+import { createChatRunService } from '../src/runtimes/runs.js';
+import { createRunAnalyticsLifecycle } from '../src/services/run-analytics-lifecycle.js';
+import { sanitizeTracertProperties } from '../src/tracert.js';
+import { startServer } from '../src/server.js';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const FAKE_ACP_CLI = path.join(HERE, 'fixtures', 'fake-acp-handshake-cli.mjs');
+
+describe('OPEND-9028 diagnostics & Tracert canonical error_code backfill', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('folds context_budget_v1 alongside prompt_budget_v1 without overwriting either', () => {
+    const summary = summarizeRunDiagnosticsForAnalytics({
+      events: [
+        {
+          event: 'diagnostic',
+          data: {
+            type: 'context_budget_v1',
+            contextCompacted: true,
+            contextBudgetAction: 'session_reset_and_compacted',
+            estimatedTokensBefore: 145_000,
+            estimatedTokensAfter: 42_000,
+            budgetTokens: 96_000,
+          },
+        },
+        {
+          event: 'agent',
+          data: {
+            type: 'diagnostic',
+            name: 'prompt_budget_v1',
+            schemaVersion: 1,
+            frameBytes: 130_000,
+            promptBytes: 126_000,
+            promptTokenEstimate: 42_000,
+            tokenEstimateMethod: 'utf8_bytes_div_3_ceil_v1',
+            sessionMode: 'new',
+            modelId: 'claude-sonnet-4-5',
+            contextWindowSource: 'model_metadata',
+            contextWindowTokens: 200_000,
+            priorSessionUsageSource: 'unknown',
+          },
+        },
+      ],
+      exitCode: 0,
+      signal: null,
+    });
+
+    expect(summary.prompt_budget_version).toBe('prompt_budget_v1');
+    expect(summary.prompt_token_estimate).toBe(42_000);
+    expect(summary.context_compacted).toBe(true);
+    expect(summary.context_budget_action).toBe('session_reset_and_compacted');
+    expect(summary.context_estimated_tokens_before).toBe(145_000);
+    expect(summary.context_estimated_tokens_after).toBe(42_000);
+    expect(summary.context_budget_tokens).toBe(96_000);
+
+    const sanitized = sanitizeTracertProperties(summary as unknown as Record<string, unknown>);
+    expect(sanitized.context_compacted).toBe(true);
+    expect(sanitized.context_budget_action).toBe('session_reset_and_compacted');
+    expect(contextBudgetAnalyticsFromDiagnostic({ type: 'other' })).toBeNull();
+  });
+
+  it.each([
+    {
+      name: 'AMR insufficient wallet balance overrides AGENT_EXECUTION_FAILED',
+      agentId: 'amr',
+      rawErrorCode: 'AGENT_EXECUTION_FAILED',
+      errorMessage: 'json-rpc id 4: opencode event stream: insufficient wallet balance',
+      expectedErrorCode: 'AMR_INSUFFICIENT_BALANCE',
+      expectedCategory: 'insufficient_balance',
+    },
+    {
+      name: 'hard quota overrides RATE_LIMITED to QUOTA_EXCEEDED',
+      agentId: 'amr',
+      rawErrorCode: 'RATE_LIMITED',
+      errorMessage: 'RESOURCE_EXHAUSTED (code 429): Individual quota reached.',
+      expectedErrorCode: 'QUOTA_EXCEEDED',
+      expectedCategory: 'rate_limit',
+    },
+    {
+      name: 'auth failure overrides TRANSPORT to AMR_AUTH_REQUIRED on amr',
+      agentId: 'amr',
+      rawErrorCode: 'TRANSPORT',
+      errorMessage: 'API request failed with status 401: unauthenticated',
+      expectedErrorCode: 'AMR_AUTH_REQUIRED',
+      expectedCategory: 'auth',
+    },
+    {
+      name: 'auth failure overrides AGENT_EXECUTION_FAILED to AGENT_AUTH_REQUIRED on local CLI',
+      agentId: 'claude',
+      rawErrorCode: 'AGENT_EXECUTION_FAILED',
+      errorMessage: 'Invalid API key · Please run /login',
+      expectedErrorCode: 'AGENT_AUTH_REQUIRED',
+      expectedCategory: 'auth',
+    },
+    {
+      name: 'prompt_too_large overrides UPSTREAM_UNAVAILABLE to AGENT_PROMPT_TOO_LARGE',
+      agentId: 'byok-opencode',
+      rawErrorCode: 'UPSTREAM_UNAVAILABLE',
+      errorMessage: '[code=request_too_large] request body exceeds configured limit',
+      expectedErrorCode: 'AGENT_PROMPT_TOO_LARGE',
+      expectedCategory: 'prompt_too_large',
+    },
+  ])(
+    'live run_finished telemetry backfills canonical error_code: $name',
+    async ({ agentId, rawErrorCode, errorMessage, expectedErrorCode, expectedCategory }) => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'od-9028-live-'));
+      const db = new Database(':memory:');
+      try {
+        const runs = createChatRunService({
+          createSseResponse: () => ({ send: vi.fn(), end: vi.fn(), cleanup: vi.fn() }),
+          createSseErrorPayload: (code: string, message: string) => ({ error: { code, message } }),
+          runsLogDir: tmpDir,
+        } as never);
+        const captured: Array<{ eventName: string; properties: Record<string, unknown> }> = [];
+        let resolveFinished: () => void = () => {};
+        const finishedPromise = new Promise<void>((resolve) => {
+          resolveFinished = resolve;
+        });
+
+        const lifecycle = createRunAnalyticsLifecycle({
+          db,
+          design: {
+            runs: runs as never,
+            analytics: {
+              capture: (args) => {
+                captured.push({
+                  eventName: args.eventName,
+                  properties: sanitizeTracertProperties(args.properties),
+                });
+                if (args.eventName === 'run_finished') resolveFinished();
+                return { status: 'queued', acknowledgement: 'local_buffer', errorType: null };
+              },
+            },
+            getAppVersion: () => '0.27.4',
+          },
+          paths: { PROJECTS_DIR: tmpDir, RUNTIME_DATA_DIR: tmpDir },
+          agents: { detectAgents: async () => [] },
+          telemetry: {
+            reportRunCompletionTelemetryFallback: () => {},
+            resolveRunProjectKindForAnalytics: () => 'prototype',
+            runArtifactBaselines: { take: () => undefined } as never,
+            runRetryEventsForAnalytics: () => [],
+          },
+        });
+
+        const run = runs.create({ projectId: null, conversationId: null, agentId });
+        lifecycle.install({
+          run,
+          body: { agentId, message: 'hello', currentPrompt: 'hello' },
+          requestAnalyticsContext: { deviceId: 'dev-9028', sessionId: 'sess-9028', clientType: 'desktop' } as never,
+        });
+        runs.emit(run, 'diagnostic', {
+          type: 'context_budget_v1',
+          contextCompacted: true,
+          contextBudgetAction: 'compacted',
+          estimatedTokensBefore: 140_000,
+          estimatedTokensAfter: 50_000,
+          budgetTokens: 96_000,
+        });
+        runs.emit(run, 'error', {
+          message: errorMessage,
+          error: { code: rawErrorCode, message: errorMessage, retryable: false },
+        });
+        runs.finish(run, 'failed', 1, null);
+        await finishedPromise;
+
+        const finishEvent = captured.find((ev) => ev.eventName === 'run_finished');
+        expect(finishEvent).toBeDefined();
+        expect(finishEvent!.properties.error_code).toBe(expectedErrorCode);
+        expect(finishEvent!.properties.failure_category).toBe(expectedCategory);
+        expect(finishEvent!.properties.context_compacted).toBe(true);
+        expect(finishEvent!.properties.context_budget_action).toBe('compacted');
+      } finally {
+        db.close();
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it('restart reconciliation replay backfills canonical error_code on durable failed runs', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'od-9028-reconcile-'));
+    const db = new Database(':memory:');
+    try {
+      db.exec(`
+        CREATE TABLE messages (
+          id TEXT PRIMARY KEY,
+          run_id TEXT,
+          run_status TEXT,
+          ended_at INTEGER,
+          cancel_origin TEXT,
+          events_json TEXT
+        )
+      `);
+      const runId = 'run_reconcile_9028';
+      const runDir = path.join(tmpDir, runId);
+      fs.mkdirSync(runDir, { recursive: true });
+      const now = Date.now();
+      fs.writeFileSync(
+        path.join(runDir, 'state.json'),
+        JSON.stringify({
+          schemaVersion: 1,
+          id: runId,
+          projectId: 'p1',
+          conversationId: 'c1',
+          assistantMessageId: null,
+          agentId: 'amr',
+          status: 'failed',
+          exitCode: 1,
+          signal: null,
+          error: 'json-rpc id 4: opencode event stream: insufficient wallet balance',
+          errorCode: 'AGENT_EXECUTION_FAILED',
+          createdAt: now - 5_000,
+          updatedAt: now - 1_000,
+          analyticsRecovery: {
+            context: { deviceId: 'dev-1', sessionId: 'sess-1', clientType: 'desktop' },
+            properties: {
+              page_name: 'chat_panel',
+              area: 'chat_panel',
+              run_id: runId,
+            },
+            insertId: 'ins-9028',
+          },
+        }),
+      );
+      fs.writeFileSync(
+        path.join(runDir, 'events.jsonl'),
+        `${JSON.stringify({
+          id: 1,
+          event: 'error',
+          data: {
+            message: 'json-rpc id 4: opencode event stream: insufficient wallet balance',
+            error: {
+              code: 'AGENT_EXECUTION_FAILED',
+              message: 'json-rpc id 4: opencode event stream: insufficient wallet balance',
+              retryable: false,
+            },
+          },
+          timestamp: now - 1_000,
+        })}\n`,
+      );
+
+      const replayed: Array<{ eventName: string; properties: Record<string, unknown> }> = [];
+      const res = await reconcileDurableRunTerminals({
+        analytics: {
+          capture: (args) => {
+            replayed.push({
+              eventName: args.eventName,
+              properties: sanitizeTracertProperties(args.properties),
+            });
+            return { status: 'queued', acknowledgement: 'local_buffer', errorType: null };
+          },
+        },
+        appVersion: '0.27.4',
+        db,
+        reportLangfuse: () => ({
+          langfuse_expected: false,
+          langfuse_delivery_status: 'not_expected',
+          langfuse_attempt_count: 0,
+        }),
+        runsLogDir: tmpDir,
+      });
+
+      expect(res.analyticsReplayed).toBe(1);
+      expect(replayed).toHaveLength(1);
+      expect(replayed[0]!.properties.error_code).toBe('AMR_INSUFFICIENT_BALANCE');
+      expect(replayed[0]!.properties.failure_category).toBe('insufficient_balance');
+    } finally {
+      db.close();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('OPEND-9028 daemon server pre-send context budget & canonical ACP error wiring', () => {
+  const originalEnv: Record<string, string | undefined> = {
+    PATH: process.env.PATH,
+    OD_AGENT_HOME: process.env.OD_AGENT_HOME,
+    POSTHOG_KEY: process.env.POSTHOG_KEY,
+    POSTHOG_HOST: process.env.POSTHOG_HOST,
+    LANGFUSE_PUBLIC_KEY: process.env.LANGFUSE_PUBLIC_KEY,
+    LANGFUSE_SECRET_KEY: process.env.LANGFUSE_SECRET_KEY,
+    LANGFUSE_BASE_URL: process.env.LANGFUSE_BASE_URL,
+    OPEN_DESIGN_TELEMETRY_RELAY_URL: process.env.OPEN_DESIGN_TELEMETRY_RELAY_URL,
+  };
+  let started: { url: string; server: Server; shutdown?: () => Promise<void> | void } | null = null;
+  let binDir: string | null = null;
+  let agentHomeDir = '';
+
+  afterEach(async () => {
+    await Promise.resolve(started?.shutdown?.());
+    if (started?.server) {
+      await new Promise<void>((resolve) => started?.server.close(() => resolve()));
+    }
+    started = null;
+    if (binDir) await rm(binDir, { recursive: true, force: true });
+    binDir = null;
+    if (agentHomeDir) await rm(agentHomeDir, { recursive: true, force: true });
+    agentHomeDir = '';
+    for (const [key, value] of Object.entries(originalEnv)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+
+  async function setupFakeKimiServer(opts: { promptErrorMessage?: string } = {}) {
+    agentHomeDir = await mkdtemp(path.join(os.tmpdir(), 'od-9028-home-'));
+    binDir = await mkdtemp(path.join(os.tmpdir(), 'od-9028-bin-'));
+    const logPath = path.join(binDir, 'invocations.jsonl');
+    const bin = path.join(binDir, 'kimi');
+    const lines = [
+      '#!/bin/sh',
+      `export FAKE_ACP_INVOCATION_LOG=${JSON.stringify(logPath)}`,
+      'export FAKE_ACP_CLI_VERSION="0.38.0"',
+      ...(opts.promptErrorMessage
+        ? [`export FAKE_ACP_PROMPT_ERROR_MESSAGE=${JSON.stringify(opts.promptErrorMessage)}`]
+        : []),
+      `exec ${JSON.stringify(process.execPath)} ${JSON.stringify(FAKE_ACP_CLI)} "$@"`,
+      '',
+    ];
+    await writeFile(bin, lines.join('\n'), 'utf8');
+    await chmod(bin, 0o755);
+
+    process.env.OD_AGENT_HOME = agentHomeDir;
+    process.env.PATH = [binDir, '/usr/bin', '/bin', '/usr/sbin', '/sbin'].join(delimiter);
+    delete process.env.POSTHOG_KEY;
+    delete process.env.POSTHOG_HOST;
+    delete process.env.LANGFUSE_PUBLIC_KEY;
+    delete process.env.LANGFUSE_SECRET_KEY;
+    delete process.env.LANGFUSE_BASE_URL;
+    delete process.env.OPEN_DESIGN_TELEMETRY_RELAY_URL;
+
+    started = (await startServer({ port: 0, returnServer: true })) as typeof started;
+    await fetch(`${started!.url}/api/app-config`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        agentId: 'kimi',
+        telemetry: { metrics: false, content: false, artifactManifest: false },
+        privacyDecisionAt: Date.now(),
+      }),
+    });
+    await fetch(`${started!.url}/api/agents`);
+
+    const projectId = `proj_9028_${randomUUID().replace(/-/g, '')}`;
+    const headers = {
+      'content-type': 'application/json',
+      'x-od-workspace-id': `ws_${projectId}`,
+      'x-od-workspace-type': 'personal',
+      'x-od-workspace-member-id': `mem_${projectId}`,
+      'x-od-workspace-role': 'owner',
+    };
+    const projRes = await fetch(`${started!.url}/api/projects`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        id: projectId,
+        name: 'OPEND-9028 test',
+        metadata: { kind: 'prototype' },
+        skipDiscoveryBrief: true,
+      }),
+    });
+    const { conversationId } = (await projRes.json()) as { conversationId: string };
+    return { url: started!.url, projectId, conversationId, headers, logPath };
+  }
+
+  async function waitForRun(url: string, runId: string, headers: Record<string, string>) {
+    const start = Date.now();
+    while (Date.now() - start < 15_000) {
+      const resp = await fetch(`${url}/api/runs/${encodeURIComponent(runId)}`, { headers });
+      const data = (await resp.json()) as {
+        id: string;
+        status: string;
+        error: string | null;
+        errorCode: string | null;
+        eventsLogPath: string;
+      };
+      if (data.status === 'failed' || data.status === 'succeeded' || data.status === 'canceled') {
+        return data;
+      }
+      await new Promise((r) => setTimeout(r, 80));
+    }
+    throw new Error(`run ${runId} timed out`);
+  }
+
+  it('rejects an oversized single user prompt pre-spawn with AGENT_PROMPT_TOO_LARGE and never spawns child', async () => {
+    const { url, projectId, conversationId, headers, logPath } = await setupFakeKimiServer();
+    // Clear probe invocations from /api/agents so only spawns triggered by POST /api/runs are counted.
+    await writeFile(logPath, '', 'utf8');
+    // 320 KB > 96,000 tokens (~288 KB) conservative budget for default 128k window
+    const hugePrompt = `## user\n${'X'.repeat(320_000)}`;
+    const resp = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'kimi',
+        message: hugePrompt,
+        currentPrompt: 'X'.repeat(320_000),
+      }),
+    });
+    expect(resp.status).toBe(202);
+    const { runId } = (await resp.json()) as { runId: string };
+    const run = await waitForRun(url, runId, headers);
+
+    expect(run.status).toBe('failed');
+    expect(run.errorCode).toBe('AGENT_PROMPT_TOO_LARGE');
+
+    const rawEvents = await readFile(run.eventsLogPath, 'utf8');
+    const events = rawEvents
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { event: string; data: Record<string, unknown> });
+    const budgetDiag = events.find(
+      (ev) => ev.event === 'diagnostic' && ev.data?.type === 'context_budget_v1',
+    );
+    expect(budgetDiag?.data.contextBudgetAction).toBe('rejected_prompt_too_large');
+    expect(budgetDiag?.data.contextCompacted).toBe(false);
+
+    // Zero child invocations may occur after /api/agents when pre-send budget rejects.
+    const invocations = (await readFile(logPath, 'utf8').catch(() => ''))
+      .trim()
+      .split('\n')
+      .filter(Boolean);
+    expect(invocations).toHaveLength(0);
+  });
+
+  it('compacts an oversized multi-turn transcript pre-spawn and emits context_budget_v1 diagnostic', async () => {
+    const { url, projectId, conversationId, headers } = await setupFakeKimiServer({
+      promptErrorMessage: 'session limit reached for this workspace',
+    });
+    // Build 10 large historical turns (> 320 KB total) + small current turn
+    const turns: string[] = [];
+    for (let i = 1; i <= 10; i += 1) {
+      turns.push(`## user\nTurn ${i}: ${'u'.repeat(16_000)}`);
+      turns.push(`## assistant\nReply ${i}: ${'a'.repeat(16_000)}`);
+    }
+    turns.push('## user\nSummarize the latest change');
+    const longTranscript = turns.join('\n\n');
+
+    const resp = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'kimi',
+        message: longTranscript,
+        currentPrompt: 'Summarize the latest change',
+      }),
+    });
+    expect(resp.status).toBe(202);
+    const { runId } = (await resp.json()) as { runId: string };
+    const run = await waitForRun(url, runId, headers);
+
+    const rawEvents = await readFile(run.eventsLogPath, 'utf8');
+    const events = rawEvents
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as { event: string; data: Record<string, unknown> });
+    const budgetDiag = events.find(
+      (ev) => ev.event === 'diagnostic' && ev.data?.type === 'context_budget_v1',
+    );
+    expect(budgetDiag?.data.contextCompacted).toBe(true);
+    expect(budgetDiag?.data.contextBudgetAction).toBe('compacted');
+    expect(Number(budgetDiag?.data.estimatedTokensAfter)).toBeLessThan(
+      Number(budgetDiag?.data.estimatedTokensBefore),
+    );
+  });
+
+  it('surfaces QUOTA_EXCEEDED over ACP when upstream reports hard quota exhaustion', async () => {
+    const { url, projectId, conversationId, headers } = await setupFakeKimiServer({
+      promptErrorMessage: 'session limit reached for this workspace',
+    });
+    const resp = await fetch(`${url}/api/runs`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        projectId,
+        conversationId,
+        assistantMessageId: `asst_${randomUUID()}`,
+        clientRequestId: `req_${randomUUID()}`,
+        agentId: 'kimi',
+        message: 'Build a landing page',
+        currentPrompt: 'Build a landing page',
+      }),
+    });
+    expect(resp.status).toBe(202);
+    const { runId } = (await resp.json()) as { runId: string };
+    const run = await waitForRun(url, runId, headers);
+
+    expect(run.status).toBe('failed');
+    expect(run.errorCode).toBe('QUOTA_EXCEEDED');
+  });
+});

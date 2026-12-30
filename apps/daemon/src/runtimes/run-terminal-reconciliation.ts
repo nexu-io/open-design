@@ -19,7 +19,10 @@ import {
 
 import { reconcileStrategyTaskRunTerminal } from '../strategies/task-store.js';
 import { recordStrategyTaskRunLifecycle } from '../strategies/task-display.js';
-import { classifyRunFailure } from '../run-failure-classification.js';
+import {
+  canonicalErrorCodeForFailure,
+  classifyRunFailure,
+} from '../run-failure-classification.js';
 import { summarizeRunDiagnosticsForAnalytics } from '../run-diagnostics.js';
 import { readRunStorageAnalytics } from '../storage/run-storage-analytics.js';
 import { deriveRunErrorCode, runResultFromStatus } from '../run-result.js';
@@ -595,7 +598,7 @@ export async function reconcileDurableRunTerminals(
       );
       const failed = state.status === 'failed';
       const runResult = runResultFromStatus(state.status);
-      const errorCode = failed
+      const rawErrorCode = failed
         ? recoveryReason === 'daemon_restart'
           ? state.errorCode ?? RESTART_ERROR_CODE
           : deriveRunErrorCode(state)
@@ -608,13 +611,26 @@ export async function reconcileDurableRunTerminals(
         ? classifyRunFailure({
             result: runResult,
             status: state,
-            ...(errorCode ? { errorCode } : {}),
+            ...(rawErrorCode ? { errorCode: rawErrorCode } : {}),
             agentId: state.agentId,
             cancelOrigin: state.cancelOrigin ?? null,
             terminalTrigger: state.terminalTrigger ?? null,
             events,
           })
         : undefined;
+      const isVelaKeyBalance = events.some((ev) => {
+        if (ev.event !== 'error' || !isObject(ev.data)) return false;
+        const errObj = isObject(ev.data.error) ? ev.data.error : null;
+        const details = errObj && isObject(errObj.details) ? errObj.details : null;
+        return details?.kind === 'vela_key_balance';
+      });
+      const errorCode = failed
+        ? canonicalErrorCodeForFailure(failure, {
+            currentErrorCode: rawErrorCode,
+            agentId: state.agentId,
+            isVelaKeyBalance,
+          }) ?? rawErrorCode
+        : rawErrorCode;
       const properties: Record<string, unknown> = {
         ...state.analyticsRecovery.properties,
         area: state.analyticsRecovery.properties.area === 'design_system_generation'

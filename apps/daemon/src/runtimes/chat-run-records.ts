@@ -192,6 +192,8 @@ export interface ChatRun {
   events: RunEventRecord[];
   /** Latest validated prompt-budget projection; unlike events, this is not a tail ring. */
   promptBudgetDiagnostics?: Partial<RunDiagnosticsAnalytics> | null;
+  /** Latest pre-send estimated token count for process-local 70% backoff on 400/413. */
+  lastContextBudgetEstimate?: number | null;
   clients: Set<SseClient>;
   analyticsContext?: AnalyticsContext;
   analyticsRecovery?: { context?: AnalyticsContext } | null;
