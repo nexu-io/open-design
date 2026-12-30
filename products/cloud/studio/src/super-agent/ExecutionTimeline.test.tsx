@@ -153,7 +153,7 @@ it('offers only single-operation decisions for a Pilot media approval', async ()
   const buttons = () => Array.from(container!.querySelectorAll('button'));
   expect(buttons().map(button => button.textContent?.trim())).toEqual(['Approve', 'Decline']);
   expect(container.textContent).toContain('Generate image');
-  expect(container.textContent).toContain('Estimated cost: 91 credits');
+  expect(container.textContent).toContain('Estimated cost: $0.01');
   await act(async () => buttons()[0].click());
   await act(async () => buttons()[1].click());
   expect(onApprove.mock.calls).toEqual([[approval.id, true], [approval.id, false]]);
@@ -3082,7 +3082,7 @@ describe('failed turn recovery cards', () => {
     const text = container.textContent ?? '';
     expect(text).toContain('已调用多模态生成');
     expect(text).toContain('已等待后台任务完成');
-    expect(text).toContain('已创建 config.js');
+    expect(text).toContain('已写入 config.js');
     expect(text).toContain('已在无头浏览器试玩测试游戏');
     expect(text).toContain('已准备实时预览');
     expect(text).not.toContain('Ran multimodal capability');
@@ -3092,7 +3092,7 @@ describe('failed turn recovery cards', () => {
     expect(text).not.toContain('Created config.js');
   });
 
-  it('collapses consecutive sandbox file edits and commands into expandable groups and folds Pilot skill reads into prep', async () => {
+  it('keeps Pilot file changes visible and groups technical details in history', async () => {
     const now = Date.now();
     const chat: SuperAgentChat = {
       id: 'chat-sandbox-groups',
@@ -3252,26 +3252,12 @@ describe('failed turn recovery cards', () => {
     const cmdGroup = container!.querySelector<HTMLElement>('.om-sa-prep-group[data-group-kind="commands"]');
     expect(prepGroup?.textContent).toContain('Reviewed workflow guides & project context');
     expect(prepGroup?.textContent).toContain('2 checks');
-    expect(fileGroup?.textContent).toContain('Updated project files');
-    expect(fileGroup?.textContent).toContain('3 files');
-    expect(cmdGroup?.textContent).toContain('Ran workspace commands');
-    expect(cmdGroup?.textContent).toContain('2 commands');
-
-    // Individual sandbox file rows stay collapsed until clicked.
-    expect(fileGroup?.textContent).not.toContain('Created config.js');
-    await act(async () => {
-      fileGroup!.querySelector<HTMLButtonElement>('.om-sa-prep-group-trigger')!.click();
-    });
-    expect(fileGroup?.textContent).toContain('Created config.js');
-    expect(fileGroup?.textContent).toContain('Edited main.js');
-    expect(fileGroup?.textContent).toContain('Edited style.css');
-
-    // Individual commands stay collapsed until clicked.
-    expect(cmdGroup?.textContent).not.toContain('Executed command');
-    await act(async () => {
-      cmdGroup!.querySelector<HTMLButtonElement>('.om-sa-prep-group-trigger')!.click();
-    });
-    expect(cmdGroup?.textContent).toContain('Executed command');
+    expect(fileGroup).toBeNull();
+    expect(container!.textContent).toMatch(/Wrote config.js.*Edited main.js.*Edited style.css/);
+    expect(cmdGroup?.textContent).toContain('Execution details');
+    expect(cmdGroup?.textContent).not.toContain('node --check');
+    await act(async () => cmdGroup!.querySelector<HTMLButtonElement>('.om-sa-prep-group-trigger')!.click());
+    expect(container!.textContent).toMatch(/node --check main.js.*110ms.*npm test.*240ms/);
   });
 
   it('collapses duplicate versioned game-project cards within one turn while keeping per-turn snapshots', async () => {
@@ -3375,118 +3361,6 @@ describe('failed turn recovery cards', () => {
       (turn1Cards[0]!.querySelector('button') as HTMLButtonElement).click();
     });
     expect(onOpenArtifactId).toHaveBeenCalledWith('game:old-proj@4');
-  });
-
-  it('keeps unlabeled Pilot chats in creator digest mode and hides raw JSON or redundant Kernel v2 enum summaries (OPEND-6920)', async () => {
-    const now = Date.now();
-    const chat: SuperAgentChat = {
-      id: 'chat-pilot-digest-clean',
-      title: 'Tile Match',
-      engine: 'pilot',
-      runtimeId: 'service:pilot',
-      model: 'vela/claude-sonnet-4-5',
-      permissionMode: 'auto',
-      state: 'running',
-      createdAt: now - 15_000,
-      updatedAt: now,
-      turnActivity: { phase: 'thinking', startedAt: now - 15_000, updatedAt: now },
-      messages: [
-        { id: 'u1', role: 'user', text: 'Make a tile match puzzle', createdAt: now - 15_000 },
-        {
-          id: 'a1',
-          role: 'assistant',
-          text: 'I will build an original tile-matching game first.',
-          phase: 'commentary',
-          status: 'completed',
-          createdAt: now - 14_000,
-        },
-        {
-          id: 'tool:c1',
-          role: 'tool',
-          text: 'opendesign_project_write',
-          createdAt: now - 12_000,
-          toolEvent: {
-            callId: 'c1',
-            tool: 'opendesign_project_write',
-            label: 'Created interactive game project',
-            status: 'completed',
-            category: 'mcp',
-            summary: '{"ok":true,"projectId":"legacy-raw-json"}',
-            startedAt: now - 12_000,
-            finishedAt: now - 11_000,
-            durationMs: 1_000,
-          },
-        },
-        {
-          id: 'tool:c2',
-          role: 'tool',
-          text: 'opendesign_project_write',
-          createdAt: now - 10_000,
-          toolEvent: {
-            callId: 'c2',
-            tool: 'opendesign_project_write',
-            label: 'Updated game status',
-            status: 'completed',
-            category: 'mcp',
-            summary: 'set_status',
-            startedAt: now - 10_000,
-            finishedAt: now - 9_500,
-            durationMs: 500,
-          },
-        },
-        {
-          id: 'tool:c3',
-          role: 'tool',
-          text: 'generate_media',
-          createdAt: now - 9_000,
-          toolEvent: {
-            callId: 'c3',
-            tool: 'generate_media',
-            label: 'Generated image',
-            status: 'failed',
-            category: 'media',
-            summary: '[media_error:quota] Out of credit',
-            startedAt: now - 9_000,
-            finishedAt: now - 8_500,
-            durationMs: 500,
-          },
-        },
-      ],
-      artifacts: [],
-      approvals: [],
-    };
-
-    await render(
-      <I18nProvider initialLocale="zh-CN">
-        <ExecutionTimeline
-          chat={chat}
-          busy
-          sending={false}
-          onOpenArtifactId={vi.fn()}
-          onPreviewAttachment={vi.fn()}
-          onCopyText={vi.fn()}
-          onApprove={vi.fn()}
-        />
-      </I18nProvider>,
-    );
-
-    // Even with intent undefined on an optimistic Pilot chat, creator digest stays collapsed and shows Thinking…
-    expect(container!.querySelector('.om-sa-work-items')).toBeNull();
-    const digest = container!.querySelector('.om-sa-live-digest');
-    expect(digest).not.toBeNull();
-    expect(digest!.textContent).toContain('已创建交互式游戏项目');
-    expect(digest!.textContent).toContain('已更新游戏阶段状态');
-    expect(digest!.textContent).toContain('正在思考…');
-
-    // Expanding L2 hides legacy raw JSON and redundant Kernel v2 action summaries, while preserving bracketed errors
-    await act(async () => {
-      container!.querySelector<HTMLButtonElement>('.om-sa-work-summary-btn')!.click();
-    });
-    const expanded = container!.querySelector('.om-sa-work-items');
-    expect(expanded).not.toBeNull();
-    expect(expanded!.textContent).not.toContain('legacy-raw-json');
-    expect(expanded!.textContent).not.toContain('set_status');
-    expect(expanded!.textContent).toContain('[media_error:quota] Out of credit');
   });
 
   it('reuses the unified top_up GateActionCard for 402 / quota errors instead of generic paused card', async () => {

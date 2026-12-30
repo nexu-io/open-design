@@ -810,6 +810,7 @@ export async function distributionFiles(profile: string, include: (file: string)
     'gateway/brand-capture/LICENSE', 'gateway/brand-capture/NOTICE.md',
     'tracking/core.ts', 'tracking/node.ts', 'tracking/browser.ts', 'tracking/events.ts', 'tracking/tool-field-enums.ts', 'tracking/media-tool-params.ts', 'tracking/design-tool-fields.ts', 'tracking/tool-fields.ts', 'tracking/studio-events.ts', 'tracking/studio-properties.ts', 'tracking/host.ts', 'tracking/device.ts', 'tracking/task-ledger.ts',
     ...localRuntimeSourceFiles, 'packages/opengame-sdk/package.json', 'tracking/browser-attribution.ts', 'tracking/landing-attribution.ts', 'tracking/v2/enums.ts', 'tracking/v2/turn-failure.ts', 'tracking/v2/client-enums.ts', 'tracking/v2/auth-journey-enums.ts', 'tracking/v2/contract.ts', 'tracking/v2/auth-journey.ts', 'tracking/v2/page-event.ts', 'tracking/v2/legacyHooks.ts', 'tracking/v2/sha256.ts', 'tracking/v2/index.ts', 'tracking/v2/ingest-helpers.ts', 'tracking/v2/attribution.ts', 'tracking/v2/policy-rejection.ts',
+    'tracking/v2/media-failure.ts',
     // Required, reviewed native MCP presentation assets; do not widen media globs.
     'mcp-ui/template-recommendations/manifest.json', 'mcp-ui/template-recommendations/inline.fragment.html',
     'mcp-ui/template-recommendations/project-previews/manifest.json',

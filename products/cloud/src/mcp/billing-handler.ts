@@ -13,7 +13,7 @@ import {
   externalBillingTools,
 } from '../../shared/external-media-mcp.ts';
 import { isModelRunnableOnProvider, type GatewayStatus, type Model } from '../../shared/gateway.ts';
-import { isFailedBalanceJob } from './media-balance-result.ts';
+import { isFailedBalanceJob, standardMediaJobErrors } from './media-balance-result.ts';
 import type { AuthKeyValueCache } from '../auth/store.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
 import { hasScope, resolveAuthClientAppRaw, type AuthContext } from '../contracts/auth.ts';
@@ -352,7 +352,9 @@ export class McpBillingHandler {
     ctx: McpBillingDispatchContext,
     reason: McpBillingReason,
     options: { modality?: string; studioId?: string; jobId?: string },
-  ): Promise<McpBillingGuidance> {
+  ): Promise<McpBillingGuidance | null> {
+    // Two grants for the same user and job can have different scopes.
+    if (!hasScope(ctx.auth, 'assets:read')) return null;
     const cacheKey = options.jobId
       ? `${ctx.auth.workspaceId}:${ctx.auth.userId}:${options.jobId}`
       : null;
@@ -399,12 +401,11 @@ export class McpBillingHandler {
     if (ctx.auth.entry !== 'mcp' || ctx.auth.authMethod === 'pilot_turn') {
       return normalized;
     }
-    if (
-      (name !== 'openmotion_assets_use' && name !== 'openmotion_assets' && name !== 'openmotion_media_use') ||
-      (args.action !== 'status' && args.action !== 'wait_all')
-    ) {
+    if (name !== 'openmotion_assets_use' && name !== 'openmotion_assets' && name !== 'openmotion_media_use') {
       return normalized;
     }
+    if (!hasScope(ctx.auth, 'assets:read')) return standardMediaJobErrors(normalized);
+    if (args.action !== 'status' && args.action !== 'wait_all') return normalized;
     const candidateJobs: Array<Record<string, unknown>> = [];
     if (normalized.job && typeof normalized.job === 'object' && !Array.isArray(normalized.job)) {
       candidateJobs.push(normalized.job as Record<string, unknown>);
@@ -439,6 +440,7 @@ export class McpBillingHandler {
       studioId: 'assets',
       ...(jobId ? { jobId } : {}),
     });
+    if (!guidance) return normalized;
     return {
       ...normalized,
       billing: guidance,

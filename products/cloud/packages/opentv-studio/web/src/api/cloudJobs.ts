@@ -561,7 +561,10 @@ export type CloudQuoteBatch = {
 export type CloudQuoteCard = {
   quoteId: string;
   baselineCost: string;
+  baselineCostUsd?: number;
   retakeCap: string;
+  retakeCapUsd?: number;
+  usageBilledTextNodeCount?: number;
   nodeId?: string;
   nodeIds?: string[];
   pricedNodeIds?: string[];

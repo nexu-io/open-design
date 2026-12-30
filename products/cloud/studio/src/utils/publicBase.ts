@@ -75,6 +75,7 @@ export function publicUrl(input: string, base: PublicBase | null = readPublicBas
   if (canonical !== input || isStudioHome(pathname) || pathname === '/mcp/') return base.pagePrefix + canonical;
   if (isAuthPath(pathname) || isSiteApiPath(pathname)) return apiPath(input, base);
   if (isAssetPath(pathname)) return assetPath(input, base);
+  if (within(pathname, '/cdn-cgi')) return input;
   if (PUBLIC_SITE_PRICING_PATH.test(pathname)) return input;
   // Only Studio routes move under the page prefix; the merged host serves its own pages at the root.
   return isStudioRoute(pathname) ? toPublic(input, base) : input;
