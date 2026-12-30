@@ -175,9 +175,44 @@ it('saves only the selected lane of a split transcript and reopens both lanes in
   const split = source.replace(/data-track-index="\d+"/g, () => ++index === 1 ? 'data-track-index="4"' : 'data-track-index="5"');
   const server = orderedEditFixture(projectId, { [path]: split });
   await editStudioCaptions(shell, { command: 'caption_update', transcriptId: id, captionSettings: { position: 'top' },
-    appearanceTarget: { laneCueId: 'tr-' + id + '-second' } });
+    appearanceTarget: { laneCueId: 'tr-' + id + '-second', laneCueIds: ['tr-' + id + '-second', 'tr-' + id + '-third'] } });
   const saved = ops.captionTracks(server.files[path], undefined, true).find(track => track.id === id)!.cueSettings!;
   expect(saved['tr-' + id + '-line'].position).toBe('bottom');
   expect(saved['tr-' + id + '-second'].position).toBe('top');
   expect(saved['tr-' + id + '-third'].position).toBe('top');
+});
+
+it.each(['lane', 'cue'])('uses the displayed %s cue as the source for all captions', async scope => {
+  const { projectId, shell } = openProject();
+  const { createCaptionSourceOperations } = await import('../../../packages/edit-core/captions');
+  const ops = createCaptionSourceOperations(await import('@hyperframes/parsers/html-attribute-spans'), (await import('htmlparser2')).parseDocument);
+  const id = crypto.randomUUID();
+  const first = 'tr-' + id + '-line', second = 'tr-' + id + '-second';
+  const source = ops.editCaptionSource(html, 'caption_add', id, {
+    segments: [...segments, { id: 'second', text: 'Second', start: 2, end: 4 }],
+  }).content;
+  const server = orderedEditFixture(projectId, { [path]: source });
+  await editStudioCaptions(shell, { command: 'caption_update', transcriptId: id, captionSettings: { preset: 'card' },
+    appearanceTarget: { cueId: second } });
+  const target = scope === 'lane' ? { laneCueId: second, laneCueIds: [first, second] } : { cueId: second };
+  await editStudioCaptions(shell, { command: 'caption_update', transcriptId: id, appearanceTarget: { ...target, applyToAll: true } });
+  const saved = ops.captionTracks(server.files[path], undefined, true)[0]!.cueSettings!;
+  expect([saved[first].preset, saved[second].preset]).toEqual(['card', 'card']);
+});
+
+it('styles only the displayed lane of overlapping imported cues with a shared source index', async () => {
+  const { projectId, shell } = openProject();
+  const { createCaptionSourceOperations } = await import('../../../packages/edit-core/captions');
+  const ops = createCaptionSourceOperations(await import('@hyperframes/parsers/html-attribute-spans'), (await import('htmlparser2')).parseDocument);
+  const id = crypto.randomUUID();
+  const first = 'tr-' + id + '-line', second = 'tr-' + id + '-second';
+  const source = ops.editCaptionSource(html, 'caption_add', id, {
+    segments: [{ ...segments[0]!, end: 3 }, { id: 'second', text: 'Second', start: 1, end: 5 }],
+    captionSettings: { position: 'bottom' },
+  }).content;
+  const server = orderedEditFixture(projectId, { [path]: source });
+  await editStudioCaptions(shell, { command: 'caption_update', transcriptId: id, captionSettings: { position: 'top' },
+    appearanceTarget: { laneCueId: second, laneCueIds: [second] } });
+  const saved = ops.captionTracks(server.files[path], undefined, true)[0]!.cueSettings!;
+  expect([saved[first].position, saved[second].position]).toEqual(['bottom', 'top']);
 });

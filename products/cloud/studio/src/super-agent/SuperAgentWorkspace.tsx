@@ -877,32 +877,6 @@ export function SuperAgentWorkspace({
   // Account refreshes and guest-to-signed-in hydration keep live and parked studio drafts.
   // Retire drafts only when leaving a verified account/workspace (sign-out or workspace switch).
   const draftOwner = chatOwner === 'local' ? 'local' : `cloud:${getPrivateAccountLeaveEpoch()}`;
-  // A viewer collapse or an automatic preview must not redirect edits to the server's last tab.
-  const [filmChoice, setFilmChoice] = useState<{ route: string; owner: string; artifactId: string; projectId: string }>();
-  const filmRoute = JSON.stringify([editorProjectId, chatId]);
-  const choice = filmChoice?.route === filmRoute && filmChoice.owner === draftOwner ? filmChoice : undefined;
-  useLayoutEffect(() => {
-    if (filmChoice && !choice) setFilmChoice(undefined);
-  }, [filmChoice, choice]);
-  const filmDraftId = choice?.projectId ?? editorProjectId;
-  const composerScopeRef = useRef({ chatId, filmDraftId, homeVisit, blankResetSeq, studio, active, draftOwner, key: 0 });
-  const prev = composerScopeRef.current;
-  // A mode-picker switch or Clear mode within feature modes keeps the current editor.
-  // Leaving Create or a vertical studio parks its draft and invalidates uploads.
-  const modeSwitch = active && prev.active && prev.studio === null && (studio === null || studio === 'create');
-  const reset = prev.homeVisit !== homeVisit || prev.blankResetSeq !== blankResetSeq || prev.draftOwner !== draftOwner;
-  const scopeChanged = reset || prev.chatId !== chatId || prev.filmDraftId !== filmDraftId || (!modeSwitch && prev.studio !== studio);
-  const pending = pendingMaterializedRef.current;
-  const materializedInPlace = !reset && prev.chatId === null && chatId !== null
-    && pending?.chatId === chatId && pending.fromScopeKey === prev.key;
-  const composerScopeKey = scopeChanged && !materializedInPlace ? prev.key + 1 : prev.key;
-  // A lazy route can suspend and be abandoned. Publish the scope only after commit,
-  // or a retry of the still-visible route would clear its draft before we can save it.
-  useLayoutEffect(() => {
-    if (scopeChanged) pendingMaterializedRef.current = null;
-    if (scopeChanged || !active) pendingCreatedChatIdRef.current = null;
-    composerScopeRef.current = { chatId, filmDraftId, homeVisit, blankResetSeq, studio, active, draftOwner, key: composerScopeKey };
-  }, [chatId, filmDraftId, homeVisit, blankResetSeq, studio, active, draftOwner, composerScopeKey, scopeChanged]);
   const [loadingChat, setLoadingChat] = useState(() => Boolean(active && chatId && !initialCachedChat));
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadFailureStatus, setLoadFailureStatus] = useState<number | null>(null);
@@ -942,15 +916,6 @@ export function SuperAgentWorkspace({
   const [openingTvCompanion, setOpeningTvCompanion] = useState(false);
   const [failedTvCanvasKey, setFailedTvCanvasKey] = useState<string | null>(null);
   const dispatchedHandoffIdsRef = useRef<Set<number>>(new Set());
-  useEffect(() => {
-    setPendingAutoSends(current => {
-      const next = current.filter(
-        entry => entry.inFlight || Boolean(entry.payload.existingChatId) || entry.scopeKey === composerScopeKey,
-      );
-      return next.length === current.length ? current : next;
-    });
-  }, [composerScopeKey]);
-
   const [selection, setSelection] = useState<AgentSelection>(() =>
     isCloudOnly
       ? { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'default', reasoning: 'default' }
@@ -1122,10 +1087,6 @@ export function SuperAgentWorkspace({
     // Keep catalogs in the viewer, but omit their synthetic messages before the stream chooses its empty state.
     return { ...effectiveActiveChat, messages: withoutCatalogMessages(effectiveActiveChat), artifacts: artifacts.filter(item => item.kind !== 'model-catalog') };
   }, [effectiveActiveChat, chatArtifacts]);
-  const externalPendingSubmission = useMemo(
-    () => resolveExternalPendingSubmission({ active, cloudGuest, chatId, composerScopeKey, pendingAutoSends, pendingExternalHandoff }),
-    [active, cloudGuest, chatId, composerScopeKey, pendingAutoSends, pendingExternalHandoff],
-  );
   // A publish run started from a standalone preview hands off to a new conversation created with the game in it. Once
   // that conversation really holds the game (not merely shows it as a preview), keep the run there so later Agent
   // handoffs reuse it instead of creating another conversation.
@@ -1204,9 +1165,6 @@ export function SuperAgentWorkspace({
       id: `motion:${projectId}`, kind: 'motion-project', projectId, sessionId, title, createdAt: 0, updatedAt: 0,
     };
   }, [motionEntry, cloudGuest, resolvedChatArtifacts, effectiveActiveChat?.messages, verifiedFilm]);
-  const selectedFilm = choice
-    ? resolvedChatArtifacts.find(item => item.kind === 'motion-project' && item.id === choice.artifactId && item.projectId === choice.projectId)
-    : entryArtifact;
   const viewerArtifacts = useMemo(() => {
     const items = resolvedChatArtifacts;
     if (!previewArtifacts.length && !entryArtifact) return items;
@@ -1268,9 +1226,47 @@ export function SuperAgentWorkspace({
     () => (activeTabId !== NEW_VIEWER_TAB_ID ? viewerArtifacts.find(item => item.id === activeTabId) ?? null : null),
     [activeTabId, viewerArtifacts],
   );
-  const otherArtifact = selectedFilm && activeChat && currentViewerArtifact && currentViewerArtifact.kind !== 'motion-project'
-    && (viewerOpen || currentViewerArtifact.kind === 'design-project' || isTvStudioArtifact(currentViewerArtifact));
-  const targetProject = otherArtifact ? undefined : selectedFilm;
+  // Until the explicit link opens, the previous route's active tab may still be mounted.
+  // After that, closing tabs and quick-open change the same selection used for drafts and turns.
+  const openedEntry = useRef<typeof motionEntry>(undefined);
+  const tab = editorProjectId && openedEntry.current?.projectId === editorProjectId
+    && openedEntry.current.chatId === chatId ? currentViewerArtifact : null;
+  const otherArtifact = tab && tab.kind !== 'motion-project'
+    && (viewerOpen || tab.kind === 'design-project' || isTvStudioArtifact(tab));
+  const targetProject = otherArtifact ? undefined
+    : tab?.kind === 'motion-project' && tab.projectId ? tab : entryArtifact;
+  const filmDraftId = otherArtifact ? undefined : targetProject?.projectId ?? editorProjectId;
+  const composerScopeRef = useRef({ chatId, filmDraftId, homeVisit, blankResetSeq, studio, active, draftOwner, key: 0 });
+  const prev = composerScopeRef.current;
+  // A mode-picker switch or Clear mode within feature modes keeps the current editor.
+  // Leaving Create or a vertical studio parks its draft and invalidates uploads.
+  const modeSwitch = active && prev.active && prev.studio === null && (studio === null || studio === 'create');
+  const reset = prev.homeVisit !== homeVisit || prev.blankResetSeq !== blankResetSeq || prev.draftOwner !== draftOwner;
+  const scopeChanged = reset || prev.chatId !== chatId || prev.filmDraftId !== filmDraftId || (!modeSwitch && prev.studio !== studio);
+  const pending = pendingMaterializedRef.current;
+  const materializedInPlace = !reset && prev.chatId === null && chatId !== null
+    && pending?.chatId === chatId && pending.fromScopeKey === prev.key;
+  const composerScopeKey = scopeChanged && !materializedInPlace ? prev.key + 1 : prev.key;
+  // A lazy route can suspend and be abandoned. Publish the scope only after commit,
+  // or a retry of the still-visible route would clear its draft before we can save it.
+  useLayoutEffect(() => {
+    if (scopeChanged) pendingMaterializedRef.current = null;
+    if (scopeChanged || !active) pendingCreatedChatIdRef.current = null;
+    composerScopeRef.current = { chatId, filmDraftId, homeVisit, blankResetSeq, studio, active, draftOwner, key: composerScopeKey };
+  }, [chatId, filmDraftId, homeVisit, blankResetSeq, studio, active, draftOwner, composerScopeKey, scopeChanged]);
+  useEffect(() => {
+    setPendingAutoSends(current => {
+      const next = current.filter(
+        entry => entry.inFlight || Boolean(entry.payload.existingChatId) || entry.scopeKey === composerScopeKey,
+      );
+      return next.length === current.length ? current : next;
+    });
+  }, [composerScopeKey]);
+
+  const externalPendingSubmission = useMemo(
+    () => resolveExternalPendingSubmission({ active, cloudGuest, chatId, composerScopeKey, pendingAutoSends, pendingExternalHandoff }),
+    [active, cloudGuest, chatId, composerScopeKey, pendingAutoSends, pendingExternalHandoff],
+  );
   const hasOpenGameTab = useMemo(
     () => openTabIds.some(id => viewerArtifacts.find(item => item.id === id)?.kind === 'game-project'),
     [openTabIds, viewerArtifacts],
@@ -2118,7 +2114,6 @@ export function SuperAgentWorkspace({
 
   // Apply once per explicit open, after the subscription initializes the chat's tabs.
   // Subsequent snapshots must leave user-selected tabs and the collapsed state alone.
-  const openedEntry = useRef<typeof motionEntry>(undefined);
   useEffect(() => {
     if (!active || !motionEntry || !entryArtifact) {
       if (openedEntry.current && !chatId && !activeChat) resetViewerState([]);
@@ -2737,11 +2732,6 @@ export function SuperAgentWorkspace({
     cancelPendingVisualPreviewProbe();
     previewNavigationSeqRef.current += 1;
     const artifactId = chatArtifacts.replaced.get(requestedId) ?? requestedId;
-    const film = viewerArtifacts.find(item => item.id === artifactId && item.kind === 'motion-project');
-    if (editorProjectId && film?.projectId) {
-      setFilmChoice(film.id === entryArtifact?.id ? undefined
-        : { route: filmRoute, owner: draftOwner, artifactId, projectId: film.projectId });
-    }
     selectionSourceRef.current = 'user';
     activeTabIdRef.current = artifactId;
     rememberViewerChoice(true);
@@ -5273,7 +5263,7 @@ export function SuperAgentWorkspace({
             homeVisit={homeVisit}
             conversations={conversations}
             activeArtifacts={viewerArtifacts}
-            editorProject={targetProject} filmDraftId={otherArtifact ? undefined : filmDraftId}
+            editorProject={targetProject} filmDraftId={filmDraftId}
             requestedMode={requestedMode}
             requestedModeExplicit={requestedModeExplicit}
             requestedDesignModule={requestedDesignModule}

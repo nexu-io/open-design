@@ -11211,6 +11211,7 @@ it.each([
   await open('A');
   expect(container.querySelector('.om-sa-viewer iframe')?.getAttribute('src')).toContain('project=A');
   if (design) {
+    await typeInComposer(getComposerEditor(), 'Draft A');
     const card = { kind: 'design-project', id: 'design:demo', projectId: 'demo', title: 'Demo Design', createdAt: 10, updatedAt: 10 };
     const next = { ...chat, updatedAt: chat.updatedAt + 1234, artifacts: [...films, card], activeArtifactId: card.id };
     await act(async () => {
@@ -11235,11 +11236,79 @@ it.each([
   await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-composer button[type="submit"], .om-sa-composer button[aria-label="Send"]')!.click());
   await flush();
   expect(sends).toMatchObject([{ activeArtifactId: design ? 'design:demo' : films[0]!.id, text: design ? 'Edit Design' : 'Edit A' }]);
-  if (single || design) return;
+  if (design) {
+    await open('B');
+    expect(getComposerEditor().textContent).not.toContain('Draft A');
+    await open('A');
+    expect(getComposerEditor().textContent).toContain('Draft A');
+    return;
+  }
+  if (single) return;
   await open('B');
   expect(getComposerEditor().textContent).toContain('Edit B');
   await open('A');
   expect(getComposerEditor().textContent).not.toContain('Edit A');
+});
+
+it.each([
+  { linked: true, collapsed: false, close: '' },
+  { linked: true, collapsed: true, close: '' },
+  { linked: false, collapsed: false, close: '' },
+  { linked: false, collapsed: true, close: '' },
+  { linked: true, collapsed: false, close: 'C' },
+  { linked: true, collapsed: false, close: 'A' },
+])('targets the linked film or quick-open selection after tab changes %o', async ({ linked, collapsed, close }) => {
+  setCachedCloudDisklessMode(true);
+  setCloudAuthHint('authenticated');
+  onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
+  const film = { kind: 'motion-project', id: 'motion:A', projectId: 'A', title: 'Film A', createdAt: 1, updatedAt: 1 };
+  const chat = { ...sampleChat, state: 'idle', intent: 'video', messages: [], approvals: [], artifacts: [film], activeArtifactId: film.id };
+  const chatId = linked ? chat.id : null;
+  const original = globalThis.fetch;
+  const sends: Record<string, unknown>[] = [];
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith('/projects')) return Response.json({ projects: [{ id: 'C', title: 'Film C', createdAt: 10 }] });
+    if (url.startsWith(SUPER_AGENT_API + '/resources')) return Response.json({ ...sampleResources,
+      items: [{ kind: 'motion-project', id: 'C', title: 'Film C', updatedAt: 10 }] });
+    if (url === SUPER_AGENT_API + '/chats/' + chat.id) return Response.json({ conversation: chat });
+    if (init?.method === 'POST' && url === SUPER_AGENT_API + (linked ? '/chats/' + chat.id + '/turn' : '/chats')) {
+      sends.push(JSON.parse(String(init.body)));
+      return Response.json({ error: 'Test refusal' }, { status: 400 });
+    }
+    return original(input, init);
+  }) as typeof fetch;
+  await act(async () => root.render(<I18nProvider initialLocale="en">
+    <SuperAgentWorkspace active chatId={chatId} onChatIdChange={vi.fn()} requestedMode="motion"
+      motionEntry={{ projectId: 'A', chatId, sessionId: 'session', title: film.title }}
+      onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+      onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
+  </I18nProvider>));
+  await flush();
+  await typeInComposer(getComposerEditor(), 'Draft A');
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-new-tab-btn')!.click());
+  await flush();
+  const quick = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-newtab-card')].find(t => t.textContent?.includes('Film C'));
+  await act(async () => quick!.click());
+  await flush();
+  expect(getComposerEditor().textContent).not.toContain('Draft A');
+  await typeInComposer(getComposerEditor(), 'Draft C');
+  if (close) {
+    const tab = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-viewer-tab-btn')].find(t => t.textContent?.includes('Film ' + close))!;
+    await act(async () => tab.click());
+    await flush();
+    await act(async () => tab.parentElement!.querySelector<HTMLButtonElement>('.om-sa-viewer-tab-close')!.click());
+    await flush();
+  }
+  const expected = close === 'C' ? 'A' : 'C';
+  expect(getComposerEditor().textContent).toContain('Draft ' + expected);
+  if (collapsed) await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-close-viewer')!.click());
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-composer button[type="submit"], .om-sa-composer button[aria-label="Send"]')!.click());
+  await flush();
+  const turn = { activeArtifactId: 'motion:' + expected, text: 'Draft ' + expected };
+  expect(sends).toMatchObject([linked ? turn : {
+    initialArtifact: { projectId: 'C' }, turn: { ...turn, attachments: [{ kind: 'motion-project', id: 'C' }] },
+  }]);
 });
 
 it('opens a project without a chat and binds the first Agent turn to the selected project after switching', async () => {

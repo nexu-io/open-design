@@ -590,7 +590,7 @@ it('inspects individual cues without the left panel and resets the target on a n
   expect(document.body.textContent).not.toContain('Regular properties');
   await act(async () => button('Center').click());
   expect(state.calls.filter(c => c.command === 'caption_update').map(c => c.appearanceTarget)).toEqual([
-    { cueId: next.hfId }, { cueId: next.hfId, applyToAll: true }, { laneCueId: next.hfId },
+    { cueId: next.hfId }, { cueId: next.hfId, applyToAll: true }, { laneCueId: next.hfId, laneCueIds: [first.id, next.hfId] },
   ]);
   await act(async () => usePlayerStore.getState().setSelectedElementId(first.id));
   expect(button('Current caption').getAttribute('aria-pressed')).toBe('true');
@@ -628,7 +628,7 @@ it('labels the selected lane C2 when two lanes share a transcript', async () => 
   expect(document.querySelector('[data-motion-inspector]')?.textContent).toContain('C2');
   await act(async () => button('Top').click());
   expect(state.calls.find(call => call.command === 'caption_update')).toMatchObject({
-    transcriptId: 'doc', captionSettings: { position: 'top' }, appearanceTarget: { laneCueId: second.id },
+    transcriptId: 'doc', captionSettings: { position: 'top' }, appearanceTarget: { laneCueId: second.id, laneCueIds: [second.id] },
   });
 });
 

@@ -13,7 +13,7 @@ export type CaptionStyleDraft = {
   hfId?: string;
   styles: [string, string][];
 };
-type AppearanceTarget = { cueId?: string; laneCueId?: string; applyToAll?: boolean };
+type AppearanceTarget = { cueId?: string; laneCueId?: string; laneCueIds?: string[]; applyToAll?: boolean };
 export type CaptionSourceCommand = 'caption_add' | 'caption_update' | 'caption_toggle';
 export interface CaptionSourceOptions {
   segments?: TranscriptSegment[];
@@ -107,17 +107,28 @@ export function createCaptionSourceOperations({ decodeAuthoredAttribute, scanHtm
   function updateCaptionTrackSource(html: string, id: string, patch: Partial<CaptionSettings>, remove = false, target?: AppearanceTarget, drafts?: CaptionStyleDraft[]) {
     const scope = compositionScope(html), tags = scope.tags;
     const track = tags.filter(tag => trackId(tag) === id);
-    // Resolve the lane from the selected cue in the source being saved. Timeline rows
-    // can be reordered and one transcript can span several track indices.
     const anchor = target?.laneCueId ?? target?.cueId;
-    const anchors = anchor === undefined ? track : track.filter(tag =>
-      value(tag, 'data-hf-id') === anchor || value(tag, 'id') === anchor);
+    const hasId = (tag: Tag, key: string) => value(tag, 'data-hf-id') === key || value(tag, 'id') === key;
+    const anchors = anchor === undefined ? track : track.filter(tag => hasId(tag, anchor));
     if (!anchors.length || (anchor !== undefined && anchors.length !== 1)) throw new Error('Caption track no longer exists');
-    const lane = (tag: Tag) => Number(value(tag, 'data-track-index') || 0);
-    const matches = target?.laneCueId !== undefined
-      ? track.filter(tag => lane(tag) === lane(anchors[0]!)) : anchors;
+    // Imported cues can share a source index but occupy different rows after overlap layout.
+    // Resolve the displayed row against this transcript only. Reject stale or ambiguous IDs.
+    let matches = anchors;
+    if (target?.laneCueId !== undefined) {
+      const ids = target.laneCueIds ?? [target.laneCueId];
+      if (!ids.includes(target.laneCueId)) throw new Error('Caption track no longer exists');
+      const wanted = new Set(ids), found = new Set<string>();
+      matches = track.filter(tag => {
+        const key = [value(tag, 'data-hf-id'), value(tag, 'id')].find(id => id && wanted.has(id));
+        if (!key) return false;
+        if (found.has(key)) throw new Error('Caption track no longer exists');
+        found.add(key);
+        return true;
+      });
+      if (found.size !== ids.length) throw new Error('Caption track no longer exists');
+    }
     const realCue = (tag: Tag) => value(tag, 'data-timeline-role') !== 'caption-empty';
-    const reference = target?.applyToAll ? matches.find(realCue) : undefined;
+    const reference = target?.applyToAll ? anchors.find(realCue) : undefined;
     if (target && (remove || patch.visible !== undefined || patch.pacing !== undefined ||
         (target.applyToAll && (!reference || trackKind(reference) !== 'caption')))) throw new Error('Invalid caption settings');
     const selected = reference ? tags.filter(tag => trackId(tag) && trackKind(tag) === 'caption' && realCue(tag))

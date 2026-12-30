@@ -153,9 +153,12 @@ export function CloudCaptionProperties({ clip, inspection, selection, children }
   const subtitles = tracks.filter(item => item.kind === 'caption' && item.cueCount > 0);
   const apply = (patch: Partial<CaptionSettings>, applyToAll = false) => {
     if (disabled) return;
+    const laneCueIds = timelineElements
+      .filter(item => item.track === reference.track && belongsToCaptionTrack(item, track.id) && item.timelineRole !== 'caption-empty')
+      .map(item => item.hfId || item.domId || item.id);
     void local.mutate({
       command: 'caption_update', transcriptId: track.id, captionSettings: patch,
-      appearanceTarget: { ...(single ? { cueId } : { laneCueId }), ...(applyToAll && { applyToAll }) },
+      appearanceTarget: { ...(single ? { cueId } : { laneCueId, laneCueIds }), ...(applyToAll && { applyToAll }) },
     });
   };
   const code = captionTrackCode(track, tracks, timelineElements, reference);
