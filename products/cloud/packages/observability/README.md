@@ -17,6 +17,7 @@ For the complete configuration, SourceMap upload, and verification guide, see [d
 - `./config`: Zero-dependency runtime config validation, safe inline HTML bootstrap serializer (`window.__OPENMOTION_OBSERVABILITY__`), and browser reader. Safe for Node (`--experimental-strip-types`) and browsers.
 - `./sanitize`: Zero-dependency URL/header/message redaction and noise/preview-origin filtering shared by `beforeSend`, `beforeSendTransaction`, and `beforeBreadcrumb`.
 - `./browser`: Lazy-loaded browser Sentry client (`@sentry/react`), early-boot buffering, React ErrorBoundary / React 19 root handlers, non-PII user/workspace/project tagging, and performance distribution metrics.
+- `./memory`: Zero-dependency browser memory sampler (Chromium JS heap + cross-browser DOM/media/canvas residency), visibility-aware lifecycle with `pagehide` cleanup, per-session threshold signal detection (`memory_pressure_high`, `memory_leak_suspected`), and `getLatestMemorySnapshot()` for zero-overhead Sentry error context attachment.
 - `./vite`: Zero-dependency Vite plugin for `studio/vite.config.ts` that resolves `STUDIO_SOURCEMAP` (`true` / `false` / `'hidden'`) and injects deterministic TC39/Sentry Debug IDs into emitted JS chunks and `.js.map` files when `STUDIO_SOURCEMAP=hidden` or `SENTRY_DEBUG_IDS=true`.
 
 ## Runtime Configuration (Cloud API → Studio HTML)

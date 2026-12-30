@@ -576,7 +576,14 @@ async function ensureLensInitialized(
                 locale: currentLocale,
                 ...(derivedWorkId ? { work_id: derivedWorkId } : {}),
               });
-              const fields = pageFields(page, pathname, currentLocale, targetTracert.spmA, rawProps);
+              const fields = pageFields(
+                page,
+                pathname,
+                currentLocale,
+                targetTracert.spmA,
+                rawProps,
+                typeof draft.event === 'string' ? draft.event : undefined,
+              );
               const sessionId = desktopSession ?? parseTrackingUuid(draft.identity?.sessionId);
               return {
                 ...draft,
@@ -742,6 +749,11 @@ export function trackEvent(
       ...(options?.sendInstantly ? { sendInstantly: true } : {}),
     });
   }
+}
+
+export function trackRendererMemorySample(sample: Record<string, unknown>): void {
+  if (mounted || !shouldCollectNow()) return;
+  trackEvent('renderer_memory_sample', sample);
 }
 
 export function trackUiClick<A extends UiClickArea>(

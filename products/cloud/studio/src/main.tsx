@@ -28,6 +28,7 @@ import { MotionAppShell } from "./motion/MotionAppShell";
 import { StudioRouterProvider } from "./router/createAppRouter";
 import { preloadInitialRouteForLocation, resolveInitialI18nNamespaces } from "./router/lazyPages";
 import { initializeDiagnostics, recordBrowserDiagnostic } from './motion/diagnostics';
+import { installStudioBrowserMemoryMonitor } from './motion/browserMemoryMonitoring';
 import { bindEmbeddedStudioTheme } from './utils/studioTheme';
 import { bindDesktopHost, notifyDesktopRendererReady } from './utils/platformHost';
 import { bootstrapStudioPairingFromHash } from './utils/localConnectBridge';
@@ -61,6 +62,9 @@ void bootstrapStudioPairingFromHash();
 
 const stopDiagnostics = initializeDiagnostics();
 import.meta.hot?.dispose(stopDiagnostics);
+
+const stopMemoryMonitor = installStudioBrowserMemoryMonitor();
+import.meta.hot?.dispose(stopMemoryMonitor);
 
 prefetchPreviewForHash(window.location.hash);
 window.addEventListener("hashchange", () => prefetchPreviewForHash(window.location.hash));

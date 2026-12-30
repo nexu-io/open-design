@@ -1,6 +1,6 @@
 import { validHostContext } from './host.ts';
 import type { HostContext } from './host.ts';
-export type Rule = 'project_id' | 'uuid' | 'code' | 'model_id' | 'studio_slug' | 'slug' | 'text' | 'timestamp' | 'boolean' | 'integer' | readonly string[] | { readonly min: number; readonly max: number; readonly integer?: boolean };
+export type Rule = 'project_id' | 'uuid' | 'code' | 'model_id' | 'studio_slug' | 'slug' | 'route_template' | 'text' | 'timestamp' | 'boolean' | 'integer' | readonly string[] | { readonly min: number; readonly max: number; readonly integer?: boolean };
 export type Registry = Record<string, { fields: Record<string, Rule>; required: readonly string[] }>;
 export type Fields = Record<string, string | number | boolean>;
 type RuleValue<R> = R extends readonly string[] ? R[number] : R extends 'boolean' ? boolean : R extends 'integer' | { readonly min: number; readonly max: number } ? number : string;
@@ -22,6 +22,10 @@ export const modelId = /^(?=.{1,128}$)(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9_.-]*(?:\/[
 // A catalogue resource id: letters, digits and single hyphens between them, at most 64 characters.
 // No dots, slashes, spaces or underscores, so a path, URL, file name or title cannot pass.
 export const slug = /^(?=.{1,64}$)[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/;
+// A redacted application route template (e.g. '/', '/editor/:id', '/studios/tv/*', '/projects/:id/canvas/:cid', 'other').
+// Rejects queries, fragments, URL schemes, '..', whitespace, '@' and raw UUIDs.
+export const routeTemplate = /^(?:other|\/(?:(?:[a-z0-9][a-z0-9_-]*|:[a-z0-9_]+|\*)(?:\/(?:[a-z0-9][a-z0-9_-]*|:[a-z0-9_]+|\*)){0,7})?)$/;
+const embeddedUuid = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 // The only free-text rule: a settled search-box value, trimmed, 1–100 characters, no control characters.
 // Register it on a field only when the product decision to collect that text is explicit.
 export const text = (value: string) => value.length >= 1 && value.length <= 100 && value === value.trim() && !/[\u0000-\u001f\u007f]/.test(value);
@@ -35,6 +39,7 @@ export function validField(rule: Rule, value: unknown): value is string | number
   if (rule === 'text') return typeof value === 'string' && text(value);
   if (rule === 'timestamp') return typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value));
   if (rule === 'studio_slug') return typeof value === 'string' && (value === 'super_agent' || slug.test(value));
+  if (rule === 'route_template') return typeof value === 'string' && value.length <= 120 && !embeddedUuid.test(value) && routeTemplate.test(value);
   if (rule === 'project_id') return typeof value === 'string' && (value === 'project' || uuid.test(value));
   return typeof value === 'string' && (rule === 'uuid' ? uuid : rule === 'slug' ? slug : rule === 'model_id' ? modelId : code).test(value);
 }

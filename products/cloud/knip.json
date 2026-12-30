@@ -8,7 +8,7 @@
     "tracking/{browser,core,events,node}.ts",
     "scripts/{resolve-installed,smoke-test-package,test-package}.mjs",
     "packages/npm/bin/*.mjs",
-    "packages/observability/{browser,config,index,sanitize,vite}.ts"
+    "packages/observability/{browser,config,index,memory,sanitize,vite}.ts"
   ],
   "project": [
     "*.{ts,js,mjs}",

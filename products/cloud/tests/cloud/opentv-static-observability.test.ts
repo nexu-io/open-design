@@ -6,6 +6,14 @@ import test from 'node:test';
 import { Hono } from 'hono';
 import { buildBrowserObservabilityConfig, parseSentryDsn } from '../../packages/observability/config.ts';
 import {
+  getLatestMemorySnapshot,
+  installBrowserMemoryMonitor,
+  resetBrowserMemoryMonitorForTests,
+  type BrowserMemorySample,
+} from '../../packages/observability/memory.ts';
+import { installOpenTvCloudMemoryMonitor } from '../../packages/opentv-studio/web/src/observability/cloudMemory.ts';
+import { pageFields, trackingRoute } from '../../packages/opentv-studio/web/src/tracking/page-privacy.ts';
+import {
   CLOUD_HTTP_PROPAGATION_EXCLUDE_RE,
   createCloudReactErrorHandlers,
   initCloudBrowserObservability,
@@ -856,4 +864,333 @@ test('OpenTV route allowlists retain home-tab routes and fold unknown paths', ()
   assert.match(clientDiagnosticsSource, /import \{[^}]*\bnormalizeRouteTag\b[^}]*\} from '\.\.\/observability\/cloudSentry\.ts';/);
   assert.match(clientDiagnosticsSource, /return normalizeRouteTag\(raw\);/);
   assert.doesNotMatch(clientDiagnosticsSource, /CLIENT_KNOWN_ROUTE_ROOTS/);
+});
+
+test('OpenTV cloudSentry attaches extra.browser_memory with zero extra events and pageFields preserves closed route_template for renderer_memory_sample', () => {
+  const capturedBodies: string[] = [];
+  const stopMonitor = installBrowserMemoryMonitor({
+    surface: 'opentv_iframe',
+    getProductDomain: () => 'tv',
+    getRouteTemplate: () => '/opentv-app/projects/:id/canvas',
+    embedded: true,
+    sampleRate: 0,
+    initialDelayMs: 0,
+    win: { self: {}, top: {}, location: { search: '' } },
+    doc: {
+      hidden: false,
+      getElementsByTagName: (tag: string) =>
+        tag === '*'
+          ? { length: 840 }
+          : tag === 'video'
+            ? [{ currentSrc: 'blob:https://apps.open-design.ai/clip1', readyState: 4 }]
+            : tag === 'canvas'
+              ? { length: 3 }
+              : { length: 0 },
+    },
+    nav: { webdriver: false, doNotTrack: null, globalPrivacyControl: false },
+    perf: {
+      memory: {
+        usedJSHeapSize: 450 * 1024 * 1024,
+        totalJSHeapSize: 512 * 1024 * 1024,
+        jsHeapSizeLimit: 2048 * 1024 * 1024,
+      },
+    },
+    now: () => 1_700_000_000_000,
+  });
+
+  try {
+    const reporter = createCloudSentryReporter(
+      {
+        dsn: 'https://pub123@o100.ingest.sentry.io/42',
+        environment: 'production',
+        sampleRate: 1,
+        product: 'opentv',
+        surface: 'cloud',
+        app: 'opentv-cloud-web',
+      },
+      {
+        fetchImpl: async (_input, init) => {
+          capturedBodies.push(String(init?.body ?? ''));
+          return new Response('', { status: 200 });
+        },
+        random: () => 0,
+        now: () => 1_700_000_000_000,
+        isDnt: () => false,
+        getLocationUrl: () => 'https://apps.open-design.ai/opentv-app/projects/proj-secret-1/canvas',
+        getRouteTemplate: () => '/opentv-app/projects/:id/canvas',
+        storage: createMemoryStorage(),
+      },
+    );
+    assert.ok(reporter);
+    assert.equal(reporter.capture(new Error('WebGL texture allocation failed'), { kind: 'window_error' }), true);
+    assert.equal(capturedBodies.length, 1, 'attaching browser_memory must not create any extra Sentry event');
+
+    const payload = JSON.parse(capturedBodies[0].split('\n')[2]) as {
+      extra?: { browser_memory?: Record<string, unknown> };
+    };
+    assert.deepEqual(payload.extra?.browser_memory, {
+      memory_api: 'chromium_performance_memory',
+      used_js_heap_mb: 450,
+      total_js_heap_mb: 512,
+      js_heap_limit_mb: 2048,
+      heap_utilization_pct: 22,
+      dom_nodes: 840,
+      media_elements: 1,
+      active_media_elements: 1,
+      canvas_elements: 3,
+      product_domain: 'tv',
+      surface: 'opentv_iframe',
+      route_template: '/opentv-app/projects/:id/canvas',
+      session_age_bucket: 'lt_10m',
+      session_age_min: 0,
+      embedded: true,
+    });
+
+    // Verify OpenTV Tracert pageFields and trackingRoute enforce closed-set route templates (zero unknown slug leakage).
+    assert.equal(trackingRoute('/opentv-app'), '/');
+    assert.equal(trackingRoute('/opentv-app/'), '/');
+    assert.equal(trackingRoute('/studio/opentv-app/'), '/');
+    assert.equal(trackingRoute('/studio/opentv-app/projects/secret-user-project/canvas/secret-canvas-9'), '/projects/:id/canvas/:cid');
+    assert.equal(trackingRoute('/opentv-app/unknown-private/alice-secret'), '/other');
+
+    const fields = pageFields(
+      undefined,
+      '/opentv-app/projects/secret-user-project/canvas/secret-canvas-9',
+      'en-US',
+      3,
+      {},
+      'renderer_memory_sample',
+    );
+    assert.equal(fields.properties.route_template, '/projects/:id/canvas/:cid');
+    assert.ok(!JSON.stringify(fields).includes('secret-user-project'));
+  } finally {
+    stopMonitor();
+    resetBrowserMemoryMonitorForTests();
+  }
+});
+
+test('OpenTV cloudSentry preserves Tracert route_template parity and sanitizes unsafe route templates', () => {
+  let sequence = 0;
+  function captureExtra(extra: Record<string, unknown>): Record<string, unknown> | undefined {
+    let body = '';
+    sequence += 1;
+    const reportedAt = 1_700_000_000_000 + sequence * 60_000;
+    const reporter = createCloudSentryReporter(
+      {
+        dsn: 'https://pub123@o100.ingest.sentry.io/42',
+        environment: 'test',
+        sampleRate: 1,
+        product: 'opentv',
+        surface: 'cloud',
+        app: 'opentv-cloud-web',
+      },
+      {
+        fetchImpl: async (_input, init) => {
+          body = String(init?.body ?? '');
+          return new Response('', { status: 200 });
+        },
+        random: () => 0,
+        now: () => reportedAt,
+        isDnt: () => false,
+        storage: createMemoryStorage(),
+        getRouteTemplate: () => '/projects/:id/canvas/:cid',
+      },
+    );
+    assert.ok(reporter);
+    assert.equal(
+      reporter.capture(new Error(`route template parity ${sequence}`), { kind: 'window_error', extra }),
+      true,
+    );
+    return (JSON.parse(body.split('\n')[2]!) as { extra?: Record<string, unknown> }).extra;
+  }
+
+  for (const routeTemplate of [
+    '/projects/:id/canvas/:cid',
+    '/projects/:id/storyboard/:cid',
+    '/projects/:id/interactive/:cid',
+  ]) {
+    const extra = captureExtra({ browser_memory: { route_template: routeTemplate } });
+    const browserMemory = extra?.browser_memory as Record<string, unknown> | undefined;
+    assert.equal(
+      browserMemory?.route_template,
+      routeTemplate,
+      `Sentry must preserve closed Tracert route_template ${routeTemplate}`,
+    );
+    const pathname = `/opentv-app${routeTemplate.replace(':id', 'secret-project').replace(':cid', 'secret-canvas')}`;
+    const fields = pageFields(undefined, pathname, 'en-US', 3, {}, 'renderer_memory_sample');
+    assert.equal(fields.properties.route_template, routeTemplate);
+    assert.equal(browserMemory?.route_template, fields.properties.route_template);
+  }
+
+  const withQuery = captureExtra({
+    browser_memory: { route_template: '/projects/:id/canvas/:cid?email=alice%40example.com#frag' },
+  });
+  assert.equal((withQuery?.browser_memory as Record<string, unknown> | undefined)?.route_template, '/projects/:id/canvas/:cid');
+
+  const withUuid = captureExtra({ route_template: '/editor/550e8400-e29b-41d4-a716-446655440000' });
+  assert.equal(withUuid?.route_template, 'other');
+
+  const withUnsafeUrl = captureExtra({ browser_memory: { route_template: 'https://evil.example/projects/secret' } });
+  assert.equal((withUnsafeUrl?.browser_memory as Record<string, unknown> | undefined)?.route_template, 'other');
+});
+
+test('OpenTV cloud memory monitor stops sampling and beacons when tracking consent is inactive', async () => {
+  resetBrowserMemoryMonitorForTests();
+  const previousFetch = globalThis.fetch;
+  const requests: Array<{ url: string; body: string }> = [];
+  globalThis.fetch = async (input, init) => {
+    requests.push({ url: String(input), body: String(init?.body ?? '') });
+    return new Response('', { status: 200 });
+  };
+  const win = {
+    self: {},
+    top: {},
+    location: { search: '' },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  const doc = {
+    hidden: false,
+    getElementsByTagName: (tag: string) =>
+      tag === '*'
+        ? { length: 400 }
+        : tag === 'canvas'
+          ? { length: 2 }
+          : { length: 0 },
+  };
+  const nav = { webdriver: false, doNotTrack: null, globalPrivacyControl: false };
+  const perf = {
+    memory: {
+      usedJSHeapSize: 1600 * 1024 * 1024,
+      totalJSHeapSize: 1700 * 1024 * 1024,
+      jsHeapSizeLimit: 2048 * 1024 * 1024,
+    },
+  };
+  let scheduled: (() => void) | null = null;
+  const setTimeoutImpl = (cb: () => void) => {
+    scheduled = cb;
+    return 0 as unknown as ReturnType<typeof setTimeout>;
+  };
+  const clearTimeoutImpl = () => {
+    scheduled = null;
+  };
+  const tick = () => {
+    const cb = scheduled;
+    scheduled = null;
+    cb?.();
+  };
+
+  try {
+    // Case 1: usage-telemetry consent off (status.active=false while configured=true).
+    let samples: BrowserMemorySample[] = [];
+    installOpenTvCloudMemoryMonitor({
+      embedded: true,
+      getTrackingStatus: () => ({ active: false, configured: true, locked: false, dntBlocked: false }),
+      shouldSuppressServerTracking: () => false,
+      trackSample: (sample) => samples.push(sample),
+      sampleRate: 1,
+      random: () => 0,
+      initialDelayMs: 0,
+      intervalMs: 60_000,
+      win,
+      doc,
+      nav,
+      perf,
+      setTimeoutImpl,
+      clearTimeoutImpl,
+    });
+    tick();
+    tick();
+    assert.equal(samples.length, 0);
+    assert.equal(requests.length, 0);
+    assert.equal(getLatestMemorySnapshot(), null);
+
+    // Case 2: APP_TRACKING_ENABLED=0 (configured=false and locked=true).
+    samples = [];
+    installOpenTvCloudMemoryMonitor({
+      embedded: true,
+      getTrackingStatus: () => ({ active: false, configured: false, locked: true, dntBlocked: false }),
+      shouldSuppressServerTracking: () => false,
+      trackSample: (sample) => samples.push(sample),
+      sampleRate: 1,
+      random: () => 0,
+      initialDelayMs: 0,
+      intervalMs: 60_000,
+      win,
+      doc,
+      nav,
+      perf,
+      setTimeoutImpl,
+      clearTimeoutImpl,
+    });
+    tick();
+    tick();
+    assert.equal(samples.length, 0);
+    assert.equal(requests.length, 0);
+    assert.equal(getLatestMemorySnapshot(), null);
+
+    // Case 3: active consent samples and sends one bounded high-pressure beacon; mid-session opt-out stops both.
+    samples = [];
+    let active = true;
+    let suppressServerTracking = false;
+    installOpenTvCloudMemoryMonitor({
+      embedded: true,
+      getTrackingStatus: () => ({ active, configured: true, locked: false, dntBlocked: false }),
+      shouldSuppressServerTracking: () => suppressServerTracking,
+      trackSample: (sample) => samples.push(sample),
+      sampleRate: 1,
+      random: () => 0,
+      initialDelayMs: 0,
+      intervalMs: 60_000,
+      win,
+      doc,
+      nav,
+      perf,
+      setTimeoutImpl,
+      clearTimeoutImpl,
+    });
+    assert.equal(samples.length, 1);
+    assert.equal(requests.length, 0);
+    active = false;
+    tick();
+    assert.equal(samples.length, 1);
+    assert.equal(requests.length, 0);
+    active = true;
+    tick();
+    assert.equal(samples.length, 2);
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0]!.url, '/cloud-api/tracking/memory-signal');
+    assert.deepEqual(JSON.parse(requests[0]!.body), {
+      signal: 'memory_pressure_high',
+      product_domain: 'tv',
+      surface: 'opentv_iframe',
+    });
+
+    // Case 4: server-side tracking suppression blocks threshold beacons while local samples continue.
+    samples = [];
+    suppressServerTracking = true;
+    const stopSuppressed = installOpenTvCloudMemoryMonitor({
+      embedded: true,
+      getTrackingStatus: () => ({ active: true, configured: true, locked: false, dntBlocked: false }),
+      shouldSuppressServerTracking: () => suppressServerTracking,
+      trackSample: (sample) => samples.push(sample),
+      sampleRate: 1,
+      random: () => 0,
+      initialDelayMs: 0,
+      intervalMs: 60_000,
+      win,
+      doc,
+      nav,
+      perf,
+      setTimeoutImpl,
+      clearTimeoutImpl,
+    });
+    tick();
+    assert.equal(samples.length, 2);
+    assert.equal(requests.length, 1);
+    stopSuppressed();
+  } finally {
+    globalThis.fetch = previousFetch;
+    resetBrowserMemoryMonitorForTests();
+  }
 });

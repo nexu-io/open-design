@@ -6,6 +6,10 @@ import type {
   PrimitiveTagValue,
   WebMonitorPlugin,
 } from '@powerformer/lens';
+import {
+  getLatestMemorySnapshot,
+  sanitizeMemoryRouteTemplate,
+} from '../../../../observability/memory.ts';
 
 export const CLOUD_OBSERVABILITY_GLOBAL_KEY = '__OPENMOTION_OBSERVABILITY__' as const;
 export const DEFAULT_CLOUD_SENTRY_SAMPLE_RATE = 0.1;
@@ -90,6 +94,7 @@ export interface CloudSentryDeps {
   readonly getLocationUrl?: () => string | undefined;
   readonly getRouteTemplate?: () => string | undefined;
   readonly getSessionId?: () => string | null | undefined;
+  readonly getMemorySnapshot?: () => Record<string, unknown> | null;
   readonly storage?: CloudSentryStorageLike | null;
 }
 
@@ -340,7 +345,9 @@ function sanitizeRecord(
       out[key] =
         key === 'url' || key === 'from' || key === 'to'
           ? sanitizeCloudUrl(value)
-          : sanitizeCloudText(value);
+          : key === 'route_template'
+            ? sanitizeMemoryRouteTemplate(value)
+            : sanitizeCloudText(value);
       count += 1;
     } else if (typeof value === 'number' || typeof value === 'boolean') {
       out[key] = value;
@@ -623,6 +630,12 @@ export function createCloudSentryReporter(
   const getRouteTemplate =
     deps.getRouteTemplate ??
     (() => (typeof window !== 'undefined' ? normalizeRouteFromPathname(window.location?.pathname) : '/'));
+  const getMemorySnapshot =
+    deps.getMemorySnapshot ??
+    (() => {
+      const snapshot = getLatestMemorySnapshot();
+      return snapshot ? { ...snapshot } : null;
+    });
 
   let consent: ConsentState = 'granted';
   let embedded = false;
@@ -756,7 +769,12 @@ export function createCloudSentryReporter(
     const sentAt = new Date(ts).toISOString();
     const frames = parseStackFrames(rawStack);
     const debugImages = collectDebugMetaImages(frames);
-    const safeExtra = sanitizeRecord(meta.extra);
+    const memorySnapshot = getMemorySnapshot();
+    const mergedExtra =
+      memorySnapshot && !(meta.extra && 'browser_memory' in meta.extra)
+        ? { ...meta.extra, browser_memory: memorySnapshot }
+        : meta.extra;
+    const safeExtra = sanitizeRecord(mergedExtra);
     const safeCustomTags = meta.tags
       ? (sanitizeRecord(meta.tags as Record<string, unknown>) as Record<string, PrimitiveTagValue> | undefined)
       : undefined;
