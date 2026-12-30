@@ -3012,6 +3012,50 @@ it.each(['Create', 'Clear mode'])('handles the unsent draft and attachment when 
   expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
 });
 
+it('preserves unsent audio prompt and uploaded attachment when returning Home via top-bar brand logo or Brand Kit close', async () => {
+  history.replaceState(null, '', '/agent?mode=audio');
+  mockDraftUpload(fetcher);
+  await mount();
+  await waitForMount(() => button('Product launch soundtrack'), 'audio starter');
+  await click('Product launch soundtrack');
+  const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  expect(editor().textContent).toContain('Compose an upbeat');
+  await uploadDraftAttachment(container);
+  await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded attachment');
+  const attachedDraft = editor().textContent;
+  expect(attachedDraft).toContain('notes.txt');
+
+  // Path 1: Visit standalone Explore, click the top-bar brand logo to return Home (/agent), then go Back to /agent?mode=audio.
+  await act(async () => writeWorkspaceHistory('/explore'));
+  expect(location.pathname).toBe('/explore');
+  await waitForMount(
+    () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'),
+    'top-bar brand logo',
+  );
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+  expect(location.pathname + location.search).toBe('/agent');
+  expect(page().superAgent).toBe(true);
+  await traverse(-1);
+  expect(location.pathname).toBe('/explore');
+  await traverse(-1);
+  expect(location.pathname + location.search).toBe('/agent?mode=audio');
+  expect(editor().textContent).toBe(attachedDraft);
+  expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+
+  // Path 2: Open Brand Kit, click Close Brand Kit to return Home (/agent), then go Back to /agent?mode=audio.
+  await accountAction('Brand Kit');
+  expect(page().settings).toBe('brand-kit');
+  await click('Close Brand Kit');
+  expect(location.pathname + location.search).toBe('/agent');
+  expect(page().superAgent).toBe(true);
+  await traverse(-1);
+  expect(page().settings).toBe('brand-kit');
+  await traverse(-1);
+  expect(location.pathname + location.search).toBe('/agent?mode=audio');
+  expect(editor().textContent).toBe(attachedDraft);
+  expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+});
+
 it('keeps separate drafts across workspace destinations and direct visits to OpenAds', async () => {
   history.replaceState(null, '', '/agent');
   await mount();

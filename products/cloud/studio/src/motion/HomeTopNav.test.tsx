@@ -35,6 +35,7 @@ let container: HTMLDivElement | null = null;
 
 const mockChrome = {
   openAssets: vi.fn(),
+  openHome: vi.fn(),
   assetsOpen: false,
 } as unknown as WorkspaceChrome;
 
@@ -258,16 +259,18 @@ describe('HomeTopNav navigation & top-right monetization cluster', () => {
     expect(gatedEl.querySelector('.om-home-topnav-links [data-studio="tv"]')).not.toBeNull();
   });
 
-  it('routes top-bar brand logo to default home (/agent) with brand_logo V2 tracking while Explore link stays on /explore', () => {
+  it('routes top-bar brand logo to default home (/agent) via openHome without resetting drafts while Explore link stays on /explore', () => {
     const trackSpy = vi.spyOn(trackingV2, 'trackV2ElementClicked').mockReturnValue('queued');
     const onNewTask = vi.fn();
     const onOpenPage = vi.fn();
+    vi.mocked(mockChrome.openHome).mockClear();
     const el = renderTopNav('en', { onNewTask, onOpenPage });
 
     act(() => {
       el.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click();
     });
-    expect(onNewTask).toHaveBeenCalledOnce();
+    expect(mockChrome.openHome).toHaveBeenCalledOnce();
+    expect(onNewTask).not.toHaveBeenCalled();
     expect(onOpenPage).not.toHaveBeenCalled();
     expect(trackSpy).toHaveBeenCalledWith(expect.objectContaining({
       page: 'explore',

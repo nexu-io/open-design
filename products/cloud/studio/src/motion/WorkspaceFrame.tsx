@@ -432,7 +432,6 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const applicationRef = useRef<HTMLDivElement>(null);
   const openHome = useCallback(() => {
     navigatePage({ superAgent: true, superAgentChat: null, superAgentMode: null, settings: null, assets: false, skills: false, templates: false, template: null });
-    startRouteTransition(() => setAgentHomeVisit(visit => visit + 1));
     requestAnimationFrame(() => applicationRef.current?.querySelector<HTMLButtonElement>('.om-app-sidebar-slot:not([data-collapsed="true"]) .om-app-brand, .om-app-collapsed-bar .om-app-brand, .om-app-collapsed-bar button')?.focus());
   }, [navigatePage]);
   const openExplore = useCallback(() => {
@@ -1132,7 +1131,10 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     else if (action === 'open-help') openSettings('help');
     else if (action === 'open-agent-runtimes') openSettings('local');
     else if (action === 'open-mcp-connect') openMcp();
-    else if (action === 'new-project') openHome();
+    else if (action === 'new-project') {
+      openHome();
+      startRouteTransition(() => setAgentHomeVisit(visit => visit + 1));
+    }
     else if (action === 'check-updates') {
       void getDesktopHostBridge()?.invoke(HOST_CAPABILITIES.UPDATER, 'checkForUpdates');
       openSettings('about');

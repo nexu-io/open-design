@@ -95,7 +95,7 @@ export function HomeTopNav({
   sidebarOpen?: boolean;
 }) {
   const { t, locale } = useI18n();
-  const { openAssets, assetsOpen } = useWorkspaceChrome();
+  const { openAssets, assetsOpen, openHome } = useWorkspaceChrome();
   const agentTasks = useOptionalAgentTasks();
   const location = useLocation();
   const pathname = location.pathname.replace(/\/$/, '');
@@ -304,7 +304,7 @@ export function HomeTopNav({
             element: 'brand_logo',
             nav_target: 'home',
           });
-          onNewTask();
+          openHome();
         }}
       >
         <BrandLogo variant="editor" compact />
