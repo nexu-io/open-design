@@ -8,6 +8,7 @@ import { buildFeishuCardPayload, uploadFeishuMedia } from '../../src/channels/ad
 import {
   clearFeishuTokenCache,
   feishuAdapter,
+  feishuBaseUrl,
   getFeishuTenantToken,
   parseFeishuEventPayload,
 } from '../../src/channels/adapters/feishu.ts';
@@ -1962,7 +1963,7 @@ test('Feishu protocol simulator enforces ErrCode 230055 on file_type/msg_type mi
     // Verify simulator itself rejects sending an mp4 file_key with msg_type='file' (ErrCode 230055)
     const mediaCallBody = msgCalls[1]!.body as { content: string };
     const mp4FileKey = (JSON.parse(mediaCallBody.content) as { file_key: string }).file_key;
-    const mismatchRes = await routedFetch('https://open.feishu.cn/open-apis/im/v1/messages?receive_id_type=chat_id', {
+    const mismatchRes = await routedFetch(`${feishuBaseUrl()}/open-apis/im/v1/messages?receive_id_type=chat_id`, {
       method: 'POST',
       headers: { Authorization: 'Bearer t-sim-feishu-token', 'Content-Type': 'application/json' },
       body: JSON.stringify({
