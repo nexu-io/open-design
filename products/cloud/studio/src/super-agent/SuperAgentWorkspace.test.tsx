@@ -1456,7 +1456,7 @@ it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and s
     expect(active()).toBe(tab);
     expect(container.querySelector(library + ' [role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe(tab.id);
   };
-  await select('Motion');
+  await select('E-commerce & sales');
   expect(container.querySelector(library)?.textContent).not.toContain('Editorial Layout Skill');
   const more = rail.querySelector<HTMLButtonElement>('.om-sfr-more-trigger')!;
   await act(async () => more.click());
