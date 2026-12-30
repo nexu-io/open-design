@@ -88,7 +88,7 @@ export function readLatestOpenCodeLogTail(
 // stray `"message"` key, so this keyword gate keeps unrelated payload text
 // from masquerading as the error.
 const SERVICE_ERROR_MESSAGE_RE =
-  /usage limit|rate[ _-]?limit|quota|limit reached|insufficient|credit|balance|overloaded|unavailable|unauthor|authenticat|invalid[ _-]?(?:api[ _-]?)?key|api key|\/login|exhaust|too many requests/i;
+  /usage limit|rate[ _-]?limit|quota|limit reached|insufficient|credit|balance|overloaded|unavailable|unauthor|authenticat|invalid[ _-]?(?:api[ _-]?)?key|api key|\/login|exhaust|too many requests|预扣费额度失败|余额不足|用户额度不足|额度不足/i;
 
 const HARD_QUOTA_MESSAGE_RE =
   /\b(session limit|usage limit|limit reached|quota|billing (?:hard )?limit|insufficient[ _-]?quota|exceeded your current quota)\b/i;

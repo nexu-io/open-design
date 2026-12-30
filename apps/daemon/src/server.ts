@@ -12965,6 +12965,101 @@ export async function startServer({
       if (contextBudgetResult.compacted) {
         effectiveMessage = contextBudgetResult.transcript;
       }
+    } else if (
+      !forceInternalResume &&
+      strategyTaskAtStart &&
+      isOdNextInitialRun &&
+      typeof persistedStrategyFinalText === 'string'
+    ) {
+      const odNextBudgetWindow = resolveContextWindowTokens({
+        model: safeModel,
+        agentId: def.id,
+        metadataContextWindowTokens,
+      });
+      const odNextBudgetTokens = computeEffectiveContextBudgetTokens(
+        odNextBudgetWindow.windowTokens,
+        overrideBudgetTokens,
+      );
+      const storedTokens =
+        agentResumeCtx.isResuming &&
+        typeof agentResumeCtx.storedInputTokens === 'number' &&
+        Number.isFinite(agentResumeCtx.storedInputTokens) &&
+        agentResumeCtx.storedInputTokens > 0
+          ? Math.floor(agentResumeCtx.storedInputTokens)
+          : 0;
+      let candidateIncremental =
+        previousMarkerTask && agentResumeCtx.isResuming
+          ? composeResumedRequest(strategyTaskAtStart, previousMarkerTask)
+          : null;
+      const resumeCandidateText = candidateIncremental ?? persistedStrategyFinalText;
+      const resumeCandidateTokens = estimatePromptTokens(resumeCandidateText);
+      const resumeCandidateBytes = utf8ByteLength(resumeCandidateText);
+      let odNextResetNativeSession = false;
+      const odNextBeforeTokens =
+        (agentResumeCtx.isResuming ? storedTokens : 0) + resumeCandidateTokens;
+      if (
+        agentResumeCtx.isResuming &&
+        (odNextBeforeTokens > odNextBudgetTokens ||
+          resumeCandidateBytes > CONTEXT_BUDGET_MAX_SERIALIZED_BYTES)
+      ) {
+        odNextResetNativeSession = true;
+        candidateIncremental = null;
+        if (run.conversationId) {
+          clearAgentSession(db, run.conversationId, def.id);
+        }
+        agentResumeCtx = {
+          ...agentResumeCtx,
+          resumeSessionId: null,
+          isResuming: false,
+          storedStablePromptHash: null,
+          storedInputTokens: null,
+          storedStableSections: null,
+        };
+      }
+      const exactFinalText = candidateIncremental ?? persistedStrategyFinalText;
+      const exactFinalBytes = utf8ByteLength(exactFinalText);
+      const exactFinalTokens = estimatePromptTokens(exactFinalText);
+      const estimatedTokensAfter =
+        (agentResumeCtx.isResuming ? storedTokens : 0) + exactFinalTokens;
+      const estimatedTokensBefore = odNextResetNativeSession
+        ? Math.max(odNextBeforeTokens, estimatedTokensAfter)
+        : estimatedTokensAfter;
+      run.lastContextBudgetEstimate = estimatedTokensAfter;
+      const exceedsBudget =
+        estimatedTokensAfter > odNextBudgetTokens ||
+        exactFinalBytes > CONTEXT_BUDGET_MAX_SERIALIZED_BYTES;
+      design.runs.emit(run, 'diagnostic', {
+        type: 'context_budget_v1',
+        contextCompacted: false,
+        contextBudgetAction: exceedsBudget
+          ? 'rejected_prompt_too_large'
+          : odNextResetNativeSession
+            ? 'session_reset'
+            : 'pass',
+        estimatedTokensBefore,
+        estimatedTokensAfter,
+        budgetTokens: odNextBudgetTokens,
+        windowTokens: odNextBudgetWindow.windowTokens,
+        windowSource: odNextBudgetWindow.source,
+        foldedTurnCount: 0,
+        truncatedToolBlockCount: 0,
+        resetNativeSession: odNextResetNativeSession,
+      });
+      if (exceedsBudget) {
+        if (agentResumeCtx.isResuming && run.conversationId) {
+          clearAgentSession(db, run.conversationId, def.id);
+        }
+        return failRun(
+          'AGENT_PROMPT_TOO_LARGE',
+          `This message (~${estimatedTokensAfter.toLocaleString()} estimated tokens) exceeds the model's context budget (${odNextBudgetTokens.toLocaleString()} tokens). Shorten the message or remove large attachments and try again.`,
+          { retryable: false },
+        );
+      }
+      if (candidateIncremental) {
+        const finalText = persistStrategyResumeText(db, run.id, candidateIncremental);
+        strategyRunMapping = { ...strategyRunMapping, finalText, resumeFinalText: finalText };
+        persistedStrategyFinalText = finalText.text;
+      }
     }
     if (
       strategyTaskAtStart
@@ -13272,102 +13367,18 @@ export async function startServer({
           odNextTaskInputSnapshot?.requestInputText ?? '',
         ].filter(Boolean).join('\n\n---\n\n')
       : '';
-    let odNextBudgetWindow: ReturnType<typeof resolveContextWindowTokens> | null = null;
-    let odNextBudgetTokens = 0;
-    let odNextResetNativeSession = false;
-    let odNextBeforeTokens = 0;
-    if (!forceInternalResume && strategyTaskAtStart && isOdNextInitialRun && typeof persistedStrategyFinalText === 'string') {
-      odNextBudgetWindow = resolveContextWindowTokens({
-        model: safeModel,
-        agentId: def.id,
-        metadataContextWindowTokens,
-      });
-      odNextBudgetTokens = computeEffectiveContextBudgetTokens(
-        odNextBudgetWindow.windowTokens,
-        overrideBudgetTokens,
-      );
-      const storedTokens =
-        agentResumeCtx.isResuming &&
-        typeof agentResumeCtx.storedInputTokens === 'number' &&
-        Number.isFinite(agentResumeCtx.storedInputTokens) &&
-        agentResumeCtx.storedInputTokens > 0
-          ? Math.floor(agentResumeCtx.storedInputTokens)
-          : 0;
-      if (storedTokens > 0) {
-        const resumeEstimateSource =
-          typeof currentPrompt === 'string' && currentPrompt.length > 0
-            ? currentPrompt
-            : persistedStrategyFinalText;
-        const resumeEstimated = storedTokens + estimatePromptTokens(resumeEstimateSource);
-        if (resumeEstimated > odNextBudgetTokens) {
-          odNextBeforeTokens = resumeEstimated;
-          odNextResetNativeSession = true;
-          if (run.conversationId) {
-            clearAgentSession(db, run.conversationId, def.id);
-          }
-          agentResumeCtx = {
-            ...agentResumeCtx,
-            resumeSessionId: null,
-            isResuming: false,
-            storedStablePromptHash: null,
-            storedInputTokens: null,
-            storedStableSections: null,
-          };
-        }
-      }
-    }
-    if (isOdNextInitialRun && previousMarkerTask && agentResumeCtx.isResuming) {
+    if (
+      forceInternalResume &&
+      isOdNextInitialRun &&
+      previousMarkerTask &&
+      agentResumeCtx.isResuming &&
+      !strategyRunMapping?.resumeFinalText
+    ) {
       const incremental = composeResumedRequest(strategyTaskAtStart, previousMarkerTask);
       if (incremental) {
         const finalText = persistStrategyResumeText(db, run.id, incremental);
         strategyRunMapping = { ...strategyRunMapping, finalText, resumeFinalText: finalText };
         persistedStrategyFinalText = finalText.text;
-      }
-    }
-    if (odNextBudgetWindow && typeof persistedStrategyFinalText === 'string') {
-      const activeStoredTokens =
-        agentResumeCtx.isResuming &&
-        typeof agentResumeCtx.storedInputTokens === 'number' &&
-        Number.isFinite(agentResumeCtx.storedInputTokens) &&
-        agentResumeCtx.storedInputTokens > 0
-          ? Math.floor(agentResumeCtx.storedInputTokens)
-          : 0;
-      const exactFinalBytes = utf8ByteLength(persistedStrategyFinalText);
-      const exactFinalTokens = estimatePromptTokens(persistedStrategyFinalText);
-      const estimatedTokensAfter = activeStoredTokens + exactFinalTokens;
-      const estimatedTokensBefore = odNextResetNativeSession
-        ? odNextBeforeTokens
-        : estimatedTokensAfter;
-      run.lastContextBudgetEstimate = estimatedTokensAfter;
-      const exceedsBudget =
-        estimatedTokensAfter > odNextBudgetTokens ||
-        exactFinalBytes > CONTEXT_BUDGET_MAX_SERIALIZED_BYTES;
-      design.runs.emit(run, 'diagnostic', {
-        type: 'context_budget_v1',
-        contextCompacted: false,
-        contextBudgetAction: exceedsBudget
-          ? 'rejected_prompt_too_large'
-          : odNextResetNativeSession
-            ? 'session_reset_and_compacted'
-            : 'pass',
-        estimatedTokensBefore,
-        estimatedTokensAfter,
-        budgetTokens: odNextBudgetTokens,
-        windowTokens: odNextBudgetWindow.windowTokens,
-        windowSource: odNextBudgetWindow.source,
-        foldedTurnCount: 0,
-        truncatedToolBlockCount: 0,
-        resetNativeSession: odNextResetNativeSession,
-      });
-      if (exceedsBudget) {
-        if (agentResumeCtx.isResuming && run.conversationId) {
-          clearAgentSession(db, run.conversationId, def.id);
-        }
-        return failRun(
-          'AGENT_PROMPT_TOO_LARGE',
-          `This message (~${estimatedTokensAfter.toLocaleString()} estimated tokens) exceeds the model's context budget (${odNextBudgetTokens.toLocaleString()} tokens). Shorten the message or remove large attachments and try again.`,
-          { retryable: false },
-        );
       }
     }
     const composedResult = strategyTaskAtStart
@@ -16647,7 +16658,7 @@ export async function startServer({
               serviceCode &&
               serviceCode !== 'AGENT_AUTH_REQUIRED' &&
               serviceCode !== 'AMR_AUTH_REQUIRED' &&
-              isNonRetryableCanonicalErrorCode(serviceCode, failureText),
+              serviceCode !== 'AGENT_EXECUTION_FAILED',
           );
           const diagnostic = suppressUntypedAuthDiagnostic ? null : rawDiagnostic;
           agentStreamError = structuredCode
@@ -17642,7 +17653,7 @@ export async function startServer({
             serviceCode &&
             serviceCode !== 'AGENT_AUTH_REQUIRED' &&
             serviceCode !== 'AMR_AUTH_REQUIRED' &&
-            isNonRetryableCanonicalErrorCode(serviceCode, closeFailureText),
+            serviceCode !== 'AGENT_EXECUTION_FAILED',
         );
         const diagnostic = suppressUntypedCloseDiagnostic ? null : rawCloseDiagnostic;
         if (diagnostic) {

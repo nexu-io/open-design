@@ -99,6 +99,13 @@ describe('extractOpenCodeServiceFailure', () => {
     const f2 = extractOpenCodeServiceFailure(lineNoStatus, { agentId: 'byok-opencode' });
     expect(f2!.code).toBe('PROVIDER_PAYMENT_REQUIRED');
     expect(f2!.retryable).toBe(false);
+
+    const lineChineseBalance =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=deepseek ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"余额不足，请充值"}}';
+    const f3 = extractOpenCodeServiceFailure(lineChineseBalance, { agentId: 'byok-opencode' });
+    expect(f3!.code).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(f3!.retryable).toBe(false);
   });
 
   it('picks the most recent llm error when several are present', () => {

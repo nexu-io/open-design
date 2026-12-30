@@ -893,6 +893,7 @@ export interface RunFinishedProps extends Omit<RunCreatedProps, 'area'> {
   context_budget_action?:
     | 'pass'
     | 'compacted'
+    | 'session_reset'
     | 'session_reset_and_compacted'
     | 'rejected_prompt_too_large';
   context_estimated_tokens_before?: number;

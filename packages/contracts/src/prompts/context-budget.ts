@@ -27,6 +27,7 @@ const BASE64_BLOB_RE = /data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]{
 export type ContextBudgetAction =
   | 'pass'
   | 'compacted'
+  | 'session_reset'
   | 'session_reset_and_compacted'
   | 'rejected_prompt_too_large';
 
@@ -77,7 +78,7 @@ export type MessageHistoryBudgetResult<T extends ContextBudgetMessageLike> =
 
 export interface DaemonTranscriptBudgetPassOrCompacted extends ContextBudgetMetrics {
   ok: true;
-  action: 'pass' | 'compacted' | 'session_reset_and_compacted';
+  action: 'pass' | 'compacted' | 'session_reset' | 'session_reset_and_compacted';
   compacted: boolean;
   resetNativeSession: boolean;
   transcript: string;

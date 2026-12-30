@@ -80,6 +80,7 @@ export interface RunDiagnosticsAnalytics {
   context_budget_action?:
     | 'pass'
     | 'compacted'
+    | 'session_reset'
     | 'session_reset_and_compacted'
     | 'rejected_prompt_too_large';
   context_estimated_tokens_before?: number;
@@ -190,6 +191,7 @@ export function promptBudgetAnalyticsFromDiagnostic(
 const VALID_CONTEXT_BUDGET_ACTIONS = new Set([
   'pass',
   'compacted',
+  'session_reset',
   'session_reset_and_compacted',
   'rejected_prompt_too_large',
 ]);
