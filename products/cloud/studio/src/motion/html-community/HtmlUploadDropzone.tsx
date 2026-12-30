@@ -1,14 +1,14 @@
 import { Button } from 'open-design-ui/button';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { HtmlCommunityCategory } from '../../../../shared/html-community';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { copyTextToClipboard } from '../../utils/clipboard';
 import { useIntegrationInfo } from '../useIntegrationInfo';
-import { buildHtmlCommunityMcpSnippets, type HtmlMcpTabId } from './htmlCommunityMcp';
+import type { HtmlMcpTabId } from './htmlCommunityMcp';
+import { useHtmlMcpTabs } from './useHtmlMcpTabs';
 import { extractDroppedFiles, type normalizePastedHtmlDocument } from './htmlDropIngestion';
 import { HtmlPastePreview } from './HtmlPastePreview';
-import { LiveCoverFrame } from './HtmlUploadMetadataForm';
 import { useHtmlCommunityLayout } from './htmlCommunityLayout';
 
 export type UploadSourceTab = 'files' | 'paste' | 'project' | 'mcp';
@@ -70,10 +70,9 @@ const AGENT_CONNECT_TABS: ReadonlyArray<readonly [HtmlMcpTabId, string, string]>
 function HtmlUploadMcpPanel() {
   const { t } = useI18n();
   const { info } = useIntegrationInfo();
-  const [activeMode, setActiveMode] = useState<HtmlMcpTabId>('remote');
+  const { snippets, active: activeMode, select: setActiveMode } = useHtmlMcpTabs(info, null, true);
   const [copiedTarget, setCopiedTarget] = useState<'endpoint' | 'snippet' | null>(null);
 
-  const snippets = useMemo(() => buildHtmlCommunityMcpSnippets(info, null), [info]);
   const snippetText = snippets[activeMode];
 
   const copyValue = async (target: 'endpoint' | 'snippet', value: string) => {

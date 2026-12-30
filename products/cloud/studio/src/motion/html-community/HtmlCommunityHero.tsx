@@ -11,7 +11,8 @@ import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { useIntegrationInfo } from '../useIntegrationInfo';
 import heroBackdropArt from './hero-backdrop.webp';
-import { buildHtmlCommunityMcpSnippets, type HtmlMcpTabId } from './htmlCommunityMcp';
+import type { HtmlMcpTabId } from './htmlCommunityMcp';
+import { useHtmlMcpTabs } from './useHtmlMcpTabs';
 import { extractDroppedFiles } from './htmlDropIngestion';
 import { useHtmlCommunityLayout } from './htmlCommunityLayout';
 
@@ -114,7 +115,6 @@ export function HtmlCommunityHero({
 }: HtmlCommunityHeroProps) {
   const layout = useHtmlCommunityLayout();
   const { t } = useI18n();
-  const [mcpTab, setMcpTab] = useState<HtmlMcpTabId>('remote');
   const [copiedMcp, setCopiedMcp] = useState(false);
   const [copiedEndpoint, setCopiedEndpoint] = useState(false);
   const [mcpStatus, setMcpStatus] = useState<McpHttpStatus | null>(null);
@@ -154,10 +154,8 @@ export function HtmlCommunityHero({
     return () => { cancelled = true; };
   }, [mcpModalOpen, hasMcpStatus]);
 
-  const mcpSnippets = useMemo(
-    () => buildHtmlCommunityMcpSnippets(integrationInfo, mcpStatus),
-    [integrationInfo, mcpStatus],
-  );
+  const { snippets: mcpSnippets, active: mcpTab, select: setMcpTab } =
+    useHtmlMcpTabs(integrationInfo, mcpStatus, mcpModalOpen);
   const activeMcpSnippet = mcpSnippets[mcpTab];
   const activeTabMeta = MCP_TABS.find(tab => tab.id === mcpTab) ?? MCP_TABS[0]!;
 

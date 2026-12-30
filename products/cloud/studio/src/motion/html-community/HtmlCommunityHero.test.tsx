@@ -2,6 +2,8 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { htmlPublishTool } from '../../../../shared/html-community-mcp';
+import { buildCloudIntegrationInfo } from '../../../../shared/integration';
 import { MCP_STATUS_API } from '../../../../shared/mcp-http';
 import { I18nProvider } from '../../i18n/I18n';
 import { HtmlCommunityHero } from './HtmlCommunityHero';
@@ -26,6 +28,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 async function openMcpDialog() {
@@ -57,4 +60,26 @@ it('still reads the status from a local server', async () => {
   await openMcpDialog();
   expect(statusRequests()).toHaveLength(1);
   expect(document.body.textContent).toContain(LOCAL_ENDPOINT);
+});
+
+it('defaults to the full prompt after discovery unless the user has selected another tab', async () => {
+  vi.stubEnv('HTML_COMMUNITY_ENABLED', 'true');
+  const options = { publicOrigin: 'https://studio.example.test', version: '1', authMode: 'oidc' as const };
+  integration.info = buildCloudIntegrationInfo({ ...options, tools: [] });
+  await openMcpDialog();
+  const active = () => document.querySelector('.om-html-mcp-tab[data-active]')?.textContent;
+  expect(active()).toBe('Cloud Remote MCP');
+
+  integration.info = buildCloudIntegrationInfo({ ...options, tools: [htmlPublishTool] });
+  await openMcpDialog();
+  expect(active()).toBe('Full Agent Prompt');
+  const prompt = document.querySelector('.om-html-mcp-code')?.textContent;
+  expect(prompt).toContain(options.publicOrigin + '/mcp');
+  expect(prompt).toContain('open the browser so I can sign in with OAuth');
+
+  const cli = Array.from(document.querySelectorAll<HTMLButtonElement>('.om-html-mcp-tab'))
+    .find(tab => tab.textContent === 'CLI One-Liner');
+  await act(async () => cli?.click());
+  await openMcpDialog();
+  expect(active()).toBe('CLI One-Liner');
 });
