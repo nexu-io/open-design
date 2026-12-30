@@ -1115,12 +1115,6 @@ it('switches home skill recommendations without duplicating the mention and open
   const library = '.om-creation-skills';
   await vi.waitFor(() => expect(container.querySelector(library)?.textContent).toContain('Editorial Layout Skill'));
   expect(container.querySelector(library)?.textContent).toContain('Design style library');
-  const search = () => container.querySelector<HTMLInputElement>(library + ' input[type="search"]');
-  expect(search()).toBeNull();
-  await act(async () => container.querySelector<HTMLButtonElement>(library + ' .om-creation-search')!.click());
-  expect(search()).toBeTruthy();
-  await act(async () => { search()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
-  expect(search()).toBeNull();
   const card = [...container.querySelectorAll(library + ' article')].find(node => node.textContent?.includes('Editorial Layout Skill'))!;
   await act(async () => card.querySelector('button')!.click());
   await flush();

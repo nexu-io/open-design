@@ -1,6 +1,6 @@
 /** React ref for studio filters that share the workspace header when pinned. */
 export function stageFilterBar(bar: HTMLElement | null) {
-  const scroller = bar?.closest<HTMLElement>('.om-sa-messages, .om-explore, .om-game-scroll, .om-creation-skills');
+  const scroller = bar?.closest<HTMLElement>('.om-sa-messages, .om-explore, .om-game-scroll');
   const stage = scroller?.closest<HTMLElement>('.om-app-stage-body');
   if (!bar || !scroller || !stage) return;
 
@@ -8,7 +8,7 @@ export function stageFilterBar(bar: HTMLElement | null) {
     // Split views stick to their own scroll pane and keep the container's wrapping layout.
     if (!bar.hasAttribute('data-stage-filters')) return;
     const distance = bar.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
-    bar.toggleAttribute('data-stage-pinned', bar.hasAttribute('data-stage-always-pinned') || (scroller.scrollTop > 0 && Math.abs(distance) < 1));
+    bar.toggleAttribute('data-stage-pinned', scroller.scrollTop > 0 && Math.abs(distance) < 1);
   };
   const measure = () => {
     const header = stage.querySelector<HTMLElement>(':scope > .om-stage-top-right-bar, :scope > .om-app-collapsed-bar:not([data-under-top-nav])');
