@@ -2,6 +2,7 @@ import { useI18n } from '../i18n/I18n';
 import { Button } from 'open-design-ui/button';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { assetPath } from '../../../shared/public-base';
+import { publicUrl } from '../utils/publicBase';
 import changanVideo from './art/changan.mp4';
 import changanPoster from './art/changan.jpg';
 import { useNearViewport } from '../hooks/useNearViewport';
@@ -87,7 +88,7 @@ function MotionGallery({ active, onRemix }: { active: boolean; onRemix?: MotionR
       <div className="showcase-copy">
         <strong>告别抽卡，每一帧都能改</strong>
         <span>海量品牌模板，想改哪里，就改哪里。</span>
-        <a className="showcase-upload" href={assetPath('/studios/motion')}>挑个模版</a>
+        <a className="showcase-upload" href={publicUrl('/studios/motion')}>挑个模版</a>
       </div>
       <div className="wall">
         {motionExamples.map(example => (
@@ -142,7 +143,7 @@ function DramaShowcase({ active }: { active: boolean }) {
       <video ref={setVideo} src={changanVideo} preload={nearby ? 'auto' : 'none'}
         muted loop playsInline aria-hidden="true" onPlaying={() => setStarted(true)} />
       {!started && <img src={changanPoster} alt="" fetchPriority="high" />}
-      <a className="drama-copy" href={assetPath('/short-drama')}>
+      <a className="drama-copy" href={publicUrl('/short-drama')}>
         <strong>一个人就是一个剧组</strong>
         <span>从剧本、分镜到成片，拍出你的第一集。</span>
         <b>进入短剧工作室</b>
@@ -164,7 +165,7 @@ export function StudioShowcase({ active, onOpenGame, onMotionRemix, onPrototype 
         <div className="showcase-copy">
           <strong>一张图，出全套营销</strong>
           <span>一周的活5分钟完成</span>
-          <a className="showcase-upload" href={assetPath('/studios/ads')}>上传商品图</a>
+          <a className="showcase-upload" href={publicUrl('/studios/ads')}>上传商品图</a>
         </div>
         <CampaignKit active={active} />
       </div>
