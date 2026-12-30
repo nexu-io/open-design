@@ -5,8 +5,17 @@ import { bodyLimit } from 'hono/body-limit';
 import { brand } from '../../packages/design-system/index.js';
 import type { CloudDataOwner } from '../../shared/cloud-data-dir.ts';
 import { getAuthContext, type AuthEnv } from '../auth/index.ts';
-import { hasScope, type AuthContext } from '../contracts/auth.ts';
+import { hasScope, resolveAuthClientAppRaw, type AuthContext } from '../contracts/auth.ts';
 import { CloudError } from '../contracts/errors.ts';
+import { normalizeClientApp, sanitizeV2EntityId } from '../../tracking/v2/contract.ts';
+import type {
+  V2Caller,
+  V2CreateMode,
+  V2ExportFailureCode,
+  V2ExportFailureStage,
+  V2FailureCategory,
+  V2WorkType,
+} from '../../tracking/v2/enums.ts';
 import { signScenarioBundleDownload, verifyScenarioBundleDownload } from '../../gateway/scenario-bundle-auth.ts';
 import type { ScenarioRecordStore, ScenarioStoresByOwner } from '../contracts/scenario-store.ts';
 import type { StoragePort } from '../contracts/storage.ts';
@@ -62,6 +71,62 @@ type ScenarioDeps = Pick<Parameters<typeof createMcpDomainPorts>[0],
   'scenarioStores' | 'db' | 'storage' | 'config' | 'designProjectsFor' | 'assets' | 'workspace' | 'catalog' |
   'cloudTracking' | 'workUsableMilestones' | 'archives'>;
 
+function resolveScenarioV2WorkType(scenarioId: string | undefined): V2WorkType {
+  if (scenarioId === 'design-full-chain') return 'design';
+  if (scenarioId === 'motion-full-chain' || scenarioId === 'gemini-4-neon') return 'motion';
+  return 'other';
+}
+
+function resolveScenarioV2Caller(auth: AuthContext): { caller: V2Caller; clientApp?: ReturnType<typeof normalizeClientApp>['clientApp'] } {
+  const caller: V2Caller =
+    auth.authMethod === 'pilot_turn'
+      ? 'own_agent'
+      : auth.entry === 'mcp' || auth.authMethod === 'oauth_bearer'
+        ? 'external_client'
+        : 'user';
+  const clientApp =
+    caller === 'external_client'
+      ? normalizeClientApp(resolveAuthClientAppRaw(auth)).clientApp
+      : undefined;
+  return { caller, ...(clientApp ? { clientApp } : {}) };
+}
+
+function classifyScenarioExportFailure(error: unknown): {
+  stage: V2ExportFailureStage;
+  code: V2ExportFailureCode;
+  category: V2FailureCategory;
+} {
+  if (error instanceof CloudError) {
+    if (error.status === 402) return { stage: 'validation', code: 'insufficient_balance', category: 'user' };
+    if (error.status === 403) return { stage: 'validation', code: 'entitlement_required', category: 'user' };
+    if (error.status === 400 || error.status === 404 || error.status === 409) {
+      return { stage: 'validation', code: 'invalid_project', category: 'user' };
+    }
+    if (error.status === 503) return { stage: 'package', code: 'package_failed', category: 'infra' };
+  }
+  const code = typeof (error as { code?: unknown } | null)?.code === 'string'
+    ? String((error as { code?: unknown }).code)
+    : '';
+  if (code === 'POOL_ITEM_NOT_FOUND' || code === 'ASSET_NOT_FOUND' || code === 'ASSET_VERSION_UNAVAILABLE' || code === 'EMPTY_BUNDLE' || code === 'NO_EXPORTABLE_ITEMS') {
+    return { stage: 'validation', code: 'missing_assets', category: 'user' };
+  }
+  if (
+    code === 'INVALID_ARGUMENT' ||
+    code === 'LIMIT_EXCEEDED' ||
+    code === 'REQUEST_ID_CONFLICT' ||
+    code === 'RUN_NOT_FOUND' ||
+    code === 'SCENARIO_NOT_FOUND' ||
+    code === 'STEP_NOT_FOUND' ||
+    code === 'NOT_FOUND' ||
+    code === 'SCENARIO_CONFLICT' ||
+    code === 'DESIGN_CONFLICT' ||
+    code === 'VERSION_CONFLICT'
+  ) {
+    return { stage: 'validation', code: 'invalid_project', category: 'user' };
+  }
+  return { stage: 'package', code: 'package_failed', category: 'infra' };
+}
+
 export async function runCloudScenario(
   deps: ScenarioDeps,
   auth: AuthContext,
@@ -79,8 +144,45 @@ export async function runCloudScenario(
   // fail-open: Optional Design storage can be offline for workflows using only Motion assets.
   const design = deps.designProjectsFor ? await deps.designProjectsFor(owner).catch(() => null) : null;
   const origin = deps.config.APP_PUBLIC_ORIGIN.replace(/\/+$/, '');
+  const rawArgs = scenario && typeof scenario === 'object' && !Array.isArray(scenario)
+    ? (scenario as Record<string, unknown>)
+    : null;
+  const command = typeof rawArgs?.command === 'string' ? rawArgs.command : '';
+  const requestId = typeof rawArgs?.requestId === 'string' ? rawArgs.requestId.trim() : '';
+  const rawRunId = typeof rawArgs?.runId === 'string' ? rawArgs.runId.trim() : '';
+  const startedAt = Date.now();
+  const existingCreateReceipt =
+    command === 'create' && requestId
+      ? await ownerStore.readReceipt('create', requestId).catch(() => {
+          // fail-open: Receipt lookup failure falls back to non-replay so create tracking stays non-blocking.
+          return null;
+        })
+      : null;
+  const existingExportRun =
+    command === 'export' && bundleIdPattern.test(rawRunId)
+      ? await ownerStore.read(rawRunId).catch(() => {
+          // fail-open: Run metadata pre-read only informs export work_type and must not block export execution.
+          return null;
+        })
+      : null;
+  const existingExportScenarioId =
+    existingExportRun && typeof existingExportRun.scenarioId === 'string'
+      ? existingExportRun.scenarioId
+      : undefined;
+  const { caller, clientApp } = resolveScenarioV2Caller(auth);
+  const accountId = auth.appUserId ?? auth.userId;
+  const buildActor = (workType: V2WorkType, traceId: string) => ({
+    accountId,
+    workspaceId: auth.externalWorkspaceId ?? null,
+    workspaceType: auth.workspaceType ?? 'personal',
+    email: auth.email ?? null,
+    studio: 'motion' as const,
+    workType,
+    surface: caller === 'external_client' ? ('external_mcp' as const) : ('cloud_web' as const),
+    traceId,
+  });
   try {
-    return await scenarioModule.scenarioOperation(runs, scenario, {
+    const result = await scenarioModule.scenarioOperation(runs, scenario, {
       origin: () => origin,
       assets: selfAssets,
       ...(design ? { design } : {}),
@@ -191,7 +293,87 @@ export async function runCloudScenario(
           secret: deps.config.SESSION_SECRET,
         }),
     });
+    if (command === 'create' && !existingCreateReceipt) {
+      const createdRun = result.run as { id?: string; scenarioId?: string; brief?: Record<string, unknown> } | undefined;
+      const workId = sanitizeV2EntityId(createdRun?.id);
+      if (workId) {
+        const workType = resolveScenarioV2WorkType(createdRun?.scenarioId);
+        const hasBrief = Boolean(
+          createdRun?.brief &&
+          Object.values(createdRun.brief).some(
+            value => (typeof value === 'string' && value.trim().length > 0) || (Array.isArray(value) && value.length > 0),
+          ),
+        );
+        const createMode: V2CreateMode = hasBrief ? 'brief' : 'blank';
+        void deps.workUsableMilestones
+          ?.recordWorkCreated({
+            workId,
+            workType,
+            studio: 'motion',
+            authorAccountId: accountId,
+            workspaceId: auth.externalWorkspaceId ?? null,
+            createMode,
+            templateId: null,
+            sourceWorkId: null,
+          })
+          .catch(() => {
+            // fail-open: Milestone bookkeeping is best-effort and must not block scenario creation.
+          });
+        deps.cloudTracking?.trackWorkCreated(
+          buildActor(workType, sanitizeV2EntityId(requestId) ?? workId),
+          {
+            work_id: workId,
+            create_mode: createMode,
+            caller,
+            ...(clientApp ? { client_app: clientApp } : {}),
+          },
+        );
+      }
+    } else if (command === 'export') {
+      const bundle = result.bundle as { bundleId?: string; runId?: string } | undefined;
+      const exportId = sanitizeV2EntityId(bundle?.bundleId) ?? sanitizeV2EntityId(requestId) ?? randomUUID();
+      const workId = sanitizeV2EntityId(bundle?.runId) ?? sanitizeV2EntityId(rawRunId) ?? exportId;
+      const workType = resolveScenarioV2WorkType(existingExportScenarioId);
+      deps.cloudTracking?.trackExportFinished(
+        buildActor(workType, sanitizeV2EntityId(requestId) ?? exportId),
+        {
+          export_id: exportId,
+          attempt_no: 1,
+          work_id: workId,
+          format: 'source_zip',
+          ...(workType === 'motion' ? { has_manual_edit: false } : {}),
+          caller,
+          ...(clientApp ? { client_app: clientApp } : {}),
+          outcome: 'success',
+          duration_ms: Math.max(0, Date.now() - startedAt),
+        },
+      );
+    }
+    return result;
   } catch (error) {
+    if (command === 'export') {
+      const exportId = sanitizeV2EntityId(requestId) ?? randomUUID();
+      const workId = sanitizeV2EntityId(rawRunId) ?? exportId;
+      const workType = resolveScenarioV2WorkType(existingExportScenarioId);
+      const failure = classifyScenarioExportFailure(error);
+      deps.cloudTracking?.trackExportFinished(
+        buildActor(workType, sanitizeV2EntityId(requestId) ?? exportId),
+        {
+          export_id: exportId,
+          attempt_no: 1,
+          work_id: workId,
+          format: 'source_zip',
+          ...(workType === 'motion' ? { has_manual_edit: false } : {}),
+          caller,
+          ...(clientApp ? { client_app: clientApp } : {}),
+          outcome: 'failure',
+          failure_stage: failure.stage,
+          failure_code: failure.code,
+          failure_category: failure.category,
+          duration_ms: Math.max(0, Date.now() - startedAt),
+        },
+      );
+    }
     mapScenarioErrorToCloudError(error);
   }
 }

@@ -21,9 +21,61 @@ const ROUTE_SAMPLES: ReadonlyArray<readonly [search: string, pathname: string]> 
   ['', '/game/game-1'],
   ['', '/design/projects'],
   ['', '/editor/project-1'],
+  ['', '/studios/ads'],
+  ['', '/studios/ads/text-to-image'],
+  ['', '/studios/ads/text-to-video'],
+  ['', '/scenarios/design-full-chain'],
+  ['', '/scenarios/black-friday'],
 ];
 
 describe('Tracking v2 product attribution for route arrivals', () => {
+  it('resolves Marketing Studio routes (/studios/ads, scenes, and scenarios) with accurate v2 studio and work_type', () => {
+    const ctx = (pathname: string) => ({ templatesPage: false, standaloneMcp: false, pathname });
+    expect(resolveV2PageArrival(readWorkspacePage('', '', '/studios/ads'), ctx('/studios/ads'))).toMatchObject({
+      arrivalKey: 'studio:ads',
+      page: 'studio',
+      scene: 'workflows',
+      studio: 'motion',
+      workType: 'none',
+    });
+    expect(
+      resolveV2PageArrival(readWorkspacePage('', '', '/studios/ads/text-to-image'), ctx('/studios/ads/text-to-image')),
+    ).toMatchObject({
+      arrivalKey: 'studio:ads:image',
+      page: 'studio',
+      scene: 'workflows',
+      studio: 'motion',
+      workType: 'design',
+    });
+    expect(
+      resolveV2PageArrival(readWorkspacePage('', '', '/studios/ads/text-to-video'), ctx('/studios/ads/text-to-video')),
+    ).toMatchObject({
+      arrivalKey: 'studio:ads:video',
+      page: 'studio',
+      scene: 'workflows',
+      studio: 'motion',
+      workType: 'motion',
+    });
+    expect(
+      resolveV2PageArrival(readWorkspacePage('', '', '/scenarios/design-full-chain'), ctx('/scenarios/design-full-chain')),
+    ).toMatchObject({
+      arrivalKey: 'studio:scenario:design-full-chain',
+      page: 'studio',
+      scene: 'workflows',
+      studio: 'motion',
+      workType: 'design',
+    });
+    expect(
+      resolveV2PageArrival(readWorkspacePage('', '', '/scenarios/black-friday'), ctx('/scenarios/black-friday')),
+    ).toMatchObject({
+      arrivalKey: 'studio:scenario:black-friday',
+      page: 'studio',
+      scene: 'workflows',
+      studio: 'motion',
+      workType: 'other',
+    });
+  });
+
   it('gives every work_type=none route arrival a studio or an explicit platform marker', () => {
     const gaps: string[] = [];
     let checked = 0;
@@ -64,7 +116,7 @@ describe('Tracking v2 product attribution for route arrivals', () => {
       page: 'studio',
       scene: 'workflows',
       studio: 'motion',
-      workType: 'motion',
+      workType: 'none',
     });
   });
 

@@ -21,6 +21,7 @@ import { RemixIcon } from '../icons/RemixIcons';
 import { AssetPicker } from '../motion/AssetBrowser';
 import { uploadLibraryAsset } from '../motion/assetClient';
 import { useOptionalWorkspaceChrome } from '../motion/WorkspaceChromeContext';
+import { reportAdsClick } from './adsTracking';
 import { downloadText } from './scenarioClient';
 import { PoolItemPreviewDialog, PoolThumb, resolvePoolTextContent } from './PoolItemPreview';
 import { isScenarioConflictError, triggerUrlDownload } from './steps/stepUtils';
@@ -539,10 +540,8 @@ export function AssetPoolPanel({
         const safeName = item.label.toLowerCase().replace(/[^a-z0-9-_]+/g, '-') || 'note';
         downloadText(`${safeName}.txt`, text);
       } else if (item.ref.type === 'motion' && onExportBundle) {
-        await onExportBundle({
-          poolItemIds: [item.id],
-          includeMotionSource: true,
-        });
+        reportAdsClick('ads_workbench', 'download_package', { sceneId: scenario.id, filterValue: 'zip_item', modality: 'video' });
+        await onExportBundle({ poolItemIds: [item.id], includeMotionSource: true });
       }
     } catch (err) {
       toast.showToast(
@@ -846,11 +845,8 @@ export function AssetPoolPanel({
                     icon={<RiDownload2Line size={14} />}
                     onClick={() => {
                       setExportPopoverOpen(false);
-                      void onExportBundle({
-                        activeOnly: exportActiveOnly,
-                        includeStandaloneHtml: exportStandaloneHtml,
-                        includeMotionSource: exportMotionSource,
-                      });
+                      reportAdsClick('ads_workbench', 'download_package', { sceneId: scenario.id, filterValue: 'zip' });
+                      void onExportBundle({ activeOnly: exportActiveOnly, includeStandaloneHtml: exportStandaloneHtml, includeMotionSource: exportMotionSource });
                     }}
                   >
                     {t('Export all (ZIP)')}
@@ -864,6 +860,7 @@ export function AssetPoolPanel({
                       disabled={exportingBundle}
                       onClick={() => {
                         setExportPopoverOpen(false);
+                        if (selectedExportIds.length > 1) reportAdsClick('ads_workbench', 'download_package', { sceneId: scenario.id, filterValue: 'zip_selected' });
                         void handleExportSelected();
                       }}
                     >
@@ -892,12 +889,8 @@ export function AssetPoolPanel({
                       disabled={exportingBundle}
                       onClick={() => {
                         setExportPopoverOpen(false);
-                        void onExportBundle({
-                          poolItemIds: visibleItems.map(item => item.id),
-                          activeOnly: exportActiveOnly,
-                          includeStandaloneHtml: exportStandaloneHtml,
-                          includeMotionSource: exportMotionSource,
-                        });
+                        reportAdsClick('ads_workbench', 'download_package', { sceneId: scenario.id, filterValue: 'zip_filtered' });
+                        void onExportBundle({ poolItemIds: visibleItems.map(item => item.id), activeOnly: exportActiveOnly, includeStandaloneHtml: exportStandaloneHtml, includeMotionSource: exportMotionSource });
                       }}
                     >
                       {t('Export filtered ({count})', { count: visibleItems.length })}
@@ -1061,7 +1054,7 @@ export function AssetPoolPanel({
             loading={exportingBundle}
             disabled={selectedExportIds.length === 0 || (!onExportBundle && selectedExportIds.length > 1)}
             icon={<RiDownload2Line size={14} />}
-            onClick={() => void handleExportSelected()}
+            onClick={() => { if (selectedExportIds.length > 1) reportAdsClick('ads_workbench', 'download_package', { sceneId: scenario.id, filterValue: 'zip_selected' }); void handleExportSelected(); }}
           >
             {t('Export ({count})', { count: selectedExportIds.length })}
           </Button>

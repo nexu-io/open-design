@@ -197,19 +197,9 @@ function DeliverableKitBundleCard({
   const canClientPackZip = !hasServerZip && packableArtifacts.length >= 2;
   const hasZip = hasServerZip || canClientPackZip;
 
-  const handleDownloadZip = useCallback(async () => {
+  const retryDownloadRef = useRef<(() => Promise<void>) | null>(null);
+  const executeZipDownload = useCallback(async () => {
     if (!hasZip || downloadingZip) return;
-    const primaryWorkId = sanitizeV2EntityId(primaryProject?.projectId);
-    trackV2ElementClicked(
-      {
-        page: 'chat',
-        area: 'chat_action_card',
-        element: 'download_package',
-        option_value: 'kit_zip',
-        ...(primaryWorkId ? { work_id: primaryWorkId } : {}),
-      },
-      { studio: 'super_agent', workType: resolveArtifactWorkType(primaryProject) },
-    );
     setDownloadingZip(true);
     try {
       if (zipArtifact?.downloadUrl) {
@@ -234,9 +224,11 @@ function DeliverableKitBundleCard({
         }
       }
     } catch (error) {
+      const workType = resolveArtifactWorkType(primaryProject);
+      const onRecovered = () => retryDownloadRef.current?.();
       const gateContext = zipArtifact?.downloadUrl && isScenarioBundleUrl(zipArtifact.downloadUrl)
-        ? { pageName: 'creative_studio' as const, studioId: 'ads', modality: 'all' as const }
-        : { pageName: 'creative_studio' as const, modality: 'all' as const };
+        ? { pageName: 'creative_studio' as const, studioId: 'ads', workType, modality: 'all' as const, onRecovered }
+        : { pageName: 'creative_studio' as const, workType, modality: 'all' as const, onRecovered };
       if (!handleMonetizationGateError(error, gateContext)) {
         onNotify?.(error instanceof Error ? error.message : t('Download failed'), 'error');
       }
@@ -244,6 +236,23 @@ function DeliverableKitBundleCard({
       setDownloadingZip(false);
     }
   }, [cloud, downloadingZip, hasZip, kitTitle, onNotify, packableArtifacts, primaryProject, t, zipArtifact]);
+  retryDownloadRef.current = executeZipDownload;
+
+  const handleDownloadZip = useCallback(async () => {
+    if (!hasZip || downloadingZip) return;
+    const primaryWorkId = sanitizeV2EntityId(primaryProject?.projectId);
+    trackV2ElementClicked(
+      {
+        page: 'chat',
+        area: 'chat_action_card',
+        element: 'download_package',
+        option_value: 'kit_zip',
+        ...(primaryWorkId ? { work_id: primaryWorkId } : {}),
+      },
+      { studio: 'super_agent', workType: resolveArtifactWorkType(primaryProject) },
+    );
+    await executeZipDownload();
+  }, [downloadingZip, executeZipDownload, hasZip, primaryProject]);
 
   const handleDownloadSingleItem = useCallback(async (artifact: SuperAgentArtifact) => {
     if (downloadingItemId) return;

@@ -154,18 +154,24 @@ export function AdsEditorialBlueprint({
   };
 
   const openSlotLightbox = (slot: EditorialKitSlot) => {
+    const slotWorkType = slot.category === 'page' ? 'website' : slot.video || slot.category === 'video' ? 'motion' : 'design';
     const idx = previewableItems.findIndex(entry => entry.id === slot.id);
     if (idx >= 0) {
-      reportAdsClick('ads_workbench', 'expand_preview', {
+      reportAdsClick('ads_workbench', 'open_asset', {
         sceneId: scenarioId,
         filterValue: slot.id,
         modality: slot.video ? 'video' : 'image',
+        workType: slotWorkType,
       });
       onOpenLightbox({ items: previewableItems, index: idx });
       return;
     }
     if (agentWorking && agentTask && onOpenAgentChat) {
-      reportAdsClick('ads_workbench', 'continue_in_agent', { sceneId: scenarioId, filterValue: slot.id });
+      reportAdsClick('ads_workbench', 'continue_in_agent', {
+        sceneId: scenarioId,
+        filterValue: slot.id,
+        workType: slotWorkType,
+      });
       onOpenAgentChat(agentTask.chatId);
       return;
     }

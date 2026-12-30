@@ -259,7 +259,7 @@ export const workspaceRouteRegistry: readonly WorkspaceRouteDefinition[] = [
     standalone: true,
     trackingPage: 'creative_studio',
     productDomain: 'platform',
-    matches: page => page.scenarioHub,
+    matches: page => page.scenarioHub || (page.specialty?.id === 'ads' && !page.skills),
   },
   {
     id: 'scenario',
@@ -371,7 +371,7 @@ export function resolveWorkspaceRouteDomain(
     if (page.studio?.studio.id === 'game') return 'game';
     if (page.studio?.studio.id === 'design') return 'design';
   }
-  if (route.id === 'skills' && page.specialty?.id === 'ads') {
+  if ((route.id === 'scenarios' || route.id === 'skills') && page.specialty?.id === 'ads') {
     return 'media';
   }
   if (route.id === 'apps') {
@@ -419,7 +419,7 @@ export function resolveRouteArrival(page: WorkspacePage, templatesPage: boolean)
   // Surfaces that previously reported no arrival at all. Each key changes only when the user reaches a
   // different surface, so in-page state (an opened game, a chat, a workflow step) never repeats the view.
   if (page.superAgent && !page.settings) return 'agent';
-  if (page.scenarioHub) return 'workflows';
+  if (page.scenarioHub || (page.specialty?.id === 'ads' && !page.skills)) return 'workflows';
   if (page.scenario) return 'workflow:' + page.scenario;
   if (page.workflowApps) return page.workflowAppSlug ? 'app:' + page.workflowAppSlug : 'apps';
   if (page.specialty?.id === 'game' && !page.skills) return 'game';
@@ -654,11 +654,11 @@ export function resolveV2PageArrival(
       const modality = page.studio?.scene.modality;
       if (rawId === 'ads') {
         return {
-          arrivalKey: 'studio:ads',
+          arrivalKey: modality ? `studio:ads:${modality}` : 'studio:ads',
           page: 'studio',
           scene: 'workflows',
           studio: 'motion',
-          workType: 'motion',
+          workType: modality === 'video' ? 'motion' : modality === 'image' ? 'design' : 'none',
         };
       }
       if (rawId === 'design' || modality === 'image') {
@@ -710,14 +710,28 @@ export function resolveV2PageArrival(
         workType: 'motion',
       };
     case 'scenarios':
-    case 'scenario':
+    case 'scenario': {
+      const isAdsHub = !page.scenario && page.specialty?.id === 'ads';
+      const scenarioWorkType: V2WorkType =
+        page.scenario === 'design-full-chain'
+          ? 'design'
+          : page.scenario === 'motion-full-chain' || page.scenario === 'gemini-4-neon'
+            ? 'motion'
+            : page.scenario
+              ? 'other'
+              : 'none';
       return {
-        arrivalKey: page.scenario ? `studio:scenario:${page.scenario}` : 'studio:scenarios',
+        arrivalKey: page.scenario
+          ? `studio:scenario:${page.scenario}`
+          : isAdsHub
+            ? 'studio:ads'
+            : 'studio:scenarios',
         page: 'studio',
         scene: 'workflows',
         studio: 'motion',
-        workType: 'motion',
+        workType: scenarioWorkType,
       };
+    }
     case 'apps':
       return {
         arrivalKey: page.workflowAppSlug ? `studio:apps:${page.workflowAppSlug}` : 'studio:apps',
@@ -727,15 +741,6 @@ export function resolveV2PageArrival(
         workType: 'motion',
       };
     case 'skills':
-      if (page.specialty?.id === 'ads') {
-        return {
-          arrivalKey: 'studio:ads',
-          page: 'studio',
-          scene: 'workflows',
-          studio: 'motion',
-          workType: 'motion',
-        };
-      }
       return {
         arrivalKey: 'explore:skills',
         page: 'explore',

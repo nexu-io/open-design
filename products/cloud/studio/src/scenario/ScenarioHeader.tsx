@@ -11,6 +11,7 @@ import { FieldInput } from '../components/ui/FormField';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator } from '../components/ui/Menu';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
+import { reportAdsClick } from './adsTracking';
 import { PoolItemPreviewDialog, PoolThumb } from './PoolItemPreview';
 import { RiAddLine, RiApps2Line, RiArrowDownSLine, RiArrowLeftLine, RiCheckLine, RiDeleteBinLine, RiDownload2Line, RiEditLine, RiFileTextLine, RiHistoryLine, RiLayoutGridLine, RiMore2Line, RiPlugLine, RiStackLine } from 'open-design-ui/icons';
 
@@ -410,7 +411,10 @@ export function ScenarioHeader({
             className="om-scenario-export-cta"
             loading={exporting}
             icon={<RiDownload2Line size={15} />}
-            onClick={onExportBundle}
+            onClick={() => {
+              reportAdsClick('ads_workbench', 'download_package', { sceneId: scenario.id, filterValue: 'zip' });
+              onExportBundle();
+            }}
           >
             {exporting ? t('Packing…') : t('Export all')}
           </Button>
@@ -439,7 +443,10 @@ export function ScenarioHeader({
             {showExportAll && (
               <MenuItem
                 icon={<RiDownload2Line size={14} />}
-                onClick={onExportBundle}
+                onClick={() => {
+                  reportAdsClick('ads_workbench', 'download_package', { sceneId: scenario.id, filterValue: 'zip' });
+                  onExportBundle();
+                }}
               >
                 {t('Export all')}
               </MenuItem>
