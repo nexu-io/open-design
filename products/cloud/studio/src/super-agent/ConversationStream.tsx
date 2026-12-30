@@ -633,6 +633,7 @@ export function ConversationStream({
   attachmentsRef.current = attachments;
   const liveComposerStateRef = useRef({ text, mentions: inlineMentions });
   liveComposerStateRef.current = { text, mentions: inlineMentions };
+  const plainHomeResetSeqRef = useRef(0);
   const prevInlineKeysRef = useRef<Set<string>>(new Set());
   const prevChatIdRef = useRef<string | undefined>(chat?.id);
   const autoFocusedHandoffRef = useRef<string | null>(null);
@@ -1417,6 +1418,7 @@ export function ConversationStream({
       });
       drafts.clear();
     } else if (isHomeNewTaskReset) {
+      if (previous.draftKey === 'create' && draftKey === 'create') plainHomeResetSeqRef.current += 1;
       if (previous.draftKey?.startsWith('create:np:')) drafts.delete(previous.draftKey);
     } else if (previous.draftKey === draftKey) {
       detachedComposerSnapshotRef.current = null;
@@ -2300,6 +2302,7 @@ export function ConversationStream({
     draftKey?: DraftKey | null;
     draftOwner?: string;
     editingQueuedId?: string | null;
+    plainHomeResetSeq?: number;
     sampleKey?: string | null;
     request?: typeof pendingDraftRequestIdRef.current;
     firstSend?: typeof firstSendRef.current;
@@ -2309,6 +2312,13 @@ export function ConversationStream({
       return;
     }
     const targetKey = snapshot.draftKey ?? null;
+    if (
+      targetKey === 'create'
+      && snapshot.plainHomeResetSeq !== undefined
+      && snapshot.plainHomeResetSeq !== plainHomeResetSeqRef.current
+    ) {
+      return;
+    }
     if (targetKey?.startsWith('chat:') && deletedChatIds.has(targetKey.slice('chat:'.length))) {
       return;
     }
@@ -2416,6 +2426,7 @@ export function ConversationStream({
 
       const draftKeyAtStart = currentDraftKeyRef.current;
       const draftOwnerAtStart = previousDraft.current.draftOwner;
+      const plainHomeResetSeqAtStart = plainHomeResetSeqRef.current;
       if (await tryRunInstantStarterSubmit({
         hasChat: Boolean(chat), editingQueuedId, attachments: attachmentsRef.current, localMotionFilesCount: localMotionFiles.length, hasBrowserAnnotation, hasGameTemplate: Boolean(modeOptionsRef.current.gameTemplate), selectedStarterId,
         exampleDraft: exampleDraftRef.current, snap, snapText, snapHasMentions, starterStudio, locale, t, isHomeComposer, routeCtx, isInstantPreviewMode, activeChoiceCardDraft: activeChoiceCardDraftRef.current,
@@ -2424,6 +2435,7 @@ export function ConversationStream({
           scopeKey: scopeAtStart,
           draftKey: draftKeyAtStart,
           draftOwner: draftOwnerAtStart,
+          plainHomeResetSeq: plainHomeResetSeqAtStart,
           sampleKey: autoSampleKeyRef.current,
           request: submittedDraftRequest,
           firstSend: firstSendRef.current,
@@ -2444,6 +2456,7 @@ export function ConversationStream({
         scopeKey: scopeAtStart,
         draftKey: draftKeyAtStart,
         draftOwner: draftOwnerAtStart,
+        plainHomeResetSeq: plainHomeResetSeqAtStart,
         sampleKey: autoSampleKeyRef.current,
         request: submittedDraftRequest,
         firstSend: firstSendRef.current,

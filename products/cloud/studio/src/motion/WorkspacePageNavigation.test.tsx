@@ -3837,6 +3837,22 @@ it.each([
       await new Promise(resolve => setTimeout(resolve, 0));
     });
     expect(editor().textContent).toBe('Newer edit in originating composer');
+
+    // 4. Plain-Home explicit New task reset stays blank even if an earlier plain-Home send fails late.
+    await openNewTaskFromSidebar();
+    expect(location.pathname + location.search).toBe('/agent');
+    expect(editor().textContent).toBe('');
+    await typeInComposer(editor(), 'Plain Home prompt before reset');
+    await waitForMount(() => !sendButton().disabled, 'enabled Send button on plain Home');
+    await act(async () => { sendButton().click(); });
+    await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending chat creation on plain Home');
+    await openNewTaskFromSidebar();
+    expect(editor().textContent).toBe('');
+    await act(async () => {
+      pendingCreateResolvers.shift()!();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(editor().textContent).toBe('');
   } finally {
     delete window.__OPENMOTION_HOST__;
   }
