@@ -90,6 +90,13 @@ describe('extractOpenCodeServiceFailure', () => {
     const rpmFailure = extractOpenCodeServiceFailure(openaiRpmLine, { agentId: 'byok-opencode' });
     expect(rpmFailure!.code).toBe('RATE_LIMITED');
     expect(rpmFailure!.retryable).toBe(true);
+
+    const gemini429ResourceExhausted =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=google ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"RESOURCE_EXHAUSTED: Resource has been exhausted."}}';
+    const reFailure = extractOpenCodeServiceFailure(gemini429ResourceExhausted, { agentId: 'byok-opencode' });
+    expect(reFailure!.code).toBe('RATE_LIMITED');
+    expect(reFailure!.retryable).toBe(true);
   });
 
   it('does not let 429 Too Many Requests or per-day quota metric mask hard quota or payment errors', () => {

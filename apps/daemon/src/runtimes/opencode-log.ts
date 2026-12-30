@@ -176,7 +176,13 @@ export function extractOpenCodeServiceFailure(
     const isRollingOrConcurrencyWindow =
       isModelWindowLimitFailure(message) || isMembershipConcurrencyLimitFailure(message);
     if (!isRollingOrConcurrencyWindow) {
-      const classified = classifyAgentServiceFailure(message, { agentId: effectiveAgentId });
+      // Preserve the sibling `statusCode: 429` context so `RESOURCE_EXHAUSTED`
+      // without hard-quota wording stays retryable `RATE_LIMITED` on non-Antigravity.
+      const signalText =
+        statusCode === 429 && !/\b429\b/.test(message)
+          ? `HTTP 429: ${message}`
+          : message;
+      const classified = classifyAgentServiceFailure(signalText, { agentId: effectiveAgentId });
       if (
         classified === 'PROVIDER_PAYMENT_REQUIRED' ||
         classified === 'AMR_INSUFFICIENT_BALANCE' ||

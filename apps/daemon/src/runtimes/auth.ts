@@ -339,12 +339,45 @@ const AGENT_INSUFFICIENT_BALANCE_RE = new RegExp(
 const TRANSIENT_RATE_WINDOW_RE =
   /\b(?:rate[ _-]?limit[ _-]?reached|requests?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|tokens?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|per[ _-]?(?:minute|second)|rpm|tpm|qps)\b/i;
 
+// Unambiguous hard-quota phrasing (shared across `auth.ts` and
+// `run-failure-classification.ts` so both axes never drift). Tightens
+// `monthly|weekly|daily` to require a limit/quota/cap/allowance noun so a
+// per-minute 429 mentioning "see your daily usage in console" stays transient.
+const EXPLICIT_HARD_QUOTA_RE =
+  /\b(?:insufficient[ _-]?quota|exceeded your current quota|billing (?:hard )?limit|session limit|usage limit|(?:monthly|weekly|daily)\s+(?:usage\s+)?(?:limit|quota|cap|allowance)\s+(?:reached|exceeded)|(?:exceeded|reached)\s+(?:your\s+)?(?:monthly|weekly|daily)\b|per[ _-]?(?:day|month)|quota reached|upgrade your subscription|out of credits|(?:your )?workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method)\b|DAILY_LIMIT_EXCEEDED/i;
+
 // Hard quota / workspace credit exhaustion (non-retryable; HTTP 429).
-// Bare `RESOURCE_EXHAUSTED` is handled separately below so non-Antigravity
-// HTTP 429 `RESOURCE_EXHAUSTED` stays on retryable `RATE_LIMITED` while bare
-// gRPC `RESOURCE_EXHAUSTED` (no `429`) and Antigravity stay on `QUOTA_EXCEEDED`.
+// Bare `RESOURCE_EXHAUSTED` is handled in `isHardQuotaFailureText` below so
+// non-Antigravity HTTP 429 `RESOURCE_EXHAUSTED` stays on retryable
+// `RATE_LIMITED` while bare gRPC `RESOURCE_EXHAUSTED` (no `429`) and
+// Antigravity stay on `QUOTA_EXCEEDED`.
 const AGENT_QUOTA_EXCEEDED_RE =
-  /\b(session limit|usage limit|(?:session|usage|monthly|weekly|daily|individual|spend(?:ing)?|billing|plan|credit|quota)\s+limit\s+reached|quota reached|exceeded your current quota|billing (?:hard )?limit|insufficient[ _-]?quota|out of credits|(?:your )?workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method|quota exceeded)\b|DAILY_LIMIT_EXCEEDED/i;
+  /\b(session limit|usage limit|(?:session|usage|monthly|weekly|daily|individual|spend(?:ing)?|billing|plan|credit|quota)\s+limit\s+(?:reached|exceeded)|quota reached|exceeded your current quota|billing (?:hard )?limit|insufficient[ _-]?quota|out of credits|(?:your )?workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method|quota exceeded)\b|DAILY_LIMIT_EXCEEDED/i;
+
+/**
+ * Shared predicate for hard-quota exhaustion vs transient rate limiting.
+ * Used by both `classifyAgentServiceFailure` (stream/ACP axis) and
+ * `run-failure-classification.ts` (`isHardQuotaText`) so both axes stay
+ * strictly identical.
+ */
+export function isHardQuotaFailureText(
+  text: string,
+  agentId?: string | null,
+): boolean {
+  const value = String(text || '');
+  if (!value.trim()) return false;
+  const explicitHardQuota = EXPLICIT_HARD_QUOTA_RE.test(value);
+  if (!explicitHardQuota && TRANSIENT_RATE_WINDOW_RE.test(value)) {
+    return false;
+  }
+  if (explicitHardQuota || AGENT_QUOTA_EXCEEDED_RE.test(value)) {
+    return true;
+  }
+  if (/\bRESOURCE_EXHAUSTED\b/i.test(value)) {
+    return agentId === 'antigravity' || !/\b429\b/.test(value);
+  }
+  return false;
+}
 
 // Transient, retryable rate limiting (HTTP 429 / RPM / TPM / Chinese throttling).
 const AGENT_RATE_FAILURE_RE = new RegExp(
@@ -555,24 +588,7 @@ export function classifyAgentServiceFailure(
     if (THIRD_PARTY_PROVIDER_PAYMENT_RE.test(value)) return 'PROVIDER_PAYMENT_REQUIRED';
     return 'AMR_INSUFFICIENT_BALANCE';
   }
-  const hasExplicitHardQuota =
-    /\b(?:insufficient[ _-]?quota|exceeded your current quota|billing (?:hard )?limit|session limit|usage limit|monthly|weekly|daily|per[ _-]?(?:day|month)|quota reached|out of credits|(?:your )?workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method)\b|DAILY_LIMIT_EXCEEDED/i.test(
-      value,
-    );
-  if (!hasExplicitHardQuota && TRANSIENT_RATE_WINDOW_RE.test(value)) {
-    return 'RATE_LIMITED';
-  }
-  if (AGENT_QUOTA_EXCEEDED_RE.test(value)) return 'QUOTA_EXCEEDED';
-  if (/\bRESOURCE_EXHAUSTED\b/i.test(value)) {
-    // Keep parity with `isHardQuotaText` in `run-failure-classification.ts`:
-    // Antigravity (or bare `RESOURCE_EXHAUSTED` without HTTP 429) indicates
-    // hard quota exhaustion; non-Antigravity HTTP 429 `RESOURCE_EXHAUSTED`
-    // without hard-quota wording stays retryable `RATE_LIMITED`.
-    if (options?.agentId === 'antigravity' || !/\b429\b/.test(value)) {
-      return 'QUOTA_EXCEEDED';
-    }
-    return 'RATE_LIMITED';
-  }
+  if (isHardQuotaFailureText(value, options?.agentId)) return 'QUOTA_EXCEEDED';
   if (AGENT_RATE_FAILURE_RE.test(value)) return 'RATE_LIMITED';
   if (AGENT_UPSTREAM_FAILURE_RE.test(value)) return 'UPSTREAM_UNAVAILABLE';
   return null;

@@ -80,10 +80,11 @@ const ROWS: Row[] = [
   { id: 'RATE7 antigravity resource exhausted', text: 'RESOURCE_EXHAUSTED (code 429): Individual quota reached.', serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
   { id: 'RATE8 zh sulv xianzhi', text: '速率限制:请控制请求频率', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
   { id: 'RATE9 openai rate limit reached rpm', text: 'Rate limit reached for gpt-4o in organization org-123 on requests per min (RPM): Limit 500, Used 500.', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
-  { id: 'RATE10 gemini per-minute quota metric', text: "HTTP 429 RESOURCE_EXHAUSTED: Quota exceeded for quota metric 'Generate Content API requests per minute' and limit 'GenerateContent request limit per minute for a region'.", serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
+  { id: 'RATE10 gemini per-minute quota metric', text: "HTTP 429 RESOURCE_EXHAUSTED: Quota exceeded for quota metric 'Generate Content API requests per minute' (see your daily quota in console).", serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
   { id: 'RATE11 gemini per-day quota metric', text: "HTTP 429 RESOURCE_EXHAUSTED: Quota exceeded for quota metric 'Generate Content API requests per day' and limit 'GenerateContent request limit per day for a region'.", serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
   { id: 'RATE12 429 too many requests with usage limit', text: 'HTTP 429 Too Many Requests: Claude usage limit reached.', serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
   { id: 'RATE13 bare grpc resource exhausted no 429', text: 'RESOURCE_EXHAUSTED: Resource has been exhausted.', serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
+  { id: 'RATE14 429 resource exhausted daily limit exceeded', text: 'HTTP 429 RESOURCE_EXHAUSTED: Daily limit exceeded.', serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
 
   // ---- neighbours that must not be disturbed ----
   { id: 'AUTH1 http 401', text: 'json-rpc id 1: HTTP 401 Unauthorized', serviceCode: 'AGENT_AUTH_REQUIRED', acpCode: 'AGENT_AUTH_REQUIRED', verdictByok: 'auth/auth_required/r=false/login', verdictAmr: 'auth/auth_required/r=false/login' },
@@ -183,6 +184,7 @@ describe('balance vs rate-limit landing table', () => {
       'RATE11 gemini per-day quota metric',
       'RATE12 429 too many requests with usage limit',
       'RATE13 bare grpc resource exhausted no 429',
+      'RATE14 429 resource exhausted daily limit exceeded',
     ]);
   });
 
