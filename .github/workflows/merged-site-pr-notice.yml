@@ -1,0 +1,73 @@
+name: Merged-site PR guard (cloud)
+
+# Advisory reminder for PRs touching products/cloud/ (deployed to open-design.ai/studio).
+on:
+  pull_request:
+    branches: [next]
+    paths:
+      - "products/cloud/**"
+      - ".github/PULL_REQUEST_TEMPLATE.md"
+      - ".github/workflows/merged-site-pr-notice.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: merged-site-pr-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  merged-site-checklist:
+    name: Merged-site verification checklist
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      PR_BODY: ${{ github.event.pull_request.body }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Classify cloud changes and emit checklist
+        run: |
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          has_css=false
+          has_links=false
+          is_sync=false
+
+          if echo "$changed" | grep -qE '^products/cloud/studio/src/.*\.(css|tsx|ts)$'; then
+            has_css=true
+          fi
+          if echo "$changed" | grep -qE '^products/cloud/.*(channels|personal-agent|super-agent|motion-api)'; then
+            has_links=true
+          fi
+          if echo "$PR_TITLE $PR_BODY" | grep -qiE 'sync products/cloud|Opengame-Source-Commit'; then
+            is_sync=true
+          fi
+
+          if [ "$is_sync" = "true" ]; then
+            echo "::warning::Source-sync PR touches products/cloud/ — do not treat as un-deployed copy."
+          fi
+
+          {
+            echo "### Merged-site impact detected (\`products/cloud/\`)"
+            echo ""
+            echo "Changes under \`products/cloud/\` deploy to **\`open-design.ai/studio\`** from \`next\`."
+            echo "Automated review / unit tests alone are **not** enough — verify in the merged-site build before release."
+            echo ""
+            if [ "$is_sync" = "true" ]; then
+              echo "- [ ] **Source-sync PR**: do not mark \"Nothing deploys\"; run merged-site smoke before release."
+            fi
+            if [ "$has_css" = "true" ]; then
+              echo "- [ ] **Studio UI/CSS changed**: verify bubble padding and Markdown \`<li>\` markers under Tailwind v4 Preflight on both \`/studio/odi\` and \`/studio/agent/...\`."
+            fi
+            if [ "$has_links" = "true" ]; then
+              echo "- [ ] **Channels / Agent / Download paths changed**: verify \`0\` stale \`apps.open-design.ai\` links in outbound cards and \`HTTP 200\` same-origin download under \`/studio/...\`."
+            fi
+            echo "- [ ] **Post-release smoke**: 1 real model turn (guards edge/gateway auth) + 1 same-origin download + 1 outbound card URL check."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if echo "$PR_BODY" | grep -qiE 'this deploys nothing|nothing deploys'; then
+            echo "::warning::PR description claims 'Nothing deploys', but products/cloud/ deploys to open-design.ai/studio."
+          fi
