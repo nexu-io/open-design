@@ -21,7 +21,7 @@ import { useCloudWebMode } from '../motion/entitlementModalBus';
 import { newTrackingId } from '../motion/reporting';
 import { isPrivateAccountSignOutDispatch, subscribePrivateAccountChanged, subscribePrivateStorageInvalidation } from '../motion/swrCache';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
-import { isCloudSignOutDispatch } from '../utils/cloudRuntime';
+import { isCloudSignOutDispatch, isKnownCloudGuest } from '../utils/cloudRuntime';
 import {
   analyzeDraft,
   analyzeDraftsForVideoModel,
@@ -66,12 +66,15 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
   const modelProvidersEnabled = useCloudFeatureEnabled('modelProviders');
   const cloudWeb = useCloudWebMode();
   const { account } = useAccountSummary({ eager: cloudWeb });
+  const knownCloudGuest = cloudWeb && isKnownCloudGuest() && account?.state !== 'signed-in';
+  const knownCloudGuestRef = useRef(knownCloudGuest);
+  knownCloudGuestRef.current = knownCloudGuest;
 
   const [apps, setApps] = useState<WorkflowAppDefinition[]>([...BUILTIN_WORKFLOW_APPS]);
   const [bootstrap, setBootstrap] = useState<WorkflowAppBootstrapInfo | null>(null);
   const [runs, setRuns] = useState<WorkflowAppRunRecord[]>([]);
   const [selectedRunId, setSelectedRunId] = useState<string | null>(null);
-  const [authRequired, setAuthRequired] = useState(false);
+  const [authRequired, setAuthRequired] = useState(() => cloudWeb && isKnownCloudGuest());
   const toast = useToast();
   const { showToast } = toast;
   const reportActionError = useWorkflowAppActionError(showToast);
@@ -220,12 +223,17 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
   }, []);
 
   useEffect(() => {
+    if (knownCloudGuestRef.current) {
+      setAuthRequired(true);
+      return invalidateWorkspace;
+    }
     void refreshApps();
     void refreshBootstrap();
     return invalidateWorkspace;
   }, [refreshApps, refreshBootstrap, invalidateWorkspace]);
 
   useEffect(() => {
+    if (knownCloudGuestRef.current) return;
     void pollRuns();
     return () => {
       refreshVersion.current += 1;
@@ -283,7 +291,9 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
   useEffect(() => {
     if (!authRequired) return;
     const retryOnReturn = () => {
-      if (!document.hidden) void reloadWorkspace();
+      if (!document.hidden && !knownCloudGuestRef.current) {
+        void reloadWorkspace();
+      }
     };
     window.addEventListener('focus', retryOnReturn);
     document.addEventListener('visibilitychange', retryOnReturn);

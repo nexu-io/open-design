@@ -1,3 +1,4 @@
+import { usePendingAction } from './usePendingAction';
 import { Button } from 'open-design-ui/button';
 import { useEffect, useRef, useState } from 'react';
 import { Tab, TabPanel, Tabs, TabsIndicator, TabsList } from '../components/ui/Tabs';
@@ -27,6 +28,7 @@ function FeatureModuleCarousel({
   const [videoErrors, setVideoErrors] = useState<Record<string, boolean>>({});
   const [inView, setInView] = useState(() => typeof IntersectionObserver === 'undefined');
   const moduleHostRef = useRef<HTMLDivElement>(null);
+  const copyAction = usePendingAction();
   const latestCopy = useRef(0);
   const slides = module.slides;
   const total = slides.length;
@@ -170,9 +172,10 @@ function FeatureModuleCarousel({
                     variant="plain"
                     className="om-mcp-carousel-primary"
                     data-copied={copiedId === current.id || undefined}
-                    onClick={() => void handleCopy()}
+                    icon={<RiFileCopyLine size={15} />}
+                    loading={copyAction.pending !== null}
+                    onClick={() => void copyAction.run('prompt', handleCopy)}
                   >
-                    <RiFileCopyLine size={15} />
                     <span>{t(copiedId === current.id ? 'Copied' : 'Copy instruction')}</span>
                   </Button>
                 </div>

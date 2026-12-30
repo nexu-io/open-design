@@ -66,6 +66,9 @@ export const VERSION_REGISTER_FAILURE_CODES = [
 ] as const;
 export type VersionRegisterFailureCode = (typeof VERSION_REGISTER_FAILURE_CODES)[number];
 
+const TRACKING_V2_OUTCOMES = ['sent', 'skipped', 'failed'] as const;
+type TrackingV2Outcome = (typeof TRACKING_V2_OUTCOMES)[number];
+
 export const DESIGN_EXPORT_FORMATS = ['html', 'zip', 'internal'] as const;
 export type DesignExportFormat = (typeof DESIGN_EXPORT_FORMATS)[number];
 
@@ -274,6 +277,7 @@ export interface DesignBackendMetrics {
     outcome: VersionRegisterOutcome | string;
     failureCode?: VersionRegisterFailureCode | string;
   }): void;
+  recordTrackingV2Event(params: { eventName: 'export_finished'; outcome: TrackingV2Outcome }): void;
   recordDesignExport(params: {
     format: DesignExportFormat | string;
     outcome: DesignExportOutcome | string;
@@ -318,6 +322,13 @@ export function createDesignBackendMetrics(
     registers: [registry],
   });
 
+  const trackingV2EventsTotal = new promClient.Counter({
+    name: `${METRIC_PREFIX}_tracking_v2_events_total`,
+    help: 'Tracking v2 delivery outcomes for standalone Design exports.',
+    labelNames: ['event_name', 'outcome'] as const,
+    registers: [registry],
+  });
+
   const designExportTotal = new promClient.Counter({
     name: `${METRIC_PREFIX}_design_export_total`,
     help: 'Total Design file export operations (HTML/ZIP/internal) by format, outcome, and failure code.',
@@ -341,6 +352,9 @@ export function createDesignBackendMetrics(
 
   // Pre-initialize single-event P0 counters with 0 so Prometheus increase(...[5m])
   // reliably detects the very first 0 -> 1 transition instead of missing cold-start series.
+  for (const outcome of TRACKING_V2_OUTCOMES) {
+    trackingV2EventsTotal.inc({ event_name: 'export_finished', outcome }, 0);
+  }
   for (const reason of DRAFT_LOSS_REASONS) {
     draftLossConfirmedTotal.inc({ reason, stability_module: 'work_load' }, 0);
   }
@@ -394,6 +408,14 @@ export function createDesignBackendMetrics(
         outcome: normalizedOutcome,
         failure_code: boundLabel(failureCode ?? defaultFailure, VERSION_REGISTER_FAILURE_CODE_SET, 'other'),
         stability_module: 'work_load',
+      });
+    },
+
+    recordTrackingV2Event({ eventName, outcome }) {
+      if (isSynthetic()) return;
+      trackingV2EventsTotal.inc({
+        event_name: eventName === 'export_finished' ? eventName : 'other',
+        outcome: TRACKING_V2_OUTCOMES.includes(outcome) ? outcome : 'failed',
       });
     },
 

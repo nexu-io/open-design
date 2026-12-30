@@ -30,7 +30,7 @@ export function StudioLauncherModelPicker({
 }: {
   active: boolean;
   disabled?: boolean;
-  studioId?: 'super_agent' | 'game' | 'motion' | 'design';
+  studioId?: 'super_agent' | 'game' | 'motion' | 'design' | 'odi';
   onSelectionChange: (selection: LauncherAgentSelection | null) => void;
   onGuestPick?: (entryId: string) => void;
 }) {
@@ -39,10 +39,11 @@ export function StudioLauncherModelPicker({
   const cloudGuest = useIsKnownCloudGuest();
   const cloudAccountEpoch = useCloudAccountEpoch();
   const externalAgentSetup = useExternalAgentSetupAvailable();
-  const isCloudOnly = !externalAgentSetup;
+  const isOdi = studioId === 'odi';
+  const isCloudOnly = isOdi || !externalAgentSetup;
 
   const { data: runtimesDir, loading: runtimesLoading, refresh: refreshRuntimes } = useAgentRuntimes();
-  const { data: agentDir } = useLocalAgents();
+  const { data: agentDir } = useLocalAgents({ enabled: !isOdi });
   const agents = useMemo(() => agentDir?.agents ?? [], [agentDir]);
 
   const [open, setOpen] = useState(false);
@@ -60,7 +61,10 @@ export function StudioLauncherModelPicker({
 
   const availableRuntimes = useMemo<AgentRuntimeInfo[]>(
     () => buildAvailableRuntimes({
-      runtimes: runtimesDir?.runtimes,
+      // Odi accepts a cloud model ID, without an engine or reasoning override.
+      runtimes: isOdi
+        ? runtimesDir?.runtimes.filter(runtime => runtime.id === PILOT_RUNTIME_ID)
+        : runtimesDir?.runtimes,
       agents,
       isCloudOnly,
       includeLocalDirectFallback: false,
@@ -69,7 +73,7 @@ export function StudioLauncherModelPicker({
         auth: 'unknown',
       },
     }),
-    [runtimesDir, agents, isCloudOnly],
+    [runtimesDir, agents, isCloudOnly, isOdi],
   );
 
   const pilotOnline = availableRuntimes.some(item => item.id === PILOT_RUNTIME_ID && item.status === 'online');
@@ -173,9 +177,13 @@ export function StudioLauncherModelPicker({
   }, [availableRuntimes, selection.runtimeId, runtimesDir?.defaultRuntimeId]);
 
   const effectiveAgents = useMemo<LocalAgent[]>(() => {
+    if (isOdi) return (activeRuntime?.agents ?? []).map(agent => ({
+      ...agent,
+      models: agent.models.map(model => ({ ...model, reasoning: [] })),
+    }));
     if (activeRuntime && activeRuntime.agents.length > 0) return activeRuntime.agents;
     return agents;
-  }, [activeRuntime, agents]);
+  }, [activeRuntime, agents, isOdi]);
 
   const activeAgent = useMemo(
     () => effectiveAgents.find(item => item.id === selection.engine),
@@ -224,12 +232,25 @@ export function StudioLauncherModelPicker({
   const noRunnableAgent = !cloud && Boolean(agentDir) && runnableCount === 0;
 
   useEffect(() => {
+    // Odi sends turns directly, so it also needs the restored selection shown in the trigger.
+    if (isOdi) {
+      const available = pilotOnline && !cloudGuest && activeAgent?.models.some(model => model.id === selection.model);
+      if (pilotOnline && !cloudGuest && !runtimesLoading && selection.model !== 'default' && !available) {
+        // A retired pick should follow Pilot defaults again without overwriting the saved preference.
+        userPickedRef.current = false;
+        setUserPicked(false);
+        setLastCloudModel(null);
+        setSelection(prev => ({ ...prev, model: activeAgent?.models.find(model => model.default)?.id ?? 'default' }));
+      }
+      onSelectionChange(available && selection.model !== 'default' ? selection : null);
+      return;
+    }
     if (!userPicked) {
       onSelectionChange(null);
       return;
     }
     onSelectionChange(selection);
-  }, [userPicked, selection, onSelectionChange]);
+  }, [isOdi, pilotOnline, cloudGuest, runtimesLoading, activeAgent, userPicked, selection, onSelectionChange]);
 
   const handleChangeSelection = useCallback((next: AgentSelection) => {
     userPickedRef.current = true;

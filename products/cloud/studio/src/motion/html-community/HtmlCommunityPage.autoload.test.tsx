@@ -9,6 +9,7 @@ import type {
 } from '../../../../shared/html-community';
 import { I18nProvider } from '../../i18n/I18n';
 import { HtmlCommunityPage } from './HtmlCommunityPage';
+import * as tracking from './htmlExploreTracking';
 import { subscribeEntitlementModal } from '../entitlementModalBus';
 import { HtmlCommunityApiError, htmlCommunityClient } from './htmlCommunityClient';
 
@@ -167,6 +168,82 @@ describe('HtmlCommunityPage automatic scroll loading', () => {
     globalThis.IntersectionObserver = originalIO;
     if (originalRO) globalThis.ResizeObserver = originalRO;
     vi.restoreAllMocks();
+  });
+
+  it('searches for suggested titles and clears the workspace query', async () => {
+    vi.spyOn(tracking, 'trackHtmlExploreSearch').mockImplementation(() => {});
+    const feed = vi.spyOn(htmlCommunityClient, 'fetchFeed').mockResolvedValue(makeFeedResponse([
+      makeItem('1', 'Orbit Game', 'games', 'alice'),
+      makeItem('2', 'Orbit Game', 'games', 'bob'),
+      makeItem('3', 'Chess', 'games', 'bob'),
+    ], null, 3));
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(<I18nProvider locale="en"><HtmlCommunityPage workspaceRail
+        onRemixItem={() => {}} onOpenProfile={() => {}} onOpenMcp={() => {}} /></I18nProvider>);
+    });
+    const input = container.querySelector<HTMLInputElement>('[role="combobox"][aria-label="Search HTML works"]')!;
+    expect(input.hidden).toBe(true);
+    const press = (key: string) => act(async () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    });
+    await act(async () => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', bubbles: true }));
+    });
+    await vi.waitFor(() => expect(document.activeElement).toBe(input));
+    expect(input.hidden).toBe(false);
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'orb');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const options = container.querySelectorAll('[role="listbox"] [role="option"]');
+    expect(Array.from(options, node => node.textContent)).toEqual(['Orbit Game']);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await press('ArrowDown');
+      await press('Enter');
+      expect(input.value).toBe('Orbit Game');
+      await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+      expect(feed).toHaveBeenLastCalledWith(expect.objectContaining({ query: 'Orbit Game' }));
+      await press('Escape');
+      expect(input.value).toBe('');
+      expect(container.querySelector('[role="listbox"]')).toBeNull();
+      await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+      expect(feed).toHaveBeenLastCalledWith(expect.objectContaining({ query: undefined }));
+      await press('Escape');
+      expect(document.activeElement).not.toBe(input);
+      expect(input.hidden).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['drop', 'picker'])('tracks one create action for a hero upload via %s', async source => {
+    vi.spyOn(htmlCommunityClient, 'fetchFeed').mockResolvedValue(makeFeedResponse([], null, 0));
+    vi.spyOn(htmlCommunityClient, 'fetchWorkspaceProjects').mockResolvedValue({ projects: [] });
+    const track = vi.spyOn(tracking, 'trackHtmlExploreAction').mockImplementation(() => {});
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(<I18nProvider locale="en"><HtmlCommunityPage workspaceRail
+        onRemixItem={() => {}} onOpenProfile={() => {}} onOpenMcp={() => {}} /></I18nProvider>);
+    });
+    const input = container.querySelector<HTMLInputElement>('.om-html-hero input[type="file"]')!;
+    const files = [new File(['<!doctype html><title>Demo</title>'], 'index.html')];
+    await act(async () => {
+      if (source === 'drop') {
+        const drop = new Event('drop', { bubbles: true, cancelable: true });
+        Object.defineProperty(drop, 'dataTransfer', { value: { files, types: ['Files'] } });
+        input.closest('section')!.dispatchEvent(drop);
+      } else {
+        Object.defineProperty(input, 'files', { value: files });
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+    expect(document.body.querySelector('.om-html-step2-source')).not.toBeNull();
+    expect(track).toHaveBeenCalledTimes(1);
+    expect(track).toHaveBeenCalledWith('create', expect.objectContaining({
+      target: source === 'drop' ? 'html_drop_upload' : 'html_upload',
+    }));
   });
 
   it('opens sign-in before guest writes, links the creator and expands comments from the card', async () => {
@@ -653,5 +730,247 @@ describe('HtmlCommunityPage automatic scroll loading', () => {
     });
 
     expect(container.querySelector('.om-html-active-filters-shell')?.getAttribute('data-open')).toBeNull();
+  });
+
+  it('keeps category follow entry alongside topic and search chips above the workspace feed', async () => {
+    const slideItem: HtmlCommunityItem = {
+      ...makeItem('s1', 'Deck Alpha', 'decks-reports', 'alice'),
+      tags: ['slides', 'html5'],
+    };
+    const initialResp: HtmlCommunityFeedResponse = {
+      ...makeFeedResponse([slideItem], null, 26),
+      hotTopics: [
+        { tag: 'slides', count: 26 },
+        { tag: 'casual', count: 12 },
+      ],
+    };
+
+    const fetchMock = vi.spyOn(htmlCommunityClient, 'fetchFeed').mockResolvedValue(initialResp);
+
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <I18nProvider locale="en">
+          <HtmlCommunityPage workspaceRail onRemixItem={() => {}} onOpenProfile={() => {}} onOpenMcp={() => {}} />
+        </I18nProvider>,
+      );
+      await flushMicrotasks();
+    });
+
+    // No active filter bar at rest.
+    expect(container.querySelector('.om-html-active-filters-shell')?.getAttribute('data-open')).toBeNull();
+
+    // 1. Click #slides in workspace topics.
+    const slidesSidebarBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('.om-html-topic-pill'))
+      .find(btn => btn.textContent?.includes('#slides'))!;
+    expect(slidesSidebarBtn).toBeDefined();
+
+    await act(async () => {
+      slidesSidebarBtn.click();
+      await flushMicrotasks();
+    });
+
+    expect(fetchMock).toHaveBeenLastCalledWith(expect.objectContaining({ topic: 'slides' }));
+    expect(slidesSidebarBtn.getAttribute('data-active')).toBe('true');
+    expect(slidesSidebarBtn.getAttribute('aria-pressed')).toBe('true');
+
+    const activeBarShell = container.querySelector('.om-html-active-filters-shell');
+    expect(activeBarShell?.getAttribute('data-open')).toBe('true');
+    const topicChip = container.querySelector('.om-html-filter-chip[data-kind="topic"]');
+    expect(topicChip).not.toBeNull();
+    expect(topicChip?.textContent).toContain('#slides');
+    expect(topicChip?.querySelector('button[aria-label="Clear topic"]')).not.toBeNull();
+    expect(container.querySelector('.om-html-filter-count')?.textContent).toBe('26 works');
+
+    // No separate "Clear topic" text button and no "Reset filters" when only 1 condition is active.
+    const filterBarButtons = Array.from(container.querySelectorAll<HTMLButtonElement>('.om-html-active-filters button'));
+    expect(filterBarButtons.some(btn => btn.textContent?.trim() === 'Clear topic')).toBe(false);
+    expect(filterBarButtons.some(btn => btn.textContent?.includes('Reset filters'))).toBe(false);
+    expect(filterBarButtons.some(btn => btn.textContent?.includes('Follow topic'))).toBe(true);
+
+    // 2. Selecting a category renders the category chip and Follow category action in the filter bar.
+    const decksCatBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('.om-html-cat-chip'))
+      .find(btn => btn.textContent?.includes('Decks & Reports'))!;
+    await act(async () => {
+      decksCatBtn.click();
+      await flushMicrotasks();
+    });
+
+    expect(container.querySelector('.om-html-filter-chip[data-kind="category"]')?.textContent).toContain('Decks & Reports');
+    expect(
+      Array.from(container.querySelectorAll<HTMLButtonElement>('.om-html-active-filters button'))
+        .some(btn => btn.textContent?.includes('Follow category')),
+    ).toBe(true);
+    expect(container.querySelector('.om-html-filter-chip[data-kind="topic"]')?.textContent).toContain('#slides');
+
+    // 3. Clearing both #slides and category closes the filter bar cleanly.
+    const clearTopicBtn = container.querySelector<HTMLButtonElement>('.om-html-filter-chip[data-kind="topic"] button[aria-label="Clear topic"]')!;
+    await act(async () => {
+      clearTopicBtn.click();
+      await flushMicrotasks();
+    });
+    expect(container.querySelector('.om-html-filter-chip[data-kind="topic"]')).toBeNull();
+    expect(container.querySelector('.om-html-active-filters-shell')?.getAttribute('data-open')).toBe('true');
+
+    const clearCategoryBtn = container.querySelector<HTMLButtonElement>('.om-html-filter-chip[data-kind="category"] button[aria-label="Clear category"]')!;
+    await act(async () => {
+      clearCategoryBtn.click();
+      await flushMicrotasks();
+    });
+
+    expect(container.querySelector('.om-html-filter-chip[data-kind="category"]')).toBeNull();
+    expect(container.querySelector('.om-html-active-filters-shell')?.getAttribute('data-open')).toBeNull();
+  });
+
+  it('temporarily hides the top navigation bar while scrolling down and restores it on upward scroll or near top', async () => {
+    const items = Array.from({ length: 8 }, (_, idx) => makeItem(`scroll-${idx}`, `Work ${idx}`, 'games', `author-${idx}`));
+    vi.spyOn(htmlCommunityClient, 'fetchFeed').mockResolvedValue(makeFeedResponse(items, null, items.length));
+
+    let now = 1_000;
+    const rafQueue: FrameRequestCallback[] = [];
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
+      rafQueue.push(cb);
+      return rafQueue.length;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+    const flushRaf = () => {
+      while (rafQueue.length > 0) {
+        const cb = rafQueue.shift()!;
+        cb(now);
+      }
+    };
+
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <I18nProvider locale="en">
+          <HtmlCommunityPage workspaceRail onRemixItem={() => {}} onOpenProfile={() => {}} onOpenMcp={() => {}} />
+        </I18nProvider>,
+      );
+      await flushMicrotasks();
+      flushRaf();
+    });
+
+    const scrollPane = container.querySelector<HTMLElement>('.om-html-scroll')!;
+    Object.defineProperty(scrollPane, 'clientHeight', { value: 700, configurable: true });
+    Object.defineProperty(scrollPane, 'scrollHeight', { value: 2400, configurable: true });
+    expect(scrollPane.getAttribute('data-topnav-hidden')).toBeNull();
+
+    // First scroll down past threshold hides the topnav.
+    await act(async () => {
+      scrollPane.scrollTop = 120;
+      scrollPane.dispatchEvent(new Event('scroll'));
+      flushRaf();
+      await flushMicrotasks();
+    });
+    expect(scrollPane.getAttribute('data-topnav-hidden')).toBe('true');
+
+    // Immediate upward jitter during transition lock does not bounce topnav back.
+    await act(async () => {
+      now += 100;
+      scrollPane.scrollTop = 90;
+      scrollPane.dispatchEvent(new Event('scroll'));
+      flushRaf();
+      await flushMicrotasks();
+    });
+    expect(scrollPane.getAttribute('data-topnav-hidden')).toBe('true');
+
+    // Intentional upward scroll after lock window restores the topnav.
+    await act(async () => {
+      now += 400;
+      scrollPane.scrollTop = 60;
+      scrollPane.dispatchEvent(new Event('scroll'));
+      flushRaf();
+      await flushMicrotasks();
+    });
+    expect(scrollPane.getAttribute('data-topnav-hidden')).toBeNull();
+
+    // Scrolling down again hides it, and scrolling back near top restores it immediately even inside lock window.
+    await act(async () => {
+      now += 400;
+      scrollPane.scrollTop = 180;
+      scrollPane.dispatchEvent(new Event('scroll'));
+      flushRaf();
+      await flushMicrotasks();
+    });
+    expect(scrollPane.getAttribute('data-topnav-hidden')).toBe('true');
+
+    await act(async () => {
+      now += 50;
+      scrollPane.scrollTop = 0;
+      scrollPane.dispatchEvent(new Event('scroll'));
+      flushRaf();
+      await flushMicrotasks();
+    });
+    expect(scrollPane.getAttribute('data-topnav-hidden')).toBeNull();
+  });
+
+  it('renders workspace sort tabs in the top spotlight header row without a collapsed sidebar dropdown', async () => {
+    const items = Array.from({ length: 8 }, (_, idx) => makeItem(`sort-${idx}`, `Work ${idx}`, 'games', `author-${idx}`));
+    const fetchMock = vi.spyOn(htmlCommunityClient, 'fetchFeed').mockResolvedValue(makeFeedResponse(items, null, items.length));
+
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <I18nProvider locale="en">
+          <HtmlCommunityPage workspaceRail onRemixItem={() => {}} onOpenProfile={() => {}} onOpenMcp={() => {}} />
+        </I18nProvider>,
+      );
+      await flushMicrotasks();
+    });
+
+    // No collapsed sort dropdown in the sidebar dock.
+    expect(container.querySelector('.om-html-dock .om-html-sort-trigger')).toBeNull();
+
+    // All 4 sort options are expanded in the top header row using TabsSliding without the Community Spotlight heading.
+    const mainHead = container.querySelector('.om-html-main-head');
+    expect(mainHead).not.toBeNull();
+    expect(mainHead?.querySelector('.om-html-section-title')).toBeNull();
+    const sortTabs = Array.from(mainHead!.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    expect(sortTabs.map(tab => tab.textContent?.trim())).toEqual(['For You', 'Trending', 'Latest', 'Following']);
+    expect(sortTabs[0]?.getAttribute('aria-selected')).toBe('true');
+
+    // Clicking "Trending" switches sort inline.
+    await act(async () => {
+      sortTabs[1]!.click();
+      await flushMicrotasks();
+    });
+    expect(fetchMock).toHaveBeenLastCalledWith(expect.objectContaining({ sort: 'trending' }));
+    expect(sortTabs[1]?.getAttribute('aria-selected')).toBe('true');
+  });
+
+  it.each([false, true])('keeps the hero and discovery controls specific to the entry (workspace %s)', async workspaceRail => {
+    vi.spyOn(htmlCommunityClient, 'fetchFeed').mockResolvedValue(makeFeedResponse([
+      makeItem('1', 'Orbit Game', 'games', 'alice'),
+    ], null, 1));
+    vi.spyOn(htmlCommunityClient, 'fetchWorkspaceProjects').mockResolvedValue({ projects: [] });
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <I18nProvider locale="en">
+          <HtmlCommunityPage workspaceRail={workspaceRail} onRemixItem={() => {}} onOpenProfile={() => {}} onOpenMcp={() => {}} />
+        </I18nProvider>,
+      );
+      await flushMicrotasks();
+    });
+
+    expect(container.querySelectorAll('.om-html-dock-wrap')).toHaveLength(1);
+    expect(container.querySelectorAll('.om-html-search-shell')).toHaveLength(1);
+    if (workspaceRail) {
+      expect(container.querySelector('.om-html-main > .om-html-dock-wrap[data-layout="horizontal"] + .om-html-main-head')).not.toBeNull();
+      expect(container.querySelector('.om-html-dock > .om-html-search-shell:last-child')).not.toBeNull();
+      expect(container.querySelector('.om-html-hero-drop-wrap')).not.toBeNull();
+      expect(container.querySelector('.om-html-hero-actions, .om-html-seo-guide, .om-html-card-tags, .om-html-topic-wrap')).toBeNull();
+    } else {
+      expect(container.querySelector('.om-html-hub > .om-html-dock-wrap + .om-html-layout')).not.toBeNull();
+      expect(container.querySelector('.om-html-dock-utils .om-html-sort-trigger')).not.toBeNull();
+      expect(container.querySelector('.om-html-rail .om-html-topic-wrap')).not.toBeNull();
+      expect(container.querySelector('.om-html-card-tags')).not.toBeNull();
+      expect(container.querySelector('.om-html-seo-guide')).not.toBeNull();
+      expect(container.querySelector('.om-html-hero-drop-wrap, .om-html-main-head')).toBeNull();
+      await act(async () => { container.querySelector<HTMLButtonElement>('.om-html-hero-cta')!.click(); });
+      expect(document.querySelector('[data-html-layout="standalone"] .om-html-upload-popup[data-step="1"]')).not.toBeNull();
+    }
   });
 });
