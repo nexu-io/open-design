@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { crc32 } from 'node:zlib';
+import { archiveSignal, withArchiveBudget } from './archive-budget.ts';
+import type { SpoolFile } from './archive-spool.ts';
+import { readSpoolZip, uploadProjectZip } from './archive-zip.ts';
 import { and, eq, lt } from 'drizzle-orm';
 import type { AuthContext } from '../contracts/auth.ts';
 import { CloudError } from '../contracts/errors.ts';
@@ -56,7 +58,7 @@ export interface ArchiveExportInput {
   readonly expectedRevisions?: Readonly<Record<string, string>>;
 }
 
-export interface ArchiveExportedProjectEntry {
+interface ArchiveExportedProjectEntry {
   readonly projectId: string;
   readonly title: string;
   readonly folder: string;
@@ -81,11 +83,11 @@ export type ArchiveImportPhase = 'receive' | 'hash' | 'lookup' | 'unzip' | 'vali
 export interface ArchiveImportInput {
   readonly onPhase?: (phase: ArchiveImportPhase) => void;
   readonly requestId: string;
-  readonly zipBytes: Buffer;
+  readonly zipBytes: Buffer | SpoolFile;
   readonly filename?: string;
 }
 
-export interface ArchiveImportedProjectEntry {
+interface ArchiveImportedProjectEntry {
   readonly projectId: string;
   readonly sessionId: string;
   readonly title: string;
@@ -114,75 +116,7 @@ interface ArchiveManifest {
   }>;
 }
 
-/**
- * Pure in-memory ZIP writer (STORE method 0, UTF-8 filenames flag 0x0800, exact CRC-32)
- * compatible with `shared/project-zip.ts#readProjectZip` and standard OS/browser unzippers.
- */
-export function buildProjectZip(entries: ReadonlyMap<string, Buffer>): Buffer {
-  const sortedNames = [...entries.keys()].sort((a, b) => a.localeCompare(b));
-  const localParts: Buffer[] = [];
-  const centralParts: Buffer[] = [];
-  let offset = 0;
-
-  for (const name of sortedNames) {
-    const data = entries.get(name)!;
-    const nameBytes = Buffer.from(name, 'utf8');
-    const crc = crc32(data) >>> 0;
-    const size = data.byteLength;
-
-    // Local file header (30 bytes + filename)
-    const localHeader = Buffer.alloc(30);
-    localHeader.writeUInt32LE(0x04034b50, 0);
-    localHeader.writeUInt16LE(20, 4); // version needed
-    localHeader.writeUInt16LE(0x0800, 6); // UTF-8 filename flag
-    localHeader.writeUInt16LE(0, 8); // method 0 (STORE)
-    localHeader.writeUInt16LE(0, 10); // mod time
-    localHeader.writeUInt16LE(0x5421, 12); // mod date
-    localHeader.writeUInt32LE(crc, 14);
-    localHeader.writeUInt32LE(size, 18);
-    localHeader.writeUInt32LE(size, 22);
-    localHeader.writeUInt16LE(nameBytes.byteLength, 26);
-    localHeader.writeUInt16LE(0, 28);
-
-    localParts.push(localHeader, nameBytes, data);
-
-    // Central directory header (46 bytes + filename)
-    const centralHeader = Buffer.alloc(46);
-    centralHeader.writeUInt32LE(0x02014b50, 0);
-    centralHeader.writeUInt16LE((3 << 8) | 20, 4); // UNIX + version 2.0
-    centralHeader.writeUInt16LE(20, 6);
-    centralHeader.writeUInt16LE(0x0800, 8);
-    centralHeader.writeUInt16LE(0, 10);
-    centralHeader.writeUInt16LE(0, 12);
-    centralHeader.writeUInt16LE(0x5421, 14);
-    centralHeader.writeUInt32LE(crc, 16);
-    centralHeader.writeUInt32LE(size, 20);
-    centralHeader.writeUInt32LE(size, 24);
-    centralHeader.writeUInt16LE(nameBytes.byteLength, 28);
-    centralHeader.writeUInt16LE(0, 30);
-    centralHeader.writeUInt16LE(0, 32);
-    centralHeader.writeUInt16LE(0, 34);
-    centralHeader.writeUInt16LE(0, 36);
-    centralHeader.writeUInt32LE((0o100644 << 16) >>> 0, 38); // regular file mode
-    centralHeader.writeUInt32LE(offset, 42);
-
-    centralParts.push(centralHeader, nameBytes);
-    offset += 30 + nameBytes.byteLength + size;
-  }
-
-  const centralBuf = Buffer.concat(centralParts);
-  const eocd = Buffer.alloc(22);
-  eocd.writeUInt32LE(0x06054b50, 0);
-  eocd.writeUInt16LE(0, 4);
-  eocd.writeUInt16LE(0, 6);
-  eocd.writeUInt16LE(sortedNames.length, 8);
-  eocd.writeUInt16LE(sortedNames.length, 10);
-  eocd.writeUInt32LE(centralBuf.byteLength, 12);
-  eocd.writeUInt32LE(offset, 16);
-  eocd.writeUInt16LE(0, 20);
-
-  return Buffer.concat([...localParts, centralBuf, eocd]);
-}
+export { buildProjectZip } from './archive-zip.ts';
 
 function sanitizeFolderSegment(raw: string, used: Set<string>): string {
   const base =
@@ -247,7 +181,9 @@ async function validateZipProjectInMemory(projectTitle: string, files: ReadonlyM
   });
 
   // Verify HTML/composition parsing works cleanly without local disk.
+  archiveSignal()?.throwIfAborted();
   await lintProjectInMemory(virtual);
+  archiveSignal()?.throwIfAborted();
 }
 
 export class ProjectArchiveService {
@@ -373,9 +309,13 @@ export class ProjectArchiveService {
 
   /**
    * Export one or more workspace projects into a validated ZIP archive uploaded to S3
-   * (`workspaces/{wid}/archives/{archiveId}.zip`), strictly in memory without local disk state.
+   * (`workspaces/{wid}/archives/{archiveId}.zip`), using a request-scoped temporary ZIP.
    */
   async exportProjects(ctx: AuthContext, input: ArchiveExportInput): Promise<ArchiveExportResult> {
+    return withArchiveBudget(() => this.exportReserved(ctx, input));
+  }
+
+  private async exportReserved(ctx: AuthContext, input: ArchiveExportInput): Promise<ArchiveExportResult> {
     assertValidUuid(ctx.workspaceId, 'workspaceId');
     let requestId: string;
     try {
@@ -513,8 +453,9 @@ export class ProjectArchiveService {
       let runningBytes = totalBytes;
       let aborted = false;
       const readWorkers = Math.min(8, fileRows.length);
-      await Promise.all(Array.from({ length: readWorkers }, async () => {
+      const reads = await Promise.allSettled(Array.from({ length: readWorkers }, async () => {
         while (!aborted) {
+          archiveSignal()?.throwIfAborted();
           const idx = nextFileIdx++;
           if (idx >= fileRows.length) return;
           const row = fileRows[idx];
@@ -532,7 +473,11 @@ export class ProjectArchiveService {
             row.blobScope,
             row.sha256,
             remainingBudget,
-          );
+            archiveSignal(),
+          ).catch(error => {
+            aborted = true;
+            throw error;
+          });
           if (aborted) return;
           runningBytes += buf.byteLength;
           if (runningBytes > PROJECT_ARCHIVE_LIMITS.bytes) {
@@ -546,6 +491,8 @@ export class ProjectArchiveService {
           blobBuffers[idx] = buf;
         }
       }));
+      const failure = reads.find(read => read.status === 'rejected');
+      if (failure) throw failure.reason;
 
       for (let idx = 0; idx < fileRows.length; idx++) {
         const row = fileRows[idx];
@@ -590,20 +537,10 @@ export class ProjectArchiveService {
     };
     zipEntries.set(ARCHIVE_MANIFEST_NAME, Buffer.from(JSON.stringify(manifest, null, 2) + '\n', 'utf8'));
 
-    const zipBytes = buildProjectZip(zipEntries);
-    if (zipBytes.byteLength > PROJECT_ARCHIVE_LIMITS.bytes) {
-      throw new CloudError('INVALID_ARGUMENT', 'Finished archive exceeds 500 MB limit.', {
-        status: 413,
-        applied: false,
-      });
-    }
-
-    // Self-validate finished ZIP with exact same reader as import!
-    readProjectZip(zipBytes);
-
     const archiveId = randomUUID();
     const s3Key = assertTenantScopedKey(ctx.workspaceId, archiveKey(ctx.workspaceId, archiveId));
-    await this.storage.putObject(s3Key, zipBytes, 'application/zip', zipBytes.byteLength);
+    const zip = await uploadProjectZip(zipEntries, (stream, size, signal) =>
+      this.storage.putObject(s3Key, stream, 'application/zip', size, signal));
     // Persist durable archive ownership metadata alongside the ZIP so OAuth download
     // authorization survives after the 30-day idempotency receipt is swept.
     const metaBytes = Buffer.from(
@@ -616,7 +553,7 @@ export class ProjectArchiveService {
       'utf8',
     );
     const metaKey = assertTenantScopedKey(ctx.workspaceId, archiveMetaKey(ctx.workspaceId, archiveId));
-    await this.storage.putObject(metaKey, metaBytes, 'application/json', metaBytes.byteLength);
+    await this.storage.putObject(metaKey, metaBytes, 'application/json', metaBytes.byteLength, archiveSignal());
 
     const filename =
       exportedEntries.length === 1
@@ -626,8 +563,8 @@ export class ProjectArchiveService {
     const result: ArchiveExportResult = {
       archiveId,
       filename,
-      bytes: zipBytes.byteLength,
-      sha256: sha256Hex(zipBytes),
+      bytes: zip.bytes,
+      sha256: zip.sha256,
       downloadUrl: this.archiveDownloadUrl(archiveId),
       projects: exportedEntries,
       skippedProjectIds,
@@ -667,8 +604,8 @@ export class ProjectArchiveService {
   }
 
   /**
-   * Import an OpenMotion project archive OR standalone Hyperframes composition ZIP purely
-   * from memory into S3 CAS + PostgreSQL as independent new projects (never overwriting existing ones).
+   * Import an OpenMotion project archive OR standalone Hyperframes composition ZIP
+   * into S3 CAS + PostgreSQL as independent new projects (never overwriting existing ones).
    */
   async importProjects(ctx: AuthContext, input: ArchiveImportInput): Promise<ArchiveImportResult> {
     assertValidUuid(ctx.workspaceId, 'workspaceId');
@@ -682,7 +619,7 @@ export class ProjectArchiveService {
       });
     }
 
-    const zipSha = sha256Hex(input.zipBytes);
+    const zipSha = Buffer.isBuffer(input.zipBytes) ? sha256Hex(input.zipBytes) : input.zipBytes.sha256;
     const scope = 'archive:import';
     const inputHash = canonicalInputHash({ zipSha, bytes: input.zipBytes.byteLength });
 
@@ -719,10 +656,22 @@ export class ProjectArchiveService {
       }
     }
 
+    // Direct callers can still observe a pending receipt without waiting for its owner.
+    return withArchiveBudget(() => this.importReserved(ctx, input, requestId, inputHash, phase));
+  }
+
+  private async importReserved(
+    ctx: AuthContext,
+    input: ArchiveImportInput,
+    requestId: string,
+    inputHash: string,
+    phase: (name: ArchiveImportPhase) => void,
+  ): Promise<ArchiveImportResult> {
+    const scope = 'archive:import';
     phase('unzip');
     let rawFiles: Map<string, Buffer>;
     try {
-      rawFiles = readProjectZip(input.zipBytes);
+      rawFiles = Buffer.isBuffer(input.zipBytes) ? readProjectZip(input.zipBytes) : await readSpoolZip(input.zipBytes.path);
     } catch (error) {
       throw new CloudError(
         'INVALID_ARGUMENT',
@@ -735,9 +684,6 @@ export class ProjectArchiveService {
     const extractedProjects = this.extractProjectsFromZip(rawFiles, input.filename);
     if (extractedProjects.length === 0) {
       throw new ArchiveValidationError('entry', 'Archive does not contain any valid project with index.html.');
-    }
-    if (extractedProjects.length > PROJECT_ARCHIVE_LIMITS.projects) {
-      throw new ArchiveValidationError('projects', `Archive contains more than ${PROJECT_ARCHIVE_LIMITS.projects} projects.`);
     }
 
     // Validate every project before writing anything to S3/PG.
@@ -772,6 +718,8 @@ export class ProjectArchiveService {
     // Claim the idempotency receipt atomically with a unique lease token before creating any
     // projects so overlapping upload retries cannot create duplicate projects while an active
     // import periodically refreshes its lease, whereas a genuinely quiet/crashed claim can be reclaimed.
+    const signal = archiveSignal();
+    signal?.throwIfAborted();
     phase('create');
     const leaseToken = randomUUID();
     const claimed = await this.db
@@ -887,6 +835,7 @@ export class ProjectArchiveService {
     const imported: ArchiveImportedProjectEntry[] = [];
     try {
       for (let i = 0; i < extractedProjects.length; i++) {
+        signal?.throwIfAborted();
         if (i > 0 && (leaseLost || !(await refreshImportLease()))) {
           throw new CloudError(
             'REQUEST_ID_CONFLICT',
@@ -905,13 +854,16 @@ export class ProjectArchiveService {
           };
         });
 
+        signal?.throwIfAborted();
         const created = await this.workspace.createProject(ctx, {
+          // A retry can reclaim the batch after earlier projects have already committed.
+          requestId: extractedProjects.length > 1 ? `${requestId}:${i}` : undefined,
           title: proj.title,
           templateId: proj.templateId,
           namingLanguage: proj.namingLanguage,
           initialFiles,
           selectActive: false,
-        }, input.onPhase);
+        }, input.onPhase, { signal, inputHash });
 
         imported.push({
           projectId: created.projectId,
@@ -966,6 +918,8 @@ export class ProjectArchiveService {
         );
       }
 
+      // If the last commit crossed the deadline, a retry must replay the completed receipt.
+      signal?.throwIfAborted();
       return result;
     } catch (error) {
       await stopHeartbeat();
@@ -1048,7 +1002,7 @@ export class ProjectArchiveService {
       throw new CloudError('NOT_FOUND', `Project archive '${archiveId}' not found`, { status: 404, applied: false });
     }
     const s3Key = assertTenantScopedKey(ctx.workspaceId, archiveKey(ctx.workspaceId, archiveId));
-    return this.storage.getObjectBuffer(s3Key);
+    return withArchiveBudget(() => this.storage.getObjectBuffer(s3Key, PROJECT_ARCHIVE_LIMITS.bytes, archiveSignal()));
   }
 
   /** Generate a short-lived tenant-scoped Presigned GET URL for downloading a ZIP archive. */
@@ -1098,6 +1052,9 @@ export class ProjectArchiveService {
         throw new ArchiveValidationError('manifest', 'openmotion-projects.json missing projects array.');
       }
 
+      if (manifest.projects.length > PROJECT_ARCHIVE_LIMITS.projects) {
+        throw new ArchiveValidationError('projects', `Archive contains more than ${PROJECT_ARCHIVE_LIMITS.projects} projects.`);
+      }
       return manifest.projects.map((entry) => {
         const prefix = `${entry.folder.replace(/^\/+|\/+$/g, '')}/`;
         const files = new Map<string, Buffer>();

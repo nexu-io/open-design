@@ -56,6 +56,7 @@ import type {
 import { audioPrice, audioPriceUnit, isLiteModelId } from '../../../../packages/opentv-shared/model-presets.ts';
 import {
   canonicalizeVideoMode,
+  extractCatalogSpeechVoices,
   findResolutionMatch,
   getActiveImageProfiles,
   getAllowedDurations,
@@ -65,6 +66,7 @@ import {
   openDesignModelSupportsRequest,
   pickClosestDuration,
   resolveSpeechVoice,
+  voiceOptionId,
 } from '../../../../packages/opentv-shared/model-capabilities.ts';
 import {
   AMR_PROFILE_ENDPOINTS,
@@ -1641,20 +1643,8 @@ function promptLengthLimit(row: Record<string, unknown>): number | undefined {
 }
 
 function parseSpeechCapabilities(row: Record<string, unknown>, caps: Record<string, unknown>): ModelCapabilities {
-  const schema = row.input_schema as {
-    required?: unknown;
-    properties?: { voice?: { enum?: unknown; default?: unknown } };
-  } | undefined;
-  const voice = schema?.properties?.voice;
-  const group = caps.voices as { values?: unknown; default?: unknown } | undefined;
-  const choices = Array.isArray(voice?.enum) ? voice.enum : Array.isArray(caps.voices) ? caps.voices : group?.values;
-  const preferred = voice?.default ?? caps.default_voice ?? group?.default;
-  const ids = (Array.isArray(choices) ? choices : []).map(item =>
-    typeof item === 'string' ? item : item?.id,
-  );
-  const voices = [...new Set(ids.filter((id): id is string => typeof id === 'string' && !!id.trim()).map(id => id.trim()))];
-  const declaredDefault = typeof preferred === 'string' ? preferred.trim() : '';
-  const defaultVoice = declaredDefault && (!voices.length || voices.includes(declaredDefault)) ? declaredDefault : undefined;
+  const schema = row.input_schema as { required?: unknown } | undefined;
+  const { voices, defaultVoice } = extractCatalogSpeechVoices(row, caps);
   return {
     ...(voices.length ? { voices } : {}),
     ...(defaultVoice ? { defaultVoice } : {}),
@@ -1879,11 +1869,14 @@ function buildOpenDesignParamSpecs(
   }
 
   if (kind === 'audio' || kind === 'audio_speech') {
+    const voiceOptions = capabilities?.voices
+      ?.map(voiceOptionId)
+      .filter((id): id is string => Boolean(id));
     specs.push({
       key: 'voice',
       label: 'Voice ID',
-      type: capabilities?.voices?.length ? 'select' : 'string',
-      ...(capabilities?.voices?.length ? { options: capabilities.voices, defaultValue: capabilities.defaultVoice } : {}),
+      type: voiceOptions?.length ? 'select' : 'string',
+      ...(voiceOptions?.length ? { options: voiceOptions, defaultValue: capabilities?.defaultVoice } : {}),
       description: 'Provider voice identifier for text-to-speech synthesis.',
     });
   } else if (kind === 'audio_music') {

@@ -13,7 +13,12 @@ import {
   verifySameOriginCsrf,
   type CloudAmrClient,
 } from '@open-design/cloud-amr-kit';
-import { WORKFLOW_APPS_API_PREFIX, WORKFLOW_APPS_UI_PREFIX } from '@open-design/workflow-apps-contracts';
+import {
+  WORKFLOW_APPS_API_PREFIX,
+  WORKFLOW_APPS_UI_PREFIX,
+  type WorkflowAppRunState,
+  type WorkflowAppShotState,
+} from '@open-design/workflow-apps-contracts';
 import { createWorkflowAppsHttpApp } from '../src/app.ts';
 import { createMemoryWorkflowAppsStore, createPgWorkflowAppsStore } from '../src/db/store.ts';
 import { createReadinessProbes } from '../src/health.ts';
@@ -622,6 +627,374 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
       run: { status: string };
     };
     assert.equal(ok2.run.status, 'succeeded');
+  });
+
+  describe('paid shot recovery', () => {
+    const plan = {
+      language: 'en',
+      characters: [],
+      beats: [1, 2].map((index) => ({ index, durationSec: 5, camera: 'static', dialogue: 'Hi', visualPrompt: 'Desk' })),
+      turnaroundPrompt: 'Host',
+      srt: '',
+    } as unknown as NonNullable<WorkflowAppRunState['plan']>;
+
+    async function setup(
+      overrides: Partial<CloudAmrClient>,
+      shots: Array<Partial<WorkflowAppShotState>>,
+      withReference = false,
+    ) {
+      const store = createMemoryWorkflowAppsStore();
+      const storage = createMemoryObjectStorage();
+      const submittedKeys: string[] = [];
+      const amr: CloudAmrClient = {
+        ...createMockAmrClient(),
+        async submitVideo(_actor, key) {
+          submittedKeys.push(key);
+          return { taskId: `task_${submittedKeys.length}`, status: 'running' };
+        },
+        ...overrides,
+      };
+      const newRunner = () =>
+        new StandaloneWorkflowRunner({
+          store,
+          storage,
+          amr,
+          stitcher: createStandaloneStitcher(storage, { allowMockFallback: true }),
+          mediaPollDelayMs: 1,
+        });
+      const { app } = createWorkflowAppsHttpApp({
+        store,
+        storage,
+        amr,
+        sessionResolver: createDevSessionResolver(),
+        allowedOrigins: ['https://apps.open-design.test'],
+        concurrencyLimit: 3,
+        readiness: { async checkReady() { return { ok: true, checks: { postgres: true } }; }, async close() {} },
+      });
+      const submit = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs`, {
+        method: 'POST',
+        headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+        body: JSON.stringify({ mode: 'auto', items: [{ title: 'Paid', script: 'Host: Hi' }] }),
+      });
+      const { runs } = (await submit.json()) as { runs: Array<{ runId: string; workspaceId: string; userId: string }> };
+      const { runId, workspaceId, userId } = runs[0];
+      const read = async () => {
+        const run = await store.getRun({ workspaceId, userId }, 'drama-ad', runId);
+        assert.ok(run);
+        return run;
+      };
+      const initial = await read();
+      const outputs = { ...initial.state.outputs };
+      if (withReference) {
+        const storageKey = `workflow-apps/${workspaceId}/${runId}/turnaround.png`;
+        await storage.putObject(storageKey, Buffer.from('sheet'), 'image/png');
+        outputs.turnaround = { slot: 'turnaround', label: 'Sheet', kind: 'image', mimeType: 'image/png', storageKey, url: '', bytes: 5 };
+      }
+      await store.updateRunProgress(workspaceId, runId, {
+        currentStep: 'shots',
+        state: {
+          ...initial.state,
+          outputs,
+          plan,
+          turnaround: { version: 1, prompt: 'Host', status: 'succeeded' },
+          shots: shots.map((shot, i) => ({
+            index: i + 1,
+            slot: `shot_0${i + 1}`,
+            label: `Clip 0${i + 1}`,
+            version: 1,
+            durationSec: 5,
+            dialogue: 'Hi',
+            visualPrompt: 'Desk',
+            status: 'pending',
+            ...shot,
+          })),
+        },
+      });
+      const reroll = async (index: number, body: Record<string, unknown> = {}) => {
+        const res = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/shots/${index}/reroll`, {
+          method: 'POST',
+          headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        assert.equal(res.status, 200);
+      };
+      const cancel = () => store.cancelRun({ workspaceId, userId }, 'drama-ad', runId);
+      return { submittedKeys, newRunner, read, reroll, cancel };
+    }
+
+    it('keeps reading an accepted task through transient status failures', async () => {
+      let reads = 0;
+      const { submittedKeys, newRunner, read } = await setup(
+        {
+          async inspectVideoTask(_actor, taskId) {
+            reads += 1;
+            if (reads === 1) throw new TypeError('fetch failed');
+            if (reads === 2) throw new AmrUpstreamError(503, 'HTTP_503', 'unavailable');
+            return { taskId, status: 'succeeded', assetUrl: 'mock://video/ok', mimeType: 'video/mp4' };
+          },
+        },
+        [{}],
+      );
+      assert.equal(await newRunner().tickOnce(), true);
+      assert.equal((await read()).status, 'succeeded');
+      assert.equal(submittedKeys.length, 1);
+    });
+
+    it('resumes the accepted task after a worker restart without another submission', async () => {
+      const inspected: string[] = [];
+      const { submittedKeys, newRunner, read } = await setup(
+        {
+          async inspectVideoTask(_actor, taskId) {
+            inspected.push(taskId);
+            return { taskId, status: 'succeeded', assetUrl: 'mock://video/ok', mimeType: 'video/mp4' };
+          },
+        },
+        [{ status: 'running', mediaJobId: 'task_before_restart' }],
+      );
+      assert.equal(await newRunner().tickOnce(), true);
+      const run = await read();
+      assert.equal(run.status, 'succeeded');
+      assert.equal(run.state.shots?.[0].mediaJobId, 'task_before_restart');
+      assert.deepEqual(inspected, ['task_before_restart']);
+      assert.deepEqual(submittedKeys, []);
+    });
+
+    it('checks an unresolved task on reroll and replaces it only after AMR reports a failure', async () => {
+      let mode: 'unreadable' | 'failed' | 'ok' = 'unreadable';
+      const { submittedKeys, newRunner, read, reroll } = await setup(
+        {
+          async inspectVideoTask(_actor, taskId) {
+            if (mode === 'unreadable') throw new AmrUpstreamError(403, 'FORBIDDEN', 'cannot read task');
+            if (mode === 'failed') return { taskId, status: 'failed', errorMessage: 'render failed' };
+            return { taskId, status: 'succeeded', assetUrl: 'mock://video/ok', mimeType: 'video/mp4' };
+          },
+        },
+        [{}],
+      );
+      await newRunner().tickOnce();
+      let shot = (await read()).state.shots?.[0];
+      assert.equal(shot?.status, 'failed');
+      assert.equal(shot?.stage, 'request_state_unknown');
+      assert.equal(shot?.mediaJobId, 'task_1');
+
+      mode = 'failed';
+      await reroll(1);
+      await newRunner().tickOnce();
+      shot = (await read()).state.shots?.[0];
+      assert.equal(shot?.stage, 'failed');
+      assert.equal(shot?.version, 1);
+      assert.equal(submittedKeys.length, 1, 'Rechecking the original task must not submit a replacement');
+
+      mode = 'ok';
+      await reroll(1);
+      await newRunner().tickOnce();
+      const run = await read();
+      assert.equal(run.status, 'succeeded');
+      assert.equal(run.state.shots?.[0].version, 2);
+      assert.equal(submittedKeys.length, 2);
+    });
+
+    it('keeps a finished render whose download failed and recovers it on reroll', async () => {
+      let downloads = 0;
+      const { submittedKeys, newRunner, read, reroll } = await setup(
+        {
+          async inspectVideoTask(_actor, taskId) {
+            return { taskId, status: 'succeeded', assetUrl: 'mock://video/ok', mimeType: 'video/mp4' };
+          },
+          async downloadBinary() {
+            downloads += 1;
+            if (downloads === 1) throw new TypeError('fetch failed');
+            return { bytes: Buffer.from('clip'), mimeType: 'video/mp4' };
+          },
+        },
+        [{}],
+      );
+      await newRunner().tickOnce();
+      assert.equal((await read()).state.shots?.[0].stage, 'request_state_unknown');
+      await reroll(1);
+      await newRunner().tickOnce();
+      assert.equal((await read()).status, 'succeeded');
+      assert.equal(submittedKeys.length, 1);
+    });
+
+    for (const [source, restarted] of [
+      ['asset URL', false],
+      ['content endpoint', false],
+      ['asset URL', true],
+    ] as const) {
+      it(`checks the original task again when its ${source} returns 404${restarted ? ' first after a restart' : ''}`, async () => {
+        let inspections = 0;
+        let missing = true;
+        const download = async () => {
+          if (missing) throw new AmrUpstreamError(404, 'NOT_FOUND', 'link expired');
+          return { bytes: Buffer.from('clip'), mimeType: 'video/mp4' };
+        };
+        const { submittedKeys, newRunner, read, reroll } = await setup(
+          {
+            async inspectVideoTask(_actor, taskId) {
+              inspections += 1;
+              return { taskId, status: 'succeeded', ...(source === 'asset URL' ? { assetUrl: 'https://cdn.test/x' } : {}) };
+            },
+            downloadBinary: download,
+            downloadVideoContent: download,
+          },
+          [restarted ? { status: 'running', mediaJobId: 'task_before_restart' } : {}],
+        );
+        await newRunner().tickOnce();
+        assert.equal((await read()).state.shots?.[0].stage, 'render_file_missing');
+        missing = false;
+        await reroll(1);
+        await newRunner().tickOnce();
+        assert.equal((await read()).status, 'succeeded');
+        assert.equal(inspections, 2);
+        assert.equal(submittedKeys.length, restarted ? 0 : 1);
+      });
+    }
+
+    it('allows a replacement once the file is still missing after a second look', async () => {
+      const { submittedKeys, newRunner, read, reroll } = await setup(
+        {
+          async inspectVideoTask(_actor, taskId) {
+            return { taskId, status: 'succeeded', assetUrl: 'https://cdn.test/x' };
+          },
+          async downloadBinary() {
+            throw new AmrUpstreamError(410, 'GONE', 'file deleted');
+          },
+        },
+        [{}],
+      );
+      await newRunner().tickOnce();
+      await reroll(1);
+      await newRunner().tickOnce();
+      assert.equal((await read()).state.shots?.[0].stage, 'failed');
+      assert.equal(submittedKeys.length, 1);
+      await reroll(1);
+      await newRunner().tickOnce();
+      assert.equal(submittedKeys.length, 2);
+    });
+
+    it('recovers an accepted clip without a reference upload and keeps its duration', async () => {
+      const { submittedKeys, newRunner, read, reroll } = await setup(
+        {
+          async uploadMedia() {
+            throw new AmrUpstreamError(503, 'HTTP_503', 'uploads unavailable');
+          },
+          async inspectVideoTask(_actor, taskId) {
+            return { taskId, status: 'succeeded', assetUrl: 'mock://video/ok' };
+          },
+        },
+        [{ status: 'failed', stage: 'request_state_unknown', mediaJobId: 'task_accepted', durationSec: 7 }, {}],
+        true,
+      );
+      await newRunner().tickOnce();
+      assert.equal((await read()).state.shots?.[1].error, 'uploads unavailable');
+      await reroll(1, { retryAllFailed: true, videoModel: 'another-model' });
+      await newRunner().tickOnce();
+      const run = await read();
+      assert.equal(run.state.shots?.[0].status, 'succeeded');
+      assert.equal(run.state.shots?.[1].status, 'failed');
+      assert.equal(run.state.shots?.[0].durationSec, 7);
+      assert.deepEqual(submittedKeys, []);
+    });
+
+    it('submits nothing when the run is cancelled during the reference upload', async () => {
+      const uploading = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<string>();
+      const { submittedKeys, newRunner, read, cancel } = await setup(
+        {
+          async uploadMedia() {
+            uploading.resolve();
+            return release.promise;
+          },
+        },
+        [{}, {}],
+        true,
+      );
+      const tick = newRunner().tickOnce();
+      await uploading.promise;
+      await cancel();
+      release.resolve('asset_1');
+      await tick;
+      assert.deepEqual(submittedKeys, []);
+      assert.equal((await read()).status, 'cancelled');
+    });
+
+    it('rerolls one of two failed shots without submitting the other', async () => {
+      const { submittedKeys, newRunner, read, reroll } = await setup(
+        {
+          async inspectVideoTask(_actor, taskId) {
+            return { taskId, status: 'succeeded', assetUrl: 'mock://video/ok', mimeType: 'video/mp4' };
+          },
+        },
+        [
+          { status: 'failed', stage: 'failed', error: 'first failed' },
+          { status: 'failed', stage: 'failed', error: 'second failed' },
+        ],
+      );
+      const { runId } = await read();
+      await newRunner().tickOnce();
+      assert.deepEqual(submittedKeys, [], 'Failed shots must wait for a reroll');
+      assert.equal((await read()).status, 'failed');
+
+      await reroll(1);
+      await newRunner().tickOnce();
+      let run = await read();
+      assert.deepEqual(submittedKeys, [`${runId}:shot_01:v2`]);
+      assert.equal(run.state.shots?.[0].status, 'succeeded');
+      assert.equal(run.state.shots?.[1].status, 'failed');
+      assert.equal(run.state.shots?.[1].error, 'second failed');
+      assert.equal(run.status, 'failed', 'A run with a failed shot must not be stitched');
+      assert.equal(run.errorMessage, 'Clip 02: second failed');
+
+      await reroll(2, { retryAllFailed: true });
+      await newRunner().tickOnce();
+      run = await read();
+      assert.equal(run.status, 'succeeded');
+      assert.equal(submittedKeys.length, 2);
+    });
+  });
+
+  it('inserts a PostgreSQL batch in one statement and returns it in the submitted order', async () => {
+    const queries: Array<{ sql: string; params: unknown[] }> = [];
+    let fail = true;
+    const pool = {
+      async query(sql: string, params: unknown[]) {
+        queries.push({ sql, params });
+        if (fail) throw new Error('value too long for type character varying(64)');
+        const rows = [];
+        for (let i = 0; i < params.length; i += 11) {
+          const [workspace_id, user_id, run_id, batch_id, app_slug, title, mode, input, state, , ms] = params.slice(i, i + 11);
+          rows.unshift({
+            workspace_id, user_id, run_id, batch_id, app_slug, title, mode, status: 'queued', current_step: 'queued',
+            input: JSON.parse(String(input)), state: JSON.parse(String(state)), credits_charged: 0,
+            created_at_ms: ms, updated_at_ms: ms, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+          });
+        }
+        return { rows, rowCount: rows.length };
+      },
+    } as unknown as Parameters<typeof createPgWorkflowAppsStore>[0];
+    const pgStore = createPgWorkflowAppsStore(pool);
+    const entries = ['One', 'Two', 'Three'].map((title) => ({
+      batchId: 'batch_1',
+      appSlug: 'drama-ad',
+      title,
+      mode: 'auto' as const,
+      input: { title },
+      state: { steps: [], outputs: {}, traces: [] },
+      actorSnapshot: {
+        userId: 'u', authUserId: 'u', appUserId: 'u', workspaceId: 'ws',
+        workspaceType: 'team' as const, memberId: 'm', role: 'owner' as const,
+      },
+    }));
+    const owner = { workspaceId: 'ws', userId: 'u' };
+    await assert.rejects(() => pgStore.createRuns(owner, entries), /value too long/);
+    assert.equal(queries.length, 1, 'A failed batch must be one failed statement');
+    fail = false;
+    const created = await pgStore.createRuns(owner, entries);
+    assert.equal(queries.length, 2);
+    assert.deepEqual(created.map((run) => run.title), ['One', 'Two', 'Three']);
+    assert.deepEqual(await pgStore.createRuns(owner, []), []);
+    assert.equal(queries.length, 2);
   });
 
   it('requires turnaround approval before video generation and rejects restitch or invalid/active requeues', async () => {

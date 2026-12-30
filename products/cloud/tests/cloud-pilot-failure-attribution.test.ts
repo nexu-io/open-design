@@ -18,11 +18,16 @@ import type { PilotAccess } from '../gateway/cloud/pilot/authorization.ts';
 import type { CloudBridgeTurnFinishedEvent } from '../shared/cloud-tracking-bridge.ts';
 import { runtimeEnv } from '../shared/runtime-env.ts';
 import type { AmrPilotGrant } from '../src/auth/amr-pilot-auth.ts';
-import { resetMetricsForTests } from '../src/observability/metrics.ts';
+import { renderPrometheusMetrics, resetMetricsForTests } from '../src/observability/metrics.ts';
 import { superAgentError, superAgentErrorAttribution } from '../tracking/tool-fields.ts';
 import { fixture } from './fixtures.ts';
 
-type InputRecord = { state: 'processing' | 'failed'; reason: string | null; finalCursor: string | null };
+type InputRecord = {
+  state: 'processing' | 'failed';
+  reason: string | null;
+  finalCursor: string | null;
+  error?: { code: string; message: string; retryable: boolean };
+};
 
 function createAttributionPilotStub() {
   const inputs = new Map<string, InputRecord>();
@@ -123,8 +128,8 @@ function createAttributionPilotStub() {
       );
       wakeAll();
     },
-    failInput(requestId: string, reason: string) {
-      inputs.set(requestId, { state: 'failed', reason, finalCursor: null });
+    failInput(requestId: string, reason: string, error?: InputRecord['error']) {
+      inputs.set(requestId, { state: 'failed', reason, finalCursor: null, error });
       wakeAll();
     },
   };
@@ -264,6 +269,50 @@ test('resolveSuperAgentFailedStage and classifySuperAgentV2TurnFailure separate 
     v2FailureCategory: 'upstream',
   });
 });
+
+const topUp = { code: 'quota_exceeded', canContinue: false, guidance: 'top_up' } as const;
+const upgrade = { code: 'model_not_entitled', canContinue: false, guidance: 'upgrade' } as const;
+
+for (const [reason, code, isCommitFailure, message, recovery] of [
+  ['shelf_commit_failed', 'mount_fenced', true],
+  ['shelf_commit_failed', 'uncommitted_changes_lost', true],
+  ['mount_fenced', 'shelf_commit_failed', true],
+  ['uncommitted_changes_lost', 'shelf_commit_failed', true],
+  ['SHELF_COMMIT_FAILED', 'mount_fenced', false],
+  [' shelf_commit_failed ', 'mount_fenced', false],
+  ['mount_fenced', 'SHELF_COMMIT_FAILED', false],
+  ['mount_fenced', ' shelf_commit_failed ', false],
+  ['quota_exceeded', 'shelf_commit_failed', true, PILOT_MESSAGES.quotaExceeded, topUp],
+  ['insufficient_balance', 'shelf_commit_failed', true, PILOT_MESSAGES.quotaExceeded, topUp],
+  ['model_not_entitled', 'shelf_commit_failed', true, PILOT_MESSAGES.modelNotEntitled, upgrade],
+] as const) {
+  test(`Pilot "${reason}" / "${code}" preserves recovery and matches shelf failures exactly`, t => fixture(async store => {
+    resetMetricsForTests();
+    const stub = createAttributionPilotStub();
+    await withCloudAttributionService(t, store, stub, async ({ service, runtime, turns }) => {
+      const chat = await service.create({ engine: 'codex', model: 'vela/model-a' });
+      const requestId = pilotInputRequestId(chat.id, 'commit-failure');
+      await service.start(chat.id, { requestId: 'commit-failure', text: 'Update the project' }, runtime);
+      await waitUntil(() => stub.inputs.has(requestId), 'Pilot holds input');
+      stub.pushToolTurn('call-1', 'index.html');
+      await waitUntil(
+        () => Boolean(service.active.get(chat.id)?.chat.messages.some(m => m.role === 'tool' && m.toolEvent?.status === 'completed')),
+        'tool completed before commit',
+      );
+      stub.failInput(requestId, reason, { code, message: 'private diagnostic', retryable: false });
+      const result = await service.waitForChat(chat.id);
+      assert.equal(result.error, message ?? PILOT_MESSAGES.turnFailed);
+      assert.deepEqual(result.pilotFailure, recovery);
+      const expected = isCommitFailure
+        ? ['failure', 'delivery', 'shelf_commit_failed', 'infra']
+        : ['failure', 'model', 'model_error', 'upstream'];
+      assert.deepEqual(turns.map(turn => [turn.outcome, turn.failureStage, turn.failureCode, turn.failureCategory]), [expected]);
+      const metrics = await renderPrometheusMetrics();
+      const samples = [...metrics.matchAll(/^opengame_super_agent_turns_total\{studio="\w+",outcome="failed",reason="(\w+)"\} ([1-9]\d*)$/gm)];
+      assert.deepEqual(samples.map(match => [match[1], match[2]]), [[isCommitFailure ? 'shelf_commit_failed' : 'turn_failed', '1']]);
+    });
+  }));
+}
 
 for (const [reason, expectedRawCode] of [
   ['model_error', 'MODEL_ERROR'],

@@ -35,6 +35,7 @@ export async function cleanupUncommittedShelfLocations(params: {
   claimToken: string;
   placements: ReadonlyArray<{ assetId: string; versionId: string }>;
   locations: Array<LibraryFileLocation | null>;
+  onRemovalError?: (index: number) => void;
 }): Promise<void> {
   const { db, library, workspaceId, claimToken, placements, locations } = params;
   if (locations.length === 0) return;
@@ -71,6 +72,7 @@ export async function cleanupUncommittedShelfLocations(params: {
       .remove(workspaceId, location, versionId, { requestId: `og-library-delete:${versionId}:${claimToken}` })
       .catch(() => {
         // fail-open: partial Shelf file cleanup is best effort.
+        params.onRemovalError?.(index);
       });
   }
 }

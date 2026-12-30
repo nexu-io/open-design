@@ -1,6 +1,9 @@
+import { AssetGenerationCard } from './AssetCreationVisuals';
 import { addPrefill, asPrefilled, recordSubmission, useAssetDraftContent } from './studioDraftContent';
 import { useHubModelMatch } from './useHubModelMatch';
 import { notifyGenerationCompletions } from './generationBalance';
+import { useGenerationPlaceholders } from './useGenerationPlaceholders';
+import { generationBrowser, generationOutputsChanged, useDesktopJobReturn } from './useDesktopJobReturn';
 import { hasUnseenJobOutput } from './unseenJobOutput';
 import { Badge } from 'open-design-ui/badge';
 import { communityDraftSource } from './seedanceTracking';
@@ -16,7 +19,7 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { ensureActiveLocaleNamespaces } from '../i18n/messages';
 import { assetMediaUrl, assetVersion, type AssetReferenceRole, type LibraryAsset } from '../../../shared/asset-library';
 import { findCapability } from '../../../shared/capability-registry';
-import { resumableJob, settledCloudAudio, type GenerationJob } from '../../../shared/gateway';
+import type { GenerationJob } from '../../../shared/gateway';
 import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
 import { useI18n } from '../i18n/I18n';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
@@ -57,7 +60,7 @@ import { useAssetDetailQuickActions, useAssetsLibrarySummary, useProjectShelfSel
 import { mediaEditorDestination, type StudioDestination } from './studioDestinations';
 import { readValidTvWorkspaceId } from '../../../shared/tv-studio-host';
 import { AssetTaskMenu } from './AssetTaskHistory';
-import { assetTasks, externalBalanceCards, newExternalBalanceFailures, rememberActiveJobs, isExternalBalanceFailure, hasSavedGeneration, type ListedGenerationJob, matchesGenerationQuery, mergeAssetJobs, type AssetChatSummary, type AssetTask, type AssetTaskMode } from './assetTasks';
+import { assetTasks, newExternalBalanceFailures, rememberActiveJobs, hasSavedGeneration, type ListedGenerationJob, mergeAssetJobs, type AssetChatSummary, type AssetTask, type AssetTaskMode } from './assetTasks';
 import { gatewayRequest } from './gatewayClient';
 import { peekCachedGateway } from './gatewayCache';
 import { assertRetryEpoch, buildRetryAssetRequest } from './videoSubmissionDefaults';
@@ -87,14 +90,13 @@ import { isFeatureScene, usesCreateVideoLayout } from './creativeStudios';
 import { type MediaShowcaseHubId } from './mediaHubTargets';
 import { resolveCommunityRemixModelSelection, useUnavailableHubModelFallback } from './hubModelFallback';
 import type { ShowcaseCaseEntry, ShowcaseRemixMeta } from './ModelShowcaseGallery';
-import type { StudioRouteTab } from './workspacePageRouting';
 import { isSupportedReferenceMime, OPEN_DESIGN_MAX_REFERENCE_BYTES, prepareReferenceImage, ReferenceImageError } from './compressReferenceImage';
 import { isOpenDesignProvider, modelFamilyLabel } from './imageMenuModels';
 import { AssetGalleryToolbar, type AssetToolbarTabCounts } from './AssetGalleryToolbar';
 import { assetPromptForReuse } from './assetPromptForReuse';
 import { useAccountSummary } from './AccountSettings';
 import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
-import { workspacePageHref } from './workspacePageRouting';
+import { workspacePageHref, type StudioRouteTab } from './workspacePageRouting';
 import { AssetsGuestEmptyState } from './EntitlementTouchpointCards';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { useIsKnownCloudGuest } from '../utils/cloudRuntime';
@@ -405,24 +407,33 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     });
     return () => { selectionRequest.current++; };
   }, [active, routeId, routeVersion, onAssetRoute, onError, clearPreview, selectVersion, missingVersion]);
-  const knownConversations = useRef<AssetChatSummary[]>(initialHistory?.conversations ?? []);
-  knownConversations.current = conversations;
-  const updateJobs = (next: GenerationJob[], includeNew = true) => {
+  const updateJobs = useCallback((next: GenerationJob[], includeNew = true) => {
     notifyGenerationCompletions(knownJobs.current, next, includeNew);
     knownJobs.current = next;
     setJobs(next);
-  };
+  }, []);
+  const applyJobs = useCallback((next: GenerationJob[], refreshOutputs = true, includeNew = true) => {
+    if (refreshOutputs && generationOutputsChanged(knownJobs.current, next)) refresh();
+    updateJobs(next, includeNew);
+  }, [refresh, updateJobs]);
+  const { mediaReporter, returnedJob, returnedCard, targets, dismissReturn } = useDesktopJobReturn(
+    active && !hostedGuest, knownJobs, applyJobs, !selected && mode === 'direct' ? taskIds.direct : undefined, onInfo,
+  );
+  const knownConversations = useRef<AssetChatSummary[]>(initialHistory?.conversations ?? []);
+  knownConversations.current = conversations;
   const { cancelJob, resumeJob } = useAssetJobRecovery({
     jobs, onInfo, onError, refreshHistory: () => setHistoryRetry(value => value + 1),
     updateJob: job => updateJobs(mergeAssetJobs(knownJobs.current, [job])),
   });
   useEffect(() => subscribePrivateCacheInvalidation(() => {
+    mediaReporter?.reset();
     knownJobs.current = [];
     knownConversations.current = [];
     jobsHydrated.current = false;
     firstJobsPollFailed.current = false;
     setJobs([]);
     setSessionJobIds([]);
+    dismissReturn();
     setDismissedJobIds(new Set());
     setConversations([]);
     setHistoryError(undefined);
@@ -430,12 +441,17 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     setHistoryLoading(true);
     setHistoryRetry(value => value + 1);
     clearPreview();
-  }), [clearPreview]);
+  }), [clearPreview, mediaReporter, dismissReturn]);
   useVisibilityPolling(
     async signal => {
       const epoch = getPrivateCacheEpoch();
+      const reportPoll = mediaReporter?.beginPoll();
       const isCurrent = () => !signal.aborted && epoch === getPrivateCacheEpoch();
       try {
+        if (mediaReporter?.connected && !navigator.onLine) {
+          if (!jobsHydrated.current) firstJobsPollFailed.current = true;
+          setHistoryError('Could not load task history'); return;
+        }
         const [jobResult, chatResult] = await Promise.allSettled([assetRequest<{ jobs: ListedGenerationJob[] }>({ action: 'jobs' }), cloudWeb ? Promise.resolve({ conversations: [] as AssetChatSummary[] }) : gatewayRequest<{ conversations: AssetChatSummary[] }>('assets/conversations')]);
         if (!isCurrent()) return;
         let latestConversations = knownConversations.current;
@@ -450,6 +466,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
         const jobAuthFailed = jobResult.status === 'rejected' && (jobResult.reason?.status === 401 || jobResult.reason?.status === 403);
         const chatAuthFailed = !cloudWeb && chatResult.status === 'rejected' && (chatResult.reason?.status === 401 || chatResult.reason?.status === 403);
         if (jobAuthFailed || chatAuthFailed) {
+          mediaReporter?.reset();
           setHistoryAuthBlocked(true);
           setHistoryError(undefined);
           return;
@@ -465,22 +482,21 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
         jobsHydrated.current = true;
         firstJobsPollFailed.current = false;
         const next = mergeAssetJobs(knownJobs.current, jobResult.value.jobs);
+        if (reportPoll) {
+          const fresh = new Set(jobResult.value.jobs);
+          reportPoll(next.filter(job => fresh.has(job)));
+        }
         if (JSON.stringify(next) !== JSON.stringify(knownJobs.current)) {
-          const outputsChanged = JSON.stringify(next.flatMap(job => job.libraryAssets ?? [])) !== JSON.stringify(knownJobs.current.flatMap(job => job.libraryAssets ?? []));
           if (wasHydrated) {
             const failures = newExternalBalanceFailures(knownJobs.current, jobResult.value.jobs);
             if (failures.length) setSessionJobIds(prev => [...new Set([...prev, ...failures])]);
           }
-          updateJobs(next, wasHydrated);
-          // The browser already loads on mount. Reconcile unseen outputs after a cache hit, a failed poll or a newer completion.
-          const currentData = browserDataRef.current;
-          const shouldRefreshOnHydration = Boolean(
-            currentData && (
-              ((currentData.fromCache || hadPriorFailure) && hasUnseenJobOutput(next, kindRef.current, currentData))
-              || hasUnseenJobOutput(next, kindRef.current, currentData, { onlyNewerThanLoaded: true })
-            ),
-          );
-          if (outputsChanged && (wasHydrated || shouldRefreshOnHydration)) refresh();
+          const data = browserDataRef.current;
+          // A clean cold mount already fetches the list unless hydration discovers newer output.
+          applyJobs(next, wasHydrated || Boolean(data && (
+            ((data.fromCache || hadPriorFailure) && hasUnseenJobOutput(next, kindRef.current, data))
+            || hasUnseenJobOutput(next, kindRef.current, data, { onlyNewerThanLoaded: true })
+          )), wasHydrated);
         }
         if (!cloudWeb) saveCachedAssetHistory({ jobs: next, conversations: latestConversations });
       } catch {
@@ -584,6 +600,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
   };
   const registerGeneratedJob = (job: GenerationJob, { announce = true } = {}) => {
     updateJobs(mergeAssetJobs(knownJobs.current, [job])); setTaskIds(current => ({ ...current, direct: job.id }));
+    mediaReporter?.created(job);
     setSessionJobIds(prev => prev.includes(job.id) ? prev : [...prev, job.id]);
     setDismissedJobIds(prev => { if (!prev.has(job.id)) return prev; const next = new Set(prev); next.delete(job.id); return next; });
     if (studio) {
@@ -674,36 +691,9 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
   useEffect(() => {
     setSessionJobIds(prev => rememberActiveJobs(prev, jobs, studioModality));
   }, [jobs, studioModality]);
-  const savedVersions = useMemo(() => {
-    const keys = new Set<string>();
-    for (const asset of browser.data?.assets ?? []) {
-      keys.add(`${asset.id}/${asset.currentVersionId}`);
-    }
-    return keys;
-  }, [browser.data?.assets]);
-  const placeholderJobs = useMemo(() => {
-    if (studioModality === 'audio' || (!studio && kind === 'trash')) return [];
-    const sessionSet = new Set(sessionJobIds);
-    const balanceCards = externalBalanceCards(jobs, sessionSet);
-    const keepCompletedInPlace = Boolean(studio && (studioModality === 'image' || studioModality === 'video'));
-    return jobs.filter(job => {
-      if (dismissedJobIds.has(job.id)) return false;
-      if (studioModality ? job.modality !== studioModality : (kind !== 'all' && job.modality !== kind)) return false;
-      if (hasSavedGeneration(job)) {
-        return keepCompletedInPlace && sessionSet.has(job.id) && job.libraryAssets.some(output => savedVersions.has(`${output.assetId}/${output.versionId}`));
-      }
-      if (browser.source === 'upload' || !matchesGenerationQuery(job, browser.query)) return false;
-      if (job.state === 'queued' || job.state === 'running') return true;
-      if (isExternalBalanceFailure(job)) return balanceCards.has(job.id);
-      if (job.savePending || resumableJob(job) || settledCloudAudio(job)) return true;
-      return sessionSet.has(job.id);
-    }).sort((a, b) => {
-      const aWorking = a.state === 'queued' || a.state === 'running';
-      const bWorking = b.state === 'queued' || b.state === 'running';
-      if (aWorking !== bWorking) return aWorking ? -1 : 1;
-      return b.createdAt - a.createdAt;
-    });
-  }, [jobs, studioModality, studio, kind, sessionJobIds, dismissedJobIds, savedVersions, browser.query, browser.source]);
+  const { placeholderJobs, activePlaceholderCount } = useGenerationPlaceholders(
+    jobs, studioModality, kind, sessionJobIds, dismissedJobIds, browser,
+  );
   // Cloud guests have no personal history to inspect, so both Image and Video studios default
   // to the guide across landing and sub-scenes; signed-in users with a confirmed empty history
   // also default to the guide. An explicit tab selection always wins.
@@ -713,7 +703,6 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       ? hostedGuest || Boolean(studio?.destination.landing) || (browser.data?.total === 0 && !placeholderJobs.length && !browser.query && !browser.stale && !browser.error)
       : studio?.destination.landing || Boolean(draft.guideExample) || browser.data?.total === 0;
   const guide = hasGuide && (studioTab ? studioTab === 'guide' : Boolean(defaultGuide));
-  const activePlaceholderCount = useMemo(() => placeholderJobs.filter(job => job.state === 'queued' || job.state === 'running').length, [placeholderJobs]);
   const hasActiveGenerationJob = useMemo(() => jobs.some(job => job.state === 'queued' || job.state === 'running' || Boolean(job.savePending)), [jobs]);
   const dismissJob = useCallback((jobId: string) => setDismissedJobIds(prev => new Set(prev).add(jobId)), []);
   const hasVisiblePendingJob = placeholderJobs.some(job => !hasSavedGeneration(job));
@@ -1246,6 +1235,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
   const selectStudioTab = (nextTab: StudioRouteTab, nextHub: MediaShowcaseHubId | null = nextTab === 'community' ? communityHub : null) => {
     const resolvedHub = nextTab === 'community' ? nextHub : null;
     pendingBannerHubRef.current = null;
+    dismissReturn();
     setStudioTab(nextTab);
     setMobileView('library');
     if (nextTab === 'community') {
@@ -1338,6 +1328,11 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     data-studio-tab={studio && (communityView ? 'community' : guide ? 'guide' : 'library')}
     data-create-video-layout={(studio && usesCreateVideoLayout(studio.destination)) || undefined}
     data-video-panels={videoPanels || undefined} data-video-studio={isVideoStudio ? 'true' : undefined} data-creating={creating} data-previewing={Boolean(selected)} data-mobile-view={mobileView}>
+    {targets(id => {
+      if (selected) closePreview();
+      selectStudioTab('library');
+      setMode('direct'); setTaskIds(current => ({ ...current, direct: id }));
+    })}
     {selected ? <AssetDetailWorkspace asset={selected} versionId={versionId} active={active} uploading={uploading} saving={updatingAssets.has(selected.id)} readOnly={workspaceReadOnly} editor={creating && !workspaceReadOnly ? composer : undefined} activity={!creating ? detailActivity : undefined} taskControls={soundWorkbench ? undefined : taskMenu}
       backLabel={soundWorkbench ? t('Audio') : backLabel}
       modelDisplayName={detailModelLabel}
@@ -1448,6 +1443,12 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
         <AssetsInviteBanner onInvite={openInviteTeammates} onDismiss={dismissInviteBanner} />
       )}
 
+      {returnedJob && !communityView && !guide && (
+        <div ref={returnedCard} tabIndex={-1} aria-current="true">
+          <AssetGenerationCard job={returnedJob} onCancel={cancelJob} onView={viewJob} onRetrySave={retrySave} onResume={resumeJob} />
+          <Button variant="ghost" onClick={dismissReturn}>{t('Close')}</Button>
+        </div>
+      )}
       {communityView && studio && (studio.destination.scene.modality === 'image' || studio.destination.scene.modality === 'video') ? (
         <Suspense fallback={<div className="om-studio-community-loading"><Skeleton className="om-featured-template-skeleton" /></div>}>
           <LazyStudioCommunityShowcase
@@ -1472,10 +1473,10 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       ) : guide ? studioGuide : studio && (studio.destination.scene.modality === 'image' || studio.destination.scene.modality === 'video') ? (
         <MediaGenerationHistory
           modality={studio.destination.scene.modality}
-          browser={browser}
-          active={active}
-          models={studio.catalog.catalog?.models}
-          placeholderJobs={placeholderJobs}
+          browser={generationBrowser(browser, returnedJob)}
+          active={active} models={studio.catalog.catalog?.models}
+          placeholderJobs={returnedJob ? placeholderJobs.filter(job => job.id !== returnedJob.id) : placeholderJobs}
+          hasReturnedJob={Boolean(returnedJob)}
           emptyContent={studioEmpty}
           blankCanvas={blankCanvas}
           alwaysShowHeader={isImageDockStudio}
