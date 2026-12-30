@@ -351,7 +351,7 @@ export async function renderCloudInstallGuide(options: {
     return `# Connect to OpenDesign Cloud MCP (Design, Game & Media)
 Configure a remote Streamable HTTP MCP server at ${origin}/mcp and authorize it in your browser.
 For Codex, run \`codex mcp add opendesign --url ${origin}/mcp\` followed by \`codex mcp login opendesign\`.
-For Claude Code, run \`claude mcp add --transport http opendesign ${origin}/mcp\`, then open \`/mcp\` to authenticate.
+For Claude Code, run \`claude mcp add --transport http opendesign ${origin}/mcp\`, then run \`claude\`, enter \`/mcp\`, and select \`opendesign\` to sign in.
 
 Project tools (\`opendesign_project_read\`, \`opendesign_project_write\`, \`opendesign_file_read\`, \`opendesign_file_write\`, \`opendesign_present\`) support both \`studio="design"\` (Design Studio HTML/CSS/JS/deck/poster/document projects) and \`studio="game"\` (Game Studio playable HTML5 games). Pass a stable \`requestId\` on creates/writes and \`expectedVersionId\` on file writes for optimistic concurrency.
 
