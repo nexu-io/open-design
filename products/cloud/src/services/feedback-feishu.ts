@@ -1,4 +1,4 @@
-import { format } from 'node:url';
+import { createFeishuClient } from './feishu-client.ts';
 import type { userFeedback } from '../db/schema/user-feedback.ts';
 import type { AppConfig } from '../infra/config.ts';
 
@@ -39,62 +39,18 @@ export type FeedbackDelivery =
   | { recordId: string }
   | { error: string; ambiguous: boolean };
 
-// Pin the public API host and transport independently of operator-supplied table IDs.
-const origin = format({ protocol: 'https:', hostname: 'open.feishu.cn', pathname: '/open-apis' });
-type Reply = {
-  code?: number;
-  tenant_access_token?: string;
-  expire?: number;
-  data?: { record?: { record_id?: string } };
-};
-
 export function createFeedbackSender(config: Config, fetchImpl: typeof fetch = fetch) {
   const { FEISHU_APP_ID: appId, FEISHU_APP_SECRET: secret,
     FEISHU_FEEDBACK_APP_TOKEN: base, FEISHU_FEEDBACK_TABLE_ID: table } = config;
   if (!appId || !secret || !base || !table) return undefined;
-  const records = `${origin}/bitable/v1/apps/${encodeURIComponent(base)}/tables/${encodeURIComponent(table)}/records`;
-  // One sequential sender per worker. Never persist bearer credentials with feedback.
-  let token = '';
-  let expiresAt = 0;
-
-  async function post(url: string, body: unknown, bearer?: string) {
-    const response = await fetchImpl(url, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8_000),
-      headers: { 'Content-Type': 'application/json; charset=utf-8', ...(bearer && { Authorization: `Bearer ${bearer}` }) },
-      body: JSON.stringify(body),
-    });
-    const reply = await response.json() as Reply;
-    const code = Number.isInteger(reply?.code) ? reply.code : undefined;
-    const error = response.ok && code === 0 ? undefined : `http_${response.status}_code_${code ?? 'invalid'}`;
-    return { reply, error, ambiguous: response.status >= 500 || code === undefined };
-  }
-
+  const records = `/bitable/v1/apps/${encodeURIComponent(base)}/tables/${encodeURIComponent(table)}/records`;
+  const send = createFeishuClient(appId, secret, fetchImpl);
   return async (row: FeedbackForSync): Promise<FeedbackDelivery> => {
-    let creating = false;
-    try {
-      if (!token || Date.now() >= expiresAt) {
-        const { reply, error } = await post(`${origin}/auth/v3/tenant_access_token/internal`, {
-          app_id: appId, app_secret: secret,
-        });
-        if (error || !reply.tenant_access_token) return { error: error ?? 'missing_token', ambiguous: false };
-        token = reply.tenant_access_token;
-        expiresAt = Date.now() + Math.max(0, Math.min(reply.expire ?? 0, 7200) - 120) * 1000;
-      }
-      // The database generates a v4 UUID. All attempts, including expired leases,
-      // use the same Bitable client_token so a lost response cannot trigger a fresh create.
-      creating = true;
-      const { reply, error, ambiguous } = await post(`${records}?client_token=${row.id}`, { fields: feedbackFields(row) }, token);
-      if (error) {
-        token = '';
-        return { error, ambiguous };
-      }
-      const recordId = reply.data?.record?.record_id;
-      return typeof recordId === 'string' && recordId
-        ? { recordId }
-        : { error: 'missing_record_id', ambiguous: true };
-    } catch {
-      // Both request URLs and response bodies can contain sensitive data.
-      return { error: creating ? 'create_unavailable' : 'auth_unavailable', ambiguous: creating };
-    }
+    const result = await send(`${records}?client_token=${row.id}`, { fields: feedbackFields(row) });
+    if (result.error) return { error: result.error, ambiguous: result.ambiguous };
+    const recordId = result.data?.record?.record_id;
+    return typeof recordId === 'string' && recordId
+      ? { recordId }
+      : { error: 'missing_record_id', ambiguous: true };
   };
 }

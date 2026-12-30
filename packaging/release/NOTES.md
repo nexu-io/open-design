@@ -1,8 +1,16 @@
-# OpenDesign 1.0.0-beta.6
+# OpenDesign 1.0.0-beta.7
 
 ## What’s new
 
-**Crash and stability reports are optional and off by default.** To share reports, open the following menu and choose **Allow** in the **Share stability reports?** dialog.
+- **Pick up where you left off.** **File → Continue Last Project** now reopens your latest chat, Design project or TV project, including after you restart OpenDesign.
+- **Windows** — After you sign in through your browser, OpenDesign comes back to the front. If Windows blocks that, its taskbar button flashes until you switch to it.
+- **Windows** — New windows open slightly offset, so they no longer cover the window you opened them from.
+- **Windows and Mac** — If your work changes while OpenDesign is asking you to confirm sign-in, it now tells you that sign-in was interrupted so you can review your work and try again.
+- **Save As** dialogs show a clear title in your language instead of a web address.
+
+## Crash and stability reports
+
+**Reports are optional and off by default.** To share reports, open the following menu and choose **Allow** in the **Share stability reports?** dialog.
 
 - **Mac** — OpenDesign → Desktop Options → Share crash and stability reports
 - **Windows** — File → Desktop Options → Share crash and stability reports
@@ -21,7 +29,7 @@ Desktop reports exclude text you type, file contents, local file paths and accou
 
 ## Install or update
 
-**If you’re using beta.5 or earlier, quit OpenDesign and install beta.6 manually from this release page.** **Help → Check for updates…** may say that the update manifest or package is missing from the server. You can close the message and keep using the app.
+**If you’re using beta.6 or earlier, quit OpenDesign and install beta.7 manually from this release page.** **Help → Check for updates…** may say that the update manifest or package is missing from the server. You can close the message and keep using the app.
 
 Download the installer for your computer and `SHA256SUMS` from this release. Replace `FILE` with the installer’s filename. Run `shasum -a 256 FILE` on Mac or `Get-FileHash -Algorithm SHA256 FILE` in Windows PowerShell. Compare the result with the line for your file in `SHA256SUMS`.
 
@@ -37,8 +45,8 @@ If the checksum differs or GitHub can’t verify the file, stop before installin
 
 On macOS 13 or later, check **About This Mac** to choose your download.
 
-- Apple silicon — `OpenDesign-1.0.0-beta.6-darwin-arm64.dmg`
-- Intel — `OpenDesign-1.0.0-beta.6-darwin-x64.dmg`
+- Apple silicon — `OpenDesign-1.0.0-beta.7-darwin-arm64.dmg`
+- Intel — `OpenDesign-1.0.0-beta.7-darwin-x64.dmg`
 
 Drag OpenDesign to Applications, eject the disk image and open the installed app. If you’re unsure which copy is already there, use a separate folder inside Applications.
 
@@ -46,9 +54,9 @@ If you’re upgrading, replace only your existing beta copy.
 
 ### Windows 11 x64
 
-Download `OpenDesign-1.0.0-beta.6-win32-x64.exe`.
+Download `OpenDesign-1.0.0-beta.7-win32-x64.exe`.
 
-- SmartScreen may block the first run. Choose **More info → Run anyway** only after checking the file’s properties for both a valid digital signature and an exact match with the publisher named in the **windowsPublisher** field of the [signing record](https://github.com/nexu-io/open-design/blob/desktop-next-v1.0.0-beta.6/packaging/rehearsal/public.json).
+- SmartScreen may block the first run. Choose **More info → Run anyway** only after checking the file’s properties for both a valid digital signature and an exact match with the publisher named in the **windowsPublisher** field of the [signing record](https://github.com/nexu-io/open-design/blob/desktop-next-v1.0.0-beta.7/packaging/rehearsal/public.json).
 - If the signature is missing or invalid, the signer differs, or **Run anyway** is unavailable, stop and contact support. Keep system protections enabled.
 - Setup installs **OpenDesign** for the current user only. If the name is taken in Start or on the desktop, both shortcuts use **OpenDesign (Desktop)**, possibly with a number.
 - To update, quit OpenDesign and run the newer installer. Setup won’t reinstall the same version or downgrade.
@@ -57,7 +65,7 @@ Download `OpenDesign-1.0.0-beta.6-win32-x64.exe`.
 
 ## Test coverage
 
-The following haven’t been tested in beta.6.
+The following hadn’t been tested in the signed beta.7 installers when these notes were written.
 
 - Signing in, switching accounts, and creating, editing and exporting your work.
 - Updating from within the app, including staged rollout and withdrawal. On Windows, restarting to install an update hasn’t been verified end to end.

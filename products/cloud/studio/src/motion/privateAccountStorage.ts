@@ -1,5 +1,6 @@
 import { STUDIO_LOGOUT_REVISION } from '../../../shared/draft-carry';
 import { ACCOUNT_SCOPE_STORAGE_KEY, IMPORTED_PRODUCTS_MARKER_PREFIX } from '../../../shared/studio-products';
+import { clearTvDrafts } from '../../../shared/tv-draft-storage';
 
 // LocalStorage entries that contain account-owned task, project or workspace
 // identifiers outside the private SWR namespace. Keep device-wide preferences
@@ -38,7 +39,7 @@ const PRIVATE_KEYS = new Set([
 ]);
 
 /** Shared storage is purged only by the tab establishing the account boundary. */
-export function clearPrivateAccountStorage(storage: Storage, leavingAccount: boolean): void {
+export function clearPrivateAccountStorage(storage: Storage, leavingAccount: boolean, leavingUser = leavingAccount): void {
   const keysToRemove: string[] = [];
   for (let i = 0; i < storage.length; i++) {
     const key = storage.key(i);
@@ -51,6 +52,10 @@ export function clearPrivateAccountStorage(storage: Storage, leavingAccount: boo
     }
   }
   for (const key of keysToRemove) storage.removeItem(key);
+  if (!leavingAccount) return;
+  // Film & Drama keeps text per account and workspace. Another workspace, or signing in again after the
+  // session expired, still needs it. Only a sign-out or a different user ends it.
+  if (leavingUser) clearTvDrafts(storage);
   // A returning tab may have missed the entire sign-out and sign-in sequence.
-  if (leavingAccount) storage.setItem(STUDIO_LOGOUT_REVISION, crypto.randomUUID());
+  storage.setItem(STUDIO_LOGOUT_REVISION, crypto.randomUUID());
 }

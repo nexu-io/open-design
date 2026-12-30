@@ -1,5 +1,5 @@
 import { isIP } from 'node:net';
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { hasIsolatedStudioContentOrigins, isProductionCloudConfig, type AppConfig } from '../infra/config.ts';
@@ -222,18 +222,14 @@ export function createEmbeddedAuthRoutes(options: {
     if (safe.retryAfterSeconds) c.header('Retry-After', String(safe.retryAfterSeconds));
     return c.json({ code: safe.code, retryAfterSeconds: safe.retryAfterSeconds }, safe.status);
   });
-  const getIp = (headers: Headers) => {
-    const ip = resolveTrustedClientIp(headers, { trustProxyHops: config.TRUST_PROXY_HOPS, fallback: '' });
+  const admit = async (c: Context<AuthEnv>): Promise<string> => {
+    const ip = resolveTrustedClientIp(c, config.TRUST_PROXY_HOPS, '');
     if (!isIP(ip)) throw unavailable();
-    return ip;
-  };
-  const admit = async (headers: Headers): Promise<string> => {
-    const ip = getIp(headers);
     if (!await limiter.allow('embedded-auth', ip, { perKeyLimit: 20, globalLimit: 550 })) throw new EmbeddedAuthError('RATE_LIMITED', 429, 60);
     return ip;
   };
   app.post('/begin', async (c) => {
-    const remoteIp = await admit(c.req.raw.headers);
+    const remoteIp = await admit(c);
     const cookies = parseCookies(c.req.header('cookie'));
     await revokeEmbeddedAttempt(cache, cookies);
     await options.cancelSilent(cookies);
@@ -294,7 +290,7 @@ export function createEmbeddedAuthRoutes(options: {
     const hash = sha256Hex(binding);
     if (await isRevoked(hash) || !c.req.header('x-embedded-attempt') ||
         await cache.get(ownershipKey(hash)) !== c.req.header('x-embedded-attempt')) throw expired();
-    const remoteIp = await admit(c.req.raw.headers);
+    const remoteIp = await admit(c);
     // Atomically consume the state while an action is outstanding. A parallel request cannot
     // replay a completion; cancellation uses a separate durable marker rather than rewriting it.
     const serialized = await cache.getdel(cacheKey(hash));

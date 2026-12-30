@@ -578,6 +578,7 @@ export function runMediaGenerationPreflight(input: {
   readonly resolvedRefs: readonly { role?: string; assetId?: string; modality?: string; sizeBytes?: number }[];
   readonly requireSignupGrant?: boolean;
   readonly signupGrantModelIds?: readonly string[];
+  readonly sdkMode?: 'quote' | 'submit';
   readonly signup?: { rule: SignupGrantModel; consoleUrl: string };
   readonly tracking?: PreflightTrackingContext;
 }): Record<string, unknown> {
@@ -633,7 +634,24 @@ export function runMediaGenerationPreflight(input: {
     }
     validateReferenceSizesWithGuidance({ resolvedRefs });
     // Resolve pixel aliases before checking grant tiers, but prefer grant defaults over catalog defaults.
-    let parameters = normalizeImagePixelSize(modelForValidation, input.parameters, hasInputRefs);
+    let parameters = normalizeImagePixelSize(
+      modelForValidation, input.parameters, hasInputRefs, !input.sdkMode,
+    );
+    let explicitParameters = input.parameters;
+    const nativeParameters = matchedCatalogModel?.nativeOptions?.parameters;
+    if (modelForValidation.modality === 'image' && parameters.n !== undefined
+      && isRecord(nativeParameters) && !Object.hasOwn(nativeParameters, 'n')) {
+      if (parameters.n !== 1) {
+        throw new CloudError('INVALID_ARGUMENT',
+          'This model supports one image per request. Omit parameters.n and request a new quote.', {
+            status: 400, applied: false, retryable: false, details: { invalidField: 'n' },
+          });
+      }
+      parameters = { ...parameters };
+      delete parameters.n;
+      explicitParameters = { ...input.parameters };
+      delete explicitParameters.n;
+    }
     function applyGrantLimits(candidate: Record<string, unknown>): Record<string, unknown> {
       if (!input.signup) return candidate;
       const { rule, consoleUrl } = input.signup;
@@ -650,6 +668,8 @@ export function runMediaGenerationPreflight(input: {
       });
     }
     parameters = applyGrantLimits(parameters);
+    // Pricing needs the validated profile. Only SDK submission defers defaults to the SDK.
+    const preserveExplicit = input.sdkMode === 'submit' && !input.signup;
     const isProfileDependentUnmatchedImage =
       modelForValidation.modality === 'image'
       && !matchedCatalogModel
@@ -659,7 +679,7 @@ export function runMediaGenerationPreflight(input: {
       && !/^(?:gpt-image-2\.6-|seedream-5\.(?:0(?:-(?:flash|pro))?|5)$)/.test(modelForValidation.modelId);
     if (isProfileDependentUnmatchedImage) {
       assertOpenDesignMediaRequestParameters(modelForValidation, parameters, prompt);
-      return parameters;
+      return preserveExplicit ? explicitParameters : parameters;
     }
     const normalizedParameters = completeImageOutputProfile(modelForValidation, parameters, hasInputRefs);
     validateImageProfileWithGuidance({
@@ -674,7 +694,7 @@ export function runMediaGenerationPreflight(input: {
     applyGrantLimits(resolvedParams);
     validateGenerationOptions(modelForValidation, resolvedParams, hasInputRefs);
     assertOpenDesignMediaRequestParameters(modelForValidation, resolvedParams, prompt);
-    return normalizedParameters;
+    return preserveExplicit ? explicitParameters : normalizedParameters;
   } catch (error) {
     emitPreflightFailure(tracking, error);
     if (isCloudError(error)) throw error;

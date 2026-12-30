@@ -34,7 +34,8 @@ export type CatalogKind =
   | 'design_systems'
   | GameAssetCatalogKind
   | 'workflows'
-  | 'community';
+  | 'community'
+  | 'html_community';
 
 export interface StudioScenarioSpec {
   readonly id: string;

@@ -4,9 +4,54 @@ import {
   extractPilotMediaGenerationEvents,
   recordPilotMediaJobModels,
 } from '../../gateway/cloud/pilot/media-tracking.ts';
+import { classifyPilotMediaFailure } from '../../gateway/cloud/pilot/media-tracking-errors.ts';
 import type { CloudBridgeGenerationFinishedEvent } from '../../shared/cloud-tracking-bridge.ts';
 import { createCloudTracking } from '../../src/cloud-tracking.ts';
 import { validateV2Event } from '../../tracking/v2/contract.ts';
+
+test('Pilot and worker attribute explicit media concurrency quotas to the user and preserve supplier 429s', async () => {
+  const { classifyMediaGenerationFailure } = await import('../../src/workers/media-generate-failure.ts');
+  for (const [code, category] of [
+    ['media_concurrency_limit_exceeded', 'user'],
+    ['video_concurrency_limit_exceeded', 'user'],
+    ['image_concurrency_limit_exceeded', 'user'],
+    ['audio_concurrency_limit_exceeded', 'user'],
+    ['model_concurrency_limit_exceeded', 'user'],
+    ['provider_concurrency_exceeded', 'upstream'],
+    ['provider_concurrency_limit_exceeded', 'upstream'],
+  ] as const) {
+    const [event] = extractPilotMediaGenerationEvents({
+      chatId: 'chat-quota',
+      callId: `call-${code}`,
+      tool: 'opendesign_capability_run',
+      args: { requestId: `req-${code}`, capabilityId: 'text-to-image', model: 'opendesign:seedream-5.0' },
+      output: { ok: false, httpStatus: 429, code: 'rate_limited', upstreamCode: code },
+      ok: false,
+      durationMs: 20,
+      boundProjects: [],
+      activeArtifacts: [],
+    });
+    assert.equal(event?.failureStage, 'upstream', code);
+    assert.equal(event.failureCode, 'rate_limited', code);
+    assert.equal(event.failureCategory, category, code);
+    assert.equal(event.upstreamErrorCode, code);
+    assert.deepEqual(classifyMediaGenerationFailure('rate_limited', 'generating', false, { upstreamCode: code }), {
+      failureStage: 'upstream', failureCode: 'rate_limited', failureCategory: category,
+    }, code);
+  }
+  assert.equal(classifyPilotMediaFailure(null, '[media_error:audio_concurrency_limit_exceeded] HTTP 429').failureCategory, 'user');
+  assert.equal(classifyPilotMediaFailure({ error: { code: 'MEDIA_CONCURRENCY_LIMIT_EXCEEDED', status: 429 } }, '').failureCategory, 'user');
+  assert.equal(classifyPilotMediaFailure({ httpStatus: 429 }, '').failureCategory, 'upstream');
+});
+
+test('Pilot preserves the quota attribution when the TV bridge wraps a model limit', async () => {
+  const { mapInternalTvError } = await import('../../src/mcp/pilot-tv-kernel.ts');
+  const quota = mapInternalTvError(400, { error: 'model_concurrency_limit_exceeded' });
+  assert.equal(quota.code, 'RATE_LIMITED');
+  assert.deepEqual(classifyPilotMediaFailure({ code: quota.code, details: quota.details }, ''), {
+    outcome: 'failure', failureStage: 'upstream', failureCode: 'rate_limited', failureCategory: 'user',
+  });
+});
 
 test('Pilot conversation outputs do not inherit an earlier game card', () => {
   const [event] = extractPilotMediaGenerationEvents({
@@ -1649,29 +1694,90 @@ test('Pilot media_target_unverified mount-verification errors classify as infra 
   assert.equal(saveStage.failureCode, 'storage_failed');
   assert.equal(saveStage.failureCategory, 'infra');
   assert.equal(saveStage.upstreamErrorCode, undefined);
+});
 
-  const [libraryQuota] = extractPilotMediaGenerationEvents({
+test('Pilot attributes library limits before generic save and storage failures', () => {
+  const expected = { outcome: 'failure', failureStage: 'save', failureCode: 'entitlement_required', failureCategory: 'user' };
+  assert.deepEqual(classifyPilotMediaFailure({ errorCode: 'library_storage_limit' }, ''), expected);
+  assert.deepEqual(classifyPilotMediaFailure({ code: 'media_save_failed', error: { code: 'Library_Storage_Limit' } }, ''), expected);
+  assert.deepEqual(classifyPilotMediaFailure({ stage: 'validation' }, 'LIBRARY_STORAGE_LIMIT: full'), {
+    ...expected, failureStage: 'validation',
+  });
+
+  const events = extractPilotMediaGenerationEvents({
     chatId: 'chat-library-quota-1',
     callId: 'call-library-quota-1',
     tool: 'opendesign_job_read',
     output: {
-      jobs: [{
-        id: 'job-library-quota',
+      jobs: ['LIBRARY_QUOTA_EXCEEDED', 'LIBRARY_STORAGE_LIMIT'].map((errorCode) => ({
+        id: 'job-' + errorCode,
         modality: 'video',
         state: 'failed',
         stage: 'save',
-        errorCode: 'LIBRARY_QUOTA_EXCEEDED',
+        errorCode,
         error: 'Generation library quota is full',
-      }],
+      })),
     },
     ok: true,
     durationMs: 90,
     boundProjects: [],
     activeArtifacts: [],
   });
-  assert.ok(libraryQuota);
-  assert.equal(libraryQuota.outcome, 'failure');
-  assert.equal(libraryQuota.failureStage, 'save');
-  assert.equal(libraryQuota.failureCode, 'entitlement_required');
-  assert.equal(libraryQuota.failureCategory, 'user');
+  assert.equal(events.length, 2);
+  for (const { outcome, failureStage, failureCode, failureCategory } of events) {
+    assert.deepEqual({ outcome, failureStage, failureCode, failureCategory }, expected);
+  }
+});
+
+test('Pilot preserves explicit submission codes across JSON, HTTP bodies and tool wrappers', async () => {
+  const { classifyMediaGenerationFailure } = await import('../../src/workers/media-generate-failure.ts');
+  const eventFor = (output: unknown) => extractPilotMediaGenerationEvents({
+    chatId: 'chat-submit', callId: 'call-submit', tool: 'opendesign_capability_run',
+    args: { requestId: 'req-submit', capabilityId: 'text-to-video', model: 'opendesign:happywan-lite' },
+    output, ok: false, durationMs: 20, boundProjects: [], activeArtifacts: [],
+  })[0]!;
+  for (const [code, status, category] of [
+    ['request_state_unknown', 409, 'infra'],
+    ['server_busy', 503, 'upstream'],
+  ] as const) {
+    const body = { error: { code, message: 'Submission failed' } };
+    for (const output of [
+      JSON.stringify(body),
+      { httpStatus: status, error: code },
+      { code: 'internal_error', status, body },
+      { code: 'capability_run_failed', status, body: JSON.stringify(body) },
+      { job: { id: 'job-1', state: 'failed', modality: 'video', errorCode: 'unknown_error', ...body } },
+      { code: 'service_unavailable', details: { legacyCode: code.toUpperCase() } },
+      `[media_error:provider_error] HTTP ${status}: ${JSON.stringify(body)}`,
+      `[media_error:${code}] Submission failed`,
+      `[media_error:unknown_error] HTTP ${status} [code=${code.toUpperCase()}]`,
+    ]) {
+      const event = eventFor(output);
+      assert.equal(event?.caller, 'own_agent', JSON.stringify(output));
+      assert.equal(event.failureCode, code, JSON.stringify(output));
+      assert.equal(event.failureCategory, category);
+      assert.equal(event.failureStage, 'upstream');
+      assert.equal(event.upstreamErrorCode, code);
+    }
+    assert.deepEqual(classifyMediaGenerationFailure('internal_error', 'generating', false, { upstreamCode: code }), {
+      failureStage: 'upstream', failureCode: code, failureCategory: category,
+    });
+    assert.equal(eventFor({ message: `not_${code}` }).upstreamErrorCode, `not_${code}`);
+    const uncoded = eventFor({ httpStatus: status });
+    assert.equal(uncoded.upstreamErrorCode, `http_${status}`);
+    assert.notEqual(uncoded.failureCode, code);
+  }
+  for (const output of [
+    { code: 'insufficient_balance', message: 'Previous failure: server_busy' },
+    '[media_error:insufficient_balance] Previous failure: server_busy',
+    'insufficient_balance: Previous failure: request_state_unknown',
+    '[code=insufficient_balance] Previous failure: server_busy',
+  ]) {
+    const balance = eventFor(output);
+    assert.equal(balance.failureCode, 'insufficient_balance', JSON.stringify(output));
+    assert.equal(balance.failureCategory, 'user');
+    assert.equal(balance.upstreamErrorCode, 'insufficient_balance');
+  }
+  assert.equal(eventFor({ code: 'UPSTREAM_REQUEST_STATE_UNKNOWN' }).upstreamErrorCode, 'request_state_unknown');
+  assert.equal(eventFor({ code: 'cancelled', error: 'server_busy' }).outcome, 'cancelled');
 });

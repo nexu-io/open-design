@@ -1,3 +1,4 @@
+import { validateInput } from '../../shared/phase1-tools.ts';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Hono } from 'hono';
@@ -1341,4 +1342,76 @@ describe('Pilot turn tokens on cloud /mcp (OPEND-6188)', () => {
     assert.equal(turnAuth.appUserId, 'app-1');
     assert.equal(turnAuth.externalWorkspaceId, 'amr-ws-1');
   });
+});
+
+for (const action of ['publish', 'deploy', 'submit', 'withdraw']) {
+  it(`requires Studio approval for HTML ${action} before service writes`, async () => {
+    let writes = 0;
+    const write = async () => { writes++; return {}; };
+    const htmlCommunity = {
+      uploadAndDeploy: write, createSubmission: write, withdrawSubmission: write,
+    } as unknown as import('../../src/services/html-community/service.ts').HtmlCommunityService;
+    const { app, token } = setup({ htmlCommunity });
+    const { result } = await callTool(app, token, 'opendesign_publish', {
+      target: ['publish', 'deploy'].includes(action) ? 'cloud_web' : 'html_community',
+      action, params: { targetKind: 'html', submissionId: 'example' },
+    }, null);
+    assert.equal(writes, 0);
+    assert.equal(result.structuredContent.error?.status, 403);
+    assert.equal(result.structuredContent.error?.code, 'CLOUD_PUBLISH_REQUIRES_STUDIO_APPROVAL');
+  });
+}
+
+it('advertises and dispatches Explore catalog and account reads without a mounted project', async () => {
+  const calls: string[] = [];
+  const htmlCommunity = {
+    async getFeed() { calls.push('search'); return { items: [] }; },
+    async getItem() { calls.push('get'); return { item: { id: 'example' } }; },
+    async getProfile() { calls.push('list'); return { publications: [] }; },
+  } as unknown as import('../../src/services/html-community/service.ts').HtmlCommunityService;
+  const { app, token } = setup({ htmlCommunity });
+  const discovery = await rpc(app, { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }, { Authorization: `Bearer ${token}` });
+  const { result: { tools } } = await discovery.json() as { result: { tools: ReturnType<typeof pilotTurnTools> } };
+  const reads = [
+    ['opendesign_catalog', { kind: 'html_community', action: 'search', query: 'orbit' }],
+    ['opendesign_catalog', { kind: 'html_community', action: 'get', id: 'example' }],
+    ['opendesign_publish', { target: 'html_community', action: 'list' }],
+    ['opendesign_publish', { target: 'html_community', action: 'status' }],
+  ] as const;
+  const results = [];
+  for (const [name, args] of reads) {
+    const { result } = await callTool(app, token, name, args, null);
+    results.push(result.structuredContent.error?.code ?? 'ok');
+  }
+  assert.deepEqual(results, ['ok', 'ok', 'ok', 'ok']);
+  assert.deepEqual(calls, ['search', 'get', 'list', 'list']);
+  for (const [name, args] of reads) {
+    validateInput(tools.find(tool => tool.name === name)!.inputSchema, args);
+  }
+  const publish = tools.find(tool => tool.name === 'opendesign_publish')!;
+  assert.throws(() => validateInput(publish.inputSchema, { target: 'local_market', action: 'publish' }));
+});
+
+it('keeps the standard Pilot catalog and publication schema when community is disabled', async () => {
+  const { app, token } = setup({ htmlCommunityEnabled: false });
+  const response = await rpc(app, { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }, { Authorization: `Bearer ${token}` });
+  const { result: { tools } } = await response.json() as { result: { tools: ReturnType<typeof pilotTurnTools> } };
+  const catalog = tools.find(tool => tool.name === 'opendesign_catalog')!;
+  const publish = tools.find(tool => tool.name === 'opendesign_publish')!;
+  assert.doesNotMatch(JSON.stringify([catalog, publish]), /html_community|Explore HTML/);
+  assert.throws(() => validateInput(catalog.inputSchema, { kind: 'html_community', action: 'list' }));
+  assert.throws(() => validateInput(publish.inputSchema, { target: 'html_community', action: 'list' }));
+  validateInput(publish.inputSchema, { target: 'cloud_web', action: 'status', studio: 'game', projectId: GAME_ID });
+});
+
+it('uses the same account plan for Pilot discovery and publication reads', async () => {
+  const plans: string[] = [];
+  const htmlCommunity = {
+    async getFeed(viewer: { plan: string }) { plans.push(viewer.plan); return { items: [] }; },
+    async getProfile(viewer: { plan: string }) { plans.push(viewer.plan); return { publications: [] }; },
+  } as unknown as import('../../src/services/html-community/service.ts').HtmlCommunityService;
+  const { app, token } = setup({ htmlCommunity, billingPlan: 'plus' });
+  await callTool(app, token, 'opendesign_catalog', { kind: 'html_community', action: 'list' }, null);
+  await callTool(app, token, 'opendesign_publish', { target: 'html_community', action: 'list' }, null);
+  assert.deepEqual(plans, ['plus', 'plus']);
 });

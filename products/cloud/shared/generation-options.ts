@@ -1,6 +1,6 @@
 import type { Model, Modality } from './gateway.ts';
 import { isSfxModel, isSpeechModel } from './audio-kind.ts';
-import { isGatewayProvider } from './provider-registry.ts';
+import { isGatewayProvider } from './builtin-providers.ts';
 import {
   AMR_VERIFIED_SPEECH_VOICES,
   FLARE_TOOL_QUALITIES,
@@ -242,7 +242,7 @@ function parseProfileEnvelope(raw: unknown): PublishedImageProfiles | undefined 
   return { profiles, ...(def ? { default: def } : {}), ...(legacyAliases ? { legacyAliases } : {}) };
 }
 
-function exactOperationImageProfiles(model: Model, isEdit = false): PublishedImageProfiles | undefined {
+export function exactOperationImageProfiles(model: Model, isEdit = false): PublishedImageProfiles | undefined {
   if (!isOpenDesignMedia(model) || model.modality !== 'image' || !isRecord(model.nativeOptions?.profiles)) return undefined;
   const profiles = model.nativeOptions.profiles;
   return isEdit ? parseProfileEnvelope(profiles.edits) : parseProfileEnvelope(profiles.generations);

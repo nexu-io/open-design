@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import { warmModule } from '../utils/chunkLoadRecovery';
+import { onStudioDraftsRetired } from './studioDraftSession';
 
 export const SUPER_AGENT_HANDOFF_EVENT = 'motion:super-agent-handoff';
 
@@ -91,6 +92,8 @@ export function consumeSuperAgentHandoffEntry(): PendingSuperAgentHandoffEntry |
   if (next) notifySnapshotListeners();
   return next;
 }
+
+onStudioDraftsRetired(consumeSuperAgentHandoffEntry);
 
 export function consumeSuperAgentHandoff(): SuperAgentHandoffPayload | null {
   return consumeSuperAgentHandoffEntry()?.payload ?? null;

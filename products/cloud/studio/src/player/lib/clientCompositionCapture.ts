@@ -1,3 +1,4 @@
+import { desktopJobsBridge, subscribeDesktopReady } from "../../utils/desktopJobs";
 import { usePlayerStore } from "../store/playerStore";
 import {
   clearRemoteCompositionFilmstripStateForTest,
@@ -161,6 +162,7 @@ export function setClientCompositionCaptureCapabilityForTest(enabled: boolean | 
 }
 
 export function canCaptureCompositionInBrowser(): boolean {
+  if (desktopJobsBridge() && !isolatedPreviewOrigin()) return false;
   if (testCapabilityOverride !== null) return testCapabilityOverride;
   if (typeof window === "undefined" || typeof document === "undefined") return false;
   if (typeof HTMLCanvasElement === "undefined" || typeof requestAnimationFrame !== "function") return false;
@@ -172,16 +174,7 @@ export function canCaptureCompositionInBrowser(): boolean {
 /** Reset in-memory capture caches, revisions, and iframe pool between unit tests. */
 export function clearClientCompositionCaptureCacheForTest(): void {
   cancelIdleTeardown();
-  for (const slot of captureIframePool) {
-    slot.loaded = null;
-    try {
-      slot.iframe.src = "about:blank";
-      slot.iframe.remove();
-    } catch {
-      // ignore teardown errors
-    }
-  }
-  captureIframePool.length = 0;
+  discardCaptureFrames();
   activeCaptureCount = 0;
   activeEditRefreshCount = 0;
   activeDocKeys.clear();
@@ -326,22 +319,24 @@ function cancelIdleTeardown(): void {
   }
 }
 
+function discardCaptureFrames() {
+  unsubscribeDesktop?.(); unsubscribeDesktop = undefined;
+  for (const slot of captureIframePool.splice(0)) {
+    slot.loaded = null;
+    resetCaptureIframe(slot.iframe);
+    slot.iframe.remove();
+  }
+}
+
+let unsubscribeDesktop: (() => void) | undefined;
+
 function scheduleIdleTeardown(): void {
   cancelIdleTeardown();
   if (activeCaptureCount > 0 || pendingCaptureJobs.length > 0) return;
   teardownTimer = setTimeout(() => {
     teardownTimer = null;
     if (activeCaptureCount > 0 || pendingCaptureJobs.length > 0 || captureIframePool.length === 0) return;
-    for (const slot of captureIframePool) {
-      slot.loaded = null;
-      try {
-        slot.iframe.src = "about:blank";
-        slot.iframe.remove();
-      } catch {
-        // ignore teardown errors
-      }
-    }
-    captureIframePool.length = 0;
+    discardCaptureFrames();
   }, CAPTURE_IDLE_TEARDOWN_MS);
 }
 
@@ -367,6 +362,9 @@ function createCaptureIframe(width: number, height: number): HTMLIFrameElement {
     border: "0",
     pointerEvents: "none",
     zIndex: "-1",
+  });
+  if (!isolatedPreviewOrigin()) unsubscribeDesktop ??= subscribeDesktopReady(() => {
+    if (desktopJobsBridge()) discardCaptureFrames();
   });
   document.body.appendChild(iframe);
   return iframe;
@@ -828,7 +826,7 @@ async function captureSameOrigin(
 ): Promise<{ blobs: Blob[]; aspect: number; width: number; height: number }> {
   const snapdom = await loadLocalSnapdom();
   if (!snapdom) throw new Error("SnapDOM unavailable");
-  if (signal.aborted) throw abortError();
+  if (desktopJobsBridge() || signal.aborted) throw abortError();
 
   const compPath = normalizeCompositionPathForGate(input.previewUrl);
   const { rev: compRev } = resolveCompositionRevision(input.projectId, input.previewUrl);
@@ -1449,6 +1447,7 @@ const unbindOpeningGateHold = usePlayerStore.subscribe((state) => {
 });
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
+    unsubscribeDesktop?.();
     unbindOpeningGateHold();
     thumbnailScheduler.setOpeningGateActive(false);
   });

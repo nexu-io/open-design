@@ -1,0 +1,82 @@
+.om-html-holo-stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  perspective: 1100px;
+}
+
+.om-html-holo-card {
+  --holo-rose: color-mix(in srgb, var(--motion-danger) 60%, var(--motion-neutral-n0));
+  --holo-amber: color-mix(in srgb, var(--motion-creative-audio) 60%, var(--motion-neutral-n0));
+  --holo-mint: color-mix(in srgb, var(--motion-creative-image) 60%, var(--motion-neutral-n0));
+  --holo-sky: color-mix(in srgb, var(--motion-creative-agent) 60%, var(--motion-neutral-n0));
+  --holo-violet: color-mix(in srgb, var(--motion-creative-video) 60%, var(--motion-neutral-n0));
+  --holo-strength: calc(0.22 + var(--holo-hover, 0) * 0.3);
+
+  position: relative;
+  align-content: space-between;
+  isolation: isolate;
+}
+
+.om-html-holo-foil {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.om-html-holo-foil > span {
+  position: absolute;
+  inset: 0;
+}
+
+.om-html-holo-foil > .om-html-holo-film {
+  opacity: var(--holo-strength);
+  background: linear-gradient(
+    115deg,
+    var(--holo-rose),
+    var(--holo-amber) 18%,
+    var(--holo-mint) 36%,
+    var(--holo-sky) 54%,
+    var(--holo-violet) 72%,
+    var(--holo-rose) 90%
+  );
+  background-position: var(--holo-x, 50%) var(--holo-y, 35%);
+  background-size: 300% 300%;
+  mask-image: radial-gradient(85% 110% at var(--holo-x, 50%) var(--holo-y, 35%), black, color-mix(in srgb, black 55%, transparent) 50%, color-mix(in srgb, black 15%, transparent) 85%);
+}
+
+.om-html-holo-foil > .om-html-holo-iris {
+  opacity: calc(var(--holo-hover, 0) * 0.35);
+  background: conic-gradient(
+    from var(--holo-angle, 0deg) at var(--holo-x, 50%) var(--holo-y, 35%),
+    var(--holo-rose),
+    var(--holo-amber),
+    var(--holo-mint),
+    var(--holo-sky),
+    var(--holo-violet),
+    var(--holo-rose)
+  );
+  mask-image: radial-gradient(60% 80% at var(--holo-x, 50%) var(--holo-y, 35%), black, transparent 75%);
+}
+
+.om-html-holo-foil > .om-html-holo-lines {
+  mix-blend-mode: soft-light;
+  opacity: calc(var(--holo-strength) * 0.3);
+  background: repeating-linear-gradient(115deg, var(--motion-neutral-n0) 0 1px, transparent 1px 3px);
+}
+
+.om-html-holo-foil > .om-html-holo-streak {
+  inset: -40%;
+  mix-blend-mode: soft-light;
+  opacity: var(--holo-hover, 0);
+  background: linear-gradient(115deg, transparent 42%, var(--motion-neutral-n0) 49% 51%, transparent 58%);
+  transform: translateX(var(--holo-streak, 0%));
+}
+
+.om-html-holo-foil > .om-html-holo-glare {
+  opacity: calc(var(--holo-hover, 0) * 0.28);
+  background: radial-gradient(45% 65% at var(--holo-x, 50%) var(--holo-y, 35%), var(--motion-neutral-n0), transparent 65%);
+}

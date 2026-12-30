@@ -66,9 +66,9 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
     document.body.appendChild(container);
     root = createRoot(container);
     originalFetch = globalThis.fetch;
-    globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ runs: [], nextOffset: null }), { status: 200 }),
-    );
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => String(input).includes('/settings/account')
+      ? Response.json({ state: 'signed-in', plan: 'free' })
+      : Response.json({ runs: [], nextOffset: null }));
   });
 
   afterEach(async () => {
@@ -543,6 +543,7 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
       let chatCreateCalls = 0;
       globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input);
+        if (url.includes('/settings/account')) return Response.json({ state: 'signed-in', plan: 'free' });
         if (url.includes('/integration')) {
           return Response.json({
             name: 'OpenDesign',

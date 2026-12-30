@@ -1,6 +1,7 @@
 import { findTechniqueStudio } from './studio-catalog.ts';
 import type { CapabilityDefinition } from './capability-registry.ts';
 import { MODEL_HUB_LOCALES, legacyLocalizedModelHubSlug, parseLocalizedModelHubPath } from './localized-model-hub.ts';
+import { parseLocalizedHtmlCommunityPath } from './localized-html-community.ts';
 import { copyPresentationParams, isWorkspaceSettingsPage } from './workspace-url.ts';
 
 /**
@@ -22,6 +23,7 @@ export const RESERVED_BACKEND_PREFIXES = [
   '/design-system',
   '/web',
   '/opentv-app',
+  '/workflow-apps-ui',
   '/.well-known',
   '/__hyperframes_config',
 ] as const;
@@ -36,6 +38,9 @@ export const MOTION_RUNTIME_CONFIG_ROUTE = '/api/motion/runtime-config';
 export const SPA_ROUTE_PREFIXES = [
   '/',
   '/explore',
+  '/html-explore',
+  '/html',
+  '/profile',
   '/create',
   '/motion',
   '/short-drama',
@@ -241,7 +246,14 @@ export function isReservedBackendPath(pathname: string): boolean {
   return RESERVED_BACKEND_PREFIXES.some(prefix => matchesPrefix(normalized, prefix));
 }
 
-export function isSpaRoutePath(pathname: string): boolean {
+function isCommunityDestination(pathname: string, search = '') {
+  if (pathname === '/') return ['html', 'profile'].includes(new URLSearchParams(search).get('page') ?? '');
+  return matchesPrefix(pathname, '/profile') || matchesPrefix(pathname, '/html') || matchesPrefix(pathname, '/html-explore')
+    || parseLocalizedHtmlCommunityPath(pathname) !== null;
+}
+
+export function isSpaRoutePath(pathname: string, htmlCommunityEnabled = true): boolean {
+  if (!htmlCommunityEnabled && isCommunityDestination(normalizePathname(pathname))) return false;
   const normalized = normalizePathname(pathname);
   if (normalized === '/') return true;
   if (isReservedBackendPath(normalized)) return false;
@@ -249,6 +261,7 @@ export function isSpaRoutePath(pathname: string): boolean {
   if (normalized.startsWith('/pricing/')) return false;
   if (parseLocalizedModelHubPath(pathname)) return true;
   if (isPricingRedirectPath(normalized) || isLocalizedStudioRedirectPath(normalized)) return true;
+  if (parseLocalizedHtmlCommunityPath(pathname)) return true;
   if (isWorkflowAppsSpaPath(normalized)) return true;
   return SPA_ROUTE_PREFIXES.some(prefix => prefix !== '/' && matchesPrefix(normalized, prefix));
 }
@@ -262,15 +275,18 @@ export function isStandaloneSpaPath(
   search = '',
   hash = '',
   capabilities?: readonly CapabilityDefinition[],
+  htmlCommunityEnabled = true,
 ): boolean {
   const normalized = normalizePathname(pathname);
+  if (!htmlCommunityEnabled && isCommunityDestination(normalized, search)) return false;
   if (normalized === '/') return isWorkspaceSettingsPage(search, hash, capabilities);
   if (NON_SPA_FILE_EXTENSION.test(normalized)) return false;
   if (parseLocalizedModelHubPath(pathname)) return true;
+  if (parseLocalizedHtmlCommunityPath(pathname)) return true;
   if (isPricingRedirectPath(normalized)) return true;
   const localizedStudioPath = stripLocalizedStudioPrefix(normalized);
   if (localizedStudioPath) {
-    return isStandaloneSpaPath(localizedStudioPath, search, hash, capabilities)
+    return isStandaloneSpaPath(localizedStudioPath, search, hash, capabilities, htmlCommunityEnabled)
       || isEditorSpaPath(localizedStudioPath, search, hash);
   }
   if (isWorkflowAppsSpaPath(normalized)) return true;
@@ -325,11 +341,11 @@ export function isEditorSpaPath(pathname: string, search = '', hash = ''): boole
  * True for `/404`, `/?page=404`, and any unrecognized or incomplete SPA route
  * that is neither a valid standalone page nor an explicit editor URL.
  */
-export function isNotFoundSpaPath(pathname: string, search = '', hash = ''): boolean {
+export function isNotFoundSpaPath(pathname: string, search = '', hash = '', htmlCommunityEnabled = true): boolean {
   const normalized = normalizePathname(pathname);
   if (normalized === '/404') return true;
   if (normalized === '/' && new URLSearchParams(search).get('page') === '404') return true;
-  return !isStandaloneSpaPath(pathname, search, hash) && !isEditorSpaPath(pathname, search, hash);
+  return !isStandaloneSpaPath(pathname, search, hash, undefined, htmlCommunityEnabled) && !isEditorSpaPath(pathname, search, hash);
 }
 
 /**
@@ -359,6 +375,14 @@ export function spaPathnameToSearch(pathname: string, search = ''): string {
     query.set('hub', localizedHub);
     return `?${query.toString()}`;
   }
+  const localizedHtml = parseLocalizedHtmlCommunityPath(pathname);
+  if (localizedHtml) {
+    query.set('page', 'html');
+    if (localizedHtml.slug && !query.has('item')) query.set('item', localizedHtml.slug);
+    if (localizedHtml.tag) query.set('topic', localizedHtml.tag);
+    if (localizedHtml.category && !query.has('category')) query.set('category', localizedHtml.category);
+    return `?${query.toString()}`;
+  }
   const parts = normalized.slice(1).split('/').map(decodeSegment);
   const [head, second, third] = parts;
 
@@ -367,6 +391,10 @@ export function spaPathnameToSearch(pathname: string, search = ''): string {
       case 'explore':
         query.set('page', 'explore');
         if (second && !query.has('community')) query.set('community', second);
+        break;
+      case 'profile':
+        query.set('page', 'profile');
+        if (second && !query.has('tab')) query.set('tab', second);
         break;
       case 'create':
         query.set('page', 'create');

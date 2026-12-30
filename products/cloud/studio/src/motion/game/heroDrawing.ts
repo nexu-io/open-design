@@ -174,7 +174,7 @@ export async function drawPicture(model: HeroDrawModel, prompt: string, options:
     action: 'generate', requestId: crypto.randomUUID(), modality: 'image', prompt, model: model.id, mode: model.mode,
     parameters: options.parameters ?? drawingParameters(model), ...(options.title ? { name: options.title } : {}),
     ...(options.references?.length ? { references: options.references } : {}),
-  });
+  }, 'game');
   return finishJob(submitted.job, startedAt, options.signal);
 }
 

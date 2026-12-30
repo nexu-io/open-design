@@ -1,5 +1,6 @@
+import type { AccountSummary } from '../../../shared/provider-directory';
 import { appendStudioReturnPage } from './billingReturn';
-import { appendLandingAttribution } from '../../../tracking/browser-attribution';
+import { appendLandingAttribution, appendPricingAttribution } from '../../../tracking/browser-attribution';
 import { attributedEntryId, buildPlacementId, currentProductId } from '../../../shared/product-identity';
 import { toPlacementContext } from '../../../shared/template-attribution';
 import { isDesktopApp } from '../utils/platformHost';
@@ -114,13 +115,16 @@ export interface HostedSubscriptionAccount {
   }>;
 }
 
-let hostedSubscriptionAccount: HostedSubscriptionAccount | null = null;
+// The published snapshot also carries the billing fields used to decide whether an offer is safe to show.
+export type HostedAccountSummary = HostedSubscriptionAccount & Pick<AccountSummary, 'state' | 'plan' | 'billingUnavailable' | 'balance' | 'quota'>;
 
-export function setHostedSubscriptionAccount(account: HostedSubscriptionAccount | null): void {
+let hostedSubscriptionAccount: HostedAccountSummary | null = null;
+
+export function setHostedSubscriptionAccount(account: HostedAccountSummary | null): void {
   hostedSubscriptionAccount = account;
 }
 
-export function getHostedSubscriptionAccount(): HostedSubscriptionAccount | null {
+export function getHostedSubscriptionAccount(): HostedAccountSummary | null {
   return hostedSubscriptionAccount;
 }
 
@@ -158,6 +162,7 @@ export function buildCloudSubscriptionUrl(
     loginForGuest?: boolean;
     persistAuthContext?: boolean;
     billing?: 'plan' | 'recharge';
+    neutral?: boolean;
     recommendedPlan?: 'plus' | 'pro' | 'max' | 'ultra';
     billingCycle?: 'monthly' | 'yearly';
     placementId?: string;
@@ -206,7 +211,7 @@ export function buildCloudSubscriptionUrl(
     ...(attribution.templateId ? { template_id: attribution.templateId } : {}),
     ...(attribution.hubId ? { hub_id: attribution.hubId } : {}),
   });
-  appendLandingAttribution(params);
+  appendPricingAttribution(params, options?.neutral);
   appendV2CheckoutParams(params, {
     hookId: attribution.hookId,
     entryId: attribution.entryId,

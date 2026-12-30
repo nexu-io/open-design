@@ -6,7 +6,8 @@ import { resetPublicBaseCache } from '../../../shared/public-base';
 import { claimHostedPopup } from '../utils/hostedPopup';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { installMotionLane } from '../utils/motionLaneTestUtils';
-import { AccountStatus, getHostedAccountState, resetAccountSummaryCacheForTest, signOutHostedAccount, syncHostedAccountAfterSignIn } from './AccountSettings';
+import { getHostedAccountState, resetAccountSummaryCacheForTest, signOutHostedAccount, syncHostedAccountAfterSignIn } from './AccountSettings';
+import { AccountStatus } from './AccountSettingsPanel';
 import { isSigningOut } from './hostedSignout';
 import { OD_AUTH_SESSION_CHANNEL_NAME, OD_SESSION_CHANNEL_NAME, resetOdSessionChannelForTest, studioSignoutOwner } from './odSessionChannel';
 

@@ -14,8 +14,13 @@ export default mergeConfig({ ...viteConfig, plugins: [openmotionI18nPlugin()] },
     exclude: ['src/**/*.browser.test.ts'],
     globalSetup: ['./vitest-i18n-global-setup.ts'],
     setupFiles: ['src/test-setup.ts'],
+    // The feature is off unless configured; its suites cover the enabled product.
+    env: { HTML_COMMUNITY_ENABLED: 'true' },
     maxWorkers: 4,
     pool: 'threads',
+    // Late logs can start a new onUserConsoleLog RPC while Vitest tears down a worker.
+    // Keep stdout/stderr native at the cost of Vitest's per-test log labels.
+    disableConsoleIntercept: true,
     // DOM environments own storage; Node 25+ otherwise shadows it with a server global.
     execArgv: ['--no-experimental-webstorage'],
     environmentOptions: {

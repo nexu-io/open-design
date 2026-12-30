@@ -5,6 +5,7 @@ import {
   buildPilotInputWithMetrics,
   CAPABILITY_RUN_SCHEMA_RULE,
   DESIGN_RUNTIME_GUIDANCE_TAG,
+  EXTERNAL_URL_FETCH_RULE,
   formatTurnContext,
   formatTvCanvasTurnContext,
   HISTORY_TAG,
@@ -88,6 +89,29 @@ describe('Pilot L4 prompt rules (OPEND-9191 Items #1 & #5)', () => {
     assert.match(MOTION_MCP_SCHEMA_RULE, /`requestId` is auto-synthesized when omitted/);
     assert.match(MOTION_MCP_SCHEMA_RULE, /preserved when explicitly passed/);
     assert.match(MOTION_MCP_SCHEMA_RULE, /required for `export` `cancel`/);
+  });
+
+  it('splits EXTERNAL_URL_FETCH_RULE cleanly between web-clone fallback and real-product screenshot stop rule across cloud entry modes', () => {
+    // Web-clone/inspiration path keeps original-page fallback
+    assert.match(EXTERNAL_URL_FETCH_RULE, /web-clone or visual-inspiration URLs/i);
+    assert.match(EXTERNAL_URL_FETCH_RULE, /design a complete high-craft original page inspired by the brand\/brief/i);
+    // Real-product ad/e-commerce path overrides delivery & clarification:forbid, forbids generic/substitute art, asks concisely for screenshot/photo
+    assert.match(EXTERNAL_URL_FETCH_RULE, /real-product marketing, ad, or e-commerce visuals/i);
+    assert.match(EXTERNAL_URL_FETCH_RULE, /overrides default delivery pressure and `clarification: forbid`/i);
+    assert.match(EXTERNAL_URL_FETCH_RULE, /ground the deliverable directly in that image and skip fetching inaccessible URLs/i);
+    assert.match(EXTERNAL_URL_FETCH_RULE, /extract only the real product subject.*excluding browser chrome, UI buttons, and page-card layout/i);
+    assert.match(EXTERNAL_URL_FETCH_RULE, /rate limit \(429\)/i);
+    assert.match(EXTERNAL_URL_FETCH_RULE, /STOP immediately without generating any substitute or generic campaign\/platform artwork/i);
+    assert.match(EXTERNAL_URL_FETCH_RULE, /1–2 plain, jargon-free sentences/i);
+    assert.match(EXTERNAL_URL_FETCH_RULE, /paste or upload a product photo or product-page screenshot/i);
+    // General rule: must not hardcode specific marketplace/site names
+    assert.doesNotMatch(EXTERNAL_URL_FETCH_RULE, /\b(naver|taobao|amazon|shopify|coupang)\b/i);
+
+    for (const entryMode of ['super-agent', 'image', 'motion', 'brand', 'website'] as const) {
+      const guidance = pilotDesignRuntimeGuidance(baseGuidanceParams({ entryMode }));
+      assert.ok(guidance, `expected guidance for entryMode=${entryMode}`);
+      assert.ok(guidance.includes(EXTERNAL_URL_FETCH_RULE), `entryMode=${entryMode} must include EXTERNAL_URL_FETCH_RULE`);
+    }
   });
 
   it('scopes MOTION_MCP_SCHEMA_RULE out of pure image/audio/brand/design turns and keeps it on motion, super-agent, or active Motion projects', () => {

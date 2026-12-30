@@ -894,32 +894,9 @@
 
 .om-pa-view-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--motion-space-16);
-}
-
-.om-pa-view-head-copy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--motion-space-4);
-  min-width: 0;
-}
-
-.om-pa-view-title {
-  margin: 0;
-  font-size: var(--motion-text-title);
-  font-weight: var(--motion-weight-semibold);
-  letter-spacing: -0.02em;
-  color: var(--motion-strong);
-  line-height: var(--motion-leading-tight);
-}
-
-.om-pa-view-sub {
-  margin: 0;
-  font-size: var(--motion-text-md);
-  color: var(--motion-muted);
-  line-height: var(--motion-leading-body);
+  gap: var(--motion-space-12);
 }
 
 .om-pa-view-empty {

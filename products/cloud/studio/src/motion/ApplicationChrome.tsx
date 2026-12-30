@@ -75,10 +75,11 @@ if (typeof window !== 'undefined') {
   });
 }
 import { preloadWorkspacePage } from '../router/lazyPages';
+import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
 import { canInviteWorkspaceMembers } from './workspaceInvite';
 import { navigateWorkspaceHistory } from '../utils/workspaceHistory';
 import { studioPathname } from '../utils/publicBase';
-import { RiAddLine, RiArrowRightSLine, RiCodeSSlashLine, RiComputerLine, RiDownload2Line, RiExternalLinkLine, RiGlobalLine, RiGroupLine, RiHistoryLine, RiLoginBoxLine, RiMore2Line, RiPaletteLine, RiPlugLine, RiQuestionLine, RiRefreshLine, RiSettings3Line, RiSparklingLine, RiStackLine, RiSunLine, RiUser3Line, RiUserAddLine } from 'open-design-ui/icons';
+import { RiAddLine, RiArrowRightSLine, RiCodeSSlashLine, RiComputerLine, RiDownload2Line, RiExternalLinkLine, RiGlobalLine, RiGroupLine, RiHistoryLine, RiLink, RiLoginBoxLine, RiMore2Line, RiPaletteLine, RiPlugLine, RiQuestionLine, RiRefreshLine, RiSettings3Line, RiSparklingLine, RiStackLine, RiSunLine, RiUser3Line, RiUserAddLine } from 'open-design-ui/icons';
 
 /**
  * Resolve a safe workspace-level destination when switching workspaces from a
@@ -183,6 +184,7 @@ export function ApplicationAccountMenu({
   const routerHref = sessionLinks ? routerUrl(locale) : null;
   const brandKitEnabled = useCloudFeatureEnabled('brandKit');
   const desktopApp = isDesktopApp();
+  const chrome = useOptionalWorkspaceChrome();
   const silentSignInPending = useOdSilentSignInPending();
   const { account, error, refresh } = useAccountSummary();
   const cloudWeb = useCloudWebMode();
@@ -482,6 +484,11 @@ export function ApplicationAccountMenu({
         if (trackingPage) send('ui_click', { page_name: trackingPage, area: 'header', element: 'open_subscription' });
         openSettings('subscription');
       }}><span className="om-menu-label"><RiUser3Line size={16} /><span className={balanceStyles.identity}><strong data-clarity-mask="true">{userName}</strong>{planText && <span className={balanceStyles.plan}>{planText}</span>}</span><RiArrowRightSLine className="om-menu-external" size={14} /></span></MenuItem>
+      {chrome?.openProfile && (
+        <MenuItem onClick={() => { chrome.openProfile?.('links'); }}>
+          <span className="om-menu-label"><RiLink size={16} />{t('My Profile & Links')}</span>
+        </MenuItem>
+      )}
       {canUpgrade && <MenuItem className="om-account-upgrade" onClick={() => {
         const entryId = newCampaignEntryId();
         trackV2ElementClicked({ ...v2RouteFields, area: 'user_menu', element: 'upgrade', hook_id: 'plan_tier_gate', nav_target: 'pricing', entry_id: entryId });

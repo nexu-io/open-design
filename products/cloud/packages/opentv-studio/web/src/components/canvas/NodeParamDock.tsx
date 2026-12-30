@@ -106,6 +106,7 @@ import {
 } from '@shared/node-validation';
 import {
   canonicalizeVideoMode,
+  findSpeechVoiceMetadata,
   getAllowedAspectRatios,
   getAllowedDurations,
   getAllowedResolutions,
@@ -422,8 +423,9 @@ const TTS_SPEED_OPTIONS = [
   { value: 1.3, label: '1.3x' },
 ] as const;
 
-function SpeechVoicePicker({ state, data, isZh, apply, cancel }: {
+function SpeechVoicePicker({ state, model, data, isZh, apply, cancel }: {
   state: ReturnType<typeof speechVoiceState>;
+  model?: ModelDescriptor;
   data: CanvasNode['data'];
   isZh: boolean;
   apply: (patch: Partial<CanvasNode['data']>) => void;
@@ -465,12 +467,18 @@ function SpeechVoicePicker({ state, data, isZh, apply, cancel }: {
       </span>
       {voices.length > 0 && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 'var(--od-space-4)', maxHeight: '25vh', overflowY: 'auto' }}>
-          {voices.map(id => (
-            <Button key={id} type="button" variant="plain" title={id} aria-pressed={selected === id}
-              className={cn('otv-chip', selected === id && 'active')} onClick={() => setDraft(id)}>
-              {speechVoiceLabel(id, isZh)}
-            </Button>
-          ))}
+          {voices.map(id => {
+            const meta = findSpeechVoiceMetadata(model, id);
+            const tooltip = meta
+              ? [meta.name, meta.gender, meta.language, meta.style, id].filter(Boolean).join(' · ')
+              : id;
+            return (
+              <Button key={id} type="button" variant="plain" title={tooltip} aria-pressed={selected === id}
+                className={cn('otv-chip', selected === id && 'active')} onClick={() => setDraft(id)}>
+                {speechVoiceLabel(id, isZh, model)}
+              </Button>
+            );
+          })}
         </div>
       )}
       <div className="otv-form-stack" style={{ gap: 'var(--od-space-4)' }}>
@@ -1307,7 +1315,7 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
   const voiceState = speechVoiceState(effectiveModel, node.data);
   const voiceBlocked = supportsTtsVoice && nodeModelCheck.catalogState === 'ready' && voiceState.blocked;
   const displayedVoice = voiceState.voice ?? (!voiceBlocked ? voiceState.requested : undefined);
-  const voiceLabel = displayedVoice ? speechVoiceLabel(displayedVoice, isZh)
+  const voiceLabel = displayedVoice ? speechVoiceLabel(displayedVoice, isZh, effectiveModel)
     : voiceState.canUseBuiltIn && node.data.voiceSource === 'built-in' ? (isZh ? '内置音色' : 'Built-in voice')
     : voiceState.pendingVerification ? (isZh ? '音色待核验' : 'Voice pending')
     : voiceBlocked ? (isZh ? '选择音色' : 'Choose voice') : (isZh ? '模型默认' : 'Model default');
@@ -4069,6 +4077,7 @@ const StandardNodeParamDock: React.FC<NodeParamDockProps> = ({
                               <SpeechVoicePicker
                                 key={[node.id, node.data.providerId, node.data.model, node.data.activeTakeIndex, voiceState.requested].join('/')}
                                 state={voiceState}
+                                model={effectiveModel}
                                 isZh={isZh}
                                 data={node.data}
                                 apply={(patch) => {

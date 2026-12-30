@@ -1,11 +1,12 @@
+import { exportDownloadResponse } from './export-download.ts';
 import { createHash, randomUUID } from 'node:crypto';
+import { buildContentDisposition } from '../studio/etag.ts';
 import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import { extractExportVerificationDurationSec, validateExportExpectation, type ExportExpectation } from '../../shared/export-spec.ts';
 import {
   STUDIO_MANIFESTS,
   isSha256Hex,
   isUuid,
-  projectPath,
   validateStableRequestId,
 } from '../../shared/project-validation.ts';
 import { normalizeClientApp, normalizeWorkspaceType, sanitizeV2EntityId } from '../../tracking/v2/contract.ts';
@@ -18,6 +19,8 @@ import { CloudError, revisionConflict } from '../contracts/errors.ts';
 import type { JobCancelEvent, JobProgressEvent, ProjectEvent } from '../contracts/events.ts';
 import type { JobState } from '../contracts/jobs.ts';
 import type { StoragePort } from '../contracts/storage.ts';
+import { exportCompositionPath, validateGifOptions } from './export-options.ts';
+import { checkExportCooldown } from './export-cooldown.ts';
 import { freezeProjectSnapshot } from './project-snapshot.ts';
 import type { Database } from '../db/client.ts';
 import { asInsert, asUpdate } from '../db/helpers.ts';
@@ -308,18 +311,9 @@ export class ExportService {
       throw new CloudError('INVALID_ARGUMENT', `Unsupported export format: ${String(format)}`, { status: 400 });
     }
 
-    let compositionPath = 'index.html';
-    if (opts.compositionPath !== undefined && opts.compositionPath.trim() !== '') {
-      try {
-        compositionPath = projectPath(opts.compositionPath.trim());
-      } catch (error) {
-        throw new CloudError(
-          'INVALID_PATH',
-          error instanceof Error ? error.message : 'Invalid compositionPath',
-          { status: 400 },
-        );
-      }
-    }
+    if (opts.settings) validateGifOptions(format, opts.settings);
+
+    const compositionPath = exportCompositionPath(format, opts.compositionPath);
 
     let validatedExpected: ExportExpectation | undefined;
     if (opts.expected !== undefined) {
@@ -480,10 +474,11 @@ export class ExportService {
           .from(projectFiles)
           .where(and(eq(projectFiles.workspaceId, ctx.workspaceId), eq(projectFiles.projectId, projectId)));
 
-        if (!liveFiles.some((file) => file.path === compositionPath)) {
+        const entry = liveFiles.find(file => file.path === compositionPath);
+        if (!entry || (format === 'gif' && entry.sizeBytes === 0)) {
           throw new CloudError(
             'INVALID_PATH',
-            `Composition entry "${compositionPath}" does not exist in this project`,
+            `Composition entry "${compositionPath}" is missing or empty`,
             { status: 400 },
           );
         }
@@ -616,6 +611,10 @@ export class ExportService {
           caller === 'external_client'
             ? normalizeClientApp(resolveAuthClientAppRaw(ctx)).clientApp
             : undefined;
+        await checkExportCooldown(tx, {
+          workspaceId: ctx.workspaceId, projectId, versionId: snapshotVersionId,
+          revision: project.revision, format, userId: actorUserId,
+        });
         const priorAttempts = await tx
           .select({ id: jobs.id })
           .from(jobs)
@@ -1194,6 +1193,11 @@ export class ExportService {
     };
   }
 
+  async downloadExportFile(ctx: AuthContext, jobId: string, request: Request): Promise<Response> {
+    const metadata = await this.getExportFileMetadata(ctx, jobId);
+    return exportDownloadResponse(request, this.storage, metadata);
+  }
+
   /** Lookup a completed export artifact by `(projectId, filename)` scoped to `ctx.workspaceId`. */
   async getExportFileMetadataByName(
     ctx: AuthContext,
@@ -1249,11 +1253,14 @@ export class ExportService {
     // requests inline viewing; never let `frame: true` silently override an `attachment` download.
     const isVideoFrame = Boolean(options.frame && mode === 'inline' && metadata.mimeType.startsWith('video/'));
     const cleanFilename = metadata.filename.replace(/["\\\r\n]/g, '_') || 'export.mp4';
+    const disposition = /[^\x20-\x7e]/.test(cleanFilename)
+      ? buildContentDisposition(mode, cleanFilename.toWellFormed())
+      : `${mode}; filename="${cleanFilename}"`;
     const bypassCacheWindow = isVideoFrame && Boolean(options.bypassCacheWindow);
     const url = await this.storage.presignGet(metadata.s3Key, {
       expiresInSec,
       responseContentType: metadata.mimeType,
-      responseContentDisposition: isVideoFrame ? 'inline' : `${mode}; filename="${cleanFilename}"`,
+      responseContentDisposition: isVideoFrame ? 'inline' : disposition,
       ...(bypassCacheWindow ? { cacheWindowSec: 0 } : {}),
     });
     return { url, metadata, expiresInSec };

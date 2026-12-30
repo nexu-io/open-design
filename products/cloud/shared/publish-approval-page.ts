@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import type { PublishApproval } from './publish-approval.ts';
+import { htmlApprovalCopy } from './publish-approval-copy.ts';
+import { isHtmlApproval, type PublishApproval } from './publish-approval.ts';
 
 const layout = `
   main { inline-size: min(100%, 56ch); margin: auto; padding: var(--motion-space-24); overflow-wrap: anywhere; }
@@ -49,11 +50,23 @@ const parameterLabels: Record<string, string> = {
   publication: 'Current public URL',
 };
 
-export function publishApprovalPage(
-  state: 'pending' | 'approved' | 'declined' | 'unavailable' | 'signed_out',
-  record?: PublishApproval,
-  operatorCredential = false,
-): string {
+type ApprovalState = 'pending' | 'approved' | 'declined' | 'unavailable' | 'signed_out';
+
+function pageContent(state: ApprovalState, record: PublishApproval | undefined, locale: string) {
+  if (record && isHtmlApproval(record) && state !== 'unavailable' && state !== 'signed_out') {
+    const lang = Object.hasOwn(htmlApprovalCopy, locale) ? locale as keyof typeof htmlApprovalCopy : 'en';
+    const copy = htmlApprovalCopy[lang];
+    const { title, visibility, contentHash } = record.parameters;
+    const [question, approve] = copy[record.action];
+    const [heading, detail] = state === 'pending' ? [question, copy[visibility]] : copy[state];
+    return {
+      lang, heading, detail, approve, decline: copy.decline,
+      fields: `
+      <dt>${copy.work}</dt><dd>${title ? `<bdi>${escape(title)}</bdi><br>` : ''}<bdi>${escape(record.project)}</bdi></dd>
+      <dt>${copy.version}</dt><dd><bdi>${escape(contentHash.slice(0, 12))}</bdi></dd>`,
+    };
+  }
+
   const action = record?.action === 'unpublish' ? 'Unpublish' : 'Publish';
   const heading = {
     pending: `Approve ${action.toLowerCase()} request`,
@@ -69,20 +82,33 @@ export function publishApprovalPage(
     unavailable: 'Ask your agent for a new approval link.',
     signed_out: 'Sign in to Studio with the account that requested approval, then reopen this link.',
   }[state];
-  const summary = record && state === 'pending' ? `
-    <dl>
+  return {
+    lang: 'en', heading, detail, approve: `Approve ${action.toLowerCase()}`, decline: 'Decline',
+    fields: record && state === 'pending' ? `
       <dt>Project type</dt><dd>${escape(record.kind)}</dd>
       <dt>Project</dt><dd><bdi>${escape(record.project)}</bdi></dd>
       ${Object.entries(record.parameters).filter(([key, value]) => value && Object.hasOwn(parameterLabels, key)).map(([key, value]) =>
         `<dt>${parameterLabels[key]}</dt><dd><bdi>${escape(String(value))}</bdi></dd>`).join('')}
-    </dl>
+    ` : '',
+  };
+}
+
+export function publishApprovalPage(
+  state: ApprovalState,
+  record?: PublishApproval,
+  operatorCredential = false,
+  locale = 'en',
+): string {
+  const { lang, heading, detail, approve, decline, fields } = pageContent(state, record, locale);
+  const summary = record && state === 'pending' ? `
+    <dl>${fields}</dl>
     <form method="post">
       ${operatorCredential ? '<label class="ui-field">Studio operator credential <input class="ui-input" name="operatorCredential" type="password" autocomplete="off"></label>' : ''}
-      <button class="ui-button ui-button--primary" name="decision" value="approve">Approve ${action.toLowerCase()}</button>
-      <button class="ui-button ui-button--ghost" name="decision" value="decline">Decline</button>
+      <button class="ui-button ui-button--primary" name="decision" value="approve">${approve}</button>
+      <button class="ui-button ui-button--ghost" name="decision" value="decline">${decline}</button>
     </form>` : '';
   return `<!doctype html>
-<html lang="en" data-motion-ui>
+<html lang="${lang}" data-motion-ui>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${heading} · Studio</title>

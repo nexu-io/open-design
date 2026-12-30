@@ -107,7 +107,7 @@
   "Auto-approve tool runs": "Auto-approve tool runs",
   "Paid media generation is disabled for this message. No paid media request was sent.": "La generazione di contenuti multimediali a pagamento è disattivata per questo messaggio. Non è stata inviata alcuna richiesta a pagamento.",
   "Paid media approval is temporarily unavailable. No paid media request was sent. If you accept charges, enable automatic media generation and choose Auto-approve tool runs (Always allow), or try again later.": "L’approvazione dei contenuti multimediali a pagamento non è temporaneamente disponibile. Non è stata inviata alcuna richiesta a pagamento. Se accetti i costi, attiva la generazione automatica di contenuti multimediali e l’approvazione automatica degli strumenti (Consenti sempre), oppure riprova più tardi.",
-  "Estimated cost: {credits} credits": "Costo stimato: {credits} crediti",
+  "Estimated cost: {amount}": "Costo stimato: {amount}",
   "Paid media approval": "Approvazione di contenuti multimediali a pagamento",
   "Paid media approved.": "Generazione di contenuti multimediali a pagamento approvata.",
   "Paid media declined.": "Generazione di contenuti multimediali a pagamento rifiutata.",
@@ -423,6 +423,7 @@
   "Test": "Test",
   "{count} Agents": "{count} Agents",
   "Connecting to {agent}…": "Connecting to {agent}…",
+  "Thinking": "Ragionamento in corso",
   "Thinking…": "Thinking…",
   "Writing response…": "Writing response…",
   "Waiting for approval…": "Waiting for approval…",
@@ -2007,5 +2008,15 @@
   "Social template": "Modello social",
   "Creative notes (optional)": "Note creative (opzionale)",
   "Leave blank to follow the template, or describe your twist": "Lascia vuoto per seguire il modello o descrivi la tua variante",
-  "Create a video using the “{title}” template.": "Crea un video usando il modello «{title}»."
+  "Create a video using the “{title}” template.": "Crea un video usando il modello «{title}».",
+  "Executing": "In esecuzione",
+  "Reading project files…": "Lettura dei file di progetto…",
+  "Finished thinking": "Ragionamento completato",
+  "Wrote {target}": "Scritto {target}",
+  "Execution details ({count})": "Dettagli di esecuzione ({count})",
+  "Command failed": "Comando non riuscito",
+  "Tool result unavailable": "Risultato dello strumento non disponibile",
+  "Billed by actual token usage": "Fatturato in base all’uso effettivo dei token",
+  "Confirm & run": "Conferma e avvia",
+  "Includes {count} text node(s) billed separately by actual token usage.": "Include {count} nodo/i di testo fatturati separatamente in base all’uso effettivo dei token."
 }

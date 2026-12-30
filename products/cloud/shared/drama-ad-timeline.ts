@@ -1,3 +1,8 @@
+import {
+  DRAMA_OFFSCREEN_CUE_RE,
+  DRAMA_OFFSCREEN_PREFIX_RE,
+  DRAMA_VOICE_OVER_RE,
+} from '../packages/workflow-apps-contracts/src/types.ts';
 import { pauseSeconds, speechUnits, type SpeechUnit as Unit } from './drama-ad-speech.ts';
 import {
   dialogueSubject, dramaCastMembers, dramaLineBreak, isDramaDirection, isWrappedNote, splitDialogueRow, unwrapDialogueRow,
@@ -20,9 +25,6 @@ export type DramaScriptPlan = {
   shots: Shot[];
 };
 
-const VOICE_OVER = /^(?:旁白|画外音?|解说员?|narrator|announcer|off-?camera|voice[- ]?over|v\.?o\.?)$/iu;
-const OFFSCREEN_CUE = /[（(][^（）()]*(?:旁白|画外|解说|off-?camera|voice[- ]?over|\bv\.?o\b)[^（）()]*[）)]/iu;
-const OFFSCREEN_PREFIX = /^(?:画外音|画外(?!音)|旁白|voice[- ]?over\s+|off-?camera\s+|v\.?o\.?\s+)\s*(?:[-—]\s*)?(?=\p{L})/iu;
 const SECTION = /^(?:[（(]\s*\d+\s*[)）]|第\s*\d+\s*段)\s*(\d+(?:\.\d+)?)\s*(?:秒|s|sec)$/iu;
 // Accept an explicit total when there are no numbered sections. Only whole
 // header lines qualify, so a price or duration mentioned in speech is untouched.
@@ -39,7 +41,11 @@ export function isDramaTimingHeader(line: string): boolean {
 }
 
 export function isDramaVoiceOnly(prefix: string): boolean {
-  return OFFSCREEN_CUE.test(prefix) || OFFSCREEN_PREFIX.test(prefix.trim()) || VOICE_OVER.test(dramaSpeakerName(prefix));
+  return (
+    DRAMA_OFFSCREEN_CUE_RE.test(prefix) ||
+    DRAMA_OFFSCREEN_PREFIX_RE.test(prefix.trim()) ||
+    DRAMA_VOICE_OVER_RE.test(dramaSpeakerName(prefix))
+  );
 }
 
 /** Extract the subject of a speech cue, never the person being addressed. */
@@ -47,16 +53,16 @@ export function dramaSpeakerName(prefix: string): string {
   const cue = prefix.trim();
   // An entire parenthesized voice label is itself the cue, not an annotation.
   const voice = /^[（(]([^（）()]+)[）)]$/u.exec(cue)?.[1].trim();
-  if (voice && VOICE_OVER.test(voice)) return voice;
+  if (voice && DRAMA_VOICE_OVER_RE.test(voice)) return voice;
   const subject = dialogueSubject(cue, speakerSubject);
   // A narrator with a direction or a speech verb is still the entire subject.
-  if (VOICE_OVER.test(subject) || !OFFSCREEN_PREFIX.test(cue)) return subject;
-  return speakerSubject(cue.replace(OFFSCREEN_PREFIX, ''));
+  if (DRAMA_VOICE_OVER_RE.test(subject) || !DRAMA_OFFSCREEN_PREFIX_RE.test(cue)) return subject;
+  return speakerSubject(cue.replace(DRAMA_OFFSCREEN_PREFIX_RE, ''));
 }
 
 function speakerSubject(prefix: string): string {
   const label = prefix.trim().replace(/^[【[]|[】\]]$/gu, '').replace(/[（(][^（）()]*[）)]/gu, '').trim();
-  if (VOICE_OVER.test(label)) return label;
+  if (DRAMA_VOICE_OVER_RE.test(label)) return label;
   if (isDramaDirection(label) || /^(?:https?|[0-9]+)$/iu.test(label)) return '';
   const subject = label.replace(SPEECH_CUE, '').replace(/\s+(?:says?|said|asks?|asked)(?:\s+to\s+.+)?$/iu, '');
   let name = subject.split(ACTION, 1)[0];
@@ -71,10 +77,9 @@ export function dialogueTurn(cue: string, text: string, turn: number, mode?: Dra
   const legacy = mode === 'legacy';
   const name = legacy ? speakerSubject(cue) : dramaSpeakerName(cue);
   const speaker = name || (legacy || mode === 'smart-v1' ? '' : `#${turn + 1}`);
-  const voice = legacy ? OFFSCREEN_CUE.test(cue) || VOICE_OVER.test(speaker) : isDramaVoiceOnly(cue);
+  const voice = legacy ? DRAMA_OFFSCREEN_CUE_RE.test(cue) || DRAMA_VOICE_OVER_RE.test(speaker) : isDramaVoiceOnly(cue);
   return { speaker, text, ...(voice && { offscreen: true as const }) };
 }
-
 type Section = { seconds: number; units: Unit[]; visual?: boolean };
 function speechSeconds(units: Unit[]): number {
   return units.reduce((sum, unit) => sum + unit.seconds, 0);

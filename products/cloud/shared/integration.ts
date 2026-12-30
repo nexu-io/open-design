@@ -1,5 +1,5 @@
-import { externalBillingTools, externalMediaTools, signupCreditLimit, signupCreditPolicy } from './external-media-mcp.ts';
-import { externalGameTools } from './external-game-mcp.ts';
+import { cloudAudioRecovery, externalBillingTools, externalMediaTools, mediaApprovalGuide, settledAudioInstruction, signupCreditLimit, signupCreditPolicy } from './external-media-mcp.ts';
+import { externalGameTools, hostedDesignImport } from './external-game-mcp.ts';
 import { externalCatalogTools } from './external-social-catalog-mcp.ts';
 import { assetManageActions } from './capability-tools.ts';
 import { projectFileExample, projectFileInstruction } from './project-file-guide.ts';
@@ -13,7 +13,7 @@ import {
   isHostedOpenDesignIntegration, isStreamableHttpTransport,
   setupGuideUrl, setupReadmeUrl, setupSkillUrl, supportsChatgptCloud,
 } from './integration-info.ts';
-import type { ProductId } from './product-identity.ts';
+import { parseProductId, type ProductId } from './product-identity.ts';
 
 export * from './integration-info.ts';
 
@@ -67,6 +67,10 @@ export type IntegrationTransport =
 
 export const externalAgentUnavailable = 'External Agent connections are unavailable on OpenGame Cloud. Create games with Pilot in Game Studio.';
 
+export function supportsHostedMediaMcp(product: ProductId | undefined): boolean {
+  return product === 'opengame';
+}
+
 export const hostedOpenGameTools = [...externalMediaTools, ...externalBillingTools, ...externalGameTools, ...externalCatalogTools];
 
 export type IntegrationInfo = {
@@ -99,12 +103,13 @@ export function buildCloudIntegrationInfo(options: {
 }): IntegrationInfo {
   const origin = options.publicOrigin.replace(/\/$/, '');
   const mcpUrl = `${origin}/mcp`;
+  const hosted = supportsHostedMediaMcp(options.product);
   return {
     deployment: { type: 'cloud' },
     mcpProfile: 'phase1-cloud',
     templateSource: 'catalog',
     ...(options.workspaceId ? { workspaceId: options.workspaceId } : {}),
-    name: options.product === 'opengame' ? 'OpenDesign' : 'OpenMotion',
+    name: hosted ? 'OpenDesign' : 'OpenMotion',
     version: options.version,
     previewUrl: origin,
     dataDirectory: options.workspaceId ? `workspace:${options.workspaceId}` : '',
@@ -115,13 +120,15 @@ export function buildCloudIntegrationInfo(options: {
         mode: options.authMode,
         oauth2: options.oauth2Enabled ?? true,
         pat: options.patEnabled ?? true,
-        devBypass: options.authMode === 'dev' && options.product !== 'opengame',
+        devBypass: options.authMode === 'dev' && !hosted,
         authorizationServerUrl: options.authorizationServerUrl ?? origin,
         resourceMetadataUrl:
           options.resourceMetadataUrl ?? `${origin}/.well-known/oauth-protected-resource/mcp`,
       },
     },
-    tools: options.product === 'opengame' ? hostedOpenGameTools.map(({ name, description }) => ({ name, description })) : options.tools,
+    tools: hosted
+      ? [...hostedOpenGameTools, ...options.tools.filter(tool => tool.name === 'opendesign_publish')].map(({ name, description }) => ({ name, description }))
+      : options.tools,
   };
 }
 
@@ -255,7 +262,16 @@ export function integrationConfig(info: IntegrationInfo, host: IntegrationHost) 
     text: JSON.stringify({ mcpServers: { openmotion: { type: 'stdio', command, args, env } } }, null, 2) + '\n' };
 }
 
-export function manualConnection(info: IntegrationInfo, host: IntegrationHost, locale: 'zh-CN' | 'en' = 'zh-CN') {
+type IntegrationTranslator = (message: string, values: Record<string, string>) => string;
+
+export function claudeSignIn(server: string, locale: 'zh-CN' | 'en' = 'en', translate?: IntegrationTranslator) {
+  const message = 'Run claude, enter /mcp, and select {server} to sign in.';
+  if (translate) return translate(message, { server });
+  if (locale === 'zh-CN') return `运行 claude，输入 /mcp，选择 ${server} 完成登录。`;
+  return message.replace('{server}', server);
+}
+
+export function manualConnection(info: IntegrationInfo, host: IntegrationHost, locale: 'zh-CN' | 'en' = 'zh-CN', translate?: IntegrationTranslator) {
   if (info.transport.type === 'unavailable') return externalAgentUnavailable;
   if (isStreamableHttpTransport(info.transport)) {
     const server = cloudServerName(info);
@@ -278,7 +294,7 @@ export function manualConnection(info: IntegrationInfo, host: IntegrationHost, l
         : `codex mcp add ${server} --url ${shellQuote(url)}\ncodex mcp get ${server}`;
     }
     return auth.oauth2
-      ? `claude mcp add --transport http --scope user ${server} ${shellQuote(url)}\nclaude mcp login ${server}\nclaude mcp get ${server}`
+      ? `claude mcp add --transport http --scope user ${server} ${shellQuote(url)}\n# ${claudeSignIn(server, locale, translate)}`
       : `claude mcp add --transport http --scope user ${server} ${shellQuote(url)}\nclaude mcp get ${server}`;
   }
 
@@ -331,9 +347,8 @@ export function cloudMcpPostAuthorizationInstructions(
   productOrHelpUrl?: ProductId | string,
   helpUrlArg?: string,
 ) {
-  const isProduct = productOrHelpUrl === 'openmotion' || productOrHelpUrl === 'opengame';
-  const product: ProductId = isProduct ? productOrHelpUrl : 'openmotion';
-  const helpUrl = (isProduct ? helpUrlArg : productOrHelpUrl) ?? new URL('/mcp-setup', publicOrigin).href;
+  const product = parseProductId(productOrHelpUrl);
+  const helpUrl = (product ? helpUrlArg : productOrHelpUrl) ?? new URL('/mcp-setup', publicOrigin).href;
   const hostName = host ? hostNames[host] : null;
   const brandName = product === 'opengame' ? 'OpenDesign' : 'OpenMotion';
   if (locale === 'zh-CN') {
@@ -350,10 +365,11 @@ export function setupPrompt(
   info: IntegrationInfo | null,
   host: IntegrationHost,
   locale: 'zh-CN' | 'en' = 'zh-CN',
-  translate: (message: string, values: Record<string, string>) => string =
-    (message, values) => message.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder),
+  translator?: IntegrationTranslator,
   options?: { waitForBrief?: boolean; setupHelpUrl?: string },
 ) {
+  const translate: IntegrationTranslator = translator ??
+    ((message, values) => message.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder));
   const waitForBrief = options?.waitForBrief ?? true;
   if (info?.transport.type === 'unavailable') return externalAgentUnavailable;
   if (info && isStreamableHttpTransport(info.transport)) {
@@ -364,10 +380,13 @@ export function setupPrompt(
         ? `ChatGPT Cloud requires a public HTTPS Streamable HTTP MCP endpoint with OAuth 2.1. Current endpoint: ${mcpUrl}.`
         : `ChatGPT 云端需要公开 HTTPS Streamable HTTP MCP 端点与 OAuth 2.1 授权。当前端点：${mcpUrl}。`;
     }
+    const signIn = host === 'claude' && info.transport.auth.oauth2
+      ? claudeSignIn(cloudServerName(info), locale, translator)
+      : '';
     if (isHostedOpenDesignIntegration(info)) {
       return locale === 'zh-CN'
-        ? `请按 ${guide} 将 ${hostNames[host]} 连接到 ${mcpUrl}，在浏览器完成授权，然后调用 openmotion_media_use 的 models 操作验证连接。等我给出要求后再生成素材。`
-        : `Follow ${guide} to connect ${hostNames[host]} to ${mcpUrl}. Authorize in the browser, then verify with openmotion_media_use action=models. Wait for my request before generating media.`;
+        ? `请按 ${guide} 将 ${hostNames[host]} 连接到 ${mcpUrl}${signIn ? `。${signIn}` : '，'}在浏览器完成授权，然后调用 ${externalMediaTools[0].name} action=models 验证连接。上传本地图片需要 assets:write，旧连接可重新授权。等我提出需求后，先用 action=estimate 询价，告诉我价格，等我同意后再生成。报价过期或规格改变时，重新询价并征得同意。遇到 quote_unavailable 就告诉我并停止，不要当成免费。`
+        : `Follow ${guide} to connect ${hostNames[host]} to ${mcpUrl}. ${signIn ? signIn + ' ' : ''}Authorize in the browser, then verify with ${externalMediaTools[0].name} action=models. Local image uploads require assets:write. Reauthorize older connections for uploads. Wait for my request. ${translate('Use action=estimate first. Show me the price and wait for my approval before generating. If the quote expires or settings change, get a new quote and ask again. On quote_unavailable, tell me and stop. Never assume generation is free.', {})}`;
     }
     if (locale === 'zh-CN') {
       const lines = [
@@ -375,6 +394,7 @@ export function setupPrompt(
         '如果此前安装过本地 stdio 版 OpenMotion MCP 或本地 Codex 插件，请先按接入指引移除旧本地配置（保留本地工程文件），再接入此云端端点。',
         '不要安装 npm 包、克隆仓库、启动本地运行时或使用 docker exec。',
         '导入素材时使用 openmotion_import_assets 的 upload_ticket / url / library_asset 模式。',
+        ...(signIn ? [signIn] : []),
         cloudMcpPostAuthorizationInstructions(mcpUrl, host, 'zh-CN', options?.setupHelpUrl),
       ];
       if (waitForBrief) lines.push('等我给出创作要求后再创建或修改工程。');
@@ -385,6 +405,7 @@ export function setupPrompt(
       'If a legacy local stdio OpenMotion MCP server or local Codex plugin is installed, remove that legacy registration first per the guide (keeping local project files intact) before connecting this cloud endpoint.',
       'Do not install an npm package, clone the repository, start a local runtime, or wrap commands with docker exec.',
       'Import media using openmotion_import_assets cloud modes (upload_ticket, public HTTPS url, or workspace library_asset).',
+      ...(signIn ? [signIn] : []),
       cloudMcpPostAuthorizationInstructions(mcpUrl, host, 'en', options?.setupHelpUrl),
     ];
     if (waitForBrief) lines.push('Wait for my creative brief before creating or modifying a project.');
@@ -475,7 +496,13 @@ ${apiDiscoveryCommand(info)}
 
 ${info.tools.map(tool => `- ${tool.name}: ${tool.description}`).join('\n')}
 
-## Read one project file
+${isHostedOpenDesignIntegration(info) ? `## ${hostedDesignImport.title}
+
+${hostedDesignImport.prompt}
+
+${hostedDesignImport.help}
+
+` : ''}## Read one project file
 
 ${projectFileInstruction}
 
@@ -495,7 +522,8 @@ ${projectEditExample}
 
 - Use \`openmotion_import_assets\` in one of three cloud modes: (1) presigned upload (\`action=prepare_upload\` + \`upload_ticket\`), (2) SSRF-checked public HTTPS \`url\`, or (3) zero-copy workspace \`library_asset\` (\`assetId\` + \`versionId\`). Local host paths (\`sourcePath\`) are unsupported in cloud mode.
 - For cloud Studio motion effects, use \`openmotion_assets_use\` with \`action=list_components\` and a search query, then \`action=install_component\` with the selected name, projectId and a stable requestId. For a single undo step, include the edited hostFile (path, baseVersion, content) referencing the listed compositionFile. Omit hostFile when you only want to install the dependency.
-- For NEW generated media, use \`openmotion_media_use\` (\`inspect\` / \`reference\` / \`models\` / \`schema\`) to discover available OpenDesign Cloud models, then \`openmotion_assets_use generate\` with the full model ID, \`status\` / \`cancel\` / \`resume\` with the original \`jobId\` and a stable \`requestId\`, and \`import_to_project\` for chosen versions. Media generation is provisioned through OpenDesign without BYOK API keys in workspace settings.
+- For NEW generated media, use \`openmotion_media_use\` (\`inspect\` / \`reference\` / \`models\` / \`schema\`) to discover available OpenDesign Cloud models. ${isHostedOpenDesignIntegration(info) ? mediaApprovalGuide + ' Only after approval, use' : 'Then use'} \`openmotion_assets_use generate\` with the full model ID, \`status\` / \`cancel\` / \`resume\` with the original \`jobId\` and a stable \`requestId\`, and \`import_to_project\` for chosen versions. Media generation is provisioned through OpenDesign without BYOK API keys in workspace settings.
+- ${cloudAudioRecovery}
 - For eligible Free accounts using signup credit, inspect signupGrantUsage for the model's textToImage and imageToImage modes. Use the default size and quality. For imageToImage, pass only pinned references within maxInputImages. Never drop a required reference or switch to paid editing. ${signupCreditLimit} ${signupCreditPolicy}
 - Explicit guide-example continuation is a separate, user-selected scope from recreating a reference. ${templateGuideContinuationInstruction}
 
@@ -590,7 +618,7 @@ Local project menus use openmotion_manage_project for rename, independent duplic
 
 Offline sharing uses openmotion_project_archive: list projects with openmotion_get_project, export explicit projectIds or all=true, or import an absolute local ZIP sourcePath as independent copies. Retain a stable requestId. Studio All projects and Import projects use the same service. ZIP packages include current source, local assets and fonts; external URLs still require network access. Import does not switch or overwrite an existing project.
 
-For NEW generated media or atomic media capabilities, prefer the Unified Capability Center Meta-Tools: call openmotion_capability_discover (list/describe/quote/providers/models) to inspect live atomic capabilities and provider schemas, openmotion_capability_run with capabilityId (never simulate a live atomic capability with generic model prompts), openmotion_job_manage (list/status/cancel/retry_save/resume) with the original jobId, and openmotion_asset_manage (${assetManageActions.join('/')}) for workspace assets. Use present_asset with a target conversationId and a workspace-relative path or pinned assetId/versionId. For a named GLB clip, pass its exact embedded name as animation. Compatible calls through openmotion_media_use inspect/reference/models/schema/cancel and openmotion_assets_use generate with the full model ID, status with the original jobId, get/read at a pinned assetId/versionId, and import_to_project only for selected film assets remain supported. No project is required for standalone generation. Use openmotion_assets only when tools/list lacks the preferred name; it has no read, so inspect adopted local media with available tools. Keep old media_use jobs on their original Tool/projectId/jobId and never import their project files twice. Image references pin exact image versions: image models with supportsImageReference edit with up to their maxInputImages (one for local Codex and OpenDesign account models), and video models that report maxInputImages take one image as the first frame; first-and-last-frame video is unavailable. Use resume with the original jobId and a stable requestId to check a failed/interrupted Cloud task with a known remoteId, without uploading inputs or submitting another paid generation. Cancelled jobs and confirmed remote failures cannot resume. Use retry_save only for retained local outputs (savePending); regeneration is a separate paid request requiring authorization. Studio offers Check original task on eligible failed jobs. Reference counts follow the selected model before any reference file is read; there is no fixed library count ceiling. Local Codex/account editing remains one image, video remains one first frame, and project referenceAsset remains image-only. Follow the shared generation boundary in production/materials. Keep credentials in Settings, obtain missing spend consent, explain unsupported capabilities and proposed alternatives, and do not silently downgrade. Regenerate only within the asset count and spend the user explicitly approved, including any retries they approved; otherwise ask before another paid request; unknown outcomes require original-job inspection, not a new paid submission.
+For NEW generated media or atomic media capabilities, prefer the Unified Capability Center Meta-Tools: call openmotion_capability_discover (list/describe/quote/providers/models) to inspect live atomic capabilities and provider schemas, openmotion_capability_run with capabilityId (never simulate a live atomic capability with generic model prompts), openmotion_job_manage (list/status/cancel/retry_save/resume) with the original jobId, and openmotion_asset_manage (${assetManageActions.join('/')}) for workspace assets. Use present_asset with a target conversationId and a workspace-relative path or pinned assetId/versionId. For a named GLB clip, pass its exact embedded name as animation. Compatible calls through openmotion_media_use inspect/reference/models/schema/cancel and openmotion_assets_use generate with the full model ID, status with the original jobId, get/read at a pinned assetId/versionId, and import_to_project only for selected film assets remain supported. No project is required for standalone generation. Use openmotion_assets only when tools/list lacks the preferred name; it has no read, so inspect adopted local media with available tools. Keep old media_use jobs on their original Tool/projectId/jobId and never import their project files twice. Image references pin exact image versions: image models with supportsImageReference edit with up to their maxInputImages (one for local Codex and OpenDesign account models), and video models that report maxInputImages take one image as the first frame; first-and-last-frame video is unavailable. Use resume with the original jobId and a stable requestId to check an eligible failed/interrupted Cloud task with a known remoteId, without uploading inputs or submitting another paid generation. Cancelled jobs and confirmed remote failures cannot resume. ${settledAudioInstruction} Use retry_save only for retained local outputs (savePending); regeneration is a separate paid request requiring authorization. Studio offers Check original task on eligible failed jobs. Reference counts follow the selected model before any reference file is read; there is no fixed library count ceiling. Local Codex/account editing remains one image, video remains one first frame, and project referenceAsset remains image-only. Follow the shared generation boundary in production/materials. Keep credentials in Settings, obtain missing spend consent, explain unsupported capabilities and proposed alternatives, and do not silently downgrade. Regenerate only within the asset count and spend the user explicitly approved, including any retries they approved; otherwise ask before another paid request. For other unknown outcomes, inspect the original job. Never resubmit automatically.
 
 For Workflows (scenario runs), load the workflow's grouped Skills first—call openmotion_get_skill for library:* Skills and resources/read for openmotion://workflow/*/start guides—then call openmotion_assets_use with action=scenario and scenario.command (catalog, list, get, create, update_brief, update_step, generate, sync, add_pool, add_iteration, link_design, link_motion, embed_image, export). Identify the active run and current expectedRevision with list/get before mutating, and re-read on conflicts. Direct media generation inside a workflow run uses command=generate + command=sync; Agent-processed or refined workspace assets save back into the active workflow run version's Assets and step history atomically via command=add_pool with recordIteration=true (passing stepId and source="agent" on each item) and a stable requestId. Link HTML pages via command=link_design and editable Motion projects via command=link_motion. For Batch Content Optimization, call openmotion_assets_use with action=batch (catalog, create, start, get, retry_failed, cancel, export) to adapt or optimize up to 50 items concurrently across mcp-pipeline, agent-optimize, or scenario-matrix modes; for automation triggers, call action=trigger (list, create, update, delete, fire, runs).
 Local fonts use openmotion://fonts/index and per-family resources for selection and on-demand preparation; openmotion_import_assets imports the selected local files and optional licenses with actual metadata and relative CSS. Check required copy and mixed-script rendering before delivery. 素材通过 openmotion_import_assets 批量持久导入实际本机附件，检查逐项结果；再用 openmotion_edit_project 保存原生 HTML/CSS/JS 和可选需求，传 expectedRevision、expectedVersionId 及稳定 requestId。冲突时重新读，不盲目覆盖 GUI 修改。

@@ -25,7 +25,7 @@ export function createToolRegistry<T extends { name: string }, E extends { name:
   const extensionNames = extensions.map(tool => tool.name);
   const allowedExtensions = allowedExtensionsByProfile[phaseOne ? 'phase1' : profile] ?? [];
   assert(extensions.length === 0 || allowedExtensions.length > 0, 'MCP extensions require the phase-one or opendesign profile');
-  assert(extensionNames.every(name => allowedExtensions.includes(name) || (profile === 'phase1-cloud' && ['openmotion_game_wechat', 'openmotion_game_customize'].includes(name))), 'Unknown MCP optional extension');
+  assert(extensionNames.every(name => allowedExtensions.includes(name) || (profile === 'phase1-cloud' && ['openmotion_game_wechat', 'openmotion_game_customize', 'opendesign_publish'].includes(name))), 'Unknown MCP optional extension');
   assert.equal(new Set(extensionNames).size, extensionNames.length, 'Duplicate MCP optional extensions');
   assert(extensionNames.every(name => !byName.has(name)), 'MCP optional extension shadows an implementation');
   return { profile, tools: [...names.map(name => byName.get(name)!), ...extensions] as (T | E)[], instructions: definition.instructions == null ? null : workflowEntryGuide + ' ' + (phaseOne ? templateDiscoveryGuide + ' ' + skillDiscoveryGuide + ' ' : '') + definition.instructions };

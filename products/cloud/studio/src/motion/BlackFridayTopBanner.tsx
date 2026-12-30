@@ -1,3 +1,4 @@
+import { upgradeReadiness } from './upgradeReadiness';
 import { useCloudWebMode } from './entitlementModalBus';
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Button } from 'open-design-ui/button';
@@ -47,15 +48,68 @@ export const CAMPAIGN_BANNER_HEIGHT_VAR = '--om-campaign-banner-height';
 /** Test hook: start a fresh page load. */
 export function resetBlackFridayImpression() { impressionReported = false; }
 
+function useCampaignCountdown(active: boolean, onExpire?: () => void) {
+  const [time, setTime] = useState(() => readBlackFridayCountdown());
+  useEffect(() => {
+    if (!active) return;
+    let timer: number | undefined;
+    const stopTimer = () => {
+      if (timer !== undefined) {
+        window.clearInterval(timer);
+        timer = undefined;
+      }
+    };
+    const tick = () => {
+      if (document.hidden) {
+        stopTimer();
+        return;
+      }
+      if (!blackFridayActive()) {
+        stopTimer();
+        onExpire?.();
+        return;
+      }
+      setTime(readBlackFridayCountdown());
+      if (timer === undefined) {
+        timer = window.setInterval(tick, 1000);
+      }
+    };
+    if (!document.hidden) {
+      timer = window.setInterval(tick, 1000);
+    }
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      stopTimer();
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [active, onExpire]);
+  return time;
+}
+
+function BannerCountdown({ label, onExpire }: { label: string; onExpire?: () => void }) {
+  const time = useCampaignCountdown(true, onExpire);
+  return (
+    <div className={styles.countdown} role="timer" aria-live="off">
+      <span className={styles.timerLabel}>{label}</span>
+      <time className={styles.timer} dateTime={time.datetime}>
+        <span className={styles.timerSeg}>{time.hours}</span>
+        <span className={styles.timerSep} aria-hidden="true">:</span>
+        <span className={styles.timerSeg}>{time.minutes}</span>
+        <span className={styles.timerSep} aria-hidden="true">:</span>
+        <span className={styles.timerSeg}>{time.seconds}</span>
+      </time>
+    </div>
+  );
+}
+
 /** `onClose` is the visitor's dismissal; `onExpire` hides the banner when the campaign window ends while the page is open. */
 export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onClose: () => void; onExpire?: () => void; trackingPage: CreativePage }) {
   const cloudWeb = useCloudWebMode();
   const { locale, t } = useI18n();
-  const { account, error: accountError } = useAccountSummary();
-  const accountPending = cloudWeb && account === null && !accountError;
+  const { account } = useAccountSummary();
+  const readiness = upgradeReadiness(account, cloudWeb && !isDesktopApp(), { annualOffer: true });
   const isUltra = account?.state === 'signed-in' && !account.billingUnavailable && isUltraPlanTier(account.plan);
   const isTeamNonOwner = account?.state === 'signed-in' && resolveWorkspaceBillingNotice(account).isTeamNonOwner;
-  const [time, setTime] = useState(() => readBlackFridayCountdown());
   const bannerRef = useRef<HTMLElement>(null);
   const { content: placements, status: cmsStatus } = useGlobalPlacementsState(locale);
   const startedColdRef = useRef(cmsStatus === 'loading');
@@ -65,7 +119,7 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   // fall back to native campaign rendering if Prism is unreachable (`error`).
   const cmsEmpty = cmsStatus === 'ready' && cmsNotices.length === 0;
   const cmsHidden = cmsPending || cmsEmpty;
-  const bannerHidden = isUltra || isTeamNonOwner || cmsHidden || accountPending;
+  const bannerHidden = isUltra || isTeamNonOwner || cmsHidden || readiness !== 'ready';
   const [slideIndex, setSlideIndex] = useState(0);
   const [rotationPaused, setRotationPaused] = useState(false);
   const activeCmsNotice = cmsNotices.length > 0 ? cmsNotices[slideIndex % cmsNotices.length] : null;
@@ -78,14 +132,14 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   }, [cmsEmpty, onExpire]);
 
   useEffect(() => {
-    if (cmsHidden || cmsNotices.length < 2 || rotationPaused) return;
+    if (bannerHidden || cmsNotices.length < 2 || rotationPaused) return;
     const timer = window.setInterval(() => {
       if (!document.hidden) {
         setSlideIndex((idx) => (idx + 1) % cmsNotices.length);
       }
     }, rotationMs);
     return () => window.clearInterval(timer);
-  }, [cmsHidden, cmsNotices.length, rotationMs, rotationPaused]);
+  }, [bannerHidden, cmsNotices.length, rotationMs, rotationPaused]);
 
   // Publish the banner's rendered height on its host container so first-screen layouts below it
   // can subtract it instead of overflowing the viewport. Removed again when the banner unmounts or CMS hides it.
@@ -112,7 +166,6 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   const routeCtxRef = useRef(routeCtx);
   routeCtxRef.current = routeCtx;
   const v2ImpressionReportedRef = useRef(false);
-  // Touchpoint 03: the exposure may fire before the account is read (plan `unknown`); clicks carry the plan.
   const yearEnd = yearEndFields('ye_03', { account, campaign: true });
   const markCheckoutReturn = useCheckoutReturnRefresh(trackingPage, 'bf_banner');
   useEffect(() => {
@@ -152,39 +205,15 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
     return onTrackingV2Activated(emitV2View);
   }, [bannerHidden, routeCtx.suppressed, routeCtx.page, routeCtx.scene]);
 
-  useEffect(() => {
-    if (bannerHidden) return;
-    let timer: number | undefined;
-    const stopTimer = () => {
-      if (timer !== undefined) {
-        window.clearInterval(timer);
-        timer = undefined;
-      }
-    };
-    const tick = () => {
-      if (document.hidden) {
-        stopTimer();
-        return;
-      }
-      if (!blackFridayActive()) {
-        stopTimer();
-        onExpire?.();
-        return;
-      }
-      setTime(readBlackFridayCountdown());
-      if (timer === undefined) {
-        timer = window.setInterval(tick, 1000);
-      }
-    };
-    if (!document.hidden) {
-      timer = window.setInterval(tick, 1000);
-    }
-    document.addEventListener('visibilitychange', tick);
-    return () => {
-      stopTimer();
-      document.removeEventListener('visibilitychange', tick);
-    };
-  }, [bannerHidden, onExpire]);
+  const cmsOverride = resolveOverrideContent(activeCmsNotice?.overrideContent, 'opengame');
+  const shadowNeedsCountdown = Boolean(
+    cmsOverride?.html?.includes('data-placement-countdown')
+    || activeCmsNotice?.contentHtml?.includes('data-placement-countdown'),
+  );
+  const showCountdown = activeCmsNotice ? activeCmsNotice.countdown?.enabled !== false : true;
+  // Only tick parent state every second when a Shadow DOM placement embeds a countdown
+  // or when the native leaf countdown is hidden (so campaign expiration still triggers).
+  const parentCountdown = useCampaignCountdown(!bannerHidden && (shadowNeedsCountdown || Boolean(cmsOverride) || !showCountdown), onExpire);
 
   if (bannerHidden) return null;
 
@@ -192,7 +221,6 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   const spmC = cmsSpm.spmC || 'top_notice';
   const spmFull = cmsSpm.fullSpm || 'top_notice.year_end_2026';
   const cmsCta = resolvePlacementCta(activeCmsNotice?.cta, 'opengame');
-  const cmsOverride = resolveOverrideContent(activeCmsNotice?.overrideContent, 'opengame');
 
   // Hosted web builds open Pricing through this deployment's upgrade handoff (bound to the account and workspace).
   const bannerHref = (id: string, persistAuthContext?: boolean) => {
@@ -210,7 +238,9 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
     });
   };
   const pricingHref = bannerHref(entryId);
-  const countdownText = `${time.hours}:${time.minutes}:${time.seconds}`;
+  const countdownText = shadowNeedsCountdown
+    ? `${parentCountdown.hours}:${parentCountdown.minutes}:${parentCountdown.seconds}`
+    : undefined;
   const method = (event: MouseEvent) => event.detail === 0 ? 'keyboard' as const : 'pointer' as const;
   function claimOffer(event: MouseEvent<HTMLAnchorElement>) {
     const clickedEntryId = entryIdRef.current;
@@ -286,9 +316,9 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
     bfCta: cmsCta?.label || t('Claim now'),
     closeLabel: activeCmsNotice?.closeLabel || t('Close campaign banner'),
   };
-  const showCountdown = activeCmsNotice ? activeCmsNotice.countdown?.enabled !== false : true;
   const dismissible = activeCmsNotice?.dismissible !== false;
   const ctaTargetProps = cmsCta?.openInNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : pricingLinkTargetProps();
+  const offerClassName = cmsNotices.length > 1 ? `${styles.offer} ${styles.offerRotating}` : styles.offer;
 
   return (
     <aside
@@ -324,29 +354,20 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
       ) : (
         <div className={styles.content}>
           {showCountdown && (
-            <div className={styles.countdown} role="timer" aria-live="off">
-              <span className={styles.timerLabel}>{copy.timerLabel}</span>
-              <time className={styles.timer} dateTime={time.datetime}>
-                <span className={styles.timerSeg}>{time.hours}</span>
-                <span className={styles.timerSep} aria-hidden="true">:</span>
-                <span className={styles.timerSeg}>{time.minutes}</span>
-                <span className={styles.timerSep} aria-hidden="true">:</span>
-                <span className={styles.timerSeg}>{time.seconds}</span>
-              </time>
-            </div>
+            <BannerCountdown label={copy.timerLabel} onExpire={onExpire} />
           )}
           {activeCmsNotice?.contentHtml ? (
             <PlacementShadowHtml
-              className={styles.offer}
+              className={offerClassName}
               html={activeCmsNotice.contentHtml}
               tracking={activeCmsNotice.tracking}
               fallbackAttributedUrl={pricingHref}
               countdownText={countdownText}
-              extraCss=":host{display:inline-flex;align-items:center;max-width:100%;}span,b,strong{word-break:keep-all;overflow-wrap:break-word;}"
+              extraCss=":host{display:inline-flex;align-items:center;justify-content:center;max-width:100%;text-wrap:balance;}span,b,strong{word-break:keep-all;overflow-wrap:break-word;}"
               onLinkClick={trackShadowLinkClick}
             />
           ) : (
-            <p className={styles.offer}>
+            <p className={offerClassName}>
               {copy.offerBefore}
               <b>{copy.offerHighlight}</b>
               {copy.offerAfter}

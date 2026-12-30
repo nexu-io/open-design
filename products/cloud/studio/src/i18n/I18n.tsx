@@ -1,3 +1,4 @@
+import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ensureActiveLocaleNamespaces,
@@ -15,6 +16,7 @@ import {
   type MessageValues,
 } from './messages';
 import { pageMetadata } from '../../../packages/design-system/metadata.js';
+import { parseLocalizedHtmlCommunityPath } from '../../../shared/localized-html-community';
 export {
   languages,
   isLocale,
@@ -156,17 +158,22 @@ export function I18nProvider({ children, initialLocale, initialRouteLocale }: {
     const prismLocale = locale === 'zh-CN' ? 'zh' : locale === 'pt-BR' ? 'pt-br' : locale.toLowerCase();
     document.documentElement.setAttribute('data-prism-locale', prismLocale);
     syncDesktopLocale(locale);
-    const metadata = pageMetadata(locale, cloudDiskless);
-    document.title = metadata.title;
-    for (const attribute of ['name', 'property'] as const) {
-      for (const [key, value] of Object.entries(metadata[attribute])) {
-        let element = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
-        if (!element) {
-          element = document.createElement('meta');
-          element.setAttribute(attribute, key);
-          document.head.append(element);
+    const isHtmlCommunityRoute =
+      typeof window !== 'undefined'
+      && htmlCommunityAvailable() && parseLocalizedHtmlCommunityPath(window.location?.pathname ?? '') !== null;
+    if (!isHtmlCommunityRoute) {
+      const metadata = pageMetadata(locale, cloudDiskless);
+      document.title = metadata.title;
+      for (const attribute of ['name', 'property'] as const) {
+        for (const [key, value] of Object.entries(metadata[attribute])) {
+          let element = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
+          if (!element) {
+            element = document.createElement('meta');
+            element.setAttribute(attribute, key);
+            document.head.append(element);
+          }
+          element.content = value;
         }
-        element.content = value;
       }
     }
     const onStorage = (event: StorageEvent) => {

@@ -14,6 +14,8 @@ import { resolveActiveWorkspaceRoute } from './routeRegistry';
 export const LAZY_PAGE_MODULE_PATHS = [
   'motion/ExploreStudios.tsx',
   'super-agent/SuperAgentWorkspace.tsx',
+  'motion/html-community/HtmlCommunityPage.tsx',
+  'motion/profile/ProfilePage.tsx',
   'motion/MotionStudioPage.tsx',
   'motion/CinemaStudioPage.tsx',
   'motion/CreativeWorkspace.tsx',
@@ -40,9 +42,13 @@ export const LAZY_PAGE_MODULE_PATHS = [
   'motion/MobileEditorDesktopGuide.tsx',
 ] as const;
 
+const communityNamespaces = ['core', 'super-agent', 'game', 'settings', 'scenario'] as const;
+
 export const LAZY_PAGE_I18N_MANIFEST: Record<typeof LAZY_PAGE_MODULE_PATHS[number], readonly I18nNamespace[]> = {
   'motion/ExploreStudios.tsx': ['skills', 'design'],
   'super-agent/SuperAgentWorkspace.tsx': ['super-agent', 'game', 'settings'],
+  'motion/html-community/HtmlCommunityPage.tsx': communityNamespaces,
+  'motion/profile/ProfilePage.tsx': communityNamespaces,
   'motion/MotionStudioPage.tsx': ['assets', 'skills'],
   'motion/CinemaStudioPage.tsx': ['assets', 'skills'],
   'motion/CreativeWorkspace.tsx': ['assets', 'game', 'super-agent'],
@@ -72,6 +78,8 @@ export const LAZY_PAGE_I18N_MANIFEST: Record<typeof LAZY_PAGE_MODULE_PATHS[numbe
 export type LazyPageKey =
   | 'agent'
   | 'explore'
+  | 'htmlCommunity'
+  | 'profile'
   | 'motion'
   | 'cinema'
   | 'creative'
@@ -154,6 +162,8 @@ export function resolveInitialRoutePreloadKey(pathname: string, search: string, 
   switch (route.id) {
     case 'not-found': return 'notFound';
     case 'explore': return 'explore';
+    case 'html-community': return 'htmlCommunity';
+    case 'profile': return 'profile';
     case 'agent':
     case 'game':
       // RouteViewport mounts LazySuperAgentWorkspace for both agent and game routes.
@@ -218,6 +228,8 @@ export function preloadInitialRouteForLocation(pathname: string, search: string,
 /** Map a top-bar studio or navigation id to its lazy chunk(s) and warm them. */
 export function preloadStudioRoute(target: string): void {
   if (target === 'explore') { preloadWorkspacePage('explore'); return; }
+  if (target === 'html-community') { preloadWorkspacePage('htmlCommunity'); return; }
+  if (target === 'profile') { preloadWorkspacePage('profile'); return; }
   if (target === 'design') { preloadWorkspacePage('design'); preloadWorkspacePage('agent'); return; }
   if (target === 'cinema') { preloadWorkspacePage('cinema'); return; }
   if (target === 'agent' || target === 'game' || target === 'motion') { preloadWorkspacePage('agent'); return; }
@@ -240,6 +252,14 @@ export function preloadAllWorkspacePages(): Promise<unknown[]> {
 }
 
 export const LazyExploreStudios = lazyPage('explore', loadExplorePage, LAZY_PAGE_I18N_MANIFEST['motion/ExploreStudios.tsx']);
+
+export const LazyHtmlCommunityPage = lazyPage('htmlCommunity', () =>
+  import('../motion/html-community/HtmlCommunityPage').then(module => ({ default: module.HtmlCommunityPage })),
+LAZY_PAGE_I18N_MANIFEST['motion/html-community/HtmlCommunityPage.tsx']);
+
+export const LazyProfilePage = lazyPage('profile', () =>
+  import('../motion/profile/ProfilePage').then(module => ({ default: module.ProfilePage })),
+LAZY_PAGE_I18N_MANIFEST['motion/profile/ProfilePage.tsx']);
 
 export const LazySuperAgentWorkspace = lazyPage('agent', loadSuperAgentPage, LAZY_PAGE_I18N_MANIFEST['super-agent/SuperAgentWorkspace.tsx']);
 

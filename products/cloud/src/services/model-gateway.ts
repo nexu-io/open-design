@@ -1,5 +1,7 @@
+import type { VelaBlock } from './vela-preflight.ts';
+import { type ReferenceUpload } from './vela-reference.ts';
 import { signupGrantImageModel, NB3_LITE_MODEL, signupGrantState, signupUsageState, type SignupGrant } from '../../shared/signup-grant.ts';
-import type { GatewayStatus, Modality, Model } from '../../shared/gateway.ts';
+import { SETTLED_AUDIO_MESSAGE, type GatewayStatus, type Modality, type Model } from '../../shared/gateway.ts';
 import type { ObservedRemoteMediaTask, SuperAgentLiveMediaRemoteEndpoint } from '../../shared/live-media-types.ts';
 import { BILLING_ATTENTION_ERROR_CODES, CONCURRENCY_GATE_ERROR_CODES } from '../../shared/monetization-gate.ts';
 import { mcpAccountRecoveryUrl } from '../../shared/product-identity.ts';
@@ -11,6 +13,8 @@ import { MockModelGateway, type MockModelGatewayOptions } from './mock-model-ada
 import { OpenDesignModelGateway, type OpenDesignGatewayOptions } from './opendesign-adapter.ts';
 
 export interface GatewayCallContext {
+  /** Server-side job snapshot. Never derived from model parameters. */
+  readonly mediaSdkEnabled?: boolean;
   readonly workspaceId: string;
   readonly externalWorkspaceId?: string | null;
   readonly externalUserId?: string | null;
@@ -51,6 +55,15 @@ export interface GatewayUploadedInput {
   readonly remoteAssetId: string;
   readonly role?: 'first_frame' | 'last_frame' | 'reference';
 }
+
+export interface GatewaySubmissionKey {
+  operation: 'images.generations' | 'images.edits' | 'videos.tasks';
+  idempotencyKey: string;
+  fingerprint: string;
+  binding: string;
+}
+
+export type GatewayRecoveryInput = Pick<GatewaySubmitInput, 'jobId' | 'requireSignupGrant' | 'modality' | 'modelId'>;
 
 export interface GatewaySubmitInput {
   readonly requireSignupGrant?: boolean;
@@ -145,13 +158,21 @@ export interface TranscriptSegment {
 export interface PlatformModelGateway {
   readonly providerId: 'opendesign';
   readonly mode: 'opendesign' | 'mock';
+  resolveMediaSdk?(ctx: GatewayCallContext): Promise<boolean>;
   listMediaModels(ctx: GatewayCallContext, options?: { refresh?: boolean }): Promise<Model[]>;
+  estimateMedia?(ctx: GatewayCallContext, spec: Record<string, unknown>): Promise<Record<string, unknown>>;
   listLinkModels?(ctx: GatewayCallContext): Promise<LinkModelEntry[]>;
+  preflightReferences?(ctx: GatewayCallContext, input: GatewaySubmitInput, cachedCount?: number): Promise<void>;
   uploadReference(
     ctx: GatewayCallContext,
-    input: { bytes: Buffer; mimeType: string; idempotencyKey: string },
+    input: ReferenceUpload,
   ): Promise<{ remoteAssetId: string }>;
-  submitTask(ctx: GatewayCallContext, input: GatewaySubmitInput): Promise<{ remoteTaskId: string }>;
+  recoverTask?(ctx: GatewayCallContext, input: GatewayRecoveryInput, key: GatewaySubmissionKey): Promise<string | undefined>;
+  submitTask(
+    ctx: GatewayCallContext,
+    input: GatewaySubmitInput,
+    save?: (key: GatewaySubmissionKey) => Promise<void>,
+  ): Promise<{ remoteTaskId: string }>;
   pollTask(
     ctx: GatewayCallContext,
     input: { modality: Modality; remoteTaskId: string },
@@ -228,8 +249,7 @@ export const GATEWAY_ERROR_MESSAGES: Readonly<Record<string, string>> = {
     'OpenDesign could not confirm whether this request ran, so it was not resubmitted. Inspect the original task before retrying.',
   media_execution_unknown:
     'OpenDesign could not confirm whether this request ran, so it was not resubmitted. Inspect the original task before retrying.',
-  audio_outcome_unknown:
-    'OpenDesign could not confirm the audio task outcome, so it was not resubmitted. Inspect the original task before retrying.',
+  audio_outcome_unknown: SETTLED_AUDIO_MESSAGE,
   provider_error:
     'The model provider could not complete this request. Try again later or choose another model.',
   asr_provider_unconfigured:
@@ -238,11 +258,14 @@ export const GATEWAY_ERROR_MESSAGES: Readonly<Record<string, string>> = {
 
 export const OUTCOME_UNKNOWN_CODES: ReadonlySet<string> = new Set([
   'request_state_unknown',
+  'request_in_progress',
+  'output_recovery_pending',
   'media_execution_unknown',
   'audio_outcome_unknown',
 ]);
 
 export class GatewayError extends Error {
+  readonly preflight?: VelaBlock;
   readonly code: string;
   readonly status?: number;
   readonly retryable: boolean;
@@ -251,6 +274,8 @@ export class GatewayError extends Error {
   readonly upstreamCode?: string;
   /** Structured allowlisted parameter names rejected by AMR (from `issues[].path` / `error.param`). */
   readonly invalidParams?: readonly string[];
+  readonly invalidReason?: string;
+  readonly unsafeVideoAdaptation?: boolean;
   /** Explicit upstream cooldown delay in milliseconds parsed from `Retry-After` or reset metadata. */
   readonly retryAfterMs?: number;
 
@@ -262,7 +287,10 @@ export class GatewayError extends Error {
       retryable?: boolean;
       outcomeUnknown?: boolean;
       upstreamCode?: string;
+      preflight?: VelaBlock;
       invalidParams?: readonly string[];
+      invalidReason?: string;
+      unsafeVideoAdaptation?: boolean;
       retryAfterMs?: number;
     } = {},
   ) {
@@ -273,7 +301,10 @@ export class GatewayError extends Error {
     this.retryable = options.retryable ?? false;
     this.outcomeUnknown = options.outcomeUnknown ?? OUTCOME_UNKNOWN_CODES.has(code);
     this.upstreamCode = options.upstreamCode;
+    this.preflight = options.preflight;
     this.invalidParams = options.invalidParams;
+    this.invalidReason = options.invalidReason;
+    this.unsafeVideoAdaptation = options.unsafeVideoAdaptation;
     this.retryAfterMs = options.retryAfterMs;
   }
 }
@@ -310,7 +341,8 @@ export function classifyGatewayError(
     && !(
       code
       && (
-        CONCURRENCY_GATE_ERROR_CODES.has(code)
+        OUTCOME_UNKNOWN_CODES.has(code)
+        || CONCURRENCY_GATE_ERROR_CODES.has(code)
         || code === 'provider_concurrency_exceeded'
         || code === 'model_limit_exceeded'
       )
@@ -345,6 +377,7 @@ export function normalizeGatewayErrorMessage(code?: string, status?: number): st
   if (code && Object.hasOwn(GATEWAY_ERROR_MESSAGES, code)) {
     return GATEWAY_ERROR_MESSAGES[code];
   }
+  if (code && OUTCOME_UNKNOWN_CODES.has(code)) return GATEWAY_ERROR_MESSAGES.request_state_unknown;
   if (status === 401) return GATEWAY_ERROR_MESSAGES.unauthorized;
   if (status === 403) return code ? 'This workspace or model is not authorized for the request. Sync models or contact support.' : GATEWAY_ERROR_MESSAGES.forbidden_api_key;
   if (status === 402 && !code) return GATEWAY_ERROR_MESSAGES.insufficient_balance;
@@ -373,7 +406,7 @@ export function createPlatformModelGateway(
     | 'OPENDESIGN_ASR_URL'
     | 'OPENDESIGN_BILLING_SYNC_ENABLED'
   > &
-    Partial<Pick<AppConfig, 'OPENDESIGN_INTERNAL_API_TOKEN'>>,
+    Partial<Pick<AppConfig, 'OPENDESIGN_INTERNAL_API_TOKEN' | 'OPENDESIGN_CONSOLE_URL'>>,
   options: CreateGatewayOptions = {},
 ): PlatformModelGateway {
   if (config.MODEL_GATEWAY_MODE === 'mock') {
@@ -394,6 +427,7 @@ export function createPlatformModelGateway(
     s2sApiKey: internalToken,
     asrUrl: config.OPENDESIGN_ASR_URL,
     billingSyncEnabled: config.OPENDESIGN_BILLING_SYNC_ENABLED,
+    consoleUrl: config.OPENDESIGN_CONSOLE_URL,
     ...options.opendesign,
   });
 }
@@ -413,10 +447,12 @@ export function buildGatewayStatus(
   const freeWallet = nonIncluded && billing?.plan?.trim().toLowerCase() === 'free' && billing.hasWalletBalance === true;
   const entitledModelIds: string[] = [];
   const signupGrantOnlyModelIds: string[] = [];
+  const imageIds = new Set<string>();
+  const scopedGo = nonIncluded && billing.plan === 'go' && !billing.unavailable;
   for (const model of models) {
     if (!billing || model.provider !== 'opendesign' || model.source !== 'live') continue;
     if (model.modality !== 'image') {
-      if (freeWallet) entitledModelIds.push(model.id);
+      if (freeWallet || scopedGo) entitledModelIds.push(model.id);
       continue;
     }
     // Older Go catalogs also list locked models. Only Lite had implicit access.
@@ -427,9 +463,9 @@ export function buildGatewayStatus(
       if (billing.unavailable || grantState !== 'active' || !covered) continue;
       signupGrantOnlyModelIds.push(model.id);
     }
+    imageIds.add(model.id);
     entitledModelIds.push(model.id);
   }
-  const imageIds = new Set(entitledModelIds);
   const modalities: readonly Modality[] = ['image', 'video', 'audio'];
   const capabilities = modalities.map((modality) => {
     const matching = models.filter((model) => model.modality === modality

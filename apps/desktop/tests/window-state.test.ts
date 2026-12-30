@@ -34,7 +34,8 @@ function fixture() {
   const areas = [primary, external];
   screen.getPrimaryDisplay = () => ({ workArea: areas[0] });
   screen.getAllDisplays = () => areas.map(workArea => ({ workArea }));
-  function open() {
+  screen.getDisplayMatching = (frame: typeof center) => ({ workArea: frame.x < 0 ? external : primary });
+  function open(opener?: Electron.BrowserWindow) {
     const win = Object.assign(new EventEmitter(), {
       bounds: center, max: false, full: false, minimized: false,
       setBounds: (bounds: typeof center) => { win.bounds = bounds; },
@@ -44,13 +45,43 @@ function fixture() {
       maximize() { win.max = true; win.emit("maximize"); },
       setFullScreen(value: boolean) { win.full = value; win.emit(value ? "enter-full-screen" : "leave-full-screen"); },
     });
-    attach(win);
+    attach(win, opener);
     win.emit("show");
     return win;
   }
   const disk = () => JSON.parse(readFileSync(path, "utf8")).data;
   return { open, areas, disk, path };
 }
+
+it("offsets a new window from its opener and reverses at the work area edge", t => {
+  const { open } = fixture();
+  const first = open();
+  t.after(() => { first.emit("closed"); });
+  const second = open(first);
+  t.after(() => { second.emit("closed"); });
+  assert.deepEqual(second.bounds, { ...center, x: 152, y: 106 });
+  first.bounds = { ...large, x: -1920, y: 340 };
+  const third = open(first);
+  t.after(() => { third.emit("closed"); });
+  assert.deepEqual(third.bounds, { ...large, x: -1952, y: 308 });
+});
+
+it("opens a visible normal window over a maximized or fullscreen opener", t => {
+  const { open } = fixture();
+  const first = open();
+  t.after(() => { first.emit("closed"); });
+  first.bounds = external;
+  for (const mode of ["max", "full"] as const) {
+    first[mode] = true;
+    const next = open(first);
+    t.after(() => { next.emit("closed"); });
+    assert.equal(next.max || next.full, false);
+    assert.ok(next.bounds.x > external.x && next.bounds.y > external.y);
+    assert.ok(next.bounds.x + next.bounds.width <= 0 && next.bounds.y + next.bounds.height <= external.height);
+    first[mode] = false;
+    first.emit("focus");
+  }
+});
 
 it("centers invalid or unavailable frames and fits a small primary work area", () => {
   const { open, areas, path } = fixture();

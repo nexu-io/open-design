@@ -816,10 +816,7 @@ export function publicPreviewRoutes(
       return c.json({ ok: true, acceptedCount: 0, droppedCount: 0 }, 202);
     }
     const slug = c.req.param('slug');
-    const clientIp = resolveTrustedClientIp(c.req.raw.headers, {
-      trustProxyHops,
-      fallback: 'unknown',
-    });
+    const clientIp = resolveTrustedClientIp(c, trustProxyHops, 'unknown');
     const ipAllowed = await shareRateLimiter.allow('share-tracking-ip', clientIp, {
       perKeyLimit: perIpLimit,
     });

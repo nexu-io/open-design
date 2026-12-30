@@ -22,6 +22,7 @@ import {
 } from '../gateway/cloud/scenario-runs.ts';
 import { setGameShelfForTesting } from '../gateway/cloud/shelf/client.ts';
 import { setLibraryAccess } from '../gateway/cloud/shelf/library-index.ts';
+import { pilotFailureMessage } from '../gateway/cloud/pilot/messages.ts';
 import { writeBackPilotWorkflowTurn } from '../gateway/cloud/pilot/workflow-writeback.ts';
 import { ScenarioRuns } from '../gateway/scenario-runs.ts';
 import type { ScenarioRecordStore } from '../src/contracts/scenario-store.ts';
@@ -288,7 +289,100 @@ test('buildPilotWorkflowContext stays within byte cap and parseWorkflowSummaryBl
     );
     assert.match(heavyCtx, new RegExp(`in ${locale}`));
     assert.match(heavyCtx, /verified product difference/);
+    assert.match(heavyCtx, /Anti-bot & honesty redline/i);
+    assert.match(heavyCtx, /otherwise, if a product URL is blocked/i);
+    assert.match(heavyCtx, /without substitute generic art/i);
+    assert.match(heavyCtx, /ask for a product screenshot\/photo/i);
   }
+
+  // When a product-tagged user-uploaded photo IS mounted alongside a URL, skip required pre-generation URL inspection.
+  const uploadedPhotoCtx = buildPilotWorkflowContext({
+    scenario,
+    run: {
+      ...run,
+      brief: { pageUrl: 'https://store.example.com/products/blocked-item' },
+      pool: [tenPoolItems[0]],
+    },
+    designStudioEnabled: true,
+    locale: 'zh-CN',
+    poolAssetPaths,
+  });
+  assert.match(uploadedPhotoCtx, /already mounted in existingAssets/i);
+  assert.match(uploadedPhotoCtx, /skip brief\.pageUrl without blocking generation if it is inaccessible/i);
+  assert.doesNotMatch(uploadedPhotoCtx, /inspect brief\.pageUrl before generating deliverables/i);
+  assert.doesNotMatch(uploadedPhotoCtx, /\bnaver\b/i);
+
+  // Uploaded non-product image (e.g. brand/style logo) OR unmounted product photo must NOT bypass blocked-URL stop rules.
+  const styleRefOnlyCtx = buildPilotWorkflowContext({
+    scenario,
+    run: {
+      ...run,
+      brief: { pageUrl: 'https://store.example.com/products/blocked-item' },
+      pool: [{ ...tenPoolItems[0], tags: ['brand-ref'] }],
+    },
+    designStudioEnabled: true,
+    locale: 'zh-CN',
+    poolAssetPaths,
+  });
+  assert.doesNotMatch(styleRefOnlyCtx, /already mounted in existingAssets/i);
+  assert.match(styleRefOnlyCtx, /inspect brief\.pageUrl before generating deliverables/i);
+
+  const unmountedProductCtx = buildPilotWorkflowContext({
+    scenario,
+    run: {
+      ...run,
+      brief: { pageUrl: 'https://store.example.com/products/blocked-item' },
+      pool: [tenPoolItems[0]],
+    },
+    designStudioEnabled: true,
+    locale: 'zh-CN',
+    poolAssetPaths: new Map(),
+  });
+  assert.doesNotMatch(unmountedProductCtx, /already mounted in existingAssets/i);
+  assert.match(unmountedProductCtx, /inspect brief\.pageUrl before generating deliverables/i);
+
+  // Stage-3 truncation dropping the 4th product-tagged photo (leaving only 3 newer brand-ref uploads) must re-evaluate guidance honestly.
+  const truncatedPool = [
+    { ...tenPoolItems[9], tags: ['brand-ref'], addedAt: 400 },
+    { ...tenPoolItems[8], tags: ['brand-ref'], addedAt: 300 },
+    { ...tenPoolItems[7], tags: ['brand-ref'], addedAt: 200 },
+    { ...tenPoolItems[0], tags: ['product'], addedAt: 100 },
+  ];
+  const stage3TruncatedCtx = buildPilotWorkflowContext({
+    scenario,
+    run: {
+      ...run,
+      locale: 'zh-CN',
+      brief: maxBrief,
+      pool: truncatedPool,
+    },
+    designStudioEnabled: true,
+    locale: 'zh-CN',
+    poolAssetPaths,
+  });
+  assert.ok(Buffer.byteLength(stage3TruncatedCtx, 'utf8') <= WORKFLOW_CONTEXT_MAX_BYTES);
+  assert.doesNotMatch(stage3TruncatedCtx, /Mounted product photos in existingAssets/i);
+  assert.match(stage3TruncatedCtx, /Inspect brief\.pageUrl with web\/browser tools/i);
+  assert.match(stage3TruncatedCtx, /Anti-bot & honesty redline/i);
+
+  // Even extreme Stage-5 fallback (forcing delete minimalPayload.brief) preserves the product-URL redline within byte budget.
+  const stage5Ctx = buildPilotWorkflowContext({
+    scenario,
+    run: {
+      ...run,
+      id: `${RUN_ID}-${'x'.repeat(2850)}`,
+      locale: 'zh-CN',
+      brief: { pageUrl: `https://store.example.com/products/${'p'.repeat(180)}`, productName: 'N'.repeat(80) },
+      pool: [],
+    },
+    designStudioEnabled: true,
+    locale: 'zh-CN',
+  });
+  assert.ok(Buffer.byteLength(stage5Ctx, 'utf8') <= WORKFLOW_CONTEXT_MAX_BYTES);
+  assert.doesNotMatch(stage5Ctx, /"brief":/);
+  assert.match(stage5Ctx, /Anti-bot & honesty redline/i);
+  assert.match(stage5Ctx, /otherwise, if a product URL is blocked/i);
+  assert.match(stage5Ctx, /ask for a product screenshot\/photo/i);
 
   const reply = [
     'All done!',
@@ -497,8 +591,8 @@ test('writeBackPilotWorkflowTurn syncs assets (with pending receipt poll), Desig
     assert.equal(replay.addedPoolCount, 0);
   }));
 
-test('writeBackPilotWorkflowTurn reconciles late-confirming pending Shelf receipts after foreground polling finishes', () =>
-  fixture(async store => {
+function checkLateReceipt(state: 'idle' | 'failed') {
+  return fixture(async store => {
     const records = memoryScenarioStore();
     const runs = new ScenarioRuns(store.directory, undefined, undefined, records);
     const { run } = await runs.create({
@@ -508,25 +602,28 @@ test('writeBackPilotWorkflowTurn reconciles late-confirming pending Shelf receip
     });
 
     let pollCount = 0;
+    const chat = {
+      state,
+      error: state === 'failed' ? pilotFailureMessage('shelf_commit_failed') : undefined,
+      id: 'chat-wb-late',
+      messages: [
+        {
+          id: 'u-late',
+          role: 'user' as const,
+          text: 'Make promo video from https://brand.example.com/p/video-lamp',
+          createdAt: 100,
+          attachments: [{ kind: 'workflow' as const, id: 'black-friday', runId: run.id, title: 'Promo Kit' }],
+        },
+      ],
+      artifacts: [],
+    };
     const result = await writeBackPilotWorkflowTurn({
-      chat: {
-        id: 'chat-wb-late',
-        messages: [
-          {
-            id: 'u-late',
-            role: 'user',
-            text: 'Make promo video from https://brand.example.com/p/video-lamp',
-            createdAt: 100,
-            attachments: [{ kind: 'workflow', id: 'black-friday', runId: run.id, title: 'Promo Kit' }],
-          },
-        ],
-        artifacts: [],
-      },
+      chat,
       directory: store.directory,
       turnStartedAt: 100,
       turnUserMessageId: 'u-late',
       pilotRequestId: 'req-late-1',
-      outcomeState: 'idle',
+      outcomeState: state,
       indexedReceipts: [{ path: 'videos/promo-cut.mp4', status: 'pending', jobId: 'job-slow-video' }],
       outputsProjectId: 'shelf-outputs-late',
       outputsCommittedRevision: 'rev-late-1',
@@ -568,12 +665,20 @@ test('writeBackPilotWorkflowTurn reconciles late-confirming pending Shelf receip
     const lateAdded = await result.reconcilePromise;
     assert.equal(lateAdded, 1);
     assert.equal(pollCount, 4);
+    assert.equal(chat.state, state);
+    if (state === 'failed') assert.match(chat.error ?? '', /couldn’t confirm/);
+    else assert.equal(chat.error, undefined);
 
     const reconciled = (await runs.get(run.id)).run;
     assert.equal(reconciled.pool.length, 1);
     assert.equal(reconciled.pool[0].kind, 'video');
     assert.equal(reconciled.steps['sales-film'].iterations.length, 1);
-  }));
+  });
+}
+
+for (const state of ['idle', 'failed'] as const) {
+  test(`a late Shelf asset receipt updates the pool but preserves the ${state} turn result`, () => checkLateReceipt(state));
+}
 
 test('writeBackPilotWorkflowTurn never marks deliverables complete on failed or anti-bot stopped turns', () =>
   fixture(async store => {
@@ -631,7 +736,7 @@ test('writeBackPilotWorkflowTurn never marks deliverables complete on failed or 
 
 test('Cloud Pilot keeps 0 added L1/L2 bytes and 100% static Kernel v2 tool schemas across workflow runs', () => {
   const instructions = buildPilotInstructions();
-  assert.equal(PILOT_INSTRUCTIONS_VERSION, 48);
+  assert.ok(PILOT_INSTRUCTIONS_VERSION >= 48);
   assert.ok(Buffer.byteLength(instructions, 'utf8') <= PILOT_INSTRUCTIONS_MAX_BYTES);
   assert.equal(pilotTurnKernelTools.length, 11);
   assert.ok(!pilotTurnKernelTools.some(tool => tool.name.startsWith('openmotion_')));

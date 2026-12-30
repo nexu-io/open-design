@@ -20,13 +20,14 @@ import type { AuthContext } from '../contracts/auth.ts';
 import type { DesignOwner, DesignReceipt } from '../contracts/design-store.ts';
 import { CloudError } from '../contracts/errors.ts';
 import type { DesignWebPublishService } from './design-web-publish.ts';
+import { assetTooLarge, prepareDesignAsset, type DesignAssetLibrary } from './external-design-asset.ts';
 import type { ExternalGameToolMeta } from './external-game-projects.ts';
 
 type Args = Record<string, unknown>;
 
 export interface ExternalDesignClientPort {
   listExternalProjects(owner: DesignOwner): Promise<InternalDesignProjectDto[]>;
-  getExternalProjectDetail(owner: DesignOwner, projectId: string): Promise<InternalDesignGetResponse>;
+  getExternalProjectDetail(owner: DesignOwner, projectId: string, commitRequestKeys?: string[]): Promise<InternalDesignGetResponse>;
   createExternalProject(
     owner: DesignOwner,
     input: {
@@ -49,6 +50,8 @@ export interface ExternalDesignClientPort {
       projectId: string;
       basis: string;
       requestKey: string;
+      inputHash?: string;
+      importPath?: string;
       puts: Array<{ path: string; contentBase64: string }>;
       deletes?: string[];
       entry?: string;
@@ -76,6 +79,7 @@ export interface ExternalDesignProjectHandler {
 
 export interface ExternalDesignToolOptions {
   client: ExternalDesignClientPort;
+  assets?: DesignAssetLibrary;
   publication?: Pick<DesignWebPublishService, 'status' | 'change'>;
   appOrigin: string;
 }
@@ -258,8 +262,56 @@ function resolveProjectRevision(
   throw new CloudError('NOT_FOUND', 'Design project version not found.');
 }
 
-function mapDesignError(error: unknown, name: ExternalGameToolName): never {
-  if (error instanceof CloudError) throw error;
+function unconfirmedWrite(cause?: unknown): CloudError {
+  return new CloudError('SERVICE_UNAVAILABLE', 'Could not confirm the Design write. Read the live project files first or retry later with the same request_id and identical arguments.', {
+    status: 503, applied: 'unknown', retryable: cause instanceof CloudError ? cause.retryable : undefined, cause,
+  });
+}
+
+function conflictingWrite(): CloudError {
+  return new CloudError('REQUEST_ID_CONFLICT', 'Use a fresh requestId for a different Design write.', { applied: false });
+}
+
+function textSummary(count: number): string {
+  return `External MCP write (${count} file${count === 1 ? '' : 's'})`;
+}
+
+type WriteManifest = Array<{ path: string; sha256: string; size: number }>;
+
+function validRevision(value: unknown): value is string {
+  return typeof value === 'string' && /^[1-9]\d*$/.test(value);
+}
+
+function validManifest(files: WriteManifest): boolean {
+  return Array.isArray(files) && files.every(file => typeof file?.path === 'string' && file.path &&
+    typeof file.sha256 === 'string' && /^[a-f0-9]{64}$/.test(file.sha256) &&
+    Number.isSafeInteger(file.size) && file.size >= 0) && new Set(files.map(file => file.path)).size === files.length;
+}
+
+// Legacy text commits prove only a base revision and the resulting files. Studio can edit the summary.
+function verifyLegacyWrite(
+  versions: InternalDesignGetResponse['versions'],
+  saved: { revision: string; files: WriteManifest },
+  expected: string,
+  files: Array<{ path: string; body: string }>,
+): void {
+  const basis = versions.find(v => v.id === expected || v.revision === expected);
+  if (!basis || !validRevision(basis.revision) || !validManifest(basis.files)) throw unconfirmedWrite();
+  if (BigInt(basis.revision) + 1n !== BigInt(saved.revision)) throw conflictingWrite();
+  const manifest = new Map(basis.files.map(file => [file.path, file.sha256]));
+  for (const file of files) manifest.set(file.path, createHash('sha256').update(file.body).digest('hex'));
+  if (manifest.size !== saved.files.length || saved.files.some(file => manifest.get(file.path) !== file.sha256)) {
+    throw conflictingWrite();
+  }
+}
+
+function mapDesignError(error: unknown, name: ExternalGameToolName, action: unknown): never {
+  if (error instanceof CloudError) {
+    if (name === 'opendesign_file_write' && error.status >= 500 && error.applied === undefined) {
+      throw unconfirmedWrite(error);
+    }
+    throw error;
+  }
   const issue = error as { code?: string; status?: number; message?: string; retryAfterMs?: number } | null;
   if (issue?.status === 409 || issue?.code === 'VERSION_CONFLICT' || issue?.code === 'REVISION_CONFLICT' || issue?.code === 'conflict') {
     if (name === 'opendesign_project_write') {
@@ -284,7 +336,7 @@ function mapDesignError(error: unknown, name: ExternalGameToolName): never {
   if (issue?.status === 403 || issue?.code === 'FORBIDDEN') {
     throw new CloudError('FORBIDDEN', issue?.message || 'Design project access denied.', { status: 403, applied: false });
   }
-  if (issue?.status === 413) throw tooLarge();
+  if (issue?.status === 413) throw action === 'import_asset' ? assetTooLarge() : tooLarge();
   if (issue?.status === 400 || issue?.code === 'INVALID_ARGUMENT' || issue?.code === 'INVALID_PATH') {
     throw new CloudError('INVALID_ARGUMENT', issue?.message || 'Invalid Design project request.', { status: 400, applied: false });
   }
@@ -582,41 +634,110 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
         };
       }
 
-      if (name === 'opendesign_file_write' && args.action === 'write') {
-        const puts = validateFileBatch(args.files);
+      if (name === 'opendesign_file_write' && (args.action === undefined || args.action === 'write' || args.action === 'import_asset')) {
+        const importing = args.action === 'import_asset';
+        const files = importing ? [] : validateFileBatch(args.files);
+        if (importing && args.path !== undefined && !visibleDesignPath(args.path)) {
+          throw new CloudError('INVALID_PATH', 'Use a relative Design asset path.');
+        }
         const rawExpected = requireVersion(args.expectedVersionId);
         const rawRequestId = requireRequestId(args.requestId);
-        const detail = await client.getExternalProjectDetail(auth, projectId);
-        const project = detail.project;
-        if (!project || project.trashedAt) {
+        // Share the legacy project key across actions so concurrent imports and text writes serialize.
+        const requestKey = 'od-mcp:' + requestDigest([projectId, rawRequestId]);
+        const detail = await client.getExternalProjectDetail(auth, projectId, [requestKey]);
+        const project = detail?.project;
+        if (project === null || project?.trashedAt) {
           throw new CloudError('PROJECT_NOT_FOUND', 'Design project not found.', { status: 404, applied: false });
         }
-        if (project.writable === false) {
+        if (project?.id !== projectId || typeof project.writable !== 'boolean') throw unconfirmedWrite();
+        if (!project.writable) {
           throw new CloudError('FORBIDDEN', 'This Design project is read-only.', { status: 403, applied: false });
         }
-        // Accept either a Shelf revision ("1", "2") or a version UUID mapped to its Shelf revision.
-        const matchedVersion = (detail.versions ?? []).find(v => v.id === rawExpected);
-        const basis = matchedVersion?.revision ? String(matchedVersion.revision) : rawExpected;
-        const requestKey = 'od-mcp:' + requestDigest([projectId, rawRequestId]);
-        const saved = await client.commitExternalProjectFiles(auth, {
-          projectId,
-          basis,
-          requestKey,
-          puts: puts.map(file => ({
-            path: file.path,
-            contentBase64: Buffer.from(file.body, 'utf8').toString('base64'),
-          })),
-          entry: project.entry,
-          title: project.title,
-          summary: `External MCP write (${puts.length} file${puts.length === 1 ? '' : 's'})`,
-        });
-        return {
-          studio: 'design',
-          projectId,
-          versionId: String(saved.revision),
-          files: puts.map(file => file.path),
-          studioUrl: designStudioUrl(appOrigin, projectId, clientName),
+        const receipt = detail.commitReceipts?.[requestKey];
+        if (receipt === undefined ||
+            !Array.isArray(detail.versions) || !validRevision(project.headRevision) ||
+            !detail.versions.every(v => typeof v?.id === 'string' && v.id && validRevision(v.revision) && Array.isArray(v.files))) {
+          throw unconfirmedWrite();
+        }
+        const inputHash = sha256Json([projectId, rawExpected, importing
+          ? ['import_asset', args.assetId, args.versionId, args.path ?? null]
+          : ['write', files]]);
+        const confirm = (saved: Omit<InternalDesignCommitResponse, 'files'> & { files: WriteManifest }) => {
+          const { versionId, revision, inputHash: actual, importPath, files: manifest } = saved;
+          if (typeof versionId !== 'string' || !versionId.trim() || !validRevision(revision) || !validManifest(manifest) ||
+              (actual !== null && (typeof actual !== 'string' || !/^[a-f0-9]{64}$/.test(actual))) ||
+              (importPath !== null && (typeof importPath !== 'string' || !visibleDesignPath(importPath)))) {
+            throw unconfirmedWrite();
+          }
+          if (actual === null) {
+            if (importPath !== null) throw unconfirmedWrite();
+            if (importing) {
+              // A mixed API rollout can save an import without a digest.
+              if (!args.path || manifest.some(file => file.path === args.path)) throw unconfirmedWrite();
+              throw conflictingWrite();
+            }
+            verifyLegacyWrite(detail.versions, { revision, files: manifest }, rawExpected, files);
+          } else if (actual !== inputHash) {
+            throw conflictingWrite();
+          }
+          if (importing !== Boolean(importPath) || (importPath && args.path !== undefined && args.path !== importPath)) {
+            throw unconfirmedWrite();
+          }
+          const paths = importPath ? [importPath] : files.map(file => file.path);
+          const present = new Set(manifest.map(file => file.path));
+          if (paths.some(path => !present.has(path))) throw unconfirmedWrite();
+          return {
+            studio: 'design', projectId, versionId: revision, files: paths,
+            ...(importPath ? { path: importPath } : {}),
+            studioUrl: designStudioUrl(appOrigin, projectId, clientName),
+          };
         };
+        if (receipt !== null) {
+          const saved = detail.versions.find(v => v.id === receipt.versionId);
+          if (!saved?.revision) throw unconfirmedWrite();
+          return confirm({ ...receipt, revision: saved.revision, files: saved.files });
+        }
+
+        // A numeric revision can be live in Shelf before Pilot registers it in SQL.
+        const basis = validRevision(rawExpected) ? rawExpected : importing
+          ? resolveProjectRevision(detail, rawExpected).revision
+          : String(detail.versions.find(v => v.id === rawExpected)?.revision || rawExpected);
+        const asset = importing ? await prepareDesignAsset(options.assets, auth, args).catch(async error => {
+          if (error instanceof CloudError && ['INVALID_ARGUMENT', 'INVALID_PATH', 'ASSET_TOO_LARGE'].includes(error.code)) {
+            throw error;
+          }
+          // An earlier attempt may have committed in Shelf and lost the SQL transaction.
+          // Shelf may also finish after the API transaction timed out. Scope the error to this attempt.
+          const live = await client.snapshotExternalProjectFiles(auth, projectId).catch(() => null);
+          if (!validRevision(live?.revision) || BigInt(live.revision) > BigInt(basis)) throw unconfirmedWrite(error);
+          if (error instanceof CloudError && (error.code === 'ASSET_NOT_FOUND' || error.code === 'ASSET_VERSION_UNAVAILABLE')) {
+            const guidance = 'This attempt wrote nothing. If you tried the same request_id (requestId) before, read the live project files first.';
+            throw new CloudError(error.code, `${error.message} ${guidance}`, { status: error.status, applied: false, cause: error });
+          }
+          throw error;
+        }) : undefined;
+        const puts = asset ? [asset] : files.map(file => ({
+          path: file.path,
+          contentBase64: Buffer.from(file.body, 'utf8').toString('base64'),
+        }));
+        return confirm(await client.commitExternalProjectFiles(auth, {
+          projectId, basis, requestKey, inputHash, puts,
+          ...(asset ? { importPath: asset.path, summary: `Imported ${asset.path}` } : {
+            entry: project.entry, title: project.title, summary: textSummary(puts.length),
+          }),
+        }).catch(error => {
+          if (error?.status !== 409 || !validRevision(basis)) throw error;
+          // versions/add can register an orphaned Shelf write without its request ID.
+          // A different immediate successor proves this input did not win.
+          const next = detail.versions.find(v => v.revision === String(BigInt(basis) + 1n));
+          if (next && validManifest(next.files) && puts.some(put => {
+            const digest = createHash('sha256').update(put.contentBase64, 'base64').digest('hex');
+            return !next.files.some(file => file.path === put.path && file.sha256 === digest);
+          })) throw error;
+          throw new CloudError('VERSION_CONFLICT', 'The revision changed. Read the live project files before retrying.', {
+            status: 409, applied: 'unknown', cause: error,
+          });
+        }));
       }
 
       if (name === 'opendesign_present') {
@@ -653,7 +774,7 @@ export function createExternalDesignTool(options: ExternalDesignToolOptions): Ex
 
       throw new CloudError('INVALID_ARGUMENT', 'Unknown Design project operation.', { status: 400, applied: false });
     } catch (error) {
-      return mapDesignError(error, name);
+      return mapDesignError(error, name, args.action);
     }
   }
 

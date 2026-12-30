@@ -1,3 +1,5 @@
+import type { McpToolCallResponse } from './tool-dispatcher.ts';
+import { GatewayError } from '../services/model-gateway.ts';
 import { ToolInputError } from '../../shared/tool-input-error.ts';
 import { CloudError, isCloudError, type CloudErrorCode } from '../contracts/errors.ts';
 
@@ -28,4 +30,79 @@ export function pilotGameToolError(error: unknown): unknown {
       ...(retryable ? { retryable: true } : {}),
     },
   });
+}
+
+export function formatErrorResult(error: unknown): McpToolCallResponse {
+  if (error instanceof ToolInputError) {
+    const payload = {
+      error: {
+        code: error.code,
+        status: 400,
+        message: error.message,
+        invalid_field: error.invalid_field,
+        validation_rule: error.validation_rule,
+        applied: false,
+      },
+    };
+    return {
+      isError: true,
+      content: [{ type: 'text', text: error.message }],
+      structuredContent: payload,
+    };
+  }
+
+  if (isCloudError(error)) {
+    const legacyCode =
+      typeof error.details?.legacyCode === 'string' ? error.details.legacyCode : undefined;
+    const payload = {
+      error: {
+        code: legacyCode ?? error.code,
+        status: error.status,
+        message: error.message,
+        applied: error.applied ?? false,
+        ...(error.retryable !== undefined ? { retryable: error.retryable } : {}),
+        ...(error.details ? { details: error.details } : {}),
+      },
+    };
+    return {
+      isError: true,
+      content: [{ type: 'text', text: error.message }],
+      structuredContent: payload,
+    };
+  }
+
+  if (error instanceof GatewayError) {
+    const payload = {
+      error: {
+        code: error.code,
+        status: error.status ?? 502,
+        message: error.message,
+        retryable: error.retryable,
+        outcomeUnknown: error.outcomeUnknown,
+        applied: error.outcomeUnknown ? 'unknown' : false,
+      },
+    };
+    return {
+      isError: true,
+      content: [{ type: 'text', text: error.message }],
+      structuredContent: payload,
+    };
+  }
+
+  const message = error instanceof Error ? error.message : 'Tool execution failed';
+  const rawCode =
+    (error as { code?: string })?.code ?? /^([A-Z][A-Z0-9_]+):?/.exec(message)?.[1] ?? 'TOOL_FAILED';
+  const payload = {
+    error: {
+      code: rawCode,
+      status: 500,
+      message,
+      applied: 'unknown',
+    },
+  };
+  return {
+    isError: true,
+    content: [{ type: 'text', text: message }],
+    structuredContent: payload,
+  };
 }

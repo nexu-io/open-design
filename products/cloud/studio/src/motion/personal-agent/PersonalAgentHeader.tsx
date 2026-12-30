@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import type { ChannelPlatform } from '../../../../shared/channels';
@@ -5,17 +6,13 @@ import { Popover } from '../../components/ui/Popover';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
-import { ChannelPlatformIcon, ChannelsHubIcon } from '../ChannelPlatformIcon';
+import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
 import { HelpMenu } from '../AppsCornerEntries';
-import { PersonalAgentAvatar, type AgentExpression } from '../PersonalAgentAvatar';
 import { navigateInternal, type AlertItem } from './personalAgentHelpers';
 
 type PersonalAgentHeaderProps = {
   displayName: string;
-  avatarExpression: AgentExpression;
-  statusText: string;
-  statusDot: string;
-  hideIdentity?: boolean;
+  identity: ReactNode;
   drawerOpen: boolean;
   hasDrawerAttention: boolean;
   enabledChannelCount: number;
@@ -33,10 +30,7 @@ type PersonalAgentHeaderProps = {
 
 export function PersonalAgentHeader({
   displayName,
-  avatarExpression,
-  statusText,
-  statusDot,
-  hideIdentity = false,
+  identity,
   drawerOpen,
   hasDrawerAttention,
   enabledChannelCount,
@@ -55,25 +49,8 @@ export function PersonalAgentHeader({
 
   return (
     <>
-      <header className="om-pa-topbar" data-compact={hideIdentity ? 'true' : undefined}>
-        {!hideIdentity && (
-          <div className="om-pa-identity-stack">
-            <PersonalAgentAvatar
-              name={displayName}
-              expression={avatarExpression}
-            />
-            <div className="om-pa-identity-info">
-              <span className="om-pa-state-dot" data-state={statusDot} aria-hidden="true" />
-              <span className="om-subtitle om-pa-identity-title-row">
-                <span>{displayName}</span>
-              </span>
-              <span className="om-eyebrow om-pa-identity-meta" role="status" aria-live="polite">
-                <span>{statusText}</span>
-              </span>
-            </div>
-          </div>
-        )}
-
+      <header className="om-pa-topbar" data-compact={!identity || undefined}>
+        {identity}
         <div className="om-pa-topbar-actions">
           {!hideConnectChannel && (
             <Tooltip
@@ -94,7 +71,7 @@ export function PersonalAgentHeader({
                     ))}
                   </span>
                 ) : (
-                  <ChannelsHubIcon size={15} />
+                  <RemixIcon name="chat-1-line" size={16} />
                 )}
                 <span>
                   {enabledChannelCount > 0

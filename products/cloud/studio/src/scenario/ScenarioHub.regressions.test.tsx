@@ -58,6 +58,7 @@ vi.mock('../super-agent/StudioLauncherModelPicker', () => ({
 }));
 
 import { ScenarioHub } from './ScenarioHub';
+import { heroSignupGrantGuidance, productUrlGuidance } from './adsStudioSeed';
 
 function makeChrome(overrides: Partial<WorkspaceChrome> = {}): WorkspaceChrome {
   return {
@@ -490,5 +491,37 @@ describe('ScenarioHub review regressions', () => {
     const secondPayload = vi.mocked(chrome.openInSuperAgent!).mock.calls[1]?.[0];
     const secondWorkflow = secondPayload?.attachments?.find(item => item.kind === 'workflow');
     expect(secondWorkflow?.workflowChannel).toBe('all-channel');
+  });
+
+  it('uses platform-agnostic screenshot/link placeholder copy and guides blocked product URLs to screenshot upload', async () => {
+    const chrome = makeChrome();
+    await renderHub(chrome);
+
+    const textarea = host.querySelector<HTMLTextAreaElement>('.om-sume-composer-input')!;
+    expect(textarea.placeholder).toMatch(/screenshot/i);
+    expect(textarea.placeholder).toMatch(/URL/i);
+    expect(textarea.placeholder).not.toMatch(/\bNaver\b/i);
+
+    const blockedUrlRule = productUrlGuidance('https://shop.example.com/item/1', false, false) ?? '';
+    expect(blockedUrlRule).toMatch(/without fabricating product details or generating substitute generic artwork/i);
+    expect(blockedUrlRule).toMatch(/product-page screenshot/i);
+
+    const photoWithUrlRule = productUrlGuidance('https://shop.example.com/item/1', false, true) ?? '';
+    expect(photoWithUrlRule).toMatch(/uploaded product photo\/screenshot/i);
+    expect(photoWithUrlRule).toMatch(/skip inaccessible pages/i);
+
+    const starterUrlRule = heroSignupGrantGuidance(
+      {
+        enabled: true,
+        status: 'active',
+        balanceUsd: '1',
+        expiresAt: null,
+        defaultImageModelId: 'both-modes',
+        models: [{ publicModelId: 'both-modes', requestKind: 'image_generations', imageToImage: true, maxInputImages: 1 }],
+      },
+      'url',
+    ) ?? '';
+    expect(starterUrlRule).toMatch(/upload a product photo or product-page screenshot/i);
+    expect(starterUrlRule).not.toMatch(/working product link|working link/i);
   });
 });

@@ -1184,6 +1184,7 @@ describe('OPEND-8245 multimodal asset persistence & savePending retry metrics', 
   it('tracks consecutive exhausted failures per (product, surface) and resets to 0 on success or retry recovery', async () => {
     recordMediaAssetPersist({ outcome: 'failed_exhausted', failureCode: 'storage_failed', product: 'opendesign', surface: 'cloud' });
     recordMediaAssetPersist({ outcome: 'failed_exhausted', failureCode: 'timeout', product: 'opendesign', surface: 'cloud' });
+    recordMediaAssetPersist({ outcome: 'failed_exhausted', failureCode: 'entitlement_required', product: 'opendesign', surface: 'cloud' });
     recordMediaAssetPersist({ outcome: 'failed_exhausted', failureCode: 'storage_failed', product: 'opentv', surface: 'cloud' });
 
     assert.equal(

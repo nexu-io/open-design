@@ -1,4 +1,5 @@
 import type { AssetReference } from '../../../shared/asset-library';
+import { STUDIO_LOGOUT_REVISION } from '../../../shared/draft-carry';
 import type { ScenarioId } from '../../../shared/scenarios';
 import { activeSignupGrant, signupGrantSupportsImage, type SignupGrantUsage } from '../../../shared/signup-grant';
 import type { WorkflowChannelPack } from '../../../shared/workflow-channel';
@@ -8,7 +9,12 @@ const MARKETING_STUDIO_USED_PREFIX = 'om.marketingStudio.used.v2:';
 
 export function productUrlGuidance(urlPart: string | undefined, starter: boolean, hasPhoto: boolean) {
   if (!urlPart) return null;
-  if (!starter) return `- Product URL guidance: Inspect ${urlPart} using available web/browser tools to ground the exact product name, appearance, selling points, price, and official product photos (import useful product photos into the asset library for visual consistency). If the site hits an anti-bot wall, login wall, or CAPTCHA, do not fabricate product details — stop concisely and ask the user for a product screenshot or photo.`;
+  if (!starter) {
+    if (hasPhoto) {
+      return `- Product URL guidance: Ground visuals primarily in the uploaded product photo/screenshot. Use ${urlPart} only for verifiable product facts, and skip inaccessible pages without blocking generation.`;
+    }
+    return `- Product URL guidance: Inspect ${urlPart} using available web/browser tools to ground the exact product name, appearance, selling points, price, and official product photos (import useful product photos into the asset library for visual consistency). If the site hits an anti-bot wall, rate limit, login wall, CAPTCHA, or empty shell with no verifiable product details, stop immediately without fabricating product details or generating substitute generic artwork — reply in 1–2 plain jargon-free sentences asking the user to paste or upload a product photo or product-page screenshot (or send the product name and key selling points).`;
+  }
   if (hasPhoto) return `- Product URL guidance: Keep the uploaded photo as the sole reference. Use ${urlPart} only for verifiable product facts. Skip inaccessible pages.`;
   return `- Product URL guidance: Inspect ${urlPart} for verified product facts and an official image. Respect access restrictions. Follow the starter credit rules above if the page or image is unavailable.`;
 }
@@ -39,11 +45,11 @@ export function heroSignupGrantGuidance(
     guidance.push(`Use the uploaded product photo as the sole reference with: ${withPhoto}.`);
   } else if (withPhoto) {
     guidance.push(`After importing one product photo, use it as the sole reference with: ${withPhoto}.`);
-    guidance.push('If import fails, stop and ask the user to upload a product photo (exactly one photo, do not suggest multiple uploads) or share a working product link.');
+    guidance.push('If import fails, stop and in 1–2 plain sentences ask the user to upload a product photo or product-page screenshot (exactly one photo, do not suggest multiple uploads).');
   }
   if (input === 'url') {
     guidance.push('If the product cannot be verified, stop. Never invent product details or generate a substitute.');
-    if (!withPhoto) guidance.push('Ask for a working link or a verified brief if the page is inaccessible.');
+    if (!withPhoto) guidance.push('In 1–2 plain sentences ask the user to paste key product details if the page is inaccessible.');
   }
   if (withoutPhoto) guidance.push(`Without a reference, use: ${withoutPhoto}.`);
   return guidance.join(' ');
@@ -144,7 +150,7 @@ export type PersistedVisualSeed = {
 const SEED_STORAGE_KEY = 'om-ads-studio-seed';
 const HERO_GUEST_DRAFT_KEY = 'om-ads-hero-guest-draft';
 const HERO_GUEST_DRAFT_TTL_MS = 30 * 60 * 1000;
-const RUN_VISUAL_PREFIX = 'om-ads-run-visual:';
+export const RUN_VISUAL_PREFIX = 'om-ads-run-visual:';
 const RUN_PANEL_STORAGE_PREFIX = 'om-ads-run-panel:';
 const SEED_TTL_MS = 10 * 60 * 1000;
 const STRICT_MODE_REPLAY_MS = 1500;
@@ -168,7 +174,7 @@ export function saveAdsHeroGuestDraft(draft: Omit<AdsHeroGuestDraft, 'createdAt'
   try {
     safeSessionStorage()?.setItem(
       HERO_GUEST_DRAFT_KEY,
-      JSON.stringify({ ...draft, createdAt: Date.now() }),
+      JSON.stringify({ ...draft, createdAt: Date.now(), revision: safeLocalStorage()?.getItem(STUDIO_LOGOUT_REVISION) }),
     );
   } catch {
     // fail-open: browser storage may be unavailable
@@ -182,8 +188,9 @@ export function consumeAdsHeroGuestDraft(): AdsHeroGuestDraft | null {
     const raw = storage?.getItem(HERO_GUEST_DRAFT_KEY);
     if (!raw) return null;
     storage?.removeItem(HERO_GUEST_DRAFT_KEY);
-    const parsed = JSON.parse(raw) as AdsHeroGuestDraft;
+    const parsed = JSON.parse(raw) as AdsHeroGuestDraft & { revision?: string | null };
     if (!parsed || typeof parsed.createdAt !== 'number') return null;
+    if (parsed.revision !== safeLocalStorage()?.getItem(STUDIO_LOGOUT_REVISION)) return null;
     if (Date.now() - parsed.createdAt > HERO_GUEST_DRAFT_TTL_MS) return null;
     return parsed;
   } catch {

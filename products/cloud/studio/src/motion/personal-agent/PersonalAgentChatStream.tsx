@@ -1,4 +1,4 @@
-import { Fragment, type RefObject } from 'react';
+import { Fragment, type ReactNode, type RefObject } from 'react';
 import { Button } from 'open-design-ui/button';
 import { CHANNEL_PLATFORM_CATALOG, type ChannelPlatform } from '../../../../shared/channels';
 import type {
@@ -9,7 +9,6 @@ import type {
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
-import { OdiMiniIcon, PersonalAgentAvatar, type AgentExpression } from '../PersonalAgentAvatar';
 import { SettingsLoading } from '../settingsPrimitives';
 import { PersonalAgentMessageBubble } from './PersonalAgentMessageBubble';
 import { formatDividerTimestamp } from './drawerHelpers';
@@ -32,9 +31,7 @@ type PersonalAgentChatStreamProps = {
   loadingOlder: boolean;
   olderRemainingCount: number;
   displayName: string;
-  avatarExpression: AgentExpression;
-  statusText: string;
-  statusDot: string;
+  emptyIdentity: ReactNode;
   highlightedMsgId: string | null;
   copiedMsgId: string | null;
   savedMsgId: string | null;
@@ -70,9 +67,7 @@ export function PersonalAgentChatStream({
   loadingOlder,
   olderRemainingCount,
   displayName,
-  avatarExpression,
-  statusText,
-  statusDot,
+  emptyIdentity,
   highlightedMsgId,
   copiedMsgId,
   savedMsgId,
@@ -106,7 +101,6 @@ export function PersonalAgentChatStream({
   );
 
   const showTyping = sending && !!pendingUserText;
-  const latestReply = showTyping ? -1 : messages.findLastIndex(message => message.role === 'assistant');
   const isEmpty = !(loading && !hasState) && messages.length === 0 && !pendingUserText;
 
   return (
@@ -122,36 +116,21 @@ export function PersonalAgentChatStream({
           <SettingsLoading />
         ) : isEmpty ? (
           <div className="om-pa-empty">
-            <div className="om-pa-empty-identity">
-              <PersonalAgentAvatar
-                greeting
-                name={displayName}
-                expression={avatarExpression}
-              />
-              <div className="om-pa-identity-info">
-                <span className="om-pa-state-dot" data-state={statusDot} aria-hidden="true" />
-                <span className="om-subtitle om-pa-identity-title-row">
-                  <span>{displayName}</span>
-                </span>
-                <span className="om-eyebrow om-pa-identity-meta" role="status" aria-live="polite">
-                  <span>{statusText}</span>
-                </span>
-              </div>
-            </div>
+            {emptyIdentity}
 
             <div className="om-pa-empty-hero">
               <h2 className="om-title om-pa-empty-title">
                 {t('Bring OpenDesign into your messaging apps — create with a message')}
               </h2>
               <p className="om-muted om-pa-empty-desc" data-quiet="">
-                {t('Images, videos, short dramas, designs, and live deploys — just send a message.')}
+                {t('Send a DM or mention @{name} in a group chat to start creating. Your progress syncs to the web automatically.', { name: displayName })}
               </p>
             </div>
 
             {enabledChannelCount === 0 ? (
               <section className="om-pa-im-card" aria-label={t('Connect a messaging app')}>
                 <div className="om-pa-im-head">
-                  <span className="om-subtitle om-pa-im-kicker">{t('Install {name} in your messaging app', { name: displayName })}</span>
+                  <span className="om-subtitle om-pa-im-kicker">{t('Connect a messaging app')}</span>
                   <Button variant="plain" type="button" className="om-muted om-pa-im-all-btn" data-quiet="" onClick={onManageChannels}>
                     <span>{t('All channels')}</span>
                     <RemixIcon name="arrow-right-s-line" size={14} />
@@ -176,9 +155,6 @@ export function PersonalAgentChatStream({
                     </Button>
                   ))}
                 </div>
-                <p className="om-muted om-pa-im-foot">
-                  {t('Works in DMs and group @mentions, synced with Web.')}
-                </p>
               </section>
             ) : (
               <div className="om-pa-im-connected">
@@ -233,7 +209,6 @@ export function PersonalAgentChatStream({
                   <PersonalAgentMessageBubble
                     msg={msg}
                     assistantName={displayName}
-                    showAvatar={idx === latestReply}
                     groupedPrev={groupedPrev}
                     groupedNext={groupedNext}
                     highlighted={highlightedMsgId === msg.id}
@@ -263,6 +238,8 @@ export function PersonalAgentChatStream({
         )}
         {showTyping && (
           <>
+            {/* Reserve the first timestamp so confirmation does not move the sent bubble. */}
+            {messages.length === 0 && <div className="om-pa-time-divider" aria-hidden="true" />}
             {!pendingAlreadyPersisted && (
               <div className="om-pa-msg-row om-pa-msg-pending" data-role="user">
                 <div className="om-pa-msg-stage" data-role="user">
@@ -283,16 +260,12 @@ export function PersonalAgentChatStream({
                     </article>
                   </div>
                 </div>
-                <div className="om-pa-msg-meta-bar om-pa-msg-meta-visible" data-role="user">
-                  <span className="om-pa-msg-time">{t('Sending…')}</span>
-                </div>
+                {/* Match the confirmed message's timestamp slot without a second progress label. */}
+                <div className="om-pa-msg-meta-bar" data-role="user" aria-hidden="true" />
               </div>
             )}
-            <div className="om-pa-msg-row om-pa-typing-row" data-role="assistant">
+            <div className="om-pa-msg-row om-pa-typing-row" data-role="assistant" data-first-turn={messages.length === 0 || undefined}>
               <div className="om-pa-msg-stage" data-role="assistant">
-                <span className="om-pa-msg-avatar-slot om-pa-typing-avatar" aria-hidden="true">
-                  <OdiMiniIcon size={24} mood="working" />
-                </span>
                 <div className="om-pa-msg-bubble-wrap" data-role="assistant">
                   <article
                     className="om-pa-msg om-pa-msg-thinking"

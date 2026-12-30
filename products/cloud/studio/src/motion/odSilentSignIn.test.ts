@@ -27,6 +27,7 @@ import {
   startOdSilentSignInIfEligible,
 } from './odSilentSignIn';
 import { subscribePrivateAccountChanged } from './swrCache';
+import { setTrackingV2Enabled } from './trackingV2';
 import { getBrowserTrackingDeviceId } from './trackingDeviceId';
 import { resetPublicBaseCache } from '../../../shared/public-base';
 import { DRAFT_CARRY_EXPECTED_KEY } from '../../../shared/draft-carry';
@@ -44,7 +45,7 @@ afterEach(() => {
   odSilentSignInFrame.run = originalRun;
   vi.useRealTimers();
   document.body.innerHTML = '';
-  Reflect.deleteProperty(navigator, 'doNotTrack');
+  vi.unstubAllGlobals();
 });
 
 it('targets a prompt=none sign-in that lands on the lightweight same-origin page with browser device_id', () => {
@@ -54,13 +55,25 @@ it('targets a prompt=none sign-in that lands on the lightweight same-origin page
   expect(target.searchParams.get('hook_id')).toBe('silent_sync');
   expect(target.searchParams.get('returnTo')).toBe('/auth/silent-complete');
   expect(target.searchParams.get('device_id')).toBe(getBrowserTrackingDeviceId());
+  expect(target.searchParams.has('tracking')).toBe(false);
 });
 
-it('omits browser device_id from the silent sign-in URL when browser tracking is suppressed', () => {
-  Object.defineProperty(navigator, 'doNotTrack', { value: '1', configurable: true });
-  const target = new URL(silentSignInFrameUrl(), 'https://apps.example.test');
-  expect(target.searchParams.get('hook_id')).toBe('silent_sync');
-  expect(target.searchParams.has('device_id')).toBe(false);
+it.each(['doNotTrack', 'globalPrivacyControl', 'optOut', 'tracking=off'])('suppresses silent sign-in tracking for %s despite a device cookie', signal => {
+  const original = window.location.href;
+  document.cookie = 'od_device_id=11111111-1111-4111-8111-111111111111; Path=/';
+  if (signal === 'tracking=off') window.history.replaceState(null, '', '/?tracking=off');
+  else if (signal === 'optOut') setTrackingV2Enabled(false);
+  else vi.stubGlobal('navigator', { [signal]: signal === 'doNotTrack' ? '1' : true });
+  try {
+    const target = new URL(silentSignInFrameUrl(), 'https://apps.example.test');
+    expect(target.searchParams.get('hook_id')).toBe('silent_sync');
+    expect(target.searchParams.get('tracking')).toBe('off');
+    expect(target.searchParams.has('device_id')).toBe(false);
+  } finally {
+    window.history.replaceState(null, '', original);
+    setTrackingV2Enabled(true);
+    document.cookie = 'od_device_id=; Max-Age=0; Path=/';
+  }
 });
 
 it('runs one background sync on the first signed-out resolution and shares it with concurrent reads', async () => {

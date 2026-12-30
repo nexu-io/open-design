@@ -1,3 +1,4 @@
+import { resetFailedImport } from '../utils/chunkReload';
 import { Component, useEffect, type ReactNode, type RefObject } from 'react';
 
 export class FlyoutErrorBoundary extends Component<
@@ -7,6 +8,9 @@ export class FlyoutErrorBoundary extends Component<
   state = { hasError: false };
   static getDerivedStateFromError() {
     return { hasError: true };
+  }
+  componentDidCatch(error: unknown) {
+    resetFailedImport(error);
   }
   render() {
     return this.state.hasError ? null : this.props.children;

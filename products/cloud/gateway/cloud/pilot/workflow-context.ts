@@ -23,6 +23,10 @@ export const WORKFLOW_CONTEXT_MAX_BYTES = 4096;
 export const WORKFLOW_POOL_MOUNT_LIMIT = 6;
 
 const PRODUCT_REF_TAGS = new Set(['product', 'product-photo', 'reference', 'brand-ref', 'hero-product']);
+const EXPLICIT_PRODUCT_PHOTO_TAGS = new Set(['product', 'product-photo', 'hero-product']);
+
+const COMPACT_PRODUCT_URL_REDLINE =
+  'Anti-bot & honesty redline: If product photos/screenshots are attached/mounted, use them first and skip blocked URLs; otherwise, if a product URL is blocked or lacks verifiable product facts, stop immediately (overriding delivery/clarification defaults) without substitute generic art or fabricated facts, and in 1–2 plain jargon-free sentences ask for a product screenshot/photo or key info.';
 
 type AssetPoolItem = PoolItem & { ref: Extract<PoolRef, { type: 'asset' }> };
 
@@ -296,7 +300,7 @@ export function buildPilotWorkflowTemplateContext(input: {
 
   const guidance: string[] = [
     "Match the user's language across all replies, ad copy, poster text, scripts, and captions.",
-    'Fact & URL redline: If the user supplies a product URL, inspect it with available web/browser tools; if it hits a login wall, CAPTCHA, or anti-bot block, stop concisely and ask for product photos or key info without fabricating prices, specs, sales, or reviews.',
+    'Fact & URL redline: If user-uploaded product photos or page screenshots are attached, ground deliverables directly in them and skip inaccessible URLs; otherwise if a product URL hits a login wall, CAPTCHA, rate limit, anti-bot block, empty shell, or yields no verifiable product photo or facts, stop immediately (overriding delivery and clarification defaults) without generating substitute/generic campaign artwork or fabricating prices, specs, sales, or reviews, and reply in 1–2 plain jargon-free sentences asking the user to paste or upload a product photo or page screenshot (or key product info).',
     ...(isEcommerceMediaKit
       ? [
           'Product refs: Save useful product photos from any product URL under hidden /workspace/projects/_outputs/.refs/ (excluded from deliverables) and pass their exact paths as reference_images.',
@@ -352,6 +356,7 @@ export function buildPilotWorkflowTemplateContext(input: {
     ...(skippedSteps.length ? { skipped: skippedSteps } : {}),
     guidance: [
       "Match the user's language across all replies, ad copy, poster text, scripts, and captions.",
+      COMPACT_PRODUCT_URL_REDLINE,
       ...(compactEcommerceRule ? [compactEcommerceRule] : []),
     ],
   };
@@ -389,7 +394,8 @@ export function buildPilotWorkflowContext(input: PilotWorkflowContextInput): str
   let selectedOptions = extractWorkflowOptionHints(contextTags);
 
   type ExistingAssetEntry = { label?: string; kind: string; assetId: string; versionId: string; path?: string };
-  let existingAssets: ExistingAssetEntry[] = prioritizeWorkflowPoolAssets(run.pool, 10)
+  const prioritizedPool = prioritizeWorkflowPoolAssets(run.pool, 10);
+  let existingAssets: ExistingAssetEntry[] = prioritizedPool
     .map(item => {
       const ref = item.ref;
       const sandboxPath = poolAssetPaths?.get(`${ref.assetId}:${ref.versionId}`);
@@ -403,6 +409,20 @@ export function buildPilotWorkflowContext(input: PilotWorkflowContextInput): str
     });
 
   const hasUrl = typeof brief.pageUrl === 'string' && brief.pageUrl.trim().length > 0;
+  const mountedProductPhotoKeys = new Set(
+    prioritizedPool
+      .filter(item => {
+        if (item.kind !== 'image' || item.source !== 'upload') return false;
+        const hasProductTag = Array.isArray(item.tags)
+          && item.tags.some(tag => typeof tag === 'string' && EXPLICIT_PRODUCT_PHOTO_TAGS.has(tag.trim().toLowerCase()));
+        if (!hasProductTag) return false;
+        const sandboxPath = poolAssetPaths?.get(`${item.ref.assetId}:${item.ref.versionId}`);
+        return typeof sandboxPath === 'string' && sandboxPath.trim().length > 0;
+      })
+      .map(item => `${item.ref.assetId}:${item.ref.versionId}`),
+  );
+  const hasVisibleMountedProductPhoto = (assets: readonly ExistingAssetEntry[]) =>
+    assets.some(entry => typeof entry.path === 'string' && entry.path.trim().length > 0 && mountedProductPhotoKeys.has(`${entry.assetId}:${entry.versionId}`));
   const hasActiveProductImages = isEcommerceMediaKit && selectedDeliverables.some(item => item.id === 'product-images');
   const hasActiveDetailPoster = isEcommerceMediaKit && selectedDeliverables.some(item => item.id === 'detail-page');
   const hasActiveVideoStep = selectedDeliverables.some(item => item.type === 'video');
@@ -412,12 +432,8 @@ export function buildPilotWorkflowContext(input: PilotWorkflowContextInput): str
 
   const localeRule = `Author all user-facing replies, ad copy, poster text, scripts, and captions in ${effectiveLocale}, matching the user's language.`;
   const redlineRule = hasUrl
-    ? 'Anti-bot & honesty redline: If brief.pageUrl hits a login wall, CAPTCHA, anti-bot block, or yields no verifiable product details, stop immediately without bypassing controls or fabricating prices, sales numbers, specs, or reviews, and concisely ask the user to upload product photos or paste key product info.'
+    ? COMPACT_PRODUCT_URL_REDLINE
     : 'Fact redline: Ground all deliverables strictly in supplied product facts and reference images; never fabricate prices, promotions, sales figures, specs, or buyer reviews.';
-
-  const urlRefRule = isEcommerceMediaKit
-    ? 'Product refs: Save useful product photos from brief.pageUrl under hidden /workspace/projects/_outputs/.refs/ (excluded from deliverables) and pass their exact paths as reference_images so generated posters and videos match the real product; skip any host-blocked image honestly.'
-    : 'Product photo reference: Import useful product photos into the workspace asset library via public-URL asset import so downstream stills and video preserve the real product appearance; skip any host-blocked image and note it honestly.';
 
   const ecommerceDeliverableRules: string[] = isEcommerceMediaKit
     ? [
@@ -439,19 +455,31 @@ export function buildPilotWorkflowContext(input: PilotWorkflowContextInput): str
     ? 'Deliverable scope: Produce only the steps listed in deliverables and skip everything in skipped. Note honestly that steps in unavailableDeliverables are unavailable in this environment.'
     : 'Deliverable scope: Produce only the steps listed in deliverables and skip everything in skipped.';
 
-  const guidanceLines: string[] = [
-    localeRule,
-    ...(hasUrl
-      ? [
-          'Product URL guidance: Use your available web/browser capabilities to inspect brief.pageUrl before generating deliverables, exercising judgment on which product facts matter most for the requested campaign (flexible guidance, not a rigid checklist). Helpful facts for promo videos and e-commerce visual kits typically include 3-5 multi-angle/detail/usage product photos, product title/brand/key specs, overview and core selling points, target audience and usage scenarios, actual listed price/offers if present, and sales volume or 2-3 real buyer review highlights. Ignore unrelated recommended items.',
-          urlRefRule,
-          redlineRule,
-        ]
-      : [redlineRule]),
-    ...ecommerceDeliverableRules,
-    scopeRule,
-    ...(needsSummarySync ? [summaryRule] : []),
-  ];
+  const buildFullGuidance = (assets: readonly ExistingAssetEntry[]) => {
+    const mounted = hasVisibleMountedProductPhoto(assets);
+    const fullUrlRefRule = isEcommerceMediaKit
+      ? mounted
+        ? 'Product refs: User-uploaded product photos are already mounted in existingAssets; use them as the primary visual reference_images and skip fetching inaccessible URLs.'
+        : 'Product refs: Save useful product photos from brief.pageUrl under hidden /workspace/projects/_outputs/.refs/ (excluded from deliverables) and pass their exact paths as reference_images so generated posters and videos match the real product; skip any host-blocked image honestly.'
+      : mounted
+        ? 'Product photo reference: User-uploaded product photos are already mounted in existingAssets; use them as the primary visual reference and skip inaccessible URLs.'
+        : 'Product photo reference: Import useful product photos into the workspace asset library via public-URL asset import so downstream stills and video preserve the real product appearance; skip any host-blocked image and note it honestly.';
+    return [
+      localeRule,
+      ...(hasUrl
+        ? [
+            mounted
+              ? 'Product URL guidance: Uploaded product photos are already mounted in existingAssets; ground visuals directly in them, use brief.pageUrl only optionally for verifiable facts (flexible guidance, not a rigid checklist), and skip brief.pageUrl without blocking generation if it is inaccessible.'
+              : 'Product URL guidance: Use your available web/browser capabilities to inspect brief.pageUrl before generating deliverables, exercising judgment on which product facts matter most for the requested campaign (flexible guidance, not a rigid checklist). Helpful facts for promo videos and e-commerce visual kits typically include 3-5 multi-angle/detail/usage product photos, product title/brand/key specs, overview and core selling points, target audience and usage scenarios, actual listed price/offers if present, and sales volume or 2-3 real buyer review highlights. Ignore unrelated recommended items.',
+            fullUrlRefRule,
+            redlineRule,
+          ]
+        : [redlineRule]),
+      ...ecommerceDeliverableRules,
+      scopeRule,
+      ...(needsSummarySync ? [summaryRule] : []),
+    ];
+  };
 
   const payload: Record<string, unknown> = {
     workflow: scenario.id,
@@ -466,7 +494,7 @@ export function buildPilotWorkflowContext(input: PilotWorkflowContextInput): str
     ...(skippedSteps.length ? { skipped: skippedSteps } : {}),
     ...(unavailableSteps.length ? { unavailableDeliverables: unavailableSteps } : {}),
     ...(existingAssets.length ? { existingAssets } : {}),
-    guidance: guidanceLines,
+    guidance: buildFullGuidance(existingAssets),
   };
 
   let wrapped = wrapContext(payload, true);
@@ -482,6 +510,7 @@ export function buildPilotWorkflowContext(input: PilotWorkflowContextInput): str
   if (existingAssets.length > 5) {
     existingAssets = existingAssets.slice(0, 5);
     payload.existingAssets = existingAssets;
+    payload.guidance = buildFullGuidance(existingAssets);
   }
   wrapped = wrapContext(payload, false);
   if (fitsBudget(wrapped)) return wrapped;
@@ -511,19 +540,22 @@ export function buildPilotWorkflowContext(input: PilotWorkflowContextInput): str
   const compactSummaryRule = needsSummarySync
     ? `Silent \`\`\`${WORKFLOW_SUMMARY_FENCE} JSON at end (no intro, auto-hidden) with brief${hasActiveSocialStep ? ' and socialPosts' : ''}.`
     : null;
-  payload.guidance = [
+  const buildCompactGuidance = (assets: readonly ExistingAssetEntry[]) => [
     localeRule,
     ...(hasUrl
       ? [
-          isEcommerceMediaKit
-            ? 'Inspect brief.pageUrl with web/browser tools as needed (photos, title/specs, selling points, audience/scenarios, listed price/offers, sales/reviews); save ref photos under /workspace/projects/_outputs/.refs/ for reference_images.'
-            : 'Inspect brief.pageUrl with your web/browser tools as needed (photos, title/specs, selling points, audience/scenarios, listed price/offers, sales/reviews); import useful photos via public-URL import.',
+          hasVisibleMountedProductPhoto(assets)
+            ? 'Mounted product photos in existingAssets are the primary visual reference; use brief.pageUrl only optionally for verifiable facts and skip it without blocking generation if inaccessible.'
+            : isEcommerceMediaKit
+              ? 'Inspect brief.pageUrl with web/browser tools as needed (photos, title/specs, selling points, audience/scenarios, listed price/offers, sales/reviews); save ref photos under /workspace/projects/_outputs/.refs/ for reference_images.'
+              : 'Inspect brief.pageUrl with your web/browser tools as needed (photos, title/specs, selling points, audience/scenarios, listed price/offers, sales/reviews); import useful photos via public-URL import.',
         ]
       : []),
     redlineRule,
     ...(compactEcommerceRule ? [compactEcommerceRule] : []),
     ...(compactSummaryRule ? [compactSummaryRule] : []),
   ];
+  payload.guidance = buildCompactGuidance(existingAssets);
   wrapped = wrapContext(payload, false);
   if (fitsBudget(wrapped)) return wrapped;
 
@@ -546,6 +578,7 @@ export function buildPilotWorkflowContext(input: PilotWorkflowContextInput): str
   while (existingAssets.length > 0 && !fitsBudget(wrapped)) {
     existingAssets.pop();
     if (existingAssets.length === 0) delete payload.existingAssets;
+    payload.guidance = buildCompactGuidance(existingAssets);
     wrapped = wrapContext(payload, false);
   }
   if (fitsBudget(wrapped)) return wrapped;
@@ -568,7 +601,10 @@ export function buildPilotWorkflowContext(input: PilotWorkflowContextInput): str
   if (fitsBudget(wrapped)) return wrapped;
 
   delete minimalPayload.brief;
-  minimalPayload.guidance = compactEcommerceRule ? [localeRule, compactEcommerceRule] : [localeRule];
+  const finalRedline = hasUrl ? COMPACT_PRODUCT_URL_REDLINE : redlineRule;
+  minimalPayload.guidance = compactEcommerceRule
+    ? [localeRule, compactEcommerceRule, finalRedline]
+    : [localeRule, finalRedline];
   return wrapContext(minimalPayload, false);
 }
 

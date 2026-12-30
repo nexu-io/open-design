@@ -36,7 +36,8 @@ export function useRotatingIndex(length: number, ms = 2800) {
  * A studio's prompt box: type a brief and send it straight into a new Agent chat of that studio's mode.
  * Sending an empty box prefills the hint shown instead (never sends it).
  */
-export function StudioPromptBox({ hints, mode, onOpenAgent, label }: {
+export function StudioPromptBox({ active = true, hints, mode, onOpenAgent, label }: {
+  active?: boolean;
   hints: readonly string[];
   mode: NonNullable<SuperAgentHandoffPayload['mode']>;
   onOpenAgent: () => void;
@@ -47,6 +48,7 @@ export function StudioPromptBox({ hints, mode, onOpenAgent, label }: {
   const cloudGuest = useIsKnownCloudGuest();
   const [draft, setDraft] = useState(() => readInitialPendingBrief(true, false));
   useUnsentContent(() => Boolean(draft.trim()));
+  const clearBackupRef = useRef(() => {});
   const dispatchBrief = useCallback((prompt: string) => {
     const allowCreativeAlign =
       mode === 'game'
@@ -62,13 +64,15 @@ export function StudioPromptBox({ hints, mode, onOpenAgent, label }: {
       interactionTrack: allowCreativeAlign ? 'creative-align' : 'direct',
       supportsChoiceCard: allowCreativeAlign,
     });
+    clearBackupRef.current();
     setDraft('');
     onOpenAgent();
   }, [mode, onOpenAgent]);
   const dispatchBriefRef = useRef(dispatchBrief);
   dispatchBriefRef.current = dispatchBrief;
-  usePendingBriefAutoResume({
+  clearBackupRef.current = usePendingBriefAutoResume({
     enabled: true, draft,
+    backup: { active, composer: `studio:${mode}`, setDraft },
     chrome,
     requireCloudMode: false,
     page: 'studio',

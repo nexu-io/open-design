@@ -1,7 +1,7 @@
+import { AgentTasksContext, type AgentTasksContextValue } from '../contexts/AgentTasksContext';
+export { useOptionalAgentTasks, type AgentTasksContextValue } from '../contexts/AgentTasksContext';
 import {
-  createContext,
   useCallback,
-  useContext,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -106,29 +106,6 @@ export function useBackgroundTasksPolling(
       window.clearTimeout(timer);
     };
   }, [activeChatId, enabled, hasBackgroundTask, ownerKey, setConversations]);
-}
-
-export type AgentTasksContextValue = {
-  conversations: SuperAgentChatSummary[];
-  externalTasks: SuperAgentExternalTaskSummary[];
-  loading: boolean;
-  refresh: (options?: { fresh?: boolean }) => void;
-  upsertConversation: (chat: SuperAgentChat, summary?: SuperAgentChatSummary) => void;
-  removeConversation: (id: string) => void;
-  dismissExternalTask: (studio: 'game', projectId: string) => Promise<void>;
-  updateConversations: Dispatch<SetStateAction<SuperAgentChatSummary[]>>;
-  togglePin: (id: string, pinned: boolean) => Promise<SuperAgentChat>;
-  rename: (id: string, title: string) => Promise<SuperAgentChat>;
-  remove: (id: string) => Promise<void>;
-  prefetch: (id: string) => void;
-  taskResultRead: (item: SuperAgentChatSummary) => boolean;
-  setViewedChat: (chat: SuperAgentChat | null) => void;
-};
-
-const AgentTasksContext = createContext<AgentTasksContextValue | null>(null);
-
-export function useOptionalAgentTasks(): AgentTasksContextValue | null {
-  return useContext(AgentTasksContext);
 }
 
 type TaskProviderProps = { activeChatId: string | null; children: ReactNode };

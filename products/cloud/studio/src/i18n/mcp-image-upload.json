@@ -1,0 +1,52 @@
+{
+  "zh-CN": {
+    "Upload a local image": "上传本地图片",
+    "Upload my local cover.png to workspace Assets and return its assetId and versionId.": "把我电脑上的 cover.png 上传到工作区素材库，返回 assetId 和 versionId。",
+    "Editors can upload PNG, JPEG, WebP or GIF files up to 16 MiB for free. Storage quotas apply. Reauthorize with assets:write if needed. If Codex blocks the network, allow this upload only or use Assets in Studio. Animated WebP is unsupported. GIFs can have up to 120 frames and 64 million total pixels across all frames.": "编辑者及以上可免费上传不超过 16 MiB 的 PNG、JPEG、WebP 或 GIF，计入存储配额。缺少 assets:write 时请重新授权。若 Codex 限制联网，可仅允许本次上传，或在 Studio 素材库中上传。不支持动态 WebP。GIF 最多 120 帧，所有帧合计不超过 6400 万像素。"
+  },
+  "ja": {
+    "Upload a local image": "ローカル画像をアップロード",
+    "Upload my local cover.png to workspace Assets and return its assetId and versionId.": "手元の cover.png をワークスペースの素材ライブラリにアップロードし、assetId と versionId を教えてください。",
+    "Editors can upload PNG, JPEG, WebP or GIF files up to 16 MiB for free. Storage quotas apply. Reauthorize with assets:write if needed. If Codex blocks the network, allow this upload only or use Assets in Studio. Animated WebP is unsupported. GIFs can have up to 120 frames and 64 million total pixels across all frames.": "編集者以上は 16 MiB 以下の PNG、JPEG、WebP、GIF を無料でアップロードできます。ストレージ上限が適用されます。必要に応じて assets:write を再承認してください。Codex が通信を制限する場合は今回のみ許可するか、Studio の素材ライブラリを使ってください。アニメーション WebP は非対応です。GIF は最大 120 フレーム、全フレーム合計で 6400 万画素までです。"
+  },
+  "ko": {
+    "Upload a local image": "로컬 이미지 업로드",
+    "Upload my local cover.png to workspace Assets and return its assetId and versionId.": "내 컴퓨터의 cover.png를 워크스페이스 소재 라이브러리에 업로드하고 assetId와 versionId를 알려 주세요.",
+    "Editors can upload PNG, JPEG, WebP or GIF files up to 16 MiB for free. Storage quotas apply. Reauthorize with assets:write if needed. If Codex blocks the network, allow this upload only or use Assets in Studio. Animated WebP is unsupported. GIFs can have up to 120 frames and 64 million total pixels across all frames.": "편집자 이상은 16 MiB 이하의 PNG, JPEG, WebP, GIF를 무료로 업로드할 수 있습니다. 저장 공간 한도가 적용됩니다. 필요하면 assets:write 권한을 다시 승인하세요. Codex가 네트워크를 차단하면 이번 업로드만 허용하거나 Studio 소재 라이브러리를 이용하세요. 움직이는 WebP는 지원하지 않습니다. GIF는 최대 120프레임까지 지원하며 전체 프레임의 픽셀 수 합계는 6400만 개 이하입니다."
+  },
+  "de": {
+    "Upload a local image": "Lokales Bild hochladen",
+    "Upload my local cover.png to workspace Assets and return its assetId and versionId.": "Lade meine lokale Datei cover.png in die Arbeitsbereichsbibliothek hoch und gib assetId und versionId zurück.",
+    "Editors can upload PNG, JPEG, WebP or GIF files up to 16 MiB for free. Storage quotas apply. Reauthorize with assets:write if needed. If Codex blocks the network, allow this upload only or use Assets in Studio. Animated WebP is unsupported. GIFs can have up to 120 frames and 64 million total pixels across all frames.": "Ab der Rolle „Editor“ sind PNG, JPEG, WebP und GIF bis 16 MiB kostenlos hochladbar. Das Speicherlimit gilt. Bei Bedarf assets:write erneut autorisieren. Blockiert Codex das Netzwerk, nur diesen Upload zulassen oder die Studio-Bibliothek nutzen. Animiertes WebP wird nicht unterstützt. GIFs dürfen höchstens 120 Einzelbilder und insgesamt 64 Millionen Pixel enthalten."
+  },
+  "fr": {
+    "Upload a local image": "Importer une image locale",
+    "Upload my local cover.png to workspace Assets and return its assetId and versionId.": "Importe mon fichier local cover.png dans la bibliothèque de l’espace de travail et donne-moi son assetId et son versionId.",
+    "Editors can upload PNG, JPEG, WebP or GIF files up to 16 MiB for free. Storage quotas apply. Reauthorize with assets:write if needed. If Codex blocks the network, allow this upload only or use Assets in Studio. Animated WebP is unsupported. GIFs can have up to 120 frames and 64 million total pixels across all frames.": "Les éditeurs peuvent importer gratuitement des PNG, JPEG, WebP ou GIF de 16 MiB maximum, selon le quota de stockage. Si nécessaire, autorisez à nouveau assets:write. Si Codex bloque le réseau, autorisez uniquement cet envoi ou utilisez la bibliothèque de Studio. Le WebP animé est incompatible. Les GIF sont limités à 120 images et à 64 millions de pixels au total."
+  },
+  "ru": {
+    "Upload a local image": "Загрузить локальное изображение",
+    "Upload my local cover.png to workspace Assets and return its assetId and versionId.": "Загрузи файл cover.png с моего компьютера в библиотеку рабочего пространства и верни assetId и versionId.",
+    "Editors can upload PNG, JPEG, WebP or GIF files up to 16 MiB for free. Storage quotas apply. Reauthorize with assets:write if needed. If Codex blocks the network, allow this upload only or use Assets in Studio. Animated WebP is unsupported. GIFs can have up to 120 frames and 64 million total pixels across all frames.": "Редакторы могут бесплатно загружать PNG, JPEG, WebP и GIF до 16 MiB в пределах квоты хранилища. При необходимости заново разрешите assets:write. Если Codex блокирует сеть, разрешите только эту загрузку или используйте библиотеку Studio. Анимированный WebP не поддерживается. В GIF допускается до 120 кадров и до 64 миллионов пикселей суммарно по всем кадрам."
+  },
+  "es": {
+    "Upload a local image": "Subir una imagen local",
+    "Upload my local cover.png to workspace Assets and return its assetId and versionId.": "Sube mi archivo local cover.png a la biblioteca del espacio de trabajo y devuelve su assetId y versionId.",
+    "Editors can upload PNG, JPEG, WebP or GIF files up to 16 MiB for free. Storage quotas apply. Reauthorize with assets:write if needed. If Codex blocks the network, allow this upload only or use Assets in Studio. Animated WebP is unsupported. GIFs can have up to 120 frames and 64 million total pixels across all frames.": "Los editores pueden subir gratis archivos PNG, JPEG, WebP o GIF de hasta 16 MiB dentro de la cuota de almacenamiento. Si hace falta, vuelve a autorizar assets:write. Si Codex bloquea la red, permite solo esta subida o usa la biblioteca de Studio. No se admite WebP animado. Los GIF pueden tener hasta 120 fotogramas y 64 millones de píxeles en total."
+  },
+  "pt-BR": {
+    "Upload a local image": "Enviar uma imagem local",
+    "Upload my local cover.png to workspace Assets and return its assetId and versionId.": "Envie meu arquivo local cover.png à biblioteca do espaço de trabalho e retorne o assetId e o versionId.",
+    "Editors can upload PNG, JPEG, WebP or GIF files up to 16 MiB for free. Storage quotas apply. Reauthorize with assets:write if needed. If Codex blocks the network, allow this upload only or use Assets in Studio. Animated WebP is unsupported. GIFs can have up to 120 frames and 64 million total pixels across all frames.": "Editores podem enviar PNG, JPEG, WebP ou GIF de até 16 MiB sem custo, respeitando a cota de armazenamento. Se necessário, autorize assets:write novamente. Se o Codex bloquear a rede, permita só este envio ou use a biblioteca do Studio. WebP animado não é compatível. Os GIFs podem ter até 120 quadros e 64 milhões de pixels no total."
+  },
+  "it": {
+    "Upload a local image": "Carica un’immagine locale",
+    "Upload my local cover.png to workspace Assets and return its assetId and versionId.": "Carica il file locale cover.png nella libreria dello spazio di lavoro e restituisci assetId e versionId.",
+    "Editors can upload PNG, JPEG, WebP or GIF files up to 16 MiB for free. Storage quotas apply. Reauthorize with assets:write if needed. If Codex blocks the network, allow this upload only or use Assets in Studio. Animated WebP is unsupported. GIFs can have up to 120 frames and 64 million total pixels across all frames.": "Gli editor possono caricare gratuitamente PNG, JPEG, WebP o GIF fino a 16 MiB entro la quota di archiviazione. Se necessario, autorizza di nuovo assets:write. Se Codex blocca la rete, consenti solo questo caricamento o usa la libreria di Studio. Il formato WebP animato non è supportato. I GIF possono contenere fino a 120 fotogrammi e 64 milioni di pixel in totale."
+  },
+  "tr": {
+    "Upload a local image": "Yerel görsel yükle",
+    "Upload my local cover.png to workspace Assets and return its assetId and versionId.": "Bilgisayarımdaki cover.png dosyasını çalışma alanı kitaplığına yükle ve assetId ile versionId değerlerini ver.",
+    "Editors can upload PNG, JPEG, WebP or GIF files up to 16 MiB for free. Storage quotas apply. Reauthorize with assets:write if needed. If Codex blocks the network, allow this upload only or use Assets in Studio. Animated WebP is unsupported. GIFs can have up to 120 frames and 64 million total pixels across all frames.": "Düzenleyiciler depolama kotası dahilinde 16 MiB boyutuna kadar PNG, JPEG, WebP veya GIF dosyalarını ücretsiz yükleyebilir. Gerekirse assets:write iznini yeniden verin. Codex ağı engellerse yalnızca bu yüklemeye izin verin veya Studio kitaplığını kullanın. Animasyonlu WebP desteklenmez. GIF dosyaları en fazla 120 kare ve toplam 64 milyon piksel içerebilir."
+  }
+}

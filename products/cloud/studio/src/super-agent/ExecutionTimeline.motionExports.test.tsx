@@ -7,6 +7,8 @@ import { I18nProvider } from '../i18n/I18n';
 import { ArtifactDeliverableCard } from './ArtifactDeliverableCard';
 import { apiUrl } from '../../../shared/api-paths';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { browserUAs, electronUA } from '../utils/exportDownloadFixtures';
+import { MotionExportHistory } from './motionExportCardPresentation';
 import { ExecutionTimeline } from './ExecutionTimeline';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -116,5 +118,68 @@ describe('ExecutionTimeline motion exports', () => {
     expect(expand.textContent).toContain('Show 2 more audio');
     await act(async () => expand.click());
     expect(groups[1].querySelectorAll('.om-sa-audio-row')).toHaveLength(6);
+  });
+});
+
+describe.each(['conversation', 'history'])('%s download', surface => {
+  it.each([
+    ...browserUAs.map(({ client, ua }) => ({ client, ua, desktop: false, prefix: '', disposition: '', filename: '' })),
+    { client: 'Electron', ua: electronUA, desktop: true, prefix: '',
+      disposition: `attachment; filename="fallback.gif"; filename*=UTF-8''${encodeURIComponent('影片.gif')}`, filename: '影片.gif' },
+    { client: 'legacy', ua: '', desktop: true, prefix: '', disposition: '', filename: 'Film.mp4' },
+    { client: 'legacy', ua: '', desktop: true, prefix: '/studio/_api/site',
+      disposition: 'attachment; filename="stored.webm"', filename: 'stored.webm' },
+    { client: 'Electron', ua: electronUA, desktop: true, prefix: '',
+      disposition: "attachment; filename=clip.mov; filename*=UTF-8''%ZZ", filename: 'clip.mov' },
+  ])('selects export delivery for $client with API prefix "$prefix" and filename "$filename"', async ({ desktop, prefix, ua, disposition, filename }) => {
+    const { resetPublicBaseCache } = await import('../../../shared/public-base');
+    const meta = document.createElement('meta');
+    meta.name = 'od-public-base';
+    meta.content = '/studio';
+    Object.assign(meta.dataset, { origin: location.origin, api: prefix, auth: '/studio/_api/game', assets: '/studio-assets/game' });
+    if (prefix) document.head.append(meta);
+    resetPublicBaseCache();
+    setCachedCloudDisklessMode(true);
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    const notify = vi.fn();
+    const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 503 }));
+    if (ua) vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(ua);
+    else vi.stubGlobal('__OPENMOTION_DESKTOP__', { getChromeState: vi.fn() });
+    try {
+      const artifact = { id: 'e', kind: 'motion-export', title: 'Film', jobId: 'one', createdAt: 1, updatedAt: 1 } as const;
+      act(() => root.render(<I18nProvider initialLocale="en">
+        {surface === 'conversation'
+          ? <ArtifactDeliverableCard artifact={artifact} layout="hero" onNotify={notify} />
+          : <MotionExportHistory clips={[artifact]} onOpen={vi.fn()} onNotify={notify}
+              versions={new Map([['e', { versionNumber: 1, totalVersions: 2, isLatest: false }]])} />}
+      </I18nProvider>));
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      await act(async () => { host.querySelector('a[download]')!.dispatchEvent(event); });
+      if (!desktop) {
+        expect(event.defaultPrevented).toBe(false);
+        expect(host.querySelector('a[download]')!.getAttribute('href')).toBe('/motion-api/exports/one/download');
+        expect(fetch).not.toHaveBeenCalled();
+        return;
+      }
+      expect(event.defaultPrevented).toBe(true);
+      const url = prefix + '/motion-api/exports/one/download?delivery=stream';
+      expect(fetch).toHaveBeenCalledWith(url, expect.objectContaining({ method: 'HEAD' }));
+      expect(notify).toHaveBeenCalledWith(expect.stringMatching(/download failed/i), 'error');
+      fetch.mockResolvedValue(new Response(null, { headers: { 'Content-Disposition': disposition } }));
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+      await act(async () => { host.querySelector('a[download]')!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); });
+      expect(click.mock.instances[0].getAttribute('href')).toBe(url);
+      expect(click.mock.instances[0].download).toBe(surface === 'history' ? 'Film V1.mp4' : filename);
+    } finally {
+      act(() => root.unmount());
+      host.remove();
+      meta.remove();
+      resetPublicBaseCache();
+      setCachedCloudDisklessMode(null);
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
   });
 });

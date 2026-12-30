@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Canvas Gauges</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; padding: clamp(16px, 4vw, 48px); background: #1f5fbf; color: #fff; font: 16px/1.5 system-ui, -apple-system, sans-serif; }
+  header { max-width: 1120px; margin: 0 auto 24px; }
+  h1 { margin: 0; font-size: clamp(28px, 4vw, 44px); line-height: 1.15; }
+  header p { margin: 8px 0 0; max-width: 60ch; }
+  main { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+  figure { margin: 0; padding: 20px; border-radius: 16px; background: #fff; color: #1b2a41; text-align: center; }
+  figcaption { margin-top: 12px; font-weight: 600; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; height: auto !important; }
+  footer { max-width: 1120px; margin: 24px auto 0; font-size: 14px; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Canvas Gauges</h1>
+  <p>Radial and linear gauges drawn on HTML5 canvas, updating with simulated readings.</p>
+</header>
+<main>
+  <figure><canvas id="speed" role="img" aria-label="Speed gauge"></canvas><figcaption>Speed</figcaption></figure>
+  <figure><canvas id="pressure" role="img" aria-label="Pressure gauge"></canvas><figcaption>Pressure</figcaption></figure>
+  <figure><canvas id="temperature" role="img" aria-label="Temperature gauge"></canvas><figcaption>Temperature</figcaption></figure>
+  <figure><canvas id="load" role="img" aria-label="Load gauge"></canvas><figcaption>Load</figcaption></figure>
+</main>
+<footer>Built with <a href="https://github.com/Mikhus/canvas-gauges" target="_blank" rel="noopener noreferrer">canvas-gauges 2.1.7</a> by Mykhailo Stadnyk, MIT License.</footer>
+<script>/* gauge.min.js */</script>
+<script>
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const common = {
+    width: 240, height: 240, borders: false, borderShadowWidth: 0, colorPlate: '#fff', colorNumbers: '#1b2a41', colorUnits: '#1b2a41',
+    strokeTicks: true, valueBox: true, valueInt: 1, valueDec: 0, animatedValue: !still, animationDuration: 900, animationRule: 'linear',
+  };
+  const ticks = (from, to, step) => Array.from({ length: (to - from) / step + 1 }, (_, i) => String(from + i * step));
+  const gauges = [
+    new RadialGauge({ ...common, renderTo: 'speed', units: 'km/h', minValue: 0, maxValue: 200, majorTicks: ticks(0, 200, 20), value: 64,
+      highlights: [{ from: 160, to: 200, color: 'rgba(255, 90, 90, .8)' }] }),
+    new RadialGauge({ ...common, renderTo: 'pressure', units: 'bar', minValue: 0, maxValue: 10, majorTicks: ticks(0, 10, 1), value: 4, valueDec: 1,
+      highlights: [{ from: 0, to: 6, color: 'rgba(60, 180, 110, .6)' }, { from: 8, to: 10, color: 'rgba(255, 90, 90, .8)' }] }),
+    new LinearGauge({ ...common, width: 120, renderTo: 'temperature', units: '°C', minValue: 35, maxValue: 42, majorTicks: ticks(35, 42, 1), value: 38.5, valueDec: 1,
+      highlights: [{ from: 39, to: 42, color: 'rgba(255, 90, 90, .6)' }] }),
+    new RadialGauge({ ...common, renderTo: 'load', units: '%', minValue: 0, maxValue: 100, majorTicks: ticks(0, 100, 10), value: 42,
+      startAngle: 90, ticksAngle: 180, highlights: [{ from: 80, to: 100, color: 'rgba(255, 170, 60, .8)' }] }),
+  ].map(gauge => gauge.draw());
+  if (!still) setInterval(() => {
+    if (document.hidden) return;
+    for (const gauge of gauges) {
+      const { minValue, maxValue } = gauge.options;
+      const next = gauge.options.value + (Math.random() - 0.5) * (maxValue - minValue) * 0.3;
+      gauge.value = Math.min(maxValue, Math.max(minValue, next));
+    }
+  }, 1500);
+</script>
+</body>
+</html>

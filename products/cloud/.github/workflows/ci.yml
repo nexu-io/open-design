@@ -146,7 +146,7 @@ jobs:
           npm run storage:check -- --final-tree
           node --test tests/repository-storage.test.ts tests/media-transfer.test.ts
           node --test tests/repository-publication.test.ts
-          node --test tests/template-library.test.ts tests/game-template-sdk.test.ts tests/ci-scope.test.mjs tests/internal-sdk-policy.test.mjs tests/opentv-architecture-boundary.test.ts tests/daily-policy.test.mjs
+          node --test tests/template-library.test.ts tests/game-template-sdk.test.ts tests/ci-scope.test.mjs tests/internal-sdk-policy.test.mjs tests/opentv-architecture-boundary.test.ts tests/workflow-apps-architecture-boundary.test.ts tests/daily-policy.test.mjs
       - name: Install scanner
         run: &install-scanner node .github/scripts/motion-scan.mjs install "$RUNNER_TEMP/scanner"
       - name: Scan tracked source without publication credentials
@@ -359,7 +359,6 @@ jobs:
             npm run build:observability &&
             npm run typecheck:cloud &&
             npm run models:test &&
-            npm run desktop:build:hosted &&
             node --test --test-concurrency=3 tests/desktop-contracts.test.ts tests/desktop-security-audit.test.ts tests/desktop-showcase-e2e.test.ts
           ) &
           p3=$!
@@ -379,6 +378,17 @@ jobs:
             wait "$pid" || status=1
           done
           exit "$status"
+      - name: Check standalone Workflow Apps service and web SPA
+        if: needs.policy.outputs.full == 'true'
+        run: |
+          npm --prefix services/workflow-apps-api ci --no-fund --no-audit --ignore-scripts
+          npm --prefix services/workflow-apps-api run typecheck
+          npm --prefix services/workflow-apps-api run build
+          npm --prefix services/workflow-apps-api test
+          npm --prefix packages/workflow-apps-web ci --no-fund --no-audit --ignore-scripts
+          npm --prefix packages/workflow-apps-web run typecheck
+          npm --prefix packages/workflow-apps-web run build
+          npm --prefix packages/workflow-apps-web test
       - name: Check cloud read ownership and TV kernel (fast integration path)
         if: github.event_name == 'pull_request' && needs.policy.outputs.cloud_api_checks == 'true' && needs.policy.outputs.opengame_runtime == 'false'
         env:
@@ -730,6 +740,7 @@ jobs:
         run: |
           node --test --test-concurrency=3 \
             tests/design-system.test.ts \
+            tests/game-session-toolbar-browser.ts \
             tests/studio-boot-loading-browser.ts \
             tests/studio-login-redirect-browser.mjs \
             tests/studio-upgrade-attribution-browser.mjs \
@@ -745,7 +756,7 @@ jobs:
             tests/bootstrap.test.ts tests/inline-onboarding.test.ts tests/inline-storyboard.test.ts \
             tests/onboarding-workspace.test.ts tests/source-marketplace.test.ts \
             tests/transcription.test.ts tests/transcription-transport.test.ts tests/generation-options.test.ts tests/generation-options-video-defaults.test.ts \
-            tests/gateway.test.ts tests/github-stars.test.ts tests/user-feedback.test.ts tests/capability-center.test.ts tests/3d-dynamic-routing-and-budget-guard.test.ts tests/media-wait-timeout-policy.test.ts tests/mcp-onboarding.test.ts tests/media-use.test.ts tests/product-identity.test.ts \
+            tests/gateway.test.ts tests/github-stars.test.ts tests/user-feedback.test.ts tests/capability-center.test.ts tests/account-media-sync.test.ts tests/3d-dynamic-routing-and-budget-guard.test.ts tests/media-wait-timeout-policy.test.ts tests/mcp-onboarding.test.ts tests/media-use.test.ts tests/product-identity.test.ts \
             tests/local-agents.test.ts tests/agent-cmd-shim.test.ts tests/host-default-agent.test.ts tests/agent-runtimes.test.ts tests/super-agent-adapters.test.ts \
             tests/web-publish.test.ts tests/web-publish-legacy-path.test.ts tests/publish-approval.test.ts tests/game-publish-bundler.test.ts tests/content-batch.test.ts tests/paid-automation-approval.test.ts tests/design-deploy.test.ts tests/e2e-deploy-game-chain.test.ts tests/mcp-http.test.ts tests/mcp-http-authorization.test.ts \
             tests/wechat-minigame.test.ts tests/game-community.test.ts tests/game-community-mcp.test.ts tests/local-game-preview.test.ts tests/preview-bridge.test.ts tests/visual-self-verification.test.ts tests/game-tuning.test.ts tests/game-mechanics.test.ts tests/game-compiled-template-and-gates.test.ts tests/game-asset-manifest-and-preservation.test.ts tests/workspace-json-preview.test.ts \
@@ -808,7 +819,7 @@ jobs:
       - name: Workspace, wrapper and session regression
         if: matrix.suite == 'runtime'
         timeout-minutes: 10
-        run: node --experimental-strip-types --test --test-concurrency=1 tests/spa-routes.test.ts tests/server.test.ts tests/projects.test.ts tests/sessions.test.ts tests/multi-project.test.ts tests/asset-naming.test.ts tests/history.test.ts
+        run: node --experimental-strip-types --test --test-concurrency=1 tests/spa-routes.test.ts tests/server.test.ts tests/projects.test.ts tests/sessions.test.ts tests/multi-project.test.ts tests/asset-naming.test.ts tests/history.test.ts tests/tv-draft-storage.test.ts
       - name: Built-in template playback and export regression
         if: matrix.suite == 'runtime'
         run: node --experimental-strip-types --test tests/decision-tree.test.ts
@@ -942,11 +953,11 @@ jobs:
             tests/opendesign-kernel-unit.test.ts tests/opendesign-kernel-security.test.ts tests/kernel-v2-game-parity.test.ts \
             tests/opengame-sdk.test.ts tests/opengame-sdk-multiplatform.test.ts tests/opengame-sdk-analytics.test.ts tests/minigame-export-bridge.test.ts tests/game-sdk-ads-adapters.test.ts tests/game-sdk-lint.test.ts tests/game-sdk-preview.test.ts tests/playgama-export.test.ts tests/openpaas-sdk.test.ts \
             tests/design-catalog.test.ts tests/design-skill-cover.test.ts tests/design-system-verification.test.ts tests/scenario-content.test.ts tests/font-catalog.test.ts tests/font-import.test.ts tests/font-specimen.test.ts tests/studio-fonts.test.ts \
-            tests/tracking-device.test.ts tests/studio-tracking.test.ts tests/mcp-caller-surface.test.ts tests/codex-session-tracking.test.ts tests/host-session-tracking.test.ts tests/monetization-attribution.test.ts tests/kernel-v2-telemetry.test.ts tests/design-export-tracking.test.ts \
+            tests/tracking-device.test.ts tests/studio-tracking.test.ts tests/mcp-caller-surface.test.ts tests/codex-session-tracking.test.ts tests/host-session-tracking.test.ts tests/monetization-attribution.test.ts tests/kernel-v2-telemetry.test.ts tests/design-export-tracking.test.ts tests/scenario-export-tracking.test.ts \
             tests/cloud-remix-roundtrip.test.ts \
             tests/prism-templates.test.ts tests/prism-game-templates.test.ts tests/game-cover-version.test.ts tests/cloud-bridge.test.ts tests/hosted-game-templates.test.ts tests/game-template-startup-preload.test.ts tests/fuzzy-search.test.ts \
             tests/cloud-pilot-send.test.ts tests/cloud-pilot-input-and-mcp-meta.test.ts tests/opend-9191-digest-export.test.ts tests/cloud-pilot-outputs-design-recovery.test.ts tests/cloud-pilot-send-e2e.test.ts tests/cloud-pilot-social-url-guard-e2e.test.ts tests/cloud-pilot-workflow-e2e.test.ts tests/cloud-pilot-sessions.test.ts tests/cloud-pilot-instructions.test.ts tests/cloud-pilot-project-mounts.test.ts tests/game-remix-persist.test.ts tests/game-remix-generated-assets.test.ts \
-            tests/cloud-game-shelf.test.ts tests/cloud-design-shelf.test.ts tests/cloud-pilot-progress.test.ts tests/pilot-live-media-progress.test.ts tests/cloud-pilot-control.test.ts tests/cloud-pilot-idle-watchdog.test.ts tests/cloud-pilot-failure-attribution.test.ts tests/cloud-pilot-metrics.test.ts tests/cloud-attachments.test.ts tests/cloud-eval-archive.test.ts tests/tv-eval-contract.test.ts \
+            tests/cloud-game-shelf.test.ts tests/cloud-design-shelf.test.ts tests/cloud-pilot-progress.test.ts tests/cloud-pilot-video-references.test.ts tests/pilot-live-media-progress.test.ts tests/cloud-pilot-control.test.ts tests/cloud-pilot-idle-watchdog.test.ts tests/cloud-pilot-failure-attribution.test.ts tests/cloud-pilot-metrics.test.ts tests/cloud-attachments.test.ts tests/cloud-eval-archive.test.ts tests/tv-eval-contract.test.ts \
             tests/cloud-game-tools.test.ts tests/cloud-game-trailer.test.ts tests/external-game-projects.test.ts tests/cloud-game-analytics-relay.test.ts tests/game-share-attribution.test.ts tests/upload-cloud-skills.test.ts tests/agent-turn-context.test.ts \
             tests/personal-agent-strategy.test.ts tests/personal-agent.test.ts tests/channels-adapters.test.ts
       - name: Cache apt archives for FFmpeg

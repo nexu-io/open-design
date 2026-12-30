@@ -10,7 +10,7 @@ import { hostedPopupApi } from '../../utils/hostedPopup';
 import { buildLoginUrl } from '../accountLogin';
 import { currentReturnToPath, matchesAuthReturnPath, ODI_LOGIN_INTENT_KEY as key } from '../authRecoveryStore';
 import { hasEntitlementModalListeners, openEntitlementModal } from '../entitlementModalBus';
-import { isPrivateAccountSignOutDispatch, subscribePrivateAccountChanged } from '../swrCache';
+import { getPrivateSwrIdentity, isPrivateAccountSignOutDispatch, logoutRevision, subscribePrivateAccountChanged } from '../swrCache';
 
 export type GuestSettings = { name?: string; persona?: string; proactivePushEnabled?: boolean };
 
@@ -33,7 +33,12 @@ function isDrawerIntent(value: unknown): value is DrawerIntent {
 }
 
 type Action = DrawerIntent | 'send' | 'channels' | ChannelPlatform | null;
-type Intent = { action: Action; draft: string; returnTo: string; expires: number; cancelled?: boolean };
+type Intent = { action: Action; draft: string; returnTo: string; expires: number; cancelled?: boolean; owner?: string | null; revision?: string | null };
+
+// The tab can miss a sign-out or an account switch while it is on the sign-in page.
+function belongsHere({ owner, revision }: Intent) {
+  return (!owner || owner === getPrivateSwrIdentity()) && (revision === undefined || revision === logoutRevision());
+}
 
 function save(intent: Intent | null) {
   try {
@@ -49,7 +54,7 @@ function readRedirect(): Intent | null {
     if (!raw) return null;
     writeStorage('session', key, null);
     const value = JSON.parse(raw) as Intent;
-    if (typeof value.returnTo !== 'string' || !matchesAuthReturnPath(value.returnTo) || !(value.expires > Date.now()) || typeof value.draft !== 'string') return null;
+    if (typeof value.returnTo !== 'string' || !matchesAuthReturnPath(value.returnTo) || !(value.expires > Date.now()) || typeof value.draft !== 'string' || !belongsHere(value)) return null;
     if (isDrawerIntent(value.action) || value.action === null || value.action === 'send' || value.action === 'channels'
       || CHANNEL_PLATFORM_CATALOG.some(item => item.id === value.action)) return value;
   } catch {
@@ -141,7 +146,7 @@ export function useOdiGuestLogin({
     if (intent.action !== 'send' && !channelsReady) return;
     // Consume before sending so repeated account notifications cannot replay the same action.
     cancel();
-    if (intent.expires <= Date.now() || intent.draft !== draft) return;
+    if (intent.expires <= Date.now() || intent.draft !== draft || !belongsHere(intent)) return;
     if (intent.action === 'send') send();
     else if (intent.action === 'channels') manage();
     else if (intent.action) connect(intent.action);
@@ -149,7 +154,7 @@ export function useOdiGuestLogin({
 
   function signIn(action: Action = null) {
     const returnTo = currentReturnToPath();
-    const intent = { action, draft, returnTo, expires: Date.now() + 10 * 60_000 };
+    const intent = { action, draft, returnTo, expires: Date.now() + 10 * 60_000, owner: getPrivateSwrIdentity(), revision: logoutRevision() };
     if (!onSignIn && !isDesktopApp() && !hostedPopupApi && !isEmbeddedAuthEnabled()) {
       setPrompt(intent);
       return;

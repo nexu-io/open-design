@@ -67,7 +67,7 @@ Use **only** the row matching the current host (skip if `openmotion` is already 
 | Host | Add MCP server | Auth method |
 | --- | --- | --- |
 | **Codex** | `codex mcp add openmotion --url '{{ORIGIN}}/mcp'` | OAuth 2.1 (host OAuth RPC, `codex mcp login --no-browser openmotion`, or `codex mcp login openmotion`) |
-| **Claude Code** | `claude mcp add --transport http --scope user openmotion '{{ORIGIN}}/mcp'` | OAuth 2.1 (`claude mcp login openmotion`) |
+| **Claude Code** | `claude mcp add --transport http --scope user openmotion '{{ORIGIN}}/mcp'` | If `claude mcp --help` lists `login`, run `claude mcp login openmotion`. Otherwise, ask the user to run `claude`, enter `/mcp`, and select `openmotion` → **Authenticate**. |
 | **ChatGPT** | Settings → **Connectors** → **Add MCP Server** → `{{ORIGIN}}/mcp` | OAuth 2.1 |
 | **Claude.ai / Claude Desktop** | Settings → **Connectors** → **Add custom connector** → `{{ORIGIN}}/mcp` | OAuth 2.1 |
 | **Cursor / Other MCP clients** | Add `{"mcpServers":{"openmotion":{"type":"http","url":"{{ORIGIN}}/mcp"}}}` to MCP settings | OAuth 2.1 (or PAT fallback below) |
@@ -92,14 +92,15 @@ Use **only** the row matching the current host (skip if `openmotion` is already 
        - Non-zero exit (e.g., user clicked **Deny / 拒绝** or canceled): report briefly that authorization was not completed and stop.
    - **CLI hosts without a built-in browser (Codex CLI / Claude Code)**:
      - **Codex CLI**: run `codex mcp login openmotion` directly in the shell with a generous timeout (`180–300s`). It automatically opens the user's system browser and listens for the OAuth callback (continue on exit `0`; report briefly and stop on non-zero exit).
-     - **Claude Code**: run `claude mcp login openmotion` directly with a generous timeout (`180–300s`). If the shell reports stdin is not a terminal, launch it inside a PTY and poll the log until authentication completes (if the browser did not open, share the printed authorization URL):
+     - **Claude Code**: check `claude mcp --help` first. If `login` is missing, ask the user to run `claude`, enter `/mcp`, and select `openmotion` → **Authenticate**, approve access in the browser, and confirm before you proceed to Step 3.
+       - If `login` is listed, run `claude mcp login openmotion` directly with a generous timeout (`180–300s`). If the shell reports stdin is not a terminal, launch it inside a PTY and poll the log until authentication completes (if the browser did not open, share the printed authorization URL):
        - macOS: `script -qF /tmp/openmotion-login.log claude mcp login openmotion < /dev/null > /dev/null 2>&1 &`
        - Linux: `script -qfc "claude mcp login openmotion" /tmp/openmotion-login.log > /dev/null 2>&1 &`
        - Once authenticated (`Authenticated with` / exit `0`), proceed immediately to Step 3. If denied/failed, report briefly and stop.
 3. **Fallback when shell cannot open a browser or bind localhost (sandboxed / remote / headless)**:
    - If the host exposes a non-blocking OAuth RPC (e.g. Codex Desktop `config/mcpServer/reload` + `mcpServer/oauth/login` with `{ "name": "openmotion", "timeoutSecs": 300 }`), call it to get `authorizationUrl`, open it in the built-in browser when available or send only the clickable link with a brief note to sign in / click **Allow / 同意授权** and reply when done (never mention onboarding, templates, or internal verification), and end your turn to wait.
    - Otherwise, **stop** and tell the user in plain language (`LANG`) using **only** their host's single action:
-     1. Run `claude mcp login openmotion` / `codex mcp login openmotion` in their local terminal (add `--no-browser` over SSH; in Claude Code they can also use `/mcp` → `openmotion` → **Authenticate**; in GUI clients, click **Connect / Log in**).
+     1. For Claude Code, run `claude mcp login openmotion` locally if `claude mcp --help` lists `login`. Otherwise, run `claude`, enter `/mcp`, and select `openmotion` → **Authenticate**. For Codex, run `codex mcp login openmotion` locally (add `--no-browser` over SSH). In GUI clients, click **Connect / Log in**.
      2. Sign in to their OpenDesign account (skipped if already signed in) and click **Allow / 同意授权**.
      3. Ask them to reply once authorized to continue (e.g., "授权完成后告诉我一声即可。" / "Let me know once you've authorized."). **Never** mention verification details, onboarding, template library, or recommended templates in this waiting message.
 
@@ -210,7 +211,7 @@ When there is no right-hand browser pane (or opening failed/is unconfirmed), rep
 
 ## Troubleshooting
 
-- **OAuth callback timeout (`ERR_CONNECTION_REFUSED` on `127.0.0.1:<port>/callback`)**: `127.0.0.1:<port>/callback` is the MCP client's temporary OAuth PKCE loopback listener (not a local OpenMotion server). This error happens when the CLI login command timed out or was killed when the Agent ended its turn before **Allow / 同意授权** was clicked. Re-run the host OAuth RPC—or have the user run `codex mcp login openmotion` / `claude mcp login openmotion` in their own persistent local terminal—and approve promptly while that process stays running.
+- **OAuth callback timeout (`ERR_CONNECTION_REFUSED` on `127.0.0.1:<port>/callback`)**: `127.0.0.1:<port>/callback` is the MCP client's temporary OAuth PKCE loopback listener (not a local OpenMotion server). This error happens when the CLI login command timed out or was killed when the Agent ended its turn before **Allow / 同意授权** was clicked. Retry the host OAuth RPC or `codex mcp login openmotion`. For Claude Code, retry `claude mcp login openmotion` if `claude mcp --help` lists `login`. Otherwise, ask the user to run `claude`, enter `/mcp`, and select `openmotion` → **Authenticate**. Keep the session open until approval.
 - **Legacy local OpenMotion still responds or conflicts with Cloud MCP**: verify the active `openmotion` MCP entry uses `streamable_http` / `http` pointing to `{{ORIGIN}}/mcp`, remove any legacy local `stdio` `openmotion` entry (`codex mcp remove openmotion` / `claude mcp remove openmotion`) and any legacy local Codex plugin (`codex plugin remove <plugin@marketplace>`), re-add the cloud endpoint, and open a new conversation.
 - **`401 Unauthorized` on `/mcp`**: token expired or revoked—re-run OAuth login (or create a fresh PAT in **Settings → Account → Personal Access Tokens**).
 - **`PROJECT_NOT_FOUND` for an existing web project**: check that your connected MCP server URL matches the exact origin of the project URL (for example `{{ORIGIN}}/mcp` vs a staging/test origin) and that you selected the matching workspace during OAuth login. Re-run OAuth login to switch workspaces if needed.

@@ -5,8 +5,19 @@ export type PilotTurnFailure = {
   error: string;
   pilotFailure?: SuperAgentPilotFailure;
   /** Internal only. Several Pilot reasons share the same user-facing message. */
-  terminalCode?: 'TIMEOUT' | 'QUEUE_TIMEOUT' | 'TURN_LOST' | 'INTERRUPTED' | 'NETWORK_ERROR' | 'EMPTY_LENGTH_CAPPED_TURN' | 'WRITE_TRUNCATED_EMPTY_TURN';
+  terminalCode?: 'TIMEOUT' | 'QUEUE_TIMEOUT' | 'TURN_LOST' | 'INTERRUPTED' | 'NETWORK_ERROR' | 'EMPTY_LENGTH_CAPPED_TURN' | 'WRITE_TRUNCATED_EMPTY_TURN' | 'SHELF_COMMIT_FAILED';
 };
+
+/** Classify structured terminal failures independently of the recovery message. */
+export function pilotTerminalCode(reason?: string | null, inputErrorCode?: string): PilotTurnFailure['terminalCode'] {
+  if (reason === 'shelf_commit_failed' || inputErrorCode === 'shelf_commit_failed') return 'SHELF_COMMIT_FAILED';
+  switch (reason) {
+    case 'timeout': return 'TIMEOUT';
+    case 'interrupted': return 'INTERRUPTED';
+    case 'network': return 'NETWORK_ERROR';
+    default: return undefined;
+  }
+}
 
 /** Keeps the raw Pilot/session failure reason off enumerable fields compared by deepStrictEqual tests. */
 const pilotFailureReasons = new WeakMap<PilotTurnFailure, string>();

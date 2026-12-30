@@ -1,3 +1,4 @@
+import type { Translate } from '../i18n/I18n';
 import { DEFAULT_PERSONAL_AGENT_NAME } from '../../../shared/personal-agent';
 import type { SettingsSection, WorkspacePage } from './workspacePageRouting';
 
@@ -24,6 +25,8 @@ export function resolveWorkspaceActivePage(
   if (page.cinemaLanding) return 'cinema';
   if (page.motion) return 'motion';
   if (page.explore) return 'explore';
+  if (page.htmlCommunity) return 'html_community';
+  if (page.profile) return 'profile';
   if (page.modelOverview) return 'model_overview';
   if (page.modelHub) return 'model_hub';
   if (page.designScene) return 'design_scene';
@@ -39,7 +42,7 @@ export function resolveCollapsedPageTitle(params: {
   navCurrentPage: string | null;
   navDesignWorkflow: boolean;
   navEditorActive: boolean;
-  t: (key: string) => string;
+  t: Translate;
 }): string | null | undefined {
   const { navPage, navSettings, navTemplatesPage, navCurrentPage, navDesignWorkflow, navEditorActive, t } = params;
   if (navSettings === 'brand-kit') return t('Library');
@@ -48,6 +51,8 @@ export function resolveCollapsedPageTitle(params: {
   if (navPage.assets && !navSettings && !navTemplatesPage) return t('Library');
   if (navPage.modelHub) return t('Model Hub');
   if (navPage.modelOverview) return t('Models');
+  if (navCurrentPage === 'html-community') return navPage.workspaceRail ? t('HTML Community') : t('HTML Hub', undefined, 'home nav');
+  if (navCurrentPage === 'profile') return t('My Profile');
   if (navCurrentPage === 'explore') return t('Explore');
   if (navCurrentPage === 'mcp') return 'MCP';
   if (navCurrentPage === 'plugins') return t('Plugins');

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { HtmlCommunityVisibility } from './html-community.ts';
 import { sha256Canonical } from './idempotency-key.ts';
 
 export const publishApprovalPath = '/publish-approval';
@@ -15,17 +16,22 @@ export type PublishIntent = {
   parameters: Readonly<Record<string, string | undefined>>;
 };
 
-export type PublishApproval = {
-  user: string;
-  workspace: string;
-  action: PublishIntent['action'];
-  project: string;
-  kind: string;
-  parameters: PublishIntent['parameters'];
+export type HtmlPublishIntent = Pick<PublishIntent, 'user' | 'workspace' | 'project'> & {
+  kind: 'html';
+  ownerId: string;
+  action: 'publish' | 'submit' | 'withdraw';
+  parameters: Readonly<{ title?: string; visibility: HtmlCommunityVisibility; contentHash: string }>;
+};
+
+export type PublishApproval = (PublishIntent | HtmlPublishIntent) & {
   digest: string;
   expiresAt: number;
   approved: boolean;
 };
+
+export function isHtmlApproval(record: PublishApproval): record is PublishApproval & HtmlPublishIntent {
+  return record.kind === 'html' && (record.action === 'publish' || record.action === 'submit' || record.action === 'withdraw');
+}
 
 export interface PublishApprovalStore {
   create(id: string, record: PublishApproval): Promise<void>;
@@ -71,7 +77,7 @@ export class PublishApprovals {
     this.store = store;
   }
 
-  async require(origin: string, intent: PublishIntent, id?: unknown): Promise<PublishApprovalRequired | undefined> {
+  async require(origin: string, intent: PublishIntent | HtmlPublishIntent, id?: unknown): Promise<PublishApprovalRequired | undefined> {
     const digest = sha256Canonical(intent);
     const existing = await this.read(id, intent);
     if (existing?.digest === digest) {

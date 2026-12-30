@@ -165,6 +165,43 @@ it("caps repeated overload, gives manual retry a fresh budget and cancels on unm
 });
 
 
+it("shows a recoverable project preview failure before the first frame and ignores stale failures", () => {
+  const player = mountPlayer({ trackAssets: true });
+  const error = () => player.host.querySelector('[data-testid="composition-preview-error"]');
+  try {
+    player.notify("preview-build-failed", { token: "wrong-grant" });
+    expect(error()).toBeNull();
+    player.notify("preview-build-failed");
+    expect(error()?.textContent).toContain("Preview failed to load");
+    expect(error()?.textContent).toContain("Retry preview");
+    expect(player.backdrop()).toBeNull();
+    expect(player.compositionLoading).toHaveBeenLastCalledWith(false);
+    expect(usePlayerStore.getState().previewBooted).toBe(true);
+    expect(usePlayerStore.getState().previewLoadError).toBe(true);
+    act(() => error()!.querySelector("button")!.click());
+    player.notify("preview-build-failed", { token: "grant-1" });
+    player.notify("timeline-state", { firstFrame: "ready" });
+    advance(15_000);
+    expect(error()).toBeNull();
+    expect(usePlayerStore.getState().previewLoadError).toBe(false);
+    expect(player.ready).toHaveBeenCalledOnce();
+    expect(player.error).toHaveBeenCalledOnce();
+  } finally { player.unmount(); }
+});
+
+it("retains the error deadline for a silent document when the editor releases its cover early", () => {
+  const player = mountPlayer({ trackAssets: true });
+  try {
+    act(() => void player.frame.dispatchEvent(new Event("load")));
+    advance(12_000);
+    act(() => usePlayerStore.getState().skipAssetReadiness());
+    advance(3_000);
+    expect(player.host.textContent).toContain("The composition preview did not become ready.");
+    expect(player.host.textContent).toContain("Retry preview");
+    expect(player.backdrop()).toBeNull();
+  } finally { player.unmount(); }
+});
+
 it("keeps the no-duration deadline after the status expires and gives a manual retry a fresh cover", () => {
   const player = mountPlayer({ trackAssets: true });
   const loading = () => player.host.querySelector('[data-testid="composition-loading-overlay"]');

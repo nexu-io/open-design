@@ -29,6 +29,22 @@ describe('startup failure recovery', () => {
     expect(reload).toHaveBeenCalledOnce();
   });
 
+  it('re-enables the manual reload action if the page stays open', () => {
+    vi.useFakeTimers();
+    try {
+      const shell = bootShell();
+      const reload = vi.fn();
+      showStartupFailure(shell, 'en', reload);
+      const retry = shell.querySelector('button')!;
+      retry.click();
+      vi.advanceTimersByTime(5000);
+      retry.click();
+      expect(reload).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does not replace a newer loading boundary after the original shell is detached', () => {
     const original = bootShell();
     const replacement = original.cloneNode(true) as HTMLElement;

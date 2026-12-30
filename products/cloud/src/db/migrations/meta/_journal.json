@@ -288,6 +288,55 @@
       "when": 1799049600000,
       "tag": "0040_user_first_mcp_client",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1799136000000,
+      "tag": "0041_html_community",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1799222400000,
+      "tag": "0042_html_community_deployments",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1799308800000,
+      "tag": "0043_html_community_seo_enrichment",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1799395200000,
+      "tag": "0044_html_review_cards",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1799481600000,
+      "tag": "0045_html_community_reconcile_deployments",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1799568000000,
+      "tag": "0046_reconcile_html_workspace_visibility",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1799654400000,
+      "tag": "0047_export_user_outcomes",
+      "breakpoints": true
     }
   ]
 }

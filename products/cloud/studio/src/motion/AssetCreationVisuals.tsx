@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { Tooltip } from "../components/ui/Tooltip";
 import { useRef, useState } from 'react';
-import { resumableJob, type GenerationJob, type Modality } from '../../../shared/gateway';
+import { SETTLED_AUDIO_MESSAGE, resumableJob, settledCloudAudio, type GenerationJob, type Modality } from '../../../shared/gateway';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import { RemixIcon } from '../icons/RemixIcons';
 import { useI18n } from '../i18n/I18n';
@@ -38,13 +38,13 @@ export function AssetGenerationCard({ job, pageName = 'assets', studioId, onCanc
   const result = job.libraryAssets?.[0];
   const [failedPreview, setFailedPreview] = useState<string>();
   const preview = result && assetMediaUrl(result.assetId, result.versionId);
-  const error = formatGenerationJobError(job.error, t);
+  const error = formatGenerationJobError(settledCloudAudio(job) ? SETTLED_AUDIO_MESSAGE : job.error, t);
   const errorCode = jobErrorCode(job);
   const legacyBalanceFailure = job.state === 'failed' && !errorCode
     && (job.model.provider === 'account' || job.model.provider === 'opendesign' || isCloudWebMode())
     && isInsufficientBalanceError(job.error);
   const statusText = t(saving && working ? 'Saving to assets' : working && job.phase === 'reconnecting' ? 'Reconnecting…' : queuedConcurrency ? 'Queued · waiting for slot…' : queuedBusy ? 'Service busy · retrying automatically…' : job.state);
-  return <section className="om-creation-job" data-tone={job.modality} data-state={job.state} aria-label={t('Generation activity')} aria-busy={working}>
+  return <section className="om-creation-job" data-tone={job.modality} data-modality={job.modality} data-state={job.state} aria-label={t('Generation activity')} aria-busy={working}>
     <div className="om-creation-job-row">
       <div className="om-creation-job-thumbnail" aria-hidden="true">
         {done && preview && preview !== failedPreview && job.modality === 'image' ? <img src={preview} onError={() => setFailedPreview(preview)} alt="" /> : working ? <WorkingIndicator /> : <RemixIcon name={done ? 'checkbox-circle-line' : job.state === 'failed' ? 'error-warning-line' : 'pause-line'} size={18} />}

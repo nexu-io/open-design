@@ -308,6 +308,8 @@
 .om-account-identity .om-avatar { width: 56px; height: 56px; margin-bottom: var(--motion-space-4); }
 .om-account-identity .om-avatar:not(.om-account-guest-avatar) { border-radius: var(--motion-radius-full); }
 [data-motion-studio] .om-account-identity .om-avatar[data-avatar-kind] { border: 0; background: transparent; }
+.om-account-identity .om-avatar:has(.om-account-identity-photo) { overflow: hidden; }
+.om-account-identity-photo { display: block; width: 100%; height: 100%; object-fit: cover; }
 .om-account-models-copy { display: grid; gap: var(--motion-space-6); }
 .om-account-summary { display: flex; gap: var(--motion-space-24); align-items: center; }
 .om-account-summary > div:first-child { flex: 1; display: grid; justify-items: start; gap: var(--motion-space-12); }

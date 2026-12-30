@@ -65,10 +65,13 @@ export function amrWorkspace(effectiveWriteAccess: AmrWorkspaceSnapshot['effecti
 export function setup(options: {
   active?: boolean; activeError?: Error; withBridge?: boolean; bridgeError?: Error; role?: WorkspaceRole;
   omitGetDesign?: boolean;
+  htmlCommunityEnabled?: boolean;
+  billingPlan?: string;
+  htmlCommunity?: import('../../src/services/html-community/service.ts').HtmlCommunityService;
   /** AMR's live answer for the person's workspace; without it the turn uses the local membership only. */
   amr?: () => Promise<AmrIdentityLookupResult>;
 } = {}) {
-  const config = makeConfig();
+  const config = { ...makeConfig(), HTML_COMMUNITY_ENABLED: options.htmlCommunityEnabled ?? true };
   const store = new InMemoryAuthStore();
   const tenant = store.seedWorkspace({ displayName: 'Pilot Tester', ...(options.role ? { role: options.role } : {}) });
   if (options.amr) (tenant.workspace as { externalWorkspaceId: string | null }).externalWorkspaceId = 'amr-ws-1';
@@ -121,6 +124,11 @@ export function setup(options: {
     return { ok: true, name };
   };
   const dispatcher = new McpToolDispatcher(config, {
+    htmlCommunity: options.htmlCommunity,
+    authStore: store,
+    gateway: options.billingPlan ? {
+      getBillingSummary: async () => ({ plan: options.billingPlan!, mediaEntitlement: 'unknown' }),
+    } as unknown as import('../../src/services/model-gateway.ts').PlatformModelGateway : undefined,
     projects: {
       getProject: motion('getProject'),
       createProject: motion('createProject'),

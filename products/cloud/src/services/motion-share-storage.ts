@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { PublishBundle } from '../../gateway/web-publish-bundle.ts';
 import { isSha256Hex } from '../../shared/project-validation.ts';
@@ -21,6 +21,8 @@ export interface SnapshotShareMeta {
 }
 
 type SnapshotBackend = { storage: Pick<StoragePort, 'putBlobIfAbsent' | 'getObjectBuffer' | 'headObject'> } | { dataDir: string };
+
+export class SnapshotFileTooLarge extends Error {}
 
 export class MotionShareStorage {
   private readonly backend: SnapshotBackend;
@@ -57,15 +59,20 @@ export class MotionShareStorage {
     }
   }
 
-  async read(revision: string, name: string) {
+  async read(revision: string, name: string, maxBytes?: number) {
     if (!isSha256Hex(revision)) throw missing();
     const key = [prefix, revision, fileKey(name)].join('/');
     if ('storage' in this.backend) {
-      if (!await this.backend.storage.headObject(key)) throw missing();
+      const head = await this.backend.storage.headObject(key);
+      if (!head) throw missing();
+      if (maxBytes !== undefined && head.contentLength > maxBytes) throw new SnapshotFileTooLarge();
       return this.backend.storage.getObjectBuffer(key);
     }
-    try { return await readFile(path.join(this.backend.dataDir, key)); }
-    catch (e) {
+    try {
+      const file = path.join(this.backend.dataDir, key);
+      if (maxBytes !== undefined && (await stat(file)).size > maxBytes) throw new SnapshotFileTooLarge();
+      return await readFile(file);
+    } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') throw missing();
       throw e;
     }

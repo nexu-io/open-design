@@ -1,0 +1,34 @@
+/* Phones: the detail topbar keeps the title readable. The category and the
+   phone-size preview toggle go (the menu still has the toggle), and the labelled
+   actions show only their icon. Their text stays available to screen readers. */
+@media (max-width: 720px) {
+  .om-html-detail-bar-type,
+  :root[data-motion-ui][data-motion-studio] .om-html-detail-bar-right .om-html-detail-bar-btn[aria-pressed] {
+    display: none;
+  }
+
+  :root[data-motion-ui][data-motion-studio] .om-html-detail-title-btn {
+    flex: 0 1 auto;
+    max-width: 100%;
+  }
+
+  :root[data-motion-ui][data-motion-studio] .om-html-detail-bar-right > :is(.om-html-detail-bar-pill, .om-html-detail-bar-remix) {
+    position: relative;
+    flex-shrink: 0;
+    justify-content: center;
+    width: var(--motion-control);
+    height: var(--motion-control);
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .om-html-detail-bar-right > :is(.om-html-detail-bar-pill, .om-html-detail-bar-remix) span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

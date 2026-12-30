@@ -172,6 +172,7 @@ export const opendesignStartSkillByDomain: Readonly<Record<string, string>> = {
   motion: 'skills/opendesign/references/motion/start.md',
   video: 'skills/opendesign/references/motion/start.md',
   media: 'skills/opendesign/references/media/start.md',
+  'html-community': 'skills/opendesign/references/html-community/start.md',
 };
 
 type KernelV2ToolReplacement = { bare: string; label: string };

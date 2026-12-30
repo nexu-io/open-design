@@ -82,6 +82,7 @@ import {
 import { FeaturedTemplateWall } from './FeaturedTemplateWall';
 import { HomeExamples } from './HomeExamples';
 import { HomeSeedanceBanner } from './HomeSeedanceBanner';
+import { useHostDraft } from '../../utils/hostDraft';
 import { isStudioEmbed } from '../../utils/studioEmbed';
 import { RecentProjects } from './RecentProjects';
 
@@ -190,6 +191,8 @@ export function HomeView() {
   };
   const [files, updateFiles] = useState<Record<string, StagedLocalFile[]>>({});
   const stagedFiles = files[scope] ?? [];
+  // Saved text is still found in storage after this page closes. Files are not kept.
+  useHostDraft('home', Boolean(prompt.trim()) || stagedFiles.length > 0);
   const script = stagedFiles.find(item => isScript(item.file));
   const otherFiles = stagedFiles.filter(item => item !== script && !item.previewUrl);
   useEffect(() => {

@@ -115,8 +115,8 @@ it('promotes annual plans for non-annual subscribers and upgrades annual lower t
   expect(container.textContent).toContain('10 款旗舰无限用');
   expect(container.querySelector('a')?.textContent).toBe('立即开通会员');
 
-  // Non-annual monthly Plus / Pro / Max / Ultra -> unified Switch to Annual
-  for (const plan of ['plus', 'pro', 'max', 'ultra']) {
+  // Non-annual monthly Go / Plus / Pro / Max / Ultra -> unified Switch to Annual
+  for (const plan of ['go', 'plus', 'pro', 'max', 'ultra']) {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan, billingInterval: 'month' })));
     await render(<SidebarUpgradeCard key={`monthly-${plan}`} trackingPage="explore" />);
     expect(container.querySelector('section')?.getAttribute('data-strategy')).toBe('non-annual-paid');
@@ -161,6 +161,25 @@ it('promotes annual plans for non-annual subscribers and upgrades annual lower t
   expect(container.querySelector('section')).toBeNull();
 });
 
+it('respects and updates the saved collapse preference while billing is unavailable', async () => {
+  const key = 'openmotion.sidebar-upgrade.collapsed';
+  safeLocalStorage()!.setItem(key, '1');
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'signed-in', plan: 'max', billingUnavailable: true })));
+  await render(<SidebarUpgradeCard trackingPage="explore" />, 'en');
+
+  const card = () => container.querySelector('[data-upgrade-state="generic"]');
+  expect(card()?.getAttribute('data-collapsed')).toBe('true');
+  expect(card()?.textContent).toBe('View plans');
+  await act(async () => { card()!.querySelector<HTMLButtonElement>('button[aria-label="Expand"]')!.click(); });
+  expect(card()?.getAttribute('data-collapsed')).toBe('false');
+  expect(safeLocalStorage()!.getItem(key)).toBe('0');
+  expect(card()?.querySelector('a')?.textContent).toBe('View plans');
+  expect(card()?.querySelector('li')).toBeNull();
+  await act(async () => { card()!.querySelector<HTMLButtonElement>('button[aria-label="Collapse"]')!.click(); });
+  expect(safeLocalStorage()!.getItem(key)).toBe('1');
+  expect(vi.mocked(trackMotion).mock.calls.some(([event]) => event === 'ui_click')).toBe(false);
+});
+
 it('collapses into a single-row bar and expands back while persisting preference', async () => {
   await render(<SidebarUpgradeCard trackingPage="explore" />);
 
@@ -201,9 +220,33 @@ it('collapses into a single-row bar and expands back while persisting preference
 
 it('keeps the Create upgrade card expanded beyond one minute', async () => {
   vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
-  await render(<SidebarUpgradeCard trackingPage="home" />);
-  await act(async () => { await vi.advanceTimersByTimeAsync(120_000); });
-  expect(container.querySelector('section[data-collapsed="false"]')).toBeTruthy();
+  const advance = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  const card = () => container.querySelector('section')?.getAttribute('data-collapsed');
+  const create = <SidebarUpgradeCard trackingPage="home" />;
+
+  const pending = Promise.withResolvers<Response>();
+  vi.stubGlobal('fetch', vi.fn(async () => (await pending.promise).clone()));
+  const hidden = <SidebarUpgradeCard trackingPage="home" visible={false} />;
+  await render(hidden);
+  await advance(5_000);
+  expect(container.querySelector('section, a, button')).toBeNull();
+  await act(async () => { pending.resolve(Response.json({ state: 'signed-out' })); });
+  await advance(60_000);
+  await render(create);
+  expect(card()).toBe('false');
+  await advance(30_000);
+  await render(hidden);
+  await advance(60_000);
+  await render(create);
+  await advance(59_999);
+  expect(card()).toBe('false');
+  await render(<SidebarUpgradeCard trackingPage="studio" />);
+  await advance(60_000);
+  expect(card()).toBe('false');
+
+  await render(create);
+  await advance(120_000);
+  expect(card()).toBe('false');
   expect(safeLocalStorage()!.getItem('openmotion.sidebar-upgrade.collapsed')).toBeNull();
 });
 
@@ -289,7 +332,8 @@ it('stays mutually exclusive with active post-login $0.1 signup grant card and r
   setCachedCloudDisklessMode(true);
   const activeAccountPayload = {
     authenticated: true,
-    user: { id: 'free-grant-user' },
+    user: { id: 'free-grant-user', appUserId: 'usr_grant' },
+    activeWorkspace: { id: 'grant', externalWorkspaceId: 'ws_grant' },
     billing: {
       plan: 'free',
       balanceUsd: '0.1',

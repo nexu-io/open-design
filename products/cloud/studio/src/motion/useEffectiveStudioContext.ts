@@ -77,7 +77,7 @@ export function useEffectiveStudioContext({
   soundTab,
   activeChatIntent,
 }: {
-  currentPage: 'explore' | 'mcp' | 'plugins' | 'agent' | null;
+  currentPage: 'explore' | 'html-community' | 'profile' | 'mcp' | 'plugins' | 'agent' | null;
   activeChatId?: string | null;
   specialty?: { id: string } | null;
   motionActive?: boolean;
@@ -103,6 +103,8 @@ export function useEffectiveStudioContext({
   });
   const onExplicitNonStudio =
     currentPage === 'explore'
+    || currentPage === 'html-community'
+    || currentPage === 'profile'
     || currentPage === 'mcp'
     || currentPage === 'plugins'
     || Boolean(cinemaActive)

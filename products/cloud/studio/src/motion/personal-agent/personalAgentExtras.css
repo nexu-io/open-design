@@ -3,15 +3,23 @@
   display: flex;
   align-items: center;
   gap: var(--motion-space-6);
-  flex-wrap: wrap;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Leave room for the selected tab's keyboard focus outline. */
+  padding: var(--motion-space-4);
+  margin: calc(-1 * var(--motion-space-4));
+  scroll-padding-inline: var(--motion-space-4);
 }
 
 :root[data-motion-ui][data-motion-studio] .om-pa-filter-pill {
   display: inline-flex;
   align-items: center;
   gap: var(--motion-space-6);
-  height: 30px;
-  min-height: 30px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  height: var(--motion-control);
+  min-height: var(--motion-control);
   padding: 0 var(--motion-space-12);
   border: 0;
   border-radius: var(--motion-radius-pill);
@@ -43,6 +51,26 @@
 .om-pa-filter-count {
   font-size: var(--motion-text-xs);
   opacity: 0.8;
+}
+
+@container pa-drawer (max-width: 420px) {
+  .om-pa-view-head {
+    gap: var(--motion-space-8);
+  }
+
+  .om-pa-filter-pills {
+    gap: var(--motion-space-4);
+  }
+
+  .om-pa-view-head .om-pa-banner-cta {
+    max-width: 50%;
+  }
+
+  :root[data-motion-ui][data-motion-studio] .om-pa-filter-pill,
+  :root[data-motion-ui][data-motion-studio] .om-pa-view-head .om-pa-banner-cta {
+    padding-inline: var(--motion-space-6);
+    gap: var(--motion-space-2);
+  }
 }
 
 .om-pa-sched-sheet {
@@ -147,6 +175,7 @@
 }
 
 .om-pa-sched-copy {
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: var(--motion-space-5);
@@ -464,10 +493,22 @@
 
 .om-pa-msg-body .om-sa-md-list {
   margin: 0;
-  padding-left: var(--motion-space-18);
+  padding-inline-start: var(--motion-space-20);
   display: flex;
   flex-direction: column;
   gap: var(--motion-space-4);
+}
+
+.om-pa-msg-body ul.om-sa-md-list {
+  list-style: disc;
+}
+
+.om-pa-msg-body ol.om-sa-md-list {
+  list-style: decimal;
+}
+
+.om-pa-msg-body .om-sa-md-list > .om-sa-md-task {
+  list-style: none;
 }
 
 .om-pa-msg-body .om-sa-md-quote {
@@ -791,25 +832,45 @@
   flex: 1 1 auto;
 }
 
-/* Optimistic user send + friendly iMessage typing indicator while Odi replies */
-.om-pa-msg-pending .om-pa-msg,
-.om-pa-typing-row {
-  animation: om-pa-bubble-enter var(--motion-duration-normal) var(--motion-ease-out);
+/* Reserve the typing row immediately, but let a fast answer replace it unseen. */
+@media (prefers-reduced-motion: no-preference) {
+  .om-pa-msg-pending {
+    transform-origin: bottom right;
+    animation: om-pa-send-bubble var(--motion-duration-normal) var(--motion-ease-standard);
+  }
+
+  /* On narrow panels the greeting and first bubble can share the same space. */
+  @container (max-width: 600px) {
+    .om-pa-msg-pending:has(+ .om-pa-typing-row[data-first-turn]) {
+      --om-pa-send-rise: calc(2 * var(--motion-space-48));
+      animation-duration: calc(var(--om-pa-hop-duration) * .6);
+    }
+  }
+
+  .om-pa-typing-row {
+    animation: om-pa-bubble-enter var(--motion-duration-fast) var(--motion-ease-out) var(--motion-duration-normal) backwards;
+  }
+
+  .om-pa-typing-row[data-first-turn] {
+    animation-delay: calc(var(--om-pa-hop-duration) + var(--motion-duration-control));
+  }
 }
 
-.om-pa-typing-avatar {
-  animation: om-pa-avatar-breathe 2.2s ease-in-out infinite;
+@keyframes om-pa-send-bubble {
+  from { opacity: 0; transform: translateY(var(--om-pa-send-rise, var(--motion-space-16))) scale(.94); }
+  80% { opacity: 1; transform: translateY(calc(-1 * var(--motion-space-2))) scale(1); }
+  to { transform: none; }
 }
 
 .om-pa-msg-thinking {
   display: inline-flex;
   flex-direction: row;
   align-items: center;
-  gap: var(--motion-space-10);
+  gap: var(--motion-space-8);
   align-self: flex-start;
   width: fit-content;
   max-width: 100%;
-  padding: var(--motion-space-10) var(--motion-space-16);
+  padding: var(--motion-space-12) var(--motion-space-16);
   border: 0;
   border-radius: var(--motion-radius-step-18) var(--motion-radius-step-18) var(--motion-radius-step-18) var(--motion-radius-step-5);
   background: light-dark(var(--motion-inset), var(--motion-panel));
@@ -844,26 +905,18 @@
   font-size: var(--motion-text-md);
   line-height: 1.35;
   color: var(--motion-muted);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 @keyframes om-pa-bubble-enter {
   from {
+    visibility: hidden;
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(var(--motion-space-6));
   }
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@keyframes om-pa-avatar-breathe {
-  0%, 100% {
-    transform: translateY(0) scale(1);
-  }
-  50% {
-    transform: translateY(-2px) scale(1.05);
   }
 }
 
@@ -879,12 +932,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .om-pa-msg-pending .om-pa-msg,
-  .om-pa-typing-row,
-  .om-pa-typing-avatar {
-    animation: none;
-  }
-
   .om-pa-thinking-dots > span {
     animation: none;
     opacity: 0.7;
@@ -1189,10 +1236,10 @@
 .om-pa-im-card {
   display: flex;
   flex-direction: column;
-  gap: var(--motion-space-12);
+  gap: var(--motion-space-8);
   width: 100%;
-  max-width: 620px;
-  padding: var(--motion-space-16);
+  max-width: var(--om-pa-onboarding-max-width);
+  padding: var(--motion-space-12);
   border: 0;
   border-radius: var(--motion-radius-xl);
   background: light-dark(var(--motion-panel), var(--motion-gallery-surface));
@@ -1207,8 +1254,8 @@
   gap: var(--motion-space-10);
 }
 
-.om-pa-im-kicker {
-  font-size: var(--motion-text-md);
+.om-pa-im-card .om-pa-im-kicker {
+  font-size: var(--motion-text-sm);
 }
 
 :root[data-motion-ui][data-motion-studio] .om-pa-im-all-btn {
@@ -1234,7 +1281,7 @@
   gap: var(--motion-space-8);
 }
 
-@container (max-width: 440px) {
+@container (max-width: 600px) {
   .om-pa-im-grid {
     grid-template-columns: 1fr;
   }
@@ -1247,7 +1294,7 @@
   gap: var(--motion-space-8);
   width: 100%;
   min-height: 44px;
-  padding: var(--motion-space-10) var(--motion-space-12);
+  padding: var(--motion-space-6) var(--motion-space-12);
   border: 0;
   border-radius: var(--motion-radius-lg);
   background: light-dark(var(--motion-raised), var(--design-card));
@@ -1287,12 +1334,6 @@
   white-space: nowrap;
   flex-shrink: 0;
   transition: color var(--motion-duration-fast) var(--motion-ease-out);
-}
-
-:root[data-motion-ui][data-motion-studio] .om-pa-im-foot {
-  margin: 0;
-  font-size: var(--motion-text-xs);
-  color: var(--motion-placeholder);
 }
 
 .om-pa-im-connected {

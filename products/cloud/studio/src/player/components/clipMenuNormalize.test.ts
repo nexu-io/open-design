@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { createServer } from "node:http";
+import { EventSource as HttpEvents } from "undici";
 import { describe, expect, it, vi } from "vitest";
 import {
   clipHasSound,
@@ -103,4 +105,78 @@ describe("requestNormalizePlan", () => {
       requestNormalizePlan("p1", clip({ src: "assets/vo.wav" }), fetchImpl),
     ).rejects.toThrow(/silent/);
   });
+});
+
+it("pauses loudness snapshot reads while hidden and resumes only until aborted", async () => {
+  vi.useFakeTimers();
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(false);
+  const setHidden = (value: boolean) => {
+    hidden.mockReturnValue(value);
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+  const opened = vi.fn();
+  vi.stubGlobal("EventSource", class extends EventTarget {
+    constructor() { super(); opened(); }
+    close() {}
+  });
+  const controller = new AbortController();
+  const pending = Promise.allSettled([requestNormalizePlan("p1", clip({ src: "a.wav" }),
+    async () => Response.json({ jobId: "j" }, { status: 202 }), controller.signal)]);
+  try {
+    await vi.advanceTimersByTimeAsync(0);
+    expect(opened).toHaveBeenCalledTimes(1);
+    setHidden(true);
+    vi.advanceTimersByTime(60_000);
+    expect(opened).toHaveBeenCalledTimes(1);
+    setHidden(false);
+    expect(opened).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(15_000);
+    expect(opened).toHaveBeenCalledTimes(3);
+    setHidden(true);
+    vi.advanceTimersByTime(43_000); // Includes the final snapshot at 117 seconds.
+    expect(opened).toHaveBeenCalledTimes(3);
+    controller.abort();
+    expect(await pending).toMatchObject([{ status: "rejected" }]);
+    setHidden(false);
+    vi.advanceTimersByTime(15_000);
+    expect(opened).toHaveBeenCalledTimes(3);
+  } finally {
+    controller.abort();
+    hidden.mockRestore();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("recovers a missed completion snapshot and reconnects after a real SSE disconnect", async () => {
+  let connections = 0;
+  const server = createServer((_req, res) => {
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    if (++connections === 1) return res.end('retry: 20\nevent: progress\ndata: {"state":"running"}\n\n');
+    const measured = { mediaStart: 0, duration: 4, playbackRate: 1, volume: 1 };
+    const result = { clip: measured, targetLufs: -16, projectedLufs: -16, changeDb: 6, volume: 1, limitedBy: null };
+    res.write(`event: progress\ndata: ${JSON.stringify({ state: connections === 2 ? "running" : "completed", result })}\n\n`);
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("Missing test port");
+  vi.stubGlobal("EventSource", class extends HttpEvents {
+    constructor(url: string) { super(`http://127.0.0.1:${address.port}${url}`); }
+  });
+  const controller = new AbortController();
+  try {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const pending = Promise.allSettled([requestNormalizePlan("p1", clip({ src: "a.wav" }),
+      async () => Response.json({ jobId: "j" }, { status: 202 }), controller.signal)]);
+    await vi.waitFor(() => expect(connections).toBe(2), { timeout: 3000 });
+    vi.advanceTimersByTime(15_000);
+    await vi.waitFor(() => expect(connections).toBe(3));
+    expect(await pending).toMatchObject([{ status: "fulfilled", value: { volume: 1 } }]);
+  } finally {
+    controller.abort();
+    server.closeAllConnections();
+    server.close();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  }
 });

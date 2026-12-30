@@ -1,5 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
-import { cloudMcpPostAuthorizationInstructions } from '../../shared/integration.ts';
+import { claudeSignIn, cloudMcpPostAuthorizationInstructions } from '../../shared/integration.ts';
 import type { PublicBase } from '../../shared/public-base.ts';
 import {
   hasMinRole,
@@ -22,13 +22,14 @@ import {
 } from './amr-identity.ts';
 import { createDevTenantProvisioner, verifyDevPat } from './dev-auth.ts';
 import {
+  activeOAuthContext,
   buildOAuth21Config,
   isOAuthAccessToken,
   verifyOAuthAccessToken,
   type OAuth21Config,
 } from './oauth21.ts';
 import type { OidcService } from './oidc.ts';
-import { isPatToken, verifyPat } from './pat.ts';
+import { activePatContext, isPatToken, verifyPat } from './pat.ts';
 import { resolvePreviewTokenSecret } from './preview-token.ts';
 import { isPilotTurnGrantLive } from './pilot-turn-grants.ts';
 import { isPilotTurnToken, verifyPilotTurnToken, type PilotTurnClaims } from './pilot-turn-token.ts';
@@ -64,6 +65,27 @@ export const preventAuthStorage: MiddlewareHandler<AuthEnv> = async (c, next) =>
     c.res.headers.append('Cache-Control', 'no-store');
   }
 };
+
+export function optionalBrowserAuth(
+  authenticate: MiddlewareHandler<AuthEnv>,
+  allowGuestFallback?: (c: Context<AuthEnv>) => boolean,
+): MiddlewareHandler<AuthEnv> {
+  return async (c, next) => {
+    if (c.req.header('authorization') !== undefined) return authenticate(c, next);
+    if (!readBrowserSessionToken(parseCookies(c.req.header('cookie')))) return next();
+    if (!allowGuestFallback) return authenticate(c, next);
+    const canFallback = allowGuestFallback(c);
+
+    // Keep downstream errors (including private item 404s) outside the session fallback.
+    try {
+      const response = await authenticate(c, async () => {});
+      if (response && (!canFallback || (response.status !== 401 && response.status !== 404))) return response;
+    } catch (err) {
+      if (!canFallback || !isCloudError(err) || (err.status !== 401 && err.code !== 'PROJECT_NOT_FOUND')) throw err;
+    }
+    await next();
+  };
+}
 
 export interface AuthMiddlewareDeps {
   config: AppConfig;
@@ -141,7 +163,7 @@ function buildMcpAuthGuidance(
     resourceMetadataUrl,
     cli: {
       codex: `codex mcp add ${server} --url '${origin}/mcp' && codex mcp login ${server}`,
-      claude: `claude mcp add --transport http --scope user ${server} '${origin}/mcp' && claude mcp login ${server}`,
+      claude: `claude mcp add --transport http --scope user ${server} '${origin}/mcp'\n# ${claudeSignIn(server)}`,
     },
   };
 }
@@ -302,6 +324,25 @@ async function resolvePilotTurnAuth(
       turnId: claims.turnId,
     },
   };
+}
+
+/** Recheck the issuing connection for a server-issued, single-use upload grant. */
+export async function recheckUploadConnection(
+  deps: AuthMiddlewareDeps, method: 'pat' | 'oauth_bearer', tokenId: string,
+): Promise<AuthContext | null> {
+  const options = { authMode: deps.config.AUTH_MODE, cache: deps.cache };
+  let auth: AuthContext | null;
+  if (method === 'pat') {
+    if (!deps.config.PAT_AUTH_ENABLED) return null;
+    const pat = await deps.store.findActivePatById(tokenId);
+    auth = pat && await activePatContext(deps.store, pat, options);
+  } else {
+    const oauth = await deps.store.findActiveOAuthTokenById(tokenId);
+    auth = oauth && await activeOAuthContext(deps.store, oauth, {
+      ...options, expectedResource: (deps.oauth21 ?? buildOAuth21Config(deps.config)).resourceUrl,
+    });
+  }
+  return auth && finalizeAuthContext(deps, auth, 'mcp');
 }
 
 async function finalizeAuthContext(

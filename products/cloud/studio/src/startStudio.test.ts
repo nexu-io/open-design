@@ -15,7 +15,7 @@ async function start(url: string, saveData = false, cloud = false, languages: st
   vi.stubGlobal('location', new URL(url, 'https://studio.test'));
   vi.stubGlobal('navigator', { languages, connection: { saveData } });
   if (cloud) vi.stubGlobal('document', {
-    head: { querySelector: (selector: string) => selector === 'meta[content="cloud-diskless"]' ? {} : null },
+    head: { querySelector: (selector: string) => selector === 'meta[content="cloud-diskless"]' ? { getAttribute: () => null } : null },
     querySelector: () => null,
   });
   await import('./startStudio');

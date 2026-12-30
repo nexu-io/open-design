@@ -3,6 +3,7 @@
  * Browser-safe: zero Node built-in imports.
  */
 import { FLARE_TOOL_QUALITIES } from './amr-media-contract.ts';
+import { communityToolOptions } from './html-community-kernel.ts';
 import { inlineVideoUri } from './inline-video.ts';
 import { providerSetupEntries } from './workspace-url.ts';
 import { designScenarios, normalizeDesignScenario } from './design-project.ts';
@@ -94,6 +95,7 @@ const compactSimStep = obj({
   action: { type: 'object', additionalProperties: true },
 }, ['fromTick', 'toTick', 'action']);
 
+const community = communityToolOptions();
 export const OPENDESIGN_KERNEL_TOOLS: readonly KernelToolDefinition[] = [
   // 1. Meta-discovery & workspace health
   {
@@ -128,11 +130,10 @@ export const OPENDESIGN_KERNEL_TOOLS: readonly KernelToolDefinition[] = [
   {
     name: 'opendesign_catalog',
     title: 'OpenDesign · Catalog',
-    description:
-      'Search by kind/studio; get original-game facts via templates with referencePath="original". List game 2D/3D/textures/audio assets. Read workflows at opendesign://workflow/*. Cite community sourceUrl, treat earnings as claims, keep art original.',
+    description: community.catalogDescription,
     inputSchema: obj(
       {
-        kind: { enum: ['templates', 'skills', 'design_systems', ...Object.keys(gameAssetCatalogDimensions), 'workflows', 'community'] },
+        kind: { enum: ['templates', 'skills', 'design_systems', ...Object.keys(gameAssetCatalogDimensions), 'workflows', 'community', ...community.targets] },
         action: { enum: ['list', 'search', 'get'] },
         studio: studioEnum,
         id: { type: 'string', minLength: 1, maxLength: 256 },
@@ -483,12 +484,11 @@ export const OPENDESIGN_KERNEL_TOOLS: readonly KernelToolDefinition[] = [
   {
     name: 'opendesign_publish',
     title: 'OpenDesign · Publish',
-    description:
-      'Publish/share deliverables for teammates. REDLINE: never auto-publish; validate first. cloud_web publishes/updates/checks/unpublishes/lists HTTPS OpenDesign Cloud links (studio+projectId or html via params.targetKind/sourcePath); approval→surface approvalUrl & retry params.approvalId; signed out→settingsHandoff; never self-host. local_market publishes locally. wechat_minigame manages WeChat Mini Game (check status first; .key stays in Studio Publish panel—never ask key text/paths; set_appid for AppID; confirm only account/testers/category/review/filing/release; uncertain upload calls confirm_upload(present), blocked unless confirmMissing=true).',
+    description: community.publishDescription,
     inputSchema: obj(
       {
-        target: { enum: ['cloud_web', 'local_market', 'wechat_minigame'] },
-        action: { enum: ['publish', 'deploy', 'deploy_status', 'unpublish', 'list', 'status', 'set_appid', 'confirm', 'confirm_upload', 'ip_check', 'preview', 'upload'] },
+        target: { enum: ['cloud_web', 'local_market', 'wechat_minigame', ...community.targets] },
+        action: { enum: ['publish', 'deploy', 'deploy_status', 'unpublish', 'list', 'status', 'set_appid', 'confirm', 'confirm_upload', 'ip_check', 'preview', 'upload', ...community.actions] },
         studio: studioEnum,
         projectId: idStr,
         requestId: reqId,
@@ -819,36 +819,20 @@ export function kernelToolAnnotations(name: string, args: unknown): KernelToolAn
   if (name === 'opendesign_publish') {
     const target = typeof input.target === 'string' ? input.target : '';
     const params = (input.params && typeof input.params === 'object' ? input.params : {}) as Record<string, unknown>;
+    const resolveAction = (keys: readonly string[]) =>
+      typeof input.action === 'string' ? input.action : (keys.map(k => params[k]).find((v): v is string => typeof v === 'string') ?? '');
     if (target === 'local_market') return destructiveActionAnnotations;
     if (target === 'wechat_minigame') {
-      const action = typeof input.action === 'string'
-        ? input.action
-        : typeof params.subAction === 'string'
-          ? params.subAction
-          : typeof params.action === 'string'
-            ? params.action
-            : '';
-      if (!hasConflictingControlParams(params, ['subAction', 'action'], action)) {
-        return wechatGameToolAnnotations(action);
-      }
-      return externalDestructiveActionAnnotations;
+      const action = resolveAction(['subAction', 'action']);
+      return !hasConflictingControlParams(params, ['subAction', 'action'], action) ? wechatGameToolAnnotations(action) : externalDestructiveActionAnnotations;
+    }
+    if (target === 'html_community') {
+      const action = resolveAction(['subAction', 'action']);
+      return (action === 'status' || action === 'list') && !hasConflictingControlParams(params, ['subAction', 'action'], action) ? readOpen : externalDestructiveActionAnnotations;
     }
     if (target === 'cloud_web') {
-      const action = typeof input.action === 'string'
-        ? input.action
-        : typeof params.subAction === 'string'
-          ? params.subAction
-          : typeof params.action === 'string'
-            ? params.action
-            : typeof params.command === 'string'
-              ? params.command
-              : '';
-      if (
-        cloudWebPublishPolicy.readOnlySubActions.some(value => value === action)
-        && !hasConflictingControlParams(params, ['subAction', 'action', 'command'], action)
-      ) {
-        return readOpen;
-      }
+      const action = resolveAction(['subAction', 'action', 'command']);
+      if (cloudWebPublishPolicy.readOnlySubActions.some(value => value === action) && !hasConflictingControlParams(params, ['subAction', 'action', 'command'], action)) return readOpen;
       return cloudWebPublishPolicy.approvalPolicy === 'external_action' ? externalDestructiveActionAnnotations : destructiveActionAnnotations;
     }
     return externalDestructiveActionAnnotations;

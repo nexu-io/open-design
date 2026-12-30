@@ -46,6 +46,21 @@ import {
 } from './media-queue-test-helpers.ts';
 
 describe('cloud media concurrency queueing & zero-double-billing invariants', () => {
+  it('keeps account quota codes on 429s and never requeues an uncertain task', () => {
+    for (const rawCode of [
+      'media_concurrency_limit_exceeded',
+      'image_concurrency_limit_exceeded',
+      'audio_concurrency_limit_exceeded',
+      'model_concurrency_limit_exceeded',
+    ]) {
+      const error = classifyGatewayError({ rawCode, status: 429 });
+      assert.equal(error.code, rawCode);
+      assert.equal(classifyPreSubmitBusyError(error).queueReason, 'concurrency_limit');
+      assert.equal(classifyRemoteTerminalBusyError(error).queueReason, 'concurrency_limit');
+      assert.equal(classifyRemoteTerminalBusyError({ ...error, outcomeUnknown: true }).canRequeue, false);
+    }
+  });
+
   it('keeps an explicit unknown outcome ahead of HTTP busy, timeout and expired-reference heuristics', () => {
     for (const rawCode of ['request_state_unknown', 'media_execution_unknown']) {
       for (const status of [404, 408, 410, 429, 504]) {
@@ -1496,4 +1511,55 @@ describe('cloud media concurrency queueing & zero-double-billing invariants', ()
       await rm(tmpRoot, { recursive: true, force: true });
     }
   });
+});
+
+it('tracks the own_agent submission code once on terminal failure and never on a busy requeue', async () => {
+  const { httpGatewayError } = await import('../../src/services/amr-error.ts');
+  for (const [code, status, category] of [
+    ['request_state_unknown', 409, 'infra'],
+    ['server_busy', 503, 'upstream'],
+  ] as const) {
+    const row = makeJobRow();
+    const db = createStatefulJobDb({ row });
+    const events: Record<string, unknown>[] = [];
+    let submits = 0;
+    let delays = 0;
+    const run = () => processMediaGenerateJob({
+      db, storage: {} as never, logger: SILENT_LOGGER, workerId: 'submit-test',
+      eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
+      delayJob: async () => { delays++; },
+      maxBusyRequeues: 1,
+      gateway: {
+        providerId: 'opendesign',
+        async listMediaModels() { return []; },
+        async uploadReference() { throw new Error('unused'); },
+        async submitTask() {
+          submits++;
+          throw httpGatewayError(status, { error: { code } });
+        },
+        async pollTask() { throw new Error('unused'); },
+        async downloadOutput() { throw new Error('unused'); },
+      },
+      cloudTracking: {
+        isEnabled: () => true,
+        trackGenerationFinished: (_actor: unknown, props: Record<string, unknown>) => {
+          events.push(props);
+          return true;
+        },
+      } as never,
+    }, 'generate_media', { jobId: JID, workspaceId: WID });
+    if (code === 'server_busy') {
+      assert.equal((await run()).state, 'requeued');
+      assert.equal(events.length, 0);
+    }
+    await assert.rejects(run);
+    assert.equal(submits, status === 409 ? 1 : 2);
+    assert.equal(delays, status === 409 ? 0 : 1);
+    assert.equal(row.state, 'failed');
+    assert.equal(events.length, 1);
+    assert.equal(events[0]?.caller, 'own_agent');
+    assert.equal(events[0]?.failure_code, code);
+    assert.equal(events[0]?.failure_category, category);
+    assert.equal(events[0]?.upstream_error_code, code);
+  }
 });

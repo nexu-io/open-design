@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { validProperties, uuid } from '../../../tracking/core';
 import { studioEvents } from '../../../tracking/events';
-import { AccountSettings } from './AccountSettings';
+import { AccountSettings } from './AccountSettingsPanel';
 import { gatewayRequest } from './gatewayClient';
 import { loadReportingTransport } from './reporting';
 import { trackMotion } from './tracking';

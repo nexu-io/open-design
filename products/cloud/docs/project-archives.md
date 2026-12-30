@@ -2,15 +2,15 @@
 
 Use **All projects** at the bottom of the project sidebar to search and open projects. Check any rows to export that selection as one ZIP, or use Export all projects with no rows checked. The header checkbox selects the currently visible search results. A project's action menu also offers **Export project**. **Import projects** accepts a ZIP and adds independent copies after validation. The import does not select a project, overwrite existing files or merge edits. Open a copy from the list to continue editing it.
 
-Project ZIPs contain editable source, local media, fonts and their licenses, and Studio manual-edit/motion manifests. Export waits for Studio saves and snapshots the checked source revisions. It then parses the finished ZIP and validates its projects in a clean folder using the same rules as import. Building and validating the ZIP does not hold the workspace lock, so other project saves can proceed. If validation fails, no download is created. ZIP sharing is separate from rendering MP4 and does not require cloud collaboration or a model account. Current-project export and multi-project export use the same format.
+Project ZIPs contain editable source, local media, fonts and their licenses, and Studio manual-edit/motion manifests. Export waits for Studio saves and snapshots the checked source revisions. Cloud export runs project checks before creating the download. Local export validates the finished ZIP in a clean folder. Building and validating the ZIP does not hold the workspace lock, so other project saves can proceed. If validation fails, no download is created. ZIP sharing is separate from rendering MP4 and does not require cloud collaboration or a model account. Within each environment, current-project export and multi-project export use the same format.
 
 ## Import from HyperFrames
 
 Already have an editable HyperFrames project? Import its ZIP into OpenMotion, then continue editing in Studio or with your connected Agent. You can reuse the existing composition, timing and local assets to get started without rebuilding the project.
 
 1. **Prepare the project folder.** Include `index.html` and the local assets referenced by the composition. Include the project configuration when one exists. Keep relative paths intact, including CSS, JavaScript, images, video, audio, fonts and their licenses.
-2. **Compress it as a ZIP.** In Finder, right-click the project folder and choose **Compress**; on Windows, use **Compress to ZIP file**. Include one project, either directly at the ZIP root or inside one enclosing folder. The ZIP and its expanded contents must each fit within 500 MB.
-3. **Import into OpenMotion.** Open **All projects** at the bottom of the sidebar, choose **Import projects**, and select the ZIP. The sidebar's **Import projects** button uses the same flow. OpenMotion validates the package and adds an independent copy to the list.
+2. **Compress it as a ZIP.** In Finder, right-click the project folder and choose **Compress**; on Windows, use **Compress to ZIP file**. Include one project, either directly at the ZIP root or inside one enclosing folder. The hosted web app accepts ZIPs up to 99,000,000 bytes to leave room below its 100 MB upload limit. See [Contents and limits](#contents-and-limits) for other clients and expanded sizes.
+3. **Import into OpenMotion.** Open **All projects** at the bottom of the sidebar, choose **Import projects**, and select the ZIP. The sidebar's **Import projects** button uses the same flow. Cloud import checks the ZIP, paths, duplicate names, manifest when present, package limits and the presence of `index.html` in each project. It saves an independent copy without parsing HTML or running composition checks.
 4. **Open the imported project.** Select the new copy from the list, play the preview, and check media, fonts and sound. Continue editing in Studio or ask your connected Agent to make changes. The original folder and existing OpenMotion projects remain unchanged. Use **Export** for a finished video or **Export project** for another editable ZIP.
 
 ### Required folder structure
@@ -29,21 +29,23 @@ My film/
     LICENSE.txt
 ```
 
-`index.html` is required. A native marker file (`hyperframes.json`, `meta.json` or `project.json`) is recommended, but HyperFrames also treats an index-only composition folder as openable; OpenMotion adds its default `hyperframes.json` paths when a marker is absent. Asset directories above are examples; preserve the paths used by your source. The enclosing folder supplies the imported title; a root-level ZIP uses “Imported project”, which you can rename from its project menu. Composition source must pass OpenMotion's pinned native validation.
+`index.html` is required. A native marker file (`hyperframes.json`, `meta.json` or `project.json`) is recommended, but HyperFrames also treats an index-only composition folder as openable; OpenMotion adds its default `hyperframes.json` paths when a marker is absent. Asset directories above are examples; preserve the paths used by your source. The enclosing folder supplies the imported title; a root-level ZIP uses “Imported project”, which you can rename from its project menu. Desktop import also runs native composition validation.
 
 ### Compatibility and troubleshooting
 
 - Import the editable project folder. A rendered MP4 or a repository ZIP containing multiple examples is not a single native project package.
 - OpenMotion uses the pinned HyperFrames engine, currently 0.9.7. Projects that require newer engine features or a separate build may need changes before importing. Import does not execute installation scripts or install dependencies. Package required browser scripts as local project files, outside `node_modules`, with their licenses and matching source references.
 - External URLs remain external. Include resources locally and use relative paths for offline playback. If the preview is missing media or fonts, check their paths and availability before exporting a video.
-- If the ZIP is rejected, check the entry file, configuration, folder nesting and [package limits](#contents-and-limits). Source must be a valid native composition; simply renaming an unrelated HTML file does not convert it. A failed import leaves existing projects intact.
-- If project validation is temporarily unavailable during import, export or duplication, retry once the local runtime is ready. This error does not mean the ZIP or the project is invalid.
+- If the ZIP is rejected, check the entry file, configuration, folder nesting and [package limits](#contents-and-limits). A failed import leaves existing projects intact.
+- A successful cloud import confirms that the source was saved. Studio reads the composition when you open it. If a preview fails, the editor shows **Preview failed to load** and **Retry preview**. Other projects remain available from **All projects**.
+- Run **Lint** to check the source. If the engine cannot read a composition, the check and project ZIP export report the problem. For example, give a linked document containing only a doctype an HTML root element, or reduce excessive nesting in `index.html`. Fix the source and retry, or import a corrected ZIP as another copy. A failed export creates no download. Ordinary lint findings can still allow ZIP export.
+- If project validation is temporarily unavailable during local import, export or duplication, retry once the local runtime is ready. This error does not mean the ZIP or the project is invalid.
 
-Native ZIP recognition follows [the upstream project markers](https://github.com/heygen-com/hyperframes/blob/main/packages/core/src/projectRule.ts). Import validation checks structure; playing the imported project is still necessary to confirm its appearance, animation and sound.
+Native ZIP recognition follows [the upstream project markers](https://github.com/heygen-com/hyperframes/blob/main/packages/core/src/projectRule.ts). Play the imported project to confirm its appearance, animation and sound.
 
 ## OpenMotion format, version 1
 
-The ZIP uses ordinary STORE or DEFLATE entries, UTF-8 names and relative forward-slash paths. A re-compressed copy may use one enclosing folder. Finder system metadata is ignored. Its root contains `openmotion-projects.json`:
+The desktop ZIP uses ordinary STORE or DEFLATE entries, UTF-8 names and relative forward-slash paths. A re-compressed copy may use one enclosing folder. Finder system metadata is ignored. Its root contains `openmotion-projects.json`:
 
 ```json
 {
@@ -61,11 +63,12 @@ The ZIP uses ordinary STORE or DEFLATE entries, UTF-8 names and relative forward
 }
 ```
 
-Each file is located under its project's root, with exact byte counts and SHA-256 hashes. Every non-directory ZIP entry must be listed, except the manifest itself. `revision` records the source snapshot for provenance; imports receive fresh identities and establish their own version history. Projects must contain `index.html` and pass the pinned native composition linter. A missing `hyperframes.json` receives the installation's native default paths. Configuration paths must remain inside the project.
+Each file is located under its project's root, with exact byte counts and SHA-256 hashes. Every non-directory ZIP entry must be listed, except the manifest itself. `revision` records the source snapshot for provenance; imports receive fresh identities and establish their own version history. Desktop imports require `index.html` and run the pinned native composition linter. A missing `hyperframes.json` receives the installation's native default paths. Configuration paths must remain inside the project.
 
 ## Contents and limits
 
-- At most 500,000,000 bytes for the ZIP and its expanded contents, 5,000 files including the manifest, and 100 projects per operation.
+- The hosted web app accepts up to 99,000,000 bytes per upload. Split larger archives into smaller groups of projects. The server, local app and desktop app retain a ZIP size limit of 500,000,000 bytes.
+- Expanded files together must fit within 500,000,000 bytes. Each operation allows up to 5,000 files including the manifest and up to 100 projects.
 - Common web source, data, media, model, font, subtitle and license files are included. The maintained extension allowlist is `portableProjectFile` in [the archive service](../project-archive.ts).
 - Hidden files, `node_modules`, `renders`, `dist`, `output`, macOS metadata and OpenMotion's project/asset bookkeeping are excluded. Only `.hyperframes/studio-manual-edits.json` and `.hyperframes/studio-motion.json` are retained from hidden directories. Raw native imports discard excluded files; OpenMotion manifests must list only supported files.
 - Workspace provider credentials, chat records, export jobs, caches and version histories are not bundled. Authored source is shared as written; do not put private keys or private content in source files intended for sharing.
@@ -77,7 +80,7 @@ Each file is located under its project's root, with exact byte counts and SHA-25
 
 Use `openmotion_get_project` to page through available projects, then call `openmotion_project_archive` with `action=export`, `projectIds` or `all=true`, optional `expectedRevisions` and a stable `requestId`. Studio also calls this tool through `/motion-api/phase1/call`.
 
-**Cloud.** Export returns an absolute `downloadUrl` on the deployment's public origin, a SHA-256 checksum, byte count and source revisions. Open the URL in a browser signed in to the same Studio workspace or GET it with `Authorization: Bearer <token>` using an OAuth access token or workspace PAT with `projects:read`. Follow the short-lived object storage redirect and verify the downloaded ZIP against `sha256`.
+**Cloud.** Cloud bundles use a manifest with a `folder` for each project. A standalone project can also supply `index.html` at the ZIP root or inside one enclosing folder. Export returns an absolute `downloadUrl` on the deployment's public origin, a SHA-256 checksum, byte count and source revisions. Open the URL in a browser signed in to the same Studio workspace or GET it with `Authorization: Bearer <token>` using an OAuth access token or workspace PAT with `projects:read`. Follow the short-lived object storage redirect and verify the downloaded ZIP against `sha256`.
 
 To import, upload the ZIP in Studio or send its bytes to `POST <origin>/motion-api/project-archives/import?requestId=<stable-id>` with `Content-Type: application/zip`. API clients use the same Bearer authentication with `projects:write` and at least editor access. The response's `imported` array gives the new project and session IDs. Studio uses its signed-in session.
 

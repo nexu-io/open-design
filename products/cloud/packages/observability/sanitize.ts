@@ -1,6 +1,6 @@
 const REDACTED = '[redacted]';
 
-const PREVIEW_CREDENTIAL = /(?:om_pt_[\w-]+\.[\w-]+|om_pl_[\w-]{43})/g;
+const PREVIEW_CREDENTIAL = /(?:om_(?:pt|hr)_[\w-]+\.[\w-]+|om_(?:pl|hu)_[\w-]{43})/g;
 
 const SENSITIVE_QUERY_KEYS = new Set([
   'preview_token',

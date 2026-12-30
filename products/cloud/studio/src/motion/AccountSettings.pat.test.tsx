@@ -4,7 +4,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ensureLocaleNamespaces, I18nProvider } from '../i18n/I18n';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
-import { AccountSettings, resetAccountSummaryCacheForTest, type PersonalAccessTokenRecord } from './AccountSettings';
+import { resetAccountSummaryCacheForTest } from './AccountSettings';
+import { AccountSettings, type PersonalAccessTokenRecord } from './AccountSettingsPanel';
 
 const hooks = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock('./gatewayClient', () => ({ gatewayRequest: hooks.request }));
@@ -61,6 +62,7 @@ it('renders #account-tokens when patAuthEnabled is true and supports create (90d
   setCachedCloudDisklessMode(true);
   const copySpy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
 
+  const afterCreate = Promise.withResolvers<void>();
   let storedTokens: PersonalAccessTokenRecord[] = [];
   hooks.request.mockImplementation(async (endpoint: string, method = 'GET', body?: Record<string, unknown>) => {
     if (endpoint.startsWith('account/summary')) {
@@ -75,6 +77,7 @@ it('renders #account-tokens when patAuthEnabled is true and supports create (90d
       };
     }
     if (endpoint === 'tokens' && method === 'GET') {
+      if (storedTokens.length) await afterCreate.promise;
       return { tokens: storedTokens };
     }
     if (endpoint === 'tokens' && method === 'POST') {
@@ -127,10 +130,25 @@ it('renders #account-tokens when patAuthEnabled is true and supports create (90d
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 
+  const reload = Promise.withResolvers<{ tokens: PersonalAccessTokenRecord[] }>();
+  const refresh = section!.querySelector<HTMLButtonElement>('[aria-label="Refresh tokens"]')!;
+  hooks.request.mockReturnValueOnce(reload.promise);
+  const calls = hooks.request.mock.calls.length;
+  await act(async () => { refresh.click(); refresh.click(); });
+  expect(hooks.request).toHaveBeenCalledTimes(calls + 1);
+  expect(refresh.getAttribute('aria-busy')).toBe('true');
+  await act(async () => reload.reject(new Error('Offline')));
+  expect(refresh.disabled).toBe(false);
+  expect(document.querySelector('.motion-feedback-layer')?.textContent).toContain('Could not load personal access tokens.');
+  await act(async () => refresh.click());
+  expect(document.body.textContent).toContain('Tokens refreshed');
+
   const form = section!.querySelector('form')!;
   await act(async () => {
     form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
   });
+  expect(hooks.request.mock.calls.filter(([, method]) => method === 'POST')).toHaveLength(1);
 
   expect(hooks.request).toHaveBeenCalledWith('tokens', 'POST', {
     name: 'od-eval runner',
@@ -147,6 +165,8 @@ it('renders #account-tokens when patAuthEnabled is true and supports create (90d
   });
   expect(copySpy).toHaveBeenCalledWith('om_pat_deadbeef_secret123456789012345678901234567890');
 
+  expect(section!.querySelector('button[type="submit"]')?.getAttribute('aria-busy')).toBe('true');
+  await act(async () => afterCreate.resolve());
   const revokeBtn = [...section!.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Revoke')!;
   await act(async () => {
     revokeBtn.click();

@@ -1,4 +1,5 @@
 import { isAgentQuotaExhausted } from '../shared/agent-quota.ts';
+import { CONCURRENCY_GATE_ERROR_CODES } from '../shared/monetization-gate.ts';
 import { templateEntries } from '../shared/template-attribution.ts';
 import { isPilotModelAuthFailedMessage } from '../shared/pilot-errors.ts';
 import { isGameAssetCatalogKind } from '../shared/registries/types.ts';
@@ -651,8 +652,7 @@ export function mediaGenerationError(error: unknown, phase?: string): MediaGener
   if (upstreamCode === 'insufficient_balance' || status === 402) return 'BALANCE_LOW';
   if (upstreamCode === 'signup_grant_restricted' || upstreamCode === 'tier_model_not_entitled' || upstreamCode === 'tier_request_kind_not_entitled' || upstreamCode === 'model_access_denied') return 'PLAN_NOT_ENTITLED';
   if (
-    upstreamCode === 'tier_limit_exceeded'
-    || upstreamCode === 'video_concurrency_limit_exceeded'
+    (upstreamCode && CONCURRENCY_GATE_ERROR_CODES.has(upstreamCode))
     || upstreamCode === 'rate_limit_exceeded'
     || upstreamCode === 'provider_concurrency_exceeded'
     || upstreamCode === 'upstream_rate_limited'

@@ -1,3 +1,4 @@
+import { deletedChatIds } from './deletedChats';
 import type { BrowserScreenshotResult } from '../../../shared/browser';
 import type { PreviewKind } from '../../../shared/game-asset-preview';
 import { assetMediaUrl, assetVersion } from '../../../shared/asset-library';
@@ -115,6 +116,7 @@ export function clearSuperAgentCache(): void {
   inflightChatList = null;
   resourcesCache.clear();
   inflightResources.clear();
+  deletedChatIds.clear();
   activeSilentPublishChatIds.clear();
   reconcilingSilentPublishChatIds.clear();
   clearCachedSuperAgentFileRoots();
@@ -476,7 +478,9 @@ export async function deleteSuperAgentChat(id: string) {
   chatCache.delete(id);
   inflightChats.delete(id);
   invalidateChatListCache();
-  return saRequest<{ deleted: boolean }>(`/chats/${encodeURIComponent(id)}`, 'DELETE');
+  const result = await saRequest<{ deleted: boolean }>(`/chats/${encodeURIComponent(id)}`, 'DELETE');
+  deletedChatIds.add(id);
+  return result;
 }
 
 export async function startSuperAgentTurn(id: string, input: SuperAgentTurnInput) {

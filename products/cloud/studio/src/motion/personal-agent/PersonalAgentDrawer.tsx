@@ -1,4 +1,5 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useVisibleDrawerTab } from './useVisibleDrawerTab';
 import type { DrawerIntent, GuestSettings, GuestView } from './useOdiGuestLogin';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
@@ -220,28 +221,7 @@ export function PersonalAgentDrawer({
     };
   }, [measureTabEdges, displayName]);
 
-  useLayoutEffect(() => {
-    const el = tabsRef.current;
-    if (!el || el.clientWidth <= 0) return;
-    const activeTab = el.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-    if (!activeTab) return;
-    const bounds = el.getBoundingClientRect();
-    const target = activeTab.getBoundingClientRect();
-    const prefersReduced = typeof window !== 'undefined'
-      && typeof window.matchMedia === 'function'
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let delta = 0;
-    if (target.left < bounds.left) delta = target.left - bounds.left;
-    else if (target.right > bounds.right) delta = target.right - bounds.right;
-    if (delta !== 0) {
-      if (typeof el.scrollBy === 'function') {
-        el.scrollBy({ left: delta, behavior: prefersReduced ? 'auto' : 'smooth' });
-      } else {
-        el.scrollLeft += delta;
-      }
-    }
-    measureTabEdges();
-  }, [drawerTab, measureTabEdges]);
+  useVisibleDrawerTab(tabsRef, drawerTab);
 
   const scrollTabs = useCallback((direction: -1 | 1) => {
     const el = tabsRef.current;

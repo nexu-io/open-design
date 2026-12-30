@@ -1,16 +1,9 @@
+import { usePreviewSandbox } from '../../components/DesktopPreviewFrame';
 import { preconnect } from 'react-dom';
 import { isolatedPreviewOrigin } from '../../player/lib/previewLease';
 import { getPrivateCacheEpoch } from '../swrCache';
 import { useIsKnownCloudGuest, usePrivateCacheEpoch } from '../../utils/cloudRuntime';
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type MutableRefObject,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
 import type { GameCard } from '../../../../shared/game-contract';
 import { OpenDesignLoadingMark } from '../../components/ui/OpenDesignLoadingMark';
@@ -308,9 +301,9 @@ function GameFeedWarmSlot({
     };
   }, [game.id, game.source, isLocalServiceGame, rawUrl, kind, publication, cacheVersion, privatePreviewEpoch, privatePreviewBlocked]);
 
-  const sandbox = game.external
+  const sandbox = usePreviewSandbox(resolvedUrl, game.external
     ? 'allow-scripts allow-same-origin allow-pointer-lock allow-popups'
-    : `allow-scripts allow-forms allow-pointer-lock allow-popups allow-modals${isIsolatedGameFrame(resolvedUrl) ? ' allow-same-origin' : ''}`;
+    : `allow-scripts allow-forms allow-pointer-lock allow-popups allow-modals${isIsolatedGameFrame(resolvedUrl) ? ' allow-same-origin' : ''}`);
   const attemptIdentity = `${game.id}\0${effectiveReloadEpoch}`;
   const frameIdentity = `${game.id}\0${effectiveReloadEpoch}\0${resolvedUrl}\0${sandbox}`;
   const hasSource = Boolean(resolvedUrl);
