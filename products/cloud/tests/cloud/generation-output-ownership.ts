@@ -129,7 +129,8 @@ async function fixture(t: TestContext, setup: Setup, mode: 'retry' | 'takeover' 
       return run(true);
     },
     async expire() {
-      await pool.query("UPDATE jobs SET updated_at=now()-interval '100 seconds' WHERE id=$1", [jobId]);
+      // Workers write millisecond timestamps, and a takeover compares updated_at exactly.
+      await pool.query("UPDATE jobs SET updated_at=$2 WHERE id=$1", [jobId, new Date(Date.now() - 100_000)]);
     },
   };
 }
