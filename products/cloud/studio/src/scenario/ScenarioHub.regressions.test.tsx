@@ -189,13 +189,18 @@ describe('ScenarioHub review regressions', () => {
       expect(requests).toHaveLength(1);
       expect(host.querySelector('button')?.disabled).toBe(false);
       expect(hubMockState.uploadLibraryAsset).not.toHaveBeenCalled();
+      // Embedded login also saves the draft before completing on this page.
+      requests[0].onBeforeAuthRedirect!();
       if (mode === 'redirect') {
-        requests[0].onBeforeAuthRedirect!();
+        window.dispatchEvent(new Event('pagehide'));
         await act(async () => root.render(null));
+      } else if (mode === 'cancel') {
+        requests[0].onAuthCancel?.();
       }
       hubMockState.cloudGuest = false;
       await renderPicker();
       expect(hubMockState.uploadLibraryAsset).not.toHaveBeenCalled();
+      if (mode !== 'redirect') expect(document.querySelector('.hf-toast-viewport')).toBeNull();
       if (mode === 'popup') {
         await act(async () => { await requests[0].onAuthSuccess!(); });
         expect(hubMockState.uploadLibraryAsset).toHaveBeenCalledExactlyOnceWith(file, expect.anything());
@@ -210,6 +215,10 @@ describe('ScenarioHub review regressions', () => {
         expect(handoff).not.toHaveBeenCalled();
         expect(host.querySelector('button')?.disabled).toBe(false);
       }
+      window.dispatchEvent(new Event('pagehide'));
+      await act(async () => root.render(null));
+      await renderPicker();
+      expect(document.querySelector('.hf-toast-viewport')).toBeNull();
     } finally {
       unsubscribe();
     }

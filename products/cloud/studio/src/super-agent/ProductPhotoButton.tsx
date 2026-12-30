@@ -13,14 +13,29 @@ import { safeSessionStorage } from '../utils/safeStorage';
 
 const RESELECT_AFTER_LOGIN = 'om-ads-reselect-product-photo';
 
+function rememberPhotoPicker() {
+  try { safeSessionStorage()?.setItem(RESELECT_AFTER_LOGIN, String(Date.now() + 15 * 60_000)); }
+  catch { /* Private browsing may disable storage. */ }
+}
+
+function cancelPhotoRecovery() {
+  window.removeEventListener('pagehide', rememberPhotoPicker);
+  try { safeSessionStorage()?.removeItem(RESELECT_AFTER_LOGIN); }
+  catch { /* Continue with the in-memory selection. */ }
+}
+
 function signInForPhoto(onAuthSuccess: () => void) {
   openEntitlementModal({
     mode: 'guest', hookId: 'studio_generate', preferPopup: true,
     attribution: { studioId: 'ads', modality: 'image' },
-    onAuthSuccess,
+    onAuthSuccess: () => {
+      cancelPhotoRecovery();
+      onAuthSuccess();
+    },
+    onAuthCancel: cancelPhotoRecovery,
     onBeforeAuthRedirect: () => {
-      try { safeSessionStorage()?.setItem(RESELECT_AFTER_LOGIN, String(Date.now() + 15 * 60_000)); }
-      catch { /* Private browsing may disable storage. */ }
+      // Embedded auth saves drafts here too. Only a page exit discards the File.
+      window.addEventListener('pagehide', rememberPhotoPicker, { once: true });
     },
   });
 }
