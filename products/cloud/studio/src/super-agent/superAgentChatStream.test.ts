@@ -3,7 +3,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SuperAgentChat } from '../../../shared/super-agent';
 import { chatStreamSnapshot, chatStreamUpdate } from '../../../shared/super-agent-stream';
-import { clearSuperAgentCache, getSuperAgentChat, peekCachedSuperAgentChat, subscribeSuperAgentChat, updateSuperAgentQueuedMessage } from './superAgentClient';
+import {
+  clearSuperAgentCache, getSuperAgentChat, peekCachedSuperAgentChat, seedCachedSuperAgentChat,
+  startSuperAgentTurn, subscribeSuperAgentChat, updateSuperAgentQueuedMessage,
+} from './superAgentClient';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
 import { setClientCacheOverrideForTest } from '../utils/clientCacheMode';
@@ -215,8 +218,152 @@ describe('conversation stream', () => {
       await vi.advanceTimersByTimeAsync(45_000);
       expect(read).toHaveBeenCalledTimes(2);
       expect(shown.mock.calls.map(([value]) => value.updatedAt)).toEqual([1, 2, 3]);
-      expect(FakeEventSource.instances).toHaveLength(2);
-      expect(FakeEventSource.instances[1].closed).toBe(false);
+      expect(FakeEventSource.instances.map(stream => stream.closed)).toEqual([true, true, false]);
+      expect(vi.getTimerCount()).toBe(0);
+      close();
+    });
+
+    it('receives the next turn on a new stream after recovering an idle snapshot from a half-open stream', async () => {
+      const firstDone = { ...chat('Built', 2), state: 'idle' };
+      const second = chat('Updating', 3);
+      const secondDone = { ...chat('Updated', 4), state: 'idle' };
+      const request = vi.fn()
+        .mockResolvedValueOnce(Response.json({ conversation: firstDone }))
+        .mockResolvedValueOnce(Response.json({ conversation: second }));
+      vi.stubGlobal('fetch', request);
+      const shown: SuperAgentChat[] = [];
+      const close = subscribeSuperAgentChat(second.id, next => shown.push(next));
+      const first = FakeEventSource.instances[0];
+      first.readyState = 1;
+      first.emit('chat', JSON.stringify(chat('Building', 1)), '1');
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(shown.at(-1)).toEqual(firstDone);
+      expect(first.closed).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+
+      await startSuperAgentTurn(second.id, { requestId: 'turn-2', text: 'Update it' });
+      const replacement = FakeEventSource.instances[1];
+      expect(replacement.url).toBe(first.url);
+      replacement.emit('chat', JSON.stringify(second), '3');
+      replacement.emit('chat', JSON.stringify(secondDone), '4');
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(shown.filter(next => next.state === 'idle')).toEqual([firstDone, secondDone]);
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(vi.getTimerCount()).toBe(0);
+      close();
+      expect(replacement.closed).toBe(true);
+    });
+
+    it('keeps watching after a delayed older idle snapshot and accepts completion at the same revision', async () => {
+      const pending = Promise.withResolvers<Response>();
+      const done = { ...chat('Done', 3), state: 'idle' };
+      const read = vi.fn().mockReturnValueOnce(pending.promise)
+        .mockResolvedValueOnce(Response.json({ conversation: done }));
+      vi.stubGlobal('fetch', read);
+      const shown = vi.fn();
+      const close = subscribeSuperAgentChat('chat-1', shown);
+      const stream = FakeEventSource.instances[0];
+      stream.emit('chat', JSON.stringify(chat('Building', 3)), '3');
+      await vi.advanceTimersByTimeAsync(45_000);
+      pending.resolve(Response.json({ conversation: { ...chat('Old', 2), state: 'idle' } }));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(shown).toHaveBeenCalledOnce();
+      expect(stream.closed).toBe(true);
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(shown).toHaveBeenCalledTimes(2);
+      expect(shown).toHaveBeenLastCalledWith(done);
+      expect(vi.getTimerCount()).toBe(0);
+      close();
+    });
+
+    it('recovers both completions when even the replacement stream stays silent', async () => {
+      const request = vi.fn()
+        .mockResolvedValueOnce(Response.json({ conversation: { ...chat('Built', 2), state: 'idle' } }))
+        .mockResolvedValueOnce(Response.json({ conversation: chat('Updating', 3) }))
+        .mockResolvedValueOnce(Response.json({ conversation: { ...chat('Updated', 4), state: 'idle' } }));
+      vi.stubGlobal('fetch', request);
+      const completed: number[] = [];
+      const close = subscribeSuperAgentChat('chat-1', next => {
+        if (next.state === 'idle') completed.push(next.updatedAt);
+      });
+      FakeEventSource.instances[0].emit('chat', JSON.stringify(chat('Building', 1)), '1');
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect(completed).toEqual([2]);
+      expect(vi.getTimerCount()).toBe(0);
+      await startSuperAgentTurn('chat-1', { requestId: 'turn-2', text: 'Update it' });
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(completed).toEqual([2, 4]);
+      expect(request).toHaveBeenCalledTimes(3);
+      expect(vi.getTimerCount()).toBe(0);
+      close();
+    });
+
+    it('tracks cached and HTTP turns even when neither stream delivers its initial frame', async () => {
+      setClientCacheOverrideForTest(true);
+      clearSuperAgentCache();
+      seedCachedSuperAgentChat(chat('Building', 1));
+      const pending = Promise.withResolvers<Response>();
+      const done = { ...chat('Updated', 4), state: 'idle' };
+      const request = vi.fn().mockReturnValueOnce(pending.promise)
+        .mockResolvedValueOnce(Response.json({ conversation: chat('Updating', 3) }))
+        .mockResolvedValueOnce(Response.json({ conversation: done }));
+      vi.stubGlobal('fetch', request);
+      const shown = vi.fn();
+      const close = subscribeSuperAgentChat('chat-1', shown);
+      try {
+        await vi.advanceTimersByTimeAsync(45_000);
+        expect(request).toHaveBeenCalledOnce();
+        await startSuperAgentTurn('chat-1', { requestId: 'turn-2', text: 'Update it' });
+        pending.resolve(Response.json({ conversation: { ...chat('Built', 2), state: 'idle' } }));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(shown).not.toHaveBeenCalled();
+        expect(peekCachedSuperAgentChat('chat-1')?.updatedAt).toBe(3);
+        await vi.advanceTimersByTimeAsync(45_000);
+        expect(shown).toHaveBeenCalledOnce();
+        expect(shown).toHaveBeenCalledWith(done);
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        close();
+        clearSuperAgentCache();
+        setClientCacheOverrideForTest(null);
+      }
+    });
+
+    it('pauses silence checks while hidden and recovers an overdue turn when visible', async () => {
+      const page = Object.assign(new EventTarget(), {
+        hidden: false, querySelector: () => null, head: { querySelector: () => null },
+      });
+      vi.stubGlobal('document', page);
+      const read = vi.fn().mockResolvedValue(conversationResponse(200));
+      vi.stubGlobal('fetch', read);
+      const close = subscribeSuperAgentChat('chat-1', vi.fn());
+      FakeEventSource.instances[0].emit('chat', JSON.stringify(chat('Building', 1)), '1');
+      page.hidden = true;
+      page.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(120_000);
+      expect(read).not.toHaveBeenCalled();
+      page.hidden = false;
+      page.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(read).toHaveBeenCalledOnce();
+      close();
+      page.dispatchEvent(new Event('visibilitychange'));
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('waits before retrying a temporary failure on a silent stream', async () => {
+      const read = vi.fn().mockResolvedValueOnce(conversationResponse(503))
+        .mockResolvedValueOnce(Response.json({ conversation: { ...chat('Done', 2), state: 'idle' } }));
+      vi.stubGlobal('fetch', read);
+      const close = subscribeSuperAgentChat('chat-1', vi.fn());
+      const stream = FakeEventSource.instances[0];
+      stream.emit('chat', JSON.stringify(chat('Building', 1)), '1');
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(read).toHaveBeenCalledOnce();
+      expect(stream.closed).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(read).toHaveBeenCalledTimes(2);
+      expect(stream.closed).toBe(true);
       expect(vi.getTimerCount()).toBe(0);
       close();
     });
@@ -301,7 +448,7 @@ describe('conversation stream', () => {
       nextRead.resolve(Response.json({ conversation: { ...chat('Done', 4), state: 'idle' } }));
       await vi.advanceTimersByTimeAsync(0);
       expect(shown.mock.calls.map(([value]) => value.updatedAt)).toEqual([1, 4]);
-      expect(FakeEventSource.instances[1].closed).toBe(false);
+      expect(FakeEventSource.instances.map(stream => stream.closed)).toEqual([true, true, false]);
       close();
     });
 

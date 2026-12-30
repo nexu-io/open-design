@@ -72,6 +72,7 @@ function synchronizeCacheOwner(): string {
 }
 
 const chatCache = new Map<string, { value: SuperAgentChat; expiresAt: number }>();
+const chatSnapshotListeners = new Set<(chat: SuperAgentChat) => void>();
 const inflightChats = new Map<string, Promise<{ conversation: SuperAgentChat }>>();
 
 let chatListCache: { value: SuperAgentChatSummary[]; externalTasks: SuperAgentExternalTaskSummary[]; expiresAt: number } | null = null;
@@ -144,6 +145,8 @@ export function isStaleSuperAgentSnapshot(current: SuperAgentChat | null | undef
 
 export function seedCachedSuperAgentChat(chat: SuperAgentChat, source: ChatSnapshotSource = 'snapshot'): void {
   synchronizeCacheOwner();
+  // A turn can start over HTTP before the stream sends anything, even without a cache.
+  for (const listener of chatSnapshotListeners) listener(chat);
   if (!isClientCacheEnabled()) return;
   const existing = chatCache.get(chat.id)?.value;
   if (isStaleSuperAgentSnapshot(existing, chat)) return;
@@ -574,7 +577,7 @@ export async function approveSuperAgentAction(
 const EVENT_SOURCE_CLOSED = 2;
 const STREAM_REOPEN_BASE_MS = 1_000;
 const STREAM_REOPEN_MAX_MS = 30_000;
-const STREAM_CHECK_MS = 15_000;
+const STREAM_RETRY_MS = 15_000;
 const STREAM_SILENCE_MS = 45_000;
 
 export function subscribeSuperAgentChat(
@@ -585,11 +588,11 @@ export function subscribeSuperAgentChat(
   if (typeof EventSource === 'undefined') return () => {};
   const owner = synchronizeCacheOwner();
   let source: EventSource;
-  let current: SuperAgentChat | null = null;
-  /** The SSE ID of the event `current` came from; a patch applies only to that state. */
-  let currentEventId: string | null = null;
+  // HTTP receipts can advance the watchdog state, but only SSE frames can be patch bases.
+  let current = peekCachedSuperAgentChat(id);
+  let patchBase: { chat: SuperAgentChat; eventId: string } | null = null;
   let lastActivityAt = 0;
-  let watchdog: ReturnType<typeof setInterval> | null = null;
+  let watchdog: ReturnType<typeof setTimeout> | null = null;
   let resyncInFlight: AbortController | null = null;
   let closed = false;
   let reopenTimer: ReturnType<typeof setTimeout> | null = null;
@@ -601,12 +604,14 @@ export function subscribeSuperAgentChat(
     resyncInFlight = null;
   };
   const stopWatchdog = () => {
-    if (watchdog !== null) clearInterval(watchdog);
+    if (watchdog !== null) clearTimeout(watchdog);
     watchdog = null;
   };
   const close = () => {
     if (closed) return;
     closed = true;
+    chatSnapshotListeners.delete(trackSnapshot);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibilityChange);
     stopWatchdog();
     cancelResync();
     if (reopenTimer !== null) clearTimeout(reopenTimer);
@@ -622,30 +627,51 @@ export function subscribeSuperAgentChat(
     return false;
   };
   const isActive = () => current?.state === 'running' || current?.state === 'waiting';
-  const show = (next: SuperAgentChat, eventId: string | null = null) => {
-    current = next;
-    currentEventId = eventId;
-    if (!isActive()) {
+  const updateWatchdog = (minDelay = 0) => {
+    const hidden = typeof document !== 'undefined' && document.hidden;
+    if (closed || hidden || !isActive() || source.readyState === EVENT_SOURCE_CLOSED) {
       stopWatchdog();
-    } else if (watchdog === null) {
-      watchdog = setInterval(() => {
-        if (Date.now() - lastActivityAt >= STREAM_SILENCE_MS) void resync();
-      }, STREAM_CHECK_MS);
+      return;
     }
+    if (watchdog !== null || resyncInFlight) return;
+    const remaining = STREAM_SILENCE_MS - (Date.now() - lastActivityAt);
+    watchdog = setTimeout(() => {
+      watchdog = null;
+      if (Date.now() - lastActivityAt >= STREAM_SILENCE_MS) void resync();
+      else updateWatchdog();
+    }, Math.max(minDelay, remaining));
+  };
+  const onVisibilityChange = () => updateWatchdog();
+  const trackSnapshot = (next: SuperAgentChat) => {
+    if (next.id !== id || next === current || !isCurrent() || isStaleSuperAgentSnapshot(current, next)) return;
+    current = next;
+    updateWatchdog();
+  };
+  const show = (next: SuperAgentChat) => {
+    current = next;
     seedCachedSuperAgentChat(next);
     onChat(next);
   };
+  const showFrame = (next: SuperAgentChat, eventId: string) => {
+    patchBase = { chat: next, eventId };
+    if (isStaleSuperAgentSnapshot(current, next)) return;
+    show(next);
+    updateWatchdog();
+  };
   const open = () => {
-    // Keep the watchdog armed across a silent replacement stream, but never reuse its patch base.
-    currentEventId = null;
+    patchBase = null;
     lastActivityAt = Date.now();
     const stream = createGameEventSource(`${SUPER_AGENT_API}/chats/${encodeURIComponent(id)}/events`);
     source = stream;
+    updateWatchdog();
     const recordFrame = () => {
       if (source !== stream || !isCurrent()) return false;
       lastActivityAt = Date.now();
       // Even a frame in the same millisecond supersedes a pending silence check.
-      if (resyncInFlight) cancelResync();
+      if (resyncInFlight) {
+        cancelResync();
+        updateWatchdog();
+      }
       return true;
     };
     stream.addEventListener('ping', recordFrame);
@@ -653,7 +679,7 @@ export function subscribeSuperAgentChat(
       if (!recordFrame()) return;
       reopenAttempt = 0;
       try {
-        show(JSON.parse((event as MessageEvent).data) as SuperAgentChat, (event as MessageEvent).lastEventId);
+        showFrame(JSON.parse((event as MessageEvent).data) as SuperAgentChat, (event as MessageEvent).lastEventId);
       } catch {
         /* ignore malformed frame */
       }
@@ -664,12 +690,12 @@ export function subscribeSuperAgentChat(
       let next: SuperAgentChat | null = null;
       try {
         const patch = JSON.parse((event as MessageEvent).data) as SuperAgentChatPatch;
-        if (current && currentEventId !== null && patch.base === currentEventId) next = applyChatPatch(current, patch);
+        if (patchBase && patch.base === patchBase.eventId) next = applyChatPatch(patchBase.chat, patch);
       } catch {
         /* resubscribe below */
       }
       if (next) {
-        show(next, (event as MessageEvent).lastEventId);
+        showFrame(next, (event as MessageEvent).lastEventId);
         return;
       }
       // This view missed an event: subscribe again for the whole conversation.
@@ -716,16 +742,18 @@ export function subscribeSuperAgentChat(
     if (controller.signal.aborted || !isCurrent() || source !== stream) return;
     if (!res?.conversation) {
       if (stream.readyState === EVENT_SOURCE_CLOSED) reopenAfterClose();
+      else updateWatchdog(STREAM_RETRY_MS);
       return;
     }
-    show(res.conversation);
+    if (!isStaleSuperAgentSnapshot(current, res.conversation)) show(res.conversation);
     if (!isCurrent() || source !== stream) return;
-    if (stream.readyState === EVENT_SOURCE_CLOSED || isActive()) {
-      stream.close();
-      open();
-    }
+    // Even a completed turn needs a live stream for the next turn in this conversation.
+    stream.close();
+    open();
   };
   open();
+  chatSnapshotListeners.add(trackSnapshot);
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibilityChange);
   unsubscribeDispose = onGameApiDispose(close);
   unsubscribeOwner = subscribeSuperAgentCacheOwner(() => { isCurrent(); });
   return close;
