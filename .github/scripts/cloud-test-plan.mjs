@@ -33,7 +33,7 @@ for (const file of files) if (/^packages\/[^/]+\/package\.json$/.test(file)) pac
 const importPath = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\(\s*|\bnew URL\(\s*|\bvi\.\w+(?:<[^>]*>)?\(\s*|\bimport\.meta\.glob(?:<[^>]*>)?\(\s*\[?\s*|@import\s+)['"`]([^'"`\n?]+)/g;
 const quotedPath = /['"`]([\w@.-]*(?:\/[\w@.-]+)*)\/?['"`]/g;
 
-/** The files a file imports. A test also uses the files and folders it names, from its own folder, the product or Studio. */
+/** The files a file imports. A test, or the list of dictionaries, also uses the files and folders it names, from its own folder, the product or Studio. */
 function uses(file) {
   const text = readFileSync(root + file, 'utf8'), folder = path.dirname(file), found = [];
   for (const [, name] of text.matchAll(importPath)) {
@@ -43,8 +43,8 @@ function uses(file) {
     found.push([base, `${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`, base.replace(/\.js$/, '.ts'), base.replace(/\.js$/, '.tsx')].find(target => targets.has(target))
       ?? (folders.has(base) ? `${base}/` : owner && `${packages[owner]}/`));
   }
-  if (file === 'tests/cloud/studio-first-screen.test.ts') found.push('studio/'); // It reads the whole bundle.
-  if (/\.test\.\w+$/.test(file)) for (const [, name] of text.matchAll(quotedPath)) for (const base of [folder, '', 'studio']) {
+  if (suites['runtime-build'].match.test(file)) found.push('studio/'); // They read the whole bundle.
+  if (/\.test\.\w+$/.test(file) || file === 'studio/src/i18n/manifest.ts') for (const [, name] of text.matchAll(quotedPath)) for (const base of [folder, '', 'studio']) {
     const target = path.join(base, name);
     if (/\.\w+$/.test(name) && targets.has(target)) found.push(target);
     else if (/\w\/\w/.test(name) && folders.has(target)) found.push(`${target}/`);

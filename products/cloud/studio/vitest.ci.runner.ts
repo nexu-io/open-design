@@ -12,9 +12,9 @@ export default class extends VitestTestRunner {
       const titles = cuts[file.name];
       if (!titles) continue;
       const tests = testsIn(file);
-      const at = titles.map(title => tests.findIndex(test => test.name === title));
+      const at = titles.map(title => tests.filter(test => test.name === title).length === 1 ? tests.findIndex(test => test.name === title) : -1);
       if (at.some((index, cut) => index <= (at[cut - 1] ?? 0))) {
-        throw new Error(`vitest.ci.config.ts cuts ${file.name} before tests that are missing or in another order: ${titles.join(' | ')}`);
+        throw new Error(`vitest.ci.config.ts cuts ${file.name} before tests that are missing, repeated or in another order: ${titles.join(' | ')}`);
       }
       const part = parts[file.filepath];
       if (!part) continue;
