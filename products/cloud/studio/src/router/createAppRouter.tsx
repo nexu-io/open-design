@@ -20,7 +20,7 @@ import { gameShellEnabled, gameShellTarget } from '../utils/gameShell';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { motionLaneEnabled, motionLaneTarget } from '../utils/motionLane';
 import { publicUrl, registerStudioRoutes, studioHref, studioPathname, studioRouterBasename } from '../utils/publicBase';
-import { registerWorkspaceHistoryBridge, type WorkspaceLocationState } from '../utils/workspaceHistory';
+import { recordNewProjectHistoryNavigation, registerWorkspaceHistoryBridge, type WorkspaceLocationState } from '../utils/workspaceHistory';
 import { LOCALIZED_MODEL_HUB_SLUGS, MODEL_HUB_LOCALES, localizedModelHubPath } from '../../../shared/localized-model-hub';
 import { LocalizedModelHubRoute } from './LocalizedModelHubRoute';
 import { LegacyQueryRedirect } from './LegacyQueryRedirect';
@@ -366,20 +366,34 @@ export function StudioRouterProvider({
 
     const memoryKeys: string[] = [router.state.location.key];
     let memoryIdx = 0;
-    const unsubscribe = memory
-      ? router.subscribe(state => {
-          const key = state.location.key;
-          if (state.historyAction === 'PUSH') {
-            memoryKeys.splice(memoryIdx + 1, memoryKeys.length - (memoryIdx + 1), key);
-            memoryIdx = memoryKeys.length - 1;
-          } else if (state.historyAction === 'REPLACE') {
-            memoryKeys[memoryIdx] = key;
-          } else if (state.historyAction === 'POP') {
-            const found = memoryKeys.indexOf(key);
-            if (found >= 0) memoryIdx = found;
-          }
-        })
-      : null;
+    const readRouterIndex = () => {
+      if (memory) return memoryIdx;
+      const rrIdx = history.state?.idx;
+      if (Number.isSafeInteger(rrIdx) && rrIdx >= 0) return rrIdx;
+      return 0;
+    };
+    const readVisit = (state: unknown) => {
+      const locState = state as WorkspaceLocationState | null | undefined;
+      return typeof locState?.newProjectVisit === 'number' && Number.isSafeInteger(locState.newProjectVisit)
+        ? locState.newProjectVisit
+        : null;
+    };
+    recordNewProjectHistoryNavigation('REPLACE', readRouterIndex(), readVisit(router.state.location.state));
+    const unsubscribe = router.subscribe(state => {
+      const key = state.location.key;
+      if (memory) {
+        if (state.historyAction === 'PUSH') {
+          memoryKeys.splice(memoryIdx + 1, memoryKeys.length - (memoryIdx + 1), key);
+          memoryIdx = memoryKeys.length - 1;
+        } else if (state.historyAction === 'REPLACE') {
+          memoryKeys[memoryIdx] = key;
+        } else if (state.historyAction === 'POP') {
+          const found = memoryKeys.indexOf(key);
+          if (found >= 0) memoryIdx = found;
+        }
+      }
+      recordNewProjectHistoryNavigation(state.historyAction, readRouterIndex(), readVisit(state.location.state));
+    });
 
     const unregister = registerWorkspaceHistoryBridge({
       navigate: (to, options) => {
@@ -394,12 +408,7 @@ export function StudioRouterProvider({
         ).then(() => undefined);
       },
       getLocationState: () => router.state.location.state,
-      getIndex: () => {
-        if (memory) return memoryIdx;
-        const rrIdx = history.state?.idx;
-        if (Number.isSafeInteger(rrIdx) && rrIdx >= 0) return rrIdx;
-        return 0;
-      },
+      getIndex: readRouterIndex,
     });
 
     return () => {

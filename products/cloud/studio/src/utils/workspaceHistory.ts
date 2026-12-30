@@ -24,6 +24,35 @@ type RouterHistoryBridge = {
 
 let activeBridge: RouterHistoryBridge | null = null;
 let fallbackSessionCounter = 0;
+const liveNewProjectEntries = new Map<number, number>();
+
+export function recordNewProjectHistoryNavigation(
+  action: 'PUSH' | 'REPLACE' | 'POP',
+  index: number,
+  visit: number | null,
+): void {
+  if (action === 'PUSH') {
+    for (const recordedIndex of liveNewProjectEntries.keys()) {
+      if (recordedIndex >= index) liveNewProjectEntries.delete(recordedIndex);
+    }
+  } else if (action === 'REPLACE') {
+    liveNewProjectEntries.delete(index);
+  }
+  if (typeof visit === 'number' && Number.isSafeInteger(visit)) {
+    liveNewProjectEntries.set(index, visit);
+  }
+}
+
+export function resetNewProjectHistoryTracking(): void {
+  liveNewProjectEntries.clear();
+}
+
+export function isNewProjectVisitInHistory(visit: number): boolean {
+  for (const recordedVisit of liveNewProjectEntries.values()) {
+    if (recordedVisit === visit) return true;
+  }
+  return false;
+}
 
 function generateSessionToken(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -40,8 +69,12 @@ function generateSessionToken(): string {
  */
 export function registerWorkspaceHistoryBridge(bridge: RouterHistoryBridge | null): () => void {
   activeBridge = bridge;
+  if (!bridge) resetNewProjectHistoryTracking();
   return () => {
-    if (activeBridge === bridge) activeBridge = null;
+    if (activeBridge === bridge) {
+      activeBridge = null;
+      resetNewProjectHistoryTracking();
+    }
   };
 }
 
@@ -182,12 +215,18 @@ export function navigateWorkspaceHistory(
   initializeWorkspaceHistory();
   const index = workspaceHistoryIndex()!;
   const session = workspaceHistorySession()!;
+  const visit = typeof sourceState.newProjectVisit === 'number' && Number.isSafeInteger(sourceState.newProjectVisit)
+    ? sourceState.newProjectVisit
+    : (sources?.newProjectVisit === null ? null : workspaceNewProjectVisit());
   if ((url.href === currentHref && !hasNewProjectVisit) || replace) {
     if (url.href !== currentHref || Object.entries(sourceState).some(([key, value]) => history.state?.[key] !== value)) {
       history.replaceState({ ...history.state, ...sourceState }, '', url);
     }
+    recordNewProjectHistoryNavigation('REPLACE', index, visit);
   } else {
-    history.pushState({ [entryKey]: index + 1, [sessionKey]: session, ...sourceState }, '', url);
+    const nextIndex = index + 1;
+    history.pushState({ [entryKey]: nextIndex, [sessionKey]: session, ...sourceState }, '', url);
+    recordNewProjectHistoryNavigation('PUSH', nextIndex, visit);
   }
   window.dispatchEvent(new Event(WORKSPACE_LOCATION_CHANGED));
   return Promise.resolve();

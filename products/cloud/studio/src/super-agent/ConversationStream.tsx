@@ -2,6 +2,7 @@ import type { AgentSelection, ComposerDraft, ComposerSendMeta, DraftStudio } fro
 import { resolveStudioEntryMode, useStudioEntryTracking } from './studioEntryTracking';
 export type { AgentSelection, DraftStudio } from './composerDraftTypes';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
+import { isNewProjectVisitInHistory } from '../utils/workspaceHistory';
 import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
 import { SuspenseMountSignal } from './SuspenseMountSignal';
 import { Input } from 'open-design-ui/input';
@@ -1285,15 +1286,36 @@ export function ConversationStream({
     } else if (previous.draftKey && !editingQueuedId) {
       const content = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
       const snapshot = captureComposerDraft(content, previous.attachments);
-      if (!previous.draftKey.startsWith('chat:') || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, {
-        ...snapshot,
-        sampleKey: autoSampleKeyRef.current,
-        request: pendingDraftRequestIdRef.current,
-        firstSend: firstSendRef.current,
-      });
+      if (hasUnsentDraft(snapshot) || (!previous.draftKey.startsWith('chat:') && !previous.draftKey.startsWith('create:np:'))) {
+        drafts.set(previous.draftKey, {
+          ...snapshot,
+          sampleKey: autoSampleKeyRef.current,
+          request: pendingDraftRequestIdRef.current,
+          firstSend: firstSendRef.current,
+        });
+      } else {
+        drafts.delete(previous.draftKey);
+      }
     }
-    const saved = draftKey ? drafts.get(draftKey) : undefined;
+    let saved = draftKey ? drafts.get(draftKey) : undefined;
     if (draftKey) drafts.delete(draftKey);
+    if (draftKey === 'create' && (!saved || !hasUnsentDraft(saved))) {
+      let latestOrphanedKey: `create:np:${number}` | null = null;
+      let latestVisit = -1;
+      for (const [key, draft] of drafts) {
+        if (!key.startsWith('create:np:') || !hasUnsentDraft(draft)) continue;
+        const visit = Number(key.slice('create:np:'.length));
+        if (isNewProjectVisitInHistory(visit)) continue;
+        if (visit > latestVisit) {
+          latestVisit = visit;
+          latestOrphanedKey = key as `create:np:${number}`;
+        }
+      }
+      if (latestOrphanedKey) {
+        saved = drafts.get(latestOrphanedKey);
+        drafts.delete(latestOrphanedKey);
+      }
+    }
     pendingGameBrief.current = null;
     pendingDraftRequestIdRef.current = null;
     firstSendRef.current = null;

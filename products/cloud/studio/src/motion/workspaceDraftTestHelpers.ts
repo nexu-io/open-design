@@ -17,7 +17,7 @@ export function mockDraftUpload(fetcher: ReturnType<typeof vi.fn>) {
 export async function uploadDraftAttachment(container: HTMLElement) {
   const fileInput = container.querySelector<HTMLInputElement>('.om-sa-stream input[type="file"]')!;
   await act(async () => {
-    Object.defineProperty(fileInput, 'files', { value: [new File(['notes'], 'notes.txt', { type: 'text/plain' })] });
+    Object.defineProperty(fileInput, 'files', { value: [new File(['notes'], 'notes.txt', { type: 'text/plain' })], configurable: true });
     fileInput.dispatchEvent(new Event('change', { bubbles: true }));
   });
 }

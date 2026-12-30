@@ -3210,6 +3210,217 @@ it.each([
   }
 });
 
+it.each([
+  ['single-character', 'a'],
+  ['Unicode', '测试草稿 🎨 日本語'],
+  ['12000-character', 'x'.repeat(12_000)],
+] as const)('preserves %s follow-up prompt and pending upload while desktop File -> New Project opens its first conversation', async (_label, followUpPrompt) => {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const bridge: UniversalHostBridge = {
+    info: async () => ({
+      hostKind: 'desktop', shellVersion: '1.0.0', contractVersion: '1.0.0',
+      platform: 'darwin', arch: 'arm64', releaseChannel: 'stable', isPackaged: true,
+    }),
+    capabilities: async () => [{ name: HOST_CAPABILITIES.WINDOW, version: '1.0.0', status: 'available' }],
+    invoke: async () => hostOk({}),
+    subscribe: (capability, event, callback) => {
+      const key = `${capability}:${event}`;
+      let set = listeners.get(key);
+      if (!set) { set = new Set(); listeners.set(key, set); }
+      set.add(callback);
+      return () => { set?.delete(callback); };
+    },
+  };
+  window.__OPENMOTION_HOST__ = bridge;
+  try {
+    let resolveChat!: (res: Response) => void;
+    let resolveUpload!: (res: Response) => void;
+    let uploadSignal: AbortSignal | undefined;
+    const chatId = 'np-first-send-chat';
+    const createdChat = {
+      id: chatId,
+      title: 'New project chat',
+      engine: 'codex',
+      model: 'default',
+      intent: 'general',
+      permissionMode: 'auto',
+      createdAt: 1000,
+      updatedAt: 1000,
+      state: 'running',
+      messages: [{ id: 'm1', role: 'user', text: 'First message', createdAt: 1000 }],
+      artifacts: [],
+      approvals: [],
+    };
+    const baseFetcher = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
+      const { pathname } = new URL(input, location.origin);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (pathname.endsWith('/settings/agents')) {
+        return Response.json({
+          agents: [{ id: 'codex', label: 'Codex', icon: 'codex', installed: true, auth: 'signed-in', models: [{ id: 'gpt-5', label: 'GPT-5', reasoning: ['medium'] }] }],
+        });
+      }
+      if (pathname.endsWith('/agent-runtimes')) {
+        return Response.json({
+          localDirectAvailable: true,
+          runtimes: [{
+            id: 'local-direct', kind: 'local-direct', name: 'This computer', status: 'online',
+            agents: [{ id: 'codex', label: 'Codex', icon: 'codex', installed: true, auth: 'signed-in', models: [] }],
+            runnableAgentIds: ['codex'],
+          }],
+        });
+      }
+      if (pathname.endsWith('/super-agent/chats') && method === 'POST') {
+        return await new Promise<Response>(resolve => { resolveChat = resolve; });
+      }
+      if (pathname.endsWith(`/super-agent/chats/${chatId}`)) {
+        return Response.json({ conversation: createdChat });
+      }
+      if (pathname.endsWith('/super-agent/chats')) {
+        return Response.json({ conversations: [] });
+      }
+      if (pathname.endsWith('/super-agent/uploads') && method === 'POST') {
+        uploadSignal = init?.signal ?? undefined;
+        return await new Promise<Response>(resolve => { resolveUpload = resolve; });
+      }
+      return baseFetcher(input, init);
+    });
+
+    history.replaceState(null, '', '/agent');
+    await mount();
+    await waitForMount(() => listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`)?.size, 'desktop menu subscription');
+
+    await act(async () => {
+      for (const cb of listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`) ?? []) cb('new-project');
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+    await waitForMount(editor, 'New Project composer');
+    await typeInComposer(editor(), 'First message');
+    const sendButton = () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+    await waitForMount(() => !sendButton().disabled, 'enabled Send button');
+    await act(async () => { sendButton().click(); });
+    await waitForMount(() => typeof resolveChat === 'function', 'pending chat creation');
+
+    // Type a follow-up prompt and start uploading notes.txt before the conversation opens.
+    await typeInComposer(editor(), followUpPrompt);
+    await uploadDraftAttachment(container);
+    await waitForMount(() => typeof resolveUpload === 'function', 'pending notes.txt upload');
+    expect(uploadSignal?.aborted).toBe(false);
+
+    // Materialize the new conversation in-place, then let the upload complete.
+    await act(async () => {
+      resolveChat(Response.json({ conversation: createdChat, turnStarted: true }));
+    });
+    await waitForMount(() => location.pathname === `/agent/${chatId}`, 'materialized chat route');
+    expect(uploadSignal?.aborted).toBe(false);
+
+    await act(async () => {
+      resolveUpload(Response.json({
+        attachment: {
+          id: 'draft-upload', kind: 'file', title: 'notes.txt', subtitle: 'Uploaded file',
+          rootKey: 'upload', filePath: 'notes.txt', sizeBytes: 5, mimeType: 'text/plain',
+        },
+      }));
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'completed follow-up upload');
+    expect(editor().textContent).toContain(followUpPrompt);
+    expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
+});
+
+it('keeps desktop New Project drafts recoverable after Back -> Explore -> Home without overwriting another draft', async () => {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const bridge: UniversalHostBridge = {
+    info: async () => ({
+      hostKind: 'desktop', shellVersion: '1.0.0', contractVersion: '1.0.0',
+      platform: 'darwin', arch: 'arm64', releaseChannel: 'stable', isPackaged: true,
+    }),
+    capabilities: async () => [{ name: HOST_CAPABILITIES.WINDOW, version: '1.0.0', status: 'available' }],
+    invoke: async () => hostOk({}),
+    subscribe: (capability, event, callback) => {
+      const key = `${capability}:${event}`;
+      let set = listeners.get(key);
+      if (!set) { set = new Set(); listeners.set(key, set); }
+      set.add(callback);
+      return () => { set?.delete(callback); };
+    },
+  };
+  window.__OPENMOTION_HOST__ = bridge;
+  try {
+    history.replaceState(null, '', '/explore');
+    mockDraftUpload(fetcher);
+    await mount();
+    await waitForMount(() => listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`)?.size, 'desktop menu subscription');
+
+    const emitNewProject = async () => {
+      await act(async () => {
+        for (const cb of listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`) ?? []) cb('new-project');
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+    };
+    const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+
+    // 1. Start a New Project from Explore, enter prompt + upload notes.txt, go Back, visit Explore, and reopen Home.
+    await emitNewProject();
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(editor, 'New Project composer');
+    await typeInComposer(editor(), 'Orphaned new project draft');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded notes.txt');
+    const firstDraft = editor().textContent!;
+    expect(firstDraft).toContain('Orphaned new project draft');
+    expect(firstDraft).toContain('notes.txt');
+
+    await traverse(-1);
+    expect(location.pathname).toBe('/explore');
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered orphaned draft');
+    expect(editor().textContent).toBe(firstDraft);
+
+    // 2. With Home already holding a draft, a second New Project draft stays parked without overwriting Home.
+    await emitNewProject();
+    expect(editor().textContent).toBe('');
+    await typeInComposer(editor(), 'Second project draft');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'second upload');
+    const secondDraft = editor().textContent!;
+    expect(secondDraft).toContain('Second project draft');
+    expect(secondDraft).toContain('notes.txt');
+
+    await traverse(-1);
+    expect(location.pathname).toBe('/agent');
+    expect(editor().textContent).toBe(firstDraft);
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    expect(editor().textContent).toBe(firstDraft);
+
+    // 3. Once the Home draft is cleared, reopening Home recovers the parked second New Project draft.
+    await typeInComposer(editor(), '', { clear: true });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.om-sa-composer-chips .om-sa-chip-remove')?.click();
+    });
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered second draft');
+    expect(editor().textContent).toBe(secondDraft);
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
+});
+
 it('keeps separate drafts across workspace destinations and direct visits to OpenAds', async () => {
   history.replaceState(null, '', '/agent');
   await mount();

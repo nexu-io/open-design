@@ -858,11 +858,13 @@ export function SuperAgentWorkspace({
   // Leaving Create, a feature mode, or a vertical studio parks its draft and invalidates uploads.
   const modeSwitch = active && prev.active && isFeatureModeStudio(prev.studio) && (isFeatureModeStudio(studio) || studio === 'create')
     && prev.newProjectVisit === newProjectVisit;
-  const reset = prev.homeVisit !== homeVisit || prev.blankResetSeq !== blankResetSeq || prev.newProjectVisit !== newProjectVisit || prev.draftOwner !== draftOwner;
-  const scopeChanged = reset || prev.chatId !== chatId || (!modeSwitch && prev.studio !== studio);
+  const baseReset = prev.homeVisit !== homeVisit || prev.blankResetSeq !== blankResetSeq || prev.draftOwner !== draftOwner;
+  const newProjectReset = newProjectVisit !== null && prev.newProjectVisit !== newProjectVisit;
   const pending = pendingMaterializedRef.current;
-  const materializedInPlace = !reset && prev.chatId === null && chatId !== null
+  const materializedInPlace = !baseReset && !newProjectReset && prev.chatId === null && chatId !== null
     && pending?.chatId === chatId && pending.fromScopeKey === prev.key;
+  const reset = baseReset || newProjectReset || (prev.newProjectVisit !== newProjectVisit && !materializedInPlace);
+  const scopeChanged = reset || prev.chatId !== chatId || (!modeSwitch && prev.studio !== studio);
   const composerScopeKey = scopeChanged && !materializedInPlace ? prev.key + 1 : prev.key;
   // A lazy route can suspend and be abandoned. Publish the scope only after commit,
   // or a retry of the still-visible route would clear its draft before we can save it.
