@@ -1,5 +1,8 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import type { SuperAgentArtifact, SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import { requestedProject } from '../motion/workspaceRouting';
+import { parseProjectIdFromHash } from '../utils/projectRouting';
+import { WORKSPACE_LOCATION_CHANGED, writeWorkspaceHistory } from '../utils/workspaceHistory';
 import { useI18n } from '../i18n/I18n';
 import {
   SA_MOTION_TOOLBAR_EVENT,
@@ -377,13 +380,40 @@ export const MotionProjectArtifactView = forwardRef<
     openFile: sendOpenFile,
   }), [captureFrame, attachConsoleErrors, sendOpenFile]);
 
+  // Studio replaces history as the playhead and selection change. Mirror only
+  // the linked project, never a quick-open film or an editor behind Settings.
+  useEffect(() => {
+    const frame = iframeRef.current;
+    if (!frame) return;
+    const sync = () => {
+      if (frame !== iframeRef.current || requestedProject(location.search, location.hash, location.pathname) !== projectId) return;
+      const hash = frame.contentWindow?.location.hash;
+      if (hash && hash !== location.hash && parseProjectIdFromHash(hash) === projectId) {
+        writeWorkspaceHistory(hash, true);
+      }
+    };
+    const listen = () => {
+      frame.contentWindow?.addEventListener(WORKSPACE_LOCATION_CHANGED, sync);
+      frame.contentWindow?.addEventListener('hashchange', sync);
+    };
+    frame.addEventListener('load', listen);
+    listen();
+    return () => {
+      frame.removeEventListener('load', listen);
+      frame.contentWindow?.removeEventListener(WORKSPACE_LOCATION_CHANGED, sync);
+      frame.contentWindow?.removeEventListener('hashchange', sync);
+    };
+  }, [projectId, reloadKey]);
+
+  // Capture the complete link only when opening or deliberately reloading.
   const iframeSrc = useMemo(() => {
     const sessionPart = initialSessionId ? `session=${encodeURIComponent(initialSessionId)}&` : '';
     const pid = encodeURIComponent(projectId);
     const token = encodeURIComponent(bridgeTokenRef.current);
     const projectList = initialProjectListCollapsed ? '&projectList=collapsed' : '';
-    return `/?${sessionPart}project=${pid}&embed=1&hostChrome=1&superAgent=1&saBridge=${token}${projectList}#project/${pid}`;
-  }, [initialSessionId, initialProjectListCollapsed, projectId]);
+    const hash = parseProjectIdFromHash(location.hash) === projectId ? location.hash : `#project/${pid}`;
+    return `/?${sessionPart}project=${pid}&embed=1&hostChrome=1&superAgent=1&saBridge=${token}${projectList}${hash}`;
+  }, [initialSessionId, initialProjectListCollapsed, projectId, reloadKey]);
 
   return (
     <div className="om-sa-iframe-stage om-sa-motion-editor-stage" data-viewport="desktop">

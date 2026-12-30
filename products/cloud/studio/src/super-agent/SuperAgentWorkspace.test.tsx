@@ -11362,6 +11362,11 @@ it.each([
       onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
       onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
   </I18nProvider>));
+  if (accept) {
+    const previous = location.href;
+    onTestFinished(() => history.replaceState(history.state, '', previous));
+    history.replaceState(history.state, '', '/editor/A#project/A?v=1&t=12.125&selId=title');
+  }
   await renderWorkspace(linked ? chat.id : null);
   await flush();
   await typeInComposer(getComposerEditor(), 'Draft A');
@@ -11394,6 +11399,7 @@ it.each([
   }
   const expected = close === 'C' ? 'A' : 'C';
   expect(getComposerEditor().textContent).toContain('Draft ' + expected);
+  if (accept) expect(new URL(container.querySelector<HTMLIFrameElement>('.om-sa-viewer iframe')!.src).hash).toBe('#project/C');
   const pending = accept ? editFilmFrame() : undefined;
   if (collapsed) await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-close-viewer')!.click());
   await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-composer button[type="submit"], .om-sa-composer button[aria-label="Send"]')!.click());

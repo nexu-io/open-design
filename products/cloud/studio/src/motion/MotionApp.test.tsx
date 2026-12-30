@@ -4,7 +4,8 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { typeInComposer } from '../super-agent/motionComposer.test-utils';
 import { dispatchMotionToolbar } from './MotionStudioHost';
-import { navigateWorkspaceHistory } from '../utils/workspaceHistory';
+import { buildStudioHash, parseStudioUrlStateFromHash } from '../utils/studioUrlState';
+import { navigateWorkspaceHistory, WORKSPACE_LOCATION_CHANGED } from '../utils/workspaceHistory';
 import { MotionApp } from './MotionApp';
 import { preloadMotionProjectEditor } from './MotionProjectEditor';
 import { resolveWorkspaceProject } from './resolveWorkspaceRoute';
@@ -339,7 +340,9 @@ it.each([
   });
   vi.stubGlobal('fetch', fetcher);
   setCachedCloudDisklessMode(true);
-  history.replaceState(null, '', '/editor/' + id);
+  const saved = { ...parseStudioUrlStateFromHash(''), activeCompPath: 'comps/剪辑 & title.html', currentTime: 12.125, selection: { id: 'x'.repeat(4096) } };
+  const updated = { ...saved, currentTime: 19.625, selection: { id: 'title' } };
+  history.replaceState(null, '', '/editor/' + id + (scenario === 'reload' ? buildStudioHash(id, saved) : ''));
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
@@ -363,6 +366,22 @@ it.each([
       await vi.waitFor(() => expect(location.href).toContain('created-chat'));
     }
     const frame = container.querySelector<HTMLIFrameElement>('.om-sa-viewer iframe')!;
+    if (scenario === 'reload') {
+      const initial = frame.src;
+      expect(parseStudioUrlStateFromHash(new URL(initial).hash)).toMatchObject(saved);
+      const change = async (projectId: string) => {
+        await act(async () => {
+          frame.contentWindow!.history.replaceState(null, '', buildStudioHash(projectId, updated));
+          frame.contentWindow!.dispatchEvent(new Event(WORKSPACE_LOCATION_CHANGED));
+        });
+      };
+      await change('other');
+      expect(location.hash).toBe(buildStudioHash(id, saved));
+      await change(id);
+      expect(location.hash).toBe(buildStudioHash(id, updated));
+      expect(container.querySelector('.om-sa-viewer iframe') === frame).toBe(true);
+      expect(frame.src).toBe(initial);
+    }
     const pausePlayback = vi.fn();
     const beforeViewChange = vi.fn(async () => {});
     const doc = frame.contentDocument!;
@@ -459,6 +478,7 @@ it.each([
           const fresh = container.querySelector<HTMLIFrameElement>('.om-sa-viewer iframe');
           expect(fresh?.src).toContain('project=' + id);
           expect(fresh === frame).toBe(false);
+          expect(parseStudioUrlStateFromHash(new URL(fresh!.src).hash)).toMatchObject(updated);
         }
       });
       return;
