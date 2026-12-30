@@ -91,7 +91,7 @@
 }
 
 /* D2: Clean single-line solid progress bar row in the account menu */
-.item.item { display: block; padding-block: var(--motion-space-6); }
+:global([data-motion-studio]) .item.item { display: block; padding-block: var(--motion-space-6); }
 .row {
   display: flex;
   align-items: center;
@@ -126,7 +126,7 @@
 .wallet { display: block; margin-top: var(--motion-space-6); color: var(--motion-muted); font-size: 11px; opacity: 0.78; font-variant-numeric: tabular-nums; }
 
 /* D3: Pure top-up row for Ultra low-balance state */
-.ultraTopUpItem.ultraTopUpItem {
+:global([data-motion-studio]) .ultraTopUpItem.ultraTopUpItem {
   display: block;
   margin: var(--motion-space-2) var(--motion-space-8) var(--motion-space-6);
   padding: var(--od-space-8) var(--od-space-10);
@@ -137,15 +137,15 @@
   text-decoration: none;
 }
 
-.ultraTopUpItem.ultraTopUpItem:hover,
-.ultraTopUpItem.ultraTopUpItem[data-highlighted] {
+:global([data-motion-studio]) .ultraTopUpItem.ultraTopUpItem:hover,
+:global([data-motion-studio]) .ultraTopUpItem.ultraTopUpItem[data-highlighted] {
   background: color-mix(in srgb, var(--motion-danger) 20%, var(--motion-panel));
   color: var(--motion-danger);
 }
 
 /* Year-End campaign / low-quota promo row inside the account menu (Pricing 2026 vivid cool spring-green bottom glow).
  * Scope-locked to .yearEndItem only — avatar ring, balance card and ultra top-up row remain unchanged. */
-.yearEndItem.yearEndItem {
+:global([data-motion-studio]) .yearEndItem.yearEndItem {
   display: block;
   margin: var(--motion-space-6) 0;
   padding: var(--motion-space-10);
@@ -161,8 +161,8 @@
     box-shadow var(--motion-duration-fast) var(--motion-ease-out);
 }
 
-.yearEndItem.yearEndItem:hover,
-.yearEndItem.yearEndItem[data-highlighted] {
+:global([data-motion-studio]) .yearEndItem.yearEndItem:hover,
+:global([data-motion-studio]) .yearEndItem.yearEndItem[data-highlighted] {
   border-color: var(--motion-promo-green-border-hover);
   background: var(--motion-promo-vivid-bg);
   box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent);
@@ -170,15 +170,15 @@
   text-decoration: none;
 }
 
-:global([data-theme="paper"]) .yearEndItem.yearEndItem {
+:global([data-motion-studio][data-theme="paper"]) .yearEndItem.yearEndItem {
   border-color: var(--motion-promo-green-border);
   background: var(--motion-promo-vivid-bg);
   box-shadow: none;
   color: var(--motion-strong);
 }
 
-:global([data-theme="paper"]) .yearEndItem.yearEndItem:hover,
-:global([data-theme="paper"]) .yearEndItem.yearEndItem[data-highlighted] {
+:global([data-motion-studio][data-theme="paper"]) .yearEndItem.yearEndItem:hover,
+:global([data-motion-studio][data-theme="paper"]) .yearEndItem.yearEndItem[data-highlighted] {
   border-color: var(--motion-promo-green-border-hover);
   background: var(--motion-promo-vivid-bg);
   box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent);

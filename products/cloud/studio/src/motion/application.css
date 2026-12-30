@@ -180,7 +180,7 @@
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--motion-text) 15%, transparent) transparent;
 }
-:root[data-motion-ui][data-motion-studio] :is(.om-account-menu, .om-account-submenu).om-menu-panel :is([role="menuitem"], [role="menuitemradio"]) {
+:root[data-motion-ui][data-motion-studio] :is(.om-account-menu, .om-account-submenu).om-menu-panel :is([role="menuitem"], [role="menuitemradio"]):not([data-sidebar-upgrade-control], [data-account-balance-row]) {
   min-height: 28px;
   padding: var(--motion-space-4) var(--motion-space-10);
   gap: var(--motion-space-10);

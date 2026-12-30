@@ -434,5 +434,10 @@ describe('Studio UI layout regressions', () => {
     const catalogPanelRule = cloudLandingCss.match(/\.landing\[data-catalog-only="true"\] \.panel\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(catalogPanelRule).toContain('display: flex;');
     expect(catalogPanelRule).toContain('flex-direction: column;');
+
+    const appCss = readStudioCss('./application.css');
+    expect(appCss).toContain(
+      ':root[data-motion-ui][data-motion-studio] :is(.om-account-menu, .om-account-submenu).om-menu-panel :is([role="menuitem"], [role="menuitemradio"]):not([data-sidebar-upgrade-control], [data-account-balance-row]) {',
+    );
   });
 });
