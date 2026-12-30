@@ -6,6 +6,7 @@ import { trackEvent } from "../../telemetry/client";
 import type { CaptionStyle } from "../types";
 import { studioWriteHeaders } from "../../utils/studioFileVersion";
 import { studioApiFetch } from "../../utils/studioApiFetch";
+import { registerDraftSource } from "../../utils/desktopDrafts";
 
 interface CaptionOverrideEntry {
   wordId?: string;
@@ -94,7 +95,7 @@ export function useCaptionSync(projectId: string | null) {
     const seqAtSave = editSeqRef.current;
     const overrides = buildOverrides(state.model);
 
-    studioApiFetch(
+    return studioApiFetch(
       buildProjectApiPath(pid, `/files/${encodeURIComponent("caption-overrides.json")}`),
       {
         method: "PUT",
@@ -151,11 +152,22 @@ export function useCaptionSync(projectId: string | null) {
     };
     window.addEventListener("beforeunload", handleBeforeUnload);
 
+    const unregister = registerDraftSource({
+      status: () => (pendingRef.current ? "saving" : "saved"),
+      flush() {
+        if (!pendingRef.current) return;
+        if (debounceRef.current) clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+        return save();
+      },
+    });
+
     // Let the caption error banner retry the save directly.
     useCaptionStore.getState().setRetrySave(save);
 
     return () => {
       unsub();
+      unregister();
       window.removeEventListener("beforeunload", handleBeforeUnload);
       // Flush instead of discarding — clearTimeout alone drops the final edits.
       if (debounceRef.current) {
