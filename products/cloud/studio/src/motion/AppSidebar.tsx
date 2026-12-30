@@ -2,7 +2,6 @@ import { workspaceSearchTargets } from './workspaceSearchTargets';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
-import { RiCodeBoxFill, RiCodeBoxLine } from 'open-design-ui/icons';
 import { Input } from 'open-design-ui/input';
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useEffectiveStudioContext } from './useEffectiveStudioContext';
@@ -17,7 +16,6 @@ import { Menu, MenuItem, MenuSeparator } from '../components/ui/Menu';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
-import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import { ensureActiveLocaleNamespaces, useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { preloadWorkspacePage } from '../router/lazyPages';
@@ -908,7 +906,6 @@ export function AppSidebar({
 
   const isNewTaskActive = currentPage === 'agent' && !activeChatId && !settings && !assetsOpen && !designActive && !motionActive && specialty?.id !== 'game' && specialty?.id !== 'tv' && specialty?.id !== 'ads' && !scenarioActive;
   const isExploreActive = currentPage === 'explore' && !settings && !assetsOpen;
-  const isCommunityActive = currentPage === 'html-community' && !settings && !assetsOpen;
   const createLabel = t('Create', undefined, 'sidebar');
   const createMenuLabel = `${createLabel} · ${t('Features')}`;
   const createButtonContent = (
@@ -1358,35 +1355,6 @@ export function AppSidebar({
               <SidebarHoverIcon name="global-line" filled={isExploreActive} />
               <span className="om-app-sidebar-item-label">{workspaceOnly ? t('Explore inspiration') : t('Explore')}</span>
             </Button>
-
-            {htmlCommunityAvailable() && (
-              <Button
-                variant="plain"
-                type="button"
-                className="om-app-sidebar-item"
-                ref={navView('nav_item', undefined, 'html_community')}
-                data-active={isCommunityActive || undefined}
-                aria-current={isCommunityActive ? 'page' : undefined}
-                onPointerEnter={() => preloadWorkspacePage('htmlCommunity')}
-                onFocus={() => preloadWorkspacePage('htmlCommunity')}
-                onClick={() => {
-                  trackV2ElementClicked({
-                    page: routeCtx.page,
-                    ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
-                    area: 'workspace_rail',
-                    element: 'nav_item',
-                    nav_target: 'html_community',
-                  });
-                  navigateAndClose(() => onOpenPage('html-community'));
-                }}
-              >
-                <span className="om-app-sidebar-item-icon om-app-sidebar-hover-icon" data-filled={isCommunityActive || undefined} aria-hidden="true">
-                  <RiCodeBoxLine size={18} data-variant="line" />
-                  <RiCodeBoxFill size={18} data-variant="fill" />
-                </span>
-                <span className="om-app-sidebar-item-label">{t('HTML Community')}</span>
-              </Button>
-            )}
 
             <Button
               variant="plain"
