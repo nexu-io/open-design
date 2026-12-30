@@ -299,10 +299,7 @@
   padding: 0;
   border: 0;
   background: transparent;
-  background-image: linear-gradient(180deg, var(--motion-promo-slate-white) 14%, var(--motion-promo-slate-edge) 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--motion-promo-slate-white);
   font-family: var(--motion-promo-font-display);
   font-size: var(--motion-text-sm);
   line-height: 1.2;
@@ -326,16 +323,7 @@
   min-width: 0;
   margin: 0;
   contain: layout style;
-  background: linear-gradient(
-    92deg,
-    var(--motion-promo-slate-white) 0%,
-    var(--motion-promo-slate-text) 54%,
-    var(--motion-promo-slate-accent) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
   color: var(--motion-promo-slate-text);
-  -webkit-text-fill-color: transparent;
   font-size: var(--motion-text-md);
   line-height: 1.38;
   font-weight: var(--motion-weight-bold);
@@ -343,6 +331,37 @@
   white-space: normal;
   text-align: center;
   text-wrap: balance;
+}
+
+@media (forced-colors: none) {
+  .timerSeg {
+    background-image: linear-gradient(180deg, var(--motion-promo-slate-white) 14%, var(--motion-promo-slate-edge) 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .offer {
+    background: linear-gradient(
+      92deg,
+      var(--motion-promo-slate-white) 0%,
+      var(--motion-promo-slate-text) 54%,
+      var(--motion-promo-slate-accent) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .banner[data-custom-theme="true"] .offer,
+  .banner[data-custom-theme="true"] .timerSeg {
+    background: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: inherit;
+    -webkit-text-fill-color: currentColor;
+  }
 }
 
 .offerRotating {
@@ -371,10 +390,10 @@
   letter-spacing: -0.01em;
   text-decoration: none;
   white-space: nowrap;
+  /* Keep .cta free of position/transform/filter/will-change so .cta::after always spans the full banner. */
   transition:
     background var(--motion-duration-fast) var(--motion-ease-out),
-    box-shadow var(--motion-duration-fast) var(--motion-ease-out),
-    transform var(--motion-duration-fast) var(--motion-ease-out);
+    box-shadow var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 .cta::after {
@@ -390,7 +409,6 @@
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--motion-promo-slate-edge) 24%, transparent),
     0 4px 14px color-mix(in srgb, var(--motion-promo-slate-mid) 34%, transparent);
-  transform: translateY(-0.5px);
 }
 
 .close {

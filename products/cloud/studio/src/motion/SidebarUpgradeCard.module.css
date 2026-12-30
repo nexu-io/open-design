@@ -338,7 +338,7 @@
   display: flex;
   align-items: baseline;
   gap: 6px;
-  color: color-mix(in srgb, var(--motion-dim) 72%, transparent);
+  color: var(--motion-muted);
   font-family: var(--motion-font-sans);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-regular);
@@ -347,8 +347,9 @@
   min-width: 0;
 }
 
-:global([data-theme="paper"]) .perk {
-  color: color-mix(in srgb, var(--motion-dim) 86%, transparent);
+:global([data-theme="paper"]) .perk,
+:global([data-theme="light"]) .perk {
+  color: var(--motion-text);
 }
 
 .dot {
@@ -356,12 +357,12 @@
   height: 2.5px;
   flex-shrink: 0;
   border-radius: var(--motion-radius-full);
-  background: color-mix(in srgb, var(--motion-dim) 56%, transparent);
+  background: var(--motion-dim);
   transform: translateY(-2.5px);
 }
 
 .card[data-campaign="year-end"] .dot {
-  background: color-mix(in srgb, var(--motion-promo-green-accent) 52%, transparent);
+  background: var(--motion-promo-green-accent);
 }
 
 .perkText {
@@ -372,12 +373,13 @@
 }
 
 .perkText strong {
-  color: color-mix(in srgb, var(--motion-text) 78%, transparent);
-  font-weight: var(--motion-weight-regular);
+  color: var(--motion-text);
+  font-weight: var(--motion-weight-medium);
 }
 
-:global([data-theme="paper"]) .perkText strong {
-  color: var(--motion-text);
+:global([data-theme="paper"]) .perkText strong,
+:global([data-theme="light"]) .perkText strong {
+  color: var(--motion-strong);
   font-weight: var(--motion-weight-medium);
 }
 

@@ -7,15 +7,11 @@
   inset: 0;
   z-index: 210;
   background: var(--motion-overlay);
-  -webkit-backdrop-filter: var(--motion-promo-modal-backdrop);
-  backdrop-filter: var(--motion-promo-modal-backdrop);
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .om-mg-backdrop {
     background: var(--motion-scrim-solid);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }
 

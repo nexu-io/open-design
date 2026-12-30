@@ -212,7 +212,7 @@ export function SidebarUpgradeCard({
       case 'non-annual-paid':
         return [
           t('**Lock in annual pricing** · prorated credit'),
-          t('**Nano Banana 3 & HappyWan** unlimited'),
+          t('**Nano Banana 3 & HappyWan** up to 365d unlimited'),
           t('**High-speed queue** on Pro & above'),
         ];
       case 'non-annual-free':
@@ -220,7 +220,7 @@ export function SidebarUpgradeCard({
         return isYearEndActive
           ? [
               t('**Nano Banana 3 & HappyWan** unlimited'),
-              t('**10 flagships unlimited** · 365d'),
+              t('**10 flagships unlimited** up to 365 days'),
               t('**Go from $7/mo** · all studios'),
             ]
           : [

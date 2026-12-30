@@ -3,8 +3,6 @@
   inset: 0;
   z-index: 1200;
   background: color-mix(in srgb, var(--motion-yearend-arcade-shadow) 66%, transparent);
-  -webkit-backdrop-filter: var(--motion-promo-modal-backdrop);
-  backdrop-filter: var(--motion-promo-modal-backdrop);
   opacity: 0;
   pointer-events: none;
   transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -12,8 +10,7 @@
 
 @media (prefers-reduced-transparency: reduce) {
   .backdrop {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
+    background: var(--motion-scrim-solid);
   }
 }
 

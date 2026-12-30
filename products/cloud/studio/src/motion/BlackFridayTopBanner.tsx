@@ -111,6 +111,8 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   const isUltra = account?.state === 'signed-in' && !account.billingUnavailable && isUltraPlanTier(account.plan);
   const isTeamNonOwner = account?.state === 'signed-in' && resolveWorkspaceBillingNotice(account).isTeamNonOwner;
   const bannerRef = useRef<HTMLElement>(null);
+  const pointerRafRef = useRef<number | null>(null);
+  const pendingPointerXRef = useRef<number | null>(null);
   const { content: placements, status: cmsStatus } = useGlobalPlacementsState(locale);
   const startedColdRef = useRef(cmsStatus === 'loading');
   const cmsNotices = filterActivePlacementItems(placements?.topNotices?.items, 'opengame');
@@ -237,6 +239,13 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   // or when the native leaf countdown is hidden (so campaign expiration still triggers).
   const parentCountdown = useCampaignCountdown(!bannerHidden && (shadowNeedsCountdown || Boolean(cmsOverride) || !showCountdown), onExpire);
 
+  useEffect(() => () => {
+    if (pointerRafRef.current !== null) {
+      window.cancelAnimationFrame(pointerRafRef.current);
+      pointerRafRef.current = null;
+    }
+  }, []);
+
   if (bannerHidden) return null;
 
   const cmsSpm = resolvePlacementSpm(activeCmsNotice?.tracking);
@@ -341,37 +350,46 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   const dismissible = activeCmsNotice?.dismissible !== false;
   const ctaTargetProps = cmsCta?.openInNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : pricingLinkTargetProps();
   const offerClassName = cmsNotices.length > 1 ? `${styles.offer} ${styles.offerRotating}` : styles.offer;
+  const isCustomTheme = activeCmsNotice?.theme?.preset === 'custom';
+  const showSlateHalo = !cmsOverride && !isCustomTheme;
 
   return (
     <aside
       ref={bannerRef}
       className={startedColdRef.current ? `${styles.banner} ${styles.bannerColdReveal}` : styles.banner}
       data-bf-top-banner="true"
+      data-custom-theme={isCustomTheme ? 'true' : undefined}
       data-tracert-expo=""
       data-tracert-spm-c={spmC}
       aria-label={copy.aria}
       style={
-        activeCmsNotice?.theme?.preset === 'custom'
+        isCustomTheme
           ? {
-              ...(activeCmsNotice.theme.backgroundColor ? { background: activeCmsNotice.theme.backgroundColor } : {}),
-              ...(activeCmsNotice.theme.textColor ? { color: activeCmsNotice.theme.textColor } : {}),
+              ...(activeCmsNotice?.theme?.backgroundColor ? { background: activeCmsNotice.theme.backgroundColor } : {}),
+              ...(activeCmsNotice?.theme?.textColor ? { color: activeCmsNotice.theme.textColor } : {}),
             }
           : undefined
       }
-      onMouseMove={event => {
-        const el = bannerRef.current;
-        if (!el) return;
-        const rect = el.getBoundingClientRect();
-        if (rect.width > 0) {
-          el.style.setProperty('--bf-mx', `${(((event.clientX - rect.left) / rect.width) * 100).toFixed(1)}%`);
-        }
-      }}
+      onMouseMove={showSlateHalo ? (event => {
+        pendingPointerXRef.current = event.clientX;
+        if (pointerRafRef.current !== null) return;
+        pointerRafRef.current = window.requestAnimationFrame(() => {
+          pointerRafRef.current = null;
+          const el = bannerRef.current;
+          const clientX = pendingPointerXRef.current;
+          if (!el || clientX === null) return;
+          const rect = el.getBoundingClientRect();
+          if (rect.width > 0) {
+            el.style.setProperty('--bf-mx', `${(((clientX - rect.left) / rect.width) * 100).toFixed(1)}%`);
+          }
+        });
+      }) : undefined}
       onMouseEnter={() => setRotationPaused(true)}
       onMouseLeave={() => setRotationPaused(false)}
       onFocus={() => setRotationPaused(true)}
       onBlur={() => setRotationPaused(false)}
     >
-      {!cmsOverride && (
+      {showSlateHalo && (
         <>
           <span className={styles.haloRim} aria-hidden="true" />
           <span className={styles.haloFlowA} aria-hidden="true" />
@@ -405,7 +423,11 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
               tracking={activeCmsNotice.tracking}
               fallbackAttributedUrl={pricingHref}
               countdownText={countdownText}
-              extraCss=":host{display:inline-flex;align-items:center;justify-content:center;max-width:100%;text-wrap:balance;color:var(--motion-promo-slate-text);}p,span,div{color:var(--motion-promo-slate-text)!important;}span,b,strong{word-break:keep-all;overflow-wrap:break-word;}b,strong{color:var(--motion-promo-slate-white)!important;font-weight:700!important;}span > span > b,span > span > strong{color:var(--motion-promo-slate-accent)!important;font-weight:750!important;}span[style*='background'],[class*='badge'],[class*='tag'],[class*='pill']{background:none!important;border:0!important;padding:0!important;border-radius:0!important;font-size:inherit!important;font-weight:600!important;color:var(--motion-promo-slate-text)!important;}"
+              extraCss={
+                isCustomTheme
+                  ? ':host{display:inline-flex;align-items:center;justify-content:center;max-width:100%;text-wrap:balance;color:inherit;}span,b,strong{word-break:keep-all;overflow-wrap:break-word;}'
+                  : ":host{display:inline-flex;align-items:center;justify-content:center;max-width:100%;text-wrap:balance;color:var(--motion-promo-slate-text);}p,span,div{color:var(--motion-promo-slate-text)!important;}span,b,strong{word-break:keep-all;overflow-wrap:break-word;}b,strong{color:var(--motion-promo-slate-white)!important;font-weight:700!important;}span > span > b,span > span > strong{color:var(--motion-promo-slate-accent)!important;font-weight:750!important;}span[style*='background'],[class*='badge'],[class*='tag'],[class*='pill']{background:none!important;border:0!important;padding:0!important;border-radius:0!important;font-size:inherit!important;font-weight:600!important;color:var(--motion-promo-slate-text)!important;}"
+              }
               onLinkClick={trackShadowLinkClick}
             />
           ) : (

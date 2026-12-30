@@ -61,44 +61,87 @@ function prefersReducedMotion(): boolean {
   );
 }
 
+function extractNormalizedClause(node: Element): string {
+  let row = '';
+  const appendPart = (rawText: string, asSpecBadge = false) => {
+    const text = rawText.replace(/\s+/g, ' ').trim();
+    if (!text) return;
+    if (!row) {
+      row = text;
+    } else if (asSpecBadge) {
+      row = `${row} · ${text}`;
+    } else if (/^[,.;:!?，。；：！？)]/.test(text)) {
+      row = `${row}${text}`;
+    } else {
+      row = `${row} ${text}`;
+    }
+  };
+
+  const walk = (current: Node) => {
+    if (current.nodeType === 3) {
+      appendPart(current.textContent ?? '');
+      return;
+    }
+    if (current.nodeType !== 1) return;
+    const el = current as Element;
+    if (el.tagName === 'BR') return;
+    const isSpecBadge = el.tagName === 'SPAN' && (el.getAttribute('style') ?? '').includes('rgba');
+    if (isSpecBadge && !el.querySelector('br')) {
+      appendPart(el.textContent ?? '', true);
+      return;
+    }
+    if (el.childNodes.length === 0) return;
+    for (const child of Array.from(el.childNodes)) {
+      walk(child);
+    }
+  };
+
+  for (const child of Array.from(node.childNodes)) {
+    walk(child);
+  }
+  return row;
+}
+
 /**
  * Normalizes multi-row CMS launch modal HTML into a clean two-part hierarchy:
  * one headline (`<h2>`) followed by one continuous flowing subtitle paragraph (`<p>`)
- * without forced per-clause line breaks. Interactive bodies (with links/buttons) pass through untouched.
+ * without forced per-clause line breaks. Interactive, media, or nested-heading bodies
+ * pass through untouched so CMS qualifiers and controls are never lost or duplicated.
  */
-function normalizeLaunchBodyHtml(html: string): string {
+export function normalizeLaunchBodyHtml(html: string): string {
   if (typeof document === 'undefined' || !html.includes('<h2')) return html;
   const safeHtml = sanitizePlacementHtml(html);
   const root = document.createElement('div');
   root.innerHTML = safeHtml;
-  const container =
-    root.childElementCount === 1 && root.firstElementChild?.tagName === 'DIV'
-      ? root.firstElementChild
-      : root;
-  const heading = container.querySelector('h2');
-  if (!heading || container.querySelector('a, button')) return html;
-  const headingText = (heading.textContent ?? '').replace(/\s+/g, ' ').trim();
+  let container: Element = root;
+  while (
+    container.childElementCount === 1 &&
+    container.firstElementChild?.tagName === 'DIV' &&
+    Array.from(container.childNodes).every(node => node.nodeType === 1 || !(node.textContent ?? '').trim())
+  ) {
+    container = container.firstElementChild;
+  }
+  if (container.querySelector('a, button, img, svg, video, [data-placement-close], [data-placement-countdown]')) {
+    return html;
+  }
+  const headings = Array.from(container.querySelectorAll('h2'));
+  if (headings.length !== 1) return html;
+  const heading = headings[0]!;
+  if (heading.parentElement !== container) return html;
+  const headingText = extractNormalizedClause(heading);
   if (!headingText) return html;
 
   const clauses: string[] = [];
-  for (const child of Array.from(container.children)) {
+  for (const child of Array.from(container.childNodes)) {
     if (child === heading) continue;
-    const directSpans = Array.from(child.children).filter(el => el.tagName === 'SPAN');
-    if (directSpans.length >= 2) {
-      let row = '';
-      for (const span of directSpans) {
-        const text = (span.textContent ?? '').replace(/\s+/g, ' ').trim();
-        if (!text) continue;
-        const isSpecBadge = (span.getAttribute('style') ?? '').includes('rgba');
-        if (!row) row = text;
-        else if (isSpecBadge) row = `${row} · ${text}`;
-        else row = `${row} ${text}`;
-      }
-      if (row) clauses.push(row);
-    } else {
+    if (child.nodeType === 3) {
       const text = (child.textContent ?? '').replace(/\s+/g, ' ').trim();
       if (text) clauses.push(text);
+      continue;
     }
+    if (child.nodeType !== 1) continue;
+    const clause = extractNormalizedClause(child as Element);
+    if (clause) clauses.push(clause);
   }
   if (clauses.length === 0) return html;
 

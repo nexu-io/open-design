@@ -194,7 +194,6 @@
     "**Prorated upgrade** · pay only the difference": "**补差价无缝升级** · 剩余年付余额直抵",
     "**From $200/mo** · up to $8,000/mo pool": "**$200/月起** · 最高 $8,000/月顶配额度池",
     "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 & HappyWan** 无限用",
-    "**10 flagships unlimited** · 365d": "**10 款旗舰无限用** · 最高 365 天",
     "**Go from $7/mo** · all studios": "**Go $7/月起** · 全工作室通用"
   },
   "ja": {
@@ -392,7 +391,6 @@
     "**Higher concurrency** for parallel cloud builds": "**高同時実行**でクラウド並列制作を高速化",
     "**10 flagships unlimited** across all studios": "**10モデル無制限** · 全スタジオ横断で創作",
     "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3＆HappyWan** 無制限",
-    "**10 flagships unlimited** · 365d": "**10モデル無制限** · 最大365日",
     "**Go from $7/mo** · all studios": "**Go 月額$7〜** · 全スタジオ対応"
   },
   "ko": {
@@ -590,7 +588,6 @@
     "**Higher concurrency** for parallel cloud builds": "**더 높은 동시 처리**로 클라우드 병렬 제작 가속",
     "**10 flagships unlimited** across all studios": "**10개 플래그십 무제한** · 모든 스튜디오 지원",
     "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 & HappyWan** 무제한",
-    "**10 flagships unlimited** · 365d": "**10개 플래그십 무제한** · 최대 365일",
     "**Go from $7/mo** · all studios": "**Go 월 $7부터** · 전 스튜디오"
   },
   "de": {
@@ -788,7 +785,6 @@
     "**Higher concurrency** for parallel cloud builds": "**Höhere Parallelität** für parallele Cloud-Builds",
     "**10 flagships unlimited** across all studios": "**10 Flaggschiffe unbegrenzt** in allen Studios",
     "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 & HappyWan** unbegrenzt",
-    "**10 flagships unlimited** · 365d": "**10 Flaggschiffe unbegrenzt** · 365 T.",
     "**Go from $7/mo** · all studios": "**Go ab 7 $/Mo.** · alle Studios"
   },
   "fr": {
@@ -986,7 +982,6 @@
     "**Higher concurrency** for parallel cloud builds": "**Concurrence accrue** pour vos builds cloud parallèles",
     "**10 flagships unlimited** across all studios": "**10 modèles illimités** dans tous les studios",
     "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 & HappyWan** illimités",
-    "**10 flagships unlimited** · 365d": "**10 modèles illimités** · 365 j",
     "**Go from $7/mo** · all studios": "**Go dès 7 $/mois** · tous studios"
   },
   "ru": {
@@ -1184,7 +1179,6 @@
     "**Higher concurrency** for parallel cloud builds": "**Выше параллельность** для облачных сборок",
     "**10 flagships unlimited** across all studios": "**10 флагманов безлимитно** во всех студиях",
     "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 и HappyWan** безлимит",
-    "**10 flagships unlimited** · 365d": "**10 флагманов безлимитно** · 365 д.",
     "**Go from $7/mo** · all studios": "**Go от $7/мес** · все студии"
   },
   "es": {
@@ -1382,7 +1376,6 @@
     "**Higher concurrency** for parallel cloud builds": "**Mayor concurrencia** para tareas en paralelo en la nube",
     "**10 flagships unlimited** across all studios": "**10 modelos ilimitados** en todos los estudios",
     "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 y HappyWan** ilimitados",
-    "**10 flagships unlimited** · 365d": "**10 modelos ilimitados** · 365 días",
     "**Go from $7/mo** · all studios": "**Go desde $7/mes** · todos los estudios"
   },
   "pt-BR": {
@@ -1580,7 +1573,6 @@
     "**Higher concurrency** for parallel cloud builds": "**Maior concorrência** para criações paralelas na nuvem",
     "**10 flagships unlimited** across all studios": "**10 modelos ilimitados** em todos os estúdios",
     "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 e HappyWan** ilimitados",
-    "**10 flagships unlimited** · 365d": "**10 modelos ilimitados** · 365 dias",
     "**Go from $7/mo** · all studios": "**Go a partir de $7/mês** · tudo"
   },
   "it": {
@@ -1778,7 +1770,6 @@
     "**Higher concurrency** for parallel cloud builds": "**Maggiore concorrenza** per build cloud parallele",
     "**10 flagships unlimited** across all studios": "**10 modelli illimitati** in tutti gli studi",
     "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 e HappyWan** illimitati",
-    "**10 flagships unlimited** · 365d": "**10 modelli illimitati** · 365 giorni",
     "**Go from $7/mo** · all studios": "**Go da 7 $/mese** · tutti gli studi"
   },
   "tr": {
@@ -1976,7 +1967,6 @@
     "**Higher concurrency** for parallel cloud builds": "Paralel bulut üretimleri için **daha yüksek eşzamanlılık**",
     "**10 flagships unlimited** across all studios": "Tüm stüdyolarda **10 amiral gemisi sınırsız**",
     "**Nano Banana 3 & HappyWan** unlimited": "**Nano Banana 3 & HappyWan** sınırsız",
-    "**10 flagships unlimited** · 365d": "**10 amiral gemisi sınırsız** · 365 gün",
     "**Go from $7/mo** · all studios": "**Go ayda $7'dan** · tüm stüdyolar"
   }
 }
