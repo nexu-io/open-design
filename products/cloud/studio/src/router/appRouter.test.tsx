@@ -624,6 +624,28 @@ describe('KeepAliveSlot and useKeepAliveVisited', () => {
 });
 
 describe('useWorkspaceBlocker', () => {
+  it.each(['?project=film', '#project/film'])('guards Back from Agent retaining the film ID via %s', async suffix => {
+    const save = vi.fn().mockRejectedValueOnce(new Error('Save refused')).mockResolvedValue(undefined);
+    function Guard() {
+      useWorkspaceBlocker({
+        enabled: true, actingRef: useRef(false), waitForSaves: save, onBlockedError: vi.fn(),
+        retainedMotionProjectId: 'film', retainedMotionChatId: 'created-chat',
+      });
+      return null;
+    }
+    const router = createAppRouter(<Guard />, {
+      memory: true, initialEntries: ['/editor/film', '/agent/created-chat' + suffix],
+    });
+    await act(async () => { root.render(<RouterProvider router={router} />); });
+    const original = router.state.location.key;
+    await act(async () => { await router.navigate(-1); });
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(router.state.location.key).toBe(original);
+    await act(async () => { await router.navigate(-1); });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(router.state.location.pathname).toBe('/editor/film');
+  });
+
   it('returns from Settings to the retained no-chat Agent entry but guards a new task at the same URL', async () => {
     const save = vi.fn().mockRejectedValue(new Error('Save refused'));
     function Guard() {

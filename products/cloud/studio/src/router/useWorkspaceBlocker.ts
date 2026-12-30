@@ -107,7 +107,9 @@ export function useWorkspaceBlocker({
       const editor = currentPage.settings ? coveredEditor.current : currentLocation;
       if (editor && editor.pathname === nextLocation.pathname && editor.search === nextLocation.search
           && editorProjectIdFromPath(nextLocation.pathname) === retainedMotionProjectId) return false;
-      if (historyAction !== 'POP' || isSameProjectAndSession(currentLocation, nextLocation)) return true;
+      // Back from Agent may still carry this film in the query or hash.
+      // Guard every remaining transition, regardless of project ID or action.
+      return true;
     }
     if (!enabled || historyAction !== 'POP') return false;
     const sameProject = isSameProjectAndSession(currentLocation, nextLocation);
