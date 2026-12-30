@@ -90,8 +90,11 @@ export function readLatestOpenCodeLogTail(
 const SERVICE_ERROR_MESSAGE_RE =
   /usage limit|rate[ _-]?limit|quota|limit reached|insufficient|credit|balance|overloaded|unavailable|unauthor|authenticat|invalid[ _-]?(?:api[ _-]?)?key|api key|\/login|exhaust|too many requests|预扣费额度失败|余额不足|用户额度不足|额度不足/i;
 
+const TRANSIENT_OPENCODE_RATE_RE =
+  /\b(?:rate[ _-]?limit[ _-]?reached|requests?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|tokens?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|per[ _-]?(?:minute|second)|quota[ _-]?metric|rpm|tpm|qps|too many requests)\b/i;
+
 const HARD_QUOTA_MESSAGE_RE =
-  /\b(session limit|usage limit|limit reached|quota|billing (?:hard )?limit|insufficient[ _-]?quota|exceeded your current quota)\b/i;
+  /\b(session limit|usage limit|(?:session|usage|monthly|weekly|daily|individual|spend(?:ing)?|billing|plan|credit|quota)\s+limit\s+reached|quota reached|quota exceeded|billing (?:hard )?limit|insufficient[ _-]?quota|exceeded your current quota)\b/i;
 
 function pickServiceErrorMessage(line: string): string | null {
   const re = /"message":"((?:[^"\\]|\\.)*)"/g;
@@ -171,7 +174,9 @@ export function extractOpenCodeServiceFailure(
     statusCode != null ? codeFromStatus(statusCode) : null;
   if (code === 'RATE_LIMITED' && message) {
     const isTransientWindow =
-      isModelWindowLimitFailure(message) || isMembershipConcurrencyLimitFailure(message);
+      isModelWindowLimitFailure(message) ||
+      isMembershipConcurrencyLimitFailure(message) ||
+      TRANSIENT_OPENCODE_RATE_RE.test(message);
     if (!isTransientWindow) {
       const classified = classifyAgentServiceFailure(message, { agentId: effectiveAgentId });
       if (
@@ -191,11 +196,12 @@ export function extractOpenCodeServiceFailure(
   if (!code) return null;
   const isModelWindow = Boolean(message && isModelWindowLimitFailure(message));
   const isConcurrencyLimit = Boolean(message && isMembershipConcurrencyLimitFailure(message));
+  const isTransientRate = Boolean(message && TRANSIENT_OPENCODE_RATE_RE.test(message));
   const retryable =
     code === 'UPSTREAM_UNAVAILABLE' ||
     (code === 'RATE_LIMITED' &&
       !isConcurrencyLimit &&
-      (isModelWindow || !HARD_QUOTA_MESSAGE_RE.test(message ?? '')));
+      (isModelWindow || isTransientRate || !HARD_QUOTA_MESSAGE_RE.test(message ?? '')));
 
   const detail = code === 'PROVIDER_PAYMENT_REQUIRED' && message
     ? redactSecrets(message).slice(0, 300) : message;

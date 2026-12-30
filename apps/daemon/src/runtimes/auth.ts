@@ -326,17 +326,26 @@ const AGENT_AUTH_FAILURE_RE = new RegExp(
 // Wallet / account insufficient balance or payment required (distinct from
 // transient rate limiting and hard quota caps).
 const AGENT_INSUFFICIENT_BALANCE_RE = new RegExp(
-  `(\\b(insufficient[ _-]?(?:wallet[ _-]?)?balance|insufficient[ _-]?credits?|insufficient[ _-]?funds|not enough (?:balance|credits?)|balance is empty|balance (?:is )?too low|credit balance is too low|billing balance)\\b|预扣费额度失败|余额不足|用户额度不足|额度不足|${STATUS_CTX}402\\b)`,
+  `(\\b(insufficient[ _-]?(?:wallet[ _-]?)?balance|insufficient[ _-]?credits?|insufficient[ _-]?funds|not enough (?:balance|credits?)|balance is empty|balance (?:is )?too low|credit balance is too low|billing balance|requires more credits|can only afford)\\b|预扣费额度失败|余额不足|用户额度不足|额度不足|${STATUS_CTX}402\\b)`,
   'i',
 );
 
+// Explicit transient per-minute/per-second rate-window phrasing (OpenAI
+// "Rate limit reached for gpt-4o on requests per min (RPM)", Gemini
+// "Quota exceeded for quota metric '...requests per minute' ... RESOURCE_EXHAUSTED").
+// Checked before hard quota so transient 429s stay retryable RATE_LIMITED.
+const TRANSIENT_RATE_WINDOW_RE =
+  /\b(?:rate[ _-]?limit[ _-]?reached|requests?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|tokens?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|per[ _-]?(?:minute|second)|quota[ _-]?metric|rpm|tpm|qps|too many requests)\b/i;
+
 // Hard quota / workspace credit exhaustion (non-retryable; HTTP 429).
+// Deliberately excludes bare `RESOURCE_EXHAUSTED` (Gemini uses it on transient
+// per-minute 429s) and `rate limit reached` (OpenAI transient RPM/TPM 429).
 const AGENT_QUOTA_EXCEEDED_RE =
-  /\b(session limit|usage limit|limit reached|quota exceeded|quota reached|exceeded your current quota|billing (?:hard )?limit|insufficient[ _-]?quota|out of credits|(?:your )?workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method|requires more credits|can only afford)\b|DAILY_LIMIT_EXCEEDED|RESOURCE_EXHAUSTED/i;
+  /\b(session limit|usage limit|(?:session|usage|monthly|weekly|daily|individual|spend(?:ing)?|billing|plan|credit|quota)\s+limit\s+reached|quota reached|exceeded your current quota|billing (?:hard )?limit|insufficient[ _-]?quota|out of credits|(?:your )?workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method|quota exceeded)\b|DAILY_LIMIT_EXCEEDED/i;
 
 // Transient, retryable rate limiting (HTTP 429 / RPM / TPM / Chinese throttling).
 const AGENT_RATE_FAILURE_RE = new RegExp(
-  `(\\b(rate[ _-]?limit|too many requests)\\b|(速率限制|控制请求频率|请求(?:过于)?频繁)|${STATUS_CTX}429\\b)`,
+  `(\\b(rate[ _-]?limit|too many requests|RESOURCE_EXHAUSTED)\\b|(速率限制|控制请求频率|请求(?:过于)?频繁)|${STATUS_CTX}429\\b)`,
   'i',
 );
 
@@ -344,7 +353,7 @@ const AMR_BALANCE_MARKER_RE =
   /\b(?:amr|vela|wallet balance)\b|amr_insufficient_balance|预扣费额度失败|余额不足|用户额度不足|额度不足/i;
 
 const THIRD_PARTY_PROVIDER_PAYMENT_RE = new RegExp(
-  `\\b(?:anthropic|openai|deepseek|openrouter|google|azure)\\b|${STATUS_CTX}402\\b`,
+  `\\b(?:anthropic|openai|deepseek|openrouter|google|azure|requires more credits|can only afford)\\b|${STATUS_CTX}402\\b`,
   'i',
 );
 
@@ -543,7 +552,20 @@ export function classifyAgentServiceFailure(
     if (THIRD_PARTY_PROVIDER_PAYMENT_RE.test(value)) return 'PROVIDER_PAYMENT_REQUIRED';
     return 'AMR_INSUFFICIENT_BALANCE';
   }
+  const hasExplicitHardQuota =
+    /\b(?:insufficient[ _-]?quota|exceeded your current quota|billing (?:hard )?limit|monthly usage limit|individual quota reached|workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method)\b|DAILY_LIMIT_EXCEEDED/i.test(
+      value,
+    );
+  if (!hasExplicitHardQuota && TRANSIENT_RATE_WINDOW_RE.test(value)) {
+    return 'RATE_LIMITED';
+  }
   if (AGENT_QUOTA_EXCEEDED_RE.test(value)) return 'QUOTA_EXCEEDED';
+  if (
+    options?.agentId === 'antigravity' &&
+    /\bRESOURCE_EXHAUSTED\b/i.test(value)
+  ) {
+    return 'QUOTA_EXCEEDED';
+  }
   if (AGENT_RATE_FAILURE_RE.test(value)) return 'RATE_LIMITED';
   if (AGENT_UPSTREAM_FAILURE_RE.test(value)) return 'UPSTREAM_UNAVAILABLE';
   return null;

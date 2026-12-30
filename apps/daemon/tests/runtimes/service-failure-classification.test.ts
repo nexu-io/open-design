@@ -26,6 +26,9 @@ describe('classifyAgentServiceFailure', () => {
       'Error: 429 Too Many Requests',
       'rate_limit_error: rate limit exceeded',
       '速率限制: 请控制请求频率',
+      'Rate limit reached for gpt-4o in organization org-123 on requests per min (RPM): Limit 500, Used 500.',
+      "HTTP 429 RESOURCE_EXHAUSTED: Quota exceeded for quota metric 'Generate Content API requests per minute'",
+      'Error 429 RESOURCE_EXHAUSTED: Resource has been exhausted.',
     ]) {
       expect(classifyAgentServiceFailure(text)).toBe('RATE_LIMITED');
     }
@@ -66,6 +69,11 @@ describe('classifyAgentServiceFailure', () => {
     ).toBe('PROVIDER_PAYMENT_REQUIRED');
     expect(
       classifyAgentServiceFailure('insufficient wallet balance', { agentId: 'claude' }),
+    ).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(
+      classifyAgentServiceFailure(
+        'This request requires more credits, or fewer max_tokens. You requested up to 8192 tokens, but can only afford 2048.',
+      ),
     ).toBe('PROVIDER_PAYMENT_REQUIRED');
   });
 

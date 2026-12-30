@@ -76,13 +76,20 @@ describe('extractOpenCodeServiceFailure', () => {
     expect(extractOpenCodeServiceFailure(line)!.code).toBe('QUOTA_EXCEEDED');
   });
 
-  it('keeps 429 rolling window limits on retryable RATE_LIMITED instead of QUOTA_EXCEEDED', () => {
+  it('keeps 429 rolling window limits and transient RPM limits on retryable RATE_LIMITED instead of QUOTA_EXCEEDED', () => {
     const line =
       'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=opencode-go ' +
       'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"5-hour usage limit reached. Try again after 2026-05-29 14:00:00 UTC"}}';
     const failure = extractOpenCodeServiceFailure(line, { agentId: 'opencode' });
     expect(failure!.code).toBe('RATE_LIMITED');
     expect(failure!.retryable).toBe(true);
+
+    const openaiRpmLine =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=openai ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"Rate limit reached for gpt-4o on requests per min (RPM)"}}';
+    const rpmFailure = extractOpenCodeServiceFailure(openaiRpmLine, { agentId: 'byok-opencode' });
+    expect(rpmFailure!.code).toBe('RATE_LIMITED');
+    expect(rpmFailure!.retryable).toBe(true);
   });
 
   it('classifies 429 or no-status insufficient credits/balance as non-retryable PROVIDER_PAYMENT_REQUIRED', () => {

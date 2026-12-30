@@ -68,6 +68,7 @@ const ROWS: Row[] = [
   { id: 'BAL14 billing hard limit', text: 'Billing hard limit has been reached', serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
   { id: 'BAL15 workspace out of credits', text: 'Your workspace is out of credits. Add credits to continue.', serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/workspace_credits_exhausted/r=false/recharge', verdictAmr: 'rate_limit/workspace_credits_exhausted/r=false/recharge' },
   { id: 'BAL16 zh edu buzu', text: 'json-rpc id 4: 用户额度不足', serviceCode: 'AMR_INSUFFICIENT_BALANCE', acpCode: 'AMR_INSUFFICIENT_BALANCE', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
+  { id: 'BAL17 openai requires more credits', text: 'This request requires more credits, or fewer max_tokens. You requested up to 8192 tokens, but can only afford 2048.', serviceCode: 'PROVIDER_PAYMENT_REQUIRED', acpCode: 'PROVIDER_PAYMENT_REQUIRED', verdictByok: 'insufficient_balance/amr_insufficient_balance/r=false/recharge', verdictAmr: 'insufficient_balance/amr_insufficient_balance/r=false/recharge' },
 
   // ---- rate limit vs hard quota ----
   { id: 'RATE1 rate limit exceeded', text: 'json-rpc id 2: rate limit exceeded', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
@@ -78,6 +79,8 @@ const ROWS: Row[] = [
   { id: 'RATE6 claude usage limit', text: 'Claude usage limit reached. Your limit will reset at 5pm.', serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
   { id: 'RATE7 antigravity resource exhausted', text: 'RESOURCE_EXHAUSTED (code 429): Individual quota reached.', serviceCode: 'QUOTA_EXCEEDED', acpCode: 'QUOTA_EXCEEDED', verdictByok: 'rate_limit/hard_quota/r=false/none', verdictAmr: 'rate_limit/hard_quota/r=false/none' },
   { id: 'RATE8 zh sulv xianzhi', text: '速率限制:请控制请求频率', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
+  { id: 'RATE9 openai rate limit reached rpm', text: 'Rate limit reached for gpt-4o in organization org-123 on requests per min (RPM): Limit 500, Used 500.', serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
+  { id: 'RATE10 gemini per-minute quota metric', text: "HTTP 429 RESOURCE_EXHAUSTED: Quota exceeded for quota metric 'Generate Content API requests per minute' and limit 'GenerateContent request limit per minute for a region'.", serviceCode: 'RATE_LIMITED', acpCode: 'RATE_LIMITED', verdictByok: 'rate_limit/rate_limit_429/r=false/none', verdictAmr: 'rate_limit/rate_limit_429/r=false/none' },
 
   // ---- neighbours that must not be disturbed ----
   { id: 'AUTH1 http 401', text: 'json-rpc id 1: HTTP 401 Unauthorized', serviceCode: 'AGENT_AUTH_REQUIRED', acpCode: 'AGENT_AUTH_REQUIRED', verdictByok: 'auth/auth_required/r=false/login', verdictAmr: 'auth/auth_required/r=false/login' },
@@ -163,6 +166,8 @@ describe('balance vs rate-limit landing table', () => {
       'RATE3 status code 429',
       'RATE4 too many requests',
       'RATE8 zh sulv xianzhi',
+      'RATE9 openai rate limit reached rpm',
+      'RATE10 gemini per-minute quota metric',
     ]);
     const hardQuotas = ROWS.filter((row) => row.serviceCode === 'QUOTA_EXCEEDED');
     expect(hardQuotas.map((row) => row.id)).toEqual([

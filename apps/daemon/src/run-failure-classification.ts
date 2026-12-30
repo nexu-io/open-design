@@ -213,6 +213,9 @@ function collectFailureText(input: RunFailureClassificationInput): string {
   return parts.join('\n');
 }
 
+const TRANSIENT_RATE_WINDOW_RE =
+  /\b(?:rate[ _-]?limit[ _-]?reached|requests?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|tokens?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|per[ _-]?(?:minute|second)|quota[ _-]?metric|rpm|tpm|qps|too many requests)\b/i;
+
 function isHardQuotaText(text: string): boolean {
   // Standalone `\bquota\b` is intentionally absent: advisory phrases such as
   // "checking quota" in the daemon's own empty-output fallback message would
@@ -220,12 +223,33 @@ function isHardQuotaText(text: string): boolean {
   // non-retryable hard quota exhaustion.  Specific exhaustion phrases are
   // listed below instead.
   //
+  // Explicit transient rate-window phrasing (OpenAI "Rate limit reached for
+  // gpt-4o on requests per min (RPM)", Gemini "Quota exceeded for quota metric
+  // '...requests per minute' ... RESOURCE_EXHAUSTED") stays on retryable
+  // `rate_limit_429` unless accompanied by explicit plan/billing exhaustion.
+  const hasExplicitHardQuota =
+    /\b(?:insufficient[ _-]?quota|exceeded your current quota|billing (?:hard )?limit|monthly usage limit|individual quota reached|workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method)\b|DAILY_LIMIT_EXCEEDED/i.test(
+      text,
+    );
+  if (!hasExplicitHardQuota && TRANSIENT_RATE_WINDOW_RE.test(text)) {
+    return false;
+  }
   // `quota reached` covers Antigravity's upstream log line:
   //   RESOURCE_EXHAUSTED (code 429): Individual quota reached.
   // `RESOURCE_EXHAUSTED` catches the same log when the phrase portion is
   // truncated or arrives separately — it is the gRPC status code that
-  // Antigravity uses exclusively for per-model quota exhaustion.
-  return /\b(session limit|usage limit|limit reached|quota exceeded|quota reached|exceeded your current quota|billing (?:hard )?limit|insufficient[ _-]?(?:quota|credit|credits|funds)|out of credits|no payment method|requires more credits|can only afford)\b|DAILY_LIMIT_EXCEEDED|RESOURCE_EXHAUSTED|用户额度不足|额度不足|预扣费额度失败/i
+  // Antigravity uses exclusively for per-model quota exhaustion (bare
+  // `RESOURCE_EXHAUSTED` without HTTP 429/transient phrasing stays hard_quota).
+  if (
+    /\bRESOURCE_EXHAUSTED\b/i.test(text) &&
+    /\b429\b/.test(text) &&
+    !/\b(?:quota reached|individual quota|upgrade your subscription|monthly|daily|session limit|usage limit|exceeded your current quota|insufficient[ _-]?quota|out of credits)\b/i.test(
+      text,
+    )
+  ) {
+    return false;
+  }
+  return /\b(session limit|usage limit|(?:session|usage|monthly|weekly|daily|individual|spend(?:ing)?|billing|plan|credit|quota)\s+limit\s+reached|quota exceeded|quota reached|exceeded your current quota|billing (?:hard )?limit|insufficient[ _-]?(?:quota|credit|credits|funds)|out of credits|no payment method)\b|DAILY_LIMIT_EXCEEDED|RESOURCE_EXHAUSTED|用户额度不足|额度不足|预扣费额度失败/i
     .test(text);
 }
 
@@ -233,12 +257,12 @@ function isHardQuotaText(text: string): boolean {
 // returns this in Chinese ("速率限制" / "请求频率"), which the English-only
 // quota check above misses, so it currently leaks into execution_failed.
 function isRateLimitText(text: string): boolean {
-  return /(速率限制|控制请求频率|请求(?:过于)?频繁|rate[ _-]?limit|too many requests)/i
+  return /(速率限制|控制请求频率|请求(?:过于)?频繁|rate[ _-]?limit|too many requests|RESOURCE_EXHAUSTED)/i
     .test(text);
 }
 
 function isWorkspaceCreditsText(text: string): boolean {
-  return /\b(?:your )?workspace is out of credits\b|\badd credits to continue\b|\bask your workspace owner to refill\b|\bno payment method\b|\brequires more credits\b/i
+  return /\b(?:your )?workspace is out of credits\b|\badd credits to continue\b|\bask your workspace owner to refill\b|\bno payment method\b/i
     .test(text);
 }
 
@@ -1321,7 +1345,21 @@ function classifyRunFailureBase(
     );
   }
 
-  const serviceFailure = classifyAgentServiceFailure(text);
+  const serviceFailure = classifyAgentServiceFailure(text, {
+    agentId: input.agentId ?? null,
+  });
+  if (
+    serviceFailure === 'PROVIDER_PAYMENT_REQUIRED' ||
+    serviceFailure === 'AMR_INSUFFICIENT_BALANCE'
+  ) {
+    return classification(
+      'insufficient_balance',
+      'amr_insufficient_balance',
+      'session_init',
+      false,
+      'recharge',
+    );
+  }
   const environmentDetail = clientEnvironmentFailureDetail(text);
   const hasStructuredServiceCode = [
     'RATE_LIMITED',
