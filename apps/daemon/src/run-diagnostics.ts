@@ -76,6 +76,16 @@ export interface RunDiagnosticsAnalytics {
   prompt_context_window_tokens?: number;
   prompt_prior_session_usage_source?: 'agent_session' | 'unknown';
   prompt_prior_session_input_tokens?: number;
+  context_compacted?: boolean;
+  context_budget_action?:
+    | 'pass'
+    | 'compacted'
+    | 'session_reset'
+    | 'session_reset_and_compacted'
+    | 'rejected_prompt_too_large';
+  context_estimated_tokens_before?: number;
+  context_estimated_tokens_after?: number;
+  context_budget_tokens?: number;
   tool_execution_lifecycle_seen?: boolean;
   tool_execution_lifecycle_count_bucket?: '1' | '2_5' | '6_20' | 'gt_20';
   tool_execution_trigger?: 'exit' | 'abort' | 'deadline' | 'mixed' | 'unknown';
@@ -175,6 +185,40 @@ export function promptBudgetAnalyticsFromDiagnostic(
     ...(priorSessionInputTokens !== undefined
       ? { prompt_prior_session_input_tokens: priorSessionInputTokens }
       : {}),
+  };
+}
+
+const VALID_CONTEXT_BUDGET_ACTIONS = new Set([
+  'pass',
+  'compacted',
+  'session_reset',
+  'session_reset_and_compacted',
+  'rejected_prompt_too_large',
+]);
+
+export function contextBudgetAnalyticsFromDiagnostic(
+  data: Record<string, unknown>,
+): Partial<RunDiagnosticsAnalytics> | null {
+  const isContextBudget =
+    data.type === 'context_budget_v1' ||
+    (data.type === 'diagnostic' && data.name === 'context_budget_v1');
+  if (!isContextBudget) return null;
+  const action =
+    typeof data.contextBudgetAction === 'string' &&
+    VALID_CONTEXT_BUDGET_ACTIONS.has(data.contextBudgetAction)
+      ? (data.contextBudgetAction as NonNullable<RunDiagnosticsAnalytics['context_budget_action']>)
+      : undefined;
+  const compacted = typeof data.contextCompacted === 'boolean' ? data.contextCompacted : undefined;
+  if (action === undefined && compacted === undefined) return null;
+  const beforeTokens = promptBudgetInteger(data.estimatedTokensBefore);
+  const afterTokens = promptBudgetInteger(data.estimatedTokensAfter);
+  const budgetTokens = promptBudgetInteger(data.budgetTokens);
+  return {
+    ...(compacted !== undefined ? { context_compacted: compacted } : {}),
+    ...(action !== undefined ? { context_budget_action: action } : {}),
+    ...(beforeTokens !== undefined ? { context_estimated_tokens_before: beforeTokens } : {}),
+    ...(afterTokens !== undefined ? { context_estimated_tokens_after: afterTokens } : {}),
+    ...(budgetTokens !== undefined ? { context_budget_tokens: budgetTokens } : {}),
   };
 }
 
@@ -653,7 +697,9 @@ export function summarizeRunDiagnosticsForAnalytics(args: {
       approvalRequested = true;
     }
     const promptBudget = promptBudgetAnalyticsFromDiagnostic(data);
-    if (promptBudget) promptBudgetDiagnostics = promptBudget;
+    if (promptBudget) promptBudgetDiagnostics = { ...promptBudgetDiagnostics, ...promptBudget };
+    const contextBudget = contextBudgetAnalyticsFromDiagnostic(data);
+    if (contextBudget) promptBudgetDiagnostics = { ...promptBudgetDiagnostics, ...contextBudget };
     if (event.event === 'diagnostic' && data.type === 'agent_resume_auto_reseed') {
       resumeAutoReseeded = true;
     }

@@ -8,8 +8,16 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import {
+  isMembershipConcurrencyLimitFailure,
+  isModelWindowLimitFailure,
+} from '@open-design/contracts';
 import { redactSecrets } from '../redact.js';
-import { classifyAgentServiceFailure, type AgentServiceFailureCode } from './auth.js';
+import {
+  classifyAgentServiceFailure,
+  isExplicitAmrBalanceText,
+  type AgentServiceFailureCode,
+} from './auth.js';
 
 export interface OpenCodeServiceFailure {
   code: AgentServiceFailureCode | 'PROVIDER_PAYMENT_REQUIRED';
@@ -84,10 +92,13 @@ export function readLatestOpenCodeLogTail(
 // stray `"message"` key, so this keyword gate keeps unrelated payload text
 // from masquerading as the error.
 const SERVICE_ERROR_MESSAGE_RE =
-  /usage limit|rate[ _-]?limit|quota|limit reached|insufficient|credit|balance|overloaded|unavailable|unauthor|authenticat|invalid[ _-]?(?:api[ _-]?)?key|api key|\/login|exhaust|too many requests/i;
+  /usage limit|rate[ _-]?limit|quota|limit reached|insufficient|credit|balance|overloaded|unavailable|unauthor|authenticat|invalid[ _-]?(?:api[ _-]?)?key|api key|\/login|exhaust|too many requests|预扣费额度失败|余额不足|用户额度不足|额度不足/i;
+
+const TRANSIENT_OPENCODE_RATE_RE =
+  /\b(?:rate[ _-]?limit[ _-]?reached|requests?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|tokens?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|per[ _-]?(?:minute|second)|rpm|tpm|qps)\b/i;
 
 const HARD_QUOTA_MESSAGE_RE =
-  /\b(session limit|usage limit|limit reached|quota|billing (?:hard )?limit|insufficient[ _-]?(?:quota|credit|funds)|exceeded your current quota)\b/i;
+  /\b(session limit|usage limit|(?:session|usage|monthly|weekly|daily|individual|spend(?:ing)?|billing|plan|credit|quota)\s+limit\s+reached|quota reached|quota exceeded|billing (?:hard )?limit|insufficient[ _-]?quota|exceeded your current quota)\b/i;
 
 function pickServiceErrorMessage(line: string): string | null {
   const re = /"message":"((?:[^"\\]|\\.)*)"/g;
@@ -117,12 +128,18 @@ function codeFromStatus(statusCode: number): OpenCodeServiceFailure['code'] | nu
 
 function defaultMessageForCode(code: OpenCodeServiceFailure['code']): string {
   switch (code) {
+    case 'AMR_INSUFFICIENT_BALANCE':
+      return 'AMR Cloud reported insufficient balance. Top up your balance and retry.';
     case 'PROVIDER_PAYMENT_REQUIRED':
       return 'The model provider requires payment. Check your balance with the provider.';
+    case 'QUOTA_EXCEEDED':
+      return 'OpenCode hit a provider quota or billing limit.';
     case 'AGENT_AUTH_REQUIRED':
       return 'OpenCode could not authenticate with the model provider.';
     case 'RATE_LIMITED':
       return 'OpenCode hit a provider usage or rate limit.';
+    case 'AGENT_PROMPT_TOO_LARGE':
+      return 'The conversation context exceeded the model limit. Shorten the prompt or start a new conversation.';
     case 'UPSTREAM_UNAVAILABLE':
       return "OpenCode's model provider is temporarily unavailable.";
   }
@@ -134,6 +151,7 @@ function defaultMessageForCode(code: OpenCodeServiceFailure['code']): string {
 // first, and fall back to keyword matching the extracted message only.
 export function extractOpenCodeServiceFailure(
   logTail: string,
+  options: { agentId?: string | null } = {},
 ): OpenCodeServiceFailure | null {
   if (!logTail || !logTail.trim()) return null;
   const lines = logTail.split(/\r?\n/);
@@ -154,17 +172,58 @@ export function extractOpenCodeServiceFailure(
   const statusMatch = /"statusCode":\s*(\d{3})/.exec(line);
   const statusCode = statusMatch ? Number(statusMatch[1]) : null;
   const message = pickServiceErrorMessage(line);
+  const effectiveAgentId = options.agentId ?? 'opencode';
 
   let code: OpenCodeServiceFailure['code'] | null =
     statusCode != null ? codeFromStatus(statusCode) : null;
-  if (!code && message) code = classifyAgentServiceFailure(message);
+  if (
+    code === 'PROVIDER_PAYMENT_REQUIRED' &&
+    (effectiveAgentId === 'amr' || (message && isExplicitAmrBalanceText(message)))
+  ) {
+    code = 'AMR_INSUFFICIENT_BALANCE';
+  }
+  if (code === 'RATE_LIMITED' && message) {
+    const isRollingOrConcurrencyWindow =
+      isModelWindowLimitFailure(message) || isMembershipConcurrencyLimitFailure(message);
+    if (!isRollingOrConcurrencyWindow) {
+      // Preserve the sibling `statusCode: 429` context so `RESOURCE_EXHAUSTED`
+      // without hard-quota wording stays retryable `RATE_LIMITED` on non-Antigravity.
+      const signalText =
+        statusCode === 429 && !/\b429\b/.test(message)
+          ? `HTTP 429: ${message}`
+          : message;
+      const classified = classifyAgentServiceFailure(signalText, { agentId: effectiveAgentId });
+      if (
+        classified === 'PROVIDER_PAYMENT_REQUIRED' ||
+        classified === 'AMR_INSUFFICIENT_BALANCE' ||
+        classified === 'QUOTA_EXCEEDED'
+      ) {
+        code = classified;
+      } else if (
+        !TRANSIENT_OPENCODE_RATE_RE.test(message) &&
+        HARD_QUOTA_MESSAGE_RE.test(message)
+      ) {
+        code = 'QUOTA_EXCEEDED';
+      }
+    }
+  }
+  if (!code && message) {
+    code = classifyAgentServiceFailure(message, { agentId: effectiveAgentId });
+  }
   if (!code) return null;
-  const retryable = code === 'UPSTREAM_UNAVAILABLE' || (
-    code === 'RATE_LIMITED' && !HARD_QUOTA_MESSAGE_RE.test(message ?? '')
-  );
+  const isModelWindow = Boolean(message && isModelWindowLimitFailure(message));
+  const isConcurrencyLimit = Boolean(message && isMembershipConcurrencyLimitFailure(message));
+  const isTransientRate = Boolean(message && TRANSIENT_OPENCODE_RATE_RE.test(message));
+  const retryable =
+    code === 'UPSTREAM_UNAVAILABLE' ||
+    (code === 'RATE_LIMITED' &&
+      !isConcurrencyLimit &&
+      (isModelWindow || isTransientRate || !HARD_QUOTA_MESSAGE_RE.test(message ?? '')));
 
-  const detail = code === 'PROVIDER_PAYMENT_REQUIRED' && message
-    ? redactSecrets(message).slice(0, 300) : message;
+  const detail =
+    (code === 'PROVIDER_PAYMENT_REQUIRED' || code === 'AMR_INSUFFICIENT_BALANCE') && message
+      ? redactSecrets(message).slice(0, 300)
+      : message;
   return { code, message: detail || defaultMessageForCode(code), retryable, statusCode };
 }
 
@@ -193,11 +252,11 @@ export function readOpenCodePaymentFailure(raw: string): string | null {
 // the current run via `since`), and classify it.
 export function readOpenCodeServiceFailure(
   env: Record<string, string | undefined>,
-  options: { since?: number } = {},
+  options: { since?: number; agentId?: string | null } = {},
 ): OpenCodeServiceFailure | null {
   const logDir = resolveOpenCodeLogDir(env);
   if (!logDir) return null;
   const tail = readLatestOpenCodeLogTail(logDir, options);
   if (!tail) return null;
-  return extractOpenCodeServiceFailure(tail);
+  return extractOpenCodeServiceFailure(tail, { agentId: options.agentId ?? 'opencode' });
 }

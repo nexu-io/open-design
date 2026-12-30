@@ -70,7 +70,11 @@ import {
   type RunArtifactDiff,
 } from '../run-artifact-fs.js';
 import { summarizeRunDiagnosticsForAnalytics } from '../run-diagnostics.js';
-import { classifyRunFailure } from '../run-failure-classification.js';
+import {
+  canonicalErrorCodeForFailure,
+  classifyRunFailure,
+  hasVelaKeyBalanceErrorEvent,
+} from '../run-failure-classification.js';
 import { deriveRunErrorCode, runResultFromStatus } from '../run-result.js';
 import { terminalLifecycleForPosthogLocalQueue } from '../observability/run-terminal-lifecycle.js';
 import {
@@ -867,7 +871,25 @@ export function createRunAnalyticsLifecycle(
             readTelemetrySinkConfig(),
           );
           const result = runResultFromStatus(status.status);
-          const errorCode = deriveRunErrorCode(status);
+          const rawErrorCode = deriveRunErrorCode(status);
+          const failure = classifyRunFailure({
+            result,
+            status,
+            ...(rawErrorCode ? { errorCode: rawErrorCode } : {}),
+            agentId: run.agentId,
+            cancelOrigin: run.cancelOrigin ?? null,
+            terminalTrigger: run.terminalTrigger ?? null,
+            events: run.events,
+            admissionEvidence: runAdmissionEvidenceForRun(run),
+          });
+          const errorCode =
+            result === 'failed'
+              ? canonicalErrorCodeForFailure(failure, {
+                  currentErrorCode: rawErrorCode,
+                  agentId: run.agentId,
+                  isVelaKeyBalance: hasVelaKeyBalanceErrorEvent(run.events),
+                }) ?? rawErrorCode
+              : rawErrorCode;
           // C14/C15: AI-optimize (enrichment) run settled. Emit the dedicated
           // result event; the success metadata flag runs outside this analytics gate.
           if (hintDsEnrichment && analyticsContext) {
@@ -888,16 +910,6 @@ export function createRunAnalyticsLifecycle(
               insertId: newInsertId(),
             });
           }
-          const failure = classifyRunFailure({
-            result,
-            status,
-            ...(errorCode ? { errorCode } : {}),
-            agentId: run.agentId,
-            cancelOrigin: run.cancelOrigin ?? null,
-            terminalTrigger: run.terminalTrigger ?? null,
-            events: run.events,
-            admissionEvidence: runAdmissionEvidenceForRun(run),
-          });
           const usageAnalytics = scanRunEventsForUsageAnalytics(
             run.events,
             reqBody.model,

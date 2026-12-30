@@ -1,3 +1,7 @@
+import {
+  isMembershipConcurrencyLimitFailure,
+  isModelWindowLimitFailure,
+} from '@open-design/contracts';
 import { execAgentFile } from './invocation.js';
 import { readCodexProviderEnvKey } from '../codex-config-normalize.js';
 import { reportsPlatformProviderCredentialFault } from '../integrations/vela-errors.js';
@@ -282,8 +286,12 @@ export function classifyAgentAuthFailure(
 // agnostic, text-based classifier recovers the specific class so the chat
 // shows an accurate reason — and so the hosted-AMR nudge can key off it.
 export type AgentServiceFailureCode =
+  | 'AMR_INSUFFICIENT_BALANCE'
+  | 'PROVIDER_PAYMENT_REQUIRED'
+  | 'QUOTA_EXCEEDED'
   | 'AGENT_AUTH_REQUIRED'
   | 'RATE_LIMITED'
+  | 'AGENT_PROMPT_TOO_LARGE'
   | 'UPSTREAM_UNAVAILABLE';
 
 // A bare HTTP status number (`500`, `429`, …) is too noisy to trust on its own
@@ -303,15 +311,106 @@ const STATUS_CTX =
   '|\\b(?:server|http)[ _-]?error\\b' + // server error / http error
   ')[\\s:=#-]*';
 
+// Prompt / request body exceeded model context window or payload limit.
+const AGENT_PROMPT_TOO_LARGE_RE = new RegExp(
+  `(\\[code=request_too_large\\]|\\b(Payload Too Large|Request Entity Too Large|request body exceeds configured limit|context window|context size (?:has been )?exceeded|prompt too large|prompt is too long|request_too_large|maximum context|too many tokens|input.*too large|output token maximum|maximum output tokens|CLAUDE_CODE_MAX_OUTPUT_TOKENS|exceeds the safe size|composed prompt exceeds|prompt token count .* exceeds|maximum context length|context too large|prefill context too large|reduce the length of (?:the )?(?:messages|input prompt)|request \\(\\d+ tokens\\) exceeds the available context size|n_keep:\\s*\\d+\\s*>=\\s*n_ctx)\\b|${STATUS_CTX}413\\b)`,
+  'i',
+);
+
 // Authentication / authorization: a missing, invalid, or expired credential.
 const AGENT_AUTH_FAILURE_RE = new RegExp(
   `(\\b(unauthor(?:ized|ised)|authenticat(?:e|ed|ion)|invalid[ _-]?(?:api[ _-]?)?key|incorrect api key|no api key|x-api-key|missing[ _-]?credentials?|not (?:authenticated|logged[ _-]?in)|please (?:sign|log)[ _-]?in|oauth token (?:has )?expired|session expired|credentials? (?:are )?(?:missing|invalid|required))\\b|\\/login\\b|${STATUS_CTX}401\\b)`,
   'i',
 );
 
-// Quota / rate limit / billing balance — the wall the hosted gateway avoids.
+// Wallet / account insufficient balance or payment required (distinct from
+// transient rate limiting and hard quota caps).
+const AGENT_INSUFFICIENT_BALANCE_RE = new RegExp(
+  `(\\b(insufficient[ _-]?(?:wallet[ _-]?)?balance|insufficient[ _-]?credits?|insufficient[ _-]?funds|not enough (?:balance|credits?)|balance is empty|balance (?:is )?too low|credit balance is too low|billing balance|requires more credits|can only afford)\\b|预扣费额度失败|余额不足|用户额度不足|额度不足|${STATUS_CTX}402\\b)`,
+  'i',
+);
+
+// Explicit transient per-minute/per-second rate-window phrasing (OpenAI
+// "Rate limit reached for gpt-4o on requests per min (RPM)", Gemini
+// "Quota exceeded for quota metric '...requests per minute' ... RESOURCE_EXHAUSTED").
+// Deliberately excludes bare `quota metric` (Gemini also uses it for per-day
+// hard quotas) and `too many requests` (gateways prefix hard quotas with 429
+// Too Many Requests).
+const TRANSIENT_RATE_WINDOW_RE =
+  /\b(?:rate[ _-]?limit[ _-]?reached|requests?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|tokens?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|per[ _-]?(?:minute|second)|rpm|tpm|qps)\b/i;
+
+// Unambiguous hard-quota phrasing (shared across `auth.ts` and
+// `run-failure-classification.ts` so both axes never drift). Tightens
+// `monthly|weekly|daily` to require a limit/quota/cap/allowance noun so a
+// per-minute 429 mentioning "see your daily usage in console" stays transient.
+const EXPLICIT_HARD_QUOTA_RE =
+  /\b(?:insufficient[ _-]?quota|exceeded your current quota|billing (?:hard )?limit|session limit|usage limit|(?:monthly|weekly|daily)\s+(?:usage\s+)?(?:limit|quota|cap|allowance)\s+(?:reached|exceeded)|(?:exceeded|reached)\s+(?:your\s+)?(?:monthly|weekly|daily)\b|per[ _-]?(?:day|month)|quota reached|upgrade your subscription|out of credits|(?:your )?workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method)\b|DAILY_LIMIT_EXCEEDED/i;
+
+// Hard quota / workspace credit exhaustion (non-retryable; HTTP 429).
+// Bare `RESOURCE_EXHAUSTED` is handled in `isHardQuotaFailureText` below so
+// non-Antigravity HTTP 429 `RESOURCE_EXHAUSTED` stays on retryable
+// `RATE_LIMITED` while bare gRPC `RESOURCE_EXHAUSTED` (no `429`) and
+// Antigravity stay on `QUOTA_EXCEEDED`.
+const AGENT_QUOTA_EXCEEDED_RE =
+  /\b(session limit|usage limit|(?:session|usage|monthly|weekly|daily|individual|spend(?:ing)?|billing|plan|credit|quota)\s+limit\s+(?:reached|exceeded)|quota reached|exceeded your current quota|billing (?:hard )?limit|insufficient[ _-]?quota|out of credits|(?:your )?workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method|quota exceeded)\b|DAILY_LIMIT_EXCEEDED/i;
+
+/**
+ * Shared predicate for hard-quota exhaustion vs transient rate limiting.
+ * Used by both `classifyAgentServiceFailure` (stream/ACP axis) and
+ * `run-failure-classification.ts` (`isHardQuotaText`) so both axes stay
+ * strictly identical.
+ */
+export function isHardQuotaFailureText(
+  text: string,
+  agentId?: string | null,
+): boolean {
+  const value = String(text || '');
+  if (!value.trim()) return false;
+  const explicitHardQuota = EXPLICIT_HARD_QUOTA_RE.test(value);
+  if (!explicitHardQuota && TRANSIENT_RATE_WINDOW_RE.test(value)) {
+    return false;
+  }
+  if (explicitHardQuota || AGENT_QUOTA_EXCEEDED_RE.test(value)) {
+    return true;
+  }
+  if (/\bRESOURCE_EXHAUSTED\b/i.test(value)) {
+    return agentId === 'antigravity' || !/\b429\b/.test(value);
+  }
+  return false;
+}
+
+// Transient, retryable rate limiting (HTTP 429 / RPM / TPM / Chinese throttling).
 const AGENT_RATE_FAILURE_RE = new RegExp(
-  `(\\b(rate[ _-]?limit|too many requests|quota|insufficient[ _-]?(?:quota|balance|credit|funds)|credit balance is too low|exceeded your current quota|usage limit|session limit|limit reached|billing (?:hard )?limit)\\b|${STATUS_CTX}429\\b)`,
+  `(\\b(rate[ _-]?limit|too many requests|RESOURCE_EXHAUSTED)\\b|(速率限制|控制请求频率|请求(?:过于)?频繁)|${STATUS_CTX}429\\b)`,
+  'i',
+);
+
+const AMR_BALANCE_MARKER_RE =
+  /\b(?:amr|vela|wallet balance)\b|amr_insufficient_balance|预扣费额度失败|余额不足|用户额度不足|额度不足/i;
+
+// Unambiguous AMR / Vela gateway balance rejection signals that belong to the
+// user's AMR wallet even when proxied through a non-`amr` CLI agent (e.g.
+// `claude` or `opencode` routed to Vela). Generic phrases like `余额不足` or
+// `insufficient balance` are intentionally excluded so third-party BYOK
+// providers (DeepSeek, OpenRouter, Anthropic) still classify as
+// `PROVIDER_PAYMENT_REQUIRED`.
+const VELA_AMR_EXPLICIT_BALANCE_RE =
+  /\bamr_insufficient_balance\b|\binsufficient wallet balance\b|预扣费额度失败|\bvela\b[^\n]{0,80}(?:\binsufficient[\s_-]+(?:wallet\s+)?(?:balance|credits?|funds?)\b|余额不足|用户额度不足|额度不足)/i;
+
+const EXPLICIT_THIRD_PARTY_BILLING_RE =
+  /\b(?:anthropic|openai|deepseek|openrouter|google|azure|credit balance is too low|requires more credits|can only afford)\b/i;
+
+export function isExplicitAmrBalanceText(text: string): boolean {
+  const value = String(text || '');
+  if (!value) return false;
+  if (EXPLICIT_THIRD_PARTY_BILLING_RE.test(value)) {
+    return /\bamr_insufficient_balance\b|预扣费额度失败/i.test(value);
+  }
+  return VELA_AMR_EXPLICIT_BALANCE_RE.test(value);
+}
+
+const THIRD_PARTY_PROVIDER_PAYMENT_RE = new RegExp(
+  `\\b(?:anthropic|openai|deepseek|openrouter|google|azure|requires more credits|can only afford)\\b|${STATUS_CTX}402\\b`,
   'i',
 );
 
@@ -464,6 +563,7 @@ export function reportsToolPrincipalAuthFailure(text: string): boolean {
 // applies uniformly to any CLI agent.
 export function classifyAgentServiceFailure(
   text: string,
+  options?: { agentId?: string | null },
 ): AgentServiceFailureCode | null {
   const value = String(text || '');
   if (!value.trim()) return null;
@@ -477,6 +577,10 @@ export function classifyAgentServiceFailure(
   // A self-identifying machine code outranks a class read off prose; the same
   // precedence the daemon records as `evidenceLevel: 'structured_code'`.
   if (reportsPlatformProviderCredentialFault(value)) return 'UPSTREAM_UNAVAILABLE';
+  // Prompt/request size overflows take precedence over generic auth/upstream
+  // sniffing (e.g., Claude stderr can log `apiKeySource: none` alongside
+  // `Prompt is too long`, and gateways can return 400/413 request_too_large).
+  if (AGENT_PROMPT_TOO_LARGE_RE.test(value)) return 'AGENT_PROMPT_TOO_LARGE';
   // The auth class is a claim about THIS agent's credential — the web turns it
   // into a sign-in offer. A report that names a different holder (a tool the
   // agent ran) is answering a different question, so it does not reach the auth
@@ -485,6 +589,27 @@ export function classifyAgentServiceFailure(
   // 503 or a 429 still classifies below.
   const toolPrincipal = reportsToolPrincipalAuthFailure(value);
   if (!toolPrincipal && AGENT_AUTH_FAILURE_RE.test(value)) return 'AGENT_AUTH_REQUIRED';
+  // Rolling per-model windows ("5-hour usage limit") and membership concurrency
+  // limits are temporary gates, not hard quota exhaustion or empty wallets.
+  if (
+    isModelWindowLimitFailure(value) ||
+    isMembershipConcurrencyLimitFailure(value)
+  ) {
+    return 'RATE_LIMITED';
+  }
+  if (AGENT_INSUFFICIENT_BALANCE_RE.test(value)) {
+    const agentId = options?.agentId ?? null;
+    if (agentId === 'amr') return 'AMR_INSUFFICIENT_BALANCE';
+    if (isExplicitAmrBalanceText(value)) return 'AMR_INSUFFICIENT_BALANCE';
+    // Any known non-AMR agent (BYOK / local CLI) maps generic/provider balance
+    // errors to PROVIDER_PAYMENT_REQUIRED; explicit Vela/AMR gateway markers
+    // above stay AMR_INSUFFICIENT_BALANCE even when proxied via claude/opencode.
+    if (agentId && agentId !== 'amr') return 'PROVIDER_PAYMENT_REQUIRED';
+    if (AMR_BALANCE_MARKER_RE.test(value)) return 'AMR_INSUFFICIENT_BALANCE';
+    if (THIRD_PARTY_PROVIDER_PAYMENT_RE.test(value)) return 'PROVIDER_PAYMENT_REQUIRED';
+    return 'AMR_INSUFFICIENT_BALANCE';
+  }
+  if (isHardQuotaFailureText(value, options?.agentId)) return 'QUOTA_EXCEEDED';
   if (AGENT_RATE_FAILURE_RE.test(value)) return 'RATE_LIMITED';
   if (AGENT_UPSTREAM_FAILURE_RE.test(value)) return 'UPSTREAM_UNAVAILABLE';
   return null;

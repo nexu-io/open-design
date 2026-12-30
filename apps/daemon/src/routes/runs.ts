@@ -379,6 +379,7 @@ interface RunCreateMeta extends InternalRunCreateInput, JsonRecord {
   projectMetadata?: ProjectMetadata;
   workspaceScope?: RunWorkspaceScope | null;
   odNextTaskInputSnapshot?: OdNextTaskInputSnapshotDescriptor | null;
+  odNextContextBudget?: ChatRun['odNextContextBudget'];
 }
 
 /**
@@ -603,10 +604,12 @@ export interface RegisterRunRoutesDeps {
     startChatRun: (meta: RunCreateMeta, run: ChatRun) => Promise<unknown>;
     prepareOdNextInitialPromptBundle?: (input: {
       meta: RunCreateMeta;
+      byokProvider?: unknown;
       frozenSkillPackage: FrozenSkillPackageV1;
       taskInputSnapshot: OdNextTaskInputSnapshotDescriptor;
     }) => Promise<{
       text: string;
+      contextBudget?: ChatRun['odNextContextBudget'];
     }>;
   };
   lifecycle: {
@@ -2560,10 +2563,12 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
         meta.odNextTaskInputSnapshot = createdTaskInputSnapshot;
         const preparedPrompt = await prepareOdNextInitialPromptBundle({
           meta,
+          byokProvider: requestBody.byokProvider,
           frozenSkillPackage: frozenSkillPackage!,
           taskInputSnapshot: createdTaskInputSnapshot,
         });
         preparedPromptBundleText = preparedPrompt.text;
+        meta.odNextContextBudget = preparedPrompt.contextBudget ?? null;
       } catch (error) {
         removeOdNextTaskInputSnapshotBestEffort(
           createdTaskInputSnapshot,
@@ -2573,6 +2578,7 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
         createdTaskInputSnapshot = null;
         preparedPromptBundleText = null;
         frozenSkillPackage = undefined;
+        meta.odNextContextBudget = null;
         if (!await fallbackAutomaticBeforeStart(error)) return;
       }
     }
@@ -2599,6 +2605,10 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
                   // assistant/task claim can commit, so daemon restart never
                   // falls back to mutable request paths.
                   design.runs.persistState(candidate);
+                  // In-memory pre-freeze budget metadata forwarded to
+                  // `startChatRun` on this process (non-terminal runs are
+                  // cancelled on daemon restart rather than resumed).
+                  candidate.odNextContextBudget = meta.odNextContextBudget ?? null;
                 }
                 seedRunUserMessage(candidate);
                 if (

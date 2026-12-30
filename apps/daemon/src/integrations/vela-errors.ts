@@ -70,6 +70,8 @@ function containsInsufficientBalanceSignal(value: string): boolean {
     value.includes('not enough credits') ||
     value.includes('balance is empty') ||
     value.includes('balance too low') ||
+    value.includes('balance is too low') ||
+    value.includes('credit balance is too low') ||
     value.includes('billing balance') ||
     // vela returns the pre-charge (额度预扣) failure in Chinese when the wallet
     // cannot cover a model call; this currently leaks into execution_failed.
@@ -79,7 +81,7 @@ function containsInsufficientBalanceSignal(value: string): boolean {
   ) {
     return true;
   }
-  return value.includes('quota') && /\b(wallet|balance|credit|billing|funds?)\b/.test(value);
+  return value.includes('quota') && /\b(wallet|balance|funds?)\b/.test(value);
 }
 
 /**

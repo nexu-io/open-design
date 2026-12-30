@@ -2869,7 +2869,9 @@ async function testAgentConnectionInternal(
           }
         }
         const antigravityAuth = classifyAgentAuthFailure('antigravity', combinedDetail);
-        const serviceFailure = classifyAgentServiceFailure(combinedDetail);
+        const serviceFailure = classifyAgentServiceFailure(combinedDetail, {
+          agentId: input.agentId,
+        });
         // Empirically a silent agy print-mode exit almost always means
         // missing OAuth; quota is the only other silent path and it is
         // caught by the log-file grep above. Apply the auth fallback only
@@ -2897,7 +2899,7 @@ async function testAgentConnectionInternal(
             }),
           };
         }
-        if (serviceFailure === 'RATE_LIMITED') {
+        if (serviceFailure === 'RATE_LIMITED' || serviceFailure === 'QUOTA_EXCEEDED') {
           console.warn(
             `[test:agent] ${def.name} → rate_limited (silent exit ${winner.code ?? 'null'})`,
           );

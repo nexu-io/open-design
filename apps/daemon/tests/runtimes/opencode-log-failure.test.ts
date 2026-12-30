@@ -32,6 +32,38 @@ describe('extractOpenCodeServiceFailure', () => {
     expect(extractOpenCodeServiceFailure(entry)).toEqual({
       code: 'PROVIDER_PAYMENT_REQUIRED', statusCode: 402, retryable: false, message: 'Add credits to continue',
     });
+
+    // Explicit Vela/AMR 402 balance rejection converges to AMR_INSUFFICIENT_BALANCE even on non-amr agents.
+    const vela402 =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=vela ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":402,"message":"预扣费额度失败, 用户[141283]剩余额度: 0.04"}}';
+    expect(extractOpenCodeServiceFailure(vela402, { agentId: 'byok-opencode' })).toEqual({
+      code: 'AMR_INSUFFICIENT_BALANCE',
+      statusCode: 402,
+      retryable: false,
+      message: '预扣费额度失败, 用户[141283]剩余额度: 0.04',
+    });
+
+    const amrCode402 =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=vela ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":402,"message":"amr_insufficient_balance: top up wallet"}}';
+    expect(extractOpenCodeServiceFailure(amrCode402, { agentId: 'opencode' })?.code).toBe(
+      'AMR_INSUFFICIENT_BALANCE',
+    );
+
+    // Third-party provider 402s (Anthropic / OpenRouter / DeepSeek) stay PROVIDER_PAYMENT_REQUIRED.
+    for (const msg of [
+      'Your credit balance is too low to access the Anthropic API.',
+      'This request requires more credits, or fewer max_tokens.',
+      '余额不足，请充值',
+    ]) {
+      const thirdParty402 =
+        `ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=openrouter ` +
+        `error={"error":{"name":"AI_APICallError","statusCode":402,"message":${JSON.stringify(msg)}}}`;
+      expect(extractOpenCodeServiceFailure(thirdParty402, { agentId: 'byok-opencode' })?.code).toBe(
+        'PROVIDER_PAYMENT_REQUIRED',
+      );
+    }
   });
 
   it('reads structured payment errors without treating other failures as payment problems', () => {
@@ -41,10 +73,10 @@ describe('extractOpenCodeServiceFailure', () => {
     expect(readOpenCodePaymentFailure(error(402))).toBe('Add credits to continue');
     expect(readOpenCodePaymentFailure(error(429))).toBeNull();
   });
-  it('classifies a 429 usage-limit line as RATE_LIMITED with the real message', () => {
+  it('classifies a 429 usage-limit line as QUOTA_EXCEEDED with the real message', () => {
     const failure = extractOpenCodeServiceFailure(USAGE_LIMIT_LINE);
     expect(failure).not.toBeNull();
-    expect(failure!.code).toBe('RATE_LIMITED');
+    expect(failure!.code).toBe('QUOTA_EXCEEDED');
     expect(failure!.retryable).toBe(false);
     expect(failure!.statusCode).toBe(429);
     expect(failure!.message).toContain('Monthly usage limit reached');
@@ -73,7 +105,76 @@ describe('extractOpenCodeServiceFailure', () => {
     const line =
       'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=opencode-go ' +
       'error={"error":{"name":"ProviderError","message":"You have exceeded your current quota."}}';
-    expect(extractOpenCodeServiceFailure(line)!.code).toBe('RATE_LIMITED');
+    expect(extractOpenCodeServiceFailure(line)!.code).toBe('QUOTA_EXCEEDED');
+  });
+
+  it('keeps 429 rolling window limits and transient RPM limits on retryable RATE_LIMITED instead of QUOTA_EXCEEDED', () => {
+    const line =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=opencode-go ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"5-hour usage limit reached. Try again after 2026-05-29 14:00:00 UTC"}}';
+    const failure = extractOpenCodeServiceFailure(line, { agentId: 'opencode' });
+    expect(failure!.code).toBe('RATE_LIMITED');
+    expect(failure!.retryable).toBe(true);
+
+    const openaiRpmLine =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=openai ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"Rate limit reached for gpt-4o on requests per min (RPM)"}}';
+    const rpmFailure = extractOpenCodeServiceFailure(openaiRpmLine, { agentId: 'byok-opencode' });
+    expect(rpmFailure!.code).toBe('RATE_LIMITED');
+    expect(rpmFailure!.retryable).toBe(true);
+
+    const gemini429ResourceExhausted =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=google ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"RESOURCE_EXHAUSTED: Resource has been exhausted."}}';
+    const reFailure = extractOpenCodeServiceFailure(gemini429ResourceExhausted, { agentId: 'byok-opencode' });
+    expect(reFailure!.code).toBe('RATE_LIMITED');
+    expect(reFailure!.retryable).toBe(true);
+  });
+
+  it('does not let 429 Too Many Requests or per-day quota metric mask hard quota or payment errors', () => {
+    const hardQuota429 =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=openai ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"Too many requests: You exceeded your current quota (insufficient_quota)"}}';
+    const f1 = extractOpenCodeServiceFailure(hardQuota429, { agentId: 'byok-opencode' });
+    expect(f1!.code).toBe('QUOTA_EXCEEDED');
+    expect(f1!.retryable).toBe(false);
+
+    const creditShortage429 =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=openrouter ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"Too many requests: This request requires more credits, or fewer max_tokens."}}';
+    const f2 = extractOpenCodeServiceFailure(creditShortage429, { agentId: 'byok-opencode' });
+    expect(f2!.code).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(f2!.retryable).toBe(false);
+
+    const geminiPerDay =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=google ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"Quota exceeded for quota metric Generate Content API requests per day"}}';
+    const f3 = extractOpenCodeServiceFailure(geminiPerDay, { agentId: 'byok-opencode' });
+    expect(f3!.code).toBe('QUOTA_EXCEEDED');
+    expect(f3!.retryable).toBe(false);
+  });
+
+  it('classifies 429 or no-status insufficient credits/balance as non-retryable PROVIDER_PAYMENT_REQUIRED', () => {
+    const line429 =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=openrouter ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"Insufficient credits on account"}}';
+    const f1 = extractOpenCodeServiceFailure(line429, { agentId: 'byok-opencode' });
+    expect(f1!.code).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(f1!.retryable).toBe(false);
+
+    const lineNoStatus =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=deepseek ' +
+      'error={"error":{"name":"ProviderError","message":"Insufficient balance in your account"}}';
+    const f2 = extractOpenCodeServiceFailure(lineNoStatus, { agentId: 'byok-opencode' });
+    expect(f2!.code).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(f2!.retryable).toBe(false);
+
+    const lineChineseBalance =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=deepseek ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"余额不足，请充值"}}';
+    const f3 = extractOpenCodeServiceFailure(lineChineseBalance, { agentId: 'byok-opencode' });
+    expect(f3!.code).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(f3!.retryable).toBe(false);
   });
 
   it('picks the most recent llm error when several are present', () => {
@@ -82,7 +183,7 @@ describe('extractOpenCodeServiceFailure', () => {
       'ERROR 2026-05-29T10:00:10 +5ms service=llm error={"error":{"statusCode":429,"message":"usage limit reached"}}',
     ].join('\n');
     const failure = extractOpenCodeServiceFailure(tail);
-    expect(failure!.code).toBe('RATE_LIMITED');
+    expect(failure!.code).toBe('QUOTA_EXCEEDED');
     expect(failure!.statusCode).toBe(429);
   });
 
@@ -156,7 +257,7 @@ describe('readOpenCodeServiceFailure (end to end from env)', () => {
     writeFileSync(path.join(logDir, '2026-05-29T100000.log'), USAGE_LIMIT_LINE);
 
     const failure = readOpenCodeServiceFailure({ HOME: home });
-    expect(failure!.code).toBe('RATE_LIMITED');
+    expect(failure!.code).toBe('QUOTA_EXCEEDED');
     expect(failure!.message).toContain('Monthly usage limit reached');
   });
 

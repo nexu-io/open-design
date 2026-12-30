@@ -31,6 +31,8 @@ import { summarizeRunToolProgress } from './run-diagnostics.js';
 import { isAcpHandshakeRpcErrorText } from './runtimes/acp-handshake-id.js';
 import {
   classifyAgentServiceFailure,
+  isExplicitAmrBalanceText,
+  isHardQuotaFailureText,
   reportsToolPrincipalAuthFailure,
 } from './runtimes/auth.js';
 import type { RunResult, RunStatusForAnalytics } from './run-result.js';
@@ -213,32 +215,28 @@ function collectFailureText(input: RunFailureClassificationInput): string {
   return parts.join('\n');
 }
 
-function isHardQuotaText(text: string): boolean {
-  // Standalone `\bquota\b` is intentionally absent: advisory phrases such as
-  // "checking quota" in the daemon's own empty-output fallback message would
-  // otherwise match, misclassifying a retryable empty_output run as a
-  // non-retryable hard quota exhaustion.  Specific exhaustion phrases are
-  // listed below instead.
-  //
-  // `quota reached` covers Antigravity's upstream log line:
-  //   RESOURCE_EXHAUSTED (code 429): Individual quota reached.
-  // `RESOURCE_EXHAUSTED` catches the same log when the phrase portion is
-  // truncated or arrives separately — it is the gRPC status code that
-  // Antigravity uses exclusively for per-model quota exhaustion.
-  return /\b(session limit|usage limit|limit reached|quota exceeded|quota reached|exceeded your current quota|billing (?:hard )?limit|insufficient[ _-]?(?:quota|credit|credits|funds)|out of credits|no payment method|requires more credits|can only afford)\b|DAILY_LIMIT_EXCEEDED|RESOURCE_EXHAUSTED|用户额度不足|额度不足|预扣费额度失败/i
-    .test(text);
+function isHardQuotaText(text: string, agentId?: string | null): boolean {
+  // Delegates to `isHardQuotaFailureText` in `auth.ts` so both axes share one
+  // exact definition of hard quota vs transient rate-limit windows (including
+  // `RESOURCE_EXHAUSTED` and per-minute vs per-day quotas).
+  return (
+    isHardQuotaFailureText(text, agentId) ||
+    /\b(?:insufficient[ _-]?(?:credit|credits|funds))\b|用户额度不足|额度不足|预扣费额度失败/i.test(
+      text,
+    )
+  );
 }
 
 // A transient, retryable rate limit (distinct from a hard quota). vela/upstream
 // returns this in Chinese ("速率限制" / "请求频率"), which the English-only
 // quota check above misses, so it currently leaks into execution_failed.
 function isRateLimitText(text: string): boolean {
-  return /(速率限制|控制请求频率|请求(?:过于)?频繁|rate[ _-]?limit|too many requests)/i
+  return /(速率限制|控制请求频率|请求(?:过于)?频繁|rate[ _-]?limit|too many requests|RESOURCE_EXHAUSTED)/i
     .test(text);
 }
 
 function isWorkspaceCreditsText(text: string): boolean {
-  return /\b(?:your )?workspace is out of credits\b|\badd credits to continue\b|\bask your workspace owner to refill\b|\bno payment method\b|\brequires more credits\b/i
+  return /\b(?:your )?workspace is out of credits\b|\badd credits to continue\b|\bask your workspace owner to refill\b|\bno payment method\b/i
     .test(text);
 }
 
@@ -911,6 +909,7 @@ function classification(
     'membership_concurrency_limit',
     'workspace_credits_exhausted',
     'amr_insufficient_balance',
+    'provider_payment_required',
     'amr_tier_upgrade_required',
   ].includes(failure_detail) || failure_category === 'entitlement_required';
   const localModel = [
@@ -1115,15 +1114,29 @@ function classifyRunFailureBase(
 
   if (
     errorCode === 'AMR_INSUFFICIENT_BALANCE' ||
+    errorCode === 'PROVIDER_PAYMENT_REQUIRED' ||
     amrFailure?.code === 'AMR_INSUFFICIENT_BALANCE'
   ) {
+    const isExplicitAmrBalance =
+      errorCode === 'AMR_INSUFFICIENT_BALANCE' ||
+      hasVelaKeyBalanceErrorEvent(events) ||
+      isExplicitAmrBalanceText(text);
+    const serviceBalanceFailure = isExplicitAmrBalance
+      ? 'AMR_INSUFFICIENT_BALANCE'
+      : errorCode === 'PROVIDER_PAYMENT_REQUIRED'
+        ? 'PROVIDER_PAYMENT_REQUIRED'
+        : classifyAgentServiceFailure(text, {
+            agentId: input.agentId ?? null,
+          });
+    const isProviderPayment = serviceBalanceFailure === 'PROVIDER_PAYMENT_REQUIRED';
     return classification(
       'insufficient_balance',
-      'amr_insufficient_balance',
+      isProviderPayment ? 'provider_payment_required' : 'amr_insufficient_balance',
       'session_init',
       false,
       'recharge',
-      errorCode === 'AMR_INSUFFICIENT_BALANCE'
+      errorCode === 'AMR_INSUFFICIENT_BALANCE' ||
+      errorCode === 'PROVIDER_PAYMENT_REQUIRED'
         ? { evidenceLevel: 'structured_code' }
         : {},
     );
@@ -1319,10 +1332,27 @@ function classifyRunFailureBase(
     );
   }
 
-  const serviceFailure = classifyAgentServiceFailure(text);
+  const serviceFailure = classifyAgentServiceFailure(text, {
+    agentId: input.agentId ?? null,
+  });
+  if (
+    serviceFailure === 'PROVIDER_PAYMENT_REQUIRED' ||
+    serviceFailure === 'AMR_INSUFFICIENT_BALANCE'
+  ) {
+    return classification(
+      'insufficient_balance',
+      serviceFailure === 'PROVIDER_PAYMENT_REQUIRED'
+        ? 'provider_payment_required'
+        : 'amr_insufficient_balance',
+      'session_init',
+      false,
+      'recharge',
+    );
+  }
   const environmentDetail = clientEnvironmentFailureDetail(text);
   const hasStructuredServiceCode = [
     'RATE_LIMITED',
+    'QUOTA_EXCEEDED',
     'UPSTREAM_UNAVAILABLE',
     'AGENT_CONNECTION_DROPPED',
   ].includes(errorCode ?? '');
@@ -1456,7 +1486,14 @@ function classifyRunFailureBase(
     );
   }
 
-  if (errorCode === 'RATE_LIMITED' || serviceFailure === 'RATE_LIMITED' || isHardQuotaText(text) || isRateLimitText(text)) {
+  if (
+    errorCode === 'RATE_LIMITED' ||
+    errorCode === 'QUOTA_EXCEEDED' ||
+    serviceFailure === 'RATE_LIMITED' ||
+    serviceFailure === 'QUOTA_EXCEEDED' ||
+    isHardQuotaText(text, input.agentId) ||
+    isRateLimitText(text)
+  ) {
     // Checked BEFORE the hard-quota reading: vela phrases its rolling per-model
     // window as "…usage limit…", which `isHardQuotaText` matches, so without
     // this branch a self-resetting window is reported as an exhausted quota —
@@ -1470,9 +1507,12 @@ function classifyRunFailureBase(
         'retry',
       );
     }
-    const hardQuota = isHardQuotaText(text);
     const workspaceCredits = isWorkspaceCreditsText(text);
-    const retryable = hardQuota ? false : (retryableHint ?? true);
+    const hardQuota =
+      errorCode === 'QUOTA_EXCEEDED' ||
+      serviceFailure === 'QUOTA_EXCEEDED' ||
+      isHardQuotaText(text, input.agentId);
+    const retryable = hardQuota || workspaceCredits ? false : (retryableHint ?? true);
     return classification(
       'rate_limit',
       workspaceCredits
@@ -1483,7 +1523,10 @@ function classifyRunFailureBase(
       'session_init',
       retryable,
       retryable ? 'retry' : workspaceCredits ? 'recharge' : 'none',
-      { structuredProviderEvidence: errorCode === 'RATE_LIMITED' },
+      {
+        structuredProviderEvidence:
+          errorCode === 'RATE_LIMITED' || errorCode === 'QUOTA_EXCEEDED',
+      },
     );
   }
 
@@ -1824,4 +1867,232 @@ export function classifyRunFailure(
     ...runFailureEvidence(input, evidenceFailure, evidenceEvents),
     ...(terminalTrigger ? { terminal_trigger: terminalTrigger } : {}),
   };
+}
+
+function isGenericCoarseErrorCode(code: string): boolean {
+  return (
+    !code ||
+    code === 'AGENT_EXECUTION_FAILED' ||
+    code === 'AGENT_TERMINATED_UNKNOWN' ||
+    code.startsWith('AGENT_EXIT_') ||
+    code.startsWith('AGENT_SIGNAL_')
+  );
+}
+
+/**
+ * Single source of truth mapping a classified run failure to its canonical
+ * `error_code` for both real-time SSE error frames and terminal telemetry
+ * (`run_finished` live & restart reconciliation).
+ *
+ * Only replaces missing, generic (`AGENT_EXECUTION_FAILED` / `AGENT_EXIT_*` /
+ * `AGENT_SIGNAL_*` / `AGENT_TERMINATED_UNKNOWN`), or explicitly overly-coarse
+ * codes (`RATE_LIMITED`, `TRANSPORT`, `UPSTREAM_UNAVAILABLE`) when the
+ * classifier proved a more specific business cause.
+ */
+export function canonicalErrorCodeForFailure(
+  failure: Pick<RunFailureClassification, 'failure_category' | 'failure_detail'> | null | undefined,
+  options: {
+    currentErrorCode?: string | null | undefined;
+    agentId?: string | null | undefined;
+    isVelaKeyBalance?: boolean | undefined;
+  } = {},
+): string | undefined {
+  const rawCurrent = readString(options.currentErrorCode);
+  if (!failure) return rawCurrent;
+  const current = normalizeCode(rawCurrent);
+  const genericCoarse = isGenericCoarseErrorCode(current);
+  const agentId = typeof options.agentId === 'string' ? options.agentId.trim() : '';
+
+  if (failure.failure_category === 'insufficient_balance') {
+    if (current === 'AMR_INSUFFICIENT_BALANCE' || current === 'PROVIDER_PAYMENT_REQUIRED') {
+      if (failure.failure_detail === 'amr_insufficient_balance') {
+        return 'AMR_INSUFFICIENT_BALANCE';
+      }
+      if (failure.failure_detail === 'provider_payment_required') {
+        return 'PROVIDER_PAYMENT_REQUIRED';
+      }
+      return current;
+    }
+    if (genericCoarse || current === 'RATE_LIMITED') {
+      if (failure.failure_detail === 'provider_payment_required') {
+        return 'PROVIDER_PAYMENT_REQUIRED';
+      }
+      if (
+        agentId === 'amr' ||
+        options.isVelaKeyBalance === true ||
+        failure.failure_detail === 'amr_insufficient_balance'
+      ) {
+        return 'AMR_INSUFFICIENT_BALANCE';
+      }
+      if (agentId && agentId !== 'amr') {
+        return 'PROVIDER_PAYMENT_REQUIRED';
+      }
+      return 'AMR_INSUFFICIENT_BALANCE';
+    }
+    return rawCurrent;
+  }
+
+  if (failure.failure_category === 'rate_limit') {
+    const isHardQuota =
+      failure.failure_detail === 'hard_quota' ||
+      failure.failure_detail === 'workspace_credits_exhausted';
+    if (isHardQuota) {
+      if (genericCoarse || current === 'RATE_LIMITED' || current === 'QUOTA_EXCEEDED') {
+        return 'QUOTA_EXCEEDED';
+      }
+      return rawCurrent;
+    }
+    if (genericCoarse || current === 'RATE_LIMITED') {
+      return 'RATE_LIMITED';
+    }
+    return rawCurrent;
+  }
+
+  if (failure.failure_category === 'auth') {
+    // Suspended accounts cannot be fixed by signing in again.
+    if (failure.failure_detail === 'account_suspended') {
+      return rawCurrent;
+    }
+    if (
+      genericCoarse ||
+      current === 'TRANSPORT' ||
+      current === 'AGENT_AUTH_REQUIRED' ||
+      current === 'AMR_AUTH_REQUIRED'
+    ) {
+      if (agentId === 'amr') return 'AMR_AUTH_REQUIRED';
+      if (current === 'AMR_AUTH_REQUIRED') return 'AMR_AUTH_REQUIRED';
+      return 'AGENT_AUTH_REQUIRED';
+    }
+    return rawCurrent;
+  }
+
+  if (failure.failure_category === 'prompt_too_large') {
+    if (
+      genericCoarse ||
+      current === 'UPSTREAM_UNAVAILABLE' ||
+      current === 'AGENT_PROMPT_TOO_LARGE'
+    ) {
+      return 'AGENT_PROMPT_TOO_LARGE';
+    }
+    return rawCurrent;
+  }
+
+  return rawCurrent;
+}
+
+const STREAM_OVERRIDABLE_COARSE_CODES = new Set([
+  'RATE_LIMITED',
+  'UPSTREAM_UNAVAILABLE',
+  'TRANSPORT',
+]);
+
+/**
+ * Shared predicate checking whether any error event in a run carried Vela Key
+ * 402 balance metadata (`details.kind === 'vela_key_balance'`).
+ */
+export function hasVelaKeyBalanceErrorEvent(
+  events: ReadonlyArray<{ event: string; data: unknown }> | undefined,
+): boolean {
+  for (let i = (events?.length ?? 0) - 1; i >= 0; i -= 1) {
+    const rec = events?.[i];
+    if (!rec || rec.event !== 'error') continue;
+    const data = asObject(rec.data);
+    const err = asObject(data?.error);
+    const details = asObject(err?.details);
+    if (details?.kind === 'vela_key_balance') return true;
+  }
+  return false;
+}
+
+/**
+ * Resolve the canonical SSE error code for a stream/close failure without ever
+ * overwriting an already-specific domain code (e.g. `PI_PARENT_SESSION_FAILED`,
+ * `AGENT_CLI_SESSION_REFUSED`, `AMR_MODEL_UNAVAILABLE`).
+ */
+export function resolveStreamErrorCode(
+  failureText: string,
+  currentCode: string | null | undefined,
+  agentId: string | null | undefined,
+): string | null {
+  const rawCurrent = readString(currentCode);
+  const normCurrent = normalizeCode(rawCurrent);
+  const genericCoarse = isGenericCoarseErrorCode(normCurrent);
+  if (rawCurrent && !genericCoarse && !STREAM_OVERRIDABLE_COARSE_CODES.has(normCurrent)) {
+    return rawCurrent;
+  }
+
+  const serviceCode = classifyAgentServiceFailure(failureText, { agentId: agentId ?? null });
+  const candidateFromService =
+    serviceCode === 'AGENT_AUTH_REQUIRED' && agentId === 'amr'
+      ? 'AMR_AUTH_REQUIRED'
+      : serviceCode;
+
+  let candidate: string | null = candidateFromService;
+  if (!candidate) {
+    const failure = classifyRunFailure({
+      result: 'failed',
+      status: {
+        status: 'failed',
+        error: failureText,
+        errorCode: rawCurrent ?? 'AGENT_EXECUTION_FAILED',
+      },
+      errorCode: rawCurrent ?? 'AGENT_EXECUTION_FAILED',
+      agentId: agentId ?? null,
+    });
+    const canonical = canonicalErrorCodeForFailure(failure, {
+      currentErrorCode: rawCurrent ?? 'AGENT_EXECUTION_FAILED',
+      agentId: agentId ?? null,
+    });
+    if (canonical && canonical !== 'AGENT_EXECUTION_FAILED') {
+      candidate = canonical;
+    }
+  }
+
+  if (!candidate) return rawCurrent ?? null;
+
+  if (!genericCoarse) {
+    const allowedUpgrade =
+      (normCurrent === 'RATE_LIMITED' &&
+        (candidate === 'AMR_INSUFFICIENT_BALANCE' ||
+          candidate === 'PROVIDER_PAYMENT_REQUIRED' ||
+          candidate === 'QUOTA_EXCEEDED')) ||
+      (normCurrent === 'UPSTREAM_UNAVAILABLE' && candidate === 'AGENT_PROMPT_TOO_LARGE') ||
+      (normCurrent === 'TRANSPORT' &&
+        (candidate === 'AMR_AUTH_REQUIRED' || candidate === 'AGENT_AUTH_REQUIRED'));
+    return allowedUpgrade ? candidate : rawCurrent ?? null;
+  }
+
+  return candidate;
+}
+
+/**
+ * True when a canonical error code is definitively non-retryable and must not
+ * have `retryable: true` forced onto it by a coarse diagnostic fallback.
+ */
+export function isNonRetryableCanonicalErrorCode(
+  code: string | null | undefined,
+  failureText = '',
+): boolean {
+  const norm = normalizeCode(code);
+  if (!norm) return false;
+  if (
+    norm === 'AMR_INSUFFICIENT_BALANCE' ||
+    norm === 'PROVIDER_PAYMENT_REQUIRED' ||
+    norm === 'QUOTA_EXCEEDED' ||
+    norm === 'AGENT_PROMPT_TOO_LARGE' ||
+    norm === 'AMR_AUTH_REQUIRED' ||
+    norm === 'AGENT_AUTH_REQUIRED'
+  ) {
+    return true;
+  }
+  return norm === 'RATE_LIMITED' && isMembershipConcurrencyLimitFailure(failureText);
+}
+
+export function isStreamErrorRetryable(
+  code: string | null | undefined,
+  failureText: string,
+): boolean {
+  if (!code || isNonRetryableCanonicalErrorCode(code, failureText)) return false;
+  const norm = normalizeCode(code);
+  return norm === 'RATE_LIMITED' || norm === 'UPSTREAM_UNAVAILABLE';
 }

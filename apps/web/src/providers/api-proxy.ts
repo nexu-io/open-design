@@ -1,11 +1,12 @@
 import { effectiveMaxTokens } from '../state/maxTokens';
 import type { AppConfig, ChatMessage } from '../types';
-import type {
-  ProxyImageContentBlock,
-  ProxyMessage,
-  ProxyMessageContent,
-  ProxyTextContentBlock,
-  WorkspaceCollabContext,
+import {
+  enforceMessageHistoryContextBudget,
+  type ProxyImageContentBlock,
+  type ProxyMessage,
+  type ProxyMessageContent,
+  type ProxyTextContentBlock,
+  type WorkspaceCollabContext,
 } from '@open-design/contracts';
 import { projectFileUrl } from './registry';
 import { workspaceProjectHeaders } from '../collab/workspace-identity';
@@ -52,7 +53,24 @@ export async function streamProxyEndpoint(
   let acc = '';
 
   try {
-    const messages = await buildProxyMessages(endpoint, history, context);
+    const rawMessages = await buildProxyMessages(endpoint, history, context);
+    const budget = enforceMessageHistoryContextBudget({
+      systemPrompt: system,
+      messages: rawMessages,
+      model: cfg.model,
+      agentId: cfg.apiProtocol ?? 'api',
+    });
+    if (!budget.ok) {
+      const err = new Error(budget.message) as Error & {
+        code?: string;
+        retryable?: boolean;
+      };
+      err.code = budget.errorCode;
+      err.retryable = false;
+      handlers.onError(err);
+      return;
+    }
+    const messages = budget.messages;
     const resp = await fetch(endpoint, {
       method: 'POST',
       headers: {

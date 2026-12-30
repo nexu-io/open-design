@@ -61,7 +61,30 @@
  * `AGENT_EXECUTION_FAILED`, or no code at all where `fail()` emitted none.
  */
 
+import { isNonRetryableCanonicalErrorCode } from '../run-failure-classification.js';
 import { classifyAgentServiceFailure } from './auth.js';
+
+function withForcedNonRetryableIfNeeded(
+  frame: AcpErrorFrame,
+  nested: Record<string, unknown> | null,
+  code: string | null,
+  evidenceText: string,
+): unknown {
+  if (
+    nested &&
+    nested.retryable === true &&
+    isNonRetryableCanonicalErrorCode(code, evidenceText)
+  ) {
+    return {
+      ...frame,
+      error: {
+        ...nested,
+        retryable: false,
+      },
+    };
+  }
+  return frame;
+}
 
 /**
  * The code `fail()` stamps when it has nothing better to say. It is the only
@@ -99,14 +122,25 @@ function detailsEvidence(details: unknown): string {
   }
 }
 
+const OVERRIDABLE_COARSE_ACP_CODES = new Set([
+  GENERIC_ACP_FAILURE_CODE,
+  'RATE_LIMITED',
+  'UPSTREAM_UNAVAILABLE',
+  'TRANSPORT',
+]);
+
 /**
  * Invariant: an ACP failure whose own error frame names a model-service cause
- * leaves the daemon carrying that cause's code, not the generic one.
+ * leaves the daemon carrying that cause's canonical code, not a generic or
+ * overly coarse one.
  *
  * @param payload - The ACP error payload, forwarded unchanged when no class applies.
  * @returns The payload to send — the same object reference when nothing changed.
  */
-export function withAcpServiceFailureCode(payload: unknown): unknown {
+export function withAcpServiceFailureCode(
+  payload: unknown,
+  options?: { agentId?: string | null },
+): unknown {
   if (!payload || typeof payload !== 'object') return payload;
   const frame = payload as AcpErrorFrame;
   const nested =
@@ -114,21 +148,60 @@ export function withAcpServiceFailureCode(payload: unknown): unknown {
       ? (frame.error as Record<string, unknown>)
       : null;
 
-  // A code someone already chose outranks a text match — including the
-  // handshake verdict stamped a moment ago.
+  // A specific code someone already chose outranks a text match — including the
+  // handshake verdict stamped a moment ago. Only generic or overly coarse codes
+  // may be refined to a more specific canonical class. Even when the code is
+  // kept unchanged, converge `retryable: true` to `false` on non-retryable
+  // canonical codes so SSE matches `run_finished.retryable`.
   const existingCode = readable(nested?.code);
-  if (existingCode && existingCode !== GENERIC_ACP_FAILURE_CODE) return payload;
+  const message = readable(nested?.message) ?? readable(frame.message);
+  const detailsText = detailsEvidence(nested?.details);
+  const combinedEvidence = message
+    ? (detailsText ? `${message}\n${detailsText}` : message)
+    : detailsText;
+
+  if (existingCode && !OVERRIDABLE_COARSE_ACP_CODES.has(existingCode)) {
+    return withForcedNonRetryableIfNeeded(frame, nested, existingCode, combinedEvidence);
+  }
 
   // Same precedence `extractErrorDetails` uses to fill `run.error`, so the text
   // classified here is the text the user would otherwise have been shown.
-  const message = readable(nested?.message) ?? readable(frame.message);
-  if (!message) return payload;
+  if (!message) {
+    return withForcedNonRetryableIfNeeded(frame, nested, existingCode, combinedEvidence);
+  }
 
-  const detailsText = detailsEvidence(nested?.details);
-  const code = classifyAgentServiceFailure(
-    detailsText ? `${message}\n${detailsText}` : message,
-  );
-  if (!code) return payload;
+  const rawCode = classifyAgentServiceFailure(combinedEvidence, {
+    agentId: options?.agentId ?? null,
+  });
+  if (!rawCode) {
+    return withForcedNonRetryableIfNeeded(frame, nested, existingCode, combinedEvidence);
+  }
+
+  const code =
+    rawCode === 'AGENT_AUTH_REQUIRED' && options?.agentId === 'amr'
+      ? 'AMR_AUTH_REQUIRED'
+      : rawCode;
+
+  // Only replace a non-generic existing code when the inferred class is
+  // strictly more specific (e.g. RATE_LIMITED -> QUOTA_EXCEEDED / balance,
+  // UPSTREAM_UNAVAILABLE -> AGENT_PROMPT_TOO_LARGE, TRANSPORT -> auth).
+  if (existingCode && existingCode !== GENERIC_ACP_FAILURE_CODE) {
+    const allowedUpgrade =
+      (existingCode === 'RATE_LIMITED' &&
+        (code === 'AMR_INSUFFICIENT_BALANCE' ||
+          code === 'PROVIDER_PAYMENT_REQUIRED' ||
+          code === 'QUOTA_EXCEEDED')) ||
+      (existingCode === 'UPSTREAM_UNAVAILABLE' && code === 'AGENT_PROMPT_TOO_LARGE') ||
+      (existingCode === 'TRANSPORT' &&
+        (code === 'AMR_AUTH_REQUIRED' || code === 'AGENT_AUTH_REQUIRED'));
+    if (!allowedUpgrade) {
+      return withForcedNonRetryableIfNeeded(frame, nested, existingCode, combinedEvidence);
+    }
+  }
+
+  const forceNonRetryable =
+    nested?.retryable === true &&
+    isNonRetryableCanonicalErrorCode(code, combinedEvidence);
 
   return {
     ...frame,
@@ -138,6 +211,7 @@ export function withAcpServiceFailureCode(payload: unknown): unknown {
       // before and after and only `run.errorCode` gains a value.
       ...(nested ?? { message: frame.message }),
       code,
+      ...(forceNonRetryable ? { retryable: false } : {}),
     },
   };
 }

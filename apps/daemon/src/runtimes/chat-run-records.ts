@@ -28,6 +28,7 @@ import type {
 import type { RunEventForFailureClassification } from '../run-failure-classification.js';
 import type { RunWorkspaceScope } from './project-amr-trace-env.js';
 import type { OdNextRolloutDecision } from '../strategies/od-next/rollout.js';
+import type { OdNextContextBudgetSummary } from '../strategies/od-next/initial-prompt-bundle-service.js';
 import type { OdNextTaskInputSnapshotDescriptor } from '../strategies/od-next/task-input-snapshot.js';
 import type { RunTerminalLifecycleV1 } from '../observability/run-terminal-lifecycle.js';
 
@@ -192,6 +193,10 @@ export interface ChatRun {
   events: RunEventRecord[];
   /** Latest validated prompt-budget projection; unlike events, this is not a tail ring. */
   promptBudgetDiagnostics?: Partial<RunDiagnosticsAnalytics> | null;
+  /** Latest pre-send estimated token count for process-local 70% backoff on 400/413. */
+  lastContextBudgetEstimate?: number | null;
+  /** Pre-freeze compaction summary produced when preparing an OD Next initial bundle. */
+  odNextContextBudget?: OdNextContextBudgetSummary | null;
   clients: Set<SseClient>;
   analyticsContext?: AnalyticsContext;
   analyticsRecovery?: { context?: AnalyticsContext } | null;
