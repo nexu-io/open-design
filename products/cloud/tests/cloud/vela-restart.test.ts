@@ -24,6 +24,7 @@ function fixture(video = false, completeImage = false) {
   const calls: string[] = [];
   const delays: number[] = [];
   let snapshot: MutableJobRow;
+  let notifyCancel: (() => void) | undefined;
   const db = createStatefulJobDb({ row });
   const client: VelaPrepareClient = {
     async prepare(input) {
@@ -77,7 +78,13 @@ function fixture(video = false, completeImage = false) {
     return processMediaGenerateJob({
       library: new FakeLibraryFileStore(), generateThumbnailBuffer: async () => null,
       db, storage: { getObjectBuffer: async () => Buffer.from('image') } as never, gateway, workerId: 'worker', logger: SILENT_LOGGER,
-      eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
+      eventBus: {
+        publish: async () => 1,
+        async subscribe(channel, listener) {
+          notifyCancel = () => listener({}, channel);
+          return async () => { notifyCancel = undefined; };
+        },
+      },
       ...(canDelay ? { delayJob: async (ms: number) => { delays.push(ms); } } : {}), staleClaimTimeoutMs: 60_000,
     }, 'generate_media', { jobId: JID, workspaceId: WID });
   };
@@ -92,7 +99,12 @@ function fixture(video = false, completeImage = false) {
     assert.ok(row.claimToken);
     assert.equal((row.inputPayload.__velaSubmission as typeof key).fingerprint, key.fingerprint);
   };
-  return { row, db, run, calls, delays, interrupt, client };
+  const cancel = () => {
+    assert.ok(notifyCancel);
+    Object.assign(row, { state: 'cancelling', stage: 'cancelling' });
+    notifyCancel();
+  };
+  return { row, db, run, calls, delays, interrupt, client, cancel };
 }
 
 for (const video of [false, true]) {
@@ -105,6 +117,34 @@ for (const video of [false, true]) {
     assert.deepEqual(calls, [video ? 'videos.GET' : 'images.GET', 'poll']);
     assert.notEqual(row.claimToken, previous);
     assert.equal(row.remoteId, receipt.taskId);
+  });
+}
+
+for (const found of [true, false]) {
+  it(`honors cancellation during replacement lookup with ${found ? 'a recovered ID' : 'no receipt'}`, async () => {
+    const { row, run, calls, interrupt, client, cancel } = fixture(true);
+    await interrupt();
+    const previous = row.claimToken;
+    let replacement: typeof row.claimToken = null;
+    client.videos!.recover = async () => {
+      calls.push('videos.GET');
+      replacement = row.claimToken;
+      cancel();
+      return found ? receipt : { ...receipt, status: 'pending' };
+    };
+    if (found) {
+      const result = await run();
+      assert.equal(result.state, 'cancelled');
+      assert.equal(row.remoteId, receipt.taskId);
+    } else {
+      await assert.rejects(run(), { name: 'MediaJobCancelledError' });
+      assert.equal(row.remoteId, null);
+    }
+    assert.ok(replacement);
+    assert.notEqual(replacement, previous);
+    assert.equal(row.state, 'cancelled');
+    assert.equal(row.claimToken, null);
+    assert.deepEqual(calls, ['videos.GET']);
   });
 }
 

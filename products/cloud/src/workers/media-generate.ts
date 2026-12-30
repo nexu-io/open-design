@@ -812,8 +812,12 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
           deps.logger.warn('Unable to initialize media receipt recovery', { jobId, workspaceId });
         }
       }
-      callCtx.signal.throwIfAborted();
-      if (!remoteId) throw new GatewayError('request_state_unknown', undefined, { outcomeUnknown: true, retryable: false });
+      // A successful lookup must reach the same claim-fenced receipt write as a live submission,
+      // even if the cancellation event arrived while the lookup was in flight.
+      if (!remoteId) {
+        callCtx.signal.throwIfAborted();
+        throw new GatewayError('request_state_unknown', undefined, { outcomeUnknown: true, retryable: false });
+      }
     }
     if (name === 'generate_media' && !savePending && !remoteId) {
       const estimate = deps.libraryQuota?.settings.generationEstimateBytes[spec.modality] ?? DEFAULT_LIBRARY_QUOTA_SETTINGS.generationEstimateBytes[spec.modality];
