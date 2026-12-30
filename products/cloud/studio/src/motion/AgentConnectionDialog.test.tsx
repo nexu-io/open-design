@@ -88,6 +88,26 @@ it.each(['', '/studio', '/studio/_api/site'])('shows and copies the advertised O
   }
 });
 
+it('keeps the header refresh visible and busy while replacing the workspace configuration', async () => {
+  const refresh = Promise.withResolvers<Response>();
+  const fetcher = vi.fn().mockResolvedValueOnce(Response.json(info)).mockReturnValueOnce(refresh.promise);
+  vi.stubGlobal('fetch', fetcher);
+  await mount();
+  const buttonBeforeRefresh = button('Refresh status');
+  await act(async () => { buttonBeforeRefresh.click(); buttonBeforeRefresh.click(); });
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(button('Refresh status')).toBe(buttonBeforeRefresh);
+  expect(buttonBeforeRefresh.disabled).toBe(true);
+  expect(buttonBeforeRefresh.getAttribute('aria-busy')).toBe('true');
+  expect(buttonBeforeRefresh.querySelector('[data-slot="button-spinner"]')).toBeTruthy();
+  expect(document.body.textContent).not.toContain('Workspace reachable');
+  expect(document.querySelector('a[download]')).toBeNull();
+  await act(async () => refresh.resolve(Response.json({ ...info, version: '1.2.4' })));
+  expect(document.body.textContent).toContain('Workspace reachable · v1.2.4');
+  expect(button('Refresh status').disabled).toBe(false);
+  expect(button('Refresh status').hasAttribute('aria-busy')).toBe(false);
+});
+
 it('locks manual setup retry until discovery settles and allows another attempt after failure', async () => {
   const retryRead = Promise.withResolvers<Response>();
   const fetcher = vi.fn().mockResolvedValue(new Response(null, { status: 503 }));
@@ -97,6 +117,7 @@ it('locks manual setup retry until discovery settles and allows another attempt 
   const retry = button('Retry');
   await act(async () => { retry.click(); retry.click(); });
   expect(fetcher).toHaveBeenCalledOnce();
+  expect(button('Refresh status')).toBeUndefined();
   expect(retry.disabled).toBe(true);
   expect(retry.getAttribute('aria-busy')).toBe('true');
   expect(retry.querySelector('[data-slot="button-spinner"]')).toBeTruthy();

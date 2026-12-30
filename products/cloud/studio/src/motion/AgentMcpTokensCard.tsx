@@ -46,6 +46,8 @@ export function AgentMcpTokensCard({
       if (request !== latestRead.current) return;
       if (response.status === 403) {
         setManagementRestricted(true);
+        setCreated(null);
+        setFailed(manual);
         if (manual) showToast(t('Could not load settings'), 'error');
         return;
       }
@@ -55,6 +57,7 @@ export function AgentMcpTokensCard({
         throw new Error('Invalid MCP status');
       }
       setStatus(data as McpHttpStatus);
+      setManagementRestricted(false);
       setFailed(false);
     } catch {
       if (request !== latestRead.current) return;
@@ -120,6 +123,10 @@ export function AgentMcpTokensCard({
     }
   }
 
+  const statusError = failed && (
+    <SettingsError retry={() => void run('retry', () => loadStatus(true))} loading={pending === 'retry'} />
+  );
+
   if (managementRestricted) {
     return (
       <section className="om-card om-runtime-card">
@@ -134,6 +141,7 @@ export function AgentMcpTokensCard({
         >
           {t('Connection guide')}
         </a>
+        {statusError}
       </section>
     );
   }
@@ -164,7 +172,7 @@ export function AgentMcpTokensCard({
         )}
       </div>
 
-      {failed && <SettingsError retry={() => void run('retry', () => loadStatus(true))} loading={pending === 'retry'} />}
+      {statusError}
       {status?.publicEndpoint && (
         <p className="om-muted">
           <code>{status.publicEndpoint}</code> · {t('{count} active sessions', { count: status.activeSessions ?? 0 })}

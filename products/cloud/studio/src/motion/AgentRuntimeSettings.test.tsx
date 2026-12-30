@@ -3,6 +3,7 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AGENT_RUNTIMES_API, AGENT_SERVICE_PROTOCOL, type AgentRuntimeDirectory } from '../../../shared/agent-runtimes';
+import { MCP_STATUS_API } from '../../../shared/mcp-http';
 import { I18nProvider } from '../i18n/I18n';
 import { AgentSettings } from './AgentSettings';
 import { AgentMcpTokensCard } from './AgentMcpTokensCard';
@@ -392,6 +393,46 @@ it('reports a failed manual MCP status retry once and unlocks the next attempt',
   await act(async () => findButton('Retry').click());
   expect(findButton('Issue MCP token').disabled).toBe(false);
   expect(toast).toHaveBeenCalledOnce();
+});
+
+it('keeps a denied manual status retry available without exposing token management until recovery', async () => {
+  const denied = Promise.withResolvers<Response>();
+  const recovery = Promise.withResolvers<Response>();
+  const request = vi.fn()
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockReturnValueOnce(denied.promise)
+    .mockReturnValueOnce(recovery.promise);
+  vi.stubGlobal('fetch', request);
+  const toast = vi.fn();
+  const host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  await act(async () => root.render(<I18nProvider initialLocale="en"><AgentMcpTokensCard showToast={toast} /></I18nProvider>));
+  const retry = findButton('Retry');
+  await act(async () => { retry.click(); retry.click(); });
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(retry.getAttribute('aria-busy')).toBe('true');
+  await act(async () => denied.resolve(new Response(null, { status: 403 })));
+  expect(toast).toHaveBeenCalledExactlyOnceWith('Could not load settings', 'error');
+  expect(host.textContent).toContain('Connection guide');
+  expect(host.textContent).not.toContain('Issue MCP token');
+  const restrictedRetry = findButton('Retry');
+  expect(restrictedRetry.disabled).toBe(false);
+  await act(async () => { restrictedRetry.click(); restrictedRetry.click(); });
+  expect(request.mock.calls).toEqual(Array(3).fill([MCP_STATUS_API]));
+  expect(restrictedRetry.disabled).toBe(true);
+  expect(restrictedRetry.getAttribute('aria-busy')).toBe('true');
+  expect(restrictedRetry.querySelector('[data-slot="button-spinner"]')).toBeTruthy();
+  expect(host.textContent).toContain('Connection guide');
+  expect(host.textContent).not.toContain('Issue MCP token');
+  await act(async () => recovery.resolve(Response.json({ tokens: [] })));
+  expect(host.textContent).toContain('Connection guide');
+  expect(host.textContent).not.toContain('Issue MCP token');
+  expect(findButton('Retry').disabled).toBe(false);
+  request.mockResolvedValueOnce(Response.json({ publicEndpoint: 'https://example.test/mcp', tokens: [] }));
+  await act(async () => findButton('Retry').click());
+  expect(host.textContent).not.toContain('Retry');
+  expect(findButton('Issue MCP token').disabled).toBe(false);
 });
 
 it('recovers from a failed MCP status read and serializes token mutations through the list refresh', async () => {

@@ -95,10 +95,14 @@ export function AgentConnectionDialog({ onClose, returnFocus, initialClient, onO
           <div className="om-conn-hero-title-row">
             <strong>{t(activeClientMeta.name)}</strong>
           </div>
-          {info ? (
+          {info || (retrying && !failed) ? (
             <div className="om-conn-status-inline">
-              <span className="om-conn-status-dot" aria-hidden="true" />
-              <span>{t('Workspace reachable')} · v{info.version}</span>
+              {info ? (
+                <>
+                  <span className="om-conn-status-dot" aria-hidden="true" />
+                  <span>{t('Workspace reachable')} · v{info.version}</span>
+                </>
+              ) : <span>{t('Loading…')}</span>}
               <Tooltip label={t('Refresh status')}>
                 <Button size="xs" variant="ghost" className="om-conn-refresh-btn" aria-label={t('Refresh status')} loading={retrying} onClick={retry} icon={<RiRefreshLine size={14} />} />
               </Tooltip>
