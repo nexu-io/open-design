@@ -1,5 +1,5 @@
 import { createElement, useState, type ComponentProps, type ComponentType } from "react";
-import { lazyWithChunkReload } from "./chunkReload";
+import { lazyWithChunkReload } from "./chunkReload.ts";
 
 /** React.lazy suspends on its first render even if a speculative import already
  * finished. Render the ready view synchronously, or use normal Suspense + recovery. */

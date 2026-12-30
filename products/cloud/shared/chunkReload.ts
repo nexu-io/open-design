@@ -1,8 +1,8 @@
 import { createElement, lazy, type ComponentProps, type ComponentType } from 'react';
 import {
   afterLegacyHandoff, attemptChunkReload, isChunkLoadError, isStylesheetFailure, scriptReloadFor, RELOAD_GRACE_MS, type ReloadDeps,
-} from './chunkLoadRecovery';
-export { attemptChunkReload, bindVitePreloadErrorReload, isChunkLoadError } from './chunkLoadRecovery';
+} from './chunkLoadRecovery.ts';
+export { attemptChunkReload, bindVitePreloadErrorReload, isChunkLoadError } from './chunkLoadRecovery.ts';
 
 type LazyOptions = ReloadDeps & {
   /** Previously unwrapped imports must not gain a second, native reload path. */
