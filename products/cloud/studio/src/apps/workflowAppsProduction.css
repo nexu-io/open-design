@@ -45,6 +45,19 @@
   gap: var(--od-space-2);
 }
 
+.od-wa-ref-item:has([data-slot="select-trigger"]) {
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+
+.od-wa-ref-item > button:has(.od-wa-product-thumb) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--od-space-4);
+  white-space: nowrap;
+  flex: none;
+}
+
 .od-wa-visual .od-wa-product-thumb {
   width: 26px;
   height: 26px;
