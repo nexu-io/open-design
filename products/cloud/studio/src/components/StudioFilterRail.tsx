@@ -191,12 +191,15 @@ export function StudioFilterRail({
     if (!target || target.closest('.om-sfr-more-popover')) return;
     const currentTab = target.closest<HTMLElement>('[role="tab"]:not(.om-sfr-more-item)');
     if (!currentTab) return;
-    const currentIndex = primaryItems.findIndex(item => studioFilterTabId(resolvedIdPrefix, item.id) === currentTab.id);
+    const isMoreTriggerTab = currentTab.classList.contains('om-sfr-more-trigger');
+    const currentIndex = isMoreTriggerTab
+      ? primaryItems.length
+      : primaryItems.findIndex(item => studioFilterTabId(resolvedIdPrefix, item.id) === currentTab.id);
     if (currentIndex < 0) return;
 
     let nextIndex = -1;
-    if (event.key === 'ArrowRight') nextIndex = (currentIndex + 1) % primaryItems.length;
-    else if (event.key === 'ArrowLeft') nextIndex = (currentIndex - 1 + primaryItems.length) % primaryItems.length;
+    if (event.key === 'ArrowRight') nextIndex = isMoreTriggerTab ? 0 : (currentIndex + 1) % primaryItems.length;
+    else if (event.key === 'ArrowLeft') nextIndex = isMoreTriggerTab ? primaryItems.length - 1 : (currentIndex - 1 + primaryItems.length) % primaryItems.length;
     else if (event.key === 'Home') nextIndex = 0;
     else if (event.key === 'End') nextIndex = primaryItems.length - 1;
     else return;
@@ -219,9 +222,14 @@ export function StudioFilterRail({
       item.className,
       isOverflow ? 'om-sfr-more-item' : undefined,
     ].filter(Boolean).join(' ');
-    const tabDomId = selectionMode === 'tab' ? studioFilterTabId(resolvedIdPrefix, item.id) : undefined;
+    const baseTabDomId = selectionMode === 'tab' ? studioFilterTabId(resolvedIdPrefix, item.id) : undefined;
+    // When an overflow item is active, the visible More trigger owns the canonical tab id so the
+    // tabpanel's aria-labelledby resolves to a visible tab even after the overflow popover closes.
+    const tabDomId = baseTabDomId
+      ? (isOverflow && selected ? `${baseTabDomId}-option` : baseTabDomId)
+      : undefined;
     const tabIndex = selectionMode === 'tab' && !isOverflow
-      ? (selected || (!hasActivePrimary && index === 0) ? 0 : -1)
+      ? (selected || (!hasActivePrimary && !activeOverflow && index === 0) ? 0 : -1)
       : undefined;
     const controlsId = selectionMode === 'tab' ? getPanelId?.(item.id) : undefined;
 
@@ -281,8 +289,14 @@ export function StudioFilterRail({
             className="om-sfr-more-popover"
             trigger={
               <Button
+                id={selectionMode === 'tab' && activeOverflow ? studioFilterTabId(resolvedIdPrefix, activeOverflow.id) : undefined}
                 variant="plain"
                 type="button"
+                role={selectionMode === 'tab' && activeOverflow ? 'tab' : undefined}
+                tabIndex={selectionMode === 'tab' && activeOverflow ? 0 : undefined}
+                aria-selected={selectionMode === 'tab' && activeOverflow ? true : undefined}
+                aria-controls={selectionMode === 'tab' && activeOverflow ? getPanelId?.(activeOverflow.id) : undefined}
+                aria-current={selectionMode === 'nav' && activeOverflow ? 'page' : undefined}
                 className="om-sfr-more-trigger"
                 aria-expanded={moreOpen}
                 data-active={activeOverflow ? 'true' : undefined}

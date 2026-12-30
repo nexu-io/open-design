@@ -149,7 +149,7 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  text-shadow: var(--motion-auth-subtitle-shadow);
+  text-shadow: 0 1px 2px color-mix(in srgb, var(--motion-neutral-n11) 20%, transparent);
 }
 
 .om-sa-design-card-cta {

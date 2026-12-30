@@ -18,7 +18,7 @@
   --studio-inset: var(--bg-panel);
   --studio-strong: #fafafa;
 }
-.landing button:where(:not([data-odui-component]), [data-variant="plain"]):not([data-studio-filter-rail="true"] button) {
+.landing button:where(:not([data-odui-component]), [data-variant="plain"]):where(:not([data-studio-filter-rail="true"] button)) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -33,7 +33,7 @@
   cursor: pointer;
 }
 .landing button:disabled { opacity: .48; cursor: not-allowed; }
-.landing button:not([data-studio-filter-rail="true"] button):focus-visible { outline: 2px solid var(--studio-accent); outline-offset: -2px; }
+.landing button:where(:not([data-studio-filter-rail="true"] button)):focus-visible { outline: 2px solid var(--studio-accent); outline-offset: -2px; }
 .hero { max-width: 840px; margin: auto; text-align: center; }
 .hero h1 {
   margin: 0 0 34px;

@@ -97,6 +97,28 @@ describe('StudioFilterRail accessibility, focus reveal, and layout guardrails', 
     });
     expect(primaryTabs()[0]!.getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(primaryTabs()[0]);
+
+    // Selecting an overflow category keeps a visible selected tab and tab stop on the More trigger.
+    const overflowOption = container.querySelector<HTMLButtonElement>('.om-sfr-more-item')!;
+    act(() => {
+      overflowOption.click();
+    });
+    const moreTrigger = container.querySelector<HTMLButtonElement>('.om-sfr-more-trigger')!;
+    expect(moreTrigger.getAttribute('role')).toBe('tab');
+    expect(moreTrigger.getAttribute('aria-selected')).toBe('true');
+    expect(moreTrigger.getAttribute('aria-controls')).toBe('panel-templates');
+    expect(moreTrigger.id).toBe(studioFilterTabId('game-sfr', 'genre:puzzle'));
+    expect(moreTrigger.tabIndex).toBe(0);
+    expect(primaryTabs().map(tab => tab.tabIndex)).toEqual([-1, -1, -1]);
+    expect(tabpanel().getAttribute('aria-labelledby')).toBe(moreTrigger.id);
+
+    // Arrow navigation from the active overflow trigger moves cleanly back onto primary tabs.
+    act(() => {
+      moreTrigger.focus();
+      moreTrigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    expect(primaryTabs()[0]!.getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(primaryTabs()[0]);
   });
 
   it('reveals a headroom-hidden sticky rail immediately when focus enters it', () => {
@@ -160,13 +182,22 @@ describe('StudioFilterRail accessibility, focus reveal, and layout guardrails', 
     const gameCss = readFileSync(path.resolve(__dirname, '../super-agent/gameComposer.css'), 'utf8');
     const adsStageCss = readFileSync(path.resolve(__dirname, '../scenario/scenarioAdsKitStage.css'), 'utf8');
     const scenarioCss = readFileSync(path.resolve(__dirname, '../scenario/scenario.css'), 'utf8');
+    const cloudLandingCss = readFileSync(
+      path.resolve(__dirname, '../../../packages/opendesign-studio/src/components/cloud/CloudDesignLanding.module.css'),
+      'utf8',
+    );
 
     // Narrow-pane wrapping and bounded expanded search.
     expect(railCss).toMatch(/flex-wrap:\s*wrap;/);
     expect(railCss).toMatch(/width:\s*min\(184px,\s*100%\);/);
-    // Selected capsule stays visible (transition: none, not display: none) under reduced motion.
+    // Selected capsule stays visible (transition: none, not display: none) under reduced motion,
+    // and studio-specific sticky rail / search transition selectors are neutralized too.
     expect(railCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.om-sa-showcase-tab-glide\s*\{[^}]*display:\s*block;[^}]*transition:\s*none;/);
+    expect(railCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*:root \.om-sa-stream\[data-mode='game'\] \.om-sa-showcase-bar\[data-studio-filter-rail="true"\][\s\S]*:root \.om-sume-templates-section \[data-studio-filter-rail="true"\] \.om-ads-template-search[\s\S]*transition:\s*none;/);
     expect(gameCss).not.toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.om-sa-showcase-tab-glide\s*\{[^}]*display:\s*none;/);
+    // Standalone CloudDesignLanding button resets wrap rail exclusions in :where() to avoid specificity inflation.
+    expect(cloudLandingCss).toContain(':where(:not([data-studio-filter-rail="true"] button))');
+    expect(cloudLandingCss).not.toMatch(/\.landing button[^{]*:not\(\[data-studio-filter-rail="true"\] button\)(?!\))/);
     // Live preview artwork stays below annotation overlays and corner badges.
     expect(revealCss).toMatch(/\.om-design-card-thumb\s*>\s*\.om-design-thumb-art\s*\{[^}]*z-index:\s*1;/);
     expect(revealCss).toMatch(/\.om-design-card-thumb\s*>\s*:not\(\.om-design-thumb-skeleton-layer\):not\(\.om-design-thumb-art\)\s*\{[^}]*z-index:\s*2;/);
