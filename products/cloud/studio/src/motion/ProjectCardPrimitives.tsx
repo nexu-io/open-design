@@ -3,7 +3,7 @@ import { Input } from 'open-design-ui/input';
 import { Modal } from 'open-design-ui/modal';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Menu, MenuItem, MenuSeparator } from '../components/ui/Menu';
-import { useI18n } from '../i18n/I18n';
+import { ensureLocaleNamespaces, useI18n } from '../i18n/I18n';
 import { useAccountSummary } from './AccountSettings';
 import { canInviteToWorkspace, openTeamInvitePage } from './teamInvite';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
@@ -67,6 +67,7 @@ export function ProjectSelectableTileShell({
   onOpen,
   onToggle,
   onQuickToggle,
+  onQuickCreate,
   preview,
   caption,
   menu,
@@ -78,11 +79,15 @@ export function ProjectSelectableTileShell({
   onOpen: () => void;
   onToggle?: () => void;
   onQuickToggle?: () => void;
+  onQuickCreate?: () => void;
   preview: ReactNode;
   caption: ReactNode;
   menu?: ReactNode;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  useEffect(() => {
+    if (locale && locale !== 'en') void ensureLocaleNamespaces(locale, ['assets']);
+  }, [locale]);
   const selectable = canSelectProp ?? canManage;
   const canSelect = selecting && selectable;
   const showHoverCheck = selectable && (selecting || Boolean(onQuickToggle));
@@ -127,6 +132,27 @@ export function ProjectSelectableTileShell({
         >
           {isSelected && <RiCheckLine size={13} />}
         </Button>
+      )}
+      {!selecting && onQuickCreate && (
+        <div className="om-asset-cover-cta-frame">
+          <div className="om-asset-cover-cta-bar">
+            <Button
+              size="xs"
+              variant="plain"
+              type="button"
+              className="om-asset-cover-cta-btn"
+              data-testid="project-card-quick-create"
+              aria-label={t('Create from asset')}
+              onClick={event => {
+                event.stopPropagation();
+                onQuickCreate();
+              }}
+            >
+              <RiSparklingLine size={12} />
+              <span>{t('Create', undefined, 'asset card quick action')}</span>
+            </Button>
+          </div>
+        </div>
       )}
       {!selecting && menu}
     </div>
