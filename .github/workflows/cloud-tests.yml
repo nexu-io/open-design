@@ -66,7 +66,8 @@ jobs:
         run: |
           # The two optional private packages are skipped without access to their registry.
           install() { npm ci --prefix "$1" --no-audit --no-fund --loglevel error "${@:2}"; }
-          ffmpeg() { sudo apt-get install -qq -y --no-install-recommends ffmpeg > /dev/null || { sudo apt-get update -qq && sudo apt-get install -qq -y --no-install-recommends ffmpeg > /dev/null; }; }
+          # The runner's package index is often out of date, and a missing package then costs minutes.
+          ffmpeg() { sudo apt-get update -qq && sudo apt-get install -qq -y --no-install-recommends ffmpeg > /dev/null; }
           database() {
             sudo systemctl start postgresql
             sudo -u postgres psql -qc "ALTER ROLE postgres PASSWORD 'postgres'" -c 'CREATE DATABASE opengame_test'
