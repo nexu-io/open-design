@@ -129,7 +129,7 @@ async function fixture(t: TestContext, setup: Setup, mode: 'retry' | 'takeover' 
       return run(true);
     },
     async expire() {
-      await pool.query("UPDATE jobs SET updated_at=now()-interval '100 seconds' WHERE id=$1", [jobId]);
+      await pool.query("UPDATE jobs SET updated_at=date_trunc('milliseconds', now()) - interval '100 seconds' WHERE id=$1", [jobId]);
     },
   };
 }

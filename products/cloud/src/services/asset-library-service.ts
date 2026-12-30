@@ -26,7 +26,7 @@ import type { ProjectEvent } from '../contracts/events.ts';
 import type { BlobMetadata, MultipartPartInfo, StoragePort } from '../contracts/storage.ts';
 import { applyWorkspaceBlobRefDeltas, type BlobRefDelta } from '../db/cas.ts';
 import type { Database, DbTransaction } from '../db/client.ts';
-import { createLibraryQuotaGuard, type LibraryQuotaGuard } from './library-quota-ledger.ts';
+import { createLibraryQuotaGuard, settleLibraryCopyReservation, type LibraryQuotaGuard } from './library-quota-ledger.ts';
 import { requireUuid, validateMimeType, validateSafeFilename } from './asset-library-validation.ts';
 import { asInsert, asUpdate } from '../db/helpers.ts';
 import { workspaces } from '../db/schema/auth.ts';
@@ -724,12 +724,15 @@ export class AssetLibraryService {
     }
 
     const uploadId = randomUUID();
-    await this.libraryQuota.gateUpload(ctx, uploadId, {
-      purpose,
-      mimeType,
-      sizeBytes: input.sizeBytes,
-      instantCommit: input.allowInstantCommit === true,
-    });
+    const enforceProjectQuota = purpose === 'project_asset' && this.libraryQuota.settings.hardBlockEnabled;
+    const gateUpload = (contentType: string, instantCommit: boolean) =>
+      this.libraryQuota.gateUpload(ctx, uploadId, { purpose, mimeType: contentType, sizeBytes: input.sizeBytes, instantCommit });
+    const releaseProjectHold = async () => {
+      if (!enforceProjectQuota) return;
+      // Cleanup must preserve the ticket error or the already committed project file.
+      await settleLibraryCopyReservation(this.db, ctx.workspaceId, uploadId, 'released').catch(() => {});
+    };
+    if (!enforceProjectQuota) await gateUpload(mimeType, input.allowInstantCommit === true);
     const s3StagingKey = uploadStagingKey(ctx.workspaceId, uploadId);
     const licenseS3StagingKey = hasLicense ? uploadLicenseStagingKey(ctx.workspaceId, uploadId) : null;
     const expiresAt = new Date(Date.now() + this.presignPutTtlSec * 1000);
@@ -812,6 +815,9 @@ export class AssetLibraryService {
         const casKey = workspaceBlobKey(ctx.workspaceId, blob.sha256);
         const head = await this.storage.headObject(casKey).catch(() => null);
         if (head && head.contentLength === input.sizeBytes) {
+          const resolvedMime = blob.mimeType || mimeType;
+          const needsCopy = /^(image|video|audio)\//.test(resolvedMime);
+          if (enforceProjectQuota && needsCopy) await gateUpload(resolvedMime, true);
           const committed = await this.db.transaction(async (tx) => {
             const lockedProject = await tx
               .select()
@@ -846,7 +852,6 @@ export class AssetLibraryService {
                 ),
               );
             const replaced = existingFiles.find((f) => f.path === validatedTargetPath);
-            const resolvedMime = blob.mimeType || mimeType;
 
             await tx
               .insert(projectFiles)
@@ -978,6 +983,9 @@ export class AssetLibraryService {
             );
 
             return { nextRevision, versionId: snapshot.versionId, historySeq: snapshot.historySeq };
+          }).catch(async (error) => {
+            if (needsCopy) await releaseProjectHold();
+            throw error;
           });
 
           if (this.eventBus) {
@@ -1006,7 +1014,7 @@ export class AssetLibraryService {
           }
           // An instant upload skips the media worker, so queue its library copy here (OPEND-6773). The project file
           // is committed either way; the copy job probes the bytes and skips anything that is not media.
-          if (/^(image|video|audio)\//.test(blob.mimeType || mimeType)) {
+          if (needsCopy) {
             await this.queues
               .enqueueMediaIngest('library_copy', {
                 workspaceId: ctx.workspaceId,
@@ -1016,7 +1024,7 @@ export class AssetLibraryService {
                 sourceId: uploadId,
                 name: libraryCopyName(filename),
               })
-              .catch(() => {});
+              .catch(releaseProjectHold);
           }
 
           return {
@@ -1037,6 +1045,41 @@ export class AssetLibraryService {
         }
       }
     }
+
+    // A CAS miss still needs a normal upload hold until the worker probes the bytes.
+    if (enforceProjectQuota) await gateUpload(mimeType, false);
+    return this.issueStagedUploadTicket(ctx, input, {
+      uploadId, purpose, filename, mimeType, targetProjectId, targetAssetId, validatedTargetPath,
+      s3StagingKey, hasLicense, licenseS3StagingKey, licenseFilename, licenseMaxBytes, expiresAt,
+    }).catch(async (error) => {
+      await releaseProjectHold();
+      throw error;
+    });
+  }
+
+  private async issueStagedUploadTicket(
+    ctx: AuthContext,
+    input: CreateUploadTicketInput,
+    ticket: {
+      uploadId: string;
+      purpose: UploadTicketPurpose;
+      filename: string;
+      mimeType: string;
+      targetProjectId: string | null;
+      targetAssetId: string | null;
+      validatedTargetPath: string | null;
+      s3StagingKey: string;
+      hasLicense: boolean;
+      licenseS3StagingKey: string | null;
+      licenseFilename: string | null;
+      licenseMaxBytes: number | null;
+      expiresAt: Date;
+    },
+  ): Promise<UploadTicketResponse> {
+    const {
+      uploadId, purpose, filename, mimeType, targetProjectId, targetAssetId, validatedTargetPath,
+      s3StagingKey, hasLicense, licenseS3StagingKey, licenseFilename, licenseMaxBytes, expiresAt,
+    } = ticket;
 
     // S3 Multipart upload mode for large files (resumable via ListParts + concurrent chunk upload).
     const useMultipart =

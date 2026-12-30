@@ -2048,6 +2048,70 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, 
       status: 404,
     });
   });
+
+  const mediaHold = 'reserve video/mp4 true';
+  const stagedHold = 'reserve application/octet-stream false';
+  for (const [outcome, expected] of [
+    ['non-media', []],
+    ['queue failure', [mediaHold, 'library_copy', 'release']],
+    ['observe-only queue failure', ['library_copy']],
+    ['ticket failure', [mediaHold, 'release']],
+    ['pending copy', [mediaHold, 'library_copy']],
+    ['CAS miss', [stagedHold]],
+    ['presign failure', [stagedHold, 'release']],
+    ['multipart failure', [stagedHold, 'release']],
+  ] as const) {
+    it(`reserves only for a pending project upload or library copy (${outcome})`, async () => {
+      const storage = new MemoryStorage();
+      const mimeType = outcome === 'non-media' ? 'application/pdf' : 'video/mp4';
+      const instant = !['CAS miss', 'presign failure', 'multipart failure'].includes(outcome);
+      if (instant) await storage.putObject(workspaceBlobKey(WID_A, SHA_A), Buffer.alloc(12), mimeType);
+      if (outcome === 'presign failure') storage.presignPut = async () => { throw new Error('Presign failed'); };
+      const project = { id: PID_A, workspaceId: WID_A, trashed: false, currentHistorySeq: 0 };
+      const { db } = createScriptedDb({
+        selectQueue: [
+          [project], [{ sha256: SHA_A, sizeBytes: 12, mimeType, gcState: 'active' }], [project], [], [], [],
+        ],
+        insertImpl: table => {
+          if (table === uploadTickets && (outcome === 'ticket failure' || outcome === 'multipart failure')) {
+            throw new Error('Ticket insert failed');
+          }
+          if (table === projectVersions) return [{ id: VID_A }];
+          return table === workspaceBlobs ? [{ sha256: SHA_A }] : [];
+        },
+      });
+      const calls: string[] = [];
+      Object.assign(db, { execute: async () => { calls.push('release'); } });
+      const service = new AssetLibraryService({
+        db, storage,
+        libraryQuota: outcome === 'observe-only queue failure' ? undefined : {
+          settings: { hardBlockEnabled: true },
+          gateUpload: async (_ctx: unknown, _id: string, upload: { mimeType: string; instantCommit: boolean }) => {
+            calls.push(`reserve ${upload.mimeType} ${upload.instantCommit}`);
+          },
+        } as never,
+        queues: { enqueueMediaIngest: async name => {
+          calls.push(name);
+          if (outcome.endsWith('queue failure')) throw new Error('Queue unavailable');
+          return {} as never;
+        } },
+      });
+      const ticket = service.createUploadTicket(authFor(), {
+        purpose: 'project_asset', targetProjectId: PID_A, targetPath: 'assets/a.mp4',
+        filename: 'a.mp4', mimeType: 'application/octet-stream', sizeBytes: 12,
+        allowInstantCommit: true, expectedSha256: SHA_A, multipart: outcome === 'multipart failure',
+      });
+      if (outcome === 'presign failure') {
+        await assert.rejects(ticket, /Presign failed/);
+      } else if (outcome === 'ticket failure' || outcome === 'multipart failure') {
+        await assert.rejects(ticket, /Ticket insert failed/);
+      } else {
+        assert.equal((await ticket).instantCommitted === true, instant);
+      }
+      assert.deepEqual(calls, expected);
+    });
+  }
+
   it('supports same-workspace CAS instant commit, S3 multipart upload + resume + complete, and abort cleanup', async () => {
     const storage = new MemoryStorage();
     const eventBus = new MemoryEventBus();
