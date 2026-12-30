@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -11,6 +11,7 @@ import {
   LocalAgentRuntime,
   LocalAgentSecretVault,
   LocalAgentStore,
+  LocalMcpRelayServer,
   generateByokMedia,
   type Electron46AsyncSafeStorage,
 } from "@open-design/desktop-adapters";
@@ -485,6 +486,38 @@ test("real Pi BYOK streaming + Local MCP Relay nonce + BYOK media direct call + 
     });
     assert.equal(readFileSync(audioOut.localPath, "utf8"), "FAKE_MP3_BYTES");
 
+    // Session deletion must be scoped to the current account and contained under codex-homes.
+    const victimDir = join(root, "data", "victim");
+    mkdirSync(victimDir, { recursive: true });
+    writeFileSync(join(victimDir, "keep.txt"), "keep");
+    runtime.deleteSession("../../victim");
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(readFileSync(join(victimDir, "keep.txt"), "utf8"), "keep");
+
+    const removable = runtime.createSession({
+      providerId: "pi-byok",
+      model: "openai:gpt-5-byok",
+      textProviderConfigId: "openai",
+    });
+    const removableHome = join(root, "data", "local-agent", "codex-homes", removable.sessionId);
+    mkdirSync(removableHome, { recursive: true });
+    writeFileSync(join(removableHome, "thread.jsonl"), "history");
+    runtime.deleteSession(removable.sessionId);
+    const rmDeadline = Date.now() + 2000;
+    while (Date.now() < rmDeadline && existsSync(removableHome)) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(existsSync(removableHome), false);
+    assert.equal(runtime.getSessionDetail(removable.sessionId), null);
+
+    const alphaHome = join(root, "data", "local-agent", "codex-homes", session.sessionId);
+    mkdirSync(alphaHome, { recursive: true });
+    writeFileSync(join(alphaHome, "thread.jsonl"), "alpha-history");
+    currentAccount = "acct_beta";
+    runtime.deleteSession(session.sessionId);
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(existsSync(alphaHome), true);
+    currentAccount = "acct_alpha";
+    assert.notEqual(runtime.getSessionDetail(session.sessionId), null);
+
     // Account switch circuit breaker revokes active state cleanly
     currentAccount = "acct_beta";
     const abortedOnSwitch = await runtime.handleAccountSessionChange({
@@ -743,6 +776,72 @@ test("review regressions: corrupt SQLite quarantine, Anthropic parallel tool coa
   } finally {
     await runtime.dispose();
     await closeServer(mockServer);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("MCP BYOK media results omit base64 previews while artifacts retain them", async () => {
+  const root = mkdtempSync(join(tmpdir(), "od-mcp-relay-"));
+  const pngB64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+  const provider = http.createServer(async (req, res) => {
+    if (req.method === "POST" && req.url === "/v1/images/generations") {
+      await readJsonBody(req);
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ data: [{ b64_json: pngB64 }] }));
+      return;
+    }
+    res.writeHead(404).end();
+  });
+  const port = await listenServer(provider);
+  const events: NormalizedAgentEvent[] = [];
+  const relay = new LocalMcpRelayServer({
+    oauthClient: {
+      getStatus: async () => ({ connected: false }),
+      getValidAccessToken: async () => null,
+      setToolCount: () => undefined,
+      setLastError: () => undefined,
+    } as unknown as ConstructorParameters<typeof LocalMcpRelayServer>[0]["oauthClient"],
+    mediaOutputDir: () => join(root, "media"),
+    getMediaRoutingConfig: async () => ({
+      mode: "byok-first",
+      defaultMediaProviders: { image: "openai", video: null, audio: null },
+      credentials: [{
+        providerId: "openai",
+        apiKey: "sk-relay-test",
+        baseUrl: `http://127.0.0.1:${String(port)}/v1`,
+        defaultModel: "gpt-image-1",
+        modalities: ["image"],
+      }],
+      textFallbacks: [],
+    }),
+    onEvent: (event) => events.push(event),
+  });
+  try {
+    const { url } = await relay.start();
+    const nonce = relay.issueRunNonce({ sessionId: "s1", turnId: "t1", messageId: "m1" });
+    const response = await postRaw(
+      url,
+      { "x-relay-nonce": nonce },
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "opendesign_byok_media_generate", arguments: { modality: "image", prompt: "pixel" } },
+      }),
+    );
+    assert.equal(response.status, 200);
+    const payload = JSON.parse(response.text) as { result?: { content?: Array<{ text?: string }> } };
+    const text = payload.result?.content?.[0]?.text ?? "";
+    assert.equal(text.includes("previewUrl"), false);
+    assert.equal(text.includes("data:image"), false);
+    assert.ok(text.includes("localPath"));
+    const completed = events.find(
+      (event): event is Extract<NormalizedAgentEvent, { type: "tool.completed" }> => event.type === "tool.completed",
+    );
+    assert.ok(completed?.artifact?.previewUrl?.startsWith("data:image/png;base64,"));
+  } finally {
+    await relay.stop();
+    await closeServer(provider);
     rmSync(root, { recursive: true, force: true });
   }
 });

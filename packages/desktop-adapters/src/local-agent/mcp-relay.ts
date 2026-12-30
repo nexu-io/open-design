@@ -518,9 +518,18 @@ export class LocalMcpRelayServer {
                 artifact,
               });
             }
+            const modelResult = {
+              providerId: generated.providerId,
+              model: generated.model,
+              modality: generated.modality,
+              localPath: generated.localPath,
+              fileName: generated.fileName,
+              mimeType: generated.mimeType,
+              byteLength: generated.byteLength,
+            };
             return {
               mcpResult: {
-                content: [{ type: "text", text: JSON.stringify({ ok: true, route: "byok-media", ...generated }) }],
+                content: [{ type: "text", text: JSON.stringify({ ok: true, route: "byok-media", ...modelResult }) }],
               },
               textSummary: summary,
               route: "byok-media",

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type {
   AgentExecutionMode,
   ByokConnectionTestResult,
@@ -678,11 +678,18 @@ export class LocalAgentRuntime {
   }
 
   public deleteSession(sessionId: string): void {
-    if (this.activeTurnState.sessionId === sessionId) {
+    const { accountKey } = this.getAccountContext();
+    const session = this.store.getSession(accountKey, sessionId);
+    if (!session) return;
+    if (this.activeTurnState.sessionId === session.sessionId) {
       this.abortActiveTurn();
     }
-    this.store.deleteSession(this.getAccountContext().accountKey, sessionId);
-    void rm(join(this.dataRoot, "local-agent", "codex-homes", sessionId), {
+    this.store.deleteSession(accountKey, session.sessionId);
+    const codexHomes = resolve(this.dataRoot, "local-agent", "codex-homes");
+    const sessionHome = resolve(codexHomes, session.sessionId);
+    const rel = relative(codexHomes, sessionHome);
+    if (!rel || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) return;
+    void rm(sessionHome, {
       recursive: true,
       force: true,
     }).catch(() => {
