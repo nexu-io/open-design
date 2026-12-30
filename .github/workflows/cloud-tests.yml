@@ -2,13 +2,14 @@ name: cloud-tests
 
 # The Studio and cloud tests that need no private package. Advisory: this is not a required check.
 # It turns red only for tests that fail here but not on next, or when a job leaves no results.
+# A pull request runs the tests its changes can reach (see cloud-test-plan.mjs). A push to next runs them all.
 on:
   push:
     branches: [next]
-    paths: ["products/cloud/**", ".github/workflows/cloud-tests.yml", ".github/scripts/cloud-test-report.mjs", ".github/scripts/exit-after-tests.mjs", ".github/scripts/split-node-tests.mjs"]
+    paths: ["products/cloud/**", ".github/workflows/cloud-tests.yml", ".github/scripts/cloud-test-*.mjs", ".github/scripts/exit-after-tests.mjs", ".github/scripts/split-node-tests.mjs"]
   pull_request:
     branches: [next]
-    paths: ["products/cloud/**", ".github/workflows/cloud-tests.yml", ".github/scripts/cloud-test-report.mjs", ".github/scripts/exit-after-tests.mjs", ".github/scripts/split-node-tests.mjs"]
+    paths: ["products/cloud/**", ".github/workflows/cloud-tests.yml", ".github/scripts/cloud-test-*.mjs", ".github/scripts/exit-after-tests.mjs", ".github/scripts/split-node-tests.mjs"]
 
 permissions: {}
 
@@ -22,7 +23,26 @@ defaults:
     shell: bash
 
 jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+      tests: ${{ steps.plan.outputs.tests }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # A pull request is checked out merged. Its first parent is the base.
+      - id: plan
+        run: node .github/scripts/cloud-test-plan.mjs ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }} >> "$GITHUB_OUTPUT"
+
   test:
+    needs: plan
+    if: ${{ needs.plan.outputs.jobs != '[]' }}
     name: ${{ matrix.suite }} ${{ matrix.shard }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -31,40 +51,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [studio]
-        shard: [1/16, 2/16, 3/16, 4/16, 5/16, 6/16, 7/16, 8/16, 9/16, 10/16, 11/16, 12/16, 13/16, 14/16, 15/16, 16/16]
-        include:
-          - { suite: runtime, shard: 1/12 }
-          - { suite: runtime, shard: 2/12 }
-          - { suite: runtime, shard: 3/12 }
-          - { suite: runtime, shard: 4/12 }
-          - { suite: runtime, shard: 5/12 }
-          - { suite: runtime, shard: 6/12 }
-          - { suite: runtime, shard: 7/12 }
-          - { suite: runtime, shard: 8/12 }
-          - { suite: runtime, shard: 9/12 }
-          - { suite: runtime, shard: 10/12 }
-          - { suite: runtime, shard: 11/12 }
-          - { suite: runtime, shard: 12/12 }
-          # Only this job spends a minute on the Studio bundle.
-          - { suite: runtime-build, shard: 1/1 }
-          - { suite: cloud, shard: 1/3 }
-          - { suite: cloud, shard: 2/3 }
-          - { suite: cloud, shard: 3/3 }
-          - { suite: design-api, shard: 1/3 }
-          - { suite: design-api, shard: 2/3 }
-          - { suite: design-api, shard: 3/3 }
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
     env:
       SUITE: ${{ matrix.suite }}
       SHARD: ${{ matrix.shard }}
+      TESTS: ${{ fromJSON(needs.plan.outputs.tests)[matrix.suite] }}
       APP_TELEMETRY: "0"
       NODE_COMPILE_CACHE: /tmp/node-compile-cache
       STUDIO_TEST: npx vitest run --config studio/vitest.ci.config.ts --testTimeout=15000 --hookTimeout=60000 --reporter=dot --reporter=junit --outputFile.junit=${{ github.workspace }}/results.xml
-      # The tests that read the Studio bundle, or check less without it.
-      BUNDLE_TESTS: >-
-        tests/cloud/studio-first-screen.test.ts tests/design-mcp.test.ts tests/editor-urls.test.ts tests/game-asset-manifest-and-preservation.test.ts
-        tests/html-community-detail-browser.test.mjs tests/integration.test.ts tests/mcp-upgrade.test.ts tests/performance-lifecycle.test.ts
-        tests/product-identity.test.ts tests/server.test.ts tests/studio-csp-previews-browser.test.mjs
       # Every runtime job runs its part of these (see split-node-tests.mjs).
       SPLIT_TESTS: tests/game-projects.test.ts tests/super-agent.test.ts tests/lint.test.ts
       HYPERFRAMES_BROWSER_PATH: /usr/bin/google-chrome
@@ -134,13 +128,14 @@ jobs:
         working-directory: products/cloud
         run: |
           case $SUITE in
-            studio) $STUDIO_TEST --maxWorkers=4 --shard="$SHARD" ;;
+            studio) $STUDIO_TEST --shard="$SHARD" $TESTS ;;
             runtime)
-              mapfile -t files < <(printf '%s\n' tests/*.test.ts tests/*.test.mjs | grep -vxF -f <(tr ' ' '\n' <<< "$SPLIT_TESTS $BUNDLE_TESTS") | awk "NR % ${SHARD#*/} == ${SHARD%/*} - 1")
-              $NODE_TEST --import "$GITHUB_WORKSPACE/.github/scripts/split-node-tests.mjs" --test-concurrency=4 $SPLIT_TESTS "${files[@]}" ;;
-            runtime-build) $NODE_TEST --test-concurrency=4 $BUNDLE_TESTS ;;
-            cloud) $NODE_TEST --test-concurrency=4 --test-shard="$SHARD" tests/cloud/*.test.ts gateway/cloud/pilot/*.test.ts ;;
-            design-api) cd services/opendesign-api && $NODE_TEST --import tsx --test-concurrency=1 --test-shard="$SHARD" tests/*.test.ts ;;
+              split=$(tr ' ' '\n' <<< "$SPLIT_TESTS" | grep -xF -f <(tr ' ' '\n' <<< "$TESTS") || true)
+              files=$(tr ' ' '\n' <<< "$TESTS" | { grep -vxF -f <(tr ' ' '\n' <<< "$SPLIT_TESTS") || true; } | awk "NR % ${SHARD#*/} == ${SHARD%/*} - 1")
+              $NODE_TEST --import "$GITHUB_WORKSPACE/.github/scripts/split-node-tests.mjs" --test-concurrency=4 $split $files ;;
+            runtime-build) $NODE_TEST --test-concurrency=4 $TESTS ;;
+            cloud) $NODE_TEST --test-concurrency=4 --test-shard="$SHARD" $TESTS ;;
+            design-api) cd services/opendesign-api && $NODE_TEST --import tsx --test-concurrency=1 --test-shard="$SHARD" ${TESTS//services\/opendesign-api\//} ;;
           esac
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -150,8 +145,8 @@ jobs:
 
   report:
     name: Cloud tests (advisory)
-    needs: test
-    if: ${{ !cancelled() }}
+    needs: [plan, test]
+    if: ${{ !cancelled() && needs.plan.outputs.jobs != '[]' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -172,7 +167,7 @@ jobs:
           key: cloud-test-failures-${{ github.event.pull_request.base.sha }}
           restore-keys: cloud-test-failures-
       - name: Compare
-        run: node .github/scripts/cloud-test-report.mjs results 35 failures.txt
+        run: node .github/scripts/cloud-test-report.mjs results ${{ needs.plan.outputs.count }} failures.txt
       - name: Keep the failures on next
         if: github.event_name == 'push' # Skipped when results are missing, because Compare fails then.
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
