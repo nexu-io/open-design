@@ -7,14 +7,15 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import electron from "electron";
 
-const smoke = (name, modes = [""]) => modes.map(mode => ({ name: `${name}-smoke.mjs`, mode }));
+// last is the final message of a script that prints PASS more than once. An early exit must not count.
+const smoke = (name, modes = [""], last = "PASS") => modes.map(mode => ({ name: `${name}-smoke.mjs`, mode, last }));
 // These scripts start Electron themselves and check state across restarts.
-const restart = name => [{ name, node: true }];
+const restart = name => [{ name, node: true, last: "PASS" }];
 const groups = {
   quit: [
     ...smoke("quit", ["", "windows", "power", "stall", "throw", "busy", "checkpoint-failure", "upgrade-drain", "upgrade-stop"]),
     ...smoke("quit-flush", ["discard", "retry", "throw"]),
-    ...smoke("close"),
+    ...smoke("close", [""], "PASS unknown and rejected probes retain the window until clean close"),
   ],
   draft: [
     ...smoke("leave", ["flush", "iframe", "inpage", "quit", "unresponsive"]),
@@ -25,7 +26,12 @@ const groups = {
   ],
   update: restart("update-restart.mjs"),
   // storage-smoke checks denied writes, so it cannot pass as root.
-  download: [...smoke("storage"), ...smoke("download-resume"), ...smoke("download-feedback"), ...smoke("electron")],
+  download: [
+    ...smoke("storage", [""], "PASS stalled mount, wait on close, cancel on quit"),
+    ...smoke("download-resume", [""], "PASS native changed"),
+    ...smoke("download-feedback", [""], "PASS Chromium blob cancelled"),
+    ...smoke("electron", [""], "PASS cancel then discard unsaved changes"),
+  ],
 };
 
 const [group, ...rest] = process.argv.slice(2);
@@ -36,7 +42,7 @@ const switches = rest.filter(arg => !arg.startsWith("--repeat="));
 
 let failed = 0;
 for (let round = 1; round <= repeat; round++) {
-  for (const { name, mode = "", node } of groups[group]) {
+  for (const { name, mode = "", node, last } of groups[group]) {
     const file = fileURLToPath(new URL(name, import.meta.url));
     const root = mkdtempSync(join(tmpdir(), "od-electron-"));
     const started = performance.now();
@@ -45,7 +51,7 @@ for (let round = 1; round <= repeat; round++) {
     const result = spawnSync(command, args, {
       env: { ...process.env, OD_SMOKE_ROOT: root }, encoding: "utf8", timeout: node ? 300_000 : 45_000, killSignal: "SIGKILL",
     });
-    const passed = result.status === 0 && /PASS/.test(result.stdout);
+    const passed = result.status === 0 && result.stdout.includes(last);
     const seconds = ((performance.now() - started) / 1000).toFixed(1);
     console.log(`${passed ? "ok" : "FAILED"} ${name} ${mode} ${seconds}s`);
     if (!passed) {
