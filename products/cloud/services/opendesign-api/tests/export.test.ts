@@ -79,7 +79,12 @@ function captureExports(t: TestContext) {
   const originalFetch = globalThis.fetch;
   const calls: { url: string; body: {
     spmA: number;
-    batch: { event: string; identity: { user_id: string | null }; properties: Record<string, unknown> }[];
+    batch: {
+      event: string;
+      context: { environment: string };
+      identity: { user_id: string | null };
+      properties: Record<string, unknown>;
+    }[];
   } }[] = [];
   const env: NodeJS.ProcessEnv = { APP_TRACKING_ENV: 'test', APP_TRACKING_TEST_RUN_ID: crypto.randomUUID() };
   const sent = new EventTarget();
@@ -120,6 +125,8 @@ const completedExport = {
 
 test('empty or whitespace Tracert overrides preserve the default collector and site', async t => {
   const { track, event, env } = captureExports(t);
+  env.LENS_TRACERT_ENDPOINT = '  ';
+  env.LENS_TRACERT_SPMA = '';
   env.TRACERT_ENDPOINT = '';
   env.TRACERT_SPMA = '  ';
   await track(completedExport);
@@ -128,6 +135,51 @@ test('empty or whitespace Tracert overrides preserve the default collector and s
   env.TRACERT_SPMA = '';
   await track(completedExport);
   await event(2);
+});
+
+test('standalone exports prefer APP, then Tracert, then Lens settings and skip blank overrides', async t => {
+  const { track, calls, env } = captureExports(t);
+  async function expectExport(url: string, spmA: number, environment: 'production' | 'test') {
+    await track(completedExport);
+    assert.equal(calls.length, 1);
+    const call = calls.shift()!;
+    assert.equal(call.url, url);
+    assert.equal(call.body.spmA, spmA);
+    assert.equal(call.body.batch.length, 1);
+    const { event, context, properties } = call.body.batch[0]!;
+    assert.equal(event, 'export_finished');
+    assert.equal(context.environment, environment === 'production' ? 'prod' : 'test');
+    assert.equal(properties.env, environment);
+    assert.equal(properties.test_run_id, environment === 'test' ? env.APP_TRACKING_TEST_RUN_ID : undefined);
+  }
+  env.NODE_ENV = 'production';
+  env.APP_PUBLIC_ORIGIN = 'https://open-design.ai/studio';
+  env.APP_TRACKING_ENV = ' ';
+  env.TRACERT_ENVIRONMENT = '';
+  env.TRACERT_ENDPOINT = '  ';
+  env.TRACERT_SPMA = '';
+  env.LENS_ENVIRONMENT = '  ';
+  await expectExport('https://tracert-analytics.com/t/events', 3, 'production');
+
+  delete env.NODE_ENV;
+  env.LENS_ENVIRONMENT = ' prod ';
+  env.LENS_TRACERT_ENDPOINT = ' /lens/events ';
+  env.LENS_TRACERT_SPMA = ' 5 ';
+  await expectExport('https://open-design.ai/lens/events', 5, 'production');
+  env.LENS_ENVIRONMENT = 'test';
+  await expectExport('https://open-design.ai/lens/events', 5, 'test');
+
+  env.TRACERT_ENVIRONMENT = ' PROD ';
+  env.TRACERT_ENDPOINT = 'https://collector.example/events';
+  env.TRACERT_SPMA = '7';
+  env.APP_TRACERT_ENDPOINT = '';
+  env.APP_TRACERT_SPM_A = ' ';
+  await expectExport('https://collector.example/events', 7, 'production');
+
+  env.APP_TRACKING_ENV = 'test';
+  env.APP_TRACERT_ENDPOINT = '/app/events';
+  env.APP_TRACERT_SPM_A = '9';
+  await expectExport('https://open-design.ai/app/events', 9, 'test');
 });
 
 test('relative Tracert endpoints use the public origin and APP settings take precedence', async t => {

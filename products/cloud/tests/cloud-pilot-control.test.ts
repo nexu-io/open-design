@@ -2276,6 +2276,7 @@ for (const authored of [true, false]) {
       assert.deepEqual(done.artifacts.filter(item => item.id === id).map(item => item.presentedAt), [presentedAt]);
       assert.equal(turns[0]?.isWorkModified, true);
       assert.equal(turns[0]?.isUsableAfterTurn, authored);
+      assert.deepEqual(turns[0]?.savedDelivery?.kinds, authored ? ['ppt'] : []);
       assert.deepEqual(usable.map(event => [event.workId, event.workType, event.verification, event.dedupKey]),
         authored ? [[project.id, 'ppt', 'preview_verified', `design:${saved.project.revision}`]] : []);
     });

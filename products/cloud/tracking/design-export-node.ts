@@ -15,15 +15,18 @@ export async function trackDesignExport(input: DesignExportCompletion, env = run
   const testRunId = sanitizeV2Uuid(vars.get('trackingTestRunId'));
   if ((env.NODE_TEST_CONTEXT || env.NODE_ENV?.trim().toLowerCase() === 'test') && !testRunId) return;
   const publicOrigin = vars.get('publicOrigin');
+  const tracertEnv = (env.TRACERT_ENVIRONMENT?.trim() || env.LENS_ENVIRONMENT?.trim())?.toLowerCase();
   const gate = resolveTrackingEnvironmentGate({
-    rawTrackingEnv: vars.get('trackingEnv'),
+    rawTrackingEnv: vars.get('trackingEnv') ?? (tracertEnv === 'prod' ? 'production' : tracertEnv),
     nodeEnv: env.NODE_ENV,
     publicOrigin,
     prodHostAllowlist: parseProdHostList(env.APP_TRACKING_PROD_HOSTS),
     hasAnySinkConfigured: true,
   });
   if (!gate.enabled) return;
-  let collector = parseConfiguredEndpoint(vars.get('tracertEndpoint') ?? env.TRACERT_ENDPOINT);
+  let collector = parseConfiguredEndpoint(
+    vars.get('tracertEndpoint') || env.TRACERT_ENDPOINT?.trim() || env.LENS_TRACERT_ENDPOINT,
+  );
   if (collector === null) return;
   if (collector?.startsWith('/')) {
     const origin = URL.parse(publicOrigin ?? '');
@@ -34,7 +37,7 @@ export async function trackDesignExport(input: DesignExportCompletion, env = run
   }
   const endpoint = parseTracertEndpoint({
     endpoint: collector ?? DEFAULT_TRACERT_ENDPOINT,
-    spmA: vars.get('tracertSpmA') || env.TRACERT_SPMA?.trim() || CREATOR_TRACERT_SPM_A,
+    spmA: vars.get('tracertSpmA') || env.TRACERT_SPMA?.trim() || env.LENS_TRACERT_SPMA?.trim() || CREATOR_TRACERT_SPM_A,
     env: gate.env,
     testRunId: gate.env === 'test' ? testRunId : undefined,
   });

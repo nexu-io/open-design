@@ -9506,8 +9506,9 @@ export class SuperAgentConversations {
         }
         if (hasPersistedEntry && hasPreviewableCard && !verificationBlocked) {
           (active.deliveredDesignIds ??= new Set()).add(project.projectId);
-          if (recorded?.contentChanged && version && project.shelfProjectId && detail.revision
-            && (!version.revision || version.revision === revisions[project.shelfProjectId])) {
+          const savedNow = recorded?.contentChanged && version && project.shelfProjectId
+            && (!version.revision || version.revision === revisions[project.shelfProjectId]);
+          if (detail.revision && (existingCard || savedNow)) {
             active.pilotDelivery?.candidates.set(presented.id, detail.revision);
           }
           if (bridge && deliveryActor) {
