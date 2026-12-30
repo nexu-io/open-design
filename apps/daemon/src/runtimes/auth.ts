@@ -333,13 +333,16 @@ const AGENT_INSUFFICIENT_BALANCE_RE = new RegExp(
 // Explicit transient per-minute/per-second rate-window phrasing (OpenAI
 // "Rate limit reached for gpt-4o on requests per min (RPM)", Gemini
 // "Quota exceeded for quota metric '...requests per minute' ... RESOURCE_EXHAUSTED").
-// Checked before hard quota so transient 429s stay retryable RATE_LIMITED.
+// Deliberately excludes bare `quota metric` (Gemini also uses it for per-day
+// hard quotas) and `too many requests` (gateways prefix hard quotas with 429
+// Too Many Requests).
 const TRANSIENT_RATE_WINDOW_RE =
-  /\b(?:rate[ _-]?limit[ _-]?reached|requests?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|tokens?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|per[ _-]?(?:minute|second)|quota[ _-]?metric|rpm|tpm|qps|too many requests)\b/i;
+  /\b(?:rate[ _-]?limit[ _-]?reached|requests?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|tokens?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|per[ _-]?(?:minute|second)|rpm|tpm|qps)\b/i;
 
 // Hard quota / workspace credit exhaustion (non-retryable; HTTP 429).
-// Deliberately excludes bare `RESOURCE_EXHAUSTED` (Gemini uses it on transient
-// per-minute 429s) and `rate limit reached` (OpenAI transient RPM/TPM 429).
+// Bare `RESOURCE_EXHAUSTED` is handled separately below so non-Antigravity
+// HTTP 429 `RESOURCE_EXHAUSTED` stays on retryable `RATE_LIMITED` while bare
+// gRPC `RESOURCE_EXHAUSTED` (no `429`) and Antigravity stay on `QUOTA_EXCEEDED`.
 const AGENT_QUOTA_EXCEEDED_RE =
   /\b(session limit|usage limit|(?:session|usage|monthly|weekly|daily|individual|spend(?:ing)?|billing|plan|credit|quota)\s+limit\s+reached|quota reached|exceeded your current quota|billing (?:hard )?limit|insufficient[ _-]?quota|out of credits|(?:your )?workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method|quota exceeded)\b|DAILY_LIMIT_EXCEEDED/i;
 
@@ -553,18 +556,22 @@ export function classifyAgentServiceFailure(
     return 'AMR_INSUFFICIENT_BALANCE';
   }
   const hasExplicitHardQuota =
-    /\b(?:insufficient[ _-]?quota|exceeded your current quota|billing (?:hard )?limit|monthly usage limit|individual quota reached|workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method)\b|DAILY_LIMIT_EXCEEDED/i.test(
+    /\b(?:insufficient[ _-]?quota|exceeded your current quota|billing (?:hard )?limit|session limit|usage limit|monthly|weekly|daily|per[ _-]?(?:day|month)|quota reached|out of credits|(?:your )?workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method)\b|DAILY_LIMIT_EXCEEDED/i.test(
       value,
     );
   if (!hasExplicitHardQuota && TRANSIENT_RATE_WINDOW_RE.test(value)) {
     return 'RATE_LIMITED';
   }
   if (AGENT_QUOTA_EXCEEDED_RE.test(value)) return 'QUOTA_EXCEEDED';
-  if (
-    options?.agentId === 'antigravity' &&
-    /\bRESOURCE_EXHAUSTED\b/i.test(value)
-  ) {
-    return 'QUOTA_EXCEEDED';
+  if (/\bRESOURCE_EXHAUSTED\b/i.test(value)) {
+    // Keep parity with `isHardQuotaText` in `run-failure-classification.ts`:
+    // Antigravity (or bare `RESOURCE_EXHAUSTED` without HTTP 429) indicates
+    // hard quota exhaustion; non-Antigravity HTTP 429 `RESOURCE_EXHAUSTED`
+    // without hard-quota wording stays retryable `RATE_LIMITED`.
+    if (options?.agentId === 'antigravity' || !/\b429\b/.test(value)) {
+      return 'QUOTA_EXCEEDED';
+    }
+    return 'RATE_LIMITED';
   }
   if (AGENT_RATE_FAILURE_RE.test(value)) return 'RATE_LIMITED';
   if (AGENT_UPSTREAM_FAILURE_RE.test(value)) return 'UPSTREAM_UNAVAILABLE';

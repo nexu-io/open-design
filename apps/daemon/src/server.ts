@@ -16636,16 +16636,10 @@ export async function startServer({
           }
           flushVisibleAgentStderr();
           const message = String((ev as any).message || 'Claude Code stream error');
-          const failureText = [
-            message,
-            typeof (ev as any).code === 'string' ? (ev as any).code : '',
-            agentStdoutTail,
-            agentStderrTail,
-          ].join('\n');
-          // Do not scan `agentStdoutTail` for service error codes on a parsed
-          // Claude stream error frame: earlier assistant text frames live in
-          // `agentStdoutTail` and may quote phrases like "Prompt is too long"
-          // verbatim (#6979). Classify only the error frame and stderr.
+          // Do not scan `agentStdoutTail` for diagnostics or service error
+          // codes on a parsed Claude stream error frame: earlier assistant text
+          // frames live in `agentStdoutTail` and may quote phrases like
+          // "Prompt is too long", "fetch failed", or "401" verbatim (#6979).
           const errorSignalText = [
             message,
             typeof (ev as any).code === 'string' ? (ev as any).code : '',
@@ -16678,7 +16672,7 @@ export async function startServer({
                 agentId: def.id,
                 exitCode: 1,
                 stderrTail: agentStderrTail,
-                stdoutTail: failureText,
+                stdoutTail: message,
                 env: spawnedAgentEnv,
                 resolvedBin: agentLaunch.selectedPath,
               });

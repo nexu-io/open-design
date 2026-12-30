@@ -91,7 +91,7 @@ const SERVICE_ERROR_MESSAGE_RE =
   /usage limit|rate[ _-]?limit|quota|limit reached|insufficient|credit|balance|overloaded|unavailable|unauthor|authenticat|invalid[ _-]?(?:api[ _-]?)?key|api key|\/login|exhaust|too many requests|预扣费额度失败|余额不足|用户额度不足|额度不足/i;
 
 const TRANSIENT_OPENCODE_RATE_RE =
-  /\b(?:rate[ _-]?limit[ _-]?reached|requests?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|tokens?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|per[ _-]?(?:minute|second)|quota[ _-]?metric|rpm|tpm|qps|too many requests)\b/i;
+  /\b(?:rate[ _-]?limit[ _-]?reached|requests?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|tokens?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|per[ _-]?(?:minute|second)|rpm|tpm|qps)\b/i;
 
 const HARD_QUOTA_MESSAGE_RE =
   /\b(session limit|usage limit|(?:session|usage|monthly|weekly|daily|individual|spend(?:ing)?|billing|plan|credit|quota)\s+limit\s+reached|quota reached|quota exceeded|billing (?:hard )?limit|insufficient[ _-]?quota|exceeded your current quota)\b/i;
@@ -173,11 +173,9 @@ export function extractOpenCodeServiceFailure(
   let code: OpenCodeServiceFailure['code'] | null =
     statusCode != null ? codeFromStatus(statusCode) : null;
   if (code === 'RATE_LIMITED' && message) {
-    const isTransientWindow =
-      isModelWindowLimitFailure(message) ||
-      isMembershipConcurrencyLimitFailure(message) ||
-      TRANSIENT_OPENCODE_RATE_RE.test(message);
-    if (!isTransientWindow) {
+    const isRollingOrConcurrencyWindow =
+      isModelWindowLimitFailure(message) || isMembershipConcurrencyLimitFailure(message);
+    if (!isRollingOrConcurrencyWindow) {
       const classified = classifyAgentServiceFailure(message, { agentId: effectiveAgentId });
       if (
         classified === 'PROVIDER_PAYMENT_REQUIRED' ||
@@ -185,7 +183,10 @@ export function extractOpenCodeServiceFailure(
         classified === 'QUOTA_EXCEEDED'
       ) {
         code = classified;
-      } else if (HARD_QUOTA_MESSAGE_RE.test(message)) {
+      } else if (
+        !TRANSIENT_OPENCODE_RATE_RE.test(message) &&
+        HARD_QUOTA_MESSAGE_RE.test(message)
+      ) {
         code = 'QUOTA_EXCEEDED';
       }
     }

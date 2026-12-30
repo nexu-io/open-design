@@ -92,6 +92,29 @@ describe('extractOpenCodeServiceFailure', () => {
     expect(rpmFailure!.retryable).toBe(true);
   });
 
+  it('does not let 429 Too Many Requests or per-day quota metric mask hard quota or payment errors', () => {
+    const hardQuota429 =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=openai ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"Too many requests: You exceeded your current quota (insufficient_quota)"}}';
+    const f1 = extractOpenCodeServiceFailure(hardQuota429, { agentId: 'byok-opencode' });
+    expect(f1!.code).toBe('QUOTA_EXCEEDED');
+    expect(f1!.retryable).toBe(false);
+
+    const creditShortage429 =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=openrouter ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"Too many requests: This request requires more credits, or fewer max_tokens."}}';
+    const f2 = extractOpenCodeServiceFailure(creditShortage429, { agentId: 'byok-opencode' });
+    expect(f2!.code).toBe('PROVIDER_PAYMENT_REQUIRED');
+    expect(f2!.retryable).toBe(false);
+
+    const geminiPerDay =
+      'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=google ' +
+      'error={"error":{"name":"AI_APICallError","statusCode":429,"message":"Quota exceeded for quota metric Generate Content API requests per day"}}';
+    const f3 = extractOpenCodeServiceFailure(geminiPerDay, { agentId: 'byok-opencode' });
+    expect(f3!.code).toBe('QUOTA_EXCEEDED');
+    expect(f3!.retryable).toBe(false);
+  });
+
   it('classifies 429 or no-status insufficient credits/balance as non-retryable PROVIDER_PAYMENT_REQUIRED', () => {
     const line429 =
       'ERROR 2026-05-29T10:00:00 +5ms service=llm providerID=openrouter ' +

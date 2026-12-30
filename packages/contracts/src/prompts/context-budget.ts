@@ -24,6 +24,10 @@ const TRANSCRIPT_TURN_HEADER_RE = /^## (user|assistant)\r?$/gm;
 const LONG_CODE_OR_TOOL_BLOCK_RE =
   /(```[\s\S]*?```|<tool_result\b[\s\S]*?<\/tool_result>|<output\b[\s\S]*?<\/output>)/gi;
 const BASE64_BLOB_RE = /data:[a-z0-9.+-]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]{512,}/gi;
+// Strict image-only data URI pattern (no whitespace consumption) so non-image
+// base64 payloads (PDF/HTML/text) are never discounted as vision tiles and
+// trailing prose after an image URI is never swallowed.
+const IMAGE_DATA_URI_RE = /data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{512,}/gi;
 
 export type ContextBudgetAction =
   | 'pass'
@@ -245,7 +249,7 @@ function measureContentForBudget(content: unknown): { bytes: number; tokens: num
   if (typeof content === 'string') {
     const bytes = utf8ByteLength(content);
     let imageBlocks = 0;
-    const stripped = content.replace(BASE64_BLOB_RE, () => {
+    const stripped = content.replace(IMAGE_DATA_URI_RE, () => {
       imageBlocks += 1;
       return '';
     });
@@ -278,6 +282,15 @@ function measureContentForBudget(content: unknown): { bytes: number; tokens: num
         // character length; keep real wire bytes for the transport cap while
         // charging a bounded per-image token estimate.
         tokens += CONTEXT_BUDGET_IMAGE_BLOCK_TOKENS;
+      } else if (
+        block &&
+        typeof block === 'object' &&
+        (block as Record<string, unknown>).type === 'text' &&
+        typeof (block as Record<string, unknown>).text === 'string'
+      ) {
+        const textMetrics = measureContentForBudget((block as Record<string, unknown>).text);
+        const wrapperBytes = Math.max(0, blockBytes - textMetrics.bytes);
+        tokens += textMetrics.tokens + (wrapperBytes === 0 ? 0 : Math.ceil(wrapperBytes / 3));
       } else {
         tokens += blockBytes === 0 ? 0 : Math.ceil(blockBytes / 3);
       }
@@ -343,7 +356,7 @@ function compactHistoricalMessageContent(content: unknown): {
     const nextBlocks = content.map((block) => {
       if (!block || typeof block !== 'object') return block;
       const rec = block as Record<string, unknown>;
-      if (rec.type === 'image') {
+      if (isStructuredImageBlock(block)) {
         truncatedCount += 1;
         return {
           type: 'text',
@@ -382,7 +395,7 @@ function singleLinePlaceholderForContent(role: string, content: unknown): string
         const rec = block as Record<string, unknown>;
         if (rec.type === 'text' && typeof rec.text === 'string') {
           parts.push(rec.text);
-        } else if (rec.type === 'image') {
+        } else if (isStructuredImageBlock(block)) {
           imageCount += 1;
         }
       }
@@ -688,31 +701,23 @@ export function enforceDaemonTranscriptContextBudget(input: {
       : CONTEXT_BUDGET_MAX_SERIALIZED_BYTES;
 
   const parsed = parseDaemonTranscript(input.transcript);
-  const currentPromptText = (() => {
-    if (typeof input.currentPrompt === 'string' && input.currentPrompt.length > 0) {
-      return input.currentPrompt;
-    }
-    for (let i = parsed.turns.length - 1; i >= 0; i -= 1) {
-      if (parsed.turns[i]?.role === 'user') {
-        return parsed.turns[i]!.content;
-      }
-    }
-    return input.transcript;
-  })();
 
   let resetNativeSession = false;
+  let resumeTriggerTokens = 0;
 
   if (input.isResuming) {
     const resumeOverhead = input.resumeSystemOverhead ?? '';
-    // Match `composeChatUserRequestForAgent`: when `currentPrompt` is omitted
-    // on a resumed session, the daemon sends the full `message` (`transcript`),
-    // so count the actual payload that will be transmitted.
+    // Match `composeChatUserRequestForAgent`: when `currentPrompt` is a string
+    // (even empty, which renders the short placeholder), only it is sent; when
+    // omitted (`null`/`undefined`), the daemon sends the full `transcript`.
     const resumeUserText =
-      typeof input.currentPrompt === 'string' && input.currentPrompt.length > 0
-        ? input.currentPrompt
+      typeof input.currentPrompt === 'string'
+        ? (input.currentPrompt.trim() ? input.currentPrompt : '(No extra typed instruction.)')
         : input.transcript;
-    const turnBytes = utf8ByteLength(resumeOverhead) + utf8ByteLength(resumeUserText);
-    const turnTokens = turnBytes === 0 ? 0 : Math.ceil(turnBytes / 3);
+    const overheadMetrics = measureContentForBudget(resumeOverhead);
+    const userMetrics = measureContentForBudget(resumeUserText);
+    const turnBytes = overheadMetrics.bytes + userMetrics.bytes;
+    const turnTokens = overheadMetrics.tokens + userMetrics.tokens;
     const stored =
       typeof input.storedInputTokens === 'number' &&
       Number.isFinite(input.storedInputTokens) &&
@@ -741,12 +746,15 @@ export function enforceDaemonTranscriptContextBudget(input: {
     // Native session + current turn exceeds budget: clear old session and
     // fall through to fresh-session compaction over the full transcript.
     resetNativeSession = true;
+    resumeTriggerTokens = totalResumeTokens;
   }
 
   if (parsed.turns.length === 0) {
     // Raw single-turn prompt without `## user` / `## assistant` headers.
-    const totalBytes = utf8ByteLength(input.systemPrompt) + utf8ByteLength(input.transcript);
-    const totalTokens = totalBytes === 0 ? 0 : Math.ceil(totalBytes / 3);
+    const sysMetrics = measureContentForBudget(input.systemPrompt);
+    const transcriptMetrics = measureContentForBudget(input.transcript);
+    const totalBytes = sysMetrics.bytes + transcriptMetrics.bytes;
+    const totalTokens = sysMetrics.tokens + transcriptMetrics.tokens;
     if (totalTokens <= budgetTokens && totalBytes <= maxBytes) {
       return {
         ok: true,
@@ -758,7 +766,7 @@ export function enforceDaemonTranscriptContextBudget(input: {
         windowTokens: window.windowTokens,
         windowSource: window.source,
         estimatedTokensBefore: resetNativeSession
-          ? Math.max(totalTokens, (input.storedInputTokens ?? 0) + estimatePromptTokens(currentPromptText))
+          ? Math.max(totalTokens, resumeTriggerTokens)
           : totalTokens,
         estimatedTokensAfter: totalTokens,
         estimatedBytesBefore: totalBytes,
@@ -829,10 +837,7 @@ export function enforceDaemonTranscriptContextBudget(input: {
     windowTokens: historyResult.windowTokens,
     windowSource: historyResult.windowSource,
     estimatedTokensBefore: resetNativeSession
-      ? Math.max(
-          historyResult.estimatedTokensBefore,
-          (input.storedInputTokens ?? 0) + estimatePromptTokens(currentPromptText),
-        )
+      ? Math.max(historyResult.estimatedTokensBefore, resumeTriggerTokens)
       : historyResult.estimatedTokensBefore,
     estimatedTokensAfter: historyResult.estimatedTokensAfter,
     estimatedBytesBefore: historyResult.estimatedBytesBefore,

@@ -214,38 +214,37 @@ function collectFailureText(input: RunFailureClassificationInput): string {
 }
 
 const TRANSIENT_RATE_WINDOW_RE =
-  /\b(?:rate[ _-]?limit[ _-]?reached|requests?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|tokens?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|per[ _-]?(?:minute|second)|quota[ _-]?metric|rpm|tpm|qps|too many requests)\b/i;
+  /\b(?:rate[ _-]?limit[ _-]?reached|requests?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|tokens?[ _-]?per[ _-]?(?:min(?:ute)?|sec(?:ond)?)|per[ _-]?(?:minute|second)|rpm|tpm|qps)\b/i;
 
-function isHardQuotaText(text: string): boolean {
+function isHardQuotaText(text: string, agentId?: string | null): boolean {
   // Standalone `\bquota\b` is intentionally absent: advisory phrases such as
   // "checking quota" in the daemon's own empty-output fallback message would
   // otherwise match, misclassifying a retryable empty_output run as a
   // non-retryable hard quota exhaustion.  Specific exhaustion phrases are
   // listed below instead.
   //
-  // Explicit transient rate-window phrasing (OpenAI "Rate limit reached for
-  // gpt-4o on requests per min (RPM)", Gemini "Quota exceeded for quota metric
-  // '...requests per minute' ... RESOURCE_EXHAUSTED") stays on retryable
-  // `rate_limit_429` unless accompanied by explicit plan/billing exhaustion.
+  // Explicit transient per-minute/per-second rate-window phrasing (OpenAI
+  // "Rate limit reached for gpt-4o on requests per min (RPM)", Gemini
+  // "Quota exceeded for quota metric '...requests per minute' ... RESOURCE_EXHAUSTED")
+  // stays on retryable `rate_limit_429` unless accompanied by explicit plan/
+  // daily/monthly/billing exhaustion.
   const hasExplicitHardQuota =
-    /\b(?:insufficient[ _-]?quota|exceeded your current quota|billing (?:hard )?limit|monthly usage limit|individual quota reached|workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method)\b|DAILY_LIMIT_EXCEEDED/i.test(
+    /\b(?:insufficient[ _-]?quota|exceeded your current quota|billing (?:hard )?limit|session limit|usage limit|monthly|weekly|daily|per[ _-]?(?:day|month)|quota reached|out of credits|(?:your )?workspace is out of credits|add credits to continue|ask your workspace owner to refill|no payment method)\b|DAILY_LIMIT_EXCEEDED/i.test(
       text,
     );
   if (!hasExplicitHardQuota && TRANSIENT_RATE_WINDOW_RE.test(text)) {
     return false;
   }
-  // `quota reached` covers Antigravity's upstream log line:
-  //   RESOURCE_EXHAUSTED (code 429): Individual quota reached.
-  // `RESOURCE_EXHAUSTED` catches the same log when the phrase portion is
-  // truncated or arrives separately — it is the gRPC status code that
-  // Antigravity uses exclusively for per-model quota exhaustion (bare
-  // `RESOURCE_EXHAUSTED` without HTTP 429/transient phrasing stays hard_quota).
+  // Keep parity with `classifyAgentServiceFailure` in `auth.ts`:
+  // Antigravity (or bare `RESOURCE_EXHAUSTED` without HTTP 429) indicates hard
+  // quota exhaustion; non-Antigravity HTTP 429 `RESOURCE_EXHAUSTED` without
+  // hard-quota wording stays retryable `rate_limit_429`.
   if (
     /\bRESOURCE_EXHAUSTED\b/i.test(text) &&
+    agentId !== 'antigravity' &&
     /\b429\b/.test(text) &&
-    !/\b(?:quota reached|individual quota|upgrade your subscription|monthly|daily|session limit|usage limit|exceeded your current quota|insufficient[ _-]?quota|out of credits)\b/i.test(
-      text,
-    )
+    !hasExplicitHardQuota &&
+    !/\bupgrade your subscription\b/i.test(text)
   ) {
     return false;
   }
@@ -1502,7 +1501,7 @@ function classifyRunFailureBase(
     errorCode === 'QUOTA_EXCEEDED' ||
     serviceFailure === 'RATE_LIMITED' ||
     serviceFailure === 'QUOTA_EXCEEDED' ||
-    isHardQuotaText(text) ||
+    isHardQuotaText(text, input.agentId) ||
     isRateLimitText(text)
   ) {
     // Checked BEFORE the hard-quota reading: vela phrases its rolling per-model
@@ -1522,7 +1521,7 @@ function classifyRunFailureBase(
     const hardQuota =
       errorCode === 'QUOTA_EXCEEDED' ||
       serviceFailure === 'QUOTA_EXCEEDED' ||
-      isHardQuotaText(text);
+      isHardQuotaText(text, input.agentId);
     const retryable = hardQuota || workspaceCredits ? false : (retryableHint ?? true);
     return classification(
       'rate_limit',

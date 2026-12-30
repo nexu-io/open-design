@@ -290,6 +290,22 @@ describe('enforceDaemonTranscriptContextBudget', () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     expect(res.resetNativeSession).toBe(true);
+    expect(res.estimatedTokensBefore).toBeGreaterThan(res.budgetTokens);
+
+    // Explicit empty string currentPrompt sends the short placeholder on resume,
+    // not the full transcript, so it must not falsely trigger session reset.
+    const resEmptyCurrent = enforceDaemonTranscriptContextBudget({
+      systemPrompt: 'System',
+      transcript,
+      currentPrompt: '',
+      isResuming: true,
+      storedInputTokens: 85_000,
+      metadataContextWindowTokens: 128_000,
+    });
+    expect(resEmptyCurrent.ok).toBe(true);
+    if (!resEmptyCurrent.ok) return;
+    expect(resEmptyCurrent.action).toBe('pass');
+    expect(resEmptyCurrent.resetNativeSession).toBe(false);
 
     // With explicit `currentPrompt`, only the current turn is counted on resume.
     const resExplicit = enforceDaemonTranscriptContextBudget({
@@ -373,6 +389,56 @@ describe('enforceDaemonTranscriptContextBudget', () => {
     if (!openaiResult.ok) return;
     expect(openaiResult.action).toBe('pass');
     expect(openaiResult.estimatedTokensAfter).toBeLessThan(5_000);
+
+    // Non-image data URIs (e.g. inline base64 PDF) must NOT get the 1,600-token
+    // image discount and should still be rejected when exceeding the budget.
+    const pdfResult = enforceMessageHistoryContextBudget({
+      systemPrompt: 'You are a design assistant.',
+      messages: [
+        {
+          role: 'user',
+          content: `data:application/pdf;base64,${'B'.repeat(400_000)}`,
+        },
+      ],
+      model: 'gpt-4o',
+    });
+    expect(pdfResult.ok).toBe(false);
+    if (!pdfResult.ok) {
+      expect(pdfResult.action).toBe('rejected_prompt_too_large');
+    }
+
+    // Historical `image_url` and `input_image` blocks fold cleanly in Level 1
+    // when multi-turn byte size exceeds the 4 MiB ceiling (not raw JSON base64).
+    const bigImg = 'C'.repeat(2_200_000);
+    const multiImageResult = enforceMessageHistoryContextBudget({
+      systemPrompt: 'System',
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'First screenshot' },
+            { type: 'image_url', image_url: { url: `data:image/png;base64,${bigImg}` } },
+          ],
+        },
+        { role: 'assistant', content: 'Noted.' },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: 'Second screenshot' },
+            { type: 'input_image', image_url: `data:image/png;base64,${bigImg}` },
+          ],
+        },
+        { role: 'assistant', content: 'Noted.' },
+        { role: 'user', content: 'Finalize the layout' },
+      ],
+      model: 'claude-sonnet-4-5',
+    });
+    expect(multiImageResult.ok).toBe(true);
+    if (!multiImageResult.ok) return;
+    expect(multiImageResult.compacted).toBe(true);
+    const serialized = JSON.stringify(multiImageResult.messages);
+    expect(serialized).toContain('[historical image omitted to fit context budget]');
+    expect(serialized).not.toContain('truncated historical block');
   });
 
   it('resolves 200k default context window for cursor-agent, antigravity, and claude family aliases', () => {
