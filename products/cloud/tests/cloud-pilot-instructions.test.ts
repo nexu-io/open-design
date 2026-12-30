@@ -255,7 +255,9 @@ describe('Pilot generalized System Prompt (L1 + Cloud L2)', () => {
     const l2 = buildCloudHostEnvironment();
     assert.ok(PILOT_INSTRUCTIONS_VERSION >= 31);
     assert.match(l2, /exact full filename or relative path/i);
-    assert.match(l2, /server_busy.*provider_error/i);
+    assert.match(l2, /Never resubmit uncertain jobs/);
+    assert.match(l2, /server_busy.*provider_error.*429\/5xx.*temporary/i);
+    assert.match(l2, /quote amounts in two-decimal USD \(\$X\.XX\), never raw credits/);
     assert.match(l2, /permanently unavailable/i);
   });
 
@@ -291,6 +293,25 @@ describe('Pilot generalized System Prompt (L1 + Cloud L2)', () => {
     assert.match(l2, /motion project takes `title` and `requirements` \(or `prompt`\), or `templateId` to clone a template/i);
   });
 
+  it('bounds web search and grounds claims in returned evidence (OPEND-10196)', () => {
+    const rule = buildCloudHostEnvironment().split('\n').find(line => line.includes('**Web search**'));
+    assert.ok(rule);
+    assert.match(rule, /`opendesign_web_search` only for requested searches or fact checks/);
+    assert.match(rule, /0 calls if absent or user forbids web access/);
+    assert.match(rule, /short entity names.*At most 2 calls per turn/);
+    assert.match(rule, /Stop on error or unavailability, no retries/);
+    assert.match(rule, /Answer when evidence suffices.*Only for off-topic or background-only first hits, refine once then stop/);
+    assert.match(rule, /only facts directly supported by this turn's snippets, each with `\[title\]\(url\)`/);
+    assert.match(rule, /Preserve disagreements.*gaps unverified this turn, never fill from memory/);
+    assert.match(rule, /unread URLs say you cannot open live pages, only see snippets.*pasted text or a screenshot/);
+    assert.match(rule, /Never offer to open links or describe, summarize or quote .*layout, titles, copy, link labels or policies from memory/);
+    assert.doesNotMatch(rule, /known purpose|general purpose if known/);
+    assert.match(rule, /No `bash` or script lookups for search, Q&A or URL questions/);
+    assert.match(rule, /only URLs supplied this turn for cloning, visual inspiration or product marketing if network allowed/);
+    assert.match(rule, /For image files use `opendesign_image_search`/);
+    assert.doesNotMatch(rule, /after reading the page|<=5|topic=/);
+  });
+
   it('enforces cloud web/stock image search & project import guardrails across L2 and skills-v2 (OPEND-7028)', () => {
     const l2 = buildCloudHostEnvironment();
     const full = buildPilotInstructions();
@@ -302,18 +323,13 @@ describe('Pilot generalized System Prompt (L1 + Cloud L2)', () => {
       'utf8',
     );
 
-    assert.ok(PILOT_INSTRUCTIONS_VERSION >= 48);
+    assert.ok(PILOT_INSTRUCTIONS_VERSION >= 49);
     assert.ok(Buffer.byteLength(full, 'utf8') < PILOT_INSTRUCTIONS_MAX_BYTES);
 
     // Casual chat & factual/live Q&A stay exempt from project creation and Choice Cards in L1
     const l1 = buildBusinessInstructions();
     assert.match(l1, /casual chat, Q&A, consultation\/inspection and ask-first stay exempt/);
     assert.match(l1, /Answer casual chat, Q&A.*without creating\/editing projects, Choice Cards, or spending/i);
-
-    // General web search guardrails in L2
-    assert.match(l2, /only when `opendesign_web_search` is in this turn's tools/i);
-    assert.match(l2, /<=5` queries, `topic="general"\|"news"`/);
-    assert.match(l2, /cite returned `\[title\]\(url\)` sources \(never fabricate URLs\)/i);
 
     // Backward-compatible tool presence guard & offline/no-network zero-call redline
     assert.match(l2, /only when `opendesign_image_search` and `opendesign_image_import` are in this turn's tools/i);
@@ -333,7 +349,7 @@ describe('Pilot generalized System Prompt (L1 + Cloud L2)', () => {
     assert.match(l2, /`assets\/stock\/credits\.json`/);
     assert.match(l2, /`attribution_required: true`/);
     assert.match(l2, /cap per-slot retries at \*\*2\*\*.*`exhausted_slots`/i);
-    assert.match(l2, /`1280×768` and `390×844`/);
+    assert.match(l2, /follow runtime check limits when testing `1280×768` and `390×844`/);
 
     // Portable skills-v2 guidance stays aligned without hardcoding opendesign_* tool literals
     for (const [label, doc] of [
