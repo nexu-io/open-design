@@ -1603,20 +1603,16 @@ it('uses the drawer below 768px and restores the sidebar on resize', async () =>
   expect(container.querySelector('.om-home-topnav')).toBeNull();
 });
 
-it.each([
-  ['Plugins', '/plugins'],
-  ['Community', '/explore/community'],
-])('keeps %s reachable from the sidebar menu', async (label, path) => {
+it.each([767, 1280])('omits the former overflow destinations from navigation at %s px', async width => {
+  vi.stubGlobal('innerWidth', width);
   history.replaceState(null, '', '/explore');
   await mount();
-  await click('More');
-  const items = () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
-  await waitForMount(() => items().some(item => item.textContent === label), label);
-  expect(items().some(item => item.textContent === 'HTML Hub')).toBe(true);
-  await act(async () => items().find(item => item.textContent === label)!.click());
-  expect(location.pathname).toBe(path);
-  expect(container.querySelector('.om-app-sidebar')).not.toBeNull();
-  expect(container.querySelector('.om-home-topnav')).toBeNull();
+  if (width < 768) await click('Open sidebar');
+  const nav = document.querySelector('.om-app-sidebar-nav')!;
+  expect(nav).not.toBeNull();
+  const labels = [...nav.querySelectorAll('.om-app-sidebar-item-label')].map(node => node.textContent);
+  expect(labels).toContain('Library');
+  for (const label of ['More', 'HTML Hub', 'Community', 'Plugins']) expect(labels).not.toContain(label);
 });
 
 it('keeps primary destinations in the sidebar across Explore, studios and generators', async () => {
@@ -1635,7 +1631,7 @@ it('keeps primary destinations in the sidebar across Explore, studios and genera
   expect(container.querySelector('.om-app-sidebar-new-task')?.getAttribute('aria-current')).toBe('page');
   const railNav = container.querySelector('.om-app-sidebar nav.om-app-sidebar-nav')!;
   const railDestinations = [...railNav.querySelectorAll('button')].map(node => node.querySelector('.om-app-sidebar-item-label')?.textContent?.trim());
-  expect(railDestinations).toEqual(['Explore inspiration', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio', 'Video', 'Image', 'Audio', 'More']);
+  expect(railDestinations).toEqual(['Explore inspiration', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio', 'Video', 'Image', 'Audio']);
   expect([...railNav.querySelectorAll('[data-badge]')].map(node => [node.getAttribute('data-studio'), node.getAttribute('data-badge')])).toEqual([['tv', 'NEW']]);
   expect(railNav.querySelector('[data-studio="ads"] [data-sidebar-icon]')?.getAttribute('data-sidebar-icon')).toBe('ads-studio-line');
   const createAction = container.querySelector('.om-app-sidebar .om-app-sidebar-new-task')!;
@@ -1769,7 +1765,7 @@ it('localizes every sidebar destination in Chinese', async () => {
   const railNav = container.querySelector('.om-app-sidebar nav.om-app-sidebar-nav')!;
   const railDestinations = [...railNav.querySelectorAll('button')].map(node => node.querySelector('.om-app-sidebar-item-label')?.textContent?.trim());
   expect(railNav.querySelector('[role="group"][aria-label="快速生成"] h2')?.textContent).toBe('快速生成');
-  expect(railDestinations).toEqual(['灵感探索', '资产库', 'MCP', '营销广告', '影视漫剧', '视频工作室', '设计工作室', '游戏工作室', '视频', '图片', '音频', '更多']);
+  expect(railDestinations).toEqual(['灵感探索', '资产库', 'MCP', '营销广告', '影视漫剧', '视频工作室', '设计工作室', '游戏工作室', '视频', '图片', '音频']);
   expect(container.querySelector('.om-app-sidebar-tasks .om-sa-chat-empty')?.textContent).toBe('创作任务会记录在这里');
   expect(container.querySelector('.om-app-sidebar .om-app-sidebar-new-task .om-app-sidebar-item-label')?.textContent?.trim()).toBe('创作');
 });
@@ -2321,7 +2317,6 @@ it('opens the same libraries from the home capability index and filtered Explore
   const templatesUrl = location.href;
   await click('Close template library');
 
-  expect(button('More')).toBeTruthy();
   expect(container.querySelector('.om-app-sidebar')?.textContent).not.toContain('Skills');
   const footerSkills = () => container.querySelector<HTMLButtonElement>('.om-explore-host:not([hidden]) .om-index-skills .om-subtitle button')!;
   const openAndClose = async (getTrigger: () => HTMLButtonElement) => {

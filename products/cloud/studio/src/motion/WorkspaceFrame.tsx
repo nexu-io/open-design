@@ -1088,16 +1088,10 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     connectionEntry.current = 'app_header';
     navigatePage({ settings: 'mcp', templates: false, mcpExample: example ?? null, ...(client && { client, setup: 'agent' }), ...(keepWorkspaceRail && { workspaceRail: true }) }, false, fromPage ? 'from-page' : undefined);
   };
-  const openPage = (target: 'explore' | 'inspiration' | 'community' | 'html-community' | 'profile' | 'mcp' | 'plugins' | 'agent', client?: McpClient, example?: string) => {
+  const openPage = (target: 'explore' | 'inspiration' | 'html-community' | 'profile' | 'mcp' | 'plugins' | 'agent', client?: McpClient, example?: string) => {
     if (target === 'explore') { openHome(); return; }
     if (target === 'inspiration') {
       navigatePage({ explore: true, workspaceRail: true, community: null, medium: null, templates: false });
-      return;
-    }
-    if (target === 'community') {
-      const targetUrl = new URL(workspacePageHref(studioHref(), { explore: true, workspaceRail: true, community: null, medium: null, templates: false }), location.origin);
-      targetUrl.pathname = HOME_COMMUNITY_PATH;
-      writeWorkspaceHistory(targetUrl);
       return;
     }
     if (target === 'html-community') { openHtmlCommunity(); return; }

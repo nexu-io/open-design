@@ -1,4 +1,3 @@
-import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import { workspaceSearchTargets } from './workspaceSearchTargets';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
 import { Button } from 'open-design-ui/button';
@@ -487,7 +486,7 @@ export type AppNavigationProps = {
   onOpenOdi?: () => void;
   onOpenAgentStart?: (mode: SuperAgentRouteMode | null) => void;
   onSelectChat: (chatId: string) => void;
-  onOpenPage: (page: 'explore' | 'inspiration' | 'community' | 'html-community' | 'profile' | 'mcp' | 'plugins' | 'agent', client?: McpClient) => void;
+  onOpenPage: (page: 'explore' | 'inspiration' | 'html-community' | 'profile' | 'mcp' | 'plugins' | 'agent', client?: McpClient) => void;
   onNavigate: (destination: StudioDestination | null) => void;
   onNavigateSound?: (destination: StudioDestination, soundTab?: SoundTabId | null) => void;
   onChooseStudio: (studio: CreativeStudio, kind?: Modality) => void;
@@ -1000,12 +999,6 @@ export function AppSidebar({
     </Button>
   );
 
-  const openMore = (target: 'html-community' | 'community' | 'plugins') => {
-    reportCreativeClick(trackingPage, 'creative_nav', 'nav_more', {
-      navTarget: target === 'html-community' ? 'html_community' : target, inOverflow: true,
-    }, undefined, { rail: routeCtx });
-    navigateAndClose(() => onOpenPage(target));
-  };
   const onBrandClick = () => {
     if (!routeCtx.suppressed) trackV2ElementClicked({
       page: routeCtx.page, scene: routeCtx.scene, area: 'workspace_rail', element: 'brand_logo', nav_target: 'home',
@@ -1686,21 +1679,6 @@ export function AppSidebar({
           </div>
             </>
           )}
-          <Menu
-            modal={false}
-            side="right"
-            align="start"
-            aria-label={t('More')}
-            className="om-selection-panel om-menu-panel"
-            trigger={<Button variant="plain" type="button" className="om-app-sidebar-item" onPointerEnter={closeFlyoutNow}>
-              <RiMore2Line size={16} />
-              <span className="om-app-sidebar-item-label">{t('More')}</span>
-            </Button>}
-          >
-            {htmlCommunityAvailable() && <MenuItem onClick={() => openMore('html-community')}>{t('HTML Hub', undefined, 'home nav')}</MenuItem>}
-            {gamesEnabled && <MenuItem onClick={() => openMore('community')}>{t('Community', undefined, 'home nav')}</MenuItem>}
-            <MenuItem onClick={() => openMore('plugins')}>{t('Plugins')}</MenuItem>
-          </Menu>
         </nav>
 
         <SectionErrorBoundary section="sidebar-tasks" resetKey={currentPage}>
