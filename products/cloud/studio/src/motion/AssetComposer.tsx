@@ -291,6 +291,11 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     ? Math.max(1, Math.min(4, Math.round(value)))
     : 1;
   const [mentionOpen, setMentionOpen] = useState(false);
+  const [featureSettingsOpen, setFeatureSettingsOpen] = useState(false);
+  useEffect(() => {
+    if (!active) setFeatureSettingsOpen(false);
+    return () => setFeatureSettingsOpen(false);
+  }, [active]);
   const [batchCount, setBatchCount] = useState(() => clampedBatchCount(draft.batchCount));
   const prevSceneIdRef = useRef(scene?.id);
   useEffect(() => {
@@ -1080,6 +1085,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     parametersTitle={studio?.homeMediaControls ? t('Generation parameters') : undefined}
     renderImagePicker={isDock && studio ? settings => renderModelPicker({
       ...settings,
+      open: active && settings.open,
       anchor: dockCardRef,
       automatic: resolvedModels.automatic,
       autoSelected: !modelId,
@@ -1453,7 +1459,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       {settingsLabel}<RiArrowDownSLine size={14} />
     </Button>;
     const featureControl = (feature === 'relight' || (home && videoFeatureRule)) && (home ? (
-      <Popover trigger={featureTrigger} side="top" align="start" initialFocus={false} aria-label={settingsLabel}
+      <Popover open={active && featureSettingsOpen} onOpenChange={setFeatureSettingsOpen} trigger={featureTrigger} side="top" align="start" initialFocus={false} aria-label={settingsLabel}
         className="om-sa-mode-popover om-sa-params-popover om-parameter-popover om-sa-motion-settings om-home-lighting">
         <div className="om-sa-mode-menu" data-video-feature={videoFeature}>
           <div className="om-sa-mode-menu-head"><span className="om-sa-popover-label">{videoFeatureRule ? t(scene!.label) : t('Parameters')}</span></div>

@@ -128,7 +128,7 @@ type ModeEditor = { kind: MediaTool['kind']; tool?: MediaTool; seed?: AssetDraft
 
 export default function MediaConversation({ thread, media, active, headerNavigation, renderAgent }: {
   thread: MediaThread; media: ReturnType<typeof useMediaThreads>; active: boolean; headerNavigation?: ReactNode;
-  renderAgent: (switchMode: (kind: CreationType) => void) => ReactNode;
+  renderAgent: (switchMode: (kind: CreationType) => void, agentActive: boolean) => ReactNode;
 }) {
   const { t } = useI18n();
   const [renaming, setRenaming] = useState(false);
@@ -218,7 +218,7 @@ export default function MediaConversation({ thread, media, active, headerNavigat
     {(error || media.error) && <div role="alert">{error || t('Could not load tasks. Retrying…')}</div>}
     <footer>
       {agentVisited && <Activity mode={currentKind === 'agent' ? 'visible' : 'hidden'}>
-        {renderAgent(switchMode)}
+        {renderAgent(switchMode, active && currentKind === 'agent')}
       </Activity>}
       {modes.map(({ kind, tool, seed, revision }) => (
         <Activity key={kind} mode={currentKind === kind ? 'visible' : 'hidden'}>

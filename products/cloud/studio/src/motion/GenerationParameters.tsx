@@ -156,6 +156,7 @@ export function GenerationParameters({ modelLocked, isLockedParameter, onLockedP
   const settingsLabelId = useId();
   const settingsSummaryId = useId();
   const [openPopover, setOpenPopover] = useState<string | null>(null);
+  useEffect(() => () => setOpenPopover(null), []);
   const popoverOpenChange = (key: string) => (next: boolean) => {
     setOpenPopover(current => (next ? key : current === key ? null : current));
   };
