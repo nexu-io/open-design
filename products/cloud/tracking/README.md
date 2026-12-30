@@ -1009,7 +1009,7 @@ Include late terminal updates for those attempts. Keep exports outside the repo.
 Run the following from the checkout root.
 
 ```sh
-node scripts/media-reliability.ts < /path/to/generation-events.jsonl
+node products/cloud/scripts/media-reliability.ts < /path/to/generation-events.jsonl
 ```
 
 The report deduplicates by `generation_id` and `attempt_no`. A terminal result

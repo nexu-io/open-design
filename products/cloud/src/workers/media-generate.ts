@@ -691,9 +691,9 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       },
     };
     const balanceActorId = spec.accountId ?? spec.appUserId ?? spec.externalUserId ?? 'anon';
-    if (claimedFromRunning && claimedJob.state === 'cancelling') {
+    const finishClaimedCancellation = async (acceptedId: string | null) => {
       const cancelNow = new Date();
-      await deps.db
+      const cancelled = await deps.db
         .update(jobs)
         .set(
           asUpdate(jobs, {
@@ -706,13 +706,21 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
             updatedAt: cancelNow,
           }),
         )
-        .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.claimToken, claimToken)));
+        .where(and(eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.claimToken, claimToken), eq(jobs.state, 'cancelling')))
+        .returning({ id: jobs.id });
+      if (!cancelled.length) {
+        terminalHandled = true;
+        throw new ClaimTokenLostError();
+      }
       await publishProgress('cancelled', 'cancelled', 0);
       emitMediaResult('cancelled', 0);
       // fail-open: cleanup must not hide the cancellation result.
       await settleGenerationReservation(deps.db, 'released').catch(() => {});
       terminalHandled = true;
-      return { jobId, state: 'cancelled', ...(claimedJob.remoteId ? { remoteId: claimedJob.remoteId } : {}) };
+      return { jobId, state: 'cancelled' as const, ...(acceptedId ? { remoteId: acceptedId } : {}) };
+    };
+    if (claimedFromRunning && claimedJob.state === 'cancelling') {
+      return await finishClaimedCancellation(claimedJob.remoteId);
     }
     const recordBalanceCircuitIfApplicable = async (err: unknown) => {
       if (spec.billingRoute !== 'platform' || spec.requireSignupGrant || !deps.coordination) return;
@@ -1001,14 +1009,18 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         )
         .where(and(
           eq(jobs.id, jobId), eq(jobs.workspaceId, workspaceId), eq(jobs.claimToken, claimToken),
-          checkpointed ? and(eq(jobs.state, 'running'), or(isNull(jobs.remoteId), eq(jobs.remoteId, receiptId))) : undefined,
+          // Cancellation may commit while the upstream POST is still in flight.
+          checkpointed ? and(
+            or(eq(jobs.state, 'running'), eq(jobs.state, 'cancelling')),
+            or(isNull(jobs.remoteId), eq(jobs.remoteId, receiptId)),
+          ) : undefined,
         ))
-        .returning({ id: jobs.id });
+        .returning({ id: jobs.id, state: jobs.state });
       let persisted;
       try {
         persisted = await persistReceipt();
       } catch (error) {
-        if (!checkpointed || callCtx.signal.aborted) throw error;
+        if (!checkpointed) throw error;
         // An interrupted write may already have committed. Repeat only this fenced
         // update, never the upstream request, accepting the same receipt on replay.
         try {
@@ -1026,8 +1038,11 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         }
       }
       if (persisted.length === 0) {
+        // A newer owner or a different receipt must not be finalized by this attempt.
+        terminalHandled = true;
         throw new ClaimTokenLostError();
       }
+      if (persisted[0].state === 'cancelling') return await finishClaimedCancellation(receiptId);
       claimedJob = { ...claimedJob, remoteId, deadlineAt: persistedDeadline };
       await markMediaInFlight(deps, workspaceId, spec.modality, jobId);
       await publishProgress('running', 'submitted', 25);

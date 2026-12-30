@@ -437,6 +437,10 @@ describe('OPEND-8056 & OPEND-8135: Image param compat, preflight guidance, cross
     });
     assert.deepEqual(preflight('1280x720'), { aspect_ratio: '16:9', resolution: '1K' });
     assert.throws(() => preflight('1280x720', true), /Size 1280x720 is not supported/);
+    for (const [size, ratio] of [['2816x1584', '16:9'], ['1584×2816', '9:16']] as const) {
+      assert.deepEqual(preflight(size), { aspect_ratio: ratio, resolution: '2K' });
+      assert.throws(() => preflight(size, true), /is not supported/);
+    }
     // Store covers and wide banners still send the legacy 1600×900 preset.
     for (const size of ['1600x900', '1600×900']) {
       assert.deepEqual(preflight(size), { aspect_ratio: '16:9', resolution: '1K' });
