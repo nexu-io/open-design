@@ -39,12 +39,10 @@
 
 @keyframes bfBannerColdReveal {
   from {
-    max-height: 0;
     opacity: 0;
-    transform: translateY(-6px);
+    transform: translateY(-4px);
   }
   to {
-    max-height: 240px;
     opacity: 1;
     transform: translateY(0);
   }
@@ -129,6 +127,7 @@
   flex: 0 1 auto;
   min-width: 0;
   margin: 0;
+  contain: layout style;
   color: var(--motion-yearend-arcade-white);
   font-size: var(--motion-text-body);
   line-height: 1.4;
@@ -137,6 +136,11 @@
   white-space: normal;
   text-align: center;
   text-wrap: balance;
+}
+
+.offerRotating {
+  flex: 0 1 560px;
+  width: min(560px, 100%);
 }
 
 .offer b {
@@ -257,11 +261,16 @@
   }
   .offer {
     flex: 0 1 auto;
+    width: auto;
     min-width: 0;
     font-size: var(--motion-text-sm);
     line-height: 1.35;
     white-space: normal;
     text-align: center;
+  }
+  .offerRotating {
+    flex: 0 1 440px;
+    width: min(440px, 100%);
   }
   .cta {
     margin-left: var(--motion-space-2);
@@ -318,6 +327,8 @@
   .offer {
     grid-column: 1;
     grid-row: 2;
+    flex: initial;
+    width: auto;
     font-size: var(--motion-text-md);
     line-height: 1.38;
     white-space: normal;

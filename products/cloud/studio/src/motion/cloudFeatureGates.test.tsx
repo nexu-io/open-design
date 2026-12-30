@@ -299,7 +299,9 @@ describe('Cloud Phase 1 feature gates', () => {
     expect(container.textContent).toContain('Generate turnarounds & queue');
     expect(document.querySelector('[data-testid="floating-help-widget"]')).toBeNull();
     expect(container.querySelector('.od-wa-queue-toggle')).toBeNull();
-    expect(container.querySelector('.od-wa-pane-queue')?.textContent).toContain('Choose files for ZIP');
+    const exportButton = [...container.querySelectorAll('.od-wa-pane-queue button')]
+      .find(button => button.textContent?.trim() === 'Choose files for ZIP');
+    expect(exportButton).toBeDefined();
     expect(container.querySelector('.od-wa-stage')).not.toBeNull();
     if (width !== 390) {
       expect(container.querySelector('.om-app-sidebar-foot')?.textContent).toContain('Help');

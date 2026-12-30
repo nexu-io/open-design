@@ -1,3 +1,4 @@
+import { usePendingAction } from './usePendingAction';
 import { Button } from 'open-design-ui/button';
 import { Modal } from 'open-design-ui/modal';
 import { useEffect, useRef, useState } from 'react';
@@ -43,6 +44,7 @@ export function McpTemplateShowcase({ enabled, brandKitEnabled, initialCategory,
   const [videoErrors, setVideoErrors] = useState<Record<string, boolean>>({});
   const [copiedCardId, setCopiedCardId] = useState<string | null>(null);
   const [manualCopy, setManualCopy] = useState<{ id: string; instruction: string } | null>(null);
+  const copyAction = usePendingAction();
   const latestCopy = useRef(0);
   const copyPromptLabel = t(locale === 'en' ? 'Copy prompt' : 'Copy example prompt');
   const content = (card: McpGalleryCard) => localizedMcpExample(card.content, t);
@@ -171,7 +173,11 @@ export function McpTemplateShowcase({ enabled, brandKitEnabled, initialCategory,
                 <h3>{content(card).title}</h3>
                 <p title={content(card).prompt}>{content(card).prompt}</p>
                 <div className="om-mcp-demo-actions">
-                  <Button variant="plain" className="om-mcp-demo-copy" data-copied={copiedPrompt || undefined} onClick={() => void copyPrompt(card)}>
+                  <Button variant="plain" className="om-mcp-demo-copy" data-copied={copiedPrompt || undefined}
+                    loading={copyAction.pending === card.id}
+                    disabled={copyAction.pending !== null}
+                    onClick={() => void copyAction.run(card.id, () => copyPrompt(card))}
+                  >
                     {copiedPrompt ? t('Copied') : copyPromptLabel}
                   </Button>
                 </div>
@@ -255,7 +261,11 @@ export function McpTemplateShowcase({ enabled, brandKitEnabled, initialCategory,
                 </Button>
               ) : null;
             })()}
-            <Button variant="plain" className="om-mcp-demo-copy om-mcp-demo-confirm" data-copied={copiedCardId === preview.id || undefined} onClick={() => void copyPrompt(preview)}>
+            <Button variant="plain" className="om-mcp-demo-copy om-mcp-demo-confirm" data-copied={copiedCardId === preview.id || undefined}
+              loading={copyAction.pending === preview.id}
+              disabled={copyAction.pending !== null}
+              onClick={() => void copyAction.run(preview.id, () => copyPrompt(preview))}
+            >
               {t(copiedCardId === preview.id ? 'Copied' : 'Copy Prompt')}
             </Button>
           </footer>

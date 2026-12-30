@@ -12,7 +12,7 @@ import {
 import type { Model } from '../../shared/gateway.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
 import type { MediaJobPort } from '../../src/routes/models.ts';
-import { adaptAmrVideoPayloadFromRejection } from '../../src/services/amr-video-adaptation.ts';
+import { buildAmrVideoSubmitPayload } from '../../src/services/amr-video-adaptation.ts';
 import {
   compileDramaAdVideoPrompt,
   detectDramaScriptLanguage,
@@ -675,7 +675,18 @@ describe('Workflow Apps user-billed Pilot LLM planner & prompt de-poisoning', ()
       assert.deepEqual(videoSub.references, [
         { assetId: 'asset_job_1', versionId: 'ver_job_1', role: scenario.expectedRole },
       ]);
-      assert.equal((videoSub.parameters as Record<string, unknown>).ratio, scenario.expectedRatio, scenario.label);
+      const parameters = videoSub.parameters as Record<string, unknown>;
+      assert.equal(parameters.ratio, scenario.expectedRatio, scenario.label);
+      // The workflow chooses the role before submission. Verify the AMR wire
+      // request too, including the absence of ratio for a first frame.
+      const payload = buildAmrVideoSubmitPayload({
+        jobId: 'job_2', modality: 'video', mode: 'text-to-video',
+        modelId: scenario.videoModel.modelId, prompt: String(videoSub.prompt),
+        parameters, inputs: [{ remoteAssetId: 'med_turnaround_1', role: scenario.expectedRole }],
+      }, parameters);
+      assert.deepEqual(payload.images, [{ asset_id: 'med_turnaround_1', role: scenario.expectedRole }]);
+      assert.equal(payload.ratio, scenario.expectedRatio, scenario.label);
+      if (scenario.expectedRatio === undefined) assert.ok(!Object.hasOwn(payload, 'ratio'));
     }
   });
 
@@ -696,23 +707,6 @@ describe('Workflow Apps user-billed Pilot LLM planner & prompt de-poisoning', ()
     const serialized = JSON.stringify(fallbackPlan);
     assert.equal(/Warm cream knitwear|urban protagonist|Macro hero product texture|Closing product hero packshot/i.test(serialized), false);
     assert.equal(/hero product packaging/i.test(DRAMA_AD_CONFIG.turnaroundPromptPrefix), false);
-  });
-
-  it('strips ratio when adaptAmrVideoPayloadFromRejection falls back from reference to first_frame', () => {
-    const adapted = adaptAmrVideoPayloadFromRejection(
-      {
-        model: 'frame-only-video',
-        prompt: 'Forest cottage shot',
-        ratio: '9:16',
-        images: [{ asset_id: 'med_turnaround_1', role: 'reference' }],
-      },
-      ['images'],
-    );
-    assert.deepEqual(adapted, {
-      model: 'frame-only-video',
-      prompt: 'Forest cottage shot',
-      images: [{ asset_id: 'med_turnaround_1', role: 'first_frame' }],
-    });
   });
 
   it('extracts JSON objects and picks best entitled Pilot text models cleanly', () => {
