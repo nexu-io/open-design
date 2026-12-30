@@ -13,7 +13,7 @@ import { mergeSocialHandoffAttachments } from './socialTemplateComposer';
 import { SessionActionsInViewer } from '../contexts/SessionActions';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
 import { useStudioPortalContainer } from '../components/ui/PortalContainer';
-import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, isCurrentPrivateStorageEpoch } from '../motion/swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch } from '../motion/swrCache';
 import { Dialog } from '@base-ui/react/dialog';
 import { gameFetch } from '../gameHostBoundary/api';
 import { modelCatalogAvailable } from '../gameHostBoundary/availability';
@@ -419,6 +419,14 @@ export function resolveInternalArtifactRoute(
 
 function isCloudChat(chat: SuperAgentChat) {
   return chat.runtimeId === PILOT_RUNTIME_ID || getCachedCloudDisklessMode();
+}
+
+function canContinueAfterArtifactSave(submission: ChatSubmission | undefined, storageEpoch: number) {
+  const owner = submission?.binding.owner;
+  if (!owner?.workspace || !submission?.session || isKnownCloudGuest() || !isCurrentPrivateStorageEpoch(storageEpoch)) return false;
+  const current = captureChatSubmission(true);
+  return current?.session === submission.session && current.binding.owner?.user === owner.user
+    && current.binding.owner.workspace === owner.workspace && getPrivateSwrIdentity() === `${owner.user}:${owner.workspace}`;
 }
 
 function isPendingCloudPreview(chat: SuperAgentChat, artifact: SuperAgentArtifact | undefined) {
@@ -2477,7 +2485,21 @@ export function SuperAgentWorkspace({
         ...(meta?.supportsChoiceCard !== undefined ? { supportsChoiceCard: meta.supportsChoiceCard } : {}),
       };
       if (activeChat) {
-        const target = await ensureChatCreated(init, submission);
+        const storageEpoch = getPrivateStorageEpoch();
+        let target: SuperAgentChat;
+        try {
+          target = await ensureChatCreated(init, submission);
+        } catch (error) {
+          if (!(error instanceof AcceptedChatOutsideScope)) throw error;
+          // Only the artifact was saved. A balance refresh can retire its snapshot before the turn starts.
+          if (!canContinueAfterArtifactSave(submission, storageEpoch)) {
+            const { mode, requestId, hiddenInstructions, contextTags } = meta ?? {};
+            holdRejectedDraft(returnRoute, { text, submission, mode, requestId, hiddenInstructions, contextTags, attachments: outgoingAttachments });
+            if (submission) submission.ownerMismatch = { revision: submission.session?.revision };
+            return false;
+          }
+          target = activeChat;
+        }
         meta?.onTargetChat?.(target.id);
         const result = await startSuperAgentTurn(target.id, turnPayload, submission);
         applyChatSnapshot(result.conversation, false);

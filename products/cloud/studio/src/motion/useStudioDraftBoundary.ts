@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import type { ChatSubmission } from '../../../shared/chat-submission';
 import type { SkillParameters } from './skillCatalog';
 import type { AssetDraft } from './AssetComposer';
-import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity } from './swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, waitForPrivateOwnerVerification } from './swrCache';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { clearGuestStudioAutoSubmit, matchesAuthReturnPath, retireUnclaimedStudioIntent, type AuthPendingDraft } from './authRecoveryStore';
 import { deferGuestLoginReturn, guestActionStore, verifyGuestLoginReturn } from './guestAction';
@@ -75,38 +76,51 @@ export function useAssetUploadSession(homeMedia: boolean) {
 
 export function useGenerationSubmit(homeMedia = false) {
   const draftEpoch = getPrivateStorageEpoch();
-  const submitRef = useRef<(autoRetry?: boolean) => Promise<void>>(async () => {});
+  const submitRef = useRef<(autoRetry?: { submission?: ChatSubmission }) => Promise<void>>(async () => {});
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true);
-  const generation = useRef<symbol | null>(null);
+  const generation = useRef<{ pending: boolean } | null>(null);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      if (homeMedia && !isVerifyingPrivateOwner()) return;
+      // Activity disconnects effects while verification hides the editor.
+      if (homeMedia || isVerifyingPrivateOwner()) return;
       generation.current = null;
       setBusy(false);
     };
   }, [homeMedia]);
-  const beginGeneration = () => {
-    if (!isCurrentPrivateStorageEpoch(draftEpoch)) return;
-    const id = Symbol();
-    generation.current = id;
+  const beginGeneration = (retry = false) => {
+    const attempt = retry ? generation.current : { pending: false };
+    if (!attempt || generation.current?.pending || !isCurrentPrivateStorageEpoch(draftEpoch)) return;
+    attempt.pending = true;
+    generation.current = attempt;
     setBusy(true);
-    const stopWatching = watchDraftOwner(draftEpoch, () => {
-      if (generation.current !== id) return;
+    let interrupted = false;
+    const stopWatching = subscribePrivateSwrIdentity(() => {
+      if (isVerifyingPrivateOwner()) interrupted = true;
+      if (draftEpoch === getPrivateStorageEpoch()) return;
+      stopWatching();
+      if (generation.current !== attempt) return;
       generation.current = null;
       setBusy(false);
     });
-    const isCurrent = () => generation.current === id && isCurrentPrivateStorageEpoch(draftEpoch);
+    const isCurrent = () => generation.current === attempt && isCurrentPrivateStorageEpoch(draftEpoch);
+    const waitForOwner = () => waitForPrivateOwnerVerification(draftEpoch);
+    // A Generate again click still preparing its first request hasn't submitted anything yet.
+    const canStart = () => !interrupted && isCurrent();
     const finish = () => {
       stopWatching();
-      if (generation.current === id) setBusy(false);
+      attempt.pending = false;
+      if (generation.current === attempt) setBusy(false);
     };
-    const onRecovered = () => {
-      if (mounted.current && isCurrent()) return submitRef.current(true);
+    const onRecovered = async (submission?: ChatSubmission) => {
+      if (!mounted.current || attempt.pending || !isCurrent()) return;
+      // A failed retry leaves this callback live for Try again. Success consumes it.
+      await submitRef.current({ submission });
+      if (generation.current === attempt) generation.current = null;
     };
-    return { isCurrent, onRecovered, draftEpoch, finish };
+    return { isCurrent, waitForOwner, canStart, onRecovered, draftEpoch, finish };
   };
   return { busy, setBusy, mounted, submitRef, beginGeneration };
 }

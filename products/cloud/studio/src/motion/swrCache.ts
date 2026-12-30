@@ -49,6 +49,21 @@ export function beginPrivateOwnerVerification(): void {
   notifyPrivateIdentityChanged();
 }
 
+/** Wait only for an existing submission. Callers must recheck its epoch before using it. */
+export async function waitForPrivateOwnerVerification(epoch: number): Promise<void> {
+  while (verifyingOwner && epoch === privateStorageEpoch) {
+    await new Promise<void>(resolve => {
+      const resume = () => {
+        stopIdentity();
+        stopStorage();
+        resolve();
+      };
+      const stopIdentity = subscribePrivateSwrIdentity(resume);
+      const stopStorage = subscribePrivateStorageInvalidation(resume);
+    });
+  }
+}
+
 export function getPrivateCacheEpoch(): number {
   return privateCacheEpoch;
 }

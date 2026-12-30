@@ -1373,6 +1373,7 @@ export function ConversationStream({
       return { text, segments, mentions: inlineMentions };
     };
     if (previous.draftOwner !== draftOwner) {
+      setEditingQueuedId(null);
       resetSelection({ discardPending: true });
       handleDraftOwnerTransition({
         previousUserId: previous.draftAccountUserId,
@@ -1490,10 +1491,6 @@ export function ConversationStream({
     fillStudioStarter(picked);
   }, [activeMode?.id, applyHomeExample, fillStudioStarter, entries, isHomeComposer, locale, motionTabs, motionTracking, randomInspirations, routeCtx.page, routeCtx.scene, routeCtx.studio, routeCtx.suppressed, scaffoldingGame, sending, starterStudio, t, text]);
   const queuedMessages = chat?.queuedMessages ?? [];
-
-  useEffect(() => {
-    setEditingQueuedId(null);
-  }, [chat?.id]);
 
   useEffect(() => {
     if (editingQueuedId && !queuedMessages.some(item => item.id === editingQueuedId)) {
@@ -1794,8 +1791,11 @@ export function ConversationStream({
     prevChatIdRef.current = chat?.id;
     setRenaming(false);
     // The retained editor can already have opened a menu during the initial mount.
-    if (prevId !== chat?.id) setMentionMenuOpen(false);
-    setEditingQueuedId(null);
+    // Activity reconnects effects after verification even when the conversation hasn't changed.
+    if (prevId !== chat?.id) {
+      setMentionMenuOpen(false);
+      setEditingQueuedId(null);
+    }
     if (restoredStudioRef.current || (prevId && !chat && draftStudio)) return;
     if (prevId && prevId !== chat?.id && !seededThisCommitRef.current) {
       setText('');

@@ -1,11 +1,102 @@
-/* Game Studio — 3D assets tab: category chips over a grid of the built-in 3D props */
-.om-game-assets { display: flex; flex-direction: column; gap: 14px; }
-.om-game-assets-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.om-game-assets-bar > .om-muted { flex-shrink: 0; font-size: var(--motion-text-sm); }
-.om-game-assets-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.om-game-assets-chip { padding: 4px 12px; border-radius: var(--motion-radius-full); font-size: var(--motion-text-md); color: var(--motion-muted); border: 1px solid var(--motion-border-subtle); }
-.om-game-assets-chip:hover { background: var(--motion-hover); }
-.om-game-assets-chip[aria-pressed='true'] { color: var(--motion-strong); background: light-dark(var(--motion-hover), var(--motion-chrome-active)); border-color: var(--motion-border-strong); }
+/* Game Studio — 3D assets tab: quiet borderless category strip + collapsible search over a grid of 3D props */
+.om-game-assets { display: flex; flex-direction: column; gap: var(--motion-space-14); }
+.om-game-assets-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--motion-space-6);
+  min-width: 0;
+}
+:root .om-game-assets-bar > .om-chip-rail {
+  flex: 0 1 auto;
+  width: fit-content;
+  max-width: calc(100% - 48px);
+}
+:root .om-game-assets-bar > .om-chip-rail > .om-game-assets-chips {
+  flex: 0 1 auto;
+  gap: var(--motion-space-2);
+}
+:root .om-game-assets-bar .om-chip-rail > .om-chip-rail-track > button.om-game-assets-chip {
+  height: 30px;
+  padding: 0 var(--motion-space-12);
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-regular);
+  color: var(--motion-muted);
+  background: transparent;
+  box-shadow: none;
+  white-space: nowrap;
+  transition: color var(--motion-duration-fast) var(--motion-ease-out),
+              background var(--motion-duration-fast) var(--motion-ease-out);
+}
+:root .om-game-assets-bar .om-chip-rail > .om-chip-rail-track > button.om-game-assets-chip:hover {
+  border: 0;
+  color: var(--motion-text);
+  background: transparent;
+}
+:root .om-game-assets-bar .om-chip-rail > .om-chip-rail-track > button.om-game-assets-chip[aria-pressed='true'] {
+  border: 0;
+  color: var(--motion-text);
+  font-weight: var(--motion-weight-medium);
+  background: light-dark(color-mix(in srgb, var(--motion-text) 10%, transparent), var(--motion-chrome-active));
+}
+.om-game-assets-tools {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+:root .om-game-assets-bar .om-game-assets-tools > .om-game-assets-search {
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 var(--od-space-8);
+  gap: 0;
+  border: 0;
+  border-radius: var(--motion-radius-full);
+  background: transparent;
+  box-shadow: none;
+  color: var(--motion-muted);
+  cursor: pointer;
+  overflow: hidden;
+  transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+              background var(--motion-duration-fast) var(--motion-ease-out),
+              padding var(--motion-duration-fast) var(--motion-ease-out),
+              color var(--motion-duration-fast) var(--motion-ease-out);
+}
+:root .om-game-assets-bar .om-game-assets-tools > .om-game-assets-search > svg,
+:root .om-game-assets-bar .om-game-assets-tools > .om-game-assets-search [data-slot='input-prefix'],
+:root .om-game-assets-bar .om-game-assets-tools > .om-game-assets-search [data-slot='input-suffix'] {
+  flex-shrink: 0;
+  padding: 0;
+}
+:root .om-game-assets-bar .om-game-assets-tools > .om-game-assets-search:hover { color: var(--motion-text); }
+:root .om-game-assets-bar .om-game-assets-tools > .om-game-assets-search:is(:focus-within, [data-has-value='true'], :has([data-has-value='true'])) {
+  width: 184px;
+  padding: 0 var(--motion-space-12);
+  gap: var(--motion-space-6);
+  background: color-mix(in srgb, var(--motion-text) 8%, transparent);
+  color: var(--motion-text);
+  cursor: text;
+}
+:root .om-game-assets-bar .om-game-assets-tools > .om-game-assets-search input {
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  opacity: 0;
+  font-size: var(--motion-text-md);
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
+}
+:root .om-game-assets-bar .om-game-assets-tools > .om-game-assets-search:is(:focus-within, [data-has-value='true'], :has([data-has-value='true'])) input {
+  width: 100%;
+  opacity: 1;
+}
+.om-game-assets-search-clear {
+  flex-shrink: 0;
+  color: var(--motion-muted);
+}
+.om-game-assets-search-clear:hover { color: var(--motion-text); }
 .om-game-assets-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
 .om-game-assets-grid > li > span[aria-hidden] { display: block; aspect-ratio: 1; border-radius: 12px; }
 .om-game-asset { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 8px; border-radius: 14px; text-align: left; }

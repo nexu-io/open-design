@@ -129,7 +129,7 @@ it('restores a home image login after redirect and submits the saved draft only 
   expect(generate).not.toHaveBeenCalled();
   await act(async () => loaded());
   expect(container.querySelector('[data-draft]')?.getAttribute('data-draft')).toBe(imageKey);
-  expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', prompt }));
+  expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', prompt }), 'design');
   expect(hasPendingGuestStudioAutoSubmit(imageKey)).toBe(false);
   await reload();
   await showHome();
@@ -206,7 +206,7 @@ async function renderImageGeneration() {
   return { send, onJobs };
 }
 
-it('retires a hidden generation on verification and requires a new click from the same owner', async () => {
+it.each(['same', 'different'])('reconciles hidden generation only for its owner after verification (%s owner)', async next => {
   const owner = { userId: 'first', workspaceId: 'team' };
   setPrivateSwrIdentity(owner);
   const late = Promise.withResolvers<unknown>();
@@ -219,13 +219,21 @@ it('retires a hidden generation on verification and requires a new click from th
   await act(async () => container.querySelector<HTMLButtonElement>('[data-switch-agent]')!.click());
   await act(async () => { beginPrivateOwnerVerification(); });
   expect(readPersistedStudioDrafts()).toEqual({});
-  await act(async () => { setPrivateSwrIdentity(owner); });
+  await act(async () => {
+    if (next === 'different') setPrivateSwrIdentity({ ...owner, workspaceId: 'other' });
+    setPrivateSwrIdentity(owner);
+  });
   await act(async () => container.querySelector<HTMLButtonElement>('[data-switch-image]')!.click());
-  expect(send.disabled).toBe(false);
+  expect(send.disabled).toBe(next === 'same');
   await act(async () => late.resolve({ job: { id: 'late', state: 'queued' } }));
   expect(generate).toHaveBeenCalledOnce();
-  expect(onJobs).not.toHaveBeenCalled();
-  expect(container.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.value).toBe(prompt);
+  if (next === 'same') {
+    expect(onJobs).toHaveBeenCalledExactlyOnceWith([{ id: 'late', state: 'queued' }], expect.objectContaining({ kind: 'image' }));
+    expect(container.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.value).toBe('');
+  } else {
+    expect(onJobs).not.toHaveBeenCalled();
+    expect(container.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.value).toBe(prompt);
+  }
 });
 
 it('delivers accepted jobs and re-enables Send when hidden inside React Activity mid-submit', async () => {

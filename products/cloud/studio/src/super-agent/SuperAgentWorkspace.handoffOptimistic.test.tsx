@@ -1,7 +1,9 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { Activity, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, onTestFinished, vi } from 'vitest';
+import { typeInComposer } from '../../tests/typeInComposer';
+import { savedFollowUpBehavior, setFollowUpBehavior } from '../utils/superAgentPreferences';
 import type { SuperAgentChat } from '../../../shared/super-agent';
 import { I18nProvider } from '../i18n/I18n';
 import { consumeSuperAgentHandoff, homeBriefHandoff, queueSuperAgentHandoff } from '../motion/superAgentHandoff';
@@ -14,7 +16,7 @@ import { bindChatAccount } from '../motion/chatOwner';
 import { simulateBrowserEvent } from '../utils/motionLaneTestUtils';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { PRIVATE_SCOPE_STORAGE_KEY } from '../motion/privateAccountStorage';
-import { setPrivateSwrIdentity } from '../motion/swrCache';
+import { beginPrivateOwnerVerification, isVerifyingPrivateOwner, setPrivateSwrIdentity } from '../motion/swrCache';
 import { chatHydration, hydrationCases } from '../motion/chatHydrationTestHarness';
 import { clearSuperAgentCache, peekCachedSuperAgentChat } from './superAgentClient';
 import { resetLaunchHostAgentForTests } from './launchHost';
@@ -240,6 +242,7 @@ function createHarness(options?: {
 
   const render = async (props: {
     active?: boolean;
+    verifyingOwner?: boolean;
     handoffDeferred?: boolean;
     chatId?: string | null;
     requestedMode?: 'game' | 'motion' | 'design' | 'tv' | null;
@@ -249,7 +252,7 @@ function createHarness(options?: {
     onChatIdChangeOverride?: (id: string | null, replace?: boolean, mode?: 'game' | 'motion' | 'design' | 'tv' | 'coding' | null) => void;
   } = {}) => {
     await act(async () => {
-      root.render(
+      const workspace = (
         <I18nProvider initialLocale="en">
           <SuperAgentWorkspace
             active={props.active ?? true}
@@ -267,8 +270,10 @@ function createHarness(options?: {
             onOpenAgentSettings={vi.fn()}
             onOpenMcp={vi.fn()}
           />
-        </I18nProvider>,
+        </I18nProvider>
       );
+      root.render(props.verifyingOwner === undefined ? workspace
+        : <Activity mode={props.verifyingOwner ? 'hidden' : 'visible'}>{workspace}</Activity>);
     });
   };
 
@@ -1117,3 +1122,48 @@ it.each(['summary first', 'conflict first', 'before storage', 'different user'])
     } });
   },
 );
+
+it.each([false, true])('updates one queued item after same-owner verification (lost response: %s)', async lost => {
+  const owner = { userId: 'first', workspaceId: 'shared' };
+  const queue = [{ id: 'q1', requestId: 'request', text: 'Original', createdAt: 1, updatedAt: 1 }];
+  const chat = makeChat({ id: 'chat-a', title: 'Busy', state: 'running', queuedMessages: queue,
+    messages: [{ id: 'm1', role: 'user', text: 'Working', createdAt: 1 }] });
+  const { render, container } = createHarness({ existingChats: { [chat.id]: chat } });
+  const previousBehavior = savedFollowUpBehavior();
+  setFollowUpBehavior('queue');
+  setPrivateSwrIdentity(owner);
+  bindChatAccount({ state: 'signed-in', userId: owner.userId, activeWorkspace: { id: owner.workspaceId } } as Parameters<typeof bindChatAccount>[0]);
+  onTestFinished(() => { act(() => { setFollowUpBehavior(previousBehavior); bindChatAccount(null); setPrivateSwrIdentity(null); }); });
+  const writes: string[] = [];
+  const fallback = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const path = String(input).split(`/chats/${chat.id}/`)[1];
+    if (path !== 'queue' && path !== 'queue/q1') return fallback(input, init);
+    const { text } = JSON.parse(String(init?.body));
+    writes.push(`${init?.method} ${path}`);
+    if (init?.method === 'PATCH') queue[0].text = text;
+    else queue.push({ ...queue[0], id: 'q2', text });
+    chat.updatedAt++;
+    if (lost && writes.length === 1) throw new TypeError('Lost response');
+    return Response.json({ conversation: chat });
+  };
+  const visit = () => render({ chatId: chat.id, verifyingOwner: isVerifyingPrivateOwner() });
+  const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  const enter = () => act(async () => { editor().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); });
+  await visit();
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-queue-row [aria-label="Edit"]')!.click());
+  await typeInComposer(editor(), ' revised');
+  if (lost) {
+    await enter();
+    expect(writes).toEqual(['PATCH queue/q1']);
+    expect(queue[0].text).toBe('Original revised');
+  }
+  await act(async () => beginPrivateOwnerVerification());
+  await visit();
+  await act(async () => { setPrivateSwrIdentity(owner); });
+  await visit();
+  expect(editor().textContent).toBe('Original revised');
+  await enter();
+  expect(writes).toEqual(Array(lost ? 2 : 1).fill('PATCH queue/q1'));
+  expect(queue).toEqual([expect.objectContaining({ id: 'q1', text: 'Original revised' })]);
+});

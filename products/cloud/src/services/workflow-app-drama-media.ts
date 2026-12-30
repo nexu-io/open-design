@@ -1,3 +1,4 @@
+import { dramaShotTiming } from '../../shared/drama-ad-shot-timing.ts';
 import { dramaVideoResolution } from '../../shared/drama-ad-video.ts';
 import { resumableJob, type GenerationJob } from '../../shared/gateway.ts';
 import {
@@ -14,11 +15,8 @@ import { normalizeGatewayErrorMessage } from './model-gateway.ts';
 import type { DramaAdRunnerContext } from './workflow-app-drama-ad.ts';
 import {
   compileDramaAdVideoPrompt,
-  detectDramaScriptLanguage,
-  estimateNaturalShotDurationSec,
   fitBeatLinesToDuration,
   type resolveDramaAdVideoTarget,
-  snapVideoDurationToModel,
 } from './workflow-app-drama-director.ts';
 import {
   parseMediaJobPayload,
@@ -55,33 +53,24 @@ export async function advanceDramaShots(
   options: {
     readonly target: ReturnType<typeof resolveDramaAdVideoTarget>;
     readonly currentPlan: WorkflowAppDramaPlan;
-    readonly turnaroundFeedback?: string;
     readonly aspectRatio: string;
     readonly nowIso: string;
   },
 ): Promise<void> {
-  const { target, currentPlan, turnaroundFeedback, aspectRatio, nowIso } = options;
+  const { target, currentPlan, aspectRatio, nowIso } = options;
   const { matchedVideoModel, resolvedVideoModelId, turnaroundRef, resolvedRatio, enableAudioToggle } = target;
   const product = run.input.productReference;
   const hasProductReference = Boolean(product);
   let state: WorkflowAppRunState = run.state;
   const existingShots = state.shots ?? [];
-  const scriptLang = detectDramaScriptLanguage(
-    [run.input.script ?? '', currentPlan.continuityNote ?? '', run.title].join('\n'),
-  );
+  const timing = dramaShotTiming(run, currentPlan, matchedVideoModel, turnaroundRef.length > 0);
 
   // Check every new clip before submitting the first one. Never extend a dense
   // locked line a second time or leave a partially submitted, mistimed batch.
   const submissions = existingShots.map((shot) => {
     if (shot.mediaJobId || shot.status !== 'pending' || shot.stage === 'recovery_only') return undefined;
-    const fixedTiming = currentPlan.sourceTimeline || shot.promptEdited;
-    const targetSec = fixedTiming ? shot.durationSec : estimateNaturalShotDurationSec(
-      { lines: shot.lines, dialogue: shot.dialogue, requestedDurationSec: shot.durationSec },
-      scriptLang,
-      currentPlan.timingVersion ?? 1,
-    );
-    const duration = snapVideoDurationToModel(targetSec, matchedVideoModel, turnaroundRef.length > 0);
-    if (!duration || (fixedTiming && duration.effectiveSec !== targetSec)) {
+    const { fixedTiming, targetSec, duration } = timing(shot);
+    if (!duration) {
       throw new Error(`The selected model cannot render shot ${shot.index} at ${targetSec}s. Choose a model supporting the script timing.`);
     }
     const scene = run.input.sceneReference;
@@ -99,11 +88,11 @@ export async function advanceDramaShots(
       aspectRatio,
       shot: fittedLines ? { ...shot, durationSec: duration.effectiveSec, lines: fittedLines } : shot,
       script: run.input.script,
-      feedback: turnaroundFeedback,
+      images: state, feedback: state.turnaround?.feedback,
       hasProductReference,
       sceneReferenceIndex: scene ? references.length : undefined,
     });
-    return { ...duration, fittedLines, paramDuration: duration.paramDuration ?? (currentPlan.templateId || shot.promptEdited ? targetSec : undefined), prompt, references };
+    return { ...duration, fittedLines, prompt, references };
   });
   const updatedShots: WorkflowAppShotState[] = [];
   let traces = state.traces;
@@ -160,7 +149,8 @@ export async function advanceDramaShots(
           name: `${run.title} - ${shot.label} v${shotVersion}`,
           parameters: videoParams,
           ...(references.length > 0 ? { references } : {}),
-        }, currentPlan.templateId || shot.promptEdited || aspectRatio === '16:9' ? { preserveVideoParameters: true } : undefined),
+        }, currentPlan.templateId || shot.promptEdited || run.input.targetDurationSec || aspectRatio === '16:9'
+          ? { preserveVideoParameters: true } : undefined),
       );
       if (result.state === 'queued' || result.state === 'running') {
         newActiveClips += 1;

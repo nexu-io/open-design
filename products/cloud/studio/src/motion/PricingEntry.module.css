@@ -44,57 +44,144 @@
   color: var(--motion-strong);
 }
 
+@keyframes pricingGreenFlowL {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes pricingGreenFlowR {
+  0% { transform: translate3d(-50%, 0, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
 .trigger[data-campaign="year-end"] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   height: 28px;
   min-height: 28px;
-  --pricing-header-padding: 0 var(--motion-space-4) 0 9px;
+  --pricing-header-padding: 0 5px 0 10px;
   padding: var(--pricing-header-padding);
   gap: 5px;
-  border: 0;
+  border: 1px solid var(--motion-promo-green-border);
   border-radius: var(--motion-radius-full);
-  background: linear-gradient(
-    104deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 72%, var(--motion-yearend-arcade-ink-deep)) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-neon) 82%, var(--motion-yearend-arcade-violet)) 100%
-  );
-  color: var(--motion-yearend-arcade-white);
+  background: var(--motion-promo-card-surface);
+  background-clip: padding-box;
+  color: var(--motion-strong);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-semibold);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 16%, transparent);
+  transition:
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
+    transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.trigger[data-campaign="year-end"] > * {
+  position: relative;
+  z-index: 1;
+}
+
+.trigger[data-campaign="year-end"]::before,
+.trigger[data-campaign="year-end"]::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 200%;
+  height: 100%;
+  pointer-events: none;
+  background-size: 50% 100%;
+  background-repeat: repeat-x;
+  will-change: transform;
+}
+
+/* Primary seamless flowing cool spring-green bottom aurora wave (Dark) */
+.trigger[data-campaign="year-end"]::before {
+  z-index: -2;
+  background-image:
+    radial-gradient(
+      ellipse 48% 76% at 50% 116%,
+      color-mix(in srgb, var(--motion-promo-green-halo) 96%, transparent) 0%,
+      color-mix(in srgb, var(--motion-promo-green-glow) 82%, transparent) 26%,
+      color-mix(in srgb, var(--motion-promo-green-mid) 40%, transparent) 54%,
+      color-mix(in srgb, var(--motion-promo-green-deep) 14%, transparent) 76%,
+      transparent 92%
+    ),
+    linear-gradient(
+      180deg,
+      transparent 28%,
+      color-mix(in srgb, var(--motion-promo-green-deep) 44%, transparent) 66%,
+      color-mix(in srgb, var(--motion-promo-green-glow) 82%, transparent) 100%
+    );
+  animation: pricingGreenFlowL 4.6s linear infinite;
+}
+
+/* Secondary counter-drift shimmer harmonic (Dark) */
+.trigger[data-campaign="year-end"]::after {
+  z-index: -1;
+  opacity: 0.56;
+  background-image: radial-gradient(
+    ellipse 38% 66% at 50% 118%,
+    color-mix(in srgb, var(--motion-promo-green-halo) 88%, transparent) 0%,
+    color-mix(in srgb, var(--motion-promo-green-glow) 46%, transparent) 36%,
+    transparent 78%
+  );
+  animation: pricingGreenFlowR 7.4s linear infinite;
 }
 
 .trigger[data-campaign="year-end"]:hover {
-  border-color: transparent;
-  background: linear-gradient(
-    104deg,
-    var(--motion-yearend-arcade-violet) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 62%, var(--motion-yearend-arcade-neon)) 100%
-  );
-  color: var(--motion-yearend-arcade-white);
+  border-color: var(--motion-promo-green-border-hover);
+  background: var(--motion-promo-card-surface);
+  color: var(--motion-strong);
 }
 
 :global([data-theme="paper"]) .trigger[data-campaign="year-end"] {
   border: 0;
-  background: linear-gradient(
-    105deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 10%, var(--motion-inset)) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 22%, var(--motion-inset)) 100%
+  background: var(--motion-promo-green-light-soft);
+  color: var(--motion-promo-green-ink);
+}
+
+:global([data-theme="paper"]) .trigger[data-campaign="year-end"]::before {
+  background-image:
+    radial-gradient(
+      ellipse 54% 92% at 50% 108%,
+      color-mix(in srgb, var(--motion-promo-green-light-glow) 94%, transparent) 0%,
+      color-mix(in srgb, var(--motion-promo-green-light-mid) 72%, transparent) 36%,
+      color-mix(in srgb, var(--motion-promo-green-light-base) 38%, transparent) 66%,
+      transparent 92%
+    ),
+    linear-gradient(
+      180deg,
+      var(--motion-promo-green-light-soft) 0%,
+      var(--motion-promo-green-light-base) 54%,
+      var(--motion-promo-green-light-vivid-base) 100%
+    );
+}
+
+:global([data-theme="paper"]) .trigger[data-campaign="year-end"]::after {
+  opacity: 0.62;
+  background-image: radial-gradient(
+    ellipse 44% 78% at 50% 112%,
+    color-mix(in srgb, var(--motion-promo-green-light-glow) 84%, transparent) 0%,
+    color-mix(in srgb, var(--motion-promo-green-light-mid) 52%, transparent) 42%,
+    transparent 82%
   );
-  color: var(--motion-strong);
 }
 
 :global([data-theme="paper"]) .trigger[data-campaign="year-end"]:hover {
-  border-color: transparent;
-  background: linear-gradient(
-    105deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 16%, var(--motion-inset)) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 30%, var(--motion-inset)) 100%
-  );
-  color: var(--motion-strong);
+  border: 0;
+  background: var(--motion-promo-green-light-soft);
+  color: var(--motion-promo-green-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trigger[data-campaign="year-end"]::before,
+  .trigger[data-campaign="year-end"]::after {
+    animation: none;
+  }
 }
 
 .trigger:focus-visible {
-  outline: 1.5px solid var(--motion-yearend-arcade-orchid);
+  outline: 1.5px solid var(--motion-promo-green-accent);
   outline-offset: 2px;
 }
 
@@ -107,11 +194,11 @@
 }
 
 .trigger[data-campaign="year-end"] .icon {
-  color: var(--motion-creation-home-accent);
+  color: var(--motion-promo-green-accent);
 }
 
 :global([data-theme="paper"]) .trigger[data-campaign="year-end"] .icon {
-  color: var(--motion-success);
+  color: var(--motion-promo-green-accent);
 }
 
 .label {
@@ -123,31 +210,32 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 20px;
+  height: 18px;
   padding: 0 6px;
-  border: 0;
+  border: 1px solid var(--motion-promo-green-pill-border);
   border-radius: var(--motion-radius-full);
-  background: color-mix(in srgb, var(--motion-yearend-arcade-ink-deep) 34%, transparent);
+  background: var(--motion-promo-green-pill-bg);
   pointer-events: none;
 }
 
 .badgeText {
   display: block;
-  color: var(--motion-yearend-arcade-white);
-  font-family: var(--motion-font-mono);
+  color: var(--motion-promo-green-pill-fg);
+  font-family: var(--motion-font-sans);
   font-size: var(--motion-text-step-10);
-  font-weight: var(--motion-weight-bold);
-  letter-spacing: 0.02em;
+  font-weight: var(--motion-weight-semibold);
+  letter-spacing: -0.01em;
   line-height: 1;
   white-space: nowrap;
 }
 
 :global([data-theme="paper"]) .badge {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-violet) 14%, transparent);
+  border: 0;
+  background: var(--motion-neutral-n0);
 }
 
 :global([data-theme="paper"]) .badgeText {
-  color: var(--motion-yearend-arcade-extrude-1);
+  color: var(--motion-promo-green-pill-fg);
 }
 
 .sidebar {

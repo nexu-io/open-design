@@ -1,3 +1,4 @@
+import type { ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatSubmission, generationSubmission } from './chatOwner';
 import { useGenerationSubmit } from './useStudioDraftBoundary';
 import { videoReferenceLimits } from '../../../shared/video-reference';
@@ -14,7 +15,7 @@ import { VideoReferencePanel } from './VideoReferencePanel';
 import './signupGrant.css';
 import { trackNb3GiftJob } from './nb3GiftRefresh';
 import { trackedDraftField } from '../utils/desktopDrafts';
-import { getPrivateCacheEpoch, getPrivateSwrIdentity } from './swrCache';
+import { getPrivateSwrIdentity } from './swrCache';
 import { NB3_FLAGSHIP_MODEL, NB3_LITE_MODEL, signupGrantImageModel, signupImageParameters } from '../../../shared/signup-grant';
 import { useCreationModels } from './useCreationModels';
 import { Button } from 'open-design-ui/button';
@@ -31,7 +32,7 @@ import { Popover } from '../components/ui/Popover';
 import { Skeleton } from '../components/ui/Skeleton';
 import { RemixIcon } from '../icons/RemixIcons';
 import { gatewayRequest, type Modality } from './gatewayClient';
-import { assetRequest } from './assetClient';
+import { requestStudioGeneration } from './studioAssetGeneration';
 import { SwapIcon } from '../icons/SwapIcon';
 import { AssetTaskHistory } from './AssetTaskHistory';
 import type { AssetChatSummary, AssetTaskMode } from './assetTasks';
@@ -94,7 +95,9 @@ import { RiAddLine, RiArrowDownSLine, RiArrowRightLine, RiChat1Line, RiCheckLine
 export interface AssetGuideExample { title: string; prompt: string; poster: string; clip?: string; posterAspect?: number }
 export interface AssetDraftSource { remixSource?: RemixSource; hubId?: string; templateId?: string; promptEdited?: boolean; initialPrompt?: string }
 export interface AssetDraft { submittedContentKey?: number; chosenModel?: string; chosenParameterKeys?: string[]; source?: AssetDraftSource; modality: Modality; prompt: string; capabilityOptions?: Record<string, string>; relight?: RelightChoices; videoChoices?: Record<string, string>; shotPreferences?: { aspect?: string; duration?: number }; preferredModel?: string; model?: string; parameters?: Record<string, unknown>; batchCount?: number; target?: { asset: LibraryAsset; versionId: string }; guideExample?: AssetGuideExample; references: { reference: AssetReference; name: string; isVideo?: boolean }[] }
-export function AssetComposer({ active, studio, composerLayout, dockHeader, dockCardRef, dockCollapsed = false, canCollapseDock = false, onDockCollapsedChange, draft, setDraft, promptAppliedToken = 0, agentReferences, setAgentReferences, jobs, showCurrentJob = true, mode, onMode, taskIds, history, selectingTask, onNew, onChatChanged, onChatStarted, onCancel, onView, onRetrySave, onResume, onRetryJob, onReference, onUploadReference, onUploadFiles, uploadingReferences = false, onCreated, onError, onInfo, onClose }: {
+export function AssetComposer({ active, studio, generationStudio = studio, composerLayout, dockHeader, dockCardRef, dockCollapsed = false, canCollapseDock = false, onDockCollapsedChange, draft, setDraft, promptAppliedToken = 0, agentReferences, setAgentReferences, jobs, showCurrentJob = true, mode, onMode, taskIds, history, selectingTask, onNew, onChatChanged, onChatStarted, onCancel, onView, onRetrySave, onResume, onRetryJob, onReference, onUploadReference, onUploadFiles, uploadingReferences = false, onCreated, onError, onInfo, onClose }: {
+  // An asset edit keeps its workbench, but uses the library form and catalog.
+  generationStudio?: Pick<StudioCreation, 'destination'>;
   active: boolean; studio?: StudioCreation; composerLayout?: 'sidebar' | 'dock'; dockHeader?: ReactNode; dockCardRef?: RefObject<HTMLDivElement | null>; dockCollapsed?: boolean; canCollapseDock?: boolean; onDockCollapsedChange?: (collapsed: boolean) => void; promptAppliedToken?: number; draft: AssetDraft; setDraft: Dispatch<SetStateAction<AssetDraft>>; jobs: GenerationJob[]; showCurrentJob?: boolean;
   agentReferences: AssetDraft['references']; setAgentReferences: (references: AssetDraft['references']) => void;
   mode: AssetTaskMode; onMode: (mode: AssetTaskMode) => void; taskIds: { direct?: string; agent?: string };
@@ -475,7 +478,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     ? t('Please upload the first frame')
     : undefined;
   const promptReady = Boolean(draft.prompt.trim() || promptOptional);
-  const submit = async (autoRetry = false) => {
+  const submit = async (autoRetry?: { submission?: ChatSubmission }): Promise<void> => {
     if (exhaustedGrant) { openGrantPricing('quota_exhausted'); return; }
     if (!selected || accountNotIncluded || !promptReady || busy || uploadingReferences || invalidReferences || capabilityBlocked) return;
     // Recheck the absolute expiry at click time even when an idle tab hasn't rerendered.
@@ -483,11 +486,11 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       void refreshAccount(true).then(() => notifyProvidersChanged());
       return;
     }
-    const generation = beginGeneration();
+    const generation = beginGeneration(Boolean(autoRetry));
     if (!generation) return;
-    const { isCurrent, onRecovered, draftEpoch, finish } = generation;
+    const { isCurrent, waitForOwner, onRecovered, draftEpoch, finish } = generation;
     setSubmitError(null);
-    const submitEpoch = getPrivateCacheEpoch();
+    const submission = autoRetry ? autoRetry.submission : captureChatSubmission();
     const jobScope = cloudWeb && selected.provider === 'opendesign' && selected.modelId === NB3_LITE_MODEL ? getPrivateSwrIdentity() : null;
     const studioContext = studio
       ? { studio: studio.destination.studio.id, scene: studio.destination.scene.id, model: selected.id, ...(activeCapability ? { capabilityId: activeCapability.id } : {}) }
@@ -557,31 +560,38 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       const requestIds = Array.from({ length: runCount }, () => crypto.randomUUID());
       if (!autoRetry && draft.modality === 'video') reportSeedanceRequests(requestIds, selected.modelId, sourceContext, v2Page, v2Scene, v2StudioCtx);
       if (!autoRetry && coveredByGrant && !submittedReferences.length) trackFreeGenerateClick(selected.modelId);
-      const submission = captureChatSubmission();
-      const createJob = (requestId: string) => assetRequest<{ job: GenerationJob }>({ ...baseRequest, requestId, draftEpoch, ...(submission ? { [generationSubmission]: submission } : {}) });
+      const createJob = async (requestId: string) => {
+        if (!isCurrent()) {
+          await waitForOwner();
+          if (!isCurrent()) throw new DOMException('The active workspace changed.', 'AbortError');
+        }
+        return requestStudioGeneration(generationStudio, {
+          ...baseRequest, requestId, draftEpoch, ...(submission ? { [generationSubmission]: submission } : {}),
+        });
+      };
       if (runCount <= 1) {
         const result = await createJob(requestIds[0]);
+        await waitForOwner();
         if (!isCurrent()) return;
         trackNb3GiftJob(result.job.id, jobScope);
-        if (getPrivateCacheEpoch() === submitEpoch) {
-          // Keep the text-to-video ratio in the editor while the submitted video follows its first frame.
-          // Never wipe the prompt when the backend immediately rejects or cancels the submission.
-          // Deliver even when hidden inside React <Activity> so mode switching never drops accepted jobs.
-          const accepted = result.job.state !== 'failed' && result.job.state !== 'cancelled';
-          const clearHomeMedia = Boolean(studio?.homeMediaControls && accepted);
-          setDraft(current => applySubmittedDraft(
-            current,
-            draft,
-            { model: selected.id, parameters: { ...parameters.values, ...parsed } },
-            (imageWorkspace && !draft.target && accepted) || clearHomeMedia,
-            clearHomeMedia,
-          ));
-          if (studio?.homeMediaControls?.onJobs) onCreated(result.job, undefined, draft);
-          else onCreated(result.job);
-        }
+        // Keep the text-to-video ratio in the editor while the submitted video follows its first frame.
+        // Never wipe the prompt when the backend immediately rejects or cancels the submission.
+        // Deliver even when hidden inside React <Activity> so mode switching never drops accepted jobs.
+        const accepted = result.job.state !== 'failed' && result.job.state !== 'cancelled';
+        const clearHomeMedia = Boolean(studio?.homeMediaControls && accepted);
+        setDraft(current => applySubmittedDraft(
+          current,
+          draft,
+          { model: selected.id, parameters: { ...parameters.values, ...parsed } },
+          (imageWorkspace && !draft.target && accepted) || clearHomeMedia,
+          clearHomeMedia,
+        ));
+        if (studio?.homeMediaControls?.onJobs) onCreated(result.job, undefined, draft);
+        else onCreated(result.job);
         tracking.reportAssetGenerationSubmit(draft.modality, 'success', draft.references.length, Boolean(draft.target), studioContext, sourceContext);
       } else {
         const settled = await Promise.allSettled(requestIds.map(createJob));
+        await waitForOwner();
         if (!isCurrent()) return;
         const createdJobs = settled
           .filter((item): item is PromiseFulfilledResult<{ job: GenerationJob }> => item.status === 'fulfilled')
@@ -592,25 +602,23 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
         const primaryFailure = rejectedReasons.find(reason => Boolean(detectMonetizationGateFromError(reason, { provider: selected.provider }))) ?? rejectedReasons[0];
         if (createdJobs.length > 0) {
           for (const job of createdJobs) trackNb3GiftJob(job.id, jobScope);
-          if (getPrivateCacheEpoch() === submitEpoch) {
-            const anyAccepted = createdJobs.some(job => job.state !== 'failed' && job.state !== 'cancelled');
-            const clearHomeMedia = Boolean(studio?.homeMediaControls && rejectedReasons.length === 0 && anyAccepted);
-            setDraft(current => applySubmittedDraft(
-              current,
-              draft,
-              { model: selected.id, parameters: { ...parameters.values, ...parsed } },
-              (imageWorkspace && !draft.target && rejectedReasons.length === 0 && anyAccepted) || clearHomeMedia,
-              clearHomeMedia,
-            ));
-            if (studio?.homeMediaControls?.onJobs) onCreated(createdJobs[0], createdJobs, draft);
-            else for (const job of createdJobs) onCreated(job);
-            if (primaryFailure && mounted.current) {
-              const gate = handleMonetizationGateError(
-                primaryFailure,
-                { pageName: trackingPage, studioId: effectiveStudioId, modality: draft.modality, provider: selected.provider },
-              );
-              if (!gate) onError((primaryFailure as Error).message);
-            }
+          const anyAccepted = createdJobs.some(job => job.state !== 'failed' && job.state !== 'cancelled');
+          const clearHomeMedia = Boolean(studio?.homeMediaControls && rejectedReasons.length === 0 && anyAccepted);
+          setDraft(current => applySubmittedDraft(
+            current,
+            draft,
+            { model: selected.id, parameters: { ...parameters.values, ...parsed } },
+            (imageWorkspace && !draft.target && rejectedReasons.length === 0 && anyAccepted) || clearHomeMedia,
+            clearHomeMedia,
+          ));
+          if (studio?.homeMediaControls?.onJobs) onCreated(createdJobs[0], createdJobs, draft);
+          else for (const job of createdJobs) onCreated(job);
+          if (primaryFailure && mounted.current) {
+            const gate = handleMonetizationGateError(
+              primaryFailure,
+              { pageName: trackingPage, studioId: effectiveStudioId, modality: draft.modality, provider: selected.provider },
+            );
+            if (!gate) onError((primaryFailure as Error).message);
           }
           tracking.reportAssetGenerationSubmit(draft.modality, 'success', draft.references.length, Boolean(draft.target), studioContext, sourceContext);
         } else if (primaryFailure) {
@@ -628,7 +636,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
           studioId: effectiveStudioId,
           modality: draft.modality,
           provider: selected.provider,
-          onRecovered,
+          onRecovered: () => onRecovered(submission),
         },
         { openModal: mounted.current },
       );

@@ -29,25 +29,29 @@ export async function uploadDramaReference(
   const finish = (result: DraftProductPhoto) => {
     setDrafts((prev) => prev.map((d) => d[key] === photo ? { ...d, [key]: result } : d));
   };
+  return readDramaPhoto(file, photo.controller.signal).then(finish);
+}
+
+export async function readDramaPhoto(file: File, signal: AbortSignal): Promise<DraftProductPhoto> {
+  if (!isValidReference(inferUploadMimeType(file), file.size)) return { status: 'invalid' };
   try {
-    const asset = await uploadLibraryAsset(file, { submission: captureChatSubmission(),
-      signal: photo.controller.signal,
+    const asset = await uploadLibraryAsset(file, {
+      signal, submission: captureChatSubmission(),
       stageFallback: stageDramaProductPhoto,
     });
     const version = assetVersion(asset);
     if (asset.modality !== 'image' || !version || !isValidReference(version.mimeType, version.bytes)) {
-      finish({ status: 'invalid' });
-      return;
+      return { status: 'invalid' };
     }
-    finish({
+    return {
       status: 'ready',
       name: file.name,
       mimeType: version.mimeType,
       sizeBytes: version.bytes,
       reference: { assetId: asset.id, versionId: asset.currentVersionId },
-    });
+    };
   } catch (error) {
-    if (error instanceof AssetUploadError && error.reason) finish({ status: 'invalid' });
-    else finish({ status: 'failed', name: file.name, unconfirmed: error instanceof AssetUploadError && error.outcome === 'unknown' });
+    if (error instanceof AssetUploadError && error.reason) return { status: 'invalid' };
+    return { status: 'failed', name: file.name, unconfirmed: error instanceof AssetUploadError && error.outcome === 'unknown' };
   }
 }

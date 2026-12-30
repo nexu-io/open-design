@@ -820,18 +820,6 @@ export function MonetizationGateModal() {
       ? t('Max or above')
       : t('Pro or above');
 
-  const headerTag = requiresGoPlan ? { label: 'Go', tone: 'neutral' as const } : isPastDue
-    ? { label: t('Payment due'), tone: 'danger' as const }
-    : isMediaQuota
-      ? { label: t('Weekly quota'), tone: 'warn' as const }
-      : isBalance && !isPlanNotIncluded
-        ? { label: t('Credits required'), tone: 'warn' as const }
-        : isResolution
-          ? { label: resolutionRequiredLabel, tone: 'neutral' as const }
-          : isPlanNotIncluded
-            ? { label: presentation.badge, tone: 'neutral' as const }
-            : { label: t('Parallel Builds'), tone: 'neutral' as const };
-
   const kvRows: Array<{ label: string; value: string; tone?: 'warn' | 'danger' }> = [
     { label: t('Current plan'), value: currentPlan },
   ];
@@ -894,7 +882,6 @@ export function MonetizationGateModal() {
               <Dialog.Title className="om-mg-title">{title}</Dialog.Title>
             </div>
             <div className="om-mg-head-end">
-              <span className="om-mg-tag" data-tone={headerTag.tone}>{headerTag.label}</span>
               <Button variant="plain" type="button" className="om-mg-close" aria-label={t('Close')} onClick={() => handleDismiss('close_button')}>
                 <RiCloseLine size={16} />
               </Button>

@@ -76,6 +76,7 @@ import type { CloudTrackingHandle } from '../cloud-tracking.ts';
 import type { CloudTrackingBridgeActor } from '../../shared/cloud-tracking-bridge.ts';
 import { identifyHost, type HostContext } from '../../tracking/host.ts';
 import type { MediaGenerationEntrySurface } from '../../tracking/tool-fields.ts';
+import type { MediaWorkbenchRoute } from '../../shared/media-workbench.ts';
 import type { MediaJobSubmissionContext } from '../routes/models.ts';
 import {
   elapsedSecondsSince,
@@ -181,7 +182,7 @@ export interface McpDomainPorts extends AccountPlanSource {
       options: {
         compatAlias: boolean;
         entrySurface?: MediaGenerationEntrySurface;
-        mediaWorkbench?: 'game';
+        mediaWorkbench?: MediaWorkbenchRoute;
         hostContext?: HostContext;
         isSynthetic?: boolean;
       },
@@ -293,7 +294,7 @@ export interface McpDomainPorts extends AccountPlanSource {
 }
 
 export interface McpDispatchContext {
-  mediaWorkbench?: 'game';
+  mediaWorkbench?: MediaWorkbenchRoute;
   auth: AuthContext;
   boundSessionId?: string;
   boundProjectId?: string;
@@ -1604,7 +1605,7 @@ export class McpToolDispatcher {
     args: Record<string, unknown>,
     compatAlias: boolean,
     hostContext?: HostContext,
-    meta?: { clientName?: string; traceId?: string; isSynthetic?: boolean; mediaWorkbench?: 'game' },
+    meta?: { clientName?: string; traceId?: string; isSynthetic?: boolean; mediaWorkbench?: MediaWorkbenchRoute },
   ): Promise<Record<string, unknown>> {
     const action = String(args.action ?? '');
 
