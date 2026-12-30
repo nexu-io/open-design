@@ -18,6 +18,7 @@ import { useI18n } from '../../i18n/I18n';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { GallerySearchField } from '../../motion/GalleryFilters';
 import { reportCreativeClick } from '../../motion/exploreTracking';
+import { discardDeferredGuestDraft } from '../../motion/guestAction';
 import { newTrackingId } from '../../motion/reporting';
 import { trackV2ElementClicked, trackV2SearchFinished } from '../../motion/trackingV2';
 import { sanitizeSnakeEnum, sanitizeV2EntityId } from '../../../../tracking/v2/contract.ts';
@@ -432,6 +433,7 @@ export function DesignScenePage({
   const openCreatedProject = (id: unknown) => {
     if (typeof id !== 'string' || !id.trim()) throw new Error(t('Could not create project'));
     resetBrief();
+    discardDeferredGuestDraft('design');
     onOpenProject(id.trim());
   };
 
