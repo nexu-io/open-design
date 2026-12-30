@@ -299,6 +299,14 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     setMentionOpen(false);
     setBatchCount(clampedBatchCount(draft.batchCount));
   }, [scene?.id, draft.batchCount, hasFrameRoleReferences]);
+  const prevHasFrameRolesRef = useRef(hasFrameRoleReferences);
+  useEffect(() => {
+    const hadFrames = prevHasFrameRolesRef.current;
+    prevHasFrameRolesRef.current = hasFrameRoleReferences;
+    if (hadFrames && !hasFrameRoleReferences && scene?.id !== 'image-to-video') {
+      setVideoMediaMode('reference');
+    }
+  }, [hasFrameRoleReferences, scene?.id]);
   useEffect(() => {
     if (draft.target) setBatchCount(1);
   }, [draft.target]);

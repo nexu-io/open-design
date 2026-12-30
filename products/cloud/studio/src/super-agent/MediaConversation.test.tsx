@@ -368,6 +368,37 @@ it('records background jobs without navigating away when navigate is false and r
   await act(async () => media.refresh());
   expect(deepLinkAttempts).toBe(2);
   expect(media.active?.id).toBe('retry-deep');
+
+  // Permanent 403 save failure stops retrying while keeping error state visible across refresh()
+  let permAttempts = 0;
+  vi.mocked(gatewayRequest).mockImplementation(async (route, method = 'GET') => {
+    if (route === 'media-threads' && method === 'POST') {
+      permAttempts += 1;
+      throw Object.assign(new Error('Forbidden'), { status: 403 });
+    }
+    if (route === 'media-threads' && method === 'GET') return { threads: [...serverThreads] };
+    return {};
+  });
+  await act(async () => media.append(undefined, [job('perm-403', 'completed')], tool, { navigate: false }));
+  await act(async () => media.refresh());
+  expect(permAttempts).toBe(1);
+  expect(media.error).toBe(true);
+});
+
+it('preserves an unsent follow-up prompt when delayed history arrives or Generate again adds a new turn', async () => {
+  await act(async () => root.render(<View />));
+  const turns = [{ ...tool, ids: ['wait-1'] }];
+  writeStorage('local', 'od.media.threads.v1/test/ws-1', JSON.stringify([{ id: 'wait-1', turns }]));
+  await act(async () => navigateMedia('wait-1'));
+  const textarea = host.querySelector<HTMLTextAreaElement>('[data-editor] textarea')!;
+  textarea.value = 'Unsent next prompt';
+  // Delayed initial job arrives: must NOT remount composer or clear textarea
+  await act(async () => media.merge([job('wait-1', 'completed')]));
+  expect(host.querySelector<HTMLTextAreaElement>('[data-editor] textarea')?.value).toBe('Unsent next prompt');
+  // Generate again appends a new turn: must NOT clear textarea either
+  await act(async () => media.append('wait-1', [job('wait-2', 'queued')], tool));
+  expect(host.querySelectorAll('article')).toHaveLength(2);
+  expect(host.querySelector<HTMLTextAreaElement>('[data-editor] textarea')?.value).toBe('Unsent next prompt');
 });
 
 it('persists media threads in cloud PostgreSQL API, migrates legacy localStorage once, and retries transient 503 job lookups', async () => {

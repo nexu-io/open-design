@@ -75,6 +75,11 @@ function isPermanentMissingJobError(reason: unknown): boolean {
   return code === 'NOT_FOUND' || code === 'JOB_NOT_FOUND';
 }
 
+function isPermanentClientError(reason: unknown): boolean {
+  const status = (reason as CloudApiError | undefined)?.status;
+  return typeof status === 'number' && status >= 400 && status < 500 && status !== 408 && status !== 429;
+}
+
 function readLegacyLocalThreads(legacyKey: string): MediaThread[] {
   if (!legacyKey) return [];
   try {
@@ -108,7 +113,8 @@ function createStore(storageKey: string, cloudMode: boolean) {
   let raw = '';
   let threads: MediaThread[] = [];
   let jobs = new Map<string, GenerationJob>();
-  let error = false;
+  let loadError = false;
+  let saveError = false;
   let loaded = false;
   let cloudThreadsLoaded = !cloudMode || !storageKey;
   let legacyMigrationAttempted = false;
@@ -120,9 +126,9 @@ function createStore(storageKey: string, cloudMode: boolean) {
   const attemptedDeepLinkIds = new Set<string>();
   const unavailable = new Set<string>();
   let request: Promise<void> | undefined;
-  let snapshot = { threads, jobs, hash: location.hash, error };
+  let snapshot = { threads, jobs, hash: location.hash, error: false };
   const publish = () => {
-    snapshot = { threads, jobs, hash: location.hash, error };
+    snapshot = { threads, jobs, hash: location.hash, error: loadError || saveError };
     notify();
   };
   const read = () => {
@@ -137,7 +143,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
       } catch { persistLocal = false; }
     }
     if (threads !== snapshot.threads || location.hash !== snapshot.hash) {
-      snapshot = { threads, jobs, hash: location.hash, error };
+      snapshot = { threads, jobs, hash: location.hash, error: loadError || saveError };
     }
     return snapshot;
   };
@@ -152,7 +158,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
       }
     }
     jobs = next;
-    error = false;
+    loadError = false;
     publish();
   }
   function save(next: MediaThread[]) {
@@ -221,6 +227,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
             });
             queue.shift();
             if (!queue.length) unsyncedAppends.delete(threadId);
+            if (!unsyncedAppends.size) saveError = false;
             const normalized = normalizeMediaThreadRecord(res?.thread);
             if (normalized) reconcileSingleThread(normalized);
           } catch (err) {
@@ -228,9 +235,14 @@ function createStore(storageKey: string, cloudMode: boolean) {
               unsyncedAppends.delete(threadId);
               save(threads.filter(existing => existing.id !== item.id));
               merge([]);
+            } else if (isPermanentClientError(err)) {
+              // Stop auto-retrying permanent 4xx validation/permission errors while keeping the alert visible.
+              unsyncedAppends.delete(threadId);
+              saveError = true;
+              publish();
             } else {
-              // Keep queued item for retry on next refresh while surfacing a non-destructive retry banner.
-              error = true;
+              // Keep queued item for retry on next refresh while surfacing a persistent error notice.
+              saveError = true;
               publish();
             }
             break;
@@ -337,7 +349,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
           if (!threads.some(item => item.id === id)) {
             save(sortMediaThreads([thread, ...threads]));
           }
-          error = true;
+          saveError = true;
           publish();
         });
     }
@@ -376,7 +388,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
       }
       if (!threads.length) {
         loaded = true;
-        error = false;
+        loadError = false;
         publish();
         return;
       }
@@ -400,7 +412,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
       loaded = true;
       merge(fetched);
     })()
-      .catch(reason => { error = true; publish(); throw reason; })
+      .catch(reason => { loadError = true; publish(); throw reason; })
       .finally(() => { request = undefined; });
   }
   return {

@@ -129,7 +129,12 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       if (drafts.current.get(draftKey) === draft) return;
       content.current = { prompt: draft.prompt, references: draft.references };
       drafts.current.set(draftKey, draft);
-      if (threadId || submitted.current) return;
+      if (threadId) return;
+      if (submitted.current) {
+        // Ignore the immediate post-submit empty draft cleanup, then resume saving once the user edits again.
+        if (!draft.prompt.trim() && draft.references.length === 0) return;
+        submitted.current = false;
+      }
       savePersistedStudioDraft(draftKey, draft);
       if (!draft.prompt.trim() && draft.references.length === 0) {
         clearPersistedStudioDraft(sharedKey);

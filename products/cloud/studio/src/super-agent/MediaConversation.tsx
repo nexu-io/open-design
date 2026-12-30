@@ -134,26 +134,32 @@ export default function MediaConversation({ thread, media, active, headerNavigat
   const feed = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const [agentVisited, setAgentVisited] = useState(false);
-  const [editor, setEditor] = useState<{ kind: CreationType; modes: ModeEditor[] }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const last = thread.turns[thread.turns.length - 1];
   const latest = media.jobs.get(last.ids[0]);
-  const currentKind = editor?.kind ?? last.kind;
-  const modes = editor?.modes ?? [{
-    kind: last.kind, tool: last, seed: latest && draftFor(latest, false), revision: latest?.id ?? 'loading',
-  }];
+  // Keep the active dock composer mounted with a stable revision so delayed history loads
+  // and "Generate again" on earlier turns never clear an unsent follow-up prompt.
+  const [editor, setEditor] = useState<{ kind: CreationType; modes: ModeEditor[] }>(() => ({
+    kind: last.kind,
+    modes: [{ kind: last.kind, tool: last, seed: latest && draftFor(latest, false, last), revision: 0 }],
+  }));
+  const currentKind = editor.kind;
+  const modes = editor.modes;
   const summary = mediaThreadSummary(thread, media.jobs, t('Generations'));
   useLayoutEffect(() => {
     if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
   }, [thread.turns.length, latest?.id]);
   const switchMode = (kind: CreationType) => {
     if (kind === 'agent') setAgentVisited(true);
-    setEditor({ kind, modes: kind === 'agent' || modes.some(mode => mode.kind === kind) ? modes : [...modes, { kind }] });
+    setEditor(prev => ({
+      kind,
+      modes: kind === 'agent' || prev.modes.some(mode => mode.kind === kind) ? prev.modes : [...prev.modes, { kind, revision: 0 }],
+    }));
   };
   // Re-edit or submit only replaces the affected mode's draft.
   const reset = (tool: MediaTool, seed?: AssetDraft) => setEditor(prev => {
-    const existing = prev?.modes ?? modes;
+    const existing = prev.modes;
     const revision = existing.find(mode => mode.kind === tool.kind)?.revision;
     return {
       kind: tool.kind,

@@ -635,7 +635,7 @@ export function SoundComposer({
       />
     ) : (
       <>
-        {!home && !(cloudEmptyCatalog && hostedPlanUpgrade) && fallbackModelHeading}
+        {!home && !hostedPlanUpgrade && fallbackModelHeading}
         {cloudGuestSubmit && (failed || cloudEmptyCatalog || cloudMediaLocked) ? (
           <div className="om-creation-setup" role="status" data-guest-model-guide="true">
             <RemixIcon name="lock-line" size={18} />
@@ -670,13 +670,11 @@ export function SoundComposer({
           </Button>
         ) : !gateway ? (
           <Skeleton className="om-asset-model-skeleton" />
-        ) : cloudEmptyCatalog ? (
-          hostedPlanUpgrade ? null : (
-            <CloudEmptyModelsNotice
-              consoleUrl={gateway.status.consoleUrl}
-              onOpenSubscription={openSubscription}
-            />
-          )
+        ) : hostedPlanUpgrade ? null : cloudEmptyCatalog ? (
+          <CloudEmptyModelsNotice
+            consoleUrl={gateway.status.consoleUrl}
+            onOpenSubscription={openSubscription}
+          />
         ) : unifiedCloudOnly ? (
           <div className="om-creation-setup" role="status">
             <RemixIcon name="information-line" size={18} />
@@ -822,7 +820,7 @@ export function SoundComposer({
       </div>
     )}
 
-    {!studio.guestPreview && gateway && modelId && !selected && !unconfiguredPreferred && !cloudEmptyCatalog && !cloudMediaLocked && (
+    {!studio.guestPreview && !hostedPlanUpgrade && gateway && modelId && !selected && !unconfiguredPreferred && !cloudEmptyCatalog && !cloudMediaLocked && (
       <p className="om-muted" role="status">
         <strong>{gateway.models.find(model => model.id === modelId)?.label ?? modelId} · </strong>
         {t('This task’s model is unavailable. Choose a model to continue.')}
@@ -856,7 +854,7 @@ export function SoundComposer({
         {sourceControls}
         {!hasPicker && modelPicker}
         {notices}
-        {!accountNotIncluded && entitlementGate}
+        {entitlementGate}
         <DockableModeComposer home scrollRef={home.scrollRef} templateRevision={0}
           preview={draft.prompt.trim() || promptInput.placeholder}
           focusEditor={() => promptRef.current?.focus({ preventScroll: true })}>

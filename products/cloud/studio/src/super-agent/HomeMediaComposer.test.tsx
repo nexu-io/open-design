@@ -214,6 +214,7 @@ it('delivers accepted jobs and re-enables Send when hidden inside React Activity
     expect.objectContaining({ kind: 'image', scene: 'text-to-image' }),
   );
   // Switch back to Image and enter a new prompt: Send button must not be stuck disabled by busy=true
+  // and the new prompt must resume persisting to sessionStorage.
   await act(async () => { container.querySelector<HTMLButtonElement>('[data-switch-image]')!.click(); });
   const textarea = container.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')!;
   await act(async () => {
@@ -221,4 +222,5 @@ it('delivers accepted jobs and re-enables Send when hidden inside React Activity
     textarea.dispatchEvent(new Event('input', { bubbles: true }));
   });
   expect(container.querySelector<HTMLButtonElement>('.om-sa-send-btn')?.disabled).toBe(false);
+  expect(readPersistedStudioDrafts<AssetDraft>()[imageKey]?.prompt).toBe('Follow-up prompt');
 });
