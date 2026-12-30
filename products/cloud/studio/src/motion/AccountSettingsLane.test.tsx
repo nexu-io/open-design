@@ -293,6 +293,7 @@ it.each([401, 200])('settles a pending logout when the session probe confirms a 
   try {
     beginLaneLogout('previous');
     expect(await probeHostedAccountAfterSignIn()).toBeNull();
+    expect(fetch).toHaveBeenCalledWith('/auth/session?tracking=off', expect.objectContaining({ method: 'GET' }));
     expect(hooks.request).not.toHaveBeenCalled();
     expect(storage.getItem('ogsd.logoutPending.v1')).toBeNull();
     expect(storage.getItem('om_od_silent_signin_opt_out')).toBe('1');
