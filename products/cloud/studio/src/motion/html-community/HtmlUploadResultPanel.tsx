@@ -378,7 +378,7 @@ export function HtmlUploadResultPanel({
             title={item.title}
             description={item.description}
             category={item.category}
-            displayUrl={fullShareUrl}
+            displayUrl={preview.open ? '' : fullShareUrl}
             showSheen
             revealIndex={2}
           />
@@ -475,10 +475,14 @@ export function HtmlUploadResultPanel({
               )}
               <span
                 className="om-html-status-pill shrink-0"
-                data-tone="success"
+                data-tone={item.moderationStatus === 'pending' ? 'warning' : 'success'}
               >
                 {item.deploymentMode === 'cloud' && <span className="om-html-live-beacon" aria-hidden="true" />}
-                {item.deploymentMode === 'cloud' ? t('Live on Cloud') : t('Local preview ready')}
+                {item.moderationStatus === 'pending'
+                  ? t('Pending community review')
+                  : item.deploymentMode === 'cloud'
+                    ? t('Live on Cloud')
+                    : t('Local preview ready')}
               </span>
             </div>
             {!preview.open && <span className="max-w-full truncate text-xs text-text-muted">
@@ -499,7 +503,7 @@ export function HtmlUploadResultPanel({
           title={item.title}
           description={item.description}
           category={item.category}
-          displayUrl={fullShareUrl}
+          displayUrl={preview.open ? '' : fullShareUrl}
           showSheen
           revealIndex={2}
         />

@@ -1,5 +1,5 @@
 import { StudioToastViewport } from '../../components/StudioToastViewport';
-import { useAuthorPreview } from './useAuthorPreview';
+import { isPrivateUpload, useAuthorPreview } from './useAuthorPreview';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
@@ -114,6 +114,7 @@ export function HtmlDetailSharePopover({
   onOpenChange,
   disabled = false,
   shareUrl,
+  shareOnXUrl,
   localizedTitle,
   copied,
   side = 'left',
@@ -127,6 +128,7 @@ export function HtmlDetailSharePopover({
   onOpenChange: (nextOpen: boolean) => void;
   disabled?: boolean;
   shareUrl: string;
+  shareOnXUrl?: string;
   localizedTitle: string;
   copied: boolean;
   side?: 'top' | 'bottom' | 'left' | 'right';
@@ -137,8 +139,14 @@ export function HtmlDetailSharePopover({
   onRecordShare: () => void;
 }) {
   const { t } = useI18n();
-  const shareOnXHref = shareUrl && /^https?:\/\//i.test(shareUrl)
-    ? buildDetailShareOnXUrl(shareUrl, localizedTitle)
+  const resolvedShareOnXUrl = shareOnXUrl || shareUrl;
+  const shareOnXHref = resolvedShareOnXUrl && /^https?:\/\//i.test(resolvedShareOnXUrl)
+    ? (() => {
+        const intent = new URL('https://x.com/intent/tweet');
+        intent.searchParams.set('text', t('Check out "{title}" on OpenDesign Explore', { title: localizedTitle }));
+        intent.searchParams.set('url', resolvedShareOnXUrl);
+        return intent.toString();
+      })()
     : null;
 
   return (
@@ -221,6 +229,7 @@ type HtmlDetailStageProps = {
   localizedTitle: string;
   openTabHref: string;
   shareUrl: string;
+  shareOnXUrl?: string;
   canCopyShareUrl: boolean;
   loading: boolean;
   fetchError: string | null;
@@ -256,7 +265,7 @@ type HtmlDetailStageProps = {
 
 export function HtmlDetailStage(props: HtmlDetailStageProps) {
   const {
-    stageRef, activeItem, localizedTitle, openTabHref, shareUrl, canCopyShareUrl, loading, fetchError,
+    stageRef, activeItem, localizedTitle, openTabHref, shareUrl, shareOnXUrl, canCopyShareUrl, loading, fetchError,
     isStageFullscreen, asideOpen, commentsCount, liked, bookmarked, copied, pin, feedNav,
     onClose, onToggleAside, onToggleFullscreen, onToggleLike, onToggleBookmark, onCopyShareUrl, onRecordShare, onRemix,
   } = props;
@@ -627,13 +636,14 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
                 {commentsCount > 0 && <span className="om-html-detail-rail-label" data-active={asideOpen || undefined}>{formatCompactMetric(commentsCount)}</span>}
               </div>
             )}
-            {layout === 'workspace' && (
+            {layout === 'workspace' && !isPrivateUpload(activeItem) && (
               <div className="om-html-detail-rail-item" data-action="share">
                 <HtmlDetailSharePopover
                   open={shareOpen}
                   onOpenChange={setShareOpen}
                   disabled={!activeItem || !canCopyShareUrl}
                   shareUrl={shareUrl}
+                  shareOnXUrl={shareOnXUrl}
                   localizedTitle={localizedTitle}
                   copied={copied}
                   side="left"

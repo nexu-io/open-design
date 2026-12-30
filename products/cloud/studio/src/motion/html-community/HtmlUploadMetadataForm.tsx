@@ -293,19 +293,19 @@ export function HtmlUploadMetadataForm({
     onPatchDraft({ privateRequested: mode === 'private', submitToCommunity: mode === 'public' });
   };
 
-  if (layout === 'standalone') {
-    const hasNonIndexEntry = Boolean(
-      preparedBundle?.entryFile && !/^index\.html?$/i.test(preparedBundle.entryFile) && preparedBundle.keptFileCount > 1,
-    );
-    const showPreflight = Boolean(
-      isFileSource && preparedBundle?.ok && (
-        preparedBundle.removedFileCount > 0
-        || preparedBundle.missingLocalRefs.length > 0
-        || preparedBundle.warnings.length > 0
-        || hasNonIndexEntry
-      ),
-    );
+  const hasNonIndexEntry = Boolean(
+    preparedBundle?.entryFile && !/^index\.html?$/i.test(preparedBundle.entryFile) && preparedBundle.keptFileCount > 1,
+  );
+  const showPreflight = Boolean(
+    isFileSource && preparedBundle?.ok && (
+      preparedBundle.removedFileCount > 0
+      || preparedBundle.missingLocalRefs.length > 0
+      || preparedBundle.warnings.length > 0
+      || hasNonIndexEntry
+    ),
+  );
 
+  if (layout === 'standalone') {
     return (
       <div key="step-2" className="grid min-w-0 grid-cols-1 gap-3 om-html-stage-enter">
         <div className="om-html-ready-banner">
@@ -611,6 +611,61 @@ export function HtmlUploadMetadataForm({
             <Button type="button" size="sm" variant="ghost" className="shrink-0" disabled={analyzingBundle} onClick={handleReuploadClick}>
               {t('Re-upload')}
             </Button>
+          </div>
+        )}
+
+        {showPreflight && preparedBundle && (
+          <div className="om-html-preflight-bar">
+            {(hasNonIndexEntry || preparedBundle.warnings.length > 0) && (
+              <div className="om-html-preflight-head">
+                {hasNonIndexEntry && (
+                  <span className="om-html-preflight-entry">
+                    <RemixIcon name="file-code-line" size={13} />
+                    <span>{t('Entry page')}: {preparedBundle.entryFile}</span>
+                  </span>
+                )}
+                {preparedBundle.warnings.map(warn => (
+                  <span key={warn} className="om-html-preflight-warn">{t(warn)}</span>
+                ))}
+              </div>
+            )}
+
+            {preparedBundle.removedFileCount > 0 && (
+              <>
+                <div className="om-html-preflight-opt">
+                  <RemixIcon name="sparkling-line" size={14} className="om-html-preflight-opt-icon" />
+                  <span>
+                    {t('Smart package: kept {kept} of {total} files · skipped {removed} unused ({saved} saved)', {
+                      kept: preparedBundle.keptFileCount,
+                      total: preparedBundle.originalFileCount,
+                      removed: preparedBundle.removedFileCount,
+                      saved: formatByteSize(preparedBundle.removedBytes),
+                    })}
+                  </span>
+                </div>
+                <details className="om-html-preflight-details">
+                  <summary>{t('View skipped files ({count})', { count: preparedBundle.removedFileCount })}</summary>
+                  <ul className="om-html-preflight-list">
+                    {preparedBundle.removedFiles.slice(0, 12).map(rel => (
+                      <li key={rel} className="om-html-preflight-item" title={rel}>{rel}</li>
+                    ))}
+                    {preparedBundle.removedFileCount > 12 && (
+                      <li className="om-html-preflight-item">
+                        {t('+{count} more files', { count: preparedBundle.removedFileCount - 12 })}
+                      </li>
+                    )}
+                  </ul>
+                </details>
+              </>
+            )}
+
+            {preparedBundle.missingLocalRefs.length > 0 && (
+              <span className="om-html-preflight-warn">
+                {t('Some local files referenced by HTML were not included: {refs}', {
+                  refs: preparedBundle.missingLocalRefs.slice(0, 3).join(', '),
+                })}
+              </span>
+            )}
           </div>
         )}
       </div>

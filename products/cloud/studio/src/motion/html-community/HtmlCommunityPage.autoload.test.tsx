@@ -732,7 +732,7 @@ describe('HtmlCommunityPage automatic scroll loading', () => {
     expect(container.querySelector('.om-html-active-filters-shell')?.getAttribute('data-open')).toBeNull();
   });
 
-  it('keeps only topic and search chips above the workspace feed', async () => {
+  it('keeps category follow entry alongside topic and search chips above the workspace feed', async () => {
     const slideItem: HtmlCommunityItem = {
       ...makeItem('s1', 'Deck Alpha', 'decks-reports', 'alice'),
       tags: ['slides', 'html5'],
@@ -788,7 +788,7 @@ describe('HtmlCommunityPage automatic scroll loading', () => {
     expect(filterBarButtons.some(btn => btn.textContent?.includes('Reset filters'))).toBe(false);
     expect(filterBarButtons.some(btn => btn.textContent?.includes('Follow topic'))).toBe(true);
 
-    // 2. Selecting a category does NOT render a redundant category chip or Follow category pill in the filter bar.
+    // 2. Selecting a category renders the category chip and Follow category action in the filter bar.
     const decksCatBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('.om-html-cat-chip'))
       .find(btn => btn.textContent?.includes('Decks & Reports'))!;
     await act(async () => {
@@ -796,18 +796,29 @@ describe('HtmlCommunityPage automatic scroll loading', () => {
       await flushMicrotasks();
     });
 
-    expect(container.querySelector('.om-html-filter-chip[data-kind="category"]')).toBeNull();
-    expect(container.querySelector('.om-html-filter-pill[data-kind="category"]')).toBeNull();
+    expect(container.querySelector('.om-html-filter-chip[data-kind="category"]')?.textContent).toContain('Decks & Reports');
+    expect(
+      Array.from(container.querySelectorAll<HTMLButtonElement>('.om-html-active-filters button'))
+        .some(btn => btn.textContent?.includes('Follow category')),
+    ).toBe(true);
     expect(container.querySelector('.om-html-filter-chip[data-kind="topic"]')?.textContent).toContain('#slides');
 
-    // 3. Click inline remove on #slides -> filter bar closes cleanly even with category selected.
+    // 3. Clearing both #slides and category closes the filter bar cleanly.
     const clearTopicBtn = container.querySelector<HTMLButtonElement>('.om-html-filter-chip[data-kind="topic"] button[aria-label="Clear topic"]')!;
     await act(async () => {
       clearTopicBtn.click();
       await flushMicrotasks();
     });
-
     expect(container.querySelector('.om-html-filter-chip[data-kind="topic"]')).toBeNull();
+    expect(container.querySelector('.om-html-active-filters-shell')?.getAttribute('data-open')).toBe('true');
+
+    const clearCategoryBtn = container.querySelector<HTMLButtonElement>('.om-html-filter-chip[data-kind="category"] button[aria-label="Clear category"]')!;
+    await act(async () => {
+      clearCategoryBtn.click();
+      await flushMicrotasks();
+    });
+
+    expect(container.querySelector('.om-html-filter-chip[data-kind="category"]')).toBeNull();
     expect(container.querySelector('.om-html-active-filters-shell')?.getAttribute('data-open')).toBeNull();
   });
 

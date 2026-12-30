@@ -286,6 +286,7 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
                   onOpenChange={setShareOpen}
                   disabled={!shareUrl}
                   shareUrl={shareUrl}
+                  shareOnXUrl={shareOnXTarget}
                   localizedTitle={localizedTitle}
                   copied={copied}
                   side="bottom"

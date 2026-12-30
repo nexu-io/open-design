@@ -369,7 +369,15 @@ function scoreCandidate(
   const negativePenalty = HTML_RANKING_WEIGHTS.negative * pNegative;
   const hasVideo = Boolean(item.previewVideoUrl?.trim());
   const hasCover = Boolean(item.coverUrl?.trim());
-  const mediaVisualBoost = hasVideo ? 0.95 : hasCover ? 0.45 : -1.25;
+  const mediaVisualBoost = options.query?.trim()
+    ? 0
+    : hasVideo
+      ? 0.22
+      : hasCover
+        ? 0.1
+        : item.sourceKind === 'user-published'
+          ? 0
+          : -0.12;
 
   const baseScore =
     HTML_RANKING_WEIGHTS.click * pClick

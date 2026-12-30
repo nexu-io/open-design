@@ -905,7 +905,9 @@ describe('HtmlCommunityDetailModal', () => {
     const shareXLink = popover!.querySelector<HTMLAnchorElement>('a.om-html-detail-share-action-btn');
     expect(shareXLink).not.toBeNull();
     expect(shareXLink!.href).toContain('https://x.com/intent/tweet');
-    expect(shareXLink!.href).toContain(encodeURIComponent('https://open-design.app/artifact/item-1?ref=alice'));
+    const shareXParams = new URL(shareXLink!.href).searchParams;
+    expect(shareXParams.get('url')).toBe(`${window.location.origin}/html-explore/work-item-1`);
+    expect(shareXParams.get('text')).toBe('Check out "Orbital Synth" on OpenDesign Explore');
 
     // Close rail popover and verify the Details & Comments drawer merges share actions into its top action row.
     await act(async () => {

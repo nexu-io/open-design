@@ -586,6 +586,7 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
       expect(summaryText).toContain('app.js');
       expect(summaryText).toContain('unused.png');
       expect(summaryText).toContain('README.md');
+      expect(document.body.querySelector('.om-html-preflight-bar')?.textContent).toContain('Smart package');
 
       const publishBtn = Array.from(document.body.querySelectorAll('button')).find(btn => btn.textContent?.includes('Publish Now'));
       expect(publishBtn).toBeDefined();
@@ -606,6 +607,67 @@ describe('HtmlCommunityUploadDialog ceremony and launch choreography', () => {
     } finally {
       window.matchMedia = originalMatchMedia;
     }
+  });
+
+  it('blocks continuing from MCP tab and never deploys stale file A after pasting B', async () => {
+    const deployedItem = makeDeployedItem();
+    const uploadSpy = vi.spyOn(htmlCommunityClient, 'uploadAndDeploy').mockResolvedValue({
+      item: deployedItem,
+      submission: deployedItem,
+      deployment: null,
+      notice: '',
+    });
+    const fileA = new File(['<!doctype html><title>File A</title><main>Payload A</main>'], 'file-a.html', { type: 'text/html' });
+
+    await act(async () => {
+      root = createRoot(container);
+      root.render(
+        <I18nProvider locale="en">
+          <HtmlCommunityUploadDialog
+            open
+            initialFiles={[fileA]}
+            onClose={() => {}}
+            onUploaded={() => {}}
+            onOpenProfile={() => {}}
+          />
+        </I18nProvider>,
+      );
+      await new Promise(resolve => setTimeout(resolve, 40));
+      await flushMicrotasks(12);
+    });
+
+    const findBtn = (label: string) =>
+      Array.from(document.body.querySelectorAll('button')).find(btn => btn.textContent?.includes(label));
+
+    // Step 2 -> Back to Step 1 -> Paste HTML B
+    await act(async () => { findBtn('Back')!.click(); });
+    await act(async () => { findBtn('Paste HTML')!.click(); });
+    const textarea = document.body.querySelector('textarea') as HTMLTextAreaElement | null;
+    expect(textarea).not.toBeNull();
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+      setter?.call(textarea, '<!doctype html><title>Pasted B</title><main>Payload B</main>');
+      textarea!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    // Switch to MCP tab: Continue to Publish must not be available
+    await act(async () => { findBtn('Agent MCP')?.click(); });
+    expect(findBtn('Continue to Publish')).toBeUndefined();
+
+    // Return to Paste HTML tab, continue and publish: must deploy pasted B, never file A
+    await act(async () => { findBtn('Paste HTML')!.click(); });
+    await act(async () => { findBtn('Continue to Publish')!.click(); });
+    await act(async () => {
+      findBtn('Publish & Get Link')!.click();
+      await new Promise(resolve => setTimeout(resolve, 450));
+      await flushMicrotasks(12);
+    });
+
+    expect(uploadSpy).toHaveBeenCalledTimes(1);
+    const payload = uploadSpy.mock.calls[0]![0];
+    expect(payload.mode).toBe('html');
+    expect(payload.htmlContent).toContain('Payload B');
+    expect(payload.htmlContent).not.toContain('Payload A');
   });
 });
 

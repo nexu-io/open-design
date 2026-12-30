@@ -102,7 +102,9 @@ async function buildDeployRequestBody(params: {
     };
   }
 
-  if (selectedFiles.length === 0) return { ok: false, error: t('Select an HTML file, folder, or ZIP archive first.') };
+  if (sourceTab !== 'files' || selectedFiles.length === 0) {
+    return { ok: false, error: t('Select an HTML file, folder, or ZIP archive first.') };
+  }
   const prepared = preparedBundle;
   if (!prepared?.ok) {
     return {
@@ -383,6 +385,9 @@ export function HtmlCommunityUploadDialog({
     const validationError = pastedHtmlError(analysis.kind, t);
     setError(validationError);
     if (validationError) return;
+    setSourceTab('paste');
+    setSelectedFiles([]);
+    setPreparedBundle(null);
     setDebouncedHtmlCode(htmlCode);
     setLocalHtmlPreview(analysis.html);
     const nextTitle = draft.title.trim() || analysis.title || '';
@@ -636,9 +641,11 @@ export function HtmlCommunityUploadDialog({
                       <Button type="button" size="sm" variant="ghost" onClick={() => setSourceTab('files')}>
                         <RemixIcon name="arrow-left-line" size={14} /><span>{t('Back')}</span>
                       </Button>
-                      <Button type="button" variant="plain" className="om-html-warm-cta" onClick={handleProceedFromPaste}>
-                        <span>{t('Continue to Publish')}</span><RemixIcon name="arrow-right-line" size={14} />
-                      </Button>
+                      {sourceTab === 'paste' && (
+                        <Button type="button" variant="plain" className="om-html-warm-cta" onClick={handleProceedFromPaste}>
+                          <span>{t('Continue to Publish')}</span><RemixIcon name="arrow-right-line" size={14} />
+                        </Button>
+                      )}
                     </>
                   )}
                 </>

@@ -1,4 +1,5 @@
 import { htmlItemForDisplay } from '../../../../shared/html-community-url';
+import { isPrivateUpload } from './useAuthorPreview';
 import { useHtmlCommunityWrite } from './useHtmlCommunityWrite';
 import { Dialog } from '@base-ui/react/dialog';
 import {
@@ -11,6 +12,7 @@ import {
 } from 'react';
 import {
   HTML_COMMUNITY_BRAND_NAME,
+  isVisibleInPublicHtmlCommunity,
   type HtmlCommentAnchor,
   type HtmlCommunityComment,
   type HtmlCommunityItem,
@@ -391,6 +393,9 @@ export function HtmlCommunityDetailModal({
   const embedShareUrl = resolveCanonicalShareUrl(activeItem, communityLocale, false);
   const fullShareUrl = resolveCanonicalShareUrl(activeItem, communityLocale, true);
   const shareUrlWithRef = resolveShareUrlWithRef(fullShareUrl, activeItem?.authorHandle);
+  const shareOnXUrl = activeItem && isVisibleInPublicHtmlCommunity(activeItem)
+    ? `${typeof window !== 'undefined' && window.location?.origin ? window.location.origin : ''}${localizedHtmlCommunityPath(communityLocale, activeItem.slug || activeItem.id)}`
+    : shareUrlWithRef;
   const openTabHref = embedShareUrl || activeItem?.previewUrl || '';
 
   const applyEngagement = async (
@@ -514,8 +519,8 @@ export function HtmlCommunityDetailModal({
         >
           <HtmlDetailStage
             stageRef={stageRef} activeItem={activeItem} localizedTitle={localized.title}
-            openTabHref={openTabHref} shareUrl={shareUrlWithRef}
-            canCopyShareUrl={Boolean(shareUrlWithRef)}
+            openTabHref={openTabHref} shareUrl={shareUrlWithRef} shareOnXUrl={shareOnXUrl}
+            canCopyShareUrl={Boolean(shareUrlWithRef) && !isPrivateUpload(activeItem)}
             loading={loading} fetchError={fetchError?.message ?? null} isStageFullscreen={isStageFullscreen}
             asideOpen={asideOpen} commentsCount={comments.length}
             liked={viewer.liked} bookmarked={viewer.bookmarked} copied={copied}

@@ -698,7 +698,7 @@ export function HtmlCommunityPage({
             )}
 
             <HtmlActiveFilterBar
-              category={workspaceRail ? 'all' : category}
+              category={category}
               onClearCategory={() => setCategory('all')}
               activeTopic={topic}
               onClearTopic={() => setTopic('')}
