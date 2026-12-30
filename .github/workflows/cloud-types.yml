@@ -73,15 +73,18 @@ jobs:
           cd "$RUNNER_TEMP/out"
           errors() { grep -E '^[^ ].*error TS' "$1" | sort -u || true; }
           lines() { errors "$1" | sed -E 's/,[0-9]+\): error.*/)/' | sort -u; }     # file(line
+          files() { errors "$1" | sed -E 's/\([0-9]+,.*//' | sort -u; }
           texts() { errors "$1" | sed -E 's/\([0-9]+,[0-9]+\)//' | sort -u; }        # file: message
           {
-            echo '| Config | 5.9.3 | 7 | Versions agree | New errors |'
-            echo '| --- | --- | --- | --- | --- |'
+            echo '| Config | 5.9.3 | 7 | Versions agree | Not compared | New errors |'
+            echo '| --- | --- | --- | --- | --- | --- |'
             for config in $CONFIGS; do
               f=${config//\//_}
-              differ=$(diff <(lines "5-head-$f") <(lines "7-head-$f") | grep '^[<>]' || true)
+              # Files that already fail on the base (mostly for missing SDK types) say nothing about the versions.
+              files "7-base-$f" | sed 's/$/(/' > known
+              differ=$(diff <(lines "5-head-$f" | grep -vFf known) <(lines "7-head-$f" | grep -vFf known) | grep '^[<>]' || true)
               added=$(comm -13 <(texts "7-base-$f") <(texts "7-head-$f"))
-              echo "| $config | $(cat "5-head-$f.ms") ms | $(cat "7-head-$f.ms") ms | $([ -z "$differ" ] && echo yes || echo NO) | $(printf %s "$added" | grep -c . || true) |"
+              echo "| $config | $(cat "5-head-$f.ms") ms | $(cat "7-head-$f.ms") ms | $([ -z "$differ" ] && echo yes || echo NO) | $(wc -l < known) files | $(printf %s "$added" | grep -c . || true) |"
               printf '%s\n' "$differ" "$added" | grep . >> details || true
             done
             if [ -s details ]; then printf '\n```\n'; head -c 60000 details; echo '```'; fi
