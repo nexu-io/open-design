@@ -239,7 +239,11 @@ export function DramaAdIntakePanel({
 }: DramaAdIntakePanelProps) {
   const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  useUnsentContent(() => Boolean(adaptationNote.trim()) || drafts.some(item => item.script.trim() || item.title.trim()));
+  useUnsentContent(() => Boolean(adaptationNote.trim()) || drafts.some(item =>
+    item.script.trim() || item.title.trim() || [item.productPhoto, item.scenePhoto].some(photo =>
+      photo?.status === 'ready' || photo?.status === 'uploading',
+    ),
+  ));
   const noteAreaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const summaryId = useId();

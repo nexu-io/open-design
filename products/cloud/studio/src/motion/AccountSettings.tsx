@@ -11,7 +11,7 @@ import { finishLaneLogout, markOdSilentSignInResolved, pendingGameLogout, resetO
 import { suppressOneTapAfterConfirmedLogout } from './googleOneTap';
 import { hadAuthenticatedSession, markAuthenticatedSession } from './authRecoveryStore';
 import { cancelHostedPopup, hostedPopupPending } from '../utils/hostedPopup';
-import { clearPrivateSwrCache, dispatchPrivateAccountChanged, getPrivateSwrIdentity, setPrivateSwrIdentity, subscribeRemoteAccountChange } from './swrCache';
+import { dispatchPrivateAccountChanged, getPrivateSwrIdentity, refreshPrivateSwrAfterSignIn, setPrivateSwrIdentity, subscribeRemoteAccountChange } from './swrCache';
 import { resetMotionTrackingIdentity } from './trackingIdentity';
 import { finishHostedSignoutNavigation, releaseHostedSignout, requestStudioLogout, shareHostedSignout } from './hostedSignout';
 import { mergedSignoutEnabled, bindStudioSignoutOwner, noteOdSessionAccount, signOutMergedSiteAmrSessionBeforeNavigation, subscribeMergedSessionChanges, type MergedSessionSource, type MergedSessionState } from './odSessionChannel';
@@ -351,18 +351,18 @@ export function getHostedAccountState(): CloudAccountSummary['state'] | null {
 function confirmHostedLogout() {
   suppressOneTapAfterConfirmedLogout();
   markAuthenticatedSession(false);
-  markHostedAccountSignedOut();
+  markHostedAccountSignedOut(true);
   resetMotionTrackingIdentity();
 }
 
-export function markHostedAccountSignedOut(): void {
+export function markHostedAccountSignedOut(confirmed = false): void {
   advanceHostedAccount();
   syncAccountAttributionBoundary(DEFAULT_CLOUD_GUEST_ACCOUNT);
   invalidateCloudAccountSummary();
   invalidateCloudBillingSummary();
   if (hasDocumentCloudAuthMeta()) setCloudAuthHint('guest');
   setMotionSignedIn(false);
-  setPrivateSwrIdentity(null);
+  setPrivateSwrIdentity(null, confirmed);
   publishHostedAccount(DEFAULT_CLOUD_GUEST_ACCOUNT);
 }
 
@@ -485,7 +485,7 @@ export async function syncHostedAccountAfterSignIn(accept?: (account: CloudAccou
     const value = normalizeAccountSummary(raw);
     const identity = privateAccountIdentity(value);
     if (change !== hostedAccountChange || value.state !== 'signed-in' || (accept && (!identity || !accept(value)))) return null;
-    clearPrivateSwrCache();
+    refreshPrivateSwrAfterSignIn(identity);
     invalidateCloudAccountSummary();
     invalidateCloudBillingSummary();
     recordFreshCloudSummary(raw, true);

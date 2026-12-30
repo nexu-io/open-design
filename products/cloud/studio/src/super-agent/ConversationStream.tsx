@@ -198,6 +198,7 @@ import {
 } from './useGuestSendDraft';
 import { openEntitlementModal } from '../motion/entitlementModalBus';
 import { newTrackingId } from '../motion/reporting';
+import { deletedChatIds } from './deletedChats';
 import { clearRecoveredWorkspaceDraft, registerWorkspaceSwitchDirtyCheck } from '../../../shared/workspace-switch-guard';
 import { handleDraftOwnerTransition, resolveDraftAccountUserId, useRecoveredWorkspaceDraft } from './useRecoveredWorkspaceDraft';
 import { hasManualComposerDraft, hasUntouchedExample, manualDraft, type ComposerExample } from './composerExample';
@@ -1229,6 +1230,11 @@ export function ConversationStream({
     request: typeof pendingDraftRequestIdRef.current;
     firstSend: typeof firstSendRef.current;
   }>());
+  const parkedDrafts = () => Array.from(studioDrafts.current)
+    .filter(([key, draft]) => !(key.startsWith('chat:') && deletedChatIds.has(key.slice('chat:'.length))) && hasUnsentDraft(draft))
+    .map(([, draft]) => draft);
+  const parkedDraftsRef = useRef(parkedDrafts);
+  parkedDraftsRef.current = parkedDrafts;
   const resolvedDraftAccountUserId = resolveDraftAccountUserId(draftOwner, draftAccountUserId);
   const previousDraft = useRef({ draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
   const pendingStarter = useRef<HomeStarter | null>(null);
@@ -1245,15 +1251,16 @@ export function ConversationStream({
 
   // Protect unsent text & attachments across workspace switches (OPEND-8266 review #03).
   useEffect(() => {
-    if (!active) return;
     return registerWorkspaceSwitchDirtyCheck('super-agent-composer', () => {
       const snapshot = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
-      const manualText = exampleDraftRef.current && hasUntouchedExample(snapshot, exampleDraftRef.current)
+      const manualText = !active || (exampleDraftRef.current && hasUntouchedExample(snapshot, exampleDraftRef.current))
         ? ''
         : snapshot.text.trim();
-      const attachmentCount = attachmentsRef.current.length;
-      if (!manualText && attachmentCount === 0) return null;
-      return { label: 'super-agent-composer', text: manualText, attachmentCount };
+      const attachmentCount = active ? attachmentsRef.current.length : 0;
+      if (manualText || attachmentCount > 0) return { label: 'super-agent-composer', text: manualText, attachmentCount };
+      // Switching also discards the text waiting in other conversations and studios.
+      const parked = parkedDraftsRef.current()[0];
+      return parked ? { label: 'super-agent-composer', text: parked.text.trim(), attachmentCount: parked.attachments.length } : null;
     });
   }, [active, text, segments, inlineMentions]);
 
@@ -1422,9 +1429,9 @@ export function ConversationStream({
   const hasMotionMedia = motionTabs && (localMotionFiles.length > 0 || attachments.some(isMotionMedia));
   const hasSocialTemplate = attachments.some(att => att.kind === 'social-template');
   const hasDraft = Boolean(text.trim() || cloneUrl || hasMotionMedia || hasSocialTemplate) || inlineMentions.length > 0 || hasBrowserAnnotation || hasGameStudioBrief;
-  useUnsentContent(() => uploading || hasBrowserAnnotation || localMotionFiles.length > 0
+  useUnsentContent(() => uploading || activeChoiceCardDraftRef.current?.isDirty === true || hasBrowserAnnotation || localMotionFiles.length > 0
     || hasUnsentDraft(captureComposerDraft({ text, segments, mentions: inlineMentions }, attachments))
-    || Array.from(studioDrafts.current.values()).some(hasUnsentDraft));
+    || parkedDrafts().length > 0);
   useGameDraftGuard(hasDraft || attachments.length > 0 || uploading);
   useReportKeepAliveState(Boolean(scaffoldingGame || effectivePendingSubmission || uploading || attachments.length > 0 || cloneUrl || localMotionFiles.length > 0 || hasGameStudioBrief || selectedStarter || hasManualComposerDraft({ text, segments, mentions: inlineMentions }, exampleDraftRef.current) || Array.from(studioDrafts.current.values()).some(draft => draft.attachments.length > 0 || Boolean(draft.starter || draft.modeOptions.gameTemplate || designReferenceUrl(draft.modeOptions)) || hasManualComposerDraft(draft, draft.example))), onHasDraftChange);
   const waitingForBriefRuntime = Boolean(pendingGameBrief.current && selection.runtimeId !== PILOT_RUNTIME_ID);
