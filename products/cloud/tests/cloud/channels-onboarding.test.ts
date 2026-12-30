@@ -1353,7 +1353,16 @@ test('Group usage receipts go to the bound owner once without prompts, estimates
   const deps = {
     store, coordinator, runner: makeStubRunner(), publicOrigin: 'https://studio.example.test',
     readUsage: async () => new Map([['job', '123']]),
-    fetchImpl: async () => Response.json({ code: 0, tenant_access_token: 'mock', data: { name: '产品群' } }),
+    fetchImpl: async (url: RequestInfo | URL) => {
+      if (String(url).includes('/members?')) {
+        const next = new URL(String(url)).searchParams.has('page_token');
+        return Response.json({ code: 0, data: next
+          ? { items: [{ member_id: 'ou_member', name: '吴嘉玲' }] }
+          : { items: [{ member_id: 'ou_other', name: '其他成员' }], has_more: true, page_token: 'next' },
+        });
+      }
+      return Response.json({ code: 0, tenant_access_token: 'mock', data: { name: '产品群' } });
+    },
   };
   const service = createChannelService({ ...deps, router: createChannelRouter(deps) });
   const created = await service.create(owner, {
@@ -1367,6 +1376,10 @@ test('Group usage receipts go to the bound owner once without prompts, estimates
   const result = {
     state: 'idle' as const, chatId: 'sa', assistantText: '', artifacts: [], mediaRequestIds: ['job'],
     approvals: [{ id: 'approval', title: 'quote', estimatedCredits: 999 }],
+    mediaDebits: [
+      { requestId: 'other', modality: 'video' as const, title: '其他作品' },
+      { requestId: 'job', modality: 'image' as const, title: '春季市集海报' },
+    ],
   };
   const sent: import('../../src/channels/types.ts').OutboundChannelMessage[] = [];
   const adapter: Pick<import('../../src/channels/types.ts').ChannelAdapter, 'sendMessage'> = {
@@ -1382,8 +1395,38 @@ test('Group usage receipts go to the bound owner once without prompts, estimates
   assert.equal(sent[0]?.chatId, 'ou_owner');
   assert.equal(sent[0]?.contextMeta?.receiveIdType, 'open_id');
   assert.match(sent[0]!.title!, /产品群/);
+  assert.match(sent[0]!.text, /吴嘉玲用你的 Odi 生成了图片《春季市集海报》/);
+  assert.doesNotMatch(sent[0]!.text, /其他作品|其他成员/);
   assert.match(sent[0]!.text, /123 积分.*[\s\S]*移出/);
   assert.doesNotMatch(JSON.stringify(sent), /999|private-prompt|https:|links|actions|oc_test|ou_member/);
+
+  const { formatDirectTurnResult } = await import('../../src/channels/router-helpers.ts');
+  const { handleChannelSlashCommand } = await import('../../src/channels/router-commands.ts');
+  const { feishuAdapter } = await import('../../src/channels/adapters/feishu.ts');
+  const waiting = { ...result, state: 'waiting' as const };
+  await formatDirectTurnResult(deps, owner, event, waiting, false);
+  deps.runner.getChat = async () => waiting;
+  deps.runner.answerApproval = async () => ({
+    ...result, mediaRequestIds: ['approved'], mediaDebits: [{ requestId: 'approved', modality: 'video' }],
+  });
+  await handleChannelSlashCommand({
+    deps: { ...deps, readUsage: async () => new Map([['approved', '456']]) },
+    owner, channel: store.channels.get(created.channel.id)!, fetchImpl: deps.fetchImpl,
+    cmd: 'approve', cmdArgs: 'approval', existingSession: null, dryRun: false, isCollaborator: false,
+    event: { ...event, senderId: 'ou_owner', text: '/approve', interactionAction: {
+      kind: 'approve', targetId: 'approval', sessionId: 'sa',
+    } },
+    adapter: { ...feishuAdapter, ...adapter },
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  const approved = sent.find(msg => msg.chatId === 'ou_owner' && msg.text.includes('456'));
+  assert.match(approved!.text, /吴嘉玲用你的 Odi 生成了视频/);
+  await notifyFeishuUsage({
+    ...deps, fetchImpl: async () => new Response(null, { status: 403 }),
+    readUsage: async () => new Map([['restricted', '10']]),
+  }, owner, event, { ...result, mediaRequestIds: ['restricted'] }, adapter, 0);
+  assert.match(sent.at(-1)!.text, /一位群成员/);
+  assert.doesNotMatch(sent.at(-1)!.text, /ou_member|private-prompt|春季市集|其他作品/);
 });
 
 test('Feishu credit errors do not expose workspace billing actions to group members', async () => {
@@ -1404,15 +1447,18 @@ test('A later message never inherits the previous media request IDs', async () =
   const chat = {
     id: 'sa', state: 'idle', artifacts: [], approvals: [],
     messages: [{ id: 'first', role: 'user', text: 'Generate', createdAt: 1 }],
-    lastTurnMediaRequests: { messageId: 'first', ids: ['remote'] },
+    lastTurnMediaRequests: { messageId: 'first', ids: ['remote'],
+      references: [{ requestId: 'remote', modality: 'image', artifactId: 'work' }] },
   } as unknown as import('../../shared/super-agent.ts').SuperAgentChat;
+  chat.artifacts = [{ id: 'work', title: 'Poster' }, { id: 'later', title: 'Other' }] as typeof chat.artifacts;
+  assert.equal(mapChatToTurnResult(chat).mediaDebits?.[0]?.title, 'Poster');
   assert.deepEqual(mapChatToTurnResult(chat).mediaRequestIds, ['remote']);
   chat.messages.push({ id: 'next', role: 'user', text: 'Hi', createdAt: 2 });
   assert.equal(mapChatToTurnResult(chat).mediaRequestIds, undefined);
 });
 
 test('Feishu keeps full image IDs and reconciles both AMR video routes across usage pages', async () => {
-  const { completedMediaRequestIds, resolveLocalGatewayJobPatch } = await import('../../gateway/cloud/pilot/live-media-coordinator.ts');
+  const { completedMediaRequests, resolveLocalGatewayJobPatch } = await import('../../gateway/cloud/pilot/live-media-coordinator.ts');
   const { createUsageReader } = await import('../../src/channels/feishu-usage.ts');
   const first = 'a4090312-7443-407a-8047-e8718e5a2195';
   const second = 'a4090312-7443-407a-8047-e8718e5a2196';
@@ -1428,8 +1474,8 @@ test('Feishu keeps full image IDs and reconciles both AMR video routes across us
     inferModality: () => 'image', sanitizeError: () => undefined,
   });
   assert.equal(local?.patch.remoteTaskId, 'mit_image');
-  const ids = completedMediaRequestIds([
-    { ...job, modality: 'image', remoteTaskId: local?.patch.remoteTaskId },
+  const references = completedMediaRequests([
+    { ...job, modality: 'image', remoteTaskId: local?.patch.remoteTaskId, artifactId: 'poster' },
     { ...job, remoteTaskId: 'mvt_' + first },
     { ...job, remoteTaskId: 'vwt_' + first },
     { ...job, remoteTaskId: 'vwt_' + second },
@@ -1438,6 +1484,9 @@ test('Feishu keeps full image IDs and reconciles both AMR video routes across us
     { ...job, remoteTaskId: 'failed', state: 'failed' },
     { ...job, provider: 'other', remoteTaskId: 'foreign' },
   ]);
+  assert.equal(references[0]?.artifactId, 'poster');
+  assert.equal(references[1]?.modality, 'video');
+  const ids = references.map(item => item.requestId);
   assert.deepEqual(ids, ['mit_image', first, second]);
   const cursors: Array<string | null> = [];
   const debit = {

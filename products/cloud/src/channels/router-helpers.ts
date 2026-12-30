@@ -29,6 +29,7 @@ import {
   isImageFileArtifact,
   isInternalWorkspaceFileContentUrl,
 } from './motion-export-dedup.ts';
+import { usageOriginKey } from './feishu-usage.ts';
 import type { PersonalAgentChannelPort } from './personal-agent-port.ts';
 import type {
   ChannelAdapter,
@@ -387,6 +388,13 @@ export async function formatDirectTurnResult(
 
   if (result.state === 'waiting' && result.approvals.length > 0) {
     const approval = result.approvals[0]!;
+    if (!dryRun && event.platform === 'feishu' && event.chatType === 'group') {
+      // Bind this approval to the original speaker, never to the later button operator.
+      await deps.coordinator.saveRequest?.(usageOriginKey(event, result.chatId, approval.id), {
+        channelId: event.channelId, platform: event.platform, eventId: event.eventId, chatId: event.chatId,
+        threadKey: event.threadKey, chatType: 'group', isMentioned: false, senderId: event.senderId, text: '',
+      }, 86400).catch(() => false);
+    }
     const creditLine = approval.estimatedCredits !== undefined
       ? formatChannelTemplate(copy.turnApprovalCredit, { credits: approval.estimatedCredits })
       : '';

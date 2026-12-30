@@ -326,7 +326,7 @@ import {
   applyObservedPilotMediaBatch,
   buildRetainedLiveMediaList,
   cleanupActiveLiveMediaResources,
-  completedMediaRequestIds,
+  completedMediaRequests,
   mapLocalGatewayPhaseToStage,
   recordObservedRemoteCompletionOnTurn,
   removeLiveMediaJobsFromTurn,
@@ -13638,9 +13638,11 @@ export class SuperAgentConversations {
     }
     // Preserve upstream identifiers before discarding transient progress. Never infer
     // a billing request from a local artifact, prompt, or timestamp.
-    const mediaIds = completedMediaRequestIds(active.liveMediaJobs?.values() ?? []);
-    const mediaUser = mediaIds.length ? [...active.chat.messages].reverse().find(m => m.role === 'user') : undefined;
-    active.chat.lastTurnMediaRequests = mediaUser ? { messageId: mediaUser.id, ids: mediaIds } : undefined;
+    const references = completedMediaRequests(active.liveMediaJobs?.values() ?? []);
+    const mediaUser = references.length ? [...active.chat.messages].reverse().find(m => m.role === 'user') : undefined;
+    active.chat.lastTurnMediaRequests = mediaUser
+      ? { messageId: mediaUser.id, ids: references.map(item => item.requestId), references }
+      : undefined;
     active.chat.turnActivity = undefined;
     let unsettledPilotWriteTool = false;
     const isPilotRuntime = active.runtimeId === PILOT_RUNTIME_ID;

@@ -381,6 +381,11 @@ export type ChannelApprovalSummary = {
 
 export type ChannelSuperAgentTurnResult = {
   mediaRequestIds?: string[];
+  mediaDebits?: Array<{
+    requestId: string;
+    modality: import('../../shared/super-agent.ts').SuperAgentLiveMediaModality;
+    title?: string;
+  }>;
   chatId: string;
   state: 'idle' | 'running' | 'waiting' | 'failed' | 'cancelled';
   assistantText: string;

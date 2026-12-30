@@ -67,6 +67,55 @@ export function createUsageReader(options: UsageOptions) {
   };
 }
 
+function label(value: unknown, limit: number): string {
+  if (typeof value !== 'string' || /(?:https?:|www\.|ou_|<at\b|[\r\n])/i.test(value)) return '';
+  const clean = value.replace(/[^\p{L}\p{N}\p{M} ·，、。！？：—-]/gu, '').trim();
+  return clean.length > limit ? clean.slice(0, limit) + '…' : clean;
+}
+
+async function memberName(
+  request: typeof fetch, chatUrl: string, headers: Record<string, string>, senderId: string,
+): Promise<string> {
+  if (!/^ou_[A-Za-z0-9_-]+$/.test(senderId)) return '';
+  const signal = AbortSignal.timeout(3000);
+  const query = new URLSearchParams({ member_id_type: 'open_id', page_size: '100' });
+  for (let page = 0; page < 5; page++) {
+    const response = await request(chatUrl + '/members?' + query, { headers, redirect: 'error', signal });
+    if (!response.ok) break;
+    const body = await response.json() as {
+      code?: number;
+      data?: { items?: Array<{ member_id?: string; name?: string }>; has_more?: boolean; page_token?: string };
+    };
+    if (body.code !== 0 || !Array.isArray(body.data?.items)) break;
+    const match = body.data.items.find(item => item.member_id === senderId);
+    if (match) return label(match.name, 40);
+    if (!body.data.has_more || !body.data.page_token) break;
+    query.set('page_token', body.data.page_token);
+  }
+  return '';
+}
+
+function receiptText(
+  zh: boolean, author: string, self: boolean, credits: string,
+  work?: NonNullable<ChannelSuperAgentTurnResult['mediaDebits']>[number],
+): string {
+  const types = { image: ['图片', 'image'], video: ['视频', 'video'], audio: ['音频', 'audio'], '3d': ['3D 模型', '3D model'] };
+  const kind = work && types[work.modality];
+  const title = label(work?.title, 48);
+  if (zh) {
+    const who = self ? '你用 Odi' : (author || '一位群成员') + '用你的 Odi';
+    const what = (kind?.[0] ?? '作品') + (title ? '《' + title + '》' : '');
+    return who + ' 生成了' + what + '。\n本次扣除 ' + credits + ' 积分。\n\n如需停止群内创作，可将 Odi 移出该群。';
+  }
+  const who = self ? 'You used Odi' : (author || 'A group member') + ' used your Odi';
+  return who + ' to generate ' + (kind?.[1] ?? 'media') + (title ? ' “' + title + '”' : '')
+    + '.\nCredits charged: ' + credits + '.\n\nRemove Odi from the group to stop further use there.';
+}
+
+export function usageOriginKey(event: InboundChannelEvent, session: string, approval: string): string {
+  return 'usage-origin:' + JSON.stringify([event.channelId, event.chatId, session, approval]);
+}
+
 // Check immediately and again about 15s, 1m, 3m and 10m after generation.
 const retryDelaysMs = [15_000, 45_000, 120_000, 420_000];
 
@@ -88,19 +137,24 @@ export async function notifyFeishuUsage(
     if (recipients.length !== 1) return;
     const recipient = recipients[0]!;
     let group = '';
+    const self = recipient === event.senderId;
+    let author = label(event.senderName, 40);
     if (charges.size && /^oc_[A-Za-z0-9_-]+$/.test(event.chatId)) {
       try {
         const request = deps.fetchImpl ?? fetch;
         const token = await getFeishuTenantToken(channel, request);
-        const response = await request(feishuBaseUrl(channel.config.domain) + '/open-apis/im/v1/chats/' + event.chatId, {
-          headers: { Authorization: 'Bearer ' + token }, redirect: 'error', signal: AbortSignal.timeout(2500),
-        });
-        const body = await response.json() as { code?: number; data?: { name?: string } };
-        if (response.ok && body.code === 0 && typeof body.data?.name === 'string') {
-          group = body.data.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 64);
-        }
+        const headers = { Authorization: 'Bearer ' + token };
+        const chatUrl = feishuBaseUrl(channel.config.domain) + '/open-apis/im/v1/chats/' + event.chatId;
+        [group, author] = await Promise.all([
+          request(chatUrl, { headers, redirect: 'error', signal: AbortSignal.timeout(2500) }).then(async response => {
+            if (!response.ok) return '';
+            const body = await response.json() as { code?: number; data?: { name?: string } };
+            return body.code === 0 ? label(body.data?.name, 64) : '';
+          }).catch(() => ''),
+          author || self ? author : memberName(request, chatUrl, headers, event.senderId).catch(() => ''),
+        ]);
       } catch {
-        // Group details are optional and may require an additional Feishu scope.
+        // Missing group or profile permissions must not suppress a verified debit.
       }
     }
     for (const [id, credits] of charges) {
@@ -112,8 +166,7 @@ export async function notifyFeishuUsage(
           await adapter.sendMessage(channel, {
             chatId: recipient, contextMeta: { receiveIdType: 'open_id' }, forceCard: true, cardTone: 'info',
             title: (zh ? '群聊创作积分明细' : 'Group creation charge') + (group ? ' · ' + group : ''),
-            text: zh ? '本次媒体生成实际扣除 ' + credits + ' 积分。\n\n如需停止该群使用，请将 Odi 移出该群聊。'
-              : 'This media generation used ' + credits + ' credits.\n\nRemove Odi from the group to stop further use there.',
+            text: receiptText(zh, author, self, credits, result.mediaDebits?.find(item => item.requestId === id)),
           }, deps.fetchImpl ?? fetch);
         } catch (error) {
           await deps.coordinator.releaseEventDedup?.(channel.id, key);

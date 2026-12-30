@@ -441,6 +441,12 @@ export type SuperAgentGameBuildPhase = 'building' | 'playable_preview' | 'ready'
 export type SuperAgentLiveMediaModality = 'image' | 'audio' | 'video' | '3d';
 export type SuperAgentLiveMediaState = 'queued' | 'running' | 'completed' | 'failed';
 
+export type MediaDebitReference = {
+  requestId: string;
+  modality: SuperAgentLiveMediaModality;
+  artifactId?: string;
+};
+
 export type SuperAgentLiveMediaJob = SuperAgentLiveMediaRemoteFields & {
   id: string;
   modality: SuperAgentLiveMediaModality;
@@ -1110,7 +1116,7 @@ export type SuperAgentChat = {
   queueDurationMs?: number;
   /** Turn start through gateway prompt assembly, before runtime dispatch. */
   prepareDurationMs?: number;
-  lastTurnMediaRequests?: { messageId: string; ids: string[] };
+  lastTurnMediaRequests?: { messageId: string; ids: string[]; references?: MediaDebitReference[] };
   lastTurnUsage?: SuperAgentUsage;
   /** Cumulative token usage across the active Agent thread, used to compute per-turn deltas. */
   threadUsage?: SuperAgentUsage;

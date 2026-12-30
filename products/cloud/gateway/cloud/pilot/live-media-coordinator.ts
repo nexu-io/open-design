@@ -5,6 +5,7 @@
 import { assetMediaUrl } from '../../../shared/asset-library.ts';
 import type { GenerationJob } from '../../../shared/gateway.ts';
 import type {
+  MediaDebitReference,
   SuperAgentLiveMediaJob,
   SuperAgentLiveMediaModality,
   SuperAgentLiveMediaState,
@@ -44,20 +45,27 @@ export interface LiveMediaTurnState {
 
 // Image billing retains the full task ID. Both queued and wallet video tasks
 // wrap the same AMR submission UUID. Provider-native IDs cannot be matched by suffix.
-export function completedMediaRequestIds(jobs: Iterable<SuperAgentLiveMediaJob>): string[] {
-  const ids = new Set<string>();
+export function completedMediaRequests(jobs: Iterable<SuperAgentLiveMediaJob>): MediaDebitReference[] {
+  const requests = new Map<string, MediaDebitReference>();
   for (const job of jobs) {
     const upstream = job.provider === 'opendesign' || (!job.provider && job.remoteEndpoint);
     if (!upstream || job.state !== 'completed' || job.superseded || !job.remoteTaskId) continue;
+    let requestId = job.remoteTaskId;
     const task = job.remoteTaskId;
     if (job.modality === 'video' && /^(mvt|vwt)_/.test(task)) {
       const uuid = task.slice(4);
-      if (/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uuid)) ids.add(uuid);
-    } else {
-      ids.add(task);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uuid)) continue;
+      requestId = uuid;
+    }
+    const existing = requests.get(requestId);
+    if (!existing) {
+      requests.set(requestId, { requestId, modality: job.modality, artifactId: job.artifactId });
+    } else if (existing.artifactId !== job.artifactId) {
+      // A batch debit cannot be attributed to one of several different works.
+      delete existing.artifactId;
     }
   }
-  return [...ids];
+  return [...requests.values()];
 }
 
 export function cleanupActiveLiveMediaResources(active: LiveMediaTurnState): void {
