@@ -26,7 +26,8 @@ import {
 export const productionApi = 'https://amr-api.open-design.ai';
 // Native ADR 0005 media catalog path (OPEND-5839 `expand=schema` retired; transitional audio/spatial
 // rules live in `shared/amr-media-contract.ts` until replaced by the official multimodal SDK).
-export const OPEN_DESIGN_MEDIA_MODELS_PATH = '/api/v1/media/models?include_audio=true';
+export const OPEN_DESIGN_MEDIA_PATH = '/api/v1/media';
+export const OPEN_DESIGN_MEDIA_MODELS_PATH = OPEN_DESIGN_MEDIA_PATH + '/models?include_audio=true';
 const CLOUD_MODEL_ID_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,179}$/;
 const ACCOUNT_MODEL_ID_PATTERN = /^[\w./:-]{1,180}$/;
 
