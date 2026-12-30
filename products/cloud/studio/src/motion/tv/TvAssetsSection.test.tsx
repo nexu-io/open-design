@@ -8,6 +8,7 @@ import { browserRequest } from '../diagnosticRequests';
 import { TvAssetsGrid, TvProjectsRow, useMyTvWorkspace, type MyTvWorkspace } from './TvAssetsSection';
 
 vi.mock('../../i18n/I18n', () => ({
+  ensureLocaleNamespaces: async () => {},
   useI18n: () => ({
     locale: 'en-US',
     t: (text: string, values?: Record<string, string | number>) =>

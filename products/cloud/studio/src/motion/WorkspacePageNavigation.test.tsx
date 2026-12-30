@@ -2031,6 +2031,7 @@ it('excludes deprecated low-traffic studios from workspace search', async () => 
   history.replaceState(null, '', '/agent');
   await mount();
   await click('Search workspace');
+  await waitForMount(sidebarInput, 'workspace search input');
   for (const deprecated of ['Cinema Studio', 'Shorts Studio', 'Explainer Studio', '3D Studio']) {
     await typeWorkspaceQuery(sidebarInput()!, deprecated);
     expect(document.querySelector(`.om-sidebar-search-results [aria-label="${deprecated}"]`)).toBeNull();

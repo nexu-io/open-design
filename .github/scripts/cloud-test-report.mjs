@@ -20,6 +20,7 @@ const seconds = new Map();
 for (const xml of reports) {
   // Vitest names the test file in classname, Node in file. Both nest <failure> in <testcase>.
   for (const [, tag, body] of xml.matchAll(/<testcase((?:\s[\w-]+="[^"]*")*)\s*(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
+    if (body?.includes('<skipped')) continue;
     total += 1;
     const source = (attribute(tag, 'file') || `studio/${attribute(tag, 'classname')}`).replace(/^.*\/products\/cloud\//, '');
     seconds.set(source, (seconds.get(source) ?? 0) + Number(attribute(tag, 'time')));
