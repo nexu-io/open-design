@@ -827,14 +827,15 @@ export async function buildRunExportZipResponse(
 
   const pinnedEtags = new Map<string, string>();
   let headConfirmedCount = 0;
-  const headStorage = deps.storage?.headObject;
-  if (headStorage) {
+  const storage = deps.storage;
+  if (storage?.headObject) {
     await Promise.all(
       requestedSlots.map(async (slot) => {
         const key = run.state.outputs[slot]?.storageKey;
         if (!key) return;
         try {
-          const head = await headStorage(key);
+          // Call as a method on `storage` (never detached) so class-based StorageService keeps `this`.
+          const head = await storage.headObject!(key);
           if (head) {
             headConfirmedCount += 1;
             if (head.etag) pinnedEtags.set(slot, head.etag.trim());
@@ -1190,13 +1191,19 @@ export async function serveRunArtifactResponse(
       } catch (error) {
         const status = s3HttpStatus(error);
         if (status === 416) {
-          const totalSize = artifact.bytes ?? (storage.headObject ? (await storage.headObject(artifact.storageKey))?.contentLength : undefined);
-          return rangeNotSatisfiableResponse(totalSize);
-        }
-        if (status === 404) {
+          const latestHead = storage.headObject ? await storage.headObject(artifact.storageKey) : null;
+          if (rangeValue && ifRange && latestHead?.etag && latestHead.etag.trim() !== ifRange) {
+            // A shorter replacement object invalidated the byte offset between HEAD and GET:
+            // return the complete replacement (200) per RFC 9110 §13.1.5 instead of 416.
+            opened = await storage.getObjectStream(artifact.storageKey, undefined);
+          } else {
+            return rangeNotSatisfiableResponse(latestHead?.contentLength ?? artifact.bytes);
+          }
+        } else if (status === 404) {
           throw new CloudError('NOT_FOUND', `Artifact "${slot}" object not found`, { status: 404 });
+        } else {
+          throw error;
         }
-        throw error;
       }
 
       if (rangeValue && ifRange && opened.etag && opened.etag.trim() !== ifRange) {

@@ -882,22 +882,31 @@ describe('workflow-apps artifact streaming and caching', () => {
   });
 
   it('fails export.zip visibly on concurrent re-stitch overwrite and handles If-Range TOCTOU overwrite', async () => {
-    let version = 'A';
-    const dataByKey = () => ({
-      'workspaces/ws/clean.mp4': { bytes: Buffer.from(`CLEAN-VERSION-${version}`), etag: `"clean-${version}"` },
-      'workspaces/ws/final.mp4': { bytes: Buffer.from(`FINAL-VERSION-${version}`), etag: `"final-${version}"` },
-    });
+    // Use a real class accessing `this` so detached method calls fail just like production StorageService.
+    class ClassVersionedStorage implements WorkflowAppArtifactStorage {
+      version = 'A';
 
-    const versionedStorage: WorkflowAppArtifactStorage = {
-      async getObjectBuffer() {
+      private entryFor(key: string) {
+        if (key === 'workspaces/ws/clean.mp4') {
+          return { bytes: Buffer.from(`CLEAN-VERSION-${this.version}`), etag: `"clean-${this.version}"` };
+        }
+        if (key === 'workspaces/ws/final.mp4') {
+          return { bytes: Buffer.from(`FINAL-VERSION-${this.version}`), etag: `"final-${this.version}"` };
+        }
+        return null;
+      }
+
+      async getObjectBuffer(): Promise<Buffer> {
         throw new Error('unused');
-      },
-      async headObject(key) {
-        const entry = dataByKey()[key as 'workspaces/ws/clean.mp4' | 'workspaces/ws/final.mp4'];
+      }
+
+      async headObject(key: string) {
+        const entry = this.entryFor(key);
         return entry ? { contentLength: entry.bytes.byteLength, contentType: 'video/mp4', etag: entry.etag } : null;
-      },
-      async getObjectStream(key, range) {
-        const entry = dataByKey()[key as 'workspaces/ws/clean.mp4' | 'workspaces/ws/final.mp4'];
+      }
+
+      async getObjectStream(key: string, range?: string) {
+        const entry = this.entryFor(key);
         if (!entry) throw Object.assign(new Error('NoSuchKey'), { name: 'NoSuchKey' });
         const slice = range ? singleByteRange(range, entry.bytes.byteLength) : undefined;
         const chunk = slice ? entry.bytes.subarray(slice.start, slice.end) : entry.bytes;
@@ -908,8 +917,10 @@ describe('workflow-apps artifact streaming and caching', () => {
           etag: entry.etag,
           ...(slice ? { contentRange: slice.contentRange } : {}),
         };
-      },
-    };
+      }
+    }
+
+    const versionedStorage = new ClassVersionedStorage();
 
     const auth = makeAuth();
     const store = createMemoryWorkflowAppsStore();
@@ -967,7 +978,7 @@ describe('workflow-apps artifact streaming and caching', () => {
     const reader = exportRes.body!.getReader();
     const firstChunk = await reader.read();
     assert.equal(firstChunk.done, false);
-    version = 'B';
+    versionedStorage.version = 'B';
     await assert.rejects(async () => {
       for (;;) {
         const next = await reader.read();
@@ -1012,5 +1023,41 @@ describe('workflow-apps artifact streaming and caching', () => {
     assert.equal(toctouRes.status, 200);
     assert.equal(toctouRes.headers.get('content-range'), null);
     assert.equal(await toctouRes.text(), 'NEW-OBJECT-B');
+
+    // 3. If-Range TOCTOU with shorter replacement (8 bytes -> 2 bytes): storage throws 416 on offset 6,
+    // handler rechecks ETag and returns the complete 2-byte replacement with 200.
+    let headCall = 0;
+    const shorterStorage: WorkflowAppArtifactStorage = {
+      async getObjectBuffer() {
+        throw new Error('unused');
+      },
+      async headObject() {
+        headCall += 1;
+        if (headCall === 1) {
+          return { contentLength: 8, contentType: 'video/mp4', etag: '"short-A"' };
+        }
+        return { contentLength: 2, contentType: 'video/mp4', etag: '"short-B"' };
+      },
+      async getObjectStream(_key, range) {
+        const fullB = Buffer.from('OK', 'utf8');
+        if (range) {
+          throw Object.assign(new Error('InvalidRange'), { name: 'InvalidRange' });
+        }
+        return {
+          stream: Readable.from([fullB]),
+          contentLength: fullB.byteLength,
+          contentType: 'video/mp4',
+          etag: '"short-B"',
+        };
+      },
+    };
+    const shorterCtx = await setupCompletedRun(shorterStorage, 'workspaces/ws/final.mp4', 8);
+    const shorterRes = await shorterCtx.app.request(
+      workflowAppsApiPath(`/drama-ad/runs/${shorterCtx.runId}/artifacts/final?download=1`),
+      { headers: { Range: 'bytes=6-', 'If-Range': '"short-A"' } },
+    );
+    assert.equal(shorterRes.status, 200);
+    assert.equal(shorterRes.headers.get('content-range'), null);
+    assert.equal(await shorterRes.text(), 'OK');
   });
 });
