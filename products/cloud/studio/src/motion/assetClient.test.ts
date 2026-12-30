@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  assetRequest,
   deleteLibraryAsset,
   listAssetsCached,
   peekCachedAssetHistory,
@@ -16,8 +15,6 @@ import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { setClientCacheOverrideForTest } from '../utils/clientCacheMode';
 import { setPrivateSwrIdentity } from './swrCache';
 
-const uploadTicketsPath = '/motion-api/assets/uploads/tickets';
-
 vi.mock('./gatewayClient', () => ({ gatewayRequest: vi.fn() }));
 
 afterEach(() => {
@@ -29,20 +26,6 @@ afterEach(() => {
   setPrivateSwrIdentity(null);
   window.localStorage.clear();
 });
-it('only tags explicit Game generation outside the tool arguments', async () => {
-  const args = { action: 'generate', modality: 'image', parameters: { mediaWorkbench: 'design' } };
-  await assetRequest(args, 'game');
-  expect(vi.mocked(gatewayRequest).mock.calls[0][2]).toEqual({
-    name: 'openmotion_assets_use', channel: 'gui', arguments: args, mediaWorkbench: 'game',
-  });
-  await assetRequest({ ...args, mediaWorkbench: 'game', parameters: { mediaWorkbench: 'game' } });
-  await assetRequest({ action: 'generate', studio: 'design' });
-  for (const action of ['status', 'retry_save', 'cancel', 'list']) await assetRequest({ action }, 'game');
-  for (const call of vi.mocked(gatewayRequest).mock.calls.slice(1)) {
-    expect(call[2]).not.toHaveProperty('mediaWorkbench');
-  }
-});
-
 const file = () => new File(['media'], 'network error ENOENT.png', { type: 'image/png' });
 it('rejects empty and oversized files before sending a request', async () => {
   const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher);
@@ -119,7 +102,7 @@ describe('cloud library upload', () => {
   it('mints a library ticket, uploads to storage, confirms, polls until committed and reads the asset back', async () => {
     let polls = 0;
     const fetcher = cloud({
-      [uploadTicketsPath]: () => Response.json({ uploadId: 'up-1', uploadUrl: 'https://s3.local/up-1', method: 'PUT', headers: { 'Content-Type': 'image/png' }, mode: 'single' }, { status: 201 }),
+      '/motion-api/assets/uploads/tickets': () => Response.json({ uploadId: 'up-1', uploadUrl: 'https://s3.local/up-1', method: 'PUT', headers: { 'Content-Type': 'image/png' }, mode: 'single' }, { status: 201 }),
       'https://s3.local/up-1': init => { expect(init?.method).toBe('PUT'); return new Response(null, { status: 200 }); },
       '/motion-api/assets/uploads/up-1/confirm': () => (++polls < 3
         ? Response.json({ state: 'queued', jobId: 'job-1' }, { status: 202 })
@@ -128,7 +111,7 @@ describe('cloud library upload', () => {
 
     await expect(uploadLibraryAsset(file(), { assetId: 'asset-1', parentVersionId: 'version-1' })).resolves.toEqual(asset);
 
-    const ticket = JSON.parse(String(calls(fetcher, uploadTicketsPath)[0][1]?.body));
+    const ticket = JSON.parse(String(calls(fetcher, '/motion-api/assets/uploads/tickets')[0][1]?.body));
     expect(ticket).toMatchObject({ purpose: 'library_asset', filename: 'network error ENOENT.png', mimeType: 'image/png', sizeBytes: 5, targetAssetId: 'asset-1' });
     expect(ticket.multipart).toBeUndefined();
     const confirms = calls(fetcher, '/motion-api/assets/uploads/up-1/confirm').map(([, init]) => JSON.parse(String(init?.body)));
@@ -140,29 +123,29 @@ describe('cloud library upload', () => {
 
   it('switches to multipart at the shared project-upload threshold', async () => {
     const below = cloud({
-      [uploadTicketsPath]: () => Response.json({ uploadId: 'up-s', uploadUrl: 'https://s3.local/up-s', method: 'PUT' }, { status: 201 }),
+      '/motion-api/assets/uploads/tickets': () => Response.json({ uploadId: 'up-s', uploadUrl: 'https://s3.local/up-s', method: 'PUT' }, { status: 201 }),
       'https://s3.local/up-s': () => new Response(null, { status: 200 }),
       '/motion-api/assets/uploads/up-s/confirm': () => committed.clone(),
     });
     const small = file(); Object.defineProperty(small, 'size', { value: MULTIPART_THRESHOLD_BYTES - 1 });
     await expect(uploadLibraryAsset(small)).resolves.toEqual(asset);
-    expect(JSON.parse(String(calls(below, uploadTicketsPath)[0][1]?.body)).multipart).toBeUndefined();
+    expect(JSON.parse(String(calls(below, '/motion-api/assets/uploads/tickets')[0][1]?.body)).multipart).toBeUndefined();
 
     const large = file(); Object.defineProperty(large, 'size', { value: MULTIPART_THRESHOLD_BYTES });
     const multipart = cloud({
-      [uploadTicketsPath]: () => Response.json({ uploadId: 'up-m', mode: 'multipart', partSize: MULTIPART_DEFAULT_PART_BYTES, totalParts: 1 }, { status: 201 }),
+      '/motion-api/assets/uploads/tickets': () => Response.json({ uploadId: 'up-m', mode: 'multipart', partSize: MULTIPART_DEFAULT_PART_BYTES, totalParts: 1 }, { status: 201 }),
       '/motion-api/assets/uploads/up-m/parts': () => Response.json({ uploadedParts: [], urls: [{ partNumber: 1, uploadUrl: 'https://s3.local/up-m/1', sizeBytes: 5 }] }),
       'https://s3.local/up-m/1': () => new Response(null, { status: 200, headers: { ETag: '"etag-1"' } }),
       '/motion-api/assets/uploads/up-m/complete-multipart': (_, body) => { expect(body).toEqual({ parts: [{ partNumber: 1, etag: '"etag-1"' }] }); return Response.json({ completed: true }); },
       '/motion-api/assets/uploads/up-m/confirm': () => committed.clone(),
     });
     await expect(uploadLibraryAsset(large)).resolves.toEqual(asset);
-    expect(JSON.parse(String(calls(multipart, uploadTicketsPath)[0][1]?.body))).toMatchObject({ multipart: true, partSize: MULTIPART_DEFAULT_PART_BYTES });
+    expect(JSON.parse(String(calls(multipart, '/motion-api/assets/uploads/tickets')[0][1]?.body))).toMatchObject({ multipart: true, partSize: MULTIPART_DEFAULT_PART_BYTES });
     expect(calls(multipart, '/motion-api/assets/uploads/up-m/complete-multipart')).toHaveLength(1);
   });
 
   const pollingUpload = (confirm: Route) => cloud({
-    [uploadTicketsPath]: () => Response.json({ uploadId: 'up-slow', uploadUrl: 'https://s3.local/up-slow', method: 'PUT' }, { status: 201 }),
+    '/motion-api/assets/uploads/tickets': () => Response.json({ uploadId: 'up-slow', uploadUrl: 'https://s3.local/up-slow', method: 'PUT' }, { status: 201 }),
     'https://s3.local/up-slow': () => new Response(null, { status: 200 }),
     '/motion-api/assets/uploads/up-slow/confirm': confirm,
   });
@@ -230,21 +213,21 @@ describe('cloud library upload', () => {
     const outcome = expect(uploadLibraryAsset(file())).rejects.toMatchObject({ outcome: 'unknown' });
     await vi.advanceTimersByTimeAsync(UPLOAD_COMMIT_MAX_WAIT_MS + 5_000);
     await outcome;
-    expect(calls(fetcher, uploadTicketsPath)).toHaveLength(1);
+    expect(calls(fetcher, '/motion-api/assets/uploads/tickets')).toHaveLength(1);
     expect(calls(fetcher, 'https://s3.local/up-slow')).toHaveLength(1);
     expect(gatewayRequest).not.toHaveBeenCalled();
   });
 
   it('reports a failed commit and a refused ticket as not uploaded', async () => {
     cloud({
-      [uploadTicketsPath]: () => Response.json({ uploadId: 'up-bad', uploadUrl: 'https://s3.local/up-bad', method: 'PUT' }, { status: 201 }),
+      '/motion-api/assets/uploads/tickets': () => Response.json({ uploadId: 'up-bad', uploadUrl: 'https://s3.local/up-bad', method: 'PUT' }, { status: 201 }),
       'https://s3.local/up-bad': () => new Response(null, { status: 200 }),
       '/motion-api/assets/uploads/up-bad/confirm': () => Response.json({ state: 'failed', result: { error: 'The media file could not be decoded' } }),
     });
     await expect(uploadLibraryAsset(file())).rejects.toMatchObject({ outcome: 'rejected', reason: 'unreadable' });
 
     const fetcher = cloud({
-      [uploadTicketsPath]: () => Response.json({ code: 'ASSET_VERSION_UNAVAILABLE', error: 'Restore this asset before adding a new version' }, { status: 400 }),
+      '/motion-api/assets/uploads/tickets': () => Response.json({ code: 'ASSET_VERSION_UNAVAILABLE', error: 'Restore this asset before adding a new version' }, { status: 400 }),
     });
     await expect(uploadLibraryAsset(file(), { assetId: 'trashed' })).rejects.toMatchObject({ outcome: 'rejected' });
     expect(fetcher).toHaveBeenCalledOnce();
@@ -254,7 +237,7 @@ describe('cloud library upload', () => {
     // on a subsequent /confirm poll after worker-media marks a ticket failed (OPEND-8531).
     let pollCount = 0;
     cloud({
-      [uploadTicketsPath]: () => Response.json({ uploadId: 'up-poll-400', uploadUrl: 'https://s3.local/up-poll-400', method: 'PUT' }, { status: 201 }),
+      '/motion-api/assets/uploads/tickets': () => Response.json({ uploadId: 'up-poll-400', uploadUrl: 'https://s3.local/up-poll-400', method: 'PUT' }, { status: 201 }),
       'https://s3.local/up-poll-400': () => new Response(null, { status: 200 }),
       '/motion-api/assets/uploads/up-poll-400/confirm': () => {
         pollCount += 1;
@@ -274,7 +257,7 @@ describe('cloud library upload', () => {
     let mintedRequestId = '';
     const firstUploadedParts: number[] = [];
     const firstAttempt = cloud({
-      [uploadTicketsPath]: (_, body) => {
+      '/motion-api/assets/uploads/tickets': (_, body) => {
         mintedRequestId = String(body.requestId);
         return Response.json({
           uploadId: 'up-resume-1',
@@ -345,7 +328,7 @@ describe('cloud library upload', () => {
     });
 
     await expect(uploadLibraryAsset(large)).resolves.toEqual(asset);
-    expect(calls(secondAttempt, uploadTicketsPath)).toHaveLength(0);
+    expect(calls(secondAttempt, '/motion-api/assets/uploads/tickets')).toHaveLength(0);
     expect(resumedUploadedParts).toEqual([2]);
     expect(window.localStorage.getItem(storageKey)).toBeNull();
   });
@@ -364,7 +347,7 @@ describe('cloud library upload', () => {
 
     const fetcher = cloud({
       '/motion-api/assets/uploads/up-expired/parts': () => Response.json({ error: 'Upload ticket expired' }, { status: 410 }),
-      [uploadTicketsPath]: () => Response.json({ uploadId: 'up-fresh', mode: 'multipart', partSize: MULTIPART_DEFAULT_PART_BYTES, totalParts: 1 }, { status: 201 }),
+      '/motion-api/assets/uploads/tickets': () => Response.json({ uploadId: 'up-fresh', mode: 'multipart', partSize: MULTIPART_DEFAULT_PART_BYTES, totalParts: 1 }, { status: 201 }),
       '/motion-api/assets/uploads/up-fresh/parts': () => Response.json({ uploadedParts: [], urls: [{ partNumber: 1, uploadUrl: 'https://s3.local/up-fresh/1', sizeBytes: 5 }] }),
       'https://s3.local/up-fresh/1': () => new Response(null, { status: 200, headers: { ETag: '"etag-fresh"' } }),
       '/motion-api/assets/uploads/up-fresh/complete-multipart': () => Response.json({ completed: true }),
@@ -373,7 +356,7 @@ describe('cloud library upload', () => {
 
     await expect(uploadLibraryAsset(large)).resolves.toEqual(asset);
     expect(calls(fetcher, '/motion-api/assets/uploads/up-expired/parts')).toHaveLength(1);
-    expect(calls(fetcher, uploadTicketsPath)).toHaveLength(1);
+    expect(calls(fetcher, '/motion-api/assets/uploads/tickets')).toHaveLength(1);
     expect(window.localStorage.getItem(storageKey)).toBeNull();
   });
 
@@ -390,7 +373,7 @@ describe('cloud library upload', () => {
 
     const controller = new AbortController();
     const fetcher = cloud({
-      [uploadTicketsPath]: () => Response.json({ uploadId: 'up-asset-b', mode: 'multipart', partSize: MULTIPART_DEFAULT_PART_BYTES, totalParts: 1 }, { status: 201 }),
+      '/motion-api/assets/uploads/tickets': () => Response.json({ uploadId: 'up-asset-b', mode: 'multipart', partSize: MULTIPART_DEFAULT_PART_BYTES, totalParts: 1 }, { status: 201 }),
       '/motion-api/assets/uploads/up-asset-b/parts': () => Response.json({ uploadedParts: [], urls: [{ partNumber: 1, uploadUrl: 'https://s3.local/up-asset-b/1', sizeBytes: 5 }] }),
       'https://s3.local/up-asset-b/1': () => {
         controller.abort();
@@ -417,7 +400,7 @@ describe('cloud library upload', () => {
     const setItemSpy = vi.spyOn(window.localStorage, 'setItem');
     try {
       cloud({
-        [uploadTicketsPath]: () => {
+        '/motion-api/assets/uploads/tickets': () => {
           setPrivateSwrIdentity({ userId: 'user-2', workspaceId: 'ws-2' });
           return Response.json({ uploadId: 'up-old-user', mode: 'multipart', partSize: MULTIPART_DEFAULT_PART_BYTES, totalParts: 1 }, { status: 201 });
         },

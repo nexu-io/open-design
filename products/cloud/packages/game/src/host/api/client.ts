@@ -1,4 +1,3 @@
-import { assetRequestContext, type AssetGenerationWorkbench } from '../../../../../studio/src/motion/assetRequestContext.ts';
 import { accountGatewayRequest, reportAuthFailure } from '../../../../../studio/src/gameHostBoundary/account.ts';
 import { DEFAULT_READ_TIMEOUT_MS, retryOnTimeout, runWithRequestTimeout } from '../../../../../studio/src/motion/requestTimeout.ts';
 import type { GatewayStatus, Model } from '../../../../../shared/gateway.ts';
@@ -95,9 +94,9 @@ export async function loadGateway({ refresh = false } = {}) {
   }
 }
 
-export function assetRequest<T>(args: Record<string, unknown>, workbench?: AssetGenerationWorkbench) {
+export function assetRequest<T>(args: Record<string, unknown>) {
   return gatewayRequest<T>('phase1/call', 'POST', {
-    name: assetUseTool.name, arguments: args, channel: 'gui', ...assetRequestContext(args, workbench),
+    name: assetUseTool.name, arguments: args, channel: 'gui',
   }, { suppressAuthRecovery: ['list', 'get', 'jobs'].includes(String(args.action)) });
 }
 
