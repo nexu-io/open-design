@@ -265,3 +265,32 @@ it('shows current signup credit for the live flagship on any plan and hides it o
   await show(false);
   expect(host.textContent).not.toContain('Shared signup gift remaining:');
 });
+
+it('omits the empty gift notice for a runnable cloud Go flagship without promising an upgrade', async () => {
+  account = { state: 'signed-in', authMode: 'oidc', plan: 'go',
+    signupGrantUsage: {
+      enabled: false, status: 'ineligible', balanceUsd: '0', expiresAt: null, defaultImageModelId: null, models: [],
+    },
+  };
+  const flagship = {
+    ...guestMediaCatalog.models.find(model => model.modelId === 'nano-banana-3-lite')!,
+    source: 'live' as const, modelId: 'nano-banana-3', id: 'opendesign:nano-banana-3',
+  };
+  for (const entitledModelIds of [[], [flagship.id]]) {
+    const catalog: typeof guestMediaCatalog = {
+      ...guestMediaCatalog,
+      models: [flagship],
+      status: { ...guestMediaCatalog.status, providers: [{
+        id: 'opendesign', label: 'OpenDesign', credentialSource: 'environment',
+        enabled: true, verification: 'verified', reason: '',
+        available: true, configured: true, mediaEntitlement: 'not-included', plan: 'go', signupGrantState: 'none', entitledModelIds,
+      }] },
+    };
+    await act(async () => root.render(
+      <StudioCommunityShowcase modality="image" selectedHubId="nano-banana-3" catalog={catalog}
+        onSelectHub={() => {}} onRemix={() => {}} />
+    ));
+    expect(host.textContent).not.toContain('Upgrade for the flagship model');
+    expect(host.textContent?.includes('No active signup gift remains.')).toBe(entitledModelIds.length === 0);
+  }
+});

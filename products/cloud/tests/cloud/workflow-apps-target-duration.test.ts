@@ -70,6 +70,29 @@ it('keeps all nine director beats in a free-form script and ignores wrong model 
   }, input), /cannot fit/);
 });
 
+it('reserves room for late free-form speech in a fixed slot and preserves feasible pauses', () => {
+  const input = { title: 'Market', script: 'Market stalls open at dawn.',
+    config: DEFAULT_DRAMA_AD_CONFIG, targetDurationsSec: [5] };
+  const lines = [
+    { speaker: 'Merchant', text: 'Good morning.', startSec: 0.1 },
+    { speaker: 'Customer', text: 'Can I try your breakfast tea today?', offscreen: true, startSec: 4.95 },
+  ];
+  const plan = () => normalizeParsedDramaPlan({
+    turnaroundPrompt: 'Market stalls', beats: [{ index: 1, camera: 'Wide', lines }],
+  }, input);
+  const result = plan();
+  const beat = result.beats[0];
+  assert.equal(beat.durationSec, 5);
+  assert.deepEqual(beat.lines![0], lines[0]);
+  const startSec = beat.lines![1].startSec;
+  assert.ok(startSec > 1 && startSec < 3);
+  assert.deepEqual(beat.lines![1], { ...lines[1], startSec });
+  assert.match(result.srt, /breakfast[\s\S]*tea today/);
+  assert.doesNotMatch(result.srt, /00:00:04,900/);
+  lines[1].startSec = 2;
+  assert.deepEqual(plan().beats[0].lines, lines);
+});
+
 function fixture() {
   const auth: AuthContext = {
     userId: randomUUID(), workspaceId: randomUUID(), workspaceType: 'personal', role: 'owner',

@@ -102,6 +102,18 @@ describe('public base with a base', () => {
     assert.equal(apiPath('https://site.example.test/cloud-api/x', base), 'https://site.example.test/studio/_api/site/cloud-api/x');
   });
 
+  it('routes Motion starter media and hover clips only under their exact asset roots', () => {
+    for (const path of ['/motion-starters/demo.webp?v=1#cover', '/motion-starters/demo.mp4', '/motion-hover/4564758acd84fd2f.mp4']) {
+      assert.ok(isAssetPath(path));
+      assert.equal(assetPath(path, null), path);
+      assert.equal(assetPath(path, base), base.assetPrefix + path);
+      assert.equal(assetPath(base.assetPrefix + path, base), base.assetPrefix + path);
+    }
+    for (const path of ['/motion', '/motion/project', `${MOTION_API}/x`, '/motion-hovering/a.mp4', '/motion-starters-old/a.jpg']) {
+      assert.equal(isAssetPath(path), false);
+    }
+  });
+
   it('routes static files to the asset prefix', () => {
     assert.equal(assetPath('/editor-assets/index-1.js', base), '/studio-assets/game/abc1234/editor-assets/index-1.js');
     assert.equal(assetPath('/design-system/brand/favicon.svg?v=2', base), '/studio-assets/game/abc1234/design-system/brand/favicon.svg?v=2');

@@ -12,10 +12,25 @@ import { gatewayFor, ModelGateway } from '../gateway/service.ts';
 import { busyQueueGuidanceForJob, mediaUse } from '../gateway/media-use.ts';
 import { capabilityRun, jobManage } from '../gateway/capability-center.ts';
 import { assetOperation } from '../gateway/asset-operations.ts';
-import { accountTerminalTaskMessage, OpenDesignAccount } from '../gateway/account.ts';
+import { accountTerminalTaskMessage, AccountRequestError, OpenDesignAccount } from '../gateway/account.ts';
 import { clearLocalAgentResolveCache, detectAgents, generateCodexImage } from '../gateway/agents.ts';
 import { productionApi } from '../gateway/opendesign.ts';
 import type { Fetcher } from '../gateway/network.ts';
+
+test('account errors preserve quota codes for media telemetry even when the status is lost', () => {
+  for (const code of [
+    'media_concurrency_limit_exceeded',
+    'image_concurrency_limit_exceeded',
+    'audio_concurrency_limit_exceeded',
+    'model_concurrency_limit_exceeded',
+  ]) {
+    const error = new AccountRequestError(`API request failed with status 429: ${code}`);
+    assert.match(error.message, /rate or concurrency limit reached/i);
+    assert.equal(accountTerminalTaskMessage(code), accountTerminalTaskMessage('video_concurrency_limit_exceeded'));
+    assert.equal(extractUpstreamErrorCode(error), code);
+    assert.equal(mediaGenerationError({ upstreamCode: code }), 'RATE_LIMITED', code);
+  }
+});
 
 function fakeTracker() {
   const events: any[] = [];

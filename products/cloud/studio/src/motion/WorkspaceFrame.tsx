@@ -1,3 +1,4 @@
+import { wasStartupHidden } from '../utils/initialPageLoad';
 import { WorkspaceSidebar } from './WorkspaceSidebar';
 import { captureReturnFocusTarget, focusReturnTarget, type ReturnFocusTarget } from './exploreViewState';
 import { RouteLoadingFallback } from '../router/RouteViewportSettings';
@@ -97,6 +98,7 @@ import { V2RouteContext, type V2RouteContextValue } from '../router/V2RouteConte
 import { RouteViewport } from '../router/RouteViewport';
 import { OverlayLayer } from '../router/OverlayLayer';
 import { SignoutConfirmation } from './SignoutConfirmation';
+import { RouteBriefsContext, useUnsentContent, type RouteBriefs } from './unsentContent';
 import { EntitlementModalHost } from './EntitlementModalHost';
 import { SourceUpdateNotice } from './SourceUpdateNotice';
 import { hasEntitlementModalListeners, openEntitlementModal, requiresInvitationRedirect, useCloudWebMode } from './entitlementModalBus';
@@ -127,6 +129,12 @@ const AUTO_RESUME_RETRY_DELAYS_MS = [1_000, 3_000, 6_000] as const;
 type WorkspaceFrameProps = {
   children: ReactNode; waitForSaves: () => Promise<void>; projectId?: string; sessionId?: string; blocked?: boolean; message?: string; saveState?: string; onLibraryClose?: () => void; onNavigate?: (targetHref?: string, opened?: WorkspaceRoute) => void; onInvalidProject?: (projectId: string) => void;
 };
+
+function WorkspaceBriefs({ epoch, children }: { epoch: number; children: ReactNode }) {
+  const briefs = useMemo<RouteBriefs>(() => ({ epoch }), [epoch]);
+  useUnsentContent(() => Boolean(briefs.odi));
+  return <RouteBriefsContext.Provider value={briefs}>{children}</RouteBriefsContext.Provider>;
+}
 
 export function WorkspaceFrame(props: WorkspaceFrameProps) {
   const inRouter = useInRouterContext();
@@ -473,6 +481,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const [mediaTabsHost, setMediaTabsHost] = useState<HTMLDivElement | null>(null);
   const [gameTriggerHost, setGameTriggerHost] = useState<HTMLSpanElement | null>(null);
   const [sidebarTriggerHost, setSidebarTriggerHost] = useState<HTMLSpanElement | null>(null);
+  const [activeGameId, setActiveGameId] = useState<string | null>(null);
   const [oneTapSettled, setOneTapSettled] = useState(false);
   const [campaignModalOpen, setCampaignModalOpen] = useState(isMagi2ModalOpen);
   useEffect(() => {
@@ -993,11 +1002,25 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     v2RouteArrival?.workType,
   ]);
   const v2InitialLoadReportedRef = useRef(false);
+  const initialLoad = useRef<{ key: string; ms: number | undefined; hydrating: boolean } | null>(null);
   const v2RouteArrivalRef = useRef(v2RouteArrival);
   v2RouteArrivalRef.current = v2RouteArrival;
   const editorPendingHydrationRef = useRef(editorPendingHydration);
   editorPendingHydrationRef.current = editorPendingHydration;
   useEffect(() => {
+    // Measure the first rendered arrival independently of tracking activation
+    // and editor identity hydration. Keep attribution even for discarded timings.
+    const key = v2RouteArrivalRef.current?.arrivalKey;
+    const first = initialLoad.current;
+    if (!first && key && !hostChrome && typeof performance !== 'undefined') {
+      initialLoad.current = { key, ms: Math.max(0, Math.round(performance.now())), hydrating: editorPendingHydration };
+    } else if (first) {
+      // Resolving the initial editor identity is still the same arrival. A later
+      // navigation (even back to the original key) must never inherit its time.
+      if (first.hydrating && key?.startsWith('studio:editor:')) first.key = key;
+      if (first.key !== key) first.ms = undefined;
+      first.hydrating &&= editorPendingHydration;
+    }
     const emitArrival = () => {
       const arrival = v2RouteArrivalRef.current;
       if (!arrival) {
@@ -1007,8 +1030,8 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       if (hostChrome || editorPendingHydrationRef.current || !isTrackingV2Active()) return;
       const isInitialArrival = !v2InitialLoadReportedRef.current;
       const attr = captureV2AttributionFromLocation();
-      const loadMs = isInitialArrival && typeof performance !== 'undefined'
-        ? Math.max(0, Math.round(performance.now()))
+      const loadMs = isInitialArrival && initialLoad.current?.key === arrival.arrivalKey && !wasStartupHidden()
+        ? initialLoad.current?.ms
         : undefined;
       const status = trackV2PageViewed(
         {
@@ -1242,7 +1265,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const showTopHeader = showMobileNavigation || showCollapsedWorkspaceBar;
   const communityHeader = navPage.workspaceRail && routerLocation.pathname.replace(/\/$/, '') === HOME_COMMUNITY_PATH;
   const mediaTabs = (isMediaToolPage || communityHeader) && !showHomeTopNav ? <div data-media-tabs ref={setMediaTabsHost} /> : null;
-  const gamePreviewHeader = !hostChrome && !navSettings && !navTemplatesPage && navPage.specialty?.id === 'game' && Boolean(navPage.gameId);
+  const gamePreviewHeader = !hostChrome && !navSettings && !navTemplatesPage && (navPage.specialty?.id === 'game' || Boolean(navPage.superAgent && navPage.superAgentMode === 'game')) && activeGameId != null;
   const sessionHeader = gamePreviewHeader || (!hostChrome && navSuperAgentActive && Boolean(navPage.superAgentChat));
   const bfBannerVisible = !hostChrome && bfBannerShown;
   const desktopApp = isDesktopApp();
@@ -1497,6 +1520,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         <SessionHeaderActions settings={settings} openSettings={openSettings} trackingPage={navTrackingPage} onOpenMcp={gamePreviewHeader ? () => openPage('mcp') : undefined} />
       ) : null}>
       <MediaTabsHost.Provider value={mediaTabsHost}>
+      <WorkspaceBriefs epoch={draftBoundary.assetLibraryEpoch}>
       {checkingLogin ? <RouteLoadingFallback /> : <RouteViewport
         page={settings && lastAgentChat.current ? { ...page, superAgentChat: lastAgentChat.current } : page}
         routeTransitionPending={routeTransitionPending}
@@ -1516,6 +1540,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         visibleSettings={visibleSettings}
         showStudioBackToExplore={Boolean(showStudioBackToExplore)}
         connectionEntry={connectionEntry.current}
+        onActiveGameChange={setActiveGameId}
         {...draftBoundary}
         communityHubArrival={communityHubArrival}
         agentHomeVisit={agentHomeVisit}
@@ -1546,6 +1571,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         selectAssetRoute={selectAssetRoute}
         onNotify={appNavProps.onNotify}
       />}
+      </WorkspaceBriefs>
       </MediaTabsHost.Provider>
       </SessionActionsContext.Provider>
       <OverlayLayer {...overlaySharedProps} placement="in-workspace" />

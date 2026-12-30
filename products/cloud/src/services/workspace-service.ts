@@ -30,6 +30,7 @@ import {
   type ProjectType,
   type SessionMessageRole,
 } from '../db/schema/projects.ts';
+import { observeArchiveImport } from '../infra/archive-import-telemetry.ts';
 import { projectCompThumbsPrefix, workspaceBlobKey } from '../infra/storage.ts';
 import { validateInstruction, type SessionMessage } from '../../shared/conversation.ts';
 import {
@@ -48,6 +49,7 @@ import {
   type CreativeSession,
   type SessionDetail,
 } from '../../shared/session.ts';
+import { bundledGsap, PROJECT_GSAP_PATH } from './project-gsap.ts';
 import { getMimeType, sha256Hex } from '../studio/etag.ts';
 import { prepareFullBaseline } from './text-patch-boundaries.ts';
 import {
@@ -193,14 +195,9 @@ export function buildBlankProjectFiles(title: string, namingLanguage?: string | 
     null,
     2,
   ) + '\n';
-  const motionProjectJson = JSON.stringify(
-    {
-      title,
-      ...(namingLanguage ? { namingLanguage } : {}),
-    },
-    null,
-    2,
-  ) + '\n';
+  const gsap = bundledGsap();
+  const metadata = { title, ...(namingLanguage ? { namingLanguage } : {}) };
+  const motionProjectJson = JSON.stringify(metadata, null, 2) + '\n';
   const motionAssetsJson = JSON.stringify({ assets: [] }, null, 2) + '\n';
 
   return [
@@ -208,6 +205,7 @@ export function buildBlankProjectFiles(title: string, namingLanguage?: string | 
     { path: 'hyperframes.json', content: hyperframesJson, mimeType: 'application/json; charset=utf-8' },
     { path: 'motion-project.json', content: motionProjectJson, mimeType: 'application/json; charset=utf-8' },
     { path: 'motion-assets.json', content: motionAssetsJson, mimeType: 'application/json; charset=utf-8' },
+    ...(gsap === undefined ? [] : [{ path: PROJECT_GSAP_PATH, content: gsap }]),
   ];
 }
 
@@ -421,17 +419,15 @@ export class WorkspaceService {
     return toProjectSummaryDetail(row, ctx.userId, ownerProfiles);
   }
 
-  /**
-   * Create a brand-new project (and optional session) backed strictly by S3 CAS + PG v1 baseline.
-   * Uploads all new workspace blobs to S3 CAS BEFORE starting the PostgreSQL transaction.
-   */
-  async createProject(ctx: AuthContext, input: CreateProjectInput = {}): Promise<CreatedProjectResult> {
+  /** Upload the project's workspace blobs to S3 CAS before starting the PostgreSQL transaction. */
+  async createProject(
+    ctx: AuthContext, input: CreateProjectInput = {},
+    onPhase?: (phase: 'storage' | 'create') => void,
+    archive?: { signal?: AbortSignal; inputHash: string },
+  ): Promise<CreatedProjectResult> {
     assertValidUuid(ctx.workspaceId, 'workspaceId');
     const title = safeTitle(input.title, 'Untitled Project');
-    const initialFiles =
-      input.initialFiles && input.initialFiles.length > 0
-        ? [...input.initialFiles]
-        : buildBlankProjectFiles(title, input.namingLanguage);
+    const initialFiles = input.initialFiles?.length ? input.initialFiles : buildBlankProjectFiles(title, input.namingLanguage);
 
     interface PreparedInitFile {
       path: string;
@@ -466,10 +462,7 @@ export class WorkspaceService {
           metadata: file.metadata,
         });
       } else {
-        const buffer =
-          file.data !== undefined
-            ? file.data
-            : Buffer.from(file.content ?? '', 'utf8');
+        const buffer = file.data !== undefined ? file.data : Buffer.from(file.content ?? '', 'utf8');
         const sha256 = sha256Hex(buffer);
         const mimeType = file.mimeType ?? getMimeType(safePath);
         const isText = file.isText ?? (file.content !== undefined || isTextProjectPath(safePath));
@@ -496,21 +489,28 @@ export class WorkspaceService {
       }
     }
 
-    const scope = 'project:create';
+    const scope = archive ? 'archive:import:project' : 'project:create';
     const inputHash = input.requestId
       ? canonicalInputHash({
+          ...(archive ? { archiveHash: archive.inputHash, ownerUserId: ctx.userId } : {}),
           title,
           templateId: input.templateId ?? null,
           sessionId: input.sessionId ?? null,
-          files: prepared.map((f) => ({ path: f.path, sha256: f.sha256, sizeBytes: f.sizeBytes })),
+          // Existing blank-project receipts predate the server-supplied library.
+          files: prepared.filter(f => input.initialFiles?.length || f.path !== PROJECT_GSAP_PATH)
+            .map((f) => ({ path: f.path, sha256: f.sha256, sizeBytes: f.sizeBytes })),
         })
       : null;
 
-    // Upload all new workspace blobs to S3 CAS BEFORE PG transaction.
+    const signal = archive?.signal;
+    observeArchiveImport(() => onPhase?.('storage'));
     for (const upload of toUpload.values()) {
-      await this.storage.putBlobIfAbsent(upload.s3Key, upload.buffer, upload.mimeType);
+      signal?.throwIfAborted();
+      await this.storage.putBlobIfAbsent(upload.s3Key, upload.buffer, upload.mimeType, undefined, signal);
     }
 
+    observeArchiveImport(() => onPhase?.('create'));
+    signal?.throwIfAborted();
     const result = await this.db.transaction(async (tx) => {
       if (input.requestId && inputHash) {
         const receipts = await tx
@@ -807,6 +807,7 @@ export class WorkspaceService {
           });
       }
 
+      signal?.throwIfAborted();
       return payload;
     });
 

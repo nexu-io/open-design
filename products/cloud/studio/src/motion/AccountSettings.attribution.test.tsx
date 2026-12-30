@@ -5,7 +5,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { AccountSummary } from '../../../shared/provider-directory';
 import { I18nProvider, type Locale } from '../i18n/I18n';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
-import { AccountSettings, resetAccountSummaryCacheForTest } from './AccountSettings';
+import { resetAccountSummaryCacheForTest } from './AccountSettings';
+import { AccountSettings } from './AccountSettingsPanel';
 import {
   clearActiveTemplateAttribution,
   peekPendingAttribution,

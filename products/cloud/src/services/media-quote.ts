@@ -21,9 +21,9 @@ const paidQuote = z.object({
   quote_expires_at: z.iso.datetime({ offset: true }).optional(),
   quote_id: z.string().trim().min(1).max(128).optional(),
 }).refine(quote => [quote.min_credits, quote.max_credits].every(bound => bound === undefined || bound === quote.credits))
-  .refine(quote => quote.exact
-    ? quote.is_estimate !== true
-    : quote.is_estimate === true || (quote.is_estimate === undefined && quote.range === false));
+  // AMR marks every pre-dispatch quote is_estimate=true. Only exact tells
+  // us whether the single price is fixed or depends on metered usage.
+  .refine(quote => quote.exact || quote.is_estimate === true || (quote.is_estimate === undefined && quote.range === false));
 
 // Only price fields represented by the estimate protocol or known to leave its units unchanged.
 // Validate resolved defaults too. In particular, raw asset IDs must never stand in for pinned inputs.

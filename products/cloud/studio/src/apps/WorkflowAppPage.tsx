@@ -6,6 +6,9 @@ import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import '../motion/assets.css';
+import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
+import { useCloudDisklessMode } from '../utils/cloudRuntime';
+import { WorkflowAppsHostPage } from './WorkflowAppsHostPage';
 import { DramaAdIntakePanel } from './DramaAdIntakePanel';
 import { DramaAdModals } from './DramaAdModals';
 import { TurnaroundReview } from './TurnaroundImage';
@@ -23,7 +26,16 @@ interface WorkflowAppPageProps {
   readonly onBack?: () => void;
 }
 
-export function WorkflowAppPage({ slug }: WorkflowAppPageProps) {
+export function WorkflowAppPage({ slug, onSelectApp }: WorkflowAppPageProps) {
+  const cloudDiskless = useCloudDisklessMode();
+  const standaloneEnabled = useCloudFeatureEnabled('workflowAppsStandalone');
+  if (cloudDiskless && standaloneEnabled) {
+    return <WorkflowAppsHostPage slug={slug} onSelectApp={onSelectApp} />;
+  }
+  return <LegacyWorkflowAppPage slug={slug} />;
+}
+
+function LegacyWorkflowAppPage({ slug }: { readonly slug?: string | null }) {
   const { t } = useI18n();
   const wb = useWorkflowAppWorkbench(slug);
   const owner = useDramaQuoteOwner(wb.account, wb.ownerId, wb.workspaceId);

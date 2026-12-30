@@ -168,7 +168,7 @@ export function registerMediaQuoteCases(createFixture: typeof createApiFixture, 
     t.mock.method(f.gateway, 'listMediaModels', async () => [
       { ...model, nativeOptions: { ...model.nativeOptions, parameters: { quality: { values: ['low'] } } } },
     ]);
-    const estimateMedia = t.mock.fn(async () => ({ exact: true, credits: 125 }));
+    const estimateMedia = t.mock.fn(async () => ({ exact: true, is_estimate: true, credits: 125 }));
     Object.assign(f.gateway, { estimateMedia });
     const parameters = { aspect_ratio: '1:1', resolution: '1K', quality: 'low' };
     for (const count of [{}, { n: 1 }]) {

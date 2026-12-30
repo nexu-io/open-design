@@ -17,8 +17,8 @@ function project(text: string, family = 'Subset Probe') {
   });
 }
 
-function face(id: number, family = 'Subset Probe') {
-  return `@font-face {font-family: '${family}'; font-style: normal; font-weight: 400;
+function face(id: number, family = 'Subset Probe', weight = '400') {
+  return `@font-face {font-family: '${family}'; font-style: normal; font-weight: ${weight};
     src: url(https://fonts.gstatic.com/s/probe/${id}.woff2) format('woff2');
     unicode-range: U+${(0x6000 + id).toString(16)};}`;
 }
@@ -67,6 +67,54 @@ it('adds a stylesheet for same-origin previews without a link and embeds shared 
   assert.equal(downloads, 30);
   assert.equal(capture?.match(/data:font\/woff2;base64,/g)?.length, 30);
   assert.equal(capture?.match(/font-weight: 100 500/g)?.length, 30);
+});
+
+it('inlines Google weight ranges and merges only otherwise identical capture rules', async () => {
+  const link = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Subset+Probe:wght@100..900">';
+  const css = Array.from({ length: 33 }, (_, i) => [
+    face(i, 'Subset Probe', '400 700'),
+    face(i, 'Subset Probe', '200'),
+    face(i, 'Subset Probe', '600 900'),
+    face(i, 'Subset Probe', '100 700').replace('normal', 'italic'),
+  ].join('\n')).join('\n');
+  let downloads = 0;
+  const fetchImpl: typeof fetch = async input => {
+    if (String(input).includes('googleapis')) return new Response(css);
+    downloads++;
+    return new Response('woff2');
+  };
+  const preview = await bundlePreviewInMemory(project(link), { fetchImpl });
+  assert.ok(preview?.includes(link));
+  assert.equal(downloads, 0);
+  const capture = await bundlePreviewInMemory(project(link), { fetchImpl, capture: true });
+  assert.equal(downloads, 66);
+  assert.ok(capture && !capture.includes('fonts.googleapis.com'));
+  assert.equal(capture.match(/font-style: normal; font-weight: 200 900;/g)?.length, 33);
+  assert.equal(capture.match(/font-style: italic; font-weight: 100 700;/g)?.length, 33);
+  assert.equal(capture.match(/data:font\/woff2;base64,/g)?.length, 66);
+});
+
+it('keeps the Google link without partial ranges on failed downloads, invalid ranges or excess capture rules', async () => {
+  const link = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Subset+Probe:wght@100..900">';
+  const cases = [
+    [129, '100 900'], [257, '100 900'], [129, '900 100'], [129, '0 900'], [129, '100 1001'],
+  ] as const;
+  for (const [count, weight] of cases) {
+    const css = Array.from({ length: count }, (_, i) => face(i, 'Subset Probe', weight)).join('\n');
+    let downloads = 0;
+    const html = await bundlePreviewInMemory(project(link), {
+      capture: true,
+      fetchImpl: async input => {
+        if (String(input).includes('googleapis')) return new Response(css);
+        downloads++;
+        return new Response('woff2', { status: downloads === 9 ? 503 : 200 });
+      },
+    });
+    if (count === 129 && weight === '100 900') assert.ok(downloads >= 9);
+    else assert.equal(downloads, 0);
+    assert.ok(html && html.includes(link));
+    assert.ok(!html.includes('data:font/woff2'));
+  }
 });
 
 it('never enters the compiler cache on an unavailable full stylesheet', async () => {

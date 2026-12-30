@@ -12,6 +12,7 @@ import { generateDeterministicPng } from '../../src/services/mock-model-adapter.
 import { clearMediaBalanceCircuit, isMediaBalanceCircuitOpen, tripMediaBalanceCircuit } from '../../src/services/media-balance-circuit.ts';
 import { processMediaGenerateJob } from '../../src/workers/media-generate.ts';
 import { accountPaths, phaseOneCallPath } from '../../gateway/account-paths.ts';
+import { exerciseDesignImport } from './external-design-import-cases.ts';
 import { registerAuthCacheCases } from './auth-cache-api-cases.ts';
 import type { createApiFixture as createFixture } from './api-integration.test.ts';
 import type { createLogger } from '../../src/infra/logger.ts';
@@ -47,6 +48,9 @@ export async function connectMcp(app: ReturnType<typeof createFixture>['app'], h
 }
 
 export function registerAccountApiCases(createApiFixture: typeof createFixture, logger: ReturnType<typeof createLogger>, product: string) {
+  it('imports a pinned workspace image through hosted MCP and references it from Design HTML', async t => {
+    await exerciseDesignImport(t, createApiFixture, product, connectMcp);
+  });
   registerAuthCacheCases(createApiFixture, product);
   registerSignupGrantCases(createApiFixture, logger, product);
   registerMediaQuoteCases(createApiFixture, product, connectMcp);

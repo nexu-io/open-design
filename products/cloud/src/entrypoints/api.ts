@@ -1,3 +1,5 @@
+import { CLOUD_API_PREFIX, LEGACY_API_PREFIX } from '../../shared/api-paths.ts';
+import { serveStudioManifest } from './flow-capabilities.ts';
 import { installStudioShell, stripBridgeDeclarations } from './studio-shell.ts';
 import { STATIC_MIME_TYPES } from './static-mime-types.ts';
 import { healthPaths } from '../../gateway/health-paths.ts';
@@ -15,7 +17,7 @@ import { sanitizeTelemetryIdentifier } from '../services/media-job-telemetry.ts'
 import { createPageRollout } from './legacy-page-rollout.ts';
 import { registerLegacyPageRedirects } from './legacy-redirect-routes.ts';
 import { buildCompressedStaticResponse, encodeHtmlResponsePayload } from './static-compression.ts';
-import { cloudDesignStudioEnabled, externalOpenDesignConfigured, externalOpenTvConfigured, isolatedPreviewOrigin, normalizeHostForOrigin, resolveApiCorsAllowedOrigins, resolveIncomingRequestHost } from './api-origins.ts';
+import { cloudDesignStudioEnabled, computeEnabledCloudFeatures, externalOpenDesignConfigured, isolatedPreviewOrigin, normalizeHostForOrigin, resolveApiCorsAllowedOrigins, resolveIncomingRequestHost } from './api-origins.ts';
 import { runCloudScenario, registerScenarioBundleRoutes } from './cloud-scenarios.ts';
 import { createCloudLibraryBridge, createDelegatedScenarioStores, type CloudLibraryBridge } from '../services/cloud-scenario-bridge.ts';
 import { resolveCloudBridgePilotSession } from './channels-odi-wiring.ts';
@@ -25,6 +27,8 @@ import { createTrailerDispatch, startTrailerCleanup } from '../services/trailer-
 import { createTrailerBroker, type ScopedRecording } from '../services/trailer-broker.ts';
 import { pgTrailerJournal } from '../services/trailer-journal.ts';
 import { TRAILER_ENDPOINT } from '../contracts/trailer-recording.ts';
+import { DESIGN_RUNNER_PATH } from '../../shared/design-preview-runner.ts';
+import { designPreviewRunner } from '../routes/design-preview-runner.ts';
 import { HTML_PASTE_PREVIEW_PATH } from '../../shared/html-paste-preview.ts';
 import { htmlPastePreview } from '../routes/html-community/paste-preview.ts';
 import { motionGuidePreview } from '../routes/motion-guide-preview.ts';
@@ -60,6 +64,7 @@ import {
   PROJECT_AGENT_ACTIVE_RENAME_MESSAGE,
 } from '../studio/agent-turn-lock.ts';
 import { isPhase1MotionWriteTool, phase1MotionWriteProjectId } from '../../shared/phase1-motion-write-tools.ts';
+import { createImageUpload, imageUploadPath } from '../mcp/image-upload.ts';
 import { readMcpProjectFile, type ProjectFileQuery } from '../mcp/project-file-read.ts';
 import {
   createCloudTracking,
@@ -201,7 +206,7 @@ import {
   isMutatingMethod,
   parseCookies,
 } from '../auth/session.ts';
-import { finishOidcProbe } from '../auth/oidc-diagnostics.ts';
+import { htmlProbe } from '../auth/journey.ts';
 import { intersectScopesWithRole, timingSafeStringEqual } from '../auth/store.ts';
 import { PILOT_TURN_SCOPES, preventAuthStorage, resolveOptionalTrackingAuth } from '../auth/middleware.ts';
 import { trackingTurnRuns, trackingWorks, workFeedback } from '../db/schema/tracking-v2.ts';
@@ -3620,6 +3625,8 @@ export function createApiApp(deps: CreateApiAppDeps): {
         })
       : undefined;
 
+  const imageUpload = config.APP_PRODUCT === 'opengame'
+    ? createImageUpload({ db, storage, assets, origin: config.APP_PUBLIC_ORIGIN }) : undefined;
   const mcpDispatcher = new McpToolDispatcher(
     config,
     { ...createMcpDomainPorts({
@@ -3646,7 +3653,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
         ? async (owner) => (await loadCloudBridge(config, authStore, authCache, db)).designProjectsFor?.(owner) ?? null
         : undefined,
       mediaJobs,
-    }), gamePublication: publication, motionPublication, designPublication, htmlCommunity: htmlCommunityEnabled ? htmlCommunityService : undefined, htmlAgent, wechatPublish, publishApprovals, balanceCircuitRedis, mcpRecovery,
+    }), imageUpload: imageUpload?.call, gamePublication: publication, motionPublication, designPublication, htmlCommunity: htmlCommunityEnabled ? htmlCommunityService : undefined, htmlAgent, wechatPublish, publishApprovals, balanceCircuitRedis, mcpRecovery,
     ...(pilotTvPort ? { pilotTv: pilotTvPort } : {}),
     // The cloud Pilot Agent's game tools run in the bridge against the Shelf revision Pilot committed (OPEND-6188).
     ...(isCloudBridgeEnabled(config)
@@ -3751,7 +3758,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
 
   const externalDesignHandler = externalOpenDesignClient
     ? createExternalDesignTool({
-        client: externalOpenDesignClient,
+        client: externalOpenDesignClient, assets,
         publication: designPublication,
         appOrigin: appOriginUrl.origin,
       })
@@ -4033,7 +4040,9 @@ export function createApiApp(deps: CreateApiAppDeps): {
     const safeSessionId = rawMcpSessionId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawMcpSessionId) ? rawMcpSessionId : undefined;
     logger.info('HTTP request completed', {
       product: normalizeProductLabel(config.APP_PRODUCT),
-      method: c.req.method, path: routePath(c), route, status, durationMs, duration_ms: durationMs,
+      method: c.req.method,
+      ...(path === imageUploadPath ? { route: 'mcp_image_upload' } : { path: routePath(c), route }),
+      status, durationMs, duration_ms: durationMs,
       ...(synthetic ? { is_synthetic: true } : {}),
       ...(isMcpTraffic && auth ? { caller_source: resolveMcpCallerSource(auth) } : {}),
       ...(safeSessionId ? { session_id: safeSessionId } : {}),
@@ -4080,7 +4089,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     );
   }
   // Tracking ingestion, public share beacons, and guest game plays share one limiter and one
-  // client-IP resolver so proxy hops, header fallbacks and bucket eviction never drift across surfaces.
+  // client-IP resolver so proxy hops, socket fallbacks and bucket eviction never drift across surfaces.
   const sharePreviewTrackingOptions = {
     cloudTracking,
     rateLimiter: requestRateLimiter,
@@ -4094,7 +4103,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
     app.route('/share/game', publicPreviewRoutes('game', publication, appOriginUrl.origin, { ...sharePreviewTrackingOptions, analyticsEndpoint: gameRuntimeAnalytics?.relayUrl }));
   }
 
-  if (htmlCommunityService.reviewerPreview && previewHostIsolationEnabled) {
+  if (htmlCommunityService.isolatedPreview && previewHostIsolationEnabled) {
     app.route(reviewPath, reviewerPreviewRoutes(htmlCommunityService, config.TRUST_PROXY_HOPS));
   }
 
@@ -4128,6 +4137,14 @@ export function createApiApp(deps: CreateApiAppDeps): {
 
     if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
       return rejectIsolated(`Method ${method} is blocked on the isolated preview origin.`);
+    }
+
+    if (pathname === DESIGN_RUNNER_PATH && method !== 'OPTIONS') {
+      const studios = [appOriginUrl.origin, ...mergedSiteOrigins(config.APP_MERGED_SITE_ORIGIN)];
+      return applyIsolatedPreviewHeaders(
+        designPreviewRunner(studios, method === 'HEAD'),
+        appOriginUrl.origin, corsAllowedOriginSet, requestOrigin,
+      );
     }
 
     if (htmlCommunityEnabled && pathname === HTML_PASTE_PREVIEW_PATH && method !== 'OPTIONS') {
@@ -4493,11 +4510,10 @@ export function createApiApp(deps: CreateApiAppDeps): {
       report.ok ? 200 : 503,
     );
   });
+  app.on('GET', [LEGACY_API_PREFIX, CLOUD_API_PREFIX].map(prefix => `${prefix}/capabilities`),
+    () => serveStudioManifest(runtimeRoot));
 
-  // -------------------------------------------------------------------------
-  // 1b. Cutover Handoff Endpoint & Legacy Route Compatibility
-  // -------------------------------------------------------------------------
-
+  // Cutover handoff and legacy route compatibility.
   app.use('*', async (c, next) => {
     c.header(CUTOVER_GENERATION_HEADER, cloudGeneration);
     await next();
@@ -4801,12 +4817,8 @@ export function createApiApp(deps: CreateApiAppDeps): {
       c.header('Access-Control-Allow-Origin', originHeader);
       c.header('Vary', 'Origin');
     }
-    const resolveClientIp = (): string =>
-      resolveTrustedClientIp(c.req.raw.headers, {
-        trustProxyHops: config.TRUST_PROXY_HOPS,
-        fallback: 'local',
-      });
-    if (!(await checkTrackingRateLimit(resolveClientIp()))) {
+    const ip = resolveTrustedClientIp(c, config.TRUST_PROXY_HOPS);
+    if (!(await checkTrackingRateLimit(ip))) {
       return c.json({ error: 'Too many tracking requests' }, 429);
     }
     if (!cloudTracking.isEnabled()) {
@@ -4913,7 +4925,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       ) {
         return c.body(null, 204);
       }
-      const ip = resolveTrustedClientIp(c.req.raw.headers, { trustProxyHops: config.TRUST_PROXY_HOPS, fallback: 'local' });
+      const ip = resolveTrustedClientIp(c, config.TRUST_PROXY_HOPS);
       if (!(await checkTrackingRateLimit(ip))) return c.json({ error: 'Too many tracking requests' }, 429);
       // fail-open: malformed JSON returns null for explicit 400 validation below
       const raw = await c.req.json().catch(() => null);
@@ -4952,7 +4964,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
         !cloudTracking.allowsBrowserOrigin(origin ?? c.req.header('host') ?? requestOrigin)) {
         return c.json({ accepted: false }, 202);
       }
-      const ip = resolveTrustedClientIp(c.req.raw.headers, { trustProxyHops: config.TRUST_PROXY_HOPS, fallback: 'local' });
+      const ip = resolveTrustedClientIp(c, config.TRUST_PROXY_HOPS);
       if (!(await checkTrackingRateLimit(ip))) return c.json({ error: 'Too many tracking requests' }, 429);
 
       const report = parseWebMcpTrackingReport(await c.req.json().catch(() => null));
@@ -5492,7 +5504,8 @@ export function createApiApp(deps: CreateApiAppDeps): {
     }),
   );
   app.route('/', createSessionsRouter({ workspace, catalog, exports: exportsService, cloudTracking, workUsableMilestones }));
-  app.route('/', createArchivesRouter({ archives, cloudTracking, workUsableMilestones }));
+  app.route('/', createArchivesRouter({ archives, cloudTracking, workUsableMilestones, logger, lens }));
+  if (imageUpload) app.put(imageUploadPath, c => imageUpload.put(c.req.raw));
   mountAssetRoutes(app, { auth: authWithWelcome, assetService: assets });
   mountStudioProductRoutes(app, { config, authenticate: authWithWelcome, db });
   const workflowAppsRuntime = mountWorkflowAppsApi(app, { config, authenticate: authWithWelcome, db, assets, mediaJobs, listModels: (auth) => gateway.listMediaModels(gatewayCallContextFromAuth(auth)), storage, logger, startBackgroundLoop: Boolean(deps.startWorkflowAppRunner) });
@@ -5997,11 +6010,6 @@ export function createApiApp(deps: CreateApiAppDeps): {
   const CATALOG_SEARCH_GLOBAL_LIMIT_PER_MIN = 300;
   const CATALOG_SEARCH_MAX_CONCURRENT_PER_CLIENT = 2;
   const inFlightCatalogSearches = new Map<string, number>();
-  const resolveCatalogClientIp = (c: Context): string =>
-    resolveTrustedClientIp(c.req.raw.headers, {
-      trustProxyHops: config.TRUST_PROXY_HOPS,
-      fallback: 'local',
-    });
   const checkCatalogSearchRateLimit = (clientIp: string): Promise<boolean> =>
     requestRateLimiter.allow('model-catalog-search', clientIp, {
       perKeyLimit: CATALOG_SEARCH_RATE_LIMIT_PER_MIN,
@@ -6014,7 +6022,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   for (const prefix of ['/cloud-api', '/motion-api']) {
     // Catalog reads use shared assets and do not need a workspace or the data disk.
     app.get(`${prefix}/model-catalog/search`, async c => {
-      const clientIp = resolveCatalogClientIp(c);
+      const clientIp = resolveTrustedClientIp(c, config.TRUST_PROXY_HOPS);
       if (!(await checkCatalogSearchRateLimit(clientIp))) {
         c.header('Retry-After', '60');
         return c.json({ error: 'Too many catalog searches, please retry shortly' }, 429);
@@ -6426,12 +6434,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
           : []),
       ].join('');
       // Features this server turns on beyond the compiled cloud defaults (shared/cloud-features.ts).
-      const enabledCloudFeatures = [
-        'gameStudio',
-        ...(designStudioEnabled ? ['designStudio'] : []),
-        ...(externalOpenDesignConfigured(config) ? ['opendesignCloud'] : []),
-        ...(externalOpenTvConfigured(config) ? ['opentvCloud'] : []),
-      ].join(',');
+      const enabledCloudFeatures = computeEnabledCloudFeatures(config, { designStudioEnabled });
       const cloudFeaturesMeta = cloudBridgeEnabled
         ? `<meta name="cloud-features" content="${enabledCloudFeatures}">` : '';
       const htmlSeoMeta = htmlCommunityEnabled && config.HTML_COMMUNITY_SEO_LLM_ENABLED
@@ -6475,7 +6478,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       const originAgentClusterHeaders: Record<string, string> = previewHostIsolationEnabled
         ? { 'Origin-Agent-Cluster': '?1' } : {};
       const clearProbe = headOnly || hasValidBrowserSession === undefined
-        ? undefined : finishOidcProbe(config, browserCookies, hasValidBrowserSession);
+        ? undefined : htmlProbe(c, config, authCache, cloudTracking, browserCookies, hasValidBrowserSession);
       const htmlCacheHeaders = {
         ...(clearProbe ? { 'Set-Cookie': clearProbe } : {}),
         'Cache-Control': config.AUTH_MODE === 'oidc' ? 'private, no-cache' : 'no-cache',

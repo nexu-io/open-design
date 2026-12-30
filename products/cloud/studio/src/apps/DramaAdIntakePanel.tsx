@@ -239,7 +239,10 @@ export function DramaAdIntakePanel({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   useUnsentContent(() => drafts.some(item =>
     item.script.trim() || item.title.trim() || item.visualRequirements?.trim() ||
-    item.visualPhotos?.length || item.productPhoto || item.scenePhoto));
+    [item.productPhoto, item.scenePhoto, ...item.visualPhotos ?? []].some(photo =>
+      photo?.status === 'ready' || photo?.status === 'uploading',
+    ),
+  ));
 
   const summaryId = useId();
   const editorId = useId();

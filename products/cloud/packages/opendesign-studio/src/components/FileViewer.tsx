@@ -19,6 +19,7 @@ import { navigate as navigateCloud } from '../router';
 import {
   exportProjectAsPrintPdf,
   isExportAbortError,
+  sanitizeExportBaseName,
   type CloudBrowserExportProgress,
 } from '../runtime/cloud-export';
 import { runCloudBrowserExport } from '../runtime/cloud-export-image';
@@ -86,7 +87,7 @@ async function triggerCloudDownload(
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = objectUrl;
-  const safeName = (opts.fallbackTitle || 'design').replace(/[^\w\-. ]+/g, '_').trim() || 'design';
+  const safeName = sanitizeExportBaseName(opts.fallbackTitle);
   anchor.download = `${safeName}.${format}`;
   document.body.appendChild(anchor);
   anchor.click();

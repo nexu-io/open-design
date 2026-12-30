@@ -1,8 +1,8 @@
 import { directorReadings, directorSlots, withDirectorVoices } from './workflow-app-drama-casting.ts';
 import { dramaPlannerVisuals } from './workflow-app-drama-visual.ts';
 import { planDramaScript } from '../../shared/drama-ad-timeline.ts';
-import { MAX_DRAMA_SPEED } from '../../shared/drama-ad-duration-fit.ts';
 import { commercePlanner } from './workflow-app-drama-template.ts';
+import { extractJsonObjectFromText } from '../../packages/workflow-apps-contracts/src/index.ts';
 import { formatPilotFailureMessage, runStoryboardTurn } from './workflow-app-pilot-turn.ts';
 import type {
   WorkflowAppDramaAdConfig,
@@ -18,7 +18,7 @@ import {
   detectDramaScriptLanguage,
   dialogueFromBeatLines,
   directorScene,
-  estimateDramaSpeechSeconds,
+  fitDirectorSpeech,
   estimateNaturalShotDurationSec,
   loadDramaAdDirectorSkill,
   normalizeBeatLines,
@@ -87,41 +87,7 @@ export function selectPilotTextModel(
   return valid.find((m) => m.default === true) ?? valid[0];
 }
 
-/**
- * Extracts a top-level JSON object from plain JSON, fenced ```json blocks, or text with leading/trailing prose.
- */
-export function extractJsonObjectFromText(rawText: string): Record<string, unknown> | null {
-  const trimmed = rawText.trim();
-  if (!trimmed) return null;
-
-  const tryParse = (candidate: string): Record<string, unknown> | null => {
-    try {
-      const parsed = JSON.parse(candidate) as unknown;
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-        ? (parsed as Record<string, unknown>)
-        : null;
-    } catch {
-      // fail-open: candidate slice is not valid JSON; try fenced or brace-delimited fallback.
-      return null;
-    }
-  };
-
-  const direct = tryParse(trimmed);
-  if (direct) return direct;
-
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(trimmed);
-  if (fenced?.[1]) {
-    const fromFence = tryParse(fenced[1].trim());
-    if (fromFence) return fromFence;
-  }
-
-  const firstBrace = trimmed.indexOf('{');
-  const lastBrace = trimmed.lastIndexOf('}');
-  if (firstBrace >= 0 && lastBrace > firstBrace) {
-    return tryParse(trimmed.slice(firstBrace, lastBrace + 1));
-  }
-  return null;
-}
+export { extractJsonObjectFromText };
 
 function cleanString(value: unknown, maxLen: number): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLen) : '';
@@ -197,17 +163,17 @@ export function normalizeParsedDramaPlan(
     const rawDialogue = cleanString(item.dialogue, 800);
     const target = input.targetDurationsSec?.[idx];
     const provisionalDur = target ?? Math.max(4, Math.min(clipCap, rawDur));
-    const lines = scheduled?.lines ?? normalizeBeatLines(item.lines, provisionalDur, rawDialogue, names);
+    let lines = scheduled?.lines ?? normalizeBeatLines(item.lines, provisionalDur, rawDialogue, names);
     if (target && !scheduled) {
       // A fixed runtime cannot be extended after the user has approved the
       // estimate. Reject a truncated or rushed free-form answer before media.
       const oversized = (typeof item.dialogue === 'string' && item.dialogue.trim().length > 800) ||
         (Array.isArray(item.lines) && (item.lines.length > 12 ||
           item.lines.some(line => typeof line?.text === 'string' && line.text.trim().length > 400)));
-      const speech = estimateDramaSpeechSeconds(lines.length ? lines.map(line => line.text) : [rawDialogue]);
-      if (oversized || speech > target * MAX_DRAMA_SPEED) {
+      if (oversized) {
         throw new Error('The dialogue cannot fit the target duration. Increase it or shorten the script.');
       }
+      lines = fitDirectorSpeech(lines, target);
     }
     const dialogue = scheduled ? dialogueFromBeatLines(lines) : rawDialogue || dialogueFromBeatLines(lines);
     const durationSec = scheduled?.durationSec ?? target ?? Math.min(
