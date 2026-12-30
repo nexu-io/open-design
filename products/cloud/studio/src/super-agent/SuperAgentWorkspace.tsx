@@ -1243,8 +1243,10 @@ export function SuperAgentWorkspace({
   // Until the explicit link opens, the previous route's active tab may still be mounted.
   // After that, closing tabs and quick-open change the same selection used for drafts and turns.
   const openedEntry = useRef<typeof motionEntry>(undefined);
+  // A blocked redirect can leave the original URL in place after the turn
+  // creates a chat. Match the entry to the route, not the accepted chat ID.
   const tab = editorProjectId && openedEntry.current?.projectId === editorProjectId
-    && openedEntry.current.chatId === chatId ? currentViewerArtifact : null;
+    && openedEntry.current.chatId === routeChatId ? currentViewerArtifact : null;
   const otherArtifact = tab && tab.kind !== 'motion-project'
     && (viewerOpen || tab.kind === 'design-project' || isTvStudioArtifact(tab));
   const targetProject = otherArtifact ? undefined
@@ -2557,7 +2559,10 @@ export function SuperAgentWorkspace({
       const submitted = meta?.overrideAttachments ?? attachmentsRef.current;
       const turnArtifactId = targetProject?.id ?? (otherArtifact || viewerOpen ? activeTabId : undefined);
       const needsProject = targetProject && !activeChat?.artifacts.some(item => item.id === targetProject.id);
-      const projectAttachment = needsProject ? artifactToResourceAttachment(targetProject) : null;
+      // While the URL still names the original film, explicitly attach the
+      // selected one even if the accepted conversation already has its card.
+      const projectAttachment = targetProject && (needsProject || chatId !== routeChatId)
+        ? artifactToResourceAttachment(targetProject) : null;
       const outgoingAttachments = projectAttachment && !submitted.some(item => resourceKey(item) === resourceKey(projectAttachment))
         ? [projectAttachment, ...submitted].slice(0, 30)
         : submitted;

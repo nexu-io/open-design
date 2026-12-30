@@ -11294,6 +11294,8 @@ it.each(['files', 'motion-project', 'motion-export', 'asset-video'])('keeps a mo
 });
 
 it.each([
+  { linked: false, collapsed: false, close: '', accept: true, blocked: 'immediate' },
+  { linked: false, collapsed: false, close: '', accept: true, blocked: 'settings' },
   { linked: false, collapsed: false, close: '', accept: true },
   { linked: false, collapsed: false, close: 'A', accept: true },
   { linked: true, collapsed: false, close: '' },
@@ -11304,13 +11306,15 @@ it.each([
   { linked: true, collapsed: false, close: 'A' },
   { linked: false, collapsed: false, close: '', preview: 'asset' },
   { linked: false, collapsed: false, close: '', preview: 'design-project' },
-])('targets the linked film or quick-open selection after tab changes %o', async ({ linked, collapsed, close, preview, accept }) => {
+])('targets the linked film or quick-open selection after tab changes %o', async ({ linked, collapsed, close, preview, accept, blocked }) => {
   setCachedCloudDisklessMode(true);
   setCloudAuthHint('authenticated');
   onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
   const film = { kind: 'motion-project', id: 'motion:A', projectId: 'A', title: 'Film A', createdAt: 1, updatedAt: 1 };
   const chat = { ...sampleChat, state: 'idle', intent: 'video', messages: [], approvals: [], artifacts: [film], activeArtifactId: film.id };
   const changeChat = vi.fn();
+  const entry = { projectId: 'A', chatId: linked ? chat.id : null, sessionId: 'session', title: film.title };
+  const additions: unknown[] = [];
   const created = { ...chat, id: 'new-film-chat', activeArtifactId: 'motion:C',
     artifacts: [{ ...film, id: 'motion:C', projectId: 'C', title: 'Film C', sessionId: 'created-session' }] };
   let finishCreate!: (response: Response) => void;
@@ -11322,7 +11326,14 @@ it.each([
     if (url.startsWith(SUPER_AGENT_API + '/resources')) return Response.json({ ...sampleResources,
       items: [{ kind: preview ?? 'motion-project', id: 'C', title: 'Film C', updatedAt: 10, versionId: 'v1', modality: 'image' }] });
     if (url === SUPER_AGENT_API + '/chats/' + chat.id) return Response.json({ conversation: chat });
-    if (url === SUPER_AGENT_API + '/chats/' + created.id) return Response.json({ conversation: created });
+    if (url === SUPER_AGENT_API + '/chats/' + created.id) {
+      if (init?.method === 'PATCH') additions.push(JSON.parse(String(init.body)).addArtifact);
+      return Response.json({ conversation: created });
+    }
+    if (init?.method === 'POST' && url === SUPER_AGENT_API + '/chats/' + created.id + '/turn') {
+      sends.push(JSON.parse(String(init.body)));
+      return Response.json({ conversation: created });
+    }
     if (init?.method === 'POST' && url === SUPER_AGENT_API + (linked ? '/chats/' + chat.id + '/turn' : '/chats')) {
       sends.push(JSON.parse(String(init.body)));
       if (accept) return new Promise<Response>(resolve => { finishCreate = resolve; });
@@ -11330,9 +11341,9 @@ it.each([
     }
     return original(input, init);
   }) as typeof fetch;
-  const renderWorkspace = (chatId: string | null) => act(async () => root.render(<I18nProvider initialLocale="en">
-    <SuperAgentWorkspace active chatId={chatId} onChatIdChange={changeChat} requestedMode="motion"
-      motionEntry={chatId === created.id ? undefined : { projectId: 'A', chatId, sessionId: 'session', title: film.title }}
+  const renderWorkspace = (chatId: string | null, active = true) => act(async () => root.render(<I18nProvider initialLocale="en">
+    <SuperAgentWorkspace active={active} chatId={chatId} onChatIdChange={changeChat} requestedMode="motion"
+      motionEntry={chatId === created.id ? undefined : entry}
       onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
       onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
   </I18nProvider>));
@@ -11388,6 +11399,22 @@ it.each([
     await flush();
     expect(changeChat).toHaveBeenCalledWith(created.id, true);
     pending.verify('during send');
+    if (blocked) {
+      // The router refused the redirect, so the original project entry stays mounted.
+      if (blocked === 'settings') {
+        await renderWorkspace(null, false);
+        await flush();
+        await renderWorkspace(null);
+        await flush();
+      }
+      pending.verify('during send');
+      await typeInComposer(getComposerEditor(), 'Continue C');
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-composer button[type="submit"], .om-sa-composer button[aria-label="Send"]')!.click());
+      await flush();
+      expect(additions.filter(Boolean)).toEqual([]);
+      expect(sends[1]).toMatchObject({ activeArtifactId: 'motion:C', text: 'Continue C', attachments: [{ kind: 'motion-project', id: 'C' }] });
+      return;
+    }
     await renderWorkspace(created.id);
     await flush();
     pending.verify('during send');
