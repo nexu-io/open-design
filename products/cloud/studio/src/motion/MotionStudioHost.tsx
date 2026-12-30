@@ -282,6 +282,7 @@ function EmbeddedMotionHeader({ children }: { children: ReactNode }) {
     if (!frame || !navigationSlot.current || !shareSlot.current || !menuSlot.current) return;
     // Only viewers providing a More menu claim the layout controls.
     setHasMenu(dispatchMotionToolbar(frame, {
+      pausePlayback: () => usePlayerStore.getState().requestPlayback(false),
       beforeViewChange,
       navigationSlot: navigationSlot.current,
       shareSlot: shareSlot.current,

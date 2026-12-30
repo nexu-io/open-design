@@ -10,6 +10,7 @@ import { publicUrl } from '../utils/publicBase';
 
 export type WorkspaceBlockerOptions = {
   enabled: boolean;
+  retainedMotionProjectId?: string;
   actingRef: RefObject<boolean>;
   waitForSaves: () => Promise<void>;
   onBlockedError: (message: string | null) => void;
@@ -38,6 +39,7 @@ function isSameProjectAndSession(current: LocationLike, next: LocationLike): boo
  */
 export function useWorkspaceBlocker({
   enabled,
+  retainedMotionProjectId,
   actingRef,
   waitForSaves,
   onBlockedError,
@@ -66,14 +68,23 @@ export function useWorkspaceBlocker({
       : null;
   }
 
+  const traversal = useRef(false);
   const gameAction = useRef<NavigationType | null>(null);
   const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {
+    traversal.current = historyAction === 'POP';
     blockerSourceKey.current = currentLocation.key;
     if (gameShellTarget(nextLocation)) {
       gameAction.current = historyAction;
       return true;
     }
     if (externalTarget(nextLocation)) return true;
+    // Settings hides the same Motion iframe. Leaving that overlay for another
+    // workspace page removes it, including on push/replace with no project in either URL.
+    if (enabled && retainedMotionProjectId && !actingRef.current) {
+      const nextPage = readWorkspacePage(nextLocation.search, nextLocation.hash, nextLocation.pathname);
+      if (nextPage.settings || editorProjectIdFromPath(nextLocation.pathname) === retainedMotionProjectId) return false;
+      if (historyAction !== 'POP' || isSameProjectAndSession(currentLocation, nextLocation)) return true;
+    }
     if (!enabled || historyAction !== 'POP') return false;
     const sameProject = isSameProjectAndSession(currentLocation, nextLocation);
     const leavingTemplates =
@@ -128,7 +139,7 @@ export function useWorkspaceBlocker({
           location.assign(publicUrl(target));
           return;
         }
-        if (!sameProject) pendingProceedKey.current = targetKey;
+        if (!sameProject && traversal.current) pendingProceedKey.current = targetKey;
         blocker.proceed();
       } catch (err) {
         if (cancelled || attempt !== attemptRef.current) return;

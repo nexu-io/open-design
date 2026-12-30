@@ -338,6 +338,7 @@ function WorkspaceFrameInner({ children, motionEntry, waitForSaves, projectId, s
   }, []);
   useWorkspaceBlocker({
     enabled: Boolean(onNavigate),
+    retainedMotionProjectId: page !== routePage || settings ? motionEntry?.projectId : undefined,
     actingRef: workspace.actingRef ?? fallbackActingRef,
     waitForSaves: beforeViewChange,
     onBlockedError: handleBlockedError,

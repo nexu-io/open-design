@@ -343,6 +343,7 @@ it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside 
     expect(container.querySelector('.om-sa-showcase-card')).toBeNull();
     expect([...container.querySelectorAll('.om-sa-viewer-tab-btn')].map(tab => tab.textContent)).toEqual(['Film']);
     const frame = container.querySelector<HTMLIFrameElement>('.om-sa-viewer iframe')!;
+    const pausePlayback = vi.fn();
     const beforeViewChange = vi.fn(async () => {});
     const doc = frame.contentDocument!;
     const navigationSlot = doc.createElement('div');
@@ -351,7 +352,7 @@ it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside 
     doc.body.append(navigationSlot, shareSlot, menuSlot);
     await act(async () => {
       dispatchMotionToolbar(frame, {
-        navigationSlot, shareSlot, menuSlot, beforeViewChange,
+        navigationSlot, shareSlot, menuSlot, beforeViewChange, pausePlayback,
         layout: { disabled: false, selectedPreset: 'edit', selectPreset: vi.fn() },
       });
     });
@@ -413,7 +414,7 @@ it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside 
       expect(pendingField.value).toBe('Unsaved title');
     };
     beforeViewChange.mockRejectedValue(new Error('Save refused'));
-    for (const selector of ['.om-sa-new-tab-btn', '.om-sa-close-viewer']) {
+    for (const selector of ['.om-sa-new-tab-btn', '.om-sa-close-viewer', '.om-sa-viewer-toggle']) {
       beforeViewChange.mockClear();
       await act(async () => container.querySelector<HTMLButtonElement>(selector)!.click());
       expect(beforeViewChange).toHaveBeenCalledTimes(1);
@@ -422,6 +423,12 @@ it.each([null, 'existing-chat', 'deleted-chat'])('opens the cloud editor inside 
     const editorUrl = location.href;
     await act(async () => { await navigateWorkspaceHistory('/settings/general'); });
     await vi.waitFor(() => expect(document.querySelector('.om-settings-main')).toBeTruthy());
+    assertPending();
+    expect(pausePlayback).toHaveBeenCalled();
+    beforeViewChange.mockClear();
+    await act(async () => { await navigateWorkspaceHistory('/assets'); });
+    await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalled());
+    expect(location.pathname).toContain('/settings');
     assertPending();
     await act(async () => { await navigateWorkspaceHistory(editorUrl); });
     await vi.waitFor(() => expect(document.querySelector('.om-settings-main')).toBeNull());

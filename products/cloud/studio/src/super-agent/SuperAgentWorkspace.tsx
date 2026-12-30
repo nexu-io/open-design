@@ -961,12 +961,12 @@ export function SuperAgentWorkspace({
   const [viewerExpanded, setViewerExpanded] = useState(false);
   const viewerChoices = useRef(new Map<string, boolean>());
   const cancelVisualAutoPreviewRef = useRef<() => void>(() => {});
-  const rememberViewerChoice = (open: boolean) => {
+  const rememberViewerChoice = useCallback((open: boolean) => {
     if (!open) cancelVisualAutoPreviewRef.current();
     if (!chatId) return;
     const key = viewerChoiceKey(chatOwner, chatId); viewerChoices.current.set(key, open);
     try { writeStorage('session', key, String(open)); } catch { /* The current workspace still remembers the choice. */ }
-  };
+  }, [chatOwner, chatId]);
   const previousHomeVisit = useRef(homeVisit);
   const [openTabIds, setOpenTabIds] = useState<string[]>([]);
   const [activeTabId, setActiveTabId] = useState<string>(NEW_VIEWER_TAB_ID);
@@ -2732,7 +2732,25 @@ export function SuperAgentWorkspace({
     }
   };
 
-  const handleOpenArtifactId = async (requestedId: string) => {
+  // Tab, header and conversation-card actions share the mounted editor's save guard.
+  const motionSaveRef = useRef<(() => Promise<void>) | undefined>(undefined);
+  const motionNavigation = useRef(0);
+  useLayoutEffect(() => () => { motionNavigation.current++; }, [active, activeTabId, chatId, viewerOpen, editorProjectId]);
+  const leaveMotion = useCallback(async (navigate: () => void) => {
+    const sequence = ++motionNavigation.current;
+    if (motionSaveRef.current) {
+      try {
+        await motionSaveRef.current();
+      } catch (error) {
+        if (motionNavigation.current === sequence) showToast(error instanceof Error ? error.message : t('Could not save edits.'), 'error');
+        return;
+      }
+    }
+    if (motionNavigation.current === sequence) navigate();
+  }, [showToast, t]);
+
+  const handleOpenArtifactId = (requestedId: string) => leaveMotion(() => selectArtifact(requestedId));
+  const selectArtifact = (requestedId: string) => {
     cancelPendingVisualPreviewProbe();
     previewNavigationSeqRef.current += 1;
     const artifactId = chatArtifacts.replaced.get(requestedId) ?? requestedId;
@@ -2843,14 +2861,14 @@ export function SuperAgentWorkspace({
     setInlineLightbox({ artifactId: artifact.id, siblings });
   }, []);
 
-  const openLocalPreviewArtifact = useCallback((artifact: SuperAgentArtifact) => {
+  const openLocalPreviewArtifact = useCallback((artifact: SuperAgentArtifact) => void leaveMotion(() => {
     cancelPendingVisualPreviewProbe();
     previewNavigationSeqRef.current += 1;
     registerLocalPreviewArtifact(artifact);
     setOpenTabIds(prev => (prev.includes(artifact.id) ? prev : [...prev, artifact.id]));
     setActiveTabId(artifact.id);
     setViewerOpen(true);
-  }, [cancelPendingVisualPreviewProbe, registerLocalPreviewArtifact]);
+  }), [cancelPendingVisualPreviewProbe, registerLocalPreviewArtifact, leaveMotion]);
 
   const requestedDesignProjectIdRef = useRef<string | null>(requestedDesignProjectId);
   requestedDesignProjectIdRef.current = requestedDesignProjectId;
@@ -4657,7 +4675,8 @@ export function SuperAgentWorkspace({
     },
   });
 
-  const closeViewer = useCallback(() => {
+  const closeViewer = useCallback(() => leaveMotion(() => {
+    rememberViewerChoice(false);
     selectionSourceRef.current = 'auto';
     resetVisualAutoPreview();
     pendingViewerRestore.current = null;
@@ -4667,7 +4686,7 @@ export function SuperAgentWorkspace({
     setAutomaticallyOpenedMotionId(null);
     handledRequestedGameRef.current = null;
     onRequestedGameIdChangeRef.current?.(null);
-  }, [resetVisualAutoPreview]);
+  }), [leaveMotion, resetVisualAutoPreview, rememberViewerChoice]);
 
   useEffect(() => {
     if (active && (browseGameTemplates || browseGameNews) && !requestedGameId) closeViewer();
@@ -5348,7 +5367,7 @@ export function SuperAgentWorkspace({
             onToggleViewer={() => {
               cancelPendingVisualPreviewProbe();
               setAutomaticallyOpenedMotionId(null);
-              rememberViewerChoice(!viewerOpen);
+              if (!viewerOpen) rememberViewerChoice(true);
               if (viewerOpen) {
                 closeViewer();
               } else {
@@ -5554,16 +5573,17 @@ export function SuperAgentWorkspace({
                   openTabIds={openTabIds}
                   activeTabId={activeTabId}
                   onMotionExportPlaybackState={(id, failed) => setFailedExportIds(prev => updateFailedExportIds(prev, id, failed))}
+                  motionSaveRef={motionSaveRef}
                   retainMotionEditor={Boolean(motionEntry)}
                   collapseMotionProjectListOnOpen={activeTabId === automaticallyOpenedMotionId}
                   expanded={viewerExpanded}
                   workspaceItems={resourcesCatalog?.items ?? []}
                   onSelectTab={id => void handleOpenArtifactId(id)}
-                  onCloseTab={handleCloseTab}
-                  onNewTab={() => {
+                  onCloseTab={id => id === activeTabId ? void leaveMotion(() => handleCloseTab(id)) : handleCloseTab(id)}
+                  onNewTab={() => void leaveMotion(() => {
                     cancelPendingVisualPreviewProbe();
                     setActiveTabId(NEW_VIEWER_TAB_ID);
-                  }}
+                  })}
                   onOpenWebUrl={url => void handleOpenWebUrl(url)}
                   onOpenFilePath={handleOpenFilePath}
                   onOpenArtifact={id => void handleOpenArtifactId(id)}
@@ -5584,7 +5604,6 @@ export function SuperAgentWorkspace({
                     setViewerExpanded(expanded);
                   }}
                   onClosePane={() => {
-                    rememberViewerChoice(false);
                     closeViewer();
                     if (requestedDesignProjectId) {
                       onCloseDesignProject?.();

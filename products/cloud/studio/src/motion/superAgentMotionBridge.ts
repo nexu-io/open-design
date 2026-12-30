@@ -21,6 +21,7 @@ export type MotionLayoutPreset = typeof motionLayoutPresets[number][0];
 export type MotionHistoryOpener = (trigger: HTMLButtonElement) => void;
 
 export interface MotionToolbarHost {
+  pausePlayback?: () => void;
   beforeViewChange?: () => Promise<void>;
   navigationSlot: HTMLDivElement;
   shareSlot: HTMLDivElement;

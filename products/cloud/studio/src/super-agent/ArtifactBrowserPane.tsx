@@ -2874,12 +2874,13 @@ export function ArtifactBrowserPane({
   activeTabId,
   collapseMotionProjectListOnOpen,
   retainMotionEditor,
+  motionSaveRef,
   expanded,
   workspaceItems,
-  onSelectTab: requestSelectTab,
+  onSelectTab,
   onMotionExportPlaybackState,
-  onCloseTab: requestCloseTab,
-  onNewTab: requestNewTab,
+  onCloseTab,
+  onNewTab,
   onOpenWebUrl,
   onOpenFilePath,
   onOpenArtifact,
@@ -2888,7 +2889,7 @@ export function ArtifactBrowserPane({
   onFocusComposer,
   onOpenResource,
   onToggleExpand,
-  onClosePane: requestClosePane,
+  onClosePane,
   onAttachArtifact,
   onUseGameInAgent,
   onSendGamePrompt,
@@ -2926,6 +2927,7 @@ export function ArtifactBrowserPane({
   activeTabId: string;
   collapseMotionProjectListOnOpen?: boolean;
   retainMotionEditor?: boolean;
+  motionSaveRef?: { current: (() => Promise<void>) | undefined };
   expanded: boolean;
   workspaceItems: SuperAgentResourceAttachment[];
   onSelectTab: (tabId: string) => void;
@@ -4004,26 +4006,6 @@ export function ArtifactBrowserPane({
   onToggleExpandRef.current = onToggleExpand;
   const onOpenInDesignStudioRef = useRef(onOpenInDesignStudio);
   onOpenInDesignStudioRef.current = onOpenInDesignStudio;
-  // Pane navigation does not go through the workspace router's save guard.
-  // Cancel a pending navigation if its editor disappears or another action supersedes it.
-  const motionNavigation = useRef(0);
-  useLayoutEffect(() => () => { motionNavigation.current++; }, [active, activeTabId, activeArtifact?.projectId]);
-  const leaveMotion = async (navigate: () => void) => {
-    const sequence = ++motionNavigation.current;
-    if (activeArtifact?.kind === 'motion-project' && motionToolbarHost?.beforeViewChange) {
-      try {
-        await motionToolbarHost.beforeViewChange();
-      } catch (error) {
-        if (motionNavigation.current === sequence) onNotify?.(error instanceof Error ? error.message : t('Could not save changes'), 'error');
-        return;
-      }
-    }
-    if (motionNavigation.current === sequence) navigate();
-  };
-  const onClosePane = () => void leaveMotion(requestClosePane);
-  const onNewTab = () => void leaveMotion(requestNewTab);
-  const onSelectTab = (id: string) => id === activeTabId ? requestSelectTab(id) : void leaveMotion(() => requestSelectTab(id));
-  const onCloseTab = (id: string) => id !== activeTabId ? requestCloseTab(id) : void leaveMotion(() => requestCloseTab(id));
   const onClosePaneRef = useRef(onClosePane);
   onClosePaneRef.current = onClosePane;
   const onAttachBrowserAnnotationRef = useRef(onAttachBrowserAnnotation);
@@ -4618,11 +4600,19 @@ export function ArtifactBrowserPane({
   }, [active, isMotionProject, activeArtifact?.projectId, setMotionWorkspace]);
   // The workspace drawer navigates the outer window. Flush edits in the iframe before leaving it.
   const waitForMotionSaves = motionToolbarHost?.beforeViewChange;
-  useEffect(() => {
-    if (!active || !isMotionProject || !setMotionWorkspace || !registerMotionGuard || !waitForMotionSaves) return;
+  useLayoutEffect(() => {
+    if (!active && retainMotionEditor && isMotionProject) motionToolbarHost?.pausePlayback?.();
+  }, [active, retainMotionEditor, isMotionProject, motionToolbarHost]);
+  useLayoutEffect(() => {
+    if (!motionSaveRef || !isMotionProject || !waitForMotionSaves) return;
+    motionSaveRef.current = waitForMotionSaves;
+    return () => { motionSaveRef.current = undefined; };
+  }, [motionSaveRef, isMotionProject, waitForMotionSaves]);
+  useLayoutEffect(() => {
+    if ((!active && !retainMotionEditor) || !isMotionProject || !setMotionWorkspace || !registerMotionGuard || !waitForMotionSaves) return;
     registerMotionGuard({ waitForSaves: waitForMotionSaves, blocked: false, saveState: '', message: '' });
     return () => registerMotionGuard(null);
-  }, [active, isMotionProject, setMotionWorkspace, registerMotionGuard, waitForMotionSaves]);
+  }, [active, retainMotionEditor, isMotionProject, setMotionWorkspace, registerMotionGuard, waitForMotionSaves]);
   const browserMenuPopoverNode = activeArtifact ? (
     <Popover
       open={browserMenuOpen}
