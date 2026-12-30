@@ -71,6 +71,7 @@ export function useWorkspaceBlocker({
       : null;
   }
 
+  const coveredEditor = useRef<LocationLike | null>(null);
   const coveredAgent = useRef<{ key: string; projectId: string } | null>(null);
   const traversal = useRef(false);
   const gameAction = useRef<NavigationType | null>(null);
@@ -90,6 +91,8 @@ export function useWorkspaceBlocker({
       const currentPage = readWorkspacePage(currentLocation.search, currentLocation.hash, currentLocation.pathname);
       if (nextPage.settings) {
         if (!currentPage.settings) {
+          coveredEditor.current = editorProjectIdFromPath(currentLocation.pathname) === retainedMotionProjectId
+            ? currentLocation : null;
           coveredAgent.current = currentPage.superAgent && !currentPage.superAgentChat
             ? { key: currentLocation.key, projectId: retainedMotionProjectId } : null;
         }
@@ -99,7 +102,11 @@ export function useWorkspaceBlocker({
       // A new task can target the identical /agent URL but must still flush edits.
       if (currentPage.settings && historyAction === 'POP' && coveredAgent.current?.key === nextLocation.key
           && coveredAgent.current.projectId === retainedMotionProjectId) return false;
-      if (editorProjectIdFromPath(nextLocation.pathname) === retainedMotionProjectId) return false;
+      // Entering /editor from Agent repeats the conversation lookup, even for
+      // the same film. Only a location change within the retained editor is safe.
+      const editor = currentPage.settings ? coveredEditor.current : currentLocation;
+      if (editor && editor.pathname === nextLocation.pathname && editor.search === nextLocation.search
+          && editorProjectIdFromPath(nextLocation.pathname) === retainedMotionProjectId) return false;
       if (historyAction !== 'POP' || isSameProjectAndSession(currentLocation, nextLocation)) return true;
     }
     if (!enabled || historyAction !== 'POP') return false;
