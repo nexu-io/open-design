@@ -1121,7 +1121,12 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       authMode: deps.config.AUTH_MODE, cache: deps.cache,
     });
     const checked = expected !== undefined && rawSession ? await resolveSession(rawSession) : null;
-    if (expected !== undefined && !checked) return c.json({ ok: true, status: 'no_session' });
+    if (expected !== undefined && !checked) {
+      return c.json({ ok: true, status: 'no_session' }, 200, {
+        'cache-control': 'no-store',
+        'clear-site-data': '"cache"',
+      });
+    }
     if (expected !== undefined && (!checked?.auth.appUserId || encodeURIComponent(checked.auth.appUserId) !== expected)) {
       return c.json({ ok: false, code: 'ACCOUNT_MISMATCH' }, 409);
     }
@@ -1165,6 +1170,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     const headers = new Headers({
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
+      'clear-site-data': '"cache"',
     });
     headers.append('Set-Cookie', clearCookie(SESSION_COOKIE_NAME, secureCookie, '/'));
     if (deps.config.AUTH_MODE === 'oidc') {

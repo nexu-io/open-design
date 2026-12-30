@@ -7,6 +7,19 @@ export function fetchCloudGameCard(id: string, signal?: AbortSignal, playDetails
   return motionApi<GameCard>(`/games/${encodeURIComponent(id)}/card${playDetails ? '?details=play' : ''}`, { signal });
 }
 
+export async function fetchCloudGameCards(
+  ids: readonly string[],
+  locale?: string,
+  signal?: AbortSignal,
+): Promise<GameCard[]> {
+  if (!ids.length) return [];
+  const params = new URLSearchParams();
+  params.set('ids', ids.join(','));
+  if (locale) params.set('locale', locale);
+  const res = await motionApi<{ games?: GameCard[] }>(`/games/cards?${params.toString()}`, { signal });
+  return Array.isArray(res?.games) ? res.games : [];
+}
+
 const communityCovers = import.meta.glob('./community/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export function communityCover(id: string) {
   if (!isCommunityGameId(id)) return undefined;

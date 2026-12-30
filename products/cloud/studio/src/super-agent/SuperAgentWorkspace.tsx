@@ -163,7 +163,7 @@ import {
 import { bindWorkflowRunAgentTask, syncWorkflowAgentTaskFromChat } from './workflowAgentTaskSync';
 import { useReadTaskResults } from './useReadTaskResults';
 import { useLaunchHostAgent } from './launchHost';
-import type { ComposerCommandId } from './ComposerMentionMenu';
+import type { ComposerCommandId } from './mentionCategories';
 import { ConversationStream, type AgentSelection, type DraftStudio } from './ConversationStream';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
 import { resourceKey } from './ResourcePickerDialog';
@@ -2503,8 +2503,8 @@ export function SuperAgentWorkspace({
         // The server refuses a send with one of a fixed set of sentences, which are translated here.
         showToast(error instanceof Error ? t(error.message) : t('Could not start Super Agent'));
       }
-      // `false` asks the composer to restore the draft, which must not land in another conversation's composer.
-      return !scopeStillOwned();
+      // `false` asks the composer to restore the draft onto its originating draft slot when still empty.
+      return false;
     } finally {
       endSending();
     }

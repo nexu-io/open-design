@@ -1400,3 +1400,60 @@ test('replaying a clipped TV card never displays a partial diagnostic or changes
   assert.equal(display.messages[1].toolEvent.outputPreview, preview);
   assert.equal(toolEvent.outputPreview, preview);
 });
+
+test('Pilot streams reasoning before work, reconciles resume and recovers short replies from history', async () => {
+  const events: AgentRunEvent[] = [];
+  const sink = (event: AgentRunEvent) => { events.push(event); };
+  const translator = createPilotEventTranslator(sink, 'turn');
+  const draft = (thinking?: string): StreamUpdate => ({ kind: 'draft', text: '', reset: true, tools: [], thinking });
+  await translator.apply(draft('Plan'));
+  await translator.apply(draft());
+  await translator.apply(draft('Plan'));
+  await translator.apply(draft('Plan A'));
+  const resumed = createPilotEventTranslator(sink, 'turn', { replies: 0, draft: '', thinking: 'Plan A' });
+  await resumed.apply(draft('Plan A'));
+  await resumed.apply({ kind: 'settled', event: settled('1', { type: 'assistant', text: 'Steps', thinking: 'Plan A.', usage,
+    calls: [{ id: 'c1', name: 'read', arguments: { path: 'index.html' } }] }) });
+  await resumed.apply({ kind: 'settled', event: settled('2', { type: 'assistant', text: 'Done', thinking: 'Review', usage, calls: [] }) });
+  assert.deepEqual(events.slice(0, 5).map(e => e.type), [
+    'reasoning.delta', 'reasoning.delta', 'reasoning.complete', 'message.complete', 'tool.started',
+  ]);
+  assert.deepEqual(events.filter(e => e.type === 'reasoning.delta').map(e => e.delta), ['Plan', ' A']);
+  assert.deepEqual(events.filter(e => e.type === 'reasoning.complete').map(e => [e.messageId, e.text]),
+    [['pilot:turn:0', 'Plan A.'], ['pilot:turn:1', 'Review']]);
+});
+
+test('Pilot replaces revised reasoning and removes a discarded attempt before retry', async () => {
+  const events: AgentRunEvent[] = [];
+  const translator = createPilotEventTranslator(e => { events.push(e); }, 'retry');
+  for (const thinking of ['Old', 'New']) {
+    await translator.apply({ kind: 'draft', text: '', thinking, tools: [], reset: true });
+  }
+  await translator.apply({ kind: 'settled', event: settled('1', { type: 'discarded', outcome: 'error', usage }) });
+  await translator.apply({ kind: 'settled', event: assistant('2', 'Done') });
+  assert.deepEqual(events[1], { type: 'reasoning.delta', messageId: 'pilot:retry:0', delta: 'New', replace: true });
+  assert.equal(events[2]?.type, 'reasoning.discard');
+  assert.equal(events.filter(e => e.type === 'reasoning.complete').length, 0);
+});
+
+test('Pilot discard emits message.discard for streamed draft text so retries keep chronological order', async () => {
+  const events: AgentRunEvent[] = [];
+  const translator = createPilotEventTranslator(e => { events.push(e); }, 'retry-draft');
+  await translator.apply({ kind: 'draft', text: '', thinking: 'Bad thought', tools: [], reset: true });
+  await translator.apply({ kind: 'draft', text: 'Partial draft', thinking: 'Bad thought', thinkingComplete: true, tools: [], reset: false });
+  await translator.apply({ kind: 'settled', event: settled('1', { type: 'discarded', outcome: 'error', usage }) });
+  await translator.apply({ kind: 'draft', text: '', thinking: 'Retry thought', tools: [], reset: true });
+  await translator.apply({ kind: 'settled', event: assistant('2', '', [{ id: 'c1', name: 'read', arguments: { path: 'a.ts' } }]) });
+  assert.deepEqual(events.map(e => e.type), [
+    'reasoning.delta',
+    'reasoning.complete',
+    'message.delta',
+    'reasoning.discard',
+    'message.discard',
+    'reasoning.delta',
+    'reasoning.discard',
+    'tool.started',
+    'usage.update',
+  ]);
+  assert.deepEqual(events[4], { type: 'message.discard', messageId: 'pilot:retry-draft:0' });
+});

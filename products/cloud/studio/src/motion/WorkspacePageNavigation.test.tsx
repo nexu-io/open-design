@@ -1595,7 +1595,7 @@ it('lists primary destinations in the browse top bar and switches to the Super A
   expect(container.querySelector('.om-app-sidebar-new-task')?.getAttribute('aria-current')).toBe('page');
   const railNav = container.querySelector('.om-app-sidebar nav.om-app-sidebar-nav')!;
   const railDestinations = [...railNav.querySelectorAll('button')].map(node => node.querySelector('.om-app-sidebar-item-label')?.textContent?.trim());
-  expect(railDestinations).toEqual(['Explore inspiration', 'HTML Community', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio', 'Video', 'Image', 'Audio']);
+  expect(railDestinations).toEqual(['Explore inspiration', 'HTML Community', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio']);
   expect([...railNav.querySelectorAll('[data-badge]')].map(node => [node.getAttribute('data-studio'), node.getAttribute('data-badge')])).toEqual([['tv', 'NEW']]);
   expect(railNav.querySelector('[data-studio="ads"] [data-sidebar-icon]')?.getAttribute('data-sidebar-icon')).toBe('ads-studio-line');
   const createAction = container.querySelector('.om-app-sidebar .om-app-sidebar-new-task')!;
@@ -1682,6 +1682,18 @@ it('keeps Explore in the workspace from the inspiration shortcut and full-width 
   expect(container.querySelector('.om-home-topnav')).not.toBeNull();
 });
 
+it.each(['/agent', '/explore'])('shows mobile media shortcuts only on standalone browse pages (%s)', async path => {
+  vi.stubGlobal('innerWidth', 390);
+  history.replaceState(null, '', path);
+  await mount();
+  await click('Open sidebar');
+  const drawer = document.querySelector('.om-app-sidebar-drawer')!;
+  expect(drawer.querySelector('.om-app-sidebar-tasks')).not.toBeNull();
+  const shortcuts = drawer.querySelector('[role="group"][aria-label="Assets"]');
+  if (path === '/agent') expect(shortcuts).toBeNull();
+  else expect(shortcuts?.querySelectorAll('button')).toHaveLength(3);
+});
+
 it('keeps Community next to inspiration in the workspace and selects just the current destination', async () => {
   history.replaceState(null, '', '/studios/game');
   await mount();
@@ -1730,37 +1742,28 @@ it('hides the Community shortcut when HTML hosting is disabled', async () => {
   }
 });
 
-it('keeps the workspace sidebar docked across asset generation, scene changes and history', async () => {
-  history.replaceState(null, '', '/agent');
+it('preserves workspace generation links and history without a separate Generate group', async () => {
+  history.replaceState(null, '', '/create/text-to-image?entry=workspace');
   await mount();
   const rail = container.querySelector('.om-app-sidebar')!;
-  const group = rail.querySelector('[role="group"][aria-label="Generate"]')!;
-  expect([...group.querySelectorAll('button')].map(node => [
-    node.querySelector('.om-app-sidebar-item-label')?.textContent,
-    node.querySelector('.om-app-sidebar-model-slot[aria-hidden="true"]')?.textContent,
-  ])).toEqual([['Video', 'HappyWan'], ['Image', 'Nano Banana 3'], ['Audio', undefined]]);
-  expect(group.querySelectorAll('.om-app-sidebar-model svg')).toHaveLength(2);
-  expect(group.querySelector('.om-app-sidebar-model rect')).toBeNull();
-  const expectGenerator = (label: string, scene: string) => {
+  const expectGenerator = (scene: string) => {
     expect(location.pathname).toBe(`/create/${scene}`);
     expect(page().studio).toMatchObject({ scene: { id: scene }, landing: true, workspaceRail: true });
     expect(container.querySelector('.om-home-topnav')).toBeNull();
-    expect([...container.querySelectorAll('.om-app-sidebar button[aria-current="page"]')]).toEqual([button(label)]);
+    expect(container.querySelector('.om-app-sidebar')).not.toBeNull();
+    expect(container.querySelector('.om-app-sidebar [role="group"][aria-label="Generate"]')).toBeNull();
   };
 
-  await click('Image');
-  expectGenerator('Image', 'text-to-image');
+  expectGenerator('text-to-image');
   await click('Remove background');
-  expectGenerator('Image', 'remove-background');
-  await click('Video');
-  expectGenerator('Video', 'text-to-video');
+  expectGenerator('remove-background');
   expect(container.querySelector('.om-app-sidebar')).toBe(rail);
   await traverse(-1);
-  expectGenerator('Image', 'remove-background');
+  expectGenerator('text-to-image');
   await traverse(1);
-  expectGenerator('Video', 'text-to-video');
+  expectGenerator('remove-background');
   await mount(1);
-  expectGenerator('Video', 'text-to-video');
+  expectGenerator('remove-background');
 
   await visitExplore();
   expect(new URLSearchParams(location.search).has('entry')).toBe(false);
@@ -1780,8 +1783,8 @@ it('localizes every top navigation destination and workspace rail label in Chine
   expect(container.querySelector('.om-home-topnav')).toBeNull();
   const railNav = container.querySelector('.om-app-sidebar nav.om-app-sidebar-nav')!;
   const railDestinations = [...railNav.querySelectorAll('button')].map(node => node.querySelector('.om-app-sidebar-item-label')?.textContent?.trim());
-  expect(railNav.querySelector('[role="group"][aria-label="快速生成"] h2')?.textContent).toBe('快速生成');
-  expect(railDestinations).toEqual(['灵感探索', 'HTML 社区', '资产库', 'MCP', '营销广告', '影视漫剧', '视频工作室', '设计工作室', '游戏工作室', '视频', '图片', '音频']);
+  expect(railNav.querySelector('[role="group"][aria-label="快速生成"]')).toBeNull();
+  expect(railDestinations).toEqual(['灵感探索', 'HTML 社区', '资产库', 'MCP', '营销广告', '影视漫剧', '视频工作室', '设计工作室', '游戏工作室']);
   expect(container.querySelector('.om-app-sidebar-tasks .om-sa-chat-empty')?.textContent).toBe('创作任务会记录在这里');
   expect(container.querySelector('.om-app-sidebar .om-app-sidebar-new-task .om-app-sidebar-item-label')?.textContent?.trim()).toBe('创作');
 });
@@ -1976,7 +1979,9 @@ it('retains the active model and scene on same-modality entry and switches modal
 });
 
 it('opens image editing from top-bar Image tabs and returns to the same Explore collection', async () => {
-  await mount(); await clickSearchWorkspace('Product films');
+  history.replaceState(null, '', '/explore?community=product-films');
+  await mount();
+  expect(container.querySelector('.om-home-topnav')).not.toBeNull();
   await click('Image');
   expect(page()).toMatchObject({ community: 'product-films', studio: { landing: true, scene: { id: 'text-to-image' } } });
   expect(breadcrumb()).toBeNull();
@@ -2796,7 +2801,7 @@ it('returns home from Design Studio selected inside Create and reflects module c
   expectGeneralDesign();
 });
 
-it.each(['happywan', 'seedance-2-6'])('keeps Video selected in the workspace sidebar when opening %s from Create', async hub => {
+it.each(['happywan', 'seedance-2-6'])('keeps the workspace sidebar without a Video shortcut when opening %s from Create', async hub => {
   history.replaceState(null, '', '/agent');
   await mount();
   const rail = container.querySelector('.om-app-sidebar');
@@ -2805,7 +2810,7 @@ it.each(['happywan', 'seedance-2-6'])('keeps Video selected in the workspace sid
   expect(page()).toMatchObject({ studio: { workspaceRail: true }, studioTab: 'community', communityHub: hub });
   expect(container.querySelector('.om-workspace-breadcrumb')).toBeNull();
   expect(container.querySelector('.om-app-sidebar')).toBe(rail);
-  expect(rail?.querySelector('[data-modality="video"]')?.getAttribute('aria-current')).toBe('page');
+  expect(rail!.querySelector('[data-modality="video"]')).toBeNull();
   expect(container.querySelector('.om-home-topnav')).toBeNull();
 });
 
@@ -3449,12 +3454,12 @@ it('keeps desktop New Project drafts recoverable after Back -> Explore -> Home w
     await uploadDraftAttachment(container);
     await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'fifth upload');
     const sourcesDraft = editor().textContent!;
-    // Push `/explore` directly from the New Project entry carrying `newProjectVisit`, then push 50 more entries
-    // so only the original New Project entry ages past the 50-entry window (a leaked `/explore` copy at +1 would remain live).
+    // Push `/explore` directly from the New Project entry carrying `newProjectVisit`, then push 49 more entries
+    // so only the original New Project entry at `k` ages past the 50-entry window (`index = k + 50`), while a leaked `/explore` copy at `k + 1` stays within 50 (`49 < 50`).
     await act(async () => {
       await navigateWorkspaceHistory('/explore', false, { page: null, settings: null });
-      for (let i = 0; i < 50; i++) {
-        await navigateWorkspaceHistory(i % 2 === 0 ? '/assets' : '/explore');
+      for (let i = 0; i < 49; i++) {
+        await navigateWorkspaceHistory(i === 48 ? '/explore?medium=image' : (i % 2 === 0 ? '/assets' : '/explore'));
       }
     });
     expect(location.pathname).toBe('/explore');
@@ -3713,6 +3718,130 @@ it('keeps the original Home draft recoverable via Back and reopening Home after 
   }
 }, 20_000);
 
+it.each([
+  ['Audio', '/agent?mode=audio', 'Audio prompt that fails with 500'],
+  ['Coding', '/agent?mode=coding', 'Coding prompt that fails with 500'],
+  ['Audio 12k', '/agent?mode=audio', 'a'.repeat(12_000)],
+] as const)('recovers a failed %s submission on its originating draft after New Project before and after Back while preserving newer edits', async (_label, startUrl, promptText) => {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const bridge: UniversalHostBridge = {
+    info: async () => ({
+      hostKind: 'desktop', shellVersion: '1.0.0', contractVersion: '1.0.0',
+      platform: 'darwin', arch: 'arm64', releaseChannel: 'stable', isPackaged: true,
+    }),
+    capabilities: async () => [{ name: HOST_CAPABILITIES.WINDOW, version: '1.0.0', status: 'available' }],
+    invoke: async () => hostOk({}),
+    subscribe: (capability, event, callback) => {
+      const key = `${capability}:${event}`;
+      let set = listeners.get(key);
+      if (!set) { set = new Set(); listeners.set(key, set); }
+      set.add(callback);
+      return () => { set?.delete(callback); };
+    },
+  };
+  window.__OPENMOTION_HOST__ = bridge;
+  try {
+    const pendingCreateResolvers: Array<() => void> = [];
+    const baseFetcher = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
+      const { pathname } = new URL(input, location.origin);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (pathname.endsWith('/settings/agents')) {
+        return Response.json({
+          agents: [{ id: 'codex', label: 'Codex', icon: 'codex', installed: true, auth: 'signed-in', models: [{ id: 'gpt-5', label: 'GPT-5', reasoning: ['medium'] }] }],
+        });
+      }
+      if (pathname.endsWith('/agent-runtimes')) {
+        return Response.json({
+          localDirectAvailable: true,
+          runtimes: [{
+            id: 'local-direct', kind: 'local-direct', name: 'This computer', status: 'online',
+            agents: [{ id: 'codex', label: 'Codex', icon: 'codex', installed: true, auth: 'signed-in', models: [] }],
+            runnableAgentIds: ['codex'],
+          }],
+        });
+      }
+      if (pathname.endsWith('/super-agent/chats') && method === 'POST') {
+        await new Promise<void>(resolve => { pendingCreateResolvers.push(resolve); });
+        return new Response(JSON.stringify({ error: 'Upstream failure' }), {
+          status: 500, headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (pathname.endsWith('/super-agent/chats')) {
+        return Response.json({ conversations: [] });
+      }
+      return baseFetcher(input, init);
+    });
+
+    history.replaceState(null, '', startUrl);
+    await mount();
+    await waitForMount(() => listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`)?.size, 'desktop menu subscription');
+
+    const emitNewProject = async () => {
+      await act(async () => {
+        for (const cb of listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`) ?? []) cb('new-project');
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+    };
+    const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+    const sendButton = () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+
+    // 1. Failure BEFORE Back: fail HTTP 500 while on New Project; New Project stays clean and Back restores the prompt.
+    await waitForMount(editor, 'originating mode composer');
+    await typeInComposer(editor(), promptText);
+    await waitForMount(() => !sendButton().disabled, 'enabled Send button');
+    await act(async () => { sendButton().click(); });
+    await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending chat creation (before Back)');
+
+    await emitNewProject();
+    expect(location.pathname).toBe('/agent');
+    expect(editor().textContent).toBe('');
+
+    await act(async () => {
+      pendingCreateResolvers.shift()!();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(editor().textContent).toBe('');
+
+    await traverse(-1);
+    expect(location.pathname + location.search).toBe(startUrl);
+    await waitForMount(() => editor().textContent === promptText, 'restored originating prompt on Back');
+    expect(editor().textContent).toBe(promptText);
+
+    // 2. Failure AFTER Back: return Back while pending, then fail HTTP 500 and verify live composer recovers.
+    await act(async () => { sendButton().click(); });
+    await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending chat creation (after Back)');
+
+    await emitNewProject();
+    await traverse(-1);
+    expect(location.pathname + location.search).toBe(startUrl);
+    expect(editor().textContent).toBe('');
+
+    await act(async () => {
+      pendingCreateResolvers.shift()!();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    await waitForMount(() => editor().textContent === promptText, 'restored originating prompt after Back');
+    expect(editor().textContent).toBe(promptText);
+
+    // 3. Preserves newer edits if user started typing a replacement on the originating composer before HTTP 500 resolves.
+    await act(async () => { sendButton().click(); });
+    await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending chat creation (newer edit guard)');
+
+    await emitNewProject();
+    await traverse(-1);
+    await typeInComposer(editor(), 'Newer edit in originating composer');
+
+    await act(async () => {
+      pendingCreateResolvers.shift()!();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(editor().textContent).toBe('Newer edit in originating composer');
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
+}, 20_000);
+
 it('keeps separate drafts across workspace destinations and direct visits to OpenAds', async () => {
   history.replaceState(null, '', '/agent');
   await mount();
@@ -3881,13 +4010,13 @@ it('returns to the originating Super Agent conversation from Assets back action 
   expect(page().specialty).toBeNull();
 });
 
-it('opens the existing Audio studio from workspace navigation', async () => {
-  history.replaceState(null, '', '/studios/game');
+it('preserves existing workspace Audio links without a sidebar shortcut', async () => {
+  history.replaceState(null, '', '/audio/music?entry=workspace');
   await mount();
-  await click('Audio');
   expect(location.pathname).toBe('/audio/music');
   expect(page().workspaceRail).toBe(true);
-  expect(button('Audio').getAttribute('aria-current')).toBe('page');
+  expect(container.querySelector('.om-app-sidebar')).not.toBeNull();
+  expect(container.querySelector('.om-app-sidebar [data-modality="audio"]')).toBeNull();
   expect(container.querySelector('.om-home-topnav')).toBeNull();
 });
 
@@ -4018,27 +4147,27 @@ it('tracks visible workspace navigation and individual header and rail clicks', 
   });
   history.replaceState(null, '', '/studios/game');
   await mount();
-  const audio = button('Audio');
+  const marketing = button('Marketing & Ads');
   const github = container.querySelector<HTMLAnchorElement>('.om-header-action.motion-github-link')!;
   const logo = container.querySelector<HTMLButtonElement>('.om-app-sidebar-head .om-app-brand')!;
   view.mockClear();
-  observers.get(audio)!(0.25);
+  observers.get(marketing)!(0.25);
   expect(view).not.toHaveBeenCalled();
   const activated = vi.spyOn(tracking, 'onTrackingV2Activated');
   view.mockReturnValueOnce('disabled');
-  observers.get(audio)!(1);
+  observers.get(marketing)!(1);
   const retry = activated.mock.calls[0]![0];
   view.mockClear();
-  observers.get(audio)!(0);
+  observers.get(marketing)!(0);
   retry();
   expect(view).not.toHaveBeenCalled();
   view.mockReturnValueOnce('disabled');
-  observers.get(audio)!(1);
+  observers.get(marketing)!(1);
   view.mockClear();
   retry();
   observers.get(github)!(1);
   expect(view.mock.calls.map(([props]) => props)).toEqual([
-    expect.objectContaining({ area: 'workspace_rail', element: 'nav_media', position: 3 }),
+    expect.objectContaining({ area: 'workspace_rail', element: 'nav_studio', position: 1 }),
     expect.objectContaining({ area: 'header', element: 'github_link' }),
   ]);
   github.addEventListener('click', event => event.preventDefault());
@@ -4046,11 +4175,11 @@ it('tracks visible workspace navigation and individual header and rail clicks', 
   await act(async () => github.click());
   await act(async () => logo.click());
   expect(page().superAgent).toBe(true);
-  await click('Audio');
+  await click('Marketing & Ads');
   expect(clicked.mock.calls.map(([props]) => props)).toEqual([
     expect.objectContaining({ area: 'header', element: 'github_link', nav_target: 'external' }),
     expect.objectContaining({ area: 'workspace_rail', element: 'brand_logo', nav_target: 'home' }),
-    expect.objectContaining({ area: 'workspace_rail', element: 'nav_media', nav_target: 'audio', position: 3 }),
+    expect.objectContaining({ area: 'workspace_rail', element: 'nav_studio', nav_target: 'ads', position: 1 }),
   ]);
 });
 

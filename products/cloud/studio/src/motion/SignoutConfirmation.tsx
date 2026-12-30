@@ -68,7 +68,7 @@ export function AccountSignoutButton({ busy, signingOut, onSignOut }: {
 }) {
   const { t } = useI18n();
   const request = useRequestSignout();
-  return <Button variant="ghost" className="om-button h-auto" disabled={busy} aria-busy={signingOut}
+  return <Button variant="ghost" className="om-button h-auto" disabled={busy} loading={signingOut} aria-busy={signingOut}
     onClick={event => request(event.currentTarget, onSignOut)}>
     {signingOut ? t('Signing out…') : t('Sign out')}
   </Button>;
