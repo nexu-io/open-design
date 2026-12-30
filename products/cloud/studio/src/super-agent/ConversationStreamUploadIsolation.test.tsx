@@ -11,6 +11,7 @@ import type { SuperAgentChat, SuperAgentResourceAttachment } from '../../../shar
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { typeInComposer } from './motionComposer.test-utils';
 import { ConversationStream } from './ConversationStream';
+import { preloadConversationPromptEditor } from './DeferredPromptEditor';
 import { ResourcePickerPanel } from './ResourcePickerDialog';
 
 type Deferred<T> = {
@@ -47,6 +48,9 @@ vi.mock('./superAgentClient', async importOriginal => ({
 }));
 
 vi.mock('../motion/tracking', () => ({ trackMotion: vi.fn(async () => 'queued') }));
+
+// The full editor replaces the native field when it loads. Load it first so both reads see the same one.
+await preloadConversationPromptEditor();
 
 let container: HTMLDivElement | null = null;
 let root: Root | null = null;
@@ -155,7 +159,11 @@ it.each(['failed send', 'failed copy', 'aborted copy', 'successful copy', 'owner
       const editor = () => container!.querySelector('.om-sa-composer-editor')?.textContent;
       const text = editor();
       expect(text).toContain('Use a winter track.');
-      await act(async () => container!.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+      await act(async () => {
+        container!.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click();
+        // Sending loads the game code first.
+        if (scaffold) await vi.waitFor(() => expect(remix).toHaveBeenCalled());
+      });
       expect(remix).toHaveBeenCalledTimes(scaffold ? 1 : 0);
       expect(onSend).toHaveBeenCalledTimes(scaffold ? 0 : 1);
       expect(onAttachmentsChange).toHaveBeenLastCalledWith([]);
