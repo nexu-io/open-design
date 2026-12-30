@@ -1,3 +1,5 @@
+import { CANVAS_MEDIA_GUIDANCE, emptyAgentCanvas, parseAgentCanvas, type AgentCanvasLayout } from '../shared/agent-canvas.ts';
+import { agentNamingGuidance, mediaDisplayName, mediaFallback, safeInterfaceLocale } from './agent-naming.ts';
 import { TurnTiming } from './super-agent-timing.ts';
 import { hasOriginalRemakeIntent } from '../shared/game-contract.ts';
 import { isGameRuntimeKitCatalogId, resolveAcquireGameKitRequest } from '../shared/game-runtime-kit.ts';
@@ -575,6 +577,7 @@ interface ActiveSuperAgentChat {
   initialGameFingerprints?: Map<string, string>;
   liveMediaJobs?: Map<string, SuperAgentLiveMediaJob>;
   mediaJobAliases?: Map<string, string>;
+  canvasSources?: Map<string, string[]>;
   unsubscribeMediaProgress?: () => void;
   unsubscribeGatewayJobs?: () => void;
   watchedGatewayJobIds?: Set<string>;
@@ -1723,6 +1726,7 @@ function queuedItemToTurnInput(
     requestId: item.requestId,
     text: item.text,
     ...(item.hiddenInstructions ? { hiddenInstructions: item.hiddenInstructions } : {}),
+    ...(item.interfaceLocale ? { interfaceLocale: item.interfaceLocale } : {}),
     ...(item.mode ? { mode: item.mode } : {}),
     ...(item.workingDir ? { workingDir: item.workingDir } : {}),
     ...(item.runtimeId ? { runtimeId: item.runtimeId } : {}),
@@ -2494,11 +2498,12 @@ function humanizeAssetTitle(raw: string): string {
   return cleaned;
 }
 
-function formatLiveMediaTitle(args: Record<string, unknown>, modality: SuperAgentLiveMediaModality): string {
-  const explicitName = typeof args.name === 'string' ? humanizeAssetTitle(args.name) : '';
-  if (explicitName) return explicitName.slice(0, 48);
-  const explicitTitle = typeof args.title === 'string' ? humanizeAssetTitle(args.title) : '';
-  if (explicitTitle) return explicitTitle.slice(0, 48);
+function formatLiveMediaTitle(args: Record<string, unknown>, modality: SuperAgentLiveMediaModality, chat: SuperAgentChat): string {
+  const explicit = mediaDisplayName(args.name) ?? mediaDisplayName(args.title);
+  if (explicit) return explicit;
+  const kind = 'asset-' + modality;
+  const localized = mediaFallback(chat, kind, chat.artifacts.filter(item => item.kind === kind).length + 1);
+  if (localized) return localized;
   const prompt = typeof args.prompt === 'string' ? args.prompt.trim().replace(/\s+/g, ' ') : '';
   if (prompt) {
     const firstClause = prompt.split(/[\n.。!?！？;；,，]/)[0]?.trim() || prompt;
@@ -4166,6 +4171,7 @@ export class SuperAgentConversations {
   }
 
   async create(input: {
+    createCanvas?: boolean;
     title?: string;
     intent?: SuperAgentIntent;
     initialArtifact?: Partial<SuperAgentArtifact>;
@@ -4317,6 +4323,7 @@ export class SuperAgentConversations {
     const chat: SuperAgentChat = {
       id,
       title: explicitTitle ?? 'New conversation',
+      ...(input.createCanvas === true ? { canvas: emptyAgentCanvas() } : {}),
       ...(explicitTitle ? { titleCustomized: true } : {}),
       ...(normalizedIntent ? { intent: normalizedIntent } : {}),
       ...(workingDir ? { workingDir } : {}),
@@ -4498,6 +4505,7 @@ export class SuperAgentConversations {
       pinned?: boolean;
       activeArtifactId?: string | null;
       permissionMode?: SuperAgentPermissionMode;
+      canvas?: AgentCanvasLayout;
       addArtifact?: Partial<SuperAgentArtifact>;
       removeArtifactId?: string;
     },
@@ -4745,6 +4753,10 @@ export class SuperAgentConversations {
   }
 
   private async applyUpdate(chat: SuperAgentChat, patch: Parameters<SuperAgentConversations['update']>[1]): Promise<void> {
+    if (patch.canvas !== undefined) {
+      if (!chat.canvas) throw new Error('This conversation has no canvas');
+      chat.canvas = parseAgentCanvas(patch.canvas);
+    }
     const normalizedPatchIntent = patch.intent !== undefined ? normalizeSuperAgentIntent(patch.intent) : undefined;
     if (patch.title !== undefined) {
       const title = normalizeSuperAgentTitle(patch.title);
@@ -6681,6 +6693,7 @@ export class SuperAgentConversations {
         chat.messages.filter(m => m.role === 'user').length,
       );
       chat.turnCount = priorUserTurns + 1;
+      chat.initialInterfaceLocale ??= safeInterfaceLocale(input.interfaceLocale);
       active.turnIndex = chat.turnCount;
       const v2Attachments = Array.isArray(input.attachments) ? input.attachments : [];
       const v2AttachmentKindSet = new Set<V2AttachmentKind>();
@@ -6874,6 +6887,7 @@ export class SuperAgentConversations {
           requestId: input.requestId,
           text: input.text,
           ...(input.hiddenInstructions?.trim() ? { hiddenInstructions: input.hiddenInstructions.trim() } : {}),
+          ...(input.interfaceLocale ? { interfaceLocale: safeInterfaceLocale(input.interfaceLocale) } : {}),
           ...(input.mode ? { mode: input.mode } : {}),
           ...(trimmedDir ? { workingDir: trimmedDir } : {}),
           ...(input.runtimeId?.trim() ? { runtimeId: input.runtimeId.trim() } : {}),
@@ -7626,6 +7640,21 @@ export class SuperAgentConversations {
 
       const existingKey = aliasList.map(k => active.mediaJobAliases?.get(k) ?? k).find(k => active.liveMediaJobs?.has(k));
       const key = existingKey ?? primaryKey;
+      // A wait_all call can return unrelated jobs. Only follow per-job aliases.
+      let canvasSources: string[] | undefined;
+      if (active.chat.canvas) {
+        const refs = active.canvasSources ??= new Map();
+        const aliases = [key, update.id, update.requestId, update.jobId, update.remoteTaskId].filter(
+          (id): id is string => Boolean(id),
+        );
+        canvasSources = aliases.map(id => refs.get(id)).find(Boolean);
+        if (update.referencePaths) {
+          const paths = new Set(update.referencePaths.map(path => path.replace(/^\/workspace\/projects\/_outputs\/|^\.\//, '')));
+          canvasSources = active.chat.artifacts.filter(a => a.filePath && paths.has(a.filePath)
+            && !a.projectId && a.kind.startsWith('asset-')).map(a => a.id);
+        }
+        if (canvasSources) for (const id of aliases) refs.set(id, canvasSources);
+      }
 
       const state: SuperAgentLiveMediaState =
         update.state === 'completed'
@@ -7656,6 +7685,10 @@ export class SuperAgentConversations {
       }
       const slotPath = job?.role === 'deliverable' && update.settledOk ? mountedSlot?.path : undefined;
       const normalizedPath = (update.path ?? slotPath)?.trim().replace(/\\/g, '/').replace(/^\.\//, '');
+      const priorTitle = active.liveMediaJobs?.get(key)?.title;
+      const mediaPath = normalizedPath || update.targetFilename;
+      const displayName = mediaDisplayName(priorTitle, mediaPath, update.prompt)
+        ?? mediaDisplayName(update.title, mediaPath, update.prompt);
       const filePreviewUrl = update.previewUrl
         ?? (gameId && normalizedPath ? pilotGameAssetPlayUrl(gameId, normalizedPath) : undefined);
       // A job that overwrites a file another job saved gets its own preview URL, so the card shows the new file
@@ -7685,10 +7718,13 @@ export class SuperAgentConversations {
         const draft: SuperAgentArtifact = {
           id: artifactId,
           kind: artifactKind,
-          title: update.title || existingArtifact?.title || humanizeAssetTitle(normalizedPath) || 'Media asset',
+          title: displayName ?? existingArtifact?.title
+            ?? mediaFallback(active.chat, artifactKind, active.chat.artifacts.filter(a => a.kind === artifactKind && a.filePath).length + 1)
+            ?? (humanizeAssetTitle(normalizedPath) || 'Media asset'),
           ...(update.capabilityId ? { capabilityId: update.capabilityId } : {}),
           projectId: gameId,
           filePath: normalizedPath,
+          ...(active.chat.canvas ? { canvasGeneration: { id: key, sourceIds: canvasSources ?? [] } } : {}),
           url: resolvedPreviewUrl,
           ...(update.modality !== '3d' ? { previewUrl: resolvedPreviewUrl } : {}),
           ...(update.mimeType ? { mimeType: update.mimeType } : {}),
@@ -7733,7 +7769,7 @@ export class SuperAgentConversations {
         key,
         {
           modality: update.modality,
-          ...(update.title ? { title: update.title } : {}),
+          ...(displayName || update.title ? { title: displayName || update.title } : {}),
           ...(update.capabilityId ? { capabilityId: update.capabilityId } : {}),
           ...(update.requestId ? { requestId: update.requestId } : {}),
           ...(update.remoteTaskId ? { remoteTaskId: update.remoteTaskId } : {}),
@@ -8154,7 +8190,8 @@ export class SuperAgentConversations {
 
     const blocks: string[] = [input.text];
     const sanitizedTags = sanitizeContextTags(input.contextTags);
-    const taskDirectiveParts: string[] = [];
+    const taskDirectiveParts: string[] = [agentNamingGuidance(active.chat)];
+    if (active.chat.canvas) taskDirectiveParts.push(CANVAS_MEDIA_GUIDANCE);
     if (!isCoding && input.mode && !sanitizedTags?.some(tag => tag.kind === 'mode')) {
       taskDirectiveParts.push(`Entry mode (default hint): ${input.mode}`);
     }
@@ -11711,7 +11748,7 @@ export class SuperAgentConversations {
         liveMediaKey,
         {
           modality: liveMediaModality,
-          title: formatLiveMediaTitle(args, liveMediaModality),
+          title: formatLiveMediaTitle(args, liveMediaModality, active.chat),
           capabilityId: capId,
           ...(reqId ? { requestId: reqId } : {}),
           state: 'running',
@@ -12206,7 +12243,7 @@ export class SuperAgentConversations {
       return {
         id: `export:${job.id}`,
         kind: 'motion-export',
-        title: customTitle || 'Exported Video (MP4)',
+        title: customTitle || this.store.projectCatalog().projects.find(p => p.id === job.projectId)?.title || 'Exported Video (MP4)',
         subtitle: 'Motion export',
         jobId: job.id,
         exportRequestedAt: job.createdAt,
@@ -12815,6 +12852,9 @@ export class SuperAgentConversations {
               capabilityId: typeof value.capabilityId === 'string' ? value.capabilityId : undefined,
               library,
             });
+            if (active.chat.canvas) draft.canvasGeneration = {
+              id: version.id, sourceIds: (version.references ?? []).map(ref => 'asset:' + ref.assetId + ':' + ref.versionId),
+            };
             if (idx === 0 && typeof completedJob.id === 'string') {
               this.upsertLiveMediaJob(
                 active,
@@ -12858,6 +12898,10 @@ export class SuperAgentConversations {
           capabilityId: typeof value.capabilityId === 'string' ? value.capabilityId : undefined,
           library,
         });
+        if (active.chat.canvas && version) draft.canvasGeneration = {
+          id: version.id, sourceIds: (version.references ?? []).map((ref: { assetId: string; versionId: string }) =>
+            'asset:' + ref.assetId + ':' + ref.versionId),
+        };
         const reqKey = typeof args.requestId === 'string' && args.requestId.trim() ? args.requestId.trim() : undefined;
         if (reqKey) {
           this.upsertLiveMediaJob(

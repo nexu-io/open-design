@@ -15,6 +15,7 @@ import { outstandingVideoOrder, videoOrderInputsChanged } from '@shared/video-or
 import type { CanvasNodeData } from '@shared/types';
 import { useMediaScrubber } from '@/components/common/useMediaScrubber';
 import { GenerationModeIcon } from '../GenerationModeIcon';
+import { useCanvasInteraction } from '../CanvasInteractionContext';
 import {
   buildModeSwitchAutoModelToast,
   findCurrentModelForNode,
@@ -119,6 +120,7 @@ const VideoTransportHud: React.FC<VideoTransportHudProps> = ({
 
 export const VideoNode: React.FC<NodeProps> = ({ id, data, selected }) => {
   const nodeData = data as CanvasNodeData;
+  const { attachMediaOnClick } = useCanvasInteraction();
   const locale = useAppStore((s) => s.locale);
   const { canvasAudit, videoRecovery } = useI18n();
   const activeProjectId = useAppStore((s) => s.activeProjectId);
@@ -265,6 +267,7 @@ export const VideoNode: React.FC<NodeProps> = ({ id, data, selected }) => {
   const handleStageClick = (e: React.MouseEvent) => {
     const selectedCount = useAppStore.getState().selectedNodeIds.length;
     if (!shouldToggleMediaPlayOnStageClick({
+      attachMediaOnClick,
       selected,
       selectedCount,
       shiftKey: e.shiftKey,

@@ -15,6 +15,7 @@ interface StoredProject {
   active_canvas_id: string | null;
   aspect_ratio: string | null;
   kind: string | null;
+  creation_source: string;
 }
 
 interface StoredCanvas {
@@ -38,6 +39,7 @@ function createFakeDb() {
     activeCanvasId: p.active_canvas_id,
     aspectRatio: p.aspect_ratio,
     kind: p.kind,
+    creationSource: p.creation_source,
   });
 
   const query = async (sql: string, params: unknown[] = []) => {
@@ -53,6 +55,7 @@ function createFakeDb() {
         created_at: '2026-12-22T11:00:00.000Z',
         aspect_ratio: (params[4] as string | null) ?? null,
         kind: (params[5] as string | null) ?? null,
+        creation_source: String(params[10]),
         active_canvas_id: (params[6] as string | null) ?? null,
       };
       projectRows.push(row);
@@ -157,11 +160,12 @@ test('OPEND-8409: persists and returns aspectRatio, kind, and activeCanvasId acr
   });
   assert.equal(createRes.status, 201);
   const created = (await createRes.json()) as {
-    project: { id: string; aspectRatio: string; kind: string; activeCanvasId: string };
+    project: { id: string; aspectRatio: string; kind: string; activeCanvasId: string; creationSource: string };
     canvas: { id: string };
   };
   assert.equal(created.project.aspectRatio, '16:9');
   assert.equal(created.project.kind, 'comic-drama');
+  assert.equal(created.project.creationSource, 'tv');
   assert.equal(created.project.activeCanvasId, created.canvas.id);
 
   // 2. Project list exposes persisted aspectRatio, kind, and activeCanvasId without loading canvases
@@ -174,6 +178,15 @@ test('OPEND-8409: persists and returns aspectRatio, kind, and activeCanvasId acr
   assert.equal(listed.projects[0].aspectRatio, '16:9');
   assert.equal(listed.projects[0].kind, 'comic-drama');
   assert.equal(listed.projects[0].activeCanvasId, created.canvas.id);
+
+  const home = await app.request('/projects', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'Cyber Comic', kind: 'custom', creationSource: 'home' }),
+  });
+  assert.equal(home.status, 201);
+  const all = await (await app.request('/projects')).json() as { projects: { creationSource: string }[] };
+  assert.deepEqual(all.projects.map(p => p.creationSource).sort(), ['home', 'tv']);
 
   // 3. Add second canvas and PATCH activeCanvasId -> persisted and returned on GET /:project
   const canvas2Id = 'canvas-tab-2';
@@ -189,10 +202,11 @@ test('OPEND-8409: persists and returns aspectRatio, kind, and activeCanvasId acr
   const patchRes = await app.request(`/projects/${created.project.id}`, {
     method: 'PATCH',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ activeCanvasId: canvas2Id }),
+    body: JSON.stringify({ activeCanvasId: canvas2Id, creationSource: 'home' }),
   });
   assert.equal(patchRes.status, 200);
-  const patched = (await patchRes.json()) as { project: { activeCanvasId: string; aspectRatio: string; kind: string } };
+  const patched = (await patchRes.json()) as { project: { activeCanvasId: string; aspectRatio: string; kind: string; creationSource: string } };
+  assert.equal(patched.project.creationSource, 'tv');
   assert.equal(patched.project.activeCanvasId, canvas2Id);
   assert.equal(patched.project.aspectRatio, '16:9');
   assert.equal(patched.project.kind, 'comic-drama');

@@ -7,6 +7,8 @@ import type { TvStudioAuthRequiredMessage, TvStudioDraftMessage, TvStudioRouteMe
 import { TvStudioPage } from './TvStudioPage';
 import { UnsentContent } from './unsentContent';
 import { recordAuthReturnExpectation } from './authRecoveryStore';
+import { setPrivateSwrIdentity } from './swrCache';
+import { localCanvas } from '../super-agent/canvasSession';
 
 const workspace = { id: 'first', effectiveWriteAccess: 'read_only' };
 let mockAccount: Record<string, unknown> = { activeWorkspace: workspace };
@@ -46,6 +48,10 @@ it('keeps frame controls host-owned on load, history traversal, workspace switch
   const remake = '/remake?session=s&run=r';
   const forged = '&workspaceId=other&effectiveWriteAccess=writable&embed=evil&pane=1&returnTo=https://example.test';
   try {
+    setPrivateSwrIdentity({ userId: 'alice', workspaceId: 'first' });
+    localCanvas('cloud:alice:first|3', 'old-chat', {
+      positions: [], edges: [], editor: { projectId: 'old-home', workspaceId: 'first', canvasId: 'c' },
+    });
     await render(featured + forged);
     const frame = container.querySelector('iframe')!;
     const initial = new URL(frame.dataset.src!, window.location.origin);
@@ -64,6 +70,7 @@ it('keeps frame controls host-owned on load, history traversal, workspace switch
     expect(send).toHaveBeenLastCalledWith(expect.objectContaining({
       type: 'opentv:host-sync', agentModels: [{ id: 'test/model', label: 'Model', provider: 'test' }],
       defaultAgentModelId: 'test/model', workspaceId: 'first', effectiveWriteAccess: 'read_only',
+      homeCanvasProjectIds: ['old-home'],
     }), window.location.origin);
     await render(remake, false);
     const expectVisibility = (visible: boolean) => expect(send).toHaveBeenCalledWith(
@@ -89,6 +96,7 @@ it('keeps frame controls host-owned on load, history traversal, workspace switch
     expect(change).toHaveBeenLastCalledWith(null);
     expect(send).toHaveBeenCalledWith(expect.objectContaining({
       type: 'opentv:host-sync', workspaceId: 'second', effectiveWriteAccess: 'read_only',
+      homeCanvasProjectIds: [],
     }), window.location.origin);
     expect(send).toHaveBeenLastCalledWith({ type: 'opentv:navigate', path: '/' }, window.location.origin);
     const base = createPublicBase({
@@ -109,6 +117,7 @@ it('keeps frame controls host-owned on load, history traversal, workspace switch
   } finally {
     mockAccount = { activeWorkspace: workspace };
     await act(async () => root.unmount());
+    setPrivateSwrIdentity(null);
     container.remove();
     document.head.querySelector('meta[name="od-public-base"]')?.remove();
     resetPublicBaseCache();

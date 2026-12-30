@@ -444,6 +444,16 @@
   letter-spacing: 0.01em;
 }
 
+.otv-empty-agent-hint {
+  max-width: 100%;
+  color: var(--otv-text-2);
+  font-size: var(--od-text-sm);
+  line-height: 1.6;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+
 .otv-empty-hint-icon {
   color: var(--otv-text-3);
   flex-shrink: 0;

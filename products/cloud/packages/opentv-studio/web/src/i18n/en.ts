@@ -523,6 +523,14 @@ export const en = {
       ],
     },
   },
+  agentCanvas: {
+    hint: 'You can edit images, videos and audio directly on the canvas. Open games and other projects from their chat cards.',
+    chatMedia: 'Chat media',
+    importing: 'Importing media…',
+    retry: 'Retry media import',
+    attach: 'Attach to chat',
+    attachFailed: 'Could not attach media. Try again.',
+  },
   canvasAudit: {
     scriptAnchorBlocked: (roleLabel: string) =>
       `Cannot connect a script directly to ${roleLabel} — wiring full-episode text into an anchor pollutes base appearance. Connect the script to shot keyframes instead.`,

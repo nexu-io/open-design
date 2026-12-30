@@ -20,6 +20,7 @@ import type { ProjectMetadata } from '@shared/types';
 import { ConfirmDialog } from '../common/ConfirmDialog';
 import { ModalDialog, ModalTitle } from '../modals/ModalDialog';
 import { useProjectActions } from '../chrome/ProjectActions';
+import { useTvProjects } from '../../store/useTvProjects';
 import { ProjectDownload } from '../ProjectDownload';
 import { buildWorkspacePath } from '../../router/paths';
 import { useAppStore } from '../../store/useAppStore';
@@ -31,7 +32,8 @@ export function ProjectsView() {
   const t = useI18n();
   const navigate = useNavigate();
   const locale = useAppStore((s) => s.locale);
-  const { projects, busy, readOnly, handleQuickNew } = useProjectActions();
+  const { busy, readOnly, handleQuickNew } = useProjectActions();
+  const projects = useTvProjects();
   const projectsLoaded = useAppStore((s) => s.projectsLoaded);
   const updateProject = useAppStore((s) => s.updateProject);
   const deleteProject = useAppStore((s) => s.deleteProject);

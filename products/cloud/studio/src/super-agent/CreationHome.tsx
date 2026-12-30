@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { CanvasProjects, type CanvasActions } from './CanvasProjects';
+import { TabsSliding } from 'open-design-ui/tabs-sliding';
 import { Button } from 'open-design-ui/button';
 import type { SuperAgentDesignModuleId } from '../../../shared/super-agent';
 import { prioritizeVisibleCovers } from './prioritizeVisibleCovers';
@@ -49,8 +51,12 @@ const FEATURED_STARTERS: (Starter & { art: string; description: string })[] = [
   { key: 'prototype', id: 'design', designModule: 'prototype', art: prototypeArt, title: 'Interactive Prototype', description: 'Create clickable prototypes' },
 ];
 
-export function CreationHome({ active, composer, examples, templates, onModeIntent, onHomePrompt, onEnterMode, onOpenModelHub }: {
+export function CreationHome({ active, mode, onModeChange, onCanvasUpload, canvasActions, composer, examples, templates, onModeIntent, onHomePrompt, onEnterMode, onOpenModelHub }: {
   active: boolean;
+  mode: 'conversation' | 'canvas';
+  onCanvasUpload: () => void;
+  canvasActions?: CanvasActions;
+  onModeChange: (mode: 'conversation' | 'canvas') => void;
   composer: ReactNode;
   examples: ReactNode;
   templates: ReactNode;
@@ -87,6 +93,7 @@ export function CreationHome({ active, composer, examples, templates, onModeInte
       cancel();
     };
   }, [active, previewReady]);
+  const [initialMode] = useState(mode);
   const [gameTitleStart, gameTitleAccent, gameTitleEnd] = t('One sentence.\n{highlightStart}One mini-game.{highlightEnd}')
     .split(/\{highlightStart\}|\{highlightEnd\}/);
   useEffect(() => {
@@ -118,8 +125,22 @@ export function CreationHome({ active, composer, examples, templates, onModeInte
   return (
     <div className="om-sa-home">
       <h1 className="om-sa-home-hero">{t('What would you like to create today?')}</h1>
+      {/* Keep the shared editor mounted while TabsSliding switches the prompt set. */}
+      <TabsSliding
+        className="om-sa-home-switch"
+        label={t('Creation mode')}
+        defaultValue={initialMode}
+        onValueChange={value => {
+          if (value === 'conversation' || value === 'canvas') onModeChange(value);
+        }}
+        items={[
+          { value: 'conversation', label: t('Generate in chat'), content: null },
+          { value: 'canvas', label: t('Create on canvas'), content: null },
+        ]}
+      />
       {composer}
       {examples}
+      {mode === 'canvas' && <CanvasProjects active={active} actions={canvasActions} onUpload={onCanvasUpload} />}
       <div ref={prioritizeVisibleCovers} className="om-sa-starter-grid">
         <Button type="button" variant="plain" className="om-sa-starter-card om-sa-game-feature" aria-label={t(GAME_STARTER.title)} onPointerEnter={onModeIntent} onClick={() => openStarter(GAME_STARTER, 1)}>
           <span className="om-sa-starter-surface">

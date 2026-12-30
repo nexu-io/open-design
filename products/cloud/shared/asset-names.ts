@@ -10,6 +10,11 @@ export function isBeatMedia(path: string, file?: { mimeType: string; isText: boo
 export const FONT_EXT = /\.(?:ttf|otf|ttc|woff2?|eot)$/i;
 export const MEDIA_EXT = new RegExp([IMAGE_EXT, VIDEO_EXT, AUDIO_EXT].map(pattern => pattern.source).join('|'), 'i');
 const kinds = ['Image', 'Video', 'Audio', 'Font'] as const;
+export function assetNameLabels(language: string) {
+  const locale = Object.keys(localizedLabels).find(locale => locale.toLowerCase() === language.toLowerCase())
+    ?? Object.keys(localizedLabels).find(locale => locale.split('-')[0] === language.split('-')[0]);
+  return localizedLabels[(locale ?? 'en') as keyof typeof localizedLabels];
+}
 export const projectAssetKind = (assetPath: string) => [IMAGE_EXT, VIDEO_EXT, AUDIO_EXT, FONT_EXT].findIndex(pattern => pattern.test(assetPath));
 export type AssetNameAllocations = Record<string, { basis: string; name: string; sequence?: number }>;
 /** Display metadata is independent of the immutable path used by compositions. */
@@ -33,6 +38,11 @@ export function namingLanguage(value: unknown): string {
 
 export function displayStem(value: string): string {
   return projectAssetKind(value) < 0 ? value : value.slice(0, value.lastIndexOf('.'));
+}
+
+/** Legacy Pilot fallback, not a name supplied by the creator. */
+export function isPromptExcerpt(title: string, prompt?: string): boolean {
+  return title.length === 72 && !!prompt?.startsWith(title);
 }
 
 export function meaningfulAssetName(value: unknown): value is string {
@@ -62,9 +72,7 @@ export function allocateProjectAssetNames(paths: readonly string[], records: rea
   const allocations: AssetNameAllocations = { ...previous };
   const byPath = new Map(records.map(record => [record.path, record]));
   const fontByPath = new Map(fonts.map(font => [font.path, font]));
-  const locale = Object.keys(localizedLabels).find(locale => locale.toLowerCase() === language.toLowerCase())
-    ?? Object.keys(localizedLabels).find(locale => locale.split('-')[0] === language.split('-')[0]);
-  const labels = localizedLabels[(locale ?? 'en') as keyof typeof localizedLabels];
+  const labels = assetNameLabels(language);
   const counts = kinds.map((_, kind) => Object.values(previous).reduce((maximum, item) =>
     item.basis === `fallback:${language}:${kind}` ? Math.max(maximum, item.sequence ?? 0) : maximum, 0));
   const used = new Set<string>();

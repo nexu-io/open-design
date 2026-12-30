@@ -111,6 +111,7 @@
     "@modelcontextprotocol/server": "2.4.0",
     "@powerformer/lens": "0.1.12",
     "@powerformer/vela-cli": "0.1.13",
+    "@xyflow/react": "12.12.1",
     "@zumer/snapdom": "3.8.1",
     "acorn": "8.19.0",
     "bullmq": "5.81.5",

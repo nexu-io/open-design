@@ -402,6 +402,12 @@ describe('Cloud Pilot Kernel argument tolerance and conflict guards (OPEND-7937)
     const flatOutputsImport = await invoke('opendesign_asset_write', { studio: 'motion', action: 'import', source: 'conversation_outputs', path: 'assets/clip.mp4' });
     assert.notEqual(flatOutputsImport.result.isError, true, JSON.stringify(flatOutputsImport));
     assert.equal(indexCalls.at(-1)?.outputPath, 'assets/clip.mp4');
+    const namedOutput = await invoke('opendesign_asset_write', {
+      action: 'import', name: '金毛幼犬动起来', params: { source: 'conversation_outputs', path: 'assets/clip.mp4' },
+    });
+    assert.notEqual(namedOutput.result.isError, true, JSON.stringify(namedOutput));
+    assert.equal(indexCalls.at(-1)?.displayName, '金毛幼犬动起来');
+    assert.equal(indexCalls.at(-1)?.outputPath, 'assets/clip.mp4');
 
     const flatAssetUpdate = await invoke('opendesign_asset_write', { studio: 'motion', action: 'update', params: { assetId: SAMPLE_ASSET_ID }, trashed: true }, null);
     assert.notEqual(flatAssetUpdate.result.isError, true, JSON.stringify(flatAssetUpdate));

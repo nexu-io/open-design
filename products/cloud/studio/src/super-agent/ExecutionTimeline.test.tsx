@@ -75,6 +75,43 @@ const timelineCallbacks = {
   onApprove: () => {},
 };
 
+it('renders compact, individually locatable outputs only for canvas conversations', async () => {
+  const chat = chatWithCards([]);
+  chat.canvas = { positions: [], edges: [] };
+  chat.artifacts = (['asset-image', 'asset-video', 'asset-audio'] as const).map((kind, index) => ({
+    id: 'result-' + index, title: 'Output', kind, assetId: 'asset-' + index, versionId: 'v',
+    createdAt: chat.createdAt + 1, updatedAt: chat.createdAt + 2,
+  }));
+  const locate = vi.fn();
+  container = document.body.appendChild(document.createElement('div'));
+  root = createRoot(container);
+  const render = (value: SuperAgentChat) => act(async () => root!.render(
+    <I18nProvider initialLocale="en">
+      <ExecutionTimeline {...timelineCallbacks} chat={value} busy={false} sending={false} onFocusCanvasArtifact={locate} />
+    </I18nProvider>,
+  ));
+  await render(chat);
+  const chips = container.querySelectorAll<HTMLButtonElement>('.om-sa-canvas-media-chip');
+  expect(chips).toHaveLength(3);
+  expect(chips[0].querySelector('img')).toBeTruthy();
+  expect(chips[1].querySelector('video')?.autoplay).toBe(false);
+  expect(container.textContent).not.toContain('Preview');
+  await act(async () => chips[1].click());
+  expect(locate).toHaveBeenCalledWith('result-1');
+  const exported = { ...chat.artifacts[1], kind: 'motion-export' as const, id: 'export:job',
+    projectId: 'project', jobId: 'job', archiveAssetId: 'asset-1', archiveVersionId: 'v',
+    assetId: undefined, versionId: undefined, title: 'Editable film' };
+  await render({ ...chat, artifacts: [exported, chat.artifacts[1]] });
+  const movie = container.querySelectorAll<HTMLButtonElement>('.om-sa-canvas-media-chip');
+  expect(movie).toHaveLength(1);
+  expect(movie[0].textContent).toContain('Editable film');
+  await act(async () => movie[0].click());
+  expect(locate).toHaveBeenLastCalledWith('export:job');
+  await render({ ...chat, canvas: undefined, artifacts: chat.artifacts.slice(0, 1) });
+  expect(container.querySelector('.om-sa-canvas-results')).toBeNull();
+  expect(container.textContent).toContain('Preview');
+});
+
 it.each([
   { code: 'quota_exceeded', canContinue: false, guidance: 'top_up', primary: 'Top up credits', secondary: null },
   { code: 'model_not_entitled', canContinue: false, guidance: 'upgrade', primary: 'Upgrade plan', secondary: 'Switch model' },

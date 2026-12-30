@@ -1,4 +1,5 @@
 import { apiPath } from '../../../../../shared/public-base.ts';
+import { isAgentMediaPath } from '@shared/agent-canvas-media';
 import type { CreateSessionInput, UpdateAgentSessionPatch } from '@shared/agent-session-utils';
 import type { Locale } from '../i18n/locale';
 import type { McpConfigResponse, McpCheckResponse, McpSetupResponse, McpUninstallResponse, McpSyncResponse } from './mcpTypes';
@@ -704,6 +705,16 @@ export const api = {
       },
       signal,
     );
+  },
+
+  // Host media lives outside the OpenTV API prefix. Only read approved same-origin paths.
+  async readAgentMedia(path: string | undefined, signal: AbortSignal): Promise<Blob> {
+    if (!isAgentMediaPath(path)) throw new Error('Missing media file');
+    const response = await fetch(apiPath(path), { credentials: 'same-origin', signal });
+    if (!response.ok || Number(response.headers.get('content-length')) > 500 * 1024 * 1024) {
+      throw new Error('Media unavailable');
+    }
+    return response.blob();
   },
 
   async readComposerAsset(asset: AssetItem, signal: AbortSignal): Promise<File> {

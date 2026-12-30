@@ -58,6 +58,7 @@ import {
   reconcileEdgesForNodeMode,
   resolveConnectionPlan,
 } from '@shared/canvas-ports';
+import { appendAgentEdges } from '@shared/agent-canvas-links';
 import { initialModels } from '../platform/initialModels';
 import { DEFAULT_MODEL_BY_MODALITY } from '@shared/model-defaults';
 import { atlasUpscalerId } from '@shared/atlas-upscaler';
@@ -775,6 +776,7 @@ export interface AppState extends ConfirmationState {
   savingPermission: boolean;
 
   projects: ProjectMetadata[];
+  homeCanvasProjectIds?: ReadonlySet<string>;
   openProjectIds: string[];
   activeProjectId: string | null;
   activeCanvasId: string | null;
@@ -941,6 +943,8 @@ export interface AppState extends ConfirmationState {
   addNode: (
     nodeType: NodeType,
     opts?: {
+      agentMediaKey?: string;
+      agentInputIds?: string[];
       position?: { x: number; y: number };
       data?: Partial<CanvasNodeData>;
       connectFromId?: string;
@@ -2996,8 +3000,17 @@ function createAppStore(
       }
     }
 
+    // Persist generated nodes and their input edges in the same revision.
+    if (opts?.agentMediaKey && opts.agentInputIds?.length) {
+      appendAgentEdges(nextEdges, opts.agentInputIds.flatMap(id => current.nodes.filter(n => n.id === id)), newNode);
+    }
     const nextCanvasDoc: CanvasDocument = {
       ...current,
+      ...(opts?.agentMediaKey && newNode.data.outputAssets?.[0] ? {
+        agentMedia: [...(current.agentMedia ?? []), {
+          key: opts.agentMediaKey, nodeId: id, linked: true, relativePath: newNode.data.outputAssets[0].relativePath,
+        }],
+      } : {}),
       nodes: nextNodes,
       edges: nextEdges,
       updatedAt: new Date().toISOString(),

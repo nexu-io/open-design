@@ -4459,7 +4459,7 @@ describe('worker-media: cancelled conversation outputs (OPEND-6857)', () => {
 describe('worker-media: shelf_index (OPEND-6234)', () => {
   const pngProbe = async () => ({ modality: 'image' as const, mimeType: 'image/png', extension: 'png', sizeBytes: 4, width: 8, height: 8 });
 
-  async function run(selectQueue: unknown[][], options: { probe?: MediaIngestDeps['probeMedia']; generated?: boolean; headEtag?: string } = {}) {
+  async function run(selectQueue: unknown[][], options: { probe?: MediaIngestDeps['probeMedia']; generated?: boolean; headEtag?: string; displayName?: string } = {}) {
     const tmpRoot = await mkdtemp(path.join(os.tmpdir(), 'om-test-shelfidx-'));
     const library = new FakeLibraryFileStore();
     const location = library.seed('game-project', 'assets/hero.png', Buffer.from('png!'), 'image/png');
@@ -4488,6 +4488,7 @@ describe('worker-media: shelf_index (OPEND-6234)', () => {
         {
           workspaceId: WID_A, projectId: location.projectId, revision: location.revision, path: location.path,
           etag: location.etag!, size: location.size,
+          displayName: options.displayName,
           ...(options.generated ? { source: 'generated' as const } : { source: 'game' as const, gameId: 'game-1', gameTitle: 'Space Run' }),
         },
       );
@@ -4660,9 +4661,13 @@ describe('worker-media: shelf_index (OPEND-6234)', () => {
     assert.equal(shelfIndexPayloadSchema.safeParse({
       workspaceId: WID_A, projectId: 'p-outputs', revision: 'r1', path: 'assets/tree.png', etag: 'e', size: 4, source: 'generated',
     }).success, true);
-    const { result, inserted } = await run([[], [], [], []], { generated: true });
+    const { result, inserted } = await run([[], [], [], []], { generated: true, displayName: '金毛幼犬' });
     assert.equal(result.status, 'indexed');
     const version = inserted.map(item => item.values).find(values => values.source !== undefined);
+    assert.equal(inserted.find(item => item.table === assets)?.values.name, '金毛幼犬');
+    assert.equal(version?.displayName, '金毛幼犬');
+    assert.equal(version?.filename, 'hero.png');
+    assert.equal(version?.shelfPath, 'assets/hero.png');
     assert.equal(version?.source, 'generated');
     assert.equal(version?.sourceGameId, null);
   });

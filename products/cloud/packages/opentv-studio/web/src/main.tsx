@@ -72,6 +72,7 @@ function startApp() {
         locale?: unknown;
         guest?: unknown;
         workspaceId?: unknown;
+        homeCanvasProjectIds?: unknown;
         effectiveWriteAccess?: unknown;
         agentModels?: unknown;
         defaultAgentModelId?: unknown;
@@ -92,6 +93,12 @@ function startApp() {
         return;
       }
       if (data.type !== 'opentv:host-sync' || event.source !== window.parent) return;
+      const ids = data.homeCanvasProjectIds;
+      useAppStore.setState({
+        homeCanvasProjectIds: !data.guest && typeof data.workspaceId === 'string' && Array.isArray(ids)
+          ? new Set(ids.filter((id): id is string => typeof id === 'string'))
+          : undefined,
+      });
       // The ready handshake may finish before the lazy routes subscribe.
       syncHostVisibility(event);
       if (data.theme === 'light' || data.theme === 'dark') {

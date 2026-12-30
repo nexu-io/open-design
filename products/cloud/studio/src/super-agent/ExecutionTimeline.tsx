@@ -63,10 +63,12 @@ import { trackV2ElementClicked, trackV2ElementViewed } from '../motion/trackingV
 import { useV2RouteContext } from '../router/V2RouteContext';
 import { normalizeHookId, sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
 import { DeliverablesTurnGroup } from './DeliverableKitBundleCard';
+import { CanvasMediaChip } from './CanvasMediaChip';
+import { canvasMediaType } from './artifactContentType';
 import { isLightboxMediaArtifact } from './MediaPreviewLightbox';
 import { LiveMediaShelf, formatLiveMediaStageLabel } from './SupportingAssetsSection';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
-import { computeMotionExportVersionMeta, dedupeTurnProjectArtifacts, partitionTurnDeliverables, presentedAssetIds, resolveMotionExportTurnOwnership } from './assetPresentation';
+import { canvasExportMap, computeMotionExportVersionMeta, dedupeTurnProjectArtifacts, partitionTurnDeliverables, presentedAssetIds, resolveMotionExportTurnOwnership } from './assetPresentation';
 import { FilesChangedCard, UnifiedDiffView } from './ChangedFilesTree';
 import { InlineMentionChip } from './MentionNode';
 import { ResourceThumbImage, resourceIcon, resourceImagePreviewUrl, resourceKey } from './ResourcePickerDialog';
@@ -1498,7 +1500,10 @@ function WorkLogSection({
 
   const expanded = userToggled ?? shouldAutoExpand;
   const showInlineLive = isActiveTurn && !hasPendingApproval && !hideInlineStatus;
-  const liveMediaJobs = isActiveTurn ? (effectiveActivity?.liveMediaJobs ?? []) : [];
+  // Canvas jobs already have inline progress and a status on the canvas.
+  // Keep the full shelf for failures (retry controls) and unsupported formats.
+  const liveMediaJobs = isActiveTurn ? (effectiveActivity?.liveMediaJobs ?? [])
+    .filter(job => !chat.canvas || job.state === 'failed' || job.modality === '3d') : [];
 
   if (!turn.workItems.length && !turn.commentaryItems.length && !showInlineLive && !liveMediaJobs.length) return null;
 
@@ -2445,6 +2450,7 @@ export function ExecutionTimeline({
   failedExportIds,
   onOpenArtifactId,
   onOpenMediaArtifact,
+  onFocusCanvasArtifact,
   onFocusTvCanvasNodes,
   onContinueTvWorkflow,
   onAdjustTvQuote,
@@ -2485,6 +2491,7 @@ export function ExecutionTimeline({
   failedExportIds?: ReadonlySet<string>;
   onOpenArtifactId: (artifactId: string) => void;
   onOpenMediaArtifact?: (artifact: SuperAgentArtifact, gallery?: readonly SuperAgentArtifact[]) => void;
+  onFocusCanvasArtifact?: (artifactId: string) => void;
   onFocusTvCanvasNodes?: (payload: TvStageQuoteFocusPayload) => void;
   onAdjustTvQuote?: (draft: string) => void;
   onContinueTvWorkflow?: (prompt: string, hiddenInstructions?: string) => void;
@@ -2645,6 +2652,7 @@ export function ExecutionTimeline({
   const cloud = useCloudDisklessMode();
   const opentvCloudEnabled = useCloudFeatureEnabled('opentvCloud');
   const motionExportMetaById = useMemo(() => computeMotionExportVersionMeta(chat.artifacts), [chat.artifacts]);
+  const canvasExports = useMemo(() => chat.canvas && canvasExportMap(chat.artifacts), [chat.canvas, chat.artifacts]);
   const turns = useMemo(() => groupMessagesIntoTurns(chat, isChatActive), [chat, isChatActive]);
   const pendingAdaptation = useMemo(() => latestBackgroundAdaptation(turns), [turns]);
   const latestTuningCardId = useMemo(() => {
@@ -2804,10 +2812,16 @@ export function ExecutionTimeline({
             ))}
 
             {(() => {
-              const storeImages = taptapStoreImages(turn.workItems, turn.artifacts);
+              const locate = chat.canvas && onFocusCanvasArtifact;
+              const canvasResults = locate ? turn.artifacts.flatMap(a => {
+                const result = canvasExports?.get(a.id) ?? a;
+                return result.id === a.id && canvasMediaType(result) ? [result] : [];
+              }) : [];
+              const cards = locate ? turn.artifacts.filter(a => !canvasMediaType(a)) : turn.artifacts;
+              const storeImages = taptapStoreImages(turn.workItems, cards);
               const otherArtifacts = storeImages
-                ? turn.artifacts.filter(artifact => artifact.kind !== 'asset-image')
-                : turn.artifacts;
+                ? cards.filter(artifact => artifact.kind !== 'asset-image')
+                : cards;
               const presentations = otherArtifacts.filter(artifact => explicitIds.has(artifact.id));
               const liveDesignArtifacts = isActiveTurn
                 ? otherArtifacts.filter(artifact =>
@@ -2887,7 +2901,7 @@ export function ExecutionTimeline({
                       ? t(msg.text)
                       : msg.text;
                     const withoutChoiceFence = stripWorkflowSummaryForDisplay(stripStreamingChoiceCardFence(translatedNotice), msg.status === 'streaming');
-                    const withoutDuplicateLinks = stripRedundantDeliverableInlineLinks(withoutChoiceFence, [...deliverableArtifacts, ...presentations]);
+                    const withoutDuplicateLinks = stripRedundantDeliverableInlineLinks(withoutChoiceFence, [...deliverableArtifacts, ...presentations, ...canvasResults]);
                     const cleanedContent = normalizeInternalJargon(stripRedundantMotionEditorLinks(withoutDuplicateLinks, primaryArtifacts), t);
                     if (!cleanedContent.trim() && !msg.choiceCard) return null;
                     return (
@@ -2992,6 +3006,13 @@ export function ExecutionTimeline({
                     </div>
                   )}
 
+                  {locate && canvasResults.length > 0 && (
+                    <div className="om-sa-canvas-results">
+                      {canvasResults.map(artifact => (
+                        <CanvasMediaChip key={artifact.id} artifact={artifact} onLocate={locate} />
+                      ))}
+                    </div>
+                  )}
                   {presentations.length > 0 && (
                     <div className="om-sa-presented-assets">
                       {presentations.map(artifact => {

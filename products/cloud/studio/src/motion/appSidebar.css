@@ -1354,6 +1354,7 @@ button.om-app-brand {
 .om-app-sidebar .om-sa-chat-icon[data-tone='video'] { color: var(--motion-creative-video); opacity: 0.92; }
 .om-app-sidebar .om-sa-chat-icon[data-tone='audio'] { color: var(--motion-creative-audio); opacity: 0.92; }
 .om-app-sidebar .om-sa-chat-icon[data-tone='agent'] { color: var(--motion-creative-agent); opacity: 0.92; }
+.om-app-sidebar .om-sa-chat-icon[data-tone='canvas'] { color: var(--motion-creative-canvas); opacity: 1; }
 
 .om-app-sidebar .om-sa-chat-title {
   flex: 1 1 0;

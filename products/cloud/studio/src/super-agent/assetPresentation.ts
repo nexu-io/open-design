@@ -1,4 +1,5 @@
 import { motionExportOrderTimestampMs } from '../../../shared/export-spec';
+import { isPromptExcerpt } from '../../../shared/asset-names';
 import { resolveMotionExportDownloadUrl, resolveMotionExportPlayUrl } from './motionExportUrls';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
 import type { SuperAgentArtifact, SuperAgentChat, SuperAgentIntent, SuperAgentResourceAttachment } from '../../../shared/super-agent';
@@ -329,6 +330,22 @@ export function dedupeTurnProjectArtifacts(artifacts: readonly SuperAgentArtifac
   return dedupeArchivedPilotMediaArtifacts(result);
 }
 
+// Older Pilot jobs used the first 72 characters of the model prompt as a title.
+// Only replace that exact synthetic value, never a user title or a library name.
+export function labelPromptArtifacts(artifacts: SuperAgentArtifact[], t: (key: string) => string) {
+  const counts = new Map<string, number>();
+  return artifacts.map(item => {
+    if (!item.id.startsWith('pilot-asset:') || !isPromptExcerpt(item.title, item.prompt)) return item;
+    const label = item.kind === 'asset-image' ? 'Image' : item.kind === 'asset-video' ? 'Video'
+      : item.kind !== 'asset-audio' ? undefined
+      : item.capabilityId === 'music' ? 'Music' : item.capabilityId === 'sound-effects' ? 'SFX' : 'Audio';
+    if (!label) return item;
+    const number = (counts.get(label) ?? 0) + 1;
+    counts.set(label, number);
+    return { ...item, title: t(label) + ' ' + number };
+  });
+}
+
 export function presentChatArtifacts(artifacts: SuperAgentArtifact[], messages: SuperAgentChat['messages'] = []) {
   artifacts = visibleMotionArtifacts(artifacts, messages);
   const { artifacts: withoutSupersededProjects, replaced } = collapseSupersededProjectArtifacts(artifacts);
@@ -440,15 +457,43 @@ export function filterDuplicateTurnExportAssets(
     && card.exportAvailable !== false && !failedExportIds.has(card.id)
     && (resolveMotionExportPlayUrl(card, cloud) || resolveMotionExportDownloadUrl(card, cloud)));
   if (!exports.length) return turnSupportingAssets;
-  return turnSupportingAssets.filter(asset => asset.kind !== 'asset-video' || !exports.some(card => {
-    const hasSource = Boolean(asset.sourceExportJobId?.trim() && card.jobId?.trim());
-    const hasArchive = Boolean(card.archiveAssetId?.trim() && card.archiveVersionId?.trim()
-      && asset.assetId?.trim() && asset.versionId?.trim());
-    const sameSource = hasSource && asset.sourceExportJobId === card.jobId;
-    const sameArchive = hasArchive && card.archiveAssetId === asset.assetId && card.archiveVersionId === asset.versionId;
-    if (hasSource && hasArchive && sameSource !== sameArchive) return false;
-    return sameSource || sameArchive;
-  }));
+  return turnSupportingAssets.filter(asset => !exports.some(card => matchesExportArchive(card, asset)));
+}
+
+export function matchesExportArchive(card: SuperAgentArtifact, asset: SuperAgentArtifact) {
+  if (asset.kind !== 'asset-video' || card.kind !== 'motion-export') return false;
+  const hasSource = Boolean(asset.sourceExportJobId?.trim() && card.jobId?.trim());
+  const hasArchive = Boolean(card.archiveAssetId?.trim() && card.archiveVersionId?.trim()
+    && asset.assetId?.trim() && asset.versionId?.trim());
+  const sameSource = hasSource && asset.sourceExportJobId === card.jobId;
+  const sameArchive = hasArchive && card.archiveAssetId === asset.assetId && card.archiveVersionId === asset.versionId;
+  if (hasSource && hasArchive && sameSource !== sameArchive) return false;
+  return sameSource || sameArchive;
+}
+
+// Each render is a separate result. Its archived library card is a second handle
+// to that render, even if it arrives later or in a different message.
+export function canvasExportMap(artifacts: SuperAgentArtifact[]) {
+  const results = new Map<string, SuperAgentArtifact>();
+  const versions = computeMotionExportVersionMeta(artifacts);
+  const videos = artifacts.filter(a => a.kind === 'asset-video');
+  for (const card of artifacts) {
+    if (card.kind !== 'motion-export') continue;
+    const archive = videos.find(video => matchesExportArchive(card, video));
+    const pinned = card.archiveAssetId && card.archiveVersionId;
+    const assetId = pinned ? card.archiveAssetId : archive?.assetId;
+    const versionId = pinned ? card.archiveVersionId : archive?.versionId;
+    if (card.exportAvailable === false && !versionId) continue;
+    const version = versions.get(card.id);
+    const result = {
+      ...card,
+      ...(assetId && versionId ? { assetId, versionId } : {}),
+      ...(version && version.totalVersions > 1 ? { title: card.title + ' · V' + version.versionNumber } : {}),
+    };
+    results.set(card.id, result);
+    if (archive) results.set(archive.id, result);
+  }
+  return results;
 }
 
 // Older conversations retain a project card even after a successful archive.

@@ -19,6 +19,7 @@ export type ProjectRow = Pick<ProjectMetadata, 'id' | 'name' | 'createdAt'> &
     Pick<
       ProjectMetadata,
       | 'kind'
+      | 'creationSource'
       | 'aspectRatio'
       | 'description'
       | 'tags'

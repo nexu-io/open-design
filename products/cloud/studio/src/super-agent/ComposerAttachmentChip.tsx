@@ -1,9 +1,11 @@
 import { Button } from 'open-design-ui/button';
+import type { ReactNode } from 'react';
 import { RemixIcon } from '../icons/RemixIcons';
 
 export function ComposerAttachmentChip({
   className = '',
   icon,
+  thumbnail,
   title,
   removeLabel,
   onRemove,
@@ -11,6 +13,7 @@ export function ComposerAttachmentChip({
 }: {
   className?: string;
   icon: string;
+  thumbnail?: ReactNode;
   title: string;
   removeLabel: string;
   onRemove: () => void;
@@ -18,7 +21,7 @@ export function ComposerAttachmentChip({
 }) {
   const content = (
     <>
-      <RemixIcon name={icon} size={13} />
+      {thumbnail ?? <RemixIcon name={icon} size={13} />}
       <span>{title}</span>
     </>
   );

@@ -60,6 +60,7 @@ import { useExampleReplacement } from '../common/useExampleReplacement';
 import { AgentModelPicker } from '../agent/AgentModelPicker';
 import { GenerationModelMentions } from '../agent/GenerationModelMentions';
 import { useProjectActions } from '../chrome/ProjectActions';
+import { useTvProjects } from '../../store/useTvProjects';
 import { ComposerAttachmentTray, type ComposerAttachmentItem } from '../common/ComposerAttachmentTray';
 import {
   HOME_INLINE_COMPOSER_POPOVERS,
@@ -99,7 +100,8 @@ export function HomeView() {
   const locale = useAppStore((s) => s.locale);
   const isZh = locale === 'zh-CN';
   const defaultAspectRatio = useAppStore((s) => s.defaultAspectRatio);
-  const { projects, busy, readOnly, setCreating, openingCaseId, setOpeningCaseId, handleQuickNew } = useProjectActions();
+  const { busy, readOnly, setCreating, openingCaseId, setOpeningCaseId, handleQuickNew } = useProjectActions();
+  const projects = useTvProjects();
   const writeDisabled = busy || readOnly;
   const readOnlyTitle = isZh ? '当前工作区为只读状态，暂不支持新建或编辑' : 'This workspace is read-only';
   const allLocalAgents = useAppStore((s) => s.allLocalAgents);

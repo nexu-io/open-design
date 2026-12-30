@@ -5,6 +5,8 @@ import { bundledGames } from '../motion/game/gameCatalog';
 import {
   DEFAULT_RANDOM_INSPIRATION_IDS,
   HOME_PLACEHOLDER_IDS,
+  getCanvasPlaceholderPrompts,
+  getCanvasRandomInspirations,
   getDesignScenarioInspirations,
   getHomePlaceholderPrompts,
   getMotionCategoryInspirations,
@@ -33,6 +35,24 @@ const ALL_STUDIOS: PromptStarterStudio[] = [
 ];
 
 describe('studioPromptStarters', () => {
+  it('keeps canvas placeholders and random media prompts distinct and localized', () => {
+    const originals = [...getCanvasPlaceholderPrompts(key => key), ...getCanvasRandomInspirations(key => key)];
+    for (const locale of ['en' as const, ...NON_ENGLISH_LOCALES]) {
+      const t = (key: string) => translate(locale, key);
+      const placeholders = getCanvasPlaceholderPrompts(t);
+      const inspirations = getCanvasRandomInspirations(t);
+      expect(placeholders).toHaveLength(6);
+      expect(inspirations).toHaveLength(9);
+      const prompts = [...placeholders, ...inspirations];
+      expect(new Set(prompts).size).toBe(prompts.length);
+      const chatPrompts = new Set([...getHomePlaceholderPrompts(locale), ...getStudioRandomInspirations('default', locale)]);
+      prompts.forEach((prompt, i) => {
+        expect(chatPrompts.has(prompt)).toBe(false);
+        if (locale !== 'en') expect(prompt, locale).not.toBe(originals[i]);
+      });
+    }
+  });
+
   it('keeps the nine creation home examples separate from random inspiration', () => {
     const prompts = getHomePlaceholderPrompts('zh-CN');
     expect(prompts[0]).toBe('做一份 8 页极简融资路演 PPT，带核心增长指标（支持导出 PPTX）');

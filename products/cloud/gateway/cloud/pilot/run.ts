@@ -27,6 +27,8 @@ import { adaptationTurnGuidance } from './tv-adaptation.ts';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { AttachmentRef, Command, ControlledInputReceipt, InputStatus, ModelSelection, Page, PilotClient } from '@powerformer-internal/pilot-sdk';
 import { canonicalV2TurnId } from '../../../tracking/v2/contract.ts';
+import { CANVAS_MEDIA_GUIDANCE } from '../../../shared/agent-canvas.ts';
+import { agentNamingGuidance } from '../../agent-naming.ts';
 import type { CloudDataOwner } from '../../../shared/cloud-data-dir.ts';
 import { PILOT_MODEL_AUTH_FAILED_MESSAGE } from '../../../shared/pilot-errors.ts';
 import { SUPER_AGENT_TURN_TIMEOUT_MS, isPaidGenerationPolicy, type PilotMediaPolicy, type SuperAgentChat, type SuperAgentPilotInput } from '../../../shared/super-agent.ts';
@@ -1467,7 +1469,11 @@ export async function runPilotTurn(
         attachments: handed?.text,
         publishInstructions,
         designGuidance,
-        turnContext: context.text,
+        turnContext: [
+          context.text,
+          '<output_naming>' + agentNamingGuidance(chat) + '</output_naming>',
+          chat.canvas && '<agent_canvas>' + CANVAS_MEDIA_GUIDANCE + '</agent_canvas>',
+        ].filter(Boolean).join('\n'),
         tvCanvas: context.tvCanvas,
         summary,
       });

@@ -527,6 +527,14 @@ export const zh = {
       ],
     },
   },
+  agentCanvas: {
+    hint: '画布目前仅支持直接编辑图片、视频和音频。游戏等项目请从对话卡片打开。',
+    chatMedia: '对话素材',
+    importing: '正在导入素材…',
+    retry: '素材导入失败，点击重试',
+    attach: '附加到对话',
+    attachFailed: '素材附加失败，请重试',
+  },
   canvasAudit: {
     scriptAnchorBlocked: (roleLabel: string) =>
       `不建议将脚本直连到${roleLabel}，整集剧情会污染基础设定图；请将脚本连向具体分镜关键帧`,

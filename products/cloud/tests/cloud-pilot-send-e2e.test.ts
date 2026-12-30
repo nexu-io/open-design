@@ -1849,3 +1849,37 @@ test('cloud turn: opendesign_present promotes a validated building Shelf-backed 
     await new Promise<void>(resolve => pilot.server.close(() => resolve()));
   }
 }));
+
+test('general agent canvas steers plain video prompts toward standalone media without entering a studio', () => fixture(async store => {
+  const saved = { ...process.env };
+  const pilot = startPilot(async () => null);
+  await new Promise<void>(resolve => pilot.server.listen(0, '127.0.0.1', resolve));
+  const service = new SuperAgentConversations(store);
+  try {
+    process.env.APP_DEPLOYMENT_MODE = 'cloud';
+    process.env.PILOT_URLS = 'http://127.0.0.1:' + (pilot.server.address() as AddressInfo).port;
+    process.env.PILOT_TICKET = 'test-ticket';
+    const runtime = {
+      origin: 'http://127.0.0.1:4173',
+      phase1: () => { throw new Error('not used'); },
+      pilotAccess: testPilotAccess(createPilotClient()!),
+    };
+    const chat = await service.createAndStart({ createCanvas: true },
+      { requestId: 'canvas-video', text: 'Generate a video', interfaceLocale: 'en', attachments: [] }, runtime);
+    const result = await service.waitForChat(chat.id);
+    assert.equal(result.state, 'idle', result.error);
+    assert.ok(result.canvas);
+    assert.match(pilot.received[0].text, /<agent_canvas>.*standalone multimodal generation.*<\/agent_canvas>/);
+    assert.match(pilot.received[0].text, /<output_naming>.*interface language \(en\)/);
+    assert.doesNotMatch(pilot.received[0].text, /<entry_mode>(?:motion|tv)<\/entry_mode>/);
+    assert.equal(result.messages.find(m => m.role === 'user')?.text, 'Generate a video');
+    const ordinary = await service.createAndStart({}, { requestId: 'normal-video', text: 'Generate a video', attachments: [] }, runtime);
+    await service.waitForChat(ordinary.id);
+    assert.doesNotMatch(pilot.received[1].text, /<agent_canvas>/);
+    assert.match(pilot.received[1].text, /<output_naming>.*saved project namingLanguage/);
+  } finally {
+    await service.close();
+    process.env = saved;
+    await new Promise<void>(resolve => pilot.server.close(() => resolve()));
+  }
+}));

@@ -40,6 +40,7 @@ export type PilotToolProgress = ToolProgress & {
 };
 
 export type PilotMediaJobUpdate = {
+  referencePaths?: string[];
   id: string;
   /** The service job's own ID. Unlike id, this never falls back to a polling or request ID. */
   jobId?: string;
@@ -251,9 +252,9 @@ function jobRecordToUpdate(
   const firstLibraryAsset = libraryAssets && libraryAssets.length > 0 ? asRecord(libraryAssets[0]) : null;
   const assetId = nonEmptyString(rec.assetId) ?? nonEmptyString(firstLibraryAsset?.assetId);
   const versionId = nonEmptyString(rec.versionId) ?? nonEmptyString(firstLibraryAsset?.versionId);
-  const title = nonEmptyString(rec.title)
-    ?? nonEmptyString(args?.name)
+  const title = nonEmptyString(args?.name)
     ?? nonEmptyString(args?.title)
+    ?? nonEmptyString(rec.title)
     ?? (targetFilename ? targetFilename.replace(/^assets\//, '') : undefined);
   const prompt = nonEmptyString(rec.prompt) ?? nonEmptyString(args?.prompt);
   const model = nonEmptyString(rec.model) ?? nonEmptyString(args?.model);
@@ -426,6 +427,11 @@ function initialMediaJobFromCallArgs(
   if (capabilityId?.toLowerCase() === 'asr-transcribe') return undefined;
   const requestId = nonEmptyString(args.requestId);
   const targetFilename = nonEmptyString(args.filename);
+  const referencePaths = [args.reference_images, args.reference_videos, args.reference_audios,
+    args.first_frame, args.last_frame, args.image].flat().flatMap(value => {
+      const path = nonEmptyString(value) ?? nonEmptyString(asRecord(value)?.path);
+      return path ? [path] : [];
+    }).slice(0, 32);
   const rawKind = nonEmptyString(args.kind);
   const modality = normalizePilotMediaModality(args.modality ?? args.kind, capabilityId, targetFilename);
   const remoteEndpoint = resolvePilotRemoteMediaEndpoint(modality, capabilityId, rawKind);
@@ -436,6 +442,7 @@ function initialMediaJobFromCallArgs(
   const model = nonEmptyString(args.model);
   return {
     id: requestId ?? callId,
+    ...(referencePaths.length ? { referencePaths } : {}),
     ...(requestId ? { requestId } : {}),
     remoteEndpoint,
     callId,
@@ -475,10 +482,12 @@ function extractSettledMediaJobUpdates(
       const model = nonEmptyString(rec.model) ?? nonEmptyString(args?.model);
       const prompt = nonEmptyString(args?.prompt);
       const targetFilename = nonEmptyString(args?.filename);
+      const title = nonEmptyString(args?.name) ?? nonEmptyString(args?.title);
       return [{
         id: callId,
         callId,
         jobId: `legacy:${callId}`,
+        ...(title ? { title } : {}),
         submitted: Boolean(args) && rec.replayed !== true,
         settledOk: true,
         state: 'completed',

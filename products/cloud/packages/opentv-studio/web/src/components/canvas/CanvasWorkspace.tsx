@@ -93,6 +93,7 @@ import { getMaterialPresetPromptSnippet } from '@shared/material-presets';
 import { OPENTV_ASSET_MIME, OPENTV_NODE_TYPE_MIME, OPENTV_PRESET_MIME } from '@/utils/canvasDrop';
 import { isCrossStudioAsset } from '@shared/workspace-assets';
 import { displayNodeLabel } from '@/utils/nodeVisuals';
+import { canAutoAttach, useAgentCanvasBridge } from './useAgentCanvasBridge';
 import {
   buildInPlaceMediaFillPatch,
   inferDraggedKindForHover,
@@ -478,6 +479,7 @@ const CanvasInner: React.FC = () => {
   );
 
   const isZh = locale === 'zh-CN';
+  const agentBridge = useAgentCanvasBridge(canvas, t.agentCanvas.attachFailed);
 
   const canvasNodes = canvas?.nodes ?? [];
   const evaluateNodeAvailability = useNodeAvailabilityEvaluator(true);
@@ -2420,12 +2422,13 @@ const CanvasInner: React.FC = () => {
 
   const interactionCtx = useMemo(
     () => ({
+      attachMediaOnClick: agentBridge.enabled,
       activeConnect,
       pendingConnect,
       directorBranches,
       onPortQuickAdd: handlePortQuickAdd,
     }),
-    [activeConnect, pendingConnect, directorBranches, handlePortQuickAdd],
+    [agentBridge.enabled, activeConnect, pendingConnect, directorBranches, handlePortQuickAdd],
   );
 
   const quickConnectDraftPath = useMemo(() => {
@@ -2467,6 +2470,7 @@ const CanvasInner: React.FC = () => {
     : null;
 
   const isPanMode = activeTool === 'pan' || spacePanning;
+  const manualAttachNode = canAutoAttach(singleSelectedNode) ? undefined : singleSelectedNode;
 
   return (
     <CanvasInteractionContext.Provider value={interactionCtx}>
@@ -2539,6 +2543,7 @@ const CanvasInner: React.FC = () => {
           edgeTypes={EDGE_TYPES}
           connectionLineComponent={FlowingConnectionLine}
           onNodesChange={handleNodesChange}
+          onNodeClick={agentBridge.enabled && !isPanMode ? agentBridge.onNodeClick : undefined}
           onEdgesChange={handleEdgesChange}
           onDelete={handleElementsDelete}
           onNodeDragStart={handleNodeDragStart}
@@ -2782,7 +2787,26 @@ const CanvasInner: React.FC = () => {
                   </span>
                 </Button>
               </div>
+              {agentBridge.enabled && !agentBridge.working && !agentBridge.failed && (
+                <div className="otv-empty-agent-hint">
+                  {t.agentCanvas.hint}
+                </div>
+              )}
             </div>
+          </div>
+        )}
+
+        {agentBridge.enabled && selectedNodeIds.length < 2 && (agentBridge.failed || agentBridge.working || manualAttachNode) && (
+          <div className="otv-multiselect-bar nowheel" role="toolbar" aria-label={t.agentCanvas.chatMedia}>
+            {agentBridge.working ? (
+              <span role="status">{t.agentCanvas.importing}</span>
+            ) : agentBridge.failed && (
+              <Button size="sm" onClick={agentBridge.retry}>{t.agentCanvas.retry}</Button>
+            )}
+            {manualAttachNode && (
+              <Button size="sm" variant="plain" disabled={agentBridge.attaching}
+                onClick={() => void agentBridge.attach([manualAttachNode])}>{t.agentCanvas.attach}</Button>
+            )}
           </div>
         )}
 
@@ -2803,6 +2827,10 @@ const CanvasInner: React.FC = () => {
 
           const handleAddSelectedToChat = () => {
             if (!activeProjectId || !activeCanvasId || selectedNodes.length === 0) return;
+            if (agentBridge.enabled) {
+              void agentBridge.attach(selectedNodes);
+              return;
+            }
             const refs = selectedNodes.map((n) => ({
               id: n.id,
               type: n.type,

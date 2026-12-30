@@ -1,7 +1,8 @@
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { Modal } from 'open-design-ui/modal';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import RiArtboard2Line from 'open-design-ui/icons/artboard-2-line';
 import { describeExternalMcpOrigin } from '../../../shared/external-mcp-origin';
 import { rankSearchResults } from '../../../shared/fuzzy-search';
 import { superAgentIntentMeta } from '../../../shared/super-agent-shell';
@@ -15,6 +16,8 @@ import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { ExternalMcpBadge } from './ExternalMcpBadge';
+import { localCanvas } from './canvasSession';
+import { superAgentCacheOwner } from './superAgentClient';
 import { trackV2ElementClicked } from '../motion/trackingV2';
 import { sanitizeV2EntityId } from '../../../tracking/v2/contract';
 import { RiCloseLine, RiDeleteBinLine, RiEditLine, RiEyeOffLine, RiGamepadLine, RiLoader4Line, RiMore2Line, RiPokerDiamondsFill, RiPokerDiamondsLine, RiSearchLine, RiSettings3Line, RiSideBarLine, RiSparklingFill } from 'open-design-ui/icons';
@@ -63,6 +66,9 @@ export function conversationTaskTooltip(
 export function ConversationRowContent({ item, resultRead }: { item: SuperAgentChatSummary; resultRead: boolean }) {
   const { t } = useI18n();
   const intent = superAgentIntentMeta(item.intent, item);
+  const owner = superAgentCacheOwner();
+  // Older API responses omit the canvas flag. Use the same scoped fallback as Recent projects.
+  const hasCanvas = useMemo(() => Boolean(item.hasCanvas || item.canvasProjectId || localCanvas(owner, item.id)), [item, owner]);
   const state = item.state === 'idle' && item.messageCount > 0 && !resultRead ? 'completed' : item.state;
   const statusLabel = state === 'idle' ? undefined : t(TASK_STATUS_LABELS[state]);
   const labelledStatus = state === 'waiting' || state === 'failed' || state === 'cancelled';
@@ -71,10 +77,10 @@ export function ConversationRowContent({ item, resultRead }: { item: SuperAgentC
       <span className="om-sa-chat-icon-wrap" aria-hidden="true">
         <span
           className="om-sa-chat-icon"
-          data-tone={intent.tone}
+          data-tone={hasCanvas ? 'canvas' : intent.tone}
           data-intent={item.intent ?? 'chat'}
         >
-          <RemixIcon name={intent.icon} size={14} />
+          {hasCanvas ? <RiArtboard2Line size={14} /> : <RemixIcon name={intent.icon} size={14} />}
         </span>
       </span>
       <span className="om-sa-chat-title">{item.title}</span>

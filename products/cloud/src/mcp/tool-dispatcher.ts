@@ -136,7 +136,7 @@ export interface McpToolCallMeta {
   readonly synthetic?: boolean;
 }
 
-export type CloudAssetIndexCall = { revisions: PilotShelfRevisions; checkJobId?: string } & (
+export type CloudAssetIndexCall = { revisions: PilotShelfRevisions; checkJobId?: string; displayName?: string } & (
   | { gameId: string; paths?: readonly string[]; outputPath?: never }
   | { outputPath: string; gameId?: never; paths?: never }
 );

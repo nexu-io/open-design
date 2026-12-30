@@ -43,7 +43,7 @@ import { playableFilesDigest } from './pilot/delivery.ts';
 import { PilotSessionError, type PilotProjectMount } from './pilot/sessions.ts';
 import { listShelfFilesAt, loadShelfSdk, verifyShelfRevision, type ShelfClient, type ShelfFileEntry } from './shelf/client.ts';
 import { gameMediaFiles, libraryAccessFor } from './shelf/library-index.ts';
-import { chatOutputsShelfProject, OUTPUTS_MOUNT } from './shelf/outputs.ts';
+import { chatOutputsShelfProject, namedOutputFiles, OUTPUTS_MOUNT } from './shelf/outputs.ts';
 
 export const CLOUD_GAME_TOOL_NAMES = [
   'openmotion_game_get',
@@ -414,18 +414,18 @@ export function createCloudGameTools(options: CloudGameToolsOptions): CloudGameT
     }
   }
 
-  async function writableOutputsProject(store: WorkspaceStore, chatId: string): Promise<string> {
+  async function writableOutputsProject(store: WorkspaceStore, chatId: string) {
     const chat = await superAgentConversations(store).get(chatId);
     const id = chatOutputsShelfProject(chat);
     if (!id || !chat.remote?.session?.mounts?.some(mount =>
       mount.projectId === OUTPUTS_MOUNT && mount.shelfProjectId === id && mount.access === 'rw'
     )) throw fail('Conversation outputs are not mounted writable.', 403, 'project_not_mounted');
-    return id;
+    return { id, chat };
   }
 
   async function acquireOutputProp(owner: CloudDataOwner, claims: PilotTurnClaims, call: CloudGameToolCall) {
     if (!shelf) throw fail('Shelf storage is not configured', 503, 'shelf_unavailable');
-    const projectId = await writableOutputsProject(await storeFor(owner), claims.chatId);
+    const { id: projectId } = await writableOutputsProject(await storeFor(owner), claims.chatId);
     const baseRevision = call.revisions.byProject ? call.revisions.byProject[projectId] : call.revisions.single;
     if (!baseRevision) throw fail('No Shelf revision was sent for conversation outputs.', 400, 'shelf_revision_required');
     await waitForShelfRevision(projectId, baseRevision);
@@ -928,8 +928,10 @@ export function createCloudGameTools(options: CloudGameToolsOptions): CloudGameT
       const outputs = call.outputPath !== undefined;
       let shelfProjectId: string;
       let mountedStudio: 'game' | 'design' | undefined;
+      let outputProject: Awaited<ReturnType<typeof writableOutputsProject>> | undefined;
       if (outputs) {
-        shelfProjectId = await writableOutputsProject(store, claims.chatId);
+        outputProject = await writableOutputsProject(store, claims.chatId);
+        shelfProjectId = outputProject.id;
       } else {
         if (!projects) throw fail('Conversation projects are unavailable.', 503, 'projects_unavailable');
         const mountedList = await projects.forOwner(owner).list(claims.chatId);
@@ -987,7 +989,9 @@ export function createCloudGameTools(options: CloudGameToolsOptions): CloudGameT
       const indexed = await library.index({
         projectId: shelfProjectId,
         revision,
-        files: selected,
+        files: call.displayName && selected.length === 1
+          ? [{ ...selected[0], displayName: call.displayName }]
+          : outputProject ? namedOutputFiles(outputProject.chat, selected) : selected,
         ...(call.checkJobId ? { checkJobId: call.checkJobId, checkPath } : {}),
         ...(outputs || mountedStudio === 'design'
           ? { source: 'generated' as const }

@@ -17,6 +17,10 @@ describe('VideoNode click-to-select vs play/pause policy (Option A)', () => {
     assert.equal(shouldToggleMediaPlayOnStageClick({ selected: true, selectedCount: 1, ctrlKey: true }), false);
   });
 
+  it('lets clicks on an already focused video bubble to the SuperAgent composer', () => {
+    assert.equal(shouldToggleMediaPlayOnStageClick({ selected: true, selectedCount: 1, attachMediaOnClick: true }), false);
+  });
+
   it('toggles inline playback on plain click only when the video node is already single-selected', () => {
     assert.equal(shouldToggleMediaPlayOnStageClick({ selected: true, selectedCount: 1 }), true);
     assert.equal(

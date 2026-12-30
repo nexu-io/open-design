@@ -1,5 +1,6 @@
 import { requireToolScopes as requireScopes } from './tool-scopes.ts';
 import { assetMediaUrl } from '../../shared/asset-library.ts';
+import { validateAssetDisplayName } from '../../shared/asset-names.ts';
 import { isDesignCatalogId } from '../../shared/design-catalog.ts';
 import { designRoutes } from '../../shared/design-project.ts';
 import { resolveAcquireGameKitRequest } from '../../shared/game-runtime-kit.ts';
@@ -932,6 +933,11 @@ export async function handlePilotAssetWrite(
         call = { gameId: projectId, ...(paths ? { paths } : {}), revisions };
       }
       if (typeof checkJobId === 'string') call.checkJobId = checkJobId;
+      const displayName = args.name ?? params.name;
+      if (!checkJobId && displayName !== undefined && (call.outputPath || call.paths?.length === 1)) {
+        try { call.displayName = validateAssetDisplayName(displayName); }
+        catch { throw new ToolInputError('Invalid asset display name.', 'name', 'invalid_format'); }
+      }
       const indexGameAssets = ports.pilotGames?.indexGameAssets;
       if (!indexGameAssets) {
         throw new CloudError('SERVICE_UNAVAILABLE', 'Workspace asset indexing is unavailable.', { status: 503, applied: false });
