@@ -54,10 +54,14 @@ export function SignInShowcase() {
       <h2><span className="sr-only">OpenDesign</span></h2>
       <div className="om-auth-models" aria-hidden="true">
         <div>{[0, 1].map(copy => modelIcons.map(({ src, fallback, tile }) =>
-          <img key={copy + src} src={loadRemote ? src : fallback} data-tile-icon={tile || undefined} alt=""
+          <img key={copy + src} src={loadRemote ? src : fallback} data-tile-icon={(!loadRemote && tile) || undefined} alt=""
             onError={({ currentTarget }) => {
               if (currentTarget.getAttribute('src') === fallback) currentTarget.hidden = true;
-              else currentTarget.src = fallback;
+              else {
+                currentTarget.src = fallback;
+                // The local artwork has its own background; the remote one is a plain glyph.
+                if (tile) currentTarget.dataset.tileIcon = 'true';
+              }
             }} />))}</div>
       </div>
     </div>
