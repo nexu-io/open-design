@@ -113,7 +113,9 @@ jobs:
           npm run design:check
           node --test tests/ui-metrics.test.ts
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            npm run design:lint -- --base "$BASE_SHA" --head HEAD --github-annotations
+            set -o pipefail
+            npm run design:lint -- --base "$BASE_SHA" --head HEAD --github-annotations \
+              | sed -E 's/^::(error|warning) file=/::\1 file=products\/cloud\//'
           fi
 
   opentv:
@@ -146,7 +148,9 @@ jobs:
           npm --prefix packages/opentv-studio ci --no-fund --no-audit --ignore-scripts
           npm --prefix packages/opentv-studio run lint:icons
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            npm --prefix packages/opentv-studio run lint:ui -- --base "$BASE_SHA" --head HEAD --github-annotations
+            set -o pipefail
+            npm --prefix packages/opentv-studio run lint:ui -- --base "$BASE_SHA" --head HEAD --github-annotations \
+              | sed -E 's/^::(error|warning) file=/::\1 file=products\/cloud\/packages\/opentv-studio\//'
           fi
 
   workflow-apps:
@@ -176,7 +180,9 @@ jobs:
           npm --prefix packages/workflow-apps-web run build
           npm --prefix packages/workflow-apps-web test
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            npm --prefix packages/workflow-apps-web run lint:ui -- --base "$BASE_SHA" --head HEAD --github-annotations
+            set -o pipefail
+            npm --prefix packages/workflow-apps-web run lint:ui -- --base "$BASE_SHA" --head HEAD --github-annotations \
+              | sed -E 's/^::(error|warning) file=/::\1 file=products\/cloud\/packages\/workflow-apps-web\//'
           fi
 
   migrations:

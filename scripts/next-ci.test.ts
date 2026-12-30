@@ -81,6 +81,7 @@ it("wires cloud design checks and odui-lint into opengame-checks", () => {
   assert.match(cloudCi, /\n  design:\n/);
   assert.match(cloudCi, /npm run design:check/);
   assert.match(cloudCi, /node --test tests\/ui-metrics\.test\.ts/);
-  assert.match(cloudCi, /npm run design:lint -- --base "\$BASE_SHA" --head HEAD --github-annotations/);
-  assert.match(cloudCi, /npm --prefix packages\/workflow-apps-web run lint:ui -- --base "\$BASE_SHA" --head HEAD --github-annotations/);
+  assert.match(cloudCi, /npm run design:lint -- --base "\$BASE_SHA" --head HEAD --github-annotations[\s\S]*file=products\\\/cloud\\\//);
+  assert.match(cloudCi, /npm --prefix packages\/opentv-studio run lint:ui -- --base "\$BASE_SHA" --head HEAD --github-annotations[\s\S]*file=products\\\/cloud\\\/packages\\\/opentv-studio\\\//);
+  assert.match(cloudCi, /npm --prefix packages\/workflow-apps-web run lint:ui -- --base "\$BASE_SHA" --head HEAD --github-annotations[\s\S]*file=products\\\/cloud\\\/packages\\\/workflow-apps-web\\\//);
 });
