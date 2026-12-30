@@ -5,7 +5,7 @@ import { imageUploadActions } from '../../shared/mcp-image-upload.ts';
 import { requireToolScopes } from './tool-scopes.ts';
 import { dispatchExternalSocialCatalogTool, type SocialCatalogMcpPort } from './social-template-catalog.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
-import { balanceStopResult, isBalanceRefusal, isFailedBalanceJob } from './media-balance-result.ts';
+import { balanceStopResult, isBalanceRefusal, isFailedBalanceJob, standardBillingMessage } from './media-balance-result.ts';
 import { formatErrorResult, pilotGameToolError } from './tool-errors.ts';
 import { clearMediaBalanceCircuit, type MediaBalanceCircuitRedis } from '../services/media-balance-circuit.ts';
 import type { McpRecoveryReporter } from '../services/mcp-recovery-reporter.ts';
@@ -104,6 +104,7 @@ import type {
 import { mapGameChannelExportFormat } from '../routes/games/publication.ts';
 import {
   hasMinRole,
+  hasScope,
   resolveAuthClientAppRaw,
   type AuthContext,
 } from '../contracts/auth.ts';
@@ -543,6 +544,7 @@ export class McpToolDispatcher {
       // A successful status lookup can still report a terminal funding refusal.
       emitToolFinished('failure', { failureCode: 'insufficient_balance', failureCategory: 'user', metricOutcome: 'ok' });
       const stopped = balanceStopResult(result, error, {
+        includeTopup: hasScope(ctx.auth, 'assets:read'),
         modality: requestedModality,
         host: ctx.clientName ?? ctx.clientInfo?.name,
         consoleUrl: this.config.OPENDESIGN_CONSOLE_URL,
@@ -1143,6 +1145,12 @@ export class McpToolDispatcher {
             modality: typeof argsObj.modality === 'string' ? argsObj.modality : 'all',
             studioId: typeof argsObj.studio === 'string' ? argsObj.studio : 'assets',
           });
+          if (!guidance) {
+            // Use the standard message without the matching scope.
+            return formatErrorResult(new GatewayError(error.code, standardBillingMessage(billingReason), {
+              status: error.status ?? 402, outcomeUnknown: false,
+            }));
+          }
           const payload = {
             error: {
               code: error.code,
