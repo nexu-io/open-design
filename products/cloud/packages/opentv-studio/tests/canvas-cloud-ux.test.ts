@@ -895,6 +895,38 @@ it('OPEND-9230: prefers direct USD fields, reads structured requiredUsd on 402, 
     formatUserError('HTTP 402 Insufficient balance (Required: $2.50)', 'en-US'),
     'Insufficient OpenDesign balance ($2.50 required, not charged)',
   );
+  // Comma-formatted credits, comma-formatted USD, and single-decimal USD
+  assert.equal(
+    formatUserError('HTTP 402 Insufficient credits (Required credits: 12,345)', 'en-US'),
+    'Insufficient OpenDesign balance ($1.23 required, not charged)',
+  );
+  assert.equal(
+    formatUserError('HTTP 402 Insufficient balance (Required: $1,234.56)', 'en-US'),
+    'Insufficient OpenDesign balance ($1,234.56 required, not charged)',
+  );
+  assert.equal(
+    formatUserError('HTTP 402 Insufficient balance (Required: $1.2)', 'en-US'),
+    'Insufficient OpenDesign balance ($1.20 required, not charged)',
+  );
+  // formatCloudQuoteError preserves requiredUsd on 402 ApiError body
+  const { formatCloudQuoteError } = await import('../web/src/store/cloudQuotePlan.ts');
+  const { ApiError } = await import('../web/src/api/job-poll.ts');
+  assert.equal(
+    formatCloudQuoteError(
+      new ApiError('HTTP 402', 402, { error: 'INSUFFICIENT_BALANCE', requiredUsd: 18.166 }),
+      'zh-CN',
+      { changed: 'changed', failed: 'failed' },
+    ),
+    '可用余额不足（本次需 $18.17），本次未提交生成，请充值后重试。',
+  );
+  assert.equal(
+    formatCloudQuoteError(
+      new ApiError('HTTP 402', 402, { error: 'INSUFFICIENT_BALANCE', requiredUsd: 1.2 }),
+      'en-US',
+      { changed: 'changed', failed: 'failed' },
+    ),
+    'Insufficient balance ($1.20 required). No generation was submitted.',
+  );
 
   // Pure-text quote summary never displays $0.00
   const textNode = makeNode('txt-1', 'text', { model: 'gemini-3.8-flash', label: '分镜脚本' });

@@ -727,13 +727,15 @@ describe('TvStageQuoteCard (OPEND-8429)', () => {
     expect(container.querySelector('[data-primary]')?.textContent).toContain('$18.17');
     expect(container.textContent).toContain('重拍另计，最多 $3.63');
 
-    // 2. Pure text-node batch: never displays $0.00; clarifies actual token usage
+    // 2. Pure text-node batch (even with fullEstimateUsd: 0): never displays $0.00; clarifies actual token usage
     await act(async () => root.render(
       <I18nProvider key="text-only-zh" initialLocale="zh-CN">
         <TvStageQuoteCard
           card={makeCard({
             baselineCost: '0',
             baselineCostUsd: 0,
+            fullEstimate: '0',
+            fullEstimateUsd: 0,
             retakeCap: '0',
             retakeCapUsd: 0,
             usageBilledTextNodeCount: 2,

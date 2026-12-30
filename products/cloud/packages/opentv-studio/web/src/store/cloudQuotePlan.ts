@@ -409,7 +409,7 @@ export function formatCloudQuoteSummary(
   return lines.join('\n');
 }
 
-function extractBodyDetail(body: unknown): { code?: string; detail?: string } {
+function extractBodyDetail(body: unknown): { code?: string; detail?: string; requiredUsd?: number } {
   if (!body || typeof body !== 'object') return {};
   const record = body as Record<string, unknown>;
   const code =
@@ -424,7 +424,15 @@ function extractBodyDetail(body: unknown): { code?: string; detail?: string } {
       : typeof record.message === 'string'
         ? record.message
         : undefined;
-  return { code, detail };
+  const billing = record.billing && typeof record.billing === 'object'
+    ? (record.billing as Record<string, unknown>)
+    : undefined;
+  const rawRequired = record.requiredUsd ?? billing?.requiredUsd;
+  const requiredUsd =
+    typeof rawRequired === 'number' && Number.isFinite(rawRequired) && rawRequired > 0
+      ? rawRequired
+      : undefined;
+  return { code, detail, requiredUsd };
 }
 
 export function formatCloudQuoteError(
@@ -434,7 +442,7 @@ export function formatCloudQuoteError(
 ): string {
   const isZh = locale === 'zh-CN';
   if (error instanceof ApiError) {
-    const { code, detail } = extractBodyDetail(error.body);
+    const { code, detail, requiredUsd } = extractBodyDetail(error.body);
     if (error.status === 409) {
       if (code === 'BATCH_ALREADY_CONFIRMED') {
         return isZh ? '该批次已确认提交，请勿重复运行。' : 'This batch was already confirmed.';
@@ -445,6 +453,12 @@ export function formatCloudQuoteError(
       return fallback.changed;
     }
     if (error.status === 402) {
+      const amount = requiredUsd !== undefined ? formatUsdTwoDecimals(requiredUsd) : '';
+      if (amount) {
+        return isZh
+          ? `可用余额不足（本次需 ${amount}），本次未提交生成，请充值后重试。`
+          : `Insufficient balance (${amount} required). No generation was submitted.`;
+      }
       return isZh
         ? '可用余额不足，本次未提交生成，请充值后重试。'
         : 'Insufficient balance. No generation was submitted.';

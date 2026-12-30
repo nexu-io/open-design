@@ -97,22 +97,22 @@ export function extractRequiredUsdFromError(
     if (credits !== undefined) return creditsToUsd(credits);
   }
 
-  const textCredits = /required\s+credits\s*[:=]\s*(\d+)/i.exec(rawBody)?.[1];
+  const textCredits = /required\s+credits\s*[:=]\s*(\d{1,3}(?:,\d{3})+|\d+)(?![\d.,])/i.exec(rawBody)?.[1];
   if (textCredits) {
-    const usd = creditsToUsd(textCredits);
+    const usd = creditsToUsd(textCredits.replaceAll(',', ''));
     return usd > 0 ? usd : undefined;
   }
-  const textUsd = /required\s*(?:usd|amount)?\s*[:=]\s*\$(\d+(?:\.\d+)?)/i.exec(rawBody)?.[1];
+  const textUsd = /required\s*(?:usd|amount)?\s*[:=]\s*\$(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)(?![\d.,])/i.exec(rawBody)?.[1];
   if (textUsd) {
-    return readPositiveNumber(textUsd);
+    return readPositiveNumber(textUsd.replaceAll(',', ''));
   }
   return undefined;
 }
 
 /** Replaces legacy `Required credits: <int>` text fragments with formatted USD (`Required: $X.XX`). */
 export function replaceRequiredCreditsWithUsd(message: string): string {
-  return message.replace(/required\s+credits\s*[:=]\s*(\d+)/gi, (_match, rawCredits: string) => {
-    const usd = creditsToUsd(rawCredits);
+  return message.replace(/required\s+credits\s*[:=]\s*(\d{1,3}(?:,\d{3})+|\d+)(?![\d.,])/gi, (_match, rawCredits: string) => {
+    const usd = creditsToUsd(rawCredits.replaceAll(',', ''));
     return `Required: ${formatQuoteUsd(usd)}`;
   });
 }

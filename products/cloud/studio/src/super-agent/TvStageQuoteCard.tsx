@@ -699,7 +699,11 @@ function TvStageQuoteSession({
   const needsRefresh = errorInfo?.kind === 'expired_or_conflict';
   const canReview = activeCard.canConfirmInChat && workspaceId;
   const showPriceInAction = canReview && !needsRefresh && !checkingQuote && !locked && !isTokenBilledOnly;
-  const budget = (activeCard.fullEstimate || activeCard.fullEstimateUsd !== undefined) && t('Full canvas estimate: {amount}', {
+  const fullEstimateUsdValue = resolveTvQuoteUsd(activeCard.fullEstimateUsd, activeCard.fullEstimate);
+  const showFullEstimate =
+    (activeCard.fullEstimate || activeCard.fullEstimateUsd !== undefined)
+    && !(isTokenBilledOnly && (fullEstimateUsdValue ?? 0) === 0);
+  const budget = showFullEstimate && t('Full canvas estimate: {amount}', {
     amount: formatTvQuoteUsd(activeCard.fullEstimate ?? '', activeCard.fullEstimateUsd),
   });
   return (

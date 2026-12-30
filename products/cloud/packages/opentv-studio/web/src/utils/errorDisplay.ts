@@ -40,9 +40,9 @@ export interface FormatUserErrorOptions {
 
 export function extractRequiredCredits(message?: string | null): number | undefined {
   if (!message) return undefined;
-  const match = /required\s+credits\s*[:=]\s*(\d+)/i.exec(message);
+  const match = /required\s+credits\s*[:=]\s*(\d{1,3}(?:,\d{3})+|\d+)(?![\d.,])/i.exec(message);
   if (!match) return undefined;
-  const parsed = Number.parseInt(match[1], 10);
+  const parsed = Number.parseInt(match[1].replaceAll(',', ''), 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
 }
 
@@ -77,8 +77,14 @@ export function extractRequiredUsdLabel(
     if (structured !== undefined) return formatUsdTwoDecimals(structured);
   }
 
-  const usdLabelMatch = /\(?\brequired\s*[:=]\s*(<?\$[\d,]+(?:\.\d{2})?)\)?/i.exec(raw);
-  if (usdLabelMatch?.[1]) return usdLabelMatch[1];
+  const usdLabelMatch = /\(?\brequired\s*(?:usd|amount)?\s*[:=]\s*(<)?\$(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)(?![\d.,])\)?/i.exec(raw);
+  if (usdLabelMatch?.[2]) {
+    const parsed = readPositiveUsd(usdLabelMatch[2].replaceAll(',', ''));
+    if (parsed !== undefined) {
+      if (usdLabelMatch[1] === '<' && parsed === 0.01) return '<$0.01';
+      return formatUsdTwoDecimals(parsed);
+    }
+  }
 
   const credits = extractRequiredCredits(raw);
   if (credits) return formatCloudCreditsAsUsd(credits);
