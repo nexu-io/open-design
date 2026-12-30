@@ -261,7 +261,7 @@
   opacity: .5;
   color: var(--motion-text);
 }
-.om-auth-surface .om-auth-control input:disabled { color: inherit; }
+:root[data-motion-ui][data-motion-studio] .om-auth-surface .om-auth-control input:disabled { color: inherit; }
 :root[data-motion-ui][data-motion-studio] .om-auth-surface button.om-auth-control[type="submit"]:disabled {
   background: var(--motion-auth-ink);
   color: var(--motion-on-action);
