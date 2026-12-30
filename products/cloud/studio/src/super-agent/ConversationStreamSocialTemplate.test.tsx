@@ -205,6 +205,23 @@ async function pickHomeStarter(label: string) {
   await flush();
 }
 
+it.each([1, 29])('replaces a social template with a motion remix while keeping %i photos and notes', async count => {
+  const photos = Array.from({ length: count }, (_, i) => ({ ...USER_PHOTO, id: 'photo-' + i }));
+  const harness = createHarness(photos);
+  await flush();
+  await harness.applySocialRemix('Keep the product label');
+  for (let i = 0; i < 100 && !container!.querySelector('.motion-remix'); i++) {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+  }
+  await act(async () => container!.querySelector<HTMLButtonElement>('.motion-remix')!.click());
+  expect(harness.getAttachments()).toEqual([...photos, expect.objectContaining({ kind: 'motion-template' })]);
+  await act(async () => sendBtn().click());
+  await flush();
+  expect(harness.sends[0].text).toContain('Keep the product label');
+  expect(harness.sends[0].meta?.overrideAttachments).toEqual([...photos, expect.objectContaining({ kind: 'motion-template' })]);
+  expect(JSON.stringify(harness.sends[0])).not.toContain('surprise-unboxing');
+});
+
 it('replaces an untouched Apex Drift home starter when remixing a social template without a note', async () => {
   const harness = createHarness();
   await flush();

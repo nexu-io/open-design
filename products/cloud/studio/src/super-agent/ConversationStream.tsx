@@ -3650,16 +3650,16 @@ export function ConversationStream({
               onOpenGame={onOpenGameStudio}
               onMotionRemix={({ id, name, poster, prompt }) => {
                 const item = { kind: 'motion-template' as const, id, title: name, previewUrl: poster };
-                const retained = attachmentsRef.current.filter(resource => resource.kind !== 'motion-template');
-                if (retained.length >= MAX_TURN_ATTACHMENTS) {
+                const keepResource = (resource: SuperAgentResourceAttachment) => !isExplicitProjectTemplate(resource);
+                if (attachmentsRef.current.filter(keepResource).length >= MAX_TURN_ATTACHMENTS) {
                   onError(t('Remove an attachment to make room for the template.'));
                   return;
                 }
                 for (const mention of composerRef.current?.getSnapshot().mentions ?? []) {
-                  if (mention.kind === 'motion-template') composerRef.current?.removeMentionByKey(resourceKey(mention));
+                  if (isExplicitProjectTemplate(mention)) composerRef.current?.removeMentionByKey(resourceKey(mention));
                 }
                 applyHomeExample(prompt);
-                updatePickedResources([...retained, item]);
+                updatePickedResources([...attachmentsRef.current.filter(keepResource), item]);
                 handleApplyTemplate({ remix: true });
               }}
               active={active}
