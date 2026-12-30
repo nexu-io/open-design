@@ -19,6 +19,7 @@ import { navigate as navigateCloud } from '../router';
 import {
   exportProjectAsPrintPdf,
   isExportAbortError,
+  sanitizeExportBaseName,
   type CloudBrowserExportProgress,
 } from '../runtime/cloud-export';
 import { runCloudBrowserExport } from '../runtime/cloud-export-image';
@@ -86,7 +87,7 @@ async function triggerCloudDownload(
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = objectUrl;
-  const safeName = (opts.fallbackTitle || 'design').replace(/[^\w\-. ]+/g, '_').trim() || 'design';
+  const safeName = sanitizeExportBaseName(opts.fallbackTitle);
   anchor.download = `${safeName}.${format}`;
   document.body.appendChild(anchor);
   anchor.click();
@@ -350,17 +351,18 @@ export function CloudFileViewer(props: CloudEditorProps) {
     }
   }
 
-  function handleSourceChange(nextSource: boolean) {
+  function handleSourceChange(nextSource: boolean): boolean {
     if (!nextSource && !isPreviewableDesignFile(path, manifest, { archived, writable: canWriteFile })) {
       const candidates = version ? [entryPath] : [project.entryPath, ...manifest.map(item => item.path)];
       const previewTarget =
         candidates.find(candidate => candidate && manifest.some(item => item.path === candidate) && /\.(?:html?|md|markdown)$/i.test(candidate))
         ?? candidates.find(candidate => candidate && manifest.some(item => item.path === candidate) && isPreviewableDesignFile(candidate, manifest, { archived, writable: canWriteFile }));
       if (previewTarget && previewTarget !== path) {
-        if (!selectFile(previewTarget)) return;
+        if (!selectFile(previewTarget)) return false;
       }
     }
     setSource(nextSource);
+    return true;
   }
 
   const toggle = useCallback((next: CloudPanel) => {
@@ -422,6 +424,15 @@ export function CloudFileViewer(props: CloudEditorProps) {
 
   function download(format: CloudExportFormat) {
     const filePath = activeExportPath;
+    if (format === 'png' || format === 'jpg') {
+      host?.track('element_clicked', {
+        page: 'studio',
+        area: 'design_studio',
+        element: 'export_start',
+        work_id: projectId,
+        option_value: format,
+      });
+    }
     if (format === 'html' || format === 'zip') {
       void run(
         () =>
@@ -542,9 +553,10 @@ export function CloudFileViewer(props: CloudEditorProps) {
       toggle={toggle}
       filesView={filesView}
       onFilesViewChange={open => {
-        if (open && !canLeaveDocument()) return;
+        if (open && !canLeaveDocument()) return false;
         if (open && panel) toggle(panel);
         setFilesView(open);
+        return true;
       }}
       viewport={viewport}
       onViewportChange={setViewport}

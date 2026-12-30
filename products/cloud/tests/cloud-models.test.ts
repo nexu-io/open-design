@@ -162,10 +162,20 @@ describe('cloud turn model', () => {
     await rejects(resolveCloudTurnModel({}, { model: 'vela/retired' }, PILOT_RUNTIME_ID, load(MODELS)), 400, 'MODEL_UNAVAILABLE');
   });
 
-  it('reports cloud models unavailable when the list cannot be read or is empty', async () => {
-    await rejects(resolveCloudTurnModel({}, {}, PILOT_RUNTIME_ID, load(null)), 503, 'CLOUD_MODELS_UNAVAILABLE');
-    await rejects(resolveCloudTurnModel({}, {}, PILOT_RUNTIME_ID, load([])), 503, 'CLOUD_MODELS_UNAVAILABLE');
-  });
+  for (const [action, chat, input] of [
+    ['starting a chat', {}, {}],
+    ['switching models', { threadId: 'session-1', model: 'vela/claude-haiku-5.5' }, { model: 'vela/claude-sonnet-5.5' }],
+  ] as const) {
+    it(`distinguishes an empty plan from a catalog failure when ${action}`, async () => {
+      await rejects(resolveCloudTurnModel(chat, input, PILOT_RUNTIME_ID, load(null)), 503, 'CLOUD_MODELS_UNAVAILABLE');
+      await assert.rejects(resolveCloudTurnModel(chat, input, PILOT_RUNTIME_ID, load([])), {
+        name: 'CloudTurnError',
+        status: 400,
+        code: 'MODEL_UNAVAILABLE',
+        message: 'No cloud models on your current plan.',
+      });
+    });
+  }
 
   it('allows switching to another listed model once the conversation has a Pilot session without MODEL_LOCKED', async () => {
     const chat = { runtimeId: PILOT_RUNTIME_ID, model: 'vela/claude-haiku-5.5', threadId: 'session-1' };
@@ -503,11 +513,22 @@ describe('public cloud model catalog and fallback', () => {
     let unavailable = false;
     const alternate = { ...HAIKU, provider: 'other' };
     const vision = { ...SONNET, id: 'vision', inputModalities: ['text', 'image'] };
+    let malformedCatalog: unknown;
     const reader = { ...vision, id: 'reader', inputModalities: ['text', 'file'], outputModalities: ['text'] };
     const generators = ['image', 'video', 'audio'].map(id => ({ ...SONNET, id, outputModalities: ['text', id] }));
     const publicModels = [HAIKU, SONNET, alternate, vision, reader, ...generators, { ...vision, id: 'unlisted' }];
     const server = createServer((req, res) => {
       if (req.method === 'GET' && req.url === '/v1/models') {
+        if (req.headers.authorization === 'Bearer malformed-ticket') {
+          res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(malformedCatalog));
+          return;
+        }
+        if (req.headers.authorization === 'Bearer created-ticket' || req.headers.authorization === 'Bearer partial-ticket') {
+          const partial = req.headers.authorization === 'Bearer partial-ticket';
+          res.writeHead(partial ? 206 : 201, { 'content-type': 'application/json' })
+            .end(JSON.stringify({ models: partial ? [HAIKU] : [] }));
+          return;
+        }
         if (req.headers.authorization === 'Bearer empty-ticket') {
           res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ models: [] }));
           return;
@@ -608,7 +629,22 @@ describe('public cloud model catalog and fallback', () => {
       assert.deepEqual(guest?.previewModels, [
         { provider: HAIKU.provider, id: HAIKU.id, label: HAIKU.label, minPlan: 'go' }, imageChat, paid, fileChat, other,
       ]);
+      for (const payload of [{}, { models: {} }, { models: [null, { id: 'missing-provider' }] }]) {
+        malformedCatalog = payload;
+        const access = makeAccess('malformed-ticket').access;
+        const runtime = (await quiet(() => registry.directory(origin, access))).runtimes[0];
+        assert.equal(runtime?.status, 'offline', JSON.stringify(payload));
+        assert.equal(runtime?.emptyModelGrant, undefined);
+        assert.equal(runtime?.agents[0]?.previewModels, undefined);
+      }
+      const partial = (await registry.directory(origin, makeAccess('partial-ticket').access)).runtimes[0];
+      assert.deepEqual(partial?.agents[0]?.models, freeDir.runtimes[0]?.agents[0]?.models);
       const empty = (await registry.directory(origin, makeAccess('empty-ticket').access)).runtimes[0];
+      const created = (await registry.directory(origin, makeAccess('created-ticket').access)).runtimes[0];
+      assert.deepEqual(created, empty);
+      assert.equal(empty?.status, 'online');
+      assert.equal(empty?.emptyModelGrant, true);
+      assert.equal(empty?.error, undefined);
       assert.deepEqual(empty?.agents[0]?.models, []);
       assert.deepEqual(empty?.runnableAgentIds, []);
       assert.deepEqual(empty?.agents[0]?.previewModels, guest?.previewModels);
@@ -647,6 +683,7 @@ describe('public cloud model catalog and fallback', () => {
       const down = makeAccess('pro-ticket', () => new CloudTurnError(503, 'PILOT_AUTH_UNAVAILABLE', 'AMR down'));
       const degraded503 = await quiet(() => registry.directory('https://app.example.test', down.access));
       assert.equal(down.opens(), 2);
+      assert.equal(degraded503.runtimes[0]?.emptyModelGrant, undefined);
       assert.equal(degraded503.runtimes[0]?.status, 'offline');
       assert.equal(degraded503.runtimes[0]?.agents[0]?.previewModels, undefined);
 

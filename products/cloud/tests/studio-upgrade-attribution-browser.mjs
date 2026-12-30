@@ -114,7 +114,7 @@ test('signed-in Studio preserves landing attribution on upgrade links and API re
       const json = data => route.fulfill({ json: data });
       if (pathname === '/auth/upgrade-handoff') return route.fulfill({ body: 'Mock subscription handoff' });
       if (pathname === '/auth/session') return json({ authenticated: true });
-      if (pathname.endsWith('/account/summary')) return json({ authenticated: true, authMode: 'oidc', user: { id: 'test-user', appUserId: 'usr_test' }, activeWorkspace: { id: 'test-workspace' }, billing: { plan: 'free', signupGrantUsage: { enabled: true, defaultImageModelId: null, models: [], status: 'ineligible', balanceUsd: '0', expiresAt: null } } });
+      if (pathname.endsWith('/account/summary')) return json({ authenticated: true, authMode: 'oidc', user: { id: 'test-user', appUserId: 'usr_test' }, activeWorkspace: { id: 'test-workspace', externalWorkspaceId: 'ws_test' }, billing: { plan: 'free', signupGrantUsage: { enabled: true, defaultImageModelId: null, models: [], status: 'ineligible', balanceUsd: '0', expiresAt: null } } });
       if (pathname.includes('/template-catalog')) return json({ items: [], total: 0, next: null, catalogVersion: 'test' });
       if (pathname.endsWith('/agent-runtimes')) return json({ deploymentMode: 'cloud', defaultRuntimeId: PILOT_RUNTIME_ID, localDirectAvailable: false, runtimes: [] });
       if (pathname.endsWith('/projects')) return json({ projects: [], sessions: [] });

@@ -73,7 +73,7 @@ export function CreationHome(props: ComponentProps<typeof CreationLanding> | { c
   return <CreationLanding {...props} />;
 }
 
-function CreationLanding({ active, composer, media, examples, templates, onHomePrompt, onEnterMode, onOpenModelHub }: {
+function CreationLanding({ active, composer, media, examples, templates, onModeIntent, onHomePrompt, onEnterMode, onOpenModelHub }: {
   active: boolean;
   composer: ReactNode;
   media?: {
@@ -87,6 +87,7 @@ function CreationLanding({ active, composer, media, examples, templates, onHomeP
   };
   examples: ReactNode;
   templates: ReactNode;
+  onModeIntent?: () => void;
   onHomePrompt: (prompt: string) => void;
   onOpenModelHub?: (id: string) => void;
   onEnterMode: (mode: SuperAgentCreationModeId, designModule?: SuperAgentDesignModuleId, patch?: Partial<ModeComposerOptions>) => void;
@@ -171,7 +172,7 @@ function CreationLanding({ active, composer, media, examples, templates, onHomeP
       </Suspense>
       {examples}
       <div ref={prioritizeVisibleCovers} className="om-sa-starter-grid">
-        <Button type="button" variant="plain" className="om-sa-starter-card om-sa-game-feature" aria-label={t(GAME_STARTER.title)} onClick={() => openStarter(GAME_STARTER, 1)}>
+        <Button type="button" variant="plain" className="om-sa-starter-card om-sa-game-feature" aria-label={t(GAME_STARTER.title)} onPointerEnter={onModeIntent} onClick={() => openStarter(GAME_STARTER, 1)}>
           <span className="om-sa-starter-surface">
             <span className="om-sa-game-copy">
               <strong>{gameTitleStart}<span className="om-sa-game-title-accent">{gameTitleAccent}</span>{gameTitleEnd}</strong>
@@ -188,6 +189,7 @@ function CreationLanding({ active, composer, media, examples, templates, onHomeP
             aria-label={card.hub === 'seedance-2-6' ? card.title : undefined}
             data-starter={card.key}
             data-hub={card.hub}
+            onPointerEnter={card.hub || card.homePrompt ? undefined : onModeIntent}
             onClick={() => openStarter(card, index + 2)}
           >
             {card.hub === 'seedance-2-6' ? (

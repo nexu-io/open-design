@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { safeLocalStorage } from '../utils/safeStorage';
 
 const fixture = vi.hoisted(() => {
@@ -150,6 +150,52 @@ it('ignores a late popup probe when the user chooses another method in the same 
   expect(attempt.current()).toBe(true);
   expect(window.location.assign).not.toHaveBeenCalled();
   await attempt.exchange(email);
+  expect(options.complete).toHaveBeenCalledOnce();
+});
+
+it.each(['ordinary', 'doNotTrack', 'globalPrivacyControl', 'tracking=off'])('carries %s tracking through hosted popup confirmation', async signal => {
+  const original = location.href;
+  onTestFinished(() => {
+    history.replaceState(null, '', original);
+    document.cookie = 'od_device_id=; Max-Age=0; Path=/';
+  });
+  document.cookie = 'od_device_id=11111111-1111-4111-8111-111111111111; Path=/';
+  if (signal === 'tracking=off') history.replaceState(null, '', '/?tracking=off');
+  if (signal === 'doNotTrack') vi.stubGlobal('navigator', { doNotTrack: '1' });
+  if (signal === 'globalPrivacyControl') vi.stubGlobal('navigator', { globalPrivacyControl: true });
+  const popup = { closed: false, close: vi.fn(), focus: vi.fn(), location: { replace: vi.fn() } } as unknown as Window;
+  vi.spyOn(window, 'open').mockReturnValue(popup);
+  read.mockResolvedValueOnce(Response.json({ url: 'https://accounts.google.com/authorize' }));
+  read.mockResolvedValueOnce(Response.json({ popupReady: true }));
+  const pending = begin().popup('google');
+  await vi.advanceTimersByTimeAsync(1);
+  const callback = new URL(JSON.parse(String(vi.mocked(fetch).mock.calls[0]![1]?.body)).callbackURL).searchParams;
+  const attemptId = callback.get('popup_id');
+  // The opener can lose the original signal while the provider window is open.
+  history.replaceState(null, '', original);
+  vi.stubGlobal('navigator', { doNotTrack: '0' });
+  deliverBrowserEvent(window, new MessageEvent('message', {
+    origin: location.origin, source: popup,
+    data: { type: 'om:auth-popup-result', status: 'success', ts: Date.now(), attemptId },
+  }));
+  await pending;
+  expect(options.complete).toHaveBeenCalledOnce();
+  const frame = new URL(vi.mocked(odSilentSignInFrame.run).mock.calls[0]![0], location.origin).searchParams;
+  expect(frame.get('returnTo')).toBe('/auth/silent-complete?popup_id=' + attemptId);
+  for (const params of [callback, frame]) {
+    expect(params.get('tracking')).toBe(signal === 'ordinary' ? null : 'off');
+    expect(params.has('device_id')).toBe(signal === 'ordinary');
+  }
+});
+
+it('honors a new browser opt-out when confirming a hosted email login', async () => {
+  const attempt = begin();
+  attempt.chooseEmail();
+  vi.stubGlobal('navigator', { globalPrivacyControl: true });
+  await attempt.exchange(email);
+  const frame = new URL(vi.mocked(odSilentSignInFrame.run).mock.calls[0]![0], location.origin);
+  expect(frame.searchParams.get('tracking')).toBe('off');
+  expect(frame.searchParams.has('device_id')).toBe(false);
   expect(options.complete).toHaveBeenCalledOnce();
 });
 

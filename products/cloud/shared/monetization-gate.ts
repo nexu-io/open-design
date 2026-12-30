@@ -81,13 +81,21 @@ export const BALANCE_GATE_ERROR_CODES: ReadonlySet<string> = new Set<string>([
   ...BILLING_ATTENTION_ERROR_CODES,
 ]);
 
-export const CONCURRENCY_GATE_ERROR_CODES: ReadonlySet<string> = new Set<string>([
+// Explicit account/workspace limits only. Supplier capacity errors and bare 429s are separate.
+export const CONCURRENCY_GATE_CODE_LIST = [
   'concurrency_limit',
   'concurrency_limit_exceeded',
+  'media_concurrency_limit_exceeded',
+  'model_limit_exceeded',
   'video_concurrency_limit_exceeded',
+  'image_concurrency_limit_exceeded',
+  'audio_concurrency_limit_exceeded',
+  'model_concurrency_limit_exceeded',
   'too_many_concurrent_tasks',
   'tier_limit_exceeded',
-]);
+] as const;
+
+export const CONCURRENCY_GATE_ERROR_CODES: ReadonlySet<string> = new Set(CONCURRENCY_GATE_CODE_LIST);
 
 /** Resolves the AMR plan concurrency slot cap for a normalized OpenDesign subscription tier. */
 export function resolvePlanConcurrencySlotCap(plan: string | null | undefined): number {
@@ -264,7 +272,7 @@ export function classifyMonetizationGateError(
   if (code && CONCURRENCY_GATE_ERROR_CODES.has(code)) {
     return { kind: 'concurrency', reason: 'concurrency_limit' };
   }
-  // Telemetry normalizes tier/video concurrency rejections (and some HTTP 402 quota errors, OPEND-6984)
+  // Telemetry normalizes tier/media concurrency rejections (and some HTTP 402 quota errors, OPEND-6984)
   // to `RATE_LIMITED`; classify concurrency or explicit 402/quota exhaustion before returning null.
   if (code === 'rate_limited') {
     if (CONCURRENCY_LIMIT_ERROR_RE.test(message)) {

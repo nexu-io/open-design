@@ -206,6 +206,10 @@ const rawConfigSchema = z.object({
   // Contract 2 (TV): SuperAgent internal HTTP bridge to independent `services/opentv-api` (`/api/internal/opentv/*`).
   OPENTV_INTERNAL_BASE_URL: optionalUrl,
   OPENTV_SUPERAGENT_SERVICE_TOKEN: optionalNonEmptyString.pipe(z.string().min(16).optional()),
+  // Feature flag enabling the Phase-1 standalone `workflow-apps-api` iframe host shell on `/apps/:slug`.
+  // Keep `false` on production `/apps/drama-ad` traffic until the follow-up #1965 parity PR lands
+  // (template timeline, product photo staging, paid/split retries, clip recovery, and Python finishing).
+  WORKFLOW_APPS_STANDALONE_ENABLED: booleanEnv.default(false),
   // Pilot's confidential OAuth client: it refreshes each turn's OpenGame MCP tokens at `POST /oauth/token` (OPEND-6188).
   PILOT_OAUTH_CLIENT_ID: optionalNonEmptyString.pipe(z.string().max(128).optional()),
   PILOT_OAUTH_CLIENT_SECRET: optionalNonEmptyString.pipe(z.string().min(32).optional()),
@@ -247,6 +251,7 @@ const rawConfigSchema = z.object({
   APP_PILOT_ALLOW_EVAL_SKILL_OVERRIDE: booleanEnv.default(false),
   // Hand Game routes to the shell.
   APP_GAME_SHELL_ENABLED: booleanEnv.default(false),
+  APP_STUDIO_SHELL_DECLARATION: booleanEnv.default(false).describe('Declare eligible Studio documents to the gateway'),
   // OpenGame defaults to the Game shell setting unless the Motion mount is configured separately.
   APP_MOTION_LANE_ENABLED: booleanEnv.optional(),
   APP_GAME_ARCHIVE_IMPORT_ENABLED: booleanEnv.default(false),

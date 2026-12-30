@@ -32,6 +32,7 @@ export function makeAuth(overrides: Partial<AuthContext> = {}): AuthContext {
 }
 
 export async function createHarness(options?: {
+  authenticate?: MiddlewareHandler<AuthEnv>;
   catalog?: import('../../src/services/html-community/ports.ts').HtmlCatalogPort;
   reviewConfig?: import('../../src/services/html-community/review-card.ts').ReviewConfig;
   store?: ReturnType<typeof createInMemoryHtmlCommunityStore>;
@@ -73,13 +74,13 @@ export async function createHarness(options?: {
     adminToken,
   });
 
-  const authenticate: MiddlewareHandler<AuthEnv> = async (c, next) => {
+  const authenticate: MiddlewareHandler<AuthEnv> = options?.authenticate ?? (async (c, next) => {
     const uid = c.req.header('x-test-user');
     if (!uid) return c.json({ error: { code: 'UNAUTHORIZED', message: 'Sign in required' } }, 401);
     const role = (c.req.header('x-test-role') as 'viewer' | 'editor' | 'owner') || 'viewer';
     c.set('auth', makeAuth({ userId: uid, appUserId: uid, role }));
     return next();
-  };
+  });
 
   const app = new Hono<AuthEnv>();
   app.route(
@@ -87,6 +88,7 @@ export async function createHarness(options?: {
     createHtmlCommunityRoutes({
       service,
       authenticate,
+      publicUrl: (_request, path) => appOrigin + path,
       gateway: options?.billing ? { getBillingSummary: async () => ({ ...options.billing!, mediaEntitlement: 'unknown' as const }) } : {},
       authStore: {
         findUserById: async (id) => (users.get(id) as never) ?? null,

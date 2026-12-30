@@ -8,6 +8,10 @@
   --motion-dialog-scrim: var(--motion-overlay);
   --motion-dialog-backdrop: none;
 }
+/* The embedded sign-in canvas and its controls share a dedicated surface. */
+[data-motion-studio] .om-dialog.om-embedded-auth {
+  --motion-floating-surface: var(--motion-auth-dialog);
+}
 /* Base UI portals and standalone dialogs keep their original light surfaces.
    Scope the dark fill to the outer panel, leaving fields and tooltips alone. */
 :root[data-motion-ui][data-motion-studio]:not([data-theme="paper"], [data-theme="light"]) :is(

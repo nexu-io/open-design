@@ -128,7 +128,8 @@ export function SoundComposer({
   const cloudProvider = unifiedCloudOnly ? gateway?.status.providers[0] : undefined;
   const cloudMediaLocked = needsUnifiedCloudMediaUpgrade(gateway?.status.providers);
   const cloudUpgradeNeeded = cloudMediaLocked && !failed && !studio.guestPreview && !cloudGuestSubmit;
-  const hostedPlanUpgrade = cloudWeb && cloudProvider && !selected && !cloudMediaLocked && !hasFreeWalletMediaAccess(cloudProvider) && cloudProvider.mediaEntitlement !== 'included'
+  const hostedPlanUpgrade = cloudWeb && !cloudGuestSubmit && !failed && !available.length
+    && cloudProvider?.mediaEntitlement === 'not-included' && !hasFreeWalletMediaAccess(cloudProvider)
     ? upgradePlan(account)
     : undefined;
   const entitlementGate = hostedPlanUpgrade
@@ -137,6 +138,7 @@ export function SoundComposer({
         pageName="creative_studio"
         studioId={studio.destination.studio.id}
         modality="audio"
+        planRestricted
       />
     )
     : null;
@@ -549,7 +551,36 @@ export function SoundComposer({
   const hasPicker = (!cloudGuestSubmit || (home && studio.guestPreview)) && gateway && !failed && compatible.length > 0;
   const modelPicker = <>
     {studio.guestPreview && !home ? (
-      <GenerationModelPickers models={compatible} preferred={preferred} modelHeading={fallbackModelHeading} disabled={!compatible.length} onChoose={studio.chooseModel} />
+      <GenerationModelPickers
+        models={compatible}
+        providers={gateway?.status.providers}
+        preferred={preferred}
+        modelHeading={fallbackModelHeading}
+        disabled={!compatible.length}
+        guestLocked={cloudGuestSubmit}
+        onLockedModelClick={() => {
+          const entryId = tracking.newTrackingId();
+          trackV2ElementClicked(
+            {
+              page: 'studio',
+              scene: 'audio',
+              area: 'entitlement_gate',
+              element: cloudGuestSubmit ? 'sign_in' : 'upgrade',
+              hook_id: 'model_switcher_gate',
+              entry_id: entryId,
+            },
+            v2SoundCtx,
+          );
+          openModelPickerPricing({
+            locale,
+            entryId,
+            studioId,
+            modality: 'audio',
+            account,
+          });
+        }}
+        onChoose={studio.chooseModel}
+      />
     ) : hasPicker ? (
       <CreationModelPicker
         layout={home ? 'dock' : 'default'}
@@ -884,7 +915,7 @@ export function SoundComposer({
       </div>
 
       <div className="om-creation-submit om-sound-submit">
-        {!accountNotIncluded && entitlementGate}
+        {entitlementGate}
         <Button
           type="button"
           variant="plain"

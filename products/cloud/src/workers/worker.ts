@@ -36,6 +36,7 @@ import {
   QueueService,
   extractTraceCarrier,
   hasWaitingUserRenderWork,
+  uploadDelivery,
   validateBlobGcPayload,
   validateMediaGeneratePayload,
   validateMediaIngestPayload,
@@ -339,40 +340,47 @@ export async function startMediaWorker(deps: MediaWorkerDeps): Promise<Worker[]>
   const coordination = new RedisMediaQueueCoordinationStore(generateStateConn);
   const downloadSemaphore = createMediaDownloadSemaphore();
 
-  const mediaIngestWorker = new Worker(
-    QUEUE_NAMES.mediaIngest,
-    async (job: Job) =>
-      runWorkerJobWithLens(lens, QUEUE_NAMES.mediaIngest, job, () =>
-        runWithBullMqJobDuration(QUEUE_NAMES.mediaIngest, async () => {
-          const name = job.name as MediaIngestJobName;
-          const validated = validateMediaIngestPayload(name, job.data);
-          return processMediaIngestJob(
-            {
-              db,
-              storage,
-              eventBus,
-              queues,
-              library,
-              libraryQuota,
-              ...(name === 'index_chat_outputs' || name === 'shelf_index' ? { shelf: gameShelf() } : {}),
-              prismPublicationIndex,
-              logger: logger.child({ queue: QUEUE_NAMES.mediaIngest, bullJobId: job.id, jobName: name }),
-              workerId,
-              allowDohFakeIpFallback: config.ALLOW_DOH_FAKEIP_FALLBACK,
-              libraryQuotaReservationTtlSec: config.LIBRARY_QUOTA_RESERVATION_TTL_SEC, libraryQuotaHardBlockEnabled: config.LIBRARY_QUOTA_HARD_BLOCK_ENABLED, libraryQuotaFailOpen: config.LIBRARY_QUOTA_BILLING_UNAVAILABLE_POLICY === 'fail_open',
-              isFinalAttempt: (job.attemptsMade + 1) >= (job.opts?.attempts ?? 1),
-            },
-            name,
-            validated,
-          );
-        }),
-      ),
-    {
-      connection: ingestConn,
-      concurrency: ingestConcurrency,
-      lockDuration: 120_000,
-    },
-  );
+  const ingestWorker = (queue: typeof QUEUE_NAMES.mediaIngest | typeof QUEUE_NAMES.mcpImageIngest, concurrency: number) =>
+    new Worker(
+      queue,
+      async (job: Job) =>
+        runWorkerJobWithLens(lens, queue, job, () =>
+          runWithBullMqJobDuration(queue, async () => {
+            const name = job.name as MediaIngestJobName;
+            const validated = validateMediaIngestPayload(name, job.data);
+            if (name === 'upload_commit' && !uploadDelivery(validated)) {
+              throw new Error('Missing BullMQ upload delivery');
+            }
+            return processMediaIngestJob(
+              {
+                db,
+                storage,
+                eventBus,
+                queues,
+                library,
+                libraryQuota,
+                ...(name === 'index_chat_outputs' || name === 'shelf_index' ? { shelf: gameShelf() } : {}),
+                prismPublicationIndex,
+                logger: logger.child({ queue, bullJobId: job.id, jobName: name }),
+                workerId,
+                allowDohFakeIpFallback: config.ALLOW_DOH_FAKEIP_FALLBACK,
+                libraryQuotaReservationTtlSec: config.LIBRARY_QUOTA_RESERVATION_TTL_SEC, libraryQuotaHardBlockEnabled: config.LIBRARY_QUOTA_HARD_BLOCK_ENABLED, libraryQuotaFailOpen: config.LIBRARY_QUOTA_BILLING_UNAVAILABLE_POLICY === 'fail_open',
+                isFinalAttempt: (job.attemptsMade + 1) >= (job.opts?.attempts ?? 1),
+              },
+              name,
+              validated,
+            );
+          }),
+        ),
+      {
+        connection: ingestConn,
+        concurrency,
+        lockDuration: 120_000,
+      },
+    );
+
+  const mediaIngestWorker = ingestWorker(QUEUE_NAMES.mediaIngest, ingestConcurrency);
+  const mcpImageWorker = ingestWorker(QUEUE_NAMES.mcpImageIngest, 1);
 
   const MEDIA_GENERATE_REQUEUED = Symbol('media-generate-requeued');
   const mediaGenerateWorker = new Worker(
@@ -456,7 +464,7 @@ export async function startMediaWorker(deps: MediaWorkerDeps): Promise<Worker[]>
       runWorkerJobWithLens(lens, QUEUE_NAMES.blobGc, job, () =>
         runWithBullMqJobDuration(QUEUE_NAMES.blobGc, async () => {
           const name = job.name as BlobGcJobName;
-          return processBlobGcJob({ db, storage, logger: logger.child({ queue: QUEUE_NAMES.blobGc, bullJobId: job.id, jobName: name }) }, name, validateBlobGcPayload(name, job.data));
+          return processBlobGcJob({ db, storage, queues, eventBus, logger: logger.child({ queue: QUEUE_NAMES.blobGc, bullJobId: job.id, jobName: name }) }, name, validateBlobGcPayload(name, job.data));
         }),
       ),
     {
@@ -466,9 +474,11 @@ export async function startMediaWorker(deps: MediaWorkerDeps): Promise<Worker[]>
     },
   );
 
-  const allWorkers = [mediaIngestWorker, mediaGenerateWorker, blobGcWorker];
+  const allWorkers = [mediaIngestWorker, mcpImageWorker, mediaGenerateWorker, blobGcWorker];
   const pendingMediaFailures = attachMediaWorkerFailureHandlers({
     workers: allWorkers,
+    storage,
+    queues,
     db,
     eventBus,
     cloudTracking,
@@ -494,7 +504,7 @@ export async function startMediaWorker(deps: MediaWorkerDeps): Promise<Worker[]>
     ingestConcurrency,
     generateConcurrency,
     ...workflowStitch,
-    queues: [QUEUE_NAMES.mediaIngest, QUEUE_NAMES.mediaGenerate, QUEUE_NAMES.blobGc],
+    queues: [QUEUE_NAMES.mediaIngest, QUEUE_NAMES.mcpImageIngest, QUEUE_NAMES.mediaGenerate, QUEUE_NAMES.blobGc],
     blobGcGraceSeconds: config.BLOB_GC_GRACE_SECONDS,
   });
 
@@ -846,7 +856,7 @@ export async function startWorkerRuntime(options: StartWorkerRuntimeOptions): Pr
 
   const metricsQueues =
     role === 'media'
-      ? [queues.mediaIngest, queues.mediaGenerate, queues.blobGc]
+      ? [queues.mediaIngest, queues.mcpImageIngest, queues.mediaGenerate, queues.blobGc]
       : [queues.renderExport];
   let metricsServer: WorkerMetricsServerHandle | null = null;
 

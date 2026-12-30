@@ -1,10 +1,13 @@
+import { hostedDiscoverySchema } from './hosted-discovery-schema.ts';
 import { htmlPublishTool, htmlWorkflow } from '../../shared/html-community-mcp.ts';
 import { isHtmlCommunityPublishCall } from './html-community-tools.ts';
 import { publicToolName } from '../../shared/public-names.mjs';
 import { publishApprovalMcpResult, publishApprovalRetry } from '../../shared/mcp-publish-approval.ts';
+import { imageUploadBranches, imageUploadFields } from '../../shared/mcp-image-upload.ts';
 import { externalBillingTools, externalMediaTools } from '../../shared/external-media-mcp.ts';
 import { externalGameTools } from '../../shared/external-game-mcp.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
+import { withQuoteAction } from './media-quote-schema.ts';
 import { assetUseTool } from '../../shared/cloud-asset-tools.ts';
 import { CLIENT_CAPABILITIES_META_KEY, Server, inputRequired } from '@modelcontextprotocol/server';
 import { createToolRegistry } from '../../shared/mcp-registry.ts';
@@ -118,15 +121,15 @@ const mediaToolDefinitions = externalMediaTools.map(({ name, description, action
     .filter(([key]) => fields.includes(key)));
   const inputSchema = {
     type: 'object', required: ['action'], additionalProperties: false,
-    properties: { action: { enum: actions }, ...properties },
+    properties: { action: { enum: actions }, ...properties, ...(name === assetUseTool.name ? imageUploadFields : {}) },
     ...(name === assetUseTool.name ? {
-      oneOf: assetUseTool.inputSchema.oneOf.filter(branch => actions.includes(branch.properties.action.enum[0])),
+      oneOf: [...assetUseTool.inputSchema.oneOf.filter(branch => actions.includes(branch.properties.action.enum[0])), ...imageUploadBranches],
     } : {}),
   };
   const annotations = name === 'openmotion_media_use'
     ? { readOnlyHint: true, openWorldHint: true }
     : tool.annotations;
-  return { ...tool, description, inputSchema, annotations };
+  return { ...tool, description, inputSchema: actions.includes('estimate') ? withQuoteAction(inputSchema) : inputSchema, annotations };
 });
 
 function discoverExternalTools(auth: AuthContext, htmlAgent: boolean) {
@@ -134,7 +137,7 @@ function discoverExternalTools(auth: AuthContext, htmlAgent: boolean) {
   const assetsRead = hasScope(auth, 'assets:read');
   return [
     ...mediaToolDefinitions.filter(tool => assetsRead
-      || (tool.name === assetUseTool.name && hasScope(auth, 'media:generate'))),
+      || (tool.name === assetUseTool.name && (hasScope(auth, 'media:generate') || hasScope(auth, 'assets:write')))),
     ...(assetsRead ? externalBillingTools : []),
     ...externalGameTools.filter(tool => canDiscoverExternalGameTool(auth, tool.name)),
     ...(canDiscoverExternalSocialCatalogTool(auth) ? [externalSocialCatalogTool] : []),
@@ -215,7 +218,7 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
         name: tool.name,
         title: tool.title,
         description: tool.description,
-        inputSchema: tool.inputSchema as { type: 'object'; [key: string]: unknown },
+        inputSchema: (options.hostedOpenGame ? hostedDiscoverySchema(tool.inputSchema) : tool.inputSchema) as { type: 'object'; [key: string]: unknown },
         annotations: tool.annotations,
         ...('_meta' in tool && tool._meta ? { _meta: tool._meta } : {}),
       })),

@@ -18,18 +18,20 @@ import { useI18n } from '../../i18n/I18n';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { GallerySearchField } from '../../motion/GalleryFilters';
 import { reportCreativeClick } from '../../motion/exploreTracking';
+import { discardDeferredGuestDraft } from '../../motion/guestAction';
 import { newTrackingId } from '../../motion/reporting';
 import { trackV2ElementClicked, trackV2SearchFinished } from '../../motion/trackingV2';
 import { sanitizeSnakeEnum, sanitizeV2EntityId } from '../../../../tracking/v2/contract.ts';
 import designArtwork from '../../motion/scene-art/studio-glass-sculpture.avif';
 import { useIntegrationInfo } from '../../motion/useIntegrationInfo';
 import { isDeferredP2Error } from '../../motion/p2Deferred';
-import { BrandKitPicker, type SelectedBrandKit } from '../BrandKitPicker';
+import { BrandKitPicker } from '../BrandKitPicker';
 import { consumePendingDesignRecreateTemplate, designClient, peekCachedDesignSkills, peekCachedDesignTemplates } from '../designClient';
 import { DesignProjectList } from '../DesignProjectList';
 import { DesignTemplateDetailModal } from '../DesignTemplateDetailModal';
 import { ScaledPreviewThumb } from '../ScaledPreviewThumb';
 import designMentionTitlesZh from '../../../../shared/design-mention-titles.zh-CN.json';
+import { useDesignBrief } from './useDesignBrief';
 import { DesignSceneTabs, type DesignTabId } from './DesignSceneTabs';
 import '../../motion/sceneDiscovery.css';
 import '../../motion/assets.css';
@@ -99,17 +101,17 @@ export function DesignScenePage({
   const showToast = toast.showToast;
   const scenario = scene === 'projects' ? null : findDesignScenario(scene) ?? null;
 
-  const [brief, setBrief] = useState('');
+  const {
+    brief, setBrief, selectedBrandKit, setSelectedBrandKit, selectedSkills, setSelectedSkills,
+    selectedTemplates, setSelectedTemplates, manualPrompt, setManualPrompt, mention, setMention, resetBrief,
+  } = useDesignBrief(scenario?.id);
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
-  const [selectedBrandKit, setSelectedBrandKit] = useState<SelectedBrandKit | null>(null);
 
   const initialTemplates = scenario ? peekCachedDesignTemplates({ scenario: scenario.id, limit: 24 })?.items : undefined;
   const [skills, setSkills] = useState<DesignSkillSummary[]>(() => peekCachedDesignSkills() ?? []);
   const [skillQuery, setSkillQuery] = useState('');
-  const [selectedSkills, setSelectedSkills] = useState<DesignSkillSummary[]>([]);
   const [skillOpen, setSkillOpen] = useState(false);
 
-  const [selectedTemplates, setSelectedTemplates] = useState<DesignTemplateSummary[]>([]);
   useEffect(() => {
     if (!scenario) return;
     const pending = consumePendingDesignRecreateTemplate();
@@ -131,7 +133,6 @@ export function DesignScenePage({
   const [deferred, setDeferred] = useState(false);
   const [creating, setCreating] = useState(false);
   const [remixingId, setRemixingId] = useState<string | null>(null);
-  const [manualPrompt, setManualPrompt] = useState<string | null>(null);
   const [previewTemplate, setPreviewTemplate] = useState<DesignTemplateSummary | null>(null);
   const templateTrigger = useRef<HTMLButtonElement>(null);
   const openPreview = (template: DesignTemplateSummary, trigger: HTMLButtonElement) => {
@@ -149,7 +150,6 @@ export function DesignScenePage({
   // @ mention autocomplete state
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const mentionMenuRef = useRef<HTMLDivElement>(null);
-  const [mention, setMention] = useState<{ start: number; end: number; query: string } | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
   const mentionActive = mention !== null;
   useUnsentContent(() => Boolean(selectedBrandKit || selectedTemplates.length || selectedSkills.length)
@@ -168,17 +168,13 @@ export function DesignScenePage({
 
   useEffect(() => {
     setPlaceholderIndex(0);
-    setSelectedTemplates([]);
-    setSelectedSkills([]);
-    setManualPrompt(null);
-    setMention(null);
     setPreviewTemplate(null);
     if (!scenario || scenario.examples.length <= 1) return;
     const id = window.setInterval(() => {
       if (!document.hidden) setPlaceholderIndex(i => (i + 1) % scenario.examples.length);
     }, 6000);
     return () => window.clearInterval(id);
-  }, [scenario?.id]);
+  }, [scenario]);
 
   useEffect(() => {
     designClient.listSkills().then(res => { if (Array.isArray(res?.skills)) setSkills(res.skills); }).catch(() => setSkills([]));
@@ -434,6 +430,13 @@ export function DesignScenePage({
     void copyInstruction(prompt).then(setManualPrompt);
   };
 
+  const openCreatedProject = (id: unknown) => {
+    if (typeof id !== 'string' || !id.trim()) throw new Error(t('Could not create project'));
+    resetBrief();
+    discardDeferredGuestDraft('design');
+    onOpenProject(id.trim());
+  };
+
   const handleCreateBlank = async () => {
     if (!scenario) return;
     trackV2ElementClicked(
@@ -453,7 +456,7 @@ export function DesignScenePage({
         templateId: selectedTemplates[0]?.id ?? null,
         designSystemId: selectedBrandKit?.catalogId ?? selectedBrandKit?.id ?? null,
       });
-      onOpenProject(project.id);
+      openCreatedProject(project?.id);
     } catch (err) {
       if (isDeferredP2Error(err)) {
         setDeferred(true);
@@ -474,7 +477,7 @@ export function DesignScenePage({
         templateId: template.id,
         designSystemId: selectedBrandKit?.catalogId ?? selectedBrandKit?.id ?? null,
       });
-      onOpenProject(project.id);
+      openCreatedProject(project?.id);
     } catch (err) {
       if (isDeferredP2Error(err)) {
         setDeferred(true);

@@ -84,7 +84,7 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
     }
     onJobs?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
   };
-  const model = models[toolId] === undefined ? initialDraft?.model ?? null : models[toolId];
+  const model = models[toolId] === undefined ? initialDraft?.model ?? initialDraft?.chosenModel ?? null : models[toolId];
   const destination = useMemo(() => mediaEditorDestination(editorScene, model), [editorScene, model]);
   const isDefault = (item: StudioScene) => item.id === 'text-to-image' || item.id === 'text-to-video';
   const label = (item: StudioScene) => {

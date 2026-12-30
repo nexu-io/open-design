@@ -28,7 +28,7 @@ function MediaArtwork({ item, preview }: { item: Attachment; preview?: boolean }
 
 // Image generation and Agent use different upload pipelines but share one thumbnail tray.
 export function MotionMediaTray({ children, artwork: Artwork = MediaArtwork, scene, slotLabel, items, localFiles = noLocalFiles, onRemoveLocal, disabled, uploading,
-  libraryOpen = false, canAdd = true, onUpload, onLibrary, onPreview, onRemove }: {
+  libraryOpen = false, canAdd = true, onOpenMedia, onUpload, onLibrary, onPreview, onRemove }: {
   artwork?: ComponentType<{ item: Attachment; preview?: boolean }>;
   scene?: MotionScene;
   items: Attachment[];
@@ -40,6 +40,7 @@ export function MotionMediaTray({ children, artwork: Artwork = MediaArtwork, sce
   children?: ReactNode;
   slotLabel?: string;
   canAdd?: boolean;
+  onOpenMedia?: () => void;
   onUpload: () => void;
   onLibrary: () => void;
   onPreview?: (item: Attachment) => void;
@@ -143,7 +144,10 @@ export function MotionMediaTray({ children, artwork: Artwork = MediaArtwork, sce
         </div>
       )}
       {canAdd && <MotionMediaUpload upload={upload} hasItems={Boolean(all.length)} disabled={disabled} uploading={uploading}
-        onOpen={next => setExpandedAtMenuOpen(next ? expanded : null)}
+        onOpen={next => {
+          setExpandedAtMenuOpen(next ? expanded : null);
+          if (next) onOpenMedia?.();
+        }}
         onUpload={onUpload} onLibrary={onLibrary} />}
     </div>
   );

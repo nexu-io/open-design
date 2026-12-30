@@ -3,12 +3,12 @@ import { Readable } from 'node:stream';
 import {
   ProviderError,
   isTransientNetworkError,
-  publicProviderFetch,
   readCappedText,
   retryRead,
   streamMedia,
   type Fetcher,
 } from '../../gateway/network.ts';
+import { resolveOpenDesignGatewayFetchers } from './opendesign-gateway-fetcher.ts';
 import { OPEN_DESIGN_MAX_SOURCE_REFERENCE_BYTES } from '../../shared/asset-limits.ts';
 import { OPEN_DESIGN_MEDIA_MODELS_PATH } from '../../gateway/opendesign.ts';
 import { httpGatewayError, parseErrorBody, readErrorDetails } from './amr-error.ts';
@@ -22,6 +22,7 @@ import { classifyAudioKind } from '../../shared/audio-kind.ts';
 import { buildAmrVideoSubmitPayload, submitWithAmrVideoAdaptation } from './amr-video-adaptation.ts';
 import { generationOptions, resolveGenerationParameters, validateGenerationOptions } from '../../shared/generation-options.ts';
 import { normalizeImageParameters } from './image-profile-compat.ts';
+import { buildImageWireParameters } from './amr-image-parameters.ts';
 import { buildAudioSubmitRequest } from './opendesign-audio-routing.ts';
 import { featureDeferredP2 } from '../contracts/errors.ts';
 import {
@@ -85,7 +86,7 @@ export interface OpenDesignGatewayOptions {
   userHeaderName?: string;
   /** Product sent as `X-AMR-Client-Source` (defaults to the running product). */
   clientSource?: ProductId;
-  /** Custom HTTP fetcher (defaults to SSRF-pinned `publicProviderFetch` for HTTPS URLs). */
+  /** Custom HTTP fetcher (defaults to per-target routing: `publicProviderFetch` for HTTPS and unconfigured URLs, `fetch` for configured `http://` internal targets). */
   fetcher?: Fetcher;
   /** Custom streaming media fetcher for credential-free output downloads (tests/local HTTP). */
   mediaStreamer?: (url: string, init: RequestInit) => Promise<Response>;
@@ -181,12 +182,10 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     this.workspaceHeaderName = options.workspaceHeaderName ?? 'x-vela-workspace-id';
     this.userHeaderName = options.userHeaderName ?? 'X-OpenDesign-User-Id';
     this.allowHttpTargets = Boolean(options.fetcher) || this.apiUrl.startsWith('http://');
-    const baseFetcher: Fetcher =
-      options.fetcher ??
-      (this.apiUrl.startsWith('https://') ? publicProviderFetch : fetch);
     const internalTargets = [this.apiUrl, this.linkUrl, ...(this.asrUrl ? [this.asrUrl] : [])];
-    this.rawFetcher = baseFetcher;
-    this.fetcher = options.wrapFetcher ? options.wrapFetcher(baseFetcher, internalTargets) : baseFetcher;
+    ({ rawFetcher: this.rawFetcher, fetcher: this.fetcher } = resolveOpenDesignGatewayFetchers({
+      customFetcher: options.fetcher, internalTargets, allowHttpTargets: this.allowHttpTargets, wrapFetcher: options.wrapFetcher,
+    }));
     this.mediaStreamer =
       options.mediaStreamer ??
       (options.fetcher
@@ -212,6 +211,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     url: string,
     init: RequestInit,
     timeoutMs = this.requestTimeoutMs,
+    preserveVideoParameters = false,
   ): Promise<{ body: Record<string, unknown>; headers: Headers }> {
     const callerSignal = init.signal;
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
@@ -253,7 +253,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
         return { body: { task_id: body.task_id }, headers: response.headers };
       }
       const retryAfterHeader = typeof response.headers?.get === 'function' ? response.headers.get('retry-after') : null;
-      throw httpGatewayError(response.status, body, parseGatewayRetryAfterMs(retryAfterHeader));
+      throw httpGatewayError(response.status, body, parseGatewayRetryAfterMs(retryAfterHeader), preserveVideoParameters);
     }
 
     if (!rawText.trim()) return { body: {}, headers: response.headers };
@@ -272,6 +272,15 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
 
   private async requestJson(url: string, init: RequestInit, timeoutMs = this.requestTimeoutMs): Promise<Record<string, unknown>> {
     return (await this.requestJsonWithHeaders(url, init, timeoutMs)).body;
+  }
+
+  async estimateMedia(ctx: GatewayCallContext, spec: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.requestJson(`${this.apiUrl}/api/v1/media/pricing/estimate`, {
+      method: 'POST',
+      headers: this.buildHeaders(ctx, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ ...spec, mode: 'exact' }),
+      signal: ctx.signal,
+    }, Math.min(3_000, this.requestTimeoutMs));
   }
 
   async listMediaModels(
@@ -673,7 +682,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
       if (modelForValidation.imageAccess === 'grant' && !input.requireSignupGrant) {
         throw new GatewayError('invalid_request', 'This model requires signup credit.', { status: 403, retryable: false });
       }
-      const wireParams = this.buildImageWireParameters(resolved);
+      const wireParams = buildImageWireParameters(resolved);
       const imageIds = input.inputs.map((entry) => entry.remoteAssetId);
       const isEdit =
         imageIds.length > 0 || (Array.isArray(resolved.images) && resolved.images.length > 0);
@@ -701,7 +710,7 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
       });
     }
 
-    const postSubmit = (submitPayload: Record<string, unknown>, idempotencyKey: string) => this.requestJson(`${mediaApi}${endpoint}`, {
+    const postSubmit = (submitPayload: Record<string, unknown>, idempotencyKey: string) => this.requestJsonWithHeaders(`${mediaApi}${endpoint}`, {
       method: 'POST',
       headers: this.buildHeaders(ctx, {
         'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey,
@@ -709,14 +718,14 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
         ...(this.apiUrl === 'https://amr-api.open-design.ai' && { 'X-Source-Product': 'openmotion', 'X-OpenMotion-Job-Id': input.jobId }),
       }),
       body: JSON.stringify(submitPayload), signal: ctx.signal,
-    });
+    }, this.requestTimeoutMs, input.preserveVideoParameters).then(({ body }) => body);
     const rethrowOrTimeout = async (err: unknown): Promise<never> => {
       if (ctx.signal?.aborted || !isTimeoutErrorLike(err)) throw err;
       throw new GatewayError('upstream_timeout', undefined, { outcomeUnknown: true });
     };
     const submitted = await submitWithAmrVideoAdaptation({
       modality: input.modality, payload, baseIdempotencyKey: ctx.idempotencyKey ?? input.jobId, postSubmit,
-      // Never turn a template's cast sheet into the first frame or drop its locked timing/canvas.
+      // External MCP and locked templates require the original specifications and reference roles.
       isAdaptableError: (err) => !input.preserveVideoParameters && err instanceof GatewayError &&
         err.status === 400 && err.code === 'invalid_request' && !err.outcomeUnknown ? (err.invalidParams ?? []) : null,
       onRetryError: rethrowOrTimeout,
@@ -736,36 +745,6 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
     }
 
     return { remoteTaskId: submitted.task_id };
-  }
-
-  private buildImageWireParameters(parameters: Record<string, unknown>): Record<string, unknown> {
-    const hasRatio = parameters.aspect_ratio !== undefined;
-    const hasResolution = parameters.resolution !== undefined;
-    if (!hasRatio && !hasResolution) return parameters;
-    if (parameters.size !== undefined) {
-      throw new GatewayError('invalid_request', 'Cannot combine size with aspect_ratio or resolution.', {
-        status: 400,
-      });
-    }
-    if (parameters.output !== undefined) {
-      throw new GatewayError('invalid_request', 'Cannot combine output with aspect_ratio or resolution.', {
-        status: 400,
-      });
-    }
-    if (
-      typeof parameters.aspect_ratio !== 'string' ||
-      !parameters.aspect_ratio.trim() ||
-      typeof parameters.resolution !== 'string' ||
-      !parameters.resolution.trim()
-    ) {
-      throw new GatewayError(
-        'invalid_request',
-        'OpenDesign Cloud image requests require both aspect_ratio and resolution together, or an explicit output object.',
-        { status: 400 },
-      );
-    }
-    const { aspect_ratio, resolution, ...rest } = parameters;
-    return { ...rest, output: { aspect_ratio, resolution } };
   }
 
   async pollTask(

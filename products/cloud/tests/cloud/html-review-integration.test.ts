@@ -7,7 +7,7 @@ import type { HtmlCommunityItem } from '../../shared/html-community.ts';
 import { parseConfig } from '../../src/infra/config.ts';
 import { createLogger } from '../../src/infra/logger.ts';
 import { createCardSender } from '../../src/services/html-community/review-card.ts';
-import { config, payload, pgOnly, pgReview, reviewerA, settings, signed } from './html-review.fixture.ts';
+import { config, payload, pgOnly, pgReview, reviewerA, settings, signed, decisionValue, previewLink } from './html-review.fixture.ts';
 
 test('a queued card opens an isolated pending upload and approval publishes it', pgOnly, async t => {
   const { createApiApp } = await import('../../src/entrypoints/api.ts');
@@ -48,8 +48,7 @@ test('a queued card opens an isolated pending upload and approval publishes it',
   assert.equal((await runtime.app.request(share)).status, 404);
   assert.equal(await h.run(send), true);
   const { content, uuid } = h.requests[0];
-  const elements = JSON.parse(content).body.elements;
-  const link = new URL(elements.find((element: { tag: string }) => element.tag === 'button').behaviors[0].default_url);
+  const link = previewLink(content);
   assert.equal(link.origin, previewOrigin);
   assert.equal((await runtime.app.request(link.origin + link.pathname)).status, 200);
   const open = () => runtime.app.request(link.origin + link.pathname + '/open', {
@@ -61,7 +60,7 @@ test('a queued card opens an isolated pending upload and approval publishes it',
   const cookie = exchange.headers.get('set-cookie')!.split(';')[0]!;
   const file = () => runtime.app.request(previewOrigin + prefix + entry, { headers: { cookie } });
   assert.equal(await (await file()).text(), files[0].text);
-  const button = elements[3].columns[0].elements[0].behaviors[0].value;
+  const button = decisionValue(content, 'approved');
   assert.equal(button.decision, 'approved');
   const parts = new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Shanghai', weekday: 'long', day: '2-digit', month: 'short', year: '2-digit',

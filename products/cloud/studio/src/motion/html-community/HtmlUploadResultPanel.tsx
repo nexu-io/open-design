@@ -2,10 +2,12 @@ import { Button } from 'open-design-ui/button';
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HtmlCommunityCategory, HtmlCommunityItem } from '../../../../shared/html-community';
+import { StudioToastViewport } from '../../components/StudioToastViewport';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { copyTextToClipboard } from '../../utils/clipboard';
 import { buildShareOnXUrl } from './htmlDropIngestion';
+import { useAuthorPreview } from './useAuthorPreview';
 import { CoverPreviewShowcase, LiveCoverFrame, type CoverPreviewTab } from './HtmlUploadMetadataForm';
 
 export type ConfettiMode = 'celebrate' | 'share' | 'micro';
@@ -237,6 +239,9 @@ export function HtmlUploadResultPanel({
   onFireConfetti: (mode: ConfettiMode) => void;
 }) {
   const { t } = useI18n();
+  // Uploaded private works have no address to share. Only their author can open them.
+  const preview = useAuthorPreview(item);
+  const shareUrl = preview.open ? '' : item.shareUrl;
   const [copiedAction, setCopiedAction] = useState<'link' | 'share' | null>(null);
   const copied = copiedAction === 'link';
   const shareCopied = copiedAction === 'share';
@@ -255,23 +260,23 @@ export function HtmlUploadResultPanel({
     return () => clearTimeout(timer);
   }, [copiedAction]);
 
-  const fullShareUrl = item.shareUrl
-    ? (item.shareUrl.startsWith('/') ? `${window.location.origin}${item.shareUrl}` : item.shareUrl)
+  const fullShareUrl = shareUrl
+    ? (shareUrl.startsWith('/') ? `${window.location.origin}${shareUrl}` : shareUrl)
     : '';
   const qrUrl = useMemo(() => {
-    if (!item.shareUrl || !/^https?:\/\//i.test(item.shareUrl)) return null;
+    if (!shareUrl || !/^https?:\/\//i.test(shareUrl)) return null;
     try {
       const qr = qrcode(0, 'M');
-      qr.addData(item.shareUrl);
+      qr.addData(shareUrl);
       qr.make();
       return qr.createDataURL(4, 2);
     } catch {
       // fail-open: omit QR preview when URL exceeds QR matrix capacity
       return null;
     }
-  }, [item.shareUrl]);
+  }, [shareUrl]);
   const shareOnXHref = fullShareUrl && /^https?:\/\//i.test(fullShareUrl)
-    ? buildShareOnXUrl(fullShareUrl, item.title)
+    ? buildShareOnXUrl(fullShareUrl, t('Check out "{title}" on OpenDesign Explore', { title: item.title }))
     : null;
 
   const markShared = (feedback: string) => {
@@ -329,11 +334,11 @@ export function HtmlUploadResultPanel({
                 {item.deploymentMode === 'cloud' ? t('Live on Cloud') : t('Local preview ready')}
               </span>
             </div>
-            <span className="truncate text-xs text-text-muted">
+            {!preview.open && <span className="truncate text-xs text-text-muted">
               {updatingItem
                 ? t('Your existing share link now serves the latest version.')
                 : t('Copy your link below and send it to friends — it works right away!')}
-            </span>
+            </span>}
           </div>
         </div>
         <Button
@@ -365,6 +370,12 @@ export function HtmlUploadResultPanel({
         <div className="om-html-share-panel" data-reveal="3">
           <div className="om-html-link-box" data-just-copied={copied || undefined}>
             <strong className="truncate text-xs font-semibold text-text-0">{item.title}</strong>
+            {preview.open ? (
+              <Button type="button" variant="plain" className="om-html-warm-cta" onClick={preview.open}>
+                <RemixIcon name="external-link-line" size={14} />
+                <span>{t('Open')}</span>
+              </Button>
+            ) : <>
             <div className="om-html-link-url-row">
               <RemixIcon name="link" size={14} />
               <span className="min-w-0 flex-1 truncate text-xs font-medium text-text-0" title={fullShareUrl}>
@@ -404,12 +415,14 @@ export function HtmlUploadResultPanel({
                 </a>
               )}
             </div>
+            </>}
           </div>
+          <StudioToastViewport {...preview.feedback} />
 
-          <div className="om-html-share-momentum" data-shared={justShared || undefined} role="status" aria-live="polite">
+          {!preview.open && <div className="om-html-share-momentum" data-shared={justShared || undefined} role="status" aria-live="polite">
             <RemixIcon name={justShared ? 'checkbox-circle-fill' : 'fire-line'} size={15} />
             <span>{shareFeedback || t('Your page is live — share it with friends to collect likes & feedback!')}</span>
-          </div>
+          </div>}
 
           {qrUrl && (
             <div className="om-html-qr-card">

@@ -58,7 +58,7 @@ export function AgentConnectionDialog({ onClose, returnFocus, initialClient, onO
   const language = locale === 'zh-CN' ? 'zh-CN' : 'en';
   const agentName = activeClientMeta.id === 'mcp' ? t('MCP / CLI') : t(activeClientMeta.name);
   const prompt = setupPrompt(info, host, language, t, { setupHelpUrl }).replaceAll('MCP / CLI', agentName);
-  const manual = info ? manualConnection(info, host, language) : '';
+  const manual = info ? manualConnection(info, host, language, t) : '';
   const supported = host !== 'chatgpt' || supportsChatgptCloud(info);
   const isHttp = isStreamableHttpTransport(info?.transport);
   const downloadConfig = (() => {

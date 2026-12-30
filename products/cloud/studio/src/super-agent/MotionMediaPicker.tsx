@@ -6,6 +6,7 @@ import { preloadableLazyWithChunkReload } from '../utils/chunkReload';
 import { ResourceThumbnail } from './ResourcePickerDialog';
 import { assetAttachments } from './composerCatalog';
 import { MAX_TURN_ATTACHMENTS } from './composerUploads';
+import type { motionComposerTracking } from './motionComposerTracking';
 import type { MotionScene } from './motionStarterCards';
 
 const AssetPicker = preloadableLazyWithChunkReload(() =>
@@ -40,7 +41,8 @@ function MediaArtwork({ item, preview = false }: { item: Attachment; preview?: b
 
 const noLocalFiles: File[] = [];
 
-export function MotionMediaPicker({ scene, accept = 'image/*,video/*,audio/*', items, attachments, localFiles = noLocalFiles, onRemoveLocal, disabled, uploading, onUpload, onAddAssets, onPreview, onRemove }: {
+export function MotionMediaPicker({ tracking, scene, accept = 'image/*,video/*,audio/*', items, attachments, localFiles = noLocalFiles, onRemoveLocal, disabled, uploading, onUpload, onAddAssets, onPreview, onRemove }: {
+  tracking?: ReturnType<typeof motionComposerTracking>;
   scene?: MotionScene;
   accept?: string;
   items: Attachment[];
@@ -62,7 +64,9 @@ export function MotionMediaPicker({ scene, accept = 'image/*,video/*,audio/*', i
     <>
       <MotionMediaTray artwork={MediaArtwork} scene={scene} items={items} localFiles={localFiles} onRemoveLocal={onRemoveLocal}
         disabled={disabled} uploading={uploading} libraryOpen={libraryOpen}
-        onUpload={() => input.current?.click()} onLibrary={() => setLibraryOpen(true)}
+        onOpenMedia={() => tracking?.openMedia()}
+        onUpload={() => { tracking?.source('local_upload'); input.current?.click(); }}
+        onLibrary={() => { tracking?.source('asset_library'); setLibraryOpen(true); }}
         onPreview={onPreview} onRemove={onRemove}>
         <input ref={input} type="file" accept={accept || undefined} multiple hidden
           onChange={event => {
