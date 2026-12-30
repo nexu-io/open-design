@@ -31,6 +31,7 @@ import { deriveUploadCohort } from '../analytics/upload-tracking';
 import { useI18n, useT, type Locale } from '../i18n';
 import { useStableHandler } from '../lib/use-stable-handler';
 import { useDeckPreviewScale } from '../lib/use-deck-preview-scale';
+import { buildInlineScriptTag } from '../lib/inline-script-tag';
 import { isMacPlatform } from '../utils/platform';
 import {
   deleteProjectFile,
@@ -7806,18 +7807,13 @@ async function inlineDesignSystemPreviewRelativeAssets(
       workspaceContext,
     ).then((js) => {
       if (js == null) return null;
-      const open = tag.match(/^<script\b[^>]*>/i)?.[0] ?? '<script>';
-      const attrs = open
-        .replace(/^<script/i, '')
-        .replace(/>$/i, '')
-        .replace(/\ssrc\s*=\s*(['"])[\s\S]*?\1/i, '');
       return {
         from: tag,
-        to: [
-          `<script${attrs} data-od-inline-asset="${escapeDesignSystemPreviewAttr(src)}">`,
-          js.replace(/<\/script/gi, '<\\/script'),
-          '</script>',
-        ].join('\n'),
+        to: buildInlineScriptTag(
+          tag,
+          js,
+          ` data-od-inline-asset="${escapeDesignSystemPreviewAttr(src)}"`,
+        ),
       };
     }));
   }
