@@ -29,7 +29,7 @@ A feature often needs two or three of these. Write the decision in core with a u
 - Imports go down only: shell, adapters, core, contract. Core has no Electron and no I/O.
 - Reducers do not import each other. Cross-slice behavior goes in `reducer/coordinate-kernel.ts`.
 - Adapter bands: `os-security` and `redaction`, then `storage`, then `transfer`, `updater`, `legacy` and `telemetry`. Bands on the same level do not import each other.
-- `ipcMain` only in `ipc-transport.ts`. A new page-facing call is a capability registered there, not a new channel.
+- `ipcMain` only in `ipc-transport.ts`. A new page-facing call is a capability, not a new channel. Register it from the feature with `transport.register()`, as `main.ts` and `job-reports.ts` do.
 - `node:sqlite` only in `storage/`. `safeStorage` only in `os-security/`, async APIs only.
 - Only `authorize.ts` creates an authorized call.
 - Read environment variables one key at a time. Use the network adapter instead of a bare `fetch`.
@@ -82,7 +82,7 @@ OD_SMOKE_ROOT=$dir xvfb-run -a pnpm exec electron --no-sandbox --user-data-dir="
   tests/quit-smoke.mjs windows
 ```
 
-On macOS and Windows, drop `xvfb-run -a` and `--no-sandbox`. Use a new directory for each run. The last argument is the mode; read the top of the script and its `mode ===` checks for the values and any extra setup. `login-smoke.mjs` and `download-smoke.mjs` are helpers that `electron-smoke.mjs` runs, so do not launch them alone.
+On macOS and Windows, drop `xvfb-run -a` and `--no-sandbox`. Use a new directory for each scenario. Scripts that check a restart (`--restart`, `restart` and `-resume` modes) need the same directory for all launches of that scenario. The last argument is the mode; read the top of the script and its `mode ===` checks for the values. `agent-quit` also needs a disposable `HOME` with a matching `CLAUDE_CONFIG_DIR`, `window-state` needs a window manager, and `storage` must not run as root. `login-smoke.mjs` and `download-smoke.mjs` are helpers that `electron-smoke.mjs` runs, so do not launch them alone.
 
 In the PR, list which scripts and modes you ran and on which system. Say which you did not run.
 
