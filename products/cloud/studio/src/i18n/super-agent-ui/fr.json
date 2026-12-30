@@ -2005,5 +2005,15 @@
   "Social template": "Modèle social",
   "Creative notes (optional)": "Notes créatives (facultatif)",
   "Leave blank to follow the template, or describe your twist": "Laissez vide pour suivre le modèle ou décrivez votre variante",
-  "Create a video using the “{title}” template.": "Créez une vidéo à partir du modèle « {title} »."
+  "Create a video using the “{title}” template.": "Créez une vidéo à partir du modèle « {title} ».",
+  "Show recommended skills": "Afficher les compétences recommandées",
+  "Show example prompts": "Afficher les exemples de prompts",
+  "Recommended skills": "Compétences recommandées",
+  "More skills": "Autres compétences",
+  "Remove skill": "Retirer la compétence",
+  "Suggested skills": "Pour vous",
+  "E-commerce ads": "Publicité e-commerce",
+  "Short films": "Courts métrages",
+  "Prototype design skills": "Prototypes",
+  "Product promotion skills": "Promotion"
 }

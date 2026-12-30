@@ -1999,5 +1999,15 @@
   "Social template": "SNS 템플릿",
   "Creative notes (optional)": "크리에이티브 메모 (선택)",
   "Leave blank to follow the template, or describe your twist": "비워 두면 템플릿 그대로 제작되며, 원하는 변형을 적을 수도 있습니다",
-  "Create a video using the “{title}” template.": "“{title}” 템플릿으로 영상을 만들어 주세요."
+  "Create a video using the “{title}” template.": "“{title}” 템플릿으로 영상을 만들어 주세요.",
+  "Show recommended skills": "추천 스킬 표시",
+  "Show example prompts": "예시 프롬프트 표시",
+  "Recommended skills": "추천 스킬",
+  "More skills": "스킬 더보기",
+  "Remove skill": "스킬 삭제",
+  "Suggested skills": "추천",
+  "E-commerce ads": "상품 광고",
+  "Short films": "숏드라마",
+  "Prototype design skills": "프로토타입",
+  "Product promotion skills": "제품 홍보"
 }

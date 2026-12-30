@@ -242,6 +242,9 @@ it.each(['untouched', 'edited', 'undone'] as const)('shuffles only the untouched
 });
 
 async function pickHomeCard(label: string) {
+  if (container!.querySelector('.om-home-skills')) {
+    await act(async () => container!.querySelector<HTMLButtonElement>('.om-home-task-toggle')!.click());
+  }
   const cards = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')];
   const card = cards.find(item => item.textContent?.includes(label));
   expect(card).toBeTruthy();
@@ -260,6 +263,7 @@ it('preserves manual text and files, clearing the home remix when another exampl
   const lines = () => [...editor.querySelectorAll('p')].map(p => p.textContent);
   const tray = () => [...container!.querySelectorAll('.om-sa-composer-chips .om-sa-attachment-chip')].map(chip => chip.textContent);
   const inlineTemplate = () => container!.querySelector('.om-sa-prompt-row > .om-sa-template-chip');
+  await act(async () => container!.querySelector<HTMLButtonElement>('.om-home-task-toggle')!.click());
   const row = container!.querySelector('.om-sa-prompt-starters')!;
   expect(row.querySelector('.om-sa-prompt-starter-go, .om-sa-starter-guide-hand')).toBeNull();
   for (const [label, part, icon] of [

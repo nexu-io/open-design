@@ -1,3 +1,6 @@
+import { skillDisplay, skillScenes } from './skillDisplay';
+import { SkillIcon } from './SkillIcon';
+import { RemixIcon } from '../icons/RemixIcons';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { useEffect, useId, useMemo, useRef, useState, type ReactElement, type RefObject } from 'react';
@@ -16,8 +19,9 @@ import { useComposerResources, type ComposerSubmenuKind } from './useComposerRes
 import { RiCheckLine, RiCloseLine, RiFolderLine, RiSearchLine } from 'open-design-ui/icons';
 
 export function ComposerSubmenu({
-  trigger, kind, label, open, onOpenChange, parentList, selectedKeys, onSelect,
+  trigger, kind, label, showScenes = false, open, onOpenChange, parentList, selectedKeys, onSelect,
 }: {
+  showScenes?: boolean;
   trigger: ReactElement;
   kind: ComposerSubmenuKind;
   label: string;
@@ -30,6 +34,8 @@ export function ComposerSubmenu({
   const { t, locale } = useI18n();
   const isProject = kind === 'projects';
   const isLibrary = kind === 'asset' || kind === 'brand-kit';
+  const [scene, setScene] = useState(0);
+  const sceneFocus = useRef<HTMLButtonElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const listId = useId();
   const [query, setQuery] = useState('');
@@ -57,6 +63,11 @@ export function ComposerSubmenu({
   }, [matchChineseTitles, chineseReady]);
   const items = useMemo(() => {
     if (isLibrary) return result?.items ?? [];
+    if (showScenes && scene >= 0) {
+      const catalog = result?.items ?? [];
+      const matches = catalog.filter(item => skillScenes[scene].match.test(item.id));
+      return matches.length || scene !== 0 ? matches : catalog;
+    }
     const terms = query.trim().toLowerCase().split(/\s+/);
     return (result?.items ?? []).filter(item => {
       if (isProject && selectedKeys.has(resourceKey(item))) return false;
@@ -68,12 +79,13 @@ export function ComposerSubmenu({
       ].join(' ').toLowerCase();
       return terms.every(term => text.includes(term));
     });
-  }, [result, selectedKeys, isProject, isLibrary, query, t, matchChineseTitles, chineseReady]);
+  }, [result, scene, showScenes, selectedKeys, isProject, isLibrary, query, t, matchChineseTitles, chineseReady]);
   const pending = items.find(item => resourceKey(item) === pendingKey);
   const count = items.length;
   const activeId = cursor < count ? `${listId}-${cursor}` : undefined;
   useEffect(() => {
     if (!open) {
+      setScene(0);
       setQuery('');
       setCursor(0);
       setPendingKey(null);
@@ -110,20 +122,28 @@ export function ComposerSubmenu({
       sideOffset={10}
       collisionAvoidance={{ side: !parentList || isLibrary ? 'flip' : 'shift', align: 'shift', fallbackAxisSide: 'none' }}
       aria-label={label}
-      initialFocus={search}
+      initialFocus={showScenes ? sceneFocus : search}
       finalFocus={parentList ? false : undefined}
       className="om-sa-mention-menu"
       renderPanel={(
         <div
           data-source={kind}
+          data-skill-scenes={showScenes || undefined}
           data-composer-submenu
           data-has-projects={isProject && result?.items.length ? true : undefined}
           onKeyDown={event => {
             event.stopPropagation();
             if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-            if (event.key === 'Escape' || (event.key === 'ArrowLeft' && !query)) {
+            if (event.key === 'Escape' || (parentList && event.key === 'ArrowLeft' && !query)) {
               event.preventDefault();
               dismiss();
+            } else if (showScenes && count && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+              event.preventDefault();
+              const delta = event.key === 'ArrowDown' ? 1 : -1;
+              const index = (event.target as HTMLElement).getAttribute('role') === 'option'
+                ? (cursor + delta + count) % count : delta === 1 ? 0 : count - 1;
+              setCursor(index);
+              document.getElementById(`${listId}-${index}`)?.focus();
             } else if (event.target === search.current && count) {
               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
                 event.preventDefault();
@@ -137,33 +157,54 @@ export function ComposerSubmenu({
         />
       )}
     >
-      <div className="om-sa-mention-menu-head">
-        <Input
-          ref={search}
-          size="default"
-          type="text"
-          role="searchbox"
-          data-panel-search-input
-          className="om-sa-mention-search"
-          prefix={<RiSearchLine size={14} className="text-text-muted" />}
-          suffix={query ? (
-            <Button
-              variant="ghost"
-              size="xxs"
-              className="om-sa-mention-search-clear"
-              aria-label={t('Clear search')}
-              icon={<RiCloseLine size={13} />}
-              onClick={() => { setQuery(''); setCursor(0); search.current?.focus(); }}
-            />
-          ) : undefined}
-          value={query}
-          placeholder={placeholder}
-          aria-label={isProject ? t('Search projects') : placeholder}
-          aria-controls={listId}
-          aria-activedescendant={activeId}
-          onChange={event => { setQuery(event.target.value); setCursor(0); }}
-        />
-      </div>
+      {showScenes ? (
+        <div className="om-skill-scenes">
+          <div>
+            <span><SkillIcon /> Skill</span>
+            <Button variant="plain" type="button" aria-pressed={scene === -1} ref={scene === -1 ? sceneFocus : undefined}
+              onClick={() => { setScene(-1); setCursor(-1); }}>
+              {t('All')} <RemixIcon name="arrow-right-s-line" size={16} />
+            </Button>
+          </div>
+          <div>
+            {skillScenes.map((option, index) => (
+              <Button variant="plain" key={option.label} type="button" aria-pressed={scene === index}
+                ref={scene === index ? sceneFocus : undefined}
+                onClick={() => { setScene(index); setCursor(-1); }}>
+                {t(option.label)}
+              </Button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="om-sa-mention-menu-head">
+          <Input
+            ref={search}
+            size="default"
+            type="text"
+            role="searchbox"
+            data-panel-search-input
+            className="om-sa-mention-search"
+            prefix={<RiSearchLine size={14} className="text-text-muted" />}
+            suffix={query ? (
+              <Button
+                variant="ghost"
+                size="xxs"
+                className="om-sa-mention-search-clear"
+                aria-label={t('Clear search')}
+                icon={<RiCloseLine size={13} />}
+                onClick={() => { setQuery(''); setCursor(0); search.current?.focus(); }}
+              />
+            ) : undefined}
+            value={query}
+            placeholder={placeholder}
+            aria-label={isProject ? t('Search projects') : placeholder}
+            aria-controls={listId}
+            aria-activedescendant={activeId}
+            onChange={event => { setQuery(event.target.value); setCursor(0); }}
+          />
+        </div>
+      )}
       {result?.failed && (
         <div className="flex items-center justify-between gap-2 px-3 py-1 text-xs" role="status">
           {isProject ? t('Some projects could not be loaded.') : t('Could not load workspace resources')}
@@ -183,8 +224,9 @@ export function ComposerSubmenu({
           </div>
         ) : items.map((item, index) => {
           const picked = isProject ? pending === item : selectedKeys.has(resourceKey(item));
-          const title = resourceDisplayTitle(item, t);
-          const subtitle = resourceDisplaySubtitle(item, t);
+          const display = showScenes ? skillDisplay(item, locale) : item;
+          const title = resourceDisplayTitle(display, t);
+          const subtitle = resourceDisplaySubtitle(display, t);
           return (
             <Button
               key={resourceKey(item)}
@@ -195,7 +237,7 @@ export function ComposerSubmenu({
               tabIndex={-1}
               aria-selected={picked}
               data-selected={picked || undefined}
-              data-active={cursor === index || undefined}
+              data-active={!showScenes && cursor === index || undefined}
               className="om-sa-mention-row rounded-(--r3)"
               onMouseDown={event => event.preventDefault()}
               onPointerMove={() => setCursor(index)}
@@ -215,7 +257,7 @@ export function ComposerSubmenu({
                   <RiCheckLine size={14} aria-hidden="true" />
                   {t('Selected')}
                 </span>
-              ) : !isProject && !isLibrary && <span className="om-sa-mention-row-kind">{t(resourceKindLabel(item.kind))}</span>}
+              ) : !showScenes && !isProject && !isLibrary && <span className="om-sa-mention-row-kind">{t(resourceKindLabel(item.kind))}</span>}
             </Button>
           );
         })}

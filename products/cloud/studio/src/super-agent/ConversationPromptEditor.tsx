@@ -10,6 +10,7 @@ import {
   $isElementNode,
   $isRangeSelection,
   $isTextNode,
+  $nodesOfType,
   $setSelection,
   CLEAR_HISTORY_COMMAND,
   COMMAND_PRIORITY_HIGH,
@@ -27,7 +28,8 @@ import {
 } from 'lexical';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { type SuperAgentPromptSegment, type SuperAgentResourceAttachment } from '../../../shared/super-agent';
-import { $createMentionNode, $isMentionNode, MentionEditorContext, MentionView } from './ComposerMention';
+import { isSkillResource } from './skillDisplay';
+import { MentionNode, $createMentionNode, $isMentionNode, MentionEditorContext, MentionView } from './ComposerMention';
 import { HANDOFF_UPLOAD_TAG } from './ComposerHandoff';
 import { ComposerPromptEditor, COMPOSER_FRAGMENT_MIME, type ComposerPromptEditorProps } from './ComposerPromptEditor';
 import { MentionDecoratorView } from './MentionNode';
@@ -49,7 +51,7 @@ export type ConversationPromptEditorHandle = {
   ) => void;
   insertMention: (
     item: SuperAgentResourceAttachment,
-    options?: { replaceTrigger?: boolean; handoffUpload?: boolean },
+    options?: { singleSkill?: boolean; replaceTrigger?: boolean; handoffUpload?: boolean },
   ) => void;
   removeMentionByKey: (attachmentKey: string) => void;
 };
@@ -256,13 +258,14 @@ export const ConversationPromptEditor = forwardRef<
   ConversationPromptEditorHandle,
   Omit<ComposerPromptEditorProps, 'children' | 'editorRef'> & {
     onCancelEdit?: () => void;
+    onRemoveSkill?: (item: SuperAgentResourceAttachment) => void;
     onOpenMention?: (item: SuperAgentResourceAttachment) => void;
   }
->(function ConversationPromptEditor({ onOpenMention, onCancelEdit, ...props }, ref) {
+>(function ConversationPromptEditor({ onOpenMention, onRemoveSkill, onCancelEdit, ...props }, ref) {
   const editorRef = useRef<LexicalEditor | null>(null);
   const mentionContextValue = useMemo(
-    () => ({ onOpenMention }),
-    [onOpenMention],
+    () => ({ onOpenMention, onRemoveSkill }),
+    [onOpenMention, onRemoveSkill],
   );
 
   useImperativeHandle(
@@ -383,6 +386,15 @@ export const ConversationPromptEditor = forwardRef<
         const editor = editorRef.current;
         if (!editor) return;
         editor.update(() => {
+          if (opts?.singleSkill) {
+            const [current, ...extra] = $nodesOfType(MentionNode).filter(node => isSkillResource(node.getAttachment()));
+            extra.forEach(node => node.remove());
+            if (current && !opts.replaceTrigger) {
+              current.replace($createMentionNode(item));
+              return;
+            }
+            current?.remove();
+          }
           let selection = $getSelection();
           if (!$isRangeSelection(selection)) {
             $getRoot().selectEnd();
@@ -451,6 +463,11 @@ export const ConversationPromptEditor = forwardRef<
           const visit = (nodes: LexicalNode[]) => {
             for (const node of nodes) {
               if ($isMentionNode(node) && resourceAttachmentKey(node.getAttachment()) === attachmentKey) {
+                // Skill insertion adds a separator before the user's prompt.
+                const next = node.getNextSibling();
+                if (isSkillResource(node.getAttachment()) && $isTextNode(next) && next.getTextContent().startsWith(' ')) {
+                  next.spliceText(0, 1, '');
+                }
                 node.remove();
               } else if ($isElementNode(node)) {
                 visit(node.getChildren());

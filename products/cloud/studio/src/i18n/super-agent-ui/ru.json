@@ -2004,5 +2004,15 @@
   "Social template": "Соцшаблон",
   "Creative notes (optional)": "Творческие заметки (необязательно)",
   "Leave blank to follow the template, or describe your twist": "Оставьте пустым для точного повтора или опишите свою идею",
-  "Create a video using the “{title}” template.": "Создайте видео по шаблону «{title}»."
+  "Create a video using the “{title}” template.": "Создайте видео по шаблону «{title}».",
+  "Show recommended skills": "Показать рекомендуемые навыки",
+  "Show example prompts": "Показать примеры запросов",
+  "Recommended skills": "Рекомендуемые навыки",
+  "More skills": "Ещё навыки",
+  "Remove skill": "Удалить навык",
+  "Suggested skills": "Для вас",
+  "E-commerce ads": "Реклама товаров",
+  "Short films": "Короткометражки",
+  "Prototype design skills": "Прототипы",
+  "Product promotion skills": "Промо"
 }

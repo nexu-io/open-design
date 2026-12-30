@@ -334,6 +334,7 @@ it('replaces an untouched home prompt on Remix while retaining a manually attach
   const file: SuperAgentResourceAttachment = { kind: 'file', id: 'manual', title: 'hero.png' };
   const home = renderStream([file], false, null);
   await flush();
+  await act(async () => container!.querySelector<HTMLButtonElement>('.om-home-task-toggle')!.click());
   const launch = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
     .find(button => button.textContent?.includes('Product launch film'));
   await act(async () => { launch!.click(); });

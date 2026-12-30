@@ -269,6 +269,7 @@ it('lets a cloud guest press send to sign in, keeping the prompt for the return 
 it('restores the racing example on Create after sign-in without opening Game Studio or sending', async () => {
   render(undefined, undefined, { mode: null });
   await flush();
+  await act(async () => container!.querySelector<HTMLButtonElement>('.om-home-task-toggle')!.click());
   const card = container!.querySelector<HTMLButtonElement>('.om-sa-home .om-sa-prompt-starter-card')!;
   await act(async () => { card.click(); });
   await flush();
@@ -294,6 +295,7 @@ it.each([
 ])('restores %s on Create after sign-in without starting a task', async (label, starterId, name) => {
   render(undefined, undefined, { mode: null });
   await flush();
+  await act(async () => container!.querySelector<HTMLButtonElement>('.om-home-task-toggle')!.click());
   const card = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-home .om-sa-prompt-starter-card')]
     .find(item => item.textContent?.includes(label))!;
   await act(async () => { card.click(); });

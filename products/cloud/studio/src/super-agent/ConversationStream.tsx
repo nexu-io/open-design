@@ -1,3 +1,5 @@
+import { isSkillResource } from './skillDisplay';
+import { HomePromptOptions } from './HomePromptOptions';
 import type { AgentSelection, ComposerDraft, DraftStudio } from './composerDraftTypes';
 import { resolveStudioEntryMode, useStudioEntryTracking } from './studioEntryTracking';
 export type { AgentSelection, DraftStudio } from './composerDraftTypes';
@@ -578,6 +580,7 @@ export function ConversationStream({
   const [mentionCategory, setMentionCategory] = useState<MentionMenuCategory>('all');
   const mentionMenuOpenRef = useRef(mentionMenuOpen);
   mentionMenuOpenRef.current = mentionMenuOpen;
+  const [skillsOpen, setSkillsOpen] = useState(false);
   const mentionMenuSourceRef = useRef(mentionMenuSource);
   mentionMenuSourceRef.current = mentionMenuSource;
   const attachmentsRef = useRef(attachments);
@@ -1809,9 +1812,12 @@ export function ConversationStream({
     (item: SuperAgentResourceAttachment) => {
       clearStarterForTemplate([item]);
       const replaceTrigger = mentionMenuSourceRef.current === 'at';
-      composerRef.current?.insertMention(item, { replaceTrigger });
+      const singleSkill = isHomeComposer && isSkillResource(item);
+      composerRef.current?.insertMention(item, { replaceTrigger, singleSkill });
       const key = resourceKey(item);
-      if (!attachmentsRef.current.some(existing => resourceKey(existing) === key)) {
+      if (singleSkill) {
+        updatePickedResources([...attachmentsRef.current.filter(existing => !isSkillResource(existing)), item]);
+      } else if (!attachmentsRef.current.some(existing => resourceKey(existing) === key)) {
         updatePickedResources([...attachmentsRef.current, item]);
       }
       if (item.kind === 'motion-template') {
@@ -1822,8 +1828,16 @@ export function ConversationStream({
       setMentionQuery('');
       requestAnimationFrame(() => composerRef.current?.focus());
     },
-    [clearStarterForTemplate, updatePickedResources, activeModeId, updateModeOptions],
+    [isHomeComposer, clearStarterForTemplate, updatePickedResources, activeModeId, updateModeOptions],
   );
+
+  const changeSkillsOpen = (next: boolean) => {
+    if (next) {
+      setMentionMenuOpen(false);
+      setMentionMenuSource('plus');
+    }
+    setSkillsOpen(next);
+  };
 
   const handleMenuKey = useCallback((action: 'up' | 'down' | 'confirm' | 'escape') => {
     if (action === 'up') mentionMenuRef.current?.move(-1);
@@ -3611,22 +3625,33 @@ export function ConversationStream({
               onHomePrompt={applyHomeExample}
               composer={landingComposer}
               examples={isHomeComposer && showPromptStarters && (
-                <div className="om-sa-prompt-starters" role="group" aria-label={t('Quick start prompts')} data-composer-source>
-                  {visibleStarters.map((starter, index) => (
-                    <PromptStarterCard
-                      key={starter.id}
-                      coverUrl={starter.coverUrl}
-                      title={starter.hint}
-                      preview={starter.preview}
-                      onClick={() => {
-                    dismissStarterHand();
-                    applyStarterPrompt(starter, index + 1);
-                  }}
-                    >
-                      <span className="om-sa-prompt-starter-title">{starter.label}</span>
-                    </PromptStarterCard>
-                  ))}
-                </div>
+                <HomePromptOptions skills={{
+                  selectedId: attachments.find(isSkillResource)?.id,
+                  disabled: uploading || loading || hasPendingApproval,
+                  onSelect: item => {
+                    mentionMenuSourceRef.current = 'plus';
+                    setMentionMenuSource('plus');
+                    handleSelectMentionItem(item);
+                  },
+                  onMore: () => changeSkillsOpen(true),
+                }}>
+                  <div className="om-sa-prompt-starters" role="group" aria-label={t('Quick start prompts')} data-composer-source>
+                    {visibleStarters.map((starter, index) => (
+                      <PromptStarterCard
+                        key={starter.id}
+                        coverUrl={starter.coverUrl}
+                        title={starter.hint}
+                        preview={starter.preview}
+                        onClick={() => {
+                          dismissStarterHand();
+                          applyStarterPrompt(starter, index + 1);
+                        }}
+                      >
+                        <span className="om-sa-prompt-starter-title">{starter.label}</span>
+                      </PromptStarterCard>
+                    ))}
+                  </div>
+                </HomePromptOptions>
               )}
               onOpenModelHub={onOpenModelHub}
               onEnterMode={(mode, designModule, options) => {
@@ -4484,6 +4509,10 @@ export function ConversationStream({
                   }
                   updatePickedResources(next);
                 }}
+                onRemoveSkill={isHomeComposer ? item => {
+                  composerRef.current?.removeMentionByKey(resourceKey(item));
+                  requestAnimationFrame(() => composerRef.current?.focus());
+                } : undefined}
                 onOpenMention={item => onPreviewAttachment(item)}
               />
             </div>
@@ -4537,10 +4566,8 @@ export function ConversationStream({
                 <HomeSkillButton
                   disabled={uploading || loading || hasPendingApproval}
                   selected={attachments}
-                  onOpen={() => {
-                    setMentionMenuOpen(false);
-                    setMentionMenuSource('plus');
-                  }}
+                  open={skillsOpen}
+                  onOpenChange={changeSkillsOpen}
                   onSelect={handleSelectMentionItem}
                 />
               )}

@@ -20,6 +20,7 @@ function Decorator({ attachment }: { attachment: SuperAgentResourceAttachment })
 }
 
 export type MentionEditorContextValue = {
+  onRemoveSkill?: (item: SuperAgentResourceAttachment) => void;
   onOpenMention?: (attachment: SuperAgentResourceAttachment) => void;
 };
 

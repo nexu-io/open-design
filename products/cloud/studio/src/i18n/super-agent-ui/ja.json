@@ -1999,5 +1999,15 @@
   "Social template": "SNSテンプレート",
   "Creative notes (optional)": "クリエイティブメモ（任意）",
   "Leave blank to follow the template, or describe your twist": "空欄のままならそのまま再現、アレンジしたい内容も書けます",
-  "Create a video using the “{title}” template.": "「{title}」テンプレートを使って動画を作成してください。"
+  "Create a video using the “{title}” template.": "「{title}」テンプレートを使って動画を作成してください。",
+  "Show recommended skills": "おすすめスキルを表示",
+  "Show example prompts": "プロンプト例を表示",
+  "Recommended skills": "おすすめスキル",
+  "More skills": "他のスキル",
+  "Remove skill": "スキルを削除",
+  "Suggested skills": "おすすめ",
+  "E-commerce ads": "EC広告",
+  "Short films": "ショートドラマ",
+  "Prototype design skills": "プロトタイプ",
+  "Product promotion skills": "製品紹介"
 }

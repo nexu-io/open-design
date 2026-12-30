@@ -1,0 +1,141 @@
+.om-sa-home > .om-home-options {
+  position: relative;
+  width: min(100%, var(--sa-composer-max-width));
+  margin-top: var(--motion-space-24);
+}
+.om-home-options { box-sizing: border-box; padding-inline: 28px; }
+.om-home-task-toggle {
+  position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+  width: 28px; height: 28px; display: grid; place-items: center;
+  background: transparent; color: var(--motion-text); cursor: pointer;
+  border: none; border-radius: 50%;
+}
+.om-home-task-toggle:hover { background: var(--motion-hover); }
+.om-home-options > .om-sa-prompt-starters { margin-top: 0; }
+.om-home-skills {
+  display: flex;
+  justify-content: safe center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  container-type: inline-size;
+}
+.om-home-skills button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 0 clamp(10px, 1.65cqw, 20px);
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, currentColor 5%, transparent);
+  background: color-mix(in srgb, var(--motion-strong) 4%, transparent);
+  color: var(--motion-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .16s, border-color .16s;
+  &:is(:hover, :focus-visible, [aria-pressed=true]) {
+    background: var(--motion-hover);
+    color: var(--motion-strong);
+    border-color: color-mix(in srgb, currentColor 18%, transparent);
+  }
+  &:focus-visible { outline-offset: -2px; }
+  &:disabled { opacity: .5; cursor: default; }
+  [data-badge] {
+    margin-left: 2px;
+    padding: 0 4px;
+    border-radius: 4px;
+    font-size: 10px;
+    line-height: 16px;
+    color: var(--motion-info);
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+  [data-badge="Hot"] { color: var(--motion-warning); background: var(--motion-warning-soft); }
+}
+/* Keep the skill picker reachable as the composer narrows. */
+@container (max-width: 878px) {
+  .om-home-skills button:nth-child(n+6):not(:last-child) { display: none; }
+}
+@container (max-width: 731px) {
+  .om-home-skills button:nth-child(n+5):not(:last-child) { display: none; }
+}
+@container (max-width: 600px) {
+  .om-home-skills button:nth-child(n+4):not(:last-child) { display: none; }
+}
+@container (max-width: 495px) {
+  .om-home-skills button:nth-child(n+3):not(:last-child) { display: none; }
+}
+@container (max-width: 355px) {
+  .om-home-skills button:nth-child(n+2):not(:last-child) { display: none; }
+}
+
+.om-sa-mention-menu[data-composer-submenu][data-skill-scenes] {
+  width: min(376px, 100vw - 24px);
+  height: min(490px, 68vh);
+}
+.om-skill-scenes { flex: none; padding: 12px 16px 0; }
+.om-skill-scenes > div { display:flex; align-items:center; justify-content:space-between; color:var(--motion-text); font-size:14px; }
+.om-skill-scenes > div + div { margin-top: 4px; gap: 12px; overflow-x: auto; scrollbar-width: none; }
+.om-skill-scenes button {
+  display:inline-flex; align-items:center; gap:4px; color:inherit;
+  background:none; border:0; padding:3px 0; white-space:nowrap; font:inherit; cursor:pointer;
+}
+.om-skill-scenes button:hover, .om-skill-scenes button[aria-pressed=true] { color:var(--motion-strong); }
+.om-skill-scenes button[aria-pressed=true] { font-weight:600; }
+.om-sa-mention-menu[data-composer-submenu][data-skill-scenes] .om-sa-mention-row-thumb {
+  width:50px; height:50px; border-radius:9px;
+}
+.om-sa-mention-menu[data-composer-submenu][data-skill-scenes] .om-sa-mention-row { gap:12px; }
+.om-sa-mention-menu[data-skill-scenes] .om-sa-mention-row-main strong { font-size:14px; font-weight:500; }
+.om-sa-mention-menu[data-skill-scenes] .om-sa-mention-row-main small { color:var(--motion-muted); font-size:12px; }
+.om-skill-scenes span { display: inline-flex; align-items: center; gap: 6px; }
+
+.om-sa-mention-menu[data-skill-scenes] .om-sa-mention-list { padding-top: 0; }
+.om-sa-mention-menu[data-skill-scenes] .om-skill-scenes button:hover {
+  background: transparent;
+}
+.om-sa-mention-menu[data-skill-scenes] .om-sa-mention-row:not([data-selected]):is(:hover, :focus-visible) {
+  background: var(--motion-hover);
+  border-radius: 12px;
+}
+.om-sa-mention-menu[data-skill-scenes] .om-sa-mention-row:hover small { color: var(--motion-text); }
+
+.om-super-agent .om-sa-home .om-sa-composer-editor .om-sa-inline-mention:is([data-kind="skill"], [data-kind="design-skill"], [data-kind="workflow"]) {
+  position: relative;
+  top: 2px;
+  background: var(--motion-neutral-n10);
+  color: var(--motion-neutral-n0);
+}
+.om-sa-mention-slot:has(.om-sa-remove-skill) { position: relative; }
+.om-super-agent .om-sa-home .om-sa-mention-slot:has(.om-sa-remove-skill):is(:hover, :focus-within) .om-sa-inline-mention {
+  padding-right: 24px;
+  background: var(--motion-neutral-n9);
+}
+
+.om-sa-mention-slot .om-sa-remove-skill {
+  position: absolute;
+  right: 1px;
+  top: 2px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--motion-neutral-n4);
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+}
+.om-sa-mention-slot:is(:hover, :focus-within) .om-sa-remove-skill {
+  opacity: 1;
+  pointer-events: auto;
+}
+.om-sa-mention-slot .om-sa-remove-skill:hover {
+  color: var(--motion-neutral-n0);
+  background: transparent;
+}
