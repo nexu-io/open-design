@@ -5,7 +5,9 @@ import { lazyWithChunkReload } from '../utils/chunkReload';
 const LazyHomeTemplateGallery = lazyWithChunkReload(async () => {
   const [gallery] = await Promise.all([
     import('../super-agent/HomeTemplateGallery'),
-    ensureActiveLocaleNamespaces(['assets', 'design', 'skills', 'model-hub']),
+    // Lower template shelves (Motion, Design, Social) load assets/design/skills namespaces
+    // only once scrolled near or selected so cold non-English boot skips 3 extra chunks.
+    ensureActiveLocaleNamespaces(['model-hub']),
   ]);
   return { default: gallery.HomeTemplateGallery };
 });

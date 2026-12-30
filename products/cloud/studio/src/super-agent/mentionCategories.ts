@@ -1,5 +1,20 @@
 import { type ResourceCategoryTab } from './ResourcePickerDialog';
 
+export type ComposerCommandId = 'compact' | 'export-logs' | 'feedback';
+
+export type AttachmentView = 'attachments' | 'workspace' | 'motion-attachments' | 'motion-workspace' | 'brand-kits';
+export type ComposerMentionMenuSource = 'at' | 'plus' | 'slash' | 'design-attachments' | AttachmentView;
+
+export function anchorsToAttachmentButton(source: ComposerMentionMenuSource) {
+  return source === 'design-attachments' || source === 'motion-attachments'
+    || source === 'motion-workspace' || source === 'brand-kits';
+}
+
+export type ComposerMentionMenuHandle = {
+  move: (delta: -1 | 1) => void;
+  confirm: () => boolean;
+};
+
 export type MentionMenuCategory =
   | 'all'
   | 'file'
