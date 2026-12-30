@@ -1,6 +1,6 @@
 # Desktop & Responsive Layout Contract
 
-This document defines the architectural layout invariants shared by OpenMotion Studio and the Electron desktop shell (`desktop/`). The automated guard [scripts/check-layout.ts](../scripts/check-layout.ts) enforces these rules during `npm run check` and CI.
+This document defines the architectural layout invariants that OpenMotion Studio keeps in browsers and inside a desktop shell. The automated guard [scripts/check-layout.ts](../scripts/check-layout.ts) enforces these rules during `npm run check` and CI.
 
 ## 1. Single source of truth for desktop safe-area geometry
 
@@ -13,7 +13,7 @@ Default safe-area CSS custom properties are declared once in [packages/design-sy
 - `--om-desktop-safe-top`: vertical top clearance (`0px` on web, fullscreen, or native frame; `titleBarHeight` whenever OS overlay controls or custom frameless window controls occupy the top strip).
 - `--om-workspace-top`: live offset from viewport top to `.motion-workspace` (tracks `.om-app-header` plus any stacked banners such as promo or auth-recovery notices).
 
-Both [studio/src/utils/platformHost.ts](../studio/src/utils/platformHost.ts) and the shell-injected fallback CSS in [desktop/src/platform.ts](../desktop/src/platform.ts) keep these variables synchronized on navigation, fullscreen transitions, and page zoom changes (`Cmd/Ctrl +`, `-`, `0`, or pinch zoom).
+[studio/src/utils/platformHost.ts](../studio/src/utils/platformHost.ts) keeps these variables synchronized on navigation, fullscreen transitions, and page zoom changes (`Cmd/Ctrl +`, `-`, `0`, or pinch zoom).
 
 ## 2. Flex-column application shell (no fixed row counts)
 
@@ -45,5 +45,3 @@ The desktop main window enforces `minWidth: 480`, `minHeight: 480`:
 
 - Never target a container element directly inside its own `@container` query (e.g., `.om-app-header` must use `@media` for self-styles and `@container` only for descendants).
 - Scrolling surfaces with decorative wide elements (such as fanned showcase cards) must clip horizontal overflow (`overflow-x: hidden`).
-- Self-contained local pages (`desktop/src/retry.html`) must use `margin: auto` inside a `min-height: 100dvh` flex column rather than `height: 100%; justify-content: center`, so tall error content scrolls cleanly without clipping the top.
-- Multi-display window restoration ([desktop/src/window-state.ts](../desktop/src/window-state.ts)) must match the saved coordinates against the target display's `workArea` before clamping dimensions, so windows restored on a larger secondary monitor are not shrunk to a smaller primary laptop display.

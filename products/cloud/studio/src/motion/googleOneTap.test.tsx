@@ -1201,6 +1201,40 @@ it('stays hidden after a manual Studio sign-out, across refreshes, until the use
   expect(fetchSpy).toHaveBeenCalledTimes(1);
 });
 
+it.each([
+  ['?tracking=off', '?tracking=off', '?tracking=off'],
+  ['', '?tracking=off', ''],
+  ['?tracking=off', '', '?tracking=off'],
+])('reads the current tracking preference for challenge "%s", session probe "%s" and exchange "%s"', async (challenge, probe, exchange) => {
+  history.replaceState(null, '', '/studio/' + challenge);
+  let config: GoogleAccountsIdInitializeConfig;
+  window.google = { accounts: { id: {
+    initialize: value => { config = value; },
+    prompt: vi.fn(), cancel: vi.fn(), disableAutoSelect: vi.fn(),
+  } } };
+  const fetcher = vi.fn(async (url: string) => {
+    const path = url.split('?')[0];
+    if (path === '/auth/one-tap/challenge') {
+      return Response.json({ challengeId: 'fixture', nonce: 'nonce', clientId: 'client', expiresAt: new Date(Date.now() + 900_000).toISOString() });
+    }
+    if (path === '/auth/session') {
+      history.replaceState(null, '', '/studio/' + exchange);
+      return Response.json({ authenticated: false });
+    }
+    if (path === '/auth/one-tap') return Response.json({ authenticated: true, planTier: 'plus' });
+    throw new Error(`Unexpected fetch: ${url}`);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  const { props } = mountOneTap();
+  await act(async () => vi.advanceTimersByTimeAsync(MOTION_ONETAP_DELAY_MS));
+  history.replaceState(null, '', '/studio/' + probe);
+  await act(async () => config.callback({ credential: 'fixture' }));
+  expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+    '/auth/one-tap/challenge' + challenge, '/auth/session' + probe, '/auth/one-tap' + exchange,
+  ]);
+  expect(props.refreshAccount).toHaveBeenCalledOnce();
+});
+
 it('Round 4 Fix 3: One Tap never mints od_device_id or forwards v2 touch cookies when tracking is disabled or GPC-only is active', async () => {
   const runCase = async (mode: 'disabled' | 'gpc') => {
     resetTrackingV2ForTests();
@@ -1245,8 +1279,8 @@ it('Round 4 Fix 3: One Tap never mints od_device_id or forwards v2 touch cookies
       vi.stubGlobal(
         'fetch',
         vi.fn(async (url: string, init?: RequestInit) => {
-          if (url === '/auth/session') return Response.json({ authenticated: false });
-          if (url === '/auth/one-tap/challenge') {
+          if (url === '/auth/session?tracking=off') return Response.json({ authenticated: false });
+          if (url === '/auth/one-tap/challenge?tracking=off') {
             return Response.json({
               challengeId: `otc_${mode}`,
               nonce: `nonce_${mode}`,
@@ -1254,7 +1288,7 @@ it('Round 4 Fix 3: One Tap never mints od_device_id or forwards v2 touch cookies
               expiresAt: new Date(Date.now() + 900_000).toISOString(),
             });
           }
-          if (url === '/auth/one-tap') {
+          if (url === '/auth/one-tap?tracking=off') {
             const headers: Record<string, string> = {};
             new Headers(init?.headers).forEach((v, k) => { headers[k.toLowerCase()] = v; });
             exchangeCalls.push({
@@ -1455,21 +1489,22 @@ it.each(['authenticated', 'guest', 'unavailable', 'rejected', 'no headers'] as c
     const onError = vi.fn();
     const refreshAccount = vi.fn(async () => {});
     let posts = 0;
-    let probes = 0;
+    const probes: string[] = [];
     window.google = { accounts: { id: {
       initialize: value => { config = value; },
       prompt: vi.fn(), cancel: vi.fn(), disableAutoSelect: vi.fn(),
     } } };
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
-      if (url === '/auth/session') {
+      if (url.startsWith('/auth/session')) {
+        probes.push(url);
         if (!posts) return Response.json({ authenticated: false });
-        probes++;
         return outcome === 'unavailable' ? new Response(null, { status: 503 })
           : Response.json({ authenticated: outcome !== 'guest' });
       }
       if (url === '/auth/one-tap/challenge') return Response.json({ challengeId: 'test', nonce: 'test', clientId: 'test', expiresAt: new Date(Date.now() + 900_000).toISOString() });
       if (url !== '/auth/one-tap') return Response.json({});
       posts++;
+      history.replaceState(null, '', '/studio/?tracking=off');
       if (outcome === 'no headers') return new Promise<Response>(() => {});
       return new Response(new ReadableStream(), { status: outcome === 'rejected' ? 403 : 200 });
     }));
@@ -1480,7 +1515,7 @@ it.each(['authenticated', 'guest', 'unavailable', 'rejected', 'no headers'] as c
       await vi.advanceTimersByTimeAsync(1500);
     });
     expect(posts).toBe(1);
-    expect(probes).toBe(outcome === 'rejected' ? 0 : 1);
+    expect(probes).toEqual(outcome === 'rejected' ? ['/auth/session'] : ['/auth/session', '/auth/session?tracking=off']);
     const syncOnly = outcome === 'no headers';
     const success = outcome === 'authenticated';
     expect(onSuccess).toHaveBeenCalledTimes(success ? 1 : 0);

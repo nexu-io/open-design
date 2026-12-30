@@ -7,6 +7,7 @@ import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { getRunStatusLabel, statusTagClass } from './dramaAdHelpers';
 import { workflowArtifactDownloadUrl } from './workflowAppsClient';
+import './workflowAppsStage.css';
 
 interface SchemaWorkflowAppMainProps {
   readonly activeSlug: string;

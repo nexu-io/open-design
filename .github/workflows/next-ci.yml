@@ -101,6 +101,53 @@ jobs:
       - name: Smoke test zero-account demo
         run: pnpm run dev:demo
 
+  # Not part of next-gate yet. Add it there once it has a stable record.
+  electron:
+    name: Real Electron (${{ matrix.group }})
+    needs:
+      - changes
+    if: needs.changes.outputs.products_only != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [quit, draft, update, download]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/products/
+          sparse-checkout-cone-mode: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ".node-version"
+          cache: "pnpm"
+
+      - name: Install dependencies and the Electron binary
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @open-design/desktop-shell exec install-electron
+
+      - name: Build
+        run: pnpm run build
+
+      # The runner is disposable and the pages are local fixtures, so Chromium's sandbox is off.
+      - name: Run ${{ matrix.group }} scripts in Electron
+        working-directory: apps/desktop
+        run: xvfb-run -a node tests/real-electron.mjs ${{ matrix.group }} --no-sandbox
+
   next-gate:
     name: next-gate
     if: always()

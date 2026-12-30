@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Button } from 'open-design-ui/button';
+import { formatUsdTwoDecimals } from '../../store/cloudQuotePlan';
 import { showPricing, useAppStore } from '../../store/useAppStore';
 import { safeRechargeUrl, type LinkBilling } from '@shared/link-billing';
 import { AttributedOutboundLink } from './AttributedOutboundLink';
@@ -44,10 +45,16 @@ export function BillingNotice({
     variant: 'plain' as const,
     size: 'xs' as const,
   };
+  const requiredLabel =
+    !tier && typeof billing.requiredUsd === 'number' && Number.isFinite(billing.requiredUsd) && billing.requiredUsd > 0
+      ? formatUsdTwoDecimals(billing.requiredUsd)
+      : '';
   return (
     <span>
       {tier ? (zh ? '已达到 OpenDesign 套餐限额。' : 'OpenDesign plan limit reached. ')
-        : (zh ? 'OpenDesign 余额或套餐额度不足。' : 'Insufficient OpenDesign credits or plan allowance. ')}
+        : requiredLabel
+          ? (zh ? `OpenDesign 余额或套餐额度不足（本次需 ${requiredLabel}）。` : `Insufficient OpenDesign balance or plan allowance (${requiredLabel} required). `)
+          : (zh ? 'OpenDesign 余额或套餐额度不足。' : 'Insufficient OpenDesign balance or plan allowance. ')}
       {resetLabel && (zh ? `套餐额度将于 ${resetLabel} 重置。` : `Plan allowance resets at ${resetLabel}. `)}
       {standalone ? (
         surface === 'toast' ? (
