@@ -173,7 +173,8 @@ export function SoundComposer({
   const cloudProvider = unifiedCloudOnly ? gateway?.status.providers[0] : undefined;
   const cloudMediaLocked = needsUnifiedCloudMediaUpgrade(gateway?.status.providers);
   const cloudUpgradeNeeded = cloudMediaLocked && !failed && !studio.guestPreview && !cloudGuestSubmit;
-  const hostedPlanUpgrade = cloudWeb && cloudProvider && !selected && !cloudMediaLocked && !hasFreeWalletMediaAccess(cloudProvider) && cloudProvider.mediaEntitlement !== 'included'
+  const hostedPlanUpgrade = cloudWeb && !cloudGuestSubmit && !failed && !available.length
+    && cloudProvider?.mediaEntitlement === 'not-included' && !hasFreeWalletMediaAccess(cloudProvider)
     ? upgradePlan(account)
     : undefined;
   const entitlementGate = hostedPlanUpgrade
@@ -182,6 +183,7 @@ export function SoundComposer({
         pageName="creative_studio"
         studioId={studio.destination.studio.id}
         modality="audio"
+        planRestricted
       />
     )
     : null;
@@ -703,7 +705,7 @@ export function SoundComposer({
               />
             ) : (
               <>
-                {!(cloudEmptyCatalog && hostedPlanUpgrade) && fallbackModelHeading}
+                {!hostedPlanUpgrade && fallbackModelHeading}
                 {cloudGuestSubmit && (failed || cloudEmptyCatalog || cloudMediaLocked) ? (
                   <div className="om-creation-setup" role="status" data-guest-model-guide="true">
                     <RiLockLine size={18} />
@@ -738,13 +740,11 @@ export function SoundComposer({
                   </Button>
                 ) : !gateway ? (
                   <Skeleton className="om-asset-model-skeleton" />
-                ) : cloudEmptyCatalog ? (
-                  hostedPlanUpgrade ? null : (
-                    <CloudEmptyModelsNotice
-                      consoleUrl={gateway.status.consoleUrl}
-                      onOpenSubscription={openSubscription}
-                    />
-                  )
+                ) : hostedPlanUpgrade ? null : cloudEmptyCatalog ? (
+                  <CloudEmptyModelsNotice
+                    consoleUrl={gateway.status.consoleUrl}
+                    onOpenSubscription={openSubscription}
+                  />
                 ) : unifiedCloudOnly ? (
                   <div className="om-creation-setup" role="status">
                     <RiInformationLine size={18} />
@@ -890,7 +890,7 @@ export function SoundComposer({
             </div>
           )}
 
-          {!studio.guestPreview && gateway && modelId && !selected && !unconfiguredPreferred && !cloudEmptyCatalog && !cloudMediaLocked && (
+          {!studio.guestPreview && !hostedPlanUpgrade && gateway && modelId && !selected && !unconfiguredPreferred && !cloudEmptyCatalog && !cloudMediaLocked && (
             <p className="om-muted" role="status">
               <strong>{gateway.models.find(model => model.id === modelId)?.label ?? modelId} · </strong>
               {t('This task’s model is unavailable. Choose a model to continue.')}
@@ -911,7 +911,7 @@ export function SoundComposer({
 
       <div className="om-creation-submit om-sound-submit">
         {active && !cloudGuestSubmit && generation.retryAccount && <GenerationAccountRetry refresh={generation.retryAccount} />}
-        {!accountNotIncluded && entitlementGate}
+        {entitlementGate}
         <Button
           type="button"
           variant="plain"

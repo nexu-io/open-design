@@ -30,7 +30,7 @@ import {
   styleCovers,
   styleLabels,
   worldSettingLabels,
-} from '../motion/game/gameCatalogRuntime';
+} from '../motion/game/gameCardMeta';
 import { localizedGameTitle } from '../motion/game/gameSuperAgent';
 import {
   providerRank,

@@ -18,12 +18,13 @@ import { useNanoPrompts } from '../motion/model-hubs/useNanoPrompts';
 import { isChineseLocale } from '../../../shared/studio-locale';
 import type { AssetDraft } from '../motion/AssetComposer';
 import { AssetHoverVideo } from '../motion/AssetHoverVideo';
-import { HomeGameCard } from '../motion/HomeGameShelf';
+import { HomeGameCard } from '../motion/game/HomeGameCard';
 import { TemplateGalleryCard } from '../motion/TemplateGalleryCard';
 import { TemplateUsageBadge } from '../motion/TemplateUsageBadge';
 import { recordTemplateUsage } from '../motion/templateUsageCount';
 import { useWorkspaceChrome } from '../motion/WorkspaceChromeContext';
-import { communityGames, gameApi, genreLabels, isMarketGame, loadBundledGames } from '../motion/game/gameCatalogRuntime';
+import { genreLabels } from '../motion/game/gameCardMeta';
+import { fetchCloudGameCard } from '../motion/game/gameCards';
 import { localizedGameTitle } from '../motion/game/gameSuperAgent';
 import { useGameGallery } from '../motion/game/useGameGallery';
 import { MODEL_HUB_LATEST_MODELS, type ModelHubId } from '../motion/modelHubMeta';
@@ -39,7 +40,7 @@ import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { loadDesignTemplateSummaries } from './composerCatalog';
 import { HomeSocialGrid } from './HomeSocialCard';
 import { HOME_FEATURED_HAPPYWAN_VIDEOS, HOME_FEATURED_IMAGES } from './homeFeaturedMedia';
-import { buildCinemaCardsByCategory, buildImageCardsByCategory } from './ModeResourceShowcase';
+import { buildCinemaCardsByCategory, buildImageCardsByCategory } from './modeResourceCards';
 import { useCardHoverVideo } from './useCardHoverVideo';
 import { useSocialTemplates } from './useSocialTemplates';
 import eclipsePoster from './art/home-hw-v097.webp';
@@ -333,6 +334,7 @@ type Group = {
 };
 
 function useLocalGameCatalog(enabled: boolean) {
+  const [community, setCommunity] = useState<GameCard[]>([]);
   const [catalog, setCatalog] = useState<GameCard[] | 'failed' | null>(null);
   const [attempt, setAttempt] = useState(0);
 
@@ -340,22 +342,28 @@ function useLocalGameCatalog(enabled: boolean) {
     if (!enabled) return;
     let disposed = false;
     // Keep the previous catalog (including an empty Prism result) during refresh.
-    const bundle = loadBundledGames().catch(() => null);
     setCatalog(previous => previous === 'failed' ? null : previous);
-    void bundle.then(games => {
-      if (!disposed && games) setCatalog(previous => previous ?? games);
-    });
-    void gameApi.catalog().then(result => {
-      if (result.games.length || result.templateSource === 'prism') return result.games.filter(isMarketGame);
-      return bundle;
-    }, () => bundle).then(games => {
-      if (!disposed) setCatalog(games ?? 'failed');
+    void import('../motion/game/gameCatalogRuntime').then(({ communityGames, gameApi, isMarketGame, loadBundledGames }) => {
+      if (disposed) return;
+      setCommunity(communityGames);
+      const bundle = loadBundledGames().catch(() => null);
+      void bundle.then(games => {
+        if (!disposed && games) setCatalog(previous => previous ?? games);
+      });
+      void gameApi.catalog().then(result => {
+        if (result.games.length || result.templateSource === 'prism') return result.games.filter(isMarketGame);
+        return bundle;
+      }, () => bundle).then(games => {
+        if (!disposed) setCatalog(games ?? 'failed');
+      });
+    }, () => {
+      if (!disposed) setCatalog('failed');
     });
     return () => { disposed = true; };
   }, [enabled, attempt]);
 
   return {
-    games: !enabled || catalog === null ? [] : [...communityGames, ...(catalog === 'failed' ? [] : catalog)],
+    games: !enabled || catalog === null ? [] : [...community, ...(catalog === 'failed' ? [] : catalog)],
     pending: enabled && catalog === null,
     retry: enabled && catalog === 'failed' ? () => setAttempt(n => n + 1) : undefined,
   };
@@ -416,7 +424,7 @@ function useTemplateGroups({ active, onOpenGame, onOpenProject, onNavigate }: Ga
     for (const id of toFetch) attempted.add(id);
     setCloudFeaturedPending(true);
     void Promise.allSettled(
-      toFetch.map(id => gameApi.cloudCard(id, controller.signal)),
+      toFetch.map(id => fetchCloudGameCard(id, controller.signal)),
     ).then(results => {
       if (controller.signal.aborted) return;
       settled = true;

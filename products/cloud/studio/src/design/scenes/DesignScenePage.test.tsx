@@ -6,7 +6,7 @@ import { CARRY_GUEST_SEND_DRAFT_KEY as draftKey } from '../../../../shared/draft
 import { createPublicBase, renderPublicBaseMeta, resetPublicBaseCache } from '../../../../shared/public-base';
 import { completeRedirect, signedIn } from '../../../tests/guestLoginTestHarness';
 import { buildLoginUrl } from '../../motion/accountLogin';
-import { revokeGuestAction, takeGuestLoginReturn } from '../../motion/guestAction';
+import { revokeGuestAction, takeGuestLoginReturn, verifyGuestLoginReturn } from '../../motion/guestAction';
 import { setPrivateSwrIdentity } from '../../motion/swrCache';
 import { consumeGuestDraft, saveGuestSendDraft } from '../../utils/guestDraftStore';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../../utils/cloudRuntime';
@@ -296,6 +296,49 @@ it.each(['clear', 'create'])('retires a cached Design backup on %s and does not 
   expect(safeSessionStorage()!.getItem(draftKey)).toBeNull();
   hidePage();
   expect(safeSessionStorage()!.getItem(draftKey)).toBeNull();
+});
+
+it.each([['the check ends', false], ['a refresh', true]] as const)(
+  'does not bring back an old brief after creating a project during a slow account check, once %s', async (_, refresh) => {
+    startGuest();
+    await mount({});
+    saveGuestSendDraft(true, JSON.stringify({ composer: 'agent', text: 'write a novel', returnTo: '/agent' }));
+    await editBrief('Old brief');
+    await leaveDesign('other_hook');
+    setCloudAuthHint('authenticated');
+    await completeRedirect({ slow: true });
+    const openProject = vi.fn();
+    await mount({ project: { id: 'started' } }, openProject);
+    await editBrief('New brief');
+    await act(async () => Array.from(host.querySelectorAll('button')).find(b => b.textContent === 'Create blank project')!.click());
+    expect(openProject).toHaveBeenCalledWith('started');
+    if (refresh) {
+      await act(async () => root.render(null));
+      takeGuestLoginReturn();
+    }
+    await act(async () => verifyGuestLoginReturn({
+      state: 'signed-in', userId: signedIn.userId, activeWorkspace: { id: signedIn.workspaceId },
+    }));
+    await mount({});
+    expect(brief().value).toBe('');
+    // Agent has not used its own text yet.
+    history.replaceState(null, '', '/agent');
+    expect(consumeGuestDraft('agent')?.text).toBe('write a novel');
+  });
+
+it('still restores the brief when nothing was created during a slow account check', async () => {
+  startGuest();
+  await mount({});
+  await editBrief('Old brief');
+  await leaveDesign('other_hook');
+  setCloudAuthHint('authenticated');
+  await completeRedirect({ slow: true });
+  await mount({});
+  expect(brief().value).toBe('');
+  await act(async () => verifyGuestLoginReturn({
+    state: 'signed-in', userId: signedIn.userId, activeWorkspace: { id: signedIn.workspaceId },
+  }));
+  expect(brief().value).toBe('Old brief');
 });
 
 it.each(['/agent', '/studios/game', '/motion'])('isolates Design and %s drafts in both directions', async path => {

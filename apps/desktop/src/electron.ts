@@ -81,7 +81,7 @@ function launchDesktop(): void {
     await reports?.finish(false);
     app.exit(1);
   }), "startup");
-  function createEditor(profile: Electron.Session, login: (switchAccount?: boolean) => void, ready: () => boolean) {
+  function createEditor(profile: Electron.Session, login: (switchAccount?: boolean) => void, ready: () => boolean, opener?: BrowserWindow) {
     const win = new BrowserWindow({
       minWidth: 480, minHeight: 480,
       ...(cloud === "production" && windowChromeOptions(process.platform)),
@@ -94,7 +94,7 @@ function launchDesktop(): void {
     const launch = trackWindow(win);
     installStudioPermissions(win.webContents);
     attachWindowTheme(win);
-    attachWindowState(win);
+    attachWindowState(win, process.platform === "win32" ? opener : undefined);
     if (cloud === "production") attachWindowChrome(win, process.platform);
     win.webContents.on("render-process-gone", (_, details) => {
       if (details.reason !== "clean-exit") recordStartupCrash();

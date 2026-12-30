@@ -1,4 +1,4 @@
-import { matchesAuthReturnPath } from './authReturnPath';
+import { matchesAuthReturnPath, samePageIgnoringAttribution } from './authReturnPath';
 import { studioHref } from '../utils/publicBase';
 import { CARRY_GUEST_SEND_DRAFT_KEY as draftKey } from '../../../shared/draft-carry';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
@@ -35,7 +35,7 @@ function onReturnPage(action: Action) {
 }
 
 function current(action: Action) {
-  return action.path === path() && onReturnPage(action) && action.revision === readStorage('local', STUDIO_LOGOUT_REVISION);
+  return samePageIgnoringAttribution(action.path, path()) && onReturnPage(action) && action.revision === readStorage('local', STUDIO_LOGOUT_REVISION);
 }
 
 function publish(next: Permission | null) {
@@ -136,6 +136,29 @@ export function deferGuestLoginReturn() {
   checking.ownsAction = false;
   checking.deferred = true;
   publish(null);
+}
+
+/**
+ * After ten seconds the page opens while the account is still being checked, so its editors can submit first.
+ * Text held for an editor that has submitted is out of date and must not come back when the check ends.
+ */
+export function discardDeferredGuestDraft(composer: string) {
+  const pending = checking;
+  if (!pending?.deferred || !pending.draft) return;
+  // A deferred return restores text only, so the full record is no longer needed.
+  const { parked = [], raw: _, ...current } = pending.draft;
+  const [next, ...rest] = [current, ...parked].filter(item => item.composer !== composer);
+  if (next) {
+    pending.draft = { ...next, parked: rest.length ? rest : undefined };
+    saveRecovery(pending);
+    return;
+  }
+  try {
+    writeStorage('session', recoveryKey, null);
+  } catch {
+    console.warn('[guestAction] Could not clear the sign-in draft');
+  }
+  forgetAction();
 }
 
 // Consume before awaiting the account so a reload or a copied tab cannot reuse the receipt.
