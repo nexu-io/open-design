@@ -113,7 +113,7 @@ jobs:
             studio) $STUDIO_TEST --maxWorkers=4 --shard="$SHARD" ${STUDIO_SLOW//src/--exclude src} ;;
             studio-slow) $STUDIO_TEST $STUDIO_SLOW ;;
             runtime) grep -LE "$READS_BUILD" tests/*.test.ts tests/*.test.mjs | xargs $NODE_TEST --test-concurrency=4 --test-shard="$SHARD" ;;
-            runtime-build) grep -lE "$READS_BUILD" tests/*.test.ts tests/*.test.mjs | xargs $NODE_TEST --test-concurrency=4 ;;
+            runtime-build) { grep -lE "$READS_BUILD" tests/*.test.ts tests/*.test.mjs; echo tests/cloud/studio-first-screen.test.ts; } | xargs $NODE_TEST --test-concurrency=4 ;;
             cloud) $NODE_TEST --test-concurrency=4 --test-shard="$SHARD" tests/cloud/*.test.ts gateway/cloud/pilot/*.test.ts ;;
             design-api) cd services/opendesign-api && $NODE_TEST --import tsx --test-concurrency=1 tests/*.test.ts ;;
           esac
@@ -149,7 +149,7 @@ jobs:
       - name: Compare
         run: node .github/scripts/cloud-test-report.mjs results 21 failures.txt
       - name: Keep the failures on next
-        if: github.event_name == 'push' && !cancelled()
+        if: github.event_name == 'push' # Skipped when results are missing, because Compare fails then.
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: failures.txt

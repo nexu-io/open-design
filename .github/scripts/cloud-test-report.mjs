@@ -5,7 +5,9 @@ import { appendFileSync, existsSync, readdirSync, readFileSync, writeFileSync } 
 import path from 'node:path';
 
 const [dir, expected, failuresFile] = process.argv.slice(2);
-const xmlFiles = readdirSync(dir, { recursive: true }).filter(file => file.endsWith('.xml'));
+// A job that was cut off leaves an unfinished file, which counts as missing.
+const reports = readdirSync(dir, { recursive: true }).filter(file => file.endsWith('.xml'))
+  .map(file => readFileSync(path.join(dir, file), 'utf8')).filter(xml => xml.includes('<testcase') && xml.trimEnd().endsWith('</testsuites>'));
 const entities = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
 const attribute = (tag, name) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag)?.[1]
   .replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (_, hex, decimal, named) =>
@@ -15,9 +17,9 @@ const baseline = existsSync(failuresFile) ? new Set(readFileSync(failuresFile, '
 let total = 0;
 const failures = new Map();
 const seconds = new Map();
-for (const file of xmlFiles) {
+for (const xml of reports) {
   // Vitest names the test file in classname, Node in file. Both nest <failure> in <testcase>.
-  for (const [, tag, body] of readFileSync(path.join(dir, file), 'utf8').matchAll(/<testcase((?:\s[\w-]+="[^"]*")*)\s*(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
+  for (const [, tag, body] of xml.matchAll(/<testcase((?:\s[\w-]+="[^"]*")*)\s*(?:\/>|>([\s\S]*?)<\/testcase>)/g)) {
     total += 1;
     const source = (attribute(tag, 'file') || `studio/${attribute(tag, 'classname')}`).replace(/^.*\/products\/cloud\//, '');
     seconds.set(source, (seconds.get(source) ?? 0) + Number(attribute(tag, 'time')));
@@ -27,7 +29,7 @@ for (const file of xmlFiles) {
 }
 writeFileSync(failuresFile, [...failures.keys()].sort().join('\n'));
 
-const missing = Number(expected) - xmlFiles.length;
+const missing = Number(expected) - reports.length;
 const added = [...failures].filter(([name]) => !baseline?.has(name));
 const lines = [
   !baseline ? `### ${failures.size} failing, no result from next to compare with`
