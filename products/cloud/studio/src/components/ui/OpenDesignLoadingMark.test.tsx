@@ -74,10 +74,12 @@ function stubWebGLCanvas(canvas: HTMLCanvasElement) {
 describe('mountPixelScanMark idle rAF guard', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     Object.defineProperty(document, 'hidden', { configurable: true, value: false });
   });
 
   it('does not schedule idle requestAnimationFrame loops while host is hidden (0x0) and pauses when document becomes hidden', () => {
+    vi.stubGlobal('navigator', { platform: 'Linux x86_64' });
     const origCreateElement = document.createElement.bind(document);
     vi.spyOn(document, 'createElement').mockImplementation(((tag: string, options?: ElementCreationOptions) => {
       const el = origCreateElement(tag, options);

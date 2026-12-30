@@ -86,7 +86,9 @@
   <body>
     <div id="root">
       <div class="motion-loading" data-full-page role="status">
-        <span class="motion-loading-mark" role="progressbar" aria-label="OpenDesign"></span>
+        <span class="motion-loading-mark" data-opendesign-loading role="progressbar" aria-label="OpenDesign" style="position:relative">
+          <img src="/design-system/brand/loading-wordmark.svg" alt="" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none" />
+        </span>
       </div>
     </div>
     <script type="module" src="/src/bootLoading.ts"></script>
