@@ -435,7 +435,10 @@ interface ChatRunService {
   get(id: string): ChatRun | null;
   findByPluginWorkflowId(pluginWorkflowId: string): ChatRun | null;
   list(filters: RunListFilters): ChatRun[];
-  statusBody(run: ChatRun): ChatRunStatusResponse;
+  statusBody(
+    run: ChatRun,
+    options?: { includeExecutionDiagnostics?: boolean },
+  ): ChatRunStatusResponse;
   stream(run: ChatRun, req: Request, res: Response): void;
   start(run: ChatRun, starter: () => Promise<unknown>): ChatRun;
   fail(run: ChatRun, code: string, message: string): void;
@@ -1037,7 +1040,10 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
     }
     return task;
   };
-  const statusWithStrategyTask = (run: ChatRun): ChatRunStatusResponse => {
+  const statusWithStrategyTask = (
+    run: ChatRun,
+    options?: { includeExecutionDiagnostics?: boolean },
+  ): ChatRunStatusResponse => {
     let projectedSnapshotId: string | undefined;
     try {
       const strategyTask = strategyTaskForRun(run, true);
@@ -1062,7 +1068,7 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
         );
       }
     }
-    const status = design.runs.statusBody(run);
+    const status = design.runs.statusBody(run, options);
     const taskTelemetry = status.strategyTask ? ctx.telemetry.taskTelemetryForRun?.(run.id) : undefined;
     if (taskTelemetry) status.taskTelemetry = taskTelemetry;
     // A read can derive display identity from the validated task, but must not
@@ -3060,7 +3066,8 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
       ? [...listConversationsAwaitingInput(db)].filter((id) => visibleConversationIds.has(id))
       : [];
     const body = {
-      runs: visibleRuns.map(statusWithStrategyTask),
+      runs: visibleRuns.map((run) =>
+        statusWithStrategyTask(run, { includeExecutionDiagnostics: false })),
       awaitingInputProjectIds,
       awaitingInputConversationIds,
     };

@@ -2084,6 +2084,62 @@ describe('run event log persistence', () => {
       );
     });
 
+    it('lists terminal runs without reading their event journals', async () => {
+      const before = createRunsWithLog(tmpDir);
+      const run = before.create({ projectId: 'p1', conversationId: 'c1' }) as any;
+      before.emit(run, 'agent', { type: 'text_delta', delta: 'hello' });
+      before.finish(run, 'succeeded', 0, null);
+      await run.eventsLogFinalFlush;
+
+      const restarted = createRunsWithLog(tmpDir);
+      const readFileSync = vi.spyOn(fs, 'readFileSync');
+      try {
+        const listed = restarted.list({ projectId: 'p1' });
+        const summaries = listed.map((entry) =>
+          restarted.statusBody(entry, { includeExecutionDiagnostics: false }));
+        const journalReads = readFileSync.mock.calls
+          .filter(([file]) => String(file).endsWith('events.jsonl'));
+        expect(journalReads).toEqual([]);
+        expect(summaries).toMatchObject([{ id: run.id, status: 'succeeded' }]);
+        expect(summaries[0]).not.toHaveProperty('executionDiagnostics');
+      } finally {
+        readFileSync.mockRestore();
+      }
+    });
+
+    it('still serves the full journal and diagnostics of a listed run on demand', async () => {
+      const before = createRunsWithLog(tmpDir);
+      const run = before.create({ projectId: 'p1', conversationId: 'c1' }) as any;
+      before.emit(run, 'agent', { type: 'text_delta', delta: 'hello' });
+      before.finish(run, 'succeeded', 0, null);
+      await run.eventsLogFinalFlush;
+
+      const restarted = createRunsWithLog(tmpDir);
+      const [listed] = restarted.list({ projectId: 'p1' }) as any[];
+      expect(restarted.statusBody(listed).executionDiagnostics).toMatchObject({
+        eventStreamCompleteness: 'complete',
+      });
+      expect(listed.events).toEqual(run.events);
+      expect(listed.nextEventId).toBe(run.nextEventId);
+    });
+
+    it('continues event ids after the journal when a listed run is written to again', async () => {
+      const before = createRunsWithLog(tmpDir);
+      const run = before.create({ projectId: 'p1', conversationId: 'c1' }) as any;
+      before.emit(run, 'agent', { type: 'text_delta', delta: 'hello' });
+      before.finish(run, 'succeeded', 0, null);
+      await run.eventsLogFinalFlush;
+
+      const restarted = createRunsWithLog(tmpDir);
+      const [listed] = restarted.list({ projectId: 'p1' }) as any[];
+      const record = restarted.emit(listed, 'diagnostic', { type: 'late' }) as any;
+      expect(record.id).toBe(run.events.at(-1).id + 1);
+      expect(listed.events.map((event: { id: number }) => event.id)).toEqual([
+        ...run.events.map((event: { id: number }) => event.id),
+        record.id,
+      ]);
+    });
+
     it('re-lists a terminal run the in-memory TTL already evicted', () => {
       vi.useFakeTimers();
       try {
