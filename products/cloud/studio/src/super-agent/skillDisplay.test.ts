@@ -331,8 +331,9 @@ describe('skillDisplay 2-level scene x studio taxonomy and dedup', () => {
       previewUrl: 'https://example.test/sale-countdown.webp',
     })).toBe('https://example.test/sale-countdown.webp');
 
-    // Every flagship design-skill produces a valid SuperAgent handoff loading its SKILL.md via opendesign_skill_read.
+    // Every Wave-1 (19) and Wave-2 (24) creation skill produces a valid SuperAgent handoff loading its SKILL.md.
     const flagshipDesignIds = [
+      // Wave 1 (19)
       'viral-video-remix',
       'first-last-frame-vfx-transition',
       'ecommerce-listing-kit',
@@ -352,11 +353,73 @@ describe('skillDisplay 2-level scene x studio taxonomy and dedup', () => {
       'film-lookbook-style-bible',
       'playable-game-builder',
       'game-pv-assets-pack',
+      // Wave 2 (24)
+      'virtual-try-on-outfit',
+      'giant-product-surreal-ad',
+      'miniature-product-world',
+      'brand-tvc-commercial-film',
+      'ecommerce-hero-resize-adapt',
+      'product-unboxing-reveal',
+      'ai-music-video-mv',
+      'ai-anime-comic-drama',
+      'ai-digital-human-presenter',
+      'novel-to-short-drama',
+      'hero-entrance-spotlight',
+      'handdrawn-live-doodle-video',
+      'painting-scene-flythrough',
+      'lifestyle-handheld-vlog',
+      'brand-mascot-ip-designer',
+      'visual-infographic-designer',
+      'ai-documentary-storyteller',
+      'high-conversion-ad-copy',
+      'social-og-share-cards',
+      'visual-slide-deck-maker',
+      'podcast-video-repurpose',
+      'game-level-and-feel-polish',
+      'interactive-visual-novel',
+      'pet-portrait-studio',
     ];
     for (const id of flagshipDesignIds) {
       const handoff = buildSuperAgentHandoff({ kind: 'design-skill', id, title: id }, { locale: 'zh-CN' });
       expect(handoff.hiddenInstructions, `handoff for "${id}" must read its design skill`).toContain(`studio="design", id="${id}"`);
       expect(handoff.prompt.trim().length, `handoff prompt for "${id}" must be non-empty`).toBeGreaterThan(0);
     }
+
+    // Spot-check Wave-2 deliverable modes & default prompts (text-plan, game, brand-visual, deck, media, image)
+    for (const planId of [
+      'novel-to-short-drama',
+      'high-conversion-ad-copy',
+      'podcast-video-repurpose',
+      'painting-scene-flythrough',
+      'lifestyle-handheld-vlog',
+      'ai-documentary-storyteller',
+    ]) {
+      const planHandoff = buildSuperAgentHandoff({ kind: 'design-skill', id: planId, title: planId }, { locale: 'zh-CN' });
+      expect(planHandoff.mode, `${planId} defaults to plan-first text-plan`).toBeUndefined();
+      expect(planHandoff.prompt, `${planId} must not trigger unsolicited video production`).not.toContain('视频内容');
+    }
+    expect(buildSuperAgentHandoff({ kind: 'design-skill', id: 'interactive-visual-novel', title: 'Branching Visual Novel Builder' }, { locale: 'zh-CN' }).mode).toBe('game');
+    expect(buildSuperAgentHandoff({ kind: 'design-skill', id: 'brand-mascot-ip-designer', title: 'Brand Mascot & IP Character Kit', scenario: 'poster' }, { locale: 'zh-CN' }).designModule).toBe('poster');
+
+    const miniatureHandoff = buildSuperAgentHandoff({ kind: 'design-skill', id: 'miniature-product-world', title: 'Miniature Product World Ad' }, { locale: 'zh-CN' });
+    expect(miniatureHandoff.mode).toBe('media');
+    expect(miniatureHandoff.prompt).toContain('视频');
+
+    const infographicHandoff = buildSuperAgentHandoff({ kind: 'design-skill', id: 'visual-infographic-designer', title: 'Visual Infographic & Diagram Maker', scenario: 'poster' }, { locale: 'zh-CN' });
+    expect(infographicHandoff.mode).toBe('design');
+    expect(infographicHandoff.designModule).toBe('poster');
+    expect(infographicHandoff.prompt).toContain('视觉设计');
+
+    const deckZh = buildSuperAgentHandoff({ kind: 'design-skill', id: 'visual-slide-deck-maker', title: 'Visual-First Pitch & Slide Deck', scenario: 'deck' }, { locale: 'zh-CN' });
+    expect(deckZh.mode).toBe('design');
+    expect(deckZh.designModule).toBe('deck');
+    expect(deckZh.prompt).toContain('演示文稿');
+    expect(deckZh.prompt).not.toContain('交互页面');
+    const deckEn = buildSuperAgentHandoff({ kind: 'design-skill', id: 'visual-slide-deck-maker', title: 'Visual-First Pitch & Slide Deck', scenario: 'deck' }, { locale: 'en' });
+    expect(deckEn.prompt).toContain('presentation deck');
+    expect(deckEn.prompt).not.toContain('interactive page');
+
+    expect(buildSuperAgentHandoff({ kind: 'design-skill', id: 'brand-tvc-commercial-film', title: 'Luxury Brand TVC Film' }, { locale: 'zh-CN' }).mode).toBe('media');
+    expect(buildSuperAgentHandoff({ kind: 'design-skill', id: 'virtual-try-on-outfit', title: 'AI Virtual Try-On & Outfit Swap' }, { locale: 'zh-CN' }).mode).toBe('image');
   });
 });

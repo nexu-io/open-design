@@ -1,16 +1,35 @@
-// 19 bespoke editorial photography & 3D studio covers (original OpenDesign static art, zero AI slop)
+// 39 bespoke editorial photography, cinema, 3D & illustration covers (original OpenDesign static art, zero AI slop)
+import aiAnimeComicDramaCover from './art/skill-ai-anime-comic-drama.webp';
+import aiDigitalHumanPresenterCover from './art/skill-ai-digital-human-presenter.webp';
+import aiDocumentaryStorytellerCover from './art/skill-ai-documentary-storyteller.webp';
+import aiMusicVideoMvCover from './art/skill-ai-music-video-mv.webp';
+import brandMascotIpDesignerCover from './art/skill-brand-mascot-ip-designer.webp';
+import brandTvcCommercialFilmCover from './art/skill-brand-tvc-commercial-film.webp';
 import brandkitCover from './art/skill-brandkit.webp';
 import cardXiaohongshuCover from './art/skill-card-xiaohongshu.webp';
 import characterTurnaroundSheetCover from './art/skill-character-turnaround-sheet.webp';
 import cinemaCameraActionDirectorCover from './art/skill-cinema-camera-action-director.webp';
+import ecommerceHeroResizeAdaptCover from './art/skill-ecommerce-hero-resize-adapt.webp';
 import ecommerceListingKitCover from './art/skill-ecommerce-listing-kit.webp';
 import firstLastFrameVfxTransitionCover from './art/skill-first-last-frame-vfx-transition.webp';
+import gameLevelAndFeelPolishCover from './art/skill-game-level-and-feel-polish.webp';
 import gamePvAssetsPackCover from './art/skill-game-pv-assets-pack.webp';
+import giantProductSurrealAdCover from './art/skill-giant-product-surreal-ad.webp';
+import handdrawnLiveDoodleVideoCover from './art/skill-handdrawn-live-doodle-video.webp';
+import heroEntranceSpotlightCover from './art/skill-hero-entrance-spotlight.webp';
 import higgsfieldFacelessVideoCover from './art/skill-higgsfield-faceless-video.webp';
 import higgsfieldProductPhotoshootCover from './art/skill-higgsfield-product-photoshoot.webp';
 import imageHdUpscaleRestoreCover from './art/skill-image-hd-upscale-restore.webp';
+import interactiveVisualNovelCover from './art/skill-interactive-visual-novel.webp';
+import lifestyleHandheldVlogCover from './art/skill-lifestyle-handheld-vlog.webp';
+import miniatureProductWorldCover from './art/skill-miniature-product-world.webp';
 import multiAngleRelightCover from './art/skill-multi-angle-relight.webp';
+import novelToShortDramaCover from './art/skill-novel-to-short-drama.webp';
+import paintingSceneFlythroughCover from './art/skill-painting-scene-flythrough.webp';
+import petPortraitStudioCover from './art/skill-pet-portrait-studio.webp';
+import podcastVideoRepurposeCover from './art/skill-podcast-video-repurpose.webp';
 import productAdUgcVideoCover from './art/skill-product-ad-ugc-video.webp';
+import productUnboxingRevealCover from './art/skill-product-unboxing-reveal.webp';
 import removeAiSlopRealismCover from './art/skill-remove-ai-slop-realism.webp';
 import scriptToCinemaStoryboardCover from './art/skill-script-to-cinema-storyboard.webp';
 import shortDramaHookScriptDoctorCover from './art/skill-short-drama-hook-script-doctor.webp';
@@ -18,8 +37,9 @@ import videoDubbingLipsyncCover from './art/skill-video-dubbing-lipsync.webp';
 import videoImageReversePromptCover from './art/skill-video-image-reverse-prompt.webp';
 import viral3dBlindboxPortraitCover from './art/skill-viral-3d-blindbox-portrait.webp';
 import viralThumbnailCoverMakerCover from './art/skill-viral-thumbnail-cover-maker.webp';
+import virtualTryOnOutfitCover from './art/skill-virtual-try-on-outfit.webp';
 
-// 38 real HTML-rendered covers captured directly from OpenDesign's own bundled library/design/templates/*
+// 42 real HTML-rendered covers captured directly from OpenDesign's own bundled templates and editorial specs
 import eightBitOrbitCover from './art/skill-8-bit-orbit-video-template.webp';
 import afterHoursEditorialCover from './art/skill-after-hours-editorial-template.webp';
 import articleMagazineCover from './art/skill-article-magazine.webp';
@@ -39,6 +59,7 @@ import frameDataChartNytCover from './art/skill-frame-data-chart-nyt.webp';
 import frameFlowchartStickyCover from './art/skill-frame-flowchart-sticky.webp';
 import frameGlitchTitleCover from './art/skill-frame-glitch-title.webp';
 import frameMacosNotificationCover from './art/skill-frame-macos-notification.webp';
+import highConversionAdCopyCover from './art/skill-high-conversion-ad-copy.webp';
 import htmlPptRetroQuarterlyCover from './art/skill-html-ppt-retro-quarterly-review.webp';
 import impeccableDesignPolishCover from './art/skill-impeccable-design-polish.webp';
 import loginFlowCover from './art/skill-login-flow.webp';
@@ -50,6 +71,7 @@ import referenceDesignContractCover from './art/skill-reference-design-contract.
 import releaseNotesOnePagerCover from './art/skill-release-notes-one-pager.webp';
 import researchDecisionRoomCover from './art/skill-research-decision-room.webp';
 import resumeModernCover from './art/skill-resume-modern.webp';
+import socialOgShareCardsCover from './art/skill-social-og-share-cards.webp';
 import socialRedditCardCover from './art/skill-social-reddit-card.webp';
 import socialSpotifyCardCover from './art/skill-social-spotify-card.webp';
 import socialXPostCardCover from './art/skill-social-x-post-card.webp';
@@ -57,6 +79,8 @@ import softSkillCover from './art/skill-soft-skill.webp';
 import stitchSkillCover from './art/skill-stitch-skill.webp';
 import swissCreativeModeCover from './art/skill-swiss-creative-mode-template.webp';
 import swissUserResearchCover from './art/skill-swiss-user-research-video-template.webp';
+import visualInfographicDesignerCover from './art/skill-visual-infographic-designer.webp';
+import visualSlideDeckMakerCover from './art/skill-visual-slide-deck-maker.webp';
 import wereadYearInReviewCover from './art/skill-weread-year-in-review-video-template.webp';
 
 // Existing curated studio, web, motion & photography covers reused directly from studio/src/
@@ -124,6 +148,31 @@ export const DESIGN_SKILL_COVERS: Readonly<Record<string, string>> = {
   'viral-3d-blindbox-portrait': viral3dBlindboxPortraitCover,
   'film-lookbook-style-bible': createVideoReferencesArt,
   'video-dubbing-lipsync': videoDubbingLipsyncCover,
+  // 24 Wave-2 high-value creation skills (bespoke editorial, cinema, 3D & HTML-rendered covers)
+  'virtual-try-on-outfit': virtualTryOnOutfitCover,
+  'giant-product-surreal-ad': giantProductSurrealAdCover,
+  'miniature-product-world': miniatureProductWorldCover,
+  'brand-tvc-commercial-film': brandTvcCommercialFilmCover,
+  'ecommerce-hero-resize-adapt': ecommerceHeroResizeAdaptCover,
+  'product-unboxing-reveal': productUnboxingRevealCover,
+  'ai-music-video-mv': aiMusicVideoMvCover,
+  'ai-anime-comic-drama': aiAnimeComicDramaCover,
+  'ai-digital-human-presenter': aiDigitalHumanPresenterCover,
+  'novel-to-short-drama': novelToShortDramaCover,
+  'hero-entrance-spotlight': heroEntranceSpotlightCover,
+  'handdrawn-live-doodle-video': handdrawnLiveDoodleVideoCover,
+  'painting-scene-flythrough': paintingSceneFlythroughCover,
+  'lifestyle-handheld-vlog': lifestyleHandheldVlogCover,
+  'brand-mascot-ip-designer': brandMascotIpDesignerCover,
+  'visual-infographic-designer': visualInfographicDesignerCover,
+  'ai-documentary-storyteller': aiDocumentaryStorytellerCover,
+  'high-conversion-ad-copy': highConversionAdCopyCover,
+  'social-og-share-cards': socialOgShareCardsCover,
+  'visual-slide-deck-maker': visualSlideDeckMakerCover,
+  'podcast-video-repurpose': podcastVideoRepurposeCover,
+  'game-level-and-feel-polish': gameLevelAndFeelPolishCover,
+  'interactive-visual-novel': interactiveVisualNovelCover,
+  'pet-portrait-studio': petPortraitStudioCover,
   // Real HTML-template & domain-matched covers for ALL 72 existing design skills
   brandkit: brandkitCover,
   'card-xiaohongshu': cardXiaohongshuCover,

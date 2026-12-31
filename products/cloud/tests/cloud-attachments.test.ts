@@ -639,7 +639,7 @@ test('the cloud resource list offers workspace games, bundled Design catalog ite
       [game.id],
     );
     assert.equal(all.counts.designTemplates, 156);
-    assert.equal(all.counts.designSkills, 91);
+    assert.equal(all.counts.designSkills, 115);
     assert.equal(all.counts.officialBrandKits, 152);
     assert.equal(all.counts.brandKits, 0);
     assert.equal(all.counts.designProjects, 0, 'local disk design projects remain hidden in cloud mode');
@@ -652,7 +652,7 @@ test('the cloud resource list offers workspace games, bundled Design catalog ite
     assert.equal(designTemplates.items.length, 156);
 
     const designSkills = await collectWorkspaceResources(store, { kind: 'design-skill', limit: 600 });
-    assert.equal(designSkills.items.length, 91);
+    assert.equal(designSkills.items.length, 115);
 
     // When Design Studio is backed by PG+Shelf stores (`local: false`), cloud lists workspace design projects with signed preview URLs.
     await fixture(async cloudStore => {

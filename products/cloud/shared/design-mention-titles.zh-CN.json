@@ -160,9 +160,15 @@
   "skills": {
     "8-bit-orbit-video-template": "8 位像素轨道动效模板",
     "after-hours-editorial-template": "暗黑高奢杂志风演示模板",
+    "ai-anime-comic-drama": "AI漫剧与知识条漫 · 统一二次元画风与角色外观，一键生成连贯分格漫画、日漫电影帧或趣味知识科普条漫",
+    "ai-digital-human-presenter": "数字人口播主播 · 定制自然真实的虚拟主播形象与影棚机位，统筹口播台词节奏、手势情绪与口型同步视频",
+    "ai-documentary-storyteller": "历史人物纪录片导演 · 融合古籍质感、历史年代光影与克制旁白叙事，编排人物传记、文明演进与科普微纪录片",
+    "ai-music-video-mv": "AI音乐MV卡点分镜 · 按歌曲主副歌情绪与鼓点节拍拆解视觉段落，统筹歌手表演与光影场景生成完整 MV",
     "animate": "界面微交互与弹簧动效",
     "article-magazine": "杂志编辑风长文排版",
+    "brand-mascot-ip-designer": "品牌吉祥物IP设计 · 围绕品牌定位打造辨识度极强的原创吉祥物 IP，输出主形象、三视图规范与多场景表情包套件",
     "brand-packaging-system": "品牌全案 VI 与包装设计系统 · 统一标志应用、色彩字体规范与实物包装延展视觉",
+    "brand-tvc-commercial-film": "大牌质感TVC广告 · 按五幕商业电影结构编排微距高速液体、雕塑光影与压轴定版，打造大牌 TVC 广告片",
     "brandkit": "品牌视觉识别与规范看板",
     "brutalist-skill": "新粗野主义与战术终端界面",
     "card-twitter": "Twitter 金句与数据分享卡",
@@ -176,6 +182,7 @@
     "design-brief": "八维结构化设计简报规范",
     "digits-fintech-swiss-template": "瑞士网格黑金金融策略演示",
     "doc-kami-parchment": "Kami 羊皮纸古籍印书风文档",
+    "ecommerce-hero-resize-adapt": "电商主图多尺寸扩图 · 保留原商品主体与棚拍光影无损延展背景，一键适配 1:1、3:4、16:9 与 9:16 渠道安全区",
     "ecommerce-image-workflow": "电商商品主图与场景视觉套装",
     "ecommerce-listing-kit": "电商详情页与卖点套图 · 锁定商品原图输出主图、场景图、卖点卡与 A+ 详情页",
     "editorial-burgundy-principles-template": "酒红暖金高定商务演示模板",
@@ -193,7 +200,9 @@
     "frame-logo-outro": "暗黑流光品牌标志收尾视觉帧",
     "frame-macos-notification": "苹果风毛玻璃通知横幅视觉组件",
     "frontend-design": "高辨识度网页与应用界面设计",
+    "game-level-and-feel-polish": "游戏关卡与打击感调优 · 用可达性检验、教学-爬坡-休整节奏曲线与顿帧震屏反馈，系统调优小游戏关卡设计与战斗手感",
     "game-pv-assets-pack": "游戏美术资产与宣传 PV 生成 · 统一角色、道具、场景风格并策划高燃游戏预告片",
+    "giant-product-surreal-ad": "巨物创意广告大片 · 将商品化作数层楼高城市地标装置或悬空巨物，生成极具传播力的 FOOH 创意广告",
     "gpt-tasteskill": "先锋奖项级网页排版与动效审美",
     "gsap-core": "GSAP 核心补间与缓动动效",
     "gsap-frameworks": "GSAP 在 Vue 与 Svelte 中的动效集成",
@@ -203,6 +212,9 @@
     "gsap-scrolltrigger": "GSAP 滚动视差与固定叙事动效",
     "gsap-timeline": "GSAP 多镜头时间轴编排规范",
     "gsap-utils": "GSAP 物理映射与动效数学工具",
+    "handdrawn-live-doodle-video": "实拍加手绘涂鸦特效 · 在实拍画面上叠加手绘粉笔、马克笔闪电、翅膀与速度线逐帧涂鸦，打造高传播混剪质感",
+    "hero-entrance-spotlight": "角色高燃登场大片 · 运用低机位仰拍、体积逆光烟雾与慢动作推进，打造大片级主角高燃亮相与转场镜头",
+    "high-conversion-ad-copy": "高转化广告落地文案 · 基于痛点洞察、具体证言与异议消除框架，输出高点击率投放广告语、落地页标题与 A/B 变体",
     "html-ppt-retro-quarterly-review": "蓝橙撞色复古报刊风季度复盘演示",
     "huashu-art-motion": "三十五种艺术流派与东方水墨视觉配方",
     "image-hd-upscale-restore": "智能画质增强与老图高清修复 · 提升模糊图细节清晰度、去噪点并保持原图结构不变",
@@ -210,18 +222,26 @@
     "imagegen-frontend-mobile": "移动端 App 原生界面视觉艺术指导",
     "imagegen-frontend-web": "品牌官网分屏主视觉与版式艺术指导",
     "impeccable-design-polish": "Impeccable 去模板化视觉精修",
+    "interactive-visual-novel": "互动剧情视觉小说 · 构建零死链分支状态机、打字机对白、立绘表情切换与存档系统，一键制作可玩互动视觉小说",
+    "lifestyle-handheld-vlog": "松弛感生活Vlog导演 · 用自然日光、轻手持呼吸感与真实环境音编排探店、旅行与日常 Vlog，彻底告别僵硬广告味",
     "login-flow": "移动端登录注册与验证流程界面",
+    "miniature-product-world": "微观小人国商品片 · 用移轴微距视角让迷你工匠围绕巨型商品作业，打造高吸睛度微观奇观广告与短片",
     "minimalist-skill": "极简留白与暖调单色高级界面",
     "mockup-device-3d": "玻璃折射 3D 苹果设备样机展架",
     "motion-design": "叙事动态图形与文字动效导演规范",
     "motion-lab": "Motion.Lab 160 款网页交互动效配方库",
     "multi-angle-relight": "多角度视角重拍与智能重新打光 · 保持主体一致切换机位角度并重塑商业棚拍光影",
+    "novel-to-short-drama": "小说改编竖屏短剧 · 提炼网文爽点与强冲突反转，改编为紧凑的 9:16 竖屏短剧分集大纲、对白脚本与分镜单",
     "oil-motion": "苹果官网风序列帧与滚动交互媒体动效",
+    "painting-scene-flythrough": "名画实景FPV穿越 · 以第一人称 FPV 穿越机视角丝滑飞入名画或建筑实景，呈现纵深空间透视与一镜到底奇观",
+    "pet-portrait-studio": "萌宠影棚大片写真 · 严格锁定毛发斑纹、耳型瞳色与神态特征，一键生成统一光影的四宫格影棚级萌宠写真大片",
     "playable-game-builder": "一键做可玩小游戏 · 整合玩法循环、打击感、关卡节奏与 HUD 界面打造完整小游戏",
+    "podcast-video-repurpose": "播客访谈精华拆条 · 从长播客与访谈逐字稿中精准提取金句切片、短视频脚本、图文长帖与章节时间轴，一鱼多吃",
     "poster-hero": "高冲击几何撞色主视觉竖版海报",
     "ppt-keynote": "苹果 Keynote 极简留白与黑金发布会演示",
     "pptx-html-fidelity-audit": "HTML 转 PPTX 版式对齐与防溢出规范",
     "product-ad-ugc-video": "爆款带货 UGC 广告视频 · 从商品图或卖点一键生成强钩子脚本、分镜与带货短片",
+    "product-unboxing-reveal": "创意破纸开箱特效 · 用质感手撕牛皮纸、雾面擦镜或遮罩转场惊艳露出主角商品，提升前 3 秒完播率",
     "redesign-skill": "存量页面视觉诊断与高品质改版",
     "reference-design-contract": "参考图审美提炼与原创设计契约",
     "release-notes-one-pager": "单页产品更新日志与发布说明版式",
@@ -231,6 +251,7 @@
     "review-animations": "高标准界面动效品质审查清单",
     "script-to-cinema-storyboard": "剧本一键转电影分镜 · 将故事梗概或剧本拆解为专业景别、运镜与光影分镜表",
     "short-drama-hook-script-doctor": "短剧黄金前 3 秒钩子与剧本改稿 · 诊断节奏卡点、重写强冲突开场与分场剧本",
+    "social-og-share-cards": "社媒OG与艺术字卡 · 批量定制 1200×630 官网 OG 分享图、金句海报与醒目艺术字社媒卡片，转发即自带高级感",
     "social-reddit-card": "Reddit 社区热帖暗黑分享卡片",
     "social-spotify-card": "Spotify 沉浸毛玻璃黑胶播放卡",
     "social-x-post-card": "X / 推特高保真推文社交图卡",
@@ -247,6 +268,9 @@
     "viral-3d-blindbox-portrait": "照片一键变 3D 潮玩手办与创意写真 · 保留五官特征生成盲盒公仔、萌宠或氛围写真",
     "viral-thumbnail-cover-maker": "高点击率爆款封面图 · 适配小红书 3:4、YouTube 16:9 与短剧 9:16 视觉焦点构图",
     "viral-video-remix": "爆款视频复刻 · 拆解参考视频运镜与剪辑节拍，一键替换主角与卖点生成同款",
+    "virtual-try-on-outfit": "AI虚拟试衣换装 · 锁定模特脸型与身形比例，精准贴合衣料垂坠纹理与自然光影实现逼真换装",
+    "visual-infographic-designer": "高颜值信息图制作 · 将复杂流程、对比结论与核心指标提炼为杂志级信息图与数据图解，一图看懂重点",
+    "visual-slide-deck-maker": "视觉系PPT路演画册 · 坚持一页一结论与高视觉留白原则，打造融资路演、产品发布与高管汇报级别的视觉系 PPT",
     "web-design-guidelines": "现代网页界面品质与无障碍体验准则",
     "weread-year-in-review-video-template": "微信读书风东方书卷纸质年度总结模板"
   },
@@ -426,6 +450,42 @@
       "luxury dark editorial",
       "haute couture"
     ],
+    "ai-anime-comic-drama": [
+      "AI漫剧与知识条漫",
+      "AI漫剧",
+      "知识条漫",
+      "连环漫画",
+      "二次元分镜",
+      "anime comic",
+      "manga strip"
+    ],
+    "ai-digital-human-presenter": [
+      "数字人口播主播",
+      "数字人",
+      "虚拟主播",
+      "AI口播",
+      "对口型视频",
+      "digital human",
+      "lip-sync presenter"
+    ],
+    "ai-documentary-storyteller": [
+      "历史人物纪录片导演",
+      "历史纪录片",
+      "人物传记视频",
+      "微纪录片",
+      "纪实科普",
+      "history documentary",
+      "archival film"
+    ],
+    "ai-music-video-mv": [
+      "AI音乐MV卡点分镜",
+      "AI音乐MV",
+      "MV制作",
+      "卡点分镜",
+      "音乐视频",
+      "music video",
+      "beat storyboard"
+    ],
     "animate": [
       "微交互",
       "界面动效",
@@ -447,6 +507,15 @@
       "editorial magazine",
       "newspaper essay"
     ],
+    "brand-mascot-ip-designer": [
+      "品牌吉祥物IP设计",
+      "吉祥物设计",
+      "品牌IP",
+      "IP形象设计",
+      "卡通形象",
+      "brand mascot",
+      "IP character"
+    ],
     "brand-packaging-system": [
       "品牌包装",
       "包装设计",
@@ -454,6 +523,15 @@
       "Logo包装",
       "品牌延展",
       "brand packaging"
+    ],
+    "brand-tvc-commercial-film": [
+      "大牌质感TVC广告",
+      "TVC广告",
+      "品牌广告片",
+      "高端商业大片",
+      "奢品广告",
+      "brand TVC",
+      "luxury commercial"
     ],
     "brandkit": [
       "品牌规范",
@@ -594,6 +672,15 @@
       "古典衬线排版",
       "kami parchment",
       "print document"
+    ],
+    "ecommerce-hero-resize-adapt": [
+      "电商主图多尺寸扩图",
+      "智能扩图",
+      "多尺寸适配",
+      "主图延展",
+      "横竖屏改尺寸",
+      "outpaint",
+      "multi-ratio resize"
     ],
     "ecommerce-image-workflow": [
       "电商主图",
@@ -761,6 +848,15 @@
       "production UI",
       "bespoke web design"
     ],
+    "game-level-and-feel-polish": [
+      "游戏关卡与打击感调优",
+      "游戏打击感",
+      "关卡设计",
+      "游戏手感调优",
+      "游戏润色",
+      "game feel",
+      "level polish"
+    ],
     "game-pv-assets-pack": [
       "游戏美术",
       "游戏素材",
@@ -768,6 +864,16 @@
       "游戏PV",
       "game assets",
       "game pv"
+    ],
+    "giant-product-surreal-ad": [
+      "巨物创意广告大片",
+      "巨物广告",
+      "FOOH",
+      "户外巨物",
+      "超现实广告",
+      "大物创意",
+      "giant product",
+      "surreal ad"
     ],
     "gpt-tasteskill": [
       "先锋视觉",
@@ -845,6 +951,34 @@
       "gsap.utils",
       "mapRange"
     ],
+    "handdrawn-live-doodle-video": [
+      "实拍加手绘涂鸦特效",
+      "手绘涂鸦特效",
+      "涂鸦动画",
+      "实拍加动画",
+      "逐帧涂鸦",
+      "doodle vfx",
+      "scribble animation"
+    ],
+    "hero-entrance-spotlight": [
+      "角色高燃登场大片",
+      "角色登场",
+      "主角亮相",
+      "高燃出场",
+      "大片运镜",
+      "hero entrance",
+      "spotlight reveal"
+    ],
+    "high-conversion-ad-copy": [
+      "高转化广告落地文案",
+      "广告文案",
+      "高转化文案",
+      "落地页文案",
+      "投放文案",
+      "卖点提炼",
+      "ad copy",
+      "conversion copywriting"
+    ],
     "html-ppt-retro-quarterly-review": [
       "复古报纸",
       "杂志编辑风",
@@ -914,6 +1048,24 @@
       "design audit",
       "anti-slop polish"
     ],
+    "interactive-visual-novel": [
+      "互动剧情视觉小说",
+      "视觉小说",
+      "互动叙事游戏",
+      "文字冒险游戏",
+      "分支剧情游戏",
+      "visual novel",
+      "branching story game"
+    ],
+    "lifestyle-handheld-vlog": [
+      "松弛感生活Vlog导演",
+      "生活Vlog",
+      "松弛感视频",
+      "探店Vlog",
+      "日常记录",
+      "lifestyle vlog",
+      "handheld vlog"
+    ],
     "login-flow": [
       "登录页设计",
       "验证码登录界面",
@@ -921,6 +1073,16 @@
       "账号认证原型",
       "authentication UI",
       "mobile onboarding"
+    ],
+    "miniature-product-world": [
+      "微观小人国商品片",
+      "微观世界",
+      "小人国",
+      "微缩景观",
+      "移轴广告",
+      "微观商品",
+      "miniature world",
+      "tilt-shift ad"
     ],
     "minimalist-skill": [
       "极简留白",
@@ -973,6 +1135,15 @@
       "relight",
       "multi angle"
     ],
+    "novel-to-short-drama": [
+      "小说改编竖屏短剧",
+      "小说推文",
+      "小说改短剧",
+      "竖屏短剧",
+      "微短剧剧本",
+      "novel to drama",
+      "vertical micro-drama"
+    ],
     "oil-motion": [
       "苹果风滚动序列帧",
       "产品拆解滚动动效",
@@ -980,6 +1151,24 @@
       "指针驱动动画",
       "scroll video scrub",
       "frame sequence UI"
+    ],
+    "painting-scene-flythrough": [
+      "名画实景FPV穿越",
+      "名画穿越",
+      "FPV穿梭",
+      "画境漫游",
+      "一镜穿梭",
+      "painting flythrough",
+      "FPV flight"
+    ],
+    "pet-portrait-studio": [
+      "萌宠影棚大片写真",
+      "宠物写真",
+      "萌宠大片",
+      "猫咪写真",
+      "狗狗摄影",
+      "pet portrait",
+      "pet studio photo"
     ],
     "playable-game-builder": [
       "做游戏",
@@ -989,6 +1178,15 @@
       "关卡设计",
       "playable game",
       "game builder"
+    ],
+    "podcast-video-repurpose": [
+      "播客访谈精华拆条",
+      "播客拆条",
+      "访谈切片",
+      "长转短",
+      "播客转图文",
+      "podcast repurpose",
+      "interview clips"
     ],
     "poster-hero": [
       "营销海报",
@@ -1028,6 +1226,15 @@
       "信息流广告",
       "TVC广告",
       "product ad"
+    ],
+    "product-unboxing-reveal": [
+      "创意破纸开箱特效",
+      "破纸特效",
+      "创意开箱",
+      "撕纸转场",
+      "擦雾露出",
+      "unboxing reveal",
+      "paper tear vfx"
     ],
     "redesign-skill": [
       "旧站改版",
@@ -1104,6 +1311,15 @@
       "剧本诊断",
       "short drama script",
       "script doctor"
+    ],
+    "social-og-share-cards": [
+      "社媒OG与艺术字卡",
+      "OG封面图",
+      "分享图卡",
+      "艺术字海报",
+      "社交金句卡",
+      "OpenGraph card",
+      "social share card"
     ],
     "social-reddit-card": [
       "论坛帖子卡",
@@ -1250,6 +1466,34 @@
       "视频重制",
       "viral remix",
       "video remake"
+    ],
+    "virtual-try-on-outfit": [
+      "AI虚拟试衣换装",
+      "虚拟试衣",
+      "AI换装",
+      "模特换装",
+      "服装上身",
+      "电商穿搭",
+      "virtual try-on",
+      "outfit swap"
+    ],
+    "visual-infographic-designer": [
+      "高颜值信息图制作",
+      "信息图",
+      "长图制作",
+      "知识图解",
+      "流程图海报",
+      "infographic",
+      "visual diagram"
+    ],
+    "visual-slide-deck-maker": [
+      "视觉系PPT路演画册",
+      "视觉PPT",
+      "路演PPT",
+      "商业计划书PPT",
+      "画册演示",
+      "pitch deck",
+      "visual slide deck"
     ],
     "web-design-guidelines": [
       "Vercel界面规范",
