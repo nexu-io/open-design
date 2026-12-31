@@ -1,7 +1,7 @@
 import { toolPath } from "./ci-env.ts";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempDisposableSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempDisposableSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { it } from "node:test";
@@ -233,6 +233,62 @@ it("wires cloud design checks and unconditional odui-lint into opengame-checks w
   assert.match(cloudWorkflow, /npm run design:lint -- --base "\$BASE_SHA" --head HEAD --github-annotations[\s\S]*file=products\\\/cloud\\\//);
   assert.match(cloudWorkflow, /npm --prefix packages\/opentv-studio run lint:ui -- --base "\$BASE_SHA" --head HEAD --github-annotations[\s\S]*file=products\\\/cloud\\\/packages\\\/opentv-studio\\\//);
   assert.match(cloudWorkflow, /npm --prefix packages\/workflow-apps-web run lint:ui -- --base "\$BASE_SHA" --head HEAD --github-annotations[\s\S]*file=products\\\/cloud\\\/packages\\\/workflow-apps-web\\\//);
+});
+
+it("runs every shell step of the sparse cloud change detection from the repository root", () => {
+  const changesJob = cloudWorkflow.split("\n  changes:\n")[1]?.split("\n  policy:\n")[0];
+  assert.ok(changesJob, "changes job");
+  const steps = changesJob.split("      - ").slice(1);
+  const shellSteps = steps.filter(step => /\n        run:/.test(step));
+  assert.deepEqual(
+    shellSteps.map(step => step.split("\n")[0]),
+    ["name: Fetch the push base commit", "name: Compare with the comparison base"],
+  );
+  for (const step of shellSteps) {
+    assert.match(step, /^        working-directory: \.\n/m, `${step.split("\n")[0]} must not inherit products/cloud`);
+  }
+});
+
+it("fetches the pre-push commit inside the sparse cloud changes checkout", () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), "cloud-sparse-"));
+  const root = temp.path;
+  const source = join(root, "source");
+  const remote = join(root, "remote.git");
+  const work = join(root, "work");
+  const gitIn = (cwd: string, ...args: string[]) => {
+    const run = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args],
+      { cwd, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout.trim();
+  };
+  mkdirSync(join(source, "apps/desktop"), { recursive: true });
+  mkdirSync(join(source, "products/cloud"), { recursive: true });
+  writeFileSync(join(source, "apps/desktop/a.ts"), "a\n");
+  writeFileSync(join(source, "products/cloud/keep.ts"), "keep\n");
+  gitIn(source, "init", "-q", "-b", "next");
+  gitIn(source, "add", "-A");
+  gitIn(source, "commit", "-qm", "base");
+  writeFileSync(join(source, "products/cloud/a.ts"), "a\n");
+  gitIn(source, "add", "-A");
+  gitIn(source, "commit", "-qm", "cloud change");
+  writeFileSync(join(source, "apps/desktop/b.ts"), "b\n");
+  gitIn(source, "add", "-A");
+  gitIn(source, "commit", "-qm", "desktop tip");
+  const before = gitIn(source, "rev-parse", "HEAD~2");
+  gitIn(root, "clone", "-q", "--bare", source, remote);
+  gitIn(remote, "config", "uploadpack.allowAnySHA1InWant", "true");
+  gitIn(remote, "config", "uploadpack.allowFilter", "true");
+  gitIn(root, "clone", "-q", "--depth=2", "--filter=blob:none", "--no-checkout", `file://${remote}`, work);
+  gitIn(work, "sparse-checkout", "set", ".github");
+  gitIn(work, "checkout", "-q", "next");
+  assert.equal(existsSync(join(work, "products/cloud")), false, "checkout only contains .github");
+  const fetch = bash(stepFrom(cloudWorkflow, "Fetch the push base commit"), work, { BEFORE_SHA: before });
+  assert.equal(fetch.status, 0, fetch.stderr);
+  const scope = bash(stepFrom(cloudWorkflow, "Compare with the comparison base"), work, {
+    GITHUB_EVENT_NAME: "push", BEFORE_SHA: before, GITHUB_OUTPUT: join(root, "output"),
+  });
+  assert.equal(scope.status, 0, scope.stderr);
+  assert.equal(scope.stdout.trim(), "cloud_changed=true", "cloud change followed by a desktop-only commit");
 });
 
 it("preserves every push run while cancelling superseded pull request runs", () => {

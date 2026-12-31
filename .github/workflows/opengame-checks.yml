@@ -42,6 +42,7 @@ jobs:
 
       - name: Fetch the push base commit
         if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before != ''
+        working-directory: .
         env:
           BEFORE_SHA: ${{ github.event.before }}
         run: |
