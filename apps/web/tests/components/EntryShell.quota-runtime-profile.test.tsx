@@ -23,7 +23,7 @@ const status: VelaLoginStatus = { loggedIn: true, profile: 'local', consoleOrigi
 const config: AppConfig = {
   mode: 'daemon', agentId: 'amr', agentModels: { amr: { model: 'glm-5' } },
   apiProtocol: 'anthropic', apiProtocolConfigs: {}, apiKey: '', baseUrl: '', model: '',
-  skillId: null, designSystemId: null, theme: 'system',
+  skillId: null, designSystemId: null, theme: 'light',
 };
 const agent = { id: 'amr', name: 'OpenDesign AMR', bin: 'amr', available: true, models: [{ id: 'glm-5', label: 'GLM 5' }] };
 

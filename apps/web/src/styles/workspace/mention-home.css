@@ -1479,6 +1479,13 @@
   color: var(--selected);
   opacity: 1;
 }
+[data-theme="dark"] .settings-page-shell .settings-nav-item.active,
+[data-theme="dark"] .settings-page-shell .settings-nav-item.active:hover,
+[data-theme="dark"] .settings-page-shell .settings-nav-item.active strong,
+[data-theme="dark"] .settings-page-shell .settings-nav-item.active svg,
+[data-theme="dark"] .settings-page-shell .settings-nav-item.active .od-icon {
+  color: var(--text-strong);
+}
 .settings-nav-item.active,
 .settings-nav-item.active:hover {
   background: color-mix(in srgb, var(--text) 5%, transparent);

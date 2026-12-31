@@ -283,7 +283,13 @@ export type AgentModelChoice = AgentModelPrefs;
 export type AgentCliEnvConfig = AgentCliEnvPrefs;
 export type AgentCliEnvIntentConfig = AgentCliEnvIntentPrefs;
 
-export type AppTheme = 'system' | 'light' | 'dark';
+export type AppTheme =
+  | 'light'
+  | 'dark'
+  | 'midnight'
+  | 'nord'
+  | 'sepia'
+  | 'contrast';
 
 // One animation row inside a pet's sprite atlas. Mirrors the Codex
 // hatch-pet `animation-rows.md` reference — `id` lets the overlay map

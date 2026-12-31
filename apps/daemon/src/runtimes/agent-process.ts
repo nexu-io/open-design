@@ -292,6 +292,7 @@ export function spawnAgentProcess(request: SpawnAgentProcessRequest): SpawnedAge
       // cmd.exe; without this, Node re-escapes the inner command line and
       // breaks paths containing spaces (issue #315).
       windowsVerbatimArguments: request.windowsVerbatimArguments,
+      windowsHide: true,
     });
   } finally {
     staged?.releaseAfterSpawn();

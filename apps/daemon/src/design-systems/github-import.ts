@@ -160,6 +160,7 @@ async function execGit(
     cwd,
     timeout,
     maxBuffer: 1024 * 1024,
+    windowsHide: true,
   });
 }
 

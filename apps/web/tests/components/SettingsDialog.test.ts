@@ -1606,7 +1606,7 @@ describe('sanitizeSettingsSavePayload', () => {
     // preserve the user's existing daemon selection because the revert
     // path uses initial as the source of truth, not the live agent registry.
     const sanitized = sanitizeSettingsSavePayload(
-      { ...initialDaemon, theme: 'system' },
+      { ...initialDaemon, theme: 'midnight' },
       initialDaemon,
       'appearance',
       [{ id: 'claude-code', available: false }],
@@ -1616,7 +1616,7 @@ describe('sanitizeSettingsSavePayload', () => {
     // and the appearance change survives.
     expect(sanitized.mode).toBe('daemon');
     expect(sanitized.agentId).toBe('claude-code');
-    expect(sanitized.theme).toBe('system');
+    expect(sanitized.theme).toBe('midnight');
   });
 });
 

@@ -11,7 +11,7 @@ describe('browser open helper', () => {
     expect(invocation.command).toMatch(/cmd(?:\.exe)?$/i);
     expect(invocation.args.slice(0, 3)).toEqual(['/d', '/s', '/c']);
     expect(invocation.args[3]).toContain('start "" "http://127.0.0.1:7456/"');
-    expect(invocation.options).toMatchObject({ windowsVerbatimArguments: true });
+    expect(invocation.options).toMatchObject({ windowsVerbatimArguments: true, windowsHide: true });
   });
 
   it('escapes cmd.exe metacharacters before opening Windows URLs', () => {
@@ -20,6 +20,23 @@ describe('browser open helper', () => {
     expect(invocation.args[3]).toMatch(/^"start "" /);
     expect(invocation.args[3]).toContain('"^%"USERPROFILE"^%"');
     expect(invocation.args[3]).toContain('name=""A""');
+  });
+
+  it('passes windowsHide to the Windows opener spawn', () => {
+    const child = new EventEmitter() as ChildProcess;
+    child.unref = vi.fn() as ChildProcess['unref'];
+    const spawn = vi.fn(
+      (_command: string, _args: string[], _options: { windowsHide?: boolean | undefined }) => child,
+    );
+
+    openBrowser('http://127.0.0.1:7456/', {
+      platform: 'win32',
+      spawn,
+      warn: () => {},
+    });
+
+    const opts = spawn.mock.calls[0]?.[2] ?? {};
+    expect(opts.windowsHide).toBe(true);
   });
 
   it('handles opener spawn errors without crashing the daemon', () => {

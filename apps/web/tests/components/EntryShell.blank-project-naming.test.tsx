@@ -145,7 +145,7 @@ function baseConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     apiKey: '',
     baseUrl: '',
     model: '',
-    theme: 'system',
+    theme: 'light',
     ...overrides,
   } as AppConfig;
 }
