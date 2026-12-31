@@ -2917,6 +2917,7 @@ Tools exposed:
   get_file([project, path])      file contents (textual mimes only for now)
   search_files(query[, project]) literal substring search across textual files
   list_files([project])          project files + artifactManifest sidecars
+                                 (limit/cursor paging, pathsOnly)
   create_artifact(name, content) create one normal artifact entry file
 
 When project is omitted, get_artifact / get_project / get_file /
