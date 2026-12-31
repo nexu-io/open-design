@@ -9167,6 +9167,12 @@ function HtmlViewer({
     scale: 1,
   });
   const dcViewportRestoreAtRef = useRef(0);
+  // A failed commit/save keeps edit mode open on purpose so nothing is lost
+  // silently. That gate must not be a dead end: when the second exit attempt
+  // still fails (e.g. the edited element was deleted, or the agent run
+  // rewrote the file under the session), the user explicitly asked twice —
+  // drop the unsaved draft and leave instead of trapping the viewer.
+  const manualEditExitAttemptsRef = useRef(0);
   const setManualEditMode = useCallback((next: boolean | ((prev: boolean) => boolean)) => {
     setManualEditModeRaw((prev) => {
       const value = typeof next === 'function' ? (next as (p: boolean) => boolean)(prev) : next;
@@ -13512,6 +13518,14 @@ function HtmlViewer({
   async function flushManualEditStyleSave(): Promise<boolean> {
     const pending = manualEditPendingStyleRef.current;
     if (!pending) return true;
+    // A pending style snapshot whose element no longer exists in source (deleted
+    // during the session, or rewritten by an agent run) can never be applied.
+    // Leaving it pending makes every later exit attempt fail forever.
+    if (pending.id !== '__body__' && !readManualEditOuterHtml(sourceRef.current ?? '', pending.id)) {
+      manualEditPendingStyleRef.current = null;
+      clearManualEditStyleTimer();
+      return true;
+    }
     if (manualEditSavingRef.current) return false;
     const ok = await applyManualEdit(
       { id: pending.id, kind: 'set-style', styles: pending.styles },
@@ -13699,17 +13713,37 @@ function HtmlViewer({
   }
 
   async function exitManualEditModeAfterFlush(): Promise<boolean> {
+    let cleanExit = true;
     // A failed text commit must keep edit mode open with its error visible,
     // rather than tearing down (which would clear the error) and looking saved.
     if (!(await settlePendingManualEditCommit())) {
-      return false;
+      cleanExit = false;
     }
     // Finishing the currently active session may succeed while another text
     // session still has an unpersisted Enter commit. Only a successful retry
     // for that same session consumes its failure witness.
-    if (manualEditTextFailedSessionIdsRef.current.size > 0) return false;
-    const ok = await flushManualEditStyleSave();
-    if (!ok) return false;
+    if (cleanExit && manualEditTextFailedSessionIdsRef.current.size > 0) cleanExit = false;
+    if (cleanExit && !(await flushManualEditStyleSave())) cleanExit = false;
+    if (!cleanExit) {
+      // Second explicit exit attempt = user wants out even if the draft cannot
+      // be committed. Without this the viewer is trapped whenever the session's
+      // iframe vanished (deleted element / reload) or the file was rewritten
+      // under the pending save: those states can never resolve by retrying.
+      if (manualEditExitAttemptsRef.current < 1) {
+        manualEditExitAttemptsRef.current += 1;
+        return false;
+      }
+      manualEditExitAttemptsRef.current = 0;
+      manualEditTextSessionIdRef.current = null;
+      manualEditTextSessionStartSequenceRef.current = null;
+      manualEditTextFinishRef.current = null;
+      manualEditTextCommitInFlightRef.current = null;
+      manualEditTextFailedSessionIdsRef.current.clear();
+      manualEditPendingStyleRef.current = null;
+      clearManualEditStyleTimer();
+      manualEditSavingRef.current = false;
+    }
+    manualEditExitAttemptsRef.current = 0;
     setManualEditPanelPosition(null);
     // Manual Edit temporarily forces srcDoc so the host can inject its bridge.
     // Once Edit is closed, always release that transport latch. A persisted
