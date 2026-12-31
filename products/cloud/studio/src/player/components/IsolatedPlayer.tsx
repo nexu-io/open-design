@@ -1,3 +1,4 @@
+import { captureBrowserException } from "@openmotion/observability/browser";
 import { InitialPreviewLeaseContext } from "../../motion/StudioHost";
 import { forwardRef, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { Button } from "open-design-ui/button";
@@ -85,6 +86,9 @@ export const IsolatedPlayer = forwardRef<HTMLIFrameElement, PlayerProps & { orig
       applyPreviewVariablesToUrl(url);
       let size = initialPortrait.current ? [1080, 1920] : [1920, 1080];
       let ready = false;
+      let documentLoaded = false;
+      let scriptStarted = false;
+      let assetsPending = false;
       let receivedHtmlSources = false;
       let timelineLoaded = false;
       let runtimeTime: number | undefined;
@@ -153,8 +157,35 @@ export const IsolatedPlayer = forwardRef<HTMLIFrameElement, PlayerProps & { orig
         }
         if (!passive) usePlayerStore.getState().markPreviewBooted();
       }
+      function documentLoad() {
+        documentLoaded = true;
+      }
+      function readinessFailure(mediaError = false) {
+        if (callbacks.current.parked) return;
+        const stage = mediaError || assetsPending ? "assets" : scriptStarted ? "player" : documentLoaded ? "script" : "document";
+        captureBrowserException(new Error(mediaError ? "Preview first-frame media error" : "Preview readiness timeout"), {
+          area: "motion-preview", tags: { stage }, extra: { elapsedMs: Math.round(performance.now() - startedAt) },
+        });
+        fail({
+          document: "The preview document did not load.",
+          script: "The preview script did not start.",
+          assets: "Preview assets did not finish loading.",
+          player: "The player did not signal readiness.",
+        }[stage]);
+      }
+      function observeAssets(raw: unknown) {
+        const parsed = parseBridgeAssetProgress(raw);
+        if (!parsed) return;
+        assetsPending = parsed.status === "loading" && (parsed.completed < parsed.total || !!parsed.pendingAsset);
+        if (tracksAssets && !passive) {
+          sawAssetReadiness = true;
+          assets = parsed;
+          usePlayerStore.getState().updateAssetReadiness(parsed, assetReadinessGenRef.current);
+        }
+      }
       function message(event: MessageEvent) {
         if (!bridge?.accepts(event)) return;
+        if (!event.data.leaving) scriptStarted = true;
         if (event.data.type === "preview-document" && typeof event.data.id === "string") {
           observePreviewDocument(iframe!, event.data.id, event.data.leaving === true);
           return;
@@ -180,12 +211,7 @@ export const IsolatedPlayer = forwardRef<HTMLIFrameElement, PlayerProps & { orig
           return;
         }
         if (event.data.type === "asset-readiness") {
-          const parsed = parseBridgeAssetProgress(event.data);
-          if (parsed && tracksAssets && !passive) {
-            sawAssetReadiness = true;
-            assets = parsed;
-            usePlayerStore.getState().updateAssetReadiness(parsed, assetReadinessGenRef.current);
-          }
+          observeAssets(event.data);
           return;
         }
         if (event.data.type === "preview-too-large") {
@@ -215,12 +241,7 @@ export const IsolatedPlayer = forwardRef<HTMLIFrameElement, PlayerProps & { orig
         if (tracksAssets && !passive && typeof event.data.buffering === "boolean") {
           usePlayerStore.getState().setMediaBuffering(event.data.buffering);
         }
-        const assetSnapshot = parseBridgeAssetProgress(event.data.assets);
-        if (assetSnapshot && tracksAssets && !passive) {
-          sawAssetReadiness = true;
-          assets = assetSnapshot;
-          usePlayerStore.getState().updateAssetReadiness(assetSnapshot, assetReadinessGenRef.current);
-        }
+        observeAssets(event.data.assets);
         if (ready || !Number.isFinite(event.data.duration) || event.data.duration <= 0) return;
         if (!timelineLoaded) {
           timelineLoaded = true;
@@ -231,7 +252,7 @@ export const IsolatedPlayer = forwardRef<HTMLIFrameElement, PlayerProps & { orig
           setSize(event.data.width, event.data.height);
           callbacks.current.onLoad();
           if (!passive) announcePreviewDocumentLoaded(iframe!);
-          if (!skippedFirstFrame) deadline = setTimeout(() => fail("The composition preview did not become ready."), 90_000);
+          if (!skippedFirstFrame) deadline = setTimeout(readinessFailure, 90_000);
           if (tracksAssets && !passive) {
             // A verified runtime can initialize editing while its first visible media buffers.
             // Only a real paint may dismiss the backdrop or announce a displayable frame.
@@ -252,7 +273,7 @@ export const IsolatedPlayer = forwardRef<HTMLIFrameElement, PlayerProps & { orig
             clearTimeout(deadline);
             return;
           }
-          fail("The composition preview did not become ready.");
+          readinessFailure(true);
           return;
         }
         if (event.data.firstFrame !== "ready") return;
@@ -303,6 +324,7 @@ export const IsolatedPlayer = forwardRef<HTMLIFrameElement, PlayerProps & { orig
       }
       const observer = new ResizeObserver(resize);
       observer.observe(stage);
+      iframe.addEventListener("load", documentLoad);
       window.addEventListener("message", message);
       lease.current = bindPreviewLease(url, props.origin, (next) => {
         clearTimeout(editorGrace);
@@ -310,6 +332,9 @@ export const IsolatedPlayer = forwardRef<HTMLIFrameElement, PlayerProps & { orig
         if (callbacks.current.parked) return;
         if (ready && !passive && !callbacks.current.noLoadTimeout) rememberPreviewPosition(iframe, runtimeTime);
         ready = false;
+        documentLoaded = false;
+        scriptStarted = false;
+        assetsPending = false;
         timelineLoaded = false;
         skippedFirstFrame = false;
         sawAssetReadiness = false;
@@ -357,7 +382,7 @@ export const IsolatedPlayer = forwardRef<HTMLIFrameElement, PlayerProps & { orig
           };
           restoreRetry();
         }
-        deadline = setTimeout(() => fail("The composition preview did not become ready."), 15_000);
+        deadline = setTimeout(readinessFailure, 15_000);
       }, fail, initialLease.current, () => {
         // A retained iframe must not keep rendering a document granted to the previous account.
         bridge = undefined;
@@ -380,6 +405,7 @@ export const IsolatedPlayer = forwardRef<HTMLIFrameElement, PlayerProps & { orig
         clearTimeout(deadline);
         cancelAnimationFrame(paintFrame);
         observer.disconnect();
+        iframe.removeEventListener("load", documentLoad);
         window.removeEventListener("message", message);
         lease.current?.dispose();
         lease.current = null;

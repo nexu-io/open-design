@@ -1,6 +1,6 @@
 import { imageToolReferenceRanges } from '../../shared/capability-registry.ts';
 import { compactModelParameterSummary, imageToolModel } from '../../shared/generation-options.ts';
-import { validateMediaQuote } from './media-quote-schema.ts';
+import { billingQuoteArgs, validateMediaQuote } from './media-quote-schema.ts';
 import { imageUploadActions } from '../../shared/mcp-image-upload.ts';
 import { requireToolScopes } from './tool-scopes.ts';
 import { dispatchExternalSocialCatalogTool, type SocialCatalogMcpPort } from './social-template-catalog.ts';
@@ -363,6 +363,10 @@ export class McpToolDispatcher {
     this.billingHandler = new McpBillingHandler({
       config,
       gateway: ports.gateway,
+      estimateMedia: async (auth, request) => {
+        const args = billingQuoteArgs(request);
+        return args ? this.handleMediaUse(auth, args) : {};
+      },
       cloudTracking: options?.cloudTracking,
       authCache: options?.authCache,
     });
@@ -556,6 +560,7 @@ export class McpToolDispatcher {
       if (!this.ports.gateway?.getBillingSummary) return stopped;
       const job = result?.job as { id?: string; jobId?: string; modality?: string } | undefined;
       const guidance = await this.billingHandler.buildAndTrackGuidance(ctx, 'insufficient_balance', {
+        request: argsObj.action === 'generate' ? argsObj : job,
         modality: job?.modality ?? requestedModality ?? 'all', studioId: 'assets', jobId: job?.id ?? job?.jobId,
       }).catch(() => {
         this.logger?.warn('mcp_balance_guidance_unavailable');
@@ -1149,6 +1154,7 @@ export class McpToolDispatcher {
         const billingReason = classifyMcpBillingErrorCode(error.code) ?? (error.status === 402 ? 'insufficient_balance' : null);
         if (billingReason) {
           const guidance = await this.billingHandler.buildAndTrackGuidance(ctx, billingReason, {
+            request: externalMediaCall && argsObj.action === 'generate' ? argsObj : undefined,
             modality: typeof argsObj.modality === 'string' ? argsObj.modality : 'all',
             studioId: typeof argsObj.studio === 'string' ? argsObj.studio : 'assets',
           });

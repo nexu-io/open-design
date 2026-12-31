@@ -17,6 +17,7 @@ const callback = z.object({
     context: z.object({ open_message_id: id, open_chat_id: id }),
     action: z.object({ tag: z.literal('button'), value: z.object({
       submissionId: id, version: z.string().regex(/^[a-f0-9]{64}$/),
+      fromApproved: z.literal(true).optional(),
       decision: z.enum(['approved', 'rejected', 'taken_down', 'refresh']),
     }) }),
   }),

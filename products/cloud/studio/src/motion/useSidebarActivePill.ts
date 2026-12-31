@@ -47,6 +47,9 @@ export function useSidebarActivePill({
 }) {
   const pillRef = useRef<HTMLDivElement | null>(null);
   const lastTargetRef = useRef<HTMLElement | null>(null);
+  const cachedRadiusRef = useRef<{ target: HTMLElement; value: string } | null>(null);
+  const scrollRafRef = useRef<number | null>(null);
+  const scrollDirtyRef = useRef(false);
   const lastAppliedRef = useRef<{ x: number; y: number; width: number; height: number; radius: string; clipPath: string } | null>(null);
   const hasPlacedRef = useRef(false);
 
@@ -74,12 +77,16 @@ export function useSidebarActivePill({
         return;
       }
 
+      const radius = cachedRadiusRef.current?.target === target
+        ? cachedRadiusRef.current.value
+        : (cachedRadiusRef.current = { target, value: getComputedStyle(target).borderRadius || '' }).value;
+
       const nextRect: Omit<PillSnapshot, 'at'> = {
         x: targetRect.left - sidebarRect.left,
         y: targetRect.top - sidebarRect.top,
         width: targetRect.width,
         height: targetRect.height,
-        radius: getComputedStyle(target).borderRadius || '',
+        radius,
       };
 
       const scrollEl = scrollRef.current;
@@ -163,8 +170,13 @@ export function useSidebarActivePill({
 
     sync({ instant: !lastPillSnapshot });
 
-    const mutationObserver = new MutationObserver(() => {
-      sync();
+    const mutationObserver = new MutationObserver((records) => {
+      const relevant = records.some(record =>
+        record.type === 'attributes'
+        || record.addedNodes.length > 0
+        || record.removedNodes.length > 0,
+      );
+      if (relevant) sync();
     });
     mutationObserver.observe(sidebar, {
       subtree: true,
@@ -176,6 +188,7 @@ export function useSidebarActivePill({
     const resizeObserver =
       typeof ResizeObserver === 'function'
         ? new ResizeObserver(() => {
+            cachedRadiusRef.current = null;
             sync({ instant: true });
           })
         : null;
@@ -187,11 +200,33 @@ export function useSidebarActivePill({
     return () => {
       mutationObserver.disconnect();
       resizeObserver?.disconnect();
+      if (scrollRafRef.current !== null && typeof window !== 'undefined') {
+        window.cancelAnimationFrame(scrollRafRef.current);
+        scrollRafRef.current = null;
+      }
+      scrollDirtyRef.current = false;
     };
   }, [scrollRef, sidebarRef, sync, visible]);
 
   const syncOnScroll = useCallback(() => {
+    if (typeof window === 'undefined' || typeof window.requestAnimationFrame !== 'function') {
+      sync({ instant: true });
+      return;
+    }
+    if (scrollRafRef.current !== null) {
+      scrollDirtyRef.current = true;
+      return;
+    }
+    // Leading-edge sync keeps the pill locked 1:1 on the first scroll tick while coalescing
+    // bursts within the same animation frame into at most one trailing rAF layout read.
     sync({ instant: true });
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      if (scrollDirtyRef.current) {
+        scrollDirtyRef.current = false;
+        sync({ instant: true });
+      }
+    });
   }, [sync]);
 
   return { pillRef, syncOnScroll };

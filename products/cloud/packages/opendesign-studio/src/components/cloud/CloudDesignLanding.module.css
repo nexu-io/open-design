@@ -150,6 +150,8 @@
   --studio-accent: var(--motion-neutral-n8);
 }
 .landing[data-catalog-only="true"] .panel {
+  display: flex;
+  flex-direction: column;
   margin-top: 0;
   max-width: none;
 }

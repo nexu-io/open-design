@@ -232,34 +232,36 @@ function openmotionPreloadMainPlugin() {
       }
 
       const agentChunk: [string, string] = ['SuperAgentWorkspace', '/studio/src/super-agent/SuperAgentWorkspace.tsx'];
+      const topNavChunk: [string, string] = ['HomeTopNav', '/studio/src/motion/HomeTopNav.tsx'];
       const manifest = {
         agent: buildRouteSpec([agentChunk], [findAsset('game-reference', '.webp')]),
         explore: buildRouteSpec(
           [
             ['ExploreStudios', '/studio/src/motion/ExploreStudios.tsx'],
-            ['HomeTopNav', '/studio/src/motion/HomeTopNav.tsx'],
+            topNavChunk,
             ['HomeLanding', '/studio/src/motion/HomeLanding.tsx'],
           ],
-          [findAsset('yearend-arcade-pov-violet', '.webp')],
+          [],
         ),
         design: buildRouteSpec(
           [
             ['DesignScenePage', '/studio/src/design/scenes/DesignScenePage.tsx'],
-            ['HomeTopNav', '/studio/src/motion/HomeTopNav.tsx'],
+            topNavChunk,
           ],
           [findAsset('studio-glass-sculpture', '.avif')],
         ),
-        game: buildRouteSpec(
-          [
-            agentChunk,
-            ['HomeTopNav', '/studio/src/motion/HomeTopNav.tsx'],
-          ],
-          [],
-        ),
+        game: buildRouteSpec([agentChunk, topNavChunk], []),
         workflowApps: buildRouteSpec(
           [['WorkflowAppPage', '/studio/src/apps/WorkflowAppPage.tsx']],
           [],
         ),
+        odi: buildRouteSpec([['ChannelSettings', '/studio/src/motion/ChannelSettings.tsx']], []),
+        assets: buildRouteSpec([['AssetsPage', '/studio/src/motion/AssetsPage.tsx']], []),
+        mcp: buildRouteSpec([['McpConnectionPage', '/studio/src/motion/McpConnectionPage.tsx']], []),
+        ads: buildRouteSpec([['ScenarioHub', '/studio/src/scenario/ScenarioHub.tsx']], []),
+        tv: buildRouteSpec([['TvStudioPage', '/studio/src/motion/TvStudioPage.tsx']], []),
+        motion: buildRouteSpec([['MotionStudioPage', '/studio/src/motion/MotionStudioPage.tsx'], topNavChunk], []),
+        create: buildRouteSpec([['CreativeWorkspace', '/studio/src/motion/CreativeWorkspace.tsx'], topNavChunk], []),
         ...(Object.keys(locales).length > 0 ? { locales } : {}),
       };
 

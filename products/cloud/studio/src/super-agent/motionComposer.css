@@ -139,6 +139,7 @@
   grid-template-columns: repeat(5, minmax(max-content, 1fr));
   width: auto;
   max-width: none;
+  margin-top: 0;
   margin-inline: calc(-1 * var(--sa-frame-edge));
   margin-bottom: calc(-1 * var(--r6));
   padding-inline: 10px;
@@ -152,6 +153,8 @@
 .om-sa-design-deck + .om-sa-dock-slot[data-position='inline'] .om-sa-composer[data-design-integrated] {
   position: relative;
   isolation: isolate;
+  min-block-size: 162px;
+  justify-content: space-between;
   padding: var(--motion-space-16);
   border-radius: var(--r6);
   border: 1px solid transparent;
@@ -204,11 +207,19 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .om-sa-motion-tabs[data-sweep],
+  .om-sa-design-module-strip.om-sa-design-deck[data-sweep] {
+    /* Clip the translated sheen without making the strip a non-scrolling box. */
+    clip-path: inset(0 round var(--motion-radius-step-28) var(--motion-radius-step-28) 0 0);
+  }
+
   .om-sa-motion-tabs[data-sweep]::before,
   .om-sa-design-module-strip.om-sa-design-deck[data-sweep]::before {
     content: '';
     position: absolute;
-    inset: 0;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: 44%;
     z-index: -1;
     pointer-events: none;
     border-radius: inherit;
@@ -217,14 +228,13 @@
     background-image: linear-gradient(108deg,
       transparent 8%, color-mix(in srgb, var(--sa-sheen) 25%, transparent) 32%,
       var(--sa-sheen) 52%, color-mix(in srgb, var(--sa-sheen) 25%, transparent) 70%, transparent 92%);
-    background-repeat: no-repeat;
-    background-size: 44% 100%;
+    will-change: transform;
     animation: om-sa-motion-tab-sweep 5s linear infinite;
   }
 
   @keyframes om-sa-motion-tab-sweep {
-    from { background-position: -80% 0; }
-    38%, 100% { background-position: 180% 0; }
+    from { transform: translate3d(-110%, 0, 0); }
+    38%, 100% { transform: translate3d(260%, 0, 0); }
   }
 }
 

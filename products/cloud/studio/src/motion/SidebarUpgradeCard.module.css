@@ -8,7 +8,7 @@
   gap: 0;
   width: 100%;
   box-sizing: border-box;
-  padding: 10px 12px;
+  padding: var(--motion-space-12);
   border-radius: var(--motion-radius-xl);
   border: 1px solid var(--motion-border-subtle);
   background: color-mix(in srgb, var(--motion-text) 4%, var(--motion-panel));
@@ -54,7 +54,11 @@
   background-size: 100% 100%;
   background-origin: border-box;
   background-clip: border-box;
-  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--motion-promo-green-glow) 38%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent),
+    0 6px 24px -4px color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent),
+    0 2px 14px -2px color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent),
+    inset 0 -1px 0 0 color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent);
 }
 
 :global([data-theme="paper"]) .card[data-campaign="year-end"]:hover,
@@ -65,10 +69,15 @@
   background-size: 100% 100%;
   background-origin: border-box;
   background-clip: border-box;
-  box-shadow: 0 10px 22px -14px color-mix(in srgb, var(--motion-promo-green-light-glow) 42%, transparent);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent),
+    0 6px 22px -4px color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent),
+    0 2px 12px -2px color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent),
+    inset 0 -1px 0 0 color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent);
 }
 
 .cardCollapsed {
+  padding: var(--motion-space-10) var(--motion-space-12);
   border-radius: var(--motion-radius-lg);
 }
 
@@ -170,7 +179,7 @@
   color: var(--motion-strong);
   font-family: var(--motion-font-sans);
   font-size: var(--motion-text-md);
-  font-weight: var(--motion-weight-semibold);
+  font-weight: var(--motion-weight-bold);
   line-height: 20px;
   letter-spacing: -0.015em;
   white-space: normal;
@@ -306,9 +315,9 @@
 .collapseContent {
   display: flex;
   flex-direction: column;
-  gap: 11px;
-  padding-top: 11px;
-  padding-bottom: 3px;
+  gap: var(--motion-space-10);
+  padding-top: var(--motion-space-10);
+  padding-bottom: 0;
   opacity: 1;
   transform: translate3d(0, 0, 0);
   transition:
@@ -328,7 +337,7 @@
 .perks {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: var(--motion-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -336,14 +345,14 @@
 
 .perk {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  align-items: flex-start;
+  gap: var(--motion-space-6);
   color: var(--motion-muted);
   font-family: var(--motion-font-sans);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-regular);
-  line-height: 1.5;
-  letter-spacing: -0.015em;
+  line-height: 1.45;
+  letter-spacing: -0.01em;
   min-width: 0;
 }
 
@@ -352,17 +361,14 @@
   color: var(--motion-text);
 }
 
-.dot {
-  width: 2.5px;
-  height: 2.5px;
-  flex-shrink: 0;
-  border-radius: var(--motion-radius-full);
-  background: var(--motion-dim);
-  transform: translateY(-2.5px);
+.perkCheck {
+  flex: none;
+  margin-top: var(--motion-space-2);
+  color: var(--motion-dim);
 }
 
-.card[data-campaign="year-end"] .dot {
-  background: var(--motion-promo-green-accent);
+.card[data-campaign="year-end"] .perkCheck {
+  color: var(--motion-promo-green-accent);
 }
 
 .perkText {
@@ -373,14 +379,14 @@
 }
 
 .perkText strong {
-  color: var(--motion-text);
-  font-weight: var(--motion-weight-medium);
+  color: inherit;
+  font-weight: var(--motion-weight-regular);
 }
 
 :global([data-theme="paper"]) .perkText strong,
 :global([data-theme="light"]) .perkText strong {
-  color: var(--motion-strong);
-  font-weight: var(--motion-weight-medium);
+  color: inherit;
+  font-weight: var(--motion-weight-regular);
 }
 
 .cta {
@@ -391,7 +397,7 @@
   width: 100%;
   min-height: var(--motion-control-sm);
   height: var(--motion-control-sm);
-  margin-top: 3px;
+  margin-top: 0;
   padding: 0 var(--motion-space-10);
   box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--motion-accent) 24%, var(--motion-border));
@@ -399,7 +405,7 @@
   background: color-mix(in srgb, var(--motion-accent) 9%, var(--motion-raised));
   color: var(--motion-strong);
   font-family: var(--motion-font-sans);
-  font-size: var(--motion-text-sm);
+  font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-semibold);
   line-height: 1;
   letter-spacing: -0.01em;
@@ -463,8 +469,8 @@
   color: var(--motion-strong);
 }
 
-/* The desktop rail needs room for the Image, Video, and Tasks links above the pinned card. */
-@media (max-height: 620px), (min-width: 768px) and (max-height: 840px) {
+/* The desktop rail needs room for navigation and tasks above the pinned card on very short viewports. */
+@media (max-height: 620px) {
   .collapseContent {
     gap: var(--motion-space-6);
     padding-top: var(--motion-space-8);
@@ -480,10 +486,6 @@
   }
 }
 
-:global(.om-app-sidebar-slot) .card {
-  padding-inline: var(--motion-space-6);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .card,
   .toggleBtn,
@@ -497,5 +499,5 @@
 
 :global(.om-app-sidebar-upgrade):not(:empty) {
   flex: none;
-  padding: var(--motion-space-8) var(--motion-space-8) var(--motion-space-4);
+  padding: var(--motion-space-8) var(--motion-space-8) var(--motion-space-8);
 }

@@ -140,7 +140,8 @@ export function AdsHeroKitStage({
   const [fading, setFading] = useState(false);
   const stageBlockRef = useRef<HTMLDivElement | null>(null);
   const activeProgRef = useRef<HTMLElement | null>(null);
-  const activeVideoRef = useRef<HTMLVideoElement | null>(null);
+  const reelVideoRef = useRef<HTMLVideoElement | null>(null);
+  const pdpVideoRef = useRef<HTMLVideoElement | null>(null);
   const fadeTimerRef = useRef<number | null>(null);
 
   const expanded = introExpanded || hovered || pinned;
@@ -238,19 +239,20 @@ export function AdsHeroKitStage({
     };
   }, []);
 
-  // Pause/resume hero showcase video across route activation and tab visibility changes
+  // Pause/resume hero showcase videos across route activation and tab visibility changes
   useEffect(() => {
     const syncPlayback = () => {
-      const videoEl = activeVideoRef.current;
-      if (!videoEl) return;
-      if (!shouldAutoPlayVideo || document.hidden) {
-        videoEl.pause();
-      } else {
-        const playAttempt = videoEl.play();
-        if (playAttempt && typeof playAttempt.catch === 'function') {
-          playAttempt.catch(() => {
-            // fail-open: browser autoplay policy or background-tab suspension may reject decorative hero video playback
-          });
+      for (const videoEl of [reelVideoRef.current, pdpVideoRef.current]) {
+        if (!videoEl) continue;
+        if (!shouldAutoPlayVideo || document.hidden) {
+          videoEl.pause();
+        } else {
+          const playAttempt = videoEl.play();
+          if (playAttempt && typeof playAttempt.catch === 'function') {
+            playAttempt.catch(() => {
+              // fail-open: browser autoplay policy or background-tab suspension may reject decorative hero video playback
+            });
+          }
         }
       }
     };
@@ -295,13 +297,13 @@ export function AdsHeroKitStage({
     };
   }, [active]);
 
-  // Quiet auto-cycle while stacked; pauses immediately when inactive, expanded, or hovering thumbnails
+  // Quiet auto-cycle while stacked; pauses immediately when inactive, expanded, hovering, or tab hidden
   useEffect(() => {
     if (typeof window === 'undefined') return;
     if (prefersReducedMotion()) return;
 
     if (!active || expanded || dockHovered) {
-      if (activeProgRef.current) activeProgRef.current.style.width = '0%';
+      if (activeProgRef.current) activeProgRef.current.style.transform = 'scaleX(0)';
       return;
     }
 
@@ -309,25 +311,36 @@ export function AdsHeroKitStage({
     let startTime = performance.now();
 
     const tick = (now: number) => {
-      if (document.hidden) {
-        startTime = now;
-        rafId = window.requestAnimationFrame(tick);
-        return;
-      }
-      const pct = Math.min(100, ((now - startTime) / AUTO_CYCLE_MS) * 100);
+      rafId = 0;
+      if (document.hidden) return;
+      const ratio = Math.min(1, (now - startTime) / AUTO_CYCLE_MS);
       if (activeProgRef.current) {
-        activeProgRef.current.style.width = `${pct}%`;
+        activeProgRef.current.style.transform = `scaleX(${ratio.toFixed(4)})`;
       }
-      if (pct >= 100) {
+      if (ratio >= 1) {
         transitionToCase(caseIdx + 1);
         return;
       }
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    const syncCycle = () => {
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+      } else if (!rafId) {
+        startTime = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    document.addEventListener('visibilitychange', syncCycle);
+    syncCycle();
     return () => {
-      window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', syncCycle);
+      if (rafId) window.cancelAnimationFrame(rafId);
     };
   }, [active, caseIdx, expanded, dockHovered, transitionToCase]);
 
@@ -389,7 +402,7 @@ export function AdsHeroKitStage({
                 <div className="om-kit-media-box">
                   {activeCase.video ? (
                     <video
-                      ref={activeVideoRef}
+                      ref={reelVideoRef}
                       key={activeCase.video}
                       src={activeCase.video}
                       poster={activeCase.videoPoster}
@@ -419,7 +432,7 @@ export function AdsHeroKitStage({
                 <div className="om-kit-media-box">
                   {activeCase.pdpVideo ? (
                     <video
-                      ref={activeVideoRef}
+                      ref={pdpVideoRef}
                       key={activeCase.pdpVideo}
                       src={activeCase.pdpVideo}
                       poster={activeCase.pdpPoster}

@@ -1,0 +1,458 @@
+{
+  "/shorts": {
+    "en": [
+      "Shorts Studio — AI Short-Form Video Creator | OpenMotion",
+      "Create vertical short-form videos, reels, and social clips with editable scenes, captions, and pacing in OpenMotion.",
+      "OpenMotion, AI shorts maker, vertical video generator, AI reels creator, short-form video"
+    ],
+    "zh-CN": [
+      "短视频工作室 — AI 竖屏短视频创作 | OpenMotion",
+      "在 OpenMotion 中快速制作竖屏短视频、Reels 与社媒爆款片段，支持可编辑分镜、字幕与节奏控制。",
+      "OpenMotion, AI 短视频制作, 竖屏视频生成, 社媒短视频, 字幕动效"
+    ],
+    "ja": [
+      "ショート動画スタジオ — AI 縦型ショート動画制作 | OpenMotion",
+      "編集可能なシーン、字幕、テンポ調整を備えた縦型ショート動画や Reels、SNS クリップを OpenMotion で制作できます。",
+      "OpenMotion, AI ショート動画, 縦型動画制作, Reels 作成, SNS 動画"
+    ],
+    "ko": [
+      "쇼츠 스튜디오 — AI 숏폼 세로 영상 제작 | OpenMotion",
+      "편집 가능한 씬, 자막, 템포 제어로 세로형 숏폼 영상, 릴스, 소셜 클립을 OpenMotion에서 빠르게 제작하세요.",
+      "OpenMotion, AI 쇼츠 제작, 세로 영상 생성, 릴스 제작, 숏폼 비디오"
+    ],
+    "de": [
+      "Shorts Studio — KI-Kurzvideos & Reels erstellen | OpenMotion",
+      "Erstelle vertikale Kurzvideos, Reels und Social Clips mit editierbaren Szenen, Untertiteln und präzisem Timing in OpenMotion.",
+      "OpenMotion, KI-Kurzvideos, vertikale Videos, Reels erstellen, Social Clips"
+    ],
+    "fr": [
+      "Shorts Studio — Créateur de vidéos courtes IA | OpenMotion",
+      "Créez des vidéos verticales courtes, Reels et clips sociaux avec scènes éditables, sous-titres et rythme maîtrisé dans OpenMotion.",
+      "OpenMotion, vidéos courtes IA, vidéo verticale, créateur de Reels, clips sociaux"
+    ],
+    "ru": [
+      "Студия Shorts — Создание вертикальных ИИ-роликов | OpenMotion",
+      "Создавайте вертикальные короткие видео, Reels и клипы для соцсетей с редактируемыми сценами, субтитрами и динамичным монтажом в OpenMotion.",
+      "OpenMotion, создание Shorts ИИ, вертикальное видео, Reels генератор, короткие ролики"
+    ],
+    "es": [
+      "Shorts Studio — Creador de vídeos cortos IA | OpenMotion",
+      "Crea vídeos verticales cortos, Reels y clips sociales con escenas editables, subtítulos y ritmo preciso en OpenMotion.",
+      "OpenMotion, creador de Shorts IA, vídeo vertical, creador de Reels, clips sociales"
+    ],
+    "pt-BR": [
+      "Shorts Studio — Criador de vídeos curtos IA | OpenMotion",
+      "Crie vídeos verticais curtos, Reels e clipes sociais com cenas editáveis, legendas e ritmo ajustável no OpenMotion.",
+      "OpenMotion, criador de Shorts IA, vídeo vertical, criador de Reels, vídeos curtos"
+    ],
+    "it": [
+      "Shorts Studio — Creatore di video brevi IA | OpenMotion",
+      "Crea video verticali brevi, Reels e clip social con scene modificabili, sottotitoli e ritmo curato in OpenMotion.",
+      "OpenMotion, creatore Shorts IA, video verticali, creatore Reels, clip social"
+    ],
+    "tr": [
+      "Shorts Stüdyosu — AI Kısa Dikey Video Üretici | OpenMotion",
+      "OpenMotion ile düzenlenebilir sahneler, altyazılar ve tempo kontrolüyle dikey kısa videolar, Reels ve sosyal medya klipleri üretin.",
+      "OpenMotion, AI kısa video, dikey video üretici, Reels oluşturucu, sosyal medya videosu"
+    ]
+  },
+  "/marketing": {
+    "en": [
+      "Marketing Studio — AI Ads, Banners & Promo Videos | OpenMotion",
+      "Produce campaign visuals, product launch videos, social banners, and ad variations at scale in OpenMotion.",
+      "OpenMotion, AI marketing studio, AI ad creator, product launch video, campaign visuals"
+    ],
+    "zh-CN": [
+      "营销工作室 — AI 广告、海报与产品发布视频 | OpenMotion",
+      "在 OpenMotion 中批量制作活动主视觉、产品发布视频、社媒横幅与多版本广告素材。",
+      "OpenMotion, AI 营销工作室, 广告视频制作, 产品发布视频, 活动视觉设计"
+    ],
+    "ja": [
+      "マーケティングスタジオ — AI 広告・バナー・プロモ動画 | OpenMotion",
+      "キャンペーンビジュアル、製品ローンチ動画、SNS バナー、広告バリエーションを OpenMotion で効率よく量産できます。",
+      "OpenMotion, AI マーケティング, 広告動画制作, ローンチ動画, キャンペーンバナー"
+    ],
+    "ko": [
+      "마케팅 스튜디오 — AI 광고·배너·프로모션 영상 | OpenMotion",
+      "캠페인 비주얼, 제품 런칭 영상, 소셜 배너, 다양한 광고 소재를 OpenMotion에서 빠르게 제작하세요.",
+      "OpenMotion, AI 마케팅 스튜디오, AI 광고 영상, 제품 런칭 영상, 캠페인 배너"
+    ],
+    "de": [
+      "Marketing Studio — KI-Anzeigen, Banner & Promo-Videos | OpenMotion",
+      "Produziere Kampagnen-Visuals, Produktlaunch-Videos, Social-Banner und Anzeigenvarianten im großen Maßstab mit OpenMotion.",
+      "OpenMotion, KI-Marketing-Studio, Werbevideos erstellen, Produktlaunch-Video"
+    ],
+    "fr": [
+      "Marketing Studio — Publicités, bannières et vidéos promo IA | OpenMotion",
+      "Produisez visuels de campagne, vidéos de lancement produit, bannières sociales et déclinaisons publicitaires à grande échelle dans OpenMotion.",
+      "OpenMotion, studio marketing IA, créateur de publicités, vidéo de lancement"
+    ],
+    "ru": [
+      "Маркетинг-студия — ИИ-реклама, баннеры и промо-видео | OpenMotion",
+      "Создавайте визуалы для кампаний, ролики запуска продуктов, баннеры для соцсетей и варианты рекламы в OpenMotion.",
+      "OpenMotion, ИИ маркетинг-студия, рекламные видео, промо-ролики, баннеры"
+    ],
+    "es": [
+      "Marketing Studio — Anuncios, banners y vídeos promo IA | OpenMotion",
+      "Produce visuales de campaña, vídeos de lanzamiento, banners sociales y variaciones de anuncios a escala en OpenMotion.",
+      "OpenMotion, estudio de marketing IA, creador de anuncios, vídeo de lanzamiento"
+    ],
+    "pt-BR": [
+      "Marketing Studio — Anúncios, banners e vídeos promo IA | OpenMotion",
+      "Produza visuais de campanha, vídeos de lançamento de produto, banners sociais e variações de anúncios em escala no OpenMotion.",
+      "OpenMotion, estúdio de marketing IA, criador de anúncios, vídeo de lançamento"
+    ],
+    "it": [
+      "Marketing Studio — Annunci, banner e video promo IA | OpenMotion",
+      "Produci visual di campagna, video di lancio prodotto, banner social e varianti pubblicitarie su scala con OpenMotion.",
+      "OpenMotion, marketing studio IA, creatore annunci, video di lancio"
+    ],
+    "tr": [
+      "Pazarlama Stüdyosu — AI Reklam, Banner ve Tanıtım Videoları | OpenMotion",
+      "OpenMotion ile kampanya görselleri, ürün lansman videoları, sosyal medya bannerları ve reklam varyasyonlarını ölçekli üretin.",
+      "OpenMotion, AI pazarlama stüdyosu, reklam videosu, ürün lansman videosu, kampanya görseli"
+    ]
+  },
+  "/explainer": {
+    "en": [
+      "Explainer Studio — AI Product Explainer Videos | OpenMotion",
+      "Turn product features, docs, and scripts into clear animated explainer videos with editable scenes in OpenMotion.",
+      "OpenMotion, AI explainer video maker, product demo video, SaaS explainer, animated explainer"
+    ],
+    "zh-CN": [
+      "解说视频工作室 — AI 产品演示与动画解说视频 | OpenMotion",
+      "在 OpenMotion 中将产品功能、文档与脚本转化为清晰易懂的动画解说与产品演示视频，场景全程可编辑。",
+      "OpenMotion, AI 解说视频, 产品演示视频, SaaS 介绍动画, 动效解说"
+    ],
+    "ja": [
+      "解説動画スタジオ — AI 製品紹介・解説アニメーション | OpenMotion",
+      "製品機能やドキュメント、台本をわかりやすいアニメーション解説動画に変換し、OpenMotion で各シーンを自在に編集できます。",
+      "OpenMotion, AI 解説動画, 製品デモ動画, SaaS 紹介動画, アニメーション解説"
+    ],
+    "ko": [
+      "설명 영상 스튜디오 — AI 제품 소개·애니메이션 영상 | OpenMotion",
+      "제품 기능, 문서, 스크립트를 명확한 애니메이션 설명 영상으로 바꾸고 OpenMotion에서 장면을 자유롭게 편집하세요.",
+      "OpenMotion, AI 설명 영상, 제품 데모 영상, SaaS 소개 영상, 애니메이션 설명"
+    ],
+    "de": [
+      "Explainer Studio — KI-Erklärvideos für Produkte | OpenMotion",
+      "Verwandle Produktfunktionen, Dokumentationen und Skripte in klare animierte Erklärvideos mit editierbaren Szenen in OpenMotion.",
+      "OpenMotion, KI-Erklärvideo, Produktdemo-Video, SaaS-Erklärvideo, animierte Erklärung"
+    ],
+    "fr": [
+      "Explainer Studio — Vidéos explicatives produit IA | OpenMotion",
+      "Transformez fonctionnalités produit, documentations et scripts en vidéos explicatives animées et éditables dans OpenMotion.",
+      "OpenMotion, vidéo explicative IA, démo produit, vidéo SaaS, animation explicative"
+    ],
+    "ru": [
+      "Студия эксплейнеров — ИИ-видеообзоры продуктов | OpenMotion",
+      "Превращайте функции продукта, документацию и сценарии в понятные анимированные эксплейнеры с редактируемыми сценами в OpenMotion.",
+      "OpenMotion, ИИ эксплейнер, демо-видео продукта, анимация для SaaS"
+    ],
+    "es": [
+      "Explainer Studio — Vídeos explicativos de producto IA | OpenMotion",
+      "Convierte funciones de producto, documentación y guiones en vídeos explicativos animados con escenas editables en OpenMotion.",
+      "OpenMotion, vídeo explicativo IA, demo de producto, vídeo SaaS, explicación animada"
+    ],
+    "pt-BR": [
+      "Explainer Studio — Vídeos explicativos de produto IA | OpenMotion",
+      "Transforme recursos do produto, documentação e roteiros em vídeos explicativos animados com cenas editáveis no OpenMotion.",
+      "OpenMotion, vídeo explicativo IA, demo de produto, vídeo SaaS, animação explicativa"
+    ],
+    "it": [
+      "Explainer Studio — Video esplicativi prodotto IA | OpenMotion",
+      "Trasforma funzionalità prodotto, documentazione e script in chiari video esplicativi animati con scene modificabili in OpenMotion.",
+      "OpenMotion, video esplicativo IA, demo prodotto, video SaaS, animazione esplicativa"
+    ],
+    "tr": [
+      "Açıklayıcı Video Stüdyosu — AI Ürün Tanıtım Videoları | OpenMotion",
+      "OpenMotion ile ürün özelliklerini, dokümanları ve senaryoları düzenlenebilir sahnelere sahip net animasyonlu açıklayıcı videolara dönüştürün.",
+      "OpenMotion, AI açıklayıcı video, ürün demo videosu, SaaS tanıtım videosu"
+    ]
+  },
+  "/3d": {
+    "en": [
+      "3D Studio — AI 3D Assets, Scenes & Motion | OpenMotion",
+      "Generate and animate 3D visuals, product showcases, and stylized 3D scenes for web, video, and games in OpenMotion.",
+      "OpenMotion, AI 3D studio, AI 3D scene generator, 3D motion graphics, 3D product video"
+    ],
+    "zh-CN": [
+      "3D 工作室 — AI 3D 场景、产品展示与动效 | OpenMotion",
+      "在 OpenMotion 中生成并驱动 3D 视觉、产品展示与风格化 3D 场景，适配网页、视频与游戏创作。",
+      "OpenMotion, AI 3D 工作室, 3D 场景生成, 3D 动效视频, 3D 产品展示"
+    ],
+    "ja": [
+      "3D スタジオ — AI 3D アセット・シーン・モーション | OpenMotion",
+      "Web・動画・ゲーム向けの 3D ビジュアル、製品ショーケース、スタイライズド 3D シーンを OpenMotion で生成・アニメーション化できます。",
+      "OpenMotion, AI 3D スタジオ, 3D シーン生成, 3D モーショングラフィックス, 3D 製品動画"
+    ],
+    "ko": [
+      "3D 스튜디오 — AI 3D 에셋·씬·모션 | OpenMotion",
+      "웹, 영상, 게임을 위한 3D 비주얼, 제품 쇼케이스, 스타일리시한 3D 씬을 OpenMotion에서 생성하고 애니메이션화하세요.",
+      "OpenMotion, AI 3D 스튜디오, 3D 씬 생성, 3D 모션 그래픽, 3D 제품 영상"
+    ],
+    "de": [
+      "3D Studio — KI-3D-Assets, Szenen & Motion | OpenMotion",
+      "Erzeuge und animiere 3D-Visuals, Produkt-Showcases und stilisierte 3D-Szenen für Web, Video und Spiele in OpenMotion.",
+      "OpenMotion, KI 3D Studio, 3D-Szenen-Generator, 3D Motion Graphics, 3D Produktvideo"
+    ],
+    "fr": [
+      "3D Studio — Scènes, visuels et animations 3D IA | OpenMotion",
+      "Générez et animez des visuels 3D, présentations produit et scènes 3D stylisées pour le web, la vidéo et les jeux dans OpenMotion.",
+      "OpenMotion, studio 3D IA, générateur de scènes 3D, motion design 3D, vidéo produit 3D"
+    ],
+    "ru": [
+      "3D-студия — ИИ 3D-сцены, ассеты и анимация | OpenMotion",
+      "Создавайте и анимируйте 3D-визуалы, презентации продуктов и стилизованные 3D-сцены для веба, видео и игр в OpenMotion.",
+      "OpenMotion, ИИ 3D-студия, генератор 3D-сцен, 3D моушн-графика, 3D презентация"
+    ],
+    "es": [
+      "3D Studio — Escenas, activos y movimiento 3D IA | OpenMotion",
+      "Genera y anima visuales 3D, vitrinas de producto y escenas 3D estilizadas para web, vídeo y juegos en OpenMotion.",
+      "OpenMotion, estudio 3D IA, generador de escenas 3D, motion 3D, vídeo producto 3D"
+    ],
+    "pt-BR": [
+      "3D Studio — Cenas, ativos e animação 3D IA | OpenMotion",
+      "Gere e anime visuais 3D, vitrines de produtos e cenas 3D estilizadas para web, vídeo e jogos no OpenMotion.",
+      "OpenMotion, estúdio 3D IA, gerador de cenas 3D, motion 3D, vídeo de produto 3D"
+    ],
+    "it": [
+      "3D Studio — Asset, scene e animazioni 3D IA | OpenMotion",
+      "Genera e anima visual 3D, vetrine prodotto e scene 3D stilizzate per web, video e giochi in OpenMotion.",
+      "OpenMotion, studio 3D IA, generatore scene 3D, motion graphics 3D, video prodotto 3D"
+    ],
+    "tr": [
+      "3D Stüdyosu — AI 3D Varlıklar, Sahneler ve Hareket | OpenMotion",
+      "OpenMotion ile web, video ve oyunlar için 3D görseller, ürün vitrinleri ve stilize 3D sahneler üretip canlandırın.",
+      "OpenMotion, AI 3D stüdyo, 3D sahne üretici, 3D hareketli grafik, 3D ürün videosu"
+    ]
+  },
+  "/create/text-to-image": {
+    "en": [
+      "AI Text to Image Generator | OpenDesign",
+      "Generate high-resolution illustrations, product visuals, and concept art from text prompts with multiple flagship models in OpenDesign.",
+      "AI text to image, AI image generator, prompt to image, multi-model image generator, OpenDesign"
+    ],
+    "zh-CN": [
+      "AI 文生图工具 | OpenDesign",
+      "在 OpenDesign 中调用多款旗舰生图模型，通过文字提示词生成高清插画、产品视觉与概念设计图。",
+      "AI 文生图, AI 生图工具, 提示词生图, 多模型生图, OpenDesign"
+    ],
+    "ja": [
+      "AI テキストから画像生成 | OpenDesign",
+      "複数のフラッグシップモデルを使い、テキストプロンプトから高解像度イラスト、製品ビジュアル、コンセプトアートを OpenDesign で生成できます。",
+      "AI テキストから画像, AI 画像生成, プロンプト画像生成, OpenDesign"
+    ],
+    "ko": [
+      "AI 텍스트 투 이미지 생성기 | OpenDesign",
+      "OpenDesign에서 여러 플래그십 모델로 텍스트 프롬프트만으로 고해상도 일러스트, 제품 비주얼, 콘셉트 아트를 생성하세요.",
+      "AI 텍스트 투 이미지, AI 이미지 생성기, 프롬프트 이미지, OpenDesign"
+    ],
+    "de": [
+      "KI Text-zu-Bild-Generator | OpenDesign",
+      "Erstelle hochauflösende Illustrationen, Produktvisuals und Konzeptkunst aus Text-Prompts mit führenden Modellen in OpenDesign.",
+      "KI Text zu Bild, KI Bildgenerator, Prompt zu Bild, OpenDesign"
+    ],
+    "fr": [
+      "Générateur Texte vers Image IA | OpenDesign",
+      "Générez des illustrations haute résolution, visuels produit et concept arts à partir de texte avec plusieurs modèles phares dans OpenDesign.",
+      "Texte vers image IA, générateur d’images IA, prompt vers image, OpenDesign"
+    ],
+    "ru": [
+      "ИИ-генератор изображений по тексту | OpenDesign",
+      "Создавайте иллюстрации высокого разрешения, продуктовые визуалы и концепт-арт по текстовым описаниям на базе ведущих моделей в OpenDesign.",
+      "Текст в изображение ИИ, генератор изображений ИИ, промпт в картинку, OpenDesign"
+    ],
+    "es": [
+      "Generador de Texto a Imagen IA | OpenDesign",
+      "Genera ilustraciones en alta resolución, visuales de producto y arte conceptual desde texto con múltiples modelos líderes en OpenDesign.",
+      "Texto a imagen IA, generador de imágenes IA, prompt a imagen, OpenDesign"
+    ],
+    "pt-BR": [
+      "Gerador de Texto para Imagem IA | OpenDesign",
+      "Gere ilustrações em alta resolução, visuais de produto e arte conceitual a partir de texto com múltiplos modelos de ponta no OpenDesign.",
+      "Texto para imagem IA, gerador de imagens IA, prompt para imagem, OpenDesign"
+    ],
+    "it": [
+      "Generatore Testo in Immagine IA | OpenDesign",
+      "Genera illustrazioni ad alta risoluzione, visual di prodotto e concept art da prompt testuali con i migliori modelli in OpenDesign.",
+      "Testo in immagine IA, generatore immagini IA, prompt in immagine, OpenDesign"
+    ],
+    "tr": [
+      "AI Metinden Görsel Üretici | OpenDesign",
+      "OpenDesign içinde önde gelen çoklu modellerle metin istemlerinden yüksek çözünürlüklü illüstrasyonlar, ürün görselleri ve konsept sanat üretin.",
+      "AI metinden görsel, AI görsel üretici, istemden görsel, OpenDesign"
+    ]
+  },
+  "/create/image-edit": {
+    "en": [
+      "AI Image Editor — Prompt-Based Editing | OpenDesign",
+      "Edit existing images with natural language prompts—replace objects, refine details, and adjust styles while keeping composition intact.",
+      "AI image editor, prompt image editing, AI photo retouch, edit image with AI, OpenDesign"
+    ],
+    "zh-CN": [
+      "AI 智能改图 — 提示词精准修图 | OpenDesign",
+      "在 OpenDesign 中用自然语言精准编辑现有图片：替换物体、精修细节、调整风格，同时保持原有构图自然连贯。",
+      "AI 改图, AI 图片编辑, 提示词修图, 智能抠改图, OpenDesign"
+    ],
+    "ja": [
+      "AI 画像編集 — プロンプトベース編集 | OpenDesign",
+      "構図を保ったまま、自然言語プロンプトでオブジェクト置換・細部修正・スタイル変更まで OpenDesign で直感的に画像を編集できます。",
+      "AI 画像編集, プロンプト画像編集, AI レタッチ, OpenDesign"
+    ],
+    "ko": [
+      "AI 이미지 편집기 — 프롬프트 기반 수정 | OpenDesign",
+      "구도를 유지한 채 자연어 프롬프트로 오브젝트 교체, 디테일 보정, 스타일 변경까지 OpenDesign에서 간편하게 편집하세요.",
+      "AI 이미지 편집, 프롬프트 사진 수정, AI 리터치, OpenDesign"
+    ],
+    "de": [
+      "KI-Bildeditor — Bearbeitung per Prompt | OpenDesign",
+      "Bearbeite Bilder mit natürlicher Sprache – ersetze Objekte, verfeinere Details und passe Stile an, ohne die Komposition zu verlieren.",
+      "KI Bildeditor, Prompt-Bildbearbeitung, KI Fotoretusche, OpenDesign"
+    ],
+    "fr": [
+      "Éditeur d’images IA — Retouche par prompt | OpenDesign",
+      "Modifiez vos images en langage naturel : remplacez des objets, affinez les détails et ajustez le style tout en préservant la composition.",
+      "Éditeur d’images IA, retouche photo IA, édition par prompt, OpenDesign"
+    ],
+    "ru": [
+      "ИИ-редактор изображений по промпту | OpenDesign",
+      "Редактируйте изображения естественным языком: заменяйте объекты, уточняйте детали и меняйте стиль, сохраняя композицию в OpenDesign.",
+      "ИИ редактор изображений, редактирование фото по промпту, ИИ ретушь, OpenDesign"
+    ],
+    "es": [
+      "Editor de Imágenes IA — Edición por Prompt | OpenDesign",
+      "Edita imágenes con lenguaje natural: reemplaza objetos, perfecciona detalles y ajusta estilos manteniendo intacta la composición en OpenDesign.",
+      "Editor de imágenes IA, edición por prompt, retoque fotográfico IA, OpenDesign"
+    ],
+    "pt-BR": [
+      "Editor de Imagens IA — Edição por Prompt | OpenDesign",
+      "Edite imagens com linguagem natural: substitua objetos, refine detalhes e ajuste estilos preservando a composição original no OpenDesign.",
+      "Editor de imagens IA, edição por prompt, retoque de foto IA, OpenDesign"
+    ],
+    "it": [
+      "Editor Immagini IA — Modifica con Prompt | OpenDesign",
+      "Modifica immagini esistenti con linguaggio naturale: sostituisci oggetti, rifinisci dettagli e cambia stile mantenendo la composizione in OpenDesign.",
+      "Editor immagini IA, modifica immagini con prompt, ritocco foto IA, OpenDesign"
+    ],
+    "tr": [
+      "AI Görsel Düzenleyici — İstem Tabanlı Düzenleme | OpenDesign",
+      "Kompozisyonu bozmadan doğal dil istemleriyle nesneleri değiştirin, detayları iyileştirin ve stilleri OpenDesign içinde düzenleyin.",
+      "AI görsel düzenleyici, istemle fotoğraf düzenleme, AI rötuş, OpenDesign"
+    ]
+  },
+  "/create/remove-background": {
+    "en": [
+      "AI Background Remover — Instant Cutouts | OpenDesign",
+      "Remove image backgrounds cleanly in one click for products, portraits, and design assets with transparent PNG export in OpenDesign.",
+      "AI background remover, remove background online, transparent PNG cutout, OpenDesign"
+    ],
+    "zh-CN": [
+      "AI 一键抠图 — 智能去背景工具 | OpenDesign",
+      "在 OpenDesign 中一键精准去除商品图、人像与设计素材背景，快速导出边缘干净的透明底 PNG。",
+      "AI 抠图, 一键去背景, 透明背景 PNG, 在线抠图工具, OpenDesign"
+    ],
+    "ja": [
+      "AI 背景透過・切り抜きツール | OpenDesign",
+      "商品写真、人物、デザイン素材の背景をワンクリックできれいに切り抜き、透過 PNG として OpenDesign からすぐ書き出せます。",
+      "AI 背景透過, 背景削除オンライン, 透過 PNG 切り抜き, OpenDesign"
+    ],
+    "ko": [
+      "AI 배경 제거 — 원클릭 누끼 도구 | OpenDesign",
+      "제품 사진, 인물, 디자인 에셋의 배경을 클릭 한 번으로 깔끔하게 제거하고 투명 PNG로 바로 내보내세요.",
+      "AI 배경 제거, 누끼 따기, 투명 PNG, 온라인 배경 삭제, OpenDesign"
+    ],
+    "de": [
+      "KI-Hintergrundentferner — Sofort freistellen | OpenDesign",
+      "Entferne Bildhintergründe für Produkte, Porträts und Design-Assets mit einem Klick und exportiere saubere transparente PNGs in OpenDesign.",
+      "KI Hintergrund entfernen, Bild freistellen online, transparentes PNG, OpenDesign"
+    ],
+    "fr": [
+      "Suppression d’arrière-plan IA — Détourage instantané | OpenDesign",
+      "Supprimez proprement l’arrière-plan de vos produits, portraits et visuels en un clic avec export PNG transparent dans OpenDesign.",
+      "Supprimer arrière-plan IA, détourage en ligne, PNG transparent, OpenDesign"
+    ],
+    "ru": [
+      "ИИ-удаление фона — Мгновенная вырезка | OpenDesign",
+      "Аккуратно удаляйте фон с товаров, портретов и дизайн-ассетов в один клик с экспортом прозрачного PNG в OpenDesign.",
+      "Удаление фона ИИ, убрать фон онлайн, прозрачный PNG, OpenDesign"
+    ],
+    "es": [
+      "Eliminador de Fondos IA — Recortes al Instante | OpenDesign",
+      "Elimina fondos de productos, retratos y recursos de diseño en un clic con exportación en PNG transparente limpio desde OpenDesign.",
+      "Eliminar fondo IA, quitar fondo online, PNG transparente, OpenDesign"
+    ],
+    "pt-BR": [
+      "Removedor de Fundo IA — Recorte Instantâneo | OpenDesign",
+      "Remova fundos de produtos, retratos e ativos de design em um clique com exportação limpa em PNG transparente no OpenDesign.",
+      "Remover fundo IA, recortar fundo online, PNG transparente, OpenDesign"
+    ],
+    "it": [
+      "Rimozione Sfondo IA — Ritaglio Istantaneo | OpenDesign",
+      "Rimuovi lo sfondo da prodotti, ritratti e asset grafici con un clic ed esporta PNG trasparenti puliti in OpenDesign.",
+      "Rimuovi sfondo IA, scontorno online, PNG trasparente, OpenDesign"
+    ],
+    "tr": [
+      "AI Arka Plan Kaldırıcı — Anında Dekupe | OpenDesign",
+      "Ürün, portre ve tasarım görsellerinin arka planını tek tıkla temizce kaldırıp OpenDesign içinden şeffaf PNG olarak dışa aktarın.",
+      "AI arka plan kaldırma, çevrimiçi dekupe, şeffaf PNG, OpenDesign"
+    ]
+  },
+  "/create/relight": {
+    "en": [
+      "AI Relight — Adjust Scene Lighting Online | OpenDesign",
+      "Re-light portraits, products, and scenes with custom light direction, mood, and color temperature directly in OpenDesign.",
+      "AI relight, AI lighting editor, relight image online, photo lighting tool, OpenDesign"
+    ],
+    "zh-CN": [
+      "AI 智能打光 — 在线重塑画面光影 | OpenDesign",
+      "在 OpenDesign 中自定义光源方向、氛围与色温，为人像、商品图与场景画面重塑真实自然的光影效果。",
+      "AI 打光, AI 光影编辑, 图片重打光, 商业摄影布光, OpenDesign"
+    ],
+    "ja": [
+      "AI リライト — 光源・ライティング調整 | OpenDesign",
+      "ポートレートや商品写真、シーンの光の方向・雰囲気・色温度を OpenDesign 上で自在に再ライティングできます。",
+      "AI リライト, ライティング編集, 画像の光調整, OpenDesign"
+    ],
+    "ko": [
+      "AI 리라이트 — 온라인 조명·광원 보정 | OpenDesign",
+      "인물, 제품, 장면 사진의 빛 방향과 분위기, 색온도를 OpenDesign에서 원하는 대로 다시 비추고 보정하세요.",
+      "AI 리라이트, 이미지 조명 편집, 광원 보정 도구, OpenDesign"
+    ],
+    "de": [
+      "KI-Relight — Szenenbeleuchtung online anpassen | OpenDesign",
+      "Beleuchte Porträts, Produkte und Szenen mit individueller Lichtrichtung, Stimmung und Farbtemperatur direkt in OpenDesign neu.",
+      "KI Relight, Beleuchtungseditor, Bild neu beleuchten, OpenDesign"
+    ],
+    "fr": [
+      "Relight IA — Ajustez l’éclairage en ligne | OpenDesign",
+      "Rééclairez portraits, produits et scènes en choisissant la direction, l’ambiance et la température de lumière directement dans OpenDesign.",
+      "Relight IA, éditeur d’éclairage IA, rééclairer une image, OpenDesign"
+    ],
+    "ru": [
+      "ИИ-переосвещение — Настройка света на фото | OpenDesign",
+      "Меняйте направление света, атмосферу и цветовую температуру на портретах, товарах и сценах прямо в OpenDesign.",
+      "ИИ переосвещение, редактор освещения, свет на фото онлайн, OpenDesign"
+    ],
+    "es": [
+      "Relight IA — Ajusta la iluminación de escenas | OpenDesign",
+      "Reilumina retratos, productos y escenas con dirección de luz, ambiente y temperatura de color personalizados en OpenDesign.",
+      "Relight IA, editor de iluminación IA, reiluminar imagen online, OpenDesign"
+    ],
+    "pt-BR": [
+      "Relight IA — Ajuste a iluminação de cenas online | OpenDesign",
+      "Reilumine retratos, produtos e cenas definindo direção da luz, clima e temperatura de cor diretamente no OpenDesign.",
+      "Relight IA, editor de iluminação IA, reiluminar imagem online, OpenDesign"
+    ],
+    "it": [
+      "Relight IA — Regola l’illuminazione online | OpenDesign",
+      "Reillumina ritratti, prodotti e scene personalizzando direzione della luce, atmosfera e temperatura colore direttamente in OpenDesign.",
+      "Relight IA, editor illuminazione IA, modifica luci foto, OpenDesign"
+    ],
+    "tr": [
+      "AI Yeniden Işıklandırma — Sahne Işığını Ayarla | OpenDesign",
+      "Portre, ürün ve sahneleri özel ışık yönü, atmosfer ve renk sıcaklığıyla doğrudan OpenDesign içinde yeniden ışıklandırın.",
+      "AI relight, sahne ışık düzenleyici, fotoğraf ışıklandırma, OpenDesign"
+    ]
+  }
+}

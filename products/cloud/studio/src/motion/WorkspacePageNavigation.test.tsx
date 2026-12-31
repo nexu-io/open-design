@@ -31,6 +31,7 @@ import { LEADERBOARD_IP_EXCLUDED } from './game/gameLeaderboardData';
 
 const editor = vi.hoisted(() => ({ mounts: 0, fail: false, wait: async () => {} }));
 vi.mock('./AssetsPage', () => ({
+  preloadAssetsPageSubsurfaces: async () => {},
   AssetsPage: ({
     studio, backLabel, onBackToSource, onKeepAliveStateChange,
   }: { studio?: StudioCreation; backLabel?: string; onBackToSource?: () => void; onKeepAliveStateChange?: (retained: boolean) => void }) => {
