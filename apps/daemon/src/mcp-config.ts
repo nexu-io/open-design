@@ -766,6 +766,28 @@ export const MCP_TEMPLATES: McpTemplate[] = [
       },
     ],
   },
+  {
+    id: 'magic-hour',
+    label: 'Magic Hour',
+    description:
+      'Hosted streamable-HTTP MCP for images, video and speech: text-to-image, image editing, text- and image-to-video, lip sync, video translation and AI voices. Nothing to install. Create an API key at magichour.ai/developer and set the Authorization header to "Bearer <key>". Tools are listed even when the key is wrong, so ask the agent to run get_account_info first: it is free and confirms the key and credit balance. Generations use Magic Hour credits.',
+    transport: 'http',
+    authMode: 'none',
+    category: 'image-generation',
+    homepage: 'https://magichour.ai/mcp',
+    example:
+      'Check my Magic Hour account, then turn this product photo into a 5-second vertical clip with a slow push-in. Tell me the credit cost before you start.',
+    url: 'https://mcp.magichour.ai/?profile=core',
+    headerFields: [
+      {
+        key: 'Authorization',
+        label: 'Authorization (Bearer <Magic Hour API key>)',
+        required: true,
+        placeholder: 'Bearer <magic-hour-api-key>',
+        secret: true,
+      },
+    ],
+  },
 
   // ── image-editing ───────────────────────────────────────────────────
   {
