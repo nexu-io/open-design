@@ -1,15 +1,16 @@
 import { Queue, Worker } from 'bullmq';
-import type { Redis } from 'ioredis';
+import { createRedisClient } from '../infra/redis.ts';
 import { deliverReceipt, type ReceiptJob } from './feishu-usage.ts';
 import type { ChannelRouterDeps } from './router-helpers.ts';
 
 const name = 'odi-feishu-receipts';
 const delays = [15_000, 45_000, 120_000, 420_000];
 
-export function createReceiptQueue(redis: Redis, consumer?: ChannelRouterDeps) {
+export function createReceiptQueue(redisUrl: string, consumer?: ChannelRouterDeps) {
+  const redis = createRedisClient(redisUrl, 'bullmq');
   const queue = new Queue<ReceiptJob>(name, { connection: redis });
   const worker = consumer ? new Worker<ReceiptJob>(name, job => deliverReceipt(consumer, job.data), {
-    connection: { ...redis.options, maxRetriesPerRequest: null },
+    connection: redis,
     concurrency: 3,
     settings: { backoffStrategy: attempts => delays[attempts - 1] ?? -1 },
   }) : undefined;
@@ -23,8 +24,11 @@ export function createReceiptQueue(redis: Redis, consumer?: ChannelRouterDeps) {
       });
     },
     async close() {
-      await worker?.close();
-      await queue.close();
+      try {
+        await worker?.close();
+      } finally {
+        try { await queue.close(); } finally { redis.disconnect(); }
+      }
     },
   };
 }

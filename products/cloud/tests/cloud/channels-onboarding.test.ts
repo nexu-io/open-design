@@ -1381,6 +1381,50 @@ test('Feishu usage reads only exact positive media debits across both workspace 
   assert.equal((await read(owner, ['a'])).size, 0);
 });
 
+test('Feishu usage only scans the turn window even for a workspace with years of history', async () => {
+  const { createUsageReader } = await import('../../src/channels/feishu-usage.ts');
+  const startedAt = Date.now() - 120_000;
+  const debit = { type: 'model_usage', usageType: 'payg', balanceImpact: 'debit', actorMemberId: 'member',
+    settlementWaived: false, createdAt: new Date(startedAt).toISOString() };
+  const entries = [
+    { ...debit, id: 'first', amountUsd: '-0.01', chargeCredits: '100' },
+    { ...debit, id: 'second', amountUsd: '-0.002500', chargeCredits: '25' },
+    { ...debit, id: 'fraction', amountUsd: '-0.002501', chargeCredits: '25' },
+    ...Array.from({ length: 1200 }, (_, i) => ({ ...debit, id: 'old' + i,
+      createdAt: new Date(startedAt - 86400000 - i).toISOString() })),
+  ];
+  let calls = 0;
+  const read = createUsageReader({
+    apiUrl: 'https://api.example.test', internalToken: 'fake',
+    resolveIdentity: async () => ({
+      appUserId: 'user', externalWorkspaceId: 'external', amrWorkspaceMemberId: 'member',
+    } as import('../../src/channels/cloud-runtime-helpers.ts').ResolvedOwnerAmrIdentity),
+    fetchImpl: async url => {
+      calls++;
+      const params = new URL(String(url)).searchParams;
+      const from = Date.parse(params.get('from')!);
+      assert.equal(from, startedAt - 300_000);
+      assert.ok(Date.parse(params.get('to')!) > startedAt);
+      const rows = entries.filter(r => Date.parse(r.createdAt) >= from);
+      return Response.json({ workspaceId: 'external', entries: rows.slice(0, 100),
+        nextCursor: rows.length > 100 ? 'more' : null });
+    },
+  });
+  assert.deepEqual([...await read({ ownerId: 'u', workspaceId: 'ws' }, ['first', 'second', 'fraction'], startedAt)],
+    [['first', '100'], ['second', '25']]);
+  assert.equal(calls, 1);
+  const overflowing = createUsageReader({
+    apiUrl: 'https://api.example.test', internalToken: 'fake',
+    resolveIdentity: async () => ({
+      appUserId: 'user', externalWorkspaceId: 'external', amrWorkspaceMemberId: 'member',
+    } as import('../../src/channels/cloud-runtime-helpers.ts').ResolvedOwnerAmrIdentity),
+    fetchImpl: async () => Response.json({ workspaceId: 'external', entries: [], nextCursor: String(++calls) }),
+  });
+  await assert.rejects(overflowing({ ownerId: 'u', workspaceId: 'ws' }, ['first'], startedAt),
+    { name: 'UnrecoverableError' });
+  assert.equal(calls, 11);
+});
+
 test('Group usage receipts go to the bound owner once without prompts, estimates or links', async () => {
   const { notifyFeishuUsage } = await import('../../src/channels/feishu-usage.ts');
   const store = makeMemoryStore();
@@ -1446,6 +1490,18 @@ test('Group usage receipts go to the bound owner once without prompts, estimates
   deps.runner.answerApproval = async () => ({
     ...result, mediaRequestIds: ['approved'], mediaDebits: [{ requestId: 'approved', modality: 'video' }],
   });
+  let enqueued = 0;
+  await handleChannelSlashCommand({
+    deps: { ...deps, queueUsage: async () => { enqueued++; } },
+    owner, channel: store.channels.get(created.channel.id)!, fetchImpl: deps.fetchImpl,
+    cmd: 'approve', cmdArgs: 'approval', existingSession: null, dryRun: true, isCollaborator: false,
+    event: { ...event, senderId: 'ou_owner', text: '/approve', interactionAction: {
+      kind: 'approve', targetId: 'approval', sessionId: 'sa',
+    } },
+    adapter: { ...feishuAdapter, ...adapter },
+  });
+  assert.equal(enqueued, 0);
+  assert.equal(sent.length, 1);
   await handleChannelSlashCommand({
     deps: { ...deps, readUsage: async () => new Map([['approved', '456']]) },
     owner, channel: store.channels.get(created.channel.id)!, fetchImpl: deps.fetchImpl,
@@ -1479,12 +1535,15 @@ test('Group usage receipts go to the bound owner once without prompts, estimates
   assert.equal(sent.length, before + 1);
   assert.match(sent.at(-1)!.text, /你用 Odi.*[\s\S]*11 积分/);
   const uncertain = { ...job, receiptId: 'lost-response' };
-  await assert.rejects(deliverReceipt(settled, uncertain, {
+  await deliverReceipt(settled, uncertain, {
     sendMessage: async () => { throw new Error('response lost'); },
-  }));
+  });
   await deliverReceipt(settled, uncertain, adapter);
   store.channels.get(created.channel.id)!.config.ownerSenderId = 'ou_new';
-  await deliverReceipt(settled, { ...job, receiptId: 'changed' }, adapter);
+  let reads = 0;
+  await deliverReceipt({ ...deps, readUsage: async () => { reads++; return new Map(); } },
+    { ...job, receiptId: 'changed' }, adapter);
+  assert.equal(reads, 0);
   assert.equal(sent.length, before + 1);
 });
 
@@ -1520,7 +1579,7 @@ test('Feishu keeps full image IDs and reconciles both AMR video routes across us
   const { completedMediaRequests, resolveLocalGatewayJobPatch } = await import('../../gateway/cloud/pilot/live-media-coordinator.ts');
   const { createUsageReader } = await import('../../src/channels/feishu-usage.ts');
   const first = 'a4090312-7443-407a-8047-e8718e5a2195';
-  const second = 'a4090312-7443-407a-8047-e8718e5a2196';
+  const second = 'a4090312-7443-707a-8047-e8718e5a2196';
   const job = {
     id: 'local', provider: 'opendesign', modality: 'video', title: '', startedAt: 1, updatedAt: 2, state: 'completed',
   } as const;

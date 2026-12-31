@@ -469,7 +469,7 @@ export async function handleChannelSlashCommand(params: {
     }
     const updated = await runner.answerApproval(owner, approvalSessionId, targetApproval.id, cmd === 'approve');
     let source = event;
-    if (event.platform === 'feishu' && event.chatType === 'group') {
+    if (!dryRun && event.platform === 'feishu' && event.chatType === 'group') {
       const original = await coordinator.takeRequest?.(usageOriginKey(event, approvalSessionId, targetApproval.id))
         .catch(() => null);
       source = { ...event, senderId: original?.senderId ?? 'unknown', senderName: undefined };

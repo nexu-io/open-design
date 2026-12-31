@@ -55,7 +55,10 @@ export function completedMediaRequests(jobs: Iterable<SuperAgentLiveMediaJob>): 
     const task = job.remoteTaskId;
     if (job.modality === 'video' && /^(mvt|vwt)_/.test(task)) {
       const uuid = task.slice(4);
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uuid)) continue;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuid)) {
+        console.warn('Media debit reference skipped', { reason: 'invalid_video_task_uuid' });
+        continue;
+      }
       requestId = uuid;
     }
     const existing = requests.get(requestId);

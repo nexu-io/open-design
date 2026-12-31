@@ -58,7 +58,7 @@ export type ChannelActorAction = 'read' | 'write' | 'invite' | 'deploy_read' | '
 
 export type ChannelRouterDeps = {
   queueUsage?: (data: import('./feishu-usage.ts').ReceiptJob) => Promise<void>;
-  readUsage?: (owner: ChannelOwner, requestIds: string[]) => Promise<Map<string, string>>;
+  readUsage?: (owner: ChannelOwner, requestIds: string[], startedAt?: number) => Promise<Map<string, string>>;
   store: ChannelStorePort;
   coordinator: ChannelCoordinatorPort;
   runner: ChannelSuperAgentRunner;

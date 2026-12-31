@@ -75,6 +75,7 @@ export function mapChatToTurnResult(chat: SuperAgentChat): ChannelSuperAgentTurn
     chatId: chat.id,
     ...(chat.lastTurnMediaRequests && chat.lastTurnMediaRequests.messageId === chat.messages[lastUserIdx]?.id
       ? {
+          mediaTurnStartedAt: chat.lastTurnMediaRequests.startedAt,
           mediaTurnId: chat.lastTurnMediaRequests.messageId,
           mediaRequestIds: chat.lastTurnMediaRequests.ids,
           mediaDebits: chat.lastTurnMediaRequests.references?.map(({ requestId, modality, artifactId }) => ({

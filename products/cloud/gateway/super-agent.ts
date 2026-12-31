@@ -13688,7 +13688,7 @@ export class SuperAgentConversations {
     const references = completedMediaRequests(active.liveMediaJobs?.values() ?? []);
     const mediaUser = references.length ? [...active.chat.messages].reverse().find(m => m.role === 'user') : undefined;
     active.chat.lastTurnMediaRequests = mediaUser
-      ? { messageId: mediaUser.id, ids: references.map(item => item.requestId), references }
+      ? { messageId: mediaUser.id, startedAt: active.turnStartedAt, ids: references.map(item => item.requestId), references }
       : undefined;
     active.chat.turnActivity = undefined;
     let unsettledPilotWriteTool = false;

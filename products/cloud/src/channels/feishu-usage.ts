@@ -1,3 +1,4 @@
+import { UnrecoverableError } from 'bullmq';
 import { createHash } from 'node:crypto';
 import { feishuAdapter, feishuBaseUrl, getFeishuTenantToken } from './adapters/feishu.ts';
 import type { OwnerAmrIdentityResolver } from './cloud-runtime-helpers.ts';
@@ -16,7 +17,7 @@ type UsageOptions = {
 // The console uses this same workspace usage projection. Match only a posted PAYG
 // debit for the exact upstream request. List prices and plan contributions are not debits.
 export function createUsageReader(options: UsageOptions) {
-  return async (owner: ChannelOwner, ids: string[]): Promise<Map<string, string>> => {
+  return async (owner: ChannelOwner, ids: string[], startedAt?: number): Promise<Map<string, string>> => {
     const charges = new Map<string, string>();
     if (!options.apiUrl || !options.internalToken || !options.resolveIdentity || !ids.length) return charges;
     const identity = await options.resolveIdentity(owner);
@@ -24,6 +25,15 @@ export function createUsageReader(options: UsageOptions) {
     const { appUserId, externalWorkspaceId, amrWorkspaceMemberId } = identity;
     const url = new URL('/api/internal/admin/users/' + encodeURIComponent(appUserId)
       + '/workspaces/' + encodeURIComponent(externalWorkspaceId) + '/usage', options.apiUrl);
+    // AMR filters on consumption time. Keep a stable window across cursor pages.
+    const now = Date.now();
+    const start = startedAt && Number.isFinite(startedAt) && startedAt > 0 && startedAt <= now
+      ? startedAt : now - 60 * 60_000;
+    const from = start - 5 * 60_000;
+    url.searchParams.set('from', new Date(from).toISOString());
+    url.searchParams.set('to', new Date(now).toISOString());
+    url.searchParams.set('sortBy', 'createdAt');
+    url.searchParams.set('sortDir', 'desc');
     url.searchParams.set('limit', '100');
     url.searchParams.set('actorMemberId', amrWorkspaceMemberId);
     url.searchParams.set('skipTotal', '1');
@@ -41,7 +51,13 @@ export function createUsageReader(options: UsageOptions) {
         workspaceId?: string; entries?: Record<string, unknown>[]; nextCursor?: string;
       };
       if (data.workspaceId !== externalWorkspaceId || !Array.isArray(data.entries)) return charges;
+      let outsideWindow = false;
       for (const row of data.entries) {
+        const time = Date.parse(String(row.consumedAt ?? row.createdAt ?? ''));
+        if (time < from) {
+          outsideWindow = true;
+          continue;
+        }
         if (typeof row.id !== 'string') continue;
         const id = row.id.replace(/^workspace-usage:/, '');
         if (!targets.has(id)) continue;
@@ -50,8 +66,12 @@ export function createUsageReader(options: UsageOptions) {
         rows.set(id, matches);
       }
       const cursor = data.nextCursor;
-      if (cursor == null || cursor === '') break;
-      if (typeof cursor !== 'string' || cursors.has(cursor) || page === 9) return charges;
+      if (outsideWindow || cursor == null || cursor === '') break;
+      if (typeof cursor !== 'string' || cursors.has(cursor) || page === 9) {
+        // Never certify a partial scan or repeat an overfull window five times.
+        console.warn('Feishu usage window incomplete', { pages: page + 1, requestCount: targets.size });
+        throw new UnrecoverableError('Incomplete usage window');
+      }
       cursors.add(cursor);
       url.searchParams.set('cursor', cursor);
     }
@@ -59,10 +79,13 @@ export function createUsageReader(options: UsageOptions) {
       const row = matches[0];
       if (matches.length !== 1 || !row || row.actorMemberId !== amrWorkspaceMemberId
         || row.type !== 'model_usage' || row.balanceImpact !== 'debit' || row.usageType !== 'payg'
-        || row.settlementWaived !== false || typeof row.amountUsd !== 'string' || !/^-\d+\.\d{4}$/.test(row.amountUsd)
-        || typeof row.chargeCredits !== 'string' || !/^[1-9][0-9]*$/.test(row.chargeCredits)) continue;
-      // AMR uses 10,000 credits per USD. Compare decimal strings without rounding.
-      if (BigInt(row.amountUsd.slice(1).replace('.', '')) !== BigInt(row.chargeCredits)) continue;
+        || row.settlementWaived !== false) continue;
+      const amount = typeof row.amountUsd === 'string' && /^-(\d+)(?:\.(\d{1,4})0*)?$/.exec(row.amountUsd);
+      if (!amount || typeof row.chargeCredits !== 'string' || !/^[1-9][0-9]*$/.test(row.chargeCredits)
+        || BigInt(amount[1]! + (amount[2] ?? '').padEnd(4, '0')) !== BigInt(row.chargeCredits)) {
+        console.warn('Feishu usage debit skipped', { reason: 'invalid_or_inconsistent_amount' });
+        continue;
+      }
       charges.set(id, row.chargeCredits);
     }
     return charges;
@@ -165,13 +188,16 @@ export async function prepareFeishuBillingAlert(
     const { group, member } = await groupDetails(channel, event.chatId, recipient, request)
       .catch(() => ({ group: '', member: null }));
     const latest = await deps.store.getByOwner(owner, event.channelId);
-    if (!latest?.enabled || latest.botUniqueKey !== channel.botUniqueKey || uniqueRecipient(latest) !== recipient) return;
+    if (!latest?.enabled || latest.botUniqueKey !== channel.botUniqueKey || uniqueRecipient(latest) !== recipient) {
+      await deps.coordinator.releaseEventDedup?.(event.channelId, key);
+      return;
+    }
     if (member) {
       card.contextMeta.billingOwner = recipient;
       card.contextMeta.billingAction = action;
       return;
     }
-    await adapter.sendMessage(channel, {
+    await adapter.sendMessage(latest, {
       chatId: recipient, contextMeta: { receiveIdType: 'open_id', billingAlert: true },
       forceCard: true, cardTone: 'info',
       title: (zh ? '群聊创作未完成' : 'Group creation could not finish') + (group ? ' · ' + group : ''),
@@ -215,6 +241,7 @@ export type ReceiptJob = {
   chatId: string;
   senderId: string;
   senderName?: string;
+  startedAt?: number;
   receiptId: string;
   ids: string[];
   work?: NonNullable<ChannelSuperAgentTurnResult['mediaDebits']>[number];
@@ -224,10 +251,6 @@ export async function deliverReceipt(
   deps: ChannelRouterDeps, job: ReceiptJob, adapter: Pick<ChannelAdapter, 'sendMessage'> = feishuAdapter,
 ): Promise<void> {
   const { owner, channelId, recipient, ids, receiptId } = job;
-  const charges = await deps.readUsage?.(owner, ids);
-  if (!charges || !ids.every(id => charges.has(id))) throw new Error('Unverified usage');
-  const total = ids.reduce((sum, id) => sum + BigInt(charges.get(id)!), 0n);
-  if (total <= 0n) return;
   const active = async () => {
     const current = await deps.store.getByOwner(owner, channelId);
     return current?.enabled && current.platform === 'feishu' && current.botUniqueKey === job.botKey
@@ -235,6 +258,10 @@ export async function deliverReceipt(
   };
   const initial = await active();
   if (!initial) return;
+  const charges = await deps.readUsage?.(owner, ids, job.startedAt);
+  if (!charges || !ids.every(id => charges.has(id))) throw new Error('Unverified usage');
+  const total = ids.reduce((sum, id) => sum + BigInt(charges.get(id)!), 0n);
+  if (total <= 0n) return;
   const self = recipient === job.senderId;
   const known = label(job.senderName, 40);
   const { group, member } = await groupDetails(initial, job.chatId, known || self ? '' : job.senderId, deps.fetchImpl ?? fetch)
@@ -244,11 +271,16 @@ export async function deliverReceipt(
   // Reserve before sending. Never replay an uncertain POST, even if its response was lost.
   if (!await deps.coordinator.claimEventDedup(channelId, 'receipt:' + receiptId, 7 * 86400)) return;
   const zh = channel.config.domain !== 'lark';
-  await adapter.sendMessage(channel, {
-    chatId: recipient, contextMeta: { receiveIdType: 'open_id', receiptId }, forceCard: true, cardTone: 'info',
-    title: (zh ? '群聊创作积分明细' : 'Group creation charge') + (group ? ' · ' + group : ''),
-    text: receiptText(zh, known || member?.name || '', self, total.toString(), job.work),
-  }, deps.fetchImpl ?? fetch);
+  try {
+    await adapter.sendMessage(channel, {
+      chatId: recipient, contextMeta: { receiveIdType: 'open_id', receiptId }, forceCard: true, cardTone: 'info',
+      title: (zh ? '群聊创作积分明细' : 'Group creation charge') + (group ? ' · ' + group : ''),
+      text: receiptText(zh, known || member?.name || '', self, total.toString(), job.work),
+    }, deps.fetchImpl ?? fetch);
+  } catch {
+    // An accepted POST may have lost its response. A retry could duplicate the private notice.
+    console.warn('Feishu receipt delivery unconfirmed', { channelId, receiptId });
+  }
 }
 
 export async function notifyFeishuUsage(
@@ -267,6 +299,7 @@ export async function notifyFeishuUsage(
       result.mediaTurnId || ids])).digest('hex').slice(0, 32);
     const job: ReceiptJob = {
       owner: { ownerId: owner.ownerId, workspaceId: owner.workspaceId },
+      startedAt: result.mediaTurnStartedAt,
       channelId: channel.id, botKey: channel.botUniqueKey, recipient, chatId: event.chatId,
       senderId: event.senderId, senderName: event.senderName, receiptId, ids,
       work: ids.length === 1 ? result.mediaDebits?.find(item => item.requestId === ids[0]) : undefined,

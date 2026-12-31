@@ -121,6 +121,7 @@ export type ChannelsReadinessStatus = {
 export type CreateChannelsAndOdiWiringInput = {
   deps: ChannelsOdiApiDeps;
   config: ChannelCipherConfig & Partial<MergedSiteConfig> & {
+    REDIS_URL?: string;
     AUTH_MODE: AuthContext['authMode'];
     PAT_AUTH_ENABLED?: boolean;
     AMR_API_INTERNAL_URL?: string;
@@ -370,7 +371,7 @@ export function createChannelsAndOdiWiring(input: CreateChannelsAndOdiWiringInpu
     },
   };
 
-  const receipts = deps.channelRedis ? createReceiptQueue(deps.channelRedis, routerDeps) : undefined;
+  const receipts = deps.channelRedis && config.REDIS_URL ? createReceiptQueue(config.REDIS_URL, routerDeps) : undefined;
   if (receipts) routerDeps.queueUsage = receipts.enqueue;
   const channelRouter = createChannelRouter(routerDeps);
 

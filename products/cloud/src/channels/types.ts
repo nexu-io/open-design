@@ -385,6 +385,7 @@ export type ChannelApprovalSummary = {
 };
 
 export type ChannelSuperAgentTurnResult = {
+  mediaTurnStartedAt?: number;
   mediaTurnId?: string;
   mediaRequestIds?: string[];
   mediaDebits?: Array<{

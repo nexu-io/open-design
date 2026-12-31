@@ -487,15 +487,22 @@ export async function deliverChannelCallback(
         ? outbound.progressMessageId.trim()
         : undefined;
       if (progressMessageId && typeof adapter.updateMessage === 'function') {
-        try {
-          await adapter.updateMessage(channel, progressMessageId, outbound, fetchImpl);
-        } catch {
+        // An edit can render a mention without sending a notification. Use a fresh reply.
+        let postReply = channel.platform === 'feishu' && Boolean(outbound.contextMeta?.billingOwner);
+        if (!postReply) {
+          try {
+            await adapter.updateMessage(channel, progressMessageId, outbound, fetchImpl);
+          } catch {
+            postReply = true;
+          }
+        }
+        if (postReply) {
           await adapter.sendMessage(channel, outbound, fetchImpl);
           if (outbound.cardTone !== 'working') {
             const supersededCard = buildSupersededPlaceholderMessage({
               chatId: outbound.chatId,
               threadId: outbound.threadId,
-              contextMeta: outbound.contextMeta,
+              contextMeta: outbound.contextMeta?.billingOwner ? undefined : outbound.contextMeta,
               isZh: isChinesePrompt(`${outbound.title ?? ''} ${outbound.text ?? ''}`),
             });
             await adapter.updateMessage(channel, progressMessageId, supersededCard, fetchImpl).catch(() => {
@@ -751,7 +758,7 @@ export async function bootstrapChannelsWorkerFromEnv(
     resolveTrackingActor,
   });
 
-  const receiptQueue = createReceiptQueue(redis);
+  const receiptQueue = createReceiptQueue(env.REDIS_URL);
   const router = createChannelRouter({
     queueUsage: receiptQueue.enqueue,
     readUsage: createUsageReader({
