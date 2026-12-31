@@ -1,6 +1,11 @@
 import type { Dict } from '../types';
 
 export const it: Dict = {
+  'figmaImport.creating': 'Creazione…',
+  'figmaImport.urlFailed': "Impossibile avviare l'importazione da Figma",
+  'figmaImport.urlFailedDetail': "Impossibile avviare l'importazione da Figma: {detail}",
+  'figmaImport.urlKept': 'Il tuo URL Figma e le note sono stati mantenuti: risolvi il problema e riprova.',
+  'figmaImport.projectKept': 'Il progetto creato per questa importazione è stato mantenuto. Puoi eliminarlo da Progetti.',
   "referral.notice.label": "Avviso carta di ripristino",
   "referral.notice.registered": "Ricevi una carta di ripristino con il primo abbonamento entro 48 ore",
   "referral.notice.pending": "Il primo abbonamento è completato. La carta è in attesa di emissione.",
