@@ -2074,3 +2074,196 @@ async function withSandboxMode<T>(run: () => Promise<T>): Promise<T> {
     else process.env.OD_SANDBOX_MODE = previous;
   }
 }
+
+describe('POST /api/projects/:id/files/edit', () => {
+  let server: http.Server;
+  let baseUrl: string;
+  const tempDirs: string[] = [];
+
+  beforeAll(async () => {
+    const started = (await startServer({ port: 0, returnServer: true })) as {
+      url: string;
+      server: http.Server;
+    };
+    baseUrl = started.url;
+    server = started.server;
+  });
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  afterAll(() => {
+    return new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  function makeFolder(): string {
+    const d = mkdtempSync(path.join(tmpdir(), 'od-projects-edit-'));
+    tempDirs.push(d);
+    return d;
+  }
+
+  async function importFolderProject(folder: string): Promise<string> {
+    const resp = await fetch(`${baseUrl}/api/import/folder`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ baseDir: folder }),
+    });
+    expect(resp.status).toBe(200);
+    const body = (await resp.json()) as { project: { id: string } };
+    return body.project.id;
+  }
+
+  it('edits the untransformed Vite source entry rather than dist/index.html', async () => {
+    const folder = makeFolder();
+    const sourceHtml =
+      '<!doctype html><html><body><h1>Before</h1><script type="module" src="/src/main.tsx"></script></body></html>\n';
+    const distHtml =
+      '<!doctype html><html><body><h1>Before</h1><script type="module" crossorigin src="/assets/index-abc.js"></script></body></html>\n';
+    await writeFile(path.join(folder, 'index.html'), sourceHtml);
+    await mkdir(path.join(folder, 'dist'), { recursive: true });
+    await writeFile(path.join(folder, 'dist', 'index.html'), distHtml);
+    const projectId = await importFolderProject(folder);
+
+    const resp = await fetch(`${baseUrl}/api/projects/${projectId}/files/edit`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        path: 'index.html',
+        oldText: '<h1>Before</h1>',
+        newText: '<h1>After</h1>',
+      }),
+    });
+
+    expect(resp.status).toBe(200);
+    const actualSource = await readFile(path.join(folder, 'index.html'), 'utf8');
+    expect(actualSource).toBe(
+      '<!doctype html><html><body><h1>After</h1><script type="module" src="/src/main.tsx"></script></body></html>\n',
+    );
+    expect(await readFile(path.join(folder, 'dist', 'index.html'), 'utf8')).toBe(distHtml);
+  });
+
+  it('preserves UTF-8 BOM and rejects invalid UTF-8 bytes without modifying the file', async () => {
+    const folder = makeFolder();
+    const bom = Buffer.from([0xef, 0xbb, 0xbf]);
+    const bomFile = path.join(folder, 'bom.html');
+    await writeFile(bomFile, Buffer.concat([bom, Buffer.from('<h1>Before</h1>\n', 'utf8')]));
+
+    const invalidFile = path.join(folder, 'invalid.txt');
+    const invalidBytes = Buffer.from([0x61, 0xff, 0xfe, 0x62]);
+    await writeFile(invalidFile, invalidBytes);
+
+    const projectId = await importFolderProject(folder);
+
+    const bomResp = await fetch(`${baseUrl}/api/projects/${projectId}/files/edit`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        path: 'bom.html',
+        oldText: 'Before',
+        newText: 'After',
+      }),
+    });
+    expect(bomResp.status).toBe(200);
+    const actualBomBytes = await readFile(bomFile);
+    expect(actualBomBytes.subarray(0, 3).equals(bom)).toBe(true);
+    expect(actualBomBytes.subarray(3).toString('utf8')).toBe('<h1>After</h1>\n');
+
+    const invalidResp = await fetch(`${baseUrl}/api/projects/${projectId}/files/edit`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        path: 'invalid.txt',
+        oldText: 'a',
+        newText: 'z',
+      }),
+    });
+    expect(invalidResp.status).toBe(422);
+    const invalidBody = (await invalidResp.json()) as { error: { code: string } };
+    expect(invalidBody.error.code).toBe('INVALID_ENCODING');
+    expect((await readFile(invalidFile)).equals(invalidBytes)).toBe(true);
+  });
+
+  it('edits an imported file with spaces in place without creating a sanitized copy', async () => {
+    const folder = makeFolder();
+    await writeFile(path.join(folder, 'My Page.html'), '<h1>Before</h1>\n');
+    const projectId = await importFolderProject(folder);
+
+    const resp = await fetch(`${baseUrl}/api/projects/${projectId}/files/edit`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        path: 'My Page.html',
+        oldText: 'Before',
+        newText: 'After',
+      }),
+    });
+
+    expect(resp.status).toBe(200);
+    expect(await readFile(path.join(folder, 'My Page.html'), 'utf8')).toBe('<h1>After</h1>\n');
+    const entries = await readdir(folder);
+    expect(entries).not.toContain('My-Page.html');
+  });
+
+  it('serializes concurrent edits to the same file so neither edit is lost', async () => {
+    const folder = makeFolder();
+    await writeFile(path.join(folder, 'words.txt'), 'alpha beta\n');
+    const projectId = await importFolderProject(folder);
+
+    const [firstResp, secondResp] = await Promise.all([
+      fetch(`${baseUrl}/api/projects/${projectId}/files/edit`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          path: 'words.txt',
+          oldText: 'alpha',
+          newText: 'ALPHA',
+        }),
+      }),
+      fetch(`${baseUrl}/api/projects/${projectId}/files/edit`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          path: 'words.txt',
+          oldText: 'beta',
+          newText: 'BETA',
+        }),
+      }),
+    ]);
+
+    expect(firstResp.status).toBe(200);
+    expect(secondResp.status).toBe(200);
+    expect(await readFile(path.join(folder, 'words.txt'), 'utf8')).toBe('ALPHA BETA\n');
+  });
+
+  it('returns 422 on 0 matches, 409 on multiple matches, and 415 on binary files', async () => {
+    const folder = makeFolder();
+    await writeFile(path.join(folder, 'dup.html'), '<p>dup</p><p>dup</p>\n');
+    await writeFile(path.join(folder, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    const projectId = await importFolderProject(folder);
+
+    const missingResp = await fetch(`${baseUrl}/api/projects/${projectId}/files/edit`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: 'dup.html', oldText: 'missing', newText: 'x' }),
+    });
+    expect(missingResp.status).toBe(422);
+
+    const dupResp = await fetch(`${baseUrl}/api/projects/${projectId}/files/edit`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: 'dup.html', oldText: '<p>dup</p>', newText: '<p>one</p>' }),
+    });
+    expect(dupResp.status).toBe(409);
+    expect(await readFile(path.join(folder, 'dup.html'), 'utf8')).toBe('<p>dup</p><p>dup</p>\n');
+
+    const binResp = await fetch(`${baseUrl}/api/projects/${projectId}/files/edit`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: 'logo.png', oldText: 'PNG', newText: 'SVG' }),
+    });
+    expect(binResp.status).toBe(415);
+  });
+});

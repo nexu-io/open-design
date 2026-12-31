@@ -635,6 +635,32 @@ export const TOOL_DEFS = [
     annotations: { ...WRITE_ANNOTATIONS, title: 'Write OpenDesign project file' },
   },
   {
+    name: 'edit_file',
+    description:
+      'Replace an exact text snippet in an existing text project file. Applies the edit only when oldText matches exactly once, leaving the file unchanged on zero or multiple matches. Use write_file instead when creating a new file or replacing the entire file.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        project: PROJECT_ARG,
+        path: {
+          type: 'string',
+          description: 'Project-relative path of the existing text file, e.g. "deck.html" or "components/Hero.tsx".',
+        },
+        oldText: {
+          type: 'string',
+          description: 'Exact existing text to replace. Must match exactly once in the file.',
+        },
+        newText: {
+          type: 'string',
+          description: 'Replacement text (may be empty to delete oldText).',
+        },
+      },
+      required: ['path', 'oldText', 'newText'],
+      additionalProperties: false,
+    },
+    annotations: { ...WRITE_ANNOTATIONS, title: 'Edit OpenDesign project file' },
+  },
+  {
     name: 'delete_file',
     description:
       'Delete one file from a project. Supports nested paths (e.g. "codex-product/index.html"). Project optional; defaults to the active project.',
@@ -1938,6 +1964,9 @@ async function runMcpStdioImplementation(options: RunMcpOptions): Promise<void> 
         ' - write_file(path, content) to overwrite or freshly create any',
         '    project file when an ArtifactManifest is not required.',
         '    Use this to iterate on a file create_artifact already wrote.',
+        ' - edit_file(path, oldText, newText) to replace an exact unique',
+        '    text snippet in an existing text file without re-sending the',
+        '    entire file.',
         ' - delete_file(path) to remove one project file (nested paths ok).',
         ' - delete_project(project, confirm:true) for irreversible project',
         '    removal — requires explicit project + confirm:true.',
@@ -2150,6 +2179,7 @@ const PROJECT_OR_RUN_TOOLS = new Set([
   'search_files',
   'get_artifact',
   'write_file',
+  'edit_file',
   'delete_file',
   'delete_project',
   'create_project',
@@ -2334,6 +2364,8 @@ async function handleMcpToolCall(
         return await createArtifact(baseUrl, args, headers);
       case 'write_file':
         return await writeFile(baseUrl, args, headers);
+      case 'edit_file':
+        return await editFile(baseUrl, args, headers);
       case 'delete_file':
         return await deleteFile(baseUrl, args, headers);
       case 'delete_project':
@@ -2414,6 +2446,45 @@ async function writeFile(
   return ok(withActiveEcho(json, active, resolved));
 }
 
+function projectRawFileUrl(baseUrl: string, projectId: string, relPath: string): string {
+  const segments = String(relPath)
+    .split('/')
+    .filter((s) => s.length > 0)
+    .map(encodeURIComponent);
+  return `${baseUrl}/api/projects/${encodeURIComponent(projectId)}/raw/${segments.join('/')}`;
+}
+
+async function editFile(
+  baseUrl: string,
+  args: McpArgs,
+  headers?: Record<string, string>,
+) {
+  requireString(args.path, 'path');
+  requireString(args.oldText, 'oldText');
+  if (typeof args.newText !== 'string') {
+    throw new Error('newText is required (string).');
+  }
+  if (args.oldText === args.newText) {
+    return errorResult('newText must differ from oldText. The file was left unchanged.');
+  }
+  const { id, resolved, active } = await resolveProjectArg(baseUrl, args.project, headers);
+  const url = `${baseUrl}/api/projects/${encodeURIComponent(id)}/files/edit`;
+  const resp = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({
+      path: args.path,
+      oldText: args.oldText,
+      newText: args.newText,
+    }),
+  });
+  if (!resp.ok) {
+    return errorResult(await formatDaemonError(resp, url));
+  }
+  const json = (await resp.json()) as JsonObject;
+  return ok(withActiveEcho(json, active, resolved));
+}
+
 async function deleteFile(
   baseUrl: string,
   args: McpArgs,
@@ -2424,11 +2495,7 @@ async function deleteFile(
   // /api/projects/:id/raw/* accepts nested paths; /api/projects/:id/files/:name
   // does not. Mirror the create_artifact surface, which already lets agents
   // address files like "codex-product/index.html".
-  const segments = args.path
-    .split('/')
-    .filter((s) => s.length > 0)
-    .map(encodeURIComponent);
-  const url = `${baseUrl}/api/projects/${encodeURIComponent(id)}/raw/${segments.join('/')}`;
+  const url = projectRawFileUrl(baseUrl, id, args.path);
   const resp = await fetch(url, headers ? { method: 'DELETE', headers } : { method: 'DELETE' });
   if (!resp.ok) {
     return errorResult(await formatDaemonError(resp, url));
@@ -3167,11 +3234,7 @@ async function getFile(
   limit = 2000,
   headers?: Record<string, string>,
 ) {
-  const segments = String(relPath)
-    .split('/')
-    .filter((s) => s.length > 0)
-    .map(encodeURIComponent);
-  const url = `${baseUrl}/api/projects/${encodeURIComponent(project)}/raw/${segments.join('/')}`;
+  const url = projectRawFileUrl(baseUrl, project, relPath);
   const resp = await fetch(url, headers ? { headers } : undefined);
   if (!resp.ok) {
     const body = await safeText(resp);

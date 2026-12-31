@@ -5995,7 +5995,7 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
     ctx.verifyWorkspaceRequestAuthority,
     ctx.isProjectUnmaterializedPlaceholder,
   );
-  const { listFiles, listProjectFolders, createProjectFolder, deleteProjectFolder, searchProjectFiles, readProjectFile, resolveProjectDir, resolveProjectFilePath, resolveProjectDeletePath, parseByteRange, renameProjectFile, deleteProjectFile, writeProjectFile, sanitizeName, sanitizePath, ensureProject } = ctx.projectFiles;
+  const { listFiles, listProjectFolders, createProjectFolder, deleteProjectFolder, searchProjectFiles, readProjectFile, editProjectFile, resolveProjectDir, resolveProjectFilePath, resolveProjectDeletePath, parseByteRange, renameProjectFile, deleteProjectFile, writeProjectFile, sanitizeName, sanitizePath, ensureProject } = ctx.projectFiles;
   const { buildDocumentPreview } = ctx.documents;
   const { validateArtifactManifestInput } = ctx.artifacts;
   const { projectPreviewScopes } = ctx;
@@ -8041,6 +8041,71 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
       }
     }),
   );
+
+  app.post('/api/projects/:id/files/edit', publicFileMutationHandler(ctx.publicFileMutations, async (req, res) => {
+    try {
+      const projectId = typeof req.params.id === 'string' ? req.params.id : '';
+      const { path: filePath, oldText, newText } = req.body || {};
+      if (typeof filePath !== 'string' || filePath.length === 0) {
+        return sendApiError(res, 400, 'BAD_REQUEST', 'path is required (string).');
+      }
+      if (typeof oldText !== 'string' || oldText.length === 0) {
+        return sendApiError(res, 400, 'BAD_REQUEST', 'oldText is required (string).');
+      }
+      if (typeof newText !== 'string') {
+        return sendApiError(res, 400, 'BAD_REQUEST', 'newText is required (string).');
+      }
+      if (oldText === newText) {
+        return sendApiError(res, 400, 'BAD_REQUEST', 'newText must differ from oldText.');
+      }
+      if (rejectInternalVersionPath(res, filePath)) return;
+      const project = getProject(db, projectId);
+      if (!project) {
+        return sendApiError(res, 404, 'PROJECT_NOT_FOUND', 'project not found');
+      }
+      if (!await enforceWorkspaceProjectMutation(
+        req,
+        res,
+        sendApiError,
+        getWorkspaceProject,
+        getWorkspaceProjectByProjectId,
+        db,
+        project.id,
+        'writeFiles',
+      )) return;
+      const file = await editProjectFile(
+        PROJECTS_DIR,
+        projectId,
+        filePath,
+        oldText,
+        newText,
+        project?.metadata,
+      );
+      res.json({ file });
+    } catch (err: any) {
+      const code = typeof err?.code === 'string' ? err.code : '';
+      const message = String(err?.message || err);
+      if (code === 'ENOENT' || message.includes('ENOENT') || message.includes('no such file or directory')) {
+        return sendApiError(res, 404, 'FILE_NOT_FOUND', message);
+      }
+      if (code === 'UNSUPPORTED_MEDIA_TYPE') {
+        return sendApiError(res, 415, 'UNSUPPORTED_MEDIA_TYPE', message);
+      }
+      if (code === 'INVALID_ENCODING') {
+        return sendApiError(res, 422, 'INVALID_ENCODING', message);
+      }
+      if (code === 'EDIT_NOT_FOUND') {
+        return sendApiError(res, 422, 'EDIT_NOT_FOUND', message);
+      }
+      if (code === 'EDIT_AMBIGUOUS') {
+        return sendApiError(res, 409, 'EDIT_AMBIGUOUS', message);
+      }
+      if (err instanceof SyntaxError || code === 'IMPORTED_PROJECT_HIDDEN_PATH' || /invalid path/i.test(message)) {
+        return sendApiError(res, 400, 'BAD_REQUEST', message);
+      }
+      sendApiError(res, 500, 'INTERNAL_ERROR', 'edit failed');
+    }
+  }));
 
   app.post('/api/projects/:id/files/rename', publicFileMutationHandler(ctx.publicFileMutations, async (req, res) => {
     try {
