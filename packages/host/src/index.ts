@@ -12,6 +12,7 @@
 export {
   OPEN_DESIGN_HOST_GLOBAL,
   OPEN_DESIGN_HOST_VERSION,
+  OPEN_DESIGN_HOST_DEEPLINK_OPEN_EVENT,
   OPEN_DESIGN_HOST_APPEARANCE_THEMES,
   OPEN_DESIGN_HOST_CLIENT_TYPES,
   OPEN_DESIGN_HOST_UPDATER_ACTIONS,
@@ -20,6 +21,7 @@ export {
 export type {
   OpenDesignHostClientType,
   OpenDesignHostClient,
+  OpenDesignHostDeeplinkTarget,
   OpenDesignHostFailure,
   OpenDesignHostActionResult,
   OpenDesignHostDownloadResult,

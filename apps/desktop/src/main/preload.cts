@@ -3,6 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 import type {
   OpenDesignHostBridge,
   OpenDesignHostActionResult,
+  OpenDesignHostDeeplinkTarget,
   OpenDesignHostDownloadResult,
   OpenDesignHostDisplayRefresh,
   OpenDesignHostBrowserClearDataOptions,
@@ -30,6 +31,9 @@ const UPDATER_OPEN_DIALOG_EVENT = 'od:update:open-dialog';
 const APP_CONFIG_CHANGED_IPC_CHANNEL = 'od:app-config-changed';
 const APP_CONFIG_CHANGED_EVENT = 'open-design:app-config-changed';
 const PREVIEW_NAVIGATION_FAILURE_IPC_CHANNEL = 'od:preview-navigation-failed';
+// Same rationale as the two host constants above: keep the preload bundle free
+// of the host package runtime, and mirror `OPEN_DESIGN_HOST_DEEPLINK_OPEN_EVENT`.
+const DEEPLINK_OPEN_IPC_CHANNEL = 'od:deeplink:navigate';
 
 // Mirror of the argv prefix used by main's `applyOsLocaleSwitch` and
 // runtime's `additionalArguments`. Duplicated literal on purpose: the
@@ -357,6 +361,25 @@ if (process.argv.includes('--od-input-telemetry')) {
   });
 }
 
+// Deeplink targets can land before the renderer mounts and subscribes (cold
+// start, or a reload racing the OS hand-off). Buffer here instead of dropping,
+// and flush the backlog to the first subscriber — the main process only learns
+// that the window finished loading, not that React has run its effects.
+const deeplinkOpenListeners = new Set<(target: OpenDesignHostDeeplinkTarget) => void>();
+const pendingDeeplinkTargets: OpenDesignHostDeeplinkTarget[] = [];
+
+ipcRenderer.on(DEEPLINK_OPEN_IPC_CHANNEL, (_event: unknown, target: unknown) => {
+  if (target == null || typeof target !== 'object') return;
+  const path = (target as { path?: unknown }).path;
+  if (typeof path !== 'string' || !path.startsWith('/') || path.startsWith('//')) return;
+  const next = { path };
+  if (deeplinkOpenListeners.size === 0) {
+    pendingDeeplinkTargets.push(next);
+    return;
+  }
+  for (const listener of deeplinkOpenListeners) listener(next);
+});
+
 const hostBridge = {
   version: OPEN_DESIGN_HOST_VERSION,
   ...(process.argv.includes('--od-input-telemetry') ? { inputTelemetry: {
@@ -374,6 +397,14 @@ const hostBridge = {
     type: 'desktop',
     platform: process.platform,
     ...(osLocale !== undefined ? { osLocale } : {}),
+  },
+  deeplink: {
+    subscribeOpen: (listener: (target: OpenDesignHostDeeplinkTarget) => void): (() => void) => {
+      deeplinkOpenListeners.add(listener);
+      const queued = pendingDeeplinkTargets.splice(0);
+      for (const target of queued) listener(target);
+      return () => { deeplinkOpenListeners.delete(listener); };
+    },
   },
   appearance: {
     subscribeDisplayRefresh: (listener: (refresh: OpenDesignHostDisplayRefresh) => void): (() => void) => {

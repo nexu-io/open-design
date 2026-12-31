@@ -174,7 +174,7 @@ import {
   createPluginUseHandoff,
   stashHomePromptHandoff,
 } from './components/home-hero/plugin-authoring';
-import { goBack, navigate, useRoute, type Route } from './router';
+import { goBack, navigate, parseRoute, useRoute, type Route } from './router';
 import { navigationTiming, navigationPage, usePageNavigationReady, observeNavigation } from './observability/navigation-timing';
 import { useStartupReady } from './observability/startup-ready';
 import {
@@ -1156,6 +1156,17 @@ function AppInner() {
   const [agentCatalog, setAgents] = useState<AgentInfo[]>([]);
   const [amrCatalog, setAmrCatalog] = useState<{ identity: string; result: AmrModelsResponse } | null>(null);
   const route = useRoute();
+  // The desktop host resolves `opendesign://workspace/open?project=…` against
+  // the daemon and hands the resulting in-app route here. Navigation stays in
+  // the renderer so history, guards, and the route subscribers behave exactly
+  // like a user-initiated change.
+  useEffect(() => {
+    const deeplink = getOpenDesignHost()?.deeplink;
+    if (!deeplink?.subscribeOpen) return;
+    return deeplink.subscribeOpen((target) => {
+      navigate(parseRoute(target.path));
+    });
+  }, []);
   const [projects, setProjects] = useState<Project[]>([]);
   const currentProjectListScope = projectListScopeKey(workspaceContext);
   const latestAppliedProjectListGenerationRef = useRef(0);

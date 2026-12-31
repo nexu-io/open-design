@@ -1,10 +1,13 @@
 import { createServer } from "node:http";
 import { describe, expect, it, vi } from "vitest";
 import {
+  buildWorkspaceOpenPath,
   continueInviteFromUrl,
   createInviteDeeplinkDispatcher,
   findDeeplinkArg,
+  parseWorkspaceOpenRequest,
   WORKSPACE_OPEN_FOCUS_REASON,
+  WORKSPACE_OPEN_TARGET_REASON,
 } from "../../src/main/invite-deeplink-core.js";
 
 const VALID =
@@ -12,6 +15,19 @@ const VALID =
 
 function jsonResponse(status: number, body: unknown): Response {
   return { ok: status >= 200 && status < 300, status, json: async () => body } as unknown as Response;
+}
+
+/** Route fetches by path so a test can assert exactly which daemon reads ran. */
+function routedFetch(routes: Record<string, () => Response | Promise<Response>>) {
+  const calls: string[] = [];
+  const impl = (async (input: RequestInfo | URL) => {
+    const path = new URL(String(input)).pathname;
+    calls.push(path);
+    const handler = routes[path];
+    if (!handler) throw new Error(`unexpected daemon read: ${path}`);
+    return await handler();
+  }) as unknown as typeof fetch;
+  return { calls, impl };
 }
 
 describe("findDeeplinkArg", () => {
@@ -207,5 +223,219 @@ describe("createInviteDeeplinkDispatcher", () => {
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+});
+
+describe("parseWorkspaceOpenRequest", () => {
+  it("keeps the no-parameter form focus-only", () => {
+    expect(parseWorkspaceOpenRequest("opendesign://workspace/open")).toEqual({ kind: "focus" });
+    expect(parseWorkspaceOpenRequest("opendesign://workspace/open?project=%20")).toEqual({ kind: "focus" });
+  });
+
+  it("reads project, conversation, and file", () => {
+    expect(
+      parseWorkspaceOpenRequest(
+        "opendesign://workspace/open?project=p1&conversation=c1&file=src/index.tsx",
+      ),
+    ).toEqual({ kind: "target", projectId: "p1", conversationId: "c1", filePath: "src/index.tsx" });
+    expect(
+      parseWorkspaceOpenRequest("opendesign://workspace/open?project=p1&conversation=&file="),
+    ).toEqual({ kind: "target", projectId: "p1", conversationId: null, filePath: null });
+  });
+
+  // The file param rides an attacker-supplied url straight into a route, so a
+  // traversal segment must be dropped, never forwarded to the renderer.
+  it("drops traversal file paths", () => {
+    expect(
+      parseWorkspaceOpenRequest("opendesign://workspace/open?project=p1&file=../../etc/passwd"),
+    ).toEqual({ kind: "target", projectId: "p1", conversationId: null, filePath: null });
+    expect(
+      parseWorkspaceOpenRequest("opendesign://workspace/open?project=p1&file=/src//a.ts"),
+    ).toEqual({ kind: "target", projectId: "p1", conversationId: null, filePath: "src/a.ts" });
+  });
+
+  it("ignores any other opendesign deeplink", () => {
+    expect(parseWorkspaceOpenRequest("opendesign://workspace/invite/continue?project=p1")).toBeNull();
+    expect(parseWorkspaceOpenRequest("https://example.com/open?project=p1")).toBeNull();
+  });
+});
+
+describe("buildWorkspaceOpenPath", () => {
+  it("mirrors the web router's project routes and encodes once", () => {
+    expect(buildWorkspaceOpenPath({ projectId: "p 1", conversationId: null, filePath: null })).toBe(
+      "/projects/p%201",
+    );
+    expect(buildWorkspaceOpenPath({ projectId: "p1", conversationId: "c/1", filePath: null })).toBe(
+      "/projects/p1/conversations/c%2F1",
+    );
+    expect(
+      buildWorkspaceOpenPath({ projectId: "p1", conversationId: "c1", filePath: "a b/c.tsx" }),
+    ).toBe("/projects/p1/conversations/c1/files/a%20b/c.tsx");
+    expect(buildWorkspaceOpenPath({ projectId: "p1", conversationId: null, filePath: "a.ts" })).toBe(
+      "/projects/p1/files/a.ts",
+    );
+  });
+});
+
+describe("continueInviteFromUrl workspace/open targets", () => {
+  const OPEN = "opendesign://workspace/open";
+  const baseDeps = {
+    resolveDaemonBaseUrl: async () => "http://127.0.0.1:17456",
+  };
+
+  it("validates the project, hands the route to the renderer, then focuses", async () => {
+    const { calls, impl } = routedFetch({
+      "/api/projects/p1": () => jsonResponse(200, { project: { id: "p1" } }),
+      "/api/projects/p1/conversations": () =>
+        jsonResponse(200, { conversations: [{ id: "c1" }] }),
+    });
+    const navigate = vi.fn();
+    const focus = vi.fn();
+    const onCompleted = vi.fn();
+    const out = await continueInviteFromUrl(
+      `${OPEN}?project=p1&conversation=c1&file=src/a.tsx`,
+      { ...baseDeps, fetch: impl, navigate, focus, onCompleted },
+    );
+    expect(out).toEqual({ ok: true, reason: WORKSPACE_OPEN_TARGET_REASON });
+    expect(calls).toEqual(["/api/projects/p1", "/api/projects/p1/conversations"]);
+    expect(navigate).toHaveBeenCalledWith("/projects/p1/conversations/c1/files/src/a.tsx");
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(onCompleted).toHaveBeenCalledWith({ ok: true, reason: WORKSPACE_OPEN_TARGET_REASON });
+  });
+
+  it("does not read conversations when the link omitted one", async () => {
+    const { calls, impl } = routedFetch({
+      "/api/projects/p1": () => jsonResponse(200, { project: { id: "p1" } }),
+    });
+    const navigate = vi.fn();
+    const out = await continueInviteFromUrl(`${OPEN}?project=p1`, {
+      ...baseDeps,
+      fetch: impl,
+      navigate,
+    });
+    expect(out).toEqual({ ok: true, reason: WORKSPACE_OPEN_TARGET_REASON });
+    expect(calls).toEqual(["/api/projects/p1"]);
+    expect(navigate).toHaveBeenCalledWith("/projects/p1");
+  });
+
+  it("falls back to the project list when the daemon cannot read the project", async () => {
+    const { impl } = routedFetch({
+      "/api/projects/missing": () => jsonResponse(404, { error: "PROJECT_NOT_FOUND" }),
+    });
+    const navigate = vi.fn();
+    const focus = vi.fn();
+    const out = await continueInviteFromUrl(`${OPEN}?project=missing`, {
+      ...baseDeps,
+      fetch: impl,
+      navigate,
+      focus,
+    });
+    expect(out).toEqual({ ok: false, reason: "project_not_found", status: 404 });
+    expect(navigate).toHaveBeenCalledWith("/projects");
+    expect(focus).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a conversation that no longer belongs to the project", async () => {
+    const { impl } = routedFetch({
+      "/api/projects/p1": () => jsonResponse(200, { project: { id: "p1" } }),
+      "/api/projects/p1/conversations": () => jsonResponse(200, { conversations: [{ id: "c2" }] }),
+    });
+    const navigate = vi.fn();
+    const out = await continueInviteFromUrl(`${OPEN}?project=p1&conversation=gone`, {
+      ...baseDeps,
+      fetch: impl,
+      navigate,
+    });
+    expect(out).toEqual({ ok: true, reason: WORKSPACE_OPEN_TARGET_REASON });
+    expect(navigate).toHaveBeenCalledWith("/projects/p1");
+  });
+
+  it("keeps the conversation hint when the lookup itself fails", async () => {
+    const { impl } = routedFetch({
+      "/api/projects/p1": () => jsonResponse(200, { project: { id: "p1" } }),
+      "/api/projects/p1/conversations": () => jsonResponse(503, { error: "busy" }),
+    });
+    const navigate = vi.fn();
+    const out = await continueInviteFromUrl(`${OPEN}?project=p1&conversation=c1`, {
+      ...baseDeps,
+      fetch: impl,
+      navigate,
+    });
+    expect(out).toEqual({ ok: true, reason: WORKSPACE_OPEN_TARGET_REASON });
+    // The web route falls back to its own default when an id no longer resolves.
+    expect(navigate).toHaveBeenCalledWith("/projects/p1/conversations/c1");
+  });
+
+  it("focuses without navigating when the daemon is not reachable", async () => {
+    const navigate = vi.fn();
+    const focus = vi.fn();
+    const out = await continueInviteFromUrl(`${OPEN}?project=p1`, {
+      resolveDaemonBaseUrl: async () => {
+        throw new Error("daemon URL is unavailable");
+      },
+      navigate,
+      focus,
+    });
+    expect(out).toEqual({ ok: false, reason: "daemon_unavailable" });
+    expect(navigate).not.toHaveBeenCalled();
+    expect(focus).toHaveBeenCalledTimes(1);
+
+    const broken = await continueInviteFromUrl(`${OPEN}?project=p1`, {
+      ...baseDeps,
+      fetch: (async () => {
+        throw new Error("down");
+      }) as unknown as typeof fetch,
+      navigate,
+      focus,
+    });
+    expect(broken).toEqual({ ok: false, reason: "unreachable" });
+    expect(navigate).not.toHaveBeenCalled();
+    expect(focus).toHaveBeenCalledTimes(2);
+  });
+
+  it("never forwards a traversal file path", async () => {
+    const { impl } = routedFetch({
+      "/api/projects/p1": () => jsonResponse(200, { project: { id: "p1" } }),
+    });
+    const navigate = vi.fn();
+    await continueInviteFromUrl(`${OPEN}?project=p1&file=..%2F..%2Fetc%2Fpasswd`, {
+      ...baseDeps,
+      fetch: impl,
+      navigate,
+    });
+    expect(navigate).toHaveBeenCalledWith("/projects/p1");
+  });
+
+  it("does not call the daemon or navigate for the payload-free form", async () => {
+    const fetchImpl = vi.fn() as unknown as typeof fetch;
+    const navigate = vi.fn();
+    const focus = vi.fn();
+    const out = await continueInviteFromUrl(OPEN, {
+      ...baseDeps,
+      fetch: fetchImpl,
+      navigate,
+      focus,
+    });
+    expect(out).toEqual({ ok: true, reason: WORKSPACE_OPEN_FOCUS_REASON });
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(navigate).not.toHaveBeenCalled();
+    expect((fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls.length).toBe(0);
+  });
+
+  it("reports focus_failed after handing the route over (no-throw contract)", async () => {
+    const { impl } = routedFetch({
+      "/api/projects/p1": () => jsonResponse(200, { project: { id: "p1" } }),
+    });
+    const navigate = vi.fn();
+    const out = await continueInviteFromUrl(`${OPEN}?project=p1`, {
+      ...baseDeps,
+      fetch: impl,
+      navigate,
+      focus: () => {
+        throw new Error("window torn down");
+      },
+    });
+    expect(out).toEqual({ ok: false, reason: "focus_failed" });
+    expect(navigate).toHaveBeenCalledWith("/projects/p1");
   });
 });
