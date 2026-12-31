@@ -538,7 +538,7 @@
   position: absolute;
   inset-block: 0;
   z-index: 0;
-  border-radius: 26px;
+  border-radius: var(--motion-radius-step-24);
   box-sizing: border-box;
   transition:
     transform 680ms var(--om-kit-spring),
@@ -549,7 +549,7 @@
 .om-kit-stage::before {
   left: 50%;
   width: 404px;
-  border: 1px solid color-mix(in srgb, var(--motion-strong) 6.5%, transparent);
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 8%, transparent);
   background: var(--motion-neutral-n2);
   transform: translate3d(-50%, 0, 0) scaleX(1);
   opacity: 1;
