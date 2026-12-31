@@ -118,7 +118,7 @@
   },
   "dependencies": {
     "@open-design/release": "workspace:*",
-    "zod": "3.25.76"
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@typescript/native": "npm:typescript@7.0.2",
