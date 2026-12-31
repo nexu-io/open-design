@@ -82,8 +82,10 @@ function MotionAppContent() {
   const { t } = useI18n();
   const host = useStudioHost();
   const routerLocation = useLocation();
+  const editorId = editorProjectIdFromPath(routerLocation.pathname);
+  const [previousEditorId, setPreviousEditorId] = useState(editorId);
   const [route, setRoute] = useState(() => ({
-    projectId: editorProjectIdFromPath(routerLocation.pathname) ?? requestedProject(routerLocation.search, routerLocation.hash),
+    projectId: editorId ?? requestedProject(routerLocation.search, routerLocation.hash),
     sessionId: new URLSearchParams(routerLocation.search).get('session'),
   }));
   const { projectId, sessionId } = route;
@@ -110,6 +112,17 @@ function MotionAppContent() {
   const [attempt, retry] = useState(0);
   const surface = useRef<HTMLDivElement>(null);
   const [loadingLayout, setLoadingLayout] = useState<EditorLoadingLayout | null>(null);
+  // Asset cards push history directly. Drop the previous viewer before committing
+  // the new editor path, but keep an already authorized sidebar activation.
+  if (previousEditorId !== editorId) {
+    setPreviousEditorId(editorId);
+    if (editorId && editorId !== (ready?.artifact?.projectId ?? projectId)) {
+      setReady(null);
+      setRouteError(null);
+      setLibraryOnly(false);
+      setRoute({ projectId: editorId, sessionId: new URLSearchParams(routerLocation.search).get('session') });
+    }
+  }
   const onNavigate = useCallback((targetHref?: string, opened?: WorkspaceRoute) => {
     setLoadingLayout(getCachedCloudDisklessMode() ? null : readEditorLoadingLayout(surface.current));
     const target = new URL(studioHref(targetHref ? new URL(targetHref, location.origin).href : location.href));
