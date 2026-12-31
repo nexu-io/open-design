@@ -14,6 +14,7 @@ import { createCommentFileDeletion } from '../../src/collab/comment-file-deletio
 import { createLocalCommentFiles } from '../../src/collab/local-comment-files.js';
 import { ensureWorkspaceArtifactForPath, getWorkspaceArtifact } from '../../src/chat-artifacts/store.js';
 import * as projectFiles from '../../src/projects.js';
+import { createProjectFileVersion } from '../../src/project-file-versions.js';
 import { registerProjectFileRoutes } from '../../src/routes/project/index.js';
 import { createSqlitePublicFilePublicationStore } from '../../src/collab/public-file-publication-store.js';
 import { createProjectPublicFileStop } from '../../src/collab/project-public-file-stop.js';
@@ -47,6 +48,10 @@ async function exercise(route: 'raw' | 'files', fail: boolean, missing = false, 
     ensureWorkspaceProject(db, { projectId, workspaceId: scope.resourceTeamId, visibility: 'personal', createdByWorkspaceMemberId: scope.ownerMemberId });
     await fs.mkdir(path.join(projects, projectId), { recursive: true });
     for (const file of ['index.html', 'sibling.html']) await fs.writeFile(path.join(projects, projectId, file), file);
+    const manifest = { version: 1, entry: 'index.html', kind: 'deck', renderer: 'deck-html', exports: ['html'], title: 'Previous deck' };
+    const sidecar = path.join(projects, projectId, 'index.html.artifact.json');
+    await fs.writeFile(sidecar, JSON.stringify(manifest));
+    const checkpoint = await createProjectFileVersion(projects, projectId, 'index.html', 'index.html');
     const store = createSqlitePublicFilePublicationStore(db);
     for (const filePath of ['index.html', 'sibling.html']) store.set({ ...scope, filePath }, { slug: filePath, fileName: filePath, url: null });
     const remote = new Set(['index.html', 'sibling.html']);
@@ -117,6 +122,8 @@ async function exercise(route: 'raw' | 'files', fail: boolean, missing = false, 
     }
     const response = await fetch(`http://127.0.0.1:${address.port}/api/projects/${projectId}/${route}/index.html`, { method: 'DELETE', headers: { 'x-od-workspace-id': scope.resourceTeamId, 'x-od-workspace-member-id': scope.ownerMemberId } });
     expect(response.status).toBe(fail || fsReject || remoteReject ? 400 : 200);
+    if (fail || fsReject) expect(JSON.parse(await fs.readFile(sidecar, 'utf8'))).toEqual(manifest);
+    else await expect(fs.stat(sidecar)).rejects.toMatchObject({ code: 'ENOENT' });
     if (fsReject || remoteReject) {
       expect(retirementRequests).toBe(0);
       expect(catalog.files).toEqual(facts);
@@ -137,6 +144,11 @@ async function exercise(route: 'raw' | 'files', fail: boolean, missing = false, 
       expect(catalog.files).toEqual(facts.map((fact, index) => ({ ...fact, retired: index === 0 })));
       expect(local.identity(projectId, 'index.html')).not.toBe(facts[0]!.sourceFileId);
       expect(local.identity(projectId, 'sibling.html')).toBe(facts[1]!.sourceFileId);
+      const restored = await fetch(`http://127.0.0.1:${address.port}/api/projects/${projectId}/files/index.html/versions/${checkpoint.id}/restore`, {
+        method: 'POST', headers: { 'x-od-workspace-id': scope.resourceTeamId, 'x-od-workspace-member-id': scope.ownerMemberId },
+      });
+      expect(restored.status).toBe(200);
+      await expect(restored.json()).resolves.toMatchObject({ file: { artifactManifest: manifest } });
       return;
     }
     expect(remote.has('index.html')).toBe(fail);

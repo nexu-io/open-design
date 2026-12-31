@@ -833,7 +833,10 @@ export async function resolveProjectDeletePath(projectsRoot, projectId, name, me
   const dir = resolveProjectDir(projectsRoot, projectId, metadata);
   const filePath = await resolveSafeReal(dir, name);
   const rootReal = await realpath(dir).catch(() => dir);
-  return { filePath, name: toProjectPath(path.relative(rootReal, filePath)) };
+  const resolvedName = toProjectPath(path.relative(rootReal, filePath));
+  // An in-project symlink must not make a hidden or reserved entry deletable.
+  assertVisibleForImportedProject(resolvedName, metadata);
+  return { filePath, name: validateProjectPath(resolvedName) };
 }
 
 // Like readProjectFile but skips loading the file content into memory.
@@ -866,7 +869,7 @@ export async function writeProjectFile(
   projectId,
   name,
   body,
-  { overwrite = true, artifactManifest = null } = {},
+  { overwrite = true, artifactManifest = null, restoredManifest = null } = {},
   metadata?,
 ) {
   assertVisibleForImportedProject(name, metadata);
@@ -945,6 +948,16 @@ export async function writeProjectFile(
     const manifestFileName = artifactManifestNameFor(safeName);
     const manifestTarget = await resolveSafeReal(dir, manifestFileName);
     await writeFile(manifestTarget, JSON.stringify(validatedManifest, null, 2));
+  } else if (restoredManifest) {
+    // A recovered checkpoint must never overwrite a new sidecar or follow a link.
+    const manifest = parseManifest(restoredManifest);
+    if (manifest?.entry === safeName && target === path.join(await realpath(dir), safeName)) {
+      try {
+        await writeFile(artifactManifestNameFor(target), JSON.stringify(manifest, null, 2), { flag: 'wx' });
+      } catch (err) {
+        if (err?.code !== 'EEXIST') throw err;
+      }
+    }
   }
   const st = await stat(target);
   const persistedManifest = await readManifestForPath(dir, safeName);
@@ -1046,11 +1059,47 @@ function parseManifest(raw) {
   return parsePersistedManifest(raw, '');
 }
 
-export async function deleteProjectFile(projectsRoot, projectId, name, metadata?) {
-  assertVisibleForImportedProject(name, metadata);
-  const dir = resolveProjectDir(projectsRoot, projectId, metadata);
-  const file = await resolveSafeReal(dir, name);
-  await unlink(file);
+// Only a regular sidecar with an explicit, validated entry proves ownership.
+// Inferred manifests and symlinks can describe unrelated files in imported folders.
+async function ownedHtmlManifest(filePath: string, name: string) {
+  if (!/\.html?$/i.test(name)) return null;
+  const manifestPath = artifactManifestNameFor(filePath);
+  try {
+    const before = await lstat(manifestPath);
+    if (!before.isFile()) return null;
+    const raw = await readFile(manifestPath, {
+      encoding: 'utf8', flag: fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0),
+    });
+    const parsed = parseManifest(raw);
+    return parsed?.entry === name ? { manifestPath, before, parsed } : null;
+  } catch (err) {
+    // An inaccessible sidecar cannot prove ownership and must not block deletion.
+    if (['ENOENT', 'ENAMETOOLONG', 'EACCES', 'EPERM'].includes(err?.code)) return null;
+    throw err;
+  }
+}
+
+export async function deleteProjectFile(
+  projectsRoot, projectId, name, metadata?,
+  onManifestDeleted?: (manifest: string) => void,
+) {
+  const target = await resolveProjectDeletePath(projectsRoot, projectId, name, metadata);
+  const manifest = await ownedHtmlManifest(target.filePath, target.name);
+  await unlink(target.filePath);
+  if (!manifest) return;
+
+  // Leave replacements alone. Once the entry is gone, cleanup errors must
+  // not prevent the route from retiring its versions and message cards.
+  const { manifestPath, before } = manifest;
+  try {
+    const current = await lstat(manifestPath);
+    if (current.dev === before.dev && current.ino === before.ino && current.ctimeMs === before.ctimeMs) {
+      await unlink(manifestPath);
+      onManifestDeleted?.(JSON.stringify(manifest.parsed));
+    }
+  } catch (err) {
+    if (err?.code !== 'ENOENT') console.warn('[projects] failed to remove artifact manifest', err?.code);
+  }
 }
 
 export async function renameProjectFile(projectsRoot, projectId, fromName, toName, metadata?) {

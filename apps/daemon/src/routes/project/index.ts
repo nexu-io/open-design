@@ -7345,6 +7345,34 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
     }
   });
 
+  async function deleteWorkingFile(projectId: string, name: string, metadata: ProjectMetadata | undefined) {
+    const target = await resolveProjectDeletePath(PROJECTS_DIR, projectId, name, metadata);
+    let historyError: unknown;
+    await withCommentFileDeletion(ctx.stopPublicFilesBeforeDelete, projectId, target.name, async () => {
+      let deletedManifest: string | undefined;
+      await deleteProjectFile(PROJECTS_DIR, projectId, name, metadata, (manifest: string) => {
+        deletedManifest = manifest;
+      });
+      // Record the local deletion before remote retirement can fail. An
+      // absent-file retry must leave the original recovery metadata intact.
+      try {
+        await markProjectFileVersionStoreDeleted(PROJECTS_DIR, projectId, target.name, metadata, deletedManifest);
+      } catch (error) {
+        // The entry is gone even if history failed. Let comment retirement commit.
+        historyError = error;
+      }
+    });
+    if (historyError) throw historyError;
+    // Tombstone, not delete: an HTML card must be able to say "the current
+    // file is gone" rather than silently opening whatever later takes the
+    // name. Image cards keep resolving their own snapshot either way.
+    try {
+      deleteWorkspaceArtifact(db, projectId, target.name);
+    } catch (error) {
+      console.warn('[chat-artifacts] delete bookkeeping failed', error);
+    }
+  }
+
   app.delete(/^\/api\/projects\/([^/]+)\/raw\/(.+)$/u, publicFileMutationHandler(ctx.publicFileMutations, async (req, res) => {
     try {
       const params = req.params as unknown as { 0?: string; 1?: string };
@@ -7365,19 +7393,7 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
         project.id,
         'writeFiles',
       )) return;
-      const target = await resolveProjectDeletePath(PROJECTS_DIR, projectId, rawSplat, project?.metadata);
-      await withCommentFileDeletion(ctx.stopPublicFilesBeforeDelete, projectId, target.name, async () => {
-        await deleteProjectFile(PROJECTS_DIR, projectId, rawSplat, project?.metadata);
-      });
-      await markProjectFileVersionStoreDeleted(PROJECTS_DIR, projectId, rawSplat, project?.metadata);
-      // Tombstone, not delete: an HTML card must be able to say "the current
-      // file is gone" rather than silently opening whatever later takes the
-      // name. Image cards keep resolving their own snapshot either way.
-      try {
-        deleteWorkspaceArtifact(db, projectId, rawSplat);
-      } catch (error) {
-        console.warn('[chat-artifacts] delete bookkeeping failed', error);
-      }
+      await deleteWorkingFile(projectId, rawSplat, project?.metadata);
       /** @type {import('@open-design/contracts').DeleteProjectFileResponse} */
       const body = { ok: true };
       res.json(body);
@@ -7682,7 +7698,7 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
             project.id,
             fileName,
             Buffer.from(restored.content, 'utf8'),
-            {},
+            { restoredManifest: await versionLock.deletedManifestFor(restored.version.id) },
             project.metadata,
           );
           let version: ProjectFileVersion | null = null;
@@ -8129,16 +8145,7 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
         delProject.id,
         'writeFiles',
       )) return;
-      const target = await resolveProjectDeletePath(PROJECTS_DIR, req.params.id, req.params.name, delProject?.metadata);
-      await withCommentFileDeletion(ctx.stopPublicFilesBeforeDelete, delProject.id, target.name, async () => {
-        await deleteProjectFile(PROJECTS_DIR, req.params.id, req.params.name, delProject?.metadata);
-      });
-      await markProjectFileVersionStoreDeleted(PROJECTS_DIR, req.params.id, req.params.name, delProject?.metadata);
-      try {
-        deleteWorkspaceArtifact(db, req.params.id, req.params.name);
-      } catch (error) {
-        console.warn('[chat-artifacts] delete bookkeeping failed', error);
-      }
+      await deleteWorkingFile(req.params.id, req.params.name, delProject?.metadata);
       /** @type {import('@open-design/contracts').DeleteProjectFileResponse} */
       const body = { ok: true };
       res.json(body);
