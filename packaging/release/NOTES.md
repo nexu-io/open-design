@@ -1,4 +1,4 @@
-# OpenDesign 1.0.0-beta.9
+# OpenDesign 1.0.0-beta.10
 
 ## What’s new
 
@@ -27,7 +27,7 @@ Desktop reports exclude text you type, file contents, local file paths and accou
 
 ## Install or update
 
-**If you’re using beta.7 or earlier, quit OpenDesign and install beta.9 manually from this release page.** **Help → Check for updates…** may say that the update manifest or package is missing from the server. You can close the message and keep using the app.
+**If you’re using beta.7 or earlier, quit OpenDesign and install beta.10 manually from this release page.** **Help → Check for updates…** may say that the update manifest or package is missing from the server. You can close the message and keep using the app.
 
 Download the installer for your computer and `SHA256SUMS` from this release. Replace `FILE` with the installer’s filename. Run `shasum -a 256 FILE` on Mac or `Get-FileHash -Algorithm SHA256 FILE` in Windows PowerShell. Compare the result with the line for your file in `SHA256SUMS`.
 
@@ -43,8 +43,8 @@ If the checksum differs or GitHub can’t verify the file, stop before installin
 
 On macOS 13 or later, check **About This Mac** to choose your download.
 
-- Apple silicon — `OpenDesign-1.0.0-beta.9-darwin-arm64.dmg`
-- Intel — `OpenDesign-1.0.0-beta.9-darwin-x64.dmg`
+- Apple silicon — `OpenDesign-1.0.0-beta.10-darwin-arm64.dmg`
+- Intel — `OpenDesign-1.0.0-beta.10-darwin-x64.dmg`
 
 Drag OpenDesign to Applications, eject the disk image and open the installed app. If you’re unsure which copy is already there, use a separate folder inside Applications.
 
@@ -52,9 +52,9 @@ If you’re upgrading, replace only your existing beta copy.
 
 ### Windows 11 x64
 
-Download `OpenDesign-1.0.0-beta.9-win32-x64.exe`.
+Download `OpenDesign-1.0.0-beta.10-win32-x64.exe`.
 
-- SmartScreen may block the first run. Choose **More info → Run anyway** only after checking the file’s properties for both a valid digital signature and an exact match with the publisher named in the **windowsPublisher** field of the [signing record](https://github.com/nexu-io/open-design/blob/desktop-next-v1.0.0-beta.9/packaging/rehearsal/public.json).
+- SmartScreen may block the first run. Choose **More info → Run anyway** only after checking the file’s properties for both a valid digital signature and an exact match with the publisher named in the **windowsPublisher** field of the [signing record](https://github.com/nexu-io/open-design/blob/desktop-next-v1.0.0-beta.10/packaging/rehearsal/public.json).
 - If the signature is missing or invalid, the signer differs, or **Run anyway** is unavailable, stop and contact support. Keep system protections enabled.
 - Setup installs **OpenDesign** for the current user only. If the name is taken in Start or on the desktop, both shortcuts use **OpenDesign (Desktop)**, possibly with a number.
 - To update, quit OpenDesign and run the newer installer. Setup won’t reinstall the same version or downgrade.
@@ -63,7 +63,7 @@ Download `OpenDesign-1.0.0-beta.9-win32-x64.exe`.
 
 ## Test coverage
 
-The following checks are still pending for the signed beta.9 installers.
+The following checks are still pending for the signed beta.10 installers.
 
 - Opening Studio on Windows and checking the loading screen.
 - Closing a window, quitting, switching accounts and restarting for an update with saved and unsaved drafts, including attachments and text still being composed.
