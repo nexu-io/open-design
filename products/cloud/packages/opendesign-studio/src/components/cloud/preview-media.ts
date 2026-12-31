@@ -15,7 +15,7 @@ export function preparePreviewMedia(html: string, owner: string, paths: Readonly
   const files: MediaFile[] = [];
   if (!/<(?:audio|video)\b/i.test(html)) return { markup: html, files };
   const indices = new Map<string, number>();
-  const edits: Array<{ start: number; end: number; index: number }> = [];
+  const edits: Array<{ start: number; end: number; index: number; fragment: string }> = [];
   const nodes: DefaultTreeAdapterMap['node'][] = [parse(html, { sourceCodeLocationInfo: true })];
   while (nodes.length) {
     const node = nodes.pop()!;
@@ -39,12 +39,15 @@ export function preparePreviewMedia(html: string, owner: string, paths: Readonly
       indices.set(path, index);
       files.push({ path, type: DESIGN_MEDIA_TYPES[ext]! });
     }
-    edits.push({ start: location.startOffset, end: location.endOffset, index });
+    const hash = src.indexOf('#');
+    const fragment = hash < 0 ? '' : src.slice(hash).trimEnd().replaceAll('&', '&amp;').replaceAll('"', '&quot;');
+    edits.push({ start: location.startOffset, end: location.endOffset, index, fragment });
   }
   let markup = '';
   let cursor = 0;
-  for (const { start, end, index } of edits.sort((a, b) => a.start - b.start)) {
+  for (const { start, end, index, fragment } of edits.sort((a, b) => a.start - b.start)) {
     markup += html.slice(cursor, start) + `data-od-media="${index}"`;
+    if (fragment) markup += ` data-od-media-fragment="${fragment}"`;
     cursor = end;
   }
   return { markup: markup + html.slice(cursor), files };
@@ -61,8 +64,11 @@ addEventListener('DOMContentLoaded', () => {
     const url = URL.createObjectURL(blob);
     urls.push(url);
     for (const el of document.querySelectorAll(':is(video,audio,source)[data-od-media="' + index + '"]')) {
-      el.src = url;
-      if (el.localName === 'source') el.parentElement?.load?.();
+      el.src = url + (el.getAttribute('data-od-media-fragment') || '');
+      if (el.localName === 'source') {
+        const player = el.parentElement;
+        if (player && (player.readyState === 0 || player.error)) player.load();
+      }
     }
   };
   addEventListener('pagehide', () => {
@@ -84,14 +90,19 @@ export function usePreviewMedia(
   useLayoutEffect(() => {
     const element = frame.current;
     if (!media || !element || !documentKey) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    let port: MessagePort | undefined;
+    let disconnect: (() => void) | undefined;
     const connect = (event: MessageEvent) => {
       if (event.source !== element.contentWindow || event.origin !== 'null') return;
       if (event.data?.type !== 'od:preview-media' || event.data.id !== media.id || !event.ports[0]) return;
-      window.removeEventListener('message', connect);
-      port = event.ports[0];
+      // A srcdoc reload creates a new channel in the same iframe.
+      disconnect?.();
+      const port = event.ports[0];
+      const controller = new AbortController();
+      const { signal } = controller;
+      disconnect = () => {
+        controller.abort();
+        port.close();
+      };
       // Deliver each file as it arrives, without blocking the page or retaining
       // media in the multi-document image cache.
       const { projectId, versionId, files } = media;
@@ -102,7 +113,7 @@ export function usePreviewMedia(
           try {
             const response = await client.readPreviewFile(projectId, file.path, { versionId, signal });
             const blob = await response.blob();
-            if (!signal.aborted) port?.postMessage({ index, blob: blob.slice(0, blob.size, file.type) });
+            if (!signal.aborted) port.postMessage({ index, blob: blob.slice(0, blob.size, file.type) });
           } catch {
             // fail-open: an unavailable source must not prevent the other players from loading.
             if (signal.aborted) return;
@@ -114,8 +125,7 @@ export function usePreviewMedia(
     window.addEventListener('message', connect);
     return () => {
       window.removeEventListener('message', connect);
-      controller.abort();
-      port?.close();
+      disconnect?.();
     };
   }, [frame, client, media, documentKey, reloadSeq]);
 }

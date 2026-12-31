@@ -1601,9 +1601,22 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     () => interactivePreview ? preparePreviewMedia(source, path, paths) : { markup: source, files: [] },
     [interactivePreview, source, path, paths],
   );
-  const media = useMemo(() => files.length
-    ? { id: crypto.randomUUID(), files, projectId: cloud.project.projectId, versionId } : undefined,
-  [files, cloud.project.projectId, versionId]);
+  // A notes save can advance the version before the new markup arrives. Keep the
+  // channel and asset snapshot together while the deck and its files are unchanged.
+  const candidate = useMemo(() => {
+    if (!files.length) return;
+    const projectId = cloud.project.projectId;
+    const key = slideCount > 0 ? JSON.stringify([projectId, path, manifest
+      .filter(item => item.path !== path)
+      .map(item => [item.path, item.blobSha256]).sort()]) : undefined;
+    return { id: crypto.randomUUID(), files, projectId, versionId, manifest, source, key };
+  }, [files, cloud.project.projectId, versionId, manifest, source, path, slideCount]);
+  const lastMedia = useRef<typeof candidate>(undefined);
+  const prior = lastMedia.current;
+  const media = candidate?.key && prior?.key === candidate.key
+    && (prior.source === source || sourcesDifferOnlyInSpeakerNotes(prior.source, source))
+    ? prior : candidate;
+  useLayoutEffect(() => { lastMedia.current = media; }, [media]);
   const sheets = useMemo(() => projectStylesheets(markup, path, paths), [markup, path, paths]);
   const scripts = useMemo(
     () => (interactivePreview ? projectScripts(markup, path, paths) : []),
@@ -1650,7 +1663,7 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     // Flush any 60fps live edits into previewMarkup in the same batch before srcDoc reloads.
     onSyncPreviewMarkupRef.current();
   }, []);
-  const loaded = usePreviewAssets(cloud, versionId, manifest, assets, syncMarkupBeforeAssetsCommit);
+  const loaded = usePreviewAssets(cloud, media ? media.versionId : versionId, media?.manifest ?? manifest, assets, syncMarkupBeforeAssetsCommit);
   const urls = loaded?.urls;
   const waitingForAssets = assets.length > 0 && !loaded;
   const previewScope = `${cloud.project.projectId}:${versionId ?? ''}:${path}:${interactivePreview ? 'interactive' : 'static'}`;
