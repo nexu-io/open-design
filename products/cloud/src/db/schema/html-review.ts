@@ -14,7 +14,7 @@ export const htmlReviewCards = pgTable('html_review_cards', {
   messageId: text('message_id').unique(),
   result: jsonb('result').$type<{ decision: 'approved' | 'rejected' | 'taken_down' | 'expired'; actorId: string; at: number;
     /** The reviewed version, captured with the decision. The live submission may since be private or replaced. */
-    approvedSnapshot?: { revision: string; entryPath: string };
+    approvedSnapshot?: { revision: string; entryPath: string; target?: string };
     work?: { title: string; authorName: string; category: string } }>(),
 }, t => [
   uniqueIndex('html_review_cards_submission_id_version_key').on(t.submissionId, t.version),

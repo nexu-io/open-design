@@ -538,3 +538,46 @@ for (const change of ['private', 'deleted', 'taken_down', 'replaced']) {
     assert.deepEqual(cardButtons(h.requests[2].content), []);
   });
 }
+
+for (const field of ['shareUrl', 'previewUrl'] as const) {
+  test('an old approval expires after independent approval of a new ' + field, pgOnly, async t => {
+    const h = await pgReview(t);
+    const { click, item } = await approveCard(h);
+    const { submission: other } = await h.service.uploadAndDeploy(author, {
+      ...bundle, title: 'Other', htmlContent: bundle.htmlContent.replaceAll('Orbit', 'Other'),
+    });
+    const { submission } = await h.service.createSubmission(author, {
+      submissionId: item.id, snapshotRevision: item.snapshotRevision!, updatedAt: item.updatedAt,
+      shareUrl: item.shareUrl, previewUrl: item.previewUrl, [field]: other[field],
+    });
+    assert.notEqual(submission[field], item[field]);
+    await h.service.moderateSubmission({ itemId: item.id, actorId: 'editor', decision: 'approved', providedToken: h.adminToken });
+    await h.screening();
+    const logs = await h.logs();
+    assert.match(await h.post(click()), /已过期/);
+    assert.deepEqual(await h.logs(), logs);
+    assert.equal((await h.store.getSubmission(item.id))?.moderationStatus, 'approved');
+    assert.equal((await h.app.request('/share/html/' + item.slug + '/index.html')).status, 200);
+    assert.equal((await h.service.listPublicSeoItems()).find(row => row.id === item.id)?.[field], other[field]);
+  });
+}
+
+test('a concurrent title edit rolls back the approved card receipt for retry', pgOnly, async t => {
+  const h = await pgReview(t);
+  const { click, item } = await approveCard(h);
+  const moderate = h.service.moderateReviewCard.bind(h.service);
+  h.service.moderateReviewCard = (store, input) => moderate({
+    ...store,
+    async upsertSubmission(...args) {
+      await h.store.upsertSubmission({ ...item, expected: item, title: 'Orbital guide', updatedAt: item.updatedAt + 1 });
+      return store.upsertSubmission(...args);
+    },
+  }, input);
+  const request = click();
+  assert.match(await h.post(request), /请重试/);
+  assert.equal((await h.pool.query('SELECT * FROM html_review_receipts')).rowCount, 1);
+  assert.equal((await h.store.getSubmission(item.id))?.moderationStatus, 'approved');
+  h.service.moderateReviewCard = moderate;
+  assert.match(await h.post(request), /审核已完成/);
+  assert.equal((await h.store.getSubmission(item.id))?.moderationStatus, 'taken_down');
+});

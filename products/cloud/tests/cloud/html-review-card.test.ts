@@ -217,3 +217,16 @@ test('valid reviewer lists enable review only with a complete isolated preview c
   }
   assert.equal(Boolean(reviewSettings({ ...config, PREVIEW_PUBLIC_ORIGIN: config.APP_PUBLIC_ORIGIN })), false);
 });
+
+test('an approved card without a complete target cannot take down a listing', async t => {
+  const h = await createHarness({ reviewConfig: config });
+  t.after(h.cleanup);
+  const { submission } = await h.service.uploadAndDeploy(author, bundle);
+  const target = { submissionId: submission.id, version: seoVersion(submission) };
+  assert.ok(await h.service.moderateReviewCard(h.store, { ...target, actorId: reviewerA, decision: 'approved' }));
+  const approvedSnapshot = { revision: submission.snapshotRevision!, entryPath: submission.entryPath! };
+  assert.equal(await h.service.moderateReviewCard(h.store, {
+    ...target, actorId: reviewerB, decision: 'taken_down', approvedSnapshot,
+  }), null);
+  assert.equal((await h.store.getSubmission(submission.id))?.moderationStatus, 'approved');
+});
