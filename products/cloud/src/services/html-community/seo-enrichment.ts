@@ -1,5 +1,5 @@
-import { parse, type DefaultTreeAdapterTypes } from 'parse5';
-import postcss from 'postcss';
+import { parse } from 'parse5';
+import { hiddenByStyle } from './seo-visibility.ts';
 import { decodeHtmlTitle } from '../../../shared/html-title.ts';
 import { z } from 'zod';
 import {
@@ -97,46 +97,13 @@ const TECH_SIGNAL_RULES: ReadonlyArray<[string, RegExp]> = [
   ['3d', /perspective|THREE\.Scene|WebGLRenderer|OrbitControls/i],
 ];
 
-// Only direct, unconditional rules are useful without a viewport or a rendering engine.
-function hiddenSelectors(root: DefaultTreeAdapterTypes.Document): Set<string> {
-  const hidden = new Set<string>();
-  const pending = root.childNodes.slice();
-  while (pending.length) {
-    const node = pending.pop()!;
-    if (!('tagName' in node)) continue;
-    if (node.tagName !== 'style') {
-      pending.push(...node.childNodes);
-      continue;
-    }
-    if (node.attrs.some(attr => attr.name === 'media' && attr.value.trim() && attr.value.trim().toLowerCase() !== 'all')) continue;
-    const css = node.childNodes.map(child => 'value' in child ? child.value : '').join('');
-    try {
-      for (const rule of postcss.parse(css).nodes) {
-        if (rule.type !== 'rule') continue;
-        const hides = rule.nodes.some(decl => decl.type === 'decl' &&
-          /^(?:display:none|visibility:(?:hidden|collapse)|content-visibility:hidden|opacity:0(?:\.0+)?%?)$/i.test(
-            decl.prop + ':' + decl.value.trim(),
-          ));
-        if (!hides) continue;
-        for (const selector of rule.selectors) {
-          if (/^[.#][\w-]+$/.test(selector)) hidden.add(selector);
-          else if (/^[a-z][\w-]*$/i.test(selector)) hidden.add(selector.toLowerCase());
-        }
-      }
-    } catch {
-      // A malformed or truncated stylesheet must not discard the page text.
-    }
-  }
-  return hidden;
-}
-
 /**
  * Extracts a safe, bounded SEO signal summary from raw user HTML (strips scripts/styles/data URIs).
  */
-function collectHtmlSeoSignals(htmlText: string): ExtractedHtmlSeoSignals {
+function collectHtmlSeoSignals(htmlText: string, excludeUncertain: boolean): ExtractedHtmlSeoSignals {
   const safeSlice = htmlText.slice(0, 128 * 1024);
   const root = parse(safeSlice);
-  const hidden = hiddenSelectors(root);
+  const hidden = hiddenByStyle(root, excludeUncertain);
   const pending = root.childNodes.slice().reverse();
   const text: string[] = [];
   let htmlTitle = '';
@@ -150,13 +117,9 @@ function collectHtmlSeoSignals(htmlText: string): ExtractedHtmlSeoSignals {
     const attrs = new Map(node.attrs.map(attr => [attr.name, attr.value.toLowerCase()]));
     if (attrs.has('hidden') || attrs.has('inert') || attrs.get('aria-hidden')?.trim() === 'true') continue;
     if (node.tagName === 'style' || node.tagName === 'link') continue;
-    if (hidden.size && (hidden.has(node.tagName) || node.attrs.some(attr =>
-      (attr.name === 'id' && hidden.has('#' + attr.value)) ||
-      (attr.name === 'class' && attr.value.split(/\s+/).some(name => hidden.has('.' + name)))))) continue;
+    if (hidden(node)) continue;
     if (['script', 'template', 'noscript', 'iframe', 'object', 'svg', 'canvas', 'dialog'].includes(node.tagName)) continue;
     if (node.tagName === 'details' && !attrs.has('open')) continue;
-    const style = attrs.get('style')?.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\s/g, '');
-    if (style && /display:none|visibility:(hidden|collapse)|content-visibility:hidden|opacity:0(?:[;!]|$)|font-size:0/.test(style)) continue;
     if (node.tagName === 'title') {
       htmlTitle = decodeHtmlTitle(node).trim().slice(0, 140);
       continue;
@@ -175,8 +138,8 @@ function collectHtmlSeoSignals(htmlText: string): ExtractedHtmlSeoSignals {
   return { htmlTitle, metaDescription: '', textExcerpt, techSignals };
 }
 
-export function extractHtmlSeoSignals(htmlText: string): ExtractedHtmlSeoSignals {
-  const signals = collectHtmlSeoSignals(htmlText);
+export function extractHtmlSeoSignals(htmlText: string, excludeUncertain = false): ExtractedHtmlSeoSignals {
+  const signals = collectHtmlSeoSignals(htmlText, excludeUncertain);
   return { ...signals, textExcerpt: signals.textExcerpt.slice(0, 2400) };
 }
 
@@ -184,8 +147,15 @@ function redactEmail(text: string): string {
   return text.replace(/(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu, '[email]');
 }
 
-export function hasThinContent(description: string, excerpt: string): boolean {
-  return [description, excerpt].every(text => Array.from(text.replace(/[^\p{L}\p{N}]/gu, '')).length < 24);
+const MIN_CONTENT_LENGTH = 24;
+
+export function hasThinContent(title: string, description: string, excerpt: string): boolean {
+  const fields = [title, description, excerpt]
+    .map(text => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''))
+    .filter(text => text && !/^(?:untitled(?:html)?|placeholder|loremipsum)$/.test(text));
+  const distinct = fields.filter((text, i) => !fields.some((other, j) =>
+    (other.length > text.length || j < i) && other.includes(text)));
+  return Array.from(distinct.join('')).length < MIN_CONTENT_LENGTH;
 }
 
 function buildHeuristicEnrichment(input: {
@@ -224,7 +194,7 @@ function buildHeuristicEnrichment(input: {
       answer: 'Click Remix on the detail page to bring this HTML creation into OpenDesign, customize its design or behavior, and publish your own hosted link.',
     },
   ];
-  const isThin = hasThinContent(input.description, input.signals.textExcerpt);
+  const isThin = hasThinContent(input.title, input.description, input.signals.textExcerpt);
   return {
     enrichment: {
       seoTitle: `${effectiveTitle} — Interactive HTML on OpenDesign Explore`.slice(0, 140),
@@ -259,7 +229,7 @@ export async function enrichHtmlSubmissionSeo(
   },
   config: HtmlSeoLlmConfig = {},
 ): Promise<HtmlSeoEnrichmentResult> {
-  const signals = collectHtmlSeoSignals(input.htmlSource ?? '');
+  const signals = collectHtmlSeoSignals(input.htmlSource ?? '', true);
   const heuristic = buildHeuristicEnrichment({ ...input, signals: { ...signals, textExcerpt: signals.textExcerpt.slice(0, 2400) } });
 
   const systemPrompt = [
@@ -282,7 +252,7 @@ export async function enrichHtmlSubmissionSeo(
     '- moderationHint: choose one.',
     '  review: Suspected spam, policy violations or misleading content.',
     '  clean: The purpose of the page is clear and there are no review concerns.',
-    '  thin: Only when the title, description and textExcerpt together fail to identify the page. An empty excerpt alone is not enough.',
+    `  thin: The title, description and textExcerpt together contain fewer than ${MIN_CONTENT_LENGTH} letters or digits. Ignore placeholders and fields repeated in another field. An empty excerpt alone is not enough.`,
   ].join('\n');
 
   const userPayload = {
@@ -315,7 +285,7 @@ export async function enrichHtmlSubmissionSeo(
     suggestedCategory: data.category ?? heuristic.enrichment.suggestedCategory,
     suggestedTags: suggestedTags.length > 0 ? suggestedTags : heuristic.enrichment.suggestedTags,
     techSignals: signals.techSignals,
-    moderationHint: heuristic.enrichment.moderationHint === 'thin' ? 'thin' : data.moderationHint ?? 'review',
+    moderationHint: data.moderationHint === 'clean' ? heuristic.enrichment.moderationHint : data.moderationHint ?? 'review',
     ...('partial' in data ? { partial: true } : {}),
     source: 'llm',
     model,

@@ -136,7 +136,7 @@ export async function automaticReviewSource(
 
   const html = await readReviewSource(item, publisher);
   if (!html) return null;
-  return hasThinContent(item.description, extractHtmlSeoSignals(html).textExcerpt) ? null : html;
+  return hasThinContent(item.title, item.description, extractHtmlSeoSignals(html, true).textExcerpt) ? null : html;
 }
 
 export async function savePublication(

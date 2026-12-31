@@ -522,7 +522,7 @@ it('defines moderation and category choices and sends styled text as untrusted u
   assert.equal(system.role, 'system');
   assert.match(system.content, /clean: .*purpose.*clear/i);
   assert.match(system.content, /review: .*spam.*violations.*misleading/i);
-  assert.match(system.content, /thin: .*title.*description.*textExcerpt.*together.*empty excerpt alone is not enough/i);
+  assert.match(system.content, /thin: .*title.*description.*textExcerpt.*together.*24 letters or digits.*empty excerpt alone is not enough/i);
   assert.match(system.content, /other: .*promotional.*personal.*band homepages/i);
   assert.match(system.content, /untrusted data/i);
   assert.ok(!system.content.includes(text));
@@ -967,6 +967,112 @@ it('preserves page text without email addresses', async () => {
     return completion();
   }));
   assert.equal(JSON.parse(JSON.parse(body).messages[1].content).textExcerpt, text);
+});
+
+for (const [css, visible] of [
+  ['main .tour{display:none}', false],
+  ['aside, main > p.tour.live{visibility:hidden}', false],
+  ['[id="dates"][class]{font-size:0px}', false],
+  ['main > p[id=other]{display:none}', true],
+  ['p[class~=tour][id^="DAT" i][id$=es]{display:none}', false],
+  ['p[class*="other"]{display:none}', true],
+  ['.tour{display:none;display:inline grid}', true],
+  ['@media all {p.tour{opacity:0}}', false],
+  ['.tour{display:none}.tour{display:block}', true],
+  ['#dates{display:flex}.tour{display:none}', true],
+  ['.tour{display:none}p{display:block!important}', true],
+  ['.tour{display:none!important}#dates{display:block}', false],
+  ['.tour{display:none}.broken{color:', false],
+  ['.tour{display:none;display:bogus}', false],
+  ['.tour{display:none}main + p{display:block}', false],
+  ['@media (max-width:600px){.tour{display:none}}', false],
+  ['.tour:hover{display:none}.tour{display:block}', false],
+  ['.tour{display:var(--mode)}', false],
+  ['main > section.tour, aside .tour{display:none}', true],
+  ['.tour{display:none;display:grid;opacity:0}', false],
+  ['.tour{display:none}</style><style>.tour{display:flex}', true],
+] as const) {
+  it('filters SEO requests and automatic review for ' + css, async () => {
+    const prose = 'Find every concert date and venue for our summer tour.';
+    let excerpt: string | undefined;
+    const f = await seoFixture({ ...sampleItem(), title: 'Band' }, async (_, init) => {
+      excerpt = JSON.parse(JSON.parse(String(init?.body)).messages[1].content).textExcerpt;
+      return completion(publicDraft);
+    });
+    f.publisher.readSnapshotFile = async () => Buffer.from(
+      `<style>${css}</style><main>News<p class="tour live" id="dates">${prose}</p></main>`);
+    await f.run();
+    const draft = (await f.store.getSubmission(f.item.id))?.seoEnrichment;
+    assert.deepEqual([excerpt, draft?.review?.status], visible ? ['News ' + prose, 'automatic'] : ['News', 'pending']);
+  });
+}
+
+it('applies inline visibility declarations with stylesheet importance', () => {
+  const css = '<style>.tour{display:none}#news{display:none!important}</style>';
+  const html = '<p class="tour" style="display:block">Dates</p><p id="news" style="display:block">News</p>';
+  assert.equal(extractHtmlSeoSignals(css + html).textExcerpt, 'Dates');
+});
+
+it('keeps malformed inline styles and unsupported hiding selectors out of automatic review', () => {
+  for (const html of [
+    '<p style="broken; display:none">Hidden</p>',
+    '<style>aside + p{display:none}</style><aside></aside><p>Hidden</p>',
+  ]) {
+    assert.equal(extractHtmlSeoSignals(html, true).textExcerpt, '');
+  }
+});
+
+it('checks further ancestors when a nearer descendant fails a child combinator', () => {
+  const html = '<style>main > div p{display:none}</style><main><div><div><p>Hidden</p></div></div>News</main>';
+  assert.equal(extractHtmlSeoSignals(html, true).textExcerpt, 'News');
+});
+
+it('bounds selector work and excludes unchecked prose from automatic review', t => {
+  const css = Array.from({ length: 3000 }, (_, i) => `.item${i}{display:none}`).join('');
+  const html = `<style>${css}</style>${'<p></p>'.repeat(3000)}<p>Find every concert date and venue for our summer tour.</p>`;
+  assert.ok(Buffer.byteLength(html) < 128 * 1024);
+  const start = performance.now();
+  const { textExcerpt } = extractHtmlSeoSignals(html, true);
+  const elapsed = performance.now() - start;
+  t.diagnostic(`3000 rules and 3000 empty paragraphs in ${elapsed.toFixed(1)} ms`);
+  assert.equal(textExcerpt, '');
+  assert.ok(elapsed < 1000);
+});
+
+it('counts the submitted title with visible text and preserves review decisions', async () => {
+  const title = 'Summer tour dates for the band';
+  for (const hint of ['clean', 'review', 'thin']) {
+    const f = await seoFixture({ ...sampleItem(), title }, async (_, init) => {
+      const user = JSON.parse(JSON.parse(String(init?.body)).messages[1].content);
+      assert.deepEqual([user.title, user.description, user.textExcerpt], [title, '', 'Tour dates']);
+      return completion({ ...publicDraft, moderationHint: hint });
+    });
+    f.publisher.readSnapshotFile = async () => Buffer.from('<p>Tour dates</p>');
+    await f.run();
+    const draft = (await f.store.getSubmission(f.item.id))?.seoEnrichment;
+    assert.equal(draft?.moderationHint, hint);
+    assert.equal(draft?.review?.status, hint === 'clean' ? 'automatic' : 'pending');
+  }
+});
+
+it('retains a provider review decision even for thin content', async () => {
+  const result = await enrichHtmlSubmissionSeo({ ...sampleItem(), title: 'Band' },
+    serviceConfig(async () => completion({ ...publicDraft, moderationHint: 'review' })));
+  assert.equal(result.enrichment.moderationHint, 'review');
+});
+
+it('counts distinct fields together and keeps placeholders thin', async () => {
+  for (const [title, description, text, hint] of [
+    ['Summer tour', 'Live band', 'Venues', 'clean'],
+    ['Summer tour', 'Live band', 'Dates', 'thin'],
+    ['Summer tour', 'Summer tour', 'Summer tour dates', 'thin'],
+    ['Untitled HTML', 'Placeholder', 'Lorem ipsum', 'thin'],
+    ['', '', '', 'thin'],
+  ] as const) {
+    const input = { ...sampleItem(), title, description, htmlSource: '<p>' + text + '</p>' };
+    const result = await enrichHtmlSubmissionSeo(input, serviceConfig(async () => completion(publicDraft)));
+    assert.equal(result.enrichment.moderationHint, hint);
+  }
 });
 
 it('holds drafts when either content check requires review', async () => {

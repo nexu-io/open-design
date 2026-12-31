@@ -106,6 +106,25 @@ test('automatic review counts visible styled prose but excludes hidden copy', as
   }
 });
 
+for (const [css, title, expected] of [
+  ['main .tour{display:none}', 'Band', 'pending'],
+  ['.tour{display:none}.tour{display:block}', 'Band', 'approved'],
+  ['.tour{display:none}.broken{', 'Band', 'pending'],
+  ['.tour:focus{display:none}', 'Band', 'pending'],
+  ['.tour{display:none}', 'Summer tour dates for the band', 'approved'],
+] as const) {
+  test(`automatic review of ${title} with ${css}`, async t => {
+    const h = await createHarness({ autoApproveEnabled: true });
+    t.after(h.cleanup);
+    const { submission } = await h.service.uploadAndDeploy(author, {
+      ...bundle, title, description: '',
+      htmlContent: bundle.htmlContent.replace('</head>', `<style>${css}</style></head>`)
+        .replace('Orbit<canvas>', `Tour dates<p class="tour">${bundle.description}</p><canvas>`),
+    });
+    assert.equal(submission.moderationStatus, expected);
+  });
+}
+
 test('short, duplicate and declined works wait for human review', async t => {
   const h = await setup(t, true);
   const short = await h.service.uploadAndDeploy(author, {
