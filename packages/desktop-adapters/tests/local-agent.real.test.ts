@@ -1964,3 +1964,119 @@ test("truncateRedacted redacts secrets across slice boundaries and never exceeds
   assert.equal(bounded.length, 1000);
   assert.equal(bounded.includes("secret_jwt_token_value"), false);
 });
+
+test("BYOK media supports Azure deployment URLs, JPEG magic-byte detection, MiniMax base_resp errors, and curated 6-provider list", async () => {
+  const root = mkdtempSync(join(tmpdir(), "od-byok-fixes-"));
+  let capturedAzureUrl = "";
+  let capturedAzureApiKey = "";
+  let capturedAzureBody: Record<string, unknown> = {};
+  const fakeJpegB64 = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46]).toString("base64");
+
+  const mockServer = http.createServer((req, res) => {
+    const url = req.url ?? "/";
+    const chunks: Buffer[] = [];
+    req.on("data", (c: Buffer) => chunks.push(c));
+    req.on("end", () => {
+      const bodyStr = Buffer.concat(chunks).toString("utf8");
+      if (url.startsWith("/openai/deployments/gpt-image-2/images/generations")) {
+        capturedAzureUrl = url;
+        capturedAzureApiKey = String(req.headers["api-key"] ?? "");
+        capturedAzureBody = JSON.parse(bodyStr) as Record<string, unknown>;
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ data: [{ b64_json: fakeJpegB64 }] }));
+        return;
+      }
+      if (url === "/minimax-err/v1/image_generation") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ base_resp: { status_code: 2049, status_msg: "invalid api key" } }));
+        return;
+      }
+      if (url === "/minimax-ok/v1/image_generation") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ data: { image_base64: [fakeJpegB64] }, base_resp: { status_code: 0, status_msg: "success" } }));
+        return;
+      }
+      res.writeHead(404);
+      res.end("not found");
+    });
+  });
+
+  const port = await listenServer(mockServer);
+  try {
+    // 1. Azure deployment URL auto-detects api-version=2025-04-01-preview, sends api-key, omits model, sniffs JPEG -> .jpg
+    const azureOut = await generateByokMedia({
+      providerId: "openai",
+      apiKey: "azure-test-key",
+      baseUrl: `http://127.0.0.1:${String(port)}/openai/deployments/gpt-image-2`,
+      model: "gpt-image-2",
+      modality: "image",
+      prompt: "test circle",
+      outputDir: join(root, "out"),
+    });
+    assert.ok(capturedAzureUrl.includes("api-version=2025-04-01-preview"), `Got URL: ${capturedAzureUrl}`);
+    assert.equal(capturedAzureApiKey, "azure-test-key");
+    assert.equal("model" in capturedAzureBody, false, "Azure deployment request must omit body.model");
+    assert.equal(azureOut.mimeType, "image/jpeg");
+    assert.ok(azureOut.fileName.endsWith(".jpg"));
+
+    // 2. MiniMax HTTP-200 base_resp error surfaces structured code & endpoint hint
+    await assert.rejects(
+      () =>
+        generateByokMedia({
+          providerId: "minimax",
+          apiKey: "bad-mm-key",
+          baseUrl: `http://127.0.0.1:${String(port)}/minimax-err/v1`,
+          model: "image-01",
+          modality: "image",
+          prompt: "test",
+          outputDir: join(root, "out"),
+        }),
+      /MiniMax API error \(2049\).*api\.minimax\.io/,
+    );
+
+    // 3. MiniMax JPEG base64 payload sniffs image/jpeg & saves .jpg
+    const mmOut = await generateByokMedia({
+      providerId: "minimax",
+      apiKey: "good-mm-key",
+      baseUrl: `http://127.0.0.1:${String(port)}/minimax-ok/v1`,
+      model: "image-01",
+      modality: "image",
+      prompt: "test",
+      outputDir: join(root, "out"),
+    });
+    assert.equal(mmOut.mimeType, "image/jpeg");
+    assert.ok(mmOut.fileName.endsWith(".jpg"));
+
+    // 4. listMediaProviders shows only 6 curated primary presets by default, revealing legacy only when saved
+    const vault = new LocalAgentSecretVault(createTestAesSafeStorage());
+    const runtime = new LocalAgentRuntime({
+      dataRoot: join(root, "data"),
+      secretVault: vault,
+      openExternalUrl: () => undefined,
+      getMode: () => "local",
+      getAccountContext: () => ({ accountKey: "acct_curated", accountId: "acct_curated" }),
+      legacyCandidateDirs: [],
+    });
+    try {
+      const initial = await runtime.listMediaProviders();
+      assert.equal(initial.length, 6);
+      assert.deepEqual(
+        initial.map((p) => p.providerId),
+        ["minimax", "volcengine", "openai", "openrouter", "nanobanana", "custom-image"],
+      );
+      // Saving a migrated legacy key surfaces that legacy provider cleanly
+      await runtime.saveMediaProvider({
+        providerId: "elevenlabs",
+        apiKey: "el-legacy-key",
+      });
+      const withLegacy = await runtime.listMediaProviders();
+      assert.equal(withLegacy.length, 7);
+      assert.ok(withLegacy.some((p) => p.providerId === "elevenlabs" && p.hasApiKey));
+    } finally {
+      await runtime.dispose();
+    }
+  } finally {
+    await closeServer(mockServer);
+    rmSync(root, { recursive: true, force: true });
+  }
+});

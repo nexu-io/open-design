@@ -238,6 +238,11 @@ export function authorizeCapabilityCall<TIn extends JsonControlValue, TOut exten
     };
   }
 
+  // Retained intentionally for the desktop loopback bridge (`apps/desktop/src/local-agent-loopback.ts`):
+  // even though the standalone `od-local://` UI shell was replaced by native Studio integration,
+  // `local-agent-loopback.ts` still dispatches verified Studio requests through `authorizeCapabilityCall`
+  // using this internal origin after validating Host, trusted Studio Origin, single-use nonce, and
+  // account-bound Bearer session token. `capability.allowedRoles` restricts it to `localAgent.*` only.
   const isLocalWorkbench =
     envelope.caller.viewRole === "local-agent-workbench" &&
     envelope.origin === "od-local://workbench" &&

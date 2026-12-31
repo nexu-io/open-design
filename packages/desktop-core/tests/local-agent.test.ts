@@ -282,6 +282,36 @@ test("resolveMediaRoute prioritizes explicit BYOK, modality default, text fallba
     cloudMcpConnected: false,
   });
   assert.equal(d5.target, "unavailable");
+
+  // 6. Text-only OpenAI-compatible providers (e.g. Kimi, Zhipu) must NOT hijack image routing to OpenAI
+  const d6 = resolveMediaRoute({
+    modality: "image",
+    routingMode: "byok-first",
+    defaultProviderByModality: { image: null, video: null, audio: null },
+    configuredMedia: [],
+    configuredText: [
+      { id: "kimi", protocol: "openai", baseUrl: "https://api.moonshot.cn/v1", hasApiKey: true, isDefault: true },
+    ],
+    cloudMcpConnected: true,
+  });
+  assert.deepEqual(d6, { target: "cloud-mcp", reason: "no-local-byok-for-modality" });
+
+  // 7. MiniMax OpenAI-compatible text key maps cleanly to native minimax media fallback
+  const d7 = resolveMediaRoute({
+    modality: "image",
+    routingMode: "byok-first",
+    defaultProviderByModality: { image: null, video: null, audio: null },
+    configuredMedia: [],
+    configuredText: [
+      { id: "minimax", protocol: "openai", baseUrl: "https://api.minimax.io/v1", hasApiKey: true, isDefault: true },
+    ],
+    cloudMcpConnected: true,
+  });
+  assert.equal(d7.target, "byok");
+  if (d7.target === "byok") {
+    assert.equal(d7.providerId, "minimax");
+    assert.equal(d7.keySource, "text-fallback");
+  }
 });
 
 test("authorizeCapabilityCall admits local-agent-workbench ONLY from od-local://workbench", () => {

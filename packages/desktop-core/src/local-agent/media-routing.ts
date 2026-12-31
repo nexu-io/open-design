@@ -49,21 +49,54 @@ export type MediaRouteDecision =
       readonly reason: string;
     };
 
+function hostnameOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch {
+    // fail-open: invalid URLs simply have no matching hostname
+    return "";
+  }
+}
+
 /**
- * Maps a text BYOK protocol to a compatible multimodal provider slot when the user
- * configured a text key (e.g. OpenAI / Google / AIHubMix / SenseAudio) and did not
+ * Resolves a compatible multimodal provider from a text BYOK slot when the user did not
  * configure a separate media key, mirroring legacy `seedProviderIfMissing` ergonomics
- * without mutating storage.
+ * without mutating storage — and without sending `/images/generations` to text-only
+ * OpenAI-compatible endpoints (e.g. Kimi, Zhipu, DeepSeek).
  */
-const TEXT_PROTOCOL_TO_MEDIA_FALLBACK: Readonly<
-  Partial<Record<ByokTextProtocol, { readonly providerId: ByokMediaProviderId; readonly modalities: readonly ByokMediaModality[] }>>
-> = {
-  openai: { providerId: "openai", modalities: ["image", "audio"] },
-  azure: { providerId: "openai", modalities: ["image", "audio"] },
-  google: { providerId: "nanobanana", modalities: ["image"] },
-  aihubmix: { providerId: "aihubmix", modalities: ["image", "video", "audio"] },
-  senseaudio: { providerId: "senseaudio", modalities: ["image", "audio"] },
-};
+function resolveTextSlotMediaFallback(
+  slot: ConfiguredTextSlot,
+): { readonly providerId: ByokMediaProviderId; readonly modalities: readonly ByokMediaModality[] } | null {
+  if (slot.protocol === "azure") {
+    return { providerId: "openai", modalities: ["image", "audio"] };
+  }
+  if (slot.protocol === "google") {
+    return { providerId: "nanobanana", modalities: ["image"] };
+  }
+  if (slot.protocol === "aihubmix") {
+    return { providerId: "aihubmix", modalities: ["image", "video", "audio"] };
+  }
+  if (slot.protocol === "senseaudio") {
+    return { providerId: "senseaudio", modalities: ["image", "audio"] };
+  }
+  if (slot.protocol === "openai") {
+    const id = slot.id.toLowerCase();
+    const host = hostnameOf(slot.baseUrl);
+    if (id === "openai" || host === "api.openai.com") {
+      return { providerId: "openai", modalities: ["image", "audio"] };
+    }
+    if (id === "minimax" || host === "api.minimax.io" || host === "api.minimax.chat") {
+      return { providerId: "minimax", modalities: ["image", "audio"] };
+    }
+    if (id === "volcengine" || host.endsWith(".volces.com")) {
+      return { providerId: "volcengine", modalities: ["image"] };
+    }
+    if (id === "openrouter" || host === "openrouter.ai") {
+      return { providerId: "openrouter", modalities: ["image"] };
+    }
+  }
+  return null;
+}
 
 function findConfiguredMedia(
   list: readonly ConfiguredMediaSlot[],
@@ -149,7 +182,7 @@ export function resolveMediaRoute(input: MediaRouteInput): MediaRouteDecision {
   const orderedText = [...input.configuredText].sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
   for (const slot of orderedText) {
     if (!slot.hasApiKey) continue;
-    const mapping = TEXT_PROTOCOL_TO_MEDIA_FALLBACK[slot.protocol];
+    const mapping = resolveTextSlotMediaFallback(slot);
     if (!mapping || !mapping.modalities.includes(input.modality)) continue;
     return {
       target: "byok",

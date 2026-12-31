@@ -99,7 +99,7 @@ test("registerLocalAgentCapabilities enforces workbench origin and executes full
     if (bootRes.ok) {
       const snap = bootRes.data as { mode: string; mediaProviders: unknown[] };
       assert.equal(snap.mode, "local");
-      assert.equal(snap.mediaProviders.length, 14);
+      assert.equal(snap.mediaProviders.length, 6);
     }
 
     // 2. Spoofed studio-main caller is FORBIDDEN
@@ -294,7 +294,7 @@ test("loopback local agent daemon enforces Host/Origin, single-use nonce handsha
     const rpcJson = JSON.parse(rpcRes.text) as { ok: boolean; data?: { mode: string; mediaProviders: unknown[] } };
     assert.equal(rpcJson.ok, true);
     assert.equal(rpcJson.data?.mode, "cloud");
-    assert.equal(rpcJson.data?.mediaProviders.length, 14);
+    assert.equal(rpcJson.data?.mediaProviders.length, 6);
 
     // 6. Cross-origin session token reuse fails closed
     const wrongOriginToken = await loopbackRequest({

@@ -192,6 +192,7 @@ export function DesktopLocalAgentSettings() {
   const [textModel, setTextModel] = useState<string>('gpt-5');
   const [textApiKey, setTextApiKey] = useState<string>('');
   const [textRequiresKey, setTextRequiresKey] = useState<boolean>(true);
+  const [discoveredModels, setDiscoveredModels] = useState<readonly string[]>([]);
 
   // Media BYOK inline editor state
   const [editingMediaId, setEditingMediaId] = useState<ByokMediaProviderId | null>(null);
@@ -238,6 +239,7 @@ export function DesktopLocalAgentSettings() {
     setTextModel(preset.defaultModel);
     setTextRequiresKey(preset.requiresApiKey);
     setTextApiKey('');
+    setDiscoveredModels([]);
   };
 
   const beginEditTextProvider = (row: ByokTextProviderSummary) => {
@@ -248,6 +250,7 @@ export function DesktopLocalAgentSettings() {
     setTextModel(row.defaultModel);
     setTextRequiresKey(row.requiresApiKey);
     setTextApiKey('');
+    setDiscoveredModels([]);
   };
 
   const beginEditMediaProvider = (row: ByokMediaProviderSummary) => {
@@ -281,6 +284,7 @@ export function DesktopLocalAgentSettings() {
         });
         setTextApiKey('');
         setEditingTextId(null);
+        setDiscoveredModels([]);
       },
       t('Text provider saved to OS Keychain'),
     );
@@ -295,9 +299,13 @@ export function DesktopLocalAgentSettings() {
         model: textModel.trim(),
         ...(textApiKey.trim() ? { apiKey: textApiKey.trim() } : {}),
       });
+      const models = result.ok && result.discoveredModels?.length ? result.discoveredModels : [];
+      setDiscoveredModels(models);
       toast.showToast(
         result.ok
-          ? t('Connection succeeded ({ms}ms)', { ms: result.latencyMs })
+          ? models.length > 0
+            ? t('Connection succeeded ({ms}ms) · {count} models', { ms: result.latencyMs, count: models.length })
+            : t('Connection succeeded ({ms}ms)', { ms: result.latencyMs })
           : result.message,
         result.ok ? 'info' : 'error',
       );
@@ -632,8 +640,8 @@ export function DesktopLocalAgentSettings() {
                         { value: 'google', label: 'Google Gemini' },
                         { value: 'azure', label: 'Azure OpenAI' },
                         { value: 'ollama', label: 'Ollama (Local)' },
-                        { value: 'aihubmix', label: 'AiHubMix' },
-                        { value: 'senseaudio', label: 'SenseAudio' },
+                        ...(textProtocol === 'aihubmix' ? [{ value: 'aihubmix', label: 'AiHubMix (Legacy)' }] : []),
+                        ...(textProtocol === 'senseaudio' ? [{ value: 'senseaudio', label: 'SenseAudio (Legacy)' }] : []),
                       ]}
                     />
                   </div>
@@ -654,6 +662,26 @@ export function DesktopLocalAgentSettings() {
                       onValueChange={setTextModel}
                       placeholder="gpt-5"
                     />
+                    {discoveredModels.length > 0 && (
+                      <Select
+                        label={t('Discovered models ({count})', { count: discoveredModels.length })}
+                        className={FORM_SELECT_CLASS}
+                        value={discoveredModels.includes(textModel) ? textModel : '__pick__'}
+                        onCommit={value => {
+                          if (value && value !== '__pick__') setTextModel(value);
+                        }}
+                        options={[
+                          {
+                            value: '__pick__',
+                            label: t('Pick discovered model ({count})', { count: discoveredModels.length }),
+                          },
+                          ...discoveredModels.map(modelId => ({
+                            value: modelId,
+                            label: modelId,
+                          })),
+                        ]}
+                      />
+                    )}
                   </div>
                   <div className="om-dla-field">
                     <span className="om-dla-field-label">{t('Base URL')}</span>

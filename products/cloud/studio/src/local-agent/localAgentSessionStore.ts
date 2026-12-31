@@ -1161,8 +1161,31 @@ export function prefetchLocalSession(sessionId: string): void {
   });
 }
 
+let runningLocalSwitchGuard: ((onConfirm: () => void) => boolean) | null = null;
+
+export function registerRunningLocalSwitchGuard(
+  guard: (onConfirm: () => void) => boolean,
+): () => void {
+  runningLocalSwitchGuard = guard;
+  return () => {
+    if (runningLocalSwitchGuard === guard) {
+      runningLocalSwitchGuard = null;
+    }
+  };
+}
+
+/**
+ * Invoked by outer navigation (e.g. AppSidebar) when switching away from a local chat
+ * to a cloud chat. Returns true if an active local task intercepted the switch with a
+ * confirmation modal (caller must wait for `onConfirm`); false to proceed immediately.
+ */
+export function tryGuardSwitchFromRunningLocalChat(onConfirm: () => void): boolean {
+  return runningLocalSwitchGuard ? runningLocalSwitchGuard(onConfirm) : false;
+}
+
 export function resetLocalAgentSessionStoreForTest(): void {
   clearAllForEpoch(getDesktopLocalAgentEpoch());
+  runningLocalSwitchGuard = null;
   summaryListeners.clear();
   chatListeners.clear();
   chatErrorListeners.clear();

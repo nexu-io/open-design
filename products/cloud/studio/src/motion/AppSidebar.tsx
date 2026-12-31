@@ -44,6 +44,7 @@ import { SidebarUpgradeCard } from './SidebarUpgradeCard';
 import { PricingEntry } from './PricingEntry';
 import { BetaBadge } from './BetaBadge';
 import { isLocalAgentChatId } from '../local-agent/localAgentProjection';
+import { tryGuardSwitchFromRunningLocalChat } from '../local-agent/localAgentSessionStore';
 import { SidebarOdiNav } from './personal-agent/SidebarOdiNav';
 import {
   mediaLabels,
@@ -930,13 +931,25 @@ export function AppSidebar({
     return isStudioActive(studio);
   };
 
-  const taskActionsRef = useRef({ onSelectChat, onOpenGame, openContextNewTask, onNotify, onAfterNavigate, closeFlyoutNow });
-  taskActionsRef.current = { onSelectChat, onOpenGame, openContextNewTask, onNotify, onAfterNavigate, closeFlyoutNow };
+  const taskActionsRef = useRef({ onSelectChat, onOpenGame, openContextNewTask, onNotify, onAfterNavigate, closeFlyoutNow, activeChatId });
+  taskActionsRef.current = { onSelectChat, onOpenGame, openContextNewTask, onNotify, onAfterNavigate, closeFlyoutNow, activeChatId };
   const handleSelectTask = useCallback((chatId: string) => {
     const actions = taskActionsRef.current;
-    actions.closeFlyoutNow();
-    actions.onSelectChat(chatId);
-    actions.onAfterNavigate?.();
+    const proceed = () => {
+      actions.closeFlyoutNow();
+      actions.onSelectChat(chatId);
+      actions.onAfterNavigate?.();
+    };
+    if (
+      actions.activeChatId &&
+      isLocalAgentChatId(actions.activeChatId) &&
+      !isLocalAgentChatId(chatId) &&
+      tryGuardSwitchFromRunningLocalChat(proceed)
+    ) {
+      actions.closeFlyoutNow();
+      return;
+    }
+    proceed();
   }, []);
   const handleSelectMedia = useCallback((id: string) => {
     const actions = taskActionsRef.current;

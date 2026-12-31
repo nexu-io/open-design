@@ -70,6 +70,7 @@ function extFromMime(mime: string, modality: ByokMediaModality): string {
   if (lower.includes("png")) return "png";
   if (lower.includes("jpeg") || lower.includes("jpg")) return "jpg";
   if (lower.includes("webp")) return "webp";
+  if (lower.includes("gif")) return "gif";
   if (lower.includes("mp4")) return "mp4";
   if (lower.includes("webm")) return "webm";
   if (lower.includes("mpeg") || lower.includes("mp3")) return "mp3";
@@ -77,6 +78,90 @@ function extFromMime(mime: string, modality: ByokMediaModality): string {
   if (modality === "video") return "mp4";
   if (modality === "audio") return "mp3";
   return "png";
+}
+
+function detectImageMimeFromBytes(bytes: Buffer, fallbackMime = "image/png"): string {
+  if (bytes.byteLength >= 4) {
+    if (bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return "image/png";
+    if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "image/jpeg";
+    if (bytes[0] === 0x47 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x38) return "image/gif";
+  }
+  if (
+    bytes.byteLength >= 12 &&
+    bytes.subarray(0, 4).toString("ascii") === "RIFF" &&
+    bytes.subarray(8, 12).toString("ascii") === "WEBP"
+  ) {
+    return "image/webp";
+  }
+  return fallbackMime;
+}
+
+const AZURE_IMAGE_DEFAULT_API_VERSION = "2024-02-01";
+const AZURE_GPT_IMAGE_API_VERSION = "2025-04-01-preview";
+
+function detectAzureEndpoint(baseUrl: string): boolean {
+  if (!baseUrl) return false;
+  try {
+    const parsed = new URL(baseUrl);
+    if (parsed.hostname.toLowerCase().endsWith(".azure.com")) return true;
+    if (/\/openai\/deployments\//i.test(parsed.pathname)) return true;
+  } catch {
+    // fail-open: fall back to pattern check for malformed URLs
+    if (/\.azure\.com\b|\/openai\/deployments\//i.test(baseUrl)) return true;
+  }
+  return false;
+}
+
+function buildOpenAiCompatibleMediaUrl(
+  baseUrl: string,
+  suffix: "/images/generations" | "/audio/speech",
+  isAzure: boolean,
+  model?: string,
+): string {
+  const normalizedBase = trimTrailingSlash(baseUrl);
+  let parsed: URL;
+  try {
+    parsed = new URL(normalizedBase);
+  } catch {
+    // fail-open: fall back to simple concat so normal HTTP path reports the error
+    const path = normalizedBase.endsWith(suffix) ? normalizedBase : `${normalizedBase}${suffix}`;
+    return path;
+  }
+  const cleanPath = parsed.pathname.replace(/\/+$/, "");
+  parsed.pathname = cleanPath.endsWith(suffix) ? cleanPath : `${cleanPath}${suffix}`;
+  if (isAzure && !parsed.searchParams.has("api-version")) {
+    const isGptImage =
+      (model?.toLowerCase().startsWith("gpt-image-") ?? false) ||
+      /\/deployments\/gpt-image-/i.test(parsed.pathname);
+    parsed.searchParams.set(
+      "api-version",
+      suffix === "/images/generations" && isGptImage ? AZURE_GPT_IMAGE_API_VERSION : AZURE_IMAGE_DEFAULT_API_VERSION,
+    );
+  }
+  return parsed.toString();
+}
+
+function isOpenRouterEndpoint(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host === "openrouter.ai" || host.endsWith(".openrouter.ai");
+  } catch {
+    // fail-open: invalid URL is never OpenRouter
+    return false;
+  }
+}
+
+function extractMiniMaxBaseRespError(data: unknown): string | null {
+  if (!isRecord(data) || !isRecord(data.base_resp)) return null;
+  const code = data.base_resp.status_code;
+  if (typeof code !== "number" || code === 0) return null;
+  const rawMsg = typeof data.base_resp.status_msg === "string" ? data.base_resp.status_msg.trim() : "";
+  const safeMsg = rawMsg ? redactSensitiveText(rawMsg.slice(0, 200)) : "request rejected";
+  const endpointHint =
+    code === 2049 || /invalid api key|auth/i.test(rawMsg)
+      ? " (verify whether your key is for https://api.minimax.io/v1 or https://api.minimax.chat/v1)"
+      : "";
+  return `MiniMax API error (${String(code)}): ${safeMsg}${endpointHint}`;
 }
 
 function decodeDataUrl(dataUrl: string, modality: ByokMediaModality): RawMediaBinary | null {
@@ -204,20 +289,27 @@ async function resolveOpenAiCompatibleImage(
   size: string | undefined,
   signal?: AbortSignal,
 ): Promise<RawMediaBinary> {
-  const isGptImage = model.toLowerCase().startsWith("gpt-image-");
+  const isAzure = detectAzureEndpoint(baseUrl);
+  const isGptImage =
+    model.toLowerCase().startsWith("gpt-image-") ||
+    /\/deployments\/gpt-image-/i.test(baseUrl);
+  const url = buildOpenAiCompatibleMediaUrl(baseUrl, "/images/generations", isAzure, model);
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    authorization: `Bearer ${apiKey}`,
+    ...(isAzure ? { "api-key": apiKey } : {}),
+  };
+  const payload: Record<string, unknown> = {
+    prompt,
+    ...(size ? { size } : {}),
+    ...(!isAzure ? { model } : {}),
+    ...(!isGptImage ? { response_format: "b64_json" } : {}),
+  };
   const res = await httpJson<unknown>({
     method: "POST",
-    url: `${trimTrailingSlash(baseUrl)}/images/generations`,
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${apiKey}`,
-    },
-    body: JSON.stringify({
-      model,
-      prompt,
-      ...(size ? { size } : {}),
-      ...(!isGptImage ? { response_format: "b64_json" } : {}),
-    }),
+    url,
+    headers,
+    body: JSON.stringify(payload),
     timeoutMs: 120_000,
     signal,
   });
@@ -226,8 +318,9 @@ async function resolveOpenAiCompatibleImage(
   }
   const found = extractFirstUrlOrBase64(res.data);
   if (found.b64) {
-    const mimeType = found.mime ?? "image/png";
-    return { bytes: Buffer.from(found.b64, "base64"), mimeType, ext: extFromMime(mimeType, "image") };
+    const bytes = Buffer.from(found.b64, "base64");
+    const mimeType = detectImageMimeFromBytes(bytes, found.mime ?? "image/png");
+    return { bytes, mimeType, ext: extFromMime(mimeType, "image") };
   }
   if (found.url) return downloadBinary(found.url, "image", signal);
   throw new Error("Image provider returned no image payload");
@@ -241,15 +334,19 @@ async function resolveOpenAiCompatibleSpeech(
   voice: string | undefined,
   signal?: AbortSignal,
 ): Promise<RawMediaBinary> {
+  const isAzure = detectAzureEndpoint(baseUrl);
+  const url = buildOpenAiCompatibleMediaUrl(baseUrl, "/audio/speech", isAzure, model);
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    authorization: `Bearer ${apiKey}`,
+    ...(isAzure ? { "api-key": apiKey } : {}),
+  };
   const res = await httpRequest({
     method: "POST",
-    url: `${trimTrailingSlash(baseUrl)}/audio/speech`,
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${apiKey}`,
-    },
+    url,
+    headers,
     body: JSON.stringify({
-      model,
+      ...(!isAzure ? { model } : {}),
       input: prompt,
       voice: voice ?? "alloy",
       response_format: "mp3",
@@ -583,10 +680,16 @@ async function resolveMiniMaxMedia(
       signal,
     });
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw new Error(`MiniMax image returned HTTP ${String(res.statusCode)}`);
+      throw new Error(`MiniMax image returned HTTP ${String(res.statusCode)}: ${redactSensitiveText(res.rawText.slice(0, 240))}`);
     }
+    const baseErr = extractMiniMaxBaseRespError(res.data);
+    if (baseErr) throw new Error(baseErr);
     const found = extractFirstUrlOrBase64(res.data);
-    if (found.b64) return { bytes: Buffer.from(found.b64, "base64"), mimeType: "image/png", ext: "png" };
+    if (found.b64) {
+      const bytes = Buffer.from(found.b64, "base64");
+      const mimeType = detectImageMimeFromBytes(bytes, "image/png");
+      return { bytes, mimeType, ext: extFromMime(mimeType, "image") };
+    }
     if (found.url) return downloadBinary(found.url, "image", signal);
     throw new Error("MiniMax image response contained no image");
   }
@@ -604,8 +707,10 @@ async function resolveMiniMaxMedia(
       signal,
     });
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw new Error(`MiniMax audio returned HTTP ${String(res.statusCode)}`);
+      throw new Error(`MiniMax audio returned HTTP ${String(res.statusCode)}: ${redactSensitiveText(res.rawText.slice(0, 240))}`);
     }
+    const baseErr = extractMiniMaxBaseRespError(res.data);
+    if (baseErr) throw new Error(baseErr);
     const found = extractFirstUrlOrBase64(res.data);
     if (found.b64) return { bytes: Buffer.from(found.b64, "base64"), mimeType: "audio/mpeg", ext: "mp3" };
     if (found.url) return downloadBinary(found.url, "audio", signal);
@@ -620,8 +725,10 @@ async function resolveMiniMaxMedia(
     signal,
   });
   if (submit.statusCode < 200 || submit.statusCode >= 300 || !isRecord(submit.data)) {
-    throw new Error(`MiniMax video returned HTTP ${String(submit.statusCode)}`);
+    throw new Error(`MiniMax video returned HTTP ${String(submit.statusCode)}: ${redactSensitiveText(submit.rawText.slice(0, 240))}`);
   }
+  const submitErr = extractMiniMaxBaseRespError(submit.data);
+  if (submitErr) throw new Error(submitErr);
   const direct = extractFirstUrlOrBase64(submit.data);
   if (direct.url) return downloadBinary(direct.url, "video", signal);
   const taskId = typeof submit.data.task_id === "string" ? submit.data.task_id : "";
@@ -889,6 +996,49 @@ export async function testByokTextConnection(input: {
       if (input.protocol === "azure") headers["api-key"] = key;
       else headers.authorization = `Bearer ${key}`;
     }
+
+    // OpenRouter's GET /models is public and ignores invalid keys; verify credentials via GET /auth/key first.
+    if (isOpenRouterEndpoint(base)) {
+      const authRes = await httpJson<Record<string, unknown>>({
+        method: "GET",
+        url: `${base}/auth/key`,
+        headers,
+        timeoutMs: 12_000,
+      });
+      if (authRes.statusCode < 200 || authRes.statusCode >= 300) {
+        return {
+          ok: false,
+          statusCode: authRes.statusCode,
+          latencyMs: Date.now() - started,
+          message: `OpenRouter rejected API key (HTTP ${String(authRes.statusCode)})`,
+        };
+      }
+      let models: string[] | undefined;
+      try {
+        const modelsRes = await httpJson<Record<string, unknown>>({
+          method: "GET",
+          url: `${base}/models`,
+          headers,
+          timeoutMs: 8_000,
+        });
+        if (modelsRes.statusCode >= 200 && modelsRes.statusCode < 300 && isRecord(modelsRes.data) && Array.isArray(modelsRes.data.data)) {
+          models = modelsRes.data.data
+            .map((item) => (isRecord(item) && typeof item.id === "string" ? item.id : null))
+            .filter((x): x is string => x !== null)
+            .slice(0, 25);
+        }
+      } catch {
+        // fail-open: model listing is best-effort after /auth/key already passed
+      }
+      return {
+        ok: true,
+        statusCode: authRes.statusCode,
+        latencyMs: Date.now() - started,
+        message: "Connected to OpenRouter endpoint",
+        ...(models && models.length > 0 ? { discoveredModels: models } : {}),
+      };
+    }
+
     const res = await httpJson<Record<string, unknown>>({
       method: "GET",
       url: `${base}/models`,
@@ -943,14 +1093,35 @@ export async function testByokMediaConnection(input: {
   } else if (preset.authStyle === "key") {
     headers.authorization = `Key ${key}`;
     testUrl = `${base}/`;
+  } else if ((input.providerId === "openai" || input.providerId === "custom-image") && detectAzureEndpoint(base)) {
+    headers["api-key"] = key;
+    headers.authorization = `Bearer ${key}`;
+    try {
+      const origin = new URL(base).origin;
+      testUrl = `${origin}/openai/models?api-version=2024-10-21`;
+    } catch {
+      // fail-open: keep default testUrl if URL parsing fails
+    }
   } else {
     headers.authorization = `Bearer ${key}`;
     if (input.providerId === "leonardo") testUrl = `${base}/me`;
+    else if (input.providerId === "openrouter" || isOpenRouterEndpoint(base)) testUrl = `${base}/auth/key`;
   }
 
   try {
     const res = await httpRequest({ method: "GET", url: testUrl, headers, timeoutMs: 12_000 });
     const latencyMs = Date.now() - started;
+    if (input.providerId === "minimax" && res.statusCode >= 200 && res.statusCode < 300) {
+      try {
+        const parsed: unknown = JSON.parse(res.body.toString("utf8"));
+        const baseErr = extractMiniMaxBaseRespError(parsed);
+        if (baseErr) {
+          return { ok: false, statusCode: res.statusCode, latencyMs, message: baseErr };
+        }
+      } catch {
+        // fail-open: non-JSON 2xx body is treated as connected
+      }
+    }
     // Some media providers reject GET /models with 404/405 while accepting the auth header (401/403 indicates bad key).
     const ok = (res.statusCode >= 200 && res.statusCode < 300) || (preset.authStyle === "key" && res.statusCode === 404);
     return {

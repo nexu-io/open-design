@@ -525,11 +525,12 @@ export class LocalAgentRuntime {
   public async listMediaProviders(): Promise<readonly ByokMediaProviderSummary[]> {
     const saved = new Map(this.store.listMediaProviders().map((row) => [row.providerId, row]));
     const envKeys = readLocalAgentEnv().namedKeys;
+    const out: ByokMediaProviderSummary[] = [];
 
-    return BYOK_MEDIA_PROVIDER_PRESETS.map((preset) => {
+    for (const preset of BYOK_MEDIA_PROVIDER_PRESETS) {
       const row = saved.get(preset.providerId);
       if (row && row.encryptedKeyB64) {
-        return {
+        out.push({
           providerId: preset.providerId,
           label: preset.label,
           baseUrl: row.baseUrl || preset.defaultBaseUrl,
@@ -539,13 +540,18 @@ export class LocalAgentRuntime {
           ...(row.keyMask ? { keyMask: row.keyMask } : {}),
           source: "keychain" as const,
           updatedAtMs: row.updatedAtMs,
-        };
+        });
+        continue;
       }
       const effectiveBaseUrl = row?.baseUrl || preset.defaultBaseUrl;
       const envKey = sameUrlOrigin(effectiveBaseUrl, preset.defaultBaseUrl)
         ? readEnvMediaKey(preset.providerId, envKeys)
         : "";
-      return {
+      // Hide unverified legacy 0.27.x presets unless the user already configured or migrated a key.
+      if (preset.visibility === "legacy" && !envKey) {
+        continue;
+      }
+      out.push({
         providerId: preset.providerId,
         label: preset.label,
         baseUrl: effectiveBaseUrl,
@@ -555,8 +561,9 @@ export class LocalAgentRuntime {
         ...(envKey ? { keyMask: maskSecret(envKey) } : {}),
         source: envKey ? ("env" as const) : ("none" as const),
         updatedAtMs: row?.updatedAtMs ?? 0,
-      };
-    });
+      });
+    }
+    return out;
   }
 
   public async saveMediaProvider(input: ByokMediaProviderSaveInput): Promise<readonly ByokMediaProviderSummary[]> {

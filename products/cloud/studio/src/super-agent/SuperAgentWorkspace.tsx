@@ -62,6 +62,8 @@ import {
   type RememberedComposerSelection,
 } from '../local-agent/desktopLocalAgentRuntime';
 import { isLocalAgentChatId } from '../local-agent/localAgentProjection';
+import { registerRunningLocalSwitchGuard } from '../local-agent/localAgentSessionStore';
+import { useLocalAgentCopy } from '../local-agent/useLocalAgentCopy';
 import {
   NEW_VIEWER_TAB_ID, SUPER_AGENT_API,
   safeBrowserTabId,
@@ -972,6 +974,14 @@ export function SuperAgentWorkspace({
   const [switchingModelChatId, setSwitchingModelChatId] = useState<string | null>(null);
   const switchingModelRef = useRef(false);
   const modelSwitchSeqRef = useRef(0);
+  const { t: tLocal } = useLocalAgentCopy();
+  const [pendingCloudSwitch, setPendingCloudSwitch] = useState<
+    | { readonly kind: 'composer'; readonly nextSelection: AgentSelection }
+    | { readonly kind: 'chat'; readonly targetChatId: string }
+    | { readonly kind: 'callback'; readonly onConfirm: () => void }
+    | null
+  >(null);
+  const [confirmingCloudSwitch, setConfirmingCloudSwitch] = useState(false);
   // The cloud model the user last picked: undefined while loading, null when there is none (OPEND-6233).
   const [lastCloudModel, setLastCloudModel] = useState<string | null | undefined>(() =>
     cloudGuest ? null : readCachedLastCloudModelHint(cloudAccountEpoch),
@@ -2478,20 +2488,89 @@ export function SuperAgentWorkspace({
     }
   };
 
+  const isActiveLocalChatBusy = Boolean(
+    activeChat &&
+      isLocalAgentChatId(activeChat.id) &&
+      (activeChat.state === 'running' || activeChat.state === 'waiting'),
+  );
+  const activeLocalBusyRef = useRef(isActiveLocalChatBusy);
+  activeLocalBusyRef.current = isActiveLocalChatBusy;
+
+  useEffect(() => {
+    if (!active) return;
+    return registerRunningLocalSwitchGuard(onConfirm => {
+      if (!activeLocalBusyRef.current) return false;
+      setPendingCloudSwitch({ kind: 'callback', onConfirm });
+      return true;
+    });
+  }, [active]);
+
+  const applyLocalToCloudSelection = (next: AgentSelection) => {
+    userPickedEngineRef.current = true;
+    const cloudPick = (next.runtimeId ?? selection.runtimeId) === PILOT_RUNTIME_ID && next.model !== 'default';
+    if (cloudPick && next.model !== lastCloudModel) {
+      setLastCloudModel(next.model);
+      writeCachedLastCloudModelHint(cloudAccountEpoch, next.model);
+      saveLastCloudModel(next.model);
+    }
+    saveRememberedComposerSelection(next);
+    setSelection(next);
+    if (activeChat && isLocalAgentChatId(activeChat.id)) {
+      const resetMode: SuperAgentCreationModeId | null = isGameStudioRoute ? 'game' : null;
+      onChatIdChange(null, false, resetMode);
+    }
+  };
+
+  const confirmPendingCloudSwitch = async () => {
+    if (!pendingCloudSwitch || confirmingCloudSwitch) return;
+    const action = pendingCloudSwitch;
+    const localId = activeChat && isLocalAgentChatId(activeChat.id) ? activeChat.id : null;
+    setConfirmingCloudSwitch(true);
+    try {
+      if (localId) {
+        await stopSuperAgentChat(localId).catch(() => {
+          // fail-open: proceed switching away even if the local turn already finished
+        });
+      }
+      setPendingCloudSwitch(null);
+      if (action.kind === 'composer') {
+        applyLocalToCloudSelection(action.nextSelection);
+      } else if (action.kind === 'chat') {
+        setRequestedMineGame(null);
+        onChatIdChange(action.targetChatId);
+        if (sidebarAsDrawer) setSidebarOpen(false);
+      } else {
+        action.onConfirm();
+      }
+    } finally {
+      setConfirmingCloudSwitch(false);
+    }
+  };
+
   const handleChangeSelection = (next: AgentSelection) => {
     if (isDesktopLocalRuntimeId(next.runtimeId)) {
       userPickedEngineRef.current = true;
       saveRememberedComposerSelection(next);
       setSelection(next);
+      if (activeChat && !isLocalAgentChatId(activeChat.id)) {
+        const resetMode: SuperAgentCreationModeId | null = isGameStudioRoute ? 'game' : null;
+        onChatIdChange(null, false, resetMode);
+      }
       return;
     }
-    if (isDesktopLocalRuntimeId(selection.runtimeId)) {
+    if (isDesktopLocalRuntimeId(selection.runtimeId) || isLocalAgentChatId(activeChat?.id)) {
       if (next.runtimeId === PILOT_RUNTIME_ID && next.model === 'default' && lastCloudModel) {
         next = { ...next, model: lastCloudModel };
       }
+      if (isActiveLocalChatBusy) {
+        setPendingCloudSwitch({ kind: 'composer', nextSelection: next });
+        return;
+      }
+      applyLocalToCloudSelection(next);
+      return;
     }
     const cloudPick = (next.runtimeId ?? selection.runtimeId) === PILOT_RUNTIME_ID && next.model !== 'default';
-    if (!cloudPick || !activeChat || isLocalAgentChatId(activeChat.id)) {
+    if (!cloudPick || !activeChat) {
       userPickedEngineRef.current = true;
       if (cloudPick && next.model !== lastCloudModel) {
         setLastCloudModel(next.model);
@@ -5329,6 +5408,10 @@ export function SuperAgentWorkspace({
         loading={loadingList}
         agentStatus={agentStatus}
         onSelect={id => {
+          if (isActiveLocalChatBusy && !isLocalAgentChatId(id)) {
+            setPendingCloudSwitch({ kind: 'chat', targetChatId: id });
+            return;
+          }
           setRequestedMineGame(null);
           onChatIdChange(id);
           if (sidebarAsDrawer) setSidebarOpen(false);
@@ -5644,6 +5727,40 @@ export function SuperAgentWorkspace({
             }
           }}
         />
+      )}
+
+      {pendingCloudSwitch && active && (
+        <Modal
+          open
+          size="sm"
+          className="translate-none om-sa-feedback-dialog"
+          title={tLocal('Switch to Cloud Super Agent?')}
+          labels={{ close: tLocal('Cancel') }}
+          onOpenChange={open => { if (!open && !confirmingCloudSwitch) setPendingCloudSwitch(null); }}
+          footer={
+            <>
+              <Button
+                variant="plain"
+                disabled={confirmingCloudSwitch}
+                onClick={() => setPendingCloudSwitch(null)}
+              >
+                {tLocal('Keep running locally')}
+              </Button>
+              <Button
+                size="sm"
+                variant="danger"
+                loading={confirmingCloudSwitch}
+                onClick={() => void confirmPendingCloudSwitch()}
+              >
+                {tLocal('Stop & switch to Cloud')}
+              </Button>
+            </>
+          }
+        >
+          <p className="om-muted">
+            {tLocal('Your local agent task is still running. Switching to Cloud will stop the current local task. Local and Cloud task states are kept separate.')}
+          </p>
+        </Modal>
       )}
 
       {recovery.text && active && (

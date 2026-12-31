@@ -10,7 +10,11 @@ import {
 } from '../local-agent/desktopLocalAgentClient';
 import { DESKTOP_LOCAL_RUNTIME_ID } from '../local-agent/desktopLocalAgentRuntime';
 import { buildLocalMcpApprovalId } from '../local-agent/localAgentProjection';
-import { resetLocalAgentSessionStoreForTest } from '../local-agent/localAgentSessionStore';
+import {
+  registerRunningLocalSwitchGuard,
+  resetLocalAgentSessionStoreForTest,
+  tryGuardSwitchFromRunningLocalChat,
+} from '../local-agent/localAgentSessionStore';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { AgentTasksProvider, useOptionalAgentTasks } from './AgentTasksContext';
 import { ApprovalCard } from './ApprovalCard';
@@ -310,5 +314,24 @@ describe('Super Agent native bridge for Local Agent', () => {
     expect(capturedBodies).toHaveLength(1);
     expect(capturedBodies[0]?.runtimeId).toBeUndefined();
     expect(capturedBodies[0]?.initialArtifact).toBeTruthy();
+  });
+
+  it('intercepts switching away from a running local chat via the registered confirmation guard and releases on unmount', () => {
+    let pendingConfirm: (() => void) | null = null;
+    const unregister = registerRunningLocalSwitchGuard(onConfirm => {
+      pendingConfirm = onConfirm;
+      return true;
+    });
+    const proceeded = vi.fn();
+
+    expect(tryGuardSwitchFromRunningLocalChat(proceeded)).toBe(true);
+    expect(proceeded).not.toHaveBeenCalled();
+    expect(pendingConfirm).toBeTypeOf('function');
+
+    pendingConfirm!();
+    expect(proceeded).toHaveBeenCalledTimes(1);
+
+    unregister();
+    expect(tryGuardSwitchFromRunningLocalChat(proceeded)).toBe(false);
   });
 });

@@ -22,23 +22,11 @@ export interface ByokMediaProviderPreset {
   readonly defaultModel: string;
   readonly modalities: readonly ByokMediaModality[];
   readonly authStyle: "bearer" | "key" | "x-goog-api-key" | "xi-api-key";
+  readonly visibility: "primary" | "legacy";
   readonly legacyNote: string;
 }
 
 export const BYOK_TEXT_PROVIDER_PRESETS: readonly ByokTextProviderPreset[] = [
-  {
-    id: "anthropic",
-    label: "Anthropic (Claude)",
-    protocol: "anthropic",
-    defaultBaseUrl: "https://api.anthropic.com",
-    defaultModel: "claude-sonnet-4-5",
-    requiresApiKey: true,
-    recommendedModels: [
-      { id: "claude-sonnet-4-5", label: "Claude Sonnet 4.5" },
-      { id: "claude-opus-4-1", label: "Claude Opus 4.1" },
-      { id: "claude-3-7-sonnet-latest", label: "Claude 3.7 Sonnet" },
-    ],
-  },
   {
     id: "openai",
     label: "OpenAI",
@@ -53,15 +41,29 @@ export const BYOK_TEXT_PROVIDER_PRESETS: readonly ByokTextProviderPreset[] = [
     ],
   },
   {
-    id: "deepseek",
-    label: "DeepSeek",
-    protocol: "openai",
-    defaultBaseUrl: "https://api.deepseek.com/v1",
-    defaultModel: "deepseek-chat",
+    id: "anthropic",
+    label: "Anthropic (Claude)",
+    protocol: "anthropic",
+    defaultBaseUrl: "https://api.anthropic.com",
+    defaultModel: "claude-sonnet-4-5",
     requiresApiKey: true,
     recommendedModels: [
-      { id: "deepseek-chat", label: "DeepSeek V3" },
-      { id: "deepseek-reasoner", label: "DeepSeek R1" },
+      { id: "claude-sonnet-4-5", label: "Claude Sonnet 4.5" },
+      { id: "claude-opus-4-1", label: "Claude Opus 4.1" },
+      { id: "claude-3-7-sonnet-latest", label: "Claude 3.7 Sonnet" },
+    ],
+  },
+  {
+    id: "minimax",
+    label: "MiniMax",
+    protocol: "openai",
+    defaultBaseUrl: "https://api.minimax.io/v1",
+    defaultModel: "MiniMax-M4",
+    requiresApiKey: true,
+    recommendedModels: [
+      { id: "MiniMax-M4", label: "MiniMax M4" },
+      { id: "MiniMax-M3.1-Flash", label: "MiniMax M3.1 Flash" },
+      { id: "MiniMax-M1", label: "MiniMax M1" },
     ],
   },
   {
@@ -75,6 +77,44 @@ export const BYOK_TEXT_PROVIDER_PRESETS: readonly ByokTextProviderPreset[] = [
       { id: "anthropic/claude-sonnet-4.5", label: "Claude Sonnet 4.5" },
       { id: "openai/gpt-5", label: "OpenAI GPT-5" },
       { id: "google/gemini-2.5-pro", label: "Gemini 2.5 Pro" },
+    ],
+  },
+  {
+    id: "kimi",
+    label: "Kimi (Moonshot)",
+    protocol: "openai",
+    defaultBaseUrl: "https://api.moonshot.cn/v1",
+    defaultModel: "kimi-k3.1-pro",
+    requiresApiKey: true,
+    recommendedModels: [
+      { id: "kimi-k3.1-pro", label: "Kimi K3.1 Pro" },
+      { id: "kimi-k3.2-flash", label: "Kimi K3.2 Flash" },
+      { id: "kimi-k2.7-code", label: "Kimi K2.7 Code" },
+    ],
+  },
+  {
+    id: "zhipu",
+    label: "Zhipu GLM",
+    protocol: "openai",
+    defaultBaseUrl: "https://open.bigmodel.cn/api/paas/v4",
+    defaultModel: "glm-4-flash",
+    requiresApiKey: true,
+    recommendedModels: [
+      { id: "glm-4-flash", label: "GLM-4 Flash" },
+      { id: "glm-4.5-air", label: "GLM-4.5 Air" },
+      { id: "glm-5", label: "GLM-5" },
+    ],
+  },
+  {
+    id: "siliconflow",
+    label: "SiliconFlow",
+    protocol: "openai",
+    defaultBaseUrl: "https://api.siliconflow.cn/v1",
+    defaultModel: "deepseek-ai/DeepSeek-V3",
+    requiresApiKey: true,
+    recommendedModels: [
+      { id: "deepseek-ai/DeepSeek-V3", label: "DeepSeek V3" },
+      { id: "Qwen/Qwen2.5-72B-Instruct", label: "Qwen 2.5 72B" },
     ],
   },
   {
@@ -94,33 +134,25 @@ export const BYOK_TEXT_PROVIDER_PRESETS: readonly ByokTextProviderPreset[] = [
     label: "Volcengine Ark (Doubao)",
     protocol: "openai",
     defaultBaseUrl: "https://ark.cn-beijing.volces.com/api/v3",
-    defaultModel: "doubao-seed-1-6-250615",
+    defaultModel: "doubao-seed-2-1-pro-260915",
     requiresApiKey: true,
     recommendedModels: [
-      { id: "doubao-seed-1-6-250615", label: "Doubao Seed 1.6" },
-      { id: "deepseek-v3-250324", label: "Ark DeepSeek V3" },
+      { id: "doubao-seed-2-1-pro-260915", label: "Doubao Seed 2.1 Pro" },
+      { id: "doubao-seed-2-1-lite-260915", label: "Doubao Seed 2.1 Lite" },
+      { id: "deepseek-v4-1-flash-261214", label: "Ark DeepSeek V4.1 Flash" },
     ],
   },
   {
-    id: "aihubmix",
-    label: "AIHubMix",
-    protocol: "aihubmix",
-    defaultBaseUrl: "https://aihubmix.com/v1",
-    defaultModel: "gpt-5",
+    id: "deepseek",
+    label: "DeepSeek",
+    protocol: "openai",
+    defaultBaseUrl: "https://api.deepseek.com/v1",
+    defaultModel: "deepseek-chat",
     requiresApiKey: true,
     recommendedModels: [
-      { id: "gpt-5", label: "GPT-5" },
-      { id: "claude-sonnet-4-5", label: "Claude Sonnet 4.5" },
+      { id: "deepseek-chat", label: "DeepSeek V3" },
+      { id: "deepseek-reasoner", label: "DeepSeek R1" },
     ],
-  },
-  {
-    id: "azure",
-    label: "Azure OpenAI",
-    protocol: "azure",
-    defaultBaseUrl: "https://your-resource.openai.azure.com",
-    defaultModel: "gpt-4.1",
-    requiresApiKey: true,
-    recommendedModels: [{ id: "gpt-4.1", label: "Deployment gpt-4.1" }],
   },
   {
     id: "ollama",
@@ -146,53 +178,41 @@ export const BYOK_TEXT_PROVIDER_PRESETS: readonly ByokTextProviderPreset[] = [
 ];
 
 /**
- * Clean catalog of all 14 legacy Open Design 0.27.x multimodal BYOK providers.
+ * Curated multimodal BYOK catalog:
+ * - `visibility: "primary"` (6 providers): live-verified or core OpenAI/Google/OpenRouter slots shown in Settings.
+ * - `visibility: "legacy"` (8 providers): kept solely for seamless read-only migration from Open Design 0.27.x;
+ *   hidden from Settings unless the user already has a migrated/configured key for that slot.
  */
 export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
   {
-    providerId: "openai",
-    label: "OpenAI (Image / TTS / Sora)",
-    defaultBaseUrl: "https://api.openai.com/v1",
-    defaultModel: "gpt-image-1",
+    providerId: "minimax",
+    label: "MiniMax (Image / Audio / Hailuo)",
+    defaultBaseUrl: "https://api.minimax.io/v1",
+    defaultModel: "image-01",
     modalities: ["image", "audio", "video"],
     authStyle: "bearer",
-    legacyNote: "Supports OpenAI Images, Audio Speech, and Sora video endpoints.",
+    visibility: "primary",
+    legacyNote: "International default (api.minimax.io); China keys can use https://api.minimax.chat/v1.",
   },
   {
     providerId: "volcengine",
     label: "Volcengine Ark (Seedream / Seedance)",
     defaultBaseUrl: "https://ark.cn-beijing.volces.com/api/v3",
-    defaultModel: "doubao-seedream-3-0-t2i-250415",
+    defaultModel: "doubao-seedream-4-0-20260415",
     modalities: ["image", "video"],
     authStyle: "bearer",
+    visibility: "primary",
     legacyNote: "Supports Ark Seedream image generation and Seedance async video tasks.",
   },
   {
-    providerId: "grok",
-    label: "xAI Grok (Aurora / Imagine)",
-    defaultBaseUrl: "https://api.x.ai/v1",
-    defaultModel: "grok-2-image",
-    modalities: ["image", "video"],
+    providerId: "openai",
+    label: "OpenAI (Image / TTS)",
+    defaultBaseUrl: "https://api.openai.com/v1",
+    defaultModel: "gpt-image-1",
+    modalities: ["image", "audio", "video"],
     authStyle: "bearer",
-    legacyNote: "Supports xAI Grok image and video generation APIs.",
-  },
-  {
-    providerId: "nanobanana",
-    label: "Google Gemini / Imagen (NanoBanana)",
-    defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
-    defaultModel: "gemini-2.5-flash-image-preview",
-    modalities: ["image", "video"],
-    authStyle: "x-goog-api-key",
-    legacyNote: "Supports Google Gemini native image output and Veo video endpoints.",
-  },
-  {
-    providerId: "imagerouter",
-    label: "ImageRouter",
-    defaultBaseUrl: "https://api.imagerouter.io/v1",
-    defaultModel: "openai/gpt-image-1",
-    modalities: ["image", "video"],
-    authStyle: "bearer",
-    legacyNote: "Aggregated multi-vendor image/video gateway.",
+    visibility: "primary",
+    legacyNote: "Supports OpenAI Images, Audio Speech, and Sora video endpoints.",
   },
   {
     providerId: "openrouter",
@@ -201,7 +221,18 @@ export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
     defaultModel: "google/gemini-2.5-flash-image-preview",
     modalities: ["image"],
     authStyle: "bearer",
+    visibility: "primary",
     legacyNote: "Chat completions image generation via OpenRouter modalities.",
+  },
+  {
+    providerId: "nanobanana",
+    label: "Google Gemini (Image / Veo)",
+    defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    defaultModel: "gemini-2.5-flash-image-preview",
+    modalities: ["image", "video"],
+    authStyle: "x-goog-api-key",
+    visibility: "primary",
+    legacyNote: "Supports Google Gemini native image output and Veo video endpoints.",
   },
   {
     providerId: "custom-image",
@@ -210,7 +241,28 @@ export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
     defaultModel: "gpt-image-1",
     modalities: ["image"],
     authStyle: "bearer",
-    legacyNote: "Any custom endpoint implementing /images/generations.",
+    visibility: "primary",
+    legacyNote: "Any OpenAI-compatible /images/generations endpoint (e.g. SiliconFlow, custom gateways).",
+  },
+  {
+    providerId: "grok",
+    label: "xAI Grok (Aurora / Imagine)",
+    defaultBaseUrl: "https://api.x.ai/v1",
+    defaultModel: "grok-2-image",
+    modalities: ["image", "video"],
+    authStyle: "bearer",
+    visibility: "legacy",
+    legacyNote: "Legacy 0.27.x xAI Grok image and video adapter.",
+  },
+  {
+    providerId: "imagerouter",
+    label: "ImageRouter",
+    defaultBaseUrl: "https://api.imagerouter.io/v1",
+    defaultModel: "openai/gpt-image-1",
+    modalities: ["image", "video"],
+    authStyle: "bearer",
+    visibility: "legacy",
+    legacyNote: "Legacy 0.27.x ImageRouter gateway adapter.",
   },
   {
     providerId: "fal",
@@ -219,7 +271,8 @@ export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
     defaultModel: "fal-ai/flux/schnell",
     modalities: ["image", "video", "audio"],
     authStyle: "key",
-    legacyNote: "Queue-backed Flux, Kling, Veo, and audio generation.",
+    visibility: "legacy",
+    legacyNote: "Legacy 0.27.x fal.ai queue adapter.",
   },
   {
     providerId: "leonardo",
@@ -228,16 +281,8 @@ export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
     defaultModel: "b24e16ff-06e3-43eb-8d33-4416c2d75876",
     modalities: ["image"],
     authStyle: "bearer",
-    legacyNote: "Leonardo Phoenix / Lightning async generation.",
-  },
-  {
-    providerId: "minimax",
-    label: "MiniMax (Hailuo / T2A / Image)",
-    defaultBaseUrl: "https://api.minimax.chat/v1",
-    defaultModel: "image-01",
-    modalities: ["image", "video", "audio"],
-    authStyle: "bearer",
-    legacyNote: "Supports MiniMax image-01, Hailuo video, and speech-02 TTS.",
+    visibility: "legacy",
+    legacyNote: "Legacy 0.27.x Leonardo adapter.",
   },
   {
     providerId: "elevenlabs",
@@ -246,7 +291,8 @@ export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
     defaultModel: "eleven_multilingual_v2",
     modalities: ["audio"],
     authStyle: "xi-api-key",
-    legacyNote: "High-fidelity TTS and sound-effects synthesis.",
+    visibility: "legacy",
+    legacyNote: "Legacy 0.27.x ElevenLabs TTS adapter.",
   },
   {
     providerId: "fishaudio",
@@ -255,7 +301,8 @@ export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
     defaultModel: "speech-1.6",
     modalities: ["audio"],
     authStyle: "bearer",
-    legacyNote: "Fish Audio multilingual text-to-speech.",
+    visibility: "legacy",
+    legacyNote: "Legacy 0.27.x Fish Audio TTS adapter.",
   },
   {
     providerId: "senseaudio",
@@ -264,7 +311,8 @@ export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
     defaultModel: "senseaudio-tts-v1",
     modalities: ["audio"],
     authStyle: "bearer",
-    legacyNote: "SenseAudio speech synthesis endpoint.",
+    visibility: "legacy",
+    legacyNote: "Legacy 0.27.x SenseAudio adapter.",
   },
   {
     providerId: "aihubmix",
@@ -273,7 +321,8 @@ export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
     defaultModel: "gpt-image-1",
     modalities: ["image", "audio", "video"],
     authStyle: "bearer",
-    legacyNote: "Unified OpenAI-compatible multimodal gateway.",
+    visibility: "legacy",
+    legacyNote: "Legacy 0.27.x AIHubMix multimodal gateway adapter.",
   },
 ];
 
