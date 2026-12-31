@@ -1,0 +1,125 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "example-orbit-jira",
+  "title": "Orbit Jira",
+  "title_i18n": {
+    "zh-CN": "Orbit Jira",
+    "zh-TW": "Orbit Jira",
+    "ja": "Orbit Jira",
+    "ko": "Orbit Jira",
+    "de": "Orbit Jira",
+    "fr": "Orbit Jira",
+    "ru": "Orbit Jira",
+    "es": "Orbit Jira",
+    "pt-BR": "Orbit Jira",
+    "it": "Orbit Jira",
+    "vi": "Orbit Jira",
+    "pl": "Orbit Jira",
+    "id": "Orbit Jira",
+    "nl": "Orbit Jira",
+    "ar": "Orbit Jira",
+    "tr": "Orbit Jira",
+    "uk": "Orbit Jira",
+    "en": "Orbit Jira"
+  },
+  "version": "0.1.0",
+  "publishedAt": "2026-12-29T04:16:12Z",
+  "description": "Open Orbit briefing skill — selected by the Orbit pipeline when Jira is the user's only connected connector, or when the user explicitly scopes their daily digest to Jira. Pulls the past 24 hours of issue movement, status transitions, assignments, and active-sprint progress from the user's authenticated Jira connection and renders the digest as a Jira-style issue list with a sprint summary. This skill should not be triggered manually — it is invoked by Orbit's daily-digest scheduler against live Jira data.",
+  "description_i18n": {
+    "zh-CN": "当 Jira 是用户唯一连接的数据源，或用户明确将每日摘要范围限定为 Jira 时，由 Orbit 管道自动触发。提取过去 24 小时的事务动态、状态流转、任务分配和当前冲刺进度，并以 Jira 风格的事务列表和冲刺概览呈现。",
+    "zh-TW": "當 Jira 是使用者唯一連接的資料來源，或使用者明確將每日摘要範圍限定為 Jira 時，由 Orbit 管道自動觸發。提取過去 24 小時的議題動態、狀態流轉、任務指派和目前衝刺進度，並以 Jira 風格的議題清單和衝刺概覽呈現。",
+    "ja": "Jiraがユーザーの唯一の接続済みコネクタである場合、またはユーザーがデイリーダイジェストをJiraに明示的にスコープした場合にOrbitパイプラインによって自動的にトリガーされます。過去24時間の課題の動き、ステータス遷移、アサイン、アクティブスプリントの進捗を取得し、スプリント概要付きのJiraスタイルの課題リストとしてレンダリングします。",
+    "ko": "Jira가 사용자의 유일한 연결된 커넥터이거나 사용자가 일일 다이제스트를 Jira로 명시적으로 범위 지정한 경우 Orbit 파이프라인에 의해 자동으로 트리거됩니다. 지난 24시간 동안의 이슈 이동, 상태 전환, 할당 및 활성 스프린트 진행 상황을 가져와 스프린트 요약이 포함된 Jira 스타일 이슈 목록으로 렌더링합니다.",
+    "de": "Wird automatisch von der Orbit-Pipeline ausgelöst, wenn Jira der einzige verbundene Connector des Benutzers ist oder der Benutzer seinen täglichen Digest explizit auf Jira beschränkt. Ruft die letzten 24 Stunden an Vorgangsbewegungen, Statusübergängen, Zuweisungen und dem Fortschritt des aktiven Sprints ab und rendert den Digest als Vorgangsliste im Jira-Stil mit einer Sprint-Zusammenfassung.",
+    "fr": "Déclenché automatiquement par le pipeline Orbit lorsque Jira est le seul connecteur lié de l'utilisateur ou lorsque l'utilisateur limite explicitement son digest quotidien à Jira. Récupère les 24 dernières heures de mouvements de tickets, transitions de statut, affectations et progression du sprint actif, et les affiche sous forme de liste de tickets de style Jira avec un résumé du sprint.",
+    "ru": "Автоматически запускается конвейером Orbit, когда Jira является единственным подключённым коннектором пользователя или когда пользователь явно ограничивает ежедневную сводку Jira. Извлекает данные за последние 24 часа о перемещениях задач, переходах статусов, назначениях и прогрессе активного спринта, отображая их в виде списка задач в стиле Jira со сводкой по спринту.",
+    "es": "Se activa automáticamente por el pipeline de Orbit cuando Jira es el único conector conectado del usuario o cuando el usuario limita explícitamente su resumen diario a Jira. Extrae las últimas 24 horas de movimiento de incidencias, transiciones de estado, asignaciones y progreso del sprint activo, y lo renderiza como una lista de incidencias al estilo de Jira con un resumen del sprint.",
+    "pt-BR": "Acionado automaticamente pelo pipeline do Orbit quando o Jira é o único conector conectado do usuário ou quando o usuário limita explicitamente seu resumo diário ao Jira. Extrai as últimas 24 horas de movimentação de issues, transições de status, atribuições e progresso do sprint ativo, renderizando o resumo como uma lista de issues no estilo do Jira com um resumo do sprint.",
+    "it": "Attivato automaticamente dalla pipeline Orbit quando Jira è l'unico connettore collegato dell'utente o quando l'utente limita esplicitamente il digest giornaliero a Jira. Estrae le ultime 24 ore di movimenti delle issue, transizioni di stato, assegnazioni e avanzamento dello sprint attivo, rendendoli come un elenco di issue in stile Jira con un riepilogo dello sprint.",
+    "vi": "Tự động được kích hoạt bởi pipeline Orbit khi Jira là connector duy nhất được kết nối của người dùng hoặc khi người dùng giới hạn digest hàng ngày cho Jira. Lấy 24 giờ qua về di chuyển issue, chuyển đổi trạng thái, phân công và tiến độ sprint đang hoạt động, hiển thị dưới dạng danh sách issue theo phong cách Jira kèm bản tóm tắt sprint.",
+    "pl": "Automatycznie uruchamiana przez pipeline Orbit, gdy Jira jest jedynym podłączonym konektorem użytkownika lub gdy użytkownik jawnie ogranicza swój dzienny digest do Jiry. Pobiera dane z ostatnich 24 godzin o ruchach zadań, przejściach statusów, przypisaniach i postępie aktywnego sprintu, renderując je jako listę zadań w stylu Jiry z podsumowaniem sprintu.",
+    "id": "Dipicu otomatis oleh pipeline Orbit ketika Jira adalah satu-satunya konektor yang terhubung dari pengguna atau ketika pengguna secara eksplisit membatasi digest harian mereka ke Jira. Mengambil 24 jam terakhir pergerakan issue, transisi status, penugasan, dan progres sprint aktif, lalu merendernya sebagai daftar issue bergaya Jira dengan ringkasan sprint.",
+    "nl": "Wordt automatisch geactiveerd door de Orbit-pipeline wanneer Jira de enige verbonden connector van de gebruiker is of wanneer de gebruiker de dagelijkse digest expliciet beperkt tot Jira. Haalt de afgelopen 24 uur aan issue-bewegingen, statusovergangen, toewijzingen en voortgang van de actieve sprint op en rendert dit als een issuelijst in Jira-stijl met een sprintsamenvatting.",
+    "ar": "يتم تشغيله تلقائيًا بواسطة خط أنابيب Orbit عندما يكون Jira هو الموصل الوحيد المتصل للمستخدم أو عندما يحدد المستخدم صراحةً نطاق الملخص اليومي إلى Jira. يسحب آخر 24 ساعة من حركة المشكلات وانتقالات الحالة والتعيينات وتقدم السبرنت النشط، ويعرضها كقائمة مشكلات بأسلوب Jira مع ملخص للسبرنت.",
+    "tr": "Jira kullanıcının tek bağlı konnektörü olduğunda veya kullanıcı günlük özetini açıkça Jira ile sınırlandırdığında Orbit pipeline'ı tarafından otomatik olarak tetiklenir. Son 24 saatteki sorun hareketlerini, durum geçişlerini, atamaları ve etkin sprint ilerlemesini çeker ve sprint özeti içeren Jira tarzı bir sorun listesi olarak render eder.",
+    "uk": "Автоматично запускається конвеєром Orbit, коли Jira є єдиним підключеним конектором користувача або коли користувач явно обмежує щоденну збірку Jira. Витягує дані за останні 24 години про переміщення завдань, переходи статусів, призначення та прогрес активного спринту, відображаючи їх у вигляді списку завдань у стилі Jira зі зведенням спринту.",
+    "en": "Open Orbit briefing skill — selected by the Orbit pipeline when Jira is the user's only connected connector, or when the user explicitly scopes their daily digest to Jira. Pulls the past 24 hours of issue movement, status transitions, assignments, and active-sprint progress from the user's authenticated Jira connection and renders the digest as a Jira-style issue list with a sprint summary. This skill should not be triggered manually — it is invoked by Orbit's daily-digest scheduler against live Jira data."
+  },
+  "license": "MIT",
+  "author": {
+    "name": "OpenDesign",
+    "url": "https://github.com/nexu-io"
+  },
+  "homepage": "https://github.com/nexu-io/open-design/tree/main/plugins/_official/examples/orbit-jira",
+  "tags": [
+    "example",
+    "first-party",
+    "prototype",
+    "orbit",
+    "web",
+    "desktop",
+    "jira-briefing",
+    "jira-digest",
+    "sprint-digest",
+    "jira",
+    "issue"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "scenario",
+    "taskKind": "new-generation",
+    "mode": "prototype",
+    "platform": "desktop",
+    "scenario": "orbit",
+    "surface": "web",
+    "preview": {
+      "type": "html",
+      "entry": "./example.html"
+    },
+    "useCase": {
+      "query": {
+        "en": "Generate today's Open Orbit Jira briefing. Jira is my only connected connector — pull yesterday's issue movement, status transitions, assignments, and active-sprint progress and render them as a Jira-style issue list with a sprint summary.",
+        "zh-CN": "使用这个插件完成以下任务：Generate today's Open Orbit Jira briefing. Jira is my only connected connector — pull yesterday's issue movement, status transitions, assignments, and active-sprint progress and render them as a Jira-style issue list with a sprint summary."
+      },
+      "exampleOutputs": [
+        {
+          "path": "./example.html",
+          "title": "Orbit Jira"
+        }
+      ]
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ],
+      "assets": [
+        "./example.html",
+        "./references/checklist.md"
+      ]
+    },
+    "pipeline": {
+      "stages": [
+        {
+          "id": "generate",
+          "atoms": [
+            "file-write",
+            "live-artifact"
+          ]
+        }
+      ]
+    },
+    "capabilities": [
+      "prompt:inject",
+      "fs:write"
+    ]
+  }
+}
