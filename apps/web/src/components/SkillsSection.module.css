@@ -1,0 +1,5 @@
+/* Delete failure shown under a skill row's head, aligned with the row's
+   other inline panels (the built-in override warning uses the same inset). */
+.rowError {
+  margin: 2px 14px 12px;
+}

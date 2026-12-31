@@ -978,6 +978,13 @@
   color: #ef4444;
   font-size: 12px;
 }
+.library-import-error-details {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+.library-import-error-details summary {
+  cursor: pointer;
+}
 .library-import-actions {
   display: flex;
   justify-content: flex-end;

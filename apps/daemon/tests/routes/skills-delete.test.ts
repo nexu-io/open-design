@@ -16,7 +16,7 @@
  * sibling-traversal guard so the regression cannot return.
  */
 import type http from 'node:http';
-import { mkdirSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs';
+import { chmodSync, mkdirSync, rmSync, symlinkSync, writeFileSync, existsSync } from 'node:fs';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -121,6 +121,40 @@ describe('DELETE /api/skills/:id', () => {
     expect([400, 403, 404]).toContain(resp.status);
     expect(resp.status).not.toBe(200);
   });
+
+  it('answers the built-in uninstall refusal with a coded error envelope', async () => {
+    // `color-expert` is a functional built-in under <repo>/skills, so the
+    // route resolves it and reaches uninstallById, which refuses bundled
+    // items. The status stays 403; the body must carry the same
+    // `{ error: { code, message } }` envelope as the route's 404 path so
+    // clients can localize it instead of falling back to English.
+    const resp = await fetch(`${baseUrl}/api/skills/color-expert`, { method: 'DELETE' });
+    expect(resp.status).toBe(403);
+    expect(await resp.json()).toEqual({
+      error: { code: 'BAD_REQUEST', message: 'Cannot uninstall built-in items' },
+    });
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    'answers a filesystem removal failure with a coded error envelope',
+    async () => {
+      // A read-only USER_SKILLS_DIR lets the route list the skill but makes
+      // removing its folder fail, which uninstallById reports without a
+      // status (route answers 400).
+      const dir = seedSkill('locked-skill', 'locked-skill');
+      chmodSync(userSkillsDir, 0o555);
+      try {
+        const resp = await fetch(`${baseUrl}/api/skills/locked-skill`, { method: 'DELETE' });
+        expect(resp.status).toBe(400);
+        const body = (await resp.json()) as { error: { code: string; message: string } };
+        expect(body.error.code).toBe('INTERNAL_ERROR');
+        expect(body.error.message).toMatch(/^Failed to remove: /);
+      } finally {
+        chmodSync(userSkillsDir, 0o755);
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 
   it('returns 404 for an unknown id', async () => {
     const resp = await fetch(`${baseUrl}/api/skills/does-not-exist-${Date.now()}`, {

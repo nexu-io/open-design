@@ -10651,7 +10651,12 @@ async function runSkillUninstall(rest) {
     if (flags.json) {
       console.log(JSON.stringify({ ok: false, id, status: resp.status, error: body?.error ?? null }));
     } else {
-      console.error(`DELETE /api/skills/${id} failed: ${resp.status} ${body?.error ?? ''}`.trim());
+      // The route answers `{ error: { code, message } }`; older daemons sent
+      // `{ error: '<message>' }`.
+      const error = body?.error;
+      const message = typeof error === 'string' ? error : error?.message ?? '';
+      const code = typeof error === 'object' && error?.code ? ` (${error.code})` : '';
+      console.error(`DELETE /api/skills/${id} failed: ${resp.status} ${message}${code}`.trim());
     }
     process.exit(1);
   }
