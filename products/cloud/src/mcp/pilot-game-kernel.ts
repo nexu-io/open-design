@@ -281,7 +281,7 @@ const buildPilotTools = (community: boolean, agent = false): readonly KernelTool
   ),
   buildScopedKernelTool(
     'opendesign_verify',
-    'Validate or inspect a project (studio auto-inferred from verifier if omitted). Game: verifier=validate (optional params.selfTestReport) or verifier=compliance checks the mounted game revision; run browser playtests and window.__omGame.runSelfTests() in your sandbox Chromium, and logic.js in Node. Motion: verifier=info|lint inspects composition elements and tracks. TV: verifier=canvas_audit|interactive_audit runs read-only deterministic wiring or branching audits.',
+    'Validate or inspect a project (studio auto-inferred from verifier if omitted). Game: verifier=validate (optional params.selfTestReport) or verifier=compliance checks the mounted game revision; run browser playtests and window.__omGame.runSelfTests() in your sandbox Chromium, and logic.js in Node. Motion: info inspects elements and tracks; lint reports render blockers and diagnostics across the project or params.compositionPath. TV: verifier=canvas_audit|interactive_audit runs read-only deterministic wiring or branching audits.',
     ['canvasId', 'params'],
     { verifier: Object.keys(PILOT_VERIFIER_OWNER) },
     { studios: ['game', 'motion', 'tv'], projectIdRequired: true, requiredExtra: ['studio_optional'] },

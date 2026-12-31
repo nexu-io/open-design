@@ -154,6 +154,7 @@ export interface McpDomainPorts extends AccountPlanSource {
   htmlCommunity?: import('../services/html-community/service.ts').HtmlCommunityService;
   componentFiles?: MotionComponentFiles;
   projects?: {
+    lintProject?(auth: AuthContext, args: { projectId: string; compositionPath?: string }): Promise<Record<string, unknown>>;
     getProject(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
     createProject(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
     editProject(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;

@@ -1150,6 +1150,17 @@ export function preparePilotMotionOperation(
           if (!ports.projects) {
             throw new CloudError('SERVICE_UNAVAILABLE', 'Project service is not wired', { status: 503, applied: false });
           }
+          if (verifier === 'lint') {
+            if (!ports.projects.lintProject) {
+              throw new CloudError('SERVICE_UNAVAILABLE', 'Motion lint is not wired', { status: 503, applied: false });
+            }
+            // An omitted path checks the entire project, including sub-compositions.
+            const lint = await ports.projects.lintProject(auth, {
+              projectId,
+              ...(safeParams.compositionPath !== undefined ? { compositionPath: inspect.compositionPath } : {}),
+            });
+            return { studio: 'motion', projectId, verifier, ...lint };
+          }
           const inspected = await ports.projects.getProject(auth, { projectId, inspect });
           return {
             studio: 'motion',

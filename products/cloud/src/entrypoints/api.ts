@@ -377,6 +377,7 @@ import {
 } from '../../gateway/cloud/pilot/models.ts';
 import { ShelfLibraryFileStore, type LibraryFileStore } from '../services/shelf-asset-store.ts';
 import { resolveQueuedCapPerWorkspace } from '../workers/media-queue-policy.ts';
+import { lintProjectInMemory } from '../studio/engine/lint-project.ts';
 import { PREVIEW_BRIDGE_ASSET_RE, PREVIEW_BRIDGE_PATH } from '../studio/engine/preview-bridge.ts';
 import { BROWSER_EXPORT_VENDOR_PATH } from '../studio/routes/preview.ts';
 import { isAssetLease, renewAssetLease, resolveAssetWorkspace } from '../auth/preview-asset-lease.ts';
@@ -2005,6 +2006,26 @@ export function createMcpDomainPorts(deps: {
   return {
     componentFiles: deps.files,
     projects: {
+      async lintProject(auth, { projectId, compositionPath }) {
+        const entryFile = compositionPath && normalizeSafeProjectPath(compositionPath);
+        if (entryFile && !/\.html?$/i.test(entryFile)) {
+          throw new CloudError('INVALID_ARGUMENT', 'Lint an HTML composition.', { status: 400 });
+        }
+        const project = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
+        const virtual = await deps.files.loadVirtualProject(auth, projectId);
+        const current = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
+        if (virtual.revision !== project.revision || current.revision !== project.revision ||
+            current.currentVersionId !== project.currentVersionId) {
+          throw new CloudError('VERSION_CONFLICT', 'The project changed during lint. Read it again.', { status: 409 });
+        }
+        const lint = await lintProjectInMemory(virtual, { entryFile });
+        return {
+          projectId, revision: current.revision, currentVersionId: current.currentVersionId,
+          ...(entryFile ? { compositionPath: entryFile } : {}),
+          ok: !lint.blocksRender, blocksRender: lint.blocksRender,
+          errors: lint.errorCount, warnings: lint.warningCount, diagnostics: lint.diagnostics,
+        };
+      },
       async getProject(auth, args) {
         const projectId = typeof args.projectId === 'string' ? args.projectId : undefined;
         if (args.file && !projectId) throw new CloudError('INVALID_ARGUMENT', 'A file read requires an explicit projectId.', { status: 400 });
