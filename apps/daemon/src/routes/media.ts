@@ -177,6 +177,7 @@ function mediaProviderId(model: string): string | undefined {
   if (registered) return registered;
   if (model.startsWith('fal-ai/')) return 'fal';
   if (model.startsWith('aihubmix-')) return 'aihubmix';
+  if (model.startsWith('atlascloud/')) return 'atlascloud';
   return undefined;
 }
 

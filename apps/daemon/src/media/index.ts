@@ -445,6 +445,17 @@ export async function generateMedia(args: {
         provider: 'vela',
         caps: surface === 'image' ? ['t2i', 'i2i'] : ['t2v', 'i2v'],
       };
+    } else if ((surface === 'image' || surface === 'video') && /^atlascloud\//.test(model)) {
+      // Any Atlas Cloud image/video model id works verbatim after the
+      // `atlascloud/` prefix, so synthesize a def like the fal-ai/* path.
+      isCatalogBypass = true;
+      def = {
+        id: model,
+        label: model,
+        hint: 'Atlas Cloud',
+        provider: 'atlascloud',
+        caps: surface === 'image' ? ['t2i'] : ['t2v'],
+      };
     } else if (/^aihubmix-/.test(model)) {
       // AIHubMix image/audio models are discovered live from its catalogue
       // (GET /api/v1/models?type=image_generation), so most ids are NOT in the
@@ -805,6 +816,11 @@ export async function generateMedia(args: {
       suggestedExt = result.suggestedExt;
     } else if (def.provider === 'fishaudio' && surface === 'audio') {
       const result = await renderFishAudioTTS(ctx, credentials);
+      bytes = result.bytes;
+      providerNote = result.providerNote;
+      suggestedExt = result.suggestedExt;
+    } else if (def.provider === 'atlascloud' && (surface === 'image' || surface === 'video')) {
+      const result = await renderAtlasCloud(ctx, credentials, surface, args.onProgress);
       bytes = result.bytes;
       providerNote = result.providerNote;
       suggestedExt = result.suggestedExt;
@@ -3871,6 +3887,145 @@ async function renderFalVideo(ctx: MediaContext, credentials: ProviderConfig, on
     bytes,
     providerNote: `fal/${endpoint} · ${aspectRatio}${durationPart} · ${bytes.length} bytes`,
     suggestedExt: '.mp4',
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Provider: Atlas Cloud — async prediction API for image + video.
+//
+//   POST {base}/api/v1/model/generateImage | generateVideo   body: { model, prompt, ... }
+//        → { data: { id, status } }
+//   GET  {base}/api/v1/model/prediction/{id}
+//        → { data: { status: processing|completed|succeeded|failed, outputs: [url], error } }
+//
+// Model ids are `atlascloud/<wire model>`; the prefix is stripped before the
+// request. Image sizes are "W*H"; video takes ratio + duration.
+// ---------------------------------------------------------------------------
+
+const ATLASCLOUD_IMAGE_SIZES: Record<string, string> = {
+  '1:1':  '1024*1024',
+  '16:9': '1344*768',
+  '9:16': '768*1344',
+  '4:3':  '1152*864',
+  '3:4':  '864*1152',
+};
+
+const ATLASCLOUD_VIDEO_RATIOS = new Set(['16:9', '4:3', '1:1', '3:4', '9:16', '21:9']);
+
+function atlascloudMaxPollMs(defaultMs: number): number {
+  const v = Number(process.env.OD_ATLASCLOUD_MAX_POLL_MS);
+  return Number.isFinite(v) && v >= 30_000 ? v : defaultMs;
+}
+
+async function renderAtlasCloud(
+  ctx: MediaContext,
+  credentials: ProviderConfig,
+  surface: 'image' | 'video',
+  onProgress?: ProgressFn,
+): Promise<RenderResult> {
+  if (!credentials.apiKey) {
+    throw new Error(`no Atlas Cloud API key — configure it in ${SETTINGS_MEDIA_PROVIDERS_PATH} or set ATLASCLOUD_API_KEY`);
+  }
+  const base = (credentials.baseUrl || 'https://api.atlascloud.ai').replace(/\/$/, '');
+  const wireModel = (credentials.model || ctx.model).replace(/^atlascloud\//, '');
+  const headers = {
+    'authorization': `Bearer ${credentials.apiKey}`,
+    'content-type': 'application/json',
+  };
+
+  const input: Record<string, unknown> = { model: wireModel };
+  let sizeLabel: string;
+  let endpoint: string;
+  if (surface === 'image') {
+    endpoint = 'generateImage';
+    sizeLabel = ATLASCLOUD_IMAGE_SIZES[ctx.aspect ?? '1:1'] ?? '1024*1024';
+    input.prompt = ctx.prompt || 'A high-quality image.';
+    input.size = sizeLabel;
+    input.num_images = 1;
+  } else {
+    endpoint = 'generateVideo';
+    const ratio = ctx.aspect && ATLASCLOUD_VIDEO_RATIOS.has(ctx.aspect) ? ctx.aspect : '16:9';
+    const seconds = ctx.length ?? 5;
+    sizeLabel = `${ratio} · ${seconds}s`;
+    input.prompt = ctx.prompt || 'A short cinematic clip.';
+    input.ratio = ratio;
+    input.duration = seconds;
+  }
+
+  const submitResp = await fetch(`${base}/api/v1/model/${endpoint}`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(input),
+  });
+  const submitText = await submitResp.text();
+  if (!submitResp.ok) {
+    throw new Error(`atlascloud submit ${submitResp.status}: ${truncate(submitText, 240)}`);
+  }
+  let submitData: any;
+  try { submitData = JSON.parse(submitText); } catch {
+    throw new Error(`atlascloud submit non-JSON: ${truncate(submitText, 200)}`);
+  }
+  const predictionId: string | undefined = submitData?.data?.id;
+  if (!predictionId) {
+    throw new Error(`atlascloud submit missing data.id: ${truncate(submitText, 200)}`);
+  }
+
+  const maxMs = atlascloudMaxPollMs(surface === 'image' ? 5 * 60 * 1000 : 10 * 60 * 1000);
+  const startedAt = Date.now();
+  let lastStatus = '';
+  if (onProgress) {
+    onProgress(`atlascloud ${wireModel} task ${predictionId.slice(0, 8)} accepted; polling…`);
+  }
+  let outputUrl: string | null = null;
+  let firstPoll = true;
+  while (Date.now() - startedAt < maxMs) {
+    if (!firstPoll) await sleep(3000);
+    firstPoll = false;
+    const pollResp = await fetch(
+      `${base}/api/v1/model/prediction/${encodeURIComponent(predictionId)}`,
+      { headers },
+    );
+    const pollText = await pollResp.text();
+    if (!pollResp.ok) {
+      throw new Error(`atlascloud poll ${pollResp.status}: ${truncate(pollText, 240)}`);
+    }
+    let pollData: any;
+    try { pollData = JSON.parse(pollText); } catch {
+      throw new Error(`atlascloud poll non-JSON: ${truncate(pollText, 200)}`);
+    }
+    const data = pollData?.data ?? {};
+    lastStatus = String(data.status || '').toLowerCase();
+    if (onProgress) {
+      const elapsed = Math.round((Date.now() - startedAt) / 1000);
+      onProgress(`atlascloud task ${predictionId.slice(0, 8)} status=${lastStatus || 'pending'} (${elapsed}s)`);
+    }
+    if (lastStatus === 'completed' || lastStatus === 'succeeded') {
+      const first = Array.isArray(data.outputs) ? data.outputs[0] : null;
+      outputUrl = typeof first === 'string' ? first : null;
+      if (!outputUrl) {
+        throw new Error(`atlascloud ${surface} missing outputs[0]: ${truncate(pollText, 200)}`);
+      }
+      break;
+    }
+    if (lastStatus === 'failed') {
+      throw new Error(`atlascloud task failed: ${truncate(String(data.error || 'unknown error'), 200)}`);
+    }
+  }
+  if (!outputUrl) {
+    const elapsed = Math.round((Date.now() - startedAt) / 1000);
+    throw new Error(
+      `atlascloud timed out after ${elapsed}s (last status: ${lastStatus || 'unknown'}). ` +
+      `Raise OD_ATLASCLOUD_MAX_POLL_MS to extend the ceiling.`,
+    );
+  }
+  const dlResp = await fetch(outputUrl);
+  if (!dlResp.ok) throw new Error(`atlascloud ${surface} download ${dlResp.status}`);
+  const bytes = Buffer.from(await dlResp.arrayBuffer());
+  if (bytes.length === 0) throw new Error(`atlascloud ${surface} returned zero bytes`);
+  return {
+    bytes,
+    providerNote: `atlascloud/${wireModel} · ${sizeLabel} · ${bytes.length} bytes`,
+    suggestedExt: surface === 'image' ? sniffImageExt(bytes) : '.mp4',
   };
 }
 
