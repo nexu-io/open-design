@@ -54,7 +54,7 @@ describe('restored comment appearance', () => {
     });
     expect(values['.comment-float-host']).toMatchObject({ width: 'min(320px, calc(100vw - 32px))' });
     expect(values['.split:has(> .comment-float-host:not(:empty)) .viewer-body']).toMatchObject({
-      'padding-right': 'max(0px, min(348px, calc(100% - 160px)))',
+      'margin-right': 'max(0px, min(348px, calc(100% - 160px)))',
     });
   });
 });

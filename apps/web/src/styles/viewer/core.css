@@ -1558,6 +1558,7 @@
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }
+.preview-viewport:not(.preview-viewport-desktop).comment-preview-layer-with-deck-rail .comment-preview-canvas,
 .preview-viewport:not(.preview-viewport-desktop) .preview-frame-clip,
 .preview-viewport:not(.preview-viewport-desktop):not(.comment-preview-layer-with-side-dock) .comment-preview-canvas,
 .preview-viewport:not(.preview-viewport-desktop).manual-edit-workspace .manual-edit-canvas {
@@ -1566,13 +1567,13 @@
   max-width: none;
   max-height: none;
   flex: 0 0 auto;
-  border: 1px solid var(--border-strong);
+  outline: 1px solid var(--border-strong);
   border-radius: 18px;
   overflow: hidden;
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.22);
   background: var(--bg-panel);
 }
-.preview-viewport:not(.preview-viewport-desktop).comment-preview-layer-with-side-dock .comment-preview-canvas {
+.preview-viewport:not(.preview-viewport-desktop).comment-preview-layer-with-side-dock:not(.comment-preview-layer-with-deck-rail) .comment-preview-canvas {
   width: auto;
   height: auto;
 }

@@ -386,6 +386,7 @@ type CommentPreviewCanvasOptions = {
   viewport?: PreviewViewportId;
 };
 type PreviewScaleOptions = {
+  deckRailWidth?: number;
   canvasPadding?: number;
 };
 type PreviewViewportPreset = {
@@ -1180,6 +1181,7 @@ function previewViewportStyle(
     '--preview-viewport-height': `${preset.height}px`,
     '--preview-scale': effectiveScale,
     '--preview-user-scale': previewScale,
+    ...(options?.deckRailWidth ? { '--deck-compact-rail-width': `${options.deckRailWidth}px` } : {}),
   };
 }
 
@@ -1231,7 +1233,7 @@ export function effectivePreviewScale(
   const preset = PREVIEW_VIEWPORT_PRESETS.find((item) => item.id === viewport);
   if (!preset?.width || !preset.height || !canvasSize?.width || !canvasSize.height) return previewScale;
   const canvasPadding = options?.canvasPadding ?? 48;
-  const availableWidth = Math.max(1, canvasSize.width - canvasPadding);
+  const availableWidth = Math.max(1, canvasSize.width - canvasPadding - (options?.deckRailWidth ?? 0));
   const availableHeight = Math.max(1, canvasSize.height - canvasPadding);
   const fitScale = Math.min(1, availableWidth / preset.width, availableHeight / preset.height);
   return Math.min(previewScale, fitScale);
@@ -9967,7 +9969,6 @@ function HtmlViewer({
   const [_speakerNotesSaving, setSpeakerNotesSaving] = useState(false);
   const [speakerNotesStatus, setSpeakerNotesStatus] = useState<'saved' | 'error' | null>(null);
   const speakerNotesTextareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const boardPreviewScaleOptions = localCommentSideDockActive ? { canvasPadding: 0 } : undefined;
   const shareRef = useRef<HTMLDivElement | null>(null);
   /*
    * 菜单开在哪儿。
@@ -10401,17 +10402,6 @@ function HtmlViewer({
   ]);
   const previewZoomText = zoomPercentLabel(previewZoomPercent);
   const zoomLevelActive = (level: number) => Math.abs(previewZoomPercent - level) < 0.001;
-  const overlayPreviewScale = effectivePreviewScale(
-    previewViewport,
-    previewScale,
-    boardPreviewCanvasSize,
-    boardPreviewScaleOptions,
-  );
-  const overlayPreviewTransform: PreviewOverlayTransform = {
-    scale: overlayPreviewScale,
-    offsetX: 0,
-    offsetY: 0,
-  };
   const showDeckNavigation = effectiveDeck && (slideState === null || slideState.count > 0);
   const activeDeckSlideIndex =
     slideState?.active ??
@@ -10428,6 +10418,24 @@ function HtmlViewer({
   const showSpeakerNotesPanel = source !== null && effectiveDeck && mode === 'preview';
   const activeSpeakerNote = speakerNotes[activeDeckSlideIndex] ?? '';
   const deckSlideTotal = Math.max(deckSlideCount, speakerNotes.length, showDeckNavigation ? 1 : 0);
+  // Independent of the rail's lazy per-slide documents so a collapsed rail
+  // (which unmounts DeckThumbnailRail entirely) still renders its toggle.
+  const showDeckThumbnailRail = effectiveDeck && source !== null && deckSlideTotal > 0 && !manualEditMode;
+  const boardPreviewScaleOptions: PreviewScaleOptions = {
+    canvasPadding: localCommentSideDockActive ? 0 : undefined,
+    deckRailWidth: showDeckThumbnailRail && !deckThumbnailsCollapsed ? 56 : 0,
+  };
+  const overlayPreviewScale = effectivePreviewScale(
+    previewViewport,
+    previewScale,
+    boardPreviewCanvasSize,
+    boardPreviewScaleOptions,
+  );
+  const overlayPreviewTransform: PreviewOverlayTransform = {
+    scale: overlayPreviewScale,
+    offsetX: 0,
+    offsetY: 0,
+  };
   // Fire the deck_viewer surface_view once per opened artifact, the first time
   // its HTML is recognized as a slide deck and the slide chrome mounts. This is
   // the entry/denominator for the deck experience funnel. Keyed by
@@ -16828,9 +16836,6 @@ function HtmlViewer({
     && useUrlLoadPreview
     && manualEditUrlHandoffEligible;
   const showPreviewToolbarControls = mode === 'preview';
-  // Independent of the rail's lazy per-slide documents so a collapsed rail
-  // (which unmounts DeckThumbnailRail entirely) still renders its toggle.
-  const showDeckThumbnailRail = effectiveDeck && source !== null && deckSlideTotal > 0 && !manualEditMode;
   const showDeckFloatingNav = effectiveDeck && deckSlideTotal > 0 && !manualEditMode && !inTabPresent;
   const deckNavTotal = Math.max(deckSlideTotal, activeDeckSlideIndex + 1, 1);
   const versioningAvailable = isHtmlVersionableFile(file);
