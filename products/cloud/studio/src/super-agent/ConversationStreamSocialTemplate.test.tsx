@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { seedHomeDraft } from './homeDraft.test-utils';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -198,18 +199,12 @@ const gameChip = () => container!.querySelector<HTMLElement>('.om-sa-game-remix-
 const uploadChip = () => container!.querySelector<HTMLButtonElement>('.om-sa-social-upload-chip');
 const fileInput = () => container!.querySelector<HTMLInputElement>('input[type="file"]:not([webkitdirectory])')!;
 
-async function pickHomeStarter(label: string) {
-  const button = [...container!.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.includes(label));
-  expect(button, `home starter "${label}"`).toBeTruthy();
-  await act(async () => { button!.click(); });
-  await flush();
-}
-
 it('replaces an untouched Apex Drift home starter when remixing a social template without a note', async () => {
   const harness = createHarness();
   await flush();
 
-  await pickHomeStarter('Apex Drift 3D game');
+  await seedHomeDraft('Apex Drift 3D game');
+  await flush();
   expect(gameChip()?.textContent).toBe('Apex Drift 3D game');
   expect(editor().textContent).toContain('3D drift racer');
 
@@ -230,7 +225,8 @@ it('switches both directions between Apex Drift and social templates while prese
   await flush();
 
   await typeInComposer(editor(), 'Keep my cozy dog note.');
-  await pickHomeStarter('Apex Drift 3D game');
+  await seedHomeDraft('Apex Drift 3D game');
+  await flush();
   expect(gameChip()?.textContent).toBe('Apex Drift 3D game');
   expect(editor().textContent).toContain('Keep my cozy dog note.');
   expect(editor().textContent).toContain('3D drift racer');
@@ -244,7 +240,8 @@ it('switches both directions between Apex Drift and social templates while prese
   expect(harness.getAttachments().map(item => item.id)).toEqual(['photo-1', 'surprise-unboxing']);
 
   // Direction 2: Social template -> Apex Drift (drops social template, keeps photo + notes + game chip).
-  await pickHomeStarter('Apex Drift 3D game');
+  await seedHomeDraft('Apex Drift 3D game');
+  await flush();
   expect(gameChip()?.textContent).toBe('Apex Drift 3D game');
   expect(harness.getAttachments().map(item => item.id)).toEqual(['photo-1']);
   expect(editor().textContent).toContain('Keep my cozy dog note.');

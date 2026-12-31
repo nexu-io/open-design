@@ -17,7 +17,7 @@ import { mergeSeededOptionTags } from './mergeSeededOptionTags';
 import { ComposerHandoff, useComposerHandoff } from './ComposerHandoff';
 import { gameOptionsDifferFrom } from './gameRemixOptions';
 import { createPortal } from 'react-dom';
-import { hasUnsentDraft, type HomeStarter } from './composerDraftTypes';
+import { hasUnsentDraft } from './composerDraftTypes';
 import type { AssetDraft } from '../motion/AssetComposer';
 import { readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 import { isUnsent as isUnsentAssetDraft } from '../motion/studioDraftContent';
@@ -383,7 +383,6 @@ export function ConversationStream({
   onOpenRuntimeSettings,
   onOpenModelSettings,
   onOpenGameStudio,
-  onOpenModelHub,
   homeTemplates, onError, onHasDraftChange,
 }: {
   onHasDraftChange?: (hasDraft: boolean) => void; active?: boolean;
@@ -1244,7 +1243,7 @@ export function ConversationStream({
     return () => window.clearInterval(timer);
   }, [active, showPromptSuggestions, pauseMotionPrompts, pauseHomePrompts, isHomeComposer, placeholderPrompts.length]);
   useEffect(() => {
-    if (!active || !showPromptStarters || routeCtx.suppressed) return;
+    if (!active || isHomeComposer || !showPromptStarters || routeCtx.suppressed) return;
     trackV2ElementViewed(
       {
         page: routeCtx.page,
@@ -1254,7 +1253,7 @@ export function ConversationStream({
       },
       { viewKey: `onboarding_prompt_starters:${starterStudio}`, studio: routeCtx.studio },
     );
-  }, [active, showPromptStarters, starterStudio, routeCtx.suppressed, routeCtx.page, routeCtx.scene, routeCtx.studio]);
+  }, [active, isHomeComposer, showPromptStarters, starterStudio, routeCtx.suppressed, routeCtx.page, routeCtx.scene, routeCtx.studio]);
   const preserveStudioDraft = activeMode?.id === 'motion' || activeMode?.id === 'design';
   // Keep Create on its own landing page and draft. Only Send enters the game remix flow.
   const setHomeGame = useCallback((game: ReturnType<typeof gameStarterOptions>) => {
@@ -1333,16 +1332,6 @@ export function ConversationStream({
   parkedDraftsRef.current = parkedDrafts;
   const resolvedDraftAccountUserId = resolveDraftAccountUserId(draftOwner, draftAccountUserId);
   const previousDraft = useRef({ draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
-  const pendingStarter = useRef<HomeStarter | null>(null);
-  const applyHomeStarter = ({ mode, designModule, options }: HomeStarter) => {
-    enterMode(mode, designModule, options, [
-      'mode',
-      ...Object.keys(options ?? {}),
-      ...(designModule ? [designModule === 'image' ? 'designFormat' : 'designScenario'] : []),
-    ], true);
-    focusComposerAfterModeChange();
-  };
-
   const { recoveredWorkspaceDraft, copiedRecoveredDraft, setCopiedRecoveredDraft } = useRecoveredWorkspaceDraft(resolvedDraftAccountUserId);
 
   // Protect unsent text & attachments across workspace switches (OPEND-8266 review #03).
@@ -1369,8 +1358,6 @@ export function ConversationStream({
     previousDraft.current = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
     if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner) return;
     const drafts = studioDrafts.current;
-    const starter = pendingStarter.current;
-    pendingStarter.current = null;
     const readOutgoingDraftContent = (outgoingKey: DraftKey | null) => {
       if (outgoingKey && composerRef.current && composerOwnerKeyRef.current === outgoingKey) {
         return composerRef.current.getSnapshot();
@@ -1435,8 +1422,6 @@ export function ConversationStream({
       modeOptions: initialModeOptions(),
       editedKeys: [], appliedMoneyDefaultPortrait: false, starter: null, example: null,
     }, true);
-    // A shortcut may add a prompt or select a module, but only in the destination draft.
-    if (starter?.mode === draftStudio) applyHomeStarter(starter);
   });
 
   const fillStudioStarter = useCallback((prompt: string) => {
@@ -3797,54 +3782,32 @@ export function ConversationStream({
             <CreationHome
               active={active}
               templates={homeTemplates}
-              onModeIntent={() => {
-                void warmModule(() => import('./ModeResourceShowcase'));
-                void warmModule(() => import('./ModeComposerControls'));
+              onShortcutSend={async (prompt, prepare, signal) => {
+                if (signInToSend) {
+                  await startSignInToSend();
+                  return false;
+                }
+                if (uploading || loading || sending || hasPendingApproval || !runnableEngines.length) {
+                  throw new Error(t('Cannot send right now. Please try again later.'));
+                }
+                const scope = effectiveScopeKeyRef.current;
+                const prepared = await prepare(activeUploadChatIdRef.current);
+                if (signal.aborted || !activeRef.current || scope !== effectiveScopeKeyRef.current) return false;
+                if (prepared.attachments.length) onResourcesUploaded?.();
+                return onSend(prompt, {
+                  overrideAttachments: prepared.attachments,
+                  hiddenInstructions: prepared.instructions,
+                  interactionTrack: 'direct',
+                  keepDraftAttachments: true,
+                });
               }}
-              onHomePrompt={prompt => {
+              onHomePrompt={(prompt, starter?: StudioPromptStarter) => {
                 setCreationType('agent');
-                applyHomeExample(prompt);
+                applyHomeExample(prompt, starter);
               }}
               composer={landingComposer}
               media={{ owner: draftOwner, visited: visitedMedia, type: mediaMode ? creationType : 'agent', scrollRef: listRef,
                 guest: cloudGuest, onJobs: (jobs, tool) => media.append(undefined, jobs, tool, { navigate: creationTypeRef.current === tool.kind }), onChange: changeCreationType }}
-              examples={isHomeComposer && showPromptStarters && (
-                <div className="om-sa-prompt-starters" role="group" aria-label={t('Quick start prompts')} data-composer-source>
-                  {visibleStarters.map((starter, index) => (
-                    <PromptStarterCard
-                      key={starter.id}
-                      coverUrl={starter.coverUrl}
-                      title={starter.hint}
-                      preview={starter.preview}
-                      onClick={() => {
-                    dismissStarterHand();
-                    setCreationType('agent');
-                    applyStarterPrompt(starter, index + 1);
-                  }}
-                    >
-                      <span className="om-sa-prompt-starter-title">{starter.label}</span>
-                    </PromptStarterCard>
-                  ))}
-                </div>
-              )}
-              onOpenModelHub={onOpenModelHub}
-              onEnterMode={(mode, designModule, options) => {
-                if (mode === 'game' && onOpenGameStudio && onChangeRequestedMode) {
-                  onOpenGameStudio();
-                  return;
-                }
-                if (onChangeRequestedMode && (mode === 'design' || (mode === 'motion' && options?.motionEngine !== 'video-model'))) {
-                  if (options || designModule) pendingStarter.current = { mode, designModule, options };
-                  else focusComposerAfterModeChange();
-                  if (mode === 'design') onChangeRequestedMode(mode, designModule ?? null);
-                  else onChangeRequestedMode(mode);
-                  return;
-                }
-                // Standalone workspaces switch locally without a mode route.
-                resetModeOptions();
-                applyHomeStarter({ mode, designModule, options });
-                if (mode === 'game') onOpenGameStudio?.();
-              }}
             />
           )
         ) : (

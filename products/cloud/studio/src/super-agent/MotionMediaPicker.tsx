@@ -11,7 +11,7 @@ import type { MotionScene } from './motionStarterCards';
 import { isMotionMedia } from './useMotionPreviewTracking';
 export { isMotionMedia };
 
-const AssetPicker = preloadableLazyWithChunkReload(() =>
+export const AssetPicker = preloadableLazyWithChunkReload(() =>
   Promise.all([
     import('../motion/AssetBrowser'),
     ensureActiveLocaleNamespaces(['assets']).catch(error => {
@@ -37,6 +37,21 @@ function MediaArtwork({ item, preview = false }: { item: Attachment; preview?: b
 }
 
 const noLocalFiles: File[] = [];
+
+// Keep the click point attached to the button when the composer scrolls.
+export function pointerAnchor(event: Event, trigger?: Element) {
+  if (!trigger || !(event instanceof MouseEvent) || !event.detail) return undefined;
+  const rect = trigger.getBoundingClientRect();
+  const x = event.clientX - rect.left;
+  const y = event.clientY - rect.top;
+  return {
+    contextElement: trigger,
+    getBoundingClientRect() {
+      const { left, top } = trigger.getBoundingClientRect();
+      return new DOMRect(left + x, top + y, 0, 0);
+    },
+  };
+}
 
 export function MotionMediaPicker({ tracking, scene, accept = 'image/*,video/*,audio/*', items, attachments, localFiles = noLocalFiles, onRemoveLocal, disabled, uploading, onUpload, onAddAssets, onPreview, onRemove }: {
   tracking?: ReturnType<typeof motionComposerTracking>;

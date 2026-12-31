@@ -71,7 +71,7 @@ function Home({ guest = false, initialType, onJobs }: {
     <button type="button" data-switch-agent onClick={() => handleChange('agent')}>To Agent</button>
     <button type="button" data-switch-image onClick={() => handleChange('image')}>To Image</button>
     <CreationHome active composer={<div>Agent</div>} templates={null} examples={null}
-      onHomePrompt={vi.fn()} onEnterMode={vi.fn()}
+      onHomePrompt={vi.fn()} onShortcutSend={vi.fn()}
       media={{ type, guest, scrollRef: { current: null }, onChange: handleChange, onJobs, visited }} />
   </>;
 }
@@ -129,7 +129,7 @@ it('restores a home image login after redirect and submits the saved draft only 
   expect(generate).not.toHaveBeenCalled();
   await act(async () => loaded());
   expect(container.querySelector('[data-draft]')?.getAttribute('data-draft')).toBe(imageKey);
-  expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', prompt }));
+  expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', prompt }), 'design');
   expect(hasPendingGuestStudioAutoSubmit(imageKey)).toBe(false);
   await reload();
   await showHome();
