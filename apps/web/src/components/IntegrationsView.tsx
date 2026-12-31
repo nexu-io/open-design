@@ -20,7 +20,8 @@ export type IntegrationTab = 'mcp' | 'connectors' | 'skills' | 'use-everywhere';
 
 interface Props {
   config: AppConfig;
-  initialTab?: IntegrationTab;
+  activeTab: IntegrationTab;
+  onTabChange: (tab: IntegrationTab) => void;
   composioConfigLoading?: boolean;
   onConfigPersist: (config: AppConfig) => Promise<void> | void;
   onPersistComposioKey: (composio: AppConfig['composio']) => Promise<void> | void;
@@ -46,7 +47,8 @@ function integrationTabToTrackingElement(
 
 export function IntegrationsView({
   config,
-  initialTab = 'mcp',
+  activeTab,
+  onTabChange,
   composioConfigLoading = false,
   onConfigPersist,
   onPersistComposioKey,
@@ -61,14 +63,9 @@ export function IntegrationsView({
     integrationsPageViewFiredRef.current = true;
     trackPageView(analytics.track, { page_name: 'integrations' });
   }, [analytics.track]);
-  const [activeTab, setActiveTab] = useState<IntegrationTab>(initialTab);
   usePageNavigationReady({ page: 'integrations', visible: true, ready: activeTab === 'use-everywhere' || (activeTab === 'connectors' && !composioConfigLoading) });
   const [localConfig, setLocalConfig] = useState<AppConfig>(config);
   const localConfigRef = useRef(localConfig);
-
-  useEffect(() => {
-    setActiveTab(initialTab);
-  }, [initialTab]);
 
   useEffect(() => {
     setLocalConfig((current) => {
@@ -152,7 +149,7 @@ export function IntegrationsView({
                   area: 'integrations_tab',
                   element: integrationTabToTrackingElement(tab.id),
                 });
-                setActiveTab(tab.id);
+                onTabChange(tab.id);
               }}
               data-testid={`integrations-tab-${tab.id}`}
             >
@@ -204,7 +201,7 @@ export function IntegrationsView({
         {activeTab === 'use-everywhere' ? (
           <div className="integrations-view__use-everywhere">
             <UseEverywhereGuidePanel
-              onOpenSettings={() => setActiveTab('mcp')}
+              onOpenSettings={() => onTabChange('mcp')}
               {...(liveDaemonUrl ? { daemonUrl: liveDaemonUrl } : {})}
             />
           </div>
