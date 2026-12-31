@@ -62,7 +62,7 @@ export abstract class HtmlModerationService {
   }
 
   protected scheduleSeoEnrichment(item: HtmlCommunityItem, htmlSource?: string | null, screening = false): void {
-    const task = this.runSeoEnrichment(item, htmlSource, screening);
+    const task = this.runSeoEnrichment(item, htmlSource, screening ? 'screening' : 'automatic');
     if (!screening || !this.enqueueReview) {
       void task.catch(() => warnSeo('background'));
       return;
@@ -76,8 +76,11 @@ export abstract class HtmlModerationService {
 
   private async runSeoEnrichment(
     item: HtmlCommunityItem,
-    htmlSource?: string | null, screening = false,
+    htmlSource: string | null | undefined,
+    trigger: 'automatic' | 'screening' | 'admin',
   ): Promise<HtmlCommunityItem> {
+    const screening = trigger === 'screening';
+    const manual = trigger === 'admin';
     const eligible = (row: HtmlCommunityItem) => screening
       ? row.visibility === 'public' && row.moderationStatus === 'pending' : acceptsSeoDraft(row);
     if (!eligible(item)) return item;
@@ -92,7 +95,7 @@ export abstract class HtmlModerationService {
     const hash = createHash('sha256').update(JSON.stringify([
       current.title, current.description, current.category, current.tags, resolvedHtml,
     ])).digest('hex');
-    if (current.seoEnrichment?.contentHash === hash) return current;
+    if (!manual && current.seoEnrichment?.contentHash === hash) return current;
     let denied = false;
     const result = await enrichHtmlSubmissionSeo(
       {
@@ -107,7 +110,7 @@ export abstract class HtmlModerationService {
         ...this.seoLlmConfig,
         beforeRequest: async (retry) => {
           denied = true;
-          if (!current.authorId || !await this.seoLlmConfig?.reserve?.(current.authorId, current.id, hash, retry)) return false;
+          if (!current.authorId || !await this.seoLlmConfig?.reserve?.(current.authorId, current.id, hash, retry || manual)) return false;
           const fresh = await this.store.getSubmission(current.id);
           denied = !fresh || fresh.id !== current.id || !eligible(fresh) ||
             seoVersion(fresh) !== version;
@@ -116,6 +119,8 @@ export abstract class HtmlModerationService {
       },
     );
     if (denied) return current;
+    if (current.seoEnrichment?.source === 'llm' && result.enrichment.source !== 'llm' &&
+        this.seoLlmConfig?.enabled) return current;
     result.enrichment.contentHash = hash;
     const { moderationHint, source } = result.enrichment;
     if (screening && source === 'llm' && (moderationHint === 'review' || moderationHint === 'thin')) {
@@ -179,13 +184,14 @@ export abstract class HtmlModerationService {
     itemId: string;
     providedToken?: string;
     htmlSource?: string | null;
+    refresh?: boolean;
   }): Promise<{ submission: HtmlCommunityItem }> {
     this.assertAdminToken(options.providedToken);
     const existing = await this.store.getSubmission(options.itemId);
     if (!existing) {
       throw new HtmlCommunityError(404, 'NOT_FOUND', 'Submission not found');
     }
-    const submission = await this.runSeoEnrichment(existing, options.htmlSource);
+    const submission = await this.runSeoEnrichment(existing, options.htmlSource, options.refresh ? 'admin' : 'automatic');
     return { submission };
   }
 
