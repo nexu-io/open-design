@@ -10072,12 +10072,12 @@ export async function startServer({
         const looksGithub = source.startsWith('github:');
         const looksHttps = /^https:\/\//i.test(source);
         if (!looksAbsolute && !looksGithub && !looksHttps) {
-          const { resolvePluginInMarketplaces } = await import('./plugins/marketplaces.js');
-          let lookupName = source;
+          const { resolveLockedPluginInMarketplaces, resolvePluginInMarketplaces } = await import('./plugins/marketplaces.js');
           const lockfile = await readPluginLockfile(PLUGIN_LOCKFILE_PATH);
           const locked = lockfile.plugins[source];
-          if (locked?.version && !source.includes('@')) lookupName = `${source}@${locked.version}`;
-          const resolved = resolvePluginInMarketplaces(db, lookupName);
+          const resolved = locked?.version && !source.includes('@')
+            ? resolveLockedPluginInMarketplaces(db, source, locked.version)
+            : resolvePluginInMarketplaces(db, source);
           if (!resolved) return res.status(404).json({ error: { code: 'plugin-not-found', message: `No marketplace plugin named "${source}". Add a marketplace via 'od marketplace add <url>' or pass a github: / https:// / local source.`, data: { name: source } } });
           marketplaceResolution = resolved;
           source = resolved.source;

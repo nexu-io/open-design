@@ -192,6 +192,48 @@ describe('resolveMarketplaceEntryVersion', () => {
     expect(resolveMarketplaceEntryVersion(e, '1.0.0')).toBeNull();
   });
 
+  it('returns null when the requested exact version was never published', () => {
+    const e = entry({
+      version: '1.2.0',
+      source: 's120',
+      versions: [
+        { version: '1.1.0', source: 's110' },
+        { version: '1.2.0', source: 's120' },
+      ],
+    });
+    expect(resolveMarketplaceEntryVersion(e, '9.9.9')).toBeNull();
+    expect(resolveMarketplaceEntryVersion(entry({ version: '1.2.0' }), '1.1.0')).toBeNull();
+  });
+
+  it('returns null when an older version record does not say where its files are', () => {
+    const e = entry({
+      version: '1.2.0',
+      source: 's120',
+      distTags: { latest: '1.2.0', old: '1.0.0' },
+      versions: [{ version: '1.0.0' }, { version: '1.2.0' }],
+    });
+    expect(resolveMarketplaceEntryVersion(e, '1.0.0')).toBeNull();
+    expect(resolveMarketplaceEntryVersion(e, 'old')).toBeNull();
+    expect(resolveMarketplaceEntryVersion(e, '~1.0.0')).toBeNull();
+    // The record of the entry's own version can rely on `entry.source`.
+    expect(resolveMarketplaceEntryVersion(e, '1.2.0')).toEqual({ version: '1.2.0', source: 's120' });
+  });
+
+  it('returns null for an unknown dist-tag or one that points at an unpublished version', () => {
+    const e = entry({
+      version: '1.2.0',
+      distTags: { latest: '1.2.0', beta: '2.0.0-beta.1' },
+      versions: [{ version: '1.2.0', source: 's120' }],
+    });
+    expect(resolveMarketplaceEntryVersion(e, 'next')).toBeNull();
+    expect(resolveMarketplaceEntryVersion(e, 'beta')).toBeNull();
+  });
+
+  it('resolves the entry version exactly when the manifest has no version records', () => {
+    const e = entry({ version: '1.2.0', source: 's120' });
+    expect(resolveMarketplaceEntryVersion(e, '1.2.0')).toEqual({ version: '1.2.0', source: 's120' });
+  });
+
   it('returns null when no version matches the caret range', () => {
     const e = entry({
       version: '2.0.0',

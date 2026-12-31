@@ -39,13 +39,17 @@ export function resolveMarketplaceEntryVersion(
     entry.distTags?.latest ??
     entry.version ??
     versions.find((version) => !version.yanked)?.version;
-  const targetVersion = range && range !== 'latest'
+  const isExplicitRequest = Boolean(range) && range !== 'latest';
+  const targetVersion = range && isExplicitRequest
     ? resolveRequestedVersion(versions, entry.distTags ?? {}, range)
     : defaultVersion;
   if (!targetVersion) return null;
 
   const versionRecord = versions.find((version) => version.version === targetVersion);
   if (versionRecord?.yanked) return null;
+  // `entry.source` holds the bytes of `entry.version` only. Falling back to it
+  // for any other requested version would install the wrong code under that label.
+  if (isExplicitRequest && !versionRecord?.source && targetVersion !== entry.version) return null;
 
   const source = versionRecord?.source ?? entry.source;
   if (!source) return null;

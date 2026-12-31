@@ -521,3 +521,17 @@ export function resolvePluginInMarketplaces(
   }
   return null;
 }
+
+/**
+ * Resolve a bare plugin name to the version recorded in the lockfile. Registries
+ * may publish only their current version, so a locked version that is no longer
+ * available resolves to the current one, reported under its real version.
+ */
+export function resolveLockedPluginInMarketplaces(
+  db: SqliteDb,
+  pluginName: string,
+  lockedVersion: string,
+): ResolvedPluginEntry | null {
+  return resolvePluginInMarketplaces(db, `${pluginName}@${lockedVersion}`)
+    ?? resolvePluginInMarketplaces(db, pluginName);
+}
