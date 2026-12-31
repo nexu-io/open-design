@@ -24,6 +24,7 @@ import {
 } from '../../src/server.js';
 import { amrAgentDef } from '../../src/runtimes/defs/amr.js';
 import { copilotAgentDef } from '../../src/runtimes/defs/copilot.js';
+import { opencodeAgentDef } from '../../src/runtimes/defs/opencode.js';
 
 const ENV_KEY = 'OD_CHAT_RUN_INACTIVITY_TIMEOUT_MS';
 const FIRST_OUTPUT_ENV_KEY = 'OD_CHAT_RUN_FIRST_OUTPUT_TIMEOUT_MS';
@@ -214,6 +215,12 @@ describe('resolveChatRunFirstOutputTimeoutMs', () => {
 describe('copilotAgentDef.inactivityTimeoutMs', () => {
   it('ships a 30-minute inactivity hint so Copilot silent-thinking phases do not trip the default watchdog (#2467)', () => {
     expect(copilotAgentDef.inactivityTimeoutMs).toBe(THIRTY_MINUTES_MS);
+  });
+});
+
+describe('opencodeAgentDef.inactivityTimeoutMs', () => {
+  it('ships a 30-minute inactivity hint so silent reasoning before a large write is not killed at the 10-minute default', () => {
+    expect(resolveChatRunInactivityTimeoutMs(opencodeAgentDef.inactivityTimeoutMs)).toBe(THIRTY_MINUTES_MS);
   });
 });
 
