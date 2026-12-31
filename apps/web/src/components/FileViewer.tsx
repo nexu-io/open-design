@@ -3409,11 +3409,10 @@ function manualEditPatchKindToTracking(patch: ManualEditPatch): TrackingArtifact
 }
 
 function sourceLooksLikeDeckPreview(source: string | null | undefined): boolean {
-  if (!source) return false;
-  return (
-    /class\s*=\s*['"](?:[^'"]*\s)?slide(?:\s|['"])/i.test(source) ||
-    sourceLooksLikeNavigableDeck(source)
-  );
+  // Bare `.slide` is shared with carousels and static testimonial pages; only a
+  // deck that exposes real navigation (structured slides / deck-stage / legacy
+  // numbered screens / its own keyboard slide navigation) may enter deck mode.
+  return sourceLooksLikeNavigableDeck(source);
 }
 
 export function fileVersionPreviewOptions(
@@ -10345,7 +10344,9 @@ function HtmlViewer({
   // Detect deck-shaped HTML even when the project's skill didn't declare
   // `mode: deck`. Freeform projects often produce a deck because the user
   // asked for one in plain prose; without this, prev/next and Present
-  // never surface and the deck becomes a static, unnavigable preview.
+  // never surface and the deck becomes a static, unnavigable preview. The
+  // predicate requires deck evidence beyond a bare `.slide` class, which is
+  // also carousel and testimonial markup.
   const looksLikeDeck = useMemo(() => {
     const s = routingHtmlSource;
     return sourceLooksLikeDeckPreview(s);

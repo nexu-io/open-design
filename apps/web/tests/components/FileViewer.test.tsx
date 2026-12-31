@@ -5581,7 +5581,7 @@ describe('FileViewer SVG artifacts', () => {
 
     const markup = renderToStaticMarkup(
       <FileViewer projectId="project-1" projectKind="prototype" file={file}
-        liveHtml={'<html><body><section class="slide">one</section><section class="slide">two</section></body></html>'}
+        liveHtml={'<html><body><div class="deck"><section class="slide">one</section><section class="slide">two</section></div></body></html>'}
       />,
     );
 
@@ -7934,10 +7934,20 @@ describe('FileViewer SVG artifacts', () => {
     expect(options.deck).toBe(true);
     expect(options.baseHref).toBe('/api/projects/project-1/raw/');
 
+    // A bare `.slide` collection is carousel/testimonial markup too; it only
+    // counts as a deck when it ships its own keyboard slide navigation.
     expect(fileVersionPreviewOptions(
       'project-1',
       'slides.html',
       '<section class="slide">A</section><section class="slide">B</section>',
+    ).deck).toBe(false);
+
+    expect(fileVersionPreviewOptions(
+      'project-1',
+      'slides.html',
+      '<section class="slide">A</section><section class="slide">B</section>' +
+      '<script>document.addEventListener("keydown", (e) => {' +
+      ' if (e.key === "ArrowRight") go(1); });</script>',
     ).deck).toBe(true);
 
     expect(fileVersionPreviewOptions(
@@ -8839,6 +8849,54 @@ describe('FileViewer SVG artifacts', () => {
     expect(saveTemplateMock).not.toHaveBeenCalled();
     expect(promptSpy).not.toHaveBeenCalled();
     promptSpy.mockRestore();
+  });
+
+  it('does not enter deck mode for bare .slide carousels but keeps real deck navigation', () => {
+    const carousel = baseFile({
+      name: 'carousel.html',
+      path: 'carousel.html',
+      mime: 'text/html',
+      kind: 'html',
+    });
+
+    const { container, unmount } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={carousel}
+        liveHtml='<html><body><section class="slide">One</section><section class="slide">Two</section></body></html>'
+      />,
+    );
+
+    expect(container.querySelector('.deck-nav')).toBeNull();
+    expect(container.querySelector('.deck-floating-nav')).toBeNull();
+    expect(container.querySelector('.deck-thumbnail-rail')).toBeNull();
+    expect(container.querySelector('.deck-thumbnail-toolbar-toggle')).toBeNull();
+    unmount();
+
+    const keyboardDeck = baseFile({
+      name: 'keyboard-deck.html',
+      path: 'keyboard-deck.html',
+      mime: 'text/html',
+      kind: 'html',
+    });
+    const { container: deckContainer } = render(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={keyboardDeck}
+        liveHtml={
+          '<html><body><section class="slide">One</section><section class="slide">Two</section>' +
+          '<script>document.addEventListener("keydown", (e) => {' +
+          ' if (e.key === "ArrowRight") go(1); });</script></body></html>'
+        }
+      />,
+    );
+
+    const floatingNav = deckContainer.querySelector('.deck-floating-nav') as HTMLElement | null;
+    expect(floatingNav).toBeTruthy();
+    expect(within(floatingNav!).getByRole('button', { name: 'Previous slide' })).toBeTruthy();
+    expect(within(floatingNav!).getByRole('button', { name: 'Next slide' })).toBeTruthy();
   });
 });
 
