@@ -569,3 +569,25 @@ it('closes and unmounts the Agent CreationTypeMenu portal when switching back fr
   });
   expect(host.querySelector('[data-editor="video"]')).not.toBeNull();
 });
+
+it.each([
+  ['image', 'text-to-image', 'image', 'design'],
+  ['video', 'text-to-video', 'video', 'cinema'],
+  ['music', 'music', 'audio', 'sound'],
+] as const)('routes Generate again through the original %s workbench', async (kind, scene, modality, workbench) => {
+  await act(async () => root.render(<View />));
+  const original = job('original', 'failed');
+  const failed = {
+    ...original, modality, remoteTerminal: true,
+    model: { ...original.model, id: 'opendesign:sample', modality, nativeOptions: { durations: [5], ratios: ['16:9'] } },
+  };
+  await act(async () => media.append(undefined, [failed], { kind, scene }));
+  const retry = Array.from(host.querySelectorAll<HTMLButtonElement>('.mc-tools button'))
+    .find(button => button.textContent?.includes('Generate again'))!;
+  vi.mocked(assetRequest).mockResolvedValueOnce({ job: { ...job('new'), modality } });
+  setCachedCloudDisklessMode(true);
+  await act(async () => retry.click());
+  expect(assetRequest).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ action: 'generate', modality, prompt: failed.prompt }), workbench,
+  );
+});

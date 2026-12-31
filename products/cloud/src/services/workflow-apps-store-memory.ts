@@ -1,13 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import type { CloudDataOwner } from '../../shared/cloud-data-dir.ts';
 import {
   BUILTIN_WORKFLOW_APPS,
   type WorkflowAppDefinition,
-  type WorkflowAppRunInput,
   type WorkflowAppRunRecord,
-  type WorkflowAppRunState,
 } from '../../shared/workflow-apps.ts';
 import { CloudError } from '../contracts/errors.ts';
+import { checkReviewBatch } from './workflow-app-drama-review.ts';
 import type { WorkflowAppActorSnapshot } from '../db/schema/workflow-apps.ts';
 import {
   DEFAULT_WORKSPACE_CONCURRENCY_LIMIT,
@@ -17,6 +15,7 @@ import {
   findBuiltInWorkflowApp,
   resolveSlugForCreate,
   type WorkflowAppsStore,
+  type WorkflowRunStepResetter,
 } from './workflow-apps-store-shared.ts';
 
 interface MemoryRunRow {
@@ -51,14 +50,9 @@ export function createMemoryWorkflowAppsStore(): WorkflowAppsStore {
     return active;
   };
 
-  const resetRunForStep = async (
-    owner: CloudDataOwner,
-    appSlug: string,
-    runId: string,
-    actionLabel: string,
-    currentStep: string,
-    compute: (existing: WorkflowAppRunRecord, nowIso: string) => { state: WorkflowAppRunState; input?: WorkflowAppRunInput },
-  ): Promise<WorkflowAppRunRecord | null> => {
+  const resetRunForStep: WorkflowRunStepResetter = async (
+    owner, appSlug, runId, actionLabel, currentStep, compute,
+  ) => {
     const entry = runRows.get(keyOf(owner.workspaceId, runId));
     if (!entry || entry.run.appSlug !== appSlug) return null;
     if (entry.run.status === 'cancelled') {
@@ -72,8 +66,9 @@ export function createMemoryWorkflowAppsStore(): WorkflowAppsStore {
     const next = compute(entry.run, nowIso);
     entry.run = {
       ...entry.run,
-      status: 'running',
-      currentStep,
+      ...(next.review ? { mode: 'confirm_turnaround' as const } : {}),
+      status: next.review === 'ready' ? 'awaiting_confirmation' : 'running',
+      currentStep: next.review === 'ready' ? 'confirm_turnaround' : currentStep,
       ...(next.input ? { input: next.input } : {}),
       state: next.state,
       errorMessage: null,
@@ -192,6 +187,13 @@ export function createMemoryWorkflowAppsStore(): WorkflowAppsStore {
       return entry.run;
     },
 
+    async renameRun(owner, appSlug, runId, title) {
+      const entry = runRows.get(keyOf(owner.workspaceId, runId));
+      if (!entry || entry.run.appSlug !== appSlug || entry.run.userId !== owner.userId) return null;
+      entry.run = { ...entry.run, title };
+      return entry.run;
+    },
+
     async getRunWithActor(workspaceId, runId) {
       const entry = runRows.get(keyOf(workspaceId, runId));
       if (!entry) return null;
@@ -272,6 +274,7 @@ export function createMemoryWorkflowAppsStore(): WorkflowAppsStore {
         ...(patch.status !== undefined ? { status: patch.status } : {}),
         ...(patch.currentStep !== undefined ? { currentStep: patch.currentStep } : {}),
         ...(patch.state !== undefined ? { state: patch.state } : {}),
+        ...(patch.input !== undefined ? { input: patch.input } : {}),
         ...(patch.errorMessage !== undefined ? { errorMessage: patch.errorMessage } : {}),
         ...(patch.creditsCharged !== undefined ? { creditsCharged: patch.creditsCharged } : {}),
         updatedAtMs: tickMs,
@@ -287,7 +290,7 @@ export function createMemoryWorkflowAppsStore(): WorkflowAppsStore {
       return entry.run;
     },
 
-    async confirmRunCheckpoint(owner, appSlug, runId, feedback) {
+    async confirmRunCheckpoint(owner, appSlug, runId, feedback, reviewVersions) {
       const entry = runRows.get(keyOf(owner.workspaceId, runId));
       if (!entry || entry.run.appSlug !== appSlug) return null;
       if (entry.run.status !== 'awaiting_confirmation') {
@@ -303,7 +306,7 @@ export function createMemoryWorkflowAppsStore(): WorkflowAppsStore {
         ...entry.run,
         status: 'running',
         currentStep: 'shots',
-        state: buildConfirmedState(entry.run, feedback, nowIso),
+        state: buildConfirmedState(entry.run, feedback, nowIso, reviewVersions),
         updatedAtMs: nowMs,
         updatedAt: nowIso,
       };
@@ -312,7 +315,7 @@ export function createMemoryWorkflowAppsStore(): WorkflowAppsStore {
       return entry.run;
     },
 
-    async confirmRunsBatch(owner, appSlug, runIds, feedback, preflight) {
+    async confirmRunsBatch(owner, appSlug, runIds, feedback, preflight, reviewVersions) {
       const targets = [...runRows.values()]
         .map((e) => e.run)
         .filter(
@@ -322,13 +325,15 @@ export function createMemoryWorkflowAppsStore(): WorkflowAppsStore {
             r.status === 'awaiting_confirmation' &&
             (!runIds || runIds.length === 0 || runIds.includes(r.runId)),
         );
-      if (preflight) await preflight(targets.map(run => run.input));
-      const updated: WorkflowAppRunRecord[] = [];
-      for (const r of targets) {
-        const res = await this.confirmRunCheckpoint(owner, appSlug, r.runId, feedback);
-        if (res) updated.push(res);
+      checkReviewBatch(targets, reviewVersions);
+      if (preflight) await preflight(targets);
+      if (targets.some(run => runRows.get(keyOf(owner.workspaceId, run.runId))?.run !== run)) {
+        throw new CloudError('VERSION_CONFLICT', 'The queue changed before approval.', { status: 409 });
       }
-      return updated;
+      // The memory store writes synchronously. Do not yield between approvals.
+      const updated = await Promise.all(targets.map(run =>
+        this.confirmRunCheckpoint(owner, appSlug, run.runId, feedback, reviewVersions?.[run.runId])));
+      return updated.filter((run): run is WorkflowAppRunRecord => Boolean(run));
     },
 
     ...createWorkflowRunResetMethods(resetRunForStep),

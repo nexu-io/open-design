@@ -5,8 +5,8 @@ type Shot = DramaScriptPlan['shots'][number];
 type Line = Shot['lines'][number];
 type Cut = { end: number; duration: number };
 type Path = { cost: number; cuts: Cut[] };
-const MAX_CLIPS = 12;
-const MAX_SPEED = 1.15;
+export const MAX_DRAMA_CLIPS = 12;
+export const MAX_DRAMA_SPEED = 1.15;
 
 // Rejoin continuations across the old cuts before tokenizing. A previous
 // syllable-based cut may have landed inside a price or a compound word.
@@ -62,7 +62,7 @@ function findCuts(units: SpeechUnit[], durations: number[], totals: Set<number>[
     cumulative.push(turnEnd[unit.turn]);
   }
   const speed = cumulative.at(-1)! / total;
-  if (speed > MAX_SPEED) return undefined;
+  if (speed > MAX_DRAMA_SPEED) return undefined;
   const penalties = units.map((unit, i) => {
     if (unit.turn !== units[i + 1]?.turn) return 0;
     // Keep a short interjection with its own sentence where possible.
@@ -82,8 +82,8 @@ function findCuts(units: SpeechUnit[], durations: number[], totals: Set<number>[
       for (let end = left === 1 ? units.length : start + 1; end <= units.length - left + 1; end++) {
         const spoken = cumulative[end] - cumulative[start];
         const unspoken = cumulative.at(-1)! - cumulative[end];
-        if (spoken > duration * MAX_SPEED || spoken > speed * duration * 1.6) break;
-        if (spoken < speed * duration * 0.4 || unspoken > rest * MAX_SPEED) continue;
+        if (spoken > duration * MAX_DRAMA_SPEED || spoken > speed * duration * 1.6) break;
+        if (spoken < speed * duration * 0.4 || unspoken > rest * MAX_DRAMA_SPEED) continue;
         const cost = (spoken / speed - duration) ** 2 + 6 * Math.max(0, spoken - duration) ** 2 + penalties[end - 1];
         if (best && best.cost <= cost) continue;
         const next = visit(end, rest, left - 1);
@@ -121,10 +121,57 @@ function retime(units: SpeechUnit[], cuts: Cut[], source: Line[]): Shot[] | unde
   return source.every((line, i) => line.text === restored[i]) ? shots : undefined;
 }
 
+/** An explicit runtime supersedes the script's time hints. Partition the original
+ * turns directly, without joining same-speaker turns across old section cuts.
+ * Sparse scripts can leave a beat silent rather than forcing a mid-word cut. */
+export function fitRequestedDialogue(
+  original: SpeechUnit[], roles: readonly string[], durations: readonly number[],
+): Shot[] | undefined {
+  const total = durations.reduce((sum, sec) => sum + sec, 0);
+  const speech = original.reduce((sum, unit) => sum + unit.adSeconds, 0);
+  if (speech > total * MAX_DRAMA_SPEED) return;
+  const source: Line[] = [];
+  const turns: SpeechUnit[][] = [];
+  for (const unit of original) {
+    const { turn, speaker, offscreen } = unit;
+    source[turn] ??= { speaker, text: '', startSec: 0, ...(offscreen && { offscreen }) };
+    source[turn].text += unit.text;
+    (turns[turn] ??= []).push(unit);
+  }
+  const names = new Set([...roles, ...source.map(line => line.speaker)]);
+  const units = turns.flatMap((words, i) => protectNames(words, source[i].text, names));
+  const spoken = [0];
+  for (const unit of units) spoken.push(spoken.at(-1)! + unit.adSeconds);
+  let paths = new Map<number, Path>([[0, { cost: 0, cuts: [] }]]);
+  let through = 0;
+  for (const duration of durations) {
+    through += duration;
+    const next = new Map<number, Path>();
+    for (const [start, path] of paths) {
+      let elapsed = 0;
+      for (let end = start; end <= units.length; end++) {
+        if (end > start) elapsed += units[end - 1].adSeconds;
+        if (elapsed > duration * MAX_DRAMA_SPEED) break;
+        // Spread reaction shots around the dialogue instead of leaving the
+        // opening silent when several cuts have the same cost.
+        const split = end === start ? (start === 0 ? 5 : 1) : units[end - 1].turn !== units[end]?.turn ? 0
+          : pauseSeconds(units[end - 1].text) ? 0.5 : 8;
+        const cost = path.cost + (elapsed - speech * duration / total) ** 2 + split +
+          0.2 * (spoken[end] - speech * through / total) ** 2 + 6 * Math.max(0, elapsed - duration) ** 2;
+        if (cost >= (next.get(end)?.cost ?? Infinity)) continue;
+        next.set(end, { cost, cuts: [...path.cuts, { end, duration }] });
+      }
+    }
+    paths = next;
+  }
+  const path = paths.get(units.length);
+  if (path) return retime(units, path.cuts, source);
+}
+
 /** Reflow untimed dialogue before quoting. Keep the nearest runtime, then
  * minimize paid clips and optimize turn boundaries at the original pace. */
 export function fitDramaTimeline(plan: DramaScriptPlan, durations: readonly number[]): DramaScriptPlan | undefined {
-  if (!plan.shots.length || plan.shots.length > MAX_CLIPS) return undefined;
+  if (!plan.shots.length || plan.shots.length > MAX_DRAMA_CLIPS) return undefined;
   if (plan.shots.every(shot => durations.includes(shot.durationSec))) return plan;
   if (plan.timingMode !== 'smart' || plan.canUseOriginal || plan.requestedSec !== undefined || plan.requestedSections ||
       plan.warnings.length || plan.shots.some(s => !s.lines.length || s.sectionIndex !== undefined)) return undefined;
@@ -132,7 +179,7 @@ export function fitDramaTimeline(plan: DramaScriptPlan, durations: readonly numb
   if (!choices.length) return undefined;
   const source = dialogue(plan);
   const target = plan.shots.reduce((sum, shot) => sum + shot.durationSec, 0);
-  const capacity = Math.min(target + 2, MAX_CLIPS * choices.at(-1)!) * MAX_SPEED;
+  const capacity = Math.min(target + 2, MAX_DRAMA_CLIPS * choices.at(-1)!) * MAX_DRAMA_SPEED;
   // Each word costs at least one syllable at the shared ad speaking rate.
   if (source.length > capacity * 5.6) return undefined;
   const names = new Set([...plan.roles, ...source.map(line => line.speaker)]);
@@ -149,7 +196,7 @@ export function fitDramaTimeline(plan: DramaScriptPlan, durations: readonly numb
   }
   // A sparse duration grid can leave holes even between the min and max.
   const totals = [new Set([0])];
-  for (let count = 1; count <= MAX_CLIPS && count <= units.length; count++) {
+  for (let count = 1; count <= MAX_DRAMA_CLIPS && count <= units.length; count++) {
     const sums = new Set<number>();
     for (const prev of totals[count - 1]) for (const duration of choices) sums.add(prev + duration);
     totals.push(sums);

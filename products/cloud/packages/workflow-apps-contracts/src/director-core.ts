@@ -4,6 +4,7 @@ import {
   type WorkflowAppDramaPlan,
   type WorkflowAppPlanBeat,
   type WorkflowAppPlanLine,
+  type WorkflowAppRunState,
   type WorkflowAppShotState,
 } from './types.ts';
 
@@ -17,7 +18,13 @@ export interface DramaSoftRoleHint {
   readonly voiceOnly: boolean;
 }
 
+type ImageDirection = Readonly<Record<
+  'turnaround' | 'scene' | 'reference' | 'editReference' | 'product' | 'previous' |
+  'requirements' | 'feedback' | 'preserve' | 'guard' | 'fromReference' | 'approvedCast' | 'approvedScene' | 'approvedOnly', string
+>>;
+
 export interface ZhVideoMeta {
+  readonly imageDirection: ImageDirection;
   readonly framing: Readonly<Record<'9:16' | '16:9', string>>;
   readonly offscreenPrefix: string;
   readonly pacing: {
@@ -52,6 +59,7 @@ export interface ZhVideoMeta {
 }
 
 export interface EnVideoMeta {
+  readonly imageDirection: ImageDirection;
   readonly framing: Readonly<Record<'9:16' | '16:9', string>>;
   readonly retryParts: readonly [string, string];
   readonly productReference: string;
@@ -100,6 +108,19 @@ export function parseDramaDirectorSkillMarkdown(markdown: string): DramaDirector
     videoGuideOther: extractMarkdownSection(markdown, 'video_guide_other'),
     meta: JSON.parse(extractMarkdownSection(markdown, 'video_meta_json')) as DramaDirectorSkillBundle['meta'],
   };
+}
+
+/** Both director routes receive text and a reference count. Never infer a photo's purpose from its position. */
+export function directorScene(
+  answer: Record<string, unknown>,
+  input: { visualRequirements?: string; visualReferenceCount?: number },
+): Pick<WorkflowAppDramaPlan, 'scenePrompt' | 'sceneReferenceIndices'> {
+  const scenePrompt = typeof answer.scenePrompt === 'string' ? answer.scenePrompt.trim().slice(0, 1200) : '';
+  if (!scenePrompt) return {};
+  const count = input.visualRequirements?.trim() ? input.visualReferenceCount ?? 0 : 0;
+  const selected = Array.isArray(answer.sceneReferenceIndices) ? answer.sceneReferenceIndices : [];
+  const indices = selected.filter((i): i is number => Number.isInteger(i) && i >= 1 && i <= count);
+  return { scenePrompt, sceneReferenceIndices: [...new Set(indices)].sort((a, b) => a - b) };
 }
 
 export function detectDramaScriptLanguage(text: string): DramaScriptLanguage {
@@ -250,6 +271,24 @@ function formatStartSec(startSec: number): string {
   return Number(clamped.toFixed(2)).toString();
 }
 
+type RenderImages = Pick<WorkflowAppRunState, 'turnaround' | 'scene'>;
+
+function approvedVisuals(m: ZhVideoMeta | EnVideoMeta, images?: RenderImages, sceneIndex?: number) {
+  const { approvedCast, approvedScene, approvedOnly } = m.imageDirection;
+  const { turnaround, scene } = images ?? {};
+  const context: string[] = [];
+  if (turnaround?.status === 'succeeded' && turnaround.version > 1) {
+    context.push(approvedCast);
+    if (turnaround.videoDirection) context.push(JSON.stringify(turnaround.videoDirection));
+  }
+  if (sceneIndex && scene?.status === 'succeeded' && scene.version > 1) {
+    context.push(approvedScene.replace('{index}', String(sceneIndex)));
+    if (scene.videoDirection) context.push(JSON.stringify(scene.videoDirection));
+  }
+  if (context.length) context.push(approvedOnly);
+  return context;
+}
+
 export function compileDramaAdVideoPromptWithSkill(
   input: {
     readonly plan: WorkflowAppDramaPlan;
@@ -258,6 +297,7 @@ export function compileDramaAdVideoPromptWithSkill(
     };
     readonly script?: string;
     readonly feedback?: string;
+    readonly images?: RenderImages;
     readonly aspectRatio?: string;
     readonly hasProductReference?: boolean;
     readonly sceneReferenceIndex?: number;
@@ -275,22 +315,23 @@ export function compileDramaAdVideoPromptWithSkill(
     const scene =
       input.sceneReferenceIndex &&
       skill.meta.zh.sceneReference.replace('{index}', String(input.sceneReferenceIndex));
-    const prompt = [input.shot.visualPrompt, guide, scene].filter(Boolean).join('\n');
+    const meta = skill.meta.zh;
+    const prompt = [
+      input.shot.visualPrompt, guide, scene,
+      ...approvedVisuals(meta, input.images, input.sceneReferenceIndex),
+      input.feedback?.trim() && meta.refinementLabel + input.feedback.trim(),
+    ].filter(Boolean).join('\n');
     if (prompt.length > maxLength) {
       throw new Error('Shot prompt exceeds the model limit. Shorten the script or visual notes before generating.');
     }
     return prompt;
   }
 
-  const sampleText = [
-    input.script ?? '',
-    input.shot.dialogue ?? '',
-    ...(input.shot.lines ?? []).map((l) => l.text),
-    input.plan.continuityNote ?? '',
-    // A visual note written in another language must not switch the spoken language.
-    input.shot.promptEdited ? '' : input.shot.visualPrompt ?? '',
-  ].join('\n');
-  const lang = detectDramaScriptLanguage(sampleText);
+  // Translated art direction must not change the spoken language.
+  const source = [input.script, input.shot.dialogue, ...(input.shot.lines ?? []).map((l) => l.text)].join('\n').trim();
+  const lang = detectDramaScriptLanguage(
+    source || [input.plan.continuityNote, input.shot.promptEdited ? '' : input.shot.visualPrompt].join('\n'),
+  );
 
   const rawLines: readonly WorkflowAppPlanLine[] =
     input.shot.lines && input.shot.lines.length > 0
@@ -340,6 +381,7 @@ export function compileDramaAdVideoPromptWithSkill(
   if (input.hasProductReference) parts.push(m.productReference);
   if (input.sceneReferenceIndex) parts.push(m.sceneReference.replace('{index}', String(input.sceneReferenceIndex)));
   if (input.hasProductReference || input.plan.productProp?.trim()) parts.push(m.propContinuity);
+  parts.push(...approvedVisuals(m, input.images, input.sceneReferenceIndex));
 
   if (hasDialogue) {
     if (input.plan.timingMode === 'original') parts.push(m.originalTiming);
