@@ -76,13 +76,20 @@ docker compose version
 docker compose up -d
 ```
 
-브라우저에서 앱을 엽니다.
+처음 시작할 때는 Docker가 최신 이미지를 받아오는 데 시간이 걸릴 수 있습니다. 컨테이너 상태를 확인하세요.
 
-```text
-http://localhost:7456
+```bash
+docker compose ps
 ```
 
-처음 시작할 때는 Docker가 최신 이미지를 받아오느라 몇 초 걸릴 수 있습니다.
+컨테이너가 실행 중이면 브라우저에서 `http://127.0.0.1:7456`을 엽니다.
+`deploy/.env`에서 `OPEN_DESIGN_PORT`를 바꿨다면 그 포트를 사용하세요.
+로그인 창이 뜨면 사용자 이름에 `open-design`, 비밀번호에 `deploy/.env`의
+`OD_API_TOKEN` 값을 입력합니다.
+
+로그인 창이 반복되면 토큰 값이 정확한지 확인하세요. `.env`의 토큰을 바꾼 뒤에는
+`deploy` 디렉터리에서 `docker compose up -d`를 다시 실행해 변경 사항을 적용하세요.
+자세한 초기 상태 확인과 문제 해결 방법은 [Docker 배포 가이드(영어)](../deployment/docker.md)를 참고하세요.
 
 ---
 

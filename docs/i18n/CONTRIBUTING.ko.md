@@ -53,16 +53,16 @@ docker compose version
 
 ### OpenDesign 실행
 
+처음 실행하기 전에 [한국어 빠른 시작의 토큰 설정](QUICKSTART.ko.md#opendesign-시작하기)을
+따라 `deploy/.env`에 `OD_API_TOKEN`을 설정합니다. 그런 다음 저장소 루트에서 실행하세요.
+
 ```bash
 cd deploy
 docker compose up -d
 ```
 
-브라우저에서 다음 주소를 엽니다.
-
-```text
-http://localhost:7456
-```
+브라우저에서 `http://127.0.0.1:7456`을 엽니다. 로그인 창이 뜨면 사용자 이름은
+`open-design`, 비밀번호는 `deploy/.env`에 설정한 `OD_API_TOKEN` 값입니다.
 
 ### 자주 쓰는 명령어
 
@@ -83,7 +83,7 @@ docker compose up -d
 
 ### 선택적 환경 변수 재정의
 
-`deploy/.env` 파일을 만듭니다.
+이미 만든 `deploy/.env`를 편집합니다. 기존 `OD_API_TOKEN` 값은 유지하세요.
 
 ```env
 OPEN_DESIGN_PORT=7456
