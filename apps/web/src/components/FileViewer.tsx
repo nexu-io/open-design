@@ -327,6 +327,7 @@ import {
 } from '../collab/collab-context';
 import { currentUserDirectoryEntry, useTeamMembers } from '../collab/useTeamMembers';
 import { applyPodMemberRemoval } from '../lib/pod-members';
+import { buildInlineScriptTag } from '../lib/inline-script-tag';
 import { AnnotationHoverPopover, BoardComposerPopover } from './BoardComposerPopover';
 import {
   OD_PREVIEW_KEEP_ALIVE,
@@ -19469,15 +19470,7 @@ async function inlineRelativeAssets(
         const js = projectFilePaths
           ? rewriteInlinedScriptAssetRefs(asset.text, asset.filePath, projectFilePaths, toRawUrl)
           : asset.text;
-        const open = tag.match(/^<script\b[^>]*>/i)?.[0] ?? '<script>';
-        const attrs = open
-          .replace(/^<script/i, '')
-          .replace(/>$/i, '')
-          .replace(/\ssrc\s*=\s*(['"])[\s\S]*?\1/i, '');
-        return {
-          from: tag,
-          to: `<script${attrs}>\n${js.replace(/<\/script/gi, '<\\/script')}\n</script>`,
-        };
+        return { from: tag, to: buildInlineScriptTag(tag, js) };
       }),
     );
   }
