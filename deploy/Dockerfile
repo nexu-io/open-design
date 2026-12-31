@@ -1,5 +1,8 @@
-ARG NODE_IMAGE=docker.io/library/node:24-alpine
-ARG RUNTIME_IMAGE=docker.io/library/node:24-alpine
+# Debian (glibc) base on both stages. The daemon ships native addons
+# (better-sqlite3) and the HyperFrames video renderer needs a Chromium
+# that is a glibc build; an Alpine/musl runtime cannot load either.
+ARG NODE_IMAGE=docker.io/library/node:24-bookworm-slim
+ARG RUNTIME_IMAGE=docker.io/library/node:24-bookworm-slim
 
 FROM ${NODE_IMAGE} AS build
 
@@ -18,7 +21,10 @@ ENV no_proxy=${no_proxy}
 ENV NO_PROXY=${NO_PROXY}
 ENV CI=true
 
-RUN apk add --no-cache python3 make g++
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+      build-essential python3 ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -86,9 +92,15 @@ COPY data ./data
 
 FROM ${RUNTIME_IMAGE}
 
-RUN apk add --no-cache tini poppler-utils bash git && \
-    addgroup -S -g 1001 open-design && \
-    adduser -S -D -H -u 1001 -G open-design open-design
+# chromium: the HyperFrames frame renderer (headless Chrome) that was
+# unavailable on the old Alpine runtime. tini/poppler-utils/bash/git are
+# the Debian equivalents of the previous apk packages.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+      tini poppler-utils bash git chromium ffmpeg ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && \
+    groupadd -g 1001 open-design && \
+    useradd -u 1001 -g 1001 -M -s /usr/sbin/nologin open-design
 
 WORKDIR /app
 COPY --from=build --chown=open-design:open-design /app/deploy/daemon ./apps/daemon
@@ -114,9 +126,12 @@ ENV NODE_ENV=production
 ENV NODE_OPTIONS=--max-old-space-size=192
 ENV OD_BIND_HOST=0.0.0.0
 ENV OD_PORT=7456
+# Point the HyperFrames renderer at the system Chromium so video/motion
+# renders work in the headless daemon (no desktop Electron client here).
+ENV HYPERFRAMES_BROWSER_PATH=/usr/bin/chromium
 
 EXPOSE 7456
 
 USER open-design
-ENTRYPOINT ["/sbin/tini", "--"]
+ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "apps/daemon/dist/cli.js", "--no-open"]
