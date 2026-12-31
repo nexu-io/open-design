@@ -1,7 +1,7 @@
 import type { Locale } from '../i18n/types';
 
 export const COMMUNITY_FEISHU_URL =
-  'https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=a38j32fc-756c-4d02-846b-53356fee12a7';
+  'https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=693u7bdb-f9f2-42b3-8622-03c0ce94e9c2';
 export const COMMUNITY_DISCORD_URL = 'https://discord.gg/mHAjSMV6gz';
 
 const FEISHU_COMMUNITY = { platform: 'feishu', href: COMMUNITY_FEISHU_URL } as const;

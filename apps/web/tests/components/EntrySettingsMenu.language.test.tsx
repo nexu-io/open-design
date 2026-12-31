@@ -65,7 +65,7 @@ describe('EntrySettingsMenu language picker a11y', () => {
     renderMenu(locale);
     fireEvent.click(screen.getByTestId('entry-settings-menu-trigger'));
     const link = screen.getByRole('menuitem', { name: locale === 'zh-CN' ? '加入飞书群' : '加入飛書群' });
-    expect(link.getAttribute('href')).toBe('https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=a38j32fc-756c-4d02-846b-53356fee12a7');
+    expect(link.getAttribute('href')).toBe('https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=693u7bdb-f9f2-42b3-8622-03c0ce94e9c2');
     expect(link.textContent).toBe(locale === 'zh-CN' ? '加入飞书群' : '加入飛書群');
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/api/community/discord'))).toHaveLength(0);
     fireEvent.click(link);
