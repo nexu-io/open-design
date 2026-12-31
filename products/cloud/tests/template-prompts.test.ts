@@ -39,9 +39,14 @@ test('all localized briefs share the GitHub URL and preserve literal template va
   }
 });
 
-test('an empty locale falls back to English while an omitted locale defaults to Chinese', () => {
+test('an empty locale falls back to English', () => {
   const info = { templateEnvironment: 'prod', transport: { env: {} } } as IntegrationInfo;
   const template = { title: 'Magic Share', id: 'motion-1' };
   assert.equal(templatePrompt(info, 'codex', template, ''), templatePrompt(info, 'codex', template, 'en'));
+});
+
+test('an omitted locale defaults to Chinese', () => {
+  const info = { templateEnvironment: 'prod', transport: { env: {} } } as IntegrationInfo;
+  const template = { title: 'Magic Share', id: 'motion-1' };
   assert.equal(templatePrompt(info, 'codex', template), templatePrompt(info, 'codex', template, 'zh-CN'));
 });
