@@ -1003,6 +1003,7 @@ export function preparePilotMotionOperation(
   switch (name) {
     case 'opendesign_project_read': {
       const action = String(input.action ?? '');
+      // Export status waits are capped at 45s by the service, leaving 15s for request overhead.
       const { waitMs } = input;
       if (waitMs !== undefined) {
         if (typeof waitMs !== 'number' || !Number.isSafeInteger(waitMs) || waitMs < 0) {
@@ -1072,7 +1073,7 @@ export function preparePilotMotionOperation(
         return {
           write: false,
           scopes: ['projects:read'],
-          async execute(auth, ports) {
+          async execute(auth, ports, _boundSessionId, meta) {
             if (!ports.projects) {
               throw new CloudError('SERVICE_UNAVAILABLE', 'Project service is not wired', { status: 503, applied: false });
             }
@@ -1083,7 +1084,7 @@ export function preparePilotMotionOperation(
               ...(typeof input.exportJobId === 'string' ? { exportJobId: input.exportJobId } : {}),
               ...(waitMs ? { waitMs } : {}),
               ...(typeof input.expectedRevision === 'string' ? { expectedRevision: input.expectedRevision } : {}),
-            });
+            }, meta);
             return 'inlineWork' in res
               ? { studio: 'motion', ...res }
               : { ...res, studio: 'motion', filePolicy: motionSpec.filePolicy };
@@ -1167,14 +1168,15 @@ export function preparePilotMotionOperation(
             // An omitted path checks the entire project, including sub-compositions.
             const lint = await ports.projects.lintProject(auth, {
               projectId,
-              ...(safeParams.compositionPath !== undefined ? { compositionPath: inspect.compositionPath } : {}),
+              ...(inspect.compositionPath ? { compositionPath: inspect.compositionPath } : {}),
             });
-            return { studio: 'motion', projectId, verifier, ...lint };
+            return { studio: 'motion', verifier, ...lint };
           }
-          const inspected = await ports.projects.getProject(auth, { projectId, inspect });
+          const inspected = await ports.projects.getProject(auth, {
+            projectId, inspect: { compositionPath: 'index.html', ...inspect },
+          });
           return {
             studio: 'motion',
-            projectId,
             verifier,
             ok: true,
             ...inspected,

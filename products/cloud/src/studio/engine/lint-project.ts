@@ -72,6 +72,13 @@ function cleanAssetUrl(raw: string): string {
   return decodedUrlPath(basePath);
 }
 
+function isSubCompositionPath(file: string): boolean {
+  return file.startsWith('compositions/') &&
+    !file.startsWith('compositions/components/') &&
+    file.endsWith('.html') &&
+    !path.posix.basename(file).startsWith('._');
+}
+
 function isSnippetFragment(html: string): boolean {
   const trimmed = html.trim();
   if (!trimmed) return true;
@@ -617,9 +624,16 @@ export interface DisklessLintSummary extends ProjectLintResult {
  */
 export async function lintProjectInMemory(
   project: VirtualProjectReader,
-  options: { entryFile?: string; host?: 'studio' | 'cli'; distributed?: boolean } = {},
+  options: {
+    /** Render this file as its own standalone entry, regardless of its project role. */
+    entryFile?: string;
+    /** Limit diagnostics to this composition while preserving its project role. */
+    compositionPath?: string;
+    host?: 'studio' | 'cli';
+    distributed?: boolean;
+  } = {},
 ): Promise<DisklessLintSummary> {
-  const entryFile = normalizeVirtualPath(options.entryFile ?? 'index.html');
+  const entryFile = normalizeVirtualPath(options.entryFile ?? options.compositionPath ?? 'index.html');
   const rootHtml = project.readText(entryFile);
   if (rootHtml === null) {
     const missing: HyperframeLintFinding = {
@@ -649,75 +663,63 @@ export async function lintProjectInMemory(
     };
   }
 
-  const host = options.host ?? 'studio';
-  const distributed = options.distributed ?? true;
-  const rootCompSrcPath = entryFile === 'index.html' ? undefined : entryFile;
-
-  const allHtmlSources: HtmlSourceEntry[] = [{ html: rootHtml, compSrcPath: rootCompSrcPath }];
-  const subCompEntries: Array<{ path: string; html: string }> = [];
-
-  if (!options.entryFile) {
-    for (const file of project.listFiles()) {
-      if (
-        file.path.startsWith('compositions/') &&
-        !file.path.startsWith('compositions/components/') &&
-        file.path.endsWith('.html') &&
-        !path.posix.basename(file.path).startsWith('._')
-      ) {
-        const html = project.readText(file.path);
-        if (html !== null) {
-          allHtmlSources.push({ html, compSrcPath: file.path });
-          subCompEntries.push({ path: file.path, html });
-        }
-      }
+  const standalone = options.entryFile !== undefined;
+  const scoped = options.compositionPath !== undefined;
+  const entry = { html: rootHtml, compSrcPath: entryFile === 'index.html' ? undefined : entryFile };
+  const projectSources: HtmlSourceEntry[] = [entry];
+  if (!standalone) {
+    for (const { path } of project.listFiles()) {
+      if (path === entryFile || (path !== 'index.html' && !isSubCompositionPath(path))) continue;
+      const html = project.readText(path);
+      if (html !== null) projectSources.push({ html, compSrcPath: path === 'index.html' ? undefined : path });
     }
   }
 
+  const sources = scoped ? [entry] : projectSources;
+  const checkProject = !standalone && entryFile === 'index.html';
   // Run the existing recursive walk before costly script analysis. Keep diagnostic order below.
   const duplicateAudio = lintDuplicateAudioTracksVirtual(project, rootHtml, entryFile);
-  const projectFontFamilies = extractDeclaredFontFamilies(project, allHtmlSources);
+  const projectFontFamilies = extractDeclaredFontFamilies(project, projectSources);
   const results: ProjectLintResult['results'] = [];
 
-  const rootResult = await lintHyperframeHtml(rootHtml, {
-    filePath: entryFile,
-    compSrcPath: entryFile,
-    host,
-    distributed,
-    projectFontFamilies,
-    externalStyles: collectExternalStylesVirtual(project, rootHtml, rootCompSrcPath),
-    externalScripts: collectExternalScriptsVirtual(project, rootHtml, rootCompSrcPath),
-  });
-  results.push({ file: entryFile, result: rootResult, contentHash: contentDigest(rootHtml) });
-
-  for (const sub of subCompEntries) {
-    if (isSnippetFragment(sub.html)) continue;
-    const subResult = await lintHyperframeHtml(sub.html, {
-      filePath: sub.path,
-      isSubComposition: true,
-      compSrcPath: sub.path,
-      host,
-      distributed,
+  for (const { html, compSrcPath } of sources) {
+    const file = compSrcPath ?? 'index.html';
+    const isSubComposition = !standalone && isSubCompositionPath(file);
+    if (isSubComposition && isSnippetFragment(html)) {
+      // Fragments have no composition root, but a scoped fragment still owns its asset diagnostics.
+      if (scoped) results.push({
+        file, contentHash: contentDigest(html),
+        result: { ok: true, findings: [], errorCount: 0, warningCount: 0, infoCount: 0 },
+      });
+      continue;
+    }
+    const result = await lintHyperframeHtml(html, {
+      filePath: file,
+      compSrcPath: file,
+      isSubComposition,
+      host: options.host ?? 'studio',
+      distributed: options.distributed ?? true,
       projectFontFamilies,
-      externalStyles: collectExternalStylesVirtual(project, sub.html, sub.path),
-      externalScripts: collectExternalScriptsVirtual(project, sub.html, sub.path),
+      externalStyles: collectExternalStylesVirtual(project, html, compSrcPath),
+      externalScripts: collectExternalScriptsVirtual(project, html, compSrcPath),
     });
-    results.push({ file: sub.path, result: subResult, contentHash: contentDigest(sub.html) });
+    results.push({ file, result, contentHash: contentDigest(html) });
   }
 
   const projectFindings: HyperframeLintFinding[] = [
-    ...lintProjectAudioFilesVirtual(project, allHtmlSources),
-    ...lintMissingMediaAssetsVirtual(project, allHtmlSources),
-    ...lintStylesheetAndMaskAssetsVirtual(project, allHtmlSources),
-    ...(!options.entryFile ? lintMultipleRootCompositionsVirtual(project) : []),
-    ...(!options.entryFile ? lintBlankRootWithStandaloneVirtual(rootHtml, allHtmlSources) : []),
+    ...(standalone || checkProject ? lintProjectAudioFilesVirtual(project, projectSources) : []),
+    ...lintMissingMediaAssetsVirtual(project, sources),
+    ...lintStylesheetAndMaskAssetsVirtual(project, sources),
+    ...(checkProject ? lintMultipleRootCompositionsVirtual(project) : []),
+    ...(checkProject ? lintBlankRootWithStandaloneVirtual(rootHtml, projectSources) : []),
     ...duplicateAudio,
     ...lintMissingOrEmptySubCompositionsVirtual(project, rootHtml, entryFile),
-    ...lintVideoMetadataVirtual(project, allHtmlSources),
+    ...lintVideoMetadataVirtual(project, sources),
   ];
 
   for (const finding of projectFindings) {
     const owner =
-      (finding.file ? results.find((entry) => entry.file === finding.file)?.result : undefined) ?? rootResult;
+      (finding.file ? results.find((entry) => entry.file === finding.file)?.result : undefined) ?? results[0].result;
     owner.findings.push(finding);
     if (finding.severity === 'error') {
       owner.errorCount += 1;

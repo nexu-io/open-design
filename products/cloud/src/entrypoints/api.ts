@@ -2006,9 +2006,9 @@ export function createMcpDomainPorts(deps: {
   return {
     componentFiles: deps.files,
     projects: {
-      async lintProject(auth, { projectId, compositionPath }) {
-        const entryFile = compositionPath && normalizeSafeProjectPath(compositionPath);
-        if (entryFile && !/\.html?$/i.test(entryFile)) {
+      async lintProject(auth, { projectId, compositionPath: path }) {
+        const compositionPath = path === undefined ? undefined : normalizeSafeProjectPath(path);
+        if (compositionPath && !/\.html?$/i.test(compositionPath)) {
           throw new CloudError('INVALID_ARGUMENT', 'Lint an HTML composition.', { status: 400 });
         }
         const project = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
@@ -2018,15 +2018,15 @@ export function createMcpDomainPorts(deps: {
             current.currentVersionId !== project.currentVersionId) {
           throw new CloudError('VERSION_CONFLICT', 'The project changed during lint. Read it again.', { status: 409 });
         }
-        const lint = await lintProjectInMemory(virtual, { entryFile });
+        const lint = await lintProjectInMemory(virtual, { compositionPath });
         return {
           projectId, revision: current.revision, currentVersionId: current.currentVersionId,
-          ...(entryFile ? { compositionPath: entryFile } : {}),
+          ...(compositionPath ? { compositionPath } : {}),
           ok: !lint.blocksRender, blocksRender: lint.blocksRender,
           errors: lint.errorCount, warnings: lint.warningCount, diagnostics: lint.diagnostics,
         };
       },
-      async getProject(auth, args) {
+      async getProject(auth, args, meta) {
         const projectId = typeof args.projectId === 'string' ? args.projectId : undefined;
         if (args.file && !projectId) throw new CloudError('INVALID_ARGUMENT', 'A file read requires an explicit projectId.', { status: 400 });
         if (args.inspect && (!projectId || args.file || args.workId || args.exportJobId)) {
@@ -2098,7 +2098,9 @@ export function createMcpDomainPorts(deps: {
         if (typeof args.exportJobId === 'string') {
           const waitMs = typeof args.waitMs === 'number' && args.waitMs > 0 ? args.waitMs : 0;
           const job = waitMs
-            ? await deps.exports.waitForExport(auth, args.exportJobId, { projectId, waitMs })
+            ? await deps.exports.waitForExport(auth, args.exportJobId, {
+                projectId, waitMs, ...(meta?.signal && { signal: meta.signal }),
+              })
             : await deps.exports.getExport(auth, args.exportJobId, { projectId });
           // A long wait may span edits. Refresh the guards before reading the file inventory.
           if (waitMs) project = await readProject();

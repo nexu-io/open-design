@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
+import { setImmediate } from 'node:timers/promises';
+import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -6,6 +9,12 @@ import type { AuthContext } from '../../src/contracts/auth.ts';
 import { PAT_SCOPES } from '../../src/contracts/auth.ts';
 import { parseConfig, type AppConfig } from '../../src/infra/config.ts';
 import { createMcpDomainPorts } from '../../src/entrypoints/api.ts';
+import { ExportService, type ExportServiceDeps, type ExportJobRecord } from '../../src/services/export-service.ts';
+import { InMemoryVirtualProject } from '../../src/studio/virtual-project-store.ts';
+import { InMemoryMcpSessionStore, McpStreamableHttpHandler } from '../../src/mcp/http-transport.ts';
+import { createPerRequestMcpServer } from '../../src/mcp/server.ts';
+import { normalizeMotionInspection } from '../../src/mcp/tool-arguments.ts';
+import { ToolInputError } from '../../shared/tool-input-error.ts';
 import { McpToolDispatcher } from '../../src/mcp/tool-dispatcher.ts';
 import { PILOT_RESERVED_MEDIA_TOOL_NAMES, PILOT_TURN_TOOL_NAMES, pilotTurnTools } from '../../src/mcp/pilot-turn-tools.ts';
 import { designCatalog } from '../../shared/design-catalog.ts';
@@ -157,6 +166,97 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
     const conflict = await read({ exportJobId, waitMs: 1, expectedRevision: revision });
     assert.match(JSON.stringify(conflict.structuredContent), /VERSION_CONFLICT/);
   });
+
+  it('normalizes both lint path spellings and rejects an explicit blank path before reading the project', async () => {
+    const projectId = 'p1';
+    const revision = 'a'.repeat(64);
+    const virtual = new InMemoryVirtualProject({
+      projectId, projectName: 'Test', revision, files: [],
+      textContents: { 'index.html': '<!doctype html><html><body><div id="root" data-composition-id="root" data-width="1920" data-height="1080" data-duration="5" data-no-timeline></div></body></html>' },
+    });
+    let reads = 0;
+    const ports = createMcpDomainPorts({
+      workspace: { getProject: async () => ({ revision, currentVersionId: 'v1' }) },
+      files: { loadVirtualProject: async () => { reads++; return virtual; } },
+    } as unknown as Parameters<typeof createMcpDomainPorts>[0]);
+    const dispatcher = new McpToolDispatcher(makeStatelessCloudConfig(), ports);
+    const verify = (params: Record<string, string>) => dispatcher.dispatch('opendesign_verify',
+      { studio: 'motion', projectId, verifier: 'lint', params }, { auth: makePilotAuth(), supportsMcpAppsUi: false });
+    assert.equal((await verify({})).structuredContent?.ok, true);
+    for (const key of ['compositionPath', 'composition_path']) {
+      const result = await verify({ [key]: ' missing.html ' });
+      assert.equal(result.structuredContent?.ok, false);
+      assert.equal(result.structuredContent?.compositionPath, 'missing.html');
+      assert.match(JSON.stringify(result.structuredContent?.diagnostics), /missing_entry_html/);
+      const blank = { [key]: '   ' };
+      assert.throws(() => normalizeMotionInspection(blank), ToolInputError);
+      const rejected = await verify(blank);
+      assert.equal(rejected.isError, true);
+      assert.match(JSON.stringify(rejected.structuredContent), /INVALID_ARGUMENT/);
+    }
+    assert.equal(reads, 3);
+  });
+
+  for (const reason of ['abort', 'timeout', 'MCP cancellation', 'HTTP disconnect']) {
+    it(`releases export subscriptions on ${reason} while the post-subscribe DB read is stalled`, async t => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const auth = makePilotAuth();
+      const projectId = 'p1';
+      const exportJobId = '44444444-4444-4444-8444-444444444444';
+      const released = t.mock.fn(async () => {});
+      const removeReconnect = t.mock.fn();
+      const eventBus: ExportServiceDeps['eventBus'] = {
+        publish: async () => 0, subscribe: async () => released, onReconnect: () => removeReconnect,
+      };
+      const service = new ExportService({ eventBus } as ExportServiceDeps);
+      const running = { id: exportJobId, projectId, state: 'running' } as ExportJobRecord;
+      const stalled = Promise.withResolvers<ExportJobRecord>();
+      const read = t.mock.method(service, 'getExport', () => stalled.promise);
+      read.mock.mockImplementationOnce(async () => running);
+      const ports = createMcpDomainPorts({
+        workspace: { getProject: async () => ({ id: projectId, revision: 'a'.repeat(64), currentVersionId: 'v1' }) },
+        files: { listFiles: async () => [] },
+        assetNames: { readAssetNames: async () => ({ assetNames: {} }) },
+        exports: service,
+      } as unknown as Parameters<typeof createMcpDomainPorts>[0]);
+      const config = makeStatelessCloudConfig();
+      const dispatcher = new McpToolDispatcher(config, ports);
+      const args = { studio: 'motion', action: 'get', projectId, exportJobId, waitMs: 25 };
+      const controller = new AbortController();
+      let response: ReturnType<McpToolDispatcher['dispatch']> | undefined;
+      const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'opendesign_project_read', arguments: args } } as const;
+      if (reason === 'HTTP disconnect') {
+        const handler = new McpStreamableHttpHandler({ config, dispatcher, sessionStore: new InMemoryMcpSessionStore() });
+        const pending = handler.handle(new Request('https://cloud.opendesign.test/mcp', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(call), signal: controller.signal,
+        }), auth);
+        await setImmediate();
+        controller.abort();
+        await pending;
+      } else if (reason === 'MCP cancellation') {
+        const server = createPerRequestMcpServer({ publicOrigin: config.APP_PUBLIC_ORIGIN, auth, dispatcher, sessionState: null });
+        const [client, transport] = InMemoryTransport.createLinkedPair();
+        await server.connect(transport);
+        t.after(() => server.close());
+        await client.start();
+        await client.send(call);
+        await setImmediate();
+        await client.send({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1 } });
+      } else {
+        response = dispatcher.dispatch('opendesign_project_read', args, { auth, supportsMcpAppsUi: false, signal: controller.signal });
+        await setImmediate();
+        if (reason === 'abort') controller.abort();
+        else t.mock.timers.tick(25);
+      }
+      await setImmediate();
+      assert.equal(read.mock.callCount(), 2);
+      assert.equal(released.mock.callCount(), 1);
+      assert.equal(removeReconnect.mock.callCount(), 1);
+      assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+      if (response) assert.deepEqual((await response).structuredContent?.exportJob, running);
+      stalled.reject(new Error('late database failure'));
+    });
+  }
 
   it('serves stateless read-only Design Catalog entries via opendesign_catalog without APP_DATA_DIR', async () => {
     const config = makeStatelessCloudConfig('opengame');

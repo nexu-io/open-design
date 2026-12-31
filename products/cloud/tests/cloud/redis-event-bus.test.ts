@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { it, type TestContext } from 'node:test';
 import { Redis } from 'ioredis';
-import { RedisEventBus } from '../../src/infra/redis.ts';
+import { setImmediate } from 'node:timers/promises';
+import type { AuthContext } from '../../src/contracts/auth.ts';
+import { ExportService, type ExportServiceDeps, type ExportJobRecord } from '../../src/services/export-service.ts';
+import { RedisEventBus, jobChannel } from '../../src/infra/redis.ts';
 
 function fixture(t: TestContext) {
   t.mock.method(Redis.prototype, 'connect', async () => {});
@@ -107,4 +110,73 @@ it('tells reconnect listeners when the subscriber connection is ready again, not
   releaseFailing();
   sub.emit('ready');
   assert.equal(reconnected.mock.callCount(), 1);
+});
+
+function exportFixture(t: TestContext) {
+  const { bus, subscriptions, unsubscribe } = fixture(t);
+  const jobId = '44444444-4444-4444-8444-444444444444';
+  const auth = { workspaceId: 'workspace' } as AuthContext;
+  const service = new ExportService({ eventBus: bus } as unknown as ExportServiceDeps);
+  t.mock.method(service, 'getExport', async () => ({ state: 'running' } as ExportJobRecord));
+  const channel = jobChannel(jobId);
+  return {
+    wait: (signal?: AbortSignal) => service.waitForExport(auth, jobId, { waitMs: 25, signal }),
+    listenerCount: () => bus['channels'].get(channel)?.listeners.size ?? 0,
+    pendingCount: () => bus['channels'].get(channel)?.['pending']?.size ?? 0,
+    subscriptions, unsubscribe,
+  };
+}
+
+it('detaches each timed-out export listener and ACK waiter even if Redis never replies', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = exportFixture(t);
+  for (let i = 0; i < 3; i++) {
+    const result = f.wait();
+    await setImmediate();
+    assert.equal(f.listenerCount(), 1);
+    t.mock.timers.tick(25);
+    assert.equal(f.listenerCount(), 0);
+    assert.equal(f.pendingCount(), 0);
+    assert.equal((await result).state, 'running');
+  }
+  assert.equal(f.subscriptions.length, 1);
+});
+
+it('cancels shared export waits independently and unsubscribes once after an orphaned ACK', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const f = exportFixture(t);
+  const first = new AbortController();
+  const second = new AbortController();
+  const a = f.wait(first.signal);
+  const b = f.wait(second.signal);
+  await setImmediate();
+  assert.equal(f.listenerCount(), 2);
+  first.abort();
+  assert.equal(f.listenerCount(), 1);
+  assert.equal(f.pendingCount(), 1);
+  assert.equal(f.unsubscribe.mock.callCount(), 0);
+  second.abort();
+  assert.equal(f.listenerCount(), 0);
+  await Promise.all([a, b]);
+  assert.equal(f.unsubscribe.mock.callCount(), 0);
+  f.subscriptions[0].resolve();
+  await setImmediate();
+  assert.equal(f.unsubscribe.mock.callCount(), 1);
+});
+
+it('preserves a surviving subscription to the same listener across a pre-ACK abort', async t => {
+  const { bus, subscriptions, unsubscribe, send } = fixture(t);
+  const listener = t.mock.fn();
+  const controller = new AbortController();
+  const first = bus.subscribe('project', listener, { signal: controller.signal });
+  const second = bus.subscribe('project', listener);
+  controller.abort();
+  await assert.rejects(first, { name: 'AbortError' });
+  subscriptions[0].resolve();
+  const release = await second;
+  send();
+  assert.equal(listener.mock.callCount(), 1);
+  assert.equal(unsubscribe.mock.callCount(), 0);
+  await release();
+  assert.equal(unsubscribe.mock.callCount(), 1);
 });

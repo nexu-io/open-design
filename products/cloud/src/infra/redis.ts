@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Redis, type RedisOptions } from 'ioredis';
+import { EventBusChannel } from './event-bus-channel.ts';
 import { CloudError } from '../contracts/errors.ts';
-import type { RenderWorkerHealth } from '../contracts/events.ts';
+import type { EventBus, EventBusListener, RenderWorkerHealth } from '../contracts/events.ts';
 import { observeDependencyOp } from '../observability/metrics.ts';
 import { isSha256Hex, isUuid } from '../../shared/project-validation.ts';
 
@@ -163,15 +164,12 @@ export class HotTextCache {
 // RedisEventBus (Ref-counted Cross-Instance Pub/Sub + Worker Health Heartbeat)
 // ---------------------------------------------------------------------------
 
-export type EventBusListener = (payload: unknown, channel: string) => void;
+export type { EventBusListener } from '../contracts/events.ts';
 
-export class RedisEventBus {
+export class RedisEventBus implements EventBus {
   private readonly pub: Redis;
   private readonly sub: Redis;
-  private readonly channels = new Map<string, {
-    ready: Promise<unknown>;
-    listeners: Map<EventBusListener, number>;
-  }>();
+  private readonly channels = new Map<string, EventBusChannel>();
   private readonly reconnectListeners = new Set<() => void>();
   private subscriberWasReady = false;
 
@@ -216,38 +214,22 @@ export class RedisEventBus {
     return observeDependencyOp('redis', 'publish', () => this.pub.publish(channel, serialized));
   }
 
-  async subscribe(channel: string, listener: EventBusListener): Promise<() => Promise<void>> {
+  async subscribe(
+    channel: string, listener: EventBusListener, { signal }: { signal?: AbortSignal } = {},
+  ): Promise<() => Promise<void>> {
+    signal?.throwIfAborted();
     let bucket = this.channels.get(channel);
     if (!bucket) {
-      bucket = {
-        ready: observeDependencyOp('redis', 'subscribe', () => this.sub.subscribe(channel)),
-        listeners: new Map(),
-      };
+      const ready = observeDependencyOp('redis', 'subscribe', () => this.sub.subscribe(channel));
+      bucket = new EventBusChannel(async acknowledged => {
+        if (this.channels.get(channel) !== bucket) return;
+        // Queue UNSUBSCRIBE before a replacement SUBSCRIBE on this connection.
+        this.channels.delete(channel);
+        if (acknowledged) await observeDependencyOp('redis', 'unsubscribe', () => this.sub.unsubscribe(channel));
+      }, ready);
       this.channels.set(channel, bucket);
     }
-    const listeners = bucket.listeners;
-    listeners.set(listener, (listeners.get(listener) ?? 0) + 1);
-    try {
-      await bucket.ready;
-    } catch (error) {
-      if (this.channels.get(channel) === bucket) this.channels.delete(channel);
-      throw error;
-    }
-
-    let released = false;
-    return async () => {
-      if (released) return;
-      released = true;
-      const remaining = listeners.get(listener)! - 1;
-      if (remaining) listeners.set(listener, remaining);
-      else listeners.delete(listener);
-      if (!listeners.size && this.channels.get(channel) === bucket) {
-        // Issue UNSUBSCRIBE before yielding so a new subscriber's SUBSCRIBE
-        // follows it on this same Redis connection and waits for its own ACK.
-        this.channels.delete(channel);
-        await observeDependencyOp('redis', 'unsubscribe', () => this.sub.unsubscribe(channel));
-      }
-    };
+    return bucket.subscribe(listener, signal);
   }
 
   /** Calls `listener` each time the subscriber connection is ready again after a disconnect. */

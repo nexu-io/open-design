@@ -226,7 +226,7 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
     };
   });
 
-  server.setRequestHandler('tools/call', async (request, { mcpReq }) => {
+  server.setRequestHandler('tools/call', async (request, { mcpReq, http }) => {
     const startedNs = process.hrtime.bigint();
     let args = request.params.arguments ?? {};
     const name = publicToolName(request.params.name);
@@ -294,6 +294,8 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
       args,
       {
         auth: options.auth,
+        // Legacy JSON responses can outlive the HTTP connection without an MCP cancellation.
+        signal: http?.req ? AbortSignal.any([mcpReq.signal, http.req.signal]) : mcpReq.signal,
         clientName: options.sessionState?.clientInfo?.name,
         boundSessionId: options.sessionState?.boundSessionId,
         boundProjectId: options.sessionState?.boundProjectId,

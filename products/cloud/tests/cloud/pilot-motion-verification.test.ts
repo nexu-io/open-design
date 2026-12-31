@@ -5,6 +5,7 @@ import { inspectComposition } from '../../packages/edit-core/inspect.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
 import { createMcpDomainPorts } from '../../src/entrypoints/api.ts';
 import { preparePilotMotionOperation } from '../../src/mcp/pilot-motion-kernel.ts';
+import { lintProjectInMemory } from '../../src/studio/engine/lint-project.ts';
 import { InMemoryVirtualProject } from '../../src/studio/virtual-project-store.ts';
 
 const auth = { workspaceId: 'workspace', userId: 'user' } as AuthContext;
@@ -19,12 +20,16 @@ function animated(script: string) {
     <body>${scene}${script}</body></html>`;
 }
 
-function verification(textContents: Record<string, string>, current = head, revision = head.revision) {
+function snapshot(textContents: Record<string, string>, revision = head.revision) {
   const files = Object.entries(textContents).map(([path, content]) => ({
     path, blobScope: 'workspace' as const, sha256: createHash('sha256').update(content).digest('hex'),
     sizeBytes: Buffer.byteLength(content), mimeType: 'text/plain', isText: true, updatedAt: new Date(0),
   }));
-  const virtual = new InMemoryVirtualProject({ projectId, projectName: 'Test', revision, files, textContents });
+  return new InMemoryVirtualProject({ projectId, projectName: 'Test', revision, files, textContents });
+}
+
+function verification(textContents: Record<string, string>, current = head, revision = head.revision) {
+  const virtual = snapshot(textContents, revision);
   let captured = false;
   const ports = createMcpDomainPorts({
     workspace: { getProject: async () => captured ? current : head },
@@ -91,6 +96,48 @@ describe('Pilot Motion verification', () => {
       assert.ok(Number(result.warnings) > 0);
     }
     assert.equal((await verify({ compositionPath: 'index.html' })).ok, true);
+  });
+
+  it('applies the same template rules to a child in project and scoped lint, preserving standalone entry checks', async () => {
+    const compositionPath = 'compositions/child.html';
+    const child = '<template><div id="root" data-composition-id="child" data-duration="5" data-no-timeline></div></template>';
+    const files = { 'index.html': still, [compositionPath]: child };
+    const verify = verification(files);
+    for (const params of [{}, { compositionPath }]) {
+      const result = await verify(params);
+      assert.equal(result.ok, true, JSON.stringify(result.diagnostics));
+      assert.equal(result.blocksRender, false);
+    }
+    const standalone = await lintProjectInMemory(snapshot(files), { entryFile: compositionPath });
+    assert.ok(standalone.diagnostics.some(d => d.code === 'standalone_composition_wrapped_in_template'));
+  });
+
+  it('skips root rules on snippets without dropping missing assets from scoped diagnostics', async () => {
+    const compositionPath = 'compositions/fragment.html';
+    const verify = verification({ 'index.html': still, [compositionPath]: '<img src="missing.png">' });
+    for (const params of [{}, { compositionPath }]) {
+      const result = await verify(params);
+      assert.ok(Array.isArray(result.diagnostics));
+      assert.deepEqual(result.diagnostics.filter(d => d.file === compositionPath).map(d => d.code), ['missing_local_asset']);
+    }
+  });
+
+  it('reports sub-composition-only errors identically with or without a path', async () => {
+    const compositionPath = 'compositions/child.html';
+    const verify = verification({
+      'index.html': still,
+      [compositionPath]: '<template><style>.frame { color: red }</style>' +
+        scene.replace('<div ', '<div class="frame" data-no-timeline ') + '</template>',
+    });
+    const full = await verify();
+    const scoped = await verify({ compositionPath });
+    for (const result of [full, scoped]) {
+      assert.equal(result.ok, false);
+      assert.ok(Array.isArray(result.diagnostics));
+      assert.ok(result.diagnostics.some(d => d.code === 'subcomposition_root_styled_by_class' && d.file === compositionPath));
+    }
+    assert.ok(Array.isArray(full.diagnostics));
+    assert.deepEqual(scoped.diagnostics, full.diagnostics.filter(d => d.file === compositionPath));
   });
 
   it('rejects changed revisions, version-only changes and mismatched snapshot bytes', async () => {

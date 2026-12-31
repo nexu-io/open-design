@@ -16,7 +16,7 @@ import { parseStoredJobCallerAttribution } from './media-job-telemetry.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
 import { resolveAuthClientAppRaw, type AuthContext } from '../contracts/auth.ts';
 import { CloudError, revisionConflict } from '../contracts/errors.ts';
-import type { JobCancelEvent, JobProgressEvent, ProjectEvent } from '../contracts/events.ts';
+import type { EventBus, JobCancelEvent, JobProgressEvent, ProjectEvent } from '../contracts/events.ts';
 import type { JobState } from '../contracts/jobs.ts';
 import type { StoragePort } from '../contracts/storage.ts';
 import { exportCompositionPath, validateGifOptions } from './export-options.ts';
@@ -47,6 +47,7 @@ import { gatewayCallContextFromAuth } from './model-gateway.ts';
 import type { LibraryQuotaGuard } from './library-quota-ledger.ts';
 export type ExportFormat = 'mp4' | 'mov' | 'webm' | 'gif';
 const EXPORT_FORMATS: ReadonlySet<string> = new Set(['mp4', 'mov', 'webm', 'gif']);
+const MAX_EXPORT_WAIT_MS = 45_000;
 const TERMINAL_JOB_STATES: ReadonlySet<JobState> = new Set(['completed', 'failed', 'cancelled']);
 const DEFAULT_EXPORT_PRESIGN_TTL_SEC = 300;
 const EXPORT_DEADLINE_MS = 30 * 60_000;
@@ -55,7 +56,7 @@ export interface ExportServiceDeps {
   readonly db: Database;
   readonly storage: StoragePort;
   readonly queues: Pick<QueueService, 'enqueueRenderExport' | 'renderExport' | 'enqueueMediaIngest'>;
-  readonly eventBus: Pick<RedisEventBus, 'publish' | 'subscribe'> &
+  readonly eventBus: EventBus &
     Partial<Pick<RedisEventBus, 'getRenderWorkersHealth' | 'onReconnect'>>;
   readonly presignGetTtlSec?: number;
   readonly cloudTracking?: CloudTrackingHandle;
@@ -863,30 +864,41 @@ export class ExportService {
     const initial = await read();
     if (!(waitMs > 0) || TERMINAL_JOB_STATES.has(initial.state) || signal?.aborted) return initial;
 
+    const controller = new AbortController();
     const { promise: wake, resolve } = Promise.withResolvers<void>();
-    const stop = () => resolve();
+    const stop = () => {
+      resolve();
+      controller.abort();
+    };
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      stop();
+    }, Math.min(waitMs, MAX_EXPORT_WAIT_MS));
+    signal?.addEventListener('abort', stop, { once: true });
     const subscription = this.subscribeJobProgress(jobId, (event) => {
       if (event.workspaceId === ctx.workspaceId && event.jobId === jobId && TERMINAL_JOB_STATES.has(event.state)) stop();
-    }).catch(() => undefined);
-    const timer = setTimeout(stop, Math.min(waitMs, 60_000));
+    }, { signal: controller.signal }).catch(() => undefined);
     let removeReconnect: (() => void) | undefined;
     try {
       removeReconnect = this.eventBus.onReconnect?.(stop);
-      signal?.addEventListener('abort', stop, { once: true });
       if (await Promise.race([subscription, wake])) {
-        // A transition between the initial read and the subscription acknowledgement has no live event.
-        const current = await read();
-        if (TERMINAL_JOB_STATES.has(current.state)) return current;
+        // A transition before SUBSCRIBE was acknowledged has no live event.
+        const current = await Promise.race([read(), wake]);
+        if (current && TERMINAL_JOB_STATES.has(current.state)) return current;
+        // Do not queue another query behind a stalled read when the budget has expired.
+        if (!current && timedOut) return initial;
         await wake;
       }
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener('abort', stop);
       removeReconnect?.();
-      // An ACK may arrive after timeout or abort. Release it even then, without waiting for Redis.
+      controller.abort();
+      // Two-argument event buses may still return a release handle after the wait ends.
       void subscription.then(unsubscribe => unsubscribe?.()).catch(() => {});
     }
-    return read();
+    return signal?.aborted ? initial : read();
   }
 
   /** The export record alone, for operations on the export itself (download, delete). */
@@ -1308,11 +1320,12 @@ export class ExportService {
   async subscribeJobProgress(
     jobId: string,
     listener: (event: JobProgressEvent) => void,
+    options?: { signal?: AbortSignal },
   ): Promise<() => Promise<void>> {
     return this.eventBus.subscribe(jobChannel(jobId), (payload) => {
       if (payload && typeof payload === 'object') {
         listener(payload as JobProgressEvent);
       }
-    });
+    }, options);
   }
 }

@@ -24,6 +24,7 @@ import {
   parseAllowedHttpsHosts,
 } from '../auth/oauth21.ts';
 import { readPilotShelfRevisions, type PilotShelfRevisions } from '../auth/pilot-turn-token.ts';
+import type { EventBus } from '../contracts/events.ts';
 import type { AuthContext } from '../contracts/auth.ts';
 import { hasMcpEnvelope, modernMcpVersion } from '../../shared/mcp-modern.ts';
 import type { AppConfig } from '../infra/config.ts';
@@ -144,13 +145,7 @@ export class InMemoryMcpSessionStore implements McpSessionStore {
 // RedisEventBus Bridge for MCP `ServerEventBus` & SSE Streams
 // ---------------------------------------------------------------------------
 
-export interface McpEventBusPort {
-  publish(channel: string, payload: unknown): Promise<number>;
-  subscribe(
-    channel: string,
-    listener: (payload: unknown, channel: string) => void,
-  ): Promise<() => Promise<void>>;
-}
+export type McpEventBusPort = EventBus;
 
 /**
  * Adapts `src/infra/redis.ts`'s `RedisEventBus` onto `@modelcontextprotocol/server`'s
@@ -266,6 +261,7 @@ function normalizeStreamableHttpRequest(request: Request): Request {
   headers.set('accept', 'application/json, text/event-stream');
   return new Request(request.url, {
     method: request.method,
+    signal: request.signal,
     headers,
   });
 }
