@@ -236,17 +236,31 @@ export function lintArtifact(rawHtml: unknown): LintFinding[] {
   }
 
   // ── P0-3: rounded card with left-border accent ────────────────────
-  const leftAccentRe =
-    /\.[a-z-]+\s*\{[^}]*border-left\s*:\s*\d+px\s+solid\s+[^;]+;[^}]*border-radius\s*:\s*[1-9]/i;
-  const lam = leftAccentRe.exec(html);
-  if (lam) {
+  // The two declarations count in either order. The body is read by lookahead
+  // and stops at the next brace, so a nested class rule is checked on its own
+  // and lends no declarations to its parent. A `${…}` in a template string is
+  // part of a value, not such a brace.
+  const htmlForCards = html.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, (block) =>
+    block.replace(/\/\*[\s\S]*?\*\//g, ''),
+  );
+  for (const rule of htmlForCards.matchAll(
+    /\.[a-z-]+\s*\{(?=((?:\$\{[^{}]*\}|[^{}$]+|\$)*))/gi,
+  )) {
+    const body = rule[1] ?? '';
+    const decls = parseDeclarations(body);
+    const borderLeft = findLastDecl(decls, 'border-left')?.value ?? '';
+    const borderRadius = findLastDecl(decls, 'border-radius')?.value ?? '';
+    if (!/^\d+px\s+solid\s+(?!\s|transparent\b)/i.test(borderLeft) || !/^[1-9]/.test(borderRadius)) {
+      continue;
+    }
     out.push({
       severity: 'P0',
       id: 'left-accent-card',
       message: 'Rounded card with a coloured left border — the canonical AI-slop card pattern.',
       fix: 'Drop either the border-radius (set 0px) or the border-left. Cards in the OD seed use hairline borders all-round, no left accent.',
-      snippet: clip(lam[0]),
+      snippet: clip(rule[0] + body),
     });
+    break;
   }
 
   // ── P0-4: sans-serif display face ─────────────────────────────────
