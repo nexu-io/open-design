@@ -866,6 +866,8 @@ export const zhCN: Dict = {
   "settings.mcpMethodJson": "JSON 配置",
   "settings.mcpInstructionKiro":
     "打开 {path} 并合并此 JSON。对于 workspace 级配置，请使用 .kiro/settings/mcp.json。",
+  "settings.mcpInstructionZcode":
+    "将 open-design 条目合并到 {path} 中的 mcp.servers，保留其他设置，然后重启 ZCode。",
   "settings.mcpInstructionCopilot":
     '打开命令面板（{shortcut}），运行 "MCP: Open User Configuration"，然后合并此 JSON。Copilot Chat 必须处于 Agent 模式，工具才会显示。',
   "settings.mcpInstructionAntigravity":

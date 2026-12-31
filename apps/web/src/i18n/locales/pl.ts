@@ -873,6 +873,7 @@ export const pl: Dict = {
   'settings.mcpDeeplinkInstallCursor': 'Zainstaluj w Cursor',
   'settings.mcpMethodJson': 'Konfiguracja JSON',
   'settings.mcpInstructionKiro': 'Otwórz {path} i scal ten JSON. Dla konfiguracji na poziomie workspace użyj .kiro/settings/mcp.json.',
+  'settings.mcpInstructionZcode': 'W pliku {path} dodaj wpis open-design do sekcji mcp.servers. Nie zmieniaj pozostałych ustawień. Następnie uruchom ponownie ZCode.',
   'settings.mcpInstructionCopilot': 'Otwórz Command Palette ({shortcut}), uruchom „MCP: Open User Configuration” i scal ten JSON. Copilot Chat musi być w trybie Agent, aby narzędzia się pojawiły.',
   'settings.mcpInstructionAntigravity': 'W Antigravity: panel Agent, menu „...” → MCP Servers → Manage MCP Servers → View raw config. Scal ten JSON.',
   'settings.mcpInstructionZed': 'Otwórz Zed Settings ({shortcut}) i scal to z obiektem najwyższego poziomu. Zed używa „context_servers”, a nie „mcpServers”.',

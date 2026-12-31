@@ -8248,6 +8248,7 @@ type McpClientId =
   | 'codex'
   | 'cursor'
   | 'kiro'
+  | 'zcode'
   | 'vscode'
   | 'zed'
   | 'windsurf'
@@ -8520,6 +8521,18 @@ function IntegrationsSection() {
           path: homeConfigPath(info.platform, '~/.kiro/settings/mcp.json', '%USERPROFILE%\\.kiro\\settings\\mcp.json'),
         }),
       buildSnippet: buildSharedMcpJson,
+      buildSnippetLang: () => 'json',
+    },
+    {
+      id: 'zcode',
+      label: 'ZCode',
+      buildMethod: () => t('settings.mcpMethodJson'),
+      buildInstruction: (info) =>
+        t('settings.mcpInstructionZcode', {
+          path: homeConfigPath(info.platform, '~/.zcode/cli/config.json', '%USERPROFILE%\\.zcode\\cli\\config.json'),
+        }),
+      buildSnippet: (info) =>
+        JSON.stringify({ mcp: { servers: { 'open-design': buildMcpStdioServerConfig(info) } } }, null, 2),
       buildSnippetLang: () => 'json',
     },
     {

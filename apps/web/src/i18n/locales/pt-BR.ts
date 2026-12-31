@@ -873,6 +873,7 @@ export const ptBR: Dict = {
   'settings.mcpDeeplinkInstallCursor': 'Instalar no Cursor',
   'settings.mcpMethodJson': 'Configuração JSON',
   'settings.mcpInstructionKiro': 'Abra {path} e mescle este JSON. Para configuração no nível do workspace, use .kiro/settings/mcp.json.',
+  'settings.mcpInstructionZcode': 'Em {path}, mescle a entrada open-design em mcp.servers. Mantenha as demais configurações inalteradas e reinicie o ZCode.',
   'settings.mcpInstructionCopilot': 'Abra a Command Palette ({shortcut}), execute "MCP: Open User Configuration" e mescle este JSON. O Copilot Chat precisa estar em modo Agent para que as ferramentas apareçam.',
   'settings.mcpInstructionAntigravity': 'No Antigravity: menu "..." do painel do Agent → MCP Servers → Manage MCP Servers → View raw config. Mescle este JSON.',
   'settings.mcpInstructionZed': 'Abra as Zed Settings ({shortcut}) e mescle isto no objeto de nível superior. O Zed usa "context_servers", não "mcpServers".',
