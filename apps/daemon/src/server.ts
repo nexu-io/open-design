@@ -525,7 +525,7 @@ import { importFigmaFromBytes } from './figma/figma-import.js';
 import { renderDesignSystemPreview } from './design-systems/preview.js';
 import { renderDesignSystemShowcase } from './design-systems/showcase.js';
 import { createChatRunService } from './runtimes/runs.js';
-import { reapLeftoverAgentProcesses, spawnAgentProcess } from './runtimes/agent-process.js';
+import { prepareClaudeStdin, reapLeftoverAgentProcesses, spawnAgentProcess } from './runtimes/agent-process.js';
 import {
   createAmrTerminalReportDeliveryService,
   createAmrTerminalReportFinalizer,
@@ -15364,6 +15364,12 @@ export async function startServer({
         sendAmrAccountFailure({ code: 'AMR_AUTH_REQUIRED', message: amrModelIdentityChangedMessage, action: 'relogin' });
         return finishStrategyAwarePhysicalRun('failed', 1, null);
       }
+      const runDir = path.join(RUNTIME_DATA_DIR, 'runs', run.id);
+      // Prepare before the final cancellation check. Scope ownership also
+      // closes both descriptors if we never hand the pipe to a child.
+      using claudeStdin = def.id === 'claude' && def.promptInputFormat === 'stream-json'
+        ? await prepareClaudeStdin(runDir)
+        : null;
       // Re-read the actual launch session without re-pinning this Run. A
       // profile/account change during setup cannot charge a different actor.
       const launchActorMatches = def.id !== 'amr' || revokedWorkspaceRuns.pin(
@@ -15407,8 +15413,8 @@ export async function startServer({
         windowsVerbatimArguments: invocation.windowsVerbatimArguments,
         stdin: stdinMode === 'pipe' && runtimeReadsPlainTextPromptFromStdin(def)
           ? { prompt: agentStdinPromptPayload(def, composed) }
-          : stdinMode,
-        runDir: path.join(RUNTIME_DATA_DIR, 'runs', run.id),
+          : claudeStdin ?? stdinMode,
+        runDir,
         runId: run.id,
       });
       child = spawnedAgent.child;
