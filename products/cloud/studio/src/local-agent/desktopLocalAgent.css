@@ -268,6 +268,24 @@
   flex-wrap: wrap;
 }
 
+.om-dla-icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-raised);
+  border: 1px solid var(--motion-border-subtle);
+  color: var(--motion-strong);
+  flex-shrink: 0;
+}
+
+.om-dla-textarea:focus {
+  outline: none;
+  border-color: var(--motion-accent);
+}
+
 @media (max-width: 760px) {
   .om-dla-head {
     flex-direction: column;

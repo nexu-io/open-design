@@ -244,7 +244,7 @@ function mapProviderToStudioAgent(
 
   return {
     id: provider.id,
-    label: provider.label,
+    label: provider.id === 'pi-byok' ? 'Custom API Key' : provider.label,
     bin: provider.id,
     icon: providerIcon(provider.id),
     website: providerWebsite(provider.id),

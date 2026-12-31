@@ -618,7 +618,7 @@ export class LocalAgentStore {
       .all() as Array<{ key: string; value: string }>;
     const map = new Map(rows.map((r) => [r.key, r.value]));
     const execMode: AgentExecutionMode = map.get("agent_execution_mode") === "local" ? "local" : "cloud";
-    const mode = map.get("media_routing_mode") === "cloud-only" ? "cloud-only" : "byok-first";
+    const mode = map.get("media_routing_mode") === "byok-first" ? "byok-first" : "cloud-only";
     const parseMedia = (key: string): ByokMediaProviderId | null => {
       const val = map.get(key);
       return val ? (val as ByokMediaProviderId) : null;

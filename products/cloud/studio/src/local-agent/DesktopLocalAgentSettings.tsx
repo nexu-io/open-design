@@ -21,6 +21,7 @@ import { Select } from '../components/ui/Select';
 import { Tab, TabPanel, Tabs, TabsIndicator, TabsList } from '../components/ui/Tabs';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
+import { useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import { useLocalAgentCopy } from './useLocalAgentCopy';
 import { ProviderAvatar, SettingsLoading } from '../motion/settingsPrimitives';
 import {
@@ -134,7 +135,7 @@ function formatProviderDetail(
   authStatus: 'ready' | 'login-required' | 'needs-key' | 'not-installed' | 'unknown',
   t: (key: string, params?: Record<string, string | number>) => string,
 ): string {
-  if (!detail) {
+  if (!detail || detail === 'Local CLI ready') {
     return authStatus === 'ready'
       ? t('Local CLI ready')
       : t('Install locally and sign in via terminal');
@@ -157,9 +158,20 @@ function formatProviderDetail(
     return t('Install Codex CLI (`npm i -g @openai/codex`) and run `codex login`.');
   }
   if (detail.startsWith('Configure a local Text BYOK API key')) {
-    return t('Configure a local Text BYOK API key (or Ollama) in BYOK Settings to activate built-in Pi Agent.');
+    return t('Add your own API key (or local Ollama) in Custom API Keys to enable the built-in chat engine.');
   }
   return detail;
+}
+
+function providerDisplayTitle(
+  providerId: string,
+  rawLabel: string,
+  t: (key: string) => string,
+): string {
+  if (providerId === 'pi-byok') {
+    return t('Built-in Model (API Key)');
+  }
+  return rawLabel;
 }
 
 function modalityLabel(
@@ -193,6 +205,7 @@ export function allocateProviderId(
 export function DesktopLocalAgentSettings() {
   const { t } = useLocalAgentCopy();
   const toast = useToast();
+  const isGuest = useIsKnownCloudGuest();
   const localAgent = useDesktopLocalAgent();
   const snapshot = localAgent.snapshot;
 
@@ -451,12 +464,12 @@ export function DesktopLocalAgentSettings() {
         <TabsList aria-label={t('Local Agent configuration sections')}>
           <Tab value="agents">{t('CLI Agents & MCP')}</Tab>
           <Tab value="text">
-            {t('Pi Agent Text BYOK')} ({configuredTextProviders.length})
+            {t('Text BYOK')} ({configuredTextProviders.length})
           </Tab>
           <Tab value="media">
             {t('Multimodal BYOK')} ({configuredMediaCount}/{snapshot.mediaProviders.length})
           </Tab>
-          <Tab value="legacy">{t('Migrate 0.27.x')}</Tab>
+          <Tab value="legacy">{t('Import Legacy Config')}</Tab>
           <TabsIndicator />
         </TabsList>
 
@@ -483,19 +496,24 @@ export function DesktopLocalAgentSettings() {
                       : provider.id === 'codex'
                         ? 'codex'
                         : 'opendesign';
+                  const displayTitle = providerDisplayTitle(provider.id, provider.label, t);
+                  const versionLabel =
+                    provider.id === 'pi-byok'
+                      ? t('Built-in')
+                      : formatProviderVersion(provider.version, t);
                   return (
                     <div key={provider.id} className="om-dla-provider-row">
                       <div className="om-dla-provider-lead">
                         <ProviderAvatar
-                          name={provider.label}
+                          name={displayTitle}
                           provider={{ id: iconId, custom: false }}
                         />
                         <div className="om-dla-provider-meta">
                           <div className="om-dla-provider-title">
-                            <span>{provider.label}</span>
-                            {formatProviderVersion(provider.version, t) && (
+                            <span>{displayTitle}</span>
+                            {versionLabel && (
                               <span className="om-muted">
-                                {formatProviderVersion(provider.version, t)}
+                                {versionLabel}
                               </span>
                             )}
                             <StatusPill tone={providerStatusTone(provider.authStatus)}>
@@ -519,7 +537,7 @@ export function DesktopLocalAgentSettings() {
                               trackLocalAgentSettingsTabClick('text');
                             }}
                           >
-                            {t('Configure BYOK')}
+                            {t('Configure API Key')}
                           </Button>
                         ) : (
                           <Button
@@ -569,7 +587,9 @@ export function DesktopLocalAgentSettings() {
 
               <div className="om-dla-provider-row">
                 <div className="om-dla-provider-lead">
-                  <RiCloudLine size={18} />
+                  <span className="om-dla-icon-badge" aria-hidden="true">
+                    <RiCloudLine size={18} />
+                  </span>
                   <div className="om-dla-provider-meta">
                     <div className="om-dla-provider-title">
                       <code>{snapshot.cloudMcp.endpoint}</code>
@@ -578,8 +598,10 @@ export function DesktopLocalAgentSettings() {
                       {snapshot.cloudMcp.lastError
                         ? snapshot.cloudMcp.lastError
                         : snapshot.cloudMcp.connected
-                          ? t('Active via local MCP relay across Claude Code, Codex, and Pi Agent')
-                          : t('Opens an in-client authorization window using your active desktop session')}
+                          ? t('Active via local MCP relay across Claude Code, Codex, and built-in BYOK')
+                          : isGuest
+                            ? t('Sign in to your OpenDesign account first to authorize Cloud MCP')
+                            : t('Opens an in-client authorization window using your active desktop session')}
                     </span>
                   </div>
                 </div>
@@ -626,7 +648,11 @@ export function DesktopLocalAgentSettings() {
                           );
                         }}
                       >
-                        {busyKey === 'mcp-connect' ? t('Authorizing…') : t('Connect Cloud MCP')}
+                        {busyKey === 'mcp-connect'
+                          ? t('Authorizing…')
+                          : isGuest
+                            ? t('Sign in & Connect MCP')
+                            : t('Connect Cloud MCP')}
                       </Button>
                       <Button
                         type="button"
@@ -675,7 +701,7 @@ export function DesktopLocalAgentSettings() {
               <div className="om-dla-section-head">
                 <div className="om-dla-section-copy">
                   <h2 className="om-subtitle">
-                    {editingTextId ? t('Edit Text Provider') : t('Add Text Provider for Pi Agent')}
+                    {editingTextId ? t('Edit Model Provider') : t('Add Model Provider')}
                   </h2>
                   <p className="om-muted">
                     {t('Encrypted in OS Keychain. Sent directly from your device to your provider endpoint.')}
@@ -785,7 +811,7 @@ export function DesktopLocalAgentSettings() {
 
                 <div className="om-dla-form-footer">
                   <span className="om-muted">
-                    {t('Pi Agent runs in-process locally and calls your endpoint directly.')}
+                    {t('Requests are sent directly from your device to your provider endpoint.')}
                   </span>
                   <div className="om-dla-row-actions">
                     {editingTextId && (
@@ -829,7 +855,9 @@ export function DesktopLocalAgentSettings() {
                   {configuredTextProviders.map(row => (
                     <div key={row.id} className="om-dla-provider-row">
                       <div className="om-dla-provider-lead">
-                        <RiComputerLine size={16} />
+                        <span className="om-dla-icon-badge" aria-hidden="true">
+                          <RiComputerLine size={16} />
+                        </span>
                         <div className="om-dla-provider-meta">
                           <div className="om-dla-provider-title">
                             <span>{row.label}</span>
@@ -915,10 +943,17 @@ export function DesktopLocalAgentSettings() {
                   <h2 className="om-subtitle">{t('Multimodal Routing')}</h2>
                   <p className="om-muted">
                     {t(
-                      'When you configure multimodal provider keys below, image/video/audio generation calls your provider endpoint directly.',
+                      'Image, video, and audio generation uses OpenDesign Cloud by default. Switch to Custom keys first below if you want to call your own provider endpoints directly.',
                     )}
                   </p>
                 </div>
+                <StatusPill
+                  tone={snapshot.mediaRoutingMode === 'byok-first' && configuredMediaCount > 0 ? 'success' : 'neutral'}
+                >
+                  {snapshot.mediaRoutingMode === 'byok-first'
+                    ? t('Custom first')
+                    : t('OpenDesign Cloud default')}
+                </StatusPill>
               </div>
 
               <div className="om-dla-card">
@@ -941,8 +976,8 @@ export function DesktopLocalAgentSettings() {
                         )
                       }
                       options={[
-                        { value: 'byok-first', label: t('BYOK first (fall back to Cloud MCP)') },
-                        { value: 'cloud-only', label: t('Cloud MCP only') },
+                        { value: 'cloud-only', label: t('OpenDesign Cloud (Recommended)') },
+                        { value: 'byok-first', label: t('Custom keys first (fall back to OpenDesign Cloud)') },
                       ]}
                     />
                   </div>
@@ -1114,7 +1149,7 @@ export function DesktopLocalAgentSettings() {
             <section className="om-dla-section">
               <div className="om-dla-section-head">
                 <div className="om-dla-section-copy">
-                  <h2 className="om-subtitle">{t('Migrate from OpenDesign 0.27.x')}</h2>
+                  <h2 className="om-subtitle">{t('Import from Legacy Desktop')}</h2>
                   <p className="om-muted">
                     {t(
                       'Read-only import of provider endpoints and API keys from your previous OpenDesign desktop installation into the new OS Keychain store.',
@@ -1141,19 +1176,43 @@ export function DesktopLocalAgentSettings() {
               {(snapshot.legacyScan.foundLegacyDir ||
                 snapshot.legacyScan.mediaEntries.length > 0 ||
                 snapshot.legacyScan.textHints.length > 0) && (
-                <Alert
-                  variant="neutral"
-                  className="w-full"
-                  icon={<RiDownload2Line />}
-                  title={t('{text} text + {media} multimodal provider(s)', {
-                    text: snapshot.legacyScan.textHints.length,
-                    media: snapshot.legacyScan.mediaEntries.length,
-                  })}
-                  description={
-                    snapshot.legacyScan.legacyDirLabel || snapshot.legacyScan.localStorageNote
-                  }
-                >
-                  <div className="om-dla-mcp-alert-actions">
+                <div className="om-dla-provider-row">
+                  <div className="om-dla-provider-lead">
+                    <span className="om-dla-icon-badge" aria-hidden="true">
+                      <RiDownload2Line size={18} />
+                    </span>
+                    <div className="om-dla-provider-meta">
+                      <div className="om-dla-provider-title">
+                        <span>
+                          {t('{text} text + {media} multimodal provider(s)', {
+                            text: snapshot.legacyScan.textHints.length,
+                            media: snapshot.legacyScan.mediaEntries.length,
+                          })}
+                        </span>
+                      </div>
+                      <span className="om-dla-provider-sub">
+                        <code>
+                          {snapshot.legacyScan.legacyDirLabel || snapshot.legacyScan.localStorageNote}
+                        </code>
+                      </span>
+                    </div>
+                  </div>
+                  <div className="om-dla-row-actions">
+                    {!snapshot.legacyScan.dismissed && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          void runAction('legacy-dismiss', async () => {
+                            await dismissDesktopLegacyScan();
+                            trackLocalLegacyImport('dismiss');
+                          })
+                        }
+                      >
+                        {t('Dismiss')}
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant="primary"
@@ -1181,26 +1240,17 @@ export function DesktopLocalAgentSettings() {
                     >
                       {t('One-click import')}
                     </Button>
-                    {!snapshot.legacyScan.dismissed && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          void runAction('legacy-dismiss', async () => {
-                            await dismissDesktopLegacyScan();
-                            trackLocalLegacyImport('dismiss');
-                          })
-                        }
-                      >
-                        {t('Dismiss')}
-                      </Button>
-                    )}
                   </div>
-                </Alert>
+                </div>
               )}
 
               <div className="om-dla-card">
+                <div className="om-dla-section-copy">
+                  <h3 className="om-subtitle">{t('Manual import')}</h3>
+                  <p className="om-muted">
+                    {t('Paste legacy models.json, provider JSON, or KEY=VALUE lines to import into OS Keychain.')}
+                  </p>
+                </div>
                 <div className="om-dla-field">
                   <span className="om-dla-field-label">
                     {t('Manual fallback · paste models.json / provider JSON')}
@@ -1209,38 +1259,54 @@ export function DesktopLocalAgentSettings() {
                     className="om-dla-textarea"
                     value={legacyPayload}
                     onChange={event => setLegacyPayload(event.target.value)}
-                    placeholder='{"providers": {...}}'
+                    placeholder={'{\n  "providers": {\n    "openai": { "apiKey": "sk-..." }\n  }\n}'}
                   />
                 </div>
-                <div className="om-dla-row-actions">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    disabled={!legacyPayload.trim()}
-                    loading={busyKey === 'legacy-paste'}
-                    onClick={() =>
-                      void runAction('legacy-paste', async () => {
-                        try {
-                          const res = await importDesktopLegacyPaste(legacyPayload);
-                          trackLocalLegacyImport('paste_success');
-                          setLegacyPayload('');
-                          toast.showToast(
-                            t('Imported {text} text and {media} media provider(s)', {
-                              text: res.importedTextCount,
-                              media: res.importedMediaCount,
-                            }),
-                            'info',
-                          );
-                        } catch (err) {
-                          trackLocalLegacyImport('paste_failure');
-                          throw err;
-                        }
-                      })
-                    }
-                  >
-                    {t('Import pasted JSON')}
-                  </Button>
+                <Divider />
+                <div className="om-dla-form-footer">
+                  <span className="om-muted">
+                    {t('Read-only import into OS Keychain. Your legacy files are never modified.')}
+                  </span>
+                  <div className="om-dla-row-actions">
+                    {legacyPayload.trim() && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setLegacyPayload('')}
+                      >
+                        {t('Clear')}
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={!legacyPayload.trim()}
+                      loading={busyKey === 'legacy-paste'}
+                      onClick={() =>
+                        void runAction('legacy-paste', async () => {
+                          try {
+                            const res = await importDesktopLegacyPaste(legacyPayload);
+                            trackLocalLegacyImport('paste_success');
+                            setLegacyPayload('');
+                            toast.showToast(
+                              t('Imported {text} text and {media} media provider(s)', {
+                                text: res.importedTextCount,
+                                media: res.importedMediaCount,
+                              }),
+                              'info',
+                            );
+                          } catch (err) {
+                            trackLocalLegacyImport('paste_failure');
+                            throw err;
+                          }
+                        })
+                      }
+                    >
+                      {t('Import pasted JSON')}
+                    </Button>
+                  </div>
                 </div>
               </div>
             </section>

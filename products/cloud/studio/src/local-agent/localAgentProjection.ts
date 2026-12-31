@@ -389,7 +389,7 @@ function deriveTurnActivity(
 export function localProviderDisplayLabel(providerId: LocalAgentProviderId): string {
   if (providerId === 'claude') return 'Claude Code';
   if (providerId === 'codex') return 'Codex CLI';
-  return 'Pi Agent (BYOK)';
+  return 'Custom API Key';
 }
 
 /**
