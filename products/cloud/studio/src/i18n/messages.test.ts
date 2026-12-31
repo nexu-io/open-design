@@ -23,6 +23,11 @@ const superAgentUi = import.meta.glob<Record<string, string>>('./super-agent-ui/
 const scenarioUi = import.meta.glob<Record<string, string>>('./scenario-ui/*.json', { eager: true, import: 'default' });
 
 describe('editor language resources', () => {
+  it('translates the homepage guest verification notice', () => {
+    expect(translate('zh-CN', 'We could not verify your account. Return to the homepage in this tab and resubmit. Add any attachments again.'))
+      .toBe('无法验证你的账号。请在当前标签页返回首页，重新添加附件后再次提交。');
+  });
+
   it('localizes all authentication recovery and embedded sign-in messages in every supported locale', () => {
     const keys = Object.keys(authRecoveryUi['zh-CN']).sort();
     // These form and modal labels include shared core messages outside this resource.

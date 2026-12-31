@@ -2,10 +2,18 @@ import { useState, useSyncExternalStore } from 'react';
 import { gameAccount, reportAuthFailure } from './index.ts';
 import { getGameHost } from '../binding.ts';
 import { draftKey, hasWorkspaceIntent, readDraft } from './draft.ts';
+import type { CloudAccountSummary } from '../../../../../studio/src/motion/cloudAccountTypes.ts';
 import type { GameAccount } from './session.ts';
 
 // The mounted gateway does not serve model catalog requests.
 export const modelCatalogAvailable = false;
+
+// Shell session IDs cannot verify ownership of a Studio landing draft.
+export async function readHostedAccountSummary(
+  _billing: boolean, _coalesce: boolean, _knownGuest = false,
+): Promise<CloudAccountSummary> {
+  return { state: 'unavailable', consoleUrl: getGameHost().basePath };
+}
 
 function hint(account: GameAccount) {
   const { state } = account.read();

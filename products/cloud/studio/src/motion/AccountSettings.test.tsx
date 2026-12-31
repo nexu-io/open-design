@@ -2,12 +2,14 @@
 import { simulateBrowserEvent } from '../utils/motionLaneTestUtils';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { captureLandingAttribution } from '../../../tracking/browser-attribution';
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { AccountSummary } from '../../../shared/provider-directory';
 import { I18nProvider, type Locale } from '../i18n/I18n';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import * as landing from '../super-agent/landingHomeHandoff';
+import { useLandingHomeHandoff } from '../super-agent/useLandingHomeHandoff';
 import { fetchAccountSummary, readHostedAccountSummary, resetAccountSummaryCacheForTest, syncHostedActiveWorkspace, useAccountSummary } from './AccountSettings';
 import { AccountSettings } from './AccountSettingsPanel';
 import { getHostedSubscriptionAccount, setHostedSubscriptionAccount } from './accountOffer';
@@ -556,6 +558,74 @@ it('ODSM-057 keeps the verified account and project through one 503 and recovers
     setPrivateSwrIdentity(null);
     setSwrCacheEnabledForTests(null);
     setCachedCloudDisklessMode(null);
+  }
+});
+
+it.each([false, true])('publishes a pending page summary during landing owner verification (billing=%s)', async billing => {
+  setCachedCloudDisklessMode(true);
+  resetAccountSummaryCacheForTest();
+  const originalUrl = window.location.href;
+  window.history.replaceState(null, '', '/agent?home_handoff=draft');
+  const tab = vi.spyOn(landing, 'getOrCreateLandingTabId').mockReturnValue('tab');
+  const read = vi.spyOn(landing, 'readLandingHomeHandoff').mockResolvedValue({
+    id: 'draft', createdAt: Date.now(), ownerKind: 'authenticated', ownerAccountId: 'owner',
+    prompt: 'private', model: 'wanted', files: [], media: {}, rolloutAutoSend: false,
+  });
+  const claim = vi.spyOn(landing, 'claimLandingHomeHandoff').mockResolvedValue({ status: 'bound' });
+  const identity = { authenticated: true, user: { id: 'user', appUserId: 'owner' }, activeWorkspace: { id: 'workspace' } };
+  let complete!: () => void;
+  hooks.request.mockReturnValueOnce(new Promise(resolve => {
+    complete = () => resolve({ ...identity, billing: { plan: 'plus', balanceUsd: '5.00' } });
+  })).mockResolvedValue(identity);
+  let model!: ReturnType<typeof useAccountSummary>;
+  function Subscriber() {
+    model = useAccountSummary({ eager: false });
+    const { refresh } = model;
+    useEffect(() => { void refresh(billing, true); }, [refresh]);
+    useLandingHomeHandoff({
+      active: true, agents: [], agentsLoaded: false, chatId: null, cloudGuest: false, cloudAccountEpoch: 1,
+      selection: { engine: 'pilot', model: 'default', reasoning: 'default' }, routedChatIdRef: { current: null },
+      setSelection: vi.fn(), markModelPicked: vi.fn(), onChatIdChange: vi.fn(), applyPendingHandoff: vi.fn(),
+    });
+    return null;
+  }
+  root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root!.render(<Subscriber />));
+    expect(claim).toHaveBeenCalledWith('draft', 'tab',
+      expect.objectContaining({ appUserId: 'owner', workspaceId: 'workspace' }), true);
+    expect(model.account).toBeNull();
+    await act(async () => { complete(); });
+    expect(model.account).toMatchObject({ plan: 'plus', balance: '5.00' });
+    // A later owner check must also bypass the settled summary without replacing it.
+    hooks.request.mockResolvedValueOnce({ ...identity, activeWorkspace: { id: 'other' } });
+    expect((await readHostedAccountSummary(false, 'isolated')).activeWorkspace?.id).toBe('other');
+    expect(await readHostedAccountSummary(billing, true)).toMatchObject({ plan: 'plus', balance: '5.00' });
+  } finally {
+    act(() => root!.unmount());
+    root = undefined;
+    tab.mockRestore();
+    read.mockRestore();
+    claim.mockRestore();
+    window.history.replaceState(null, '', originalUrl);
+    resetAccountSummaryCacheForTest();
+    setPrivateSwrIdentity(null);
+    setCachedCloudDisklessMode(null);
+  }
+});
+
+it.each(['signed-out', '401'])('rejects a %s owner check without evicting the page summary', async response => {
+  resetAccountSummaryCacheForTest();
+  try {
+    hooks.request.mockResolvedValue({ authenticated: true, user: { id: 'user' }, billing: { plan: 'plus' } });
+    await readHostedAccountSummary(true, true);
+    if (response === '401') hooks.request.mockRejectedValueOnce(Object.assign(new Error('Unauthorized'), { status: 401 }));
+    else hooks.request.mockResolvedValueOnce({ authenticated: false });
+    expect((await readHostedAccountSummary(false, 'isolated')).state).toBe('signed-out');
+    expect((await readHostedAccountSummary(true, true)).plan).toBe('plus');
+    expect(hooks.request).toHaveBeenCalledTimes(2);
+  } finally {
+    resetAccountSummaryCacheForTest();
   }
 });
 

@@ -311,7 +311,17 @@ async function readHostedAccountSummaryWithRaw(
   return { account: signedOut, raw: null, isBilling: false, silentSignedIn: false, confirmedGuest };
 }
 
-export async function readHostedAccountSummary(billing: boolean, coalesce: boolean, knownGuest = false): Promise<CloudAccountSummary> {
+export async function readHostedAccountSummary(billing: boolean, coalesce: boolean | 'isolated', knownGuest = false): Promise<CloudAccountSummary> {
+  // Ownership checks need one fresh response. Leave the shared caches and session recovery to the page.
+  if (coalesce === 'isolated') {
+    try {
+      const raw = await gatewayRequest<CloudSummaryApiResponse>(billing ? 'account/summary?refresh=true' : 'account/summary');
+      return normalizeAccountSummary(raw);
+    } catch (error) {
+      if (error instanceof Error && 'status' in error && error.status === 401) return DEFAULT_CLOUD_GUEST_ACCOUNT;
+      throw error;
+    }
+  }
   return (await readHostedAccountSummaryWithRaw(billing, coalesce, knownGuest)).account;
 }
 
