@@ -136,7 +136,25 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000)
     }
   }
 
-  async function run(load: () => Promise<VirtualProjectReader>, compositionPath?: string, signal?: AbortSignal) {
+  // Storage may stall before a worker even receives its first message. Race
+  // cancellation as well as forwarding it to readers that can stop upstream.
+  async function loadSnapshot(load: (signal: AbortSignal) => Promise<VirtualProjectReader>, signal?: AbortSignal) {
+    const controller = new AbortController();
+    const abort = () => controller.abort(new LintFailure('aborted'));
+    const timeout = setTimeout(() => controller.abort(new LintFailure('timeout')), timeoutMs);
+    signal?.addEventListener('abort', abort, { once: true });
+    try {
+      const stopped = new Promise<never>((_, reject) => {
+        controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });
+      });
+      return await Promise.race([load(controller.signal), stopped]);
+    } finally {
+      clearTimeout(timeout);
+      signal?.removeEventListener('abort', abort);
+    }
+  }
+
+  async function run(load: (signal: AbortSignal) => Promise<VirtualProjectReader>, compositionPath?: string, signal?: AbortSignal) {
     const start = performance.now();
     let outcome: Outcome = 'failed';
     let bytes = 'unknown';
@@ -145,7 +163,7 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000)
       await acquire(signal);
       try {
         if (signal?.aborted) throw new LintFailure('aborted');
-        const project = await load();
+        const project = await loadSnapshot(load, signal);
         if (signal?.aborted) throw new LintFailure('aborted');
         const files = project.listFiles();
         const size = files.reduce((n, file) => n + (file.isText ? file.sizeBytes : 0), 0);

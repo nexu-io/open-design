@@ -76,3 +76,20 @@ for (const [outcome, script] of [
     assert.ok(!JSON.stringify(metric).includes('private'));
   });
 }
+
+it('releases a stalled snapshot on timeout or disconnect even if the loader ignores cancellation', async () => {
+  const run = createLintRunner(undefined, 100);
+  for (const outcome of ['timeout', 'aborted']) {
+    const started = Promise.withResolvers<AbortSignal>();
+    const controller = new AbortController();
+    const pending = run(signal => {
+      started.resolve(signal);
+      return new Promise<never>(() => {});
+    }, undefined, controller.signal);
+    const signal = await started.promise;
+    if (outcome === 'aborted') controller.abort();
+    await assert.rejects(pending, { outcome });
+    assert.ok(signal.aborted);
+    await assert.rejects(run(async () => { throw new Error('next loader started'); }), /next loader started/);
+  }
+});

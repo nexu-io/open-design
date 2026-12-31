@@ -2013,15 +2013,17 @@ export function createMcpDomainPorts(deps: {
           throw new CloudError('INVALID_ARGUMENT', 'Lint an HTML composition.', { status: 400 });
         }
         const project = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
-        const lint = await runProjectLint(async () => {
-          const virtual = await deps.files.loadVirtualProject(auth, projectId);
-          const current = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
-          if (virtual.revision !== project.revision || current.revision !== project.revision ||
-              current.currentVersionId !== project.currentVersionId) {
+        const lint = await runProjectLint(async signal => {
+          const virtual = await deps.files.loadVirtualProject(auth, projectId, undefined, Infinity, signal);
+          if (virtual.revision !== project.revision) {
             throw new CloudError('VERSION_CONFLICT', 'The project changed during lint. Read it again.', { status: 409 });
           }
           return virtual;
         }, compositionPath);
+        const current = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
+        if (current.revision !== project.revision || current.currentVersionId !== project.currentVersionId) {
+          throw new CloudError('VERSION_CONFLICT', 'The project changed during lint. Read it again.', { status: 409 });
+        }
         return {
           projectId, revision: project.revision, currentVersionId: project.currentVersionId,
           ...(compositionPath ? { compositionPath } : {}),

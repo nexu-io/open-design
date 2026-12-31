@@ -198,8 +198,8 @@ export function createStudioSystemRoutes(deps: StudioSystemRouteDeps): Hono<{ Va
         const controller = new AbortController();
         const computation = (async () => {
           let loadedFingerprint = '';
-          const result = await runProjectLint(async () => {
-            const virtual = await deps.files.loadVirtualProject(auth, projectId);
+          const result = await runProjectLint(async signal => {
+            const virtual = await deps.files.loadVirtualProject(auth, projectId, undefined, Infinity, signal);
             loadedFingerprint = computeLintFingerprint(virtual.listFiles());
             return virtual;
           }, undefined, controller.signal);

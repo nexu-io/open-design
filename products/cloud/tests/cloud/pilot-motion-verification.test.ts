@@ -214,6 +214,21 @@ describe('Pilot Motion verification', () => {
     }
   });
 
+  it('detects a version saved while the worker is reading the snapshot', async t => {
+    const virtual = snapshot({ 'index.html': still });
+    let current = head;
+    t.mock.method(virtual, 'readText', () => {
+      current = { ...head, currentVersionId: 'edited' };
+      return still;
+    });
+    const ports = createMcpDomainPorts({
+      workspace: { getProject: async () => current },
+      files: { loadVirtualProject: async () => virtual },
+    } as unknown as Parameters<typeof createMcpDomainPorts>[0]);
+    assert.ok(ports.projects?.lintProject);
+    await assert.rejects(ports.projects.lintProject(auth, { projectId }), { code: 'VERSION_CONFLICT' });
+  });
+
   it('rejects changed revisions, version-only changes and mismatched snapshot bytes', async () => {
     const files = { 'index.html': still };
     const other = 'b'.repeat(64);
