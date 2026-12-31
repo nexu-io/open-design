@@ -111,7 +111,7 @@ export type InboundAttachment = {
 };
 
 export type InboundInteractionAction = {
-  kind: 'approve' | 'reject' | 'deploy' | 'pairing_approve' | 'pairing_reject';
+  kind: 'approve' | 'reject' | 'deploy' | 'pairing_approve' | 'pairing_reject' | 'retry' | 'remix' | 'request_publish';
   targetId?: string;
   sessionId?: string;
 };
@@ -145,7 +145,7 @@ export type OutboundMediaItem = {
 export type OutboundActionItem = {
   id: string;
   label: string;
-  kind: 'approve' | 'reject' | 'deploy' | 'pairing_approve' | 'pairing_reject';
+  kind: 'approve' | 'reject' | 'deploy' | 'pairing_approve' | 'pairing_reject' | 'retry' | 'remix' | 'request_publish';
   sessionId?: string;
 };
 
@@ -314,6 +314,8 @@ export type ChannelStorePort = {
     expiresAt: string;
   }) => Promise<ChannelPairingRecord>;
   updatePairingStatus: (channelId: string, pairingId: string, status: ChannelPairingStatus) => Promise<ChannelPairingRecord | null>;
+  ensureFeishuOwnerCode?: (channel: DecryptedChannel, ttlMs: number) => Promise<ChannelPairingRecord | null>;
+  bindFeishuOwner?: (channel: DecryptedChannel, pairingId: string, senderId: string) => Promise<boolean>;
   claimPairing?: (channelId: string, pairingId: string, claimant?: { platform?: string; chatId?: string }) => Promise<ChannelPairingRecord | null>;
 
   recordMessage: (input: {
@@ -339,6 +341,8 @@ export type ChannelSyncMessage = {
 
 export type ChannelCoordinatorPort = {
   readonly instanceId: string;
+  saveRequest?: (key: string, event: InboundChannelEvent, ttlSeconds: number) => Promise<boolean>;
+  takeRequest?: (key: string) => Promise<InboundChannelEvent | null>;
   acquireLease: (channelId: string, ttlMs?: number) => Promise<boolean>;
   renewLease: (channelId: string, ttlMs?: number) => Promise<boolean>;
   releaseLease: (channelId: string) => Promise<void>;
@@ -376,6 +380,12 @@ export type ChannelApprovalSummary = {
 };
 
 export type ChannelSuperAgentTurnResult = {
+  mediaRequestIds?: string[];
+  mediaDebits?: Array<{
+    requestId: string;
+    modality: import('../../shared/super-agent.ts').SuperAgentLiveMediaModality;
+    title?: string;
+  }>;
   chatId: string;
   state: 'idle' | 'running' | 'waiting' | 'failed' | 'cancelled';
   assistantText: string;
@@ -466,6 +476,8 @@ export type ChannelDeployPort = {
   publishProject: (
     owner: ChannelOwner,
     input: {
+      feishuReview?: string;
+      approvalId?: string;
       targetKind: ChannelDeployTargetKind;
       projectId: string;
       requireApproval: boolean;

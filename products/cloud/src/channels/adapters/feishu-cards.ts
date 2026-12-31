@@ -317,6 +317,14 @@ function resolveFeishuFileType(filename: string, mimeType: string): string {
   return 'stream';
 }
 
+export function billingMention(message: OutboundChannelMessage, plain = false): string {
+  const { billingAlert, billingOwner, billingAction, feishuAuthor } = message.contextMeta ?? {};
+  if (!billingAlert || typeof billingOwner !== 'string' || !/^ou_[A-Za-z0-9_-]+$/.test(billingOwner)
+    || billingOwner === feishuAuthor || typeof billingAction !== 'string') return '';
+  const mention = plain ? '<at user_id="' + billingOwner + '"></at>' : '<at id=' + billingOwner + '></at>';
+  return '\n' + mention + ' ' + billingAction;
+}
+
 export function buildFeishuCardPayload(
   message: OutboundChannelMessage,
   uploadedImages: readonly UploadedFeishuImage[] = [],
@@ -332,11 +340,13 @@ export function buildFeishuCardPayload(
     || (!hasExplicitTitle
       ? `${OPENDESIGN_BRAND.slogan} · ${copy.brandTagline}`
       : undefined);
-  const tag = feishuStatusTag(message.cardTone, message.statusLabel, isZh)
+  const tag = message.contextMeta?.billingAlert ? null : feishuStatusTag(message.cardTone, message.statusLabel, isZh)
     ?? (!hasExplicitTitle ? { text: OPENDESIGN_BRAND.name, color: 'blue' } : null);
 
+  const author = message.contextMeta?.feishuAuthor;
+  const mention = typeof author === 'string' && /^ou_[A-Za-z0-9_-]+$/.test(author) ? `<at id=${author}></at> ` : '';
   const elements: Array<Record<string, unknown>> = [
-    { tag: 'markdown', content: sanitizedText || ' ' },
+    { tag: 'markdown', content: mention + (sanitizedText || ' ') + billingMention(message) },
   ];
 
   for (const img of uploadedImages) {
@@ -350,7 +360,10 @@ export function buildFeishuCardPayload(
   }
 
   const actions = (message.actions ?? []).slice(0, 3);
-  const safeLinks = (message.links ?? []).filter((link) => /^https?:\/\//i.test(link.url)).slice(0, 4);
+  const safeLinks = (message.links ?? [])
+    .filter((link, index, links) => links.findIndex((item) => item.url === link.url) === index)
+    .filter((link) => !uploadedImages.length || !/^(查看作品|view work)$/i.test(link.label.trim()))
+    .filter((link) => /^https?:\/\//i.test(link.url)).slice(0, 4);
 
   if (actions.length > 0 || safeLinks.length > 0) {
     elements.push({ tag: 'hr' });
@@ -369,7 +382,7 @@ export function buildFeishuCardPayload(
           {
             tag: 'button',
             text: { tag: 'plain_text', content: act.label.slice(0, 30) },
-            type: act.kind === 'approve' || act.kind === 'deploy' || act.kind === 'pairing_approve' ? 'primary' : 'danger',
+            type: act.kind === 'request_publish' || act.kind === 'retry' || act.kind === 'remix' || act.kind === 'approve' || act.kind === 'deploy' || act.kind === 'pairing_approve' ? 'primary' : 'danger',
             behaviors: [
               {
                 type: 'callback',
@@ -378,6 +391,7 @@ export function buildFeishuCardPayload(
                   targetId: act.id,
                   ...(act.sessionId ? { sessionId: act.sessionId } : {}),
                   chatId: message.chatId,
+                  ...(author && (act.kind === 'approve' || act.kind === 'reject') ? { groupApproval: true } : {}),
                   ...(message.threadId ? { threadId: message.threadId } : {}),
                   locale: copy.localeCode,
                 },

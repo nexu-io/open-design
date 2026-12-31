@@ -73,6 +73,14 @@ export function mapChatToTurnResult(chat: SuperAgentChat): ChannelSuperAgentTurn
     .trim();
   return {
     chatId: chat.id,
+    ...(chat.lastTurnMediaRequests && chat.lastTurnMediaRequests.messageId === chat.messages[lastUserIdx]?.id
+      ? {
+          mediaRequestIds: chat.lastTurnMediaRequests.ids,
+          mediaDebits: chat.lastTurnMediaRequests.references?.map(({ requestId, modality, artifactId }) => ({
+            requestId, modality,
+            title: artifactId ? chat.artifacts.find(item => item.id === artifactId)?.title : undefined,
+          })),
+        } : {}),
     state: chat.state,
     assistantText,
     error: chat.error,

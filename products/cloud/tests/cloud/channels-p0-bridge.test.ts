@@ -731,6 +731,14 @@ test('A10: busy running/waiting chats throw 409 CHAT_BUSY, absent chats still cr
         publicOrigin: 'https://cloud.example.test',
         error: caught,
       });
+      if (platform === 'feishu') {
+        assert.equal(outbound.cardTone, 'info');
+        assert.equal(outbound.footer, undefined);
+        assert.equal(outbound.links, undefined);
+        assert.match(outbound.text, /hasn’t started/);
+        assert.equal(outbound.contextMeta?.detailErrorCode, 'CHAT_BUSY');
+        continue;
+      }
       assert.equal(outbound.cardTone, 'approval');
       assert.equal(outbound.footer, 'Code: CHAT_BUSY');
       assert.equal(outbound.contextMeta?.errorCode, 'CONCURRENCY_LIMITED');

@@ -1,5 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import type { ChannelSimulateResult } from '../../shared/channels.ts';
+import { notifyFeishuUsage, prepareFeishuBillingAlert } from './feishu-usage.ts';
+import { createHash, randomUUID } from 'node:crypto';
+import type { ChannelPairingRecord, ChannelSimulateResult } from '../../shared/channels.ts';
 import { DEFAULT_PERSONAL_AGENT_NAME } from '../../shared/personal-agent.ts';
 import { sanitizeV2EntityId } from '../../tracking/v2/contract.ts';
 import type { V2AttachmentKind } from '../../tracking/v2/enums.ts';
@@ -11,6 +12,7 @@ import { OPENDESIGN_BRAND } from './brand.ts';
 import { runWithChannelTurnTracking } from './channel-turn-tracking.ts';
 import { runWithChannelInboundContext } from './cloud-turn-job-bridge.ts';
 import { buildChannelErrorOutbound, toChannelErrorSimulateReply } from './error-presenter.ts';
+import { requestFeishuPublication } from './feishu-publish-request.ts';
 import { channelMessages, formatChannelTemplate } from './i18n.ts';
 import { createChannelInteraction, isChinesePrompt } from './interaction.ts';
 import { rewriteOutboundChannelMessageForMergedSite } from './merged-site-urls.ts';
@@ -41,6 +43,7 @@ import {
   upsertSessionWithGroupAlias,
 } from './router-helpers.ts';
 import {
+  isBoundChannelOwner,
   PERSONAL_AGENT_SESSION_ID,
   type ChannelAdapter,
   type ChannelOwner,
@@ -124,11 +127,13 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
     error: unknown;
     interaction: ReturnType<typeof createChannelInteraction>;
     logLabel: string;
+    dryRun: boolean;
+    adapter: ChannelAdapter;
   }): Promise<ChannelSimulateResult> {
     const { channel, event, isZh, error, interaction, logLabel } = params;
     const errOutbound = rewriteOutboundChannelMessageForMergedSite(
       buildChannelErrorOutbound({
-        platform: channel.platform,
+        platform: channel.platform, chatType: event.chatType,
         chatId: event.chatId,
         threadId: event.threadId,
         replyToMessageId: event.messageId,
@@ -146,6 +151,8 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       errorCode: errOutbound.contextMeta?.errorCode,
       error: error instanceof Error ? error.message : String(error),
     });
+    if (!params.dryRun) await prepareFeishuBillingAlert(deps, ownerOf(channel), event, errOutbound, params.adapter);
+    await addRetry(channel, event, errOutbound);
     await interaction.fail(errOutbound);
     return {
       handled: true,
@@ -166,6 +173,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       contextMeta: event.contextMeta,
     });
     const adapter = getChannelAdapter(channel.platform);
+    await addRetry(channel, event, outbound);
     await emitChannelReplies(deps, fetchImpl, channel, event, [outbound], false, adapter);
   }
 
@@ -239,6 +247,43 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
     return uploaded;
   }
 
+  async function finishRequest(channel: DecryptedChannel, pairing: ChannelPairingRecord, approved: boolean) {
+    if (channel.platform !== 'feishu' || pairing.role !== 'collaborator') return;
+    const original = await coordinator.takeRequest?.(`${channel.id}:${pairing.id}`);
+    if (!original || original.senderId !== pairing.externalSenderId || original.channelId !== channel.id) return;
+    const latest = await store.getByIdPublic(channel.id);
+    if (!latest?.enabled || (approved && !latest.config.allowedSenders.includes(original.senderId))) return;
+    const zh = isChinesePrompt(original.text);
+    const adapter = getChannelAdapter('feishu');
+    const receipt = await coordinator.takeRequest?.(`card:${channel.id}:${pairing.id}`).catch(() => null);
+    const outcome: OutboundChannelMessage = {
+      chatId: original.senderId, contextMeta: { receiveIdType: 'open_id' },
+      forceCard: true, title: zh ? '一起创作申请' : 'Request to create together',
+      statusLabel: approved ? (zh ? '已通过' : 'Approved') : (zh ? '已拒绝' : 'Declined'),
+      text: approved ? (zh ? '现在可以和 Odi 一起创作了。' : 'You can now create with Odi.')
+        : (zh ? '拥有者未通过本次申请。' : 'The owner declined your request.'),
+    };
+    const updated = receipt?.messageId && adapter.updateMessage
+      && await adapter.updateMessage(latest, receipt.messageId, outcome, fetchImpl).then(() => true, () => false);
+    if (!updated) await adapter.sendMessage(latest, outcome, fetchImpl)
+      .catch(() => logger?.warn('Applicant notification failed', { channelId: channel.id }));
+    if (approved && !original.interactionAction && !original.contextMeta?.nonTextAttachment
+      && /^(?:请)?(?:帮我|给我|我想)?(?:做|画|生成|设计|制作|创建|create\b|make\b|draw\b|design\b|generate\b).+/i.test(original.text.trim())) {
+      await handleInbound(latest, { ...original, eventId: `approved-${pairing.id}` });
+    }
+  }
+
+  async function addRetry(channel: DecryptedChannel, event: InboundChannelEvent, card: OutboundChannelMessage) {
+    if (channel.platform !== 'feishu' || card.contextMeta?.errorCode !== 'CONCURRENCY_LIMITED'
+      || !event.text.trim() || event.interactionAction || event.contextMeta?.nonTextAttachment
+      || event.text.trim().startsWith('/') || !/^ou_[A-Za-z0-9_-]+$/.test(event.senderId)) return;
+    const id = randomUUID();
+    const key = JSON.stringify([channel.id, event.chatId, event.senderId, id]);
+    if (await coordinator.saveRequest?.(key, event, 600).catch(() => false)) {
+      card.actions = [{ id, kind: 'retry', label: isChinesePrompt(event.text) ? '重试' : 'Retry' }];
+    }
+  }
+
   async function handleInbound(
     channel: DecryptedChannel,
     event: InboundChannelEvent,
@@ -267,27 +312,104 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       });
     }
 
+    if (channel.platform === 'feishu' && event.chatType === 'group' && event.contextMeta?.botAdded === true) {
+      const zh = channel.config.domain !== 'lark';
+      const open = channel.config.accessPolicy === 'open';
+      const restricted = channel.config.accessPolicy === 'allowlist';
+      const replies = await emitChannelReplies(deps, fetchImpl, channel, event, [{
+        chatId: event.chatId, forceCard: true,
+        title: zh ? '大家好，我是 Odi 创意助手！' : 'Hi, I’m Odi!',
+        text: restricted
+          ? (zh ? '已获授权的成员可以在群里 @我一起创作。' : 'Selected members can mention me to create together.')
+          : open
+            ? channelMessages(zh).groupWelcome
+            : (zh ? '在群里 @我，申请通过后就能一起创作。' : 'Mention me to request access and start creating after approval.'),
+      }], dryRun, adapter);
+      if (!dryRun && open) {
+        for (const id of channel.config.allowedSenders.filter((id) => isBoundChannelOwner(channel.config, id))) {
+          await adapter.sendMessage(channel, {
+            chatId: id, contextMeta: { receiveIdType: 'open_id' },
+            text: zh ? '我已加入新群。群成员可以直接 @我一起创作，任务会消耗当前工作区的额度。'
+              : 'I joined a group. Members can mention me to create using this workspace’s credits.',
+          }, fetchImpl).catch(() => logger?.warn('Could not notify channel owner', { channelId: channel.id }));
+        }
+      }
+      return { handled: true, replies };
+    }
+
     if (isPairingApprovalAction(event.interactionAction)) {
-      return handlePairingApprovalInteraction({ deps, fetchImpl, channel, event, dryRun, adapter });
+      return handlePairingApprovalInteraction({
+        deps, fetchImpl, channel, event, dryRun, adapter,
+        onDecision: (pairing, approved) => finishRequest(channel, pairing, approved)
+          .catch(() => logger?.warn('Collaboration follow-up failed', { channelId: channel.id })),
+      });
+    }
+
+    if (event.interactionAction?.kind === 'retry') {
+      const id = event.interactionAction.targetId;
+      const key = JSON.stringify([channel.id, event.chatId, event.senderId, id]);
+      const original = !dryRun && channel.platform === 'feishu' && id && await coordinator.takeRequest?.(key);
+      if (!original) return { handled: false, ignoredReason: 'forbidden', replies: [] };
+      return handleInbound(channel, { ...original, eventId: `retry-${id}` }, options);
+    }
+
+    if (event.interactionAction?.kind === 'remix') {
+      if (channel.platform !== 'feishu' || event.senderId !== event.interactionAction.targetId || !/^ou_[A-Za-z0-9_-]+$/.test(event.senderId)) {
+        return { handled: false, ignoredReason: 'forbidden', replies: [] };
+      }
+      const zh = channel.config.domain !== 'lark';
+      const replies = await emitChannelReplies(deps, fetchImpl, channel, { ...event, chatId: event.senderId }, [{
+        chatId: event.senderId, contextMeta: { receiveIdType: 'open_id' },
+        text: zh ? '请回到原话题 @Odi，告诉我你的主题或想改的地方，我会为你另做一版。'
+          : 'Mention Odi in the original thread with your idea or changes to create your own version.',
+      }], dryRun, adapter);
+      return { handled: true, replies };
     }
 
     const parsed = parseSlashCommand(event.text);
     const isAllowedSender = channel.config.accessPolicy === 'open'
       || channel.config.allowedSenders.includes(event.senderId);
 
+    if (channel.platform === 'feishu' && !dryRun && !parsed && !event.interactionAction) {
+      // The owner code is independent of the use policy. Never pass a known
+      // owner code into a model turn, including a code pasted into a group.
+      const candidate = parseUnpairedDmClaimCommand(event.text);
+      const code = candidate?.kind === 'bare_code' ? candidate.code : candidate?.parsed.args;
+      if (code) {
+        const match = await store.findPairingByCode(channel.id, code);
+        if (match?.kind === 'pairing_request' && match.role === 'owner' && !match.externalSenderId) {
+          return handleJoinOrClaimCommand({
+            deps, fetchImpl, owner, channel, event, parsed: { command: 'claim', args: code }, dryRun, adapter,
+          });
+        }
+      }
+    }
+
     if (event.chatType === 'group' && channel.config.groupRequireMention && !event.isMentioned && !parsed && !event.interactionAction) {
-      return { handled: false, ignoredReason: 'mention_required', replies: [] };
+      const followUp = channel.platform === 'feishu' && event.threadId && !event.contextMeta?.hasMentions
+        && /^(?:请)?(?:改成|换成|把.+改|再做|再来|继续生成|帮我改|make it |change the |try again)/i.test(event.text.trim());
+      const fallback = event.contextMeta?.fallbackThreadKey;
+      const session = followUp && (await store.getSession(channel.id, event.threadKey)
+        || (typeof fallback === 'string' && fallback.startsWith(`${event.chatId}:`) && await store.getSession(channel.id, fallback)));
+      if (!session || session.externalSenderId !== event.senderId) {
+        return { handled: false, ignoredReason: 'mention_required', replies: [] };
+      }
     }
 
     // Handle bare `/claim` gracefully instead of replying with `/join` usage.
     if (parsed?.command === 'claim' && !parsed.args.trim()) {
+      const needsOwner = channel.platform === 'feishu' && !isBoundChannelOwner(channel.config, event.senderId);
       if (dryRun || isAllowedSender) {
         const copy = channelMessages(isChinesePrompt(event.text));
         const replies = await emitChannelReplies(deps, fetchImpl, channel, event, [{
           chatId: event.chatId,
           threadId: event.threadId,
           replyToMessageId: event.messageId,
-          text: copy.claimAlreadyBound,
+          text: needsOwner
+            ? (channel.config.domain === 'lark'
+              ? 'The creator can find the owner code in channel settings and send it here in a private chat.'
+              : '请创建者在聊天软件设置中复制拥有者认领码，私聊发送给 Odi。')
+            : copy.claimAlreadyBound,
           contextMeta: event.contextMeta,
         }], dryRun, adapter);
         return { handled: true, command: 'claim', replies };
@@ -339,7 +461,8 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       if (claimCandidate?.kind === 'bare_code') {
         const matchingPairing = await store.findPairingByCode(channel.id, claimCandidate.code);
         const allowBare = matchingPairing
-          && (event.chatType === 'dm' || matchingPairing.kind === 'collaborator_invite');
+          && (event.chatType === 'dm' || matchingPairing.kind === 'collaborator_invite'
+            || (channel.platform === 'feishu' && matchingPairing.role === 'owner' && !matchingPairing.externalSenderId));
         if (allowBare) {
           return handleJoinOrClaimCommand({
             deps,
@@ -364,6 +487,13 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       adapter,
     });
     if (policyBlock) return policyBlock;
+
+    const action = event.interactionAction;
+    if (channel.platform === 'feishu' && (action?.kind === 'request_publish'
+      || (action?.kind === 'deploy' && action.sessionId && !isBoundChannelOwner(channel.config, event.senderId)))) {
+      const replies = await requestFeishuPublication(deps, channel, event, adapter, fetchImpl, dryRun);
+      return { handled: true, replies };
+    }
 
     if (event.contextMeta?.nonTextAttachment === true) {
       if (!dryRun) {
@@ -668,6 +798,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
         };
       } catch (error) {
         return handleTurnError({
+          dryRun, adapter,
           channel,
           event,
           isZh: isChinesePrompt(event.text),
@@ -826,7 +957,12 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
             chatId: activeChatId,
             title: `[${channel.name}] ${promptText.slice(0, 48)}`,
             text: promptText,
-            hiddenInstructions: buildHiddenInstructions(channel),
+            hiddenInstructions: channel.platform === 'feishu' && event.chatType === 'group'
+              ? [buildHiddenInstructions(channel),
+                `Current group speaker: ${createHash('sha256').update(JSON.stringify([channel.id, event.chatId, event.senderId])).digest('hex').slice(0, 16)}.`,
+                'Never display speaker identifiers. Resolve “my” against this speaker only. Create a separate version for another speaker and preserve earlier work.',
+              ].join('\n')
+              : buildHiddenInstructions(channel),
             requestId: directRequestId,
             model: channel.config.defaultModel,
             paidGenerationPolicy: channel.config.paidGenerationPolicy,
@@ -932,6 +1068,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       const outbound = await formatDirectTurnResult(deps, owner, event, result, dryRun);
       const tone = result.state === 'failed' ? 'error' : result.state === 'waiting' ? 'approval' : 'done';
       await directInteraction.finish(outbound, { tone });
+      if (!dryRun) void notifyFeishuUsage(deps, owner, event, result, adapter);
       return { handled: true, superAgentChatId: result.chatId, replies: [toSimulateReply(outbound)] };
     } catch (error) {
       if (
@@ -965,6 +1102,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
         });
       }
       return handleTurnError({
+        dryRun, adapter,
         channel, event, isZh: isZhPrompt, error, interaction: directInteraction, logLabel: 'Direct channel turn failed',
       });
     } finally {
@@ -974,8 +1112,10 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
 
   return {
     handleInbound,
+    finishRequest,
     handleConcurrencyLimited,
     abortChannelTurns,
   };
 }
-export type ChannelRouter = ReturnType<typeof createChannelRouter>;
+type Router = ReturnType<typeof createChannelRouter>;
+export type ChannelRouter = Omit<Router, 'finishRequest'> & Partial<Pick<Router, 'finishRequest'>>;

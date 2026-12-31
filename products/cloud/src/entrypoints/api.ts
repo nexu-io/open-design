@@ -5635,7 +5635,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   const wechatRouter = wechatPublishRoutes(wechatPublish, authWithWelcome);
   app.route('/motion-api/publish/wechat', wechatRouter);
   app.route('/cloud-api/publish/wechat', wechatRouter);
-  app.route(publishApprovalPath, publishApprovalRoutes(publishApprovals, authMiddleware, appOriginUrl.origin));
+  app.route(publishApprovalPath, publishApprovalRoutes(publishApprovals, authMiddleware, appOriginUrl.origin, channelsOdi.completeReview));
   const motionShareRouter = webPublicationRoutes(motionPublication, authWithWelcome, { approvals: publishApprovals, origin: appOriginUrl.origin, kind: 'motion' });
   app.route('/motion-api/web-publish/motion', motionShareRouter);
   app.route('/cloud-api/web-publish/motion', motionShareRouter);

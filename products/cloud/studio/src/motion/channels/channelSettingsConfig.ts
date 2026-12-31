@@ -85,7 +85,7 @@ export const CLOUD_PLATFORM_SPECS: readonly CloudPlatformConfig[] = [
     ],
     setupSteps: [
       'Create a self-built app in Feishu Open Platform and enable Bot capability.',
-      'Enable WebSocket long connection under Events & Callbacks and subscribe to im.message.receive_v1.',
+      'Enable WebSocket long connection under Events & Callbacks and subscribe to im.message.receive_v1 / im.chat.member.bot.added_v1 / card.action.trigger.',
       'Paste App ID and App Secret below, then publish a version in Feishu Console.',
     ],
   },
@@ -132,6 +132,7 @@ export const FEISHU_PERMISSIONS_JSON = JSON.stringify(
   {
     scopes: {
       tenant: [
+        'im:chat.members:read',
         'im:message',
         'im:message.p2p_msg:readonly',
         'im:message.group_at_msg:readonly',
@@ -165,7 +166,7 @@ export function createEmptyForm(platform: ChannelPlatform = 'feishu'): ChannelFo
     enabled: true,
     credentials: {},
     feishuDomain: 'feishu',
-    accessPolicy: 'pairing',
+    accessPolicy: platform === 'feishu' ? 'open' : 'pairing',
     groupRequireMention: true,
     allowWebDeploy: true,
   };

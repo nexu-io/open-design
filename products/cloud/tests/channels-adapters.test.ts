@@ -1183,7 +1183,7 @@ test('first DM pairing_request assigns owner role and routes approved owner to O
   assert.deepEqual(personalAgentTurns, ['status please'], 'Collaborator must never reach owner Odi');
   assert.deepEqual(directTurns, ['direct task from collaborator']);
 
-  // 5. Legacy pairing_request (role='collaborator') on a channel with no owner still promotes to owner and strips stale collaborator entry; collaborator_invite stays strictly collaborator
+  // 5. Approving a collaborator must never silently assign ownership to the first participant.
   const legacyChannel = makeTestChannel({
     id: 'ch-legacy-1',
     config: normalizeChannelConfig('feishu', {
@@ -1212,7 +1212,7 @@ test('first DM pairing_request assigns owner role and routes approved owner to O
   });
   const legacyDecision = await service.decidePairing(owner, storedLegacy.id, legacyReq.id, true);
   assert.deepEqual(legacyDecision.channel.config.allowedSenders, ['ou_legacy_owner']);
-  assert.deepEqual(legacyDecision.channel.config.collaboratorSenders, []);
+  assert.deepEqual(legacyDecision.channel.config.collaboratorSenders, ['ou_legacy_owner']);
 
   // Even on a fresh channel with no owner, collaborator_invite remains strictly collaborator
   const inviteChannel = await store.create({

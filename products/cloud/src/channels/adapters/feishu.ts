@@ -22,6 +22,7 @@ import type {
   OutboundChannelMessage,
 } from '../types.ts';
 import {
+  billingMention,
   buildFeishuCardPayload,
   feishuBaseUrl,
   isChineseFeishuText,
@@ -30,6 +31,8 @@ import {
   shouldUseFeishuCard,
   uploadFeishuMedia,
 } from './feishu-cards.ts';
+
+import { sendRemixInvitations } from './feishu-remix.ts';
 
 export { buildFeishuCardPayload, feishuBaseUrl, sanitizeFeishuCardMarkdown, shouldUseFeishuCard };
 
@@ -195,6 +198,16 @@ export function parseFeishuEventPayload(
   const event = payload.event as Record<string, unknown> | undefined;
   if (!header || !event) return null;
 
+  if (header.event_type === 'im.chat.member.bot.added_v1') {
+    const chatId = event.chat_id;
+    if (typeof chatId !== 'string' || !chatId || !header.event_id) return null;
+    return {
+      channelId: channel.id, platform: 'feishu', eventId: header.event_id,
+      chatId, threadKey: chatId, chatType: 'group', senderId: 'unknown',
+      isMentioned: false, text: '', contextMeta: { botAdded: true },
+    };
+  }
+
   if (header.event_type === 'card.action.trigger') {
     const action = event.action as { value?: Record<string, unknown> } | undefined;
     const val = action?.value ?? {};
@@ -207,6 +220,7 @@ export function parseFeishuEventPayload(
       || undefined;
     const kind = val.kind === 'approve'
       || val.kind === 'reject'
+      || val.kind === 'request_publish' || val.kind === 'retry' || val.kind === 'remix'
       || val.kind === 'deploy'
       || val.kind === 'pairing_approve'
       || val.kind === 'pairing_reject'
@@ -222,7 +236,8 @@ export function parseFeishuEventPayload(
       ...(threadId ? { threadId } : {}),
       messageId: context?.open_message_id,
       senderId: String(operator?.open_id ?? 'unknown'),
-      chatType: 'dm',
+      chatType: val.groupApproval === true && (kind === 'approve' || kind === 'reject')
+        && context?.open_chat_id === val.chatId && !!val.chatId ? 'group' : 'dm',
       isMentioned: true,
       text: kind === 'approve' ? '/approve' : kind === 'reject' ? '/reject' : kind === 'deploy' ? '/deploy' : '',
       ...(callbackLocale ? { contextMeta: { locale: callbackLocale } } : {}),
@@ -294,6 +309,8 @@ export function parseFeishuEventPayload(
     ...(isNonTextAttachment
       ? { nonTextAttachment: true, ...(!text ? { syntheticAttachmentPlaceholder: true } : {}) }
       : {}),
+    ...(chatType === 'group' && /^ou_[A-Za-z0-9_-]+$/.test(senderId) ? { feishuAuthor: senderId } : {}),
+    ...(mentions.length ? { hasMentions: true } : {}),
     ...(fallbackThreadKey ? { fallbackThreadKey } : {}),
   };
 
@@ -557,6 +574,9 @@ export const feishuAdapter: ChannelAdapter = {
       })) as { code?: number; msg?: string; data?: { message_id?: string } };
       if (res.ok && data.code === 0) {
         await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
+        void sendRemixInvitations(base, token, message, fetchImpl).catch(() => {
+          // Invitations must never trigger a second copy of the completed work.
+        });
         return { messageId: data.data?.message_id };
       }
       if (res.status === 429) {
@@ -585,7 +605,10 @@ export const feishuAdapter: ChannelAdapter = {
       if (message.title) fallbackLines.push(message.title);
       if (message.subtitle) fallbackLines.push(message.subtitle);
       const safeBody = sanitizeFeishuCardMarkdown(message.text, { hasUploadedImages: uploadedImages.length > 0 });
-      if (safeBody) fallbackLines.push(safeBody);
+      const author = message.contextMeta?.feishuAuthor;
+      const sender = message.contextMeta?.billingAlert && typeof author === 'string' && /^ou_[A-Za-z0-9_-]+$/.test(author)
+        ? '<at user_id="' + author + '"></at> ' : '';
+      if (safeBody) fallbackLines.push(sender + safeBody + billingMention(message, true));
       const safeFallbackLinks = (message.links ?? []).filter((link) => /^https?:\/\//i.test(link.url));
       if (safeFallbackLinks.length > 0) {
         fallbackLines.push(safeFallbackLinks.map((link) => `🔗 ${link.label}: ${link.url}`).join('\n'));
@@ -678,6 +701,9 @@ export const feishuAdapter: ChannelAdapter = {
     if (!res.ok || data.code !== 0) {
       throw new Error(data.msg || `Feishu card update failed (${res.status})`);
     }
+    void sendRemixInvitations(base, token, message, fetchImpl).catch(() => {
+      // The shared card has already been delivered.
+    });
     if (uploadedFiles.length > 0) {
       const useReply = Boolean(message.replyToMessageId);
       const replyInThread = useReply && Boolean(message.threadId?.startsWith('omt_'));

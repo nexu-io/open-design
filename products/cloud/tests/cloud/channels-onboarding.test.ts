@@ -1232,3 +1232,408 @@ test('Service preserves ownerClaimCode on update/toggle, expires stale owner cod
   await regStore.releaseLock('reg-lock-1', token1);
   assert.ok(await regStore.acquireLock('reg-lock-1', 5000), 'Matching token releases lock');
 });
+
+test('Open Feishu channels keep owner redemption private, single-use and independent of access', async () => {
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const turns: string[] = [];
+  const router = createChannelRouter({
+    store, coordinator, runner: makeStubRunner((text) => turns.push(text)), publicOrigin: 'https://studio.example.test',
+    fetchImpl: async () => Response.json({ code: 0, tenant_access_token: 'mock', data: { message_id: 'om_sent' } }),
+  });
+  const owner = { workspaceId: 'ws', ownerId: 'creator' };
+  const service = createChannelService({ store, coordinator, router, publicOrigin: 'https://studio.example.test' });
+  const created = await service.create(owner, {
+    platform: 'feishu', credentials: { appId: 'cli_test', appSecret: 'mock' },
+    config: { accessPolicy: 'open', allowedSenders: ['ou_member'], collaboratorSenders: ['ou_member'] },
+  });
+  const id = created.channel.id;
+  const code = created.ownerClaimCode;
+  assert.ok(code);
+  assert.equal((await service.list({ ...owner, ownerId: 'other' })).channels.length, 0);
+  await assert.rejects(service.get({ ...owner, ownerId: 'other' }, id));
+  assert.equal((await service.update(owner, id, { config: { accessPolicy: 'allowlist' } })).channel.ownerClaimCode?.code, code);
+  await service.update(owner, id, { config: { accessPolicy: 'open' } });
+  let seq = 0;
+  const send = async (senderId: string, text: string, chatType: 'dm' | 'group' = 'dm') =>
+    router.handleInbound(store.channels.get(id)!, {
+      platform: 'feishu', channelId: id, chatId: 'oc_test', threadKey: 'oc_test',
+      chatType, eventId: String(++seq), isMentioned: true, senderId, text,
+    });
+  assert.equal((await send('ou_member', code)).handled, false);
+  assert.equal((await send('unknown', code)).handled, false);
+  assert.equal((await send('ou_stranger', '/claim WRONG123')).handled, false);
+  assert.equal((await send('ou_stranger', code, 'group')).handled, false);
+  assert.equal((await send('ou_stranger', code)).handled, false);
+  const replacement = (await service.list(owner)).channels[0]?.ownerClaimCode;
+  assert.ok(replacement && replacement.code !== code);
+  const row = await store.findPairingByCode(id, replacement.code);
+  assert.ok(row);
+  store.pairings.set(row.id, { ...row, expiresAt: new Date(0).toISOString() });
+  assert.equal((await send('ou_stranger', replacement.code)).handled, false);
+  const fresh = (await service.get(owner, id)).channel.ownerClaimCode?.code;
+  assert.ok(fresh && fresh !== replacement.code);
+  const claims = await Promise.all([send('ou_owner', fresh.toLowerCase()), send('ou_owner', fresh)]);
+  assert.equal(claims.filter((r) => r.handled).length, 1);
+  assert.equal((await send('ou_stranger', fresh)).handled, false);
+  const bound = (await service.get(owner, id)).channel;
+  assert.equal(bound.ownerClaimCode, undefined);
+  assert.deepEqual(bound.config.allowedSenders.sort(), ['ou_member', 'ou_owner']);
+  assert.deepEqual(bound.config.collaboratorSenders, ['ou_member']);
+  assert.deepEqual(turns, []);
+  await send('ou_stranger', 'abcdefgh');
+  assert.deepEqual(turns, ['abcdefgh']);
+});
+
+test('Feishu quick registration without a scanner identity issues the fallback owner code', async () => {
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const owner = { workspaceId: 'ws', ownerId: 'user' };
+  const router = createChannelRouter({ store, coordinator, runner: makeStubRunner(), publicOrigin: 'https://studio.example.test' });
+  const service = createChannelService({
+    store, coordinator, router, publicOrigin: 'https://studio.example.test',
+    fetchImpl: async (url, init) => {
+      const action = new URLSearchParams(String(init?.body)).get('action');
+      if (action === 'begin') return Response.json({
+        device_code: 'test', user_code: 'sample', expires_in: 600, interval: 5,
+        verification_uri_complete: format({
+          protocol: 'https:', hostname: 'open.feishu.cn', pathname: '/page/launcher', query: { user_code: 'sample' },
+        }),
+      });
+      if (action === 'poll') return Response.json({ client_id: 'cli_sample', client_secret: 'mock' });
+      if (String(url).includes('tenant_access_token')) return Response.json({ code: 0, tenant_access_token: 'mock' });
+      return Response.json({ code: 0, bot: { open_id: 'ou_bot' } });
+    },
+  });
+  const start = await service.beginFeishuRegistration(owner, {});
+  const result = await service.pollFeishuRegistration(owner, start.registrationId);
+  assert.equal(result.autoBoundOwner, false);
+  assert.equal(result.channel?.config.accessPolicy, 'open');
+  assert.deepEqual(result.channel.config.allowedSenders, []);
+  assert.ok(result.channel.ownerClaimCode?.code);
+});
+
+test('Feishu usage reads only exact positive media debits across both workspace usage projections', async () => {
+  const { createUsageReader } = await import('../../src/channels/feishu-usage.ts');
+  const debit = {
+    type: 'model_usage', usageType: 'payg', balanceImpact: 'debit', amountUsd: '-0.0025',
+    chargeCredits: '25', listChargeCredits: '900', actorMemberId: 'member', settlementWaived: false,
+  };
+  const entries = [
+    { ...debit, id: 'other-user-job' }, { ...debit, id: 'workspace-usage:a' }, { ...debit, id: 'b' },
+    { ...debit, id: 'c', settlementWaived: true }, { ...debit, id: 'd', usageType: 'design_plan' },
+    { ...debit, id: 'e', actorMemberId: 'other' }, { ...debit, id: 'f', chargeCredits: undefined },
+    { ...debit, id: 'g', amountUsd: '0.0000' }, { ...debit, id: 'h', chargeCredits: '900' },
+    { ...debit, id: 'i' }, { ...debit, id: 'i' },
+  ];
+  let workspaceId = 'external';
+  const read = createUsageReader({
+    apiUrl: 'https://api.example.test', internalToken: 'fake',
+    resolveIdentity: async () => ({
+      appUserId: 'user', externalWorkspaceId: 'external', amrWorkspaceMemberId: 'member',
+    } as import('../../src/channels/cloud-runtime-helpers.ts').ResolvedOwnerAmrIdentity),
+    fetchImpl: async (url, init) => {
+      assert.deepEqual(new URL(String(url)).pathname.split('/').slice(1),
+        ['api', 'internal', 'admin', 'users', 'user', 'workspaces', 'external', 'usage']);
+      assert.equal(new Headers(init?.headers).get('x-internal-token'), 'fake');
+      return Response.json({ workspaceId, entries });
+    },
+  });
+  const owner = { workspaceId: 'local', ownerId: 'creator' };
+  assert.deepEqual([...await read(owner, [...'abcdefghi'])], [['a', '25'], ['b', '25']]);
+  workspaceId = 'different';
+  assert.equal((await read(owner, ['a'])).size, 0);
+});
+
+test('Group usage receipts go to the bound owner once without prompts, estimates or links', async () => {
+  const { notifyFeishuUsage } = await import('../../src/channels/feishu-usage.ts');
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const owner = { workspaceId: 'ws', ownerId: 'creator' };
+  const deps = {
+    store, coordinator, runner: makeStubRunner(), publicOrigin: 'https://studio.example.test',
+    readUsage: async () => new Map([['job', '123']]),
+    fetchImpl: async (url: RequestInfo | URL) => {
+      if (String(url).includes('/members?')) {
+        const next = new URL(String(url)).searchParams.has('page_token');
+        return Response.json({ code: 0, data: next
+          ? { items: [{ member_id: 'ou_member', name: '吴嘉玲' }] }
+          : { items: [{ member_id: 'ou_other', name: '其他成员' }], has_more: true, page_token: 'next' },
+        });
+      }
+      return Response.json({ code: 0, tenant_access_token: 'mock', data: { name: '产品群' } });
+    },
+  };
+  const service = createChannelService({ ...deps, router: createChannelRouter(deps) });
+  const created = await service.create(owner, {
+    platform: 'feishu', credentials: { appId: 'cli_usage', appSecret: 'mock' },
+    config: { accessPolicy: 'open', allowedSenders: ['ou_owner', 'ou_member'], collaboratorSenders: ['ou_member'] },
+  });
+  const event = {
+    platform: 'feishu' as const, channelId: created.channel.id, chatId: 'oc_test', threadKey: 'oc_test',
+    chatType: 'group' as const, eventId: 'event', isMentioned: true, senderId: 'ou_member', text: 'private-prompt',
+  };
+  const result = {
+    state: 'idle' as const, chatId: 'sa', assistantText: '', artifacts: [], mediaRequestIds: ['job'],
+    approvals: [{ id: 'approval', title: 'quote', estimatedCredits: 999 }],
+    mediaDebits: [
+      { requestId: 'other', modality: 'video' as const, title: '其他作品' },
+      { requestId: 'job', modality: 'image' as const, title: '春季市集海报' },
+    ],
+  };
+  const sent: import('../../src/channels/types.ts').OutboundChannelMessage[] = [];
+  const adapter: Pick<import('../../src/channels/types.ts').ChannelAdapter, 'sendMessage'> = {
+    sendMessage: async (_, message) => { sent.push(message); return {}; },
+  };
+  await notifyFeishuUsage(deps, owner, { ...event, chatType: 'dm' }, result, adapter, 0);
+  await notifyFeishuUsage(deps, owner, event, { ...result, state: 'failed' }, adapter, 0);
+  await notifyFeishuUsage({ ...deps, readUsage: async () => new Map() }, owner, event, result, adapter, 0);
+  await notifyFeishuUsage({ ...deps, readUsage: async () => { throw new Error('offline'); } }, owner, event, result, adapter, 0);
+  assert.equal(sent.length, 0);
+  await Promise.all([1, 2].map(() => notifyFeishuUsage(deps, owner, event, result, adapter, 0)));
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]?.chatId, 'ou_owner');
+  assert.equal(sent[0]?.contextMeta?.receiveIdType, 'open_id');
+  assert.match(sent[0]!.title!, /产品群/);
+  assert.match(sent[0]!.text, /吴嘉玲用你的 Odi 生成了图片《春季市集海报》/);
+  assert.doesNotMatch(sent[0]!.text, /其他作品|其他成员/);
+  assert.match(sent[0]!.text, /123 积分.*[\s\S]*移出/);
+  assert.doesNotMatch(JSON.stringify(sent), /999|private-prompt|https:|links|actions|oc_test|ou_member/);
+
+  const { formatDirectTurnResult } = await import('../../src/channels/router-helpers.ts');
+  const { handleChannelSlashCommand } = await import('../../src/channels/router-commands.ts');
+  const { feishuAdapter } = await import('../../src/channels/adapters/feishu.ts');
+  const waiting = { ...result, state: 'waiting' as const };
+  await formatDirectTurnResult(deps, owner, event, waiting, false);
+  deps.runner.getChat = async () => waiting;
+  deps.runner.answerApproval = async () => ({
+    ...result, mediaRequestIds: ['approved'], mediaDebits: [{ requestId: 'approved', modality: 'video' }],
+  });
+  await handleChannelSlashCommand({
+    deps: { ...deps, readUsage: async () => new Map([['approved', '456']]) },
+    owner, channel: store.channels.get(created.channel.id)!, fetchImpl: deps.fetchImpl,
+    cmd: 'approve', cmdArgs: 'approval', existingSession: null, dryRun: false, isCollaborator: false,
+    event: { ...event, senderId: 'ou_owner', text: '/approve', interactionAction: {
+      kind: 'approve', targetId: 'approval', sessionId: 'sa',
+    } },
+    adapter: { ...feishuAdapter, ...adapter },
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  const approved = sent.find(msg => msg.chatId === 'ou_owner' && msg.text.includes('456'));
+  assert.match(approved!.text, /吴嘉玲用你的 Odi 生成了视频/);
+  await notifyFeishuUsage({
+    ...deps, fetchImpl: async () => new Response(null, { status: 403 }),
+    readUsage: async () => new Map([['restricted', '10']]),
+  }, owner, event, { ...result, mediaRequestIds: ['restricted'] }, adapter, 0);
+  assert.match(sent.at(-1)!.text, /一位群成员/);
+  assert.doesNotMatch(sent.at(-1)!.text, /ou_member|private-prompt|春季市集|其他作品/);
+});
+
+test('Feishu credit errors do not expose workspace billing actions to group members', async () => {
+  const { buildChannelErrorOutbound } = await import('../../src/channels/error-presenter.ts');
+  for (const code of ['BILLING_INSUFFICIENT_CREDITS', 'BILLING_DAILY_LIMIT_EXCEEDED']) {
+    const card = buildChannelErrorOutbound({
+      platform: 'feishu', chatId: 'oc_group', isZh: true, code, contextMeta: { feishuAuthor: 'ou_guest' },
+      workspaceName: 'private', publicOrigin: 'https://example.test',
+    });
+    assert.match(card.text, /Odi 拥有者/);
+    assert.equal(card.links, undefined);
+    assert.doesNotMatch(JSON.stringify(card), /private|https:/);
+  }
+});
+
+test('A later message never inherits the previous media request IDs', async () => {
+  const { mapChatToTurnResult } = await import('../../src/channels/cloud-bridge-turn.ts');
+  const chat = {
+    id: 'sa', state: 'idle', artifacts: [], approvals: [],
+    messages: [{ id: 'first', role: 'user', text: 'Generate', createdAt: 1 }],
+    lastTurnMediaRequests: { messageId: 'first', ids: ['remote'],
+      references: [{ requestId: 'remote', modality: 'image', artifactId: 'work' }] },
+  } as unknown as import('../../shared/super-agent.ts').SuperAgentChat;
+  chat.artifacts = [{ id: 'work', title: 'Poster' }, { id: 'later', title: 'Other' }] as typeof chat.artifacts;
+  assert.equal(mapChatToTurnResult(chat).mediaDebits?.[0]?.title, 'Poster');
+  assert.deepEqual(mapChatToTurnResult(chat).mediaRequestIds, ['remote']);
+  chat.messages.push({ id: 'next', role: 'user', text: 'Hi', createdAt: 2 });
+  assert.equal(mapChatToTurnResult(chat).mediaRequestIds, undefined);
+});
+
+test('Feishu keeps full image IDs and reconciles both AMR video routes across usage pages', async () => {
+  const { completedMediaRequests, resolveLocalGatewayJobPatch } = await import('../../gateway/cloud/pilot/live-media-coordinator.ts');
+  const { createUsageReader } = await import('../../src/channels/feishu-usage.ts');
+  const first = 'a4090312-7443-407a-8047-e8718e5a2195';
+  const second = 'a4090312-7443-407a-8047-e8718e5a2196';
+  const job = {
+    id: 'local', provider: 'opendesign', modality: 'video', title: '', startedAt: 1, updatedAt: 2, state: 'completed',
+  } as const;
+  const local = resolveLocalGatewayJobPatch({
+    active: { chat: {}, watchedGatewayJobIds: new Set(['local']) },
+    updated: {
+      id: 'local', modality: 'image', state: 'completed', model: { provider: 'opendesign' },
+      remoteId: 'mit_image', idempotencyKey: 'not-a-billing-id', phase: 'done',
+    } as import('../../shared/gateway.ts').GenerationJob,
+    inferModality: () => 'image', sanitizeError: () => undefined,
+  });
+  assert.equal(local?.patch.remoteTaskId, 'mit_image');
+  const references = completedMediaRequests([
+    { ...job, modality: 'image', remoteTaskId: local?.patch.remoteTaskId, artifactId: 'poster' },
+    { ...job, remoteTaskId: 'mvt_' + first },
+    { ...job, remoteTaskId: 'vwt_' + first },
+    { ...job, remoteTaskId: 'vwt_' + second },
+    { ...job, remoteTaskId: 'mvt_bad' },
+    { ...job, remoteTaskId: 'ignored', superseded: true },
+    { ...job, remoteTaskId: 'failed', state: 'failed' },
+    { ...job, provider: 'other', remoteTaskId: 'foreign' },
+  ]);
+  assert.equal(references[0]?.artifactId, 'poster');
+  assert.equal(references[1]?.modality, 'video');
+  const ids = references.map(item => item.requestId);
+  assert.deepEqual(ids, ['mit_image', first, second]);
+  const cursors: Array<string | null> = [];
+  const debit = {
+    type: 'model_usage', usageType: 'payg', balanceImpact: 'debit', amountUsd: '-0.0008',
+    chargeCredits: '8', actorMemberId: 'member', settlementWaived: false,
+  };
+  const read = createUsageReader({
+    apiUrl: 'https://api.example.test', internalToken: 'fake',
+    resolveIdentity: async () => ({
+      appUserId: 'user', externalWorkspaceId: 'ws', amrWorkspaceMemberId: 'member',
+    } as import('../../src/channels/cloud-runtime-helpers.ts').ResolvedOwnerAmrIdentity),
+    fetchImpl: async url => {
+      const params = new URL(String(url)).searchParams;
+      const cursor = params.get('cursor');
+      cursors.push(cursor);
+      assert.equal(params.get('actorMemberId'), 'member');
+      const entries = cursor
+        ? [{ ...debit, id: 'workspace-usage:' + first }, { ...debit, id: second }]
+        : [{ ...debit, id: 'mit_image' }, { ...debit, id: 'video_task_charge:provider:' + first }];
+      return Response.json({ workspaceId: 'ws', entries, nextCursor: 'next+page' });
+    },
+  });
+  const owner = { workspaceId: 'local', ownerId: 'creator' };
+  assert.deepEqual([...await read(owner, ids)], ids.map(id => [id, '8']));
+  assert.deepEqual(cursors, [null, 'next+page']);
+  assert.equal((await read(owner, ['missing'])).size, 0);
+  assert.equal(cursors.length, 4);
+});
+
+test('Delayed Feishu settlement retries only missing debits and stops after ten minutes', async t => {
+  const { notifyFeishuUsage } = await import('../../src/channels/feishu-usage.ts');
+  const owner = { workspaceId: 'ws', ownerId: 'creator' };
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const reads: string[][] = [];
+  const deps = {
+    store, coordinator, runner: makeStubRunner(), publicOrigin: 'https://studio.example.test',
+    readUsage: async (_owner: unknown, ids: string[]) => {
+      reads.push(ids);
+      if (reads.length === 1) return new Map([['image', '8']]);
+      if (reads.length === 4) return new Map([['video', '120']]);
+      return new Map<string, string>();
+    },
+  };
+  const service = createChannelService({ ...deps, router: createChannelRouter(deps) });
+  const created = await service.create(owner, {
+    platform: 'feishu', credentials: { appId: 'cli_delayed', appSecret: 'mock' },
+    config: { accessPolicy: 'open', allowedSenders: ['ou_owner'] },
+  });
+  const sent: string[] = [];
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await notifyFeishuUsage(deps, owner, {
+    platform: 'feishu', channelId: created.channel.id, chatId: 'group', threadKey: 'group',
+    chatType: 'group', eventId: 'event', isMentioned: true, senderId: 'ou_member', text: 'create',
+  }, {
+    state: 'idle', chatId: 'sa', assistantText: '', artifacts: [], approvals: [],
+    mediaRequestIds: ['image', 'video', 'unverified'],
+  }, { sendMessage: async (_, msg) => { sent.push(msg.text); return {}; } });
+  assert.equal(sent.length, 1);
+  for (const delay of [15000, 45000, 120000, 420000, 600000]) {
+    t.mock.timers.tick(delay);
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  assert.deepEqual(reads, [
+    ['image', 'video', 'unverified'], ['video', 'unverified'], ['video', 'unverified'],
+    ['video', 'unverified'], ['unverified'],
+  ]);
+  assert.equal(sent.length, 2);
+  assert.match(sent[1]!, /120 积分/);
+});
+
+test('Feishu billing alerts mention a verified owner or DM them once per group and reason for 30 minutes', async t => {
+  const { prepareFeishuBillingAlert } = await import('../../src/channels/feishu-usage.ts');
+  const { buildChannelErrorOutbound } = await import('../../src/channels/error-presenter.ts');
+  const { buildFeishuCardPayload } = await import('../../src/channels/adapters/feishu.ts');
+  const { formatDirectTurnResult } = await import('../../src/channels/router-helpers.ts');
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const owner = { workspaceId: 'ws', ownerId: 'creator' };
+  const deps = {
+    store, coordinator, runner: makeStubRunner(), publicOrigin: 'https://studio.example.test',
+    fetchImpl: async (url: RequestInfo | URL) => {
+      const path = String(url);
+      if (path.includes('tenant_access_token')) return Response.json({ code: 0, tenant_access_token: 'mock' });
+      if (path.includes('/oc_denied/')) return new Response(null, { status: 403 });
+      if (!path.includes('/members?')) return Response.json({ code: 0, data: { name: '产品群' } });
+      if (path.includes('/oc_present/')) {
+        return Response.json({ code: 0, data: path.includes('page_token=')
+          ? { items: [{ member_id: 'ou_owner' }] }
+          : { items: [{ member_id: 'ou_guest' }], has_more: true, page_token: 'next' } });
+      }
+      return Response.json({ code: 0, data: { items: [] } });
+    },
+  };
+  const service = createChannelService({ ...deps, router: createChannelRouter(deps) });
+  const created = await service.create(owner, {
+    platform: 'feishu', credentials: { appId: 'cli_alert', appSecret: 'mock' },
+    config: { accessPolicy: 'open', allowedSenders: ['ou_owner', 'ou_guest'], collaboratorSenders: ['ou_guest'] },
+  });
+  const event = {
+    platform: 'feishu' as const, channelId: created.channel.id, chatId: 'oc_present', threadKey: 'thread',
+    chatType: 'group' as const, eventId: 'e', isMentioned: true, senderId: 'ou_guest', text: '做海报',
+  };
+  const low = 'BILLING_INSUFFICIENT_CREDITS';
+  const daily = 'BILLING_DAILY_LIMIT_EXCEEDED';
+  const sent: import('../../src/channels/types.ts').OutboundChannelMessage[] = [];
+  let broken = false;
+  const adapter: Pick<import('../../src/channels/types.ts').ChannelAdapter, 'sendMessage'> = {
+    sendMessage: async (_, message) => {
+      if (broken) throw new Error('DM blocked');
+      sent.push(message);
+      return {};
+    },
+  };
+  const alert = async (chatId: string, code = low, senderId = 'ou_guest') => {
+    const card = buildChannelErrorOutbound({ platform: 'feishu', chatType: 'group', chatId, code, isZh: true });
+    await prepareFeishuBillingAlert(deps, owner, { ...event, senderId, chatId }, card, adapter);
+    const json = JSON.stringify(buildFeishuCardPayload(card));
+    assert.doesNotMatch(json, /指南|https:|BILLING_|充值|工作区/);
+    return json;
+  };
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const concurrent = await Promise.all([alert('oc_present'), alert('oc_present')]);
+  assert.equal(concurrent.filter(body => body.includes('<at id=ou_owner>')).length, 1);
+  for (const body of concurrent) assert.match(body, /<at id=ou_guest>.*当前积分不足/);
+  assert.match(await alert('oc_present', daily), /<at id=ou_owner>.*调整使用额度/);
+  assert.equal(sent.length, 0);
+  t.mock.timers.tick(1_799_999);
+  assert.doesNotMatch(await alert('oc_present', low, 'ou_other'), /ou_owner/);
+  t.mock.timers.tick(1);
+  assert.match(await alert('oc_present'), /<at id=ou_owner>.*补充积分/);
+  assert.doesNotMatch(await alert('oc_absent'), /ou_owner/);
+  assert.doesNotMatch(await alert('oc_absent'), /ou_owner/);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]?.chatId, 'ou_owner');
+  assert.equal(sent[0]?.contextMeta?.receiveIdType, 'open_id');
+  assert.match(sent[0]!.title!, /产品群/);
+  assert.doesNotMatch(await alert('oc_denied', daily), /ou_owner/);
+  assert.match(sent[1]!.text, /调整使用额度/);
+  broken = true;
+  assert.match(await alert('oc_failed'), /联系 Odi 拥有者/);
+  broken = false;
+  await alert('oc_failed');
+  assert.equal(sent.length, 3);
+  assert.equal((await alert('oc_present', low, 'ou_owner')).match(/<at id=ou_owner>/g)?.length, 1);
+  const result = { chatId: 'task', state: 'failed' as const, assistantText: '', error: daily, artifacts: [], approvals: [] };
+  await formatDirectTurnResult(deps, owner, event, result, true);
+  const failure = await formatDirectTurnResult(deps, owner, event, result, false);
+  assert.match(JSON.stringify(buildFeishuCardPayload(failure)), /<at id=ou_owner>.*调整使用额度/);
+});

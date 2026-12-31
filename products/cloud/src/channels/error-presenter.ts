@@ -21,6 +21,7 @@ import { channelMessages, formatChannelTemplate } from './i18n.ts';
 import type { ChannelStorePort, OutboundChannelMessage, OutboundLinkItem } from './types.ts';
 
 export type BuildChannelErrorOutboundInput = {
+  chatType?: 'group' | 'dm';
   platform: ChannelPlatform;
   chatId: string;
   threadId?: string;
@@ -174,6 +175,31 @@ export function buildChannelErrorOutbound(input: BuildChannelErrorOutboundInput)
       billingUrl: safeOrigin ? `${safeOrigin}/settings/subscription` : '',
     },
   });
+
+  if (input.platform === 'feishu' && (input.chatType === 'group' || input.contextMeta?.feishuAuthor)
+    && (resolved.code === 'BILLING_INSUFFICIENT_CREDITS' || resolved.code === 'BILLING_DAILY_LIMIT_EXCEEDED')) {
+    const daily = resolved.code === 'BILLING_DAILY_LIMIT_EXCEEDED';
+    return {
+      chatId: input.chatId, threadId: input.threadId, replyToMessageId: input.replyToMessageId,
+      title: isZh ? '这次创作未完成' : 'Creation could not finish',
+      text: isZh
+        ? (daily ? '今天的额度已用完，请明天再试或联系 Odi 拥有者。' : '可用积分不足，请联系 Odi 拥有者。')
+        : (daily ? 'Daily limit reached. Try tomorrow or contact the Odi owner.' : 'Insufficient credits. Contact the Odi owner.'),
+      cardTone: 'info', forceCard: true,
+      contextMeta: { ...input.contextMeta, errorCode: resolved.code, billingAlert: true },
+    };
+  }
+
+  if (input.platform === 'feishu' && resolved.code === 'CONCURRENCY_LIMITED') {
+    return {
+      chatId: input.chatId, threadId: input.threadId, replyToMessageId: input.replyToMessageId,
+      title: isZh ? '我现在有点忙' : 'I’m busy right now',
+      text: isZh ? '我正在处理其他任务，这次还没开始。请稍后再发一次。'
+        : 'I’m working on other tasks. This request hasn’t started. Please send it again later.',
+      cardTone: 'info', forceCard: true,
+      contextMeta: { ...input.contextMeta, errorCode: resolved.code, ...(isChatBusy ? { detailErrorCode: 'CHAT_BUSY' } : {}) },
+    };
+  }
 
   const rendered = renderPlatformText(input.platform, resolved);
   const baseLinks = buildLinks(resolved, safeOrigin, isZh);
