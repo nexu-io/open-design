@@ -107,6 +107,9 @@ describe('DeepSeek Harness profile frame validation', () => {
         { id: 'high', name: 'High', default: true },
       ],
     }]);
+    const empty = { v: 1, type: 'models', runtime: 'open-design', models: [] };
+    assert.deepEqual(parseDshProfileModelsOutput(JSON.stringify(empty)), []);
+    assert.equal(parseDshProfileModelsOutput(JSON.stringify({ ...empty, models: [{}] })), null);
     assert.equal(parseDshProfileModelsOutput('{"type":"models"}'), null);
   });
 

@@ -48,6 +48,21 @@ if (args.includes('--probe')) {
   process.exit(0);
 }
 
+if (args.includes('--models')) {
+  if (mode === 'catalog-failed') fail('catalog unavailable');
+  if (mode === 'provider-failed') {
+    process.stderr.write('open-design-runtime: could not list models for provider "deepseek-official"\n');
+  }
+  emit({
+    type: 'models',
+    runtime: DSH_PROFILE_RUNTIME,
+    models: mode === 'catalog-malformed' ? [{}] : mode === 'normal' ? [{
+      provider: 'deepseek-official', provider_name: 'DeepSeek', id: 'flash', name: 'Flash',
+    }] : [],
+  });
+  process.exit(0);
+}
+
 if (!args.includes('--stdio')) fail('unsupported fixture invocation');
 
 emit({

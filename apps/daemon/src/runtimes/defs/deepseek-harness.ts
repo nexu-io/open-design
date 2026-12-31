@@ -10,7 +10,9 @@ import {
 
 function parseModels(stdout: string) {
   const catalog = parseDshProfileModelsOutput(stdout);
+  // Keep an empty catalog distinct from both malformed output and live choices.
   if (!catalog) return null;
+  if (catalog.length === 0) return [];
   return [
     DEFAULT_MODEL_OPTION,
     ...catalog.map((model) => ({
