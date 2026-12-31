@@ -129,7 +129,7 @@ it('restores a home image login after redirect and submits the saved draft only 
   expect(generate).not.toHaveBeenCalled();
   await act(async () => loaded());
   expect(container.querySelector('[data-draft]')?.getAttribute('data-draft')).toBe(imageKey);
-  expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', prompt }));
+  expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', prompt }), 'design');
   expect(hasPendingGuestStudioAutoSubmit(imageKey)).toBe(false);
   await reload();
   await showHome();

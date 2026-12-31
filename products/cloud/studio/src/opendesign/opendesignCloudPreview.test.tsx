@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
+import { Blob as NodeBlob } from 'node:buffer';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   buildInteractivePreviewSrcDoc,
   buildStaticPreviewSrcDoc,
@@ -20,7 +21,7 @@ import {
 } from '../../../packages/opendesign-studio/src/platform/hosted-runtime';
 import { I18nProvider } from '../i18n/I18n';
 import { OpenDesignToolbarProvider } from './openDesignToolbar';
-import { CloudWorkspace } from '../../../packages/opendesign-studio/src/components/cloud/CloudWorkspace';
+import { CloudWorkspace, preloadCloudProjectSession } from '../../../packages/opendesign-studio/src/components/cloud/CloudWorkspace';
 import { OpenDesignLocaleProvider } from '../../../packages/opendesign-studio/src/i18n';
 import { OpenDesignRouterProvider } from '../../../packages/opendesign-studio/src/router';
 import { createDesignCloudClient } from '../../../packages/opendesign-studio/src/providers/design-cloud-client';
@@ -38,6 +39,8 @@ import { rewriteProjectAssetRefsToRawUrls } from '../../../packages/opendesign-s
 
 const activeRoots: Array<{ root: Root; container: HTMLElement }> = [];
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+
+beforeAll(() => preloadCloudProjectSession());
 
 afterEach(async () => {
   vi.unstubAllGlobals();
@@ -770,6 +773,8 @@ describe('OPEND-7989 source edit, externalRevision sync, reload, and version his
         const body = JSON.parse(String(init?.body ?? '{}')) as { puts?: Array<{ path: string; content: string }>; source?: 'manual' | 'visual' };
         const putHtml = body.puts?.find(p => p.path === 'index.html')?.content ?? current.html;
         const next = pushVersion(body.source === 'visual' ? 'manual' : 'manual', putHtml);
+        // An HTML-only snapshot retains the other project files.
+        next.files_manifest = [next.files_manifest[0]!, ...current.files_manifest.slice(1)];
         const { html: _html, ...versionRow } = next;
         return new Response(JSON.stringify({
           applied: true,
@@ -839,6 +844,183 @@ describe('OPEND-7989 source edit, externalRevision sync, reload, and version his
     return { container, renderWorkspace };
   }
 
+  async function mediaWorkspace(html: string, paths: string[]) {
+    const backend = createCloudBackendMock();
+    const version = backend.pushVersion('agent', html);
+    for (const path of paths) {
+      version.files_manifest.push({
+        path, sizeBytes: 50 * 1024 * 1024, blobSha256: 'a'.repeat(64),
+        contentType: path.endsWith('.ogg') ? 'audio/ogg' : 'application/octet-stream',
+      });
+    }
+    const reads: URL[] = [];
+    const signals: AbortSignal[] = [];
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), location.href);
+      const file = url.searchParams.get('filePath');
+      if (file && file !== 'index.html' && file !== 'styles.css') {
+        reads.push(url);
+        if (init?.signal) signals.push(init.signal);
+        // Node's MessagePort can structured-clone a native Blob, unlike happy-dom's Blob.
+        const response = new Response();
+        response.blob = async () => new NodeBlob([new Uint8Array([1, 2, 3])], { type: 'application/octet-stream' });
+        return response;
+      }
+      return backend.mockFetch(input, init);
+    });
+    const { container, renderWorkspace } = createWorkspace(backend);
+    await renderWorkspace('2:100', 0);
+    return { backend, version, reads, signals, container, renderWorkspace, frame: container.querySelector('iframe')! };
+  }
+
+  function loadMediaDocument(frame: HTMLIFrameElement, reads: URL[]) {
+    const doc = new DOMParser().parseFromString(frame.srcdoc, 'text/html');
+    const script = doc.querySelector('script[data-od-preview-media]');
+    expect(script).not.toBeNull();
+
+    // happy-dom does not run srcdoc. Exercise the injected receiver and the Studio sender together.
+    const events = new EventTarget();
+    const blobs: Blob[] = [];
+    const urls = {
+      createObjectURL(blob: Blob) { blobs.push(blob); return 'blob:null/' + blob.type; },
+      revokeObjectURL: vi.fn(),
+    };
+    const parent = {
+      postMessage(data: unknown, _origin: string, ports: MessagePort[]) {
+        const host = frame.ownerDocument.defaultView!;
+        const report = (overrides: MessageEventInit = {}) => host.dispatchEvent(new MessageEvent('message', {
+          data, ports, source: frame.contentWindow, origin: 'null', ...overrides,
+        }));
+        const count = reads.length;
+        report({ source: window });
+        report({ origin: 'https://outside.test' });
+        report({ data: { type: 'od:preview-media', id: 'stale' } });
+        expect(reads).toHaveLength(count);
+        report();
+      },
+    };
+    const run = new Function('document', 'parent', 'URL', 'addEventListener', script!.textContent!);
+    run(doc, parent, urls, events.addEventListener.bind(events));
+    events.dispatchEvent(new Event('DOMContentLoaded'));
+    return { doc, blobs, urls, events };
+  }
+
+  it('provides only referenced project media to the opaque preview, including legacy octet-stream files', async () => {
+    const { backend, version, reads, container, renderWorkspace, frame } = await mediaWorkspace([
+      '<video src="./assets/clip.MP4?v=1"></video><video src="/assets/clip.MP4"></video>',
+      '<audio><source src="assets/song.ogg"></audio>',
+      '<video src="../assets/unused.mp4"></video><video src="//outside.test/assets/unused.mp4"></video>',
+      '<video src="assets/missing.mp4"></video><!-- <video src="assets/unused.mp4"></video> -->',
+    ].join(''), ['assets/clip.MP4', 'assets/song.ogg', 'assets/unused.mp4']);
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(frame.srcdoc).toContain('media-src data: blob:');
+    expect(frame.srcdoc).not.toMatch(/data:(video|audio)\//);
+    const initialSrcDoc = frame.srcdoc;
+    const { doc, blobs, urls, events } = loadMediaDocument(frame, reads);
+    expect(doc.querySelector('video')?.getAttribute('src')).toBeNull();
+    await vi.waitFor(() => expect(blobs).toHaveLength(2));
+    expect(reads.map(url => url.searchParams.get('filePath')).sort()).toEqual(['assets/clip.MP4', 'assets/song.ogg']);
+    for (const url of reads) {
+      expect(url.pathname.split('/').at(-2)).toBe(backend.projectId);
+      expect(url.searchParams.get('versionId')).toBe(version.version_id);
+    }
+    expect(Array.from(doc.querySelectorAll('video')).slice(0, 2).map(el => el.getAttribute('src')))
+      .toEqual(['blob:null/video/mp4', 'blob:null/video/mp4']);
+    expect(doc.querySelector('audio source')?.getAttribute('src')).toBe('blob:null/audio/ogg');
+    expect(new Uint8Array(await blobs[0]!.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+    await renderWorkspace('2:100', 0);
+    expect(container.querySelector('iframe')?.srcdoc).toBe(initialSrcDoc);
+    expect(reads).toHaveLength(2);
+    events.dispatchEvent(new Event('pagehide'));
+    expect(urls.revokeObjectURL).toHaveBeenCalledWith('blob:null/video/mp4');
+    expect(urls.revokeObjectURL).toHaveBeenCalledWith('blob:null/audio/ogg');
+  });
+
+  it('does not reload a playing source when a project fallback arrives', async () => {
+    const { frame, reads } = await mediaWorkspace(
+      '<audio><source src="blob:null/playing"><source src="fallback.wav"></audio><audio><source src="fallback.wav"></audio>',
+      ['fallback.wav'],
+    );
+    const { doc, blobs, events } = loadMediaDocument(frame, reads);
+    const [playing, empty] = doc.querySelectorAll('audio');
+    Object.defineProperties(playing!, {
+      readyState: { value: 4 }, paused: { value: false }, currentTime: { value: 12 },
+    });
+    const reload = vi.spyOn(playing!, 'load');
+    const start = vi.spyOn(empty!, 'load');
+    await vi.waitFor(() => expect(blobs).toHaveLength(1));
+    expect(playing!.lastElementChild?.getAttribute('src')).toBe('blob:null/audio/wav');
+    expect(reload).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledOnce();
+    events.dispatchEvent(new Event('pagehide'));
+  });
+
+  it('reconnects media when the local srcdoc reloads in the same frame', async () => {
+    const { frame, reads, signals } = await mediaWorkspace('<video src="a.mp4"></video>', ['a.mp4']);
+    const first = loadMediaDocument(frame, reads);
+    await vi.waitFor(() => expect(first.blobs).toHaveLength(1));
+    first.events.dispatchEvent(new Event('pagehide'));
+    expect(first.urls.revokeObjectURL).toHaveBeenCalledWith('blob:null/video/mp4');
+    const second = loadMediaDocument(frame, reads);
+    await vi.waitFor(() => expect(second.doc.querySelector('video')?.getAttribute('src')).toBe('blob:null/video/mp4'));
+    expect(reads).toHaveLength(2);
+    expect(signals.map(signal => signal.aborted)).toEqual([true, false]);
+    second.events.dispatchEvent(new Event('pagehide'));
+  });
+
+  it('keeps separate time fragments on one project media blob', async () => {
+    const { frame, reads } = await mediaWorkspace(
+      '<video src="a.mp4#t=2,3"></video><video><source src="/a.mp4?v=1#t=1,4"></video>', ['a.mp4'],
+    );
+    const { doc, blobs, events, urls } = loadMediaDocument(frame, reads);
+    await vi.waitFor(() => expect(blobs).toHaveLength(1));
+    expect(reads).toHaveLength(1);
+    expect(doc.querySelector('video')?.getAttribute('src')).toBe('blob:null/video/mp4#t=2,3');
+    expect(doc.querySelector('source')?.getAttribute('src')).toBe('blob:null/video/mp4#t=1,4');
+    events.dispatchEvent(new Event('pagehide'));
+    expect(urls.revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:null/video/mp4');
+  });
+
+  it('retains the media document across a speaker notes save with an unquoted source', async () => {
+    const { frame, reads, signals, backend, container } = await mediaWorkspace(
+      '<link rel="preload" href="styles.css" as="style"><body><section class="slide"><video src=a.mp4></video></section>'
+        + '<section class="slide">End</section></body>',
+      ['a.mp4'],
+    );
+    const initial = frame.srcdoc;
+    const { blobs, events } = loadMediaDocument(frame, reads);
+    await vi.waitFor(() => expect(blobs).toHaveLength(1));
+    const panel = container.querySelector('[data-testid="cloud-speaker-notes-panel"]')!;
+    async function saveNote(note: string) {
+      await act(async () => panel.querySelector<HTMLElement>('[role="textbox"]')!.click());
+      const editor = panel.querySelector('textarea')!;
+      await act(async () => setTextareaValue(editor, note));
+      await act(async () => editor.blur());
+      await flushUi();
+    }
+    await saveNote('New note');
+    const saved = backend.versions.at(-1)!;
+    expect(saved.version_id).toBe('ver_3');
+    expect(saved.html).toContain('New note');
+    expect(saved.html).toContain('src=a.mp4');
+    expect(saved.html).not.toContain('data-od-media');
+    expect(container.querySelector('iframe')).toBe(frame);
+    expect(frame.srcdoc).toBe(initial);
+    expect(reads).toHaveLength(1);
+    expect(signals[0]?.aborted).toBe(false);
+    events.dispatchEvent(new Event('pagehide'));
+
+    // A changed file at the same path must still start a new session.
+    saved.files_manifest.find(file => file.path === 'a.mp4')!.blobSha256 = 'c'.repeat(64);
+    await saveNote('Updated note');
+    const updated = container.querySelector('iframe')!;
+    expect(updated.srcdoc).not.toBe(initial);
+    const next = loadMediaDocument(updated, reads);
+    await vi.waitFor(() => expect(next.blobs).toHaveLength(1));
+    expect(reads.at(-1)?.searchParams.get('versionId')).toBe('ver_4');
+    next.events.dispatchEvent(new Event('pagehide'));
+  });
+
   it('uses a fresh isolated runner only for interactive previews when Studio supplies an origin', async () => {
     const backend = createCloudBackendMock();
     vi.stubGlobal('fetch', backend.mockFetch);
@@ -846,6 +1028,9 @@ describe('OPEND-7989 source edit, externalRevision sync, reload, and version his
     const meta = document.createElement('meta');
     meta.name = 'openmotion-preview-origin';
     meta.content = 'https://preview.example.test';
+    const devMeta = document.createElement('meta');
+    devMeta.name = 'dev-design-preview-origin';
+    devMeta.content = 'http://localhost:50123';
     const settings = window.happyDOM.settings;
     const interceptor = settings.fetch.interceptor;
     settings.fetch.interceptor = { beforeAsyncRequest: async ({ window }) => new window.Response('<!doctype html>') };
@@ -880,7 +1065,26 @@ describe('OPEND-7989 source edit, externalRevision sync, reload, and version his
       expect(inspection.getAttribute('sandbox')).toBe('allow-same-origin');
       expect(inspection.hasAttribute('src')).toBe(false);
       expect(inspection.srcdoc).toContain('Initial Title');
+      await act(async () => comments.click());
+      await flushUi();
+      expect(container.querySelector('iframe')!.hasAttribute('src')).toBe(true);
+
+      // A local Studio against a remote backend cannot use that backend's runner.
+      meta.dataset.remoteDev = '';
+      await renderWorkspace('1:100', 2);
+      const local = container.querySelector('iframe')!;
+      expect(local.getAttribute('sandbox')).toBe('allow-scripts');
+      expect(local.hasAttribute('src')).toBe(false);
+      expect(local.srcdoc).toContain('Initial Title');
+
+      document.head.append(devMeta);
+      await renderWorkspace('1:100', 3);
+      const loopback = container.querySelector('iframe')!;
+      expect(loopback.src).toMatch(/^http:\/\/localhost:50123\/api\/design-preview-runner\.html#[a-f0-9-]+$/);
+      expect(loopback.getAttribute('sandbox')).toBe('allow-scripts');
+      expect(loopback.hasAttribute('srcdoc')).toBe(false);
     } finally {
+      devMeta.remove();
       meta.remove();
       settings.fetch.interceptor = interceptor;
     }

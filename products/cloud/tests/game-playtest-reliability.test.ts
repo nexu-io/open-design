@@ -104,6 +104,9 @@ test('launchGameBrowser fails closed on Linux and keeps the launch diagnostic', 
     );
     assert.equal(calls.length, 1);
     assert.ok(calls[0].includes('--disable-dev-shm-usage'));
+    assert.ok(calls[0].includes('--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'));
+    assert.ok(calls[0].includes('--disable-quic'));
+    assert.ok(calls[0].includes('--force-webrtc-ip-handling-policy=disable_non_proxied_udp'));
     assert.ok(!calls[0].includes('--no-sandbox'));
     assert.ok(!calls[0].includes('--disable-setuid-sandbox'));
   }
@@ -117,7 +120,7 @@ test('launchGameBrowser fails closed on Linux and keeps the launch diagnostic', 
           throw new Error('Failed to launch: corrupted binary');
         },
       },
-      { executablePath: '/Applications/Google Chrome.app', userDataDir: '/tmp/profile' },
+      { executablePath: '/Applications/Google Chrome.app', userDataDir: '/tmp/profile', allowedOrigin: 'http://127.0.0.1:41999' },
       'darwin',
     ),
     (error: any) => {
@@ -128,6 +131,9 @@ test('launchGameBrowser fails closed on Linux and keeps the launch diagnostic', 
     },
   );
   assert.equal(macCalls.length, 1);
+  assert.ok(macCalls[0].includes('--proxy-server=http://127.0.0.1:41999'));
+  assert.ok(macCalls[0].includes('--proxy-bypass-list=<-loopback>;127.0.0.1:41999'));
+  assert.ok(macCalls[0].includes('--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'));
 });
 
 test('launchGameBrowser closes Chromium when Linux sandbox verification fails', async () => {

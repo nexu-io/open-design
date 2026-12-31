@@ -2,8 +2,8 @@
 import { createRoot, type Root } from 'react-dom/client';
 import { assetRequest } from './assetClient';
 import { act, type ReactNode } from 'react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { AssetsPage } from './AssetsPage';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { AssetsPage, preloadAssetsPageSubsurfaces } from './AssetsPage';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 
 vi.mock('../i18n/I18n', () => ({ useI18n: () => ({ t: (text: string, values?: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (match, key) => String(values?.[key] ?? match)), formatDate: () => 'Nov 15' }) }));
@@ -18,6 +18,7 @@ vi.mock('./gatewayClient', () => ({ gatewayRequest: async (path: string) => path
   : path === 'account/signup-grant-usage' ? guestSignupOffer : { conversations: [] } }));
 
 let root: Root, container: HTMLDivElement;
+beforeAll(() => preloadAssetsPageSubsurfaces());
 beforeEach(() => {
   vi.useFakeTimers();
   vi.mocked(assetRequest).mockImplementation(async args => {

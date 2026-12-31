@@ -1,3 +1,4 @@
+import { NavBadge } from '../components/ui/NavBadge';
 import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import { workspaceSearchTargets } from './workspaceSearchTargets';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -308,11 +309,11 @@ export function HomeTopNav({
             type="button"
             className="om-home-topnav-link"
             data-studio={studio.id}
-            data-badge={primaryStudioBadge(studio)}
             aria-current={isStudioActive(studio) ? 'page' : undefined}
             onClick={() => chooseStudio(studio)}
           >
             {t(studio.title)}
+            {primaryStudioBadge(studio) && <NavBadge label="Hot" />}
           </Button>
         ))}
         <Divider orientation="vertical" className="om-home-topnav-divider h-3.5" aria-hidden="true" />

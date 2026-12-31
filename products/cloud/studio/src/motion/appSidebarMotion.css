@@ -3,7 +3,6 @@
     flex-basis 260ms cubic-bezier(0.22, 1, 0.36, 1),
     width 260ms cubic-bezier(0.22, 1, 0.36, 1),
     border-right-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: width, flex-basis;
 }
 
 .om-app-sidebar-slot > .om-app-sidebar {
@@ -69,7 +68,7 @@
   opacity: 0;
   border-radius: var(--motion-radius-xl);
   background: var(--om-sidebar-row-active-bg);
-  will-change: transform, width, height, opacity;
+  will-change: transform, opacity;
   transition:
     transform 380ms cubic-bezier(0.32, 0.72, 0, 1),
     width 300ms cubic-bezier(0.32, 0.72, 0, 1),
@@ -86,19 +85,35 @@
   transition: none;
 }
 
-:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-active-pill='ready'] :is(
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-active-pill='gliding'] :is(
   .om-app-sidebar-item,
   .om-app-sidebar-new-task,
   .om-app-sidebar-split,
   .om-sa-chat-row
 )[data-active='true'],
-:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'][data-active-pill='ready'] :is(
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'][data-active-pill='gliding'] :is(
   .om-app-sidebar-item,
   .om-app-sidebar-new-task,
   .om-sa-chat-row
 )[data-active='true'] {
   background: transparent;
   background-color: transparent;
+}
+
+/* Keep native active-row background handoff instantaneous (zero flicker on glide start/end) */
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar :is(
+  .om-app-sidebar-item,
+  .om-app-sidebar-new-task,
+  .om-app-sidebar-split,
+  .om-sa-chat-row
+)[data-active='true'],
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-active-pill='gliding'] :is(
+  .om-app-sidebar-item,
+  .om-app-sidebar-new-task,
+  .om-app-sidebar-split,
+  .om-sa-chat-row
+) {
+  transition-property: color;
 }
 
 .om-app-sidebar-head,

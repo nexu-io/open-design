@@ -2,46 +2,30 @@ import { isCloudWebMode } from './entitlementModalBus';
 import { generationOptions } from '../../../shared/generation-options';
 import { hasFreeWalletMediaAccess, isModelRunnableOnProvider, requiresImageSignupGrant, type Model, type ProviderState } from '../../../shared/gateway';
 import { studioProviders } from './studioProviders';
-import { openDesignImageReferenceCap, openDesignModelLabel, openDesignModels } from '../../../shared/opendesign-models';
+import { flagshipImageFamilies, flagshipImageLabel, openDesignImageReferenceCap, openDesignModelLabel, openDesignModels } from '../../../shared/opendesign-models';
 import { openDesignVideoModels, videoModelBadge, videoModelLabel } from '../../../shared/video-features';
 import { supportsScene, studioScenes, type StudioScene } from './creativeStudios';
 
 export const imageScene = studioScenes.find(scene => scene.id === 'text-to-image')!;
 export const editImageScene = studioScenes.find(scene => scene.id === 'image-edit')!;
 
-const flagshipFamilies = [
-  /^gpt-image-2[.-]6(?:-|$)/,
-  /^seedream-5[.-]5$/,
-  /^nano-banana-2[.-]1$/,
-  /^nano-banana-2(?:[.-]0)?$/,
-  /^gpt-image-2(?:[.-]0)?$/,
-  /^seedream-5[.-]0-pro$/,
-  /^seedream-5[.-]0-flash$/,
-  /^seedream-5[.-]0$/,
-  /^nano-banana-2-lite$/,
-];
-const flagshipLabels = ['GPT Image 2.6', 'Seedream 5.5', 'Nano Banana 2.1', 'Nano Banana 2', 'GPT Image 2', 'Seedream 5.0 Pro', 'Seedream 5.0 Flash', 'Seedream 5.0', 'Nano Banana 2 Lite'];
 const normalize = (name: string) => name.trim().toLowerCase().replace(/\s+/g, '-');
 function modelName(model: Model) {
   const parts = model.modelId.split('/');
-  return normalize(parts.find(part => flagshipFamilies.some(family => family.test(normalize(part)))) ?? model.label);
+  return normalize(parts.find(part => flagshipImageFamilies.some(family => family.test(normalize(part)))) ?? model.label);
 }
 function familyIndex(model: Model) {
-  if (model.modality !== 'image') return flagshipFamilies.length;
-  const index = flagshipFamilies.findIndex(family => family.test(modelName(model)));
-  return index < 0 ? flagshipFamilies.length : index;
+  if (model.modality !== 'image') return flagshipImageFamilies.length;
+  const index = flagshipImageFamilies.findIndex(family => family.test(modelName(model)));
+  return index < 0 ? flagshipImageFamilies.length : index;
 }
 export function imageModelLabel(model: Model) {
-  const family = familyIndex(model);
-  const label = flagshipLabels[family];
-  if (!label) return model.label;
-  if (family !== 0) return label;
-  const variant = modelName(model).match(/(?:-|\.)6-(.+)$/)?.[1];
-  return variant ? label + ' ' + variant.split('-').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ') : label;
+  if (model.modality !== 'image') return model.label;
+  return flagshipImageLabel(modelName(model)) ?? model.label;
 }
 export function imageModelBadge(model: Model) {
   if (model.modality === 'video') return videoModelBadge(model);
-  return ['New', 'New', 'Popular', 'Popular', 'Popular'][familyIndex(model)];
+  return (['New', 'New', 'Popular', 'Popular', 'Popular'] as const)[familyIndex(model)];
 }
 export function isOpenDesignProvider(providerId: string) {
   return providerId === 'account' || providerId === 'opendesign';
@@ -102,7 +86,7 @@ export const modelFamilyLabel = (model: Model) => {
   return model.modality === 'image' ? imageModelLabel(model) : model.modality === 'video' ? videoModelLabel(model) : model.label;
 };
 export const modelFamilyKey = (model: Model) => model.modality + ':' + normalize(
-  model.modality === 'image' && familyIndex(model) < flagshipFamilies.length
+  model.modality === 'image' && familyIndex(model) < flagshipImageFamilies.length
     ? imageModelLabel(model)
     : modelFamilyLabel(model),
 );

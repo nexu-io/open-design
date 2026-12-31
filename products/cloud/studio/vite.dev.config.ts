@@ -16,6 +16,7 @@ import {
   applyRemoteAuthState,
   buildOpenDesignApiProxyEntries,
   extractCloudShellTags,
+  markRemotePreviewOrigin,
   expiredDevSessionCookies,
   isLocalStudioRequest,
   hasCloudSessionCookie,
@@ -466,7 +467,7 @@ function openmotionStudioDevBackendPlugin(): Plugin {
         if (!cloudProxyMode) return html;
         const baseTags = await loadCloudShellTags();
         const hasAuth = sessionHint.getStore() === true;
-        const tags = [...applyRemoteAuthState(baseTags, hasAuth)];
+        const tags = [...applyRemoteAuthState(markRemotePreviewOrigin(baseTags), hasAuth)];
         if (designPreviewOrigin) tags.push(`<meta name="dev-design-preview-origin" content="${designPreviewOrigin}">`);
         const injected = tags.join('\n    ');
         return html.replace('</head>', () => `    ${injected}\n  </head>`);

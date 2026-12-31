@@ -1,7 +1,9 @@
 /* Native Studio uses paper for light and no attribute for dark. */
-/* The UI package supplies its own theme after the local token sheet. Bind
-   neutral interaction roles here without changing the underlying gray scale. */
-:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"], [data-theme="light"]) {
+/* The UI package supplies its own theme after the local token sheet (including on nested
+   [data-theme="dark"] hosts such as OpenDesignStudioSurface). Bind neutral interaction
+   roles on both :root and nested dark subtrees without changing the underlying gray scale. */
+:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"], [data-theme="light"]),
+:root[data-motion-ui][data-motion-studio]:not([data-theme="paper"], [data-theme="light"]) [data-theme="dark"] {
   --color-on-accent: var(--motion-inset);
   --motion-hover: var(--motion-neutral-n10);
   --motion-nav-hover: var(--motion-hover);

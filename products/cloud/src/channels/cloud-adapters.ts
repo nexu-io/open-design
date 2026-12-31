@@ -26,6 +26,7 @@ import type {
 
 const MAX_CHANNEL_ARTIFACT_BYTES = 15 * 1024 * 1024;
 const MAX_CHANNEL_INLINE_IMAGE_BYTES = 10 * 1024 * 1024;
+const MAX_CHANNEL_VIDEO_COVER_BYTES = 2 * 1024 * 1024;
 const RELATIVE_URL_PATH_RE = /^\/(?![/\\])/;
 const ASSET_PATH_RE = /^\/(?:motion-api|cloud-api|api)\/assets\/([a-zA-Z0-9_-]+)\/versions\/([a-zA-Z0-9_-]+)\/(?:file|media)$/i;
 const FILE_CONTENT_PATH_RE = /^\/(?:motion-api|cloud-api|api)\/super-agent\/file-content$/i;
@@ -58,6 +59,11 @@ async function collectBoundedChunks(
 
 async function disposeAsyncBody(body: AsyncIterable<Uint8Array>): Promise<void> {
   try {
+    const destroyable = body as { destroy?: () => void };
+    if (typeof destroyable.destroy === 'function') {
+      destroyable.destroy();
+      return;
+    }
     // Entering `for await` starts an `async function*` generator so `break` triggers its `finally` cleanup.
     for await (const _chunk of body) {
       break;
@@ -125,6 +131,7 @@ const ARTIFACT_MIME_BY_EXT: Readonly<Record<string, string>> = {
   webm: 'video/webm',
   mov: 'video/quicktime',
   mp3: 'audio/mpeg',
+  opus: 'audio/opus',
   wav: 'audio/wav',
   m4a: 'audio/mp4',
   ogg: 'audio/ogg',
@@ -394,10 +401,48 @@ export function createCloudChannelAdapters(deps: {
             if (!isImageArtifact || isInlineFriendlyImage || !deps.assets.openAssetThumbnail) {
               const bytes = await collectBoundedChunks(opened.body, maxFileBytes);
               if (bytes) {
+                const isVideoArtifact =
+                  artifact.kind === 'asset-video'
+                  || artifact.kind === 'motion-export'
+                  || /^video\//i.test(cleanMime);
+                let coverImageBytes: Buffer | undefined;
+                let coverImageMimeType: string | undefined;
+                if (isVideoArtifact && deps.assets.openAssetThumbnail) {
+                  try {
+                    const videoThumb = await deps.assets.openAssetThumbnail(
+                      actor,
+                      { assetId, versionId },
+                      { spec: 'w320', enqueueOnMiss: false },
+                    );
+                    if (videoThumb.body) {
+                      const thumbMime = (videoThumb.contentType || '').split(';')[0]?.trim().toLowerCase() ?? '';
+                      const withinCoverBudget =
+                        videoThumb.contentLength === undefined
+                        || videoThumb.contentLength <= MAX_CHANNEL_VIDEO_COVER_BYTES;
+                      if (videoThumb.cached && INLINE_IMAGE_EXT_BY_MIME[thumbMime] && withinCoverBudget) {
+                        const collected = await collectBoundedChunks(videoThumb.body, MAX_CHANNEL_VIDEO_COVER_BYTES);
+                        if (collected) {
+                          coverImageBytes = collected;
+                          coverImageMimeType = thumbMime;
+                        }
+                      } else {
+                        await disposeAsyncBody(videoThumb.body);
+                      }
+                    }
+                  } catch {
+                    // fail-open: video cover thumbnail is optional; missing/uncached thumbnail does not block video delivery.
+                  }
+                }
                 return {
                   bytes,
                   mimeType: rawMime,
                   filename: opened.metadata.filename || artifact.title || `artifact-${assetId}`,
+                  ...(coverImageBytes
+                    ? {
+                        coverImageBytes,
+                        ...(coverImageMimeType ? { coverImageMimeType } : {}),
+                      }
+                    : {}),
                 };
               }
               shouldTryThumbnail = isImageArtifact;

@@ -3408,11 +3408,11 @@ export function ConversationStream({
       <span>{t('Random inspiration')}</span>
     </Button>
   );
-  const agentModelPicker = (
+  const renderAgentModelPicker = (openActive: boolean) => (
     <AgentModelPicker
       studioId={pickerStudioId}
       onGuestPick={cloudGuest ? pickerEntryId => startSignInToSend({ pickerEntryId }) : undefined}
-      open={modelMenuOpen}
+      open={openActive && modelMenuOpen}
       onOpenChange={setModelMenuOpen}
       disabled={sending || modelSwitching || (activeRuntime?.id !== PILOT_RUNTIME_ID && busy)}
       selection={selection}
@@ -3489,7 +3489,7 @@ export function ConversationStream({
   if (isHomeComposer && mediaThread) {
     return <CreationHome conversation={{
       thread: mediaThread, media, active, headerNavigation,
-      renderAgent: switchMode => <>{composerPlacement}{renderComposer(switchMode)}</>,
+      renderAgent: (switchMode, agentActive) => <>{composerPlacement}{renderComposer(switchMode, agentActive)}</>,
     }} />;
   }
   const stream = (
@@ -4032,7 +4032,16 @@ export function ConversationStream({
     </>
   );
 
-  function renderComposer(switchMode?: (type: CreationType) => void) {
+  function renderComposer(switchMode?: (type: CreationType) => void, composerActive = active) {
+    const handleSwitchMode = switchMode
+      ? (next: CreationType) => {
+          setMentionMenuOpen(false);
+          setModelMenuOpen(false);
+          setPreviewingChipKey(null);
+          switchMode(next);
+        }
+      : undefined;
+    const composerAgentModelPicker = renderAgentModelPicker(composerActive);
     return createPortal(<div className="om-sa-composer-wrap">
         {hasPendingApproval && (
           <div className="om-sa-approval-dock" role="region" aria-label={t('Approval needed')}>
@@ -4386,7 +4395,7 @@ export function ConversationStream({
                       data-kind="browser-annotation"
                     >
                       <Popover
-                        open={previewingChipKey === key}
+                        open={composerActive && previewingChipKey === key}
                         onOpenChange={open => setPreviewingChipKey(open ? key : null)}
                         side="top"
                         align="start"
@@ -4473,7 +4482,7 @@ export function ConversationStream({
             );
           })()}
 
-          {mentionMenuOpen && !hasPendingApproval && (
+          {composerActive && mentionMenuOpen && !hasPendingApproval && (
             <Suspense fallback={null}>
               <MentionMenuMountSignal onMountChange={setMentionMenuMounted} />
               <LazyComposerMentionMenu
@@ -4813,11 +4822,11 @@ export function ConversationStream({
                   {uploading ? <RiLoader4Line size={18} /> : <RiAddLine size={18} />}
                 </Button>
               )}
-              {isHomeComposer && <CreationTypeMenu value={switchMode ? 'agent' : creationType} onChange={switchMode ?? changeCreationType} />}
+              {isHomeComposer && composerActive && <CreationTypeMenu value={handleSwitchMode ? 'agent' : creationType} onChange={handleSwitchMode ?? changeCreationType} />}
 
               {!integratedComposer && randomInspiration}
 
-              {active && activeMode && !isGameStudioRoute && !gameConversation
+              {composerActive && activeMode && !isGameStudioRoute && !gameConversation
                 && activeMode.id !== 'game' && activeMode.id !== 'design' && activeMode.id !== 'motion' && (
                 <span className="om-sa-active-mode-pill" data-mode={activeMode.id}>
                   <Select
@@ -4858,12 +4867,12 @@ export function ConversationStream({
                 </Suspense>
               )}
 
-              {!compactAgentPicker && agentModelPicker}
+              {!compactAgentPicker && composerAgentModelPicker}
               {studioFooterControls}
             </div>
 
             <div className="om-sa-composer-send" data-compact-agent={compactAgentPicker || undefined}>
-              {compactAgentPicker && agentModelPicker}
+              {compactAgentPicker && composerAgentModelPicker}
 
               {busy ? (
                 <Button

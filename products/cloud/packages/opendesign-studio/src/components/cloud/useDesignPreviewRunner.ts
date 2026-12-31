@@ -8,10 +8,16 @@ export function useDesignPreviewRunner(
   onLoaded: () => void,
   onRestart: () => void,
 ) {
-  const origin = html !== undefined && typeof document !== 'undefined'
-    ? (import.meta.env.DEV && document.querySelector<HTMLMetaElement>('meta[name="dev-design-preview-origin"]')?.content)
-      || document.querySelector<HTMLMetaElement>('meta[name="openmotion-preview-origin"]')?.content
+  const hasDocument = html !== undefined && typeof document !== 'undefined';
+  const localOrigin = hasDocument && import.meta.env.DEV
+    ? document.querySelector<HTMLMetaElement>('meta[name="dev-design-preview-origin"]')?.content
     : undefined;
+  const meta = hasDocument
+    ? document.querySelector<HTMLMetaElement>('meta[name="openmotion-preview-origin"]')
+    : undefined;
+  // The hosted runner only accepts its own Studio. Local development uses
+  // the loopback runner when available and falls back to srcdoc otherwise.
+  const origin = localOrigin || (meta?.dataset.remoteDev === undefined ? meta?.content : undefined);
   // A new browsing context per effective document. A fragment-only navigation in
   // an existing frame would leave the previous project's scripts running.
   const [restarts, setRestarts] = useState(0);

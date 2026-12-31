@@ -205,6 +205,7 @@ describe('StudioFilterRail accessibility, focus reveal, and layout guardrails', 
     const railCss = readFileSync(path.resolve(__dirname, './studioFilterRail.css'), 'utf8');
     const revealCss = readFileSync(path.resolve(__dirname, './studioTemplateReveal.css'), 'utf8');
     const gameCss = readFileSync(path.resolve(__dirname, '../super-agent/gameComposer.css'), 'utf8');
+    const superAgentCss = readFileSync(path.resolve(__dirname, '../super-agent/superAgent.css'), 'utf8');
     const adsStageCss = readFileSync(path.resolve(__dirname, '../scenario/scenarioAdsKitStage.css'), 'utf8');
     const scenarioCss = readFileSync(path.resolve(__dirname, '../scenario/scenario.css'), 'utf8');
     const cloudLandingCss = readFileSync(
@@ -215,6 +216,11 @@ describe('StudioFilterRail accessibility, focus reveal, and layout guardrails', 
     // Narrow-pane wrapping and bounded expanded search.
     expect(railCss).toMatch(/flex-wrap:\s*wrap;/);
     expect(railCss).toMatch(/width:\s*min\(184px,\s*100%\);/);
+    // Tail controls stay intrinsic width so narrow screens keep Game/Video/Design Studio search inline when space permits.
+    expect(railCss).toMatch(/:root \[data-studio-filter-rail="true"\] :is\(\.om-sa-design-bar-controls, \.om-sa-game-bar-controls, \.om-ads-collection-tools\)\s*\{[^}]*width:\s*auto;/);
+    expect(superAgentCss).toContain('.om-sa-showcase-bar:not([data-studio-filter-rail="true"]) .om-sa-game-bar-controls');
+    expect(superAgentCss).toContain('.om-sa-showcase-bar:not([data-studio-filter-rail="true"]) .om-sa-design-bar-controls');
+    expect(gameCss).toContain('.om-sa-showcase-bar:not([data-studio-filter-rail="true"]):has(.om-sa-game-bar-controls)');
     // Selected capsule stays visible (transition: none, not display: none) under reduced motion,
     // and studio-specific sticky rail / search transition selectors are neutralized too.
     expect(railCss).toMatch(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*\.om-sa-showcase-tab-glide\s*\{[^}]*display:\s*block;[^}]*transition:\s*none;/);

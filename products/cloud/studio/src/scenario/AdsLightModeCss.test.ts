@@ -82,6 +82,17 @@ describe('Marketing Studio light-mode CSS regressions', () => {
     );
   });
 
+  it('aligns Marketing Studio hero backdrop with shared studio overhead skylight in dark and light themes', () => {
+    const css = readCss('scenarioSumeHub.css');
+    expect(css).toContain('--studio-overhead-light:');
+    expect(css).toContain('--motion-creation-home-video-glow');
+    expect(css).toContain('--motion-creative-video');
+    expect(css).toContain('linear-gradient(to bottom, transparent, var(--motion-bg) 61%)');
+    expect(css).toContain(':root:is([data-theme="paper"], [data-theme="light"]) .om-sume-ambient-stage::before');
+    expect(css).not.toContain('feTurbulence');
+    expect(css).not.toContain('.om-sume-ambient-wash--');
+  });
+
   it('keeps dark backdrop behind white overlay chips in scenario.css', () => {
     const css = readCss('scenario.css');
     for (const selector of [

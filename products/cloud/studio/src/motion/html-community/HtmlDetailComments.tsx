@@ -1,4 +1,5 @@
 import { isPrivateUpload } from './useAuthorPreview';
+import { toPublic } from '../../../../shared/public-base';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import { Fragment, useEffect, useMemo, useState, type RefObject } from 'react';
@@ -120,7 +121,7 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
 
   // A published work shares its own Explore page, not the external site or preview it embeds.
   const shareOnXTarget = activeItem && isVisibleInPublicHtmlCommunity(activeItem)
-    ? `${window.location.origin}${localizedHtmlCommunityPath(communityLocale, activeItem.slug || activeItem.id)}`
+    ? `${window.location.origin}${toPublic(localizedHtmlCommunityPath(communityLocale, activeItem.slug || activeItem.id))}`
     : shareUrl;
   const shareOnXHref = layout === 'standalone' && !isPrivateUpload(activeItem) && activeItem && /^https?:\/\//i.test(shareOnXTarget)
     ? `https://x.com/intent/tweet?${new URLSearchParams({

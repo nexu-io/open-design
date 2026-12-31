@@ -10914,6 +10914,11 @@ div.om-studio-output:hover {
   align-items: start;
 }
 
+.om-ads-justified-row:nth-child(n+3) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 360px;
+}
+
 .om-ads-justified-spacer {
   pointer-events: none;
 }

@@ -89,6 +89,7 @@ import {
 } from '../../runtime/speaker-notes';
 import { CloudSpeakerNotes, type CloudNotesState } from './CloudSpeakerNotes';
 import type { CloudViewportPreset, CloudZoomPreset } from './CloudStudio';
+import { preparePreviewMedia, previewMediaScript, usePreviewMedia } from './preview-media';
 import { assetUrl, usePreviewAssets } from './usePreviewAssets';
 import { useRevokedDraft } from './useCloudWorkspaceSession';
 import { editorCopy } from './editor-copy';
@@ -1620,7 +1621,7 @@ function positionOutline(box: HTMLDivElement | null, target: Element | null) {
 
 const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function CloudPreview(
   {
-    interactivePreview, visualEdit, canInlineEdit = false, markup, cloud, reloadSeq, fileComments, stagedAssets,
+    interactivePreview, visualEdit, canInlineEdit = false, markup: source, cloud, reloadSeq, fileComments, stagedAssets,
     getStagedAsset, controller, manifest, versionId, path, inspect, speakerNotes, slideCount, onStepSlide,
     selectedSelector, selectedElementId, restoreScrollY, onSyncPreviewMarkup, onShortcut, onModeEscape,
     onPinsLayout, onInlineText, onInlineEnd, onFocusPanelText, onSelect, registerScreenshotCapture, captureCurrentScreenshot,
@@ -1664,6 +1665,26 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     return merged;
   }, [paths, stagedAssets]);
 
+  const { markup, files } = useMemo(
+    () => interactivePreview ? preparePreviewMedia(source, path, paths) : { markup: source, files: [] },
+    [interactivePreview, source, path, paths],
+  );
+  // A notes save can advance the version before the new markup arrives. Keep the
+  // channel and asset snapshot together while the deck and its files are unchanged.
+  const candidate = useMemo(() => {
+    if (!files.length) return;
+    const projectId = cloud.project.projectId;
+    const key = slideCount > 0 ? JSON.stringify([projectId, path, manifest
+      .filter(item => item.path !== path)
+      .map(item => [item.path, item.blobSha256]).sort()]) : undefined;
+    return { id: crypto.randomUUID(), files, projectId, versionId, manifest, source, key };
+  }, [files, cloud.project.projectId, versionId, manifest, source, path, slideCount]);
+  const lastMedia = useRef<typeof candidate>(undefined);
+  const prior = lastMedia.current;
+  const media = candidate?.key && prior?.key === candidate.key
+    && (prior.source === source || sourcesDifferOnlyInSpeakerNotes(prior.source, source))
+    ? prior : candidate;
+  useLayoutEffect(() => { lastMedia.current = media; }, [media]);
   const sheets = useMemo(() => projectStylesheets(markup, path, paths), [markup, path, paths]);
   const scripts = useMemo(
     () => (interactivePreview ? projectScripts(markup, path, paths) : []),
@@ -1710,7 +1731,7 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     // Flush any 60fps live edits into previewMarkup in the same batch before srcDoc reloads.
     onSyncPreviewMarkupRef.current();
   }, []);
-  const loaded = usePreviewAssets(cloud, versionId, manifest, assets, syncMarkupBeforeAssetsCommit);
+  const loaded = usePreviewAssets(cloud, media ? media.versionId : versionId, media?.manifest ?? manifest, assets, syncMarkupBeforeAssetsCommit);
   const urls = loaded?.urls;
   const waitingForAssets = assets.length > 0 && !loaded;
   const previewScope = `${cloud.project.projectId}:${versionId ?? ''}:${path}:${interactivePreview ? 'interactive' : 'static'}`;
@@ -2042,7 +2063,7 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     () => (waitingForAssets
       ? undefined
       : interactivePreview
-        ? buildInteractivePreviewSrcDoc(body, policy, {
+        ? buildInteractivePreviewSrcDoc(media ? previewMediaScript(media.id) + body : body, policy, {
             reportSlides: slideCount > 1,
             dataFiles: loaded?.dataByPath,
             jsByPath: loaded?.jsByPath,
@@ -2051,7 +2072,7 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
             entryPath: path,
           })
         : buildStaticPreviewSrcDoc(body, policy)),
-    [waitingForAssets, interactivePreview, slideCount, body, policy, loaded?.dataByPath, loaded?.jsByPath, runtimeAssetUrls, paths, path],
+    [waitingForAssets, interactivePreview, slideCount, body, media, policy, loaded?.dataByPath, loaded?.jsByPath, runtimeAssetUrls, paths, path],
   );
   // A notes-only save changes the HTML but must not restart the presentation.
   const previous = lastReadyRef.current?.srcDoc;
@@ -2140,6 +2161,7 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
     iframeRef, interactivePreview ? effectiveSrcDoc : undefined, reloadSeq,
     interactiveLoaded, interactiveRestarting,
   );
+  usePreviewMedia(iframeRef, cloud.client, media, runner?.id ?? effectiveSrcDoc, reloadSeq);
   if (failed) return <div role="alert">{t('fileViewer.versions.previewFailed')}</div>;
   if (effectiveSrcDoc === undefined) {
     return <div className={styles.previewLoading} data-preview-loading="true" role="status" aria-busy="true" />;
