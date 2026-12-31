@@ -261,7 +261,7 @@ Run via your shell tool (Bash on Claude Code, exec on Codex/Gemini, etc.):
   --prompt "<full prompt>" \\
   [--aspect 1:1|16:9|9:16|4:3|3:4] \\
   [--quality <tier>]                # vela/* images only; gpt-image-2 accepts low|medium|high
-  [--resolution <res>]              # vela/* images only; e.g. 1K, 2K — must be published for --aspect
+  [--resolution <res>]              # vela/* and Nano Banana images; e.g. 1K, 2K (Nano Banana also 4K)
   [--length <seconds>]              # video only
   [--duration <seconds>]            # audio only
   [--prompt-influence <0-1>]        # audio:sfx only; higher follows the prompt more closely
@@ -453,6 +453,10 @@ daemon, or network-policy diagnosis in the visible assistant reply.
 ### Allowed model IDs (per surface)
 
 - **image**:   ${IMAGE_IDS}
+  Image edits (i2i): the Nano Banana models (\`gemini-3.1-flash-image-preview\`,
+  \`gemini-3-pro-image-preview\`) take \`--image\` (repeat for several
+  references) as the photo to edit, restyle or upscale. Omit \`--aspect\` on
+  an edit to keep the source photo's aspect.
 - **video**:   ${VIDEO_IDS}
   Image-to-video (i2v): the Volcengine Seedance family
   (\`doubao-seedance-2-0-260128\`, \`doubao-seedance-2-0-fast-260128\`,

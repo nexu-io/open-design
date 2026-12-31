@@ -256,4 +256,131 @@ describe('nano-banana media generation', () => {
     })).rejects.toThrow(/nano-banana image 429:.*quota exceeded/);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  function imageResponse() {
+    return new Response(JSON.stringify({
+      candidates: [{
+        content: {
+          parts: [{
+            inlineData: {
+              mimeType: 'image/png',
+              data: PNG_BASE64,
+            },
+          }],
+        },
+      }],
+    }), {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    });
+  }
+
+  async function writeProjectImage(name: string) {
+    const file = path.join(projectsRoot, 'project-1', name);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, Buffer.from(PNG_BASE64, 'base64'));
+  }
+
+  it('sends reference images as inlineData parts and keeps the source aspect for edits', async () => {
+    await writeProjectImage('photo.png');
+    await writeProjectImage('style.png');
+    let sentBody: any;
+    const fetchMock = vi.fn(async (_input: unknown, init?: RequestInit) => {
+      sentBody = JSON.parse(String(init?.body));
+      return imageResponse();
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'gemini-3.1-flash-image-preview',
+      prompt: 'Upscale this photo and keep every detail',
+      image: 'photo.png',
+      images: ['photo.png', 'style.png'],
+      resolution: '4k',
+      output: 'edit.png',
+    });
+
+    expect(sentBody.contents[0].parts).toEqual([
+      { inlineData: { mimeType: 'image/png', data: PNG_BASE64 } },
+      { inlineData: { mimeType: 'image/png', data: PNG_BASE64 } },
+      { text: 'Upscale this photo and keep every detail' },
+    ]);
+    // No requested aspect: omit aspectRatio so the edit keeps the photo's own.
+    expect(sentBody.generationConfig.imageConfig).toEqual({ imageSize: '4K' });
+    expect(result.providerNote).toContain('source aspect');
+    expect(result.providerNote).toContain('4K');
+    expect(result.providerNote).toContain('i2i · 2 refs');
+  });
+
+  it('honours an explicit aspect on an edit', async () => {
+    await writeProjectImage('photo.png');
+    let sentBody: any;
+    vi.stubGlobal('fetch', vi.fn(async (_input: unknown, init?: RequestInit) => {
+      sentBody = JSON.parse(String(init?.body));
+      return imageResponse();
+    }));
+
+    await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'gemini-3.1-flash-image-preview',
+      prompt: 'Recompose as a wide banner',
+      image: 'photo.png',
+      aspect: '16:9',
+      resolution: '2K',
+      output: 'banner.png',
+    });
+
+    expect(sentBody.contents[0].parts[0]).toEqual({
+      inlineData: { mimeType: 'image/png', data: PNG_BASE64 },
+    });
+    expect(sentBody.generationConfig.imageConfig).toEqual({
+      aspectRatio: '16:9',
+      imageSize: '2K',
+    });
+  });
+
+  it('rejects a resolution the Gemini image models do not accept', async () => {
+    const fetchMock = vi.fn(async () => imageResponse());
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'gemini-3.1-flash-image-preview',
+      prompt: 'A neon city skyline',
+      resolution: '1080p',
+    })).rejects.toThrow(/unsupported --resolution "1080p"/);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('routes Nano Banana Pro through the Nano Banana provider', async () => {
+    const fetchMock = vi.fn(async (input: unknown) => {
+      expect(String(input)).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro-image-preview:generateContent');
+      return imageResponse();
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await generateMedia({
+      projectRoot,
+      projectsRoot,
+      projectId: 'project-1',
+      surface: 'image',
+      model: 'gemini-3-pro-image-preview',
+      prompt: 'A studio photo of a yellow banana on white seamless paper',
+      aspect: '1:1',
+      output: 'pro.png',
+    });
+
+    expect(result.providerId).toBe('nanobanana');
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
 });

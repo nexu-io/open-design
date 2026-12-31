@@ -151,13 +151,22 @@ type MediaContext = {
   prompt: string;
   aspect: string | undefined;
   /**
+   * True when the caller passed `aspect` explicitly. `aspect` itself falls
+   * back to a per-surface default, which is wrong for an image edit: a
+   * reference-image edit with no requested aspect should keep the input's.
+   */
+  aspectRequested: boolean;
+  /**
    * Published quality tier the caller asked for, passed through verbatim and
    * left undefined when they asked for nothing. Only the Vela renderer reads
    * it today; the OpenAI branches keep deriving their own `body.quality` from
    * the model id, which is a different vocabulary ('hd' / 'standard').
    */
   quality: string | undefined;
-  /** Published output resolution the caller asked for. Vela renderer only. */
+  /**
+   * Published output resolution the caller asked for. Read by the Vela and
+   * Nano Banana renderers (Nano Banana maps it onto `imageConfig.imageSize`).
+   */
   resolution: string | undefined;
   length: number | undefined;
   duration: number | undefined;
@@ -196,6 +205,8 @@ const NANOBANANA_DEFAULT_BASE_URL = 'https://generativelanguage.googleapis.com';
 // https://ai.google.dev/gemini-api/docs/models
 const NANOBANANA_DEFAULT_MODEL = 'gemini-3.1-flash-image-preview';
 const NANOBANANA_DEFAULT_IMAGE_SIZE = '1K';
+// `imageConfig.imageSize` values the Gemini image models accept.
+const NANOBANANA_IMAGE_SIZES = new Set(['1K', '2K', '4K']);
 const IMAGEROUTER_DEFAULT_BASE_URL = 'https://api.imagerouter.io/v1/openai';
 const CUSTOM_IMAGE_MODEL_ID = 'custom-image';
 const DEFAULT_OUTPUT_BY_SURFACE = {
@@ -563,6 +574,7 @@ export async function generateMedia(args: {
     provider: findProvider(def.provider),
     prompt: prompt || '',
     aspect: aspect || defaultAspectFor(surface),
+    aspectRequested: typeof aspect === 'string' && aspect.trim() !== '',
     // No default tier or resolution here on purpose: unlike aspect, an absent
     // one is a meaningful request. Substituting a value would take the pricing
     // decision away from the provider's own default.
@@ -1757,18 +1769,32 @@ async function renderNanoBananaImage(ctx: MediaContext, credentials: ProviderCon
 
   const baseUrl = (credentials.baseUrl || NANOBANANA_DEFAULT_BASE_URL).replace(/\/$/, '');
   const wireModel = (credentials.model || ctx.wireModel || NANOBANANA_DEFAULT_MODEL).trim();
+  // Reference images (`--image`, repeatable) go in as inlineData parts ahead
+  // of the instruction, which is how generateContent does image edits:
+  // retouch, restyle, upscale, multi-image composition.
+  const referenceImages = ctx.imageRefs.length > 0
+    ? ctx.imageRefs
+    : ctx.imageRef ? [ctx.imageRef] : [];
+  const imageParts = referenceImages.map(nanoBananaInlineImagePart);
+  const imageSize = nanoBananaImageSizeFor(ctx.resolution);
+  const imageConfig: Record<string, string> = { imageSize };
+  // An edit with no requested aspect keeps the reference image's own aspect
+  // (the model's default when aspectRatio is omitted). Forcing the surface
+  // default (1:1) would crop or pad every photo edit.
+  const aspectRatio = imageParts.length > 0 && !ctx.aspectRequested
+    ? null
+    : nanoBananaAspectFor(ctx.aspect);
+  if (aspectRatio) imageConfig.aspectRatio = aspectRatio;
   const body = {
     contents: [{
-      parts: [{
-        text: ctx.prompt || 'A high-quality reference image.',
-      }],
+      parts: [
+        ...imageParts,
+        { text: ctx.prompt || 'A high-quality reference image.' },
+      ],
     }],
     generationConfig: {
       responseModalities: ['IMAGE'],
-      imageConfig: {
-        aspectRatio: nanoBananaAspectFor(ctx.aspect),
-        imageSize: NANOBANANA_DEFAULT_IMAGE_SIZE,
-      },
+      imageConfig,
     },
   };
 
@@ -1796,7 +1822,13 @@ async function renderNanoBananaImage(ctx: MediaContext, credentials: ProviderCon
   const bytes = inlineImageBytesFromGenerateContent(data);
   return {
     bytes,
-    providerNote: `nano-banana/${wireModel} · ${nanoBananaAspectFor(ctx.aspect)} · ${NANOBANANA_DEFAULT_IMAGE_SIZE} · ${bytes.length} bytes`,
+    providerNote: [
+      `nano-banana/${wireModel}`,
+      aspectRatio ?? 'source aspect',
+      imageSize,
+      ...(imageParts.length > 0 ? [`i2i · ${imageParts.length} ref${imageParts.length === 1 ? '' : 's'}`] : []),
+      `${bytes.length} bytes`,
+    ].join(' · '),
     suggestedExt: sniffImageExt(bytes),
   };
 }
@@ -1833,6 +1865,23 @@ function nanoBananaAspectFor(aspect?: string): string {
     return aspect;
   }
   return '1:1';
+}
+
+function nanoBananaImageSizeFor(resolution?: string): string {
+  const size = resolution?.trim().toUpperCase();
+  if (!size) return NANOBANANA_DEFAULT_IMAGE_SIZE;
+  if (NANOBANANA_IMAGE_SIZES.has(size)) return size;
+  throw new Error(
+    `nano-banana: unsupported --resolution "${resolution}" (expected ${[...NANOBANANA_IMAGE_SIZES].join(', ')})`,
+  );
+}
+
+function nanoBananaInlineImagePart(ref: ImageRef): { inlineData: { mimeType: string; data: string } } {
+  const match = /^data:([^;,]+);base64,([\s\S]*)$/.exec(ref.dataUrl);
+  if (!match) {
+    throw new Error(`nano-banana: reference image ${ref.path} is not a base64 data URL`);
+  }
+  return { inlineData: { mimeType: match[1] || ref.mime, data: match[2] || '' } };
 }
 
 function inlineImageBytesFromGenerateContent(data: any): Buffer {
