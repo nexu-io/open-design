@@ -1536,6 +1536,7 @@ export function registerVelaRoutes(app: Express, deps: RegisterVelaRoutesDeps): 
         authRequestId: requestAuthRequestId,
         configuredEnv,
         attribution: loginAttribution,
+        dataDir: RUNTIME_DATA_DIR,
         correlationEnv,
         proxyApiUrl: velaApiProxyBaseUrl(req, getPublicBaseUrl),
         // Block until the direct attempt reaches device-auth steady state or

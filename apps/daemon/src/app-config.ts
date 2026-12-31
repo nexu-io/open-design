@@ -996,6 +996,8 @@ async function doWrite(
         : {}),
       ...(shouldClearAttribution
         ? {
+            acquisitionAttribution: null,
+            acquisitionResetAt: new Date().toISOString(),
             pendingAttribution: null,
             attributionClaimedAt: null,
             attributionClaimResultAt: null,

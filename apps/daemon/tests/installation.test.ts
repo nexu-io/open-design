@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { readAppConfig, writeAppConfig } from '../src/app-config.js';
 import {
@@ -40,6 +40,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.useRealTimers();
   if (SAVED_INSTALL_ENV == null) {
     delete process.env.OD_INSTALLATION_DIR;
   } else {
@@ -149,5 +150,69 @@ describe('installation.json migration', () => {
     await writeAppConfig(dataDir, { installationId: 'new' });
     const persisted = await readInstallationFile(installDir);
     expect(persisted.installationId).toBe('new');
+  });
+});
+
+describe('installation acquisition first touch', () => {
+  const capturedAt = '2026-07-10T00:00:00.000Z';
+  const first = {
+    token: 'odtoken_first',
+    landingPage: 'open-design.ai/download/desktop',
+    utmSource: 'newsletter',
+    capturedAt,
+  };
+
+  it.each([
+    {
+      update: 'an empty token and landing page',
+      incoming: { token: '', landingPage: '' },
+      expected: first,
+    },
+    {
+      update: 'empty values for the same token',
+      incoming: { token: first.token, landingPage: '', utmSource: '' },
+      expected: first,
+    },
+    {
+      update: 'a different token and landing page',
+      incoming: { token: 'odtoken_other', landingPage: 'open-design.ai/other', utmMedium: 'other' },
+      expected: first,
+    },
+    {
+      update: 'new values for the same token',
+      incoming: { token: first.token, landingPage: 'open-design.ai/other', utmSource: 'other', utmContent: '/:hero' },
+      expected: { ...first, utmContent: '/:hero' },
+    },
+  ])('preserves the first touch in installation.json when given $update', async ({ incoming, expected }) => {
+    await writeInstallationFile(installDir, { acquisitionAttribution: first });
+
+    const later = { capturedAt: '2026-07-10T00:01:00.000Z', ...incoming };
+    await writeInstallationFile(installDir, { acquisitionAttribution: later });
+
+    expect(JSON.parse(await readFile(join(installDir, 'installation.json'), 'utf8'))).toEqual({
+      acquisitionAttribution: expected,
+    });
+  });
+
+  it.each([
+    { action: 'rotates the installation ID', patch: { installationId: 'install-rotated' }, installation: { installationId: 'install-rotated' } },
+    { action: 'clears the installation ID', patch: { installationId: null }, installation: {} },
+    { action: 'disables metrics', patch: { telemetry: { metrics: false } }, installation: { installationId: 'install-original' } },
+  ])('clears installed attribution and records the cutoff when config $action', async ({ patch, installation }) => {
+    await writeAppConfig(dataDir, { installationId: 'install-original', telemetry: { metrics: true } });
+    await writeInstallationFile(installDir, {
+      acquisitionAttribution: first,
+      pendingAttribution: { token: first.token, source: 'mac_where_froms', capturedAt },
+      attributionClaimedAt: capturedAt,
+      attributionClaimResultAt: capturedAt,
+    });
+
+    const acquisitionResetAt = '2026-07-10T00:01:00.000Z';
+    vi.setSystemTime(new Date(acquisitionResetAt));
+    await writeAppConfig(dataDir, patch);
+
+    expect(JSON.parse(await readFile(join(installDir, 'installation.json'), 'utf8'))).toEqual({
+      ...installation, acquisitionResetAt,
+    });
   });
 });

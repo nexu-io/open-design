@@ -61,15 +61,16 @@ export async function claimPackagedDownloadAttribution(input: {
   logger?: Pick<PackagedDesktopLogger, "warn"> | null;
 }): Promise<void> {
   if (!input.attribution) return;
+  const { token, source, platform } = input.attribution;
   try {
     const response = await fetch(`${input.daemonUrl.replace(/\/+$/, "")}${ATTRIBUTION_CLAIM_PATH}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(input.attribution),
+      body: JSON.stringify({ token, source, platform }),
     });
     const claim = response.ok ? await response.json().catch(() => null) : null;
     if (input.installerObservationRoot && isTerminalClaim(claim)) {
-      await writeHandledToken(input.installerObservationRoot, input.attribution.token);
+      await writeHandledToken(input.installerObservationRoot, token);
     }
   } catch (error) {
     input.logger?.warn("failed to claim packaged download attribution", { error });
@@ -99,7 +100,7 @@ async function readInstallerObservation(root: string): Promise<PackagedDownloadA
       token,
       rawUrl,
       source: "installer_observation_file",
-      platform: process.platform === "win32" ? "windows" : "unknown",
+      platform: process.platform === "win32" ? "windows" : process.platform === "darwin" ? "macos" : "unknown",
     };
   } catch {
     return null;
