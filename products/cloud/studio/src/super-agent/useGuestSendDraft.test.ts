@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import { mentionsWithAutoSpace, removeMentions } from './composerInput';
 import { DEFAULT_MODE_COMPOSER_OPTIONS } from './modeComposerHelpers';
 import { buildGuestSendDraftSnapshot, guestComposerSnapshot } from './useGuestSendDraft';
 
@@ -40,4 +41,24 @@ it('retains only catalog workflow mentions and distinguishes them from identical
     segments: [{ type: 'text', text: prefix }, mention, { type: 'text', text: ' @File' }],
   });
   expect(guestComposerSnapshot({ ...draft, text: 'edited' }).mentions).toEqual([]);
+});
+
+it('removes only the automatic separator when deleting a skill after a guest refresh', () => {
+  const skill = { id: 'campaign', kind: 'workflow', title: 'Campaign' } as const;
+  const mention = { type: 'mention', attachmentKey: 'workflow:campaign:', kind: 'workflow', label: 'Campaign' } as const;
+  const restore = (text: string) => {
+    const { serializedDraft } = buildGuestSendDraftSnapshot({
+      text: '@Campaign' + text, gameTemplate: null, attachments: [skill],
+      segments: [mention, { type: 'text', text }],
+      modeId: null, modeOptions: DEFAULT_MODE_COMPOSER_OPTIONS, appliedMoneyDefaultPortrait: false, cloneUrl: '',
+    });
+    const restored = guestComposerSnapshot(JSON.parse(serializedDraft));
+    return removeMentions(restored.segments, () => true);
+  };
+  // Existing drafts and manually typed spaces have no ownership marker.
+  expect(restore(' 20')).toEqual([{ type: 'text', text: ' 20' }]);
+  mentionsWithAutoSpace.add(mention);
+  expect(restore(' ')).toEqual([]);
+  expect(restore('  20')).toEqual([{ type: 'text', text: ' 20' }]);
+  expect(restore('20')).toEqual([{ type: 'text', text: '20' }]);
 });

@@ -1631,13 +1631,24 @@ it.each([
   }
 });
 
-it.each(['cut', 'remove', 'switch and remove', 'paste another'])('preserves the space between numbers on %s and retry', async action => {
+it.each([
+  ...['cut', 'remove', 'switch and remove', 'paste another'].map(action => [action, 'Frames 1', ' 20']),
+  ['cut space then chip', 'Frames 1', ' 20'],
+  ['cut space then chip', '4', ' 8K shots'],
+  ['restore then cut both', 'Frames 1', ' 20'],
+  ['restore then cut both', '4', ' 8K shots'],
+])('preserves the space between numbers on %s and retry (%s%s)', async (action, prefix, suffix) => {
   const { turnBodies } = setupDesignStudioMocks({ failFirstTurn: true });
   await renderNewConversation(null, vi.fn());
+  await act(async () => getComposerEditor().focus());
+  await vi.waitFor(async () => {
+    await flush();
+    expect(getComposerEditor().hasAttribute('data-lexical-editor')).toBe(true);
+  }, { timeout: 5000 });
   const editor = getComposerEditor(container);
-  await typeInComposer(editor, 'Frames 1 20');
+  await typeInComposer(editor, prefix + suffix);
   const { COMPOSER_FRAGMENT_MIME } = await import('./composerInput');
-  const paste = async (title: string, at: string) => {
+  const paste = async (title: string, at: string, withSpace = false) => {
     const text = [...editor.querySelectorAll('*')].flatMap(el => [...el.childNodes])
       .find((n): n is Text => n.nodeType === Node.TEXT_NODE && n.textContent!.includes(at))!;
     const index = text.data.indexOf(at);
@@ -1647,7 +1658,11 @@ it.each(['cut', 'remove', 'switch and remove', 'paste another'])('preserves the 
     });
     const fragment = JSON.stringify({
       mentions: [{ kind: 'workflow', id: title, title }],
-      segments: [{ type: 'mention', kind: 'workflow', attachmentKey: 'workflow:' + title + ':', label: title }],
+      segments: [
+        { type: 'mention', kind: 'workflow', attachmentKey: 'workflow:' + title + ':', label: title },
+        ...(withSpace ? [{ type: 'text', text: ' ' }] : []),
+      ],
+      autoSpaceAfter: withSpace ? [0] : [],
     });
     await act(async () => {
       editor.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
@@ -1656,14 +1671,7 @@ it.each(['cut', 'remove', 'switch and remove', 'paste another'])('preserves the 
     });
     await flush();
   };
-  await paste('First', ' 20');
-  expect(editor.textContent).toBe('Frames 1First 20');
-  if (action === 'paste another') {
-    await paste('Next', 'Frames');
-  } else if (action === 'cut') {
-    const chip = editor.querySelector('.om-sa-mention-slot')!;
-    const range = document.createRange();
-    range.selectNode(chip);
+  const cut = async (range: Range, expected: string) => {
     await act(async () => {
       const selection = window.getSelection()!;
       selection.removeAllRanges();
@@ -1676,7 +1684,31 @@ it.each(['cut', 'remove', 'switch and remove', 'paste another'])('preserves the 
         clipboardData: { setData },
       }));
     });
-    expect(setData).toHaveBeenCalledWith('text/plain', '@First');
+    expect(setData).toHaveBeenCalledWith('text/plain', expected);
+  };
+  const withSpace = action === 'cut space then chip' || action === 'restore then cut both';
+  await paste('First', suffix, withSpace);
+  if (action === 'restore then cut both') {
+    const { getNearestEditorFromDOMNode } = await import('lexical');
+    const lexical = getNearestEditorFromDOMNode(editor)!;
+    const saved = JSON.stringify(lexical.getEditorState());
+    await act(async () => lexical.setEditorState(lexical.parseEditorState(saved)));
+  }
+  if (withSpace) {
+    expect(editor.textContent).toBe(prefix + 'First ' + suffix);
+    const space = editor.querySelector('.om-sa-mention-slot')!.nextSibling!.firstChild!;
+    const range = document.createRange();
+    range.setStart(space, 0);
+    range.setEnd(space, 1);
+    await cut(range, ' ');
+  }
+  expect(editor.textContent).toBe(prefix + 'First' + suffix);
+  if (action === 'paste another') {
+    await paste('Next', 'Frames');
+  } else if (action === 'cut' || withSpace) {
+    const range = document.createRange();
+    range.selectNode(editor.querySelector('.om-sa-mention-slot')!);
+    await cut(range, '@First');
   } else {
     if (action === 'switch and remove') {
       await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
@@ -1688,7 +1720,7 @@ it.each(['cut', 'remove', 'switch and remove', 'paste another'])('preserves the 
   for (const attempt of [0, 1]) {
     await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
     await flush();
-    expect(turnBodies[attempt].text).toBe(action === 'paste another' ? '@NextFrames 1 20' : 'Frames 1 20');
+    expect(turnBodies[attempt].text).toBe((action === 'paste another' ? '@Next' : '') + prefix + suffix);
     expect(turnBodies[attempt].attachments ?? []).toEqual(action === 'paste another' ? [expect.objectContaining({ id: 'Next' })] : []);
   }
 });

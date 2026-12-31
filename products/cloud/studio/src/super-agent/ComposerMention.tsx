@@ -1,6 +1,9 @@
 import {
   $applyNodeReplacement,
+  $getState,
   $isTextNode,
+  $setState,
+  createState,
   DecoratorNode,
   type DOMExportOutput,
   type EditorConfig,
@@ -35,9 +38,13 @@ export type SerializedMentionNode = Spread<
   SerializedLexicalNode
 >;
 
+// Distinct node state keeps Lexical from merging the separator into a user's
+// adjacent space. Cutting the separator then removes its marker as well.
+const skillSeparator = createState('skillSeparator', { parse: value => value === true });
+
 export class MentionNode extends DecoratorNode<ReactElement> {
   __attachment: SuperAgentResourceAttachment;
-  __autoSpace: boolean;
+  __autoSpace: boolean | 'isolated';
 
   static getType(): string {
     return 'sa-mention';
@@ -51,7 +58,7 @@ export class MentionNode extends DecoratorNode<ReactElement> {
     return $createMentionNode(serializedNode.attachment, serializedNode.autoSpace);
   }
 
-  constructor(attachment: SuperAgentResourceAttachment, autoSpace = false, key?: NodeKey) {
+  constructor(attachment: SuperAgentResourceAttachment, autoSpace: boolean | 'isolated' = false, key?: NodeKey) {
     super(key);
     this.__attachment = attachment;
     this.__autoSpace = autoSpace;
@@ -63,7 +70,7 @@ export class MentionNode extends DecoratorNode<ReactElement> {
       type: 'sa-mention',
       version: 1,
       attachment: this.__attachment,
-      autoSpace: this.__autoSpace,
+      autoSpace: this.hasAutoSpace(),
     };
   }
 
@@ -90,12 +97,28 @@ export class MentionNode extends DecoratorNode<ReactElement> {
   }
 
   hasAutoSpace(): boolean {
+    const owned = this.getLatest().__autoSpace;
     const next = this.getNextSibling();
-    return this.getLatest().__autoSpace && $isTextNode(next) && next.getTextContent().startsWith(' ');
+    return $isTextNode(next) && next.getTextContent().startsWith(' ')
+      && (owned === true || (owned === 'isolated' && $getState(next, skillSeparator)));
   }
 
-  forgetMissingSpace(): void {
-    if (this.getLatest().__autoSpace && !this.hasAutoSpace()) this.getWritable().__autoSpace = false;
+  syncAutoSpace(): void {
+    if (!this.getLatest().__autoSpace) return;
+    if (!this.hasAutoSpace()) {
+      this.getWritable().__autoSpace = false;
+      return;
+    }
+    const next = this.getNextSibling();
+    if (!$isTextNode(next)) return;
+    if (next.getTextContent().startsWith('  ')) {
+      const [space, rest] = next.splitText(1);
+      $setState(space, skillSeparator, true);
+      $setState(rest, skillSeparator, false);
+    }
+    if (this.getLatest().__autoSpace === true && $getState(next, skillSeparator)) {
+      this.getWritable().__autoSpace = 'isolated';
+    }
   }
 
   getTextContent(): string {

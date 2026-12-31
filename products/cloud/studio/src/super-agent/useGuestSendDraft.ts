@@ -9,6 +9,7 @@ import { currentReturnToPath } from '../motion/authRecoveryStore';
 import { readSkillPreviews, type SkillPreviewText } from '../motion/studioDraftSession';
 import { trackV2ElementViewed } from '../motion/trackingV2';
 import type { DraftStudio } from './composerDraftTypes';
+import { mentionsWithAutoSpace } from './composerInput';
 import type { ComposerSnapshot } from './composerSnapshot';
 import { snapshotFromSegments } from './nativeComposerDraft';
 import { DEFAULT_MODE_COMPOSER_OPTIONS, type ModeComposerOptions } from './modeComposerHelpers';
@@ -34,7 +35,7 @@ export type GuestSendDraft = GuestDraft & {
   modeOptions?: ModeComposerOptions;
   appliedMoneyDefaultPortrait?: boolean;
   savedAt?: number;
-  inlineMentions?: { offset: number; attachmentKey: string }[];
+  inlineMentions?: { offset: number; attachmentKey: string; autoSpaceAfter?: true }[];
   skillPreviews?: SkillPreviewText[];
   previewHome?: GuestSendDraft;
 };
@@ -97,8 +98,10 @@ export function guestComposerSnapshot(saved: GuestSendDraft): ComposerSnapshot {
     const item = attachments.get(attachmentKey);
     if (!item || !text.startsWith('@' + item.title, offset)) continue;
     if (cursor < offset) segments.push({ type: 'text', text: text.slice(cursor, offset) });
-    segments.push({ type: 'mention', attachmentKey, label: item.title, kind: item.kind });
+    const segment = { type: 'mention', attachmentKey, label: item.title, kind: item.kind } as const;
     cursor = offset + item.title.length + 1;
+    if (mention.autoSpaceAfter === true && text[cursor] === ' ') mentionsWithAutoSpace.add(segment);
+    segments.push(segment);
   }
   if (cursor < text.length) segments.push({ type: 'text', text: text.slice(cursor) });
   return snapshotFromSegments(segments, [...attachments.values()]);
@@ -111,7 +114,10 @@ export function buildGuestSendDraftSnapshot(input: GuestSendDraftBuildInput) {
   let offset = 0;
   for (const segment of input.segments ?? []) {
     if (segment.type === 'mention' && publicKeys.has(segment.attachmentKey)) {
-      inlineMentions.push({ offset, attachmentKey: segment.attachmentKey });
+      inlineMentions.push({
+        offset, attachmentKey: segment.attachmentKey,
+        ...(mentionsWithAutoSpace.has(segment) ? { autoSpaceAfter: true } : {}),
+      });
     }
     offset += segment.type === 'mention' ? segment.label.length + 1 : segment.text.length;
   }

@@ -165,10 +165,10 @@ function ConversationCommands({
   useEffect(() => {
     const cleanups = [
       // Once the separator is deleted, a later space belongs to the user.
-      editor.registerNodeTransform(MentionNode, node => node.forgetMissingSpace()),
+      editor.registerNodeTransform(MentionNode, node => node.syncAutoSpace()),
       editor.registerNodeTransform(TextNode, node => {
         const previous = node.getPreviousSibling();
-        if ($isMentionNode(previous)) previous.forgetMissingSpace();
+        if ($isMentionNode(previous)) previous.syncAutoSpace();
       }),
       editor.registerCommand(
         KEY_ARROW_DOWN_COMMAND,
