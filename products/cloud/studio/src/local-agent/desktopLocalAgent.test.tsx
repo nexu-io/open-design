@@ -339,8 +339,9 @@ describe('DesktopLocalAgentSettings', () => {
 
     expect(host.textContent).toContain('Claude Code');
     expect(host.textContent).toContain('Codex');
-    expect(host.textContent).toContain('Pi Agent (BYOK)');
+    expect(host.textContent).toContain('Built-in Model (API Key)');
     expect(host.textContent).toContain('Connect Cloud MCP');
+    expect(host.querySelectorAll('[role="tab"]').length).toBe(4);
 
     const connectBtn = Array.from(host.querySelectorAll('button')).find(btn =>
       btn.textContent?.includes('Connect Cloud MCP'),
