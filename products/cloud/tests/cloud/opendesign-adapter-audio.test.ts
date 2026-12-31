@@ -3,7 +3,7 @@ import test from 'node:test';
 import { httpGatewayError } from '../../src/services/amr-error.ts';
 import { runMediaGenerationPreflight } from '../../src/services/media-preflight-guidance.ts';
 import { classifyMediaGenerationFailure } from '../../src/workers/media-generate-failure.ts';
-import { classifyRemoteTerminalBusyError } from '../../src/workers/media-queue-policy.ts';
+import { classifyPreSubmitBusyError, classifyRemoteTerminalBusyError } from '../../src/workers/media-queue-policy.ts';
 import { OpenDesignModelGateway } from '../../src/services/opendesign-adapter.ts';
 import type { GatewayCallContext } from '../../src/services/model-gateway.ts';
 
@@ -242,12 +242,13 @@ test('ElevenLabs Music passes the complete prompt to Vela and surfaces its curre
   assert.deepEqual(calls, ['preflight']);
 });
 
-test('AMR invalid_request preserves prompt guidance and ignores retry hints and private diagnostics', () => {
+test('AMR invalid_request preserves prompt guidance and upstream retryability without requeueing', () => {
   const message = 'Prompt is too long. Maximum length is 5300 characters.';
   const failure = httpGatewayError(400, { error: { code: 'invalid_request', message, retryable: true } }, 5000);
   assert.equal(failure.message, message);
-  assert.equal(failure.retryable, false);
+  assert.equal(failure.retryable, true);
   assert.equal(failure.retryAfterMs, undefined);
+  assert.equal(classifyPreSubmitBusyError(failure).canRequeue, false);
   assert.equal(classifyRemoteTerminalBusyError(failure).canRequeue, false);
   assert.deepEqual(classifyMediaGenerationFailure(failure.code, 'generating'), {
     failureStage: 'validation', failureCode: 'invalid_input', failureCategory: 'product',
@@ -258,6 +259,16 @@ test('AMR invalid_request preserves prompt guidance and ignores retry hints and 
   assert.equal(httpGatewayError(400, { error: 'invalid_request', issues }).message, issues[0].message);
   assert.doesNotMatch(httpGatewayError(422, { detail: [{ ...issue, msg: issue.msg + ': private input' }] }).message, /private/);
   assert.doesNotMatch(httpGatewayError(400, { error: 'invalid_request', message: 'private tenant details' }).message, /private/);
+});
+
+test('HTTP 400 without a code retains only allowlisted prompt guidance', () => {
+  const issue = { loc: ['body', 'prompt'], type: 'string_too_long', msg: 'String should have at most 5200 characters' };
+  const failure = httpGatewayError(400, { detail: [issue] });
+  assert.equal(failure.code, 'invalid_request');
+  assert.equal(failure.upstreamCode, 'http_400');
+  assert.equal(failure.message, issue.msg);
+  assert.equal(failure.retryable, false);
+  assert.doesNotMatch(httpGatewayError(400, { detail: [{ ...issue, msg: issue.msg + ': private input' }] }).message, /private/);
 });
 
 test('deterministic 422 rejections stay terminal on submission and polling', async () => {

@@ -524,6 +524,7 @@ describe('PR #1307 review regression fixes', () => {
     for (const [modality, code, terminal] of [
       ['audio', 'audio_outcome_unknown', true],
       ['audio', 'provider_error', true],
+      ['audio', 'invalid_request', true],
       ['audio', 'request_state_unknown', false],
       ['audio', 'media_execution_unknown', false],
       ['image', 'media_execution_unknown', false],
@@ -554,13 +555,18 @@ describe('PR #1307 review regression fixes', () => {
         logger: SILENT_LOGGER, workerId: 'poll-original', gateway,
       }, 'generate_media', { jobId: JID, workspaceId: WID }), { code });
       assert.equal(row.remoteTerminal, terminal);
+      const job = serializeJob(row as typeof jobs.$inferSelect) as unknown as GenerationJob;
+      assert.equal(resumableJob(job), !terminal);
       assert.deepEqual(flags, [row.remoteTerminal]);
     }
   });
 
-  for (const code of ['request_state_unknown', 'media_execution_unknown', 'audio_outcome_unknown']) {
+  for (const [code, pollStatus] of [
+    ['request_state_unknown'], ['media_execution_unknown'], ['audio_outcome_unknown'],
+    ['invalid_request', 404], ['invalid_request', 400], ['invalid_request', 422],
+  ] as const) {
     const savePending = code === 'audio_outcome_unknown';
-    it(`recovers audio after reload via ${savePending ? 'retry_save' : 'resume'} for ${code} without resubmitting`, async () => {
+    it(`recovers audio after reload via ${savePending ? 'retry_save' : 'resume'} for ${pollStatus ?? code} without resubmitting`, async () => {
       const remoteId = 'original_audio';
       const row = makeRow({
         inputPayload: { ...makeRow().inputPayload, modality: 'audio', mode: 'text-to-audio', modelId: 'elevenlabs-music-v2' },
@@ -568,15 +574,17 @@ describe('PR #1307 review regression fixes', () => {
       });
       let submissions = 0;
       const polls: string[] = [];
+      let recovered = false;
       const audio = Buffer.from('synthetic audio');
       const gateway = new OpenDesignModelGateway({
         apiUrl: 'https://api.example.test',
         linkUrl: 'https://link.example.test',
         fetcher: async url => {
           polls.push(String(url));
-          return Response.json(polls.length === 1
-            ? { status: 'failed', error: { code, retryable: true } }
-            : { status: 'succeeded', assets: [{ url: 'https://example.test/result.wav' }] });
+          if (recovered) return Response.json({ status: 'succeeded', assets: [{ url: 'https://example.test/result.wav' }] });
+          if (pollStatus === 404) return new Response(null, { status: pollStatus });
+          if (pollStatus) return Response.json({ error: { code: pollStatus === 422 ? 'string_too_long' : code } }, { status: pollStatus });
+          return Response.json({ status: 'failed', error: { code, retryable: true } });
         },
       });
       gateway.submitTask = async () => {
@@ -596,6 +604,11 @@ describe('PR #1307 review regression fixes', () => {
         () => processMediaGenerateJob(worker, savePending ? 'retry_save_generation' : 'generate_media', { jobId: JID, workspaceId: WID }),
         { code },
       );
+      const failedReads = polls.length;
+      if (pollStatus) assert.ok(failedReads > 1);
+      else assert.equal(failedReads, 1);
+      assert.equal(resumableJob(serializeJob(row as typeof jobs.$inferSelect) as unknown as GenerationJob), !savePending);
+      recovered = true;
       if (savePending) assert.match(row.errorMessage!, /retry saving/i);
       const reloaded = structuredClone(row);
       const job = serializeJob(reloaded as typeof jobs.$inferSelect) as unknown as GenerationJob;
@@ -626,7 +639,7 @@ describe('PR #1307 review regression fixes', () => {
       }, auth, JID, 'recover-audio');
       assert.equal(reloaded.state, 'completed');
       assert.deepEqual([...library.files.values()].map(file => file.body), [audio]);
-      assert.deepEqual(polls, Array(2).fill('https://api.example.test/api/v1/media/audio/tasks/' + remoteId));
+      assert.deepEqual(polls, Array(failedReads + 1).fill('https://api.example.test/api/v1/media/audio/tasks/' + remoteId));
       assert.equal(submissions, savePending ? 0 : 1);
     });
   }

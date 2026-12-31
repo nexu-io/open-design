@@ -181,7 +181,9 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
     ...(typeof result.assetId === 'string' ? { assetId: result.assetId } : {}),
     ...(typeof result.versionId === 'string' ? { versionId: result.versionId } : {}),
     ...(row.errorCode ? { errorCode: row.errorCode } : {}),
-    ...(row.state === 'failed' && !row.savePending && MEDIA_VALIDATION_CODES.has(row.errorCode?.toLowerCase() ?? '')
+    // A failed status lookup can look like a validation rejection. Keep the original receipt resumable.
+    ...(row.state === 'failed' && !row.savePending && (!row.remoteId || row.remoteTerminal)
+      && MEDIA_VALIDATION_CODES.has(row.errorCode?.toLowerCase() ?? '')
       ? { retryable: false } : {}),
     ...(settledAudio
       ? { error: SETTLED_AUDIO_MESSAGE, retryable: false }

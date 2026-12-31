@@ -39,7 +39,8 @@ export function dramaDispatchCapacity(shots: readonly WorkflowAppShotState[]): n
   // Reserve all receipts up front, including later siblings of a rerolled clip
   // and originals being rechecked. The persisted snapshot survives lease handoff.
   const active = shots.filter(s => s.mediaJobId && s.stage !== 'recovery_only' &&
-    (s.status === 'running' || s.status === 'pending')).length;
+    (s.status === 'running' || s.status === 'pending' ||
+      (s.status === 'failed' && s.stage === 'request_state_unknown'))).length;
   return Math.max(0, MAX_IN_FLIGHT_CLIPS - active);
 }
 
@@ -167,7 +168,7 @@ export async function advanceDramaShots(
         }, currentPlan.templateId || shot.promptEdited || run.input.targetDurationSec || aspectRatio === '16:9'
           ? { preserveVideoParameters: true } : undefined),
       );
-      if (result.state === 'queued' || result.state === 'running') {
+      if (result.state === 'queued' || result.state === 'running' || result.stage === 'request_state_unknown') {
         if (result.jobId) available -= 1;
         else result = missingReceipt;
       }
@@ -320,7 +321,11 @@ export async function advanceDramaShots(
 
   const failedShots = updatedShots.filter((s) => s.status === 'failed');
   const failedShot = failedShots[0] ?? updatedShots.find(s => s.stage === 'recovery_only');
-  const anyActive = updatedShots.some((s) => s.stage !== 'recovery_only' && (s.status === 'running' || s.status === 'pending'));
+  // If unresolved receipts fill both slots after the read budget, stop for explicit recovery.
+  // Pending siblings alone cannot advance and must not keep the runner polling forever.
+  const capacity = dramaDispatchCapacity(updatedShots);
+  const anyActive = capacity > 0 || updatedShots.some(s => s.stage !== 'recovery_only' &&
+    (s.status === 'running' || (s.status === 'pending' && s.mediaJobId)));
   const doneCount = updatedShots.filter((s) => s.status === 'succeeded').length;
   const allCompleted = updatedShots.length > 0 && doneCount === updatedShots.length;
 
@@ -358,6 +363,6 @@ export async function advanceDramaShots(
     expectedLeaseOwner: ctx.workerId,
     releaseLease: true,
     // Reclaim immediately for fresh submission preflight when polling freed a slot.
-    nextPollDelayMs: allCompleted || dramaDispatchCapacity(updatedShots) > 0 ? 0 : 3_000,
+    nextPollDelayMs: allCompleted || capacity > 0 ? 0 : 3_000,
   });
 }

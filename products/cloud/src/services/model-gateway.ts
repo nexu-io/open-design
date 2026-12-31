@@ -355,10 +355,12 @@ export function classifyGatewayError(
   ) {
     code = 'rate_limited';
   }
-  if (code === 'invalid_request' || isMediaValidation422(status, code)) {
+  if (code === 'invalid_request' || (status === 400 && !code) || isMediaValidation422(status, code)) {
     return {
       code: 'invalid_request', message: validationMessage ?? GATEWAY_ERROR_MESSAGES.invalid_request,
-      retryable: false, outcomeUnknown, upstreamCode,
+      // A retryable 400 is not a definitive rejection that permits changing a paid video request.
+      // The queue still excludes invalid_request, and confirmed 422s remain terminal.
+      retryable: status === 400 && retryable === true, outcomeUnknown, upstreamCode,
     };
   }
   code ??= defaultGatewayErrorCode(status);
