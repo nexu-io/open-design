@@ -6,7 +6,7 @@ import { text } from 'node:stream/consumers';
 import { it } from 'node:test';
 import { getRequestListener } from '@hono/node-server';
 import { CLOUD_API_PREFIX, LEGACY_API_PREFIX } from '../../shared/api-paths.ts';
-import { setGameShelfForTesting } from '../../gateway/cloud/shelf/client.ts';
+import { setGameShelfForTesting } from '../../gateway/shelf/client.ts';
 import { InMemoryAuthStore, SESSION_COOKIE_NAME, createBrowserSession } from '../../src/auth/index.ts';
 import { loadCloudBridge } from '../../src/entrypoints/api.ts';
 import { parseConfig } from '../../src/infra/config.ts';

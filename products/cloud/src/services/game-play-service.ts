@@ -31,7 +31,7 @@ import {
   readCloudPrismGameFile,
 } from '../../shared/prism-game-cloud-store.ts';
 import { runtimeEnv } from '../../shared/runtime-env.ts';
-import { singleByteRange } from '../infra/byte-range.ts';
+import { singleByteRange } from '../../shared/byte-range.ts';
 import {
   injectAudioGuardHtml,
   injectGameAudioBridgeHtml,

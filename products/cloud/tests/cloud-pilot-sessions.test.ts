@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import type { SessionConfig } from '@powerformer-internal/pilot-sdk';
-import { setMotionProjectLookup } from '../gateway/cloud/motion-projects.ts';
-import { createPilotClient } from '../gateway/cloud/pilot/client.ts';
-import { PILOT_MESSAGES, runPilotTurn } from '../gateway/cloud/pilot/run.ts';
-import { buildPilotInstructions, PILOT_INSTRUCTIONS_MAX_BYTES, PILOT_INSTRUCTIONS_VERSION } from '../gateway/cloud/pilot/instructions.ts';
+import { setMotionProjectLookup } from '../gateway/motion-projects.ts';
+import { createPilotClient } from '../gateway/pilot/client.ts';
+import { PILOT_MESSAGES, runPilotTurn } from '../gateway/pilot/run.ts';
+import { buildPilotInstructions, PILOT_INSTRUCTIONS_MAX_BYTES, PILOT_INSTRUCTIONS_VERSION } from '../gateway/pilot/instructions.ts';
 import {
   configuredPilotSkills,
   createPilotSessions,
@@ -22,8 +22,8 @@ import {
   type PilotSessionsClient,
   type PilotSessionsDeps,
   type PilotTurn,
-} from '../gateway/cloud/pilot/sessions.ts';
-import { resolveCloudTurnClarification } from '../gateway/cloud/pilot/input.ts';
+} from '../gateway/pilot/sessions.ts';
+import { resolveCloudTurnClarification } from '../gateway/pilot/input.ts';
 import { setBundledPilotSkills } from '../shared/pilot-bundled-skills.ts';
 import { RuntimeEnv } from '../shared/runtime-env.ts';
 import { projectMountPath } from '../shared/agent-projects.ts';

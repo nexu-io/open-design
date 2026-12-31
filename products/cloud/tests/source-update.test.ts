@@ -1401,7 +1401,7 @@ test('non-macOS backend shutdown stops matching idle preview service, defers whe
   assert.deepEqual(busyKills, []);
 });
 
-for (const input of ['scripts/build-template-guide.mjs', 'scripts/build-flow-capabilities.ts', 'src/entrypoints/flow-capabilities.ts']) {
+for (const input of ['scripts/build-template-guide.mjs', 'scripts/build-flow-capabilities.ts', 'shared/flow-capabilities.ts']) {
   test(`${input} is hashed by source-build-state and triggers Studio rebuild classification`, async t => {
     const { sourceBuildCurrent, recordSourceBuild, SOURCE_BUILD_INPUTS } = await import('../scripts/source-build-state.mjs');
     assert.ok(SOURCE_BUILD_INPUTS.includes(input));

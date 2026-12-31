@@ -7,7 +7,7 @@ import type { GameReadersByOwner } from '../../src/contracts/game-store.ts';
 import { createGamePlayRoutes } from '../../src/routes/games/play.ts';
 import { GamePlayService } from '../../src/services/game-play-service.ts';
 import { ShelfGameSource } from '../../src/services/shelf-game-source.ts';
-import { loadShelfSdk, type ShelfClient } from '../../gateway/cloud/shelf/client.ts';
+import { loadShelfSdk, type ShelfClient } from '../../gateway/shelf/client.ts';
 
 const APP_ORIGIN = 'https://app.opengame.test';
 const PREVIEW_ORIGIN = 'https://preview.opengame.test';

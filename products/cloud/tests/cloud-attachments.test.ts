@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net';
 import { ShelfError } from '@powerformer-internal/shelf-sdk';
 import { designProjectsFor, diskDesignRecords } from '../design-projects.ts';
 import { gameProjectsFor } from '../game-projects.ts';
-import { setMotionProjectLister, runWithMotionProjectScope } from '../gateway/cloud/motion-projects.ts';
+import { setMotionProjectLister, runWithMotionProjectScope } from '../gateway/motion-projects.ts';
 import { clearWorkspaceResourceCache, collectWorkspaceResources } from '../gateway/super-agent-resources.ts';
 import {
   PILOT_ATTACHMENTS_MAX_BYTES,
@@ -22,15 +22,15 @@ import {
   preparePilotAttachments,
   withMotionTitles,
   type PilotAttachmentSources,
-} from '../gateway/cloud/pilot/attachments.ts';
-import { createPilotClient } from '../gateway/cloud/pilot/client.ts';
-import { CloudTurnError } from '../gateway/cloud/pilot/models.ts';
-import { createPilotSessions } from '../gateway/cloud/pilot/sessions.ts';
+} from '../gateway/pilot/attachments.ts';
+import { createPilotClient } from '../gateway/pilot/client.ts';
+import { CloudTurnError } from '../gateway/pilot/models.ts';
+import { createPilotSessions } from '../gateway/pilot/sessions.ts';
 import { loadLibrarySkills, loadSkillCards } from '../shared/library-skill-catalog.ts';
 import { sanitizeBrowserAnnotation } from '../shared/preview-bridge.ts';
-import { ATTACHMENT_MESSAGES, attachmentProjectRequestId, shelfAttachmentStore } from '../gateway/cloud/shelf/attachments.ts';
-import { setGameShelfForTesting, type ShelfClient } from '../gateway/cloud/shelf/client.ts';
-import { setLibraryAccess, type LibraryIndexInput } from '../gateway/cloud/shelf/library-index.ts';
+import { ATTACHMENT_MESSAGES, attachmentProjectRequestId, shelfAttachmentStore } from '../gateway/shelf/attachments.ts';
+import { setGameShelfForTesting, type ShelfClient } from '../gateway/shelf/client.ts';
+import { setLibraryAccess, type LibraryIndexInput } from '../gateway/shelf/library-index.ts';
 import { SuperAgentConversations, setConversationStores, uploadRelativePath } from '../gateway/super-agent.ts';
 import type { ConversationStores } from '../src/contracts/agent-conversations.ts';
 import { libraryStorageLimit } from '../src/services/shelf-asset-store.ts';

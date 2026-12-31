@@ -7,7 +7,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { and, eq, isNull } from 'drizzle-orm';
-import type { ShelfClient } from '../../gateway/cloud/shelf/client.ts';
+import type { ShelfClient } from '../../gateway/shelf/client.ts';
 import { CloudError } from '../contracts/errors.ts';
 import type { Database } from '../db/client.ts';
 import { asUpdate } from '../db/helpers.ts';

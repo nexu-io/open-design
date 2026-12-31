@@ -8,16 +8,16 @@ import {
   createPilotEventTranslator,
   resolvePilotRemoteMediaEndpoint,
   type PilotMediaJobUpdate,
-} from '../gateway/cloud/pilot/events.ts';
+} from '../gateway/pilot/events.ts';
 import {
   getPilotMediaTaskObserver,
   setPilotMediaTaskObserver,
-} from '../gateway/cloud/pilot/media-observer.ts';
+} from '../gateway/pilot/media-observer.ts';
 import { createCloudBridge } from '../gateway/cloud-bridge.ts';
 import { cloudDataDir } from '../shared/cloud-data-dir.ts';
 import { SuperAgentConversations } from '../gateway/super-agent.ts';
 import { WorkspaceStore } from '../workspace.ts';
-import type { PilotInputClient } from '../gateway/cloud/pilot/run.ts';
+import type { PilotInputClient } from '../gateway/pilot/run.ts';
 
 const usage = { input: 10, output: 5, total: 15, cost: 0 };
 const settled = (cursor: string, event: Record<string, unknown>): SettledEvent => ({ v: 1, cursor, ...event } as SettledEvent);

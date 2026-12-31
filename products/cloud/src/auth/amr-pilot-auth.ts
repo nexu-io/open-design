@@ -1,33 +1,23 @@
 import { z } from 'zod';
 import { CloudError } from '../contracts/errors.ts';
-import { AmrPilotAuthError, type AmrPilotAuthOperation as Operation } from './amr-pilot-auth-error.ts';
+import { AmrPilotAuthError, type AmrPilotAuthOperation as Operation } from '../../shared/contracts/amr-pilot-auth-error.ts';
 import type { AppConfig } from '../infra/config.ts';
 import { amrPilotSessionCacheKey, DEFAULT_SESSION_TTL_SEC } from './session.ts';
 import type { AuthKeyValueCache } from './store.ts';
+import type { AmrPilotGrant, AmrPilotGrantClient, AmrPilotIdentity, AmrPilotRenewedGrant, AmrPilotSession } from '../../shared/contracts/pilot-auth.ts';
+
+export type { AmrPilotGrant, AmrPilotIdentity, AmrPilotRenewedGrant, AmrPilotSession };
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 export const amrPilotIdentitySchema = z.object({ actor: id, workspace: id });
-export type AmrPilotIdentity = z.infer<typeof amrPilotIdentitySchema>;
-/**
- * A signed-in browser session whose AMR identity is checked before its Pilot grants are issued, renewed or taken
- * over. `readIdentity()` gives null only once the session ended (signed out or expired), and `unknown` while the
- * session is active but its AMR identity is missing from the auth cache, which is not a sign-out (OPEND-6259).
- */
-export interface AmrPilotSession {
-  key: string;
-  readIdentity(): Promise<AmrPilotIdentity | 'unknown' | null>;
-}
-
 const resolvedIdentity = amrPilotIdentitySchema.extend({ status: z.string() });
 const renewedGrant = amrPilotIdentitySchema.extend({
   id,
   expires: z.iso.datetime({ offset: true }),
 });
-export type AmrPilotRenewedGrant = z.infer<typeof renewedGrant>;
 const issuedGrant = renewedGrant.extend({
   token: z.string().regex(/^amr-grant-[A-Za-z0-9_-]{43}$/),
 });
-export type AmrPilotGrant = z.infer<typeof issuedGrant>;
 export { AmrPilotAuthError };
 
 export interface AmrPilotAuthOptions {
@@ -38,7 +28,7 @@ export interface AmrPilotAuthOptions {
   now?: () => number;
 }
 
-export class AmrPilotAuthClient {
+export class AmrPilotAuthClient implements AmrPilotGrantClient {
   readonly #options: AmrPilotAuthOptions;
 
   constructor(options: AmrPilotAuthOptions) {

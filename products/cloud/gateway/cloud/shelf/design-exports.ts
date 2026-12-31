@@ -6,7 +6,7 @@
 import { extname } from 'node:path';
 import type { DesignExportIndex, DesignExportStore } from '../../../src/contracts/design-store.ts';
 import { DesignError } from '../../../design-projects.ts';
-import { loadShelfSdk, type ShelfClient } from './client.ts';
+import { loadShelfSdk, type ShelfClient } from '../../shelf/client.ts';
 
 /** The Shelf create request ID of a design project's exports: one Shelf project per design project, however often retried. */
 function exportsShelfRequestId(ownerKey: string, projectId: string): string {

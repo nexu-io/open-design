@@ -6,8 +6,8 @@ import fs, { copyFile, mkdir, readdir, writeFile } from 'node:fs/promises';
 import { syncBuiltinESMExports } from 'node:module';
 import path from 'node:path';
 import { GameError, GameProjects, gameProjectsFor } from '../game-projects.ts';
-import { checkPilotDelivery } from '../gateway/cloud/pilot/delivery.ts';
-import { setGameShelfForTesting, type ShelfClient } from '../gateway/cloud/shelf/client.ts';
+import { checkPilotDelivery } from '../gateway/pilot/delivery.ts';
+import { setGameShelfForTesting, type ShelfClient } from '../gateway/shelf/client.ts';
 import { uuidForRequest } from '../gateway/request-uuid.ts';
 import { SuperAgentConversations } from '../gateway/super-agent.ts';
 import { cloudDataDir } from '../shared/cloud-data-dir.ts';
@@ -405,7 +405,7 @@ test('play reads a Shelf game for its creator only and finds it without sign-in 
 test('the Shelf client reads the guide variable names and sends the first token of a rotation list', async () => {
   const { mkdtemp, writeFile } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
-  const { createGameShelfClient, shelfAddress, shelfAuthorization } = await import('../gateway/cloud/shelf/client.ts');
+  const { createGameShelfClient, shelfAddress, shelfAuthorization } = await import('../gateway/shelf/client.ts');
   assert.equal(shelfAddress({ SHELF_BASE_URL: ' http://amr-shelf:8080 ' }), 'http://amr-shelf:8080');
   assert.equal(shelfAddress({ SHELF_URL: 'http://old' }), undefined, 'only the guide name is read');
   assert.equal(createGameShelfClient({}), null);
@@ -704,7 +704,7 @@ test('diskless cloud pods resolve Shelf game and design roots even when no local
 
 test('openTaskWorkspaceFile resolves unique bare filenames under visible Shelf subdirectories and disk assets/ without guessing ambiguous or hidden files', () => fixture(async store => {
   const { openTaskWorkspaceFile } = await import('../gateway/super-agent-workspace.ts');
-  const { chatOutputsRootKey } = await import('../gateway/cloud/shelf/outputs.ts');
+  const { chatOutputsRootKey } = await import('../gateway/shelf/outputs.ts');
   const shelfFiles = new Map<string, Buffer>([
     ['README.md', Buffer.from('root readme')],
     ['assets/README.md', Buffer.from('nested readme')],

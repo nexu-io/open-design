@@ -10,7 +10,7 @@
  *   AMR identity errors reject so the caller's backoff and circuit breaker can retry safely
  *   without issuing any AMR media task request.
  */
-import { setProcessWorkspaceDefaultMediaModelsResolver } from '../../gateway/cloud/pilot/workspace-defaults.ts';
+import { setProcessWorkspaceDefaultMediaModelsResolver } from '../../gateway/pilot/workspace-defaults.ts';
 import type { CloudDataOwner } from '../../shared/cloud-data-dir.ts';
 import type { AmrIdentityClient } from '../auth/amr-identity.ts';
 import type { AuthStore } from '../auth/store.ts';

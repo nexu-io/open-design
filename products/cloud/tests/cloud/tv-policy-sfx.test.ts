@@ -4,7 +4,7 @@ import {
   createTvStudioTurnPolicy,
   isDirectStandaloneAudioOnlyMediaCall,
   isDirectStandaloneVisualMediaCall,
-} from '../../gateway/cloud/pilot/tv-policy.ts';
+} from '../../gateway/pilot/tv-policy.ts';
 
 test('OPEND-8871: standalone audio/SFX model slugs without explicit modality are exempted while visual models still trigger canvas bypass guard', async () => {
   assert.equal(

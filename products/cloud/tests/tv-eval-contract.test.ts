@@ -16,9 +16,9 @@ import {
   attachedTvProjectIds,
   preparePilotAttachments,
   type PilotAttachmentSources,
-} from '../gateway/cloud/pilot/attachments.ts';
-import { enabledCloudPilotStudios, isCloudTvStudioEnabled } from '../gateway/cloud/pilot/sessions.ts';
-import { buildPilotInput } from '../gateway/cloud/pilot/input.ts';
+} from '../gateway/pilot/attachments.ts';
+import { enabledCloudPilotStudios, isCloudTvStudioEnabled } from '../gateway/pilot/sessions.ts';
+import { buildPilotInput } from '../gateway/pilot/input.ts';
 import { parseTvCanvasArtifactUrl } from '../shared/tv-studio-host.ts';
 import { RuntimeEnv } from '../shared/runtime-env.ts';
 import { parseConfig } from '../src/infra/config.ts';

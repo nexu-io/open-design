@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
-import { currentMotionProjectScope } from '../../gateway/cloud/motion-projects.ts';
-import type { MotionMetaMap, MotionMetaResolver } from '../../gateway/cloud/motion-deliverables.ts';
+import { currentMotionProjectScope } from '../../gateway/motion-projects.ts';
+import type { MotionMetaMap, MotionMetaResolver } from '../../gateway/motion-deliverables.ts';
 import { isCloudDataOwner } from '../../shared/cloud-data-dir.ts';
 import { isUuid } from '../../shared/project-validation.ts';
 import { extractExportVerificationDurationSec } from '../../shared/export-spec.ts';

@@ -53,7 +53,7 @@ spec:
           # CRITICAL SECURITY BOUNDARY:
           # NEVER inject OPENDESIGN_*, OIDC_*, SESSION_SECRET, or DEV_PAT into worker-render.
           # Only minimal DB/Redis/S3 connectivity is provided to the parent worker process,
-          # and src/workers/render-env.ts strips ALL of these before spawning Chromium/FFmpeg.
+          # and shared/render-env.ts strips ALL of these before spawning Chromium/FFmpeg.
           env:
             - name: WORKER_ROLE
               value: "render"

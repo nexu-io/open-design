@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { Hono } from 'hono';
-import type { ShelfClient } from '../../gateway/cloud/shelf/client.ts';
+import type { ShelfClient } from '../../gateway/shelf/client.ts';
 import { readProjectZip } from '../../shared/project-zip.ts';
 import { LocalPublishApprovalStore, PublishApprovals } from '../../shared/publish-approval.ts';
 import type { AuthEnv } from '../../src/auth/index.ts';

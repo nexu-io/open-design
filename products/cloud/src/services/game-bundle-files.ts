@@ -3,7 +3,7 @@ import { createReadStream, createWriteStream } from 'node:fs';
 import { pipeline } from 'node:stream/promises';
 import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { listShelfFiles, verifyShelfRevision, type ShelfClient } from '../../gateway/cloud/shelf/client.ts';
+import { listShelfFiles, verifyShelfRevision, type ShelfClient } from '../../gateway/shelf/client.ts';
 import { cloudDataDir, cloudDataKey } from '../../shared/cloud-data-dir.ts';
 import { shelfGameMediaStores } from '../../gateway/cloud/shelf/game-media.ts';
 import type { GamePublishBundleMode } from '../../gateway/game-publish-bundler.ts';

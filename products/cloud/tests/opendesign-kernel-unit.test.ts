@@ -2107,7 +2107,7 @@ test('every opendesign://workflow/* resource adapts legacy tool names and URIs w
 
 test('kernel-dispatcher routes studio="tv" across discover, project_read, verify, job_read/write, and present', async t => {
   const { dispatchKernelTool } = await import('../kernel-dispatcher.ts');
-  const { computeTvQuoteFingerprint } = await import('../src/mcp/pilot-tv-kernel.ts');
+  const { computeTvQuoteFingerprint } = await import('../gateway/pilot/pilot-tv-kernel.ts');
   const { phase1 } = await createIsolatedService(t);
 
   const graph = {
@@ -2119,7 +2119,7 @@ test('kernel-dispatcher routes studio="tv" across discover, project_read, verify
     edges: [{ id: 'e1', source: 'n1', target: 'n2' }],
   };
   const jobState: Record<string, string> = { 'job-tv-1': 'queued' };
-  const tvPort: import('../src/mcp/pilot-tv-kernel.ts').PilotTvPort = {
+  const tvPort: import('../gateway/pilot/pilot-tv-kernel.ts').PilotTvPort = {
     async listProjects() {
       return { projects: [{ projectId: 'p1', canvasId: 'c1', name: 'Demo', revision: '2', nodeCount: 2, edgeCount: 1, embedPath: '/opentv-app/projects/p1/canvas/c1?cloud=1&embed=studio' }] };
     },

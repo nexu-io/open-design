@@ -32,7 +32,7 @@ import { PreviewBuildBusy, PreviewDocumentCache } from '../engine/preview-docume
 import { previewSceneFragment } from '../engine/preview-scene-fragment.ts';
 import { isCloudError } from '../../contracts/errors.ts';
 import { assertTenantScopedKey } from '../../infra/storage.ts';
-import { singleByteRange } from '../../infra/byte-range.ts';
+import { singleByteRange } from '../../../shared/byte-range.ts';
 import { bundledGsap, needsProjectGsap, PROJECT_GSAP_PATH } from '../../services/project-gsap.ts';
 import { normalizeSafeProjectPath, resolveBlobStorageKey } from '../../services/project-files-service.ts';
 

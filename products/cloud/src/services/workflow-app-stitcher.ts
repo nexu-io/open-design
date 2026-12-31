@@ -8,7 +8,7 @@ import { canStreamCopyConcat } from '../../packages/workflow-apps-contracts/src/
 import { dramaFrameFilter, finishDramaVideo, prepareDramaFinish, resolveDramaCanvas, type DramaFinishingPlan } from './workflow-app-drama-finish.ts';
 import type { StoragePort } from '../contracts/storage.ts';
 import type { Logger } from '../infra/logger.ts';
-import { buildRenderSubprocessEnv } from '../workers/render-env.ts';
+import { buildRenderSubprocessEnv } from '../../shared/render-env.ts';
 
 const execFileAsync = promisify(execFile);
 

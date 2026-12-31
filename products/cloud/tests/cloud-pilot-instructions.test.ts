@@ -9,7 +9,7 @@ import {
   BUSINESS_INSTRUCTIONS_MAX_CHARS,
   PILOT_INSTRUCTIONS_MAX_BYTES,
   PILOT_INSTRUCTIONS_VERSION,
-} from '../gateway/cloud/pilot/instructions.ts';
+} from '../gateway/pilot/instructions.ts';
 import { SANDBOX_EXPORTS_DIR, SANDBOX_PROJECTS_DIR, SANDBOX_REFS_DIR } from '../shared/agent-projects.ts';
 import { buildBusinessInstructions as buildSharedBusinessInstructions } from '../shared/super-agent-business-instructions.ts';
 

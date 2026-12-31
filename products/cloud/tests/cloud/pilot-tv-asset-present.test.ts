@@ -5,7 +5,7 @@ import type { AuthContext } from '../../src/contracts/auth.ts';
 import { CloudError } from '../../src/contracts/errors.ts';
 import { parseConfig } from '../../src/infra/config.ts';
 import { handlePilotPresent } from '../../src/mcp/pilot-kernel-extras.ts';
-import type { PilotTvPort } from '../../src/mcp/pilot-tv-kernel.ts';
+import type { PilotTvPort } from '../../gateway/pilot/pilot-tv-kernel.ts';
 import { McpToolDispatcher, type McpDomainPorts } from '../../src/mcp/tool-dispatcher.ts';
 
 const assetId = 'db62400b-7728-470a-a81b-fa862e78aeb0';

@@ -11,16 +11,16 @@ import {
   BUSINESS_INSTRUCTIONS_MAX_CHARS,
   PILOT_INSTRUCTIONS_MAX_BYTES,
   PILOT_INSTRUCTIONS_VERSION,
-} from '../../gateway/cloud/pilot/instructions.ts';
+} from '../../gateway/pilot/instructions.ts';
 import {
   formatTvCanvasSummary,
   formatTvCanvasTurnContext,
   TV_CANVAS_CONTEXT_TAG,
   TV_CANVAS_SUMMARY_MAX_BYTES,
-} from '../../gateway/cloud/pilot/tv-canvas-summary.ts';
+} from '../../gateway/pilot/tv-canvas-summary.ts';
 import { checkSkillsV2, EXPECTED_SKILLS_V2 } from '../../scripts/check-skills-v2.ts';
 import { CLOUD_SKILLS, frontMatterValue } from '../../scripts/upload-cloud-skills.ts';
-import { adaptationTurnGuidance } from '../../gateway/cloud/pilot/tv-adaptation.ts';
+import { adaptationTurnGuidance } from '../../gateway/pilot/tv-adaptation.ts';
 import type { SuperAgentMessage } from '../../shared/super-agent.ts';
 import { RuntimeEnv } from '../../shared/runtime-env.ts';
 import {
@@ -550,7 +550,7 @@ it('keeps the serialized tool list strictly below the ACP and dynamic tool limit
 
 it('treats interactive launches as bounded default options and preserves explicit requests', async () => {
   // The input builder also loads the host session graph in the backend TS project.
-  const pilotInput = '../../gateway/cloud/pilot/input.ts';
+  const pilotInput = '../../gateway/pilot/input.ts';
   const { buildPilotInput, turnOptions } = await import(pilotInput);
   const options = (message: SuperAgentMessage) => turnOptions({ chat: { messages: [message] }, turnUserMessageId: message.id });
   const user: SuperAgentMessage = { id: 'user', role: 'user', mode: 'tv', text: '只分析剧本，先不创建项目', createdAt: 1 };

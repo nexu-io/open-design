@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { DesignError, designHttp, designPreviewBody, designProjectsFor, diskDesignRecords, dispatchDesignTool } from '../design-projects.ts';
-import { loadShelfSdk, type ShelfClient } from '../gateway/cloud/shelf/client.ts';
+import { loadShelfSdk, type ShelfClient } from '../gateway/shelf/client.ts';
 import { shelfDesignAssets, shelfDesignFiles } from '../gateway/cloud/shelf/design-files.ts';
 import { shelfDesignExports } from '../gateway/cloud/shelf/design-exports.ts';
 import type { DesignExportIndex, StoredDesignExport } from '../src/contracts/design-store.ts';

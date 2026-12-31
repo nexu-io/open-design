@@ -11,7 +11,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import type { GameMediaStore } from '../../../src/contracts/game-media.ts';
-import { listShelfFiles, loadShelfSdk, type ShelfClient } from './client.ts';
+import { listShelfFiles, loadShelfSdk, type ShelfClient } from '../../shelf/client.ts';
 
 /** The folders of a game's media, each kept in a project of its own. */
 const MEDIA_FOLDERS = ['playtests', 'trailer'] as const;

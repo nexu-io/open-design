@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { firstServiceToken } from './client.ts';
-import { gameServiceFetch } from './request-context.ts';
+import { firstServiceToken } from '../../shelf/client.ts';
+import { gameServiceFetch } from '../../shelf/request-context.ts';
 
 export function fleetRetireWorkspace(env: NodeJS.ProcessEnv = process.env) {
   const base = env.FLEET_BASE_URL?.trim() || env.FLEET_URL?.trim();

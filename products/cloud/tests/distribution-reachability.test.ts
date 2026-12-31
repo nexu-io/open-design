@@ -117,7 +117,7 @@ describe('packaged runtime import closure', () => {
   it('loads only dependencies the local package keeps from the MCP, server and preview runtime', async () => {
     const shipped = new Set(await distributionFiles('phase1', file => !MEDIA.test(file)));
     const { reachable, packages } = await followImports(shipped, ['mcp.ts', 'server.ts', 'preview.ts']);
-    assert.ok(reachable.has('src/workers/render-env.ts'), 'the render path loaded on demand is followed');
+    assert.ok(reachable.has('shared/render-env.ts'), 'the render path loaded on demand is followed');
     const manifest = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
     const kept = new Set([...Object.keys(manifest.dependencies ?? {}), ...Object.keys(manifest.optionalDependencies ?? {})]
       .filter(name => !serviceDependencies.includes(name)));

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { access, copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
-import { capabilitiesPath, landingPromptAgentCapability, studioManifest } from '../../src/entrypoints/flow-capabilities.ts';
+import { capabilitiesPath, landingPromptAgentCapability, studioManifest } from '../../shared/flow-capabilities.ts';
 import { createMergedSiteTestApp, createMergedSiteTestRuntime } from './merged-site-harness.ts';
 
 test('anonymous clients receive only the built Studio manifest or an explicit uncached error', async t => {
@@ -32,7 +32,7 @@ test('anonymous clients receive only the built Studio manifest or an explicit un
 test('a local container without Git refs removes stale releases and accepts an explicit commit', async t => {
   const root = await createMergedSiteTestRuntime();
   t.after(() => rm(root, { recursive: true, force: true }));
-  for (const file of ['scripts/build-flow-capabilities.ts', 'src/entrypoints/flow-capabilities.ts',
+  for (const file of ['scripts/build-flow-capabilities.ts', 'shared/flow-capabilities.ts',
     'shared/build-info.ts', 'shared/api-paths.ts']) {
     const dest = path.join(root, file);
     await mkdir(path.dirname(dest), { recursive: true });

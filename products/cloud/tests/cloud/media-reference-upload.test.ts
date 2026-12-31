@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import sharp from 'sharp';
-import { classifyPilotMediaFailure } from '../../gateway/cloud/pilot/media-tracking-errors.ts';
+import { classifyPilotMediaFailure } from '../../gateway/pilot/media-tracking-errors.ts';
 import { OPEN_DESIGN_MAX_SOURCE_REFERENCE_BYTES } from '../../shared/asset-limits.ts';
 import type { Model } from '../../shared/gateway.ts';
 import { isCloudError } from '../../src/contracts/errors.ts';

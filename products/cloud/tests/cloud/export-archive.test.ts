@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { drizzle } from 'drizzle-orm/pg-proxy';
-import { runWithMotionProjectScope } from '../../gateway/cloud/motion-projects.ts';
+import { runWithMotionProjectScope } from '../../gateway/motion-projects.ts';
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { DEFAULT_PAT_SCOPES, type AuthContext } from '../../src/contracts/auth.ts';

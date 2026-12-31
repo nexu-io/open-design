@@ -16,8 +16,8 @@ import { applyRemixSelection, obsoleteRemixAssetPaths, readLegacyRemixState, rem
 import { normalizePersistedRemixState } from './shared/game-remix-inject.ts';
 import { isGameTuningFilePath } from './shared/game-tuning.ts';
 import { GameTuningError, gameTuningStoreFor } from './gateway/game-tuning.ts';
-import { shelfRemixState, SHELF_REMIX_STATE_PATH } from './gateway/cloud/shelf/game-remix.ts';
-import { shelfGameTuning } from './gateway/cloud/shelf/game-tuning.ts';
+import { shelfRemixState, SHELF_REMIX_STATE_PATH } from './gateway/shelf/game-remix.ts';
+import { shelfGameTuning } from './gateway/shelf/game-tuning.ts';
 /** Shared Game Studio service. HTTP and MCP operate on the same projects. */
 import { gzip, inflateSync } from 'node:zlib';
 import { promisify } from 'node:util';
@@ -111,11 +111,11 @@ import {
   type PreservationWarning,
 } from './shared/change-preservation.ts';
 import { compareGameCatalogOrder, formatGameBriefPrompt, GAME_TRAILER_CLIPS, gameTrailerRecordingProgress, gameAssetInstructions, gameGenreLabels, gameGenres, gameSelfTestInstructions, gameStyles, gameSettings, hasOriginalRemakeIntent, isListedGameTemplate, isReadyBuiltInTemplate, normalizeGameplayScreenshots, stripGameBriefPromptSuffixes, type GameBrief, type GameCard, type GameCatalog, type GameCatalogIssue, type GameComplianceAuditSummary, type GameEditableKind, type GameCreated, type GameGenre, type GameHandoff, type GameRemixOptions, type GameRemixState, type GameSelfTestReport, type GameSelfTestVerification, type GameSetting, type GameStyle, type RoomServerMessage, type GameTrailer, type GameTrailerStatus } from './shared/game-contract.ts';
-import { playableFilesDigest } from './gateway/cloud/pilot/delivery.ts';
+import { playableFilesDigest } from './gateway/pilot/delivery.ts';
 import { RuntimeEnv, runtimeEnv } from './shared/runtime-env.ts';
 import { dataDirKey } from './shared/cloud-data-dir.ts';
-import { GAME_RECEIPT_CONFLICT, GAME_SAVE_CONFLICT, type GameReceiptRecord, type GameStore, type StoredGameRecord } from './src/contracts/game-store.ts';
-import type { GameMediaStore, GameTrailerStore, StoredGameTrailer } from './src/contracts/game-media.ts';
+import { GAME_RECEIPT_CONFLICT, GAME_SAVE_CONFLICT, type GameReceiptRecord, type GameStore, type StoredGameRecord } from './shared/contracts/game-store.ts';
+import type { GameMediaStore, GameTrailerStore, StoredGameTrailer } from './shared/contracts/game-media.ts';
 import { sanitizeExternalMcpOrigin, type ExternalMcpOrigin } from './shared/external-mcp-origin.ts';
 import {
   formatPlaytestBurstFilename,
@@ -139,8 +139,8 @@ import {
   type DecodedPngPixels,
 } from './shared/visual-verification.ts';
 import { normalizeToolInput, validateInput } from './shared/phase1-tools.ts';
-import { gameShelf, shelfProjectRequestId, type ShelfClient } from './gateway/cloud/shelf/client.ts';
-import { shelfRemixFileList, shelfRemixFileReader, shelfRemixWriter } from './gateway/cloud/shelf-remix.ts';
+import { gameShelf, shelfProjectRequestId, type ShelfClient } from './gateway/shelf/client.ts';
+import { shelfRemixFileList, shelfRemixFileReader, shelfRemixWriter } from './gateway/shelf-remix.ts';
 import { isClientRequestId, requestDigest, uuidForRequest } from './gateway/request-uuid.ts';
 
 // Re-export the shared Cocos SystemJS wait-guard so existing callers and tests keep their import.
@@ -7349,7 +7349,7 @@ server.listen(port, '127.0.0.1', () => {
     if (!projectId) throw new GameError('Select a Shelf-backed game to import this prop.', 409);
     const shelf = this.shelfClient;
     if (!shelf) throw new GameError('Shelf storage is unavailable', 503);
-    const { importShelfGameProp } = await import('./gateway/cloud/shelf/game-props.ts');
+    const { importShelfGameProp } = await import('./gateway/shelf/game-props.ts');
     return importShelfGameProp(shelf, projectId, catalogId, palette, revision)
       .catch(error => { if (error instanceof ToolInputError) throw error; throw shelfError(error); });
   }
@@ -7384,7 +7384,7 @@ server.listen(port, '127.0.0.1', () => {
     if (shelfProjectId) {
       const shelf = this.shelfClient;
       if (!shelf) throw new GameError('Shelf storage is unavailable', 503);
-      const { importShelfGameRuntimeKits } = await import('./gateway/cloud/shelf/game-runtime-kits.ts');
+      const { importShelfGameRuntimeKits } = await import('./gateway/shelf/game-runtime-kits.ts');
       const result = await importShelfGameRuntimeKits(shelf, shelfProjectId, kitIds, kitFiles, pinnedRevision)
         .catch(error => {
           if (error instanceof ToolInputError || error instanceof GameError) throw error;
@@ -7393,7 +7393,7 @@ server.listen(port, '127.0.0.1', () => {
           throw shelfError(error);
         });
       if (result.installed.length > 0) {
-        const { checkPilotDelivery } = await import('./gateway/cloud/pilot/delivery.ts');
+        const { checkPilotDelivery } = await import('./gateway/pilot/delivery.ts');
         await checkPilotDelivery({
           gameId: resolvedId,
           revision: result.revision,

@@ -15,7 +15,7 @@ import { promisify } from 'node:util';
 import type { Browser, Page } from 'puppeteer-core';
 import { atomicJson, jsonFile } from './phase1-versions.ts';
 import { withProcessLock } from './shared/process-lock.ts';
-import type { DesignExportRecord, DesignExportStore, DesignFileStore, DesignReceipt, DesignRecordStore, DesignSnapshot, StoredDesignProject } from './src/contracts/design-store.ts';
+import type { DesignExportRecord, DesignExportStore, DesignFileStore, DesignReceipt, DesignRecordStore, DesignSnapshot, StoredDesignProject } from './shared/contracts/design-store.ts';
 import { BINARY_IMPORT_EXTS, IGNORED_DIRS, MAX_IMPORT_FILE_BYTES, slugifyAssetName } from './shared/design-asset-import.ts';
 import { readProjectZip } from './shared/project-zip.ts';
 import { attachmentDisposition } from './shared/http-header.ts';
@@ -31,7 +31,7 @@ import {
   designCatalog,
 } from './shared/design-catalog.ts';
 import { inlineDesignHtml } from './shared/design-export-html.ts';
-import { sliceBufferByRange } from './src/infra/byte-range.ts';
+import { sliceBufferByRange } from './shared/byte-range.ts';
 import { designIsolatedSnapshotCsp, designMimeFor, designPreviewHeaders, injectThumbPerfGuard, serveDesignCatalog, thumbScrollY } from './shared/design-catalog-http.ts';
 import {
   analyzeChangePreservation,
@@ -152,7 +152,7 @@ export function safeDesignExportBasename(rawTitle: string, fallback = 'design-pr
   return trimmed;
 }
 
-export type { DesignExportRecord } from './src/contracts/design-store.ts';
+export type { DesignExportRecord } from './shared/contracts/design-store.ts';
 /** A desktop export's record, which names the file its bytes are kept in. */
 type DiskExportRecord = DesignExportRecord & { blobFile: string };
 

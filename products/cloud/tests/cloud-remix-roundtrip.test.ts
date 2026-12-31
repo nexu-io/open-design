@@ -13,7 +13,7 @@ import { createBrowserSession } from '../src/auth/session.ts';
 import { InMemoryAuthStore } from '../src/auth/store.ts';
 import { createApiApp, loadCloudBridge, type CreateApiAppDeps } from '../src/entrypoints/api.ts';
 import { parseConfig } from '../src/infra/config.ts';
-import { configuredRemixShelf } from '../gateway/cloud/shelf-remix.ts';
+import { configuredRemixShelf } from '../gateway/shelf-remix.ts';
 import { readProjectZip } from '../shared/project-zip.ts';
 import { injectWebFallbackSdkHtml } from '../shared/game-sdk/web-fallback-script.ts';
 import { zip } from '../scripts/zip.mjs';

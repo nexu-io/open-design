@@ -29,7 +29,7 @@ import {
 import {
   assertRenderSubprocessEnvClean,
   buildRenderSubprocessEnv,
-} from './render-env.ts';
+} from '../../shared/render-env.ts';
 
 const DEFAULT_REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 export const DEFAULT_FILMSTRIP_FRAME_WIDTH = 160;

@@ -14,7 +14,7 @@ on:
       - scripts/cloud-npm-ci.sh
       - scripts/warp-npm-ci.mjs
       - scripts/source-build-state.mjs
-      - gateway/cloud/internal-sdk.ts
+      - gateway/internal-sdk.ts
       - .github/workflows/public-source-install.yml
   push:
     branches: [main]

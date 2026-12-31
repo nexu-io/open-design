@@ -1,8 +1,8 @@
 import test, { mock } from 'node:test';
 import assert from 'node:assert/strict';
-import { currentMotionProjectScope, runWithMotionProjectScope } from '../gateway/cloud/motion-projects.ts';
-import { setMotionDeliverableLookup } from '../gateway/cloud/motion-deliverables.ts';
-import { savedPilotDeliveryKinds } from '../gateway/cloud/pilot/saved-delivery.ts';
+import { currentMotionProjectScope, runWithMotionProjectScope } from '../gateway/motion-projects.ts';
+import { setMotionDeliverableLookup } from '../gateway/motion-deliverables.ts';
+import { savedPilotDeliveryKinds } from '../gateway/pilot/saved-delivery.ts';
 import { SuperAgentConversations, superAgentConversations } from '../gateway/super-agent.ts';
 import { LEGACY_API_PREFIX } from '../shared/api-paths.ts';
 import type { SuperAgentChat } from '../shared/super-agent.ts';

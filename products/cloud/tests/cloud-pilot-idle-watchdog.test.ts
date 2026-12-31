@@ -2,14 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { ModelSelection, SettledEvent, StreamUpdate } from '@powerformer-internal/pilot-sdk';
-import type { PilotSendInputOptions } from '../gateway/cloud/pilot/client.ts';
+import type { PilotSendInputOptions } from '../gateway/pilot/client.ts';
 import {
   PILOT_MESSAGES,
   pilotInputRequestId,
   runPilotTurn,
   type PilotSessions,
   type PilotTurnDeps,
-} from '../gateway/cloud/pilot/run.ts';
+} from '../gateway/pilot/run.ts';
 import type { AgentRunEvent } from '../shared/agent-runtimes.ts';
 import type { SuperAgentChat } from '../shared/super-agent.ts';
 

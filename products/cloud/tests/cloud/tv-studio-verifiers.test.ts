@@ -7,7 +7,7 @@ import type {
   TvInternalInteractiveStoryGraph,
 } from '../../packages/opentv-contracts/index.ts';
 import { createPlaySession, parseScriptToStory, stepPlaySession } from '../../packages/opentv-shared/interactive-engine.ts';
-import { runTvCanvasAudit, runTvInteractiveAudit } from '../../src/mcp/pilot-tv-verifiers.ts';
+import { runTvCanvasAudit, runTvInteractiveAudit } from '../../gateway/pilot/pilot-tv-verifiers.ts';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
 

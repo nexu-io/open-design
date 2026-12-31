@@ -64,7 +64,7 @@
     "design:metrics": "node scripts/ui-metrics.ts",
     "dev:web": "node --experimental-strip-types scripts/dev.mjs",
     "build:observability": "tsc -p packages/observability/tsconfig.json",
-    "test:cloud": "node --experimental-strip-types --test tests/cloud/*.test.ts gateway/cloud/pilot/observation.test.ts gateway/cloud/pilot/outputs-design-recovery.test.ts",
+    "test:cloud": "node --experimental-strip-types --test tests/cloud/*.test.ts gateway/pilot/observation.test.ts gateway/pilot/outputs-design-recovery.test.ts",
     "test:opentv:cloud": "npm --prefix services/opentv-api run test:cloud",
     "worker:media": "WORKER_ROLE=media node --experimental-strip-types src/entrypoints/worker.ts",
     "worker:render": "WORKER_ROLE=render node --experimental-strip-types src/entrypoints/worker.ts",

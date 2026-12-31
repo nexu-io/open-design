@@ -1,6 +1,6 @@
 import { lstat, realpath } from 'node:fs/promises';
 import path from 'node:path';
-import { listShelfFiles, type ShelfClient } from './cloud/shelf/client.ts';
+import { listShelfFiles, type ShelfClient } from './shelf/client.ts';
 
 export type BarePathResolution =
   | { kind: 'found'; relPath: string; targetReal?: string; rootReal?: string }

@@ -10,7 +10,7 @@
     "shared/version.ts",
     "shared/agent-projects.ts",
     "shared/super-agent-business-instructions.ts",
-    "gateway/cloud/pilot/instructions.ts",
+    "gateway/pilot/instructions.ts",
     "shared/pilot-skill-bundle.ts",
     "shared/pilot-bundled-skills.ts",
     "shared/github-stars.ts",

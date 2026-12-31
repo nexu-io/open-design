@@ -4,7 +4,7 @@
  * tests and the desktop, where no cloud Agent runs, rely on.
  */
 import path from 'node:path';
-import type { ChatProjectRecord, ChatProjectStore } from '../src/contracts/agent-chat-projects.ts';
+import type { ChatProjectRecord, ChatProjectStore } from '../shared/contracts/agent-chat-projects.ts';
 
 const bound = new Map<string, ChatProjectStore>();
 const inMemory = new Map<string, ChatProjectStore>();

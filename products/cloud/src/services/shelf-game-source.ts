@@ -14,7 +14,7 @@ import type {
   GameProjectReadPort,
   GameProjectRecord,
 } from './game-ports.ts';
-import { verifyShelfRevision, type ShelfClient } from '../../gateway/cloud/shelf/client.ts';
+import { verifyShelfRevision, type ShelfClient } from '../../gateway/shelf/client.ts';
 import { isCloudDataOwner, type CloudDataOwner } from '../../shared/cloud-data-dir.ts';
 
 /** The game metadata fields play needs; the rest of `game.json` is not read here. */

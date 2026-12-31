@@ -7,7 +7,7 @@ import type {
   StoredChat,
   StoredUpload,
   UploadStore,
-} from '../src/contracts/agent-conversations.ts';
+} from '../shared/contracts/agent-conversations.ts';
 import { isSuperAgentId } from '../shared/super-agent.ts';
 import type { WorkspaceStore } from '../workspace.ts';
 import { atomicAssetJson } from './asset-library.ts';

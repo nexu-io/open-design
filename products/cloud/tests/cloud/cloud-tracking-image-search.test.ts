@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { createPilotEventTranslator } from '../../gateway/cloud/pilot/events.ts';
+import { createPilotEventTranslator } from '../../gateway/pilot/events.ts';
 import {
   classifySuperAgentTool,
   formatSuperAgentToolLabel,

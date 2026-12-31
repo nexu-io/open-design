@@ -10,8 +10,8 @@ import { projectArchiveHttp } from './gateway/project-archive-http.ts';
 import { modelMetadata } from './gateway/model-metadata.ts';
 import { assetConversations } from './gateway/asset-chat.ts';
 import { agentRuntimesFor, deploymentMode, isHostAllowed, isLocalDirectEnabled, resolvePublicOrigin } from './gateway/agent-runtimes.ts';
-import type { PilotAccess } from './gateway/cloud/pilot/authorization.ts';
-import { CloudTurnError } from './gateway/cloud/pilot/models.ts';
+import type { PilotAccess } from './gateway/pilot/authorization.ts';
+import { CloudTurnError } from './gateway/pilot/models.ts';
 import { isSuperAgentId, SUPER_AGENT_API, type SuperAgentChat } from './shared/super-agent.ts';
 import { renderBridgeInstallPowerShellScript, renderBridgeInstallShellScript, renderStandaloneBridgeScript } from './gateway/agent-bridge-script.ts';
 import { isDirectLoopback, mcpHttpFor } from './gateway/mcp-http.ts';
@@ -1161,7 +1161,7 @@ export async function handler(req: IncomingMessage, res: ServerResponse, store =
           isCloudTvStudioEnabled,
           isEvalSkillOverrideAllowed,
           isGameArchiveImportEnabled,
-        } = await import('./gateway/cloud/pilot/sessions.ts');
+        } = await import('./gateway/pilot/sessions.ts');
         const mode = deploymentMode();
         const tvEnabled = mode === 'cloud' ? isCloudTvStudioEnabled() : false;
         return json(res, 200, {

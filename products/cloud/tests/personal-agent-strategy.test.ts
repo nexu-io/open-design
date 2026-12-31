@@ -31,7 +31,7 @@ import {
 import {
   buildCloudHostEnvironment,
   PILOT_INSTRUCTIONS_VERSION,
-} from '../gateway/cloud/pilot/instructions.ts';
+} from '../gateway/pilot/instructions.ts';
 import { CHANNEL_HIDDEN_INSTRUCTIONS, channelMessages } from '../src/channels/i18n.ts';
 import { createAmrGatedBrainPort } from '../src/personal-agent/amr-billing.ts';
 import {

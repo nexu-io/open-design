@@ -57,7 +57,7 @@ export async function executeIsolated(
   cwd: string,
   options: IsolatedExecuteOptions,
 ): Promise<CommandResult> {
-  const { assertRenderSubprocessEnvClean } = await import('./src/workers/render-env.ts');
+  const { assertRenderSubprocessEnvClean } = await import('./shared/render-env.ts');
   assertRenderSubprocessEnvClean(options.env);
   const timeout = options.timeoutMs ?? 25 * 60_000;
   const signal = options.signal;

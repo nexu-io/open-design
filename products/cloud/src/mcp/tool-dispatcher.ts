@@ -61,7 +61,7 @@ import {
   normalizeMotionKernelArgs,
   preparePilotMotionOperation,
 } from './pilot-motion-kernel.ts';
-import { dispatchPilotTvTool, normalizeTvKernelArgs, type PilotTvPort } from './pilot-tv-kernel.ts';
+import { dispatchPilotTvTool, normalizeTvKernelArgs, type PilotTvPort } from '../../gateway/pilot/pilot-tv-kernel.ts';
 import { argumentHint, isArgumentObject, normalizeToolArguments, recoverableTools } from './tool-arguments.ts';
 import { gameToolAnnotations } from '../../shared/game-tools.ts';
 import {

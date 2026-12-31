@@ -53,7 +53,7 @@ import {
   gameServiceFetch,
   registerGameRequestContextBridge,
   withGameRequestHeaders,
-} from '../../gateway/cloud/shelf/request-context.ts';
+} from '../../gateway/shelf/request-context.ts';
 import { prismPublicOrigin } from '../../shared/prism-publication.ts';
 import { VERSION } from '../../shared/version.ts';
 

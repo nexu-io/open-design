@@ -14,7 +14,7 @@ import {
   type GamePlayService,
 } from '../../services/game-play-service.ts';
 import { isGamePublicationId } from '../../../shared/prism-game-templates.ts';
-import { loadShelfSdk } from '../../../gateway/cloud/shelf/client.ts';
+import { loadShelfSdk } from '../../../gateway/shelf/client.ts';
 
 export interface GamePlayRoutesLogger {
   error(message: string, meta?: Record<string, unknown>): void;

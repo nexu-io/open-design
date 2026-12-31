@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { Hono } from 'hono';
-import type { ShelfClient } from '../../gateway/cloud/shelf/client.ts';
+import type { ShelfClient } from '../../gateway/shelf/client.ts';
 import { DEFAULT_PAT_SCOPES, type AuthContext } from '../../src/contracts/auth.ts';
 import { gameFileRoutes } from '../../src/routes/games/publication.ts';
 import { GameBundleFiles, type GameFileLocation } from '../../src/services/game-bundle-files.ts';

@@ -9,7 +9,7 @@ import {
   buildCloudHostEnvironment,
   buildPilotInstructions,
   PILOT_INSTRUCTIONS_MAX_BYTES,
-} from '../gateway/cloud/pilot/instructions.ts';
+} from '../gateway/pilot/instructions.ts';
 import {
   buildSkillPackage,
   CLOUD_SKILLS,
@@ -508,12 +508,12 @@ export async function checkSkillsV2(options: { quiet?: boolean } = {}): Promise<
   // Ensure the retired Pilot-only game-skill.md override does not reappear.
   let legacyOverrideExists = false;
   try {
-    await access(path.join(root, 'gateway/cloud/pilot/game-skill.md'));
+    await access(path.join(root, 'gateway/pilot/game-skill.md'));
     legacyOverrideExists = true;
   } catch {
     legacyOverrideExists = false;
   }
-  assert.equal(legacyOverrideExists, false, 'Retired gateway/cloud/pilot/game-skill.md must not exist; package skills-v2/game/SKILL.md directly');
+  assert.equal(legacyOverrideExists, false, 'Retired gateway/pilot/game-skill.md must not exist; package skills-v2/game/SKILL.md directly');
 
   const dirs = (await readdir(skillsRoot, { withFileTypes: true }))
     .filter(e => e.isDirectory() && !e.name.startsWith('.'))
@@ -624,21 +624,21 @@ export async function checkSkillsV2(options: { quiet?: boolean } = {}): Promise<
   const l2 = buildCloudHostEnvironment();
   const fullInstructions = buildPilotInstructions();
   if (!l1.startsWith('<business_instructions>\n') || !l1.endsWith('\n</business_instructions>')) {
-    errors.push('gateway/cloud/pilot/instructions.ts: L1 must be wrapped in <business_instructions>...</business_instructions>');
+    errors.push('gateway/pilot/instructions.ts: L1 must be wrapped in <business_instructions>...</business_instructions>');
   }
   if (!l2.startsWith('<host_environment>\n') || !l2.endsWith('\n</host_environment>')) {
-    errors.push('gateway/cloud/pilot/instructions.ts: L2 must be wrapped in <host_environment>...</host_environment>');
+    errors.push('gateway/pilot/instructions.ts: L2 must be wrapped in <host_environment>...</host_environment>');
   }
   if (fullInstructions !== `${l1}\n\n${l2}`) {
-    errors.push('gateway/cloud/pilot/instructions.ts: buildPilotInstructions() must join L1 and L2 with a blank line');
+    errors.push('gateway/pilot/instructions.ts: buildPilotInstructions() must join L1 and L2 with a blank line');
   }
   const instructionsBytes = Buffer.byteLength(fullInstructions, 'utf8');
   if (instructionsBytes > PILOT_INSTRUCTIONS_MAX_BYTES) {
-    errors.push(`gateway/cloud/pilot/instructions.ts: instructions size ${instructionsBytes} > ${PILOT_INSTRUCTIONS_MAX_BYTES}`);
+    errors.push(`gateway/pilot/instructions.ts: instructions size ${instructionsBytes} > ${PILOT_INSTRUCTIONS_MAX_BYTES}`);
   }
   const legacyPilotMediaMatches = fullInstructions.match(/\b(?:generate_media|list_media_models)\b/g);
   if (legacyPilotMediaMatches?.length) {
-    errors.push(`gateway/cloud/pilot/instructions.ts: contains retired Pilot media tool names: ${[...new Set(legacyPilotMediaMatches)].join(', ')}`);
+    errors.push(`gateway/pilot/instructions.ts: contains retired Pilot media tool names: ${[...new Set(legacyPilotMediaMatches)].join(', ')}`);
   }
   for (const { label, regex } of FORBIDDEN_SKILL_PATTERNS) {
     if (!L1_L2_FORBIDDEN_LABELS.has(label)) continue;
@@ -646,14 +646,14 @@ export async function checkSkillsV2(options: { quiet?: boolean } = {}): Promise<
     const matches = fullInstructions.match(regex);
     if (matches && matches.length > 0) {
       const uniq = [...new Set(matches)].slice(0, 5).join(', ');
-      errors.push(`gateway/cloud/pilot/instructions.ts: contains forbidden ${label}: ${uniq}`);
+      errors.push(`gateway/pilot/instructions.ts: contains forbidden ${label}: ${uniq}`);
     }
   }
   for (const backtickErr of checkMarkdownBackticks(fullInstructions)) {
-    errors.push(`gateway/cloud/pilot/instructions.ts: ${backtickErr}`);
+    errors.push(`gateway/pilot/instructions.ts: ${backtickErr}`);
   }
   if (/Do not make 3D models or video/i.test(fullInstructions)) {
-    errors.push('gateway/cloud/pilot/instructions.ts: still contains outdated 3D/video ban');
+    errors.push('gateway/pilot/instructions.ts: still contains outdated 3D/video ban');
   }
 
   // Validate real `buildSkillPackage` output (and Prism empty-version initialization) against `SKILL_PACKAGE_SCHEMA`.

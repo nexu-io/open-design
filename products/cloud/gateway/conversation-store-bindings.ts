@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { ConversationStores } from '../src/contracts/agent-conversations.ts';
+import type { ConversationStores } from '../shared/contracts/agent-conversations.ts';
 
 /** Conversation stores bound to workspace directories; a directory without them keeps its conversations on disk. */
 const bound = new Map<string, ConversationStores>();

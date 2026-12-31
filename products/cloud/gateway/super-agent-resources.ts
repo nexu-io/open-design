@@ -33,7 +33,7 @@ import type { WorkspaceStore } from '../workspace.ts';
 import { AssetLibrary, assetSearchDocument } from './asset-library.ts';
 import { readBrandCatalog } from './brand-catalog.ts';
 import { brandKitsFor } from './brand-kits.ts';
-import { currentMotionProjectScope, motionProjectListerFor } from './cloud/motion-projects.ts';
+import { currentMotionProjectScope, motionProjectListerFor } from './motion-projects.ts';
 import { gatewayFor } from './service.ts';
 
 const STATIC_CACHE_TTL_MS = 30_000;

@@ -13,7 +13,7 @@ import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import sharp from 'sharp';
 import { ShelfError } from '@powerformer-internal/shelf-sdk';
-import type { ShelfClient } from '../../gateway/cloud/shelf/client.ts';
+import type { ShelfClient } from '../../gateway/shelf/client.ts';
 import { verificationBinaries } from '../../scripts/verify-export.ts';
 import { classifyMonetizationGateError } from '../../shared/monetization-gate.ts';
 import { computeProjectRevision } from '../../shared/project-validation.ts';

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { TvInternalBindNodeAssetRequest } from '../../packages/opentv-contracts/index.ts';
-import { dispatchPilotTvTool, type PilotTvPort } from '../../src/mcp/pilot-tv-kernel.ts';
+import { dispatchPilotTvTool, type PilotTvPort } from '../../gateway/pilot/pilot-tv-kernel.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
 
 const WRITE_AUTH: AuthContext = {

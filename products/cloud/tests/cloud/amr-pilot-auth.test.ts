@@ -10,7 +10,7 @@ import {
   PILOT_GRANT_RETRY_INTERVAL_MS,
   type PilotAuthorizationTimerHandle,
   type PilotAuthorizationTimers,
-} from '../../gateway/cloud/pilot/authorization.ts';
+} from '../../gateway/pilot/authorization.ts';
 import { AmrPilotAuthClient, AmrPilotAuthError, amrPilotAuthFromConfig, type AmrPilotIdentity } from '../../src/auth/amr-pilot-auth.ts';
 import { parseConfig } from '../../src/infra/config.ts';
 import { amrPilotSessionCacheKey } from '../../src/auth/session.ts';

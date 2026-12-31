@@ -8,7 +8,7 @@ import { V2_FEEDBACK_REASON_TAGS } from '../tracking/v2/enums.ts';
 import { WorkspaceStore } from '../workspace.ts';
 import { WorkUsableMilestoneService } from '../src/services/work-usable-milestones.ts';
 import { zip } from '../scripts/zip.mjs';
-import type { ShelfClient } from '../gateway/cloud/shelf/client.ts';
+import type { ShelfClient } from '../gateway/shelf/client.ts';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -33,7 +33,7 @@ import type {
 } from '../shared/cloud-tracking-bridge.ts';
 import { createMemorySuperAgentClusterHub } from '../src/services/super-agent-cluster.ts';
 import { sharedConversations } from './shared-conversations.ts';
-import { configuredRemixShelf, shelfRemixFileList, shelfRemixWriter } from '../gateway/cloud/shelf-remix.ts';
+import { configuredRemixShelf, shelfRemixFileList, shelfRemixWriter } from '../gateway/shelf-remix.ts';
 import { cloudDataDir } from '../shared/cloud-data-dir.ts';
 import { isCloudError } from '../src/contracts/errors.ts';
 import { CLIENT_DIRECTORY_REFUSED, clientDirectory } from '../gateway/client-directory.ts';

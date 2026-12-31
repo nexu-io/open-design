@@ -20,7 +20,7 @@ import { mkdir, mkdtemp, rm, symlink, truncate, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os';
 import { cloudDataDir } from '../../shared/cloud-data-dir.ts';
 import { diskGameRecords } from '../../src/services/disk-game-records.ts';
-import { createGameShelfClient, setGameShelfForTesting } from '../../gateway/cloud/shelf/client.ts';
+import { createGameShelfClient, setGameShelfForTesting } from '../../gateway/shelf/client.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -8202,7 +8202,7 @@ describe('Cloud Design preview publication (OPEND-6932)', () => {
             etag: `etag-${idx + 1}-${options.path}`,
           };
         },
-      } as unknown as import('../../gateway/cloud/shelf/client.ts').ShelfClient;
+      } as unknown as import('../../gateway/shelf/client.ts').ShelfClient;
 
       const f = createApiFixture({
         config: {
@@ -8493,7 +8493,7 @@ describe('Cloud Design preview publication (OPEND-6932)', () => {
         const body = files.get(options.path);
         return body ? { status: 'ok' as const, revision: '1', body: new Uint8Array(body), etag: `e-${options.path}` } : { status: 'not_found' as const, revision: '1' };
       },
-    } as unknown as import('../../gateway/cloud/shelf/client.ts').ShelfClient;
+    } as unknown as import('../../gateway/shelf/client.ts').ShelfClient;
 
     const f = createApiFixture({
       config: { APP_PUBLIC_ORIGIN: origin, WEB_PUBLISH_PUBLIC_ORIGIN: preview, APP_DATA_DIR: dataDir, AUTH_MODE: 'oidc', S3_BUCKET: 'test-bucket' },
@@ -8572,7 +8572,7 @@ describe('Cloud Design preview publication (OPEND-6932)', () => {
           ? { status: 'ok' as const, revision: '1', body: new Uint8Array(body), etag: `e-${options.path}` }
           : { status: 'not_found' as const, revision: '1' };
       },
-    } as unknown as import('../../gateway/cloud/shelf/client.ts').ShelfClient;
+    } as unknown as import('../../gateway/shelf/client.ts').ShelfClient;
 
     const f = createApiFixture({
       config: { APP_PUBLIC_ORIGIN: origin, WEB_PUBLISH_PUBLIC_ORIGIN: preview, APP_DATA_DIR: dataDir, AUTH_MODE: 'oidc', S3_BUCKET: 'test-bucket' },

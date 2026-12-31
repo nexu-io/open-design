@@ -6,7 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { DesignProjects, designHttp } from '../design-projects.ts';
 import { inlineDesignHtml } from '../shared/design-export-html.ts';
-import { sliceBufferByRange } from '../src/infra/byte-range.ts';
+import { sliceBufferByRange } from '../shared/byte-range.ts';
 
 function requestRaw(port: number, reqPath: string, headers: Record<string, string> = {}, method = 'GET') {
   return new Promise<{ status: number; headers: http.IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {

@@ -78,7 +78,7 @@ import {
   assertRenderSubprocessEnvClean,
   buildRenderSubprocessEnv,
   injectStudioRenderParityIntoHydratedDir,
-} from './render-env.ts';
+} from '../../shared/render-env.ts';
 import {
   processBakeCatalogFilmstripsJob,
   type BakeCatalogFilmstripsDeps,

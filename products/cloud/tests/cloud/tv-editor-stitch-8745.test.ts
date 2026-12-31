@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AuthContext } from '../../src/contracts/auth.ts';
 import { CloudError } from '../../src/contracts/errors.ts';
-import { dispatchPilotTvTool, type PilotTvPort } from '../../src/mcp/pilot-tv-kernel.ts';
+import { dispatchPilotTvTool, type PilotTvPort } from '../../gateway/pilot/pilot-tv-kernel.ts';
 
 function makeAuth(): AuthContext {
   return {

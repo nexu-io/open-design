@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { builtAdaptationCanvas } from '../../gateway/cloud/pilot/tv-adaptation.ts';
+import { builtAdaptationCanvas } from '../../gateway/pilot/tv-adaptation.ts';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type {
@@ -50,7 +50,7 @@ import {
   tvActorFromAuth,
   type PilotTvActor,
   type PilotTvPort,
-} from '../../src/mcp/pilot-tv-kernel.ts';
+} from '../../gateway/pilot/pilot-tv-kernel.ts';
 import { classifyMcpToolError } from '../../src/mcp/tool-timeout.ts';
 import { PILOT_TURN_TOOL_NAMES, pilotTurnTools } from '../../src/mcp/pilot-turn-tools.ts';
 import { McpToolDispatcher } from '../../src/mcp/tool-dispatcher.ts';
@@ -2401,8 +2401,8 @@ describe('Cloud TV Kernel Bridge: Read Projections, Safety & Billing Redlines', 
       edges: [{ id: 'e-ref-1', source: 'n-prod-anchor', target: 'n-shot-1', targetHandle: 'ref_image' }, { id: 'e-ff-2', source: 'n-shot-1', target: 'n-shot-2', targetHandle: 'first_frame' }],
     };
 
-    const { computeTvQuoteFingerprint } = await import('../../src/mcp/pilot-tv-kernel.ts');
-    const { runTvCanvasAudit } = await import('../../src/mcp/pilot-tv-verifiers.ts');
+    const { computeTvQuoteFingerprint } = await import('../../gateway/pilot/pilot-tv-kernel.ts');
+    const { runTvCanvasAudit } = await import('../../gateway/pilot/pilot-tv-verifiers.ts');
 
     // Confirmed quote fingerprint computed for subset ['n-shot-1'] (after filtering static anchor 'n-prod-anchor')
     const expectedSubsetFingerprint = computeTvQuoteFingerprint({

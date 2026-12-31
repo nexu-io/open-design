@@ -30,7 +30,7 @@ import {
 import { parseConfig, type AppConfig } from '../../src/infra/config.ts';
 import { createLogger } from '../../src/infra/logger.ts';
 import { diskGameRecords } from '../../src/services/disk-game-records.ts';
-import { setGameShelfForTesting } from '../../gateway/cloud/shelf/client.ts';
+import { setGameShelfForTesting } from '../../gateway/shelf/client.ts';
 import { cloudDataDir } from '../../shared/cloud-data-dir.ts';
 
 const PUBLIC_ORIGIN = 'https://app.opengame.example.test';

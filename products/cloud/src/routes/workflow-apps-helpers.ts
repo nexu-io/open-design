@@ -19,7 +19,7 @@ import {
 import type { AuthContext } from '../contracts/auth.ts';
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { StoragePort } from '../contracts/storage.ts';
-import { singleByteRange } from '../infra/byte-range.ts';
+import { singleByteRange } from '../../shared/byte-range.ts';
 import { validateSafeFilename } from '../services/asset-library-validation.ts';
 import type { ResolveDramaProducts } from '../services/workflow-app-drama-ad.ts';
 import type { WorkflowAppAssetByteReader } from '../services/workflow-app-runner.ts';

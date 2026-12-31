@@ -5,7 +5,7 @@ import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { cloudTrailerMediaUrl, GameError, gameTrailerComposition, SHELF_BINDING_FIELDS, type GameProjects, type GameTrailerRunner } from '../../game-projects.ts';
 import { EDGE_NO_STORE_HEADERS } from '../../shared/http-header.ts';
-import { singleByteRange } from '../../src/infra/byte-range.ts';
+import { singleByteRange } from '../../shared/byte-range.ts';
 import type { GameCard } from '../../shared/game-contract.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
 import type { GameMediaStore, GameTrailerStore, StoredGameTrailer } from '../../src/contracts/game-media.ts';

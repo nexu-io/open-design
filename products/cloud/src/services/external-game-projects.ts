@@ -1,4 +1,4 @@
-import { listShelfFilesAt, verifyShelfRevision, type ShelfClient } from '../../gateway/cloud/shelf/client.ts';
+import { listShelfFilesAt, verifyShelfRevision, type ShelfClient } from '../../gateway/shelf/client.ts';
 import { requestDigest } from '../../gateway/request-uuid.ts';
 import { cloudDataKey, isCloudDataOwner, type CloudDataOwner } from '../../shared/cloud-data-dir.ts';
 import type { CloudTrackingBridgeActor } from '../../shared/cloud-tracking-bridge.ts';
@@ -6,7 +6,7 @@ import type { ExternalGameToolName } from '../../shared/external-game-mcp.ts';
 import { appendLocalAgentUtm, normalizeClientApp } from '../../tracking/v2/contract.ts';
 import { hasMinRole, hasScope, resolveAuthClientAppRaw, type AuthContext } from '../contracts/auth.ts';
 import { CloudError } from '../contracts/errors.ts';
-import { dispatchPilotTvTool, type PilotTvPort } from '../mcp/pilot-tv-kernel.ts';
+import { dispatchPilotTvTool, type PilotTvPort } from '../../gateway/pilot/pilot-tv-kernel.ts';
 import { canReadGameDraft, type GameProjectReadPort, type GameProjectRecord } from './game-ports.ts';
 import { normalizeGameId } from './game-play-service.ts';
 import type { GameWebPublishService } from './game-web-publish.ts';
