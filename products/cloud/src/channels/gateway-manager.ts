@@ -1,6 +1,6 @@
 import { getChannelAdapter } from './adapters/index.ts';
 import { logChannelStructured } from './observability.ts';
-import { interceptOwnerCode, type ChannelRouter } from './router.ts';
+import { isLegacyOwnerCode, type ChannelRouter } from './router.ts';
 import type {
   ChannelRateLimitDimension,
   ChannelRateLimiter,
@@ -308,7 +308,7 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
             ) return;
             // Invalidate leaked owner codes even when the chat has no concurrency slots.
             if (fresh.platform === 'feishu' && event.chatType === 'group'
-              && (/ODI-[A-Z0-9]{4}-[A-Z0-9]{4}/i.test(event.text) || await interceptOwnerCode(store, fresh, event))) {
+              && (/ODI-[A-Z0-9]{4}-[A-Z0-9]{4}/i.test(event.text) || await isLegacyOwnerCode(store, fresh, event))) {
               await router.handleInbound(fresh, event);
               return;
             }

@@ -513,13 +513,20 @@ export type ChannelLogger = {
  * Returns true when the given senderId is currently bound as a non-collaborator owner.
  */
 export function isBoundChannelOwner(
-  config: Pick<ChannelConfig, 'allowedSenders' | 'collaboratorSenders' | 'ownerSenderId' | 'domain'>,
+  config: Pick<ChannelConfig, 'allowedSenders' | 'collaboratorSenders' | 'ownerSenderId' | 'domain' | 'accessPolicy'>,
   senderId: string,
 ): boolean {
   if (config.ownerSenderId !== undefined) return !!senderId && config.ownerSenderId === senderId;
+  // Open channels never required a pairing. A sole member proves no ownership.
+  if (config.domain && config.accessPolicy === 'open') return false;
   const collaborators = config.collaboratorSenders ?? [];
   if (config.domain && config.allowedSenders.filter(id => !collaborators.includes(id)).length !== 1) return false;
   return config.allowedSenders.includes(senderId) && !collaborators.includes(senderId);
+}
+
+export function matchesPrivateBinding(channel: DecryptedChannel, sender: string | undefined, bindingId: unknown) {
+  return channel.platform !== 'feishu' || (!!sender && isBoundChannelOwner(channel.config, sender)
+    && channel.config.ownerBindingId === bindingId);
 }
 
 /**
@@ -528,7 +535,7 @@ export function isBoundChannelOwner(
  * and must not suppress or expire the pending owner claim code.
  */
 export function hasBoundChannelOwner(
-  config: Pick<ChannelConfig, 'allowedSenders' | 'collaboratorSenders' | 'ownerSenderId' | 'domain'>,
+  config: Pick<ChannelConfig, 'allowedSenders' | 'collaboratorSenders' | 'ownerSenderId' | 'domain' | 'accessPolicy'>,
 ): boolean {
   if (config.ownerSenderId !== undefined) return Boolean(config.ownerSenderId);
   return config.allowedSenders.some((senderId) => isBoundChannelOwner(config, senderId));

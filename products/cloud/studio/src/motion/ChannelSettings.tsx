@@ -558,7 +558,10 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
       : t('Disconnect the current owner and issue a new private code?'))) return;
     setBusyChannelId(channel.id);
     try {
-      await gatewayRequest(`channels/${encodeURIComponent(channel.id)}/owner-claim`, 'POST', {});
+      await gatewayRequest(`channels/${encodeURIComponent(channel.id)}/owner-claim`, 'POST', {
+        ownerSenderId: channel.config.ownerSenderId ?? null,
+        ownerBindingId: channel.config.ownerBindingId ?? null,
+      });
       await loadChannels({ silent: true });
     } catch (err) {
       toast.showToast(err instanceof Error ? err.message : t('Could not update channel.'), 'error');

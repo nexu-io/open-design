@@ -165,7 +165,7 @@ export function createChannelRoutes(deps: ChannelRoutesDeps): Hono<AuthEnv> {
 
   authed.post('/:id/owner-claim', async (c) => {
     const owner = requireChannelWrite(c);
-    return c.json(await deps.service!.issueOwnerClaim(owner, assertUuidParam(c.req.param('id'))));
+    return c.json(await deps.service!.issueOwnerClaim(owner, assertUuidParam(c.req.param('id')), await readJsonObject(c)));
   });
 
   authed.post('/:id/reconnect', async (c) => {

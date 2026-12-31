@@ -412,6 +412,10 @@ export function createChannelInteraction(opts: ChannelInteractionOptions) {
   };
 
   return {
+    discard() {
+      finished = true;
+      clearAllTimers();
+    },
     async start(): Promise<void> {
       if (dryRun || finished) return;
       if (event.messageId && adapter.addReaction) {
