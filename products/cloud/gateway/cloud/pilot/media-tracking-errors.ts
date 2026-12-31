@@ -111,7 +111,7 @@ const RISK_POLICY_CODES = new Set([
 ]);
 
 const INVALID_INPUT_CODES = new Set([
-  'invalid_request', 'invalid_parameters', 'invalid_input', 'invalid_filename',
+  'invalid_parameters', 'invalid_input', 'invalid_filename',
   'invalid_argument', 'invalid_arguments', 'invalid_batch', 'invalid_batch_count',
   'invalid_prompt', 'missing_prompt', ...MEDIA_VALIDATION_CODES,
   'capability_model_incompatible', 'media_request_invalid', 'media_client_error',

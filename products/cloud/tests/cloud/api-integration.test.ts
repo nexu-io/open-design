@@ -2319,14 +2319,6 @@ describe('Cloud media generation and library save', () => {
         },
         expected: /between 3000 and 300000/i,
       },
-      {
-        args: {
-          action: 'generate', requestId: 'preflight-music-too-long',
-          model: 'opendesign:elevenlabs-music-v2', modality: 'audio', mode: 'text-to-audio',
-          prompt: '乐'.repeat(4100) + '🎵',
-        },
-        expected: /ElevenLabs Music.*prompt.*4100 characters/i,
-      },
     ];
 
     for (const item of cases) {

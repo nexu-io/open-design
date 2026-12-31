@@ -331,7 +331,8 @@ export function classifyGatewayError(
     status,
     retryable,
     retryAfterMs,
-  }: { rawCode?: string; status?: number; retryable?: boolean; retryAfterMs?: number },
+    validationMessage,
+  }: { rawCode?: string; status?: number; retryable?: boolean; retryAfterMs?: number; validationMessage?: string },
   fallbackCode?: string,
 ): GatewayTaskError {
   const upstreamCode = rawCode ?? (status !== undefined ? `http_${status}` : undefined);
@@ -354,9 +355,11 @@ export function classifyGatewayError(
   ) {
     code = 'rate_limited';
   }
-  const validationCode = code === 'invalid_request' && rawCode && MEDIA_VALIDATION_CODES.has(rawCode.toLowerCase());
-  if (validationCode || isMediaValidation422(status, code)) {
-    return { code: 'invalid_request', message: GATEWAY_ERROR_MESSAGES.invalid_request, retryable: false, outcomeUnknown, upstreamCode };
+  if (code === 'invalid_request' || isMediaValidation422(status, code)) {
+    return {
+      code: 'invalid_request', message: validationMessage ?? GATEWAY_ERROR_MESSAGES.invalid_request,
+      retryable: false, outcomeUnknown, upstreamCode,
+    };
   }
   code ??= defaultGatewayErrorCode(status);
   const validRetryAfterMs =

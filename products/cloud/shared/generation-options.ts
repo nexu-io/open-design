@@ -3,7 +3,6 @@ import { isSfxModel, isSpeechModel } from './audio-kind.ts';
 import { isGatewayProvider } from './builtin-providers.ts';
 import {
   AMR_VERIFIED_SPEECH_VOICES,
-  assertAmrMusicPromptLength,
   FLARE_TOOL_QUALITIES,
   isFlareImage,
   getAmrVerifiedSpeechVoices,
@@ -1097,7 +1096,6 @@ export function assertOpenDesignMediaRequestParameters(
 ): void {
   if (!isOpenDesignMedia(model)) return;
   const audio = model.modality === 'audio';
-  if (audio) assertAmrMusicPromptLength(model.modelId, prompt);
   const speech = audio && isSpeechModel(model);
   const music = audio && !speech;
   const soundEffects = music && isSfxModel(model);

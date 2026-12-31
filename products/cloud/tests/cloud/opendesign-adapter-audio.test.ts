@@ -212,34 +212,57 @@ test('OPEND-7848: catalog miss keeps voice-music models on /audio/music', async 
   assert.equal(calls[0], 'https://api.example.test/api/v1/media/audio/music');
 });
 
-test('ElevenLabs Music validates Unicode prompt length before submission, including stored jobs', async () => {
+test('ElevenLabs Music passes the complete prompt to Vela and surfaces its current limit before submission', async () => {
   const model = {
     id: 'opendesign:elevenlabs-music-v2', provider: 'opendesign', modelId: 'elevenlabs-music-v2',
     modality: 'audio', mode: 'text-to-audio', label: 'Music', source: 'live',
   } as const;
-  const prompt = '乐'.repeat(4099) + '🎵';
-  const input = { modelForValidation: model, catalogModels: [model], matchedCatalogModel: model, prompt, parameters: {}, resolvedRefs: [] };
-  assert.doesNotThrow(() => runMediaGenerationPreflight(input));
-  assert.throws(() => runMediaGenerationPreflight({ ...input, sdkMode: 'submit', prompt: prompt + 'x' }), {
-    code: 'INVALID_ARGUMENT', status: 400, retryable: false, message: /4100 characters/,
-    details: { rejectedField: 'prompt', invalidField: 'prompt', errorCode: 'prompt_too_long', errorReason: 'prompt_too_long' },
+  const prompt = '乐'.repeat(6000);
+  const parameters = runMediaGenerationPreflight({
+    modelForValidation: model, catalogModels: [model], matchedCatalogModel: model,
+    prompt, parameters: {}, resolvedRefs: [], sdkMode: 'submit',
   });
-  let posts = 0;
+  const message = 'Prompt must be at most 5200 characters.';
+  const calls: string[] = [];
   const adapter = new OpenDesignModelGateway({
-    apiUrl: 'https://api.example.test', linkUrl: 'https://link.example.test', internalToken: 'test',
-    fetcher: async () => { posts++; return Response.json({ task_id: 'music' }); },
+    apiUrl: 'https://api.example.test', linkUrl: 'https://link.example.test',
+    velaClient: () => ({
+      async preflight({ request }) {
+        calls.push('preflight');
+        assert.equal((request.parameters as { prompt: string }).prompt, prompt);
+        throw { code: 'invalid_request', status: 400, message: 'private tenant details',
+          issues: [{ path: 'parameters.prompt', message }] };
+      },
+      async submitPrepared() { calls.push('submit'); throw new Error('Unexpected paid submission'); },
+    }),
   });
-  const job = { jobId: 'song', model, modality: model.modality, mode: model.mode, modelId: model.modelId, parameters: {}, inputs: [] };
-  await assert.rejects(adapter.submitTask(testCtx, { ...job, prompt: prompt + 'x' }), {
-    code: 'invalid_request', retryable: false, message: /4100 characters/,
+  await assert.rejects(adapter.submitTask({ ...testCtx, mediaSdkEnabled: true }, {
+    jobId: 'song', model, modality: model.modality, mode: model.mode, modelId: model.modelId, parameters, inputs: [], prompt,
+  }), { status: 400, code: 'invalid_request', upstreamCode: 'invalid_request', retryable: false, message });
+  assert.deepEqual(calls, ['preflight']);
+});
+
+test('AMR invalid_request preserves prompt guidance and ignores retry hints and private diagnostics', () => {
+  const message = 'Prompt is too long. Maximum length is 5300 characters.';
+  const failure = httpGatewayError(400, { error: { code: 'invalid_request', message, retryable: true } }, 5000);
+  assert.equal(failure.message, message);
+  assert.equal(failure.retryable, false);
+  assert.equal(failure.retryAfterMs, undefined);
+  assert.equal(classifyRemoteTerminalBusyError(failure).canRequeue, false);
+  assert.deepEqual(classifyMediaGenerationFailure(failure.code, 'generating'), {
+    failureStage: 'validation', failureCode: 'invalid_input', failureCategory: 'product',
   });
-  assert.equal(posts, 0);
-  await adapter.submitTask(testCtx, { ...job, prompt });
-  assert.equal(posts, 1);
+  const issue = { loc: ['body', 'prompt'], type: 'string_too_long', msg: 'String should have at most 5300 characters', input: 'private input' };
+  assert.equal(httpGatewayError(422, { detail: [issue] }).message, issue.msg);
+  const issues = [{ path: ['parameters', 'prompt'], message: '提示词最多 5,300 个字符。' }];
+  assert.equal(httpGatewayError(400, { error: 'invalid_request', issues }).message, issues[0].message);
+  assert.doesNotMatch(httpGatewayError(422, { detail: [{ ...issue, msg: issue.msg + ': private input' }] }).message, /private/);
+  assert.doesNotMatch(httpGatewayError(400, { error: 'invalid_request', message: 'private tenant details' }).message, /private/);
 });
 
 test('deterministic 422 rejections stay terminal on submission and polling', async () => {
-  const error = { code: 'string_too_long', status: 422, retryable: true };
+  const message = 'Prompt must be at most 5200 characters.';
+  const error = { code: 'string_too_long', status: 422, retryable: true, message };
   let posts = 0;
   const adapter = new OpenDesignModelGateway({
     apiUrl: 'https://api.example.test', linkUrl: 'https://link.example.test', internalToken: 'test',
@@ -253,8 +276,8 @@ test('deterministic 422 rejections stay terminal on submission and polling', asy
   });
   await assert.rejects(adapter.submitTask(testCtx, {
     jobId: 'song', modality: 'audio', mode: 'text-to-audio', modelId: 'elevenlabs-music-v2',
-    prompt: 'Piano', parameters: {}, inputs: [],
-  }), { status: 422, code: 'invalid_request', upstreamCode: 'string_too_long', retryable: false, outcomeUnknown: false });
+    prompt: 'Piano '.repeat(1000), parameters: {}, inputs: [],
+  }), { status: 422, code: 'invalid_request', upstreamCode: 'string_too_long', retryable: false, outcomeUnknown: false, message });
   assert.equal(posts, 1);
   const poll = await adapter.pollTask(testCtx, { remoteTaskId: 'song', modality: 'audio' });
   assert.ok(poll.error);
@@ -272,6 +295,7 @@ test('deterministic 422 rejections stay terminal on submission and polling', asy
     });
   }
   assert.equal(poll.error.upstreamCode, 'string_too_long');
+  assert.equal(poll.error.message, message);
   assert.equal(httpGatewayError(422, { error: 'audio_outcome_unknown' }).outcomeUnknown, true);
   assert.equal(httpGatewayError(429, { error: 'video_concurrency_limit_exceeded' }).code, 'video_concurrency_limit_exceeded');
 });

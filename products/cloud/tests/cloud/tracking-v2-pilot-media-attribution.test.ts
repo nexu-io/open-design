@@ -13,7 +13,7 @@ test('Pilot and worker agree on upstream input validation codes even through a g
   const { classifyMediaGenerationFailure } = await import('../../src/workers/media-generate-failure.ts');
   const expected = { failureStage: 'validation', failureCode: 'invalid_input', failureCategory: 'product' };
   assert.deepEqual(classifyPilotMediaFailure({ code: 'upstream_error', httpStatus: 422 }, ''), { outcome: 'failure', ...expected });
-  for (const upstreamCode of ['string_too_long', 'validation_error', 'http_422']) {
+  for (const upstreamCode of ['invalid_request', 'string_too_long', 'validation_error', 'http_422']) {
     assert.deepEqual(classifyMediaGenerationFailure('provider_error', 'generating', false, { upstreamCode }), expected);
     assert.deepEqual(classifyPilotMediaFailure({ code: 'provider_error', upstreamCode }, ''), { outcome: 'failure', ...expected });
   }

@@ -2,7 +2,7 @@ import type { VelaBlock } from '../services/vela-preflight.ts';
 import { classifyAudioKind } from '../../shared/audio-kind.ts';
 import type { AuthContext } from '../contracts/auth.ts';
 import type { jobs } from '../db/schema/jobs.ts';
-import { AUDIO_SAVE_PENDING_MESSAGE, SETTLED_AUDIO_MESSAGE, settledCloudAudio, type Model, type Modality } from '../../shared/gateway.ts';
+import { AUDIO_SAVE_PENDING_MESSAGE, MEDIA_VALIDATION_CODES, SETTLED_AUDIO_MESSAGE, settledCloudAudio, type Model, type Modality } from '../../shared/gateway.ts';
 import { buildCloudBalanceLowGuidance, isInsufficientBalanceError } from '../services/media-balance-circuit.ts';
 
 export type ResolvedGenerationMode =
@@ -181,6 +181,8 @@ export const serializeJob = (row: typeof jobs.$inferSelect): Record<string, unkn
     ...(typeof result.assetId === 'string' ? { assetId: result.assetId } : {}),
     ...(typeof result.versionId === 'string' ? { versionId: result.versionId } : {}),
     ...(row.errorCode ? { errorCode: row.errorCode } : {}),
+    ...(row.state === 'failed' && !row.savePending && MEDIA_VALIDATION_CODES.has(row.errorCode?.toLowerCase() ?? '')
+      ? { retryable: false } : {}),
     ...(settledAudio
       ? { error: SETTLED_AUDIO_MESSAGE, retryable: false }
       : errorMessage ? { error: errorMessage } : {}),

@@ -222,7 +222,7 @@ export function accountResumableMedia(job: GenerationJob): boolean {
 
 /** Stable input rejections can also arrive without HTTP status on a terminal task. */
 export const MEDIA_VALIDATION_CODES: ReadonlySet<string> = new Set([
-  'string_too_long', 'string_too_short', 'prompt_too_long', 'validation_error',
+  'invalid_request', 'string_too_long', 'string_too_short', 'prompt_too_long', 'validation_error',
   'validation_failed', 'schema_validation_failed', 'request_validation_error', 'unprocessable_entity', 'http_422',
 ]);
 
