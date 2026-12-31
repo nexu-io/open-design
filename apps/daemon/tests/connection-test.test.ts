@@ -1109,6 +1109,40 @@ describe('POST /api/test/connection provider mode', () => {
     );
   });
 
+  it.each([
+    ['https://openrouter.ai/api/v1', true],
+    ['https://api.openai.com/v1', false],
+  ])('sends OpenRouter attribution headers only to openrouter.ai (%s)', async (providerBaseUrl, expectAttribution) => {
+    const fetchMock = passThroughOrUpstream(() =>
+      jsonResponse({ choices: [{ message: { content: 'ok' } }] }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    await realFetch(`${baseUrl}/api/test/connection`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'provider',
+        protocol: 'openai',
+        baseUrl: providerBaseUrl,
+        apiKey: 'sk-test',
+        model: 'openai/gpt-4o-mini',
+      }),
+    });
+
+    const upstreamCall = fetchMock.mock.calls.find(([req]) => String(req).startsWith(providerBaseUrl));
+    expect(upstreamCall).toBeDefined();
+    const headers = new Headers(upstreamCall![1]?.headers as ConstructorParameters<typeof Headers>[0]);
+    if (expectAttribution) {
+      expect(headers.get('HTTP-Referer')).toBe('https://open-design.ai');
+      expect(headers.get('X-OpenRouter-Title')).toBe('OpenDesign');
+    } else {
+      expect(headers.get('HTTP-Referer')).toBeNull();
+      expect(headers.get('X-OpenRouter-Title')).toBeNull();
+    }
+    expect(headers.get('X-Title')).toBeNull();
+  });
+
   it('maps an ambiguous 404 to invalid_base_url', async () => {
     vi.stubGlobal(
       'fetch',
