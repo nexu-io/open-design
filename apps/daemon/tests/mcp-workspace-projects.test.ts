@@ -155,6 +155,36 @@ describe('MCP workspace-scoped project tools (#6569)', () => {
     expect(firstJson<{ id: string }>(result).id).toBe('new-project');
   });
 
+  it.each(['scoped', 'headerless retry'])(
+    'resolves the returned id immediately after a %s create with a warm catalog',
+    async (mode) => {
+      const baseUrl = mode === 'scoped' ? 'http://scoped.test' : 'http://retry.test';
+      const projects = [{ id: 'first-project', name: 'First' }];
+      vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+        if (url.endsWith('/api/workspace/directory')) return directoryResponse();
+        if (url.endsWith('/api/workspaces/ws-personal/projects')) return Response.json({ projects });
+        if (url.endsWith('/api/projects') && init?.method === 'POST') {
+          if (mode === 'headerless retry' && new Headers(init.headers).has('x-od-workspace-id')) {
+            return Response.json({ error: { code: 'WORKSPACE_PROJECT_PERMISSION_DENIED' } }, { status: 403 });
+          }
+          const { id, name } = JSON.parse(String(init.body));
+          projects.push({ id, name });
+          return Response.json({ project: { id, name } });
+        }
+        if (url.endsWith('/files')) return Response.json({ files: [] });
+        throw new Error(`Unexpected request: ${url}`);
+      });
+
+      const first = await handleMcpToolCall(baseUrl, 'list_files', { project: 'first-project' });
+      expect(first.isError).toBeFalsy();
+      const created = await handleMcpToolCall(baseUrl, 'create_project', { name: 'Second' });
+      const { project } = firstJson<{ project: { id: string } }>(created);
+      const files = await handleMcpToolCall(baseUrl, 'list_files', { project: project.id });
+      expect(files.isError, files.content[0]?.text).toBeFalsy();
+      expect(firstJson(files)).toMatchObject({ files: [] });
+    },
+  );
+
   it('name resolution uses the workspace-scoped catalog', async () => {
     const seen: Array<{ url: string; init?: RequestInit | undefined }> = [];
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {

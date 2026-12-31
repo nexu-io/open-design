@@ -2530,12 +2530,16 @@ async function createProject(
   // membership went stale between refreshes), retry headerless once — a
   // headerless create is always legal and the project is lazy-adopted on
   // the next workspace list.
+  let created: JsonObject;
   try {
-    return ok(await postJson<JsonObject>(`${baseUrl}/api/projects`, body, headers ?? {}));
+    created = await postJson<JsonObject>(`${baseUrl}/api/projects`, body, headers ?? {});
   } catch (err) {
     if (!headers || !String(err).includes('WORKSPACE_')) throw err;
-    return ok(await postJson<JsonObject>(`${baseUrl}/api/projects`, body));
+    created = await postJson<JsonObject>(`${baseUrl}/api/projects`, body);
   }
+  projectListCache = null;
+  projectListGeneration++;
+  return ok(created);
 }
 
 // Flatten daemon's plugin record into the few fields an external agent
@@ -3038,6 +3042,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 // renamed in the OpenDesign UI shows up within a few seconds.
 const PROJECT_LIST_TTL_MS = 5000;
 let projectListCache: ProjectListCache | null = null;
+// A list request started before a create may finish after invalidation.
+let projectListGeneration = 0;
 
 async function fetchProjectList(
   baseUrl: string,
@@ -3054,6 +3060,7 @@ async function fetchProjectList(
   ) {
     return projectListCache.list;
   }
+  const generation = projectListGeneration;
   let list: ProjectSummary[];
   if (workspaceId && headers) {
     const data = await getJson<WorkspaceProjectsResponse>(
@@ -3069,7 +3076,9 @@ async function fetchProjectList(
     const data = await getJson<ProjectsPayload>(`${baseUrl}/api/projects`);
     list = Array.isArray(data?.projects) ? data.projects : [];
   }
-  projectListCache = { baseUrl: cacheKey, t: now, list };
+  if (generation === projectListGeneration) {
+    projectListCache = { baseUrl: cacheKey, t: now, list };
+  }
   return list;
 }
 
