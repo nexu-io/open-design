@@ -898,6 +898,22 @@ export function readVelaApiContext(
   };
 }
 
+/**
+ * The URL of AMR control-plane `path` (`/api/v1/...`, optionally with a query)
+ * under a profile's `apiUrl`. The path is appended to `apiUrl` rather than
+ * resolved against it, so a path prefix on `apiUrl` is kept.
+ *
+ * On desktop, `vela login` stores the daemon's loopback IPv4 fallback proxy
+ * (#4210) as `apiUrl`: `http://127.0.0.1:<port>/api/integrations/vela/api-proxy`.
+ * `new URL('/api/v1/...', apiUrl)` drops that prefix and aims the daemon at its
+ * own root, which 404s (#9453). Appending keeps the request on the proxy, and
+ * with it the IPv4 transport the fallback login chose.
+ */
+export function velaApiUrl(apiUrl: string, path: string): URL {
+  const base = apiUrl.endsWith('/') ? apiUrl : `${apiUrl}/`;
+  return new URL(path.replace(/^\/+/, ''), base);
+}
+
 export function hasPendingVelaRevocations(): boolean {
   const pending = readConfigFile()?.pendingRevocations;
   return Array.isArray(pending) && pending.length > 0;

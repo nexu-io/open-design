@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import { parseReferralSummary } from "@open-design/contracts";
+import { velaApiUrl } from "../integrations/vela.js";
 
 export function registerVelaReferralRoutes(
   app: Express,
@@ -20,7 +21,7 @@ export function registerVelaReferralRoutes(
           res.status(401).json({ error: "vela_control_key_required" });
           return;
         }
-        const response = await fetch(new URL(upstreamPath, context.apiUrl), {
+        const response = await fetch(velaApiUrl(context.apiUrl, upstreamPath), {
           headers: {
             authorization: `Bearer ${context.controlKey}`,
             accept: "application/json",

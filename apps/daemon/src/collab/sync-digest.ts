@@ -18,7 +18,7 @@
 // pointed at anything else resolves to null rather than dialing production —
 // the same gate `startHubEventsSubscriber`'s endpoint resolver uses.
 
-import { readVelaControlApiContext } from '../integrations/vela.js';
+import { readVelaControlApiContext, velaApiUrl } from '../integrations/vela.js';
 
 /** The two faces whose payloads are big enough (and change rarely enough) to be
  *  worth reusing from a local snapshot. Workspace context and billing are
@@ -137,7 +137,7 @@ export function createSyncDigestReader(options: SyncDigestReaderOptions): SyncDi
     timer.unref?.();
     try {
       const response = await fetchImpl(
-        new URL('/api/v1/collab/sync-digest', session.apiUrl).toString(),
+        velaApiUrl(session.apiUrl, '/api/v1/collab/sync-digest').toString(),
         {
           headers: {
             authorization: `Bearer ${session.controlKey}`,

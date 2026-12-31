@@ -2,7 +2,7 @@ import {
   normalizeWorkspaceInviteCreateErrorCode,
   type WorkspaceInviteRole,
 } from '@open-design/contracts';
-import { readVelaControlApiContext } from '../integrations/vela.js';
+import { readVelaControlApiContext, velaApiUrl } from '../integrations/vela.js';
 
 // Daemon half of the invite CREATE flow (the inviter/host side of the B-C invite
 // contract). The team switcher's "邀请同事" dialog collects { email, role } rows
@@ -73,7 +73,7 @@ export async function createWorkspaceInvite(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   try {
-    const response = await fetchImpl(new URL(createInvitePath(workspaceId), session.apiUrl), {
+    const response = await fetchImpl(velaApiUrl(session.apiUrl, createInvitePath(workspaceId)), {
       method: 'POST',
       headers: {
         authorization: `Bearer ${session.controlKey}`,

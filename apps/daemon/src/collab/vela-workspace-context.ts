@@ -21,6 +21,7 @@ import {
   readVelaControlApiContext,
   type VelaControlApiContext,
   type VelaUser,
+  velaApiUrl,
 } from '../integrations/vela.js';
 import type { HubEventsEndpoint } from './hub-events-subscriber.js';
 import {
@@ -363,7 +364,7 @@ export function createVelaWorkspaceContextProvider(
         // This explicit header asks B to authorize this workspace without
         // reading or changing the account's global active selection. Keep the
         // session captured for the original directory read across both calls.
-        const response = await fetchImpl(new URL('/api/v1/workspaces/current', session.apiUrl), {
+        const response = await fetchImpl(velaApiUrl(session.apiUrl, '/api/v1/workspaces/current'), {
           method: 'GET',
           headers: {
             authorization: `Bearer ${session.controlKey}`,
@@ -526,7 +527,7 @@ function createVelaWorkspaceHubEventsEndpoint(
   const workspaceId = workspaceIdInput.trim();
   if (!workspaceId || !session?.controlKey || !session.apiUrl) return null;
   return {
-    url: new URL('/api/v1/collab/events', session.apiUrl).toString(),
+    url: velaApiUrl(session.apiUrl, '/api/v1/collab/events').toString(),
     workspaceId,
     identityKey: velaWorkspaceDirectoryIdentityForSession(session),
     headers: {
@@ -911,7 +912,7 @@ export async function fetchVelaWorkspaceDirectory(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetchImpl(new URL('/api/v1/workspaces', session.apiUrl), {
+    const response = await fetchImpl(velaApiUrl(session.apiUrl, '/api/v1/workspaces'), {
       method: 'GET',
       headers: { authorization: `Bearer ${session.controlKey}` },
       signal: controller.signal,
