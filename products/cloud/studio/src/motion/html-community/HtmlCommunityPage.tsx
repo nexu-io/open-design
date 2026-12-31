@@ -3,12 +3,13 @@ import { toPublic } from '../../../../shared/public-base';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type {
-  HtmlCommunityCategory,
-  HtmlCommunityFeedResponse,
-  HtmlCommunityItem,
-  HtmlCommunitySortMode,
-  HtmlUserFollows,
+import {
+  isVisibleInPublicHtmlCommunity,
+  type HtmlCommunityCategory,
+  type HtmlCommunityFeedResponse,
+  type HtmlCommunityItem,
+  type HtmlCommunitySortMode,
+  type HtmlUserFollows,
 } from '../../../../shared/html-community';
 import { localizedHtmlCommunityPath, getHtmlCommunityLocaleCopy, parseLocalizedHtmlCommunityPath } from '../../../../shared/localized-html-community';
 import { useI18n } from '../../i18n/I18n';
@@ -467,7 +468,12 @@ export function HtmlCommunityPage({
   const copyItemLink = async (item: HtmlCommunityItem) => {
     const { shareUrl } = htmlItemForDisplay(item);
     if (!shareUrl) return;
-    const full = shareUrl.startsWith('/') ? `${window.location.origin}${toPublic(shareUrl)}` : shareUrl;
+    const isPublicSandboxShare =
+      isVisibleInPublicHtmlCommunity(item)
+      && /(?:^|\/)(?:share\/html|html-community\/preview)(?:\/|$)/i.test(shareUrl);
+    const full = isPublicSandboxShare
+      ? `${window.location.origin}${toPublic(localizedHtmlCommunityPath(locale, item.slug || item.id))}`
+      : (shareUrl.startsWith('/') ? `${window.location.origin}${toPublic(shareUrl)}` : shareUrl);
     trackHtmlExploreAction('copy_link', { page: 'explore', area: 'explore_feed', item });
     // fail-open: clipboard API may be restricted in non-HTTPS or unfocused frames
     await navigator.clipboard.writeText(full).catch(() => {});

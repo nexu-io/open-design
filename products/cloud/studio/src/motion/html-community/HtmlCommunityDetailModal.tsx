@@ -59,6 +59,14 @@ function resolveCanonicalShareUrl(
   if (!item) return '';
   const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
   const raw = item.shareUrl?.trim() ?? '';
+  if (
+    allowFallbackToDetailPage
+    && isVisibleInPublicHtmlCommunity(item)
+    && (!raw || /(?:^|\/)(?:share\/html|html-community\/preview)(?:\/|$)/i.test(raw))
+  ) {
+    const canonicalPath = toPublic(localizedHtmlCommunityPath(communityLocale, item.slug || item.id));
+    return origin ? `${origin}${canonicalPath}` : canonicalPath;
+  }
   if (!raw) {
     if (!allowFallbackToDetailPage) return '';
     const canonicalPath = toPublic(localizedHtmlCommunityPath(communityLocale, item.slug || item.id));
