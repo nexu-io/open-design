@@ -75,7 +75,8 @@ export function StudioLauncherModelPicker({
     return saved;
   }, [isOdi, desktopLocal.available, desktopLocal.connecting, desktopLocal.snapshot, cloudGuest, isCloudOnly]);
 
-  const initialBootstrap = useMemo(() => {
+  // Initial state snapshot on mount only — subsequent updates are driven by effects & user picks.
+  const [initialBootstrap] = useState(() => {
     const remembered = resolveRemembered(readRememberedComposerSelection());
     if (remembered) {
       return { selection: remembered, userPicked: true };
@@ -95,7 +96,7 @@ export function StudioLauncherModelPicker({
         : { engine: 'antigravity', model: 'default', reasoning: 'default' }) satisfies AgentSelection,
       userPicked: false,
     };
-  }, []);
+  });
 
   const [selection, setSelection] = useState<AgentSelection>(() => initialBootstrap.selection);
   const [browsingEngine, setBrowsingEngine] = useState<SuperAgentEngine>(selection.engine);

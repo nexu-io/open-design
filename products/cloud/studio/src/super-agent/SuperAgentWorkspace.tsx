@@ -952,7 +952,8 @@ export function SuperAgentWorkspace({
     return saved;
   }, [desktopLocal.available, desktopLocal.connecting, desktopLocal.snapshot, cloudGuest, isCloudOnly]);
 
-  const initialWorkspaceSelection = useMemo(() => {
+  // Initial mount snapshot only.
+  const [initialWorkspaceSelection] = useState(() => {
     if (!chatId) {
       const remembered = resolveRememberedWorkspaceSelection(readRememberedComposerSelection());
       if (remembered) return { selection: remembered, userPicked: true };
@@ -963,7 +964,7 @@ export function SuperAgentWorkspace({
         : { engine: 'antigravity', model: 'default', reasoning: 'default' }) satisfies AgentSelection,
       userPicked: false,
     };
-  }, []);
+  });
 
   const [selection, setSelection] = useState<AgentSelection>(() => initialWorkspaceSelection.selection);
   const prevDesktopEpochRef = useRef<number>(desktopLocal.available ? (desktopLocal.epoch ?? 0) : 0);
