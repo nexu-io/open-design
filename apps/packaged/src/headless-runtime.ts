@@ -16,6 +16,7 @@ import {
 } from "@open-design/sidecar";
 import { releaseChannelFromNamespace, releaseChannelFromVersion } from "@open-design/release";
 
+import { isPackagedBackgroundRequest } from "./launch-intent.js";
 import type { PackagedConfig } from "./config.js";
 import { confirmPackagedLauncherRuntime, resolvePackagedLauncherRuntime } from "./launcher-runtime.js";
 import { resolvePackagedNamespacePaths } from "./paths.js";
@@ -111,7 +112,7 @@ export async function acquirePackagedHeadlessStartup(
 export function parsePackagedHeadlessRequest(
   argv: readonly string[],
 ): PackagedHeadlessRequest {
-  const headless = argv.includes("--headless");
+  const headless = isPackagedBackgroundRequest(argv);
   const installIndex = argv.indexOf("--mcp-install");
   if (installIndex === -1) return { headless, mcpInstallAgent: null };
   if (!headless) {

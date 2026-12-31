@@ -65,6 +65,51 @@ describe("waitForLauncherAfterQuit", () => {
 });
 
 describe("inspectExistingDesktopForLauncher", () => {
+  it.each([
+    ["runtime", true, false, undefined],
+    ["runtime", false, false, undefined],
+    ["runtime", true, false, "0.26.0"],
+    ["headless", false, true, "0.26.0"],
+    ["headless", false, false, "0.26.0"],
+  ] as const)("preserves an existing %s owner for background requests (visible=%s, restorable=%s, incoming=%s)", async (mode, windowVisible, restorable, incomingVersion) => {
+    const root = await mkdtemp(join(tmpdir(), "od-launcher-background-"));
+    const invoke = vi.fn();
+    const stop = vi.fn();
+    const getStatus = vi.fn(async () => ({
+      pid: 4321, state: "running", windowVisible, restorable,
+      update: { currentVersion: "0.25.0" }, url: "http://127.0.0.1:1234",
+    }));
+    try {
+      await expect(inspectExistingDesktopForLauncher({ ...stamp(), mode: "headless" }, {
+        getStatus: getStatus as never, modes: [mode], incomingVersion,
+        invoke: invoke as never, stopSidecar: stop, paths: fakePaths(root),
+      })).resolves.toEqual({ action: "exit", reason: mode === "headless" ? "existing-headless" : "existing-background" });
+      expect(invoke).not.toHaveBeenCalled();
+      expect(stop).not.toHaveBeenCalled();
+      expect(getStatus).toHaveBeenCalledTimes(1);
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it("shows a hidden runtime desktop without replacing its owner", async () => {
+    const root = await mkdtemp(join(tmpdir(), "od-launcher-hidden-"));
+    const invoke = vi.fn(async () => ({ accepted: true }));
+    const stop = vi.fn();
+    try {
+      await expect(inspectExistingDesktopForLauncher(stamp(), {
+        getStatus: vi.fn(async (target: SidecarStamp) => target.app === APP_KEYS.DESKTOP
+          ? { pid: 1234, state: "running", windowVisible: false }
+          : { state: "running", url: "http://127.0.0.1:1234" }) as never,
+        invoke: invoke as never, stopSidecar: stop, paths: fakePaths(root),
+      })).resolves.toEqual({ action: "exit", reason: "existing-focused" });
+      expect(invoke).toHaveBeenCalledWith(stamp(), "show", {}, { timeoutMs: 800 });
+      expect(stop).not.toHaveBeenCalled();
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
   it("continues when no stamped desktop answers", async () => {
     const root = await mkdtemp(join(tmpdir(), "od-launcher-inspect-"));
     try {
@@ -158,7 +203,10 @@ describe("inspectExistingDesktopForLauncher", () => {
       })).resolves.toEqual({ action: "exit", reason: "existing-focused" });
       expect(invoke).toHaveBeenCalledWith({ ...stamp(), mode: "headless" }, "show", { deeplinkUrl: deeplink }, { timeoutMs: 800 });
       expect(stop).not.toHaveBeenCalled();
-      expect(await readFile(join(root, "logs", "launcher", "after-quit.log"), "utf8")).toContain("action=restore reason=restorable-headless");
+      const log = await readFile(join(root, "logs", "launcher", "after-quit.log"), "utf8");
+      expect(log).toContain("action=restore reason=restorable-headless");
+      expect(log).toContain(`show-request namespace=${stamp().namespace} requestPid=${process.pid} requestParentPid=${process.ppid} requestMode=runtime ownerMode=headless source=launcher deeplink=true`);
+      expect(log).not.toContain(deeplink);
     } finally {
       await rm(root, { force: true, recursive: true });
     }
@@ -226,8 +274,7 @@ describe("inspectExistingDesktopForLauncher", () => {
         stopSidecar: stop,
       })).resolves.toEqual({ action: "exit", reason: "existing-headless" });
       expect(getStatus).toHaveBeenCalledWith(ownerStamp, { timeoutMs: 350 });
-      expect(getStatus).toHaveBeenCalledWith({ ...ownerStamp, app: APP_KEYS.DAEMON }, { timeoutMs: 350 });
-      expect(getStatus).toHaveBeenCalledWith({ ...ownerStamp, app: APP_KEYS.WEB }, { timeoutMs: 350 });
+      expect(getStatus.mock.calls.every(([target]) => target.app === APP_KEYS.DESKTOP)).toBe(true);
       expect(stop).not.toHaveBeenCalled();
     } finally {
       await rm(root, { force: true, recursive: true });

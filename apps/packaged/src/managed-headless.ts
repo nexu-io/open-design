@@ -157,7 +157,9 @@ export function createDeferredDesktopController<THandle extends DesktopHandleSha
       throw new Error("packaged desktop sidecar is not running");
     },
     async status() {
-      if (current != null) return await current.status();
+      // The generation keeps its headless stamp after restoration. Preserve
+      // its SHOW capability when the user later hides the desktop window.
+      if (current != null) return { ...await current.status(), restorable: true };
       return { ...options.headlessStatus(), restorable: true, windowVisible: false };
     },
     async stop() {

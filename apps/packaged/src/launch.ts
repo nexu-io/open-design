@@ -5,6 +5,7 @@ import { userInfo } from "node:os";
 
 import { app } from "electron";
 
+import { isPackagedBackgroundRequest } from "./launch-intent.js";
 import { PackagedPathAccessError } from "./errors.js";
 import type { PackagedNamespacePaths } from "./paths.js";
 
@@ -160,7 +161,8 @@ export function createPackagedSecondInstanceHandoff() {
         controls.dispatchDeeplink(url);
       }
     },
-    handle(deeplinkUrl: string | null): void {
+    handle(deeplinkUrl: string | null, argv: readonly string[] = []): void {
+      if (isPackagedBackgroundRequest(argv)) return;
       if (controls != null) {
         // Once desktop startup reaches onDesktopReady, its own second-instance
         // listener is attached before Electron can deliver another event. Keep

@@ -94,6 +94,17 @@ describe("verifyPackagedDataRootWritable", () => {
 });
 
 describe("claimPackagedSingleInstanceLock", () => {
+  it.each(["--headless", "--od-mcp-managed"])("never queues or shows a background second instance (%s)", (flag) => {
+    const handoff = createPackagedSecondInstanceHandoff();
+    const show = vi.fn();
+    const dispatchDeeplink = vi.fn();
+    handoff.handle("opendesign://workspace/open", [flag]);
+    handoff.attach({ show, dispatchDeeplink });
+    handoff.handle("opendesign://workspace/open", [flag]);
+    expect(show).not.toHaveBeenCalled();
+    expect(dispatchDeeplink).not.toHaveBeenCalled();
+  });
+
   it("registers a second-instance focus callback when the lock is acquired", () => {
     const listeners = new Map<string, (event: unknown, argv: string[]) => void>();
     const app = {
