@@ -130,7 +130,8 @@ export function resolvePlanLabelTier(sources: PlanTierSources): string | null {
 export function isTopPlanTier(tier: string | null | undefined): boolean {
   const normalized = tier?.trim().toLowerCase() ?? '';
   if (!isTeamPlanTier(normalized)) return false;
-  return normalized.split(/[_-]+/).filter(Boolean).includes('max');
+  const segments = normalized.split(/[_-]+/).filter(Boolean);
+  return segments.includes('max') || segments.includes('ultra');
 }
 
 /**
@@ -150,7 +151,8 @@ export function isTopPlanTier(tier: string | null | undefined): boolean {
 export function isMaxPlanTier(tier: string | null | undefined): boolean {
   const normalized = tier?.trim().toLowerCase() ?? '';
   if (!normalized) return false;
-  return normalized.split(/[_-]+/).filter(Boolean).includes('max');
+  const segments = normalized.split(/[_-]+/).filter(Boolean);
+  return segments.includes('max') || segments.includes('ultra');
 }
 
 /**

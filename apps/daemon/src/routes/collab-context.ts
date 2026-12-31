@@ -907,6 +907,22 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
       const preflight = await (deps.fetchBillingFundingCheck ?? ((id, model) =>
         fetchVelaBillingFundingCheck(id, model, { configuredEnv: configuredEnv() })))(workspaceId, modelId);
       if (!preflight || preflight.workspaceId !== workspaceId || preflight.modelId !== modelId) {
+        const reason = !preflight
+          ? 'upstream_or_parse_unavailable'
+          : preflight.workspaceId !== workspaceId
+            ? 'workspace_id_mismatch'
+            : 'model_id_mismatch';
+        console.warn('[collab-context] billing preflight unavailable', {
+          error: 'billing_preflight_unavailable',
+          reason,
+          hasModelId: Boolean(modelId),
+        });
+        recordDiagnosticFailure({
+          source: 'local-api',
+          operation: '/api/workspace/billing/preflight',
+          status: 503,
+          workspaceId,
+        });
         return res.status(503).json({ error: 'billing_preflight_unavailable' });
       }
       return res.json({ preflight });
@@ -914,6 +930,18 @@ export function registerCollabContextRoutes(app: Express, deps: RegisterCollabCo
       if (error instanceof VelaFundingCheckUnsupportedError) return res.status(404).json({ error: 'billing_preflight_unsupported' });
       const status = velaWorkspaceAuthorizationStatus(error);
       if (status) return res.status(status).json({ error: status === 401 ? 'no_session' : 'workspace_not_authorized' });
+      console.warn('[collab-context] billing preflight failed', {
+        error: 'billing_preflight_unavailable',
+        reason: 'unexpected_error',
+        errorName: error instanceof Error ? error.name : typeof error,
+      });
+      recordDiagnosticFailure({
+        source: 'local-api',
+        operation: '/api/workspace/billing/preflight',
+        status: 503,
+        workspaceId,
+        error,
+      });
       return res.status(503).json({ error: 'billing_preflight_unavailable' });
     }
   });

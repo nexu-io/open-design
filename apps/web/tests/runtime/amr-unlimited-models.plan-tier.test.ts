@@ -8,11 +8,13 @@ describe('planUnlimitedTier', () => {
     ['Plus', 'plus'],
     ['pro', 'pro'],
     ['MAX', 'max'],
+    ['ultra', 'ultra'],
+    ['Ultra', 'ultra'],
   ] as const)('reads the personal tier %s', (raw, expected) => {
     expect(planUnlimitedTier(raw)).toBe(expected);
   });
 
-  it.each([['team_plus', 'plus'], ['team-pro', 'pro'], ['team_max_yearly', 'max']] as const)(
+  it.each([['team_plus', 'plus'], ['team-pro', 'pro'], ['team_max_yearly', 'max'], ['team_ultra_yearly', 'ultra']] as const)(
     'reads the team seat tier %s for display only', (raw, expected) => {
       expect(planUnlimitedTier(raw)).toBe(expected);
     },

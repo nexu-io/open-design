@@ -77,7 +77,7 @@ describe.each(['zh-CN', 'en'] as const)('K6 C-01 reset rows (U001/UI-002) — %s
     expect(plan.queryByText(/明细暂不可用|Details unavailable/)).toBeNull();
   }
 
-  it.each(['go', 'plus', 'pro', 'max'] as const)('%s keeps quota and progress with resetsAt=null and no reset placeholder', tier => {
+  it.each(['go', 'plus', 'pro', 'max', 'ultra'] as const)('%s keeps quota and progress with resetsAt=null and no reset placeholder', tier => {
     expectQuotaWithoutReset(view(tier, '24', 75, null), 75, tier === 'go' ? 2 : 1);
   });
   it('keeps explicit zero quota and progress with resetsAt=null', () => {
@@ -135,7 +135,8 @@ const cases: Array<[string, WorkspaceQuotaTier, string, number]> = [
   ['E01', 'free', '0.50', 75], ['E03', 'go', '24', 75], ['E04', 'pro', '24', 75],
   ['E06', 'pro', '24', 0], ['E07', 'go', '0', 0], ['E09', 'free', '24', 75],
   ['E13', 'plus', '24', 75], ['E14', 'max', '24', 75], ['E15', 'go', '0', 75],
-  ['E16', 'plus', '0', 75], ['E17', 'pro', '0', 75], ['E18', 'max', '0', 75], ['A11', 'free', '0', 75],
+  ['E16', 'plus', '0', 75], ['E17', 'pro', '0', 75], ['E18', 'max', '0', 75],
+  ['E19', 'ultra', '112.70', 75], ['A11', 'free', '0', 75],
 ];
 describe('C-01 state and role matrix (VIEW-001/002/021)', () => {
   for (const [id, tier, balance, percent] of cases) {
@@ -148,11 +149,12 @@ describe('C-01 state and role matrix (VIEW-001/002/021)', () => {
       expect(screen.queryByText('未订阅')).toBeNull();
       expect(Boolean(screen.queryByText('订阅套餐后可用'))).toBe(tier === 'free');
       for (const bar of screen.queryAllByRole('progressbar')) expect(bar.getAttribute('aria-valuenow')).toBe(String(tier === 'free' ? 0 : percent));
-      const action = tier === 'max' ? '充值' : '升级';
+      const isTopTier = tier === 'max' || tier === 'ultra';
+      const action = isTopTier ? '充值' : '升级';
       if (role === 'owner') {
         expect(screen.getByText('额度全员共用')).toBeTruthy();
         fireEvent.click(screen.getByRole('button', { name: action }));
-        expect(window.open).toHaveBeenLastCalledWith(quotaPopoverConsoleUrl('local', 'workspace-a', tier === 'max' ? 'recharge' : 'plans'), '_blank', 'noopener,noreferrer');
+        expect(window.open).toHaveBeenLastCalledWith(quotaPopoverConsoleUrl('local', 'workspace-a', isTopTier ? 'recharge' : 'plans'), '_blank', 'noopener,noreferrer');
       } else {
         expect(screen.getByText('升级或充值请联系 Owner')).toBeTruthy();
         expect(screen.queryByRole('button', { name: /升级|充值/ })).toBeNull();

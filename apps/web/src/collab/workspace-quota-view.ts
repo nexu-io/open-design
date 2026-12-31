@@ -1,7 +1,17 @@
-import type { WorkspaceBillingResponse, WorkspaceCollabContext } from '@open-design/contracts';
+import {
+  WORKSPACE_CODING_PLAN_TIERS,
+  type WorkspaceBillingResponse,
+  type WorkspaceCodingPlanTier,
+  type WorkspaceCollabContext,
+} from '@open-design/contracts';
 import { workspaceBillingBalanceUsd, workspaceBillingSnapshotForContext, workspaceBillingRuntimeProjectionIsUsable } from './useWorkspaceContext';
 
-export type WorkspaceQuotaTier = 'free' | 'go' | 'plus' | 'pro' | 'max';
+export type WorkspaceQuotaTier = 'free' | WorkspaceCodingPlanTier;
+
+const WORKSPACE_QUOTA_TIERS: readonly WorkspaceQuotaTier[] = [
+  'free',
+  ...WORKSPACE_CODING_PLAN_TIERS,
+];
 
 /** Presentation values, not a new daemon/CLI wire contract. */
 export interface WorkspaceQuotaView {
@@ -79,7 +89,7 @@ export function workspaceDesignPlanWindows(snapshot: unknown): WorkspaceQuotaVie
 
 export function workspaceQuotaTier(raw: string | null | undefined): WorkspaceQuotaTier | null {
   const parts = raw?.trim().toLowerCase().split(/[_-]+/) ?? [];
-  return (['free', 'go', 'plus', 'pro', 'max'] as const).find(tier => parts.includes(tier)) ?? null;
+  return WORKSPACE_QUOTA_TIERS.find(tier => parts.includes(tier)) ?? null;
 }
 
 export function workspaceQuotaView({ context, response, tier, balanceUsd }: {

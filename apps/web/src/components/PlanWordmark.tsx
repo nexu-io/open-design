@@ -5,7 +5,7 @@
 
 import { isTeamPlanTier } from '../collab/team-plan';
 
-export type PlanBadgeTier = 'free' | 'go' | 'plus' | 'pro' | 'max' | 'team';
+export type PlanBadgeTier = 'free' | 'go' | 'plus' | 'pro' | 'max' | 'ultra' | 'team';
 
 /** The tier sources a badge can be derived from; pass whichever are in scope. */
 export interface PlanBadgeSources {
@@ -76,6 +76,7 @@ export function planBadgeTierForLabel(label: string): PlanBadgeTier | null {
   if (normalized.includes('plus')) return 'plus';
   if (normalized.includes('pro')) return 'pro';
   if (normalized.includes('max')) return 'max';
+  if (normalized.includes('ultra')) return 'ultra';
   if (normalized.includes('free') || label.includes('免费')) return 'free';
   return null;
 }
@@ -88,6 +89,7 @@ const VIEW_BOX: Record<PlanWordmarkTier, { width: number; height: number }> = {
   plus: { width: 114, height: 49 },
   pro: { width: 108, height: 49 },
   max: { width: 114, height: 49 },
+  ultra: { width: 124, height: 49 },
   team: { width: 136, height: 49 },
 };
 
@@ -125,6 +127,14 @@ const PATHS: Record<PlanWordmarkTier, string[]> = {
     'M71.5 37.5L75.4846 37.5L94.5923 11.5H98.5',
     'M2.5 47.5L2.5 11.5L6.92857 11.5L15.7857 36.4999L20.2143 36.5L29.0714 11.5L33.5 11.5L33.5 39.5',
     'M43.5 18.5L43.5 16.4999C43.5001 13.7385 45.7386 11.5 48.5 11.5H59.5C62.2614 11.5 64.5 13.7386 64.5 16.5V32.5C64.5 35.2614 62.2614 37.5 59.5 37.5H49.9613C46.3928 37.5 43.5 34.6072 43.5 31.0387C43.5 27.4703 46.3928 24.5775 49.9613 24.5775H58.5615',
+  ],
+  ultra: [
+    'M0.5 2.5H99.5C111.65 2.5 121.5 12.3497 121.5 24.5C121.5 36.6503 111.65 46.5 99.5 46.5H0',
+    'M2.5 9.5V26C2.5 32.3513 7.6487 37.5 14 37.5C20.3513 37.5 25.5 32.3513 25.5 26V9.5',
+    'M35.5 8.5V39.5',
+    'M47.5 8.5V30.5C47.5 34.366 50.634 37.5 54.5 37.5H56M41.5 16.5H55',
+    'M62.5 39.5V25.4869C62.5 21.6308 63.8579 18.3357 66.5736 15.6014C69.2893 12.8671 72.5707 11.5 76.418 11.5',
+    'M80.5 18.5L80.5 16.4999C80.5001 13.7385 82.7386 11.5 85.5 11.5H96.5C99.2614 11.5 101.5 13.7386 101.5 16.5V32.5C101.5 35.2614 99.2614 37.5 96.5 37.5H86.9613C83.3928 37.5 80.5 34.6072 80.5 31.0387C80.5 27.4703 83.3928 24.5775 86.9613 24.5775H95.5615',
   ],
   go: [
     'M1 2.5h63c12 0 21.5 9.8 21.5 22S76 46.5 64 46.5H1',

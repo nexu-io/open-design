@@ -1063,6 +1063,26 @@ export interface WorkspaceRequestConcurrencyResponse {
   requestConcurrencyHint?: WorkspaceRequestConcurrencyHint | null;
 }
 
+export const WORKSPACE_CODING_PLAN_TIERS = [
+  'go',
+  'plus',
+  'pro',
+  'max',
+  'ultra',
+] as const;
+
+export type WorkspaceCodingPlanTier =
+  (typeof WORKSPACE_CODING_PLAN_TIERS)[number];
+
+export function isWorkspaceCodingPlanTier(
+  value: unknown,
+): value is WorkspaceCodingPlanTier {
+  return (
+    typeof value === 'string'
+    && (WORKSPACE_CODING_PLAN_TIERS as readonly string[]).includes(value)
+  );
+}
+
 export interface WorkspaceBillingPreflight {
   schemaVersion: 1;
   workspaceId: string;
@@ -1086,7 +1106,7 @@ export interface WorkspaceBillingPreflight {
     workspaceId: string;
     generatedAt: string;
     eligible: boolean;
-    tier: 'go' | 'plus' | 'pro' | 'max' | null;
+    tier: WorkspaceCodingPlanTier | null;
     windows: Array<{
       policyId: string;
       durationSeconds: number;

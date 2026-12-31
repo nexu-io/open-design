@@ -17,6 +17,8 @@ describe('canUpgradeVelaPlan', () => {
   it('is not upgradeable at the top tier', () => {
     expect(canUpgradeVelaPlan('max')).toBe(false);
     expect(canUpgradeVelaPlan('MAX')).toBe(false);
+    expect(canUpgradeVelaPlan('ultra')).toBe(false);
+    expect(canUpgradeVelaPlan('ULTRA')).toBe(false);
   });
 
   it('is NOT upgradeable for an unknown plan (signed in, billing not yet resolved)', () => {

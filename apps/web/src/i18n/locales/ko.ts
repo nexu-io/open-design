@@ -953,6 +953,7 @@ export const ko: Dict = {
   "entry.billingTierPro": "Pro",
   "entry.billingTierPlus": "Plus",
   "entry.billingTierMax": "Max",
+  "entry.billingTierUltra": "Ultra",
   "entry.billingTierGo": "Go",
   "entry.billingFamilyCreator": "크리에이터 멤버십",
   "entry.creditsAria": "{tier} · credits remaining",

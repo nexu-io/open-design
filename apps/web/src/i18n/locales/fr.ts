@@ -953,6 +953,7 @@ export const fr: Dict = {
   "entry.billingTierPro": "Pro",
   "entry.billingTierPlus": "Plus",
   "entry.billingTierMax": "Max",
+  "entry.billingTierUltra": "Ultra",
   "entry.billingTierGo": "Go",
   "entry.billingFamilyCreator": "Créateur",
   "entry.creditsAria": "{tier} · allocation restante",

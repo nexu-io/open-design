@@ -201,13 +201,56 @@ describe('independent billing preflight', () => {
     }
   });
   it('keeps sign-in, permission and unavailable funding responses distinct', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const read = vi.fn().mockRejectedValueOnce(new Error('API request failed with status 401'))
       .mockRejectedValueOnce(new Error('API request failed with status 403')).mockResolvedValueOnce(null);
     const api = await startContextServer({ fetchBillingFundingCheck: read });
     expect((await api.req('/api/workspace/billing/preflight?workspaceId=wm-1')).status).toBe(401);
     expect((await api.req('/api/workspace/billing/preflight?workspaceId=wm-1')).status).toBe(403);
     expect((await api.req('/api/workspace/billing/preflight?workspaceId=wm-1')).status).toBe(503);
+    expect(warn).toHaveBeenCalledWith(
+      '[collab-context] billing preflight unavailable',
+      expect.objectContaining({
+        error: 'billing_preflight_unavailable',
+        reason: 'upstream_or_parse_unavailable',
+      }),
+    );
     expect((await api.req('/api/workspace/billing/preflight')).status).toBe(400);
+    warn.mockRestore();
+  });
+
+  it('returns 200 for Ultra codingPlan.tier preflight responses', async () => {
+    const ultraPreflight = {
+      schemaVersion: 1 as const,
+      workspaceId: 'wm-1',
+      workspaceMemberId: 'member-ultra',
+      modelId: 'model',
+      generatedAt: new Date().toISOString(),
+      balanceUsd: '112.70',
+      modelCovered: true,
+      funding: 'coding_plan' as const,
+      fundingCheck: 'available' as const,
+      codingPlan: {
+        workspaceId: 'wm-1',
+        generatedAt: new Date().toISOString(),
+        eligible: true,
+        tier: 'ultra' as const,
+        windows: [{
+          policyId: '7d',
+          durationSeconds: 604800,
+          resetMode: 'anchored_recurring' as const,
+          usedCredits: '0',
+          limitCredits: '1000',
+          remainingCredits: '1000',
+          windowStart: null,
+          resetsAt: null,
+        }],
+      },
+    };
+    const api = await startContextServer({ fetchBillingFundingCheck: async () => ultraPreflight });
+    const response = await api.req('/api/workspace/billing/preflight?workspaceId=wm-1&modelId=model');
+    expect(response.status).toBe(200);
+    expect(response.body.preflight).toEqual(ultraPreflight);
   });
 });
 
