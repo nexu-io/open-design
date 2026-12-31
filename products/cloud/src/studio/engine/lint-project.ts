@@ -38,6 +38,10 @@ import {
   type VirtualProjectReader,
 } from '../virtual-project-store.ts';
 
+export type LintReader = Pick<VirtualProjectReader, 'readText' | 'exists' | 'getBlobMetadata'> & {
+  listFiles(): readonly { path: string }[];
+};
+
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac', '.opus', '.aif', '.aiff']);
 const PAGES_OPENED_BESIDE_INDEX = new Set(['caption-skin.html', 'podcast-lanes.html']);
 const HEVC_CODEC_RE = /^(?:hevc|h265|hev1|hvc1)$/i;
@@ -98,7 +102,7 @@ function querySelectorAllDeep(root: ParentNode, selector: string): Element[] {
 }
 
 function collectExternalStylesVirtual(
-  project: VirtualProjectReader,
+  project: LintReader,
   html: string,
   compSrcPath?: string,
 ): NonNullable<HyperframeLinterOptions['externalStyles']> {
@@ -120,7 +124,8 @@ function collectExternalStylesVirtual(
 }
 
 function collectExternalScriptsVirtual(
-  project: VirtualProjectReader,
+  project: LintReader,
+  skipped: Set<string>,
   html: string,
   compSrcPath?: string,
 ): NonNullable<HyperframeLinterOptions['externalScripts']> {
@@ -135,7 +140,11 @@ function collectExternalScriptsVirtual(
       resolveVirtualPath(baseDir, cleanAssetUrl(src)) ?? resolveVirtualPath('', cleanAssetUrl(src));
     if (!resolved) continue;
     const content = project.readText(resolved);
-    if (content === null || BUNDLED_SCRIPT_DIGESTS.has(contentDigest(content))) continue;
+    if (content === null) continue;
+    if (BUNDLED_SCRIPT_DIGESTS.has(contentDigest(content))) {
+      skipped.add(resolved);
+      continue;
+    }
     const attrs = Array.from(script.attributes)
       .map((a) => `${a.name}="${a.value}"`)
       .join(' ');
@@ -144,7 +153,7 @@ function collectExternalScriptsVirtual(
   return out;
 }
 
-function extractDeclaredFontFamilies(project: VirtualProjectReader, htmlSources: readonly HtmlSourceEntry[]): string[] {
+function extractDeclaredFontFamilies(project: LintReader, htmlSources: readonly HtmlSourceEntry[]): string[] {
   const families = new Set<string>();
   const fontFaceRe = /@font-face\s*\{[^}]*font-family\s*:\s*(?:"([^"]+)"|'([^']+)'|([^;}\n]+))/gi;
   const scan = (text: string) => {
@@ -163,7 +172,7 @@ function extractDeclaredFontFamilies(project: VirtualProjectReader, htmlSources:
 }
 
 function resolveProjectRelativeAsset(
-  project: VirtualProjectReader,
+  project: LintReader,
   rawSrc: string,
   compSrcPath?: string,
 ): { resolved: string | null; clean: string } {
@@ -181,7 +190,7 @@ function resolveProjectRelativeAsset(
 }
 
 function lintProjectAudioFilesVirtual(
-  project: VirtualProjectReader,
+  project: LintReader,
   htmlSources: readonly HtmlSourceEntry[],
 ): HyperframeLintFinding[] {
   const rootAudio = project
@@ -205,7 +214,7 @@ function lintProjectAudioFilesVirtual(
 }
 
 function lintMissingMediaAssetsVirtual(
-  project: VirtualProjectReader,
+  project: LintReader,
   htmlSources: readonly HtmlSourceEntry[],
 ): HyperframeLintFinding[] {
   const findings: HyperframeLintFinding[] = [];
@@ -290,7 +299,7 @@ function lintMissingMediaAssetsVirtual(
 }
 
 function lintStylesheetAndMaskAssetsVirtual(
-  project: VirtualProjectReader,
+  project: LintReader,
   htmlSources: readonly HtmlSourceEntry[],
 ): HyperframeLintFinding[] {
   const findings: HyperframeLintFinding[] = [];
@@ -352,7 +361,7 @@ function lintStylesheetAndMaskAssetsVirtual(
   return findings;
 }
 
-function lintMultipleRootCompositionsVirtual(project: VirtualProjectReader, mounted: ReadonlySet<string>): HyperframeLintFinding[] {
+function lintMultipleRootCompositionsVirtual(project: LintReader, mounted: ReadonlySet<string>): HyperframeLintFinding[] {
   const rootComps: string[] = [];
   for (const file of project.listFiles()) {
     if (file.path.includes('/') || !file.path.endsWith('.html') || file.path.startsWith('._')) continue;
@@ -405,7 +414,7 @@ function lintBlankRootWithStandaloneVirtual(
   ];
 }
 
-function collectCompositionGraph(project: VirtualProjectReader, entry: HtmlSourceEntry, standalone: boolean) {
+function collectCompositionGraph(project: LintReader, entry: HtmlSourceEntry, standalone: boolean) {
   const sources = new Map<string, HtmlSourceEntry>();
   const mounted = new Set<string>();
   const findings: HyperframeLintFinding[] = [];
@@ -464,7 +473,7 @@ function collectCompositionGraph(project: VirtualProjectReader, entry: HtmlSourc
 }
 
 function lintDuplicateAudioTracksVirtual(
-  project: VirtualProjectReader,
+  project: LintReader,
   rootHtml: string,
   entryFile: string,
 ): HyperframeLintFinding[] {
@@ -574,7 +583,7 @@ function lintDuplicateAudioTracksVirtual(
  * purely from PG `workspace_blobs.metadata` / `catalog_template_files.metadata` — ZERO `ffprobe`!
  */
 function lintVideoMetadataVirtual(
-  project: VirtualProjectReader,
+  project: LintReader,
   htmlSources: readonly HtmlSourceEntry[],
 ): HyperframeLintFinding[] {
   const findings: HyperframeLintFinding[] = [];
@@ -625,6 +634,7 @@ function lintVideoMetadataVirtual(
 }
 
 export interface DisklessLintSummary extends ProjectLintResult {
+  readonly skippedLibraryFiles: string[];
   readonly findings: HyperframeLintFinding[];
   readonly diagnostics: HyperframeLintFinding[];
   readonly errorCount: number;
@@ -638,7 +648,7 @@ export interface DisklessLintSummary extends ProjectLintResult {
  * Reads text from `VirtualProjectReader` and media metadata from PG `blobs.metadata` (ZERO disk, ZERO ffprobe).
  */
 export async function lintProjectInMemory(
-  project: VirtualProjectReader,
+  project: LintReader,
   options: {
     /** Render this file as its own standalone entry, regardless of its project role. */
     entryFile?: string;
@@ -665,6 +675,7 @@ export async function lintProjectInMemory(
       findings: [missing],
     };
     return {
+      skippedLibraryFiles: [],
       results: [{ file: entryFile, result: emptyRes, contentHash: contentDigest('') }],
       totalErrors: 1,
       totalWarnings: 0,
@@ -687,6 +698,7 @@ export async function lintProjectInMemory(
   const sources = scoped ? [entry] : projectSources;
   const checkProject = !standalone && !scoped;
   const projectFontFamilies = extractDeclaredFontFamilies(project, projectSources);
+  const skipped = new Set<string>();
   const results: ProjectLintResult['results'] = [];
 
   for (const { html, compSrcPath } of sources) {
@@ -708,7 +720,7 @@ export async function lintProjectInMemory(
       distributed: options.distributed ?? true,
       projectFontFamilies,
       externalStyles: collectExternalStylesVirtual(project, html, compSrcPath),
-      externalScripts: collectExternalScriptsVirtual(project, html, compSrcPath),
+      externalScripts: collectExternalScriptsVirtual(project, skipped, html, compSrcPath),
     });
     results.push({ file, result, contentHash: contentDigest(html) });
   }
@@ -752,6 +764,7 @@ export async function lintProjectInMemory(
   }
 
   return {
+    skippedLibraryFiles: [...skipped],
     results,
     totalErrors,
     totalWarnings,

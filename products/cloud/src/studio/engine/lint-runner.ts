@@ -1,0 +1,147 @@
+import { MessageChannel, Worker } from 'node:worker_threads';
+import { CloudError } from '../../contracts/errors.ts';
+import { projectLintDuration } from '../../observability/metrics.ts';
+import { listVirtualCompositions, type VirtualProjectReader } from '../virtual-project-store.ts';
+import type { DisklessLintSummary } from './lint-project.ts';
+import type { LintJob, LintReply } from './lint-worker.ts';
+
+type Outcome = 'success' | 'full' | 'timeout' | 'memory' | 'crash' | 'failed' | 'invalid' | 'aborted';
+class LintFailure extends CloudError {
+  readonly outcome: Outcome;
+  constructor(outcome: Outcome) {
+    super('SERVICE_UNAVAILABLE', 'The project check did not finish. Please try again.');
+    this.outcome = outcome;
+  }
+}
+
+function startWorker() {
+  return new Worker(new URL('./lint-worker.ts', import.meta.url), {
+    execArgv: [], env: {}, stdout: true, stderr: true,
+    resourceLimits: { maxOldGenerationSizeMb: 512, maxYoungGenerationSizeMb: 16, stackSizeMb: 4 },
+  });
+}
+
+// One reusable worker per API process. Queue loaders, not hydrated snapshots.
+export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000) {
+  let worker: Worker | undefined;
+  let busy = false;
+  const queue = new Set<() => void>();
+
+  async function acquire(signal?: AbortSignal) {
+    if (signal?.aborted) throw new LintFailure('aborted');
+    if (!busy) {
+      busy = true;
+      return;
+    }
+    if (queue.size >= 4) throw new LintFailure('full');
+    await new Promise<void>((resolve, reject) => {
+      const cleanup = () => {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', abort);
+        queue.delete(next);
+      };
+      const next = () => { cleanup(); resolve(); };
+      const abort = () => { cleanup(); reject(new LintFailure('aborted')); };
+      const timer = setTimeout(() => { cleanup(); reject(new LintFailure('timeout')); }, timeoutMs);
+      signal?.addEventListener('abort', abort, { once: true });
+      queue.add(next);
+    });
+  }
+
+  function ensureWorker() {
+    if (!worker) {
+      worker = createWorker();
+      const current = worker;
+      current.once('exit', () => { if (worker === current) worker = undefined; });
+      // Also handle errors between jobs. Active jobs classify errors below.
+      current.on('error', () => {});
+      current.unref();
+    }
+    return worker;
+  }
+
+  async function execute(project: VirtualProjectReader, compositionPath?: string, signal?: AbortSignal) {
+    const thread = ensureWorker();
+    thread.ref();
+    const { port1, port2 } = new MessageChannel();
+    const ready = new Int32Array(new SharedArrayBuffer(4));
+    let cleanup = () => {};
+    try {
+      return await new Promise<DisklessLintSummary>((resolve, reject) => {
+        const fail = (outcome: Outcome) => reject(new LintFailure(outcome));
+        const abort = () => fail('aborted');
+        const timer = setTimeout(() => fail('timeout'), timeoutMs);
+        const crash = () => fail('crash');
+        const error = (err: NodeJS.ErrnoException) => fail(err.code === 'ERR_WORKER_OUT_OF_MEMORY' ? 'memory' : 'crash');
+        const message = (reply: LintReply) => {
+          if ('result' in reply && Array.isArray(reply.result?.findings)) resolve(reply.result);
+          else if ('invalid' in reply && reply.invalid) reject(new CloudError('INVALID_ARGUMENT', reply.invalid));
+          else fail('failed');
+        };
+        cleanup = () => {
+          clearTimeout(timer);
+          signal?.removeEventListener('abort', abort);
+          thread.off('message', message).off('messageerror', crash).off('error', error).off('exit', crash);
+        };
+        signal?.addEventListener('abort', abort, { once: true });
+        thread.once('message', message).once('messageerror', crash).once('error', error).once('exit', crash);
+        port1.on('message', (path: string) => {
+          try {
+            port1.postMessage(project.readText(path));
+            Atomics.store(ready, 0, 1);
+            Atomics.notify(ready, 0);
+          } catch { fail('failed'); }
+        });
+        const files = project.listFiles().map(({ path, metadata }) => ({
+          path, durationSec: metadata?.durationSec, codec: metadata?.codec,
+        }));
+        thread.postMessage({ files, port: port2, ready, compositionPath } satisfies LintJob, [port2]);
+      });
+    } catch (error) {
+      worker = undefined;
+      await thread.terminate();
+      throw error;
+    } finally {
+      cleanup();
+      port1.close();
+      thread.unref();
+    }
+  }
+
+  async function run(load: () => Promise<VirtualProjectReader>, compositionPath?: string, signal?: AbortSignal) {
+    const start = performance.now();
+    let outcome: Outcome = 'failed';
+    let bytes = 'unknown';
+    let scenes = 'unknown';
+    try {
+      await acquire(signal);
+      try {
+        if (signal?.aborted) throw new LintFailure('aborted');
+        const project = await load();
+        if (signal?.aborted) throw new LintFailure('aborted');
+        const files = project.listFiles();
+        const size = files.reduce((n, file) => n + (file.isText ? file.sizeBytes : 0), 0);
+        const count = listVirtualCompositions(files).length;
+        bytes = size <= 262144 ? 'le256k' : size <= 1048576 ? 'le1m' : size <= 4194304 ? 'le4m' : 'gt4m';
+        scenes = count <= 1 ? 'le1' : count <= 5 ? 'le5' : count <= 15 ? 'le15' : 'gt15';
+        const result = await execute(project, compositionPath, signal);
+        outcome = 'success';
+        return result;
+      } finally {
+        const next = queue.values().next().value;
+        if (next) next();
+        else busy = false;
+      }
+    } catch (err) {
+      if (err instanceof LintFailure) outcome = err.outcome;
+      else if (err instanceof CloudError && err.code === 'INVALID_ARGUMENT') outcome = 'invalid';
+      throw err;
+    } finally {
+      projectLintDuration.observe({ outcome, bytes, scenes }, (performance.now() - start) / 1000);
+    }
+  }
+
+  return Object.assign(run, { warm: () => { ensureWorker(); } });
+}
+
+export const runProjectLint = createLintRunner();

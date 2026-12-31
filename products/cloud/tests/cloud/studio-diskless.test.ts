@@ -1,3 +1,4 @@
+import { registerLintResponsiveness } from './lint-responsiveness.ts';
 import { registerProjectCreationCases, type StudioTestOptions } from './studio-project-creation-cases.ts';
 import assert from 'node:assert/strict';
 import { buildProjectApiPath } from '../../studio/src/utils/projectRouting.ts';
@@ -942,6 +943,7 @@ describe('Pure In-Memory Hyperframes Engines (Bundle, Lint, Info, Timeline)', ()
 });
 
 describe('Diskless Studio HTTP Routes (ETag, HEAD direct, 302 headers, DOM & GSAP mutations, Render, Media)', () => {
+  registerLintResponsiveness(createStudioTestEnv);
   registerProjectCreationCases(createStudioTestEnv);
 
   it('acknowledges the project event stream after its subscriptions are ready', async () => {

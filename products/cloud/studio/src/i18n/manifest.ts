@@ -124,6 +124,7 @@ export const I18N_EXTENSION_SOURCES: readonly I18nExtensionSource[] = [
 ];
 
 export const COMPOSITION_ERROR_MESSAGES: readonly string[] = [
+  'The project check did not finish. Please try again.',
   'The project HTML is nested too deeply. Reduce the nesting and try again.',
   'Cannot read composition HTML. Check the root element in index.html and its linked compositions.',
 ];

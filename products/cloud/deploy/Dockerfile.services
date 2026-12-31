@@ -294,6 +294,10 @@ RUN python3 -I -B -X utf8 /app/src/services/commerce-dialogue/director.py \
   && test -f /app/src/services/commerce-dialogue/skills/commerce-dialogue/SKILL.md
 # Check API, game bridge server and initialization imports before publishing an image.
 RUN node --experimental-strip-types --input-type=module -e " \
+  const { runProjectLint } = await import('./src/studio/engine/lint-runner.ts'); \
+  const { InMemoryVirtualProject } = await import('./src/studio/virtual-project-store.ts'); \
+  const lint = await runProjectLint(async () => new InMemoryVirtualProject({ projectId: 'smoke', projectName: '', revision: '', files: [{path:'index.html',isText:true,sizeBytes:13}], textContents: {'index.html':'<html></html>'} })); \
+  if (!lint.results[0]?.contentHash || lint.findings.some(f => f.code === 'missing_entry_html')) throw new Error('Lint worker failed'); \
   await import('./src/entrypoints/api.ts'); \
   await import('./src/jobs/archive-studio-assets.ts'); \
   await import('./gateway/cloud-bridge.ts'); \

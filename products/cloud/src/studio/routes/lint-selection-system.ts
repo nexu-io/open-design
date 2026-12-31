@@ -19,7 +19,7 @@ import {
   type StudioVariables,
 } from '../context.ts';
 import { infoInMemory, timelineInMemory } from '../engine/inspect.ts';
-import { lintProjectInMemory } from '../engine/lint-project.ts';
+import { runProjectLint } from '../engine/lint-runner.ts';
 import { installMotionComponent, motionComponentCards } from '../../services/motion-component-registry.ts';
 import { createWriteToken, fileContentVersion, getMimeType, hashIndexHeadMarkup } from '../etag.ts';
 import type { VirtualFileRecord } from '../virtual-project-store.ts';
@@ -93,7 +93,7 @@ export function createStudioSystemRoutes(deps: StudioSystemRouteDeps): Hono<{ Va
   const latestSelections = new Map<string, StoredSelection>();
   // Bounded per-project lint result cache keyed by workspace+project and validated against file+metadata fingerprint.
   const lintCache = new Map<string, CachedLintEntry>();
-  const inFlightLint = new Map<string, Promise<CachedLintEntry>>();
+  const inFlightLint = new Map<string, { result: Promise<CachedLintEntry>; controller: AbortController; readers: number }>();
 
   const putLintCache = (key: string, entry: CachedLintEntry): void => {
     if (lintCache.has(key)) lintCache.delete(key);
@@ -179,7 +179,7 @@ export function createStudioSystemRoutes(deps: StudioSystemRouteDeps): Hono<{ Va
     return null;
   };
 
-  // GET /api/projects/:id/lint — Pure in-memory lintProjectInMemory (reads blobs.metadata, zero ffprobe).
+  // GET /api/projects/:id/lint — Worker lint (reads blobs.metadata, zero ffprobe).
   // Cached by project file+metadata fingerprint with single-flight dedupe so 304 revalidations avoid re-linting.
   app.get('/api/projects/:id/lint', async (c) => {
     const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
@@ -195,9 +195,15 @@ export function createStudioSystemRoutes(deps: StudioSystemRouteDeps): Hono<{ Va
       const flightKey = `${cacheKey}:${fingerprint}`;
       let pending = inFlightLint.get(flightKey);
       if (!pending) {
-        pending = (async () => {
-          const virtual = await deps.files.loadVirtualProject(auth, projectId);
-          const result = await lintProjectInMemory(virtual);
+        const controller = new AbortController();
+        const computation = (async () => {
+          let loadedFingerprint = '';
+          const result = await runProjectLint(async () => {
+            const virtual = await deps.files.loadVirtualProject(auth, projectId);
+            loadedFingerprint = computeLintFingerprint(virtual.listFiles());
+            return virtual;
+          }, undefined, controller.signal);
+          controller.signal.throwIfAborted();
           const fullBody = JSON.stringify(result);
           // Keep the UI validator stable across edits that preserve the visible findings.
           const findings = result.findings.map(({ severity, message, file, fixHint, elementId }) => ({
@@ -205,7 +211,7 @@ export function createStudioSystemRoutes(deps: StudioSystemRouteDeps): Hono<{ Va
           }));
           const findingsBody = JSON.stringify({ findings });
           const computed: CachedLintEntry = {
-            fingerprint: computeLintFingerprint(virtual.listFiles()),
+            fingerprint: loadedFingerprint,
             fullBody,
             fullEtag: fileContentVersion(fullBody),
             findingsBody,
@@ -218,9 +224,25 @@ export function createStudioSystemRoutes(deps: StudioSystemRouteDeps): Hono<{ Va
             inFlightLint.delete(flightKey);
           }
         });
+        pending = { result: computation, controller, readers: 0 };
         inFlightLint.set(flightKey, pending);
       }
-      entry = await pending;
+      const flight = pending;
+      flight.readers++;
+      const signal = c.req.raw.signal;
+      const disconnect = () => {
+        if (--flight.readers === 0) {
+          if (inFlightLint.get(flightKey) === flight) inFlightLint.delete(flightKey);
+          flight.controller.abort();
+        }
+      };
+      if (signal.aborted) disconnect();
+      else signal.addEventListener('abort', disconnect, { once: true });
+      try {
+        entry = await flight.result;
+      } finally {
+        signal.removeEventListener('abort', disconnect);
+      }
     }
 
     const isFindingsView = c.req.query('view') === 'findings';

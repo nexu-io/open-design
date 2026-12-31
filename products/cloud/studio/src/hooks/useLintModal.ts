@@ -61,9 +61,8 @@ export function useLintModal(projectId: string | null, refreshKey?: number) {
       const parsed = await fetchLintFindings(projectId);
       setLintModal(parsed);
       setBackgroundFindings(parsed);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setLintModal([{ severity: "error", message: `Failed to run lint: ${msg}` }]);
+    } catch {
+      setLintModal([{ severity: "error", message: "The project check did not finish. Please try again." }]);
     } finally {
       setLinting(false);
     }

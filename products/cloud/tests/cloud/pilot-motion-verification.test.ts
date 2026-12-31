@@ -5,6 +5,7 @@ import { inspectComposition } from '../../packages/edit-core/inspect.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
 import { createMcpDomainPorts } from '../../src/entrypoints/api.ts';
 import { preparePilotMotionOperation } from '../../src/mcp/pilot-motion-kernel.ts';
+import { runProjectLint } from '../../src/studio/engine/lint-runner.ts';
 import { lintProjectInMemory } from '../../src/studio/engine/lint-project.ts';
 import { InMemoryVirtualProject } from '../../src/studio/virtual-project-store.ts';
 
@@ -49,6 +50,20 @@ function verification(textContents: Record<string, string>, current = head, revi
 }
 
 describe('Pilot Motion verification', () => {
+  it('rejects verification when lint has no capacity', async () => {
+    const gate = Promise.withResolvers<void>();
+    const work = Array.from({ length: 5 }, () => runProjectLint(async () => {
+      await gate.promise;
+      return snapshot({ 'index.html': still });
+    }));
+    try {
+      await assert.rejects(verification({ 'index.html': still })(), { code: 'SERVICE_UNAVAILABLE' });
+    } finally {
+      gate.resolve();
+      await Promise.all(work);
+    }
+  });
+
   it('reports an actionable render blocker for a timeline assigned to the wrong global', async () => {
     const result = await verification({ 'index.html': animated(`<script>${timeline}window.__hfTimeline = tl;</script>`) })();
     assert.equal(result.ok, false);
