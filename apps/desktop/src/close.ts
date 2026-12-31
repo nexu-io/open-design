@@ -29,6 +29,8 @@ const observe = `(() => {
 const now = (): number => Math.round(performance.now());
 const registered = new WeakMap<Electron.Session, Set<Electron.WebContents>>();
 const probeUrls = new WeakMap<Electron.WebContents, Set<string>>();
+// Views whose main frame is loading only because a 204 has not finished.
+const stalled = new WeakSet<Electron.WebContents>();
 function attachProbe(view: Electron.WebContents): void {
   const profile = view.session;
   const users = registered.get(profile) ?? new Set<Electron.WebContents>();
@@ -39,6 +41,9 @@ function attachProbe(view: Electron.WebContents): void {
   }
   users.add(view);
   probeUrls.set(view, new Set());
+  view.on("did-start-navigation", event => {
+    if (event.isMainFrame && !event.isSameDocument && !isCloseProbe(view, event.url)) stalled.delete(view);
+  });
   view.once("destroyed", () => {
     probeUrls.delete(view);
     users.delete(view);
@@ -54,6 +59,26 @@ function attachProbe(view: Electron.WebContents): void {
 const draining = new WeakMap<Electron.WebContents, Promise<void>>();
 export function isCloseProbe(view: Electron.WebContents, url: string): boolean {
   return probeUrls.get(view)?.has(url) ?? false;
+}
+
+// Register before loadURL can synchronously emit did-start-navigation.
+function loadProbe(view: Electron.WebContents, url: string): Promise<void> {
+  const urls = probeUrls.get(view)!;
+  urls.add(url);
+  stalled.add(view);
+  function complete(): void {
+    urls.delete(url);
+    if (!urls.size) stalled.delete(view);
+  }
+  return Promise.resolve().then(() => view.loadURL(url)).then(complete, complete);
+}
+
+// Electron holds page scripts until an unfinished 204 ends, and stop() would
+// abort the page's own saves. A new 204 replaces it and leaves them running.
+async function replaceProbe(view: Electron.WebContents): Promise<void> {
+  await loadProbe(view, "od-close://local/" + view.id + "/" + ++nextLeave);
+  // A page veto rejects loadURL just before Chromium clears the loading state.
+  await new Promise(resolve => setImmediate(resolve));
 }
 
 // Each disable queues a sheet on macOS. Reuse our lock through flush and
@@ -269,6 +294,10 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
       const previous = draining.get(view);
       if (previous) await previous;
       if (settled || win.isDestroyed()) return;
+      if (stalled.has(view) && !view.isCrashed() && view.isLoadingMainFrame()) {
+        await replaceProbe(view);
+        if (settled || win.isDestroyed()) return;
+      }
       if (view.isCrashed() || view.isLoadingMainFrame()) return confirmClose();
       // No editor exists while the initial partition is being prepared.
       if (!view.getURL()) {
@@ -309,10 +338,7 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
       // Both a veto and the no-content response can reject loadURL. Neither
       // outcome by itself grants permission to discard the current document.
       view.once("will-prevent-unload", veto);
-      // Register before loadURL can synchronously emit did-start-navigation.
       const { promise: loading, resolve: drained } = Promise.withResolvers<void>();
-      const urls = probeUrls.get(view)!;
-      urls.add(probe);
       draining.set(view, loading);
       releaseProbe = () => {
         if (draining.get(view) === loading) draining.delete(view);
@@ -320,11 +346,7 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
         clearTimeout(drainTimer);
         drained();
       };
-      function complete(): void {
-        urls.delete(probe);
-        releaseProbe?.();
-      }
-      void Promise.resolve().then(() => view.loadURL(probe)).then(complete, complete);
+      void loadProbe(view, probe).then(() => releaseProbe?.());
       const allowed: unknown = await decision;
       if (settled || win.isDestroyed()) return;
       const current = updating ? [view.mainFrame] : view.mainFrame.framesInSubtree;
