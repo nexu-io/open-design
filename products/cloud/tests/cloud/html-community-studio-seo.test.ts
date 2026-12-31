@@ -47,6 +47,7 @@ test('injectHtmlCommunitySeo and sitemap emit index,follow and /studio canonical
   assert.match(html, /<meta name="robots" content="index, follow" \/>/);
   assert.match(html, /<link rel="canonical" href="https:\/\/open-design\.ai\/studio\/zh\/html-explore" \/>/);
   assert.match(html, /<link rel="alternate" hreflang="en" href="https:\/\/open-design\.ai\/studio\/html-explore" \/>/);
+  assert.match(html, /<nav aria-label="Categories"><a href="\/studio\/zh\/html-explore\/category\//);
 
   const xml = renderHtmlCommunitySitemapXml('https://open-design.ai/studio', []);
   assert.match(xml, /<loc>https:\/\/open-design\.ai\/studio\/html-explore<\/loc>/);

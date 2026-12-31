@@ -1,4 +1,4 @@
-import { htmlItemForDisplay } from '../../../../shared/html-community-url';
+import { htmlItemForDisplay, isHtmlCommunitySandboxShareUrl } from '../../../../shared/html-community-url';
 import { toPublic } from '../../../../shared/public-base';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
@@ -470,7 +470,7 @@ export function HtmlCommunityPage({
     if (!shareUrl) return;
     const isPublicSandboxShare =
       isVisibleInPublicHtmlCommunity(item)
-      && /(?:^|\/)(?:share\/html|html-community\/preview)(?:\/|$)/i.test(shareUrl);
+      && isHtmlCommunitySandboxShareUrl(item, shareUrl);
     const full = isPublicSandboxShare
       ? `${window.location.origin}${toPublic(localizedHtmlCommunityPath(locale, item.slug || item.id))}`
       : (shareUrl.startsWith('/') ? `${window.location.origin}${toPublic(shareUrl)}` : shareUrl);

@@ -1005,6 +1005,61 @@ describe('HtmlCommunityDetailModal', () => {
       await act(async () => {
         root.unmount();
       });
+
+      // External curated links whose query string happens to contain /share/html/ must stay untouched.
+      const externalCurated = {
+        ...SAMPLE_ITEMS[0]!,
+        id: 'item-external-query',
+        title: 'External Curated Demo',
+        slug: 'external-curated-demo',
+        sourceKind: 'open-source' as const,
+        visibility: 'public' as const,
+        moderationStatus: 'approved' as const,
+        shareUrl: 'https://example.org/?path=/share/html/demo/',
+        previewUrl: 'https://example.org/?path=/share/html/demo/',
+      };
+      vi.mocked(htmlCommunityClient.fetchItem).mockResolvedValue({
+        item: externalCurated,
+        comments: [],
+        related: [],
+        viewer: { liked: false, bookmarked: false },
+      });
+
+      const root2 = createRoot(container);
+      await act(async () => {
+        root2.render(
+          <I18nProvider locale="en">
+            <HtmlCommunityLayout.Provider value="workspace">
+              <HtmlCommunityDetailModal
+                itemId={externalCurated.id}
+                poolItems={[externalCurated]}
+                onClose={() => {}}
+                onRemix={() => {}}
+                onItemUpdated={() => {}}
+                onSelectTopic={() => {}}
+              />
+            </HtmlCommunityLayout.Provider>
+          </I18nProvider>,
+        );
+        await flushMicrotasks();
+      });
+
+      const shareBtn2 = document.body.querySelector<HTMLButtonElement>('[data-action="share"] button');
+      expect(shareBtn2).not.toBeNull();
+      await act(async () => {
+        shareBtn2!.click();
+        await flushMicrotasks();
+      });
+
+      const popover2 = document.body.querySelector('.om-html-detail-share-popover');
+      expect(popover2).not.toBeNull();
+      expect(popover2!.querySelector<HTMLInputElement>('.om-html-detail-share-url-input')?.value).toBe(
+        'https://example.org/?path=%2Fshare%2Fhtml%2Fdemo%2F&ref=alice',
+      );
+
+      await act(async () => {
+        root2.unmount();
+      });
     } finally {
       document.head.querySelectorAll('meta[name="od-public-base"]').forEach(node => node.remove());
       resetPublicBaseCache();

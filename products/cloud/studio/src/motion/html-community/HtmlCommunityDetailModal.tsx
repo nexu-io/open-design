@@ -1,4 +1,4 @@
-import { htmlItemForDisplay } from '../../../../shared/html-community-url';
+import { htmlItemForDisplay, isHtmlCommunitySandboxShareUrl } from '../../../../shared/html-community-url';
 import { toPublic } from '../../../../shared/public-base';
 import { isPrivateUpload } from './useAuthorPreview';
 import { useHtmlCommunityWrite } from './useHtmlCommunityWrite';
@@ -62,7 +62,7 @@ function resolveCanonicalShareUrl(
   if (
     allowFallbackToDetailPage
     && isVisibleInPublicHtmlCommunity(item)
-    && (!raw || /(?:^|\/)(?:share\/html|html-community\/preview)(?:\/|$)/i.test(raw))
+    && (!raw || isHtmlCommunitySandboxShareUrl(item, raw))
   ) {
     const canonicalPath = toPublic(localizedHtmlCommunityPath(communityLocale, item.slug || item.id));
     return origin ? `${origin}${canonicalPath}` : canonicalPath;
