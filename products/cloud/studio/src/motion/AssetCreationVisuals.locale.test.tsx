@@ -1,8 +1,10 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
+import { setHostedSubscriptionAccount } from './accountOffer';
+import { closeMonetizationGate, getMonetizationGateSnapshot } from './monetization/monetizationGateBus';
 import { AssetGenerationCard } from './AssetCreationVisuals';
 import { AssetGenerationPlaceholder } from './AssetGenerationPlaceholder';
 import type { GenerationJob } from '../../../shared/gateway';
@@ -28,6 +30,74 @@ it('shows a known failure reason in the interface language and keeps other detai
   await render('Provider HTTP 500');
   expect(details()).toBe('Provider HTTP 500');
   await act(async () => root.unmount()); container.remove();
+});
+
+it('opens video balance recovery for the owner and retries the original job only after recovery', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const retry = vi.fn();
+  const video = job('Your OpenDesign balance is too low for this request. Top up or upgrade at https://example.test/account, then try again.');
+  const failed: GenerationJob = {
+    ...video,
+    model: { ...video.model, provider: 'opendesign' },
+    errorCode: 'insufficient_balance',
+  };
+  const render = async (role: 'owner' | 'editor') => {
+    setHostedSubscriptionAccount({
+      state: 'signed-in', plan: 'go',
+      activeWorkspace: { id: 'team', name: 'Studio', role, workspaceType: 'team' },
+    });
+    await act(async () => root.render(<I18nProvider initialLocale="zh-CN">
+      <AssetGenerationPlaceholder job={failed} variant="overlay" studioId="cinema" onCancel={() => {}}
+        onView={() => {}} onRetryJob={retry} onReusePrompt={() => {}} />
+    </I18nProvider>));
+  };
+  try {
+    await render('owner');
+    const topUp = [...container.querySelectorAll('button')].find(button => button.textContent === '去充值');
+    expect(topUp).toBeDefined();
+    expect(container.textContent).not.toContain('example.test');
+    expect(container.textContent).toContain('重填提示词');
+    expect(getMonetizationGateSnapshot()).toBeNull();
+    await act(async () => topUp!.click());
+    const gate = getMonetizationGateSnapshot();
+    expect(gate).toMatchObject({
+      kind: 'balance', reason: 'insufficient_balance', hookId: 'failure_card_topup',
+      mediaFailure: true, studioId: 'cinema', modality: 'video',
+    });
+    expect(retry).not.toHaveBeenCalled();
+    await gate?.onRecovered?.();
+    expect(retry).toHaveBeenCalledExactlyOnceWith(failed);
+    closeMonetizationGate();
+
+    await render('editor');
+    expect(container.textContent).toContain('请联系工作区所有者');
+    expect(container.textContent).not.toContain('example.test');
+    expect([...container.querySelectorAll('button')].map(button => button.textContent)).toEqual(['重填提示词']);
+  } finally {
+    closeMonetizationGate();
+    setHostedSubscriptionAccount(null);
+    await act(async () => root.unmount());
+  }
+});
+
+it.each([
+  ['account', 'insufficient_balance', true],
+  ['account', 'provider_error', false],
+  ['fal', 'insufficient_balance', false],
+] as const)('checks the provider and nested video error code for %s / %s', async (provider, code, showTopUp) => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const video = job('Your OpenDesign balance is too low for this request.');
+  const failed: GenerationJob = { ...video, model: { ...video.model, provider }, result: { error: { code } } };
+  try {
+    await act(async () => root.render(<I18nProvider initialLocale="en">
+      <AssetGenerationPlaceholder job={failed} onCancel={() => {}} onView={() => {}} />
+    </I18nProvider>));
+    expect(container.textContent?.includes('Top up credits')).toBe(showTopUp);
+  } finally {
+    await act(async () => root.unmount());
+  }
 });
 
 it.each([
