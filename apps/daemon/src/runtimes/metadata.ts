@@ -71,6 +71,10 @@ const AGENT_INSTALL_LINKS: Record<
     installUrl: 'https://kilo.ai',
     docsUrl: 'https://kilo.ai/docs/cli',
   },
+  junie: {
+    installUrl: 'https://junie.jetbrains.com/cli',
+    docsUrl: 'https://junie.jetbrains.com/docs/junie-cli-acp.html',
+  },
   mimo: {
     installUrl: 'https://mimo.ai',
     docsUrl: 'https://mimo.ai/docs',
