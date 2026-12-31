@@ -9,6 +9,8 @@ import {
   buildOpenDesignStudioPortals,
   OPENDESIGN_BRAND,
 } from './brand.ts';
+import { runWithChannelInboundContext } from './cloud-turn-job-bridge.ts';
+import { guardOwnerDelivery } from './owner-delivery.ts';
 import { generatePairingCode } from './crypto.ts';
 import { channelMessages, formatChannelTemplate } from './i18n.ts';
 import { isChinesePrompt } from './interaction.ts';
@@ -27,6 +29,7 @@ import {
   CHANNEL_SLASH_COMMANDS,
   hasBoundChannelOwner,
   isBoundChannelOwner,
+  matchesPrivateBinding,
   PERSONAL_AGENT_SESSION_ID,
   type ChannelAdapter,
   type ChannelDeployTargetKind,
@@ -456,7 +459,10 @@ export async function handleChannelSlashCommand(params: {
       }], dryRun, adapter, approvalSessionId);
       return { handled: true, command: cmd, superAgentChatId: approvalSessionId, replies };
     }
-    const approvalClaimed = await coordinator.claimEventDedup(channel.id, `approval:${targetApproval.id}`, 300);
+    const approvalKey = channel.platform === 'feishu'
+      ? JSON.stringify([event.senderId, channel.config.ownerBindingId, approvalSessionId, targetApproval.id])
+      : targetApproval.id;
+    const approvalClaimed = await coordinator.claimEventDedup(channel.id, `approval:${approvalKey}`, 300);
     if (!approvalClaimed) {
       const replies = await emitChannelReplies(deps, fetchImpl, channel, event, [{
         chatId: event.chatId,
@@ -467,7 +473,23 @@ export async function handleChannelSlashCommand(params: {
       }], dryRun, adapter, approvalSessionId);
       return { handled: true, command: cmd, superAgentChatId: approvalSessionId, replies };
     }
-    const updated = await runner.answerApproval(owner, approvalSessionId, targetApproval.id, cmd === 'approve');
+    const bindingId = channel.config.ownerBindingId;
+    const guard = channel.platform === 'feishu' ? guardOwnerDelivery(fetchImpl, async () => {
+      const latest = await store.getByIdPublic(channel.id);
+      return !!latest?.enabled && matchesPrivateBinding(latest, event.senderId, bindingId);
+    }) : undefined;
+    const revoked = { handled: false, command: cmd, ignoredReason: 'channel_access_revoked', replies: [] };
+    if (guard && !await guard.check()) return revoked;
+    const ctx = {
+      channelId: channel.id, platform: channel.platform, chatId: event.chatId, threadKey: event.threadKey,
+      threadId: event.threadId, messageId: event.messageId, senderId: event.senderId, senderName: event.senderName,
+      chatType: event.chatType, contextMeta: { ...event.contextMeta, ownerBindingId: bindingId },
+      durableCallbackHandled: false,
+    };
+    const updated = await runWithChannelInboundContext(ctx, () =>
+      runner.answerApproval(owner, approvalSessionId, targetApproval.id, cmd === 'approve'));
+    if (ctx.durableCallbackHandled) return { handled: true, command: cmd, superAgentChatId: approvalSessionId, replies: [] };
+    if (guard && !await guard.check()) return revoked;
     let source = event;
     if (!dryRun && event.platform === 'feishu' && event.chatType === 'group') {
       const original = await coordinator.takeRequest?.(usageOriginKey(event, approvalSessionId, targetApproval.id))
@@ -476,7 +498,8 @@ export async function handleChannelSlashCommand(params: {
       if (cmd === 'approve') await notifyFeishuUsage(deps, owner, source, updated, adapter);
     }
     const msg = await formatDirectTurnResult(deps, owner, source, updated, dryRun);
-    const replies = await emitChannelReplies(deps, fetchImpl, channel, event, [msg], dryRun, adapter, updated.chatId);
+    if (guard && !await guard.check()) return revoked;
+    const replies = await emitChannelReplies(deps, guard?.request ?? fetchImpl, channel, event, [msg], dryRun, adapter, updated.chatId);
     return { handled: true, command: cmd, superAgentChatId: updated.chatId, replies };
   }
 

@@ -11,6 +11,7 @@ import { getChannelAdapter } from './adapters/index.ts';
 import { downloadInboundAttachment } from './attachment-downloader.ts';
 import { OPENDESIGN_BRAND } from './brand.ts';
 import { runWithChannelTurnTracking } from './channel-turn-tracking.ts';
+import { guardOwnerDelivery } from './owner-delivery.ts';
 import { runWithChannelInboundContext } from './cloud-turn-job-bridge.ts';
 import { buildChannelErrorOutbound, toChannelErrorSimulateReply } from './error-presenter.ts';
 import { channelMessages, formatChannelTemplate } from './i18n.ts';
@@ -646,7 +647,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
         channel,
         event,
         adapter,
-        fetchImpl,
+        fetchImpl: channel.platform === 'feishu' ? guardOwnerDelivery(fetchImpl, stillBound).request : fetchImpl,
         dryRun: false,
         assistantName,
         transformOutbound: (msg) =>
@@ -670,6 +671,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       try {
         const uploadedAttachments = await uploadInboundAttachments(owner, event);
         const inboundCtx: {
+          channelId: string;
           platform: typeof channel.platform;
           chatId: string;
           threadKey: string;
@@ -683,7 +685,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
           awaitInitialAck: () => ReturnType<typeof interaction.awaitInitialAck>;
           isSubmittedJobStillRunning?: () => Promise<boolean>;
         } = {
-          platform: channel.platform, chatId: event.chatId, threadKey: event.threadKey, threadId: event.threadId,
+          channelId: channel.id, platform: channel.platform, chatId: event.chatId, threadKey: event.threadKey, threadId: event.threadId,
           messageId: event.messageId, senderId: event.senderId, senderName: event.senderName,
           chatType: event.chatType, durableCallbackHandled: false,
           contextMeta: { ...event.contextMeta, ownerBindingId: channel.config.ownerBindingId },
