@@ -1,3 +1,4 @@
+import { NavBadge } from '../components/ui/NavBadge';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
 import type { ScenarioDefinition, ScenarioId } from '../../../shared/scenarios';
@@ -81,11 +82,7 @@ export function ScenarioCard({ scenario, variant, onStart, meta }: ScenarioCardP
           ) : (
             <CoverPlaceholder fill />
           )}
-          {scenario.badge && (
-            <span className="om-badge om-scenario-card-badge" data-nav-badge={scenario.badge}>
-              {t(scenario.badge === 'Top' ? 'Featured' : scenario.badge)}
-            </span>
-          )}
+          {scenario.badge && <NavBadge label={scenario.badge} className="om-scenario-card-badge" />}
           {variant === 'card' && startAction}
         </div>
 

@@ -1,3 +1,4 @@
+import { NavBadge } from '../components/ui/NavBadge';
 import { activeSignupGrant, signupGrantImageModel, type SignupGrantOffer, type SignupGrantUsage } from '../../../shared/signup-grant';
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
@@ -122,7 +123,7 @@ function grantBadgeLabel(model: Model | undefined, offer: SignupGrantOffer | und
 
 function GrantBadge() {
   const { t } = useI18n();
-  return <span className="om-image-menu-badge" data-tone="free" data-testid="picker-free-badge">{t('Free', undefined, 'signup grant')}</span>;
+  return <NavBadge label="Free" size="xs" testId="picker-free-badge">{t('Free', undefined, 'signup grant')}</NavBadge>;
 }
 
 /** Library creation outside a Studio: one model list across ready providers (unified with MediaModelPopover). */
@@ -506,7 +507,7 @@ export function CreationModelPicker({ runnableModels, signupOffer, models, provi
                 active={chosen && !tierState.locked}
                 locked={tierState.locked}
                 mainClassName="om-picker-option"
-                trailing={hasGrantBadge(model, tierState) ? <GrantBadge /> : rowBadge || (badge ? <span className="om-image-menu-badge" data-tone={badge === 'New' ? 'new' : 'top'}>{t(badge)}</span> : undefined)}
+                trailing={hasGrantBadge(model, tierState) ? <GrantBadge /> : rowBadge || (badge ? <NavBadge label={badge} size="xs" /> : undefined)}
                 onSelect={() => {
                   close();
                   if (tierState.locked && onLockedModelClick) {
