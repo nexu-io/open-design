@@ -1,0 +1,57 @@
+name: auto-qa-analytics
+
+# Non-blocking classifier that routes pure tracking PRs straight to Jarvis
+# (analytics-self-test) and flags mixed PRs so human QA coverage is preserved.
+on:
+  pull_request_target:
+    branches-ignore:
+      - 'next'
+      - 'release/v1.*'
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
+
+concurrency:
+  group: auto-qa-analytics-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  classify:
+    name: Route pure tracking PR to Jarvis
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Never execute untrusted code from the inspected PR.
+          ref: main
+          persist-credentials: false
+          sparse-checkout: |
+            /.github/scripts/classify-tracking-pr.mjs
+            /.github/scripts/classify-tracking-pr.test.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify classifier exists on main (bootstrap guard)
+        id: guard
+        run: |
+          if [ ! -f .github/scripts/classify-tracking-pr.mjs ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "classify-tracking-pr.mjs is not on main yet; skipping bootstrap run."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify classifier fixtures
+        if: steps.guard.outputs.ready == 'true'
+        run: node --test .github/scripts/classify-tracking-pr.test.mjs
+      - name: Classify PR and route pure tracking to Jarvis
+        if: steps.guard.outputs.ready == 'true'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: node .github/scripts/classify-tracking-pr.mjs pr "${{ github.event.pull_request.number }}"
