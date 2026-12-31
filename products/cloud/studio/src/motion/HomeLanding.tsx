@@ -126,11 +126,17 @@ type ResolvedModelHubCard = ModelHubCardMeta & {
   prelocalizedVendor?: boolean;
 };
 
-function NanoBananaFeaturedCard({ hub, active, onOpen }: { hub: ResolvedModelHubCard; active: boolean; onOpen: () => void }) {
+type ModelHubCardInteraction = {
+  onHoverChange?: (hovered: boolean) => void;
+};
+
+function NanoBananaFeaturedCard({ hub, active, onOpen, onHoverChange }: { hub: ResolvedModelHubCard; active: boolean; onOpen: () => void } & ModelHubCardInteraction) {
   return (
     <div
       className="om-home-card om-home-studio om-home-model om-home-model-featured"
       data-hub={hub.id}
+      onMouseEnter={onHoverChange ? () => onHoverChange(true) : undefined}
+      onMouseLeave={onHoverChange ? () => onHoverChange(false) : undefined}
     >
       <Button
         variant="plain"
@@ -158,7 +164,7 @@ function NanoBananaFeaturedCard({ hub, active, onOpen }: { hub: ResolvedModelHub
   );
 }
 
-function HappyWanFeaturedCard({ hub, active, onOpen }: { hub: ResolvedModelHubCard; active: boolean; onOpen: () => void }) {
+function HappyWanFeaturedCard({ hub, active, onOpen, onHoverChange }: { hub: ResolvedModelHubCard; active: boolean; onOpen: () => void } & ModelHubCardInteraction) {
   return (
     <Button
       variant="plain"
@@ -167,6 +173,8 @@ function HappyWanFeaturedCard({ hub, active, onOpen }: { hub: ResolvedModelHubCa
       data-hub={hub.id}
       aria-label={hub.title}
       onClick={onOpen}
+      onMouseEnter={onHoverChange ? () => onHoverChange(true) : undefined}
+      onMouseLeave={onHoverChange ? () => onHoverChange(false) : undefined}
     >
       <FeaturedModelPreview active={active} poster={hub.poster} src={hub.previewVideoUrl || happyWanPreviewVideo}
         posterClassName="om-home-hellowan-art" videoClassName="om-home-hellowan-video" />
@@ -183,7 +191,7 @@ function HappyWanFeaturedCard({ hub, active, onOpen }: { hub: ResolvedModelHubCa
 
 const SEEDANCE_CARD_POSTER = 'https://static-public-media.higgsfield.ai/katana-presets/ca5b7b18-27be-487c-9cd2-f31a745e7973.webp';
 
-function SeedanceFeaturedCard({ hub, active, onOpen }: { hub: ResolvedModelHubCard; active: boolean; onOpen: () => void }) {
+function SeedanceFeaturedCard({ hub, active, onOpen, onHoverChange }: { hub: ResolvedModelHubCard; active: boolean; onOpen: () => void } & ModelHubCardInteraction) {
   const isSeedance26 = hub.id === 'seedance-2-6';
   return (
     <Button
@@ -193,6 +201,8 @@ function SeedanceFeaturedCard({ hub, active, onOpen }: { hub: ResolvedModelHubCa
       data-hub={hub.id}
       aria-label={hub.title}
       onClick={onOpen}
+      onMouseEnter={onHoverChange ? () => onHoverChange(true) : undefined}
+      onMouseLeave={onHoverChange ? () => onHoverChange(false) : undefined}
     >
       <SeedanceCover active={active} eager={isSeedance26}
         poster={hub.poster || (isSeedance26 ? hub.poster : SEEDANCE_CARD_POSTER)}
@@ -203,19 +213,21 @@ function SeedanceFeaturedCard({ hub, active, onOpen }: { hub: ResolvedModelHubCa
   );
 }
 
-function ModelHubCard({ hub, active, onOpen }: { hub: ResolvedModelHubCard; active: boolean; onOpen: () => void }) {
+function ModelHubCard({ hub, active, onOpen, onHoverChange }: { hub: ResolvedModelHubCard; active: boolean; onOpen: () => void } & ModelHubCardInteraction) {
   const { t } = useI18n();
   if (hub.id === 'nano-banana-3') {
-    return <NanoBananaFeaturedCard hub={hub} active={active} onOpen={onOpen} />;
+    return <NanoBananaFeaturedCard hub={hub} active={active} onOpen={onOpen} onHoverChange={onHoverChange} />;
   }
   if (hub.id === 'happywan') {
-    return <HappyWanFeaturedCard hub={hub} active={active} onOpen={onOpen} />;
+    return <HappyWanFeaturedCard hub={hub} active={active} onOpen={onOpen} onHoverChange={onHoverChange} />;
   }
   if (hub.id === 'seedance-2-5' || hub.id === 'seedance-2-6') {
-    return <SeedanceFeaturedCard hub={hub} active={active} onOpen={onOpen} />;
+    return <SeedanceFeaturedCard hub={hub} active={active} onOpen={onOpen} onHoverChange={onHoverChange} />;
   }
   return (
-    <Button variant="plain" type="button" className="om-home-card om-home-studio om-home-model" data-hub={hub.id} onClick={onOpen}>
+    <Button variant="plain" type="button" className="om-home-card om-home-studio om-home-model" data-hub={hub.id} onClick={onOpen}
+      onMouseEnter={onHoverChange ? () => onHoverChange(true) : undefined}
+      onMouseLeave={onHoverChange ? () => onHoverChange(false) : undefined}>
       <img src={hub.poster} alt="" loading="lazy" />
       <span className="om-home-studio-label om-home-model-label">
         <small data-prism-field="vendor">{hub.prelocalizedVendor ? hub.vendor : t(hub.vendor)}</small>
@@ -291,6 +303,7 @@ export function HomeLanding({ showCampaignHero, modelsFirst = false, exploreConf
   const campaignIndex = hubs.findIndex(hub => isSeedance26(hub.id));
   const modelRail = useSeedanceImpression('rail', active && campaignIndex >= 0, campaignIndex + 1);
   const [allowPreviewPlayback, setAllowPreviewPlayback] = useState(false);
+  const [hoveredHubIndex, setHoveredHubIndex] = useState<number | null>(null);
   useEffect(() => {
     if (typeof IntersectionObserver !== 'function' || typeof window.matchMedia !== 'function') return;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -334,6 +347,17 @@ export function HomeLanding({ showCampaignHero, modelsFirst = false, exploreConf
   const track = (extra: Record<string, string | number>) =>
     send('ui_click', { page_name: 'explore', area: 'explore_featured', element: 'open_studio', ...extra });
 
+  const activePreviewIndices = new Set<number>();
+  const isVideoHub = (hub: ResolvedModelHubCard) =>
+    hub.id === 'nano-banana-3' || hub.id === 'happywan' || hub.id === 'seedance-2-5' || hub.id === 'seedance-2-6' || Boolean(hub.previewVideoUrl);
+  if (hoveredHubIndex !== null && hoveredHubIndex >= 0 && hoveredHubIndex < hubs.length && isVideoHub(hubs[hoveredHubIndex])) {
+    activePreviewIndices.add(hoveredHubIndex);
+  }
+  for (let i = 0; i < hubs.length; i++) {
+    if (activePreviewIndices.size >= 2) break;
+    if (isVideoHub(hubs[i])) activePreviewIndices.add(i);
+  }
+
   return (
     <div className="om-home-landing">
       {!modelsFirst && showAgent && <div className="om-home-row om-home-row-hero">
@@ -359,9 +383,10 @@ export function HomeLanding({ showCampaignHero, modelsFirst = false, exploreConf
           <HorizontalRail label={modelsSectionLabel} className="om-home-row-studios-rail" viewportClassName="om-home-row om-home-row-studios">
             {hubs.map((hub, index) => (
               <ModelHubCard
-                key={hub.id}
+                key={`${hub.id}-${index}`}
                 hub={hub}
-                active={active && allowPreviewPlayback}
+                active={active && allowPreviewPlayback && activePreviewIndices.has(index)}
+                onHoverChange={hovered => setHoveredHubIndex(prev => (hovered ? index : (prev === index ? null : prev)))}
                 onOpen={() => {
                   trackV2ElementClicked({
                     page: 'explore',

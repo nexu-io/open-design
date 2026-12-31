@@ -463,6 +463,14 @@ export function loadGlobalPlacements(
   return promise;
 }
 
+export function warmGlobalPlacements(locale: string): void {
+  if (isVitestRuntime() || typeof window === 'undefined') return;
+  const env = resolvePrismDeliveryEnv();
+  const channel = resolveGlobalPlacementsChannel();
+  if (readCachedGlobalPlacements(locale, env, channel)) return;
+  void loadGlobalPlacements(locale, env, channel);
+}
+
 export type GlobalPlacementsLoadStatus = 'loading' | 'ready' | 'error' | 'test-fallback';
 
 function isVitestRuntime(): boolean {

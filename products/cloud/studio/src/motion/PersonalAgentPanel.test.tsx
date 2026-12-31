@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { apiUrl } from '../../../shared/api-paths';
 import { DEFAULT_PERSONAL_AGENT_PERSONA } from '../../../shared/personal-agent';
@@ -19,7 +19,7 @@ import {
 } from './AccountSettings';
 import { setNativeValue, jsonResponse, flushMicrotasks } from './personalAgent.test-utils';
 import { bindChatAccount } from './chatOwner';
-import { PersonalAgentPanel } from './PersonalAgentPanel';
+import { PersonalAgentPanel, preloadPersonalAgentDrawer } from './PersonalAgentPanel';
 import { clearPrivateSwrCache, dispatchPrivateAccountChanged, setPrivateSwrIdentity } from './swrCache';
 import { configureTrackingV2, flushTrackingV2, resetTrackingV2ForTests } from './trackingV2';
 import {
@@ -37,6 +37,8 @@ vi.mock('../super-agent/StudioLauncherModelPicker', () => ({
 }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+beforeAll(() => preloadPersonalAgentDrawer());
 
 type RecordedFetchCall = {
   url: string;

@@ -78,8 +78,15 @@ const { reportGameCollectionBannerView } = await import('./game/gameTracking');
 const { loadReportingTransport } = await import('./reporting');
 const { closeMonetizationGate, getMonetizationGateSnapshot } = await import('./monetization/monetizationGateBus');
 const { I18nProvider } = await import('../i18n/I18n');
-const modelHubUi = (await import('../i18n/model-hub-ui.json')).default as Record<string, Record<string, string>>;
 const { NON_ENGLISH_LOCALES } = await import('../i18n/manifest');
+const modelHubUi: Record<string, Record<string, string>> = Object.fromEntries(
+  await Promise.all(
+    NON_ENGLISH_LOCALES.map(async locale => [
+      locale,
+      (await import(`../i18n/model-hub-ui/${locale}.json`)).default as Record<string, string>,
+    ]),
+  ),
+);
 
 await loadReportingTransport();
 

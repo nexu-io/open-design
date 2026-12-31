@@ -61,6 +61,12 @@ const I18nContext = createContext({
 });
 export const useI18n = () => useContext(I18nContext);
 
+const routeMetadataListeners = new Set<() => void>();
+
+export function notifyRouteMetadataChange(): void {
+  for (const listener of routeMetadataListeners) listener();
+}
+
 export function I18nProvider({ children, initialLocale, initialRouteLocale }: {
   children: ReactNode;
   initialLocale?: Locale;
@@ -152,17 +158,19 @@ export function I18nProvider({ children, initialLocale, initialRouteLocale }: {
   }, [locale]);
 
   useEffect(() => {
-    document.documentElement.lang = locale;
-    // Expose the canonical 11-locale Prism code on <html> so non-URL-locale Prism Visual
-    // sessions resolve the active SPA language immediately without route prefixes.
-    const prismLocale = locale === 'zh-CN' ? 'zh' : locale === 'pt-BR' ? 'pt-br' : locale.toLowerCase();
-    document.documentElement.setAttribute('data-prism-locale', prismLocale);
-    syncDesktopLocale(locale);
-    const isHtmlCommunityRoute =
-      typeof window !== 'undefined'
-      && htmlCommunityAvailable() && parseLocalizedHtmlCommunityPath(window.location?.pathname ?? '') !== null;
-    if (!isHtmlCommunityRoute) {
-      const metadata = pageMetadata(locale, cloudDiskless);
+    const syncMetadata = () => {
+      document.documentElement.lang = locale;
+      // Expose the canonical 11-locale Prism code on <html> so non-URL-locale Prism Visual
+      // sessions resolve the active SPA language immediately without route prefixes.
+      const prismLocale = locale === 'zh-CN' ? 'zh' : locale === 'pt-BR' ? 'pt-br' : locale.toLowerCase();
+      document.documentElement.setAttribute('data-prism-locale', prismLocale);
+      syncDesktopLocale(locale);
+      const pathname = typeof window !== 'undefined' ? (window.location?.pathname ?? '/') : '/';
+      const isHtmlCommunityRoute =
+        typeof window !== 'undefined'
+        && htmlCommunityAvailable() && parseLocalizedHtmlCommunityPath(pathname) !== null;
+      if (isHtmlCommunityRoute) return;
+      const metadata = pageMetadata(locale, cloudDiskless, pathname);
       document.title = metadata.title;
       for (const attribute of ['name', 'property'] as const) {
         for (const [key, value] of Object.entries(metadata[attribute])) {
@@ -175,7 +183,10 @@ export function I18nProvider({ children, initialLocale, initialRouteLocale }: {
           element.content = value;
         }
       }
-    }
+    };
+    syncMetadata();
+    window.addEventListener('popstate', syncMetadata);
+    routeMetadataListeners.add(syncMetadata);
     const onStorage = (event: StorageEvent) => {
       if (event.storageArea && event.storageArea !== localStorage) return;
       if (event.key === LOCALE_STORAGE_KEY || event.key === null) {
@@ -195,7 +206,11 @@ export function I18nProvider({ children, initialLocale, initialRouteLocale }: {
       }
     };
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('popstate', syncMetadata);
+      routeMetadataListeners.delete(syncMetadata);
+      window.removeEventListener('storage', onStorage);
+    };
   }, [locale, applyLocale, cloudDiskless]);
 
   const value = useMemo(() => ({ ...languageTools(locale), localeExplicit, setLocale, setRouteLocale, clearRouteLocale }),

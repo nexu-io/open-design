@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import {
   memo,
   Fragment,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -20,7 +21,12 @@ import styles from './ExploreYearEndArcadeHero.module.css';
 import arcadeCleanPlate from './scene-art/yearend-arcade-clean-plate.webp';
 import arcadeLeftRig from './scene-art/yearend-arcade-left-rig.webp';
 import arcadeRightHand from './scene-art/yearend-arcade-right-hand.webp';
-import { ArcadeNeonChompGame, type ArcadeDirection } from './ArcadeNeonChompGame';
+import type { ArcadeDirection } from './ArcadeNeonChompGame';
+import { lazyWithChunkReload } from '../utils/chunkReload';
+
+const LazyArcadeNeonChompGame = lazyWithChunkReload(() =>
+  import('./ArcadeNeonChompGame').then(module => ({ default: module.ArcadeNeonChompGame })),
+);
 import {
   YEAR_END_CAMPAIGN,
   campaignPricingUrl,
@@ -389,15 +395,48 @@ const ArcadeCountdown = memo(function ArcadeCountdown({
     if (prefersReduced) return;
 
     let rafId = 0;
-    const tickMs = () => {
-      if (msRef.current) {
-        const ms = 999 - (Date.now() % 1000);
-        msRef.current.textContent = `.${String(ms).padStart(3, '0')}`;
+    let inView = true;
+    let lastDraw = 0;
+    const MS_FRAME_INTERVAL = 95;
+    const shouldRun = () => inView && (typeof document === 'undefined' || !document.hidden);
+
+    const tickMs = (now: number) => {
+      rafId = 0;
+      if (!shouldRun()) return;
+      if (now - lastDraw >= MS_FRAME_INTERVAL) {
+        lastDraw = now;
+        if (msRef.current) {
+          const ms = 999 - (Date.now() % 1000);
+          msRef.current.textContent = `.${String(ms).padStart(3, '0')}`;
+        }
       }
       rafId = window.requestAnimationFrame(tickMs);
     };
-    rafId = window.requestAnimationFrame(tickMs);
-    return () => window.cancelAnimationFrame(rafId);
+
+    const syncLoop = () => {
+      if (shouldRun()) {
+        if (!rafId) rafId = window.requestAnimationFrame(tickMs);
+      } else if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    const el = msRef.current;
+    const observer = el && typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver(entries => {
+          inView = Boolean(entries[0]?.isIntersecting);
+          syncLoop();
+        })
+      : null;
+    if (el) observer?.observe(el);
+    document.addEventListener('visibilitychange', syncLoop);
+    syncLoop();
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', syncLoop);
+    };
   }, [playing]);
 
   const countdownAria = t('Year-End round ends in {hours} hours {minutes} minutes {seconds} seconds', {
@@ -1831,15 +1870,17 @@ export function ExploreYearEndArcadeHero({
 
               {/* Layer 3: Playable Neon Chomp Arcade Easter Egg inside the CRT glass */}
               {easterEggActive && (
-                <ArcadeNeonChompGame
-                  directionSignal={directionSignal}
-                  pricingHref={pricingHref}
-                  pricingLinkProps={pricingLinkTargetProps()}
-                  onClaimOffer={claimOffer}
-                  onRemixGame={handleRemixEasterEgg}
-                  onExit={exitEasterEgg}
-                  onKeyFeedback={handleKeyFeedback}
-                />
+                <Suspense fallback={null}>
+                  <LazyArcadeNeonChompGame
+                    directionSignal={directionSignal}
+                    pricingHref={pricingHref}
+                    pricingLinkProps={pricingLinkTargetProps()}
+                    onClaimOffer={claimOffer}
+                    onRemixGame={handleRemixEasterEgg}
+                    onExit={exitEasterEgg}
+                    onKeyFeedback={handleKeyFeedback}
+                  />
+                </Suspense>
               )}
 
               <div className={styles.crtIgnitionFlash} aria-hidden="true" />

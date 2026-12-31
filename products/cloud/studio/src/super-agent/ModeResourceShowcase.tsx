@@ -665,7 +665,7 @@ export function ModeResourceShowcase({
     ? designQuery.trim().toLocaleLowerCase()
     : '';
   const assetModality = mode.id === 'audio' ? 'audio' : isPureVideoView ? 'video' : 'image';
-  const assetList = useWorkspaceResourceList('asset', active && filters.some(filter => filter.id === 'asset'), assetModality, resourceQuery);
+  const assetList = useWorkspaceResourceList('asset', active && (activeFilter === 'asset' || Boolean(resourceQuery)) && filters.some(filter => filter.id === 'asset'), assetModality, resourceQuery);
   const brandKits = useMemo(() => brandKitList.state.status === 'ready'
     ? filterByShowcaseQuery(brandKitList.state.items, resourceQuery)
     : null, [brandKitList.state, resourceQuery]);

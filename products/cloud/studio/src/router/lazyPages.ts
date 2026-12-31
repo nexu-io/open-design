@@ -3,6 +3,8 @@ import { ensureActiveLocaleNamespaces, type I18nNamespace } from '../i18n/messag
 import { readWorkspacePage } from '../motion/workspacePageRouting';
 import { isPricingRedirectPath } from '../../../shared/spa-routes';
 import { lazyWithChunkReload } from '../utils/chunkReload';
+import { isCloudFeatureEnabled } from '../utils/cloudFeatures';
+import { getCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { cachedPageImport, loadExplorePage, loadSuperAgentPage } from './pageImports';
 import { resolveActiveWorkspaceRoute } from './routeRegistry';
 
@@ -230,10 +232,20 @@ export function preloadStudioRoute(target: string): void {
   if (target === 'explore') { preloadWorkspacePage('explore'); return; }
   if (target === 'html-community') { preloadWorkspacePage('htmlCommunity'); return; }
   if (target === 'profile') { preloadWorkspacePage('profile'); return; }
-  if (target === 'design') { preloadWorkspacePage('design'); preloadWorkspacePage('agent'); return; }
+  if (target === 'design') {
+    // Mirrors RouteViewport: Design Studio only mounts inside Super Agent when cloud diskless mode
+    // is active alongside the designStudio and opendesignCloud features.
+    const designInsideCloudAgent = getCachedCloudDisklessMode()
+      && isCloudFeatureEnabled('designStudio')
+      && isCloudFeatureEnabled('opendesignCloud');
+    if (!designInsideCloudAgent) preloadWorkspacePage('design');
+    preloadWorkspacePage('agent');
+    return;
+  }
   if (target === 'cinema') { preloadWorkspacePage('cinema'); return; }
   if (target === 'agent' || target === 'game' || target === 'motion') { preloadWorkspacePage('agent'); return; }
   if (target === 'tv') { preloadWorkspacePage('tv'); return; }
+  if (target === 'ads') { preloadWorkspacePage('scenarioHub'); return; }
   if (target === 'workflows') { preloadWorkspacePage('scenarioHub'); preloadWorkspacePage('scenario'); return; }
   if (target === 'apps') { preloadWorkspacePage('workflowApps'); return; }
   if (target === 'mcp') { preloadWorkspacePage('mcp'); return; }
@@ -248,7 +260,10 @@ export function preloadStudioRoute(target: string): void {
 
 /** Preload all lazy workspace page chunks (used by tests to avoid transform-time suspense races). */
 export function preloadAllWorkspacePages(): Promise<unknown[]> {
-  return Promise.all(Array.from(preloaders.values(), load => load()));
+  return Promise.all([
+    ...Array.from(preloaders.values(), load => load()),
+    import('../motion/AssetsPage').then(module => module.preloadAssetsPageSubsurfaces()),
+  ]);
 }
 
 export const LazyExploreStudios = lazyPage('explore', loadExplorePage, LAZY_PAGE_I18N_MANIFEST['motion/ExploreStudios.tsx']);

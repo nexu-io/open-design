@@ -258,6 +258,7 @@ describe('Same-Origin Google One Tap & Upgrade Handoff Routes', () => {
       '/motion-api/account',
       createAccountRoutes({
         config,
+        cloudTools: [],
         authStore: store,
         gateway: new MockModelGateway(),
         cache,
