@@ -737,6 +737,65 @@ describe('Vela media provider', () => {
     expect(runVelaCommandMock).not.toHaveBeenCalled();
   });
 
+  it('keeps the CLI failure verdict when video gen fails before a task exists', async () => {
+    runVelaCommandMock.mockImplementation(async (args: string[]) => {
+      if (args[0] === 'media') {
+        return JSON.stringify({
+          models: [{ model: 'magi-2', kind: 'video', capabilities: { durations: { values: [4, 5] } } }],
+        });
+      }
+      throw Object.assign(
+        new Error('Command failed: vela video gen --model magi-2 --no-wait --json'),
+        {
+          stderr:
+            'Error: insufficient credits; recharge before retrying '
+            + '(insufficient_balance, HTTP 402)\n',
+        },
+      );
+    });
+
+    // A submit that fails before a task exists never prints task JSON, so the
+    // parenthesised stderr verdict is the only record of what went wrong.
+    // Dropping it leaves the media task with no status, which reads as 400 and
+    // offers "contact support" for a plain credit shortfall.
+    await expect(generateMedia({
+      ...baseArgs(),
+      surface: 'video',
+      model: 'vela/magi-2',
+      length: 4,
+      output: 'no-credit.mp4',
+    })).rejects.toMatchObject({
+      code: 'insufficient_balance',
+      message:
+        'Vela video gen failed: insufficient credits; recharge before retrying '
+        + '(insufficient_balance, HTTP 402)',
+      status: 402,
+    });
+  });
+
+  it('leaves a video command failure without a verdict untouched', async () => {
+    runVelaCommandMock.mockImplementation(async (args: string[]) => {
+      if (args[0] === 'media') {
+        return JSON.stringify({
+          models: [{ model: 'magi-2', kind: 'video', capabilities: { durations: { values: [4, 5] } } }],
+        });
+      }
+      throw Object.assign(new Error('spawn vela ENOENT'), {
+        stderr: 'fake vela: unsupported invocation: video gen\n',
+      });
+    });
+
+    // No `(code, HTTP status)` sentence means no verdict to trust: the
+    // original failure has to survive rather than being dressed up as a 402.
+    await expect(generateMedia({
+      ...baseArgs(),
+      surface: 'video',
+      model: 'vela/magi-2',
+      length: 4,
+      output: 'unknown-failure.mp4',
+    })).rejects.toThrow('spawn vela ENOENT');
+  });
+
   it('rejects unsupported video aspect ratios based on published ratios', async () => {
     runVelaCommandMock.mockResolvedValue(JSON.stringify({
       models: [{
