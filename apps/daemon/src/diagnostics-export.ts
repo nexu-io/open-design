@@ -81,6 +81,7 @@ async function resolveDiagnosticsAgentEnvironment(
         agentCliEnvForAgent(appConfig.agentCliEnv, agentId),
         // Avoid repeated synchronous OS queries while resolving log homes.
         {},
+        { skipExternalAuthLookup: true },
       );
     const clean = (value: string | undefined): string | null => {
       const trimmed = value?.trim();
