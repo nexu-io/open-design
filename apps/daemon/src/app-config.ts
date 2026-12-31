@@ -25,6 +25,7 @@ import type { OdNextRolloutMode } from '@open-design/contracts';
 
 import { amrSettingsBindingConflict, stripAmrEndpointOverrides } from './integrations/amr-endpoint-binding.js';
 import { expandHomePrefix } from './home-expansion.js';
+import { SKILL_CATALOGS_ENV, validateSkillCatalogsSetting } from './skills/catalogs.js';
 
 import {
   readInstallationFile,
@@ -137,6 +138,9 @@ export interface AppConfigPrefs {
   // `metadata.linkedDirs` (read-only `--add-dir` awareness, no Design Files
   // import). Stored most-recent-first; capped at RECENT_LINKED_DIRS_MAX.
   recentLinkedDirs?: string[];
+  // HTTPS URLs of static skill catalogs users can browse and install from.
+  // Instance-owner setting; `OD_SKILL_CATALOGS` overrides it when set.
+  skillCatalogs?: string[];
 }
 
 // Cap on how many recent working directories we remember. Keeps the picker's
@@ -163,6 +167,7 @@ const ALLOWED_KEYS: ReadonlySet<keyof AppConfigPrefs> = new Set([
   'defaultProjectLocationId',
   'odNextStrategyMode',
   'recentLinkedDirs',
+  'skillCatalogs',
 ] as const);
 
 function configFile(dataDir: string): string {
@@ -586,6 +591,17 @@ function applyConfigValue(
     if (typeof value === 'string' || value === null) target[key] = value;
     return;
   }
+  if (key === 'skillCatalogs') {
+    let validated: string[] | undefined;
+    try {
+      validated = validateSkillCatalogsSetting(value);
+    } catch {
+      validated = undefined;
+    }
+    if (validated !== undefined) target[key] = validated;
+    else delete target[key];
+    return;
+  }
   if (key === 'telemetry') {
     const validated = validateTelemetry(value);
     if (validated !== undefined) {
@@ -929,11 +945,49 @@ export class InvalidAppConfigValueError extends Error {
   }
 }
 
+/** Thrown by `writeAppConfig` when a key is pinned by the daemon environment. */
+export class AppConfigManagedByEnvError extends Error {
+  readonly code = 'APP_CONFIG_MANAGED_BY_ENV';
+
+  constructor(public readonly key: string, envName: string) {
+    super(`${key} is managed by the ${envName} environment variable on this instance`);
+    this.name = 'AppConfigManagedByEnvError';
+  }
+}
+
+/**
+ * When OD_SKILL_CATALOGS is set the instance owner pinned the catalog list in
+ * deployment config, so a client must not change the stored setting behind
+ * it. Re-sending the stored value unchanged (a full-config save) is allowed.
+ */
+function assertSkillCatalogsWritable(
+  partial: Record<string, unknown>,
+  existing: AppConfigPrefs,
+): void {
+  if (!Object.prototype.hasOwnProperty.call(partial, 'skillCatalogs')) return;
+  const env = process.env[SKILL_CATALOGS_ENV];
+  if (typeof env !== 'string' || !env.trim()) return;
+  const next = validateSkillCatalogsSetting(partial.skillCatalogs) ?? [];
+  const current = existing.skillCatalogs ?? [];
+  if (JSON.stringify(next) === JSON.stringify(current)) return;
+  throw new AppConfigManagedByEnvError('skillCatalogs', SKILL_CATALOGS_ENV);
+}
+
 /** Keep the legacy stored-value contract for older callers. The current rollout
  * ignores this user preference; only an engineering environment override can
  * change the new active default. Invalid legacy writes still fail explicitly.
  */
 function assertWritableControlValues(partial: Record<string, unknown>): void {
+  if (Object.prototype.hasOwnProperty.call(partial, 'skillCatalogs')) {
+    try {
+      validateSkillCatalogsSetting(partial.skillCatalogs);
+    } catch (err) {
+      throw new InvalidAppConfigValueError(
+        'skillCatalogs',
+        err instanceof Error ? err.message : String(err),
+      );
+    }
+  }
   if (!Object.prototype.hasOwnProperty.call(partial, 'odNextStrategyMode')) return;
   const value = partial.odNextStrategyMode;
   if (value === null || value === 'off' || value === 'observe' || value === 'active') return;
@@ -952,6 +1006,7 @@ async function doWrite(
     throw new InvalidAppConfigValueError('agentCliEnv', 'AMR environment binding cannot be overridden by CLI settings');
   }
   const existing = await readAppConfig(dataDir);
+  assertSkillCatalogsWritable(partial, existing);
   const next: Record<string, unknown> = { ...existing };
   for (const key of Object.keys(partial)) {
     if (!ALLOWED_KEYS.has(key as keyof AppConfigPrefs)) continue;

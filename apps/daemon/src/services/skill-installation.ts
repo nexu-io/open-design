@@ -52,6 +52,9 @@ export interface SkillRemoteInstallOptions {
   /** Called after the archive identity is verified but before any bytes are
    * committed under the user's skills root. */
   allowInstallIdentity?: (identity: { id: string; slug: string }) => boolean | Promise<boolean>;
+  /** When set, the SKILL.md `name` must equal this value. Catalog installs use
+   * it so an entry cannot install a different skill than the one it lists. */
+  expectedId?: string;
 }
 
 interface SkillSourceCandidate {
@@ -255,14 +258,14 @@ async function measureSafeTree(root: string, maxBytes: number): Promise<number> 
   return total;
 }
 
-async function findSkillRoot(
+export async function findSkillRoot(
   extractRoot: string,
   preferredSkillDirectory?: string,
   preferredSkillPath?: string,
 ): Promise<string | SkillRemoteInstallResult> {
   const rootManifest = path.join(extractRoot, 'SKILL.md');
   if (
-    !preferredSkillPath
+    preferredSkillPath === undefined
     && await lstat(rootManifest).then((stats) => stats.isFile()).catch(() => false)
   ) {
     return extractRoot;
@@ -281,7 +284,7 @@ async function findSkillRoot(
     const hasManifest = entries.some((entry) => entry.isFile() && entry.name === 'SKILL.md');
     if (hasManifest) {
       candidates.push(dir);
-      if (!preferredSkillPath) return;
+      if (preferredSkillPath === undefined) return;
     }
     for (const entry of entries) {
       if (entry.isDirectory()) await scan(path.join(dir, entry.name), depth + 1);
@@ -298,12 +301,12 @@ async function findSkillRoot(
   if (candidates.length === 0) {
     return error(
       'INVALID_MANIFEST',
-      preferredSkillPath
-        ? `Skill repository does not contain SKILL.md at ${preferredSkillPath}`
+      preferredSkillPath !== undefined
+        ? `Skill repository does not contain SKILL.md at ${preferredSkillPath || 'the repository root'}`
         : 'Skill archive does not contain a SKILL.md file',
     );
   }
-  if (preferredSkillPath) {
+  if (preferredSkillPath !== undefined) {
     const preferred = candidates.filter((candidate) => {
       const archiveRelativeParts = path.relative(extractRoot, candidate).split(path.sep);
       // GitHub codeload archives have exactly one repository wrapper directory
@@ -316,7 +319,7 @@ async function findSkillRoot(
     if (preferred.length === 0) {
       return error(
         'INVALID_MANIFEST',
-        `Skill repository does not contain SKILL.md at ${preferredSkillPath}`,
+        `Skill repository does not contain SKILL.md at ${preferredSkillPath || 'the repository root'}`,
       );
     }
     return error(
@@ -347,7 +350,7 @@ async function findSkillRoot(
   return candidates[0]!;
 }
 
-async function readSkillIdentity(
+export async function readSkillIdentity(
   skillRoot: string,
 ): Promise<{ id: string; slug: string } | SkillRemoteInstallResult> {
   try {
@@ -376,38 +379,42 @@ async function readSkillIdentity(
   }
 }
 
+export type SkillArchiveDownloadResult =
+  | { ok: true; extractRoot: string; cleanup: () => Promise<void> }
+  | Extract<SkillRemoteInstallResult, { ok: false }>;
+
 /**
- * Install one public remote skill as a self-contained user skill.
- *
- * The accepted source grammar intentionally matches Plugin URL import:
- * `github:owner/repo` or a public HTTPS `.tar.gz`/`.tgz` archive. Downloads
- * reuse the plugin subsystem's SSRF-safe fetcher, while extraction rejects
- * traversal and links and enforces the same 50 MiB default cap. Installation
- * is an atomic, fail-closed rename and never overwrites an existing skill.
+ * Download one remote archive into a private temporary directory and extract
+ * it with the skill-archive invariants: bounded download and extracted size,
+ * no traversal, no links, no device entries. Nothing in the archive is run.
+ * The caller owns `cleanup()` on success; failures clean up before returning.
  */
-async function installSkillSourceCandidate(
-  userSkillsRoot: string,
-  resolved: SkillSourceCandidate,
-  options: SkillRemoteInstallOptions = {},
-): Promise<SkillRemoteInstallResult> {
+export async function downloadSkillArchive(
+  fetchUrl: string,
+  options: Pick<SkillRemoteInstallOptions, 'fetcher' | 'maxBytes'> = {},
+): Promise<SkillArchiveDownloadResult> {
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   const fetcher = options.fetcher ?? defaultFetcher;
   const tempRoot = await mkdtemp(path.join(os.tmpdir(), 'od-skill-archive-'));
+  const cleanup = () => rm(tempRoot, { recursive: true, force: true }).catch(() => undefined);
   const archivePath = path.join(tempRoot, 'archive.tgz');
   const extractRoot = path.join(tempRoot, 'extract');
-  let installStageRoot: string | undefined;
+  const fail = async (code: SkillInstallErrorCode, message: string) => {
+    await cleanup();
+    return error(code, message);
+  };
   try {
     let response: Awaited<ReturnType<SkillArchiveFetcher>>;
     try {
-      response = await fetcher(resolved.fetchUrl);
+      response = await fetcher(fetchUrl);
     } catch (cause) {
-      return error(
+      return fail(
         'FETCH_FAILED',
         `Skill download failed: ${cause instanceof Error ? cause.message : String(cause)}`,
       );
     }
     if (!response.ok || !response.body) {
-      return error(
+      return fail(
         'FETCH_FAILED',
         `Skill download failed: ${response.status} ${response.statusText}`.trim(),
       );
@@ -415,7 +422,7 @@ async function installSkillSourceCandidate(
     try {
       await writeBoundedArchive(response.body, archivePath, maxBytes);
     } catch (cause) {
-      return error(
+      return fail(
         'INVALID_ARCHIVE',
         `Skill archive download failed: ${cause instanceof Error ? cause.message : String(cause)}`,
       );
@@ -448,23 +455,50 @@ async function installSkillSourceCandidate(
         }) as NodeJS.WritableStream,
       );
     } catch (cause) {
-      return error(
+      return fail(
         'INVALID_ARCHIVE',
         `Skill archive extraction failed: ${cause instanceof Error ? cause.message : String(cause)}`,
       );
     }
     if (unsafeEntry) {
-      return error('INVALID_ARCHIVE', `Skill archive contains an unsafe ${unsafeEntry}`);
+      return fail('INVALID_ARCHIVE', `Skill archive contains an unsafe ${unsafeEntry}`);
     }
     try {
       await measureSafeTree(extractRoot, maxBytes);
     } catch (cause) {
-      return error(
+      return fail(
         'INVALID_ARCHIVE',
         cause instanceof Error ? cause.message : String(cause),
       );
     }
+    return { ok: true, extractRoot, cleanup };
+  } catch (cause) {
+    return fail(
+      'INTERNAL_ERROR',
+      `Skill download failed: ${cause instanceof Error ? cause.message : String(cause)}`,
+    );
+  }
+}
 
+/**
+ * Install one public remote skill as a self-contained user skill.
+ *
+ * The accepted source grammar intentionally matches Plugin URL import:
+ * `github:owner/repo` or a public HTTPS `.tar.gz`/`.tgz` archive. Downloads
+ * reuse the plugin subsystem's SSRF-safe fetcher, while extraction rejects
+ * traversal and links and enforces the same 50 MiB default cap. Installation
+ * is an atomic, fail-closed rename and never overwrites an existing skill.
+ */
+async function installSkillSourceCandidate(
+  userSkillsRoot: string,
+  resolved: SkillSourceCandidate,
+  options: SkillRemoteInstallOptions = {},
+): Promise<SkillRemoteInstallResult> {
+  const downloaded = await downloadSkillArchive(resolved.fetchUrl, options);
+  if (!downloaded.ok) return downloaded;
+  const { extractRoot } = downloaded;
+  let installStageRoot: string | undefined;
+  try {
     const skillRoot = await findSkillRoot(
       extractRoot,
       resolved.preferredSkillDirectory,
@@ -473,6 +507,12 @@ async function installSkillSourceCandidate(
     if (typeof skillRoot !== 'string') return skillRoot;
     const identity = await readSkillIdentity(skillRoot);
     if ('ok' in identity) return identity;
+    if (options.expectedId !== undefined && identity.id !== options.expectedId) {
+      return error(
+        'INVALID_MANIFEST',
+        `SKILL.md name "${identity.id}" does not match the expected skill "${options.expectedId}"`,
+      );
+    }
     if (options.allowInstallIdentity && !await options.allowInstallIdentity(identity)) {
       return error('CONFLICT', `A skill named "${identity.id}" belongs to another workspace member`);
     }
@@ -515,11 +555,45 @@ async function installSkillSourceCandidate(
       `Skill install failed: ${cause instanceof Error ? cause.message : String(cause)}`,
     );
   } finally {
-    await rm(tempRoot, { recursive: true, force: true }).catch(() => undefined);
+    await downloaded.cleanup();
     if (installStageRoot) {
       await rm(installStageRoot, { recursive: true, force: true }).catch(() => undefined);
     }
   }
+}
+
+/** One skill folder inside a public GitHub repository, pinned to a full commit SHA. */
+export interface PinnedGithubSkillRef {
+  owner: string;
+  repo: string;
+  /** Repository-relative folder; `''` means the repository root. */
+  path: string;
+  commit: string;
+}
+
+export function pinnedGithubArchiveUrl(ref: PinnedGithubSkillRef): string {
+  return `https://codeload.github.com/${encodeURIComponent(ref.owner)}/${encodeURIComponent(ref.repo)}/tar.gz/${ref.commit}`;
+}
+
+/**
+ * Install exactly the folder a pinned reference names. Unlike the browser URL
+ * path there is no ref/path ambiguity to probe: the commit is a full SHA, so
+ * one archive is fetched and the folder must exist at that commit.
+ */
+export async function installPinnedGithubSkill(
+  userSkillsRoot: string,
+  ref: PinnedGithubSkillRef,
+  options: SkillRemoteInstallOptions = {},
+): Promise<SkillRemoteInstallResult> {
+  return installSkillSourceCandidate(
+    userSkillsRoot,
+    {
+      fetchUrl: pinnedGithubArchiveUrl(ref),
+      preferredSkillDirectory: ref.repo,
+      preferredSkillPath: ref.path,
+    },
+    options,
+  );
 }
 
 function canTryNextSkillSourceCandidate(result: SkillRemoteInstallResult): boolean {

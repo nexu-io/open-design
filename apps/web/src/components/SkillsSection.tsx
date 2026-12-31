@@ -27,6 +27,8 @@ import {
 } from '../collab/useWorkspaceContext';
 import { useWorkspaceInvalidation } from '../collab/workspace-events';
 import { useWorkspaceSnapshotActivation } from '../collab/workspace-snapshot-activation';
+import { SkillCatalogBrowser } from './SkillCatalogBrowser';
+import catalogStyles from './SkillCatalogBrowser.module.css';
 
 // Functional skills only — design templates render in EntryView's
 // Templates tab and are managed under their own daemon registry. See
@@ -137,6 +139,8 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
     ? skillsCatalog.items
     : [];
   const [search, setSearch] = useState('');
+  // Installed list vs the admin-configured catalogs (SkillCatalogBrowser).
+  const [view, setView] = useState<'installed' | 'catalog'>('installed');
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>('all');
   const [modeFilter, setModeFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
@@ -653,8 +657,61 @@ export function SkillsSection({ cfg, setCfg, onSkillsRefresh, onSkillsChanged }:
     [setCfg],
   );
 
+  // Only user-installed skills count: a catalog entry that shares a name with
+  // a built-in skill can still be installed as a user copy.
+  const installedSkillIds = useMemo(
+    () => new Set(skills.filter((skill) => getSkillSource(skill) === 'user').map((skill) => skill.id)),
+    [skills],
+  );
+  const builtInSkillIds = useMemo(
+    () => new Set(skills.filter((skill) => getSkillSource(skill) !== 'user').map((skill) => skill.id)),
+    [skills],
+  );
+  const handleCatalogInstalled = useCallback(
+    async (skill: SkillSummary) => {
+      await refresh();
+      await onSkillsRefresh?.();
+      onSkillsChanged?.(skill.id);
+    },
+    [onSkillsChanged, onSkillsRefresh, refresh],
+  );
+
+  const viewTabs = (
+    <div className={catalogStyles.tabs} role="tablist" aria-label={t('settings.skills')}>
+      {(['installed', 'catalog'] as const).map((id) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={view === id}
+          className={`${catalogStyles.tab}${view === id ? ` ${catalogStyles.tabActive}` : ''}`}
+          onClick={() => setView(id)}
+          data-testid={`skills-view-${id}`}
+        >
+          {id === 'installed' ? t('settings.skillsTabInstalled') : t('settings.skillsTabCatalog')}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (view === 'catalog') {
+    return (
+      <section className="settings-section settings-skills">
+        {viewTabs}
+        <SkillCatalogBrowser
+          installedIds={installedSkillIds}
+          builtInIds={builtInSkillIds}
+          workspaceContext={workspaceContext}
+          disabled={workspaceWriteBlocked}
+          onInstalled={handleCatalogInstalled}
+        />
+      </section>
+    );
+  }
+
   return (
     <section className="settings-section settings-skills">
+      {viewTabs}
       <div className="library-toolbar skills-toolbar">
         {/* Row 1: search + New skill button */}
         <div className="skills-toolbar-top">

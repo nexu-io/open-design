@@ -10581,13 +10581,119 @@ async function runSkills(args) {
   od skill list [--workspace <id> --workspace-member <id>]
   od skill show <id> [--workspace <id> --workspace-member <id>]
   od skill uninstall <id>
+  od skill catalog [list] [--refresh] [--json]
+  od skill catalog show <catalog-id> <entry-id> [--json]
+  od skill catalog install <catalog-id> <entry-id> [--source <github:owner/repo/path@sha>] [--json]
+
+Catalogs are configured by the instance owner, either with
+\`od config set skillCatalogs --value-json '["https://…/catalog.json"]'\`
+or with the OD_SKILL_CATALOGS environment variable (which takes precedence).
 
 \`od skills …\` remains an alias for compatibility.`);
     process.exit(args[0] ? 0 : 2);
   }
   if (args[0] === 'install' || args[0] === 'add') return runSkillInstall(args.slice(1));
   if (args[0] === 'uninstall' || args[0] === 'remove') return runSkillUninstall(args.slice(1));
+  if (args[0] === 'catalog' || args[0] === 'catalogs') return runSkillCatalog(args.slice(1));
   return runLibraryList('skills', args);
+}
+
+// `od skill catalog …` mirrors the Skills screen's "Browse catalog" tab on the
+// same endpoints: GET /api/skills/catalog, GET /api/skills/catalog/:c/:e (the
+// pre-install preview) and POST /api/skills/catalog/install.
+async function runSkillCatalog(rest) {
+  const stringFlags = new Set([...LIBRARY_STRING_FLAGS, 'source']);
+  const booleanFlags = new Set([...LIBRARY_BOOLEAN_FLAGS, 'refresh']);
+  const flags = parseFlags(rest, { string: stringFlags, boolean: booleanFlags });
+  const positional = positionalArgs(rest, stringFlags);
+  const sub = positional[0] && ['list', 'show', 'preview', 'install'].includes(positional[0])
+    ? positional[0]
+    : 'list';
+  const ids = positional[0] === sub ? positional.slice(1) : positional;
+  const base = (await libraryDaemonUrl(flags)).replace(/\/$/, '');
+  const workspaceHeaders = workspaceHeadersFromExplicitFlags(flags) ?? {};
+  let resp;
+  try {
+    if (sub === 'list') {
+      resp = await fetch(`${base}/api/skills/catalog${flags.refresh ? '?refresh=1' : ''}`, {
+        headers: workspaceHeaders,
+      });
+    } else {
+      const [catalogId, entryId] = ids.length === 1 && ids[0].includes('/')
+        ? ids[0].split('/', 2)
+        : ids;
+      if (!catalogId || !entryId) {
+        console.error(`Usage: od skill catalog ${sub} <catalog-id> <entry-id> [--json]`);
+        process.exit(2);
+      }
+      let source = typeof flags.source === 'string' ? flags.source : '';
+      if (sub === 'install' && !source) {
+        // Without --source, install what the catalog lists right now and say
+        // which source it was. Pass --source (printed by `od skill catalog
+        // show`) to pin what you reviewed; the daemon refuses if it moved.
+        const listResp = await fetch(`${base}/api/skills/catalog`, { headers: workspaceHeaders });
+        const listing = await listResp.json().catch(() => ({}));
+        const entry = (listing?.catalogs ?? [])
+          .find((catalog) => catalog.id === catalogId)?.entries
+          ?.find((candidate) => candidate.id === entryId);
+        if (!entry) {
+          console.error(`catalog entry not found: ${catalogId}/${entryId}`);
+          process.exit(1);
+        }
+        source = entry.source;
+      }
+      resp = sub === 'install'
+        ? await fetch(`${base}/api/skills/catalog/install`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...workspaceHeaders },
+          body: JSON.stringify({ catalogId, entryId, source }),
+        })
+        : await fetch(
+          `${base}/api/skills/catalog/${encodeURIComponent(catalogId)}/${encodeURIComponent(entryId)}`,
+          { headers: workspaceHeaders },
+        );
+    }
+  } catch (err) {
+    surfaceFetchError(err, base);
+    process.exit(3);
+  }
+  const body = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const message = body?.error?.message ?? body?.error ?? `HTTP ${resp.status}`;
+    if (flags.json) {
+      console.log(JSON.stringify({ ok: false, status: resp.status, code: body?.code ?? body?.error?.code ?? null, error: message }));
+    } else {
+      console.error(`skill catalog ${sub} failed: ${resp.status} ${message}`);
+    }
+    process.exit(1);
+  }
+  if (flags.json) return process.stdout.write(JSON.stringify(body, null, 2) + '\n');
+  if (sub === 'install') {
+    console.log(`[install] ${body?.skill?.id ?? ids.join('/')} from ${body?.entry?.source ?? '?'}`);
+    return;
+  }
+  if (sub === 'list') {
+    if (body.origin === 'none' || (body.catalogs ?? []).length === 0) {
+      console.log('No skill catalogs configured.');
+    }
+    for (const catalog of body.catalogs ?? []) {
+      const state = catalog.error ? ` (${catalog.stale ? 'cached, ' : ''}${catalog.error})` : '';
+      console.log(`${catalog.id}  ${catalog.name}  ${catalog.url}${state}`);
+      for (const entry of catalog.entries ?? []) {
+        console.log(`  ${entry.id}  ${entry.name}  ${entry.source}`);
+      }
+    }
+    for (const invalid of body.invalidSources ?? []) console.log(`ignored source: ${invalid}`);
+    return;
+  }
+  const preview = body.preview ?? {};
+  console.log(`${preview.skillName ?? ''}  ${preview.entry?.source ?? ''}`);
+  console.log(`license: ${(preview.licenses ?? []).map((l) => `${l.file}${l.spdx ? ` (${l.spdx})` : ''}`).join(', ') || preview.frontmatterLicense || 'none found'}`);
+  console.log(`files: ${(preview.files ?? []).length} (${preview.totalBytes ?? 0} bytes)`);
+  for (const file of preview.files ?? []) console.log(`  ${file.executable ? '*' : ' '} ${file.path}`);
+  if ((preview.scripts ?? []).length > 0) {
+    console.log(`scripts or executables: ${preview.scripts.join(', ')}`);
+  }
 }
 
 async function runSkillInstall(rest) {
