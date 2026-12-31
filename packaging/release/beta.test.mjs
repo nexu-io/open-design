@@ -10,7 +10,7 @@ import { plan, requiresProof } from './beta.mjs';
 
 const workflow = readFileSync(new URL('../../.github/workflows/next-beta-publish.yml', import.meta.url), 'utf8');
 const script = fileURLToPath(new URL('beta.mjs', import.meta.url));
-const version = '1.0.0-beta.8';
+const version = '1.0.0-beta.9';
 const tag = 'desktop-next-v' + version;
 const sha = 'a'.repeat(40);
 const notes = '测试版说明。\n\nBeta notes.';
@@ -194,7 +194,7 @@ function fakeGh() {
   if (transient || ['404', '502'].includes(fault) || (fault === 'post' && method === 'POST') ||
       (fault === 'patch' && method === 'PATCH')) {
     fs.writeFileSync('failed-' + fault, '');
-    if (list) console.log('desktop-next-v1.0.0-beta.8');
+    if (list) console.log('desktop-next-v1.0.0-beta.9');
     console.log('PRIVATE_RESPONSE');
     console.error(fault === 'network' ? 'Get "https://PRIVATE_URL": connection reset by peer' :
       'gh: PRIVATE_TOKEN https://PRIVATE_URL (HTTP ' + (['404', '429'].includes(fault) ? fault : '502') + ')');
@@ -209,11 +209,11 @@ function fakeGh() {
     send({ can_admins_bypass: fault === 'bypass', deployment_branch_policy: { custom_branch_policies: true, protected_branches: false },
       protection_rules: [{ type: 'required_reviewers', prevent_self_review: fault !== 'self', reviewers: [{}] }] });
   } else if (path.startsWith('git/matching-refs/')) {
-    send(fault === 'tag' ? [{ ref: 'refs/tags/desktop-next-v1.0.0-beta.8' }] : []);
-  } else if (path === 'git/ref/tags/desktop-next-v1.0.0-beta.8' && method === 'GET') {
+    send(fault === 'tag' ? [{ ref: 'refs/tags/desktop-next-v1.0.0-beta.9' }] : []);
+  } else if (path === 'git/ref/tags/desktop-next-v1.0.0-beta.9' && method === 'GET') {
     if (fault === 'missing-tag') process.exit(1);
     const wrong = fault === 'wrong-tag' || (fault === 'moved-tag' && !read().draft);
-    send({ ref: 'refs/tags/desktop-next-v1.0.0-beta.8', object: fault.startsWith('annotated')
+    send({ ref: 'refs/tags/desktop-next-v1.0.0-beta.9', object: fault.startsWith('annotated')
       ? { type: 'tag', sha: 'c'.repeat(40) }
       : { type: 'commit', sha: wrong ? 'b'.repeat(40) : process.env.GITHUB_SHA } });
   } else if (path === 'git/tags/' + 'c'.repeat(40) && method === 'GET') {
@@ -221,7 +221,7 @@ function fakeGh() {
   } else if (path === 'releases/latest') {
     send({ id: fault === 'latest' && !read().draft ? 88 : 77 });
   } else if (path.startsWith('releases?')) {
-    if (fault === 'exists') console.log('desktop-next-v1.0.0-beta.8');
+    if (fault === 'exists') console.log('desktop-next-v1.0.0-beta.9');
   } else if (path === 'releases' && method === 'POST') {
     const input = JSON.parse(fs.readFileSync(0));
     fs.writeFileSync('create-input', JSON.stringify(input));
