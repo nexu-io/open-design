@@ -384,7 +384,7 @@
   object-fit: cover;
 }
 
-.om-studio-mega-art .om-badge {
+.om-studio-mega-art .om-nav-badge {
   position: absolute;
   top: var(--motion-space-6);
   left: var(--motion-space-6);

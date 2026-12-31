@@ -60,21 +60,6 @@
   text-decoration: none;
 }
 
-.om-audio-menu-soon {
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  padding: 1px var(--motion-space-5);
-  border-radius: var(--motion-radius-sm);
-  border: 1px solid var(--motion-border-subtle);
-  background: var(--motion-panel);
-  color: var(--motion-dim);
-  font-size: var(--motion-text-step-10);
-  font-weight: var(--motion-weight-medium);
-  line-height: var(--motion-leading-tight);
-  white-space: nowrap;
-}
-
 /* Recessed studio stage for audio feature demos (matches .om-media-demo dark monitor look in both themes) */
 .om-audio-demo-stage {
   position: relative;
@@ -437,29 +422,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.om-audio-menu-new-pill {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  padding: var(--motion-space-2) var(--motion-space-8);
-  border-radius: var(--motion-radius-full);
-  background: var(--motion-accent-soft);
-  border: 1px solid color-mix(in srgb, var(--motion-accent) 30%, transparent);
-  color: var(--motion-accent);
-  font-size: var(--motion-text-xs);
-  font-weight: var(--motion-weight-semibold);
-  line-height: var(--motion-leading-tight);
-  white-space: nowrap;
-}
-
-/* Harmonize Dark-mode NEW badge with the signature lime stage accent while keeping high contrast. */
-[data-motion-studio]:not([data-theme="paper"]) .om-audio-menu-new-pill {
-  background: color-mix(in srgb, var(--motion-signature-band) 14%, var(--motion-bg));
-  border-color: color-mix(in srgb, var(--motion-signature-band) 36%, transparent);
-  color: var(--motion-signature-band);
 }
 
 .om-audio-menu-model-skeleton {

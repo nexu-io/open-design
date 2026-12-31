@@ -1672,7 +1672,7 @@ it('shows Magi-2 and newly published live OpenDesign video models in VideoMegaMe
   };
   await act(async () => root.render(<VideoMegaMenu catalog={catalog} destination={null} onNavigate={navigate} />));
   const modelButtons = [...container.querySelectorAll<HTMLButtonElement>('section[aria-label="Models"] button')];
-  expect(modelButtons.some(button => button.textContent?.includes('Magi-2') && button.textContent?.includes('New') && !button.disabled)).toBe(true);
+  expect(modelButtons.some(button => button.textContent?.includes('Magi-2') && button.querySelector('[data-nav-badge="NEW"]') && !button.disabled)).toBe(true);
   expect(modelButtons.some(button => button.textContent?.includes('Future Cinema v9') && !button.disabled)).toBe(true);
   // Unconfigured third-party BYOK presets (e.g. fal Wan 2.2) must never leak into VideoMegaMenu as "Soon".
   expect(modelButtons.some(button => button.textContent?.includes('Wan 2.2'))).toBe(false);

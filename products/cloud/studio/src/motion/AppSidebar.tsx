@@ -1,3 +1,4 @@
+import { NavBadge } from '../components/ui/NavBadge';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import { ConversationNameForm } from '../composer/ConversationTitle';
 import { resolveWorkspaceLink } from '../utils/workspaceLink';
@@ -593,7 +594,9 @@ export function AppSidebar({
   showMediaShortcuts = true,
   showFooterAccount = false,
   visible = true,
+  pathname,
 }: AppNavigationProps & {
+  pathname?: string;
   searchNavigation?: Partial<WorkspaceSearchProps>;
   onCollapse: () => void;
   onAfterNavigate?: () => void;
@@ -976,7 +979,6 @@ export function AppSidebar({
       className="om-app-sidebar-item"
       ref={navView('nav_studio', shortDramaPosition, 'short_drama')}
       data-studio="short-drama"
-      data-badge={workspaceOnly ? 'NEW' : undefined}
       data-active={shortDramaActive || undefined}
       aria-current={shortDramaActive ? 'page' : undefined}
       onPointerEnter={() => { scheduleCloseFlyout(70); prefetchStudioTarget('tv'); }}
@@ -990,6 +992,7 @@ export function AppSidebar({
     >
       <SidebarHoverIcon name="drama-slate-line" filled={shortDramaActive} />
       <span className="om-app-sidebar-item-label">{t('Film & Drama', undefined, 'sidebar')}</span>
+      {workspaceOnly && <NavBadge label="New" />}
     </Button>
   );
 
@@ -1087,11 +1090,7 @@ export function AppSidebar({
                       <RemixIcon name={studio.icon} size={16} />
                     </span>
                     <span className="om-sidebar-studio-name">{sidebarStudioLabel(studio)}</span>
-                    {badge && (
-                      <span className="om-badge om-app-sidebar-badge" data-nav-badge={badge} lang="en">
-                        {badge}
-                      </span>
-                    )}
+                    {badge && <NavBadge label={badge} />}
                   </Button>
                 </div>
               );
@@ -1327,7 +1326,7 @@ export function AppSidebar({
           </div>
         )}
         <SidebarOdiNav
-          odiActive={odiActive} conversations={conversations} onOpenOdi={onOpenOdi}
+          odiActive={odiActive} visible={visible} pathname={pathname} conversations={conversations} onOpenOdi={onOpenOdi}
           openSettings={openSettings} navigateAndClose={navigateAndClose} scheduleCloseFlyout={scheduleCloseFlyout}
         />
       </div>
@@ -1441,11 +1440,11 @@ export function AppSidebar({
                     type="button"
                     className="om-app-sidebar-item"
                     data-studio={studio.id}
-                    data-badge={studio.id === 'tv' ? 'NEW' : undefined}
                     {...studioItemProps(studio, index + 1, active)}
                   >
                     <SidebarHoverIcon name={WORKSPACE_STUDIO_ICONS[studio.id] ?? studio.icon} filled={active} />
                     <span className="om-app-sidebar-item-label">{sidebarStudioLabel(studio)}</span>
+                    {studio.id === 'tv' && <NavBadge label="New" />}
                   </Button>
                 );
               })}
@@ -1570,11 +1569,7 @@ export function AppSidebar({
                           <RemixIcon name={studio.icon} size={15} />
                         </span>
                         <span className="om-app-sidebar-item-label">{sidebarStudioLabel(studio)}</span>
-                        {badge && (
-                          <span className="om-badge om-app-sidebar-badge" data-nav-badge={badge} lang="en">
-                            {badge}
-                          </span>
-                        )}
+                        {badge && <NavBadge label={badge} />}
                       </Button>
                     </div>
                   );
