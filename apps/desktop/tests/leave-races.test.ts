@@ -462,7 +462,8 @@ async function pendingProbe(t, reason: string) {
   cleanDocument(view);
   await view.loadURL(studio);
   let pending = true;
-  const ended = loading.promise.catch(() => {}).then(() => { pending = false; });
+  const end = () => { pending = false; };
+  const ended = loading.promise.then(end, end);
   view.isLoadingMainFrame = () => pending;
   view.stop = () => assert.fail("stop() aborts the page's own saves");
   const run = view.executeJavaScriptInIsolatedWorld, load = view.loadURL;
