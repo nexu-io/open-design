@@ -75,6 +75,9 @@ export function createTerminalService({
   // long-lived daemon doesn't leak terminated sessions.
   ttlMs = 30 * 60 * 1000,
   shutdownGraceMs = 3_000,
+  // Loads node-pty for `create()`. Tests inject a failing loader to exercise the
+  // native-addon-unavailable path without breaking the real install.
+  loadPty = loadNodePty,
 } = {}) {
   const sessions = new Map<string, any>();
 
@@ -177,7 +180,7 @@ export function createTerminalService({
   };
 
   const create = async (meta: CreateTerminalMeta) => {
-    const pty = await loadNodePty();
+    const pty = await loadPty();
     const now = Date.now();
     const id = randomUUID();
     const cols = clampDimension(meta.cols, DEFAULT_COLS);
