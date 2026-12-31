@@ -10,7 +10,7 @@ const workflow = readFileSync(join(import.meta.dirname, "../.github/workflows/ne
 const cloudWorkflow = readFileSync(join(import.meta.dirname, "../.github/workflows/opengame-checks.yml"), "utf8");
 
 function stepFrom(source: string, name: string) {
-  const body = source.split(`      - name: ${name}\n`)[1]?.split("        run: |\n")[1];
+  const body = source.split(new RegExp(`      - (?:&cloud-base\\n        )?name: ${name}\\n`))[1]?.split("        run: |\n")[1];
   assert.ok(body, name);
   const lines = body.split("\n");
   const end = lines.findIndex(line => line && !line.startsWith("          "));
@@ -81,13 +81,16 @@ it("passes next-gate only for successful desktop checks or a proven product-only
   assert.deepEqual(passed, ["success/true/skipped", "success/false/success"]);
 });
 
-function cloudScope(change: (write: (file: string) => void, cwd: string) => void, event = "pull_request", merge = true) {
+type Change = (write: (file: string) => void, cwd: string) => void;
+
+function cloudScopeRun(commits: Change[], event = "pull_request", merge = true, before?: string) {
   using temp = mkdtempDisposableSync(join(tmpdir(), "cloud-ci-"));
   const cwd = temp.path;
   const git = (...args: string[]) => {
     const run = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args],
       { cwd, encoding: "utf8" });
     assert.equal(run.status, 0, run.stderr);
+    return run.stdout.trim();
   };
   const write = (file: string) => {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
@@ -98,20 +101,31 @@ function cloudScope(change: (write: (file: string) => void, cwd: string) => void
   write("products/cloud/keep.ts");
   git("add", "-A");
   git("commit", "-qm", "base");
-  git("checkout", "-qb", "change");
-  change(write, cwd);
-  git("add", "-A");
-  git("commit", "-qm", "change", "--allow-empty");
+  const base = git("rev-parse", "HEAD");
+  const commit = (change: Change, index: number) => {
+    change(write, cwd);
+    git("add", "-A");
+    git("commit", "-qm", `change ${index}`, "--allow-empty");
+  };
   if (merge) {
+    git("checkout", "-qb", "change");
+    for (const [index, change] of commits.entries()) commit(change, index);
     git("checkout", "-q", "next");
     git("merge", "-q", "--no-ff", "-m", "merge", "change");
+  } else {
+    for (const [index, change] of commits.entries()) commit(change, index);
   }
   const run = bash(stepFrom(cloudWorkflow, "Compare with the comparison base"), cwd, {
     GITHUB_EVENT_NAME: event,
     GITHUB_OUTPUT: join(cwd, ".git/output"),
+    ...(event === "push" ? { BEFORE_SHA: before ?? base } : {}),
   });
   assert.equal(run.status, 0, run.stderr);
   return run.stdout.trim();
+}
+
+function cloudScope(change: Change, event = "pull_request", merge = true) {
+  return cloudScopeRun([change], event, merge);
 }
 
 it("skips cloud checks only for proven non-cloud changes and fails closed otherwise", () => {
@@ -130,6 +144,57 @@ it("skips cloud checks only for proven non-cloud changes and fails closed otherw
   assert.equal(cloudScope(write => write("apps/desktop/b.ts"), "pull_request", false), "cloud_changed=true", "not a merge commit");
   assert.equal(cloudScope(write => write("apps/desktop/b.ts"), "workflow_dispatch", false), "cloud_changed=true", "manual dispatch");
   assert.equal(cloudScope(write => write("apps/desktop/b.ts"), "merge_group", false), "cloud_changed=true", "merge group");
+});
+
+it("scopes push events by the full pushed range, not just the tip commit", () => {
+  assert.equal(cloudScopeRun([
+    write => write("products/cloud/a.ts"),
+    write => write("apps/desktop/b.ts"),
+  ], "push", false), "cloud_changed=true", "cloud change followed by a desktop-only commit");
+  assert.equal(cloudScopeRun([
+    write => write("apps/desktop/b.ts"),
+    write => write("products/cloud/a.ts"),
+    write => write("apps/desktop/c.ts"),
+  ], "push", false), "cloud_changed=true", "cloud change in the middle of the push");
+  assert.equal(cloudScopeRun([
+    write => write("apps/desktop/b.ts"),
+    write => write("apps/desktop/c.ts"),
+  ], "push", false), "cloud_changed=false", "desktop-only multi-commit push");
+  assert.equal(cloudScopeRun([write => write("apps/desktop/b.ts")], "push", false, "0".repeat(40)), "cloud_changed=true", "first push has no before sha");
+  assert.equal(cloudScopeRun([write => write("apps/desktop/b.ts")], "push", false, "f".repeat(40)), "cloud_changed=true", "unknown before sha");
+  assert.equal(cloudScopeRun([write => write("apps/desktop/b.ts")], "push", false, ""), "cloud_changed=true", "missing before sha");
+});
+
+it("resolves the cloud comparison base from the pre-push commit on push", () => {
+  using temp = mkdtempDisposableSync(join(tmpdir(), "cloud-base-"));
+  const cwd = temp.path;
+  const git = (...args: string[]) => {
+    const run = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", ...args],
+      { cwd, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout.trim();
+  };
+  mkdirSync(join(cwd, "products/cloud"), { recursive: true });
+  writeFileSync(join(cwd, "products/cloud/keep.ts"), "keep\n");
+  git("init", "-q", "-b", "next");
+  git("add", "-A");
+  git("commit", "-qm", "base");
+  const base = git("rev-parse", "HEAD");
+  mkdirSync(join(cwd, "apps/desktop"), { recursive: true });
+  writeFileSync(join(cwd, "apps/desktop/b.ts"), "b\n");
+  git("add", "-A");
+  git("commit", "-qm", "tip");
+  const resolve = (event: string, before: string) => {
+    const envFile = join(cwd, `.git/env-${event}-${before.slice(0, 4) || "none"}`);
+    const run = bash(stepFrom(cloudWorkflow, "Resolve cloud comparison base"), cwd, {
+      GITHUB_EVENT_NAME: event, BEFORE_SHA: before, GITHUB_ENV: envFile, RUNNER_TEMP: cwd,
+    });
+    assert.equal(run.status, 0, run.stderr);
+    return readFileSync(envFile, "utf8").trim();
+  };
+  assert.equal(resolve("push", base), `BASE_SHA=${base}`);
+  assert.equal(resolve("pull_request", ""), `BASE_SHA=${base}`, "pull requests keep HEAD^1");
+  assert.equal(resolve("push", "0".repeat(40)), `BASE_SHA=${base}`, "first push falls back to HEAD^1");
 });
 
 it("passes cloud-gate only for all-green cloud checks or a proven non-cloud skip", () => {
@@ -163,8 +228,14 @@ it("wires cloud design checks and unconditional odui-lint into opengame-checks w
   assert.match(cloudWorkflow, /\n  cloud-gate:\n/);
   assert.match(cloudWorkflow, /npm run design:check/);
   assert.match(cloudWorkflow, /node --test tests\/ui-metrics\.test\.ts/);
-  assert.doesNotMatch(cloudWorkflow, /if \[ "\$GITHUB_EVENT_NAME" = pull_request \]/, "push to next must also run odui-lint");
+  assert.doesNotMatch(cloudWorkflow, /if \[ "\$GITHUB_EVENT_NAME" = pull_request \]; then/, "push to next must also run odui-lint");
+  assert.match(cloudWorkflow, /name: Fetch the push base commit[\s\S]*?git fetch --no-tags --depth=1 origin "\$BEFORE_SHA"/);
   assert.match(cloudWorkflow, /npm run design:lint -- --base "\$BASE_SHA" --head HEAD --github-annotations[\s\S]*file=products\\\/cloud\\\//);
   assert.match(cloudWorkflow, /npm --prefix packages\/opentv-studio run lint:ui -- --base "\$BASE_SHA" --head HEAD --github-annotations[\s\S]*file=products\\\/cloud\\\/packages\\\/opentv-studio\\\//);
   assert.match(cloudWorkflow, /npm --prefix packages\/workflow-apps-web run lint:ui -- --base "\$BASE_SHA" --head HEAD --github-annotations[\s\S]*file=products\\\/cloud\\\/packages\\\/workflow-apps-web\\\//);
+});
+
+it("preserves every push run while cancelling superseded pull request runs", () => {
+  assert.match(cloudWorkflow, /group: opengame-checks-\$\{\{ github\.event\.pull_request\.number \|\| github\.run_id \}\}/);
+  assert.match(cloudWorkflow, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
 });

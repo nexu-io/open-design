@@ -13,8 +13,10 @@ on:
 permissions: {}
 
 concurrency:
-  group: opengame-checks-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/next' }}
+  # Cancel superseded PR runs, but keep every push and merge_group run so a
+  # later push cannot displace a pending cloud run from an earlier push.
+  group: opengame-checks-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -38,18 +40,38 @@ jobs:
           sparse-checkout: .github
           persist-credentials: false
 
+      - name: Fetch the push base commit
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before != ''
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          # The checkout only keeps two commits; fetch the pre-push commit so the
+          # scope check covers every commit in a multi-commit push, not just the tip.
+          git fetch --no-tags --depth=1 origin "$BEFORE_SHA"
+
       # Anything other than a proven non-cloud change runs every cloud check.
       - name: Compare with the comparison base
         id: scope
         shell: bash
         working-directory: .
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           cloud_changed=true
-          if { [ "$GITHUB_EVENT_NAME" = pull_request ] && git rev-parse --quiet --verify HEAD^2 > /dev/null; } || \
-             { [ "$GITHUB_EVENT_NAME" = push ] && git rev-parse --quiet --verify HEAD^1 > /dev/null; }; then
+          base=""
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git rev-parse --quiet --verify HEAD^2 > /dev/null; then
+            base=HEAD^1
+          elif [ "$GITHUB_EVENT_NAME" = push ] && \
+               [[ "${BEFORE_SHA:-}" =~ ^[0-9a-f]{40}$ ]] && \
+               [[ ! "$BEFORE_SHA" =~ ^0+$ ]] && \
+               git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            # The whole pushed range, so an earlier cloud commit is not hidden by a later desktop-only one.
+            base="$BEFORE_SHA"
+          fi
+          if [ -n "$base" ]; then
             # --no-renames also lists the old path of a file moved out of products/cloud/.
-            all=$(git diff --name-only --no-renames HEAD^1 HEAD)
-            cloud=$(git diff --name-only --no-renames HEAD^1 HEAD -- products/cloud .github/workflows/opengame-checks.yml)
+            all=$(git diff --name-only --no-renames "$base" HEAD)
+            cloud=$(git diff --name-only --no-renames "$base" HEAD -- products/cloud .github/workflows/opengame-checks.yml)
             if [ -n "$all" ] && [ -z "$cloud" ]; then cloud_changed=false; fi
           fi
           echo "cloud_changed=$cloud_changed" | tee -a "$GITHUB_OUTPUT"
@@ -74,9 +96,21 @@ jobs:
           package-manager-cache: false
       - &cloud-base
         name: Resolve cloud comparison base
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           # Without a base, new templates and files over 1 MiB go unchecked.
           BASE_SHA=$(git rev-parse HEAD^1)
+          # On push, use the pre-push commit so lint and diff checks cover the whole
+          # pushed range instead of only the tip commit.
+          if [ "$GITHUB_EVENT_NAME" = push ] && \
+             [[ "${BEFORE_SHA:-}" =~ ^[0-9a-f]{40}$ ]] && \
+             [[ ! "$BEFORE_SHA" =~ ^0+$ ]]; then
+            if ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+              git fetch --no-tags --depth=1 origin "$BEFORE_SHA"
+            fi
+            BASE_SHA="$BEFORE_SHA"
+          fi
           # During the directory move, compare against the original product
           # at its new path so unchanged large files and templates stay unchanged.
           if ! git cat-file -e "$BASE_SHA:products/cloud" 2>/dev/null; then
