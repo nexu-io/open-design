@@ -332,10 +332,19 @@ function isPilotLifecycleEnvelope(parsedBody: unknown): boolean {
   );
 }
 
+interface InFlightSession {
+  requests: Map<RequestId, AbortController>;
+  stopListening?: () => void;
+}
+
+function mcpCancelChannel(sessionId: string): string {
+  return `om:mcp:cancel:${sessionId}`;
+}
+
 export class McpStreamableHttpHandler {
   private readonly deps: McpHttpTransportDeps;
   // Session ownership is checked before registration and cancellation. Each POST has its own SDK server.
-  private readonly inFlight = new Map<string, Map<RequestId, AbortController>>();
+  private readonly inFlight = new Map<string, InFlightSession>();
   private readonly allowedHosts: string[];
   private readonly allowedHttpsOrigins: string[];
   private readonly maxBodyBytes: number;
@@ -352,19 +361,55 @@ export class McpStreamableHttpHandler {
     this.sseKeepAliveMs = deps.sseKeepAliveMs ?? 15_000;
   }
 
+  private listenForCancellations(sessionId: string, requests: InFlightSession['requests']) {
+    const { eventBus, logger } = this.deps;
+    if (!eventBus) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const subscription = eventBus.subscribe(mcpCancelChannel(sessionId), payload => {
+      if (!payload || typeof payload !== 'object' || !('requestId' in payload)) return;
+      const { requestId } = payload;
+      if (typeof requestId === 'string' || typeof requestId === 'number') requests.get(requestId)?.abort();
+    }, { signal }).catch(() => {
+      if (!signal.aborted) logger?.warn('mcp_cancel_subscribe_failed');
+      return undefined;
+    });
+    return () => {
+      // Detach before Redis ACK, and release even for buses that ignore the signal.
+      controller.abort();
+      void subscription.then(unsubscribe => unsubscribe?.()).catch(() => logger?.warn('mcp_cancel_unsubscribe_failed'));
+    };
+  }
+
   private trackRequest(sessionId: string, id: RequestId) {
-    const requests = this.inFlight.get(sessionId) ?? new Map<RequestId, AbortController>();
+    let session = this.inFlight.get(sessionId);
+    if (!session) {
+      const requests = new Map<RequestId, AbortController>();
+      session = { requests, stopListening: this.listenForCancellations(sessionId, requests) };
+      this.inFlight.set(sessionId, session);
+    }
+    const { requests, stopListening } = session;
     if (requests.has(id)) throw new Error('Duplicate in-flight MCP request ID');
     const controller = new AbortController();
     requests.set(id, controller);
-    this.inFlight.set(sessionId, requests);
     return {
       signal: controller.signal,
       release: () => {
         requests.delete(id);
-        if (!requests.size) this.inFlight.delete(sessionId);
+        if (requests.size) return;
+        this.inFlight.delete(sessionId);
+        stopListening?.();
       },
     };
+  }
+
+  private async cancelRequest(sessionId: string, requestId: RequestId, reason?: string) {
+    this.inFlight.get(sessionId)?.requests.get(requestId)?.abort(reason);
+    try {
+      await this.deps.eventBus?.publish(mcpCancelChannel(sessionId), { requestId });
+    } catch {
+      this.deps.logger?.warn('mcp_cancel_publish_failed');
+    }
   }
 
   private validateHeaders(request: Request): Response | null {
@@ -555,7 +600,7 @@ export class McpStreamableHttpHandler {
 
     if (sessionId) {
       server.setNotificationHandler('notifications/cancelled', ({ params }) => {
-        if (params.requestId !== undefined) this.inFlight.get(sessionId)?.get(params.requestId)?.abort(params.reason);
+        if (params.requestId !== undefined) void this.cancelRequest(sessionId, params.requestId, params.reason);
       });
     }
 

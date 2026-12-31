@@ -4,9 +4,12 @@ import { serve } from '@hono/node-server';
 import { setImmediate } from 'node:timers/promises';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { readFileSync } from 'node:fs';
-import { describe, it } from 'node:test';
+import { describe, it, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { AuthContext } from '../../src/contracts/auth.ts';
+import type { EventBus } from '../../src/contracts/events.ts';
+import { EventBusChannel } from '../../src/infra/event-bus-channel.ts';
+import { createMemorySuperAgentClusterHub } from '../../src/services/super-agent-cluster.ts';
 import { PAT_SCOPES } from '../../src/contracts/auth.ts';
 import { parseConfig, type AppConfig } from '../../src/infra/config.ts';
 import { createMcpDomainPorts } from '../../src/entrypoints/api.ts';
@@ -259,7 +262,7 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
     });
   }
 
-  it('cancels individual export waits across HTTP POSTs in the owning MCP session', { timeout: 5000 }, async t => {
+  async function startHttpExportWaits(t: TestContext, eventBus?: EventBus) {
     const auth = makePilotAuth();
     const projectId = 'p1';
     const exportJobId = '44444444-4444-4444-8444-444444444444';
@@ -281,18 +284,23 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
     } as unknown as Parameters<typeof createMcpDomainPorts>[0]);
     const config = makeStatelessCloudConfig();
     const dispatcher = new McpToolDispatcher(config, ports);
-    const handler = new McpStreamableHttpHandler({
-      config, dispatcher, sessionStore: new InMemoryMcpSessionStore(), extraAllowedHosts: ['127.0.0.1'],
-    });
-    const server = serve({ hostname: '127.0.0.1', port: 0, fetch: req => handler.handle(req, auth) });
-    t.after(() => { server.close(); });
-    await once(server, 'listening');
-    const address = server.address();
-    assert.ok(address && typeof address !== 'string');
-    const post = (body: unknown, sessionId?: string) => fetch(`http://127.0.0.1:${address.port}/mcp`, {
-      method: 'POST', signal: t.signal, body: JSON.stringify(body),
-      headers: { 'content-type': 'application/json', ...(sessionId && { 'mcp-session-id': sessionId }) },
-    });
+    const sessionStore = new InMemoryMcpSessionStore();
+    const startReplica = async () => {
+      const handler = new McpStreamableHttpHandler({
+        config, dispatcher, sessionStore, eventBus, extraAllowedHosts: ['127.0.0.1'],
+      });
+      const server = serve({ hostname: '127.0.0.1', port: 0, fetch: req => handler.handle(req, auth) });
+      t.after(() => { server.close(); });
+      await once(server, 'listening');
+      const address = server.address();
+      assert.ok(address && typeof address !== 'string');
+      const post = (body: unknown, sessionId?: string) => fetch(`http://127.0.0.1:${address.port}/mcp`, {
+        method: 'POST', signal: t.signal, body: JSON.stringify(body),
+        headers: { 'content-type': 'application/json', ...(sessionId && { 'mcp-session-id': sessionId }) },
+      });
+      return { handler, post };
+    };
+    const { handler, post } = await startReplica();
     const initialize = async () => {
       const res = await post({ jsonrpc: '2.0', id: 0, method: 'initialize', params: {
         protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' },
@@ -311,6 +319,11 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
     const earlyResponse = await Promise.race([subscribed.promise, pending]);
     if (earlyResponse) assert.fail(await earlyResponse.text());
     const signals = wait.mock.calls.map(call => call.arguments[2]?.signal);
+    return { handler, post, startReplica, signals, session, other, cancel, pending, released };
+  }
+
+  it('cancels individual export waits across HTTP POSTs in the owning MCP session', { timeout: 5000 }, async t => {
+    const { handler, post, signals, session, other, cancel, pending, released } = await startHttpExportWaits(t);
     assert.equal((await post(cancel(1), other)).status, 202);
     assert.deepEqual(signals.map(signal => signal?.aborted), [false, false]);
     assert.equal((await post(cancel(1), session)).status, 202);
@@ -323,6 +336,55 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
     assert.equal(response.status, 200);
     assert.equal((await response.json() as unknown[]).length, 2);
     assert.equal(handler['inFlight'].size, 0);
+  });
+
+  it('routes cancellation across HTTP replicas only for the owned session and exact request ID', { timeout: 5000 }, async t => {
+    const { eventBus } = createMemorySuperAgentClusterHub();
+    const subscribe = t.mock.method(eventBus, 'subscribe');
+    const publish = t.mock.method(eventBus, 'publish');
+    const { startReplica, signals, session, other, cancel, pending, released } = await startHttpExportWaits(t, eventBus);
+    const replicaB = await startReplica();
+    const forbidden = await replicaB.handler.handle(new Request('https://cloud.opendesign.test/mcp', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'mcp-session-id': session },
+      body: JSON.stringify(cancel(1)),
+    }), makePilotAuth({ userId: 'other-user' }));
+    assert.equal(forbidden.status, 404);
+    assert.equal(publish.mock.callCount(), 0);
+    assert.equal((await replicaB.post(cancel(1), other)).status, 202);
+    assert.deepEqual(signals.map(signal => signal?.aborted), [false, false]);
+    assert.equal((await replicaB.post(cancel(1), session)).status, 202);
+    assert.deepEqual(signals.map(signal => signal?.aborted), [true, false]);
+    assert.equal(released.mock.callCount(), 1);
+    assert.equal(subscribe.mock.callCount(), 1);
+    const [channel] = subscribe.mock.calls[0].arguments;
+    assert.equal(await eventBus.publish(channel, { requestId: 'unrelated' }), 1);
+    assert.equal((await replicaB.post(cancel('1'), session)).status, 202);
+    assert.equal(signals[1]?.aborted, true);
+    assert.equal(released.mock.callCount(), 2);
+    assert.equal((await pending).status, 200);
+    assert.equal(await eventBus.publish(channel, { requestId: '1' }), 0);
+  });
+
+  it('detaches pending session subscriptions when local cancellation races Redis ACK and publish fails', { timeout: 5000 }, async t => {
+    const ack = Promise.withResolvers<void>();
+    const close = t.mock.fn(async () => {});
+    const channel = new EventBusChannel(close, ack.promise);
+    const publish = t.mock.fn(async () => { throw new Error('offline'); });
+    const eventBus: EventBus = {
+      subscribe: (_channel, listener, options) => channel.subscribe(listener, options?.signal),
+      publish,
+    };
+    const { post, session, cancel, pending, released } = await startHttpExportWaits(t, eventBus);
+    assert.equal(channel.listeners.size, 1);
+    assert.equal((await post([cancel(1), cancel('1')], session)).status, 202);
+    assert.equal((await pending).status, 200);
+    assert.equal(released.mock.callCount(), 2);
+    assert.equal(publish.mock.callCount(), 2);
+    assert.equal(channel.listeners.size, 0);
+    assert.equal(channel['pending']?.size, 0);
+    ack.resolve();
+    await setImmediate();
+    assert.deepEqual(close.mock.calls.map(call => call.arguments), [['pending'], ['acknowledged']]);
   });
 
   it('serves stateless read-only Design Catalog entries via opendesign_catalog without APP_DATA_DIR', async () => {
