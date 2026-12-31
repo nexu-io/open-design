@@ -2918,6 +2918,8 @@ Tools exposed:
   search_files(query[, project]) literal substring search across textual files
   list_files([project])          project files + artifactManifest sidecars
   create_artifact(name, content) create one normal artifact entry file
+  list_comments([project])       preview comments with their element anchors
+  resolve_comment(commentId)     mark one preview comment resolved
 
 When project is omitted, get_artifact / get_project / get_file /
 search_files / list_files / create_artifact default to the project the
