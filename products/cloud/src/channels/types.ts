@@ -140,6 +140,9 @@ export type OutboundMediaItem = {
   mimeType: string;
   bytes?: Buffer;
   url?: string;
+  durationMs?: number;
+  coverImageBytes?: Buffer;
+  coverImageMimeType?: string;
 };
 
 export type OutboundActionItem = {
@@ -448,7 +451,13 @@ export type ChannelSuperAgentRunner = {
     owner: ChannelOwner,
     chatId: string,
     artifact: ChannelArtifactSummary,
-  ) => Promise<{ bytes: Buffer; mimeType: string; filename: string } | null>;
+  ) => Promise<{
+    bytes: Buffer;
+    mimeType: string;
+    filename: string;
+    coverImageBytes?: Buffer;
+    coverImageMimeType?: string;
+  } | null>;
 };
 
 export type ChannelDeployTargetKind = 'game' | 'design' | 'motion';

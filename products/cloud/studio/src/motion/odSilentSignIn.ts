@@ -16,6 +16,7 @@ import { isV2AttributionSuppressed } from './trackingV2';
 import { getBrowserTrackingDeviceId } from './trackingDeviceId';
 import { hashMessageKey } from '../../../shared/message-key';
 import { apiPath, readPublicBase } from '../../../shared/public-base';
+import { studioPathname } from '../utils/publicBase';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { expectDraftCarry } from '../utils/draftCarry';
 
@@ -298,6 +299,9 @@ function watchActiveHandoff(): boolean {
 }
 
 async function startSilentSignInPageFallback(signal?: AbortSignal): Promise<void> {
+  // `/asset-access` already renders an explicit sign-in CTA carrying `returnTo`; never hijack it
+  // into a full-page legacy hand-off (which under split-prefix rejects encoded `%2F` in `returnTo`).
+  if (studioPathname(window.location.pathname) === '/asset-access') return;
   if (!isPassthrough()) {
     navigateToHandoff(false);
     return;

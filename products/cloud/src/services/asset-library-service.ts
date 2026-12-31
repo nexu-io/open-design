@@ -5,6 +5,7 @@ import { brandWebsite, publicBrandAddress } from '../../gateway/brand-network.ts
 import { MAX_ASSET_BYTES } from '../../shared/asset-limits.ts';
 import type { AssetListInput, AssetReference, AssetVersion, LibraryAsset } from '../../shared/asset-library.ts';
 import { classifyAudioKind, isAudioKind } from '../../shared/audio-kind.ts';
+import { openDesignModelLabel } from '../../shared/opendesign-models.ts';
 import {
   computeProjectRevision,
   isSha256Hex,
@@ -390,6 +391,13 @@ const SYNTHETIC_STORAGE_FILENAME_RE = /^media\.[a-z0-9]+$/i;
 
 function normalizeAssetSearchText(value: string): string {
   return value.trim().normalize('NFC').toLowerCase();
+}
+
+function matchesModelLabel(model: string | null, needle: string): boolean {
+  if (!model) return false;
+  const modelId = model.slice(model.indexOf(':') + 1).trim().toLowerCase();
+  const label = openDesignModelLabel(modelId);
+  return typeof label === 'string' && normalizeAssetSearchText(label).replace(/\s+/g, '') === needle;
 }
 
 function searchableVersionFilename(
@@ -2016,6 +2024,7 @@ export class AssetLibraryService {
 
     const query = input.query?.trim() ?? '';
     const needle = query ? normalizeAssetSearchText(query) : '';
+    const modelNeedle = needle.replace(/\s+/g, '');
     const exactFilenameQuery = Boolean(query && MEDIA_FILENAME_QUERY_RE.test(query));
     const filtered = assetRows
       .map((row) => {
@@ -2033,7 +2042,7 @@ export class AssetLibraryService {
             if (!matchesExactAssetFilename(asset, rows, needle)) return false;
           } else {
             const haystack = `${asset.name} ${rows.map((row) => `${searchableVersionFilename(row) ?? ''} ${row.displayName ?? ''} ${row.prompt ?? ''} ${row.model ?? ''} ${row.sourceGameId ? (row.sourceGameTitle ?? row.sourceGameId) : ''} ${row.sourceProjectTitle ?? ''}`).join(' ')}`.normalize('NFC').toLowerCase();
-            if (!haystack.includes(needle)) return false;
+            if (!haystack.includes(needle) && !rows.some(row => matchesModelLabel(row.model, modelNeedle))) return false;
           }
         }
         return true;

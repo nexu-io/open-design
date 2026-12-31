@@ -316,7 +316,7 @@
 }
 
 /* Tail controls slot (Search + optional quiet ghost dropdowns for Game Sort / Marketing Industry) */
-[data-studio-filter-rail="true"] :is(.om-sa-design-bar-controls, .om-sa-game-bar-controls, .om-ads-collection-tools) {
+:root [data-studio-filter-rail="true"] :is(.om-sa-design-bar-controls, .om-sa-game-bar-controls, .om-ads-collection-tools) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -326,6 +326,7 @@
   margin-inline-start: 0;
   border-inline-start: 0;
   flex: 0 1 auto;
+  width: auto;
   min-width: 0;
   max-width: 100%;
 }
