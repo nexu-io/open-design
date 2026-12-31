@@ -1179,3 +1179,58 @@ test('failed job pricing uses pinned inputs and keeps Team members out of checko
   });
   assert.equal(requests.length, 1);
 });
+
+test('read-only clients see their balance without an estimate action', async () => {
+  const auth = makeMcpAuth({ scopes: ['mcp:tools', 'assets:read'] });
+  const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+    gateway: makeGatewayStub({ plan: 'plus', mediaEntitlement: 'included', hasBalance: true, balanceUsd: '1.25' }),
+  });
+  const result = await dispatcher.dispatch('get_balance_and_plans', {}, { auth, supportsMcpAppsUi: false });
+  assert.equal(result.structuredContent?.balanceUsd, 1.25);
+  assert.match(firstTextContent(result), /\$1\.25/);
+  assert.doesNotMatch(firstTextContent(result), /action=estimate/);
+  assert.doesNotMatch(String(result.structuredContent?.nextStep), /action=estimate/);
+});
+
+for (const initial of ['expired', 'unavailable', 'timeout']) {
+  test(`failed job refreshes pricing after the quote lookup (${initial}) without repeating checkout or telemetry`, async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    const jobId = '40200000-0000-4000-8000-000000000402';
+    const tracking = makeTrackingSpy();
+    const authCache = new InMemoryAuthCache();
+    let calls = 0;
+    const makeDispatcher = () => new McpToolDispatcher(TEST_CONFIG, {
+      gateway: makeGatewayStub({ plan: 'plus', mediaEntitlement: 'included', hasBalance: false, balanceUsd: '0.05' }),
+      assets: { handleAssetsUse: async () => ({
+        job: { ...generation, id: jobId, state: 'failed', errorCode: 'insufficient_balance' },
+      }) },
+      mediaJobs: { handleMediaAction: async () => {
+        if (++calls === 1) {
+          if (initial === 'unavailable') throw quoteUnavailable();
+          if (initial === 'timeout') return new Promise(() => {});
+          return { exact: true, totalUsd: 0.125, expiresAt: new Date(Date.now() + 1000).toISOString() };
+        }
+        return { exact: true, totalUsd: 0.99, expiresAt: new Date(Date.now() + 60000).toISOString() };
+      } },
+    }, { cloudTracking: tracking.handle, authCache });
+    const dispatcher = makeDispatcher();
+    const ctx = { auth: makeMcpAuth(), supportsMcpAppsUi: false };
+    const poll = async (pod = dispatcher) => {
+      const result = await pod.dispatch('openmotion_assets_use', { action: 'status', jobId }, ctx);
+      return result.structuredContent?.billing as Record<string, unknown>;
+    };
+    const first = await poll();
+    assert.equal(first.estimatedCostUsd, initial === 'expired' ? 0.125 : null);
+    t.mock.timers.tick(1000);
+    const refreshed = await poll();
+    assert.equal(refreshed.estimatedCostUsd, 0.99);
+    assert.equal(refreshed.shortfallUsd, 0.94);
+    assert.equal(refreshed.quoteExact, true);
+    assert.match(String(refreshed.cardText), /Quoted cost.*\$0\.99/);
+    assert.equal(refreshed.checkoutUrl, first.checkoutUrl);
+    assert.equal(refreshed.entryId, first.entryId);
+    assert.deepEqual(await poll(makeDispatcher()), refreshed);
+    assert.equal(calls, 2);
+    assert.equal(tracking.events.length, 1);
+  });
+}

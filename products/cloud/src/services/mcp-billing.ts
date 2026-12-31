@@ -20,7 +20,7 @@ import {
   type SignedTokenEnvelopeFormat,
 } from '../auth/signed-token-envelope.ts';
 import type { AuthKeyValueCache } from '../auth/store.ts';
-import type { AuthContext } from '../contracts/auth.ts';
+import { hasScope, type AuthContext } from '../contracts/auth.ts';
 import type { AppConfig } from '../infra/config.ts';
 import {
   isWalletBalanceDepleted,
@@ -155,7 +155,7 @@ export const MCP_PLAN_OPTIONS: readonly McpPlanOption[] = [
 export const MCP_BILLING_UNKNOWN = { en: 'Unknown', zh: '未知', ja: '不明', ko: '알 수 없음' };
 
 export function mcpBillingQuoteHint(product: ProductId | undefined, auth: AuthContext, locale: McpBillingLocale) {
-  if (product !== 'opengame' || auth.authMethod === 'pilot_turn') return '';
+  if (product !== 'opengame' || auth.authMethod === 'pilot_turn' || !hasScope(auth, 'media:generate')) return '';
   const action = 'openmotion_media_use(action=estimate)';
   return {
     en: `Use ${action} with the model and settings for request pricing.`,
@@ -642,11 +642,6 @@ function prepareMcpBillingContext(input: BuildMcpBillingGuidanceInput) {
       : NaN;
   const currentBalanceUsd = Number.isFinite(parsedBalance) ? Math.max(0, Number(parsedBalance.toFixed(4))) : null;
 
-  const estimatedCostUsd = hasExplicitCost(input.estimatedCostUsd) ? input.estimatedCostUsd : null;
-  const shortfallUsd = estimatedCostUsd === null || currentBalanceUsd === null
-    ? null
-    : Math.max(0, Number((estimatedCostUsd - currentBalanceUsd).toFixed(4)));
-
   const billingInterval: 'month' | 'year' = input.billing?.billingInterval === 'year' ? 'year' : 'month';
   const isYearlyPaid = billingInterval === 'year' && mediaEntitlement !== 'not-included';
   const canUsePayAsYouGoTopup = mediaEntitlement !== 'not-included';
@@ -713,10 +708,7 @@ function prepareMcpBillingContext(input: BuildMcpBillingGuidanceInput) {
     billingManagementBlocked,
     canUsePayAsYouGoTopup,
     currentBalanceUsd,
-    estimatedCostUsd,
-    quoteExact: estimatedCostUsd === null ? null : input.quoteExact ?? false,
     quoteHint: mcpBillingQuoteHint(input.config.APP_PRODUCT, input.auth, locale),
-    shortfallUsd,
     recommendedKind,
     recommendedAmountUsd,
     recommendedPlan,
@@ -946,12 +938,33 @@ function renderLocalizedBillingCard(params: {
   ].join('\n');
 }
 
-function assembleMcpBillingGuidance(
-  ctx: ReturnType<typeof prepareMcpBillingContext>,
+function billingCheckout(
+  { topupLink, upgradeLink, ...ctx }: ReturnType<typeof prepareMcpBillingContext>,
   topupUrl: string,
   upgradeUrl: string,
+) {
+  const primary = ctx.recommendedKind === 'upgrade' ? upgradeLink : topupLink;
+  return {
+    ...ctx,
+    placementId: primary.placementId,
+    mcpClient: primary.mcpClient,
+    expiresAt: primary.expiresAt,
+    topupUrl: ctx.billingManagementBlocked ? '' : topupUrl,
+    upgradeUrl: !ctx.billingManagementBlocked && ctx.showUpgradeOption ? upgradeUrl : '',
+  };
+}
+
+export function assembleMcpBillingGuidance(
+  ctx: ReturnType<typeof billingCheckout>,
+  input: Pick<BuildMcpBillingGuidanceInput, 'estimatedCostUsd' | 'quoteExact'> = {},
 ): McpBillingGuidance {
-  const primary = ctx.recommendedKind === 'upgrade' ? ctx.upgradeLink : ctx.topupLink;
+  const { topupUrl, upgradeUrl, currentBalanceUsd } = ctx;
+  const estimatedCostUsd = hasExplicitCost(input.estimatedCostUsd) ? input.estimatedCostUsd : null;
+  const shortfallUsd = estimatedCostUsd === null || currentBalanceUsd === null
+    ? null
+    : Math.max(0, Number((estimatedCostUsd - currentBalanceUsd).toFixed(4)));
+
+  const quoteExact = estimatedCostUsd === null ? null : input.quoteExact ?? false;
   const primaryUrl = ctx.recommendedKind === 'upgrade' ? upgradeUrl : topupUrl;
 
   const recommendedPlanOption =
@@ -988,13 +1001,13 @@ function assembleMcpBillingGuidance(
 
   const cardText = renderLocalizedBillingCard({
     locale: ctx.locale,
-    quoteExact: ctx.quoteExact,
+    quoteExact,
     reason: ctx.reason,
     currentPlan: ctx.currentPlan,
     modality: ctx.modality,
     currentBalanceUsd: ctx.currentBalanceUsd,
-    estimatedCostUsd: ctx.estimatedCostUsd,
-    shortfallUsd: ctx.shortfallUsd,
+    estimatedCostUsd,
+    shortfallUsd,
     recommendedKind: ctx.recommendedKind,
     recommendedAmountUsd: ctx.recommendedAmountUsd,
     recommendedPlanLabel,
@@ -1011,9 +1024,9 @@ function assembleMcpBillingGuidance(
     currentPlan: ctx.currentPlan,
     mediaEntitlement: ctx.mediaEntitlement,
     currentBalanceUsd: ctx.currentBalanceUsd,
-    estimatedCostUsd: ctx.estimatedCostUsd,
-    quoteExact: ctx.quoteExact,
-    shortfallUsd: ctx.shortfallUsd,
+    estimatedCostUsd,
+    quoteExact,
+    shortfallUsd,
     recommendedKind: ctx.recommendedKind,
     ...(ctx.recommendedKind === 'topup' ? { recommendedAmountUsd: ctx.recommendedAmountUsd } : { recommendedPlan: ctx.recommendedPlan }),
     checkoutUrl: ctx.billingManagementBlocked ? '' : primaryUrl,
@@ -1023,19 +1036,19 @@ function assembleMcpBillingGuidance(
     entryId: ctx.sharedEntryId,
     hookId: ctx.hookId,
     entrySource: ctx.entrySource,
-    placementId: primary.placementId,
-    mcpClient: primary.mcpClient,
-    expiresAt: primary.expiresAt,
-    instruction: ctx.quoteExact === null
+    placementId: ctx.placementId,
+    mcpClient: ctx.mcpClient,
+    expiresAt: ctx.expiresAt,
+    instruction: quoteExact === null
       ? `${instruction} The cost and shortfall are unknown. ${ctx.quoteHint}`.trim()
-      : ctx.quoteExact ? instruction : `${instruction} Label the cost and any known shortfall as estimates.`,
+      : quoteExact ? instruction : `${instruction} Label the cost and any known shortfall as estimates.`,
     cardText,
   };
 }
 
 export function buildMcpBillingGuidance(input: BuildMcpBillingGuidanceInput): McpBillingGuidance {
   const ctx = prepareMcpBillingContext(input);
-  return assembleMcpBillingGuidance(ctx, ctx.topupLink.url, ctx.upgradeLink.url);
+  return assembleMcpBillingGuidance(billingCheckout(ctx, ctx.topupLink.url, ctx.upgradeLink.url), input);
 }
 
 /**
@@ -1045,9 +1058,15 @@ export function buildMcpBillingGuidance(input: BuildMcpBillingGuidanceInput): Mc
 export async function buildMcpBillingGuidanceAsync(
   input: BuildMcpBillingGuidanceInput & { readonly cache?: Pick<AuthKeyValueCache, 'set'> },
 ): Promise<McpBillingGuidance> {
+  return assembleMcpBillingGuidance(await prepareMcpBillingCheckout(input), input);
+}
+
+export async function prepareMcpBillingCheckout(
+  input: BuildMcpBillingGuidanceInput & { readonly cache?: Pick<AuthKeyValueCache, 'set'> },
+) {
   const ctx = prepareMcpBillingContext(input);
   if (ctx.billingManagementBlocked || !input.cache) {
-    return assembleMcpBillingGuidance(ctx, ctx.topupLink.url, ctx.upgradeLink.url);
+    return billingCheckout(ctx, ctx.topupLink.url, ctx.upgradeLink.url);
   }
   const [shortTopup, shortUpgrade] = await Promise.all([
     shortenMcpBillingToken(ctx.topupLink.token, input.config.APP_PUBLIC_ORIGIN, input.cache),
@@ -1055,5 +1074,5 @@ export async function buildMcpBillingGuidanceAsync(
       ? shortenMcpBillingToken(ctx.upgradeLink.token, input.config.APP_PUBLIC_ORIGIN, input.cache)
       : null,
   ]);
-  return assembleMcpBillingGuidance(ctx, shortTopup.url, shortUpgrade?.url ?? ctx.upgradeLink.url);
+  return billingCheckout(ctx, shortTopup.url, shortUpgrade?.url ?? ctx.upgradeLink.url);
 }

@@ -25,7 +25,9 @@ import {
   MCP_BILLING_TOKEN_TTL_SECONDS,
   MCP_PLAN_OPTIONS,
   MCP_TOPUP_PACKS,
+  assembleMcpBillingGuidance,
   buildMcpBillingGuidanceAsync,
+  prepareMcpBillingCheckout,
   classifyMcpBillingErrorCode,
   normalizeMcpBillingLocale,
   normalizeMcpClientSegment,
@@ -59,7 +61,7 @@ export interface McpBillingToolResponse {
   readonly structuredContent?: Record<string, unknown>;
 }
 
-const JOB_GUIDANCE_CACHE_PREFIX = 'om:mcp-billing:job-guidance:v2:';
+const JOB_GUIDANCE_CACHE_PREFIX = 'om:mcp-billing:job-guidance:v3:';
 const JOB_GUIDANCE_MIN_REMAINING_MS = 60_000;
 const LOCAL_JOB_GUIDANCE_LIMIT = 500;
 
@@ -94,13 +96,20 @@ type EstimateMedia = (auth: AuthContext, args: Record<string, unknown>) => Promi
 // The estimate allows 3 s upstream. The balance refresh runs in parallel, so 1.5 s adds little to the refusal.
 const BILLING_QUOTE_TIMEOUT_MS = 1_500;
 
+type BillingQuote = { estimatedCostUsd: number; quoteExact: boolean; expiresAt?: string };
+type JobGuidance = Awaited<ReturnType<typeof prepareMcpBillingCheckout>> & { quote?: BillingQuote };
+
+function currentQuote(quote?: BillingQuote) {
+  return quote?.expiresAt === undefined || Date.parse(quote.expiresAt) > Date.now() ? quote : undefined;
+}
+
 export class McpBillingHandler {
   private readonly estimateMedia?: EstimateMedia;
   private readonly config: AppConfig;
   private readonly gateway?: Pick<PlatformModelGateway, 'getBillingSummary'>;
   private readonly cloudTracking?: CloudTrackingHandle;
   private readonly authCache?: McpBillingCache;
-  private readonly billedJobGuidance = new Map<string, McpBillingGuidance>();
+  private readonly billedJobGuidance = new Map<string, JobGuidance>();
 
   constructor(deps: {
     readonly config: AppConfig;
@@ -359,7 +368,10 @@ export class McpBillingHandler {
       ]);
       if (typeof quote?.exact !== 'boolean') return;
       const cost = quote.exact ? quote.totalUsd : quote.estimatedUsd;
-      if (typeof cost === 'number') return { estimatedCostUsd: cost, quoteExact: quote.exact };
+      if (typeof cost !== 'number' || !Number.isFinite(cost) || cost <= 0) return;
+      const price = { estimatedCostUsd: cost, quoteExact: quote.exact };
+      if (quote.expiresAt === undefined) return price;
+      if (typeof quote.expiresAt === 'string') return currentQuote({ ...price, expiresAt: quote.expiresAt });
     } catch {
       // fail-open: pricing must never suppress a billing refusal or its checkout link.
       return;
@@ -380,7 +392,13 @@ export class McpBillingHandler {
       : null;
     if (cacheKey) {
       const cached = await this.readCachedJobGuidance(cacheKey);
-      if (cached) return cached;
+      if (cached) {
+        const fresh = currentQuote(cached.quote);
+        if (fresh) return assembleMcpBillingGuidance(cached, fresh);
+        const quote = await this.lookupQuote(ctx.auth, options.request);
+        if (quote) await this.writeCachedJobGuidance(cacheKey, { ...cached, quote });
+        return assembleMcpBillingGuidance(cached, currentQuote(quote));
+      }
     }
 
     const mcpClient = this.resolveMcpClient(ctx);
@@ -391,8 +409,7 @@ export class McpBillingHandler {
       }) ?? null,
       this.lookupQuote(ctx.auth, options.request),
     ]);
-    const guidance = await buildMcpBillingGuidanceAsync({
-      ...quote,
+    const checkout = await prepareMcpBillingCheckout({
       config: this.config,
       auth: ctx.auth,
       reason,
@@ -404,8 +421,9 @@ export class McpBillingHandler {
     });
 
     if (cacheKey) {
-      await this.writeCachedJobGuidance(cacheKey, guidance);
+      await this.writeCachedJobGuidance(cacheKey, { ...checkout, quote });
     }
+    const guidance = assembleMcpBillingGuidance(checkout, currentQuote(quote));
     this.emitWallShown(ctx.auth, guidance, {
       studio: options.studioId ?? 'assets',
       modality: options.modality ?? 'all',
@@ -513,7 +531,7 @@ export class McpBillingHandler {
     return normalizeMcpClientSegment(resolveAuthClientAppRaw(ctx.auth, explicitClientName));
   }
 
-  private async readCachedJobGuidance(cacheKey: string): Promise<McpBillingGuidance | null> {
+  private async readCachedJobGuidance(cacheKey: string): Promise<JobGuidance | null> {
     const now = Date.now();
     const local = this.billedJobGuidance.get(cacheKey);
     if (local && Date.parse(local.expiresAt) > now + JOB_GUIDANCE_MIN_REMAINING_MS) {
@@ -523,7 +541,7 @@ export class McpBillingHandler {
     try {
       const raw = await this.authCache.get(`${JOB_GUIDANCE_CACHE_PREFIX}${cacheKey}`);
       if (!raw) return null;
-      const parsed = JSON.parse(raw) as McpBillingGuidance;
+      const parsed = JSON.parse(raw) as JobGuidance;
       if (parsed && typeof parsed.expiresAt === 'string' && Date.parse(parsed.expiresAt) > now + JOB_GUIDANCE_MIN_REMAINING_MS) {
         this.rememberLocalJobGuidance(cacheKey, parsed);
         return parsed;
@@ -534,7 +552,7 @@ export class McpBillingHandler {
     return null;
   }
 
-  private async writeCachedJobGuidance(cacheKey: string, guidance: McpBillingGuidance): Promise<void> {
+  private async writeCachedJobGuidance(cacheKey: string, guidance: JobGuidance): Promise<void> {
     this.rememberLocalJobGuidance(cacheKey, guidance);
     if (!this.authCache) return;
     try {
@@ -548,7 +566,7 @@ export class McpBillingHandler {
     }
   }
 
-  private rememberLocalJobGuidance(cacheKey: string, guidance: McpBillingGuidance): void {
+  private rememberLocalJobGuidance(cacheKey: string, guidance: JobGuidance): void {
     if (this.billedJobGuidance.size >= LOCAL_JOB_GUIDANCE_LIMIT) {
       const oldest = this.billedJobGuidance.keys().next().value;
       if (oldest !== undefined) this.billedJobGuidance.delete(oldest);
