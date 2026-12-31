@@ -5995,7 +5995,7 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
     ctx.verifyWorkspaceRequestAuthority,
     ctx.isProjectUnmaterializedPlaceholder,
   );
-  const { listFiles, listProjectFolders, createProjectFolder, deleteProjectFolder, searchProjectFiles, readProjectFile, resolveProjectDir, resolveProjectFilePath, resolveProjectDeletePath, parseByteRange, renameProjectFile, deleteProjectFile, writeProjectFile, sanitizeName, sanitizePath, ensureProject } = ctx.projectFiles;
+  const { listFiles, listProjectFolders, createProjectFolder, deleteProjectFolder, searchProjectFiles, readProjectFile, resolveProjectDir, resolveProjectFilePath, resolveProjectDeletePath, parseByteRange, renameProjectFile, deleteProjectFile, writeProjectFile, sanitizeName, resolveProjectWriteName, ensureProject } = ctx.projectFiles;
   const { buildDocumentPreview } = ctx.documents;
   const { validateArtifactManifestInput } = ctx.artifacts;
   const { projectPreviewScopes } = ctx;
@@ -7826,12 +7826,14 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
             const buf = await fs.promises.readFile(req.file.path);
             // A caller-supplied `name` may carry an intentional subdirectory
             // (e.g. "imagery/hero.png" from the design-kit uploader). Preserve it
-            // with sanitizePath (sanitizes each segment, keeps the slashes) so the
+            // with path-aware sanitizing (each new segment, keeps the slashes) so the
             // file lands where brand.json references it; sanitizeName would flatten
             // the slash to "_" and orphan the asset at the project root. Raw
             // multipart originalnames are plain basenames, so sanitizeName fits.
+            // Segments that already exist are kept verbatim (issue #9772), so
+            // re-uploading to `Home Page.html` replaces it in place.
             const desiredName = req.body?.name
-              ? sanitizePath(req.body.name)
+              ? await resolveProjectWriteName(PROJECTS_DIR, projectId, req.body.name, uploadProject?.metadata)
               : sanitizeName(req.file.originalname);
             if (rejectInternalVersionPath(res, desiredName)) return;
             const requestedSource = uploadProject && /\.html?$/i.test(desiredName)
@@ -7914,7 +7916,9 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
           );
         }
         if (rejectInternalVersionPath(res, name)) return;
-        const desiredName = sanitizePath(name);
+        // Must match the path writeProjectFile resolves: existing segments are
+        // kept as given, only new ones are sanitized (issue #9772).
+        const desiredName = await resolveProjectWriteName(PROJECTS_DIR, projectId, name, uploadProject?.metadata);
         if (rejectInternalVersionPath(res, desiredName)) return;
         const requestedSource = uploadProject && /\.html?$/i.test(desiredName)
           ? requestProjectFileVersionUploadSource(req.body)
@@ -8067,7 +8071,7 @@ export function registerProjectFileRoutes(app: Express, ctx: RegisterProjectFile
       // Use the exact validation/sanitization of renameProjectFile BEFORE any
       // filesystem, version-store, artifact or alias mutation.
       const oldName = validateProjectPath(from);
-      const newName = sanitizePath(to);
+      const newName = await resolveProjectWriteName(PROJECTS_DIR, projectId, to, project?.metadata);
       const tracked = trackedCommentFilePaths(db, projectId).some(filePath =>
         [oldName, newName].some(name => filePath === name || filePath.startsWith(name + '/')));
       if (tracked) return sendApiError(res, 409, 'CONFLICT', 'COMMENT_FILE_TRACKED_RENAME_UNSUPPORTED');

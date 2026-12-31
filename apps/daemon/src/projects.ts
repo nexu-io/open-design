@@ -207,7 +207,7 @@ async function collectFolders(dir, relDir, out, shouldSkipDir?: (name: string) =
 export async function createProjectFolder(projectsRoot, projectId, name, metadata?) {
   assertVisibleForImportedProject(name, metadata);
   const dir = await ensureProject(projectsRoot, projectId, metadata);
-  const safeName = sanitizePath(name);
+  const safeName = await resolveExistingAwarePath(dir, name);
   const target = await resolveSafeReal(dir, safeName);
   await mkdir(target, { recursive: true });
   const st = await stat(target);
@@ -234,7 +234,7 @@ export async function ensureProjectSubdir(projectsRoot, projectId, subdir, metad
   const dir = await ensureProject(projectsRoot, projectId, metadata);
   const raw = typeof subdir === 'string' ? subdir.trim() : '';
   if (!raw) return { absDir: dir, relDir: '' };
-  const relDir = sanitizePath(raw);
+  const relDir = await resolveExistingAwarePath(dir, raw);
   const target = await resolveSafeReal(dir, relDir);
   await mkdir(target, { recursive: true });
   return { absDir: target, relDir };
@@ -246,7 +246,7 @@ export async function ensureProjectSubdir(projectsRoot, projectId, subdir, metad
 export async function deleteProjectFolder(projectsRoot, projectId, name, metadata?) {
   assertVisibleForImportedProject(name, metadata);
   const dir = resolveProjectDir(projectsRoot, projectId, metadata);
-  const safeName = sanitizePath(name);
+  const safeName = validateProjectPath(name);
   const target = await resolveSafeReal(dir, safeName);
   const dirReal = await realpath(dir).catch(() => dir);
   if (target === dirReal) {
@@ -871,7 +871,7 @@ export async function writeProjectFile(
 ) {
   assertVisibleForImportedProject(name, metadata);
   const dir = await ensureProject(projectsRoot, projectId, metadata);
-  const safeName = sanitizePath(name);
+  const safeName = await resolveExistingAwarePath(dir, name);
   const target = await resolveSafeReal(dir, safeName);
   body = normalizeArtifactRuntimeImports(safeName, body);
   if (!overwrite) {
@@ -1058,7 +1058,7 @@ export async function renameProjectFile(projectsRoot, projectId, fromName, toNam
   assertVisibleForImportedProject(toName, metadata);
   const dir = resolveProjectDir(projectsRoot, projectId, metadata);
   const oldName = validateProjectPath(fromName);
-  const newName = sanitizePath(toName);
+  const newName = await resolveExistingAwarePath(dir, toName);
   try {
     await stat(dir);
   } catch (err) {
@@ -1521,6 +1521,56 @@ async function resolveExistingPrefix(p) {
 export function sanitizePath(raw) {
   const normalized = validateProjectPath(raw);
   return normalized.split('/').map(sanitizeName).join('/');
+}
+
+// Like sanitizePath, but keeps every leading segment that already exists on
+// disk exactly as given. sanitizeName rewrites whitespace and punctuation, so
+// writing to an existing `Home Page.html` used to land in a new
+// `Home-Page.html` and leave the original stale (issue #9772). Only the
+// segments that do not exist yet (the part being created) are sanitized, so
+// `My Folder/new page.html` keeps the folder and yields `My Folder/new-page.html`.
+// Validation (traversal, absolute paths, reserved segments) still applies to
+// the whole path, and callers still confine the result with resolveSafeReal.
+// Hidden segments (`.git`, `.env`, ...) are never kept verbatim, even when they
+// exist: sanitizeName maps them to `_git` etc., which keeps writes and uploads
+// out of hidden directories of imported folders, as before.
+export async function resolveExistingAwarePath(dir, raw) {
+  const parts = validateProjectPath(raw).split('/');
+  const out = [];
+  let cursor = dir;
+  let existing = true;
+  for (const part of parts) {
+    if (existing && !part.startsWith('.')) {
+      const candidate = path.join(cursor, part);
+      if (await segmentExists(candidate)) {
+        out.push(part);
+        cursor = candidate;
+        continue;
+      }
+    }
+    existing = false;
+    out.push(sanitizeName(part));
+  }
+  return out.join('/');
+}
+
+// A raw segment the filesystem cannot represent (ENAMETOOLONG) or that sits
+// under a non-directory (ENOTDIR) does not exist, so its sanitized form, which
+// may be shorter, is used instead.
+async function segmentExists(candidate) {
+  try {
+    await lstat(candidate);
+    return true;
+  } catch (err) {
+    if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR' || err.code === 'ENAMETOOLONG')) return false;
+    throw err;
+  }
+}
+
+// Route-facing wrapper: resolves the project directory first.
+export async function resolveProjectWriteName(projectsRoot, projectId, name, metadata?) {
+  const dir = resolveProjectDir(projectsRoot, projectId, metadata);
+  return resolveExistingAwarePath(dir, name);
 }
 
 export function validateProjectPath(raw) {
