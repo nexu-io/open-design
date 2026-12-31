@@ -539,6 +539,8 @@ export function sanitizeBlockedLogTarget(rawTarget?: string): string | undefined
   }
 
   if (/^(?:https?|wss?):\/\//i.test(trimmed)) {
+    // Reject empty-authority URLs (e.g. `http:///secret-file.png`) where WHATWG URL promotes a path segment to hostname.
+    if (/^(?:https?|wss?):\/\/[/?#\\]/i.test(trimmed)) return undefined;
     if (!URL.canParse(trimmed)) return undefined;
     const parsed = new URL(trimmed);
     if (!parsed.hostname) return undefined;

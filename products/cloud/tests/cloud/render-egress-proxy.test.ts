@@ -286,6 +286,8 @@ describe('Render Egress Guard Proxy — Pre-DNS SSRF Blocking & IP Validation (I
     assert.equal(sanitizeBlockedLogTarget('169.254.169.254:443'), '169.254.169.254:443');
     assert.equal(sanitizeBlockedLogTarget('[::1]:443'), '[::1]:443');
     assert.equal(sanitizeBlockedLogTarget('/relative/secret-asset.png?token=leak'), undefined);
+    assert.equal(sanitizeBlockedLogTarget('http:///secret-file.png?token=abc'), undefined);
+    assert.equal(sanitizeBlockedLogTarget('https://\\secret-file.png?token=abc'), undefined);
     assert.equal(sanitizeBlockedLogTarget('bad/path?secret=1:443'), undefined);
     assert.equal(sanitizeBlockedLogTarget('http://[broken/secret.png?x=1'), undefined);
 
