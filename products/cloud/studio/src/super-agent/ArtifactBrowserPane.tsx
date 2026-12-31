@@ -5722,6 +5722,7 @@ export function ArtifactBrowserPane({
                 key={activeArtifact.projectId}
                 embedded
                 scene="projects"
+                activeScenario={activeArtifact.scenario ?? undefined}
                 projectId={activeArtifact.projectId}
                 externalRevision={`${activeArtifact.revision ?? ''}:${activeArtifact.presentedAt ?? activeArtifact.updatedAt ?? ''}`}
                 externalReloadKey={reloadKey}
