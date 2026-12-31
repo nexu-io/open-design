@@ -317,14 +317,6 @@ function resolveFeishuFileType(filename: string, mimeType: string): string {
   return 'stream';
 }
 
-export function billingMention(message: OutboundChannelMessage, plain = false): string {
-  const { billingAlert, billingOwner, billingAction, feishuAuthor } = message.contextMeta ?? {};
-  if (!billingAlert || typeof billingOwner !== 'string' || !/^ou_[A-Za-z0-9_-]+$/.test(billingOwner)
-    || billingOwner === feishuAuthor || typeof billingAction !== 'string') return '';
-  const mention = plain ? '<at user_id="' + billingOwner + '"></at>' : '<at id=' + billingOwner + '></at>';
-  return '\n' + mention + ' ' + billingAction;
-}
-
 export function buildFeishuCardPayload(
   message: OutboundChannelMessage,
   uploadedImages: readonly UploadedFeishuImage[] = [],
@@ -628,4 +620,12 @@ export async function sendFeishuFiles(
       /* fail-open: supplementary file message delivery is best-effort */
     });
   }
+}
+
+export function billingMention(message: OutboundChannelMessage, plain = false): string {
+  const { billingAlert, billingOwner, billingAction, feishuAuthor } = message.contextMeta ?? {};
+  if (!billingAlert || typeof billingOwner !== 'string' || !/^ou_[A-Za-z0-9_-]+$/.test(billingOwner)
+    || billingOwner === feishuAuthor || typeof billingAction !== 'string') return '';
+  const mention = plain ? '<at user_id="' + billingOwner + '"></at>' : '<at id=' + billingOwner + '></at>';
+  return '\n' + mention + ' ' + billingAction;
 }
