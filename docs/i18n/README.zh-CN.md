@@ -4,7 +4,8 @@
 > **☁️ 不想在本地装环境？直接在浏览器打开 [OpenDesign 云端工作台](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_zh)。**
 > 免安装、免配 API Key，一句话让 AI 帮你做网页原型、PPT、动效视频与小游戏。**[立即在线开始 →](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_zh)**
 
-> 🎬 **[Seedance 2.6 在 OpenTV 首发 · 官网套餐低至 1 折](https://open-design.ai/zh/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_zh-cn)** — Pro 及以上月付、年付会员使用 Seedance 2.6 均享 7 天五折。优惠期内，按官网 Ultra 首年年付（$400/月）用满多模态额度折算，720p 视频低至官价的 1 折。 [年付低至 4 折](https://open-design.ai/zh/pricing/?utm_source=github&utm_medium=referral&utm_campaign=seedance_26_launch&utm_content=readme_od_top_plans_zh-cn)
+> 🎁 **OpenDesign 会员年付低至 4 折，Go 首月仅 $8**<br>
+> 一站式接入主流大语言模型和多模态模型，覆盖文本、图像、视频等创作场景。[查看套餐 →](https://open-design.ai/zh/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_zh-cn)
 >
 > ✨ **[庆祝 GitHub 100K Star，OpenDesign Go 额度翻倍](https://open-design.ai/pricing/)**。**首月仅需 8 美元，指定 Design Plan 模型每月最高可享 140 美元使用额度**，可用于 GPT-6 Luna、DeepSeek V4.1 Flash、GLM-5.3 Flash-X、MiMo V2.6 Flash 等 10 多款模型。 所有个人套餐均提供 API 接入，可用于 Codex、Claude Code、DSH、OpenCode 等工具。
 
