@@ -1,0 +1,55 @@
+name: open-design
+
+services:
+  open-design:
+    # Remove direct host publishing so all external traffic goes through open-design-auth.
+    ports: !reset []
+
+  open-design-auth:
+    container_name: open-design-auth
+    image: ${OPEN_DESIGN_PASSKEY_IMAGE:-open-design-passkey-auth:local}
+    build:
+      context: ./passkey-auth
+      dockerfile: Dockerfile
+    restart: always
+    depends_on:
+      open-design:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${OPEN_DESIGN_PASSKEY_PORT:-${OPEN_DESIGN_PORT:-7456}}:8080"
+    environment:
+      RP_ID: ${OPEN_DESIGN_PASSKEY_RP_ID:?OPEN_DESIGN_PASSKEY_RP_ID must be set}
+      RP_ORIGIN: ${OPEN_DESIGN_PASSKEY_RP_ORIGIN:-https://${OPEN_DESIGN_PASSKEY_RP_ID}}
+      RP_NAME: ${OPEN_DESIGN_PASSKEY_RP_NAME:-OpenDesign}
+      USER_NAME: ${OPEN_DESIGN_PASSKEY_USER_NAME:-owner}
+      USER_DISPLAY_NAME: ${OPEN_DESIGN_PASSKEY_USER_DISPLAY_NAME:-OpenDesign Owner}
+      SESSION_TTL_DAYS: ${OPEN_DESIGN_PASSKEY_SESSION_TTL_DAYS:-14}
+      UPSTREAM_HOST: open-design
+      UPSTREAM_PORT: 7456
+      AUTH_PORT: 8080
+      AUTH_STATE_PATH: /data/auth-state.json
+      OD_API_TOKEN: ${OD_API_TOKEN:?OD_API_TOKEN must be set}
+    volumes:
+      - open_design_passkey_data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    pids_limit: 128
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/_auth/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  open_design_passkey_data:
