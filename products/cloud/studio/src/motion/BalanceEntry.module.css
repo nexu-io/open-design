@@ -1,10 +1,9 @@
 /* Remaining credits / balance indicator:
- * - D1: Concentric slim 2px progress ring around the clean circular neutral avatar (understated neutral ring
- *   when healthy, refined crimson ring when low/depleted)
+ * - D1: A neutral track and a 2px remaining arc, with a dot at zero.
  * - D2: Clean single-line solid progress bar row in the click-to-open account menu (kept from cloud/opendesign)
  * - D3: Purple low-quota tiered upgrade card + Ultra pure top-up card
  * - D4: Workspace submenu meta styles (PR 2001)
- * Exclusively uses --motion-* / --od-* design-system tokens. */
+ * Uses shared design-system tokens. */
 
 .ring {
   position: absolute;
@@ -22,16 +21,6 @@
   stroke-width: 2;
 }
 
-.ringTrack[data-low="true"] {
-  stroke: var(--motion-danger);
-  stroke-opacity: 0.24;
-}
-
-.ringTrack[data-depleted="true"] {
-  stroke: var(--motion-danger);
-  stroke-opacity: 0.62;
-}
-
 .ringFill {
   fill: none;
   stroke: var(--motion-promo-green-accent);
@@ -41,19 +30,37 @@
   transition: stroke var(--motion-duration-fast) var(--motion-ease-out);
 }
 
-:global([data-theme="paper"]) .ringFill {
-  stroke: var(--motion-promo-green-accent);
-  stroke-opacity: 1;
-}
-
 .ringFill[data-low="true"] {
-  stroke: var(--motion-danger);
-  stroke-opacity: 0.92;
+  stroke: color-mix(in srgb, var(--motion-danger) 20%, var(--color-red-500));
 }
 
-:global([data-theme="paper"]) .ringFill[data-low="true"] {
-  stroke: var(--motion-danger);
-  stroke-opacity: 0.92;
+.emptyDot {
+  fill: var(--color-red-500);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ring[data-depleted="true"] {
+    border-radius: var(--motion-radius-full);
+    animation: balancePulse calc(var(--motion-duration-loading) * 1.7) var(--motion-ease-standard) 2;
+  }
+}
+
+@keyframes balancePulse {
+  50% {
+    box-shadow: 0 0 0 calc(var(--motion-space-6) / 2) color-mix(in srgb, var(--color-red-500) 20%, transparent);
+  }
+}
+
+.walletNotice {
+  color: var(--motion-danger);
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .walletNotice { display: none; }
 }
 
 /* The initial on a pure neutral dark disc (20px inside 28px = clean breathing gap to the outer 2px spring-green ring). */

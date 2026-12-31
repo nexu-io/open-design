@@ -215,6 +215,8 @@ describe('per-locale lazy i18n loading', () => {
     expect(translate('zh-CN', TASK_STATUS_LABELS.running)).not.toBe(TASK_STATUS_LABELS.running);
     expect(translate('zh-CN', TASK_STATUS_LABELS.completed)).not.toBe(TASK_STATUS_LABELS.completed);
 
+    expect(translate('zh-CN', 'Balance {amount}', { amount: '$0.20' })).toBe('余额 $0.20');
+    expect(translate('zh-CN', 'Balance depleted')).toBe('余额已用尽');
     // Account menu lookup tables and Explore footer links also stay localized without loading `settings` or `mcp`.
     for (const label of ['Light', 'Dark', 'System', ...repositorySupportLinks.map(link => link.label)]) {
       expect(translate('zh-CN', label), label).not.toBe(label);

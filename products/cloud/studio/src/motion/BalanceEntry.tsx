@@ -74,7 +74,7 @@ const OUTLINE = 'M15 1.5 A13.5 13.5 0 1 1 14.999 1.5';
 /** Maximum visual arc length so rounded stroke caps leave a crisp 12 o'clock track notch instead of welding shut. */
 const MAX_VISUAL_ARC = 94;
 
-/** Remaining credits/quota as a full-circle slim 2px progress ring round the avatar; switches to red danger tone when low/depleted. */
+/** Remaining credits/quota as a full-circle slim 2px progress ring round the avatar; an empty track keeps a single dot at noon. */
 export function BalanceRing({ share, low: lowOverride, depleted }: { share: number; low?: boolean; depleted?: boolean }) {
   const percent = Math.round(share * 100);
   const low = lowOverride ?? share <= LOW_QUOTA_THRESHOLD;
@@ -90,7 +90,8 @@ export function BalanceRing({ share, low: lowOverride, depleted }: { share: numb
       data-low={low ? 'true' : undefined}
       data-depleted={isDepleted ? 'true' : undefined}
     >
-      <path className={styles.ringTrack} data-low={low ? 'true' : undefined} data-depleted={isDepleted ? 'true' : undefined} d={OUTLINE} pathLength={100} />
+      <path className={styles.ringTrack} d={OUTLINE} pathLength={100} />
+      {isDepleted && <circle className={styles.emptyDot} cx="15" cy="1.5" r="1" />}
       {visualArc > 0 && (
         <path
           className={styles.ringFill}

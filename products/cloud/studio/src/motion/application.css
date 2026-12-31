@@ -210,13 +210,15 @@
   background: transparent;
 }
 [data-motion-studio] :is(.om-app-header, .om-home-topnav, .om-stage-top-right-bar, .om-app-collapsed-bar, .om-session-actions) .om-nav-item.om-account-trigger:has(.om-avatar[data-round]) {
-  width: 28px;
+  width: auto;
+  gap: var(--motion-space-8);
+  overflow: visible;
   height: 28px;
-  min-width: 28px;
+  min-width: var(--motion-space-28);
   min-height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 50% !important;
+  border-radius: var(--motion-radius-full);
 }
 .om-application .motion-workspace { min-width: 0; }
 .om-project-navigation { flex: 0 0 var(--om-project-navigation-width); min-width: 0; overflow: hidden; }
