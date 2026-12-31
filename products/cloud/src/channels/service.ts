@@ -422,15 +422,16 @@ export function createChannelService(deps: ChannelServiceDeps) {
       const resetOwner = current.platform === 'feishu' && ((['appId', 'appSecret'] as const).some(
         key => effectiveCreds[key] !== current.credentials[key],
       ) || current.config.domain !== nextConfig.domain);
+      const target = current.platform === 'feishu' ? current.config.ownerRecoverySenderId : undefined;
+      const removedTarget = !!target && (!nextConfig.allowedSenders.includes(target)
+        || !nextConfig.collaboratorSenders?.includes(target));
       if (current.platform === 'feishu') {
         const legacyOwner = current.config.accessPolicy === 'open' ? null : current.config.allowedSenders.find(id => isBoundChannelOwner(current.config, id));
         nextConfig.ownerSenderId = resetOwner ? null : current.config.ownerSenderId === undefined
           ? legacyOwner ?? null
           : current.config.ownerSenderId;
-        nextConfig.ownerBindingId = resetOwner ? randomUUID() : current.config.ownerBindingId;
-        if (!resetOwner && current.config.ownerRecoverySenderId) {
-          nextConfig.ownerRecoverySenderId = current.config.ownerRecoverySenderId;
-        }
+        nextConfig.ownerBindingId = resetOwner || removedTarget ? randomUUID() : current.config.ownerBindingId;
+        nextConfig.ownerRecoverySenderId = resetOwner || removedTarget ? undefined : target;
         if (nextConfig.ownerSenderId) {
           nextConfig.allowedSenders = [...new Set([...nextConfig.allowedSenders, nextConfig.ownerSenderId])];
           nextConfig.collaboratorSenders = nextConfig.collaboratorSenders?.filter(id => id !== nextConfig.ownerSenderId);
@@ -464,7 +465,7 @@ export function createChannelService(deps: ChannelServiceDeps) {
           transport: nextTransport,
           config: nextConfig,
           expectedConfig: current.config,
-          invalidateClaims: resetOwner ? 'all' : undefined,
+          invalidateClaims: resetOwner ? 'all' : removedTarget ? 'owner' : undefined,
           issueOwnerCodeTtlMs: resetOwner ? OWNER_CLAIM_TTL_MS : undefined,
           ...(mergedCreds ? { credentials: mergedCreds, botIdentity: nextBotIdentity } : {}),
           ...(nextBotUniqueKey !== undefined ? { botUniqueKey: nextBotUniqueKey } : {}),
@@ -485,7 +486,7 @@ export function createChannelService(deps: ChannelServiceDeps) {
         await expireUnboundOwnerClaimCodes(updated.id);
       }
 
-      if (resetOwner && !store.ensureFeishuOwnerCode) await expireUnboundOwnerClaimCodes(id);
+      if ((resetOwner || removedTarget) && !store.ensureFeishuOwnerCode) await expireUnboundOwnerClaimCodes(id);
       let ownerClaim = resetOwner && !store.ensureFeishuOwnerCode ? await ensureOwnerClaimCode(updated) : await findActiveOwnerClaimCode(updated);
       if (
         !ownerClaim
@@ -713,7 +714,8 @@ export function createChannelService(deps: ChannelServiceDeps) {
         || expected.ownerBindingId !== (current.config.ownerBindingId ?? null))) {
         throw new CloudError('REVISION_CONFLICT', 'Owner changed. Refresh and retry.', { status: 409 });
       }
-      let recoverySender: string | undefined;
+      // Reissuing rotates the secret, never the creator-confirmed recipient.
+      let recoverySender = current.config.ownerRecoverySenderId;
       if (expected?.recoveryPairingId !== undefined) {
         const pairingId = expected.recoveryPairingId;
         const row = typeof pairingId === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(pairingId)
