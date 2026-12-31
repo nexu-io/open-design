@@ -1,3 +1,4 @@
+import { assertAmrMusicPromptLength } from '../../shared/amr-media-contract.ts';
 import type { Model } from '../../shared/gateway.ts';
 import { resolveGenerationParameters, validateGenerationOptions } from '../../shared/generation-options.ts';
 import { buildAmrVideoSubmitPayload } from './amr-video-adaptation.ts';
@@ -15,6 +16,8 @@ export function buildMediaSubmitRequest(
   const hasInputs = input.inputs.length > 0;
   let resolved: Record<string, unknown>;
   try {
+    // Persisted jobs may have been queued before the current preflight rules.
+    if (input.modality === 'audio') assertAmrMusicPromptLength(input.modelId, input.prompt);
     if (hasInputs && input.parameters.images !== undefined) {
       throw new Error('Cannot combine uploaded images with parameters.images.');
     }

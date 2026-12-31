@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { httpGatewayError } from '../../src/services/amr-error.ts';
+import { runMediaGenerationPreflight } from '../../src/services/media-preflight-guidance.ts';
+import { classifyMediaGenerationFailure } from '../../src/workers/media-generate-failure.ts';
+import { classifyRemoteTerminalBusyError } from '../../src/workers/media-queue-policy.ts';
 import { OpenDesignModelGateway } from '../../src/services/opendesign-adapter.ts';
 import type { GatewayCallContext } from '../../src/services/model-gateway.ts';
 
@@ -206,4 +210,68 @@ test('OPEND-7848: catalog miss keeps voice-music models on /audio/music', async 
     modelId: 'acme/voice-music-box', prompt: 'Warm melody', parameters: {}, inputs: [],
   });
   assert.equal(calls[0], 'https://api.example.test/api/v1/media/audio/music');
+});
+
+test('ElevenLabs Music validates Unicode prompt length before submission, including stored jobs', async () => {
+  const model = {
+    id: 'opendesign:elevenlabs-music-v2', provider: 'opendesign', modelId: 'elevenlabs-music-v2',
+    modality: 'audio', mode: 'text-to-audio', label: 'Music', source: 'live',
+  } as const;
+  const prompt = '乐'.repeat(4099) + '🎵';
+  const input = { modelForValidation: model, catalogModels: [model], matchedCatalogModel: model, prompt, parameters: {}, resolvedRefs: [] };
+  assert.doesNotThrow(() => runMediaGenerationPreflight(input));
+  assert.throws(() => runMediaGenerationPreflight({ ...input, sdkMode: 'submit', prompt: prompt + 'x' }), {
+    code: 'INVALID_ARGUMENT', status: 400, retryable: false, message: /4100 characters/,
+    details: { rejectedField: 'prompt', invalidField: 'prompt', errorCode: 'prompt_too_long', errorReason: 'prompt_too_long' },
+  });
+  let posts = 0;
+  const adapter = new OpenDesignModelGateway({
+    apiUrl: 'https://api.example.test', linkUrl: 'https://link.example.test', internalToken: 'test',
+    fetcher: async () => { posts++; return Response.json({ task_id: 'music' }); },
+  });
+  const job = { jobId: 'song', model, modality: model.modality, mode: model.mode, modelId: model.modelId, parameters: {}, inputs: [] };
+  await assert.rejects(adapter.submitTask(testCtx, { ...job, prompt: prompt + 'x' }), {
+    code: 'invalid_request', retryable: false, message: /4100 characters/,
+  });
+  assert.equal(posts, 0);
+  await adapter.submitTask(testCtx, { ...job, prompt });
+  assert.equal(posts, 1);
+});
+
+test('deterministic 422 rejections stay terminal on submission and polling', async () => {
+  const error = { code: 'string_too_long', status: 422, retryable: true };
+  let posts = 0;
+  const adapter = new OpenDesignModelGateway({
+    apiUrl: 'https://api.example.test', linkUrl: 'https://link.example.test', internalToken: 'test',
+    fetcher: async (_url, init) => {
+      if (init?.method === 'POST') {
+        posts++;
+        return Response.json({ error }, { status: 422 });
+      }
+      return Response.json({ status: 'failed', error });
+    },
+  });
+  await assert.rejects(adapter.submitTask(testCtx, {
+    jobId: 'song', modality: 'audio', mode: 'text-to-audio', modelId: 'elevenlabs-music-v2',
+    prompt: 'Piano', parameters: {}, inputs: [],
+  }), { status: 422, code: 'invalid_request', upstreamCode: 'string_too_long', retryable: false, outcomeUnknown: false });
+  assert.equal(posts, 1);
+  const poll = await adapter.pollTask(testCtx, { remoteTaskId: 'song', modality: 'audio' });
+  assert.ok(poll.error);
+  for (const failure of [
+    poll.error,
+    httpGatewayError(422, { detail: [{ loc: ['body', 'prompt'], type: 'string_too_long' }] }),
+    httpGatewayError(422, { error: { code: 'validation_error', retryable: true } }),
+    httpGatewayError(422, { error: { code: 'upstream_error', retryable: true } }),
+  ]) {
+    assert.equal(failure.code, 'invalid_request');
+    assert.equal(failure.retryable, false);
+    assert.equal(classifyRemoteTerminalBusyError(failure).canRequeue, false);
+    assert.deepEqual(classifyMediaGenerationFailure(failure.code, 'generating', false, { upstreamCode: failure.upstreamCode }), {
+      failureStage: 'validation', failureCode: 'invalid_input', failureCategory: 'product',
+    });
+  }
+  assert.equal(poll.error.upstreamCode, 'string_too_long');
+  assert.equal(httpGatewayError(422, { error: 'audio_outcome_unknown' }).outcomeUnknown, true);
+  assert.equal(httpGatewayError(429, { error: 'video_concurrency_limit_exceeded' }).code, 'video_concurrency_limit_exceeded');
 });

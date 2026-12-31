@@ -29,6 +29,17 @@ import type { MediaModelLimits, Model } from './gateway.ts';
  *     transport in `gateway/opendesign*.ts` and `gateway/account.ts`.
  */
 
+const ELEVENLABS_MUSIC_PROMPT_LIMIT = 4100;
+
+export class MusicPromptTooLongError extends Error {}
+
+export function assertAmrMusicPromptLength(modelId: string, prompt: string): void {
+  // Match the provider's Unicode character count, including non-BMP characters.
+  if (modelId === 'elevenlabs-music-v2' && Array.from(prompt).length > ELEVENLABS_MUSIC_PROMPT_LIMIT) {
+    throw new MusicPromptTooLongError(`ElevenLabs Music prompt must be at most ${ELEVENLABS_MUSIC_PROMPT_LIMIT} characters.`);
+  }
+}
+
 export type AmrSpeechVoice = {
   readonly value: string;
   readonly label: string;

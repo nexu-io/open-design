@@ -26,6 +26,7 @@ import {
   buildStitchSubprocessEnv,
   selectPreferredCjkFontFamily,
 } from '../../src/services/workflow-app-stitcher.ts';
+import { dramaDispatchCapacity } from '../../src/services/workflow-app-drama-media.ts';
 import { parseMediaJobPayload } from '../../src/services/workflow-app-runner-helpers.ts';
 import { createMemoryWorkflowAppsStore } from '../../src/services/workflow-apps-store.ts';
 import { createFakeMediaJobs, createMemoryStorage, makeAuth, mountTestApp } from './workflow-apps-fixtures.ts';
@@ -145,7 +146,7 @@ describe('Workflow Apps server-persisted batch orchestration (V1 Workbench + Cha
     const approveBatchJson = (await approveBatchRes.json()) as { approvedCount: number };
     assert.equal(approveBatchJson.approvedCount, 1);
 
-    // Stage 2A (6 concurrent video shots referencing V2 turnaround) + Stage 2B (FFmpeg stitch)
+    // Stage 2A (6 video shots referencing V2 turnaround) + Stage 2B (FFmpeg stitch)
     assert.equal(await runner.tickOnce(), true);
     assert.equal(await runner.tickOnce(), true);
     assert.equal(await runner.tickOnce(), false);
@@ -456,7 +457,21 @@ describe('Workflow Apps server-persisted batch orchestration (V1 Workbench + Cha
     });
   }
 
-  it('staggers five clips without waiting for earlier renders or fetching models during status polls', async t => {
+  it('reserves later receipts before an early reroll, including a recovered run above the cap', () => {
+    const shots = Array.from({ length: 29 }, (_, i) => ({
+      slot: `shot_${i}`, index: i + 1, label: 'Clip', durationSec: 4, version: 1,
+      dialogue: '', visualPrompt: '', status: 'pending' as const,
+    }));
+    const active = { ...shots[27], mediaJobId: 'a', status: 'running' as const, stage: 'reconnecting' };
+    const checking = { ...shots[28], mediaJobId: 'b', stage: 'checking_original' };
+    const pending = shots.slice(0, 27);
+    assert.equal(dramaDispatchCapacity([...pending, active, checking]), 0);
+    assert.equal(dramaDispatchCapacity([...pending, active]), 1);
+    const previousBatch = shots.slice(1).map(s => ({ ...s, mediaJobId: s.slot, status: 'running' as const }));
+    assert.equal(dramaDispatchCapacity([shots[0], ...previousBatch]), 0);
+  });
+
+  it('bounds queued and running clips across polls and refills in order after failure, cancellation and success', async t => {
     t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
     const auth = makeAuth();
     let catalogCalls = 0;
@@ -478,17 +493,37 @@ describe('Workflow Apps server-persisted batch orchestration (V1 Workbench + Cha
       const { job } = await submit(...args) as { job: { id: string } };
       const record = media.jobsById.get(job.id)!;
       record.state = 'running';
-      record.pollsRemaining = 5;
+      record.pollsRemaining = 100;
       return { job: { id: job.id, state: 'queued' } };
     };
-    for (const count of [2, 4, 5, 5]) {
+    const videos = () => [...media.jobsById.values()].filter(job => job.modality === 'video');
+    const tick = async (delay = 3000) => {
+      t.mock.timers.tick(delay);
       assert.equal(await runner.tickOnce(), true);
-      assert.equal((await read())?.state.shots?.filter(s => s.status === 'running').length, count);
-      assert.equal(media.submittedRequestIds.length, count + 1);
-      t.mock.timers.tick(3000);
+      const shots = (await read())!.state.shots!;
+      assert.ok(shots.filter(s => s.status === 'running').length <= 2);
+      assert.deepEqual(media.submittedRequestIds.slice(1),
+        shots.slice(0, videos().length).map(s => `${runs[0].runId}_vid_${s.slot}_v1`));
+    };
+    await tick();
+    videos()[0].state = 'queued';
+    await tick();
+    await tick();
+    assert.equal(videos().length, 2);
+    assert.equal(catalogCalls, 2); // The sheet and first dispatch only.
+    for (const [i, outcome] of (['failed', 'cancelled', 'completed'] as const).entries()) {
+      videos()[i].state = outcome;
+      await tick();
+      assert.equal(videos().length, i + 2);
+      await tick(0); // A freed slot is ready for preflight without another poll delay.
+      assert.equal(videos().length, i + 3);
     }
-    assert.equal(catalogCalls, 4); // One sheet and three dispatches, none for a pure poll.
-    assert.equal(new Set(media.submittedRequestIds).size, 6);
+    for (const job of videos().slice(3)) job.state = 'completed';
+    await tick();
+    const ended = (await read())!;
+    assert.deepEqual(ended.state.shots?.map(s => s.status), ['failed', 'failed', 'succeeded', 'succeeded', 'succeeded']);
+    assert.equal(ended.status, 'failed');
+    assert.equal(await runner.tickOnce(), false);
   });
 
   it('recovers or retries only the displayed failed version while a sibling is rendering', async t => {

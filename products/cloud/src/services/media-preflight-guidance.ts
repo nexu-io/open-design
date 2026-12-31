@@ -4,7 +4,7 @@ import { signupGrantSupportsImage, signupGrantUpgradeUrl, signupImageParameters,
 import { randomUUID } from 'node:crypto';
 import { findCapability, imageReferenceHint, imageToolReferenceRange } from '../../shared/capability-registry.ts';
 import { modelReferenceLimit, type Model, type Modality } from '../../shared/gateway.ts';
-import { getAmrImageReferenceCap } from '../../shared/amr-media-contract.ts';
+import { getAmrImageReferenceCap, MusicPromptTooLongError } from '../../shared/amr-media-contract.ts';
 import {
   assertOpenDesignMediaRequestParameters,
   generationOptions,
@@ -456,6 +456,9 @@ export function validateImageProfileWithGuidance(input: {
 
 /** Extract bounded snake_case `error_code`, `invalid_field`, and `error_reason` for Tracking v2 `generation_finished`. */
 export function extractInvalidInputTrackingFields(errorOrCode: unknown): StructuredInvalidInputMeta {
+  if (errorOrCode instanceof MusicPromptTooLongError) {
+    return { errorCode: 'prompt_too_long', invalidField: 'prompt', errorReason: 'prompt_too_long' };
+  }
   if (isCloudError(errorOrCode) && errorOrCode.details) {
     const details = errorOrCode.details;
     const errorCode = sanitizeSnakeEnum(typeof details.errorCode === 'string' ? details.errorCode : undefined);

@@ -9,6 +9,16 @@ import type { CloudBridgeGenerationFinishedEvent } from '../../shared/cloud-trac
 import { createCloudTracking } from '../../src/cloud-tracking.ts';
 import { validateV2Event } from '../../tracking/v2/contract.ts';
 
+test('Pilot and worker agree on upstream input validation codes even through a generic wrapper', async () => {
+  const { classifyMediaGenerationFailure } = await import('../../src/workers/media-generate-failure.ts');
+  const expected = { failureStage: 'validation', failureCode: 'invalid_input', failureCategory: 'product' };
+  assert.deepEqual(classifyPilotMediaFailure({ code: 'upstream_error', httpStatus: 422 }, ''), { outcome: 'failure', ...expected });
+  for (const upstreamCode of ['string_too_long', 'validation_error', 'http_422']) {
+    assert.deepEqual(classifyMediaGenerationFailure('provider_error', 'generating', false, { upstreamCode }), expected);
+    assert.deepEqual(classifyPilotMediaFailure({ code: 'provider_error', upstreamCode }, ''), { outcome: 'failure', ...expected });
+  }
+});
+
 test('Pilot and worker attribute explicit media concurrency quotas to the user and preserve supplier 429s', async () => {
   const { classifyMediaGenerationFailure } = await import('../../src/workers/media-generate-failure.ts');
   for (const [code, category] of [
