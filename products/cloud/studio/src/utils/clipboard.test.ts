@@ -132,6 +132,28 @@ describe("copyTextToClipboard", () => {
     expect(document.querySelector("textarea")).toBeNull();
   });
 
+  it("mounts fallback textarea inside an open ODUI modal panel when no native dialog is open", async () => {
+    const mountedParents: (Element | null)[] = [];
+    const execCommand = vi.fn((command: string) => {
+      if (command !== "copy") return false;
+      mountedParents.push(document.querySelector("textarea")?.parentElement ?? null);
+      return true;
+    });
+    const writeText = vi.fn((_text: string) => Promise.reject(new Error("blocked")));
+
+    installDocument(execCommand);
+    installNavigator(writeText);
+
+    const panel = document.createElement("div");
+    panel.setAttribute("data-slot", "modal-panel");
+    document.body.appendChild(panel);
+
+    await expect(copyTextToClipboard("odui modal copy")).resolves.toBe(true);
+
+    expect(mountedParents[0]).toBe(panel);
+    expect(document.querySelector("textarea")).toBeNull();
+  });
+
   it("reports which clipboard method succeeded via copyTextWithMethod", async () => {
     const execCommand = vi.fn((command: string) => command === "copy");
     const writeText = vi.fn((_text: string) => Promise.resolve());

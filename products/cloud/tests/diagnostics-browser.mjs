@@ -31,14 +31,14 @@ try {
   await page.goto(origin, { waitUntil: 'networkidle0' });
   const menu = await page.waitForSelector('[aria-label="Open project list"]'); await menu.click();
   await (await page.waitForSelector('[aria-label="Privacy settings"]')).click();
-  await page.waitForSelector('dialog[open] .motion-diagnostic-export button');
+  await page.waitForSelector('[data-slot="modal-panel"].motion-privacy-dialog .motion-diagnostic-export button');
   await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', { message: 'api_key=fixture-browser-secret', error: new Error('api_key=fixture-browser-secret') })));
   await page.waitForFunction(() => localStorage.getItem('motion.local-diagnostics.v1')?.includes('redacted'));
   await page.screenshot({ path: path.join(output, 'privacy-diagnostic-export.png') });
   const persistedDownload = page.waitForResponse(response => response.url() === origin + '/motion-api/diagnostics/events'
     && response.request().postData()?.includes('download_triggered'), { timeout: 15000 });
   const response = page.waitForResponse(response => response.url() === origin + '/motion-api/diagnostics' && response.request().method() === 'POST');
-  await page.click('dialog[open] .motion-diagnostic-export button');
+  await page.click('[data-slot="modal-panel"].motion-privacy-dialog .motion-diagnostic-export button');
   assert.equal((await response).status(), 200);
   await page.waitForFunction(() => document.querySelector('.motion-diagnostic-export [role=status]')?.textContent.includes('Download started. Check your browser downloads.'));
   let archive;
@@ -58,13 +58,13 @@ try {
   assert(activity.some(event => event.kind === 'activity_diagnostic_export' && event.message.includes('outcome=started')));
   assert(activity.some(event => event.kind === 'activity_summary'));
   await page.setViewport({ width: 360, height: 800 });
-  assert(await page.evaluate(() => { const dialog = document.querySelector('dialog[open]'); const bounds = dialog.getBoundingClientRect(); return bounds.left >= 0 && bounds.right <= innerWidth && dialog.scrollWidth <= dialog.clientWidth; }), 'Download feedback and filename must fit a narrow dialog');
+  assert(await page.evaluate(() => { const dialog = document.querySelector('[data-slot="modal-panel"].motion-privacy-dialog'); const bounds = dialog.getBoundingClientRect(); return bounds.left >= 0 && bounds.right <= innerWidth && dialog.scrollWidth <= dialog.clientWidth; }), 'Download feedback and filename must fit a narrow dialog');
   await page.screenshot({ path: path.join(output, 'diagnostic-success-narrow.png') });
-  await page.click('dialog[open] .motion-diagnostic-export button');
+  await page.click('[data-slot="modal-panel"].motion-privacy-dialog .motion-diagnostic-export button');
   await page.waitForFunction(() => document.querySelector('.motion-diagnostic-export [role=alert]')?.textContent.includes('30 seconds'));
   await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
   await page.setViewport({ width: 540, height: 800 });
-  assert(await page.evaluate(() => { const bounds = document.querySelector('dialog[open]').getBoundingClientRect(); return bounds.left >= 0 && bounds.right <= innerWidth; }));
+  assert(await page.evaluate(() => { const bounds = document.querySelector('[data-slot="modal-panel"].motion-privacy-dialog').getBoundingClientRect(); return bounds.left >= 0 && bounds.right <= innerWidth; }));
   await page.screenshot({ path: path.join(output, 'diagnostic-rate-limit-narrow.png') });
   assert.equal((await persistedDownload).status(), 200);
   await browser.close(); browser = undefined;

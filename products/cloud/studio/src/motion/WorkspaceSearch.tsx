@@ -79,7 +79,7 @@ function LocalWorkspaceSearch(props: WorkspaceSearchProps) {
         return;
       }
       if (triggerRef.current?.closest('[inert], [aria-hidden="true"]')) return;
-      if (document.querySelector('dialog[open]:not([data-workspace-gallery]), .om-command-palette')) return;
+      if (document.querySelector('dialog[open]:not([data-workspace-gallery]), [role="dialog"][aria-modal="true"]:not([data-workspace-gallery]), [data-slot="modal-panel"]:not([data-workspace-gallery]), .om-command-palette')) return;
       event.preventDefault();
       openPalette('keyboard');
     };

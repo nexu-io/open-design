@@ -229,8 +229,10 @@ async function run(browser, scenario, mobile, t) {
       if (path === '/agent') return html(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="od-public-base" content="/studio" data-origin="${studio}" data-api="/studio" data-auth="/studio" data-assets="/studio">
         <meta name="auth-fixture" data-hosted-popup-issuer="${api}" ${origin ? 'data-hosted-popup-origin="' + origin + '"' : ''}>
+        <link rel="stylesheet" href="/modal.css">
         ${scenario === 'beacon' ? inject : ''}<textarea>my draft</textarea><main></main><script type="module" src="/app.js"></script>`,
         scenario === 'beacon' ? policy(true) : undefined);
+      if (path === '/modal.css') return route.fulfill({ contentType: 'text/css', body: '[data-slot="modal-panel"]{position:fixed;inset:0;z-index:50;overflow:auto;}' });
       if (path === '/app.js') return route.fulfill({ contentType: 'text/javascript', body: outputFiles[0].text });
       if (path === '/auth/login') {
         if (url.searchParams.get('prompt') === 'none') {

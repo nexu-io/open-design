@@ -139,7 +139,9 @@ async function run(browser, scenario) {
       if (path === '/agent') return html(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="od-public-base" content="/studio" data-origin="${studio}" data-api="/studio" data-auth="/studio" data-assets="/studio">
         <meta name="auth-fixture" data-hosted-popup-issuer="${api}" ${scenario === 'off' ? '' : 'data-hosted-popup-origin="' + api + '"'}>
+        <link rel="stylesheet" href="/modal.css">
         <textarea>my draft</textarea>${sendDraft ? '<button id="send">Send</button>' : ''}<main></main><script type="module" src="/app.js"></script>`);
+      if (path === '/modal.css') return route.fulfill({ contentType: 'text/css', body: '[data-slot="modal-panel"]{position:fixed;inset:0;z-index:50;overflow:auto;}' });
       if (path.endsWith('/tracking')) return route.fulfill({ json: {} });
       if (path === '/app.js') return route.fulfill({ contentType: 'text/javascript', body: outputFiles[0].text });
       if (recovery && path.startsWith('/auth/')) {
@@ -340,7 +342,7 @@ async function run(browser, scenario) {
         assert.equal(redirects, 0);
         assert.equal(await session(), true);
         assert.equal(page.url(), studio + '/studio/agent');
-        assert.equal(await page.locator('dialog[open]').count(), 0);
+        assert.equal(await page.locator('dialog[open], [data-slot="modal-panel"]').count(), 0);
         if (sendDraft) {
           assert.deepEqual(await page.evaluate(() => window.sent), changeEmail ? [] : [['my draft', 'signed-in']]);
           const draft = await page.evaluate(() => window.savedDraft());
@@ -402,7 +404,7 @@ async function run(browser, scenario) {
         const resolving = page.waitForRequest('**/account/resolve');
         await page.dispatchEvent('body', 'focus', { bubbles: true });
         await resolving;
-        await page.locator('dialog [role=status]').waitFor({ timeout: 2000 });
+        await page.locator('[data-slot="modal-panel"] [role=status]').waitFor({ timeout: 2000 });
         assert.equal(await page.locator('[data-auth-provider]').count(), 0);
         release.resolve();
       }

@@ -54,4 +54,20 @@ describe('workflow-apps-web standalone bundle & host bridge contract', () => {
     );
     assert.equal(isWorkflowAppsChildMessage({ namespace: 'wrong', type: 'app_ready', slug: 'x' }), false);
   });
+
+  it('keeps multi-script title switching decoupled from ODUI Checkbox full-bleed input overlay (OPEND-10346)', async () => {
+    const appSource = await readFile(path.join(pkgRoot, 'src/App.tsx'), 'utf8');
+    // open-design-ui Checkbox renders a full-size absolute <input> over its label;
+    // interactive children inside <Checkbox>...</Checkbox> would have clicks swallowed.
+    const checkboxBlocks = appSource.match(/<Checkbox\b[\s\S]*?(?:\/>|<\/Checkbox>)/g) ?? [];
+    assert.ok(checkboxBlocks.length > 0, 'Expected at least one ODUI Checkbox in App.tsx');
+    for (const block of checkboxBlocks) {
+      assert.doesNotMatch(
+        block,
+        /<\/Checkbox>/,
+        'Do not wrap interactive children inside <Checkbox>; keep title buttons as siblings',
+      );
+    }
+    assert.match(appSource, /className="wf-script-title"[\s\S]*?onClick=\{\(\) => setActiveDraftId\(d\.id\)\}/);
+  });
 });

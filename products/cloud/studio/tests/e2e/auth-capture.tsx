@@ -1,4 +1,6 @@
+import '../../src/styles/studio.css';
 import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
 import { EmbeddedLoginModal } from '../../src/motion/EmbeddedLoginModal';
 import { EmbeddedAuthForm } from '../../src/motion/EmbeddedAuthForm';
 import { flushMotionTracking, initializeTracking, trackMotion } from '../../src/motion/tracking';
@@ -50,7 +52,7 @@ async function mount() {
     const modal = createRoot(document.getElementById('root')!);
     modal.render(<EmbeddedLoginModal open mode="guest" hookId="header_signin" onClose={() => {}} />);
     return async () => {
-      modal.unmount();
+      flushSync(() => modal.unmount());
       document.getElementById('outside')!.click();
       await fetcher(new URL('api/catalog', location.origin));
       await fetcher(new URL('api/catalog?next=/auth', location.origin));

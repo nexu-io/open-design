@@ -676,3 +676,20 @@ it('preserves remix_game autoResume on hosted redirect fallback and invokes onAu
     assign.mockRestore();
   }
 });
+
+it('propagates auth privacy capture attributes to the modal panel and backdrop portals', async () => {
+  await render();
+  const panel = document.querySelector<HTMLElement>('[data-slot="modal-panel"]');
+  const backdrop = document.querySelector<HTMLElement>('[data-slot="modal-backdrop"]');
+  expect(panel).not.toBeNull();
+  expect(backdrop).not.toBeNull();
+  for (const el of [panel!, backdrop!]) {
+    expect(el.hasAttribute('data-studio-auth-private')).toBe(true);
+    expect(el.hasAttribute('data-tracert-ignore')).toBe(true);
+    expect(el.hasAttribute('data-tracert-mask')).toBe(true);
+    expect(el.hasAttribute('data-ph-no-capture')).toBe(true);
+    expect(el.hasAttribute('data-sentry-block')).toBe(true);
+    expect(el.hasAttribute('data-sentry-mask')).toBe(true);
+    expect(el.getAttribute('data-clarity-mask')).toBe('true');
+  }
+});

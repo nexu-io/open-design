@@ -79,6 +79,7 @@ html, body, #root { margin: 0; padding: 0; height: 100%; background: var(--wf-bg
 .wf-od-field { width: 100%; }
 .wf-textarea { min-height: 150px; resize: vertical; line-height: 1.5; }
 .wf-row { display: flex; align-items: center; gap: 8px; }
+.wf-script-title { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; justify-content: flex-start; padding: 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wf-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .wf-muted { color: var(--wf-muted); font-size: 12px; }
 .wf-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }

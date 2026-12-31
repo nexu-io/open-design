@@ -118,6 +118,24 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
     dialog.current = el;
     setDialogEl(el);
   }, []);
+  useLayoutEffect(() => {
+    if (!dialogEl) return;
+    const panel = dialogEl.closest<HTMLElement>('[data-slot="modal-panel"]');
+    const backdrop = panel?.parentElement?.querySelector<HTMLElement>('[data-slot="modal-backdrop"]') ?? null;
+    const targets = [panel, backdrop].filter((el): el is HTMLElement => Boolean(el));
+    for (const target of targets) {
+      for (const [key, value] of Object.entries(authCaptureAttributes)) {
+        target.setAttribute(key, value);
+      }
+    }
+    return () => {
+      for (const target of targets) {
+        for (const key of Object.keys(authCaptureAttributes)) {
+          target.removeAttribute(key);
+        }
+      }
+    };
+  }, [dialogEl]);
   const recordingBlocked = useRef(false);
   const [showcaseVisible, setShowcaseVisible] = useState(() => window.matchMedia?.(showcaseQuery).matches ?? false);
   useEffect(() => {
