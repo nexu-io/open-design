@@ -406,6 +406,8 @@ import {
   readSavedChatPanelWidth,
   resolveProjectSplitLayout,
   saveChatPanelWidth,
+  readSavedChatPanelCollapsed,
+  saveChatPanelCollapsed,
   workspacePanelTrackForMinWidth,
   writeProjectSplitLayout,
 } from './project-split-layout';
@@ -2873,6 +2875,10 @@ export function ProjectView({
   const [liveArtifacts, setLiveArtifacts] = useState<LiveArtifactSummary[]>([]);
   const [liveArtifactEvents, setLiveArtifactEvents] = useState<LiveArtifactEventItem[]>([]);
   const [workspaceFocused, setWorkspaceFocused] = useState(false);
+  const handleWorkspaceFocusChange = useCallback((focused: boolean) => {
+    setWorkspaceFocused(focused);
+    saveChatPanelCollapsed(focused);
+  }, []);
   // Read by `renderPreferredChatPanelWidth` instead of closing over
   // `workspaceFocused` directly, so that callback's identity (and therefore
   // the ResizeObserver effect keyed on it, below) doesn't need to depend on
@@ -4367,7 +4373,7 @@ export function ProjectView({
   // once per open, so expanding chat after that is sticky for the visit.
   const sharedNonOwnerChatDefaultAppliedRef = useRef<string | null>(null);
   useEffect(() => {
-    setWorkspaceFocused(false);
+    setWorkspaceFocused(readSavedChatPanelCollapsed() ?? false);
     sharedNonOwnerChatDefaultAppliedRef.current = null;
   }, [project.id]);
 
@@ -4381,7 +4387,7 @@ export function ProjectView({
     ) {
       return;
     }
-    setWorkspaceFocused(true);
+    setWorkspaceFocused(readSavedChatPanelCollapsed() ?? true);
     sharedNonOwnerChatDefaultAppliedRef.current = project.id;
   }, [project.id, projectCollab.enabled, projectCollab.isSharedNonOwner]);
 
@@ -14831,7 +14837,7 @@ export function ProjectView({
               <button
                 type="button"
                 className="split-chat-collapse od-tooltip"
-                onClick={() => setWorkspaceFocused(true)}
+                onClick={() => handleWorkspaceFocusChange(true)}
                 title={t('chat.collapsePane')}
                 aria-label={t('chat.collapsePane')}
                 data-tooltip={t('chat.collapsePane')}
@@ -15174,7 +15180,7 @@ export function ProjectView({
                 setProjectActionsToast({ message, details: null });
               }}
               onBack={onBack}
-              onCollapse={() => setWorkspaceFocused(true)}
+              onCollapse={() => handleWorkspaceFocusChange(true)}
               collapseControlLifted={!workspaceFocused}
               backLabel={t('project.backToProjects')}
               composerFooterAccessory={executionControls}
@@ -15295,7 +15301,7 @@ export function ProjectView({
           onPluginFolderAgentAction={handlePluginFolderAgentAction}
           activePluginActionPaths={activePluginActionPaths}
           focusMode={workspaceFocused}
-          onFocusModeChange={setWorkspaceFocused}
+          onFocusModeChange={handleWorkspaceFocusChange}
           designSystemProject={designSystemProject}
           designSystemBrandId={designSystemBrandId}
           designSystemEditable={designSystemEditable}

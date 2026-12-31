@@ -108,6 +108,31 @@ export function saveChatPanelWidth(width: number): void {
   }
 }
 
+const CHAT_PANEL_COLLAPSED_STORAGE_KEY = 'open-design.project.chatPanelCollapsed';
+
+export function readSavedChatPanelCollapsed(): boolean | null {
+  if (typeof window === 'undefined') return null;
+
+  try {
+    const saved = window.localStorage.getItem(CHAT_PANEL_COLLAPSED_STORAGE_KEY);
+    if (saved === 'true') return true;
+    if (saved === 'false') return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveChatPanelCollapsed(collapsed: boolean): void {
+  if (typeof window === 'undefined') return;
+
+  try {
+    window.localStorage.setItem(CHAT_PANEL_COLLAPSED_STORAGE_KEY, String(collapsed));
+  } catch {
+    // localStorage can be unavailable in hardened browser contexts.
+  }
+}
+
 export interface ProjectSplitLayout {
   chatPanelWidth: number;
   chatPanelMaxWidth: number;
