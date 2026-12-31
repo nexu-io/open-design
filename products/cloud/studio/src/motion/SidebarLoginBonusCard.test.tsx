@@ -199,6 +199,7 @@ it('renders post-login signup grant activation card for Free users with active g
 
     const cta = Array.from(card!.querySelectorAll('button')).find(btn => /Try free image/i.test(btn.textContent ?? ''));
     expect(cta).toBeTruthy();
+    expect(cta?.getAttribute('data-sidebar-upgrade-control')).toBe('true');
     act(() => cta!.click());
     expect(onActivate).toHaveBeenCalledWith('seedream-5.5');
     expect(accountMock.reportEntitlementGateClick).toHaveBeenCalledWith(

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { createRoot, type Root } from 'react-dom/client';
 import { loadReportingTransport } from './reporting';
+import { OPENTV_API_PREFIX } from '../../../packages/opentv-contracts';
 import { findMediaStudio } from '../../../shared/studio-catalog';
 import { act, useState, type ComponentProps } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -208,17 +209,17 @@ it.each([
       expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         model: base.id, requireSignupGrant: true, references: [{ assetId: 'input', versionId: 'v1' }],
         parameters: expect.objectContaining({ quality: 'medium', size: '1024x1024' }),
-      }));
+      }), 'design');
       expect(open).not.toHaveBeenCalled();
     } else if (withReference) {
       expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         model: base.id, references: [{ assetId: 'input', versionId: 'v1' }],
-      }));
+      }), 'design');
       expect(generate.mock.calls[0][0]).not.toHaveProperty('requireSignupGrant');
     } else if (active) {
       expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         model: base.id, requireSignupGrant: true, parameters: expect.objectContaining({ quality: 'medium', size: '1024x1024' }),
-      }));
+      }), 'design');
       expect(open).not.toHaveBeenCalled();
     } else {
       expect(generate).not.toHaveBeenCalled();
@@ -587,7 +588,7 @@ it.each([
       expect(request).not.toHaveBeenCalled();
       expect(notice?.textContent).toBe('Resolutions outside your plan are billed per use.');
     } else {
-      expect(request).toHaveBeenCalledWith('/api/opentv/models/estimate', expect.anything());
+      expect(request).toHaveBeenCalledWith(OPENTV_API_PREFIX + '/models/estimate', expect.anything());
       expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toMatchObject({ model: image.modelId, resolution });
       expect(notice?.textContent).toContain(costUsd ? '$0.3402' : 'No extra charge for this generation.');
     }
@@ -1190,7 +1191,7 @@ it.each([
       expect(container.querySelector('.om-video-sidebar-submit [role="status"]')?.textContent).toBe('Video settings outside your plan are billed per use.');
       return;
     }
-    expect(request).toHaveBeenCalledWith('/api/opentv/models/estimate', expect.anything());
+    expect(request).toHaveBeenCalledWith(OPENTV_API_PREFIX + '/models/estimate', expect.anything());
     expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toEqual({
       nodeType: 'video', model: video.modelId, durationSec: 5, resolution: '720p', aspectRatio: '16:9', inputImages: 0, batchCount: 1,
     });

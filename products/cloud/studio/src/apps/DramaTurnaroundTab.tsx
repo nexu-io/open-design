@@ -1,11 +1,12 @@
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
-import {
-  estimateDramaVideoUsd,
-  isWorkflowAppRunTerminal,
-  type DramaAdModelPreset,
-  type WorkflowAppRunRecord,
-} from '../../../shared/workflow-apps';
+import { Modal } from 'open-design-ui/modal';
+import { useState } from 'react';
+import type { Model } from '../../../shared/gateway';
+import { isWorkflowAppRunTerminal, type WorkflowAppRunRecord } from '../../../shared/workflow-apps';
+import { useDramaQuoteContext } from './dramaQuoteContext';
+import { legacyCastOrder } from './dramaRunQuotes';
+import { useDramaQuotes, type DramaQuoteSpec } from './useDramaQuotes';
 import { Tab, Tabs, TabsList } from '../components/ui/Tabs';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
@@ -16,8 +17,7 @@ import { TurnaroundImage, useImageReview } from './TurnaroundImage';
 
 interface TurnaroundProps {
   readonly selectedRun: WorkflowAppRunRecord;
-  readonly selectedRunPreset?: DramaAdModelPreset;
-  readonly selectedRunCastUsd?: number;
+  readonly imageModel?: Model;
   readonly videoModel: string;
   readonly cast?: string;
   readonly summary: string;
@@ -28,36 +28,39 @@ interface TurnaroundProps {
   readonly onViewingCastVersionChange: (version: number | null) => void;
   readonly onCastAdjustNoteChange: (value: string) => void;
   readonly onConfirmRun: (run: WorkflowAppRunRecord) => void;
-  readonly onRequestReroll: (target: string, estimate?: number) => void;
+  readonly onRequestReroll: (target: string, specs: readonly (DramaQuoteSpec | undefined)[]) => void;
 }
 
 export function DramaTurnaroundTab({
-  selectedRun, selectedRunPreset, selectedRunCastUsd, videoModel, cast, summary, runError, viewingCastVersion,
+  selectedRun, imageModel, videoModel, cast, summary, runError, viewingCastVersion,
   castAdjustNote, onOpenLightbox, onViewingCastVersionChange, onCastAdjustNoteChange, onConfirmRun, onRequestReroll,
 }: TurnaroundProps) {
   const { t } = useI18n();
-  const { turnaround, shots = [], plan } = selectedRun.state;
+  const { turnaround } = selectedRun.state;
   const activeCastVersions = turnaround?.versions ?? [];
   const { blocked } = useImageReview();
   const historical = viewingCastVersion !== null && viewingCastVersion !== turnaround?.version;
   const sheet = historical ? activeCastVersions.find(v => v.version === viewingCastVersion) : turnaround;
   const turnaroundPct = clampPercent(turnaround?.progress);
   const hasRealTurnaroundPct = turnaroundPct !== null && turnaroundPct > 0;
-  const videoEstimate = selectedRunPreset
-    ? t('Est. {usd}', { usd: fmtUsd(estimateDramaVideoUsd(selectedRunPreset, shots.length)) })
-    : t('Estimate unavailable');
-
-  // A successful turnaround in auto mode also releases the unsubmitted video jobs.
-  const automatic = selectedRun.mode === 'auto';
-  const pending = automatic ? shots.filter(s => s.status === 'pending' && !s.mediaJobId && s.stage !== 'recovery_only').length : 0;
-  const unknownBatch = automatic && (!plan || !shots.length);
+  const { videoModels, scope } = useDramaQuoteContext();
+  const { video, reroll, pending, unknown } = legacyCastOrder(selectedRun, imageModel, videoModels);
+  const quotes = useDramaQuotes([...video, ...reroll]);
+  const price = (usd?: number) => quotes.loading ? t('Estimating…')
+    : usd === undefined ? t('Estimate unavailable') : t('Est. {usd}', { usd: fmtUsd(usd) });
+  const videoUsd = quotes.total(video);
   const target = [
     t('Turnaround'), selectedRun.input.imageModel,
-    unknownBatch ? t('Full auto 24h') : pending && t('Continue with {model} ({count})', { model: videoModel, count: pending }),
+    unknown ? t('Automatic video generation') : pending && t('Continue with {model} ({count})', { model: videoModel, count: pending }),
   ].filter(Boolean).join(' · ');
-  const estimate = unknownBatch || selectedRunCastUsd === undefined ? undefined
-    : !pending ? selectedRunCastUsd
-    : selectedRunPreset && selectedRunCastUsd + estimateDramaVideoUsd(selectedRunPreset, pending);
+  const [review, setReview] = useState<string>();
+  const order = JSON.stringify([scope, selectedRun.runId, turnaround?.version, selectedRun.input.videoModel, video, summary]);
+  const canApprove = selectedRun.status === 'awaiting_confirmation' && !historical && !blocked(selectedRun) && !quotes.loading;
+  const confirm = () => {
+    if (!canApprove || !quotes.current()) return false;
+    setReview(undefined);
+    onConfirmRun(selectedRun);
+  };
 
   return (
     <>
@@ -141,17 +144,26 @@ export function DramaTurnaroundTab({
             type="button"
             className="od-wa-cta-full od-wa-render-button"
             icon={<RemixIcon name="check-line" size={15} />}
-            disabled={historical || blocked(selectedRun)}
-            onClick={() => onConfirmRun(selectedRun)}
+            disabled={!canApprove}
+            onClick={() => videoUsd === undefined ? setReview(order) : confirm()}
           >
             <span className="od-wa-render-label">
               <span>{t('Confirm & render')}</span>
-              <span className="od-wa-mono">{[selectedRun.input.aspectRatio ?? '9:16', summary, videoEstimate].filter(Boolean).join(' · ')}</span>
+              <span className="od-wa-mono">{[selectedRun.input.aspectRatio ?? '9:16', summary, price(videoUsd)].filter(Boolean).join(' · ')}</span>
             </span>
           </Button>
         )}
       </div>
 
+      {review === order && canApprove && videoUsd === undefined && (
+        <Modal open title={t('Confirm generation charges')}
+          labels={{ close: t('Close'), cancel: t('Cancel'), confirm: t('Confirm and generate') }}
+          onOpenChange={open => { if (!open) setReview(undefined); }} onConfirm={confirm}>
+          <strong>{selectedRun.title}</strong>
+          <div>{videoModel} · {summary} · {price(videoUsd)}</div>
+          <div>{t('Actual charges may vary.')}</div>
+        </Modal>
+      )}
       <div className="od-wa-tray-grid">
         <div className="od-wa-tray-card">
           <div className="od-wa-tray-hd">
@@ -183,9 +195,7 @@ export function DramaTurnaroundTab({
           <div className="od-wa-tray-hd">
             <span>{t('Refine & Reroll Turnaround')}</span>
             <span className="od-wa-mono od-wa-field-dim">
-              {estimate !== undefined
-                ? t('Est. {usd}', { usd: fmtUsd(estimate) })
-                : t('Estimate unavailable')}
+              {price(quotes.total(reroll))}
             </span>
           </div>
           <div className="od-wa-chip-wrap">
@@ -223,7 +233,7 @@ export function DramaTurnaroundTab({
               type="button"
               icon={<RemixIcon name="refresh-line" size={13} />}
               disabled={selectedRun.status === 'queued' || selectedRun.status === 'running'}
-              onClick={() => onRequestReroll(target, estimate)}
+              onClick={() => onRequestReroll(target, reroll)}
             >
               {t('Reroll')}
             </Button>

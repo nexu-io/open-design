@@ -121,13 +121,13 @@ function launchDesktop(): void {
     });
     const launch = trackWindow(win);
     installStudioPermissions(win.webContents);
-    attachWindowTheme(win);
+    const zh = chinese();
+    const dismissLoading = attachWindowTheme(win, zh);
     attachWindowState(win, process.platform === "win32" ? opener : undefined);
     if (cloud === "production") attachWindowChrome(win, process.platform);
     win.webContents.on("render-process-gone", (_, details) => {
       if (details.reason !== "clean-exit") recordStartupCrash();
     });
-    const zh = chinese();
     markCloudWindow(win, zh);
     if (checkUpdateBackup) win.once("show", () => {
       if (!checkUpdateBackup) return;
@@ -166,7 +166,10 @@ function launchDesktop(): void {
     localDaemon?.attachWindow(win, zh);
     installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime, ready)],
       ready, [...cloudMenu(win, zh, selection), preferencesMenu(win, zh, forcedOff, reports, jobs)], runtime);
-    const open = attachStudio(win, zh, login, safeMode, reports, launch, ready);
+    const open = attachStudio(win, zh, () => {
+      dismissLoading();
+      login();
+    }, safeMode, reports, launch, ready);
     win.once("ready-to-show", () => {
       // A recovery page can paint after the original renderer has crashed.
       if (crashedBeforeGui) return;

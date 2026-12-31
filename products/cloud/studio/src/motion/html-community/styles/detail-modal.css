@@ -823,9 +823,10 @@ body:has(.om-html-detail-popup) .z-200 {
   background: var(--motion-panel);
 }
 
+.om-html-mcp-code,
 .om-html-mcp-code-wrap {
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 @container (max-width: 1080px) {

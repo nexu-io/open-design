@@ -131,4 +131,69 @@ describe('AdsTemplateCollection All tab ordering', () => {
     expect(KIT_INDUSTRY_OPTIONS.map(opt => opt.id)).toEqual(['all', 'beauty', 'tech', 'food', 'fashion']);
     expect(KIT_INDUSTRY_OPTIONS.some(opt => opt.labelKey === 'Wellness & Home')).toBe(false);
   });
+
+  it('caps concurrent video previews to 2 and preserves hovered card priority when focus moves away via Tab', async () => {
+    const observed = new Map<Element, IntersectionObserverCallback>();
+    class MockIntersectionObserver {
+      callback: IntersectionObserverCallback;
+      constructor(cb: IntersectionObserverCallback) {
+        this.callback = cb;
+      }
+      observe(el: Element) {
+        observed.set(el, this.callback);
+      }
+      unobserve(el: Element) {
+        observed.delete(el);
+      }
+      disconnect() {}
+    }
+    vi.stubGlobal('IntersectionObserver', MockIntersectionObserver);
+
+    try {
+      await act(async () => {
+        root.render(
+          <I18nProvider initialLocale="zh-CN">
+            <AdsTemplateCollection active onSelectSkill={vi.fn()} />
+          </I18nProvider>,
+        );
+      });
+
+      const videoCards = [...container.querySelectorAll<HTMLElement>('[data-curated-template][data-has-video="true"]')];
+      expect(videoCards.length).toBeGreaterThanOrEqual(8);
+
+      // Mark all video cards visible in the viewport simultaneously.
+      await act(async () => {
+        for (const el of videoCards) {
+          const cb = observed.get(el);
+          cb?.([{ target: el, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as unknown as IntersectionObserver);
+        }
+      });
+
+      expect(container.querySelectorAll('video')).toHaveLength(2);
+
+      // Hover AND focus the 8th video card (index 7); it should preempt an ambient slot while keeping total <= 2.
+      const card8 = videoCards[7];
+      await act(async () => {
+        card8.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        card8.focus();
+      });
+      expect(card8.querySelector('video')).not.toBeNull();
+      expect(container.querySelectorAll('video')).toHaveLength(2);
+
+      // Tab away (blur card 8 while pointer remains hovered): card 8 must keep its video preview.
+      await act(async () => {
+        videoCards[8]?.focus() ?? card8.blur();
+      });
+      expect(card8.querySelector('video')).not.toBeNull();
+      expect(container.querySelectorAll('video')).toHaveLength(2);
+
+      // Once the pointer leaves card 8 as well, hover priority ends cleanly and cap stays at 2.
+      await act(async () => {
+        card8.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+      });
+      expect(container.querySelectorAll('video')).toHaveLength(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

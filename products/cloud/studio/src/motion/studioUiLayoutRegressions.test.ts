@@ -233,6 +233,12 @@ describe('Studio UI layout regressions', () => {
     expect(workspace?.[1]).toContain('--stage-inset: 0px;');
   });
 
+  it('preserves line breaks and wraps long URLs in HTML agent setup snippets', () => {
+    const css = readStudioCss('./html-community/styles/detail-modal.css');
+    expect(css).toMatch(/^\.om-html-mcp-code(?=,|\s)[^{}]*\{[^}]*white-space: pre-wrap;/m);
+    expect(css).toMatch(/^\.om-html-mcp-code(?=,|\s)[^{}]*\{[^}]*overflow-wrap: anywhere;/m);
+  });
+
   it('sizes workspace cards by feed width and keeps the discovery rail beside them', () => {
     const feed = readStudioCss('./html-community/styles/hero-sidebar.css');
     const responsive = readStudioCss('./html-community/styles/detail-modal.css');
@@ -393,5 +399,51 @@ describe('Studio UI layout regressions', () => {
     expect(extrasCss).toMatch(/\.om-pa-msg-body ul\.om-sa-md-list\s*\{[^}]*list-style:\s*disc;/);
     expect(extrasCss).toMatch(/\.om-pa-msg-body ol\.om-sa-md-list\s*\{[^}]*list-style:\s*decimal;/);
     expect(extrasCss).toMatch(/\.om-pa-msg-body \.om-sa-md-list\s*>\s*\.om-sa-md-task\s*\{[^}]*list-style:\s*none;/);
+  });
+
+  it('aligns Design Studio and Game Studio vertical hero, composer, and template baselines with Motion Studio', () => {
+    const superAgentCss = readStudioCss('../super-agent/superAgent.css');
+    expect(superAgentCss).toContain(".om-sa-stream[data-mode='design'] .om-sa-mode-showcase:has(> .om-sa-design-tools-slot:not(:empty))");
+    expect(superAgentCss).toContain(".om-sa-stream[data-mode='design'] .om-sa-design-tools-slot:not(:empty) + .om-sa-mode-hero");
+    expect(superAgentCss).not.toMatch(/\.om-sa-mode-showcase:has\(>\s*\.om-sa-design-tools-slot\)/);
+
+    const motionCss = readStudioCss('../super-agent/motionComposer.css');
+    const deckRule = motionCss.match(/\.om-sa-motion-tabs,\s*\.om-sa-design-module-strip\.om-sa-design-deck\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(deckRule).toContain('margin-top: 0;');
+
+    const designComposerRule = motionCss.match(
+      /\.om-sa-design-deck \+ \.om-sa-dock-slot\[data-position='inline'\] \.om-sa-composer\[data-design-integrated\]\s*\{([^}]*)\}/,
+    )?.[1] ?? '';
+    expect(designComposerRule).toContain('min-block-size: 162px;');
+    expect(designComposerRule).toContain('justify-content: space-between;');
+
+    const designGalleryCss = readStudioCss('../super-agent/designShowcaseGallery.css');
+    const designPanelRule = designGalleryCss.match(
+      /\.om-sa-stream\[data-mode='design'\] \.om-sa-mode-showcase\[data-design-layout='tabs'\] \.om-sa-showcase-panel\s*\{([^}]*)\}/,
+    )?.[1] ?? '';
+    expect(designPanelRule).toContain('gap: var(--motion-space-16);');
+    expect(designPanelRule).toContain('margin-block-start: var(--motion-space-64);');
+
+    const gameCss = readStudioCss('../super-agent/gameComposer.css');
+    const gamePanelRule = gameCss.match(
+      /\.om-sa-stream\[data-mode='game'\] \.om-sa-mode-showcase\[data-game-layout='tabs'\] \.om-sa-showcase-panel\s*\{([^}]*)\}/,
+    )?.[1] ?? '';
+    expect(gamePanelRule).toContain('margin-block-start: var(--motion-space-64);');
+
+    const gameComposerRule = gameCss.match(
+      /\.om-sa-game-deck \+ \.om-sa-dock-slot\[data-position='inline'\] \.om-sa-composer\[data-game-integrated\]\s*\{([^}]*)\}/,
+    )?.[1] ?? '';
+    expect(gameComposerRule).toContain('min-block-size: 162px;');
+    expect(gameComposerRule).toContain('justify-content: space-between;');
+
+    const cloudLandingCss = readStudioCss('../../../packages/opendesign-studio/src/components/cloud/CloudDesignLanding.module.css');
+    const catalogPanelRule = cloudLandingCss.match(/\.landing\[data-catalog-only="true"\] \.panel\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(catalogPanelRule).toContain('display: flex;');
+    expect(catalogPanelRule).toContain('flex-direction: column;');
+
+    const appCss = readStudioCss('./application.css');
+    expect(appCss).toContain(
+      ':root[data-motion-ui][data-motion-studio] :is(.om-account-menu, .om-account-submenu).om-menu-panel :is([role="menuitem"], [role="menuitemradio"]):not([data-sidebar-upgrade-control], [data-account-balance-row]) {',
+    );
   });
 });

@@ -1,18 +1,18 @@
 import { useCallback, useMemo } from 'react';
 import { assetMediaUrl, assetVersion, type AssetVersion, type LibraryAsset } from '../../../shared/asset-library';
 import { buildSuperAgentHandoff, capabilityRefToAttachment, type SuperAgentHandoffPayload } from '../../../shared/capability-hub';
-import { designRoutes, type DesignProject } from '../../../shared/design-project';
+import { designRoutes } from '../../../shared/design-project';
 import { rankSearchResults } from '../../../shared/fuzzy-search';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
-import { designClient } from '../design/designClient';
-import type { Translate } from '../i18n/I18n';
+import { UnconfirmedDesignChange, type AssetDesignProject, type AssetDesignTrash, type TrashedDesign } from './assetDesignTrash';
+import { useI18n, type Translate } from '../i18n/I18n';
 import { publicUrl } from '../utils/publicBase';
 import type { AssetKind } from './AssetBrowser';
 import type { AssetDraft } from './AssetComposer';
 import type { AssetQuickStudioAction } from './AssetDetailWorkspace';
 import type { AssetToolbarTabCounts } from './AssetGalleryToolbar';
 import { mediaEditorDestination, type StudioDestination } from './studioDestinations';
-import type { AssetVisibilityFilter, StudioProjectSelection } from './StudioProjectsSection';
+import { designScenarioLabel, type AssetVisibilityFilter, type StudioProjectSelection } from './StudioProjectsSection';
 import type { GameCard } from '../../../shared/game-contract';
 import type { TvProjectCard } from './tv/TvAssetsSection';
 import { motionApi, type SavedProject } from './useWorkspace';
@@ -28,19 +28,22 @@ type RefreshableNullableProjects<T> = {
 };
 
 export function useTrashedProjectBatchActions({
+  designTrash,
   trashedDesignProjects,
   trashedMotionProjects,
   myDesignProjects,
   myMotionProjects,
 }: {
-  trashedDesignProjects: RefreshableProjects<DesignProject>;
+  designTrash: AssetDesignTrash;
+  trashedDesignProjects: RefreshableProjects<TrashedDesign>;
   trashedMotionProjects: RefreshableProjects<SavedProject>;
-  myDesignProjects: RefreshableNullableProjects<DesignProject>;
+  myDesignProjects: RefreshableNullableProjects<AssetDesignProject>;
   myMotionProjects: RefreshableNullableProjects<SavedProject>;
 }) {
+  const { t } = useI18n();
   const restoreTrashedProjectByKind = useCallback(async (projectKind: 'design' | 'motion', projectId: string) => {
     if (projectKind === 'design') {
-      await designClient.restoreProject(projectId);
+      await designTrash.change(trashedDesignProjects.projects.find(project => project.id === projectId));
     } else {
       await motionApi(`/projects/${encodeURIComponent(projectId)}/restore`, {
         method: 'POST',
@@ -48,17 +51,17 @@ export function useTrashedProjectBatchActions({
         body: JSON.stringify({}),
       });
     }
-  }, []);
+  }, [designTrash, trashedDesignProjects.projects]);
 
   const deleteTrashedProjectByKind = useCallback(async (projectKind: 'design' | 'motion', projectId: string) => {
     if (projectKind === 'design') {
-      await designClient.deleteProject(projectId);
+      throw new Error(t('Design projects can only be restored here.'));
     } else {
       await motionApi(`/projects/${encodeURIComponent(projectId)}`, {
         method: 'DELETE',
       });
     }
-  }, []);
+  }, [t]);
 
   const refreshAfterTrashProjectMutation = useCallback((kinds: ReadonlySet<'design' | 'motion'>) => {
     if (kinds.has('design')) {
@@ -74,15 +77,20 @@ export function useTrashedProjectBatchActions({
   const restoreAllTrashedProjects = useCallback(async () => {
     let restored = 0;
     let failed = 0;
+    let unconfirmed = 0;
     for (const project of trashedDesignProjects.projects) {
+      if (!designTrash.isCurrent()) break;
+      if (!project.canManageProject || !project.deletedAt?.trim()) continue;
       try {
-        await designClient.restoreProject(project.id);
+        await designTrash.change(project);
         restored++;
-      } catch {
-        failed++;
+      } catch (error) {
+        if (error instanceof UnconfirmedDesignChange) unconfirmed++;
+        else failed++;
       }
     }
     for (const project of trashedMotionProjects.projects) {
+      if (!designTrash.isCurrent()) break;
       try {
         await motionApi(`/projects/${encodeURIComponent(project.id)}/restore`, {
           method: 'POST',
@@ -94,6 +102,7 @@ export function useTrashedProjectBatchActions({
         failed++;
       }
     }
+    if (!designTrash.isCurrent()) return { restored, failed, unconfirmed };
     if (trashedDesignProjects.projects.length > 0) {
       trashedDesignProjects.refresh();
       myDesignProjects.refresh();
@@ -102,21 +111,14 @@ export function useTrashedProjectBatchActions({
       trashedMotionProjects.refresh();
       myMotionProjects.refresh();
     }
-    return { restored, failed };
-  }, [myDesignProjects, myMotionProjects, trashedDesignProjects, trashedMotionProjects]);
+    return { restored, failed, unconfirmed };
+  }, [designTrash, myDesignProjects, myMotionProjects, trashedDesignProjects, trashedMotionProjects]);
 
   const emptyTrashedProjects = useCallback(async () => {
     let deleted = 0;
     let failed = 0;
-    for (const project of trashedDesignProjects.projects) {
-      try {
-        await designClient.deleteProject(project.id);
-        deleted++;
-      } catch {
-        failed++;
-      }
-    }
     for (const project of trashedMotionProjects.projects) {
+      if (!designTrash.isCurrent()) break;
       try {
         await motionApi(`/projects/${encodeURIComponent(project.id)}`, {
           method: 'DELETE',
@@ -126,10 +128,9 @@ export function useTrashedProjectBatchActions({
         failed++;
       }
     }
-    if (trashedDesignProjects.projects.length > 0) trashedDesignProjects.refresh();
     if (trashedMotionProjects.projects.length > 0) trashedMotionProjects.refresh();
     return { deleted, failed };
-  }, [trashedDesignProjects, trashedMotionProjects]);
+  }, [designTrash, trashedMotionProjects]);
 
   return {
     restoreTrashedProjectByKind,
@@ -175,16 +176,17 @@ export function useAssetsLibrarySummary({
   source: string;
   browserTotal: number | null;
   visibleAssets: LibraryAsset[];
-  designProjects: DesignProject[] | null;
+  designProjects: AssetDesignProject[] | null;
   motionProjects: SavedProject[] | null;
   games: GameCard[] | null;
   tvProjects: TvProjectCard[] | null;
-  trashedDesignProjects: DesignProject[];
+  trashedDesignProjects: TrashedDesign[];
   trashedMotionProjects: SavedProject[];
   gameStudioEnabled: boolean;
   opentvCloudEnabled: boolean;
   gameRowColumns: number;
 }) {
+  const { t } = useI18n();
   const trashedProjectCount = trashedDesignProjects.length + trashedMotionProjects.length;
 
   const toGameSearchable = (g: GameCard) => ({
@@ -200,6 +202,7 @@ export function useAssetsLibrarySummary({
 
   const {
     filteredDesignProjects,
+    allDesignResults,
     filteredMotionProjects,
     filteredGames,
     filteredTvProjects,
@@ -216,14 +219,20 @@ export function useAssetsLibrarySummary({
           : visibility !== 'team'
     );
     const trimmed = query.trim();
+    const toDesignSearchable = (project: AssetDesignProject) => ({
+      id: project.id,
+      title: project.title,
+      subtitle: designScenarioLabel(project.scenario, t),
+      tags: [project.scenario ?? 'design'],
+    });
     const designBase = (designProjects ?? []).filter(project => {
       const scenarioOk = !designScenarioFilter
         || project.scenario === designScenarioFilter
-        || (designScenarioFilter === 'design-system' && Boolean(project.designSystemId));
+        || (designScenarioFilter === 'design-system' && Boolean(project.scenario && project.designSystemId));
       return scenarioOk && matchesVisibility(project.visibility);
     });
     const nextFilteredDesign = trimmed
-      ? rankSearchResults(designBase, trimmed, p => ({ id: p.id, title: p.title, subtitle: p.scenario ?? 'design', tags: [p.scenario ?? 'design'] })).map(r => r.item)
+      ? rankSearchResults(designBase, trimmed, toDesignSearchable).map(r => r.item)
       : designBase;
 
     const motionBase = (motionProjects ?? []).filter(project => matchesVisibility(project.visibility));
@@ -241,9 +250,9 @@ export function useAssetsLibrarySummary({
       ? rankSearchResults(tvBase, trimmed, p => ({ id: p.id, title: p.title, subtitle: p.kind ?? 'tv', tags: [p.kind ?? 'tv'] })).map(r => r.item)
       : tvBase;
 
-    const allDesignMatches = trimmed
-      ? rankSearchResults(designProjects ?? [], trimmed, p => ({ id: p.id, title: p.title, subtitle: p.scenario ?? 'design', tags: [p.scenario ?? 'design'] })).length
-      : (designProjects ?? []).length;
+    const allDesignResults = trimmed
+      ? rankSearchResults(designProjects ?? [], trimmed, toDesignSearchable).map(r => r.item)
+      : designProjects ?? [];
     const allMotionMatches = trimmed
       ? rankSearchResults(motionProjects ?? [], trimmed, p => ({ id: p.id, title: p.title, subtitle: 'Motion' })).length
       : (motionProjects ?? []).length;
@@ -254,7 +263,7 @@ export function useAssetsLibrarySummary({
       ? (trimmed ? rankSearchResults(tvProjects ?? [], trimmed, p => ({ id: p.id, title: p.title, subtitle: p.kind ?? 'tv', tags: [p.kind ?? 'tv'] })).length : (tvProjects ?? []).length)
       : 0;
     const nextAllProjectsCount = showAllProjectsShelf
-      ? allDesignMatches + allMotionMatches + allGameMatches + allTvMatches
+      ? allDesignResults.length + allMotionMatches + allGameMatches + allTvMatches
       : 0;
 
     let nextActiveSearchResultCount = browserTotal ?? 0;
@@ -278,6 +287,7 @@ export function useAssetsLibrarySummary({
 
     return {
       filteredDesignProjects: nextFilteredDesign,
+      allDesignResults,
       filteredMotionProjects: nextFilteredMotion,
       filteredGames: nextFilteredGames,
       filteredTvProjects: nextFilteredTv,
@@ -289,6 +299,7 @@ export function useAssetsLibrarySummary({
   }, [
     studio,
     studioProjectView,
+    t,
     designScenarioFilter,
     visibilityFilter,
     showAllProjectsShelf,
@@ -338,6 +349,7 @@ export function useAssetsLibrarySummary({
     trashedProjectCount,
   ]);
 
+  const visibleAssetIds = useMemo(() => visibleAssets.map(asset => asset.id), [visibleAssets]);
   const { visibleBulkIds, unmanageableBulkIds } = useMemo(() => {
     const ids: string[] = [];
     const unmanageable = new Set<string>();
@@ -349,13 +361,16 @@ export function useAssetsLibrarySummary({
     };
     const q = query.trim();
     if (!studio && kind === 'trash' && !workspaceReadOnly) {
-      for (const project of trashedDesignProjects) ids.push(`trash-design:${project.id}`);
+      for (const project of trashedDesignProjects) {
+        if (project.canManageProject) ids.push(`trash-design:${project.id}`);
+      }
       for (const project of trashedMotionProjects) ids.push(`trash-motion:${project.id}`);
-      for (const asset of visibleAssets) ids.push(asset.id);
-      return { visibleBulkIds: ids, unmanageableBulkIds: unmanageable };
+      return { visibleBulkIds: ids.concat(visibleAssetIds), unmanageableBulkIds: unmanageable };
     }
     if (!studio && !workspaceReadOnly && studioProjectView === 'design') {
-      for (const project of filteredDesignProjects) pushProject('design', project.id, project.isOwner);
+      for (const project of filteredDesignProjects) {
+        if (project.scenario) pushProject('design', project.id, project.isOwner);
+      }
       return { visibleBulkIds: ids, unmanageableBulkIds: unmanageable };
     }
     if (!studio && !workspaceReadOnly && studioProjectView === 'motion') {
@@ -371,12 +386,13 @@ export function useAssetsLibrarySummary({
       return { visibleBulkIds: ids, unmanageableBulkIds: unmanageable };
     }
     if (showAllProjectsShelf && !workspaceReadOnly) {
-      const designBase = designProjects ?? [];
       const designShelf = (q
-        ? rankSearchResults(designBase, q, p => ({ id: p.id, title: p.title, tags: [p.scenario ?? 'design'] })).map(r => r.item)
-        : [...designBase].sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0))
+        ? allDesignResults
+        : [...allDesignResults].sort((a, b) => (b.updatedAt ?? b.createdAt ?? 0) - (a.updatedAt ?? a.createdAt ?? 0))
       ).slice(0, 5);
-      for (const project of designShelf) pushProject('design', project.id, project.isOwner);
+      for (const project of designShelf) {
+        if (project.scenario) pushProject('design', project.id, project.isOwner);
+      }
       const motionBase = motionProjects ?? [];
       const motionShelf = (q
         ? rankSearchResults(motionBase, q, p => ({ id: p.id, title: p.title, subtitle: 'Motion' })).map(r => r.item)
@@ -400,13 +416,13 @@ export function useAssetsLibrarySummary({
         for (const project of tvShelf) pushProject('tv', project.id, project.isOwner);
       }
     }
-    for (const asset of visibleAssets) ids.push(asset.id);
-    return { visibleBulkIds: ids, unmanageableBulkIds: unmanageable };
+    return { visibleBulkIds: ids.length ? ids.concat(visibleAssetIds) : visibleAssetIds, unmanageableBulkIds: unmanageable };
   }, [
     studio,
     kind,
     studioProjectView,
     filteredDesignProjects,
+    allDesignResults,
     filteredMotionProjects,
     filteredGames,
     filteredTvProjects,
@@ -416,14 +432,13 @@ export function useAssetsLibrarySummary({
     workspaceReadOnly,
     isTeamWorkspace,
     query,
-    designProjects,
     motionProjects,
     gameStudioEnabled,
     gameRowColumns,
     games,
     opentvCloudEnabled,
     tvProjects,
-    visibleAssets,
+    visibleAssetIds,
   ]);
 
   return {
@@ -448,7 +463,7 @@ export function resolveBulkSuperAgentAttachments({
 }: {
   selectedIds: readonly string[];
   visibleAssets: readonly LibraryAsset[];
-  designProjects?: readonly DesignProject[] | null;
+  designProjects?: readonly AssetDesignProject[] | null;
   motionProjects?: readonly SavedProject[] | null;
   games?: readonly GameCard[] | null;
   tvProjects?: readonly TvProjectCard[] | null;

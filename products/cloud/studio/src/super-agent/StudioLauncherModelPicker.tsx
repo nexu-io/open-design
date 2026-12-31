@@ -29,7 +29,8 @@ import {
 } from '../local-agent/desktopLocalAgentRuntime';
 import type { AgentSelection } from './ConversationStream';
 import { buildAvailableRuntimes, preferredCloudModel, resolveRuntimeSelectionUpdate } from './runtimeDefaultEngine';
-import './superAgent.css';
+import './agentModelPicker.css';
+import './modelPickerSearch.css';
 
 export type LauncherAgentSelection = NonNullable<SuperAgentHandoffPayload['agentSelection']>;
 

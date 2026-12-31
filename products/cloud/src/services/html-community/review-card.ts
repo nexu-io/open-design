@@ -16,6 +16,7 @@ export type CreateReviewerPreviewUrl = (input: ReviewTarget) => Promise<string>;
 export type ReviewJob = typeof htmlReviewCards.$inferSelect;
 export type ReviewResult = NonNullable<ReviewJob['result']>;
 export type ReviewAction = ReviewTarget & {
+  fromApproved?: true;
   actorId: string; messageId: string; decision: Exclude<ReviewResult['decision'], 'expired'> | 'refresh'; eventId: string; nonce: string;
 };
 
@@ -78,7 +79,17 @@ function reviewTime(at: number) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
     timeZone: 'Asia/Shanghai', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).formatToParts(at).map(part => [part.type, part.value]));
-  return `${parts.month} 月 ${parts.day} 日 ${parts.hour}:${parts.minute}`;
+  return reviewCopy.reviewTime.replace('{month}', parts.month).replace('{day}', parts.day).replace('{time}', parts.hour + ':' + parts.minute);
+}
+
+function decisionColumn(target: ReviewTarget & { fromApproved?: true }, title: string, decision: 'approved' | 'rejected' | 'taken_down') {
+  return {
+    tag: 'column', width: 'weighted', weight: 1, elements: [{
+      tag: 'button', width: 'fill', type: decision === 'approved' ? 'primary_filled' : 'danger',
+      text: plain(labels[decision]), behaviors: [{ type: 'callback', value: { ...target, decision } }],
+      ...(decision !== 'approved' && { confirm: { title: plain(reviewCopy.confirm + labels[decision] + reviewCopy.confirmEnd), text: plain(title) } }),
+    }],
+  };
 }
 
 export function pendingCard(item: HtmlCommunityItem, preview: string, hint?: string | null) {
@@ -89,13 +100,6 @@ export function pendingCard(item: HtmlCommunityItem, preview: string, hint?: str
   const notes = [check ? reason : reviewCopy.manual, ...shown.map(line => '• ' + line),
     ...(findings.length > shown.length ? [reviewCopy.more.replace('{count}', String(findings.length - shown.length))] : [])];
   const target = { submissionId: item.id, version: seoVersion(item) };
-  const decide = (decision: 'approved' | 'rejected' | 'taken_down') => ({
-    tag: 'column', width: 'weighted', weight: 1, elements: [{
-      tag: 'button', width: 'fill', type: decision === 'approved' ? 'primary_filled' : 'danger',
-      text: plain(labels[decision]), behaviors: [{ type: 'callback', value: { ...target, decision } }],
-      ...(decision !== 'approved' && { confirm: { title: plain(reviewCopy.confirm + labels[decision] + reviewCopy.confirmEnd), text: plain(item.title) } }),
-    }],
-  });
   return card(reviewCopy.pendingTitle, 'blue', [
     ...workSummary(item),
     ...(check ? [{ tag: 'column_set', flex_mode: 'none', horizontal_spacing: '8px', columns: [
@@ -114,11 +118,12 @@ export function pendingCard(item: HtmlCommunityItem, preview: string, hint?: str
         behaviors: [{ type: 'callback', value: { ...target, decision: 'refresh' } }] }] },
     ] },
     { tag: 'hr' },
-    { tag: 'column_set', flex_mode: 'none', horizontal_spacing: '8px', columns: (['approved', 'rejected', 'taken_down'] as const).map(decide) },
+    { tag: 'column_set', flex_mode: 'none', horizontal_spacing: '8px',
+      columns: (['approved', 'rejected', 'taken_down'] as const).map(decision => decisionColumn(target, item.title, decision)) },
   ]);
 }
 
-export function resultCard(submissionId: string, result: ReviewResult) {
+export function resultCard({ submissionId, version }: ReviewTarget, result: ReviewResult) {
   const { decision } = result;
   const work = result.work ? workSummary(result.work) : [text(reviewCopy.work + submissionId, muted)];
   if (decision === 'expired') {
@@ -132,6 +137,11 @@ export function resultCard(submissionId: string, result: ReviewResult) {
       { tag: 'column', width: 'auto', vertical_align: 'center', elements: [{ tag: 'person', size: 'small', user_id: result.actorId, show_avatar: true, show_name: true }] },
       { tag: 'column', width: 'weighted', weight: 1, vertical_align: 'center', elements: [text(reviewTime(result.at), { ...muted, text_align: 'right' })] },
     ] },
+    ...(decision === 'approved' && result.work && result.approvedSnapshot ? [{
+      tag: 'column_set', flex_mode: 'none', columns: [
+        decisionColumn({ submissionId, version, fromApproved: true }, result.work.title, 'taken_down'),
+      ],
+    }] : []),
   ]);
 }
 
@@ -150,10 +160,10 @@ export function createCardSender(settings: NonNullable<ReturnType<typeof reviewS
       const reply = await send('/im/v1/messages/' + encodeURIComponent(messageId), { content }, 'PATCH');
       return reply.error ? { status: 'retry', ambiguous: false } : { status };
     };
-    if (job.messageId && job.result) return patch(job.messageId, JSON.stringify(resultCard(job.submissionId, job.result)), 'closed');
+    if (job.messageId && job.result) return patch(job.messageId, JSON.stringify(resultCard(job, job.result)), 'closed');
     if (!isPendingTarget(item, job)) {
       if (!job.messageId) return { status: 'closed' };
-      return patch(job.messageId, JSON.stringify(resultCard(job.submissionId, { decision: 'expired', actorId: '', at: Date.now() })), 'closed');
+      return patch(job.messageId, JSON.stringify(resultCard(job, { decision: 'expired', actorId: '', at: Date.now() })), 'closed');
     }
     let preview: string;
     let timeout: NodeJS.Timeout | undefined;

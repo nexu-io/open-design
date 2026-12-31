@@ -3,6 +3,8 @@ import { ensureActiveLocaleNamespaces, type I18nNamespace } from '../i18n/messag
 import { readWorkspacePage } from '../motion/workspacePageRouting';
 import { isPricingRedirectPath } from '../../../shared/spa-routes';
 import { lazyWithChunkReload } from '../utils/chunkReload';
+import { isCloudFeatureEnabled } from '../utils/cloudFeatures';
+import { getCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { cachedPageImport, loadExplorePage, loadSuperAgentPage } from './pageImports';
 import { resolveActiveWorkspaceRoute } from './routeRegistry';
 
@@ -38,6 +40,7 @@ export const LAZY_PAGE_MODULE_PATHS = [
   'motion/BrandKitPage.tsx',
   'motion/TemplateLibraryOverlay.tsx',
   'motion/NotFoundPage.tsx',
+  'motion/AssetAccessNoticePage.tsx',
   'motion/DesktopUpdatePrompt.tsx',
   'motion/MobileEditorDesktopGuide.tsx',
 ] as const;
@@ -70,6 +73,7 @@ export const LAZY_PAGE_I18N_MANIFEST: Record<typeof LAZY_PAGE_MODULE_PATHS[numbe
   'motion/McpConnectionPage.tsx': ['mcp', 'settings'],
   'motion/BrandKitPage.tsx': ['settings'],
   'motion/NotFoundPage.tsx': [],
+  'motion/AssetAccessNoticePage.tsx': [],
   'motion/DesktopUpdatePrompt.tsx': ['settings'],
   'motion/MobileEditorDesktopGuide.tsx': ['editor'],
   'motion/TemplateLibraryOverlay.tsx': ['mcp', 'settings'],
@@ -103,7 +107,8 @@ export type LazyPageKey =
   | 'connectionDialog'
   | 'desktopUpdate'
   | 'mobileEditorGuide'
-  | 'notFound';
+  | 'notFound'
+  | 'assetAccess';
 
 const preloaders = new Map<LazyPageKey, () => Promise<unknown>>();
 const pageI18nNamespaces = new Map<LazyPageKey, readonly I18nNamespace[]>();
@@ -161,6 +166,7 @@ export function resolveInitialRoutePreloadKey(pathname: string, search: string, 
   });
   switch (route.id) {
     case 'not-found': return 'notFound';
+    case 'asset-access': return 'assetAccess';
     case 'explore': return 'explore';
     case 'html-community': return 'htmlCommunity';
     case 'profile': return 'profile';
@@ -230,10 +236,20 @@ export function preloadStudioRoute(target: string): void {
   if (target === 'explore') { preloadWorkspacePage('explore'); return; }
   if (target === 'html-community') { preloadWorkspacePage('htmlCommunity'); return; }
   if (target === 'profile') { preloadWorkspacePage('profile'); return; }
-  if (target === 'design') { preloadWorkspacePage('design'); preloadWorkspacePage('agent'); return; }
+  if (target === 'design') {
+    // Mirrors RouteViewport: Design Studio only mounts inside Super Agent when cloud diskless mode
+    // is active alongside the designStudio and opendesignCloud features.
+    const designInsideCloudAgent = getCachedCloudDisklessMode()
+      && isCloudFeatureEnabled('designStudio')
+      && isCloudFeatureEnabled('opendesignCloud');
+    if (!designInsideCloudAgent) preloadWorkspacePage('design');
+    preloadWorkspacePage('agent');
+    return;
+  }
   if (target === 'cinema') { preloadWorkspacePage('cinema'); return; }
   if (target === 'agent' || target === 'game' || target === 'motion') { preloadWorkspacePage('agent'); return; }
   if (target === 'tv') { preloadWorkspacePage('tv'); return; }
+  if (target === 'ads') { preloadWorkspacePage('scenarioHub'); return; }
   if (target === 'workflows') { preloadWorkspacePage('scenarioHub'); preloadWorkspacePage('scenario'); return; }
   if (target === 'apps') { preloadWorkspacePage('workflowApps'); return; }
   if (target === 'mcp') { preloadWorkspacePage('mcp'); return; }
@@ -248,7 +264,10 @@ export function preloadStudioRoute(target: string): void {
 
 /** Preload all lazy workspace page chunks (used by tests to avoid transform-time suspense races). */
 export function preloadAllWorkspacePages(): Promise<unknown[]> {
-  return Promise.all(Array.from(preloaders.values(), load => load()));
+  return Promise.all([
+    ...Array.from(preloaders.values(), load => load()),
+    import('../motion/AssetsPage').then(module => module.preloadAssetsPageSubsurfaces()),
+  ]);
 }
 
 export const LazyExploreStudios = lazyPage('explore', loadExplorePage, LAZY_PAGE_I18N_MANIFEST['motion/ExploreStudios.tsx']);
@@ -349,6 +368,10 @@ LAZY_PAGE_I18N_MANIFEST['motion/TemplateLibraryOverlay.tsx']);
 
 export const LazyNotFoundPage = lazyPage('notFound', () =>
   import('../motion/NotFoundPage').then(module => ({ default: module.NotFoundPage })),
+);
+
+export const LazyAssetAccessNoticePage = lazyPage('assetAccess', () =>
+  import('../motion/AssetAccessNoticePage').then(module => ({ default: module.AssetAccessNoticePage })),
 );
 
 export const LazyDesktopUpdatePrompt = lazyPage('desktopUpdate', () =>

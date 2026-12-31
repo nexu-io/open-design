@@ -9,6 +9,7 @@ import { assertWorkspaceWritable, hasMinRole, hasScope, isWriteScope, type AuthC
 import { CloudError, isCloudError } from '../contracts/errors.ts';
 import type { AssetModality, UploadTicketPurpose } from '../db/schema/blobs-assets.ts';
 import type { AssetFileMetadata, AssetLibraryService } from '../services/asset-library-service.ts';
+import { assetDownloadBrowserNoticeMiddleware } from './asset-download-notice.ts';
 import { readJsonBody as readRawJsonBody } from './workspace-route-helpers.ts';
 
 export interface AssetRoutesDeps {
@@ -160,9 +161,10 @@ export function mountAssetRoutes(
   app: Hono<AuthEnv>,
   deps: { auth: MiddlewareHandler<AuthEnv>; assetService: AssetLibraryService },
 ): void {
+  app.use('/motion-api/assets/:assetId/versions/:versionId/file', assetDownloadBrowserNoticeMiddleware);
   app.use('/motion-api/assets/*', deps.auth);
   app.route('/motion-api/assets', createAssetRoutes({ assetService: deps.assetService }));
-  app.use('/cloud-api/assets/:assetId/versions/:versionId/file', deps.auth);
+  app.use('/cloud-api/assets/:assetId/versions/:versionId/file', assetDownloadBrowserNoticeMiddleware, deps.auth);
   app.route('/cloud-api/assets', createAssetReadAliasRoutes({ assetService: deps.assetService }));
 }
 

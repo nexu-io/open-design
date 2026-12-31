@@ -1,25 +1,20 @@
 import type { WorkspaceCollabContext } from '../../shims/contracts';
 import { isCompanion, workbenchHost } from '../../platform/hosted-runtime';
 import { isBrowserWorkspace } from '../../collab/workspace-identity';
-import { CloudMemberConsole } from './CloudMemberConsole';
 import { CloudWorkspaceSwitcher } from './CloudWorkspaceSwitcher';
-import { CommentAvatarProvider } from '../../comments/CommentAvatar';
 import { cloudDirectory, type useCloudWorkspaceSession } from './useCloudWorkspaceSession';
-import { CloudPilotSession, setInitialPrompt, useCloudPilotActions } from './CloudPilot';
-import { DesktopMigrationModal } from './DesktopMigrationModal';
 import { ArrowUpFromLine, File, Lock, LogOut, RefreshCw, Trash2, Users } from '../../shims/lucide-icons';
 import { Button } from 'open-design-ui/button';
 import { Divider } from 'open-design-ui/divider';
 import { Modal } from 'open-design-ui/modal';
 import { cloudLabels } from '../../collab/cloud-labels';
-import { cloudProjectAccess } from '../../collab/cloud-project';
 import { CloudProjectActions } from './CloudProjectActions';
 import { migrationCopy } from './migration-copy';
 import { workspaceReadOnlyCopy, workspaceReadOnlyMessage, workspaceReadOnlyState } from './workspace-readonly-copy';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../i18n';
-import { navigate, registerNavigationGuard, useRoute } from '../../router';
+import { navigate, useRoute } from '../../router';
 import {
   createDesignCloudClient, DesignCloudApiError, type DesignCloudClient, type DesignProjectDetail,
   type DesignProjectSummary, type DesignSystemSummary, type DesignTemplate, type DesignTemplateProjectInput,
@@ -31,17 +26,25 @@ import {
   peekCachedWorkspaceProjects,
   setCachedWorkspaceProjects,
 } from '../../providers/design-cloud-cache';
-import { CloudDesignLanding } from './CloudDesignLanding';
-import {
-  createDesignCloudProjectController, type DesignCloudProjectController, type DesignCloudSessionState,
-} from '../../providers/design-cloud-controller';
-import { CloudFileViewer } from '../FileViewer';
-import { DeckPositionContext } from './CloudDocument';
-import { CloudProjectView } from '../ProjectView';
-import { editorCopy } from './editor-copy';
+import { CloudDesignLanding, type CloudCatalogFilterRailProps } from './CloudDesignLanding';
+import { preloadableComponent } from '../../../../../shared/preloadableComponent';
 // Both browser entries lazy-load this module only for a cloud workspace.
 import './cloud-ui.css';
 import styles from './CloudProjectsHome.module.css';
+
+// Lazy-load the heavy editor/viewer/pilot/migration subtrees so catalog-only Design Studio
+// landings never download CodeMirror, Hyperframes, Linkedom, or FileViewer upfront.
+const cloudProjectSession = preloadableComponent(() => import('./CloudProjectSession'));
+export function preloadCloudProjectSession(): Promise<void> {
+  return cloudProjectSession.load().then(() => {});
+}
+const LazyCloudProjectSession = cloudProjectSession.Component;
+const LazyCloudMemberConsole = preloadableComponent(
+  () => import('./CloudMemberConsole').then(m => ({ default: m.CloudMemberConsole })),
+).Component;
+const LazyDesktopMigrationModal = preloadableComponent(
+  () => import('./DesktopMigrationModal').then(m => ({ default: m.DesktopMigrationModal })),
+).Component;
 
 function openProject({ projectId }: DesignProjectSummary) {
   navigate({ kind: 'project', projectId, fileName: null });
@@ -72,6 +75,7 @@ export function CloudWorkspace({
   hideWorkspaceControls = false,
   catalogToolsHost,
   activeScenario,
+  renderCatalogFilterRail,
   externalRevision,
   externalReloadKey,
   onAttachTemplate,
@@ -90,6 +94,7 @@ export function CloudWorkspace({
   hideWorkspaceControls?: boolean;
   catalogToolsHost?: HTMLElement | null;
   activeScenario?: string;
+  renderCatalogFilterRail?: (props: CloudCatalogFilterRailProps) => ReactNode;
   externalRevision?: string;
   externalReloadKey?: number;
   onAttachTemplate?: (item: DesignTemplate) => void;
@@ -119,6 +124,7 @@ export function CloudWorkspace({
         hideWorkspaceControls={hideWorkspaceControls}
         catalogToolsHost={catalogToolsHost}
         activeScenario={activeScenario}
+        renderCatalogFilterRail={renderCatalogFilterRail}
         onAttachTemplate={onAttachTemplate}
         onAttachSystem={onAttachSystem}
         onSelectImageCategory={onSelectImageCategory}
@@ -129,13 +135,17 @@ export function CloudWorkspace({
     );
   }
   const key = JSON.stringify([workspaceId, workspaceMemberId, route.projectId]);
-  return <ProjectSession key={key} projectAuthorizationKey={key} client={client} context={actions.context}
-    authenticated={authenticated}
-    projectId={route.projectId} fileName={route.fileName} pilotEnabled={pilotEnabled && !companion}
-    workspaceRevoked={workspaceRevoked} externalRevision={externalRevision} externalReloadKey={externalReloadKey}
-    onUnsavedDraftChange={onUnsavedDraftChange}
-    onActiveProjectAccessChange={onActiveProjectAccessChange}
-    refreshSession={actions.refreshSession} />;
+  return (
+    <Suspense fallback={<div className={styles.state} role="status" aria-busy="true" />}>
+      <LazyCloudProjectSession key={key} projectAuthorizationKey={key} client={client} context={actions.context}
+        authenticated={authenticated}
+        projectId={route.projectId} fileName={route.fileName} pilotEnabled={pilotEnabled && !companion}
+        workspaceRevoked={workspaceRevoked} externalRevision={externalRevision} externalReloadKey={externalReloadKey}
+        onUnsavedDraftChange={onUnsavedDraftChange}
+        onActiveProjectAccessChange={onActiveProjectAccessChange}
+        refreshSession={actions.refreshSession} />
+    </Suspense>
+  );
 }
 
 function Projects({
@@ -150,6 +160,7 @@ function Projects({
   hideWorkspaceControls = false,
   catalogToolsHost,
   activeScenario,
+  renderCatalogFilterRail,
   onAttachTemplate,
   onAttachSystem,
   onSelectImageCategory,
@@ -162,6 +173,7 @@ function Projects({
   hideWorkspaceControls?: boolean;
   catalogToolsHost?: HTMLElement | null;
   activeScenario?: string;
+  renderCatalogFilterRail?: (props: CloudCatalogFilterRailProps) => ReactNode;
   onAttachTemplate?: (item: DesignTemplate) => void;
   onAttachSystem?: (item: DesignSystemSummary) => void;
   onSelectImageCategory?: () => void;
@@ -335,10 +347,12 @@ function Projects({
     try {
       const project = await client.createTemplateProject({ ...input, requestId: crypto.randomUUID() });
       if (!mounted.current) return;
-      if (prompt && pilotEnabled) setInitialPrompt(client, project.projectId, prompt);
+      const pilotMod = prompt && pilotEnabled ? await import('./CloudPilot') : null;
+      if (!mounted.current) return;
+      if (prompt && pilotEnabled && pilotMod) pilotMod.setInitialPrompt(client, project.projectId, prompt);
       navigate({ kind: 'project', projectId: project.projectId, fileName: null }, {
         onCancel: () => {
-          if (prompt) setInitialPrompt(client, project.projectId, undefined);
+          if (prompt && pilotMod) pilotMod.setInitialPrompt(client, project.projectId, undefined);
           if (mounted.current) { setCreating(undefined); setError(true); reload(); }
         },
       });
@@ -353,7 +367,7 @@ function Projects({
   const catalogHeaderTools = catalogOnly && (showWorkspaceControls || showDesktopMigration) ? (
     <>
       {showWorkspaceControls && <CloudWorkspaceSwitcher context={context} select={select} disabled={!!creating} />}
-      {showWorkspaceControls && <CloudMemberConsole context={context} />}
+      {showWorkspaceControls && <Suspense fallback={null}><LazyCloudMemberConsole context={context} /></Suspense>}
       {showDesktopMigration && (
         <Button
           size="sm"
@@ -386,20 +400,24 @@ function Projects({
         {showWorkspaceControls && <CloudWorkspaceSwitcher context={context} select={select} disabled={!!creating} />}
       </div>
       <div className={styles.tools}>
-        {showWorkspaceControls && <CloudMemberConsole context={context} />}
+        {showWorkspaceControls && <Suspense fallback={null}><LazyCloudMemberConsole context={context} /></Suspense>}
         {showDesktopMigration && <Button size="sm" variant="secondary" icon={<ArrowUpFromLine />} data-testid="open-desktop-migration-button"
           disabled={!!creating || workspaceReadOnly} onClick={() => setMigrating(true)}>{copy.start}</Button>}
         {!hosted && <Button size="sm" variant="ghost" icon={<LogOut />} aria-label={t('settings.amrLogout')}
           title={t('settings.amrLogout')} onClick={() => void logout().catch(() => setError(true))} />}
       </div>
     </header>}
-    {showDesktopMigration && migrating && <DesktopMigrationModal workspaceId={client.workspaceId} onClose={() => setMigrating(false)} onCompleted={reload}
-      onOpenTarget={oidc ? async (destination, projectId) => {
-        const target = (await cloudDirectory()).find(row => row.workspaceId === destination);
-        if (!mounted.current || !target) throw new Error('Unavailable migration target');
-        await select(target);
-        navigate({ kind: 'project', projectId, fileName: null });
-      } : undefined} />}
+    {showDesktopMigration && migrating && (
+      <Suspense fallback={null}>
+        <LazyDesktopMigrationModal workspaceId={client.workspaceId} onClose={() => setMigrating(false)} onCompleted={reload}
+          onOpenTarget={oidc ? async (destination, projectId) => {
+            const target = (await cloudDirectory()).find(row => row.workspaceId === destination);
+            if (!mounted.current || !target) throw new Error('Unavailable migration target');
+            await select(target);
+            navigate({ kind: 'project', projectId, fileName: null });
+          } : undefined} />
+      </Suspense>
+    )}
     <div className={styles.content}>
       {readOnlyState.showBanner && <div role="status" className={styles.notice} data-testid="cloud-workspace-readonly-banner">
         <span>{workspaceReadOnlyMessage(locale, readOnlyState)}</span>
@@ -425,6 +443,7 @@ function Projects({
       <CloudDesignLanding hosted={hosted} pilotEnabled={pilotEnabled} client={client} templates={templates} systems={designSystems}
         projects={projects} trashedProjects={trashedProjects} workspaceReadOnly={workspaceReadOnly} isGuest={isGuest} creating={creating}
         catalogOnly={catalogOnly} activeScenario={activeScenario} headerTools={catalogToolsHost === undefined ? catalogHeaderTools : undefined}
+        renderCatalogFilterRail={renderCatalogFilterRail}
         onAttachTemplate={onAttachTemplate} onAttachSystem={onAttachSystem}
         onSelectImageCategory={onSelectImageCategory} onSelectScenarioCategory={onSelectScenarioCategory}
         create={create}
@@ -538,282 +557,4 @@ function Projects({
       )}
     </div>
   </main>;
-}
-
-interface SessionProps {
-  refreshSession: () => Promise<void>;
-  context: WorkspaceCollabContext;
-  authenticated?: boolean;
-  pilotEnabled: boolean;
-  workspaceRevoked: boolean;
-  externalRevision?: string;
-  externalReloadKey?: number;
-  onUnsavedDraftChange?: (dirty: boolean) => void;
-  onActiveProjectAccessChange?: (access: CloudActiveProjectAccess | null) => void;
-  client: DesignCloudClient;
-  projectId: string;
-  projectAuthorizationKey: string;
-  fileName: string | null;
-}
-
-function CloudProjectSessionBody({
-  controller, state, fileName, onSelectFile, source, onSourceChange,
-  projectAuthorizationKey, onLeaveRevoked, onReload, onUnsavedNotesChange, cloud,
-}: Omit<Parameters<typeof CloudProjectView>[0], 'viewer' | 'onSendBatchToAi'>) {
-  const pilot = useCloudPilotActions();
-  return <CloudProjectView viewer={CloudFileViewer} controller={controller} state={state} fileName={fileName}
-    onSelectFile={onSelectFile} source={source} onSourceChange={onSourceChange}
-    projectAuthorizationKey={projectAuthorizationKey}
-    onLeaveRevoked={onLeaveRevoked}
-    onReload={onReload}
-    onUnsavedNotesChange={onUnsavedNotesChange}
-    onSendBatchToAi={pilot.enabled ? async payload => {
-      const dispatched = await pilot.sendPrompt(payload.prompt, payload);
-      return { handled: dispatched };
-    } : undefined}
-    cloud={cloud} />;
-}
-
-type SessionError = 'denied' | 'unavailable';
-
-function classifySessionError(cause: unknown): SessionError {
-  return cause instanceof DesignCloudApiError && [401, 403, 404].includes(cause.status)
-    ? 'denied' : 'unavailable';
-}
-
-function ProjectSession({
-  client, context, authenticated, projectId, projectAuthorizationKey, fileName, pilotEnabled,
-  workspaceRevoked, externalRevision, externalReloadKey, onUnsavedDraftChange, onActiveProjectAccessChange, refreshSession,
-}: SessionProps) {
-  const { t, locale } = useI18n();
-  const [controller, setController] = useState<DesignCloudProjectController>();
-  const [state, setState] = useState<DesignCloudSessionState>();
-  const [error, setError] = useState<SessionError | null>(null);
-  const [attempt, retry] = useState(0);
-  const discard = useRef(editorCopy[locale][3]);
-  discard.current = editorCopy[locale][3];
-  const denialRechecked = useRef(false);
-  const unsavedNotesRef = useRef(false);
-  const deckPosition = useRef<{ path: string; index: number } | null>(null);
-  const lastExternalRevision = useRef(externalRevision);
-  const lastExternalReloadKey = useRef(externalReloadKey);
-  const [visibility, setVisibility] = useState<DesignProjectSummary['visibility']>();
-  const [activeFile, setActiveFile] = useState(fileName);
-  const [showSource, setShowSource] = useState(false);
-  useEffect(() => { setActiveFile(fileName); }, [fileName]);
-  useEffect(() => () => { unsavedNotesRef.current = false; onUnsavedDraftChange?.(false); }, [onUnsavedDraftChange]);
-  useEffect(() => {
-    if (!externalRevision || externalRevision === lastExternalRevision.current) return;
-    if (!controller || !state?.project) return;
-    lastExternalRevision.current = externalRevision;
-    void controller.pollNow();
-  }, [controller, state?.project, externalRevision]);
-  useEffect(() => {
-    if (externalReloadKey === undefined || externalReloadKey === lastExternalReloadKey.current) return;
-    lastExternalReloadKey.current = externalReloadKey;
-    const hasUnsaved = Boolean(controller?.hasUnsavedChanges) || unsavedNotesRef.current;
-    if (!hasUnsaved || window.confirm(discard.current)) {
-      retry(n => n + 1);
-    }
-  }, [controller, externalReloadKey]);
-  useEffect(() => {
-    if (!state?.accessDenied) denialRechecked.current = false;
-  }, [state?.accessDenied]);
-
-  useEffect(() => {
-    let live = true;
-    let lostReported = false;
-    denialRechecked.current = false;
-    const session = createDesignCloudProjectController({
-      client, projectId,
-      adaptivePolling: context.workspaceType === 'personal',
-      onStateChange: next => {
-        if (!next.hasUnsavedChanges && !unsavedNotesRef.current) lostReported = false;
-        onUnsavedDraftChange?.(next.hasUnsavedChanges || unsavedNotesRef.current);
-        setState(next);
-      },
-      onAccessDenied: cause => {
-        if (!live) return;
-        onUnsavedDraftChange?.(session.hasUnsavedChanges || unsavedNotesRef.current);
-        if (!session.hasUnsavedChanges && !unsavedNotesRef.current) setError('denied');
-        if (!denialRechecked.current || cause.status === 401) {
-          denialRechecked.current = true;
-          void refreshSession();
-        }
-      },
-      loadRemoteProject: (): Promise<DesignProjectDetail> => client.getProject(projectId),
-      onManifestError: cause => {
-        if (live) setError(classifySessionError(cause));
-      },
-    });
-    setController(session);
-    setState(undefined);
-    setError(null);
-    void session.initialize().then(() => {
-      if (live) session.startPolling();
-    }, cause => {
-      if (!live) return;
-      const kind = classifySessionError(cause);
-      setError(kind);
-      if (kind === 'denied') void refreshSession();
-    });
-    const beforeUnload = (event: BeforeUnloadEvent) => {
-      if (session.hasUnsavedChanges || unsavedNotesRef.current) { event.preventDefault(); event.returnValue = true; }
-    };
-    const onPageHide = (event: PageTransitionEvent) => {
-      // Pages entering bfcache keep their editor state and unsaved drafts intact.
-      if (event.persisted || lostReported) return;
-      const failure = session.getLastSaveFailure(unsavedNotesRef.current);
-      if (!failure) return;
-      lostReported = true;
-      try {
-        workbenchHost()?.track('editor_save_failed', {
-          studio: 'design',
-          save_mode: failure.saveMode,
-          ...(failure.statusCode !== undefined ? { status_code: failure.statusCode } : {}),
-          error_code: failure.errorCode,
-          unsaved_changes_lost: true,
-        });
-      } catch {
-        // fail-open: draft-loss telemetry must never interfere with page teardown
-      }
-    };
-    window.addEventListener('beforeunload', beforeUnload);
-    window.addEventListener('pagehide', onPageHide);
-    const unregister = registerNavigationGuard(() => !(session.hasUnsavedChanges || unsavedNotesRef.current) || window.confirm(discard.current));
-    return () => {
-      live = false;
-      session.dispose();
-      unregister();
-      window.removeEventListener('beforeunload', beforeUnload);
-      window.removeEventListener('pagehide', onPageHide);
-    };
-  }, [client, projectId, attempt, refreshSession, onUnsavedDraftChange]);
-
-  useEffect(() => {
-    if (!workspaceRevoked || !controller) return;
-    if (!controller.getState().accessDenied) {
-      controller.revokeAccess(new DesignCloudApiError(403, 'WORKSPACE_FORBIDDEN', 'Workspace membership changed', false, false));
-    }
-    if (!controller.hasUnsavedChanges) setError('denied');
-  }, [workspaceRevoked, controller]);
-
-  const leaveToProjects = () => {
-    navigate({ kind: 'home', view: 'projects' });
-  };
-
-  useEffect(() => {
-    if (error) setInitialPrompt(client, projectId, undefined);
-  }, [error, client, projectId]);
-
-  const project = state?.project;
-  const readOnlyState = workspaceReadOnlyState(context, { authenticated });
-  const currentProject = project
-    ? {
-        ...project,
-        visibility: visibility ?? project.visibility,
-        capabilities: state.capabilities ?? project.capabilities,
-        projectMode: state.projectMode ?? project.projectMode,
-      }
-    : null;
-  const currentAccess = currentProject ? cloudProjectAccess(currentProject) : null;
-  const currentArchived = currentProject?.projectMode === 'archived';
-  const currentCanWrite = Boolean(currentAccess && !currentAccess.viewerOnly && !readOnlyState.readOnly);
-  const currentCanFork = Boolean(currentAccess?.canFork && !readOnlyState.readOnly && !currentArchived && !workspaceRevoked);
-  const forkBusyRef = useRef(false);
-  const forkSourceRef = useRef<{ projectId: string; currentVersionId?: string | null } | null>(null);
-  forkSourceRef.current = currentProject
-    ? { projectId: currentProject.projectId, currentVersionId: currentProject.currentVersionId }
-    : null;
-  const forkActiveProjectRef = useRef<() => Promise<void>>(async () => {});
-  forkActiveProjectRef.current = async () => {
-    const source = forkSourceRef.current;
-    if (!source || forkBusyRef.current) return;
-    forkBusyRef.current = true;
-    try {
-      const copy = await client.forkProject(source.projectId, {
-        requestId: crypto.randomUUID(),
-        ...(source.currentVersionId && { sourceVersionId: source.currentVersionId }),
-      });
-      openProject(copy);
-    } finally {
-      forkBusyRef.current = false;
-    }
-  };
-  useEffect(() => {
-    if (!onActiveProjectAccessChange) return;
-    if (error || !currentProject || !currentAccess) {
-      onActiveProjectAccessChange(null);
-      return;
-    }
-    onActiveProjectAccessChange({
-      projectId: currentProject.projectId,
-      title: currentProject.title,
-      projectMode: currentProject.projectMode,
-      canWrite: currentCanWrite,
-      canFork: currentCanFork,
-      archived: currentArchived,
-      workspaceReadOnly: readOnlyState.readOnly,
-      fork: currentCanFork ? () => forkActiveProjectRef.current() : undefined,
-    });
-    return () => {
-      onActiveProjectAccessChange(null);
-    };
-  }, [
-    onActiveProjectAccessChange,
-    error,
-    currentProject?.projectId,
-    currentProject?.title,
-    currentProject?.projectMode,
-    currentCanWrite,
-    currentCanFork,
-    currentArchived,
-    readOnlyState.readOnly,
-  ]);
-
-  if (error === 'denied') return <div className={styles.state} role="alert" data-testid="cloud-access-denied-view">
-    {editorCopy[locale][5]}
-    <Button type="button" onClick={() => {
-      onUnsavedDraftChange?.(false);
-      navigate({ kind: 'home', view: 'projects' });
-      void refreshSession();
-    }}>{t('project.backToProjects')}</Button>
-  </div>;
-  if (error === 'unavailable') return <div className={styles.state} role="alert">{t('fileViewer.publishFileContentUnavailable')}
-    <Button onClick={() => retry(n => n + 1)}>{t('preview.retry')}</Button>
-    <Button onClick={leaveToProjects}>{t('project.backToProjects')}</Button>
-  </div>;
-  if (!controller || !state || !currentProject) return <div className={styles.state} role="status">{t('common.loading')}</div>;
-  const current = currentProject;
-  const editor = <CloudPilotSession enabled={pilotEnabled && !readOnlyState.readOnly} client={client} project={current}
-    hasUnsavedChanges={state.hasUnsavedChanges}
-    onDiscardUnsaved={() => controller.setDirty(false)}
-    onRunCompleted={() => { void controller.pollNow(); }}>
-    <CloudProjectSessionBody controller={controller} state={state} fileName={activeFile}
-      onSelectFile={setActiveFile} source={showSource} onSourceChange={setShowSource}
-      projectAuthorizationKey={projectAuthorizationKey}
-      onLeaveRevoked={leaveToProjects}
-      onReload={() => {
-        if (!(controller.hasUnsavedChanges || unsavedNotesRef.current) || window.confirm(discard.current)) {
-          retry(n => n + 1);
-        }
-      }}
-      onUnsavedNotesChange={dirtyNotes => {
-        unsavedNotesRef.current = dirtyNotes;
-        onUnsavedDraftChange?.(controller.hasUnsavedChanges || dirtyNotes);
-      }}
-      cloud={{
-        draftOwner: context.appUserId ? { appUserId: context.appUserId, workspaceId: context.workspaceId } : undefined,
-        client, project: current, workspaceType: context.workspaceType, onForkSuccess: openProject,
-        onVisibilityChange: updated => setVisibility(updated.visibility),
-        workspaceReadOnly: readOnlyState.readOnly,
-        showWorkspaceReadOnlyBanner: readOnlyState.showBanner,
-        workspaceBillingFrozen: readOnlyState.billingFrozen,
-        canManageBilling: readOnlyState.canManageBilling,
-        workspaceBillingUrl: readOnlyState.billingUrl,
-      }} />
-  </CloudPilotSession>;
-  return <CommentAvatarProvider context={context} viewers={state.activeViewers}>
-    <DeckPositionContext.Provider value={deckPosition}>{editor}</DeckPositionContext.Provider>
-  </CommentAvatarProvider>;
 }

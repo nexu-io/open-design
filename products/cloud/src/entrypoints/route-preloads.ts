@@ -6,7 +6,19 @@ import { isNotFoundSpaPath, isPricingRedirectPath, spaPathnameToSearch } from '.
 import { findLandingScene, findMediaStudio, findTechniqueStudio } from '../../shared/studio-catalog.ts';
 import { workspacePageName } from '../../shared/workspace-page-name.ts';
 
-export type RoutePreloadKey = 'agent' | 'explore' | 'design' | 'game' | 'workflowApps';
+export type RoutePreloadKey =
+  | 'agent'
+  | 'explore'
+  | 'design'
+  | 'game'
+  | 'workflowApps'
+  | 'odi'
+  | 'assets'
+  | 'mcp'
+  | 'ads'
+  | 'tv'
+  | 'motion'
+  | 'create';
 
 export type RoutePreloadEntry = {
   images?: string[];
@@ -27,6 +39,13 @@ const ROUTE_LOCALE_NAMESPACES: Readonly<Record<RoutePreloadKey, readonly string[
   // Matches resolveInitialI18nNamespaces: /game and /studios/game mount SuperAgentWorkspace.
   game: ['core', 'super-agent', 'game', 'settings'],
   workflowApps: ['core', 'assets'],
+  odi: ['core', 'settings', 'super-agent'],
+  assets: ['core', 'assets', 'game', 'super-agent'],
+  mcp: ['core', 'mcp', 'settings'],
+  ads: ['core', 'scenario'],
+  tv: ['core'],
+  motion: ['core', 'assets', 'skills'],
+  create: ['core', 'assets', 'game', 'super-agent'],
 };
 
 const EDITOR_LOCALE_NAMESPACES: readonly string[] = ['core', 'editor', 'settings', 'super-agent', 'mcp', 'assets'];
@@ -124,7 +143,7 @@ export function resolvePreloadLocaleNamespaces(
     if (page === null) {
       return EDITOR_LOCALE_NAMESPACES;
     }
-    if (page === '404') return ['core'];
+    if (page === '404' || page === 'asset-access') return ['core'];
     if (page === 'explore') return ROUTE_LOCALE_NAMESPACES.explore;
     if (page === 'html' || page === 'profile') return ['core'];
     if (page === 'agent') return ROUTE_LOCALE_NAMESPACES.agent;
@@ -136,6 +155,7 @@ export function resolvePreloadLocaleNamespaces(
     if (page === 'plugins') return ['core', 'mcp', 'skills', 'settings', 'assets'];
     if (page === 'brand-kit') return ['core', 'settings'];
     if (page === 'mcp') return ['core', 'mcp', 'settings'];
+    if (page === 'odi') return ['core', 'settings', 'super-agent'];
     if (page === 'settings') return ['core', 'settings', 'super-agent'];
 
     const sceneId = effectiveQuery.get('scene');
@@ -217,6 +237,15 @@ export function routePreloadKeyForPath(
   if (page === 'explore') return 'explore';
   if (page === 'agent') return 'agent';
   if (page === 'apps') return 'workflowApps';
+  if (page === 'odi') return 'odi';
+  if (page === 'assets') return 'assets';
+  if (page === 'mcp') return 'mcp';
+  if (page === 'motion') return 'motion';
+  if (page === 'scenarios') return 'ads';
+  if (page === 'sound' || page === 'audio') return 'create';
+  if (page === 'create') {
+    return findLandingScene(effectiveQuery.get('scene')) ? 'create' : null;
+  }
   if (page === 'game') {
     const sceneId = effectiveQuery.get('scene');
     const collection = findTechniqueStudio('game');
@@ -232,6 +261,20 @@ export function routePreloadKeyForPath(
       return options?.opendesignCloud ? 'agent' : 'design';
     }
     return null;
+  }
+  const collection = findTechniqueStudio(page);
+  if (collection) {
+    const sceneId = effectiveQuery.get('scene');
+    if (sceneId && collection.scenes.some((id) => id === sceneId)) return 'create';
+    if (collection.id === 'ads') return 'ads';
+    if (collection.id === 'tv') return 'tv';
+    return null;
+  }
+  if (findMediaStudio(page)) {
+    // The Cinema landing renders LazyCinemaStudioPage, which has no manifest bucket; only its
+    // scene/editor routes preload the shared CreativeWorkspace chunks.
+    if (page === 'cinema' && !effectiveQuery.get('scene') && !effectiveQuery.get('model')) return null;
+    return 'create';
   }
   return null;
 }

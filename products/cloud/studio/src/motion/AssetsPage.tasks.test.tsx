@@ -3,8 +3,10 @@
 import { simulateBrowserEvent } from '../utils/motionLaneTestUtils';
 import { act, type ComponentProps, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
-import { AssetsPage } from './AssetsPage';
+import { afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
+import { AssetsPage, preloadAssetsPageSubsurfaces } from './AssetsPage';
+import { mediaEditorDestination } from './studioDestinations';
+import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import type { AssetComposer } from './AssetComposer';
 import { assetRequest } from './assetClient';
 import { gatewayRequest, loadGateway } from './gatewayClient';
@@ -37,6 +39,7 @@ let root: Root, container: HTMLDivElement, composer: ComponentProps<typeof Asset
 let jobs: GenerationJob[], chats: AssetChatSummary[], offline: boolean;
 let delayedJobs: ReturnType<typeof deferred<{ jobs: GenerationJob[] }>> | undefined;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+beforeAll(() => preloadAssetsPageSubsurfaces());
 beforeEach(() => {
   vi.useFakeTimers(); vi.clearAllMocks(); jobs = []; chats = []; offline = false; delayedJobs = undefined; submitted = job();
   // Keep page and billing CTA telemetry inside the DOM test.
@@ -71,6 +74,38 @@ async function selectTask(title: string) {
   const row = [...document.querySelectorAll<HTMLButtonElement>('.om-task-item')].find(node => node.textContent?.includes(title));
   expect(row).toBeDefined(); await act(async () => row!.click()); await flush();
 }
+
+it('keeps the Design route while editing a selected asset with the library form', async () => {
+  const destination = mediaEditorDestination('text-to-image');
+  await act(async () => root.render(<AssetsPage active routeId="picture" onAssetRoute={vi.fn()} studio={{
+    destination, initialTab: 'library', remember: vi.fn(), chooseModel: vi.fn(),
+    catalog: { catalog: undefined, failed: false, retry: vi.fn() },
+  }} />));
+  await flush();
+  await flush();
+  await click('Edit as new version');
+  expect(composer.studio).toBeUndefined();
+  expect(composer.generationStudio?.destination).toBe(destination);
+});
+
+it('retries a failed image from the active cloud Design studio without trusting historical parameters', async () => {
+  setCachedCloudDisklessMode(true);
+  try {
+    const failed = { ...job('failed-image', 20, 'failed'), parameters: { mediaWorkbench: 'game' } };
+    const request = vi.mocked(assetRequest).getMockImplementation()!;
+    vi.mocked(assetRequest).mockImplementation(async args => args.action === 'generate'
+      ? { job: job('retry', 30, 'queued') } : request(args));
+    await act(async () => root.render(<AssetsPage active studio={{
+      destination: mediaEditorDestination('text-to-image'), remember: vi.fn(), chooseModel: vi.fn(),
+      catalog: { catalog: undefined, failed: false, retry: vi.fn() },
+    }} />));
+    await flush();
+    await act(async () => composer.onRetryJob!(failed));
+    expect(assetRequest).toHaveBeenCalledWith(expect.objectContaining({ action: 'generate', modality: 'image' }), 'design');
+  } finally {
+    setCachedCloudDisklessMode(null);
+  }
+});
 
 it('shows the settled audio explanation after loading history without offering another check', async () => {
   const failed = job('audio', 20, 'failed');

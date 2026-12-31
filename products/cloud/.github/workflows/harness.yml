@@ -45,14 +45,14 @@ jobs:
           import { join } from 'node:path';
 
           const directory = process.argv[2];
-          const { devDependencies } = JSON.parse(readFileSync('package.json', 'utf8'));
-          // Knip loads the repository's build, test and database configuration.
+          const { name, version, devDependencies } = JSON.parse(readFileSync('package.json', 'utf8'));
+          // Knip loads the repository's build, test and database configuration; verify.extra runs odui-lint.
           const names = [
             '@opendesignai/harness', 'jscpd', 'knip', 'oxlint', 'vite', 'vitest', '@vitejs/plugin-react',
-            '@tailwindcss/vite', 'esbuild', 'drizzle-kit',
+            '@tailwindcss/vite', 'esbuild', 'drizzle-kit', 'open-design-ui', 'open-design-ui-lint', 'tailwindcss',
           ];
-          const tools = Object.fromEntries(names.map(name => [name, devDependencies[name]]));
-          const manifest = { name: 'opengame-harness-gates', version: '0.0.0', private: true, devDependencies: tools };
+          const tools = Object.fromEntries(names.map(pkg => [pkg, devDependencies[pkg]]));
+          const manifest = { name, version, private: true, devDependencies: tools };
           writeFileSync(join(directory, 'package.json'), JSON.stringify(manifest));
           copyFileSync('package-lock.json', join(directory, 'package-lock.json'));
           JS

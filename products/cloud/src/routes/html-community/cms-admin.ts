@@ -211,6 +211,7 @@ export function createHtmlCommunityCmsRoutes(deps: {
     try {
       return c.json(
         await deps.service.enrichSubmissionSeo({
+          refresh: true,
           itemId: c.req.param('id'),
           providedToken: extractAdminToken(c),
         }),

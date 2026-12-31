@@ -16,7 +16,9 @@ import {
 import {
   decodeCallbackMediaPayload,
   encodeCallbackMediaPayload,
+  MAX_TURN_JOB_COVER_IMAGE_BYTES,
   MAX_TURN_JOB_MEDIA_BYTES,
+  MAX_TURN_JOB_MEDIA_ITEMS,
 } from '../../src/channels/codecs/turn-job-media.ts';
 import { createLocalChannelCoordinator } from '../../src/channels/stores/redis-coord.ts';
 import { createInMemoryCloudTurnJobPort } from '../../src/channels/turn-job-port.ts';
@@ -573,6 +575,71 @@ test('turn-job media codec preserves PNG bytes via bounded base64 and rejects in
       media: [{ kind: 'image', filename: 'bad.png', mimeType: 'image/png', bytesBase64: '!!!not-base64!!!' }],
     }),
     /malformed/,
+  );
+
+  // Video cover thumbnail bytes + durationMs round-trip safely through base64 codec
+  const coverJpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+  const videoEncoded = encodeCallbackMediaPayload({
+    text: 'Video ready',
+    media: [{
+      kind: 'video',
+      filename: 'promo.mp4',
+      mimeType: 'video/mp4',
+      bytes: pngBytes,
+      durationMs: 15_000,
+      coverImageBytes: coverJpeg,
+      coverImageMimeType: 'image/jpeg',
+    }],
+  }) as { media: Array<{ coverImageBytes?: unknown; coverImageBytesBase64?: string; durationMs?: number }> };
+  assert.equal(videoEncoded.media[0]!.coverImageBytes, undefined);
+  assert.equal(typeof videoEncoded.media[0]!.coverImageBytesBase64, 'string');
+  assert.equal(videoEncoded.media[0]!.durationMs, 15_000);
+
+  const videoDecoded = decodeCallbackMediaPayload(JSON.parse(JSON.stringify(videoEncoded))) as {
+    media: Array<{ coverImageBytes?: Uint8Array; coverImageBytesBase64?: string; durationMs?: number }>;
+  };
+  assert.equal(videoDecoded.media[0]!.coverImageBytesBase64, undefined);
+  assert.ok(videoDecoded.media[0]!.coverImageBytes instanceof Uint8Array);
+  assert.deepEqual(Buffer.from(videoDecoded.media[0]!.coverImageBytes!), coverJpeg);
+  assert.equal(videoDecoded.media[0]!.durationMs, 15_000);
+
+  // Oversized cover image, excessive item count, and cumulative payload cap rejections
+  assert.throws(
+    () => encodeCallbackMediaPayload({
+      media: [{
+        kind: 'video',
+        filename: 'big-cover.mp4',
+        mimeType: 'video/mp4',
+        bytes: pngBytes,
+        coverImageBytes: Buffer.alloc(MAX_TURN_JOB_COVER_IMAGE_BYTES + 1),
+      }],
+    }),
+    /exceeds/,
+  );
+  assert.throws(
+    () => encodeCallbackMediaPayload({
+      media: Array.from({ length: MAX_TURN_JOB_MEDIA_ITEMS + 1 }, (_, i) => ({
+        kind: 'file',
+        filename: `f-${i}.bin`,
+        mimeType: 'application/octet-stream',
+        bytes: pngBytes,
+      })),
+    }),
+    /item count exceeds/,
+  );
+  assert.throws(
+    () => encodeCallbackMediaPayload(
+      {
+        media: Array.from({ length: 7 }, (_, i) => ({
+          kind: 'file',
+          filename: `c-${i}.bin`,
+          mimeType: 'application/octet-stream',
+          bytes: Buffer.alloc(128),
+        })),
+      },
+      128,
+    ),
+    /cumulative media exceeds/,
   );
 });
 

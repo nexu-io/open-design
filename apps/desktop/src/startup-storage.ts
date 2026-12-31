@@ -44,6 +44,15 @@ export async function retryStartup(error: unknown, root: string): Promise<boolea
 // Profile setup and SQLite can fail before dialogs are available. Restart
 // cleanly so neither the instance lock nor a partial shell is reused.
 export function startDesktop(start: () => void): void {
+  // A fully covered Windows window can miss its first frame even after activation.
+  if (process.platform === "win32") {
+    const feature = "CalculateNativeWinOcclusion";
+    const disabled = app.commandLine.getSwitchValue("disable-features");
+    if (!disabled.split(",").includes(feature)) {
+      app.commandLine.removeSwitch("disable-features");
+      app.commandLine.appendSwitch("disable-features", disabled ? disabled + "," + feature : feature);
+    }
+  }
   try { start(); }
   catch (error) {
     if (!startupIssue(error)) throw error;

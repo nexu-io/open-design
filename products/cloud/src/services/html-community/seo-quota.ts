@@ -1,6 +1,6 @@
 import type { Redis } from 'ioredis';
 
-export type SeoReservation = (author: string, id: string, hash: string, retry: boolean) => Promise<boolean>;
+export type SeoReservation = (author: string, id: string, hash: string, allowRepeat: boolean) => Promise<boolean>;
 
 // All keys share a Redis cluster slot. Charge each dispatched attempt, including retries.
 const reserve = `
@@ -25,11 +25,11 @@ export const SEO_SITE_DAILY_LIMIT = 1000;
 
 const prefix = '{html-seo}:';
 export function createSeoQuota(redis: Pick<Redis, 'eval'>, userLimit = SEO_USER_DAILY_LIMIT, siteLimit = SEO_SITE_DAILY_LIMIT) {
-  const reserveAttempt: SeoReservation = async (author, id, hash, retry) => {
+  const reserveAttempt: SeoReservation = async (author, id, hash, allowRepeat) => {
     const day = Math.floor(Date.now() / 86_400_000);
     return await redis.eval(reserve, 4,
       prefix + day + ':user:' + author, prefix + day + ':site', prefix + 'content:' + id + ':' + hash,
-      prefix + 'pause', userLimit, siteLimit, (day + 1) * 86400, retry ? 1 : 0) === 1;
+      prefix + 'pause', userLimit, siteLimit, (day + 1) * 86400, allowRepeat ? 1 : 0) === 1;
   };
   return {
     reserve: reserveAttempt,

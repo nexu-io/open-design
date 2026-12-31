@@ -230,8 +230,8 @@ it('renders the model picker popover with the opaque floating-surface override c
   const popup = document.querySelector<HTMLElement>('.om-sa-model-popover');
   expect(popup).toBeTruthy();
   expect(popup?.classList.contains('hf-od-floating-surface')).toBe(true);
-  const superAgentCss = readFileSync(path.resolve(__dirname, 'superAgent.css'), 'utf8');
-  expect(superAgentCss).toMatch(
+  const modelPickerCss = readFileSync(path.resolve(__dirname, 'agentModelPicker.css'), 'utf8');
+  expect(modelPickerCss).toMatch(
     /:root\[data-motion-ui\]\s+\.hf-od-floating-surface\.om-sa-model-popover[\s\S]*?background:\s*var\(--motion-floating-surface\)[\s\S]*?backdrop-filter:\s*none/,
   );
   const modelSearchCss = readFileSync(path.resolve(__dirname, 'modelPickerSearch.css'), 'utf8');

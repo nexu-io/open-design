@@ -33,6 +33,7 @@ import { bindDesktopHost, notifyDesktopRendererReady } from './utils/platformHos
 import { bootstrapStudioPairingFromHash } from './utils/localConnectBridge';
 import { bootstrapDesktopLocalAgentDaemon } from './local-agent/desktopLocalAgentClient';
 import { loadStudioProviders } from './motion/studioProviders';
+import { warmGlobalPlacements } from './motion/globalPlacementsClient';
 import { ensureMessageIndex } from './i18n/messageIndex';
 import { resolvePendingCloudDisklessMode, warmCloudDisklessMode } from './utils/cloudRuntime';
 import { lazyWithChunkReload } from './utils/chunkReload';
@@ -189,9 +190,10 @@ const initialModelHubLocale = parseLocalizedModelHubPath(studioPathname())?.loca
 const initialLocale = initialModelHubLocale ?? readLocale();
 setActiveLocale(initialLocale);
 const initialNamespaces = resolveInitialI18nNamespaces(studioPathname(), location.search, location.hash);
-// Start downloading the active route chunk in parallel with initial locale namespaces
-// so the first route paints without serializing behind locale hydration.
+// Start downloading the active route chunk and global campaign placements in parallel
+// with initial locale namespaces so first paint avoids serializing behind either fetch.
 preloadInitialRouteForLocation(studioPathname(), location.search, location.hash);
+warmGlobalPlacements(initialLocale);
 // Keep the native splash until the route, legacy labels and local provider names
 // are ready. A failed optional import must not race the selected locale to paint.
 void Promise.allSettled([
@@ -204,4 +206,3 @@ void Promise.allSettled([
     new Promise<void>(resolve => window.setTimeout(resolve, 1200)),
   ]),
 ]).then(mountStudio);
-import './motion/channelSettings-overflow.css';

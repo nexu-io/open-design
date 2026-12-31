@@ -16,7 +16,7 @@ import { parseStoredJobCallerAttribution } from './media-job-telemetry.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
 import { resolveAuthClientAppRaw, type AuthContext } from '../contracts/auth.ts';
 import { CloudError, revisionConflict } from '../contracts/errors.ts';
-import type { JobCancelEvent, JobProgressEvent, ProjectEvent } from '../contracts/events.ts';
+import type { EventBus, JobCancelEvent, JobProgressEvent, ProjectEvent } from '../contracts/events.ts';
 import type { JobState } from '../contracts/jobs.ts';
 import type { StoragePort } from '../contracts/storage.ts';
 import { exportCompositionPath, validateGifOptions } from './export-options.ts';
@@ -47,6 +47,7 @@ import { gatewayCallContextFromAuth } from './model-gateway.ts';
 import type { LibraryQuotaGuard } from './library-quota-ledger.ts';
 export type ExportFormat = 'mp4' | 'mov' | 'webm' | 'gif';
 const EXPORT_FORMATS: ReadonlySet<string> = new Set(['mp4', 'mov', 'webm', 'gif']);
+export const MAX_EXPORT_WAIT_MS = 20_000;
 const TERMINAL_JOB_STATES: ReadonlySet<JobState> = new Set(['completed', 'failed', 'cancelled']);
 const DEFAULT_EXPORT_PRESIGN_TTL_SEC = 300;
 const EXPORT_DEADLINE_MS = 30 * 60_000;
@@ -55,8 +56,8 @@ export interface ExportServiceDeps {
   readonly db: Database;
   readonly storage: StoragePort;
   readonly queues: Pick<QueueService, 'enqueueRenderExport' | 'renderExport' | 'enqueueMediaIngest'>;
-  readonly eventBus: Pick<RedisEventBus, 'publish' | 'subscribe'> &
-    Partial<Pick<RedisEventBus, 'getRenderWorkersHealth'>>;
+  readonly eventBus: EventBus &
+    Partial<Pick<RedisEventBus, 'getRenderWorkersHealth' | 'onReconnect'>>;
   readonly presignGetTtlSec?: number;
   readonly cloudTracking?: CloudTrackingHandle;
   readonly surface?: StabilitySurface;
@@ -261,8 +262,7 @@ export class ExportService {
   private readonly db: Database;
   private readonly storage: StoragePort;
   private readonly queues: Pick<QueueService, 'enqueueRenderExport' | 'renderExport' | 'enqueueMediaIngest'>;
-  private readonly eventBus: Pick<RedisEventBus, 'publish' | 'subscribe'> &
-    Partial<Pick<RedisEventBus, 'getRenderWorkersHealth'>>;
+  private readonly eventBus: ExportServiceDeps['eventBus'];
   private readonly presignGetTtlSec: number;
   private readonly cloudTracking?: CloudTrackingHandle;
   private readonly surface: StabilitySurface;
@@ -854,6 +854,56 @@ export class ExportService {
     return (await this.withArchives(ctx.workspaceId, [job]))[0];
   }
 
+  /** Progress is a wake-up hint. Only a scoped read can report the export and its library archive. */
+  async waitForExport(
+    ctx: AuthContext,
+    jobId: string,
+    { projectId, waitMs = 0, signal }: { projectId?: string; waitMs?: number; signal?: AbortSignal } = {},
+  ): Promise<ExportJobRecord> {
+    const read = () => this.getExport(ctx, jobId, { projectId });
+    let latest = await read();
+    if (!(waitMs > 0) || TERMINAL_JOB_STATES.has(latest.state) || signal?.aborted) return latest;
+
+    const budgetMs = Math.min(waitMs, MAX_EXPORT_WAIT_MS);
+    const deadline = Date.now() + budgetMs;
+    const controller = new AbortController();
+    const { promise: wake, resolve: notify } = Promise.withResolvers<void>();
+    const { promise: expired, resolve: expire } = Promise.withResolvers<undefined>();
+    const stop = () => {
+      controller.abort();
+      expire(undefined);
+    };
+    const outOfTime = () => controller.signal.aborted || Date.now() >= deadline;
+    const timer = setTimeout(stop, budgetMs);
+    signal?.addEventListener('abort', stop, { once: true });
+    const subscription = this.subscribeJobProgress(jobId, (event) => {
+      if (event.workspaceId === ctx.workspaceId && event.jobId === jobId && TERMINAL_JOB_STATES.has(event.state)) notify();
+    }, { signal: controller.signal }).catch(() => undefined);
+    let removeReconnect: (() => void) | undefined;
+    try {
+      removeReconnect = this.eventBus.onReconnect?.(notify);
+      const subscribed = await Promise.race([subscription, wake, expired]);
+      if (subscribed && !outOfTime()) {
+        // Keep a wake-up queued while reading. Only expiry or cancellation can abandon a read.
+        const current = await Promise.race([read(), expired]);
+        if (!current) return latest;
+        latest = current;
+        if (TERMINAL_JOB_STATES.has(latest.state)) return latest;
+        await Promise.race([wake, expired]);
+      }
+      if (outOfTime()) return latest;
+      // The same timer bounds the refresh, and race observes even a late rejection.
+      return (await Promise.race([read(), expired])) ?? latest;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', stop);
+      removeReconnect?.();
+      controller.abort();
+      // Two-argument event buses may still return a release handle after the wait ends.
+      void subscription.then(unsubscribe => unsubscribe?.()).catch(() => {});
+    }
+  }
+
   /** The export record alone, for operations on the export itself (download, delete). */
   private async loadExport(ctx: AuthContext, jobId: string): Promise<ExportJobRecord> {
     if (!isUuid(jobId)) {
@@ -1273,11 +1323,12 @@ export class ExportService {
   async subscribeJobProgress(
     jobId: string,
     listener: (event: JobProgressEvent) => void,
+    options?: { signal?: AbortSignal },
   ): Promise<() => Promise<void>> {
     return this.eventBus.subscribe(jobChannel(jobId), (payload) => {
       if (payload && typeof payload === 'object') {
         listener(payload as JobProgressEvent);
       }
-    });
+    }, options);
   }
 }

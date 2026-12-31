@@ -127,6 +127,7 @@ export type DesignProject = {
   ownerAvatarUrl?: string | null;
   /** Whether the requesting user owns this project (controls visibility/delete actions). */
   isOwner?: boolean;
+  canManageProject?: boolean;
   /** Whether the requesting user may edit this project in-place. */
   writable?: boolean;
   /** Current content identity. */

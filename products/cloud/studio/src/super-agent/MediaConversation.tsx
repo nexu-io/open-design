@@ -11,6 +11,7 @@ import { RemixIcon } from '../icons/RemixIcons';
 import type { AssetDraft } from '../motion/AssetComposer';
 import { assetPromptForReuse, extractPresetOptionsFromPrompt } from '../motion/assetPromptForReuse';
 import { assetRequest } from '../motion/assetClient';
+import { requestStudioGeneration } from '../motion/studioAssetGeneration';
 import { clearPersistedStudioDraft, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 import { isFeatureScene, mediaEditorDestination } from '../motion/creativeStudios';
 import { loadGateway } from '../motion/gatewayClient';
@@ -128,7 +129,7 @@ type ModeEditor = { kind: MediaTool['kind']; tool?: MediaTool; seed?: AssetDraft
 
 export default function MediaConversation({ thread, media, active, headerNavigation, renderAgent }: {
   thread: MediaThread; media: ReturnType<typeof useMediaThreads>; active: boolean; headerNavigation?: ReactNode;
-  renderAgent: (switchMode: (kind: CreationType) => void) => ReactNode;
+  renderAgent: (switchMode: (kind: CreationType) => void, agentActive: boolean) => ReactNode;
 }) {
   const { t } = useI18n();
   const [renaming, setRenaming] = useState(false);
@@ -195,7 +196,9 @@ export default function MediaConversation({ thread, media, active, headerNavigat
         const request = command === 'retry_save' ? { action: command, jobId: job.id, requestId: 'save-' + job.id }
           : await buildRetryAssetRequest(job, [], getPrivateCacheEpoch, async () => (await loadGateway()).models);
         assertRetryEpoch(epoch, getPrivateCacheEpoch);
-        const { job: next } = await assetRequest<{ job: GenerationJob }>(request);
+        const { job: next } = command === 'retry_save'
+          ? await assetRequest<{ job: GenerationJob }>(request)
+          : await requestStudioGeneration({ destination: mediaEditorDestination(source.scene) }, request);
         if (command === 'retry_save') media.merge([next]);
         else media.append(thread.id, [next], source);
       }
@@ -218,7 +221,7 @@ export default function MediaConversation({ thread, media, active, headerNavigat
     {(error || media.error) && <div role="alert">{error || t('Could not load tasks. Retrying…')}</div>}
     <footer>
       {agentVisited && <Activity mode={currentKind === 'agent' ? 'visible' : 'hidden'}>
-        {renderAgent(switchMode)}
+        {renderAgent(switchMode, active && currentKind === 'agent')}
       </Activity>}
       {modes.map(({ kind, tool, seed, revision }) => (
         <Activity key={kind} mode={currentKind === kind ? 'visible' : 'hidden'}>

@@ -8,23 +8,11 @@ export function useDesignPreviewRunner(
   onLoaded: () => void,
   onRestart: () => void,
 ) {
-  let origin = html !== undefined && typeof document !== 'undefined'
-    ? document.querySelector<HTMLMetaElement>('meta[name="openmotion-preview-origin"]')?.content
+  const meta = html !== undefined && typeof document !== 'undefined'
+    ? document.querySelector<HTMLMetaElement>('meta[name="openmotion-preview-origin"]')
     : undefined;
-  // Remote preview hosts restrict `frame-ancestors` and postMessage origins to production
-  // Studio hosts, excluding local Vite remote-proxy dev (`http://127.0.0.1:*` / `localhost`).
-  // Fall back to the opaque-sandbox `srcDoc` renderer during live HTTP dev only.
-  if (
-    import.meta.env.DEV
-    && import.meta.env.MODE !== 'test'
-    && origin
-    && typeof window !== 'undefined'
-    && window.location.protocol === 'http:'
-    && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost' || window.location.hostname === '[::1]')
-    && origin.startsWith('https://')
-  ) {
-    origin = undefined;
-  }
+  // The hosted runner only accepts its own Studio. A local Studio keeps srcdoc.
+  const origin = meta?.dataset.remoteDev === undefined ? meta?.content : undefined;
   // A new browsing context per effective document. A fragment-only navigation in
   // an existing frame would leave the previous project's scripts running.
   const [restarts, setRestarts] = useState(0);

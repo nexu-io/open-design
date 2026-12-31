@@ -227,7 +227,7 @@
 .om-mcp-template-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; }
 .om-mcp-category-tabs { display: flex; flex-wrap: wrap; margin-bottom: var(--motion-space-32); }
 .om-mcp-category-tabs [role=tab] { flex: none; }
-.om-mcp-demo-card { min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+.om-mcp-demo-card { min-width: 0; display: flex; flex-direction: column; overflow: hidden; content-visibility: auto; contain-intrinsic-block-size: auto 340px; }
 .om-mcp-demo-cover { position: relative; width: 100%; aspect-ratio: 16 / 9.5; overflow: hidden; }
 .om-mcp-demo-cover > img, .om-mcp-demo-cover > video { position: absolute; inset: 0; width: 100%; height: 100%; }
 .om-mcp-demo-cover > img, .om-mcp-demo-cover > video { object-fit: cover; }

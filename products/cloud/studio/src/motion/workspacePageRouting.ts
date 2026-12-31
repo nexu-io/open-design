@@ -81,10 +81,10 @@ export function supportsStudioCommunity(studio: StudioDestination | null | undef
   );
 }
 
-export type WorkspacePage = ExploreFilters & { notFound: boolean; htmlCommunity?: boolean; htmlCommunityItem?: string | null; htmlCommunityTopic?: string | null; profile?: boolean; profileTab?: ProfileRouteTab | null; odi?: boolean; templateIndustry?: string; motion: boolean; superAgent: boolean; superAgentChat: string | null; superAgentMode?: SuperAgentRouteMode | null; superAgentDesignModule?: SuperAgentDesignModuleId | null; shortDrama?: true; cinemaLanding?: true; cinemaTemplate?: string | null; designScene?: DesignSceneTarget | null; designProject?: string | null; soundTab?: SoundTabId | null; studioTab?: StudioRouteTab | null; communityHub?: MediaShowcaseHubId | null; specialty: TechniqueStudio | null; tvPath?: string | null; gameId?: string | null; gamePublicationId?: string; gameTemplates?: boolean; gameNews?: boolean; assetId: string | null; assetVersion: string | null; explore: boolean; workspaceRail?: boolean; scenarioHub: boolean; scenarioCategory: ScenarioCategory | null; scenario: ScenarioId | null; scenarioEntry?: 'design'; scenarioRun: string | null; scenarioStep: string | null; scenarioMode: ScenarioWorkspaceMode | null; workflowApps?: boolean; workflowAppSlug?: string | null; studio: StudioDestination | null; settings: SettingsSection | null; assets: boolean; skills: boolean; plugins: boolean; skillCategory: SkillCategory | null; skill: string | null; templates: boolean; templateCollection: TemplateCollection | null; modelOverview: string | null; modelHub: string | null; creators: boolean; creator: string | null; mcpInSettings: boolean; mcpExample?: string | null; client: McpClient; setup: 'agent' | 'manual'; provider: string | null; template: string | null; brandKit: string | null };
+export type WorkspacePage = ExploreFilters & { notFound: boolean; assetAccess?: boolean; assetAccessReason?: 'signin' | 'unavailable'; assetAccessReturnTo?: string | null; htmlCommunity?: boolean; htmlCommunityItem?: string | null; htmlCommunityTopic?: string | null; profile?: boolean; profileTab?: ProfileRouteTab | null; odi?: boolean; templateIndustry?: string; motion: boolean; superAgent: boolean; superAgentChat: string | null; superAgentMode?: SuperAgentRouteMode | null; superAgentDesignModule?: SuperAgentDesignModuleId | null; shortDrama?: true; cinemaLanding?: true; cinemaTemplate?: string | null; designScene?: DesignSceneTarget | null; designProject?: string | null; soundTab?: SoundTabId | null; studioTab?: StudioRouteTab | null; communityHub?: MediaShowcaseHubId | null; specialty: TechniqueStudio | null; tvPath?: string | null; gameId?: string | null; gamePublicationId?: string; gameTemplates?: boolean; gameNews?: boolean; assetId: string | null; assetVersion: string | null; explore: boolean; workspaceRail?: boolean; scenarioHub: boolean; scenarioCategory: ScenarioCategory | null; scenario: ScenarioId | null; scenarioEntry?: 'design'; scenarioRun: string | null; scenarioStep: string | null; scenarioMode: ScenarioWorkspaceMode | null; workflowApps?: boolean; workflowAppSlug?: string | null; studio: StudioDestination | null; settings: SettingsSection | null; assets: boolean; skills: boolean; plugins: boolean; skillCategory: SkillCategory | null; skill: string | null; templates: boolean; templateCollection: TemplateCollection | null; modelOverview: string | null; modelHub: string | null; creators: boolean; creator: string | null; mcpInSettings: boolean; mcpExample?: string | null; client: McpClient; setup: 'agent' | 'manual'; provider: string | null; template: string | null; brandKit: string | null };
 
 export function changesWorkspaceDestination(patch: Partial<WorkspacePage>): boolean {
-  return ['notFound', 'odi', 'superAgent', 'explore', 'htmlCommunity', 'profile', 'motion', 'shortDrama', 'cinemaLanding', 'designScene', 'scenario', 'scenarioHub', 'workflowApps', 'studio', 'modelOverview', 'modelHub', 'specialty', 'assets', 'skills', 'plugins', 'settings'].some(key => key in patch);
+  return ['notFound', 'assetAccess', 'odi', 'superAgent', 'explore', 'htmlCommunity', 'profile', 'motion', 'shortDrama', 'cinemaLanding', 'designScene', 'scenario', 'scenarioHub', 'workflowApps', 'studio', 'modelOverview', 'modelHub', 'specialty', 'assets', 'skills', 'plugins', 'settings'].some(key => key in patch);
 }
 
 export function unresolvedCreateSceneId(search: string, hash = '', pathname = ''): string | null {
@@ -252,7 +252,12 @@ export function readWorkspacePage(search: string, hash = '', pathname = '', capa
     : null;
   const htmlCommunityItem = page === 'html' ? (query.get('item') || null) : null;
   const htmlCommunityTopic = page === 'html' ? (query.get('topic')?.trim() || null) : null;
-  return { notFound: false, ...(page === 'html' ? { htmlCommunity: true } : {}), ...(htmlCommunityItem ? { htmlCommunityItem } : {}), ...(htmlCommunityTopic ? { htmlCommunityTopic } : {}), ...(page === 'profile' ? { profile: true } : {}), ...(profileTab ? { profileTab } : {}), ...(odi ? { odi: true } : {}), ...(page === 'short-drama' && { shortDrama: true }), motion: page === 'motion', superAgent: page === 'agent', superAgentChat: page === 'agent' ? query.get('chat') || null : null, ...(superAgentMode ? { superAgentMode } : {}), ...(superAgentDesignModule ? { superAgentDesignModule } : {}), ...(cinemaLanding && { cinemaLanding: true }), ...(cinemaTemplate && { cinemaTemplate }),
+  const assetAccess = page === 'asset-access';
+  const assetAccessReason: 'signin' | 'unavailable' | undefined = assetAccess
+    ? (query.get('reason') === 'signin' ? 'signin' : 'unavailable')
+    : undefined;
+  const assetAccessReturnTo = assetAccess ? (query.get('returnTo') || null) : null;
+  return { notFound: false, ...(assetAccess ? { assetAccess: true, assetAccessReason, assetAccessReturnTo } : {}), ...(page === 'html' ? { htmlCommunity: true } : {}), ...(htmlCommunityItem ? { htmlCommunityItem } : {}), ...(htmlCommunityTopic ? { htmlCommunityTopic } : {}), ...(page === 'profile' ? { profile: true } : {}), ...(profileTab ? { profileTab } : {}), ...(odi ? { odi: true } : {}), ...(page === 'short-drama' && { shortDrama: true }), motion: page === 'motion', superAgent: page === 'agent', superAgentChat: page === 'agent' ? query.get('chat') || null : null, ...(superAgentMode ? { superAgentMode } : {}), ...(superAgentDesignModule ? { superAgentDesignModule } : {}), ...(cinemaLanding && { cinemaLanding: true }), ...(cinemaTemplate && { cinemaTemplate }),
     ...(designScene ? { designScene } : {}), ...(designProject ? { designProject } : {}), ...(extendedSoundTab ? { soundTab: extendedSoundTab.id } : {}),
     ...(studioTab ? { studioTab } : {}), ...(communityHub ? { communityHub } : {}),
     ...(workspaceRail ? { workspaceRail: true } : {}),
@@ -321,6 +326,7 @@ export function workspacePageHref(
   if (currentSearchPage === 'api') url.searchParams.delete('tool');
   if (current.creators || page.creators) { url.searchParams.delete('view'); url.searchParams.delete('creator'); }
   if (current.assets || page.assets) { url.searchParams.delete('asset'); url.searchParams.delete('version'); }
+  if (current.assetAccess || page.assetAccess) { url.searchParams.delete('reason'); url.searchParams.delete('returnTo'); }
   if (current.superAgent || page.superAgent) {
     url.searchParams.delete('chat');
     url.searchParams.delete('scene');
@@ -332,6 +338,9 @@ export function workspacePageHref(
   // A primary destination replaces its peers. Overlay and detail patches retain their parent.
   if (changesWorkspaceDestination(patch)) {
     page.notFound = Boolean(patch.notFound);
+    page.assetAccess = Boolean(patch.assetAccess);
+    page.assetAccessReason = page.assetAccess ? (patch.assetAccessReason ?? 'unavailable') : undefined;
+    page.assetAccessReturnTo = page.assetAccess ? (patch.assetAccessReturnTo ?? null) : null;
     page.odi = Boolean(patch.odi);
     page.motion = Boolean(patch.motion);
     page.superAgent = Boolean(patch.superAgent);
@@ -464,6 +473,12 @@ export function workspacePageHref(
   }
   if (page.notFound) {
     url.pathname = '/404';
+  } else if (page.assetAccess) {
+    url.pathname = '/asset-access';
+    url.searchParams.set('reason', page.assetAccessReason === 'signin' ? 'signin' : 'unavailable');
+    if (page.assetAccessReason === 'signin' && page.assetAccessReturnTo) {
+      url.searchParams.set('returnTo', page.assetAccessReturnTo);
+    }
   } else if (page.explore) {
     url.pathname = '/explore';
   } else if (page.htmlCommunity) {

@@ -643,7 +643,7 @@ export function McpConnectionPage({
 
                 <Collapsible.Root open={manualOpen}>
                   <Collapsible.Panel id={manualPanelId} className="om-mcp-manual-reveal" inert={!manualOpen}>
-                    <div className="om-mcp-manual-pop">
+                    {manualOpen && <div className="om-mcp-manual-pop">
                       {failed ? (
                         <SettingsError retry={retry} loading={retrying} />
                       ) : !info ? (
@@ -725,7 +725,7 @@ export function McpConnectionPage({
                           <span>{t('Note: Claude Desktop has no local terminal access — keep your local OpenDesign service running before merging this JSON.')}</span>
                         </div>
                       )}
-                    </div>
+                    </div>}
                   </Collapsible.Panel>
                 </Collapsible.Root>
               </>
