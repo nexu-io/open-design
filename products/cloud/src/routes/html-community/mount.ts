@@ -204,7 +204,7 @@ export function mountHtmlCommunityApiRoutes(
     retryCard: deps.service.reviewerPreview ? target => retryReviewCard(deps.db, target) : undefined,
   }));
 
-  const serveHtmlSitemap = async () => {
+  const serveHtmlSitemap = async (c: { req: { raw: Request } }) => {
     let items;
     try {
       items = await deps.service.listPublicSeoItems({ requireComplete: true });
@@ -218,7 +218,8 @@ export function mountHtmlCommunityApiRoutes(
         },
       });
     }
-    const xml = renderHtmlCommunitySitemapXml(deps.config.APP_PUBLIC_ORIGIN, items);
+    const seoOrigin = resolveHtmlExploreSeoOrigin(deps.config, c.req.raw);
+    const xml = renderHtmlCommunitySitemapXml(seoOrigin, items);
     return new Response(xml, {
       status: 200,
       headers: {
@@ -230,6 +231,12 @@ export function mountHtmlCommunityApiRoutes(
   };
   app.get('/sitemap-html-explore.xml', serveHtmlSitemap);
   app.get('/html-explore/sitemap.xml', serveHtmlSitemap);
+}
+
+export function resolveHtmlExploreSeoOrigin(config: MergedSiteConfig, request?: Request): string {
+  const base = request ? resolveMergedSiteBase(config, request) : null;
+  if (base) return `${base.origin.replace(/\/+$/, '')}${base.pagePrefix.replace(/\/+$/, '')}`;
+  return config.APP_PUBLIC_ORIGIN.replace(/\/+$/, '');
 }
 
 export async function applyHtmlCommunitySeoToDocument(deps: {
