@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  disambiguateModelLabels,
+  modelOptionTitle,
   CUSTOM_MODEL_SENTINEL,
   isCustomModel,
   modelVersionLabel,
@@ -49,6 +51,41 @@ describe('modelVersionLabel', () => {
     expect(modelVersionLabel('deepseek-v4-flash', 'DeepSeek V4 Flash')).toBe(
       'DeepSeek V4 Flash',
     );
+  });
+});
+
+describe('disambiguateModelLabels', () => {
+  it('appends the id only to labels that more than one model shares', () => {
+    expect(
+      disambiguateModelLabels([
+        { id: 'upstream-a/qwen', label: 'Qwen 3' },
+        { id: 'upstream-b/qwen', label: 'Qwen 3' },
+        { id: 'gpt-4o', label: 'GPT-4o' },
+        { id: 'o3', label: 'o3' },
+      ]),
+    ).toEqual([
+      { id: 'upstream-a/qwen', label: 'Qwen 3 (upstream-a/qwen)' },
+      { id: 'upstream-b/qwen', label: 'Qwen 3 (upstream-b/qwen)' },
+      { id: 'gpt-4o', label: 'GPT-4o' },
+      { id: 'o3', label: 'o3' },
+    ]);
+  });
+});
+
+describe('modelOptionTitle', () => {
+  it('keeps the id visible on hover when a gateway returns a display name', () => {
+    expect(modelOptionTitle({ id: 'upstream-a/qwen', label: 'Qwen 3' })).toBe(
+      'Qwen 3 (upstream-a/qwen)',
+    );
+    expect(modelOptionTitle({ id: 'upstream-b/qwen', label: 'Qwen 3' })).toBe(
+      'Qwen 3 (upstream-b/qwen)',
+    );
+  });
+
+  it('shows the bare id when the label adds nothing', () => {
+    expect(modelOptionTitle({ id: 'gpt-4o', label: 'gpt-4o' })).toBe('gpt-4o');
+    expect(modelOptionTitle({ id: 'gpt-4o', label: '  ' })).toBe('gpt-4o');
+    expect(modelOptionTitle({ id: 'gpt-4o' })).toBe('gpt-4o');
   });
 });
 

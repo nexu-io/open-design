@@ -322,6 +322,62 @@ describe('POST /api/provider/models', () => {
     });
   });
 
+  // #9225: gateways return a readable name next to the id, and some of them
+  // (OpenRouter, self-hosted routers) also advertise the output ceiling.
+  it('reads display names and advertised output limits from an OpenAI-compatible catalogue', async () => {
+    const fetchMock = passThroughOrUpstream(() =>
+      jsonResponse({
+        data: [
+          {
+            id: 'my-pool',
+            object: 'model',
+            owned_by: 'combo',
+            display_name: 'Coding pool',
+            max_output_tokens: 32000,
+          },
+          {
+            id: 'openai/gpt-4o',
+            object: 'model',
+            name: 'OpenAI: GPT-4o',
+            top_provider: { max_completion_tokens: 16384 },
+          },
+          { id: 'plain-model', object: 'model', display_name: '  ', max_output_tokens: 0 },
+          { id: 'odd-limit', object: 'model', max_output_tokens: '4096' },
+          { id: 'fractional-limit', object: 'model', max_output_tokens: 1.5 },
+          { id: 'huge-limit', object: 'model', max_output_tokens: 1e21 },
+          { id: 'past-cap', object: 'model', max_output_tokens: 1_000_001 },
+        ],
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await realFetch(`${baseUrl}/api/provider/models`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        protocol: 'openai',
+        baseUrl: 'https://gateway.example.com/v1',
+        apiKey: 'sk-gateway',
+      }),
+    });
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      ok: boolean;
+      models?: Array<Record<string, unknown>>;
+    };
+    expect(body.ok).toBe(true);
+    expect(body.models).toEqual([
+      { id: 'my-pool', label: 'Coding pool', maxOutputTokens: 32000 },
+      { id: 'openai/gpt-4o', label: 'OpenAI: GPT-4o', maxOutputTokens: 16384 },
+      { id: 'plain-model', label: 'plain-model' },
+      { id: 'odd-limit', label: 'odd-limit' },
+      { id: 'fractional-limit', label: 'fractional-limit' },
+      { id: 'huge-limit', label: 'huge-limit' },
+      { id: 'past-cap', label: 'past-cap' },
+    ]);
+  });
+
   it('routes provider model discovery through the live proxy dispatcher', async () => {
     const proxySpy = vi.spyOn(platform, 'resolveSystemProxyEnv').mockReturnValue({
       HTTP_PROXY: 'http://proxy.example.test:8080',

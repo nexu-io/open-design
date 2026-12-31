@@ -5709,7 +5709,12 @@ export function SettingsDialog({
                   min={MIN_MAX_TOKENS}
                   max={MAX_MAX_TOKENS}
                   step={1}
-                  placeholder={String(modelMaxTokensDefault(cfg.model))}
+                  placeholder={String(
+                    modelMaxTokensDefault(cfg.model, {
+                      protocol: cfg.apiProtocol,
+                      baseUrl: cfg.baseUrl,
+                    }),
+                  )}
                   value={maxTokensInput}
                   onChange={(e) => updateMaxTokensInput(e.target.value)}
                   onBlur={() => setMaxTokensInput(cfg.maxTokens == null ? '' : String(cfg.maxTokens))}

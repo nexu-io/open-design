@@ -2,6 +2,9 @@ export type ModelCost = 'low' | 'medium' | 'high' | 'very_high';
 
 export type ModelCapability = 'standard' | 'advanced' | 'best_quality';
 
+/** Largest output ceiling accepted from a provider catalogue. */
+export const MAX_ADVERTISED_OUTPUT_TOKENS = 1_000_000;
+
 export interface ModelMetadata {
   cost?: ModelCost;
   capability?: ModelCapability;
@@ -22,6 +25,8 @@ export interface AgentModelOption {
   outputPriceUsdPerMillion?: number;
   /** Provider/catalog-owned model picker metadata. */
   metadata?: ModelMetadata;
+  /** Output token ceiling advertised by the provider's model catalog, when it reports one. */
+  maxOutputTokens?: number;
   /** Raw Codex `additional_speed_tiers` values, when the CLI catalog exposes them. */
   additionalSpeedTiers?: string[];
   /** Service tiers supported by this model, keyed by Codex config id. */
