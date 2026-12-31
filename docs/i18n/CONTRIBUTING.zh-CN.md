@@ -104,7 +104,7 @@ od:
 1. **附一份真实的 `example.html`。** 手搓的、本地直接打开就能看、像设计师真的会交付的东西。不要 lorem ipsum，不要 `<svg><rect/></svg>` 占位 hero。如果你自己都不能搓出 example，这个模板大概率还没准备好。
 2. **过 anti-AI-slop checklist**（写在 body 里）。不准紫色渐变、不准通用 emoji 图标、不准左 border 圆角卡片、不准把 Inter 当 *display* 字体、不准自编数据。完整黑名单看 README 的「Anti-AI-slop machinery」一节。
 3. **诚实占位。** Agent 没真数字时写 `—` 或一个标注的灰块，绝不写「快 10 倍」。
-4. **附 `references/checklist.md`**，至少要有 P0 关卡（agent emit `<artifact>` 之前必须过的硬线）。格式照搬 [`design-templates/guizang-ppt/references/checklist.md`](../../design-templates/guizang-ppt/) 或 [`design-templates/dating-web/references/checklist.md`](../../design-templates/dating-web/)。
+4. **附 `references/checklist.md`**，至少要有 P0 关卡（agent emit `<artifact>` 之前必须过的硬线）。格式照搬 [`design-templates/guizang-ppt/references/checklist.md`](../../design-templates/guizang-ppt/references/checklist.md) 或 [`design-templates/web-prototype/references/checklist.md`](../../design-templates/web-prototype/references/checklist.md)。
 5. **如果是 featured 模板，加一张截图** 到 `docs/screenshots/skills/<skill>.png`。PNG 格式，约 1024×640 retina，从真实 `example.html` 上以缩小后的浏览器倍率截。
 6. **是一个自包含文件夹。** CDN 引入不能超过其他模板已经引入的；不准用没授权的字体；图片不要超过约 250 KB。
 
