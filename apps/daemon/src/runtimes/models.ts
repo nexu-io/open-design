@@ -237,6 +237,26 @@ export function resolveModelForAgent(
   return resolveDefaultModelFromOptions(fallbacks) ?? resolved;
 }
 
+// `agentId` and `agentModels` are persisted independently, and `writeAppConfig`
+// merges only the keys a caller sends. A selection change can therefore leave
+// the selected agent with no entry (or an empty one) in `agentModels`, and the
+// next run fails as MODEL_UNAVAILABLE even though the agent itself is fine.
+// Resolve the selected agent's model from its own entry only: never reuse a
+// different agent's saved model, and never write back to the stored map, which
+// still holds valid preferences for runtimes a scheduled routine may select
+// independently of the global agent.
+export function selectedAgentModelPrefs<
+  T extends { model?: string; reasoning?: string; serviceTier?: string },
+>(
+  agentModels: Record<string, T> | null | undefined,
+  agentId: string | null | undefined,
+): Partial<T> {
+  if (!agentId || !agentModels) return {};
+  const entry = agentModels[agentId];
+  if (entry == null || typeof entry !== 'object') return {};
+  return Object.keys(entry).length > 0 ? entry : {};
+}
+
 // Permit user-typed model ids that didn't appear in either the live
 // listing or the static fallback (e.g. the user is on a brand-new model
 // the CLI's `models` command hasn't surfaced yet). The CLI gets the value

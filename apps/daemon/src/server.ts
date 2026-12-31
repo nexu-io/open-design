@@ -257,6 +257,7 @@ import {
   resolveDefaultModelFromOptions,
   resolveModelForAgent,
   resolveModelForServiceTier,
+  selectedAgentModelPrefs,
 } from './runtimes/models.js';
 import { loadMmdRouteLaunchEnv } from './runtimes/mmd-routes.js';
 import { withAcpHandshakeFailureGuidance } from './runtimes/acp-handshake-failure.js';
@@ -18127,7 +18128,7 @@ export async function startServer({
       }
     }
 
-    const modelPrefs = appConfig.agentModels?.[agentId] ?? {};
+    const modelPrefs = selectedAgentModelPrefs(appConfig.agentModels, agentId);
     const orbitRunBody = {
       agentId,
       projectId,
@@ -18550,7 +18551,7 @@ export async function startServer({
       });
     };
 
-    const modelPrefs = appConfig.agentModels?.[agentId] ?? {};
+    const modelPrefs = selectedAgentModelPrefs(appConfig.agentModels, agentId);
     const start = () => {
       // Notify any open `ProjectView` only after the routine run row has
       // been accepted and preparation has completed, so failed setup does not

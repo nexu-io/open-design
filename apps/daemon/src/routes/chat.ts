@@ -34,7 +34,7 @@ import {
 import { isSafeId as isSafeProjectId } from '../projects.js';
 import { projectKindToTracking } from '@open-design/contracts/analytics';
 import { proxyDispatcherRequestInit, validateUserProviderBaseUrl } from '../connectionTest.js';
-import { isKnownReasoningEffort, resolveModelForServiceTier } from '../runtimes/models.js';
+import { isKnownReasoningEffort, resolveModelForServiceTier, selectedAgentModelPrefs } from '../runtimes/models.js';
 import { googleStreamGenerateContentUrl } from '../integrations/google-models.js';
 import { createRoleMarkerGuard } from '../role-marker-guard.js';
 import { authorizeReasoningEgress, sendReasoningEgressDenial } from '../reasoning-egress.js';
@@ -350,10 +350,7 @@ export function registerChatRoutes(app: Express, ctx: RegisterChatRoutesDeps) {
           const def = getAgentDef(body.agentId);
           const testStart = Date.now();
           const appConfig = await readAppConfig(ctx.paths.RUNTIME_DATA_DIR).catch(() => ({}));
-          const configuredModel =
-            def && typeof appConfig.agentModels?.[def.id]?.model === 'string'
-              ? appConfig.agentModels[def.id].model
-              : undefined;
+          const configuredModel = selectedAgentModelPrefs(appConfig.agentModels, def?.id).model;
           const requestedModel =
             typeof body.model === 'string' ? body.model : configuredModel;
           let safeModel =
