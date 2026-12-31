@@ -520,3 +520,126 @@ describe('speaker-notes-only difference detection', () => {
     expect(sourcesDifferOnlyInSpeakerNotes(page, page)).toBe(false);
   });
 });
+
+// Issue #7524: a deck can carry notes in two places — the `#speaker-notes`
+// JSON that the editor writes, and per-slide `.notes` markup that the html-ppt
+// deck runtime reads for its own overlay. Saving must keep them in step.
+describe('speaker notes stay in sync across the JSON block and inline .notes', () => {
+  const inlineDeck = [
+    '<!doctype html><html><body>',
+    '<section class="slide"><h1>One</h1><aside class="notes">Old one</aside></section>',
+    '<section class="slide"><h1>Two</h1><div class="notes"><p>Keep <strong>rich</strong> text</p></div></section>',
+    '<section class="slide"><h1>Three</h1></section>',
+    '</body></html>',
+  ].join('\n');
+
+  function inlineNoteTexts(html: string): string[] {
+    const doc = new JSDOM(html).window.document;
+    return Array.from(doc.querySelectorAll('.slide')).map(
+      (slide) => (slide.querySelector('.notes')?.textContent ?? '').trim(),
+    );
+  }
+
+  it('writes an edited note into the slide\'s own .notes element', () => {
+    const next = upsertSpeakerNotesInHtml(inlineDeck, ['Edited one', 'Keep rich text']);
+
+    expect(inlineNoteTexts(next)[0]).toBe('Edited one');
+    expect(extractSpeakerNotesFromHtml(next, 3)).toEqual(['Edited one', 'Keep rich text']);
+  });
+
+  it('leaves the markup of slides whose note did not change untouched', () => {
+    const next = upsertSpeakerNotesInHtml(inlineDeck, ['Edited one', 'Keep rich text']);
+
+    expect(next).toContain('<div class="notes"><p>Keep <strong>rich</strong> text</p></div>');
+  });
+
+  it('adds a .notes element to a slide that had none once it gets a note', () => {
+    const next = upsertSpeakerNotesInHtml(inlineDeck, ['Old one', 'Keep rich text', 'Third']);
+
+    expect(inlineNoteTexts(next)[2]).toBe('Third');
+  });
+
+  it('does not add an empty .notes element to a slide without a note', () => {
+    const next = upsertSpeakerNotesInHtml(inlineDeck, ['Edited one']);
+    const slide3 = new JSDOM(next).window.document.querySelectorAll('.slide')[2];
+
+    expect(slide3?.querySelector('.notes')).toBeNull();
+  });
+
+  it('does not resurrect cleared notes from the inline markup', () => {
+    const cleared = upsertSpeakerNotesInHtml(inlineDeck, []);
+
+    expect(inlineNoteTexts(cleared)).toEqual(['', '', '']);
+    expect(extractSpeakerNotesFromHtml(cleared, 3)).toEqual([]);
+  });
+
+  it('escapes note text so it cannot inject markup into the slide', () => {
+    const next = upsertSpeakerNotesInHtml(inlineDeck, ['<img src=x onerror=alert(1)> & "q"']);
+    const note = new JSDOM(next).window.document.querySelector('.slide .notes');
+
+    expect(note?.querySelector('img')).toBeNull();
+    expect(note?.textContent).toBe('<img src=x onerror=alert(1)> & "q"');
+  });
+
+  it('keeps line breaks in a note round-tripping through the inline markup', () => {
+    const next = upsertSpeakerNotesInHtml(inlineDeck, ['Line a\nLine b']);
+
+    expect(extractSpeakerNotesFromHtml(next.replace(/<script[\s\S]*?<\/script>/i, ''), 3)[0]).toBe('Line a\nLine b');
+  });
+
+  it('does not add inline notes to a JSON-only deck', () => {
+    const jsonOnly = '<deck-stage><section class="slide">A</section><section class="slide">B</section></deck-stage>';
+    const next = upsertSpeakerNotesInHtml(jsonOnly, ['One', 'Two']);
+
+    expect(next).not.toMatch(/class="notes"/);
+    expect(extractSpeakerNotesFromHtml(next, 2)).toEqual(['One', 'Two']);
+  });
+
+  it('still reports an inline-note edit as a notes-only difference', () => {
+    const saved = upsertSpeakerNotesInHtml(inlineDeck, ['Old one', 'Keep rich text']);
+    const next = upsertSpeakerNotesInHtml(saved, ['Edited one', 'Keep rich text', 'Third']);
+
+    expect(sourcesDifferOnlyInSpeakerNotes(saved, next)).toBe(true);
+  });
+
+  it('never reports a visible slide change as notes-only', () => {
+    const saved = upsertSpeakerNotesInHtml(inlineDeck, ['Old one', 'Keep rich text']);
+    const next = upsertSpeakerNotesInHtml(saved, ['Edited one']).replace('<h1>Two</h1>', '<h1>Changed</h1>');
+
+    expect(sourcesDifferOnlyInSpeakerNotes(saved, next)).toBe(false);
+  });
+
+  it('writes to the real notes element, not a lookalike class such as notes-card', () => {
+    const deck =
+      '<section class="slide"><div class="notes-card">Visible content</div><aside class="notes">Old</aside></section>';
+    const next = upsertSpeakerNotesInHtml(deck, ['New']);
+
+    expect(next).toContain('<div class="notes-card">Visible content</div>');
+    expect(next).toContain('<aside class="notes">New</aside>');
+  });
+
+  it('treats the speaker-notes class alias as the notes element', () => {
+    const deck = '<section class="slide"><div class="speaker-notes">Old</div></section>';
+
+    expect(upsertSpeakerNotesInHtml(deck, ['New'])).toContain('<div class="speaker-notes">New</div>');
+  });
+
+  it('replaces the whole outer notes element when it contains nested same-tag markup', () => {
+    const deck =
+      '<section class="slide"><h1>T</h1><div class="notes"><div>First</div><p>Second private paragraph</p></div></section>';
+    const next = upsertSpeakerNotesInHtml(deck, ['Edited']);
+    const slide = new JSDOM(next).window.document.querySelector('.slide');
+
+    expect(slide?.querySelector('.notes')?.textContent).toBe('Edited');
+    expect(slide?.textContent).not.toContain('Second private paragraph');
+    expect(next).not.toContain('<p>Second');
+  });
+
+  it('reads nested notes as one note and strips them as a unit', () => {
+    const deck =
+      '<section class="slide"><div class="notes"><div>A</div><p>B</p></div></section>';
+
+    expect(extractSpeakerNotesFromHtml(deck, 1)).toEqual(['AB']);
+    expect(sourcesDifferOnlyInSpeakerNotes(deck, upsertSpeakerNotesInHtml(deck, ['Z']))).toBe(true);
+  });
+});
