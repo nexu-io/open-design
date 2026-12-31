@@ -123,7 +123,7 @@
   background: light-dark(color-mix(in srgb, var(--motion-text) 14%, transparent), var(--motion-hover));
   color: var(--motion-strong);
 }
-[data-motion-studio] :is(.om-app-header, .om-home-topnav) .om-nav-item.om-account-trigger { min-height: 30px; border-radius: var(--motion-radius-step-9) !important; }
+[data-motion-studio] :is(.om-app-header, .om-home-topnav) .om-nav-item.om-account-trigger { min-height: 30px; border-radius: var(--motion-radius-step-9); }
 [data-motion-studio] :is(.om-app-header, .om-home-topnav) .om-account-trigger .om-avatar {
   position: relative;
   width: 30px;
