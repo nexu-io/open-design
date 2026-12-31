@@ -404,7 +404,7 @@
   white-space: nowrap;
   border: 0;
   border-radius: var(--motion-radius-full);
-  padding: 3px var(--motion-space-6);
+  padding: var(--motion-space-2) var(--motion-space-6);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-medium);
   line-height: 1;
@@ -1564,7 +1564,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   justify-content: flex-start;
   align-items: center;
   gap: var(--motion-space-6);
-  padding: 5px var(--motion-space-6);
+  padding: var(--motion-space-5) var(--motion-space-6);
   border: 0;
   border-radius: var(--motion-radius-sm);
   background: transparent;
@@ -1747,7 +1747,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   align-items: center;
   flex-shrink: 0;
   gap: 4px;
-  padding: 4px var(--motion-space-8);
+  padding: var(--motion-space-4) var(--motion-space-8);
   border-radius: var(--motion-radius-sm);
   background: var(--motion-accent-soft);
   color: var(--motion-accent);
@@ -7784,7 +7784,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
 .om-sa-exit-pill {
   display: inline-flex;
   align-items: center;
-  padding: 3px var(--motion-space-6);
+  padding: var(--motion-space-2) var(--motion-space-6);
   border-radius: var(--motion-radius-xs);
   border: 0;
   background: color-mix(in srgb, var(--motion-danger) 12%, transparent);
@@ -7956,7 +7956,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   gap: var(--motion-space-8);
   flex: 1 1 auto;
   min-width: 0;
-  padding: 7px var(--motion-space-6);
+  padding: var(--motion-space-6) var(--motion-space-6);
   border: 0;
   border-radius: var(--motion-radius-md);
   background: transparent;
@@ -8069,7 +8069,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   flex: 1 1 auto;
   min-width: 0;
   justify-content: flex-start;
-  padding: 6px var(--motion-space-4);
+  padding: var(--motion-space-6) var(--motion-space-4);
   border: 0;
   font-size: var(--motion-text-xs);
   line-height: 1;
@@ -8262,7 +8262,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   gap: var(--motion-space-6);
   max-width: 100%;
   min-width: 0;
-  padding: 5px var(--motion-space-6);
+  padding: var(--motion-space-5) var(--motion-space-6);
   border: 0;
   border-radius: var(--motion-radius-md);
   background: transparent;

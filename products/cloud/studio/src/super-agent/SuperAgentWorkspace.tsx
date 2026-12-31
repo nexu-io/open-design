@@ -963,8 +963,6 @@ export function SuperAgentWorkspace({
         : { engine: 'antigravity', model: 'default', reasoning: 'default' }) satisfies AgentSelection,
       userPicked: false,
     };
-    // Initial mount snapshot only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const [selection, setSelection] = useState<AgentSelection>(() => initialWorkspaceSelection.selection);

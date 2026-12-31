@@ -95,8 +95,6 @@ export function StudioLauncherModelPicker({
         : { engine: 'antigravity', model: 'default', reasoning: 'default' }) satisfies AgentSelection,
       userPicked: false,
     };
-    // Initial state snapshot on mount only — subsequent updates are driven by effects & user picks.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const [selection, setSelection] = useState<AgentSelection>(() => initialBootstrap.selection);
