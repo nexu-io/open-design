@@ -249,6 +249,24 @@ test('opencode pins its workspace to the project cwd', () => {
   assert.deepEqual(args, ['run', '--format', 'json', '--dir', '/projects/p1']);
 });
 
+test('opencode forwards absolute image attachments on a resumed turn', () => {
+  const cwd = join(tmpdir(), 'open design project');
+  const first = join(cwd, 'reference image.png');
+  const second = join(cwd, 'photo.jpg');
+  const args = opencode.buildArgs(
+    'Use these references',
+    [first, 'relative-image.png', second],
+    [],
+    { model: 'provider/vision-model' },
+    { cwd, resumeSessionId: 'ses_existing' },
+  );
+  assert.equal(opencode.promptViaStdin, true);
+  assert.deepEqual(args, [
+    'run', '--format', 'json', '--dir', cwd, '-s', 'ses_existing',
+    '-m', 'provider/vision-model', '--file', first, '--file', second,
+  ]);
+});
+
 test('opencode omits --dir for a run with no project directory', () => {
   const args = opencode.buildArgs('design a dashboard', [], [], {}, {});
   assert.equal(args.includes('--dir'), false);
