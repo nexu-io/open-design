@@ -112,12 +112,12 @@ async function scanRoot(
   }
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
-    // The folder name is the on-disk identity for the pet — the
-    // `/api/codex-pets/:id/spritesheet` route resolves directly against
-    // it, so we use the sanitised folder name as the public id even
-    // when the manifest declares a different `id`. Mirroring the two
-    // would let a manifest typo (or a pet whose sanitised id differs
-    // from the folder name) silently 404 the download route.
+    // The folder name is the on-disk identity for the pet, so the
+    // sanitised folder name is the public id even when the manifest
+    // declares a different `id`. The `/api/codex-pets/:id/spritesheet`
+    // route finds the folder by applying the same `sanitizeId` to every
+    // folder name (see `petDirsForId`). An id taken from the manifest
+    // would 404 there.
     const safeFolderId = sanitizeId(entry.name);
     if (!safeFolderId) continue;
     if (seenIds.has(safeFolderId)) continue;
@@ -204,24 +204,40 @@ export async function readCodexPetSpritesheet(
   const roots: string[] = [resolveCodexPetsRoot()];
   if (options.bundledRoot) roots.push(options.bundledRoot);
   for (const root of roots) {
-    const dir = path.join(root, safeId);
-    // Re-resolve the manifest so a manifest-declared spritesheetPath wins
-    // when it differs from our default name (matches the hatch-pet
-    // contract).
-    let manifest: PetManifest = {};
-    try {
-      const raw = await readFile(path.join(dir, 'pet.json'), 'utf8');
-      const parsed: unknown = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        manifest = parsed as PetManifest;
+    for (const dir of await petDirsForId(root, safeId)) {
+      // Re-resolve the manifest so a manifest-declared spritesheetPath wins
+      // when it differs from our default name (matches the hatch-pet
+      // contract).
+      let manifest: PetManifest = {};
+      try {
+        const raw = await readFile(path.join(dir, 'pet.json'), 'utf8');
+        const parsed: unknown = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          manifest = parsed as PetManifest;
+        }
+      } catch {
+        // ignore; pickSpritesheet falls back to the canonical names.
       }
-    } catch {
-      // ignore; pickSpritesheet falls back to the canonical names.
+      const sheet = await pickSpritesheet(dir, manifest);
+      if (sheet) return sheet;
     }
-    const sheet = await pickSpritesheet(dir, manifest);
-    if (sheet) return sheet;
   }
   return null;
+}
+
+// The public id is the sanitised folder name, so it is not always a path: the
+// folder `My Pet` is listed as `MyPet`. Match folders the way scanRoot does, in
+// the same order, so every listed pet resolves to the folder it was listed from.
+async function petDirsForId(root: string, safeId: string): Promise<string[]> {
+  let entries: Dirent[] = [];
+  try {
+    entries = await readdir(root, { withFileTypes: true, encoding: 'utf8' });
+  } catch {
+    return [];
+  }
+  return entries
+    .filter((entry) => entry.isDirectory() && sanitizeId(entry.name) === safeId)
+    .map((entry) => path.join(root, entry.name));
 }
 
 async function pickSpritesheet(dir: string, manifest: PetManifest): Promise<SpritesheetPick | null> {
