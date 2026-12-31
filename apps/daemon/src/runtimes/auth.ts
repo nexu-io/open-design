@@ -58,7 +58,7 @@ const REASONIX_AUTH_GUIDANCE =
   'DeepSeek Reasonix is installed but is not authenticated. Add your API key in `~/.reasonix/config.json` under `apiKey`, or expose DEEPSEEK_API_KEY to the OpenDesign daemon process, then retry. If OpenDesign is launched outside an interactive shell, shell rc files such as ~/.zshrc may not be loaded.';
 
 const CLAUDE_AUTH_GUIDANCE =
-  'Claude Code is installed but is not authenticated. Run `claude auth login` or open `claude` and complete login in a terminal, then rescan. If OpenDesign was launched outside an interactive shell, your shell rc files (e.g. ~/.zshrc) may not be loaded into its environment.';
+  'Claude Code is installed but is not authenticated. If you use `ANTHROPIC_BASE_URL`, `ANTHROPIC_API_KEY`, or `ANTHROPIC_AUTH_TOKEN` for a relay/gateway, open Settings → Local CLI → Advanced: proxy & custom paths and enter **Claude proxy base URL** and **Claude CLI API key**, then rescan. Otherwise, run `claude auth login` or open `claude` and complete login in a terminal. If OpenDesign was launched outside an interactive shell, shell rc files (e.g. ~/.zshrc) may not be loaded into its environment.';
 
 export function cursorAuthGuidance(): string {
   return CURSOR_AUTH_GUIDANCE;
