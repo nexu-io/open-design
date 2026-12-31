@@ -202,7 +202,7 @@ export function parseDeckThumbnails(html: string, baseHref?: string): ParsedDeck
 }
 
 const VIEWPORT_UNIT_TOKEN_RE = /(-?\d*\.?\d+)\s*(vw|vh|vmin|vmax|svw|svh|lvw|lvh|dvw|dvh)\b/gi;
-const MEDIA_QUERY_PRELUDE_RE = /@media\s+([^{}]*)\{/gi;
+const MEDIA_QUERY_PRELUDE_RE = /@media(?=[\s(])([^{}]*)\{/gi;
 const VIEWPORT_MEDIA_FEATURE_PATTERNS = [
   /\b(?:min|max)-(?:width|height)\b/i,
   /\b(?:width|height|orientation|aspect-ratio)\b\s*:/i,
