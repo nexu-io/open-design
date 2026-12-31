@@ -16,7 +16,7 @@
 //                We deep-merge one server entry, never clobbering the
 //                rest of the file. Used for cursor / copilot / cline /
 //                opencode / openclaw / antigravity / kiro / raven / trae /
-//                claude-desktop.
+//                claude-desktop / omp.
 //   - 'manual' : we could not verify the agent's config path/format
 //                authoritatively (pi / hermes / vibe). We refuse to write
 //                a guessed path and instead print a ready-to-paste
@@ -40,6 +40,7 @@ export const AGENT_SLUGS = [
   'openclaw',
   'antigravity',
   'pi',
+  'omp',
   'vibe',
   'hermes',
   'cline',
@@ -290,6 +291,18 @@ export function planAgentInstall(
         keyPath: ['mcpServers'],
         serverKey: serverName,
         entry: jsonEntry(spec),
+      };
+    case 'omp':
+      // Oh My Pi: ~/.omp/agent/mcp.json (mcpServers map; explicit stdio type
+      // is optional at runtime and valid in the published schema).
+      // https://github.com/can1357/oh-my-pi/blob/main/docs/mcp-config.md
+      return {
+        kind: 'json',
+        slug,
+        configPath: path.join(home, '.omp', 'agent', 'mcp.json'),
+        keyPath: ['mcpServers'],
+        serverKey: serverName,
+        entry: jsonEntry(spec, { type: 'stdio' }),
       };
     case 'trae':
       return {
