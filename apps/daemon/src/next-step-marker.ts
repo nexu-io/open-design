@@ -105,6 +105,40 @@ const DEFAULT_SCAN_LIMIT = 1024;
  */
 const MAX_OPEN_TAG_HOLD = 256;
 
+/**
+ * The tag name must END where we think it does.
+ *
+ * Without this, `indexOf('<od-next')` also matches inside `<od-nextjs>`,
+ * `<od-next-step>` and `<od-next_item />` and swallows them (and, for a paired
+ * look-alike, the prose after them). A name still being typed (`<od-next` at
+ * the very end of the buffer) is undecided, so the caller holds it until the
+ * next delta brings `>`, `/`, whitespace — or proof that it is another tag.
+ */
+function openTagBoundaryAt(lower: string, index: number): 'tag' | 'not-tag' | 'undecided' {
+  const after = lower[index + OD_NEXT_OPEN_TAG.length];
+  if (after === undefined) return 'undecided';
+  return after === '>' || after === '/' || /\s/.test(after) ? 'tag' : 'not-tag';
+}
+
+/**
+ * Index of the next real `<od-next` opening tag, or -1.
+ *
+ * Skips look-alikes rather than stopping at them, so prose mentioning
+ * `<od-next-step>` before a genuine marker still finds the genuine one.
+ * `undecided` means the buffer ends right after `<od-next` and must be held.
+ */
+function findOpenTagStart(lower: string): { index: number; undecided: boolean } {
+  let cursor = 0;
+  for (;;) {
+    const index = lower.indexOf(OD_NEXT_OPEN_TAG, cursor);
+    if (index === -1) return { index: -1, undecided: false };
+    const verdict = openTagBoundaryAt(lower, index);
+    if (verdict === 'tag') return { index, undecided: false };
+    if (verdict === 'undecided') return { index, undecided: true };
+    cursor = index + 1;
+  }
+}
+
 function pendingOpenTagTail(text: string): number {
   const open = text.lastIndexOf('<');
   if (open < 0) return 0;
@@ -112,7 +146,9 @@ function pendingOpenTagTail(text: string): number {
   if (held > MAX_OPEN_TAG_HOLD) return 0;
   const tail = text.slice(open).toLowerCase();
   if (OD_NEXT_OPEN_TAG.startsWith(tail)) return held;
-  if (tail.startsWith(OD_NEXT_OPEN_TAG) && !tail.includes('>')) return held;
+  if (tail.startsWith(OD_NEXT_OPEN_TAG) && !tail.includes('>')) {
+    return openTagBoundaryAt(tail, 0) === 'not-tag' ? 0 : held;
+  }
   return 0;
 }
 
@@ -260,16 +296,20 @@ export function createNextStepMarkerStripper(
         continue;
       }
 
-      const openIndex = buffer.toLowerCase().indexOf(OD_NEXT_OPEN_TAG);
-      if (openIndex === -1) {
+      const found = findOpenTagStart(buffer.toLowerCase());
+      if (found.index === -1) {
         const keep = pendingOpenTagTail(buffer);
         visible += keep > 0 ? buffer.slice(0, buffer.length - keep) : buffer;
         held = keep > 0 ? buffer.slice(buffer.length - keep) : '';
         break;
       }
 
-      visible += buffer.slice(0, openIndex);
-      buffer = buffer.slice(openIndex);
+      visible += buffer.slice(0, found.index);
+      buffer = buffer.slice(found.index);
+      if (found.undecided) {
+        held = buffer;
+        break;
+      }
       const scan = scanOpenTag(buffer);
       if (scan.kind !== 'end') {
         /*
