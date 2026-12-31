@@ -72,6 +72,13 @@ it('keeps cold inputs usable until Lexical can take over without interrupting co
       expect(motion.current!.getSnapshot().text).toBe('@Product ');
       motion.current!.removeMentionByKey('design-skill:product:');
       expect(motion.current!.getSnapshot().text).toBe('');
+      motion.current!.setStructuredContent('Frames 1@Product 20', [
+        { type: 'text', text: 'Frames 1' },
+        { type: 'mention', kind: skill.kind, label: skill.title, attachmentKey: 'design-skill:product:' },
+        { type: 'text', text: ' 20' },
+      ], [skill]);
+      motion.current!.removeMentionByKey('design-skill:product:');
+      expect(motion.current!.getSnapshot().text).toBe('Frames 1 20');
       motion.current!.setPlainText('saved Motion prompt');
       motion.current!.appendPrompt('extra');
       motion.current!.insertMention(attachment);

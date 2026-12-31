@@ -7,13 +7,24 @@ import type { ComposerMentionTrigger, ComposerPromptEditorProps } from './Compos
 
 export const COMPOSER_FRAGMENT_MIME = `application/x-${LEGACY_STORAGE_NAMESPACE}-mention-fragment+json`;
 
-// Remove just the automatic space after a discarded skill, as in Lexical.
+// Keep editor-only ownership with the segment during native/Lexical handoff
+// and in-memory draft restore, without adding fields to the turn payload.
+export const mentionsWithAutoSpace = new WeakSet<ComposerSnapshot['segments'][number]>();
+
+export function writeComposerFragment({ segments, mentions }: ComposerSnapshot) {
+  const autoSpaceAfter = segments.flatMap((segment, index) => {
+    const next = segments[index + 1];
+    return mentionsWithAutoSpace.has(segment) && next?.type === 'text' && next.text.startsWith(' ') ? [index] : [];
+  });
+  return JSON.stringify({ segments, mentions, autoSpaceAfter });
+}
+
 export function removeMentions(segments: ComposerSnapshot['segments'], remove: (segment: ComposerSnapshot['segments'][number]) => boolean) {
   const kept: ComposerSnapshot['segments'] = [];
   let trimSeparator = false;
   for (const segment of segments) {
     if (segment.type === 'mention' && remove(segment)) {
-      trimSeparator = isSkillResource(segment);
+      trimSeparator = isSkillResource(segment) && mentionsWithAutoSpace.has(segment);
       continue;
     }
     if (trimSeparator && segment.type === 'text' && segment.text.startsWith(' ')) {
@@ -29,8 +40,16 @@ export function removeMentions(segments: ComposerSnapshot['segments'], remove: (
 // A preview already owns its skill. Create keeps just the last skill in
 // clipboard order, even if the same chip was copied more than once.
 export function readComposerFragment(raw: string, { fixedSkill, singleSkill }: { fixedSkill?: boolean; singleSkill?: boolean } = {}) {
-  const { segments, mentions } = JSON.parse(raw) as ComposerSnapshot;
+  const { segments, mentions, autoSpaceAfter } = JSON.parse(raw) as ComposerSnapshot & { autoSpaceAfter?: number[] };
   if (!Array.isArray(segments) || !Array.isArray(mentions) || !mentions.length) return null;
+  if (Array.isArray(autoSpaceAfter)) {
+    for (const index of autoSpaceAfter) {
+      const next = segments[index + 1];
+      if (segments[index]?.type === 'mention' && next?.type === 'text' && next.text.startsWith(' ')) {
+        mentionsWithAutoSpace.add(segments[index]);
+      }
+    }
+  }
   if (!fixedSkill && !singleSkill) return { segments, mentions };
   const skillKeys = new Set(mentions.filter(isSkillResource).map(resourceAttachmentKey));
   const selected = fixedSkill ? undefined : segments.findLast(s => s.type === 'mention' && skillKeys.has(s.attachmentKey));

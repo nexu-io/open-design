@@ -30,28 +30,31 @@ export const MentionEditorContext = createContext<MentionEditorContextValue>({})
 export type SerializedMentionNode = Spread<
   {
     attachment: SuperAgentResourceAttachment;
+    autoSpace?: boolean;
   },
   SerializedLexicalNode
 >;
 
 export class MentionNode extends DecoratorNode<ReactElement> {
   __attachment: SuperAgentResourceAttachment;
+  __autoSpace: boolean;
 
   static getType(): string {
     return 'sa-mention';
   }
 
   static clone(node: MentionNode): MentionNode {
-    return new MentionNode(node.__attachment, node.__key);
+    return new MentionNode(node.__attachment, node.__autoSpace, node.__key);
   }
 
   static importJSON(serializedNode: SerializedMentionNode): MentionNode {
-    return $createMentionNode(serializedNode.attachment);
+    return $createMentionNode(serializedNode.attachment, serializedNode.autoSpace);
   }
 
-  constructor(attachment: SuperAgentResourceAttachment, key?: NodeKey) {
+  constructor(attachment: SuperAgentResourceAttachment, autoSpace = false, key?: NodeKey) {
     super(key);
     this.__attachment = attachment;
+    this.__autoSpace = autoSpace;
   }
 
   exportJSON(): SerializedMentionNode {
@@ -60,6 +63,7 @@ export class MentionNode extends DecoratorNode<ReactElement> {
       type: 'sa-mention',
       version: 1,
       attachment: this.__attachment,
+      autoSpace: this.__autoSpace,
     };
   }
 
@@ -85,6 +89,15 @@ export class MentionNode extends DecoratorNode<ReactElement> {
     return this.getLatest().__attachment;
   }
 
+  hasAutoSpace(): boolean {
+    const next = this.getNextSibling();
+    return this.getLatest().__autoSpace && $isTextNode(next) && next.getTextContent().startsWith(' ');
+  }
+
+  forgetMissingSpace(): void {
+    if (this.getLatest().__autoSpace && !this.hasAutoSpace()) this.getWritable().__autoSpace = false;
+  }
+
   getTextContent(): string {
     return `@${this.__attachment.title}`;
   }
@@ -102,18 +115,17 @@ export class MentionNode extends DecoratorNode<ReactElement> {
   }
 }
 
-export function $createMentionNode(attachment: SuperAgentResourceAttachment): MentionNode {
-  return $applyNodeReplacement(new MentionNode(attachment));
+export function $createMentionNode(attachment: SuperAgentResourceAttachment, autoSpace = false): MentionNode {
+  return $applyNodeReplacement(new MentionNode(attachment, autoSpace));
 }
 
 export function $isMentionNode(node: LexicalNode | null | undefined): node is MentionNode {
   return node instanceof MentionNode;
 }
 
-// Skill insertion adds one separator before the prompt. Removing or replacing
-// the chip must leave an otherwise empty editor ready for Tab completion.
+// A pasted chip can sit immediately before a space that belongs to the brief.
 export function $removeSkillMention(node: MentionNode) {
   const next = node.getNextSibling();
-  if ($isTextNode(next) && next.getTextContent().startsWith(' ')) next.spliceText(0, 1, '');
+  if (node.hasAutoSpace() && $isTextNode(next)) next.spliceText(0, 1, '');
   node.remove();
 }

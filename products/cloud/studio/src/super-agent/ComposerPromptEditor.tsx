@@ -28,7 +28,7 @@ import { useEffect, useContext, useLayoutEffect, useRef, useState } from 'react'
 import { type SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { $createMentionNode, $removeSkillMention, MentionNode } from './ComposerMention';
 import { isSkillResource } from './skillDisplay';
-import { composerInput, composerTrigger, COMPOSER_FRAGMENT_MIME, extractClipboardFiles, readComposerFragment } from './composerInput';
+import { composerInput, composerTrigger, COMPOSER_FRAGMENT_MIME, extractClipboardFiles, mentionsWithAutoSpace, readComposerFragment } from './composerInput';
 export type { ComposerSnapshot } from './composerSnapshot';
 export { COMPOSER_FRAGMENT_MIME } from './composerInput';
 
@@ -183,7 +183,7 @@ function EditorPlugins({
                   for (const seg of parsed.segments) {
                     if (seg.type === 'mention') {
                       const att = byKey.get(seg.attachmentKey);
-                      if (att) nodes.push($createMentionNode(att));
+                      if (att) nodes.push($createMentionNode(att, mentionsWithAutoSpace.has(seg)));
                       else nodes.push($createTextNode(`@${seg.label}`));
                     } else if (seg.text) {
                       const lines = seg.text.split('\n');

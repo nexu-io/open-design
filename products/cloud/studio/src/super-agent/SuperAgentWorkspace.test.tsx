@@ -1508,6 +1508,7 @@ it.each(['@', 'paste', 'multi-paste'])('accepts a Tab example after removing a s
     const { COMPOSER_FRAGMENT_MIME } = await import('./composerInput');
     const skills = source === 'multi-paste' ? ['Other', 'Campaign'] : ['Campaign'];
     const fragment = JSON.stringify({
+      autoSpaceAfter: skills.map((_, index) => 2 * index),
       segments: skills.flatMap(label => [
         { type: 'mention', attachmentKey: `workflow:${label.toLowerCase()}:`, label, kind: 'workflow' },
         { type: 'text', text: ' ' },
@@ -1627,6 +1628,68 @@ it.each([
       { type: 'text', text: tail },
     ]);
     expect(JSON.stringify(turnBodies[attempt])).not.toContain('viral-video-remix');
+  }
+});
+
+it.each(['cut', 'remove', 'switch and remove', 'paste another'])('preserves the space between numbers on %s and retry', async action => {
+  const { turnBodies } = setupDesignStudioMocks({ failFirstTurn: true });
+  await renderNewConversation(null, vi.fn());
+  const editor = getComposerEditor(container);
+  await typeInComposer(editor, 'Frames 1 20');
+  const { COMPOSER_FRAGMENT_MIME } = await import('./composerInput');
+  const paste = async (title: string, at: string) => {
+    const text = [...editor.querySelectorAll('*')].flatMap(el => [...el.childNodes])
+      .find((n): n is Text => n.nodeType === Node.TEXT_NODE && n.textContent!.includes(at))!;
+    const index = text.data.indexOf(at);
+    await act(async () => {
+      window.getSelection()!.setBaseAndExtent(text, index, text, index);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    const fragment = JSON.stringify({
+      mentions: [{ kind: 'workflow', id: title, title }],
+      segments: [{ type: 'mention', kind: 'workflow', attachmentKey: 'workflow:' + title + ':', label: title }],
+    });
+    await act(async () => {
+      editor.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+        clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+      }));
+    });
+    await flush();
+  };
+  await paste('First', ' 20');
+  expect(editor.textContent).toBe('Frames 1First 20');
+  if (action === 'paste another') {
+    await paste('Next', 'Frames');
+  } else if (action === 'cut') {
+    const chip = editor.querySelector('.om-sa-mention-slot')!;
+    const range = document.createRange();
+    range.selectNode(chip);
+    await act(async () => {
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    const setData = vi.fn();
+    await act(async () => {
+      editor.dispatchEvent(Object.assign(new Event('cut', { bubbles: true, cancelable: true }), {
+        clipboardData: { setData },
+      }));
+    });
+    expect(setData).toHaveBeenCalledWith('text/plain', '@First');
+  } else {
+    if (action === 'switch and remove') {
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
+      await flush();
+    }
+    await act(async () => editor.querySelector<HTMLButtonElement>('.om-sa-remove-skill')!.click());
+    await flush();
+  }
+  for (const attempt of [0, 1]) {
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
+    await flush();
+    expect(turnBodies[attempt].text).toBe(action === 'paste another' ? '@NextFrames 1 20' : 'Frames 1 20');
+    expect(turnBodies[attempt].attachments ?? []).toEqual(action === 'paste another' ? [expect.objectContaining({ id: 'Next' })] : []);
   }
 });
 

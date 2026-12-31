@@ -24,12 +24,14 @@ import {
   KEY_DELETE_COMMAND,
   KEY_ESCAPE_COMMAND,
   KEY_TAB_COMMAND,
+  TextNode,
   type LexicalEditor,
   type LexicalNode,
 } from 'lexical';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import { type SuperAgentPromptSegment, type SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { isSkillResource } from './skillDisplay';
+import { mentionsWithAutoSpace, writeComposerFragment } from './composerInput';
 import { MentionNode, $createMentionNode, $isMentionNode, $removeSkillMention, MentionEditorContext, MentionView } from './ComposerMention';
 import { HANDOFF_UPLOAD_TAG } from './ComposerHandoff';
 import { ComposerPromptEditor, COMPOSER_FRAGMENT_MIME, type ComposerPromptEditorProps } from './ComposerPromptEditor';
@@ -103,6 +105,11 @@ function $replacePlainText(text: string) {
   root.selectEnd();
 }
 
+function $removeMention(node: MentionNode) {
+  if (isSkillResource(node.getAttachment())) $removeSkillMention(node);
+  else node.remove();
+}
+
 function removeAdjacentMentionOnBackspace(): boolean {
   const selection = $getSelection();
   if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false;
@@ -110,13 +117,13 @@ function removeAdjacentMentionOnBackspace(): boolean {
   if (selection.anchor.type === 'text' && selection.anchor.offset === 0) {
     const prev = anchorNode.getPreviousSibling();
     if ($isMentionNode(prev)) {
-      prev.remove();
+      $removeMention(prev);
       return true;
     }
   } else if ($isElementNode(anchorNode) && selection.anchor.offset > 0) {
     const prev = anchorNode.getChildAtIndex(selection.anchor.offset - 1);
     if ($isMentionNode(prev)) {
-      prev.remove();
+      $removeMention(prev);
       return true;
     }
   }
@@ -130,13 +137,13 @@ function removeAdjacentMentionOnDelete(): boolean {
   if ($isTextNode(anchorNode) && selection.anchor.offset === anchorNode.getTextContentSize()) {
     const next = anchorNode.getNextSibling();
     if ($isMentionNode(next)) {
-      next.remove();
+      $removeMention(next);
       return true;
     }
   } else if ($isElementNode(anchorNode)) {
     const next = anchorNode.getChildAtIndex(selection.anchor.offset);
     if ($isMentionNode(next)) {
-      next.remove();
+      $removeMention(next);
       return true;
     }
   }
@@ -157,6 +164,12 @@ function ConversationCommands({
   onCancelEditRef.current = onCancelEdit;
   useEffect(() => {
     const cleanups = [
+      // Once the separator is deleted, a later space belongs to the user.
+      editor.registerNodeTransform(MentionNode, node => node.forgetMissingSpace()),
+      editor.registerNodeTransform(TextNode, node => {
+        const previous = node.getPreviousSibling();
+        if ($isMentionNode(previous)) previous.forgetMissingSpace();
+      }),
       editor.registerCommand(
         KEY_ARROW_DOWN_COMMAND,
         event => {
@@ -249,7 +262,7 @@ function ConversationCommands({
           clipboardData.setData('text/plain', slice.text);
           clipboardData.setData(
             COMPOSER_FRAGMENT_MIME,
-            JSON.stringify({ segments: slice.segments, mentions: slice.mentions }),
+            writeComposerFragment(slice),
           );
           return true;
         },
@@ -268,9 +281,12 @@ function ConversationCommands({
           clipboardData.setData('text/plain', slice.text);
           clipboardData.setData(
             COMPOSER_FRAGMENT_MIME,
-            JSON.stringify({ segments: slice.segments, mentions: slice.mentions }),
+            writeComposerFragment(slice),
           );
-          selection.removeText();
+          const chip = slice.segments.length === 1 && slice.segments[0].type === 'mention'
+            ? selection.getNodes().find($isMentionNode) : undefined;
+          if (chip?.hasAutoSpace()) $removeMention(chip);
+          else selection.removeText();
           return true;
         },
         COMMAND_PRIORITY_HIGH,
@@ -392,7 +408,7 @@ export const ConversationPromptEditor = forwardRef<
             if (seg.type === 'mention') {
               const att = byKey.get(seg.attachmentKey);
               if (att) {
-                para.append($createMentionNode(att));
+                para.append($createMentionNode(att, mentionsWithAutoSpace.has(seg)));
               } else {
                 para.append($createTextNode(`@${seg.label}`));
               }
@@ -424,7 +440,7 @@ export const ConversationPromptEditor = forwardRef<
           if (previousSkills.length && !opts?.replaceTrigger) {
             const [current, ...extra] = previousSkills;
             extra.forEach($removeSkillMention);
-            current!.replace($createMentionNode(item));
+            current!.replace($createMentionNode(item, current!.hasAutoSpace()));
             return;
           }
           // Insert or replace the @trigger before removing older skill chips so removing a leading
@@ -451,8 +467,9 @@ export const ConversationPromptEditor = forwardRef<
                 const nextText = full.slice(0, tokenStart) + full.slice(offset);
                 const beforeText = full.slice(0, tokenStart);
                 const afterText = full.slice(offset);
-                const mentionNode = $createMentionNode(item);
-                const trailingSpace = $createTextNode(afterText.startsWith(' ') ? '' : ' ');
+                const addSpace = !afterText.startsWith(' ');
+                const mentionNode = $createMentionNode(item, addSpace && isSkillResource(item));
+                const trailingSpace = $createTextNode(addSpace ? ' ' : '');
 
                 if (!nextText) {
                   anchorNode.replace(mentionNode);
@@ -489,7 +506,7 @@ export const ConversationPromptEditor = forwardRef<
             }
           }
 
-          const mentionNode = $createMentionNode(item);
+          const mentionNode = $createMentionNode(item, isSkillResource(item));
           const trailingSpace = $createTextNode(' ');
           selection.insertNodes([mentionNode, trailingSpace]);
           trailingSpace.selectEnd();
@@ -503,8 +520,7 @@ export const ConversationPromptEditor = forwardRef<
           const visit = (nodes: LexicalNode[]) => {
             for (const node of nodes) {
               if ($isMentionNode(node) && resourceAttachmentKey(node.getAttachment()) === attachmentKey) {
-                if (isSkillResource(node.getAttachment())) $removeSkillMention(node);
-                else node.remove();
+                $removeMention(node);
               } else if ($isElementNode(node)) {
                 visit(node.getChildren());
               }

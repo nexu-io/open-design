@@ -4,7 +4,7 @@ import { loadOptionalModule } from '../utils/chunkLoadRecovery';
 import { isSkillResource } from './skillDisplay';
 import { nativeSelection, reconcileInput, snapshotFromSegments, spliceDraft } from './nativeComposerDraft';
 import { ComposerHandoff, createComposerHandoff } from './ComposerHandoff';
-import { COMPOSER_FRAGMENT_MIME, composerInput, composerTrigger, extractClipboardFiles, readComposerFragment, removeMentions } from './composerInput';
+import { COMPOSER_FRAGMENT_MIME, composerInput, composerTrigger, extractClipboardFiles, mentionsWithAutoSpace, readComposerFragment, removeMentions } from './composerInput';
 import type { ComposerSnapshot, ConversationPromptEditor, ConversationPromptEditorHandle } from './ConversationPromptEditor';
 
 type Editor = typeof ConversationPromptEditor;
@@ -131,6 +131,9 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
       const mentions = [...current.mentions, item];
       const isSkill = (segment: ComposerSnapshot['segments'][number]) => segment.type === 'mention' && isSkillResource(segment);
       const previous = options?.singleSkill && !options.replaceTrigger ? current.segments.find(isSkill) : undefined;
+      if (isSkillResource(item) && (previous ? mentionsWithAutoSpace.has(previous) : Boolean(space))) {
+        mentionsWithAutoSpace.add(mention);
+      }
       // Replace a chip in place, or insert at the typed @ before removing older skills.
       const inserted = previous
         ? current.segments.map(s => s === previous ? mention : s)

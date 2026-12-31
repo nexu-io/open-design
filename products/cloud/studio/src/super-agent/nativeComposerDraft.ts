@@ -1,4 +1,5 @@
 import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
+import { mentionsWithAutoSpace } from './composerInput';
 import type { ComposerSnapshot } from './composerSnapshot';
 
 type Segment = ComposerSnapshot['segments'][number];
@@ -35,7 +36,13 @@ function sliceSegments(draft: ComposerSnapshot, start: number, end: number): Seg
   for (const segment of draft.segments) {
     const value = label(segment);
     const part = value.slice(Math.max(0, start - offset), Math.max(0, end - offset));
-    if (part) segments.push(part === value ? segment : { type: 'text', text: part });
+    if (part && part === value && end === offset + value.length && mentionsWithAutoSpace.has(segment)) {
+      // The slice ends before the automatic space. A subsequent edit must
+      // not inherit its ownership or mutate the original snapshot.
+      segments.push({ ...segment });
+    } else if (part) {
+      segments.push(part === value ? segment : { type: 'text', text: part });
+    }
     offset += value.length;
   }
   return segments;
