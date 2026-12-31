@@ -15,12 +15,14 @@ import type Database from 'better-sqlite3';
 import type { ProjectFileKind } from '@open-design/contracts';
 
 import {
+  getChatArtifactBlob,
   getChatArtifactSnapshot,
   listMessageArtifactRows,
   listMessageArtifactRowsForConversation,
   type ChatArtifactSnapshotRow,
   type MessageArtifactRow,
 } from './store.js';
+import { snapshotContentUrlSuffix } from './snapshot-delivery.js';
 import type { ChatArtifactRef, ChatArtifactRefState } from './types.js';
 
 const PROJECT_FILE_KINDS: ReadonlySet<string> = new Set<ProjectFileKind>([
@@ -28,8 +30,20 @@ const PROJECT_FILE_KINDS: ReadonlySet<string> = new Set<ProjectFileKind>([
   'pdf', 'document', 'presentation', 'spreadsheet', 'binary',
 ]);
 
-export function chatArtifactSnapshotContentUrl(projectId: string, snapshotId: string): string {
-  return `/api/projects/${encodeURIComponent(projectId)}/chat-artifact-snapshots/${encodeURIComponent(snapshotId)}/content`;
+/**
+ * Bumped whenever the `/content` answer changes for a type that already has
+ * one. Only the SVG variant carries it: raster / video / audio answers did not
+ * change, and moving their URL would evict a cache entry that is still correct
+ * (#10059: an SVG snapshot used to be an octet-stream download, and an
+ * immutable cached copy kept it broken after the daemon started rendering it).
+ * @see snapshotContentUrlSuffix
+ */
+export function chatArtifactSnapshotContentUrl(
+  projectId: string,
+  snapshotId: string,
+  declaredMime: string,
+): string {
+  return `/api/projects/${encodeURIComponent(projectId)}/chat-artifact-snapshots/${encodeURIComponent(snapshotId)}/content${snapshotContentUrlSuffix(declaredMime)}`;
 }
 
 export function chatArtifactSnapshotThumbnailUrl(projectId: string, snapshotId: string): string {
@@ -81,12 +95,26 @@ function toRef(
   }
   ref.snapshotId = snapshot.id;
   if (snapshot.contentDigest) {
-    ref.snapshotUrl = chatArtifactSnapshotContentUrl(projectId, snapshot.id);
+    ref.snapshotUrl = chatArtifactSnapshotContentUrl(
+      projectId,
+      snapshot.id,
+      declaredSnapshotMime(db, snapshot),
+    );
   }
   if (snapshot.thumbnailDigest) {
     ref.thumbnailUrl = chatArtifactSnapshotThumbnailUrl(projectId, snapshot.id);
   }
   return ref;
+}
+
+/** Same precedence the content route uses: the installed blob's type, then the row's. */
+function declaredSnapshotMime(
+  db: Database.Database,
+  snapshot: ChatArtifactSnapshotRow,
+): string {
+  const digest = snapshot.contentDigest ?? snapshot.thumbnailDigest;
+  const blob = digest ? getChatArtifactBlob(db, digest) : null;
+  return blob?.mime ?? snapshot.mime ?? '';
 }
 
 /**
