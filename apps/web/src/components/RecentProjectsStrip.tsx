@@ -154,6 +154,10 @@ interface Props {
    * other views are active, so hidden strips must not occupy browser connection
    * slots with background cover probes. */
   isActive?: boolean;
+  /** Full-page All projects / Drafts toolbar. The empty catalog uses
+   *  EntryBlankState for the same action; pass this so the button stays
+   *  available once the list has projects. */
+  onNewProject?: () => void;
 }
 
 /** Fallback for a caller with no sharing surface (no workspace, no grids). */
@@ -373,6 +377,7 @@ export function RecentProjectsStrip({
   collaborationEnabled,
   canManageProjectCollection,
   isActive = true,
+  onNewProject,
 }: Props) {
   const t = useT();
   const analytics = useAnalytics();
@@ -1228,6 +1233,17 @@ export function RecentProjectsStrip({
             </div>
           ) : null}
           <div className="recent-projects__controls">
+            {onNewProject ? (
+              <button
+                type="button"
+                className="recent-projects__new-project"
+                data-testid="recent-projects-new-project"
+                onClick={() => onNewProject()}
+              >
+                <Icon name="plus" size={13} />
+                <span>{t('entry.blankCreate')}</span>
+              </button>
+            ) : null}
             {canManageCollection ? (
               <button
                 type="button"
