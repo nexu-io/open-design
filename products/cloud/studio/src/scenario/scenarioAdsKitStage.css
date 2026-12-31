@@ -469,6 +469,15 @@
   flex-shrink: 0;
 }
 
+.om-sume-model-picker-placeholder {
+  display: inline-block;
+  width: 156px;
+  height: 34px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--motion-strong) 5%, transparent);
+  flex-shrink: 0;
+}
+
 :root[data-motion-ui][data-motion-studio] .om-sume-composer-actions .om-sa-model-trigger[data-compact],
 .om-sume-composer-actions .om-sa-model-trigger[data-compact] {
   height: 34px;

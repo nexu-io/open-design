@@ -112,4 +112,25 @@ describe('Explore performance and media delivery budgets', () => {
     expect(studioCss).not.toContain('personalAgentAvatar.css');
     expect(studioCss).not.toContain('channelSettings.css');
   });
+
+  it('ships SoundSceneTabs CSS synchronously, preloads SoundStudioWorkspace on /sound, and compacts Odi empty state on short viewports (OPEND-10330, OPEND-10333)', () => {
+    const soundTabs = readRepoFile('studio/src/motion/SoundSceneTabs.tsx');
+    expect(soundTabs).toContain("import './soundSceneTabs.css';");
+
+    const assetsPage = readRepoFile('studio/src/motion/AssetsPage.tsx');
+    expect(assetsPage).not.toContain('<Suspense fallback={null}><SoundStudioWorkspaceView');
+    expect(assetsPage).toContain('fallback={<div className="om-sound-studio" aria-busy="true" />}');
+
+    const viteConfig = readRepoFile('studio/vite.config.ts');
+    expect(viteConfig).toMatch(/sound:\s*buildRouteSpec\([\s\S]*SoundStudioWorkspace/);
+    expect(viteConfig).toMatch(/ads:\s*buildRouteSpec\([\s\S]*StudioLauncherModelPicker/);
+
+    const odiCss = readRepoFile('studio/src/motion/personal-agent/personalAgentCore.css');
+    const shortViewportIdx = odiCss.lastIndexOf('@media (max-height: 480px)');
+    expect(shortViewportIdx).toBeGreaterThan(odiCss.indexOf(".om-pa-stream-scroll[data-empty='true']"));
+    expect(shortViewportIdx).toBeGreaterThan(odiCss.indexOf('.om-pa-empty {'));
+    const shortViewportCss = odiCss.slice(shortViewportIdx);
+    expect(shortViewportCss).toMatch(/\.om-pa-empty-identity[\s\S]*margin-bottom:\s*0/);
+    expect(shortViewportCss).toMatch(/-webkit-mask-image:\s*none/);
+  });
 });

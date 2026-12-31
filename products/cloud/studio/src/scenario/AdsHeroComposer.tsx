@@ -307,7 +307,7 @@ export function AdsHeroComposer({
               hidden
               onChange={onPhotoInputChange}
             />
-            <Suspense fallback={null}>
+            <Suspense fallback={<span className="om-sume-model-picker-placeholder" aria-hidden="true" />}>
               <LazyStudioLauncherModelPicker
                 active={active}
                 disabled={heroSubmitting}

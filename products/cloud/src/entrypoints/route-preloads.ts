@@ -19,7 +19,8 @@ export type RoutePreloadKey =
   | 'ads'
   | 'tv'
   | 'motion'
-  | 'create';
+  | 'create'
+  | 'sound';
 
 export type RoutePreloadEntry = {
   images?: string[];
@@ -48,6 +49,7 @@ const ROUTE_LOCALE_NAMESPACES: Readonly<Record<RoutePreloadKey, readonly string[
   tv: ['core'],
   motion: ['core', 'assets', 'skills'],
   create: ['core', 'assets', 'game', 'super-agent'],
+  sound: ['core', 'assets', 'game', 'super-agent'],
 };
 
 const EDITOR_LOCALE_NAMESPACES: readonly string[] = ['core', 'editor', 'settings', 'super-agent', 'mcp', 'assets'];
@@ -244,7 +246,10 @@ export function routePreloadKeyForPath(
   if (page === 'mcp') return 'mcp';
   if (page === 'motion') return 'motion';
   if (page === 'scenarios') return 'ads';
-  if (page === 'sound' || page === 'audio') return 'create';
+  if (page === 'sound' || page === 'audio') {
+    // Only explicit `?home=1` lands on AudioStudioLanding; bare `/sound` redirects to `/audio` (SoundStudioWorkspace).
+    return query?.get('home') === '1' ? 'create' : 'sound';
+  }
   if (page === 'create') {
     return findLandingScene(effectiveQuery.get('scene')) ? 'create' : null;
   }

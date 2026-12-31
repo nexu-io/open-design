@@ -517,26 +517,57 @@
 .om-kit-stage {
   --om-kit-spring: cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
-  width: 404px;
+  isolation: isolate;
+  width: 912px;
   padding: 18px 0 24px;
-  border-radius: 26px;
-  border: 1px solid color-mix(in srgb, var(--motion-strong) 6.5%, transparent);
-  background: var(--motion-neutral-n2);
+  border: 0;
+  background: transparent;
   box-shadow: none;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: visible;
   user-select: none;
-  cursor: pointer;
-  transition:
-    width 680ms var(--om-kit-spring),
-    border-color 320ms var(--om-kit-spring),
-    background 320ms var(--om-kit-spring);
-  will-change: width;
+  pointer-events: none;
 }
 
-:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"])) .om-kit-stage {
+/* Compositor-only resting stacked (404px) and expanded (912px) frames prevent width-driven CLS. */
+.om-kit-stage::before,
+.om-kit-stage::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  z-index: 0;
+  border-radius: 26px;
+  box-sizing: border-box;
+  transition:
+    transform 680ms var(--om-kit-spring),
+    opacity 320ms var(--om-kit-spring);
+  will-change: transform, opacity;
+}
+
+.om-kit-stage::before {
+  left: 50%;
+  width: 404px;
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 6.5%, transparent);
+  background: var(--motion-neutral-n2);
+  transform: translate3d(-50%, 0, 0) scaleX(1);
+  opacity: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.om-kit-stage::after {
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 8%, transparent);
+  background: var(--motion-neutral-n2);
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 8%, transparent);
+  transform: scaleX(0.443);
+  opacity: 0;
+  pointer-events: none;
+}
+
+:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"])) .om-kit-stage::before {
   border-color: color-mix(in srgb, var(--motion-strong) 5.5%, transparent);
   background: linear-gradient(
     180deg,
@@ -546,15 +577,7 @@
   box-shadow: none;
 }
 
-.om-kit-stage[data-phase="expanded"] {
-  width: 912px;
-  border-color: color-mix(in srgb, var(--motion-strong) 8%, transparent);
-  background: var(--motion-neutral-n2);
-  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 8%, transparent);
-  cursor: default;
-}
-
-:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"])) .om-kit-stage[data-phase="expanded"] {
+:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"])) .om-kit-stage::after {
   border-color: color-mix(in srgb, var(--motion-strong) 10%, transparent);
   background: linear-gradient(
     180deg,
@@ -564,9 +587,33 @@
   box-shadow: none;
 }
 
+.om-kit-stage[data-phase="expanded"] {
+  pointer-events: auto;
+  cursor: default;
+}
+
+.om-kit-stage[data-phase="expanded"]::before {
+  transform: translate3d(-50%, 0, 0) scaleX(2.2574);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.om-kit-stage[data-phase="expanded"]::after {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .om-kit-stage::before,
+  .om-kit-stage::after {
+    transition: none;
+  }
+}
+
 /* Fixed 856px centered inner coordinate track so stacked & expanded share exact center */
 .om-kit-inner {
   position: relative;
+  z-index: 1;
   width: 856px;
   height: 308px;
   flex-shrink: 0;
@@ -648,6 +695,7 @@
 
 .om-kit-stack-hint {
   position: absolute;
+  z-index: 2;
   left: 50%;
   bottom: 9px;
   transform: translateX(-50%);

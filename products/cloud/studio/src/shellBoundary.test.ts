@@ -10,7 +10,9 @@ import {
   resolveInitialI18nNamespaces,
   resolveInitialRoutePreloadKey,
 } from "./router/lazyPages";
-import { resolvePreloadLocaleNamespaces } from "../../src/entrypoints/route-preloads";
+import { resolvePreloadLocaleNamespaces, routePreloadKeyForPath } from "../../src/entrypoints/route-preloads";
+import { resolveStudioPreloadTarget } from "./motion/AppSidebar";
+import { creativeStudios } from "./motion/creativeStudios";
 import { readWorkspacePage } from "./motion/workspacePageRouting";
 import {
   isWorkspacePageOpen,
@@ -688,5 +690,21 @@ describe("workspace route registry", () => {
         `Server/client locale namespace drift for ${pathname}${search}`,
       ).toEqual(expected);
     }
+  });
+
+  it("maps /sound and /audio to dedicated sound preload bucket and sidebar Ads hover to lightweight ads target (OPEND-10330, OPEND-10334)", () => {
+    expect(routePreloadKeyForPath("/sound")).toBe("sound");
+    expect(routePreloadKeyForPath("/sound/music")).toBe("sound");
+    expect(routePreloadKeyForPath("/audio")).toBe("sound");
+    expect(routePreloadKeyForPath("/audio", new URLSearchParams("home=1"))).toBe("create");
+    expect(routePreloadKeyForPath("/create/text-to-image")).toBe("create");
+
+    const adsStudio = creativeStudios.find((s) => s.id === "ads");
+    const tvStudio = creativeStudios.find((s) => s.id === "tv");
+    const gameStudio = creativeStudios.find((s) => s.id === "game");
+    expect(adsStudio).toBeDefined();
+    expect(resolveStudioPreloadTarget(adsStudio!)).toBe("ads");
+    expect(resolveStudioPreloadTarget(tvStudio!)).toBe("tv");
+    expect(resolveStudioPreloadTarget(gameStudio!)).toBe("game");
   });
 });

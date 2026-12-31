@@ -312,14 +312,6 @@
   }
 }
 
-@media (max-height: 410px) {
-  .om-pa-stage .om-pa-stream-scroll {
-    min-height: var(--motion-space-48);
-    padding-block: var(--motion-space-4);
-    mask-image: none;
-  }
-}
-
 .om-pa-drawer-trigger-wrap {
   position: relative;
   display: inline-flex;
@@ -1349,7 +1341,29 @@
   max-width: var(--om-pa-onboarding-max-width);
 }
 
-@media (max-height: 410px) {
+@media (max-height: 480px) {
+  .om-pa-stage .om-pa-stream-scroll,
+  .om-pa-stage .om-pa-stream-scroll[data-empty='true'] {
+    min-height: var(--motion-space-48);
+    padding-block: var(--motion-space-4);
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .om-pa-empty {
+    gap: var(--motion-space-8);
+    padding: var(--motion-space-4) var(--motion-space-12);
+  }
+
+  .om-pa-empty-identity {
+    gap: var(--motion-space-2);
+    margin-bottom: 0;
+  }
+
+  :root[data-motion-ui][data-motion-studio] .om-pa-empty-identity .om-pa-dot-orb {
+    --om-pa-greeting-size: clamp(44px, 12svh, 56px);
+  }
+
   .om-pa-dock {
     gap: var(--motion-space-2);
     padding-bottom: var(--motion-space-4);

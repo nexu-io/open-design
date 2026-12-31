@@ -18,15 +18,35 @@ import { reportHubCardImpression, reportHubClick, reportHubPromoPillViewV2 } fro
 import { yearEndFields } from './yearEndTracking';
 import { isUltraPlanTier } from './yearEndFlagships';
 type NanoCatalogData = typeof import('./model-hubs/nano-banana-3/catalog.json');
+type NanoCatalogImporter = () => Promise<NanoCatalogData | { default: NanoCatalogData }>;
+const defaultNanoCatalogImporter: NanoCatalogImporter = () => import('./model-hubs/nano-banana-3/catalog.json');
+let nanoCatalogImporter: NanoCatalogImporter = defaultNanoCatalogImporter;
 let resolvedNanoCatalog: NanoCatalogData | null = null;
 let nanoCatalogPromise: Promise<NanoCatalogData> | null = null;
+
 export function loadNanoCatalog(): Promise<NanoCatalogData> {
-  nanoCatalogPromise ??= import('./model-hubs/nano-banana-3/catalog.json').then(mod => {
-    const data = ('default' in mod ? (mod as { default: NanoCatalogData }).default : mod) as NanoCatalogData;
-    resolvedNanoCatalog = data;
-    return data;
-  });
+  if (resolvedNanoCatalog) return Promise.resolve(resolvedNanoCatalog);
+  if (!nanoCatalogPromise) {
+    nanoCatalogPromise = nanoCatalogImporter().then(
+      mod => {
+        const data = ('default' in mod ? (mod as { default: NanoCatalogData }).default : mod) as NanoCatalogData;
+        resolvedNanoCatalog = data;
+        return data;
+      },
+      error => {
+        nanoCatalogPromise = null;
+        throw error;
+      },
+    );
+  }
   return nanoCatalogPromise;
+}
+
+/** Test hook: reset cached Nano Banana 3 catalog state and optionally override its dynamic importer. */
+export function resetNanoCatalogForTest(importer?: NanoCatalogImporter): void {
+  resolvedNanoCatalog = null;
+  nanoCatalogPromise = null;
+  nanoCatalogImporter = importer ?? defaultNanoCatalogImporter;
 }
 import {
   isMediaShowcaseHubId,
@@ -278,9 +298,14 @@ export function StudioCommunityShowcase({
   useEffect(() => {
     if (!needsNanoCatalog || nanoCatalog) return;
     let cancelled = false;
-    void loadNanoCatalog().then(data => {
-      if (!cancelled) setNanoCatalog(data);
-    });
+    void loadNanoCatalog().then(
+      data => {
+        if (!cancelled) setNanoCatalog(data);
+      },
+      () => {
+        // Standalone mount fail-open; LazyImageCommunityShowcase surfaces failures to RouteErrorBoundary.
+      },
+    );
     return () => { cancelled = true; };
   }, [needsNanoCatalog, nanoCatalog]);
 

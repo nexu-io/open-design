@@ -105,8 +105,8 @@ function preloadSidebarFlyoutMenu(id: SidebarFlyoutId): void {
 }
 
 /** Map a CreativeStudio sidebar entry to its real route-prefetch target instead of generic `'skills'`. */
-function resolveStudioPreloadTarget(studio: CreativeStudio): string {
-  if (studio.id === 'ads') return 'workflows';
+export function resolveStudioPreloadTarget(studio: CreativeStudio): string {
+  if (studio.id === 'ads') return 'ads';
   if (studio.id === 'tv') return 'tv';
   if (studio.id === 'game') return 'game';
   return studio.surface === 'techniques' ? 'skills' : studio.id;

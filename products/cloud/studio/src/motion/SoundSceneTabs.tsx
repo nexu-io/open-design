@@ -1,4 +1,5 @@
 import { Button } from 'open-design-ui/button';
+import './soundSceneTabs.css';
 import { isAudioKind } from '../../../shared/audio-kind';
 import type { CapabilityDefinition } from '../../../shared/capability-registry';
 import { useI18n } from '../i18n/I18n';
