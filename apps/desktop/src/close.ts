@@ -28,6 +28,7 @@ const observe = `(() => {
 
 const now = (): number => Math.round(performance.now());
 const registered = new WeakMap<Electron.Session, Set<Electron.WebContents>>();
+const probeUrls = new WeakMap<Electron.WebContents, Set<string>>();
 function attachProbe(view: Electron.WebContents): void {
   const profile = view.session;
   const users = registered.get(profile) ?? new Set<Electron.WebContents>();
@@ -37,7 +38,9 @@ function attachProbe(view: Electron.WebContents): void {
     registered.set(profile, users);
   }
   users.add(view);
+  probeUrls.set(view, new Set());
   view.once("destroyed", () => {
+    probeUrls.delete(view);
     users.delete(view);
     if (!users.size) {
       registered.delete(profile);
@@ -46,11 +49,11 @@ function attachProbe(view: Electron.WebContents): void {
   });
 }
 
-// Aborting consent does not cancel Chromium's 204 navigation. Let it drain
-// before a subsequent close or account switch tests the loading state.
-const probing = new WeakMap<Electron.WebContents, { url: string; loading: Promise<void> }>();
+// Bound the wait for the previous 204 independently of its URL. Chromium
+// can still report navigation events after the next leave check starts.
+const draining = new WeakMap<Electron.WebContents, Promise<void>>();
 export function isCloseProbe(view: Electron.WebContents, url: string): boolean {
-  return probing.get(view)?.url === url;
+  return probeUrls.get(view)?.has(url) ?? false;
 }
 
 // Each disable queues a sheet on macOS. Reuse our lock through flush and
@@ -232,7 +235,7 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
     let releaseProbe: (() => void) | undefined;
     let drainTimer: NodeJS.Timeout | undefined;
     function veto(): void { vetoed = true; }
-    const probe = "od-close://local/" + view.id + "/" + deadline;
+    const probe = "od-close://local/" + view.id + "/" + ++nextLeave;
     function navigation(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>): void {
       if (event.url !== probe && !isCloseProbe(view, event.url)) cancel();
     }
@@ -263,8 +266,8 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
     function unavailable(): void { finish(updating ? "cancel" : snapshot ? "unresponsive" : "ask", true); }
     function confirmClose(): void { finish(updating ? "cancel" : "ask"); }
     async function inspect(): Promise<void> {
-      const previous = probing.get(view);
-      if (previous) await previous.loading;
+      const previous = draining.get(view);
+      if (previous) await previous;
       if (settled || win.isDestroyed()) return;
       if (view.isCrashed() || view.isLoadingMainFrame()) return confirmClose();
       // No editor exists while the initial partition is being prepared.
@@ -308,14 +311,20 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
       view.once("will-prevent-unload", veto);
       // Register before loadURL can synchronously emit did-start-navigation.
       const { promise: loading, resolve: drained } = Promise.withResolvers<void>();
-      probing.set(view, { url: probe, loading });
+      const urls = probeUrls.get(view)!;
+      urls.add(probe);
+      draining.set(view, loading);
       releaseProbe = () => {
-        if (probing.get(view)?.loading === loading) probing.delete(view);
+        if (draining.get(view) === loading) draining.delete(view);
         releaseProbe = undefined;
         clearTimeout(drainTimer);
         drained();
       };
-      void Promise.resolve().then(() => view.loadURL(probe)).then(releaseProbe, releaseProbe);
+      function complete(): void {
+        urls.delete(probe);
+        releaseProbe?.();
+      }
+      void Promise.resolve().then(() => view.loadURL(probe)).then(complete, complete);
       const allowed: unknown = await decision;
       if (settled || win.isDestroyed()) return;
       const current = updating ? [view.mainFrame] : view.mainFrame.framesInSubtree;
@@ -511,7 +520,7 @@ export async function navigateEditor(
   const allow = (event: Electron.Event) => event.preventDefault();
   let requested = false;
   function navigation(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>) {
-    if (!event.isMainFrame || event.isSameDocument) return;
+    if (!event.isMainFrame || event.isSameDocument || isCloseProbe(view, event.url)) return;
     if (requested || event.url !== destination) view.off("will-prevent-unload", allow);
     if (requested) stopped();
     requested = true;
