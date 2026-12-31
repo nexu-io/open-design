@@ -110,6 +110,8 @@ export type ChannelLocaleMessages = {
   pairingRequiredTitle: string;
   pairingRequiredSubtitle: string;
   pairingRequiredStatus: string;
+  feishuFirstAccess: string;
+  feishuFirstAccessTitle: string;
   pairingRequiredOwnerText: string;
   pairingRequiredOwnerFooter: string;
   pairingOpenChannelsBtn: string;

@@ -1,5 +1,9 @@
 {
   "zh-CN": {
+    "This is my Feishu account": "这是我的飞书账号",
+    "Confirm that {account} is your Feishu account. The old code will expire. Only this account can redeem the new code.": "确认 {account} 是你本人的飞书账号？旧码将失效，新码仅限该账号使用。",
+    "Send the new code to Odi privately from the confirmed account.": "请用刚确认的飞书账号私聊 Odi，发送新认领码完成绑定。",
+    "Approval only allows collaboration. Already approved? Select “This is my Feishu account” under Pairings & invites.": "批准申请仅开通协作权限。如果你已批准自己的申请，请在「配对与邀请」中点击「这是我的飞书账号」。",
     "Revoke and reissue code": "作废并重新发码",
     "Revoke this code and issue a new one?": "作废当前认领码并生成新码？",
     "Link or replace owner": "绑定或更换拥有者",
@@ -739,6 +743,10 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "该机器人未连接到你当前所在的工作区。请切换工作区，或在下方连接你自己的机器人。"
   },
   "ja": {
+    "This is my Feishu account": "自分の飛書アカウントです",
+    "Confirm that {account} is your Feishu account. The old code will expire. Only this account can redeem the new code.": "{account} はご本人のアカウントですか？旧コードは無効になり、新コードはこのアカウント専用になります。",
+    "Send the new code to Odi privately from the confirmed account.": "確認したアカウントから Odi に新コードを DM してください。",
+    "Approval only allows collaboration. Already approved? Select “This is my Feishu account” under Pairings & invites.": "承認で付与されるのは共同作業権限のみです。承認済みの場合は「ペアリングと招待」で「自分の飛書アカウントです」を選択してください。",
     "Revoke and reissue code": "コードを無効化して再発行",
     "Revoke this code and issue a new one?": "現在のコードを無効化して再発行しますか？",
     "Link or replace owner": "所有者を連携・変更",
@@ -1478,6 +1486,10 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "このボットは現在のワークスペースに接続されていません。ワークスペースを切り替えるか、下で自分のボットを接続してください。"
   },
   "ko": {
+    "This is my Feishu account": "내 Feishu 계정입니다",
+    "Confirm that {account} is your Feishu account. The old code will expire. Only this account can redeem the new code.": "{account} 계정이 본인 계정인가요? 기존 코드는 만료되고 새 코드는 이 계정에서만 사용할 수 있습니다.",
+    "Send the new code to Odi privately from the confirmed account.": "확인한 계정에서 Odi에게 새 코드를 개인 메시지로 보내세요.",
+    "Approval only allows collaboration. Already approved? Select “This is my Feishu account” under Pairings & invites.": "승인하면 협업 권한만 부여됩니다. 이미 승인했다면 ‘페어링 및 초대’에서 ‘내 Feishu 계정입니다’를 선택하세요.",
     "Revoke and reissue code": "코드 폐기 및 재발급",
     "Revoke this code and issue a new one?": "현재 코드를 폐기하고 새 코드를 발급할까요?",
     "Link or replace owner": "소유자 연결 또는 변경",
@@ -2217,6 +2229,10 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "이 봇은 현재 워크스페이스에 연결되어 있지 않습니다. 워크스페이스를 전환하거나 아래에서 내 봇을 연결하세요."
   },
   "de": {
+    "This is my Feishu account": "Das ist mein Feishu-Konto",
+    "Confirm that {account} is your Feishu account. The old code will expire. Only this account can redeem the new code.": "Ist {account} dein Feishu-Konto? Der alte Code verfällt. Der neue gilt nur für dieses Konto.",
+    "Send the new code to Odi privately from the confirmed account.": "Sende Odi den neuen Code vom bestätigten Konto per Direktnachricht.",
+    "Approval only allows collaboration. Already approved? Select “This is my Feishu account” under Pairings & invites.": "Die Freigabe erlaubt nur die Zusammenarbeit. Bereits genehmigt? Wähle unter „Kopplungen & Einladungen“ die Option „Das ist mein Feishu-Konto“.",
     "Revoke and reissue code": "Code ersetzen",
     "Revoke this code and issue a new one?": "Bisherigen Code sperren und neuen erstellen?",
     "Link or replace owner": "Inhaber verknüpfen oder ändern",
@@ -2956,6 +2972,10 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Dieser Bot ist in deinem aktuellen Workspace nicht verbunden. Wechsle den Workspace oder verbinde unten deinen eigenen Bot."
   },
   "fr": {
+    "This is my Feishu account": "C’est mon compte Feishu",
+    "Confirm that {account} is your Feishu account. The old code will expire. Only this account can redeem the new code.": "Confirmez-vous que {account} est votre compte Feishu ? L’ancien code expirera. Le nouveau sera réservé à ce compte.",
+    "Send the new code to Odi privately from the confirmed account.": "Envoyez le nouveau code à Odi en privé depuis le compte confirmé.",
+    "Approval only allows collaboration. Already approved? Select “This is my Feishu account” under Pairings & invites.": "L’approbation permet seulement de collaborer. Déjà approuvé ? Dans « Associations et invitations », choisissez « C’est mon compte Feishu ».",
     "Revoke and reissue code": "Remplacer le code",
     "Revoke this code and issue a new one?": "Révoquer le code actuel et en créer un nouveau ?",
     "Link or replace owner": "Associer ou remplacer le propriétaire",
@@ -3695,6 +3715,10 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Ce bot n’est pas connecté dans votre espace de travail actuel. Changez d’espace de travail ou connectez votre propre bot ci-dessous."
   },
   "ru": {
+    "This is my Feishu account": "Это мой аккаунт Feishu",
+    "Confirm that {account} is your Feishu account. The old code will expire. Only this account can redeem the new code.": "Подтвердите, что {account} — ваш аккаунт Feishu. Старый код истечёт. Новый доступен только этому аккаунту.",
+    "Send the new code to Odi privately from the confirmed account.": "Отправьте новый код Odi в личном сообщении с подтверждённого аккаунта.",
+    "Approval only allows collaboration. Already approved? Select “This is my Feishu account” under Pairings & invites.": "Одобрение разрешает только совместную работу. Уже одобрили? В разделе «Привязки и приглашения» выберите «Это мой аккаунт Feishu».",
     "Revoke and reissue code": "Перевыпустить код",
     "Revoke this code and issue a new one?": "Отменить этот код и создать новый?",
     "Link or replace owner": "Привязать или сменить владельца",
@@ -4434,6 +4458,10 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Этот бот не подключён в вашем текущем рабочем пространстве. Переключите рабочее пространство или подключите своего бота ниже."
   },
   "es": {
+    "This is my Feishu account": "Esta es mi cuenta de Feishu",
+    "Confirm that {account} is your Feishu account. The old code will expire. Only this account can redeem the new code.": "¿Confirmas que {account} es tu cuenta de Feishu? El código anterior caducará. El nuevo solo servirá para esta cuenta.",
+    "Send the new code to Odi privately from the confirmed account.": "Envía el nuevo código a Odi por mensaje privado desde la cuenta confirmada.",
+    "Approval only allows collaboration. Already approved? Select “This is my Feishu account” under Pairings & invites.": "La aprobación solo permite colaborar. Si ya aprobaste la solicitud, en «Vinculaciones e invitaciones» selecciona «Esta es mi cuenta de Feishu».",
     "Revoke and reissue code": "Renovar código",
     "Revoke this code and issue a new one?": "¿Anular el código actual y generar otro?",
     "Link or replace owner": "Vincular o cambiar propietario",
@@ -5173,6 +5201,10 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Este bot no está conectado en tu espacio de trabajo actual. Cambia de espacio de trabajo o conecta tu propio bot abajo."
   },
   "pt-BR": {
+    "This is my Feishu account": "Esta é minha conta do Feishu",
+    "Confirm that {account} is your Feishu account. The old code will expire. Only this account can redeem the new code.": "Confirma que {account} é sua conta do Feishu? O código antigo expirará. O novo só valerá para esta conta.",
+    "Send the new code to Odi privately from the confirmed account.": "Envie o novo código à Odi por mensagem privada usando a conta confirmada.",
+    "Approval only allows collaboration. Already approved? Select “This is my Feishu account” under Pairings & invites.": "A aprovação só permite colaborar. Já aprovou? Em “Pareamentos e convites”, selecione “Esta é minha conta do Feishu”.",
     "Revoke and reissue code": "Renovar código",
     "Revoke this code and issue a new one?": "Invalidar o código atual e criar outro?",
     "Link or replace owner": "Vincular ou trocar proprietário",
@@ -5912,6 +5944,10 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Este bot não está conectado no seu espaço de trabalho atual. Troque de espaço de trabalho ou conecte seu próprio bot abaixo."
   },
   "it": {
+    "This is my Feishu account": "Questo è il mio account Feishu",
+    "Confirm that {account} is your Feishu account. The old code will expire. Only this account can redeem the new code.": "Confermi che {account} è il tuo account Feishu? Il vecchio codice scadrà. Quello nuovo sarà valido solo per questo account.",
+    "Send the new code to Odi privately from the confirmed account.": "Invia il nuovo codice a Odi in privato dall’account confermato.",
+    "Approval only allows collaboration. Already approved? Select “This is my Feishu account” under Pairings & invites.": "L’approvazione consente solo di collaborare. Hai già approvato? In «Abbinamenti e inviti» seleziona «Questo è il mio account Feishu».",
     "Revoke and reissue code": "Sostituisci codice",
     "Revoke this code and issue a new one?": "Annullare il codice attuale e crearne uno nuovo?",
     "Link or replace owner": "Collega o cambia proprietario",
@@ -6651,6 +6687,10 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Questo bot non è connesso nella tua area di lavoro attuale. Cambia area di lavoro o collega il tuo bot qui sotto."
   },
   "tr": {
+    "This is my Feishu account": "Bu benim Feishu hesabım",
+    "Confirm that {account} is your Feishu account. The old code will expire. Only this account can redeem the new code.": "{account} sizin Feishu hesabınız mı? Eski kod geçersiz olacak. Yeni kod yalnızca bu hesap için geçerli olacak.",
+    "Send the new code to Odi privately from the confirmed account.": "Onaylanan hesaptan Odi’ye yeni kodu özel mesajla gönderin.",
+    "Approval only allows collaboration. Already approved? Select “This is my Feishu account” under Pairings & invites.": "Onay yalnızca iş birliği izni verir. Zaten onayladıysanız “Eşleştirmeler ve davetler” bölümünde “Bu benim Feishu hesabım” seçeneğini seçin.",
     "Revoke and reissue code": "Kodu yenile",
     "Revoke this code and issue a new one?": "Mevcut kod iptal edilip yenisi oluşturulsun mu?",
     "Link or replace owner": "Sahibi bağla veya değiştir",

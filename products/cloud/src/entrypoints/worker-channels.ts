@@ -529,7 +529,9 @@ export async function deliverChannelCallback(
       await swapCallbackReaction(adapter, channel, outbound, fetchImpl);
     }
     // Best-effort attachment and reaction helpers can absorb transport errors.
-    if (guard && !await guard.check()) return revoke();
+    // A completed send must never be replayed because of a later ownership read.
+    // The transport latches revocation even when an attachment helper catches it.
+    if (guard?.revoked) return revoke();
     const marked = await deps.turnJobs.markCallbackDelivered?.(cb.deliveryId, cb.leaseToken);
     if (marked !== null) {
       await recordAudit('sent');

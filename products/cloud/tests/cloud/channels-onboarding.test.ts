@@ -1291,6 +1291,55 @@ test('Legacy open Feishu membership edits preserve unbound state and the origina
   assert.equal((await service.get(owner, id)).channel.config.ownerSenderId, 'ou_new');
 });
 
+test('Approved Feishu collaborators need creator confirmation and a matching private recovery code', async () => {
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const publicOrigin = 'https://studio.example.test';
+  const router = createChannelRouter({
+    store, coordinator, publicOrigin, runner: makeStubRunner(),
+    fetchImpl: async () => Response.json({ code: 0, tenant_access_token: 'mock', data: { message_id: 'om_sent' } }),
+  });
+  const owner = { workspaceId: 'ws', ownerId: 'creator' };
+  const service = createChannelService({ store, coordinator, router, publicOrigin });
+  const created = await service.create(owner, {
+    platform: 'feishu', credentials: { appId: 'cli_test', appSecret: 'mock' }, config: { accessPolicy: 'pairing' },
+  });
+  const id = created.channel.id;
+  const original = created.ownerClaimCode!;
+  let seq = 0;
+  const send = async (senderId: string, text: string) =>
+    router.handleInbound((await store.getByIdPublic(id))!, {
+      platform: 'feishu', channelId: id, chatId: 'oc_' + senderId, threadKey: 'oc_' + senderId,
+      chatType: 'dm', eventId: String(++seq), isMentioned: true, senderId, text,
+    });
+  const approve = async (sender: string) => {
+    await send(sender, 'hello');
+    const request = (await store.findPendingPairingBySender(id, sender))!;
+    assert.ok(request);
+    await service.decidePairing(owner, id, request.id, true);
+    assert.equal((await service.get(owner, id)).channel.config.ownerSenderId, null);
+    assert.equal((await send(sender, original)).handled, false);
+    return request.id;
+  };
+  await approve('ou_member');
+  const recoveryPairingId = await approve('ou_self');
+  const expected = { ownerSenderId: null, ownerBindingId: null, recoveryPairingId };
+  await assert.rejects(service.issueOwnerClaim({ ...owner, ownerId: crypto.randomUUID() }, id, expected));
+  await assert.rejects(service.issueOwnerClaim(owner, id, { ...expected, recoveryPairingId: crypto.randomUUID() }));
+  const fresh = (await service.issueOwnerClaim(owner, id, expected)).channel.ownerClaimCode!.code;
+  assert.notEqual(fresh, original);
+  await assert.rejects(service.issueOwnerClaim(owner, id, expected));
+  assert.equal((await send('ou_other', fresh)).handled, false);
+  assert.equal((await send('ou_member', fresh)).handled, false);
+  assert.equal((await send('ou_self', original)).handled, false);
+  assert.equal((await send('ou_self', fresh)).handled, true);
+  const bound = (await service.get(owner, id)).channel;
+  assert.equal(bound.config.ownerSenderId, 'ou_self');
+  assert.deepEqual(bound.config.collaboratorSenders, ['ou_member']);
+  assert.equal(bound.config.ownerRecoverySenderId, undefined);
+  assert.equal(bound.ownerClaimCode, undefined);
+});
+
 test('Open Feishu channels keep owner redemption private, single-use and independent of access', async () => {
   const store = makeMemoryStore();
   const coordinator = createLocalChannelCoordinator();

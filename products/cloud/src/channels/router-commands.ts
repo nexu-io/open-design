@@ -26,6 +26,7 @@ import {
 } from './router-helpers.ts';
 import {
   CHANNEL_SLASH_COMMANDS,
+  canRedeemFeishuOwnerCode,
   hasBoundChannelOwner,
   isBoundChannelOwner,
   matchesPrivateBinding,
@@ -79,8 +80,7 @@ export async function handleJoinOrClaimCommand(params: {
     && pairing.role === 'owner'
     && !pairing.externalSenderId
     && (channel.platform !== 'feishu' || (
-      latestBeforeClaim.enabled && /^ou_[A-Za-z0-9_-]+$/.test(event.senderId)
-      && !latestBeforeClaim.config.collaboratorSenders?.includes(event.senderId)
+      latestBeforeClaim.enabled && canRedeemFeishuOwnerCode(latestBeforeClaim.config, event.senderId)
     ))
     && !hasExistingOwner;
   const allowedKind = isClaimableOwnerCode || pairing?.kind === 'collaborator_invite';
@@ -177,7 +177,7 @@ export async function handleJoinOrClaimCommand(params: {
       expectedConfig: latestChannel.config,
       config: {
         ...latestChannel.config,
-        ...(ownerClaim ? { ownerSenderId: event.senderId } : {}),
+        ...(ownerClaim ? { ownerSenderId: event.senderId, ownerRecoverySenderId: undefined } : {}),
         allowedSenders: nextAllowed,
         ...(nextCollaborators !== undefined ? { collaboratorSenders: nextCollaborators } : {}),
       },
@@ -461,7 +461,10 @@ export async function handleChannelSlashCommand(params: {
     const approvalKey = channel.platform === 'feishu'
       ? JSON.stringify([event.senderId, channel.config.ownerBindingId, approvalSessionId, targetApproval.id])
       : targetApproval.id;
-    const approvalClaimed = await coordinator.claimEventDedup(channel.id, `approval:${approvalKey}`, 300);
+    // The durable queue already serializes these decisions. A separate five-minute
+    // lock would prevent recovery from a failed or cancelled attempt.
+    const approvalClaimed = (channel.platform === 'feishu' && runner.durableFeishuApprovals)
+      || await coordinator.claimEventDedup(channel.id, `approval:${approvalKey}`, 300);
     if (!approvalClaimed) {
       const replies = await emitChannelReplies(deps, fetchImpl, channel, event, [{
         chatId: event.chatId,

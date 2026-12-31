@@ -95,6 +95,13 @@ export type CloudTurnJobPortOptions = {
   maxCallbackAttempts?: number;
 };
 
+function retriedFeishuApproval(payload: unknown) {
+  const p = payload as { kind?: string; inboundContext?: { platform?: string } } | null;
+  if ((p?.kind === 'answer_approval' || p?.kind === 'pa_answer_approval')
+    && p.inboundContext?.platform === 'feishu') return { ...p, verifyPending: true };
+  return undefined;
+}
+
 export interface CloudTurnJobPort {
   submit(input: {
     idempotencyKey: string;
@@ -341,8 +348,10 @@ export function createInMemoryCloudTurnJobPort(
     callbacks,
     chatJobs,
     async submit(input) {
-      const previous = [...jobs.values()].find((job) => job.idempotencyKey === input.idempotencyKey);
-      if (previous) {
+      const previous = [...jobs.values()].reverse().find((job) => job.idempotencyKey === input.idempotencyKey);
+      const retry = previous?.status === 'failed' || previous?.status === 'cancelled'
+        ? retriedFeishuApproval(input.payload) : undefined;
+      if (previous && !retry) {
         if (input.chatId) chatJobs.set(input.chatId, previous.id);
         return { ...previous };
       }
@@ -354,7 +363,7 @@ export function createInMemoryCloudTurnJobPort(
         channelId: input.channelId,
         platform: inferTurnJobPlatform(input.payload),
         ...(input.originSenderId ? { originSenderId: input.originSenderId } : {}),
-        payload: input.payload,
+        payload: retry ?? input.payload,
         status: 'queued',
         attempts: 0,
         maxAttempts: maxJobAttempts,
@@ -652,16 +661,18 @@ export function createInMemoryCloudTurnJobPort(
   };
 }
 
+// Owner-bound jobs and callbacks require binding-aware consumers. Keep all indices
+// (including lease recovery and delayed retries) separate from legacy workers.
 export const TURN_JOB_REDIS_KEYS = {
-  JOB_PREFIX: 'og:turnjob:',
-  JOB_IDEM_PREFIX: 'og:turnjob:idem:',
-  JOB_CHAT_PREFIX: 'og:turnjob:chat:',
-  JOB_QUEUE_KEY: 'og:turnjob:queue',
-  JOB_PROCESSING_KEY: 'og:turnjob:processing',
-  JOB_LEASES_KEY: 'og:turnjob:leases',
-  CB_ITEM_PREFIX: 'og:turnjob:cb:item:',
-  CB_DUE_KEY: 'og:turnjob:cb:due',
-  CB_DLQ_KEY: 'og:turnjob:cb:dlq',
+  JOB_PREFIX: 'og:turnjob:v2:',
+  JOB_IDEM_PREFIX: 'og:turnjob:v2:idem:',
+  JOB_CHAT_PREFIX: 'og:turnjob:v2:chat:',
+  JOB_QUEUE_KEY: 'og:turnjob:v2:queue',
+  JOB_PROCESSING_KEY: 'og:turnjob:v2:processing',
+  JOB_LEASES_KEY: 'og:turnjob:v2:leases',
+  CB_ITEM_PREFIX: 'og:turnjob:v2:cb:item:',
+  CB_DUE_KEY: 'og:turnjob:v2:cb:due',
+  CB_DLQ_KEY: 'og:turnjob:v2:cb:dlq',
 } as const;
 
 const {
@@ -679,14 +690,20 @@ const {
 const JOB_SUBMIT_LUA = `
 -- JOB_SUBMIT_LUA
 local ttl = tonumber(ARGV[9])
+local retried = false
 local existingId = redis.call("GET", KEYS[1])
 if existingId then
   local existingKey = ARGV[10] .. existingId
   if redis.call("EXISTS", existingKey) == 1 then
-    if ARGV[11] == "1" then
-      redis.call("SET", KEYS[4], existingId, "EX", ttl)
+    local status = redis.call("HGET", existingKey, "status")
+    if ARGV[12] ~= "" and (status == "failed" or status == "cancelled") then
+      retried = true
+    else
+      if ARGV[11] == "1" then
+        redis.call("SET", KEYS[4], existingId, "EX", ttl)
+      end
+      return {0, existingId}
     end
-    return {0, existingId}
   end
 end
 redis.call("HSET", KEYS[2],
@@ -694,7 +711,7 @@ redis.call("HSET", KEYS[2],
   "idempotencyKey", ARGV[2],
   "workspaceId", ARGV[3],
   "channelId", ARGV[4],
-  "payload", ARGV[6],
+  "payload", retried and ARGV[12] or ARGV[6],
   "status", "queued",
   "attempts", "0",
   "maxAttempts", ARGV[8],
@@ -710,7 +727,7 @@ redis.call("RPUSH", KEYS[3], ARGV[1])
 if ARGV[11] == "1" then
   redis.call("SET", KEYS[4], ARGV[1], "EX", ttl)
 end
-return {1, ARGV[1]}
+return {retried and 2 or 1, ARGV[1]}
 `;
 
 const JOB_REAP_LEASES_LUA = `
@@ -1198,6 +1215,7 @@ export function createRedisCloudTurnJobPort(
     async submit(input) {
       const jobId = randomUUID();
       const nowIso = new Date().toISOString();
+      const retry = retriedFeishuApproval(input.payload);
       const hasChatMap = Boolean(input.chatId);
       const chatMapKey = hasChatMap ? `${JOB_CHAT_PREFIX}${input.chatId}` : `${JOB_CHAT_PREFIX}__none__`;
       const result = (await redis.eval(
@@ -1218,6 +1236,7 @@ export function createRedisCloudTurnJobPort(
         String(JOB_RECORD_TTL_SEC),
         JOB_PREFIX,
         hasChatMap ? '1' : '0',
+        retry ? JSON.stringify(retry) : '',
       )) as [number, string];
 
       const [createdFlag, winnerId] = Array.isArray(result) ? result : [1, jobId];
@@ -1233,7 +1252,7 @@ export function createRedisCloudTurnJobPort(
         channelId: input.channelId,
         platform: inferTurnJobPlatform(input.payload),
         ...(input.originSenderId ? { originSenderId: input.originSenderId } : {}),
-        payload: input.payload,
+        payload: Number(createdFlag) === 2 ? retry : input.payload,
         status: 'queued',
         attempts: 0,
         maxAttempts: maxJobAttempts,

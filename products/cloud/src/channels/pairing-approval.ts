@@ -327,16 +327,16 @@ export async function handlePairingRequiredPolicy(params: {
         chatId: event.chatId,
         threadId: event.threadId,
         replyToMessageId: event.messageId,
-        title: copy.pairingRequiredTitle,
-        subtitle: copy.pairingRequiredSubtitle,
+        title: channel.platform === 'feishu' ? copy.feishuFirstAccessTitle : copy.pairingRequiredTitle,
+        subtitle: channel.platform === 'feishu' ? channel.name : copy.pairingRequiredSubtitle,
         statusLabel: copy.pairingRequiredStatus,
         cardTone: 'approval',
         forceCard: true,
-        text: formatChannelTemplate(copy.pairingRequiredOwnerText, {
+        text: formatChannelTemplate(channel.platform === 'feishu' ? copy.feishuFirstAccess : copy.pairingRequiredOwnerText, {
           code: pairing.code,
           channelName: channel.name,
         }),
-        footer: copy.pairingRequiredOwnerFooter,
+        footer: channel.platform === 'feishu' ? undefined : copy.pairingRequiredOwnerFooter,
         ...(links.length > 0 ? { links } : {}),
         contextMeta: event.contextMeta,
       }

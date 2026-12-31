@@ -303,7 +303,7 @@ export type ChannelStorePort = {
   deleteSession: (channelId: string, externalThreadKey: string) => Promise<void>;
   listSessions: (channelId: string, limit?: number) => Promise<ChannelSessionRecord[]>;
 
-  listPairings: (channelId: string, limit?: number) => Promise<ChannelPairingRecord[]>;
+  listPairings: (channelId: string, limit?: number, includeApprovedFor?: string[]) => Promise<ChannelPairingRecord[]>;
   findPendingPairingBySender: (channelId: string, externalSenderId: string) => Promise<ChannelPairingRecord | null>;
   findPairingByCode: (channelId: string, code: string) => Promise<ChannelPairingRecord | null>;
   findPairingById: (channelId: string, pairingId: string) => Promise<ChannelPairingRecord | null>;
@@ -422,6 +422,7 @@ export type ChannelTurnInboundContext = {
 };
 
 export type ChannelSuperAgentRunner = {
+  durableFeishuApprovals?: boolean;
   runTurn: (
     owner: ChannelOwner,
     input: {
@@ -522,6 +523,15 @@ export function isBoundChannelOwner(
   const collaborators = config.collaboratorSenders ?? [];
   if (config.domain && config.allowedSenders.filter(id => !collaborators.includes(id)).length !== 1) return false;
   return config.allowedSenders.includes(senderId) && !collaborators.includes(senderId);
+}
+
+export function canRedeemFeishuOwnerCode(config: ChannelConfig, sender: string): boolean {
+  if (!/^ou_[A-Za-z0-9_-]+$/.test(sender) || hasBoundChannelOwner(config)) return false;
+  if (config.ownerRecoverySenderId) {
+    return sender === config.ownerRecoverySenderId && !!config.collaboratorSenders?.includes(sender)
+      && config.allowedSenders.includes(sender);
+  }
+  return !config.collaboratorSenders?.includes(sender);
 }
 
 export function matchesPrivateBinding(channel: DecryptedChannel, sender: string | undefined, bindingId: unknown) {

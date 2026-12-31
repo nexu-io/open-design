@@ -180,6 +180,7 @@ export function createWorkerTurnJobBridge(
   };
 
   const runner: ChannelSuperAgentRunner = {
+    durableFeishuApprovals: true,
     async runTurn(owner, input) {
       const activeCtx = inboundContextStorage.getStore();
       const ack = activeCtx?.awaitInitialAck
@@ -933,6 +934,18 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
         });
       }
     };
+    const checkPendingDecision = async () => {
+      await checkApproval();
+      if ((payload.kind !== 'answer_approval' && payload.kind !== 'pa_answer_approval')
+        || !approvalCtx || (!payload.verifyPending && (job.attempts ?? 1) <= 1)) return;
+      const current = payload.kind === 'answer_approval'
+        ? await runner.getChat(payload.owner, payload.chatId)
+        : await sessions.inspectSession(payload.owner, payload.chatId);
+      if (!current?.approvals.some(item => item.id === payload.approvalId)) {
+        throw new CloudError('REVISION_CONFLICT', 'Approval is no longer pending.', { status: 409 });
+      }
+      await checkApproval();
+    };
     const isStopCommand = payload.kind === 'abort_turn' || payload.kind === 'pa_stop_session';
     if (!isStopCommand && !(await validateLiveChannelAccess(job.channelId, originSenderId, binding))) {
       logChannelStructured('warn', {
@@ -1107,7 +1120,8 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
         }
         case 'answer_approval': {
           const result = await withJobHeartbeat(job.id, async () => {
-            await checkApproval();
+            if (payload.resumeChatId) await checkApproval();
+            else await checkPendingDecision();
             const initial: ChannelSuperAgentTurnResult = payload.resumeChatId
               ? { chatId: payload.resumeChatId, state: 'running', assistantText: '', artifacts: [], approvals: [] }
               : await runner.answerApproval(payload.owner, payload.chatId, payload.approvalId, payload.approved);
@@ -1299,7 +1313,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
         }
         case 'pa_answer_approval': {
           const result = await withJobHeartbeat(job.id, async () => {
-            await checkApproval();
+            await checkPendingDecision();
             return sessions.answerSessionApproval(
               payload.owner,
               payload.chatId,

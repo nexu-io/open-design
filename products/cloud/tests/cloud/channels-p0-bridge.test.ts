@@ -175,10 +175,12 @@ function createFakeTurnJobRedis(): FakeRedisInspection {
 
       if (script.includes('-- JOB_SUBMIT_LUA')) {
         const [idemKey, jobKey, queueKey, chatMapKey] = keys as [string, string, string, string];
-        const [jobId, idempotencyKey, workspaceId, channelId, originSenderId, payloadJson, nowIso, maxAttempts, ttlRaw, jobPrefix, hasChatMap] = argv;
+        const [jobId, idempotencyKey, workspaceId, channelId, originSenderId, payloadJson, nowIso, maxAttempts, ttlRaw, jobPrefix, hasChatMap, retryJson] = argv;
         const ttl = Number(ttlRaw);
         const existingId = getString(idemKey);
-        if (existingId && getHash(`${jobPrefix}${existingId}`)) {
+        const previous = existingId && getHash(`${jobPrefix}${existingId}`);
+        const retry = previous && retryJson && ['failed', 'cancelled'].includes(previous.get('status') ?? '');
+        if (existingId && previous && !retry) {
           if (hasChatMap === '1') setString(chatMapKey, existingId, ttl);
           return [0, existingId];
         }
@@ -187,7 +189,7 @@ function createFakeTurnJobRedis(): FakeRedisInspection {
         entry.fields.set('idempotencyKey', idempotencyKey!);
         entry.fields.set('workspaceId', workspaceId!);
         entry.fields.set('channelId', channelId!);
-        entry.fields.set('payload', payloadJson!);
+        entry.fields.set('payload', retry ? retryJson! : payloadJson!);
         entry.fields.set('status', 'queued');
         entry.fields.set('attempts', '0');
         entry.fields.set('maxAttempts', maxAttempts!);
@@ -197,7 +199,7 @@ function createFakeTurnJobRedis(): FakeRedisInspection {
         setString(idemKey, jobId!, ttl);
         rpushList(queueKey, jobId!);
         if (hasChatMap === '1') setString(chatMapKey, jobId!, ttl);
-        return [1, jobId!];
+        return [retry ? 2 : 1, jobId!];
       }
 
       if (script.includes('-- JOB_REAP_LEASES_LUA')) {
@@ -2605,6 +2607,90 @@ test('Polish: deliverChannelCallback skips duplicate revocation audit when markC
   );
   assert.equal(appended.length, 1);
   assert.equal(appended[0]?.title, 'Approval check');
+});
+
+test('Feishu accepted sends do not depend on another owner lookup', async () => {
+  const port = createInMemoryCloudTurnJobPort();
+  const channel = makeTestChannel({ config: normalizeChannelConfig('feishu', {
+    accessPolicy: 'open', ownerSenderId: 'ou_A', ownerBindingId: 'original',
+  }) });
+  await port.enqueueCallback!({ deliveryId: 'accepted', jobId: 'job', originSenderId: 'ou_A',
+    channelId: channel.id, platform: 'feishu', payload: { chatId: 'oc_A', text: 'done',
+      contextMeta: { requiresOwner: true, ownerBindingId: 'original' } } });
+  const [callback] = await port.claimPendingCallbacks!(1);
+  let accepted = 0;
+  const outcome = await deliverChannelCallback(callback!, {
+    turnJobs: port, workerId: 'test', store: { getByIdPublic: async () => {
+      if (accepted) throw new Error('temporary lookup failure');
+      return channel;
+    } },
+    fetchImpl: async input => {
+      if (String(input).includes('/messages')) accepted++;
+      return Response.json({ code: 0, tenant_access_token: 'mock', data: { message_id: 'om_done' } });
+    },
+  });
+  assert.equal(accepted, 1);
+  assert.equal(outcome, 'delivered');
+  assert.deepEqual(await port.claimPendingCallbacks!(1), []);
+});
+
+test('Failed Feishu decisions retry once only while the approval remains pending', async () => {
+  for (const mode of ['direct', 'personal']) {
+    for (const pending of [true, false]) {
+      const port = createInMemoryCloudTurnJobPort();
+      const channel = makeTestChannel({ config: normalizeChannelConfig('feishu', {
+        accessPolicy: 'open', ownerSenderId: 'ou_A', ownerBindingId: 'original',
+      }) });
+      const owner = { ownerId: channel.ownerId, workspaceId: channel.workspaceId };
+      const bridge = createWorkerTurnJobBridge(port, { syncTimeoutMs: 2000 });
+      const decide = (approve: boolean) => runWithChannelInboundContext({
+        platform: 'feishu', channelId: channel.id, senderId: 'ou_A', chatType: 'dm',
+        chatId: 'oc_A', threadKey: 'oc_A', contextMeta: { ownerBindingId: 'original' },
+      }, () => mode === 'direct'
+        ? bridge.runner.answerApproval(owner, 'chat', 'approval', approve)
+        : bridge.sessions.answerSessionApproval(owner, 'chat', 'approval', approve)).catch(err => err);
+      let calls = 0;
+      const apply = async () => {
+        if (++calls === 1) throw new Error('503');
+        return { chatId: 'chat', state: 'idle', assistantText: 'done', approvals: [], artifacts: [] };
+      };
+      const inspect = async () => ({ approvals: pending ? [{ id: 'approval' }] : [] });
+      const runner = { answerApproval: apply, getChat: inspect } as never;
+      const handler = createTurnJobConsumerHandler({
+        turnJobs: port, runner, sessions: { answerSessionApproval: apply, inspectSession: inspect } as never,
+        routerDeps: { store: { getByIdPublic: async () => channel } as never, runner,
+          coordinator: createLocalChannelCoordinator(), publicOrigin: 'https://studio.example.test' },
+      });
+      for (const first of [true, false]) {
+        const actions = first ? [decide(true)] : [decide(false), decide(true)];
+        await new Promise(resolve => setImmediate(resolve));
+        const job = await port.claimNextJob!();
+        assert.ok(job);
+        assert.equal(await port.claimNextJob!(), null);
+        await handler(job);
+        await Promise.all(actions);
+        assert.equal((await port.getJob!(job.id))?.status, !first && pending ? 'completed' : 'failed');
+      }
+      assert.equal(calls, pending ? 2 : 1);
+      if (pending) {
+        await decide(true);
+        assert.equal(await port.claimNextJob!(), null);
+      }
+    }
+  }
+});
+
+test('Cancelled Feishu approval retries coalesce and require pending verification', async () => {
+  for (const port of [createInMemoryCloudTurnJobPort(), createRedisCloudTurnJobPort(createFakeTurnJobRedis().redis)]) {
+    const input = { idempotencyKey: 'approval:cancel', workspaceId: 'ws', channelId: 'ch',
+      payload: { kind: 'pa_answer_approval', inboundContext: { platform: 'feishu' } } };
+    const first = await port.submit(input);
+    assert.equal(await port.cancel(first.id), true);
+    const [retry, duplicate] = await Promise.all([port.submit(input), port.submit(input)]);
+    assert.notEqual(retry.id, first.id);
+    assert.equal(duplicate.id, retry.id);
+    assert.deepEqual(retry.payload, { ...input.payload, verifyPending: true });
+  }
 });
 
 test('Open Feishu drops stale owner work at queue, completion, callback and retry boundaries', async () => {

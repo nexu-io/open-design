@@ -29,7 +29,7 @@ export type ChannelSavedCardProps = {
   decidingPairingId: string | null;
   creatingInvite: boolean;
   lastInviteCode: string | null;
-  onOwnerClaim?: (channel: ChannelSummary) => Promise<void>;
+  onOwnerClaim?: (channel: ChannelSummary, recovery?: ChannelPairingRecord) => Promise<void>;
   onToggleEnabled: (channel: ChannelSummary, enabled: boolean) => Promise<void>;
   onTestSaved: (channel: ChannelSummary) => Promise<void>;
   onTogglePairings: (channelId: string) => Promise<void>;
@@ -131,6 +131,9 @@ export function ChannelSavedCard({
             <RemixIcon name="shield-check-line" size={15} className="om-channel-owner-claim-icon" />
             <div>
               <strong>{t(channel.platform === 'feishu' ? 'Link your Feishu account as owner' : 'Link your account')}</strong>
+              {channel.platform === 'feishu' && <p>{channel.config.ownerRecoverySenderId
+                ? t('Send the new code to Odi privately from the confirmed account.')
+                : t('Approval only allows collaboration. Already approved? Select “This is my Feishu account” under Pairings & invites.')}</p>}
               <p>{t(channel.platform === 'feishu'
                 ? 'Send this code privately to Odi from your Feishu account within 24 hours. Do not share it.'
                 : 'Send this code to this bot in DM (valid 24h)')}</p>
@@ -382,6 +385,15 @@ export function ChannelSavedCard({
                         </span>
                       </div>
                     </div>
+                    {onOwnerClaim && channel.platform === 'feishu' && !channel.config.ownerSenderId
+                      && pairing.kind === 'pairing_request' && pairing.status === 'approved' && pairing.externalSenderId
+                      && channel.config.collaboratorSenders?.includes(pairing.externalSenderId)
+                      && channel.config.allowedSenders.includes(pairing.externalSenderId) && (
+                      <Button variant="plain" type="button" disabled={busy}
+                        onClick={() => void onOwnerClaim(channel, pairing)}>
+                        {t('This is my Feishu account')}
+                      </Button>
+                    )}
                     {canDecide && (
                       <div className="om-channel-pairing-actions">
                         <Button

@@ -17,7 +17,7 @@ import {
   deriveChannelBotUniqueKey,
   isPgBotUniqueViolation,
 } from '../bot-identity-key.ts';
-import { hasBoundChannelOwner, isBoundChannelOwner } from '../types.ts';
+import { canRedeemFeishuOwnerCode, hasBoundChannelOwner, isBoundChannelOwner } from '../types.ts';
 import { generateFeishuOwnerCode } from '../crypto.ts';
 import type { ChannelCredentialCipher } from '../crypto.ts';
 import type {
@@ -454,7 +454,7 @@ export function createPgChannelStore(db: Database, cipher: ChannelCredentialCiph
       return rows.map(toSessionRecord);
     },
 
-    async listPairings(channelId: string, limit = 50) {
+    async listPairings(channelId: string, limit = 50, includeApprovedFor?: string[]) {
       const bounded = Math.min(100, Math.max(1, Math.floor(limit)));
       const rows = await db
         .select()
@@ -462,6 +462,19 @@ export function createPgChannelStore(db: Database, cipher: ChannelCredentialCiph
         .where(eq(channelPairings.channelId, channelId))
         .orderBy(desc(channelPairings.createdAt))
         .limit(bounded);
+      // Keep the recovery action reachable after an approval leaves the recent page.
+      if (rows.length === bounded && includeApprovedFor?.length) {
+        const visible = new Set(rows.filter(row => row.kind === 'pairing_request' && row.status === 'approved')
+          .map(row => row.externalSenderId));
+        const missing = includeApprovedFor.filter(sender => !visible.has(sender));
+        if (missing.length) {
+          const older = await db.selectDistinctOn([channelPairings.externalSenderId]).from(channelPairings)
+            .where(and(eq(channelPairings.channelId, channelId), eq(channelPairings.kind, 'pairing_request'),
+              eq(channelPairings.status, 'approved'), inArray(channelPairings.externalSenderId, missing)))
+            .orderBy(channelPairings.externalSenderId, desc(channelPairings.createdAt));
+          rows.push(...older);
+        }
+      }
       return rows.map(toPairingRecord);
     },
 
@@ -598,8 +611,7 @@ export function createPgChannelStore(db: Database, cipher: ChannelCredentialCiph
           eq(channels.id, channel.id), eq(channels.workspaceId, channel.workspaceId),
           eq(channels.ownerId, channel.ownerId), eq(channels.platform, 'feishu'),
         )).for('update');
-        if (!current?.enabled || hasBoundChannelOwner(current.configJson)
-          || current.configJson.collaboratorSenders?.includes(senderId)
+        if (!current?.enabled || !canRedeemFeishuOwnerCode(current.configJson, senderId)
           || current.botUniqueKey !== channel.botUniqueKey) return false;
         const now = new Date();
         const pending = and(
@@ -612,7 +624,7 @@ export function createPgChannelStore(db: Database, cipher: ChannelCredentialCiph
         if (!claimed) return false;
         const config = current.configJson;
         await tx.update(channels).set({ configJson: {
-          ...config, ownerSenderId: senderId, allowedSenders: [...new Set([senderId, ...config.allowedSenders])],
+          ...config, ownerRecoverySenderId: undefined, ownerSenderId: senderId, allowedSenders: [...new Set([senderId, ...config.allowedSenders])],
           collaboratorSenders: (config.collaboratorSenders ?? []).filter((id) => id !== senderId),
         }, updatedAt: now }).where(eq(channels.id, channel.id));
         await tx.update(channelPairings).set({ status: 'expired', updatedAt: now }).where(pending);

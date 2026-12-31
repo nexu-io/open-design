@@ -148,6 +148,8 @@ export type ChannelConfig = {
   ownerSenderId?: string | null;
   /** Rotates on disconnect or credential reset, including rebind to the same sender. */
   ownerBindingId?: string;
+  /** Server-selected Feishu account for a creator-confirmed recovery code. */
+  ownerRecoverySenderId?: string;
   domain?: 'feishu' | 'lark';
   sandbox?: boolean;
   wechatMode?: 'ilink' | 'wecom';
