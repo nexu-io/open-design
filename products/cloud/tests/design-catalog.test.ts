@@ -258,6 +258,14 @@ test('library/design enforces 200 KB per-file limit and keeps attribution notice
   assert(deckGuide.includes('od:slide-state'), 'deck guide must document the deck host protocol');
 });
 
+test('Design imports recognize audio and video extensions', () => {
+  assert.equal(designMimeFor('clip.MP4'), 'video/mp4');
+  assert.equal(designMimeFor('clip.webm'), 'video/webm');
+  assert.equal(designMimeFor('song.mp3'), 'audio/mpeg');
+  assert.equal(designMimeFor('song.wav'), 'audio/wav');
+  assert.equal(designMimeFor('song.ogg'), 'audio/ogg');
+});
+
 test('designPreviewHeaders enforces strict CSP sandbox on SVG and XML media types', () => {
   for (const mime of [
     'image/svg+xml',
