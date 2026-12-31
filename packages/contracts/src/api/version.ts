@@ -29,6 +29,20 @@ export interface AppVersionInfo {
   capabilities?: AppRuntimeCapabilities;
 }
 
+/**
+ * Identity of the installation this client is talking to.
+ *
+ * `name` comes from the daemon's `OD_INSTANCE_NAME` and is already normalized
+ * there (trimmed, whitespace collapsed, control characters removed, capped
+ * length). `null` means no name is configured and surfaces keep the product
+ * name. Render it as text, never as HTML.
+ */
+export interface AppInstanceInfo {
+  name: string | null;
+}
+
 export interface AppVersionResponse {
   version: AppVersionInfo;
+  /** Optional so a newer client keeps working against an older daemon. */
+  instance?: AppInstanceInfo;
 }
