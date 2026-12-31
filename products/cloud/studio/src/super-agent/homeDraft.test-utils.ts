@@ -12,7 +12,7 @@ beforeEach(() => {
 export async function seedHomeDraft(label: string) {
   const starter = getStudioPromptStarters('default', 'en').find(item => item.label === label);
   const props = vi.mocked(home.CreationHome).mock.lastCall?.[0];
-  if (!starter || !props) throw new Error(`Missing home draft fixture: ${label}`);
+  if (!starter || !props || !('onHomePrompt' in props)) throw new Error(`Missing home draft fixture: ${label}`);
   const apply: (text: string, starter: StudioPromptStarter) => void = props.onHomePrompt;
   await act(async () => apply(starter.prompt, starter));
 }

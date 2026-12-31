@@ -17,8 +17,8 @@
 
 .ringTrack {
   fill: none;
-  stroke: var(--motion-text);
-  stroke-opacity: 0.18;
+  stroke: light-dark(var(--motion-border-subtle), var(--motion-border-faint));
+  stroke-opacity: 1;
   stroke-width: 2;
 }
 
@@ -34,59 +34,64 @@
 
 .ringFill {
   fill: none;
-  stroke: var(--motion-strong);
-  stroke-opacity: 0.72;
+  stroke: var(--motion-promo-green-accent);
+  stroke-opacity: 1;
   stroke-width: 2;
   stroke-linecap: round;
   transition: stroke var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 :global([data-theme="paper"]) .ringFill {
-  stroke: var(--motion-strong);
-  stroke-opacity: 0.56;
+  stroke: var(--motion-promo-green-accent);
+  stroke-opacity: 1;
 }
 
 .ringFill[data-low="true"] {
   stroke: var(--motion-danger);
-  stroke-opacity: 0.86;
+  stroke-opacity: 0.92;
 }
 
 :global([data-theme="paper"]) .ringFill[data-low="true"] {
   stroke: var(--motion-danger);
-  stroke-opacity: 0.88;
+  stroke-opacity: 0.92;
 }
 
-/* The initial on a calm neutral disc (20px inside 28px = clean breathing gap to the outer 2px ring). */
+/* The initial on a pure neutral dark disc (20px inside 28px = clean breathing gap to the outer 2px spring-green ring). */
 .face {
   position: relative;
   display: grid;
   place-items: center;
   width: 20px;
   height: 20px;
+  box-sizing: border-box;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--motion-text) 14%, var(--motion-panel));
+  border: 1px solid light-dark(var(--motion-border-subtle), var(--motion-border-faint));
+  background: light-dark(var(--motion-neutral-n2), var(--motion-neutral-n11));
   color: var(--motion-strong);
   font-size: var(--od-text-xs);
   font-weight: var(--motion-weight-semibold);
   line-height: 1;
-  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    border-color var(--motion-duration-fast) var(--motion-ease-out);
 }
 
 :global(.om-account-trigger:is(:hover, :focus-visible, [aria-expanded="true"])) .face {
-  background: light-dark(color-mix(in srgb, var(--motion-text) 20%, var(--motion-panel)), var(--motion-hover));
+  background: light-dark(var(--motion-neutral-n3), var(--motion-video-ink));
 }
 
 :global([data-theme="paper"]) .face {
-  background: color-mix(in srgb, var(--motion-text) 10%, var(--motion-bg));
+  border-color: var(--motion-border-subtle);
+  background: var(--motion-neutral-n2);
   color: var(--motion-strong);
 }
 
 :global([data-theme="paper"]) :global(.om-account-trigger:is(:hover, :focus-visible, [aria-expanded="true"])) .face {
-  background: color-mix(in srgb, var(--motion-text) 14%, var(--motion-bg));
+  background: var(--motion-neutral-n3);
 }
 
 /* D2: Clean single-line solid progress bar row in the account menu */
-.item.item { display: block; padding-block: var(--motion-space-10); }
+:global([data-motion-studio]) :global(.om-menu-panel) .item.item { display: block; padding-block: var(--motion-space-6); }
 .row {
   display: flex;
   align-items: center;
@@ -112,7 +117,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--motion-text) 10%, transparent);
 }
-.fill { display: block; height: 100%; border-radius: inherit; background: var(--motion-brand); }
+.fill { display: block; height: 100%; border-radius: inherit; background: var(--motion-promo-green-accent); }
 .fill[data-low] { background: var(--motion-warning); }
 
 /* Account menu identity: name over the plan. */
@@ -121,7 +126,7 @@
 .wallet { display: block; margin-top: var(--motion-space-6); color: var(--motion-muted); font-size: 11px; opacity: 0.78; font-variant-numeric: tabular-nums; }
 
 /* D3: Pure top-up row for Ultra low-balance state */
-.ultraTopUpItem.ultraTopUpItem {
+:global([data-motion-studio]) :global(.om-menu-panel) .ultraTopUpItem.ultraTopUpItem {
   display: block;
   margin: var(--motion-space-2) var(--motion-space-8) var(--motion-space-6);
   padding: var(--od-space-8) var(--od-space-10);
@@ -132,87 +137,81 @@
   text-decoration: none;
 }
 
-.ultraTopUpItem.ultraTopUpItem:hover,
-.ultraTopUpItem.ultraTopUpItem[data-highlighted] {
+:global([data-motion-studio]) :global(.om-menu-panel) .ultraTopUpItem.ultraTopUpItem:hover,
+:global([data-motion-studio]) :global(.om-menu-panel) .ultraTopUpItem.ultraTopUpItem[data-highlighted] {
   background: color-mix(in srgb, var(--motion-danger) 20%, var(--motion-panel));
   color: var(--motion-danger);
 }
 
-/* D3: Year-End campaign / low-quota tiered purple upgrade card inside the account menu. */
-.yearEndItem.yearEndItem {
+/* Year-End campaign / low-quota promo row inside the account menu (Pricing 2026 vivid cool spring-green bottom glow).
+ * Scope-locked to .yearEndItem only — avatar ring, balance card and ultra top-up row remain unchanged. */
+:global([data-motion-studio]) :global(.om-menu-panel) .yearEndItem.yearEndItem {
   display: block;
-  margin: var(--motion-space-2) var(--motion-space-8) var(--motion-space-6);
-  padding: 9px 9px;
-  border: 0;
-  border-radius: 9px;
-  background: linear-gradient(
-    108deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 54%, var(--motion-panel)) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-neon) 62%, var(--motion-panel)) 100%
-  );
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 16%, transparent),
-    0 4px 14px color-mix(in srgb, var(--motion-yearend-arcade-neon) 20%, transparent);
-  color: var(--motion-yearend-arcade-white);
+  margin: var(--motion-space-6) 0;
+  padding: var(--motion-space-10);
+  border: 1px solid var(--motion-promo-green-border);
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-promo-vivid-bg);
+  background-clip: padding-box;
+  box-shadow: none;
+  color: var(--motion-strong);
   text-decoration: none;
-  transition: background var(--motion-duration-fast) var(--motion-ease-out), box-shadow var(--motion-duration-fast) var(--motion-ease-out);
+  transition:
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-out);
 }
 
-.yearEndItem.yearEndItem:hover,
-.yearEndItem.yearEndItem[data-highlighted] {
-  background: linear-gradient(
-    108deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 68%, var(--motion-panel)) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-neon) 76%, var(--motion-panel)) 100%
-  );
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 20%, transparent),
-    0 6px 18px color-mix(in srgb, var(--motion-yearend-arcade-neon) 28%, transparent);
-  color: var(--motion-yearend-arcade-white);
+:global([data-motion-studio]) :global(.om-menu-panel) .yearEndItem.yearEndItem:hover,
+:global([data-motion-studio]) :global(.om-menu-panel) .yearEndItem.yearEndItem[data-highlighted] {
+  border-color: var(--motion-promo-green-border-hover);
+  background: var(--motion-promo-vivid-bg);
+  box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent);
+  color: var(--motion-strong);
   text-decoration: none;
 }
 
-:global([data-theme="paper"]) .yearEndItem.yearEndItem {
-  background: linear-gradient(
-    105deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 10%, var(--motion-inset)) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 22%, var(--motion-inset)) 100%
-  );
+:global([data-motion-studio][data-theme="paper"]) :global(.om-menu-panel) .yearEndItem.yearEndItem {
+  border-color: var(--motion-promo-green-border);
+  background: var(--motion-promo-vivid-bg);
   box-shadow: none;
   color: var(--motion-strong);
 }
 
-:global([data-theme="paper"]) .yearEndItem.yearEndItem:hover,
-:global([data-theme="paper"]) .yearEndItem.yearEndItem[data-highlighted] {
-  background: linear-gradient(
-    105deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 15%, var(--motion-inset)) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, var(--motion-inset)) 100%
-  );
-  box-shadow: none;
+:global([data-motion-studio][data-theme="paper"]) :global(.om-menu-panel) .yearEndItem.yearEndItem:hover,
+:global([data-motion-studio][data-theme="paper"]) :global(.om-menu-panel) .yearEndItem.yearEndItem[data-highlighted] {
+  border-color: var(--motion-promo-green-border-hover);
+  background: var(--motion-promo-vivid-bg);
+  box-shadow: 0 4px 14px -4px color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent);
   color: var(--motion-strong);
 }
 
 .yearEndRow { display: flex; align-items: center; justify-content: space-between; gap: var(--motion-space-8); }
 .yearEndMain { display: flex; align-items: center; gap: var(--motion-space-8); min-width: 0; }
-.yearEndIcon { flex: none; color: var(--motion-yearend-arcade-white); }
-.yearEndCopy { display: flex; flex-direction: column; min-width: 0; gap: var(--od-space-2); }
-.yearEndCopy strong { font-size: var(--motion-text-xs); font-weight: var(--motion-weight-semibold); line-height: 1.25; white-space: normal; }
-.yearEndCopy span { font-size: var(--od-text-xs); opacity: 0.84; line-height: 1.25; white-space: normal; }
+.yearEndCopy { display: flex; flex-direction: column; min-width: 0; gap: var(--motion-space-2); }
+.yearEndCopy strong { font-size: var(--motion-text-sm); font-weight: var(--motion-weight-semibold); line-height: 1.25; white-space: normal; color: currentColor; }
+.yearEndCopy span { font-size: var(--motion-text-xs); color: var(--motion-muted); line-height: 1.3; white-space: normal; }
+.yearEndCard { display: flex; flex-direction: column; gap: var(--motion-space-4); min-width: 0; }
+.yearEndHead { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--motion-space-6); min-width: 0; }
+.yearEndTitle { display: inline-flex; align-items: center; gap: var(--motion-space-6); min-width: 0; }
+.yearEndTitle strong { font-size: var(--motion-text-sm); font-weight: var(--motion-weight-semibold); line-height: 1.25; white-space: normal; color: var(--motion-strong); }
+.yearEndIcon { flex: none; color: var(--motion-promo-green-accent); }
+.yearEndSub { font-size: var(--motion-text-xs); color: var(--motion-muted); line-height: 1.35; white-space: normal; }
 .yearEndBadge {
   flex: none;
-  padding: var(--od-space-2) var(--od-space-6);
+  padding: var(--motion-space-2) var(--motion-space-6);
+  border: 1px solid var(--motion-promo-green-pill-border);
   border-radius: var(--motion-radius-full);
-  background: color-mix(in srgb, var(--motion-yearend-arcade-white) 20%, transparent);
-  color: var(--motion-yearend-arcade-white);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
   font-size: var(--motion-text-step-10);
-  font-weight: var(--motion-weight-bold);
+  font-weight: var(--motion-weight-semibold);
   line-height: 1.2;
 }
-:global([data-theme="paper"]) .yearEndIcon { color: var(--motion-yearend-arcade-violet); }
+:global([data-theme="paper"]) .yearEndIcon { color: var(--motion-promo-green-accent); }
 :global([data-theme="paper"]) .yearEndBadge {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-violet) 14%, transparent);
-  color: var(--motion-yearend-arcade-extrude-1);
+  background: var(--motion-promo-green-pill-bg);
+  border-color: var(--motion-promo-green-pill-border);
+  color: var(--motion-promo-green-pill-fg);
 }
 
 .workspaceMenuRow {

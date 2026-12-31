@@ -67,10 +67,14 @@ describe('ModeResourceShowcase Community tab and Explore news routing', () => {
     });
 
     const getTab = (label: string) =>
+      [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-game-showcase-tabs [role="tab"]')].find(
+        button => button.querySelector('span')?.textContent?.trim() === label || button.textContent?.trim() === label,
+      );
+    const getChannelTab = (label: string) =>
       [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-game-showcase-tab')].find(
         button => button.textContent?.trim() === label,
       );
-    return { getTab };
+    return { getTab, getChannelTab };
   };
 
   it('opens the Community tab when entering from an Explore news post', () => {
@@ -79,7 +83,7 @@ describe('ModeResourceShowcase Community tab and Explore news routing', () => {
 
     const { getTab } = renderShowcase(true);
     expect(getTab('Community')?.getAttribute('aria-selected')).toBe('true');
-    expect(getTab('Templates')?.getAttribute('aria-selected')).toBe('false');
+    expect(getTab('All games')?.getAttribute('aria-selected')).toBe('false');
   });
 
   it('opens the Community tab when selecting View all in Explore News', () => {
@@ -87,32 +91,33 @@ describe('ModeResourceShowcase Community tab and Explore news routing', () => {
 
     const { getTab } = renderShowcase(true);
     expect(getTab('Community')?.getAttribute('aria-selected')).toBe('true');
-    expect(getTab('Templates')?.getAttribute('aria-selected')).toBe('false');
+    expect(getTab('All games')?.getAttribute('aria-selected')).toBe('false');
   });
 
-  it('keeps the Templates top-level tab selected for normal template browsing', () => {
+  it('keeps the All games tab selected for normal template browsing', () => {
     const { getTab } = renderShowcase(true);
-    expect(getTab('Templates')?.getAttribute('aria-selected')).toBe('true');
+    expect(getTab('All games')?.getAttribute('aria-selected')).toBe('true');
     expect(getTab('Community')?.getAttribute('aria-selected')).toBe('false');
   });
 
   it.each([true, false])('shows the Community filter only as a fallback when game discovery is %s', discoveryAvailable => {
     setCloudFeatureOverridesForTest({ gameStudio: discoveryAvailable });
-    const { getTab } = renderShowcase(true);
-    const filters = container!.querySelector('[role="tablist"][aria-label="Template filters"]');
+    const { getChannelTab } = renderShowcase(true);
+    const filters = container!.querySelector('[role="tablist"][aria-label="Game Studio"]');
     expect(filters).not.toBeNull();
-    const filterLabels = [...filters!.querySelectorAll('[role="tab"]')].map(tab => tab.textContent?.trim());
+    const filterLabels = [...filters!.querySelectorAll('[role="tab"]:not(.om-sa-game-showcase-tab)')].map(
+      tab => tab.querySelector('span')?.textContent?.trim() ?? tab.textContent?.trim(),
+    );
     expect(filterLabels.includes('Community')).toBe(!discoveryAvailable);
-    expect(Boolean(getTab('Community'))).toBe(discoveryAvailable);
+    expect(Boolean(getChannelTab('Community'))).toBe(discoveryAvailable);
   });
 
-  it('shows the group icon and clears the unread dot after visiting Community', () => {
+  it('clears the unread dot after visiting Community', () => {
     expect(hasUnseenCommunityItems()).toBe(true);
     const { getTab } = renderShowcase(true);
     const communityTab = getTab('Community')!;
     const dot = '.om-game-community-tab-dot';
     expect(communityTab.getAttribute('aria-selected')).toBe('false');
-    expect(communityTab.querySelector('svg[data-odui-icon="group-line"]')).not.toBeNull();
     expect(communityTab.querySelector(dot)?.getAttribute('aria-hidden')).toBe('true');
 
     act(() => communityTab.click());
@@ -120,7 +125,7 @@ describe('ModeResourceShowcase Community tab and Explore news routing', () => {
     expect(communityTab.querySelector(dot)).toBeNull();
     expect(hasUnseenCommunityItems()).toBe(false);
 
-    act(() => getTab('Templates')!.click());
+    act(() => getTab('All games')!.click());
     expect(communityTab.querySelector(dot)).toBeNull();
   });
 

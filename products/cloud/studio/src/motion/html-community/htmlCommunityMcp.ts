@@ -1,6 +1,9 @@
 import { htmlPublishTool } from '../../../../shared/html-community-mcp';
 import { htmlCommunityAvailable } from '../../utils/htmlCommunityAvailable';
-import { integrationConfig, type IntegrationInfo } from '../../../../shared/integration';
+import { getCachedCloudDisklessMode } from '../../utils/cloudRuntime';
+import type { Translate } from '../../i18n/I18n';
+import { currentProductId } from '../../../../shared/product-identity';
+import { buildCloudIntegrationInfo, integrationConfig, manualConnection, type IntegrationInfo } from '../../../../shared/integration';
 import { buildRemoteMcpConfigs, MCP_HTTP_PATH, type McpHttpStatus } from '../../../../shared/mcp-http';
 
 export type HtmlMcpTabId = 'remote' | 'local' | 'cli' | 'prompt';
@@ -21,6 +24,7 @@ function resolveHtmlMcpEndpoint(
 export function buildHtmlCommunityMcpSnippets(
   info: IntegrationInfo | null,
   status: McpHttpStatus | null,
+  translate?: Translate,
 ): {
   endpoint: string;
   authRequired: boolean;
@@ -30,16 +34,36 @@ export function buildHtmlCommunityMcpSnippets(
   prompt: string;
 } {
   const endpoint = resolveHtmlMcpEndpoint(info, status);
-  const cloud = info?.transport.type === 'streamable-http';
-  const authRequired = status?.authRequired ?? info?.httpTransport?.authRequired ?? cloud;
-  const prompt = cloud && htmlCommunityAvailable() && info.tools.some(tool => tool.name === htmlPublishTool.name)
+  // The cloud shell can open the dialog before integration metadata arrives.
+  const cloudInfo = !info && !status && getCachedCloudDisklessMode()
+    ? buildCloudIntegrationInfo({
+        publicOrigin: new URL(endpoint).origin,
+        product: currentProductId(),
+        version: '',
+        authMode: 'oidc',
+        tools: [],
+      })
+    : info?.transport.type === 'streamable-http' ? info : null;
+  const authRequired = status?.authRequired ?? info?.httpTransport?.authRequired ?? Boolean(cloudInfo);
+  const connect = 'Connect to the cloud MCP endpoint at {endpoint}. If needed, open the browser so I can sign in with OAuth.';
+  const prompt = cloudInfo && htmlCommunityAvailable() && cloudInfo.tools.some(tool => tool.name === htmlPublishTool.name)
     ? [
-        'Use my authenticated cloud MCP connection at ' + endpoint + '.',
+        translate ? translate(connect, { endpoint }) : connect.replace('{endpoint}', endpoint),
         'Check tools/list for opendesign_publish. Ask me which file or directory to publish and how it should be shared.',
         htmlPublishTool.description,
         'Use the temporary upload URL only at this origin. Never ask for credentials. Stop on decline and report the final link and moderation status.',
       ].join('\n\n')
     : '';
+  if (!status && cloudInfo) {
+    return {
+      endpoint,
+      authRequired,
+      remote: integrationConfig(cloudInfo, 'mcp').text.trim(),
+      local: '',
+      cli: manualConnection(cloudInfo, 'claude', 'en', translate),
+      prompt,
+    };
+  }
   const remoteConfigs = status?.configs ?? buildRemoteMcpConfigs(endpoint);
   const local = info?.transport.type === 'stdio'
     ? integrationConfig(info, 'mcp').text.trim()

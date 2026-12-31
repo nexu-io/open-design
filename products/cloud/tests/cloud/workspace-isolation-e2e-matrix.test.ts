@@ -348,7 +348,7 @@ test(
       const app = new Hono<AuthEnv>();
       const authMw = createAuthMiddleware({ config, store, cache, amrIdentity });
       app.use('/motion-api/*', authMw);
-      app.route('/motion-api/account', createAccountRoutes({ config, authStore: store, gateway: fakeGateway, amrIdentity, cache }));
+      app.route('/motion-api/account', createAccountRoutes({ config, cloudTools: [], authStore: store, gateway: fakeGateway, amrIdentity, cache }));
       app.post('/motion-api/write-probe', (c) => {
         const auth = c.get('auth')!;
         if (!isWorkspaceWritable(auth) || !hasMinRole(auth, 'editor') || !hasScope(auth, 'projects:write')) {

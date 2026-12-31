@@ -362,9 +362,6 @@ export function BalanceGateActionCard({
           </span>
           <strong>{title}</strong>
         </div>
-        <span className="om-sa-action-card-tag" data-tone="warn">
-          {t('Credits required')}
-        </span>
       </div>
 
       <div className="om-sa-action-card-body om-sa-action-card-copy">

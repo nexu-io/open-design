@@ -59,16 +59,19 @@ it('applies the selected brief without sending it', async () => {
 });
 
 it('opens a video draft, returns to the same composer, and keeps product sends explicit', async () => {
+  const recommendations = host.querySelector('#recommendations')!;
   const composer = host.querySelector('#composer');
   await act(async () => {
     host.querySelector<HTMLButtonElement>('[data-task="video_reproduction"]')!.click();
     await import('./ShortcutComposer');
   });
+  expect(host.querySelector('#recommendations + .om-home-task-row')?.previousElementSibling).toBe(recommendations);
   expect(host.querySelectorAll('.remake-slot')).toHaveLength(2);
   await click('.om-product-kit header button');
   expect(host.querySelector('.om-product-kit')).toBeNull();
   expect(host.querySelector('#composer')).toBe(composer);
   await click('[data-task="product_kit"]');
+  expect(host.querySelector('#recommendations + .om-home-task-row')?.previousElementSibling).toBe(recommendations);
   expect(host.querySelector<HTMLInputElement>('.om-product-kit input')?.accept).toBe('image/*');
   expect(host.querySelector<HTMLButtonElement>('.om-product-kit .om-sa-send-btn')?.disabled).toBe(true);
   await click('[data-task="prototype"]');

@@ -674,6 +674,25 @@ const readyRuntime: AgentRuntimeInfo = {
   runnableAgentIds: [PILOT_AGENT_ID],
 };
 
+it('sends a home Agent image from the thumbnail tray without requiring a text mention', async () => {
+  cloudState.guest = false;
+  const image: SuperAgentResourceAttachment = {
+    id: 'photo', kind: 'file', title: 'photo.png', filePath: 'photo.png', mimeType: 'image/png', sizeBytes: 128,
+  };
+  const { onSend } = render(undefined, undefined, {
+    mode: null, attachments: [image], runtimes: [readyRuntime],
+    selection: { engine: PILOT_AGENT_ID, runtimeId: PILOT_RUNTIME_ID, model: 'vela/claude-haiku-5.5', reasoning: 'default' },
+  });
+  await flush();
+  expect(container!.querySelector('.om-sa-motion-media')).toBeTruthy();
+  expect(sendButton()!.closest('.om-sa-dock-slot')?.hasAttribute('data-home-prompt')).toBe(true);
+  expect(sendButton()!.disabled).toBe(false);
+  await act(async () => { sendButton()!.click(); });
+  await flush();
+  expect(onSend).toHaveBeenCalledTimes(1);
+  expect(onSend).toHaveBeenCalledWith('@photo.png', expect.objectContaining({ overrideAttachments: [image] }));
+});
+
 it.each(['first login', 'logout', 'back', 'forged URL'])('restores safely without a matching login after %s', async scenario => {
   const text = 'A guest prompt';
   render(text);

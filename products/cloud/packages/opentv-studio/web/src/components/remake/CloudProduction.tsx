@@ -239,7 +239,7 @@ export function CloudProduction({ source, run, workflow, openCanvas, openDraft, 
     </option>)}
   </select>;
   const confirmation = quote && <>
-    <span role="status">{t.price(quote.count, quote.credits, quote.model)}{' '}
+    <span role="status">{t.price(quote.count, quote.credits, quote.model, quote.costUsd)}{' '}
       {quote.referenceImages !== undefined && t.references(quote.referencedShots ?? 0, quote.referenceImages)}{' '}
       {quote.estimated && t.estimate}</span>
     <Button disabled={busy} variant="primary" data-testid="cloud-film-confirm" onClick={() => void execute(async () => {

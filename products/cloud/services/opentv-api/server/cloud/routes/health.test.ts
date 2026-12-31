@@ -16,15 +16,37 @@ const env = {
 };
 const headers = { host: 'app.example.org' };
 
-test('readiness checks PostgreSQL even without Redis', async t => {
+const anonymousSession: typeof fetch = async () => Response.json({ authenticated: false }, { status: 401 });
+
+test('anonymous health aliases match readiness with PostgreSQL up or down', async t => {
   let available = true;
   const db = { async query() { if (!available) throw new Error('PG down'); } } as unknown as Pool;
   const store = storage(env);
   t.after(() => store.client.destroy());
-  const app = cloudApp(db, amr(env), store, env);
-  assert.equal((await app.request('/api/health/ready', { headers })).status, 200);
-  available = false;
-  assert.equal((await app.request('/api/health/ready', { headers })).status, 503);
+  const app = cloudApp(db, amr(env), store, env, undefined, undefined, undefined, anonymousSession);
+  for (const status of [200, 503]) {
+    available = status === 200;
+    for (const path of ['/api/opentv/health', '/api/health']) {
+      const ready = await app.request(path + '/ready', { headers });
+      const alias = await app.request(path, { headers });
+      assert.equal(ready.status, status);
+      assert.equal(alias.status, status, path);
+      const body = await alias.text();
+      assert.equal(body, await ready.text(), path);
+      if (available) assert.equal(body, 'ok');
+    }
+  }
+});
+
+test('anonymous requests to other OpenTV paths still require a workspace', async t => {
+  const db = { query: async () => ({ rows: [] }) } as unknown as Pool;
+  const store = storage(env);
+  t.after(() => store.client.destroy());
+  const app = cloudApp(db, amr(env), store, env, undefined, undefined, undefined, anonymousSession);
+  for (const path of ['/api/opentv/health/unknown', '/api/opentv/features']) {
+    const response = await app.request(path, { headers });
+    assert.equal(response.status, 403, path);
+  }
 });
 
 test('configured Redis must reply PONG for readiness and never gates liveness', async t => {

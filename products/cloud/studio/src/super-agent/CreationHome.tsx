@@ -1,6 +1,7 @@
+import { MediaThreadSkeleton } from './MediaThreadSkeleton';
+import { Activity, lazy, Suspense, useEffect, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { PreviewCard } from '@base-ui/react/preview-card';
 import { Button } from 'open-design-ui/button';
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { POPUP_LAYER } from '../components/ui/floatingSurface';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
@@ -17,9 +18,21 @@ import detailPoster from './art/example-detail.webp';
 import motionArt from './art/home-motion.webp';
 import prototypeArt from './art/home-prototype.webp';
 import remakeArt from './art/home-recreate.webp';
+import { ensureActiveLocaleNamespaces } from '../i18n/messages';
+import { preloadableLazyWithChunkReload } from '../utils/chunkReload';
+import type { CreationType } from './CreationTypeMenu';
+import { useGuestAction } from '../motion/useStudioDraftBoundary';
+import { hasPendingGuestStudioAutoSubmit, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 import remakeVideo from './art/home-seedance-2-6.mp4?no-inline';
 import type { ShortcutSend } from './ShortcutComposer';
 import './creationHome.css';
+
+
+// Only the creation home uses asset studios. The standalone Game host supplies its own home.
+const HomeMediaComposer = preloadableLazyWithChunkReload(async () => {
+  const [module] = await Promise.all([import('./HomeMediaComposer'), ensureActiveLocaleNamespaces(['assets'])]);
+  return module;
+});
 
 const ShortcutComposer = lazy(() => import('./ShortcutComposer'));
 
@@ -104,9 +117,30 @@ function TaskPreview({ preview, onUpload }: {
   );
 }
 
-export function CreationHome({ active, composer, examples, templates, onHomePrompt, onShortcutSend }: {
+const MediaConversation = preloadableLazyWithChunkReload(async () => {
+  const [module] = await Promise.all([import('./MediaConversation'), ensureActiveLocaleNamespaces(['assets'])]);
+  return module;
+});
+
+export function CreationHome(props: ComponentProps<typeof CreationLanding> | { conversation: ComponentProps<typeof MediaConversation> }) {
+  if ('conversation' in props) {
+    return <Suspense fallback={<MediaThreadSkeleton />}><MediaConversation key={props.conversation.thread.id} {...props.conversation} /></Suspense>;
+  }
+  return <CreationLanding {...props} />;
+}
+
+function CreationLanding({ active, composer, media, examples, templates, onShortcutSend, onHomePrompt }: {
   active: boolean;
   composer: ReactNode;
+  media?: {
+    visited: Exclude<CreationType, 'agent'>[];
+    owner?: string;
+    type: CreationType;
+    scrollRef: RefObject<HTMLDivElement | null>;
+    guest: boolean;
+    onJobs?: ComponentProps<typeof HomeMediaComposer>['onJobs'];
+    onChange: (type: CreationType) => void;
+  };
   examples?: ReactNode;
   templates: ReactNode;
   onHomePrompt: (prompt: string) => void;
@@ -114,6 +148,16 @@ export function CreationHome({ active, composer, examples, templates, onHomeProm
 }) {
   const { t } = useI18n();
   const [panel, setPanel] = useState<Panel>();
+  const approved = useGuestAction();
+  // A full-page login starts with an empty visit list. Reopen the approved tool
+  // and leave the one-shot claim and model checks to the existing studio form.
+  useEffect(() => {
+    if (!active || !media || media.guest || media.visited.length || !approved) return;
+    const kind = (['image', 'video', 'music'] as const).find(type => approved.startsWith(`home-${type}/`));
+    if (kind && hasPendingGuestStudioAutoSubmit(approved) && readPersistedStudioDrafts()[approved]) {
+      media.onChange(kind);
+    }
+  }, [active, approved, media]);
   useEffect(() => {
     if (!active) return;
     trackV2ElementViewed(
@@ -168,8 +212,16 @@ export function CreationHome({ active, composer, examples, templates, onHomeProm
       {panel && <Suspense fallback={null}>
         <ShortcutComposer key={panel} panel={panel} onClose={() => setPanel(undefined)} onSend={onShortcutSend} />
       </Suspense>}
-      {composer}
-      {!panel && examples}
+      <Suspense fallback={composer}>
+        {(!media || media.type === 'agent') && composer}
+        {media?.visited.map(kind => (
+          <Activity key={`${media.owner}:${kind}`} mode={media.type === kind ? 'visible' : 'hidden'}>
+            <HomeMediaComposer kind={kind} scrollRef={media.scrollRef} active={active && media.type === kind}
+              guest={media.guest} onJobs={media.onJobs} returnKey={approved} onChange={media.onChange} />
+          </Activity>
+        ))}
+      </Suspense>
+      {examples}
       <div className="om-home-task-row" data-composer-source>
         <HorizontalRail label="Quick creation" viewportClassName="om-home-tasks">{cards}</HorizontalRail>
       </div>

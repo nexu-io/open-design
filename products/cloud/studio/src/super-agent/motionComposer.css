@@ -1,8 +1,11 @@
-.om-sa-stream[data-mode='motion'] .om-sa-mode-showcase[data-motion-layout='tabs'],
-.om-sa-stream[data-mode='design'] .om-sa-mode-showcase[data-design-layout='tabs'] {
+:root .om-sa-stream[data-mode='motion'] .om-sa-mode-showcase[data-motion-layout='tabs'],
+:root .om-sa-stream[data-mode='design'] .om-sa-mode-showcase[data-design-layout='tabs'],
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] {
   --sa-composer-max-width: clamp(840px, 70cqi, 960px);
   min-block-size: 0;
-  padding-block-start: clamp(40px, 5vh, 60px);
+  margin-block-start: 0;
+  padding-block-start: clamp(var(--od-space-44), 5.5vh, var(--od-space-64));
+  gap: var(--motion-space-20);
 }
 
 .om-sa-stream:is([data-mode='motion']:has([data-motion-layout='tabs']), [data-mode='design']:has([data-design-layout='tabs'])) {
@@ -43,10 +46,13 @@
   }
 }
 
-.om-sa-stream[data-mode='design'] .om-sa-mode-hero,
-.om-sa-stream[data-mode='motion'] .om-sa-mode-hero {
+:root .om-sa-stream[data-mode='design'] .om-sa-mode-showcase[data-design-layout='tabs'] .om-sa-mode-hero,
+:root .om-sa-stream[data-mode='motion'] .om-sa-mode-showcase[data-motion-layout='tabs'] .om-sa-mode-hero,
+:root .om-sa-stream[data-mode='game'] .om-sa-mode-showcase[data-game-layout='tabs'] .om-sa-mode-hero {
   gap: var(--motion-space-6);
-  padding: var(--motion-space-16) var(--motion-space-24) var(--motion-space-16);
+  justify-content: center;
+  min-block-size: 98px;
+  padding: var(--motion-space-8) var(--motion-space-24);
 }
 
 .om-sa-stream .om-sa-mode-showcase:has(.om-sa-motion-covers) {
@@ -133,6 +139,7 @@
   grid-template-columns: repeat(5, minmax(max-content, 1fr));
   width: auto;
   max-width: none;
+  margin-top: 0;
   margin-inline: calc(-1 * var(--sa-frame-edge));
   margin-bottom: calc(-1 * var(--r6));
   padding-inline: 10px;
@@ -146,6 +153,8 @@
 .om-sa-design-deck + .om-sa-dock-slot[data-position='inline'] .om-sa-composer[data-design-integrated] {
   position: relative;
   isolation: isolate;
+  min-block-size: 162px;
+  justify-content: space-between;
   padding: var(--motion-space-16);
   border-radius: var(--r6);
   border: 1px solid transparent;
@@ -366,7 +375,7 @@
 }
 
 /* Match PromptInput's action in both the rich editor and the compact dock. */
-:root[data-motion-ui][data-motion-studio] .om-sa-dock-slot .om-sa-send-btn.hf-od-primary {
+:root[data-motion-ui][data-motion-studio] .om-sa-dock-slot:not(:where([data-home-prompt])) .om-sa-send-btn.hf-od-primary {
   width: calc(var(--motion-space-4) * 9);
   height: calc(var(--motion-space-4) * 9);
   color: var(--od-bg);
@@ -515,10 +524,32 @@
 }
 
 .om-sa-motion-card-footer .om-gallery-avatar {
-  flex-basis: 16px;
-  width: 16px;
-  height: 16px;
+  flex-basis: 18px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--od-radius-sm);
   font-size: 10px;
+  box-shadow: none;
+}
+
+.om-sa-motion-card-footer .om-gallery-avatar[data-brand-logo="true"] {
+  background: var(--motion-brand-surface);
+  box-shadow: none;
+}
+
+.om-sa-motion-card-footer .om-gallery-avatar[data-brand-logo="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--motion-text) 10%, transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.om-sa-motion-card-footer .om-gallery-avatar[data-brand-logo="true"] img {
+  object-fit: cover;
+  padding: 0;
 }
 
 .om-sa-motion-card-footer small > span:last-child {

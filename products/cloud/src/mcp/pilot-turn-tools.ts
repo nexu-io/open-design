@@ -5,7 +5,7 @@ export { PILOT_RESERVED_MEDIA_TOOL_NAMES };
 
 /**
  * Exact `opendesign_*` Kernel v2 tools exposed on every cloud Pilot turn (11 cloud-safe workspace tools).
- * All legacy `openmotion_*` tools and the 4 Pilot-owned built-in media/job tools (`PILOT_RESERVED_MEDIA_TOOL_NAMES`)
+ * All legacy `openmotion_*` tools and the 7 Pilot-owned built-in media/job/search tools (`PILOT_RESERVED_MEDIA_TOOL_NAMES`)
  * are strictly excluded from session MCP to avoid `mcp__app__*` collisions.
  */
 export const PILOT_TURN_TOOL_NAMES: ReadonlySet<string> = new Set(

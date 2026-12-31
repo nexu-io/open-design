@@ -29,7 +29,6 @@ import { openExternalUrl } from '../utils/platformHost';
 import { useVerifiedDramaCatalog } from './useVerifiedDramaCatalog';
 import {
   buildPricingComparisonRows,
-  fmtUsd,
   pickPreferredCatalogModel,
   portraitRatios,
   type DramaAspectRatio,
@@ -203,8 +202,8 @@ export function useDramaAdModels(
     () =>
       pickerPresets.map((preset) => ({
         value: preset.id,
-        label: `${t(preset.label)} (${t('Est. per clip: {usd}', { usd: fmtUsd(preset.shotUsd) })})`,
-        description: `${t(preset.discountBadge)} · ${t(preset.useCase)}`,
+        label: t(preset.label),
+        description: t(preset.useCase),
       })),
     [pickerPresets, t],
   );
@@ -234,6 +233,7 @@ export function useDramaAdModels(
   );
 
   return {
+    catalogLoading: !catalog && checking,
     modelPresetId,
     setModelPresetId,
     setSelectedImageModelId,

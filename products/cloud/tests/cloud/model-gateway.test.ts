@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { Hono } from 'hono';
 import sharp from 'sharp';
+import { cloudPhase1Tools } from '../../shared/cloud-phase1-tools.ts';
 import { apiUrl } from '../../shared/api-paths.ts';
 import { mediaType } from '../../gateway/network.ts';
 import {
@@ -394,7 +395,7 @@ describe('OpenDesignModelGateway Direct S2S HTTP Contract (Zero vela-cli / Zero 
       const jobId = call.method === 'POST' && call.url.endsWith('/images/edits') ? 'job-edit-1'
         : call.method === 'POST' && call.url.endsWith('/videos/tasks') ? 'job-vid-s2s' : undefined;
       assert.equal(call.headers['x-openmotion-job-id'], jobId);
-      assert.equal(call.headers['x-source-product'], jobId ? 'openmotion' : undefined);
+      assert.equal(call.headers['x-source-product'], jobId ? call.headers['x-amr-client-source'] : undefined);
       if (jobId) assert.equal(call.headers['idempotency-key'], ctx.idempotencyKey);
     }
 
@@ -1574,7 +1575,7 @@ describe('OpenDesignModelGateway Direct S2S HTTP Contract (Zero vela-cli / Zero 
         err instanceof GatewayError &&
         err.code === 'upstream_timeout' &&
         err.status === 408 &&
-        err.retryable === true,
+        err.outcomeUnknown === true && err.retryable === false,
     );
     assert.equal(http408CatalogAttempts, 1);
     assert.equal(http408SubmitAttempts, 1, 'paid POST submission MUST remain strictly single-attempt on HTTP 408');
@@ -1590,7 +1591,7 @@ describe('Hono Routes: /motion-api/models/* & /motion-api/account/*', () => {
     const gateway = createPlatformModelGateway(config);
     const app = new Hono<AuthEnv>();
     app.use('/motion-api/*', createAuthMiddleware({ config, store: authStore }));
-    app.route('/motion-api/account', createAccountRoutes({ config, authStore, gateway }));
+    app.route('/motion-api/account', createAccountRoutes({ config, cloudTools: cloudPhase1Tools(config.APP_PUBLIC_ORIGIN), authStore, gateway }));
 
     const path = apiUrl('account/resolution-cap');
     assert.equal((await app.request(path)).status, 401);
@@ -1647,7 +1648,7 @@ describe('Hono Routes: /motion-api/models/* & /motion-api/account/*', () => {
     const authMw = createAuthMiddleware({ config, store: authStore });
     app.use('/motion-api/*', authMw);
     app.route('/motion-api/models', createModelRoutes({ gateway, authStore }));
-    app.route('/motion-api/account', createAccountRoutes({ config, authStore, gateway }));
+    app.route('/motion-api/account', createAccountRoutes({ config, cloudTools: cloudPhase1Tools(config.APP_PUBLIC_ORIGIN), authStore, gateway }));
 
     // 1. Model catalog & status
     const catalogRes = await app.request('/motion-api/models', {
@@ -1774,7 +1775,7 @@ describe('Hono Routes: /motion-api/models/* & /motion-api/account/*', () => {
       '/motion-api/models',
       createModelRoutes({ gateway, authStore, consoleUrl: config.OPENDESIGN_CONSOLE_URL }),
     );
-    app.route('/motion-api/account', createAccountRoutes({ config, authStore, gateway }));
+    app.route('/motion-api/account', createAccountRoutes({ config, cloudTools: cloudPhase1Tools(config.APP_PUBLIC_ORIGIN), authStore, gateway }));
 
     const statusRes = await app.request('/motion-api/models/status', {
       headers: { Cookie: `${SESSION_COOKIE_NAME}=${session.token}` },
