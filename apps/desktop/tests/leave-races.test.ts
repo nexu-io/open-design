@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
-import { app, cleanDocument, dialog, pair, setup, studio } from "./account-fixture.ts";
+import { app, attachMenuNavigation, BrowserWindow, cleanDocument, dialog, pair, setup, studio } from "./account-fixture.ts";
 
 const budget = { timeout: 7000 };
 for (const action of ["close", "switch"]) for (const replace of [false, true]) {
@@ -327,6 +327,67 @@ for (const change of ["edit before confirmation", "edit during flush", "navigati
       assert.match(notices[0], /cancelled/i);
       assert.ok(win.isEnabled());
       assert.equal(f.runtime.getState().quit.phase, "Idle");
+    }
+  });
+}
+
+for (const action of ["retry", "quit", "cancel then quit with draft"]) {
+  it("recovers from a stalled preview leave check on " + action, budget, async t => {
+    const { isCloseProbe } = await import("../dist/close.js");
+    const f = await setup(t, true);
+    const win = f.window(), view = win.webContents;
+    cleanDocument(view);
+    BrowserWindow.getFocusedWindow = () => win;
+    const navigate = attachMenuNavigation(win, false, () => true);
+    const notices = [], prompts = [];
+    dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
+    dialog.showMessageBoxSync = (_, options) => { prompts.push(options.buttons[1]); return options.cancelId; };
+    // The preview hasn't answered beforeunload and Chromium hasn't finished the 204.
+    const pending = new Promise(() => {});
+    view.mainFrame.framesInSubtree.push({
+      executeJavaScript: async code => code === "window.closeDecision" ? pending : true,
+    });
+    const load = view.loadURL;
+    let probe;
+    view.loadURL = url => {
+      if (probe || !isCloseProbe(view, url)) return load(url);
+      probe = url;
+      return pending;
+    };
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const project = { kind: "design", id: "coffee" };
+    navigate(project);
+    await tick();
+    assert.ok(probe);
+    const draft = action === "cancel then quit with draft";
+    if (!draft) t.mock.timers.tick(5000);
+    await tick();
+    assert.equal(notices.length, draft ? 0 : 1);
+    if (!draft) assert.match(notices[0], /not responding/);
+
+    cleanDocument(view, draft);
+    await view.loadURL(studio);
+    if (action === "retry") navigate(project);
+    else f.quit();
+    await tick();
+    // Quit cancels the menu action and can already be waiting for its 204.
+    if (draft) {
+      assert.deepEqual(prompts, []);
+      t.mock.timers.tick(1000);
+      await tick();
+    }
+    assert.deepEqual(prompts, draft ? ["Discard and leave"] : []);
+    assert.equal(isCloseProbe(view, probe), false);
+    if (draft) {
+      assert.equal(view.getURL(), studio);
+      assert.equal(f.runtime.getState().quit.phase, "Idle");
+      assert.ok(win.isEnabled() && !win.isDestroyed());
+    } else if (action === "quit") {
+      assert.equal(f.runtime.getState().quit.phase, "Terminated");
+      assert.equal(await f.exited, 0);
+    } else {
+      assert.equal(notices.length, 1);
+      assert.equal(view.getURL(), studio + "design/projects/coffee");
     }
   });
 }

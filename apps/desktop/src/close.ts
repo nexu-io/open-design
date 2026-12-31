@@ -229,16 +229,24 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
   return new Promise(resolve => {
     let settled = false;
     let vetoed = false;
+    let releaseProbe: (() => void) | undefined;
+    let drainTimer: NodeJS.Timeout | undefined;
     function veto(): void { vetoed = true; }
     const probe = "od-close://local/" + view.id + "/" + deadline;
     function navigation(event: Electron.Event<Electron.WebContentsDidStartNavigationEventParams>): void {
       if (event.url !== probe && !isCloseProbe(view, event.url)) cancel();
     }
-    function finish(decision: Answer): void {
+    function finish(decision: Answer, expired = false): void {
       if (settled) return;
       if (decision === "allow" && now() >= deadline) return unavailable();
       settled = true;
       clearTimeout(timer);
+      // A cancelled unload can still start its 204 shortly afterwards. Give it
+      // a brief chance to drain, never the next leave attempt's entire budget.
+      if (releaseProbe) {
+        if (expired || win.isDestroyed()) releaseProbe();
+        else drainTimer = setTimeout(releaseProbe, 1000);
+      }
       view.off("did-start-navigation", navigation);
       view.off("will-prevent-unload", veto);
       view.off("render-process-gone", confirmClose);
@@ -252,7 +260,7 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
     signal?.addEventListener("abort", cancel, { once: true });
     view.on("did-start-navigation", navigation);
     view.once("render-process-gone", confirmClose);
-    function unavailable(): void { finish(updating ? "cancel" : snapshot ? "unresponsive" : "ask"); }
+    function unavailable(): void { finish(updating ? "cancel" : snapshot ? "unresponsive" : "ask", true); }
     function confirmClose(): void { finish(updating ? "cancel" : "ask"); }
     async function inspect(): Promise<void> {
       const previous = probing.get(view);
@@ -299,9 +307,15 @@ function probeLeave(win: BrowserWindow, deadline: number, signal?: AbortSignal, 
       // outcome by itself grants permission to discard the current document.
       view.once("will-prevent-unload", veto);
       // Register before loadURL can synchronously emit did-start-navigation.
-      const loading = Promise.allSettled([Promise.resolve().then(() => view.loadURL(probe))]).then(() => {});
+      const { promise: loading, resolve: drained } = Promise.withResolvers<void>();
       probing.set(view, { url: probe, loading });
-      void loading.then(() => { if (probing.get(view)?.loading === loading) probing.delete(view); });
+      releaseProbe = () => {
+        if (probing.get(view)?.loading === loading) probing.delete(view);
+        releaseProbe = undefined;
+        clearTimeout(drainTimer);
+        drained();
+      };
+      void Promise.resolve().then(() => view.loadURL(probe)).then(releaseProbe, releaseProbe);
       const allowed: unknown = await decision;
       if (settled || win.isDestroyed()) return;
       const current = updating ? [view.mainFrame] : view.mainFrame.framesInSubtree;
