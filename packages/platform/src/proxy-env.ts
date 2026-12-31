@@ -303,9 +303,17 @@ export function parseMacosScutilProxyOutput(
   );
 }
 
-/** @internal Extract a `reg query` value line (`Name REG_TYPE value`) for the named value, or `null` if absent. */
+/**
+ * @internal Extract a `reg query` value line (`Name REG_TYPE value`) for the named value, or `null` if absent.
+ *
+ * Column separators are line-scoped (`[ \t]`, not `\s`): a `reg query` of the
+ * whole key keeps printing after an empty value, so `\s` would let an empty
+ * `ProxyServer` / `ProxyOverride` swallow the next line (a subkey name or
+ * another value) as its data. Per-value `/v` output stops at the value line, so
+ * both output shapes must resolve an empty value to an empty string.
+ */
 function parseRegistryValue(stdout: string, valueName: string): string | null {
-  const match = stdout.match(new RegExp(`^\\s*${valueName}\\s+REG_\\w+\\s+(.+)$`, "m"));
+  const match = stdout.match(new RegExp(`^[ \\t]*${valueName}[ \\t]+REG_\\w+[ \\t]+(.+)$`, "m"));
   return match ? match[1].trim() : null;
 }
 
@@ -380,26 +388,19 @@ export function resolveSystemProxyEnv(options: ResolveSystemProxyEnvOptions = {}
       return parseMacosScutilProxyOutput(tryRun("scutil", ["--proxy"]), platform);
     }
     if (platform === "win32") {
+      // One `reg query` of the whole key replaces the three per-value queries
+      // (`/v ProxyEnable`, `/v ProxyOverride`, `/v ProxyServer`): every value is
+      // read by name out of the same output, so the resolved env is unchanged
+      // while each resolve spawns `reg` once instead of three times.
+      const internetSettings = tryRun("reg", [
+        "query",
+        "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings",
+      ]);
       return parseWindowsInternetSettingsProxyOutput(
         {
-          proxyEnable: tryRun("reg", [
-            "query",
-            "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings",
-            "/v",
-            "ProxyEnable",
-          ]),
-          proxyOverride: tryRun("reg", [
-            "query",
-            "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings",
-            "/v",
-            "ProxyOverride",
-          ]),
-          proxyServer: tryRun("reg", [
-            "query",
-            "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings",
-            "/v",
-            "ProxyServer",
-          ]),
+          proxyEnable: internetSettings,
+          proxyOverride: internetSettings,
+          proxyServer: internetSettings,
         },
         platform,
       );
