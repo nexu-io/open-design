@@ -1676,3 +1676,85 @@ describe('POST /api/runs — one-time Personal adoption for signed-in AMR', () =
     ).toBeUndefined();
   });
 });
+
+describe('POST /api/runs — unknown pinned project', () => {
+  it.each(['/api/runs', '/api/chat'])(
+    'refuses to create a run for a project id with no project row through %s',
+    async (route) => {
+      const baseUrl = await startServer();
+
+      const response = await fetch(`${baseUrl}${route}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...workspaceHeaders(OWNER_MEMBER_ID, 'owner'),
+        },
+        body: JSON.stringify({
+          projectId: 'p-no-such-project',
+          agentId: 'claude',
+          message: 'phantom project',
+        }),
+      });
+
+      expect(response.status).toBe(404);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: 'PROJECT_NOT_FOUND' },
+      });
+      expect(createdRunCount).toBe(0);
+    },
+  );
+
+  it.each(['/api/runs', '/api/chat'])(
+    'answers PROJECT_NOT_FOUND before it resolves a plugin snapshot through %s',
+    async (route) => {
+      const baseUrl = await startServer({ seedImplicitScenarioPlugin: true });
+
+      // Resolving an installed plugin writes an `applied_plugin_snapshots` row
+      // whose project_id references projects(id). For an unknown project that
+      // foreign key rejects the insert, so the existence check has to run
+      // before snapshot resolution or the caller gets a 500 instead of the 404
+      // the id deserves.
+      const response = await fetch(`${baseUrl}${route}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...workspaceHeaders(OWNER_MEMBER_ID, 'owner'),
+        },
+        body: JSON.stringify({
+          projectId: 'p-no-such-project',
+          pluginId: 'example-web-prototype',
+          agentId: 'claude',
+          message: 'phantom project with an installed plugin',
+        }),
+      });
+
+      expect(response.status).toBe(404);
+      await expect(response.json()).resolves.toMatchObject({
+        error: { code: 'PROJECT_NOT_FOUND' },
+      });
+      expect(createdRunCount).toBe(0);
+    },
+  );
+
+  it.each(['/api/runs', '/api/chat'])(
+    'keeps creating a project-less run through %s',
+    async (route) => {
+      const baseUrl = await startServer();
+
+      const response = await fetch(`${baseUrl}${route}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...workspaceHeaders(OWNER_MEMBER_ID, 'owner'),
+        },
+        body: JSON.stringify({
+          agentId: 'claude',
+          message: 'no project pinned',
+        }),
+      });
+
+      expect(response.status).toBe(202);
+      expect(createdRunCount).toBe(1);
+    },
+  );
+});
