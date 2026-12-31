@@ -279,26 +279,28 @@ describe('ChannelSettings pure-cloud channel management', () => {
     expect(thumbImg!.getAttribute('src')).toBe(screenshotUrl);
     expect(thumbImg!.getAttribute('loading')).toBe('lazy');
     const thumbBtn = container.querySelector<HTMLButtonElement>('.om-channel-guide-thumb');
+    const findLightboxDialog = () =>
+      document.querySelector('.om-channel-lightbox-surface')?.closest('[role="dialog"]') ?? null;
     await act(async () => {
       thumbBtn!.click();
     });
-    const dialog = container.querySelector('[role="dialog"].om-channel-lightbox');
+    const dialog = findLightboxDialog();
     expect(dialog).not.toBeNull();
     const closeBtn = dialog!.querySelector<HTMLButtonElement>('button[aria-label="Close preview"]');
     expect(closeBtn).not.toBeNull();
     await act(async () => {
       closeBtn!.click();
     });
-    expect(container.querySelector('[role="dialog"].om-channel-lightbox')).toBeNull();
+    expect(findLightboxDialog()).toBeNull();
     await act(async () => {
       thumbBtn!.click();
     });
-    const reopenedDialog = container.querySelector('[role="dialog"].om-channel-lightbox');
+    const reopenedDialog = findLightboxDialog();
     expect(reopenedDialog).not.toBeNull();
     await act(async () => {
       reopenedDialog!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     });
-    expect(container.querySelector('[role="dialog"].om-channel-lightbox')).toBeNull();
+    expect(findLightboxDialog()).toBeNull();
     const cliTab = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find((btn) =>
       btn.textContent?.includes('lark-cli (CLI)'),
     );

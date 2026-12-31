@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import {
   MenuGroup,
   MenuGroupLabel,
@@ -13,6 +12,7 @@ import {
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiArrowRightUpLine, RiChat1Line, RiDownload2Line, RiExternalLinkLine, RiLink, RiMoreLine, RiSearchLine } from 'open-design-ui/icons';
 import type { DrawerFileItem } from './drawerHelpers';
 
 export type PersonalAgentDrawerFilesTabProps = {
@@ -48,7 +48,7 @@ export function PersonalAgentDrawerFilesTab({
   return (
     <div className="om-pa-drawer-body">
       <div className="om-pa-search-wrap">
-        <RemixIcon name="search-line" size={13} />
+        <RiSearchLine size={13} />
         <input
           type="text"
           data-panel-search-input
@@ -86,7 +86,7 @@ export function PersonalAgentDrawerFilesTab({
                       className="om-pa-output-source"
                       onClick={() => onOpenChat(file.sessionId!)}
                     >
-                      <RemixIcon name="chat-1-line" size={11} />
+                      <RiChat1Line size={11} />
                       <span className="om-pa-output-source-label">{file.sessionTitle}</span>
                     </Button>
                   </Tooltip>
@@ -95,9 +95,9 @@ export function PersonalAgentDrawerFilesTab({
               <span className="om-pa-output-actions">
                 <Tooltip label={t('Open')} side="top">
                   {file.internalPath ? (
-                    <IconButton
+                    <Button variant="ghost"
                       className="om-pa-output-btn"
-                      icon={<RemixIcon name="arrow-right-up-line" size={13} />}
+                      icon={<RiArrowRightUpLine size={13} />}
                       aria-label={t('Open')}
                       onClick={() => onOpenInternal(file.internalPath!)}
                     />
@@ -109,7 +109,7 @@ export function PersonalAgentDrawerFilesTab({
                       rel="noopener noreferrer"
                       aria-label={t('Open')}
                     >
-                      <RemixIcon name="external-link-line" size={13} />
+                      <RiExternalLinkLine size={13} />
                     </a>
                   )}
                 </Tooltip>
@@ -118,9 +118,9 @@ export function PersonalAgentDrawerFilesTab({
                   payload={file}
                   tooltip={t('More')}
                   trigger={
-                    <IconButton
+                    <Button variant="ghost"
                       className="om-pa-output-btn"
-                      icon={<RemixIcon name="more-line" size={14} />}
+                      icon={<RiMoreLine size={14} />}
                       aria-label={t('More')}
                     />
                   }
@@ -144,7 +144,7 @@ export function PersonalAgentDrawerFilesTab({
                 <MenuGroup>
                   <MenuGroupLabel>{t('Source task')}</MenuGroupLabel>
                   <MenuItem
-                    icon={<RemixIcon name="chat-1-line" size={14} />}
+                    icon={<RiChat1Line size={14} />}
                     onClick={() => onOpenChat(payload.sessionId!)}
                   >
                     {payload.sessionTitle || t('View task')}
@@ -154,21 +154,21 @@ export function PersonalAgentDrawerFilesTab({
               </>
             )}
             <MenuItem
-              icon={<RemixIcon name={payload.internalPath ? 'arrow-right-up-line' : 'external-link-line'} size={14} />}
+              icon={payload.internalPath ? <RiArrowRightUpLine size={14} /> : <RiExternalLinkLine size={14} />}
               onClick={() => onOpenFile(payload)}
             >
               {t('Open')}
             </MenuItem>
             {payload.downloadUrl && (
               <MenuItem
-                icon={<RemixIcon name="download-2-line" size={14} />}
+                icon={<RiDownload2Line size={14} />}
                 onClick={() => onDownloadFile(payload)}
               >
                 {t('Download')}
               </MenuItem>
             )}
             <MenuItem
-              icon={<RemixIcon name="link" size={14} />}
+              icon={<RiLink size={14} />}
               onClick={() => onCopyLink(payload.url)}
             >
               {t('Copy link')}

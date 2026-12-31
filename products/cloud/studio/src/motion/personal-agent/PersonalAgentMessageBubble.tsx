@@ -1,6 +1,5 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import {
   PERSONAL_AGENT_MORE_REACTIONS,
   PERSONAL_AGENT_QUICK_REACTIONS,
@@ -13,7 +12,7 @@ import { Menu, MenuItem } from '../../components/ui/Menu';
 import { Popover } from '../../components/ui/Popover';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiAddLine, RiArrowGoBackLine, RiArrowRightUpLine, RiBrainLine, RiCheckLine, RiEditLine, RiExternalLinkLine, RiFileCopyLine, RiMoreLine, RiRefreshLine, RiSparklingLine, RiSubtractLine } from 'open-design-ui/icons';
 import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
 import { PersonalAgentArtifacts } from './PersonalAgentArtifacts';
 
@@ -203,7 +202,7 @@ export function PersonalAgentMessageBubble({
               <div className="om-pa-msg-source">
                 {isProactive ? (
                   <span className="om-pa-proactive-badge">
-                    <RemixIcon name="sparkling-line" size={12} />
+                    <RiSparklingLine size={12} />
                     <span>{t('Proactive update')}</span>
                   </span>
                 ) : isChannelSource && msg.source.platform ? (
@@ -213,7 +212,7 @@ export function PersonalAgentMessageBubble({
                   </>
                 ) : (
                   <>
-                    <RemixIcon name="sparkling-line" size={12} />
+                    <RiSparklingLine size={12} />
                     <span>{t('Worker event')}</span>
                   </>
                 )}
@@ -274,7 +273,7 @@ export function PersonalAgentMessageBubble({
                           onNavigateInternal(link.internalPath!);
                         }}
                       >
-                        <RemixIcon name="arrow-right-up-line" size={12} />
+                        <RiArrowRightUpLine size={12} />
                         {normalizeLinkLabel(link.label)}
                       </a>
                     ) : (
@@ -284,7 +283,7 @@ export function PersonalAgentMessageBubble({
                         rel="noopener noreferrer"
                         className="om-pa-link-chip"
                       >
-                        <RemixIcon name="external-link-line" size={12} />
+                        <RiExternalLinkLine size={12} />
                         {normalizeLinkLabel(link.label)}
                       </a>
                     )}
@@ -374,7 +373,7 @@ export function PersonalAgentMessageBubble({
             tooltip={t('Add reaction')}
             data-tooltip-side="top"
             trigger={
-              <IconButton
+              <Button variant="ghost"
                 className="om-pa-msg-rail-btn"
                 data-active={reactionOpen ? 'true' : undefined}
                 aria-label={t('Add reaction')}
@@ -400,12 +399,12 @@ export function PersonalAgentMessageBubble({
                   </Button>
                 );
               })}
-              <IconButton
+              <Button variant="ghost"
                 className="om-pa-tapback-more-btn"
                 data-active={showMoreReactions ? 'true' : undefined}
                 aria-label={t('More reactions')}
                 aria-expanded={showMoreReactions}
-                icon={<RemixIcon name={showMoreReactions ? 'subtract-line' : 'add-line'} size={14} />}
+                icon={showMoreReactions ? <RiSubtractLine size={14} /> : <RiAddLine size={14} />}
                 onClick={() => setShowMoreReactions((prev) => !prev)}
               />
             </div>
@@ -437,20 +436,20 @@ export function PersonalAgentMessageBubble({
             description={t('Quote this message in your follow-up so {name} responds to it directly', { name: assistantName })}
             side="top"
           >
-            <IconButton
+            <Button variant="ghost"
               className="om-pa-msg-rail-btn"
               aria-label={t('Reply to this message')}
-              icon={<RemixIcon name="arrow-go-back-line" size={14} />}
+              icon={<RiArrowGoBackLine size={14} />}
               onClick={() => onReply(msg)}
             />
           </Tooltip>
 
           <Tooltip label={isCopied ? t('Copied') : t('Copy')} side="top">
-            <IconButton
+            <Button variant="ghost"
               className="om-pa-msg-rail-btn"
               data-active={isCopied ? 'true' : undefined}
               aria-label={isCopied ? t('Copied') : t('Copy')}
-              icon={<RemixIcon name={isCopied ? 'check-line' : 'file-copy-line'} size={14} />}
+              icon={isCopied ? <RiCheckLine size={14} /> : <RiFileCopyLine size={14} />}
               onClick={() => onCopy(msg)}
             />
           </Tooltip>
@@ -462,24 +461,24 @@ export function PersonalAgentMessageBubble({
             align={isUser ? 'start' : 'end'}
             aria-label={t('More actions')}
             trigger={
-              <IconButton
+              <Button variant="ghost"
                 className="om-pa-msg-rail-btn"
                 data-active={menuOpen ? 'true' : undefined}
                 aria-label={t('More actions')}
-                icon={<RemixIcon name="more-line" size={14} />}
+                icon={<RiMoreLine size={14} />}
               />
             }
           >
             {isUser ? (
               <>
                 <MenuItem
-                  icon={<RemixIcon name="edit-line" size={14} />}
+                  icon={<RiEditLine size={14} />}
                   onClick={() => onReuse(msg.text)}
                 >
                   {t('Reuse in composer')}
                 </MenuItem>
                 <MenuItem
-                  icon={<RemixIcon name="refresh-line" size={14} />}
+                  icon={<RiRefreshLine size={14} />}
                   disabled={sending}
                   onClick={() => onResend(msg.text)}
                 >
@@ -488,7 +487,7 @@ export function PersonalAgentMessageBubble({
               </>
             ) : (
               <MenuItem
-                icon={<RemixIcon name={isSaved ? 'check-line' : 'brain-line'} size={14} />}
+                icon={isSaved ? <RiCheckLine size={14} /> : <RiBrainLine size={14} />}
                 onClick={() => onSaveToMemory(msg)}
               >
                 {isSaved ? t('Saved to memory') : t('Save to memory')}

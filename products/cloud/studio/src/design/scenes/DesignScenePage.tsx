@@ -704,7 +704,7 @@ export function DesignScenePage({
                           variant={idx === mentionIndex ? 'secondary' : 'ghost'}
                           className="om-design-mention-item"
                           data-kind={opt.kind}
-                          icon={<RemixIcon name={opt.kind === 'template' ? 'layout-line' : opt.kind === 'skill' ? 'book-open-line' : 'sparkling-line'} size={14} />}
+                          icon={opt.kind === 'template' ? <RiLayoutLine size={14} /> : opt.kind === 'skill' ? <RiBookOpenLine size={14} /> : <RiSparklingLine size={14} />}
                           onMouseEnter={() => setMentionIndex(idx)}
                           onClick={() => applyMention(opt)}
                         >

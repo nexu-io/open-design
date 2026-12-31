@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Button } from 'open-design-ui/button';
+import { Input } from 'open-design-ui/input';
 import type { WorkflowAppDefinition, WorkflowAppRunRecord } from '@open-design/workflow-apps-contracts';
 import type { createWorkflowAppsClient } from '../lib/api.ts';
 
@@ -33,7 +35,7 @@ export function SchemaAppView({ app, runs, api, submitting, t, onSubmit, onRefre
           <div className="wf-muted">{app.subtitle}</div>
           <label>
             <div className="wf-muted" style={{ marginBottom: 4 }}>{t('Script title')}</div>
-            <input className="wf-input" value={title} onChange={(e) => setTitle(e.target.value)} />
+            <Input className="wf-od-field" value={title} onChange={(e) => setTitle(e.target.value)} />
           </label>
           {fields.map((field) => (
             <label key={field.key}>
@@ -56,8 +58,8 @@ export function SchemaAppView({ app, runs, api, submitting, t, onSubmit, onRefre
                   ))}
                 </select>
               ) : (
-                <input
-                  className="wf-input"
+                <Input
+                  className="wf-od-field"
                   value={values[field.key] ?? ''}
                   placeholder={field.placeholder}
                   onChange={(e) => setValues((prev) => ({ ...prev, [field.key]: e.target.value }))}
@@ -67,21 +69,22 @@ export function SchemaAppView({ app, runs, api, submitting, t, onSubmit, onRefre
           ))}
         </div>
         <div className="wf-pane-foot">
-          <button
+          <Button
+            variant="plain"
             type="button"
             className="wf-btn wf-btn-primary"
             disabled={submitting}
             onClick={() => void onSubmit(title, values)}
           >
             {submitting ? t('Submitting...') : t('Submit')}
-          </button>
+          </Button>
         </div>
       </section>
 
       <section className="wf-pane">
         <div className="wf-pane-head">
           <strong>{t('24h Queue')} ({runs.length})</strong>
-          <button type="button" className="wf-btn" onClick={onRefresh}>{t('Refresh')}</button>
+          <Button variant="plain" type="button" className="wf-btn" onClick={onRefresh}>{t('Refresh')}</Button>
         </div>
         <div className="wf-pane-body">
           {runs.map((run) => (

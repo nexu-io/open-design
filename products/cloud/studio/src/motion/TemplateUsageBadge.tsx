@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiFireLine } from 'open-design-ui/icons';
 import { formatTemplateUsageCount, useTemplateUsageCount } from './templateUsageCount';
 import './monetization/wave2Upsell.css';
 
@@ -25,7 +25,7 @@ export function TemplateUsageBadge({
       title={fullLabel}
       aria-label={fullLabel}
     >
-      <RemixIcon name="fire-line" size={11} aria-hidden="true" />
+      <RiFireLine size={11} aria-hidden="true" />
       <span>{formatted}</span>
     </span>
   );

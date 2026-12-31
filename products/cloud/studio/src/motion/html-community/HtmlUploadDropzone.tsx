@@ -1,8 +1,10 @@
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useId, useRef } from 'react';
 import type { HtmlCommunityCategory } from '../../../../shared/html-community';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiAlertLine, RiApps2Line, RiCheckLine, RiFileCodeLine, RiFileCopyLine, RiFolderOpenLine, RiLink, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
 import { useIntegrationInfo } from '../useIntegrationInfo';
 import type { HtmlMcpTabId } from './htmlCommunityMcp';
 import { useHtmlMcpTabs } from './useHtmlMcpTabs';
@@ -85,27 +87,32 @@ function HtmlUploadMcpPanel() {
           className="om-html-warm-soft-btn shrink-0"
           onClick={() => void copyValue('endpoint')}
         >
-          <RemixIcon name={copiedTarget === 'endpoint' ? 'check-line' : 'link'} size={13} />
+          {copiedTarget === 'endpoint' ? <RiCheckLine size={13} /> : <RiLink size={13} />}
           <span>{t(copiedTarget === 'endpoint' ? 'Copied' : 'Copy endpoint URL')}</span>
         </Button>
       </div>
 
-      <div className="om-html-mcp-tabs" role="tablist" aria-label={t('Agent integration mode')}>
-        {AGENT_CONNECT_TABS.filter(([id]) => snippets[id]).map(([id, iconName, labelKey]) => (
-          <Button
-            key={id}
-            type="button"
-            size="sm"
-            variant="plain"
-            className="om-html-mcp-tab"
-            data-active={activeMode === id || undefined}
-            onClick={() => setActiveMode(id)}
-          >
-            <RemixIcon name={iconName} size={13} />
-            <span>{t(labelKey)}</span>
-          </Button>
-        ))}
-      </div>
+      <Tabs
+        variant="text"
+        size="mini"
+        value={activeMode}
+        onValueChange={next => setActiveMode(next as HtmlMcpTabId)}
+        className="contents"
+      >
+        <TabsList className="om-html-mcp-tabs" aria-label={t('Agent integration mode')} activateOnFocus>
+          {AGENT_CONNECT_TABS.filter(([id]) => snippets[id]).map(([id, iconName, labelKey]) => (
+            <TabsTrigger
+              key={id}
+              value={id}
+              className="om-html-mcp-tab"
+              data-active={activeMode === id ? 'true' : undefined}
+            >
+              <RemixIcon name={iconName} size={13} />
+              <span>{t(labelKey)}</span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       <div className="grid gap-2">
         <span className="break-all font-mono text-xs text-text-muted">
@@ -122,7 +129,7 @@ function HtmlUploadMcpPanel() {
           className="om-html-warm-cta"
           onClick={() => void copyValue('snippet')}
         >
-          <RemixIcon name={copiedTarget === 'snippet' ? 'check-line' : 'file-copy-line'} size={13} />
+          {copiedTarget === 'snippet' ? <RiCheckLine size={13} /> : <RiFileCopyLine size={13} />}
           <span>{t(copiedTarget === 'snippet' ? 'Copied' : 'Copy')}</span>
         </Button>
       </div>
@@ -220,7 +227,7 @@ export function HtmlUploadDropzone({
             <label htmlFor={fileInputId} className="om-html-drop-trigger">
               <span className="om-html-drop-medallion-wrap" aria-hidden="true">
                 <span className="om-html-drop-medallion">
-                  <RemixIcon name="upload-2-line" size={26} />
+                  <RiUpload2Line size={26} />
                 </span>
               </span>
               <div className="grid gap-1">
@@ -241,7 +248,7 @@ export function HtmlUploadDropzone({
                 disabled={analyzingBundle}
                 onClick={() => fileInputRef.current?.click()}
               >
-                <RemixIcon name="file-code-line" size={15} />
+                <RiFileCodeLine size={15} />
                 <span>{t('Choose File or ZIP')}</span>
               </Button>
               <Button
@@ -251,7 +258,7 @@ export function HtmlUploadDropzone({
                 disabled={analyzingBundle}
                 onClick={() => folderInputRef.current?.click()}
               >
-                <RemixIcon name="folder-open-line" size={15} />
+                <RiFolderOpenLine size={15} />
                 <span>{t('Choose Folder')}</span>
               </Button>
             </div>
@@ -260,7 +267,7 @@ export function HtmlUploadDropzone({
           {analyzingBundle && (
             <div className="om-html-preflight-bar" role="status" aria-live="polite">
               <div className="om-html-preflight-opt">
-                <RemixIcon name="sparkling-line" size={14} className="om-html-preflight-opt-icon" />
+                <RiSparklingLine size={14} className="om-html-preflight-opt-icon" />
                 <span>{t('Optimizing bundle & checking references…')}</span>
               </div>
             </div>
@@ -333,7 +340,7 @@ export function HtmlUploadDropzone({
           </div>
           {pastedAnalysis.kind === 'jsx_warning' && (
             <div className="om-html-paste-warning" role="status">
-              <RemixIcon name="alert-line" size={14} />
+              <RiAlertLine size={14} />
               <span>{t('This looks like React/JSX code. Export it as a standalone .html file or .zip bundle to host directly.')}</span>
             </div>
           )}
@@ -357,7 +364,7 @@ export function HtmlUploadDropzone({
                       data-active={selectedProjectKey === key || undefined}
                       onClick={() => onSelectProject(project)}
                     >
-                      <RemixIcon name="apps-2-line" size={14} />
+                      <RiApps2Line size={14} />
                       <span className="min-w-0 flex-1 truncate">{project.title}</span>
                       <span className="om-html-project-kind">{project.targetKind}</span>
                     </Button>

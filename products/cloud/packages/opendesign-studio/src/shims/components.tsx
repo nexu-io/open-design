@@ -1,6 +1,5 @@
 import {
   forwardRef,
-  useEffect,
   type CSSProperties,
   type FormEventHandler,
   type HTMLAttributes,
@@ -9,9 +8,8 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { Input as OduiInput, type InputProps as OduiInputProps } from 'open-design-ui/input';
-import { workbenchHost } from '../platform/hosted-runtime';
+import { Modal } from 'open-design-ui/modal';
 
 const CONTROL_STYLE: CSSProperties = {
   display: 'block',
@@ -93,25 +91,11 @@ export function Dialog({
   onSubmit,
   children,
 }: DialogProps) {
-  useEffect(() => {
-    if (!closeOnEscape || !onClose) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [closeOnEscape, onClose]);
-
   const panelClass = className ? `od-cloud-dialog ${className}` : 'od-cloud-dialog';
 
   const content =
     as === 'form' ? (
       <form
-        role={role}
-        aria-modal="true"
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
         className={panelClass}
@@ -122,8 +106,6 @@ export function Dialog({
       </form>
     ) : (
       <div
-        role={role}
-        aria-modal="true"
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
         className={panelClass}
@@ -133,21 +115,19 @@ export function Dialog({
       </div>
     );
 
-  const dialogTheme = workbenchHost()?.theme ?? 'dark';
-  const backdrop = (
-    <div
-      data-theme={dialogTheme}
-      className="od-cloud-surface od-cloud-dialog-backdrop"
-      onClick={() => onClose?.()}
+  return (
+    <Modal
+      open
+      title={role === 'alertdialog' ? 'Alert' : 'Dialog'}
+      footer={null}
+      className="od-cloud-modal od-cloud-modal-shell"
+      onOpenChange={next => {
+        if (!next && closeOnEscape) onClose?.();
+      }}
     >
       {content}
-    </div>
+    </Modal>
   );
-
-  if (typeof document !== 'undefined' && document.body) {
-    return createPortal(backdrop, document.body);
-  }
-  return backdrop;
 }
 
 export function DialogTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {

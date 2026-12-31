@@ -16,6 +16,7 @@ import {
   summarizeChoiceCardSelections,
 } from '@shared/agent-utils';
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { trackUiClick } from '@/tracking/tracert';
 import { useElementViewed } from '@/tracking/useElementViewed';
 import { useAppStore } from '@/store/useAppStore';
@@ -342,30 +343,31 @@ export const ChoiceCard = React.memo<ChoiceCardProps>(({
       </div>
 
       {isWizard && (
-        <div className="otv-choice-stepper" role="tablist" aria-label={isZh ? '确认步骤' : 'Confirmation steps'}>
-          {card.groups.map((grp, idx) => {
-            const isCurrent = idx === clampedStep;
-            const isReviewed = visitedSteps.has(idx) && idx < clampedStep;
-            return (
-              <Button
-                key={grp.id}
-                variant="plain"
-                type="button"
-                role="tab"
-                aria-selected={isCurrent}
-                className="otv-choice-step-pill"
-                data-active={isCurrent ? 'true' : undefined}
-                data-done={isReviewed ? 'true' : undefined}
-                onClick={() => goToStep(idx)}
-              >
-                <span className="otv-choice-step-num" aria-hidden="true">
-                  {isReviewed ? <RiCheckLine size={10} /> : idx + 1}
-                </span>
-                <span className="otv-choice-step-name">{grp.label}</span>
-              </Button>
-            );
-          })}
-        </div>
+        <Tabs
+          variant="text"
+          size="mini"
+          value={String(clampedStep)}
+          onValueChange={(value) => goToStep(Number(value))}
+        >
+          <TabsList className="otv-choice-stepper" aria-label={isZh ? '确认步骤' : 'Confirmation steps'}>
+            {card.groups.map((grp, idx) => {
+              const isReviewed = visitedSteps.has(idx) && idx < clampedStep;
+              return (
+                <TabsTrigger
+                  key={grp.id}
+                  value={String(idx)}
+                  className="otv-choice-step-pill"
+                  data-done={isReviewed ? 'true' : undefined}
+                >
+                  <span className="otv-choice-step-num" aria-hidden="true">
+                    {isReviewed ? <RiCheckLine size={10} /> : idx + 1}
+                  </span>
+                  <span className="otv-choice-step-name">{grp.label}</span>
+                </TabsTrigger>
+              );
+            })}
+          </TabsList>
+        </Tabs>
       )}
 
       {priorSummaries.length > 0 && (

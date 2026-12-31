@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { Slider } from "open-design-ui/slider";
 import { useMvpEditor } from "../../motion/StudioHost";
-import { RemixIcon } from "../../icons/RemixIcons";
+import { RiVolumeDownLine, RiVolumeMuteLine, RiVolumeUpLine } from "open-design-ui/icons";
 import { useI18n } from "../../i18n/I18n";
 import { memo, useRef, useState } from "react";
 import { Popover } from "@base-ui/react/popover";
@@ -28,7 +28,7 @@ function VolumeIcon({ muted, volume }: { muted: boolean; volume: number }) {
   const mvp = useMvpEditor();
   const silent = muted || volume === 0;
   return (
-    <RemixIcon name={silent ? "volume-mute-line" : mvp || volume >= 0.5 ? "volume-up-line" : "volume-down-line"} size={16} />
+    silent ? <RiVolumeMuteLine size={16} /> : mvp || volume >= 0.5 ? <RiVolumeUpLine size={16} /> : <RiVolumeDownLine size={16} />
   );
 }
 

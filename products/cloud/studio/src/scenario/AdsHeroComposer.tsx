@@ -5,7 +5,7 @@ import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem } from '../components/ui/Menu';
 import { useUnsentContent } from '../motion/unsentContent';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiAddLine, RiArrowDownSLine, RiArrowUpLine, RiCheckLine, RiCloseLine, RiImageLine, RiLoader4Line } from 'open-design-ui/icons';
 import { loadStudioLauncherModelPicker } from '../router/pageImports';
 import { HERO_CHANNEL_OPTIONS, HERO_STYLE_OPTIONS, type HeroChannelOption, type HeroStyleOption } from './adsHubOptions';
 import type { UploadedSeedReference } from './adsStudioSeed';
@@ -135,7 +135,7 @@ export function AdsHeroComposer({
                     onRemoveHeroPhoto();
                   }}
                 >
-                  <RemixIcon name="close-line" size={11} aria-hidden="true" />
+                  <RiCloseLine size={11} aria-hidden="true" />
                 </Button>
               </span>
             )}
@@ -155,7 +155,7 @@ export function AdsHeroComposer({
                   {t('Style · {title}', { title: t(heroStyleTemplate.titleEn) })}
                 </span>
                 {styleJustApplied && (
-                  <RemixIcon name="check-line" size={12} className="om-sume-style-chip-check" aria-hidden="true" />
+                  <RiCheckLine size={12} className="om-sume-style-chip-check" aria-hidden="true" />
                 )}
                 <Button
                   variant="plain"
@@ -167,7 +167,7 @@ export function AdsHeroComposer({
                     onRemoveStyleTemplate();
                   }}
                 >
-                  <RemixIcon name="close-line" size={11} aria-hidden="true" />
+                  <RiCloseLine size={11} aria-hidden="true" />
                 </Button>
               </span>
             )}
@@ -212,7 +212,7 @@ export function AdsHeroComposer({
                   {activeHeroChannel.badgeKey ? (
                     <span className="om-sume-ghost-select-meta">{t(activeHeroChannel.badgeKey)}</span>
                   ) : null}
-                  <RemixIcon name="arrow-down-s-line" size={13} className="om-sume-select-caret" aria-hidden="true" />
+                  <RiArrowDownSLine size={13} className="om-sume-select-caret" aria-hidden="true" />
                 </Button>
               }
             >
@@ -236,7 +236,7 @@ export function AdsHeroComposer({
                             <strong>{t(option.labelKey)}</strong>
                             <small>{t(option.subKey)}</small>
                           </span>
-                          {index === heroChannelIdx ? <RemixIcon name="check-line" size={13} aria-hidden="true" /> : null}
+                          {index === heroChannelIdx ? <RiCheckLine size={13} aria-hidden="true" /> : null}
                         </span>
                       </MenuItem>
                     );
@@ -259,7 +259,7 @@ export function AdsHeroComposer({
                   aria-label={t('Switch visual style')}
                 >
                   <span>{t(activeHeroStyle.labelKey)}</span>
-                  <RemixIcon name="arrow-down-s-line" size={13} className="om-sume-select-caret" aria-hidden="true" />
+                  <RiArrowDownSLine size={13} className="om-sume-select-caret" aria-hidden="true" />
                 </Button>
               }
             >
@@ -278,7 +278,7 @@ export function AdsHeroComposer({
                       <strong>{t(option.labelKey)}</strong>
                       <small>{t(option.subKey)}</small>
                     </span>
-                    {index === heroStyleIdx ? <RemixIcon name="check-line" size={13} aria-hidden="true" /> : null}
+                    {index === heroStyleIdx ? <RiCheckLine size={13} aria-hidden="true" /> : null}
                   </span>
                 </MenuItem>
               ))}
@@ -297,7 +297,7 @@ export function AdsHeroComposer({
                 heroPhotoInputRef.current?.click();
               }}
             >
-              <RemixIcon name={heroPhoto ? 'image-line' : 'add-line'} size={14} aria-hidden="true" />
+              {heroPhoto ? <RiImageLine size={14} aria-hidden="true" /> : <RiAddLine size={14} aria-hidden="true" />}
               <span>{t('Product')}</span>
             </Button>
             <input
@@ -326,12 +326,7 @@ export function AdsHeroComposer({
               title={submitLabel}
               onClick={onSubmit}
             >
-              <RemixIcon
-                name={heroPhoto?.uploading || heroSubmitting ? 'loader-4-line' : 'arrow-up-line'}
-                size={16}
-                className="om-sume-submit-arrow"
-                aria-hidden="true"
-              />
+              {heroPhoto?.uploading || heroSubmitting ? <RiLoader4Line size={16} className="om-sume-submit-arrow" aria-hidden="true" /> : <RiArrowUpLine size={16} className="om-sume-submit-arrow" aria-hidden="true" />}
             </Button>
           </div>
         </div>

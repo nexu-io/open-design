@@ -1,10 +1,10 @@
 import { Tooltip } from '@base-ui/react/tooltip';
-import { IconButton } from 'open-design-ui/icon-button';
+import { Button } from 'open-design-ui/button';
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { resourceAttachmentKey, type SuperAgentResourceAttachment as Attachment } from '../../../shared/super-agent';
 import { POPUP_LAYER } from '../components/ui/floatingSurface';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiCloseLine, RiImageLine, RiPlayFill } from 'open-design-ui/icons';
 import type { MotionScene } from '../super-agent/motionStarterCards';
 import { MotionMediaUpload } from './MotionMediaUpload';
 import './motionMediaPicker.css';
@@ -18,12 +18,12 @@ function MediaArtwork({ item, preview }: { item: Attachment; preview?: boolean }
   if (src && item.kind === 'asset' && item.modality === 'video') {
     return <>
       {src !== failedUrl && <video src={src} muted playsInline preload="metadata" autoPlay={preview} loop={preview} onError={() => setFailedUrl(src)} />}
-      {!preview && <span className="om-sa-motion-video-play" aria-hidden="true"><RemixIcon name="play-fill" size={17} /></span>}
+      {!preview && <span className="om-sa-motion-video-play" aria-hidden="true"><RiPlayFill size={17} /></span>}
     </>;
   }
   return src && src !== failedUrl
     ? <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailedUrl(src)} />
-    : <RemixIcon name="image-line" size={20} />;
+    : <RiImageLine size={20} />;
 }
 
 // Image generation and Agent use different upload pipelines but share one thumbnail tray.
@@ -113,7 +113,7 @@ export function MotionMediaTray({ children, artwork: Artwork = MediaArtwork, sce
                 }}>
                 {/* Passing over a thumbnail on the way to the corner add button should not move it. */}
                 <Tooltip.Trigger delay={open ? 0 : 120} render={
-                  <IconButton type="button" variant="plain" className="om-sa-motion-media-thumb"
+                  <Button type="button" variant="plain" className="om-sa-motion-media-thumb"
                     aria-label={item.title} icon={<Artwork item={item} />}
                     onClick={() => {
                       if (!open) setExpanded(true);
@@ -134,8 +134,8 @@ export function MotionMediaTray({ children, artwork: Artwork = MediaArtwork, sce
               </Tooltip.Root>
               {slotLabel && <span className="om-media-slot-caption">{slotLabel}</span>}
               {open && (
-                <IconButton type="button" variant="plain" className="om-sa-motion-media-remove"
-                  aria-label={t('Remove {title}', { title: item.title })} icon={<RemixIcon name="close-line" size={13} />}
+                <Button type="button" variant="plain" className="om-sa-motion-media-remove"
+                  aria-label={t('Remove {title}', { title: item.title })} icon={<RiCloseLine size={13} />}
                   disabled={uploading && item.localIndex !== undefined}
                   onClick={() => item.localIndex === undefined ? onRemove(item) : onRemoveLocal?.(item.localIndex)} />
               )}

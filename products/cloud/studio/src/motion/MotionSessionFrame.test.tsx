@@ -16,7 +16,7 @@ beforeEach(() => {
   history.replaceState(null, '', '/');
   vi.clearAllMocks(); localStorage.clear(); state.blocked = false; state.wait.mockResolvedValue(); state.open.mockResolvedValue(true);
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 1200 } as DOMRect);
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });

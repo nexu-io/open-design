@@ -4,7 +4,7 @@ import type { WorkflowAppDefinition, WorkflowAppRunRecord } from '../../../share
 import { Select } from '../components/ui/Select';
 import { useUnsentContent } from '../motion/unsentContent';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiDownload2Line, RiRefreshLine, RiSparklingLine } from 'open-design-ui/icons';
 import { getRunStatusLabel, statusTagClass } from './dramaAdHelpers';
 import { workflowArtifactDownloadUrl } from './workflowAppsClient';
 import './workflowAppsStage.css';
@@ -122,7 +122,7 @@ export function SchemaWorkflowAppMain({
               type="button"
               className="od-wa-cta-full"
               loading={submitting}
-              icon={<RemixIcon name="sparkling-line" size={15} />}
+              icon={<RiSparklingLine size={15} />}
               disabled={submitting}
               onClick={onSubmit}
             >
@@ -138,7 +138,7 @@ export function SchemaWorkflowAppMain({
               variant="ghost"
               size="sm"
               type="button"
-              icon={<RemixIcon name="refresh-line" size={13} />}
+              icon={<RiRefreshLine size={13} />}
               onClick={onRefresh}
             >
               {t('Refresh')}
@@ -159,7 +159,7 @@ export function SchemaWorkflowAppMain({
                       className="od-wa-dl-link"
                       download
                     >
-                      <RemixIcon name="download-2-line" size={12} />
+                      <RiDownload2Line size={12} />
                       <span>{t(art.label)}</span>
                     </a>
                   ))}

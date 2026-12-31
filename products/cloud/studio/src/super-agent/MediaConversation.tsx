@@ -1,13 +1,11 @@
-import { Dialog } from '@base-ui/react/dialog';
-import { IconButton } from 'open-design-ui/icon-button';
-import { useStudioPortalContainer } from '../components/ui/PortalContainer';
 import { Button } from 'open-design-ui/button';
+import { Modal } from 'open-design-ui/modal';
 import { Slider } from 'open-design-ui/slider';
 import { Activity, useLayoutEffect, useRef, useState, type ReactEventHandler, type ReactNode } from 'react';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import { resumableJob, type GenerationJob } from '../../../shared/gateway';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiCloseLine, RiDownload2Line, RiEditLine, RiLoader4Line, RiPauseFill, RiPlayFill, RiRefreshLine, RiVoiceprintLine } from 'open-design-ui/icons';
 import type { AssetDraft } from '../motion/AssetComposer';
 import { assetPromptForReuse, extractPresetOptionsFromPrompt } from '../motion/assetPromptForReuse';
 import { assetRequest } from '../motion/assetClient';
@@ -25,7 +23,7 @@ import { cancelling, mediaThreadSummary, pending, type MediaThread, type MediaTo
 import { MediaTurnSkeleton } from './MediaThreadSkeleton';
 
 function Spinner() {
-  return <span className="om-sa-chat-status" data-state="running"><RemixIcon name="loader-4-line" size={14} /></span>;
+  return <span className="om-sa-chat-status" data-state="running"><RiLoader4Line size={14} /></span>;
 }
 
 function clock(seconds: number) {
@@ -36,27 +34,39 @@ function ImageResult({ src, alt, downloadLabel, onLoad }: {
   src: string; alt: string; downloadLabel: string; onLoad?: ReactEventHandler<HTMLImageElement>;
 }) {
   const { t } = useI18n();
-  const container = useStudioPortalContainer();
-  return <Dialog.Root>
-    <Dialog.Trigger render={<Button type="button" variant="plain" className="mc-preview-trigger" aria-label={t('Preview image')} />}>
+  const [previewOpen, setPreviewOpen] = useState(false);
+  return <>
+    <Button type="button" variant="plain" className="mc-preview-trigger" aria-label={t('Preview image')} onClick={() => setPreviewOpen(true)}>
       <img src={src} alt={alt} onLoad={onLoad} />
-    </Dialog.Trigger>
-    <Dialog.Portal container={container}>
-      <Dialog.Backdrop forceRender className="om-sa-lightbox-backdrop hf-overlay-backdrop mc-preview-backdrop" />
-      <Dialog.Popup className="mc-preview-popup" aria-label={t('Preview image')} data-feedback-modal>
+    </Button>
+    <Modal
+      open={previewOpen}
+      onOpenChange={setPreviewOpen}
+      title={t('Preview image')}
+      labels={{ close: t('Dismiss') }}
+      footer={null}
+      className="om-od-modal-shell inset-0! top-0! left-0! translate-none! w-screen! h-dvh! max-w-none! max-h-none! p-0! bg-transparent! shadow-none! rounded-none! overflow-visible! pointer-events-none [&>h2]:sr-only *:data-[odui-component=button]:hidden [&>div]:mt-0"
+    >
+      <div className="mc-preview-popup" aria-label={t('Preview image')} data-feedback-modal>
         <img src={src} alt={alt} onLoad={({ currentTarget: image }) => {
           if (image.naturalHeight) image.style.setProperty('--mc-image-ratio', String(image.naturalWidth / image.naturalHeight));
         }} />
         <div className="mc-preview-actions">
           <a href={src} download aria-label={downloadLabel} title={downloadLabel}>
-            <RemixIcon name="download-2-line" size={18} />
+            <RiDownload2Line size={18} />
           </a>
-          <Dialog.Close render={<IconButton variant="ghost" size="lg" aria-label={t('Close preview')} title={t('Close preview')}
-            icon={<RemixIcon name="close-line" size={20} />} />} />
+          <Button
+            variant="ghost"
+            size="lg"
+            aria-label={t('Close preview')}
+            title={t('Close preview')}
+            icon={<RiCloseLine size={20} />}
+            onClick={() => setPreviewOpen(false)}
+          />
         </div>
-      </Dialog.Popup>
-    </Dialog.Portal>
-  </Dialog.Root>;
+      </div>
+    </Modal>
+  </>;
 }
 
 function SoundResult({ src, title, onDuration }: { src: string; title: string; onDuration?: (duration: number) => void }) {
@@ -77,7 +87,7 @@ function SoundResult({ src, title, onDuration }: { src: string; title: string; o
       onTimeUpdate={e => setPosition(e.currentTarget.currentTime)} onError={() => setFailed(true)} />
     <Button type="button" variant="plain" aria-label={playing ? t('Pause') : t('Play')}
       onClick={() => playing ? audio.current?.pause() : void audio.current?.play().catch(() => setFailed(true))}>
-      <RemixIcon name={playing ? 'pause-fill' : 'play-fill'} size={22} />
+      {playing ? <RiPauseFill size={22} /> : <RiPlayFill size={22} />}
     </Button>
     <div><strong>{title}</strong>
       {failed ? <span role="alert">{t('Playback unavailable')}</span> :
@@ -279,7 +289,7 @@ function MediaTurnCard({ turn, media, busy, action, reset }: {
                   width: image.naturalWidth, height: image.naturalHeight,
                 }) : undefined} />}
             <a className="mc-download" href={src} download aria-label={downloadLabel} title={downloadLabel}>
-              <RemixIcon name="download-2-line" size={18} />
+              <RiDownload2Line size={18} />
             </a>
           </div>;
         });
@@ -290,7 +300,7 @@ function MediaTurnCard({ turn, media, busy, action, reset }: {
         const resumable = resumableJob(job);
         const accountImage = job.model.provider === 'account' && job.modality === 'image';
         return <div className="mc-wait" key={turn.ids[index]} style={{ aspectRatio: sound ? undefined : ratio }}>
-          {sound && running && <div className="mc-skeleton" aria-hidden><RemixIcon name="voiceprint-line" size={26} /><i /></div>}
+          {sound && running && <div className="mc-skeleton" aria-hidden><RiVoiceprintLine size={26} /><i /></div>}
           <span role="status">{running ? <><Spinner />{cancelling(job) ? t('Cancelling') : queued ? t('Queued') : t('Generating')}</>
             : job.state === 'cancelled' ? t('Cancelled')
               : resumable || job.savePending ? t('Generation needs attention')
@@ -302,8 +312,8 @@ function MediaTurnCard({ turn, media, busy, action, reset }: {
       })}
     </div>
     <div className="mc-tools">
-      <Button type="button" variant="plain" onClick={() => reset(turn, draftFor(first, true, turn))}><RemixIcon name="edit-line" size={15} />{t('Edit again')}</Button>
-      {!jobs.some(job => Boolean(job && (pending(job) || resumableJob(job) || job.savePending))) && <Button type="button" variant="plain" disabled={busy} onClick={() => action(first, turn, 'retry')}><RemixIcon name="refresh-line" size={15} />{t('Generate again')}</Button>}
+      <Button type="button" variant="plain" onClick={() => reset(turn, draftFor(first, true, turn))}><RiEditLine size={15} />{t('Edit again')}</Button>
+      {!jobs.some(job => Boolean(job && (pending(job) || resumableJob(job) || job.savePending))) && <Button type="button" variant="plain" disabled={busy} onClick={() => action(first, turn, 'retry')}><RiRefreshLine size={15} />{t('Generate again')}</Button>}
     </div>
   </article>;
 }

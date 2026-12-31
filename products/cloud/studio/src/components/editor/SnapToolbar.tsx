@@ -4,7 +4,16 @@ import { InputNumber } from "open-design-ui/input-number";
 import { useI18n } from "../../i18n/I18n";
 import { trackPreviewFeatureUsed } from "../../utils/previewFeatureUsage";
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { MagnetStraight, GridFour, Path, Ruler, FrameCorners } from "../../icons/RemixIcons";
+import {
+  RiFocusMode,
+  RiGridFill,
+  RiGridLine,
+  RiRouteFill,
+  RiRouteLine,
+  RiRulerFill,
+  RiRulerLine,
+} from "open-design-ui/icons";
+import { MagnetIcon } from "../../../../packages/design-system/react/MagnetIcon";
 import { usePlayerStore } from "../../player/store/playerStore";
 import { usePreviewOverlayContext } from "./PreviewOverlayProvider";
 import { ownsPlainKeys } from "../../utils/typingTarget";
@@ -104,17 +113,18 @@ export const SnapToolbar = memo(function SnapToolbar() {
           }
           aria-label={t("Set motion destination")}
         >
-          <Path size={16} weight={motionPathArmed ? "fill" : "regular"} />
+          {motionPathArmed ? <RiRouteFill size={16} /> : <RiRouteLine size={16} />}
         </Button>
       )}
       {(
         [
-          ["rulerVisible", "Ruler", Ruler],
-          ["safeMarginsVisible", "Safe margins", FrameCorners],
+          ["rulerVisible", "Ruler", RiRulerLine, RiRulerFill],
+          ["safeMarginsVisible", "Safe margins", RiFocusMode, RiFocusMode],
         ] as const
-      ).map(([key, label, Icon]) => {
+      ).map(([key, label, LineIcon, FillIcon]) => {
         const visible = key === "rulerVisible" ? rulerVisible : safeMarginsVisible;
         const toggle = key === "rulerVisible" ? actions.toggleRulers : actions.toggleSafeMargins;
+        const Icon = visible ? FillIcon : LineIcon;
         return (
           <Button variant="plain"
             key={key}
@@ -132,7 +142,7 @@ export const SnapToolbar = memo(function SnapToolbar() {
             aria-label={t("Toggle {value0}", { value0: t(label.toLowerCase()) })}
             aria-pressed={visible}
           >
-            <Icon size={16} weight={visible ? "fill" : "regular"} />
+            <Icon size={16} />
           </Button>
         );
       })}
@@ -151,7 +161,7 @@ export const SnapToolbar = memo(function SnapToolbar() {
         }
         aria-label={t("Toggle snap")}
       >
-        <MagnetStraight size={16} weight={prefs.snapEnabled ? "fill" : "regular"} />
+        <MagnetIcon size={16} weight={prefs.snapEnabled ? "fill" : "regular"} />
       </Button>
 
       <div className="relative">
@@ -176,7 +186,7 @@ export const SnapToolbar = memo(function SnapToolbar() {
           }
           aria-label={t("Toggle grid")}
         >
-          <GridFour size={16} weight={prefs.gridVisible ? "fill" : "regular"} />
+          {prefs.gridVisible ? <RiGridFill size={16} /> : <RiGridLine size={16} />}
         </Button>
         <Button variant="plain"
           type="button"

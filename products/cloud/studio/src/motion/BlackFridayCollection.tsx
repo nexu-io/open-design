@@ -54,7 +54,7 @@ export function BlackFridayCollection({ templates, featuredPreviewsEnabled, sele
       option_value: sanitizeSnakeEnum(filter) ?? 'all',
     }, { studio: 'motion' });
     const content = collection.current;
-    const scroller = content?.closest('dialog');
+    const scroller = content?.closest<HTMLElement>('dialog, [data-motion-template-library]');
     if (content && scroller) {
       // Keep the visible area scrollable when the new results are shorter.
       const contentTop = content.getBoundingClientRect().top - scroller.getBoundingClientRect().top - scroller.clientTop;

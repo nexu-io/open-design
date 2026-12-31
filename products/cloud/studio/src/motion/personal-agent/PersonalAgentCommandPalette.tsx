@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Button } from 'open-design-ui/button';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiSparklingLine } from 'open-design-ui/icons';
 import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
 import type {
   PaletteCategoryId,
@@ -106,7 +107,7 @@ export function PersonalAgentCommandPalette({
                       ) : item.icon ? (
                         <RemixIcon name={item.icon} size={14} />
                       ) : (
-                        <RemixIcon name="sparkling-line" size={14} />
+                        <RiSparklingLine size={14} />
                       )}
                       {item.statusDot && (
                         <span

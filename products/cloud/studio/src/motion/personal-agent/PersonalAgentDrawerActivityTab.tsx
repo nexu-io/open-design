@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import { CHANNEL_PLATFORM_CATALOG } from '../../../../shared/channels';
 import {
   RECOMMENDED_SCHEDULE_PRESETS,
@@ -18,6 +17,7 @@ import {
 } from '../../components/ui/Menu';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiArrowRightUpLine, RiBrainLine, RiChat1Line, RiCheckLine, RiEyeLine, RiGlobalLine, RiMoreLine, RiSearchLine, RiSparklingLine, RiStopFill, RiTimeLine } from 'open-design-ui/icons';
 import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
 import {
   activityStatusLabel,
@@ -215,7 +215,7 @@ export function PersonalAgentDrawerActivityTab({
   return (
     <div className="om-pa-drawer-body">
       <div className="om-pa-search-wrap">
-        <RemixIcon name="search-line" size={13} />
+        <RiSearchLine size={13} />
         <input
           type="text"
           data-panel-search-input
@@ -253,20 +253,7 @@ export function PersonalAgentDrawerActivityTab({
                     {item.platform ? (
                       <ChannelPlatformIcon platform={item.platform} size={18} />
                     ) : (
-                      <RemixIcon
-                        name={
-                          item.kind === 'memory'
-                            ? 'brain-line'
-                            : item.kind === 'schedule'
-                              ? 'time-line'
-                              : item.kind === 'publish'
-                                ? 'global-line'
-                                : item.kind === 'session'
-                                  ? 'chat-1-line'
-                                  : 'sparkling-line'
-                        }
-                        size={16}
-                      />
+                      item.kind === 'memory' ? <RiBrainLine size={16} /> : item.kind === 'schedule' ? <RiTimeLine size={16} /> : item.kind === 'publish' ? <RiGlobalLine size={16} /> : item.kind === 'session' ? <RiChat1Line size={16} /> : <RiSparklingLine size={16} />
                     )}
                   </span>
                   <span className="om-pa-activity-copy">
@@ -277,7 +264,7 @@ export function PersonalAgentDrawerActivityTab({
                       )}
                       {item.kind === 'schedule' && (
                         <span className="om-pa-activity-kind-hint" aria-hidden="true">
-                          <RemixIcon name="time-line" size={12} />
+                          <RiTimeLine size={12} />
                         </span>
                       )}
                     </span>
@@ -343,10 +330,10 @@ export function PersonalAgentDrawerActivityTab({
                           }}
                           tooltip={t('More')}
                           trigger={
-                            <IconButton
+                            <Button
                               size="sm"
                               variant="ghost"
-                              icon={<RemixIcon name="more-line" size={14} />}
+                              icon={<RiMoreLine size={14} />}
                               aria-label={t('More')}
                             />
                           }
@@ -425,14 +412,14 @@ export function PersonalAgentDrawerActivityTab({
           return (
             <>
               <MenuItem
-                icon={<RemixIcon name={payload.isFocused ? 'check-line' : 'chat-1-line'} size={14} />}
+                icon={payload.isFocused ? <RiCheckLine size={14} /> : <RiChat1Line size={14} />}
                 disabled={busy || payload.isFocused}
                 onClick={() => onSessionAction(payload.chatId, 'focus')}
               >
                 {payload.isFocused ? t('Current task') : t('Continue here')}
               </MenuItem>
               <MenuItem
-                icon={<RemixIcon name="eye-line" size={14} />}
+                icon={<RiEyeLine size={14} />}
                 disabled={busy}
                 onClick={() => onSessionAction(payload.chatId, 'inspect')}
               >
@@ -440,7 +427,7 @@ export function PersonalAgentDrawerActivityTab({
               </MenuItem>
               {(payload.session?.pendingApprovalCount ?? 0) > 0 && (
                 <MenuItem
-                  icon={<RemixIcon name="check-line" size={14} />}
+                  icon={<RiCheckLine size={14} />}
                   disabled={busy}
                   onClick={() => onSessionAction(payload.chatId, 'approve')}
                 >
@@ -449,7 +436,7 @@ export function PersonalAgentDrawerActivityTab({
               )}
               {payload.session?.state === 'running' && (
                 <MenuItem
-                  icon={<RemixIcon name="stop-fill" size={14} />}
+                  icon={<RiStopFill size={14} />}
                   disabled={busy}
                   onClick={() => onSessionAction(payload.chatId, 'stop')}
                 >
@@ -458,7 +445,7 @@ export function PersonalAgentDrawerActivityTab({
               )}
               <MenuSeparator />
               <MenuItem
-                icon={<RemixIcon name="arrow-right-up-line" size={14} />}
+                icon={<RiArrowRightUpLine size={14} />}
                 onClick={() => onOpenChat(payload.chatId)}
               >
                 {t('View task')}

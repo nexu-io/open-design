@@ -12,7 +12,6 @@ import { TranscriptToolbar, type TranscriptView } from './TranscriptToolbar';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
 import { transcriptRequest, type TranscriptList } from './transcriptClient';
-import { RemixIcon } from '../icons/RemixIcons';
 import { useDockLayoutStore } from '../components/dock/dockLayoutStore';
 import { usePlayerStore } from '../player/store/playerStore';
 import { projectMediaPath } from './timelineMediaSelection';
@@ -22,7 +21,7 @@ import { useCaptionWorkspace } from './captionWorkspace';
 import { useCaptionSurfaceActive } from './useCaptionSurfaceActive';
 import { useTranscriptServiceAvailable } from './useTranscriptServiceAvailable';
 import { isDeferredP2Error } from './p2Deferred';
-import { RiAddLine, RiArrowRightSLine, RiEqualizerLine, RiGlobalLine, RiMoreLine, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
+import { RiAddLine, RiArrowRightSLine, RiEqualizerLine, RiErrorWarningLine, RiGlobalLine, RiMicLine, RiMoreLine, RiSparklingLine, RiTimeLine, RiUpload2Line } from 'open-design-ui/icons';
 
 type Source = { path: string; sha256: string; bytes: number };
 export function TranscriptPanel({ onAddToTimeline }: { onAddToTimeline?: (path: string) => unknown }) {
@@ -199,7 +198,7 @@ function TranscriptContent({ projectId, onAddToTimeline }: { projectId: string; 
       </>}
       <div className="flex min-h-0 flex-1 overflow-y-auto" data-testid="transcript-reading-area">
         {loading && !showDeferred ? <div className="flex w-full flex-col gap-4 p-4" aria-label={t('Loading transcript')}><Skeleton style={{ width: '65%', height: 16 }} /><Skeleton style={{ width: '100%', height: 64 }} /><Skeleton style={{ width: '85%', height: 64 }} /></div> : <div className="m-auto flex w-full max-w-80 flex-col items-center gap-3 px-5 py-8 text-center">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-hover text-text-3"><RemixIcon name={showDeferred ? 'time-line' : failed || latest?.state === 'failed' ? 'error-warning-line' : 'mic-line'} size={22} /></span>
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-hover text-text-3">{showDeferred ? <RiTimeLine size={22} /> : failed || latest?.state === 'failed' ? <RiErrorWarningLine size={22} /> : <RiMicLine size={22} />}</span>
           {showDeferred ? <>
             <h2 className="text-step-13 font-semibold" role="status" data-deferred-p2="true">{t('Cloud speech recognition is coming in Phase 2')}</h2>
             <p className="text-step-12 leading-relaxed text-text-3">{t('Automated speech transcription jobs are scheduled for Phase 2. Caption styling remains available in the Captions panel.')}</p>

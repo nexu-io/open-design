@@ -109,9 +109,10 @@ export function registerStudioRoutingConvergenceCases(getFixture: () => StudioRo
     history.replaceState(null, '', '/studios/motion?template=product-promo');
     await mount();
     expect(container.querySelector('.om-sa-stream[data-mode="motion"]')).not.toBeNull();
-    const detail = container.querySelector<HTMLDialogElement>('dialog[aria-label="Template preview"]');
-    expect(detail?.open).toBe(true);
+    const detail = document.querySelector<HTMLElement>('[role="dialog"] [data-template-preview]');
+    expect(detail).not.toBeNull();
     await click('Close template preview');
+    expect(document.querySelector('[role="dialog"] [data-template-preview]')).toBeNull();
     expect(location.pathname + location.search).toBe('/studios/motion');
     expect(container.querySelector('.om-sa-stream[data-mode="motion"]')).not.toBeNull();
   });

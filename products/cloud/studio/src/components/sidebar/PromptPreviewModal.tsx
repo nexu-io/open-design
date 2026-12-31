@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
+import { Modal } from "open-design-ui/modal";
 import { useI18n } from "../../i18n/I18n";
 import { useState, useCallback, useEffect, useRef } from "react";
-import { useDialogBehavior } from "../ui/useDialogBehavior";
 
 export function PromptPreviewModal({
   title,
@@ -15,24 +15,12 @@ export function PromptPreviewModal({
   const { t } = useI18n();
   const [value, setValue] = useState(prompt);
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
-  const [entered, setEntered] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const valueRef = useRef(value);
   valueRef.current = value;
 
-  // Escape / focus trap / focus restore. A dirty draft vetoes Escape and
-  // backdrop close so a stray click can't discard edits (the X still closes).
-  const { requestClose } = useDialogBehavior({
-    open: true,
-    onClose,
-    containerRef,
-    canClose: () => valueRef.current === prompt,
-  });
-
   useEffect(() => {
     requestAnimationFrame(() => {
-      setEntered(true);
       textareaRef.current?.focus();
     });
   }, []);
@@ -48,21 +36,17 @@ export function PromptPreviewModal({
   }, []);
 
   return (
-    <div
-      className={`fixed inset-0 z-100 flex items-center justify-center bg-black/60 backdrop-blur-xs transition-opacity duration-150 ease-out ${
-        entered ? "opacity-100" : "opacity-0"
-      }`}
-      onClick={requestClose}
+    <Modal
+      open
+      title={t("Ask agent: {title}", { title: title })}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={(open) => {
+        // A dirty draft vetoes Escape and backdrop close so a stray click cannot discard edits.
+        if (!open && valueRef.current === prompt) onClose();
+      }}
     >
-      <div
-        ref={containerRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t("Ask agent: {title}", { title: title })}
-        tabIndex={-1}
-        className="w-[560px] max-h-[80vh] flex flex-col rounded-2xl border border-neutral-800 bg-neutral-950 shadow-2xl outline-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="w-140 max-h-[80vh] flex flex-col rounded-2xl border border-neutral-800 bg-neutral-950 shadow-2xl outline-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-800/60">
           <div>
             <h3 className="text-sm font-medium text-neutral-200">{t("Ask agent")}</h3>
@@ -89,7 +73,7 @@ export function PromptPreviewModal({
           </Button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">
-          <p className="text-[11px] text-neutral-500 mb-2">
+          <p className="text-xs text-neutral-500 mb-2">
             {t("Edit the prompt below, then copy and paste into your AI agent")}</p>
           <textarea
             ref={textareaRef}
@@ -99,11 +83,11 @@ export function PromptPreviewModal({
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) void handleCopy();
             }}
-            className="w-full min-h-[240px] text-[11px] text-neutral-200 leading-relaxed font-mono bg-neutral-900/60 rounded-lg p-3 border border-neutral-800 resize-y focus:outline-hidden focus:border-studio-accent/60 focus:ring-1 focus:ring-studio-accent/30"
+            className="w-full min-h-60 text-step-12/relaxed text-neutral-200 font-mono bg-neutral-900/60 rounded-lg p-3 border border-neutral-800 resize-y focus:outline-hidden focus:border-studio-accent/60 focus:ring-1 focus:ring-studio-accent/30"
           />
         </div>
         <div className="flex items-center justify-between px-5 py-3 border-t border-neutral-800/60">
-          <span className="text-[11px] text-neutral-600">
+          <span className="text-xs text-neutral-600">
             {navigator.platform.includes("Mac") ? "⌘" : "Ctrl"}{t("+Enter to copy")}</span>
           <Button variant="plain"
             className={`px-4 py-1.5 rounded-lg text-xs font-medium transition-colors active:scale-[0.97] ${
@@ -123,6 +107,6 @@ export function PromptPreviewModal({
           </Button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

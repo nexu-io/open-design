@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
 import { Button } from 'open-design-ui/button';
+import { Modal } from 'open-design-ui/modal';
 import { assetMediaUrl, type AssetReference } from '../../../shared/asset-library';
 import type { ScenarioId } from '../../../shared/scenarios';
-import { useDialogBehavior } from '../components/ui/useDialogBehavior';
 import { useI18n } from '../i18n/I18n';
 import { uploadLibraryAsset } from '../motion/assetClient';
 import '../motion/sceneDiscovery.css';
@@ -69,7 +68,6 @@ export function AdsTemplateRecreateDialog({
 }) {
   const { t, locale } = useI18n();
   const isZh = locale.toLowerCase().startsWith('zh');
-  const dialogRef = useRef<HTMLDivElement | null>(null);
   const shownTemplateRef = useRef<string | null>(null);
   const isVideoTemplate = Boolean(template.previewVideo) || template.createModality === 'video';
   const templateTrackingModality = resolveCuratedTemplateTrackingModality(template);
@@ -78,8 +76,6 @@ export function AdsTemplateRecreateDialog({
     reportAdsDismiss('template_detail', reason, { templateId: template.id, modality: templateTrackingModality });
     onClose();
   }, [onClose, template.id, templateTrackingModality]);
-  const dismissByEscape = useCallback(() => dismissWith('escape_key'), [dismissWith]);
-  useDialogBehavior({ open: true, containerRef: dialogRef, onClose: dismissByEscape });
   const localizedTitle = t(template.titleEn);
   const kitStyleTitle = (isVideoTemplate || MARKETPLACE_TEMPLATE_IDS.has(template.id))
     ? localizedTitle
@@ -255,19 +251,22 @@ export function AdsTemplateRecreateDialog({
   const isSingleVideoPrimary = isVideoTemplate && template.createModality === 'video';
   const durationBadgeLabel = isSingleVideoPrimary ? null : t('~1 min');
 
-  const modal = (
-    <div
-      ref={dialogRef}
-      tabIndex={-1}
-      className="om-hub-lightbox-backdrop om-ads-lightbox-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t('Style reference: {title}', { title: kitStyleTitle })}
-      onClick={event => {
-        if (event.target === event.currentTarget) dismissWith('backdrop');
+  return (
+    <Modal
+      open
+      title={t('Style reference: {title}', { title: kitStyleTitle })}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={open => {
+        if (!open) dismissWith('escape_key');
       }}
     >
-      <div className="om-hub-lightbox-shell">
+      <div
+        className="om-hub-lightbox-shell w-[min(1240px,calc(100vw-32px))]!"
+        onClick={event => {
+          if (event.target === event.currentTarget) dismissWith('backdrop');
+        }}
+      >
         {canCycle && (
           <Button
             type="button"
@@ -576,8 +575,6 @@ export function AdsTemplateRecreateDialog({
           </Button>
         )}
       </div>
-    </div>
+    </Modal>
   );
-
-  return typeof document !== 'undefined' ? createPortal(modal, document.body) : modal;
 }

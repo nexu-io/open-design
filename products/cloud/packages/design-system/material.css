@@ -20,7 +20,7 @@
   .motion-menu-panel[data-menu-panel],
   .om-dialog,
   .motion-floating-panel,
-  [role="dialog"]:is(.bg-surface, .bg-raised, .bg-neutral-900, .bg-neutral-950)
+  [role="dialog"]:is(.bg-surface, .bg-raised, .bg-neutral-900, .bg-neutral-950):not(.om-od-modal-shell, .od-cloud-modal-shell)
 ) {
   background-color: var(--motion-floating-surface);
 }

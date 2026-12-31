@@ -1,5 +1,6 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { GitHubMark } from '../../../../packages/design-system/react/GitHubMark';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
@@ -127,21 +128,25 @@ export function GameFeedNudgeCarousel({
       )}
 
       {count > 1 && (
-        <div className="om-gf-nudge-dots" role="tablist" aria-label={t('Recommendations')}>
-          {items.map((item, idx) => (
-            <Button
-              key={item.id}
-              variant="plain"
-              type="button"
-              role="tab"
-              aria-selected={idx === safeIndex}
-              aria-label={item.label}
-              data-active={idx === safeIndex || undefined}
-              className="om-gf-nudge-dot"
-              onClick={() => setActiveIndex(idx)}
-            />
-          ))}
-        </div>
+        <Tabs
+          variant="text"
+          size="mini"
+          value={String(safeIndex)}
+          onValueChange={next => setActiveIndex(Number(next))}
+          className="contents"
+        >
+          <TabsList className="om-gf-nudge-dots" aria-label={t('Recommendations')} activateOnFocus={false}>
+            {items.map((item, idx) => (
+              <TabsTrigger
+                key={item.id}
+                value={String(idx)}
+                aria-label={item.label}
+                data-active={idx === safeIndex ? 'true' : undefined}
+                className="om-gf-nudge-dot"
+              />
+            ))}
+          </TabsList>
+        </Tabs>
       )}
 
       <Button

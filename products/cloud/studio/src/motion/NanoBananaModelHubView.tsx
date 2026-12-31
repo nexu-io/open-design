@@ -1,11 +1,11 @@
 import { aspectRatioLabel } from './showcaseAspectRatio';
 import './nanoBananaHub.css';
-import { createPortal } from 'react-dom';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
+import { Modal } from 'open-design-ui/modal';
 import { Slider } from 'open-design-ui/slider';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useDialogBehavior } from '../components/ui/useDialogBehavior';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
@@ -132,15 +132,8 @@ export function NanoBananaModelHubView({
   const [edit, setEdit] = useState<{ id: string; text: string }>();
 
   const toast = useToast();
-  const dialogRef = useRef<HTMLDivElement>(null);
   const masonryRef = useRef<HTMLDivElement>(null);
   const [masonryCount, setMasonryCount] = useState(() => columnsForWidth(typeof window !== 'undefined' ? window.innerWidth : 1280));
-
-  useDialogBehavior({
-    open: Boolean(activeId && prompts),
-    containerRef: dialogRef,
-    onClose: () => setActiveId(null),
-  });
 
   useEffect(() => {
     const sync = () => {
@@ -285,22 +278,26 @@ export function NanoBananaModelHubView({
         <section className="om-nb3-core" aria-label={t('Core Features')}>
           <div className="om-nb3-core-head">
             <h2 className="om-nb3-core-title">{t('Core Features')}</h2>
-            <div className="om-nb3-filter-bar" role="tablist" aria-label={t('Core feature tabs')}>
-              {CORE_FEATURE_TABS.map(tab => (
-                <Button
-                  key={tab.id}
-                  type="button"
-                  variant="plain"
-                  role="tab"
-                  aria-selected={coreTab === tab.id}
-                  className="om-nb3-filter-pill"
-                  data-active={coreTab === tab.id ? 'true' : undefined}
-                  onClick={() => setCoreTab(tab.id)}
-                >
-                  <span>{t(tab.label)}</span>
-                </Button>
-              ))}
-            </div>
+            <Tabs
+              variant="text"
+              size="mini"
+              value={coreTab}
+              onValueChange={value => setCoreTab(value as CoreFeatureTab)}
+              className="contents"
+            >
+              <TabsList className="om-nb3-filter-bar" aria-label={t('Core feature tabs')}>
+                {CORE_FEATURE_TABS.map(tab => (
+                  <TabsTrigger
+                    key={tab.id}
+                    value={tab.id}
+                    className="om-nb3-filter-pill"
+                    data-active={coreTab === tab.id ? 'true' : undefined}
+                  >
+                    <span>{t(tab.label)}</span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
           </div>
 
           <div className="om-nb3-core-grid">
@@ -390,25 +387,29 @@ export function NanoBananaModelHubView({
                 <div className="om-nb3-panel">
                   <span className="om-nb3-panel-badge">{t(activeLayer.badge)}</span>
                   <h3 className="om-nb3-panel-heading">{t(activeLayer.title)}</h3>
-                  <div className="om-nb3-subtabs" role="tablist" aria-label={t('Layer studio modes')}>
-                    {(['cutout', 'layers', 'relight'] as const).map(modeId => {
-                      const mode = LAYER_MODES[modeId];
-                      return (
-                        <Button
-                          key={modeId}
-                          type="button"
-                          variant="plain"
-                          role="tab"
-                          aria-selected={layerMode === modeId}
-                          className="om-nb3-subtab"
-                          data-active={layerMode === modeId ? 'true' : undefined}
-                          onClick={() => setLayerMode(modeId)}
-                        >
-                          <span>{t(mode.label)}</span>
-                        </Button>
-                      );
-                    })}
-                  </div>
+                  <Tabs
+                    variant="text"
+                    size="mini"
+                    value={layerMode}
+                    onValueChange={value => setLayerMode(value as LayerSubTab)}
+                    className="contents"
+                  >
+                    <TabsList className="om-nb3-subtabs" aria-label={t('Layer studio modes')}>
+                      {(['cutout', 'layers', 'relight'] as const).map(modeId => {
+                        const mode = LAYER_MODES[modeId];
+                        return (
+                          <TabsTrigger
+                            key={modeId}
+                            value={modeId}
+                            className="om-nb3-subtab"
+                            data-active={layerMode === modeId ? 'true' : undefined}
+                          >
+                            <span>{t(mode.label)}</span>
+                          </TabsTrigger>
+                        );
+                      })}
+                    </TabsList>
+                  </Tabs>
                   <p className="om-nb3-panel-desc">{t(activeLayer.description)}</p>
                   <div className="om-nb3-panel-actions">
                     <Button
@@ -532,22 +533,26 @@ export function NanoBananaModelHubView({
                   <h3 className="om-nb3-panel-heading">
                     {t('Go from 0.5K drafts to 4K / 8K print-ready macro clarity')}
                   </h3>
-                  <div className="om-nb3-subtabs" role="tablist" aria-label={t('Resolution presets')}>
-                    {UPSCALE_LEVELS.map(level => (
-                      <Button
-                        key={level}
-                        type="button"
-                        variant="plain"
-                        role="tab"
-                        aria-selected={upscaleRes === level}
-                        className="om-nb3-subtab"
-                        data-active={upscaleRes === level ? 'true' : undefined}
-                        onClick={() => setUpscaleRes(level)}
-                      >
-                        <span>{level}</span>
-                      </Button>
-                    ))}
-                  </div>
+                  <Tabs
+                    variant="text"
+                    size="mini"
+                    value={upscaleRes}
+                    onValueChange={value => setUpscaleRes(value as UpscaleRes)}
+                    className="contents"
+                  >
+                    <TabsList className="om-nb3-subtabs" aria-label={t('Resolution presets')}>
+                      {UPSCALE_LEVELS.map(level => (
+                        <TabsTrigger
+                          key={level}
+                          value={level}
+                          className="om-nb3-subtab"
+                          data-active={upscaleRes === level ? 'true' : undefined}
+                        >
+                          <span>{level}</span>
+                        </TabsTrigger>
+                      ))}
+                    </TabsList>
+                  </Tabs>
                   <div className="om-nb3-slider-row">
                     <div className="om-nb3-slider-meta">
                       <span>{t('Zoom')}</span>
@@ -589,25 +594,29 @@ export function NanoBananaModelHubView({
         <section className="om-nb3-section" aria-label={t('Creative Visual Templates')}>
           <h2 className="om-nb3-core-title">{t('Creative Visual Templates')}</h2>
           <div className="om-nb3-toolbar">
-            <div className="om-nb3-filter-bar" role="tablist" aria-label={t('Visual template categories')}>
-              {catalog.aestheticCategories.map(cat => (
-                <Button
-                  key={cat.id}
-                  type="button"
-                  variant="plain"
-                  role="tab"
-                  aria-selected={aestheticCat === cat.id}
-                  className="om-nb3-filter-pill"
-                  data-active={aestheticCat === cat.id ? 'true' : undefined}
-                  onClick={() => {
-                    setAestheticCat(cat.id);
-                    setAestheticLimit(INITIAL_AESTHETIC_VISIBLE);
-                  }}
-                >
-                  <span>{t(cat.en, undefined, 'visual template category')}</span>
-                </Button>
-              ))}
-            </div>
+            <Tabs
+              variant="text"
+              size="mini"
+              value={aestheticCat}
+              onValueChange={value => {
+                setAestheticCat(String(value));
+                setAestheticLimit(INITIAL_AESTHETIC_VISIBLE);
+              }}
+              className="contents"
+            >
+              <TabsList className="om-nb3-filter-bar" aria-label={t('Visual template categories')}>
+                {catalog.aestheticCategories.map(cat => (
+                  <TabsTrigger
+                    key={cat.id}
+                    value={cat.id}
+                    className="om-nb3-filter-pill"
+                    data-active={aestheticCat === cat.id ? 'true' : undefined}
+                  >
+                    <span>{t(cat.en, undefined, 'visual template category')}</span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
             <Input
               size="default"
               type="search"
@@ -696,20 +705,18 @@ export function NanoBananaModelHubView({
         </section>
       </div>
 
-      {activeItem && prompts && createPortal(
-        <div
-          ref={dialogRef}
-          tabIndex={-1}
-          className="om-hub-lightbox-backdrop"
-          role="dialog"
-          aria-modal="true"
-          aria-label={templateTitle(activeItem)}
-          onClick={event => {
-            if (event.target === event.currentTarget) setActiveId(null);
+      {activeItem && prompts && (
+        <Modal
+          open
+          title={templateTitle(activeItem)}
+          footer={null}
+          className="om-od-modal-shell"
+          onOpenChange={open => {
+            if (!open) setActiveId(null);
           }}
         >
           <div
-            className="om-hub-lightbox-shell"
+            className="om-hub-lightbox-shell w-[min(1240px,calc(100vw-32px))]!"
             onClick={event => {
               if (event.target === event.currentTarget) setActiveId(null);
             }}
@@ -839,8 +846,7 @@ export function NanoBananaModelHubView({
               </Button>
             )}
           </div>
-        </div>,
-        document.body,
+        </Modal>
       )}
       <StudioToastViewport toasts={toast.toasts} dismissToast={toast.dismissToast} />
     </main>

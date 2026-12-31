@@ -3,7 +3,7 @@ import { motionExportOrderTimestampMs } from '../../../shared/export-spec';
 import type { SuperAgentArtifact } from '../../../shared/super-agent';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiDownload2Line, RiPlayFill } from 'open-design-ui/icons';
 import { normalizeMediaUrl } from './MediaPreviewLightbox';
 import { handleMotionExportDownload, resolveMotionExportDownloadUrl, resolveMotionExportPlayUrl } from './motionExportUrls';
 import type { MotionExportVersionMeta } from './assetPresentation';
@@ -79,14 +79,14 @@ export function MotionExportHistory({ clips, versions, onOpen, onNotify }: {
         return (
           <div key={clip.id}>
             <Button variant="plain" type="button" onClick={() => onOpen(clip.id)} aria-label={t('Play') + ' ' + version}>
-              <RemixIcon name="play-fill" size={16} aria-hidden="true" />
+              <RiPlayFill size={16} aria-hidden="true" />
               {version}
               <time>{date.toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}</time>
             </Button>
             {download && (
               <a href={download} download={clip.title + ' ' + version + '.mp4'} aria-label={t('Download') + ' ' + version}
                 onClick={event => handleMotionExportDownload(event, cloud, clip.title, () => onNotify?.(t('Download failed'), 'error'))}>
-                <RemixIcon name="download-2-line" size={14} aria-hidden="true" />
+                <RiDownload2Line size={14} aria-hidden="true" />
                 {t('Download')}
               </a>
             )}

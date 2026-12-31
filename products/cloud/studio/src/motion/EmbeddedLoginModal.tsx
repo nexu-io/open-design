@@ -1,10 +1,11 @@
 import { useV2RouteContext } from '../router/V2RouteContext';
 import { reportEntitlementPrimaryClick } from './entitlementPrimaryClick';
 import { newCampaignEntryId } from './campaignAttribution';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Alert } from 'open-design-ui/alert';
 import { authCaptureAttributes } from '../../../packages/observability/auth-privacy';
 import { Button } from 'open-design-ui/button';
+import { Modal } from 'open-design-ui/modal';
 import { useI18n } from '../i18n/I18n';
 import { buildLoginUrl, probeHostedAccountAfterSignIn, useAccountSummary } from './AccountSettings';
 import { cancelAuthPendingIntent, clearAuthReturnExpectation, clearGuestStudioAutoSubmit, currentReturnToPath, readAuthPendingDraft, recordAuthReturnExpectation, saveAuthPendingDraft } from './authRecoveryStore';
@@ -110,8 +111,13 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
   const { locale, t } = useI18n();
   const theme = useShownStudioTheme();
   const { account, error: accountError } = useAccountSummary({ enabled: !hostedPopupApi });
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
+  const [dialogEl, setDialogEl] = useState<HTMLDivElement | null>(null);
+  const setDialogRef = useCallback((el: HTMLDivElement | null) => {
+    dialog.current = el;
+    setDialogEl(el);
+  }, []);
   const recordingBlocked = useRef(false);
   const [showcaseVisible, setShowcaseVisible] = useState(() => window.matchMedia?.(showcaseQuery).matches ?? false);
   useEffect(() => {
@@ -172,15 +178,14 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
       setFailed(true);
     };
     checkRecording();
-    if (!dialog.current?.open) {
-      opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      dialog.current?.showModal();
+    if (document.activeElement instanceof HTMLElement && !dialog.current?.contains(document.activeElement)) {
+      opener.current = document.activeElement;
     }
     window.addEventListener('pageshow', checkRecording);
     return () => window.removeEventListener('pageshow', checkRecording);
   }, [props.open]);
   useEffect(() => {
-    const modal = dialog.current;
+    const modal = dialogEl ?? dialog.current;
     if (!props.open || !modal || !window.matchMedia?.('(pointer: coarse)').matches) return;
     const viewport = window.visualViewport;
     const target = viewport ?? window;
@@ -189,7 +194,7 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
       const previous = height;
       height = viewport?.height ?? window.innerHeight;
       const field = document.activeElement;
-      if (height >= previous || window.matchMedia?.(showcaseQuery).matches || !modal.open ||
+      if (height >= previous || window.matchMedia?.(showcaseQuery).matches ||
           !(field instanceof HTMLInputElement) || !modal.contains(field)) return;
       const bounds = modal.getBoundingClientRect();
       const offset = viewport?.offsetTop ?? 0;
@@ -210,7 +215,7 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
     };
     target.addEventListener('resize', revealField);
     return () => target.removeEventListener('resize', revealField);
-  }, [props.open]);
+  }, [props.open, dialogEl]);
   useEffect(() => {
     setEmailExpired(false);
     setProviderFailed(false);
@@ -323,9 +328,13 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
     setEmailStarted(false);
     setAttemptVersion(value => value + 1);
   };
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    if (!props.open) setDismissed(false);
+  }, [props.open]);
   const close = () => {
+    setDismissed(true);
     const target = opener.current;
-    dialog.current?.close();
     // Some browsers lose focus during teardown. Respect any focus chosen by the caller.
     queueMicrotask(() => {
       if (target?.isConnected && document.activeElement === document.body) target.focus({ preventScroll: true });
@@ -386,12 +395,23 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
     password: ({ password, turnstileToken }) => request('password', { password, ...(turnstileToken ? { turnstileToken } : {}) }, activeId.current!),
   };
   if (!props.open) return null;
-  return <dialog ref={dialog} className="om-dialog om-embedded-auth" data-theme={theme}
-    {...directCaptureAttributes}
-    data-challenge-required={configuration?.embeddedEmailEnabled && configuration.turnstile.enabled ? true : undefined} aria-label={t('Welcome to OpenDesign')}
-    onCancel={event => { event.preventDefault(); close(); }}
-    {...authCaptureAttributes}>
-    <div className="om-embedded-auth-layout">
+  return (
+    <Modal
+      open={!dismissed}
+      title={t('Welcome to OpenDesign')}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={open => { if (!open) close(); }}
+    >
+      <div
+        ref={setDialogRef}
+        className="om-dialog om-embedded-auth static! m-0!"
+        data-theme={theme}
+        {...directCaptureAttributes}
+        data-challenge-required={configuration?.embeddedEmailEnabled && configuration.turnstile.enabled ? true : undefined}
+        {...authCaptureAttributes}
+      >
+        <div className="om-embedded-auth-layout">
       <Button size="xs" type="button" variant="ghost" className="om-embedded-auth-close" aria-label={t('Close')} icon={<RiCloseLine size={18} />} onClick={close} />
       <div className="om-embedded-auth-form-pane">
         {(!configuration || redirecting) && <div className="om-embedded-auth-heading">
@@ -463,6 +483,8 @@ export function EmbeddedLoginModal(props: EntitlementPromoModalProps) {
       {showcaseVisible && <div className="om-embedded-auth-showcase">
         <SignInShowcase />
       </div>}
-    </div>
-  </dialog>;
+        </div>
+      </div>
+    </Modal>
+  );
 }

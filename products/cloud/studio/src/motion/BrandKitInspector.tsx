@@ -1,4 +1,5 @@
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useRef, useState, type CSSProperties } from 'react';
 import { useI18n } from '../i18n/I18n';
 import { useToast } from '../hooks/useToast';
@@ -22,14 +23,27 @@ export function BrandKitInspector({ kit, busy, readOnly = false, save }: { kit: 
     'Text styles': sample.typography.length, Backgrounds: 1 + sample.gradients.length + (sample.design?.glass?.length || 0),
     'Shapes and spacing': sample.spacing.length + (sample.design?.radius.length || 0), Components: sample.components.length + (sample.design?.statCells?.length || 0) };
   return <div className="om-brand-inspector om-content-enter">
-    <div className="om-brand-section-nav" role="tablist" aria-label={t('Brand details')}>
-      {sections.map(label => <button key={label} className="om-nav-item" role="tab" id={`brand-tab-${sections.indexOf(label)}`} aria-controls="brand-detail-panel" aria-selected={section === label}
-        tabIndex={section === label ? 0 : -1} onClick={() => setSection(label)} onKeyDown={event => {
-          const index = sections.indexOf(label);
-          const next = event.key === 'ArrowRight' ? (index + 1) % sections.length : event.key === 'ArrowLeft' ? (index + sections.length - 1) % sections.length : event.key === 'Home' ? 0 : event.key === 'End' ? sections.length - 1 : -1;
-          if (next < 0) return; event.preventDefault(); setSection(sections[next]); document.getElementById(`brand-tab-${next}`)?.focus();
-        }}>{t(label)}{counts[label] > 0 && <span className="om-result-count">{counts[label]}</span>}</button>)}
-    </div>
+    <Tabs
+      variant="text"
+      size="mini"
+      value={section}
+      onValueChange={next => setSection(String(next))}
+      className="contents"
+    >
+      <TabsList className="om-brand-section-nav" aria-label={t('Brand details')} activateOnFocus>
+        {sections.map((label, index) => (
+          <TabsTrigger
+            key={label}
+            value={label}
+            className="om-nav-item"
+            id={`brand-tab-${index}`}
+            aria-controls="brand-detail-panel"
+          >
+            {t(label)}{counts[label] > 0 && <span className="om-result-count">{counts[label]}</span>}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
     <section className="om-card om-card-stack om-brand-detail-panel" role="tabpanel" id="brand-detail-panel" aria-labelledby={`brand-tab-${sections.indexOf(section as typeof sections[number])}`}>
       <h2 className="om-subtitle">{t(section)}</h2>
       {section === 'Context' && (readOnly ? <BrandContextReadOnly kit={kit} /> : <BrandContextEditor key={kit.id} kit={kit} busy={busy} save={save} />)}

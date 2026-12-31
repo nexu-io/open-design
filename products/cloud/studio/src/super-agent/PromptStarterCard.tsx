@@ -3,7 +3,7 @@ import { Button } from 'open-design-ui/button';
 import { useId, useState, type ReactNode } from 'react';
 import { POPUP_LAYER } from '../components/ui/floatingSurface';
 import { Popover } from '../components/ui/Popover';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiArrowRightSLine } from 'open-design-ui/icons';
 import { useNearViewport } from '../hooks/useNearViewport';
 import { useI18n } from '../i18n/I18n';
 import { AssetHoverVideo } from '../motion/AssetHoverVideo';
@@ -84,7 +84,7 @@ export function PromptStarterCard({
 function UseFilmPrompt({ onClick }: { onClick: () => void }) {
   const { t } = useI18n();
   return <Button type="button" variant="primary" onClick={onClick}>
-    {t('Use prompt')}<RemixIcon name="arrow-right-s-line" size={16} />
+    {t('Use prompt')}<RiArrowRightSLine size={16} />
   </Button>;
 }
 

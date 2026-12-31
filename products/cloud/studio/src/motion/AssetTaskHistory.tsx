@@ -7,7 +7,7 @@ import { RemixIcon } from '../icons/RemixIcons';
 import { useI18n } from '../i18n/I18n';
 import { creationKinds } from './AssetCreationVisuals';
 import { isActiveAssetTask, taskStateIcon, taskStateLabel, type AssetTask, type AssetTaskMode } from './assetTasks';
-import { RiArrowDownSLine, RiArrowRightUpLine, RiChat1Line, RiCheckLine, RiHistoryLine, RiRefreshLine, RiSearchLine, RiSparklingLine, RiStackLine } from "open-design-ui/icons";
+import { RiArrowDownSLine, RiArrowRightUpLine, RiChat1Line, RiCheckLine, RiHistoryLine, RiLoader4Line, RiRefreshLine, RiSearchLine, RiShieldCheckLine, RiSparklingLine, RiStackLine } from "open-design-ui/icons";
 
 /** The same persistent task entry lives in the gallery and single-asset workspace. */
 export function AssetTaskMenu({ disabled, ...history }: Omit<ComponentProps<typeof AssetTaskHistory>, 'trigger'> & { disabled?: boolean }) {
@@ -19,7 +19,7 @@ export function AssetTaskMenu({ disabled, ...history }: Omit<ComponentProps<type
   const count = history.error ? t('Task status unavailable') : waiting ? t('{count} awaiting approval', { count: waiting })
     : active ? t('{count} in progress', { count: active }) : history.tasks.length || undefined;
   return <AssetTaskHistory {...history} trigger={<Button variant="plain" className="om-button om-task-history-trigger" data-state={state} disabled={disabled} aria-label={t('View tasks')}>
-    <RemixIcon name={spinning ? 'loader-4-line' : state === 'waiting' ? 'shield-check-line' : 'history-line'} size={16} className={spinning ? 'animate-spin motion-reduce:animate-none' : undefined} />
+    {spinning ? <RiLoader4Line size={16} className={spinning ? 'animate-spin motion-reduce:animate-none' : undefined} /> : state === 'waiting' ? <RiShieldCheckLine size={16} className={spinning ? 'animate-spin motion-reduce:animate-none' : undefined} /> : <RiHistoryLine size={16} className={spinning ? 'animate-spin motion-reduce:animate-none' : undefined} />}
     <span>{t('Tasks')}</span>{count !== undefined && <span className="om-badge om-task-count" role="status">{count}</span>}<RiArrowDownSLine size={14} />
   </Button>} />;
 }

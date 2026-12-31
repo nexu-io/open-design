@@ -1,5 +1,6 @@
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { designRoutes, findDesignScenario } from '../../../shared/design-project';
 import {
@@ -414,30 +415,35 @@ export function ResourcePickerPanel({
         </Button>
       </div>
 
-      <div className="om-sa-resource-tabs" role="tablist" aria-label={t('Resource categories')}>
-        {CATEGORY_TABS.map(tab => (
-          <Button
-            key={tab.id}
-            variant="plain"
-            type="button"
-            role="tab"
-            aria-selected={category === tab.id}
-            className="om-sa-resource-tab"
-            onClick={() => {
-              trackV2ElementClicked({
-                page: 'chat',
-                area: 'modal',
-                element: 'filter',
-                option_value: sanitizeSnakeEnum(tab.id) ?? 'all',
-              }, { studio: 'super_agent' });
-              setCategory(tab.id);
-            }}
-          >
-            <RemixIcon name={tab.icon} size={13} />
-            <span>{t(tab.label)}</span>
-          </Button>
-        ))}
-      </div>
+      <Tabs
+        variant="text"
+        size="mini"
+        value={category}
+        onValueChange={next => {
+          const nextCategory = next as ResourceCategoryTab;
+          trackV2ElementClicked({
+            page: 'chat',
+            area: 'modal',
+            element: 'filter',
+            option_value: sanitizeSnakeEnum(nextCategory) ?? 'all',
+          }, { studio: 'super_agent' });
+          setCategory(nextCategory);
+        }}
+        className="contents"
+      >
+        <TabsList className="om-sa-resource-tabs" aria-label={t('Resource categories')} activateOnFocus>
+          {CATEGORY_TABS.map(tab => (
+            <TabsTrigger
+              key={tab.id}
+              value={tab.id}
+              className="om-sa-resource-tab"
+            >
+              <RemixIcon name={tab.icon} size={13} />
+              <span>{t(tab.label)}</span>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       <div className="om-sa-resource-popover-list" aria-busy={loading}>
         {loading && !catalog ? (

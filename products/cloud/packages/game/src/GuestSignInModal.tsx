@@ -1,4 +1,5 @@
 import "../../design-system/loading.css";
+import { Button } from "open-design-ui/button";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { StudioToastViewport } from "../../../studio/src/components/StudioToastViewport";
@@ -207,13 +208,14 @@ export function GuestSignInModal({
         <div className="motion-loading" data-full-page data-fixed role="status" aria-live="polite">
           <OpenDesignLoadingMark height={32} className="motion-loading-mark" />
           <span className="motion-loading-label">{t("Connecting…")}</span>
-          <button
+          <Button
+            variant="plain"
             type="button"
             className="om-button"
             onClick={() => void (managed ? managed.cancelRedirect() : cancelStandaloneRedirect("close_button"))}
           >
             {t("Cancel")}
-          </button>
+          </Button>
         </div>
       )}
     </>

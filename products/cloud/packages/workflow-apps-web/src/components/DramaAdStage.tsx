@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from 'open-design-ui/button';
+import { Input } from 'open-design-ui/input';
+import { Modal } from 'open-design-ui/modal';
 import type { WorkflowAppRunRecord } from '@open-design/workflow-apps-contracts';
 import type { createWorkflowAppsClient } from '../lib/api.ts';
 
@@ -92,21 +95,21 @@ export function DramaAdStage({
         </div>
         <div className="wf-row">
           <div className="wf-tabs">
-            <button type="button" className="wf-tab" data-active={tab === 'delivery'} onClick={() => setTab('delivery')}>
+            <Button variant="plain" type="button" className="wf-tab" data-active={tab === 'delivery'} onClick={() => setTab('delivery')}>
               {t('Final Film')}
-            </button>
-            <button type="button" className="wf-tab" data-active={tab === 'turnaround'} onClick={() => setTab('turnaround')}>
+            </Button>
+            <Button variant="plain" type="button" className="wf-tab" data-active={tab === 'turnaround'} onClick={() => setTab('turnaround')}>
               {t('Turnaround')}
-            </button>
-            <button type="button" className="wf-tab" data-active={tab === 'shots'} onClick={() => setTab('shots')}>
+            </Button>
+            <Button variant="plain" type="button" className="wf-tab" data-active={tab === 'shots'} onClick={() => setTab('shots')}>
               {t('Storyboard')}
-            </button>
+            </Button>
           </div>
-          <button type="button" className="wf-btn" onClick={onOpenClone}>{t('Clone Variants')}</button>
+          <Button variant="plain" type="button" className="wf-btn" onClick={onOpenClone}>{t('Clone Variants')}</Button>
           <a className="wf-btn" href={api.exportZipUrl(slug, run.runId, ['final', 'clean', 'raw_clips', 'subs', 'cast'])} download>
             {t('Export ZIP')}
           </a>
-          <button type="button" className="wf-btn" onClick={onClose}>×</button>
+          <Button variant="plain" type="button" className="wf-btn" aria-label={t('Close')} onClick={onClose}>×</Button>
         </div>
       </div>
 
@@ -121,26 +124,26 @@ export function DramaAdStage({
           <>
             <div className="wf-between">
               <div className="wf-tabs">
-                <button type="button" className="wf-tab" data-active={deliverMode === 'final'} onClick={() => setDeliverMode('final')}>
+                <Button variant="plain" type="button" className="wf-tab" data-active={deliverMode === 'final'} onClick={() => setDeliverMode('final')}>
                   {t('Final Film')}
-                </button>
-                <button type="button" className="wf-tab" data-active={deliverMode === 'clean'} onClick={() => setDeliverMode('clean')}>
+                </Button>
+                <Button variant="plain" type="button" className="wf-tab" data-active={deliverMode === 'clean'} onClick={() => setDeliverMode('clean')}>
                   {t('Clean Cut')}
-                </button>
-                <button type="button" className="wf-tab" data-active={deliverMode === 'turnaround'} onClick={() => setDeliverMode('turnaround')}>
+                </Button>
+                <Button variant="plain" type="button" className="wf-tab" data-active={deliverMode === 'turnaround'} onClick={() => setDeliverMode('turnaround')}>
                   {t('Turnaround')}
-                </button>
+                </Button>
               </div>
               <div className="wf-row">
                 {shots.length > 0 && shots.every((s) => s.status === 'succeeded') && (
-                  <button type="button" className="wf-btn" onClick={() => onRetryStitch(run)}>
+                  <Button variant="plain" type="button" className="wf-btn" onClick={() => onRetryStitch(run)}>
                     {t('Retry Stitch (Free)')}
-                  </button>
+                  </Button>
                 )}
                 {(run.status === 'queued' || run.status === 'running') && (
-                  <button type="button" className="wf-btn wf-btn-danger" onClick={() => onCancel(run)}>
+                  <Button variant="plain" type="button" className="wf-btn wf-btn-danger" onClick={() => onCancel(run)}>
                     {t('Cancel Run')}
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
@@ -207,19 +210,19 @@ export function DramaAdStage({
               </div>
             )}
             <div className="wf-row">
-              <input
-                className="wf-input"
+              <Input
+                className="wf-od-field"
                 value={castNote}
                 onChange={(e) => setCastNote(e.target.value)}
                 placeholder={t('Adjustment note (e.g. outfit/lighting)...')}
               />
-              <button type="button" className="wf-btn" onClick={() => { onRerollCast(run, castNote); setCastNote(''); }}>
+              <Button variant="plain" type="button" className="wf-btn" onClick={() => { onRerollCast(run, castNote); setCastNote(''); }}>
                 {t('Reroll Turnaround')}
-              </button>
+              </Button>
               {run.status === 'awaiting_confirmation' && (
-                <button type="button" className="wf-btn wf-btn-primary" onClick={() => onConfirm(run)}>
+                <Button variant="plain" type="button" className="wf-btn wf-btn-primary" onClick={() => onConfirm(run)}>
                   {t('Approve & Render Clips')}
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -230,9 +233,9 @@ export function DramaAdStage({
             {failedShots.length > 0 && (
               <div className="wf-between">
                 <span className="wf-muted">{failedShots.length} failed</span>
-                <button type="button" className="wf-btn wf-btn-primary" onClick={() => onRerollShot(run, failedShots[0].index, true)}>
+                <Button variant="plain" type="button" className="wf-btn wf-btn-primary" onClick={() => onRerollShot(run, failedShots[0].index, true)}>
                   {t('Retry All Failed')}
-                </button>
+                </Button>
               </div>
             )}
             {shots.length === 0 ? (
@@ -261,9 +264,9 @@ export function DramaAdStage({
                   )}
                   <div className="wf-between">
                     <span className="wf-muted wf-mono">{shot.slot}</span>
-                    <button type="button" className="wf-btn" onClick={() => onRerollShot(run, shot.index, false)}>
+                    <Button variant="plain" type="button" className="wf-btn" onClick={() => onRerollShot(run, shot.index, false)}>
                       {t('Reroll Shot')}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -274,9 +277,18 @@ export function DramaAdStage({
       </div>
 
       {lightboxUrl && (
-        <div className="wf-modal-backdrop" onClick={() => setLightboxUrl(null)}>
-          <img src={lightboxUrl} alt="Preview" style={{ maxWidth: '92vw', maxHeight: '90vh', borderRadius: 10 }} />
-        </div>
+        <Modal
+          open
+          size="lg"
+          title={run.title}
+          footer={null}
+          labels={{ close: t('Close') }}
+          onOpenChange={(next) => {
+            if (!next) setLightboxUrl(null);
+          }}
+        >
+          <img src={lightboxUrl} alt="Preview" style={{ maxWidth: '100%', maxHeight: '78vh', borderRadius: 'var(--od-radius-md)' }} />
+        </Modal>
       )}
     </section>
   );

@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import type { WorkflowAppRunRecord as Run, WorkflowAppShotState as Shot } from '../../../shared/workflow-apps';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiArrowDownSLine, RiArrowRightSLine, RiDownload2Line, RiRefreshLine } from 'open-design-ui/icons';
 import { clipSummary, distinctRoughCut, dramaMediaLabel, type DramaAdDeliverMode } from './dramaAdHelpers';
 import { DramaImageReview } from './DramaImageReview';
 import { workflowArtifactDownloadUrl, workflowExportZipUrl } from './workflowAppsClient';
@@ -29,7 +29,7 @@ export function DramaSection({ title, children }: { title: string; children: Rea
   return (
     <div className="od-wa-delivery-section">
       <Button type="button" variant="plain" aria-expanded={open} className="od-wa-delivery-toggle"
-        icon={<RemixIcon name={open ? 'arrow-down-s-line' : 'arrow-right-s-line'} size={16} />}
+        icon={open ? <RiArrowDownSLine size={16} /> : <RiArrowRightSLine size={16} />}
         onClick={() => setOpen(!open)}>{title}</Button>
       {open && <div className="od-wa-delivery-content">{children}</div>}
     </div>
@@ -40,7 +40,7 @@ function Download({ run, slot, children }: { run: Run; slot: string; children: s
   return (
     <a download href={workflowArtifactDownloadUrl(run.appSlug, run.runId, slot, true)}
       className={buttonClasses('secondary', buttonSizes.sm)}>
-      <RemixIcon name="download-2-line" size={14} />{children}
+      <RiDownload2Line size={14} />{children}
     </a>
   );
 }
@@ -152,7 +152,7 @@ export function DramaDelivery({ run, mode, selectMode, videoModel, onCopy, onExp
       {shots.length > 0 && <DramaSection title={t('Original clips ({count})', { count: shots.length })}>
         <ClipList run={run} retryWarning={retryWarning} canReroll={canReroll} onReroll={onReroll} preview={openPreview} />
         {onStitch && <Button type="button" variant="ghost" size="sm"
-          icon={<RemixIcon name="refresh-line" size={14} />} onClick={onStitch}>{t('Re-stitch (free)')}</Button>}
+          icon={<RiRefreshLine size={14} />} onClick={onStitch}>{t('Re-stitch (free)')}</Button>}
       </DramaSection>}
       <DramaSection title={t('Other assets · Images, subtitles and script')}>
         <div className="od-wa-delivery-files">
@@ -185,7 +185,7 @@ export function DramaDelivery({ run, mode, selectMode, videoModel, onCopy, onExp
     <div className="od-wa-pane-foot">
       <a download href={workflowExportZipUrl(run.appSlug, run.runId, [])}
         className={buttonClasses('primary', buttonSizes.md) + ' od-wa-cta-full'}>
-        <RemixIcon name="download-2-line" size={16} />{t('Download all assets (ZIP)')}
+        <RiDownload2Line size={16} />{t('Download all assets (ZIP)')}
       </a>
     </div>
     {preview && <Modal open title={run.title + ' · ' + preview.label} labels={{ close: t('Close') }}

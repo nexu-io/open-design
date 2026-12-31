@@ -420,7 +420,7 @@ it('keeps nested actions and editors inside the full-window detail dismissal bou
   expect(document.querySelector('[data-slot="modal-backdrop"]')).toBeTruthy();
   await act(async () => editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
   expect(document.querySelector('.om-brand-edit')).toBeNull();
-  expect(document.querySelector('[data-slot="modal-panel"][data-odui-component="modal"]')).toBeNull();
+  expect(document.querySelector('.om-settings-dialog[data-slot="modal-panel"][data-odui-component="modal"]')).toBeNull();
   expect(detail()).toBeTruthy();
   await click('Close Brand Kit preview');
   expect(detail()).toBeNull();

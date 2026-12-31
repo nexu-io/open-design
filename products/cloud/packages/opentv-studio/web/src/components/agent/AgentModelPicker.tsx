@@ -38,6 +38,7 @@ import { AgentAvatar, ModelAvatar } from '@/components/common/BrandIcons';
 import { getLocalAgentProbeCopy } from '@/i18n/local-agents';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { trackUiClick } from '@/tracking/tracert';
 import { useElementViewed } from '@/tracking/useElementViewed';
 import { LazyStyle } from '@/components/common/LazyStyle';
@@ -647,83 +648,90 @@ export const AgentModelPicker = React.memo<AgentModelPickerProps>(({
               data-single-agent={cloudMode || undefined}
             >
               {/* Left icon rail: Favorites + Agents (hidden in single-agent cloud mode) */}
-              {!cloudMode && <div className="otv-picker-rail" role="tablist" aria-label={t.agentPicker.agentList}>
-                <Button
-                  variant="plain"
-                  type="button"
-                  role="tab"
-                  aria-selected={isFavoritesTab}
-                  aria-label={isZh ? '收藏模型' : 'Favorites'}
-                  title={isZh ? '收藏与跨 Agent 搜索' : 'Favorites & search all'}
-                  data-active={isFavoritesTab || undefined}
-                  className="otv-picker-rail-btn"
-                  onClick={() => {
-                    setActiveTab(FAVORITES_TAB_ID);
-                    setSearch('');
-                  }}
-                >
-                  <RiBookmarkLine size={15} />
-                </Button>
-
-                <span className="otv-picker-rail-sep" aria-hidden="true" />
-
-                <div className="otv-picker-rail-agents">
-                  {visibleAgents.map((ag) => {
-                    const isTabActive = !isFavoritesTab && browsingAgent?.id === ag.id;
-                    const isCurrentEngine = canonicalAgentId === ag.id;
-                    const probeState = getLocalAgentProbeState(ag);
-                    const isSelectable = ag.installed && probeState !== 'auth_required';
-                    const statusHint =
-                      probeState === 'ready' ? ag.label : `${ag.label} · ${probeCopy.statusLabel[probeState]}`;
-                    return (
-                      <Button
-                        key={ag.id}
-                        variant="plain"
-                        type="button"
-                        role="tab"
-                        aria-selected={isTabActive}
-                        aria-label={ag.label}
-                        title={statusHint}
-                        data-active={isTabActive || undefined}
-                        data-current={isCurrentEngine || undefined}
-                        data-unready={!isSelectable || undefined}
-                        data-probe-state={probeState}
-                        data-picker-agent={ag.id}
-                        className="otv-picker-rail-btn"
-                        onClick={() => {
-                          setActiveTab(ag.id);
-                          setSearch('');
-                          inspectIfUnchecked(ag);
-                        }}
-                      >
-                        <span className="otv-picker-rail-avatar" data-engine={ag.id} aria-hidden="true">
-                          <AgentAvatar agent={ag} size="sm" preferMark />
-                        </span>
-                      </Button>
-                    );
-                  })}
-                </div>
-
-                {uninstalledCount > 0 && (
-                  <Button
-                    variant="plain"
-                    type="button"
-                    className="otv-picker-rail-btn otv-picker-rail-more"
-                    title={
-                      showAllAgents
-                        ? isZh
-                          ? '仅显示已安装 Agent'
-                          : 'Show installed only'
-                        : isZh
-                          ? `显示未安装的 Agent (+${uninstalledCount})`
-                          : `Show all Agents (+${uninstalledCount})`
-                    }
-                    onClick={() => setShowAllAgents((v) => !v)}
+              {!cloudMode && (
+                <div className="otv-picker-rail">
+                  <Tabs
+                    orientation="vertical"
+                    variant="text"
+                    size="sm"
+                    value={isFavoritesTab ? FAVORITES_TAB_ID : (browsingAgent?.id ?? activeAgent.id)}
+                    onValueChange={(value) => {
+                      const next = String(value);
+                      setActiveTab(next);
+                      setSearch('');
+                      if (next !== FAVORITES_TAB_ID) {
+                        inspectIfUnchecked(allAgents.find((ag) => ag.id === next));
+                      }
+                    }}
+                    className="contents"
                   >
-                    {showAllAgents ? <RiEyeOffLine size={14} /> : <RiEyeLine size={14} />}
-                  </Button>
-                )}
-              </div>}
+                    <TabsList className="contents" aria-label={t.agentPicker.agentList}>
+                      <TabsTrigger
+                        value={FAVORITES_TAB_ID}
+                        aria-label={isZh ? '收藏模型' : 'Favorites'}
+                        title={isZh ? '收藏与跨 Agent 搜索' : 'Favorites & search all'}
+                        className="otv-picker-rail-btn"
+                        onClick={() => setSearch('')}
+                      >
+                        <RiBookmarkLine size={15} />
+                      </TabsTrigger>
+
+                      <span className="otv-picker-rail-sep" aria-hidden="true" role="presentation" />
+
+                      <div className="otv-picker-rail-agents" role="presentation">
+                        {visibleAgents.map((ag) => {
+                          const isCurrentEngine = canonicalAgentId === ag.id;
+                          const probeState = getLocalAgentProbeState(ag);
+                          const isSelectable = ag.installed && probeState !== 'auth_required';
+                          const statusHint =
+                            probeState === 'ready' ? ag.label : `${ag.label} · ${probeCopy.statusLabel[probeState]}`;
+                          return (
+                            <TabsTrigger
+                              key={ag.id}
+                              value={ag.id}
+                              aria-label={ag.label}
+                              title={statusHint}
+                              data-current={isCurrentEngine || undefined}
+                              data-unready={!isSelectable || undefined}
+                              data-probe-state={probeState}
+                              data-picker-agent={ag.id}
+                              className="otv-picker-rail-btn"
+                              onClick={() => {
+                                setSearch('');
+                                inspectIfUnchecked(ag);
+                              }}
+                            >
+                              <span className="otv-picker-rail-avatar" data-engine={ag.id} aria-hidden="true">
+                                <AgentAvatar agent={ag} size="sm" preferMark />
+                              </span>
+                            </TabsTrigger>
+                          );
+                        })}
+                      </div>
+                    </TabsList>
+                  </Tabs>
+
+                  {uninstalledCount > 0 && (
+                    <Button
+                      variant="plain"
+                      type="button"
+                      className="otv-picker-rail-btn otv-picker-rail-more"
+                      title={
+                        showAllAgents
+                          ? isZh
+                            ? '仅显示已安装 Agent'
+                            : 'Show installed only'
+                          : isZh
+                            ? `显示未安装的 Agent (+${uninstalledCount})`
+                            : `Show all Agents (+${uninstalledCount})`
+                      }
+                      onClick={() => setShowAllAgents((v) => !v)}
+                    >
+                      {showAllAgents ? <RiEyeOffLine size={14} /> : <RiEyeLine size={14} />}
+                    </Button>
+                  )}
+                </div>
+              )}
 
               {/* Middle column: Search + Capability + Model list */}
               <div className="otv-picker-col-models">

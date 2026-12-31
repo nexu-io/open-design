@@ -324,10 +324,10 @@ it('emits v2 Ads Studio events with template_id, 1-based position, composer area
     await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Previous showcase"]')!.click());
     await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click());
     await act(async () => {
-      document.querySelector<HTMLDivElement>('.om-ads-lightbox-backdrop')!.click();
+      document.querySelector<HTMLDivElement>('.om-hub-lightbox-shell')!.click();
     });
     await act(async () => {
-      document.querySelector<HTMLDivElement>('.om-ads-lightbox-backdrop')!.dispatchEvent(
+      document.querySelector<HTMLElement>('[role="dialog"]')!.dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
       );
     });

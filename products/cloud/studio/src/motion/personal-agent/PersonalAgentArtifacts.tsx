@@ -10,6 +10,7 @@ import { apiPath } from '../../../../shared/public-base';
 import { useI18n } from '../../i18n/I18n';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiArrowRightUpLine, RiDownload2Line, RiExternalLinkLine, RiFileTextLine, RiImageLine, RiLink, RiRefreshLine, RiSlideshowLine } from 'open-design-ui/icons';
 import { trackV2ElementClicked } from '../trackingV2';
 import { publicUrl } from '../../utils/publicBase';
 
@@ -279,14 +280,14 @@ function OdiArtifactImage({ item, media, title, t }: OdiArtifactImageProps) {
         role="alert"
         style={aspectRatio ? { aspectRatio } : undefined}
       >
-        <RemixIcon name="image-line" size={20} />
+        <RiImageLine size={20} />
         <Button
           variant="plain"
           type="button"
           className="om-pa-art-btn"
           onClick={handleReload}
         >
-          <RemixIcon name="refresh-line" size={12} />
+          <RiRefreshLine size={12} />
           <span>{t('Reload')}</span>
         </Button>
       </div>
@@ -445,7 +446,7 @@ function ArtifactActionButtons({
           target="_blank"
           rel="noopener noreferrer"
         >
-          <RemixIcon name="external-link-line" size={12} />
+          <RiExternalLinkLine size={12} />
           <span>{t('Open')}</span>
         </a>
       )}
@@ -456,7 +457,7 @@ function ArtifactActionButtons({
           className="om-pa-art-btn"
           onClick={() => onCopyLink(resolveCopyUrl(copyUrl))}
         >
-          <RemixIcon name="link" size={12} />
+          <RiLink size={12} />
           <span>{t('Copy link')}</span>
         </Button>
       )}
@@ -467,7 +468,7 @@ function ArtifactActionButtons({
           className="om-pa-art-btn"
           onClick={onOpenInternal}
         >
-          <RemixIcon name="arrow-right-up-line" size={12} />
+          <RiArrowRightUpLine size={12} />
           <span>{t('Open')}</span>
         </Button>
       )}
@@ -488,7 +489,7 @@ function ArtifactActionButtons({
             );
           }}
         >
-          <RemixIcon name="download-2-line" size={12} />
+          <RiDownload2Line size={12} />
           <span>{t('Download')}</span>
         </a>
       )}
@@ -686,7 +687,7 @@ export function PersonalAgentArtifacts({
           return (
             <div key={item.id} className="om-pa-art-project-card">
               <span className="om-pa-art-project-icon" data-kind={isDeck ? 'deck' : 'file'} aria-hidden="true">
-                <RemixIcon name={isDeck ? 'slideshow-line' : 'file-text-line'} size={15} />
+                {isDeck ? <RiSlideshowLine size={15} /> : <RiFileTextLine size={15} />}
               </span>
               <div className="om-pa-art-project-copy">
                 <span className="om-pa-art-title">{item.title || (isDeck ? t('Presentation / Deck') : t('Saved file'))}</span>

@@ -5,6 +5,7 @@ import { Popover } from '@base-ui/react/popover';
 import { createPortal } from 'react-dom';
 import { Popover as ToolPopover } from '../components/ui/Popover';
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import type { BrowserConsoleEntry } from '../../../shared/browser';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { RemixIcon } from '../icons/RemixIcons';
@@ -40,7 +41,7 @@ import { ScaledPreviewThumb } from './ScaledPreviewThumb';
 import { useDesignProject } from './useDesignProject';
 import { publicUrl } from '../utils/publicBase';
 import './design.css';
-import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowLeftSLine, RiArrowRightSLine, RiChat1Line, RiClockwiseLine, RiCloseLine, RiCodeSSlashLine, RiDeleteBinLine, RiDownload2Line, RiEditLine, RiExternalLinkLine, RiEyeLine, RiFileCopyLine, RiFolderOpenLine, RiFullscreenLine, RiHistoryLine, RiPenNibLine, RiPlugLine, RiRefreshLine, RiSaveLine, RiShape2Line, RiSideBarLine, RiSlideshowLine, RiSparklingLine, RiTimeLine } from 'open-design-ui/icons';
+import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowLeftSLine, RiArrowRightSLine, RiChat1Line, RiClockwiseLine, RiCloseLine, RiCodeSSlashLine, RiDeleteBinLine, RiDownload2Line, RiEditLine, RiExternalLinkLine, RiEyeLine, RiFileCodeLine, RiFileCopyLine, RiFileImageLine, RiFileTextLine, RiFolderOpenLine, RiFullscreenLine, RiHistoryLine, RiPenNibLine, RiPlugLine, RiRefreshLine, RiSaveLine, RiShape2Line, RiSideBarLine, RiSlideshowLine, RiSparklingLine, RiTimeLine } from 'open-design-ui/icons';
 
 type AnnotationTool = 'none' | 'comment' | 'region' | 'pen';
 type SidebarTab = 'files' | 'comments' | 'versions';
@@ -1964,13 +1965,21 @@ export function DesignProjectEditor({
                 <span className="om-design-muted">{project.versionLabel ?? 'v1'}</span>
               </div>
             )}
-            <div className="om-design-sidebar-tabs" role="tablist">
-              <Button type="button" size="xs" variant={sidebarTab === 'files' ? 'secondary' : 'ghost'} onClick={() => setSidebarTab('files')}>{t('Files')}</Button>
-              <Button type="button" size="xs" variant={sidebarTab === 'comments' ? 'secondary' : 'ghost'} onClick={() => setSidebarTab('comments')}>
-                {t('Comments')}{openComments.length ? ` (${openComments.length})` : ''}
-              </Button>
-              <Button type="button" size="xs" variant={sidebarTab === 'versions' ? 'secondary' : 'ghost'} onClick={() => setSidebarTab('versions')}>{t('Versions')}</Button>
-            </div>
+            <Tabs
+              variant="rounded"
+              size="mini"
+              value={sidebarTab}
+              onValueChange={next => setSidebarTab(next as SidebarTab)}
+              className="contents"
+            >
+              <TabsList className="om-design-sidebar-tabs" aria-label={t('Project panels')} activateOnFocus>
+                <TabsTrigger value="files" className="h-ctl-sm rounded-md px-2 text-step-12">{t('Files')}</TabsTrigger>
+                <TabsTrigger value="comments" className="h-ctl-sm rounded-md px-2 text-step-12">
+                  {t('Comments')}{openComments.length ? ` (${openComments.length})` : ''}
+                </TabsTrigger>
+                <TabsTrigger value="versions" className="h-ctl-sm rounded-md px-2 text-step-12">{t('Versions')}</TabsTrigger>
+              </TabsList>
+            </Tabs>
 
             <div className="om-design-sidebar-scroll">
               {sidebarTab === 'files' && project.files.map(file => (
@@ -1984,7 +1993,7 @@ export function DesignProjectEditor({
                       onClick={() => { setActiveFile(file.path); if (file.kind !== 'html') setEffectiveViewMode('code'); }}
                     >
                       <span className="om-design-file-name">
-                        <RemixIcon name={file.kind === 'html' ? 'file-code-line' : file.kind === 'image' ? 'file-image-line' : 'file-text-line'} size={14} />
+                        {file.kind === 'html' ? <RiFileCodeLine size={14} /> : file.kind === 'image' ? <RiFileImageLine size={14} /> : <RiFileTextLine size={14} />}
                         <span title={file.path}>{file.path}</span>
                       </span>
                       <span className="om-design-file-size">{formatBytes(file.size)}</span>
@@ -2006,7 +2015,7 @@ export function DesignProjectEditor({
                     aria-current={activeFile === file.path || undefined}
                     onClick={() => { setActiveFile(file.path); if (file.kind !== 'html') setEffectiveViewMode('code'); }}>
                     <span className="om-design-file-name">
-                      <RemixIcon name={file.kind === 'html' ? 'file-code-line' : file.kind === 'image' ? 'file-image-line' : 'file-text-line'} size={14} />
+                      {file.kind === 'html' ? <RiFileCodeLine size={14} /> : file.kind === 'image' ? <RiFileImageLine size={14} /> : <RiFileTextLine size={14} />}
                       <span title={file.path}>{file.path}</span>
                     </span>
                     <span className="om-design-file-size">{formatBytes(file.size)}</span>
@@ -2460,16 +2469,27 @@ export function DesignProjectEditor({
                 </div>
               )}
               {isDeck && deckSlides.length > 0 && (
-                <div className="om-design-deck-rail" role="tablist" aria-label={t('Slides')}>
-                  {deckSlides.map(slide => (
-                    <Button key={slide.index} type="button" size="xs" variant={slide.index === activeSlide ? 'secondary' : 'ghost'}
-                      className="om-design-deck-thumb" data-active={slide.index === activeSlide}
-                      onClick={() => sendDeckCommand('go', slide.index)}>
-                      <span className="om-design-slide-num">{String(slide.index + 1).padStart(2, '0')}</span>
-                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>{slide.label}</span>
-                    </Button>
-                  ))}
-                </div>
+                <Tabs
+                  variant="text"
+                  size="mini"
+                  value={String(activeSlide)}
+                  onValueChange={next => sendDeckCommand('go', Number(next))}
+                  className="contents"
+                >
+                  <TabsList className="om-design-deck-rail" aria-label={t('Slides')} activateOnFocus={false}>
+                    {deckSlides.map(slide => (
+                      <TabsTrigger
+                        key={slide.index}
+                        value={String(slide.index)}
+                        className="om-design-deck-thumb"
+                        data-active={slide.index === activeSlide ? 'true' : undefined}
+                      >
+                        <span className="om-design-slide-num">{String(slide.index + 1).padStart(2, '0')}</span>
+                        <span className="max-w-full truncate">{slide.label}</span>
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
               )}
             </>
           ) : (

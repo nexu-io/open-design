@@ -1,6 +1,6 @@
-import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
+import { Modal } from 'open-design-ui/modal';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useEffect, useMemo, useState } from 'react';
 import { HTML_COMMUNITY_BRAND_NAME } from '../../../../shared/html-community';
 import { MCP_STATUS_API, type McpHttpStatus } from '../../../../shared/mcp-http';
@@ -9,6 +9,7 @@ import { Menu, MenuItem } from '../../components/ui/Menu';
 import { studioApiFetch } from '../../utils/studioApiFetch';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiCheckLine, RiCloseLine, RiCodeSSlashLine, RiFileCopyLine, RiMoreLine, RiPlugLine, RiUpload2Line, RiUser3Line } from 'open-design-ui/icons';
 import { useIntegrationInfo } from '../useIntegrationInfo';
 import heroBackdropArt from './hero-backdrop.webp';
 import type { HtmlMcpTabId } from './htmlCommunityMcp';
@@ -205,12 +206,12 @@ export function HtmlCommunityHero({
                   footer={(
                     <div className="om-html-hero-strip">
                       <Button type="button" variant="plain" className="om-html-hero-strip-btn" onClick={onOpenPasteUpload ?? onOpenUpload}>
-                        <RemixIcon name="code-s-slash-line" size={14} />
+                        <RiCodeSSlashLine size={14} />
                         <span>{t('Paste HTML')}</span>
                       </Button>
                       <span className="om-html-hero-strip-sep" aria-hidden="true" />
                       <Button type="button" variant="plain" className="om-html-hero-strip-btn" onClick={onOpenMcpModal}>
-                        <RemixIcon name="plug-line" size={14} />
+                        <RiPlugLine size={14} />
                         <span>{t('Agent MCP & CLI')}</span>
                       </Button>
                     </div>
@@ -239,12 +240,12 @@ export function HtmlCommunityHero({
 
               <div className="om-html-hero-actions">
                 <Button type="button" variant="plain" className="om-html-hero-cta" onClick={onOpenUpload}>
-                  <RemixIcon name="upload-2-line" size={16} />
+                  <RiUpload2Line size={16} />
                   <span>{t('Upload & Publish HTML')}</span>
                   <span className="om-html-free-badge">{t('FREE')}</span>
                 </Button>
                 <Button type="button" variant="plain" className="om-html-hero-secondary-cta" onClick={onOpenProfile}>
-                  <RemixIcon name="user-3-line" size={15} />
+                  <RiUser3Line size={15} />
                   <span>{t('My Profile & Links')}</span>
                 </Button>
                 <div className="om-html-hero-more-wrap">
@@ -252,20 +253,20 @@ export function HtmlCommunityHero({
                     align="end"
                     aria-label={t('More actions')}
                     trigger={
-                      <IconButton
+                      <Button
                         type="button"
                         size="lg"
                         variant="plain"
                         className="om-html-hero-more-btn"
                         aria-label={t('More actions')}
-                        icon={<RemixIcon name="more-line" size={18} />}
+                        icon={<RiMoreLine size={18} />}
                       />
                     }
                   >
-                    <MenuItem icon={<RemixIcon name="user-3-line" size={14} />} onClick={onOpenProfile}>
+                    <MenuItem icon={<RiUser3Line size={14} />} onClick={onOpenProfile}>
                       {t('My Profile & Links')}
                     </MenuItem>
-                    <MenuItem icon={<RemixIcon name="plug-line" size={14} />} onClick={onOpenMcpModal}>
+                    <MenuItem icon={<RiPlugLine size={14} />} onClick={onOpenMcpModal}>
                       {t('Agent MCP & CLI')}
                     </MenuItem>
                   </Menu>
@@ -274,12 +275,12 @@ export function HtmlCommunityHero({
 
               <div className="om-html-hero-strip">
                 <Button type="button" variant="plain" className="om-html-hero-strip-btn" onClick={onOpenUpload}>
-                  <RemixIcon name="upload-2-line" size={13} />
+                  <RiUpload2Line size={13} />
                   <span>{t('Drop .html, folder, or .zip here')}</span>
                 </Button>
                 <span className="om-html-hero-strip-sep" aria-hidden="true" />
                 <Button type="button" variant="plain" className="om-html-hero-strip-btn" onClick={onOpenMcpModal}>
-                  <RemixIcon name="plug-line" size={13} />
+                  <RiPlugLine size={13} />
                   <span>{t('Agent MCP & CLI')}</span>
                 </Button>
               </div>
@@ -289,24 +290,30 @@ export function HtmlCommunityHero({
       </section>
 
       {mcpModalOpen && (
-        <Dialog.Root open onOpenChange={next => { if (!next) onCloseMcpModal(); }}>
-          <Dialog.Portal data-html-layout={layout}>
-            <Dialog.Backdrop className="om-design-dialog-backdrop om-html-dialog-backdrop" />
-            <Dialog.Popup className="om-html-mcp-dialog" aria-label={t('Agent MCP & CLI')}>
+        <Modal
+          open
+          title={t('Agent MCP & CLI')}
+          labels={{ close: t('Dismiss') }}
+          footer={null}
+          className="om-od-modal-shell"
+          onOpenChange={next => { if (!next) onCloseMcpModal(); }}
+        >
+          <div className="contents" data-html-layout={layout}>
+            <div className="om-html-mcp-dialog relative! top-auto! left-auto! transform-none! translate-none!" aria-label={t('Agent MCP & CLI')}>
               <div className="flex shrink-0 items-center justify-between gap-2">
                 <div className="grid gap-0.5">
-                  <Dialog.Title className="m-0 text-sm font-bold text-text-0">{t('Agent MCP & CLI')}</Dialog.Title>
-                  <Dialog.Description className="m-0 text-xs text-text-muted">
+                  <h2 className="m-0 text-sm font-bold text-text-0">{t('Agent MCP & CLI')}</h2>
+                  <p className="m-0 text-xs text-text-muted">
                     {t('Cloud Remote MCP')}
-                  </Dialog.Description>
+                  </p>
                 </div>
-                <IconButton
+                <Button
                   type="button"
                   size="sm"
                   variant="ghost"
                   aria-label={t('Close')}
                   onClick={onCloseMcpModal}
-                  icon={<RemixIcon name="close-line" size={16} />}
+                  icon={<RiCloseLine size={16} />}
                 />
               </div>
               <div className="om-html-mcp-body">
@@ -324,26 +331,31 @@ export function HtmlCommunityHero({
                     className="om-html-card-primary-btn shrink-0"
                     onClick={() => void copyValue('endpoint')}
                   >
-                    <RemixIcon name={copiedEndpoint ? 'check-line' : 'file-copy-line'} size={13} />
+                    {copiedEndpoint ? <RiCheckLine size={13} /> : <RiFileCopyLine size={13} />}
                     <span>{t(copiedEndpoint ? 'Copied' : 'Copy endpoint URL')}</span>
                   </Button>
                 </div>
-                <div className="om-html-mcp-tabs" role="tablist" aria-label={t('Agent integration mode')}>
-                  {MCP_TABS.filter(tab => mcpSnippets[tab.id]).map(tab => (
-                    <Button
-                      key={tab.id}
-                      type="button"
-                      size="sm"
-                      variant="plain"
-                      className="om-html-mcp-tab"
-                      data-active={mcpTab === tab.id || undefined}
-                      onClick={() => setMcpTab(tab.id)}
-                    >
-                      <RemixIcon name={tab.icon} size={13} />
-                      <span>{t(tab.label)}</span>
-                    </Button>
-                  ))}
-                </div>
+                <Tabs
+                  variant="text"
+                  size="sm"
+                  value={mcpTab}
+                  onValueChange={value => setMcpTab(value as HtmlMcpTabId)}
+                  className="gap-0"
+                >
+                  <TabsList className="om-html-mcp-tabs" aria-label={t('Agent integration mode')}>
+                    {MCP_TABS.filter(tab => mcpSnippets[tab.id]).map(tab => (
+                      <TabsTrigger
+                        key={tab.id}
+                        value={tab.id}
+                        className="om-html-mcp-tab"
+                        data-active={mcpTab === tab.id ? 'true' : undefined}
+                      >
+                        <RemixIcon name={tab.icon} size={13} />
+                        <span>{t(tab.label)}</span>
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
                 <span className="text-xs text-text-muted">{t(activeTabMeta.hint)}</span>
                 <pre className="om-html-mcp-code">{activeMcpSnippet}</pre>
               </div>
@@ -355,7 +367,7 @@ export function HtmlCommunityHero({
                   className="om-html-card-primary-btn"
                   onClick={() => void copyValue('snippet')}
                 >
-                  <RemixIcon name={copiedMcp ? 'check-line' : 'file-copy-line'} size={13} />
+                  {copiedMcp ? <RiCheckLine size={13} /> : <RiFileCopyLine size={13} />}
                   <span>{t(copiedMcp ? 'Copied' : 'Copy')}</span>
                 </Button>
                 <Button
@@ -368,16 +380,16 @@ export function HtmlCommunityHero({
                     onOpenMcpSettings();
                   }}
                 >
-                  <RemixIcon name="plug-line" size={13} />
+                  <RiPlugLine size={13} />
                   <span>{t('Open MCP Settings')}</span>
                 </Button>
                 <Button type="button" size="md" variant="primary" onClick={onCloseMcpModal}>
                   {t('Done')}
                 </Button>
               </div>
-            </Dialog.Popup>
-          </Dialog.Portal>
-        </Dialog.Root>
+            </div>
+          </div>
+        </Modal>
       )}
     </>
   );

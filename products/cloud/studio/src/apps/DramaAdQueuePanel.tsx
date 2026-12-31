@@ -7,7 +7,7 @@ import { FilterChip } from '../components/ui/FilterChip';
 import { Menu, MenuRadioGroup, MenuRadioItem } from '../components/ui/Menu';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiArrowDownSLine, RiDownload2Line, RiFilmLine, RiRefreshLine } from 'open-design-ui/icons';
 import {
   clipSummary,
   dramaJobError,
@@ -78,7 +78,7 @@ export function DramaAdQueuePanel({
             trigger={
               <Button variant="ghost" size="sm" type="button">
                 <span>{queueScope === 'team' ? t('Team') : t('Mine')}</span>
-                <RemixIcon name="arrow-down-s-line" size={13} />
+                <RiArrowDownSLine size={13} />
               </Button>
             }
           >
@@ -98,7 +98,7 @@ export function DramaAdQueuePanel({
               size="sm"
               type="button"
               aria-label={t('Refresh')}
-              icon={<RemixIcon name="refresh-line" size={14} />}
+              icon={<RiRefreshLine size={14} />}
               onClick={onManualRefresh}
             />
           </Tooltip>
@@ -134,7 +134,7 @@ export function DramaAdQueuePanel({
           {filteredRuns.length === 0 ? (
             <div className="od-wa-empty-queue">
               <div className="od-wa-empty-icon" aria-hidden="true">
-                <RemixIcon name="film-line" size={18} />
+                <RiFilmLine size={18} />
               </div>
               <div className="od-wa-empty-title">{t('No runs in this filter yet')}</div>
               <div className="od-wa-empty-desc">
@@ -219,7 +219,7 @@ export function DramaAdQueuePanel({
           variant="secondary"
           size="sm"
           type="button"
-          icon={<RemixIcon name="download-2-line" size={13} />}
+          icon={<RiDownload2Line size={13} />}
           disabled={!selectedRun || selectedRun.status !== 'succeeded'}
           onClick={onOpenExport}
         >

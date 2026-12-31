@@ -548,7 +548,7 @@ export const VideoEditorWorkbench: React.FC<VideoEditorWorkbenchProps> = ({ node
 
       if (e.key === 'Delete' || e.key === 'Backspace') {
         e.stopPropagation();
-        if (!selection || document.querySelector('.otv-lightbox-backdrop')) return;
+        if (!selection || document.querySelector('.otv-lightbox-backdrop, .otv-lightbox-shell')) return;
         e.preventDefault();
         if (selection.kind === 'clip') {
           handleChangeTimeline(

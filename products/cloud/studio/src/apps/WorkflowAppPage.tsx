@@ -4,7 +4,7 @@ import { Button } from 'open-design-ui/button';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiClapperboardLine, RiShareForwardLine, RiUserLine } from 'open-design-ui/icons';
 import { warmModule } from '../utils/chunkLoadRecovery';
 import { lazyWithChunkReload } from '../utils/chunkReload';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
@@ -68,7 +68,7 @@ function LegacyWorkflowAppPage({ slug }: { readonly slug?: string | null }) {
       <header className="od-wa-topbar">
         <div className="od-wa-topbar-left">
           <span className="od-wa-topbar-title">
-            <RemixIcon name="clapperboard-line" size={16} />
+            <RiClapperboardLine size={16} />
             <span>{t(wb.activeApp.headline)}</span>
           </span>
         </div>
@@ -96,7 +96,7 @@ function LegacyWorkflowAppPage({ slug }: { readonly slug?: string | null }) {
               size="sm"
               type="button"
               aria-label={t('Copy share link')}
-              icon={<RemixIcon name="share-forward-line" size={15} />}
+              icon={<RiShareForwardLine size={15} />}
               onClick={() => void wb.handleCopyShareLink()}
             />
           </Tooltip>
@@ -106,7 +106,7 @@ function LegacyWorkflowAppPage({ slug }: { readonly slug?: string | null }) {
       {wb.authRequired && (
         <div className="od-wa-notice-strip od-wa-notice-auth" role="status">
           <span className="od-wa-notice-text">
-            <RemixIcon name="user-line" size={14} />
+            <RiUserLine size={14} />
             <span>{t('Sign in to OpenDesign to submit jobs and view the team production queue.')}</span>
           </span>
           <Button variant="primary" size="sm" type="button" onClick={() => wb.triggerSignIn('header_signin')}>

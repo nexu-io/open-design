@@ -3,6 +3,7 @@ import { DEFAULT_CAPTION_SETTINGS, type CaptionSettings } from '../../../shared/
 import type { TranscriptDocument } from '../../../shared/transcript';
 import { Button } from 'open-design-ui/button';
 import { InputNumber } from 'open-design-ui/input-number';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { Select } from '../components/ui/Select';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Checkbox } from '../components/ui/Checkbox';
@@ -138,9 +139,21 @@ function CaptionControls() {
     ? [['auto', 'Auto captions'], ['manual', 'Add captions'], ['style', 'Style']]
     : [['manual', 'Add captions'], ['style', 'Style']];
   return <section aria-label={t('Captions')} className="@container flex h-full min-h-0 flex-col overflow-hidden text-step-12 text-text-1" onKeyDown={event => event.stopPropagation()}>
-    <div className="flex shrink-0 flex-wrap gap-1 border-b border-border p-2" role="tablist" aria-label={t('Caption tools')}>
-      {modeTabs.map(([item, label]) => <Button key={item} size="xs" role="tab" aria-selected={mode === item} variant={mode === item ? 'secondary' : 'ghost'} onClick={() => chooseMode(item)}>{t(label)}</Button>)}
-    </div>
+    <Tabs
+      variant="rounded"
+      size="mini"
+      value={mode}
+      onValueChange={next => chooseMode(next as typeof mode)}
+      className="contents"
+    >
+      <TabsList className="flex shrink-0 flex-wrap gap-1 border-b border-border p-2" aria-label={t('Caption tools')} activateOnFocus>
+        {modeTabs.map(([item, label]) => (
+          <TabsTrigger key={item} value={item} className="h-ctl-sm rounded-md px-2 text-step-12">
+            {t(label)}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
     {transcriptServiceAvailable && <div className={mode === 'auto' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}><AutoCaptionsPanel visible={mode === 'auto'} /></div>}
     {mode === 'manual' ? <ManualTextPanel kind="caption" allowSubtitleImport={!transcriptServiceAvailable} /> : mode === 'style' ? <>
     {(tracks.length > 0 || documents.length > 0 || loading || failed) && <div className="flex shrink-0 flex-col items-stretch gap-2 border-b border-border px-3 py-2 @min-[300px]:flex-row @min-[300px]:items-center" data-testid="caption-track-bar">

@@ -2,7 +2,6 @@ import { StudioToastViewport } from '../../components/StudioToastViewport';
 import { isPrivateUpload, useAuthorPreview } from './useAuthorPreview';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import {
   useCallback, useEffect, useRef, useState,
   type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent,
@@ -21,6 +20,7 @@ import { Popover } from '../../components/ui/Popover';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiAlertLine, RiArrowDownSLine, RiArrowLeftLine, RiBookmarkFill, RiBookmarkLine, RiChat1Fill, RiChat1Line, RiCheckLine, RiCodeSSlashLine, RiExternalLinkLine, RiFileCopyLine, RiFullscreenExitLine, RiFullscreenLine, RiInformationLine, RiLink, RiMoreLine, RiRefreshLine, RiRepeatLine, RiShareForwardLine, RiSparklingFill, RiSparklingLine, RiThumbUpFill, RiThumbUpLine } from 'open-design-ui/icons';
 import { useDeferredIframeSource } from '../../utils/useDeferredIframeSource';
 import { htmlCoverFit, resolveHtmlCoverSrc } from './HtmlItemThumb';
 import { isExternalDemoReachable } from './htmlCommunityClient';
@@ -207,7 +207,7 @@ export function HtmlDetailSharePopover({
           {localizedTitle && <span className="om-html-detail-share-popover-sub">{localizedTitle}</span>}
         </div>
         <div className="om-html-detail-share-url-row">
-          <RemixIcon name="link" size={14} className="om-html-detail-share-url-icon" />
+          <RiLink size={14} className="om-html-detail-share-url-icon" />
           <input
             type="text"
             readOnly
@@ -225,7 +225,7 @@ export function HtmlDetailSharePopover({
             data-copied={copied || undefined}
             onClick={onCopyShareUrl}
           >
-            <RemixIcon name={copied ? 'check-line' : 'file-copy-line'} size={13} />
+            {copied ? <RiCheckLine size={13} /> : <RiFileCopyLine size={13} />}
             <span>{t(copied ? 'Copied' : 'Copy link')}</span>
           </Button>
         </div>
@@ -240,7 +240,7 @@ export function HtmlDetailSharePopover({
                 data-copied={embedCopied || undefined}
                 onClick={() => void handleCopyEmbedCode()}
               >
-                <RemixIcon name={embedCopied ? 'check-line' : 'code-s-slash-line'} size={13} />
+                {embedCopied ? <RiCheckLine size={13} /> : <RiCodeSSlashLine size={13} />}
                 <span>{t(embedCopied ? 'Embed copied' : 'Copy embed code')}</span>
               </Button>
             )}
@@ -252,7 +252,7 @@ export function HtmlDetailSharePopover({
                 className="om-html-detail-share-action-btn om-html-link-anchor"
                 onClick={onRecordShare}
               >
-                <RemixIcon name="share-forward-line" size={13} />
+                <RiShareForwardLine size={13} />
                 <span>{t('Share on X')}</span>
               </a>
             )}
@@ -463,20 +463,20 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
   const viewportLabel = t(viewportMode === 'mobile' ? 'Desktop view' : 'Mobile view');
   const viewportIcon = viewportMode === 'mobile' ? 'computer-line' : 'smartphone-line';
   const navActions = [
-    { action: 'previous', tooltip: `${t('Previous item')} (Alt+↑)`, label: t('Previous item'), disabled: !feedNav.canGoPrevious, onClick: feedNav.goPrevious, icon: <RemixIcon name="arrow-down-s-line" size={18} className="om-html-chevron-up" /> },
-    { action: 'next', tooltip: `${t('Next item')} (Alt+↓)`, label: t('Next item'), disabled: !feedNav.canSwitch, tone: 'primary' as const, onClick: feedNav.goNext, icon: <RemixIcon name="arrow-down-s-line" size={18} /> },
-    { action: 'random', tooltip: t('Random pick'), label: t('Random pick'), disabled: !feedNav.canSwitch, onClick: feedNav.pickRandom, icon: <RemixIcon name="repeat-line" size={17} /> },
+    { action: 'previous', tooltip: `${t('Previous item')} (Alt+↑)`, label: t('Previous item'), disabled: !feedNav.canGoPrevious, onClick: feedNav.goPrevious, icon: <RiArrowDownSLine size={18} className="om-html-chevron-up" /> },
+    { action: 'next', tooltip: `${t('Next item')} (Alt+↓)`, label: t('Next item'), disabled: !feedNav.canSwitch, tone: 'primary' as const, onClick: feedNav.goNext, icon: <RiArrowDownSLine size={18} /> },
+    { action: 'random', tooltip: t('Random pick'), label: t('Random pick'), disabled: !feedNav.canSwitch, onClick: feedNav.pickRandom, icon: <RiRepeatLine size={17} /> },
   ];
 
   return (
     <>
       <div className="om-html-detail-stage-bar">
         <div className="om-html-detail-bar-left">
-          <IconButton type="button" size="sm" variant="plain" className="om-html-detail-bar-btn" aria-label={t('Close')} onClick={onClose} icon={<RemixIcon name="arrow-left-line" size={16} />} />
+          <Button type="button" size="sm" variant="plain" className="om-html-detail-bar-btn" aria-label={t('Close')} onClick={onClose} icon={<RiArrowLeftLine size={16} />} />
           {canShowDetails ? (
             <Button type="button" variant="plain" className="om-html-detail-title-btn" data-active={asideOpen || undefined} aria-expanded={asideOpen} onClick={onToggleAside}>
               <Dialog.Title render={<h1 />} className="om-html-detail-bar-title">{localizedTitle || t('Loading preview…')}</Dialog.Title>
-              <RemixIcon name="information-line" size={14} className="om-html-detail-title-cue" />
+              <RiInformationLine size={14} className="om-html-detail-title-cue" />
             </Button>
           ) : (
             <Dialog.Title render={<h1 />} className="om-html-detail-bar-title">{fetchError}</Dialog.Title>
@@ -487,36 +487,36 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
         <div className="om-html-detail-bar-right">
           {activeItem?.sourceRepoUrl && (
             <a href={activeItem.sourceRepoUrl} target="_blank" rel="noopener noreferrer" className="om-html-detail-bar-pill" title={activeItem.sourceRepoUrl}>
-              <RemixIcon name="code-s-slash-line" size={14} />
+              <RiCodeSSlashLine size={14} />
               <span>{activeItem.sourceLicense || t('Source')}</span>
             </a>
           )}
           {activeItem && embedSrc && !isVideoPreview && (
             <Tooltip label={viewportLabel}>
-              <IconButton type="button" size="sm" variant="plain" className="om-html-detail-bar-btn" data-active={viewportMode === 'mobile' || undefined} aria-label={viewportLabel} aria-pressed={viewportMode === 'mobile'} onClick={handleToggleViewport} icon={<RemixIcon name={viewportIcon} size={15} />} />
+              <Button type="button" size="sm" variant="plain" className="om-html-detail-bar-btn" data-active={viewportMode === 'mobile' || undefined} aria-label={viewportLabel} aria-pressed={viewportMode === 'mobile'} onClick={handleToggleViewport} icon={<RemixIcon name={viewportIcon} size={15} />} />
             </Tooltip>
           )}
           {activeItem && (
             <Button type="button" size="sm" variant="plain" className="om-html-detail-bar-pill" data-active={pin.pinMode || Boolean(pin.pendingAnchor) || undefined} aria-pressed={pin.pinMode} onClick={pin.onTogglePinMode}>
-              <RemixIcon name="chat-1-line" size={14} />
+              <RiChat1Line size={14} />
               <span>{t('Pin review')}{pin.pinnedComments.length > 0 ? ` (${pin.pinnedComments.length})` : ''}</span>
             </Button>
           )}
           {activeItem?.allowRemix && (
             <Button type="button" size="sm" variant="plain" className="om-html-detail-bar-remix" onClick={() => onRemix(activeItem)}>
-              <RemixIcon name="sparkling-line" size={14} />
+              <RiSparklingLine size={14} />
               <span>{t('Remix')}</span>
             </Button>
           )}
-          <Menu align="end" aria-label={t('More actions')} trigger={<IconButton type="button" size="sm" variant="plain" className="om-html-detail-bar-btn" aria-label={t('More actions')} icon={<RemixIcon name="more-line" size={16} />} />}>
-            {embedSrc && <MenuItem icon={<RemixIcon name="refresh-line" size={14} />} onClick={handleRetryPreview}>{t('Reload preview')}</MenuItem>}
+          <Menu align="end" aria-label={t('More actions')} trigger={<Button type="button" size="sm" variant="plain" className="om-html-detail-bar-btn" aria-label={t('More actions')} icon={<RiMoreLine size={16} />} />}>
+            {embedSrc && <MenuItem icon={<RiRefreshLine size={14} />} onClick={handleRetryPreview}>{t('Reload preview')}</MenuItem>}
             {embedSrc && !isVideoPreview && <MenuItem icon={<RemixIcon name={viewportIcon} size={14} />} onClick={handleToggleViewport}>{viewportLabel}</MenuItem>}
-            <MenuItem icon={<RemixIcon name={isStageFullscreen ? 'fullscreen-exit-line' : 'fullscreen-line'} size={14} />} onClick={onToggleFullscreen}>{t(isStageFullscreen ? 'Exit full screen' : 'Full screen')}</MenuItem>
-            {(preview.open || openTabHref) && <MenuItem icon={<RemixIcon name="external-link-line" size={14} />} onClick={openInNewTab}>{t('Open tab')}</MenuItem>}
+            <MenuItem icon={isStageFullscreen ? <RiFullscreenExitLine size={14} /> : <RiFullscreenLine size={14} />} onClick={onToggleFullscreen}>{t(isStageFullscreen ? 'Exit full screen' : 'Full screen')}</MenuItem>
+            {(preview.open || openTabHref) && <MenuItem icon={<RiExternalLinkLine size={14} />} onClick={openInNewTab}>{t('Open tab')}</MenuItem>}
             {canShowDetails && <MenuSeparator />}
-            {canCopyShareUrl && !preview.open && <MenuItem icon={<RemixIcon name={copied ? 'check-line' : 'link'} size={14} />} onClick={onCopyShareUrl}>{t(copied ? 'Copied' : 'Copy link')}</MenuItem>}
-            {activeItem && <MenuItem icon={<RemixIcon name={bookmarked ? 'bookmark-fill' : 'bookmark-line'} size={14} />} onClick={onToggleBookmark}>{t(bookmarked ? 'Saved' : 'Save')}</MenuItem>}
-            {canShowDetails && <MenuItem icon={<RemixIcon name="information-line" size={14} />} onClick={onToggleAside}>{t('Details & Comments')}</MenuItem>}
+            {canCopyShareUrl && !preview.open && <MenuItem icon={copied ? <RiCheckLine size={14} /> : <RiLink size={14} />} onClick={onCopyShareUrl}>{t(copied ? 'Copied' : 'Copy link')}</MenuItem>}
+            {activeItem && <MenuItem icon={bookmarked ? <RiBookmarkFill size={14} /> : <RiBookmarkLine size={14} />} onClick={onToggleBookmark}>{t(bookmarked ? 'Saved' : 'Save')}</MenuItem>}
+            {canShowDetails && <MenuItem icon={<RiInformationLine size={14} />} onClick={onToggleAside}>{t('Details & Comments')}</MenuItem>}
           </Menu>
         </div>
       </div>
@@ -526,13 +526,13 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
           <StudioToastViewport {...preview.feedback} />
           {isStageFullscreen && (
             <Button type="button" variant="plain" className="om-html-detail-fs-exit" onClick={onToggleFullscreen}>
-              <RemixIcon name="fullscreen-exit-line" size={14} />
+              <RiFullscreenExitLine size={14} />
               <span>{t('Exit full screen')}</span>
             </Button>
           )}
           {feedNav.cycledNotice && (
             <div className="om-html-detail-top-pill" role="status" aria-live="polite">
-              <RemixIcon name="sparkling-fill" size={12} />
+              <RiSparklingFill size={12} />
               <span>{t('New shuffled round')}</span>
             </div>
           )}
@@ -560,7 +560,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
               ) : activeItem ? (
                 <div className="om-html-detail-external">
                   {coverSrc && brokenCoverSrc !== coverSrc && <img src={coverSrc} alt={localizedTitle} className="om-html-detail-external-cover" onError={() => setBrokenCoverSrc(coverSrc)} />}
-                  <RemixIcon name="external-link-line" size={24} />
+                  <RiExternalLinkLine size={24} />
                   {preview.open ? (
                     <Button type="button" onClick={openInNewTab}>{t('Open tab')}</Button>
                   ) : <>
@@ -570,7 +570,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
                 </div>
               ) : fetchError ? (
                 <div className="om-html-detail-external" role="alert">
-                  <RemixIcon name="alert-line" size={24} />
+                  <RiAlertLine size={24} />
                   <span>{fetchError}</span>
                   <div className="flex flex-wrap items-center justify-center gap-2">
                     {feedNav.canSwitch && <Button type="button" variant="plain" className="om-html-card-primary-btn" onClick={feedNav.goNext}>{t('Next item')}</Button>}
@@ -583,7 +583,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
                 <div className="om-html-pin-layer" data-picking={pin.pinMode || undefined} onClick={pin.onStagePinClick}>
                   {pin.pinMode && (
                     <div className="om-html-pin-banner" role="status" onClick={event => event.stopPropagation()}>
-                      <RemixIcon name="chat-1-line" size={14} />
+                      <RiChat1Line size={14} />
                       <span>{t('Click anywhere on the preview to pin a review comment')}</span>
                       <Button type="button" variant="plain" size="sm" className="om-html-pin-cancel" onClick={pin.onCancelPinMode}>{t('Cancel')}</Button>
                     </div>
@@ -657,7 +657,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
             {navActions.map(item => (
               <div key={item.action} className="om-html-detail-rail-item" data-action={item.action}>
                 <Tooltip label={item.tooltip} side="left">
-                  <IconButton type="button" variant="plain" className="om-html-detail-rail-btn" data-tone={item.tone} aria-label={item.label} disabled={item.disabled} onClick={item.onClick} icon={item.icon} />
+                  <Button type="button" variant="plain" className="om-html-detail-rail-btn" data-tone={item.tone} aria-label={item.label} disabled={item.disabled} onClick={item.onClick} icon={item.icon} />
                 </Tooltip>
               </div>
             ))}
@@ -669,7 +669,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
             <div className="om-html-detail-rail-item" data-action="like">
               <Tooltip label={t(liked ? 'Liked' : 'Like')} side="left">
                 <Button type="button" variant="plain" className="om-html-detail-rail-btn" data-liked={liked || undefined} aria-label={t(liked ? 'Liked' : 'Like')} aria-pressed={liked} disabled={!activeItem} onClick={onToggleLike}>
-                  <RemixIcon name={liked ? 'thumb-up-fill' : 'thumb-up-line'} size={17} />
+                  {liked ? <RiThumbUpFill size={17} /> : <RiThumbUpLine size={17} />}
                 </Button>
               </Tooltip>
               {(activeItem?.stats.likes ?? 0) > 0 && <span className="om-html-detail-rail-label" data-liked={liked || undefined}>{formatCompactMetric(activeItem!.stats.likes)}</span>}
@@ -678,7 +678,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
               <div className="om-html-detail-rail-item" data-action="comments">
                 <Tooltip label={t('Details & Comments')} side="left">
                   <Button type="button" variant="plain" className="om-html-detail-rail-btn" data-active={asideOpen || undefined} aria-label={t('Details & Comments')} aria-pressed={asideOpen} onClick={onToggleAside}>
-                    <RemixIcon name={asideOpen ? 'chat-1-fill' : 'chat-1-line'} size={17} />
+                    {asideOpen ? <RiChat1Fill size={17} /> : <RiChat1Line size={17} />}
                   </Button>
                 </Tooltip>
                 {commentsCount > 0 && <span className="om-html-detail-rail-label" data-active={asideOpen || undefined}>{formatCompactMetric(commentsCount)}</span>}
@@ -709,7 +709,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
                       aria-expanded={shareOpen}
                       disabled={!activeItem || !canCopyShareUrl}
                     >
-                      <RemixIcon name="share-forward-line" size={17} />
+                      <RiShareForwardLine size={17} />
                     </Button>
                   }
                 />
@@ -720,7 +720,7 @@ export function HtmlDetailStage(props: HtmlDetailStageProps) {
               <div className="om-html-detail-rail-item" data-action="remix">
                 <Tooltip label={t('Remix')} side="left">
                   <Button type="button" variant="plain" className="om-html-detail-rail-btn" data-tone="accent" aria-label={t('Remix')} onClick={() => onRemix(activeItem)}>
-                    <RemixIcon name="sparkling-line" size={17} />
+                    <RiSparklingLine size={17} />
                   </Button>
                 </Tooltip>
               </div>

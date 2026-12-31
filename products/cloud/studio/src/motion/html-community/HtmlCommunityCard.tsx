@@ -1,6 +1,5 @@
 import { useEffect, useId, useState } from 'react';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import type {
   HtmlCommunityCategory,
   HtmlCommunityItem,
@@ -12,6 +11,7 @@ import { Menu, MenuItem, MenuSeparator } from '../../components/ui/Menu';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiBookmarkFill, RiBookmarkLine, RiChat1Line, RiEyeLine, RiEyeOffLine, RiLink, RiMoreLine, RiPlayCircleLine, RiSparklingFill, RiSparklingLine, RiThumbUpFill, RiThumbUpLine, RiUser3Line, RiVolumeMuteLine, RiVolumeUpLine } from 'open-design-ui/icons';
 import {
   claimHtmlCardAudio,
   hasRichHtmlVisual,
@@ -184,7 +184,7 @@ export function HtmlCommunityCard({
           </span>
           {item.moderationStatus === 'featured' && (
             <span className="om-html-featured-badge">
-              <RemixIcon name="sparkling-fill" size={11} />
+              <RiSparklingFill size={11} />
               <span>{t('Featured')}</span>
             </span>
           )}
@@ -253,7 +253,7 @@ export function HtmlCommunityCard({
           </a>
           <span className="om-html-card-meta-right">
             <span className="om-html-view-stat" title={t('Total Views & Plays')}>
-              <RemixIcon name="eye-line" size={12} />
+              <RiEyeLine size={12} />
               <span>{formatCompactMetric(item.stats.views + item.stats.plays)}</span>
             </span>
             {relTime && <span className="om-html-card-date">{relTime}</span>}
@@ -271,7 +271,7 @@ export function HtmlCommunityCard({
               aria-label={t('Like')}
               onClick={() => onQuickLike(item)}
             >
-              <RemixIcon name={liked ? 'thumb-up-fill' : 'thumb-up-line'} size={13} />
+              {liked ? <RiThumbUpFill size={13} /> : <RiThumbUpLine size={13} />}
               <span>{formatCompactMetric(item.stats.likes)}</span>
             </Button>
             <Button
@@ -282,14 +282,14 @@ export function HtmlCommunityCard({
               aria-label={t('Comments ({count})', { count: item.stats.comments })}
               onClick={() => onOpenDetail(item.slug || item.id, true)}
             >
-              <RemixIcon name="chat-1-line" size={13} />
+              <RiChat1Line size={13} />
               <span>{formatCompactMetric(item.stats.comments)}</span>
             </Button>
           </div>
 
           <span className="om-html-card-action-spacer" />
 
-          <IconButton
+          <Button
             type="button"
             size="sm"
             variant="plain"
@@ -297,12 +297,12 @@ export function HtmlCommunityCard({
             data-active={saved || undefined}
             aria-label={t(saved ? 'Saved' : 'Save')}
             onClick={() => onQuickBookmark(item)}
-            icon={<RemixIcon name={saved ? 'bookmark-fill' : 'bookmark-line'} size={14} />}
+            icon={saved ? <RiBookmarkFill size={14} /> : <RiBookmarkLine size={14} />}
           />
 
           {item.allowRemix ? (
             <Button type="button" size="sm" variant="plain" className="om-html-card-remix-btn" onClick={() => onRemix(item)}>
-              <RemixIcon name="sparkling-line" size={13} />
+              <RiSparklingLine size={13} />
               <span>{t('Remix')}</span>
               {item.stats.remixes > 0 && (
                 <span className="om-html-remix-count">{formatCompactMetric(item.stats.remixes)}</span>
@@ -310,7 +310,7 @@ export function HtmlCommunityCard({
             </Button>
           ) : (
             <Button type="button" size="sm" variant="plain" className="om-html-card-primary-btn" onClick={() => onOpenDetail(item.slug || item.id)}>
-              <RemixIcon name="play-circle-line" size={13} />
+              <RiPlayCircleLine size={13} />
               <span>{t('Open')}</span>
             </Button>
           )}
@@ -319,33 +319,33 @@ export function HtmlCommunityCard({
             align="end"
             aria-label={t('More actions')}
             trigger={
-              <IconButton
+              <Button
                 type="button"
                 size="sm"
                 variant="plain"
                 className="om-html-card-more-btn"
                 aria-label={t('More actions')}
-                icon={<RemixIcon name="more-line" size={14} />}
+                icon={<RiMoreLine size={14} />}
               />
             }
           >
-            <MenuItem icon={<RemixIcon name="play-circle-line" size={14} />} onClick={() => onOpenDetail(item.slug || item.id)}>
+            <MenuItem icon={<RiPlayCircleLine size={14} />} onClick={() => onOpenDetail(item.slug || item.id)}>
               {t('Open')}
             </MenuItem>
             <MenuItem
-              icon={<RemixIcon name={saved ? 'bookmark-fill' : 'bookmark-line'} size={14} />}
+              icon={saved ? <RiBookmarkFill size={14} /> : <RiBookmarkLine size={14} />}
               onClick={() => onQuickBookmark(item)}
             >
               {t(saved ? 'Saved' : 'Save')}
             </MenuItem>
-            <MenuItem icon={<RemixIcon name="link" size={14} />} onClick={() => onCopyLink(item)}>
+            <MenuItem icon={<RiLink size={14} />} onClick={() => onCopyLink(item)}>
               {t('Copy share link')}
             </MenuItem>
-            <MenuItem icon={<RemixIcon name="user-3-line" size={14} />} onClick={() => onToggleFollowAuthor(item.authorId)}>
+            <MenuItem icon={<RiUser3Line size={14} />} onClick={() => onToggleFollowAuthor(item.authorId)}>
               {followedAuthor ? t('Unfollow creator') : t('Follow creator')}
             </MenuItem>
             <MenuSeparator />
-            <MenuItem icon={<RemixIcon name="eye-off-line" size={14} />} onClick={() => onNotInterested(item)}>
+            <MenuItem icon={<RiEyeOffLine size={14} />} onClick={() => onNotInterested(item)}>
               {t('Not interested')}
             </MenuItem>
           </Menu>
@@ -440,11 +440,11 @@ export function HtmlWorkspaceCard({
           <div className="om-html-card-thumb-overlay-end">
             {item.moderationStatus === 'featured' && (
               <span className="om-html-featured-badge">
-                <RemixIcon name="sparkling-fill" size={11} />
+                <RiSparklingFill size={11} />
                 <span>{t('Featured')}</span>
               </span>
             )}
-            <IconButton
+            <Button
               type="button"
               size="sm"
               variant="plain"
@@ -452,14 +452,14 @@ export function HtmlWorkspaceCard({
               data-active={saved || undefined}
               aria-label={t(saved ? 'Saved' : 'Save')}
               onClick={() => onQuickBookmark(item)}
-              icon={<RemixIcon name={saved ? 'bookmark-fill' : 'bookmark-line'} size={14} />}
+              icon={saved ? <RiBookmarkFill size={14} /> : <RiBookmarkLine size={14} />}
             />
           </div>
         </div>
         <div className="om-html-card-actions" data-menu-open={menuOpen || undefined}>
           <div className="om-html-card-metrics">
             {hasVideoSound && (
-              <IconButton
+              <Button
                 type="button"
                 size="sm"
                 variant="plain"
@@ -469,7 +469,7 @@ export function HtmlWorkspaceCard({
                 aria-pressed={!muted}
                 title={t(muted ? 'Unmute' : 'Mute')}
                 onClick={handleToggleSound}
-                icon={<RemixIcon name={muted ? 'volume-mute-line' : 'volume-up-line'} size={14} />}
+                icon={muted ? <RiVolumeMuteLine size={14} /> : <RiVolumeUpLine size={14} />}
               />
             )}
             <Button
@@ -481,7 +481,7 @@ export function HtmlWorkspaceCard({
               aria-label={t('Like')}
               onClick={() => onQuickLike(item)}
             >
-              <RemixIcon name={liked ? 'thumb-up-fill' : 'thumb-up-line'} size={13} />
+              {liked ? <RiThumbUpFill size={13} /> : <RiThumbUpLine size={13} />}
               <span>{formatCompactMetric(item.stats.likes)}</span>
             </Button>
             <Button
@@ -492,7 +492,7 @@ export function HtmlWorkspaceCard({
               aria-label={t('Comments ({count})', { count: item.stats.comments })}
               onClick={() => handleOpenDetail(item.slug || item.id, true)}
             >
-              <RemixIcon name="chat-1-line" size={13} />
+              <RiChat1Line size={13} />
               <span>{formatCompactMetric(item.stats.comments)}</span>
             </Button>
           </div>
@@ -501,7 +501,7 @@ export function HtmlWorkspaceCard({
 
           {item.allowRemix ? (
             <Button type="button" size="sm" variant="plain" className="om-html-card-remix-btn" onClick={() => onRemix(item)}>
-              <RemixIcon name="sparkling-line" size={13} />
+              <RiSparklingLine size={13} />
               <span>{t('Remix')}</span>
               {item.stats.remixes > 0 && (
                 <span className="om-html-remix-count">{formatCompactMetric(item.stats.remixes)}</span>
@@ -509,7 +509,7 @@ export function HtmlWorkspaceCard({
             </Button>
           ) : (
             <Button type="button" size="sm" variant="plain" className="om-html-card-primary-btn" onClick={() => handleOpenDetail(item.slug || item.id)}>
-              <RemixIcon name="play-circle-line" size={13} />
+              <RiPlayCircleLine size={13} />
               <span>{t('Open')}</span>
             </Button>
           )}
@@ -520,33 +520,33 @@ export function HtmlWorkspaceCard({
             align="end"
             aria-label={t('More actions')}
             trigger={
-              <IconButton
+              <Button
                 type="button"
                 size="sm"
                 variant="plain"
                 className="om-html-card-more-btn"
                 aria-label={t('More actions')}
-                icon={<RemixIcon name="more-line" size={14} />}
+                icon={<RiMoreLine size={14} />}
               />
             }
           >
-            <MenuItem icon={<RemixIcon name="play-circle-line" size={14} />} onClick={() => handleOpenDetail(item.slug || item.id)}>
+            <MenuItem icon={<RiPlayCircleLine size={14} />} onClick={() => handleOpenDetail(item.slug || item.id)}>
               {t('Open')}
             </MenuItem>
             <MenuItem
-              icon={<RemixIcon name={saved ? 'bookmark-fill' : 'bookmark-line'} size={14} />}
+              icon={saved ? <RiBookmarkFill size={14} /> : <RiBookmarkLine size={14} />}
               onClick={() => onQuickBookmark(item)}
             >
               {t(saved ? 'Saved' : 'Save')}
             </MenuItem>
-            <MenuItem icon={<RemixIcon name="link" size={14} />} onClick={() => onCopyLink(item)}>
+            <MenuItem icon={<RiLink size={14} />} onClick={() => onCopyLink(item)}>
               {t('Copy share link')}
             </MenuItem>
-            <MenuItem icon={<RemixIcon name="user-3-line" size={14} />} onClick={() => onToggleFollowAuthor(item.authorId)}>
+            <MenuItem icon={<RiUser3Line size={14} />} onClick={() => onToggleFollowAuthor(item.authorId)}>
               {followedAuthor ? t('Unfollow creator') : t('Follow creator')}
             </MenuItem>
             <MenuSeparator />
-            <MenuItem icon={<RemixIcon name="eye-off-line" size={14} />} onClick={() => onNotInterested(item)}>
+            <MenuItem icon={<RiEyeOffLine size={14} />} onClick={() => onNotInterested(item)}>
               {t('Not interested')}
             </MenuItem>
           </Menu>
@@ -593,7 +593,7 @@ export function HtmlWorkspaceCard({
           </a>
           <span className="om-html-card-meta-right">
             <span className="om-html-view-stat" title={t('Total Views & Plays')}>
-              <RemixIcon name="eye-line" size={12} />
+              <RiEyeLine size={12} />
               <span>{formatCompactMetric(item.stats.views + item.stats.plays)}</span>
             </span>
             {relTime && <span className="om-html-card-date">{relTime}</span>}

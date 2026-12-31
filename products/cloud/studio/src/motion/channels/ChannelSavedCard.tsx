@@ -1,7 +1,7 @@
 import { Button } from 'open-design-ui/button';
 import type { ChannelPairingRecord, ChannelSummary } from '../../../../shared/channels';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiDeleteBinLine, RiEditLine, RiExternalLinkLine, RiFileCopyLine, RiGroupLine, RiLink, RiPlugLine, RiShieldCheckLine, RiStackLine, RiUser3Line, RiUserAddLine } from 'open-design-ui/icons';
 import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
 import { Toggle } from '../settingsPrimitives';
 import { ChannelErrorAlert } from './ChannelErrorAlert';
@@ -121,7 +121,7 @@ export function ChannelSavedCard({
       {ownerClaimCode && (
         <div className="om-channel-owner-claim" role="status">
           <div className="om-channel-owner-claim-copy">
-            <RemixIcon name="shield-check-line" size={15} className="om-channel-owner-claim-icon" />
+            <RiShieldCheckLine size={15} className="om-channel-owner-claim-icon" />
             <div>
               <strong>{t('Link your account')}</strong>
               <p>{t('Send this code to this bot in DM (valid 24h)')}</p>
@@ -135,7 +135,7 @@ export function ChannelSavedCard({
               className="om-channels-tonal-btn"
               onClick={() => void onCopyText(ownerClaimCode, t('Pairing code copied'))}
             >
-              <RemixIcon name="file-copy-line" size={13} />
+              <RiFileCopyLine size={13} />
               <span>{t('Copy')}</span>
             </Button>
           </div>
@@ -165,12 +165,12 @@ export function ChannelSavedCard({
       <div className="om-channel-binding-summary">
         {resolvedWorkspaceName && (
           <span className="om-channel-workspace-chip" data-workspace-label="true">
-            <RemixIcon name="stack-line" size={13} />
+            <RiStackLine size={13} />
             {t('Workspace: {name}', { name: resolvedWorkspaceName })}
           </span>
         )}
         <span>
-          <RemixIcon name="user-3-line" size={13} />
+          <RiUser3Line size={13} />
           {channel.config.accessPolicy === 'pairing'
             ? (channel.config.allowedSenders.length > 0
                 ? t('DM: {count} linked', { count: channel.config.allowedSenders.length })
@@ -180,7 +180,7 @@ export function ChannelSavedCard({
               : t('DM: open to anyone')}
         </span>
         <span>
-          <RemixIcon name="group-line" size={13} />
+          <RiGroupLine size={13} />
           {channel.config.groupRequireMention
             ? t('Group: @Bot to reply')
             : t('Group: replies to all messages')}
@@ -210,7 +210,7 @@ export function ChannelSavedCard({
             rel="noopener noreferrer"
             className="om-channels-tonal-btn om-channel-link-btn"
           >
-            <RemixIcon name="external-link-line" size={13} />
+            <RiExternalLinkLine size={13} />
             <span>{t('Invite to server')}</span>
           </a>
         )}
@@ -221,7 +221,7 @@ export function ChannelSavedCard({
           disabled={busy}
           onClick={() => void onTestSaved(channel)}
         >
-          <RemixIcon name="plug-line" size={13} />
+          <RiPlugLine size={13} />
           <span>{t('Test connection')}</span>
         </Button>
         <Button
@@ -231,7 +231,7 @@ export function ChannelSavedCard({
           disabled={busy}
           onClick={() => void onTogglePairings(channel.id)}
         >
-          <RemixIcon name="user-add-line" size={13} />
+          <RiUserAddLine size={13} />
           <span>{t('Pairings & invites')}</span>
         </Button>
         <Button
@@ -241,7 +241,7 @@ export function ChannelSavedCard({
           disabled={busy}
           onClick={() => onOpenEdit(channel)}
         >
-          <RemixIcon name="edit-line" size={13} />
+          <RiEditLine size={13} />
           <span>{t('Edit')}</span>
         </Button>
 
@@ -276,7 +276,7 @@ export function ChannelSavedCard({
             disabled={busy}
             onClick={() => onRequestDelete(channel.id)}
           >
-            <RemixIcon name="delete-bin-line" size={13} />
+            <RiDeleteBinLine size={13} />
             <span>{t('Remove')}</span>
           </Button>
         )}
@@ -306,7 +306,7 @@ export function ChannelSavedCard({
               disabled={creatingInvite}
               onClick={() => void onCreateInvite(channel.id)}
             >
-              <RemixIcon name="link" size={13} />
+              <RiLink size={13} />
               <span>{t('New invite code')}</span>
             </Button>
           </div>
@@ -401,7 +401,7 @@ export function ChannelSavedCard({
                           className="om-channels-tonal-btn"
                           onClick={() => void onCopyText(pairing.code, t('Pairing code copied'))}
                         >
-                          <RemixIcon name="file-copy-line" size={13} />
+                          <RiFileCopyLine size={13} />
                           <span>{t('Copy')}</span>
                         </Button>
                       </div>

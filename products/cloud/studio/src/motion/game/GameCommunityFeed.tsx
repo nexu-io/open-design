@@ -1,4 +1,5 @@
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PlatformIcon } from '../../../../packages/design-system/react/PlatformIcon';
 import type { GameCard } from '../../../../shared/game-contract';
@@ -523,14 +524,25 @@ export function GameCommunityFeed({ onCreate, items: itemsProp, games, getGameTi
         <aside className="om-game-community-rail">
           <section className="om-game-community-panel" aria-label={t('Leaderboards')}>
             <header className="om-game-community-board-head">
-              <div className="om-game-community-board-tabs" role="tablist">
-                {(['posts', 'topics'] as const).map(id => (
-                  <Button key={id} variant="plain" type="button" role="tab" className="om-game-community-board-tab" aria-selected={board === id}
-                    onClick={() => { setBoard(id); reportCommunityFilter('board', id, trackingRouteContext); }}>
-                    {t(id === 'posts' ? 'Hot posts' : 'Hot topics')}
-                  </Button>
-                ))}
-              </div>
+              <Tabs
+                variant="text"
+                size="mini"
+                value={board}
+                onValueChange={next => {
+                  const nextBoard = next as 'posts' | 'topics';
+                  setBoard(nextBoard);
+                  reportCommunityFilter('board', nextBoard, trackingRouteContext);
+                }}
+                className="contents"
+              >
+                <TabsList className="om-game-community-board-tabs" aria-label={t('Leaderboards')} activateOnFocus>
+                  {(['posts', 'topics'] as const).map(id => (
+                    <TabsTrigger key={id} value={id} className="om-game-community-board-tab">
+                      {t(id === 'posts' ? 'Hot posts' : 'Hot topics')}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
               <div className="om-game-community-board-ranges" role="group" aria-label={t('Time range')}>
                 {([7, 30] as const).map(days => (
                   <Button key={days} variant="plain" type="button" className="om-game-community-board-range" aria-pressed={boardDays === days}

@@ -265,7 +265,7 @@ it.each(['Escape', 'outside'])('keeps an attachment-only draft on %s', async dis
     if (dismissal === 'Escape') {
       dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     } else {
-      const backdrop = document.querySelector<HTMLElement>('.om-settings-backdrop')!;
+      const backdrop = document.querySelector<HTMLElement>('[data-slot="modal-backdrop"]')!;
       backdrop.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'mouse' }));
       backdrop.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
       backdrop.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));

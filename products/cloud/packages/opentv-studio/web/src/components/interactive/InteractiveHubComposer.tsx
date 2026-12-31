@@ -2,6 +2,7 @@ import { use, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Button } from 'open-design-ui/button';
 import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from 'open-design-ui/dropdown';
+import { Popover, PopoverContent, PopoverTrigger } from 'open-design-ui/popover';
 import RiAddLine from 'open-design-ui/icons/add-line';
 import RiArrowUpLine from 'open-design-ui/icons/arrow-up-line';
 import RiAttachment2 from 'open-design-ui/icons/attachment-2';
@@ -71,7 +72,6 @@ export function InteractiveHubComposer({ zh, busy: disabled, setCreating, onImpo
   const dragDepth = useRef(0);
   const picker = useRef<HTMLInputElement>(null);
   const [settings, setSettings] = useState(false);
-  const settingsPanel = useRef<HTMLDivElement>(null);
   const actions = useRef<HTMLDivElement>(null);
   const submitting = useRef(false);
   const pushToast = useAppStore(s => s.pushToast);
@@ -85,22 +85,6 @@ export function InteractiveHubComposer({ zh, busy: disabled, setCreating, onImpo
   const selected = useAppStore(s => s.lastAgentSelection ?? s.userSettings.defaultAgent);
   const agentId = defaultAgentId(selected?.agentId);
   const { selectedModelId, canUseModel } = useAgentTextModels(agentId, selected?.modelId, undefined, 'session');
-
-  useEffect(() => {
-    if (!settings) return;
-    function dismiss(event: PointerEvent) {
-      if (!settingsPanel.current?.contains(event.target as Node) && !actions.current?.contains(event.target as Node)) setSettings(false);
-    }
-    function escape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setSettings(false);
-    }
-    window.addEventListener('pointerdown', dismiss);
-    window.addEventListener('keydown', escape);
-    return () => {
-      window.removeEventListener('pointerdown', dismiss);
-      window.removeEventListener('keydown', escape);
-    };
-  }, [settings]);
 
   function stage(incoming: File[]) {
     if (disabled || submitting.current) return;
@@ -249,38 +233,65 @@ export function InteractiveHubComposer({ zh, busy: disabled, setCreating, onImpo
               onSelect={next => void useAppStore.getState().rememberAgentSelection(next)} />}
           </div>
           <div className="otv-composer-right" ref={actions}>
-            <Button type="button" variant="plain" className={settings ? 'otv-composer-settings-btn is-open' : 'otv-composer-settings-btn'} disabled={disabled}
-              data-has-badge={aspectRatio !== defaultRatio || permissionMode !== defaultPermission || undefined}
-              aria-label={hub.settings} aria-expanded={settings} onClick={() => setSettings(!settings)}>
-              <RiEqualizerLine size={14} />
-            </Button>
-            <Button type="button" variant="plain" disabled={disabled} aria-expanded={settings}
-              className={permissionMode === 'on-request' ? 'otv-mode-status-chip is-confirm' : 'otv-mode-status-chip'}
-              onClick={() => setSettings(!settings)}>
-              <RiShieldCheckLine size={11} /><span>{permissionMode === 'on-request' ? t.agentStatus.step : t.agentStatus.auto}</span>
-            </Button>
+            <Popover open={settings} onOpenChange={setSettings}>
+              <PopoverTrigger
+                disabled={disabled}
+                render={<Button type="button" variant="plain" />}
+                className={settings ? 'otv-composer-settings-btn is-open' : 'otv-composer-settings-btn'}
+                data-has-badge={aspectRatio !== defaultRatio || permissionMode !== defaultPermission || undefined}
+                aria-label={hub.settings}
+              >
+                <RiEqualizerLine size={14} />
+              </PopoverTrigger>
+              <PopoverTrigger
+                disabled={disabled}
+                render={<Button type="button" variant="plain" />}
+                className={permissionMode === 'on-request' ? 'otv-mode-status-chip is-confirm' : 'otv-mode-status-chip'}
+              >
+                <RiShieldCheckLine size={11} />
+                <span>{permissionMode === 'on-request' ? t.agentStatus.step : t.agentStatus.auto}</span>
+              </PopoverTrigger>
+              <PopoverContent
+                container={portal}
+                anchor={actions}
+                placement="bottom-end"
+                sideOffset={6}
+                arrow={false}
+                initialFocus={false}
+                positionerClassName="otv-od-positioner"
+                className="flex w-80 max-h-80 flex-col gap-2.5 overflow-y-auto overscroll-contain p-3"
+                aria-label={hub.settings}
+              >
+                <div className="otv-composer-settings-group">
+                  <div className="otv-composer-settings-label">{hub.ratio}</div>
+                  <RatioPicker value={aspectRatio} onChange={setRatio} label={hub.ratio} disabled={disabled} />
+                </div>
+                <div className="otv-composer-settings-group">
+                  <div className="otv-composer-settings-label">{hub.confirmation}</div>
+                  <div className="otv-composer-seg" role="group" aria-label={hub.confirmation}>
+                    {(['on-request', 'auto'] as const).map(mode => (
+                      <Button
+                        type="button"
+                        key={mode}
+                        variant="plain"
+                        className="otv-composer-seg-btn"
+                        disabled={disabled}
+                        aria-pressed={mode === permissionMode}
+                        data-active={mode === permissionMode || undefined}
+                        onClick={() => setPermission(mode)}
+                      >
+                        {mode === 'on-request' ? t.agentStatus.step : t.agentStatus.auto}
+                      </Button>
+                    ))}
+                  </div>
+                  <p className="otv-composer-settings-hint">{hub.permissionHint}</p>
+                </div>
+              </PopoverContent>
+            </Popover>
             <Button type="button" variant="primary" size="sm" className="rounded-full" data-testid="interactive-composer-launch"
               aria-label={t.home.composerLaunch} icon={<RiArrowUpLine size={17} />} disabled={!canSend} onClick={() => void launch()} />
           </div>
         </div>
-        {settings && <div ref={settingsPanel} role="dialog" aria-label={hub.settings}
-          className="otv-composer-settings-popover otv-home-popover otv-home-popover--end">
-          <div className="otv-composer-settings-group">
-            <div className="otv-composer-settings-label">{hub.ratio}</div>
-            <RatioPicker value={aspectRatio} onChange={setRatio} label={hub.ratio} disabled={disabled} />
-          </div>
-          <div className="otv-composer-settings-group">
-            <div className="otv-composer-settings-label">{hub.confirmation}</div>
-            <div className="otv-composer-seg" role="group" aria-label={hub.confirmation}>
-              {(['on-request', 'auto'] as const).map(mode => <Button type="button" key={mode} variant="plain"
-                className="otv-composer-seg-btn" disabled={disabled} aria-pressed={mode === permissionMode}
-                data-active={mode === permissionMode || undefined} onClick={() => setPermission(mode)}>
-                {mode === 'on-request' ? t.agentStatus.step : t.agentStatus.auto}
-              </Button>)}
-            </div>
-            <p className="otv-composer-settings-hint">{hub.permissionHint}</p>
-          </div>
-        </div>}
       </div>
     </header>
   );

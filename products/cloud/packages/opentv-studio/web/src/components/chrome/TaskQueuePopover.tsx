@@ -15,6 +15,7 @@ import RiTimeLine from 'open-design-ui/icons/time-line';
 import { Button } from 'open-design-ui/button';
 import { cn } from 'open-design-ui/cn';
 import { PopoverTitle } from 'open-design-ui/popover';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { mediaLimitMessage } from '@shared/media-limit';
 import type { AgentTaskSummary, CanvasDocument, CanvasNode, ProjectMetadata, WorkflowJob } from '@shared/types';
 import { getTaskQueueCopy } from '@/i18n/task-queue';
@@ -339,40 +340,42 @@ export const TaskQueuePopover: React.FC<TaskQueuePopoverProps> = ({
 
       {effectiveModel.totalUnfilteredCount > 0 && (
         <div className="otv-tq-filters">
-          <div className="otv-tq-seg-tray" role="tablist" aria-label={tqCopy.title}>
-            {STATUS_FILTERS.map((tab) => {
-              const count = effectiveModel.statusCounts[tab];
-              const isSelected = statusFilter === tab;
-              return (
-                <Button
-                  key={tab}
-                  type="button"
-                  variant="plain"
-                  role="tab"
-                  aria-selected={isSelected}
-                  data-active={isSelected ? 'true' : undefined}
-                  data-testid={`queue-status-tab-${tab}`}
-                  className={cn('otv-tq-seg-btn', isSelected && 'is-active')}
-                  onClick={() => {
-                    setStatusFilter(tab);
-                    setVisibleLimit(INITIAL_VISIBLE_LIMIT);
-                  }}
-                >
-                  <span>{tqCopy.statusTabs[tab]}</span>
-                  {tab !== 'all' && count > 0 && (
-                    <span
-                      className={cn(
-                        'otv-tq-seg-count',
-                        tab === 'failed' && 'is-danger',
-                      )}
-                    >
-                      {count}
-                    </span>
-                  )}
-                </Button>
-              );
-            })}
-          </div>
+          <Tabs
+            variant="text"
+            size="mini"
+            value={statusFilter}
+            onValueChange={(value) => {
+              setStatusFilter(value as QueueStatusFilter);
+              setVisibleLimit(INITIAL_VISIBLE_LIMIT);
+            }}
+          >
+            <TabsList className="otv-tq-seg-tray" aria-label={tqCopy.title}>
+              {STATUS_FILTERS.map((tab) => {
+                const count = effectiveModel.statusCounts[tab];
+                const isSelected = statusFilter === tab;
+                return (
+                  <TabsTrigger
+                    key={tab}
+                    value={tab}
+                    data-testid={`queue-status-tab-${tab}`}
+                    className={cn('otv-tq-seg-btn', isSelected && 'is-active')}
+                  >
+                    <span>{tqCopy.statusTabs[tab]}</span>
+                    {tab !== 'all' && count > 0 && (
+                      <span
+                        className={cn(
+                          'otv-tq-seg-count',
+                          tab === 'failed' && 'is-danger',
+                        )}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </Tabs>
 
           {showMediaFilters && (
             <div className="otv-tq-media-rail" data-testid="queue-media-filters">

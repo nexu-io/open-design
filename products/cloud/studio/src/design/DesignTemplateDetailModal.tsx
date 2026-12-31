@@ -1,7 +1,7 @@
 import '../../../packages/design-system/studio/media-detail.css';
-import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Dialog } from '@base-ui/react/dialog';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from 'open-design-ui/button';
+import { Modal } from 'open-design-ui/modal';
 import { RemixIcon } from '../icons/RemixIcons';
 import {
   designViewports, findDesignScenario,
@@ -62,10 +62,12 @@ export function DesignTemplateDetailModal({
   const popupRef = useRef<HTMLDivElement>(null);
   const [viewportId, setViewportId] = useState<DesignViewportId>('desktop');
   const closedByButtonRef = useRef(false);
+  const closedByEscapeRef = useRef(false);
 
   useEffect(() => {
     if (!template) return;
     closedByButtonRef.current = false;
+    closedByEscapeRef.current = false;
     setViewportId(template.scenario === 'mobile-app' ? 'mobile' : 'desktop');
     if (routeCtx.suppressed) return;
     const templateId = sanitizeV2EntityId(template.id);
@@ -85,13 +87,36 @@ export function DesignTemplateDetailModal({
   useEffect(() => {
     if (!template) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closedByEscapeRef.current = true;
+        queueMicrotask(() => { closedByEscapeRef.current = false; });
+        return;
+      }
       if (e.defaultPrevented || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'ArrowLeft' && total > 1) onNavigate((index - 1 + total) % total);
       else if (e.key === 'ArrowRight' && total > 1) onNavigate((index + 1) % total);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [template, index, total, onNavigate]);
+
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const syncPopupRef = useCallback((node: HTMLDivElement | null) => {
+    popupRef.current = node;
+    if (node && template) {
+      const dialog = node.closest<HTMLElement>('[role="dialog"]');
+      dialogRef.current = dialog;
+      if (dialog) {
+        dialog.setAttribute('aria-label', template.title);
+        if (studioActions) dialog.setAttribute('data-feedback-modal', '');
+        else dialog.removeAttribute('data-feedback-modal');
+      }
+    } else if (dialogRef.current) {
+      dialogRef.current.removeAttribute('aria-label');
+      dialogRef.current.removeAttribute('data-feedback-modal');
+      dialogRef.current = null;
+    }
+  }, [template, studioActions]);
 
   if (!template) return null;
 
@@ -114,20 +139,24 @@ export function DesignTemplateDetailModal({
   const vp = designViewports.find(v => v.id === viewportId) ?? designViewports[0];
 
   return (
-    <Dialog.Root
+    <Modal
       open
-      onOpenChange={(open, details) => {
+      title={template.title}
+      labels={{ close: t('Dismiss') }}
+      footer={null}
+      className="om-od-modal-shell om-design-tpl-detail-popup inset-0! top-0! left-0! translate-none! w-screen! h-dvh! max-w-none! max-h-none!"
+      onOpenChange={(open) => {
         if (!open) {
+          const viaEscape = closedByEscapeRef.current;
+          closedByEscapeRef.current = false;
           if (!closedByButtonRef.current) {
-            trackClick('dismiss', details?.reason === 'escape-key' ? 'escape_key' : 'backdrop');
+            trackClick('dismiss', viaEscape ? 'escape_key' : 'backdrop');
           }
           onClose();
         }
       }}
     >
-      <Dialog.Portal>
-        <Dialog.Backdrop className="om-design-dialog-backdrop" />
-        <Dialog.Popup ref={popupRef} className="om-media-detail-surface om-media-detail-popup om-design-tpl-detail-popup" data-feedback-modal={studioActions || undefined} aria-label={template.title}>
+      <div ref={syncPopupRef} className="om-media-detail-surface om-media-detail-popup" data-feedback-modal={studioActions || undefined}>
           <div className="om-media-detail-grid">
             {/* Left interactive preview stage */}
             <div className="om-media-detail-stage om-design-tpl-stage">
@@ -203,13 +232,13 @@ export function DesignTemplateDetailModal({
                 <Button variant="ghost" size="xs" aria-label={t('Next template')} disabled={total < 2} icon={<RiArrowRightLine size={16} />} onClick={() => { trackClick('nav_item', 'next'); onNavigate((index + 1) % total); }} />
               </div>
 
-              <div className="om-media-detail-body" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <h2 className="om-media-detail-title" style={{ margin: 0 }}>{template.title}</h2>
+              <div className="om-media-detail-body flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
+                  <h2 className="om-media-detail-title m-0">{template.title}</h2>
                   {template.description && (
-                    <p style={{ margin: 0, fontSize: 13, lineHeight: 1.55, color: 'var(--motion-muted)' }}>{template.description}</p>
+                    <p className="m-0 text-step-13/relaxed text-text-muted">{template.description}</p>
                   )}
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
                     <span className="om-design-badge">{scen ? t(scen.label) : template.scenario}</span>
                     {template.category && <span className="om-design-badge">{template.category}</span>}
                   </div>
@@ -225,9 +254,9 @@ export function DesignTemplateDetailModal({
                     <code>{template.entry}</code>
                   </div>
                   {template.tags.length > 0 && (
-                    <div className="om-design-tpl-meta-row" style={{ alignItems: 'flex-start' }}>
+                    <div className="om-design-tpl-meta-row items-start">
                       <span className="om-design-muted">{t('Tags')}</span>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, justifyContent: 'flex-end' }}>
+                      <div className="flex flex-wrap justify-end gap-1">
                         {template.tags.slice(0, 6).map(tag => <span key={tag} className="om-design-badge">{tag}</span>)}
                       </div>
                     </div>
@@ -236,12 +265,12 @@ export function DesignTemplateDetailModal({
 
                 {template.examplePrompt && (
                   <div className="om-design-item-card">
-                    <span className="om-design-muted" style={{ fontSize: 11 }}>{t('Example brief')}</span>
-                    <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5 }}>{template.examplePrompt}</p>
+                    <span className="om-design-muted text-step-11">{t('Example brief')}</span>
+                    <p className="m-0 text-step-12/normal">{template.examplePrompt}</p>
                   </div>
                 )}
 
-                {!studioActions && <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 8, paddingTop: 12, borderTop: '1px solid var(--motion-border-subtle)' }}>
+                {!studioActions && <div className="mt-auto flex flex-col gap-2 border-t border-border pt-3">
                   <Button size="sm" type="button" variant="primary" loading={remixing} disabled={remixing} icon={<RiArrowRightUpLine size={15} />} onClick={() => { trackClick('remix'); onRemix(template); }}>
                     {remixing ? t('Creating project…') : t('Remix')}
                   </Button>
@@ -257,11 +286,10 @@ export function DesignTemplateDetailModal({
                 onRecreate={() => { trackClick('copy_instruction', 'recreate'); return onUseWithAgent(template); }}
                 onRemix={() => { trackClick('remix'); onRemix(template); }}
               />}
-            </aside>
-          </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </aside>
+      </div>
+    </div>
+    </Modal>
   );
 }
 

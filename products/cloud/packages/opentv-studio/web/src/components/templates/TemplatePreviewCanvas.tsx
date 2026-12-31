@@ -29,6 +29,7 @@ import RiMusic2Line from 'open-design-ui/icons/music-2-line';
 import RiNodeTree from 'open-design-ui/icons/node-tree';
 import RiVideoLine from 'open-design-ui/icons/video-line';
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { ensureNonOverlappingLayout } from '@shared/canvas-graph';
 import { getEdgeSemanticBadge } from '@shared/canvas-ports';
 import type {
@@ -433,24 +434,28 @@ function TemplatePreviewCanvasInner({ preview, forking, canFork, onBack, onFork 
       </header>
 
       {preview.canvases.length > 1 && (
-        <div className="otv-tpl-preview-tabs" role="tablist" aria-label={zh ? '画布列表' : 'Template canvases'}>
-          {preview.canvases.map((canvas, idx) => (
-            <Button
-              key={canvas.id}
-              type="button"
-              variant="plain"
-              role="tab"
-              aria-selected={idx === canvasIndex}
-              className={`otv-tpl-preview-tab ${idx === canvasIndex ? 'active' : ''}`}
-              onClick={() => {
-                setCanvasIndex(idx);
-                setSelectedNodeId(null);
-              }}
-            >
-              {canvas.name} ({canvas.nodes.length})
-            </Button>
-          ))}
-        </div>
+        <Tabs
+          variant="text"
+          size="mini"
+          value={String(canvasIndex)}
+          onValueChange={(value) => {
+            setCanvasIndex(Number(value));
+            setSelectedNodeId(null);
+          }}
+          className="shrink-0"
+        >
+          <TabsList className="otv-tpl-preview-tabs w-full" aria-label={zh ? '画布列表' : 'Template canvases'}>
+            {preview.canvases.map((canvas, idx) => (
+              <TabsTrigger
+                key={canvas.id}
+                value={String(idx)}
+                className={`otv-tpl-preview-tab ${idx === canvasIndex ? 'active' : ''}`}
+              >
+                {canvas.name} ({canvas.nodes.length})
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       )}
 
       <div className="otv-tpl-preview-body">

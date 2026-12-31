@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiCheckboxCircleLine, RiErrorWarningLine, RiLoader4Line } from 'open-design-ui/icons';
 import { useI18n } from '../i18n/I18n';
 import { Tooltip } from '../components/ui/Tooltip';
 import { getStudioSaveSnapshot, subscribeStudioSaves } from '../utils/studioSaveState';
@@ -25,7 +25,7 @@ export function WorkspaceSaveStatus() {
   return <Tooltip label={tooltip} side="bottom" wrap={failed}>
     <span className="motion-autosave-status" role="status" aria-label={time ? t('Auto saved: {time}', { time }) : label}
       aria-live="polite" aria-atomic="true" data-state={state}>
-      <RemixIcon name={failed || disconnected ? 'error-warning-line' : saving ? 'loader-4-line' : 'checkbox-circle-line'} size={14} />
+      {failed || disconnected ? <RiErrorWarningLine size={14} /> : saving ? <RiLoader4Line size={14} /> : <RiCheckboxCircleLine size={14} />}
       <span>{label}</span>
     </span>
   </Tooltip>;

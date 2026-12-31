@@ -1,10 +1,10 @@
 import { Button } from "open-design-ui/button";
+import { Modal } from "open-design-ui/modal";
 import { useI18n } from "../i18n/I18n";
 import { useState, useRef, type CSSProperties } from "react";
 import { useMountEffect } from "../hooks/useMountEffect";
 import { getSuperAgentMotionEmbedConfig } from "../motion/superAgentMotionBridge";
 import { type AgentModalAnchorPoint, clampNumber } from "../utils/studioHelpers";
-import { useDialogBehavior } from "./ui/useDialogBehavior";
 
 function getAgentModalPositionStyle(
   anchorPoint: AgentModalAnchorPoint | null,
@@ -47,16 +47,7 @@ export function AskAgentModal({
   const embeddedInSuperAgent = Boolean(getSuperAgentMotionEmbedConfig());
   const [value, setValue] = useState("");
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
   const modalPositionStyle = getAgentModalPositionStyle(anchorPoint);
-  // A dirty draft vetoes Escape/backdrop closes — a stray click must not
-  // discard typed instructions. The X button and Copy still close directly.
-  const { requestClose } = useDialogBehavior({
-    open: true,
-    onClose,
-    containerRef,
-    canClose: () => !value.trim(),
-  });
 
   useMountEffect(() => {
     requestAnimationFrame(() => inputRef.current?.focus());
@@ -71,25 +62,25 @@ export function AskAgentModal({
   const dialogHeading = embeddedInSuperAgent ? t("Ask Super Agent") : t("Copy prompt to AI agent");
 
   return (
-    <div
+    <Modal
+      open
+      title={dialogHeading}
+      footer={null}
       className={
         anchorPoint
-          ? "hf-backdrop-in fixed inset-0 z-100 bg-black/60"
-          : "hf-backdrop-in fixed inset-0 z-100 flex items-center justify-center bg-black/60"
+          ? "om-od-modal-shell inset-0! top-0! left-0! translate-0! w-screen! h-dvh! max-w-none! max-h-none! pointer-events-none!"
+          : "om-od-modal-shell"
       }
-      onClick={requestClose}
+      onOpenChange={(open) => {
+        // A dirty draft vetoes Escape/backdrop closes so a stray click never discards typed instructions.
+        if (!open && !value.trim()) onClose();
+      }}
     >
       <div
-        ref={containerRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={dialogHeading}
-        tabIndex={-1}
-        className={`w-[480px] rounded-2xl border border-border bg-surface text-text-1 shadow-2xl outline-hidden ${
-          anchorPoint ? "fixed" : ""
+        className={`w-120 rounded-2xl border border-border bg-surface text-text-1 shadow-2xl outline-hidden ${
+          anchorPoint ? "fixed pointer-events-auto" : ""
         }`}
         style={modalPositionStyle}
-        onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-5 py-4 border-b border-border/60">
           <div>
@@ -126,36 +117,34 @@ export function AskAgentModal({
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) handleSubmit(true);
-              // Escape is handled at the document level by useDialogBehavior,
-              // guarded against discarding a dirty draft.
             }}
           />
           {contextPreview && (
             <details className="group">
-              <summary className="text-[11px] text-text-2 cursor-pointer select-none hover:text-text-1">
+              <summary className="text-xs text-text-2 cursor-pointer select-none hover:text-text-1">
                 {t("Context included in prompt")}</summary>
-              <pre className="mt-2 max-h-40 overflow-auto rounded-lg bg-bg-2 px-3 py-2 text-[11px] leading-relaxed text-text-2 whitespace-pre-wrap wrap-break-word border border-border/50">
+              <pre className="mt-2 max-h-40 overflow-auto rounded-lg bg-bg-2 px-3 py-2 text-step-12/relaxed text-text-2 whitespace-pre-wrap wrap-break-word border border-border/50">
                 {contextPreview}
               </pre>
             </details>
           )}
         </div>
         <div className="flex items-center justify-between gap-2 px-5 py-3 border-t border-border/60">
-          <span className="text-[11px] text-text-3">
+          <span className="text-xs text-text-3">
             {navigator.platform.includes("Mac") ? "⌘" : "Ctrl"}{t(embeddedInSuperAgent ? "+Enter to send" : "+Enter to copy")}
           </span>
           {embeddedInSuperAgent ? (
             <div className="flex items-center gap-2">
               <Button
                 variant="plain"
-                className="px-3 py-1.5 rounded-lg border-0 bg-[color-mix(in_srgb,var(--motion-text)_9%,transparent)] hover:bg-[color-mix(in_srgb,var(--motion-text)_14%,transparent)] text-xs font-medium text-text-1"
+                className="px-3 py-1.5 rounded-lg border-0 bg-bg-2 hover:bg-hover text-xs font-medium text-text-1"
                 onClick={() => handleSubmit(false)}
               >
                 {t("Attach to chat")}
               </Button>
               <Button
                 variant="plain"
-                className="px-4 py-1.5 rounded-lg border-0 bg-[var(--motion-action)] text-xs font-medium text-[var(--motion-on-action)] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="px-4 py-1.5 rounded-lg border-0 bg-(--motion-action) text-xs font-medium text-(--motion-on-action) hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
                 disabled={!value.trim()}
                 onClick={() => handleSubmit(true)}
               >
@@ -164,7 +153,7 @@ export function AskAgentModal({
             </div>
           ) : (
             <Button variant="plain"
-              className="px-4 py-1.5 rounded-lg border-0 bg-[var(--motion-action)] text-xs font-medium text-[var(--motion-on-action)] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+              className="px-4 py-1.5 rounded-lg border-0 bg-(--motion-action) text-xs font-medium text-(--motion-on-action) hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
               disabled={!value.trim()}
               onClick={() => handleSubmit(true)}
             >
@@ -173,6 +162,6 @@ export function AskAgentModal({
           )}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -538,7 +538,7 @@
   align-items: center;
 }
 
-/* Ensure every plain IconButton in HTML Community centers its icon cleanly. */
+/* Ensure every plain icon-only Button in HTML Community centers its icon cleanly. */
 :root[data-motion-ui][data-motion-studio] :is(
   .om-html-scroll,
   .om-html-detail-popup,
@@ -546,7 +546,7 @@
   .om-html-moderation-popup,
   .om-html-mcp-dialog,
   .om-html-dialog-popup
-) [data-slot="icon-button"] {
+) [data-slot="button"][data-icon-only="true"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -563,7 +563,15 @@
   .om-html-moderation-popup,
   .om-html-mcp-dialog,
   .om-html-dialog-popup
-) [data-slot="icon-button"] > svg {
+) [data-slot="button"][data-icon-only="true"] > svg,
+:root[data-motion-ui][data-motion-studio] :is(
+  .om-html-scroll,
+  .om-html-detail-popup,
+  .om-html-upload-popup,
+  .om-html-moderation-popup,
+  .om-html-mcp-dialog,
+  .om-html-dialog-popup
+) [data-slot="button"][data-icon-only="true"] > span > svg {
   display: block;
   flex-shrink: 0;
 }

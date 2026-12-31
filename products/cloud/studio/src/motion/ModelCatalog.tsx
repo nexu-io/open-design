@@ -1,5 +1,6 @@
 import { Button } from "open-design-ui/button";
 import { Input } from "open-design-ui/input";
+import { Tabs, TabsList, TabsTrigger } from "open-design-ui/tabs";
 import { EmptyState } from "../components/ui/EmptyState";
 import { Tooltip } from "../components/ui/Tooltip";
 import { useState, type ReactNode } from 'react';
@@ -42,16 +43,26 @@ export function ModelCatalog({ models, defaultIds, render }: { models: Directory
   return <>
     {showToolbar && <>
       <div className="om-model-toolbar">
-        {showKindTabs && <div className="om-model-kind-tabs" role="tablist" aria-label={t('Model type')}>
-          <Button variant="plain" role="tab" aria-selected={resolvedKind === 'all'} className="om-model-kind-tab" onClick={() => setActiveKind('all')}>
-            <span>{t('All')}</span><small>{models.length}</small>
-          </Button>
-          {kindCounts.map(({ kind, count }) => (
-            <Button variant="plain" role="tab" key={kind} aria-selected={resolvedKind === kind} className="om-model-kind-tab" onClick={() => setActiveKind(kind)}>
-              <span>{modelKindLabel(kind, t, locale)}</span><small>{count}</small>
-            </Button>
-          ))}
-        </div>}
+        {showKindTabs && (
+          <Tabs
+            variant="text"
+            size="mini"
+            value={resolvedKind}
+            onValueChange={next => setActiveKind(String(next))}
+            className="contents"
+          >
+            <TabsList className="om-model-kind-tabs" aria-label={t('Model type')} activateOnFocus>
+              <TabsTrigger value="all" className="om-model-kind-tab">
+                <span>{t('All')}</span><small>{models.length}</small>
+              </TabsTrigger>
+              {kindCounts.map(({ kind, count }) => (
+                <TabsTrigger key={kind} value={kind} className="om-model-kind-tab">
+                  <span>{modelKindLabel(kind, t, locale)}</span><small>{count}</small>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        )}
         <div className="om-model-search-row">
           <Input size="default" type="search" prefix={<RiSearchLine size={15} className="text-text-muted" />} aria-label={t('Search models')} placeholder={t('Search models…')} value={query} onValueChange={setQuery} />
           {hasNamedGroups && <div className="om-model-filter-controls">

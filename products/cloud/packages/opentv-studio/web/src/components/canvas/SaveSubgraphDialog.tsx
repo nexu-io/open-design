@@ -1,11 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import RiBookmarkLine from 'open-design-ui/icons/bookmark-line';
-import RiCloseLine from 'open-design-ui/icons/close-line';
 import { Button } from 'open-design-ui/button';
 import { Checkbox } from 'open-design-ui/checkbox';
 import { Input } from 'open-design-ui/input';
+import { Modal } from 'open-design-ui/modal';
 import { isWorkflowSnippetTemplate } from '@shared/subgraph-snippet';
 import { useAppStore } from '@/store/useAppStore';
+import { SelectDropdown } from '../common/SelectDropdown';
 
 export interface SaveSubgraphDialogProps {
   open: boolean;
@@ -77,33 +78,28 @@ export const SaveSubgraphDialog: React.FC<SaveSubgraphDialogProps> = ({
   };
 
   return (
-    <div
-      className="otv-subgraph-backdrop nowheel"
-      role="dialog"
-      aria-modal="true"
-      aria-label={isZh ? '沉淀为可复用工作流片段' : 'Save as Reusable Workflow Snippet'}
-      data-testid="save-subgraph-dialog"
-      onClick={(ev) => {
-        if (ev.target === ev.currentTarget && !saving) onClose();
+    <Modal
+      open
+      size="md"
+      title={
+        <span className="otv-subgraph-dialog-title">
+          <RiBookmarkLine size={15} aria-hidden="true" />
+          <span>{isZh ? '沉淀为可复用工作流片段' : 'Save Reusable Workflow Snippet'}</span>
+        </span>
+      }
+      labels={{ close: isZh ? '关闭' : 'Close' }}
+      footer={null}
+      confirmLoading={saving}
+      className="nowheel"
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && !saving) onClose();
       }}
     >
-      <form className="otv-subgraph-dialog" onSubmit={(e) => void handleSubmit(e)}>
-        <div className="otv-subgraph-dialog-head">
-          <div className="otv-subgraph-dialog-title">
-            <RiBookmarkLine size={15} aria-hidden="true" />
-            <span>{isZh ? '沉淀为可复用工作流片段' : 'Save Reusable Workflow Snippet'}</span>
-          </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            aria-label={isZh ? '关闭' : 'Close'}
-            icon={<RiCloseLine size={14} />}
-            disabled={saving}
-            onClick={onClose}
-          />
-        </div>
-
+      <form
+        className="flex flex-col gap-3"
+        data-testid="save-subgraph-dialog"
+        onSubmit={(e) => void handleSubmit(e)}
+      >
         <p className="otv-subgraph-summary">
           {isZh
             ? `已框选 ${selectedNodeIds.length} 个节点 · ${internalEdgeCount} 条内部连线（按当前工作区权限隔离保存）`
@@ -141,13 +137,19 @@ export const SaveSubgraphDialog: React.FC<SaveSubgraphDialogProps> = ({
         </label>
 
         {existingSnippets.length > 0 && (
-          <label className="otv-subgraph-field">
+          <div className="otv-subgraph-field">
             <span>{isZh ? '保存方式' : 'Save Mode'}</span>
-            <select
-              className="otv-input"
+            <SelectDropdown
+              ariaLabel={isZh ? '保存方式' : 'Save Mode'}
               value={overwriteId}
-              onChange={(e) => {
-                const nextId = e.target.value;
+              options={[
+                { value: '', label: isZh ? '另存为新片段' : 'Save as new snippet' },
+                ...existingSnippets.map((tpl) => ({
+                  value: tpl.id,
+                  label: isZh ? `覆盖更新：${tpl.name}` : `Update existing: ${tpl.name}`,
+                })),
+              ]}
+              onValueChange={(nextId) => {
                 setOverwriteId(nextId);
                 if (nextId) {
                   const found = existingSnippets.find((s) => s.id === nextId);
@@ -155,15 +157,8 @@ export const SaveSubgraphDialog: React.FC<SaveSubgraphDialogProps> = ({
                   if (found && !description.trim()) setDescription(found.description);
                 }
               }}
-            >
-              <option value="">{isZh ? '另存为新片段' : 'Save as new snippet'}</option>
-              {existingSnippets.map((tpl) => (
-                <option key={tpl.id} value={tpl.id}>
-                  {isZh ? `覆盖更新：${tpl.name}` : `Update existing: ${tpl.name}`}
-                </option>
-              ))}
-            </select>
-          </label>
+            />
+          </div>
         )}
 
         <Checkbox
@@ -196,6 +191,6 @@ export const SaveSubgraphDialog: React.FC<SaveSubgraphDialogProps> = ({
           </Button>
         </div>
       </form>
-    </div>
+    </Modal>
   );
 };

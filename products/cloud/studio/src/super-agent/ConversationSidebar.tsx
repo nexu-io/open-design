@@ -1,4 +1,3 @@
-import { IconButton } from 'open-design-ui/icon-button';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { Modal } from 'open-design-ui/modal';
@@ -18,7 +17,7 @@ import { RemixIcon } from '../icons/RemixIcons';
 import { ExternalMcpBadge } from './ExternalMcpBadge';
 import { trackV2ElementClicked } from '../motion/trackingV2';
 import { sanitizeV2EntityId } from '../../../tracking/v2/contract';
-import { RiCloseLine, RiEditLine, RiEyeOffLine, RiGamepadLine, RiLoader4Line, RiMore2Line, RiSearchLine, RiSettings3Line, RiSideBarLine, RiSparklingFill } from 'open-design-ui/icons';
+import { RiCloseLine, RiDeleteBinLine, RiEditLine, RiEyeOffLine, RiGamepadLine, RiLoader4Line, RiMore2Line, RiPokerDiamondsFill, RiPokerDiamondsLine, RiSearchLine, RiSettings3Line, RiSideBarLine, RiSparklingFill } from 'open-design-ui/icons';
 
 export const TASK_STATUS_LABELS = {
   running: 'Working…',
@@ -114,31 +113,31 @@ export function ConversationActionMenu({ pinned, onTogglePin, onRename, onDelete
       aria-label={t('Conversation actions')}
       className="om-selection-panel om-menu-panel"
       trigger={
-        <IconButton
+        <Button
           variant="plain"
           size="sm"
           className="om-sa-chat-more"
           aria-label={t('Conversation actions')}
-          icon={<RemixIcon name="more-2-line" size={14} />}
+          icon={<RiMore2Line size={14} />}
         />
       }
     >
       <MenuItem onClick={onTogglePin}>
         <span className="om-menu-label">
-          <RemixIcon name={pinned ? 'poker-diamonds-fill' : 'poker-diamonds-line'} size={15} />
+          {pinned ? <RiPokerDiamondsFill size={15} /> : <RiPokerDiamondsLine size={15} />}
           {t(pinned ? 'Unpin conversation' : 'Pin conversation')}
         </span>
       </MenuItem>
       <MenuItem onClick={onRename}>
         <span className="om-menu-label">
-          <RemixIcon name="edit-line" size={15} />
+          <RiEditLine size={15} />
           {t('Rename')}
         </span>
       </MenuItem>
       <MenuSeparator />
       <MenuItem onClick={onDelete}>
         <span className="om-menu-label om-sa-danger-label">
-          <RemixIcon name="delete-bin-line" size={15} />
+          <RiDeleteBinLine size={15} />
           {t('Delete conversation')}
         </span>
       </MenuItem>

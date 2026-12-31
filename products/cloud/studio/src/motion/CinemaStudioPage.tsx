@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useI18n } from '../i18n/I18n';
 import { trackV2ElementClicked } from './trackingV2';
 import { sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
@@ -163,38 +164,43 @@ export function CinemaStudioPage({ onTemplate, onStart }: {
             <h2 className="om-title" id="cinema-templates-title">{t('Templates')}</h2>
             <span className="om-cinema-template-count">{visibleTemplates.length}</span>
           </div>
-          <div className="om-cinema-filter-bar" role="tablist" aria-label={t('Filter cinema templates')}>
-            {filterOptions.map(option => {
-              const selected = activeFilter === option.id;
-              return (
-                <Button
-                  key={option.id}
-                  type="button"
-                  variant="plain"
-                  role="tab"
-                  aria-selected={selected}
-                  className="om-cinema-filter-pill h-auto"
-                  data-active={selected || undefined}
-                  onClick={() => {
-                    trackV2ElementClicked(
-                      {
-                        page: 'studio',
-                        scene: 'video',
-                        area: 'cinema_hero',
-                        element: 'filter',
-                        option_value: sanitizeSnakeEnum(option.id),
-                      },
-                      { studio: 'motion', workType: 'motion' },
-                    );
-                    setActiveFilter(option.id);
-                  }}
-                >
-                  <span>{option.label}</span>
-                  <span className="om-cinema-filter-count">{option.count}</span>
-                </Button>
+          <Tabs
+            variant="text"
+            size="mini"
+            value={activeFilter}
+            onValueChange={next => {
+              const nextFilter = next as CinemaFilterId;
+              trackV2ElementClicked(
+                {
+                  page: 'studio',
+                  scene: 'video',
+                  area: 'cinema_hero',
+                  element: 'filter',
+                  option_value: sanitizeSnakeEnum(nextFilter),
+                },
+                { studio: 'motion', workType: 'motion' },
               );
-            })}
-          </div>
+              setActiveFilter(nextFilter);
+            }}
+            className="contents"
+          >
+            <TabsList className="om-cinema-filter-bar" aria-label={t('Filter cinema templates')} activateOnFocus>
+              {filterOptions.map(option => {
+                const selected = activeFilter === option.id;
+                return (
+                  <TabsTrigger
+                    key={option.id}
+                    value={option.id}
+                    className="om-cinema-filter-pill h-auto"
+                    data-active={selected || undefined}
+                  >
+                    <span>{option.label}</span>
+                    <span className="om-cinema-filter-count">{option.count}</span>
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+          </Tabs>
         </header>
         <div className="om-studio-template-grid">
           {visibleTemplates.map((template, position) => {

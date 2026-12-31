@@ -2,7 +2,6 @@ import { Button } from "open-design-ui/button";
 import { Input } from "open-design-ui/input";
 import { Modal } from "open-design-ui/modal";
 import { brandCard } from "./brandKitClient";
-import { Dialog } from "@base-ui/react/dialog";
 import { BrandLogo } from "../../../packages/design-system/react/BrandLogo";
 import { GalleryIntro } from "./GalleryIntro";
 import { brandKitContributionUrl } from "./templateContribution";
@@ -127,6 +126,19 @@ export function BrandKitPage({
   const lastRandom = useRef<string | null>(null);
   const root = useRef<HTMLDivElement>(null),
     [priority, setPriority] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const dialogLabel = t('Brand Kit');
+  const syncRootRef = useCallback((node: HTMLDivElement | null) => {
+    root.current = node;
+    if (node) {
+      const dialog = node.closest<HTMLElement>('[role="dialog"]');
+      dialogRef.current = dialog;
+      dialog?.setAttribute('aria-label', dialogLabel);
+    } else if (dialogRef.current) {
+      dialogRef.current.removeAttribute('aria-label');
+      dialogRef.current = null;
+    }
+  }, [dialogLabel]);
   useEffect(() => { if (collectionRoute) setDetailCollection(collectionRoute); }, [collectionRoute]);
   useEffect(() => { if (!isCloudGuest && guestPreviewKit) setGuestPreviewKit(null); }, [isCloudGuest, guestPreviewKit]);
   useEffect(() => {
@@ -592,13 +604,18 @@ export function BrandKitPage({
       />
     )}
   </>;
-  if (inWorkspace) return <div ref={root} tabIndex={-1} className="om-gallery-surface om-brand-library" data-workspace-gallery data-library-integrated={integratedLibrary || undefined} role="region" aria-label={t('Brand Kit')}>{content}{overlays}</div>;
+  if (inWorkspace) return <div ref={root} tabIndex={-1} className="om-gallery-surface om-brand-library" data-workspace-gallery data-library-integrated={integratedLibrary || undefined} role="region" aria-label={dialogLabel}>{content}{overlays}</div>;
   return <>
-    <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Popup ref={root} className="om-gallery-surface om-gallery-popup om-brand-library" data-feedback-modal aria-label={t('Brand Kit')}>{content}</Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Modal
+      open
+      title={dialogLabel}
+      labels={{ close: t('Dismiss') }}
+      footer={null}
+      className="om-od-modal-shell inset-0! top-0! left-0! translate-none! w-screen! h-dvh! max-w-none! max-h-none!"
+      onOpenChange={open => { if (!open && !selected && !(detailId && kits)) onClose(); }}
+    >
+      <div ref={syncRootRef} tabIndex={-1} className="om-gallery-surface om-gallery-popup om-brand-library" data-feedback-modal>{content}</div>
+    </Modal>
     {overlays}
   </>;
 }

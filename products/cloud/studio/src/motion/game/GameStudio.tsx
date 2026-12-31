@@ -5,8 +5,9 @@ import { Alert } from 'open-design-ui/alert';
 import { Button } from 'open-design-ui/button';
 import { Checkbox } from 'open-design-ui/checkbox';
 import { Input } from 'open-design-ui/input';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
-import { createPortal, preconnect } from 'react-dom';
+import { preconnect } from 'react-dom';
 import { gameGenres, gameSettings, gameStyles, isReadyBuiltInTemplate, type GameCard, type GameCreated, type GameGenre, type GameSetting, type GameStyle } from '../../../../shared/game-contract';
 import { galleryGenreId, galleryGenres } from '../../../../shared/game-gallery';
 import { gameTag, gameTagLabel } from '../../../../shared/game-tags';
@@ -1048,18 +1049,30 @@ export function GameStudio({
         <h2 className="om-title om-game-explore-title">{t('Explore templates')}</h2>
         <div ref={filtersSentinel} className="om-game-filters-sentinel" aria-hidden="true" />
         <div className="om-game-filters" data-stuck={filtersStuck ? 'true' : undefined}>
-          <div className="om-game-genres" role="tablist" aria-label={t('Category')}>
-            <Button variant="plain" role="tab" className="om-game-genre-chip" aria-selected={category === 'all'} onClick={() => { if (category !== 'all') reportGameClick('game_market', 'category_select', null, optionFilter('all')); setCategory('all'); }}>
-              <RiLayoutGridLine size={15} />{t('All')}</Button>
-            <Button variant="plain" role="tab" className="om-game-genre-chip om-game-genre-chip--featured" aria-selected={category === 'top-earning'} onClick={() => { if (category !== 'top-earning') reportGameClick('game_market', 'category_select', null, optionFilter('top-earning')); setCategory('top-earning'); }}>
-              <RiSparklingFill size={15} />{t('Top earning')}</Button>
-            {galleryGenres.map(({ id, tag }) => {
-              const cover = genreCovers[id as GameGenre];
-              return <Button key={id} variant="plain" role="tab" className="om-game-genre-chip" aria-selected={category === id} onClick={() => { if (category !== id) reportGameClick('game_market', 'category_select', null, optionFilter(id)); setCategory(id); }}>
-              {cover && <img src={cover} alt="" />}{gameTagLabel(tag, locale)}</Button>;
-            })}
-            <Button variant="plain" role="tab" className="om-game-genre-chip" aria-selected={category === 'portrait'} onClick={() => { if (category !== 'portrait') reportGameClick('game_market', 'category_select', null, optionFilter('portrait')); setCategory('portrait'); }}><RiSmartphoneLine size={15} />{t('Portrait')}</Button>
-          </div>
+          <Tabs
+            variant="text"
+            size="mini"
+            value={category}
+            onValueChange={value => {
+              const next = String(value);
+              if (next !== category) reportGameClick('game_market', 'category_select', null, optionFilter(next));
+              setCategory(next);
+            }}
+            className="contents"
+          >
+            <TabsList className="om-game-genres" aria-label={t('Category')}>
+              <TabsTrigger value="all" className="om-game-genre-chip">
+                <RiLayoutGridLine size={15} />{t('All')}</TabsTrigger>
+              <TabsTrigger value="top-earning" className="om-game-genre-chip om-game-genre-chip--featured">
+                <RiSparklingFill size={15} />{t('Top earning')}</TabsTrigger>
+              {galleryGenres.map(({ id, tag }) => {
+                const cover = genreCovers[id as GameGenre];
+                return <TabsTrigger key={id} value={id} className="om-game-genre-chip">
+                {cover && <img src={cover} alt="" />}{gameTagLabel(tag, locale)}</TabsTrigger>;
+              })}
+              <TabsTrigger value="portrait" className="om-game-genre-chip"><RiSmartphoneLine size={15} />{t('Portrait')}</TabsTrigger>
+            </TabsList>
+          </Tabs>
           <span className="om-game-selects">
             <Input
               size="default"
@@ -1123,8 +1136,8 @@ export function GameStudio({
     {!deferred && <div className="om-game-dock" data-visible={!heroVisible} data-expanded={expanded} inert={heroVisible || undefined} aria-hidden={heroVisible || undefined}>{renderComposer('dock')}</div>}
     </div>
 
-    {/* The detail page covers the whole window, so it renders outside the workspace frame that clips fixed layers. */}
-    {opened && createPortal(
+    {/* The detail page covers the whole window, portalled via Modal outside the workspace frame. */}
+    {opened && (
       <GameProject
         key={opened.id}
         game={opened}
@@ -1167,8 +1180,7 @@ export function GameStudio({
           if (previous) setOpenId(previous.id, previous);
         }}
         notify={notify}
-      />,
-      document.body,
+      />
     )}
     {authRequest && (
       <GameAuthModal
@@ -1531,18 +1543,6 @@ function GameProject({
   useEffect(() => { reportGameDetailShown(game); }, [game.id]);
   useEffect(() => {
     close.current?.focus();
-    const key = (event: KeyboardEvent) => {
-      if (
-        event.key === 'Escape'
-        && !event.defaultPrevented
-        && document.activeElement !== frame.current
-        && !(document.activeElement instanceof Element && document.activeElement.closest('.om-web-publish-popover, .om-mg-popup'))
-      ) {
-        onClose();
-      }
-    };
-    addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
   }, []);
   const act = (
     field: 'reaction' | 'favorite',
@@ -1702,7 +1702,23 @@ function GameProject({
   const gameFrameKey = `${game.id}:${reload}:${url ?? ''}:${sandbox}`;
   const gameFrameActive = Boolean(playable && view === 'preview' && url && !(game.external && !game.external.embeddable));
   const gameSourceReady = useDeferredIframeSource(frame, gameFrameKey, gameFrameActive);
-  return <div className="om-game-project" role="dialog" aria-modal="true" aria-label={game.title}>
+  return (
+    <Modal
+      open
+      title={game.title}
+      footer={null}
+      className="om-od-modal-shell top-(--om-desktop-safe-top,0px)! left-0! translate-0! w-screen! h-[calc(100dvh-var(--om-desktop-safe-top,0px))]! max-w-none! max-h-none!"
+      onOpenChange={open => {
+        if (
+          !open
+          && document.activeElement !== frame.current
+          && !(document.activeElement instanceof Element && document.activeElement.closest('.om-web-publish-popover, .om-mg-popup'))
+        ) {
+          onClose();
+        }
+      }}
+    >
+      <div className="om-game-project static! size-full!">
     <header className="om-game-project-top">
       <Button size="xs" ref={close} variant="ghost" className="motion-icon-button" aria-label={t('All games')} onClick={onClose} icon={<RiArrowLeftLine size={18} />} />
       <h1 className="om-subtitle">{gameTitle(game)}</h1>
@@ -1799,11 +1815,25 @@ function GameProject({
     <section className="om-game-preview" aria-label={t('Preview')}>
       <header>
         {/* The code tab only exists for games whose source is ours to show. */}
-        {hasCode || trailerReady ? <div className="om-segmented" role="tablist">
-          <Button variant="plain" role="tab" className="om-nav-item" aria-selected={view === 'preview'} onClick={() => { if (view !== 'preview') reportGameClick('game_detail', 'game_tab', game, { game_view: 'preview' }); setView('preview'); }}><RiPlayFill size={15} />{t('Preview')}</Button>
-          {hasCode && <Button variant="plain" role="tab" className="om-nav-item" aria-selected={view === 'code'} onClick={() => { if (view !== 'code') reportGameClick('game_detail', 'game_tab', game, { game_view: 'code' }); setView('code'); }}><RiCodeSSlashLine size={15} />{t('Code')}</Button>}
-          {trailerReady && <Button variant="plain" role="tab" className="om-nav-item" aria-selected={view === 'trailer'} onClick={() => { if (view !== 'trailer') reportGameClick('game_detail', 'game_tab', game, { game_view: 'trailer' }); setView('trailer'); }}><RiFilmLine size={15} />{t('Trailer')}</Button>}
-        </div> : <span />}
+        {hasCode || trailerReady ? (
+          <Tabs
+            variant="text"
+            size="mini"
+            value={view}
+            onValueChange={value => {
+              const next = value as 'preview' | 'code' | 'trailer';
+              if (next !== view) reportGameClick('game_detail', 'game_tab', game, { game_view: next });
+              setView(next);
+            }}
+            className="contents"
+          >
+            <TabsList className="om-segmented" aria-label={t('Preview')}>
+              <TabsTrigger value="preview" className="om-nav-item"><RiPlayFill size={15} />{t('Preview')}</TabsTrigger>
+              {hasCode && <TabsTrigger value="code" className="om-nav-item"><RiCodeSSlashLine size={15} />{t('Code')}</TabsTrigger>}
+              {trailerReady && <TabsTrigger value="trailer" className="om-nav-item"><RiFilmLine size={15} />{t('Trailer')}</TabsTrigger>}
+            </TabsList>
+          </Tabs>
+        ) : <span />}
         <span className="om-game-preview-tools">
           {mine && (
             <>
@@ -1901,7 +1931,9 @@ function GameProject({
           : <span className="om-muted">{t('Loading game…')}</span>}
       </div>
     </section>
-  </div>;
+      </div>
+    </Modal>
+  );
 }
 
 /** The user's games, like the project list in the Motion editor: what the Agent is still making, then finished games. */

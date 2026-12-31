@@ -4,6 +4,7 @@ import { superAgentIntentMeta } from '../../../shared/super-agent-shell';
 import type { SuperAgentChatSummary } from '../../../shared/super-agent';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
+import { RiEditLine } from 'open-design-ui/icons';
 
 type Presentation = Pick<SuperAgentChatSummary, 'intent' | 'designScenario' | 'isGeneratedVideo'>;
 
@@ -75,7 +76,7 @@ export function ConversationTitle({ presentation, editing, onEditingChange, ...p
       onClick={() => onEditingChange(true)}>
       <ConversationTitleIcon presentation={presentation} />
       <span>{props.title}</span>
-      {!game && <RemixIcon name="edit-line" size={12} />}
+      {!game && <RiEditLine size={12} />}
     </Button>
   );
 }

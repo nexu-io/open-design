@@ -9,7 +9,7 @@ import type {
   FeishuRegistrationPollResult,
 } from '../../../../shared/channels';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiErrorWarningLine, RiExternalLinkLine, RiFlashlightLine, RiLoader4Line, RiLockLine, RiLoginBoxLine, RiRefreshLine } from 'open-design-ui/icons';
 import { gatewayRequest } from '../gatewayClient';
 import {
   isPrivateAccountSignOutDispatch,
@@ -391,7 +391,7 @@ export function FeishuQuickConnectCard({
 
       {needsSignIn && (
         <div className="om-channel-feedback" role="status" data-tone="warning" data-auth-required="true">
-          <RemixIcon name="lock-line" size={15} />
+          <RiLockLine size={15} />
           <div className="om-channel-quick-error-body">
             <p>{t('Sign in to configure messaging channels.')}</p>
             <Button
@@ -400,7 +400,7 @@ export function FeishuQuickConnectCard({
               className="om-channels-primary-btn"
               onClick={triggerSignIn}
             >
-              <RemixIcon name="login-box-line" size={14} />
+              <RiLoginBoxLine size={14} />
               <span>{t('Sign in with OpenDesign')}</span>
             </Button>
           </div>
@@ -416,7 +416,7 @@ export function FeishuQuickConnectCard({
             data-primary=""
             onClick={() => void handleStart()}
           >
-            <RemixIcon name="flashlight-line" size={14} />
+            <RiFlashlightLine size={14} />
             <span>{isLark ? t('Connect with Lark') : t('Connect with Feishu')}</span>
           </Button>
         </div>
@@ -424,7 +424,7 @@ export function FeishuQuickConnectCard({
 
       {!needsSignIn && phase === 'starting' && (
         <div className="om-channel-quick-status" role="status">
-          <RemixIcon name="loader-4-line" size={15} className="om-channel-spin" />
+          <RiLoader4Line size={15} className="om-channel-spin" />
           <span>{t('Generating QR code…')}</span>
         </div>
       )}
@@ -449,7 +449,7 @@ export function FeishuQuickConnectCard({
                 className="om-button om-channel-link-btn"
                 data-primary=""
               >
-                <RemixIcon name="external-link-line" size={14} />
+                <RiExternalLinkLine size={14} />
                 <span>{isLark ? t('Open in Lark') : t('Open in Feishu')}</span>
               </a>
               <Button
@@ -458,12 +458,12 @@ export function FeishuQuickConnectCard({
                 className="om-button"
                 onClick={() => void handleStart()}
               >
-                <RemixIcon name="refresh-line" size={14} />
+                <RiRefreshLine size={14} />
                 <span>{t('Refresh QR code')}</span>
               </Button>
             </div>
             <div className="om-channel-quick-status" role="status">
-              <RemixIcon name="loader-4-line" size={14} className="om-channel-spin" />
+              <RiLoader4Line size={14} className="om-channel-spin" />
               <span>{t('Scan QR or open above to confirm…')}</span>
             </div>
             {session.userCode && (
@@ -493,13 +493,13 @@ export function FeishuQuickConnectCard({
               className="om-button"
               onClick={() => void handleStart()}
             >
-              <RemixIcon name="refresh-line" size={14} />
+              <RiRefreshLine size={14} />
               <span>{t('Try again')}</span>
             </Button>
           </div>
         ) : (
           <div className="om-channel-feedback" role="alert" data-tone="error">
-            <RemixIcon name="error-warning-line" size={15} />
+            <RiErrorWarningLine size={15} />
             <div className="om-channel-quick-error-body">
               <p>
                 {phase === 'expired'
@@ -514,7 +514,7 @@ export function FeishuQuickConnectCard({
                 className="om-button"
                 onClick={() => void handleStart()}
               >
-                <RemixIcon name="refresh-line" size={14} />
+                <RiRefreshLine size={14} />
                 <span>{t('Try again')}</span>
               </Button>
             </div>

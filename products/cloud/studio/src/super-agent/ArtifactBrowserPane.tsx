@@ -5,6 +5,7 @@ import { SessionActions } from '../contexts/SessionActions';
 import { embeddedEditors } from '../gameHostBoundary/editor';
 import { createPortal } from 'react-dom';
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { gameFetch, gameResourceUrl } from '../gameHostBoundary/api';
 import { subscribeAccountChanged } from '../gameHostBoundary/account';
 import { Input } from 'open-design-ui/input';
@@ -676,7 +677,7 @@ function ProjectPreviewCodeView({
     return (
       <div className="om-sa-code-view" data-sidebar-open={sidebarOpen || undefined}>
         {sidebarOpen && (
-          <aside className="om-sa-code-sidebar" role="tablist" aria-label={t('Project files')}>
+          <aside className="om-sa-code-sidebar" aria-label={t('Project files')}>
             <div className="om-sa-code-sidebar-head">
               <span>{t('Code files')}</span>
               <small
@@ -689,65 +690,73 @@ function ProjectPreviewCodeView({
                 {totalFiles && totalFiles > files.length ? `${files.length}/${totalFiles}` : files.length}
               </small>
             </div>
-            {grouped.rootFiles.map(filePath => {
-              const meta = codeFileMeta(filePath);
-              return (
-                <Button
-                  key={filePath}
-                  variant="plain"
-                  type="button"
-                  role="tab"
-                  aria-selected={selectedFile === filePath}
-                  data-active={selectedFile === filePath || undefined}
-                  title={filePath}
-                  className="om-sa-code-file-row"
-                  onClick={() => onSelectFile(filePath)}
-                >
-                  <RemixIcon name={meta.icon} size={13} className="om-sa-code-file-icon" data-tone={meta.tone} />
-                  <span>{filePath}</span>
-                </Button>
-              );
-            })}
-            {grouped.folders.map(folder => {
-              const containsActive = folder.files.includes(selectedFile);
-              return (
-                <details
-                  key={folder.name}
-                  className="om-sa-code-folder"
-                  open={!folder.collapsedByDefault || containsActive || undefined}
-                >
-                  <summary className="om-sa-code-folder-head">
-                    <RiArrowRightSLine size={12} className="om-sa-code-folder-chevron" />
-                    <RiFolderLine size={13} className="om-sa-code-folder-icon om-sa-code-folder-icon-closed" />
-                    <RiFolderOpenLine size={13} className="om-sa-code-folder-icon om-sa-code-folder-icon-open" />
-                    <span className="om-sa-code-folder-name">{folder.name}</span>
-                    <small className="om-sa-code-folder-count">{folder.files.length}</small>
-                  </summary>
-                  <div className="om-sa-code-folder-list">
-                    {folder.files.map(filePath => {
-                      const base = filePath.slice(folder.name.length + 1);
-                      const meta = codeFileMeta(filePath);
-                      return (
-                        <Button
-                          key={filePath}
-                          variant="plain"
-                          type="button"
-                          role="tab"
-                          aria-selected={selectedFile === filePath}
-                          data-active={selectedFile === filePath || undefined}
-                          title={filePath}
-                          className="om-sa-code-file-row om-sa-code-file-nested"
-                          onClick={() => onSelectFile(filePath)}
-                        >
-                          <RemixIcon name={meta.icon} size={13} className="om-sa-code-file-icon" data-tone={meta.tone} />
-                          <span>{base}</span>
-                        </Button>
-                      );
-                    })}
-                  </div>
-                </details>
-              );
-            })}
+            <Tabs
+              variant="text"
+              size="mini"
+              orientation="vertical"
+              value={selectedFile}
+              onValueChange={next => onSelectFile(String(next))}
+              className="contents"
+            >
+              <TabsList
+                className="contents"
+                aria-label={t('Code files')}
+                activateOnFocus={false}
+              >
+                {grouped.rootFiles.map(filePath => {
+                  const meta = codeFileMeta(filePath);
+                  return (
+                    <TabsTrigger
+                      key={filePath}
+                      value={filePath}
+                      data-active={selectedFile === filePath || undefined}
+                      title={filePath}
+                      className="om-sa-code-file-row"
+                    >
+                      <RemixIcon name={meta.icon} size={13} className="om-sa-code-file-icon" data-tone={meta.tone} />
+                      <span>{filePath}</span>
+                    </TabsTrigger>
+                  );
+                })}
+                {grouped.folders.map(folder => {
+                  const containsActive = folder.files.includes(selectedFile);
+                  return (
+                    <details
+                      key={folder.name}
+                      role="presentation"
+                      className="om-sa-code-folder"
+                      open={!folder.collapsedByDefault || containsActive || undefined}
+                    >
+                      <summary className="om-sa-code-folder-head">
+                        <RiArrowRightSLine size={12} className="om-sa-code-folder-chevron" />
+                        <RiFolderLine size={13} className="om-sa-code-folder-icon om-sa-code-folder-icon-closed" />
+                        <RiFolderOpenLine size={13} className="om-sa-code-folder-icon om-sa-code-folder-icon-open" />
+                        <span className="om-sa-code-folder-name">{folder.name}</span>
+                        <small className="om-sa-code-folder-count">{folder.files.length}</small>
+                      </summary>
+                      <div className="om-sa-code-folder-list" role="presentation">
+                        {folder.files.map(filePath => {
+                          const base = filePath.slice(folder.name.length + 1);
+                          const meta = codeFileMeta(filePath);
+                          return (
+                            <TabsTrigger
+                              key={filePath}
+                              value={filePath}
+                              data-active={selectedFile === filePath || undefined}
+                              title={filePath}
+                              className="om-sa-code-file-row om-sa-code-file-nested"
+                            >
+                              <RemixIcon name={meta.icon} size={13} className="om-sa-code-file-icon" data-tone={meta.tone} />
+                              <span>{base}</span>
+                            </TabsTrigger>
+                          );
+                        })}
+                      </div>
+                    </details>
+                  );
+                })}
+              </TabsList>
+            </Tabs>
           </aside>
         )}
 
@@ -5162,71 +5171,77 @@ export function ArtifactBrowserPane({
         <>
           <div className="om-sa-viewer-tabs-bar">
             <div className="om-sa-viewer-tabs-group">
-              <div ref={tabStripRef} className="om-sa-viewer-tabs" role="tablist" aria-label={t('Viewer tabs')}>
-                {openTabs.map(tab => {
-                  const isActive = !showNewTab && activeArtifact?.id === tab.id;
-                  const isTvTab = isTvStudioArtifact(tab);
-                  const version = motionVersions.get(tab.id);
-                  const tabTitle = version && version.totalVersions > 1 ? `V${version.versionNumber} · ${tab.title}` : tab.kind === 'model-catalog'
-                    ? t('Game asset catalog')
-                    : isTvTab
-                      ? tab.title
-                      : tab.kind === 'web'
-                        ? (webTabTitles[tab.id] || tab.title)
-                        : [tab.title, tab.animation].filter(Boolean).join(' · ');
-                  return (
-                    <div key={tab.id} className="om-sa-viewer-tab" data-active={isActive || undefined}>
-                      <Button
-                        variant="plain"
-                        type="button"
-                        role="tab"
-                        aria-selected={isActive}
-                        title={tabTitle}
+              <Tabs
+                variant="text"
+                size="mini"
+                value={showNewTab ? NEW_VIEWER_TAB_ID : (activeArtifact?.id ?? '')}
+                onValueChange={next => {
+                  const id = String(next);
+                  if (id === NEW_VIEWER_TAB_ID) onNewTab();
+                  else onSelectTab(id);
+                }}
+                className="contents"
+              >
+                <TabsList ref={tabStripRef} className="om-sa-viewer-tabs" aria-label={t('Viewer tabs')} activateOnFocus={false}>
+                  {openTabs.map(tab => {
+                    const isActive = !showNewTab && activeArtifact?.id === tab.id;
+                    const isTvTab = isTvStudioArtifact(tab);
+                    const version = motionVersions.get(tab.id);
+                    const tabTitle = version && version.totalVersions > 1 ? `V${version.versionNumber} · ${tab.title}` : tab.kind === 'model-catalog'
+                      ? t('Game asset catalog')
+                      : isTvTab
+                        ? tab.title
+                        : tab.kind === 'web'
+                          ? (webTabTitles[tab.id] || tab.title)
+                          : [tab.title, tab.animation].filter(Boolean).join(' · ');
+                    return (
+                      <div key={tab.id} className="om-sa-viewer-tab" role="presentation" data-active={isActive || undefined}>
+                        <TabsTrigger
+                          value={tab.id}
+                          title={tabTitle}
+                          className="om-sa-viewer-tab-btn"
+                          onClick={isActive ? () => onSelectTab(tab.id) : undefined}
+                        >
+                          <RemixIcon name={isTvTab ? 'clapperboard-line' : artifactTabIcon(tab.kind, tab.filePath || tab.title, tab.mimeType)} size={13} />
+                          <span>{tabTitle}</span>
+                        </TabsTrigger>
+                        <Button
+                          variant="plain"
+                          className="om-sa-viewer-tab-close"
+                          aria-label={t('Close tab')}
+                          onClick={() => onCloseTab(tab.id)}
+                        >
+                          <RiCloseLine size={12} />
+                        </Button>
+                      </div>
+                    );
+                  })}
+                  {showNewTab && (
+                    <div className="om-sa-viewer-tab" role="presentation" data-active>
+                      <TabsTrigger
+                        value={NEW_VIEWER_TAB_ID}
                         className="om-sa-viewer-tab-btn"
-                        onClick={() => onSelectTab(tab.id)}
+                        onClick={onNewTab}
                       >
-                        <RemixIcon name={isTvTab ? 'clapperboard-line' : artifactTabIcon(tab.kind, tab.filePath || tab.title, tab.mimeType)} size={13} />
-                        <span>{tabTitle}</span>
-                      </Button>
+                        <RiGlobalLine size={13} />
+                        <span>{t('New tab')}</span>
+                      </TabsTrigger>
                       <Button
                         variant="plain"
                         className="om-sa-viewer-tab-close"
                         aria-label={t('Close tab')}
-                        onClick={() => onCloseTab(tab.id)}
+                        onClick={() => {
+                          const fallback = openTabs.at(-1);
+                          if (fallback) onSelectTab(fallback.id);
+                          else onClosePane();
+                        }}
                       >
                         <RiCloseLine size={12} />
                       </Button>
                     </div>
-                  );
-                })}
-                {showNewTab && (
-                  <div className="om-sa-viewer-tab" data-active>
-                    <Button
-                      variant="plain"
-                      type="button"
-                      role="tab"
-                      aria-selected
-                      className="om-sa-viewer-tab-btn"
-                      onClick={onNewTab}
-                    >
-                      <RiGlobalLine size={13} />
-                      <span>{t('New tab')}</span>
-                    </Button>
-                    <Button
-                      variant="plain"
-                      className="om-sa-viewer-tab-close"
-                      aria-label={t('Close tab')}
-                      onClick={() => {
-                        const fallback = openTabs.at(-1);
-                        if (fallback) onSelectTab(fallback.id);
-                        else onClosePane();
-                      }}
-                    >
-                      <RiCloseLine size={12} />
-                    </Button>
-                  </div>
-                )}
-              </div>
+                  )}
+                </TabsList>
+              </Tabs>
               <Tooltip label={t('New tab')}>
                 <Button
                   variant="plain"

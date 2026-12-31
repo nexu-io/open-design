@@ -25,6 +25,8 @@ const PRODUCT_SURFACES = [
   { name: 'opendesign-studio', dir: 'packages/opendesign-studio/src' },
   { name: 'game', dir: 'packages/game/src' },
   { name: 'opendesign-share-web', dir: 'packages/opendesign-share-web/src' },
+  { name: 'workflow-apps-web', dir: 'packages/workflow-apps-web/src' },
+  { name: 'game-model-preview', dir: 'packages/game-model-preview' },
 ] as const;
 
 type SurfaceName = (typeof PRODUCT_SURFACES)[number]['name'];
@@ -240,7 +242,7 @@ const ADAPTER_SPECS: AdapterSpec[] = [
   },
 ];
 
-const scope = 'Product frontend JSX controls across studio/src, packages/opentv-studio/web/src, packages/opendesign-studio/src, packages/game/src, and packages/opendesign-share-web/src. Styles: product TS/TSX and CSS plus web and MCP UI CSS. Counts are source occurrences. Unknown styles are outside the rate.';
+const scope = 'Product frontend JSX controls across studio/src, packages/opentv-studio/web/src, packages/opendesign-studio/src, packages/game/src, packages/opendesign-share-web/src, packages/workflow-apps-web/src, and packages/game-model-preview. Styles: product TS/TSX and CSS plus web and MCP UI CSS. Counts are source occurrences. Unknown styles are outside the rate.';
 const skipped = /(?:^|\/)(?:__tests__|tests|fixtures|__fixtures__|node_modules|build|dist|__mocks__)(?:\/|$)|(?:\.test[^/]*|\.spec|TestHarness|TestMocks)\.[jt]sx?$|\/(?:test-setup|ComponentInspector|componentInspector)\.[^.]+$/;
 
 const portablePath = (value: string) => value.split(path.sep).join('/');
@@ -745,6 +747,8 @@ const BASE_ARCHIVE_TARGETS: Array<{ spec: string; matches: (file: string) => boo
   { spec: 'packages/opendesign-studio/src', matches: file => file.startsWith('packages/opendesign-studio/src/') },
   { spec: 'packages/game/src', matches: file => file.startsWith('packages/game/src/') },
   { spec: 'packages/opendesign-share-web/src', matches: file => file.startsWith('packages/opendesign-share-web/src/') },
+  { spec: 'packages/workflow-apps-web/src', matches: file => file.startsWith('packages/workflow-apps-web/src/') },
+  { spec: 'packages/game-model-preview', matches: file => file.startsWith('packages/game-model-preview/') },
   { spec: ':(glob)web/**/*.css', matches: file => file.startsWith('web/') && file.endsWith('.css') },
   { spec: ':(glob)mcp-ui/**/*.css', matches: file => file.startsWith('mcp-ui/') && file.endsWith('.css') },
   { spec: ':(glob)packages/**/registry.json', matches: file => file.startsWith('packages/') && file.endsWith('/registry.json') },

@@ -1,12 +1,11 @@
 import { useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import type { MonetizationModality } from '../../../../shared/product-identity';
 import type { AccountSummary } from '../../../../shared/provider-directory';
 import type { EntitlementHookId } from '../../../../shared/entitlement-hooks';
 import type { V2Area, V2Element, V2HookId, V2OptionValue, V2Page, V2PageScene, V2Studio } from '../../../../tracking/v2/enums.ts';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiCloseLine, RiFlashlightFill, RiFlashlightLine } from 'open-design-ui/icons';
 import { useV2RouteContext } from '../../router/V2RouteContext';
 import { isKnownCloudGuest } from '../../utils/cloudRuntime';
 import { currentReturnToPath } from '../authRecoveryStore';
@@ -274,7 +273,7 @@ export function InlineUpgradeStrip({
     >
       <div className="om-wave2-upsell-lead">
         <span className="om-wave2-upsell-icon" aria-hidden="true">
-          <RemixIcon name={campaign ? 'flashlight-fill' : 'flashlight-line'} size={compact ? 13 : 14} />
+          {campaign ? <RiFlashlightFill size={compact ? 13 : 14} /> : <RiFlashlightLine size={compact ? 13 : 14} />}
         </span>
         <div className="om-wave2-upsell-copy">
           <div className="om-wave2-upsell-title-row">
@@ -293,14 +292,14 @@ export function InlineUpgradeStrip({
           {ctaLabel}
         </Button>
         {dismissible && onDismiss && (
-          <IconButton
+          <Button
             size="sm"
             variant="plain"
             type="button"
             className="om-wave2-upsell-dismiss"
             aria-label={t('Dismiss')}
             onClick={handleDismiss}
-            icon={<RemixIcon name="close-line" size={14} />}
+            icon={<RiCloseLine size={14} />}
           />
         )}
       </div>

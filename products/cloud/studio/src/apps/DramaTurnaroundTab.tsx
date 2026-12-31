@@ -9,7 +9,7 @@ import { legacyCastOrder } from './dramaRunQuotes';
 import { useDramaQuotes, type DramaQuoteSpec } from './useDramaQuotes';
 import { Tab, Tabs, TabsList } from '../components/ui/Tabs';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiAddLine, RiCheckLine, RiLoader4Line, RiRefreshLine } from 'open-design-ui/icons';
 import {
   CAST_QUICK_CHIPS, clampPercent, dramaJobError, fmtUsd, getRunStatusLabel, getRunStepLabel, mediaStageLabel, statusTagClass,
 } from './dramaAdHelpers';
@@ -110,7 +110,7 @@ export function DramaTurnaroundTab({
             </div>
           ) : (
             <div className="od-wa-stage-empty">
-              <RemixIcon name="loader-4-line" size={22} className="od-wa-spin" />
+              <RiLoader4Line size={22} className="od-wa-spin" />
               <div className="od-wa-stage-empty-desc">
                 {t('Generating 3:2 character turnaround...')}
               </div>
@@ -143,7 +143,7 @@ export function DramaTurnaroundTab({
             size="lg"
             type="button"
             className="od-wa-cta-full od-wa-render-button"
-            icon={<RemixIcon name="check-line" size={15} />}
+            icon={<RiCheckLine size={15} />}
             disabled={!canApprove}
             onClick={() => videoUsd === undefined ? setReview(order) : confirm()}
           >
@@ -211,7 +211,7 @@ export function DramaTurnaroundTab({
                   )
                 }
               >
-                <RemixIcon name="add-line" size={12} />
+                <RiAddLine size={12} />
                 <span>{t(chip)}</span>
               </Button>
             ))}
@@ -231,7 +231,7 @@ export function DramaTurnaroundTab({
               variant="secondary"
               size="md"
               type="button"
-              icon={<RemixIcon name="refresh-line" size={13} />}
+              icon={<RiRefreshLine size={13} />}
               disabled={selectedRun.status === 'queued' || selectedRun.status === 'running'}
               onClick={() => onRequestReroll(target, reroll)}
             >

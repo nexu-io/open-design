@@ -1,8 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { Input } from "open-design-ui/input";
 import { Modal } from "open-design-ui/modal";
-import { memo, useEffect, useRef, useState, type RefObject } from "react";
-import { Dialog } from "@base-ui/react/dialog";
+import { memo, useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { useI18n } from "../i18n/I18n";
 import { Menu, MenuItem } from "../components/ui/Menu";
 import { Skeleton } from "../components/ui/Skeleton";
@@ -37,6 +36,28 @@ export const BrandKitDetail = memo(function BrandKitDetail({ kit, busy, readOnly
   const [editing, setEditing] = useState(false), [deleting, setDeleting] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const close = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const dialogLabel = t("Brand details");
+  const syncPopupRef = useCallback((node: HTMLDivElement | null) => {
+    if (node) {
+      const dialog = node.closest<HTMLElement>('[role="dialog"]');
+      dialogRef.current = dialog;
+      dialog?.setAttribute("aria-label", dialogLabel);
+    } else if (dialogRef.current) {
+      dialogRef.current.removeAttribute("aria-label");
+      dialogRef.current = null;
+    }
+  }, [dialogLabel]);
+  useEffect(() => {
+    close.current?.focus();
+    return () => {
+      const target = returnFocus.current;
+      if (!target) return;
+      window.requestAnimationFrame(() => {
+        if (target.isConnected) target.focus();
+      });
+    };
+  }, [returnFocus]);
   const processing = isBrandKitBusy(kit), ready = kit.state === "ready";
   const template = brandCard(kit, t("Style only"));
   const liveCatalog = kit.catalogId && !kit.nameOverride && !Object.keys(kit.styleOverrides || {}).length ? kit.catalogId : undefined;
@@ -45,9 +66,15 @@ export const BrandKitDetail = memo(function BrandKitDetail({ kit, busy, readOnly
     : ready && kit.poster ? brandFile(kit, "poster.png") : undefined;
   return (
     <>
-    <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Popup className="om-media-detail-surface om-media-detail-popup" data-feedback-modal aria-label={t("Brand details")} initialFocus={close} finalFocus={returnFocus}>
+    <Modal
+      open
+      title={dialogLabel}
+      labels={{ close: t("Dismiss") }}
+      footer={null}
+      className="om-od-modal-shell inset-0! top-0! left-0! translate-none! w-screen! h-dvh! max-w-none! max-h-none!"
+      onOpenChange={open => { if (!open && !editing && !deleting) onClose(); }}
+    >
+      <div ref={syncPopupRef} className="om-media-detail-surface om-media-detail-popup" data-feedback-modal>
           <div className="om-media-detail-grid om-brand-detail">
             <div className="om-media-detail-stage">
               {poster && <img className="om-media-detail-ambient" src={poster} alt="" aria-hidden="true" />}
@@ -104,9 +131,8 @@ export const BrandKitDetail = memo(function BrandKitDetail({ kit, busy, readOnly
               </div>
             </aside>
           </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </div>
+    </Modal>
     {editing && kit.sample && (
       <BrandStyleEditor
         kit={kit}

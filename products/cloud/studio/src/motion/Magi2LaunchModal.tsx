@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
-import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
+import { Modal } from 'open-design-ui/modal';
 import { useI18n } from '../i18n/I18n';
 import { mapCreativePageToV2Page } from '../router/routeRegistry';
 import { useV2RouteContext } from '../router/V2RouteContext';
@@ -214,6 +214,7 @@ export function Magi2LaunchModal({
   const secRef = useRef<HTMLSpanElement | null>(null);
   const closeTimerRef = useRef<number | null>(null);
   const closingRef = useRef(false);
+  const escapeDismissRef = useRef(false);
   const settledRef = useRef(false);
   const initialCountdownRef = useRef<readonly [number, number, number, number] | null>(null);
 
@@ -435,6 +436,19 @@ export function Magi2LaunchModal({
   }, [mounted, forcePreview, unmountImmediately]);
 
   useEffect(() => {
+    if (!mounted) return;
+    popupRef.current?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        escapeDismissRef.current = true;
+        queueMicrotask(() => { escapeDismissRef.current = false; });
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [mounted]);
+
+  useEffect(() => {
     if (!mounted || !videoReady || closingRef.current || prefersReducedMotion() || document.hidden) return;
     const video = videoRef.current;
     if (!video) return;
@@ -519,38 +533,35 @@ export function Magi2LaunchModal({
   };
 
   return (
-    <Dialog.Root
+    <Modal
       open={mounted}
-      onOpenChange={(nextOpen, eventDetails) => {
+      title={activeCmsModal?.dialogLabel || copy.dialogLabel}
+      labels={{ close: t('Dismiss') }}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={(nextOpen) => {
         if (!nextOpen) {
-          const reason = eventDetails?.reason;
-          const method = reason === 'escape-key' ? 'keyboard' : 'pointer';
-          const closeOption: CloseOption = reason === 'escape-key' ? 'esc' : 'backdrop';
+          const viaEscape = escapeDismissRef.current;
+          escapeDismissRef.current = false;
+          const method = viaEscape ? 'keyboard' : 'pointer';
+          const closeOption: CloseOption = viaEscape ? 'esc' : 'backdrop';
           closeModal(true, method, closeOption);
         }
       }}
     >
-      <Dialog.Portal>
-        <Dialog.Backdrop
-          className={styles.backdrop}
-          data-visible={open ? 'true' : 'false'}
-          data-testid="magi2-launch-modal-backdrop"
-        />
-        <Dialog.Viewport className={styles.viewport} data-visible={open ? 'true' : 'false'}>
-          <Dialog.Popup
-            ref={popupRef}
-            initialFocus={popupRef}
-            tabIndex={-1}
-            className={styles.modal}
-            data-visible={open ? 'true' : 'false'}
-            data-script={copy.script}
-            data-playing={playing ? 'true' : 'false'}
-            data-testid="magi2-launch-modal"
-            data-modal-arm={arm}
-            data-tracert-expo=""
-            data-tracert-spm-c={spmC}
-            aria-label={activeCmsModal?.dialogLabel || copy.dialogLabel}
-          >
+      <div
+        ref={popupRef}
+        tabIndex={-1}
+        className={styles.modal}
+        data-visible={open ? 'true' : 'false'}
+        data-script={copy.script}
+        data-playing={playing ? 'true' : 'false'}
+        data-testid="magi2-launch-modal"
+        data-modal-arm={arm}
+        data-tracert-expo=""
+        data-tracert-spm-c={spmC}
+        aria-label={activeCmsModal?.dialogLabel || copy.dialogLabel}
+      >
             {cmsOverride ? (
               <PlacementShadowHtml
                 html={cmsOverride.html}
@@ -658,9 +669,9 @@ export function Magi2LaunchModal({
                   />
                 ) : (
                   <>
-                    <Dialog.Title className={styles.headline} data-testid="magi2-launch-modal-headline">
+                    <h2 className={styles.headline} data-testid="magi2-launch-modal-headline">
                       {copy.headline}
-                    </Dialog.Title>
+                    </h2>
                     <p className={styles.desc} data-testid="magi2-launch-modal-desc">
                       <span className={styles.eyebrow} data-testid="magi2-launch-modal-eyebrow">
                         {copy.eyebrow}
@@ -710,9 +721,7 @@ export function Magi2LaunchModal({
             </div>
               </>
             )}
-          </Dialog.Popup>
-        </Dialog.Viewport>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </div>
+    </Modal>
   );
 }

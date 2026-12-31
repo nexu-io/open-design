@@ -260,7 +260,7 @@ describe('Guest creation entry points (OPEND-5648)', () => {
       );
     });
 
-    const openEditBtn = [...host.querySelectorAll<HTMLButtonElement>('button')].find(btn =>
+    const openEditBtn = [...document.querySelectorAll<HTMLButtonElement>('button')].find(btn =>
       btn.textContent?.includes('打开并编辑'),
     );
     expect(openEditBtn).toBeDefined();

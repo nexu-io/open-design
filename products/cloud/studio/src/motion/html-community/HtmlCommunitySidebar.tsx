@@ -10,7 +10,7 @@ import type {
 import { localizedHtmlAuthorPath } from '../../../../shared/localized-html-community';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiCheckLine, RiCloseLine, RiFireLine, RiGroupLine, RiSparklingLine } from 'open-design-ui/icons';
 import { htmlCoverFit, resolveHtmlCoverSrc } from './HtmlItemThumb';
 import {
   CreatorAvatar,
@@ -84,7 +84,7 @@ export function HtmlCommunitySidebar({
       <section className="om-html-rail-card">
         <div className="om-html-rail-head">
           <h2 className="om-html-rail-title">
-            <RemixIcon name="fire-line" size={15} className="om-html-rail-head-icon" />
+            <RiFireLine size={15} className="om-html-rail-head-icon" />
             <span>{t('Trending Leaderboard')}</span>
           </h2>
           <div className="om-html-sort-tabs" data-active-window={hotWindow}>
@@ -150,7 +150,7 @@ export function HtmlCommunitySidebar({
                       </span>
                     </span>
                     <span className="om-html-hot-metric" data-rank={idx + 1}>
-                      <RemixIcon name="fire-line" size={11} className="om-html-hot-metric-icon" />
+                      <RiFireLine size={11} className="om-html-hot-metric-icon" />
                       <span>{formatCompactMetric(entry.likes)}</span>
                     </span>
                   </Button>
@@ -163,7 +163,7 @@ export function HtmlCommunitySidebar({
         <section className="om-html-rail-card">
           <div className="om-html-rail-head">
             <h2 className="om-html-rail-title">
-              <RemixIcon name="sparkling-line" size={15} className="om-html-rail-head-icon" />
+              <RiSparklingLine size={15} className="om-html-rail-head-icon" />
               <span>{t('Topics to Follow')}</span>
             </h2>
           </div>
@@ -186,9 +186,9 @@ export function HtmlCommunitySidebar({
                       aria-pressed={active}
                       onClick={() => onToggleTopic(tp.tag)}
                     >
-                      {followed && <RemixIcon name="check-line" size={11} />}
+                      {followed && <RiCheckLine size={11} />}
                       <span>#{tp.tag}</span>
-                      {active && <RemixIcon name="close-line" size={11} />}
+                      {active && <RiCloseLine size={11} />}
                     </Button>
                   );
                 })}
@@ -199,7 +199,7 @@ export function HtmlCommunitySidebar({
       <section className="om-html-rail-card">
         <div className="om-html-rail-head">
           <h2 className="om-html-rail-title">
-            <RemixIcon name="group-line" size={15} className="om-html-rail-head-icon" />
+            <RiGroupLine size={15} className="om-html-rail-head-icon" />
             <span>{t('Creators')}</span>
           </h2>
         </div>

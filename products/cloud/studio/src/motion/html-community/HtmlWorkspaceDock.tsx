@@ -1,5 +1,4 @@
-import { buttonClasses } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
+import { Button, buttonClasses } from 'open-design-ui/button';
 import { Cascader } from 'open-design-ui/cascader';
 import { Menu } from 'open-design-ui/menu';
 import { TabsSliding } from 'open-design-ui/tabs-sliding';
@@ -23,6 +22,7 @@ import { localizedHtmlCommunityPath, localizedHtmlTagPath } from '../../../../sh
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiArrowLeftSLine, RiArrowRightSLine, RiCheckLine, RiCloseLine } from 'open-design-ui/icons';
 import { CATEGORY_VISUAL_META } from './htmlCommunityVisuals';
 import { SORT_OPTIONS } from './HtmlCommunityDock';
 
@@ -119,9 +119,9 @@ export function HtmlCommunityTopicsBar({
                     }
                   }}
                 >
-                  {followed && <RemixIcon name="check-line" size={11} />}
+                  {followed && <RiCheckLine size={11} />}
                   <span>#{tp.tag}</span>
-                  {active && <RemixIcon name="close-line" size={11} />}
+                  {active && <RiCloseLine size={11} />}
                 </a>
               );
             })}
@@ -326,14 +326,14 @@ export function HtmlWorkspaceDock({
             aria-hidden={!overflow.start || undefined}
           >
             <div className="om-html-cat-arrow-clip">
-              <IconButton
+              <Button
                 type="button"
                 variant="plain"
                 className="om-html-cat-arrow"
                 tabIndex={overflow.start ? 0 : -1}
                 aria-label={t('Scroll left')}
                 onClick={() => scrollRailBy(-1)}
-                icon={<RemixIcon name="arrow-left-s-line" size={16} />}
+                icon={<RiArrowLeftSLine size={16} />}
               />
             </div>
           </div>
@@ -362,14 +362,14 @@ export function HtmlWorkspaceDock({
             aria-hidden={!overflow.end || undefined}
           >
             <div className="om-html-cat-arrow-clip">
-              <IconButton
+              <Button
                 type="button"
                 variant="plain"
                 className="om-html-cat-arrow"
                 tabIndex={overflow.end ? 0 : -1}
                 aria-label={t('Scroll right')}
                 onClick={() => scrollRailBy(1)}
-                icon={<RemixIcon name="arrow-right-s-line" size={16} />}
+                icon={<RiArrowRightSLine size={16} />}
               />
             </div>
           </div>

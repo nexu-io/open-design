@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { cleanLegacyScenarioTitle, findScenario, type ScenarioId } from '../../../shared/scenarios';
 import type { ScenarioRunSummary } from '../../../shared/scenario-runs';
 import { useI18n } from '../i18n/I18n';
@@ -78,21 +79,26 @@ export function ScenarioMegaMenu({
         <h2>{t('Workflows')}</h2>
         <span>{t('One brief in, a full kit out')}</span>
       </div>
-      <div className="om-studio-mega-scenes" role="tablist" aria-label={t('Workflow scenes')}>
-        {studioScenes.map(item => (
-          <Button
-            key={item.id}
-            variant="plain"
-            role="tab"
-            aria-selected={scene === item.id}
-            className="om-studio-mega-scene"
-            data-studio-scene-tab={item.id}
-            onClick={() => setScene(item.id)}
-          >
-            {t(item.label)}
-          </Button>
-        ))}
-      </div>
+      <Tabs
+        variant="text"
+        size="mini"
+        value={scene}
+        onValueChange={next => setScene(next as StudioSceneId)}
+        className="contents"
+      >
+        <TabsList className="om-studio-mega-scenes" aria-label={t('Workflow scenes')} activateOnFocus>
+          {studioScenes.map(item => (
+            <TabsTrigger
+              key={item.id}
+              value={item.id}
+              className="om-studio-mega-scene"
+              data-studio-scene-tab={item.id}
+            >
+              {t(item.label)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       <div className="om-studio-mega-grid" role="tabpanel">
         {studios.map(scenario => (
           <Button

@@ -1,7 +1,8 @@
 import { useExternalAgentSetupAvailable } from '../utils/cloudFeatures';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Modal } from 'open-design-ui/modal';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../i18n/I18n';
 import { copyTextWithMethod } from '../utils/clipboard';
 import { assetMediaUrl, type AssetReference } from '../../../shared/asset-library';
@@ -265,22 +266,42 @@ export function TemplateSearchRecovery(props: RequestCallbacks & (SearchRecovery
 export function TemplateReferenceDialog({ trigger, onClose, ...callbacks }: RequestCallbacks & {
   trigger: HTMLButtonElement; onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const { t } = useI18n();
+  const dialog = useRef<HTMLDivElement>(null);
+  const [dialogEl, setDialogEl] = useState<HTMLDivElement | null>(null);
+  const setDialogRef = useCallback((el: HTMLDivElement | null) => {
+    dialog.current = el;
+    setDialogEl(el);
+  }, []);
   const titleId = useId();
   useEffect(() => {
-    const popup = dialog.current;
-    popup?.showModal();
-    popup?.querySelector<HTMLInputElement>('input[type=url]')?.focus({ preventScroll: true });
-    return () => {
-      popup?.close();
-      if (trigger.isConnected && trigger.closest('dialog')?.open) trigger.focus({ preventScroll: true });
+    if (!dialogEl) return;
+    dialogEl.querySelector<HTMLInputElement>('input[type=url]')?.focus({ preventScroll: true });
+  }, [dialogEl]);
+  useEffect(() => () => {
+    const restore = () => {
+      if (trigger.isConnected) trigger.focus({ preventScroll: true });
     };
+    restore();
+    queueMicrotask(restore);
   }, [trigger]);
-  return <dialog ref={dialog} className={styles.referenceDialog} data-search-recovery="" aria-labelledby={titleId}
-    onCancel={event => {
-      if (event.target !== event.currentTarget) return;
-      event.preventDefault(); onClose();
-    }}>
-    <TemplateSearchRecovery home titleId={titleId} onClose={onClose} {...callbacks} />
-  </dialog>;
+  return (
+    <Modal
+      open
+      title={t('Add your reference')}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={open => { if (!open) onClose(); }}
+    >
+      <div className={`${styles.library} contents!`}>
+        <div
+          ref={setDialogRef}
+          className={`${styles.referenceDialog} static! m-0! w-[min(640px,calc(100vw-32px))]!`}
+          data-search-recovery=""
+        >
+          <TemplateSearchRecovery home titleId={titleId} onClose={onClose} {...callbacks} />
+        </div>
+      </div>
+    </Modal>
+  );
 }

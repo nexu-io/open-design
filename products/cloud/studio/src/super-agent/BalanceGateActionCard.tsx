@@ -6,7 +6,7 @@ import { classifyBalanceGateAudience, nextHigherPlanForSubscriber } from '../../
 import { normalizeHookId } from '../../../tracking/v2/contract.ts';
 import type { EntitlementHookId } from '../../../tracking/events.ts';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiBankCardLine, RiFlashlightFill, RiInformationLine } from 'open-design-ui/icons';
 import { formatBalance, quotaShare } from '../motion/BalanceEntry';
 import { campaignPricingUrl, campaignRechargeUrl, useBlackFridayActive } from '../motion/campaignAttribution';
 import { markExternalCheckoutPending, useCloudWebMode } from '../motion/entitlementModalBus';
@@ -358,7 +358,7 @@ export function BalanceGateActionCard({
       <div className="om-sa-action-card-head">
         <div className="om-sa-action-card-title">
           <span className="om-sa-action-card-icon" aria-hidden="true">
-            <RemixIcon name="bank-card-line" size={15} />
+            <RiBankCardLine size={15} />
           </span>
           <strong>{title}</strong>
         </div>
@@ -368,7 +368,7 @@ export function BalanceGateActionCard({
         <p id={descriptionId}>{description}</p>
         {teamMember && (
           <div className="om-mg-status" data-tone="warn" role="status" data-testid={teamMember.noticeTestId ?? 'gate-action-contact-owner'}>
-            <RemixIcon name="information-line" size={14} />
+            <RiInformationLine size={14} />
             <span>
               {teamMember.workspaceName
                 ? t('Only the owner of "{workspace}" can top up credits or update billing.', { workspace: teamMember.workspaceName })
@@ -396,7 +396,7 @@ export function BalanceGateActionCard({
         {!isTeamMember && showCampaignPromo && (
           <div className="om-sa-action-card-promo">
             <span className="om-sa-action-card-promo-copy">
-              <RemixIcon name="flashlight-fill" size={12} />
+              <RiFlashlightFill size={12} />
               <span>{t('Year-End 60% off · 10 flagship models up to 365 days unlimited')}</span>
             </span>
             <span className="om-sa-action-card-promo-badge" lang="en">-60%</span>

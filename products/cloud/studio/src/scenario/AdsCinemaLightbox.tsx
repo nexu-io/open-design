@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Button } from 'open-design-ui/button';
+import { Modal } from 'open-design-ui/modal';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import type { PoolItem } from '../../../shared/scenario-runs';
 import type { ScenarioStepDefinition } from '../../../shared/scenarios';
@@ -81,11 +82,7 @@ export function AdsCinemaLightbox({
   useEffect(() => {
     if (!state) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        const current = state.items[state.index];
-        reportAdsDismiss('modal', 'escape_key', { sceneId: scenarioId, modality: current?.isVideo ? 'video' : 'image' });
-        onChange(null);
-      } else if (event.key === 'ArrowLeft' && state.items.length > 1) {
+      if (event.key === 'ArrowLeft' && state.items.length > 1) {
         event.preventDefault();
         onChange({
           ...state,
@@ -101,7 +98,7 @@ export function AdsCinemaLightbox({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [state, onChange, scenarioId]);
+  }, [state, onChange]);
 
   if (!state) return null;
   const activeMedia = state.items[state.index];
@@ -128,16 +125,25 @@ export function AdsCinemaLightbox({
   };
 
   return (
-    <div
-      className="om-ads-cinema-lightbox"
-      role="dialog"
-      aria-modal="true"
-      aria-label={activeMedia.channel}
-      onClick={() => {
-        reportAdsDismiss('modal', 'backdrop', { sceneId: scenarioId, modality: activeMedia.isVideo ? 'video' : 'image' });
-        onChange(null);
+    <Modal
+      open
+      title={activeMedia.channel}
+      footer={null}
+      className="om-od-modal-shell inset-0! top-0! left-0! translate-0! w-screen! h-dvh! max-w-none! max-h-none!"
+      onOpenChange={(open) => {
+        if (!open) {
+          reportAdsDismiss('modal', 'escape_key', { sceneId: scenarioId, modality: activeMedia.isVideo ? 'video' : 'image' });
+          onChange(null);
+        }
       }}
     >
+      <div
+        className="om-ads-cinema-lightbox static! size-full!"
+        onClick={() => {
+          reportAdsDismiss('modal', 'backdrop', { sceneId: scenarioId, modality: activeMedia.isVideo ? 'video' : 'image' });
+          onChange(null);
+        }}
+      >
       <header className="om-ads-cinema-topbar" onClick={event => event.stopPropagation()}>
         <div className="om-ads-cinema-topbar-left">
           <strong className="om-ads-cinema-topbar-title">{activeMedia.channel}</strong>
@@ -293,6 +299,7 @@ export function AdsCinemaLightbox({
           })}
         </nav>
       )}
-    </div>
+      </div>
+    </Modal>
   );
 }

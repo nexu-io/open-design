@@ -37,9 +37,9 @@ it.each(['/templates', '/?templates=1&embed=1'])('lets a guest open and navigate
   try {
     await act(async () => root.render(<I18nProvider initialLocale="en"><MotionApp /></I18nProvider>));
     await act(async () => host.querySelector<HTMLButtonElement>('[data-template-id="first"] button')!.click());
-    expect(host.querySelector('dialog[open] h2.om-media-detail-title')?.textContent).toBe('first');
-    await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Next template"]')!.click());
-    expect(host.querySelector('dialog[open] h2.om-media-detail-title')?.textContent).toBe('second');
+    expect(document.querySelector('[data-template-preview] h2.om-media-detail-title')?.textContent).toBe('first');
+    await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="Next template"]')!.click());
+    expect(document.querySelector('[data-template-preview] h2.om-media-detail-title')?.textContent).toBe('second');
     if (path === '/templates') expect(location.pathname).toBe('/templates');
     expect(host.querySelector('.om-recovery-screen, [role="alert"]')).toBeNull();
     expect(writes.filter(url => /\/preview\/open|\/sessions|\/artifacts/.test(url))).toEqual([]);
@@ -218,13 +218,13 @@ it.each([false, true])('prepares only existing projects while browsing, and crea
     await act(async () => root.render(<I18nProvider initialLocale="en"><MotionApp /></I18nProvider>));
     expect(preloadMotionProjectEditor).not.toHaveBeenCalled();
     expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(container.querySelector('dialog[aria-label="Template library"]')).not.toBeNull();
+    expect(document.querySelector('[data-motion-template-library]:not([hidden])')).not.toBeNull();
     expect(fetcher.mock.calls.some(([url]) => url.includes('/preview/open'))).toBe(existing);
     const posts = () => fetcher.mock.calls.filter(([url, init]) => init?.method === 'POST' && !url.includes('/preview/open'));
     expect(posts()).toHaveLength(0);
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-template-id="product-promo"] button')!.click());
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-template-id="product-promo"] button')!.click());
     expect(posts()).toHaveLength(0);
-    const open = [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Open and edit'))!;
+    const open = [...document.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Open and edit'))!;
     await act(async () => open.click());
     expect(posts().map(([url]) => url.split('?')[0])).toEqual([
       '/design-api/sessions', `/design-api/sessions/${preparedSessionId}/artifacts`, `/motion-api/projects/${preparedId}/open`,

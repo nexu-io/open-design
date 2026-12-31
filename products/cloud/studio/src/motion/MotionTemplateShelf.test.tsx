@@ -52,7 +52,7 @@ test('Motion templates offer a TOP 100 brands series grid that opens BrandStorie
   expect(seriesCards.map(card => card.textContent).join(' ')).not.toContain('plain');
 
   await act(async () => seriesCards[0]!.querySelector('button')!.click());
-  const dialog = document.querySelector('dialog');
+  const dialog = document.querySelector('[role="dialog"]');
   expect(dialog).not.toBeNull();
   const compareBtn = [...dialog!.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.includes('Compare'));
   expect(compareBtn).toBeDefined();
@@ -97,7 +97,7 @@ test('Motion templates expand compared results in place on Show more without res
     await act(async () => pills[1]!.click());
     const acmeCard = [...host.querySelectorAll<HTMLElement>('[data-series-id]')].find(card => card.textContent?.includes('Acme'))!;
     await act(async () => acmeCard.querySelector('button')!.click());
-    const dialog = document.querySelector('dialog')!;
+    const dialog = document.querySelector('[role="dialog"]')!;
     const compareBtn = [...dialog.querySelectorAll<HTMLButtonElement>('button')].find(btn => btn.textContent?.includes('Compare'))!;
     await act(async () => compareBtn.click());
     expect(host.querySelectorAll('[data-template-id]')).toHaveLength(4);

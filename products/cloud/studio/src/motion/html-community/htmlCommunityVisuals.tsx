@@ -9,7 +9,7 @@ import {
   type GamePixelAvatarId,
 } from '../../../../shared/game-pixel-sprites';
 import type { HtmlCommunityCategory } from '../../../../shared/html-community';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiShieldCheckFill } from 'open-design-ui/icons';
 
 export type AvatarTone = 'violet' | 'cyan' | 'amber' | 'emerald' | 'rose' | 'blue';
 const AVATAR_TONES: readonly AvatarTone[] = ['violet', 'cyan', 'amber', 'emerald', 'rose', 'blue'];
@@ -213,7 +213,7 @@ export const CreatorAvatar = memo(function CreatorAvatar({
       </span>
       {official && !stacked && size !== 'lg' && (
         <span className="om-html-avatar-verified">
-          <RemixIcon name="shield-check-fill" size={size === 'md' ? 11 : 9} />
+          <RiShieldCheckFill size={size === 'md' ? 11 : 9} />
         </span>
       )}
     </span>

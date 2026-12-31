@@ -50,7 +50,6 @@ import {
   type DropdownRadioItemProps,
   type DropdownSeparatorProps,
 } from "open-design-ui/dropdown";
-import { IconButton } from "open-design-ui/icon-button";
 import { createContext, useContext, useRef } from "react";
 import type { ComponentPropsWithoutRef, ElementType, ReactElement, ReactNode } from "react";
 import { cn } from "./cn";
@@ -98,7 +97,6 @@ function resolveTriggerSlot(trigger: ReactElement): string | undefined {
   const explicit = (trigger.props as Record<string, unknown>)["data-slot"];
   if (typeof explicit === "string") return explicit;
   if (trigger.type === Button) return "button";
-  if (trigger.type === IconButton) return "icon-button";
   return undefined;
 }
 

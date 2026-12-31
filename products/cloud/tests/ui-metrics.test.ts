@@ -199,6 +199,14 @@ test('multi-surface scanning, root-barrel imports, and registry utilization', as
     "import { Button } from '@/components/ui/button';",
     'export function Share() { return <><Button /><input type="text" /></>; }',
   ].join('\n'));
+  write('packages/workflow-apps-web/src/App.tsx', [
+    "import { Button } from 'open-design-ui/button';",
+    'export function App() { return <Button>Run</Button>; }',
+  ].join('\n'));
+  write('packages/game-model-preview/Preview.tsx', [
+    "import { Button } from 'open-design-ui/button';",
+    'export function Preview() { return <Button>Inspect</Button>; }',
+  ].join('\n'));
 
   const summary = summarize(await scan(dir));
   assert.deepEqual(summary.coverageBySurface, {
@@ -207,10 +215,12 @@ test('multi-surface scanning, root-barrel imports, and registry utilization', as
     'opendesign-studio': { hits: 2, total: 2, percent: 100 },
     game: { hits: 1, total: 1, percent: 100 },
     'opendesign-share-web': { hits: 0, total: 3, percent: 0 },
+    'workflow-apps-web': { hits: 1, total: 1, percent: 100 },
+    'game-model-preview': { hits: 1, total: 1, percent: 100 },
   });
   assert.deepEqual(summary.deprecatedControls, { IconButton: 1 });
-  assert.deepEqual(summary.enforcedCoverage, { hits: 5, total: 7, percent: 71.43 });
-  assert.deepEqual(summary.coverage, { hits: 9, total: 13, percent: 69.23 });
+  assert.deepEqual(summary.enforcedCoverage, { hits: 7, total: 9, percent: 77.78 });
+  assert.deepEqual(summary.coverage, { hits: 11, total: 15, percent: 73.33 });
   assert.deepEqual(summary.registryAdoption, {
     used: 7,
     total: 18,
@@ -327,6 +337,8 @@ test('archivePathspecs includes all product frontend surfaces when present', t =
   write('packages/opendesign-studio/src/App.tsx', 'export const App = () => null;\n');
   write('packages/game/src/App.tsx', 'export const App = () => null;\n');
   write('packages/opendesign-share-web/src/App.tsx', 'export const App = () => null;\n');
+  write('packages/workflow-apps-web/src/App.tsx', 'export const App = () => null;\n');
+  write('packages/game-model-preview/Preview.tsx', 'export const Preview = () => null;\n');
   write('packages/design-system/tokens.css', ':root { --motion-fg: #111; }\n');
   execFileSync('git', ['init', '-q'], { cwd: dir });
   execFileSync('git', ['add', '.'], { cwd: dir });
@@ -338,6 +350,8 @@ test('archivePathspecs includes all product frontend surfaces when present', t =
   assert.ok(specs.includes('packages/opendesign-studio/src'));
   assert.ok(specs.includes('packages/game/src'));
   assert.ok(specs.includes('packages/opendesign-share-web/src'));
+  assert.ok(specs.includes('packages/workflow-apps-web/src'));
+  assert.ok(specs.includes('packages/game-model-preview'));
   const archive = path.join(dir, 'base.tar');
   execFileSync('git', ['archive', '--format=tar', '-o', archive, 'HEAD', '--', ...specs], { cwd: dir });
 });

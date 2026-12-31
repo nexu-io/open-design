@@ -1,8 +1,8 @@
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import { Menu, MenuItem } from '../components/ui/Menu';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
+import { RiAddLine, RiFolderOpenLine, RiLoader4Line, RiUpload2Line } from 'open-design-ui/icons';
 import { useState } from 'react';
 import './motionMediaPicker.css';
 
@@ -50,15 +50,15 @@ export function MotionMediaUpload({ upload, hasItems, disabled, uploading, onUpl
           <span>{upload.label}</span>
         </Button>
       ) : (
-        <IconButton type="button" variant="plain" className="om-sa-motion-media-add"
+        <Button type="button" variant="plain" className="om-sa-motion-media-add"
           aria-label={t('Upload media')} disabled={disabled} aria-busy={uploading || undefined}
-          icon={<RemixIcon className={uploading ? "animate-spin motion-reduce:animate-none" : undefined} name={uploading ? 'loader-4-line' : 'add-line'} size={hasItems ? 19 : 22} />} />
+          icon={uploading ? <RiLoader4Line className={uploading ? "animate-spin motion-reduce:animate-none" : undefined} size={hasItems ? 19 : 22} /> : <RiAddLine className={uploading ? "animate-spin motion-reduce:animate-none" : undefined} size={hasItems ? 19 : 22} />} />
       )}
     >
-      <MenuItem icon={<RemixIcon name="upload-2-line" size={16} />} onClick={onUpload}>
+      <MenuItem icon={<RiUpload2Line size={16} />} onClick={onUpload}>
         {t('Upload files')}
       </MenuItem>
-      <MenuItem icon={<RemixIcon name="folder-open-line" size={16} />} onClick={onLibrary}>
+      <MenuItem icon={<RiFolderOpenLine size={16} />} onClick={onLibrary}>
         {t('Add from asset library')}
       </MenuItem>
     </Menu>

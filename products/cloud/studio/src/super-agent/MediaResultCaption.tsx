@@ -8,7 +8,7 @@ import { relightControls } from '../../../shared/image-features';
 import { videoFeatures } from '../../../shared/video-features';
 import { Popover } from '../components/ui/Popover';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiInformationLine } from 'open-design-ui/icons';
 import { dayKey, formatDurationShort } from '../motion/generationLabels';
 import { modelFamilyLabel } from '../motion/imageMenuModels';
 import { resolveSavedVoiceName } from '../motion/soundPresets';
@@ -134,7 +134,7 @@ export function MediaResultCaption({ job, aspect, audioLabel, metadata }: {
             aria-label={t('Generation details')}
             trigger={
               <Button type="button" variant="plain" className="om-text-link mc-details-trigger" data-quiet>
-                {t('Generation details')}<RemixIcon name="information-line" size={14} />
+                {t('Generation details')}<RiInformationLine size={14} />
               </Button>
             }
           >

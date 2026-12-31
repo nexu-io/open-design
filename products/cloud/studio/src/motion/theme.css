@@ -47,7 +47,7 @@ button, input, select, textarea { font-family: inherit; }
 .motion-button.is-active { color: var(--motion-accent); background: var(--motion-accent-soft); }
 .motion-message { background: var(--motion-warning-soft); color: var(--motion-warning); padding: 8px 18px; font-size: var(--motion-text-sm); flex-shrink: 0; }
 .motion-library { position: fixed; inset: var(--om-desktop-safe-top, 0px) 0 0 0; margin: auto; width: min(1130px, calc(100vw - 64px)); max-height: calc(100dvh - var(--om-desktop-safe-top, 0px) - 48px); padding: 36px; background: var(--motion-panel); color: var(--motion-text); border: 1px solid var(--motion-border); border-radius: var(--motion-radius-xl); box-shadow: var(--motion-shadow-lg); }
-.motion-library::backdrop { background: var(--motion-overlay); backdrop-filter: blur(4px); }
+.motion-library::backdrop, [data-slot="modal-backdrop"]:has(~ [data-slot="modal-panel"] .motion-library) { background: var(--motion-overlay); backdrop-filter: blur(4px); }
 .motion-library-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
 .motion-eyebrow { font-size: var(--motion-text-step-10); letter-spacing: .18em; font-weight: var(--motion-weight-semibold); color: var(--motion-dim); margin: 0 0 16px; }
 .motion-library h1 { font-family: var(--motion-font-display); font-size: var(--motion-text-display); font-weight: var(--motion-weight-medium); color: var(--motion-strong); line-height: 1.4; margin: 0; }

@@ -1,6 +1,5 @@
 import { isPrivateUpload } from './useAuthorPreview';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import { Fragment, useEffect, useMemo, useState, type RefObject } from 'react';
 import {
   HTML_COMMUNITY_REACTIONS,
@@ -20,7 +19,7 @@ import { Popover } from '../../components/ui/Popover';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiAddLine, RiArrowDownSLine, RiArrowRightUpLine, RiBookmarkFill, RiBookmarkLine, RiChat1Line, RiCheckLine, RiCloseLine, RiCodeSSlashLine, RiDownload2Line, RiLink, RiShareForwardLine, RiSparklingLine, RiThumbUpFill, RiThumbUpLine } from 'open-design-ui/icons';
 import { studioApiFetch } from '../../utils/studioApiFetch';
 import { buildDetailShareOnXUrl, HtmlDetailSharePopover, type DetailPinContext } from './HtmlDetailStage';
 import { buildShareOnXUrl } from './htmlDropHelpers';
@@ -202,9 +201,9 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
               </span>
             )}
           </div>
-          <IconButton
+          <Button
             type="button" size="sm" variant="plain" className="om-html-detail-bar-btn"
-            aria-label={t('Close')} onClick={onCloseAside} icon={<RemixIcon name="close-line" size={16} />}
+            aria-label={t('Close')} onClick={onCloseAside} icon={<RiCloseLine size={16} />}
           />
         </div>
 
@@ -253,32 +252,32 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
             <div className="om-html-detail-action-row">
               {activeItem.allowRemix && (
                 <Button type="button" variant="plain" className={layout === 'workspace' ? 'om-html-detail-primary-cta hf-od-primary' : 'om-html-detail-primary-cta'} onClick={() => onRemix(activeItem)}>
-                  <RemixIcon name="sparkling-line" size={15} />
+                  <RiSparklingLine size={15} />
                   <span>{t('Remix')}</span>
                 </Button>
               )}
               <Tooltip label={t(viewer.liked ? 'Liked' : 'Like')}>
-                <IconButton
+                <Button
                   type="button" size="sm" variant="plain" className="om-html-detail-icon-action"
                   data-liked={viewer.liked || undefined} aria-label={t(viewer.liked ? 'Liked' : 'Like')}
                   aria-pressed={viewer.liked} onClick={onToggleLike}
-                  icon={<RemixIcon name={viewer.liked ? 'thumb-up-fill' : 'thumb-up-line'} size={15} />}
+                  icon={viewer.liked ? <RiThumbUpFill size={15} /> : <RiThumbUpLine size={15} />}
                 />
               </Tooltip>
               <Tooltip label={t(viewer.bookmarked ? 'Saved' : 'Save')}>
-                <IconButton
+                <Button
                   type="button" size="sm" variant="plain" className="om-html-detail-icon-action"
                   data-active={viewer.bookmarked || undefined} aria-label={t(viewer.bookmarked ? 'Saved' : 'Save')}
                   aria-pressed={viewer.bookmarked} onClick={onToggleBookmark}
-                  icon={<RemixIcon name={viewer.bookmarked ? 'bookmark-fill' : 'bookmark-line'} size={15} />}
+                  icon={viewer.bookmarked ? <RiBookmarkFill size={15} /> : <RiBookmarkLine size={15} />}
                 />
               </Tooltip>
               <Tooltip label={t(pin.pinMode ? 'Cancel pin review' : 'Pin comment on preview')}>
-                <IconButton
+                <Button
                   type="button" size="sm" variant="plain" className="om-html-detail-icon-action"
                   data-active={pin.pinMode || Boolean(pin.pendingAnchor) || undefined}
                   aria-label={t('Pin comment on preview')} aria-pressed={pin.pinMode}
-                  onClick={pin.onTogglePinMode} icon={<RemixIcon name="chat-1-line" size={15} />}
+                  onClick={pin.onTogglePinMode} icon={<RiChat1Line size={15} />}
                 />
               </Tooltip>
               {!isPrivateUpload(activeItem) && (layout === 'workspace' ? (
@@ -297,20 +296,20 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
                   onCopyShareUrl={onCopyShareUrl}
                   onRecordShare={onRecordShare}
                   trigger={
-                    <IconButton
+                    <Button
                       type="button" size="sm" variant="plain" className="om-html-detail-icon-action"
                       aria-label={t('Share')}
                       aria-expanded={shareOpen} disabled={!shareUrl}
-                      icon={<RemixIcon name={copied ? 'check-line' : 'share-forward-line'} size={15} />}
+                      icon={copied ? <RiCheckLine size={15} /> : <RiShareForwardLine size={15} />}
                     />
                   }
                 />
               ) : (
                 <Tooltip label={t(copied ? 'Copied' : 'Copy link')}>
-                  <IconButton
+                  <Button
                     type="button" size="sm" variant="plain" className="om-html-detail-icon-action"
                     data-active={copied || undefined} aria-label={t(copied ? 'Copied' : 'Copy link')}
-                    onClick={onCopyShareUrl} icon={<RemixIcon name={copied ? 'check-line' : 'link'} size={15} />}
+                    onClick={onCopyShareUrl} icon={copied ? <RiCheckLine size={15} /> : <RiLink size={15} />}
                   />
                 </Tooltip>
               ))}
@@ -320,7 +319,7 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
               <div className="om-html-detail-share-row">
                 {activeItem.sourceRepoUrl && (
                   <a href={activeItem.sourceRepoUrl} target="_blank" rel="noopener noreferrer" className="om-html-detail-tool-btn">
-                    <RemixIcon name="code-s-slash-line" size={13} />
+                    <RiCodeSSlashLine size={13} />
                     <span>{t('Source')}{activeItem.sourceLicense ? ` · ${activeItem.sourceLicense}` : ''}</span>
                   </a>
                 )}
@@ -329,7 +328,7 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
                     href={shareOnXHref} target="_blank" rel="noopener noreferrer"
                     className="om-html-detail-tool-btn om-html-link-anchor" onClick={onRecordShare}
                   >
-                    <RemixIcon name="share-forward-line" size={13} />
+                    <RiShareForwardLine size={13} />
                     <span>{t('Share on X')}</span>
                   </a>
                 )}
@@ -338,7 +337,7 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
                     type="button" size="sm" variant="plain" className="om-html-detail-tool-btn"
                     disabled={downloadingHtml} onClick={() => void downloadHtmlSource()}
                   >
-                    <RemixIcon name="download-2-line" size={13} />
+                    <RiDownload2Line size={13} />
                     <span>{t('Download HTML')}</span>
                   </Button>
                 )}
@@ -364,7 +363,7 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
                 aria-label={t('Add reaction')} className="om-html-detail-react-popover"
                 trigger={
                   <Button type="button" size="sm" variant="plain" className="om-html-detail-react-add" aria-label={t('Add reaction')}>
-                    <RemixIcon name="add-line" size={13} />
+                    <RiAddLine size={13} />
                     {visibleReactions.length === 0 && <span>{t('Add reaction')}</span>}
                   </Button>
                 }
@@ -540,7 +539,7 @@ export function HtmlDetailComments(props: HtmlDetailCommentsProps) {
                             {rel.authorName} · {t(CATEGORY_VISUAL_META[rel.category].label)}
                           </span>
                         </span>
-                        <RemixIcon name="arrow-right-up-line" size={14} className="om-html-detail-related-arrow" />
+                        <RiArrowRightUpLine size={14} className="om-html-detail-related-arrow" />
                       </a>
                     );
                   })}
@@ -566,7 +565,7 @@ export function HtmlSeoDetails({ item, title, description, communityLocale = 'en
     <details className="om-html-detail-seo-fold">
       <summary className="om-html-detail-seo-fold-summary">
         <span>{t('About this HTML work & FAQ')}</span>
-        <RemixIcon name="arrow-down-s-line" size={15} className="om-html-detail-seo-fold-chevron" />
+        <RiArrowDownSLine size={15} className="om-html-detail-seo-fold-chevron" />
       </summary>
       <div className="om-html-detail-seo-fold-body">
         <p>

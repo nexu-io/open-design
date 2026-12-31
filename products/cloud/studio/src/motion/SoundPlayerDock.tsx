@@ -5,10 +5,9 @@ import type { AssetVersion, LibraryAsset } from '../../../shared/asset-library';
 import { Menu, MenuRadioGroup, MenuRadioItem } from '../components/ui/Menu';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
 import { formatDuration } from '../components/sidebar/assetHelpers';
 import { formatTime } from '../utils/formatTime';
-import { RiCloseLine, RiErrorWarningLine, RiMusic2Line, RiRefreshLine, RiSkipLeftFill, RiSkipRightFill, RiVoiceprintLine } from 'open-design-ui/icons';
+import { RiCloseLine, RiErrorWarningLine, RiLoader4Line, RiMusic2Line, RiPauseFill, RiPlayFill, RiRefreshLine, RiSkipLeftFill, RiSkipRightFill, RiVoiceprintLine, RiVolumeDownLine, RiVolumeMuteLine, RiVolumeUpLine } from 'open-design-ui/icons';
 
 export interface SoundPlayableTrack {
   id: string;
@@ -435,7 +434,7 @@ export function SoundPlayerDock({
                   aria-label={t(playing ? 'Pause' : 'Play')}
                   onClick={player.togglePlay}
                 >
-                  <RemixIcon name={loading ? 'loader-4-line' : playing ? 'pause-fill' : 'play-fill'} size={16} className={loading ? 'animate-spin motion-reduce:animate-none' : !playing ? 'om-sound-play-glyph' : undefined} />
+                  {loading ? <RiLoader4Line size={16} className={loading ? 'animate-spin motion-reduce:animate-none' : !playing ? 'om-sound-play-glyph' : undefined} /> : playing ? <RiPauseFill size={16} className={loading ? 'animate-spin motion-reduce:animate-none' : !playing ? 'om-sound-play-glyph' : undefined} /> : <RiPlayFill size={16} className={loading ? 'animate-spin motion-reduce:animate-none' : !playing ? 'om-sound-play-glyph' : undefined} />}
                 </Button>
               </Tooltip>
               <Tooltip label={t('Next track')}>
@@ -518,7 +517,7 @@ export function SoundPlayerDock({
                 player.setMuted(!silent);
               }}
             >
-              <RemixIcon name={silent ? 'volume-mute-line' : volume >= 0.5 ? 'volume-up-line' : 'volume-down-line'} size={15} />
+              {silent ? <RiVolumeMuteLine size={15} /> : volume >= 0.5 ? <RiVolumeUpLine size={15} /> : <RiVolumeDownLine size={15} />}
             </Button>
           </Tooltip>
           <Slider

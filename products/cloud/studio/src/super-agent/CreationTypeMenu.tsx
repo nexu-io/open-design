@@ -3,6 +3,7 @@ import { Button } from 'open-design-ui/button';
 import { Menu, MenuGroup, MenuItem } from '../components/ui/Menu';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
+import { RiArrowDownSLine, RiCheckLine } from 'open-design-ui/icons';
 
 const creationTypes = {
   agent: { icon: null, label: 'Agent mode' },
@@ -37,7 +38,7 @@ export function CreationTypeMenu({ value, onChange }: {
       trigger={<Button variant="plain" type="button" className="om-creation-mode-trigger">
         <CreationTypeIcon type={value} />
         {t(current.label)}
-        <RemixIcon name="arrow-down-s-line" size={14} />
+        <RiArrowDownSLine size={14} />
       </Button>}>
       <MenuGroup>
         {(Object.keys(creationTypes) as CreationType[]).map(id => (
@@ -47,7 +48,7 @@ export function CreationTypeMenu({ value, onChange }: {
               setOpen(false);
               onChange(id);
             }}>
-            <span className="om-creation-mode-choice">{t(creationTypes[id].label)}{id === value && <RemixIcon name="check-line" size={17} />}</span>
+            <span className="om-creation-mode-choice">{t(creationTypes[id].label)}{id === value && <RiCheckLine size={17} />}</span>
           </MenuItem>
         ))}
       </MenuGroup>

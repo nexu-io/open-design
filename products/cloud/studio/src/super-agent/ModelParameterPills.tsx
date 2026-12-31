@@ -24,7 +24,7 @@ import {
   formatParamDisplayValue,
   resolveSubmittedMediaParameters,
 } from './modelParams';
-import { RiArrowDownSLine, RiArrowRightSLine, RiEqualizerLine, RiFullscreenLine, RiImageLine, RiLayoutLine, RiVolumeUpLine } from 'open-design-ui/icons';
+import { RiArrowDownSLine, RiArrowRightSLine, RiEqualizerLine, RiFullscreenLine, RiImageLine, RiLayoutLine, RiLockLine, RiVolumeUpLine } from 'open-design-ui/icons';
 
 export type ModelParamMenuKey = 'param-geometry' | 'param-duration' | 'param-all';
 
@@ -293,7 +293,7 @@ export function ModelParameterPills({
                   <span>
                     {inline && field.standardKey === 'resolution' ? formattedLabel : displayLabel}
                   </span>
-                  {locked && <RemixIcon name="lock-line" size={11} aria-hidden="true" />}
+                  {locked && <RiLockLine size={11} aria-hidden="true" />}
                 </Button>
               );
             })}

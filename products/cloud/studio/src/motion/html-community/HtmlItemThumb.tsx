@@ -4,6 +4,7 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import '../../design/design.css';
 import { ScaledPreviewThumb } from '../../design/ScaledPreviewThumb';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiVolumeMuteLine, RiVolumeUpLine } from 'open-design-ui/icons';
 import { apiUrl } from '../../../../shared/api-paths';
 import { hostedGamePreviewUrl } from '../hostedGamePreviews';
 import { CATEGORY_VISUAL_META } from './htmlCommunityVisuals';
@@ -263,7 +264,7 @@ function MutedVideoThumb({
           data-unmuted={!muted || undefined}
           aria-hidden="true"
         >
-          <RemixIcon name={muted ? 'volume-mute-line' : 'volume-up-line'} size={layout === 'workspace' ? 14 : 11} />
+          {muted ? <RiVolumeMuteLine size={layout === 'workspace' ? 14 : 11} /> : <RiVolumeUpLine size={layout === 'workspace' ? 14 : 11} />}
         </span>
       )}
     </div>
@@ -386,7 +387,7 @@ function LiveCoverThumb({
       )}
       {liveUrl && loaded && (
         <span className="om-html-live-indicator" aria-hidden="true">
-          <RemixIcon name="volume-mute-line" size={11} />
+          <RiVolumeMuteLine size={11} />
         </span>
       )}
     </div>

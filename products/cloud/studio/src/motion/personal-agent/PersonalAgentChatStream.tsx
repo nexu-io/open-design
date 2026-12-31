@@ -7,7 +7,7 @@ import type {
   PersonalAgentMessageReplyRef,
 } from '../../../../shared/personal-agent';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiArrowRightSLine, RiHistoryLine } from 'open-design-ui/icons';
 import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
 import { SettingsLoading } from '../settingsPrimitives';
 import { PersonalAgentMessageBubble } from './PersonalAgentMessageBubble';
@@ -133,7 +133,7 @@ export function PersonalAgentChatStream({
                   <span className="om-subtitle om-pa-im-kicker">{t('Connect a messaging app')}</span>
                   <Button variant="plain" type="button" className="om-muted om-pa-im-all-btn" data-quiet="" onClick={onManageChannels}>
                     <span>{t('All channels')}</span>
-                    <RemixIcon name="arrow-right-s-line" size={14} />
+                    <RiArrowRightSLine size={14} />
                   </Button>
                 </div>
                 <div className="om-pa-im-grid">
@@ -150,7 +150,7 @@ export function PersonalAgentChatStream({
                         <span className="om-pa-im-platform-name">{t(spec.name)}</span>
                       </span>
                       <span className="om-pa-im-platform-cta" aria-hidden="true">
-                        <RemixIcon name="arrow-right-s-line" size={16} />
+                        <RiArrowRightSLine size={16} />
                       </span>
                     </Button>
                   ))}
@@ -168,7 +168,7 @@ export function PersonalAgentChatStream({
                 </span>
                 <Button variant="plain" type="button" className="om-muted om-pa-im-all-btn" data-quiet="" onClick={onManageChannels}>
                   <span>{t('Manage')}</span>
-                  <RemixIcon name="arrow-right-s-line" size={14} />
+                  <RiArrowRightSLine size={14} />
                 </Button>
               </div>
             )}
@@ -184,7 +184,7 @@ export function PersonalAgentChatStream({
                   disabled={loadingOlder}
                   onClick={onLoadOlderMessages}
                 >
-                  <RemixIcon name="history-line" size={13} />
+                  <RiHistoryLine size={13} />
                   <span>
                     {loadingOlder
                       ? t('Loading earlier messages…')

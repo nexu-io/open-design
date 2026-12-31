@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
+import { Modal } from 'open-design-ui/modal';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import { designRoutes } from '../../../shared/design-project';
 import type { PoolItem, ScenarioRun } from '../../../shared/scenario-runs';
@@ -285,32 +285,33 @@ export function PoolItemPreviewDialog({
   const isPagePreview = item.kind === 'page' && Boolean(pageUrl);
 
   return (
-    <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
-      <Dialog.Portal>
-        <Dialog.Backdrop
-          forceRender
-          className="hf-overlay-backdrop om-scenario-backdrop"
-          data-preview-kind={isPagePreview ? 'page' : item.kind}
-        />
-        <Dialog.Popup
-          data-feedback-modal=""
-          data-preview-kind={isPagePreview ? 'page' : item.kind}
-          className="om-dialog om-scenario-preview-dialog"
-          onKeyDown={event => event.stopPropagation()}
-        >
-          {isPagePreview && pageUrl ? (
-            <>
-              <header className="om-scenario-page-preview-bar">
-                <div className="om-scenario-page-preview-identity">
-                  <span className="om-scenario-page-preview-dots" aria-hidden="true">
-                    <span />
-                    <span />
-                    <span />
-                  </span>
-                  <Dialog.Title className="om-scenario-page-preview-title">
-                    {item.label}
-                  </Dialog.Title>
-                </div>
+    <Modal
+      open
+      title={item.label}
+      labels={{ close: t('Dismiss') }}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={open => { if (!open) onClose(); }}
+    >
+      <div
+        data-feedback-modal=""
+        data-preview-kind={isPagePreview ? 'page' : item.kind}
+        className="om-dialog om-scenario-preview-dialog relative! top-auto! left-auto! transform-none! translate-none!"
+        onKeyDown={event => { if (event.key !== 'Escape') event.stopPropagation(); }}
+      >
+        {isPagePreview && pageUrl ? (
+          <>
+            <header className="om-scenario-page-preview-bar">
+              <div className="om-scenario-page-preview-identity">
+                <span className="om-scenario-page-preview-dots" aria-hidden="true">
+                  <span />
+                  <span />
+                  <span />
+                </span>
+                <h2 className="om-scenario-page-preview-title">
+                  {item.label}
+                </h2>
+              </div>
 
                 <div
                   className="om-scenario-page-preview-viewport"
@@ -426,7 +427,7 @@ export function PoolItemPreviewDialog({
             <>
               <header className="om-scenario-preview-header">
                 <div className="om-scenario-preview-heading">
-                  <Dialog.Title className="om-subtitle">{item.label}</Dialog.Title>
+                  <h2 className="om-subtitle">{item.label}</h2>
                   <span className="om-badge">{t(POOL_KIND_LABELS[item.kind])}</span>
                 </div>
                 <Button
@@ -529,8 +530,7 @@ export function PoolItemPreviewDialog({
               </footer>
             </>
           )}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </div>
+    </Modal>
   );
 }

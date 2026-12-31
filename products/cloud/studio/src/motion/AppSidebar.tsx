@@ -6,8 +6,6 @@ import { mediaHash, mediaThreadSummary, useMediaThreads } from '../composer/medi
 import { workspaceSearchTargets } from './workspaceSearchTargets';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
-import { RiCodeBoxFill, RiCodeBoxLine } from 'open-design-ui/icons';
 import { Input } from 'open-design-ui/input';
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useEffectiveStudioContext } from './useEffectiveStudioContext';
@@ -81,7 +79,7 @@ import { useSidebarActivePill } from './useSidebarActivePill';
 import './appSidebar.css';
 import './sidebarFlyout.css';
 import './appSidebarMotion.css';
-import { RiArrowDownSLine, RiArrowRightSLine, RiArrowRightUpLine, RiCheckboxBlankLine, RiCloseLine, RiEyeOffLine, RiGamepadLine, RiMore2Line, RiSideBarLine, RiStackLine, RiSubtractLine } from 'open-design-ui/icons';
+import { RiArrowDownSLine, RiArrowRightSLine, RiArrowRightUpLine, RiCheckboxBlankLine, RiCloseLine, RiCodeBoxFill, RiCodeBoxLine, RiEyeOffLine, RiFilmLine, RiGamepadLine, RiImageLine, RiLoader4Line, RiMore2Line, RiSideBarLine, RiStackLine, RiSubtractLine, RiVoiceprintLine } from 'open-design-ui/icons';
 
 type SidebarFlyoutId = 'agent' | 'image' | 'video' | 'audio' | 'studios' | 'mcp';
 
@@ -343,10 +341,10 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
               }}
               aria-current={isActive ? 'page' : undefined} style={{ textDecoration: 'none' }}>
               {cover ? <img width="22" height="22" style={{ borderRadius: 'var(--motion-radius-step-5)', objectFit: 'cover' }} alt="" src={assetMediaUrl(cover.assetId, cover.versionId)} />
-                : <RemixIcon name={first?.modality === 'audio' ? 'voiceprint-line' : first?.modality === 'video' ? 'film-line' : 'image-line'} size={16} />}
+                : (first?.modality === 'audio' ? <RiVoiceprintLine size={16} /> : first?.modality === 'video' ? <RiFilmLine size={16} /> : <RiImageLine size={16} />)}
               <span className="om-sa-chat-title">{item.title}</span>
               {item.busy && <span className="om-sa-chat-status" data-state="running" aria-label={t('Generating')}>
-                <RemixIcon name="loader-4-line" size={14} />
+                <RiLoader4Line size={14} />
               </span>}
             </a>
           ) : (

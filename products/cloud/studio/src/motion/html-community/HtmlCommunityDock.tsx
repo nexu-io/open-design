@@ -1,5 +1,5 @@
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import {
   useCallback,
   useEffect,
@@ -17,6 +17,7 @@ import {
 import { Menu, MenuRadioGroup, MenuRadioItem } from '../../components/ui/Menu';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiAddLine, RiApps2Line, RiArrowDownSLine, RiArrowLeftSLine, RiArrowRightSLine, RiArrowUpLine, RiCheckLine, RiCloseLine, RiRefreshLine, RiSearchLine, RiUpload2Line } from 'open-design-ui/icons';
 import { CATEGORY_VISUAL_META } from './htmlCommunityVisuals';
 
 export const SORT_OPTIONS: ReadonlyArray<{
@@ -240,99 +241,102 @@ export function HtmlCommunityDock({
         }}
       >
         <div ref={dockRef} className="om-html-dock">
-          <div
-            className="om-html-cat-rail-shell"
-            data-overflow-start={overflow.start || undefined}
-            data-overflow-end={overflow.end || undefined}
+          <Tabs
+            variant="text"
+            size="mini"
+            value={category}
+            onValueChange={next => {
+              setSortOpen(false);
+              onSelectCategory(next as HtmlCommunityCategory | 'all');
+            }}
+            className="contents"
           >
             <div
-              className="om-html-cat-arrow-shell"
-              data-side="start"
-              data-visible={overflow.start || undefined}
-              aria-hidden={!overflow.start || undefined}
+              className="om-html-cat-rail-shell"
+              data-overflow-start={overflow.start || undefined}
+              data-overflow-end={overflow.end || undefined}
             >
-              <div className="om-html-cat-arrow-clip">
-                <IconButton
-                  type="button"
-                  variant="plain"
-                  className="om-html-cat-arrow"
-                  tabIndex={overflow.start ? 0 : -1}
-                  aria-label={t('Scroll left')}
-                  onClick={() => scrollRailBy(-1)}
-                  icon={<RemixIcon name="arrow-left-s-line" size={16} />}
-                />
-              </div>
-            </div>
-
-            <div
-              ref={railRef}
-              className="om-html-cat-rail"
-              role="tablist"
-              aria-label={t('Categories')}
-              data-has-indicator={hasIndicator || undefined}
-              onWheel={handleRailWheel}
-            >
-              <span ref={indicatorRef} className="om-html-cat-indicator" aria-hidden="true" />
-              <Button
-                type="button"
-                variant="plain"
-                className="om-html-cat-chip"
-                data-category="all"
-                data-active={category === 'all' || undefined}
-                onClick={() => {
-                  setSortOpen(false);
-                  onSelectCategory('all');
-                }}
+              <div
+                className="om-html-cat-arrow-shell"
+                data-side="start"
+                data-visible={overflow.start || undefined}
+                aria-hidden={!overflow.start || undefined}
               >
-                <span className="om-html-cat-icon" aria-hidden="true">
-                  <RemixIcon name="apps-2-line" size={14} />
-                </span>
-                <span>{t('All')}</span>
-              </Button>
-              {HTML_COMMUNITY_CATEGORY_META.map(cat => {
-                const isActive = category === cat.id;
-                const vis = CATEGORY_VISUAL_META[cat.id];
-                return (
+                <div className="om-html-cat-arrow-clip">
                   <Button
-                    key={cat.id}
                     type="button"
                     variant="plain"
-                    className="om-html-cat-chip"
-                    data-category={cat.id}
-                    data-active={isActive || undefined}
-                    onClick={() => {
-                      setSortOpen(false);
-                      onSelectCategory(cat.id);
-                    }}
-                  >
-                    <span className="om-html-cat-icon" aria-hidden="true">
-                      <RemixIcon name={isActive ? vis.fillIcon : vis.lineIcon} size={14} />
-                    </span>
-                    <span>{t(cat.label)}</span>
-                  </Button>
-                );
-              })}
-            </div>
+                    className="om-html-cat-arrow"
+                    tabIndex={overflow.start ? 0 : -1}
+                    aria-label={t('Scroll left')}
+                    onClick={() => scrollRailBy(-1)}
+                    icon={<RiArrowLeftSLine size={16} />}
+                  />
+                </div>
+              </div>
 
-            <div
-              className="om-html-cat-arrow-shell"
-              data-side="end"
-              data-visible={overflow.end || undefined}
-              aria-hidden={!overflow.end || undefined}
-            >
-              <div className="om-html-cat-arrow-clip">
-                <IconButton
-                  type="button"
-                  variant="plain"
-                  className="om-html-cat-arrow"
-                  tabIndex={overflow.end ? 0 : -1}
-                  aria-label={t('Scroll right')}
-                  onClick={() => scrollRailBy(1)}
-                  icon={<RemixIcon name="arrow-right-s-line" size={16} />}
-                />
+              <TabsList
+                ref={railRef}
+                className="om-html-cat-rail"
+                aria-label={t('Categories')}
+                activateOnFocus
+                data-has-indicator={hasIndicator || undefined}
+                onWheel={handleRailWheel}
+              >
+                <span ref={indicatorRef} className="om-html-cat-indicator" aria-hidden="true" />
+                <TabsTrigger
+                  value="all"
+                  className="om-html-cat-chip"
+                  data-category="all"
+                  data-active={category === 'all' ? 'true' : undefined}
+                  onClick={() => setSortOpen(false)}
+                >
+                  <span className="om-html-cat-icon" aria-hidden="true">
+                    <RiApps2Line size={14} />
+                  </span>
+                  <span>{t('All')}</span>
+                </TabsTrigger>
+                {HTML_COMMUNITY_CATEGORY_META.map(cat => {
+                  const isActive = category === cat.id;
+                  const vis = CATEGORY_VISUAL_META[cat.id];
+                  return (
+                    <TabsTrigger
+                      key={cat.id}
+                      value={cat.id}
+                      className="om-html-cat-chip"
+                      data-category={cat.id}
+                      data-active={isActive ? 'true' : undefined}
+                      onClick={() => setSortOpen(false)}
+                    >
+                      <span className="om-html-cat-icon" aria-hidden="true">
+                        <RemixIcon name={isActive ? vis.fillIcon : vis.lineIcon} size={14} />
+                      </span>
+                      <span>{t(cat.label)}</span>
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
+
+              <div
+                className="om-html-cat-arrow-shell"
+                data-side="end"
+                data-visible={overflow.end || undefined}
+                aria-hidden={!overflow.end || undefined}
+              >
+                <div className="om-html-cat-arrow-clip">
+                  <Button
+                    type="button"
+                    variant="plain"
+                    className="om-html-cat-arrow"
+                    tabIndex={overflow.end ? 0 : -1}
+                    aria-label={t('Scroll right')}
+                    onClick={() => scrollRailBy(1)}
+                    icon={<RiArrowRightSLine size={16} />}
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          </Tabs>
 
           <div className="om-html-dock-utils">
             <div
@@ -344,7 +348,7 @@ export function HtmlCommunityDock({
             >
               {searchExpanded ? (
                 <>
-                  <RemixIcon name="search-line" size={14} />
+                  <RiSearchLine size={14} />
                   <input
                     ref={searchInputRef}
                     data-panel-search-input=""
@@ -358,7 +362,7 @@ export function HtmlCommunityDock({
                     aria-label={t('Search HTML works')}
                   />
                   {query && (
-                    <IconButton
+                    <Button
                       type="button"
                       size="sm"
                       variant="ghost"
@@ -368,19 +372,19 @@ export function HtmlCommunityDock({
                         onQueryChange('');
                         searchInputRef.current?.focus();
                       }}
-                      icon={<RemixIcon name="close-line" size={12} />}
+                      icon={<RiCloseLine size={12} />}
                     />
                   )}
                 </>
               ) : (
-                <IconButton
+                <Button
                   type="button"
                   variant="plain"
                   className="om-html-search-toggle"
                   aria-label={t('Search HTML works')}
                   aria-expanded={false}
                   onClick={openSearch}
-                  icon={<RemixIcon name="search-line" size={15} />}
+                  icon={<RiSearchLine size={15} />}
                 />
               )}
             </div>
@@ -407,7 +411,7 @@ export function HtmlCommunityDock({
                 >
                   <RemixIcon name={activeSortMeta.icon} size={14} />
                   <span>{t(activeSortMeta.label)}</span>
-                  <RemixIcon name="arrow-down-s-line" size={14} className="om-html-sort-chevron" />
+                  <RiArrowDownSLine size={14} className="om-html-sort-chevron" />
                 </Button>
               }
             >
@@ -448,18 +452,18 @@ export function HtmlCommunityDock({
                     onOpenUpload();
                   }}
                 >
-                  <RemixIcon name="upload-2-line" size={14} />
+                  <RiUpload2Line size={14} />
                   <span>{t('Upload')}</span>
                   <span className="om-html-free-badge">{t('FREE')}</span>
                 </Button>
-                <IconButton
+                <Button
                   type="button"
                   variant="plain"
                   className="om-html-dock-top-btn"
                   tabIndex={stuck ? 0 : -1}
                   aria-label={t('Back to top')}
                   onClick={scrollToTop}
-                  icon={<RemixIcon name="arrow-up-line" size={15} />}
+                  icon={<RiArrowUpLine size={15} />}
                 />
               </div>
             </div>
@@ -529,14 +533,14 @@ export function HtmlActiveFilterBar({
                       <RemixIcon name={catVis.fillIcon} size={13} />
                     </span>
                     <span className="om-html-filter-chip-label">{t(catMeta.label)}</span>
-                    <IconButton
+                    <Button
                       type="button"
                       size="sm"
                       variant="plain"
                       className="om-html-filter-chip-remove"
                       aria-label={t('Clear category')}
                       onClick={onClearCategory}
-                      icon={<RemixIcon name="close-line" size={12} />}
+                      icon={<RiCloseLine size={12} />}
                     />
                   </span>
                   <Button
@@ -548,7 +552,7 @@ export function HtmlActiveFilterBar({
                     data-active={followedCategories.has(category) || undefined}
                     onClick={() => onToggleFollowCategory(category)}
                   >
-                    <RemixIcon name={followedCategories.has(category) ? 'check-line' : 'add-line'} size={13} />
+                    {followedCategories.has(category) ? <RiCheckLine size={13} /> : <RiAddLine size={13} />}
                     <span>
                       {followedCategories.has(category) ? t('Following category') : t('Follow category')}
                     </span>
@@ -564,14 +568,14 @@ export function HtmlActiveFilterBar({
                     data-followed={followedTopics.has(activeTopic) || undefined}
                   >
                     <span className="om-html-filter-chip-label">#{activeTopic}</span>
-                    <IconButton
+                    <Button
                       type="button"
                       size="sm"
                       variant="plain"
                       className="om-html-filter-chip-remove"
                       aria-label={t('Clear topic')}
                       onClick={onClearTopic}
-                      icon={<RemixIcon name="close-line" size={12} />}
+                      icon={<RiCloseLine size={12} />}
                     />
                   </span>
                   <Button
@@ -583,7 +587,7 @@ export function HtmlActiveFilterBar({
                     data-active={followedTopics.has(activeTopic) || undefined}
                     onClick={() => onToggleFollowTopic(activeTopic)}
                   >
-                    <RemixIcon name={followedTopics.has(activeTopic) ? 'check-line' : 'add-line'} size={13} />
+                    {followedTopics.has(activeTopic) ? <RiCheckLine size={13} /> : <RiAddLine size={13} />}
                     <span>
                       {followedTopics.has(activeTopic) ? t('Following topic') : t('Follow topic')}
                     </span>
@@ -593,16 +597,16 @@ export function HtmlActiveFilterBar({
 
               {hasQuery && (
                 <span className="om-html-filter-chip" data-kind="search">
-                  <RemixIcon name="search-line" size={12} />
+                  <RiSearchLine size={12} />
                   <span className="om-html-filter-chip-label">“{trimmedQuery}”</span>
-                  <IconButton
+                  <Button
                     type="button"
                     size="sm"
                     variant="plain"
                     className="om-html-filter-chip-remove"
                     aria-label={t('Clear search')}
                     onClick={onClearQuery}
-                    icon={<RemixIcon name="close-line" size={12} />}
+                    icon={<RiCloseLine size={12} />}
                   />
                 </span>
               )}
@@ -622,7 +626,7 @@ export function HtmlActiveFilterBar({
                   className="om-html-filter-reset"
                   onClick={onResetAll}
                 >
-                  <RemixIcon name="refresh-line" size={12} />
+                  <RiRefreshLine size={12} />
                   <span>{t('Reset filters')}</span>
                 </Button>
               )}

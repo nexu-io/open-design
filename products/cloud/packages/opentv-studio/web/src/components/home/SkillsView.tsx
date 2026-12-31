@@ -11,6 +11,7 @@ import { Button, buttonClasses, buttonSizes } from 'open-design-ui/button';
 import { Dropdown, DropdownContent, DropdownItem, DropdownTrigger } from 'open-design-ui/dropdown';
 import { Input } from 'open-design-ui/input';
 import { Modal } from 'open-design-ui/modal';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useNavigate } from 'react-router';
 import {
   isSkillTextFilePath,
@@ -75,6 +76,8 @@ function formatTabFileLabel(relPath: string, isZh: boolean): string {
   const base = relPath.split('/').pop() ?? relPath;
   return base.replace(/\.md$/i, '');
 }
+
+const RAW_SOURCE_TAB = '__raw__';
 
 function boundaryOutcomeStep(boundary: SkillExecutionBoundary, isZh: boolean): string {
   switch (boundary) {
@@ -682,38 +685,42 @@ export function SkillsView() {
                   </summary>
                   <div className="otv-skills-source-body">
                     <div className="otv-skills-detail-tabs">
-                      <div className="otv-skills-detail-tab-list" role="tablist">
-                        {detailTextFiles.map((file) => {
-                          const active = !rawMode && activeFilePath === file.path;
-                          return (
-                            <Button
+                      <Tabs
+                        variant="text"
+                        size="sm"
+                        value={rawMode ? RAW_SOURCE_TAB : activeFilePath}
+                        onValueChange={(value) => {
+                          const next = String(value);
+                          if (next === RAW_SOURCE_TAB) {
+                            setRawMode(true);
+                          } else {
+                            void selectDetailFile(next);
+                          }
+                        }}
+                      >
+                        <TabsList
+                          className="otv-skills-detail-tab-list"
+                          aria-label={isZh ? '技能文件' : 'Skill files'}
+                        >
+                          {detailTextFiles.map((file) => (
+                            <TabsTrigger
                               key={file.path}
-                              type="button"
-                              variant="plain"
-                              role="tab"
-                              aria-selected={active}
+                              value={file.path}
                               className="otv-skills-detail-tab"
                               data-testid={`skill-file-tab-${file.path}`}
-                              data-active={active ? 'true' : undefined}
-                              onClick={() => void selectDetailFile(file.path)}
                             >
                               {formatTabFileLabel(file.path, isZh)}
-                            </Button>
-                          );
-                        })}
-                        <Button
-                          type="button"
-                          variant="plain"
-                          role="tab"
-                          aria-selected={rawMode}
-                          className="otv-skills-detail-tab"
-                          data-testid="skill-view-mode-raw"
-                          data-active={rawMode ? 'true' : undefined}
-                          onClick={() => setRawMode(true)}
-                        >
-                          {isZh ? '源码' : 'Source'}
-                        </Button>
-                      </div>
+                            </TabsTrigger>
+                          ))}
+                          <TabsTrigger
+                            value={RAW_SOURCE_TAB}
+                            className="otv-skills-detail-tab"
+                            data-testid="skill-view-mode-raw"
+                          >
+                            {isZh ? '源码' : 'Source'}
+                          </TabsTrigger>
+                        </TabsList>
+                      </Tabs>
                       <div className="otv-skills-detail-tab-tools">
                         <Button
                           type="button"

@@ -6,7 +6,7 @@ import { ProjectArchiveMenu, type ProjectArchiveActions } from './ProjectArchive
 import { rankSearchResults } from '../../../shared/fuzzy-search';
 import { useI18n } from '../i18n/I18n';
 import { MotionIcon } from './icons';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiFolderOpenLine, RiMovieLine, RiUpload2Line } from 'open-design-ui/icons';
 import { Tooltip } from '../components/ui/Tooltip';
 import { trackMotion } from './tracking';
 import { WorkspaceUtilityActions } from './ApplicationChrome';
@@ -35,7 +35,7 @@ export function WorkspaceSidebar({ archives, currentId, close, expand, query, se
       <span>{t('Projects')}</span>
       <div className="motion-session-heading-actions">
         <Tooltip label={t(archives.busy === 'import' ? 'Importing…' : 'Import projects')}>
-          <Button variant="ghost" type="button" className="motion-icon-button" disabled={archives.locked} onClick={archives.chooseImport} aria-label={t(archives.busy === 'import' ? 'Importing…' : 'Import projects')} icon={<RemixIcon name="upload-2-line" size={16} />} />
+          <Button variant="ghost" type="button" className="motion-icon-button" disabled={archives.locked} onClick={archives.chooseImport} aria-label={t(archives.busy === 'import' ? 'Importing…' : 'Import projects')} icon={<RiUpload2Line size={16} />} />
         </Tooltip>
         <Tooltip label={t('New project')}>
           <Button variant="ghost" type="button" className="motion-icon-button" aria-label={t('New project')} disabled={switchingDisabled} onClick={event => {
@@ -75,8 +75,8 @@ export function WorkspaceSidebar({ archives, currentId, close, expand, query, se
     </nav>
     <div className="motion-sidebar-footer">
       <div className="motion-sidebar-footer-actions">
-        <Button variant="plain" type="button" className="om-nav-item" onClick={event => { openTemplates(event.currentTarget); onNavigate?.(); }}><RemixIcon name="movie-line" size={18} />{t('Motion templates')}</Button>
-        <Button variant="plain" className="om-nav-item" type="button" aria-expanded={archives.open} data-active={archives.open || undefined} onClick={archives.showManager}><RemixIcon name="folder-open-line" size={18} />{t('All projects')}</Button>
+        <Button variant="plain" type="button" className="om-nav-item" onClick={event => { openTemplates(event.currentTarget); onNavigate?.(); }}><RiMovieLine size={18} />{t('Motion templates')}</Button>
+        <Button variant="plain" className="om-nav-item" type="button" aria-expanded={archives.open} data-active={archives.open || undefined} onClick={archives.showManager}><RiFolderOpenLine size={18} />{t('All projects')}</Button>
       </div>
       <WorkspaceUtilityActions openSettings={section => { close(); openSettings(section); }} />
     </div>

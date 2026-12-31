@@ -7,6 +7,7 @@ import RiDownload2Line from 'open-design-ui/icons/download-2-line';
 import { mediaFilename, projectMediaFile } from '@shared/media-download';
 import { getHost, mediaSave } from '@/host';
 import { Button } from 'open-design-ui/button';
+import { Modal } from 'open-design-ui/modal';
 import { useI18n } from '@/store/useI18n';
 import type { MediaPreviewPayload } from '@/utils/nodeVisuals';
 import { SafeZoneOverlay } from '../common/SafeZoneOverlay';
@@ -69,15 +70,19 @@ export const MediaLightbox: React.FC = () => {
   };
 
   return (
-    <div
-      className="otv-lightbox-backdrop"
-      data-window-controls={(host.surface === 'desktop' && host.platform === 'win32') || undefined}
-      onClick={() => setPayload(null)}
-      role="dialog"
-      aria-modal="true"
-      aria-label={payload.title ?? 'Media preview'}
+    <Modal
+      open
+      title={payload.title ?? 'Media preview'}
+      footer={null}
+      className="otv-od-modal-shell"
+      onOpenChange={(open) => {
+        if (!open) setPayload(null);
+      }}
     >
-      <div className="otv-lightbox-shell" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="otv-lightbox-shell"
+        data-window-controls={(host.surface === 'desktop' && host.platform === 'win32') || undefined}
+      >
         <div className="otv-lightbox-bar">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--od-space-2)', minWidth: 0 }}>
             <strong style={{ fontSize: 'var(--od-text-md)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -168,6 +173,6 @@ export const MediaLightbox: React.FC = () => {
           </div>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };

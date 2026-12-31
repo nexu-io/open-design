@@ -348,16 +348,17 @@ it.each(['email mismatch', 'blocked provider'])('handles a pending favorite on a
     await act(async () => dialog.render(<EmbeddedLoginModal open mode="guest" hookId="community_signin" onClose={() => {}}
       pendingRedirectDraft={{ action: 'game_favorite', gameId: 'fixture-game', favoriteValue: true, gameSource: 'community' }}
       onAuthSuccess={callback} />));
+    const dialogScope = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
     if (reason === 'blocked provider') {
-      await act(async () => modal.querySelector<HTMLButtonElement>('[data-auth-provider=github]')!.click());
+      await act(async () => dialogScope().querySelector<HTMLButtonElement>('[data-auth-provider=github]')!.click());
     } else {
       for (const type of ['email', 'password']) {
         await act(async () => {
-          const field = modal.querySelector<HTMLInputElement>('input[type=' + type + ']')!;
+          const field = dialogScope().querySelector<HTMLInputElement>('input[type=' + type + ']')!;
           Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, type === 'email' ? 'first@example.test' : 'fixture');
           field.dispatchEvent(new Event('input', { bubbles: true }));
         });
-        await act(async () => modal.querySelector<HTMLButtonElement>('button[type=submit]')!.click());
+        await act(async () => dialogScope().querySelector<HTMLButtonElement>('button[type=submit]')!.click());
       }
     }
     await settle(() => assign.mock.calls.length > 0);
@@ -535,7 +536,7 @@ it('preserves a template action when a creator invitation replaces hosted login 
     stubGuestApi();
     await mountApp();
     const returnTo = await signInFrom(() =>
-      [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Open and edit')));
+      [...document.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Open and edit')));
     expect(returnTo).toBe(entry);
     const login = new URL(String(assign.mock.calls[0][0]), location.origin);
     expect(Object.fromEntries(login.searchParams)).toMatchObject({ ref: 'invite_1', utm_source: 'creator_demo' });
@@ -551,7 +552,7 @@ it('creates exactly one template project after a guest signs in from Open and ed
   await mountApp();
 
   const returnTo = await signInFrom(() =>
-    [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Open and edit')));
+    [...document.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Open and edit')));
   expect(returnTo).toBe('/explore?template=custom-agents');
   const intent = readAuthPendingDraft();
   expect(intent).toMatchObject({ action: 'use_template', templateId: 'custom-agents', autoResume: true });
@@ -643,14 +644,14 @@ it('closes the template detail and offers a usable Continue prompt once automati
   const intent = saveAuthPendingDraft({ action: 'use_template', templateId: 'custom-agents', returnTo: '/explore?template=custom-agents', autoResume: true });
   const api = stubSignedInApi({ failures: 4 });
   await mountApp();
-  expect(document.querySelector('dialog[aria-label="Template preview"][open]')).not.toBeNull();
+  expect(document.querySelector('[role="dialog"] [data-template-preview]')).not.toBeNull();
 
   await exhaustAutomaticRetries();
   expect(sessionPosts(api.calls)).toHaveLength(4);
   expect(readAuthPendingDraft()).toMatchObject({ idempotencyKey: intent.idempotencyKey, templateId: 'custom-agents' });
   expect(readAuthPendingDraft()?.autoResume).toBeUndefined();
   // The modal detail would make the prompt behind it inert, so it closes before the prompt appears.
-  expect(document.querySelector('dialog[aria-label="Template preview"][open]')).toBeNull();
+  expect(document.querySelector('[role="dialog"] [data-template-preview]')).toBeNull();
   expect(new URLSearchParams(location.search).has('template')).toBe(false);
 
   const resume = [...host.querySelectorAll<HTMLButtonElement>('[data-kind="pending_draft"] button')]
@@ -690,7 +691,7 @@ it('treats dismissing the guest sign-in prompt as cancel, so a later sign-in cre
   stubGuestApi();
   await mountApp();
 
-  const entry = [...host.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Open and edit'));
+  const entry = [...document.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Open and edit'));
   await act(async () => entry!.click());
   await settle();
   expect(readAuthPendingDraft()).toMatchObject({ action: 'use_template', autoResume: true });

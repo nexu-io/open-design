@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useI18n } from '../i18n/I18n';
 import { reportAdsClick } from './adsTracking';
 
@@ -545,50 +546,55 @@ export function AdsHeroKitStage({
       </div>
 
       {/* Micro Product Thumbnail Dock + Quiet Auto-Cycle Progress */}
-      <div
-        className="om-kit-thumb-dock"
-        role="tablist"
-        aria-label={t('Switch sample kit')}
-        onMouseEnter={() => setDockHovered(true)}
-        onMouseLeave={() => setDockHovered(false)}
+      <Tabs
+        variant="text"
+        size="mini"
+        value={activeCase.id}
+        onValueChange={next => {
+          const nextIdx = KIT_CASES.findIndex(item => item.id === String(next));
+          if (nextIdx >= 0 && nextIdx !== caseIdx) {
+            reportAdsClick('ads_hero', 'slide_select', { filterValue: KIT_CASES[nextIdx]!.id, position: nextIdx });
+            transitionToCase(nextIdx);
+          }
+        }}
+        className="contents"
       >
-        {KIT_CASES.map((item, idx) => {
-          const isActive = idx === caseIdx;
-          const label = t(item.labelKey);
-          return (
-            <Button
-              variant="plain"
-              key={item.id}
-              type="button"
-              role="tab"
-              className="om-kit-thumb-btn"
-              aria-selected={isActive}
-              aria-label={label}
-              data-active={isActive ? 'true' : 'false'}
-              onClick={() => {
-                if (idx !== caseIdx) {
-                  reportAdsClick('ads_hero', 'slide_select', { filterValue: item.id, position: idx });
-                  transitionToCase(idx);
-                }
-              }}
-            >
-              <span className="om-kit-thumb-img">
-                <img
-                  src={item.srcImg}
-                  alt=""
-                  decoding="async"
-                  fetchPriority={isActive && active ? 'high' : 'low'}
-                  draggable={false}
-                />
-              </span>
-              <span className="om-kit-thumb-tip" aria-hidden="true">{label}</span>
-              <span className="om-kit-thumb-prog" aria-hidden="true">
-                <i ref={isActive ? activeProgRef : undefined} />
-              </span>
-            </Button>
-          );
-        })}
-      </div>
+        <TabsList
+          className="om-kit-thumb-dock"
+          aria-label={t('Switch sample kit')}
+          activateOnFocus={false}
+          onMouseEnter={() => setDockHovered(true)}
+          onMouseLeave={() => setDockHovered(false)}
+        >
+          {KIT_CASES.map((item, idx) => {
+            const isActive = idx === caseIdx;
+            const label = t(item.labelKey);
+            return (
+              <TabsTrigger
+                key={item.id}
+                value={item.id}
+                className="om-kit-thumb-btn"
+                aria-label={label}
+                data-active={isActive ? 'true' : undefined}
+              >
+                <span className="om-kit-thumb-img">
+                  <img
+                    src={item.srcImg}
+                    alt=""
+                    decoding="async"
+                    fetchPriority={isActive && active ? 'high' : 'low'}
+                    draggable={false}
+                  />
+                </span>
+                <span className="om-kit-thumb-tip" aria-hidden="true">{label}</span>
+                <span className="om-kit-thumb-prog" aria-hidden="true">
+                  <i ref={isActive ? activeProgRef : undefined} />
+                </span>
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
+      </Tabs>
     </div>
   );
 }

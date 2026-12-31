@@ -2,7 +2,7 @@ import type { FeishuRegistrationDomain } from '../../../../shared/channels';
 import { Button } from 'open-design-ui/button';
 import { Popover } from '../../components/ui/Popover';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiInformationLine } from 'open-design-ui/icons';
 import { resolveConsoleLink } from './channelSettingsConfig';
 
 export type FeishuVisibilityPopoverProps = {
@@ -39,7 +39,7 @@ export function FeishuVisibilityPopover({ domain, triggerLabel }: FeishuVisibili
       trigger={
         <Button variant="plain" type="button" className="om-channel-info-trigger">
           <span>{triggerLabel}</span>
-          <RemixIcon name="information-line" size={13} />
+          <RiInformationLine size={13} />
         </Button>
       }
     >

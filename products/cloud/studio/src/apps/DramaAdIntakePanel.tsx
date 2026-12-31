@@ -16,7 +16,7 @@ import { Tab, Tabs, TabsList } from '../components/ui/Tabs';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useUnsentContent } from '../motion/unsentContent';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiAddLine, RiArrowDownSLine, RiArrowRightSLine, RiCloseLine, RiDeleteBinLine, RiErrorWarningLine, RiImageLine, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
 import type { CloudAccountSummary } from '../motion/AccountSettings';
 import { CreationModelPicker } from '../motion/GenerationModelPickers';
 import {
@@ -110,7 +110,7 @@ function ProductPhotoField({ photo, submitting, onProductPhotoChange, onPreviewP
           variant="ghost"
           size="sm"
           type="button"
-          icon={<RemixIcon name="image-line" size={14} />}
+          icon={<RiImageLine size={14} />}
           disabled={submitting}
           onClick={() => input.current?.click()}
         >
@@ -132,7 +132,7 @@ function ProductPhotoField({ photo, submitting, onProductPhotoChange, onPreviewP
       <div className="od-wa-product-info" aria-live="polite">
         {error ? (
           <span className="od-wa-script-warning">
-            <RemixIcon name="error-warning-line" size={13} />
+            <RiErrorWarningLine size={13} />
             {error}
           </span>
         ) : photo?.status === 'uploading' ? t('Uploading reference...') : (
@@ -150,7 +150,7 @@ function ProductPhotoField({ photo, submitting, onProductPhotoChange, onPreviewP
               size="sm"
               type="button"
               aria-label={t('Replace product photo')}
-              icon={<RemixIcon name="upload-2-line" size={14} />}
+              icon={<RiUpload2Line size={14} />}
               disabled={submitting}
               onClick={() => input.current?.click()}
             />
@@ -161,7 +161,7 @@ function ProductPhotoField({ photo, submitting, onProductPhotoChange, onPreviewP
               size="sm"
               type="button"
               aria-label={t('Remove product photo')}
-              icon={<RemixIcon name="close-line" size={14} />}
+              icon={<RiCloseLine size={14} />}
               disabled={submitting}
               onClick={() => onProductPhotoChange(null)}
             />
@@ -369,11 +369,11 @@ export function DramaAdIntakePanel({
           }}
         >
           <span className="od-wa-draft-name">{draftTitle(item)}</span>
-          {hasImage && <RemixIcon name="image-line" size={13} />}
-          {(warning || item.plan.warnings.length > 0) && <RemixIcon name="error-warning-line" size={13} />}
+          {hasImage && <RiImageLine size={13} />}
+          {(warning || item.plan.warnings.length > 0) && <RiErrorWarningLine size={13} />}
           {item.aspectRatio === '16:9' && <span className="od-wa-mono">{item.aspectRatio}</span>}
           {item.sec > 0 && <span className="od-wa-draft-dur od-wa-mono">{`≈${t('{duration}s', { duration: item.sec })}`}</span>}
-          <RemixIcon name={expanded ? 'arrow-down-s-line' : 'arrow-right-s-line'} size={16} />
+          {expanded ? <RiArrowDownSLine size={16} /> : <RiArrowRightSLine size={16} />}
         </Button>
       </div>
     );
@@ -401,7 +401,7 @@ export function DramaAdIntakePanel({
               size="sm"
               type="button"
               aria-label={t('Remove')}
-              icon={<RemixIcon name="delete-bin-line" size={13} />}
+              icon={<RiDeleteBinLine size={13} />}
               onClick={onRemoveActiveDraft}
             />
           </Tooltip>
@@ -478,7 +478,7 @@ export function DramaAdIntakePanel({
             )}
             {plan.warnings.map((warning) => (
               <span key={warning} className="od-wa-script-warning">
-                <RemixIcon name="error-warning-line" size={13} />
+                <RiErrorWarningLine size={13} />
                 {warning === 'dense'
                   ? activeDraft.timingMode === 'original'
                     ? t('Dialogue may sound rushed. Uncheck “{option}” to adjust timing automatically.', { option: t('Use original timing') })
@@ -506,7 +506,7 @@ export function DramaAdIntakePanel({
             variant="ghost"
             size="sm"
             type="button"
-            icon={<RemixIcon name="add-line" size={13} />}
+            icon={<RiAddLine size={13} />}
             onClick={onAddBlankDraft}
           >
             {t('New script')}
@@ -531,7 +531,7 @@ export function DramaAdIntakePanel({
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleDrop}
         >
-          <RemixIcon name="upload-2-line" size={14} />
+          <RiUpload2Line size={14} />
           <span>{t('Drop DOCX / TXT · Auto-split batch')}</span>
         </Button>
 
@@ -691,13 +691,13 @@ export function DramaAdIntakePanel({
         <div className="od-wa-est-sub">
           {tooManyScripts && (
             <span className="od-wa-script-warning" role="alert">
-              <RemixIcon name="error-warning-line" size={13} />
+              <RiErrorWarningLine size={13} />
               {t('Select up to {limit} scripts per batch.', { limit: MAX_BATCH_ITEMS })}
             </span>
           )}
           {!tooManyScripts && batchWarning && (
             <span className="od-wa-script-warning" role="alert">
-              <RemixIcon name="error-warning-line" size={13} />
+              <RiErrorWarningLine size={13} />
               {batchWarning}
             </span>
           )}
@@ -722,7 +722,7 @@ export function DramaAdIntakePanel({
           type="button"
           className="od-wa-cta-full"
           loading={submitting}
-          icon={<RemixIcon name="sparkling-line" size={15} />}
+          icon={<RiSparklingLine size={15} />}
           disabled={disabled}
           onClick={() => {
             if (!prices.current()) return;

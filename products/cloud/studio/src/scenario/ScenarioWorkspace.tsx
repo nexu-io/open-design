@@ -71,7 +71,7 @@ import {
   type StepOutputToolbarState,
 } from './scenarioWorkspaceHelpers';
 import './scenarioStyles';
-import { RiArrowLeftLine, RiArrowRightLine, RiDownload2Line, RiErrorWarningLine, RiHistoryLine, RiRobotLine, RiRouteLine, RiStackLine, RiTimeLine } from 'open-design-ui/icons';
+import { RiArrowLeftLine, RiArrowRightLine, RiDownload2Line, RiErrorWarningLine, RiHistoryLine, RiLoader4Line, RiRobotLine, RiRouteLine, RiSparklingLine, RiStackLine, RiTimeLine } from 'open-design-ui/icons';
 
 export type { ScenarioWorkspaceProps };
 
@@ -1329,17 +1329,11 @@ export function ScenarioWorkspace({
                         }
                         aria-pressed={outputPopoverOpen}
                         icon={
-                          <RemixIcon
-                            name={
-                              outputMeta.status === 'running'
-                                ? 'loader-4-line'
-                                : outputMeta.status === 'failed'
-                                  ? 'error-warning-line'
-                                  : 'sparkling-line'
-                            }
-                            size={15}
-                            className={outputMeta.status === 'running' ? 'om-scenario-spin' : undefined}
-                          />
+                          outputMeta.status === 'running'
+                            ? <RiLoader4Line size={15} className="om-scenario-spin" />
+                            : outputMeta.status === 'failed'
+                              ? <RiErrorWarningLine size={15} />
+                              : <RiSparklingLine size={15} />
                         }
                       />
                     }

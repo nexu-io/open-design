@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Checkbox } from 'open-design-ui/checkbox';
+import { Modal } from 'open-design-ui/modal';
 import {
   RiCloseLine,
   RiDeleteBinLine,
@@ -463,25 +464,17 @@ export function CloudDesignFilesView({
       )}
 
       {confirmOpen && (
-        <div className={styles.designFilesDialogBackdrop} role="presentation" onClick={() => !actionBusy && setConfirmOpen(false)}>
-          <div
-            className={styles.designFilesDialog}
-            role="dialog"
-            aria-modal="true"
-            aria-label={copy.confirmTitle}
-            data-testid="cloud-design-files-delete-dialog"
-            onClick={e => e.stopPropagation()}
-          >
-            <h3>{copy.confirmTitle}</h3>
-            <p>{copy.confirmBody(deletableList.length)}</p>
-            {hasProtectedEntrySelected && (
-              <p className={styles.designFilesReadOnlyHint}>{copy.confirmSkipEntry(project.entryPath)}</p>
-            )}
-            <ul className={styles.designFilesDeleteList}>
-              {deletableList.map(filePath => (
-                <li key={filePath}><bdi>{filePath}</bdi></li>
-              ))}
-            </ul>
+        <Modal
+          open
+          size="sm"
+          className="od-cloud-modal"
+          title={copy.confirmTitle}
+          confirmLoading={Boolean(actionBusy)}
+          labels={{ close: copy.cancel }}
+          onOpenChange={next => {
+            if (!next && !actionBusy) setConfirmOpen(false);
+          }}
+          footer={
             <div className={styles.designFilesDialogActions}>
               <Button
                 type="button"
@@ -504,8 +497,20 @@ export function CloudDesignFilesView({
                 {actionBusy === 'delete' ? copy.deleting : copy.confirmDelete}
               </Button>
             </div>
+          }
+        >
+          <div data-testid="cloud-design-files-delete-dialog">
+            <p>{copy.confirmBody(deletableList.length)}</p>
+            {hasProtectedEntrySelected && (
+              <p className={styles.designFilesReadOnlyHint}>{copy.confirmSkipEntry(project.entryPath)}</p>
+            )}
+            <ul className={styles.designFilesDeleteList}>
+              {deletableList.map(filePath => (
+                <li key={filePath}><bdi>{filePath}</bdi></li>
+              ))}
+            </ul>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

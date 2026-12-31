@@ -1287,30 +1287,31 @@ export const Director3DWorkbench: React.FC<Director3DWorkbenchProps> = ({ nodeId
 
         {/* Center View Mode Switcher */}
         <div className="otv-d3d-header-center">
-          <div className="otv-d3d-segmented" role="tablist" aria-label={isZh ? '视口模式' : 'View mode'}>
-            <Button
-              type="button"
-              variant="plain"
-              size="xs"
-              className={cn('otv-d3d-seg-btn', viewMode === 'director' && 'active')}
-              onClick={() => setViewMode('director')}
-              data-testid="d3d-mode-director"
-            >
-              <RiFocusMode size={12} aria-hidden="true" />
-              <span>{isZh ? '导演视角' : 'Director View'}</span>
-            </Button>
-            <Button
-              type="button"
-              variant="plain"
-              size="xs"
-              className={cn('otv-d3d-seg-btn', viewMode === 'camera' && 'active')}
-              onClick={() => setViewMode('camera')}
-              data-testid="d3d-mode-camera"
-            >
-              <RiCameraLensLine size={12} aria-hidden="true" />
-              <span>{isZh ? '机位视角' : 'Camera View'}</span>
-            </Button>
-          </div>
+          <Tabs
+            variant="text"
+            size="mini"
+            value={viewMode}
+            onValueChange={(value) => setViewMode(value as DirectorViewMode)}
+          >
+            <TabsList className="otv-d3d-segmented" aria-label={isZh ? '视口模式' : 'View mode'}>
+              <TabsTrigger
+                value="director"
+                className={cn('otv-d3d-seg-btn', viewMode === 'director' && 'active')}
+                data-testid="d3d-mode-director"
+              >
+                <RiFocusMode size={12} aria-hidden="true" />
+                <span>{isZh ? '导演视角' : 'Director View'}</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="camera"
+                className={cn('otv-d3d-seg-btn', viewMode === 'camera' && 'active')}
+                data-testid="d3d-mode-camera"
+              >
+                <RiCameraLensLine size={12} aria-hidden="true" />
+                <span>{isZh ? '机位视角' : 'Camera View'}</span>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
           {viewMode === 'camera' && (
             <SelectDropdown
               variant="ghost"

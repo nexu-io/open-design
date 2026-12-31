@@ -10,13 +10,16 @@ describe("PromptPreviewModal", () => {
   it("gives the prompt editor a stable accessible name", () => {
     const prompt = "Change the title";
     const title = "Example";
-    const host = mountHost(<PromptPreviewModal title={title} prompt={prompt} onClose={() => {}} />);
-    const dialog = host.querySelector('[role="dialog"]');
-    const textarea = host.querySelector("textarea");
+    mountHost(<PromptPreviewModal title={title} prompt={prompt} onClose={() => {}} />);
+    const dialog = document.querySelector('[role="dialog"]');
+    const labelledBy = dialog?.getAttribute("aria-labelledby");
+    const dialogName = dialog?.getAttribute("aria-label")
+      ?? (labelledBy ? document.getElementById(labelledBy)?.textContent?.trim() : null);
+    const textarea = document.querySelector("textarea");
 
-    expect(dialog?.getAttribute("aria-label")).toBe("Ask agent: Example");
+    expect(dialogName).toBe("Ask agent: Example");
     expect(textarea?.getAttribute("aria-label")).toBe("Prompt");
     expect(textarea?.getAttribute("aria-label")).not.toBe(prompt);
-    expect(textarea?.getAttribute("aria-label")).not.toBe(dialog?.getAttribute("aria-label"));
+    expect(textarea?.getAttribute("aria-label")).not.toBe(dialogName);
   });
 });

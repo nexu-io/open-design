@@ -1,5 +1,4 @@
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import qrcode from 'qrcode-generator';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { HtmlCommunityCategory, HtmlCommunityItem } from '../../../../shared/html-community';
@@ -9,7 +8,7 @@ import {
   type HtmlCommunityLocale,
 } from '../../../../shared/localized-html-community';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiCheckboxCircleFill, RiCheckLine, RiDownload2Line, RiExternalLinkLine, RiFileCopyLine, RiFireLine, RiLink, RiShareForwardLine, RiSparklingFill, RiUser3Line } from 'open-design-ui/icons';
 import { copyTextToClipboard } from '../../utils/clipboard';
 import { buildShareOnXUrl } from './htmlDropIngestion';
 import { useAuthorPreview } from './useAuthorPreview';
@@ -324,7 +323,7 @@ export function HtmlUploadResultPanel({
               aria-label={t('Pop confetti')}
               onClick={() => onFireConfetti('celebrate')}
             >
-              <RemixIcon name="sparkling-fill" size={20} />
+              <RiSparklingFill size={20} />
             </Button>
             <div className="grid min-w-0 gap-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -364,7 +363,7 @@ export function HtmlUploadResultPanel({
             className="om-html-warm-soft-btn shrink-0"
             onClick={() => onFireConfetti('celebrate')}
           >
-            <RemixIcon name="sparkling-fill" size={13} />
+            <RiSparklingFill size={13} />
             <span>{t('Pop confetti')}</span>
           </Button>
         </div>
@@ -388,12 +387,12 @@ export function HtmlUploadResultPanel({
               <strong className="truncate text-xs font-semibold text-text-0">{item.title}</strong>
               {preview.open ? (
                 <Button type="button" variant="plain" className="om-html-warm-cta" onClick={preview.open}>
-                  <RemixIcon name="external-link-line" size={14} />
+                  <RiExternalLinkLine size={14} />
                   <span>{t('Open')}</span>
                 </Button>
               ) : <>
               <div className="om-html-link-url-row">
-                <RemixIcon name="link" size={14} />
+                <RiLink size={14} />
                 <span className="min-w-0 flex-1 truncate text-xs font-medium text-text-0" title={fullShareUrl}>
                   {fullShareUrl}
                 </span>
@@ -405,11 +404,11 @@ export function HtmlUploadResultPanel({
                   className="om-html-warm-cta om-html-warm-cta-shimmer"
                   onClick={() => void copyShareUrl()}
                 >
-                  <RemixIcon name={copied ? 'check-line' : 'file-copy-line'} size={14} />
+                  {copied ? <RiCheckLine size={14} /> : <RiFileCopyLine size={14} />}
                   <span>{t(copied ? 'Copied' : 'Copy link')}</span>
                 </Button>
                 <a href={fullShareUrl} target="_blank" rel="noopener noreferrer" className="om-html-warm-soft-btn om-html-link-anchor">
-                  <RemixIcon name="external-link-line" size={14} />
+                  <RiExternalLinkLine size={14} />
                   <span>{t('Open')}</span>
                 </a>
               </div>
@@ -422,7 +421,7 @@ export function HtmlUploadResultPanel({
                     className="om-html-warm-soft-btn om-html-link-anchor"
                     onClick={() => markShared(t('Share composer opened — your creation is ready for the spotlight!'))}
                   >
-                    <RemixIcon name="share-forward-line" size={14} />
+                    <RiShareForwardLine size={14} />
                     <span>{t('Share on X')}</span>
                   </a>
                 )}
@@ -433,7 +432,7 @@ export function HtmlUploadResultPanel({
 
             {!preview.open && (
               <div className="om-html-share-momentum" data-shared={justShared || undefined} role="status" aria-live="polite">
-                <RemixIcon name={justShared ? 'checkbox-circle-fill' : 'fire-line'} size={15} />
+                {justShared ? <RiCheckboxCircleFill size={15} /> : <RiFireLine size={15} />}
                 <span>{shareFeedback || t('Your page is live — share it with friends to collect likes & feedback!')}</span>
               </div>
             )}
@@ -447,7 +446,7 @@ export function HtmlUploadResultPanel({
                     <span className="text-xs text-text-muted">{t('Open right away on mobile or share in chat')}</span>
                   </div>
                   <Button type="button" size="sm" variant="plain" className="om-html-warm-soft-btn" onClick={saveQrImage}>
-                    <RemixIcon name="download-2-line" size={13} />
+                    <RiDownload2Line size={13} />
                     <span>{t('Save QR')}</span>
                   </Button>
                 </div>
@@ -513,16 +512,16 @@ export function HtmlUploadResultPanel({
             <strong className="truncate text-xs font-semibold text-text-0">{item.title}</strong>
             {preview.open ? (
               <Button type="button" variant="plain" className="om-html-warm-cta" onClick={preview.open}>
-                <RemixIcon name="external-link-line" size={14} />
+                <RiExternalLinkLine size={14} />
                 <span>{t('Open')}</span>
               </Button>
             ) : <>
             <div className="om-html-link-url-row">
-              <RemixIcon name="link" size={14} />
+              <RiLink size={14} />
               <span className="min-w-0 flex-1 truncate text-xs font-medium text-text-0" title={fullShareUrl}>
                 {fullShareUrl}
               </span>
-              <IconButton
+              <Button
                 type="button"
                 size="sm"
                 variant="plain"
@@ -531,12 +530,12 @@ export function HtmlUploadResultPanel({
                 aria-label={t(copied ? 'Copied' : 'Copy link')}
                 title={t(copied ? 'Copied' : 'Copy link')}
                 onClick={() => void copyShareUrl()}
-                icon={<RemixIcon name={copied ? 'check-line' : 'file-copy-line'} size={16} />}
+                icon={copied ? <RiCheckLine size={16} /> : <RiFileCopyLine size={16} />}
               />
             </div>
             <div className="om-html-share-actions">
               <a href={fullShareUrl} target="_blank" rel="noopener noreferrer" className="om-html-warm-soft-btn om-html-link-anchor">
-                <RemixIcon name="external-link-line" size={14} />
+                <RiExternalLinkLine size={14} />
                 <span>{t('Open')}</span>
               </a>
 
@@ -548,7 +547,7 @@ export function HtmlUploadResultPanel({
                   className="om-html-warm-soft-btn om-html-link-anchor"
                   onClick={() => onFireConfetti('share')}
                 >
-                  <RemixIcon name="share-forward-line" size={14} />
+                  <RiShareForwardLine size={14} />
                   <span>{t('Share on X')}</span>
                 </a>
               )}
@@ -558,7 +557,7 @@ export function HtmlUploadResultPanel({
           <StudioToastViewport {...preview.feedback} />
 
           <Button type="button" size="sm" variant="plain" className="om-html-warm-soft-btn w-full" onClick={onViewProfile}>
-            <RemixIcon name="user-3-line" size={14} />
+            <RiUser3Line size={14} />
             <span>{t('View in My Profile')}</span>
           </Button>
 
@@ -571,7 +570,7 @@ export function HtmlUploadResultPanel({
                   <span className="text-xs text-text-muted">{t('Open right away on mobile or share in chat')}</span>
                 </div>
                 <Button type="button" size="sm" variant="plain" className="om-html-warm-soft-btn" onClick={saveQrImage}>
-                  <RemixIcon name="download-2-line" size={13} />
+                  <RiDownload2Line size={13} />
                   <span>{t('Save QR')}</span>
                 </Button>
               </div>

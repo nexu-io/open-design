@@ -1,7 +1,8 @@
 import { useCloudFeatureEnabled, useExternalAgentSetupAvailable } from '../utils/cloudFeatures';
-import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
+import { Modal } from 'open-design-ui/modal';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { type LibraryAsset } from '../../../shared/asset-library';
 import { buildSuperAgentHandoff } from '../../../shared/capability-hub';
@@ -1514,18 +1515,21 @@ export default function WorkspaceSearchResults({
   if (inline) return results;
 
   return (
-      <Dialog.Root
+      <Modal
         open={open}
         onOpenChange={nextOpen => {
           setOpen(nextOpen);
           if (!nextOpen) setActiveKey(null);
         }}
+        title={t('Search workspace')}
+        labels={{ close: t('Dismiss') }}
+        footer={null}
+        className="om-od-modal-shell inset-0! top-0! left-0! translate-none! w-screen! h-dvh! max-w-none! max-h-none! pointer-events-none"
       >
-        {open && <Dialog.Portal>
-          <Dialog.Backdrop className="hf-overlay-backdrop om-command-backdrop" />
-          <Dialog.Popup
+        {open && (
+          <div
             aria-label={t('Search workspace')}
-            className="om-dialog om-workspace-search om-command-palette"
+            className="om-dialog om-workspace-search om-command-palette pointer-events-auto"
             onKeyDown={handlePaletteKeyDown}
           >
             <div className="om-command-header" data-searching={isSearching || undefined}>
@@ -1615,52 +1619,46 @@ export default function WorkspaceSearchResults({
             </div>
 
             <div className="om-command-footer">
-              <div
-                className="om-command-scopes"
-                role="tablist"
-                aria-label={t('Search scopes')}
-                onKeyDown={event => {
-                  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  const index = SEARCH_SCOPES.findIndex(tab => tab.id === scope);
-                  const nextIndex = (index + (event.key === 'ArrowRight' ? 1 : -1) + SEARCH_SCOPES.length) % SEARCH_SCOPES.length;
-                  const nextScope = SEARCH_SCOPES[nextIndex].id;
+              <Tabs
+                variant="text"
+                size="sm"
+                value={scope}
+                onValueChange={value => {
+                  const nextScope = value as SearchScope;
                   setScope(nextScope);
                   setActiveKey(null);
                   tracking.reportCommandPaletteScope(nextScope, scopeCounts[nextScope] ?? 0);
                 }}
+                className="min-w-0 flex-1 gap-0"
               >
-                {SEARCH_SCOPES.map(tab => (
-                  <Button
-                    key={tab.id}
-                    variant="plain"
-                    type="button"
-                    role="tab"
-                    aria-selected={scope === tab.id}
-                    className="om-nav-item om-command-scope-tab"
-                    onClick={() => {
-                      setScope(tab.id);
-                      setActiveKey(null);
-                      tracking.reportCommandPaletteScope(tab.id, scopeCounts[tab.id] ?? 0);
-                    }}
-                  >
-                    <RemixIcon name={tab.icon} size={13} />
-                    <span>{t(tab.label)}</span>
-                    {query && scopeCounts[tab.id] > 0 && (
-                      <span className="om-command-tab-count">{scopeCounts[tab.id]}</span>
-                    )}
-                  </Button>
-                ))}
-              </div>
+                <TabsList
+                  className="om-command-scopes"
+                  aria-label={t('Search scopes')}
+                  activateOnFocus
+                >
+                  {SEARCH_SCOPES.map(tab => (
+                    <TabsTrigger
+                      key={tab.id}
+                      value={tab.id}
+                      className="om-nav-item om-command-scope-tab"
+                    >
+                      <RemixIcon name={tab.icon} size={13} />
+                      <span>{t(tab.label)}</span>
+                      {query && scopeCounts[tab.id] > 0 && (
+                        <span className="om-command-tab-count">{scopeCounts[tab.id]}</span>
+                      )}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
               <div className="om-command-hints" aria-hidden="true">
                 <span><kbd className="om-command-kbd">↑↓</kbd> {t('Navigate')}</span>
                 <span><kbd className="om-command-kbd">↵</kbd> {t('Open')}</span>
                 <span><kbd className="om-command-kbd">Esc</kbd> {t('Close')}</span>
               </div>
             </div>
-          </Dialog.Popup>
-        </Dialog.Portal>}
-      </Dialog.Root>
+          </div>
+        )}
+      </Modal>
   );
 }

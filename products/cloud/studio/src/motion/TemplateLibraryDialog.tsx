@@ -5,6 +5,7 @@ import '../../../packages/design-system/studio/discovery.css';
 import '../../../packages/design-system/studio/media-detail.css';
 import { withTemplateAttribution } from '../../../shared/template-prompts';
 import { Input } from 'open-design-ui/input';
+import { Modal } from 'open-design-ui/modal';
 import { CategoryStrip } from './CategoryStrip';
 import { TemplateIndustryMenu } from './TemplateIndustryMenu';
 import { collectionFacet, formatCategories, industryCollection, type TemplateCollection } from './templateCollections';
@@ -19,7 +20,7 @@ import { GalleryIntro } from './GalleryIntro';
 import { BrandLogo } from "../../../packages/design-system/react/BrandLogo";
 import { GitHubMark } from '../../../packages/design-system/react/GitHubMark';
 import { templateRepositoryUrl } from './githubRepository';
-import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Fragment, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { BrandSeriesCard, BrandStoriesDialog } from './BrandStories';
 import { copyBrandInstruction, downloadMotionGuide } from './brandStoryActions';
 import { discoveryInsertions, groupBrandSeries, type BrandSeries } from './brandStoryData';
@@ -66,7 +67,7 @@ const emptyCampaignSearch: CampaignSearch = { query: '', filter: null };
 const toggleValue = (filters: Filters, key: Facet, value: string): Filters => ({ ...filters, [key]: filters[key]?.includes(value) ? filters[key]!.filter(item => item !== value) : [...(filters[key] ?? []), value] });
 const matchesFilters = (item: GalleryTemplate, filters: Filters, editable: boolean) => (!editable || isEditableTemplate(item)) && matchesGalleryFilters(filters, key => values(item, key as Facet));
 
-function MetadataTag({ label, onClick }: { label: string; onClick: () => void }) {
+function MetadataTag({ label, onClick, container }: { label: string; onClick: () => void; container: RefObject<HTMLElement | null> }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [overflow, setOverflow] = useState(false);
   useEffect(() => {
@@ -79,7 +80,7 @@ function MetadataTag({ label, onClick }: { label: string; onClick: () => void })
     document.fonts?.addEventListener('loadingdone', measure);
     return () => { observer.disconnect(); document.fonts?.removeEventListener('loadingdone', measure); };
   }, [label]);
-  return <Tooltip withinDialog label={label} disabled={!overflow} wrap><Button variant="plain" ref={ref} onClick={onClick}>{label}</Button></Tooltip>;
+  return <Tooltip withinDialog portalContainer={container} label={label} disabled={!overflow} wrap><Button variant="plain" ref={ref} onClick={onClick}>{label}</Button></Tooltip>;
 }
 
 function DetailMedia({ template }: { template: GalleryTemplate }) {
@@ -114,7 +115,11 @@ export function TemplateLibraryDialog(props: Props) {
   const [compareWithout, setCompareWithout] = useState('');
   const brandTrigger = useRef<HTMLButtonElement | null>(null);
   const { toasts, showToast, dismissToast } = useToast();
-  const dialog = useRef<HTMLDialogElement>(null), detail = useRef<HTMLDialogElement>(null);
+  const dialog = useRef<HTMLDivElement>(null), detail = useRef<HTMLDivElement>(null);
+  const [libraryEl, setLibraryEl] = useState<HTMLDivElement | null>(null);
+  const [detailEl, setDetailEl] = useState<HTMLDivElement | null>(null);
+  const setLibraryRef = useCallback((el: HTMLDivElement | null) => { dialog.current = el; setLibraryEl(el); }, []);
+  const setDetailRef = useCallback((el: HTMLDivElement | null) => { detail.current = el; setDetailEl(el); }, []);
   const libraryClose = useRef<HTMLButtonElement>(null);
   const detailInfo = useRef<HTMLDivElement>(null), search = useRef<HTMLInputElement>(null);
   const instructionText = useRef<HTMLElement>(null), libraryShown = useRef(false);
@@ -208,14 +213,14 @@ export function TemplateLibraryDialog(props: Props) {
   const reviewBody = useRef<HTMLDivElement>(null), reviewFooter = useRef<HTMLDivElement>(null), reviewScroll = useRef<HTMLDivElement>(null);
   const detailTitle = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (handoffPreview && preview && !guideOpen) detailTitle.current?.focus({ preventScroll: true });
-  }, [handoffPreview, preview?.id, guideOpen]);
+    if (handoffPreview && preview && !guideOpen && detailEl) detailTitle.current?.focus({ preventScroll: true });
+  }, [handoffPreview, preview?.id, guideOpen, detailEl]);
   useEffect(() => {
     if (!handoffPreview || !manualCopy || guideOpen) return;
     const field = instructionText.current?.querySelector('textarea');
     field?.focus({ preventScroll: true });
     field?.scrollIntoView({ block: 'center' });
-  }, [handoffPreview, manualCopy, guideOpen]);
+  }, [handoffPreview, manualCopy, guideOpen, detailEl]);
   useEffect(() => {
     const element = reviewFooter.current;
     if (!handoffPreview || !element || !detail.current) return;
@@ -223,7 +228,7 @@ export function TemplateLibraryDialog(props: Props) {
     measure();
     const observer = new ResizeObserver(measure); observer.observe(element);
     return () => observer.disconnect();
-  }, [handoffPreview, preview?.id, guideOpen]);
+  }, [handoffPreview, preview?.id, guideOpen, detailEl]);
   const [projectProgress, setProjectProgress] = useState<Record<string, TemplateOpenProgress>>(() => Object.fromEntries([
     ...pendingTemplateProjects().filter(item => item.originalProjectId === props.projectId).map(item => [item.templateId, { requestId: item.requestId, state: 'unknown' as const }]),
     ...preparedTemplateProjects().filter(item => item.originalProjectId === props.projectId || item.projectId === props.projectId).map(result => [result.templateId, { requestId: result.requestId, state: 'ready' as const, result }]),
@@ -231,6 +236,8 @@ export function TemplateLibraryDialog(props: Props) {
   const progressRef = useRef(projectProgress); progressRef.current = projectProgress;
   const previewLatest = useRef(preview); previewLatest.current = preview;
   const openLatest = useRef(props.open); openLatest.current = props.open;
+  const detailOpen = detailOnly ? props.open : Boolean(preview);
+  const detailOpenRef = useRef(detailOpen); detailOpenRef.current = detailOpen;
   const writeProgress = (id: string, progress: TemplateOpenProgress) => {
     progressRef.current = { ...progressRef.current, [id]: progress };
     setProjectProgress(progressRef.current);
@@ -266,7 +273,7 @@ export function TemplateLibraryDialog(props: Props) {
       tracking.reportProjectResult(template, requestId, attemptId, 'create', 'success', view, result.projectId);
       forgetTemplateRequest(requestId);
       writeProgress(template.id, { requestId, state: 'ready', result });
-      if (openLatest.current && detail.current?.open && previewLatest.current?.id === template.id) void revealProject(template, result, view);
+      if (openLatest.current && detailOpenRef.current && previewLatest.current?.id === template.id) void revealProject(template, result, view);
     } catch (error) {
       if (error instanceof TemplatePreparationBlockedError) {
         forgetTemplateRequest(requestId);
@@ -306,7 +313,14 @@ export function TemplateLibraryDialog(props: Props) {
   const closeDetail = () => {
     if (preview) tracking.reportDetailAction(preview, 'close_detail', detailView.current);
     routeChange.current?.(null);
-    if (!detailOnly) detail.current?.close();
+    if (detailOnly) {
+      if (!routeChange.current) props.onClose();
+    } else {
+      setPreview(null);
+      setPrompt('');
+      setGuideOpen(false);
+      detailView.current = undefined;
+    }
   };
   // Tracking state. Ids tie one detail view, one copy and one search to the events that follow from them.
   const detailView = useRef<DetailView | undefined>(undefined), searchId = useRef<string | undefined>(undefined), reportedQuery = useRef('');
@@ -326,25 +340,22 @@ export function TemplateLibraryDialog(props: Props) {
   }, [props.open, props.busy, showToast, dismissToast]);
   useEffect(() => {
     if (!props.open) { libraryShown.current = false; setReferenceTrigger(null); return; }
-    const openedDialog = dialog.current;
     const trigger = props.returnFocus ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    const openedDetail = detail.current;
-    if (detailOnly) openedDetail?.showModal();
-    else if (!props.inWorkspace) openedDialog?.showModal();
-    if (openedDialog?.open && !libraryShown.current) { libraryShown.current = true; tracking.reportLibraryShown(currentSearchContext.current.read()); }
-    if (openedDialog?.querySelector('[data-black-friday] h1') !== document.activeElement) libraryClose.current?.focus({ preventScroll: true });
+    if (!detailOnly && !libraryShown.current) { libraryShown.current = true; tracking.reportLibraryShown(currentSearchContext.current.read()); }
     return () => {
-      openedDetail?.close();
-      if (!props.inWorkspace) openedDialog?.close();
       setPreview(null);
       setPriority(null); setFiltersOpen(false);
-      if (trigger?.isConnected && (!props.inWorkspace || document.activeElement === document.body || openedDialog?.contains(document.activeElement))) trigger.focus({ preventScroll: true });
+      if (trigger?.isConnected && (!props.inWorkspace || document.activeElement === document.body || dialog.current?.contains(document.activeElement))) trigger.focus({ preventScroll: true });
     };
   }, [props.open, props.returnFocus, props.inWorkspace, detailOnly]);
   useEffect(() => {
+    if (props.open && libraryEl && libraryEl.querySelector('[data-black-friday] h1') !== document.activeElement) {
+      libraryClose.current?.focus({ preventScroll: true });
+    }
+  }, [props.open, libraryEl]);
+  useEffect(() => {
     if (!props.open) return;
     setBrandStory(null); setFacetsSelected({}); setBrandFilter(false); setCompareWithout(''); setLibraryQuery(''); setCampaignSearch(emptyCampaignSearch); setSettledKeyword(''); setRecoveryExpanded(false); setPreview(null);
-    if (dialog.current) detail.current?.close();
     searchId.current = undefined; reportedQuery.current = ''; pendingResult.current = undefined; shownCards.current.clear(); seriesLists.current.clear(); shownSeries.current.clear();
   }, [props.open, locale]);
   const available = useMemo(() => facets.map(([key, label]) => ({ key, label, values: [...new Set(catalog.flatMap(item => values(item, key)))] })).filter(facet => facet.values.length), [catalog]);
@@ -570,14 +581,13 @@ export function TemplateLibraryDialog(props: Props) {
     if (reviewBody.current) reviewBody.current.scrollTop = 0;
     if (reviewScroll.current) reviewScroll.current.scrollTop = 0;
     if (detail.current) detail.current.scrollTop = 0;
-    if (!detail.current?.open) {
-      if (handoffPreview && !props.inWorkspace && dialog.current?.open) { dialog.current.close(); dialog.current.show(); }
-      detail.current?.showModal();
-    }
-  }, [handoffPreview, props.inWorkspace]);
+  }, [listContext]);
   useEffect(() => {
     if (!props.open || props.templateId === undefined) return;
-    if (!props.templateId) { detail.current?.close(); return; }
+    if (!props.templateId) {
+      setPreview(null); setPrompt(''); setGuideOpen(false); detailView.current = undefined;
+      return;
+    }
     const item = catalog.find(template => template.id === props.templateId)
       ?? (initialTemplate?.id === props.templateId ? initialTemplate : null)
       ?? blackFridayReference(props.templateId, locale);
@@ -612,7 +622,7 @@ export function TemplateLibraryDialog(props: Props) {
     const threshold = 0.01; // A positive threshold notifies again after zero-area edge contact.
     let visible = false;
     const report = () => {
-      if (!visible || document.hidden || !detail.current?.open || detailView.current?.id !== view.id || instructionShown.current === view.id) return;
+      if (!visible || document.hidden || !detailOpenRef.current || detailView.current?.id !== view.id || instructionShown.current === view.id) return;
       instructionShown.current = view.id; tracking.reportInstructionShown(preview, view); observer.disconnect();
     };
     const observer = new IntersectionObserver(entries => {
@@ -621,7 +631,7 @@ export function TemplateLibraryDialog(props: Props) {
     observer.observe(target);
     document.addEventListener('visibilitychange', report);
     return () => { observer.disconnect(); document.removeEventListener('visibilitychange', report); };
-  }, [props.open, preview, prompt, manualCopy, promptExpanded, guideOpen]);
+  }, [props.open, preview, prompt, manualCopy, promptExpanded, guideOpen, detailEl]);
   useEffect(() => {
     setCopiedHandoff(false);
     if (!preview || !externalAgentSetup) return;
@@ -802,10 +812,30 @@ export function TemplateLibraryDialog(props: Props) {
     }} />}
   </>;
   const previewDialog = <>
-    <dialog ref={detail} className={`${styles.detail} ${handoffPreview ? styles.reviewDetail : ''}`} aria-label={t('Template preview')} onCancel={event => { if (event.target !== detail.current) return; event.preventDefault(); if (handoffPreview && guideOpen) setGuideOpen(false); else closeDetail(); }} onClose={event => { if (event.target !== detail.current || detail.current?.open) return; setPreview(null); setPrompt(''); setGuideOpen(false); detailView.current = undefined; if (!detailOnly && handoffPreview && !props.inWorkspace && openLatest.current) { dialog.current?.close(); dialog.current?.showModal(); } }} onKeyDown={event => {
-      if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, video')) return;
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); navigate(event.key === 'ArrowLeft' ? -1 : 1); }
-    }}>
+    <Modal
+      open={detailOpen}
+      title={t('Template preview')}
+      footer={null}
+      className={handoffPreview
+        ? 'om-od-modal-shell'
+        : 'om-od-modal-shell top-(--om-desktop-safe-top,0px)! left-0! translate-none! w-screen! h-[calc(100dvh-var(--om-desktop-safe-top,0px))]! max-w-none! max-h-none!'}
+      onOpenChange={open => {
+        if (!open) {
+          if (handoffPreview && guideOpen) setGuideOpen(false);
+          else closeDetail();
+        }
+      }}
+    >
+      <div className={`${styles.library} contents!`} data-motion-template-detail={detailOnly ? '' : undefined}>
+        <div
+          ref={setDetailRef}
+          data-template-preview=""
+          className={`${styles.detail} ${handoffPreview ? `${styles.reviewDetail} static! w-[calc(100vw-32px)]! h-[calc(100dvh-32px)]!` : 'static! size-full!'}`}
+          onKeyDown={event => {
+            if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, video')) return;
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); navigate(event.key === 'ArrowLeft' ? -1 : 1); }
+          }}
+        >
       {detailOnly && !preview && <div className={styles.empty}>
         {error || missingTemplate ? <p role="alert">{t(error || 'This template is no longer available.')}</p>
           : <p role="status">{t('Loading preview…')}</p>}
@@ -825,10 +855,10 @@ export function TemplateLibraryDialog(props: Props) {
         </div>
         <div ref={detailInfo} className={styles.detailInfo}>
           <div className={styles.detailNav}>
-            <Tooltip withinDialog wrap label={t('Close template preview')}><Button variant="plain" className={styles.iconButton} autoFocus={!handoffPreview} onClick={closeDetail} aria-label={t('Close template preview')}><RiCloseLine size={20} className="motion-icon" /></Button></Tooltip>
+            <Tooltip withinDialog portalContainer={detail} wrap label={t('Close template preview')}><Button variant="plain" className={styles.iconButton} autoFocus={!handoffPreview} onClick={closeDetail} aria-label={t('Close template preview')}><RiCloseLine size={20} className="motion-icon" /></Button></Tooltip>
             <span className={styles.detailCount}>{previewIndex >= 0 ? `${previewIndex + 1} / ${galleryItems.length}` : t('Related templates')}</span>
-            <Tooltip withinDialog wrap label={t('Previous template')}><Button variant="plain" className={styles.iconButton} disabled={galleryItems.length < 2} onClick={() => navigate(-1)} aria-label={t('Previous template')}><RiArrowLeftLine size={18} className="motion-icon" /></Button></Tooltip>
-            <Tooltip withinDialog wrap label={t('Next template')}><Button variant="plain" className={styles.iconButton} disabled={galleryItems.length < 2} onClick={() => navigate(1)} aria-label={t('Next template')}><RiArrowRightLine size={18} className="motion-icon" /></Button></Tooltip>
+            <Tooltip withinDialog portalContainer={detail} wrap label={t('Previous template')}><Button variant="plain" className={styles.iconButton} disabled={galleryItems.length < 2} onClick={() => navigate(-1)} aria-label={t('Previous template')}><RiArrowLeftLine size={18} className="motion-icon" /></Button></Tooltip>
+            <Tooltip withinDialog portalContainer={detail} wrap label={t('Next template')}><Button variant="plain" className={styles.iconButton} disabled={galleryItems.length < 2} onClick={() => navigate(1)} aria-label={t('Next template')}><RiArrowRightLine size={18} className="motion-icon" /></Button></Tooltip>
           </div>
           <div ref={reviewBody} className={styles.detailBody}>
             <h2 ref={detailTitle} tabIndex={handoffPreview ? -1 : undefined} className="om-media-detail-title">{preview.title}</h2>
@@ -859,7 +889,7 @@ export function TemplateLibraryDialog(props: Props) {
             </header>{(manualCopy ? <textarea className={styles.manualCopy} readOnly rows={8} value={manualCopy} aria-label={t('Content to copy')} onFocus={event => event.currentTarget.select()} /> : prompt ? <p className={promptExpanded ? styles.fullInstruction : styles.shortInstruction}>{prompt}</p> : promptError ? <div className={styles.promptFailure} role="status">{t('Could not load the instruction.')}<Button variant="plain" onClick={() => retryPrompt(value => value + 1)}>{t('Retry')}</Button></div> : <div className={styles.promptSkeleton} role="status" aria-label={t('Loading instruction…')}>{[100, 94, 100, 86, 62].map((width, index) => <Skeleton key={index} style={{ width: `${width}%`, height: 10 }} />)}</div>)}<Button variant="plain" disabled={!prompt} className={`om-text-link ${styles.expandInstruction}`} data-quiet aria-expanded={promptExpanded} onClick={() => { tracking.reportInstructionExpanded(preview, !promptExpanded, detailView.current); setPromptExpanded(!promptExpanded); }}>{t(promptExpanded ? 'Show less' : 'Show instruction')}<RiArrowDownSLine size={14} className="motion-icon" /></Button></section>}
             {!handoffPreview && <div className={styles.actions}>
               {isEditableTemplate(preview) && <Button size="sm" variant="ghost" className="om-button h-auto" data-primary disabled={props.busy || props.openingDisabled} onClick={() => { tracking.reportUseClicked(preview, 'open_edit', detailView.current); closeDetail(); props.onOpen(preview.id); }}>{t('Open and edit')}<RiArrowRightUpLine size={16} className="motion-icon" /></Button>}
-              {chrome?.openInSuperAgent && <Button size="sm" variant="ghost" className="om-button h-auto" onClick={() => { tracking.reportTemplateSuperAgentClicked(preview, detailView.current); requestTemplateSuperAgent({ guestMode: props.guestMode, chrome, templateId: preview.id, onOpen: () => { openLatest.current = false; detail.current?.close(); dialog.current?.close(); chrome.openInSuperAgent!(buildSuperAgentHandoff({ kind: 'motion-template', id: preview.id, title: preview.title, subtitle: preview.subtitle || preview.collection, previewUrl: preview.posterUrl, workflow: templateWorkflow(preview), tags: preview.tags }, { hiddenInstructions: prompt || undefined, locale, autoSend: true })); } }); }}><RiSparklingLine size={16} />{t('Run in Super Agent')}</Button>}
+              {chrome?.openInSuperAgent && <Button size="sm" variant="ghost" className="om-button h-auto" onClick={() => { tracking.reportTemplateSuperAgentClicked(preview, detailView.current); requestTemplateSuperAgent({ guestMode: props.guestMode, chrome, templateId: preview.id, onOpen: () => { openLatest.current = false; setPreview(null); chrome.openInSuperAgent!(buildSuperAgentHandoff({ kind: 'motion-template', id: preview.id, title: preview.title, subtitle: preview.subtitle || preview.collection, previewUrl: preview.posterUrl, workflow: templateWorkflow(preview), tags: preview.tags }, { hiddenInstructions: prompt || undefined, locale, autoSend: true })); } }); }}><RiSparklingLine size={16} />{t('Run in Super Agent')}</Button>}
               {externalAgentSetup && <div className={styles.recreateActions}>
                 <Button size="sm" variant="ghost" className="om-button h-auto" data-primary={!isEditableTemplate(preview) || undefined} disabled={!prompt} onClick={() => void copy()}>{t(cloudWeb ? 'Copy for local Agent' : 'Recreate template')}<RiSparklingLine size={16} className="motion-icon" /></Button>
                 <Tooltip withinDialog wrap label={t('Recreate and submit')}><Button variant="plain" className={`om-button ${styles.submitTemplate}`} disabled={!prompt} onClick={() => void copy(true)} aria-label={t('Recreate and submit')}><RiGitBranchLine size={17} className="motion-icon" /></Button></Tooltip>
@@ -874,7 +904,7 @@ export function TemplateLibraryDialog(props: Props) {
             <dl className={styles.metadata} hidden={handoffPreview}>
               {preview.duration != null && <div><dt>{t('Duration')}</dt><dd>{t('{value}s', { value: Number(preview.duration.toFixed(1)) })}</dd></div>}
               {(preview.width || preview.ratio) && <div><dt>{t('Aspect ratio')}</dt><dd>{templateRatio(preview)}</dd></div>}
-              {facets.filter(([key]) => !['duration', 'ratio'].includes(key)).map(([key, label]) => values(preview, key).length > 0 && <div key={key}><dt>{t(label)}</dt><dd>{values(preview, key).map(value => <MetadataTag key={value} label={key === 'brand' ? value : t(value)} onClick={() => filterBy(key, value)} />)}</dd></div>)}
+              {facets.filter(([key]) => !['duration', 'ratio'].includes(key)).map(([key, label]) => values(preview, key).length > 0 && <div key={key}><dt>{t(label)}</dt><dd>{values(preview, key).map(value => <MetadataTag key={value} container={detail} label={key === 'brand' ? value : t(value)} onClick={() => filterBy(key, value)} />)}</dd></div>)}
             </dl>
             {preview.projectFileUrl && <div className={styles.projectActions}><a href={preview.projectFileUrl} target="_blank" rel="noreferrer" onClick={() => tracking.reportDownloadClicked(preview, 'download_project', undefined, detailView.current)}>{t('Download OpenMotion project')}<RiArrowRightUpLine size={14} className="motion-icon" /></a></div>}
             {!handoffPreview && (preview.styleDescription || preview.reviewFocus || preview.motionGuideUrl) && <section className={styles.guide} aria-label={t('Motion guide')}>
@@ -889,7 +919,7 @@ export function TemplateLibraryDialog(props: Props) {
               {externalAgentSetup && copiedHandoff && <TemplateCopiedHandoffCard mode={cloudWeb ? 'cloud' : 'local'} onOpenConnections={chrome ? () => { closeDetail(); chrome.openConnections('home_composer'); } : undefined} onDismiss={() => setCopiedHandoff(false)} />}
               <div className={styles.handoffActions}>
                 {isEditableTemplate(preview) && <><p>{t('A separate project keeps your current work intact. Replace the sample content after opening.')}</p><Button size="sm" variant="ghost" className="om-button h-auto" data-primary disabled={props.busy || props.openingDisabled || ['creating', 'opening', 'unknown'].includes(projectProgress[preview.id]?.state)} onClick={() => void prepareProject(preview)}>{t(projectProgress[preview.id]?.state === 'creating' ? 'Creating project…' : projectProgress[preview.id]?.state === 'opening' ? 'Opening project…' : projectProgress[preview.id]?.result ? 'Continue editing this project' : 'Open and edit')}<RiArrowRightUpLine size={16} className="motion-icon" /></Button></>}
-                {chrome?.openInSuperAgent && <Button size="sm" variant="ghost" className="om-button h-auto" onClick={() => { tracking.reportTemplateSuperAgentClicked(preview, detailView.current); requestTemplateSuperAgent({ guestMode: props.guestMode, chrome, templateId: preview.id, onOpen: () => { openLatest.current = false; detail.current?.close(); dialog.current?.close(); chrome.openInSuperAgent!(buildSuperAgentHandoff({ kind: 'motion-template', id: preview.id, title: preview.title, subtitle: preview.subtitle || preview.collection, previewUrl: preview.posterUrl, workflow: templateWorkflow(preview), tags: preview.tags }, { hiddenInstructions: prompt || undefined, locale, autoSend: true })); } }); }}><RiSparklingLine size={16} />{t('Run in Super Agent')}</Button>}
+                {chrome?.openInSuperAgent && <Button size="sm" variant="ghost" className="om-button h-auto" onClick={() => { tracking.reportTemplateSuperAgentClicked(preview, detailView.current); requestTemplateSuperAgent({ guestMode: props.guestMode, chrome, templateId: preview.id, onOpen: () => { openLatest.current = false; setPreview(null); chrome.openInSuperAgent!(buildSuperAgentHandoff({ kind: 'motion-template', id: preview.id, title: preview.title, subtitle: preview.subtitle || preview.collection, previewUrl: preview.posterUrl, workflow: templateWorkflow(preview), tags: preview.tags }, { hiddenInstructions: prompt || undefined, locale, autoSend: true })); } }); }}><RiSparklingLine size={16} />{t('Run in Super Agent')}</Button>}
                 {externalAgentSetup && <div className={styles.recreateActions}>
                   <Button size="sm" variant="ghost" className="om-button h-auto" data-primary={!isEditableTemplate(preview) || undefined} disabled={!prompt} onClick={() => void copy()}>{t(cloudWeb ? 'Copy for local Agent' : 'Recreate this template')}<RiSparklingLine size={16} className="motion-icon" /></Button>
                   <Tooltip withinDialog wrap label={t('Contribute a template')} description={t('Copy contribution instructions for source, a preview and credits.')}>
@@ -906,22 +936,65 @@ export function TemplateLibraryDialog(props: Props) {
       </DetailScroll>}
       {handoffPreview && <TemplateGuideReview template={preview} open={guideOpen} onFullPage={() => tracking.reportDetailLink(preview, 'view_full_page', detailView.current)} onClose={() => { tracking.reportDetailAction(preview, 'back_to_template', detailView.current); setGuideOpen(false); }} />}
       </>}
-    </dialog>
+        </div>
+      </div>
+    </Modal>
 
     {props.open && <StudioToastViewport toasts={toasts} dismissToast={dismissToast} />}
   </>;
-  if (detailOnly) return <div className={styles.library} style={{ display: 'contents' }} data-motion-template-detail="">{previewDialog}</div>;
-  return <dialog ref={dialog} open={props.inWorkspace ? props.open : undefined} role={props.inWorkspace ? "region" : undefined} className={styles.library} data-workspace-gallery={props.inWorkspace || undefined} data-motion-template-library="" aria-label={t(props.creators ? 'Creators' : 'Template library')} onKeyDown={event => {
+  const libraryLabel = t(props.creators ? 'Creators' : 'Template library');
+  const handleLibraryKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const isGlobalSearchShortcut = (event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k';
     if (!useInlineSearch && isGlobalSearchShortcut && !preview && !filtersOpen) return;
-    event.stopPropagation();
-    if (props.inWorkspace && event.key === 'Escape' && !event.defaultPrevented && !props.busy && !preview && !filtersOpen && event.target instanceof Element && event.target.closest('dialog') === dialog.current) {
+    if (event.key !== 'Escape') event.stopPropagation();
+    if (props.inWorkspace && event.key === 'Escape' && !event.defaultPrevented && !props.busy && !preview && !filtersOpen) {
       event.preventDefault();
       props.onClose();
     }
     if (useInlineSearch && isGlobalSearchShortcut && !preview && !filtersOpen && !(event.target instanceof HTMLElement && event.target.closest('[data-search-recovery]'))) { event.preventDefault(); search.current?.focus(); }
-  }} onCancel={event => { if (event.target !== dialog.current) return; event.preventDefault(); if (!props.busy) props.onClose(); }}>
-    {gallery}
-    {previewDialog}
-  </dialog>;
+  };
+  if (detailOnly) return previewDialog;
+  if (props.inWorkspace) {
+    return (
+      <div
+        ref={setLibraryRef}
+        hidden={!props.open}
+        role="region"
+        className={styles.library}
+        data-workspace-gallery=""
+        data-motion-template-library=""
+        aria-label={libraryLabel}
+        onKeyDown={handleLibraryKeyDown}
+      >
+        {gallery}
+        {previewDialog}
+      </div>
+    );
+  }
+  return (
+    <>
+      <Modal
+        open={props.open}
+        title={libraryLabel}
+        footer={null}
+        className="om-od-modal-shell inset-0! top-0! left-0! translate-none! w-screen! h-dvh! max-w-none! max-h-none!"
+        onOpenChange={open => {
+          if (!open && !props.busy && !preview && !brandStory && !referenceTrigger) props.onClose();
+        }}
+      >
+        <div
+          ref={setLibraryRef}
+          tabIndex={-1}
+          className={`${styles.library} static! size-full!`}
+          data-motion-template-library=""
+          data-feedback-modal=""
+          aria-label={libraryLabel}
+          onKeyDown={handleLibraryKeyDown}
+        >
+          {gallery}
+        </div>
+      </Modal>
+      {previewDialog}
+    </>
+  );
 }

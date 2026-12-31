@@ -1,7 +1,7 @@
 import { HomeInspirationIcon } from '../composer/HomePromptInput';
 import { Button } from 'open-design-ui/button';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiSparklingLine } from 'open-design-ui/icons';
 import { type SoundTabId } from './soundTabs';
 
 export function SoundPromptMeta({ home, onInspire, onClear, effectiveTab, estimatedSeconds, promptLength, promptMaxLength, busy }: {
@@ -23,7 +23,7 @@ export function SoundPromptMeta({ home, onInspire, onClear, effectiveTab, estima
         className={home ? 'om-sa-inspire-btn om-creation-mode-trigger' : 'om-nav-item'}
         onClick={onInspire}
       >
-        {home ? <HomeInspirationIcon /> : <RemixIcon name="sparkling-line" size={14} />}
+        {home ? <HomeInspirationIcon /> : <RiSparklingLine size={14} />}
         <span>{t('Random inspiration')}</span>
       </Button>
       {effectiveTab === 'speech' && estimatedSeconds > 0 && (

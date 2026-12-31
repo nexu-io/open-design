@@ -92,7 +92,7 @@
   color: var(--otv-text-1);
 }
 
-.otv-mcp-host-row[data-active='true'] {
+.otv-mcp-host-row[data-active] {
   background: var(--otv-nav-selected);
   color: var(--otv-text-1);
   font-weight: var(--od-weight-semibold);

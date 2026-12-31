@@ -278,7 +278,7 @@ export function useProjectArchives(
       const file = event.target.files?.[0]; event.target.value = ''; if (file) void importProject(file);
     }} />
     <StudioToastViewport {...toast} />
-    {opened && <SettingsDialog title={t('All projects')} className="om-project-manager-dialog" onClose={() => setOpened(false)} returnFocus={returnFocus.current}>
+    {opened && <SettingsDialog title={t('All projects')} className="om-project-manager-dialog" onClose={() => { if (!renameDraft && !deleteDraft) setOpened(false); }} returnFocus={returnFocus.current}>
       <Tabs value={tab} onValueChange={value => { tracking.reportProjectsClick('manager_tab', { manager_tab: value === 'trash' ? 'trash' : 'projects' }); setTab(value as typeof tab); setSelection(new Set()); setQuery(''); }} className="om-project-manager">
         <div className="om-project-manager-toolbar">
           <TabsList aria-label={t('All projects')}><Tab value="projects">{t('Projects')}</Tab><Tab value="trash">{t('Trash')}</Tab></TabsList>

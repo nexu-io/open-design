@@ -119,7 +119,7 @@ describe('DesignTemplateDetailModal Tracking v2 attribution', () => {
     await act(async () => { root.render(<I18nProvider><div /></I18nProvider>); });
     const onCloseBackdrop = vi.fn();
     await renderModal(onCloseBackdrop);
-    const backdrop = document.querySelector<HTMLElement>('.om-design-dialog-backdrop')!;
+    const backdrop = document.querySelector<HTMLElement>('[data-slot="modal-backdrop"]')!;
     expect(backdrop).toBeTruthy();
     await act(async () => {
       backdrop.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));

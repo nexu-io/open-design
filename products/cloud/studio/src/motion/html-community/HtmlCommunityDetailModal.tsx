@@ -1,7 +1,7 @@
 import { htmlItemForDisplay } from '../../../../shared/html-community-url';
 import { isPrivateUpload } from './useAuthorPreview';
 import { useHtmlCommunityWrite } from './useHtmlCommunityWrite';
-import { Dialog } from '@base-ui/react/dialog';
+import { Modal } from 'open-design-ui/modal';
 import {
   useCallback,
   useEffect,
@@ -525,8 +525,12 @@ export function HtmlCommunityDetailModal({
   const togglePinMode = () => setPinMode(prev => !prev);
 
   return (
-    <Dialog.Root
+    <Modal
       open={Boolean(activeId)}
+      title={localized.title || t('HTML Preview')}
+      labels={{ close: t('Dismiss') }}
+      footer={null}
+      className="om-od-modal-shell inset-0! top-0! left-0! translate-none! w-screen! h-dvh! max-w-none! max-h-none!"
       onOpenChange={open => {
         if (!open) {
           if (fallbackFullscreen) { setFallbackFullscreen(false); return; }
@@ -535,9 +539,8 @@ export function HtmlCommunityDetailModal({
         }
       }}
     >
-      <Dialog.Portal data-html-layout={layout}>
-        <Dialog.Backdrop className="om-design-dialog-backdrop om-html-dialog-backdrop" />
-        <Dialog.Popup
+      <div className="contents" data-html-layout={layout}>
+        <div
           className="om-html-detail-popup"
           data-fullscreen-stage={isStageFullscreen || undefined}
           data-aside-open={asideOpen || undefined}
@@ -584,8 +587,8 @@ export function HtmlCommunityDetailModal({
               onSubmitComment={submitComment} onSelectTopic={onSelectTopic} onNavigateItem={handleNavigate}
             />
           )}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </div>
+      </div>
+    </Modal>
   );
 }

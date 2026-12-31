@@ -2471,16 +2471,16 @@ describe('ODC-179 project Design Files card grid and multi-select batch operatio
       await flushUi();
       await act(async () => { container.querySelector<HTMLButtonElement>('[data-testid="cloud-design-files-batch-delete"]')!.click(); });
       await flushUi();
-      expect(container.querySelector('[data-testid="cloud-design-files-delete-dialog"]')).not.toBeNull();
+      expect(document.querySelector('[data-testid="cloud-design-files-delete-dialog"]')).not.toBeNull();
 
-      await act(async () => { container.querySelector<HTMLButtonElement>('[data-testid="cloud-design-files-delete-cancel"]')!.click(); });
+      await act(async () => { document.querySelector<HTMLButtonElement>('[data-testid="cloud-design-files-delete-cancel"]')!.click(); });
       await flushUi();
       expect(snapshotPayloads).toHaveLength(0);
       expect(container.querySelectorAll('[data-testid="cloud-design-file-card"]')).toHaveLength(4);
 
       await act(async () => { container.querySelector<HTMLButtonElement>('[data-testid="cloud-design-files-batch-delete"]')!.click(); });
       await flushUi();
-      await act(async () => { container.querySelector<HTMLButtonElement>('[data-testid="cloud-design-files-delete-confirm"]')!.click(); });
+      await act(async () => { document.querySelector<HTMLButtonElement>('[data-testid="cloud-design-files-delete-confirm"]')!.click(); });
       await flushUi();
       await flushUi();
 

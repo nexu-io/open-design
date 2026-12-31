@@ -2,7 +2,7 @@ import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from '
 import { useVisibleDrawerTab } from './useVisibleDrawerTab';
 import type { DrawerIntent, GuestSettings, GuestView } from './useOdiGuestLogin';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import {
   CHANNEL_PLATFORM_CATALOG,
   type ChannelPlatform,
@@ -22,6 +22,7 @@ import { Tooltip } from '../../components/ui/Tooltip';
 import { useDialogBehavior } from '../../components/ui/useDialogBehavior';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiArrowRightSLine, RiChat1Line, RiCloseLine, RiEditLine } from 'open-design-ui/icons';
 import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
 import { Toggle } from '../settingsPrimitives';
 import { trackV2ElementClicked } from '../trackingV2';
@@ -313,7 +314,7 @@ export function PersonalAgentDrawer({
       <div className="om-pa-drawer-header">
         <div className="om-pa-drawer-tabs-rail">
           {tabEdges.left && (
-            <IconButton
+            <Button variant="ghost"
               size="sm"
               className="om-pa-drawer-tabs-arrow"
               data-edge="left"
@@ -323,45 +324,49 @@ export function PersonalAgentDrawer({
               onClick={() => scrollTabs(-1)}
             />
           )}
-          <div className="om-pa-drawer-tabs-shell">
-            <div
-              id={tabsId}
-              ref={tabsRef}
-              className="om-pa-drawer-tabs"
-              role="tablist"
-              tabIndex={-1}
-              data-fade-left={tabEdges.left ? 'true' : undefined}
-              data-fade-right={tabEdges.right ? 'true' : undefined}
-            >
-              {([
-                { id: 'activity', label: t('Activity') },
-                { id: 'files', label: t('Files') },
-                { id: 'memory', label: t('Memory') },
-                { id: 'schedules', label: t('Follow up') },
-                { id: 'customize', label: t('Customize') },
-              ] as const).map((tab) => (
-                <Button
-                  key={tab.id}
-                  variant="plain"
-                  type="button"
-                  role="tab"
-                  aria-selected={drawerTab === tab.id}
-                  className="om-pa-drawer-tab"
-                  data-active={drawerTab === tab.id ? 'true' : undefined}
-                  onClick={() => onChangeTab(tab.id)}
-                >
-                  {tab.label}
-                </Button>
-              ))}
+          <Tabs
+            variant="text"
+            size="mini"
+            value={drawerTab}
+            onValueChange={(value) => onChangeTab(value as DrawerTab)}
+            className="contents"
+          >
+            <div className="om-pa-drawer-tabs-shell">
+              <TabsList
+                id={tabsId}
+                ref={tabsRef}
+                className="om-pa-drawer-tabs"
+                tabIndex={-1}
+                aria-label={displayName}
+                data-fade-left={tabEdges.left ? 'true' : undefined}
+                data-fade-right={tabEdges.right ? 'true' : undefined}
+              >
+                {([
+                  { id: 'activity', label: t('Activity') },
+                  { id: 'files', label: t('Files') },
+                  { id: 'memory', label: t('Memory') },
+                  { id: 'schedules', label: t('Follow up') },
+                  { id: 'customize', label: t('Customize') },
+                ] as const).map((tab) => (
+                  <TabsTrigger
+                    key={tab.id}
+                    value={tab.id}
+                    className="om-pa-drawer-tab"
+                    data-active={drawerTab === tab.id ? 'true' : undefined}
+                  >
+                    {tab.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
             </div>
-          </div>
+          </Tabs>
           {tabEdges.right && (
-            <IconButton
+            <Button variant="ghost"
               size="sm"
               className="om-pa-drawer-tabs-arrow"
               data-edge="right"
               aria-controls={tabsId}
-              icon={<RemixIcon name="arrow-right-s-line" size={14} />}
+              icon={<RiArrowRightSLine size={14} />}
               aria-label={t('Scroll tabs right')}
               onClick={() => scrollTabs(1)}
             />
@@ -369,8 +374,8 @@ export function PersonalAgentDrawer({
         </div>
         <span className="om-pa-drawer-close">
           <Tooltip label={t('Close')} side="left">
-            <IconButton
-              icon={<RemixIcon name="close-line" size={15} />}
+            <Button variant="ghost"
+              icon={<RiCloseLine size={15} />}
               aria-label={t('Close')}
               onClick={onClose}
             />
@@ -460,8 +465,8 @@ export function PersonalAgentDrawer({
             <div className="om-pa-setting-row">
               <span className="om-pa-setting-label">{t('Persona')}</span>
               <Tooltip label={editingPersona ? t('Close') : t('Edit persona')} side="left">
-                <IconButton
-                  icon={<RemixIcon name={editingPersona ? 'close-line' : 'edit-line'} size={13} />}
+                <Button variant="ghost"
+                  icon={editingPersona ? <RiCloseLine size={13} /> : <RiEditLine size={13} />}
                   aria-label={t('Edit persona')}
                   onClick={() => {
                     setPersonaDraft(personaText);
@@ -501,7 +506,7 @@ export function PersonalAgentDrawer({
                 className="om-pa-persona-chat-btn"
                 onClick={onChatToAdjustPersona}
               >
-                <RemixIcon name="chat-1-line" size={13} />
+                <RiChat1Line size={13} />
                 <span>{t('Chat to adjust persona')}</span>
               </Button>
             </Tooltip>
@@ -583,7 +588,7 @@ export function PersonalAgentDrawer({
             <Tooltip label={t('Manage all channels')} description={t('Connect Feishu, Discord, or Slack bots')} side="left">
               <Button variant="plain" type="button" className="om-pa-ch-manage-btn" onClick={onManageChannels}>
                 <span>{t('Manage all channels')}</span>
-                <RemixIcon name="arrow-right-s-line" size={14} />
+                <RiArrowRightSLine size={14} />
               </Button>
             </Tooltip>
           </div>
