@@ -1775,3 +1775,63 @@ test('Feishu billing alerts mention a verified owner or DM them once per group a
   const failure = await formatDirectTurnResult(deps, owner, event, result, false);
   assert.match(JSON.stringify(buildFeishuCardPayload(failure)), /<at id=ou_owner>.*调整使用额度/);
 });
+
+test('Open Feishu receipts and quota alerts require verified ownership across membership edits and dispatch', async () => {
+  const { notifyFeishuUsage, deliverReceipt, prepareFeishuBillingAlert, createUsageReader } = await import('../../src/channels/feishu-usage.ts');
+  const store = makeMemoryStore();
+  const owner = { workspaceId: 'ws', ownerId: 'creator' };
+  const jobs: import('../../src/channels/feishu-usage.ts').ReceiptJob[] = [];
+  const sent: string[] = [];
+  const adapter = { sendMessage: async (_: unknown, message: { chatId: string }) => { sent.push(message.chatId); return {}; } };
+  const deps = {
+    store, runner: makeStubRunner(), coordinator: createLocalChannelCoordinator(), publicOrigin: 'https://studio.example.test',
+    queueUsage: async (job: typeof jobs[number]) => { jobs.push(job); },
+    readUsage: async () => new Map([['media', '42']]),
+    fetchImpl: async () => new Response(null, { status: 403 }),
+  };
+  const service = createChannelService({ ...deps, router: createChannelRouter(deps) });
+  const { channel: { id } } = await service.create(owner, {
+    platform: 'feishu', credentials: { appId: 'cli_legacy_receipt', appSecret: 'mock' },
+  });
+  const event = { channelId: id, chatId: 'oc_demo', threadKey: 'oc_demo', senderId: 'ou_guest',
+    chatType: 'group' as const, platform: 'feishu' as const, isMentioned: true, eventId: 'e', text: 'test' };
+  const result = { state: 'idle' as const, chatId: 'chat', assistantText: '', artifacts: [], approvals: [], mediaRequestIds: ['media'] };
+  for (const bound of [undefined, null, 'ou_owner']) {
+    const config = store.channels.get(id)!.config;
+    config.allowedSenders = [];
+    if (bound === undefined) delete config.ownerSenderId;
+    else config.ownerSenderId = bound;
+    await service.update(owner, id, { config: { allowedSenders: ['ou_member'] } });
+    await notifyFeishuUsage(deps, owner, event, result, adapter);
+    const card = { chatId: event.chatId, text: '', contextMeta: { errorCode: 'BILLING_INSUFFICIENT_CREDITS' } };
+    await prepareFeishuBillingAlert(deps, owner, event, card, adapter);
+    assert.equal(jobs.length, bound ? 1 : 0);
+    assert.deepEqual(sent, bound ? ['ou_owner'] : []);
+    assert.doesNotMatch(JSON.stringify(card), /ou_member/);
+  }
+  const job = jobs[0]!;
+  assert.equal(job.recipient, 'ou_owner');
+  for (const status of [401, 403]) {
+    let calls = 0;
+    const readUsage = createUsageReader({
+      apiUrl: 'https://amr.example.test', internalToken: 'mock',
+      resolveIdentity: async () => ({ appUserId: 'user', externalWorkspaceId: 'workspace', amrWorkspaceMemberId: 'member' } as import('../../src/channels/cloud-runtime-helpers.ts').ResolvedOwnerAmrIdentity),
+      fetchImpl: async () => { calls++; return new Response(null, { status }); },
+    });
+    await assert.rejects(deliverReceipt({ ...deps, readUsage }, job, adapter), { name: 'UnrecoverableError' });
+    assert.equal(calls, 1);
+    assert.equal(sent.length, 1);
+  }
+  await deliverReceipt(deps, job, adapter);
+  assert.deepEqual(sent, ['ou_owner', 'ou_owner']);
+  const config = store.channels.get(id)!.config;
+  await deliverReceipt({ ...deps, readUsage: async () => {
+    config.ownerSenderId = 'ou_new';
+    return deps.readUsage();
+  } }, { ...job, receiptId: 'stale' }, adapter);
+  assert.equal(sent.length, 2);
+  config.ownerSenderId = 'ou_owner';
+  config.ownerBindingId = 'replacement';
+  await deliverReceipt(deps, { ...job, receiptId: 'rebound' }, adapter);
+  assert.equal(sent.length, 2);
+});

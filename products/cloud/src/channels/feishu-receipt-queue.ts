@@ -7,10 +7,12 @@ const name = 'odi-feishu-receipts';
 const delays = [15_000, 45_000, 120_000, 420_000];
 
 export function createReceiptQueue(redisUrl: string, consumer?: ChannelRouterDeps) {
-  const redis = createRedisClient(redisUrl, 'bullmq');
+  // Blocking workers require unlimited Redis retries. Producers use a finite command budget.
+  const redis = createRedisClient(redisUrl, 'command');
+  const workerRedis = consumer ? createRedisClient(redisUrl, 'bullmq') : undefined;
   const queue = new Queue<ReceiptJob>(name, { connection: redis });
-  const worker = consumer ? new Worker<ReceiptJob>(name, job => deliverReceipt(consumer, job.data), {
-    connection: redis,
+  const worker = consumer && workerRedis ? new Worker<ReceiptJob>(name, job => deliverReceipt(consumer, job.data), {
+    connection: workerRedis,
     concurrency: 3,
     settings: { backoffStrategy: attempts => delays[attempts - 1] ?? -1 },
   }) : undefined;
@@ -27,7 +29,10 @@ export function createReceiptQueue(redisUrl: string, consumer?: ChannelRouterDep
       try {
         await worker?.close();
       } finally {
-        try { await queue.close(); } finally { redis.disconnect(); }
+        try { await queue.close(); } finally {
+          workerRedis?.disconnect();
+          redis.disconnect();
+        }
       }
     },
   };

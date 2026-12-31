@@ -1020,7 +1020,6 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
             }).catch(() => {
               // fail-open: session pointer update is non-fatal before callback enqueue.
             });
-            await notifyFeishuUsage(routerDeps, payload.owner, event, result);
             const outbound = attachCallbackInteractionMeta(
               finalizeOutbound(await formatDirectTurnResult(routerDeps, payload.owner, event, result, false)),
               inboundCtx, privateTurn,
@@ -1035,6 +1034,8 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
             });
           }
           await turnJobs.completeJob?.(job.id, result);
+          // Receipt delivery is best effort and must never hold the result or job lease.
+          if (inboundCtx) await notifyFeishuUsage(routerDeps, payload.owner, event, result);
           // The durable channel job owns the single `turn_finished` for external-channel turns;
           // nested Super Agent turn tracking is suppressed via the `channel_job` tracking scope.
           await recordTurnJobSettlement({ result });

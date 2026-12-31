@@ -915,6 +915,7 @@ test('deliverChannelCallback patches Feishu placeholder card in place and swaps 
 
   // A billing mention must be a fresh reply, even if the progress card is editable.
   requests.length = 0;
+  feishuChannel.config.ownerSenderId = 'ou_owner';
   const alert = await port.enqueueCallback!({
     deliveryId: 'cb-billing', jobId: 'job-billing', channelId: feishuChannel.id,
     payload: {
@@ -932,6 +933,18 @@ test('deliverChannelCallback patches Feishu placeholder card in place and swaps 
   assert.equal(mentions[0]!.method, 'POST');
   assert.ok(mentions[0]!.url.endsWith('/om_user_bill/reply'));
   assert.ok(requests.some(r => r.method === 'PATCH' && r.url.endsWith('/om_progress_bill')));
+
+  requests.length = 0;
+  feishuChannel.config.ownerSenderId = 'ou_replacement';
+  const stale = await port.enqueueCallback!({
+    deliveryId: 'cb-stale-billing', jobId: 'job-stale-billing', channelId: feishuChannel.id, payload: alert.payload,
+  });
+  assert.equal(await deliverChannelCallback(stale, {
+    turnJobs: port, store: { getByIdPublic: async () => feishuChannel },
+    workerId: 'worker-test', fetchImpl: makeFeishuFetch(false),
+  }), 'delivered');
+  assert.doesNotMatch(JSON.stringify(requests), /ou_owner|Add credits/);
+  delete feishuChannel.config.ownerSenderId;
 
   // 2. Fallback path: when in-place PATCH fails, falls back to sendMessage AND closes the placeholder card.
   requests.length = 0;

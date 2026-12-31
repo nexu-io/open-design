@@ -421,6 +421,13 @@ export async function deliverChannelCallback(
       ? payload.deliveryUrl
       : deps.callbackWebhookUrl;
     const meta = (cb.payload as OutboundChannelMessage | undefined)?.contextMeta;
+    if (typeof meta?.billingOwner === 'string') {
+      const current = await deps.store.getByIdPublic(cb.channelId);
+      if (!current?.enabled || !matchesPrivateBinding(current, meta.billingOwner, meta.billingBindingId)) {
+        delete meta.billingOwner;
+        delete meta.billingAction;
+      }
+    }
     const originSenderId = extractCallbackOriginSenderId(cb);
     const privateChannel = meta?.requiresOwner === true ? await deps.store.getByIdPublic(cb.channelId) : undefined;
     if (meta?.requiresOwner === true && (!isChannelCallbackAuthorized(privateChannel ?? null, originSenderId)

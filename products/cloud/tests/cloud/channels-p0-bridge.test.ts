@@ -2662,3 +2662,41 @@ test('Open Feishu drops stale owner work at queue, completion, callback and retr
     assert.equal(sends, phase === 'ordinary' ? 1 : 0);
   }
 });
+
+test('Stalled receipt enqueue leaves the result and callback available, without a second add', async () => {
+  const port = createInMemoryCloudTurnJobPort();
+  const channel = makeTestChannel({ config: normalizeChannelConfig('feishu', {
+    accessPolicy: 'open', ownerSenderId: 'ou_owner',
+  }) });
+  const owner = { workspaceId: channel.workspaceId, ownerId: channel.ownerId };
+  const runner = { runTurn: async () => ({
+    chatId: 'chat', state: 'idle', assistantText: 'result', approvals: [], artifacts: [], mediaRequestIds: ['media'],
+  }) } as never;
+  const store = { getByIdPublic: async () => channel, getByOwner: async () => channel, upsertSession: async () => ({}) };
+  const submitted = await port.submit({
+    channelId: channel.id, workspaceId: owner.workspaceId, originSenderId: 'ou_guest', idempotencyKey: 'stall',
+    payload: { kind: 'run_turn', owner, input: {
+      channelId: channel.id, title: 'group', text: 'hello', requestId: 'stall',
+      inboundContext: { platform: 'feishu', chatId: 'oc_group', senderId: 'ou_guest', threadKey: 'oc_group', chatType: 'group' },
+    } },
+  });
+  let adds = 0;
+  let finish!: () => void;
+  const stalled = new Promise<void>(resolve => { finish = resolve; });
+  const handle = createTurnJobConsumerHandler({
+    turnJobs: port, runner, sessions: {} as never,
+    routerDeps: { store: store as never, coordinator: createLocalChannelCoordinator(), runner, publicOrigin: 'https://studio.example.test',
+      queueUsage: async () => { adds++; await stalled; } },
+  });
+  const start = Date.now();
+  const pending = handle((await port.claimNextJob!())!);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(adds, 1);
+  assert.equal((await port.getJob!(submitted.id))?.status, 'completed');
+  assert.ok(await port.getCallback!('cb-' + submitted.id));
+  await pending;
+  assert.ok(Date.now() - start < 2500);
+  finish();
+  await stalled;
+  assert.equal(adds, 1);
+});

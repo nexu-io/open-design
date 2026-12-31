@@ -46,6 +46,9 @@ export function createUsageReader(options: UsageOptions) {
       const response = await (options.fetchImpl ?? fetch)(url.toString(), {
         headers: { 'x-internal-token': options.internalToken }, redirect: 'error', signal,
       });
+      if (response.status === 401 || response.status === 403) {
+        throw new UnrecoverableError(`AMR usage access denied (${response.status})`);
+      }
       if (!response.ok) return charges;
       const data = await response.json() as {
         workspaceId?: string; entries?: Record<string, unknown>[]; nextCursor?: string;
@@ -143,6 +146,7 @@ function uniqueRecipient(channel: DecryptedChannel): string | undefined {
     const id = channel.config.ownerSenderId;
     return id && /^ou_[A-Za-z0-9_-]+$/.test(id) ? id : undefined;
   }
+  if (channel.config.accessPolicy === 'open') return undefined;
   const recipients = channel.config.allowedSenders.filter(id =>
     /^ou_[A-Za-z0-9_-]+$/.test(id) && isBoundChannelOwner(channel.config, id));
   return recipients.length === 1 ? recipients[0] : undefined;
@@ -188,12 +192,14 @@ export async function prepareFeishuBillingAlert(
     const { group, member } = await groupDetails(channel, event.chatId, recipient, request)
       .catch(() => ({ group: '', member: null }));
     const latest = await deps.store.getByOwner(owner, event.channelId);
-    if (!latest?.enabled || latest.botUniqueKey !== channel.botUniqueKey || uniqueRecipient(latest) !== recipient) {
+    if (!latest?.enabled || latest.botUniqueKey !== channel.botUniqueKey
+      || latest.config.ownerBindingId !== channel.config.ownerBindingId || uniqueRecipient(latest) !== recipient) {
       await deps.coordinator.releaseEventDedup?.(event.channelId, key);
       return;
     }
     if (member) {
       card.contextMeta.billingOwner = recipient;
+      card.contextMeta.billingBindingId = channel.config.ownerBindingId;
       card.contextMeta.billingAction = action;
       return;
     }
@@ -238,6 +244,7 @@ export type ReceiptJob = {
   channelId: string;
   botKey: DecryptedChannel['botUniqueKey'];
   recipient: string;
+  bindingId?: string;
   chatId: string;
   senderId: string;
   senderName?: string;
@@ -254,7 +261,7 @@ export async function deliverReceipt(
   const active = async () => {
     const current = await deps.store.getByOwner(owner, channelId);
     return current?.enabled && current.platform === 'feishu' && current.botUniqueKey === job.botKey
-      && uniqueRecipient(current) === recipient ? current : null;
+      && current.config.ownerBindingId === job.bindingId && uniqueRecipient(current) === recipient ? current : null;
   };
   const initial = await active();
   if (!initial) return;
@@ -266,10 +273,11 @@ export async function deliverReceipt(
   const known = label(job.senderName, 40);
   const { group, member } = await groupDetails(initial, job.chatId, known || self ? '' : job.senderId, deps.fetchImpl ?? fetch)
     .catch(() => ({ group: '', member: null }));
-  const channel = await active();
-  if (!channel) return;
+  if (!await active()) return;
   // Reserve before sending. Never replay an uncertain POST, even if its response was lost.
   if (!await deps.coordinator.claimEventDedup(channelId, 'receipt:' + receiptId, 7 * 86400)) return;
+  const channel = await active();
+  if (!channel) return;
   const zh = channel.config.domain !== 'lark';
   try {
     await adapter.sendMessage(channel, {
@@ -300,13 +308,26 @@ export async function notifyFeishuUsage(
     const job: ReceiptJob = {
       owner: { ownerId: owner.ownerId, workspaceId: owner.workspaceId },
       startedAt: result.mediaTurnStartedAt,
-      channelId: channel.id, botKey: channel.botUniqueKey, recipient, chatId: event.chatId,
+      channelId: channel.id, botKey: channel.botUniqueKey, bindingId: channel.config.ownerBindingId, recipient, chatId: event.chatId,
       senderId: event.senderId, senderName: event.senderName, receiptId, ids,
       work: ids.length === 1 ? result.mediaDebits?.find(item => item.requestId === ids[0]) : undefined,
     };
-    if (deps.queueUsage) await deps.queueUsage(job);
-    else await deliverReceipt(deps, job, adapter);
-  } catch {
-    deps.logger?.warn('Could not schedule Feishu usage notice', { channelId: event.channelId });
+    if (!deps.queueUsage) return await deliverReceipt(deps, job, adapter);
+    // A timed-out add may still succeed. Never enqueue a second job or send inline.
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        deps.queueUsage(job),
+        new Promise<never>((_, reject) => {
+          deadline = setTimeout(() => reject(new Error('Receipt enqueue timeout')), 1000);
+        }),
+      ]);
+    } finally {
+      clearTimeout(deadline);
+    }
+  } catch (error) {
+    deps.logger?.warn('Could not schedule Feishu usage notice', {
+      channelId: event.channelId, reason: error instanceof UnrecoverableError ? 'terminal' : 'enqueue_failed',
+    });
   }
 }
