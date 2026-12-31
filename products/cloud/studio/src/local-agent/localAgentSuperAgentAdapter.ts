@@ -51,6 +51,13 @@ import {
   setPendingLocalMcpDraft,
   subscribeLocalSessionChat,
 } from './localAgentSessionStore';
+import {
+  trackLocalAgentTurnSend,
+  trackLocalAgentTurnTerminal,
+  trackLocalMcpApprovalDecide,
+  trackLocalMcpApprovalResult,
+  trackLocalMcpApprovalViewed,
+} from './localAgentTracking';
 
 export interface SuperAgentChatCapabilities {
   readonly transport: 'cloud' | 'local';
@@ -265,6 +272,7 @@ export async function startLocalTurn(
     if (!waitingChat) {
       throw new Error(`Local session not found: ${id}`);
     }
+    trackLocalMcpApprovalViewed(draft.approvalId);
     return { conversation: waitingChat };
   }
 
@@ -280,6 +288,7 @@ export async function startLocalTurn(
     ...(textProviderConfigId ? { textProviderConfigId } : {}),
     skipCloudMcp,
   });
+  trackLocalAgentTurnSend(providerId);
 
   const optimistic = applyOptimisticTurnStart({
     sessionId: id,
@@ -315,13 +324,22 @@ export async function approveLocalAction(
     }
 
     if (accepted) {
-      const status = await connectDesktopCloudMcp();
+      trackLocalMcpApprovalDecide('approve');
+      let status;
+      try {
+        status = await connectDesktopCloudMcp();
+      } catch (err) {
+        trackLocalMcpApprovalResult('failure');
+        throw err;
+      }
       if (startEpoch !== getDesktopLocalAgentEpoch()) {
         throw new DOMException('Desktop Local Agent connection changed.', 'AbortError');
       }
       if (!status.connected) {
+        trackLocalMcpApprovalResult('failure');
         throw new Error(status.lastError || 'Cloud MCP authorization failed');
       }
+      trackLocalMcpApprovalResult('success');
       // Re-validate draft, provider readiness, and single-active-turn lock after OAuth returns.
       const freshDraft = getPendingLocalMcpDraft(id);
       if (!freshDraft || freshDraft.approvalId !== approvalId) {
@@ -345,6 +363,7 @@ export async function approveLocalAction(
         ...(freshDraft.textProviderConfigId ? { textProviderConfigId: freshDraft.textProviderConfigId } : {}),
         skipCloudMcp: false,
       });
+      trackLocalAgentTurnSend(freshDraft.providerId);
       clearPendingLocalMcpDraft(id);
       const optimistic = applyOptimisticTurnStart({
         sessionId: id,
@@ -364,6 +383,7 @@ export async function approveLocalAction(
     }
 
     // Declined -> continue locally without Cloud MCP, enforced daemon-side via skipCloudMcp=true.
+    trackLocalMcpApprovalDecide('decline');
     assertNoOtherLocalSessionRunning(id);
     const freshSnapshot = assertDaemonConnected();
     assertProviderReady(draft.providerId, freshSnapshot);
@@ -380,6 +400,7 @@ export async function approveLocalAction(
       ...(draft.textProviderConfigId ? { textProviderConfigId: draft.textProviderConfigId } : {}),
       skipCloudMcp: true,
     });
+    trackLocalAgentTurnSend(draft.providerId);
     clearPendingLocalMcpDraft(id);
     const optimistic = applyOptimisticTurnStart({
       sessionId: id,
@@ -422,6 +443,9 @@ export async function stopLocalChat(id: string): Promise<{ conversation: SuperAg
     sessionId: id,
     ...(active?.sessionId === id ? { turnId: active.turnId } : {}),
   });
+  if (active?.sessionId === id && active.messageId) {
+    trackLocalAgentTurnTerminal(id, active.messageId, 'aborted');
+  }
   clearLocalActiveTurnForSession(id);
   const reconciled = await reconcileLocalSession(id, { forceFresh: true });
   if (!reconciled) {

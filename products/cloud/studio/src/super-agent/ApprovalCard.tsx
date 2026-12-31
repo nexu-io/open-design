@@ -77,15 +77,17 @@ export function ApprovalCard({
           data-primary
           disabled={sending}
           onClick={() => {
-            trackV2ElementClicked(
-              {
-                page: 'chat',
-                area: 'agent_approval',
-                element: 'approve_action',
-                option_value: sanitizeSnakeEnum(approval.kind),
-              },
-              { studio: 'super_agent' },
-            );
+            if (!isLocalMcp) {
+              trackV2ElementClicked(
+                {
+                  page: 'chat',
+                  area: 'agent_approval',
+                  element: 'approve_action',
+                  option_value: sanitizeSnakeEnum(approval.kind),
+                },
+                { studio: 'super_agent' },
+              );
+            }
             onApprove(approval.id, true);
           }}
         >
@@ -119,15 +121,17 @@ export function ApprovalCard({
           data-quiet
           disabled={sending}
           onClick={() => {
-            trackV2ElementClicked(
-              {
-                page: 'chat',
-                area: 'agent_approval',
-                element: 'reject_action',
-                option_value: sanitizeSnakeEnum(approval.kind),
-              },
-              { studio: 'super_agent' },
-            );
+            if (!isLocalMcp) {
+              trackV2ElementClicked(
+                {
+                  page: 'chat',
+                  area: 'agent_approval',
+                  element: 'reject_action',
+                  option_value: sanitizeSnakeEnum(approval.kind),
+                },
+                { studio: 'super_agent' },
+              );
+            }
             onApprove(approval.id, false);
           }}
         >

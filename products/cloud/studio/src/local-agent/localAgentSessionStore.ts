@@ -26,6 +26,7 @@ import {
   type PendingLocalMcpDraft,
   type PendingLocalRuntimeApproval,
 } from './localAgentProjection';
+import { trackLocalAgentTurnTerminal } from './localAgentTracking';
 
 const MAX_BLOB_CACHE_ENTRIES = 48;
 
@@ -260,6 +261,7 @@ function mergeSessionDetailMonotonic(
     const trackedMsg = mergedMessages.find(m => m.messageId === activeTurn!.messageId);
     if (trackedMsg && isMessageTerminal(trackedMsg)) {
       activeTurn = null;
+      trackLocalAgentTurnTerminal(sessionId, trackedMsg.messageId, trackedMsg.status);
     } else if (!trackedMsg && incoming.session.state && incoming.session.state !== 'running') {
       activeTurn = null;
     }
@@ -636,6 +638,7 @@ function handleAgentEvent(event: NormalizedAgentEvent): void {
       activeTurn = null;
     }
     pendingRuntimeApprovals.delete(sessionId);
+    trackLocalAgentTurnTerminal(sessionId, event.messageId, nextMsgStatus);
 
     const detail = detailsById.get(sessionId);
     if (detail) {

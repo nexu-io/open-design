@@ -19,6 +19,7 @@ import {
   buildDesktopLocalRuntime,
   clearRememberedComposerSelection,
   isDesktopLocalRuntimeId,
+  normalizeDesktopLocalProviderId,
   readCachedLastCloudModelHint,
   readRememberedComposerSelection,
   resolveRememberedDesktopLocalSelection,
@@ -27,6 +28,7 @@ import {
   writeCachedLastCloudModelHint,
   type RememberedComposerSelection,
 } from '../local-agent/desktopLocalAgentRuntime';
+import { trackLocalAgentRuntimeSelect } from '../local-agent/localAgentTracking';
 import type { AgentSelection } from './ConversationStream';
 import { buildAvailableRuntimes, preferredCloudModel, resolveRuntimeSelectionUpdate } from './runtimeDefaultEngine';
 import './agentModelPicker.css';
@@ -385,17 +387,31 @@ export function StudioLauncherModelPicker({
   const handleChangeSelection = useCallback((next: AgentSelection) => {
     userPickedRef.current = true;
     setUserPicked(true);
-    const modelOption = sanitizeSnakeEnum(next.model);
-    trackV2ElementClicked(
-      {
-        page: routeCtx.page,
-        ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
-        area: 'composer',
-        element: 'filter',
-        ...(modelOption ? { option_value: modelOption } : {}),
-      },
-      { studio: studioId },
-    );
+    if (isDesktopLocalRuntimeId(next.runtimeId)) {
+      const nextProvider = normalizeDesktopLocalProviderId(next.engine);
+      const changedLocalProvider =
+        !isDesktopLocalRuntimeId(selection.runtimeId) ||
+        normalizeDesktopLocalProviderId(selection.engine) !== nextProvider;
+      if (changedLocalProvider) {
+        trackLocalAgentRuntimeSelect(nextProvider, {
+          page: routeCtx.page,
+          scene: routeCtx.scene,
+          studio: studioId,
+        });
+      }
+    } else {
+      const modelOption = sanitizeSnakeEnum(next.model);
+      trackV2ElementClicked(
+        {
+          page: routeCtx.page,
+          ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
+          area: 'composer',
+          element: 'filter',
+          ...(modelOption ? { option_value: modelOption } : {}),
+        },
+        { studio: studioId },
+      );
+    }
     const isPilotPick = (next.runtimeId ?? selection.runtimeId) === PILOT_RUNTIME_ID && next.model !== 'default';
     if (isPilotPick && next.model !== lastCloudModel) {
       setLastCloudModel(next.model);
@@ -406,7 +422,7 @@ export function StudioLauncherModelPicker({
       saveRememberedComposerSelection(next);
     }
     setSelection(next);
-  }, [selection.runtimeId, lastCloudModel, cloudAccountEpoch, isOdi, routeCtx.page, routeCtx.scene, studioId]);
+  }, [selection.runtimeId, selection.engine, lastCloudModel, cloudAccountEpoch, isOdi, routeCtx.page, routeCtx.scene, studioId]);
 
   return (
     <AgentModelPicker

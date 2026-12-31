@@ -53,6 +53,7 @@ import {
   buildDesktopLocalRuntime,
   clearRememberedComposerSelection,
   isDesktopLocalRuntimeId,
+  normalizeDesktopLocalProviderId,
   readCachedLastCloudModelHint,
   readRememberedComposerSelection,
   resolveRememberedDesktopLocalSelection,
@@ -63,6 +64,11 @@ import {
 } from '../local-agent/desktopLocalAgentRuntime';
 import { isLocalAgentChatId } from '../local-agent/localAgentProjection';
 import { registerRunningLocalSwitchGuard } from '../local-agent/localAgentSessionStore';
+import {
+  trackLocalAgentRuntimeSelect,
+  trackLocalSwitchCloudDecision,
+  trackLocalSwitchCloudModalViewed,
+} from '../local-agent/localAgentTracking';
 import { useLocalAgentCopy } from '../local-agent/useLocalAgentCopy';
 import {
   NEW_VIEWER_TAB_ID, SUPER_AGENT_API,
@@ -982,6 +988,14 @@ export function SuperAgentWorkspace({
     | null
   >(null);
   const [confirmingCloudSwitch, setConfirmingCloudSwitch] = useState(false);
+
+  const pendingSwitchSessionId = pendingCloudSwitch && activeChat && isLocalAgentChatId(activeChat.id)
+    ? activeChat.id
+    : null;
+  useEffect(() => {
+    if (!pendingSwitchSessionId || !active) return;
+    trackLocalSwitchCloudModalViewed(pendingSwitchSessionId);
+  }, [pendingSwitchSessionId, active]);
   // The cloud model the user last picked: undefined while loading, null when there is none (OPEND-6233).
   const [lastCloudModel, setLastCloudModel] = useState<string | null | undefined>(() =>
     cloudGuest ? null : readCachedLastCloudModelHint(cloudAccountEpoch),
@@ -2525,6 +2539,7 @@ export function SuperAgentWorkspace({
     if (!pendingCloudSwitch || confirmingCloudSwitch) return;
     const action = pendingCloudSwitch;
     const localId = activeChat && isLocalAgentChatId(activeChat.id) ? activeChat.id : null;
+    trackLocalSwitchCloudDecision('confirm');
     setConfirmingCloudSwitch(true);
     try {
       if (localId) {
@@ -2550,6 +2565,17 @@ export function SuperAgentWorkspace({
   const handleChangeSelection = (next: AgentSelection) => {
     if (isDesktopLocalRuntimeId(next.runtimeId)) {
       userPickedEngineRef.current = true;
+      const nextProvider = normalizeDesktopLocalProviderId(next.engine);
+      const changedLocalProvider =
+        !isDesktopLocalRuntimeId(selection.runtimeId) ||
+        normalizeDesktopLocalProviderId(selection.engine) !== nextProvider;
+      if (changedLocalProvider) {
+        trackLocalAgentRuntimeSelect(nextProvider, {
+          page: activeChat ? 'chat' : isGameStudioRoute ? 'studio' : 'home',
+          ...(!activeChat && !isGameStudioRoute ? { scene: 'composer' } : {}),
+          studio: isGameStudioRoute ? 'game' : 'super_agent',
+        });
+      }
       saveRememberedComposerSelection(next);
       setSelection(next);
       if (activeChat && !isLocalAgentChatId(activeChat.id)) {
@@ -5745,13 +5771,21 @@ export function SuperAgentWorkspace({
           className="translate-none om-sa-feedback-dialog"
           title={tLocal('Switch to Cloud Super Agent?')}
           labels={{ close: tLocal('Cancel') }}
-          onOpenChange={open => { if (!open && !confirmingCloudSwitch) setPendingCloudSwitch(null); }}
+          onOpenChange={open => {
+            if (!open && !confirmingCloudSwitch) {
+              trackLocalSwitchCloudDecision('cancel');
+              setPendingCloudSwitch(null);
+            }
+          }}
           footer={
             <>
               <Button
                 variant="plain"
                 disabled={confirmingCloudSwitch}
-                onClick={() => setPendingCloudSwitch(null)}
+                onClick={() => {
+                  trackLocalSwitchCloudDecision('cancel');
+                  setPendingCloudSwitch(null);
+                }}
               >
                 {tLocal('Keep running locally')}
               </Button>

@@ -15,7 +15,7 @@ import {
   RiShieldCheckLine,
   RiTerminalBoxLine,
 } from 'open-design-ui/icons';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { cn } from '../components/ui/cn';
 import { Select } from '../components/ui/Select';
 import { Tab, TabPanel, Tabs, TabsIndicator, TabsList } from '../components/ui/Tabs';
@@ -47,6 +47,22 @@ import {
   type MediaRoutingMode,
 } from './desktopLocalAgentClient';
 import { DESKTOP_TEXT_PROVIDER_PRESETS, isConfiguredTextProvider } from './desktopLocalAgentRuntime';
+import {
+  trackLocalAgentPanelViewed,
+  trackLocalAgentRescanClick,
+  trackLocalAgentSettingsTabClick,
+  trackLocalByokMediaDelete,
+  trackLocalByokMediaRoutingChange,
+  trackLocalByokMediaSave,
+  trackLocalByokMediaTestResult,
+  trackLocalByokTextDelete,
+  trackLocalByokTextSave,
+  trackLocalByokTextTestResult,
+  trackLocalLegacyImport,
+  trackLocalMcpConnectClick,
+  trackLocalMcpConnectResult,
+  trackLocalMcpDisconnectClick,
+} from './localAgentTracking';
 import './desktopLocalAgent.css';
 
 type SettingsTab = 'agents' | 'text' | 'media' | 'legacy';
@@ -203,6 +219,12 @@ export function DesktopLocalAgentSettings() {
   // Legacy paste payload
   const [legacyPayload, setLegacyPayload] = useState<string>('');
 
+  const hasSnapshot = snapshot !== null;
+  useEffect(() => {
+    if (!hasSnapshot) return;
+    trackLocalAgentPanelViewed();
+  }, [hasSnapshot]);
+
   if (!snapshot) {
     return (
       <div className="om-settings-page">
@@ -282,6 +304,7 @@ export function DesktopLocalAgentSettings() {
           requiresApiKey: textRequiresKey,
           setAsDefault: configuredTextProviders.length === 0,
         });
+        trackLocalByokTextSave(textProtocol);
         setTextApiKey('');
         setEditingTextId(null);
         setDiscoveredModels([]);
@@ -292,13 +315,20 @@ export function DesktopLocalAgentSettings() {
 
   const handleTestText = async () => {
     await runAction('test-text', async () => {
-      const result = await testDesktopByokTextProvider({
-        ...(editingTextId ? { id: editingTextId } : {}),
-        protocol: textProtocol,
-        baseUrl: textBaseUrl.trim(),
-        model: textModel.trim(),
-        ...(textApiKey.trim() ? { apiKey: textApiKey.trim() } : {}),
-      });
+      let result;
+      try {
+        result = await testDesktopByokTextProvider({
+          ...(editingTextId ? { id: editingTextId } : {}),
+          protocol: textProtocol,
+          baseUrl: textBaseUrl.trim(),
+          model: textModel.trim(),
+          ...(textApiKey.trim() ? { apiKey: textApiKey.trim() } : {}),
+        });
+      } catch (err) {
+        trackLocalByokTextTestResult('failure');
+        throw err;
+      }
+      trackLocalByokTextTestResult(result.ok ? 'success' : 'failure');
       const models = result.ok && result.discoveredModels?.length ? result.discoveredModels : [];
       setDiscoveredModels(models);
       toast.showToast(
@@ -322,6 +352,7 @@ export function DesktopLocalAgentSettings() {
           defaultModel: mediaModel.trim() || undefined,
           ...(mediaApiKey.trim() ? { apiKey: mediaApiKey.trim() } : { preserveExistingKey: true }),
         });
+        trackLocalByokMediaSave(providerId);
         setEditingMediaId(null);
         setMediaApiKey('');
       },
@@ -331,11 +362,18 @@ export function DesktopLocalAgentSettings() {
 
   const handleTestMedia = async (providerId: ByokMediaProviderId) => {
     await runAction(`test-media-${providerId}`, async () => {
-      const result = await testDesktopByokMediaProvider({
-        providerId,
-        baseUrl: editingMediaId === providerId ? mediaBaseUrl.trim() || undefined : undefined,
-        apiKey: editingMediaId === providerId ? mediaApiKey.trim() || undefined : undefined,
-      });
+      let result;
+      try {
+        result = await testDesktopByokMediaProvider({
+          providerId,
+          baseUrl: editingMediaId === providerId ? mediaBaseUrl.trim() || undefined : undefined,
+          apiKey: editingMediaId === providerId ? mediaApiKey.trim() || undefined : undefined,
+        });
+      } catch (err) {
+        trackLocalByokMediaTestResult('failure');
+        throw err;
+      }
+      trackLocalByokMediaTestResult(result.ok ? 'success' : 'failure');
       toast.showToast(
         result.ok
           ? t('Connection succeeded ({ms}ms)', { ms: result.latencyMs })
@@ -349,10 +387,12 @@ export function DesktopLocalAgentSettings() {
     const providerId = rawValue === '__auto__' ? null : (rawValue as ByokMediaProviderId);
     await runAction(
       `route-${modality}`,
-      () =>
-        updateDesktopMediaRouting({
+      async () => {
+        await updateDesktopMediaRouting({
           defaultMediaProviders: { [modality]: providerId },
-        }),
+        });
+        trackLocalByokMediaRoutingChange(modality);
+      },
       t('Media routing updated'),
     );
   };
@@ -383,7 +423,8 @@ export function DesktopLocalAgentSettings() {
             size="sm"
             icon={<RiRefreshLine />}
             loading={busyKey === 'rescan'}
-            onClick={() =>
+            onClick={() => {
+              trackLocalAgentRescanClick('all');
               void runAction(
                 'rescan',
                 async () => {
@@ -391,15 +432,22 @@ export function DesktopLocalAgentSettings() {
                   await refreshDesktopLocalAgentSnapshot();
                 },
                 t('Local agents rescanned'),
-              )
-            }
+              );
+            }}
           >
             {t('Rescan')}
           </Button>
         </div>
       </header>
 
-      <Tabs value={activeTab} onValueChange={value => setActiveTab(value as SettingsTab)}>
+      <Tabs
+        value={activeTab}
+        onValueChange={value => {
+          const nextTab = value as SettingsTab;
+          setActiveTab(nextTab);
+          trackLocalAgentSettingsTabClick(nextTab);
+        }}
+      >
         <TabsList aria-label={t('Local Agent configuration sections')}>
           <Tab value="agents">{t('CLI Agents & MCP')}</Tab>
           <Tab value="text">
@@ -466,7 +514,10 @@ export function DesktopLocalAgentSettings() {
                             variant="outline"
                             size="sm"
                             icon={<RiShieldCheckLine />}
-                            onClick={() => setActiveTab('text')}
+                            onClick={() => {
+                              setActiveTab('text');
+                              trackLocalAgentSettingsTabClick('text');
+                            }}
                           >
                             {t('Configure BYOK')}
                           </Button>
@@ -477,13 +528,14 @@ export function DesktopLocalAgentSettings() {
                             size="sm"
                             icon={<RiTerminalBoxLine />}
                             loading={busyKey === `probe-${provider.id}`}
-                            onClick={() =>
+                            onClick={() => {
+                              trackLocalAgentRescanClick(provider.id === 'claude' ? 'claude' : 'codex');
                               void runAction(
                                 `probe-${provider.id}`,
                                 () => refreshDesktopLocalProviders(),
                                 t('Agent status refreshed'),
-                              )
-                            }
+                              );
+                            }}
                           >
                             {t('Check status')}
                           </Button>
@@ -538,13 +590,14 @@ export function DesktopLocalAgentSettings() {
                       variant="danger"
                       size="sm"
                       loading={busyKey === 'mcp-disconnect'}
-                      onClick={() =>
+                      onClick={() => {
+                        trackLocalMcpDisconnectClick();
                         void runAction(
                           'mcp-disconnect',
                           () => disconnectDesktopCloudMcp(),
                           t('Cloud MCP disconnected'),
-                        )
-                      }
+                        );
+                      }}
                     >
                       {t('Disconnect')}
                     </Button>
@@ -556,13 +609,22 @@ export function DesktopLocalAgentSettings() {
                         size="sm"
                         icon={<RiPlugLine />}
                         loading={busyKey === 'mcp-connect'}
-                        onClick={() =>
+                        onClick={() => {
+                          trackLocalMcpConnectClick('in_client');
                           void runAction(
                             'mcp-connect',
-                            () => connectDesktopCloudMcp({ forceSystemBrowser: false }),
+                            async () => {
+                              try {
+                                const res = await connectDesktopCloudMcp({ forceSystemBrowser: false });
+                                trackLocalMcpConnectResult(res.connected ? 'success' : 'failure');
+                              } catch (err) {
+                                trackLocalMcpConnectResult('failure');
+                                throw err;
+                              }
+                            },
                             t('Cloud MCP connected'),
-                          )
-                        }
+                          );
+                        }}
                       >
                         {busyKey === 'mcp-connect' ? t('Authorizing…') : t('Connect Cloud MCP')}
                       </Button>
@@ -572,13 +634,22 @@ export function DesktopLocalAgentSettings() {
                         size="sm"
                         icon={<RiExternalLinkLine />}
                         loading={busyKey === 'mcp-connect-browser'}
-                        onClick={() =>
+                        onClick={() => {
+                          trackLocalMcpConnectClick('browser');
                           void runAction(
                             'mcp-connect-browser',
-                            () => connectDesktopCloudMcp({ forceSystemBrowser: true }),
+                            async () => {
+                              try {
+                                const res = await connectDesktopCloudMcp({ forceSystemBrowser: true });
+                                trackLocalMcpConnectResult(res.connected ? 'success' : 'failure');
+                              } catch (err) {
+                                trackLocalMcpConnectResult('failure');
+                                throw err;
+                              }
+                            },
                             t('Cloud MCP connected'),
-                          )
-                        }
+                          );
+                        }}
                       >
                         {t('Use browser (Google/Apple)')}
                       </Button>
@@ -819,7 +890,10 @@ export function DesktopLocalAgentSettings() {
                           onClick={() =>
                             void runAction(
                               `del-${row.id}`,
-                              () => deleteDesktopByokTextProvider(row.id),
+                              async () => {
+                                await deleteDesktopByokTextProvider(row.id);
+                                trackLocalByokTextDelete(row.protocol);
+                              },
                               t('Provider removed'),
                             )
                           }
@@ -858,7 +932,11 @@ export function DesktopLocalAgentSettings() {
                       onCommit={value =>
                         void runAction(
                           'routing-mode',
-                          () => updateDesktopMediaRouting({ mediaRoutingMode: value as MediaRoutingMode }),
+                          async () => {
+                            const nextMode = value as MediaRoutingMode;
+                            await updateDesktopMediaRouting({ mediaRoutingMode: nextMode });
+                            trackLocalByokMediaRoutingChange(nextMode);
+                          },
                           t('Routing strategy updated'),
                         )
                       }
@@ -1011,7 +1089,10 @@ export function DesktopLocalAgentSettings() {
                                 onClick={() =>
                                   void runAction(
                                     `clear-media-${row.providerId}`,
-                                    () => deleteDesktopByokMediaProvider(row.providerId),
+                                    async () => {
+                                      await deleteDesktopByokMediaProvider(row.providerId);
+                                      trackLocalByokMediaDelete(row.providerId);
+                                    },
                                     t('Key removed'),
                                   )
                                 }
@@ -1081,14 +1162,20 @@ export function DesktopLocalAgentSettings() {
                       loading={busyKey === 'legacy-import'}
                       onClick={() =>
                         void runAction('legacy-import', async () => {
-                          const res = await importDesktopLegacyScan();
-                          toast.showToast(
-                            t('Imported {text} text and {media} media provider(s)', {
-                              text: res.importedTextCount,
-                              media: res.importedMediaCount,
-                            }),
-                            'info',
-                          );
+                          try {
+                            const res = await importDesktopLegacyScan();
+                            trackLocalLegacyImport('scan_success');
+                            toast.showToast(
+                              t('Imported {text} text and {media} media provider(s)', {
+                                text: res.importedTextCount,
+                                media: res.importedMediaCount,
+                              }),
+                              'info',
+                            );
+                          } catch (err) {
+                            trackLocalLegacyImport('scan_failure');
+                            throw err;
+                          }
                         })
                       }
                     >
@@ -1100,7 +1187,10 @@ export function DesktopLocalAgentSettings() {
                         variant="ghost"
                         size="sm"
                         onClick={() =>
-                          void runAction('legacy-dismiss', () => dismissDesktopLegacyScan())
+                          void runAction('legacy-dismiss', async () => {
+                            await dismissDesktopLegacyScan();
+                            trackLocalLegacyImport('dismiss');
+                          })
                         }
                       >
                         {t('Dismiss')}
@@ -1131,15 +1221,21 @@ export function DesktopLocalAgentSettings() {
                     loading={busyKey === 'legacy-paste'}
                     onClick={() =>
                       void runAction('legacy-paste', async () => {
-                        const res = await importDesktopLegacyPaste(legacyPayload);
-                        setLegacyPayload('');
-                        toast.showToast(
-                          t('Imported {text} text and {media} media provider(s)', {
-                            text: res.importedTextCount,
-                            media: res.importedMediaCount,
-                          }),
-                          'info',
-                        );
+                        try {
+                          const res = await importDesktopLegacyPaste(legacyPayload);
+                          trackLocalLegacyImport('paste_success');
+                          setLegacyPayload('');
+                          toast.showToast(
+                            t('Imported {text} text and {media} media provider(s)', {
+                              text: res.importedTextCount,
+                              media: res.importedMediaCount,
+                            }),
+                            'info',
+                          );
+                        } catch (err) {
+                          trackLocalLegacyImport('paste_failure');
+                          throw err;
+                        }
                       })
                     }
                   >

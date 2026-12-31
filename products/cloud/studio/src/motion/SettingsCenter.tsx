@@ -29,6 +29,7 @@ import { gatewayRequest } from './gatewayClient';
 import { SettingsError, SettingsLoading, Toggle } from './settingsPrimitives';
 import { AgentSettings, DefaultAgentCard } from './AgentSettings';
 import { DesktopLocalAgentSettings } from '../local-agent/DesktopLocalAgentSettings';
+import { trackLocalAgentSettingsNavClick } from '../local-agent/localAgentTracking';
 import { useDesktopLocalAgent } from '../local-agent/desktopLocalAgentClient';
 import { DiagnosticExport } from './DiagnosticExport';
 import { discord, feishu } from './CommunityLink';
@@ -82,6 +83,8 @@ export function SettingsCenter({ openFreeImages, section: requestedSection, onSe
           },
           { studio: 'none', workType: 'none' },
         );
+      } else if (next === 'local') {
+        trackLocalAgentSettingsNavClick();
       } else {
         tracking.reportSettingsClick('settings_nav', 'section_select', { settings_section: next });
       }
