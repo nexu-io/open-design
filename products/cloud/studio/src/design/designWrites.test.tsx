@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { DesignProject, DesignTemplateSummary } from '../../../shared/design-project';
 import { I18nProvider } from '../i18n/I18n';
 import { useStudioProjectCardManager } from '../motion/AssetsProjectsBridge';
+import { useAssetDesignTrash } from '../motion/assetDesignTrash';
 import { clearPrivateSwrCache } from '../motion/swrCache';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
@@ -21,6 +22,7 @@ vi.mock('./DesignTemplateDetailModal', () => ({
 }));
 
 const project = { id: 'p1', title: 'Old', visibility: 'private' } as DesignProject;
+const projects = [project];
 const template = { id: 'saas-landing', title: 'SAAS Landing', scenario: 'prototype' } as DesignTemplateSummary;
 let root: Root;
 let host: HTMLDivElement;
@@ -63,7 +65,9 @@ afterEach(async () => {
 
 it('edits asset title and visibility together and scopes the next quick toggle to the new workspace', async () => {
   function Cards() {
+    const designTrash = useAssetDesignTrash(workspace, 'user', false, workspace);
     const manager = useStudioProjectCardManager({
+      designTrash, designProjects: projects,
       isTeamWorkspace: true, refreshDesign: vi.fn(), refreshMotion: vi.fn(), refreshTv: vi.fn(),
       onToast: vi.fn(), onError: vi.fn(),
     });

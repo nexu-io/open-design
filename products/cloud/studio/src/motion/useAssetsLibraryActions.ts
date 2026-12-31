@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type MutableRefObject } from 'react';
+import { UnconfirmedDesignChange, type AssetDesignProject, type AssetDesignTrash, type TrashedDesign } from './assetDesignTrash';
+import { useCallback, useEffect, useLayoutEffect, useRef, useMemo, useState, type MutableRefObject } from 'react';
 import { assetMediaUrl, assetVersion, type LibraryAsset } from '../../../shared/asset-library';
 import { buildSuperAgentHandoff } from '../../../shared/capability-hub';
-import type { DesignProject } from '../../../shared/design-project';
 import type { GameCard } from '../../../shared/game-contract';
 import type { Locale, Translate } from '../i18n/I18n';
 import type { AssetDraft } from './AssetComposer';
@@ -53,6 +53,8 @@ export function summarizeBulkRemovalSelection(ids: readonly string[]): {
 }
 
 export function useAssetsLibraryActions({
+  designTrash,
+  trashedDesignProjects,
   studio,
   kind,
   gamesView,
@@ -94,6 +96,8 @@ export function useAssetsLibraryActions({
   showToast,
   onError,
 }: {
+  designTrash?: AssetDesignTrash;
+  trashedDesignProjects?: TrashedDesign[];
   studio: boolean;
   kind: string;
   gamesView: boolean;
@@ -103,7 +107,7 @@ export function useAssetsLibraryActions({
   isTeamWorkspace?: boolean;
   workspaceReadOnly: boolean;
   visibleAssets: LibraryAsset[];
-  designProjects?: DesignProject[] | null;
+  designProjects?: AssetDesignProject[] | null;
   motionProjects?: SavedProject[] | null;
   games?: GameCard[] | null;
   tvProjects?: TvProjectCard[] | null;
@@ -113,7 +117,7 @@ export function useAssetsLibraryActions({
   onRestoreTrashedProject?: (kind: TrashedStudioProjectKind, projectId: string) => Promise<void>;
   onDeleteTrashedProjectPermanently?: (kind: TrashedStudioProjectKind, projectId: string) => Promise<void>;
   onAfterTrashProjectMutation?: (kinds: ReadonlySet<TrashedStudioProjectKind>) => void;
-  onRestoreAllProjects?: () => Promise<{ restored: number; failed: number }>;
+  onRestoreAllProjects?: () => Promise<{ restored: number; failed: number; unconfirmed?: number }>;
   onEmptyTrashedProjects?: () => Promise<{ deleted: number; failed: number }>;
   onBulkRemoveProject?: (kind: BulkStudioProjectKind, projectId: string) => Promise<void>;
   onAfterBulkRemoveProjects?: (kinds: ReadonlySet<BulkStudioProjectKind>) => void;
@@ -153,6 +157,21 @@ export function useAssetsLibraryActions({
   const [bulkDeleteMode, setBulkDeleteMode] = useState<'selected' | 'all' | null>(null);
   const [bulkDeleting, setBulkDeleting] = useState(false);
   const [bulkActionBusy, setBulkActionBusy] = useState(false);
+
+  const bulkPending = useRef(false);
+  useLayoutEffect(() => {
+    setBulkSelectedIds([]);
+    setBulkSelecting(false);
+    setBulkDeleteMode(null);
+    setTrashingBulk(false);
+  }, [designTrash]);
+
+  // A refreshed list may contain a different deletion generation under the same id.
+  useLayoutEffect(() => {
+    setBulkSelectedIds(ids => ids.some(id => id.startsWith('trash-design:'))
+      ? ids.filter(id => !id.startsWith('trash-design:'))
+      : ids);
+  }, [trashedDesignProjects]);
 
   const trashAssets = useMemo(
     () => (kind === 'trash' ? visibleAssets : []),
@@ -257,8 +276,14 @@ export function useAssetsLibraryActions({
   }, [downloadableSelectedAssets, showToast, t]);
 
   const removableSelectedIds = useMemo(
-    () => (unmanageableIds?.size ? bulkSelectedIds.filter(id => !unmanageableIds.has(id)) : bulkSelectedIds),
-    [bulkSelectedIds, unmanageableIds],
+    () => {
+      const blocked = new Set(unmanageableIds);
+      for (const project of designProjects ?? []) {
+        if (!project.scenario || project.canManageProject === false) blocked.add('design:' + project.id);
+      }
+      return bulkSelectedIds.filter(id => !blocked.has(id));
+    },
+    [bulkSelectedIds, unmanageableIds, designProjects],
   );
 
   const creatableSelectedAttachments = useMemo(
@@ -313,13 +338,16 @@ export function useAssetsLibraryActions({
   }, [creatableSelectedAttachments, locale, openInSuperAgent, showToast, t, workspaceReadOnly]);
 
   const runRestoreAllTrash = useCallback(async () => {
-    if (workspaceReadOnly || bulkActionBusy) return;
+    if (workspaceReadOnly || bulkDeleting || bulkActionBusy || bulkPending.current) return;
     if (!trashAssets.length && !trashedProjectCount) return;
+    bulkPending.current = true;
     setBulkActionBusy(true);
     let restored = 0;
     let failed = 0;
+    let unconfirmed = 0;
     try {
       for (const asset of trashAssets) {
+        if (designTrash && !designTrash.isCurrent()) return;
         try {
           await assetRequest({ action: 'update', assetId: asset.id, changes: { trashed: false } });
           restored++;
@@ -328,14 +356,19 @@ export function useAssetsLibraryActions({
           failed++;
         }
       }
+      if (designTrash && !designTrash.isCurrent()) return;
       if (onRestoreAllProjects) {
         const projectResult = await onRestoreAllProjects();
         restored += projectResult.restored;
         failed += projectResult.failed;
+        unconfirmed += projectResult.unconfirmed ?? 0;
       }
+      if (designTrash && !designTrash.isCurrent()) return;
       setBulkSelectedIds([]);
       setBulkSelecting(false);
-      if (restored > 0) {
+      if (unconfirmed) {
+        onError(t('Restored {restored} items. {failed} failed and {unconfirmed} could not be confirmed. Check the refreshed list.', { restored, failed, unconfirmed }));
+      } else if (restored > 0) {
         showToast(
           failed > 0
             ? t('Restored {restored} items ({failed} failed)', { restored, failed })
@@ -347,9 +380,12 @@ export function useAssetsLibraryActions({
       }
       if (trashAssets.length > 0) refresh();
     } finally {
+      bulkPending.current = false;
       setBulkActionBusy(false);
     }
   }, [
+    designTrash,
+    bulkDeleting,
     bulkActionBusy,
     closePreview,
     onError,
@@ -368,18 +404,21 @@ export function useAssetsLibraryActions({
     options?: { allowPermanentProjectDelete?: boolean },
   ) => {
     const targetIds = trashed ? removableSelectedIds : bulkSelectedIds;
-    if (workspaceReadOnly || !targetIds.length || bulkActionBusy) return;
+    if (workspaceReadOnly || !targetIds.length || bulkDeleting || bulkActionBusy || bulkPending.current) return;
+    bulkPending.current = true;
     setBulkActionBusy(true);
     let trashedCount = 0;
     let permanentlyDeletedCount = 0;
     let restoredCount = 0;
     let failed = 0;
+    let unconfirmed = 0;
     let touchedAssets = false;
     const skippedPermanentIds: string[] = [];
     const touchedProjects = new Set<BulkStudioProjectKind>();
     const touchedTrashProjects = new Set<TrashedStudioProjectKind>();
     try {
-      for (const selectionId of targetIds) {
+      for (const selectionId of new Set(targetIds)) {
+        if (designTrash && !designTrash.isCurrent()) return;
         const parsedTrashProject = !trashed ? parseTrashedProjectSelectionId(selectionId) : null;
         const parsedProject = trashed ? parseBulkProjectSelectionId(selectionId) : null;
         if (parsedProject && isPermanentBulkProjectKind(parsedProject.kind) && !options?.allowPermanentProjectDelete) {
@@ -388,12 +427,12 @@ export function useAssetsLibraryActions({
         }
         try {
           if (parsedTrashProject && onRestoreTrashedProject) {
-            await onRestoreTrashedProject(parsedTrashProject.kind, parsedTrashProject.projectId);
             touchedTrashProjects.add(parsedTrashProject.kind);
+            await onRestoreTrashedProject(parsedTrashProject.kind, parsedTrashProject.projectId);
             restoredCount++;
           } else if (parsedProject && onBulkRemoveProject) {
-            await onBulkRemoveProject(parsedProject.kind, parsedProject.projectId);
             touchedProjects.add(parsedProject.kind);
+            await onBulkRemoveProject(parsedProject.kind, parsedProject.projectId);
             if (isPermanentBulkProjectKind(parsedProject.kind)) permanentlyDeletedCount++;
             else trashedCount++;
           } else if (!parsedProject && !parsedTrashProject) {
@@ -403,46 +442,39 @@ export function useAssetsLibraryActions({
             else restoredCount++;
             if (selectedAssetRef.current?.id === selectionId) closePreview();
           }
-        } catch {
-          failed++;
+        } catch (error) {
+          if (error instanceof UnconfirmedDesignChange) unconfirmed++;
+          else failed++;
         }
       }
+      if (designTrash && !designTrash.isCurrent()) return;
       setBulkSelectedIds(skippedPermanentIds);
       if (failed === 0 && skippedPermanentIds.length === 0) setBulkSelecting(false);
-      if (trashed) {
-        if (trashedCount > 0 && permanentlyDeletedCount > 0) {
-          showToast(
-            t('Moved {trashed} items to trash and permanently deleted {deleted} projects', {
-              trashed: trashedCount,
-              deleted: permanentlyDeletedCount,
-            }),
-            failed > 0 ? 'error' : 'info',
-          );
-        } else if (permanentlyDeletedCount > 0) {
-          showToast(
-            t('Permanently deleted {count} projects', { count: permanentlyDeletedCount }),
-            failed > 0 ? 'error' : 'info',
-          );
-        } else if (trashedCount > 0) {
-          showToast(
-            t('Moved {count} assets to trash', { count: trashedCount }),
-            failed > 0 ? 'error' : 'info',
-          );
-        } else if (failed > 0) {
-          onError(t('Bulk action failed. Please try again.'));
-        }
+      if ((failed || unconfirmed) && options?.allowPermanentProjectDelete) {
+        onError(t('Permanently deleted {deleted}. Moved to trash {trashed}. Failed {failed}. Unconfirmed {unconfirmed}. Check the refreshed list.', {
+          deleted: permanentlyDeletedCount, trashed: trashedCount, failed, unconfirmed,
+        }));
+      } else if (failed || unconfirmed) {
+        onError(t('Completed {completed}. Failed {failed}. Unconfirmed {unconfirmed}. Check the refreshed list.', {
+          completed: trashedCount + permanentlyDeletedCount + restoredCount, failed, unconfirmed,
+        }));
+      } else if (trashedCount > 0 && permanentlyDeletedCount > 0) {
+        showToast(t('Moved {trashed} items to trash and permanently deleted {deleted} projects', {
+          trashed: trashedCount,
+          deleted: permanentlyDeletedCount,
+        }), 'info');
+      } else if (permanentlyDeletedCount > 0) {
+        showToast(t('Permanently deleted {count} projects', { count: permanentlyDeletedCount }), 'info');
+      } else if (trashedCount > 0) {
+        showToast(t('Moved {count} assets to trash', { count: trashedCount }), 'info');
       } else if (restoredCount > 0) {
-        showToast(
-          t('Restored {count} items', { count: restoredCount }),
-          failed > 0 ? 'error' : 'info',
-        );
-      } else if (failed > 0) {
-        onError(t('Bulk action failed. Please try again.'));
+        showToast(t('Restored {count} items', { count: restoredCount }), 'info');
       }
       if (touchedAssets) refresh();
       if (touchedProjects.size > 0) onAfterBulkRemoveProjects?.(touchedProjects);
       if (touchedTrashProjects.size > 0) onAfterTrashProjectMutation?.(touchedTrashProjects);
     } finally {
+      bulkPending.current = false;
       setBulkActionBusy(false);
     }
   };
@@ -621,7 +653,11 @@ export function useAssetsLibraryActions({
   };
 
   const confirmBulkPermanentDelete = async () => {
-    if (workspaceReadOnly || !bulkDeleteMode || bulkDeleting) return;
+    if (workspaceReadOnly || !bulkDeleteMode || bulkDeleting || bulkPending.current) return;
+    if (bulkDeleteMode === 'all' ? trashedDesignProjects?.length : bulkSelectedIds.some(id => id.startsWith('trash-design:'))) {
+      setBulkDeleteMode(null);
+      return;
+    }
     const targetIds = bulkDeleteMode === 'all'
       ? trashAssets.map(item => item.id)
       : bulkSelectedIds;
@@ -637,6 +673,7 @@ export function useAssetsLibraryActions({
     const touchedTrashProjects = new Set<TrashedStudioProjectKind>();
     try {
       for (const selectionId of targetIds) {
+        if (designTrash && !designTrash.isCurrent()) return;
         const parsedTrashProject = parseTrashedProjectSelectionId(selectionId);
         try {
           if (parsedTrashProject && onDeleteTrashedProjectPermanently) {
@@ -734,6 +771,8 @@ export function useAssetsLibraryActions({
     setBulkDeleteMode,
     bulkDeleting,
     bulkActionBusy,
+    warnAboutDesignLinks: designTrash?.remote && removableSelectedIds.some(id => id.startsWith('design:')),
+    hasTrashedDesigns: Boolean(trashedDesignProjects?.length),
     trashAssets,
     downloadableSelectedAssets,
     removableSelectedIds,

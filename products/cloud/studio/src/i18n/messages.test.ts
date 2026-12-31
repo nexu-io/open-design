@@ -23,6 +23,29 @@ const superAgentUi = import.meta.glob<Record<string, string>>('./super-agent-ui/
 const scenarioUi = import.meta.glob<Record<string, string>>('./scenario-ui/*.json', { eager: true, import: 'default' });
 
 describe('editor language resources', () => {
+  it('localizes design trash feedback and preserves every result count', () => {
+    const messages = [
+      'Move "{title}" to trash?',
+      'Published public links will stop working. Restoring a design project will not restore its links. Publish again to create new links.',
+      'Could not confirm the change. Check the refreshed list before trying again.',
+      'Invalid design project list.',
+      'Design workspace changed. Reload the library.',
+      'Project unavailable or already being updated. Refresh the library.',
+      'Design projects can only be restored here.',
+      'Restored {restored} items. {failed} failed and {unconfirmed} could not be confirmed. Check the refreshed list.',
+      'Completed {completed}. Failed {failed}. Unconfirmed {unconfirmed}. Check the refreshed list.',
+      'Permanently deleted {deleted}. Moved to trash {trashed}. Failed {failed}. Unconfirmed {unconfirmed}. Check the refreshed list.',
+    ];
+    for (const { locale } of languages) {
+      if (locale === 'en') continue;
+      for (const message of messages) {
+        const localized = translate(locale, message);
+        expect(localized, locale).not.toBe(message);
+        expect(localized.match(/\{\w+\}/g)?.sort()).toEqual(message.match(/\{\w+\}/g)?.sort());
+      }
+    }
+  });
+
   it('localizes all authentication recovery and embedded sign-in messages in every supported locale', () => {
     const keys = Object.keys(authRecoveryUi['zh-CN']).sort();
     // These form and modal labels include shared core messages outside this resource.
