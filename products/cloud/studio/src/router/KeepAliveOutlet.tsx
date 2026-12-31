@@ -176,6 +176,7 @@ export function KeepAliveSlot({
   visited,
   className,
   keepMounted = false,
+  covered = false,
   suspendWhenHidden: suspendWhenHiddenProp,
   children,
 }: {
@@ -184,6 +185,8 @@ export function KeepAliveSlot({
   visited: ReadonlySet<WorkspaceRouteId>;
   className: string;
   keepMounted?: boolean;
+  /** Keep an active portal live while another surface covers the route. */
+  covered?: boolean;
   suspendWhenHidden?: boolean;
   children: ReactNode;
 }) {
@@ -213,9 +216,9 @@ export function KeepAliveSlot({
   return (
     <div
       className={className ? `${className} om-keep-alive-slot` : 'om-keep-alive-slot'}
-      hidden={!active}
-      aria-hidden={!active}
-      inert={!active}
+      hidden={!active || covered}
+      aria-hidden={!active || covered}
+      inert={!active || covered}
     >
       <V2SlotRouteContext.Provider value={slotContext}>
         <KeepAliveFreeze active={active}>

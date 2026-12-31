@@ -58,7 +58,9 @@ export function publicAttachments(items?: readonly SuperAgentResourceAttachment[
       continue;
     }
     const catalogKit = kind === 'brand-kit' && /^catalog:.+/.test(id);
-    if (!catalogKit && !['skill', 'design-skill', 'design-template', 'motion-template'].includes(kind)) continue;
+    // A catalog workflow can be reselected by id. A specific run cannot.
+    const catalogWorkflow = kind === 'workflow' && !item.runId && !item.versionId && !item.workflowChannel;
+    if (!catalogKit && !catalogWorkflow && !['skill', 'design-skill', 'design-template', 'motion-template'].includes(kind)) continue;
     const design = kind === 'design-template' || kind === 'design-skill';
     result.push({ id, kind, title, ...(design && typeof scenario === 'string' ? { scenario } : {}) });
   }

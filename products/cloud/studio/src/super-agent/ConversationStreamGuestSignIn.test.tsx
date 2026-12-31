@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // OPEND-6277: a cloud guest has no runnable Agent, so the send button signs them in instead of sitting
 // disabled with no explanation, and the prompt comes back after the sign-in page round trip.
+import { seedHomeDraft } from './homeDraft.test-utils';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -294,8 +295,7 @@ it('lets a cloud guest press send to sign in, keeping the prompt for the return 
 it('restores the racing example on Create after sign-in without opening Game Studio or sending', async () => {
   render(undefined, undefined, { mode: null });
   await flush();
-  const card = container!.querySelector<HTMLButtonElement>('.om-sa-home .om-sa-prompt-starter-card')!;
-  await act(async () => { card.click(); });
+  await seedHomeDraft('Apex Drift 3D game');
   await flush();
   const text = container!.querySelector('.om-sa-composer-editor')?.textContent;
   expect(text).toContain('3D drift racer');
@@ -319,9 +319,7 @@ it.each([
 ])('restores %s on Create after sign-in without starting a task', async (label, starterId, name) => {
   render(undefined, undefined, { mode: null });
   await flush();
-  const card = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-home .om-sa-prompt-starter-card')]
-    .find(item => item.textContent?.includes(label))!;
-  await act(async () => { card.click(); });
+  await seedHomeDraft(label);
   await flush();
   await act(async () => { sendButton()!.click(); });
   await flush();

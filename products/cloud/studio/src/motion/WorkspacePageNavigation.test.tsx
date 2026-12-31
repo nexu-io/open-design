@@ -1,5 +1,6 @@
 import { checkStarterSettings, checkSweepDismissal } from './motionNavigation.test-utils';
 import { mockDraftUpload, uploadDraftAttachment } from './workspaceDraftTestHelpers';
+import { typeInComposer } from '../super-agent/motionComposer.test-utils';
 import { registerWorkspaceHeaderCases } from './workspaceHeaderCases';
 import { registerStudioRoutingConvergenceCases } from './studioRoutingConvergenceCases';
 import { loadWorkspaceSearchResults, workspaceMenuImports } from './workspaceFeatureImports';
@@ -3064,6 +3065,36 @@ it.each(['Create', 'Clear mode'])('handles the unsent draft and attachment when 
   expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
 });
 
+it.each(['/assets', '/explore'])('retains a Skill preview as the only unsent work across %s', async path => {
+  await (await import('../super-agent/DeferredPromptEditor')).preloadConversationPromptEditor();
+  const fallback = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation((input, init) => String(input).includes('/super-agent/resources')
+    ? Promise.resolve(Response.json({ items: [], counts: {} })) : fallback(input, init));
+  history.replaceState(null, '', '/agent');
+  await mount();
+  const editor = () => document.querySelector<HTMLElement>('.om-creation-skill-dialog .om-sa-composer-editor')!;
+  const open = async () => {
+    await waitForMount(() => button('More skills'), 'Create skill recommendations');
+    await click('More skills');
+    const card = () => container.querySelector<HTMLButtonElement>('.om-skill-open[aria-label="Sale countdown"]');
+    await waitForMount(card, 'Skill card');
+    await act(async () => card()!.click());
+    await waitForMount(editor, 'Skill preview');
+  };
+  const brief = 'Preview 🎬'.repeat(900);
+  await open();
+  await typeInComposer(editor(), brief);
+  expect(editor().textContent).toBe(brief);
+  await act(async () => document.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-creation-skills header [aria-label="Close"]')!.click());
+  expect(container.querySelector('.om-sa-home .om-sa-composer-editor')?.textContent).toBe('');
+  await visitPath(path);
+  expect(location.pathname).toBe(path);
+  await visitPath('/agent');
+  await open();
+  expect(editor().textContent).toBe(brief);
+});
+
 it('keeps separate drafts across workspace destinations and direct visits to OpenAds', async () => {
   history.replaceState(null, '', '/agent');
   await mount();
@@ -3075,10 +3106,11 @@ it('keeps separate drafts across workspace destinations and direct visits to Ope
     return editor().textContent;
   };
   const tabFill = async () => { await act(async () => { editor().focus(); editor().dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })); }); const v = editor().textContent; expect(v).toBeTruthy(); return v; };
-  const home = await fill(1);
+  const home = await tabFill();
   await click('Game Studio'); expect(editor().textContent).toBe('');
   const game = await tabFill();
   await click('Motion Studio');
+  await waitForMount(() => container.querySelector('.om-sa-motion-tab'), 'Motion tabs');
   await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-motion-tab')!.click());
   const motion = await fill(0);
   await click('Design Studio'); expect(editor().textContent).toBe('');

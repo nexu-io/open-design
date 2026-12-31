@@ -1,3 +1,8 @@
+import { SkillDetail } from './SkillDetail';
+import { InlineMentionChip } from './MentionNode';
+import { skillHint } from './skillHint';
+import { skillDisplay, isSkillResource } from './skillDisplay';
+import { HomePromptOptions, useHomeSkills } from './HomePromptOptions';
 import type { AgentSelection, ComposerDraft, ComposerSendMeta, DraftStudio } from './composerDraftTypes';
 import { resolveStudioEntryMode, useStudioEntryTracking } from './studioEntryTracking';
 export type { AgentSelection, DraftStudio } from './composerDraftTypes';
@@ -10,6 +15,7 @@ import { applyFullDraftSeed, applyPreservedDraftSeed, buildSocialTemplateHiddenD
 import { SessionActions } from '../contexts/SessionActions';
 import { buildResendTurnOptions, resolveFallbackCloudModel, type TurnRecoveryMode } from './pilotFallbackModel';
 import { ComposerAttachmentChip } from './ComposerAttachmentChip';
+import { HomeSkillButton } from './HomeSkillButton';
 import { resolveCreationModeEntry, keepLatestDesignTemplate, gameStarterOptions, canPreScaffoldForEngine } from './composerCreation';
 export { resolveCreationModeEntry, canPreScaffoldForEngine } from './composerCreation';
 import { buildMarketingKitExpandPrompt, DIRECT_KEEP_ATTACHMENTS_OPTS } from './marketingKitExpand';
@@ -236,14 +242,16 @@ import {
   buildGuestSendDraftSnapshot,
   clearMatchingGuestSendDraft,
   consumeGuestSendDraft,
+  guestComposerSnapshot,
   saveGuestSendDraft,
   useGuestSendDraftLifecycle,
   type GuestSendDraft,
+  type GuestSendDraftBuildInput,
 } from './useGuestSendDraft';
 import { openEntitlementModal } from '../motion/entitlementModalBus';
 import { newTrackingId } from '../motion/reporting';
 import { deletedChatIds } from './deletedChats';
-import { clearRecoveredWorkspaceDraft, registerWorkspaceSwitchDirtyCheck } from '../../../shared/workspace-switch-guard';
+import { clearRecoveredWorkspaceDraft, extractPrivateScopeUserId, registerWorkspaceSwitchDirtyCheck } from '../../../shared/workspace-switch-guard';
 import { handleDraftOwnerTransition, resolveDraftAccountUserId, useRecoveredWorkspaceDraft } from './useRecoveredWorkspaceDraft';
 import { hasManualComposerDraft, hasUntouchedExample, manualDraft, type ComposerExample } from './composerExample';
 import {
@@ -285,6 +293,22 @@ export function isExplicitNoCreateAdvisoryPrompt(text: string | null | undefined
   return EXPLICIT_NO_CREATE_ADVISORY_RE.test(trimmed);
 }
 
+type SkillPreviewDraft = ComposerSnapshot & {
+  attachments: SuperAgentResourceAttachment[];
+  uploads?: UploadBatchItem[];
+};
+type PreviewDrafts = Map<string, Map<string, SkillPreviewDraft>>;
+
+function textPreview(text: string): SkillPreviewDraft {
+  return { text, segments: [], mentions: [], attachments: [] };
+}
+
+function firstPreview(drafts: PreviewDrafts) {
+  for (const previews of drafts.values()) {
+    if (previews.size) return previews.values().next().value;
+  }
+}
+
 export function ConversationStream({
   catalogComposerRef,
   active = true,
@@ -318,7 +342,7 @@ export function ConversationStream({
   modelSwitching = false,
   sidebarOpen, viewerOpen, activeViewerArtifactId = null, failedExportIds,
   readOnlyDesignProject = null,
-  attachments,
+  attachments: workspaceAttachments,
   draftSeed = null,
   gameTemplateSeed = null,
   agents,
@@ -357,7 +381,7 @@ export function ConversationStream({
   onStop,
   onApprove,
   onResourcesUploaded,
-  onAttachmentsChange,
+  onAttachmentsChange: setWorkspaceAttachments,
   onOpenArtifactId,
   onOpenMediaArtifact,
   onFocusTvCanvasNodes,
@@ -624,10 +648,9 @@ export function ConversationStream({
   const [mentionCategory, setMentionCategory] = useState<MentionMenuCategory>('all');
   const mentionMenuOpenRef = useRef(mentionMenuOpen);
   mentionMenuOpenRef.current = mentionMenuOpen;
+  const [skillsOpen, setSkillsOpen] = useState(false);
   const mentionMenuSourceRef = useRef(mentionMenuSource);
   mentionMenuSourceRef.current = mentionMenuSource;
-  const attachmentsRef = useRef(attachments);
-  attachmentsRef.current = attachments;
   const prevInlineKeysRef = useRef<Set<string>>(new Set());
   const prevChatIdRef = useRef<string | undefined>(chat?.id);
   const autoFocusedHandoffRef = useRef<string | null>(null);
@@ -675,6 +698,59 @@ export function ConversationStream({
     effectiveScopeKeyRef.current = effectiveScopeKey;
   }, [active, activeUploadChatId, effectiveScopeKey]);
   const prevScopeKeyRef = useRef<string>(effectiveScopeKey);
+  type ParkedDraft = ComposerDraft & {
+    guestHome?: GuestSendDraftBuildInput;
+    sampleKey: string | null;
+    request: typeof pendingDraftRequestIdRef.current;
+    firstSend: typeof firstSendRef.current;
+    uploads?: UploadBatchItem[];
+  };
+  const [detail, setDetail] = useState<{
+    item: SuperAgentResourceAttachment;
+    home: ParkedDraft;
+    guestHome: GuestSendDraftBuildInput;
+    back: () => void;
+    scope: string;
+  } | null>(null);
+  const detailItem = detail?.scope === effectiveScopeKey && !chat ? detail.item : null;
+  // Each workspace has a Create editor and separate media editors. Only
+  // Create previews participate in the guest sign-in and reload handoff.
+  const activePreviews = useRef<PreviewDrafts>(new Map());
+  const workspacePreviews = useRef(new Map<string, PreviewDrafts>());
+  function previewsFor(owner: DraftKey | null) {
+    const editor = owner?.startsWith('media:') ? owner : 'create';
+    let drafts = activePreviews.current.get(editor);
+    if (!drafts) {
+      drafts = new Map();
+      activePreviews.current.set(editor, drafts);
+    }
+    return drafts;
+  }
+  // Uploads and private resources stay in memory. Guest handoffs carry only text.
+  const previewTexts = (previews: Map<string, SkillPreviewDraft>) =>
+    Array.from(previews, ([skillKey, { text }]) => ({ skillKey, text })).filter(preview => preview.text);
+  function rememberSkillPreview(item: SuperAgentResourceAttachment, value: SkillPreviewDraft, owner = draftKey) {
+    const key = resourceKey(item);
+    const drafts = previewsFor(owner);
+    if (value.text || value.attachments.length || value.uploads?.length) drafts.set(key, value);
+    else drafts.delete(key);
+  }
+  function capturePreview(content: ComposerSnapshot, resources: SuperAgentResourceAttachment[]): SkillPreviewDraft {
+    if (cloudGuest) return textPreview(content.text);
+    const uploads = uploadBatchItemsRef.current;
+    return {
+      ...content,
+      attachments: resources.filter(resource => !isSkillResource(resource)),
+      uploads: uploads.some(upload => upload.status === 'failed') ? uploads : undefined,
+    };
+  }
+  // Preview files must never replace the workspace attachment tray, even if
+  // closing the dialog and suspending the composer happen in the same commit.
+  const [previewAttachments, setPreviewAttachments] = useState<SuperAgentResourceAttachment[]>([]);
+  const attachments = detailItem ? previewAttachments : workspaceAttachments;
+  const onAttachmentsChange = detailItem ? setPreviewAttachments : setWorkspaceAttachments;
+  const attachmentsRef = useRef(attachments);
+  attachmentsRef.current = attachments;
   const [previewingChipKey, setPreviewingChipKey] = useState<string | null>(null);
   const mediaModelsRef = useRef<Model[]>([]);
   const mediaRoutesRef = useRef<GatewayStatus['routes']>({});
@@ -825,7 +901,7 @@ export function ConversationStream({
   // leaving an open conversation) does not clear the prefill. Reset after every commit's effects.
   const seededThisCommitRef = useRef(false);
   const restoredStudioRef = useRef(false);
-  const invalidatePendingUploads = useCallback(() => {
+  const invalidatePendingUploads = useCallback((keepReport = false) => {
     uploadSessionRef.current += 1;
     sampleAttachSeqRef.current += 1;
     uploadAbortRef.current?.abort();
@@ -837,7 +913,7 @@ export function ConversationStream({
     activeUploadIdRef.current = null;
     setUploading(false);
     setLocalMotionFiles([]); clearStagedGuestFilesRef.current();
-    setUploadBatchItems([]);
+    if (!keepReport) setUploadBatchItems([]);
     if (uploadInputRef.current) uploadInputRef.current.value = '';
     if (folderInputRef.current) folderInputRef.current.value = '';
   }, []);
@@ -878,7 +954,7 @@ export function ConversationStream({
   useEffect(() => {
     if (prevScopeKeyRef.current === effectiveScopeKey) return;
     prevScopeKeyRef.current = effectiveScopeKey;
-    invalidatePendingUploads();
+    invalidatePendingUploads(restoredStudioRef.current);
     setPendingSubmission(null);
     setEditingQueuedId(null);
     // A game scaffold (`copy` / `create`) belongs to the composer scope that started it: reset its locked sending
@@ -1284,29 +1360,32 @@ export function ConversationStream({
     example: exampleDraftRef.current,
   });
 
-  const applyComposerDraft = (snapshot: ComposerDraft, resetHistory = false) => {
-    setSelectedStarter(snapshot.starter);
-    exampleDraftRef.current = snapshot.example;
+  const applyComposerContent = (snapshot: ComposerSnapshot, resources: SuperAgentResourceAttachment[], resetHistory: boolean) => {
     setText(snapshot.text);
     setSegments(snapshot.segments);
     setInlineMentions(snapshot.mentions);
     prevInlineKeysRef.current = new Set(snapshot.mentions.map(resourceKey));
-    attachmentsRef.current = snapshot.attachments;
-    onAttachmentsChange(snapshot.attachments);
     if (composerRef.current) {
       pendingComposerRestoreRef.current = null;
-      composerRef.current.setStructuredContent(snapshot.text, snapshot.segments, snapshot.attachments, { resetHistory });
-    } else if (currentDraftKeyRef.current && (snapshot.text || snapshot.segments.length || snapshot.attachments.length)) {
+      composerRef.current.setStructuredContent(snapshot.text, snapshot.segments, resources, { resetHistory });
+    } else if (currentDraftKeyRef.current && (snapshot.text || snapshot.segments.length || resources.length)) {
       pendingComposerRestoreRef.current = {
         key: currentDraftKeyRef.current,
         text: snapshot.text,
         segments: snapshot.segments,
-        attachments: snapshot.attachments,
+        attachments: resources,
         resetHistory,
       };
     } else {
       pendingComposerRestoreRef.current = null;
     }
+  };
+  const applyComposerDraft = (snapshot: ComposerDraft, resetHistory = false, setAttachments = onAttachmentsChange) => {
+    setSelectedStarter(snapshot.starter);
+    exampleDraftRef.current = snapshot.example;
+    attachmentsRef.current = snapshot.attachments;
+    setAttachments(snapshot.attachments);
+    applyComposerContent(snapshot, snapshot.attachments, resetHistory);
     pendingHiddenInstructionsRef.current = snapshot.hiddenInstructions;
     pendingContextTagsRef.current = snapshot.contextTags;
     setActiveModeId(snapshot.modeId);
@@ -1315,24 +1394,86 @@ export function ConversationStream({
     editedOptionKeys.current = new Set(snapshot.editedKeys);
   };
 
+  useLayoutEffect(() => {
+    if (detail && !detailItem) {
+      // History navigation can leave the library mounted after its dialog
+      // loses the original thread. Release the library without swapping drafts.
+      setDetail(null);
+      detail.back();
+    }
+  }, [detail, detailItem]);
+  const parkDraft = (draft: ComposerDraft): ParkedDraft => ({
+    ...draft,
+    sampleKey: autoSampleKeyRef.current,
+    request: pendingDraftRequestIdRef.current,
+    firstSend: firstSendRef.current,
+  });
+  function openDetail(item: SuperAgentResourceAttachment, back: () => void, resume?: GuestSendDraft) {
+    // An upload can start after More skills opens, before a card is chosen.
+    if (activeUploadIdRef.current !== null || uploading) {
+      back();
+      return false;
+    }
+    setCreationType('agent');
+    // Lexical may not have committed the restored text before this layout effect.
+    const snapshot = resume?.previewHome
+      ? guestComposerSnapshot(resume.previewHome)
+      : composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
+    const home = parkDraft(captureComposerDraft(snapshot, attachmentsRef.current));
+    const saved = previewsFor(draftKey).get(resourceKey(item));
+    const preview: SkillPreviewDraft = resume
+      ? { ...guestComposerSnapshot(resume), attachments: (resume.attachments ?? []).filter(resource => !isSkillResource(resource)) }
+      : saved && !cloudGuest ? saved : textPreview(saved?.text ?? '');
+    setDetail({
+      item, back, home: { ...home, uploads: uploadBatchItems }, scope: effectiveScopeKey,
+      guestHome: {
+        ...guestDraftInput(), returnTo: currentReturnToPath(),
+        text: home.text, segments: home.segments, attachments: home.attachments,
+      },
+    });
+    setUploadBatchItems(preview.uploads ?? []);
+    applyComposerDraft({
+      text: preview.text, segments: preview.segments, mentions: preview.mentions,
+      attachments: [item, ...preview.attachments], modeId: null,
+      modeOptions: initialModeOptions(), editedKeys: [], appliedMoneyDefaultPortrait: false, starter: null, example: null,
+    }, true, setPreviewAttachments);
+    return true;
+  }
+  function closeDetail() {
+    if (!detail || submittingRef.current) return;
+    const snapshot = composerRef.current?.getSnapshot() ?? { text, segments, mentions: inlineMentions };
+    rememberSkillPreview(detail.item, capturePreview(snapshot, attachmentsRef.current));
+    setMentionMenuOpen(false);
+    setDetail(null);
+    invalidatePendingUploads();
+    setUploadBatchItems(detail.home.uploads ?? []);
+    applyComposerDraft(detail.home, true, setWorkspaceAttachments);
+    detail.back();
+  }
+
   // Route IDs survive a round trip. Scope keys only identify a single visit.
   type DraftKey = DraftStudio | `chat:${string}` | `media:${string}`;
   const draftKey: DraftKey | null = mediaThread
     ? `media:${mediaThread.id}`
     : activeUploadChatId ? `chat:${activeUploadChatId}` : draftStudio;
   currentDraftKeyRef.current = draftKey;
-  const studioDrafts = useRef(new Map<DraftKey, ComposerDraft & {
-    sampleKey: string | null;
-    request: typeof pendingDraftRequestIdRef.current;
-    firstSend: typeof firstSendRef.current;
-  }>());
+  const studioDrafts = useRef(new Map<DraftKey, ParkedDraft>());
   const parkedDrafts = () => Array.from(studioDrafts.current)
     .filter(([key, draft]) => !(key.startsWith('chat:') && deletedChatIds.has(key.slice('chat:'.length))) && hasUnsentDraft(draft))
     .map(([, draft]) => draft);
   const parkedDraftsRef = useRef(parkedDrafts);
   parkedDraftsRef.current = parkedDrafts;
   const resolvedDraftAccountUserId = resolveDraftAccountUserId(draftOwner, draftAccountUserId);
-  const previousDraft = useRef({ draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments });
+  // A storage event can change the leave epoch before the account summary
+  // reloads. The private scope can keep drafts parked, never unlock them.
+  const identity = getPrivateSwrIdentity();
+  const previewAccount = resolvedDraftAccountUserId
+    ?? (!cloudGuest && draftOwner?.startsWith('cloud:') ? extractPrivateScopeUserId(identity) : null);
+  const workspace = draftAccountUserId === undefined
+    ? resolvedDraftAccountUserId && draftOwner
+    : previewAccount && identity?.startsWith(`${previewAccount}:`) ? identity : null;
+  const currentDraft = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, previewAccount, workspace, effectiveScopeKey, attachments };
+  const previousDraft = useRef(currentDraft);
   const pendingStarter = useRef<HomeStarter | null>(null);
   const applyHomeStarter = ({ mode, designModule, options }: HomeStarter) => {
     enterMode(mode, designModule, options, [
@@ -1358,7 +1499,9 @@ export function ConversationStream({
       if (manualText || attachmentCount > 0) return { label: 'super-agent-composer', text: manualText, attachmentCount };
       // Switching also discards the text waiting in other conversations and studios.
       const parked = parkedDraftsRef.current()[0];
-      return parked ? { label: 'super-agent-composer', text: parked.text.trim(), attachmentCount: parked.attachments.length } : null;
+      if (parked) return { label: 'super-agent-composer', text: parked.text.trim(), attachmentCount: parked.attachments.length };
+      const preview = firstPreview(activePreviews.current);
+      return preview ? { label: 'super-agent-composer', text: preview.text, attachmentCount: preview.attachments.length } : null;
     });
   }, [active, text, segments, inlineMentions]);
 
@@ -1366,7 +1509,7 @@ export function ConversationStream({
   // previous commit, since a new handoff can supply its own resources with the route.
   useLayoutEffect(() => {
     const previous = previousDraft.current;
-    previousDraft.current = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
+    previousDraft.current = currentDraft;
     if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner) return;
     const drafts = studioDrafts.current;
     const starter = pendingStarter.current;
@@ -1383,13 +1526,31 @@ export function ConversationStream({
       return { text, segments, mentions: inlineMentions };
     };
     if (previous.draftOwner !== draftOwner) {
+      const outgoingDetail = detail?.scope === previous.effectiveScopeKey ? detail : null;
+      if (previous.workspace && workspace && previous.workspace !== workspace
+        && previous.previewAccount === previewAccount) {
+        if (outgoingDetail) {
+          const content = readOutgoingDraftContent(previous.draftKey);
+          rememberSkillPreview(outgoingDetail.item, capturePreview(content, previous.attachments), previous.draftKey);
+        }
+        if (firstPreview(activePreviews.current)) workspacePreviews.current.set(previous.workspace, activePreviews.current);
+      } else {
+        workspacePreviews.current.clear();
+      }
+      activePreviews.current = new Map();
+      if (detailItem) detail?.back();
+      setDetail(null);
       resetSelection({ discardPending: true });
       handleDraftOwnerTransition({
         previousUserId: previous.draftAccountUserId,
         nextUserId: resolvedDraftAccountUserId,
         previousOwner: previous.draftOwner,
-        attachmentCount: previous.attachments.length,
+        attachmentCount: (outgoingDetail?.home.attachments ?? previous.attachments).length,
         readManualText: () => {
+          if (outgoingDetail) {
+            const { home } = outgoingDetail;
+            return home.example && hasUntouchedExample(home, home.example) ? '' : home.text.trim();
+          }
           const content = readOutgoingDraftContent(previous.draftKey);
           return exampleDraftRef.current && hasUntouchedExample(content, exampleDraftRef.current) ? '' : content.text.trim();
         },
@@ -1401,13 +1562,14 @@ export function ConversationStream({
       return;
     } else if (previous.draftKey && !editingQueuedId) {
       const content = readOutgoingDraftContent(previous.draftKey);
-      const snapshot = captureComposerDraft(content, previous.attachments);
-      if (!(previous.draftKey.startsWith('chat:') || previous.draftKey.startsWith('media:')) || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, {
-        ...snapshot,
-        sampleKey: autoSampleKeyRef.current,
-        request: pendingDraftRequestIdRef.current,
-        firstSend: firstSendRef.current,
-      });
+      // A route change bypasses closeDetail. Park the underlying Create draft.
+      if (detail?.scope === previous.effectiveScopeKey) {
+        rememberSkillPreview(detail.item, capturePreview(content, previous.attachments), previous.draftKey);
+      }
+      const snapshot = detail?.scope === previous.effectiveScopeKey
+        ? detail.home
+        : parkDraft(captureComposerDraft(content, previous.attachments));
+      if (!(previous.draftKey.startsWith('chat:') || previous.draftKey.startsWith('media:')) || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, snapshot);
     }
     detachedComposerSnapshotRef.current = null;
     composerOwnerKeyRef.current = composerRef.current ? draftKey : null;
@@ -1426,6 +1588,7 @@ export function ConversationStream({
     // A fresh handoff is authoritative, and an existing conversation owns its own editor within the same owner.
     if ((!draftStudio && !saved && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
     restoredStudioRef.current = true;
+    setUploadBatchItems(saved?.uploads ?? []);
     pendingDraftRequestIdRef.current = saved?.request ?? null;
     firstSendRef.current = saved?.firstSend ?? null;
     autoSampleKeyRef.current = saved?.sampleKey ?? null;
@@ -1438,6 +1601,25 @@ export function ConversationStream({
     // A shortcut may add a prompt or select a module, but only in the destination draft.
     if (starter?.mode === draftStudio) applyHomeStarter(starter);
   });
+
+  // Run after the owner swap, including when verification arrives a render
+  // later. Keep any newer edits made while the account was being checked.
+  useLayoutEffect(() => {
+    if (!workspace || !resolvedDraftAccountUserId) return;
+    const parked = workspacePreviews.current.get(workspace);
+    if (!parked) return;
+    for (const [editor, previews] of parked) {
+      const current = activePreviews.current.get(editor);
+      if (!current) {
+        activePreviews.current.set(editor, previews);
+        continue;
+      }
+      for (const [key, value] of previews) {
+        if (!current.has(key)) current.set(key, value);
+      }
+    }
+    workspacePreviews.current.delete(workspace);
+  }, [draftOwner, workspace, resolvedDraftAccountUserId]);
 
   const fillStudioStarter = useCallback((prompt: string) => {
     if (preserveStudioDraft) applyDraftExample(prompt);
@@ -1548,13 +1730,14 @@ export function ConversationStream({
     || ((isHomeComposer || motionTabs) && attachments.some(isMotionMedia));
   const hasSocialTemplate = attachments.some(att => att.kind === 'social-template');
   const hasDraft = Boolean(text.trim() || cloneUrl || hasMotionMedia || hasSocialTemplate) || inlineMentions.length > 0 || hasBrowserAnnotation || hasGameStudioBrief;
-  useUnsentContent(() => uploading || activeChoiceCardDraftRef.current?.isDirty === true || hasBrowserAnnotation || localMotionFiles.length > 0
+  const hasPreviewDrafts = workspacePreviews.current.size > 0 || Boolean(firstPreview(activePreviews.current));
+  useUnsentContent(() => hasPreviewDrafts || uploading || activeChoiceCardDraftRef.current?.isDirty === true || hasBrowserAnnotation || localMotionFiles.length > 0
     || hasUnsentDraft(captureComposerDraft({ text, segments, mentions: inlineMentions }, attachments))
     || parkedDrafts().length > 0
     || Object.entries(readPersistedStudioDrafts<AssetDraft>()).some(([key, draft]) =>
       (key.startsWith('home-') || key.startsWith('media-')) && isUnsentAssetDraft(draft)));
   useGameDraftGuard(hasDraft || attachments.length > 0 || uploading);
-  useReportKeepAliveState(Boolean(scaffoldingGame || effectivePendingSubmission || uploading || attachments.length > 0 || cloneUrl || localMotionFiles.length > 0 || hasGameStudioBrief || selectedStarter || hasManualComposerDraft({ text, segments, mentions: inlineMentions }, exampleDraftRef.current) || Array.from(studioDrafts.current.values()).some(draft => draft.attachments.length > 0 || Boolean(draft.starter || draft.modeOptions.gameTemplate || designReferenceUrl(draft.modeOptions)) || hasManualComposerDraft(draft, draft.example))), onHasDraftChange);
+  useReportKeepAliveState(Boolean(hasPreviewDrafts || scaffoldingGame || effectivePendingSubmission || uploading || attachments.length > 0 || cloneUrl || localMotionFiles.length > 0 || hasGameStudioBrief || selectedStarter || hasManualComposerDraft({ text, segments, mentions: inlineMentions }, exampleDraftRef.current) || Array.from(studioDrafts.current.values()).some(draft => draft.attachments.length > 0 || Boolean(draft.starter || draft.modeOptions.gameTemplate || designReferenceUrl(draft.modeOptions)) || hasManualComposerDraft(draft, draft.example))), onHasDraftChange);
   const waitingForBriefRuntime = Boolean(pendingGameBrief.current && selection.runtimeId !== PILOT_RUNTIME_ID);
   const mediaMode = isHomeComposer && creationType !== 'agent';
   const isInstantPreviewMode = isInstantStarterChat(chat);
@@ -1579,16 +1762,32 @@ export function ConversationStream({
   ]);
   const guestDraftIdentityRef = useRef(guestDraftIdentity); guestDraftIdentityRef.current = guestDraftIdentity;
   const awaitingCloudIdentity = getCachedCloudDisklessMode() && !cloudGuest && !getPrivateSwrIdentity();
-  const buildGuestDraftSnapshot = (options?: { autoSend?: boolean; idempotencyKey?: string }) => buildGuestSendDraftSnapshot({
-    text, attachments, exampleText: exampleDraftRef.current?.text, gameTemplate, templateAttachment: findSocialTemplateAttachment(attachments), projectStarterId: projectStarter?.id,
+  const guestDraftInput = (): GuestSendDraftBuildInput => ({
+    text, segments, attachments, exampleText: exampleDraftRef.current?.text, gameTemplate, templateAttachment: findSocialTemplateAttachment(attachments), projectStarterId: projectStarter?.id,
     hasLocalMotionFiles: localMotionFiles.length > 0,
     motionGallery, motionSelection: motionTabs ? motionSelection : undefined, modeId: activeMode?.id ?? null, modeOptions,
-    appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl, ...options,
+    appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl,
   });
-  const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, verifyingLogin } = useGuestSendDraftLifecycle({
-    active, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length), draftStudio,
+  // Only an explicit preview send can carry its fixed skill. All other redirects
+  // and reloads restore Create with the unsent preview text parked separately.
+  const guestWorkspaceDraftInput = (sendingPreview = false): GuestSendDraftBuildInput => {
+    if (!detailItem && draftStudio !== 'create' && (!isHomeComposer || activeUploadChatId)) return guestDraftInput();
+    const pending = new Map(previewsFor('create'));
+    if (detailItem) {
+      // The current send carries its own text. Only park the other skills alongside it.
+      if (sendingPreview || !text) pending.delete(resourceKey(detailItem));
+      else pending.set(resourceKey(detailItem), textPreview(text));
+    }
+    // A successful preview can clear its editor before the route switches to the
+    // new chat. The outgoing Create slot must back up the brief parked underneath.
+    const parked = draftStudio === 'create' ? studioDrafts.current.get('create')?.guestHome : undefined;
+    const content = detailItem && detail && !sendingPreview ? detail.guestHome : parked ?? guestDraftInput();
+    return { ...content, skillPreviews: previewTexts(pending) };
+  };
+  const { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, saveRemainingGuestDraft, approvedSendId, verifyingLogin } = useGuestSendDraftLifecycle({
+    active: active && !mediaThread, cloudGuest, awaitingCloudIdentity, hasMessages: Boolean(chat?.messages.length), draftStudio,
     canSubmit, submittingRef, identity: guestDraftIdentity, activeModeId: activeMode?.id, gameTemplateId: modeOptionsRef.current.gameTemplate?.id,
-    routeCtx, getPageHideSnapshot: () => buildGuestDraftSnapshot({ autoSend: false }),
+    routeCtx, getPageHideSnapshot: () => buildGuestSendDraftSnapshot(guestWorkspaceDraftInput()),
     onAutoSubmit: () => handleSubmitRef.current(),
   });
   const pickerStudioId = resolvePickerStudioId(requestedMode, chat);
@@ -1602,7 +1801,16 @@ export function ConversationStream({
       setActiveModeId, updateModeOptions, clearFirstSend: () => { firstSendRef.current = null; },
       setSelectedRemix: p => { selectedRemix.current = gameRemixIntent(p); }, setSelectedStarter,
       currentAttachments: attachmentsRef.current, resourceKey, keepLatestDesignTemplate, maxTurnAttachments: MAX_TURN_ATTACHMENTS,
-      onAttachmentsChange, getGameRemixPrompt, fillExampleDraft, setPlainDraftText: tVal => { setText(tVal); composerRef.current?.setPlainText(tVal); },
+      onAttachmentsChange: items => {
+        // The editor can report restored mentions before the attachment state renders.
+        attachmentsRef.current = items;
+        onAttachmentsChange(items);
+      },
+      getGameRemixPrompt, fillExampleDraft, setPlainDraftText: value => {
+        const snapshot = guestComposerSnapshot(saved);
+        if (snapshot.mentions.length) applyComposerContent(snapshot, snapshot.mentions, true);
+        else { setText(value); composerRef.current?.setPlainText(value); }
+      },
     });
   };
   async function startSignInToSend({ pickerEntryId, instantHandoffOverride }: { pickerEntryId?: string; instantHandoffOverride?: InstantStarterHandoff } = {}) {
@@ -1614,10 +1822,14 @@ export function ConversationStream({
     const { resolvedInstantHandoff, instantTracking, hookId, entryId, studioId, modalAttribution } = signInCtx;
     const signIn = prepareComposerSignIn(routeCtx, signInCtx);
     const shouldAutoSend = !pickerEntryId && !resolvedInstantHandoff && hasDraft;
+    const home = shouldAutoSend && detail && detailItem ? buildGuestSendDraftSnapshot(detail.guestHome) : null;
+    if (home && detailItem) rememberSkillPreview(detailItem, textPreview(text));
     const { draft, hasSavedDraft, serializedDraft } = buildInstantSignInDraftSnapshot({
       signInCtx, attachments, projectStarterId: projectStarter?.id, motionGallery, motionSelection: motionTabs ? motionSelection : undefined,
       appliedMoneyDefaultPortrait: appliedMoneyDefaultPortraitRef.current, cloneUrl,
-      shouldAutoSend, buildFallbackSnapshot: buildGuestDraftSnapshot,
+      shouldAutoSend, buildFallbackSnapshot: options => buildGuestSendDraftSnapshot({
+        ...guestWorkspaceDraftInput(Boolean(home)), ...options, previewHome: home?.draft,
+      }),
     });
     const saveRedirectDraft = () => saveGuestSendDraft(hasSavedDraft, serializedDraft);
     const confirm = shouldAutoSend ? startAutoSend(entryId) : null;
@@ -1866,6 +2078,15 @@ export function ConversationStream({
   // Restoring a draft is independent of the login permission checked at submit time.
   // A studio switch first swaps the editor's content; look for that studio's draft after it settles.
   const [settledStudio, setSettledStudio] = useState(draftStudio);
+  const [resumePreview, setResumePreview] = useState<GuestSendDraft | null>(null);
+  // Restore Create first so the normal detail flow can park its text and template together.
+  useLayoutEffect(() => {
+    if (!resumePreview) return;
+    setResumePreview(null);
+    const skill = resumePreview.attachments?.find(isSkillResource);
+    if (!active || !isHomeComposer || !skill || !approvedSendId(resumePreview)) return;
+    if (openDetail(skill, () => {}, resumePreview)) onGuestDraftRestored(resumePreview);
+  }, [resumePreview]);
   useEffect(() => setSettledStudio(draftStudio), [draftStudio]);
   useEffect(() => {
     if (!active || settledStudio !== draftStudio || awaitingCloudIdentity || verifyingLogin || isInstantPreviewMode) return;
@@ -1879,8 +2100,13 @@ export function ConversationStream({
       || editedOptionKeys.current.size || selectedStarterId || (activeMode?.id === 'design' && designReferenceUrl(modeOptionsRef.current)),
     );
     if (chat?.messages.length || draftSeed || gameTemplateSeed || hasLiveDraft || (gameDraftReady && hasDraft)) return;
-    applyRestoredGuestDraft(saved);
-    onGuestDraftRestored(saved);
+    const original = saved.previewHome ?? saved;
+    const skill = saved.previewHome && saved.attachments?.find(isSkillResource);
+    for (const preview of saved.skillPreviews ?? []) previewsFor('create').set(preview.skillKey, textPreview(preview.text));
+    if (skill) rememberSkillPreview(skill, textPreview(saved.text));
+    applyRestoredGuestDraft(original);
+    if (saved.previewHome && approvedSendId(saved)) setResumePreview(saved);
+    else onGuestDraftRestored(original);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- embedded sign-in changes guest state without remounting
   }, [active, draftStudio, settledStudio, cloudGuest, awaitingCloudIdentity, verifyingLogin, gameDraftReady, isInstantPreviewMode]);
 
@@ -1897,7 +2123,7 @@ export function ConversationStream({
     // Replace before enforcing the limit so a full tray can still switch templates.
     const singleDesignTemplate = activeModeId === 'design' || isHomeComposer;
     const selected = singleDesignTemplate ? keepLatestDesignTemplate(items) : items;
-    const next = selected.slice(0, 30);
+    const next = (detailItem ? [detailItem, ...selected.filter(item => !isSkillResource(item))] : selected).slice(0, MAX_TURN_ATTACHMENTS);
     if (singleDesignTemplate) {
       // An old inline template would otherwise be added back by the editor on Send.
       for (const mention of composerRef.current?.getSnapshot().mentions ?? []) {
@@ -1909,7 +2135,7 @@ export function ConversationStream({
     attachmentsRef.current = next;
     onAttachmentsChange(next);
     return next;
-  }, [activeModeId, isHomeComposer, onAttachmentsChange]);
+  }, [activeModeId, isHomeComposer, onAttachmentsChange, detailItem]);
 
   const handoff = useContext(ComposerHandoff);
   const handleComposerSnapshotChange = useCallback(
@@ -1962,15 +2188,36 @@ export function ConversationStream({
     }
   }, []);
 
+  const dismissMentionMenu = useCallback(() => {
+    if (mentionMenuSourceRef.current === 'at' || mentionMenuSourceRef.current === 'slash') {
+      composerRef.current?.clearTrigger();
+    }
+    setMentionMenuOpen(false);
+    setMentionQuery('');
+  }, []);
+
+  const warnAttachmentLimit = useCallback(() => {
+    const message = t('Limit of {max} files reached', { max: MAX_TURN_ATTACHMENTS });
+    if (onNotify) onNotify(message, 'error'); else onError(message);
+  }, [onError, onNotify, t]);
+
   const handleSelectMentionItem = useCallback(
     (item: SuperAgentResourceAttachment) => {
+      if (detailItem && isSkillResource(item)) return;
+      const singleSkill = isHomeComposer && isSkillResource(item);
+      const retained = singleSkill ? attachmentsRef.current.filter(existing => !isSkillResource(existing)) : attachmentsRef.current;
+      const key = resourceKey(item);
+      const alreadyPicked = retained.some(existing => resourceKey(existing) === key);
+      if (isSkillResource(item) && !alreadyPicked && retained.length >= MAX_TURN_ATTACHMENTS) {
+        dismissMentionMenu();
+        warnAttachmentLimit();
+        requestAnimationFrame(() => composerRef.current?.focus());
+        return;
+      }
       clearStarterForTemplate([item]);
       const replaceTrigger = mentionMenuSourceRef.current === 'at';
-      composerRef.current?.insertMention(item, { replaceTrigger });
-      const key = resourceKey(item);
-      if (!attachmentsRef.current.some(existing => resourceKey(existing) === key)) {
-        updatePickedResources([...attachmentsRef.current, item]);
-      }
+      composerRef.current?.insertMention(item, { replaceTrigger, singleSkill });
+      if (!alreadyPicked) updatePickedResources([...retained, item]);
       if (item.kind === 'motion-template') {
         if (activeModeId === 'motion') updateModeOptions({ motionEngine: 'motion' });
         else if (activeModeId === 'media') updateModeOptions({ mediaSubMode: 'motion' });
@@ -1979,8 +2226,29 @@ export function ConversationStream({
       setMentionQuery('');
       requestAnimationFrame(() => composerRef.current?.focus());
     },
-    [clearStarterForTemplate, updatePickedResources, activeModeId, updateModeOptions],
+    [detailItem, isHomeComposer, clearStarterForTemplate, updatePickedResources, activeModeId, updateModeOptions, dismissMentionMenu, warnAttachmentLimit],
   );
+
+  const homeSkills = useHomeSkills({
+    scope: JSON.stringify([draftOwner, effectiveScopeKey]),
+    onDetail: openDetail,
+    selectedId: attachments.find(isSkillResource)?.id,
+    disabled: uploading || loading || hasPendingApproval,
+    onSelect: item => {
+      setCreationType('agent');
+      mentionMenuSourceRef.current = 'plus';
+      setMentionMenuSource('plus');
+      handleSelectMentionItem(item);
+    },
+  });
+
+  const changeSkillsOpen = (next: boolean) => {
+    if (next) {
+      setMentionMenuOpen(false);
+      setMentionMenuSource('plus');
+    }
+    setSkillsOpen(next);
+  };
 
   const handleMenuKey = useCallback((action: 'up' | 'down' | 'confirm' | 'escape') => {
     if (action === 'up') mentionMenuRef.current?.move(-1);
@@ -2285,6 +2553,10 @@ export function ConversationStream({
     if (!canSubmit || submittingRef.current) return;
     submittingRef.current = true;
     const scopeAtStart = effectiveScopeKeyRef.current;
+    // Only a preview submission leaves an unsent brief underneath it. For an
+    // ordinary Create send, keep just the page address for any unsubmitted previews.
+    const remainingCreate = detailItem ? detail?.guestHome
+      : isHomeComposer && previewsFor('create').size ? { returnTo: currentReturnToPath() } : null;
     const submittedDraftRequest = pendingDraftRequestIdRef.current;
     pendingDraftRequestIdRef.current = null;
     const submittedBrief = pendingGameBrief.current;
@@ -2319,21 +2591,35 @@ export function ConversationStream({
       const snapText = snap.text || text;
       const snapHasMentions = snap.segments.some(seg => seg.type === 'mention');
 
-      if (await tryRunInstantStarterSubmit({
-        hasChat: Boolean(chat), editingQueuedId, attachments: attachmentsRef.current, localMotionFilesCount: localMotionFiles.length, hasBrowserAnnotation, hasGameTemplate: Boolean(modeOptionsRef.current.gameTemplate), selectedStarterId,
-        exampleDraft: exampleDraftRef.current, snap, snapText, snapHasMentions, starterStudio, locale, t, isHomeComposer, routeCtx, isInstantPreviewMode, activeChoiceCardDraft: activeChoiceCardDraftRef.current,
-        onRunInstantStarter, onResolveInstantHandoff, onHandoffInstantStarter, resourceKey, maxTurnAttachments: MAX_TURN_ATTACHMENTS,
-        captureDraft: (content, atts) => ({ scopeKey: scopeAtStart, ...captureComposerDraft(content, atts) }), restoreDraft: restoreComposerDraft, clearAfterSubmit: () => clearComposerAfterSubmit({ clearAttachments: true }), markFollow: () => { followRef.current = true; },
-      })) return;
-      const outgoingSegments = snapHasMentions ? snap.segments : undefined;
-      const mergedAttachments: SuperAgentResourceAttachment[] = [...attachmentsRef.current];
+      // Keep the fixed chip outside the editable document, but send the same
+      // resource and mention as a skill selected in the home composer.
+      const outgoingSegments: SuperAgentPromptSegment[] | undefined = detailItem ? [
+        { type: 'mention', attachmentKey: resourceKey(detailItem), label: detailItem.title, kind: detailItem.kind },
+        { type: 'text', text: ' ' }, ...snap.segments.filter(segment => segment.type !== 'mention' || !isSkillResource(segment)),
+      ] : snapHasMentions ? snap.segments : undefined;
+      let mergedAttachments: SuperAgentResourceAttachment[] = [...attachmentsRef.current];
       for (const m of snap.mentions) {
         if (!mergedAttachments.some(existing => resourceKey(existing) === resourceKey(m))) {
           mergedAttachments.push(m);
         }
       }
+      if (detailItem) {
+        mergedAttachments = [detailItem, ...mergedAttachments.filter(item => !isSkillResource(item))];
+      }
       const resources = (activeModeId === 'design' || isHomeComposer) ? keepLatestDesignTemplate(mergedAttachments) : mergedAttachments;
+      // Pasted and restored mentions can bypass the picker's capacity check.
+      if (resources.length > MAX_TURN_ATTACHMENTS && resources.some(isSkillResource)) {
+        warnAttachmentLimit();
+        return;
+      }
       let cappedAttachments = resources.slice(0, MAX_TURN_ATTACHMENTS);
+      // Validate the same attachments before either an instant handoff or a regular send.
+      if (await tryRunInstantStarterSubmit({
+        hasChat: Boolean(chat), editingQueuedId, attachments: cappedAttachments, localMotionFilesCount: localMotionFiles.length, hasBrowserAnnotation, hasGameTemplate: Boolean(modeOptionsRef.current.gameTemplate), selectedStarterId,
+        exampleDraft: exampleDraftRef.current, snap, snapText, snapHasMentions, starterStudio, locale, t, isHomeComposer, routeCtx, isInstantPreviewMode, activeChoiceCardDraft: activeChoiceCardDraftRef.current,
+        onRunInstantStarter, onResolveInstantHandoff, onHandoffInstantStarter,
+        captureDraft: (content, atts) => ({ scopeKey: scopeAtStart, ...captureComposerDraft(content, atts) }), restoreDraft: restoreComposerDraft, clearAfterSubmit: () => clearComposerAfterSubmit({ clearAttachments: true }), markFollow: () => { followRef.current = true; },
+      })) return;
       const draftSnapshot = {
         scopeKey: scopeAtStart,
         ...captureComposerDraft({ ...snap, text: snapText }, cappedAttachments),
@@ -2744,7 +3030,8 @@ export function ConversationStream({
         : '';
       const cloudGameFirstSendId = getCachedCloudDisklessMode() ? gameFirstSendId : undefined;
       const selectedSocialTemplate = findSocialTemplateAttachment(cappedAttachments);
-      const rawBody = [snapText.trim(), communityRemix].filter(Boolean).join('\n\n')
+      const userPrompt = detailItem ? `@${detailItem.title} ${snapText.trim()}` : snapText.trim();
+      const rawBody = [userPrompt, communityRemix].filter(Boolean).join('\n\n')
         || annotationSummary || cloneUrl || templatePrompt || (submitMode?.id === 'game' ? submitGameBrief : '')
         || (selectedSocialTemplate ? t('Create a video using the “{title}” template.', { title: selectedSocialTemplate.title }) : '')
         || snap.mentions.map(item => `@${item.title}`).join(' ')
@@ -3032,6 +3319,16 @@ export function ConversationStream({
           interactionTrack: enableCreativeAlign ? 'creative-align' : 'direct',
           supportsChoiceCard: enableCreativeAlign,
         });
+        if (ok && remainingCreate && effectiveScopeKeyRef.current === scopeAtStart && previousDraft.current.draftOwner === draftOwner) {
+          if (detail && detailItem) {
+            // The first send can materialize its chat without a scope change.
+            studioDrafts.current.set(draftKey ?? 'create', mediaThread ? detail.home : { ...detail.home, guestHome: detail.guestHome });
+            previewsFor(draftKey).delete(resourceKey(detailItem));
+            setDetail(null);
+          }
+          // Messages can disable the page-leave backup before the URL changes.
+          if (!mediaThread) saveRemainingGuestDraft(remainingCreate, previewTexts(previewsFor('create')));
+        }
         if (!ok) {
           if (canMergeChoiceCardDraft && activeCardDraft) {
             activeChoiceCardDraftRef.current = activeCardDraft;
@@ -3231,11 +3528,15 @@ export function ConversationStream({
   const startingPendingChat = Boolean(!chat && effectivePendingSubmission);
   const hasModeLanding = hasCreationLanding && Boolean(activeMode);
   const showMotionMedia = Boolean(motionTabs && hasModeLanding);
-  const showUploadTile = showMotionMedia || isHomeComposer;
+  const showUploadTile = showMotionMedia || (isHomeComposer && !detailItem);
   const showDesignLandingTabs = activeMode?.id === 'design' && hasModeLanding && !isExternalHandoffReady && !startingPendingChat;
   const showGameLandingTabs = Boolean(activeMode?.id === 'game' && hasModeLanding && !isExternalHandoffReady && !startingPendingChat);
+  // A skill chip makes Lexical nonempty even before the user writes a brief.
+  const inlineSkill = isHomeComposer && inlineMentions.length === 1 && isSkillResource(inlineMentions[0])
+    && !segments.some(segment => segment.type === 'text' && segment.text.trim())
+    ? inlineMentions[0] : null;
   const inlineKeySet = new Set(inlineMentions.map(resourceKey));
-  const detached = attachments.filter(item => !inlineKeySet.has(resourceKey(item)));
+  const detached = attachments.filter(item => !(detailItem && isSkillResource(item)) && !inlineKeySet.has(resourceKey(item)));
   const motionMedia = showUploadTile ? detached.filter(isMotionMedia) : [];
   const { rememberFile, rememberPreview } = useMotionPreviewTracking({
     visible: showMotionMedia, active, tracking: motionTracking,
@@ -3283,6 +3584,7 @@ export function ConversationStream({
   );
   const changeCreationType = (next: CreationType) => startTransition(() => {
     setMentionMenuOpen(false);
+    setSkillsOpen(false);
     if (next !== 'agent') {
       setVisitedMedia(current => current.includes(next) ? current : [...current, next]);
     }
@@ -3299,7 +3601,7 @@ export function ConversationStream({
   ) : isHomeComposer ? (
     <HomeSendButton label={signInToSend ? t('Sign in to send') : t('Send')}
       loading={sending || startingSignIn || scaffoldingGame}
-      disabled={signInToSend ? !hasDraft || startingSignIn : !canSubmit}
+      disabled={signInToSend ? startingSignIn || (!detailItem && !hasDraft) : !canSubmit}
       onClick={() => void (signInToSend ? startSignInToSend() : handleSubmit())} />
   ) : (
     <Button
@@ -3340,7 +3642,7 @@ export function ConversationStream({
       ? motionTab?.prompt ?? placeholderPrompts[starterPlaceholderIndex % placeholderPrompts.length] : undefined);
   useStarterPromptViewTracking({ active, hasVisibleStarterPlaceholder: Boolean(examplePrompt), isHomeComposer, routeCtx, starterStudio });
   // Motion's opaque input sits above the dock and its starter row. Sweep only the input.
-  const landingComposer = activeMode?.id === 'coding' || (!activeMode && !isHomeComposer)
+  const landingComposer = detailItem ? null : activeMode?.id === 'coding' || (!activeMode && !isHomeComposer)
     ? composerPlacement
     : <DockableModeComposer home={isHomeComposer} ref={dockRef} scrollRef={listRef} mountEditor={mountComposer}
         focusEditor={focusEditor} templateRevision={showMotionMedia ? 0 : templateRevision}
@@ -3484,10 +3786,16 @@ export function ConversationStream({
       )}
     </>
   );
+  const skillDetail = detailItem ? (
+    <SkillDetail item={detailItem} onClose={closeDetail} busy={uploading || sending || Boolean(effectivePendingSubmission)}
+      menuOpen={mentionMenuOpen || modelMenuOpen}>
+      {composerPlacement}
+    </SkillDetail>
+  ) : null;
   if (isHomeComposer && mediaThread) {
     return <CreationHome conversation={{
       thread: mediaThread, media, active, headerNavigation,
-      renderAgent: switchMode => <>{composerPlacement}{renderComposer(switchMode)}</>,
+      renderAgent: switchMode => <>{skillDetail ?? composerPlacement}{renderComposer(switchMode)}</>,
     }} />;
   }
   const stream = (
@@ -3801,31 +4109,15 @@ export function ConversationStream({
                 void warmModule(() => import('./ModeResourceShowcase'));
                 void warmModule(() => import('./ModeComposerControls'));
               }}
-              onHomePrompt={prompt => {
+              onHomePrompt={(prompt, starter?: StudioPromptStarter) => {
                 setCreationType('agent');
-                applyHomeExample(prompt);
+                applyHomeExample(prompt, starter);
               }}
               composer={landingComposer}
               media={{ owner: draftOwner, visited: visitedMedia, type: mediaMode ? creationType : 'agent', scrollRef: listRef,
                 guest: cloudGuest, onJobs: (jobs, tool) => media.append(undefined, jobs, tool, { navigate: creationTypeRef.current === tool.kind }), onChange: changeCreationType }}
               examples={isHomeComposer && showPromptStarters && (
-                <div className="om-sa-prompt-starters" role="group" aria-label={t('Quick start prompts')} data-composer-source>
-                  {visibleStarters.map((starter, index) => (
-                    <PromptStarterCard
-                      key={starter.id}
-                      coverUrl={starter.coverUrl}
-                      title={starter.hint}
-                      preview={starter.preview}
-                      onClick={() => {
-                    dismissStarterHand();
-                    setCreationType('agent');
-                    applyStarterPrompt(starter, index + 1);
-                  }}
-                    >
-                      <span className="om-sa-prompt-starter-title">{starter.label}</span>
-                    </PromptStarterCard>
-                  ))}
-                </div>
+                <HomePromptOptions skills={homeSkills} />
               )}
               onOpenModelHub={onOpenModelHub}
               onEnterMode={(mode, designModule, options) => {
@@ -4006,7 +4298,7 @@ export function ConversationStream({
         })()}
       </div>
 
-      {!hasCreationLanding && !isExternalMirrorView && composerPlacement}
+      {skillDetail ?? (!hasCreationLanding && !isExternalMirrorView && composerPlacement)}
       {renderComposer()}
     </section>
   );
@@ -4031,7 +4323,7 @@ export function ConversationStream({
   );
 
   function renderComposer(switchMode?: (type: CreationType) => void) {
-    return createPortal(<div className="om-sa-composer-wrap">
+    return createPortal(<div className="om-sa-composer-wrap" data-home-composer={isHomeComposer || Boolean(detailItem) || undefined}>
         {hasPendingApproval && (
           <div className="om-sa-approval-dock" role="region" aria-label={t('Approval needed')}>
             <Suspense fallback={null}>
@@ -4450,7 +4742,7 @@ export function ConversationStream({
                     for (const item of inlineMentions) {
                       composerRef.current?.removeMentionByKey(resourceKey(item));
                     }
-                    onAttachmentsChange(motionMedia);
+                    onAttachmentsChange(detailItem ? [detailItem] : motionMedia);
                     if (trayTemplate) removeTemplate();
                   }}
                 >
@@ -4468,7 +4760,8 @@ export function ConversationStream({
                 ref={mentionMenuRef}
                 open
                 source={mentionMenuSource}
-                hideBrandKit={designIntegratedComposer}
+                assetsOnly={Boolean(detailItem)}
+                toolbarAction={isHomeComposer ? 'skills' : designIntegratedComposer ? 'brand-kit' : undefined}
                 hasUploadTile={showUploadTile}
                 anchorRef={anchorsToAttachmentButton(mentionMenuSource) ? attachmentTriggerRef : composerShellRef}
                 query={mentionQuery}
@@ -4490,34 +4783,12 @@ export function ConversationStream({
                   setMentionMenuSource(view);
                 }}
                 onSelectItem={handleSelectMentionItem}
-                onUploadFiles={() => {
-                  if (mentionMenuSourceRef.current === 'at' || mentionMenuSourceRef.current === 'slash') {
-                    composerRef.current?.clearTrigger();
-                  }
-                  setMentionMenuOpen(false);
-                  setMentionQuery('');
-                  uploadInputRef.current?.click();
-                }}
-                onUploadFolder={() => {
-                  if (mentionMenuSourceRef.current === 'at' || mentionMenuSourceRef.current === 'slash') {
-                    composerRef.current?.clearTrigger();
-                  }
-                  setMentionMenuOpen(false);
-                  setMentionQuery('');
-                  folderInputRef.current?.click();
-                }}
-                onRunCommand={
-                  onRunCommand
-                    ? command => {
-                        if (mentionMenuSourceRef.current === 'at' || mentionMenuSourceRef.current === 'slash') {
-                          composerRef.current?.clearTrigger();
-                        }
-                        setMentionMenuOpen(false);
-                        setMentionQuery('');
-                        onRunCommand(command);
-                      }
-                    : undefined
-                }
+                onUploadFiles={() => { dismissMentionMenu(); uploadInputRef.current?.click(); }}
+                onUploadFolder={() => { dismissMentionMenu(); folderInputRef.current?.click(); }}
+                onRunCommand={onRunCommand ? command => {
+                  dismissMentionMenu();
+                  onRunCommand(command);
+                } : undefined}
                 onClose={(refocus = true) => {
                   setMentionMenuOpen(false);
                   if (refocus) requestAnimationFrame(() => composerRef.current?.focus());
@@ -4675,12 +4946,17 @@ export function ConversationStream({
               </Suspense>
             )}
             <div className="om-sa-prompt-row">
+              {detailItem && <span className="om-sa-template-chip" inert>
+                <InlineMentionChip attachment={skillDisplay(detailItem, locale)} inEditor />
+              </span>}
               {starterTemplateLabel && templateChip}
               <DeferredPromptEditor
                 ref={attachComposerRef}
                 eager={!isHomeComposer || attachments.length > 0 || dragging}
                 ariaLabel={t('Message Super Agent')}
+                inlinePlaceholder={inlineSkill ? t(skillHint(inlineSkill.id)) : undefined}
                 placeholder={(() => {
+                  if (detailItem) return t(skillHint(detailItem.id));
                   if (hasPendingApproval) return t('Confirm or decline the pending action above to continue…');
                   if (editingQueuedId) return t('Edit queued message…');
                   if (starterTemplate) return t('Describe what to change…');
@@ -4708,7 +4984,7 @@ export function ConversationStream({
                   if (mediaThread) return t('Message Super Agent');
                   return isHomeComposer ? '' : getModeComposerPlaceholder(activeMode, modeOptions, t);
                 })()}
-                example={examplePrompt ? {
+                example={!detailItem && examplePrompt ? {
                   text: examplePrompt,
                   placeholderText: defaultMotionPrompt
                     ? t('Describe the video you want to generate, for example “{prompt}”.', { prompt: examplePrompt })
@@ -4741,7 +5017,7 @@ export function ConversationStream({
                 }}
                 onBlur={isHomeComposer ? () => setHomeComposerFocused(false) : undefined}
                 onChange={handleComposerSnapshotChange}
-                onTriggerChange={handleComposerTriggerChange}
+                onTriggerChange={detailItem ? () => {} : handleComposerTriggerChange}
                 onSubmit={oppositeMeta => {
                   const clickId = trackSend('send_enter');
                   if (signInToSend) {
@@ -4758,9 +5034,13 @@ export function ConversationStream({
                 onPasteFiles={files => {
                   if (!loading && !hasPendingApproval) void runUploads({ files }, 'paste');
                 }}
+                fixedSkill={Boolean(detailItem)}
+                singleSkill={isHomeComposer}
                 onRestoreMentions={restored => {
                   clearStarterForTemplate(restored);
-                  const next = [...attachmentsRef.current];
+                  const next = isHomeComposer && restored.some(isSkillResource)
+                    ? attachmentsRef.current.filter(item => !isSkillResource(item))
+                    : [...attachmentsRef.current];
                   for (const item of restored) {
                     if (!next.some(existing => resourceKey(existing) === resourceKey(item))) {
                       next.push(item);
@@ -4768,6 +5048,10 @@ export function ConversationStream({
                   }
                   updatePickedResources(next);
                 }}
+                onRemoveSkill={isHomeComposer ? item => {
+                  composerRef.current?.removeMentionByKey(resourceKey(item));
+                  requestAnimationFrame(() => composerRef.current?.focus());
+                } : undefined}
                 onOpenMention={item => onPreviewAttachment(item)}
               />
             </div>
@@ -4789,7 +5073,8 @@ export function ConversationStream({
                     if (mentionMenuOpen && mentionMenuSource !== 'at' && mentionMenuSource !== 'slash') {
                       setMentionMenuOpen(false);
                     } else {
-                      setMentionMenuSource(motionIntegratedComposer ? 'motion-attachments'
+                      setMentionMenuSource(detailItem ? 'design-attachments'
+                        : motionIntegratedComposer ? 'motion-attachments'
                         : isGameStudioRoute ? 'attachments'
                         : (designIntegratedComposer || isHomeComposer) ? 'design-attachments' : 'plus');
                       setMentionQuery('');
@@ -4801,9 +5086,17 @@ export function ConversationStream({
                   {uploading ? <RiLoader4Line size={18} /> : <RiAddLine size={18} />}
                 </Button>
               )}
-              {isHomeComposer && <CreationTypeMenu value={switchMode ? 'agent' : creationType} onChange={switchMode ?? changeCreationType} />}
+              {isHomeComposer && !detailItem && <CreationTypeMenu value={switchMode ? 'agent' : creationType} onChange={switchMode ?? changeCreationType} />}
 
-              {!integratedComposer && randomInspiration}
+              {isHomeComposer && !detailItem && (
+                <HomeSkillButton
+                  skills={homeSkills}
+                  selected={attachments}
+                  open={skillsOpen}
+                  onOpenChange={changeSkillsOpen}
+                />
+              )}
+              {!integratedComposer && !detailItem && randomInspiration}
 
               {active && activeMode && !isGameStudioRoute && !gameConversation
                 && activeMode.id !== 'game' && activeMode.id !== 'design' && activeMode.id !== 'motion' && (

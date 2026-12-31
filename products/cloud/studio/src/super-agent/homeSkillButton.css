@@ -1,0 +1,20 @@
+.om-sa-composer-tools .om-sa-skill-btn {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  height: var(--motion-control);
+  gap: var(--motion-space-4);
+  padding: 0 var(--motion-space-8);
+  font-size: var(--motion-text-md);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--motion-strong);
+  background: transparent;
+  border: 0;
+  border-radius: var(--motion-radius-md);
+}
+
+:root[data-motion-ui] .om-sa-composer-tools .om-sa-skill-btn:is(:hover, [aria-expanded=true]):not(:disabled) {
+  background: var(--motion-hover);
+  color: var(--motion-strong);
+}

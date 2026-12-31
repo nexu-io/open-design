@@ -4,6 +4,7 @@
 // - Explicit template remixes still pre-scaffold (built-in Game templates even when signed out;
 //   external Game, Design, and Motion templates gated on engineReadyForScaffold).
 // - Failed external Game template sends clean up the draft and suppress game_create_result.
+import { seedHomeDraft } from './homeDraft.test-utils';
 import { isTemplateCatalogRequest, typeInComposer } from './motionComposer.test-utils';
 import { registerMotionMediaTests } from './motionMedia.test-utils';
 import { act, useState } from 'react';
@@ -245,13 +246,10 @@ it.each(['untouched', 'edited', 'undone'] as const)('shuffles only the untouched
 });
 
 async function pickHomeCard(label: string) {
-  const cards = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')];
-  const card = cards.find(item => item.textContent?.includes(label));
-  expect(card).toBeTruthy();
-  await act(async () => { card!.click(); });
+  await seedHomeDraft(label);
   await flush();
   expect(container!.querySelector('.om-sa-home')).toBeTruthy();
-  expect(container!.querySelectorAll('.om-sa-prompt-starter-card')).toHaveLength(4);
+  expect(container!.querySelector('.om-home-skills')).toBeTruthy();
   expect(container!.querySelector('.om-sa-composer-top-bar, .om-sa-active-mode-pill')).toBeNull();
 }
 
@@ -263,8 +261,7 @@ it('preserves manual text and files, clearing the home remix when another exampl
   const lines = () => [...editor.querySelectorAll('p')].map(p => p.textContent);
   const tray = () => [...container!.querySelectorAll('.om-sa-composer-chips .om-sa-attachment-chip')].map(chip => chip.textContent);
   const inlineTemplate = () => container!.querySelector('.om-sa-prompt-row > .om-sa-template-chip');
-  const row = container!.querySelector('.om-sa-prompt-starters')!;
-  expect(row.querySelector('.om-sa-prompt-starter-go, .om-sa-starter-guide-hand')).toBeNull();
+  const row = container!.querySelector('.om-home-skills')!;
   for (const [label, part, icon] of [
     ['Apex Drift 3D game', '3D drift racer', 'gamepad-line'],
     ['Apex Drift 3D game', '3D drift racer', 'gamepad-line'],
@@ -276,7 +273,7 @@ it('preserves manual text and files, clearing the home remix when another exampl
     await pickHomeCard(label);
     expect(lines()).toEqual(['Keep my original draft.', expect.stringContaining(part)]);
     expect(document.activeElement === editor || editor.contains(document.activeElement)).toBe(true);
-    expect(row.querySelector('[aria-pressed], [data-active], .om-sa-prompt-starter-go')).toBeNull();
+    expect(row.querySelector('[aria-pressed="true"]')).toBeNull();
     expect(tray()).toEqual(['logo.png']);
     const chip = inlineTemplate();
     if (icon) {

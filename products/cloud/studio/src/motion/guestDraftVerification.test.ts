@@ -84,7 +84,15 @@ it.each(['temporary error', 'epoch change', 'reload after adoption'])('restores 
 
 it.each(['A', 'B'])('recovers only the text of other editors after a delayed check, for the account that signed in (%s)', async userId => {
   const home = { composer: 'home', text: 'make a poster', returnTo: '/explore' };
-  beginReturn('send', true, false, 'agent', [{ ...home, attachments: [{ id: 'x' }] }]);
+  const preview = { skillKey: 'design-skill:frontend-design:', text: 'Only the preview has text' };
+  const create = { composer: 'agent', text: '', modeId: null, returnTo: '/agent' };
+  beginReturn('send', true, false, 'agent', [
+    { ...home, attachments: [{ id: 'x' }] },
+    { ...create, autoSend: true, skillPreviews: [
+      { ...preview, autoSend: true, attachments: [{ id: 'x' }] },
+      { skillKey: 'file:private:', text: 'private' }, { skillKey: 'workflow:test:', text: 17 }, null,
+    ] },
+  ]);
   await verifyGuestLoginReturn(null);
   document.body.dispatchEvent(new PageTransitionEvent('pagehide', { bubbles: true }));
   takeGuestLoginReturn();
@@ -92,7 +100,9 @@ it.each(['A', 'B'])('recovers only the text of other editors after a delayed che
   await verifyGuestLoginReturn({ ...account, userId });
   const saved = readStorage('session', draftKey);
   if (userId === 'B') expect(saved).toBeNull();
-  else expect(JSON.parse(saved!)).toEqual({ text, composer: 'agent', returnTo: '/agent', parked: [home] });
+  else expect(JSON.parse(saved!)).toEqual({
+    text, composer: 'agent', returnTo: '/agent', parked: [home, { ...create, skillPreviews: [preview] }],
+  });
 });
 
 it.each(['logout', 'wrong account'])('discards a deferred draft on %s even if the original account returns later', async reason => {

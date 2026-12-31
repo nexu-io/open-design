@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // Leaderboard actions: Remix stages the reference template with an editable prompt and focuses the
 // composer without auto-sending, while Create-original auto-sends once and clears stale attachments.
+import { seedHomeDraft } from './homeDraft.test-utils';
 import { act } from 'react';
 import { $createParagraphNode, $createTextNode, $getRoot } from 'lexical';
 import { ComposerHandoff, createComposerHandoff } from './ComposerHandoff';
@@ -339,9 +340,7 @@ it('replaces an untouched home prompt on Remix while retaining a manually attach
   const file: SuperAgentResourceAttachment = { kind: 'file', id: 'manual', title: 'hero.png' };
   const home = renderStream([file], false, null);
   await flush();
-  const launch = [...container!.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-    .find(button => button.textContent?.includes('Product launch film'));
-  await act(async () => { launch!.click(); });
+  await seedHomeDraft('Product launch film');
   await flush();
   expect(home.attachmentChanges).toEqual([]);
   expect(container!.querySelector('.om-sa-composer-editor')?.textContent).toContain('Aesthetics');

@@ -315,7 +315,7 @@ function trackComposerSignInClick(
 export async function tryRunInstantStarterSubmit<TDraft>(params: {
   hasChat: boolean;
   editingQueuedId: string | null;
-  attachments: readonly SuperAgentResourceAttachment[];
+  attachments: SuperAgentResourceAttachment[];
   localMotionFilesCount: number;
   hasBrowserAnnotation: boolean;
   hasGameTemplate: boolean;
@@ -334,8 +334,6 @@ export async function tryRunInstantStarterSubmit<TDraft>(params: {
   onRunInstantStarter?: (promptText: string, match: InstantStarterMatch, origin?: InstantStarterRunOrigin) => void;
   onResolveInstantHandoff?: (input: { choiceOptionId?: string; customFollowUpText?: string }) => InstantStarterHandoff | null;
   onHandoffInstantStarter?: (handoff: InstantStarterHandoff, extras?: InstantHandoffExtras) => Promise<boolean>;
-  resourceKey: (item: SuperAgentResourceAttachment) => string;
-  maxTurnAttachments: number;
   captureDraft: (snap: ComposerSnapshot, atts: SuperAgentResourceAttachment[]) => TDraft;
   restoreDraft: (draft: TDraft) => void;
   clearAfterSubmit: () => void;
@@ -346,7 +344,7 @@ export async function tryRunInstantStarterSubmit<TDraft>(params: {
     hasGameTemplate, selectedStarterId, exampleDraft, snap, snapText, snapHasMentions,
     starterStudio, locale, t, isHomeComposer, routeCtx, isInstantPreviewMode,
     activeChoiceCardDraft, onRunInstantStarter, onResolveInstantHandoff, onHandoffInstantStarter,
-    resourceKey, maxTurnAttachments, captureDraft, restoreDraft, clearAfterSubmit, markFollow,
+    captureDraft, restoreDraft, clearAfterSubmit, markFollow,
   } = params;
 
   const matched = resolveEligibleInstantStarterMatch({
@@ -397,18 +395,11 @@ export async function tryRunInstantStarterSubmit<TDraft>(params: {
         );
       }
       const followUpSegments = snapHasMentions ? snap.segments : undefined;
-      const followUpAttachments: SuperAgentResourceAttachment[] = [...attachments];
-      for (const m of snap.mentions) {
-        if (!followUpAttachments.some(existing => resourceKey(existing) === resourceKey(m))) {
-          followUpAttachments.push(m);
-        }
-      }
-      const capped = followUpAttachments.slice(0, maxTurnAttachments);
-      const snapshot = captureDraft({ ...snap, text: snapText }, capped);
+      const snapshot = captureDraft({ ...snap, text: snapText }, attachments);
       clearAfterSubmit();
       markFollow();
       const ok = await onHandoffInstantStarter(handoff, {
-        ...(capped.length > 0 ? { extraAttachments: capped } : {}),
+        ...(attachments.length > 0 ? { extraAttachments: attachments } : {}),
         ...(followUpSegments ? { segments: followUpSegments } : {}),
       });
       if (!ok) restoreDraft(snapshot);

@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { CreationSkillsContext, type CreationLibrary } from '../router/CreationSkillsContext';
+import { seedHomeDraft } from './homeDraft.test-utils';
 import { typeInComposer, isTemplateCatalogRequest, checkSceneFilters, checkTemplateReplacement } from './motionComposer.test-utils';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -45,6 +47,11 @@ import { setPrivateSwrIdentity } from '../motion/swrCache';
 import { readBuildWait, writeBuildWait } from './buildWaitStore';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+// Keep the real creation-mode switcher without mounting the full media job history.
+vi.mock('../motion/AssetsPage', () => ({
+  AssetsPage: ({ studio }: { studio?: import('../motion/CreativeWorkspace').StudioCreation }) => studio?.homeMediaControls?.mode ?? null,
+}));
 
 vi.mock('../motion/WebBrowser', async () => {
   const React = await import('react');
@@ -549,6 +556,18 @@ async function renderNewConversation(chatId: string | null, changeChat: (...args
   await flush();
 }
 
+async function switchCreationMode(from: string, to: string) {
+  const trigger = () => [...container.querySelectorAll<HTMLButtonElement>('.om-creation-mode-trigger')]
+    .find(button => button.textContent?.includes(from));
+  await vi.waitFor(async () => { await flush(); expect(trigger(), from).toBeTruthy(); }, { timeout: 5000 });
+  await act(async () => trigger()!.click());
+  await flush();
+  const option = document.querySelector<HTMLElement>(`[data-creation-option="${to}"]`);
+  expect(option).toBeTruthy();
+  await act(async () => option!.click());
+  await flush();
+}
+
 describe('project conversation drafts', () => {
   const owner = { userId: 'alice', workspaceId: 'one' };
   const secondId = '22222222-2222-4222-8222-222222222222';
@@ -590,6 +609,37 @@ describe('project conversation drafts', () => {
     </I18nProvider>));
     await flush();
   }
+
+  it('keeps one Skill and its brief in Create across image mode and a visit to a different chat', async () => {
+    await visit(null, true);
+    const brief = 'Keep this Agent brief';
+    const expectHome = () => {
+      const editor = getComposerEditor();
+      expect(editor.textContent).toContain(brief);
+      expect(editor.querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+      expect(container.querySelectorAll('.om-sa-composer-tools .om-sa-skill-btn')).toHaveLength(1);
+      expect(container.querySelector('.om-home-skills button[aria-pressed="true"]')?.textContent).toContain('Viral video remix');
+    };
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
+    await vi.waitFor(async () => {
+      await flush();
+      expect(getComposerEditor().querySelector('.om-sa-inline-mention')).toBeTruthy();
+    });
+    await typeInComposer(getComposerEditor(), brief);
+    expectHome();
+    await switchCreationMode('Agent mode', 'image');
+    await switchCreationMode('Image generation', 'agent');
+    expectHome();
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('');
+    expect(getComposerEditor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await typeInComposer(getComposerEditor(), 'Chat only');
+    await visit(null, true);
+    expectHome();
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('Chat only');
+    expect(turns).not.toHaveBeenCalled();
+  });
 
   it('restores each conversation independently after leaving the workspace view', async () => {
     await visit(CHAT_ID);
@@ -769,11 +819,7 @@ it('keeps unedited starter prompt, parked studio drafts, and guest draft across 
 
   const changeChat = vi.fn();
   await renderNewConversation(null, changeChat);
-  // Click an unedited Create starter card ("Product launch film").
-  const launchStarter = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-    .find(btn => btn.textContent?.includes('Product launch film'))!;
-  expect(launchStarter).toBeDefined();
-  await act(async () => launchStarter.click());
+  await seedHomeDraft('Product launch film');
   const starterText = getComposerEditor(container).textContent ?? '';
   expect(starterText.length).toBeGreaterThan(20);
 
@@ -835,10 +881,7 @@ it('parks vertical studio drafts when opening a feature mode and never resurrect
 
   // 2. Picking a Create starter, switching to Coding, typing an unrelated prompt, then Clear mode must not resurrect the starter.
   await renderWithMode(null);
-  const launchStarter = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-    .find(btn => btn.textContent?.includes('Product launch film'))!;
-  expect(launchStarter).toBeDefined();
-  await act(async () => launchStarter.click());
+  await seedHomeDraft('Product launch film');
   expect(container.querySelector('.om-sa-template-chip')?.textContent).toContain('Product launch film');
   await renderWithMode('coding');
   await typeInComposer(getComposerEditor(container), 'Explain React hooks');
@@ -886,10 +929,7 @@ it('clears an active Create starter template when the user explicitly attaches a
     return fallback(input, init);
   });
   await renderNewConversation(null, vi.fn());
-  const brandStarter = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-    .find(btn => btn.textContent?.includes('Interactive brand site'))!;
-  expect(brandStarter).toBeDefined();
-  await act(async () => brandStarter.click());
+  await seedHomeDraft('Interactive brand site');
   expect(container.querySelector('.om-sa-template-chip')?.textContent).toContain('Interactive brand site');
 
   await chooseComposerMention('SaaS Dashboard Kit');
@@ -1118,9 +1158,7 @@ it.each([
     return fallback(input, init);
   };
   await renderNewConversation(null, vi.fn());
-  const card = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-    .find(item => item.textContent?.includes(label))!;
-  await act(async () => card.click());
+  await seedHomeDraft(label);
   await flush();
   await typeInComposer(getComposerEditor(), brief, { clear: true });
   expect(turns).toHaveLength(0);
@@ -1159,7 +1197,8 @@ it('keeps the home upload tile separate from the workspace resources menu', asyn
   expect(homeComposer?.querySelector('.om-sa-example-text')?.textContent).toBeTruthy();
   expect(homeComposer?.querySelector('.om-sa-example-hint kbd')?.textContent).toBe('Tab');
   const examples = homeComposer.nextElementSibling!;
-  expect(examples.classList.contains('om-sa-prompt-starters')).toBe(true);
+  expect(examples.querySelectorAll('.om-home-skills [aria-pressed]')).toHaveLength(5);
+  expect(examples.querySelector('.om-home-task-toggle, .om-sa-prompt-starters')).toBeNull();
   expect(examples.nextElementSibling?.classList.contains('om-sa-starter-grid')).toBe(true);
   expect(container.querySelector('.om-sa-home')?.textContent).not.toContain('Explore more');
   expect(container.querySelector('.om-sa-stream > .om-sa-stream-head')).toBeTruthy();
@@ -1198,7 +1237,7 @@ it('keeps the home upload tile separate from the workspace resources menu', asyn
   expect(menu.querySelector('input')).toBeNull();
   const actions = [...menu.querySelectorAll<HTMLButtonElement>('[role="option"]')];
   expect(actions.map(action => action.textContent)).toEqual([
-    'Brand Kit', 'Reference other projects', 'Skills & Workflows', 'Templates',
+    'Brand Kit', 'Reference other projects', 'Templates',
   ]);
   const projectAction = actions.find(action => action.textContent === 'Reference other projects')!;
   await act(async () => projectAction.click());
@@ -1216,9 +1255,7 @@ it('keeps the home upload tile separate from the workspace resources menu', asyn
 
   // An inline mention stays in the user's paragraph while examples change below it.
   const pick = async (label: string) => {
-    const button = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-prompt-starter-card')]
-      .find(item => item.textContent?.includes(label))!;
-    await act(async () => button.click());
+    await seedHomeDraft(label);
     await flush();
   };
   const editor = getComposerEditor();
@@ -1267,6 +1304,602 @@ it('keeps the home upload tile separate from the workspace resources menu', asyn
   expect(getComposerEditor()).toBe(editor);
   expect(editor.textContent).toBe(draft);
   expect(editor.querySelector('.om-sa-inline-mention')?.textContent).toContain('Neon Arcade');
+});
+
+async function renderSkillLibraryHost(setup?: () => Promise<void>, failFirstTurn = false) {
+  const setDetailOpen = vi.fn();
+  const { turnBodies } = setupDesignStudioMocks({ failFirstTurn });
+  await setup?.();
+  const changeChat = vi.fn();
+  function CreationHost() {
+    const [library, open] = useState<CreationLibrary | null>(null);
+    return (
+      <CreationSkillsContext.Provider value={library => {
+        open(library);
+        return () => open(current => current === library ? null : current);
+      }}>
+        <SuperAgentWorkspace active chatId={null} onChatIdChange={changeChat}
+          onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+          onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
+        {library?.render(() => open(null), setDetailOpen)}
+      </CreationSkillsContext.Provider>
+    );
+  }
+  const renderHost = () => act(async () => root.render(<I18nProvider initialLocale="en"><CreationHost /></I18nProvider>));
+  await renderHost();
+  await flush();
+  return { changeChat, setDetailOpen, renderHost, turnBodies };
+}
+
+it.each(['close', 'back'])('opens and closes Skill details in a media thread via %s', async action => {
+  const threads = await import('../composer/mediaThreads');
+  const useThreads = threads.useMediaThreads;
+  const thread: import('../composer/mediaThreads').MediaThread = {
+    id: 'image-thread', turns: [{ kind: 'image', scene: 'text-to-image', ids: ['image-turn'] }],
+  };
+  let inThread = true;
+  const spy = vi.spyOn(threads, 'useMediaThreads').mockImplementation(() => ({ ...useThreads(false), active: inThread ? thread : undefined }));
+  onTestFinished(() => { spy.mockRestore(); });
+  const account = await import('../motion/AccountSettings');
+  const workspace = (id: string) => ({ id, slug: id, name: id, role: 'owner' as const });
+  let current = workspace('team');
+  const signIn = async () => {
+    const fallback = globalThis.fetch;
+    setCachedCloudDisklessMode(true);
+    onTestFinished(() => {
+      setCachedCloudDisklessMode(null);
+      setCloudAuthHint(null);
+      setPrivateSwrIdentity(null);
+      account.resetAccountSummaryCacheForTest();
+      clearSuperAgentCache();
+    });
+    globalThis.fetch = async (input, init) => /\/account\/summary(?:\?|$)/.test(String(input))
+      ? Response.json({ authenticated: true, user: { id: 'alice' }, activeWorkspace: current, billing: { plan: 'free' } })
+      : fallback(input, init);
+    expect((await account.syncHostedAccountAfterSignIn())?.state).toBe('signed-in');
+  };
+  const { changeChat, setDetailOpen, renderHost } = await renderSkillLibraryHost(action === 'close' ? signIn : undefined);
+  await switchCreationMode('Image generation', 'agent');
+  const brief = action === 'back' ? 'Keep this image thread brief' : '';
+  if (brief) await typeInComposer(getComposerEditor(), brief);
+  const card = () => container.querySelector<HTMLButtonElement>('.om-skill-open[aria-label="Editorial Layout Skill"]');
+  async function openPreview() {
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-skill-btn')!.click());
+    await act(async () => document.querySelector<HTMLButtonElement>('.om-skill-scenes button')!.click());
+    await vi.waitFor(() => expect(card()).toBeTruthy());
+    await act(async () => card()!.click());
+    await flush();
+  }
+  await openPreview();
+  expect(setDetailOpen).toHaveBeenLastCalledWith(true);
+  const dialog = document.querySelector<HTMLElement>('.om-creation-skill-dialog');
+  expect(dialog?.querySelector('h2')?.textContent).toBe('Editorial Layout Skill');
+  await typeInComposer(dialog!.querySelector<HTMLElement>('.om-sa-composer-editor')!, 'Private preview');
+  if (action === 'back') {
+    inThread = false;
+    await renderHost();
+  } else {
+    await act(async () => dialog!.querySelector<HTMLButtonElement>('.om-creation-skill-dialog-close')!.click());
+  }
+  await flush();
+  expect(setDetailOpen).toHaveBeenLastCalledWith(false);
+  expect(document.querySelector('.om-creation-skill-dialog')).toBeNull();
+  if (inThread) {
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-creation-skills header [aria-label="Close"]')!.click());
+    await flush();
+    expect(getComposerEditor().textContent).toBe('');
+    expect(collectDirtyWorkspaceDrafts()).toContainEqual(expect.objectContaining({ text: 'Private preview' }));
+    for (const id of ['personal', 'team']) {
+      current = workspace(id);
+      await act(async () => account.syncHostedActiveWorkspace(current));
+      await flush();
+      expect(collectDirtyWorkspaceDrafts().some(draft => draft.text === 'Private preview')).toBe(id === 'team');
+    }
+  } else {
+    expect(card()).toBeFalsy();
+    expect(getComposerEditor().textContent).toBe('');
+    await typeInComposer(getComposerEditor(), 'New Create brief');
+    expect(getComposerEditor().textContent).toBe('New Create brief');
+    inThread = true;
+    await renderHost();
+    await flush();
+    await switchCreationMode('Image generation', 'agent');
+    expect(getComposerEditor().textContent).toBe(brief);
+  }
+  if (!container.querySelector('.om-sa-skill-btn')) await switchCreationMode('Image generation', 'agent');
+  await openPreview();
+  expect(document.querySelector('.om-creation-skill-dialog .om-sa-composer-editor')?.textContent).toBe('Private preview');
+  expect(changeChat).not.toHaveBeenCalled();
+});
+
+it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and switches skills without duplicating the mention', async entry => {
+  const { changeChat } = await renderSkillLibraryHost();
+  const buttons = container.querySelectorAll<HTMLButtonElement>('.om-home-skills button');
+  for (const index of [0, 1, 1, 2]) {
+    await act(async () => buttons[index].click());
+    await vi.waitFor(async () => {
+      await flush();
+      expect(getComposerEditor(container).querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+    }, { timeout: 5000 });
+    expect(buttons[index].getAttribute('aria-pressed')).toBe('true');
+    const editor = getComposerEditor(container);
+    const hint = ['Upload a reference video', 'Upload start and end frames', 'Upload 1–3 product photos'][index];
+    expect(editor.getAttribute('data-placeholder')).toContain(hint);
+    expect(editor.style.getPropertyValue('--inline-placeholder')).toContain(hint);
+    expect(editor.textContent).not.toContain(hint);
+  }
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-remove-skill')!.click());
+  await flush();
+  expect(getComposerEditor(container).querySelector('.om-sa-inline-mention')).toBeNull();
+  await typeInComposer(getComposerEditor(container), 'Keep this brief');
+  await act(async () => buttons[0].click());
+  await flush();
+  expect(getComposerEditor(container).style.getPropertyValue('--inline-placeholder')).toBe('');
+  if (entry === 'More skills') {
+    await act(async () => buttons[5].click());
+  } else {
+    const trigger = container.querySelector<HTMLButtonElement>('.om-sa-composer-tools .om-sa-skill-btn')!;
+    await act(async () => trigger.click());
+    const all = document.querySelector<HTMLButtonElement>('.om-skill-scenes button')!;
+    expect(all.textContent).toContain('All');
+    await act(async () => all.click());
+    expect(document.querySelector('[data-skill-scenes]')).toBeNull();
+  }
+  const library = '.om-creation-skills';
+  await vi.waitFor(() => expect(container.querySelector(library)?.textContent).toContain('Editorial Layout Skill'));
+  const rail = container.querySelector(library + ' header [data-studio-filter-rail] [role="tablist"]')!;
+  const active = () => rail.querySelector('[aria-selected="true"]');
+  expect(active()?.textContent).toBe('All');
+  const select = async (label: string) => {
+    const tab = [...rail.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(node => node.textContent === label)!;
+    await act(async () => tab.click());
+    expect(active()).toBe(tab);
+    expect(container.querySelector(library + ' [role="tabpanel"]')?.getAttribute('aria-labelledby')).toBe(tab.id);
+  };
+  await select('E-commerce & sales');
+  expect(container.querySelector(library)?.textContent).not.toContain('Editorial Layout Skill');
+  expect(rail.closest('.om-horizontal-rail[data-plain-arrows]')).toBeTruthy();
+  expect(rail.querySelector('.om-sfr-more-trigger')).toBeNull();
+  await select('Games & fun');
+  await select('All');
+  expect(container.querySelector(library)?.textContent).toContain('Design style library');
+  const search = container.querySelector<HTMLInputElement>(library + ' input')!;
+  for (const query of ['Sale countdown', 'openmotion-sale-countdown', '大促倒计时', '']) {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, query);
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await vi.waitFor(() => expect(container.querySelector(library + ' .om-skill-open[aria-label="Sale countdown"]')).toBeTruthy());
+    expect(container.querySelector(library)?.textContent?.includes('Editorial Layout Skill')).toBe(!query);
+  }
+  const card = [...container.querySelectorAll(library + ' article')].find(node => node.textContent?.includes('Editorial Layout Skill'))!;
+  await act(async () => card.querySelector<HTMLButtonElement>('button[aria-label="Use Editorial Layout Skill"]')!.click());
+  await flush();
+  expect(container.querySelector(library)).toBeNull();
+  expect(getComposerEditor(container).textContent).toContain('Keep this brief');
+  expect(getComposerEditor(container).querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+  expect(getComposerEditor(container).textContent).toContain('Editorial Layout Skill');
+  expect(changeChat).not.toHaveBeenCalled();
+  expect(document.querySelector('[data-skill-scenes]')).toBeNull();
+});
+
+it.each(['@', 'paste', 'multi-paste'])('accepts a Tab example after removing a skill replaced through %s', async source => {
+  setupDesignStudioMocks();
+  await renderNewConversation(null, vi.fn());
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
+  await vi.waitFor(async () => {
+    await flush();
+    expect(getComposerEditor().querySelector('.om-sa-inline-mention')).toBeTruthy();
+  });
+  const editor = getComposerEditor();
+  if (source === '@') {
+    await typeInComposer(editor, '@Editorial');
+    const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
+      .find(row => row.textContent?.includes('Editorial Layout Skill'));
+    await vi.waitFor(async () => { await flush(); expect(option()).toBeTruthy(); }, { timeout: 3000 });
+    await act(async () => option()!.click());
+  } else {
+    const { COMPOSER_FRAGMENT_MIME } = await import('./composerInput');
+    const skills = source === 'multi-paste' ? ['Other', 'Campaign'] : ['Campaign'];
+    const fragment = JSON.stringify({
+      autoSpaceAfter: skills.map((_, index) => 2 * index),
+      segments: skills.flatMap(label => [
+        { type: 'mention', attachmentKey: `workflow:${label.toLowerCase()}:`, label, kind: 'workflow' },
+        { type: 'text', text: ' ' },
+      ]),
+      mentions: skills.map(title => ({ kind: 'workflow', id: title.toLowerCase(), title })),
+    });
+    await act(async () => {
+      editor.focus();
+      editor.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+        clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+      }));
+    });
+  }
+  await flush();
+  expect(editor.querySelector('.om-sa-inline-mention')?.textContent).toContain(source === '@' ? 'Editorial' : 'Campaign');
+  await act(async () => editor.querySelector<HTMLButtonElement>('.om-sa-remove-skill')!.click());
+  await flush();
+  expect(editor.textContent).toBe('');
+  await act(async () => {
+    editor.focus();
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+  });
+  await flush();
+  expect(editor.textContent?.trim()).toBeTruthy();
+});
+
+it('replaces a recommended skill through @ in the submitted Create turn', async () => {
+  const { turnBodies } = setupDesignStudioMocks();
+  await renderNewConversation(null, vi.fn());
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
+  await vi.waitFor(async () => {
+    await flush();
+    expect(getComposerEditor(container).querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+  });
+  const editor = getComposerEditor(container);
+  await typeInComposer(editor, 'Keep the brief @Editorial');
+  const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
+    .find(row => row.textContent?.includes('Editorial Layout Skill'));
+  await vi.waitFor(async () => { await flush(); expect(option()).toBeTruthy(); }, { timeout: 3000 });
+  await act(async () => option()!.click());
+  await flush();
+  expect(editor.querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+  await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
+  await flush();
+  expect(turnBodies).toHaveLength(1);
+  expect(turnBodies[0].attachments).toEqual([expect.objectContaining({ id: 'design-editorial' })]);
+  expect(turnBodies[0].segments.filter((segment: { type: string }) => segment.type === 'mention'))
+    .toEqual([expect.objectContaining({ label: 'Editorial Layout Skill' })]);
+  expect(turnBodies[0].text).toContain('Keep the brief');
+  expect(JSON.stringify(turnBodies[0])).not.toContain('viral-video-remix');
+});
+
+it.each([
+  ['@', 'Keep ', '-20 degrees! 🎉'], ['@', 'Keep ', '，保持🌡️'], ['@', 'Keep ', '🙂!'], ['@', 'Keep ', '  two spaces'],
+  ['paste', '', '-20 degrees'], ['paste', 'Keep ', '-5 degrees!'], ['paste', '横向 ', '，保持🌡️'],
+  ['paste', 'Keep ', '🙂!'], ['paste', 'Keep ', '  two spaces'],
+])('preserves the brief around %s skill replacement in "%s%s" on send and retry', async (source, prefix, suffix) => {
+  const { turnBodies } = setupDesignStudioMocks({ failFirstTurn: true });
+  await renderNewConversation(null, vi.fn());
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
+  await vi.waitFor(async () => {
+    await flush();
+    expect(getComposerEditor(container).querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
+  });
+  const editor = getComposerEditor(container);
+  const target = source === 'paste' ? 'OLD' : '';
+  await typeInComposer(editor, prefix + target + suffix);
+  const textNode = [...editor.querySelectorAll('*')].flatMap(el => [...el.childNodes])
+    .find((n): n is Text => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').endsWith(target + suffix))!;
+  const insertAt = textNode.length - suffix.length - target.length;
+  const range = document.createRange();
+  range.setStart(textNode, insertAt);
+  range.setEnd(textNode, insertAt + target.length);
+  const sel = window.getSelection()!;
+  sel.removeAllRanges();
+  sel.addRange(range);
+  if (source === 'paste') {
+    const { COMPOSER_FRAGMENT_MIME } = await import('./composerInput');
+    const fragment = JSON.stringify({
+      mentions: [{ kind: 'design-skill', id: 'design-editorial', title: 'Editorial Layout Skill' }],
+      segments: [{ type: 'mention', kind: 'design-skill', attachmentKey: 'design-skill:design-editorial:', label: 'Editorial Layout Skill' }],
+    });
+    await act(async () => { document.dispatchEvent(new Event('selectionchange')); });
+    await act(async () => {
+      editor.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+        clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+      }));
+    });
+    await flush();
+  } else {
+    await act(async () => {
+      textNode.insertData(insertAt, '@Editorial');
+      range.setStart(textNode, insertAt + '@Editorial'.length);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: '@Editorial' }));
+    });
+    await flush();
+
+    const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
+      .find(row => row.textContent?.includes('Editorial Layout Skill'));
+    await vi.waitFor(async () => { await flush(); expect(option()).toBeTruthy(); }, { timeout: 3000 });
+    await act(async () => option()!.click());
+    await flush();
+  }
+  const tail = source === 'paste' || suffix.startsWith(' ') ? suffix : ' ' + suffix;
+  for (const attempt of [0, 1]) {
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
+    await flush();
+    expect(turnBodies).toHaveLength(attempt + 1);
+    expect(turnBodies[attempt].text).toBe(prefix + '@Editorial Layout Skill' + tail);
+    expect(turnBodies[attempt].attachments).toEqual([expect.objectContaining({ id: 'design-editorial' })]);
+    expect(turnBodies[attempt].segments).toEqual([
+      ...(prefix ? [{ type: 'text', text: prefix }] : []),
+      expect.objectContaining({ type: 'mention', label: 'Editorial Layout Skill' }),
+      { type: 'text', text: tail },
+    ]);
+    expect(JSON.stringify(turnBodies[attempt])).not.toContain('viral-video-remix');
+  }
+});
+
+it.each([
+  ...['cut', 'remove', 'switch and remove', 'paste another'].map(action => [action, 'Frames 1', ' 20', '']),
+  ...['cut space then chip', 'restore then cut both'].flatMap(action =>
+    [' ', ' temporary'].flatMap(selected => [
+      [action, 'Frames 1', ' 20', selected],
+      [action, '4', ' 8K shots', selected],
+    ])),
+])('preserves the space between numbers on %s and retry (%s%s, cut "%s")', async (action, prefix, suffix, selected) => {
+  const { turnBodies } = setupDesignStudioMocks({ failFirstTurn: true });
+  await renderNewConversation(null, vi.fn());
+  await act(async () => getComposerEditor().focus());
+  await vi.waitFor(async () => {
+    await flush();
+    expect(getComposerEditor().hasAttribute('data-lexical-editor')).toBe(true);
+  }, { timeout: 5000 });
+  const editor = getComposerEditor(container);
+  await typeInComposer(editor, prefix + suffix);
+  const { COMPOSER_FRAGMENT_MIME } = await import('./composerInput');
+  const paste = async (title: string, at: string, trailing = '') => {
+    const text = [...editor.querySelectorAll('*')].flatMap(el => [...el.childNodes])
+      .find((n): n is Text => n.nodeType === Node.TEXT_NODE && n.textContent!.includes(at))!;
+    const index = text.data.indexOf(at);
+    await act(async () => {
+      window.getSelection()!.setBaseAndExtent(text, index, text, index);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    const fragment = JSON.stringify({
+      mentions: [{ kind: 'workflow', id: title, title }],
+      segments: [
+        { type: 'mention', kind: 'workflow', attachmentKey: 'workflow:' + title + ':', label: title },
+        ...(trailing ? [{ type: 'text', text: trailing }] : []),
+      ],
+      autoSpaceAfter: trailing ? [0] : [],
+    });
+    await act(async () => {
+      editor.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+        clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+      }));
+    });
+    await flush();
+  };
+  const cut = async (range: Range, expected: string) => {
+    await act(async () => {
+      const selection = window.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    const setData = vi.fn();
+    await act(async () => {
+      editor.dispatchEvent(Object.assign(new Event('cut', { bubbles: true, cancelable: true }), {
+        clipboardData: { setData },
+      }));
+    });
+    expect(setData).toHaveBeenCalledWith('text/plain', expected);
+  };
+  await paste('First', suffix, selected);
+  if (action === 'restore then cut both') {
+    const { getNearestEditorFromDOMNode } = await import('lexical');
+    const lexical = getNearestEditorFromDOMNode(editor)!;
+    const saved = JSON.stringify(lexical.getEditorState());
+    await act(async () => lexical.setEditorState(lexical.parseEditorState(saved)));
+  }
+  if (selected) {
+    expect(editor.textContent).toBe(prefix + 'First' + selected + suffix);
+    const space = editor.querySelector('.om-sa-mention-slot')!.nextSibling!.firstChild!;
+    const range = document.createRange();
+    range.setStart(space, 0);
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    walker.currentNode = space;
+    let remaining = selected.length;
+    while (remaining > walker.currentNode.textContent!.length) {
+      remaining -= walker.currentNode.textContent!.length;
+      if (!walker.nextNode()) throw new Error('Missing pasted text');
+    }
+    range.setEnd(walker.currentNode, remaining);
+    await cut(range, selected);
+  }
+  expect(editor.textContent).toBe(prefix + 'First' + suffix);
+  if (action === 'paste another') {
+    await paste('Next', 'Frames');
+  } else if (action === 'cut' || selected) {
+    const range = document.createRange();
+    range.selectNode(editor.querySelector('.om-sa-mention-slot')!);
+    await cut(range, '@First');
+  } else {
+    if (action === 'switch and remove') {
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
+      await flush();
+    }
+    await act(async () => editor.querySelector<HTMLButtonElement>('.om-sa-remove-skill')!.click());
+    await flush();
+  }
+  for (const attempt of [0, 1]) {
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
+    await flush();
+    expect(turnBodies[attempt].text).toBe((action === 'paste another' ? '@Next' : '') + prefix + suffix);
+    expect(turnBodies[attempt].attachments ?? []).toEqual(action === 'paste another' ? [expect.objectContaining({ id: 'Next' })] : []);
+  }
+});
+
+it.each([
+  ['Frames 1', ' 20', '', 'skill only'],
+  ['Render 4', ' 8K', 'shots', 'skill only'],
+  ...['skill only', 'skill first', 'image first'].flatMap(order => [
+    ['Create 2', '', '30-second clips', order],
+    ['Render 4', '', '8K shots', order],
+  ]),
+])('keeps text typed around the skill separator on removal, restore and retry: %s%s %s (%s)', async (prefix, inserted, tail, order) => {
+  const { turnBodies } = setupDesignStudioMocks({ failFirstTurn: true });
+  await renderNewConversation(null, vi.fn());
+  await act(async () => getComposerEditor().focus());
+  await vi.waitFor(async () => {
+    await flush();
+    expect(getComposerEditor().hasAttribute('data-lexical-editor')).toBe(true);
+  }, { timeout: 5000 });
+  const editor = getComposerEditor();
+  await typeInComposer(editor, prefix);
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
+  await flush();
+  const { $getRoot, $isElementNode, $isTextNode, getNearestEditorFromDOMNode } = await import('lexical');
+  const lexical = getNearestEditorFromDOMNode(editor)!;
+  const typeAtSeparator = async (offset: number, text: string) => {
+    await act(async () => lexical.update(() => {
+      const paragraph = $getRoot().getFirstChildOrThrow();
+      const separator = $isElementNode(paragraph) ? paragraph.getChildAtIndex(2) : null;
+      if (!$isTextNode(separator)) throw new Error('Expected a space after the skill');
+      separator.select(offset, offset).insertText(text);
+    }));
+  };
+  if (tail) await typeAtSeparator(1, tail);
+  if (inserted) await typeAtSeparator(0, inserted);
+  if (order !== 'skill only') {
+    const { COMPOSER_FRAGMENT_MIME } = await import('./composerInput');
+    const fragment = JSON.stringify({
+      mentions: [{ id: 'photo', kind: 'file', title: 'photo.png', mimeType: 'image/png' }],
+      segments: [{ type: 'mention', attachmentKey: 'file:photo:', kind: 'file', label: 'photo.png' }],
+    });
+    await act(async () => lexical.update(() => {
+      const last = $getRoot().getLastDescendant();
+      if (!$isTextNode(last)) throw new Error('Missing brief after the skill');
+      last.select(0, 0);
+    }));
+    await act(async () => {
+      editor.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+        clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+      }));
+    });
+  }
+  const saved = JSON.stringify(lexical.getEditorState());
+  await act(async () => lexical.setEditorState(lexical.parseEditorState(saved)));
+  const removeImage = async () => {
+    const image = editor.querySelector('[data-mention-key="file:photo:"]')!;
+    const range = document.createRange();
+    range.selectNode(image);
+    await act(async () => {
+      window.getSelection()!.removeAllRanges();
+      window.getSelection()!.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    await act(async () => {
+      editor.dispatchEvent(Object.assign(new Event('cut', { bubbles: true, cancelable: true }), {
+        clipboardData: { setData: vi.fn() },
+      }));
+    });
+    await flush();
+    expect(editor.contains(image)).toBe(false);
+  };
+  if (order === 'image first') await removeImage();
+  await act(async () => editor.querySelector<HTMLButtonElement>('.om-sa-remove-skill')!.click());
+  await flush();
+  if (order === 'skill first') await removeImage();
+  const expected = (prefix + inserted + ' ' + tail).trim();
+  expect(editor.textContent?.trim()).toBe(expected);
+  for (const attempt of [0, 1]) {
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
+    await flush();
+    expect(turnBodies[attempt].text).toBe(expected);
+    expect(turnBodies[attempt].attachments ?? []).toEqual([]);
+  }
+});
+
+it.each(['Create', 'preview'].flatMap(view => [
+  [view, 'Create 2', '30-second clips', 'start'],
+  [view, 'Render 4', '8K shots', 'start'],
+  [view, 'Render 4', '8K shots', 'end'],
+  [view, 'Keep  ', 'two spaces', 'start'],
+  [view, 'Create 2', '30-second clips', 'backward'],
+  [view, 'Render 4', '8K shots', 'chip only'],
+]))('keeps the paste boundary in %s after filtering skills, restoring and retrying: %s / %s (%s)', async (view, prefix, tail, edge) => {
+  const { turnBodies } = await renderSkillLibraryHost(undefined, true);
+  const preview = view === 'preview';
+  const dialog = () => document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+  if (preview) {
+    await act(async () => container.querySelectorAll<HTMLButtonElement>('.om-home-skills button')[5].click());
+    const card = () => container.querySelector<HTMLButtonElement>('.om-skill-open[aria-label="Editorial Layout Skill"]');
+    await vi.waitFor(() => expect(card()).toBeTruthy());
+    await act(async () => card()!.click());
+    await flush();
+  }
+  const input = () => preview ? dialog().querySelector<HTMLElement>('.om-sa-composer-editor')! : getComposerEditor();
+  await act(async () => input().focus());
+  await vi.waitFor(async () => {
+    await flush();
+    expect(input().hasAttribute('data-lexical-editor')).toBe(true);
+  }, { timeout: 5000 });
+  const editor = input();
+  const chipOnly = edge === 'chip only';
+  const atStart = edge !== 'end';
+  const original = chipOnly ? prefix + 'OLD' + tail : edge === 'backward' ? prefix + 'OLD' : atStart ? prefix : tail;
+  await typeInComposer(editor, original);
+  const { $getRoot, $isTextNode, getNearestEditorFromDOMNode } = await import('lexical');
+  const lexical = getNearestEditorFromDOMNode(editor)!;
+  await act(async () => lexical.update(() => {
+    if (edge === 'backward' || chipOnly) {
+      const text = $getRoot().getLastDescendant();
+      if (!$isTextNode(text)) throw new Error('Missing destination text');
+      text.select(prefix.length + 3, prefix.length);
+    } else if (atStart) $getRoot().selectEnd();
+    else $getRoot().selectStart();
+  }));
+  const { COMPOSER_FRAGMENT_MIME } = await import('./composerInput');
+  const mentions = (preview ? ['First'] : ['First', 'Last']).map(title => ({ kind: 'workflow', id: title, title }));
+  const chips = mentions.map(({ kind, id, title }) => ({ type: 'mention', kind, label: title, attachmentKey: 'workflow:' + id + ':' }));
+  const fragment = JSON.stringify({
+    mentions,
+    autoSpaceAfter: [atStart ? 0 : 1],
+    segments: [
+      ...(!atStart ? [{ type: 'text', text: prefix }] : []),
+      chips[0], { type: 'text', text: ' ' }, ...chips.slice(1),
+      ...(atStart && !chipOnly ? [{ type: 'text', text: tail }] : []),
+    ],
+  });
+  await act(async () => {
+    editor.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+      clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+    }));
+  });
+  const saved = JSON.stringify(lexical.getEditorState());
+  await act(async () => lexical.setEditorState(lexical.parseEditorState(saved)));
+  await flush();
+  expect(editor.querySelectorAll('.om-sa-inline-mention')).toHaveLength(preview ? 0 : 1);
+  if (!preview) {
+    expect(editor.querySelector('.om-sa-inline-mention')?.textContent).toBe('Last');
+    await act(async () => editor.querySelector<HTMLButtonElement>('.om-sa-remove-skill')!.click());
+    await flush();
+  }
+  const expected = chipOnly && preview ? original : prefix + (prefix.endsWith(' ') ? '' : ' ') + tail;
+  expect(editor.textContent).toBe(expected);
+  for (const attempt of [0, 1]) {
+    await act(async () => (preview ? dialog() : container).querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
+    await flush();
+    expect(turnBodies[attempt].text).toBe((preview ? '@Editorial Layout Skill ' : '') + expected);
+    expect(turnBodies[attempt].attachments ?? []).toEqual(preview ? [expect.objectContaining({ id: 'design-editorial' })] : []);
+  }
+});
+
+it('opens the home Skill picker and inserts a selected skill into the Agent draft', async () => {
+  setupDesignStudioMocks();
+  await renderNewConversation(null, vi.fn());
+  const trigger = container.querySelector<HTMLButtonElement>('.om-sa-composer-tools .om-sa-skill-btn')!;
+  expect(trigger.textContent).toBe('Skill');
+  await act(async () => trigger.click());
+  await vi.waitFor(() => expect(document.querySelectorAll('.om-skill-scenes button')).toHaveLength(7));
+  expect(document.querySelector('[data-skill-scenes] [role="searchbox"]')).toBeNull();
+  await act(async () => document.querySelector<HTMLButtonElement>('.om-skill-scenes button')!.click());
+  await vi.waitFor(() => expect(document.querySelector('[data-skill-scenes]')?.textContent).toContain('Editorial Layout Skill'));
+  expect(document.querySelector('[data-skill-scenes]')?.textContent).toContain('Design style library');
+  const picker = '[data-composer-submenu][data-source="skills"]';
+  await vi.waitFor(() => expect(document.querySelector(picker)?.textContent).toContain('Editorial Layout Skill'));
+  const option = [...document.querySelectorAll<HTMLElement>(`${picker} [role="option"]`)]
+    .find(item => item.textContent?.includes('Editorial Layout Skill'))!;
+  await act(async () => option.click());
+  expect(document.querySelector(picker)).toBeNull();
+  expect(getComposerEditor(container).querySelector('.om-sa-inline-mention')?.textContent).toContain('Editorial Layout Skill');
 });
 
 it('keeps background task status in one slot and shows a dot only for an unread result', async () => {
@@ -7464,24 +8097,7 @@ it('keeps Skill handoff instructions out of visible user messages and renders hu
     },
   ));
 
-  await act(async () => {
-    root.render(
-      <I18nProvider initialLocale="en">
-        <SuperAgentWorkspace
-          active
-          chatId={null}
-          onChatIdChange={vi.fn()}
-          onOpenDesignProject={vi.fn()}
-          onOpenMotionProject={vi.fn()}
-          onOpenAsset={vi.fn()}
-          onOpenBrandKit={vi.fn()}
-          onOpenAgentSettings={vi.fn()}
-          onOpenMcp={vi.fn()}
-        />
-      </I18nProvider>,
-    );
-  });
-  await flush();
+  await renderNewConversation(null, vi.fn());
   await flush();
 
   // Hidden Skill instructions go to the backend turn payload, never into the visible user bubble
@@ -7787,7 +8403,7 @@ it('SuperAgentWorkspace shows task project directory in header and opens changed
   expect(container.textContent).toContain('.hud { color: red; }');
 });
 
-function setupDesignStudioMocks({ assetLoadFailures = 0, extraVideoAssets = 0, assetPageFailures = 0 } = {}) {
+function setupDesignStudioMocks({ assetLoadFailures = 0, extraVideoAssets = 0, assetPageFailures = 0, failFirstTurn = false } = {}) {
   const createdChats: any[] = [];
   const turnBodies: any[] = [];
   let chatCounter = 0;
@@ -8023,6 +8639,7 @@ function setupDesignStudioMocks({ assetLoadFailures = 0, extraVideoAssets = 0, a
     if (turnMatch && method === 'POST') {
       const body = JSON.parse(String(init?.body || '{}'));
       turnBodies.push(body);
+      if (failFirstTurn && turnBodies.length === 1) return Response.json({ error: 'Try again' }, { status: 503 });
       const found = createdChats.find(c => c.chat.id === turnMatch[1])?.chat ?? { ...sampleChat, id: turnMatch[1], intent: 'design', state: 'running', artifacts: [], approvals: [], messages: [] };
       return json({
         conversation: {

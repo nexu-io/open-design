@@ -1,3 +1,5 @@
+import { ensureLocaleNamespaces, isLocale } from '../i18n/messages';
+import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
 import { isCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { apiPath } from '../../../shared/public-base';
 import { embeddedEditors } from '../gameHostBoundary/editor';
@@ -217,7 +219,49 @@ async function loadResources(
   };
 }
 
-export function useComposerResources(kind: ComposerSubmenuKind, open: boolean, locale: string, query: string) {
+async function loadCreationSkills(locale: string, cloud: boolean, guest: boolean) {
+  const [workspace, motion] = await Promise.allSettled([
+    loadResources('skills', locale, cloud, guest, ''),
+    Promise.all([
+      import('../motion/skillCatalog'),
+      ensureLocaleNamespaces(isLocale(locale) ? locale : 'en', ['skills']),
+    ]),
+  ]);
+  const entries = new Map<string, SuperAgentResourceAttachment>();
+  if (workspace.status === 'fulfilled') {
+    for (const item of workspace.value.items) entries.set(resourceAttachmentKey(item), item);
+  }
+  // Guests only receive design skills from the workspace API. Include the public
+  // Motion catalog for everyone, preserving workspace metadata for matching IDs.
+  if (motion.status === 'fulfilled') {
+    for (const skill of motion.value[0].motionSkills) {
+      const key = resourceAttachmentKey({ kind: 'skill', id: skill.id });
+      entries.set(key, {
+        ...entries.get(key),
+        id: skill.id, kind: 'skill', title: skill.title, subtitle: skill.useWhen,
+        previewUrl: skill.cover?.poster ?? entries.get(key)?.previewUrl,
+        tags: [...new Set([...(entries.get(key)?.tags ?? []), skill.category, 'Motion'])],
+      });
+    }
+  }
+  // Keep the first screen representative without changing order within each source.
+  const groups = new Map<string, SuperAgentResourceAttachment[]>();
+  for (const item of entries.values()) {
+    const group = groups.get(item.kind) ?? [];
+    group.push(item);
+    groups.set(item.kind, group);
+  }
+  const items: SuperAgentResourceAttachment[] = [];
+  for (let i = 0; items.length < entries.size; i++) {
+    for (const group of groups.values()) if (group[i]) items.push(group[i]);
+  }
+  return {
+    items,
+    failed: workspace.status === 'rejected' || workspace.value.failed || motion.status === 'rejected',
+  };
+}
+
+export function useComposerResources(kind: ComposerSubmenuKind, open: boolean, locale: string, query: string, creationSkills = false) {
   const cloud = useCloudDisklessMode();
   const guest = useIsKnownCloudGuest();
   const epoch = useCloudAccountEpoch();
@@ -238,11 +282,14 @@ export function useComposerResources(kind: ComposerSubmenuKind, open: boolean, l
     const controller = new AbortController();
     const tvCacheKey = `${owner}:${epoch}`;
     const load = () => {
-      void loadResources(kind, locale, cloud, guest, templateQuery, activeWorkspaceId, {
-        signal: controller.signal,
-        cacheKey: tvCacheKey,
-        bypassCache: attempt > 0,
-      }).then(next => {
+      const request = creationSkills && kind === 'skills'
+        ? loadCreationSkills(locale, cloud, guest)
+        : loadResources(kind, locale, cloud, guest, templateQuery, activeWorkspaceId, {
+            signal: controller.signal,
+            cacheKey: tvCacheKey,
+            bypassCache: attempt > 0,
+          });
+      void request.then(next => {
         if (!cancelled) setResult(next);
       }).catch(() => {
         if (!cancelled) setResult({ items: [], failed: true });
@@ -255,7 +302,7 @@ export function useComposerResources(kind: ComposerSubmenuKind, open: boolean, l
       controller.abort();
       clearTimeout(timer);
     };
-  }, [open, kind, locale, attempt, cloud, guest, epoch, owner, templateQuery, activeWorkspaceId]);
+  }, [open, kind, creationSkills, locale, attempt, cloud, guest, epoch, owner, templateQuery, activeWorkspaceId]);
   if (libraryKind) {
     const { state, loadingMore, loadMore, retry } = library;
     const ready = state.status === 'ready';

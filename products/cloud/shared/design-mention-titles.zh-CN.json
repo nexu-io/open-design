@@ -162,10 +162,13 @@
     "after-hours-editorial-template": "暗黑高奢杂志风演示模板",
     "animate": "界面微交互与弹簧动效",
     "article-magazine": "杂志编辑风长文排版",
+    "brand-packaging-system": "品牌全案 VI 与包装设计系统 · 统一标志应用、色彩字体规范与实物包装延展视觉",
     "brandkit": "品牌视觉识别与规范看板",
     "brutalist-skill": "新粗野主义与战术终端界面",
     "card-twitter": "Twitter 金句与数据分享卡",
     "card-xiaohongshu": "小红书种草图文卡片",
+    "character-turnaround-sheet": "角色定妆三视图与人设卡 · 锁定面部五官与服装细节，生成正侧背视图与表情资产",
+    "cinema-camera-action-director": "电影级大师运镜与打斗调度 · 编排一镜到底、环绕推进与清晰动作走位分镜",
     "data-report": "数据可视化分析报告",
     "deck-guizang-editorial": "归藏水墨与纸媒杂志风演示",
     "deck-open-slide-canvas": "1920 自由画布建筑感演示",
@@ -174,11 +177,14 @@
     "digits-fintech-swiss-template": "瑞士网格黑金金融策略演示",
     "doc-kami-parchment": "Kami 羊皮纸古籍印书风文档",
     "ecommerce-image-workflow": "电商商品主图与场景视觉套装",
+    "ecommerce-listing-kit": "电商详情页与卖点套图 · 锁定商品原图输出主图、场景图、卖点卡与 A+ 详情页",
     "editorial-burgundy-principles-template": "酒红暖金高定商务演示模板",
     "emil-design-eng": "Emil 设计工程与质感细节规范",
     "emilkowalski-motion": "克制高级感界面微动效润色",
     "faq-page": "常见问题与帮助中心原型",
     "field-notes-editorial-template": "奶油纸杂志编辑风洞察报告",
+    "film-lookbook-style-bible": "影视美术光影圣经 · 统一整部短剧或项目的色板、光影时间、镜头质感与场景规范",
+    "first-last-frame-vfx-transition": "首尾帧丝滑转场与视频特效 · 编排匹配剪辑、一镜到底变形与高燃视觉特效镜头",
     "frame-data-chart-nyt": "纽约时报新闻编辑风数据图表",
     "frame-flowchart-sticky": "白板便利贴流程图视觉帧",
     "frame-glitch-title": "赛博朋克故障艺术色散标题帧",
@@ -187,6 +193,7 @@
     "frame-logo-outro": "暗黑流光品牌标志收尾视觉帧",
     "frame-macos-notification": "苹果风毛玻璃通知横幅视觉组件",
     "frontend-design": "高辨识度网页与应用界面设计",
+    "game-pv-assets-pack": "游戏美术资产与宣传 PV 生成 · 统一角色、道具、场景风格并策划高燃游戏预告片",
     "gpt-tasteskill": "先锋奖项级网页排版与动效审美",
     "gsap-core": "GSAP 核心补间与缓动动效",
     "gsap-frameworks": "GSAP 在 Vue 与 Svelte 中的动效集成",
@@ -198,6 +205,7 @@
     "gsap-utils": "GSAP 物理映射与动效数学工具",
     "html-ppt-retro-quarterly-review": "蓝橙撞色复古报刊风季度复盘演示",
     "huashu-art-motion": "三十五种艺术流派与东方水墨视觉配方",
+    "image-hd-upscale-restore": "智能画质增强与老图高清修复 · 提升模糊图细节清晰度、去噪点并保持原图结构不变",
     "image-to-code-skill": "视觉参考图拆解与高还原网页实现",
     "imagegen-frontend-mobile": "移动端 App 原生界面视觉艺术指导",
     "imagegen-frontend-web": "品牌官网分屏主视觉与版式艺术指导",
@@ -207,16 +215,22 @@
     "mockup-device-3d": "玻璃折射 3D 苹果设备样机展架",
     "motion-design": "叙事动态图形与文字动效导演规范",
     "motion-lab": "Motion.Lab 160 款网页交互动效配方库",
+    "multi-angle-relight": "多角度视角重拍与智能重新打光 · 保持主体一致切换机位角度并重塑商业棚拍光影",
     "oil-motion": "苹果官网风序列帧与滚动交互媒体动效",
+    "playable-game-builder": "一键做可玩小游戏 · 整合玩法循环、打击感、关卡节奏与 HUD 界面打造完整小游戏",
     "poster-hero": "高冲击几何撞色主视觉竖版海报",
     "ppt-keynote": "苹果 Keynote 极简留白与黑金发布会演示",
     "pptx-html-fidelity-audit": "HTML 转 PPTX 版式对齐与防溢出规范",
+    "product-ad-ugc-video": "爆款带货 UGC 广告视频 · 从商品图或卖点一键生成强钩子脚本、分镜与带货短片",
     "redesign-skill": "存量页面视觉诊断与高品质改版",
     "reference-design-contract": "参考图审美提炼与原创设计契约",
     "release-notes-one-pager": "单页产品更新日志与发布说明版式",
+    "remove-ai-slop-realism": "去除 AI 感与真实质感优化 · 消除塑料肤质、死板微表情与套话构图，提升自然光影",
     "research-decision-room": "用户研究洞察与产品决策看板",
     "resume-modern": "极简留白 A4 单页现代简历",
     "review-animations": "高标准界面动效品质审查清单",
+    "script-to-cinema-storyboard": "剧本一键转电影分镜 · 将故事梗概或剧本拆解为专业景别、运镜与光影分镜表",
+    "short-drama-hook-script-doctor": "短剧黄金前 3 秒钩子与剧本改稿 · 诊断节奏卡点、重写强冲突开场与分场剧本",
     "social-reddit-card": "Reddit 社区热帖暗黑分享卡片",
     "social-spotify-card": "Spotify 沉浸毛玻璃黑胶播放卡",
     "social-x-post-card": "X / 推特高保真推文社交图卡",
@@ -227,7 +241,12 @@
     "taste-skill": "去模板化高审美网页与玻璃拟态便当盒设计",
     "ui-animation": "UI 交互编排与弹簧蒙版动效百科",
     "vfx-text-cursor": "酸性棱镜色散流光打字片头帧",
+    "video-dubbing-lipsync": "出海视频多语翻译与口型配音 · 本地化改写台词节奏、匹配音色情绪并同步双语字幕",
     "video-hyperframes": "16:9 黄金构图连续分镜动效画布",
+    "video-image-reverse-prompt": "爆款视频与图片反推拆解 · 从参考片或图片提取镜头语言、光影参数与可复用提示词",
+    "viral-3d-blindbox-portrait": "照片一键变 3D 潮玩手办与创意写真 · 保留五官特征生成盲盒公仔、萌宠或氛围写真",
+    "viral-thumbnail-cover-maker": "高点击率爆款封面图 · 适配小红书 3:4、YouTube 16:9 与短剧 9:16 视觉焦点构图",
+    "viral-video-remix": "爆款视频复刻 · 拆解参考视频运镜与剪辑节拍，一键替换主角与卖点生成同款",
     "web-design-guidelines": "现代网页界面品质与无障碍体验准则",
     "weread-year-in-review-video-template": "微信读书风东方书卷纸质年度总结模板"
   },
@@ -428,6 +447,14 @@
       "editorial magazine",
       "newspaper essay"
     ],
+    "brand-packaging-system": [
+      "品牌包装",
+      "包装设计",
+      "VI全案",
+      "Logo包装",
+      "品牌延展",
+      "brand packaging"
+    ],
     "brandkit": [
       "品牌规范",
       "品牌套件",
@@ -471,6 +498,23 @@
       "竖版图卡",
       "xiaohongshu",
       "xhs carousel"
+    ],
+    "character-turnaround-sheet": [
+      "角色三视图",
+      "角色设计",
+      "人物设定",
+      "定妆照",
+      "角色一致性",
+      "character sheet"
+    ],
+    "cinema-camera-action-director": [
+      "电影运镜",
+      "一镜到底",
+      "打斗分镜",
+      "动作调度",
+      "镜头语言",
+      "camera director",
+      "action blocking"
     ],
     "data-report": [
       "数据报告",
@@ -561,6 +605,16 @@
       "packshot",
       "product photography"
     ],
+    "ecommerce-listing-kit": [
+      "E-commerce listing",
+      "电商详情页",
+      "商品主图",
+      "卖点图",
+      "A+页面",
+      "电商套图",
+      "亚马逊主图",
+      "ecommerce listing"
+    ],
     "editorial-burgundy-principles-template": [
       "酒红金",
       "黑金商务路演",
@@ -607,6 +661,23 @@
       "商业调研报告",
       "warm paper report",
       "field notes"
+    ],
+    "film-lookbook-style-bible": [
+      "美术圣经",
+      "光影规范",
+      "视觉圣经",
+      "统一画风",
+      "lookbook",
+      "style bible"
+    ],
+    "first-last-frame-vfx-transition": [
+      "One-take VFX",
+      "一镜到底特效",
+      "首尾帧转场",
+      "视频特效",
+      "无缝转场",
+      "一镜到底转场",
+      "vfx transition"
     ],
     "frame-data-chart-nyt": [
       "纽约时报",
@@ -689,6 +760,14 @@
       "品牌落地页",
       "production UI",
       "bespoke web design"
+    ],
+    "game-pv-assets-pack": [
+      "游戏美术",
+      "游戏素材",
+      "游戏宣传片",
+      "游戏PV",
+      "game assets",
+      "game pv"
     ],
     "gpt-tasteskill": [
       "先锋视觉",
@@ -795,6 +874,15 @@
       "pop art",
       "vaporwave"
     ],
+    "image-hd-upscale-restore": [
+      "画质增强",
+      "高清修复",
+      "老照片修复",
+      "变清晰",
+      "超清放大",
+      "hd upscale",
+      "image restore"
+    ],
     "image-to-code-skill": [
       "设计稿转代码",
       "参考图还原",
@@ -876,6 +964,15 @@
       "motion presets",
       "interactive effects"
     ],
+    "multi-angle-relight": [
+      "多角度",
+      "视角控制",
+      "重新打光",
+      "智能光效",
+      "机位切换",
+      "relight",
+      "multi angle"
+    ],
     "oil-motion": [
       "苹果风滚动序列帧",
       "产品拆解滚动动效",
@@ -883,6 +980,15 @@
       "指针驱动动画",
       "scroll video scrub",
       "frame sequence UI"
+    ],
+    "playable-game-builder": [
+      "做游戏",
+      "小游戏",
+      "游戏设计",
+      "玩法手感",
+      "关卡设计",
+      "playable game",
+      "game builder"
     ],
     "poster-hero": [
       "营销海报",
@@ -913,6 +1019,16 @@
       "pptx export layout",
       "slide overflow check"
     ],
+    "product-ad-ugc-video": [
+      "Product ad video",
+      "爆款带货视频",
+      "带货视频",
+      "UGC广告",
+      "商品广告",
+      "信息流广告",
+      "TVC广告",
+      "product ad"
+    ],
     "redesign-skill": [
       "旧站改版",
       "界面视觉升级",
@@ -936,6 +1052,17 @@
       "功能上新公告",
       "changelog layout",
       "release notes"
+    ],
+    "remove-ai-slop-realism": [
+      "Remove AI look",
+      "去除AI感",
+      "去AI感",
+      "去ai",
+      "去AI味",
+      "真实质感",
+      "人像真实感",
+      "anti ai slop",
+      "realism"
     ],
     "research-decision-room": [
       "用研报告版式",
@@ -961,6 +1088,22 @@
       "交互体验验收",
       "animation audit",
       "motion QA"
+    ],
+    "script-to-cinema-storyboard": [
+      "电影分镜",
+      "短剧分镜",
+      "分镜脚本",
+      "剧本拆分镜",
+      "storyboard",
+      "cinema shot"
+    ],
+    "short-drama-hook-script-doctor": [
+      "短剧剧本",
+      "剧本改稿",
+      "黄金前3秒",
+      "剧本诊断",
+      "short drama script",
+      "script doctor"
     ],
     "social-reddit-card": [
       "论坛帖子卡",
@@ -1056,6 +1199,15 @@
       "prismatic flare",
       "cyberpunk intro"
     ],
+    "video-dubbing-lipsync": [
+      "视频翻译",
+      "多语配音",
+      "出海配音",
+      "对口型",
+      "双语字幕",
+      "video dubbing",
+      "lipsync"
+    ],
     "video-hyperframes": [
       "分镜构图规范",
       "连续帧网页动画",
@@ -1063,6 +1215,41 @@
       "视频分镜脚本",
       "hyperframes scenes",
       "storyboard frames"
+    ],
+    "video-image-reverse-prompt": [
+      "视频反解",
+      "提示词反推",
+      "图片反推",
+      "拉片分析",
+      "reverse prompt"
+    ],
+    "viral-3d-blindbox-portrait": [
+      "3D手办",
+      "盲盒公仔",
+      "AI写真",
+      "潮玩手办",
+      "宠物写真",
+      "blindbox",
+      "3d portrait"
+    ],
+    "viral-thumbnail-cover-maker": [
+      "爆款封面",
+      "视频封面",
+      "YouTube封面",
+      "小红书封面",
+      "公众号封面",
+      "thumbnail",
+      "cover maker"
+    ],
+    "viral-video-remix": [
+      "Viral video remix",
+      "爆款视频复刻",
+      "爆款复刻",
+      "参考视频复刻",
+      "同款视频",
+      "视频重制",
+      "viral remix",
+      "video remake"
     ],
     "web-design-guidelines": [
       "Vercel界面规范",

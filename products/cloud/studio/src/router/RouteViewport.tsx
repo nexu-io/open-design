@@ -1,3 +1,4 @@
+import { CreationSkillsContext, type CreationLibrary } from './CreationSkillsContext';
 import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import type { ExploreCampaign } from '../motion/campaignAttribution';
 import { Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
@@ -316,6 +317,21 @@ export function RouteViewport({
   // Film & Drama saves its text, which the user can leave behind without opening that page again.
   useUnsentContent(() => opentvCloudEnabled && hasTvDraft(safeLocalStorage()), { restored: true });
   const designProjectCompanionActive = Boolean(designStudioCloudActive && page.designProject);
+  const [creationLibrary, setCreationLibrary] = useState<(CreationLibrary & { visit: number; detailOpen?: boolean }) | null>(null);
+  const showCreationSkills = creationLibrary !== null && creationLibrary.visit === agentHomeVisit
+    && superAgentActive && !page.superAgentChat && !page.superAgentMode && !assetsOpen;
+  const openCreationSkills = useCallback((library: CreationLibrary) => {
+    setCreationLibrary({ visit: agentHomeVisit, ...library });
+    return () => setCreationLibrary(current => current?.render === library.render ? null : current);
+  }, [agentHomeVisit]);
+  useLayoutEffect(() => {
+    if (creationLibrary && !showCreationSkills) setCreationLibrary(null);
+  }, [creationLibrary, showCreationSkills]);
+  const closeCreationSkills = () => {
+    setCreationLibrary(null);
+    requestAnimationFrame(() => creationLibrary?.trigger.focus({ preventScroll: true }));
+  };
+  const showSkillDialog = showCreationSkills && Boolean(creationLibrary?.detailOpen);
   const unifiedSuperAgentActive = superAgentActive || gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive;
   const handleSuperAgentChatIdChange = useStableSuperAgentChatIdChange({
     navigatePage, page, studioRouteFlags, lastExplore,
@@ -781,10 +797,12 @@ export function RouteViewport({
 
       <KeepAliveSlot
         routeId="agent"
+        covered={showCreationSkills}
         active={unifiedSuperAgentActive}
         visited={keepAliveVisited}
         className="om-super-agent-host"
       >
+        <CreationSkillsContext.Provider value={openCreationSkills}>
         <RouteSurface surface="agent" keepAlive domain={sharedBoundaryDomain} routeTemplate={sharedHiddenRouteTemplate}>
           <LazySuperAgentWorkspace
             active={unifiedSuperAgentActive}
@@ -864,6 +882,7 @@ export function RouteViewport({
             }
           />
         </RouteSurface>
+        </CreationSkillsContext.Provider>
       </KeepAliveSlot>
 
       {opentvCloudEnabled && <KeepAliveSlot
@@ -1027,6 +1046,16 @@ export function RouteViewport({
           />
         </RouteSurface>
       </KeepAliveSlot>}
+
+      {showCreationSkills && (
+        <div className="om-skills-host om-route-surface" inert={showSkillDialog}>
+          <RouteSurface surface="skills">
+            {creationLibrary.render(closeCreationSkills, detailOpen => {
+              setCreationLibrary(current => current && { ...current, detailOpen });
+            })}
+          </RouteSurface>
+        </div>
+      )}
 
       {(skillsOpen || page.specialty) &&
         !(page.specialty?.id === 'game' && !skillsOpen) &&

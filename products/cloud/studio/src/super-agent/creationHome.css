@@ -4,12 +4,16 @@
 .om-sa-home > .om-sa-dock-slot[data-position='inline'] {
   z-index: 1;
 }
-.om-sa-home .om-sa-composer-wrap {
+.om-sa-composer-wrap[data-home-composer] {
+  color: var(--motion-strong);
   width: 100%;
   padding: 0;
 }
 .om-sa-home > .om-sa-prompt-starters {
   margin-top: var(--motion-space-16);
+}
+.om-creation-skill-dialog .om-sa-composer-icon-btn[data-mention-trigger='plus']:not([data-active]) {
+  background-color: light-dark(var(--motion-inset), var(--motion-creation-home-secondary-surface));
 }
 /* Reset the shared hover fill as soon as the preview closes, even under a stationary pointer. */
 .om-sa-home .om-sa-prompt-starter-card:hover {
@@ -73,7 +77,7 @@
 }
 /* Keep the same writing space across modes, including audio without an upload tile. */
 :root[data-motion-ui][data-motion-studio] .om-home-media .om-dock-prompt-input,
-.om-sa-home .om-sa-composer-editor,
+[data-home-composer] .om-sa-composer-editor,
 .om-sa-composer[data-design-integrated] .om-sa-composer-editor {
   min-height: calc(44px + var(--motion-control) + var(--motion-space-10));
 }
@@ -100,7 +104,7 @@
 }
 
 @media (forced-colors: none) {
-  .om-sa-home .om-sa-composer,
+  [data-home-composer] .om-sa-composer,
   .om-sa-composer[data-design-integrated] {
     background-color: light-dark(var(--design-card), var(--motion-creation-home-secondary-surface));
   }

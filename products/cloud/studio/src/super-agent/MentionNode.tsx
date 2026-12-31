@@ -1,3 +1,4 @@
+import { isSkillResource, skillDisplay } from './skillDisplay';
 import { Button } from 'open-design-ui/button';
 import { useContext } from 'react';
 import {
@@ -114,9 +115,11 @@ export function InlineMentionChip({
   onOpen?: (attachment: SuperAgentResourceAttachment) => void;
   inEditor?: boolean;
 }) {
-  const { t } = useI18n();
-  const displayTitle = middleTruncateLabel(resourceDisplayTitle(attachment, t));
-  const tooltip = mentionTooltipText(attachment, t);
+  const useHomeSkillLabels = useContext(MentionEditorContext).onRemoveSkill;
+  const { t, locale } = useI18n();
+  const display = inEditor && useHomeSkillLabels ? skillDisplay(attachment, locale) : attachment;
+  const displayTitle = middleTruncateLabel(resourceDisplayTitle(display, t));
+  const tooltip = mentionTooltipText(display, t);
   const thumbUrl = resourceImagePreviewUrl(attachment);
   const showSwatches = attachment.kind === 'brand-kit' && Boolean(attachment.swatches?.length);
 
@@ -165,6 +168,25 @@ export function InlineMentionChip({
 }
 
 export function MentionDecoratorView({ attachment }: { attachment: SuperAgentResourceAttachment }) {
-  const { onOpenMention } = useContext(MentionEditorContext);
-  return <InlineMentionChip attachment={attachment} onOpen={onOpenMention} inEditor />;
+  const { onOpenMention, onRemoveSkill } = useContext(MentionEditorContext);
+  const { t } = useI18n();
+  return (
+    <>
+      <InlineMentionChip attachment={attachment} onOpen={onOpenMention} inEditor />
+      {onRemoveSkill && isSkillResource(attachment) && (
+        <Button variant="plain"
+          type="button"
+          className="om-sa-remove-skill"
+          aria-label={t('Remove skill')}
+          onMouseDown={event => event.preventDefault()}
+          onClick={event => {
+            event.stopPropagation();
+            onRemoveSkill(attachment);
+          }}
+        >
+          <RemixIcon name="close-line" size={14} />
+        </Button>
+      )}
+    </>
+  );
 }

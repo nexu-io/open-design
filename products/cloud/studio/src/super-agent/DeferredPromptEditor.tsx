@@ -1,9 +1,10 @@
 import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
 import { loadOptionalModule } from '../utils/chunkLoadRecovery';
-import { nativeSelection, reconcileInput, snapshotFromSegments, spliceDraft } from './nativeComposerDraft';
+import { isSkillResource } from './skillDisplay';
+import { nativeSelection, pasteDraftFragment, reconcileInput, snapshotFromSegments, spliceDraft } from './nativeComposerDraft';
 import { ComposerHandoff, createComposerHandoff } from './ComposerHandoff';
-import { COMPOSER_FRAGMENT_MIME, composerInput, composerTrigger, extractClipboardFiles } from './composerInput';
+import { COMPOSER_FRAGMENT_MIME, composerInput, composerTrigger, extractClipboardFiles, mentionsWithAutoSpace, removeMentions } from './composerInput';
 import type { ComposerSnapshot, ConversationPromptEditor, ConversationPromptEditorHandle } from './ConversationPromptEditor';
 
 type Editor = typeof ConversationPromptEditor;
@@ -125,18 +126,29 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
       const match = options?.replaceTrigger && trigger();
       const from = match && match.kind === 'at' ? start - 1 - match.query.length : start;
       const space = from < start && draft.current.text[end] === ' ' ? '' : ' ';
-      const snapshot = spliceDraft(draft.current, from, end, [
-        { type: 'mention', attachmentKey: resourceAttachmentKey(item), label: item.title, kind: item.kind },
-        { type: 'text', text: space },
-      ], [...draft.current.mentions, item]);
+      const mention = { type: 'mention' as const, attachmentKey: resourceAttachmentKey(item), label: item.title, kind: item.kind };
+      const current = draft.current;
+      const mentions = [...current.mentions, item];
+      const isSkill = (segment: ComposerSnapshot['segments'][number]) => segment.type === 'mention' && isSkillResource(segment);
+      const previous = options?.singleSkill && !options.replaceTrigger ? current.segments.find(isSkill) : undefined;
+      if (isSkillResource(item) && (previous ? mentionsWithAutoSpace.has(previous) : Boolean(space))) {
+        mentionsWithAutoSpace.add(mention);
+      }
+      // Replace a chip in place, or insert at the typed @ before removing older skills.
+      const inserted = previous
+        ? current.segments.map(s => s === previous ? mention : s)
+        : spliceDraft(current, from, end, [mention, { type: 'text', text: space }], mentions).segments;
+      const segments = options?.singleSkill ? removeMentions(inserted, s => s !== mention && isSkill(s)) : inserted;
+      const snapshot = snapshotFromSegments(segments, mentions);
       if (options?.handoffUpload && handoff?.submit != null && !handoff.consumed) handoff.submit = snapshot.text;
-      replace(snapshot, from + 1 + item.title.length + space.length);
+      const before = segments.slice(0, segments.indexOf(mention));
+      replace(snapshot, snapshotFromSegments(before, mentions).text.length + 1 + item.title.length + (previous ? 0 : space.length));
       props.onTriggerChange(null);
       activate();
     },
     removeMentionByKey(key) {
       const { segments, mentions } = draft.current;
-      const kept = segments.filter(segment => segment.type !== 'mention' || segment.attachmentKey !== key);
+      const kept = removeMentions(segments, segment => segment.type === 'mention' && segment.attachmentKey === key);
       if (kept.length !== segments.length) replace(snapshotFromSegments(kept, mentions));
     },
     clearTrigger() {
@@ -187,14 +199,14 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
           activate();
           const data = event.clipboardData;
           const fragment = data.getData(COMPOSER_FRAGMENT_MIME);
-          if (fragment && !draft.current.text) {
+          if (fragment && (!draft.current.text || props.singleSkill || props.fixedSkill)) {
             try {
-              const { segments, mentions } = JSON.parse(fragment) as ComposerSnapshot;
-              if (Array.isArray(segments) && Array.isArray(mentions) && mentions.length) {
-                const snapshot = snapshotFromSegments(segments, mentions);
+              const pasted = pasteDraftFragment(draft.current, cursor(), fragment, props);
+              if (pasted) {
                 event.preventDefault();
-                props.onRestoreMentions?.(snapshot.mentions);
-                replace(snapshot);
+                if (pasted.snapshot === draft.current) return;
+                props.onRestoreMentions?.(pasted.mentions);
+                replace(pasted.snapshot, pasted.caret);
                 return;
               }
             } catch {

@@ -299,6 +299,122 @@ describe('ComposerPromptEditor', () => {
     expect(ref.current!.getSnapshot().mentions).toHaveLength(3);
   });
 
+  it('preserves punctuation, minus signs, and emoji when replacing an active skill via @ mid-brief', async () => {
+    const { ref } = renderEditor();
+    const initialSkill: SuperAgentResourceAttachment = {
+      id: 'viral-video-remix',
+      kind: 'design-skill',
+      title: 'Viral video remix',
+    };
+    const nextSkill: SuperAgentResourceAttachment = {
+      id: 'design-editorial',
+      kind: 'design-skill',
+      title: 'Editorial Layout Skill',
+    };
+
+    const cases = [
+      {
+        suffix: ' @Editorial-20 degrees! 🎉',
+        caretAt: '@Viral video remix @Editorial'.length,
+        expected: '@Editorial Layout Skill -20 degrees! 🎉',
+      },
+      {
+        suffix: ' Keep @Editorial-20 degrees! 🎉',
+        caretAt: '@Viral video remix Keep @Editorial'.length,
+        expected: 'Keep @Editorial Layout Skill -20 degrees! 🎉',
+      },
+      {
+        suffix: ' Keep @Editorial🎉!',
+        caretAt: '@Viral video remix Keep @Editorial'.length,
+        expected: 'Keep @Editorial Layout Skill 🎉!',
+      },
+    ];
+
+    await act(async () => ref.current!.insertMention(initialSkill, { singleSkill: true }));
+    const [inserted] = ref.current!.getSnapshot().segments;
+    for (const testCase of cases) {
+      await act(async () => {
+        ref.current!.setStructuredContent(
+          `@Viral video remix${testCase.suffix}`,
+          [
+            inserted,
+            { type: 'text', text: testCase.suffix },
+          ],
+          [initialSkill],
+          {
+            selection: { start: testCase.caretAt, end: testCase.caretAt, backward: false },
+          },
+        );
+        await new Promise(r => setTimeout(r, 10));
+      });
+
+      await act(async () => {
+        ref.current!.insertMention(nextSkill, { replaceTrigger: true, singleSkill: true });
+      });
+
+      const snap = ref.current!.getSnapshot();
+      expect(snap.mentions).toEqual([expect.objectContaining({ id: 'design-editorial' })]);
+      expect(snap.text).toBe(testCase.expected);
+      expect(snap.text).not.toContain('Viral video remix');
+    }
+  });
+
+  it('preserves a space typed after deleting the automatic separator', async () => {
+    const { ref, editable } = renderEditor();
+    await act(async () => ref.current!.insertMention({ kind: 'workflow', id: 'shot', title: 'Shot' }, { singleSkill: true }));
+    const editor = getNearestEditorFromDOMNode(editable)!;
+    await act(async () => { editor.update(() => { $getRoot().getLastDescendant()!.remove(); }); });
+    expect(ref.current!.getSnapshot().text).toBe('@Shot');
+    await act(async () => { editor.update(() => { $getRoot().selectEnd().insertText(' 20'); }); });
+    await act(async () => ref.current!.removeMentionByKey('workflow:shot:'));
+    expect(ref.current!.getSnapshot().text).toBe(' 20');
+  });
+
+  it('cuts an inserted skill without leaving its automatic separator behind', async () => {
+    const { ref, editable } = renderEditor();
+    await act(async () => ref.current!.insertMention({ kind: 'workflow', id: 'shot', title: 'Shot' }, { singleSkill: true }));
+    const snap = ref.current!.getSnapshot();
+    await act(async () => ref.current!.setStructuredContent(snap.text, snap.segments, snap.mentions, {
+      selection: { start: 0, end: '@Shot'.length, backward: false },
+    }));
+    const setData = vi.fn();
+    await act(async () => {
+      editable.dispatchEvent(Object.assign(new Event('cut', { bubbles: true, cancelable: true }), {
+        clipboardData: { setData },
+      }));
+    });
+    expect(setData).toHaveBeenCalledWith('text/plain', '@Shot');
+    expect(ref.current!.getSnapshot().text).toBe('');
+  });
+
+  it.each([true, false])('copies separator ownership only when the space is selected (%s)', async withSpace => {
+    const { ref, editable } = renderEditor();
+    const skill = { kind: 'workflow', id: 'shot', title: 'Shot' } as const;
+    await act(async () => ref.current!.insertMention(skill, { singleSkill: true }));
+    const snap = ref.current!.getSnapshot();
+    await act(async () => ref.current!.setStructuredContent(snap.text, snap.segments, [skill], {
+      selection: { start: 0, end: withSpace ? snap.text.length : snap.text.length - 1, backward: false },
+    }));
+    const data = new Map<string, string>();
+    await act(async () => {
+      editable.dispatchEvent(Object.assign(new Event('copy', { bubbles: true, cancelable: true }), {
+        clipboardData: { setData: (key: string, value: string) => data.set(key, value) },
+      }));
+    });
+    expect(data.get('text/plain')).toBe(withSpace ? '@Shot ' : '@Shot');
+    await act(async () => ref.current!.setStructuredContent(' 20', [{ type: 'text', text: ' 20' }], [], {
+      selection: { start: 0, end: 0, backward: false },
+    }));
+    await act(async () => {
+      editable.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+        clipboardData: { getData: (key: string) => data.get(key) ?? '' },
+      }));
+    });
+    expect(ref.current!.getSnapshot().text).toBe(withSpace ? '@Shot  20' : '@Shot 20');
+    await act(async () => ref.current!.removeMentionByKey('workflow:shot:'));
+    expect(ref.current!.getSnapshot().text).toBe(' 20');
+  });
+
   it('invokes onPasteFiles when files are pasted and restores serialized mention fragments on paste', async () => {
     const onPasteFiles = vi.fn();
     const onRestoreMentions = vi.fn();

@@ -2,6 +2,7 @@ import { $getRoot, $isElementNode, $isLineBreakNode, $isParagraphNode, $isTextNo
 import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
 import type { SuperAgentPromptSegment, SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { $isMentionNode } from './ComposerMention';
+import { mentionsWithAutoSpace } from './composerInput';
 
 export type ComposerSnapshot = {
   text: string;
@@ -47,6 +48,7 @@ export function serializeLexicalEditorState(editorState: EditorState): ComposerS
               label: att.title,
               kind: att.kind,
             });
+            if (child.hasAutoSpace()) mentionsWithAutoSpace.add(segments[segments.length - 1]);
           } else if ($isLineBreakNode(child)) {
             textParts.push('\n');
             pushTextSegment(segments, '\n');
@@ -115,6 +117,7 @@ export function serializeSelectionSlice(selection: RangeSelection): ComposerSnap
         label: att.title,
         kind: att.kind,
       });
+      if (node.hasAutoSpace()) mentionsWithAutoSpace.add(segments[segments.length - 1]);
     } else if ($isLineBreakNode(node)) {
       textParts.push('\n');
       pushTextSegment(segments, '\n');

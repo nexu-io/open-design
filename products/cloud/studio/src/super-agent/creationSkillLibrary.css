@@ -1,0 +1,94 @@
+.om-creation-skills {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  container-type: inline-size;
+  background: var(--motion-bg);
+  color: var(--motion-text);
+  padding-inline: clamp(var(--od-space-16), 2.5vw, var(--od-space-40));
+  padding-bottom: var(--od-space-40);
+}
+.om-creation-skills > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--motion-bg);
+  padding: calc(var(--stage-inset, 0px) + var(--od-space-16)) 0 var(--od-space-20);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(180px, 100% - 740px, 320px) auto;
+  align-items: center;
+  gap: var(--od-space-12);
+}
+.om-creation-skills > header > * { min-width: 0; }
+/* The header owns the sticky offset and keeps search alongside the shared rail. */
+:root .om-creation-skills > header [data-studio-filter-rail] {
+  position: static;
+  margin-inline: 0;
+  padding: 0;
+}
+:root .om-creation-skills > header [data-studio-filter-rail] .om-sfr-tabs {
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  overflow: visible;
+}
+.om-creation-skills-studios { grid-column: 1 / -1; }
+.om-skill-filter-scroll {
+  overflow-x: auto;
+  scroll-padding-inline: calc(var(--motion-control) + var(--od-space-8));
+}
+:root .om-creation-skills .om-skill-filter-scroll [data-studio-filter-rail] {
+  width: max-content;
+  max-width: none;
+}
+.om-creation-skill-info button {
+  border-radius: var(--od-radius-pill);
+  flex: none;
+  padding-inline: var(--od-space-16);
+  background: var(--motion-panel);
+  color: var(--motion-text);
+}
+.om-creation-skill-info button:hover {
+  background: var(--motion-strong);
+  color: var(--motion-bg);
+}
+.om-creation-skills-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 254px), 1fr));
+  gap: var(--od-space-28) var(--od-space-18);
+}
+.om-creation-skill-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  border-radius: var(--od-radius-lg);
+  background: var(--motion-panel);
+  color: var(--motion-dim);
+}
+.om-creation-skill-art img { width: 100%; height: 100%; object-fit: cover; min-height: 0; }
+.om-creation-skill-info {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--od-space-4) var(--od-space-10);
+  margin-top: var(--od-space-10);
+}
+.om-creation-skill-info h2 { margin: 0; color: var(--motion-strong); font-size: var(--od-text-heading); font-weight: 600; overflow-wrap: anywhere; }
+.om-creation-skill-info p {
+  grid-column: 1/-1;
+  margin: 0;
+  color: var(--motion-dim);
+  font-size: var(--od-text-md);
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+@container (max-width: 540px) {
+  .om-creation-skills > header {
+    grid-template-columns: minmax(0, 1fr) 42% auto;
+    gap: var(--od-space-6);
+  }
+}

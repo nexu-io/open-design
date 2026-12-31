@@ -14,6 +14,7 @@ import {
   $getSelection,
   $isRangeSelection,
   $isTextNode,
+  $nodesOfType,
   COMMAND_PRIORITY_HIGH,
   COMMAND_PRIORITY_LOW,
   FOCUS_COMMAND,
@@ -24,9 +25,10 @@ import {
   type LexicalNode,
 } from 'lexical';
 import { useEffect, useContext, useLayoutEffect, useRef, useState } from 'react';
-import { type SuperAgentPromptSegment, type SuperAgentResourceAttachment } from '../../../shared/super-agent';
-import { $createMentionNode, MentionNode } from './ComposerMention';
-import { composerInput, composerTrigger, COMPOSER_FRAGMENT_MIME, extractClipboardFiles } from './composerInput';
+import { type SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import { $createMentionNode, $pasteBoundary, $removeSkillMention, MentionNode } from './ComposerMention';
+import { isSkillResource } from './skillDisplay';
+import { composerInput, composerTrigger, COMPOSER_FRAGMENT_MIME, extractClipboardFiles, mentionsWithAutoSpace, readComposerFragment } from './composerInput';
 export type { ComposerSnapshot } from './composerSnapshot';
 export { COMPOSER_FRAGMENT_MIME } from './composerInput';
 
@@ -57,6 +59,8 @@ function EditorPlugins({
   onSubmit,
   onPasteFiles,
   onRestoreMentions,
+  fixedSkill,
+  singleSkill,
   onEmptyChange,
 }: {
   editorRef?: React.MutableRefObject<LexicalEditor | null>;
@@ -67,6 +71,8 @@ function EditorPlugins({
   onTriggerChange: (trigger: ComposerMentionTrigger) => void;
   onSubmit?: (oppositeFollowUp: boolean) => void;
   onPasteFiles?: (files: File[]) => void;
+  fixedSkill?: boolean;
+  singleSkill?: boolean;
   onRestoreMentions?: (items: SuperAgentResourceAttachment[]) => void;
   onEmptyChange: (empty: boolean) => void;
 }) {
@@ -160,34 +166,36 @@ function EditorPlugins({
           const rawFrag = clipboardData.getData(COMPOSER_FRAGMENT_MIME);
           if (rawFrag) {
             try {
-              const parsed = JSON.parse(rawFrag) as {
-                segments?: SuperAgentPromptSegment[];
-                mentions?: SuperAgentResourceAttachment[];
-              };
-              if (Array.isArray(parsed.segments) && parsed.mentions?.length) {
+              const current = $getSelection();
+              const selection = $isRangeSelection(current) ? current : $getRoot().selectEnd();
+              const parsed = readComposerFragment(rawFrag, { fixedSkill, singleSkill }, $pasteBoundary(selection));
+              if (parsed) {
                 event!.preventDefault();
+                if (!parsed.segments.length) return true;
+                const previousSkills = singleSkill && parsed.mentions.some(isSkillResource)
+                  ? $nodesOfType(MentionNode).filter(node => isSkillResource(node.getAttachment()))
+                  : [];
                 const byKey = new Map(parsed.mentions.map(m => [resourceAttachmentKey(m), m]));
-                let selection = $getSelection();
-                if (!$isRangeSelection(selection)) {
-                  $getRoot().selectEnd();
-                  selection = $getSelection();
-                }
-                if ($isRangeSelection(selection)) {
-                  const nodes: LexicalNode[] = [];
-                  for (const seg of parsed.segments) {
-                    if (seg.type === 'mention') {
-                      const att = byKey.get(seg.attachmentKey);
-                      if (att) nodes.push($createMentionNode(att));
-                      else nodes.push($createTextNode(`@${seg.label}`));
-                    } else if (seg.text) {
-                      const lines = seg.text.split('\n');
-                      lines.forEach((line, idx) => {
-                        if (idx > 0) nodes.push($createLineBreakNode());
-                        if (line) nodes.push($createTextNode(line));
-                      });
-                    }
+                const nodes: LexicalNode[] = [];
+                for (const seg of parsed.segments) {
+                  if (seg.type === 'mention') {
+                    const att = byKey.get(seg.attachmentKey);
+                    if (att) nodes.push($createMentionNode(att, mentionsWithAutoSpace.has(seg)));
+                    else nodes.push($createTextNode(`@${seg.label}`));
+                  } else if (seg.text) {
+                    const lines = seg.text.split('\n');
+                    lines.forEach((line, idx) => {
+                      if (idx > 0) nodes.push($createLineBreakNode());
+                      if (line) nodes.push($createTextNode(line));
+                    });
                   }
-                  if (nodes.length) selection.insertNodes(nodes);
+                }
+                if (nodes.length) {
+                  // Keep selection offsets intact until the fragment has replaced the selected text.
+                  selection.insertNodes(nodes);
+                  for (const node of previousSkills) {
+                    if (node.isAttached()) $removeSkillMention(node);
+                  }
                 }
                 onRestoreMentionsRef.current?.(parsed.mentions);
                 return true;
@@ -212,7 +220,7 @@ function EditorPlugins({
     return () => {
       for (const unregister of cleanups) unregister();
     };
-  }, [editor]);
+  }, [editor, fixedSkill, singleSkill]);
 
   return null;
 }
@@ -229,6 +237,7 @@ type ComposerExample = {
 export type ComposerPromptEditorProps = {
   ariaLabel: string;
   placeholder: string;
+  inlinePlaceholder?: string;
   example?: ComposerExample;
   disabled?: boolean;
   mentionMenuOpen?: boolean;
@@ -239,6 +248,8 @@ export type ComposerPromptEditorProps = {
   onTriggerChange: (trigger: ComposerMentionTrigger) => void;
   onSubmit?: (oppositeFollowUp: boolean) => void;
   onPasteFiles?: (files: File[]) => void;
+  fixedSkill?: boolean;
+  singleSkill?: boolean;
   onRestoreMentions?: (items: SuperAgentResourceAttachment[]) => void;
   editorRef?: React.MutableRefObject<LexicalEditor | null>;
   children?: React.ReactNode;
@@ -288,6 +299,8 @@ export function ComposerPromptEditor(props: ComposerPromptEditorProps) {
         onTriggerChange={onTriggerChange}
         onSubmit={onSubmit}
         onPasteFiles={onPasteFiles}
+        fixedSkill={props.fixedSkill}
+        singleSkill={props.singleSkill}
         onRestoreMentions={onRestoreMentions}
         onEmptyChange={setIsEmpty}
       />

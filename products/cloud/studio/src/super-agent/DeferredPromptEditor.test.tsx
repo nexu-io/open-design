@@ -3,7 +3,7 @@ import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
-import { COMPOSER_FRAGMENT_MIME } from './composerInput';
+import { COMPOSER_FRAGMENT_MIME, mentionsWithAutoSpace } from './composerInput';
 import type { ConversationPromptEditorHandle } from './ConversationPromptEditor';
 import { ComposerSurface } from './ComposerSurface';
 import { DeferredPromptEditor } from './DeferredPromptEditor';
@@ -35,6 +35,7 @@ it('keeps cold inputs usable until Lexical can take over without interrupting co
     root.render(<I18nProvider>{refs.map((ref, index) => (
       <ComposerSurface key={index} motion={index === 5 && motion}>
         <DeferredPromptEditor ref={ref} eager={false} ariaLabel="Message" placeholder="Ask"
+          singleSkill={index === 5} fixedSkill={index === 2}
           example={{ text: 'Example', hint: 'Press Tab' }} onPasteFiles={onPasteFiles}
           onSubmit={index === 5 ? () => submit(ref.current!.getSnapshot()) : onSubmit}
           onRestoreMentions={onRestoreMentions} onChange={vi.fn()} onTriggerChange={vi.fn()} />
@@ -65,6 +66,56 @@ it('keeps cold inputs usable until Lexical can take over without interrupting co
     });
     const motion = refs[5];
     await act(async () => {
+      const skill = { kind: 'design-skill', id: 'product', title: 'Product' } as const;
+      for (const index of [2, 5]) {
+        const handle = refs[index].current!;
+        handle.setPlainText('Create 2OLDclips');
+        const field = fields()[index];
+        field.focus();
+        window.getSelection()!.setBaseAndExtent(field.firstChild!, 11, field.firstChild!, 8);
+        const chip = { type: 'mention', kind: skill.kind, label: skill.title, attachmentKey: 'design-skill:product:' };
+        const raw = JSON.stringify({
+          mentions: [skill], autoSpaceAfter: [0],
+          segments: [chip, { type: 'text', text: ' ' }, chip, { type: 'text', text: '30-second ' }],
+        });
+        field.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+          clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? raw : '' },
+        }));
+        expect(handle.getSnapshot().mentions).toEqual(index === 5 ? [skill] : []);
+        expect(window.getSelection()!.anchorOffset).toBe(handle.getSnapshot().text.length - 'clips'.length);
+        handle.removeMentionByKey(chip.attachmentKey);
+        expect(handle.getSnapshot().text).toBe('Create 2 30-second clips');
+        handle.clear();
+      }
+      motion.current!.insertMention({ kind: 'workflow', id: 'old', title: 'Old' }, { singleSkill: true });
+      motion.current!.insertMention(skill, { singleSkill: true });
+      expect(motion.current!.getSnapshot().mentions).toEqual([skill]);
+      expect(motion.current!.getSnapshot().text).toBe('@Product ');
+      motion.current!.removeMentionByKey('design-skill:product:');
+      expect(motion.current!.getSnapshot().text).toBe('');
+      motion.current!.setStructuredContent('Frames 1@Product 20', [
+        { type: 'text', text: 'Frames 1' },
+        { type: 'mention', kind: skill.kind, label: skill.title, attachmentKey: 'design-skill:product:' },
+        { type: 'text', text: ' 20' },
+      ], [skill]);
+      motion.current!.removeMentionByKey('design-skill:product:');
+      expect(motion.current!.getSnapshot().text).toBe('Frames 1 20');
+      const image = { id: 'photo', kind: 'file', title: 'photo.png', mimeType: 'image/png' } as const;
+      const photo = { type: 'mention', kind: image.kind, label: image.title, attachmentKey: 'file:photo:' } as const;
+      for (const [prefix, tail] of [['Create 2', '30-second clips'], ['Render 4', '8K shots']]) {
+        for (const before of [false, true]) {
+          const chip = { type: 'mention', kind: skill.kind, label: skill.title, attachmentKey: 'design-skill:product:' } as const;
+          mentionsWithAutoSpace.add(chip);
+          motion.current!.setStructuredContent('', [
+            { type: 'text', text: prefix },
+            ...(before ? [photo] : []), chip, { type: 'text', text: ' ' },
+            ...(before ? [] : [photo]), { type: 'text', text: tail },
+          ], [skill, image]);
+          motion.current!.removeMentionByKey(chip.attachmentKey);
+          motion.current!.removeMentionByKey(photo.attachmentKey);
+          expect(motion.current!.getSnapshot().text).toBe(prefix + ' ' + tail);
+        }
+      }
       motion.current!.setPlainText('saved Motion prompt');
       motion.current!.appendPrompt('extra');
       motion.current!.insertMention(attachment);

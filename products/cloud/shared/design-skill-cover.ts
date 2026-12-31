@@ -65,7 +65,17 @@ function xml(value: string): string {
 }
 
 function pickMotif(skill: SkillCoverInput, hash: number): Motif {
-  const haystack = `${skill.id} ${skill.title} ${skill.description}`.toLowerCase();
+  const idText = `${skill.id} ${skill.title}`.toLowerCase();
+  const haystack = `${idText} ${skill.description}`.toLowerCase();
+
+  // Check explicit ID/title motifs first so generic description words like "workflow" do not override domain artwork.
+  if (/\b(dubbing|lipsync|audio|music|sound|voice)\b/.test(idText)) return 'audio';
+  if (/\b(playable[- ]?game|game[- ]?pv|game[- ]?builder|blindbox|blind[- ]?box|3d|shader)\b/.test(idText)) return 'shader';
+  if (/\b(lookbook|style[- ]?bible|script[- ]?doctor)\b/.test(idText)) return 'document';
+  if (/\b(turnaround|relight|upscale|realism|portrait)\b/.test(idText)) return 'gallery';
+  if (/\b(thumbnail|cover[- ]?maker|ecommerce|listing|poster|xiaohongshu)\b/.test(idText)) return 'poster';
+  if (/\b(packaging|brandkit|brand[- ]?packaging)\b/.test(idText)) return 'figma';
+  if (/\b(video|remix|storyboard|cinema|vfx|transition|ugc|motion|hyperframes)\b/.test(idText)) return 'motion';
 
   if (/\b(faq|accordion|help[- ]?center)\b/.test(haystack)) return 'faq';
   if (/\b(login|auth|sign[- ]?in|sign[- ]?up|onboarding)\b/.test(haystack)) return 'auth';
@@ -76,14 +86,14 @@ function pickMotif(skill: SkillCoverInput, hash: number): Motif {
   if (/\b(dashboard|chart|kpi|d3|data[- ]?report|visuali[sz]ation|analytics)\b/.test(haystack)) return 'dashboard';
   if (/\b(diagram|mermaid|flowchart|architecture|workflow|agent[- ]?browser|brainstorm)\b/.test(haystack)) return 'diagram';
   if (/\b(deck|slide|ppt|presentation|pitch)\b/.test(haystack)) return 'deck';
-  if (/\b(doc|document|copywriting|readme|prd|article|report|paper)\b/.test(haystack)) return 'document';
-  if (/\b(motion|animat|video|hyperframes|remotion|orbit|cinema)\b/.test(haystack)) return 'motion';
-  if (/\b(audio|music|sound|speech|voice|album)\b/.test(haystack)) return 'audio';
-  if (/\b(3d|webgl|shader|three\.?js|algorithmic)\b/.test(haystack)) return 'shader';
-  if (/\b(figma|vector|svg|icon|logo)\b/.test(haystack)) return 'figma';
+  if (/\b(doc|document|copywriting|readme|prd|article|report|paper|script[- ]?doctor|lookbook|bible)\b/.test(haystack)) return 'document';
+  if (/\b(motion|animat|video|hyperframes|remotion|orbit|cinema|storyboard|vfx|transition|ugc|remix|camera)\b/.test(haystack)) return 'motion';
+  if (/\b(audio|music|sound|speech|voice|album|dubbing|lipsync)\b/.test(haystack)) return 'audio';
+  if (/\b(3d|webgl|shader|three\.?js|algorithmic|blind[- ]?box|playable[- ]?game|game[- ]?pv|game[- ]?builder)\b/.test(haystack)) return 'shader';
+  if (/\b(figma|vector|svg|icon|logo|packaging)\b/.test(haystack)) return 'figma';
   if (/\b(brand|design[- ]?system|token|color|palette|typography|guideline)\b/.test(haystack)) return 'tokens';
-  if (/\b(ad[- ]?creative|marketing|poster|xiaohongshu|twitter|social|card[- ])\b/.test(haystack)) return 'poster';
-  if (/\b(image|photo|illustrat|canvas|midjourney|flux|banana)\b/.test(haystack)) return 'gallery';
+  if (/\b(ad[- ]?creative|marketing|poster|xiaohongshu|twitter|social|card[- ]|thumbnail|cover[- ]?maker|ecommerce|listing)\b/.test(haystack)) return 'poster';
+  if (/\b(image|photo|illustrat|canvas|midjourney|flux|banana|turnaround|character|relight|upscale|realism|slop|portrait)\b/.test(haystack)) return 'gallery';
 
   if (skill.scenario === 'deck') return 'deck';
   if (skill.scenario === 'document') return 'document';

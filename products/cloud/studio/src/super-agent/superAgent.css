@@ -11391,13 +11391,13 @@ button.om-sa-stream-title:hover:not(:disabled) {
   justify-content: flex-end;
 }
 
-.om-sa-home .om-sa-composer-bar,
+[data-home-composer] .om-sa-composer-bar,
 .om-sa-composer[data-design-integrated] .om-sa-composer-bar,
 .om-sa-stream[data-mode='game'] .om-sa-composer-bar {
   flex-wrap: wrap;
 }
 
-.om-sa-home .om-sa-composer-tools,
+[data-home-composer] .om-sa-composer-tools,
 .om-sa-composer[data-design-integrated] .om-sa-composer-tools,
 .om-sa-stream[data-mode='game'] .om-sa-composer-tools {
   flex-grow: 0;
@@ -12856,7 +12856,8 @@ button.om-sa-stream-title:hover:not(:disabled) {
 }
 
 /* Lexical inline mention composer, inline chips, categorized menu, and workspace file viewer */
-.om-sa-home .om-sa-composer-placeholder {
+[data-home-composer] .om-sa-composer-placeholder,
+[data-home-composer] .om-sa-composer-editor-shell[data-empty] .om-sa-composer-editor::before {
   color: light-dark(
     var(--motion-placeholder),
     color-mix(in srgb, var(--motion-neutral-n7) 75%, var(--motion-neutral-n8))

@@ -65,7 +65,7 @@ test('design catalog resolves all scenarios, templates, systems, curated style s
   }
 
   const skills = catalog.skills();
-  assert.equal(skills.length, 72, `expected 72 curated design style & craft skills, got ${skills.length}`);
+  assert.equal(skills.length, 91, `expected 91 curated design style & craft skills, got ${skills.length}`);
   const skillIds = new Set<string>();
   for (const summary of skills) {
     assert(!skillIds.has(summary.id), `duplicate skill id ${summary.id}`);
@@ -319,4 +319,60 @@ test('designCatalog().system resolves case-insensitive slugs, prefixed IDs, and 
   assert.equal(catalog.system('../clean'), null);
   assert.equal(catalog.system('clean/../../etc'), null);
   assert.equal(catalog.system('does-not-exist-xyz'), null);
+});
+
+test('flagship 19 creation skills load cleanly with valid frontmatter, licenses, zh-CN aliases, and zero unregistered opentv_* tools', () => {
+  resetDesignCatalogCache();
+  const catalog = designCatalog();
+  const zh = JSON.parse(readFileSync(zhMentionsPath, 'utf8')) as {
+    skills: Record<string, string>;
+    skillAliases?: Record<string, string[]>;
+  };
+
+  const flagshipIds = [
+    'viral-video-remix',
+    'first-last-frame-vfx-transition',
+    'ecommerce-listing-kit',
+    'product-ad-ugc-video',
+    'remove-ai-slop-realism',
+    'video-image-reverse-prompt',
+    'script-to-cinema-storyboard',
+    'short-drama-hook-script-doctor',
+    'viral-thumbnail-cover-maker',
+    'brand-packaging-system',
+    'character-turnaround-sheet',
+    'cinema-camera-action-director',
+    'image-hd-upscale-restore',
+    'multi-angle-relight',
+    'video-dubbing-lipsync',
+    'viral-3d-blindbox-portrait',
+    'film-lookbook-style-bible',
+    'playable-game-builder',
+    'game-pv-assets-pack',
+  ];
+
+  for (const id of flagshipIds) {
+    const detail = catalog.skill(id);
+    assert.ok(detail, `flagship skill "${id}" must load from catalog`);
+    assert.ok(detail.content.startsWith('---'), `flagship skill "${id}" must begin with YAML frontmatter`);
+    assert.ok(detail.content.length >= 400, `flagship skill "${id}" SKILL.md is unexpectedly short (${detail.content.length})`);
+    assert.doesNotMatch(detail.content, /\bopentv_[a-z0-9_]+\b/i, `flagship skill "${id}" must not call unregistered opentv_* tools`);
+    assert.doesNotMatch(detail.content, /data\.stage3d[^\n]*opendesign_(?:file|project)_write/i, `flagship skill "${id}" must author TV stage3d via canvas_author`);
+    assert.doesNotMatch(detail.content, /\$\d+\.\d+/i, `flagship skill "${id}" must quote live rates instead of hardcoded dollar prices`);
+    assert.doesNotMatch(detail.content, /unless auto-run was requested|1\/10-cost/i, `${id} must not bypass approval or promise a fixed discount`);
+    assert.match(detail.content, /explicit production request/i, `${id} must distinguish advice from production`);
+    assert.match(detail.content, /current quote.*approval/i, `${id} must require approval of the current quote`);
+    assert.doesNotMatch(detail.content, /feishu\.cn|LibTV|竞品调研附录/i, `flagship skill "${id}" must not retain internal competitor research notes`);
+    assert.ok(existsSync(path.join(designLibraryRoot, 'skills', id, 'LICENSE')), `flagship skill "${id}" must bundle LICENSE`);
+    assert.ok(zh.skills[id]?.trim().length >= 2, `flagship skill "${id}" must have a zh-CN title`);
+    assert.ok((zh.skillAliases?.[id]?.length ?? 0) >= 1, `flagship skill "${id}" must have zh-CN search aliases`);
+  }
+  for (const apacheGameSkill of ['playable-game-builder', 'game-pv-assets-pack']) {
+    const noticePath = path.join(designLibraryRoot, 'skills', apacheGameSkill, 'NOTICE');
+    assert.ok(existsSync(noticePath), `${apacheGameSkill} must bundle Apache-2.0 NOTICE`);
+    const noticeBody = readFileSync(noticePath, 'utf8');
+    assert.match(noticeBody, /\.\.\/\.\.\/LICENSE-open-design/, `${apacheGameSkill}/NOTICE must point to bundled ../../LICENSE-open-design`);
+    const licenseBody = readFileSync(path.resolve(path.dirname(noticePath), '../../LICENSE-open-design'), 'utf8');
+    assert.match(licenseBody, /Apache License\s+Version 2\.0/i, 'referenced LICENSE-open-design must contain full Apache-2.0 text');
+  }
 });

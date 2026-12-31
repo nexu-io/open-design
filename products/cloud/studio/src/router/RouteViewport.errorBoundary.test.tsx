@@ -2,7 +2,8 @@
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import type { TvSuperAgentLaunch, TvSuperAgentLaunchResult } from '../motion/TvStudioPage';
-import { act, useState, type ComponentProps } from 'react';
+import { CreationSkillsContext } from './CreationSkillsContext';
+import { act, useContext, useState, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -34,7 +35,13 @@ vi.mock('./lazyPages', async importOriginal => {
   };
   return {
     ...(await importOriginal<typeof import('./lazyPages')>()),
-    LazySuperAgentWorkspace: () => <Page label="Game page" />,
+    LazySuperAgentWorkspace: function Agent() {
+      const open = useContext(CreationSkillsContext);
+      return <><Page label="Game page" /><button data-more-skills onClick={event => open?.({
+        trigger: event.currentTarget,
+        render: close => <button data-close-skills onClick={close}>Close</button>,
+      })}>More skills</button></>;
+    },
     LazySettingsCenter: () => <Page label="Settings page" />,
     LazyChannelSettings: () => <Page label="Odi page" />,
     LazyCreativeWorkspace: () => <Page label="Creative workspace" />,
@@ -158,6 +165,22 @@ async function renderRoute(pathname: string, overrides: Partial<Props> = {}, loc
   if (locale) await ensureLocaleLoaded(locale);
   await act(async () => root.render(locale ? <I18nProvider initialLocale={locale}><RouterProvider router={router} /></I18nProvider> : <RouterProvider router={router} />));
 }
+
+it('keeps the composer mounted while browsing skills and closes back to Create without routing', async () => {
+  failing.page = false;
+  const navigatePage = vi.fn();
+  const returnToExplore = vi.fn();
+  await renderRoute('/agent', { navigatePage, returnToExplore });
+  const open = container.querySelector<HTMLButtonElement>('[data-more-skills]')!;
+  await act(async () => open.click());
+  expect(open.closest('.om-super-agent-host')?.hasAttribute('hidden')).toBe(true);
+  await act(async () => container.querySelector<HTMLButtonElement>('[data-close-skills]')!.click());
+  expect(container.querySelector('[data-more-skills]')).toBe(open);
+  expect(open.closest('.om-super-agent-host')?.hasAttribute('hidden')).toBe(false);
+  expect(container.querySelector('.om-skills-host')).toBeNull();
+  expect(navigatePage).not.toHaveBeenCalled();
+  expect(returnToExplore).not.toHaveBeenCalled();
+});
 
 it.each(['/studios/tv', '/studios/tv/projects/p/canvas/c', '/studios/tv/interactive', '/studios/tv/text-to-video'])(
   'renders only the legacy preview for %s without cloud TV', async path => {
