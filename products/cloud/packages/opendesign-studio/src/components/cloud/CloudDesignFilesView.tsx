@@ -1,8 +1,9 @@
+import { CloudTooltip } from './CloudTooltip';
 import { useEffect, useMemo, useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Checkbox } from 'open-design-ui/checkbox';
 import {
-  RiCloseLine,
+  RiCloseLine, RiFolderOpenLine, RiArrowDownSLine,
   RiDeleteBinLine,
   RiDownloadLine,
   RiFileCodeLine,
@@ -35,6 +36,9 @@ export interface CloudDesignFilesViewProps {
   canExport: boolean;
   canDelete: boolean;
   busy?: boolean;
+  drawer?: boolean;
+  navigationDisabled?: boolean;
+  beforeDelete?: () => boolean;
   onOpenFile: (path: string) => void;
   onDeleteFiles: (paths: string[]) => Promise<void>;
 }
@@ -117,7 +121,7 @@ export function CloudDesignFilesView({
   versionId,
   canExport,
   canDelete,
-  busy = false,
+  busy = false, drawer = false, navigationDisabled, beforeDelete,
   onOpenFile,
   onDeleteFiles,
 }: CloudDesignFilesViewProps) {
@@ -200,8 +204,8 @@ export function CloudDesignFilesView({
 
   // Lazily fetch miniature srcDoc markup for HTML/Markdown cards (bounded concurrency & clean abort).
   const previewablePaths = useMemo(
-    () => manifest.filter(file => /\.(?:html?|md|markdown)$/i.test(file.path)).map(file => file.path),
-    [manifest],
+    () => drawer ? [] : manifest.filter(file => /\.(?:html?|md|markdown)$/i.test(file.path)).map(file => file.path),
+    [manifest, drawer],
   );
   useEffect(() => {
     if (previewablePaths.length === 0) return;
@@ -288,6 +292,7 @@ export function CloudDesignFilesView({
 
   async function handleConfirmDelete() {
     if (!canDelete || deletableList.length === 0 || actionBusy || busy) return;
+    if (beforeDelete && !beforeDelete()) return;
     setActionBusy('delete');
     setError('');
     try {
@@ -313,9 +318,37 @@ export function CloudDesignFilesView({
     { id: 'code', label: copy.code, count: counts.code },
   ];
 
+  const renderRow = (file: DesignManifestFile) => {
+    const Icon = file.contentType?.startsWith('image/') ? RiImageLine
+      : /\.(html?|css|js|json)$/i.test(file.path) ? RiFileCodeLine : RiFileTextLine;
+    return (
+      <div key={file.path} className={styles.fileRow} data-active={file.path === activePath}>
+        <Checkbox aria-label={copy.selectFile(file.path)} checked={selectedPaths.has(file.path)}
+          disabled={Boolean(actionBusy) || busy} onChange={() => togglePath(file.path)} />
+        <CloudTooltip label={file.path}>
+          <Button size="sm" variant="ghost" icon={<Icon />} disabled={navigationDisabled}
+            aria-current={file.path === activePath ? 'page' : undefined} aria-label={copy.openFile(file.path)}
+            onClick={() => onOpenFile(file.path)}>
+            <bdi>{file.path.split('/').pop()}</bdi>
+            {file.path === project.entryPath && <span className={styles.designFileEntryBadge}>{copy.entryBadge}</span>}
+            {project.projectMode === 'archived' && <small>{file.sizeBytes} B · {file.contentType || 'application/octet-stream'}</small>}
+          </Button>
+        </CloudTooltip>
+      </div>
+    );
+  };
+  const folders = new Map<string, DesignManifestFile[]>([['', []]]);
+  if (drawer) {
+    for (const file of visibleFiles) {
+      const folder = file.path.substring(0, file.path.lastIndexOf('/'));
+      if (!folders.has(folder)) folders.set(folder, []);
+      folders.get(folder)!.push(file);
+    }
+  }
+
   return (
-    <div className={styles.designFilesView} data-testid="cloud-design-files-view">
-      <div className={styles.designFilesHeader}>
+    <div data-drawer={drawer} className={styles.designFilesView} data-testid="cloud-design-files-view">
+      {!drawer && <div className={styles.designFilesHeader}>
         <div className={styles.designFilesFilters} role="group" aria-label={copy.title}>
           {filterChips.map(chip => (
             <Button
@@ -331,11 +364,13 @@ export function CloudDesignFilesView({
             </Button>
           ))}
         </div>
-      </div>
+      </div>}
 
       {selectedList.length > 0 && (
         <div className={styles.designFilesBatchBar} role="region" aria-label={copy.selectedZipLabel(selectedList.length)} data-testid="cloud-design-files-batch-bar">
-          <span className={styles.designFilesBatchLabel}>{copy.selectedZipLabel(selectedList.length)}</span>
+          <span className={styles.designFilesBatchLabel}>
+            {drawer ? (isZh ? `已选 ${selectedList.length} 项` : `${selectedList.length} selected`) : copy.selectedZipLabel(selectedList.length)}
+          </span>
           <div className={styles.designFilesBatchActions}>
             <Button
               type="button"
@@ -346,21 +381,23 @@ export function CloudDesignFilesView({
               disabled={!canExport || Boolean(actionBusy) || busy}
               onClick={() => void handleBatchDownload()}
             >
-              {actionBusy === 'zip' ? copy.downloading : copy.download}
+              {actionBusy === 'zip' ? copy.downloading : drawer ? copy.download + ' ZIP' : copy.download}
             </Button>
             {canDelete ? (
-              <Button
-                type="button"
-                size="xs"
-                variant="secondary"
-                icon={<RiDeleteBinLine />}
-                data-testid="cloud-design-files-batch-delete"
-                title={deletableList.length === 0 ? copy.onlyEntryHint : undefined}
-                disabled={deletableList.length === 0 || Boolean(actionBusy) || busy}
-                onClick={() => setConfirmOpen(true)}
-              >
-                {actionBusy === 'delete' ? copy.deleting : copy.delete}
-              </Button>
+              <CloudTooltip label={deletableList.length === 0 ? copy.onlyEntryHint : undefined}>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="secondary"
+                  icon={<RiDeleteBinLine />}
+                  data-tone={drawer ? 'danger' : undefined}
+                  data-testid="cloud-design-files-batch-delete"
+                  disabled={deletableList.length === 0 || Boolean(actionBusy) || busy}
+                  onClick={() => setConfirmOpen(true)}
+                >
+                  {actionBusy === 'delete' ? copy.deleting : copy.delete}
+                </Button>
+              </CloudTooltip>
             ) : (
               <span className={styles.designFilesReadOnlyHint} data-testid="cloud-design-files-readonly-delete-hint">
                 {copy.readOnlyDeleteHint}
@@ -370,7 +407,7 @@ export function CloudDesignFilesView({
               type="button"
               size="xs"
               variant="ghost"
-              icon={<RiCloseLine />}
+              icon={drawer ? undefined : <RiCloseLine />}
               data-testid="cloud-design-files-batch-cancel"
               disabled={Boolean(actionBusy)}
               onClick={clearSelection}
@@ -389,6 +426,15 @@ export function CloudDesignFilesView({
 
       {visibleFiles.length === 0 ? (
         <p className={styles.designFilesEmpty}>{copy.empty}</p>
+      ) : drawer ? (
+        <div className={styles.fileTree}>
+          {Array.from(folders, ([folder, files]) => folder ? (
+            <details key={folder} open>
+              <summary><RiArrowDownSLine size={14} /><RiFolderOpenLine size={16} /><bdi>{folder}</bdi></summary>
+              {files.map(renderRow)}
+            </details>
+          ) : files.map(renderRow))}
+        </div>
       ) : (
         <div className={styles.designFilesGrid} data-testid="cloud-design-files-grid">
           {visibleFiles.map(file => {
@@ -447,7 +493,9 @@ export function CloudDesignFilesView({
                   </div>
                   <div className={styles.designFileMeta}>
                     <div className={styles.designFileNameRow}>
-                      <bdi className={styles.designFileName} title={file.path}>{file.path}</bdi>
+                      <CloudTooltip label={file.path}>
+                        <bdi className={styles.designFileName}>{file.path}</bdi>
+                      </CloudTooltip>
                       {isEntry && <span className={styles.designFileEntryBadge}>{copy.entryBadge}</span>}
                     </div>
                     <div className={styles.designFileSub}>

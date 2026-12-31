@@ -40,8 +40,8 @@ async function runningTurn(service: SuperAgentConversations, save: (real: () => 
   return { id: chat.id, active, internals, events };
 }
 
-describe('Pilot Design comment review at turn completion', () => {
-  it('reviews the selected comments after storing the completed turn and before notifying Studio', () => fixture(async store => {
+describe('Pilot Design comments at turn completion', () => {
+  it('saves the new version and notifies Studio without changing comment status', () => fixture(async store => {
     const service = new SuperAgentConversations(store);
     const { id, active, events, internals } = await runningTurn(service, async real => {
       const result = await real();
@@ -63,19 +63,15 @@ describe('Pilot Design comment review at turn completion', () => {
       })),
     });
     Object.assign(active, { turnUserMessageId: 'prompt', runtimeId: PILOT_RUNTIME_ID });
-    const reviews: unknown[] = [];
-    designs.reviewSavedComments = async (projectId, versionId, ids) => {
-      reviews.push([projectId, versionId, ids]);
-      events.push('review');
-    };
+    designs.reviewSavedComments = async () => { events.push('review'); };
     await internals.endPilotTurn(active, { state: 'idle', revisions: { shelf: 'updated' } });
     const stored = await service.get(id);
     assert.equal(stored.state, 'idle');
     assert.deepEqual(stored.messages.find(m => m.id === 'prompt')?.savedDesignProjectIds, [project.id]);
     const { versionId } = await designs.get(project.id);
     assert.ok(versionId && versionId !== project.versionId);
-    assert.deepEqual(reviews, [[project.id, versionId, [{ id: 'note-0', body: 'Edit title' }]]]);
-    assert.deepEqual(events.slice(-3), ['saved', 'review', 'broadcast:idle']);
+    assert.ok(!events.includes('review'));
+    assert.deepEqual(events.slice(-2), ['saved', 'broadcast:idle']);
   }));
 
   for (const delivery of ['shown', 'unshown', 'another turn'] as const) {
@@ -103,10 +99,12 @@ describe('Pilot Design comment review at turn completion', () => {
       });
       Object.assign(active, { turnUserMessageId: 'prompt', runtimeId: PILOT_RUNTIME_ID,
         pilotRequestId: sameTurn ? 'present' : 'next' });
-      const reviews: string[] = [];
-      designs.reviewSavedComments = async (_projectId, versionId) => { reviews.push(versionId); };
+      let reviews = 0;
+      designs.reviewSavedComments = async () => { reviews++; };
       await internals.endPilotTurn(active, { state: 'idle', revisions: { shelf: preview.project.revision } });
-      assert.deepEqual(reviews, sameTurn ? [preview.version.id] : []);
+      assert.equal(reviews, 0);
+      const stored = await service.get(id);
+      assert.deepEqual(stored.messages.find(m => m.id === 'prompt')?.savedDesignProjectIds, sameTurn ? [project.id] : undefined);
       assert.equal((await designs.listVersions(project.id)).versions.length, 2);
     }));
   }
@@ -120,7 +118,6 @@ describe('Pilot Design comment review at turn completion', () => {
       });
       Object.assign(active, {
         turnUserMessageId: 'prompt',
-        savedDesignVersions: outcome === 'unchanged' ? undefined : new Map([['project', 'version']]),
         mutatedDesignIds: outcome === 'unchanged' ? undefined : new Set(['project']),
       });
       active.chat.messages.push({

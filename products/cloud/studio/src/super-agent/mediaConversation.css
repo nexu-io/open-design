@@ -8,7 +8,9 @@
 .mc-thread > .om-sa-stream-head { padding-right: min(40%, var(--mc-header-clearance)); }
 .mc-feed { flex: 1; min-height: 0; overflow: auto; scrollbar-gutter: stable both-edges; }
 .mc-feed article, .mc-thread > footer {
-  width: min(calc(100% - 40px), var(--sa-composer-max-width));
+  /* Measure both edges from the stream, including the feed's scrollbar gutters. */
+  --mc-inline-gap: var(--motion-space-20);
+  width: min(100%, 100cqi - 2 * var(--mc-inline-gap), var(--sa-composer-max-width));
   margin-inline: auto;
 }
 .mc-thread > footer { padding-block: var(--motion-space-12) var(--motion-space-24); flex: none; }
@@ -196,7 +198,7 @@
 }
 @container sa-stream (max-width: 520px) {
   .mc-grid[data-wide="true"] { --cols: 1; }
-  .mc-feed article, .mc-thread > footer { width: calc(100% - 24px); }
+  .mc-feed article, .mc-thread > footer { --mc-inline-gap: var(--motion-space-16); }
   .mc-sound { flex-wrap: wrap; gap: var(--motion-space-10); }
   .mc-sound small { font-size: var(--motion-text-step-10); }
   .mc-skeleton i { display: none; }

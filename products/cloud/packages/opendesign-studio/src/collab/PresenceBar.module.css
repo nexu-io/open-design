@@ -89,7 +89,7 @@
   transform: translateY(0.015em);
 }
 
-.avatar:first-child {
+.avatar[data-first] {
   margin-left: 0;
 }
 

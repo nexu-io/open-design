@@ -493,6 +493,7 @@
   "No console messages or failed requests yet.": "Сообщений консоли и ошибок запросов пока нет.",
   "Draw annotation": "Рисунок",
   "Page screenshot": "Снимок страницы",
+  "Screenshot added to chat input": "Снимок экрана добавлен в поле ввода",
   "Could not capture screenshot": "Не удалось сделать снимок",
   "{count} console errors": "Ошибок консоли: {count}",
   "Browser command failed": "Сбой команды браузера",

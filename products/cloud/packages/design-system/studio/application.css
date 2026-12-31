@@ -731,7 +731,7 @@
 
 [data-motion-studio] .om-pane-resizer { cursor: col-resize; touch-action: none; outline: none; }
 [data-motion-studio] .om-pane-resizer span { display: block; width: var(--motion-space-2); height: var(--motion-space-32); border-radius: var(--motion-radius-full); background: var(--motion-border); transition: background var(--motion-duration-fast); }
-[data-motion-studio] .om-pane-resizer:hover span, [data-motion-studio] .om-pane-resizer:focus-visible span, [data-motion-studio] [data-resizing="true"] > .om-pane-resizer span { background: var(--motion-selected); }
+[data-motion-studio] .om-pane-resizer:hover span, [data-motion-studio] .om-pane-resizer:focus-visible span, [data-motion-studio] [data-resizing="true"] > .om-pane-resizer span { background: var(--motion-neutral-n0); }
 [data-motion-studio] .om-pane-resizer:focus-visible { outline: 1px solid var(--motion-focus); outline-offset: -1px; border-radius: var(--motion-radius-sm); }
 [data-motion-studio] .om-resizable-pane[data-resizing="true"] { user-select: none; }
 @media (prefers-reduced-motion: reduce) { [data-motion-studio] .om-pane-resizer span { transition: none; } }

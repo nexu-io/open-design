@@ -493,6 +493,7 @@
   "No console messages or failed requests yet.": "暂无控制台输出或请求错误。",
   "Draw annotation": "手绘标注",
   "Page screenshot": "网页截图",
+  "Screenshot added to chat input": "截图已添加到输入框",
   "Could not capture screenshot": "无法截取当前页面",
   "{count} console errors": "{count} 条控制台错误",
   "Browser command failed": "浏览器操作失败",

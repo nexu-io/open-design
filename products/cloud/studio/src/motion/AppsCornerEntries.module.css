@@ -22,12 +22,19 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  touch-action: none;
+  user-select: none;
   transition: background-color 140ms ease, color 140ms ease, transform 140ms ease;
 }
 
 .floatingHelpFab:hover {
   color: var(--motion-strong);
   transform: translateY(-1px);
+}
+
+.floatingHelpFab:active {
+  cursor: grabbing;
+  transform: none;
 }
 
 /* Full-width transparent stage header at y=0 (blending into the top hero/canvas),

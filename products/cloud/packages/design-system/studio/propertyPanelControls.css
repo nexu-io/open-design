@@ -113,7 +113,7 @@
   [data-flat-row-boxed],
   [data-flat-font-trigger],
   [data-flat-select-trigger]
-):is(:focus-within, [aria-expanded="true"]) {
+):is(:focus-visible, :has(:focus-visible), [aria-expanded="true"], :has(> select:open)) {
   outline: 1px solid var(--inspector-control-focus);
   outline-offset: 1px;
   box-shadow: none;

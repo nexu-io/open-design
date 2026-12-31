@@ -208,7 +208,7 @@
 .motion-conversation-composer .motion-composer-submit { background: var(--motion-action); color: var(--motion-on-action); border-radius: 50%; }
 .motion-conversation-resizer { position: relative; flex: 0 0 1px; background: var(--motion-border); cursor: col-resize; touch-action: none; z-index: 6; }
 .motion-conversation-resizer::before { content: ''; position: absolute; inset: 0 -4px; }
-.motion-conversation-resizer:hover, .motion-conversation-resizer:focus-visible { background: var(--motion-accent); }
+.motion-conversation-resizer:is(:hover, :active, :focus-visible) { background: var(--motion-neutral-n0); }
 .motion-mode-picker { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 8px; border: 1px solid var(--motion-border); border-radius: var(--motion-radius-step-7); font-size: var(--motion-text-sm); color: var(--motion-muted); background: var(--motion-panel); }
 .motion-mode-picker select { color: inherit; border: 0; outline: none; background: transparent; max-width: 94px; cursor: pointer; }
 .motion-selected-template { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; border-radius: var(--motion-radius-step-7); padding: 2px 5px 2px 8px; background: var(--motion-accent-soft); color: var(--motion-accent); font-size: var(--motion-text-xs); }

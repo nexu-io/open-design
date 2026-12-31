@@ -1,3 +1,4 @@
+import { CloudTooltip } from '../components/cloud/CloudTooltip';
 import { Textarea } from '../shims/components';
 import { Button } from 'open-design-ui/button';
 import { Checkbox } from 'open-design-ui/checkbox';
@@ -287,21 +288,6 @@ export function CloudCommentStream({
     }
   }
 
-  async function handleMarkHandoffPendingReview() {
-    if (!handoff || comments.pending || !canHandOff) return;
-    const updated = await comments.batchSetStatus(handoff.commentIds, 'pending_review');
-    if (updated) {
-      setSelectedIds(new Set());
-      setHandoff(null);
-    }
-  }
-
-  const manageableHandoffCount = useMemo(() => {
-    if (!handoff || !rows) return 0;
-    const manageable = new Set(rows.filter(r => r.canManage === true).map(r => r.commentId));
-    return handoff.commentIds.filter(id => manageable.has(id)).length;
-  }, [handoff, rows]);
-
   const resolvableIds = selectableOpenRows
     .filter(row => row.canManage && selectedIds.has(row.commentId))
     .map(row => row.commentId);
@@ -335,7 +321,7 @@ export function CloudCommentStream({
     return (
       <div className={editorStyles.commentActions} onClick={event => event.stopPropagation()}>
         {editingId !== row.commentId && canWrite && row.status !== 'resolved' && (canvas || selectedIds.size === 0) && (
-          <CloudToolbarButton label={copy.sendOne} icon={<RiSendPlaneLine />}
+          <CloudToolbarButton label={copy.sendToAgent} icon={<RiSendPlaneLine />}
             disabled={sendingAi || comments.pending || !canHandOff}
             onClick={() => void handleSendSelectedToAi(new Set([row.commentId]))} />
         )}
@@ -344,11 +330,6 @@ export function CloudCommentStream({
             <CloudToolbarButton icon={<RiCheckboxCircleLine />} label={copy.resolve}
               disabled={comments.pending}
               onClick={() => void comments.mutate(row.commentId, 'resolve')} />
-          )}
-          {!canvas && row.status === 'pending_review' && (
-            <CloudToolbarButton icon={<RiArrowGoBackLine />} label={copy.reopen}
-              disabled={comments.pending}
-              onClick={reopenComment} />
           )}
           {MenuItem ? (
             <CloudToolbarMenu label={t('designs.menuMore')} trigger={
@@ -441,6 +422,7 @@ export function CloudCommentStream({
       {canWrite && selectableOpenRows.length > 0 && filter !== 'resolved' && (
         <div className={editorStyles.commentBatchHeader}>
           <Checkbox
+            data-variant="white"
             className={editorStyles.commentCheckLabel}
             indeterminate={selectedIds.size > 0 && !allOpenSelected}
             checked={allOpenSelected}
@@ -488,7 +470,8 @@ export function CloudCommentStream({
                   <CommentAvatar author={row} />
                   {canWrite && row.status !== 'resolved' && (
                     <Checkbox
-                      aria-label={`${copy.sendToAi(1)}: ${row.body.slice(0, 32)}`}
+                      data-variant="white"
+                      aria-label={`${copy.sendToAgent} (1): ${row.body.slice(0, 32)}`}
                       checked={isChecked}
                       disabled={agentBusy || comments.pending || atCap}
                       onClick={e => e.stopPropagation()}
@@ -497,17 +480,14 @@ export function CloudCommentStream({
                   )}
                 </span>
                 <span className={editorStyles.commentAuthor}>
-                  <strong dir="auto" title={row.authorDisplayName}>{row.authorDisplayName}</strong>
+                  <CloudTooltip label={row.authorDisplayName}>
+                    <strong dir="auto">{row.authorDisplayName}</strong>
+                  </CloudTooltip>
                   <time dateTime={row.createdAt}>{commentTime(row.createdAt, now, timeFormat, copy.justNow)}</time>
                 </span>
                 {renderActions(row, false)}
               </div>
               <div className={editorStyles.commentBadges}>
-                {row.status === 'pending_review' && (
-                  <span className={editorStyles.badgeWarn} data-testid="comment-pending-review-badge">
-                    {copy.pendingReview}
-                  </span>
-                )}
                 {filter === 'all' && row.status === 'resolved' && (
                   <span className={editorStyles.badge}>{copy.resolved}</span>
                 )}
@@ -549,15 +529,6 @@ export function CloudCommentStream({
             <Button size="xs" variant="ghost" type="button" onClick={() => void handleCopyPrompt()}>
               {copyState === 'copied' ? copy.copiedPrompt : copy.copyPrompt}
             </Button>
-            {manageableHandoffCount > 0 && (
-              <Button size="xs" variant="primary"
-                type="button"
-                disabled={!canHandOff || comments.pending}
-                onClick={() => void handleMarkHandoffPendingReview()}
-              >
-                {copy.markPendingReview}
-              </Button>
-            )}
             <Button size="xs" variant="ghost" type="button" onClick={() => setHandoff(null)}>
               {copy.cancel}
             </Button>
@@ -578,7 +549,7 @@ export function CloudCommentStream({
             disabled={sendingAi || Boolean(comments.pending) || !canHandOff}
             onClick={() => void handleSendSelectedToAi()}
           >
-            {sendingAi ? copy.sendingToAi : copy.sendOne}
+            {sendingAi ? copy.sendingToAi : copy.sendToAgent}
           </Button>
         </div>
       )}
@@ -649,7 +620,9 @@ export function CloudCommentStream({
         <>
           <div className={editorStyles.canvasCommentHeader}>
             <CommentAvatar author={canvasRow} />
-            <strong dir="auto" title={canvasRow.authorDisplayName}>{canvasRow.authorDisplayName}</strong>
+            <CloudTooltip label={canvasRow.authorDisplayName}>
+              <strong dir="auto">{canvasRow.authorDisplayName}</strong>
+            </CloudTooltip>
             {renderActions(canvasRow, true)}
             <CloudToolbarButton label={t('common.close')} icon={<RiCloseLine />} onClick={() => onFocusComment?.(null)} />
           </div>

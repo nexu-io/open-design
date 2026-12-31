@@ -9,7 +9,8 @@ export function useDesignPreviewRunner(
   onRestart: () => void,
 ) {
   const origin = html !== undefined && typeof document !== 'undefined'
-    ? document.querySelector<HTMLMetaElement>('meta[name="openmotion-preview-origin"]')?.content
+    ? (import.meta.env.DEV && document.querySelector<HTMLMetaElement>('meta[name="dev-design-preview-origin"]')?.content)
+      || document.querySelector<HTMLMetaElement>('meta[name="openmotion-preview-origin"]')?.content
     : undefined;
   // A new browsing context per effective document. A fragment-only navigation in
   // an existing frame would leave the previous project's scripts running.

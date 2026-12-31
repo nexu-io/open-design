@@ -2111,13 +2111,14 @@ it('restores a user-adjusted split after reopening and remounting at a new width
   expect(viewer().style.width).toBe('907px');
 });
 
-it('reserves 400px for chat and 320px for the viewer when both fit', () => {
-  expect(clampSuperAgentViewerWidth(950, 1280, 240)).toBe(639);
+it('reserves at least 320px each for chat and the viewer when both fit', () => {
+  expect(clampSuperAgentViewerWidth(950, 1280, 240)).toBe(719);
   expect(clampSuperAgentViewerWidth(560, 1280, 240)).toBe(560);
   expect(clampSuperAgentViewerWidth(200, 1280, 240)).toBe(320);
-  expect(clampSuperAgentViewerWidth(Infinity, 1600, 0)).toBe(1199);
-  expect(clampSuperAgentViewerWidth(900, 1000, 0)).toBe(599);
-  expect(clampSuperAgentViewerWidth(500, 721, 0)).toBe(320);
+  expect(clampSuperAgentViewerWidth(Infinity, 1600, 0)).toBe(1279);
+  expect(clampSuperAgentViewerWidth(900, 1000, 0)).toBe(679);
+  expect(clampSuperAgentViewerWidth(500, 721, 0)).toBe(400);
+  expect(clampSuperAgentViewerWidth(500, 641, 0)).toBe(320);
 });
 
 it('sizes the stacked Artifact Viewer within the available height', () => {
@@ -2990,6 +2991,26 @@ const pendingAutoSendArtifact = {
   title: 'Handoff game',
   url: '/motion-api/games/handoff-game/play/index.html',
 };
+
+it('confirms a Design screenshot once when it reaches the composer without sending a turn', async () => {
+  clearSuperAgentCache();
+  const harness = setUpPendingAutoSendHandoffCreate();
+  await harness.render(null);
+  const handoff = () => act(async () => queueSuperAgentHandoff({
+    prompt: '', mode: 'design', newChat: false, autoSend: false,
+    attachments: [{
+      id: 'design-shot-test', kind: 'browser-annotation', title: 'Design preview',
+      annotation: { mode: 'screenshot', artifactKind: 'design-project', pageUrl: '/projects/demo' },
+    }],
+  }));
+  await handoff();
+  await handoff();
+  await flush();
+  expect(container.querySelectorAll('.om-sa-composer-chips [data-image-attachment]')).toHaveLength(1);
+  const notices = document.querySelectorAll('[data-toast-tone="info"]');
+  expect(Array.from(notices, notice => notice.textContent)).toEqual(['Screenshot added to chat input']);
+  expect(harness.turns).toHaveLength(0);
+});
 
 it('leaves a chat created by a pending auto-send handoff unrouted when the user opens another conversation first (OPEND-6676)', async () => {
   clearSuperAgentCache();
@@ -4928,7 +4949,15 @@ it('supports unified Phase 2 Game preview console drawer ("Fix with Agent"), ele
   for (let i = 0; i < 80 && !document.querySelector('.om-sa-composer-chips .om-sa-attachment-chip[data-kind="browser-annotation"]'); i++) {
     await flush();
   }
-  expect(document.querySelector('.om-sa-composer-chips .om-sa-attachment-chip[data-kind="browser-annotation"]')?.textContent).toContain('Orbit Defender');
+  const screenshotTrigger = document.querySelector<HTMLButtonElement>('.om-sa-composer-chips [data-image-attachment] .om-sa-chip-main')!;
+  expect(screenshotTrigger.textContent).toContain('Orbit Defender');
+  await act(async () => screenshotTrigger.focus());
+  await flush();
+  expect(document.querySelector('.om-sa-image-attachment-preview img')?.getAttribute('src')).toContain('game-shot-1.png');
+  expect(document.querySelector('.om-sa-annot-preview-popover')).toBeNull();
+  await act(async () => screenshotTrigger.blur());
+  await flush();
+  expect(document.querySelector('.om-sa-image-attachment-preview')).toBeNull();
   expect(turns).toHaveLength(2);
   await act(async () => sendBtn.click());
   await flush();

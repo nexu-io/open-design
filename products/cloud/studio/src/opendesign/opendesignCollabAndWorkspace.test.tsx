@@ -174,7 +174,7 @@ function mountEditorToolbar({
   function Editor() {
     const comments = useCloudComments(undefined);
     return <CloudStudio companion embedded
-      {...(previewTools && { onFilesViewChange: vi.fn(), onViewportChange: vi.fn(), onZoomChange: vi.fn(),
+      {...(previewTools && { renderDrawer: () => null, onFilesViewChange: vi.fn(), onViewportChange: vi.fn(), onZoomChange: vi.fn(),
         onCaptureScreenshot: vi.fn(), onToggleBrowserFullscreen: vi.fn() })}
       cloud={{ client, project, workspaceType, workspaceReadOnly, onVisibilityChange, onForkSuccess: vi.fn() }}
       comments={comments} state={state} manifest={project.filesManifest} path={project.entryPath}
@@ -236,6 +236,8 @@ it('uses compact mode tabs and Studio tooltips for editor and collaboration cont
     await act(async () => button.focus());
     const tip = document.querySelector('[role="tooltip"]');
     expect(tip?.textContent).toBe(name);
+    expect(tip?.classList.contains('studio-toolbar-tooltip')).toBe(true);
+    expect(tip?.getAttribute('data-side')).toBe('bottom');
     expect(button.getAttribute('aria-describedby')).toBe(tip?.id);
     await act(async () => button.blur());
     await flushUi();
@@ -756,7 +758,7 @@ describe('OPEND-7963 automatic comment sync without losing local draft', () => {
     const card = container.querySelector('[data-testid="cloud-comment-card-cmt_from_b"]')!;
     expect(card.textContent).not.toContain('index.html');
     expect(card.querySelector('time')?.dateTime).toBe(remoteComments[0]!.createdAt);
-    expect(card.querySelector('button[aria-label="交给 AI 修改"]')).not.toBeNull();
+    expect(card.querySelector('button[aria-label="发送给agent"]')).not.toBeNull();
     expect(card.querySelector('button[aria-label="编辑"]')).toBeNull();
 
     // Member B edits an existing comment while the list refreshes.
@@ -802,6 +804,8 @@ describe('OPEND-7963 automatic comment sync without losing local draft', () => {
     const selectAll = container.querySelector<HTMLInputElement>('label input[type="checkbox"]')!;
     const boxes = container.querySelectorAll<HTMLInputElement>('article input[type="checkbox"]');
     expect(boxes).toHaveLength(2);
+    expect(selectAll.dataset.variant).toBe('white');
+    expect(Array.from(boxes, box => box.dataset.variant)).toEqual(['white', 'white']);
     const resolveSelected = () => container.querySelector<HTMLButtonElement>('[data-testid="cloud-comments-resolve-selected"]');
     expect(resolveSelected()).toBeNull();
     act(() => selectAll.click());
@@ -821,7 +825,13 @@ describe('OPEND-7963 automatic comment sync without losing local draft', () => {
     }
     act(() => root.render(<CommentSyncHarness scope={{ ...baseScope, openCommentCount: 7 }} />));
     await flushUi();
-    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="收起评论区"]')!.click());
+    const collapse = container.querySelector<HTMLButtonElement>('button[aria-label="收起评论区"]')!;
+    await act(async () => collapse.focus());
+    await flushUi();
+    const tip = document.getElementById(collapse.getAttribute('aria-describedby')!);
+    expect(tip?.textContent).toBe('收起评论区');
+    expect(tip?.classList.contains('studio-toolbar-tooltip')).toBe(true);
+    await act(async () => collapse.click());
     const rail = container.querySelector('[data-testid="cloud-comment-rail"]')!;
     expect(rail.querySelectorAll('[data-slot="avatar"]')).toHaveLength(5);
     expect(rail.querySelectorAll('button[aria-label^="Author A ·"]')).toHaveLength(4);
@@ -953,6 +963,46 @@ describe('OPEND-7964 PresenceBar zh-CN localization & complete i18n keys', () =>
   });
 });
 
+it('uses the same visual edit history for quick font presets and decimal sizes', async () => {
+  const doc = new DOMParser().parseFromString('<p style="font-size:16px">Body</p>', 'text/html');
+  const selected = describeVisualElement(doc.querySelector('p')!, doc)!;
+  const onApplyPatch = vi.fn();
+  const { container } = mount(
+    <OpenDesignLocaleProvider locale="zh-CN">
+      <OpenDesignToolbarProvider>
+        <CloudVisualEditPanel selected={selected} syncVersion={1} writable dirty={false}
+          quick={{ previewRef: { current: null }, surfaceRef: { current: null }, scale: 1, onExpand: vi.fn() }}
+          saving={false} conflict={false} saveFailed={false} onApplyPatch={onApplyPatch} onUploadImage={async () => null}
+          onSave={vi.fn()} onDiscard={vi.fn()} onClose={vi.fn()} />
+      </OpenDesignToolbarProvider>
+    </OpenDesignLocaleProvider>,
+  );
+  const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="字号"]')!;
+  const history = { coalesceKey: `${selected.selector}:fontSize` };
+  await act(async () => trigger.click());
+  await flushUi();
+  const choices = [...document.querySelectorAll<HTMLButtonElement>('button[data-menu-row]')];
+  expect(choices.find(row => row.getAttribute('aria-current') === 'true')?.textContent).toBe('16');
+  expect(onApplyPatch).not.toHaveBeenCalled();
+  await act(async () => choices.find(row => row.textContent === '24')!.click());
+  await flushUi();
+  expect(onApplyPatch).toHaveBeenCalledWith({ fontSize: '24px' }, history);
+  expect(trigger.textContent).toBe('24');
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  await act(async () => trigger.click());
+  await flushUi();
+  const input = document.querySelector<HTMLInputElement>('input[aria-label="字号"]')!;
+  expect(input.value).toBe('24');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, '13.5');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  });
+  expect(onApplyPatch).toHaveBeenLastCalledWith({ fontSize: '13.5px' }, history);
+  expect(trigger.textContent).toBe('13.5');
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+});
+
 it('uses Motion color triggers, labeled CSS sides and percentage opacity in visual properties', async () => {
   const doc = new DOMParser().parseFromString('<body><h1>Title</h1></body>', 'text/html');
   const selected = describeVisualElement(doc.querySelector('h1')!, doc)!;
@@ -965,9 +1015,9 @@ it('uses Motion color triggers, labeled CSS sides and percentage opacity in visu
   const { container } = mount(
     <OpenDesignLocaleProvider locale="zh-CN">
       <OpenDesignToolbarProvider>
-        <CloudVisualEditPanel selected={selected} syncVersion={1} writable dirty canUndo canRedo={false}
-          saving={false} conflict={false} busy={false} onApplyPatch={onApplyPatch} onUploadImage={async () => null}
-          onUndo={vi.fn()} onRedo={vi.fn()} onSave={vi.fn()} onDiscard={vi.fn()} onClose={vi.fn()} />
+        <CloudVisualEditPanel selected={selected} syncVersion={1} writable dirty
+          saving={false} conflict={false} saveFailed={false} onApplyPatch={onApplyPatch} onUploadImage={async () => null}
+          onSave={vi.fn()} onDiscard={vi.fn()} onClose={vi.fn()} />
       </OpenDesignToolbarProvider>
     </OpenDesignLocaleProvider>,
   );
@@ -1063,9 +1113,9 @@ it('keeps visual properties inside the canvas without changing the selection or 
     <OpenDesignLocaleProvider locale="zh-CN">
       <CloudVisualEditPanel
         selected={describeVisualElement(doc.querySelector(selector)!, doc)!}
-        syncVersion={1} writable dirty canUndo canRedo={false} saving={false} conflict={false} busy={false}
+        syncVersion={1} writable dirty saving={false} conflict={false} saveFailed={false}
         onApplyPatch={onApplyPatch} onUploadImage={async () => null}
-        onUndo={vi.fn()} onRedo={vi.fn()} onSave={vi.fn()} onDiscard={onDiscard} onClose={onClose}
+        onSave={vi.fn()} onDiscard={onDiscard} onClose={onClose}
       />
     </OpenDesignLocaleProvider>
   );
@@ -1158,15 +1208,11 @@ describe('OPEND-7910 last visible element delete guard in visual edit mode', () 
           syncVersion={1}
           writable
           dirty={false}
-          canUndo={false}
-          canRedo={false}
           saving={false}
           conflict={false}
-          busy={false}
+          saveFailed={false}
           onApplyPatch={onApplyPatch}
           onUploadImage={async () => null}
-          onUndo={() => {}}
-          onRedo={() => {}}
           onSave={() => {}}
           onDiscard={() => {}}
           onClose={() => {}}
@@ -1384,7 +1430,7 @@ it.each([
 });
 
 describe('OPEND-8341 Embedded CloudStudio responsive toolbar compaction', () => {
-  it('compacts the full preview toolbar as a 1280px split view narrows and restores Share on resize', async () => {
+  it('collapses and restores Export and Share together as the split view resizes', async () => {
     vi.stubGlobal('innerWidth', 1280);
     let observedWidth = 960;
     const resizeCallbacks: Array<(entries: ResizeObserverEntry[], observer: ResizeObserver) => void> = [];
@@ -1407,7 +1453,7 @@ describe('OPEND-8341 Embedded CloudStudio responsive toolbar compaction', () => 
 
     try {
       const { header } = mountEditorToolbar({ previewTools: true });
-      expect(header.querySelector('[data-testid="cloud-preview-zoom"]')).not.toBeNull();
+      expect(header.querySelector('[data-testid="cloud-preview-viewport"]')?.textContent).toBe('100%');
       expect(header.getAttribute('data-compact')).toBeNull();
       expect(header.querySelector('button[role="switch"]')).toBeNull();
       expect(header.querySelector('button[aria-label="导出"]')).not.toBeNull();
@@ -1418,7 +1464,7 @@ describe('OPEND-8341 Embedded CloudStudio responsive toolbar compaction', () => 
       const full = header.querySelector<HTMLButtonElement>('button[aria-label="导出"]')!;
       expect(full.textContent).toBe('导出');
       const downloadIcon = full.querySelector('svg')!.innerHTML;
-      observedWidth = window.innerWidth / 2;
+      observedWidth = 580;
       await act(async () => { for (const cb of resizeCallbacks) cb([], {} as ResizeObserver); });
       expect(header.getAttribute('data-tight')).toBe('true');
       const compact = header.querySelector<HTMLButtonElement>('button[aria-label="导出"]')!;
@@ -1442,16 +1488,15 @@ describe('OPEND-8341 Embedded CloudStudio responsive toolbar compaction', () => 
 
       // A 1280px viewport leaves 640px for an even split, and less with the sidebar open.
       const previewTab = header.querySelector<HTMLButtonElement>('[role="tab"][aria-label="预览"]')!;
-      expect(previewTab.textContent).toBe('');
+      expect(previewTab.textContent).toBe('预览');
       expect(previewTab.getAttribute('title')).toBeNull();
-      const shareAt640 = header.querySelector<HTMLButtonElement>('button[aria-label="分享"]')!;
-      expect(shareAt640.textContent).toBe('分享');
-
-      for (const width of [580, 540, 500, 640]) {
+      for (const width of [640, 580, 540, 500, 640, 740]) {
         observedWidth = width;
         await act(async () => { for (const cb of resizeCallbacks) cb([], {} as ResizeObserver); });
         const share = header.querySelector<HTMLButtonElement>('button[aria-label="分享"]')!;
-        expect(share.textContent).toBe(width === 640 ? '分享' : '');
+        const exportAction = header.querySelector<HTMLButtonElement>('button[aria-label="导出"]')!;
+        expect(exportAction.textContent).toBe(width >= 640 ? '导出' : '');
+        expect(share.textContent).toBe(width >= 640 ? '分享' : '');
         expect(share.querySelector('svg')).not.toBeNull();
         expect(share.disabled).toBe(false);
       }
@@ -2007,7 +2052,7 @@ describe('OPEND-8435 Companion fullscreen does not oscillate when host bridge up
 });
 
 describe('OPEND-8427 / OPEND-8423 Comment sidebar tabs and inline editing', () => {
-  it('hides batch actions on Resolved and closes the inline editor after saving', async () => {
+  it.each(['open', 'pending_review'] as const)('treats %s as open for editing, handoff and tab filtering', async status => {
     const initialComment = {
       commentId: 'cmt_open_1',
       projectId: 'proj_cmt_1',
@@ -2017,7 +2062,7 @@ describe('OPEND-8427 / OPEND-8423 Comment sidebar tabs and inline editing', () =
       filePath: 'index.html',
       anchor: { selector: 'h1', label: 'Hero Title', position: { x: 10, y: 10, width: 100, height: 30 } },
       body: 'Original feedback',
-      status: 'open' as const,
+      status,
       shelfRevision: '1',
       hasPreview: true,
       createdAt: '2026-12-22T06:00:00.000Z',
@@ -2063,6 +2108,8 @@ describe('OPEND-8427 / OPEND-8423 Comment sidebar tabs and inline editing', () =
 
     // OPEND-8423: The sidebar has no persistent composer.
     expect(container.querySelector('textarea')).toBeNull();
+    expect(container.textContent).not.toContain('Pending review');
+    expect(container.querySelector('button[aria-label="Reopen"]')).toBeNull();
 
     // Click Edit -> inline editor appears prefilled with comment body.
     const editBtn = container.querySelector<HTMLButtonElement>('button[aria-label="Edit"]')!;
@@ -2080,10 +2127,16 @@ describe('OPEND-8427 / OPEND-8423 Comment sidebar tabs and inline editing', () =
     expect(updateComment).toHaveBeenCalledWith('proj_cmt_1', 'cmt_open_1', { body: 'Updated feedback' });
     expect(container.querySelector('textarea')).toBeNull();
 
-    // OPEND-8427: Check the open comment -> Send to AI (1) appears on Open tab, hides on Resolved (0), reappears on All (1).
+    // OPEND-8427: The send action follows the selected open comments across filters.
     const cardCheckbox = container.querySelector<HTMLInputElement>('article input[type="checkbox"]')!;
     await act(async () => { cardCheckbox.click(); });
-    expect(container.querySelector('[data-testid="cloud-comments-send-to-ai"]')).not.toBeNull();
+    const sendSelected = container.querySelector<HTMLButtonElement>('[data-testid="cloud-comments-send-to-ai"]')!;
+    expect(sendSelected.textContent).toBe('Send to agent');
+    await act(async () => { sendSelected.click(); });
+    const handoff = container.querySelector('[data-testid="cloud-comment-handoff-card"]')!;
+    expect(handoff.textContent).toContain('Copy prompt');
+    expect(handoff.textContent).not.toContain('Mark pending review');
+    expect(mockClient.batchUpdateCommentsStatus).not.toHaveBeenCalled();
     expect(container.textContent).toContain('1 selected');
 
     const tabs = [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
@@ -2108,7 +2161,7 @@ describe('OPEND-8427 / OPEND-8423 Comment sidebar tabs and inline editing', () =
     expect(container.querySelector('[data-testid="cloud-comment-thumb-cmt_open_1"]')).toBeNull();
   });
 
-  it('hides Edit for non-author project owners (canManage=true, canEdit=false) while keeping Resolve, Delete, and Send to AI (ODC-80)', async () => {
+  it('hides Edit for non-author project owners (canManage=true, canEdit=false) while keeping Resolve, Delete, and Send to agent (ODC-80)', async () => {
     const teammateComment: DesignCommentRecord = {
       commentId: 'cmt_teammate_1',
       projectId: 'proj_cmt_2',
@@ -2169,10 +2222,10 @@ describe('OPEND-8427 / OPEND-8423 Comment sidebar tabs and inline editing', () =
 
     // Edit must NOT be rendered for a teammate's comment even though owner has canManage=true.
     expect(container.querySelector('button[aria-label="Edit"]')).toBeNull();
-    // Resolve, Delete, and Send to AI remain available for project owner.
+    // Resolve, Delete, and Send to agent remain available for the project owner.
     expect(container.querySelector('button[aria-label="Resolve"]')).not.toBeNull();
     expect(container.querySelector('button[aria-label="Delete"]')).not.toBeNull();
-    expect(container.querySelector('button[aria-label="Send to AI"]')).not.toBeNull();
+    expect(container.querySelector('button[aria-label="Send to agent"]')).not.toBeNull();
 
     // Programmatic body save attempt is also blocked on the controller.
     const blocked = await act(async () => controllerRef!.mutate('cmt_teammate_1', 'save', 'Tampered'));

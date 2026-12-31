@@ -12,6 +12,7 @@ import { useShownStudioTheme } from '../utils/studioTheme';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { registerDraftSource } from '../utils/desktopDrafts';
 import { queueSuperAgentHandoff } from '../motion/superAgentHandoff';
+import { queueDesignScreenshotFlight } from '../super-agent/designScreenshotFlight';
 import { buildLoginUrl, navigateToHostedLogin } from '../motion/accountLogin';
 import { startDirectAccountSignIn } from '../motion/directSignIn';
 import { reportEditorSaveFailed, type EditorSaveMode } from '../motion/editorStability';
@@ -138,7 +139,7 @@ export interface OpenDesignStudioSurfaceProps {
   onAttachResource?: (attachment: SuperAgentResourceAttachment) => void;
   onSelectImageCategory?: () => void;
   onSelectScenarioCategory?: (scenario: string) => void;
-  onAttachAnnotations?: (attachments: SuperAgentResourceAttachment[]) => boolean | void;
+  onAttachAnnotations?: (attachments: SuperAgentResourceAttachment[], sendImmediately?: boolean) => boolean | void;
   onAttachScreenshot?: (screenshot: CompanionScreenshotPayload) => Promise<boolean> | boolean | void;
   onActiveProjectAccessChange?: (access: ActiveDesignProjectAccess | null) => void;
   onToggleFullscreen?: (fullscreen: boolean) => void;
@@ -247,7 +248,7 @@ export default function OpenDesignStudioSurface({
   }, [activeDesignWorkspaceId, embedded]);
 
   const handleCompanionEvent = useCallback(
-    (event: CompanionEvent): boolean => {
+    (event: CompanionEvent, sendImmediately = false): boolean => {
       if (event.type === 'prompt') {
         const moduleId = SCENARIO_TO_SUPER_AGENT_MODULE[event.scenario] ?? 'prototype';
         const parts = [event.prompt.trim()];
@@ -266,7 +267,7 @@ export default function OpenDesignStudioSurface({
       }
       if (event.type === 'attachments' && event.attachments.length > 0) {
         if (onAttachAnnotations) {
-          const result = onAttachAnnotations(toSuperAgentAttachments(event.attachments));
+          const result = onAttachAnnotations(toSuperAgentAttachments(event.attachments), sendImmediately);
           return result !== false;
         }
         const summaryLines = event.attachments.map(
@@ -278,7 +279,7 @@ export default function OpenDesignStudioSurface({
           mode: 'design',
           designModule: 'prototype',
           newChat: false,
-          autoSend: false,
+          autoSend: sendImmediately,
         });
         onOpenSuperAgentDesign?.('prototype');
         return true;
@@ -310,6 +311,7 @@ export default function OpenDesignStudioSurface({
           },
         };
         if (onAttachAnnotations) {
+          queueDesignScreenshotFlight(attachment, shot);
           const result = onAttachAnnotations([attachment]);
           return result !== false;
         }
@@ -424,7 +426,8 @@ export default function OpenDesignStudioSurface({
         }
       },
       onCompanionEvent: event => handleCompanionEventRef.current(event),
-      onSendToSuperAgent: attachments => handleCompanionEventRef.current({ type: 'attachments', attachments }),
+      onSendToSuperAgent: (attachments, sendImmediately) =>
+        handleCompanionEventRef.current({ type: 'attachments', attachments }, sendImmediately),
       ...(hasToggleFullscreen
         ? { onToggleFullscreen: (fullscreen: boolean) => onToggleFullscreenRef.current?.(fullscreen) }
         : {}),

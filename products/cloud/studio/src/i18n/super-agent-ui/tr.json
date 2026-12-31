@@ -493,6 +493,7 @@
   "No console messages or failed requests yet.": "Henüz konsol mesajı veya başarısız istek yok.",
   "Draw annotation": "Çizim açıklaması",
   "Page screenshot": "Sayfa ekran görüntüsü",
+  "Screenshot added to chat input": "Ekran görüntüsü mesaj alanına eklendi",
   "Could not capture screenshot": "Ekran görüntüsü alınamadı",
   "{count} console errors": "{count} konsol hatası",
   "Browser command failed": "Tarayıcı komutu başarısız oldu",

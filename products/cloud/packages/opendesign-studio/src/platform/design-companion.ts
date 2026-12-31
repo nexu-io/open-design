@@ -1,4 +1,4 @@
-import { readCloudCommentAnchorMeta, type DesignCommentBatchHandoff } from '../comments/cloud-comment-handoff';
+import { readCloudCommentAnchorMeta, type CloudCommentBox, type DesignCommentBatchHandoff } from '../comments/cloud-comment-handoff';
 
 // Project only the fields needed by Super Agent. Never copy the handoff prompt,
 // arbitrary anchor JSON, author identity or signed preview addresses into chat.
@@ -42,6 +42,8 @@ export interface CompanionScreenshotPayload {
   title: string;
   dataUrl: string;
   viewport: { width: number; height: number };
+  /** Studio window coordinates for the local attachment animation only. */
+  origin?: CloudCommentBox;
 }
 
 export type CompanionEvent =

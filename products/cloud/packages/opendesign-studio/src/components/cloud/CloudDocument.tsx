@@ -1,17 +1,22 @@
+import { CloudTooltip } from './CloudTooltip';
+import { createPortal } from 'react-dom';
 import {
   createContext, forwardRef, useCallback, useContext, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState,
   type CSSProperties,
 } from 'react';
 import { INTERACTIVE_PREVIEW_POLICY } from '../../../../../shared/design-preview-runner';
+import { previewScreenshotGeometry, requestPreviewScreenshot } from './preview-screenshot';
 import { useDesignPreviewRunner } from './useDesignPreviewRunner';
+import { CloudToolbarButton, useCloudToolbar } from './CloudToolbarButton';
 import { getCloudVisualEditCopy } from './visual-edit-copy';
-import { useCloudToolbar } from './CloudToolbarButton';
 import { Button } from 'open-design-ui/button';
-import { RiCursorLine, RiMarkupLine, RiRectangleLine } from 'open-design-ui/icons';
+import { Checkbox } from 'open-design-ui/checkbox';
+import { RiArrowGoBackLine, RiArrowGoForwardLine, RiCursorLine, RiMarkupLine, RiRectangleLine } from 'open-design-ui/icons';
 import { ChevronLeft, ChevronRight } from '../../shims/lucide-icons';
 import { wrapMarkdownDocument } from '../../artifacts/markdown';
 import { cloudProjectAccess } from '../../collab/cloud-project';
 import {
+  buildDesignCommentBatchHandoff,
   captureCloudPreviewPng,
   cloudAnnotationMapper,
   readCloudCommentAnchorMeta,
@@ -124,7 +129,11 @@ interface CanvasPinLayout {
   label: string;
 }
 
-export type ScreenshotCapture = () => Promise<{ dataUrl: string; viewport: { width: number; height: number } } | null>;
+export type ScreenshotCapture = () => Promise<{
+  dataUrl: string;
+  viewport: { width: number; height: number };
+  origin?: CloudCommentBox;
+} | null>;
 
 interface Props extends CloudEditorProps {
   path: string;
@@ -132,6 +141,7 @@ interface Props extends CloudEditorProps {
   versionId?: string;
   historical: boolean;
   inspect: boolean;
+  visualHistoryHost?: HTMLDivElement | null;
   staticPreview?: boolean;
   onModeEscape?: (event: KeyboardEvent) => void;
   annotate?: boolean;
@@ -150,12 +160,23 @@ interface Props extends CloudEditorProps {
   registerScreenshotCapture?: (fn: ScreenshotCapture | null) => void;
   capturePreview?: (
     iframe: HTMLIFrameElement | null,
-    highlight?: { box?: CloudCommentBox; marks?: CloudCommentPenMark[]; scroll?: { x: number; y: number } },
+    highlight?: { clip?: CloudCommentBox; box?: CloudCommentBox; marks?: CloudCommentPenMark[]; scroll?: { x: number; y: number } },
   ) => Promise<string | undefined>;
 }
 
-type VisualShortcutAction = 'save' | 'undo' | 'redo';
+type VisualShortcutAction = 'save' | 'undo' | 'redo' | 'delete';
 type AnnotateTool = 'element' | 'region' | 'pen';
+
+function isVisualDeleteKey(event: KeyboardEvent) {
+  if (event.key !== 'Delete' && event.key !== 'Backspace') return false;
+  if (event.defaultPrevented || event.repeat || event.isComposing
+    || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return false;
+  // The preview lives in another window, so instanceof HTMLElement is unreliable.
+  const target = event.target as HTMLElement | null;
+  return !target?.isContentEditable && !target?.closest?.(
+    'input, textarea, select, [contenteditable], [role="textbox"], [role="combobox"], [role="spinbutton"]',
+  );
+}
 
 const STATIC_PREVIEW_POLICY = "default-src 'none'; style-src 'unsafe-inline' blob:; img-src data: blob:; font-src data: blob:; base-uri 'none'";
 
@@ -171,7 +192,6 @@ interface CloudPreviewHandle {
   getScrollPosition(): { x: number; y: number };
   getScrollY(): number;
   getIframe(): HTMLIFrameElement | null;
-  getStaticSrcDoc(): string | undefined;
   stopInlineEdit(): void;
 }
 
@@ -193,7 +213,7 @@ export function CloudDocument(props: Props) {
     staticPreview = false, annotate = false, focusedCommentId = null, locateRequest = null, speakerNotes,
     onPinClick, onDismissComment, onBrokenAnchorsChange, capturePreview = captureCloudPreviewPng,
     viewport = 'desktop', zoom = 100,
-    comments, onReload, agentBusy = false,
+    comments, onSendBatchToAi, onReload, agentBusy = false,
   } = props;
   const { t, locale } = useI18n();
   const isZh = locale === 'zh-CN' || locale === 'zh-TW';
@@ -216,9 +236,11 @@ export function CloudDocument(props: Props) {
   const [readFailure, setReadFailure] = useState<'gone' | 'failed'>();
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [visualSaveFailed, setVisualSaveFailed] = useState(false);
+  const savingVisual = useRef<string | undefined>(undefined);
   const [visual, setVisual] = useState(false);
   const [selected, setSelected] = useState<CloudVisualSelectedElement | null>(null);
-  const [propertiesHidden, setPropertiesHidden] = useState(false);
+  const [propertiesMode, setPropertiesMode] = useState<'quick' | 'full' | 'comment'>('quick');
   const [focusTextSeq, setFocusTextSeq] = useState(0);
   const [attempt, retry] = useState(0);
   const [stagedAssets, setStagedAssets] = useState<Map<string, StagedCloudVisualAsset>>(() => new Map());
@@ -300,10 +322,20 @@ export function CloudDocument(props: Props) {
     ? parseSketchWorkspaceDocument(text) : null), [path, text]);
   const preview = html || markdown;
   const visualEditing = inspect && !source && html;
-  useEffect(() => {
-    if (!visualEditing) setPropertiesHidden(false);
-  }, [visualEditing]);
+  // A local HTML snapshot advances the project version, but the live editing
+  // frame still uses the same asset files. Keep it mounted with its caret and scroll.
+  const previewFiles = useRef({ manifest, versionId });
+  if (!visualEditing) previewFiles.current = { manifest, versionId };
   const showAnnotateControls = annotate && !source && html && !historical && Boolean(comments?.canComment);
+  // A selection belongs to one editing session. Keep it across preview reloads
+  // within that session, but never carry it into another mode.
+  useLayoutEffect(() => {
+    setSelected(null);
+    setPropertiesMode('quick');
+  }, [visualEditing, showAnnotateControls, path]);
+  const canCommentSelection = visualEditing && !historical && !state.accessDenied
+    && cloud.project.capabilities.canComment && comments?.canComment;
+  const quickComment = canCommentSelection && propertiesMode === 'comment' && !!selected;
   const interactiveElementPick = visualEditing || (showAnnotateControls && annotateTool === 'element');
   // Normal HTML preview runs inside an opaque-origin sandbox (`allow-scripts` only, strictly
   // without `allow-same-origin`) so project inline/local scripts execute safely with a single CSP.
@@ -349,7 +381,6 @@ export function CloudDocument(props: Props) {
   // Unconditionally reset transient annotation drafts on file switch or leaving annotate mode.
   useEffect(() => {
     setAnnotateTool('element');
-    if (showAnnotateControls) setSelected(null);
     setDraftRegionNorm(null);
     setDraftMarks([]);
     setAnnotateNote('');
@@ -358,7 +389,7 @@ export function CloudDocument(props: Props) {
     dragOriginRef.current = null;
     activePenPointsRef.current = null;
     lastPenPxRef.current = null;
-  }, [showAnnotateControls, path]);
+  }, [showAnnotateControls, path, visualEditing]);
 
   const previewReady = text !== undefined && previewMarkup !== undefined && Boolean(history);
   useEffect(() => {
@@ -430,6 +461,7 @@ export function CloudDocument(props: Props) {
     if (!writable || saving || agentBusy) return;
     controller.setDirty(true);
     setVisual(manual);
+    setVisualSaveFailed(false);
     setText(value);
     setHistory(prev => (prev ? pushVisualSnapshot(prev, value) : createVisualHistory(value)));
     if (!manual) setPreviewMarkup(value);
@@ -443,9 +475,10 @@ export function CloudDocument(props: Props) {
     telemetrySaveMode?: 'visual' | 'manual',
     saveOrigin?: 'visual' | 'sketch' | 'speaker_notes' | 'source',
   ) => {
-    if (!writable || saving || agentBusy) return false;
+    if (!writable || saving || agentBusy || controller.mutating) return false;
     if (!overwrite && hasConflict) return false;
-    previewRef.current?.stopInlineEdit();
+    const isVisualSave = manual && html && !sketch && (saveOrigin === undefined || saveOrigin === 'visual');
+    if (!isVisualSave) previewRef.current?.stopInlineEdit();
     if (html && !hasVisibleBodyContent(content)) {
       const promptMessage = locale === 'zh-CN'
         ? '当前保存后页面正文将没有任何可见内容，确认继续保存吗？'
@@ -456,6 +489,7 @@ export function CloudDocument(props: Props) {
         ? window.confirm(promptMessage)
         : false;
       if (!confirmed) {
+        if (isVisualSave) setVisualSaveFailed(true);
         setError(
           locale === 'zh-CN'
             ? '已取消保存空白正文。'
@@ -466,12 +500,16 @@ export function CloudDocument(props: Props) {
         return false;
       }
     }
+    if (isVisualSave) savingVisual.current = content;
     setSaving(true);
+    setVisualSaveFailed(false);
     setError('');
     try {
-      const staged = stagedAssetsRef.current.size > 0
-        ? materializeStagedVisualAssets(content, stagedAssetsRef.current.values(), path)
-        : { html: content, assetFiles: [] };
+      const currentDepth = historyRef.current?.past.length ?? 0;
+      const hadInlineTextEdit = Array.from(inlineEditDepthsRef.current).some(depth => depth > 0 && depth <= currentDepth);
+      // Keep local previews for undo/redo, but never upload an already committed image again.
+      const staged = materializeStagedVisualAssets(content,
+        Array.from(stagedAssetsRef.current.values()).filter(asset => !manifest.some(entry => entry.path === asset.path)), path);
       const expectedRevision = overwrite
         ? (state.remoteHeadRevision ?? state.headRevision ?? undefined)
         : undefined;
@@ -485,25 +523,21 @@ export function CloudDocument(props: Props) {
         ...(expectedRevision !== undefined && { expectedRevision }),
         ...(telemetrySaveMode !== undefined && { telemetrySaveMode }),
       });
-      const currentDepth = historyRef.current?.past.length ?? 0;
-      const hadInlineTextEdit = Array.from(inlineEditDepthsRef.current).some(depth => depth > 0 && depth <= currentDepth);
-      const isVisualSave = saveOrigin !== 'sketch'
-        && saveOrigin !== 'speaker_notes'
-        && saveOrigin !== 'source'
-        && manual
-        && html
-        && !sketch
-        && !source
-        && telemetrySaveMode !== 'manual';
-      stagedAssetsRef.current = new Map();
-      setStagedAssets(stagedAssetsRef.current);
-      inlineEditDepthsRef.current.clear();
-      setText(staged.html);
-      setHistory(createVisualHistory(staged.html));
-      setRestoreScrollY(previewRef.current?.getScrollY());
-      setPreviewMarkup(staged.html);
-      setPanelSyncVersion(n => n + 1);
-      if (isVisualSave) {
+      const current = historyRef.current;
+      if (isVisualSave && current) {
+        // Acknowledge only the submitted snapshot. Edits and undo/redo can happen
+        // while the request is in flight and must remain available for the next save.
+        const next = { ...current, baseHtml: staged.html };
+        if (current.present === content) {
+          next.present = staged.html;
+          next.lastCoalesceKey = undefined;
+          inlineEditDepthsRef.current.clear();
+          if (staged.html !== content) setText(staged.html);
+        }
+        historyRef.current = next;
+        setHistory(next);
+        const dirty = isVisualHistoryDirty(next);
+        if (controller.hasUnsavedChanges !== dirty) controller.setDirty(dirty);
         workbenchHost()?.track('element_clicked', {
           page: 'studio',
           area: 'design_editor',
@@ -511,40 +545,69 @@ export function CloudDocument(props: Props) {
           work_id: cloud.project.projectId,
           option_value: hadInlineTextEdit ? 'inline_text' : 'visual',
         });
-      }
-      if (visualEditing) {
-        setPropertiesHidden(true);
-        toolbar?.showToast(getCloudVisualEditCopy(locale).saved, 'info', 'feedback');
+      } else {
+        stagedAssetsRef.current = new Map();
+        setStagedAssets(stagedAssetsRef.current);
+        inlineEditDepthsRef.current.clear();
+        setText(staged.html);
+        setHistory(createVisualHistory(staged.html));
+        setRestoreScrollY(previewRef.current?.getScrollY());
+        setPreviewMarkup(staged.html);
+        setPanelSyncVersion(n => n + 1);
       }
       return true;
     } catch (cause) {
+      if (isVisualSave) setVisualSaveFailed(true);
       if (!(cause instanceof DesignCloudApiError && [401, 403, 404, 409, 423].includes(cause.status))) {
         setError(editorCopy[locale][4]);
       }
       return false;
     } finally {
+      savingVisual.current = undefined;
       setSaving(false);
     }
   }, [
-    writable, saving, agentBusy, hasConflict, html, sketch, source, visual, controller, path, file.contentType,
-    locale, state.remoteHeadRevision, state.headRevision, visualEditing, toolbar, cloud.project.projectId,
+    writable, saving, agentBusy, hasConflict, html, sketch, visual, controller, path, file.contentType,
+    locale, state.remoteHeadRevision, state.headRevision, manifest, cloud.project.projectId,
   ]);
 
+  const autoSaveVisual = useEffectEvent(() => {
+    if (text !== undefined && controller.hasUnsavedChanges) void save(text, true, false, undefined, 'visual');
+  });
+  const autoSavePending = visual && html && !sketch && state.hasUnsavedChanges && !visualSaveFailed
+    && !state.busy && !state.accessDenied && canSave;
+  useEffect(() => {
+    if (!autoSavePending) return;
+    const timer = window.setTimeout(autoSaveVisual, 600);
+    return () => window.clearTimeout(timer);
+  }, [autoSavePending, text]);
+
+  const updateVisualHistory = useCallback((next: CloudVisualHistory) => {
+    historyRef.current = next;
+    setHistory(next);
+    setText(next.present);
+    setVisual(true);
+    setVisualSaveFailed(false);
+    setError('');
+    // Undoing to the previous base during a save still requires a follow-up write.
+    controller.setDirty(savingVisual.current !== undefined || isVisualHistoryDirty(next));
+  }, [controller]);
+
   const handleApplyVisualPatch = useCallback((patch: CloudVisualPatch, options?: CloudVisualApplyOptions & { isInlineText?: boolean }) => {
-    if (!writable || saving || agentBusy || !history) return;
+    if (!writable || agentBusy || !history) return;
     const targetSelector = options?.target?.selector ?? selected?.selector;
     const targetElementId = options?.target ? options.target.elementId : selected?.elementId;
     if (!targetSelector) return;
     const { html: nextHtml, applied } = applyVisualPatchToHtml(history.present, targetSelector, patch, targetElementId);
     if (!applied) return;
-    const nextHistory = pushVisualSnapshot(history, nextHtml, { coalesceKey: options?.coalesceKey });
+    const previous = savingVisual.current === history.present ? { ...history, lastCoalesceKey: undefined } : history;
+    const nextHistory = pushVisualSnapshot(previous, nextHtml, { coalesceKey: options?.coalesceKey });
     const nextDepth = nextHistory.past.length;
     for (const depth of Array.from(inlineEditDepthsRef.current)) {
       if (depth >= nextDepth) inlineEditDepthsRef.current.delete(depth);
     }
     if (options?.isInlineText) inlineEditDepthsRef.current.add(nextDepth);
-    setHistory(nextHistory); setText(nextHtml); setVisual(true); setError('');
-    controller.setDirty(isVisualHistoryDirty(nextHistory));
+    updateVisualHistory(nextHistory);
     if (options?.skipLiveDom) {
       if (selected?.selector === targetSelector && selected?.elementId === targetElementId && patch.text !== undefined) {
         const compact = patch.text.replace(/\s+/g, ' ').trim();
@@ -561,50 +624,38 @@ export function CloudDocument(props: Props) {
     if (patch.delete) { setSelected(null); setPanelSyncVersion(n => n + 1); return; }
     if (liveResult.element) { setSelected(withCleanImageSrc(liveResult.element, nextHtml)); return; }
     setSelected(prev => (prev ? inspectElementInHtml(nextHtml, prev) ?? prev : null));
-  }, [writable, saving, agentBusy, selected, history, controller, withCleanImageSrc]);
+  }, [writable, agentBusy, selected, history, updateVisualHistory, withCleanImageSrc]);
 
   const handleUndo = useCallback(() => {
-    if (!writable || saving || agentBusy || !history || !canUndoVisualHistory(history)) return;
+    if (!writable || agentBusy || !history || !canUndoVisualHistory(history)) return;
     previewRef.current?.stopInlineEdit();
     const nextHistory = undoVisualHistory(history);
-    setHistory(nextHistory); setText(nextHistory.present); setRestoreScrollY(previewRef.current?.getScrollY());
+    updateVisualHistory(nextHistory);
+    setRestoreScrollY(previewRef.current?.getScrollY());
     setPreviewMarkup(nextHistory.present); setPreviewReloadSeq(n => n + 1); setPanelSyncVersion(n => n + 1);
-    controller.setDirty(isVisualHistoryDirty(nextHistory));
     setSelected(prev => inspectElementInHtml(nextHistory.present, prev));
-  }, [writable, saving, agentBusy, history, controller]);
+  }, [writable, agentBusy, history, updateVisualHistory]);
 
   const handleRedo = useCallback(() => {
-    if (!writable || saving || agentBusy || !history || !canRedoVisualHistory(history)) return;
+    if (!writable || agentBusy || !history || !canRedoVisualHistory(history)) return;
     previewRef.current?.stopInlineEdit();
     const nextHistory = redoVisualHistory(history);
-    setHistory(nextHistory); setText(nextHistory.present); setRestoreScrollY(previewRef.current?.getScrollY());
+    updateVisualHistory(nextHistory);
+    setRestoreScrollY(previewRef.current?.getScrollY());
     setPreviewMarkup(nextHistory.present); setPreviewReloadSeq(n => n + 1); setPanelSyncVersion(n => n + 1);
-    controller.setDirty(isVisualHistoryDirty(nextHistory));
     setSelected(prev => inspectElementInHtml(nextHistory.present, prev));
-  }, [writable, saving, agentBusy, history, controller]);
+  }, [writable, agentBusy, history, updateVisualHistory]);
 
-  const handleDiscard = useCallback(() => {
-    if (saving) return;
+  const handleDiscardConflict = useCallback(() => {
+    if (saving || !hasConflict) return;
     previewRef.current?.stopInlineEdit();
     stagedAssetsRef.current = new Map();
     setStagedAssets(stagedAssetsRef.current);
     inlineEditDepthsRef.current.clear();
     controller.setDirty(false);
     setError('');
-    if (hasConflict) {
-      onReload();
-      return;
-    }
-    if (!history) return;
-    const reset = createVisualHistory(history.baseHtml);
-    setHistory(reset);
-    setText(reset.present);
-    setRestoreScrollY(previewRef.current?.getScrollY());
-    setPreviewMarkup(reset.present);
-    setPreviewReloadSeq(n => n + 1);
-    setPanelSyncVersion(n => n + 1);
-    setSelected(prev => inspectElementInHtml(reset.present, prev));
-  }, [saving, controller, hasConflict, onReload, history]);
+    onReload();
+  }, [saving, controller, hasConflict, onReload]);
 
   const handleUploadImage = useCallback(async (uploadFile: File): Promise<string | null> => {
     const staged = await stageUploadedVisualImage(uploadFile);
@@ -620,8 +671,14 @@ export function CloudDocument(props: Props) {
     [],
   );
 
-  const handleVisualShortcut = useCallback((action: VisualShortcutAction) => {
+  const handleVisualShortcut = useCallback((action: VisualShortcutAction, event?: KeyboardEvent) => {
     if (!inspect || source || !html || !writable) return;
+    if (action === 'delete') {
+      if (!selected || selected.canDelete === false || quickComment || focusedComment || agentBusy || state.accessDenied) return;
+      event?.preventDefault();
+      handleApplyVisualPatch({ delete: true });
+      return;
+    }
     if (action === 'save') {
       if (state.hasUnsavedChanges && latestTextRef.current !== undefined) {
         void save(latestTextRef.current, visual, false);
@@ -633,12 +690,17 @@ export function CloudDocument(props: Props) {
     } else if (action === 'redo') {
       handleRedo();
     }
-  }, [inspect, source, html, writable, state.hasUnsavedChanges, visual, save, handleUndo, handleRedo]);
+  }, [inspect, source, html, writable, state.hasUnsavedChanges, visual, save, handleUndo, handleRedo,
+    selected, quickComment, focusedComment, agentBusy, state.accessDenied, handleApplyVisualPatch]);
 
   // Keyboard shortcuts for Visual Edit mode on parent window (iframe window delegates to the same handler).
   useEffect(() => {
     if (!inspect || source || !html || !writable) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isVisualDeleteKey(event) && event.target instanceof Node && surfaceRef.current?.contains(event.target)) {
+        handleVisualShortcut('delete', event);
+        return;
+      }
       if (!(event.metaKey || event.ctrlKey)) return;
       const key = event.key.toLowerCase();
       if (key === 's') {
@@ -885,11 +947,15 @@ export function CloudDocument(props: Props) {
     return { iframe, width, height, toFrame, regionPixels };
   }, []);
 
-  const hasAnnotateAnchor = showAnnotateControls && !isDrawing && (
+  const hasAnnotateAnchor = quickComment || (showAnnotateControls && !isDrawing && (
     (annotateTool === 'element' && Boolean(selected))
     || (annotateTool === 'region' && Boolean(draftRegionNorm))
     || (annotateTool === 'pen' && draftMarks.length > 0)
-  );
+  ));
+
+  useLayoutEffect(() => {
+    if (quickComment) composerRef.current?.querySelector('textarea')?.focus({ preventScroll: true });
+  }, [quickComment]);
 
   useLayoutEffect(() => {
     const stage = stageRef.current;
@@ -942,8 +1008,8 @@ export function CloudDocument(props: Props) {
     };
   }, [hasAnnotateAnchor, focusedComment, annotateTool, selected, draftRegionNorm, draftMarks, drawingOffset]);
 
-  const submitAnnotatedComment = useCallback(async () => {
-    if (!showAnnotateControls || submittingAnnotation || !annotateNote.trim()) return;
+  const submitAnnotatedComment = useCallback(async (sendImmediately: boolean) => {
+    if (!hasAnnotateAnchor || submittingAnnotation || !annotateNote.trim()) return;
     const submitPath = path;
     const { iframe, width: vw, height: vh, toFrame, regionPixels } = getStageViewport();
     const scrollPos = annotateTool === 'element'
@@ -1008,89 +1074,55 @@ export function CloudDocument(props: Props) {
         ...(highlightMarks && { marks: highlightMarks }),
       });
       if (activePathRef.current !== submitPath) return;
-      const saved = await comments?.save(
-        target,
-        annotateNote,
-        false,
-        undefined,
-        undefined,
-        { previewDataUrl, anchorExtra },
-      );
-      if (saved) {
-        setAnnotateNote('');
-        setDraftRegionNorm(null);
-        setDraftMarks([]);
-        setSelected(null);
-        onPinClick?.(saved.id);
+      const saved = await comments.mutate(undefined, 'save', annotateNote, target, { previewDataUrl, anchorExtra });
+      if (!saved) return;
+      setAnnotateNote('');
+      setDraftRegionNorm(null);
+      setDraftMarks([]);
+      setSelected(null);
+      onPinClick?.(saved.commentId);
+
+      // Use the server record directly. Sending must not depend on list refresh or pin focus.
+      if (sendImmediately && onSendBatchToAi) {
+        const batch = buildDesignCommentBatchHandoff({
+          workspaceId: comments.workspaceId ?? cloud.project.workspaceId,
+          projectId,
+          projectRevision: cloud.project.headRevision,
+          comments: [saved],
+          selectedIds: [saved.commentId],
+          client,
+        });
+        try {
+          if (batch && (await onSendBatchToAi(batch, true))?.handled) return;
+        } catch {
+          // The comment already exists. Only the AI request failed.
+        }
+        if (toolbar) toolbar.showToast(commentCopy.notSentToAi, 'error');
+        else setError(commentCopy.notSentToAi);
       }
     } finally {
       setSubmittingAnnotation(false);
     }
   }, [
-    showAnnotateControls, submittingAnnotation, annotateNote, annotateTool, selected,
+    hasAnnotateAnchor, submittingAnnotation, annotateNote, annotateTool, selected,
     draftRegionNorm, draftMarks, path, getStageViewport, commentCopy.modeRegion, commentCopy.modePen,
-    capturePreview, comments, onPinClick, slideCount, activeSlideIndex,
+    capturePreview, comments, onPinClick, slideCount, activeSlideIndex, onSendBatchToAi,
+    cloud.project, projectId, client, toolbar, commentCopy.notSentToAi,
   ]);
 
-  const captureCurrentScreenshot = useCallback(async () => {
-    if (!preview || source) return null;
-    const liveIframe = previewRef.current?.getIframe() ?? null;
-    const defaultW = viewport === 'mobile'
-      ? 390
-      : viewport === 'tablet'
-        ? 768
-        : Math.max(320, Math.round(liveIframe?.clientWidth || stageRef.current?.clientWidth || 1024));
-    const defaultH = viewport === 'mobile'
-      ? 844
-      : viewport === 'tablet'
-        ? 1024
-        : Math.max(240, Math.round(liveIframe?.clientHeight || stageRef.current?.clientHeight || 640));
-
-    if (liveIframe?.contentDocument?.URL === 'about:srcdoc') {
-      const dataUrl = await capturePreview(liveIframe);
-      if (!dataUrl) return null;
-      return {
-        dataUrl,
-        viewport: {
-          width: Math.max(1, Math.round(liveIframe.clientWidth || defaultW)),
-          height: Math.max(1, Math.round(liveIframe.clientHeight || defaultH)),
-        },
-      };
-    }
-
-    const staticDoc = previewRef.current?.getStaticSrcDoc();
-    if (!staticDoc || typeof document === 'undefined') return null;
-
-    const offscreen = document.createElement('iframe');
-    offscreen.setAttribute('sandbox', 'allow-same-origin');
-    offscreen.setAttribute('aria-hidden', 'true');
-    offscreen.style.cssText = `position:fixed;left:-10000px;top:0;width:${defaultW}px;height:${defaultH}px;border:0;opacity:0;pointer-events:none;`;
-    document.body.appendChild(offscreen);
-    try {
-      await new Promise<void>(resolve => {
-        const done = () => {
-          clearTimeout(timer);
-          offscreen.removeEventListener('load', done);
-          resolve();
-        };
-        const timer = window.setTimeout(done, 1200);
-        offscreen.addEventListener('load', done, { once: true });
-        offscreen.srcdoc = staticDoc;
-      });
-      if (slideCount > 1 && offscreen.contentDocument?.URL === 'about:srcdoc') {
-        focusPreviewSlide(offscreen.contentDocument, activeSlideIndex);
-        fitFixedDeckStageInDoc(offscreen.contentDocument);
-      }
-      const dataUrl = await capturePreview(offscreen);
-      if (!dataUrl) return null;
-      return {
-        dataUrl,
-        viewport: { width: defaultW, height: defaultH },
-      };
-    } finally {
-      offscreen.remove();
-    }
-  }, [preview, source, viewport, capturePreview, slideCount, activeSlideIndex]);
+  const captureCurrentScreenshot = useCallback<ScreenshotCapture>(async () => {
+    const frame = previewRef.current?.getIframe();
+    const surface = surfaceRef.current;
+    if (!preview || source || !frame || !surface) return null;
+    const geometry = previewScreenshotGeometry(frame, surface);
+    if (!geometry) return null;
+    const { clip, origin } = geometry;
+    const dataUrl = interactivePreview
+      ? await requestPreviewScreenshot(frame, clip)
+      : await capturePreview(frame, { clip });
+    if (!dataUrl || frame !== previewRef.current?.getIframe()) return null;
+    return { dataUrl, viewport: { width: clip.width, height: clip.height }, origin };
+  }, [preview, source, interactivePreview, capturePreview]);
 
   if (binary) {
     const url = controller.buildFileUrl(path, { versionId });
@@ -1122,6 +1154,9 @@ export function CloudDocument(props: Props) {
   }
 
   const previewContent = visualEditing ? previewMarkup : text;
+  const visualCopy = getCloudVisualEditCopy(locale);
+  const canUndo = canUndoVisualHistory(history);
+  const canRedo = canRedoVisualHistory(history);
   const desktopDeck = viewport === 'desktop' && slideCount > 0;
   const targetViewportWidth = viewport === 'mobile' ? 390 : viewport === 'tablet' ? 768 : 1280;
   const deckHeight = 720;
@@ -1186,6 +1221,15 @@ export function CloudDocument(props: Props) {
 
   return (
     <>
+      {visualEditing && writable && props.visualHistoryHost && createPortal(
+        <>
+          <CloudToolbarButton label={visualCopy.undo} icon={<RiArrowGoBackLine />}
+            disabled={!canUndo || agentBusy || !!quickComment} onClick={handleUndo} />
+          <CloudToolbarButton label={visualCopy.redo} icon={<RiArrowGoForwardLine />}
+            disabled={!canRedo || agentBusy || !!quickComment} onClick={handleRedo} />
+        </>,
+        props.visualHistoryHost,
+      )}
       <div
         ref={surfaceRef}
         className={styles.surface}
@@ -1224,26 +1268,27 @@ export function CloudDocument(props: Props) {
                       ] as const).map(([tool, label, Icon]) => {
                         const penBlocked = tool === 'pen' && !writable;
                         return (
-                          <Button size="xs" variant="ghost"
-                            key={tool} icon={<Icon />}
-                            type="button"
-                            data-testid={`cloud-annotate-tool-${tool}`}
-                            disabled={submittingAnnotation || penBlocked}
-                            title={penBlocked ? penReadOnlyLabel : undefined}
-                            aria-label={penBlocked ? penReadOnlyLabel : undefined}
-                            aria-pressed={annotateTool === tool}
-                            onClick={() => {
-                              if (penBlocked) return;
-                              onDismissComment?.();
-                              setAnnotateTool(tool);
-                              setSelected(null);
-                              setDraftRegionNorm(null);
-                              setDraftMarks([]);
-                              setIsDrawing(false);
-                            }}
-                          >
-                            {label}
-                          </Button>
+                          <CloudTooltip key={tool} label={penBlocked ? penReadOnlyLabel : undefined}>
+                            <Button size="xs" variant="ghost"
+                              icon={<Icon />}
+                              type="button"
+                              data-testid={`cloud-annotate-tool-${tool}`}
+                              disabled={submittingAnnotation || penBlocked}
+                              aria-label={penBlocked ? penReadOnlyLabel : undefined}
+                              aria-pressed={annotateTool === tool}
+                              onClick={() => {
+                                if (penBlocked) return;
+                                onDismissComment?.();
+                                setAnnotateTool(tool);
+                                setSelected(null);
+                                setDraftRegionNorm(null);
+                                setDraftMarks([]);
+                                setIsDrawing(false);
+                              }}
+                            >
+                              {label}
+                            </Button>
+                          </CloudTooltip>
                         );
                       })}
                       {(draftRegionNorm || draftMarks.length > 0) && (
@@ -1277,10 +1322,10 @@ export function CloudDocument(props: Props) {
               </div>
             )}
             <CloudPreview
-              ref={previewRef} {...props} captureCurrentScreenshot={captureCurrentScreenshot}
+              ref={previewRef} {...props} {...previewFiles.current} captureCurrentScreenshot={captureCurrentScreenshot}
               interactivePreview={interactivePreview} slideCount={slideCount}
               onStepSlide={showStaticSlideNav ? stepStaticSlide : undefined}
-              visualEdit={visualEditing} canInlineEdit={visualEditing && writable && !saving && !agentBusy}
+              visualEdit={visualEditing} canInlineEdit={visualEditing && !quickComment && writable && !agentBusy}
               inspect={interactiveElementPick && !submittingAnnotation} fileComments={fileComments}
               markup={markdown ? wrapMarkdownDocument(previewContent, path) : previewContent}
               reloadSeq={previewReloadSeq} stagedAssets={stagedAssets} getStagedAsset={getStagedAsset}
@@ -1303,31 +1348,43 @@ export function CloudDocument(props: Props) {
                   option_value: 'inline_text',
                 });
               }}
-              onFocusPanelText={() => { setPropertiesHidden(false); setFocusTextSeq(n => n + 1); }}
+              onFocusPanelText={() => { setPropertiesMode('full'); setFocusTextSeq(n => n + 1); }}
               onSelect={(element, fromHydration) => {
                 setSelected(withCleanImageSrc(element));
                 setPanelSyncVersion(n => n + 1);
                 if (!fromHydration) {
                   if (focusedCommentId) onDismissComment?.();
-                  setPropertiesHidden(false);
+                  if (!quickComment) setPropertiesMode('quick');
                 }
               }}
             />
 
-            {visualEditing && !propertiesHidden && (
+            {visualEditing && !quickComment && (
               <div className={styles.visualLayer}>
                 <CloudVisualEditPanel
-                  selected={selected} focusTextSeq={focusTextSeq} onClose={() => setPropertiesHidden(true)}
+                  selected={selected} focusTextSeq={focusTextSeq} onClose={() => setPropertiesMode('quick')}
+                  quick={propertiesMode !== 'full' ? {
+                    previewRef, surfaceRef, scale: effectiveScale,
+                    showSelectionHint: !canUndo && !canRedo,
+                    comment: canCommentSelection ? {
+                      label: commentCopy.addCommentTitle,
+                      onClick: () => setPropertiesMode('comment'),
+                    } : undefined,
+                    onExpand: () => {
+                      const rect = selected && previewRef.current?.getElementRect(selected.selector, selected.elementId);
+                      if (selected && rect) setSelected({ ...selected, rect });
+                      setPropertiesMode('full');
+                    },
+                  } : undefined}
                   syncVersion={panelSyncVersion} writable={writable} dirty={state.hasUnsavedChanges}
-                  canUndo={canUndoVisualHistory(history)} canRedo={canRedoVisualHistory(history)}
-                  saving={saving} conflict={hasConflict} busy={Boolean(state.busy)} agentBusy={agentBusy}
+                  saving={saving} conflict={hasConflict} saveFailed={visualSaveFailed || Boolean(state.busy)} agentBusy={agentBusy}
                   onPreviewColor={patch => {
-                    if (selected && writable && !saving && !agentBusy) {
+                    if (selected && writable && !agentBusy) {
                       previewRef.current?.applyLivePatch(selected.selector, selected.elementId, patch);
                     }
                   }}
                   onApplyPatch={handleApplyVisualPatch} onUploadImage={handleUploadImage}
-                  onUndo={handleUndo} onRedo={handleRedo} onDiscard={handleDiscard}
+                  onDiscard={handleDiscardConflict}
                   onSave={overwrite => void save(text, true, overwrite)}
                 />
               </div>
@@ -1338,8 +1395,7 @@ export function CloudDocument(props: Props) {
                 {canvasPins.map(pin => {
                   const row = pinnedComments.get(pin.commentId);
                   if (!row) return null;
-                  const status = row.status === 'resolved' ? commentCopy.resolved
-                    : row.status === 'pending_review' ? commentCopy.pendingReview : commentCopy.filterOpen;
+                  const status = row.status === 'resolved' ? commentCopy.resolved : commentCopy.filterOpen;
                   return <Button size="xs" variant="plain"
                     key={pin.commentId}
                     type="button"
@@ -1413,7 +1469,7 @@ export function CloudDocument(props: Props) {
                 data-testid="cloud-annotate-composer"
                 onSubmit={event => {
                   event.preventDefault();
-                  void submitAnnotatedComment();
+                  void submitAnnotatedComment(new FormData(event.currentTarget).has('sendToAi'));
                 }}
               >
                 <CommentTextarea
@@ -1425,25 +1481,36 @@ export function CloudDocument(props: Props) {
                   value={annotateNote}
                   onChange={e => setAnnotateNote(e.target.value)}
                 />
-                <div className={styles.row}>
-                  <Button size="xs" variant="primary"
-                    type="submit"
-                    disabled={!annotateNote.trim() || submittingAnnotation || Boolean(comments?.pending)}
-                  >
-                    {submittingAnnotation ? commentCopy.submittingComment : commentCopy.submitComment}
-                  </Button>
-                  <Button size="xs" variant="ghost"
-                    type="button"
-                    disabled={submittingAnnotation}
-                    onClick={() => {
-                      setAnnotateNote('');
-                      setDraftRegionNorm(null);
-                      setDraftMarks([]);
-                      if (annotateTool === 'element') setSelected(null);
-                    }}
-                  >
-                    {commentCopy.cancel}
-                  </Button>
+                {quickComment && comments?.error && <p role="alert" className={styles.visualError}>{comments.error}</p>}
+                <div className={styles.annotateActions}>
+                  {cloud.project.capabilities.canWrite && onSendBatchToAi && (
+                    <Checkbox key={selected?.selector ?? annotateTool} name="sendToAi" data-variant="white"
+                      disabled={agentBusy || submittingAnnotation || Boolean(comments?.pending)}>
+                      {commentCopy.sendToAgent}
+                    </Checkbox>
+                  )}
+                  <div className={styles.actionPair}>
+                    <Button size="xs" variant="ghost"
+                      type="button"
+                      data-visual-collapse={quickComment ? '' : undefined}
+                      disabled={submittingAnnotation}
+                      onClick={() => {
+                        setAnnotateNote('');
+                        setDraftRegionNorm(null);
+                        setDraftMarks([]);
+                        if (quickComment) setPropertiesMode('quick');
+                        else if (annotateTool === 'element') setSelected(null);
+                      }}
+                    >
+                      {commentCopy.cancel}
+                    </Button>
+                    <Button size="xs" variant="primary"
+                      type="submit"
+                      disabled={!annotateNote.trim() || submittingAnnotation || Boolean(comments?.pending)}
+                    >
+                      {submittingAnnotation ? commentCopy.submittingComment : commentCopy.submitComment}
+                    </Button>
+                  </div>
                 </div>
               </form>
             )}
@@ -1480,7 +1547,8 @@ export function CloudDocument(props: Props) {
             onSave={updated => save(updated, true, false, 'manual', 'speaker_notes')}
           />
         )}
-        {writable && !visualEditing && !showAnnotateControls && (source || state.hasUnsavedChanges) && (
+        {writable && !visualEditing && !showAnnotateControls &&
+          (source || (state.hasUnsavedChanges && (!visual || !html || visualSaveFailed || state.busy))) && (
           <div className={`${styles.toolbar} ${styles.row} ${styles.saveFooter}`}>
             <span className={styles.fill} />
             <Button size="xs" variant="primary"
@@ -1522,7 +1590,7 @@ interface CloudPreviewProps extends Props {
   selectedElementId?: string;
   restoreScrollY?: number;
   onSyncPreviewMarkup: () => void;
-  onShortcut: (action: VisualShortcutAction) => void;
+  onShortcut: (action: VisualShortcutAction, event?: KeyboardEvent) => void;
   onPinsLayout: (pins: CanvasPinLayout[], brokenIds: Set<string>) => void;
   onInlineText?: (selector: string, elementId: string | undefined, nextText: string) => void;
   onInlineEnd?: (changed: boolean) => void;
@@ -1880,6 +1948,7 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
       if (patch.delete) {
         selectedElRef.current = null;
         locatedElRef.current = null;
+        positionOutline(hoverBoxRef.current, null);
         positionOutline(selectBoxRef.current, null);
         recomputePins(doc);
         return { applied: true, element: null };
@@ -1926,12 +1995,11 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
       return iframeRef.current?.contentWindow?.scrollY ?? 0;
     },
     getIframe() { return iframeRef.current; },
-    getStaticSrcDoc() { return staticSrcDocRef.current; },
     stopInlineEdit() { inlineEditRef.current?.stop(); inlineEditRef.current = null; },
   }), [resolveLiveImageSrc, recomputePins, applyLocateInDoc]);
 
-  // Hide outlines when leaving inspect/element-pick mode and restore when re-entering.
-  useEffect(() => {
+  // Keep the frame outline in sync with the current selection before painting.
+  useLayoutEffect(() => {
     if (!inspect || !selectedSelector) {
       selectedElRef.current = null;
       positionOutline(hoverBoxRef.current, null);
@@ -1955,8 +2023,6 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
       name => stagedAssets.get(name)?.dataUrl ?? assetUrl(loaded?.urls.get(name))),
   scripts, paths),
   [markup, sheets, loaded, path, effectivePaths, stagedAssets, scripts, paths]);
-  const staticSrcDocRef = useRef<string | undefined>(undefined);
-  staticSrcDocRef.current = waitingForAssets ? undefined : buildStaticPreviewSrcDoc(body, STATIC_PREVIEW_POLICY);
   // Two mutually exclusive sandbox modes (never combining allow-scripts + allow-same-origin):
   // - interactivePreview: opaque `null` origin (`allow-scripts` only) with a single authoritative CSP
   //   allowing inline/inlined project scripts while blocking network egress and host access.
@@ -2163,7 +2229,12 @@ const CloudPreview = forwardRef<CloudPreviewHandle, CloudPreviewProps>(function 
             onStepSlideRef.current(delta);
             return;
           }
-          if (!inspectRef.current || !(keyEvent.metaKey || keyEvent.ctrlKey)) return;
+          if (!inspectRef.current) return;
+          if (!inlineEditRef.current && isVisualDeleteKey(keyEvent)) {
+            onShortcutRef.current('delete', keyEvent);
+            return;
+          }
+          if (!(keyEvent.metaKey || keyEvent.ctrlKey)) return;
           const key = keyEvent.key.toLowerCase();
           if (key === 's') {
             keyEvent.preventDefault();

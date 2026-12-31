@@ -2,8 +2,9 @@ import type { Locale } from '../../i18n/types';
 
 export interface CloudVisualEditStrings {
   title: string;
+  moreProperties: string;
+  bold: string;
   movePanel: string;
-  saved: string;
   unsaved: string;
   undo: string;
   redo: string;
@@ -45,21 +46,19 @@ export interface CloudVisualEditStrings {
   sides: Record<'top' | 'right' | 'bottom' | 'left', string>;
   increase: string;
   decrease: string;
-  discard: string;
-  saveVersion: string;
   retrySave: string;
   overwrite: string;
   discardAndReload: string;
   conflictNotice: string;
   agentBusyNotice: string;
   readOnlyNotice: string;
-  pendingReview: string;
 }
 
 const en: CloudVisualEditStrings = {
   title: 'Visual Edit',
+  moreProperties: 'More properties',
+  bold: 'Bold',
   movePanel: 'Move properties panel with the arrow keys or drag',
-  saved: 'Saved',
   unsaved: 'Unsaved',
   undo: 'Undo',
   redo: 'Redo',
@@ -101,21 +100,19 @@ const en: CloudVisualEditStrings = {
   sides: { top: 'Top', right: 'Right', bottom: 'Bottom', left: 'Left' },
   increase: 'Increase',
   decrease: 'Decrease',
-  discard: 'Discard',
-  saveVersion: 'Save',
   retrySave: 'Retry save',
   overwrite: 'Overwrite latest',
   discardAndReload: 'Discard & reload',
   conflictNotice: 'Newer version available',
   agentBusyNotice: 'AI is editing',
   readOnlyNotice: 'Read-only',
-  pendingReview: 'Pending review',
 };
 
 const zhCN: CloudVisualEditStrings = {
   title: '可视化手改',
+  moreProperties: '更多属性',
+  bold: '加粗',
   movePanel: '拖动或用方向键移动属性面板',
-  saved: '已保存',
   unsaved: '未保存',
   undo: '撤销',
   redo: '重做',
@@ -157,21 +154,19 @@ const zhCN: CloudVisualEditStrings = {
   sides: { top: '上', right: '右', bottom: '下', left: '左' },
   increase: '增加',
   decrease: '减少',
-  discard: '放弃',
-  saveVersion: '保存',
   retrySave: '重试保存',
   overwrite: '覆盖新版',
   discardAndReload: '放弃并重载',
   conflictNotice: '项目已有新版',
   agentBusyNotice: 'AI 修改中',
   readOnlyNotice: '只读',
-  pendingReview: '待复核',
 };
 
 const zhTW: CloudVisualEditStrings = {
   title: '視覺化手改',
+  moreProperties: '更多屬性',
+  bold: '粗體',
   movePanel: '拖曳或用方向鍵移動屬性面板',
-  saved: '已儲存',
   unsaved: '未儲存',
   undo: '復原',
   redo: '重做',
@@ -213,15 +208,12 @@ const zhTW: CloudVisualEditStrings = {
   sides: { top: '上', right: '右', bottom: '下', left: '左' },
   increase: '增加',
   decrease: '減少',
-  discard: '捨棄',
-  saveVersion: '儲存',
   retrySave: '重試儲存',
   overwrite: '覆蓋新版',
   discardAndReload: '捨棄並重載',
   conflictNotice: '專案已有新版',
   agentBusyNotice: 'AI 修改中',
   readOnlyNotice: '唯讀',
-  pendingReview: '待覆核',
 };
 
 export function getCloudVisualEditCopy(locale: Locale): CloudVisualEditStrings {

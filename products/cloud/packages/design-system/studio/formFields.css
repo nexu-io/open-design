@@ -35,12 +35,14 @@
   background-color: var(--studio-form-hover);
 }
 
+/* A closed picker can retain pointer focus. Only open or focus-visible
+   controls, including editors inside composite fields, need a focus ring. */
 :root[data-motion-ui][data-motion-studio] :is(
   [data-form-control="boxed"],
   [data-form-control="inline"],
   [data-form-field],
   .om-field:where(:has(> [data-form-control="embedded"]))
-):not(:where([aria-invalid="true"])):is(:focus-within, [aria-expanded="true"], :has(> select:open)) {
+):not(:where([aria-invalid="true"])):is(:focus-visible, :has(:focus-visible), [aria-expanded="true"], select:open, :has(> select:open)) {
   outline: 1px solid var(--studio-form-focus);
   outline-offset: 1px;
   box-shadow: none;
@@ -53,7 +55,7 @@
 
 :root[data-motion-ui][data-motion-studio]:not([data-theme="paper"]) :is(.om-asset-composer[data-form-surface="subtle"], .om-media-form-popup) :is(
   [data-form-control="boxed"], [data-form-field], .om-field, .hf-od-field
-):not(:disabled, [aria-disabled="true"], :has(> :disabled)):is(:hover, :focus-within, [aria-expanded="true"], :has(> select:open)) {
+):not(:disabled, [aria-disabled="true"], :has(> :disabled)):is(:hover, :focus-visible, :has(:focus-visible), [aria-expanded="true"], select:open, :has(> select:open)) {
   background-color: var(--studio-form-hover);
 }
 

@@ -7,7 +7,6 @@ import { useI18n } from '../i18n';
 import { canEditComment, type CloudCommentController } from './useCloudComments';
 import { getCloudCommentStreamCopy } from './cloud-comments-copy';
 import { cloudLabels } from '../collab/cloud-labels';
-import { getCloudVisualEditCopy } from '../components/cloud/visual-edit-copy';
 import { CloudToolbarButton } from '../components/cloud/CloudToolbarButton';
 import styles from '../collab/CloudActions.module.css';
 
@@ -117,7 +116,6 @@ function CommentTrigger({ readKey, comments, viewerMemberId, streamOpen, onOpenS
 function CommentsDialog({ comments, pending, error, refresh, mutate, canComment, close }: CloudCommentController & { close: () => void }) {
   const { locale, t } = useI18n();
   const [, , resolve, resolved] = cloudLabels[locale];
-  const pendingReviewLabel = getCloudVisualEditCopy(locale).pendingReview;
   const dialog = useRef<HTMLDialogElement>(null);
   const [editing, setEditing] = useState<string>();
   const [draft, setDraft] = useState('');
@@ -153,7 +151,6 @@ function CommentsDialog({ comments, pending, error, refresh, mutate, canComment,
         <article key={row.commentId}>
           <strong dir="auto">{row.authorDisplayName}</strong>
           {row.filePath && <small> · <bdi>{row.filePath}</bdi></small>}
-          {row.status === 'pending_review' && <span> · {pendingReviewLabel}</span>}
           {row.status === 'resolved' && <span> · {resolved}</span>}
           <p dir="auto">{row.body}</p>
           {row.canManage === true && !editing && (

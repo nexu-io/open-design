@@ -87,7 +87,7 @@ button, input, select, textarea { font-family: inherit; }
 .hf-dock .dv-sash::after { content: ''; position: absolute; pointer-events: none; background: transparent; transition: background 120ms; }
 .hf-dock .dv-horizontal > .dv-sash-container > .dv-sash::after { width: 1px; height: 100%; top: 0; left: 2px; }
 .hf-dock .dv-vertical > .dv-sash-container > .dv-sash::after { height: 1px; width: 100%; left: 0; top: 2px; }
-.hf-dock .dv-sash:is(:hover, :active, :focus-visible)::after { background: var(--motion-accent); }
+.hf-dock .dv-sash:is(:hover, :active, :focus-visible)::after { background: var(--motion-neutral-n0); }
 
 /* Shared Slider styling for transport seek and timeline zoom preserves host tokens and hit areas. */
 :root[data-motion-ui] [data-studio-control="seek-preview"] [data-slider-control]:not([data-disabled]),

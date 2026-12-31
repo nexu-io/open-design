@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, type Locale } from '../i18n/I18n';
 import type { CloudAccountSummary } from './cloudAccountTypes';
-import { StageTopRightBar } from './AppsCornerEntries';
+import { HelpMenu, StageTopRightBar } from './AppsCornerEntries';
 import { useCommunityLink } from './CommunityLink';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -77,6 +77,43 @@ function renderTopRightBar(account: CloudAccountSummary | null, locale: Locale):
   });
   return container.querySelector<HTMLElement>('[data-testid="stage-topbar-monetization"]')!;
 }
+
+it('moves floating Help without opening its menu and still accepts a click after a drag', async () => {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const app = createRoot(host);
+  try {
+    await act(async () => app.render(<I18nProvider initialLocale="en"><HelpMenu /></I18nProvider>));
+    const widget = host.querySelector<HTMLElement>('[data-testid="floating-help-widget"]')!;
+    const button = widget.querySelector('button')!;
+    button.setPointerCapture = vi.fn();
+    const pointer = (type: string, x: number) => act(() => {
+      button.dispatchEvent(new PointerEvent(type, {
+        bubbles: true, cancelable: true, isPrimary: true, pointerId: 1, button: 0, clientX: x, clientY: 100,
+      }));
+    });
+    const click = () => act(() => {
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+    });
+    pointer('pointerdown', 100);
+    pointer('pointermove', 102);
+    expect(widget.style.right).toBe('');
+    pointer('pointermove', 180);
+    // A real drag releases the initial bottom-right anchor.
+    expect(widget.style.right).toBe('auto');
+    expect(widget.style.bottom).toBe('auto');
+    pointer('lostpointercapture', 180);
+    click();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    pointer('pointerdown', 180);
+    pointer('lostpointercapture', 180);
+    click();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+  } finally {
+    act(() => app.unmount());
+    host.remove();
+  }
+});
 
 describe('StageTopRightBar single commercial entry', () => {
   afterEach(() => {

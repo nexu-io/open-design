@@ -1,9 +1,10 @@
 // The hosted frame loads the app without the Next layout.
+import { CloudTooltip } from './CloudTooltip';
 import 'open-design-ui/styles.css';
 import { Maximize, Minimize, RefreshCw } from '../../shims/lucide-icons';
 import { Button } from 'open-design-ui/button';
 import {
-  RiArrowLeftLine, RiCameraLine, RiCodeLine, RiComputerLine,
+  RiArrowDownSLine, RiCloseLine, RiMoreLine, RiArrowLeftLine, RiCameraLine, RiCodeLine, RiComputerLine,
   RiDownloadLine, RiEyeLine, RiFileCodeLine, RiFileTextLine, RiHistoryLine,
   RiImageLine, RiLayoutGridLine, RiPencilLine, RiShareForwardLine,
   RiSidebarFoldLine, RiSidebarUnfoldLine, RiSmartphoneLine, RiTabletLine,
@@ -35,6 +36,7 @@ const ZOOM_PRESETS: readonly CloudZoomPreset[] = ['fit', 50, 75, 100, 125, 150];
 type StudioProps = Pick<CloudEditorProps, 'cloud' | 'state' | 'comments' | 'source' | 'onReload'> & {
   onSourceChange: (source: boolean) => boolean | void;
   editorRef: Ref<HTMLElement>;
+  visualHistoryRef?: Ref<HTMLDivElement>;
   onFilesOpenChange: (open: boolean) => void;
   companion: boolean;
   embedded: boolean;
@@ -46,6 +48,7 @@ type StudioProps = Pick<CloudEditorProps, 'cloud' | 'state' | 'comments' | 'sour
   manifest: CloudEditorProps['cloud']['project']['filesManifest'];
   path?: string;
   panel?: CloudPanel;
+  renderDrawer?: (openFile: (path: string) => void) => ReactNode;
   filesView?: boolean;
   onFilesViewChange?: (open: boolean) => boolean | void;
   viewport?: CloudViewportPreset;
@@ -69,8 +72,8 @@ const compact = '(max-width: 900px)';
 
 export function CloudStudio({
   editorRef, onFilesOpenChange, companion, embedded, browserFullscreen = false, onToggleBrowserFullscreen, theme, onToggleFullscreen, onReload, cloud, state, comments, source, onSourceChange, onSelectFile, manifest, path, panel, toggle,
-  filesView = false, onFilesViewChange, viewport = 'desktop', onViewportChange, zoom = 100, onZoomChange, onCaptureScreenshot, screenshotDisabled = false,
-  dirty, pending, revoked, historical, notices, children, exportMenu, versionMenu,
+  renderDrawer, filesView = false, onFilesViewChange, viewport = 'desktop', onViewportChange, zoom = 100, onZoomChange, onCaptureScreenshot, screenshotDisabled = false,
+  dirty, pending, revoked, historical, notices, children, exportMenu, versionMenu, visualHistoryRef,
 }: StudioProps) {
   const { t, locale } = useI18n();
   const controls = useCloudToolbar();
@@ -120,7 +123,11 @@ export function CloudStudio({
     if (embedded || window.matchMedia?.(compact).matches) setFilesOpen(false);
   }
 
-  const filesLabel = t('settings.skillsFiles');
+  const PanelPopover = controls?.PanelPopover;
+  const merged = embedded && !!renderDrawer;
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreLabel = t('designs.menuMore');
+  const filesLabel = merged ? (isZh ? '项目文件' : 'Project files') : t('settings.skillsFiles');
   const designFilesTabLabel = isZh ? '设计文件' : 'Design Files';
   const edit = getCloudVisualEditCopy(locale).title;
   const editReadOnlyLabel = isZh ? '只读模式：无法进行可视化手改' : 'Read-only: visual editing is disabled';
@@ -140,10 +147,18 @@ export function CloudStudio({
       ? <RiTabletLine />
       : <RiComputerLine />;
   const showPreviewTools = !source && !filesView && !archived && Boolean(path && /\.(?:html?|md|markdown)$/i.test(path));
-  const compactHeader = embedded && headerWidth > 0 && headerWidth < 880;
-  const tightHeader = embedded && headerWidth > 0 && headerWidth < 740;
-  const ultraTightHeader = embedded && headerWidth > 0 && headerWidth < 700;
-  const shareIconOnly = embedded && headerWidth > 0 && headerWidth < 600;
+  const showHistory = panel === 'inspect' && showPreviewTools && !historical && !revoked && !access.viewerOnly && !!visualHistoryRef;
+  const dirtyIndicator = dirty && (
+    <CloudTooltip label={t('sketch.tooltipDirty')}>
+      <span className={styles.dirty} aria-label={t('sketch.tooltipDirty')} />
+    </CloudTooltip>
+  );
+  // Reserve space for the divider and two icon buttons before collapsing labels.
+  const availableWidth = headerWidth - (showHistory ? 76 : 0);
+  const compactHeader = embedded && headerWidth > 0 && availableWidth < 880;
+  const tightHeader = embedded && headerWidth > 0 && availableWidth < (merged ? 640 : 740);
+  const ultraTightHeader = embedded && headerWidth > 0 && availableWidth < (merged ? 548 : 700);
+  const iconOnlyViewport = embedded && showHistory && headerWidth > 0 && headerWidth < 536;
   const renderModeTab = (value: string, icon: ReactElement, label: string, testId?: string) => {
     const trigger = (
       <TabsTrigger value={value} icon={icon} data-testid={testId} aria-label={label}>
@@ -152,9 +167,60 @@ export function CloudStudio({
     );
     return Tooltip ? <Tooltip label={label} side="bottom" disabled={!ultraTightHeader}>{trigger}</Tooltip> : trigger;
   };
+  const changeMode = (value: string) => {
+    const currentMode = filesView ? 'files' : source ? 'source' : 'preview';
+    closeDrawer();
+    if (value === 'files') {
+      if (onFilesViewChange?.(true) === false) return;
+      if (value !== currentMode) {
+        workbenchHost()?.track('element_clicked', {
+          page: 'studio',
+          area: 'design_editor',
+          element: 'section_select',
+          work_id: project.projectId,
+          option_value: 'files',
+        });
+      }
+      return;
+    }
+    if (onFilesViewChange?.(false) === false) return;
+    if (onSourceChange(value === 'source') === false) return;
+    if (value !== currentMode) {
+      workbenchHost()?.track('element_clicked', {
+        page: 'studio',
+        area: 'design_editor',
+        element: 'section_select',
+        work_id: project.projectId,
+        option_value: value === 'source' ? 'source' : 'preview',
+      });
+    }
+  };
+  const combinedView = merged && !!onZoomChange;
+  const viewLabel = combinedView ? [viewportLabel, zoomLabel].join(' / ') : viewportLabel;
+  const zoomItems = onZoomChange && MenuItem && ZOOM_PRESETS.map(preset => (
+    <MenuItem
+      key={String(preset)}
+      data-testid={`cloud-zoom-${preset}`}
+      aria-current={zoom === preset ? true : undefined}
+      onClick={() => onZoomChange(preset)}
+    >
+      {preset === 'fit' ? (isZh ? '自适应' : 'Fit') : `${preset}%`}
+    </MenuItem>
+  ));
+  const overflow = merged && !!PanelPopover;
+  const versions = <CloudToolbarMenu label={versionsLabel} className={styles.versionsMenu} trigger={
+    <Button size="xs" variant="ghost" icon={<RiHistoryLine />} aria-label={versionsLabel} disabled={revoked}>{overflow && versionsLabel}</Button>
+  }>
+    <CloudVersionList {...versionMenu} onSelect={row => { setMoreOpen(false); versionMenu.onSelect(row); }} headRevision={project.headRevision} disabled={pending || revoked}
+      memberId={client.workspaceMemberId} authors={comments.comments} />
+  </CloudToolbarMenu>;
+  const fork = !archived && !revoked && <CloudForkAction showLabel={overflow} key={project.projectId} client={client}
+    projectId={project.projectId} sourceVersionId={project.currentVersionId} canFork={access.canFork}
+    canWrite={!access.viewerOnly} onForkSuccess={onForkSuccess} />;
   return <section ref={editorRef} className={styles.editor} data-browser-fullscreen={browserFullscreen || undefined} data-embedded={embedded} data-theme={theme}>
     <header
       ref={headerRef}
+      data-studio-toolbar=""
       className={styles.header}
       data-compact={compactHeader ? 'true' : undefined}
       data-tight={tightHeader ? 'true' : undefined}
@@ -170,58 +236,42 @@ export function CloudStudio({
           }} />
         {embedded ? <CloudToolbarButton label={t('designFiles.refresh')} icon={<RefreshCw />}
           disabled={revoked || pending} onClick={onReload} />
-          : <strong dir="auto" title={project.title}>{project.title}</strong>}
-        {dirty && <span className={styles.dirty} title={t('sketch.tooltipDirty')} aria-label={t('sketch.tooltipDirty')} />}
+          : <CloudTooltip label={project.title}><strong dir="auto">{project.title}</strong></CloudTooltip>}
+        {!showHistory && dirtyIndicator}
       </div>
-      <Tabs className={styles.modes} size="mini" variant="capsule" value={filesView ? 'files' : source ? 'source' : 'preview'}
-        onValueChange={value => {
-          const currentMode = filesView ? 'files' : source ? 'source' : 'preview';
-          closeDrawer();
-          if (value === 'files') {
-            if (onFilesViewChange?.(true) === false) return;
-            if (value !== currentMode) {
-              workbenchHost()?.track('element_clicked', {
-                page: 'studio',
-                area: 'design_editor',
-                element: 'section_select',
-                work_id: project.projectId,
-                option_value: 'files',
-              });
-            }
-            return;
-          }
-          if (onFilesViewChange?.(false) === false) return;
-          if (onSourceChange(value === 'source') === false) return;
-          if (value !== currentMode) {
-            workbenchHost()?.track('element_clicked', {
-              page: 'studio',
-              area: 'design_editor',
-              element: 'section_select',
-              work_id: project.projectId,
-              option_value: value === 'source' ? 'source' : 'preview',
-            });
-          }
-        }}>
-        <TabsList aria-label={project.title}>
-          {renderModeTab('preview', <RiEyeLine />, t('common.preview'))}
-          {renderModeTab('source', <RiCodeLine />, t('fileViewer.source'))}
-          {onFilesViewChange && renderModeTab('files', <RiLayoutGridLine />, designFilesTabLabel, 'cloud-mode-files')}
-        </TabsList>
-      </Tabs>
+      <div className={styles.modes}>
+        <Tabs size="mini" variant="capsule" value={filesView ? 'files' : source ? 'source' : 'preview'}
+          onValueChange={changeMode}>
+          <TabsList aria-label={project.title}>
+            {renderModeTab('preview', <RiEyeLine />, t('common.preview'))}
+            {renderModeTab('source', <RiCodeLine />, t('fileViewer.source'))}
+            {onFilesViewChange && (!merged || filesView) && renderModeTab('files', <RiLayoutGridLine />, designFilesTabLabel, 'cloud-mode-files')}
+          </TabsList>
+        </Tabs>
+        {showHistory && (
+          <>
+            <span className={styles.historyDivider}>{dirtyIndicator}</span>
+            <div ref={visualHistoryRef} className={styles.historyTools} data-testid="cloud-visual-history" />
+          </>
+        )}
+      </div>
       <div className={styles.tools} onClick={closeDrawer}>
         {showPreviewTools && onViewportChange && MenuItem && (
           <CloudToolbarMenu
-            label={viewportLabel}
+            label={viewLabel}
             trigger={
               <Button
                 size="xs"
                 variant="ghost"
                 icon={viewportIcon}
-                aria-label={viewportLabel}
+                className={combinedView ? styles.zoomTrigger : undefined}
+                aria-label={viewLabel}
                 data-testid="cloud-preview-viewport"
                 data-viewport={viewport}
                 disabled={revoked}
-              />
+              >
+                {combinedView && !iconOnlyViewport && <>{zoomDisplay}<RiArrowDownSLine size={14} /></>}
+              </Button>
             }
           >
             {([
@@ -239,9 +289,10 @@ export function CloudStudio({
                 {presetLabel}
               </MenuItem>
             ))}
+            {combinedView && <><div className={styles.menuDivider} />{zoomItems}</>}
           </CloudToolbarMenu>
         )}
-        {showPreviewTools && onZoomChange && MenuItem && (
+        {showPreviewTools && onZoomChange && MenuItem && !(merged && onViewportChange) && (
           <CloudToolbarMenu
             label={zoomLabel}
             trigger={
@@ -258,18 +309,10 @@ export function CloudStudio({
               </Button>
             }
           >
-            {ZOOM_PRESETS.map(preset => (
-              <MenuItem
-                key={String(preset)}
-                data-testid={`cloud-zoom-${preset}`}
-                aria-current={zoom === preset ? true : undefined}
-                onClick={() => onZoomChange(preset)}
-              >
-                {preset === 'fit' ? (isZh ? '自适应' : 'Fit') : `${preset}%`}
-              </MenuItem>
-            ))}
+            {zoomItems}
           </CloudToolbarMenu>
         )}
+        {combinedView && showPreviewTools && <span role="separator" className={styles.toolDivider} />}
         {showPreviewTools && onCaptureScreenshot && (
           <CloudToolbarButton
             label={screenshotLabel}
@@ -279,7 +322,7 @@ export function CloudStudio({
             onClick={onCaptureScreenshot}
           />
         )}
-        {(showPreviewTools || browserFullscreen) && onToggleBrowserFullscreen && (
+        {!companion && (showPreviewTools || browserFullscreen) && onToggleBrowserFullscreen && (
           <CloudToolbarButton
             label={browserFullscreen ? t('common.exitFullscreen') : t('common.fullscreen')}
             icon={browserFullscreen ? <Minimize /> : <Maximize />}
@@ -313,19 +356,20 @@ export function CloudStudio({
         )}
         {!revoked && <CloudProjectActions {...cloud} header comments={comments}
           commentsOpen={panel === 'comments'} onOpenComments={() => toggle('comments')} />}
-        <CloudToolbarMenu label={versionsLabel} className={styles.versionsMenu} trigger={
-          <Button size="xs" variant="ghost" icon={<RiHistoryLine />} aria-label={versionsLabel} disabled={revoked} />
-        }>
-          <CloudVersionList {...versionMenu} headRevision={project.headRevision} disabled={pending || revoked}
-            memberId={client.workspaceMemberId} authors={comments.comments} />
-        </CloudToolbarMenu>
+        {overflow ? (
+          <PanelPopover label={moreLabel} tooltip={moreLabel} open={moreOpen} onOpenChange={setMoreOpen}
+            keepMounted trigger={<Button size="xs" variant="ghost" icon={<RiMoreLine />} aria-label={moreLabel} data-testid="cloud-more" />}>
+            <div className={styles.moreActions}>
+              {versions}
+              {fork}
+            </div>
+          </PanelPopover>
+        ) : versions}
         {!revoked && project.visibility === 'team' && client.workspaceMemberId && (
           <PresenceBar selfMemberId={client.workspaceMemberId}
             members={(state.activeViewers ?? []).map(({ displayName, ...member }) => ({ ...member, name: displayName }))} />
         )}
-        {!archived && !revoked && <CloudForkAction key={project.projectId} client={client}
-          projectId={project.projectId} sourceVersionId={project.currentVersionId} canFork={access.canFork}
-          canWrite={!access.viewerOnly} onForkSuccess={onForkSuccess} />}
+        {!overflow && fork}
         <div className={styles.actionPair}>
           <CloudExportMenu {...exportMenu} label={exportLabel} pending={pending || revoked} trigger={
             <Button size="sm" variant="secondary" className={styles.exportAction}
@@ -335,10 +379,10 @@ export function CloudStudio({
             </Button>
           } />
           {!archived && <CloudSharePanel key={project.projectId} cloud={cloud} revoked={revoked}
-            tooltip={shareIconOnly ? share : undefined} trigger={
+            tooltip={tightHeader ? share : undefined} trigger={
             <Button size="sm" variant={access.viewerOnly && access.canFork ? 'secondary' : 'primary'}
               icon={<RiShareForwardLine />} disabled={revoked} aria-label={share}>
-              {shareIconOnly ? null : share}
+              {tightHeader ? null : share}
             </Button>
           } />}
         </div>
@@ -349,18 +393,31 @@ export function CloudStudio({
     {notices}
     <div className={styles.body}>
       <aside id={fileId} hidden={!filesOpen} className={styles.files} aria-label={filesLabel}>
+        {merged && !filesView ? filesOpen && <>
+          <div className={styles.drawerHeader}>
+            <strong>{filesLabel}</strong><span>{manifest.length}</span>
+            <CloudToolbarButton label={designFilesTabLabel} icon={<RiLayoutGridLine />} onClick={() => changeMode('files')} />
+            <CloudToolbarButton label={t('common.close')} icon={<RiCloseLine />} onClick={closeDrawer} />
+          </div>
+          {renderDrawer(next => { if (onSelectFile(next) !== false) closeDrawer(); })}
+        </> : <>
         <strong>{filesLabel}</strong>
         <nav aria-label={filesLabel}>
           {manifest.map((file: { path: string; sizeBytes: number; contentType?: string }) => {
             const Icon = file.contentType?.startsWith('image/') ? RiImageLine
               : /\.(html?|css|js|json)$/i.test(file.path) ? RiFileCodeLine : RiFileTextLine;
-            return <Button key={file.path} size="sm" variant="ghost" icon={<Icon />}
-              aria-current={file.path === path ? 'page' : undefined} disabled={revoked || pending}
-              title={file.path} onClick={() => { if (onSelectFile(file.path) !== false) closeDrawer(); }}>
-              <bdi>{file.path}{archived && ` · ${file.sizeBytes} B · ${file.contentType || 'application/octet-stream'}`}</bdi>
-            </Button>;
+            return (
+              <CloudTooltip key={file.path} label={file.path}>
+                <Button size="sm" variant="ghost" icon={<Icon />}
+                  aria-current={file.path === path ? 'page' : undefined} disabled={revoked || pending}
+                  onClick={() => { if (onSelectFile(file.path) !== false) closeDrawer(); }}>
+                  <bdi>{file.path}{archived && ` · ${file.sizeBytes} B · ${file.contentType || 'application/octet-stream'}`}</bdi>
+                </Button>
+              </CloudTooltip>
+            );
           })}
         </nav>
+        </>}
         {!companion && path && !historical && !revoked && !access.viewerOnly && <CloudPilotSlot />}
       </aside>
       {filesOpen && <div className={styles.scrim} onClick={closeDrawer} />}

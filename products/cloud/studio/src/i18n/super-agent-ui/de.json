@@ -493,6 +493,7 @@
   "No console messages or failed requests yet.": "Noch keine Konsolenmeldungen oder fehlgeschlagenen Anfragen.",
   "Draw annotation": "Freihand-Anmerkung",
   "Page screenshot": "Seitenscreenshot",
+  "Screenshot added to chat input": "Screenshot zum Eingabefeld hinzugefügt",
   "Could not capture screenshot": "Screenshot konnte nicht erstellt werden",
   "{count} console errors": "{count} Konsolenfehler",
   "Browser command failed": "Browser-Befehl fehlgeschlagen",

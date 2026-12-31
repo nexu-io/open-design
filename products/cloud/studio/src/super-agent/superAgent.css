@@ -661,7 +661,7 @@
 /* Center conversation stream */
 .om-sa-center-slot {
   flex: 1 1 0;
-  min-width: min(400px, 100%);
+  min-width: min(320px, 100%);
   min-height: 0;
   overflow: hidden;
   display: flex;
@@ -2051,6 +2051,49 @@ button.om-sa-stream-title:hover:not(:disabled) {
   background: color-mix(in srgb, var(--motion-accent) 16%, var(--motion-inset));
 }
 
+.om-sa-attachment-chip[data-image-attachment] {
+  max-width: min(160px, 100%);
+  padding-inline-start: var(--motion-space-5);
+  background: var(--motion-hover);
+}
+
+.om-sa-attachment-chip[data-image-attachment]:hover {
+  background: color-mix(in srgb, var(--motion-text) 8%, var(--motion-hover));
+}
+
+.om-sa-screenshot-flight {
+  position: fixed;
+  z-index: 190;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: var(--motion-radius-xl);
+  background: var(--motion-neutral-n0);
+  box-shadow: 0 0 0 2px var(--motion-neutral-n0), var(--motion-shadow-lg);
+  will-change: transform, opacity;
+}
+
+.om-sa-screenshot-flight img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  animation: om-sa-screenshot-flash 150ms ease-out;
+}
+
+@keyframes om-sa-screenshot-flash {
+  from { opacity: 0.12; }
+  to { opacity: 1; }
+}
+
+.om-sa-image-attachment-preview img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(364px, calc(100vw - var(--motion-space-16)));
+  max-height: min(360px, 45dvh, var(--available-height));
+  border-radius: var(--motion-radius-lg);
+  box-shadow: var(--motion-shadow-lg);
+}
+
 .om-sa-chip-main {
   display: inline-flex;
   align-items: center;
@@ -2067,10 +2110,8 @@ button.om-sa-stream-title:hover:not(:disabled) {
   flex-shrink: 0;
 }
 
-.om-sa-chip-main:hover,
-.om-sa-chip-main:active,
-.om-sa-chip-remove:hover,
-.om-sa-chip-remove:active {
+.om-sa-attachment-chip :is(.om-sa-chip-main, .om-sa-chip-remove) {
+  --studio-control-hover: transparent;
   background: transparent;
 }
 
@@ -3298,7 +3339,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
 
 .om-sa-resizer:hover,
 .om-sa-resizer:focus-visible {
-  background: var(--motion-accent);
+  background: var(--motion-neutral-n0);
   outline: none;
 }
 
@@ -3327,7 +3368,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
 }
 
 .om-sa-resizer--horizontal:is(:hover, :active, :focus-visible)::before {
-  background: var(--motion-accent);
+  background: var(--motion-neutral-n0);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3394,7 +3435,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
 }
 
 .om-super-agent[data-viewer-open]:not([data-viewer-expanded])[data-resizing] > .om-sa-resizer {
-  background: var(--motion-accent);
+  background: var(--motion-neutral-n0);
 }
 
 .om-super-agent[data-viewer-open]:not([data-viewer-expanded]) > .om-sa-viewer-slot .om-sa-viewer-tabs-bar {
@@ -3418,7 +3459,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
 
   &[data-resizing] > .om-sa-resizer[aria-orientation='vertical'],
   & > .om-sa-resizer[aria-orientation='vertical']:is(:hover, :active, :focus-visible) {
-    background: var(--motion-accent);
+    background: var(--motion-neutral-n0);
   }
 }
 
@@ -6212,11 +6253,11 @@ button.om-sa-stream-title:hover:not(:disabled) {
 
   .om-sa-messages {
     --sa-messages-pad-y: var(--motion-space-12);
-    padding: var(--sa-messages-pad-y);
+    padding: var(--sa-messages-pad-y) var(--motion-space-16);
   }
 
   .om-sa-composer-wrap {
-    padding: var(--motion-space-8) var(--motion-space-12) var(--motion-space-12);
+    padding: var(--motion-space-8) var(--motion-space-16) var(--motion-space-12);
   }
 }
 
@@ -6247,11 +6288,11 @@ button.om-sa-stream-title:hover:not(:disabled) {
 
   .om-sa-messages {
     --sa-messages-pad-y: var(--motion-space-12);
-    padding: var(--sa-messages-pad-y);
+    padding: var(--sa-messages-pad-y) var(--motion-space-16);
   }
 
   .om-sa-composer-wrap {
-    padding: var(--motion-space-8) var(--motion-space-12) var(--motion-space-12);
+    padding: var(--motion-space-8) var(--motion-space-16) var(--motion-space-12);
   }
 }
 
@@ -8057,11 +8098,11 @@ button.om-sa-stream-title:hover:not(:disabled) {
 
   .om-sa-messages {
     --sa-messages-pad-y: var(--motion-space-12);
-    padding: var(--sa-messages-pad-y);
+    padding: var(--sa-messages-pad-y) var(--motion-space-16);
   }
 
   .om-sa-composer-wrap {
-    padding: var(--motion-space-8) var(--motion-space-12) var(--motion-space-12);
+    padding: var(--motion-space-8) var(--motion-space-16) var(--motion-space-12);
   }
 
   .om-sa-composer {
