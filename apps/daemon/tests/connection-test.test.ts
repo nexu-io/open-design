@@ -163,6 +163,10 @@ async function withFakeOpenCode<T>(script: string, run: () => Promise<T>): Promi
   return withFakeAgent('opencode', script, run);
 }
 
+async function withFakeMimo<T>(script: string, run: () => Promise<T>): Promise<T> {
+  return withFakeAgent('mimo', script, run);
+}
+
 async function withFakeCursorAgent<T>(script: string, run: () => Promise<T>): Promise<T> {
   return withFakeAgent('cursor-agent', script, run);
 }
@@ -3957,11 +3961,104 @@ process.stdin.on('end', () => {
           expect(argv.slice(5)).toEqual([
             '-m',
             'github-copilot/gpt-4o',
-            '--pure',
             '--title',
             'Connection test',
           ]);
           await expect(fsp.readFile(stdinFile, 'utf8')).resolves.toBe('Reply with only: ok');
+        },
+      );
+    } finally {
+      await fsp.rm(markerDir, { recursive: true, force: true });
+    }
+  });
+
+  it('does not pass --pure to OpenCode connection tests so plugin-registered models resolve (#9828)', async () => {
+    const markerDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'od-opencode-no-pure-'));
+    const argvFile = path.join(markerDir, 'argv.json');
+    try {
+      await withFakeOpenCode(
+        `
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === 'models') {
+  console.log('magpie/group/cheap-first');
+  process.exit(0);
+}
+fs.writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify(args));
+process.stdin.resume();
+process.stdin.on('end', () => {
+  console.log(JSON.stringify({ type: 'text', part: { text: 'ok' } }));
+});
+`,
+        async () => {
+          const res = await realFetch(`${baseUrl}/api/test/connection`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              mode: 'agent',
+              agentId: 'opencode',
+              model: 'magpie/group/cheap-first',
+            }),
+          });
+          expect(res.status).toBe(200);
+          await expect(res.json()).resolves.toMatchObject({
+            ok: true,
+            kind: 'success',
+            agentName: 'OpenCode',
+            model: 'magpie/group/cheap-first',
+          });
+
+          // `--pure` runs OpenCode without external plugins, so a model a
+          // plugin registers at runtime (issue #9828) is missing from the
+          // test run even though discovery listed it. The connection test
+          // must build the same argv as a normal run.
+          const argv = JSON.parse(await fsp.readFile(argvFile, 'utf8')) as string[];
+          expect(argv).not.toContain('--pure');
+        },
+      );
+    } finally {
+      await fsp.rm(markerDir, { recursive: true, force: true });
+    }
+  });
+
+  it('does not pass --pure to MiMo connection tests so plugin-registered models resolve (#9828)', async () => {
+    const markerDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'od-mimo-no-pure-'));
+    const argvFile = path.join(markerDir, 'argv.json');
+    try {
+      await withFakeMimo(
+        `
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === 'run') {
+  fs.writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify(args));
+  process.stdin.resume();
+  process.stdin.on('end', () => {
+    console.log(JSON.stringify({ type: 'text', part: { text: 'ok' } }));
+  });
+} else {
+  console.log('ok');
+  process.exit(0);
+}
+`,
+        async () => {
+          const res = await realFetch(`${baseUrl}/api/test/connection`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              mode: 'agent',
+              agentId: 'mimo',
+            }),
+          });
+          expect(res.status).toBe(200);
+          await expect(res.json()).resolves.toMatchObject({
+            ok: true,
+            kind: 'success',
+            agentName: 'MiMo Code',
+          });
+
+          const argv = JSON.parse(await fsp.readFile(argvFile, 'utf8')) as string[];
+          expect(argv[0]).toBe('run');
+          expect(argv).not.toContain('--pure');
         },
       );
     } finally {
