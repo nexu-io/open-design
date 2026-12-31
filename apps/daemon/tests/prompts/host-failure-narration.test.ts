@@ -229,6 +229,19 @@ const REGISTRY: readonly Entry[] = [
       + 'an internal CLI whose stderr is host detail.',
   },
 
+  // ---- The generated waitlist form's own submission states. ----
+  // This line pairs a failure word with "announced" because it specifies how the
+  // DELIVERABLE behaves, not what the model tells the user about our host.
+  {
+    file: 'design-templates/waitlist-page/references/checklist.md',
+    match: 'and is announced',
+    chars: [157],
+    verdict: 'unrelated',
+    why: 'Acceptance checklist for the generated waitlist form: success and error '
+      + 'messages need live regions. The words error and announced describe the '
+      + 'page accessibility contract, not a host failure told to the user.',
+  },
+
   // ---- Research provenance about a source the USER named. ----
   {
     file: 'design-templates/x-research/SKILL.md',

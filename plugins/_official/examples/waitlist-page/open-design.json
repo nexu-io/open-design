@@ -107,6 +107,12 @@
         "required": true
       },
       {
+        "name": "form_endpoint",
+        "type": "string",
+        "description": "Absolute HTTPS URL that accepts a POST with JSON body { email, firstname } and returns 2xx on success. Must be CORS-enabled for the page origin. The page sends the request with fetch(); only a 2xx response counts as success. Not gated at apply time and deliberately without a default: SKILL.md still requires a real endpoint in the emitted page (its P0 gate asks the user when one is missing), and a page whose endpoint is blank shows a readable error on submit and never fakes success.",
+        "required": false
+      },
+      {
         "name": "bg_expression",
         "type": "string",
         "description": "CSS color expression for background (e.g., '#FDE8DF' or 'rgba(...)').",
