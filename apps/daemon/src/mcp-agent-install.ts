@@ -16,7 +16,7 @@
 //                We deep-merge one server entry, never clobbering the
 //                rest of the file. Used for cursor / copilot / cline /
 //                opencode / openclaw / antigravity / kiro / raven / trae /
-//                claude-desktop.
+//                claude-desktop / droid.
 //   - 'manual' : we could not verify the agent's config path/format
 //                authoritatively (pi / hermes / vibe). We refuse to write
 //                a guessed path and instead print a ready-to-paste
@@ -48,6 +48,7 @@ export const AGENT_SLUGS = [
   'trae',
   'opencode',
   'claude-desktop',
+  'droid',
 ] as const;
 
 export type AgentSlug = (typeof AGENT_SLUGS)[number];
@@ -290,6 +291,19 @@ export function planAgentInstall(
         keyPath: ['mcpServers'],
         serverKey: serverName,
         entry: jsonEntry(spec),
+      };
+    case 'droid':
+      // Factory Droid: documented user-level config ~/.factory/mcp.json
+      // (https://docs.factory.ai/cli/configuration/mcp); Droid reloads it
+      // on change. Droid's documented MCP CLI has no `get` subcommand, so the
+      // 'cli' strategy's idempotence probe is unavailable; the JSON merge is.
+      return {
+        kind: 'json',
+        slug,
+        configPath: path.join(home, '.factory', 'mcp.json'),
+        keyPath: ['mcpServers'],
+        serverKey: serverName,
+        entry: jsonEntry(spec, { type: 'stdio' }),
       };
     case 'trae':
       return {
