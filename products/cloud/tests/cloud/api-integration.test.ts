@@ -3871,22 +3871,22 @@ describe('Cloud API Entrypoint — Static Assets, Read-Only GSAP & API 404 vs SP
     if (studioBuilt) {
       const spaHtml = await spaRes.text();
       assert.match(spaHtml, /<html lang="en"/);
-      assert.match(spaHtml, /<title>OpenDesign — AI Game &amp; Video Studio<\/title>/);
+      assert.match(spaHtml, /<title>OpenDesign — AI Creative Suite<\/title>/);
       assert.match(spaHtml, /<meta property="og:locale" content="en_US" \/>/);
       const descriptions = [...spaHtml.matchAll(/<meta (?:name|property)="(?:description|og:description|twitter:description)" content="([^"]+)"/g)];
       assert.equal(descriptions.length, 3);
       assert.equal(new Set(descriptions.map(([, description]) => description)).size, 1);
-      assert.match(descriptions[0][1], /^AI Game &amp; Video Studio/);
+      assert.match(descriptions[0][1], /^AI Creative Suite/);
       assert.doesNotMatch(spaHtml, /open.source|开源/i);
       // Unsupported browser languages (e.g. Thai) fall back to English; supported Chinese serves zh-CN (OPEND-8526).
       const thaiHtml = await (await app.request('/explore', { headers: { 'Accept-Language': 'th-TH,th;q=0.9' } })).text();
       assert.match(thaiHtml, /<html lang="en"/);
       assert.match(thaiHtml, /<meta property="og:locale" content="en_US" \/>/);
-      assert.match(thaiHtml, /<meta property="og:description" content="AI Game &amp; Video Studio/);
+      assert.match(thaiHtml, /<meta property="og:description" content="Browse community templates,/);
       const zhHtml = await (await app.request('/explore', { headers: { 'Accept-Language': 'zh-CN,zh;q=0.9' } })).text();
       assert.match(zhHtml, /<html lang="zh-CN"/);
       assert.match(zhHtml, /<meta property="og:locale" content="zh_CN" \/>/);
-      assert.match(zhHtml, /<meta property="og:description" content="AI 游戏与视频创作工作室/);
+      assert.match(zhHtml, /<meta property="og:description" content="浏览社区设计模板/);
       assert.match(spaHtml, /<link rel="preconnect" href="https:\/\/r\.open-design\.ai" crossorigin>/);
       await assertStudioFeatureMeta(spaHtml, createApiFixture);
       const withTv = createApiFixture({ config: {
