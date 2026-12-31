@@ -140,6 +140,31 @@ describe('Pilot Motion verification', () => {
     assert.deepEqual(scoped.diagnostics, full.diagnostics.filter(d => d.file === compositionPath));
   });
 
+  it('attributes broken mounts to each containing composition, including unmounted files', async () => {
+    const child = 'compositions/child.html';
+    const orphan = 'compositions/orphan.html';
+    const broken = '<template>' + scene.replace('</div>', '<div data-composition-src="missing.html"></div></div>') + '</template>';
+    const files = {
+      'index.html': still.replace('</div>', `<div data-composition-src="${child}"></div></div>`),
+      [child]: broken,
+      [orphan]: broken,
+    };
+    const verify = verification(files);
+    const full = await verify();
+    assert.equal(full.ok, false);
+    assert.equal(full.blocksRender, true);
+    assert.ok(Array.isArray(full.diagnostics));
+    const errors = full.diagnostics.filter(d => d.code === 'missing_or_empty_sub_composition');
+    assert.deepEqual(errors.map(d => d.file).sort(), [child, orphan]);
+    for (const compositionPath of [child, orphan]) {
+      const scoped = await verify({ compositionPath });
+      assert.equal(scoped.blocksRender, true);
+      assert.ok(Array.isArray(scoped.diagnostics));
+      assert.deepEqual(scoped.diagnostics.filter(d => d.code === 'missing_or_empty_sub_composition'),
+        errors.filter(d => d.file === compositionPath));
+    }
+  });
+
   it('rejects changed revisions, version-only changes and mismatched snapshot bytes', async () => {
     const files = { 'index.html': still };
     const other = 'b'.repeat(64);

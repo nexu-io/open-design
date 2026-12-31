@@ -172,11 +172,22 @@ export class RedisEventBus implements EventBus {
   private readonly channels = new Map<string, EventBusChannel>();
   private readonly reconnectListeners = new Set<() => void>();
   private subscriberWasReady = false;
+  private subscriberOffline = false;
 
   constructor(redisUrl: string) {
     this.pub = createRedisClient(redisUrl, 'command');
     this.sub = createRedisClient(redisUrl, 'pubsub');
+    const disconnect = () => {
+      this.subscriberOffline = true;
+      for (const [channel, bucket] of this.channels) {
+        if (!bucket.listeners.size) this.channels.delete(channel);
+      }
+    };
+    this.sub.on('close', disconnect);
+    this.sub.on('error', disconnect);
+    this.sub.on('end', disconnect);
     this.sub.on('ready', () => {
+      this.subscriberOffline = false;
       // ioredis subscribes the channels again after a reconnect, but messages published while it was
       // disconnected are gone; listeners use this to read what they missed.
       if (this.subscriberWasReady) {
@@ -221,11 +232,14 @@ export class RedisEventBus implements EventBus {
     let bucket = this.channels.get(channel);
     if (!bucket) {
       const ready = observeDependencyOp('redis', 'subscribe', () => this.sub.subscribe(channel));
-      bucket = new EventBusChannel(async acknowledged => {
-        if (this.channels.get(channel) !== bucket) return;
-        // Queue UNSUBSCRIBE before a replacement SUBSCRIBE on this connection.
+      bucket = new EventBusChannel(async state => {
+        // While connected, a retry can share the outstanding SUBSCRIBE. Offline ACKs may never arrive.
+        if (state === 'pending' && !this.subscriberOffline) return;
+        const current = this.channels.get(channel);
+        if (current && current !== bucket) return;
         this.channels.delete(channel);
-        if (acknowledged) await observeDependencyOp('redis', 'unsubscribe', () => this.sub.unsubscribe(channel));
+        // A pruned channel can still receive a late ACK. Never unsubscribe its replacement.
+        if (state === 'acknowledged') await observeDependencyOp('redis', 'unsubscribe', () => this.sub.unsubscribe(channel));
       }, ready);
       this.channels.set(channel, bucket);
     }

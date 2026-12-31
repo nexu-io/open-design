@@ -861,35 +861,39 @@ export class ExportService {
     { projectId, waitMs = 0, signal }: { projectId?: string; waitMs?: number; signal?: AbortSignal } = {},
   ): Promise<ExportJobRecord> {
     const read = () => this.getExport(ctx, jobId, { projectId });
-    const initial = await read();
-    if (!(waitMs > 0) || TERMINAL_JOB_STATES.has(initial.state) || signal?.aborted) return initial;
+    let latest = await read();
+    if (!(waitMs > 0) || TERMINAL_JOB_STATES.has(latest.state) || signal?.aborted) return latest;
 
+    const budgetMs = Math.min(waitMs, MAX_EXPORT_WAIT_MS);
+    const deadline = Date.now() + budgetMs;
     const controller = new AbortController();
-    const { promise: wake, resolve } = Promise.withResolvers<void>();
+    const { promise: wake, resolve: notify } = Promise.withResolvers<void>();
+    const { promise: expired, resolve: expire } = Promise.withResolvers<undefined>();
     const stop = () => {
-      resolve();
       controller.abort();
+      expire(undefined);
     };
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      stop();
-    }, Math.min(waitMs, MAX_EXPORT_WAIT_MS));
+    const outOfTime = () => controller.signal.aborted || Date.now() >= deadline;
+    const timer = setTimeout(stop, budgetMs);
     signal?.addEventListener('abort', stop, { once: true });
     const subscription = this.subscribeJobProgress(jobId, (event) => {
-      if (event.workspaceId === ctx.workspaceId && event.jobId === jobId && TERMINAL_JOB_STATES.has(event.state)) stop();
+      if (event.workspaceId === ctx.workspaceId && event.jobId === jobId && TERMINAL_JOB_STATES.has(event.state)) notify();
     }, { signal: controller.signal }).catch(() => undefined);
     let removeReconnect: (() => void) | undefined;
     try {
-      removeReconnect = this.eventBus.onReconnect?.(stop);
-      if (await Promise.race([subscription, wake])) {
-        // A transition before SUBSCRIBE was acknowledged has no live event.
-        const current = await Promise.race([read(), wake]);
-        if (current && TERMINAL_JOB_STATES.has(current.state)) return current;
-        // Do not queue another query behind a stalled read when the budget has expired.
-        if (!current && timedOut) return initial;
-        await wake;
+      removeReconnect = this.eventBus.onReconnect?.(notify);
+      const subscribed = await Promise.race([subscription, wake, expired]);
+      if (subscribed && !outOfTime()) {
+        // Keep a wake-up queued while reading. Only expiry or cancellation can abandon a read.
+        const current = await Promise.race([read(), expired]);
+        if (!current) return latest;
+        latest = current;
+        if (TERMINAL_JOB_STATES.has(latest.state)) return latest;
+        await Promise.race([wake, expired]);
       }
+      if (outOfTime()) return latest;
+      // The same timer bounds the refresh, and race observes even a late rejection.
+      return (await Promise.race([read(), expired])) ?? latest;
     } finally {
       clearTimeout(timer);
       signal?.removeEventListener('abort', stop);
@@ -898,7 +902,6 @@ export class ExportService {
       // Two-argument event buses may still return a release handle after the wait ends.
       void subscription.then(unsubscribe => unsubscribe?.()).catch(() => {});
     }
-    return signal?.aborted ? initial : read();
   }
 
   /** The export record alone, for operations on the export itself (download, delete). */

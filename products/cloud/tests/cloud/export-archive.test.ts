@@ -17,7 +17,7 @@ import { createExportRoutes } from '../../src/routes/exports.ts';
 import { extractExportVerificationDurationSec } from '../../shared/export-spec.ts';
 import type { SuperAgentArtifact } from '../../shared/super-agent.ts';
 import { resolveMotionDeliverableMeta } from '../../src/services/motion-deliverables.ts';
-import { ExportService, type ExportServiceDeps } from '../../src/services/export-service.ts';
+import { ExportService, type ExportJobRecord, type ExportServiceDeps } from '../../src/services/export-service.ts';
 import { CloudError } from '../../src/contracts/errors.ts';
 import {
   exportArchiveJobId,
@@ -398,9 +398,9 @@ describe('Bounded export status reads', () => {
     assert.equal(f.calls.released, 1);
   });
 
-  it('caps the wait at 45 seconds and returns fresh progress on timeout', async t => {
+  it('caps the wait at 45 seconds and returns the latest observed progress without another read', async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
-    const f = fixture([[running], [running], [{ ...running, progress: 73 }]]);
+    const f = fixture([[running], [{ ...running, progress: 73 }]]);
     const pending = f.service.waitForExport(ctx, EXPORT_V1, { ...options, waitMs: 90_000 });
     await setImmediate();
     t.mock.timers.tick(44_999);
@@ -408,8 +408,59 @@ describe('Bounded export status reads', () => {
     assert.equal(f.calls.released, 0);
     t.mock.timers.tick(1);
     assert.equal((await pending).progress, 73);
+    assert.equal(f.selectConditions.length, 2);
     assert.equal(f.calls.released, 1);
   });
+
+  for (const reason of ['completed', 'reconnect', 'timeout']) {
+    it(`bounds a stalled post-subscribe read on ${reason} without overlapping queries`, async t => {
+      t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+      const f = fixture([[running]]);
+      const signal = new AbortController().signal;
+      const stalled = Promise.withResolvers<ExportJobRecord>();
+      const read = t.mock.method(f.service, 'getExport');
+      read.mock.mockImplementationOnce(() => stalled.promise, 1);
+      const pending = f.service.waitForExport(ctx, EXPORT_V1, { waitMs: 15, signal });
+      await setImmediate();
+      assert.equal(read.mock.callCount(), 2);
+      if (reason === 'completed') f.emit('completed');
+      if (reason === 'reconnect') f.reconnect();
+      await setImmediate();
+      t.mock.timers.tick(15);
+      assert.equal((await pending).state, 'running');
+      assert.equal(read.mock.callCount(), 2);
+      assert.deepEqual(f.calls, { subscribed: 1, released: 1 });
+      assert.equal(f.listening(), false);
+      assert.equal(getEventListeners(signal, 'abort').length, 0);
+      stalled.reject(new Error('late post-subscribe failure'));
+      await setImmediate();
+    });
+  }
+
+  for (const reason of ['timeout', 'abort']) {
+    it(`bounds a stalled final refresh by the original budget on ${reason}`, async t => {
+      t.mock.timers.enable({ apis: ['Date', 'setTimeout'] });
+      const f = fixture([[running], [{ ...running, progress: 73 }]]);
+      const controller = new AbortController();
+      const stalled = Promise.withResolvers<ExportJobRecord>();
+      const read = t.mock.method(f.service, 'getExport');
+      read.mock.mockImplementationOnce(() => stalled.promise, 2);
+      const pending = f.service.waitForExport(ctx, EXPORT_V1, { waitMs: 15, signal: controller.signal });
+      await setImmediate();
+      t.mock.timers.tick(12);
+      f.emit('completed');
+      await setImmediate();
+      assert.equal(read.mock.callCount(), 3);
+      if (reason === 'abort') controller.abort();
+      else t.mock.timers.tick(3);
+      assert.equal((await pending).progress, 73);
+      assert.deepEqual(f.calls, { subscribed: 1, released: 1 });
+      assert.equal(f.listening(), false);
+      assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+      stalled.reject(new Error('late refresh failure'));
+      await setImmediate();
+    });
+  }
 
   it('stops on abort or reconnect and releases the live subscription', async () => {
     for (const reason of ['abort', 'reconnect']) {

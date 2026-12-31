@@ -9,6 +9,7 @@ import {
   validateHostHeader,
   validateOriginHeader,
   type AuthInfo,
+  type RequestId,
   type ServerEvent,
   type ServerEventBus,
 } from '@modelcontextprotocol/server';
@@ -333,6 +334,8 @@ function isPilotLifecycleEnvelope(parsedBody: unknown): boolean {
 
 export class McpStreamableHttpHandler {
   private readonly deps: McpHttpTransportDeps;
+  // Session ownership is checked before registration and cancellation. Each POST has its own SDK server.
+  private readonly inFlight = new Map<string, Map<RequestId, AbortController>>();
   private readonly allowedHosts: string[];
   private readonly allowedHttpsOrigins: string[];
   private readonly maxBodyBytes: number;
@@ -347,6 +350,21 @@ export class McpStreamableHttpHandler {
     this.allowedHttpsOrigins = parseAllowedHttpsHosts(deps.config.OAUTH_DCR_ALLOWED_HTTPS_HOSTS);
     this.maxBodyBytes = deps.config.MCP_MAX_BODY_BYTES ?? DEFAULT_MCP_MAX_BODY_BYTES;
     this.sseKeepAliveMs = deps.sseKeepAliveMs ?? 15_000;
+  }
+
+  private trackRequest(sessionId: string, id: RequestId) {
+    const requests = this.inFlight.get(sessionId) ?? new Map<RequestId, AbortController>();
+    if (requests.has(id)) throw new Error('Duplicate in-flight MCP request ID');
+    const controller = new AbortController();
+    requests.set(id, controller);
+    this.inFlight.set(sessionId, requests);
+    return {
+      signal: controller.signal,
+      release: () => {
+        requests.delete(id);
+        if (!requests.size) this.inFlight.delete(sessionId);
+      },
+    };
   }
 
   private validateHeaders(request: Request): Response | null {
@@ -518,7 +536,9 @@ export class McpStreamableHttpHandler {
     const templatePresentation =
       !hostedOpenGame && sessionState?.supportsMcpAppsUi === true ? await loadOptionalTemplatePresentation() : null;
 
+    const sessionId = sessionState?.sessionId;
     const server = createPerRequestMcpServer({
+      trackRequest: sessionId ? id => this.trackRequest(sessionId, id) : undefined,
       hostedOpenGame,
       externalGameTool: this.deps.externalGameTool,
       auth,
@@ -532,6 +552,12 @@ export class McpStreamableHttpHandler {
       ...(synthetic ? { synthetic: true } : {}),
       ...(shelfRevisions ? { shelfRevisions } : {}),
     });
+
+    if (sessionId) {
+      server.setNotificationHandler('notifications/cancelled', ({ params }) => {
+        if (params.requestId !== undefined) this.inFlight.get(sessionId)?.get(params.requestId)?.abort(params.reason);
+      });
+    }
 
     if (modern) {
       const handler = createMcpHandler(() => server, { legacy: 'reject', responseMode: 'json', maxSubscriptions: 0 });

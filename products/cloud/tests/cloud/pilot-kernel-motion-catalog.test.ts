@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { getEventListeners } from 'node:events';
+import { getEventListeners, once } from 'node:events';
+import { serve } from '@hono/node-server';
 import { setImmediate } from 'node:timers/promises';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { readFileSync } from 'node:fs';
@@ -257,6 +258,72 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
       stalled.reject(new Error('late database failure'));
     });
   }
+
+  it('cancels individual export waits across HTTP POSTs in the owning MCP session', { timeout: 5000 }, async t => {
+    const auth = makePilotAuth();
+    const projectId = 'p1';
+    const exportJobId = '44444444-4444-4444-8444-444444444444';
+    const subscribed = Promise.withResolvers<void>();
+    const released = t.mock.fn(async () => {});
+    let subscriptions = 0;
+    const subscribe = async () => {
+      if (++subscriptions === 2) subscribed.resolve();
+      return released;
+    };
+    const service = new ExportService({ eventBus: { subscribe } } as unknown as ExportServiceDeps);
+    const wait = t.mock.method(service, 'waitForExport');
+    t.mock.method(service, 'getExport', async () => ({ id: exportJobId, projectId, state: 'running' } as ExportJobRecord));
+    const ports = createMcpDomainPorts({
+      workspace: { getProject: async () => ({ id: projectId, revision: 'a'.repeat(64), currentVersionId: 'v1' }) },
+      files: { listFiles: async () => [] },
+      assetNames: { readAssetNames: async () => ({ assetNames: {} }) },
+      exports: service,
+    } as unknown as Parameters<typeof createMcpDomainPorts>[0]);
+    const config = makeStatelessCloudConfig();
+    const dispatcher = new McpToolDispatcher(config, ports);
+    const handler = new McpStreamableHttpHandler({
+      config, dispatcher, sessionStore: new InMemoryMcpSessionStore(), extraAllowedHosts: ['127.0.0.1'],
+    });
+    const server = serve({ hostname: '127.0.0.1', port: 0, fetch: req => handler.handle(req, auth) });
+    t.after(() => { server.close(); });
+    await once(server, 'listening');
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const post = (body: unknown, sessionId?: string) => fetch(`http://127.0.0.1:${address.port}/mcp`, {
+      method: 'POST', signal: t.signal, body: JSON.stringify(body),
+      headers: { 'content-type': 'application/json', ...(sessionId && { 'mcp-session-id': sessionId }) },
+    });
+    const initialize = async () => {
+      const res = await post({ jsonrpc: '2.0', id: 0, method: 'initialize', params: {
+        protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' },
+      } });
+      const id = res.headers.get('mcp-session-id');
+      assert.ok(id, await res.text());
+      return id;
+    };
+    const session = await initialize();
+    const other = await initialize();
+    const call = (id: string | number) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: {
+      name: 'opendesign_project_read', arguments: { studio: 'motion', action: 'get', projectId, exportJobId, waitMs: 45_000 },
+    } });
+    const cancel = (requestId: string | number) => ({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId } });
+    const pending = post([call(1), call('1')], session);
+    const earlyResponse = await Promise.race([subscribed.promise, pending]);
+    if (earlyResponse) assert.fail(await earlyResponse.text());
+    const signals = wait.mock.calls.map(call => call.arguments[2]?.signal);
+    assert.equal((await post(cancel(1), other)).status, 202);
+    assert.deepEqual(signals.map(signal => signal?.aborted), [false, false]);
+    assert.equal((await post(cancel(1), session)).status, 202);
+    assert.deepEqual(signals.map(signal => signal?.aborted), [true, false]);
+    assert.equal(released.mock.callCount(), 1);
+    assert.equal((await post([cancel(1), cancel('1')], session)).status, 202);
+    assert.equal(signals[1]?.aborted, true);
+    assert.equal(released.mock.callCount(), 2);
+    const response = await pending;
+    assert.equal(response.status, 200);
+    assert.equal((await response.json() as unknown[]).length, 2);
+    assert.equal(handler['inFlight'].size, 0);
+  });
 
   it('serves stateless read-only Design Catalog entries via opendesign_catalog without APP_DATA_DIR', async () => {
     const config = makeStatelessCloudConfig('opengame');

@@ -180,3 +180,34 @@ it('preserves a surviving subscription to the same listener across a pre-ACK abo
   await release();
   assert.equal(unsubscribe.mock.callCount(), 1);
 });
+
+for (const event of ['close', 'error', 'end']) {
+  it(`prunes abandoned Redis channels before and during a subscriber ${event}`, async t => {
+    const { bus, subscriptions, unsubscribe } = fixture(t);
+    const controller = new AbortController();
+    const abandoned = Array.from({ length: 80 }, (_, i) => {
+      const abort = new AbortController();
+      const pending = bus.subscribe('job-' + i, () => {}, { signal: abort.signal });
+      abort.abort();
+      return assert.rejects(pending, { name: 'AbortError' });
+    });
+    await Promise.all(abandoned);
+    const active = bus.subscribe('active', () => {}, { signal: controller.signal });
+    bus['sub'].emit(event, new Error('offline'));
+    assert.equal(bus['channels'].size, 1);
+    controller.abort();
+    await assert.rejects(active, { name: 'AbortError' });
+    assert.equal(bus['channels'].size, 0);
+
+    bus['sub'].emit('ready');
+    const replacement = bus.subscribe('job-0', () => {});
+    subscriptions[0].resolve();
+    subscriptions[1].resolve();
+    subscriptions.at(-1)!.resolve();
+    const release = await replacement;
+    assert.deepEqual(unsubscribe.mock.calls.map(call => call.arguments), [['job-1']]);
+    await release();
+    assert.equal(bus['channels'].size, 0);
+    assert.equal(unsubscribe.mock.callCount(), 2);
+  });
+}

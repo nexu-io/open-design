@@ -1,12 +1,14 @@
 import type { EventBusListener } from '../contracts/events.ts';
 
+type ChannelClose = (state: 'pending' | 'acknowledged' | 'failed') => Promise<void>;
+
 /** One delivery per listener, with an independent release handle for each subscription. */
 export class EventBusChannel {
   readonly listeners = new Map<EventBusListener, number>();
-  private readonly onClose: (acknowledged: boolean) => Promise<void>;
+  private readonly onClose: ChannelClose;
   private pending?: Set<PromiseWithResolvers<void>>;
 
-  constructor(onClose: (acknowledged: boolean) => Promise<void>, ready?: Promise<unknown>) {
+  constructor(onClose: ChannelClose, ready?: Promise<unknown>) {
     this.onClose = onClose;
     // Only one handler per channel stays attached to a stalled ACK. Individual waiters can detach.
     if (ready) {
@@ -15,10 +17,10 @@ export class EventBusChannel {
       void ready.then(() => {
         this.pending = undefined;
         for (const waiter of pending) waiter.resolve();
-        if (!this.listeners.size) return onClose(true);
+        if (!this.listeners.size) return onClose('acknowledged');
       }, error => {
         for (const waiter of pending) waiter.reject(error);
-        return onClose(false);
+        return onClose('failed');
       }).catch(() => {});
     }
   }
@@ -35,7 +37,7 @@ export class EventBusChannel {
       const remaining = this.listeners.get(listener)! - 1;
       if (remaining) this.listeners.set(listener, remaining);
       else this.listeners.delete(listener);
-      if (!this.listeners.size && !this.pending) await this.onClose(true);
+      if (!this.listeners.size) await this.onClose(this.pending ? 'pending' : 'acknowledged');
     };
     const abort = () => {
       if (waiter && this.pending?.delete(waiter)) waiter.reject(signal?.reason);

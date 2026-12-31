@@ -407,25 +407,28 @@ function lintBlankRootWithStandaloneVirtual(
 
 function lintMissingOrEmptySubCompositionsVirtual(
   project: VirtualProjectReader,
-  rootHtml: string,
-  entryFile: string,
+  sources: HtmlSourceEntry[],
 ): HyperframeLintFinding[] {
   const visited = new Set<string>();
   const findings: HyperframeLintFinding[] = [];
   const subSrcRe = /\bdata-composition-src\s*=\s*(?:"([^"]+)"|'([^']+)')/gi;
 
   const walk = (html: string, containingPath: string) => {
+    if (visited.has(containingPath)) return;
+    visited.add(containingPath);
+    const references = new Set<string>();
     for (const match of html.matchAll(subSrcRe)) {
       const srcPath = (match[1] ?? match[2] ?? '').trim();
       if (!srcPath || isPlaceholder(srcPath) || isRemoteOrInlineUrl(srcPath)) continue;
       const normalized = resolveCompositionReference(project, containingPath, decodedUrlPath(srcPath));
-      if (normalized && visited.has(normalized)) continue;
-      if (normalized) visited.add(normalized);
+      if (references.has(normalized ?? srcPath)) continue;
+      references.add(normalized ?? srcPath);
       const subHtml = normalized ? project.readText(normalized) : null;
       if (subHtml === null || !normalized) {
         findings.push({
           code: 'missing_or_empty_sub_composition',
           severity: 'error',
+          file: containingPath,
           message: `data-composition-src references "${srcPath}", but the file does not exist.`,
           fixHint: `Write valid HTML into "${srcPath}" with a data-composition-id root.`,
         });
@@ -436,6 +439,7 @@ function lintMissingOrEmptySubCompositionsVirtual(
         findings.push({
           code: 'missing_or_empty_sub_composition',
           severity: 'error',
+          file: containingPath,
           message: `data-composition-src references "${srcPath}", but ${validity.detail ?? 'the file is empty or invalid'}.`,
           fixHint: `Write valid HTML into "${srcPath}" containing an element with data-composition-id, data-width, and data-height.`,
         });
@@ -444,7 +448,8 @@ function lintMissingOrEmptySubCompositionsVirtual(
       walk(subHtml, normalized);
     }
   };
-  walk(rootHtml, entryFile);
+  // Full lint includes unmounted compositions. Also follow mounts outside compositions/.
+  for (const { html, compSrcPath } of sources) walk(html, compSrcPath ?? 'index.html');
   return findings;
 }
 
@@ -713,7 +718,7 @@ export async function lintProjectInMemory(
     ...(checkProject ? lintMultipleRootCompositionsVirtual(project) : []),
     ...(checkProject ? lintBlankRootWithStandaloneVirtual(rootHtml, projectSources) : []),
     ...duplicateAudio,
-    ...lintMissingOrEmptySubCompositionsVirtual(project, rootHtml, entryFile),
+    ...lintMissingOrEmptySubCompositionsVirtual(project, sources),
     ...lintVideoMetadataVirtual(project, sources),
   ];
 
