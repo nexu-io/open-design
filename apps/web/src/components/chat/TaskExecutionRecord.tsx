@@ -27,6 +27,12 @@ export function TaskExecutionRecord({ task, nowMs, recordContext, foldPreference
     {parts.map(part => 'shell' in part
       ? <ExecutionShell {...props} key={part.key} shell={part.shell} bodyOnly
           odCardScope={`${props.odCardScope ?? task.display.id}:${part.key}`} />
-      : <SayBlock key={part.key} text={part.text} onBrandBrowserAssistConfirm={props.onBrandBrowserAssistConfirm} />)}
+      : <SayBlock
+          key={part.key}
+          text={part.text}
+          projectFileNames={props.fileScope?.projectFileNames}
+          onOpenFile={props.onOpenFile}
+          onBrandBrowserAssistConfirm={props.onBrandBrowserAssistConfirm}
+        />)}
   </ExecutionShell>;
 }

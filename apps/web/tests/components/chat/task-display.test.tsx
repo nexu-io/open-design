@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AssistantMessage } from '../../../src/components/AssistantMessage';
 import { finalizeActiveAssistantMessagesOnStop } from '../../../src/components/ProjectView';
@@ -10,15 +10,20 @@ import type { ChatMessage } from '../../../src/types';
 
 afterEach(() => { cleanup(); vi.useRealTimers(); localStorage.clear(); vi.unstubAllGlobals(); });
 
-function productionTurn(state: 'running' | 'completed' | 'failed' | 'canceled' = 'running', conclusion = '') {
+function productionTurn(
+  state: 'running' | 'completed' | 'failed' | 'canceled' = 'running',
+  conclusion = '',
+  plan = 'The plan is ready.',
+) {
   const display = { id: 'task', revision: 4, currentRunId: 'production', runIds: ['plan', 'production'],
     state, elapsedMs: 26_000, observedAt: Date.now(), ticking: false };
+  const planText = '<od-done key="aaaaaaaaaaaaaaaa"/>' + plan;
   const rows: ChatMessage[] = [
     { id: 'plan-message', role: 'assistant', runId: 'plan', runStatus: 'succeeded',
       strategyTaskExecutionId: 'task', strategyTaskRunIndex: 0, taskDisplay: display,
-      content: '<od-done key="aaaaaaaaaaaaaaaa"/>The plan is ready.',
+      content: planText,
       events: [{ kind: 'done_key', key: 'aaaaaaaaaaaaaaaa' }, { kind: 'thinking', text: 'Plan thinking' },
-        { kind: 'text', text: '<od-done key="aaaaaaaaaaaaaaaa"/>The plan is ready.' }] },
+        { kind: 'text', text: planText }] },
     { id: 'production-message', role: 'assistant', runId: 'production',
       runStatus: state === 'completed' ? 'succeeded' : state,
       strategyTaskExecutionId: 'task', strategyTaskRunIndex: 1, taskDisplay: display,
@@ -111,6 +116,22 @@ it('collapses on the final production conclusion without waiting for the stream 
   view.rerender(chat(productionTurn('running', 'Final design.')));
   expect(record(view.container)).not.toHaveAttribute('open');
   expect(screen.getByText('Final design.').closest('details')).toBeNull();
+});
+
+it('opens a project file from planning prose inside the folded automatic task record', () => {
+  const message = productionTurn('completed', 'Final design.', 'I will update `layout.css`.');
+  const onRequestOpenFile = vi.fn();
+  const view = render(<I18nProvider initial="en"><AssistantMessage message={message} streaming={false}
+    projectId="project" conversationId="conversation" projectFileNames={new Set(['src/layout.css'])}
+    onRequestOpenFile={onRequestOpenFile} /></I18nProvider>);
+  const outer = record(view.container);
+  expect(outer).not.toHaveAttribute('open');
+  fireEvent.click(outer.querySelector('summary')!);
+  fireEvent(outer, new Event('toggle'));
+  expect(outer).toHaveAttribute('open');
+
+  fireEvent.click(within(outer).getByRole('button', { name: 'Open layout.css' }));
+  expect(onRequestOpenFile.mock.calls).toEqual([['src/layout.css']]);
 });
 
 it.each(['running', 'completed'] as const)('keeps the final reply after the ordered process on %s and reopen', state => {

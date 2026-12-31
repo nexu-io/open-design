@@ -31,6 +31,8 @@ export interface RenderMarkdownOptions {
    * behavior for every link.
    */
   onLinkClick?: MarkdownLinkClickHandler;
+  /** Wrap a plain inline code span, or return null to keep its default rendering. */
+  renderInlineCode?: (value: string, code: ReactNode) => ReactNode;
   /**
    * Disable asynchronous syntax highlighting while a fenced block is still
    * growing. The plain, escaped code block remains visible; callers can enable
@@ -564,13 +566,15 @@ function ColorSwatch({ color }: { color: string }) {
   );
 }
 
-function renderInlineCodeSpan(value: string, key: number): ReactNode {
+function renderInlineCodeSpan(
+  value: string,
+  key: number,
+  renderInlineCode?: RenderMarkdownOptions['renderInlineCode'],
+): ReactNode {
   if (!isInlineCodeHexColor(value)) {
-    return (
-      <code key={key} className="md-inline-code">
-        {value}
-      </code>
-    );
+    const code = <code key={key} className="md-inline-code">{value}</code>;
+    const wrapped = renderInlineCode?.(value, code);
+    return wrapped == null ? code : <Fragment key={key}>{wrapped}</Fragment>;
   }
   return (
     <code key={key} className="md-inline-code md-color-token">
@@ -628,7 +632,7 @@ function renderInline(text: string, options?: RenderMarkdownOptions): ReactNode 
       pushText(out, text.slice(lastIndex, m.index), key++, options);
     }
     if (m[1]) {
-      out.push(renderInlineCodeSpan(m[1].slice(1, -1), key++));
+      out.push(renderInlineCodeSpan(m[1].slice(1, -1), key++, options?.renderInlineCode));
     } else if (m[3] !== undefined) {
       // Image: m[2] = alt (may be empty), m[3] = src
       const src = unwrapMarkdownDestination(m[3]);

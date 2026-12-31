@@ -548,6 +548,8 @@ function renderItem(item: GroupedShellItem, index: number, ctx: RenderCtx): Reac
         key={`text-${index}`}
         text={item.text}
         live={index === ctx.liveTextIndex}
+        projectFileNames={ctx.fileScope?.projectFileNames}
+        onOpenFile={ctx.onOpenFile}
         instanceScope={ctx.odCardScope ? `${ctx.odCardScope}:${index}` : undefined}
         onBrandBrowserAssistConfirm={ctx.onBrandBrowserAssistConfirm}
       />
