@@ -436,12 +436,10 @@ describe('Langfuse message finalization gate', () => {
     expect(report.mock.calls.map(([call]) => call.persistedEndedAt)).toEqual([
       1234,
     ]);
-    expect(capture).toHaveBeenCalledTimes(3);
-    expect(capture.mock.calls.map(([call]) => call.insertId)).toEqual(expect.arrayContaining([
+    expect(capture).toHaveBeenCalledTimes(1);
+    expect(capture.mock.calls.map(([call]) => call.insertId)).toEqual([
       'run-failed-late-final-langfuse-report-terminal_fallback-accepted',
-      'run-failed-late-final-langfuse-report-final_message-skipped-duplicate_run',
-      'run-failed-late-final-langfuse-report-final_message-skipped-duplicate_run',
-    ]));
+    ]);
   });
 
   it('captures Langfuse report acceptance after final message reporting resolves', async () => {
@@ -1136,10 +1134,147 @@ describe('Langfuse message finalization gate', () => {
           project_id: 'project-1',
           conversation_id: 'conv-1',
           run_id: 'run-missing',
+          langfuse_expected: false,
+          langfuse_delivery_status: 'not_expected',
           langfuse_report_result: 'skipped',
           langfuse_report_skip_reason: 'run_not_found',
         }),
       }),
     );
+    expect(capture.mock.calls[0]?.[0]?.properties).not.toHaveProperty('langfuse_drop_reason');
+  });
+
+  it.each([
+    {
+      label: 'in_flight',
+      telemetryDelivery: {
+        version: 1,
+        idempotencyKey: 'od-run-telemetry-v1-inflight',
+        status: 'in_flight' as const,
+        attemptCount: 1,
+        crashWindow: true,
+        startedAt: 100,
+      },
+    },
+    {
+      label: 'already finalized',
+      telemetryDelivery: {
+        version: 1,
+        idempotencyKey: 'od-run-telemetry-v1-finalized',
+        status: 'accepted' as const,
+        attemptCount: 1,
+        crashWindow: false,
+        startedAt: 100,
+        finalizedAt: 200,
+      },
+    },
+  ])('suppresses duplicate_run PostHog events when durable delivery is $label', ({ label, telemetryDelivery }) => {
+    const run = {
+      id: `run-durable-${label.replace(/\s+/g, '-')}`,
+      projectId: 'project-1',
+      conversationId: 'conv-1',
+      assistantMessageId: 'assistant-1',
+      status: 'succeeded',
+      createdAt: 1,
+      updatedAt: 2,
+      events: [],
+      telemetryDelivery,
+    };
+    const capture = vi.fn();
+    const report = vi.fn();
+    const reportedRuns = new Set<string>();
+    const reporter = createFinalizedMessageTelemetryReporter({
+      design: {
+        analytics: { capture },
+        getAppVersion: () => '0.27.4',
+        runs: { get: vi.fn(() => run) },
+      },
+      db: 'db',
+      dataDir: '/tmp/od-data',
+      reportedRuns,
+      report,
+    });
+
+    const analyticsContext = {
+      deviceId: 'device-1',
+      sessionId: 'session-1',
+      clientType: 'desktop',
+      locale: 'zh-CN',
+      requestId: 'request-1',
+    };
+
+    reporter(
+      { ...terminalMessage, runId: run.id, endedAt: 1234 },
+      { telemetryFinalized: true },
+      { analyticsContext, projectId: 'project-1', conversationId: 'conv-1' },
+    );
+    reporter(
+      { ...terminalMessage, runId: run.id, endedAt: 1235 },
+      { telemetryFinalized: true },
+      { analyticsContext, projectId: 'project-1', conversationId: 'conv-1' },
+    );
+
+    expect(report).not.toHaveBeenCalled();
+    expect(capture).not.toHaveBeenCalled();
+    expect(reportedRuns.has(run.id)).toBe(true);
+  });
+
+  it('suppresses duplicate_run PostHog events when task observation send mode owns the run', async () => {
+    const run = {
+      id: 'run-task-send-owned',
+      projectId: 'project-1',
+      conversationId: 'conv-1',
+      assistantMessageId: 'assistant-1',
+      status: 'succeeded',
+      createdAt: 1,
+      updatedAt: 2,
+      events: [],
+    };
+    const capture = vi.fn();
+    const report = vi.fn();
+    const reporter = createFinalizedMessageTelemetryReporter({
+      design: {
+        analytics: { capture },
+        getAppVersion: () => '0.27.4',
+        runs: { get: vi.fn(() => run) },
+      },
+      db: 'db',
+      dataDir: '/tmp/od-data',
+      reportedRuns: new Set<string>(),
+      taskObservationRollout: {
+        modeForRun: () => 'send',
+        representationForRun: () => 'task_accepted',
+        beginFinalizeForRun: () => ({
+          durableTaskTruth: true,
+          suppressSingleRun: true,
+          completion: Promise.resolve(),
+        }),
+        finalizeForRun: async () => undefined,
+      },
+      report,
+    });
+
+    const analyticsContext = {
+      deviceId: 'device-1',
+      sessionId: 'session-1',
+      clientType: 'desktop',
+      locale: 'zh-CN',
+      requestId: 'request-1',
+    };
+
+    reporter(
+      { ...terminalMessage, runId: run.id, endedAt: 1234 },
+      { telemetryFinalized: true },
+      { analyticsContext, projectId: 'project-1', conversationId: 'conv-1' },
+    );
+    reporter(
+      { ...terminalMessage, runId: run.id, endedAt: 1235 },
+      { telemetryFinalized: true },
+      { analyticsContext, projectId: 'project-1', conversationId: 'conv-1' },
+    );
+    await Promise.resolve();
+
+    expect(report).not.toHaveBeenCalled();
+    expect(capture).not.toHaveBeenCalled();
   });
 });
