@@ -5,6 +5,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { DESIGN_MEDIA_TYPES } from './design-asset-import.ts';
 import { designCatalog } from './design-catalog.ts';
 import { designSkillCoverSvg } from './design-skill-cover.ts';
 
@@ -35,10 +36,7 @@ export const DESIGN_MIME_BY_EXT: Readonly<Record<string, string>> = {
   otf: 'font/otf',
   wasm: 'application/wasm',
   pdf: 'application/pdf',
-  mp3: 'audio/mpeg',
-  wav: 'audio/wav',
-  mp4: 'video/mp4',
-  webm: 'video/webm',
+  ...DESIGN_MEDIA_TYPES,
 };
 
 export function designMimeFor(filePath: string): string {

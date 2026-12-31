@@ -1,5 +1,6 @@
 import { chatHeaders, type ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatSubmission, generationSubmission } from './chatOwner';
+import { captureGenerationScope } from './generationOwner';
 import type { MediaWorkbench } from '../../../shared/media-workbench';
 import { assetRequestContext } from '../../../shared/asset-request-context';
 import { gatewayRequest } from './gatewayClient';
@@ -99,6 +100,9 @@ export async function assetRequest<T>(
   const workbench = typeof context === 'string' ? context : undefined;
   let submission = typeof context === 'object' ? context : captured;
   const action = typeof args.action === 'string' ? args.action : '';
+  // A poll belongs to an already accepted drawing. Pause it while the editor is hidden.
+  const drawingPoll = action === 'status' && submission;
+  if (drawingPoll) await waitForPrivateOwnerVerification(draftEpoch);
   const isRead = action === 'list' || action === 'get' || action === 'jobs';
   if (!isRead) {
     if (!isCurrentPrivateStorageEpoch(draftEpoch)) throw new DOMException('The active workspace changed.', 'AbortError');
@@ -106,13 +110,16 @@ export async function assetRequest<T>(
     invalidateAssetHistoryCache();
   }
   const epoch = getPrivateCacheEpoch();
-  if (action === 'generate' || action === 'resume' || action === 'retry_save') submission ??= captureChatSubmission();
+  const generation = action === 'generate' || action === 'resume' || action === 'retry_save';
+  if (generation) submission ??= captureChatSubmission();
+  const scope = generation || drawingPoll ? captureGenerationScope(submission) : undefined;
   const result = await gatewayRequest<T>('phase1/call', 'POST', {
     name: 'openmotion_assets_use', arguments: args, channel: 'gui', ...assetRequestContext(args, workbench),
   }, isRead ? { suppressAuthRecovery: true } : submission ? { submission, rejectRedirects: true } : undefined);
-  // A balance refresh invalidates cached reads even when the owner of an accepted job hasn't changed.
-  if (action === 'generate') await waitForPrivateOwnerVerification(draftEpoch);
-  if ((action !== 'generate' && epoch !== getPrivateCacheEpoch()) || (!isRead && !isCurrentPrivateStorageEpoch(draftEpoch))) {
+  if (scope) {
+    if (!scope.hasLeft()) await waitForPrivateOwnerVerification(getPrivateStorageEpoch());
+    if (!scope.isCurrent()) throw new DOMException('The active workspace changed.', 'AbortError');
+  } else if (epoch !== getPrivateCacheEpoch() || (!isRead && !isCurrentPrivateStorageEpoch(draftEpoch))) {
     throw new DOMException('The active workspace changed.', 'AbortError');
   }
   return result;

@@ -15,8 +15,7 @@ export class AcceptedChatOutsideScope extends DOMException {
 export function captureChatResponseScope(submission?: ChatSubmission) {
   const storage = getPrivateStorageEpoch();
   const leave = getPrivateAccountLeaveEpoch();
-  const hydrated = () => {
-    const owner = submission?.binding.owner;
+  const hydrated = (owner = submission?.binding.owner) => {
     return Boolean(owner?.workspace && leave === getPrivateAccountLeaveEpoch()
       && isCurrentPrivateStorageEpoch(storage + 1)
       && getPrivateSwrIdentity() === `${owner.user}:${owner.workspace}`);

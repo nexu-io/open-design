@@ -1421,7 +1421,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     <SignoutConfirmation>
     {cloudWeb && <WorkspaceGoogleOneTap
       bfBannerVisible={bfBannerVisible} hostChrome={hostChrome}
-      stayOnPage={() => Boolean(editorActive || page.motion || page.shortDrama || page.gameId || page.superAgent || page.studio || page.designScene || page.designProject || page.specialty || page.cinemaLanding || page.scenario || page.scenarioHub || page.workflowApps || (page.explore && hasPreservedUnsavedDraft(null, readAuthPendingDraft())))}
+      stayOnPage={() => Boolean(editorActive || page.assetAccess || page.motion || page.shortDrama || page.gameId || page.superAgent || page.studio || page.designScene || page.designProject || page.specialty || page.cinemaLanding || page.scenario || page.scenarioHub || page.workflowApps || (page.explore && hasPreservedUnsavedDraft(null, readAuthPendingDraft())))}
       onPromptSettled={setOneTapSettled}
       showToast={navigationToast.showToast} dismissToast={navigationToast.dismissToast}
     />}

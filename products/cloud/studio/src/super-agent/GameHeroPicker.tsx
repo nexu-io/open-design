@@ -14,7 +14,8 @@ import { detectMonetizationGateFromError } from '../motion/monetization/monetiza
 import { newCampaignEntryId } from '../motion/campaignAttribution';
 import { openEntitlementModal, useCloudWebMode } from '../motion/entitlementModalBus';
 import { captureChatSubmission } from '../motion/chatOwner';
-import { subscribePrivateStorageInvalidation } from '../motion/swrCache';
+import { captureGenerationScope } from '../motion/generationOwner';
+import { getPrivateSwrIdentity, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation } from '../motion/swrCache';
 import type { GameCard } from '../../../shared/game-contract';
 import type { SuperAgentActionCard } from '../../../shared/super-agent';
 import { RemixGateCard, remixDrawGate, type RemixGate } from './GameRemixGate';
@@ -89,15 +90,19 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
   // error, so nothing from it shows up later, here or after coming back.
   const runRef = useRef(0);
   useEffect(() => () => {
+    // Activity disconnects effects during verification. The submission still owns the run.
+    if (isVerifyingPrivateOwner()) return;
     runRef.current++;
     abortRef.current?.abort();
     setDrawing('idle');
   }, []);
   const shownGameRef = useRef(gameId);
+  const verifyRun = useRef<(() => Promise<boolean>) | null>(null);
   const stopRun = useCallback(() => {
     runRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
+    verifyRun.current = null;
     setDrawing('idle');
     setGate(null);
     setFailure(null);
@@ -110,7 +115,13 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     stopRun();
   }, [gameId, stopRun]);
   // A drawing belongs to the account that asked for it.
-  useEffect(() => subscribePrivateStorageInvalidation(stopRun), [stopRun]);
+  useEffect(() => subscribePrivateStorageInvalidation(leaving => {
+    if (leaving || !getPrivateSwrIdentity() || !verifyRun.current) return stopRun();
+    const run = runRef.current;
+    void verifyRun.current().then(current => {
+      if (!current && run === runRef.current) stopRun();
+    });
+  }), [stopRun]);
   // Once a drawing is under way the popover gets out of the way by itself; progress and the result show in the panel.
   useEffect(() => {
     if (drawing !== 'busy' || !aiOpen) return;
@@ -156,8 +167,16 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     const askedFor = gameId;
     const run = ++runRef.current;
     const stale = () => runRef.current !== run;
+    const { isCurrent, verified } = captureGenerationScope(submission);
+    verifyRun.current = verified;
     let setup: Awaited<ReturnType<typeof remixDrawGate>>;
-    try { setup = await remixDrawGate(); } catch { if (!stale()) showFailure('failed'); return; }
+    try {
+      setup = await remixDrawGate().catch(async error => {
+        // Initial verification can invalidate the catalog read. Only retry eligibility.
+        if (error?.name !== 'AbortError' || !(await verified()) || stale()) throw error;
+        return remixDrawGate();
+      });
+    } catch { if (!stale()) showFailure('failed'); return; }
     if (stale()) return;
     if (setup.gate) {
       if (setup.gate === 'sign_in' && cloudWeb) {
@@ -178,6 +197,8 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     const model = setup.model;
     const controller = new AbortController();
     abortRef.current = controller;
+    const active = () => !stale() && !controller.signal.aborted && isCurrent();
+    if (submission) submission.canDispatch = active;
     const lookName = look.ai ? look.ai.prompt : t(look.name);
     startedAtRef.current = Date.now();
     setNow(Date.now());
@@ -185,7 +206,7 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     try {
       const result = await drawHero(model, heroPrompt(sentence, lookName, { view: template.heroAi?.view, subject: template.heroAi?.subject }), { signal: controller.signal, title: sentence.slice(0, 60), submission });
       // Stopped, or the player moved to another game: the drawing is not used.
-      if (controller.signal.aborted || stale()) return;
+      if (!active()) return;
       addHeroToLibrary(template.id, result.hero, 'ai');
       setHero(result.hero, askedFor);
       setJustDrawn(true);
@@ -204,7 +225,10 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
       if (refusal?.kind === 'concurrency') { showFailure('concurrency'); return; }
       showFailure(reason === 'timeout' ? 'timeout' : 'failed');
     } finally {
-      if (abortRef.current === controller) abortRef.current = null;
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        verifyRun.current = null;
+      }
       if (!stale()) setDrawing(current => (current === 'busy' ? 'idle' : current));
     }
   }, [game, gameId, look.ai, look.name, setHero, showFailure, showGate, t, template.heroAi?.subject, template.heroAi?.view, template.id]);

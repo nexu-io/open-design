@@ -179,7 +179,7 @@ export async function drawPicture(model: HeroDrawModel, prompt: string, options:
     ...(options.references?.length ? { references: options.references } : {}),
     ...(options.submission ? { [generationSubmission]: options.submission } : {}),
   }, 'game');
-  return finishJob(submitted.job, startedAt, options.signal);
+  return finishJob(submitted.job, startedAt, options.signal, options.submission);
 }
 
 /**
@@ -201,7 +201,7 @@ export async function resumePicture(jobId: string, options: { signal?: AbortSign
   return finishJob(current.job, startedAt, options.signal);
 }
 
-async function finishJob(first: GenerationJob, startedAt: number, signal?: AbortSignal): Promise<DrawnPicture> {
+async function finishJob(first: GenerationJob, startedAt: number, signal?: AbortSignal, submission?: ChatSubmission): Promise<DrawnPicture> {
   let job = first;
   while (job.state === 'queued' || job.state === 'running') {
     if (Date.now() - startedAt > HERO_DRAW_TIMEOUT_MS) throw new HeroDrawError('timeout', undefined, false, undefined, undefined, job.id);
@@ -212,7 +212,9 @@ async function finishJob(first: GenerationJob, startedAt: number, signal?: Abort
       throw error;
     }
     try {
-      job = (await assetRequest<{ job: GenerationJob }>({ action: 'status', jobId: job.id })).job;
+      job = (await assetRequest<{ job: GenerationJob }>({
+        action: 'status', jobId: job.id, ...(submission ? { [generationSubmission]: submission } : {}),
+      })).job;
     } catch (error) {
       // The job was accepted and may still finish and be charged: keep it, so a retry waits on it instead of
       // submitting another one.

@@ -264,6 +264,7 @@ export function createAppRouteObjects(shellElement: ReactNode): RouteObject[] {
         leaf('editor', 'editor'),
         leaf('editor/:projectId', 'editor'),
         leaf('404', 'not-found'),
+        leaf('asset-access', 'asset-access'),
         leaf('*', 'not-found'),
       ],
     },

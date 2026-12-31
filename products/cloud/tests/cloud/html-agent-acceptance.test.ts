@@ -117,7 +117,10 @@ async function connectLocal(t: TestContext, pilot = false) {
 test('A standard HTTP client can initialize a local cloud session', async t => {
   const { client } = await connectLocal(t);
   const { tools } = await client.listTools();
-  assert.ok(tools.length > 0);
+  const publish = tools.find(tool => tool.name === 'opendesign_publish');
+  assert.ok(publish);
+  assert.equal(publish.inputSchema.type, 'object');
+  for (const key of ['oneOf', 'anyOf', 'allOf']) assert.ok(!(key in publish.inputSchema), key);
   const bytes = Buffer.byteLength(JSON.stringify(tools));
   assert.ok(bytes < 28_000, `Expected < 28 KB total tools/list, got ${bytes} B`);
 });

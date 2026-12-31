@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import type { SkillParameters } from './skillCatalog';
+import { captureChatSubmission } from './chatOwner';
+import { captureGenerationScope } from './generationOwner';
 import type { AssetDraft } from './AssetComposer';
 import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, waitForPrivateOwnerVerification } from './swrCache';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
@@ -28,17 +30,6 @@ export function useOwnerVerification(refresh: (billing: boolean, coalesce: boole
   return checking;
 }
 
-// A media mode may already be hidden by Activity when verification starts.
-// Watch the request until it settles, even while the editor's effects are disconnected.
-function watchDraftOwner(epoch: number, interrupt: () => void) {
-  const unsubscribe = subscribePrivateSwrIdentity(() => {
-    if (isCurrentPrivateStorageEpoch(epoch)) return;
-    unsubscribe();
-    interrupt();
-  });
-  return unsubscribe;
-}
-
 export function useAssetUploadSession(homeMedia: boolean) {
   const draftEpoch = getPrivateStorageEpoch();
   const stopWatching = useRef<() => void>(undefined);
@@ -57,10 +48,18 @@ export function useAssetUploadSession(homeMedia: boolean) {
   };
   const beginUpload = () => {
     if (!isCurrentPrivateStorageEpoch(draftEpoch)) return;
-    stopWatching.current = watchDraftOwner(draftEpoch, interrupt);
+    const submission = captureChatSubmission();
+    const scope = captureGenerationScope(submission);
+    const session = uploadSession.current;
+    const isCurrent = () => session === uploadSession.current && scope.isCurrent();
+    // Explicit verification interrupts uploads even when Activity already hid the mode.
+    // Initial publication can finish binding the click before the upload returns.
+    stopWatching.current = subscribePrivateSwrIdentity(() => {
+      if (isVerifyingPrivateOwner() || scope.hasLeft()) interrupt();
+    });
     uploadingRef.current = true;
     setUploading(true);
-    return uploadSession.current;
+    return { session, submission, isCurrent };
   };
   const endUpload = (session: number) => {
     if (session !== uploadSession.current) return;
@@ -90,23 +89,27 @@ export function useGenerationSubmit(homeMedia = false) {
       setBusy(false);
     };
   }, [homeMedia]);
-  const beginGeneration = (retry = false) => {
+  const beginGeneration = (submission?: ChatSubmission, retry = false) => {
     const attempt = retry ? generation.current : { pending: false };
     if (!attempt || generation.current?.pending || !isCurrentPrivateStorageEpoch(draftEpoch)) return;
     attempt.pending = true;
     generation.current = attempt;
     setBusy(true);
+    const scope = captureGenerationScope(submission);
     let interrupted = false;
     const stopWatching = subscribePrivateSwrIdentity(() => {
       if (isVerifyingPrivateOwner()) interrupted = true;
-      if (draftEpoch === getPrivateStorageEpoch()) return;
+      // The first summary publishes storage before it binds the submission.
+      if (!scope.hasLeft()) return;
       stopWatching();
       if (generation.current !== attempt) return;
       generation.current = null;
       setBusy(false);
     });
-    const isCurrent = () => generation.current === attempt && isCurrentPrivateStorageEpoch(draftEpoch);
-    const waitForOwner = () => waitForPrivateOwnerVerification(draftEpoch);
+    const isCurrent = () => generation.current === attempt && scope.isCurrent();
+    const waitForOwner = () => {
+      if (!scope.hasLeft()) return waitForPrivateOwnerVerification(getPrivateStorageEpoch());
+    };
     // A Generate again click still preparing its first request hasn't submitted anything yet.
     const canStart = () => !interrupted && isCurrent();
     const finish = () => {
@@ -114,7 +117,7 @@ export function useGenerationSubmit(homeMedia = false) {
       attempt.pending = false;
       if (generation.current === attempt) setBusy(false);
     };
-    const onRecovered = async (submission?: ChatSubmission) => {
+    const onRecovered = async () => {
       if (!mounted.current || attempt.pending || !isCurrent()) return;
       // A failed retry leaves this callback live for Try again. Success consumes it.
       await submitRef.current({ submission });

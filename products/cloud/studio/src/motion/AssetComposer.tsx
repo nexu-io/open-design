@@ -494,10 +494,10 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
       void refreshAccount(true).then(() => notifyProvidersChanged());
       return;
     }
-    const started = beginGeneration(Boolean(autoRetry));
+    const submission = autoRetry ? autoRetry.submission : generation.submission ?? captureChatSubmission();
+    const started = beginGeneration(submission, Boolean(autoRetry));
     if (!started) return;
     const { isCurrent, waitForOwner, onRecovered, draftEpoch, finish } = started;
-    const submission = autoRetry ? autoRetry.submission : generation.submission ?? captureChatSubmission();
     const jobScope = cloudWeb && selected.provider === 'opendesign' && selected.modelId === NB3_LITE_MODEL ? getPrivateSwrIdentity() : null;
     const studioContext = studio
       ? { studio: studio.destination.studio.id, scene: studio.destination.scene.id, model: selected.id, ...(activeCapability ? { capabilityId: activeCapability.id } : {}) }
@@ -642,7 +642,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
           studioId: effectiveStudioId,
           modality: draft.modality,
           provider: selected.provider,
-          onRecovered: resumed ? undefined : () => onRecovered(submission),
+          onRecovered: resumed ? undefined : onRecovered,
         },
         { openModal: mounted.current },
       );

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { Activity, act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { account, loginRedirect, signedIn } from '../../tests/guestLoginTestHarness';
 import { GenerationSurface } from '../router/GenerationSurface';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
@@ -9,6 +9,7 @@ import * as popup from '../utils/hostedPopup';
 import { simulateBrowserEvent } from '../utils/motionLaneTestUtils';
 import { safeSessionStorage } from '../utils/safeStorage';
 import { resetAccountSummaryCacheForTest } from './AccountSettings';
+import { preloadAssetsPageSubsurfaces } from './AssetsPage';
 import { armGuestStudioAutoSubmit, savePersistedStudioDraft } from './authRecoveryStore';
 import { CreativeWorkspace } from './CreativeWorkspace';
 import { generationSubmission } from './chatOwner';
@@ -47,6 +48,8 @@ function Workspace() {
     drafts={studioDrafts} visit={studioVisit} skill={null} hasProject={false} onNavigate={vi.fn()}
     onOpenStudio={vi.fn()} onCollection={vi.fn()} onExplore={vi.fn()} /></GenerationSurface>;
 }
+
+beforeAll(() => preloadAssetsPageSubsurfaces());
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
