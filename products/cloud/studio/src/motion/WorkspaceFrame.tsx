@@ -135,7 +135,7 @@ type WorkspaceFrameProps = {
 
 function WorkspaceBriefs({ epoch, children }: { epoch: number; children: ReactNode }) {
   const briefs = useMemo<RouteBriefs>(() => ({ epoch }), [epoch]);
-  useUnsentContent(() => Boolean(briefs.odi));
+  useUnsentContent(() => Boolean(briefs.odi || briefs.captions?.size || briefs.reviews?.size || briefs.workflows?.size));
   return <RouteBriefsContext.Provider value={briefs}>{children}</RouteBriefsContext.Provider>;
 }
 
@@ -1463,6 +1463,7 @@ function WorkspaceFrameInner({ children, switchingProject = false, waitForSaves,
     <V2RouteContext.Provider value={v2RouteContextValue}>
     <WorkspaceChromeContext.Provider value={value}>
     <SignoutConfirmation>
+    <WorkspaceBriefs epoch={draftBoundary.assetLibraryEpoch}>
     {cloudWeb && <WorkspaceGoogleOneTap
       bfBannerVisible={bfBannerVisible} hostChrome={hostChrome}
       stayOnPage={() => Boolean(editorActive || page.assetAccess || page.motion || page.shortDrama || page.gameId || page.superAgent || page.studio || page.designScene || page.designProject || page.specialty || page.cinemaLanding || page.scenario || page.scenarioHub || page.workflowApps || (page.explore && hasPreservedUnsavedDraft(null, readAuthPendingDraft())))}
@@ -1597,7 +1598,6 @@ function WorkspaceFrameInner({ children, switchingProject = false, waitForSaves,
         <SessionHeaderActions settings={settings} openSettings={openSettings} trackingPage={navTrackingPage} onOpenMcp={gamePreviewHeader ? () => openPage('mcp') : undefined} />
       ) : null}>
       <MediaTabsHost.Provider value={mediaTabsHost}>
-      <WorkspaceBriefs epoch={draftBoundary.assetLibraryEpoch}>
       {checkingLogin ? <RouteLoadingFallback /> : <RouteViewport
         page={settings && lastAgentChat.current ? { ...page, superAgentChat: lastAgentChat.current } : page}
         routeTransitionPending={routeTransitionPending}
@@ -1648,7 +1648,6 @@ function WorkspaceFrameInner({ children, switchingProject = false, waitForSaves,
         selectAssetRoute={selectAssetRoute}
         onNotify={appNavProps.onNotify}
       />}
-      </WorkspaceBriefs>
       </MediaTabsHost.Provider>
       </SessionActionsContext.Provider>
       <OverlayLayer {...overlaySharedProps} placement="in-workspace" />
@@ -1676,6 +1675,7 @@ function WorkspaceFrameInner({ children, switchingProject = false, waitForSaves,
         </Suspense>
       </OptionalModalErrorBoundary>
     )}
+    </WorkspaceBriefs>
   </SignoutConfirmation>
   </WorkspaceChromeContext.Provider>
   </V2RouteContext.Provider>

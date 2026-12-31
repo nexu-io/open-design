@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { reviewCommentsPrompt, type ReviewAnchor, type ReviewComment } from '../../../shared/review-comments';
 import { useStudioShellContext } from '../contexts/StudioContext';
@@ -22,7 +22,8 @@ import { captureReviewAnchor, reviewTime } from './reviewCommentsClient';
 import { useReviewComments } from './useReviewComments';
 import { useIntegrationInfo } from './useIntegrationInfo';
 import { readPreviewCompositionSize } from '../utils/previewCompositionSize';
-import { reviewFrameMatches, useReviewMarkupStore } from './reviewMarkupStore';
+import { RouteBriefsContext } from './unsentContent';
+import { reviewFrameMatches, useReviewMarkupStore, type ReviewMarkupDraft } from './reviewMarkupStore';
 import { ReviewMarkupTools, ReviewAnnotationLabel } from './ReviewMarkupTools';
 import { ReviewCommentCard } from './ReviewCommentCard';
 import { useReviewPresentationStore } from './reviewPresentationStore';
@@ -32,11 +33,14 @@ import { RiArrowDownSLine, RiChat1Line, RiCloseLine, RiEditLine, RiTimeLine, RiU
 const scopeLabels = { project: 'Whole video', frame: 'Current frame', element: 'Selected element' } as const;
 type Draft = { anchor: ReviewAnchor; sourceRevision: string; requestId: string; annotated: boolean };
 
+export type ReviewDraft = { draft: Draft; text: string; markup: ReviewMarkupDraft | null; needsRecapture: boolean };
+
 export function ReviewCommentsPanel() {
   const reviewCommentsEnabled = useCloudFeatureEnabled('reviewComments');
   const shell = useStudioShellContext();
+  const briefs = useContext(RouteBriefsContext);
   if (!reviewCommentsEnabled) return null;
-  return <ProjectReviewComments key={shell.projectId} />;
+  return <ProjectReviewComments key={`${briefs?.epoch}:${shell.projectId}`} />;
 }
 
 function ProjectReviewComments() {
@@ -55,9 +59,11 @@ function ProjectReviewComments() {
   const time = usePlayerStore(state => state.currentTime), playing = usePlayerStore(state => state.isPlaying);
   const { info, failed: integrationFailed, retry: retryIntegration, retrying } = useIntegrationInfo();
   const [selecting, setSelecting] = useState(false);
-  const [draft, setDraft] = useState<Draft | null>(null), [text, setText] = useState('');
+  const briefs = useContext(RouteBriefsContext);
+  const [restored] = useState(() => briefs?.reviews?.get(projectId));
+  const [draft, setDraft] = useState<Draft | null>(restored?.draft ?? null), [text, setText] = useState(restored?.text ?? '');
   const review = useReviewComments(projectId, visible || Boolean(playerHost && (draft || composerOpen)));
-  const [needsRecapture, setNeedsRecapture] = useState(false);
+  const [needsRecapture, setNeedsRecapture] = useState(restored?.needsRecapture ?? false);
   const [filter, setFilter] = useState<'all' | 'open' | 'resolved'>('open');
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [manualCopy, setManualCopy] = useState('');
@@ -65,7 +71,19 @@ function ProjectReviewComments() {
   const markup = useReviewMarkupStore(state => state.draft?.projectId === projectId ? state.draft : null);
   const currentComposition = useRef(activeCompPath); currentComposition.current = activeCompPath;
   const alive = useRef(true), editor = useRef<HTMLTextAreaElement>(null), copyFallback = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { alive.current = true; useReviewMarkupStore.getState().reset(); return () => { alive.current = false; useReviewMarkupStore.getState().reset(); useReviewPresentationStore.setState({ drafting: false, busy: false, count: 0, intent: null, mode: null, composerOpen: false, placement: null, frame: null }); }; }, []);
+  useEffect(() => {
+    alive.current = true;
+    useReviewMarkupStore.setState({ displayed: null, draft: restored?.markup ?? null });
+    if (restored) useReviewPresentationStore.setState({ mode: restored.draft.annotated ? 'annotate' : 'comment', composerOpen: true });
+    return () => { alive.current = false; useReviewMarkupStore.getState().reset(); useReviewPresentationStore.setState({ drafting: false, busy: false, count: 0, intent: null, mode: null, composerOpen: false, placement: null, frame: null }); };
+  }, [restored]);
+  useEffect(() => {
+    if (!briefs) return;
+    const drawing = draft?.annotated ? useReviewMarkupStore.getState().draft : null;
+    if (draft && (text || drawing?.annotation.marks.length || drawing?.label)) {
+      (briefs.reviews ??= new Map()).set(projectId, { draft, text, markup: drawing, needsRecapture });
+    } else briefs.reviews?.delete(projectId);
+  }, [briefs, projectId, draft, text, markup, needsRecapture]);
   useEffect(() => { useReviewMarkupStore.getState().patch({ locked: review.busy || needsRecapture, stale: needsRecapture }); }, [review.busy, needsRecapture]);
   useEffect(() => {
     if (draft?.annotated && review.data && draft.sourceRevision !== review.data.sourceRevision) { setNeedsRecapture(true); useReviewPresentationStore.setState({ composerOpen: true }); }
@@ -169,6 +187,7 @@ function ProjectReviewComments() {
       try {
         useReviewMarkupStore.getState().patch({ locked: true });
         const result = await review.mutate({ operation: 'create', anchor, requestId, expectedRevision: draft.sourceRevision, text: text.trim() });
+        if (briefs?.reviews?.get(projectId)?.draft === draft) briefs.reviews.delete(projectId);
         if (alive.current) { useReviewMarkupStore.getState().reset(); if (result.comment?.anchor.annotation) useReviewMarkupStore.getState().show(result.comment); }
       } catch (cause) {
         if (alive.current && cause instanceof Error && cause.message.startsWith('VERSION_CONFLICT:')) setNeedsRecapture(true);

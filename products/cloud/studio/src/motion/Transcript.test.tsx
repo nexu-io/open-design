@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
 import { ModelEditor } from './ModelEditor';
 import { TranscriptEditor } from './TranscriptEditor';
+import { RouteBriefsContext } from './unsentContent';
 import { TranscriptWorkflowBrief } from './TranscriptWorkflowBrief';
 import { usePlayerStore } from '../player/store/playerStore';
 import { recordingWav } from './recordingWav';
@@ -51,6 +52,21 @@ it('shows retry progress while the workflow brief waits for discovery', async ()
   expect(button('Retry').disabled).toBe(true);
   expect(button('Retry').getAttribute('aria-busy')).toBe('true');
   expect(button('Copy production brief').disabled).toBe(true);
+});
+
+it('keeps workflow instructions with their project across editor reloads', async () => {
+  const briefs = { epoch: 0 };
+  const open = async (projectId: string) => {
+    await render(<RouteBriefsContext.Provider value={briefs}>
+      <TranscriptWorkflowBrief key={projectId} projectId={projectId} sourcePaths={[]} transcript={null} />
+    </RouteBriefsContext.Provider>);
+    if (button('More options').getAttribute('aria-expanded') === 'false') await act(async () => button('More options').click());
+    return document.querySelector<HTMLTextAreaElement>('[aria-label="Editorial requirements"]')!.value;
+  };
+  await open('project');
+  await type('[aria-label="Editorial requirements"]', 'Keep the opening');
+  expect(await open('another')).toBe('');
+  expect(await open('project')).toBe('Keep the opening');
 });
 
 it('workflow handoff carries exact source identity, language/platform choices, safe MCP steps and clipboard recovery', async () => {

@@ -1,4 +1,6 @@
 import { createContext, useContext, useInsertionEffect } from 'react';
+import type { ReviewDraft } from './ReviewCommentsPanel';
+import type { WorkflowDraft } from './TranscriptWorkflowBrief';
 import type { AttachedTarget } from './personal-agent/personalAgentHelpers';
 
 // The route can unmount before the account menu is opened. Keep only the
@@ -6,6 +8,9 @@ import type { AttachedTarget } from './personal-agent/personalAgentHelpers';
 export type OdiDraft = { text: string; target: AttachedTarget | null };
 export type RouteBriefs = {
   epoch: number;
+  captions?: Map<string, { text: string; duration: number }>;
+  reviews?: Map<string, ReviewDraft>;
+  workflows?: Map<string, WorkflowDraft>;
   odi?: OdiDraft;
   odiSend?: symbol;
   restoreOdi?: (draft: OdiDraft) => void;

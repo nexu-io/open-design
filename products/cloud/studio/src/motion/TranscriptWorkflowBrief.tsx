@@ -1,5 +1,5 @@
 import { subtitleLanguages } from '../../../shared/subtitle-languages';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import type { TranscriptDocument } from '../../../shared/transcript';
 import { transcriptWorkflowPrompt } from '../../../shared/transcript-workflow';
 import { defaultPlatformExportTarget, platformExportTargets, type PlatformExportTarget } from '../../../shared/platform-export';
@@ -8,20 +8,35 @@ import { useStudioShellContext } from '../contexts/StudioContext';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { RemixIcon } from '../icons/RemixIcons';
+import { RouteBriefsContext } from './unsentContent';
 import { useIntegrationInfo } from './useIntegrationInfo';
 import { SettingsError, SettingsLoading } from './settingsPrimitives';
 import { RiArrowDownSLine, RiArrowRightSLine, RiCheckLine, RiCheckboxCircleLine, RiClosedCaptioningLine, RiFileCopyLine, RiFileVideoLine, RiGlobalLine, RiScissorsCutLine, RiSettings3Line, RiSlideshowLine, RiVoiceprintLine, RiVolumeUpLine } from 'open-design-ui/icons';
 
 
 
+export type WorkflowDraft = {
+  platforms: PlatformExportTarget[]; languages: string[]; goal: 'highlights' | 'adapt';
+  links: string; otherPlatforms: string; otherLanguages: string; notes: string;
+};
+
 export function TranscriptWorkflowBrief({ projectId, sourcePaths, transcript }: { projectId: string; sourcePaths: string[]; transcript: TranscriptDocument | null }) {
   const { t, locale } = useI18n(), shell = useStudioShellContext();
   const { info, failed, retry, retrying } = useIntegrationInfo();
-  const [platforms, setPlatforms] = useState<PlatformExportTarget[]>(() => [defaultPlatformExportTarget(locale)]);
-  const [languages, setLanguages] = useState<string[]>([]);
-  const [links, setLinks] = useState(''), [otherPlatforms, setOtherPlatforms] = useState(''), [otherLanguages, setOtherLanguages] = useState(''), [notes, setNotes] = useState('');
-  const [goal, setGoal] = useState<'highlights' | 'adapt'>('highlights'), [busy, setBusy] = useState(false), [manual, setManual] = useState('');
-  const [more, setMore] = useState(false);
+  const briefs = useContext(RouteBriefsContext);
+  const [restored] = useState(() => briefs?.workflows?.get(projectId));
+  const [platforms, setPlatforms] = useState<PlatformExportTarget[]>(() => restored?.platforms ?? [defaultPlatformExportTarget(locale)]);
+  const [languages, setLanguages] = useState<string[]>(restored?.languages ?? []);
+  const [links, setLinks] = useState(restored?.links ?? ''), [notes, setNotes] = useState(restored?.notes ?? '');
+  const [otherPlatforms, setOtherPlatforms] = useState(restored?.otherPlatforms ?? ''), [otherLanguages, setOtherLanguages] = useState(restored?.otherLanguages ?? '');
+  const [goal, setGoal] = useState<'highlights' | 'adapt'>(restored?.goal ?? 'highlights'), [busy, setBusy] = useState(false), [manual, setManual] = useState('');
+  const [more, setMore] = useState(Boolean(restored));
+  useEffect(() => {
+    if (!briefs) return;
+    if (links || notes || otherPlatforms || otherLanguages) {
+      (briefs.workflows ??= new Map()).set(projectId, { links, notes, otherPlatforms, otherLanguages, goal, platforms, languages });
+    } else briefs.workflows?.delete(projectId);
+  }, [briefs, projectId, links, notes, otherPlatforms, otherLanguages, goal, platforms, languages]);
   const alive = useRef(true), lock = useRef(false);
   const sourceIdentity = JSON.stringify(sourcePaths);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);

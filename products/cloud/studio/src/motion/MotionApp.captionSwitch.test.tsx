@@ -4,15 +4,18 @@ import { createRoot } from 'react-dom/client';
 import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { orderedEditFixture } from '../../tests/orderedEditFixture';
 import { I18nProvider } from '../i18n/I18n';
+import { useDockLayoutStore } from '../components/dock/dockLayoutStore';
 import { NLEProvider } from '../components/nle/NLEContext';
 import { useStudioShellContext } from '../contexts/StudioContext';
 import { usePlayerStore } from '../player/store/playerStore';
 import { preloadAllWorkspacePages } from '../router/lazyPages';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { desktopDraftStatus } from '../utils/desktopDrafts';
 import { buildProjectApiPath } from '../utils/projectRouting';
 import { getStudioSaveSnapshot } from '../utils/studioSaveState';
 import { writeWorkspaceHistory } from '../utils/workspaceHistory';
-import { ManualTextPanel } from './ManualTextPanel';
+import { CaptionsPanel } from './CaptionsPanel';
+import { getPrivateSwrIdentity, setPrivateSwrIdentity } from './swrCache';
 import { MotionApp } from './MotionApp';
 import { preloadMotionProjectEditor } from './MotionProjectEditor';
 import { MotionEditorFrame } from './MotionStudioHost';
@@ -25,7 +28,7 @@ beforeAll(async () => { await Promise.all([preloadAllWorkspacePages(), preloadMo
 function CaptionFrame() {
   const { projectId } = useStudioShellContext();
   return <MotionEditorFrame>
-    <NLEProvider projectId={projectId}><ManualTextPanel kind="caption" /></NLEProvider>
+    <NLEProvider projectId={projectId}><CaptionsPanel /></NLEProvider>
   </MotionEditorFrame>;
 }
 
@@ -33,7 +36,8 @@ const go = (path: string) => act(async () => writeWorkspaceHistory(path));
 const file = 'index.html';
 const html = '<main data-composition-id="intro" data-width="1920" data-height="1080" data-duration="10"></main>';
 
-async function addCaption() {
+async function mountCaptions(signedIn = false) {
+  useDockLayoutStore.setState({ visiblePanels: new Set(['captions']) });
   const first = crypto.randomUUID(), second = crypto.randomUUID();
   const response = Promise.withResolvers<Response | void>();
   const a = orderedEditFixture(first, { [file]: html }, () => response.promise);
@@ -42,8 +46,11 @@ async function addCaption() {
   vi.stubGlobal('EventSource', class extends EventTarget { close() {} });
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const { pathname, searchParams } = new URL(url, location.origin);
-    if (pathname.startsWith(buildProjectApiPath(second, '/files/'))) return b.request(url, init);
-    if (pathname.startsWith(buildProjectApiPath(first, '/files/')) || pathname.endsWith('/text-edits/batch')) return a.request(url, init);
+    if (pathname.startsWith(buildProjectApiPath(second, '/files/')) || pathname === buildProjectApiPath(second, '/text-edits/batch')) return b.request(url, init);
+    if (pathname.startsWith(buildProjectApiPath(first, '/files/')) || pathname === buildProjectApiPath(first, '/text-edits/batch')) return a.request(url, init);
+    if (signedIn && (pathname.endsWith('/account/summary') || pathname === '/auth/session')) {
+      return Response.json({ authenticated: true, user: { id: 'ada', name: 'Ada' }, activeWorkspace: { id: 'ws' } });
+    }
     const projectId = searchParams.get('projectId');
     if (pathname === '/motion-api/projects') return Response.json({ activeId: first, projects: [first, second].map(id => ({ id, title: id })) });
     if (pathname === '/motion-api/preview/open') {
@@ -62,6 +69,7 @@ async function addCaption() {
     response.resolve();
     act(() => root.unmount());
     host.remove();
+    if (signedIn) setPrivateSwrIdentity(null);
     setCachedCloudDisklessMode(null);
     vi.unstubAllGlobals();
     history.replaceState(null, '', '/');
@@ -69,20 +77,89 @@ async function addCaption() {
   await act(async () => root.render(<I18nProvider initialLocale="en"><StudioHostContext.Provider value={{ AppFrame: CaptionFrame }}>
     <MotionApp />
   </StudioHostContext.Provider></I18nProvider>));
-  const input = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Caption text"]')!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, 'Opening');
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-  await act(async () => [...host.querySelectorAll('button')].find(node => node.textContent === 'Add captions')!.click());
-  await act(async () => vi.waitFor(() => expect(a.packets).toHaveLength(1)));
-  expect(await readStudioCaptionTracks(first, file)).toHaveLength(1);
-  expect(usePlayerStore.getState().elements.length).toBeGreaterThan(0);
   const settle = async (deny = false) => act(async () => {
     response.resolve(deny ? new Response(null, { status: 403 }) : undefined);
     await vi.waitFor(() => expect(getStudioSaveSnapshot(first).pending).toBe(0));
   });
-  return { first, second, settle, previews, a };
+  const input = () => host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Caption text"]')!;
+  const type = (value: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input(), value);
+    input().dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const submit = () => act(async () => [...host.querySelectorAll('button:not([role="tab"])')].find(node => node.textContent === 'Add captions')!.click());
+  return { first, second, settle, previews, a, b, input, type, submit };
+}
+
+async function visitProject(id: string) {
+  await go('/assets');
+  await go('/editor/' + id);
+}
+
+it('restores unsubmitted captions only in their project and submits them there once', async () => {
+  const { first, second, a, b, input, type, submit, settle } = await mountCaptions();
+  const duration = () => document.querySelector<HTMLInputElement>('input[aria-label="Duration (seconds)"]')!;
+  await type('Alpha\nOpening');
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(duration(), '4');
+    duration().dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await visitProject(second);
+  expect(input().value).toBe('');
+  expect(Number(duration().value)).toBe(3);
+  expect(desktopDraftStatus().state).toBe('unsaved');
+  await type('Beta');
+  await visitProject(first);
+  expect(input().value).toBe('Alpha\nOpening');
+  expect(Number(duration().value)).toBe(4);
+  expect(a.packets).toHaveLength(0);
+  await submit();
+  await act(async () => vi.waitFor(() => expect(a.packets).toHaveLength(1)));
+  await settle();
+  expect(a.files[file]).toContain('Alpha');
+  expect(a.files[file]).not.toContain('Beta');
+  expect(b.packets).toHaveLength(0);
+  await visitProject(second);
+  expect(input().value).toBe('Beta');
+  await type('');
+  await visitProject(first);
+  await act(async () => document.querySelector<HTMLButtonElement>('[role="tablist"][aria-label="Caption tools"] [role="tab"]')!.click());
+  expect(input().value).toBe('');
+  await type('Next caption');
+  await visitProject(second);
+  expect(input().value).toBe('');
+  await visitProject(first);
+  expect(input().value).toBe('Next caption');
+  expect(a.packets).toHaveLength(1);
+  await type('');
+  expect(desktopDraftStatus().state).toBe('saved');
+});
+
+it.each(['account switch', 'logout'])('retires mounted and parked caption drafts on %s', async reason => {
+  const { first, second, input, type } = await mountCaptions(true);
+  await act(async () => { setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' }); });
+  const owner = getPrivateSwrIdentity();
+  await type('Private A');
+  await visitProject(second);
+  expect(getPrivateSwrIdentity()).toBe(owner);
+  await type('Private B');
+  await act(async () => {
+    if (reason === 'logout') setPrivateSwrIdentity(null, true);
+    else setPrivateSwrIdentity({ userId: 'other', workspaceId: 'ws' });
+  });
+  expect(input().value).toBe('');
+  await visitProject(first);
+  expect(input().value).toBe('');
+});
+
+async function addCaption() {
+  const panel = await mountCaptions();
+  const { a, first } = panel;
+  await panel.type('Opening');
+  await panel.submit();
+  await act(async () => vi.waitFor(() => expect(a.packets).toHaveLength(1)));
+  expect(await readStudioCaptionTracks(first, file)).toHaveLength(1);
+  expect(usePlayerStore.getState().elements.length).toBeGreaterThan(0);
+  return panel;
 }
 
 it.each([false, true])('rolls back a rejected manual caption (visit Assets: %s)', async visit => {
