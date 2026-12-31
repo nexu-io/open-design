@@ -265,7 +265,7 @@ export function DramaAdStagePanel({
     </div>
   );
   const details = selectedRun && (
-    <div className="od-wa-task-details">
+    <div>
       {!showClips && allShots.length > 0 && <DramaSection title={t('Shots')}>
         {allShots.map(shot => <div key={shot.slot} className="od-wa-planned-shot">
           <strong>{dramaMediaLabel(shot.label, t)} · {t('{duration}s', { duration: shot.durationSec })}</strong>

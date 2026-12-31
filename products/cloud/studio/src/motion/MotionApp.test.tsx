@@ -2,6 +2,10 @@
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
+import { typeInComposer } from '../super-agent/motionComposer.test-utils';
+import { dispatchMotionToolbar } from './MotionStudioHost';
+import { buildStudioHash, parseStudioUrlStateFromHash } from '../utils/studioUrlState';
+import { navigateWorkspaceHistory, WORKSPACE_LOCATION_CHANGED } from '../utils/workspaceHistory';
 import { MotionApp } from './MotionApp';
 import { preloadMotionProjectEditor } from './MotionProjectEditor';
 import { resolveWorkspaceProject } from './resolveWorkspaceRoute';
@@ -254,7 +258,389 @@ it('resolves a bookmark without switching another page globally', async () => {
   expect(fetcher.mock.calls[1][1]).toEqual({ method: 'POST', signal: expect.any(AbortSignal), priority: 'high' });
 });
 
-it('mounts a cloud bookmark while the independent sidebar catalog is still pending', async () => {
+it.each(['server error', 'timeout', 'wrong project'])('blocks a new conversation until a failed lookup is retried (%s)', async failure => {
+  const sessionId = '22222222-2222-2222-2222-222222222222';
+  const artifact = { id: 'motion:' + id, projectId: id, title: 'Film', kind: 'motion-project' };
+  let attempts = 0;
+  let late!: (response: Response) => void;
+  const writes: string[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input), location.origin).pathname;
+    if (path.endsWith('/preview/open')) return Response.json({ projectId: id, sessionId, artifact });
+    if (path.endsWith('/agent-chat')) {
+      if (++attempts > 1) return Response.json({ projectId: id, chatId: null });
+      if (failure === 'timeout') return new Promise<Response>(resolve => { late = resolve; });
+      if (failure === 'wrong project') return Response.json({ projectId: 'other', chatId: null });
+      return Response.json({ error: 'Unavailable' }, { status: 503 });
+    }
+    if (init?.method === 'POST' && path.includes('/super-agent/')) writes.push(path);
+    return Response.json({ conversations: [], agents: [], items: [], games: [], models: [], runtimes: [], projects: [] });
+  }));
+  setCachedCloudDisklessMode(true);
+  history.replaceState(null, '', '/editor/' + id);
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<I18nProvider><MotionApp /></I18nProvider>));
+    const retry = () => container.querySelector<HTMLButtonElement>('.om-recovery-actions button[data-primary]');
+    await vi.waitFor(() => expect(retry()).toBeTruthy(), { timeout: 8000 });
+    expect(container.querySelector('.om-sa-composer-editor')).toBeNull();
+    expect(container.querySelector('.motion-home-navigation button')).toBeTruthy();
+    expect(container.querySelector('.om-recovery-actions a')?.getAttribute('href')).toBe('/editor');
+    await act(async () => retry()!.click());
+    await vi.waitFor(() => expect(container.querySelector('.om-sa-composer-editor')).toBeTruthy());
+    if (failure === 'timeout') {
+      await act(async () => late(Response.json({ projectId: id, chatId: 'stale-chat' })));
+    }
+    expect(attempts).toBe(2);
+    expect(container.querySelector('.om-sa-stream-title')?.textContent).toContain('Film');
+    expect(writes).toEqual([]);
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    setCachedCloudDisklessMode(null);
+    history.replaceState(null, '', '/');
+  }
+}, 15000);
+
+it.each([
+  ['existing-chat', 'mount return'], ['existing-chat', 'mount settings'],
+  [null, 'accepted idle'], [null, 'accepted running'],
+  [null, 'return without chat'], [null, 'return with another chat'],
+  [null, 'viewer'], ['existing-chat', 'viewer'], ['deleted-chat', 'viewer'],
+  [null, 'new task'], ['existing-chat', 'new task'], [null, 'first send'], [null, 'reload'], [null, 'pending navigation'], [null, 'rejected navigation'],
+] as const)('opens the cloud editor inside Agent with conversation %s and protects edits during %s', async (chatId, scenario) => {
+  const sessionId = '22222222-2222-2222-2222-222222222222';
+  const project = { id: 'motion:' + id, projectId: id, title: 'Film', kind: 'motion-project', createdAt: 1, updatedAt: 1 };
+  const historyText = 'Keep the original titles';
+  const conversation = {
+    id: chatId, title: 'Film chat', engine: 'codex', state: 'idle', createdAt: 1, updatedAt: 1,
+    messages: [{ id: 'user', role: 'user', text: historyText, createdAt: 1 }], approvals: [],
+    artifacts: [project, { ...project, id: 'other', projectId: 'other', title: 'Other film' },
+      { id: 'model-catalog', kind: 'model-catalog', title: 'Game asset catalog', createdAt: 2, updatedAt: 2, assetPresentationAt: 2 }],
+    activeArtifactId: 'model-catalog',
+  };
+  const mounted = scenario === 'mount return' || scenario === 'mount settings';
+  if (mounted) conversation.artifacts = [];
+  const accepted = scenario === 'accepted idle' || scenario === 'accepted running';
+  const returning = scenario === 'return without chat' || scenario === 'return with another chat';
+  const createFirst = scenario === 'first send' || returning;
+  let lookupChatId = chatId;
+  if (createFirst || accepted) setCloudAuthHint('authenticated');
+  const created = { ...conversation, state: scenario === 'accepted running' ? 'running' : 'idle', id: 'created-chat', artifacts: [project], activeArtifactId: project.id };
+  const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), location.origin);
+    if ((createFirst || accepted) && url.pathname.endsWith('/settings/agents')) {
+      return Response.json({ agents: [{ id: 'codex', label: 'Codex', installed: true, auth: 'signed-in', models: [{ id: 'gpt-5', label: 'GPT-5' }] }] });
+    }
+    if ((createFirst || accepted) && url.pathname.endsWith('/account/summary')) {
+      return Response.json({ authenticated: true, user: { id: 'test-user' }, activeWorkspace: { id: 'test-workspace' }, billing: { plan: 'free' } });
+    }
+    if (url.pathname.endsWith('/chats') && init?.method === 'POST') return Response.json({ conversation: created, turnStarted: true });
+    if (url.pathname.endsWith('/chats/created-chat')) return Response.json({ conversation: created });
+    if (url.pathname.endsWith('/preview/open')) return Response.json({ projectId: id, sessionId, artifact: project });
+    if (url.pathname.endsWith('/agent-chat')) return Response.json({ projectId: id, chatId: lookupChatId });
+    if (url.pathname.endsWith('/chats/existing-chat')) return Response.json({ conversation });
+    if (url.pathname.endsWith('/chats/deleted-chat')) return Response.json({ error: 'Gone' }, { status: 404 });
+    if (url.pathname.endsWith('/projects')) return Response.json({ activeId: id, projects: [{ id, title: project.title }] });
+    if (url.pathname.endsWith('/project/status')) return Response.json({ projectId: id, revision: 'one' });
+    return Response.json({ conversations: [], agents: [], items: [], games: [], models: [], runtimes: [] });
+  });
+  vi.stubGlobal('fetch', fetcher);
+  setCachedCloudDisklessMode(true);
+  const saved = { ...parseStudioUrlStateFromHash(''), activeCompPath: 'comps/剪辑 & title.html', currentTime: 12.125, selection: { id: 'x'.repeat(4096) } };
+  const updated = { ...saved, currentTime: 19.625, selection: { id: 'title' } };
+  history.replaceState(null, '', '/editor/' + id + (scenario === 'reload' ? buildStudioHash(id, saved) : ''));
+  const container = document.createElement('div');
+  document.body.append(container);
+  const root = createRoot(container);
+  try {
+    await act(async () => root.render(<I18nProvider><MotionApp /></I18nProvider>));
+    await vi.waitFor(async () => {
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 10)); });
+      const src = container.querySelector<HTMLIFrameElement>('.om-sa-viewer iframe')?.src;
+      expect(src).toContain('project=' + id);
+      expect(src).toContain('superAgent=1');
+      // The timeline and conversation messages load independently.
+      expect(container.querySelector('.om-sa-center-slot')?.textContent).toContain(chatId === 'existing-chat' ? historyText : 'Film');
+    }, { timeout: 5000 });
+    expect(container.querySelector('[data-viewer-project]')).toBeNull();
+    expect(container.querySelector('.om-sa-showcase-card')).toBeNull();
+    expect([...container.querySelectorAll('.om-sa-viewer-tab-btn')].map(tab => tab.textContent)).toEqual(['Film']);
+    if (createFirst) {
+      await typeInComposer(container.querySelector<HTMLElement>('.om-sa-composer-editor')!, 'Add a scene');
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-composer button[type="submit"], .om-sa-composer button[aria-label="Send"]')!.click());
+      await vi.waitFor(() => expect(container.querySelector('.om-sa-center-slot')?.textContent).toContain(historyText));
+      await vi.waitFor(() => expect(location.href).toContain('created-chat'));
+    }
+    const frame = container.querySelector<HTMLIFrameElement>('.om-sa-viewer iframe')!;
+    if (scenario === 'reload') {
+      const initial = frame.src;
+      expect(parseStudioUrlStateFromHash(new URL(initial).hash)).toMatchObject(saved);
+      await act(async () => {
+        frame.contentWindow!.history.replaceState(null, '', '#loading');
+        await navigateWorkspaceHistory(buildStudioHash(id, updated));
+        frame.contentWindow!.history.replaceState(null, '', buildStudioHash(id, saved));
+        frame.contentWindow!.dispatchEvent(new Event(WORKSPACE_LOCATION_CHANGED));
+        frame.dispatchEvent(new Event('load'));
+      });
+      expect(frame.contentWindow!.location.hash).toBe(buildStudioHash(id, updated));
+      expect(location.hash).toBe(buildStudioHash(id, updated));
+      await act(async () => { await navigateWorkspaceHistory(buildStudioHash(id, saved)); });
+      const change = async (projectId: string) => {
+        await act(async () => {
+          frame.contentWindow!.history.replaceState(null, '', buildStudioHash(projectId, updated));
+          frame.contentWindow!.dispatchEvent(new Event(WORKSPACE_LOCATION_CHANGED));
+        });
+      };
+      await change('other');
+      expect(location.hash).toBe(buildStudioHash(id, saved));
+      await change(id);
+      expect(location.hash).toBe(buildStudioHash(id, updated));
+      expect(container.querySelector('.om-sa-viewer iframe') === frame).toBe(true);
+      expect(frame.src).toBe(initial);
+      const seek = vi.fn();
+      frame.contentWindow!.addEventListener('hashchange', seek);
+      await act(async () => { await navigateWorkspaceHistory(buildStudioHash(id, saved)); });
+      // happy-dom also queues native hashchange events for history.replaceState.
+      expect(seek).toHaveBeenCalledWith(expect.objectContaining({ newURL: frame.contentWindow!.location.href }));
+      expect(parseStudioUrlStateFromHash(frame.contentWindow!.location.hash)).toMatchObject(saved);
+      expect(container.querySelector('.om-sa-viewer iframe') === frame).toBe(true);
+      await change(id);
+    }
+    const pausePlayback = vi.fn();
+    const beforeViewChange = vi.fn(async () => {});
+    const doc = frame.contentDocument!;
+    const navigationSlot = doc.createElement('div');
+    const shareSlot = doc.createElement('div');
+    const menuSlot = doc.createElement('div');
+    doc.body.append(navigationSlot, shareSlot, menuSlot);
+    await act(async () => {
+      dispatchMotionToolbar(frame, {
+        navigationSlot, shareSlot, menuSlot, beforeViewChange, pausePlayback,
+        layout: { disabled: false, selectedPreset: 'edit', selectPreset: vi.fn() },
+      });
+    });
+    const workspaceButton = () => navigationSlot.querySelector<HTMLButtonElement>('button[aria-label="Projects"]');
+    expect(workspaceButton()).toBeTruthy();
+    const more = menuSlot.querySelector<HTMLButtonElement>('button[aria-label="Browser options"]')!;
+    await act(async () => more.click());
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    const press = (element: Element) => act(async () => {
+      element.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+    });
+    await press(more.querySelector('svg')!);
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    await press(doc.body);
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    const preview = doc.createElement('iframe');
+    doc.body.append(preview);
+    await act(async () => more.click());
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    await act(async () => {
+      preview.focus();
+      frame.contentWindow!.dispatchEvent(new Event('blur'));
+    });
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    preview.remove();
+    const chatPane = container.querySelector<HTMLElement>('.om-sa-center-slot')!;
+    expect(chatPane.dataset.motionAutoWidth).toBe('true');
+    const widenChat = () => act(async () => {
+      container.querySelector('.om-sa-resizer')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    await widenChat();
+    expect(chatPane.dataset.motionAutoWidth).toBeUndefined();
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-app-sidebar-slot button[aria-label="Collapse sidebar"]')!.click());
+    expect(chatPane.dataset.motionAutoWidth).toBe('true');
+    await act(async () => chatPane.querySelector<HTMLButtonElement>('button[aria-label="Open sidebar"]')!.click());
+    await widenChat();
+    expect(chatPane.dataset.motionAutoWidth).toBeUndefined();
+    await act(async () => workspaceButton()!.click());
+    const stage = frame.closest('.om-sa-viewer-stage')!;
+    const drawer = stage.querySelector('.motion-sidebar-drawer');
+    expect(stage.querySelector('.motion-sidebar-backdrop')).toBeTruthy();
+    expect(document.querySelectorAll('.motion-sidebar-drawer')).toHaveLength(1);
+    expect(container.querySelector('.om-sa-center-slot')?.closest('[inert], [aria-hidden="true"]')).toBeNull();
+    const composer = container.querySelector<HTMLElement>('.om-sa-center-slot .om-sa-composer-editor')!;
+    expect(composer.getAttribute('contenteditable')).toBe('true');
+    expect(composer.closest('[inert], [aria-hidden="true"]')).toBeNull();
+    expect(drawer?.querySelector('[aria-current="page"]')?.textContent).toContain('Film');
+    expect(drawer?.querySelector('input[type="search"]')).toBeTruthy();
+    expect(drawer?.querySelector('button[aria-label="New project"]')).toBeTruthy();
+    await act(async () => drawer!.querySelector<HTMLButtonElement>('button[aria-label="Close project list"]')!.click());
+    expect(document.querySelector('.motion-sidebar-drawer:not([data-closed])')).toBeNull();
+    expect(chatPane.dataset.motionAutoWidth).toBe('true');
+    const pendingField = doc.createElement('input');
+    pendingField.value = 'Unsaved title';
+    doc.body.append(pendingField);
+    const assertPending = () => {
+      expect(container.querySelector('.om-sa-viewer iframe') === frame).toBe(true);
+      expect(frame.contentDocument?.contains(pendingField)).toBe(true);
+      expect(pendingField.value).toBe('Unsaved title');
+    };
+    if (mounted) {
+      if (scenario === 'mount settings') await act(async () => { await navigateWorkspaceHistory('/settings/general'); });
+      const original = location.href;
+      beforeViewChange.mockRejectedValueOnce(new Error('Save refused'));
+      await act(async () => { await navigateWorkspaceHistory('/agent/existing-chat'); });
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalledTimes(1));
+      expect(location.href).toBe(original);
+      assertPending();
+      return;
+    }
+    if (accepted) {
+      const submit = () => act(async () => container.querySelector<HTMLButtonElement>('.om-sa-composer button[type="submit"], .om-sa-composer button[aria-label="Send"]')!.click());
+      const creations = () => fetcher.mock.calls.filter(([url, init]) => String(url).endsWith('/chats') && init?.method === 'POST');
+      await typeInComposer(composer, 'Add a scene');
+      beforeViewChange.mockRejectedValueOnce(new Error('Save refused'));
+      await submit();
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalledTimes(1));
+      expect(creations()).toHaveLength(0);
+      assertPending();
+      beforeViewChange.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Save refused'));
+      await submit();
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalledTimes(3));
+      expect(creations()).toHaveLength(1);
+      expect(location.pathname).toBe('/editor/' + id);
+      const original = location.href;
+      await act(async () => { await navigateWorkspaceHistory('/settings/general'); });
+      await vi.waitFor(() => expect(document.querySelector('.om-settings-main')).toBeTruthy());
+      await act(async () => { await navigateWorkspaceHistory(original); });
+      await vi.waitFor(() => expect(document.querySelector('.om-settings-main')).toBeNull());
+      assertPending();
+      expect(container.querySelector('.om-sa-center-slot')?.textContent).toContain(historyText);
+      return;
+    }
+    if (returning) {
+      lookupChatId = scenario === 'return with another chat' ? 'existing-chat' : null;
+      const backToFilm = () => act(async () => { await navigateWorkspaceHistory('/editor/' + id); });
+      beforeViewChange.mockRejectedValueOnce(new Error('Save refused'));
+      await backToFilm();
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalledTimes(1));
+      expect(location.href).toContain('created-chat');
+      assertPending();
+      await backToFilm();
+      await vi.waitFor(() => expect(location.pathname).toBe('/editor/' + id));
+      expect(beforeViewChange).toHaveBeenCalledTimes(2);
+      await vi.waitFor(() => expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith('/agent-chat')).length).toBeGreaterThan(1));
+      return;
+    }
+    if (scenario === 'pending navigation' || scenario === 'rejected navigation') {
+      let finish!: () => void;
+      beforeViewChange.mockImplementationOnce(() => new Promise<void>((resolve, reject) => {
+        finish = scenario === 'rejected navigation' ? () => reject(new Error('Save refused')) : resolve;
+      }));
+      await act(async () => { await navigateWorkspaceHistory('/assets'); });
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalledTimes(1));
+      await act(async () => {
+        frame.contentWindow!.history.replaceState(null, '', buildStudioHash(id, updated));
+        frame.contentWindow!.dispatchEvent(new Event(WORKSPACE_LOCATION_CHANGED));
+      });
+      assertPending();
+      await act(async () => finish());
+      if (scenario === 'rejected navigation') {
+        await vi.waitFor(() => expect(location.hash).toBe(buildStudioHash(id, updated)));
+        assertPending();
+        return;
+      }
+      await vi.waitFor(() => expect(location.pathname).toBe('/assets'));
+      return;
+    }
+    if (scenario === 'new task' || scenario === 'reload') {
+      const navigate = async () => {
+        const button = scenario === 'new task'
+          ? container.querySelector<HTMLButtonElement>('.om-app-sidebar-new-task')
+          : doc.querySelector<HTMLButtonElement>('button[aria-label="Reload"]') ?? container.querySelector<HTMLButtonElement>('button[aria-label="Reload"]');
+        expect(button).toBeTruthy();
+        await act(async () => button!.click());
+      };
+      let rejectSave!: (error: Error) => void;
+      beforeViewChange.mockImplementationOnce(() => new Promise<void>((_, reject) => { rejectSave = reject; }));
+      await navigate();
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalledTimes(1));
+      assertPending();
+      await act(async () => rejectSave(new Error('Save refused')));
+      assertPending();
+      expect(location.pathname).toBe('/editor/' + id);
+      await navigate();
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalledTimes(2));
+      await vi.waitFor(() => {
+        if (scenario === 'new task') {
+          expect(location.pathname).toBe('/agent');
+          expect(container.querySelector('.om-sa-home')).toBeTruthy();
+        } else {
+          const fresh = container.querySelector<HTMLIFrameElement>('.om-sa-viewer iframe');
+          expect(fresh?.src).toContain('project=' + id);
+          expect(fresh === frame).toBe(false);
+          expect(parseStudioUrlStateFromHash(new URL(fresh!.src).hash)).toMatchObject(updated);
+        }
+      });
+      return;
+    }
+    beforeViewChange.mockRejectedValue(new Error('Save refused'));
+    for (const selector of ['.om-sa-new-tab-btn', '.om-sa-close-viewer', '.om-sa-viewer-toggle']) {
+      beforeViewChange.mockClear();
+      await act(async () => container.querySelector<HTMLButtonElement>(selector)!.click());
+      expect(beforeViewChange).toHaveBeenCalledTimes(1);
+      assertPending();
+    }
+    const editorUrl = location.href;
+    if (scenario === 'first send') {
+      beforeViewChange.mockClear();
+      await act(async () => { await navigateWorkspaceHistory('/assets'); });
+      await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalled());
+      expect(location.href).toBe(editorUrl);
+      assertPending();
+    }
+    await act(async () => { await navigateWorkspaceHistory('/settings/general'); });
+    await vi.waitFor(() => expect(document.querySelector('.om-settings-main')).toBeTruthy());
+    assertPending();
+    expect(pausePlayback).toHaveBeenCalled();
+    beforeViewChange.mockClear();
+    await act(async () => { await navigateWorkspaceHistory('/assets'); });
+    await vi.waitFor(() => expect(beforeViewChange).toHaveBeenCalled());
+    expect(location.pathname).toContain('/settings');
+    assertPending();
+    await act(async () => { await navigateWorkspaceHistory(editorUrl); });
+    await vi.waitFor(() => expect(document.querySelector('.om-settings-main')).toBeNull());
+    assertPending();
+    beforeViewChange.mockClear().mockResolvedValue(undefined);
+    if (scenario === 'first send') {
+      await act(async () => { await navigateWorkspaceHistory('/assets'); });
+      await vi.waitFor(() => expect(location.pathname).toBe('/assets'));
+      expect(beforeViewChange).toHaveBeenCalledTimes(1);
+      return;
+    }
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="View in full screen"]')!.click());
+    expect(container.querySelector('[data-viewer-expanded]')).toBeTruthy();
+    await act(async () => workspaceButton()!.click());
+    expect(stage.querySelector('.motion-sidebar-drawer')).toBeTruthy();
+    await act(async () => stage.querySelector<HTMLElement>('.motion-sidebar-backdrop')!.click());
+    expect(stage.querySelector('.motion-sidebar-drawer:not([data-closed])')).toBeNull();
+    await act(async () => workspaceButton()!.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-new-tab-btn')!.click());
+    expect(beforeViewChange).toHaveBeenCalledTimes(1);
+    expect(stage.querySelector('.motion-sidebar-drawer')).toBeNull();
+    const catalog = [...container.querySelectorAll<HTMLButtonElement>('.om-sa-newtab-shortcuts button')]
+      .find(button => button.textContent?.includes('Game asset catalog'));
+    expect(catalog).toBeTruthy();
+    await act(async () => catalog!.click());
+    expect(stage.querySelector('.om-model-catalog')).toBeTruthy();
+    expect(container.querySelectorAll('.om-sa-viewer-tab-btn')).toHaveLength(2);
+    expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/projects/' + id + '/agent-chat'))).toBe(true);
+    expect(fetcher.mock.calls.filter(([url, init]) => String(url).includes('/chats') && init?.method === 'POST')).toHaveLength(0);
+    expect(preloadMotionProjectEditor).not.toHaveBeenCalled();
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    if (createFirst || accepted) setCloudAuthHint(null);
+    setCachedCloudDisklessMode(null);
+    history.replaceState(null, '', '/');
+  }
+});
+
+it.each(['embed=1', 'hostChrome=1', 'utm_source=local_agent&utm_medium=mcp'])('preserves direct loading for plugin links with %s while the sidebar catalog is pending', async flags => {
   const session = '22222222-2222-2222-2222-222222222222';
   const artifact = { id: '33333333-3333-3333-3333-333333333333', projectId: id, title: 'Film', kind: 'motion-project' };
   let confirmProject!: (response: Response) => void;
@@ -265,12 +651,13 @@ it('mounts a cloud bookmark while the independent sidebar catalog is still pendi
   });
   vi.stubGlobal('fetch', fetcher);
   setCachedCloudDisklessMode(true);
-  history.replaceState(null, '', '/?project=' + id);
+  history.replaceState(null, '', '/editor/' + id + '?session=' + session + '&openArtifact=1&' + flags + '#project/' + id);
   const container = document.createElement('div');
   document.body.append(container);
   const root = createRoot(container);
   try {
     await act(async () => root.render(<I18nProvider><MotionApp /></I18nProvider>));
+    expect(fetcher.mock.calls.some(([url]) => url.includes('/agent-chat'))).toBe(false);
     expect(preloadMotionProjectEditor).toHaveBeenCalledOnce();
     const openCall = fetcher.mock.calls.findIndex(([url]) => url.includes('/preview/open'));
     expect(fetcher.mock.invocationCallOrder[openCall]).toBeLessThan(vi.mocked(preloadMotionProjectEditor).mock.invocationCallOrder[0]);
@@ -474,7 +861,7 @@ it('keeps chrome, sidebar search and geometry mounted while replacing only the p
   }
 });
 
-it('uses the authorized sidebar activation to mount its target without another preview open', async () => {
+it('uses the embedded authorized sidebar activation to mount its target without another preview open', async () => {
   const other = '22222222-2222-2222-2222-222222222222';
   const session = '33333333-3333-3333-3333-333333333333';
   const meta = document.createElement('meta');
@@ -483,7 +870,7 @@ it('uses the authorized sidebar activation to mount its target without another p
   meta.dataset.editorOpen = '1';
   document.head.append(meta);
   setCachedCloudDisklessMode(true);
-  history.replaceState(null, '', '/?project=' + id);
+  history.replaceState(null, '', '/?embed=1&project=' + id);
   const projects = [{ id, title: 'First' }, { id: other, title: 'Target' }];
   const result = (projectId: string) => ({
     projectId, sessionId: session,

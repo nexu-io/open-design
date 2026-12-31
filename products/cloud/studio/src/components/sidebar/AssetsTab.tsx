@@ -1,4 +1,7 @@
+import { RemixIcon } from '../../icons/RemixIcons';
 import { Button } from 'open-design-ui/button';
+import { Menu, MenuRadioGroup, MenuRadioItem } from "../ui/Menu";
+import { useCloudMotionEditor } from "../../motion/cloudMotionEntry";
 import { FileListError, FileListLoading } from "./FileListLoading";
 import { AssetImportMenu } from '../../motion/AssetLibraryImport';
 import { useFileManagerContextOptional } from '../../contexts/FileManagerContext';
@@ -9,6 +12,8 @@ import { useMvpEditor } from "../../motion/StudioHost";
 import { useI18n } from "../../i18n/I18n";
 import { useMediaGateway } from "../../motion/MediaGatewayContext";
 import { mediaPopoverAnchor } from "../../motion/mediaPopoverPosition";
+import { useCloudDisklessMode } from "../../utils/cloudRuntime";
+import "../../styles/mediaCardGrid.css";
 import { buildProjectApiPath } from "../../utils/projectRouting";
 // fallow-ignore-file code-duplication
 import { memo, useState, useCallback, useRef, useMemo, useEffect, useId } from "react";
@@ -132,6 +137,35 @@ function EmptyState({
   );
 }
 
+type AssetFilter = MediaCategory | "all";
+const CLOUD_ASSET_ORDER: MediaCategory[] = ["video", "images", "audio", "fonts"];
+
+function CloudAssetFilter({ filter, counts, chooseFilter }: {
+  filter: AssetFilter;
+  counts: Record<string, number>;
+  chooseFilter: (value: AssetFilter) => void;
+}) {
+  const { t } = useI18n();
+  const filters: AssetFilter[] = ["all", ...CLOUD_ASSET_ORDER];
+  return (
+    <Menu modal={false} align="end" tooltip={t("Filter")} aria-label={t("Media type")}
+      trigger={<Button type="button" variant="ghost" aria-label={t("Filter")}
+        className={`om-asset-filter shrink-0 gap-0 px-1 ${filter === "all" ? "" : "bg-panel-input"}`}>
+        <RemixIcon name="filter-3-line" size={16} /><RemixIcon name="arrow-down-s-line" size={12} />
+      </Button>}>
+      <MenuRadioGroup value={filter} onValueChange={value => chooseFilter(value as AssetFilter)}>
+        {filters.map(id => <MenuRadioItem key={id} value={id} closeOnClick disabled={!counts[id] && id !== "all"}
+          className="gap-2 [&>span:first-child]:flex-1">
+          <span className="flex items-center justify-between gap-3">
+            <span>{id === "all" ? t("All") : t(CATEGORY_LABELS[id])}</span>
+            <span className="text-text-3 tabular-nums">{counts[id]}</span>
+          </span>
+        </MenuRadioItem>)}
+      </MenuRadioGroup>
+    </Menu>
+  );
+}
+
 export const AssetsTab = memo(function AssetsTab({
   projectId,
   assets,
@@ -150,6 +184,8 @@ export const AssetsTab = memo(function AssetsTab({
   const fileManager = useFileManagerContextOptional();
   const importBatch = fileManager?.importBatch?.projectId === projectId ? fileManager.importBatch : null;
   const mvp = useMvpEditor();
+  const cloud = useCloudDisklessMode();
+  const cloudEditor = useCloudMotionEditor();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const projectRef = useRef(projectId);
@@ -159,9 +195,9 @@ export const AssetsTab = memo(function AssetsTab({
   const [dragOver, setDragOver] = useState(false);
   const [copyFeedback, setCopyFeedback] = useState<CopyFeedback>(null);
   const [importing, setImporting] = useState(false);
-  const [activeFilter, setActiveFilter] = useState<MediaCategory | "all">("all");
+  const [activeFilter, setActiveFilter] = useState<AssetFilter>("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const chooseFilter = (next: MediaCategory | "all") => {
+  const chooseFilter = (next: AssetFilter) => {
     if (next !== activeFilter) trackStudioClick("assets", "asset_filter", projectId, undefined, clickOption(next));
     setActiveFilter(next);
   };
@@ -217,8 +253,7 @@ export const AssetsTab = memo(function AssetsTab({
   const usages = useMemo(() => timelineProjectId && timelineProjectId !== projectId ? new Map() : deriveAssetUsages(elements, clipManifest, projectId, activePath), [elements, clipManifest, projectId, activePath, timelineProjectId]);
   const usedPaths = useMemo(() => new Set<string>(usages.keys()), [usages]);
 
-  // Unfiltered pool — header controls (search, chips) are gated on THIS, not
-  // the search-filtered list, so a no-match query can't unmount its own input.
+  // Keep the search and filters available even when no assets match the query.
   const allMediaAssets = useMemo(
     () => assets.filter((a) => MEDIA_EXT.test(a) || FONT_EXT.test(a)),
     [assets],
@@ -261,10 +296,51 @@ export const AssetsTab = memo(function AssetsTab({
     for (const cat of FILTER_ORDER) c[cat] = categorized[cat].length;
     return c;
   }, [mediaAssets, categorized]);
-  const visibleCategories =
-    activeFilter === "all"
-      ? FILTER_ORDER.filter((c) => categorized[c].length > 0)
-      : [activeFilter as MediaCategory].filter((c) => categorized[c].length > 0);
+  const importMenu = onImport && (
+    <AssetImportMenu
+      projectId={projectId}
+      compact={cloudEditor}
+      triggerLabel={cloud ? t("Import assets") : undefined}
+      importing={importing || Boolean(importBatch?.busy)}
+      onUpload={() => fileInputRef.current?.click()}
+      onImported={onLibraryImport ? handleLibraryImport : undefined}
+    />
+  );
+  const categoryOrder = cloudEditor ? CLOUD_ASSET_ORDER : FILTER_ORDER;
+  const visibleCategories = (activeFilter === "all" ? categoryOrder : [activeFilter])
+    .filter((cat) => categorized[cat].length > 0);
+  // Color is a presentation hint only. Never guess a voice role from a filename.
+  const voiceovers = useMemo(() => {
+    const paths = new Set<string>();
+    if (!cloudEditor || (timelineProjectId && timelineProjectId !== projectId)) return paths;
+    for (const element of elements) {
+      if (element.timelineRole !== "voiceover" || !element.src) continue;
+      const path = assetSourcePath(element.src, element.sourceFile ?? activePath, projectId);
+      if (path) paths.add(path);
+    }
+    return paths;
+  }, [cloudEditor, elements, projectId, activePath, timelineProjectId]);
+
+  const renderCategory = (cat: MediaCategory) => categorized[cat].map(asset => {
+    const props = {
+      asset, displayName: assetNames?.[asset], used: usedPaths.has(asset),
+      onCopy: handleCopyPath, copyFeedback, onDelete, onRename, onAddAssetToTimeline,
+    };
+    const serverMeta = fileManager?.assetMetadata?.[asset];
+    const optimizing = serverMeta?.optimizationStatus === "optimizing";
+    const meta = manifest.get(asset);
+    if (cat === "audio") {
+      return <AudioRow key={asset} {...props} projectId={projectId} compact={cloud}
+        cloudEditor={cloudEditor} voiceover={voiceovers.has(asset)} coverDuration={serverMeta?.duration}
+        usages={usages.get(asset)} onRevealUsage={reveal} optimizing={optimizing} meta={meta} />;
+    }
+    if (cat === "fonts") {
+      return <FontRow key={asset} {...props} previewProjectId={cloudEditor ? projectId : undefined} />;
+    }
+    return <AssetCard key={asset} {...props} projectId={projectId} cloudEditor={cloudEditor}
+      duration={meta?.duration ?? serverMeta?.duration} optimizing={optimizing} />;
+  });
+
   return (
     <div
       className={`flex-1 flex flex-col min-h-0 transition-colors ${dragOver ? "bg-studio-accent/5" : ""}`}
@@ -275,8 +351,9 @@ export const AssetsTab = memo(function AssetsTab({
       onDragLeave={() => setDragOver(false)}
       onDrop={handleDrop}
     >
-      <div className={`shrink-0 space-y-1.5 border-b ${mvp ? "border-transparent" : "border-panel-border"} px-2 py-2`} data-assets-toolbar>
-        <div className="flex items-center gap-1.5">
+      <div className={`shrink-0 space-y-1.5 border-b ${mvp ? "border-transparent" : "border-panel-border"} px-2 py-2`} data-assets-toolbar data-cloud-asset-tools={cloudEditor || undefined}>
+        <div className="om-asset-tool-row flex items-center gap-1.5">
+          {cloudEditor && importMenu}
           <SearchInput
             value={searchQuery}
             onChange={(e) => {
@@ -285,10 +362,18 @@ export const AssetsTab = memo(function AssetsTab({
             }}
             placeholder={t("Search assets...")}
             aria-label={t("Search assets")}
-            className="min-w-0 flex-1"
+            className={cloud ? "om-asset-tool-search min-w-0 flex-1 h-ctl bg-panel-input" : "min-w-0 flex-1"}
           />
-          {onImport && <AssetImportMenu projectId={projectId} importing={importing || Boolean(importBatch?.busy)} onUpload={() => fileInputRef.current?.click()} onImported={onLibraryImport ? handleLibraryImport : undefined} />}
+          {cloudEditor
+            ? <CloudAssetFilter filter={activeFilter} counts={counts} chooseFilter={chooseFilter} />
+            : importMenu}
         </div>
+        {cloudEditor && activeFilter !== "all" && (
+          <Button variant="ghost" type="button" size="sm" className="gap-1 bg-panel-bg-soft" onClick={() => chooseFilter("all")}>
+            {t(CATEGORY_LABELS[activeFilter])} {counts[activeFilter]}
+            <RemixIcon name="close-line" size={12} />
+          </Button>
+        )}
         {!mvp && onImport && mediaGateway && <Button variant="plain" className="motion-asset-generate" onClick={event => mediaGateway.openGenerator({ anchor: mediaPopoverAnchor(event.currentTarget) })}>{t("Generate media")}</Button>}
         {onImport && (
           <input
@@ -307,7 +392,7 @@ export const AssetsTab = memo(function AssetsTab({
         )}
 
         {/* Filter chips */}
-        {allMediaAssets.length > 0 && (
+        {!cloudEditor && allMediaAssets.length > 0 && (
           <div className="flex gap-1.5 flex-wrap">
             <FilterChip
               onClick={() => chooseFilter("all")}
@@ -338,6 +423,8 @@ export const AssetsTab = memo(function AssetsTab({
         aria-label={t("Project assets")}
         tabIndex={0}
         data-assets-list
+        data-cloud-assets={cloud || undefined}
+        data-cloud-asset-list={cloudEditor || undefined}
         ref={listRef}
       >
         {fileManager && fileManager.pendingImports.length > 0 && (
@@ -362,6 +449,12 @@ export const AssetsTab = memo(function AssetsTab({
         />}
         {loading && !assets.length ? <FileListLoading /> : error && !assets.length ? <FileListError onRetry={onRetry} /> : mediaAssets.length === 0 ? (
           <EmptyState searchQuery={searchQuery} onClearSearch={() => setSearchQuery("")} />
+        ) : cloudEditor && visibleCategories.length === 0 ? (
+          <p className="p-3 text-center text-step-11 text-text-3">{t("No matching assets")}</p>
+        ) : cloudEditor ? (
+          <div className="hf-media-card-grid grid pb-1">
+            {visibleCategories.flatMap(renderCategory)}
+          </div>
         ) : (
           visibleCategories.map((cat) => (
             <div key={cat} className="mb-1" data-assets-category={cat}>
@@ -387,64 +480,11 @@ export const AssetsTab = memo(function AssetsTab({
               )}
               <div id={`${groupId}-${cat}`} hidden={collapsedCategories.has(cat)}>
                 {!collapsedCategories.has(cat) && (
-                  <>
-                    {cat === "audio" &&
-                      categorized[cat].map((a) => (
-                        <AudioRow
-                          key={a}
-                          projectId={projectId}
-                          asset={a}
-                          usages={usages.get(a)}
-                          onRevealUsage={reveal}
-                          displayName={assetNames?.[a]}
-                          used={usedPaths.has(a)}
-                          optimizing={fileManager?.assetMetadata?.[a]?.optimizationStatus === "optimizing"}
-                          meta={manifest.get(a)}
-                          onCopy={handleCopyPath}
-                          copyFeedback={copyFeedback}
-                          onDelete={onDelete}
-                          onRename={onRename}
-                          onAddAssetToTimeline={onAddAssetToTimeline}
-                        />
-                      ))}
-                    {(cat === "images" || cat === "video") && (
-                      <div className="hf-media-card-grid pb-1">
-                        {categorized[cat].map((a) => {
-                          const serverMeta = fileManager?.assetMetadata?.[a];
-                          return (
-                            <AssetCard
-                              key={a}
-                              projectId={projectId}
-                              asset={a}
-                              displayName={assetNames?.[a]}
-                              used={usedPaths.has(a)}
-                              duration={manifest.get(a)?.duration ?? serverMeta?.duration}
-                              optimizing={serverMeta?.optimizationStatus === "optimizing"}
-                              onCopy={handleCopyPath}
-                              copyFeedback={copyFeedback}
-                              onDelete={onDelete}
-                              onRename={onRename}
-                              onAddAssetToTimeline={onAddAssetToTimeline}
-                            />
-                          );
-                        })}
-                      </div>
-                    )}
-                    {cat === "fonts" &&
-                      categorized[cat].map((a) => (
-                        <FontRow
-                          key={a}
-                          asset={a}
-                          displayName={assetNames?.[a]}
-                          used={usedPaths.has(a)}
-                          onCopy={handleCopyPath}
-                          copyFeedback={copyFeedback}
-                          onDelete={onDelete}
-                          onRename={onRename}
-                          onAddAssetToTimeline={onAddAssetToTimeline}
-                        />
-                      ))}
-                  </>
+                  cat === "images" || cat === "video" ? (
+                    <div className={cloud ? "hf-media-card-grid grid pb-1" : "hf-media-card-grid pb-1"}>
+                      {renderCategory(cat)}
+                    </div>
+                  ) : renderCategory(cat)
                 )}
               </div>
             </div>

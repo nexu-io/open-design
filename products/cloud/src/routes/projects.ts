@@ -42,6 +42,7 @@ export interface ProjectsRouterDeps {
   readonly archives?: ProjectArchiveService;
   readonly catalog?: Pick<CatalogPort, 'cloneTemplateToProject'>;
   readonly exports?: Pick<ExportService, 'listProjectExports'>;
+  readonly findMotionProjectChat?: (auth: AuthContext, projectId: string) => Promise<string | null>;
   readonly resolveActiveAgentTurn?: (auth: AuthContext, projectId: string) => Promise<ActiveProjectAgentTurn | null>;
   readonly authStore?: AuthStore;
   readonly cloudTracking?: CloudTrackingHandle;
@@ -177,6 +178,19 @@ export function createProjectsRouter(deps: ProjectsRouterDeps): Hono<{ Variables
     );
     const formatted = formatProjectCreationHttpResponse(result);
     return c.json(formatted.body, formatted.status);
+  });
+
+  // Only the outer cloud editor needs the member's private conversation.
+  app.get('/motion-api/projects/:id/agent-chat', async (c) => {
+    const auth = await requireAuth(c, deps, READ_REQ);
+    if (auth.entry === 'mcp' || !['session_cookie', 'oidc_jwt', 'dev_bypass'].includes(auth.authMethod)) {
+      throw new CloudError('FORBIDDEN', 'A web session is required.', { status: 403, applied: false });
+    }
+    const verifiedAt = Date.now();
+    const project = await deps.workspace.getProject(auth, c.req.param('id'), { allowTrashed: false });
+    const chatId = await deps.findMotionProjectChat?.(auth, project.id) ?? null;
+    c.header('Cache-Control', 'private, no-store');
+    return c.json({ projectId: project.id, chatId, verifiedAt });
   });
 
   // POST /motion-api/preview/open — Verify target project before mounting Studio ArtifactViewer.

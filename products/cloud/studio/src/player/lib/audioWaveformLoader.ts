@@ -72,7 +72,7 @@ async function waitForPendingWaveform(
   return true;
 }
 
-async function fetchWaveformPeaks(
+export async function fetchWaveformPeaks(
   url: string,
   signal: AbortSignal,
   sourceKind: "audio" | "video",

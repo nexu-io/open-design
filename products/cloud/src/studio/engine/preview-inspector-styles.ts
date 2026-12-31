@@ -8,9 +8,12 @@ export const PREVIEW_INSPECTOR_STYLES = `
   const blockColorRule = ${findBlockColorRule.toString()};
   const pendingInspectorStyles = new Map();
   const visibleStyleNames = new Set(['color','background-color','font-size','font-weight','text-align','opacity']);
+  const captionStyleNames = new Set(['font-family','text-shadow','top','bottom','--caption-highlight']);
   function showInspectorStyle(el, name, value) {
-    if (!visibleStyleNames.has(name) || typeof value !== 'string' || value.length > 256 ||
-        (value && !CSS.supports(name, value)) || el.style.getPropertyPriority(name)) return null;
+    if (!visibleStyleNames.has(name) && !(captionStyleNames.has(name) &&
+        el.getAttribute('data-timeline-role') === 'caption' && el.hasAttribute('data-caption-track'))) return null;
+    if (typeof value !== 'string' || value.length > 256 ||
+        (value && !CSS.supports(name === '--caption-highlight' ? 'color' : name, value)) || el.style.getPropertyPriority(name)) return null;
     return showStyleDraft(el.style, name, value);
   }
   function previewInspectorStyles(m) {

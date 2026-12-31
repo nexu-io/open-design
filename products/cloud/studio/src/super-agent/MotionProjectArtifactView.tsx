@@ -1,5 +1,8 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import type { SuperAgentArtifact, SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import { requestedProject } from '../motion/workspaceRouting';
+import { parseProjectIdFromHash } from '../utils/projectRouting';
+import { WORKSPACE_LOCATION_CHANGED, WORKSPACE_NAVIGATION_REJECTED, workspaceNavigationPending, writeWorkspaceHistory } from '../utils/workspaceHistory';
 import { useI18n } from '../i18n/I18n';
 import {
   SA_MOTION_TOOLBAR_EVENT,
@@ -55,7 +58,9 @@ export const MotionProjectArtifactView = forwardRef<
 ) {
   const { t } = useI18n();
   const projectId = artifact.projectId || '';
-  // Later presentations of a mounted project must not navigate its iframe.
+  // The view is keyed by project. Updating its session metadata after the
+  // first turn must not navigate the live iframe and discard pending fields.
+  const initialSessionId = useRef(artifact.sessionId).current;
   const initialProjectListCollapsed = useRef(collapseProjectListOnOpen).current;
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const readyRef = useRef(false);
@@ -86,7 +91,7 @@ export const MotionProjectArtifactView = forwardRef<
     if (!frame || !onToolbarHostChange) return;
     const handleToolbar = (event: Event) => {
       const host = (event as CustomEvent<MotionToolbarHost | null>).detail;
-      if (host && host.slot.ownerDocument !== frame.contentDocument) return;
+      if (host && [host.navigationSlot, host.shareSlot, host.menuSlot].some(slot => slot?.ownerDocument !== frame.contentDocument)) return;
       event.preventDefault();
       onToolbarHostChange(host);
     };
@@ -375,13 +380,79 @@ export const MotionProjectArtifactView = forwardRef<
     openFile: sendOpenFile,
   }), [captureFrame, attachConsoleErrors, sendOpenFile]);
 
+  // Studio replaces history as the playhead and selection change. Mirror only
+  // the linked project, never a quick-open film or an editor behind Settings.
+  useEffect(() => {
+    const frame = iframeRef.current;
+    if (!frame) return;
+    // A router replace during a blocked navigation cancels its pending save.
+    const linked = () => frame === iframeRef.current && !workspaceNavigationPending()
+      && requestedProject(location.search, location.hash, location.pathname) === projectId;
+    let deferredAt: string | undefined;
+    let awaitingFrame = false;
+    const sync = () => {
+      if (awaitingFrame) return;
+      if (workspaceNavigationPending()) {
+        deferredAt = location.href;
+        return;
+      }
+      deferredAt = undefined;
+      if (!linked()) return;
+      const hash = frame.contentWindow?.location.hash;
+      if (hash && hash !== location.hash && parseProjectIdFromHash(hash) === projectId) {
+        writeWorkspaceHistory(hash, true);
+      }
+    };
+    const followLink = () => {
+      const inner = frame.contentWindow;
+      const hash = location.hash;
+      if (!linked()) return;
+      deferredAt = undefined;
+      awaitingFrame = false;
+      if (parseProjectIdFromHash(hash) !== projectId) return;
+      if (!inner || parseProjectIdFromHash(inner.location.hash) !== projectId) {
+        awaitingFrame = true;
+        return;
+      }
+      if (inner.location.hash === hash) return;
+      // Trigger Studio's in-place seek/selection handler without adding a history entry.
+      const oldURL = inner.location.href;
+      inner.history.replaceState(inner.history.state, '', hash);
+      inner.dispatchEvent(new HashChangeEvent('hashchange', { oldURL, newURL: inner.location.href }));
+    };
+    const resume = () => {
+      // The live frame holds the latest location, including changes during the save.
+      if (deferredAt === location.href) sync();
+    };
+    window.addEventListener(WORKSPACE_NAVIGATION_REJECTED, resume);
+    window.addEventListener(WORKSPACE_LOCATION_CHANGED, followLink);
+    window.addEventListener('hashchange', followLink);
+    const listen = () => {
+      frame.contentWindow?.addEventListener(WORKSPACE_LOCATION_CHANGED, sync);
+      frame.contentWindow?.addEventListener('hashchange', sync);
+      if (awaitingFrame) followLink();
+    };
+    frame.addEventListener('load', listen);
+    listen();
+    return () => {
+      window.removeEventListener(WORKSPACE_NAVIGATION_REJECTED, resume);
+      window.removeEventListener(WORKSPACE_LOCATION_CHANGED, followLink);
+      window.removeEventListener('hashchange', followLink);
+      frame.removeEventListener('load', listen);
+      frame.contentWindow?.removeEventListener(WORKSPACE_LOCATION_CHANGED, sync);
+      frame.contentWindow?.removeEventListener('hashchange', sync);
+    };
+  }, [projectId, reloadKey]);
+
+  // Capture the complete link only when opening or deliberately reloading.
   const iframeSrc = useMemo(() => {
-    const sessionPart = artifact.sessionId ? `session=${encodeURIComponent(artifact.sessionId)}&` : '';
+    const sessionPart = initialSessionId ? `session=${encodeURIComponent(initialSessionId)}&` : '';
     const pid = encodeURIComponent(projectId);
     const token = encodeURIComponent(bridgeTokenRef.current);
     const projectList = initialProjectListCollapsed ? '&projectList=collapsed' : '';
-    return `/?${sessionPart}project=${pid}&embed=1&hostChrome=1&superAgent=1&saBridge=${token}${projectList}#project/${pid}`;
-  }, [artifact.sessionId, initialProjectListCollapsed, projectId]);
+    const hash = parseProjectIdFromHash(location.hash) === projectId ? location.hash : `#project/${pid}`;
+    return `/?${sessionPart}project=${pid}&embed=1&hostChrome=1&superAgent=1&saBridge=${token}${projectList}${hash}`;
+  }, [initialSessionId, initialProjectListCollapsed, projectId, reloadKey]);
 
   return (
     <div className="om-sa-iframe-stage om-sa-motion-editor-stage" data-viewport="desktop">

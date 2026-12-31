@@ -1,3 +1,4 @@
+import { RemixIcon } from '../icons/RemixIcons';
 import { useStudioPortalContainer } from '../components/ui/PortalContainer';
 import { useEffect, useRef, useState } from 'react';
 import type { gamePropPalettes } from '../../../shared/game-prop-palettes';
@@ -126,7 +127,8 @@ function CatalogPlaceholders({ count }: { count: number }) {
   </li>);
 }
 
-export function ModelCatalogView({ query, dimension, conversationId, onAskAgent, onDimension, onQuery, reloadKey, acquire, notify }: {
+export function ModelCatalogView({ query, dimension, conversationId, onAskAgent, onDimension, onQuery, reloadKey, acquire, notify, inline = false }: {
+  inline?: boolean;
   query: string;
   dimension: CatalogDimension;
   conversationId?: string;
@@ -277,9 +279,11 @@ export function ModelCatalogView({ query, dimension, conversationId, onAskAgent,
       }
     }
     loadMore.current = () => { void load(); };
-    void load(true);
-    return () => { controller.abort(); clearTimeout(placeholderTimer); };
-  }, [query, dimension, locale, attempt, reloadKey]);
+    // The new-tab search box updates on each keystroke. Standalone searches are submitted explicitly.
+    const delay = inline && query ? setTimeout(() => void load(true), 180) : undefined;
+    if (!delay) void load(true);
+    return () => { controller.abort(); clearTimeout(delay); clearTimeout(placeholderTimer); };
+  }, [query, dimension, locale, attempt, reloadKey, inline]);
 
   useEffect(() => {
     const target = sentinel.current;
@@ -351,13 +355,13 @@ export function ModelCatalogView({ query, dimension, conversationId, onAskAgent,
 
   const category = browseQueries.find(([, term]) => query === term);
   return <section className="om-model-catalog" aria-label={t('Game asset catalog')}>
-    <header className="om-model-intro">
-      <span className="om-model-mark" aria-hidden="true"><RiStackLine size={24} /></span>
+    {!inline && <header className="om-model-intro">
+      <span className="om-model-mark" aria-hidden="true"><RemixIcon name="stack-line" size={24} /></span>
       <div>
       <h2>{t('Game asset catalog')}</h2>
       <p className="om-model-sources">{t('Add supported assets directly or ask the Agent to download an item.')}</p>
       </div>
-    </header>
+    </header>}
     <div className="om-segmented om-model-dimensions" role="group" aria-label={t('Asset dimension')}>
       {dimensionTabs.map(([value, label]) => <Button key={value} variant="plain" className="om-nav-item"
         aria-pressed={dimension === value} onClick={() => {
@@ -376,7 +380,7 @@ export function ModelCatalogView({ query, dimension, conversationId, onAskAgent,
           onDimension(value);
         }}>{value === '2d' || value === '3d' ? label : t(label)}</Button>)}
     </div>
-    <form className="om-control-row" onSubmit={event => {
+    {!inline && <form className="om-control-row" onSubmit={event => {
       event.preventDefault();
       search(draft);
     }}>
@@ -394,7 +398,7 @@ export function ModelCatalogView({ query, dimension, conversationId, onAskAgent,
         {(draft || query) && <Button type="button" variant="ghost" size="xs" className="size-ctl-sm" aria-label={t('Clear search')} icon={<RiCloseLine size={14} />} onClick={() => search('')} />}
       </div>
       <Button type="submit" variant="primary" size="md" className="shrink-0">{t('Search')}</Button>
-    </form>
+    </form>}
     <div className="om-model-categories" role="group" aria-label={t('Browse by category')}>
       <Button type="button" variant="plain" className="om-button om-filter-pill" aria-pressed={!query} onClick={() => {
         trackV2ElementClicked(

@@ -78,6 +78,9 @@ button, input, select, textarea { font-family: inherit; }
 .motion-preview-well { margin: 0; border: 0; background: var(--motion-bg); }
 .motion-preview-frame { box-shadow: none; }
 :root[data-motion-ui] .motion-asset-thumbnail { background: var(--motion-inset); }
+[data-cloud-assets] [data-assets-category="fonts"] .om-asset-action-row { border-radius: var(--motion-radius-step-6); }
+[data-cloud-assets] [data-font-cover] { background: var(--motion-chrome-active); }
+[data-cloud-assets] [data-font-cover] > span { color: var(--motion-strong); }
 .motion-asset-name-input { box-sizing: border-box; width: 100%; min-width: 0; padding: 2px 4px; border: 1px solid var(--motion-border-strong); border-radius: var(--motion-radius-sm); background: var(--motion-inset); color: var(--motion-strong); font-size: var(--motion-text-step-10); line-height: 14px; outline: none; }
 .motion-asset-name-input[aria-invalid="true"] { border-color: var(--motion-danger); }
 
@@ -245,10 +248,9 @@ button, input, select, textarea { font-family: inherit; }
 }
 
 /* Compact header layout is maintained in application.css. */
-.motion-studio-header-compact .motion-header-history-actions,
-.motion-studio-header-compact .motion-header-history-actions > .motion-history-actions { gap: 4px; }
-.motion-studio-header-compact .motion-header-history-actions { position: relative; }
-.motion-studio-header-compact .motion-header-history-actions::after { content: ""; position: absolute; top: 50%; right: -8px; width: 1px; height: 16px; transform: translateY(-50%); background: var(--motion-border); pointer-events: none; }
+.motion-studio-header-compact .motion-header-history-actions { gap: var(--motion-space-4); }
+.motion-header-trailing > .motion-header-history-actions { position: relative; }
+.motion-header-trailing > .motion-header-history-actions::after { content: ""; position: absolute; top: 50%; right: -8px; width: 1px; height: 16px; transform: translateY(-50%); background: var(--motion-border); pointer-events: none; }
 .motion-studio-header-compact .motion-workspace-actions { padding-right: 0; margin-right: 0; border-right: 0; }
 .motion-community-link { flex-shrink: 0; }
 .motion-community-link img { display: block; }
@@ -256,7 +258,7 @@ button, input, select, textarea { font-family: inherit; }
 /* Measure the editor host, including when it sits beside an open sidebar. */
 @container (max-width: 700px) {
   .motion-studio-header-compact .motion-template-label { display: none; }
-  .motion-studio-header-compact .motion-header-history-actions::after { display: none; }
+  .motion-header-trailing > .motion-header-history-actions::after { display: none; }
   .motion-studio-header-compact .motion-workspace-actions .motion-button {
     width: 28px;
     padding: 0;

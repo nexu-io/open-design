@@ -3,6 +3,7 @@ import { Button } from 'open-design-ui/button';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Popover } from '../components/ui/Popover';
 import { useI18n } from '../i18n/I18n';
+import { useCloudMotionEditor } from './cloudMotionEntry';
 import { useStudioShellContext, useStudioPlaybackContext } from '../contexts/StudioContext';
 import { captionTrackCode, captionTrackText, useCaptionWorkspace, type CaptionMode } from './captionWorkspace';
 import { useCaptionTracks } from './useCaptionTracks';
@@ -11,6 +12,11 @@ import { useTranscriptServiceAvailable } from './useTranscriptServiceAvailable';
 import { RiArrowDownSLine, RiClosedCaptioningLine, RiEyeLine, RiEyeOffLine, RiText } from 'open-design-ui/icons';
 
 export function TimelineCaptionsMenu() {
+  if (useCloudMotionEditor()) return null;
+  return <CaptionVisibilityMenu />;
+}
+
+function CaptionVisibilityMenu() {
   const { t } = useI18n();
   const visible = useCaptionSurfaceActive('timeline');
   const transcriptServiceAvailable = useTranscriptServiceAvailable();

@@ -19,8 +19,8 @@
 .motion-header-project-actions { display: flex; flex-wrap: nowrap; width: max-content; align-items: center; gap: var(--motion-space-4); flex-shrink: 0; }
 .motion-header-project-actions button { flex-shrink: 0; }
 .motion-header-project-actions :is(.motion-project-agent-trigger, .motion-header-export) { width: auto; min-width: 0; justify-content: center; }
-.motion-header-project-actions .om-sa-motion-header-attach-btn { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: auto; min-width: 0; height: var(--motion-control-sm); min-height: var(--motion-control-sm); padding: 0 var(--motion-space-10); border: 0; border-radius: var(--motion-radius-md); background: color-mix(in srgb, var(--motion-text) 9%, transparent); color: var(--motion-text); font-size: var(--motion-text-xs); font-weight: var(--motion-weight-medium); line-height: 1; white-space: nowrap; cursor: pointer; box-sizing: border-box; transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out); }
-.motion-header-project-actions .om-sa-motion-header-attach-btn:hover:not(:disabled) { background: light-dark(color-mix(in srgb, var(--motion-text) 15%, transparent), var(--motion-hover)); color: var(--motion-strong); }
+.motion-header-project-actions :is(.om-sa-motion-header-attach-btn, .om-sa-share-trigger) { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: auto; min-width: 0; height: var(--motion-control-sm); min-height: var(--motion-control-sm); padding: 0 var(--motion-space-10); border: 0; border-radius: var(--motion-radius-md); background: color-mix(in srgb, var(--motion-text) 9%, transparent); color: var(--motion-text); font-size: var(--motion-text-xs); font-weight: var(--motion-weight-medium); line-height: 1; white-space: nowrap; cursor: pointer; box-sizing: border-box; transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out); }
+.motion-header-project-actions :is(.om-sa-motion-header-attach-btn, .om-sa-share-trigger):is(:hover, [data-active]):not(:disabled) { background: light-dark(color-mix(in srgb, var(--motion-text) 15%, transparent), var(--motion-hover)); color: var(--motion-strong); }
 .motion-project-handoff-actions .motion-project-handoff-button { flex: 1 1 0; justify-content: center; min-width: 0; font-weight: var(--motion-weight-semibold); }
 @container (max-width: 700px) {
   .motion-studio-header.motion-studio-header-compact { grid-template-columns: auto minmax(0, 1fr) auto; padding-inline: var(--motion-space-8); }
@@ -38,14 +38,14 @@
   overflow-x: auto;
   scrollbar-width: none;
 }
-.motion-embedded-header .motion-viewer-tools { display: contents; }
+.motion-embedded-header .motion-viewer-share { display: contents; }
 .motion-embedded-header :is(.motion-viewer-navigation, .motion-viewer-actions, .om-sa-nav-btns, .om-sa-tool-group) {
   display: flex;
   flex: none;
   align-items: center;
   gap: var(--motion-space-4);
 }
-.motion-embedded-header .motion-viewer-actions { order: 1; }
+.motion-embedded-header .motion-viewer-actions:empty,
 .motion-embedded-header .motion-viewer-navigation:not(:has(button)) { display: none; }
 .motion-embedded-header .motion-studio-header.motion-studio-header-compact {
   flex: 1 0 0;
@@ -54,7 +54,7 @@
   border: 0;
   padding-inline: 0;
 }
-.motion-embedded-header .motion-viewer-tools .motion-icon-button {
+.motion-embedded-header :is(.motion-viewer-navigation, .motion-viewer-actions) .motion-icon-button {
   width: var(--motion-control-sm);
   height: var(--motion-control-sm);
   padding: 0;
@@ -69,11 +69,11 @@
   line-height: var(--motion-space-18);
   white-space: nowrap;
 }
-.motion-embedded-header .om-sa-share-trigger {
-  background: var(--motion-action);
-  color: var(--motion-on-action);
+[data-motion-studio] .motion-embedded-header .om-sa-motion-header-attach-btn[data-icon-only] {
+  width: var(--motion-control-sm);
+  padding: 0;
 }
-.motion-embedded-header .om-sa-share-trigger:is(:hover, [data-active]) { background: var(--motion-action-hover); }
+.motion-embedded-header .om-sa-share-trigger .om-web-publish-dot { background: var(--motion-success); }
 @container (max-width: 760px) {
   .motion-embedded-header .motion-autosave-status > span { display: none; }
   .motion-embedded-header .motion-studio-header.motion-studio-header-compact > .motion-header-trailing { gap: var(--motion-space-4); }

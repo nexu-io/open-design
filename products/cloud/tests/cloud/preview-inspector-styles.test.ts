@@ -53,6 +53,30 @@ it('ignores stale targets and leaves a later runtime style alone on failure', ()
   assert.equal(view.get(), '54px');
 });
 
+it('previews subtitle placement and typography only on native caption cues', () => {
+  const styles = new Map<string, string>();
+  const element = (caption: boolean) => ({
+    closest: () => null,
+    getAttribute: (name: string) => name === 'data-timeline-role' && caption ? 'caption' : 'text',
+    hasAttribute: (name: string) => name === 'data-caption-track',
+    style: { getPropertyValue: (name: string) => styles.get(name) || '', getPropertyPriority: () => '',
+      setProperty: (name: string, value: string) => styles.set(name, value) },
+  });
+  const send = runInNewContext(PREVIEW_INSPECTOR_STYLES + '\npreviewInspectorStyles', {
+    inspectorElement: (message: { hfId: string }) => element(message.hfId === 'cue'),
+    CSS: { supports: () => true }, sourceVersions: { 'index.html': 'v1' },
+    sourceIdentity: (fileVersion: string) => ({ fileVersion }),
+  });
+  const show = (hfId: string) => send({ phase: 'show', editId: hfId, hfId, sourceFile: 'index.html', fileVersion: 'v1',
+    styles: [['font-family', 'Georgia,serif'], ['text-shadow', 'none'], ['top', '8%'], ['bottom', 'auto'], ['display', 'none']] });
+  show('text');
+  assert.equal(styles.size, 0);
+  show('cue');
+  assert.deepEqual(Object.fromEntries(styles), { 'font-family': 'Georgia,serif', 'text-shadow': 'none', top: '8%', bottom: 'auto' });
+  send({ phase: 'settle', editId: 'cue', saved: false });
+  assert.equal(styles.get('top'), '');
+});
+
 it('only paints a CSS color rule whose selector belongs exclusively to the edited file', () => {
   let color = '#333333';
   const style = {

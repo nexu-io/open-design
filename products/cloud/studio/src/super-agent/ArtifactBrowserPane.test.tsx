@@ -10,8 +10,7 @@ import { I18nProvider } from '../i18n/I18n';
 import type { MotionToolbarHost } from '../motion/superAgentMotionBridge';
 import * as diagnostics from '../motion/diagnostics';
 import {
-  ArtifactBrowserPane,
-  EXTERNAL_IFRAME_REVEAL_TIMEOUT_MS,
+  ArtifactBrowserPane, EXTERNAL_IFRAME_REVEAL_TIMEOUT_MS,
   type GameFeedPaneBridge,
 } from './ArtifactBrowserPane';
 import { bundledGames } from '../motion/game/gameCatalog';
@@ -21,8 +20,8 @@ import { GAME_STUDIO_TAB_REGISTRY } from './GameStudioTopbar';
 import { resetGamePublishStore } from './gamePublish/gamePublishStore';
 
 vi.mock('../components/WebPublishPopover', () => ({
-  WebPublishPopover: ({ iconOnly, triggerClassName }: { iconOnly?: boolean; triggerClassName?: string }) =>
-    iconOnly ? <button type="button" aria-label="Share" className={triggerClassName} /> : null,
+  WebPublishPopover: ({ iconOnly, triggerClassName, targetKind }: { iconOnly?: boolean; triggerClassName?: string; targetKind?: string }) =>
+    iconOnly || targetKind === 'motion' ? <button type="button" aria-label="Share" className={triggerClassName} /> : null,
 }));
 
 const webCommandSpy = vi.fn();
@@ -107,6 +106,8 @@ vi.mock('../motion/WebBrowser', async () => {
 });
 
 const selectMotionPreset = vi.fn();
+const openMotionHistory = vi.fn();
+const captureMotionFrame = vi.fn().mockResolvedValue(undefined);
 
 vi.mock('./MotionProjectArtifactView', async () => {
   const React = await import('react');
@@ -115,16 +116,28 @@ vi.mock('./MotionProjectArtifactView', async () => {
     ref: React.ForwardedRef<any>,
   ) {
     React.useImperativeHandle(ref, () => ({
-      captureFrame: vi.fn().mockResolvedValue(undefined),
+      captureFrame: captureMotionFrame,
       attachConsoleErrors: vi.fn(),
     }));
-    const attachToolbar = React.useCallback((slot: HTMLDivElement | null) => {
-      onToolbarHostChange?.(slot ? {
-        slot,
+    const navigationSlot = React.useRef<HTMLDivElement>(null);
+    const shareSlot = React.useRef<HTMLDivElement>(null);
+    const menuSlot = React.useRef<HTMLDivElement>(null);
+    React.useLayoutEffect(() => {
+      onToolbarHostChange?.({
+        navigationSlot: navigationSlot.current!,
+        shareSlot: shareSlot.current!,
+        menuSlot: menuSlot.current!,
+        openHistory: openMotionHistory,
         layout: { disabled: false, selectedPreset: 'edit', selectPreset: selectMotionPreset },
-      } : null);
+      });
+      return () => onToolbarHostChange?.(null);
     }, [onToolbarHostChange]);
-    return <div data-testid="mock-motion-view">Motion Preview<div ref={attachToolbar} /></div>;
+    return <div data-testid="mock-motion-view">
+      <div ref={navigationSlot} />
+      <div ref={shareSlot} data-testid="motion-share-slot" />
+      <div ref={menuSlot} />
+      Motion Preview
+    </div>;
   });
   return { MotionProjectArtifactView };
 });
@@ -340,7 +353,50 @@ it('keeps edited catalog addresses out of web suggestions and web navigation', a
   expect(navigate).toHaveBeenCalledTimes(1);
 });
 
-it('opens the catalog from a new tab and renders an Agent search with source-only and downloadable results', async () => {
+it('browses and searches game assets below the shortcuts without opening a tab or a web search', async () => {
+  const action = vi.fn(async (_action: { query?: string } | { id: string }) => {});
+  const navigate = vi.fn();
+  const queries: string[] = [];
+  vi.mocked(fetch).mockImplementation(async input => {
+    const url = new URL(String(input), 'http://localhost');
+    if (!url.pathname.endsWith('/model-catalog/search')) return Response.json({ games: [] });
+    const query = url.searchParams.get('q') || '';
+    queries.push(query);
+    return Response.json({ models: [{ id: 'oak', title: query || 'Featured oak', provider: 'Library', downloadable: true }] });
+  });
+  const existing: SuperAgentArtifact = { id: 'catalog', kind: 'model-catalog', title: 'Existing catalog', createdAt: 1, updatedAt: 1 };
+  await renderViewer([existing], NEW_VIEWER_TAB_ID, action, navigate);
+  const shortcut = (name: string) => [...container.querySelectorAll<HTMLButtonElement>('.om-sa-shortcut-item')].find(b => b.textContent === name)!;
+  const input = container.querySelector<HTMLInputElement>('.om-sa-newtab-search input')!;
+  const library = shortcut('Game asset catalog');
+  await act(async () => library.click());
+  expect(action).not.toHaveBeenCalled();
+  expect(library.getAttribute('aria-pressed')).toBe('true');
+  expect(shortcut('All resources').getAttribute('aria-pressed')).toBe('false');
+  expect(container.querySelector('.om-sa-newtab .om-model-catalog')?.textContent).toContain('Featured oak');
+  expect(container.querySelector('.om-sa-newtab-card, .om-sa-newtab-hint, .om-model-catalog input')).toBeNull();
+  vi.useFakeTimers();
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'oak tree');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => { input.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  await act(async () => { await vi.advanceTimersByTimeAsync(200); });
+  expect(queries).toContain('oak tree');
+  expect(container.querySelector('.om-model-grid strong')?.textContent).toBe('oak tree');
+  expect(navigate).not.toHaveBeenCalled();
+  expect(container.querySelector('.om-sa-newtab-web-cta')).toBeNull();
+  await act(async () => [...container.querySelectorAll('button')].find(b => b.textContent === 'Add to workspace')!.click());
+  expect(action).toHaveBeenCalledExactlyOnceWith({ id: 'oak' });
+  await act(async () => [...container.querySelectorAll('button')].find(b => b.textContent === '2D')!.click());
+  expect(input.value).toBe('');
+  await act(async () => shortcut('All resources').click());
+  expect(library.getAttribute('aria-pressed')).toBe('false');
+  expect(container.querySelector('.om-model-catalog')).toBeNull();
+  expect(container.querySelector('.om-sa-newtab-card')?.textContent).toContain('Existing catalog');
+});
+
+it('renders an Agent catalog search with source-only and downloadable results', async () => {
   const catalog: SuperAgentArtifact = { id: 'catalog', kind: 'model-catalog', title: 'Free 3D models', catalogQuery: 'oak tree', createdAt: 1, updatedAt: 1 };
   const action = vi.fn(async (_action: { query?: string } | { id: string }) => {});
   let failSearch = true;
@@ -353,8 +409,6 @@ it('opens the catalog from a new tab and renders an Agent search with source-onl
     ] });
   });
   await renderViewer([catalog], NEW_VIEWER_TAB_ID, action);
-  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-shortcut-item')!.click());
-  expect(action).toHaveBeenCalledWith({});
   await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-newtab-card')!.click());
   expect(container.textContent).toContain('Could not load assets');
   failSearch = false;
@@ -1382,7 +1436,9 @@ describe('ArtifactBrowserPane Game Studio mode', () => {
       const editor = container.querySelector('[data-testid="mock-motion-view"]')!;
       expect(container.querySelector('.om-sa-viewer-toolbar')).toBeNull();
       expect(editor.querySelector('button[aria-label="Attach selection"]')).toBeNull();
-      for (const action of ['Reload', 'Capture frame', 'Browser options']) {
+      expect(editor.querySelector('button[aria-label="Capture frame"]')).toBeNull();
+      expect(editor.querySelector('[data-testid="motion-share-slot"] button[aria-label="Share"]')).not.toBeNull();
+      for (const action of ['Reload', 'Browser options']) {
         expect(editor.querySelector(`button[aria-label="${action}"]`)).not.toBeNull();
       }
       expect(address()).toBeNull();
@@ -1394,6 +1450,37 @@ describe('ArtifactBrowserPane Game Studio mode', () => {
     expect(address()?.value).toBe('');
     await selectTab(motion.id);
     expectSharedToolbar();
+  });
+
+  it('captures a Motion frame only from More and closes the menu', async () => {
+    const motion: SuperAgentArtifact = {
+      id: 'motion:m1', kind: 'motion-project', projectId: 'm1', title: 'Intro Trailer', updatedAt: 1005,
+    };
+    await renderViewer([motion], motion.id);
+    const more = container.querySelector<HTMLButtonElement>('button[aria-label="Browser options"]')!;
+    await act(async () => more.click());
+    const capture = [...document.querySelectorAll<HTMLButtonElement>('.om-sa-browser-menu [role="menuitem"]')]
+      .filter(button => button.textContent === 'Capture frame');
+    expect(capture).toHaveLength(1);
+    await act(async () => capture[0].click());
+    expect(captureMotionFrame).toHaveBeenCalledTimes(1);
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('opens Motion version history from More with a persistent anchor and closes the menu', async () => {
+    const motion: SuperAgentArtifact = {
+      id: 'motion:m1', kind: 'motion-project', projectId: 'm1', title: 'Intro Trailer', updatedAt: 1005,
+    };
+    await renderViewer([motion, WEB_REF_ARTIFACT], motion.id);
+    const more = container.querySelector<HTMLButtonElement>('button[aria-label="Browser options"]')!;
+    await act(async () => more.click());
+    const entries = [...document.querySelectorAll<HTMLButtonElement>('.om-sa-browser-menu [role="menuitem"]')];
+    const history = entries.filter(item => item.textContent === 'Version history');
+    expect(history).toHaveLength(1);
+    expect(history[0].getAttribute('aria-haspopup')).toBe('dialog');
+    await act(async () => history[0].click());
+    expect(openMotionHistory).toHaveBeenCalledExactlyOnceWith(more);
+    expect(more.getAttribute('aria-expanded')).toBe('false');
   });
 
   it('keeps Motion layout presets in More and applies the choice to the embedded editor', async () => {
@@ -1430,7 +1517,8 @@ describe('ArtifactBrowserPane Game Studio mode', () => {
     await selectTab(motionArtifact.id);
     expect(switcher.getAttribute('aria-expanded')).toBe('false');
     expect(container.querySelector('[data-testid="mock-motion-view"]')).not.toBeNull();
-    expect(container.querySelector('button[aria-label="Capture frame"]')).not.toBeNull();
+    expect(container.querySelector('button[aria-label="Capture frame"]')).toBeNull();
+    expect(container.querySelector('button[aria-label="Browser options"]')).not.toBeNull();
     expect(container.querySelector('button[aria-label="Attach selection"]')).toBeNull();
   });
 

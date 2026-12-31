@@ -90,8 +90,12 @@ it('timeline recording and transcript shortcuts are icon-only with accessible na
 });
 
 
-it('the icon-only T shortcut opens manual captions in the active composition', async () => {
+it('keeps the caption, music and voiceover shortcuts in the plugin editor', async () => {
+ setCachedCloudDisklessMode(false);
  await render(<TimelineCaptionActions onAddToTimeline={vi.fn()} />);
+ expect(button('Add music').disabled).toBe(false);
+ expect(document.querySelector('input[accept="audio/*"]')).not.toBeNull();
+ expect(button('Record voiceover')).toBeDefined();
  expect(button('Manual captions').textContent).toBe('');
  await act(async () => button('Manual captions').click());
  expect(useCaptionWorkspace.getState().requests.project).toMatchObject({ mode: 'manual', compositionPath: 'index.html' });
@@ -144,7 +148,10 @@ it('opens cloud transcription and the recording controls without calling a defer
 
   const addToTimeline = vi.fn(async () => true);
   await render(<TimelineCaptionActions onAddToTimeline={addToTimeline} />);
-  await act(async () => button('Record voiceover').click());
+  expect(button('Manual captions')).toBeUndefined();
+  expect(button('Add music')).toBeUndefined();
+  expect(document.querySelector('input[accept="audio/*"]')).toBeNull();
+  await act(async () => button('Record audio').click());
   expect(button('Connect speech model')).toBeUndefined();
   await act(async () => button('Add recording at playhead').click());
   expect(addToTimeline).toHaveBeenCalledWith('assets/recording.wav');

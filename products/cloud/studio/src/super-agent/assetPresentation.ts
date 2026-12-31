@@ -329,8 +329,10 @@ export function dedupeTurnProjectArtifacts(artifacts: readonly SuperAgentArtifac
   return dedupeArchivedPilotMediaArtifacts(result);
 }
 
-export function presentChatArtifacts(artifacts: SuperAgentArtifact[], messages: SuperAgentChat['messages'] = []) {
-  artifacts = visibleMotionArtifacts(artifacts, messages);
+type VerifiedFilm = { projectId: string; verifiedAt?: number };
+
+export function presentChatArtifacts(artifacts: SuperAgentArtifact[], messages: SuperAgentChat['messages'] = [], film?: VerifiedFilm) {
+  artifacts = visibleMotionArtifacts(artifacts, messages, film);
   const { artifacts: withoutSupersededProjects, replaced } = collapseSupersededProjectArtifacts(artifacts);
   const { artifacts: dedupedMedia, replaced: replacedMedia } = collapseArchivedPilotMediaArtifacts(withoutSupersededProjects);
   for (const [oldId, nextId] of replacedMedia) {
@@ -453,10 +455,17 @@ export function filterDuplicateTurnExportAssets(
 
 // Older conversations retain a project card even after a successful archive.
 // Use the acknowledged project state, never its display name or a pending request.
-function visibleMotionArtifacts(artifacts: SuperAgentArtifact[], messages: SuperAgentChat['messages']) {
+function visibleMotionArtifacts(artifacts: SuperAgentArtifact[], messages: SuperAgentChat['messages'], film?: VerifiedFilm) {
   if (!artifacts.some(card => card.kind === 'motion-project')) return artifacts;
+  const archived = archivedMotionProjectIds(messages, film);
+  return archived.size
+    ? artifacts.filter(card => card.kind !== 'motion-project' || !card.projectId || !archived.has(card.projectId))
+    : artifacts;
+}
+
+export function archivedMotionProjectIds(messages: SuperAgentChat['messages'], film?: VerifiedFilm) {
   const archived = new Set<string>();
-  for (const { toolEvent: event } of messages) {
+  for (const { toolEvent: event, createdAt } of messages) {
     if (event?.status !== 'completed' || event.tool !== 'opendesign_project_write' || !event.outputPreview) continue;
     let result;
     try {
@@ -466,12 +475,13 @@ function visibleMotionArtifacts(artifacts: SuperAgentArtifact[], messages: Super
       continue;
     }
     if (result?.studio !== 'motion' || typeof result.projectId !== 'string') continue;
+    // Assets can restore a film without posting a tool event. A fresh project access
+    // check supersedes older history for that link only. Later archives still apply.
+    if (film?.verifiedAt != null && result.projectId === film.projectId && (event.finishedAt ?? createdAt) <= film.verifiedAt) continue;
     if (result.trashed === true) archived.add(result.projectId);
     if (result.trashed === false) archived.delete(result.projectId);
   }
-  return archived.size
-    ? artifacts.filter(card => card.kind !== 'motion-project' || !card.projectId || !archived.has(card.projectId))
-    : artifacts;
+  return archived;
 }
 
 // The caller has already assigned each card to one user turn. A different

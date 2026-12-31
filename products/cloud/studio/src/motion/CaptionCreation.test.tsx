@@ -49,6 +49,36 @@ it('creates consecutive manual captions from pasted lines', async () => {
   expect(useCaptionWorkspace.getState().requests.project).toMatchObject({ compositionPath: 'index.html', mode: 'style', trackId: 'manual-track', selectClip: true });
   expect(state.calls[0].segments).toEqual([{ id: 'cue-1', text: 'First line', start: 0, end: 3 }, { id: 'cue-2', text: 'Second line', start: 3, end: 6 }]);
 });
+it('keeps a pending caption add single-flight and selects only a confirmed track', async () => {
+  let reject!: (error: Error) => void;
+  state.receipt.mockImplementationOnce(() => new Promise<void>((_, fail) => { reject = fail; }));
+  await render(<ManualTextPanel kind="caption" compact allowSubtitleImport />);
+  const input = document.querySelector('textarea')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, 'Keep this draft');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const add = button('Add to timeline'), upload = button('Import SRT / VTT');
+  await act(async () => { add.click(); add.click(); });
+  expect(state.calls).toHaveLength(1);
+  expect(add.disabled).toBe(true);
+  expect(upload.disabled).toBe(true);
+  expect(useCaptionWorkspace.getState().requests.project).toBeUndefined();
+  expect(state.toast).not.toHaveBeenCalled();
+
+  await act(async () => reject(new Error('Version changed')));
+  expect(state.toast.mock.calls).toEqual([['Version changed', 'error']]);
+  expect(useCaptionWorkspace.getState().requests.project).toBeUndefined();
+  expect(input.value).toBe('Keep this draft');
+  expect(add.disabled).toBe(false);
+  expect(upload.disabled).toBe(false);
+
+  await act(async () => add.click());
+  expect(state.calls).toHaveLength(2);
+  expect(input.value).toBe('');
+  expect(useCaptionWorkspace.getState().requests.project).toMatchObject({ trackId: 'manual-track', selectClip: true });
+  expect(state.toast).toHaveBeenLastCalledWith('Captions added to the video', 'info');
+});
 it('finishes a saved caption without waiting for unrelated file inventory work', async () => {
   state.refresh.mockImplementation(() => new Promise(() => {}));
   await render(<ManualTextPanel />);
@@ -64,6 +94,8 @@ it('an accepted caption stays in its original composition while the save is pend
   state.composition = 'other.html'; await render(<ManualTextPanel />); await act(async () => finish());
   expect(state.calls).toMatchObject([{ command: 'caption_add', compositionPath: 'index.html' }]);
   expect(state.wait).not.toHaveBeenCalled();
+  expect(state.toast).not.toHaveBeenCalled();
+  expect(useCaptionWorkspace.getState().requests.project).toBeUndefined();
 });
 it('auto captions use the selected trimmed and retimed source and add completed cues directly', async () => {
   vi.useFakeTimers();

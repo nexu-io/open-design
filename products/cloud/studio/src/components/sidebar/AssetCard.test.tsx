@@ -209,8 +209,8 @@ describe("AudioRow click behavior", () => {
     });
   });
 
-  it("carries the known audio duration with its drag payload", () => {
-    const host = mount(<AudioRow {...rowProps} asset="assets/bgm.mp3" used={false} meta={{ duration: 42 }} />);
+  it.each([false, true])("carries the known audio duration with its drag payload (cloud=%s)", cloudEditor => {
+    const host = mount(<AudioRow {...rowProps} asset="assets/bgm.mp3" cloudEditor={cloudEditor} used={false} meta={{ duration: 42 }} />);
     const setData = vi.fn();
     const event = new Event("dragstart", { bubbles: true });
     Object.defineProperty(event, "dataTransfer", { value: { setData, effectAllowed: "none" } });
@@ -286,12 +286,16 @@ describe("row quick insertion", () => {
     expect(document.querySelector('.hf-toast-viewport [role="alert"]')?.classList.contains("hf-toast-exit")).toBe(true);
   });
 
-  it.each(["font", "audio"])("adds %s without copying or opening preview", async kind => {
+  it.each([
+    ["font", false], ["font", true], ["audio", false], ["audio", true],
+  ] as const)("adds %s without copying or opening preview (cloud=%s)", async (kind, cloudEditor) => {
     const add = vi.fn().mockResolvedValue(true);
     const copy = vi.fn();
     const asset = kind === "font" ? "assets/AlbertSans.ttf" : "assets/music.mp3";
     const props = { asset, used: false, onCopy: copy, copyFeedback: null, onAddAssetToTimeline: add };
-    const host = mount(kind === "font" ? <FontRow {...props} /> : <AudioRow {...props} projectId="p1" />);
+    const host = mount(kind === "font"
+      ? <FontRow {...props} previewProjectId={cloudEditor ? "p1" : undefined} />
+      : <AudioRow {...props} projectId="p1" cloudEditor={cloudEditor} compact={cloudEditor} />);
     const button = host.querySelector<HTMLButtonElement>('button[aria-label="Add at playhead"]')!;
     await act(async () => {
       button.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));

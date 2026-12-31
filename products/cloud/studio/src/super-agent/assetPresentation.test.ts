@@ -263,6 +263,12 @@ it('hides only confirmed archived Motion projects and makes restored projects vi
     toolEvent: { callId: 'call', tool: 'opendesign_project_write', label: 'Change', status,
       outputPreview: JSON.stringify({ studio: 'motion', projectId: 'ref', trashed }) },
   });
+  const archive = change(true);
+  const overlapping = { ...archive, toolEvent: { ...archive.toolEvent, finishedAt: 7 } };
+  expect(presentChatArtifacts(cards, [overlapping], { projectId: 'ref', verifiedAt: 6 }).artifacts).toEqual([project]);
+  expect(presentChatArtifacts(cards, [change(true)], { projectId: 'ref', verifiedAt: 6 }).artifacts).toEqual(cards);
+  expect(presentChatArtifacts(cards, [change(true)], { projectId: 'ref', verifiedAt: 4 }).artifacts).toEqual([project]);
+  expect(presentChatArtifacts(cards, [change(true)], { projectId: 'main', verifiedAt: 6 }).artifacts).toEqual([project]);
   expect(presentChatArtifacts(cards, [change(true)]).artifacts).toEqual([project]);
   expect(presentChatArtifacts(cards, [change(true), change(false)]).artifacts).toEqual(cards);
   expect(presentChatArtifacts(cards, [change(true, 'failed')]).artifacts).toEqual(cards);

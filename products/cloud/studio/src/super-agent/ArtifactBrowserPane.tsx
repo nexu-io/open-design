@@ -1,3 +1,4 @@
+import { IconButton } from 'open-design-ui/icon-button';
 import { usePreviewSandbox } from '../components/DesktopPreviewFrame';
 import { sameBrowserUrl } from './browserUrlComparison';
 import { StaticDesignTemplatePreviewFrame } from './StaticDesignTemplatePreviewFrame';
@@ -46,7 +47,6 @@ import {
   safeBrowserTabId,
   type SuperAgentActionCard,
   type SuperAgentArtifact,
-  type SuperAgentArtifactKind,
   type SuperAgentResourceAttachment,
 } from '../../../shared/super-agent';
 import { sanitizePreviewBridgeText } from '../../../shared/preview-bridge';
@@ -97,6 +97,7 @@ import { useOptionalWorkspaceChrome } from '../motion/WorkspaceChromeContext';
 import { getPrivateCacheEpoch } from '../motion/swrCache';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { useCloudDisklessMode, useIsKnownCloudGuest, usePrivateCacheEpoch } from '../utils/cloudRuntime';
+import { openEntitlementModal } from '../motion/entitlementModalBus';
 import { GameFeedStage } from '../motion/game/GameFeedStage';
 import { generateRandomUuid, sanitizeV2EntityId } from '../../../tracking/v2/contract.ts';
 import { reportGameAction, reportGameClick, reportGameDetailShown, reportGamePreviewRefresh, type LeaderboardOrigin } from '../motion/game/gameTracking';
@@ -152,6 +153,16 @@ type WebDevicePresetId = 'responsive' | 'desktop' | 'tablet' | 'mobile';
 
 const COMPACT_VIEWER_TOOLBAR_WIDTH = 540;
 
+const NEW_TAB_SHORTCUTS = [
+  { id: 'model-catalog', label: 'Game asset catalog', icon: 'stack-line', tone: 'agent' },
+  { id: 'all', label: 'All resources', icon: 'apps-2-line', tone: 'agent' },
+  { id: 'web-apps', label: 'Web & Games', icon: 'layout-line', tone: 'agent' },
+  { id: 'motion', label: 'Motion', icon: 'movie-line', tone: 'video' },
+  { id: 'media', label: 'Media', icon: 'image-line', tone: 'image' },
+  { id: 'brand-kit', label: 'Brand Kits', icon: 'palette-line', tone: 'audio' },
+  { id: 'browser', label: 'Browser', icon: 'global-line', tone: 'video' },
+] as const;
+
 const WEB_DEVICE_PRESETS: { id: WebDevicePresetId; label: string; icon: string; width?: number; height?: number }[] = [
   { id: 'responsive', label: 'Responsive', icon: 'fullscreen-line' },
   { id: 'desktop', label: 'Desktop', icon: 'computer-line', width: 1280, height: 800 },
@@ -181,7 +192,7 @@ const WebBrowser = lazyWithChunkReload(() =>
   import('../motion/WebBrowser').then(m => ({ default: m.WebBrowser })),
 );
 
-function artifactTabIcon(kind: SuperAgentArtifactKind, filePath?: string, mimeType?: string): string {
+function artifactTabIcon(kind: SuperAgentArtifact["kind"], filePath?: string, mimeType?: string): string {
   switch (kind) {
     case 'design-project':
       return 'layout-line';
@@ -2862,6 +2873,9 @@ export function ArtifactBrowserPane({
   openTabIds,
   activeTabId,
   collapseMotionProjectListOnOpen,
+  retainMotionEditor,
+  motionSaveRef,
+  onMotionReload,
   expanded,
   workspaceItems,
   onSelectTab,
@@ -2913,6 +2927,9 @@ export function ArtifactBrowserPane({
   openTabIds: string[];
   activeTabId: string;
   collapseMotionProjectListOnOpen?: boolean;
+  retainMotionEditor?: boolean;
+  onMotionReload?: (reload: () => void) => void;
+  motionSaveRef?: { current: (() => Promise<void>) | undefined };
   expanded: boolean;
   workspaceItems: SuperAgentResourceAttachment[];
   onSelectTab: (tabId: string) => void;
@@ -3009,9 +3026,11 @@ export function ArtifactBrowserPane({
   const [addressDraft, setAddressDraft] = useState('');
   const [addressEditing, setAddressEditing] = useState(false);
   const [newTabQuery, setNewTabQuery] = useState('');
-  const [openingCatalog, setOpeningCatalog] = useState(false);
+  const [newTabDimension, setNewTabDimension] = useState<CatalogDimension>('3d');
   const [catalogSearch, setCatalogSearch] = useState<{ key: string; query: string; dimension: CatalogDimension } | null>(null);
-  const [newTabFilter, setNewTabFilter] = useState<'all' | 'web-apps' | 'motion' | 'media' | 'brand-kit' | 'browser'>('all');
+  const [newTabFilter, setNewTabFilter] = useState<typeof NEW_TAB_SHORTCUTS[number]['id']>('all');
+  const catalogGuest = useIsKnownCloudGuest();
+  const inlineCatalog = newTabFilter === 'model-catalog' && !catalogGuest && onModelCatalogAction;
   const [pendingWebUrl, setPendingWebUrl] = useState<string | null>(null);
   const [annotateActive, setAnnotateActive] = useState(false);
   const [annotTool, setAnnotTool] = useState<AnnotationOverlayTool>('select');
@@ -3035,6 +3054,7 @@ export function ArtifactBrowserPane({
   const [webDevicePreset, setWebDevicePreset] = useState<WebDevicePresetId>('responsive');
   const [webDeviceRotated, setWebDeviceRotated] = useState(false);
   const [browserMenuOpen, setBrowserMenuOpen] = useState(false);
+  const browserMenuTrigger = useRef<HTMLButtonElement>(null);
   const [consoleOpen, setConsoleOpen] = useState(false);
   const [consoleFilter, setConsoleFilter] = useState<PreviewConsoleFilter>('all');
   const [consoleEntriesByArtifact, setConsoleEntriesByArtifact] = useState<Record<string, PreviewConsoleLog>>({});
@@ -3045,6 +3065,7 @@ export function ArtifactBrowserPane({
   const [designToolsHost, setDesignToolsHost] = useState<HTMLDivElement | null>(null);
   const [compactDesignTools, setCompactDesignTools] = useState(false);
   const viewerRef = useRef<HTMLElement>(null);
+  const viewerStageRef = useRef<HTMLDivElement>(null);
   const [webTabTitles, setWebTabTitles] = useState<Record<string, string>>({});
   const [requestedCodeFile, setRequestedCodeFile] = useState<{ artifactId: string; path: string; seq: number } | null>(null);
   const [motionSnapshot, setMotionSnapshot] = useState<MotionSelectionSnapshot | null>(null);
@@ -3263,6 +3284,27 @@ export function ArtifactBrowserPane({
     window.addEventListener('blur', onWindowBlur);
     return () => window.removeEventListener('blur', onWindowBlur);
   }, [deviceMenuOpen, browserMenuOpen, viewModeMenuOpen]);
+
+  useEffect(() => {
+    // Motion places the trigger in the editor iframe, but the popup listens in the parent.
+    const trigger = browserMenuTrigger.current;
+    if (!browserMenuOpen || !motionToolbarHost || !trigger || trigger.ownerDocument === document) return;
+    const editor = trigger.ownerDocument;
+    const editorWindow = editor.defaultView;
+    const onEditorPress = (event: PointerEvent) => {
+      if (!event.composedPath().includes(trigger)) setBrowserMenuOpen(false);
+    };
+    const onEditorBlur = () => {
+      // Nested previews receive their own pointer events. Leave parent menu clicks alone.
+      if (editor.activeElement?.tagName === 'IFRAME') setBrowserMenuOpen(false);
+    };
+    editor.addEventListener('pointerdown', onEditorPress, true);
+    editorWindow?.addEventListener('blur', onEditorBlur);
+    return () => {
+      editor.removeEventListener('pointerdown', onEditorPress, true);
+      editorWindow?.removeEventListener('blur', onEditorBlur);
+    };
+  }, [browserMenuOpen, motionToolbarHost]);
 
   useEffect(() => {
     if (viewMode !== 'preview') {
@@ -3649,8 +3691,15 @@ export function ArtifactBrowserPane({
   const handleBack = () => { if (isRemoteWeb) void webRef.current?.command('back'); };
   const handleForward = () => { if (isRemoteWeb) void webRef.current?.command('forward'); };
   const handleReload = () => {
-    if (isRemoteWeb) void webRef.current?.command('reload');
-    else { handleClearConsole(); setReloadKey(v => v + 1); }
+    if (isRemoteWeb) { void webRef.current?.command('reload'); return; }
+    const reload = () => {
+      // Release the portals before replacing their iframe document.
+      if (activeArtifact?.kind === 'motion-project') setMotionToolbarHost(null);
+      handleClearConsole();
+      setReloadKey(v => v + 1);
+    };
+    if (activeArtifact?.kind === 'motion-project' && onMotionReload) onMotionReload(reload);
+    else reload();
   };
 
   const normalizedNewTabQuery = newTabQuery.trim();
@@ -3885,20 +3934,6 @@ export function ArtifactBrowserPane({
     ];
   }, [cloudQuickOpenGames, quickOpenItems, newTabFilter, normalizedNewTabQuery, t]);
 
-  const shortcutTypes: {
-    id: 'all' | 'web-apps' | 'motion' | 'media' | 'brand-kit' | 'browser';
-    label: string;
-    icon: string;
-    tone: 'image' | 'audio' | 'video' | 'agent';
-  }[] = [
-    { id: 'all', label: 'All resources', icon: 'apps-2-line', tone: 'agent' },
-    { id: 'web-apps', label: 'Web & Games', icon: 'layout-line', tone: 'agent' },
-    { id: 'motion', label: 'Motion', icon: 'movie-line', tone: 'video' },
-    { id: 'media', label: 'Media', icon: 'image-line', tone: 'image' },
-    { id: 'brand-kit', label: 'Brand Kits', icon: 'palette-line', tone: 'audio' },
-    { id: 'browser', label: 'Browser', icon: 'global-line', tone: 'video' },
-  ];
-
   const activeExternalGameId = activeArtifact?.kind === 'game-project' && !activeArtifact.projectId && activeArtifact.id.startsWith('game:ext-')
     ? activeArtifact.id.slice('game:'.length)
     : null;
@@ -3974,7 +4009,6 @@ export function ArtifactBrowserPane({
   );
   const isGameStudio = (!embeddedEditors || studioMode === 'game')
     && !(embeddedEditors && chatId && hasTrialActionRail && hasNonGameSessionTab);
-  const expandLabel = t(expanded ? 'Exit fullscreen' : 'Expand viewer');
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
   const onToggleExpandRef = useRef(onToggleExpand);
@@ -4053,7 +4087,11 @@ export function ArtifactBrowserPane({
   }, []);
   const isOpenDesignCloudArtifact = opendesignCloudEnabled && activeArtifact?.kind === 'design-project' && Boolean(activeArtifact.projectId);
   const mergeDesignTools = !isGameStudio && !isOpenDesignCloudArtifact && !showNewTab && activeArtifact?.kind === 'design-project' && Boolean(activeArtifact.projectId);
-  const sourceUpdateAnchor = useOptionalWorkspaceChrome()?.setSourceUpdateAnchor;
+  const workspaceChrome = useOptionalWorkspaceChrome();
+  const sourceUpdateAnchor = workspaceChrome?.setSourceUpdateAnchor;
+  const setMotionWorkspace = workspaceChrome?.setMotionWorkspace;
+  const registerMotionGuard = workspaceChrome?.registerEditor;
+
   const linkOnly = !embeddedEditors && !isOpenDesignCloudArtifact && ['web', 'design-project', 'motion-project'].includes(activeArtifact?.kind ?? '');
   const hasModeSwitch = (embeddedEditors && !isOpenDesignCloudArtifact && activeArtifact?.kind === 'design-project') || Boolean(activeGameProjectId && !isGameTrial);
   const canCloudShare = !showNewTab && (
@@ -4559,7 +4597,31 @@ export function ArtifactBrowserPane({
     }
   };
 
-  const compactMotionTools = Boolean(motionToolbarHost && compactToolbar && !isGameStudio && activeArtifact?.kind === 'motion-project');
+  const isMotionProject = !linkOnly && !showNewTab && activeArtifact?.kind === 'motion-project' && Boolean(activeArtifact.projectId);
+  const cloudMotion = cloud && isMotionProject;
+  const expandLabel = cloudMotion
+    ? t(expanded ? 'Exit fullscreen' : 'View in full screen')
+    : t(expanded ? 'Exit fullscreen' : 'Expand viewer');
+  const compactMotionTools = isMotionProject && motionToolbarHost && compactToolbar && !isGameStudio;
+  useLayoutEffect(() => {
+    if (!active || !isMotionProject || !setMotionWorkspace) return;
+    return () => setMotionWorkspace(null);
+  }, [active, isMotionProject, activeArtifact?.projectId, setMotionWorkspace]);
+  // The workspace drawer navigates the outer window. Flush edits in the iframe before leaving it.
+  const waitForMotionSaves = motionToolbarHost?.beforeViewChange;
+  useLayoutEffect(() => {
+    if (!active && retainMotionEditor && isMotionProject) motionToolbarHost?.pausePlayback?.();
+  }, [active, retainMotionEditor, isMotionProject, motionToolbarHost]);
+  useLayoutEffect(() => {
+    if (!motionSaveRef || !isMotionProject || !waitForMotionSaves) return;
+    motionSaveRef.current = waitForMotionSaves;
+    return () => { motionSaveRef.current = undefined; };
+  }, [motionSaveRef, isMotionProject, waitForMotionSaves]);
+  useLayoutEffect(() => {
+    if ((!active && !retainMotionEditor) || !isMotionProject || !setMotionWorkspace || !registerMotionGuard || !waitForMotionSaves) return;
+    registerMotionGuard({ motionProjectId: activeArtifact?.projectId, waitForSaves: waitForMotionSaves, blocked: false, saveState: '', message: '' });
+    return () => registerMotionGuard(null);
+  }, [active, retainMotionEditor, isMotionProject, activeArtifact?.projectId, setMotionWorkspace, registerMotionGuard, waitForMotionSaves]);
   const browserMenuPopoverNode = activeArtifact ? (
     <Popover
       open={browserMenuOpen}
@@ -4574,6 +4636,7 @@ export function ArtifactBrowserPane({
         <Button size="xs"
           variant="ghost"
           className="motion-icon-button"
+          ref={browserMenuTrigger}
           data-active={browserMenuOpen || undefined}
           aria-label={t('Browser options')}
           icon={<RiMoreLine size={15} />}
@@ -4798,6 +4861,22 @@ export function ArtifactBrowserPane({
 
             {activeArtifact.kind === 'motion-project' && motionToolbarHost && (
               <>
+                {motionToolbarHost.openHistory && (
+                  <Button
+                    variant="plain"
+                    type="button"
+                    role="menuitem"
+                    aria-haspopup="dialog"
+                    className="om-sa-browser-menu-item"
+                    onClick={() => {
+                      setBrowserMenuOpen(false);
+                      if (browserMenuTrigger.current) motionToolbarHost.openHistory?.(browserMenuTrigger.current);
+                    }}
+                  >
+                    <RemixIcon name="history-line" size={14} />
+                    <span>{t('Version history')}</span>
+                  </Button>
+                )}
                 <div role="separator" />
                 <div className="motion-menu-label">{t('Panels and layout')}</div>
                 {motionLayoutPresets.map(([preset, label]) => (
@@ -4818,11 +4897,11 @@ export function ArtifactBrowserPane({
                     {motionToolbarHost.layout.selectedPreset === preset && <RiCheckLine size={14} />}
                   </Button>
                 ))}
-                <div role="separator" />
+                {!setMotionWorkspace && <div role="separator" />}
               </>
             )}
 
-            {activeArtifact.kind === 'motion-project' && activeArtifact.projectId && (
+            {!setMotionWorkspace && activeArtifact.kind === 'motion-project' && activeArtifact.projectId && (
               <Button
                 variant="plain"
                 type="button"
@@ -5003,6 +5082,21 @@ export function ArtifactBrowserPane({
 
   const viewerNavigation = (
     <div className="om-sa-nav-btns">
+      {isMotionProject && activeArtifact?.projectId && setMotionWorkspace && (
+        <Tooltip label={t('Projects')}>
+          <IconButton
+            variant="ghost"
+            className="motion-icon-button"
+            aria-label={t('Projects')}
+            aria-haspopup="dialog"
+            icon={<RemixIcon name="side-bar-line" size={16} />}
+            onClick={() => {
+              const container = viewerStageRef.current;
+              if (container) setMotionWorkspace({ projectId: activeArtifact.projectId!, container });
+            }}
+          />
+        </Tooltip>
+      )}
       {returnCatalog && (
         <Tooltip label={t('Back to asset catalog')}>
           <Button size="xs"
@@ -5037,42 +5131,23 @@ export function ArtifactBrowserPane({
     </div>
   );
 
-  const motionToolsNode = !linkOnly && !showNewTab && activeArtifact?.kind === 'motion-project' && activeArtifact.projectId ? (
+  const motionErrorCount = motionSnapshot?.consoleErrors.length ?? 0;
+  const motionToolsNode = isMotionProject && motionErrorCount > 0 ? (
     <div className="om-sa-tool-group">
-      {!compactMotionTools && <Tooltip label={t('Capture frame')}>
-        <Button size="xs"
+      <Tooltip label={t('Console & errors')}>
+        <Button
           variant="ghost"
-          className="motion-icon-button"
-          aria-label={t('Capture frame')}
-          disabled={capturingMotionFrame}
-          onClick={async () => {
-            if (capturingMotionFrame) return;
-            setCapturingMotionFrame(true);
-            try {
-              await motionViewRef.current?.captureFrame();
-            } finally {
-              setCapturingMotionFrame(false);
-            }
-          }}
-          icon={(capturingMotionFrame ? <RiLoader4Line size={15} /> : <RiCameraLine size={15} />)}
-        />
-      </Tooltip>}
-      {(motionSnapshot?.consoleErrors.length ?? 0) > 0 && (
-        <Tooltip label={t('Console & errors')}>
-          <Button size="sm"
-            variant="ghost"
-            type="button"
-            className="motion-icon-button om-sa-console-toggle-btn"
-            aria-label={t('Console & errors')}
-            onClick={() => motionViewRef.current?.attachConsoleErrors(false)}
-          >
-            <RiTerminalBoxFill size={15} />
-            <span className="om-sa-console-toolbar-badge">
-              {motionSnapshot!.consoleErrors.length > 99 ? '99+' : motionSnapshot!.consoleErrors.length}
-            </span>
-          </Button>
-        </Tooltip>
-      )}
+          type="button"
+          className="motion-icon-button om-sa-console-toggle-btn"
+          aria-label={t('Console & errors')}
+          onClick={() => motionViewRef.current?.attachConsoleErrors(false)}
+        >
+          <RemixIcon name="terminal-box-fill" size={15} />
+          <span className="om-sa-console-toolbar-badge">
+            {motionErrorCount > 99 ? '99+' : motionErrorCount}
+          </span>
+        </Button>
+      </Tooltip>
     </div>
   ) : null;
 
@@ -5265,12 +5340,12 @@ export function ArtifactBrowserPane({
                   className="motion-icon-button"
                   aria-label={expandLabel}
                   onClick={onToggleExpand}
-                  icon={(expanded ? <RiFullscreenExitLine size={15} /> : <RiFullscreenLine size={15} />)}
+                  icon={<RemixIcon name={expanded ? 'fullscreen-exit-line' : 'fullscreen-line'} size={15} />}
                 />
               </Tooltip>
               {!expanded && (
                 <Tooltip label={t('Close viewer')}>
-                  <Button size="xs"
+                  <IconButton
                     variant="ghost"
                     className="motion-icon-button om-sa-close-viewer"
                     aria-label={t('Close viewer')}
@@ -5283,17 +5358,17 @@ export function ArtifactBrowserPane({
             </div>
           </div>
 
-          {isOpenDesignCloudArtifact || (isTvCanvas && !showNewTab) ? null : motionToolsNode && motionToolbarHost ? createPortal(
+          {isOpenDesignCloudArtifact || (isTvCanvas && !showNewTab) ? null : active && isMotionProject && motionToolbarHost ? (
             <>
-              <div className="motion-viewer-navigation">{viewerNavigation}{motionToolsNode}</div>
-              <div className="motion-viewer-actions">{sharePopoverNode}{browserMenuPopoverNode}</div>
-            </>,
-            motionToolbarHost.slot,
+              {createPortal(<>{viewerNavigation}{motionToolsNode}</>, motionToolbarHost.navigationSlot)}
+              {createPortal(sharePopoverNode, motionToolbarHost.shareSlot)}
+              {createPortal(browserMenuPopoverNode, motionToolbarHost.menuSlot)}
+            </>
           ) : <div className="om-sa-viewer-toolbar" data-design-toolbar={mergeDesignTools || undefined}>
             {mergeDesignTools && <div ref={setDesignPanelHost} className="om-sa-design-panel-slot" />}
             {viewerNavigation}
             {motionToolsNode}
-            {!motionToolsNode && !mergeDesignTools && !isTvCanvas && (
+            {!isMotionProject && !mergeDesignTools && !isTvCanvas && (
               <div className="om-sa-address-wrap">
                 <form
                   className="om-sa-address-form"
@@ -5501,7 +5576,7 @@ export function ArtifactBrowserPane({
       )}
 
       <div
-        ref={isGameStudio && active ? sourceUpdateAnchor : undefined}
+        ref={isGameStudio && active ? sourceUpdateAnchor : viewerStageRef}
         className="om-sa-viewer-stage"
         data-console={consoleOpen && supportsAnnotate ? 'true' : undefined}
         data-publish-open={publishPanelOpen || undefined}
@@ -5533,6 +5608,7 @@ export function ArtifactBrowserPane({
                 className="om-sa-newtab-search"
                 onSubmit={event => {
                   event.preventDefault();
+                  if (inlineCatalog) return;
                   const trimmed = newTabQuery.trim();
                   if (!trimmed) return;
                   const normalized = normalizeBrowserAddress(trimmed);
@@ -5547,12 +5623,15 @@ export function ArtifactBrowserPane({
                   inputClassName="px-0"
                   value={newTabQuery}
                   onChange={event => setNewTabQuery(event.target.value)}
-                  placeholder={t('Search web, artifacts, or enter a URL')}
-                  aria-label={t('Search web, artifacts, or enter a URL')}
+                  maxLength={inlineCatalog ? 200 : undefined}
+                  placeholder={t(inlineCatalog ? 'Search assets' : 'Search web, artifacts, or enter a URL')}
+                  aria-label={t(inlineCatalog ? 'Search assets' : 'Search web, artifacts, or enter a URL')}
                 />
+                {inlineCatalog && newTabQuery && <IconButton type="button" variant="ghost" size="sm" aria-label={t('Clear search')}
+                  icon={<RemixIcon name="close-line" size={14} />} onClick={() => { setNewTabQuery(''); newTabInputRef.current?.focus(); }} />}
               </form>
 
-              {newTabQuery.trim() && (
+              {!inlineCatalog && newTabQuery.trim() && (
                 <Button
                   variant="plain"
                   type="button"
@@ -5571,17 +5650,8 @@ export function ArtifactBrowserPane({
               )}
 
               <div className="om-sa-newtab-shortcuts" role="group" aria-label={t('Artifact types')}>
-                {onModelCatalogAction && <Button type="button" variant="plain" className="om-sa-shortcut-item" disabled={openingCatalog}
-                  onClick={async () => {
-                    setOpeningCatalog(true);
-                    try { await onModelCatalogAction(newTabQuery.trim() ? { query: newTabQuery.trim() } : {}); }
-                    catch { onNotify?.(t('Could not open asset catalog'), 'error'); }
-                    finally { setOpeningCatalog(false); }
-                  }}>
-                  <span className="om-sa-shortcut-icon"><RiStackLine size={18} /></span>
-                  <span className="om-sa-shortcut-label">{t('Game asset catalog')}</span>
-                </Button>}
-                {shortcutTypes.map(item => {
+                {NEW_TAB_SHORTCUTS.map(item => {
+                  if (item.id === 'model-catalog' && !onModelCatalogAction) return null;
                   const isSelected = newTabFilter === item.id;
                   return (
                     <Button
@@ -5592,6 +5662,10 @@ export function ArtifactBrowserPane({
                       aria-pressed={isSelected}
                       data-active={isSelected || undefined}
                       onClick={() => {
+                        if (item.id === 'model-catalog' && catalogGuest) {
+                          openEntitlementModal({ mode: 'guest', hookId: 'assets_empty', preferPopup: true });
+                          return;
+                        }
                         setNewTabFilter(item.id);
                         if (item.id === 'browser') {
                           (addressInputRef.current ?? newTabInputRef.current)?.focus();
@@ -5607,7 +5681,7 @@ export function ArtifactBrowserPane({
                 })}
               </div>
 
-              {gameFeed && !newTabQuery.trim() && (
+              {gameFeed && !inlineCatalog && !newTabQuery.trim() && (
                 <Button
                   variant="plain"
                   type="button"
@@ -5627,7 +5701,14 @@ export function ArtifactBrowserPane({
               )}
             </div>
 
-            {filteredArtifacts.length > 0 && (
+            {inlineCatalog && (
+              <ModelCatalogView inline reloadKey={reloadKey} conversationId={chatId ?? undefined}
+                onAskAgent={onAskAgent} query={normalizedNewTabQuery} dimension={newTabDimension}
+                onQuery={setNewTabQuery} onDimension={dimension => { setNewTabDimension(dimension); setNewTabQuery(''); }}
+                acquire={id => inlineCatalog({ id })} notify={onNotify} />
+            )}
+
+            {!inlineCatalog && filteredArtifacts.length > 0 && (
               <section className="om-sa-newtab-section">
                 <span className="om-eyebrow">{t('Session artifacts')}</span>
                 <div className="om-sa-newtab-grid">
@@ -5650,7 +5731,7 @@ export function ArtifactBrowserPane({
               </section>
             )}
 
-            {filteredQuickOpen.length > 0 && (
+            {!inlineCatalog && filteredQuickOpen.length > 0 && (
               <section className="om-sa-newtab-section">
                 <span className="om-eyebrow">{t('Workspace quick-open')}</span>
                 <div className="om-sa-newtab-grid">
@@ -5689,7 +5770,7 @@ export function ArtifactBrowserPane({
               </section>
             )}
 
-            {!filteredArtifacts.length && !filteredQuickOpen.length && !currentCloudGameSearch?.failed && (
+            {!inlineCatalog && !filteredArtifacts.length && !filteredQuickOpen.length && !currentCloudGameSearch?.failed && (
               <p className="om-sa-newtab-hint">
                 {t(newTabFilter === 'browser'
                   ? 'Type a URL above, or let Coding mode start a local dev server — it will open here automatically.'
@@ -5697,7 +5778,7 @@ export function ArtifactBrowserPane({
               </p>
             )}
           </div>
-        ) : !active ? (
+        ) : !active && !(retainMotionEditor && cloudMotion) ? (
           <div className="om-sa-viewer-loading" aria-hidden="true">
             <Skeleton style={{ width: '48%', height: 24 }} />
             <Skeleton style={{ width: '100%', height: 220 }} />

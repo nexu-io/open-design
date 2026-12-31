@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AssetsTab } from '../components/sidebar/AssetsTab';
 import { useFileTree } from '../hooks/useFileTree';
+import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { assetRequest } from './assetClient';
 import type { LibraryAsset } from '../../../shared/asset-library';
 
@@ -63,7 +64,26 @@ beforeEach(() => {
   });
   container = document.createElement('div'); document.body.append(container); root = createRoot(container);
 });
-afterEach(async () => { await act(async () => root.unmount()); container.remove(); vi.restoreAllMocks(); vi.useRealTimers(); });
+afterEach(async () => { await act(async () => root.unmount()); container.remove(); setCachedCloudDisklessMode(null); vi.restoreAllMocks(); vi.useRealTimers(); });
+
+it('shows a filled search field and a text import button with both sources in the cloud editor', async () => {
+  setCachedCloudDisklessMode(true);
+  await render();
+  const search = container.querySelector('[data-panel-search-input]')!.parentElement!;
+  expect(search.classList.contains('bg-panel-input')).toBe(true);
+  expect(search.classList.contains('bg-panel-bg-soft')).toBe(false);
+  expect(button('Import assets').textContent).toBe('Import');
+  await click('Import assets');
+  expect([...document.querySelectorAll('[role="menuitem"]')].map(item => item.textContent))
+    .toEqual(['Upload from computer', 'Import from asset library']);
+});
+
+it('keeps the plugin search background and icon-only import trigger', async () => {
+  setCachedCloudDisklessMode(false);
+  await render();
+  expect(container.querySelector('[data-panel-search-input]')!.parentElement!.classList.contains('bg-panel-bg-soft')).toBe(true);
+  expect(button('Import media').textContent).toBe('');
+});
 
 it('refreshes My assets, clears hiding filters and reveals the pinned import without reloading the page', async () => {
   await render(); await click('Audio 1');

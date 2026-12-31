@@ -630,7 +630,7 @@ describe('Cloud Phase 1 feature gates', () => {
     expect(calledUrls().some(u => u.includes('/assets/conversations'))).toBe(false);
   });
 
-  it('hides Auto captions and Open transcript while keeping manual captions and SRT/VTT import', async () => {
+  it('hides timeline caption shortcuts while retaining manual captions and SRT/VTT import in the panel', async () => {
     await act(async () => root.render(
       <I18nProvider initialLocale="en">
         <CaptionsPanel />
@@ -640,18 +640,14 @@ describe('Cloud Phase 1 feature gates', () => {
     ));
 
     const tabs = [...container.querySelectorAll('[role="tab"]')].map(el => el.textContent?.trim());
-    expect(tabs).toEqual(['Add captions', 'Style']);
+    expect(tabs).toEqual([]);
+    expect(container.querySelector('textarea[aria-label="Caption text"]')).not.toBeNull();
     expect(container.querySelector('button[aria-label="Open transcript"]')).toBeNull();
-    expect(container.querySelector('button[aria-label="Manual captions"]')).not.toBeNull();
+    expect(container.querySelector('button[aria-label="Manual captions"]')).toBeNull();
+    expect(container.querySelector('button[aria-label="Caption visibility"]')).toBeNull();
     const buttons = [...container.querySelectorAll('button')].map(el => el.textContent?.trim());
     expect(buttons).toContain('Import SRT / VTT');
     expect(studioMocks.transcriptCalls.some((c: any) => c.command === 'list' || c.command === 'models')).toBe(false);
-
-    const captionMenuTrigger = container.querySelector<HTMLButtonElement>('button[aria-label="Caption visibility"]')!;
-    await act(async () => captionMenuTrigger.click());
-    const popoverButtons = [...document.querySelectorAll('button')].map(el => el.textContent?.trim());
-    expect(popoverButtons).toContain('Add captions');
-    expect(popoverButtons).not.toContain('Auto captions');
   });
 
   it('renders ReviewPlayerControls and ReviewCommentsPanel as null without calling comment APIs', async () => {

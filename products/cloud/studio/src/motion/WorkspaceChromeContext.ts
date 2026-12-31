@@ -40,6 +40,7 @@ export type WorkspaceSurfaceKey =
   | 'settings'
   | 'game';
 
+export type MotionWorkspaceTarget = { projectId: string; container: HTMLElement };
 export type WorkspaceChrome = {
   workspace: ReturnType<typeof useWorkspace>;
   switchingDisabled: boolean;
@@ -69,8 +70,11 @@ export type WorkspaceChrome = {
   skillsOpen: boolean;
   toggleSidebar: () => void;
   sidebarOpen: boolean;
+  appSidebarOpen?: boolean;
+  motionWorkspaceOpen?: boolean;
   navigationCollapsed: boolean;
   projectNavigation?: ReactNode;
+  setMotionWorkspace?: (target: MotionWorkspaceTarget | null) => void;
   settingsOpen?: boolean;
   setGameTriggerHost?: (element: HTMLSpanElement | null) => void;
   setSidebarTriggerHost?: (element: HTMLSpanElement | null) => void;
@@ -78,7 +82,7 @@ export type WorkspaceChrome = {
   registerEditor: (guard: EditorGuard | null) => void;
   beforeViewChange: () => Promise<void>;
 };
-export type EditorGuard = { waitForSaves: () => Promise<void>; blocked: boolean; saveState: string; message: string };
+export type EditorGuard = { motionProjectId?: string; waitForSaves: () => Promise<void>; blocked: boolean; saveState: string; message: string };
 export const WorkspaceChromeContext = createContext<WorkspaceChrome | null>(null);
 export const useOptionalWorkspaceChrome = () => useContext(WorkspaceChromeContext);
 export function useWorkspaceChrome() {

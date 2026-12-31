@@ -1,0 +1,21 @@
+@import "./components.css";
+@import "../../../packages/design-system/studio-editor.css";
+
+.motion-embedded-header :is(.om-sa-nav-btns, .motion-header-leading .motion-header-history-actions) button:enabled svg {
+  color: var(--motion-dim);
+  transition: color var(--motion-duration-fast) ease;
+}
+
+.motion-embedded-header .om-sa-nav-btns button:enabled:is(:hover, :focus-visible, :active) svg {
+  color: var(--motion-text);
+}
+
+.motion-embedded-header .motion-header-leading .motion-header-history-actions button:enabled:is(:hover, :focus-visible, :active) svg {
+  color: var(--motion-strong);
+}
+
+/* The shell's focus ring must not replace selection when the playhead is outside the clip. */
+:root[data-motion-ui] .timeline-clip.is-selected:focus-visible {
+  outline: 3px solid var(--timeline-clip-selection);
+  outline-offset: 0;
+}

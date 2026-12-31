@@ -69,6 +69,10 @@
 .motion-sidebar-backdrop { position: fixed; inset: var(--om-desktop-safe-top, 0px) 0 0 0; background: var(--motion-overlay); z-index: 100; }
 .motion-sidebar-drawer { position: fixed; inset: var(--om-desktop-safe-top, 0px) auto 0 0; width: min(260px, calc(100vw - 32px)); z-index: 101; outline: none; box-shadow: var(--motion-shadow-md); }
 .motion-sidebar-drawer .motion-sidebar { width: 100%; height: 100%; padding-top: 11.5px; }
+.motion-editor-workspace-portal .motion-sidebar-backdrop { position: absolute; inset: 0; }
+.motion-editor-workspace-portal .motion-sidebar-drawer { position: absolute; inset: 0 auto 0 0; width: min(260px, calc(100% - var(--motion-space-32))); overflow-y: auto; }
+.motion-editor-workspace-portal .motion-sidebar-drawer .motion-sidebar { width: 100%; min-height: min-content; }
+.motion-editor-workspace-portal .motion-session-list { min-height: var(--motion-space-40); }
 .motion-workspace-notice { display: flex; gap: 16px; justify-content: space-between; align-items: center; padding: 8px 18px; color: var(--motion-danger); background: var(--motion-danger-soft); font-size: var(--motion-text-sm); flex-shrink: 0; }
 /* Project navigation overlays the editor at every viewport size. */
 .motion-home-navigation { position: absolute; left: 8px; top: 4px; z-index: 1; }

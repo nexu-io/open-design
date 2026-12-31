@@ -3,8 +3,12 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
+import { TimelineTrackControls } from '../player/components/TimelineTrackControls';
 import { I18nProvider } from '../i18n/I18n';
 import { CaptionsPanel } from './CaptionsPanel';
+import { CloudCaptionProperties, useCloudCaptionInspector } from './CloudCaptionProperties';
+import type { PropertyPanelProps } from '../components/editor/propertyPanelTypes';
 import { TimelineCaptionsMenu } from './TimelineCaptionsMenu';
 import { DEFAULT_CAPTION_SETTINGS } from '../../../shared/caption-style';
 import { useCaptionWorkspace } from './captionWorkspace';
@@ -13,7 +17,11 @@ import { usePlayerStore } from '../player/store/playerStore';
 import { notifyExternalFileReload } from '../hooks/externalFileReloadBus';
 import type { RemoteFileRead } from '../hooks/remoteFileReads';
 const state = vi.hoisted(() => ({ composition: 'index.html', fail: false, failWrite: false, tracks: [] as any[], documents: [] as any[], elements: [] as any[], wait: vi.fn(), receipt: vi.fn(), refresh: vi.fn(), toast: vi.fn(), calls: [] as any[] }));
-vi.mock('../contexts/StudioContext', () => ({ useStudioPlaybackContext: () => ({ timelineElements: state.elements }), useStudioShellContext: () => ({ projectId: 'project', activeCompPath: state.composition, showToast: state.toast, waitForPendingDomEditSaves: state.wait, writeBlockedReason: null, renderQueue: { isRendering: false } }) }));
+vi.mock('../contexts/StudioContext', () => ({
+  useStudioShellContextOptional: () => ({ projectId: 'project', activeCompPath: state.composition }),
+  useStudioPlaybackContext: () => ({ timelineElements: state.elements }),
+  useStudioShellContext: () => ({ projectId: 'project', activeCompPath: state.composition, showToast: state.toast, waitForPendingDomEditSaves: state.wait, writeBlockedReason: null, renderQueue: { isRendering: false } }),
+}));
 vi.mock('../contexts/FileManagerContext', () => ({ useFileManagerContext: () => ({ refreshFileTree: state.refresh }) }));
 vi.mock('./transcriptClient', () => ({ transcriptRequest: vi.fn(async input => {
   state.calls.push(input);
@@ -51,16 +59,34 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
 const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(n => n.textContent?.trim() === label || n.getAttribute('aria-label') === label)!;
 const render = async (node = <CaptionsPanel />) => act(async () => root.render(<I18nProvider initialLocale="en">{node}</I18nProvider>));
+function Properties({ selectionId }: { selectionId?: string }) {
+  const inspector = useCloudCaptionInspector(true);
+  const id = selectionId ?? inspector?.clip?.id;
+  const selection = id ? {
+    id, sourceFile: 'index.html', tagName: 'div', selector: '#' + id, element: document.createElement('div'),
+    textFields: [{ source: 'self', key: 'self', value: 'Current text' }],
+    computedStyles: {}, inlineStyles: {}, dataAttributes: { start: '0' },
+  } as PropertyPanelProps['element'] : null;
+  const regular = (controls?: PropertyPanelProps['captionControls']) => <div>
+    {controls?.scope}Regular properties{controls?.presets}{controls?.placement}
+  </div>;
+  return inspector ? <CloudCaptionProperties {...inspector} selection={selection}>{regular}</CloudCaptionProperties> : regular();
+}
+async function renderBoth() {
+  useDockLayoutStore.setState({ visiblePanels: new Set(['captions', 'timeline', 'design']) });
+  await render(<><aside><CaptionsPanel /></aside><main><Properties /></main></>);
+}
 const choose = async (label: string, option: string) => {
   await act(async () => button(label).click());
   await act(async () => [...document.querySelectorAll<HTMLElement>('[role=option]')].find(n => n.textContent?.startsWith(option))!.click());
 };
 beforeEach(() => {
+  usePlayerStore.setState({ currentTime: 0 });
   state.composition = 'index.html'; state.fail = false; state.failWrite = false; state.calls = []; state.elements = [];
   state.tracks = [{ id: 'doc', kind: 'caption', track: 4, label: 'Speech', cueCount: 2, settings: { ...DEFAULT_CAPTION_SETTINGS }, locked: false }];
   state.documents = [{ id: 'doc', source: { path: 'speech.wav', duration: 3 }, segmentCount: 2 }];
   state.receipt.mockReset().mockResolvedValue(undefined); state.wait.mockReset().mockResolvedValue(undefined); state.refresh.mockReset().mockResolvedValue(undefined); state.toast.mockReset();
-  useCaptionWorkspace.setState({ selections: {}, requests: {}, epoch: 0 }); useDockLayoutStore.setState({ visiblePanels: new Set(['captions', 'timeline']) }); usePlayerStore.setState({ selectedElementId: null });
+  useCaptionWorkspace.setState({ selections: {}, requests: {}, inspection: undefined, epoch: 0 }); useDockLayoutStore.setState({ visiblePanels: new Set(['captions', 'timeline']) }); usePlayerStore.setState({ selectedElementId: null });
   const host = document.createElement('div'); document.body.append(host); root = createRoot(host);
 });
 afterEach(() => { act(() => root.unmount()); setCachedCloudDisklessMode(null); document.body.innerHTML = ''; vi.useRealTimers(); vi.restoreAllMocks(); });
@@ -361,6 +387,25 @@ it('a late created-clip refresh does not replace a newer manual-caption draft', 
 });
 
 
+it('skips the CC menu and its track reads in the cloud Agent editor but keeps it in plugin embeds', async () => {
+  setCachedCloudDisklessMode(true);
+  vi.spyOn(window, 'parent', 'get').mockReturnValue({ postMessage: vi.fn() } as unknown as Window);
+  const originalUrl = location.href;
+  try {
+    history.replaceState(null, '', '/?embed=1&hostChrome=1&superAgent=1&saBridge=fixture');
+    await render(<TimelineCaptionsMenu />);
+    expect(button('Caption visibility')).toBeUndefined();
+    expect(state.calls).toHaveLength(0);
+
+    history.replaceState(null, '', '/?embed=1&hostChrome=1');
+    await render(<TimelineCaptionsMenu />);
+    expect(button('Caption visibility').textContent).toBe('On');
+    expect(state.calls.map(call => call.command)).toEqual(['caption_tracks']);
+  } finally {
+    history.replaceState(null, '', originalUrl);
+  }
+});
+
 it('the CC switch enables an empty track once and retains Off after reload', async () => {
   state.tracks = [];
   await render(<TimelineCaptionsMenu />); expect(button('Caption visibility').textContent).toBe('Off');
@@ -378,21 +423,264 @@ it('a rejected global caption toggle leaves the saved state and reports a toast'
   expect(button('Caption visibility').textContent).toBe('On'); expect(state.toast).toHaveBeenCalledWith('Version changed', 'error');
 });
 
-it('keeps existing cloud tracks editable and imports SRT without discovering speech models or documents', async () => {
+it.each([
+  ['srt', '1\n00:00:00,000 --> 00:00:02,000\nCloud subtitle'],
+  ['vtt', 'WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nCloud subtitle'],
+])('opens directly on creation with existing cloud tracks and imports %s without reading tracks', async (extension, subtitles) => {
   setCachedCloudDisklessMode(true);
-  await render();
-  expect(state.calls.map(call => call.command)).toEqual(['caption_tracks']);
-  await act(async () => button('Paper card').click());
-  expect(button('Paper card').getAttribute('aria-pressed')).toBe('true');
-
-  expect(button('Auto captions')).toBeUndefined();
-  await act(async () => button('Add captions').click());
+  await renderBoth();
+  expect(state.calls).toEqual([]);
+  expect(document.querySelector('aside h2')?.textContent).toBe('Add subtitles');
+  expect(document.querySelector('aside [aria-label="Caption style"]')).toBeNull();
+  expect(document.querySelector('main')?.textContent).toBe('Regular properties');
+  for (const label of ['Back', 'Add subtitles', 'Auto captions', 'Edit text', 'Caption track']) {
+    expect(button(label)).toBeUndefined();
+  }
   expect(button('Import SRT / VTT').disabled).toBe(false);
-  expect(button('Connect speech model')).toBeUndefined();
-  const subtitles = '1\n00:00:00,000 --> 00:00:02,000\nCloud subtitle';
   const input = document.querySelector<HTMLInputElement>('input[accept=".srt,.vtt"]')!;
-  Object.defineProperty(input, 'files', { value: [new File([subtitles], 'captions.srt')] });
+  Object.defineProperty(input, 'files', { value: [new File([subtitles], 'captions.' + extension)] });
   await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
-  expect(state.calls).toContainEqual(expect.objectContaining({ command: 'caption_add', subtitles }));
-  expect(state.calls.every(call => call.command.startsWith('caption_'))).toBe(true);
+  expect(state.calls).toEqual([expect.objectContaining({ command: 'caption_add', subtitles })]);
+  expect(button('Add to timeline')).toBeDefined();
+});
+
+function cue(id: string, track: number, start = 0) {
+  return { id: `transcript-${id}-cue-${start}`, tag: 'div', sourceFile: 'index.html', timelineRole: 'caption', track, start, duration: 3 };
+}
+function typeInto(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!.call(input, value);
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+it('keeps the cloud form together and writes each line at the existing duration from the playhead', async () => {
+  setCachedCloudDisklessMode(true);
+  state.tracks = [];
+  await render();
+  expect(document.querySelector('[role=tablist]')).toBeNull();
+  expect(button('Back')).toBeUndefined();
+  expect(button('Add to timeline').disabled).toBe(true);
+  const text = document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Caption text"]')!;
+  const seconds = document.querySelector<HTMLInputElement>('input[type=number]')!;
+  expect(text.closest('label')?.textContent).toBe('Caption text');
+  expect(seconds.closest('label')?.textContent).toBe('Caption duration (seconds)');
+  expect(seconds.value).toBe('3');
+  await act(async () => { typeInto(text, '第一句\n第二句'); typeInto(seconds, '0'); });
+  expect(button('Add to timeline').disabled).toBe(true);
+  await act(async () => { typeInto(seconds, '1.5'); usePlayerStore.setState({ currentTime: 7 }); });
+  await act(async () => button('Add to timeline').click());
+  expect(state.calls.filter(call => call.command === 'caption_add')).toEqual([expect.objectContaining({
+    textKind: 'caption', timelineStart: 7, segments: [
+      { id: 'cue-1', text: '第一句', start: 0, end: 1.5 },
+      { id: 'cue-2', text: '第二句', start: 1.5, end: 3 },
+    ],
+  })]);
+});
+
+it('keeps the add form and draft independent from selected captions and edits only in Properties', async () => {
+  setCachedCloudDisklessMode(true);
+  const first = cue('doc', 4), next = cue('doc', 4, 3);
+  state.elements = [first, next];
+  state.tracks[0].cueSettings = { [first.id]: DEFAULT_CAPTION_SETTINGS, [next.id]: DEFAULT_CAPTION_SETTINGS };
+  usePlayerStore.getState().setSelectedElementId(first.id);
+  await renderBoth();
+  const input = document.querySelector<HTMLTextAreaElement>('aside textarea')!;
+  expect(input.value).toBe('');
+  await act(async () => typeInto(input, 'A new draft'));
+  await act(async () => usePlayerStore.getState().setSelectedElementId(next.id));
+  expect(document.querySelector('aside textarea')).toBe(input);
+  expect(input.value).toBe('A new draft');
+  expect(document.querySelector('aside')?.textContent).not.toMatch(/Current caption|Edit text|Back|Track style|Caption track/);
+  expect(document.querySelector('main')?.textContent).toContain('Current caption');
+  await act(async () => button('Paper card').click());
+  expect(state.calls.filter(c => c.command === 'caption_update')).toEqual([
+    expect.objectContaining({ transcriptId: 'doc', appearanceTarget: { cueId: next.id }, captionSettings: { preset: 'card' } }),
+  ]);
+  await act(async () => button('Add to timeline').click());
+  expect(state.calls.find(c => c.command === 'caption_add')).toMatchObject({
+    textKind: 'caption', segments: [{ text: 'A new draft' }],
+  });
+  expect(input.value).toBe('');
+  await act(async () => typeInto(input, 'Next draft'));
+  const created = cue('manual-track', 5);
+  state.elements = [...state.elements, created];
+  state.tracks.push({ ...state.tracks[0], id: 'manual-track', track: 5, cueSettings: { [created.id]: DEFAULT_CAPTION_SETTINGS } });
+  await renderBoth();
+  expect(usePlayerStore.getState().selectedElementId).toBe(created.id);
+  expect(useDockLayoutStore.getState().pendingActivation).toBe('design');
+  await act(async () => usePlayerStore.getState().setSelectedElementId(first.id));
+  await renderBoth();
+  expect(usePlayerStore.getState().selectedElementId).toBe(first.id);
+  expect(input.value).toBe('Next draft');
+  expect(document.querySelector('aside textarea')).toBe(input);
+});
+
+it('follows the selected timeline cue without offering a second track picker in cloud Properties', async () => {
+  setCachedCloudDisklessMode(true);
+  const second = { ...state.tracks[0], id: 'en', label: 'English', track: 5,
+    settings: { ...DEFAULT_CAPTION_SETTINGS, visible: false, scale: 1.1 } };
+  state.tracks.push(second);
+  state.elements = [cue('doc', 4), cue('en', 5), cue('en', 5, 3)];
+  state.tracks[0].cueSettings = { [state.elements[0].id]: DEFAULT_CAPTION_SETTINGS };
+  state.tracks[1].cueSettings = { [state.elements[1].id]: second.settings };
+  usePlayerStore.getState().setSelectedElementId(state.elements[1].id);
+  await renderBoth();
+  await act(async () => button('Track style').click());
+  expect(document.querySelector('aside [role=combobox]')).toBeNull();
+  expect(document.querySelector('main [role=combobox]')).toBeNull();
+  expect(button('Caption track')).toBeUndefined();
+  expect(button('Rename track for this session')).toBeUndefined();
+  expect(document.querySelector('main')?.textContent).toContain('C2');
+  expect(usePlayerStore.getState().selectedElementId).toBe(state.elements[1].id);
+  expect(useDockLayoutStore.getState().pendingActivation).toBe('design');
+  expect(document.body.textContent).toContain('Captions hidden');
+  await act(async () => button('Top').click());
+  await act(async () => button('Increase font size').click());
+  await act(async () => button('Paper card').click());
+  expect(state.calls.filter(c => c.command === 'caption_update').map(c => [c.transcriptId, c.captionSettings])).toEqual([
+    ['en', { position: 'top' }], ['en', { scale: 1.25 }], ['en', { preset: 'card' }],
+  ]);
+  expect(state.tracks[1].settings.visible).toBe(false);
+  expect(state.tracks[0].settings).toEqual(DEFAULT_CAPTION_SETTINGS);
+  await act(async () => usePlayerStore.getState().setSelectedElementId(state.elements[0].id));
+  expect(button('Caption track')).toBeUndefined();
+  expect(button('Current caption').getAttribute('aria-pressed')).toBe('true');
+  await act(async () => button('Track style').click());
+  expect(document.querySelector('main')?.textContent).toContain('C1');
+  expect(button('Caption track')).toBeUndefined();
+  await act(async () => button('Center').click());
+  expect(state.calls.filter(call => call.command === 'caption_update').at(-1)).toMatchObject({
+    transcriptId: 'doc', captionSettings: { position: 'center' }, appearanceTarget: {},
+  });
+});
+
+it('prevents edits to locked captions and leaves creation available', async () => {
+  setCachedCloudDisklessMode(true);
+  const clip = cue('doc', 3);
+  state.elements = [clip];
+  state.tracks[0].locked = true;
+  state.tracks[0].cueSettings = { [clip.id]: DEFAULT_CAPTION_SETTINGS };
+  usePlayerStore.getState().setSelectedElementId(clip.id);
+  await renderBoth();
+  expect(button('Paper card').disabled).toBe(true);
+  await act(async () => button('Track style').click());
+  for (const name of ['Top', 'Decrease font size', 'Paper card']) expect(button(name).disabled).toBe(true);
+  expect(document.querySelector<HTMLTextAreaElement>('aside textarea')?.disabled).toBe(false);
+  expect(state.calls.every(c => c.command === 'caption_tracks')).toBe(true);
+});
+
+it('inspects individual cues without the left panel and resets the target on a new selection', async () => {
+  setCachedCloudDisklessMode(true);
+  const first = cue('doc', 4), next = { ...cue('doc', 4, 3), hfId: 'tr-doc-cue-3' };
+  state.elements = [first, next, { id: 'video', tag: 'video' }];
+  state.tracks[0].cueSettings = {
+    [first.id]: { ...DEFAULT_CAPTION_SETTINGS, preset: 'clean' },
+    [next.hfId]: { ...DEFAULT_CAPTION_SETTINGS, position: 'top' },
+  };
+  useDockLayoutStore.setState({ visiblePanels: new Set(['design']), pendingActivation: null });
+  usePlayerStore.getState().setSelectedElementId(next.id);
+  await render(<Properties />);
+  expect(useDockLayoutStore.getState().pendingActivation).toBe('design');
+  expect(button('Top').getAttribute('aria-pressed')).toBe('true');
+  expect(document.body.textContent).toContain('Regular properties');
+  expect(button('Increase font size')).toBeUndefined();
+  await act(async () => button('Paper card').click());
+  await act(async () => button('Apply to all captions').click());
+  await act(async () => button('Track style').click());
+  expect(button('Increase font size').disabled).toBe(false);
+  expect(document.body.textContent).not.toContain('Regular properties');
+  await act(async () => button('Center').click());
+  expect(state.calls.filter(c => c.command === 'caption_update').map(c => c.appearanceTarget)).toEqual([
+    { cueId: next.hfId }, { cueId: next.hfId, applyToAll: true }, { laneCueId: next.hfId, laneCueIds: [first.id, next.hfId] },
+  ]);
+  await act(async () => usePlayerStore.getState().setSelectedElementId(first.id));
+  expect(button('Current caption').getAttribute('aria-pressed')).toBe('true');
+  expect(button('Clean white').getAttribute('aria-pressed')).toBe('true');
+  expect(button('Increase font size')).toBeUndefined();
+  await act(async () => usePlayerStore.getState().setSelectedElementId('video'));
+  expect(button('Apply to all captions')).toBeUndefined();
+  expect(document.body.textContent).toContain('Regular properties');
+});
+
+it('does not bind a stale text selection to a newly selected caption', async () => {
+  setCachedCloudDisklessMode(true);
+  const clip = cue('doc', 4);
+  state.elements = [clip];
+  state.tracks[0].cueSettings = { [clip.id]: DEFAULT_CAPTION_SETTINGS };
+  useDockLayoutStore.setState({ visiblePanels: new Set(['design']) });
+  usePlayerStore.getState().setSelectedElementId(clip.id);
+  await render(<Properties selectionId="other" />);
+  expect(document.body.textContent).not.toContain('Regular properties');
+  expect(button('Top')).toBeDefined();
+  await render(<Properties />);
+  expect(document.body.textContent).toContain('Regular properties');
+  expect(document.querySelectorAll('[aria-label="Caption position"]')).toHaveLength(1);
+});
+
+it('labels the selected lane C2 when two lanes share a transcript', async () => {
+  setCachedCloudDisklessMode(true);
+  const first = cue('doc', 4), second = cue('doc', 5, 3);
+  state.elements = [first, second];
+  state.tracks[0].cueSettings = { [first.id]: DEFAULT_CAPTION_SETTINGS, [second.id]: DEFAULT_CAPTION_SETTINGS };
+  useDockLayoutStore.setState({ visiblePanels: new Set(['timeline', 'design']), pendingActivation: null });
+  await render(<><Properties /><TimelineTrackControls elements={[second]}
+    track={5} number={2} label="Captions" hidden={false} audioOnly={false} toggleHidden={vi.fn()} /></>);
+  await act(async () => button('C2 · Track style').click());
+  expect(document.querySelector('[data-motion-inspector]')?.textContent).toContain('C2');
+  await act(async () => button('Top').click());
+  expect(state.calls.find(call => call.command === 'caption_update')).toMatchObject({
+    transcriptId: 'doc', captionSettings: { position: 'top' }, appearanceTarget: { laneCueId: second.id, laneCueIds: [second.id] },
+  });
+});
+
+it('opens the clicked cloud timeline track in Properties and does not target its first cue', async () => {
+  setCachedCloudDisklessMode(true);
+  state.tracks.push({ ...state.tracks[0], id: 'english', label: 'English', track: 5 });
+  state.elements = [cue('doc', 4), cue('english', 5)];
+  useDockLayoutStore.setState({ visiblePanels: new Set(['timeline', 'design']), pendingActivation: null });
+  usePlayerStore.getState().setSelectedElementId(state.elements[0].id);
+  await render(<><Properties /><TimelineTrackControls elements={[state.elements[1]]}
+    track={5} number={2} label="English" hidden={false} audioOnly={false} toggleHidden={vi.fn()} /></>);
+  await act(async () => button('C2 · Track style').click());
+  expect(usePlayerStore.getState().selectedElementId).toBeNull();
+  expect(useDockLayoutStore.getState().pendingActivation).toBe('design');
+  expect(button('Caption track')).toBeUndefined();
+  expect(document.querySelector('[data-motion-inspector]')?.textContent).toContain('C2');
+  expect(useCaptionWorkspace.getState().requests.project).toBeUndefined();
+  await act(async () => button('Top').click());
+  expect(state.calls.find(call => call.command === 'caption_update')).toMatchObject({
+    transcriptId: 'english', captionSettings: { position: 'top' }, appearanceTarget: {},
+  });
+});
+
+it('keeps appearance in Properties even when cloud speech recognition is available', async () => {
+  setCachedCloudDisklessMode(true);
+  setCloudFeatureOverridesForTest({ asr: true });
+  try {
+    state.elements = [cue('doc', 4)];
+    state.tracks[0].cueSettings = { [state.elements[0].id]: DEFAULT_CAPTION_SETTINGS };
+    usePlayerStore.getState().setSelectedElementId(state.elements[0].id);
+    await renderBoth();
+    expect(button('Auto captions').getAttribute('aria-selected')).toBe('false');
+    expect(button('Manual captions').getAttribute('aria-selected')).toBe('true');
+    expect(button('Style')).toBeUndefined();
+    expect(document.querySelector('aside [aria-label="Caption style"]')).toBeNull();
+    expect(document.querySelector('main [aria-label="Caption style"]')).toBeTruthy();
+  } finally { setCloudFeatureOverridesForTest(null); }
+});
+
+it('leaves the original caption tabs, track actions and text form in external embeds', async () => {
+  setCachedCloudDisklessMode(true);
+  const originalUrl = location.href;
+  try {
+    history.replaceState(null, '', '/?embed=1&hostChrome=1');
+    await renderBoth();
+    expect(document.querySelector('main')?.textContent).toBe('Regular properties');
+    expect(button('Style').getAttribute('aria-selected')).toBe('true');
+    expect(button('Remove caption track')).toBeDefined();
+    await act(async () => button('Add captions').click());
+    expect(button('Import SRT / VTT').disabled).toBe(false);
+    expect(document.querySelector('.om-cloud-captions')).toBeNull();
+  } finally {
+    history.replaceState(null, '', originalUrl);
+  }
 });

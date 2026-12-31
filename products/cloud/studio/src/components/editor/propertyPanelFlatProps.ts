@@ -5,6 +5,7 @@ import type { FlatLayoutSection } from "./propertyPanelFlatLayoutSection";
 
 export type PropertyPanelFlatProps = Pick<
   PropertyPanelProps,
+  | "captionControls"
   | "projectId"
   | "projectDir"
   | "assets"

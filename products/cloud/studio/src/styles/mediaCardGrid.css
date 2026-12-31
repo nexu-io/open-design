@@ -1,0 +1,213 @@
+/* The cloud assets panel and embedders opt into grid display independently. */
+.hf-media-card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(120px, 100%), 1fr));
+  gap: 0.375rem;
+}
+
+.hf-media-card-grid > * {
+  min-width: 0;
+}
+
+[data-cloud-assets] {
+  container: asset-list / inline-size;
+}
+
+/* Allow two 112px thumbnails plus the 6px gap before the regular 120px tracks fit. */
+@container asset-list (230px <= width < 246px) {
+  .hf-media-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+[data-cloud-asset-tools] {
+  container: asset-tools / inline-size;
+  padding-inline: var(--motion-space-16);
+}
+
+[data-cloud-asset-tools] .om-asset-import {
+  max-width: 36%;
+}
+
+[data-cloud-asset-tools] .om-asset-import-icon {
+  color: light-dark(var(--motion-strong), var(--motion-neutral-n0));
+}
+
+[data-cloud-asset-tools] .om-asset-filter[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+
+@container asset-tools (168px <= width < 200px) {
+  .om-asset-import { width: var(--motion-control-sm); padding-inline: 0; }
+  .om-asset-import-label, .om-asset-filter svg:last-child { display: none; }
+}
+
+@container asset-tools (width < 168px) {
+  .om-asset-tool-row { flex-wrap: wrap; justify-content: space-between; }
+  .om-asset-tool-row .om-asset-import { max-width: calc(100% - 44px); }
+  .om-asset-tool-row .om-asset-tool-search { order: 1; flex-basis: 100%; }
+}
+
+/* Balance the scroll gutter even when filtering removes the scrollbar. */
+.motion-sidebar-scroll[data-cloud-asset-list] {
+  scrollbar-gutter: stable both-edges;
+  padding-inline: var(--motion-space-10);
+}
+
+@supports selector(::-webkit-scrollbar) {
+  /* Use Studio's 6px scrollbar and keep the grid aligned with the 16px toolbar inset. */
+  .motion-sidebar-scroll[data-cloud-asset-list] {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+}
+
+[data-cloud-asset-list] .hf-media-card-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--motion-space-6) var(--motion-space-8);
+}
+
+@container asset-list (width < 176px) {
+  [data-cloud-asset-list] .hf-media-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+[data-cloud-asset-list] .motion-asset-card {
+  background: transparent;
+}
+
+[data-cloud-asset-list] .motion-asset-card:focus-visible {
+  outline: 1px solid var(--motion-focus);
+  outline-offset: 1px;
+}
+
+[data-cloud-asset-list] .motion-asset-thumbnail {
+  border-radius: var(--motion-radius-editor-control);
+}
+
+[data-cloud-asset-list] .motion-asset-caption {
+  padding: 0 0 0 var(--motion-space-4);
+  gap: var(--motion-space-2);
+  min-height: var(--motion-control-sm);
+}
+
+[data-cloud-asset-list] .motion-asset-label {
+  color: var(--motion-strong);
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-semibold);
+}
+
+[data-cloud-asset-list] :is(.motion-asset-menu-button, .motion-asset-listen) {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+}
+
+[data-cloud-asset-list] .hf-media-card-grid .motion-asset-menu-button {
+  width: var(--motion-space-20);
+  height: var(--motion-space-20);
+  flex: none;
+}
+
+[data-cloud-asset-list] :is(.motion-asset-used, .motion-asset-duration) {
+  display: inline-flex;
+  align-items: center;
+  color: var(--motion-neutral-n0);
+  background: color-mix(in srgb, var(--motion-neutral-n11) 78%, transparent);
+  padding-inline: var(--motion-space-4);
+  border-radius: var(--motion-radius-sm);
+  font-size: var(--motion-text-step-9);
+  font-weight: var(--motion-weight-semibold);
+  pointer-events: none;
+}
+
+[data-cloud-asset-list] [data-asset-type="video"] .motion-asset-duration::before {
+  content: "";
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  width: var(--motion-space-6);
+  height: var(--motion-space-8);
+  margin-right: var(--motion-space-2);
+}
+
+[data-cloud-asset-list] .motion-asset-thumbnail[data-vector] {
+  background: var(--motion-neutral-n3);
+}
+
+[data-cloud-asset-list] [data-vector] img {
+  object-fit: contain;
+  padding: var(--motion-space-12);
+}
+
+[data-cloud-asset-list] .motion-asset-thumbnail:is([data-asset-type="font"], [data-asset-type="audio"]) {
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+  user-select: none;
+}
+
+[data-cloud-asset-list] .motion-asset-thumbnail[data-asset-type="font"] {
+  background: linear-gradient(145deg, var(--motion-chrome-active), var(--motion-inset));
+}
+
+.motion-asset-sample {
+  font-size: clamp(var(--motion-space-24), 26cqi, var(--motion-space-44));
+  font-weight: var(--motion-weight-semibold);
+  line-height: 1;
+  color: var(--motion-strong);
+}
+
+.motion-asset-format {
+  position: absolute;
+  top: var(--motion-space-4);
+  right: var(--motion-space-6);
+  color: var(--motion-muted);
+  font-size: var(--motion-text-step-9);
+  font-weight: var(--motion-weight-semibold);
+}
+
+[data-cloud-asset-list] .motion-asset-thumbnail[data-asset-type="audio"] {
+  --wave-ink: var(--motion-clip-audio-ink);
+  --wave-base: var(--motion-clip-audio);
+  color: var(--wave-ink);
+  background: linear-gradient(125deg, var(--wave-base), color-mix(in srgb, var(--wave-base) 60%, var(--motion-bg)));
+}
+
+[data-cloud-asset-list] .motion-asset-thumbnail[data-asset-type="audio"][data-voiceover] {
+  --wave-ink: color-mix(in srgb, var(--motion-creative-agent) 75%, var(--motion-creative-image));
+  --wave-base: color-mix(in srgb, var(--wave-ink) 19%, var(--motion-bg));
+}
+
+.motion-asset-wave {
+  width: 100%;
+  pointer-events: none;
+}
+
+[data-cloud-asset-list] .motion-asset-thumbnail .motion-asset-listen {
+  position: absolute;
+  bottom: var(--motion-space-6);
+  left: var(--motion-space-6);
+  width: var(--motion-control-sm);
+  height: var(--motion-control-sm);
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-media-action-bg);
+  color: var(--motion-neutral-n0);
+  box-shadow: var(--motion-shadow-sm);
+}
+
+[data-cloud-asset-list] .motion-asset-card:is(:hover, :focus-within) .om-media-quick-actions {
+  opacity: 1;
+}
+
+[data-cloud-asset-list] .motion-asset-card:is(:hover, :focus-within) .om-media-quick-add {
+  pointer-events: auto;
+}
+
+/* Reserve the action space while hidden. Keep touch and keyboard actions reachable. */
+@media (hover: hover) and (pointer: fine) {
+  [data-cloud-asset-list] .motion-asset-card:not(:hover, :focus-visible, :has(:focus-visible))
+    :is(.motion-asset-menu-button:not([aria-expanded="true"]), .motion-asset-listen:not([aria-pressed="true"])) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

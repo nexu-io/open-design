@@ -6,6 +6,17 @@
   color: var(--motion-text);
   min-width: 0;
 }
+.om-sa-newtab > .om-model-catalog {
+  padding: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.om-sa-newtab .om-model-dimensions {
+  justify-self: center;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.om-sa-newtab .om-model-categories { justify-content: center; }
 .om-model-catalog h2 { margin: 0; font-size: var(--motion-text-heading); }
 .om-model-intro { display: flex; gap: var(--motion-space-12); align-items: flex-start; }
 .om-model-mark { display: grid; place-items: center; flex: none; padding: var(--motion-space-10); border-radius: var(--motion-radius-lg); background: var(--motion-accent-soft); color: var(--motion-accent); }

@@ -328,6 +328,7 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Image {index}',
   'Images ({images}) · Video ({video}) · Audio ({audio})',
   'Import all ({count})',
+  'Import assets',
   'Import help',
   'Import projects',
   'Imported {count} projects as new copies.',

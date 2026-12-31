@@ -15,6 +15,7 @@ import { resolveAudioGroups } from "@hyperframes/core/audio-groups";
 import { usePanelHiddenToggle } from "./usePanelHiddenToggle";
 import { PropertyPanelFlatHeader } from "./PropertyPanelFlatHeader";
 import { PropertyPanelFlatFooter } from "./PropertyPanelFlatFooter";
+import { PropertyLabel } from "./PropertyLabel";
 import { PropertyPanelUnavailableState } from "./PropertyPanelUnavailableState";
 import { closedGroupHeader, isSelectionHidden } from "./propertyPanelFlatClosedGroup";
 import { FlatGroupHeader } from "./propertyPanelFlatPrimitives";
@@ -54,6 +55,7 @@ import { isAudioDomElement } from "../../utils/timelineInspector";
 /** The flat inspector shell with one shared open-group state. */
 // fallow-ignore-next-line complexity
 export function PropertyPanelFlat({
+  captionControls,
   element,
   styles,
   sections,
@@ -332,10 +334,12 @@ export function PropertyPanelFlat({
     groups.push({
       id: "text",
       title: "Text",
+      accessory: captionControls && <span className="text-step-11 text-panel-text-3">{captionControls.code}</span>,
       summary: formatTextFieldPreview(element.textFields[0]?.value ?? ""),
       content: (
         <>
           <FlatTextSection
+            captionPresets={captionControls?.presets}
             element={element}
             styles={styles}
             fontAssets={fontAssets}
@@ -357,6 +361,7 @@ export function PropertyPanelFlat({
               />
             </div>
           )}
+          {captionControls?.placement}
         </>
       ),
     });
@@ -580,11 +585,14 @@ export function PropertyPanelFlat({
           data-flat-panel-body="true"
           className="flex min-h-0 flex-1 flex-col overflow-y-auto"
         >
+          {captionControls && <div className="shrink-0 px-4 pt-3">{captionControls.scope}</div>}
           {groups.length === 0 ? <PropertyPanelUnavailableState element={element} /> : mvp ? groups.map((group) => (
             <DesignPanelInputProvider key={group.id} section={slugifyDesignInput(group.title)}>
               <section data-flat-group-open="true" className="shrink-0 border-b border-panel-hairline last:border-b-0">
-                <div className="flex items-center justify-between px-4 py-3">
-                  <h3 className="text-[12px] font-semibold text-panel-text-0">{t(group.title)}</h3>
+                <div className={`flex items-center justify-between px-4 ${captionControls && group.id === "text" ? "pt-2.5 pb-2" : "py-3"}`}>
+                  {captionControls && group.id === "text"
+                    ? <PropertyLabel label={t(group.title)} className="text-panel-text-2" />
+                    : <h3 className="text-[12px] font-semibold text-panel-text-0">{t(group.title)}</h3>}
                   {group.accessory}
                 </div>
                 <div className="px-4 pb-4">{group.content}</div>

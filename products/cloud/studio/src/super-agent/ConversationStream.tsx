@@ -40,7 +40,7 @@ import {
   findChoiceCardOriginTurn,
   modeToSuperAgentIntent,
   summarizeChoiceCardSelections,
-  superAgentChatPresentation, superAgentIntentMeta,
+  superAgentChatPresentation,
   type SuperAgentActionCard,
   type SuperAgentArtifact,
   type SuperAgentChat, type SuperAgentChatSummary,
@@ -298,6 +298,7 @@ export function ConversationStream({
   homeVisit = 0,
   conversations = [],
   activeArtifacts = [],
+  editorProject, editorDraftKey,
   requestedMode = null,
   requestedModeExplicit = false,
   requestedDesignModule = null,
@@ -399,6 +400,8 @@ export function ConversationStream({
   draftAccountUserId?: string | null;
   conversations?: SuperAgentChatSummary[];
   activeArtifacts?: SuperAgentArtifact[];
+  editorProject?: SuperAgentArtifact;
+  editorDraftKey?: `film:${string}` | `preview:${string}`;
   requestedMode?: SuperAgentCreationModeId | null;
   requestedModeExplicit?: boolean;
   homeVisit?: number;
@@ -704,7 +707,7 @@ export function ConversationStream({
     isGeneratedVideo: (activeMode?.id === 'motion' && modeOptions.motionEngine === 'video-model')
       || (activeMode?.id === 'media' && modeOptions.mediaSubMode === 'video'),
   };
-  const isMotionHeader = activeMode?.id === 'motion' || (headerPresentation.intent === 'video' && !headerPresentation.isGeneratedVideo);
+  const isMotionHeader = Boolean(editorProject) || activeMode?.id === 'motion' || (headerPresentation.intent === 'video' && !headerPresentation.isGeneratedVideo);
   const setSidebarTriggerHost = useOptionalWorkspaceChrome()?.setSidebarTriggerHost;
   const modeOptionsRef = useRef<ModeComposerOptions>(modeOptions);
   modeOptionsRef.current = modeOptions;
@@ -1150,9 +1153,9 @@ export function ConversationStream({
   creationTypeRef.current = creationType;
   const [visitedMedia, setVisitedMedia] = useState<Exclude<CreationType, 'agent'>[]>([]);
   const motionTabs = useMemo(
-    () => !chat && starterStudio === 'motion' && modeOptions.motionEngine === 'motion'
+    () => !editorProject && !chat && starterStudio === 'motion' && modeOptions.motionEngine === 'motion'
       ? getMotionSceneTabs(locale) : null,
-    [chat, starterStudio, modeOptions.motionEngine, locale],
+    [editorProject, chat, starterStudio, modeOptions.motionEngine, locale],
   );
   const entries = useStudioEntryTracking(routeCtx,
     resolveStudioEntryMode(active && !chat && !effectivePendingSubmission, activeMode?.id),
@@ -1208,7 +1211,7 @@ export function ConversationStream({
     writeStorage('local', STARTER_HAND_SEEN_KEY, '1');
   }, []);
   const lastRandomPromptRef = useRef<string | null>(null);
-  const showPromptSuggestions = !chat && !effectivePendingSubmission && !isRunning && !sending && !hasPendingApproval && !editingQueuedId
+  const showPromptSuggestions = !editorProject && !chat && !effectivePendingSubmission && !isRunning && !sending && !hasPendingApproval && !editingQueuedId
     && (isHomeComposer || starterStudio === 'motion' || !modeOptions.gameTemplate) && starterStudio !== 'design';
   const showPromptStarters = showPromptSuggestions && starterStudio !== 'game' && visibleStarters.length > 0;
   useEffect(() => {
@@ -1316,10 +1319,10 @@ export function ConversationStream({
   };
 
   // Route IDs survive a round trip. Scope keys only identify a single visit.
-  type DraftKey = DraftStudio | `chat:${string}` | `media:${string}`;
+  type DraftKey = DraftStudio | `chat:${string}` | `film:${string}` | `preview:${string}` | `media:${string}`;
   const draftKey: DraftKey | null = mediaThread
     ? `media:${mediaThread.id}`
-    : activeUploadChatId ? `chat:${activeUploadChatId}` : draftStudio;
+    : editorDraftKey ?? (activeUploadChatId ? `chat:${activeUploadChatId}` : draftStudio);
   currentDraftKeyRef.current = draftKey;
   const studioDrafts = useRef(new Map<DraftKey, ComposerDraft & {
     sampleKey: string | null;
@@ -1402,7 +1405,7 @@ export function ConversationStream({
     } else if (previous.draftKey && !editingQueuedId) {
       const content = readOutgoingDraftContent(previous.draftKey);
       const snapshot = captureComposerDraft(content, previous.attachments);
-      if (!(previous.draftKey.startsWith('chat:') || previous.draftKey.startsWith('media:')) || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, {
+      if (!(previous.draftKey.startsWith('chat:') || previous.draftKey.startsWith('media:') || previous.draftKey.startsWith('film:') || previous.draftKey.startsWith('preview:')) || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, {
         ...snapshot,
         sampleKey: autoSampleKeyRef.current,
         request: pendingDraftRequestIdRef.current,
@@ -1424,7 +1427,7 @@ export function ConversationStream({
     setMentionMenuOpen(false);
     dismissRemixGlow();
     // A fresh handoff is authoritative, and an existing conversation owns its own editor within the same owner.
-    if ((!draftStudio && !saved && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
+    if ((!draftStudio && !editorDraftKey && !saved && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
     restoredStudioRef.current = true;
     pendingDraftRequestIdRef.current = saved?.request ?? null;
     firstSendRef.current = saved?.firstSend ?? null;
@@ -2936,7 +2939,7 @@ export function ConversationStream({
       }
 
       const isFirstTurnBlankChat =
-        !chat?.messages.length
+        !editorProject && !chat?.messages.length
         && !chat?.externalHandoff
         && !(chat?.artifacts?.length);
       const isBlankDesignMode =
@@ -3174,7 +3177,7 @@ export function ConversationStream({
   const handleRetryFailedUploads = (targetKey?: string) => runUploads({ retry: uploadBatchItemsRef.current, targetKey });
 
   const isExternalHandoffReady = Boolean(chat && !chat.messages.length && !effectivePendingSubmission && chat.externalHandoff && !loading && !loadFailed);
-  const activeMotionArtifact = (chat?.artifacts ?? activeArtifacts ?? []).find(
+  const activeMotionArtifact = editorProject ?? (chat?.artifacts ?? activeArtifacts ?? []).find(
     item => item.kind === 'motion-project' && Boolean(item.projectId),
   ) ?? null;
   const activeDesignArtifact = (chat?.artifacts ?? activeArtifacts ?? []).find(
@@ -3184,8 +3187,8 @@ export function ConversationStream({
     item => isTvStudioArtifact(item),
   ) ?? null;
   const isMotionProjectReady = Boolean(
-    chat
-    && !chat.messages.length
+    (chat || editorProject)
+    && !chat?.messages.length
     && !effectivePendingSubmission
     && activeMotionArtifact
     && !loading
@@ -3535,6 +3538,10 @@ export function ConversationStream({
       {!hideGameLandingHeader && <header className="om-sa-stream-head">
         <div className="om-sa-stream-head-left">
           {headerNavigation}
+          {!chat && editorProject && <div className="om-sa-stream-title">
+            <RemixIcon name="movie-line" size={16} />
+            <span>{editorProject.title}</span>
+          </div>}
           {chat ? (
             <ConversationTitle key={chat.id} presentation={headerPresentation} title={chat.title}
               editing={renaming} onEditingChange={setRenaming} onRename={onRenameChat} />
@@ -4700,6 +4707,10 @@ export function ConversationStream({
                     return readOnlyDesignProject.canFork
                       ? t('Ask Super Agent about this project, or Fork first to request edits…')
                       : t('Ask Super Agent to inspect or explain this read-only project…');
+                  }
+                  if (editorProject) {
+                    const shortTitle = formatPlaceholderTitle(editorProject.title || chat?.title);
+                    if (shortTitle) return t('Describe changes for "{title}", or ask a follow-up…', { title: shortTitle });
                   }
                   if (chat && chat.messages.length > 0) {
                     const followUp = resolveChatFollowUpPlaceholder({ activeMode: Boolean(activeMode), artifacts: chat.artifacts, chatTitle: chat.title, rotatingPlaceholder: rotatingFollowUpPlaceholder, t });

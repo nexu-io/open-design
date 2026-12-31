@@ -668,6 +668,17 @@
   flex-direction: column;
 }
 
+.om-super-agent[data-viewer-open][data-motion-split]:not([data-viewer-expanded]) > .om-sa-center-slot {
+  flex: 1 1 340px;
+  min-width: min(320px, 100%);
+}
+
+/* Use the stage's minimum chat width and let the editor grow until dragged.
+   Keep the same specificity so the stacked layout below still takes over. */
+.om-super-agent[data-viewer-open][data-motion-split]:not([data-viewer-expanded]) > .om-sa-center-slot:where([data-motion-auto-width]) {
+  flex: 0 0 0;
+}
+
 .om-sa-stream {
   --sa-composer-max-width: 780px;
   position: relative;
@@ -3347,6 +3358,10 @@ button.om-sa-stream-title:hover:not(:disabled) {
   background: var(--motion-bg);
 }
 
+.om-super-agent[data-viewer-open][data-stage-viewer]:not([data-viewer-expanded]) > .om-sa-viewer-slot:is(:not([style]), [data-motion-auto-width]) {
+  flex: 2.333 1 640px;
+}
+
 .om-super-agent[data-viewer-expanded] .om-sa-viewer-slot {
   flex: 1 1 100%;
   width: 100%;
@@ -3390,7 +3405,15 @@ button.om-sa-stream-title:hover:not(:disabled) {
 .om-super-agent[data-viewer-open]:not([data-viewer-expanded]) > .om-sa-center-slot .om-sa-stream-head {
   min-height: 44px;
   background: var(--motion-bg);
-  border-bottom: 1px solid var(--sa-divider);
+  border-bottom: 1px solid var(--sa-pane-divider, var(--sa-divider));
+}
+
+.om-super-agent[data-cloud-motion-editor] > .om-sa-resizer {
+  background: var(--sa-pane-divider, var(--sa-divider));
+}
+
+.om-super-agent[data-cloud-motion-editor] > .om-sa-resizer:is(:hover, :active, :focus-visible) {
+  background: var(--motion-accent);
 }
 
 .om-super-agent[data-viewer-open]:not([data-viewer-expanded])[data-resizing] > .om-sa-resizer {
@@ -3401,7 +3424,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   min-height: 44px;
   padding: var(--motion-space-6) var(--motion-space-10);
   background: light-dark(var(--motion-panel), var(--motion-bg));
-  border-bottom: 1px solid var(--sa-divider);
+  border-bottom: 1px solid var(--sa-pane-divider, var(--sa-divider));
 }
 
 .om-super-agent[data-viewer-open]:not([data-viewer-expanded]):has(> .om-sa-viewer-slot .od-cloud-surface) {
@@ -6197,7 +6220,8 @@ button.om-sa-stream-title:hover:not(:disabled) {
     flex: 1 1 0;
   }
 
-  .om-sa-viewer-slot {
+  .om-sa-viewer-slot,
+  .om-super-agent[data-viewer-open][data-stage-viewer]:not([data-viewer-expanded]) > .om-sa-viewer-slot:is(:not([style]), [data-motion-auto-width]) {
     min-width: 0;
     min-height: 0;
     width: 100%;
@@ -6232,7 +6256,8 @@ button.om-sa-stream-title:hover:not(:disabled) {
     flex: 1 1 0;
   }
 
-  .om-sa-viewer-slot {
+  .om-sa-viewer-slot,
+  .om-super-agent[data-viewer-open][data-stage-viewer]:not([data-viewer-expanded]) > .om-sa-viewer-slot:is(:not([style]), [data-motion-auto-width]) {
     min-width: 0;
     min-height: 0;
     width: 100%;

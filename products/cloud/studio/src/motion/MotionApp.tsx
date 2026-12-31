@@ -12,6 +12,7 @@ import { useI18n } from '../i18n/I18n';
 import { WorkspaceFrame, WorkspaceMenuButton, useWorkspaceChrome } from './WorkspaceFrame';
 import { requestedProject, validWorkspaceProject, type WorkspaceRoute } from './workspaceRouting';
 import { parseProjectIdFromHash } from '../utils/projectRouting';
+import { isCloudMotionWeb, useCloudMotionEntry } from './cloudMotionEntry';
 import { resolveWorkspaceRoute } from './resolveWorkspaceRoute';
 import { preloadMotionProjectEditor } from './MotionProjectEditor';
 import { readEditorLoadingLayout, type EditorLoadingLayout } from './EditorLoading';
@@ -100,12 +101,18 @@ function MotionAppContent() {
       !sessionId,
   );
   const [ready, setReady] = useState<(WorkspaceRoute & { previewLease?: PreparedPreviewLease }) | null>(null);
+  const cloudEditor = isCloudMotionWeb(getCachedCloudDisklessMode(), routerLocation.search);
+  // Settings temporarily covers the same editor. Keep its resolved entry and iframe alive.
+  const settingsOverlay = settingsPage && Boolean(readWorkspacePage(routerLocation.search, routerLocation.hash, routerLocation.pathname).settings);
+  const motionTarget = cloudEditor && (!settingsPage || settingsOverlay) && !libraryOnly && ready?.artifact ? ready : null;
+  const { motionEntry, lookupFailed, retryLookup } = useCloudMotionEntry(motionTarget);
   const previewScope = useMemo(() => {
+    if (cloudEditor) return undefined;
     if (ready?.previewLease) return ready.previewLease;
     const id = ready?.artifact?.projectId;
     const origin = isolatedPreviewOrigin();
     return id && origin ? preparePreviewLease(id, origin) : undefined;
-  }, [ready]);
+  }, [ready, cloudEditor]);
   const [routeError, setRouteError] = useState<MotionRouteError | null>(null);
   const [attempt, retry] = useState(0);
   const surface = useRef<HTMLDivElement>(null);
@@ -127,7 +134,7 @@ function MotionAppContent() {
     if (view.current.sent || (!ready && !routeError && !libraryOnly)) return;
     view.current.sent = true;
     const embedded = new URLSearchParams(location.search).get('embed') === '1';
-    if (ready || libraryOnly) void trackMotion('page_view', { page_name: 'studio', view_id: view.current.id, embedded, has_project: Boolean(ready?.artifact) });
+    if ((ready && !cloudEditor) || libraryOnly) void trackMotion('page_view', { page_name: 'studio', view_id: view.current.id, embedded, has_project: Boolean(ready?.artifact) });
     if (routeError && routeError.kind !== 'auth_required') {
       const durationMs = Math.min(86_400_000, Math.max(0, Math.round(performance.now() - view.current.started)));
       void trackMotion('studio_load_result', {
@@ -137,7 +144,7 @@ function MotionAppContent() {
         duration_ms: durationMs,
       });
     }
-  }, [projectId, sessionId, ready, routeError, libraryOnly]);
+  }, [projectId, sessionId, ready, routeError, libraryOnly, cloudEditor]);
   const v2RouteAttemptKey = `${projectId ?? ''}:${sessionId ?? ''}:${attempt}`;
   const v2RouteLoadRef = useRef<{
     key: string;
@@ -216,7 +223,7 @@ function MotionAppContent() {
       controller.abort();
       setRouteError(classifyRouteError(err));
     });
-    if (projectId && validWorkspaceProject(projectId) && (sessionId === null || validWorkspaceProject(sessionId))
+    if (!cloudEditor && projectId && validWorkspaceProject(projectId) && (sessionId === null || validWorkspaceProject(sessionId))
       && new URLSearchParams(location.search).get('templates') !== '1') {
       // Start the small route and grant requests before the editor chunks fill the connection.
       const origin = isolatedPreviewOrigin();
@@ -250,16 +257,16 @@ function MotionAppContent() {
       writeWorkspaceHistory(url, true);
     }
   }, []);
-  const shellLoading = !ready && !routeError && !libraryOnly && !settingsPage;
+  const shellLoading = (!ready && !routeError && !libraryOnly && !settingsPage) || Boolean(motionTarget && !motionEntry && !lookupFailed);
   return <WorkspaceFrame waitForSaves={noPendingSaves} projectId={ready?.artifact?.projectId ?? (routeError ? undefined : projectId ?? undefined)}
     sessionId={libraryOnly ? undefined : ready?.sessionId ?? sessionId ?? undefined} onNavigate={onNavigate}
-    onInvalidProject={onInvalidProject}
+    motionEntry={motionEntry} onInvalidProject={onInvalidProject}
     blocked={shellLoading} onLibraryClose={libraryOnly ? closeLibrary : undefined}>
     <div ref={surface} className="motion-project-surface">
       <EditorOpeningGateHost
         layout={loadingLayout}
         shellLoading={shellLoading}
-        suppressed={Boolean(routeError) || libraryOnly || settingsPage}
+        suppressed={Boolean(routeError) || lookupFailed || libraryOnly || settingsPage}
         targetProjectId={ready?.artifact?.projectId ?? null}
       >
         {routeError?.kind === 'auth_required' ? (
@@ -276,7 +283,15 @@ function MotionAppContent() {
               <a className="om-button" href="/editor">{t('Open active project')}</a>
             </RecoveryScreen>
           </>
-        ) : ready ? ready.artifact ? (
+        ) : lookupFailed ? (
+          <>
+            <div className="motion-home-navigation"><WorkspaceMenuButton /></div>
+            <RecoveryScreen title={t('Could not open project')} message={t('Could not continue the conversation. Try again.')}>
+              <Button size="sm" variant="ghost" className="om-button h-auto" data-primary onClick={retryLookup}>{t('Retry')}</Button>
+              <a className="om-button" href="/editor">{t('Open active project')}</a>
+            </RecoveryScreen>
+          </>
+        ) : ready?.artifact && cloudEditor ? null : ready ? ready.artifact ? (
             <InitialPreviewLeaseContext.Provider value={previewScope}>
               <EditorOpeningHeadContext.Provider value={ready.openingHead}>
                 <Suspense fallback={<SuspenseOpeningGateMarker />}><LazyArtifactViewer key={ready.artifact.projectId} artifact={ready.artifact} /></Suspense>

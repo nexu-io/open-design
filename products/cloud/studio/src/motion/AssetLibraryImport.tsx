@@ -7,12 +7,16 @@ import { useI18n } from '../i18n/I18n';
 import { useToast } from '../hooks/useToast';
 import { useMountEffect } from '../hooks/useMountEffect';
 import { StudioToastViewport } from '../components/StudioToastViewport';
+import { RemixIcon } from '../icons/RemixIcons';
 import { Button } from 'open-design-ui/button';
+import { IconButton } from 'open-design-ui/icon-button';
 import { Menu, MenuItem } from '../components/ui/Menu';
 import { RiFolderOpenLine, RiLoader4Line, RiUpload2Line } from 'open-design-ui/icons';
 
 type AssetImportMenuProps = {
   projectId: string;
+  triggerLabel?: string;
+  compact?: boolean;
   importing: boolean;
   onUpload: () => void;
   onImported?: (projectId: string, paths: string[]) => Promise<void>;
@@ -56,7 +60,7 @@ export function AssetImportMenu(props: AssetImportMenuProps) {
   return <ProjectAssetImportMenu key={props.projectId} {...props} />;
 }
 
-function ProjectAssetImportMenu({ projectId, importing, onUpload, onImported }: AssetImportMenuProps) {
+function ProjectAssetImportMenu({ projectId, triggerLabel, compact, importing, onUpload, onImported }: AssetImportMenuProps) {
   const { t } = useI18n(), chrome = useOptionalWorkspaceChrome(), toast = useToast();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
   const working = useRef(false), mounted = useRef(true);
@@ -64,6 +68,9 @@ function ProjectAssetImportMenu({ projectId, importing, onUpload, onImported }: 
   const attempts = useRef(new Map<string, ImportAttempt>());
   useMountEffect(() => { mounted.current = true; return () => { mounted.current = false; }; });
   const pending = importing || busy;
+  const menuLabel = triggerLabel ?? t('Import media');
+  const actionLabel = pending ? t('Importing…') : menuLabel;
+  const disabled = pending || chrome?.switchingDisabled;
 
   async function importReference(reference: AssetReference) {
     if (working.current || importing || !chrome || chrome.switchingDisabled || !onImported) return;
@@ -106,9 +113,22 @@ function ProjectAssetImportMenu({ projectId, importing, onUpload, onImported }: 
   }
 
   return <>
-    <Menu tooltip={t(pending ? 'Importing…' : 'Import media')} modal={false} align="end" aria-label={t('Import media')} className="om-menu-panel" trigger={
-      <Button variant="ghost" size="xs" type="button" className="shrink-0" disabled={pending || chrome?.switchingDisabled} aria-busy={pending} aria-label={t(pending ? 'Importing…' : 'Import media')}
-        icon={(pending ? <RiLoader4Line size={16} className={pending ? 'animate-spin motion-reduce:animate-none' : undefined} /> : <RiUpload2Line size={16} className={pending ? 'animate-spin motion-reduce:animate-none' : undefined} />)} />
+    <Menu tooltip={compact || !triggerLabel ? actionLabel : undefined} modal={false} align={compact ? "start" : "end"} aria-label={menuLabel} className="om-menu-panel" trigger={
+      compact ? (
+        <Button type="button" size="md" variant="ghost" className="om-asset-import shrink-0 gap-1 bg-panel-input px-2"
+          disabled={disabled} aria-label={actionLabel} aria-busy={pending}
+          icon={<RemixIcon name={pending ? 'loader-4-line' : 'add-circle-fill'} size={16}
+            className={pending ? 'animate-spin motion-reduce:animate-none' : 'om-asset-import-icon'} />}>
+          <span className="om-asset-import-label truncate">{pending ? actionLabel : t('Import')}</span>
+        </Button>
+      ) : triggerLabel ? (
+        <Button type="button" size="md" variant="ghost" className="shrink-0 whitespace-nowrap px-2" disabled={disabled} aria-busy={pending}>
+          {actionLabel}
+        </Button>
+      ) : (
+        <IconButton type="button" className="shrink-0" disabled={disabled} aria-busy={pending} aria-label={actionLabel}
+          icon={<RemixIcon name={pending ? 'loader-4-line' : 'upload-2-line'} size={16} className={pending ? 'animate-spin motion-reduce:animate-none' : undefined} />} />
+      )
     }>
       <MenuItem onClick={onUpload}><span className="om-menu-label"><RiUpload2Line size={16} />{t('Upload from computer')}</span></MenuItem>
       {chrome && onImported && <MenuItem onClick={() => setOpen(true)}><span className="om-menu-label"><RiFolderOpenLine size={16} />{t('Import from asset library')}</span></MenuItem>}

@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { PreviewWithZoomMenu } from './PreviewWithZoomMenu.fixture';
 import React, { act, type ComponentProps } from "react";
 import type { DockviewApi } from "dockview-react";
 import { createRoot, type Root } from "react-dom/client";
@@ -8,9 +9,6 @@ import * as dockLayout from "./dockLayout";
 import { I18nProvider, useI18n } from "../../i18n/I18n";
 import { Dock, useDockPanelVisible } from "./Dock";
 import { StudioHostContext } from "../../motion/StudioHost";
-import { useDockHeaderSlot } from "./DockHeaderSlots";
-import { PreviewZoomOverlay } from "../nle/PreviewZoomOverlay";
-import { DEFAULT_PREVIEW_ZOOM } from "../nle/previewZoom";
 import { parseDockLayout } from "./dockLayoutSchema";
 import { useDockLayoutStore } from "./dockLayoutStore";
 import { MVP_PANEL_IDS, PANEL_IDS } from "./panelRegistry";
@@ -453,6 +451,16 @@ describe("parseDockLayout", () => {
     expect(saved.grid.root.data.views).toContain("text");
   });
 
+  it("restores a saved Transcript tab as Captions only when transcription is unavailable", () => {
+    const saved = placed(["assets", "captions", "transcript"], ["assets", "captions", "transcript"]);
+    Object.assign(saved.grid.root, { size: 420 });
+    Object.assign(saved.grid.root.data, { id: "left", activeView: "transcript" });
+    const cloud = parseDockLayout(saved, MVP_PANEL_IDS.filter(id => id !== "transcript"));
+    expect(cloud?.grid.root).toMatchObject({ size: 420, data: { views: ["assets", "captions"], activeView: "captions" } });
+    expect(cloud?.panels).not.toHaveProperty("transcript");
+    expect(parseDockLayout(saved, MVP_PANEL_IDS)?.grid.root).toMatchObject({ data: { activeView: "transcript" } });
+  });
+
   it("replaces a lone Text tab and removes an obsolete floating duplicate", () => {
     const saved = placed(["text"], ["text"]);
     expect(parseDockLayout(saved)?.grid.root).toMatchObject({ data: { views: ["captions"] } });
@@ -546,21 +554,6 @@ it("keeps version history outside the MVP dock", () => {
   act(() => useDockLayoutStore.getState().activatePanel("history"));
   expect(dockApi!.getPanel("history")).toBeUndefined();
 });
-
-function PreviewWithZoomMenu() {
-  const header = useDockHeaderSlot("preview");
-  return <>
-    <iframe title="Preview player" />
-    <PreviewZoomOverlay
-      controlsTarget={header}
-      zoom={DEFAULT_PREVIEW_ZOOM}
-      stageSize={{ width: 640, height: 360 }}
-      onFit={() => {}}
-      onZoomPercent={() => {}}
-      navigatorRegionRef={() => {}}
-    />
-  </>;
-}
 
 async function selectPreviewAction(host: HTMLElement, label: string, detail = 0) {
   const trigger = host.querySelector<HTMLButtonElement>('[data-testid="preview-zoom-menu"]')!;

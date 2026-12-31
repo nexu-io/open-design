@@ -84,6 +84,7 @@ function studioProductDomain(studioId: string | undefined): ProductDomain {
   return 'media';
 }
 export type RouteViewportProps = {
+  motionEntry?: import('../motion/cloudMotionEntry').CloudMotionEntry;
   page: WorkspacePage;
   routeTransitionPending?: boolean;
   projectId?: string;
@@ -140,6 +141,7 @@ export function RouteViewport({
   page,
   routeTransitionPending = false,
   projectId,
+  motionEntry,
   source,
   fromExplore,
   fromSuperAgent,
@@ -775,6 +777,7 @@ export function RouteViewport({
         <RouteSurface surface="agent" keepAlive domain={sharedBoundaryDomain} routeTemplate={sharedHiddenRouteTemplate}>
           <LazySuperAgentWorkspace
             active={unifiedSuperAgentActive}
+            motionEntry={motionEntry}
             handoffDeferred={routeTransitionPending}
             onKeepAliveStateChange={setAgentRetained}
             chatId={gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive ? null : page.superAgentChat}
@@ -813,6 +816,7 @@ export function RouteViewport({
             browseGameNews={page.gameNews}
             isGameStudioRoute={gameStudioActive}
             onChangeRequestedMode={(mode, designModule) => {
+              if (motionEntry) return;
               const { patch, replace } = resolveViewportModeChange({ mode, designModule, page, studioRouteFlags, isSpecialtyLanding: gameStudioActive || designStudioCloudActive || tvCanvasCompanionActive, lastExplore });
               navigatePage(patch, replace);
             }}

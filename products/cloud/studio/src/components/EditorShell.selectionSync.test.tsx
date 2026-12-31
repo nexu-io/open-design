@@ -6,6 +6,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import "./EditorShellTestMocks";
 import { EditorShell } from "./EditorShell";
 import { usePreviewReadOnly } from "./editor/previewReadOnlyContext";
+import { StudioHostContext } from "../motion/StudioHost";
+import { setCachedCloudDisklessMode } from "../utils/cloudRuntime";
+import { setCloudFeatureOverridesForTest } from "../utils/cloudFeatures";
+import { I18nProvider } from "../i18n/I18n";
+import { Dock } from "./dock/Dock";
 
 const hookMocks = vi.hoisted(() => ({
   useTimelineSelectionPreviewSync: vi.fn(),
@@ -48,9 +53,9 @@ afterEach(() => {
   hookMocks.useTimelineSelectionPreviewSync.mockClear();
 });
 
-const shell = (readOnlyPreview?: boolean) => (
+const shell = (readOnlyPreview?: boolean, panels: React.ReactNode = null) => (
   <EditorShell
-    panels={null}
+    panels={panels}
     timelineToolbar={null}
     renderClipContent={() => null}
     handleTimelineElementDelete={vi.fn()}
@@ -77,6 +82,39 @@ const shell = (readOnlyPreview?: boolean) => (
     readOnlyPreview={readOnlyPreview}
   />
 );
+
+describe("EditorShell transcript tab", () => {
+  it.each([
+    { cloud: true, asr: false, transcript: false },
+    { cloud: true, asr: true, transcript: true },
+    { cloud: false, asr: false, transcript: true },
+  ])("keeps Captions available with cloud=$cloud and hosted ASR=$asr", ({ cloud, asr, transcript }) => {
+    setCachedCloudDisklessMode(cloud);
+    if (asr) setCloudFeatureOverridesForTest({ asr: true });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    try {
+      act(() => root.render(
+        <I18nProvider initialLocale="zh-CN">
+          <StudioHostContext.Provider value={{ mvpEditor: true }}>
+            {shell(false, <>
+              <Dock.Panel id="captions">{null}</Dock.Panel>
+              <Dock.Panel id="transcript">{null}</Dock.Panel>
+            </>)}
+          </StudioHostContext.Provider>
+        </I18nProvider>
+      ));
+      const tabs = [...host.querySelectorAll('[data-panel-zone="left"] .hf-dock-tab-label')].map(tab => tab.textContent);
+      expect(tabs.includes("转写")).toBe(transcript);
+      expect(tabs).toContain("字幕");
+    } finally {
+      act(() => root.unmount());
+      setCloudFeatureOverridesForTest(null);
+      setCachedCloudDisklessMode(null);
+    }
+  });
+});
 
 describe("EditorShell timeline selection sync", () => {
   it("reports a hidden editor as zero width instead of fitting it to the browser window", () => {

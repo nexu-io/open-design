@@ -6,10 +6,13 @@ import { motionLaneEnabled, motionLaneTarget } from '../utils/motionLane';
 import { useI18n } from '../i18n/I18n';
 import { requestedProject } from '../motion/workspaceRouting';
 import { readWorkspacePage } from '../motion/workspacePageRouting';
+import { WORKSPACE_NAVIGATION_REJECTED } from '../utils/workspaceHistory';
 import { publicUrl } from '../utils/publicBase';
 
 export type WorkspaceBlockerOptions = {
   enabled: boolean;
+  retainedMotionProjectId?: string;
+  retainedMotionChatId?: string | null;
   actingRef: RefObject<boolean>;
   waitForSaves: () => Promise<void>;
   onBlockedError: (message: string | null) => void;
@@ -38,6 +41,8 @@ function isSameProjectAndSession(current: LocationLike, next: LocationLike): boo
  */
 export function useWorkspaceBlocker({
   enabled,
+  retainedMotionProjectId,
+  retainedMotionChatId,
   actingRef,
   waitForSaves,
   onBlockedError,
@@ -66,14 +71,50 @@ export function useWorkspaceBlocker({
       : null;
   }
 
+  const coveredEditor = useRef<LocationLike | null>(null);
+  const coveredAgent = useRef<{ key: string; projectId: string; chatId: string | null } | null>(null);
+  const traversal = useRef(false);
   const gameAction = useRef<NavigationType | null>(null);
   const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {
+    traversal.current = historyAction === 'POP';
     blockerSourceKey.current = currentLocation.key;
     if (gameShellTarget(nextLocation)) {
       gameAction.current = historyAction;
       return true;
     }
     if (externalTarget(nextLocation)) return true;
+    // Settings hides the same Motion iframe. Leaving that overlay for another
+    // workspace page removes it, including on push/replace with no project in either URL.
+    if (enabled && retainedMotionProjectId && !actingRef.current) {
+      const nextPage = readWorkspacePage(nextLocation.search, nextLocation.hash, nextLocation.pathname);
+      const currentPage = readWorkspacePage(currentLocation.search, currentLocation.hash, currentLocation.pathname);
+      // A project link can supply an editor absent from the plain conversation.
+      // Returning to that chat is safe only if it already hosted the editor.
+      const fromChat = currentPage.settings ? coveredAgent.current?.chatId : currentPage.superAgentChat;
+      if (retainedMotionChatId && fromChat === retainedMotionChatId
+          && nextPage.superAgent && nextPage.superAgentChat === retainedMotionChatId) return false;
+      if (nextPage.settings) {
+        if (!currentPage.settings) {
+          coveredEditor.current = editorProjectIdFromPath(currentLocation.pathname) === retainedMotionProjectId
+            ? currentLocation : null;
+          coveredAgent.current = currentPage.superAgent
+            ? { key: currentLocation.key, projectId: retainedMotionProjectId, chatId: currentPage.superAgentChat } : null;
+        }
+        return false;
+      }
+      // Only returning to the exact covered history entry keeps the editor mounted.
+      // A new task can target the identical /agent URL but must still flush edits.
+      if (currentPage.settings && historyAction === 'POP' && coveredAgent.current?.key === nextLocation.key
+          && coveredAgent.current.projectId === retainedMotionProjectId) return false;
+      // Entering /editor from Agent repeats the conversation lookup, even for
+      // the same film. Only a location change within the retained editor is safe.
+      const editor = currentPage.settings ? coveredEditor.current : currentLocation;
+      if (editor && editor.pathname === nextLocation.pathname && editor.search === nextLocation.search
+          && editorProjectIdFromPath(nextLocation.pathname) === retainedMotionProjectId) return false;
+      // Back from Agent may still carry this film in the query or hash.
+      // Guard every remaining transition, regardless of project ID or action.
+      return true;
+    }
     if (!enabled || historyAction !== 'POP') return false;
     const sameProject = isSameProjectAndSession(currentLocation, nextLocation);
     const leavingTemplates =
@@ -128,12 +169,13 @@ export function useWorkspaceBlocker({
           location.assign(publicUrl(target));
           return;
         }
-        if (!sameProject) pendingProceedKey.current = targetKey;
+        if (!sameProject && traversal.current) pendingProceedKey.current = targetKey;
         blocker.proceed();
       } catch (err) {
         if (cancelled || attempt !== attemptRef.current) return;
         pendingProceedKey.current = null;
         blocker.reset();
+        window.dispatchEvent(new Event(WORKSPACE_NAVIGATION_REJECTED));
         latestOnError.current(err instanceof Error ? err.message : String(err));
       }
     })();

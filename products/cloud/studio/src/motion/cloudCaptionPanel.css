@@ -1,0 +1,95 @@
+[data-motion-studio] .om-cloud-captions {
+  --caption-control: light-dark(var(--motion-inset), var(--motion-chrome-active));
+  container-type: inline-size;
+}
+
+[data-motion-studio] .om-cloud-captions :is(.om-field, .om-caption-setting) {
+  background: var(--caption-control);
+  border: 0;
+  border-radius: var(--motion-radius-editor-control);
+}
+[data-motion-studio] .om-cloud-captions .om-field:focus-within {
+  box-shadow: inset 0 0 0 1px var(--motion-border-strong);
+}
+[data-motion-studio] .om-cloud-captions .om-field:has(textarea) {
+  padding: var(--motion-space-10) var(--motion-space-12);
+}
+[data-motion-studio] .om-cloud-captions .om-field textarea {
+  font-size: var(--motion-text-md);
+  resize: none;
+  line-height: 1.6;
+}
+[data-motion-studio] .om-cloud-captions .om-caption-preset {
+  position: relative;
+  height: auto;
+  min-height: var(--motion-space-40);
+  min-width: 0;
+  padding: var(--motion-space-6) var(--motion-space-8);
+  border: 0;
+  border-radius: var(--motion-radius-editor-control);
+  background: linear-gradient(145deg, var(--motion-neutral-n10), var(--motion-neutral-n11));
+  color: var(--motion-overlay-ink);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-motion-studio] .om-cloud-captions .om-caption-preset[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--motion-overlay-ink);
+  outline: 1px solid light-dark(var(--motion-strong), transparent);
+}
+[data-motion-studio] .om-cloud-captions .om-caption-preset:enabled:hover {
+  background: var(--motion-neutral-n9);
+}
+.om-caption-preset svg {
+  position: absolute;
+  top: var(--motion-space-6);
+  right: var(--motion-space-6);
+  color: var(--motion-overlay-ink);
+}
+.om-caption-settings {
+  /* Match the value column shared by the inspector's font and color fields. */
+  grid-template-columns: minmax(0, 1fr) 130px;
+}
+.om-caption-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--motion-space-4);
+  min-height: var(--motion-control);
+}
+[data-motion-studio] .om-cloud-captions .om-caption-setting button {
+  padding-inline: var(--motion-space-4);
+  height: auto;
+  min-height: var(--motion-space-24);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+[data-motion-studio] .om-cloud-captions .om-caption-setting button[aria-pressed="true"] {
+  background: light-dark(var(--motion-raised), var(--motion-neutral-n10));
+  color: var(--motion-strong);
+}
+:root[data-motion-ui][data-motion-studio] .om-cloud-captions .om-caption-submit:disabled {
+  background: var(--caption-control);
+  border-radius: var(--motion-radius-editor-control);
+}
+[data-motion-studio] .om-cloud-captions .om-caption-preset:focus-visible {
+  outline: 2px solid var(--motion-strong);
+  outline-offset: 2px;
+}
+@container (max-width: 209px) {
+  .om-caption-settings { grid-template-columns: minmax(0, 1fr); }
+}
+@container (max-width: 220px) {
+  [data-motion-studio] .om-cloud-captions .om-caption-preset {
+    padding-inline: var(--motion-space-4);
+  }
+  .om-cloud-captions .om-caption-preset svg {
+    top: var(--motion-space-4);
+    right: var(--motion-space-4);
+  }
+  [data-motion-studio] .om-cloud-captions .om-field textarea { height: 6.4em; }
+}
+@container (max-width: 180px) {
+  .om-cloud-captions .om-caption-presets { grid-template-columns: minmax(0, 1fr); }
+  .om-cloud-captions label:has(input[type=number]) { flex-wrap: wrap; gap: var(--motion-space-6); }
+  .om-cloud-captions .om-field:has(input[type=number]) { width: 100%; }
+}

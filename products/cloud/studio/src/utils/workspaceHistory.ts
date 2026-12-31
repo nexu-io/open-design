@@ -2,6 +2,7 @@ import { gameShellTarget } from './gameShell';
 import { publicUrl, studioHref } from './publicBase';
 
 export const WORKSPACE_LOCATION_CHANGED = 'motion:workspace-location';
+export const WORKSPACE_NAVIGATION_REJECTED = 'motion:workspace-navigation-rejected';
 const entryKey = 'openmotionHistoryIndex';
 const sessionKey = 'openmotionHistorySession';
 const sourceKey = 'openmotionHistorySource';
@@ -16,12 +17,17 @@ export type WorkspaceLocationState = {
 };
 
 type RouterHistoryBridge = {
+  isNavigating?: () => boolean;
   navigate: (to: string | number, options?: { replace?: boolean; state?: WorkspaceLocationState }) => Promise<void> | void;
   getLocationState: () => unknown;
   getIndex: () => number | null;
 };
 
 let activeBridge: RouterHistoryBridge | null = null;
+export function workspaceNavigationPending(): boolean {
+  return activeBridge?.isNavigating?.() ?? false;
+}
+
 let fallbackSessionCounter = 0;
 
 function generateSessionToken(): string {
