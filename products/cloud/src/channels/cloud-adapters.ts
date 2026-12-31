@@ -11,20 +11,25 @@ import { hasMinRole, type AuthContext } from '../contracts/auth.ts';
 import { resolveCloudPilotWriteAccess } from '../auth/cloud-pilot-session.ts';
 import type { AuthStore } from '../auth/store.ts';
 import { CloudError } from '../contracts/errors.ts';
+import type { StoragePort } from '../contracts/storage.ts';
 import type { AssetLibraryService } from '../services/asset-library-service.ts';
+import type { ExportService } from '../services/export-service.ts';
 import { getChannelTurnTrackingOwner } from './channel-turn-tracking.ts';
 import type { PersonalAgentProgressEvent, PersonalAgentSessionsPort } from './personal-agent-port.ts';
 import type {
+  ChannelArtifactReadResult,
   ChannelArtifactSummary,
   ChannelDeployPort,
   ChannelDeployTargetKind,
   ChannelOwner,
   ChannelSuperAgentRunner,
   ChannelSuperAgentTurnResult,
+  ChannelTurnExportStatus,
   ChannelUploadedAttachment,
 } from './types.ts';
+import { extractExportJobIdFromArtifact, MAX_CHANNEL_MEDIA_BYTES } from './video-delivery.ts';
 
-const MAX_CHANNEL_ARTIFACT_BYTES = 15 * 1024 * 1024;
+const MAX_CHANNEL_ARTIFACT_BYTES = MAX_CHANNEL_MEDIA_BYTES;
 const MAX_CHANNEL_INLINE_IMAGE_BYTES = 10 * 1024 * 1024;
 const RELATIVE_URL_PATH_RE = /^\/(?![/\\])/;
 const ASSET_PATH_RE = /^\/(?:motion-api|cloud-api|api)\/assets\/([a-zA-Z0-9_-]+)\/versions\/([a-zA-Z0-9_-]+)\/(?:file|media)$/i;
@@ -43,17 +48,17 @@ const INLINE_IMAGE_EXT_BY_MIME: Readonly<Record<string, string>> = {
 async function collectBoundedChunks(
   body: AsyncIterable<Uint8Array>,
   maxBytes: number,
-): Promise<Buffer | null> {
+): Promise<{ status: 'ok'; bytes: Buffer } | { status: 'oversize'; sizeBytes: number } | { status: 'empty' }> {
   const chunks: Buffer[] = [];
   let total = 0;
   for await (const chunk of body) {
-    const buf = Buffer.from(chunk);
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
     total += buf.byteLength;
-    if (total > maxBytes) return null;
+    if (total > maxBytes) return { status: 'oversize', sizeBytes: total };
     chunks.push(buf);
   }
-  if (total === 0) return null;
-  return Buffer.concat(chunks, total);
+  if (total === 0) return { status: 'empty' };
+  return { status: 'ok', bytes: Buffer.concat(chunks, total) };
 }
 
 async function disposeAsyncBody(body: AsyncIterable<Uint8Array>): Promise<void> {
@@ -93,6 +98,9 @@ function extractLibraryAssetRef(
 ): { assetId: string; versionId: string } | null {
   if (artifact.assetId && artifact.versionId) {
     return { assetId: artifact.assetId, versionId: artifact.versionId };
+  }
+  if (artifact.archiveAssetId && artifact.archiveVersionId) {
+    return { assetId: artifact.archiveAssetId, versionId: artifact.archiveVersionId };
   }
   let expectedOrigin: string | null = null;
   try {
@@ -280,6 +288,8 @@ export function createCloudChannelAdapters(deps: {
   authMode: AuthContext['authMode'];
   assets: Pick<AssetLibraryService, 'openAssetVersionFile'>
     & Partial<Pick<AssetLibraryService, 'getAssetVersionMetadata' | 'openAssetThumbnail'>>;
+  exports?: Pick<ExportService, 'getExport' | 'getExportFileMetadata'>;
+  storage?: Pick<StoragePort, 'getObjectStream'>;
   publishApprovals: CloudPublishApprovalPort;
   appOrigin: string;
   publication?: CloudPublicationPort;
@@ -342,8 +352,58 @@ export function createCloudChannelAdapters(deps: {
       }
       return bridge.uploadChannelSuperAgentAttachment(toDataOwner(owner), input);
     },
-    async readArtifactBytes(owner, chatId, artifact: ChannelArtifactSummary) {
-      // Enforce workspace membership before reading either Asset Library or Shelf/workspace files
+    async getExportJob(owner, jobId): Promise<ChannelTurnExportStatus | null> {
+      if (!deps.exports || !jobId.trim()) return null;
+      const membership = await deps.authStore.findMembership(owner.workspaceId, owner.ownerId).catch(() => {
+        // fail-open: membership lookup failure denies export reads.
+        return null;
+      });
+      if (!membership) return null;
+      const workspaceType = membership.workspace?.workspaceType === 'personal'
+        || membership.workspace?.workspaceType === 'team'
+        ? membership.workspace.workspaceType
+        : undefined;
+      const actor: AuthContext = {
+        workspaceId: owner.workspaceId,
+        userId: owner.ownerId,
+        role: membership.role,
+        ...(workspaceType ? { workspaceType } : {}),
+        scopes: ['projects:read'],
+        authMode: deps.authMode,
+        authMethod: 'session_cookie',
+        entry: 'web',
+      };
+      try {
+        const job = await deps.exports.getExport(actor, jobId.trim());
+        const normalizedState: ChannelTurnExportStatus['state'] =
+          job.state === 'queued'
+          || job.state === 'running'
+          || job.state === 'cancelling'
+          || job.state === 'completed'
+          || job.state === 'failed'
+          || job.state === 'cancelled'
+            ? job.state
+            : 'running';
+        return {
+          jobId: job.id,
+          state: normalizedState,
+          ...(job.projectId ? { projectId: job.projectId } : {}),
+          ...(job.outputName ? { outputName: job.outputName } : {}),
+          ...(job.mimeType ? { mimeType: job.mimeType } : {}),
+          ...(typeof job.sizeBytes === 'number' ? { sizeBytes: job.sizeBytes } : {}),
+          ...(typeof job.mediaDurationSec === 'number' ? { durationSec: job.mediaDurationSec } : {}),
+          ...(job.errorMessage ? { errorMessage: job.errorMessage } : {}),
+          ...(job.archive?.state === 'completed' && job.archive.assetId && job.archive.versionId
+            ? { archiveAssetId: job.archive.assetId, archiveVersionId: job.archive.versionId }
+            : {}),
+        };
+      } catch {
+        // fail-open: unknown or inaccessible export job resolves to null.
+        return null;
+      }
+    },
+    async readArtifactBytes(owner, chatId, artifact: ChannelArtifactSummary): Promise<ChannelArtifactReadResult | null> {
+      // Enforce workspace membership before reading either Asset Library, Motion Exports, or Shelf/workspace files
       // so revoked members cannot receive bytes via async callbacks.
       const membership = await deps.authStore.findMembership(owner.workspaceId, owner.ownerId).catch(() => {
         // fail-open: membership lookup failure denies artifact byte reads (fail-closed on bytes)
@@ -351,30 +411,110 @@ export function createCloudChannelAdapters(deps: {
       });
       if (!membership) return null;
 
+      const workspaceType = membership.workspace?.workspaceType === 'personal'
+        || membership.workspace?.workspaceType === 'team'
+        ? membership.workspace.workspaceType
+        : undefined;
+      const actor: AuthContext = {
+        workspaceId: owner.workspaceId,
+        userId: owner.ownerId,
+        role: membership.role,
+        ...(workspaceType ? { workspaceType } : {}),
+        scopes: ['projects:read', 'assets:read'],
+        authMode: deps.authMode,
+        authMethod: 'session_cookie',
+        entry: 'web',
+      };
+
+      // 1. Cloud Motion Export deliverables (`/motion-api/exports/:jobId/download` or `jobId`)
+      const exportJobId = artifact.kind === 'motion-export'
+        ? extractExportJobIdFromArtifact(artifact, deps.appOrigin)
+        : null;
+      if (exportJobId && deps.exports && deps.storage) {
+        try {
+          const meta = await deps.exports.getExportFileMetadata(actor, exportJobId);
+          const exportMime = meta.mimeType || artifact.mimeType || 'video/mp4';
+          const exportFilename = meta.filename || artifact.title || `export-${exportJobId}.mp4`;
+          if (meta.sizeBytes > MAX_CHANNEL_ARTIFACT_BYTES) {
+            return {
+              mimeType: exportMime,
+              filename: exportFilename,
+              skippedReason: 'oversize',
+              sizeBytes: meta.sizeBytes,
+              maxBytes: MAX_CHANNEL_ARTIFACT_BYTES,
+            };
+          }
+          const opened = await deps.storage.getObjectStream(meta.s3Key);
+          try {
+            if (typeof opened.contentLength === 'number' && opened.contentLength > MAX_CHANNEL_ARTIFACT_BYTES) {
+              return {
+                mimeType: exportMime,
+                filename: exportFilename,
+                skippedReason: 'oversize',
+                sizeBytes: opened.contentLength,
+                maxBytes: MAX_CHANNEL_ARTIFACT_BYTES,
+              };
+            }
+            const collected = await collectBoundedChunks(opened.stream, MAX_CHANNEL_ARTIFACT_BYTES);
+            if (collected.status === 'ok') {
+              return {
+                bytes: collected.bytes,
+                mimeType: exportMime,
+                filename: exportFilename,
+                sizeBytes: collected.bytes.byteLength,
+              };
+            }
+            if (collected.status === 'oversize') {
+              return {
+                mimeType: exportMime,
+                filename: exportFilename,
+                skippedReason: 'oversize',
+                sizeBytes: meta.sizeBytes || collected.sizeBytes,
+                maxBytes: MAX_CHANNEL_ARTIFACT_BYTES,
+              };
+            }
+          } finally {
+            const destroyable = opened.stream as { destroy?: () => void; destroyed?: boolean };
+            if (typeof destroyable.destroy === 'function' && !destroyable.destroyed) {
+              destroyable.destroy();
+            }
+          }
+        } catch {
+          // fail-open: fall through to archived library copy or workspace file if export storage lookup fails.
+        }
+      }
+
       const assetRef = extractLibraryAssetRef(artifact, deps.appOrigin);
       if (assetRef) {
         const { assetId, versionId } = assetRef;
-        const actor: AuthContext = {
-          workspaceId: owner.workspaceId,
-          userId: owner.ownerId,
-          role: membership.role,
-          scopes: ['projects:read', 'assets:read'],
-          authMode: deps.authMode,
-          authMethod: 'session_cookie',
-          entry: 'web',
-        };
         const isImageArtifact = artifact.kind === 'asset-image' || /^image\/(?!svg\+xml)/i.test(artifact.mimeType ?? '');
         const maxFileBytes = isImageArtifact ? MAX_CHANNEL_INLINE_IMAGE_BYTES : MAX_CHANNEL_ARTIFACT_BYTES;
         let shouldTryThumbnail = false;
         let openOriginalSkipped = false;
+        let knownMetaFilename: string | undefined;
+        let knownMetaMime: string | undefined;
+        let knownMetaSize: number | undefined;
 
-        if (isImageArtifact && deps.assets.getAssetVersionMetadata && deps.assets.openAssetThumbnail) {
+        if (deps.assets.getAssetVersionMetadata) {
           try {
             const meta = await deps.assets.getAssetVersionMetadata(actor, { assetId, versionId }, { allowTrash: true });
             const metaMime = (meta.mimeType || '').split(';')[0]?.trim().toLowerCase() ?? '';
-            if (meta.sizeBytes > MAX_CHANNEL_INLINE_IMAGE_BYTES || !INLINE_IMAGE_EXT_BY_MIME[metaMime]) {
-              shouldTryThumbnail = true;
-              openOriginalSkipped = true;
+            knownMetaFilename = meta.filename || undefined;
+            knownMetaMime = meta.mimeType || undefined;
+            knownMetaSize = meta.sizeBytes;
+            if (isImageArtifact && deps.assets.openAssetThumbnail) {
+              if (meta.sizeBytes > MAX_CHANNEL_INLINE_IMAGE_BYTES || !INLINE_IMAGE_EXT_BY_MIME[metaMime]) {
+                shouldTryThumbnail = true;
+                openOriginalSkipped = true;
+              }
+            } else if (!isImageArtifact && meta.sizeBytes > maxFileBytes) {
+              return {
+                mimeType: meta.mimeType || artifact.mimeType || 'application/octet-stream',
+                filename: meta.filename || artifact.title || `artifact-${assetId}`,
+                skippedReason: 'oversize',
+                sizeBytes: meta.sizeBytes,
+                maxBytes: maxFileBytes,
+              };
             }
           } catch {
             // fail-open: proceed to openAssetVersionFile which handles missing/unavailable assets cleanly.
@@ -392,12 +532,22 @@ export function createCloudChannelAdapters(deps: {
             const cleanMime = rawMime.split(';')[0]?.trim().toLowerCase() ?? '';
             const isInlineFriendlyImage = Boolean(INLINE_IMAGE_EXT_BY_MIME[cleanMime]);
             if (!isImageArtifact || isInlineFriendlyImage || !deps.assets.openAssetThumbnail) {
-              const bytes = await collectBoundedChunks(opened.body, maxFileBytes);
-              if (bytes) {
+              const collected = await collectBoundedChunks(opened.body, maxFileBytes);
+              if (collected.status === 'ok') {
                 return {
-                  bytes,
+                  bytes: collected.bytes,
                   mimeType: rawMime,
                   filename: opened.metadata.filename || artifact.title || `artifact-${assetId}`,
+                  sizeBytes: collected.bytes.byteLength,
+                };
+              }
+              if (collected.status === 'oversize' && !isImageArtifact) {
+                return {
+                  mimeType: rawMime,
+                  filename: opened.metadata.filename || artifact.title || `artifact-${assetId}`,
+                  skippedReason: 'oversize',
+                  sizeBytes: opened.metadata.sizeBytes || collected.sizeBytes,
+                  maxBytes: maxFileBytes,
                 };
               }
               shouldTryThumbnail = isImageArtifact;
@@ -408,6 +558,15 @@ export function createCloudChannelAdapters(deps: {
           } catch (err) {
             // Oversize raster images (>10 MB) can fall back to an inline w960 JPEG thumbnail so Feishu/IM previews still render.
             const isOversize = err instanceof CloudError && err.status === 413;
+            if (isOversize && !isImageArtifact) {
+              return {
+                mimeType: knownMetaMime || artifact.mimeType || 'application/octet-stream',
+                filename: knownMetaFilename || artifact.title || `artifact-${assetId}`,
+                skippedReason: 'oversize',
+                ...(knownMetaSize !== undefined ? { sizeBytes: knownMetaSize } : {}),
+                maxBytes: maxFileBytes,
+              };
+            }
             shouldTryThumbnail = isImageArtifact && isOversize;
           }
         }
@@ -426,12 +585,13 @@ export function createCloudChannelAdapters(deps: {
                 // Reject uncached fallbacks returning unsupported raw formats (e.g. AVIF) instead of mislabeling them.
                 await disposeAsyncBody(thumb.body);
               } else {
-                const thumbBytes = await collectBoundedChunks(thumb.body, MAX_CHANNEL_INLINE_IMAGE_BYTES);
-                if (thumbBytes) {
+                const collected = await collectBoundedChunks(thumb.body, MAX_CHANNEL_INLINE_IMAGE_BYTES);
+                if (collected.status === 'ok') {
                   return {
-                    bytes: thumbBytes,
+                    bytes: collected.bytes,
                     mimeType: thumbMime,
                     filename: withExtension(artifact.title || `artifact-${assetId}`, thumbExt),
+                    sizeBytes: collected.bytes.byteLength,
                   };
                 }
               }
@@ -457,6 +617,7 @@ export function createCloudChannelAdapters(deps: {
           bytes,
           mimeType: inferArtifactMimeType(workspaceRef.path, artifact.mimeType),
           filename,
+          sizeBytes: bytes.byteLength,
         };
       } catch {
         // fail-open: unreadable or missing workspace/Shelf artifact resolves to null.
@@ -565,10 +726,15 @@ export function createCloudChannelAdapters(deps: {
       if (!membership) {
         return { status: 'not_published', targetKind: input.targetKind, projectId: input.projectId };
       }
+      const workspaceType = membership.workspace?.workspaceType === 'personal'
+        || membership.workspace?.workspaceType === 'team'
+        ? membership.workspace.workspaceType
+        : undefined;
       const actor: AuthContext = {
         workspaceId: owner.workspaceId,
         userId: owner.ownerId,
         role: membership.role,
+        ...(workspaceType ? { workspaceType } : {}),
         scopes: ['projects:read'],
         authMode: deps.authMode,
         authMethod: 'session_cookie',

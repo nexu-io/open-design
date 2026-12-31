@@ -357,6 +357,11 @@ export type ChannelArtifactSummary = {
   versionId?: string;
   sessionId?: string;
   jobId?: string;
+  archiveAssetId?: string;
+  archiveVersionId?: string;
+  exportAvailable?: boolean;
+  originTurnMessageId?: string;
+  updatedAt?: number;
   filePath?: string;
   rootKey?: string;
   url?: string;
@@ -366,6 +371,28 @@ export type ChannelArtifactSummary = {
   width?: number;
   height?: number;
   durationSec?: number;
+};
+
+export type ChannelTurnExportStatus = {
+  jobId: string;
+  state: 'queued' | 'running' | 'cancelling' | 'completed' | 'failed' | 'cancelled';
+  projectId?: string;
+  outputName?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  durationSec?: number;
+  errorMessage?: string;
+  archiveAssetId?: string;
+  archiveVersionId?: string;
+};
+
+export type ChannelArtifactReadResult = {
+  bytes?: Buffer;
+  mimeType: string;
+  filename: string;
+  skippedReason?: 'oversize' | 'unavailable';
+  sizeBytes?: number;
+  maxBytes?: number;
 };
 
 export type ChannelApprovalSummary = {
@@ -382,6 +409,10 @@ export type ChannelSuperAgentTurnResult = {
   error?: string;
   artifacts: ChannelArtifactSummary[];
   approvals: ChannelApprovalSummary[];
+  turnUserMessageId?: string;
+  turnStartedAt?: number;
+  turnMotionExportJobIds?: string[];
+  turnExports?: ChannelTurnExportStatus[];
 };
 
 export type ChannelUploadedAttachment = {
@@ -448,7 +479,11 @@ export type ChannelSuperAgentRunner = {
     owner: ChannelOwner,
     chatId: string,
     artifact: ChannelArtifactSummary,
-  ) => Promise<{ bytes: Buffer; mimeType: string; filename: string } | null>;
+  ) => Promise<ChannelArtifactReadResult | null>;
+  getExportJob?: (
+    owner: ChannelOwner,
+    jobId: string,
+  ) => Promise<ChannelTurnExportStatus | null>;
 };
 
 export type ChannelDeployTargetKind = 'game' | 'design' | 'motion';

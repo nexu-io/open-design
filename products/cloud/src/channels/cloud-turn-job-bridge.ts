@@ -45,6 +45,13 @@ import {
 } from './router-helpers.ts';
 import type { CloudTurnJob, CloudTurnJobPort } from './turn-job-port.ts';
 import {
+  buildMotionExportArtifactFromJob,
+  evaluateVideoDeliverableGate,
+  extractExportJobIdFromArtifact,
+  isActiveExportJobState,
+  scopeArtifactsToCurrentTurn,
+} from './video-delivery.ts';
+import {
   PERSONAL_AGENT_SESSION_ID,
   type ChannelDeployPort,
   type ChannelDeployResult,
@@ -52,6 +59,7 @@ import {
   type ChannelReactionHandle,
   type ChannelSuperAgentRunner,
   type ChannelSuperAgentTurnResult,
+  type ChannelTurnExportStatus,
   type ChannelTurnInboundContext,
   type ChannelUploadedAttachment,
   type InboundChannelEvent,
@@ -494,6 +502,7 @@ export type TurnJobConsumerDeps = {
   isClosing?: () => boolean;
   asyncWaitTimeoutMs?: number;
   asyncPollIntervalMs?: number;
+  exportPollIntervalMs?: number;
   heartbeatIntervalMs?: number;
   logger?: {
     warn: (msg: string, meta?: Record<string, unknown>) => void;
@@ -508,10 +517,21 @@ export type TurnJobConsumerDeps = {
  * Validates workspace & live channel authorization, executes via CloudChannelAdapters,
  * updates session pointers, completes the job, and enqueues formatted platform callbacks.
  */
+const DEFAULT_EXPORT_POLL_INTERVAL_MS = 1_500;
+const EXPORT_ACCESS_CHECK_INTERVAL_MS = 5_000;
+const MAX_EXPORT_LOOKUP_TRANSIENT_RETRIES = 3;
+
 export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: CloudTurnJob) => Promise<void> {
   const { turnJobs, routerDeps, runner, deploy, sessions, authorizeActor, logger } = deps;
   const asyncWaitTimeoutMs = Math.max(10, deps.asyncWaitTimeoutMs ?? DEFAULT_ASYNC_JOB_WATCH_TIMEOUT_MS);
   const asyncPollIntervalMs = Math.max(5, deps.asyncPollIntervalMs ?? ASYNC_JOB_POLL_INTERVAL_MS);
+  const exportPollIntervalMs = Math.max(
+    5,
+    deps.exportPollIntervalMs ?? (deps.asyncPollIntervalMs !== undefined ? asyncPollIntervalMs : DEFAULT_EXPORT_POLL_INTERVAL_MS),
+  );
+  const exportAccessCheckIntervalMs = deps.asyncPollIntervalMs !== undefined
+    ? exportPollIntervalMs
+    : Math.max(exportPollIntervalMs, EXPORT_ACCESS_CHECK_INTERVAL_MS);
   const heartbeatIntervalMs = Math.max(10, deps.heartbeatIntervalMs ?? 15_000);
 
   const withJobHeartbeat = async <T>(jobId: string, fn: () => Promise<T>): Promise<T> => {
@@ -545,15 +565,160 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
     return channel.config.allowedSenders.includes(originSenderId);
   };
 
+  const collectTurnExportJobIds = (result: ChannelSuperAgentTurnResult): string[] => {
+    const ids = new Set<string>();
+    for (const id of result.turnMotionExportJobIds ?? []) {
+      if (id.trim()) ids.add(id.trim());
+    }
+    const turnScoped = scopeArtifactsToCurrentTurn(result, result.artifacts);
+    for (const art of turnScoped) {
+      if (art.kind !== 'motion-export') continue;
+      if (art.exportAvailable === false || !art.downloadUrl) {
+        const jobId = extractExportJobIdFromArtifact(art, routerDeps.publicOrigin);
+        if (jobId) ids.add(jobId);
+      }
+    }
+    return [...ids];
+  };
+
+  const mergeTurnExportStatuses = (
+    result: ChannelSuperAgentTurnResult,
+    statuses: readonly ChannelTurnExportStatus[],
+  ): ChannelSuperAgentTurnResult => {
+    if (statuses.length === 0) return result;
+    const nextArtifacts = [...result.artifacts];
+    for (const exp of statuses) {
+      const existingIdx = nextArtifacts.findIndex(
+        (art) => art.kind === 'motion-export' && (art.jobId === exp.jobId || art.id === `export:${exp.jobId}`),
+      );
+      if (exp.state === 'completed') {
+        const synthesized = buildMotionExportArtifactFromJob(exp, result.turnUserMessageId);
+        if (existingIdx >= 0) {
+          nextArtifacts[existingIdx] = {
+            ...nextArtifacts[existingIdx]!,
+            ...synthesized,
+            title: nextArtifacts[existingIdx]!.title || synthesized.title,
+          };
+        } else {
+          nextArtifacts.push(synthesized);
+        }
+      } else if (existingIdx >= 0) {
+        nextArtifacts[existingIdx] = {
+          ...nextArtifacts[existingIdx]!,
+          exportAvailable: false,
+        };
+      }
+    }
+    return {
+      ...result,
+      artifacts: nextArtifacts,
+      turnExports: [...statuses],
+    };
+  };
+
+  const reconcileTurnExports = async (
+    owner: ChannelOwner,
+    result: ChannelSuperAgentTurnResult,
+    channelId: string,
+    originSenderId: string | undefined,
+    deadline: number,
+  ): Promise<ChannelSuperAgentTurnResult> => {
+    if (result.state !== 'idle' || typeof runner.getExportJob !== 'function') return result;
+    const jobIds = collectTurnExportJobIds(result);
+    if (jobIds.length === 0) return result;
+
+    const lastKnownByJob = new Map<string, ChannelTurnExportStatus>();
+    const missingStreakByJob = new Map<string, number>();
+
+    const pollOnce = async (): Promise<{ statuses: ChannelTurnExportStatus[]; shouldContinue: boolean }> => {
+      const results = await Promise.all(
+        jobIds.map(async (id) => ({
+          id,
+          status: await runner.getExportJob!(owner, id).catch(() => {
+            // fail-open: transient lookup failure is retried up to MAX_EXPORT_LOOKUP_TRANSIENT_RETRIES.
+            return null;
+          }),
+        })),
+      );
+      let shouldContinue = false;
+      const statuses: ChannelTurnExportStatus[] = [];
+      for (const { id, status } of results) {
+        if (status) {
+          lastKnownByJob.set(id, status);
+          missingStreakByJob.set(id, 0);
+          statuses.push(status);
+          if (isActiveExportJobState(status.state)) {
+            shouldContinue = true;
+          }
+        } else {
+          const streak = (missingStreakByJob.get(id) ?? 0) + 1;
+          missingStreakByJob.set(id, streak);
+          const prev = lastKnownByJob.get(id);
+          if (prev) {
+            statuses.push(prev);
+            if (isActiveExportJobState(prev.state) && streak <= MAX_EXPORT_LOOKUP_TRANSIENT_RETRIES) {
+              shouldContinue = true;
+            }
+          } else if (streak <= MAX_EXPORT_LOOKUP_TRANSIENT_RETRIES) {
+            shouldContinue = true;
+          }
+        }
+      }
+      return { statuses, shouldContinue };
+    };
+
+    let lastAccessCheckMs = Date.now();
+    let snapshot = await pollOnce();
+    while (snapshot.shouldContinue && !deps.isClosing?.() && Date.now() < deadline) {
+      const sleepMs = Math.min(exportPollIntervalMs, Math.max(1, deadline - Date.now()));
+      await new Promise((resolve) => setTimeout(resolve, sleepMs));
+      if (deps.isClosing?.()) break;
+      const nowMs = Date.now();
+      if (nowMs - lastAccessCheckMs >= exportAccessCheckIntervalMs) {
+        lastAccessCheckMs = nowMs;
+        if (!(await validateLiveChannelAccess(channelId, originSenderId))) {
+          await runner.stopTurn(owner, result.chatId).catch(() => {
+            // fail-open: best-effort abort when channel access is revoked mid-export.
+          });
+          throw new CloudError('FORBIDDEN', 'Channel access revoked', {
+            status: 403,
+            details: { errorCode: 'CHANNEL_ACCESS_REVOKED', chatId: result.chatId },
+          });
+        }
+      }
+      snapshot = await pollOnce();
+    }
+
+    const merged = mergeTurnExportStatuses(result, snapshot.statuses);
+    if (snapshot.statuses.some((s) => isActiveExportJobState(s.state)) && deps.isClosing?.()) {
+      throw new CloudError(
+        'SERVICE_UNAVAILABLE',
+        `Export for turn ${result.chatId} is still running while the server is shutting down.`,
+        {
+          status: 503,
+          retryable: true,
+          details: { errorCode: 'TURN_STILL_RUNNING', chatId: result.chatId },
+        },
+      );
+    }
+    // Keep `merged.state === 'idle'` when exports remain active past the polling deadline so
+    // `formatDirectTurnResult` enters the dedicated `export_running` card path (preserving
+    // project/task links), `buildSettledWorkerPayload` keeps `in_progress`, and telemetry
+    // records an export timeout.
+    return merged;
+  };
+
   const waitForTerminalTurn = async (
     owner: ChannelOwner,
     initial: ChannelSuperAgentTurnResult,
     channelId: string,
     originSenderId: string | undefined,
     heartbeat: () => Promise<unknown> | undefined,
+    deadline = Date.now() + asyncWaitTimeoutMs,
   ): Promise<ChannelSuperAgentTurnResult> => {
-    if (initial.state !== 'running') return initial;
-    const deadline = Date.now() + asyncWaitTimeoutMs;
+    if (initial.state !== 'running') {
+      return reconcileTurnExports(owner, initial, channelId, originSenderId, deadline);
+    }
     while (!deps.isClosing?.() && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, asyncPollIntervalMs));
       if (deps.isClosing?.()) break;
@@ -570,7 +735,9 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
         // fail-open: heartbeat renewal is best-effort while polling the worker chat.
       });
       const current = await runner.getChat(owner, initial.chatId);
-      if (current && current.state !== 'running') return current;
+      if (current && current.state !== 'running') {
+        return reconcileTurnExports(owner, current, channelId, originSenderId, deadline);
+      }
     }
 
     if (deps.isClosing?.()) {
@@ -586,7 +753,9 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
     }
 
     const finalSnap = await runner.getChat(owner, initial.chatId);
-    if (finalSnap && finalSnap.state !== 'running') return finalSnap;
+    if (finalSnap && finalSnap.state !== 'running') {
+      return reconcileTurnExports(owner, finalSnap, channelId, originSenderId, deadline);
+    }
     throw new CloudError(
       'TIMEOUT',
       `Turn ${initial.chatId} is still running after the channel polling deadline.`,
@@ -745,6 +914,14 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
 
       const res = settlement.result;
       if (!res) return;
+      const videoGate = res.state !== 'failed' && res.state !== 'cancelled'
+        ? evaluateVideoDeliverableGate({
+            promptText,
+            result: res,
+            artifacts: res.artifacts,
+          })
+        : { status: 'not_video' as const };
+
       if (res.state === 'failed') {
         const promFailure = classifyChannelTurnJobFailure(res.error ?? 'Channel turn failed', {
           platform: jobPlatform,
@@ -783,6 +960,63 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
           job_id: job.id,
           outcome: 'cancelled',
           failure_code: 'user_cancelled',
+          duration_ms: durationMs,
+        });
+      } else if (videoGate.status === 'export_running') {
+        recordChannelTurnJobTerminal({
+          platform: jobPlatform,
+          outcome: 'timeout',
+          failureCode: 'timeout',
+          durationSeconds: durationSec,
+        });
+        logChannelStructured('warn', {
+          component: 'channels-bridge',
+          event: 'channel_turnjob_terminal',
+          platform: jobPlatform,
+          channel_id: job.channelId,
+          workspace_id: job.workspaceId,
+          job_id: job.id,
+          outcome: 'timeout',
+          failure_code: 'timeout',
+          error_code: 'EXPORT_POLL_TIMEOUT',
+          duration_ms: durationMs,
+        });
+      } else if (videoGate.status === 'export_failed') {
+        recordChannelTurnJobTerminal({
+          platform: jobPlatform,
+          outcome: 'failed',
+          failureCode: 'delivery_failed',
+          durationSeconds: durationSec,
+        });
+        logChannelStructured('warn', {
+          component: 'channels-bridge',
+          event: 'channel_turnjob_terminal',
+          platform: jobPlatform,
+          channel_id: job.channelId,
+          workspace_id: job.workspaceId,
+          job_id: job.id,
+          outcome: 'failed',
+          failure_code: 'delivery_failed',
+          error_code: 'VIDEO_EXPORT_FAILED',
+          duration_ms: durationMs,
+        });
+      } else if (videoGate.status === 'missing_video') {
+        recordChannelTurnJobTerminal({
+          platform: jobPlatform,
+          outcome: 'failed',
+          failureCode: 'delivery_failed',
+          durationSeconds: durationSec,
+        });
+        logChannelStructured('warn', {
+          component: 'channels-bridge',
+          event: 'channel_turnjob_terminal',
+          platform: jobPlatform,
+          channel_id: job.channelId,
+          workspace_id: job.workspaceId,
+          job_id: job.id,
+          outcome: 'failed',
+          failure_code: 'delivery_failed',
+          error_code: 'VIDEO_DELIVERABLE_MISSING',
           duration_ms: durationMs,
         });
       } else {
@@ -842,6 +1076,44 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
             turn_index: 1,
             outcome: 'cancelled',
             is_work_modified: false,
+            is_usable_after_turn: false,
+            is_work_usable_before_turn: false,
+            duration_ms: durationMs,
+            tool_call_count: 0,
+            tool_failure_count: 0,
+            attachment_count: jobAttachments.length,
+            ...(jobAttachmentKinds ? { attachment_kinds: jobAttachmentKinds } : {}),
+            model_id: jobModelId,
+          });
+        } else if (videoGate.status === 'export_running') {
+          deps.cloudTracking.trackTurnFinished(actor, {
+            turn_id: turnId,
+            chat_id: chatId,
+            turn_index: 1,
+            outcome: 'failure',
+            failure_stage: 'timeout',
+            failure_code: 'timeout',
+            failure_category: 'infra',
+            is_work_modified: res.artifacts.length > 0,
+            is_usable_after_turn: false,
+            is_work_usable_before_turn: false,
+            duration_ms: durationMs,
+            tool_call_count: 0,
+            tool_failure_count: 0,
+            attachment_count: jobAttachments.length,
+            ...(jobAttachmentKinds ? { attachment_kinds: jobAttachmentKinds } : {}),
+            model_id: jobModelId,
+          });
+        } else if (videoGate.status === 'export_failed' || videoGate.status === 'missing_video') {
+          deps.cloudTracking.trackTurnFinished(actor, {
+            turn_id: turnId,
+            chat_id: chatId,
+            turn_index: 1,
+            outcome: 'failure',
+            failure_stage: 'delivery',
+            failure_code: 'delivery_failed',
+            failure_category: videoGate.status === 'export_failed' ? 'infra' : 'product',
+            is_work_modified: res.artifacts.length > 0,
             is_usable_after_turn: false,
             is_work_usable_before_turn: false,
             duration_ms: durationMs,
@@ -989,6 +1261,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
                 async () => {
                   await turnJobs.heartbeat?.(job.id);
                 },
+                handlerStartedMs + asyncWaitTimeoutMs,
               );
             }),
           );
@@ -1128,29 +1401,32 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
                 // fail-open: session pointer persistence must not cancel the worker turn.
               });
             }
-            let current: ChannelSuperAgentTurnResult = payload.resumeChatId
-              ? await waitForTerminalTurn(
-                  payload.owner,
-                  {
-                    chatId: payload.resumeChatId,
-                    state: 'running',
-                    assistantText: '',
-                    artifacts: [],
-                    approvals: [],
-                  },
-                  job.channelId,
-                  originSenderId,
-                  async () => {
-                    await turnJobs.heartbeat?.(job.id);
-                  },
-                )
-              : payload.input.chatId
-                ? await sessions.sendToSession(payload.owner, {
-                    ...payload.input,
-                    chatId: payload.input.chatId,
-                  })
-                : await sessions.createAndRunSession(payload.owner, payload.input);
-            if (current.state === 'running') {
+            const turnDeadline = handlerStartedMs + asyncWaitTimeoutMs;
+            if (payload.resumeChatId) {
+              return waitForTerminalTurn(
+                payload.owner,
+                {
+                  chatId: payload.resumeChatId,
+                  state: 'running',
+                  assistantText: '',
+                  artifacts: [],
+                  approvals: [],
+                },
+                job.channelId,
+                originSenderId,
+                async () => {
+                  await turnJobs.heartbeat?.(job.id);
+                },
+                turnDeadline,
+              );
+            }
+            let current: ChannelSuperAgentTurnResult = payload.input.chatId
+              ? await sessions.sendToSession(payload.owner, {
+                  ...payload.input,
+                  chatId: payload.input.chatId,
+                })
+              : await sessions.createAndRunSession(payload.owner, payload.input);
+            if (current.state === 'running' || current.state === 'idle') {
               current = await waitForTerminalTurn(
                 payload.owner,
                 current,
@@ -1159,6 +1435,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
                 async () => {
                   await turnJobs.heartbeat?.(job.id);
                 },
+                turnDeadline,
               );
             }
             return current;

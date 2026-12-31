@@ -21,7 +21,60 @@ import {
   extractAssetArtifactsFromText,
   mapArtifactsForMessage,
 } from './meta-tools.ts';
+import { isActiveExportJobState } from '../channels/video-delivery.ts';
 import { computeNextRunAt } from './scheduler.ts';
+
+/**
+ * Grace window before treating a freshly dispatched async worker task (`pa_start_async`)
+ * as missing or prematurely idle while the API replica finishes `createAndStart`.
+ */
+export const DISPATCH_RECONCILE_GRACE_MS = 60_000;
+
+/**
+ * Bounded grace window while the API replica reconciles an asynchronous motion export job
+ * after the underlying Super Agent chat transitions to `idle`.
+ */
+export const EXPORT_RECONCILE_GRACE_MS = 10 * 60_000;
+
+function isWithinChannelDispatchGrace(
+  act: Pick<PersonalAgentActivityItem, 'createdAt' | 'platform'>,
+  nowMs: number,
+): boolean {
+  if (!act.platform) return false;
+  const stamp = Date.parse(act.createdAt);
+  if (Number.isNaN(stamp)) return false;
+  return nowMs - stamp < DISPATCH_RECONCILE_GRACE_MS;
+}
+
+function isWithinPendingExportGrace(
+  act: Pick<PersonalAgentActivityItem, 'platform'>,
+  session: Pick<ManagedSessionSummary, 'state' | 'updatedAt' | 'hasPendingExport'>,
+  nowMs: number,
+): boolean {
+  if (!act.platform || session.state !== 'idle' || !session.hasPendingExport) return false;
+  const updatedMs = Date.parse(session.updatedAt);
+  if (Number.isNaN(updatedMs)) return false;
+  return nowMs - updatedMs < EXPORT_RECONCILE_GRACE_MS;
+}
+
+function isBootstrappingIdleSession(
+  act: Pick<PersonalAgentActivityItem, 'createdAt' | 'platform'>,
+  session: Pick<ManagedSessionSummary, 'state' | 'messageCount' | 'updatedAt' | 'hasPendingExport'>,
+  nowMs: number,
+): boolean {
+  if (session.state !== 'idle') return false;
+  if (isWithinPendingExportGrace(act, session, nowMs)) return true;
+  if (!isWithinChannelDispatchGrace(act, nowMs)) return false;
+  if (session.messageCount === 0) return true;
+  // Also cover `mode: 'continue'` turns dispatched to an existing conversation before
+  // the API replica has bumped `session.updatedAt` past `act.createdAt`.
+  const actCreatedMs = Date.parse(act.createdAt);
+  const sessionUpdatedMs = Date.parse(session.updatedAt);
+  if (!Number.isNaN(actCreatedMs) && !Number.isNaN(sessionUpdatedMs)) {
+    return sessionUpdatedMs <= actCreatedMs;
+  }
+  return false;
+}
 import type {
   ChannelSuperAgentTurnResult,
   PersonalAgentOwner,
@@ -57,11 +110,18 @@ export function buildSettledWorkerPayload(
   titleText: string,
   settled: ChannelSuperAgentTurnResult,
 ) {
+  const hasActiveExport = Boolean(settled.turnExports?.some((exp) => isActiveExportJobState(exp.state)));
+  const hasFailedExportOnly = Boolean(
+    settled.turnExports?.length
+    && !hasActiveExport
+    && !settled.turnExports.some((exp) => exp.state === 'completed')
+    && settled.turnExports.some((exp) => exp.state === 'failed' || exp.state === 'cancelled'),
+  );
   const status: PersonalAgentActivityStatus = settled.state === 'waiting' || settled.approvals.length > 0
     ? 'waiting'
-    : settled.state === 'running'
+    : settled.state === 'running' || hasActiveExport
       ? 'in_progress'
-      : settled.state === 'failed' || settled.state === 'cancelled'
+      : settled.state === 'failed' || settled.state === 'cancelled' || hasFailedExportOnly
         ? 'failed'
         : 'completed';
   const fallbackSummary = status === 'in_progress'
@@ -117,15 +177,33 @@ export function needsReconciliation(
   profile: PersonalAgentProfile,
   sessions: readonly ManagedSessionSummary[],
   activities: readonly PersonalAgentActivityItem[],
+  nowMs = Date.now(),
 ): boolean {
   const sessionById = new Map(sessions.map((s) => [s.chatId, s]));
-  if (profile.activeWorkerChatId && !sessionById.has(profile.activeWorkerChatId)) return true;
+  const protectedPendingChats = new Set(
+    activities
+      .filter((act) => act.chatId && act.status === 'in_progress' && isWithinChannelDispatchGrace(act, nowMs))
+      .map((act) => act.chatId!),
+  );
+  if (
+    profile.activeWorkerChatId
+    && !sessionById.has(profile.activeWorkerChatId)
+    && !protectedPendingChats.has(profile.activeWorkerChatId)
+  ) {
+    return true;
+  }
   for (const act of activities) {
     if (!act.chatId) continue;
     if (act.status !== 'in_progress' && act.status !== 'waiting') continue;
     const session = sessionById.get(act.chatId);
-    if (!session) return true;
-    if (act.status === 'in_progress' && session.state !== 'running') return true;
+    if (!session) {
+      if (act.status === 'in_progress' && isWithinChannelDispatchGrace(act, nowMs)) continue;
+      return true;
+    }
+    if (act.status === 'in_progress' && session.state !== 'running') {
+      if (isBootstrappingIdleSession(act, session, nowMs)) continue;
+      return true;
+    }
     if (act.status === 'waiting' && session.state !== 'waiting' && session.pendingApprovalCount === 0) return true;
     if (act.status === 'in_progress' && session.state === 'running' && session.title && session.title !== act.title) return true;
   }
@@ -136,6 +214,7 @@ export async function reconcileWorkerStateLocked(
   deps: Pick<RuntimeWorkerSupportDeps, 'store' | 'sessions' | 'publicOrigin'>,
   owner: PersonalAgentOwner,
   initialSessions: readonly ManagedSessionSummary[],
+  nowMs = Date.now(),
 ): Promise<{
   profile: PersonalAgentProfile;
   messages: PersonalAgentMessage[];
@@ -147,11 +226,20 @@ export async function reconcileWorkerStateLocked(
     deps.store.listActivities(owner),
   ]);
   const sessionById = new Map(initialSessions.map((s) => [s.chatId, s]));
+  const protectedPendingChats = new Set(
+    latestActivities
+      .filter((act) => act.chatId && act.status === 'in_progress' && isWithinChannelDispatchGrace(act, nowMs))
+      .map((act) => act.chatId!),
+  );
   let profileChanged = false;
   let activitiesChanged = false;
   let messagesChanged = false;
 
-  if (latestProfile.activeWorkerChatId && !sessionById.has(latestProfile.activeWorkerChatId)) {
+  if (
+    latestProfile.activeWorkerChatId
+    && !sessionById.has(latestProfile.activeWorkerChatId)
+    && !protectedPendingChats.has(latestProfile.activeWorkerChatId)
+  ) {
     await deps.store.updateProfile(owner, { activeWorkerChatId: null });
     profileChanged = true;
   }
@@ -161,6 +249,7 @@ export async function reconcileWorkerStateLocked(
     if (act.status !== 'in_progress' && act.status !== 'waiting') continue;
     const session = sessionById.get(act.chatId);
     if (!session) {
+      if (act.status === 'in_progress' && isWithinChannelDispatchGrace(act, nowMs)) continue;
       await deps.store.upsertActivity(owner, {
         id: act.id,
         kind: act.kind,
@@ -175,6 +264,7 @@ export async function reconcileWorkerStateLocked(
     }
 
     if (act.status === 'in_progress' && session.state !== 'running') {
+      if (isBootstrappingIdleSession(act, session, nowMs)) continue;
       const realStatus: PersonalAgentActivityStatus = session.state === 'waiting' || session.pendingApprovalCount > 0
         ? 'waiting'
         : session.state === 'failed' || session.state === 'cancelled'

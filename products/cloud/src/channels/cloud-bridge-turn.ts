@@ -65,17 +65,26 @@ function findLastUserMessageIndex(messages: SuperAgentChat['messages']): number 
 
 export function mapChatToTurnResult(chat: SuperAgentChat): ChannelSuperAgentTurnResult {
   const lastUserIdx = findLastUserMessageIndex(chat.messages);
+  const lastUserMsg = lastUserIdx >= 0 ? chat.messages[lastUserIdx] : undefined;
   const assistantText = chat.messages
     .slice(lastUserIdx + 1)
     .filter((m) => m.role === 'assistant' && m.text.trim().length > 0)
     .map((m) => m.text.trim())
     .join('\n\n')
     .trim();
+  const turnMotionExportJobIds = Array.isArray(lastUserMsg?.motionExportJobIds)
+    ? lastUserMsg.motionExportJobIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+    : [];
   return {
     chatId: chat.id,
     state: chat.state,
     assistantText,
     error: chat.error,
+    ...(lastUserMsg?.id ? { turnUserMessageId: lastUserMsg.id } : {}),
+    ...(typeof lastUserMsg?.createdAt === 'number' && Number.isFinite(lastUserMsg.createdAt)
+      ? { turnStartedAt: lastUserMsg.createdAt }
+      : {}),
+    ...(turnMotionExportJobIds.length > 0 ? { turnMotionExportJobIds } : {}),
     artifacts: chat.artifacts.map((art) => ({
       id: art.id,
       kind: art.kind,
@@ -85,6 +94,11 @@ export function mapChatToTurnResult(chat: SuperAgentChat): ChannelSuperAgentTurn
       versionId: art.versionId,
       sessionId: art.sessionId,
       jobId: art.jobId,
+      ...(art.archiveAssetId ? { archiveAssetId: art.archiveAssetId } : {}),
+      ...(art.archiveVersionId ? { archiveVersionId: art.archiveVersionId } : {}),
+      ...(art.exportAvailable !== undefined ? { exportAvailable: art.exportAvailable } : {}),
+      ...(art.originTurnMessageId ? { originTurnMessageId: art.originTurnMessageId } : {}),
+      ...(typeof art.updatedAt === 'number' && Number.isFinite(art.updatedAt) ? { updatedAt: art.updatedAt } : {}),
       filePath: art.filePath,
       rootKey: art.rootKey,
       url: art.url,
@@ -130,6 +144,16 @@ function summarizeManagedChat(chat: SuperAgentChat): ManagedSessionSummary {
     }
   }
   const projectKind = latestArt ? mapArtifactProjectKind(latestArt.kind) : undefined;
+  const lastUserIdx = findLastUserMessageIndex(chat.messages);
+  const lastUserMsg = lastUserIdx >= 0 ? chat.messages[lastUserIdx] : undefined;
+  const turnExportJobIds = Array.isArray(lastUserMsg?.motionExportJobIds)
+    ? lastUserMsg.motionExportJobIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+    : [];
+  const hasPendingExport = turnExportJobIds.length > 0 && turnExportJobIds.some((jobId) =>
+    !chat.artifacts.some(
+      (art) => art.kind === 'motion-export' && art.jobId === jobId && art.exportAvailable !== false,
+    ),
+  );
   return {
     chatId: chat.id,
     ...(chat.intent ? { intent: chat.intent } : {}),
@@ -145,6 +169,7 @@ function summarizeManagedChat(chat: SuperAgentChat): ManagedSessionSummary {
     ...(latestArt?.title ? { latestArtifactTitle: latestArt.title } : {}),
     ...(projectKind && latestArt?.projectId ? { latestProjectKind: projectKind, latestProjectId: latestArt.projectId } : {}),
     ...(lastMsg ? { previewText: lastMsg.text.replace(/\s+/g, ' ').trim().slice(0, 140) } : {}),
+    ...(hasPendingExport ? { hasPendingExport: true } : {}),
   };
 }
 
@@ -438,8 +463,16 @@ export function createCloudChannelBridgeMethods(deps: {
       if (!isCloudDataOwner(owner)) return [];
       const { manager } = await deps.resolveOwnerSessionContext(owner);
       const summaries = await manager.list();
+      // Prioritize active and most-recently-updated chats so newly dispatched channel turns
+      // are never truncated behind older pinned sessions when capping to 40 summaries.
+      const prioritized = [...summaries].sort((a, b) => {
+        const aActive = a.state === 'running' || a.state === 'waiting' ? 1 : 0;
+        const bActive = b.state === 'running' || b.state === 'waiting' ? 1 : 0;
+        if (bActive !== aActive) return bActive - aActive;
+        return (b.updatedAt || 0) - (a.updatedAt || 0);
+      });
       return Promise.all(
-        summaries.slice(0, 40).map(async (s) => {
+        prioritized.slice(0, 40).map(async (s) => {
           try {
             return summarizeManagedChat(await manager.get(s.id));
           } catch {
