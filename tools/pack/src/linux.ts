@@ -586,6 +586,17 @@ async function writeLinuxAppImageAppRun(paths: LinuxPaths): Promise<void> {
 
 // --- Step 5: writeLinuxBuilderConfig helper ---
 
+// The icon the app-builder (deb/rpm/AppImage) lane ships. electron-builder
+// installs a lone PNG into hicolor/<width>x<height>/apps, and the Icon Theme
+// Specification lookup only searches the sizes hicolor's index.theme
+// declares — 512x512 is the largest of those, while the 1024x1024 source
+// icon lands in an undeclared directory and the menu entry renders without
+// an icon (#8588). The builder lane therefore consumes this dedicated
+// 512x512 rendition; the 1024x1024 linuxResources.icon remains the source
+// artwork and the local-install lane's input, which writes it into the
+// declared 512x512 context itself.
+export const LINUX_APP_BUILDER_ICON = join(dirname(linuxResources.icon), "icon-512x512.png");
+
 async function writeLinuxBuilderConfig(config: ToolPackConfig, paths: LinuxPaths): Promise<void> {
   const target = config.to === "dir" ? ["dir"] : ["AppImage"];
   const namespaceToken = sanitizeNamespace(config.namespace);
@@ -633,10 +644,10 @@ async function writeLinuxBuilderConfig(config: ToolPackConfig, paths: LinuxPaths
           ],
         }),
     files: ["**/*", "!**/node_modules/.bin", "!**/node_modules/electron{,/**/*}"],
-    icon: linuxResources.icon,
+    icon: LINUX_APP_BUILDER_ICON,
     linux: {
       target,
-      icon: linuxResources.icon,
+      icon: LINUX_APP_BUILDER_ICON,
       category: "Development",
       synopsis: "Open Design",
       maintainer: "Open Design Contributors",
