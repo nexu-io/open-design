@@ -23,6 +23,7 @@ import {
   fetchSkills,
   fetchDesignTemplates,
   fetchDesignSystems,
+  fetchDesignSystemShowcase,
   fetchPromptTemplates,
   fetchPreviewComments,
   fetchCloudflarePagesZones,
@@ -2601,5 +2602,46 @@ describe('OPEND-3894 comment reads distinguish errors from empty success', () =>
   it('accepts an explicitly empty successful response', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({comments:[]})));
     await expect(fetchPreviewComments('p','c')).resolves.toEqual([]);
+  });
+});
+
+
+describe('design-system showcase document base', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('uses canonical response metadata when the packaged protocol hides redirect URLs', async () => {
+    const html = '<link rel="stylesheet" href="../tokens.css">';
+    const location = '/api/design-systems/user%3Ademo/static/previews/opaque-scope/files/system/kit.html';
+    const response = new Response(html, { headers: { 'Content-Location': location } });
+    Object.defineProperty(response, 'url', { value: 'od://app/api/design-systems/user%3Ademo/showcase' });
+    vi.stubGlobal('fetch', vi.fn(async () => response));
+    expect(await fetchDesignSystemShowcase('user:demo')).toEqual({ html, baseHref: `od://app${location}` });
+  });
+
+
+  it.each([
+    'od://other/api/design-systems/demo/static/previews/abc/files/system/kit.html',
+    '/api/design-systems/other/static/previews/abc/files/system/kit.html',
+    '/api/design-systems/demo/static/previews/abc/files/../../outside.html',
+    'https://unrelated.example/system/kit.html',
+  ])('ignores Content-Location outside the requested package (%s)', async (location) => {
+    const html = '<p>Showcase</p>';
+    const url = 'od://app/api/design-systems/demo/showcase';
+    const response = new Response(html, { headers: { 'Content-Location': location } });
+    Object.defineProperty(response, 'url', { value: url });
+    vi.stubGlobal('fetch', vi.fn(async () => response));
+    expect(await fetchDesignSystemShowcase('demo')).toEqual({ html, baseHref: url });
+  });
+
+  it('retains the final scoped package URL for srcdoc consumers', async () => {
+    const html = '<link rel="stylesheet" href="../tokens.css">';
+    const baseHref = 'http://localhost/api/design-systems/user%3Ademo/static/previews/opaque-scope/files/system/kit.html';
+    const response = new Response(html);
+    Object.defineProperty(response, 'url', { value: baseHref });
+    vi.stubGlobal('fetch', vi.fn(async () => response));
+    expect(await fetchDesignSystemShowcase('user:demo')).toEqual({ html, baseHref });
+    expect(fetch).toHaveBeenCalledWith('/api/design-systems/user%3Ademo/showcase', {
+      headers: { 'x-od-design-system-preview': '1' },
+    });
   });
 });
