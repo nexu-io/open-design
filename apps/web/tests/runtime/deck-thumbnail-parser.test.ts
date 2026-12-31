@@ -212,10 +212,16 @@ describe('parseDeckThumbnails', () => {
     expect(parsed.styleText).toContain('width: 100%');
   });
 
-  it('falls back when viewport media queries would diverge from the preview iframe', () => {
+  it.each([
+    '@media (max-width: 768px)',
+    '@media(max-width:768px)',
+    '@media/**/(max-width:768px)',
+    '@MEDIA(width<=768px)',
+    '@media(900px >= height)',
+  ])('falls back when %s would diverge from the preview iframe', (query) => {
     const html = `<!doctype html><html><head><style>
       .slide { width: 100vw; height: 100vh; display: flex; }
-      @media (max-width: 768px) {
+      ${query} {
         .slide { padding: 24px; display: grid; }
       }
     </style></head><body>
@@ -252,10 +258,14 @@ describe('parseDeckThumbnails', () => {
     expect(parsed.reason).toBe('viewport-media-query');
   });
 
-  it('keeps non-viewport media queries on the static thumbnail path', () => {
+  it.each([
+    '@media (prefers-reduced-motion: reduce)',
+    '@media(prefers-reduced-motion:reduce)',
+    '@media-custom(max-width:768px)',
+  ])('keeps %s on the static thumbnail path', (query) => {
     const html = `<!doctype html><html><head><style>
       .slide { width: 1920px; height: 1080px; display: flex; }
-      @media (prefers-reduced-motion: reduce) {
+      ${query} {
         .slide { animation: none; }
       }
     </style></head><body>
