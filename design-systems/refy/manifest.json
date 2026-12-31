@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "od-design-system-project/v1",
+  "id": "refy",
+  "name": "refy",
+  "category": "Modern & Minimal",
+  "description": "Open source agentic design system for web and React Native: compact neutral surfaces, one green action color, themes in one token file, and an MCP server that checks agent-written screens.",
+  "source": {
+    "type": "github",
+    "url": "https://github.com/viniciuscoimbra/refy-design"
+  },
+  "files": {
+    "design": "DESIGN.md",
+    "tokens": "tokens.css"
+  }
+}
