@@ -30,39 +30,16 @@
 :root .om-creation-skills > header [data-studio-filter-rail] .om-sfr-tabs {
   justify-content: flex-start;
   flex-wrap: nowrap;
+  overflow: visible;
+}
+.om-creation-skills-studios { grid-column: 1 / -1; }
+.om-skill-filter-scroll {
   overflow-x: auto;
-  scrollbar-width: none;
+  scroll-padding-inline: calc(var(--motion-control) + var(--od-space-8));
 }
-.om-creation-skills-studios {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  gap: var(--od-space-8);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.om-creation-skills-studios button {
-  flex: none;
-  height: 28px;
-  padding: 0 var(--od-space-12);
-  border-radius: var(--r5);
-  border: 1px solid color-mix(in srgb, var(--motion-strong) 10%, transparent);
-  background: transparent;
-  color: var(--motion-dim);
-  font-size: var(--od-text-sm);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color .15s, color .15s, border-color .15s;
-}
-.om-creation-skills-studios button:is(:hover, :focus-visible) {
-  color: var(--motion-strong);
-  background: var(--motion-panel);
-}
-.om-creation-skills-studios button[aria-pressed="true"] {
-  background: var(--motion-strong);
-  color: var(--motion-bg);
-  border-color: var(--motion-strong);
-  font-weight: 500;
+:root .om-creation-skills .om-skill-filter-scroll [data-studio-filter-rail] {
+  width: max-content;
+  max-width: none;
 }
 .om-creation-skill-info button {
   border-radius: var(--od-radius-pill);

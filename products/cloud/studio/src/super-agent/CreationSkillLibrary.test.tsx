@@ -65,13 +65,19 @@ describe('CreationSkillLibrary & HomePromptOptions interactive flow', () => {
     expect(imgs.length).toBeGreaterThanOrEqual(8);
     expect(imgs.some(img => img.getAttribute('src')?.includes('old-faceless.webp'))).toBe(false);
 
+    expect(container.querySelector('.om-sfr-more-trigger')).toBeNull();
+    const rails = container.querySelectorAll('[data-plain-arrows] > .om-skill-filter-scroll');
+    expect(rails).toHaveLength(2);
+    const labels = [...rails[0].querySelectorAll('[role="tab"]')].map(tab => tab.textContent);
+    expect(labels).toEqual(expect.arrayContaining(['品牌营销', '产品办公', '互动娱乐']));
+
     // Click L1 scene "电商卖货" -> L2 studio bar appears -> click "图片" -> keeps only e-commerce image skills.
     const ecomTab = [...container.querySelectorAll<HTMLButtonElement>('[data-studio-filter-rail] [role="tab"]')]
       .find(btn => btn.textContent === '电商卖货')!;
     expect(ecomTab).toBeTruthy();
     await act(async () => { ecomTab.click(); });
 
-    const studioButtons = [...container.querySelectorAll<HTMLButtonElement>('.om-creation-skills-studios button')];
+    const studioButtons = [...container.querySelectorAll<HTMLButtonElement>('.om-creation-skills-studios [role="tab"]')];
     expect(studioButtons.map(btn => btn.textContent)).toEqual(['全部', '图片', '视频', '代码动效']);
     const imageStudioBtn = studioButtons.find(btn => btn.textContent === '图片')!;
     await act(async () => { imageStudioBtn.click(); });

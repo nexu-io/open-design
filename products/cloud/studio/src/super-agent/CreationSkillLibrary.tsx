@@ -3,6 +3,7 @@ import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { RiCloseLine, RiSearchLine } from 'open-design-ui/icons';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
+import { HorizontalRail } from '../motion/HorizontalRail';
 import { StudioFilterRail, studioFilterTabId } from '../components/StudioFilterRail';
 import { Skeleton } from '../components/ui/Skeleton';
 import { ensureLocaleNamespaces, translate, useI18n } from '../i18n/I18n';
@@ -81,31 +82,39 @@ export function CreationSkillLibrary({ selectedId, onClose, onSelect, onDetail }
       }
     }}>
       <header>
-        <StudioFilterRail
-          items={filters.map(({ label, id }) => ({ label, id: String(id) }))}
-          activeId={String(scene)}
-          scopeKey="creation-skills"
-          onSelect={id => { setScene(Number(id)); setStudio('all'); }}
-          ariaLabel={t('Skill library')}
-          idPrefix={railId}
-          getPanelId={() => railId}
-          sticky={false}
-          portalOverflow
-        />
+        <HorizontalRail plainArrows label="Skill library" viewportClassName="om-skill-filter-scroll" selection={String(scene)}>
+          <StudioFilterRail
+            items={filters.map(({ label, id }) => ({ label, id: String(id) }))}
+            activeId={String(scene)}
+            scopeKey="creation-skills"
+            onSelect={id => { setScene(Number(id)); setStudio('all'); }}
+            ariaLabel={t('Skill library')}
+            idPrefix={railId}
+            getPanelId={() => railId}
+            sticky={false}
+            maxPrimary={filters.length}
+          />
+        </HorizontalRail>
         <Input type="search" value={query} onChange={event => setQuery(event.target.value)}
           placeholder={t('Search skills and workflows…')} aria-label={t('Search skills and workflows…')}
           prefix={<RiSearchLine size={16} />} />
         <Button ref={closeButton} type="button" variant="ghost" aria-label={t('Close')}
           icon={<RiCloseLine size={18} />} onClick={onClose} />
         {studios.length > 1 && (
-          <div className="om-creation-skills-studios" role="group" aria-label={t('Filter by studio')}>
-            <Button variant="plain" type="button" aria-pressed={activeStudio === 'all'}
-              onClick={() => setStudio('all')}>{t('All')}</Button>
-            {studios.map(option => (
-              <Button key={option.key} variant="plain" type="button" aria-pressed={activeStudio === option.key}
-                onClick={() => setStudio(option.key)}>{t(option.label)}</Button>
-            ))}
-          </div>
+          <HorizontalRail plainArrows label="Filter by studio" className="om-creation-skills-studios"
+            viewportClassName="om-skill-filter-scroll" selection={scene + ':' + activeStudio}>
+            <StudioFilterRail
+              items={[{ id: 'all', label: t('All') }, ...studios.map(option => ({ id: option.key, label: t(option.label) }))]}
+              activeId={activeStudio}
+              scopeKey="creation-skills-studios"
+              onSelect={id => setStudio(id as SkillStudioKey)}
+              ariaLabel={t('Filter by studio')}
+              idPrefix={railId + '-studio'}
+              getPanelId={() => railId}
+              sticky={false}
+              maxPrimary={studios.length + 1}
+            />
+          </HorizontalRail>
         )}
       </header>
       {result?.failed && <div role="status">{t('Could not load workspace resources')}
