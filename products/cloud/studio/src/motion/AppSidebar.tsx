@@ -168,7 +168,7 @@ function MediaTaskLink({ item, active, onSelect }: {
           <RemixIcon name="loader-4-line" size={14} />
         </span>}
       </TooltipTrigger>
-      <TooltipContent placement="right" className="max-w-[min(300px,calc(100vw-16px))] whitespace-normal break-words rounded-md">
+      <TooltipContent placement="right" className="max-w-[min(300px,calc(100vw-16px))] whitespace-normal wrap-break-word rounded-md">
         {item.title}
       </TooltipContent>
     </TaskTooltip>

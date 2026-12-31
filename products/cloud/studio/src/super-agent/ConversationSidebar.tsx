@@ -88,7 +88,7 @@ export function TaskRowButton({ item, resultRead = true, ...props }: TaskRowButt
           ? <ExternalTaskRowContent item={item} titleRef={ref} />
           : <ConversationRowContent item={item} resultRead={resultRead} titleRef={ref} />}
       </TooltipTrigger>
-      <TooltipContent placement="right" className="max-w-[min(300px,calc(100vw-16px))] whitespace-normal break-words rounded-md">
+      <TooltipContent placement="right" className="max-w-[min(300px,calc(100vw-16px))] whitespace-normal wrap-break-word rounded-md">
         {overflowing && item.title}
         {showOrigin && (
           <>
