@@ -9,7 +9,7 @@ import { makeUpdate } from './mac-update.mjs';
 
 const { appleTeamId: team } = JSON.parse(readFileSync(new URL('../rehearsal/public.json', import.meta.url)));
 const hash = value => createHash('sha256').update(value).digest('hex');
-const version = '1.0.0-beta.8';
+const version = '1.0.0-beta.9';
 
 test('a timed-out update tool cannot succeed or report a busy disk', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'update-timeout-'));
@@ -52,7 +52,7 @@ for (const fault of ['', 'digest', 'attach', 'codesign', 'xcrun', 'spctl', 'sour
         const path = join(mount, 'OpenDesign.app/Contents/Resources/app');
         mkdirSync(path, { recursive: true });
         writeFileSync(join(path, 'package.json'), JSON.stringify({ name: 'opendesign-next-test',
-          version: fault === 'version' ? '1.0.0-beta.7' : version }));
+          version: fault === 'version' ? '1.0.0-beta.8' : version }));
       }
       if (step === 'detach') rmSync(mount, { recursive: true });
       if (step === 'codesign') {
