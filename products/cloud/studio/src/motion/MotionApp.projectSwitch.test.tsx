@@ -12,12 +12,14 @@ import { I18nProvider } from '../i18n/I18n';
 import { preloadAllWorkspacePages } from '../router/lazyPages';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { writeWorkspaceHistory } from '../utils/workspaceHistory';
+import { useWorkspaceChrome } from './WorkspaceChromeContext';
 import { MotionApp } from './MotionApp';
 import { motionProjectUrl } from './StudioProjectsSection';
 
 vi.mock('./MotionProjectEditor', () => ({ preloadMotionProjectEditor: vi.fn() }));
 vi.mock('./ArtifactViewer', () => ({ ArtifactViewer: EditProbe }));
 
+let rejectNavigation = false;
 let save: ReturnType<typeof useEditorSave> | null;
 function EditProbe({ artifact }: { artifact: { projectId: string; title: string } }) {
   const { projectId } = useServerConnection(artifact.projectId);
@@ -27,6 +29,17 @@ function EditProbe({ artifact }: { artifact: { projectId: string; title: string 
     editingFileRef: useRef({ path: 'index.html', content: artifact.title }),
     writeProjectFile, recordEdit: async () => {}, setRefreshKey: vi.fn(), showToast: vi.fn(),
   });
+  const { registerEditor } = useWorkspaceChrome();
+  React.useEffect(() => {
+    registerEditor({
+      blocked: false, saveState: '', message: '',
+      waitForSaves: async () => {
+        if (rejectNavigation) throw new Error('Stay in the current project');
+        await save!.flushPendingSave();
+      },
+    });
+    return () => registerEditor(null);
+  }, [registerEditor]);
   React.useLayoutEffect(() => {
     save = editor;
     return () => { save = null; };
@@ -38,7 +51,15 @@ function EditProbe({ artifact }: { artifact: { projectId: string; title: string 
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-beforeAll(() => preloadAllWorkspacePages());
+beforeAll(() => preloadAllWorkspacePages(), 90_000);
+
+async function traverse(delta: number, verify: () => void) {
+  await act(async () => { history.go(delta); });
+  await vi.waitFor(async () => {
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    verify();
+  }, { timeout: 5000 });
+}
 
 it('replaces the editor and its autosave target on a Motion asset history push', async () => {
   const first = '11111111-1111-1111-1111-111111111111';
@@ -56,7 +77,7 @@ it('replaces the editor and its autosave target on a Motion asset history push',
     const projectId = searchParams.get('projectId');
     if (pathname === '/motion-api/preview/open') {
       if (projectId === second) await opening;
-      const title = projects.find(item => item.id === projectId)!.title;
+      const title = (projectId === first ? a : b).files['index.html'];
       return Response.json({ projectId, sessionId: projectId, artifact: { id: projectId, projectId, kind: 'motion-project', title } });
     }
     return Response.json({ projectId, revision: 'r' });
@@ -74,6 +95,7 @@ it('replaces the editor and its autosave target on a Motion asset history push',
       usePlayerStore.getState().setDuration(54);
       usePlayerStore.getState().setIsPlaying(true);
     });
+    act(() => save!.handleContentChange('Pending First'));
     await act(async () => writeWorkspaceHistory('/assets'));
     await act(async () => writeWorkspaceHistory(motionProjectUrl(second)));
     expect(location.pathname).toBe('/editor/' + second);
@@ -81,7 +103,7 @@ it('replaces the editor and its autosave target on a Motion asset history push',
       save?.handleContentChange('Intended for Second');
       await save?.flushPendingSave();
     });
-    expect(a.files['index.html']).toBe('First');
+    await vi.waitFor(() => expect(a.files['index.html']).toBe('Pending First'), { timeout: 5000 });
     expect(host.querySelector('[data-viewer-project]')).toBeNull();
     expect(host.querySelector('.motion-loading')).not.toBeNull();
     await act(async () => finish());
@@ -92,8 +114,35 @@ it('replaces the editor and its autosave target on a Motion asset history push',
       await save!.flushPendingSave();
     });
     expect(b.files['index.html']).toBe('Edited Second');
-    expect(a.files['index.html']).toBe('First');
+    expect(a.files['index.html']).toBe('Pending First');
+    const expectEditor = (id: string) => {
+      expect(location.pathname).toBe('/editor/' + id);
+      expect(host.querySelector('[data-viewer-project]')?.getAttribute('data-viewer-project')).toBe(id);
+      expect(usePlayerStore.getState().timelineProjectId).toBe(id);
+    };
+    await traverse(-1, () => expect(location.pathname).toBe('/assets'));
+    await traverse(-1, () => expectEditor(first));
+    act(() => save!.handleContentChange('Keep First'));
+    const originalEditor = host.querySelector('[data-viewer-project]');
+    rejectNavigation = true;
+    await traverse(1, () => {
+      expectEditor(first);
+      expect(document.querySelector('[data-feedback-layer] [role=alert]')).not.toBeNull();
+    });
+    expect(host.querySelector('[data-viewer-project]')).toBe(originalEditor);
+    expect(save!.getPendingCandidate()?.content ?? a.files['index.html']).toBe('Keep First');
+    rejectNavigation = false;
+    await traverse(1, () => expect(location.pathname).toBe('/assets'));
+    expect(a.files['index.html']).toBe('Keep First');
+    await traverse(1, () => expectEditor(second));
+    await act(async () => {
+      save!.handleContentChange('Second after Forward');
+      await save!.flushPendingSave();
+    });
+    expect(b.files['index.html']).toBe('Second after Forward');
+    expect(a.files['index.html']).toBe('Keep First');
   } finally {
+    rejectNavigation = false;
     act(() => root.unmount());
     host.remove();
     setCachedCloudDisklessMode(null);
