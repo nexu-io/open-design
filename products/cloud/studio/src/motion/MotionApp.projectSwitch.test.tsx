@@ -14,7 +14,7 @@ import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { writeWorkspaceHistory } from '../utils/workspaceHistory';
 import { useWorkspaceChrome } from './WorkspaceChromeContext';
 import { MotionApp } from './MotionApp';
-import { motionProjectUrl } from './StudioProjectsSection';
+import { motionProjectUrl, navigateToMotionProject } from './StudioProjectsSection';
 
 vi.mock('./MotionProjectEditor', () => ({ preloadMotionProjectEditor: vi.fn() }));
 vi.mock('./ArtifactViewer', () => ({ ArtifactViewer: EditProbe }));
@@ -64,7 +64,9 @@ async function traverse(delta: number, verify: () => void) {
 it('replaces the editor and its autosave target on a Motion asset history push', async () => {
   const first = '11111111-1111-1111-1111-111111111111';
   const second = '22222222-2222-2222-2222-222222222222';
-  const a = orderedEditFixture(first, { 'index.html': 'First' });
+  let denyWrite = true;
+  const a = orderedEditFixture(first, { 'index.html': 'First' }, () =>
+    denyWrite ? Response.json({ message: 'Forbidden' }, { status: 403 }) : undefined);
   const b = orderedEditFixture(second, { 'index.html': 'Second' });
   const projects = [{ id: first, title: 'First' }, { id: second, title: 'Second' }];
   let finish!: () => void;
@@ -97,7 +99,13 @@ it('replaces the editor and its autosave target on a Motion asset history push',
     });
     act(() => save!.handleContentChange('Pending First'));
     await act(async () => writeWorkspaceHistory('/assets'));
-    await act(async () => writeWorkspaceHistory(motionProjectUrl(second)));
+    await act(async () => navigateToMotionProject(second));
+    expect(location.pathname).toBe('/assets');
+    expect(a.files['index.html']).toBe('First');
+    expect(save!.getPendingCandidate()?.content).toBe('Pending First');
+    expect(usePlayerStore.getState().timelineProjectId).toBe(first);
+    denyWrite = false;
+    await act(async () => navigateToMotionProject(second));
     expect(location.pathname).toBe('/editor/' + second);
     await act(async () => {
       save?.handleContentChange('Intended for Second');
