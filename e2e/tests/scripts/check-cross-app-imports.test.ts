@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 import { test } from "vitest";
+
+const execFileAsync = promisify(execFile);
 
 import {
   type AppDirectoryRegistry,
@@ -16,7 +20,15 @@ const registry: AppDirectoryRegistry = {
     ["daemon", "@open-design/daemon"],
     ["web", "@open-design/web"],
   ]),
+  untrackedDirectories: [],
 };
+
+/** A temporary git repository whose index decides what counts as tracked. */
+async function temporaryGitRepository(prefix: string): Promise<string> {
+  const repository = await mkdtemp(path.join(os.tmpdir(), prefix));
+  await execFileAsync("git", ["init", "-q"], { cwd: repository });
+  return repository;
+}
 
 test("cross-app import check rejects web importing daemon src via relative path", () => {
   const violations = collectCrossAppImportViolationsFromSource(
@@ -188,7 +200,10 @@ test("cross-app import check allows allowlisted packaged -> desktop main export"
   const violations = collectCrossAppImportViolationsFromSource(
     "apps/packaged/src/index.ts",
     "import { applyOsLocaleSwitch, createSplashWindow } from '@open-design/desktop/main';",
-    { packageNameByDirectory: new Map([["packaged", "@open-design/packaged"], ["desktop", "@open-design/desktop"]]) },
+    {
+      packageNameByDirectory: new Map([["packaged", "@open-design/packaged"], ["desktop", "@open-design/desktop"]]),
+      untrackedDirectories: [],
+    },
   );
 
   assert.deepEqual(violations, []);
@@ -238,5 +253,52 @@ test("app registry loading rejects parseable app manifests without a package nam
       error.message === `Failed to load app package manifest at ${manifestPath}: package name must be a non-empty string`,
   );
 
+  await rm(appsRoot, { force: true, recursive: true });
+});
+
+test("app registry skips untracked leftover directories and reports them", async () => {
+  const repository = await temporaryGitRepository("open-design-apps-leftover-");
+  const appsRoot = path.join(repository, "apps");
+  await mkdir(path.join(appsRoot, "good"), { recursive: true });
+  await writeFile(path.join(appsRoot, "good", "package.json"), JSON.stringify({ name: "@open-design/good" }), "utf8");
+  await execFileAsync("git", ["add", "-A"], { cwd: repository });
+  // An ignored dependency tree outlives the upstream removal of its package.
+  await mkdir(path.join(appsRoot, "landing-page", "node_modules", "left"), { recursive: true });
+
+  const loaded = await loadAppDirectoryRegistry(appsRoot);
+
+  assert.deepEqual([...loaded.packageNameByDirectory], [["good", "@open-design/good"]]);
+  assert.deepEqual(loaded.untrackedDirectories, ["landing-page"]);
+  await rm(repository, { force: true, recursive: true });
+});
+
+test("app registry still rejects a tracked directory without a package manifest", async () => {
+  const repository = await temporaryGitRepository("open-design-apps-tracked-");
+  const appsRoot = path.join(repository, "apps");
+  await mkdir(path.join(appsRoot, "broken", "src"), { recursive: true });
+  await writeFile(path.join(appsRoot, "broken", "src", "index.ts"), "", "utf8");
+  await execFileAsync("git", ["add", "-A"], { cwd: repository });
+  const manifestPath = path.join(appsRoot, "broken", "package.json");
+
+  await assert.rejects(
+    loadAppDirectoryRegistry(appsRoot),
+    (error) =>
+      error instanceof Error &&
+      error.message.includes(`Failed to load app package manifest at ${manifestPath}:`),
+  );
+  await rm(repository, { force: true, recursive: true });
+});
+
+test("app registry treats every directory as tracked outside a git repository", async () => {
+  const appsRoot = await mkdtemp(path.join(os.tmpdir(), "open-design-apps-nogit-"));
+  await mkdir(path.join(appsRoot, "leftover", "node_modules"), { recursive: true });
+  const manifestPath = path.join(appsRoot, "leftover", "package.json");
+
+  await assert.rejects(
+    loadAppDirectoryRegistry(appsRoot),
+    (error) =>
+      error instanceof Error &&
+      error.message.includes(`Failed to load app package manifest at ${manifestPath}:`),
+  );
   await rm(appsRoot, { force: true, recursive: true });
 });
