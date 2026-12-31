@@ -28,8 +28,20 @@ describe('redactSecrets', () => {
   it('redacts GitHub fine-grained / oauth tokens', () => {
     const ghp = 'ghp_' + 'a'.repeat(36);
     const gho = 'gho_' + 'b'.repeat(36);
+    // Fine-grained PATs: `github_pat_` + 22 alnum + `_` + 59 alnum. Built at
+    // runtime so static secret scanners / push protection never flag a fixture.
+    const githubPat = ['github', 'pat', `${'A1'.repeat(11)}_${'b2'.repeat(29)}C`].join('_');
     expect(redactSecrets(`token=${ghp}`)).toBe('token=[REDACTED:github_token]');
     expect(redactSecrets(`bearer ${gho}`)).toContain('[REDACTED:github_token]');
+    expect(redactSecrets(`GITHUB_TOKEN=${githubPat}`)).toBe(
+      'GITHUB_TOKEN=[REDACTED:github_token]',
+    );
+    expect(redactSecrets(`curl -H "Authorization: token ${githubPat}" https://api.github.com`)).toBe(
+      'curl -H "Authorization: token [REDACTED:github_token]" https://api.github.com',
+    );
+    const { redacted, counts } = redactSecretsWithCounts(`pat=${githubPat}`);
+    expect(redacted).toBe('pat=[REDACTED:github_token]');
+    expect(counts.github_token).toBe(1);
   });
 
   it('redacts AWS access key id and Google API key', () => {
