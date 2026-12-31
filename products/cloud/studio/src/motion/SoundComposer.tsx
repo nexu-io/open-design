@@ -647,12 +647,12 @@ export function SoundComposer({
         }}
         onChoose={chooseSoundModel}
       />
-    ) : hasPicker ? (
+    ) : hasPicker && (!home || active) ? (
       <CreationModelPicker
         layout={home ? 'dock' : 'default'}
         imageDock={home && {
           compact: true,
-          open: settingsOpen && active,
+          open: settingsOpen,
           onOpenChange: setSettingsOpen,
           preview: studio.guestPreview,
           autoSelected: false,
