@@ -266,10 +266,82 @@ async function buildResourceMap(urls, includeImages) {
   return { map, skipped };
 }
 
+// The clipper runs in a classic MV3 worker without a DOM. Visit the resource
+// slots emitted by capture.js and brand-capture.js, looking up whole URLs.
+// A longer URL can be absent from the map (failed fetch or budget limit),
+// so even longest-first substring replacement would corrupt the live link.
 function inlineHtml(html, map) {
-  let out = html;
-  for (const [url, data] of map) out = out.split(url).join(data);
-  return out;
+  if (!map.size) return html;
+
+  // Decode one level for lookup only. Keep the serialized spelling on a miss.
+  function attributeUrl(url) {
+    if (!/^https?:/i.test(url)) return url;
+    return map.get(url.replace(/&#39;/g, "'").replace(/&amp;/g, '&')) ?? url;
+  }
+
+  // Skip comments and strings, including literal 'url(...)' in content.
+  // Inline styles may have HTML-escaped quotes around strings or URLs.
+  const cssText = /\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(&quot;|&#39;)[\s\S]*?\1/;
+  const cssUrl = /\burl\(\s*("[^"]*"|'[^']*'|&quot;[\s\S]*?&quot;|[^"'()\s]+)\s*\)/;
+  const cssTokens = new RegExp(`${cssText.source}|${cssUrl.source}`, 'gi');
+
+  function inlineCss(css, inAttribute) {
+    return css.replace(cssTokens, (token, quote, argument) => {
+      if (!argument) return token;
+      const url = argument.replace(/^(["']|&quot;|&#39;)(.*)\1$/, '$2');
+      const data = inAttribute ? attributeUrl(url) : map.get(url);
+      return data && data !== url ? token.replace(url, () => data) : token;
+    });
+  }
+
+  function inlineAttribute(tag, name, value) {
+    if (name === 'style') return inlineCss(value, true);
+    if (name === 'srcset' || name === 'imagesrcset') {
+      // In a serialized candidate list whitespace separates descriptors.
+      // Commas inside URLs (including data URIs) belong to the URL.
+      return value.replace(/[^,\s]\S*/g, (part) => {
+        const url = part.endsWith(',') ? part.slice(0, -1) : part;
+        return attributeUrl(url) + part.slice(url.length);
+      });
+    }
+    if (name === 'srcdoc' && tag === 'iframe') {
+      // brand-capture.js escapes only the template's attribute delimiters.
+      return value.replace(/(<img\s+src=&quot;)([^<>]*?)&quot;/gi, (match, prefix, url) =>
+        prefix + (map.get(url) ?? url) + '&quot;');
+    }
+    if (name === 'src' || name === 'poster' || name === 'data-src' ||
+        ((name === 'href' || name === 'xlink:href') && /^(image|use|link)$/.test(tag))) {
+      return attributeUrl(value);
+    }
+    return value;
+  }
+
+  function inlineStartTag(opening, tag) {
+    return opening.replace(/(\s([\w:-]+)\s*=\s*)(["'])([\s\S]*?)\3/g, (attr, prefix, name, quote, value) =>
+      prefix + quote + inlineAttribute(tag, name.toLowerCase(), value) + quote);
+  }
+
+  // A quoted '>' belongs to the attribute. Keep the opening tag separate
+  // so even text-only elements can have an inline background image.
+  const tagEnd = /(?:[^>"']|"[^"]*"|'[^']*')*>/;
+  const rawText = String.raw`(<(style|script|textarea|title)(?=[\s>])${tagEnd.source})([\s\S]*?)(<\/\2\s*>)`;
+  const startTag = String.raw`<([a-z][\w:-]*)${tagEnd.source}`;
+  const markup = new RegExp(String.raw`<!--[\s\S]*?-->|${rawText}|${startTag}`, 'gi');
+  return html.replace(markup, (match, opening, rawTag, body, closing, tag) => {
+    if (tag) return inlineStartTag(match, tag.toLowerCase());
+    if (!rawTag) return match; // comment
+
+    const element = rawTag.toLowerCase();
+    if (element === 'script') {
+      // Only the brand gallery's JSON contains image sources to inline.
+      if (opening !== '<script type="application/json" id="od-design-system-data">') return match;
+      const gallery = body.replace(/("src":\s*")([^"]+)"/g, (field, prefix, url) =>
+        prefix + (map.get(url.replace(/\\u0026/g, '&')) ?? url) + '"');
+      return opening + gallery + closing;
+    }
+    const content = element === 'style' ? inlineCss(body, false) : body;
+    return inlineStartTag(opening, element) + content + closing;
+  });
 }
 
 function inlineFigmaIr(ir, map) {

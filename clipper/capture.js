@@ -74,18 +74,23 @@
   }
 
   function absolutizeSrcset(srcset) {
-    return srcset
-      .split(',')
-      .map((part) => {
-        const seg = part.trim();
-        if (!seg) return '';
-        const sp = seg.indexOf(' ');
-        const url = sp === -1 ? seg : seg.slice(0, sp);
-        const desc = sp === -1 ? '' : seg.slice(sp);
-        return `${absUrl(url)}${desc}`;
-      })
-      .filter(Boolean)
-      .join(', ');
+    // A URL runs up to whitespace. Only trailing commas or commas after a
+    // descriptor separate candidates, so preserve query commas and data URIs.
+    const urls = /[^,\s]\S*/g;
+    const candidates = [];
+    let match;
+    while ((match = urls.exec(srcset))) {
+      const url = match[0];
+      if (url.endsWith(',')) {
+        candidates.push(absUrl(url.replace(/,+$/, '')));
+        continue;
+      }
+      const comma = srcset.indexOf(',', urls.lastIndex);
+      const end = comma === -1 ? srcset.length : comma;
+      candidates.push(absUrl(url) + srcset.slice(urls.lastIndex, end).trimEnd());
+      urls.lastIndex = end + 1;
+    }
+    return candidates.join(', ');
   }
 
   // --- self-contained HTML -------------------------------------------------
