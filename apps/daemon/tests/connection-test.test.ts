@@ -3957,7 +3957,6 @@ process.stdin.on('end', () => {
           expect(argv.slice(5)).toEqual([
             '-m',
             'github-copilot/gpt-4o',
-            '--pure',
             '--title',
             'Connection test',
           ]);
