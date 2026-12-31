@@ -167,6 +167,7 @@ test('A1: /invite and /deploy publish|stop require positive bound owner identity
   const openChannel = makeChannel({
     config: normalizeChannelConfig('feishu', {
       accessPolicy: 'open',
+      ownerSenderId: 'owner_1',
       allowedSenders: ['owner_1'],
       collaboratorSenders: [],
       allowWebDeploy: true,

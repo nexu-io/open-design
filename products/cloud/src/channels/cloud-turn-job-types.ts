@@ -63,6 +63,7 @@ export type TurnJobPayload =
   | { kind: 'pa_search_sessions'; owner: ChannelOwner; query: string }
   | {
       kind: 'pa_create_and_run';
+      ownerBindingId?: unknown;
       owner: ChannelOwner;
       input: {
         title: string;
@@ -77,6 +78,7 @@ export type TurnJobPayload =
     }
   | {
       kind: 'pa_send_to_session';
+      ownerBindingId?: unknown;
       owner: ChannelOwner;
       input: {
         chatId: string;

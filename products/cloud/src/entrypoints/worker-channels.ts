@@ -1,5 +1,6 @@
 import { createReceiptQueue } from '../channels/feishu-receipt-queue.ts';
 import { createUsageReader } from '../channels/feishu-usage.ts';
+import { matchesPrivateBinding } from '../channels/types.ts';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { z } from 'zod';
@@ -419,6 +420,15 @@ export async function deliverChannelCallback(
     const targetUrl = typeof payload.deliveryUrl === 'string' && /^https?:\/\//i.test(payload.deliveryUrl)
       ? payload.deliveryUrl
       : deps.callbackWebhookUrl;
+    const meta = (cb.payload as OutboundChannelMessage | undefined)?.contextMeta;
+    const originSenderId = extractCallbackOriginSenderId(cb);
+    const privateChannel = meta?.requiresOwner === true ? await deps.store.getByIdPublic(cb.channelId) : undefined;
+    if (meta?.requiresOwner === true && (!isChannelCallbackAuthorized(privateChannel ?? null, originSenderId)
+      || !privateChannel || !matchesPrivateBinding(privateChannel, originSenderId, meta.ownerBindingId))) {
+      await deps.turnJobs.markCallbackFailed?.(cb.deliveryId, 'channel_access_revoked', cb.leaseToken, { deadLetter: false });
+      await recordAudit('failed', 'channel_access_revoked');
+      return 'failed';
+    }
     if (targetUrl) {
       usedWebhookTarget = true;
       const webhookPayload = cb.payload && typeof cb.payload === 'object' && !Array.isArray(cb.payload)
@@ -443,12 +453,11 @@ export async function deliverChannelCallback(
         throw new Error(`Callback delivery HTTP ${res.status}`);
       }
     } else {
-      const channel = await deps.store.getByIdPublic(cb.channelId);
+      const channel = privateChannel ?? await deps.store.getByIdPublic(cb.channelId);
       if (channel) {
         resolvedPlatform = normalizeChannelMetricPlatform(channel.platform);
         resolvedWorkspaceId = channel.workspaceId;
       }
-      const originSenderId = extractCallbackOriginSenderId(cb);
       if (!isChannelCallbackAuthorized(channel, originSenderId)) {
         const failed = await deps.turnJobs.markCallbackFailed?.(
           cb.deliveryId,
@@ -497,6 +506,14 @@ export async function deliverChannelCallback(
           }
         }
         if (postReply) {
+          if (privateChannel) {
+            const latest = await deps.store.getByIdPublic(cb.channelId);
+            if (!isChannelCallbackAuthorized(latest, originSenderId)
+              || !matchesPrivateBinding(latest, originSenderId, meta?.ownerBindingId)) {
+              await deps.turnJobs.markCallbackFailed?.(cb.deliveryId, 'channel_access_revoked', cb.leaseToken, { deadLetter: false });
+              return 'failed';
+            }
+          }
           await adapter.sendMessage(channel, outbound, fetchImpl);
           if (outbound.cardTone !== 'working') {
             const supersededCard = buildSupersededPlaceholderMessage({

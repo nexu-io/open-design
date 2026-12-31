@@ -2606,3 +2606,59 @@ test('Polish: deliverChannelCallback skips duplicate revocation audit when markC
   assert.equal(appended.length, 1);
   assert.equal(appended[0]?.title, 'Approval check');
 });
+
+test('Open Feishu drops stale owner work at queue, completion, callback and retry boundaries', async () => {
+  for (const phase of ['queued', 'running', 'callback', 'retry', 'same-owner', 'ordinary']) {
+    const port = createInMemoryCloudTurnJobPort();
+    const channel = makeTestChannel({ config: normalizeChannelConfig('feishu', {
+      accessPolicy: 'open', ownerSenderId: 'ou_A', allowedSenders: ['ou_A', 'ou_B'],
+    }) });
+    const owner = { workspaceId: channel.workspaceId, ownerId: channel.ownerId };
+    const replace = () => {
+      channel.config.ownerSenderId = phase === 'same-owner' ? 'ou_A' : 'ou_B';
+      channel.config.ownerBindingId = 'changed';
+    };
+    const store = { getByIdPublic: async () => channel, upsertSession: async () => ({}) };
+    let runs = 0;
+    const run = async () => {
+      runs++;
+      if (phase === 'running') replace();
+      return { chatId: 'chat', state: 'idle' as const, assistantText: 'result', approvals: [], artifacts: [] };
+    };
+    const runner = { runTurn: run } as never;
+    const handle = createTurnJobConsumerHandler({
+      turnJobs: port, runner, sessions: { createAndRunSession: run } as never,
+      routerDeps: { store: store as never, coordinator: createLocalChannelCoordinator(), runner, publicOrigin: 'https://studio.example.test' },
+    });
+    const job = await port.submit({
+      channelId: channel.id, workspaceId: owner.workspaceId, originSenderId: 'ou_A', idempotencyKey: phase,
+      payload: { kind: phase === 'ordinary' ? 'run_turn' : 'pa_start_async', owner, input: {
+        channelId: channel.id, title: phase, text: 'hello', requestId: phase,
+        inboundContext: { platform: 'feishu', chatId: 'oc_A', senderId: 'ou_A', threadKey: 'oc_A', chatType: 'dm' },
+      } },
+    });
+    if (phase === 'queued' || phase === 'ordinary') replace();
+    await handle((await port.claimNextJob!())!);
+    assert.equal(runs, phase === 'queued' ? 0 : 1, phase);
+    const cb = (await port.claimPendingCallbacks!(1))[0];
+    if (phase === 'queued' || phase === 'running') {
+      assert.equal(cb, undefined);
+      assert.equal((await port.getJob!(job.id))?.error, 'channel_access_revoked');
+      continue;
+    }
+    assert.ok(cb, phase);
+    let sends = 0;
+    const deliver = () => deliverChannelCallback(cb, {
+      turnJobs: port, store, workerId: 'worker', callbackWebhookUrl: 'https://example.test/callback',
+      fetchImpl: async () => { sends++; return new Response('', { status: phase === 'retry' ? 503 : 200 }); },
+    });
+    if (phase === 'retry') {
+      assert.equal(await deliver(), 'retrying');
+      assert.equal(sends, 1);
+      sends = 0;
+    }
+    replace();
+    assert.equal(await deliver(), phase === 'ordinary' ? 'delivered' : 'failed', phase);
+    assert.equal(sends, phase === 'ordinary' ? 1 : 0);
+  }
+});

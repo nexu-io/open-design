@@ -338,7 +338,7 @@ export function createChannelService(deps: ChannelServiceDeps) {
         : spec.defaultTransport;
       const name = (typeof input.name === 'string' && input.name.trim() ? input.name.trim() : spec.name).slice(0, 80);
       const config = normalizeAndValidateChannelConfig(input.platform, input.platform === 'feishu'
-        ? { accessPolicy: 'open', ...input.config, ownerSenderId: null,
+        ? { accessPolicy: 'open', ...input.config, ownerSenderId: null, ownerBindingId: undefined,
             paidGenerationPolicy: input.config?.paidGenerationPolicy ?? 'auto' }
         : input.config);
       const credentials = sanitizeCredentials(input.credentials);
@@ -423,10 +423,11 @@ export function createChannelService(deps: ChannelServiceDeps) {
         key => effectiveCreds[key] !== current.credentials[key],
       ) || current.config.domain !== nextConfig.domain);
       if (current.platform === 'feishu') {
-        const legacyOwner = current.config.allowedSenders.find(id => isBoundChannelOwner(current.config, id));
+        const legacyOwner = current.config.accessPolicy === 'open' ? null : current.config.allowedSenders.find(id => isBoundChannelOwner(current.config, id));
         nextConfig.ownerSenderId = resetOwner ? null : current.config.ownerSenderId === undefined
-          ? legacyOwner ?? (current.config.allowedSenders.length ? null : undefined)
+          ? legacyOwner ?? null
           : current.config.ownerSenderId;
+        nextConfig.ownerBindingId = resetOwner ? randomUUID() : current.config.ownerBindingId;
         if (nextConfig.ownerSenderId) {
           nextConfig.allowedSenders = [...new Set([...nextConfig.allowedSenders, nextConfig.ownerSenderId])];
           nextConfig.collaboratorSenders = nextConfig.collaboratorSenders?.filter(id => id !== nextConfig.ownerSenderId);
@@ -477,7 +478,7 @@ export function createChannelService(deps: ChannelServiceDeps) {
         throw new CloudError('REVISION_CONFLICT', 'Channel changed. Refresh and retry.', { status: 409 });
       }
 
-      if ((updated.platform !== 'feishu' && updated.config.accessPolicy !== 'pairing') || hasBoundChannelOwner(updated.config)) {
+      if (updated.platform !== 'feishu' && (updated.config.accessPolicy !== 'pairing' || hasBoundChannelOwner(updated.config))) {
         await expireUnboundOwnerClaimCodes(updated.id);
       }
 
@@ -702,10 +703,14 @@ export function createChannelService(deps: ChannelServiceDeps) {
       return result;
     },
 
-    async issueOwnerClaim(owner: ChannelOwner, id: string) {
+    async issueOwnerClaim(owner: ChannelOwner, id: string, expected?: Record<string, unknown>) {
       const current = await requireOwned(owner, id);
       if (current.platform !== 'feishu') throw new CloudError('INVALID_ARGUMENT', 'Feishu only.', { status: 400 });
-      const config = { ...current.config, ownerSenderId: null,
+      if (expected && (expected.ownerSenderId !== (current.config.ownerSenderId ?? null)
+        || expected.ownerBindingId !== (current.config.ownerBindingId ?? null))) {
+        throw new CloudError('REVISION_CONFLICT', 'Owner changed. Refresh and retry.', { status: 409 });
+      }
+      const config = { ...current.config, ownerSenderId: null, ownerBindingId: randomUUID(),
         allowedSenders: current.config.allowedSenders.filter(sender => !isBoundChannelOwner(current.config, sender)) };
       const pending = store.ensureFeishuOwnerCode ? null : await ensureOwnerClaimCode({ ...current, config });
       if (!store.ensureFeishuOwnerCode && !pending) throw new CloudError('REVISION_CONFLICT', 'Could not issue a new owner code.', { status: 409 });
@@ -714,6 +719,10 @@ export function createChannelService(deps: ChannelServiceDeps) {
       });
       if (!updated) throw new CloudError('REVISION_CONFLICT', 'Channel changed.', { status: 409 });
       if (pending) await expireUnboundOwnerClaimCodes(id, pending.code);
+      const previous = current.config.ownerSenderId ?? current.config.allowedSenders.find(sender => isBoundChannelOwner(current.config, sender));
+      if (previous) await coordinator.publishSync({
+        channelId: id, action: 'revoke', workspaceId: owner.workspaceId, principal: previous,
+      });
       const code = pending ?? await findActiveOwnerClaimCode(updated);
       await coordinator.publishSync({ channelId: id, action: updated.enabled ? 'reload' : 'stop' });
       if (!code) throw new CloudError('REVISION_CONFLICT', 'Could not issue a new owner code.', { status: 409 });

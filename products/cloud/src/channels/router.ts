@@ -1,5 +1,5 @@
 import { notifyFeishuUsage, prepareFeishuBillingAlert } from './feishu-usage.ts';
-import { isBoundChannelOwner } from './types.ts';
+import { isBoundChannelOwner, matchesPrivateBinding } from './types.ts';
 import { randomUUID } from 'node:crypto';
 import type { ChannelSimulateResult } from '../../shared/channels.ts';
 import { DEFAULT_PERSONAL_AGENT_NAME } from '../../shared/personal-agent.ts';
@@ -113,36 +113,42 @@ function toSimulateReply(outbound: OutboundChannelMessage) {
   };
 }
 
-export async function interceptOwnerCode(store: ChannelRouterDeps['store'], channel: DecryptedChannel, event: InboundChannelEvent) {
-  if (channel.platform !== 'feishu' || event.interactionAction) return null;
-  if (event.chatType === 'group') {
-    const codes = new Set(event.text.toUpperCase().match(/ODI-[A-Z0-9]{4}-[A-Z0-9]{4}/g));
-    if (codes.size) {
-      for (const code of codes) {
-        const row = await store.findPairingByCode(channel.id, code);
-        if (row?.kind === 'pairing_request' && row.role === 'owner' && !row.externalSenderId && row.status === 'pending') {
-          await store.updatePairingStatus(channel.id, row.id, 'expired');
-        }
-      }
-      return [...codes][0];
-    }
-  }
-  if (event.chatType === 'dm' && /^ODI-[A-Z0-9-]+$/i.test(event.text.trim())) {
-    return event.text.trim().toUpperCase();
-  }
+export async function isLegacyOwnerCode(store: ChannelRouterDeps['store'], channel: DecryptedChannel, event: InboundChannelEvent) {
   const parsed = parseSlashCommand(event.text);
   const candidate = parseUnpairedDmClaimCommand(event.text);
   const code = parsed && ['claim', 'join'].includes(parsed.command)
     ? parsed.args.trim().toUpperCase()
     : candidate?.kind === 'bare_code' ? candidate.code : candidate?.parsed.args;
-  if (!code || (channel.config.ownerSenderId !== undefined && !code.startsWith('ODI-'))) return null;
-  if (code.startsWith('ODI-')) return code;
+  if (!code || !/^[A-Z0-9]{8}$/.test(code)) return null;
   const record = await store.findPairingByCode(channel.id, code);
   if (record?.kind !== 'pairing_request' || record.role !== 'owner' || record.externalSenderId) return null;
-  if (event.chatType === 'group' && record.status === 'pending') {
-    await store.updatePairingStatus(channel.id, record.id, 'expired');
-  }
   return code;
+}
+
+export async function interceptOwnerCode(store: ChannelRouterDeps['store'], channel: DecryptedChannel, event: InboundChannelEvent) {
+  if (channel.platform !== 'feishu' || event.interactionAction) return null;
+  const text = event.text.toUpperCase();
+  const codes = new Set(text.match(/ODI-[A-Z0-9]{4}-[A-Z0-9]{4}/g));
+  if (!codes.size) {
+    const code = await isLegacyOwnerCode(store, channel, event);
+    if (!code) return null;
+    codes.add(code);
+  }
+  const code = [...codes][0]!;
+  if (event.chatType !== 'group') {
+    // Intercept pasted codes but only redeem a standalone code or explicit command.
+    const standalone = text.trim().replace(/^(?:\/?(?:CLAIM|JOIN)\s+)/, '').replace(/^[（(「“]+|[）)」”。！!.,，]+$/g, '');
+    return { code: standalone === code ? code : '', expired: false };
+  }
+  let expired = true;
+  for (const item of codes) {
+    const row = await store.findPairingByCode(channel.id, item);
+    if (row?.kind !== 'pairing_request' || row.role !== 'owner' || row.externalSenderId
+      || row.status !== 'pending' || !(await store.updatePairingStatus(channel.id, row.id, 'expired'))) {
+      expired = false;
+    }
+  }
+  return { code, expired };
 }
 
 export function createChannelRouter(deps: ChannelRouterDeps) {
@@ -189,19 +195,24 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
     };
   }
 
-  async function warnLeakedCode(channel: DecryptedChannel, event: InboundChannelEvent, adapter: ChannelAdapter) {
+  async function warnLeakedCode(channel: DecryptedChannel, event: InboundChannelEvent, adapter: ChannelAdapter, expired: boolean) {
     if (event.eventId && !await coordinator.claimEventDedup(channel.id, 'leaked:' + event.eventId, 300)) return [];
     return emitChannelReplies(deps, fetchImpl, channel, event, [{
       chatId: event.chatId, threadId: event.threadId, replyToMessageId: event.messageId,
-      text: channel.config.domain === 'lark'
+      text: !expired
+        ? (channel.config.domain === 'lark'
+          ? 'This code may already have been used. Check the owner in settings.'
+          : '认领码可能已被使用，请创建者在设置中核对当前拥有者。')
+        : channel.config.domain === 'lark'
         ? 'This code is invalid. Get a new code in settings and send it privately to Odi.'
         : '认领码已失效。请创建者在设置中获取新码，仅私聊发送给 Odi。',
     }], false, adapter);
   }
 
   async function handleConcurrencyLimited(channel: DecryptedChannel, event: InboundChannelEvent): Promise<void> {
-    if (await interceptOwnerCode(store, channel, event)) {
-      if (event.chatType === 'group') await warnLeakedCode(channel, event, getChannelAdapter(channel.platform));
+    const intercepted = await interceptOwnerCode(store, channel, event);
+    if (intercepted) {
+      if (event.chatType === 'group') await warnLeakedCode(channel, event, getChannelAdapter(channel.platform), intercepted.expired);
       return;
     }
     const outbound = buildChannelErrorOutbound({
@@ -307,7 +318,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
     }
 
     if (!dryRun && channel.platform === 'feishu' && event.chatType === 'dm'
-      && /^(?:\/?(?:claim|join)\s+)?ODI-/i.test(event.text.trim())) {
+      && /ODI-[A-Z0-9]{4}-[A-Z0-9]{4}/i.test(event.text.trim())) {
       let allowed = false;
       for (let i = 0; i < 6 && !allowed; i++) {
         allowed = await coordinator.claimEventDedup(channel.id, `owner-attempt:${event.senderId}:${i}`, 60);
@@ -316,7 +327,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
     }
     const ownerCode = !dryRun && await interceptOwnerCode(store, channel, event);
     if (ownerCode && event.chatType === 'group') {
-      return { handled: false, ignoredReason: 'pairing_expired', replies: await warnLeakedCode(channel, event, adapter) };
+      return { handled: false, ignoredReason: ownerCode.expired ? 'pairing_expired' : 'pairing_unconfirmed', replies: await warnLeakedCode(channel, event, adapter, ownerCode.expired) };
     }
     if (!dryRun && event.eventId) {
       const claimed = await coordinator.claimEventDedup(channel.id, event.eventId, 300);
@@ -333,7 +344,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       return handlePairingApprovalInteraction({ deps, fetchImpl, channel, event, dryRun, adapter });
     }
 
-    const parsed = ownerCode ? { command: 'claim', args: ownerCode } : parseSlashCommand(event.text);
+    const parsed = ownerCode ? { command: 'claim', args: ownerCode.code } : parseSlashCommand(event.text);
     const isAllowedSender = channel.config.accessPolicy === 'open'
       || channel.config.allowedSenders.includes(event.senderId);
 
@@ -621,6 +632,11 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
         };
       }
 
+      const stillBound = async () => {
+        if (channel.platform !== 'feishu') return true;
+        const live = await store.getByIdPublic(channel.id).catch(() => null);
+        return !!live?.enabled && matchesPrivateBinding(live, event.senderId, channel.config.ownerBindingId);
+      };
       let trackedChatId: string | null = null;
       const assistantName = (await deps.personalAgent.getAssistantName?.(owner).catch(() => {
         /* fail-open: fall back to default assistant name */
@@ -639,6 +655,10 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       });
       await interaction.start();
 
+      const discard = () => {
+        interaction.discard();
+        return { handled: false, ignoredReason: 'channel_access_revoked', replies: [] };
+      };
       const turnAbort = new AbortController();
       const unregisterTurn = registerActiveTurn(channel.id, {
         controller: turnAbort,
@@ -665,9 +685,11 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
         } = {
           platform: channel.platform, chatId: event.chatId, threadKey: event.threadKey, threadId: event.threadId,
           messageId: event.messageId, senderId: event.senderId, senderName: event.senderName,
-          chatType: event.chatType, contextMeta: event.contextMeta, durableCallbackHandled: false,
+          chatType: event.chatType, durableCallbackHandled: false,
+          contextMeta: { ...event.contextMeta, ownerBindingId: channel.config.ownerBindingId },
           awaitInitialAck: () => interaction.awaitInitialAck(1500),
         };
+        if (!await stillBound()) return discard();
         const paRes = await runWithChannelInboundContext(inboundCtx, () =>
           deps.personalAgent!.handleChannelTurn(owner, {
             ...baseTurnInput,
@@ -676,6 +698,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
             signal: turnAbort.signal,
             onProgress: (ev) => interaction.reportProgress(ev.step, ev.note),
             onAsyncResult: async (asyncRes) => {
+              if (!await stillBound()) { discard(); return; }
               trackedChatId = asyncRes.activeWorkerChatId ?? trackedChatId;
               await upsertPersonalAgentSession(trackedChatId);
               if (inboundCtx.durableCallbackHandled) {
@@ -697,10 +720,12 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
                 : asyncRes.workerResult?.state === 'waiting'
                   ? 'approval'
                   : 'done';
+              if (!await stillBound()) { discard(); return; }
               await interaction.finish(outbound, { tone, superseded });
             },
           }),
         );
+        if (!await stillBound()) return discard();
         trackedChatId = paRes.activeWorkerChatId ?? trackedChatId;
         await upsertPersonalAgentSession(trackedChatId);
         const outbound = await buildPersonalAgentOutboundMessage({
@@ -713,6 +738,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
           paRes,
           assistantName,
         });
+        if (!await stillBound()) return discard();
         if (paRes.dispatchedBackground) {
           await interaction.handOffBackground(
             outbound,
@@ -730,6 +756,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
           replies: [toSimulateReply(outbound)],
         };
       } catch (error) {
+        if (!await stillBound()) return discard();
         return handleTurnError({
           dryRun,
           channel,
