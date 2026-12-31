@@ -1306,9 +1306,9 @@ it('keeps the home upload tile separate from the workspace resources menu', asyn
   expect(editor.querySelector('.om-sa-inline-mention')?.textContent).toContain('Neon Arcade');
 });
 
-async function renderSkillLibraryHost(setup?: () => Promise<void>) {
+async function renderSkillLibraryHost(setup?: () => Promise<void>, failFirstTurn = false) {
   const setDetailOpen = vi.fn();
-  setupDesignStudioMocks();
+  const { turnBodies } = setupDesignStudioMocks({ failFirstTurn });
   await setup?.();
   const changeChat = vi.fn();
   function CreationHost() {
@@ -1328,7 +1328,7 @@ async function renderSkillLibraryHost(setup?: () => Promise<void>) {
   const renderHost = () => act(async () => root.render(<I18nProvider initialLocale="en"><CreationHost /></I18nProvider>));
   await renderHost();
   await flush();
-  return { changeChat, setDetailOpen, renderHost };
+  return { changeChat, setDetailOpen, renderHost, turnBodies };
 }
 
 it.each(['close', 'back'])('opens and closes Skill details in a media thread via %s', async action => {
@@ -1804,6 +1804,81 @@ it.each([
     await flush();
     expect(turnBodies[attempt].text).toBe(expected);
     expect(turnBodies[attempt].attachments ?? []).toEqual([]);
+  }
+});
+
+it.each(['Create', 'preview'].flatMap(view => [
+  [view, 'Create 2', '30-second clips', 'start'],
+  [view, 'Render 4', '8K shots', 'start'],
+  [view, 'Render 4', '8K shots', 'end'],
+  [view, 'Keep  ', 'two spaces', 'start'],
+  [view, 'Create 2', '30-second clips', 'backward'],
+  [view, 'Render 4', '8K shots', 'chip only'],
+]))('keeps the paste boundary in %s after filtering skills, restoring and retrying: %s / %s (%s)', async (view, prefix, tail, edge) => {
+  const { turnBodies } = await renderSkillLibraryHost(undefined, true);
+  const preview = view === 'preview';
+  const dialog = () => document.querySelector<HTMLElement>('.om-creation-skill-dialog')!;
+  if (preview) {
+    await act(async () => container.querySelectorAll<HTMLButtonElement>('.om-home-skills button')[5].click());
+    const card = () => container.querySelector<HTMLButtonElement>('.om-skill-open[aria-label="Editorial Layout Skill"]');
+    await vi.waitFor(() => expect(card()).toBeTruthy());
+    await act(async () => card()!.click());
+    await flush();
+  }
+  const input = () => preview ? dialog().querySelector<HTMLElement>('.om-sa-composer-editor')! : getComposerEditor();
+  await act(async () => input().focus());
+  await vi.waitFor(async () => {
+    await flush();
+    expect(input().hasAttribute('data-lexical-editor')).toBe(true);
+  }, { timeout: 5000 });
+  const editor = input();
+  const chipOnly = edge === 'chip only';
+  const atStart = edge !== 'end';
+  const original = chipOnly ? prefix + 'OLD' + tail : edge === 'backward' ? prefix + 'OLD' : atStart ? prefix : tail;
+  await typeInComposer(editor, original);
+  const { $getRoot, $isTextNode, getNearestEditorFromDOMNode } = await import('lexical');
+  const lexical = getNearestEditorFromDOMNode(editor)!;
+  await act(async () => lexical.update(() => {
+    if (edge === 'backward' || chipOnly) {
+      const text = $getRoot().getLastDescendant();
+      if (!$isTextNode(text)) throw new Error('Missing destination text');
+      text.select(prefix.length + 3, prefix.length);
+    } else if (atStart) $getRoot().selectEnd();
+    else $getRoot().selectStart();
+  }));
+  const { COMPOSER_FRAGMENT_MIME } = await import('./composerInput');
+  const mentions = (preview ? ['First'] : ['First', 'Last']).map(title => ({ kind: 'workflow', id: title, title }));
+  const chips = mentions.map(({ kind, id, title }) => ({ type: 'mention', kind, label: title, attachmentKey: 'workflow:' + id + ':' }));
+  const fragment = JSON.stringify({
+    mentions,
+    autoSpaceAfter: [atStart ? 0 : 1],
+    segments: [
+      ...(!atStart ? [{ type: 'text', text: prefix }] : []),
+      chips[0], { type: 'text', text: ' ' }, ...chips.slice(1),
+      ...(atStart && !chipOnly ? [{ type: 'text', text: tail }] : []),
+    ],
+  });
+  await act(async () => {
+    editor.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+      clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+    }));
+  });
+  const saved = JSON.stringify(lexical.getEditorState());
+  await act(async () => lexical.setEditorState(lexical.parseEditorState(saved)));
+  await flush();
+  expect(editor.querySelectorAll('.om-sa-inline-mention')).toHaveLength(preview ? 0 : 1);
+  if (!preview) {
+    expect(editor.querySelector('.om-sa-inline-mention')?.textContent).toBe('Last');
+    await act(async () => editor.querySelector<HTMLButtonElement>('.om-sa-remove-skill')!.click());
+    await flush();
+  }
+  const expected = chipOnly && preview ? original : prefix + (prefix.endsWith(' ') ? '' : ' ') + tail;
+  expect(editor.textContent).toBe(expected);
+  for (const attempt of [0, 1]) {
+    await act(async () => (preview ? dialog() : container).querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
+    await flush();
+    expect(turnBodies[attempt].text).toBe((preview ? '@Editorial Layout Skill ' : '') + expected);
+    expect(turnBodies[attempt].attachments ?? []).toEqual(preview ? [expect.objectContaining({ id: 'design-editorial' })] : []);
   }
 });
 

@@ -2,9 +2,9 @@ import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, us
 import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
 import { loadOptionalModule } from '../utils/chunkLoadRecovery';
 import { isSkillResource } from './skillDisplay';
-import { nativeSelection, reconcileInput, snapshotFromSegments, spliceDraft } from './nativeComposerDraft';
+import { nativeSelection, pasteDraftFragment, reconcileInput, snapshotFromSegments, spliceDraft } from './nativeComposerDraft';
 import { ComposerHandoff, createComposerHandoff } from './ComposerHandoff';
-import { COMPOSER_FRAGMENT_MIME, composerInput, composerTrigger, extractClipboardFiles, mentionsWithAutoSpace, readComposerFragment, removeMentions } from './composerInput';
+import { COMPOSER_FRAGMENT_MIME, composerInput, composerTrigger, extractClipboardFiles, mentionsWithAutoSpace, removeMentions } from './composerInput';
 import type { ComposerSnapshot, ConversationPromptEditor, ConversationPromptEditorHandle } from './ConversationPromptEditor';
 
 type Editor = typeof ConversationPromptEditor;
@@ -199,14 +199,14 @@ export const DeferredPromptEditor = forwardRef<Handle, Props>(function DeferredP
           activate();
           const data = event.clipboardData;
           const fragment = data.getData(COMPOSER_FRAGMENT_MIME);
-          if (fragment && !draft.current.text) {
+          if (fragment && (!draft.current.text || props.singleSkill || props.fixedSkill)) {
             try {
-              const parsed = readComposerFragment(fragment, props);
-              if (parsed) {
-                const snapshot = snapshotFromSegments(parsed.segments, parsed.mentions);
+              const pasted = pasteDraftFragment(draft.current, cursor(), fragment, props);
+              if (pasted) {
                 event.preventDefault();
-                props.onRestoreMentions?.(snapshot.mentions);
-                replace(snapshot);
+                if (pasted.snapshot === draft.current) return;
+                props.onRestoreMentions?.(pasted.mentions);
+                replace(pasted.snapshot, pasted.caret);
                 return;
               }
             } catch {

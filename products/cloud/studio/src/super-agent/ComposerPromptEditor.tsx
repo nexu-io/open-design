@@ -26,7 +26,7 @@ import {
 } from 'lexical';
 import { useEffect, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { type SuperAgentResourceAttachment } from '../../../shared/super-agent';
-import { $createMentionNode, $removeSkillMention, MentionNode } from './ComposerMention';
+import { $createMentionNode, $pasteBoundary, $removeSkillMention, MentionNode } from './ComposerMention';
 import { isSkillResource } from './skillDisplay';
 import { composerInput, composerTrigger, COMPOSER_FRAGMENT_MIME, extractClipboardFiles, mentionsWithAutoSpace, readComposerFragment } from './composerInput';
 export type { ComposerSnapshot } from './composerSnapshot';
@@ -166,39 +166,35 @@ function EditorPlugins({
           const rawFrag = clipboardData.getData(COMPOSER_FRAGMENT_MIME);
           if (rawFrag) {
             try {
-              const parsed = readComposerFragment(rawFrag, { fixedSkill, singleSkill });
+              const current = $getSelection();
+              const selection = $isRangeSelection(current) ? current : $getRoot().selectEnd();
+              const parsed = readComposerFragment(rawFrag, { fixedSkill, singleSkill }, $pasteBoundary(selection));
               if (parsed) {
                 event!.preventDefault();
+                if (!parsed.segments.length) return true;
                 const previousSkills = singleSkill && parsed.mentions.some(isSkillResource)
                   ? $nodesOfType(MentionNode).filter(node => isSkillResource(node.getAttachment()))
                   : [];
                 const byKey = new Map(parsed.mentions.map(m => [resourceAttachmentKey(m), m]));
-                let selection = $getSelection();
-                if (!$isRangeSelection(selection)) {
-                  $getRoot().selectEnd();
-                  selection = $getSelection();
-                }
-                if ($isRangeSelection(selection)) {
-                  const nodes: LexicalNode[] = [];
-                  for (const seg of parsed.segments) {
-                    if (seg.type === 'mention') {
-                      const att = byKey.get(seg.attachmentKey);
-                      if (att) nodes.push($createMentionNode(att, mentionsWithAutoSpace.has(seg)));
-                      else nodes.push($createTextNode(`@${seg.label}`));
-                    } else if (seg.text) {
-                      const lines = seg.text.split('\n');
-                      lines.forEach((line, idx) => {
-                        if (idx > 0) nodes.push($createLineBreakNode());
-                        if (line) nodes.push($createTextNode(line));
-                      });
-                    }
+                const nodes: LexicalNode[] = [];
+                for (const seg of parsed.segments) {
+                  if (seg.type === 'mention') {
+                    const att = byKey.get(seg.attachmentKey);
+                    if (att) nodes.push($createMentionNode(att, mentionsWithAutoSpace.has(seg)));
+                    else nodes.push($createTextNode(`@${seg.label}`));
+                  } else if (seg.text) {
+                    const lines = seg.text.split('\n');
+                    lines.forEach((line, idx) => {
+                      if (idx > 0) nodes.push($createLineBreakNode());
+                      if (line) nodes.push($createTextNode(line));
+                    });
                   }
-                  if (nodes.length) {
-                    // Keep selection offsets intact until the fragment has replaced the selected text.
-                    selection.insertNodes(nodes);
-                    for (const node of previousSkills) {
-                      if (node.isAttached()) $removeSkillMention(node);
-                    }
+                }
+                if (nodes.length) {
+                  // Keep selection offsets intact until the fragment has replaced the selected text.
+                  selection.insertNodes(nodes);
+                  for (const node of previousSkills) {
+                    if (node.isAttached()) $removeSkillMention(node);
                   }
                 }
                 onRestoreMentionsRef.current?.(parsed.mentions);

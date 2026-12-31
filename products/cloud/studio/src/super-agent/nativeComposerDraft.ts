@@ -1,6 +1,7 @@
 import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
-import { mentionsWithAutoSpace } from './composerInput';
+import { mentionsWithAutoSpace, readComposerFragment, removeMentions } from './composerInput';
 import type { ComposerSnapshot } from './composerSnapshot';
+import { isSkillResource } from './skillDisplay';
 
 type Segment = ComposerSnapshot['segments'][number];
 
@@ -52,6 +53,33 @@ export function spliceDraft(draft: ComposerSnapshot, start: number, end: number,
   return snapshotFromSegments([
     ...sliceSegments(draft, 0, start), ...insert, ...sliceSegments(draft, end, draft.text.length),
   ], mentions);
+}
+
+export function pasteDraftFragment(
+  draft: ComposerSnapshot,
+  { start, end }: { start: number; end: number },
+  raw: string,
+  options: { fixedSkill?: boolean; singleSkill?: boolean },
+) {
+  const left = sliceSegments(draft, 0, start);
+  const right = sliceSegments(draft, end, draft.text.length);
+  const fragment = readComposerFragment(raw, options, {
+    before: left.findLast(s => s.type === 'text')?.text ?? '',
+    after: right.find(s => s.type === 'text')?.text ?? '',
+  });
+  if (!fragment) return null;
+  const { segments, mentions } = snapshotFromSegments(fragment.segments, fragment.mentions);
+  if (!segments.length) return { snapshot: draft, caret: end, mentions: [] };
+  const isSkill = (s: Segment) => s.type === 'mention' && isSkillResource(s);
+  const selected = options.singleSkill && segments.find(isSkill);
+  const inserted = [...left, ...segments, ...right];
+  const kept = selected ? removeMentions(inserted, s => s !== selected && isSkill(s)) : inserted;
+  // The retained chip is a stable reference even if an old skill was removed
+  // before the paste. Keep the caret immediately after the inserted fragment.
+  const prefix = selected ? kept.slice(0, kept.indexOf(selected)) : left;
+  const tail = selected ? segments.slice(segments.indexOf(selected)) : segments;
+  const caret = [...prefix, ...tail].reduce((length, s) => length + label(s).length, 0);
+  return { snapshot: snapshotFromSegments(kept, [...draft.mentions, ...mentions]), caret, mentions };
 }
 
 export function reconcileInput(draft: ComposerSnapshot, text: string, caret: number) {

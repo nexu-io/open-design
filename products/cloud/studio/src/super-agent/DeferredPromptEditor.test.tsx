@@ -35,6 +35,7 @@ it('keeps cold inputs usable until Lexical can take over without interrupting co
     root.render(<I18nProvider>{refs.map((ref, index) => (
       <ComposerSurface key={index} motion={index === 5 && motion}>
         <DeferredPromptEditor ref={ref} eager={false} ariaLabel="Message" placeholder="Ask"
+          singleSkill={index === 5} fixedSkill={index === 2}
           example={{ text: 'Example', hint: 'Press Tab' }} onPasteFiles={onPasteFiles}
           onSubmit={index === 5 ? () => submit(ref.current!.getSnapshot()) : onSubmit}
           onRestoreMentions={onRestoreMentions} onChange={vi.fn()} onTriggerChange={vi.fn()} />
@@ -66,6 +67,26 @@ it('keeps cold inputs usable until Lexical can take over without interrupting co
     const motion = refs[5];
     await act(async () => {
       const skill = { kind: 'design-skill', id: 'product', title: 'Product' } as const;
+      for (const index of [2, 5]) {
+        const handle = refs[index].current!;
+        handle.setPlainText('Create 2OLDclips');
+        const field = fields()[index];
+        field.focus();
+        window.getSelection()!.setBaseAndExtent(field.firstChild!, 11, field.firstChild!, 8);
+        const chip = { type: 'mention', kind: skill.kind, label: skill.title, attachmentKey: 'design-skill:product:' };
+        const raw = JSON.stringify({
+          mentions: [skill], autoSpaceAfter: [0],
+          segments: [chip, { type: 'text', text: ' ' }, chip, { type: 'text', text: '30-second ' }],
+        });
+        field.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+          clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? raw : '' },
+        }));
+        expect(handle.getSnapshot().mentions).toEqual(index === 5 ? [skill] : []);
+        expect(window.getSelection()!.anchorOffset).toBe(handle.getSnapshot().text.length - 'clips'.length);
+        handle.removeMentionByKey(chip.attachmentKey);
+        expect(handle.getSnapshot().text).toBe('Create 2 30-second clips');
+        handle.clear();
+      }
       motion.current!.insertMention({ kind: 'workflow', id: 'old', title: 'Old' }, { singleSkill: true });
       motion.current!.insertMention(skill, { singleSkill: true });
       expect(motion.current!.getSnapshot().mentions).toEqual([skill]);

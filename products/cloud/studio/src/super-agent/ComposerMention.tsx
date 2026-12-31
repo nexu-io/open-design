@@ -1,11 +1,14 @@
 import {
   $applyNodeReplacement,
+  $isElementNode,
   $isTextNode,
   DecoratorNode,
   type DOMExportOutput,
   type EditorConfig,
   type LexicalNode,
   type NodeKey,
+  type PointType,
+  type RangeSelection,
   type SerializedLexicalNode,
   type Spread,
 } from 'lexical';
@@ -140,19 +143,34 @@ export function $isMentionNode(node: LexicalNode | null | undefined): node is Me
 
 // Adjacent attachments can be removed in either order. Look through chips,
 // stopping at the nearest text or the edge of this line.
-function $adjacentText(from: LexicalNode, direction: 'previous' | 'next'): string {
-  let node = direction === 'previous' ? from.getPreviousSibling() : from.getNextSibling();
+function $nearbyText(node: LexicalNode | null, direction: 'previous' | 'next'): string {
   while ($isMentionNode(node)) {
     node = direction === 'previous' ? node.getPreviousSibling() : node.getNextSibling();
   }
   return $isTextNode(node) ? node.getTextContent() : '';
 }
 
+function $textBesidePoint(point: PointType, direction: 'previous' | 'next') {
+  const node = point.getNode();
+  const before = direction === 'previous';
+  if ($isElementNode(node)) {
+    return $nearbyText(node.getChildAtIndex(point.offset - (before ? 1 : 0)), direction);
+  }
+  const text = node.getTextContent();
+  const local = before ? text.slice(0, point.offset) : text.slice(point.offset);
+  return local || $nearbyText(before ? node.getPreviousSibling() : node.getNextSibling(), direction);
+}
+
+export function $pasteBoundary(selection: RangeSelection) {
+  const [start, end] = selection.isBackward() ? [selection.focus, selection.anchor] : [selection.anchor, selection.focus];
+  return { before: $textBesidePoint(start, 'previous'), after: $textBesidePoint(end, 'next') };
+}
+
 export function $removeSkillMention(node: MentionNode) {
   const next = node.getNextSibling();
   if (node.hasAutoSpace() && $isTextNode(next)) {
     const rest = next.getTextContent().slice(1);
-    if (needsSkillSeparator($adjacentText(node, 'previous'), rest || $adjacentText(next, 'next'))) {
+    if (needsSkillSeparator($nearbyText(node.getPreviousSibling(), 'previous'), rest || $nearbyText(next.getNextSibling(), 'next'))) {
       next.setMode('normal');
     } else if (rest) next.spliceText(0, 1, '');
     else next.remove();
