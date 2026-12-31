@@ -21,7 +21,8 @@ import { isCloudFeatureEnabled, useCloudFeatureEnabled } from '../utils/cloudFea
 import { gameShellEnabled } from '../utils/gameShell';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { parseProjectIdFromHash } from '../utils/projectRouting';
-import type { WorkspaceRoute } from './workspaceRouting';
+import { MotionLoading } from './MotionLoading';
+import { projectHref, sessionHref, type WorkspaceRoute } from './workspaceRouting';
 import isMobile from 'ismobilejs';
 import { Button } from 'open-design-ui/button';
 import type { SkillCategory } from './skillCategories';
@@ -127,6 +128,7 @@ export { useWorkspaceChrome, useOptionalWorkspaceChrome, type EditorGuard } from
 const AUTO_RESUME_RETRY_DELAYS_MS = [1_000, 3_000, 6_000] as const;
 
 type WorkspaceFrameProps = {
+  switchingProject?: boolean;
   children: ReactNode; waitForSaves: () => Promise<void>; projectId?: string; sessionId?: string; blocked?: boolean; message?: string; saveState?: string; onLibraryClose?: () => void; onNavigate?: (targetHref?: string, opened?: WorkspaceRoute) => void; onInvalidProject?: (projectId: string) => void;
 };
 
@@ -142,7 +144,7 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
   return inRouter ? frame : <StudioRouterProvider>{frame}</StudioRouterProvider>;
 }
 
-function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blocked = false, message = '', saveState = '', onLibraryClose, onNavigate, onInvalidProject }: WorkspaceFrameProps) {
+function WorkspaceFrameInner({ children, switchingProject = false, waitForSaves, projectId, sessionId, blocked = false, message = '', saveState = '', onLibraryClose, onNavigate, onInvalidProject }: WorkspaceFrameProps) {
   const { t, locale } = useI18n();
   const cloudDiskless = useCloudDisklessMode();
   const localAgentsEnabled = useCloudFeatureEnabled('localAgents');
@@ -349,6 +351,27 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const navigationError = blockerError ?? workspace.navigationError;
   const navigationToast = useToast();
   useEffect(() => {
+    if (!switchingProject || !projectId || !onNavigate) return;
+    const target = location.href;
+    let cancelled = false;
+    // Release the navigation guard on timeout, leaving the writer and its draft alive.
+    const fail = () => {
+      if (cancelled || location.href !== target) return;
+      cancelled = true;
+      const previous = sessionId ? sessionHref(sessionId, projectId) : projectHref(projectId);
+      writeWorkspaceHistory(preservePresentation(previous, location.search), true);
+      navigationToast.showToast(t('Could not save the project. Resolve pending edits and try again.'), 'error', 'feedback');
+    };
+    const timeout = window.setTimeout(fail, 15_000);
+    void beforeViewChange().then(() => {
+      if (!cancelled && location.href === target) onNavigate(target);
+    }, fail);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+  }, [switchingProject, routerLocation, projectId, sessionId, beforeViewChange, onNavigate, navigationToast.showToast, t]);
+  useEffect(() => {
     if (!navigationError) return;
     const id = navigationToast.showToast(navigationError.message, 'error', 'feedback');
     return () => navigationToast.dismissToast(id);
@@ -411,7 +434,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   }, [projectId, sessionId, settings, page, assetsOpen, skillsOpen, templatesPage, standaloneMcp]);
   const editorActive = editorRoute && !connectionsOpen;
   const mobileEditorGate = phone && mobileViewport && editorRoute && !hostChrome;
-  const desktopEditorVisible = editorRoute && !mobileEditorGate;
+  const desktopEditorVisible = editorRoute && !mobileEditorGate && !switchingProject;
   const motionTemplatesOpen = page.motion && !templatesPage && !settings;
   const previousOperationError = useRef('');
   useEffect(() => {
@@ -1527,6 +1550,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       {showProjectNavigation && !narrow && editorRoute && <div id="om-project-navigation" className="om-project-navigation om-collapsible" data-collapsed={!sidebarOpen || navigationCollapsed} aria-hidden={!sidebarOpen || navigationCollapsed} inert={!sidebarOpen || navigationCollapsed}>
         <WorkspaceSidebar archives={archives} currentId={projectId} close={() => setSidebarOpen(false)} query={projectQuery} setQuery={setProjectQuery} openSettings={openSettings} openTemplates={openMotionTemplates} />
       </div>}
+      {switchingProject && editorRoute && <MotionLoading label={t('Saving…')} />}
       <div className="motion-workspace-content" hidden={!desktopEditorVisible} aria-hidden={!desktopEditorVisible} inert={!desktopEditorVisible}>
         {visibleNotice && (agentLockNotice ? (
           <div key={noticeKey} className="motion-agent-lock-notice">

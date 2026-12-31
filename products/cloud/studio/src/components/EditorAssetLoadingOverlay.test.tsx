@@ -311,6 +311,7 @@ describe("useEditorAssetReadiness", () => {
 
     // Navigating away from Motion deactivates ArtifactViewActive and clears the active failure toast.
     act(() => root!.render(<Harness active={false} />));
+    expect(usePlayerStore.getState().editorInputLocked).toBe(true);
     expect(dismissToast).toHaveBeenCalledWith(11);
 
     // New failures arriving while hidden must not emit a cross-route toast.

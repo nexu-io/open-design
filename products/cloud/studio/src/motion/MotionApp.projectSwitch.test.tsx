@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import React, { act, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { beforeAll, expect, it, vi } from 'vitest';
+import { beforeAll, expect, it, onTestFinished, vi } from 'vitest';
 import { orderedEditFixture } from '../../tests/orderedEditFixture';
 import { NLEProvider } from '../components/nle/NLEContext';
 import { usePlayerStore } from '../player/store/playerStore';
@@ -40,21 +40,27 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 beforeAll(() => preloadAllWorkspacePages());
 
-it('replaces the editor and its autosave target on a Motion asset history push', async () => {
-  const first = '11111111-1111-1111-1111-111111111111';
-  const second = '22222222-2222-2222-2222-222222222222';
-  const a = orderedEditFixture(first, { 'index.html': 'First' });
+const first = '11111111-1111-1111-1111-111111111111';
+const second = '22222222-2222-2222-2222-222222222222';
+const third = '33333333-3333-3333-3333-333333333333';
+
+async function openFirst(beforeCommit?: () => Promise<void> | Response | void) {
+  const a = orderedEditFixture(first, { 'index.html': 'First' }, beforeCommit);
   const b = orderedEditFixture(second, { 'index.html': 'Second' });
-  const projects = [{ id: first, title: 'First' }, { id: second, title: 'Second' }];
+  const c = orderedEditFixture(third, { 'index.html': 'Third' });
+  const projects = [{ id: first, title: 'First' }, { id: second, title: 'Second' }, { id: third, title: 'Third' }];
+  const previews: string[] = [];
   let finish!: () => void;
   const opening = new Promise<void>(resolve => { finish = resolve; });
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
     const { pathname, searchParams } = new URL(url, location.origin);
     if (pathname.startsWith('/api/projects/' + first + '/')) return a.request(url, init);
     if (pathname.startsWith('/api/projects/' + second + '/')) return b.request(url, init);
+    if (pathname.startsWith('/api/projects/' + third + '/')) return c.request(url, init);
     if (pathname === '/motion-api/projects') return Response.json({ activeId: first, projects });
     const projectId = searchParams.get('projectId');
     if (pathname === '/motion-api/preview/open') {
+      previews.push(projectId!);
       if (projectId === second) await opening;
       const title = projects.find(item => item.id === projectId)!.title;
       return Response.json({ projectId, sessionId: projectId, artifact: { id: projectId, projectId, kind: 'motion-project', title } });
@@ -66,38 +72,155 @@ it('replaces the editor and its autosave target on a Motion asset history push',
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
-  try {
-    await act(async () => root.render(<I18nProvider><MotionApp /></I18nProvider>));
-    expect(host.querySelector('[data-viewer-project]')?.textContent).toBe('First');
-    expect(usePlayerStore.getState().timelineProjectId).toBe(first);
-    act(() => {
-      usePlayerStore.getState().setDuration(54);
-      usePlayerStore.getState().setIsPlaying(true);
-    });
-    await act(async () => writeWorkspaceHistory('/assets'));
-    await act(async () => writeWorkspaceHistory(motionProjectUrl(second)));
-    expect(location.pathname).toBe('/editor/' + second);
-    await act(async () => {
-      save?.handleContentChange('Intended for Second');
-      await save?.flushPendingSave();
-    });
-    expect(a.files['index.html']).toBe('First');
-    expect(host.querySelector('[data-viewer-project]')).toBeNull();
-    expect(host.querySelector('.motion-loading')).not.toBeNull();
-    await act(async () => finish());
-    expect(host.querySelector('[data-viewer-project]')?.textContent).toBe('Second');
-    expect(usePlayerStore.getState()).toMatchObject({ timelineProjectId: second, duration: 0, isPlaying: false });
-    await act(async () => {
-      save!.handleContentChange('Edited Second');
-      await save!.flushPendingSave();
-    });
-    expect(b.files['index.html']).toBe('Edited Second');
-    expect(a.files['index.html']).toBe('First');
-  } finally {
+  onTestFinished(() => {
+    finish();
     act(() => root.unmount());
     host.remove();
     setCachedCloudDisklessMode(null);
     vi.unstubAllGlobals();
     history.replaceState(null, '', '/');
+  });
+  await act(async () => root.render(<I18nProvider><MotionApp /></I18nProvider>));
+  expect(host.querySelector('[data-viewer-project]')?.textContent).toBe('First');
+  expect(usePlayerStore.getState().timelineProjectId).toBe(first);
+  return { host, a, b, finish, previews };
+}
+
+it('replaces the editor and its autosave target on a Motion asset history push', async () => {
+  const { host, a, b, finish } = await openFirst();
+  act(() => {
+    usePlayerStore.getState().setDuration(54);
+    usePlayerStore.getState().setIsPlaying(true);
+  });
+  await act(async () => writeWorkspaceHistory('/assets'));
+  await act(async () => writeWorkspaceHistory(motionProjectUrl(second)));
+  expect(location.pathname).toBe('/editor/' + second);
+  await act(async () => {
+    save?.handleContentChange('Intended for Second');
+    await save?.flushPendingSave();
+  });
+  expect(a.files['index.html']).toBe('First');
+  expect(host.querySelector('[data-viewer-project]')).toBeNull();
+  expect(host.querySelector('.motion-loading')).not.toBeNull();
+  await act(async () => finish());
+  expect(host.querySelector('[data-viewer-project]')?.textContent).toBe('Second');
+  expect(usePlayerStore.getState()).toMatchObject({ timelineProjectId: second, duration: 0, isPlaying: false });
+  await act(async () => {
+    save!.handleContentChange('Edited Second');
+    await save!.flushPendingSave();
+  });
+  expect(b.files['index.html']).toBe('Edited Second');
+  expect(a.files['index.html']).toBe('First');
+});
+
+it('keeps a rejected draft until retrying the switch saves it to the original project', async () => {
+  let denied = true;
+  const { host, a, b, finish, previews } = await openFirst(() => {
+    if (denied) return new Response(null, { status: 403 });
+  });
+  await act(async () => {
+    save!.handleContentChange('Draft');
+    expect((await save!.flushPendingSave()).status).toBe('failed');
+  });
+  await act(async () => writeWorkspaceHistory('/assets'));
+  await act(async () => writeWorkspaceHistory(motionProjectUrl(second)));
+  await act(async () => vi.waitFor(() => expect(location.pathname).toBe('/editor/' + first)));
+  expect(document.body.textContent).toContain('Could not save the project');
+  expect(save?.getPendingCandidate()?.content).toBe('Draft');
+  expect(previews).toEqual([first]);
+  expect(a.packets).toHaveLength(2);
+
+  denied = false;
+  finish();
+  await act(async () => writeWorkspaceHistory('/assets'));
+  await act(async () => writeWorkspaceHistory(motionProjectUrl(second)));
+  await act(async () => vi.waitFor(() => expect(save?.getPendingCandidate()).toBeFalsy()));
+  expect(host.querySelector('[data-viewer-project]')?.textContent).toBe('Second');
+  expect(a.files['index.html']).toBe('Draft');
+  await act(async () => {
+    save!.handleContentChange('Edited Second');
+    await save!.flushPendingSave();
+  });
+  expect(b.files['index.html']).toBe('Edited Second');
+  expect(a.files['index.html']).toBe('Draft');
+});
+
+it.each([second, third, null])('keeps the editor inactive during a slow write and honors the last destination %s', async destination => {
+  const write = Promise.withResolvers<void>();
+  onTestFinished(() => write.resolve());
+  const { a, host, previews, finish } = await openFirst(() => write.promise);
+  finish();
+  act(() => save!.handleContentChange('Slow draft'));
+  await act(async () => writeWorkspaceHistory('/assets'));
+  await act(async () => writeWorkspaceHistory(motionProjectUrl(second)));
+  expect(host.querySelector('[data-viewer-project]')?.closest('[hidden][inert]')).toBeTruthy();
+  expect(host.querySelector('.motion-loading')).not.toBeNull();
+  await act(async () => vi.waitFor(() => expect(a.packets).toHaveLength(1)));
+  expect(previews).toEqual([first]);
+  if (destination !== second) {
+    await act(async () => writeWorkspaceHistory(destination ? motionProjectUrl(destination) : '/assets'));
   }
+  await act(async () => {
+    write.resolve();
+    await save?.flushPendingSave();
+  });
+  expect(a.files['index.html']).toBe('Slow draft');
+  expect(previews).toEqual(destination ? [first, destination] : [first]);
+  expect(location.pathname).toBe(destination ? '/editor/' + destination : '/assets');
+});
+
+it.each([third, null])('ignores a late preview after navigating to %s', async destination => {
+  const { finish, previews } = await openFirst();
+  await act(async () => writeWorkspaceHistory('/assets'));
+  await act(async () => writeWorkspaceHistory(motionProjectUrl(second)));
+  expect(previews).toEqual([first, second]);
+  await act(async () => {
+    writeWorkspaceHistory(destination ? motionProjectUrl(destination) : '/assets');
+    finish();
+    // Let the response settle before React cleans up the previous route.
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(location.pathname).toBe(destination ? '/editor/' + destination : '/assets');
+});
+
+it('opens the previous editor once when going back through Assets during a preview lookup', async () => {
+  const { previews, finish } = await openFirst();
+  await act(async () => writeWorkspaceHistory('/assets'));
+  await act(async () => writeWorkspaceHistory(motionProjectUrl(second)));
+  for (const path of ['/assets', '/editor/' + first]) {
+    await act(async () => history.back());
+    expect(location.pathname).toBe(path);
+  }
+  await act(async () => finish());
+  expect(previews).toEqual([first, second, first]);
+  expect(location.pathname).toBe('/editor/' + first);
+});
+
+it('returns to the draft on timeout and ignores the late switch', async () => {
+  const write = Promise.withResolvers<void>();
+  onTestFinished(() => write.resolve());
+  const { host, a, previews } = await openFirst(() => write.promise);
+  act(() => save!.handleContentChange('Slow draft'));
+  await act(async () => writeWorkspaceHistory('/assets'));
+  let saving!: Promise<unknown>;
+  await act(async () => {
+    saving = save!.flushPendingSave();
+    await vi.waitFor(() => expect(a.packets).toHaveLength(1));
+  });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    await act(async () => writeWorkspaceHistory(motionProjectUrl(second)));
+    await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
+    expect(location.pathname).toBe('/editor/' + first);
+    expect(host.querySelector('[data-viewer-project]')?.closest('[inert]')).toBeNull();
+    expect(save?.getPendingCandidate()?.content).toBe('Slow draft');
+  } finally {
+    vi.useRealTimers();
+    await act(async () => {
+      write.resolve();
+      await saving;
+    });
+  }
+  expect(a.files['index.html']).toBe('Slow draft');
+  expect(previews).toEqual([first]);
 });
