@@ -60,8 +60,8 @@ const AGENT_INSTALL_LINKS: Record<
     docsUrl: 'https://docs.github.com/en/copilot/how-tos/use-copilot-extensions/use-in-cli',
   },
   pi: {
-    installUrl: 'https://github.com/nexu-io/open-design/blob/main/docs/agent-adapters.md',
-    docsUrl: 'https://github.com/badlogic/pi-mono/blob/main/packages/coding-agent/README.md',
+    installUrl: 'https://pi.dev',
+    docsUrl: 'https://github.com/earendil-works/pi',
   },
   kiro: {
     installUrl: 'https://kiro.dev',
