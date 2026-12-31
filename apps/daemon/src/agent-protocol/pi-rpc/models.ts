@@ -8,9 +8,8 @@ export type PiModelOption = { id: string; label: string };
 /**
  * Parses the tabular stdout of `pi --list-models` into an array of model options.
  * The first entry is always the `default` sentinel (\"Default (CLI config)\").
- * Provider/model pairs are de-duplicated; the header line is skipped.
- * Returns `null` when the output is empty or contains no parseable rows beyond
- * the header.
+ * Provider/model pairs are de-duplicated. Output without a table header or
+ * parseable rows returns `null` so discovery can use the fallback models.
  *
  * @param stdout - Raw stdout captured from `pi --list-models`, as a string or Buffer.
  * @returns Parsed model array (at least 2 entries), or `null` when nothing is found.
@@ -21,16 +20,13 @@ export function parsePiModels(stdout: unknown): PiModelOption[] | null {
     .map((l) => l.trim())
     .filter((l) => l.length > 0 && !l.startsWith('#'));
 
-  if (lines.length === 0) return null;
+  const header = lines.findIndex((line) => /^provider\s+model\s+context\s+max-out\s+thinking\s+images$/.test(line));
+  if (header === -1) return null;
 
   const DEFAULT_MODEL_OPTION = { id: 'default', label: 'Default (CLI config)' };
-
-  // First line is the header; skip it.
   const entries = [DEFAULT_MODEL_OPTION];
   const seen = new Set(['default']);
-  for (let i = 1; i < lines.length; i++) {
-    const line = lines[i];
-    if (line === undefined) continue;
+  for (const line of lines.slice(header + 1)) {
     const parts = line.split(/\s+/);
     if (parts.length < 2) continue;
     const provider = parts[0];
