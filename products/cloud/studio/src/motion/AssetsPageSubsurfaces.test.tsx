@@ -196,7 +196,7 @@ describe('AssetsPage lazy sub-surfaces recovery & Last-frame impression gating',
     expect(host.querySelector('[data-testid="community-recovered"]')?.textContent).toBe('306 cards');
   });
 
-  it('recovers in-place after a transient CSS chunk preload failure via resetFailedImport (OPEND-10331)', async () => {
+  it('keeps stylesheet preload failures on the recovery screen so in-place Retry cannot mount an unstyled workspace', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     let attempts = 0;
     const cssSubsurface = createRetryableSubsurface(
@@ -221,17 +221,21 @@ describe('AssetsPage lazy sub-surfaces recovery & Last-frame impression gating',
     expect(attempts).toBe(1);
     expect(caught?.message).toContain('Unable to preload CSS');
 
+    // Stylesheet failures are excluded from in-place React.lazy reset because Vite's
+    // preload cache will not re-request a spent <link>; full page reload restores CSS.
     resetFailedImport(caught);
+    let retriedError: Error | null = null;
     await act(async () => {
       root.render(
-        <CaptureBoundary key="css-retry" onError={() => {}}>
+        <CaptureBoundary key="css-retry" onError={err => { retriedError = err; }}>
           <Suspense fallback={<div data-testid="loading" />}>
             <cssSubsurface.Component />
           </Suspense>
         </CaptureBoundary>,
       );
     });
-    expect(attempts).toBe(2);
-    expect(host.querySelector('[data-testid="css-recovered"]')?.textContent).toBe('css ok');
+    expect(attempts).toBe(1);
+    expect(retriedError?.message).toContain('Unable to preload CSS');
+    expect(host.querySelector('[data-testid="css-recovered"]')).toBeNull();
   });
 });

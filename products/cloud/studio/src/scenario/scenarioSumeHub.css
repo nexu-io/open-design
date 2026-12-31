@@ -538,7 +538,7 @@
   position: absolute;
   inset-block: 0;
   z-index: 0;
-  border-radius: var(--motion-radius-step-24);
+  border-radius: var(--motion-radius-step-28);
   box-sizing: border-box;
   transition:
     transform 680ms var(--om-kit-spring),

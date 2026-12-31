@@ -38,6 +38,7 @@ export function resetFailedImport(error: unknown): void {
 
 function retryableLazy<T extends ComponentType<any>>(load: () => Promise<{ default: T }>) {
   const create = () => lazy(() => load().catch((error: Error) => {
+    if (isStylesheetFailure(error)) throw error;
     const resets = failedImports.get(error) ?? new Set();
     resets.add(() => { View = create(); });
     failedImports.set(error, resets);
