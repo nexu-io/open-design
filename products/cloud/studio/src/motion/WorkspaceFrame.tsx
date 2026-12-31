@@ -87,7 +87,7 @@ import { useCheckoutReturnRefresh } from './entitlementAttribution';
 import { studioHref } from '../utils/publicBase';
 import { useMediaCatalog } from './useMediaCatalog';
 import type { SoundTabId } from './soundTabs';
-import { WORKSPACE_LOCATION_CHANGED, initializeWorkspaceHistory, navigateWorkspaceHistory, readLocationWorkspaceSource, restoreWorkspaceSource, workspaceHistoryIndex, workspaceHistorySource, workspaceSelectedAgentMode, workspaceSettingsSource, writeWorkspaceHistory } from '../utils/workspaceHistory';
+import { WORKSPACE_LOCATION_CHANGED, discardNewProjectVisit, initializeWorkspaceHistory, navigateWorkspaceHistory, readLocationWorkspaceSource, restoreWorkspaceSource, workspaceHistoryIndex, workspaceHistorySource, workspaceNewProjectVisit, workspaceSelectedAgentMode, workspaceSettingsSource, writeWorkspaceHistory, type WorkspaceLocationState } from '../utils/workspaceHistory';
 import { useToast } from '../hooks/useToast';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { clickMethod, trackStudioClick } from './editorTracking';
@@ -141,6 +141,8 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
   const frame = <WorkspaceFrameInner {...props} />;
   return inRouter ? frame : <StudioRouterProvider>{frame}</StudioRouterProvider>;
 }
+
+let nextNewProjectSeq = 0;
 
 function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blocked = false, message = '', saveState = '', onLibraryClose, onNavigate, onInvalidProject }: WorkspaceFrameProps) {
   const { t, locale } = useI18n();
@@ -198,6 +200,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const { setStudioVisit, ...draftBoundary } = useStudioDraftBoundary(routerLocation.pathname);
   const [communityHubArrival, setCommunityHubArrival] = useState(0);
   const [agentHomeVisit, setAgentHomeVisit] = useState(0);
+  const [newProjectVisit, setNewProjectVisit] = useState<number | null>(() => workspaceNewProjectVisit());
   const libraryOpen = useRef(libraryRequested);
   const libraryClosed = useRef(onLibraryClose); libraryClosed.current = onLibraryClose;
   useEffect(() => {
@@ -206,11 +209,16 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       if (libraryOpen.current && !next.templates) libraryClosed.current?.();
       libraryOpen.current = next.templates;
       const nextSource = locationState !== undefined ? readLocationWorkspaceSource(locationState) : workspaceHistorySource();
+      const nextNewProjectVisit = locationState !== undefined
+        ? ((locationState as WorkspaceLocationState | null | undefined)?.newProjectVisit ?? null)
+        : workspaceNewProjectVisit();
+      if (nextNewProjectVisit !== null) nextNewProjectSeq = Math.max(nextNewProjectSeq, nextNewProjectVisit);
       setNavPage(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
       startRouteTransition(() => {
         // Keep the mode metadata on the same route as the composer. An eager update
         // would reset the outgoing studio's options while the next page is loading.
         setSelectedAgentMode(workspaceSelectedAgentMode());
+        setNewProjectVisit(nextNewProjectVisit);
         setPage(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
         setSource(previous => previous?.index === nextSource?.index
           && previous?.href === nextSource?.href
@@ -230,7 +238,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     if (isLegacyWorkspaceHref(location.search, page, location.pathname)) writeWorkspaceHistory(workspacePageHref(location.href, { studio: page.studio }, capabilities), true);
     else if (isUnsettledModelHubHref(location.search, location.hash, location.pathname)) writeWorkspaceHistory(workspacePageHref(location.href, {}, capabilities), true);
   }, [page]);
-  const navigatePage = useCallback((patch: WorkspacePagePatch, replace = false, mode?: 'from-page' | 'keep' | 'sidebar-search') => {
+  const navigatePage = useCallback((patch: WorkspacePagePatch, replace = false, mode?: 'from-page' | 'keep' | 'sidebar-search', options?: { newProject?: boolean }) => {
     const current = new URL(studioHref());
     const capabilities = routeCapabilitiesRef.current ?? peekCachedGateway()?.capabilities;
     const fromSearch = mode === 'sidebar-search';
@@ -253,7 +261,10 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       settingsSource = isSettingsCenter(current) ? workspaceSettingsSource() : origin;
     }
     const selectedAgentMode = patch.selectedAgentMode ?? (changesWorkspaceDestination(patch) ? null : workspaceSelectedAgentMode());
-    writeWorkspaceHistory(target, replace, { page: nextSource, settings: settingsSource, selectedAgentMode });
+    const nextNewProjectVisit = options?.newProject
+      ? ++nextNewProjectSeq
+      : (changesWorkspaceDestination(patch) ? null : workspaceNewProjectVisit());
+    writeWorkspaceHistory(target, replace, { page: nextSource, settings: settingsSource, selectedAgentMode, newProjectVisit: nextNewProjectVisit });
   }, []);
   const pendingCreateSceneUnsettled = Boolean(pendingCreateScene && !dynamicRouteCatalog.catalog && !dynamicRouteCatalog.failed);
   const routeRedirect = resolveWorkspaceRouteRedirect(page, {
@@ -290,8 +301,8 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       navigatePage({ soundTab: null }, true);
       return;
     }
-    if (redirectKind === 'explore') {
-      navigatePage({ explore: true, templates: false, ...lastExplore.current }, true);
+    if (redirectKind === 'home') {
+      navigatePage({ superAgent: true, superAgentChat: null, superAgentMode: null, settings: null, assets: false, skills: false, templates: false, template: null }, true);
     }
   }, [routerLocation.pathname, routerLocation.search, routerLocation.hash, routeCapabilities, pendingCreateSceneUnsettled, redirectKind, redirectSettingsSection, page.studio?.studio.id, page.soundTab, soundEffectsEnabled, navigatePage]);
   const presentation = workspacePresentation(location.search);
@@ -431,8 +442,11 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   }, [navigatePage]);
   const applicationRef = useRef<HTMLDivElement>(null);
   const openHome = useCallback(() => {
-    navigatePage({ explore: true, community: null, medium: null, templates: false });
+    navigatePage({ superAgent: true, superAgentChat: null, superAgentMode: null, settings: null, assets: false, skills: false, templates: false, template: null });
     requestAnimationFrame(() => applicationRef.current?.querySelector<HTMLButtonElement>('.om-app-sidebar-slot:not([data-collapsed="true"]) .om-app-brand, .om-app-collapsed-bar .om-app-brand, .om-app-collapsed-bar button')?.focus());
+  }, [navigatePage]);
+  const openExplore = useCallback(() => {
+    navigatePage({ explore: true, community: null, medium: null, templates: false });
   }, [navigatePage]);
   const openHtmlCommunity = useCallback((itemId?: string | null, workspaceRail = false) => {
     navigatePage({ htmlCommunity: true, htmlCommunityItem: itemId ?? null, workspaceRail, settings: null, templates: false, template: null });
@@ -833,7 +847,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     openModelSettings,
     openProviderSettings,
     openAccountSettings, openSubscriptionSettings, openFreeImageStudio,
-    openHome, openHtmlCommunity, openProfile, openAssets, openAsset,
+    openHome, openExplore, openHtmlCommunity, openProfile, openAssets, openAsset,
     openInSuperAgent,
     openSuperAgentChat,
     preloadSurface: preloadWorkspaceSurface,
@@ -858,7 +872,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     openModelSettings,
     openProviderSettings,
     openAccountSettings, openSubscriptionSettings, openFreeImageStudio,
-    openHome, openHtmlCommunity, openProfile, openAssets, openAsset,
+    openHome, openExplore, openHtmlCommunity, openProfile, openAssets, openAsset,
     openInSuperAgent,
     openSuperAgentChat,
     chromeAssetsOpen,
@@ -1093,7 +1107,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     navigatePage({ settings: 'mcp', templates: false, mcpExample: example ?? null, ...(client && { client, setup: 'agent' }), ...(keepWorkspaceRail && { workspaceRail: true }) }, false, fromPage ? 'from-page' : undefined);
   };
   const openPage = (target: 'explore' | 'inspiration' | 'html-community' | 'profile' | 'mcp' | 'plugins' | 'agent', client?: McpClient, example?: string) => {
-    if (target === 'explore') { openHome(); return; }
+    if (target === 'explore') { openExplore(); return; }
     if (target === 'inspiration') {
       navigatePage({ explore: true, workspaceRail: true, community: null, medium: null, templates: false });
       return;
@@ -1130,7 +1144,15 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     else if (action === 'open-help') openSettings('help');
     else if (action === 'open-agent-runtimes') openSettings('local');
     else if (action === 'open-mcp-connect') openMcp();
-    else if (action === 'new-project') navigatePage({ explore: true, templates: false });
+    else if (action === 'new-project') {
+      navigatePage(
+        { superAgent: true, superAgentChat: null, superAgentMode: null, settings: null, assets: false, skills: false, templates: false, template: null },
+        false,
+        undefined,
+        { newProject: true },
+      );
+      requestAnimationFrame(() => applicationRef.current?.querySelector<HTMLButtonElement>('.om-app-sidebar-slot:not([data-collapsed="true"]) .om-app-brand, .om-app-collapsed-bar .om-app-brand, .om-app-collapsed-bar button')?.focus());
+    }
     else if (action === 'check-updates') {
       void getDesktopHostBridge()?.invoke(HOST_CAPABILITIES.UPDATER, 'checkForUpdates');
       openSettings('about');
@@ -1208,7 +1230,18 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const navEditorActive = navEditorRoute && !navConnectionsOpen;
 
   const openNewAgentTask = useCallback(() => {
-    navigatePage({ superAgent: true, superAgentChat: null, superAgentMode: null, settings: null, assets: false, skills: false, templates: false, template: null });
+    const activeNewProjectVisit = workspaceNewProjectVisit();
+    if (activeNewProjectVisit !== null) {
+      discardNewProjectVisit(activeNewProjectVisit);
+      navigatePage(
+        { superAgent: true, superAgentChat: null, superAgentMode: null, settings: null, assets: false, skills: false, templates: false, template: null },
+        true,
+        undefined,
+        { newProject: true },
+      );
+    } else {
+      navigatePage({ superAgent: true, superAgentChat: null, superAgentMode: null, settings: null, assets: false, skills: false, templates: false, template: null });
+    }
     // Reset alongside the destination route, never in the studio we're leaving.
     startRouteTransition(() => setAgentHomeVisit(visit => visit + 1));
   }, [navigatePage]);
@@ -1549,6 +1582,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         {...draftBoundary}
         communityHubArrival={communityHubArrival}
         agentHomeVisit={agentHomeVisit}
+        newProjectVisit={newProjectVisit}
         selectedAgentMode={selectedAgentMode}
         skillBriefs={skillBriefs}
         libraryTrigger={libraryTrigger}

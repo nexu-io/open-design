@@ -9996,6 +9996,375 @@ it('queues follow-ups with attachments and supports Edit backfill, Send Now, and
   }
 });
 
+it('preserves editingQueuedId when a queued edit fails while another conversation is open', async () => {
+  clearSuperAgentCache();
+  localStorage.removeItem('hf-studio-ui-preferences');
+  setFollowUpBehavior('queue');
+  const CHAT_1 = '44444444-4444-4444-8444-444444444441';
+  const CHAT_2 = '44444444-4444-4444-8444-444444444442';
+  const postQueueCalls: string[] = [];
+  const patchCalls: Array<{ qId: string; text: string }> = [];
+  let resolveFailedPatch: (() => void) | null = null;
+  let chat1: SuperAgentChat = {
+    id: CHAT_1,
+    title: 'Queue Task 1',
+    intent: 'design',
+    engine: 'codex',
+    permissionMode: 'on-request',
+    createdAt: 1000,
+    updatedAt: 2000,
+    state: 'running',
+    messages: [{ id: 'u1', role: 'user', text: 'Working on layout', createdAt: 1001 }],
+    queuedMessages: [
+      { id: 'q-1', requestId: 'req-q1', text: 'Original queued item', createdAt: 1002, updatedAt: 1002 },
+    ],
+    artifacts: [],
+    approvals: [],
+  };
+  const chat2: SuperAgentChat = {
+    id: CHAT_2,
+    title: 'Other Task 2',
+    intent: 'design',
+    engine: 'codex',
+    permissionMode: 'on-request',
+    createdAt: 1000,
+    updatedAt: 2000,
+    state: 'completed',
+    messages: [{ id: 'u2', role: 'user', text: 'Other task', createdAt: 1003 }],
+    artifacts: [],
+    approvals: [],
+  };
+
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method || 'GET';
+    const json = (data: unknown, status = 200) =>
+      new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+
+    if (url.startsWith('/cloud-api/settings/agents')) {
+      return json({ agents: [{ id: 'codex', label: 'Codex', installed: true, auth: 'signed-in', models: [] }] });
+    }
+    if (url.startsWith('/motion-api/settings/agent-runtimes')) {
+      return json({
+        localDirectAvailable: true,
+        defaultRuntimeId: 'local:direct',
+        runtimes: [{
+          id: 'local:direct',
+          kind: 'local-direct',
+          name: 'This computer',
+          status: 'online',
+          agents: [{ id: 'codex', label: 'Codex', installed: true, auth: 'signed-in', models: [] }],
+          runnableAgentIds: ['codex'],
+        }],
+      });
+    }
+    if (url.startsWith(`${SUPER_AGENT_API}/resources`)) return json(sampleResources);
+    if (url === `${SUPER_AGENT_API}/chats` && method === 'GET') {
+      return json({
+        conversations: [chat1, chat2].map(c => ({
+          id: c.id, title: c.title, intent: c.intent, engine: c.engine,
+          createdAt: c.createdAt, updatedAt: c.updatedAt, state: c.state,
+          artifactCount: 0, messageCount: c.messages.length,
+        })),
+      });
+    }
+    if (url === `${SUPER_AGENT_API}/chats/${CHAT_1}` && method === 'GET') return json({ conversation: chat1 });
+    if (url === `${SUPER_AGENT_API}/chats/${CHAT_2}` && method === 'GET') return json({ conversation: chat2 });
+    if (url === `${SUPER_AGENT_API}/chats/${CHAT_1}/queue` && method === 'POST') {
+      postQueueCalls.push(url);
+      return json({ conversation: chat1 });
+    }
+    const patchMatch = url.match(new RegExp(`^${SUPER_AGENT_API}/chats/${CHAT_1}/queue/([^/]+)$`));
+    if (patchMatch && method === 'PATCH') {
+      const qId = decodeURIComponent(patchMatch[1]);
+      const body = JSON.parse(String(init?.body || '{}'));
+      patchCalls.push({ qId, text: body.text });
+      if (patchCalls.length === 1) {
+        await new Promise<void>(resolve => { resolveFailedPatch = resolve; });
+        return json({ error: 'Upstream failure' }, 500);
+      }
+      chat1 = {
+        ...chat1,
+        updatedAt: chat1.updatedAt + 1,
+        queuedMessages: chat1.queuedMessages?.map(item => (item.id === qId ? { ...item, text: body.text } : item)),
+      };
+      return json({ conversation: chat1 });
+    }
+    return json({});
+  }) as any;
+
+  try {
+    const renderWorkspace = async (chatId: string) => {
+      await act(async () => {
+        root.render(
+          <I18nProvider initialLocale="en">
+            <SuperAgentWorkspace
+              active
+              chatId={chatId}
+              onChatIdChange={vi.fn()}
+              onOpenDesignProject={vi.fn()}
+              onOpenMotionProject={vi.fn()}
+              onOpenAsset={vi.fn()}
+              onOpenBrandKit={vi.fn()}
+              onOpenAgentSettings={vi.fn()}
+              onOpenMcp={vi.fn()}
+            />
+          </I18nProvider>,
+        );
+      });
+    };
+
+    await renderWorkspace(CHAT_1);
+    await vi.waitFor(async () => {
+      await flush();
+      expect(container.querySelector('.om-sa-queue-row button[aria-label="Edit"]')).toBeTruthy();
+    }, { timeout: 5000 });
+
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-queue-row button[aria-label="Edit"]')!.click());
+    await flush();
+    expect(container.querySelector('.om-sa-composer-edit-banner')?.textContent).toContain('Editing queued message');
+    const editor = getComposerEditor(container);
+    await typeInComposer(editor, ' revised');
+    await flush();
+    await act(async () => editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    await vi.waitFor(() => { expect(resolveFailedPatch).toBeTruthy(); }, { timeout: 3000 });
+
+    // Switch to another conversation before the PATCH fails.
+    await renderWorkspace(CHAT_2);
+    await vi.waitFor(async () => {
+      await flush();
+      expect(container.textContent).toContain('Other task');
+    }, { timeout: 3000 });
+
+    await act(async () => { resolveFailedPatch!(); await flush(); });
+
+    // Return to CHAT_1: edited text and the queued-edit banner are both restored, and retrying PATCHes instead of POSTing /queue.
+    await renderWorkspace(CHAT_1);
+    await vi.waitFor(async () => {
+      await flush();
+      expect(getComposerEditor(container).textContent).toContain('Original queued item revised');
+    }, { timeout: 3000 });
+    expect(container.querySelector('.om-sa-composer')?.getAttribute('data-editing-queued')).toBe('true');
+    expect(container.querySelector('.om-sa-composer-edit-banner')?.textContent).toContain('Editing queued message');
+
+    await act(async () => getComposerEditor(container).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    await flush();
+    expect(postQueueCalls).toHaveLength(0);
+    expect(patchCalls).toHaveLength(2);
+    expect(patchCalls[1]).toEqual({ qId: 'q-1', text: 'Original queued item revised' });
+  } finally {
+    setFollowUpBehavior('steer');
+    localStorage.removeItem('hf-studio-ui-preferences');
+  }
+});
+
+it('keeps queued-edit association and disables submission across conversation load failures', async () => {
+  clearSuperAgentCache();
+  localStorage.removeItem('hf-studio-ui-preferences');
+  setFollowUpBehavior('queue');
+  const CHAT_1 = '44444444-4444-4444-8444-444444444443';
+  const CHAT_2 = '44444444-4444-4444-8444-444444444444';
+  const CHAT_3 = '44444444-4444-4444-8444-444444444445';
+  const postQueueCalls: string[] = [];
+  const patchCalls: Array<{ qId: string; text: string }> = [];
+  let resolveFailedPatch: (() => void) | null = null;
+  let failChat1Get = false;
+  let chat1: SuperAgentChat = {
+    id: CHAT_1,
+    title: 'Queue Task 1',
+    intent: 'design',
+    engine: 'codex',
+    permissionMode: 'on-request',
+    createdAt: 1000,
+    updatedAt: 2000,
+    state: 'running',
+    messages: [{ id: 'u1', role: 'user', text: 'Working on layout', createdAt: 1001 }],
+    queuedMessages: [
+      { id: 'q-1', requestId: 'req-q1', text: 'Original queued item', createdAt: 1002, updatedAt: 1002 },
+    ],
+    artifacts: [],
+    approvals: [],
+  };
+  const chat3: SuperAgentChat = {
+    id: CHAT_3,
+    title: 'Loaded Task 3',
+    intent: 'design',
+    engine: 'codex',
+    permissionMode: 'on-request',
+    createdAt: 1000,
+    updatedAt: 2000,
+    state: 'completed',
+    messages: [{ id: 'u3', role: 'user', text: 'Loaded other task', createdAt: 1003 }],
+    artifacts: [],
+    approvals: [],
+  };
+
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    const method = init?.method || 'GET';
+    const json = (data: unknown, status = 200) =>
+      new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
+
+    if (url.startsWith('/cloud-api/settings/agents')) {
+      return json({ agents: [{ id: 'codex', label: 'Codex', installed: true, auth: 'signed-in', models: [] }] });
+    }
+    if (url.startsWith('/motion-api/settings/agent-runtimes')) {
+      return json({
+        localDirectAvailable: true,
+        defaultRuntimeId: 'local:direct',
+        runtimes: [{
+          id: 'local:direct',
+          kind: 'local-direct',
+          name: 'This computer',
+          status: 'online',
+          agents: [{ id: 'codex', label: 'Codex', installed: true, auth: 'signed-in', models: [] }],
+          runnableAgentIds: ['codex'],
+        }],
+      });
+    }
+    if (url.startsWith(`${SUPER_AGENT_API}/resources`)) return json(sampleResources);
+    if (url === `${SUPER_AGENT_API}/chats` && method === 'GET') {
+      return json({
+        conversations: [chat1, chat3].map(c => ({
+          id: c.id, title: c.title, intent: c.intent, engine: c.engine,
+          createdAt: c.createdAt, updatedAt: c.updatedAt, state: c.state,
+          artifactCount: 0, messageCount: c.messages.length,
+        })),
+      });
+    }
+    if (url === `${SUPER_AGENT_API}/chats/${CHAT_1}` && method === 'GET') {
+      if (failChat1Get) return json({ error: 'Temporary failure' }, 500);
+      return json({ conversation: chat1 });
+    }
+    if (url === `${SUPER_AGENT_API}/chats/${CHAT_2}` && method === 'GET') {
+      return json({ error: 'Temporary failure' }, 500);
+    }
+    if (url === `${SUPER_AGENT_API}/chats/${CHAT_3}` && method === 'GET') {
+      return json({ conversation: chat3 });
+    }
+    if (url === `${SUPER_AGENT_API}/chats/${CHAT_1}/queue` && method === 'POST') {
+      postQueueCalls.push(url);
+      return json({ conversation: chat1 });
+    }
+    const patchMatch = url.match(new RegExp(`^${SUPER_AGENT_API}/chats/${CHAT_1}/queue/([^/]+)$`));
+    if (patchMatch && method === 'PATCH') {
+      const qId = decodeURIComponent(patchMatch[1]);
+      const body = JSON.parse(String(init?.body || '{}'));
+      patchCalls.push({ qId, text: body.text });
+      if (patchCalls.length === 1) {
+        // Server saved the edit before the response failed/dropped.
+        chat1 = {
+          ...chat1,
+          updatedAt: chat1.updatedAt + 1,
+          queuedMessages: chat1.queuedMessages?.map(item => (item.id === qId ? { ...item, text: body.text } : item)),
+        };
+        await new Promise<void>(resolve => { resolveFailedPatch = resolve; });
+        return json({ error: 'Lost response' }, 500);
+      }
+      chat1 = {
+        ...chat1,
+        updatedAt: chat1.updatedAt + 1,
+        queuedMessages: chat1.queuedMessages?.map(item => (item.id === qId ? { ...item, text: body.text } : item)),
+      };
+      return json({ conversation: chat1 });
+    }
+    return json({});
+  }) as any;
+
+  try {
+    const renderWorkspace = async (chatId: string) => {
+      await act(async () => {
+        root.render(
+          <I18nProvider initialLocale="en">
+            <SuperAgentWorkspace
+              active
+              chatId={chatId}
+              onChatIdChange={vi.fn()}
+              onOpenDesignProject={vi.fn()}
+              onOpenMotionProject={vi.fn()}
+              onOpenAsset={vi.fn()}
+              onOpenBrandKit={vi.fn()}
+              onOpenAgentSettings={vi.fn()}
+              onOpenMcp={vi.fn()}
+            />
+          </I18nProvider>,
+        );
+      });
+    };
+
+    await renderWorkspace(CHAT_1);
+    await vi.waitFor(async () => {
+      await flush();
+      expect(container.querySelector('.om-sa-queue-row button[aria-label="Edit"]')).toBeTruthy();
+    }, { timeout: 5000 });
+
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-queue-row button[aria-label="Edit"]')!.click());
+    await flush();
+    const editor = getComposerEditor(container);
+    await typeInComposer(editor, ' revised');
+    await flush();
+    await act(async () => editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    await vi.waitFor(() => { expect(resolveFailedPatch).toBeTruthy(); }, { timeout: 3000 });
+
+    // Open loaded CHAT_3 (updates latestSnapshot off CHAT_1), then CHAT_2 whose load fails -> loadFailed becomes true and submission must be disabled.
+    await renderWorkspace(CHAT_3);
+    await vi.waitFor(async () => {
+      await flush();
+      expect(container.textContent).toContain('Loaded other task');
+    }, { timeout: 3000 });
+    await renderWorkspace(CHAT_2);
+    await vi.waitFor(async () => {
+      await flush();
+      const retryBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes('Retry'));
+      expect(retryBtn).toBeTruthy();
+    }, { timeout: 3000 });
+    expect(container.querySelector<HTMLButtonElement>('.om-sa-send-btn')?.disabled).toBe(true);
+
+    await act(async () => { resolveFailedPatch!(); await flush(); });
+
+    // Return to CHAT_1 while CHAT_1 also hits a temporary load failure:
+    // loadFailed stays true, draft + editingQueuedId are restored & preserved, and submission remains disabled until Retry succeeds.
+    clearSuperAgentCache();
+    failChat1Get = true;
+    await renderWorkspace(CHAT_1);
+    await vi.waitFor(async () => {
+      await flush();
+      const retryBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes('Retry'));
+      expect(retryBtn).toBeTruthy();
+    }, { timeout: 3000 });
+    expect(container.querySelector<HTMLButtonElement>('.om-sa-send-btn')?.disabled).toBe(true);
+    expect(getComposerEditor(container).textContent).toContain('Original queued item revised');
+    expect(container.querySelector('.om-sa-composer')?.getAttribute('data-editing-queued')).toBe('true');
+
+    // Pressing Enter while loadFailed is true must NOT submit.
+    await act(async () => getComposerEditor(container).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    await flush();
+    expect(patchCalls).toHaveLength(1);
+    expect(postQueueCalls).toHaveLength(0);
+
+    // Recover CHAT_1 load via Retry -> retrying submission PATCHes the existing item without creating a duplicate queue entry.
+    failChat1Get = false;
+    const retryBtn = [...container.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.includes('Retry'))!;
+    await act(async () => { retryBtn.click(); await flush(); });
+    await vi.waitFor(async () => {
+      await flush();
+      expect(container.querySelector<HTMLButtonElement>('.om-sa-send-btn')?.disabled).toBe(false);
+    }, { timeout: 3000 });
+    expect(container.querySelector('.om-sa-composer')?.getAttribute('data-editing-queued')).toBe('true');
+    expect(container.querySelector('.om-sa-composer-edit-banner')?.textContent).toContain('Editing queued message');
+
+    await act(async () => getComposerEditor(container).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
+    await flush();
+    expect(postQueueCalls).toHaveLength(0);
+    expect(patchCalls).toHaveLength(2);
+    expect(patchCalls[1]).toEqual({ qId: 'q-1', text: 'Original queued item revised' });
+    expect(chat1.queuedMessages).toHaveLength(1);
+  } finally {
+    setFollowUpBehavior('steer');
+    localStorage.removeItem('hf-studio-ui-preferences');
+  }
+});
+
 it('opens categorized mention menu via + and @ in a conversation, filters categories, and combines inline text + file + Brand Kit + Skill + Conversation', async () => {
   clearSuperAgentCache();
   const REF_CHAT_ID = '77777777-7777-4777-8777-777777777777';

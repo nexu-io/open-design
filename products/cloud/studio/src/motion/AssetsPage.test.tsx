@@ -3035,9 +3035,10 @@ it('offers a secondary Explore inspiration CTA in the cloud Library guest empty 
   records.clear();
   const { WorkspaceChromeContext } = await import('./WorkspaceChromeContext');
   const openHome = vi.fn();
+  const openExplore = vi.fn();
   try {
     await act(async () => root.render(
-      <WorkspaceChromeContext.Provider value={{ openHome } as never}>
+      <WorkspaceChromeContext.Provider value={{ openHome, openExplore } as never}>
         <AssetsPage active />
       </WorkspaceChromeContext.Provider>,
     ));
@@ -3046,7 +3047,8 @@ it('offers a secondary Explore inspiration CTA in the cloud Library guest empty 
     const buttons = [...container.querySelectorAll<HTMLButtonElement>('.om-assets-guest-empty button')];
     expect(buttons.map(b => b.textContent)).toEqual(['Sign in with OpenDesign', 'Explore inspiration']);
     await act(async () => buttons[1].click());
-    expect(openHome).toHaveBeenCalledOnce();
+    expect(openExplore).toHaveBeenCalledOnce();
+    expect(openHome).not.toHaveBeenCalled();
   } finally {
     setCachedCloudDisklessMode(null);
   }

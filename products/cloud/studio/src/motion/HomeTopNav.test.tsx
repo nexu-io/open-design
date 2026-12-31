@@ -35,12 +35,17 @@ let container: HTMLDivElement | null = null;
 
 const mockChrome = {
   openAssets: vi.fn(),
+  openHome: vi.fn(),
   assetsOpen: false,
 } as unknown as WorkspaceChrome;
 
 function renderTopNav(
   initialLocale: Locale = 'en',
-  overrides?: { onChooseStudio?: ReturnType<typeof vi.fn> },
+  overrides?: {
+    onChooseStudio?: ReturnType<typeof vi.fn>;
+    onNewTask?: ReturnType<typeof vi.fn>;
+    onOpenPage?: ReturnType<typeof vi.fn>;
+  },
 ) {
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -63,9 +68,9 @@ function renderTopNav(
               scenarioActive={false}
               settings={null}
               trackingPage="explore"
-              onNewTask={vi.fn()}
+              onNewTask={overrides?.onNewTask ?? vi.fn()}
               onSelectChat={vi.fn()}
-              onOpenPage={vi.fn()}
+              onOpenPage={overrides?.onOpenPage ?? vi.fn()}
               onChooseStudio={overrides?.onChooseStudio ?? vi.fn()}
               onNavigate={vi.fn()}
               onOpenScenario={vi.fn()}
@@ -252,5 +257,34 @@ describe('HomeTopNav navigation & top-right monetization cluster', () => {
     const gatedEl = renderTopNav('en');
     expect(gatedEl.querySelector('.om-home-topnav-links button[data-studio="ads"]')).toBeNull();
     expect(gatedEl.querySelector('.om-home-topnav-links [data-studio="tv"]')).not.toBeNull();
+  });
+
+  it('routes top-bar brand logo to default home (/agent) via openHome without resetting drafts while Explore link stays on /explore', () => {
+    const trackSpy = vi.spyOn(trackingV2, 'trackV2ElementClicked').mockReturnValue('queued');
+    const onNewTask = vi.fn();
+    const onOpenPage = vi.fn();
+    vi.mocked(mockChrome.openHome).mockClear();
+    const el = renderTopNav('en', { onNewTask, onOpenPage });
+
+    act(() => {
+      el.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click();
+    });
+    expect(mockChrome.openHome).toHaveBeenCalledOnce();
+    expect(onNewTask).not.toHaveBeenCalled();
+    expect(onOpenPage).not.toHaveBeenCalled();
+    expect(trackSpy).toHaveBeenCalledWith(expect.objectContaining({
+      page: 'explore',
+      area: 'header',
+      element: 'brand_logo',
+      nav_target: 'home',
+    }));
+
+    const exploreBtn = [...el.querySelectorAll<HTMLButtonElement>('.om-home-topnav-link')].find(
+      btn => btn.textContent?.trim() === 'Explore',
+    )!;
+    act(() => {
+      exploreBtn.click();
+    });
+    expect(onOpenPage).toHaveBeenCalledWith('explore');
   });
 });

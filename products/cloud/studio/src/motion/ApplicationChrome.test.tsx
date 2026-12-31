@@ -1177,6 +1177,8 @@ it('exits workspace-scoped entity routes before broadcasting motion:account-chan
   expect(workspaceSwitchExitHref('https://example.test/assets/asset-9')).toBe('/assets');
   expect(workspaceSwitchExitHref('https://example.test/scenarios/ads/run-1')).toBe('/studios/ads');
   expect(workspaceSwitchExitHref('https://example.test/studios/tv/proj-1/canvas')).toBe('/studios/tv');
+  expect(workspaceSwitchExitHref('https://example.test/?project=legacy-proj')).toBe('/agent');
+  expect(workspaceSwitchExitHref('https://example.test/#project/legacy-proj')).toBe('/agent');
   expect(workspaceSwitchExitHref('https://example.test/explore')).toBeNull();
   expect(workspaceSwitchExitHref('https://example.test/agent')).toBeNull();
   expect(workspaceSwitchExitHref('https://example.test/design')).toBeNull();

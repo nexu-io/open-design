@@ -46,7 +46,7 @@ export type ConversationPromptEditorHandle = {
     text: string,
     segments?: SuperAgentPromptSegment[],
     attachments?: SuperAgentResourceAttachment[],
-    options?: { resetHistory?: boolean; selection?: { start: number; end: number; backward: boolean } },
+    options?: { resetHistory?: boolean; discrete?: boolean; selection?: { start: number; end: number; backward: boolean } },
   ) => void;
   insertMention: (
     item: SuperAgentResourceAttachment,
@@ -372,7 +372,9 @@ export const ConversationPromptEditor = forwardRef<
         const editor = editorRef.current;
         if (!editor) return;
         const resetHistory = options?.resetHistory;
-        const keepFocus = !resetHistory || editor.getRootElement() === document.activeElement;
+        const keepFocus = options?.discrete
+          ? editor.getRootElement() === document.activeElement
+          : (!resetHistory || editor.getRootElement() === document.activeElement);
         const byKey = new Map(attachments.map(item => [resourceAttachmentKey(item), item]));
         editor.update(() => {
           const root = $getRoot();
@@ -407,7 +409,7 @@ export const ConversationPromptEditor = forwardRef<
           if (keepFocus && options?.selection) $restoreSelection(options.selection);
           else if (keepFocus) para.selectEnd();
           else $setSelection(null);
-        }, resetHistory ? { discrete: true } : undefined);
+        }, resetHistory || options?.discrete ? { discrete: true } : undefined);
         // Undo must stay inside the studio that owns this draft.
         if (resetHistory) editor.dispatchCommand(CLEAR_HISTORY_COMMAND, undefined);
       },

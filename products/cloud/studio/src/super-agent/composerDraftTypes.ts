@@ -7,7 +7,7 @@ import type { MotionGallerySelection, SuperAgentCreationModeId } from './ModeRes
 import type { ModeComposerOptions } from './ModeComposerControls';
 import type { ComposerExample } from './composerExample';
 
-export type DraftStudio = 'create' | 'game' | 'motion' | 'design';
+export type DraftStudio = 'create' | SuperAgentCreationModeId;
 
 export type ComposerDraft = ComposerSnapshot & {
   attachments: SuperAgentResourceAttachment[];

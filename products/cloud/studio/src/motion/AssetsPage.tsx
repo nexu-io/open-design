@@ -1098,7 +1098,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     else window.location.assign(publicUrl(workspacePageHref(window.location.href, { settings: 'account', assets: false })));
   }, [chrome]);
   const openExplore = useCallback(() => {
-    if (chrome?.openHome) chrome.openHome();
+    if (chrome?.openExplore) chrome.openExplore();
     else window.location.assign(publicUrl(workspacePageHref(window.location.href, { explore: true, assets: false })));
   }, [chrome]);
   useAssetsTabSync({ enabled: !studio && active, setStudioProjectView, setKind });

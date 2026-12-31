@@ -584,11 +584,11 @@ describe('Cloud Phase 1 feature gates', () => {
     '/design/deck',
     '/studios/game',
     '/brand-kit',
-  ])('redirects direct cloud navigation from %s to /explore without hitting deferred endpoints', async blockedPath => {
+  ])('redirects direct cloud navigation from %s to /agent without hitting deferred endpoints', async blockedPath => {
     const historyLengthBefore = history.length;
     await mountApp(blockedPath);
 
-    expect(location.pathname).toBe('/explore');
+    expect(location.pathname).toBe('/agent');
     expect(history.length).toBe(historyLengthBefore);
     const urls = calledUrls();
     expect(urls.some(u => u.includes('/design/'))).toBe(false);

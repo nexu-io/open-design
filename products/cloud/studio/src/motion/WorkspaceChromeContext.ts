@@ -55,6 +55,7 @@ export type WorkspaceChrome = {
   openSubscriptionSettings?: () => void;
   openFreeImageStudio?: (modelId?: string | null) => void;
   openHome: () => void;
+  openExplore?: () => void;
   openHtmlCommunity?: () => void;
   openProfile?: (tab?: 'links' | 'saved' | 'following') => void;
   openAssets: () => void;

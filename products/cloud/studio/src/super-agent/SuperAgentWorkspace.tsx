@@ -691,7 +691,7 @@ function artifactToResourceAttachment(artifact: SuperAgentArtifact): SuperAgentR
 }
 
 export function SuperAgentWorkspace({
-  active, handoffDeferred = false, onKeepAliveStateChange, chatId, homeVisit,
+  active, handoffDeferred = false, onKeepAliveStateChange, chatId, homeVisit, newProjectVisit = null,
   requestedMode: routeMode = null,
   requestedModeExplicit = false,
   requestedDesignModule = null,
@@ -725,7 +725,7 @@ export function SuperAgentWorkspace({
   externalGameRemixSeed = null,
   externalSelectionSeed = null,
 }: {
-  active: boolean; handoffDeferred?: boolean; onKeepAliveStateChange?: (retained: boolean) => void; chatId: string | null; homeVisit?: number;
+  active: boolean; handoffDeferred?: boolean; onKeepAliveStateChange?: (retained: boolean) => void; chatId: string | null; homeVisit?: number; newProjectVisit?: number | null;
   requestedMode?: SuperAgentCreationModeId | null;
   requestedModeExplicit?: boolean;
   requestedDesignModule?: SuperAgentDesignModuleId | null;
@@ -846,30 +846,33 @@ export function SuperAgentWorkspace({
   }, []);
   // Only landing pages own studio drafts. A conversation, even one with no messages yet,
   // must never be filed under the studio that happened to open it.
-  const studio: DraftStudio | null = !active || chatId ? null
-    : requestedMode === 'game' || requestedMode === 'motion' || requestedMode === 'design' ? requestedMode
-    : requestedMode ? null : 'create';
+  const studio: DraftStudio | null = !active || chatId ? null : (requestedMode ?? 'create');
+  const isFeatureModeStudio = (value: DraftStudio | null): boolean =>
+    value !== null && value !== 'create' && value !== 'game' && value !== 'motion' && value !== 'design';
   // Account refreshes and guest-to-signed-in hydration keep live and parked studio drafts.
   // Retire drafts only when leaving a verified account/workspace (sign-out or workspace switch).
   const draftOwner = chatOwner === 'local' ? 'local' : `cloud:${getPrivateAccountLeaveEpoch()}`;
-  const composerScopeRef = useRef({ chatId, homeVisit, blankResetSeq, studio, active, draftOwner, key: 0 });
+  const composerScopeRef = useRef({ chatId, homeVisit, blankResetSeq, newProjectVisit, studio, active, draftOwner, key: 0 });
   const prev = composerScopeRef.current;
   // A mode-picker switch or Clear mode within feature modes keeps the current editor.
-  // Leaving Create or a vertical studio parks its draft and invalidates uploads.
-  const modeSwitch = active && prev.active && prev.studio === null && (studio === null || studio === 'create');
-  const reset = prev.homeVisit !== homeVisit || prev.blankResetSeq !== blankResetSeq || prev.draftOwner !== draftOwner;
-  const scopeChanged = reset || prev.chatId !== chatId || (!modeSwitch && prev.studio !== studio);
+  // Leaving Create, a feature mode, or a vertical studio parks its draft and invalidates uploads.
+  const modeSwitch = active && prev.active && isFeatureModeStudio(prev.studio) && (isFeatureModeStudio(studio) || studio === 'create')
+    && prev.newProjectVisit === newProjectVisit;
+  const baseReset = prev.homeVisit !== homeVisit || prev.blankResetSeq !== blankResetSeq || prev.draftOwner !== draftOwner;
+  const newProjectReset = newProjectVisit !== null && prev.newProjectVisit !== newProjectVisit;
   const pending = pendingMaterializedRef.current;
-  const materializedInPlace = !reset && prev.chatId === null && chatId !== null
+  const materializedInPlace = !baseReset && !newProjectReset && prev.chatId === null && chatId !== null
     && pending?.chatId === chatId && pending.fromScopeKey === prev.key;
+  const reset = baseReset || newProjectReset || (prev.newProjectVisit !== newProjectVisit && !materializedInPlace);
+  const scopeChanged = reset || prev.chatId !== chatId || (!modeSwitch && prev.studio !== studio);
   const composerScopeKey = scopeChanged && !materializedInPlace ? prev.key + 1 : prev.key;
   // A lazy route can suspend and be abandoned. Publish the scope only after commit,
   // or a retry of the still-visible route would clear its draft before we can save it.
   useLayoutEffect(() => {
     if (scopeChanged) pendingMaterializedRef.current = null;
     if (scopeChanged || !active) pendingCreatedChatIdRef.current = null;
-    composerScopeRef.current = { chatId, homeVisit, blankResetSeq, studio, active, draftOwner, key: composerScopeKey };
-  }, [chatId, homeVisit, blankResetSeq, studio, active, draftOwner, composerScopeKey, scopeChanged]);
+    composerScopeRef.current = { chatId, homeVisit, blankResetSeq, newProjectVisit, studio, active, draftOwner, key: composerScopeKey };
+  }, [chatId, homeVisit, blankResetSeq, newProjectVisit, studio, active, draftOwner, composerScopeKey, scopeChanged]);
   const [loadingChat, setLoadingChat] = useState(() => Boolean(active && chatId && !initialCachedChat));
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadFailureStatus, setLoadFailureStatus] = useState<number | null>(null);
@@ -970,15 +973,28 @@ export function SuperAgentWorkspace({
     try { writeStorage('session', key, String(open)); } catch { /* The current workspace still remembers the choice. */ }
   };
   const previousHomeVisit = useRef(homeVisit);
+  const previousNewProjectVisit = useRef(newProjectVisit);
   const [openTabIds, setOpenTabIds] = useState<string[]>([]);
   const [activeTabId, setActiveTabId] = useState<string>(NEW_VIEWER_TAB_ID);
   const handleSendRef = useRef<typeof handleSend | null>(null);
-  const instant = useInstantStarterPreview({ locale, t, cloudGuest, homeVisit, requestedMode, chatId, activeChat, handleSendRef, setOpenTabIds, setActiveTabId, newViewerTabId: NEW_VIEWER_TAB_ID, setViewerOpen, setViewerExpanded });
+  const instant = useInstantStarterPreview({ locale, t, cloudGuest, homeVisit: (homeVisit ?? 0) + (newProjectVisit ?? 0), requestedMode, chatId, activeChat, handleSendRef, setOpenTabIds, setActiveTabId, newViewerTabId: NEW_VIEWER_TAB_ID, setViewerOpen, setViewerExpanded });
   useEffect(() => {
     if (previousHomeVisit.current === homeVisit) return;
     previousHomeVisit.current = homeVisit; cancelVisualAutoPreviewRef.current(); pendingCreatedChatIdRef.current = null;
     setDraftSeed(null); setViewerOpen(false); setViewerExpanded(false); handledRequestedGameRef.current = null;
   }, [homeVisit]);
+  useEffect(() => {
+    if (previousNewProjectVisit.current === newProjectVisit) return;
+    previousNewProjectVisit.current = newProjectVisit;
+    if (!newProjectVisit) return;
+    cancelVisualAutoPreviewRef.current();
+    pendingCreatedChatIdRef.current = null;
+    setDraftSeed(null);
+    setViewerOpen(false);
+    setViewerExpanded(false);
+    handledRequestedGameRef.current = null;
+    setRequestedMineGame(null);
+  }, [newProjectVisit]);
   // Clear a one-shot mode seed once the route owns that mode so later Browser Back to `/agent` resets to CreationHome.
   useEffect(() => { if (draftSeed?.mode && requestedMode === draftSeed.mode) setDraftSeed(null); }, [draftSeed, requestedMode]);
   const viewerPaneId = useId();
@@ -2487,8 +2503,8 @@ export function SuperAgentWorkspace({
         // The server refuses a send with one of a fixed set of sentences, which are translated here.
         showToast(error instanceof Error ? t(error.message) : t('Could not start Super Agent'));
       }
-      // `false` asks the composer to restore the draft, which must not land in another conversation's composer.
-      return !scopeStillOwned();
+      // `false` asks the composer to restore the draft onto its originating draft slot when still empty.
+      return false;
     } finally {
       endSending();
     }
@@ -2552,7 +2568,7 @@ export function SuperAgentWorkspace({
       workingDir?: string;
     },
   ): Promise<boolean> => {
-    if (!activeChat) return false;
+    if (!activeChat || (routedChatIdRef.current && activeChat.id !== routedChatIdRef.current)) return false;
     beginSending();
     try {
       const res = await updateSuperAgentQueuedMessage(activeChat.id, queueId, {
@@ -5128,6 +5144,7 @@ export function SuperAgentWorkspace({
             draftStudio={studio} draftOwner={draftOwner}
             draftAccountUserId={chatOwner === 'local' ? 'local' : (!cloudGuest && activeTvAccount?.state === 'signed-in' && activeTvAccount.userId?.trim()) || null}
             homeVisit={homeVisit}
+            newProjectVisit={newProjectVisit}
             conversations={conversations}
             activeArtifacts={viewerArtifacts}
             requestedMode={requestedMode}

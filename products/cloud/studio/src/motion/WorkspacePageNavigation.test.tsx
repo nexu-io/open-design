@@ -1,5 +1,8 @@
 import { checkStarterSettings, checkSweepDismissal } from './motionNavigation.test-utils';
 import { mockDraftUpload, uploadDraftAttachment } from './workspaceDraftTestHelpers';
+import { typeInComposer } from '../super-agent/motionComposer.test-utils';
+import { getNearestEditorFromDOMNode, UNDO_COMMAND } from 'lexical';
+import { HOST_CAPABILITIES, hostOk, type UniversalHostBridge } from '../../../shared/desktop-contract';
 import { registerWorkspaceHeaderCases } from './workspaceHeaderCases';
 import { registerStudioRoutingConvergenceCases } from './studioRoutingConvergenceCases';
 import { loadWorkspaceSearchResults, workspaceMenuImports } from './workspaceFeatureImports';
@@ -20,7 +23,8 @@ import { editorProjectIdFromPath } from '../../../shared/spa-routes';
 import { apiUrl } from '../../../shared/api-paths';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
-import { workspaceHistoryIndex, writeWorkspaceHistory } from '../utils/workspaceHistory';
+import { setPrivateSwrIdentity } from './swrCache';
+import { navigateWorkspaceHistory, workspaceHistoryIndex, writeWorkspaceHistory } from '../utils/workspaceHistory';
 import { observeStudioSavedAt } from '../utils/studioSaveState';
 import { preloadAllWorkspacePages } from '../router/lazyPages';
 import { resetBannerDismissal } from './campaignAttribution';
@@ -176,9 +180,9 @@ beforeEach(() => {
   });
   vi.stubGlobal('fetch', fetcher);
 });
-afterEach(() => { act(() => root.unmount()); container.remove(); setCachedCloudDisklessMode(null); setCloudFeatureOverridesForTest(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); history.replaceState(null, '', '/'); });
+afterEach(() => { act(() => root.unmount()); container.remove(); setPrivateSwrIdentity(null); setCachedCloudDisklessMode(null); setCloudFeatureOverridesForTest(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.useRealTimers(); history.replaceState(null, '', '/'); });
 
-it.each(['/settings/account', '/settings/account?utm_source=campaign'])('returns home from a direct account entry at %s', async url => {
+it.each(['/settings/account', '/settings/account?utm_source=campaign'])('returns to /agent from a direct account entry at %s', async url => {
   history.replaceState(null, '', url);
   await mount();
 
@@ -186,8 +190,18 @@ it.each(['/settings/account', '/settings/account?utm_source=campaign'])('returns
   expect(home?.textContent).toBe('Back to home');
   await act(async () => home!.click());
 
-  expect(location.pathname).toBe('/explore');
-  expect(page().settings).toBeNull();
+  expect(location.pathname).toBe('/agent');
+  expect(page()).toMatchObject({ superAgent: true, settings: null });
+});
+
+it('returns to /agent when clicking Settings Back without an in-app source page', async () => {
+  history.replaceState(null, '', '/settings/subscription');
+  await mount();
+
+  await leaveSettings();
+
+  expect(location.pathname).toBe('/agent');
+  expect(page()).toMatchObject({ superAgent: true, settings: null });
 });
 
 it('cold-loads whitelisted semantic SPA path URLs directly into the requested surface', async () => {
@@ -599,8 +613,9 @@ it('keeps Assets and editor drafts mounted across page history and restores the 
   await click('New Brand Kit');
   expect(page().brandKit).toBe('new');
   await click('All brand kits'); await click('Close Brand Kit');
-  // Closing lands on home, whose top bar has no Library entry; the studio's app sidebar still has it.
-  expect(page().explore).toBe(true);
+  // Closing lands on default home (/agent).
+  expect(page().superAgent).toBe(true);
+  expect(location.pathname).toBe('/agent');
   await waitForMount(() => button('Motion Studio'), 'Motion Studio');
   await click('Motion Studio'); await click('Library');
   expect(page()).toMatchObject({ assets: true, settings: null, brandKit: null });
@@ -1914,7 +1929,8 @@ it('keeps the settings sidebar mounted across MCP, agent and provider sections',
   await mount(1);
   expect(container.querySelector('.om-settings-main a[download]')?.getAttribute('href')).toBe('/connect/config?host=claude');
   await leaveSettings();
-  expect(page()).toMatchObject({ explore: true, settings: null });
+  expect(page()).toMatchObject({ superAgent: true, explore: false, settings: null });
+  expect(location.pathname).toBe('/agent');
   await traverse(-1);
   expect(location.href).toBe(setupUrl);
   await openMcp();
@@ -2423,10 +2439,11 @@ it('does not restore the Skills trigger when navigating home via the wordmark', 
   expect(page().skills).toBe(true);
 
   const restoreFocus = vi.spyOn(skills, 'focus');
-  // The Skills page shows the top bar, whose wordmark goes back to the Explore home.
+  // The Skills page shows the top bar, whose wordmark goes back to default home (/agent).
   const wordmark = container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!;
   await act(async () => wordmark.click());
-  expect(page()).toMatchObject({ explore: true, superAgent: false, skills: false });
+  expect(page()).toMatchObject({ superAgent: true, explore: false, skills: false });
+  expect(location.pathname).toBe('/agent');
   expect(restoreFocus).not.toHaveBeenCalled();
 });
 
@@ -3062,6 +3079,1176 @@ it.each(['Create', 'Clear mode'])('handles the unsent draft and attachment when 
   expect(editor().textContent).toBe(attachedDraft);
   expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
 });
+
+it('preserves unsent audio prompt and uploaded attachment when returning Home via top-bar brand logo or Brand Kit close', async () => {
+  history.replaceState(null, '', '/agent?mode=audio');
+  mockDraftUpload(fetcher);
+  await mount();
+  await waitForMount(() => button('Product launch soundtrack'), 'audio starter');
+  await click('Product launch soundtrack');
+  const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  expect(editor().textContent).toContain('Compose an upbeat');
+  await uploadDraftAttachment(container);
+  await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded attachment');
+  const attachedDraft = editor().textContent;
+  expect(attachedDraft).toContain('notes.txt');
+
+  // Path 1: Visit standalone Explore, click the top-bar brand logo to return Home (/agent), then go Back to /agent?mode=audio.
+  await act(async () => writeWorkspaceHistory('/explore'));
+  expect(location.pathname).toBe('/explore');
+  await waitForMount(
+    () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'),
+    'top-bar brand logo',
+  );
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+  expect(location.pathname + location.search).toBe('/agent');
+  expect(page().superAgent).toBe(true);
+  await traverse(-1);
+  expect(location.pathname).toBe('/explore');
+  await traverse(-1);
+  expect(location.pathname + location.search).toBe('/agent?mode=audio');
+  expect(editor().textContent).toBe(attachedDraft);
+  expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+
+  // Path 2: Open Brand Kit, click Close Brand Kit to return Home (/agent), then go Back to /agent?mode=audio.
+  await accountAction('Brand Kit');
+  expect(page().settings).toBe('brand-kit');
+  await click('Close Brand Kit');
+  expect(location.pathname + location.search).toBe('/agent');
+  expect(page().superAgent).toBe(true);
+  await traverse(-1);
+  expect(page().settings).toBe('brand-kit');
+  await traverse(-1);
+  expect(location.pathname + location.search).toBe('/agent?mode=audio');
+  expect(editor().textContent).toBe(attachedDraft);
+  expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+});
+
+it.each([
+  ['Home', '/agent'],
+  ['Audio', '/agent?mode=audio'],
+  ['Coding', '/agent?mode=coding'],
+  ['Design', '/agent?mode=design'],
+  ['Motion', '/studios/motion'],
+] as const)('preserves unsent %s prompt and uploaded attachment across desktop File -> New Project', async (studioLabel, startUrl) => {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const bridge: UniversalHostBridge = {
+    info: async () => ({
+      hostKind: 'desktop', shellVersion: '1.0.0', contractVersion: '1.0.0',
+      platform: 'darwin', arch: 'arm64', releaseChannel: 'stable', isPackaged: true,
+    }),
+    capabilities: async () => [{ name: HOST_CAPABILITIES.WINDOW, version: '1.0.0', status: 'available' }],
+    invoke: async () => hostOk({}),
+    subscribe: (capability, event, callback) => {
+      const key = `${capability}:${event}`;
+      let set = listeners.get(key);
+      if (!set) { set = new Set(); listeners.set(key, set); }
+      set.add(callback);
+      return () => { set?.delete(callback); };
+    },
+  };
+  window.__OPENMOTION_HOST__ = bridge;
+  try {
+    history.replaceState(null, '', startUrl);
+    mockDraftUpload(fetcher);
+    await mount();
+    await waitForMount(
+      () => listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`)?.size,
+      'desktop menu subscription',
+    );
+    const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+    await waitForMount(editor, `${studioLabel} composer`);
+    const prompt = `${studioLabel} custom draft prompt`;
+    await typeInComposer(editor(), prompt);
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded attachment');
+    const attachedDraft = editor().textContent!;
+    expect(attachedDraft).toContain(prompt);
+    expect(attachedDraft).toContain('notes.txt');
+
+    const emitNewProject = async () => {
+      await act(async () => {
+        for (const cb of listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`) ?? []) cb('new-project');
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+    };
+
+    // File -> New Project opens a clean /agent composer.
+    await emitNewProject();
+    expect(location.pathname + location.search).toBe('/agent');
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+    expect(container.querySelector('.om-sa-composer-chips')).toBeNull();
+
+    if (studioLabel === 'Home') {
+      // Undo restores the outgoing Home prompt and uploaded attachment.
+      const lexicalEditor = getNearestEditorFromDOMNode(editor())!;
+      await act(async () => { lexicalEditor.dispatchCommand(UNDO_COMMAND, undefined); });
+      expect(editor().textContent).toBe(attachedDraft);
+      expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+
+      // A second New Project clears again, and Browser Back restores the original Home composer.
+      await emitNewProject();
+      expect(editor().textContent).toBe('');
+      expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+      await traverse(-1);
+      expect(location.pathname + location.search).toBe('/agent');
+      expect(editor().textContent).toBe(attachedDraft);
+      expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+
+      // Revisiting /agent after leaving a New Project also restores the preserved Home draft.
+      await emitNewProject();
+      expect(editor().textContent).toBe('');
+      await visitExplore();
+      await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+      expect(location.pathname + location.search).toBe('/agent');
+      expect(editor().textContent).toBe(attachedDraft);
+      expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+      return;
+    }
+
+    // Back restores the outgoing mode/studio prompt and attachment.
+    await traverse(-1);
+    expect(location.pathname + location.search).toBe(startUrl);
+    expect(editor().textContent).toBe(attachedDraft);
+    expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+
+    // Trigger New Project again and revisit the original route directly.
+    await emitNewProject();
+    expect(location.pathname + location.search).toBe('/agent');
+    expect(editor().textContent).toBe('');
+    await act(async () => writeWorkspaceHistory(startUrl));
+    expect(location.pathname + location.search).toBe(startUrl);
+    expect(editor().textContent).toBe(attachedDraft);
+    expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
+}, 20_000);
+
+it.each([
+  ['single-character', 'a'],
+  ['Unicode', '测试草稿 🎨 日本語'],
+  ['12000-character', 'x'.repeat(12_000)],
+] as const)('preserves %s follow-up prompt and pending upload while desktop File -> New Project opens its first conversation', async (_label, followUpPrompt) => {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const bridge: UniversalHostBridge = {
+    info: async () => ({
+      hostKind: 'desktop', shellVersion: '1.0.0', contractVersion: '1.0.0',
+      platform: 'darwin', arch: 'arm64', releaseChannel: 'stable', isPackaged: true,
+    }),
+    capabilities: async () => [{ name: HOST_CAPABILITIES.WINDOW, version: '1.0.0', status: 'available' }],
+    invoke: async () => hostOk({}),
+    subscribe: (capability, event, callback) => {
+      const key = `${capability}:${event}`;
+      let set = listeners.get(key);
+      if (!set) { set = new Set(); listeners.set(key, set); }
+      set.add(callback);
+      return () => { set?.delete(callback); };
+    },
+  };
+  window.__OPENMOTION_HOST__ = bridge;
+  try {
+    let resolveChat!: (res: Response) => void;
+    let resolveUpload!: (res: Response) => void;
+    let uploadSignal: AbortSignal | undefined;
+    const chatId = 'np-first-send-chat';
+    const createdChat = {
+      id: chatId,
+      title: 'New project chat',
+      engine: 'codex',
+      model: 'default',
+      intent: 'general',
+      permissionMode: 'auto',
+      createdAt: 1000,
+      updatedAt: 1000,
+      state: 'running',
+      messages: [{ id: 'm1', role: 'user', text: 'First message', createdAt: 1000 }],
+      artifacts: [],
+      approvals: [],
+    };
+    const baseFetcher = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
+      const { pathname } = new URL(input, location.origin);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (pathname.endsWith('/settings/agents')) {
+        return Response.json({
+          agents: [{ id: 'codex', label: 'Codex', icon: 'codex', installed: true, auth: 'signed-in', models: [{ id: 'gpt-5', label: 'GPT-5', reasoning: ['medium'] }] }],
+        });
+      }
+      if (pathname.endsWith('/agent-runtimes')) {
+        return Response.json({
+          localDirectAvailable: true,
+          runtimes: [{
+            id: 'local-direct', kind: 'local-direct', name: 'This computer', status: 'online',
+            agents: [{ id: 'codex', label: 'Codex', icon: 'codex', installed: true, auth: 'signed-in', models: [] }],
+            runnableAgentIds: ['codex'],
+          }],
+        });
+      }
+      if (pathname.endsWith('/super-agent/chats') && method === 'POST') {
+        return await new Promise<Response>(resolve => { resolveChat = resolve; });
+      }
+      if (pathname.endsWith(`/super-agent/chats/${chatId}`)) {
+        return Response.json({ conversation: createdChat });
+      }
+      if (pathname.endsWith('/super-agent/chats')) {
+        return Response.json({ conversations: [] });
+      }
+      if (pathname.endsWith('/super-agent/uploads') && method === 'POST') {
+        uploadSignal = init?.signal ?? undefined;
+        return await new Promise<Response>(resolve => { resolveUpload = resolve; });
+      }
+      return baseFetcher(input, init);
+    });
+
+    history.replaceState(null, '', '/agent');
+    await mount();
+    await waitForMount(() => listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`)?.size, 'desktop menu subscription');
+
+    await act(async () => {
+      for (const cb of listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`) ?? []) cb('new-project');
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+    await waitForMount(editor, 'New Project composer');
+    await typeInComposer(editor(), 'First message');
+    const sendButton = () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+    await waitForMount(() => !sendButton().disabled, 'enabled Send button');
+    await act(async () => { sendButton().click(); });
+    await waitForMount(() => typeof resolveChat === 'function', 'pending chat creation');
+
+    // Type a follow-up prompt and start uploading notes.txt before the conversation opens.
+    await typeInComposer(editor(), followUpPrompt);
+    await uploadDraftAttachment(container);
+    await waitForMount(() => typeof resolveUpload === 'function', 'pending notes.txt upload');
+    expect(uploadSignal?.aborted).toBe(false);
+
+    // Materialize the new conversation in-place, then let the upload complete.
+    await act(async () => {
+      resolveChat(Response.json({ conversation: createdChat, turnStarted: true }));
+    });
+    await waitForMount(() => location.pathname === `/agent/${chatId}`, 'materialized chat route');
+    expect(uploadSignal?.aborted).toBe(false);
+
+    await act(async () => {
+      resolveUpload(Response.json({
+        attachment: {
+          id: 'draft-upload', kind: 'file', title: 'notes.txt', subtitle: 'Uploaded file',
+          rootKey: 'upload', filePath: 'notes.txt', sizeBytes: 5, mimeType: 'text/plain',
+        },
+      }));
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'completed follow-up upload');
+    expect(editor().textContent).toContain(followUpPrompt);
+    expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
+}, 20_000);
+
+it('keeps desktop New Project drafts recoverable after Back -> Explore -> Home without overwriting another draft', async () => {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const bridge: UniversalHostBridge = {
+    info: async () => ({
+      hostKind: 'desktop', shellVersion: '1.0.0', contractVersion: '1.0.0',
+      platform: 'darwin', arch: 'arm64', releaseChannel: 'stable', isPackaged: true,
+    }),
+    capabilities: async () => [{ name: HOST_CAPABILITIES.WINDOW, version: '1.0.0', status: 'available' }],
+    invoke: async () => hostOk({}),
+    subscribe: (capability, event, callback) => {
+      const key = `${capability}:${event}`;
+      let set = listeners.get(key);
+      if (!set) { set = new Set(); listeners.set(key, set); }
+      set.add(callback);
+      return () => { set?.delete(callback); };
+    },
+  };
+  window.__OPENMOTION_HOST__ = bridge;
+  try {
+    history.replaceState(null, '', '/explore');
+    mockDraftUpload(fetcher);
+    await mount();
+    await waitForMount(() => listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`)?.size, 'desktop menu subscription');
+
+    const emitNewProject = async () => {
+      await act(async () => {
+        for (const cb of listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`) ?? []) cb('new-project');
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+    };
+    const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+
+    // 1. Start a New Project from Explore, enter prompt + upload notes.txt, go Back, visit Explore, and reopen Home.
+    await emitNewProject();
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(editor, 'New Project composer');
+    await typeInComposer(editor(), 'Orphaned new project draft');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded notes.txt');
+    const firstDraft = editor().textContent!;
+    expect(firstDraft).toContain('Orphaned new project draft');
+    expect(firstDraft).toContain('notes.txt');
+
+    await traverse(-1);
+    expect(location.pathname).toBe('/explore');
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered orphaned draft');
+    expect(editor().textContent).toBe(firstDraft);
+
+    // 2. With Home already holding a draft, a second New Project draft stays parked without overwriting Home.
+    await emitNewProject();
+    expect(editor().textContent).toBe('');
+    await typeInComposer(editor(), 'Second project draft');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'second upload');
+    const secondDraft = editor().textContent!;
+    expect(secondDraft).toContain('Second project draft');
+    expect(secondDraft).toContain('notes.txt');
+
+    await traverse(-1);
+    expect(location.pathname).toBe('/agent');
+    expect(editor().textContent).toBe(firstDraft);
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    expect(editor().textContent).toBe(firstDraft);
+
+    // 3. Once the Home draft is cleared, reopening Home recovers the parked second New Project draft.
+    await typeInComposer(editor(), '', { clear: true });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.om-sa-composer-chips .om-sa-chip-remove')?.click();
+    });
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered second draft');
+    expect(editor().textContent).toBe(secondDraft);
+
+    await typeInComposer(editor(), '', { clear: true });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.om-sa-composer-chips .om-sa-chip-remove')?.click();
+    });
+    expect(editor().textContent).toBe('');
+
+    // 4. Clicking sidebar Create / brand logo from an unsent New Project draft resets to a blank composer.
+    await emitNewProject();
+    expect(editor().textContent).toBe('');
+    await typeInComposer(editor(), 'New project draft to clear');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'third upload');
+    expect(editor().textContent).toContain('New project draft to clear');
+    await openNewTaskFromSidebar();
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+
+    await emitNewProject();
+    await typeInComposer(editor(), 'Another new project draft to clear');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'fourth upload');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-app-brand')!.click());
+    expect(location.pathname + location.search).toBe('/agent');
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+
+    // 5. Pushes passing `sources` without `newProjectVisit` must not leak the visit into history.
+    await emitNewProject();
+    await typeInComposer(editor(), 'Sources-push orphaned draft');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'fifth upload');
+    const sourcesDraft = editor().textContent!;
+    const newProjectIndex = workspaceHistoryIndex()!;
+    await act(async () => {
+      await navigateWorkspaceHistory('/explore', false, { page: null, settings: null });
+      for (let step = 0; step < 48; step++) {
+        await navigateWorkspaceHistory(step === 47 ? '/explore?medium=image' : (step % 2 === 0 ? '/assets' : '/explore'));
+      }
+    });
+    expect(location.pathname).toBe('/explore');
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    expect(workspaceHistoryIndex()).toBe(newProjectIndex + 50);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered after sources push');
+    expect(editor().textContent).toBe(sourcesDraft);
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
+}, 20_000);
+
+it('keeps desktop New Project drafts recoverable after 50-entry browser history eviction without overwriting another Home draft', async () => {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const bridge: UniversalHostBridge = {
+    info: async () => ({
+      hostKind: 'desktop', shellVersion: '1.0.0', contractVersion: '1.0.0',
+      platform: 'darwin', arch: 'arm64', releaseChannel: 'stable', isPackaged: true,
+    }),
+    capabilities: async () => [{ name: HOST_CAPABILITIES.WINDOW, version: '1.0.0', status: 'available' }],
+    invoke: async () => hostOk({}),
+    subscribe: (capability, event, callback) => {
+      const key = `${capability}:${event}`;
+      let set = listeners.get(key);
+      if (!set) { set = new Set(); listeners.set(key, set); }
+      set.add(callback);
+      return () => { set?.delete(callback); };
+    },
+  };
+  window.__OPENMOTION_HOST__ = bridge;
+  try {
+    history.replaceState(null, '', '/explore');
+    mockDraftUpload(fetcher);
+    await mount();
+    await waitForMount(() => listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`)?.size, 'desktop menu subscription');
+
+    const emitNewProject = async () => {
+      await act(async () => {
+        for (const cb of listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`) ?? []) cb('new-project');
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+    };
+    const pushHistoryEntries = async (count: number) => {
+      await act(async () => {
+        for (let i = 0; i < count; i++) {
+          await navigateWorkspaceHistory(i % 2 === 0 ? '/assets' : '/explore');
+        }
+      });
+    };
+    const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+
+    // 1. Start a New Project, enter prompt + upload notes.txt, navigate through 52 entries,
+    // step back 49 entries to the oldest reachable entry and branch, then reopen Home.
+    await emitNewProject();
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(editor, 'New Project composer');
+    await typeInComposer(editor(), 'Evicted new project draft');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded notes.txt');
+    const firstDraft = editor().textContent!;
+    expect(firstDraft).toContain('Evicted new project draft');
+    expect(firstDraft).toContain('notes.txt');
+
+    await pushHistoryEntries(52);
+    await traverse(-49);
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered evicted draft');
+    expect(editor().textContent).toBe(firstDraft);
+
+    // 2. With Home holding an existing draft, evicting a second New Project does not overwrite Home.
+    await emitNewProject();
+    expect(editor().textContent).toBe('');
+    await typeInComposer(editor(), 'Second evicted draft');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'second upload');
+    const secondDraft = editor().textContent!;
+    expect(secondDraft).toContain('Second evicted draft');
+    expect(secondDraft).toContain('notes.txt');
+
+    await pushHistoryEntries(52);
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    expect(editor().textContent).toBe(firstDraft);
+
+    // 3. Clearing the existing Home draft and reopening Home recovers the second evicted draft.
+    await typeInComposer(editor(), '', { clear: true });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.om-sa-composer-chips .om-sa-chip-remove')?.click();
+    });
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered second evicted draft');
+    expect(editor().textContent).toBe(secondDraft);
+
+    // 4. An attachment-only New Project draft also stays recoverable after 65-entry eviction without overwriting Home.
+    await emitNewProject();
+    expect(editor().textContent).toBe('');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'attachment-only upload');
+    const attachmentOnlyDraft = editor().textContent!;
+    expect(attachmentOnlyDraft).toContain('notes.txt');
+
+    await pushHistoryEntries(65);
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    expect(editor().textContent).toBe(secondDraft);
+
+    await typeInComposer(editor(), '', { clear: true });
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.om-sa-composer-chips .om-sa-chip-remove')?.click();
+    });
+    await visitExplore();
+    await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'recovered evicted attachment-only draft');
+    expect(editor().textContent).toBe(attachmentOnlyDraft);
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
+}, 20_000);
+
+it('keeps the original Home draft recoverable via Back and reopening Home after sidebar Create or brand logo resets a desktop New Project', async () => {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const bridge: UniversalHostBridge = {
+    info: async () => ({
+      hostKind: 'desktop', shellVersion: '1.0.0', contractVersion: '1.0.0',
+      platform: 'darwin', arch: 'arm64', releaseChannel: 'stable', isPackaged: true,
+    }),
+    capabilities: async () => [{ name: HOST_CAPABILITIES.WINDOW, version: '1.0.0', status: 'available' }],
+    invoke: async () => hostOk({}),
+    subscribe: (capability, event, callback) => {
+      const key = `${capability}:${event}`;
+      let set = listeners.get(key);
+      if (!set) { set = new Set(); listeners.set(key, set); }
+      set.add(callback);
+      return () => { set?.delete(callback); };
+    },
+  };
+  window.__OPENMOTION_HOST__ = bridge;
+  try {
+    history.replaceState(null, '', '/agent');
+    mockDraftUpload(fetcher);
+    await mount();
+    await waitForMount(() => listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`)?.size, 'desktop menu subscription');
+
+    const emitNewProject = async () => {
+      await act(async () => {
+        for (const cb of listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`) ?? []) cb('new-project');
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+    };
+    const clickSidebarBrand = async () => {
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-app-brand')!.click());
+    };
+    const reopenHomeViaExplore = async () => {
+      await visitExplore();
+      await waitForMount(() => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand'), 'top-bar brand logo');
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-home-topnav-brand')!.click());
+      expect(location.pathname).toBe('/agent');
+    };
+    const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+    await waitForMount(editor, 'Home composer');
+
+    // 1. Prompt + attachment Home draft survives New Project -> sidebar Create/brand reset across Back and reopening Home.
+    await typeInComposer(editor(), 'Original Home draft with file');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded Home notes.txt');
+    const homeWithFile = editor().textContent!;
+    expect(homeWithFile).toContain('Original Home draft with file');
+    expect(homeWithFile).toContain('notes.txt');
+
+    await emitNewProject();
+    expect(editor().textContent).toBe('');
+    await typeInComposer(editor(), 'Discarded New Project draft');
+    await openNewTaskFromSidebar();
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await traverse(-1);
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'restored Home attachment on Back after Create');
+    expect(editor().textContent).toBe(homeWithFile);
+
+    await emitNewProject();
+    await clickSidebarBrand();
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await traverse(-1);
+    expect(location.pathname).toBe('/agent');
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'restored Home attachment on Back after Brand');
+    expect(editor().textContent).toBe(homeWithFile);
+
+    await emitNewProject();
+    await openNewTaskFromSidebar();
+    expect(editor().textContent).toBe('');
+    await reopenHomeViaExplore();
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'restored Home attachment after reopening Home');
+    expect(editor().textContent).toBe(homeWithFile);
+
+    // 2. Text-only Home draft survives New Project -> sidebar Create/brand reset across Back and reopening Home.
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('.om-sa-composer-chips .om-sa-chip-remove')?.click();
+    });
+    await typeInComposer(editor(), 'Text-only Home draft', { clear: true });
+    expect(editor().textContent).toBe('Text-only Home draft');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+
+    await emitNewProject();
+    await clickSidebarBrand();
+    expect(editor().textContent).toBe('');
+    await traverse(-1);
+    expect(editor().textContent).toBe('Text-only Home draft');
+
+    await emitNewProject();
+    await openNewTaskFromSidebar();
+    expect(editor().textContent).toBe('');
+    await reopenHomeViaExplore();
+    expect(editor().textContent).toBe('Text-only Home draft');
+
+    // 3. Attachment-only Home draft survives New Project -> sidebar Create/brand reset across Back and reopening Home.
+    await typeInComposer(editor(), '', { clear: true });
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'attachment-only Home notes.txt');
+    const attachmentOnlyHome = editor().textContent!;
+    expect(attachmentOnlyHome).toContain('notes.txt');
+
+    await emitNewProject();
+    await openNewTaskFromSidebar();
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await traverse(-1);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'restored attachment-only Home draft on Back');
+    expect(editor().textContent).toBe(attachmentOnlyHome);
+
+    await emitNewProject();
+    await clickSidebarBrand();
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+    await reopenHomeViaExplore();
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'restored attachment-only Home draft on reopen');
+    expect(editor().textContent).toBe(attachmentOnlyHome);
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
+}, 20_000);
+
+it.each([
+  ['Audio', '/agent?mode=audio', 'Audio prompt that fails with 500'],
+  ['Coding', '/agent?mode=coding', 'Coding prompt that fails with 500'],
+  ['Audio 12k', '/agent?mode=audio', 'a'.repeat(12_000)],
+] as const)('recovers a failed %s submission on its originating draft after New Project before and after Back while preserving newer edits', async (_label, startUrl, promptText) => {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const bridge: UniversalHostBridge = {
+    info: async () => ({
+      hostKind: 'desktop', shellVersion: '1.0.0', contractVersion: '1.0.0',
+      platform: 'darwin', arch: 'arm64', releaseChannel: 'stable', isPackaged: true,
+    }),
+    capabilities: async () => [{ name: HOST_CAPABILITIES.WINDOW, version: '1.0.0', status: 'available' }],
+    invoke: async () => hostOk({}),
+    subscribe: (capability, event, callback) => {
+      const key = `${capability}:${event}`;
+      let set = listeners.get(key);
+      if (!set) { set = new Set(); listeners.set(key, set); }
+      set.add(callback);
+      return () => { set?.delete(callback); };
+    },
+  };
+  window.__OPENMOTION_HOST__ = bridge;
+  try {
+    const pendingCreateResolvers: Array<() => void> = [];
+    const baseFetcher = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
+      const { pathname } = new URL(input, location.origin);
+      const method = (init?.method ?? 'GET').toUpperCase();
+      if (pathname.endsWith('/settings/agents')) {
+        return Response.json({
+          agents: [{ id: 'codex', label: 'Codex', icon: 'codex', installed: true, auth: 'signed-in', models: [{ id: 'gpt-5', label: 'GPT-5', reasoning: ['medium'] }] }],
+        });
+      }
+      if (pathname.endsWith('/agent-runtimes')) {
+        return Response.json({
+          localDirectAvailable: true,
+          runtimes: [{
+            id: 'local-direct', kind: 'local-direct', name: 'This computer', status: 'online',
+            agents: [{ id: 'codex', label: 'Codex', icon: 'codex', installed: true, auth: 'signed-in', models: [] }],
+            runnableAgentIds: ['codex'],
+          }],
+        });
+      }
+      if (pathname.endsWith('/super-agent/chats') && method === 'POST') {
+        await new Promise<void>(resolve => { pendingCreateResolvers.push(resolve); });
+        return new Response(JSON.stringify({ error: 'Upstream failure' }), {
+          status: 500, headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      if (pathname.endsWith('/super-agent/chats')) {
+        return Response.json({ conversations: [] });
+      }
+      return baseFetcher(input, init);
+    });
+
+    history.replaceState(null, '', startUrl);
+    await mount();
+    await waitForMount(() => listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`)?.size, 'desktop menu subscription');
+
+    const emitNewProject = async () => {
+      await act(async () => {
+        for (const cb of listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`) ?? []) cb('new-project');
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+    };
+    const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+    const sendButton = () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+
+    // 1. Failure BEFORE Back: fail HTTP 500 while on New Project; New Project stays clean and Back restores the prompt.
+    await waitForMount(editor, 'originating mode composer');
+    await typeInComposer(editor(), promptText);
+    await waitForMount(() => !sendButton().disabled, 'enabled Send button');
+    await act(async () => { sendButton().click(); });
+    await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending chat creation (before Back)');
+
+    await emitNewProject();
+    expect(location.pathname).toBe('/agent');
+    expect(editor().textContent).toBe('');
+
+    await act(async () => {
+      pendingCreateResolvers.shift()!();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(editor().textContent).toBe('');
+
+    await traverse(-1);
+    expect(location.pathname + location.search).toBe(startUrl);
+    await waitForMount(() => editor().textContent === promptText, 'restored originating prompt on Back');
+    expect(editor().textContent).toBe(promptText);
+
+    // 2. Failure AFTER Back: return Back while pending, then fail HTTP 500 and verify live composer recovers.
+    await act(async () => { sendButton().click(); });
+    await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending chat creation (after Back)');
+
+    await emitNewProject();
+    await traverse(-1);
+    expect(location.pathname + location.search).toBe(startUrl);
+    expect(editor().textContent).toBe('');
+
+    await act(async () => {
+      pendingCreateResolvers.shift()!();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    await waitForMount(() => editor().textContent === promptText, 'restored originating prompt after Back');
+    expect(editor().textContent).toBe(promptText);
+
+    // 3. Preserves newer edits if user started typing a replacement on the originating composer before HTTP 500 resolves.
+    await act(async () => { sendButton().click(); });
+    await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending chat creation (newer edit guard)');
+
+    await emitNewProject();
+    await traverse(-1);
+    await typeInComposer(editor(), 'Newer edit in originating composer');
+
+    await act(async () => {
+      pendingCreateResolvers.shift()!();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(editor().textContent).toBe('Newer edit in originating composer');
+
+    // 4. Plain-Home explicit New task reset stays blank even if an earlier plain-Home send fails late.
+    await openNewTaskFromSidebar();
+    expect(location.pathname + location.search).toBe('/agent');
+    expect(editor().textContent).toBe('');
+    await typeInComposer(editor(), 'Plain Home prompt before reset');
+    await waitForMount(() => !sendButton().disabled, 'enabled Send button on plain Home');
+    await act(async () => { sendButton().click(); });
+    await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending chat creation on plain Home');
+    await openNewTaskFromSidebar();
+    expect(editor().textContent).toBe('');
+    await act(async () => {
+      pendingCreateResolvers.shift()!();
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(editor().textContent).toBe('');
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
+}, 20_000);
+
+it.each([
+  ['Audio', '/agent?mode=audio', 'explore', 'a'],
+  ['Audio', '/agent?mode=audio', 'brand-kit', 'a'.repeat(24_000)],
+  ['Audio attachment-only', '/agent?mode=audio', 'explore', ''],
+  ['Audio attachment-only', '/agent?mode=audio', 'brand-kit', ''],
+  ['Coding', '/agent?mode=coding', 'explore', 'Coding prompt across explore'],
+  ['Coding', '/agent?mode=coding', 'brand-kit', 'Coding prompt across brand kit'],
+  ['Coding attachment-only', '/agent?mode=coding', 'explore', ''],
+  ['Coding attachment-only', '/agent?mode=coding', 'brand-kit', ''],
+] as const)('recovers failed %s submission across %s when returning Back', async (_label, startUrl, destination, promptText) => {
+  setCachedCloudDisklessMode(true);
+  setCloudFeatureOverridesForTest({ brandKit: true });
+  mockDraftUpload(fetcher);
+  const pendingCreateResolvers: Array<() => void> = [];
+  const baseFetcher = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
+    const { pathname } = new URL(input, location.origin);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    if (pathname.endsWith('/account/summary')) {
+      return Response.json({
+        authenticated: true,
+        authMode: 'oidc',
+        user: { id: 'user-1', email: 'ada@example.com', displayName: 'Ada', appUserId: 'app-ada' },
+        plan: 'free',
+      });
+    }
+    if (pathname.endsWith('/agent-runtimes')) {
+      return Response.json({
+        deploymentMode: 'cloud',
+        localDirectAvailable: false,
+        runtimes: [{
+          id: 'pilot', kind: 'cloud', name: 'Pilot', status: 'online',
+          agents: [{ id: 'pilot', label: 'Pilot', icon: 'pilot', installed: true, auth: 'signed-in', models: [] }],
+          runnableAgentIds: ['pilot'],
+        }],
+      });
+    }
+    if (pathname.endsWith('/super-agent/chats') && method === 'POST') {
+      await new Promise<void>(resolve => { pendingCreateResolvers.push(resolve); });
+      return new Response(JSON.stringify({ error: 'Upstream failure' }), {
+        status: 500, headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (pathname.endsWith('/super-agent/chats')) {
+      return Response.json({ conversations: [] });
+    }
+    return baseFetcher(input, init);
+  });
+
+  history.replaceState(null, '', startUrl);
+  await mount();
+  const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  const sendButton = () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+
+  await waitForMount(editor, 'originating mode composer');
+  if (promptText) await typeInComposer(editor(), promptText);
+  await uploadDraftAttachment(container);
+  await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded attachment');
+  const expectedText = editor().textContent!;
+  await waitForMount(() => !sendButton().disabled, 'enabled Send button');
+  await act(async () => { sendButton().click(); });
+  await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending chat creation');
+
+  if (destination === 'explore') {
+    await click('Explore inspiration');
+    expect(location.pathname).toBe('/explore');
+  } else {
+    await waitForMount(() => button('Account menu'), 'account menu trigger');
+    await accountAction('Brand Kit');
+    expect(page().settings).toBe('brand-kit');
+  }
+
+  await act(async () => {
+    pendingCreateResolvers.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+
+  await traverse(-1);
+  expect(location.pathname + location.search).toBe(startUrl);
+  await waitForMount(() => editor().textContent === expectedText, 'restored prompt and attachment on Back');
+  expect(editor().textContent).toBe(expectedText);
+  expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+}, 20_000);
+
+it.each([
+  ['Audio', '/agent?mode=audio', 'audio'],
+  ['Coding', '/agent?mode=coding', 'coding'],
+] as const)('recovers failed %s submission even if workspace unmounts before HTTP 500 and preserves mode and newer edits on early return', async (_label, startUrl, expectedMode) => {
+  setCachedCloudDisklessMode(true);
+  setCloudFeatureOverridesForTest({ brandKit: true });
+  mockDraftUpload(fetcher);
+  const pendingCreateResolvers: Array<() => void> = [];
+  const baseFetcher = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
+    const { pathname } = new URL(input, location.origin);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    if (pathname.endsWith('/account/summary')) {
+      return Response.json({
+        authenticated: true,
+        authMode: 'oidc',
+        user: { id: 'user-1', email: 'ada@example.com', displayName: 'Ada', appUserId: 'app-ada' },
+        plan: 'free',
+      });
+    }
+    if (pathname.endsWith('/agent-runtimes')) {
+      return Response.json({
+        deploymentMode: 'cloud',
+        localDirectAvailable: false,
+        runtimes: [{
+          id: 'pilot', kind: 'cloud', name: 'Pilot', status: 'online',
+          agents: [{ id: 'pilot', label: 'Pilot', icon: 'pilot', installed: true, auth: 'signed-in', models: [] }],
+          runnableAgentIds: ['pilot'],
+        }],
+      });
+    }
+    if (pathname.endsWith('/super-agent/chats') && method === 'POST') {
+      await new Promise<void>(resolve => { pendingCreateResolvers.push(resolve); });
+      return new Response(JSON.stringify({ error: 'Upstream failure' }), {
+        status: 500, headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (pathname.endsWith('/super-agent/chats')) {
+      return Response.json({ conversations: [] });
+    }
+    return baseFetcher(input, init);
+  });
+
+  history.replaceState(null, '', startUrl);
+  await mount(0);
+  const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  const sendButton = () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+
+  // 1. Unmount workspace before HTTP 500 resolves -> remounting on originating route still restores draft.
+  await waitForMount(editor, 'originating mode composer');
+  await typeInComposer(editor(), `Pending ${_label} prompt`);
+  await uploadDraftAttachment(container);
+  await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded attachment');
+  const expectedText = editor().textContent!;
+  await waitForMount(() => !sendButton().disabled, 'enabled Send button');
+  await act(async () => { sendButton().click(); });
+  await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending chat creation (unmount)');
+
+  await click('Explore inspiration');
+  expect(location.pathname).toBe('/explore');
+  await act(async () => { root.unmount(); });
+  root = createRoot(container);
+
+  await act(async () => {
+    pendingCreateResolvers.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+
+  await traverse(-1);
+  expect(location.pathname + location.search).toBe(startUrl);
+  await mount(1);
+  await waitForMount(() => editor().textContent === expectedText, 'restored draft after workspace unmount');
+  expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+  expect(container.querySelector(`.om-sa-stream[data-mode="${expectedMode}"]`)).not.toBeNull();
+
+  // 2. Return before HTTP 500 resolves -> mode is retained; newer replacement edit is preserved when 500 lands.
+  await waitForMount(() => !sendButton().disabled, 're-enabled Send button');
+  await act(async () => { sendButton().click(); });
+  await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending chat creation (early return)');
+  await click('Explore inspiration');
+  expect(location.pathname).toBe('/explore');
+  await traverse(-1);
+  expect(location.pathname + location.search).toBe(startUrl);
+  await waitForMount(() => container.querySelector(`.om-sa-stream[data-mode="${expectedMode}"]`), 'retained mode on early return');
+  await typeInComposer(editor(), 'Replacement edit');
+  await act(async () => {
+    pendingCreateResolvers.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(editor().textContent).toBe('Replacement edit');
+  expect(container.querySelector(`.om-sa-stream[data-mode="${expectedMode}"]`)).not.toBeNull();
+}, 20_000);
+
+it.each([
+  ['sign-out', null],
+  ['workspace switch', { userId: 'user-1', workspaceId: 'ws-2' }],
+] as const)('clears editor Undo history after desktop New Project on %s', async (_label, nextOwner) => {
+  const listeners = new Map<string, Set<(payload: unknown) => void>>();
+  const bridge: UniversalHostBridge = {
+    info: async () => ({
+      hostKind: 'desktop', shellVersion: '1.0.0', contractVersion: '1.0.0',
+      platform: 'darwin', arch: 'arm64', releaseChannel: 'stable', isPackaged: true,
+    }),
+    capabilities: async () => [{ name: HOST_CAPABILITIES.WINDOW, version: '1.0.0', status: 'available' }],
+    invoke: async () => hostOk({}),
+    subscribe: (capability, event, callback) => {
+      const key = `${capability}:${event}`;
+      let set = listeners.get(key);
+      if (!set) { set = new Set(); listeners.set(key, set); }
+      set.add(callback);
+      return () => { set?.delete(callback); };
+    },
+  };
+  window.__OPENMOTION_HOST__ = bridge;
+  try {
+    setCachedCloudDisklessMode(true);
+    setPrivateSwrIdentity({ userId: 'user-1', workspaceId: 'ws-1' });
+    mockDraftUpload(fetcher);
+    const baseFetcher = fetcher.getMockImplementation()!;
+    fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
+      const { pathname } = new URL(input, location.origin);
+      if (pathname.endsWith('/account/summary')) {
+        return Response.json({
+          authenticated: true,
+          authMode: 'oidc',
+          user: { id: 'user-1', email: 'ada@example.com', displayName: 'Ada', appUserId: 'app-ada' },
+          plan: 'free',
+        });
+      }
+      return baseFetcher(input, init);
+    });
+    history.replaceState(null, '', '/agent');
+    await mount();
+    await waitForMount(() => listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`)?.size, 'desktop menu subscription');
+
+    const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+    await waitForMount(editor, 'Home composer');
+    await typeInComposer(editor(), 'Confidential synthetic draft');
+    await uploadDraftAttachment(container);
+    await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded attachment');
+    expect(editor().textContent).toContain('Confidential synthetic draft');
+    expect(editor().textContent).toContain('notes.txt');
+
+    // File -> New Project opens a second New Project visit while preserving Undo for the same owner.
+    await act(async () => {
+      for (const cb of listeners.get(`${HOST_CAPABILITIES.WINDOW}:menuAction`) ?? []) cb('new-project');
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(editor().textContent).toBe('');
+
+    // Changing owner (sign-out or workspace switch) while New Project is open must clear Lexical Undo history.
+    await act(async () => {
+      setPrivateSwrIdentity(nextOwner, nextOwner === null);
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    const lexicalEditor = getNearestEditorFromDOMNode(editor())!;
+    await act(async () => { lexicalEditor.dispatchCommand(UNDO_COMMAND, undefined); });
+    expect(editor().textContent).toBe('');
+    expect(editor().querySelector('.om-sa-inline-mention')).toBeNull();
+  } finally {
+    delete window.__OPENMOTION_HOST__;
+  }
+}, 20_000);
+
+it('visibly restores a failed Audio draft after Clear mode and ignores stale unmount failures over newer in-flight submits', async () => {
+  setCachedCloudDisklessMode(true);
+  mockDraftUpload(fetcher);
+  const pendingCreateResolvers: Array<() => void> = [];
+  const baseFetcher = fetcher.getMockImplementation()!;
+  fetcher.mockImplementation(async (input: string, init?: RequestInit) => {
+    const { pathname } = new URL(input, location.origin);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    if (pathname.endsWith('/account/summary')) {
+      return Response.json({
+        authenticated: true,
+        authMode: 'oidc',
+        user: { id: 'user-1', email: 'ada@example.com', displayName: 'Ada', appUserId: 'app-ada' },
+        plan: 'free',
+      });
+    }
+    if (pathname.endsWith('/agent-runtimes')) {
+      return Response.json({
+        deploymentMode: 'cloud',
+        localDirectAvailable: false,
+        runtimes: [{
+          id: 'pilot', kind: 'cloud', name: 'Pilot', status: 'online',
+          agents: [{ id: 'pilot', label: 'Pilot', icon: 'pilot', installed: true, auth: 'signed-in', models: [] }],
+          runnableAgentIds: ['pilot'],
+        }],
+      });
+    }
+    if (pathname.endsWith('/super-agent/chats') && method === 'POST') {
+      await new Promise<void>(resolve => { pendingCreateResolvers.push(resolve); });
+      return new Response(JSON.stringify({ error: 'Upstream failure' }), {
+        status: 500, headers: { 'Content-Type': 'application/json' },
+      });
+    }
+    if (pathname.endsWith('/super-agent/chats')) {
+      return Response.json({ conversations: [] });
+    }
+    return baseFetcher(input, init);
+  });
+
+  history.replaceState(null, '', '/agent?mode=audio');
+  await mount(0);
+  const editor = () => container.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  const sendButton = () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+
+  // 1. Return from Explore while pending, click Clear mode, then fail 500 -> visible Home composer restores prompt & attachment.
+  await waitForMount(editor, 'audio composer');
+  await typeInComposer(editor(), 'Audio draft cleared mode');
+  await uploadDraftAttachment(container);
+  await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded attachment');
+  const expectedClearedDraft = editor().textContent!;
+  await waitForMount(() => !sendButton().disabled, 'enabled Send button');
+  await act(async () => { sendButton().click(); });
+  await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending audio send');
+
+  await click('Explore inspiration');
+  await traverse(-1);
+  expect(location.pathname + location.search).toBe('/agent?mode=audio');
+  await waitForMount(() => button('Clear mode'), 'Clear mode button');
+  await click('Clear mode');
+  expect(location.pathname + location.search).toBe('/agent');
+  expect(editor().textContent).toBe('');
+
+  await act(async () => {
+    pendingCreateResolvers.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  await waitForMount(() => editor().textContent === expectedClearedDraft, 'visibly restored draft after Clear mode');
+  expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+
+  // 2. Unmount while old request is pending, remount and submit a newer prompt -> old 500 must not overwrite newer in-flight submit.
+  await act(async () => writeWorkspaceHistory('/agent?mode=coding'));
+  await waitForMount(() => container.querySelector('.om-sa-stream[data-mode="coding"]'), 'coding mode');
+  await typeInComposer(editor(), 'Old unmounted coding prompt');
+  await waitForMount(() => !sendButton().disabled, 'enabled Send button (old)');
+  await act(async () => { sendButton().click(); });
+  await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending old coding send');
+
+  await click('Explore inspiration');
+  await act(async () => { root.unmount(); });
+  root = createRoot(container);
+  await traverse(-1);
+  expect(location.pathname + location.search).toBe('/agent?mode=coding');
+  await mount(1);
+  await waitForMount(editor, 'remounted coding composer');
+  await typeInComposer(editor(), 'Newer in-flight coding prompt');
+  await waitForMount(() => !sendButton().disabled, 'enabled Send button (new)');
+  await act(async () => { sendButton().click(); });
+  await waitForMount(() => pendingCreateResolvers.length >= 2, 'pending new coding send');
+
+  // Settle OLD request with 500 while NEW request is still in-flight: composer must stay clear, not overwritten by old prompt.
+  await act(async () => {
+    pendingCreateResolvers.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(editor().textContent).toBe('');
+
+  // Settle NEW request with 500: restores the NEWER prompt, never the old one.
+  await act(async () => {
+    pendingCreateResolvers.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  await waitForMount(() => editor().textContent === 'Newer in-flight coding prompt', 'restored newer prompt');
+  expect(editor().textContent).toBe('Newer in-flight coding prompt');
+
+  // 3. Submit Audio prompt + attachment -> Explore -> Coding before HTTP 500 -> switch directly back to Audio (modeSwitch) -> restores immediately.
+  await act(async () => writeWorkspaceHistory('/agent?mode=audio'));
+  await waitForMount(() => container.querySelector('.om-sa-stream[data-mode="audio"]'), 'audio mode');
+  await typeInComposer(editor(), 'Direct mode-switch failed audio');
+  await uploadDraftAttachment(container);
+  await waitForMount(() => editor().querySelector('.om-sa-inline-mention'), 'uploaded audio attachment');
+  const expectedModeSwitchDraft = editor().textContent!;
+  await waitForMount(() => !sendButton().disabled, 'enabled Audio Send button');
+  await act(async () => { sendButton().click(); });
+  await waitForMount(() => pendingCreateResolvers.length >= 1, 'pending audio submit for modeSwitch');
+
+  await click('Explore inspiration');
+  await act(async () => writeWorkspaceHistory('/agent?mode=coding'));
+  await waitForMount(() => container.querySelector('.om-sa-stream[data-mode="coding"]'), 'coding mode before 500');
+  expect(editor().textContent).toBe('');
+
+  await act(async () => {
+    pendingCreateResolvers.shift()!();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(editor().textContent).toBe('');
+
+  await act(async () => writeWorkspaceHistory('/agent?mode=audio'));
+  await waitForMount(() => container.querySelector('.om-sa-stream[data-mode="audio"]'), 'returned directly to audio mode');
+  await waitForMount(() => editor().textContent === expectedModeSwitchDraft, 'restored failed Audio draft after modeSwitch');
+  expect(editor().querySelector('.om-sa-inline-mention')?.textContent).toContain('notes.txt');
+}, 20_000);
 
 it('keeps separate drafts across workspace destinations and direct visits to OpenAds', async () => {
   history.replaceState(null, '', '/agent');

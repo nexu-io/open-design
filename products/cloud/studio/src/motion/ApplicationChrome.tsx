@@ -102,7 +102,7 @@ export function workspaceSwitchExitHref(href: string): string | null {
     }
     if (url.searchParams.has('chat')) return '/agent';
     if (url.searchParams.has('designProject')) return '/studios/design';
-    if (url.searchParams.has('project') || /^#project\/.+/.test(url.hash)) return '/explore';
+    if (url.searchParams.has('project') || /^#project\/.+/.test(url.hash)) return '/agent';
     return null;
   } catch {
     return null;
