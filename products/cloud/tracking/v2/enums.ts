@@ -591,6 +591,9 @@ export const V2_ATTACHMENT_KINDS = [
 ] as const;
 export type V2AttachmentKind = (typeof V2_ATTACHMENT_KINDS)[number];
 
+export const V2_CHANNEL_PLATFORMS = ['feishu', 'discord', 'slack', 'other'] as const;
+export type V2ChannelPlatform = (typeof V2_CHANNEL_PLATFORMS)[number];
+
 export const V2_CANONICAL_TOOL_NAMES = [
   // OpenDesign Kernel v2 & MCP tools
   'opendesign_init',
@@ -940,6 +943,7 @@ const ENUM_GROUP_SPECS: readonly EnumGroupSpec[] = [
   { group: 'turn_failure_stage', scope: 'scoped', owner: 'opendesign', values: V2_TURN_FAILURE_STAGES },
   { group: 'turn_failure_code', scope: 'scoped', owner: 'opendesign', values: V2_TURN_FAILURE_CODES },
   { group: 'attachment_kind', scope: 'scoped', owner: 'opendesign', values: V2_ATTACHMENT_KINDS },
+  { group: 'channel_platform', scope: 'scoped', owner: 'opendesign', values: V2_CHANNEL_PLATFORMS },
   { group: 'tool_name', scope: 'scoped', owner: 'opendesign', values: V2_CANONICAL_TOOL_NAMES },
   { group: 'tool_failure_code', scope: 'scoped', owner: 'opendesign', values: V2_TOOL_FAILURE_CODES },
   { group: 'modality', scope: 'scoped', owner: 'opendesign', values: V2_MODALITIES },

@@ -717,6 +717,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
               attachment_count: jobAttachments.length,
               ...(jobAttachmentKinds ? { attachment_kinds: jobAttachmentKinds } : {}),
               model_id: jobModelId,
+              channel_platform: jobPlatform,
             });
           } else {
             const v2Failure = classifyOdiOrChannelTurnFailure(settlement.error, { platform: jobPlatform });
@@ -737,6 +738,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
               attachment_count: jobAttachments.length,
               ...(jobAttachmentKinds ? { attachment_kinds: jobAttachmentKinds } : {}),
               model_id: jobModelId,
+              channel_platform: jobPlatform,
             });
           }
         }
@@ -834,6 +836,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
             attachment_count: jobAttachments.length,
             ...(jobAttachmentKinds ? { attachment_kinds: jobAttachmentKinds } : {}),
             model_id: jobModelId,
+            channel_platform: jobPlatform,
           });
         } else if (res.state === 'cancelled') {
           deps.cloudTracking.trackTurnFinished(actor, {
@@ -850,6 +853,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
             attachment_count: jobAttachments.length,
             ...(jobAttachmentKinds ? { attachment_kinds: jobAttachmentKinds } : {}),
             model_id: jobModelId,
+            channel_platform: jobPlatform,
           });
         } else {
           deps.cloudTracking.trackTurnFinished(actor, {
@@ -866,6 +870,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
             attachment_count: jobAttachments.length,
             ...(jobAttachmentKinds ? { attachment_kinds: jobAttachmentKinds } : {}),
             model_id: jobModelId,
+            channel_platform: jobPlatform,
           });
         }
       }

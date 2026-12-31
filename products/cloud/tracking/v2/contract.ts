@@ -21,6 +21,7 @@ import {
   V2_BILLING_ROUTES,
   V2_CALLERS,
   V2_CANONICAL_TOOL_NAMES,
+  V2_CHANNEL_PLATFORMS,
   V2_CHECKOUT_FAILURE_CODES,
   V2_CHECKOUT_KINDS,
   V2_CLIENT_APPS,
@@ -80,6 +81,7 @@ import type {
   V2BillingRoute,
   V2Caller,
   V2CanonicalToolName,
+  V2ChannelPlatform,
   V2CheckoutFailureCode,
   V2CheckoutKind,
   V2ClientApp,
@@ -292,6 +294,7 @@ export interface V2TurnFinishedProps {
   cached_input_tokens?: number;
   output_tokens?: number;
   is_context_compacted?: boolean;
+  channel_platform?: V2ChannelPlatform;
 }
 
 export interface V2ToolCallFinishedProps {
@@ -758,6 +761,7 @@ export const V2_EVENT_SPECS: Readonly<Record<V2EventName, V2EventSpec>> = {
       cached_input_tokens: NONNEG_INT,
       output_tokens: NONNEG_INT,
       is_context_compacted: { type: 'boolean' },
+      channel_platform: { type: 'enum', enumValues: V2_CHANNEL_PLATFORMS, enumGroup: 'channel_platform' },
     },
   },
   tool_call_finished: {

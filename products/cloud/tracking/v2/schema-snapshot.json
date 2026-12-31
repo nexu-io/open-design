@@ -2781,6 +2781,17 @@
           "nullable": false,
           "min": 0
         },
+        "channel_platform": {
+          "type": "enum",
+          "required": false,
+          "nullable": false,
+          "enumValues": [
+            "feishu",
+            "discord",
+            "slack",
+            "other"
+          ]
+        },
         "chat_id": {
           "type": "string",
           "required": true,

@@ -38,7 +38,10 @@ import {
   logChannelStructured,
 } from '../channels/observability.ts';
 import type { CloudTrackingHandle, V2ServerActorContext } from '../cloud-tracking.ts';
-import { recordOdiTurnDuration } from '../observability/metrics.ts';
+import {
+  normalizeChannelMetricPlatform,
+  recordOdiTurnDuration,
+} from '../observability/metrics.ts';
 import { estimateTokens } from './archive-search.ts';
 import { isFatalBrainError, runOdiBrainTurn, type OdiBrainTurnOptions } from './brain.ts';
 import { generateProactiveBriefs } from './briefs.ts';
@@ -669,6 +672,7 @@ export function createPersonalAgentRuntime(deps: PersonalAgentRuntimeDeps) {
       // `cloud-turn-job-bridge.ts` emits the terminal `turn_finished` once the job settles
       // so the same user message is never double-counted.
       const deferToDurableChannelJob = Boolean(cloudMode && source.kind === 'channel' && result.dispatchedBackground);
+      const channelPlatform = source.kind === 'channel' ? normalizeChannelMetricPlatform(source.platform) : undefined;
       if (deps.cloudTracking && !deferToDurableChannelJob) {
         const actor = await resolveActor();
         const toolCalls = result.assistantMessage.toolCalls ?? [];
@@ -699,6 +703,7 @@ export function createPersonalAgentRuntime(deps: PersonalAgentRuntimeDeps) {
             attachment_count: attachments.length,
             ...(attachmentKinds ? { attachment_kinds: attachmentKinds } : {}),
             model_id: modelId,
+            ...(channelPlatform ? { channel_platform: channelPlatform } : {}),
           });
         } else if (workerState === 'cancelled') {
           deps.cloudTracking.trackTurnFinished(actor, {
@@ -716,6 +721,7 @@ export function createPersonalAgentRuntime(deps: PersonalAgentRuntimeDeps) {
             attachment_count: attachments.length,
             ...(attachmentKinds ? { attachment_kinds: attachmentKinds } : {}),
             model_id: modelId,
+            ...(channelPlatform ? { channel_platform: channelPlatform } : {}),
           });
         } else {
           deps.cloudTracking.trackTurnFinished(actor, {
@@ -733,6 +739,7 @@ export function createPersonalAgentRuntime(deps: PersonalAgentRuntimeDeps) {
             attachment_count: attachments.length,
             ...(attachmentKinds ? { attachment_kinds: attachmentKinds } : {}),
             model_id: modelId,
+            ...(channelPlatform ? { channel_platform: channelPlatform } : {}),
           });
         }
       }
@@ -759,6 +766,7 @@ export function createPersonalAgentRuntime(deps: PersonalAgentRuntimeDeps) {
         duration_ms: durationMs,
       });
       const deferToDurableChannelJob = Boolean(cloudMode && source.kind === 'channel' && brainDispatchedWorker);
+      const channelPlatform = source.kind === 'channel' ? normalizeChannelMetricPlatform(source.platform) : undefined;
       if (deps.cloudTracking && !deferToDurableChannelJob) {
         const actor = await resolveActor();
         if (isCancelled) {
@@ -776,6 +784,7 @@ export function createPersonalAgentRuntime(deps: PersonalAgentRuntimeDeps) {
             attachment_count: attachments.length,
             ...(attachmentKinds ? { attachment_kinds: attachmentKinds } : {}),
             model_id: modelId,
+            ...(channelPlatform ? { channel_platform: channelPlatform } : {}),
           });
         } else {
           deps.cloudTracking.trackTurnFinished(actor, {
@@ -795,6 +804,7 @@ export function createPersonalAgentRuntime(deps: PersonalAgentRuntimeDeps) {
             attachment_count: attachments.length,
             ...(attachmentKinds ? { attachment_kinds: attachmentKinds } : {}),
             model_id: modelId,
+            ...(channelPlatform ? { channel_platform: channelPlatform } : {}),
           });
         }
       }
