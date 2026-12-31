@@ -1,7 +1,7 @@
 import { OdiGuestLoginModal } from './personal-agent/OdiGuestLoginModal';
 import { type DrawerIntent, type GuestSettings, useOdiGuestLogin } from './personal-agent/useOdiGuestLogin';
 import { RouteBriefsContext, useUnsentContent, type RouteBriefs } from './unsentContent';
-import { useCallback, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
 import { recordPerformanceMetric } from '../../../packages/observability/browser';
 import type { ChannelPlatform, ChannelSummary } from '../../../shared/channels';
 import {
@@ -30,8 +30,18 @@ import { OdiMaterialProvider } from './personal-agent/OdiMaterial';
 import { PersonalAgentChatStream } from './personal-agent/PersonalAgentChatStream';
 import { OdiIdentity, useOdiIdentityTransition, useOdiReactions } from './personal-agent/OdiIdentity';
 import { PersonalAgentDock } from './personal-agent/PersonalAgentDock';
-import { PersonalAgentDrawer, type DrawerTab } from './personal-agent/PersonalAgentDrawer';
+import type { DrawerTab } from './personal-agent/PersonalAgentDrawer';
 import { PersonalAgentHeader } from './personal-agent/PersonalAgentHeader';
+
+import { preloadableComponent } from '../utils/preloadableComponent';
+
+const personalAgentDrawer = preloadableComponent(
+  () => import('./personal-agent/PersonalAgentDrawer').then(module => ({ default: module.PersonalAgentDrawer })),
+);
+export function preloadPersonalAgentDrawer(): Promise<void> {
+  return personalAgentDrawer.load().then(() => {});
+}
+const LazyPersonalAgentDrawer = personalAgentDrawer.Component;
 import {
   navigateInternal,
   normalizeSnapshot,
@@ -782,8 +792,9 @@ function PersonalAgentContent({
             if (e.target === e.currentTarget) closeDrawer();
           }}
         >
-          <PersonalAgentDrawer
-            key={guestDrawer ? 'guest' : drawerDraft ? 'retry' : 'account'}
+          <Suspense fallback={null}>
+            <LazyPersonalAgentDrawer
+              key={guestDrawer ? 'guest' : drawerDraft ? 'retry' : 'account'}
             drawerDraft={drawerDraft}
             savingSettings={savingSettings}
             onGuestView={guestDrawer ? tab => handleSignIn({ tab }) : undefined}
@@ -826,9 +837,10 @@ function PersonalAgentContent({
             onToggleScheduleComposer={setScheduleComposerOpen}
             onCreateSchedule={actions.handleCreateSchedule}
             onUpdateSchedule={actions.handleUpdateSchedule}
-            onRunScheduleNow={actions.handleRunScheduleNow}
-            onDeleteSchedule={actions.handleDeleteSchedule}
-          />
+              onRunScheduleNow={actions.handleRunScheduleNow}
+              onDeleteSchedule={actions.handleDeleteSchedule}
+            />
+          </Suspense>
         </div>
       )}
       <StudioToastViewport {...toast} />

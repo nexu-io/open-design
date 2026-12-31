@@ -466,7 +466,7 @@ export function ModelShowcaseGallery({
                   const kindLabel = t(isVideo ? 'Video template' : 'Image template');
                   const eagerPoster = rowIndex < 2;
                   const ambientFirstFold = Boolean(
-                    autoPlayFirstFold && active && eagerPoster && isVideo && item.video && !isXVideoUrl(item.video) && !activeCaseId && !reducedMotion,
+                    autoPlayFirstFold && active && rowIndex === 0 && colIndex < 2 && isVideo && item.video && !isXVideoUrl(item.video) && !activeCaseId && !reducedMotion,
                   );
                   const playingHoverVideo = Boolean(
                     isVideo && item.video && hoveredCaseId === item.id && !activeCaseId && !reducedMotion,

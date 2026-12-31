@@ -8,6 +8,36 @@ const waveformCache = new Map<string, number[]>();
 const inFlight = new Map<string, Promise<number[] | null>>();
 let activeCount = 0;
 const queue: Array<() => void> = [];
+let sharedAudioContext: AudioContext | null = null;
+let sharedAudioContextCloseTimer: number | null = null;
+
+function clearAudioContextIdleTimer() {
+  if (sharedAudioContextCloseTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(sharedAudioContextCloseTimer);
+    sharedAudioContextCloseTimer = null;
+  }
+}
+
+function acquireSharedAudioContext(Ctor: typeof AudioContext): AudioContext {
+  clearAudioContextIdleTimer();
+  if (!sharedAudioContext || sharedAudioContext.state === 'closed') {
+    sharedAudioContext = new Ctor();
+  }
+  return sharedAudioContext;
+}
+
+function scheduleSharedAudioContextCleanup() {
+  if (activeCount > 0 || queue.length > 0 || !sharedAudioContext || typeof window === 'undefined') return;
+  clearAudioContextIdleTimer();
+  sharedAudioContextCloseTimer = window.setTimeout(() => {
+    sharedAudioContextCloseTimer = null;
+    if (activeCount === 0 && queue.length === 0 && sharedAudioContext) {
+      const ctx = sharedAudioContext;
+      sharedAudioContext = null;
+      void ctx.close().catch(() => {});
+    }
+  }, 10_000);
+}
 
 function schedule<T>(task: () => Promise<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -19,6 +49,7 @@ function schedule<T>(task: () => Promise<T>): Promise<T> {
           activeCount--;
           const next = queue.shift();
           if (next) next();
+          else scheduleSharedAudioContextCleanup();
         });
     };
     if (activeCount < MAX_CONCURRENCY) run();
@@ -78,13 +109,12 @@ async function decodeWaveform(src: string): Promise<number[] | null> {
   const promise = schedule(async () => {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 15_000);
-    let ctx: AudioContext | undefined;
     try {
       const response = await fetch(src, { signal: controller.signal });
       if (!response.ok) return null;
       const arrayBuffer = await response.arrayBuffer();
       if (arrayBuffer.byteLength === 0) return null;
-      ctx = new Ctor();
+      const ctx = acquireSharedAudioContext(Ctor);
       const decoded = await ctx.decodeAudioData(arrayBuffer);
       const bars = computePeaksFromBuffer(decoded, TARGET_BARS);
       if (bars.length > 0) {
@@ -96,7 +126,6 @@ async function decodeWaveform(src: string): Promise<number[] | null> {
       return null;
     } finally {
       window.clearTimeout(timer);
-      if (ctx) void ctx.close().catch(() => {});
       inFlight.delete(src);
     }
   });

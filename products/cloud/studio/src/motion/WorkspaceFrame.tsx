@@ -198,18 +198,34 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const [agentHomeVisit, setAgentHomeVisit] = useState(0);
   const libraryOpen = useRef(libraryRequested);
   const libraryClosed = useRef(onLibraryClose); libraryClosed.current = onLibraryClose;
+  const lastSyncKeyRef = useRef<string | null>(null);
+  const lastSyncCapsRef = useRef<unknown>(undefined);
   useEffect(() => {
     const sync = (search: string, hash: string, pathname: string, locationState?: unknown) => {
-      const next = readWorkspacePage(search, hash, pathname, routeCapabilitiesRef.current ?? peekCachedGateway()?.capabilities);
+      const capabilities = routeCapabilitiesRef.current ?? peekCachedGateway()?.capabilities;
+      const syncKey = `${pathname}|${search}|${hash}`;
+      const nextSource = locationState !== undefined ? readLocationWorkspaceSource(locationState) : workspaceHistorySource();
+      if (lastSyncKeyRef.current === syncKey && lastSyncCapsRef.current === capabilities) {
+        startRouteTransition(() => {
+          setSelectedAgentMode(workspaceSelectedAgentMode());
+          setSource(previous => previous?.index === nextSource?.index
+            && previous?.href === nextSource?.href
+            && previous?.sidebarSearch === nextSource?.sidebarSearch ? previous : nextSource);
+        });
+        return;
+      }
+      lastSyncKeyRef.current = syncKey;
+      lastSyncCapsRef.current = capabilities;
+      const next = readWorkspacePage(search, hash, pathname, capabilities);
       if (libraryOpen.current && !next.templates) libraryClosed.current?.();
       libraryOpen.current = next.templates;
-      const nextSource = locationState !== undefined ? readLocationWorkspaceSource(locationState) : workspaceHistorySource();
-      setNavPage(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+      const nextSerialized = JSON.stringify(next);
+      setNavPage(previous => JSON.stringify(previous) === nextSerialized ? previous : next);
       startRouteTransition(() => {
         // Keep the mode metadata on the same route as the composer. An eager update
         // would reset the outgoing studio's options while the next page is loading.
         setSelectedAgentMode(workspaceSelectedAgentMode());
-        setPage(previous => JSON.stringify(previous) === JSON.stringify(next) ? previous : next);
+        setPage(previous => JSON.stringify(previous) === nextSerialized ? previous : next);
         setSource(previous => previous?.index === nextSource?.index
           && previous?.href === nextSource?.href
           && previous?.sidebarSearch === nextSource?.sidebarSearch ? previous : nextSource);
@@ -1274,21 +1290,35 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   useEffect(() => {
     const appEl = applicationRef.current;
     if (!appEl) return;
+    let lastTop = -1;
+    let rafId: number | null = null;
     const syncWorkspaceTop = () => {
       const workspaceEl = appEl.querySelector<HTMLElement>('.om-app-stage-body > .motion-workspace');
       if (!workspaceEl) return;
       const top = Math.max(0, Math.round(workspaceEl.getBoundingClientRect().top));
+      if (top === lastTop) return;
+      lastTop = top;
       document.documentElement.style.setProperty('--om-workspace-top', `${top}px`);
+    };
+    const scheduleSync = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(() => {
+        rafId = null;
+        syncWorkspaceTop();
+      });
     };
     syncWorkspaceTop();
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(syncWorkspaceTop);
+    const observer = new ResizeObserver(scheduleSync);
     observer.observe(appEl);
     const stage = appEl.querySelector('.om-app-stage');
     const workspaceElement = appEl.querySelector('.om-app-stage-body > .motion-workspace');
     if (stage) observer.observe(stage);
     if (workspaceElement) observer.observe(workspaceElement);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
   }, [bfBannerVisible, hostChrome]);
 
   const openGame = (gameId: string, mode?: 'sidebar-search') => {

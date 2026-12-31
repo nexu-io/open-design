@@ -547,6 +547,7 @@ test('OPEND-7962: removing a team member prunes stale local team on re-login and
     '/motion-api/account',
     createAccountRoutes({
       config,
+      cloudTools: [],
       authStore: store,
       amrIdentity,
       cache,
@@ -693,6 +694,7 @@ test('OPEND-8359: removing a member while their active browser session is on the
     '/motion-api/account',
     createAccountRoutes({
       config,
+      cloudTools: [],
       authStore: store,
       amrIdentity,
       cache,

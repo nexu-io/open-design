@@ -387,10 +387,10 @@ it('keeps the English cloud fallback and updates the document on a language swit
   expect(readLocale()).toBe('en');
   act(() => root.render(<I18nProvider><EditorState /></I18nProvider>));
   expect(document.documentElement.lang).toBe('en');
-  expect(document.title).toBe('OpenDesign — AI Game & Video Studio');
+  expect(document.title).toBe('OpenDesign — AI Creative Suite');
   act(() => host.querySelector('button')!.click());
   expect(document.documentElement.lang).toBe('zh-CN');
-  expect(document.title).toBe('OpenDesign — AI 游戏与视频创作工作室');
+  expect(document.title).toBe('OpenDesign — AI 创意套件');
   expect(readLocaleChoice()).toEqual({ locale: 'zh-CN', explicit: true });
   localStorage.clear();
   act(() => window.dispatchEvent(new StorageEvent('storage', { key: null })));

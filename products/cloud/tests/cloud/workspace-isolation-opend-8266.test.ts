@@ -161,6 +161,7 @@ test('M0: /motion-api/account/summary & /workspaces/switch sync newly invited AM
     '/motion-api/account',
     createAccountRoutes({
       config,
+      cloudTools: [],
       authStore: store,
       gateway: makeStubGateway(),
       amrIdentity,
@@ -450,6 +451,7 @@ test('OPEND-8676: locked/frozen workspace lifecycle overrides effectiveWriteAcce
     '/motion-api/account',
     createAccountRoutes({
       config,
+      cloudTools: [],
       authStore: store,
       gateway: makeStubGateway(),
       amrIdentity,

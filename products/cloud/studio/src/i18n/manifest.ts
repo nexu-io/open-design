@@ -93,7 +93,7 @@ export const I18N_EXTENSION_SOURCES: readonly I18nExtensionSource[] = [
   { kind: 'multi-locale-json', path: 'studio/src/i18n/canvas-ui.json', namespace: 'editor' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/fullscreen-ui.json', namespace: 'editor' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/timeline-hover-ui.json', namespace: 'editor' },
-  { kind: 'multi-locale-json', path: 'studio/src/i18n/model-hub-ui.json', namespace: 'model-hub' },
+  { kind: 'per-locale-dir', dir: 'studio/src/i18n/model-hub-ui', namespace: 'model-hub' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/design-ui.json', namespace: 'design' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/design-editor-ui.json', namespace: 'design' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/sound-studio-ui.json', namespace: 'assets' },
