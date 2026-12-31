@@ -219,6 +219,23 @@ const pickedText = (): string | null =>
 describe('QuestionFormView', () => {
   afterEach(() => cleanup());
 
+  it.each([
+    'text', 'textarea', 'number', 'date', 'time', 'datetime-local',
+    'url', 'email', 'tel', 'file', 'switch',
+  ] as const)('names the %s control after its question', (type) => {
+    const label = '设计需求';
+    const question = { id: 'brief', type, label, placeholder: 'Example' };
+    render(
+      <QuestionFormView
+        form={{ ...form, questions: [question] }}
+        interactive
+        onSubmit={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByLabelText(label)).toHaveAccessibleName(label);
+  });
+
   it.each(['radio', 'checkbox'] as const)('keeps %s descriptions inline without duplicating them in a native tooltip', type => {
     const describedForm: QuestionForm = {
       ...richForm, questions: richForm.questions.map(question => ({ ...question, type })),
