@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { setImmediate as tick } from "node:timers/promises";
-import { app, cleanDocument, dialog, pair, setup, studio } from "./account-fixture.ts";
+import { app, attachMenuNavigation, BrowserWindow, cleanDocument, dialog, pair, setup, studio } from "./account-fixture.ts";
 
 const budget = { timeout: 7000 };
 for (const action of ["close", "switch"]) for (const replace of [false, true]) {
@@ -328,5 +328,211 @@ for (const change of ["edit before confirmation", "edit during flush", "navigati
       assert.ok(win.isEnabled());
       assert.equal(f.runtime.getState().quit.phase, "Idle");
     }
+  });
+}
+
+async function stalledPreview(t, reason?: string) {
+  const { cancelLeave, isCloseProbe } = await import("../dist/close.js");
+  const f = await setup(t, true);
+  const win = f.window(), view = win.webContents;
+  cleanDocument(view);
+  BrowserWindow.getFocusedWindow = () => win;
+  const navigate = attachMenuNavigation(win, false, () => true);
+  const notices = [], prompts = [];
+  dialog.showMessageBox = async (_, options) => { notices.push(options.message); return { response: 0 }; };
+  dialog.showMessageBoxSync = (_, options) => { prompts.push(options.buttons[1]); return options.cancelId; };
+  // The preview hasn't answered beforeunload and Chromium hasn't finished the 204.
+  const pending = new Promise(() => {});
+  const loading = Promise.withResolvers<void>();
+  view.mainFrame.framesInSubtree.push({
+    executeJavaScript: async code => code === "window.closeDecision" ? pending : true,
+  });
+  const load = view.loadURL;
+  let probe;
+  view.loadURL = url => {
+    if (probe || !isCloseProbe(view, url)) return load(url);
+    probe = url;
+    return loading.promise;
+  };
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const project = { kind: "design", id: "coffee" };
+  navigate(project);
+  await tick();
+  assert.ok(probe);
+  if (reason) {
+    if (reason === "cancel") cancelLeave(win);
+    t.mock.timers.tick(reason === "cancel" ? 1001 : 5000);
+    await tick();
+  }
+  return { f, win, view, navigate, project, probe, loading, notices, prompts, isCloseProbe };
+}
+
+for (const action of ["retry", "quit", "cancel then quit with draft"]) {
+  it("recovers from a stalled preview leave check on " + action, budget, async t => {
+    const { f, win, view, navigate, project, probe, notices, prompts, isCloseProbe } = await stalledPreview(t);
+    const draft = action === "cancel then quit with draft";
+    if (!draft) t.mock.timers.tick(5000);
+    await tick();
+    assert.equal(notices.length, draft ? 0 : 1);
+    if (!draft) assert.match(notices[0], /not responding/);
+
+    cleanDocument(view, draft);
+    await view.loadURL(studio);
+    if (action === "retry") navigate(project);
+    else f.quit();
+    await tick();
+    // Quit cancels the menu action and can already be waiting for its 204.
+    if (draft) {
+      assert.deepEqual(prompts, []);
+      t.mock.timers.tick(1000);
+      await tick();
+    }
+    assert.deepEqual(prompts, draft ? ["Discard and leave"] : []);
+    assert.equal(isCloseProbe(view, probe), action !== "quit");
+    if (draft) {
+      assert.equal(view.getURL(), studio);
+      assert.equal(f.runtime.getState().quit.phase, "Idle");
+      assert.ok(win.isEnabled() && !win.isDestroyed());
+      cleanDocument(view);
+      f.quit();
+      assert.equal(await f.exited, 0);
+      assert.equal(isCloseProbe(view, probe), false);
+    } else if (action === "quit") {
+      assert.equal(f.runtime.getState().quit.phase, "Terminated");
+      assert.equal(await f.exited, 0);
+    } else {
+      assert.equal(notices.length, 1);
+      assert.equal(view.getURL(), studio + "design/projects/coffee");
+    }
+  });
+}
+
+for (const reason of ["timeout", "cancel"]) {
+  it("keeps a declined draft in the editor after a late probe failure: " + reason, budget, async t => {
+    const { view, navigate, project, probe, loading, prompts, isCloseProbe } = await stalledPreview(t, reason);
+    cleanDocument(view, true);
+    navigate(project);
+    await tick();
+    assert.deepEqual(prompts, ["Discard and leave"]);
+    view.emit("did-fail-load", {}, -2, "failed", probe, true);
+    loading.reject(Error("failed"));
+    await tick();
+    assert.equal(view.getURL(), studio);
+    assert.equal(isCloseProbe(view, probe), false);
+    navigate(project);
+    await tick();
+    assert.deepEqual(prompts, ["Discard and leave", "Discard and leave"]);
+  });
+
+  for (const stage of ["check", "load"]) it(`ignores a late probe start during the retry ${stage}: ${reason}`, budget, async t => {
+    const { navigateEditor } = await import("../dist/close.js");
+    const { win, view, probe, loading, prompts, isCloseProbe } = await stalledPreview(t, reason);
+    cleanDocument(view);
+    const destination = studio + "design/projects/coffee";
+    const start = url => view.emit("did-start-navigation", { url, isMainFrame: true, isSameDocument: false });
+    const load = view.loadURL;
+    let retry;
+    view.loadURL = url => {
+      if (isCloseProbe(view, url)) {
+        retry = url;
+        if (stage === "check") start(probe);
+      } else {
+        start(url);
+        if (stage === "load") start(probe);
+      }
+      return load(url);
+    };
+    assert.ok(await navigateEditor(win, () => true, () => view.loadURL(destination), { destination }));
+    assert.ok(retry);
+    assert.equal(view.getURL(), destination);
+    assert.deepEqual(prompts, []);
+    assert.equal(isCloseProbe(view, retry), false);
+    assert.equal(isCloseProbe(view, probe), true);
+    loading.resolve();
+    await tick();
+    assert.equal(isCloseProbe(view, probe), false);
+  });
+}
+
+// Electron reports the unfinished 204 as main-frame loading and holds isolated
+// calls until it ends. Only a newer navigation ends it here; stop() must not.
+async function pendingProbe(t, reason: string) {
+  const s = await stalledPreview(t, reason);
+  const { view, loading, isCloseProbe } = s;
+  cleanDocument(view);
+  await view.loadURL(studio);
+  let pending = true;
+  const end = () => { pending = false; };
+  const ended = loading.promise.then(end, end);
+  view.isLoadingMainFrame = () => pending;
+  view.stop = () => assert.fail("stop() aborts the page's own saves");
+  const run = view.executeJavaScriptInIsolatedWorld, load = view.loadURL;
+  let revision = 0;
+  view.executeJavaScriptInIsolatedWorld = async (world, scripts) => {
+    if (pending) await ended;
+    return scripts[0].code.includes("editRevision") ? revision : run(world, scripts);
+  };
+  view.loadURL = async url => {
+    if (isCloseProbe(view, url)) loading.reject(Error("ERR_ABORTED"));
+    return load(url);
+  };
+  const settle = async () => { for (let i = 0; i < 12; i++) await tick(); };
+  return { ...s, settle, edit: () => { revision++; } };
+}
+
+for (const reason of ["timeout", "cancel"]) {
+  it("retries cleanly while Electron still loads the abandoned probe: " + reason, budget, async t => {
+    const { view, navigate, project, prompts, settle } = await pendingProbe(t, reason);
+    navigate(project);
+    await settle();
+    assert.deepEqual(prompts, []);
+    assert.equal(view.getURL(), studio + "design/projects/coffee");
+  });
+
+  for (const saves of [true, false]) it(`settles drafts on quit while the abandoned probe loads: ${reason}, saves=${saves}`, budget, async t => {
+    const { f, win, view, prompts, notices, settle, edit } = await pendingProbe(t, reason);
+    let state = "unsaved", flushes = 0;
+    view.mainFrame.executeJavaScript = async code => {
+      if (code.includes("flush")) { flushes++; if (saves) state = "saved"; return null; }
+      return { state, revision: 1 };
+    };
+    notices.length = 0;
+    f.quit();
+    await settle();
+    assert.equal(flushes, 1);
+    if (saves) {
+      assert.deepEqual(prompts, []);
+      assert.equal(await f.exited, 0);
+      return;
+    }
+    const kept = () => {
+      assert.equal(view.getURL(), studio);
+      assert.equal(f.runtime.getState().quit.phase, "Idle");
+      assert.ok(win.isEnabled() && !win.isDestroyed());
+    };
+    assert.deepEqual(prompts, ["Discard and leave"]);
+    kept();
+
+    // Consent covers the revision it was asked about, not a later edit.
+    dialog.showMessageBoxSync = (_, options) => { prompts.push(options.buttons[1]); edit(); return 1; };
+    f.quit();
+    await settle();
+    assert.equal(prompts.length, 2);
+    assert.equal(notices.length, 1);
+    kept();
+    dialog.showMessageBoxSync = (_, options) => { prompts.push(options.buttons[1]); return options.cancelId; };
+    f.quit();
+    await settle();
+    assert.equal(prompts.length, 3);
+    kept();
+  });
+
+  it("still asks when a real navigation replaced the abandoned probe: " + reason, budget, async t => {
+    const { view, navigate, project, prompts, settle } = await pendingProbe(t, reason);
+    view.emit("did-start-navigation", { url: studio + "other", isMainFrame: true, isSameDocument: false });
+    navigate(project);
+    await settle();
+    assert.deepEqual(prompts, ["Discard and leave"]);
+    assert.equal(view.getURL(), studio);
   });
 }

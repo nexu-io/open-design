@@ -49,7 +49,7 @@ Recheck: changed frames, neighboring cuts, and new result
 Status: open or resolved with evidence
 ```
 
-Prioritize a small set of consequential defects per pass and reinspect after each repair. When repeated local changes fail, record what each attempt changed and reassess the cause, source control, material, or representation before trying again. Continue repairs within the user's authorization. Request user direction when progress depends on missing user information, a changed requirement, or additional authorization; report a concrete capability gap when available methods cannot resolve it. Stop iterating when the requested result passes. Document minor intentional tradeoffs and resolve blocking defects before claiming final completion.
+Group consequential defects into one repair pass, then recheck the affected shots and adjacent cuts. Re-export only when an observed defect materially prevents acceptance. If a blocker persists, reassess its cause and report any missing input, authorization, or capability. Once the requested result passes, deliver it and note any remaining minor tradeoffs.
 
 Scoped source edits are supported through revision-protected motion file writes; each cloud motion export renders a fresh snapshot of the whole composition. Reuse unaffected design decisions, not stale exported-file verification.
 

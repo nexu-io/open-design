@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { isIPv6 } from 'node:net';
+import { parse as parseDomain } from 'tldts';
 import type { HtmlCommunityItem, HtmlCommunitySeoEnrichment as Draft, SeoReviewReason } from '../../../shared/html-community.ts';
 
 export function acceptsSeoDraft(item: HtmlCommunityItem): boolean {
@@ -21,8 +23,21 @@ export function seoVersion(item: HtmlCommunityItem): string {
   ]);
 }
 
+function containsLink(text: string): boolean {
+  if (/:\/\/|www\.|(?:\d{1,3}\.){3}\d{1,3}/u.test(text)) return true;
+  if (text.includes(':') && text.match(/[a-f\d:]{2,}/g)?.some(isIPv6)) return true;
+  // Check each dotted label independently so sentence punctuation cannot hide a domain.
+  for (const [, suffix] of text.matchAll(/(?<=[\p{L}\p{N}-])\.(xn--[a-z0-9-]+|中国|公司|网络|[\p{L}\p{M}]+)/gu)) {
+    // Probe with a registrable label for *.ck and multi-level rules such as co.za.
+    if (suffix.startsWith('xn--') || parseDomain('co.' + suffix).isIcann) return true;
+    // Preserve the ASCII boundary in text like "example.com查看".
+    const ascii = suffix.match(/^[a-z]{2,}\b/u)?.[0];
+    if (ascii && ascii !== suffix && parseDomain('co.' + ascii).isIcann) return true;
+  }
+  return false;
+}
+
 const checks: [SeoReviewReason, RegExp][] = [
-  ['link', /(?:[a-z]+:\/\/|www\.|(?:[a-z0-9-]+\.)+(?:(?!js\b)[a-z]{2,24}\b|中国|公司|网络)|(?:\d{1,3}\.){3}\d{1,3})/u],
   ['contact', /@[\p{L}\d_]|(?:\d[ ().+-]*){7,}|(?:微信|微讯|联系方式|联系我|电话|邮箱|加群|公众号|客服号|社交账号)|\b(?:qq|wechat|telegram|whatsapp|instagram|discord|contact me|call me|dm me)\b/u],
   ['claim', /(?:稳赚|保赚|必赚|无风险|零风险|百分百|保证(?:收益|成功|回报|盈利)|限时暴富|绝对有效|100%\s*(?:有效|成功|保证|赚钱|guaranteed))|\b(?:guaranteed?|risk[ -]?free|instant riches|never fail|best in the world)\b/u],
   ['identity', /(?:官方|官网|授权代理|品牌认证|认证客服|正版授权|独家授权|认证账号|唯一指定)|\b(?:official|verified (?:account|partner)|authorized (?:dealer|partner)|support (?:team|center)|customer service)\b/u],
@@ -40,6 +55,7 @@ function reasonsFor(draft: Draft): SeoReviewReason[] {
   for (const field of text) {
     if (!field) continue;
     const normalized = field.normalize('NFKC').toLowerCase().replace(/[\p{Cf}\u034f\ufe00-\ufe0f]/gu, '').replace(/[。｡]/g, '.');
+    if (containsLink(normalized)) reasons.add('link');
     for (const [reason, pattern] of checks) if (pattern.test(normalized)) reasons.add(reason);
   }
   return [...reasons];

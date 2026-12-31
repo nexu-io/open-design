@@ -13,7 +13,7 @@ import {
   createMemoryRouter,
   type RouteObject,
 } from 'react-router';
-import { useI18n } from '../i18n/I18n';
+import { notifyRouteMetadataChange, useI18n } from '../i18n/I18n';
 import { isLocale, type Locale } from '../i18n/manifest';
 import { campaignPricingUrl, newCampaignEntryId, productCampaignSource } from '../motion/campaignAttribution';
 import { gameShellEnabled, gameShellTarget } from '../utils/gameShell';
@@ -264,6 +264,7 @@ export function createAppRouteObjects(shellElement: ReactNode): RouteObject[] {
         leaf('editor', 'editor'),
         leaf('editor/:projectId', 'editor'),
         leaf('404', 'not-found'),
+        leaf('asset-access', 'asset-access'),
         leaf('*', 'not-found'),
       ],
     },
@@ -324,6 +325,9 @@ function ShellSlot() {
     // Replace direct bookmarks so Back cannot bounce between the alias and the shell.
     if (target && target !== studioPathname() + location.search + location.hash) location.replace(publicUrl(target));
   }, [target]);
+  useEffect(() => {
+    notifyRouteMetadataChange();
+  }, [route.pathname]);
   if (target) return null;
   if (
     isPricingRedirectPath(route.pathname)

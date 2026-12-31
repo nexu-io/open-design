@@ -74,7 +74,7 @@ export const externalBillingTools = [
         modality: {
           type: 'string',
           enum: ['image', 'video', 'audio', 'all'],
-          description: 'Optional target modality to estimate task cost and USD balance shortfall.',
+          description: 'Optional modality for the summary. Task cost and shortfall are unknown without a request.',
         },
         locale: {
           type: 'string',
@@ -92,7 +92,7 @@ export const externalBillingTools = [
     name: 'create_topup_checkout',
     title: 'Create OpenDesign Upgrade / Top-Up Link',
     description:
-      `Generate a signed, workspace-bound 15-minute checkout shortlink for the next paid subscription (Plus $${MCP_PLAN_MONTHLY_PRICES.plus}/mo, Pro $${MCP_PLAN_MONTHLY_PRICES.pro}/mo, Max $${MCP_PLAN_MONTHLY_PRICES.max}/mo) or a $${DEFAULT_MCP_TOPUP_AMOUNT_USD} pay-as-you-go top-up, along with a structured billing card showing current USD balance, estimated cost, and shortfall. Present the returned checkoutUrl directly to the user.`,
+      `Generate a signed, workspace-bound 15-minute checkout shortlink for the next paid subscription (Plus $${MCP_PLAN_MONTHLY_PRICES.plus}/mo, Pro $${MCP_PLAN_MONTHLY_PRICES.pro}/mo, Max $${MCP_PLAN_MONTHLY_PRICES.max}/mo) or a $${DEFAULT_MCP_TOPUP_AMOUNT_USD} pay-as-you-go top-up, along with a structured billing card showing current USD balance. Present the returned checkoutUrl directly to the user.`,
     inputSchema: {
       type: 'object',
       additionalProperties: false,

@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { describe, onTestFinished, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameCard } from '../../../shared/game-contract';
 import { collectDirtyWorkspaceDrafts } from '../../../shared/workspace-switch-guard';
+import { bindVitePreloadErrorReload } from '../utils/chunkLoadRecovery';
 import { UnsentContent } from '../motion/unsentContent';
 import { AgentTasksProvider, useOptionalAgentTasks } from './AgentTasksContext';
 import type { SuperAgentArtifact, SuperAgentChat, SuperAgentChatSummary, SuperAgentResourceCatalog } from '../../../shared/super-agent';
@@ -582,14 +583,45 @@ describe('project conversation drafts', () => {
     clearSuperAgentCache();
   });
 
-  async function visit(chatId: string | null, active = Boolean(chatId)) {
+  async function visit(chatId: string | null, active = Boolean(chatId), mode?: 'design') {
     await act(async () => root.render(<I18nProvider initialLocale="en">
       <SuperAgentWorkspace active={active} chatId={chatId} onChatIdChange={vi.fn()}
+        requestedMode={mode} requestedDesignModule={mode ? 'prototype' : null}
         onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
         onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
     </I18nProvider>));
     await flush();
   }
+
+  it('keeps an unsent draft in another conversation when design panel warming fails', async () => {
+    await visit(CHAT_ID);
+    await typeInComposer(getComposerEditor(), 'Unsent revision');
+
+    const reload = vi.fn();
+    const dispose = bindVitePreloadErrorReload(window, { reload, storage: sessionStorage });
+    const failImport = vi.fn(() => {
+      const payload = new TypeError('Failed to fetch dynamically imported module');
+      window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload }));
+      throw payload;
+    });
+    // Reject during import resolution. Vitest wraps factory throws, but Vite
+    // dispatches the very same error object that rejects the import.
+    vi.doMock('./DesignSystemPalettePanels', () => ({
+      get then() { return failImport(); },
+    }));
+    onTestFinished(() => {
+      dispose();
+      vi.doUnmock('./DesignSystemPalettePanels');
+    });
+
+    await visit(null, true, 'design');
+    await act(async () => vi.dynamicImportSettled());
+    await flush();
+    expect(failImport).toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('Unsent revision');
+  });
 
   it('restores each conversation independently after leaving the workspace view', async () => {
     await visit(CHAT_ID);
@@ -4504,7 +4536,7 @@ it('keeps multiplayer games playable in the standalone catalog and sends the gam
     const gameCount = Number(gameTab.querySelector('.om-sa-tab-count')?.textContent);
     expect(container.querySelector('.om-sa-showcase-bar .om-sa-showcase-more')).toBeNull();
     expect(container.querySelector('.om-sa-showcase-bar .om-sa-game-bar-controls .om-sa-game-search')).toBeTruthy();
-    expect(container.querySelector('.om-sa-showcase-bar .om-sa-game-bar-controls .om-sa-game-sort')).toBeTruthy();
+    expect(container.querySelector('.om-sa-showcase-bar .om-sa-game-bar-controls .om-sa-game-sort')).toBeNull();
     expect(container.querySelectorAll('.om-sa-game-showcase-card').length).toBeLessThan(gameCount);
     while (container.querySelector<HTMLButtonElement>('.om-sa-load-more-btn')) {
       const loadMore = container.querySelector<HTMLButtonElement>('.om-sa-load-more-btn')!;
@@ -5843,7 +5875,7 @@ it('auto-enters Game mode when opened from Game Studio, plays games in Artifact 
   expect(container.querySelector('.om-sa-mode-hero')).toBeNull();
   expect(container.querySelector('.om-sa-stream-head')).toBeNull();
   expect(container.querySelector('.om-sa-game-search input')).toBeTruthy();
-  expect(container.querySelector('.om-sa-game-sort [role="combobox"]')).toBeTruthy();
+  expect(container.querySelector('.om-sa-game-sort [role="combobox"]')).toBeNull();
   const landscapeTile = container.querySelector<HTMLElement>('article.om-sa-game-tile[data-orientation="landscape"] .om-sa-game-tile-cover');
   const portraitTile = container.querySelector<HTMLElement>('article.om-sa-game-tile[data-orientation="portrait"] .om-sa-game-tile-cover');
   expect(landscapeTile?.style.aspectRatio).toBe(`${16 / 10} / 1`);
@@ -6063,33 +6095,7 @@ it('auto-enters Game mode when opened from Game Studio, plays games in Artifact 
   expect(container.querySelector('.om-sa-mode-showcase[data-game-layout="tabs"]')).toBeTruthy();
   expect(container.querySelector('.om-sa-game-deck')).toBeTruthy();
   expect(container.querySelector('.om-sa-mode-hero-copy h2')?.textContent).toBe('Create and ship playable ads, all in one place');
-
-  // Random play from the primary navigation opens the right-hand viewer directly on a game from the feed pool without creating a chat,
-  // and clicking "Next game" switches in-place cleanly without stacking extra tabs.
-  const randomPlay = container.querySelector<HTMLButtonElement>('.om-sa-game-showcase-nav .om-sa-game-bar-surprise')!;
-  expect(randomPlay.textContent).toBe('Play a random game');
-  await act(async () => randomPlay.click());
-  await flush();
-
-  const feedViewer = container.querySelector('.om-sa-viewer');
-  expect(feedViewer).toBeTruthy();
-  expect(feedViewer?.querySelector('[data-game-feed-stage]')).toBeTruthy();
-  expect(chatCreateCalls).toBe(0);
-  const firstFeedGameId = feedViewer?.querySelector('[data-game-feed-stage]')?.getAttribute('data-game-id');
-  expect(firstFeedGameId).toBeTruthy();
-  expect(feedViewer?.querySelector('.om-sa-game-tab-count')).toBeNull();
-
-  const nextFeedBtn = feedViewer?.querySelector<HTMLButtonElement>('button[aria-label="Next game"]')!;
-  expect(nextFeedBtn).toBeTruthy();
-  await act(async () => nextFeedBtn.click());
-  await flush();
-
-  const secondFeedGameId = feedViewer?.querySelector('[data-game-feed-stage]')?.getAttribute('data-game-id');
-  expect(secondFeedGameId).toBeTruthy();
-  expect(secondFeedGameId).not.toBe(firstFeedGameId);
-  expect(feedViewer?.querySelector('.om-sa-game-tab-count')).toBeNull();
-
-  await closeAllPreviewTabs();
+  expect(container.querySelector('.om-sa-game-showcase-nav .om-sa-game-bar-surprise')).toBeNull();
   expect(container.querySelector('.om-sa-viewer')).toBeNull();
 });
 

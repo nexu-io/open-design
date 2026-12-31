@@ -1,3 +1,4 @@
+import { NavBadge } from '../components/ui/NavBadge';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import { ConversationNameForm } from '../composer/ConversationTitle';
 import { resolveWorkspaceLink } from '../utils/workspaceLink';
@@ -102,6 +103,14 @@ function preloadSidebarFlyoutMenu(id: SidebarFlyoutId): void {
   if (id === 'image') void loadImageMegaMenu().catch(() => {});
   else if (id === 'video') void loadVideoMegaMenu().catch(() => {});
   else if (id === 'audio') void loadAudioNavMenu().catch(() => {});
+}
+
+/** Map a CreativeStudio sidebar entry to its real route-prefetch target instead of generic `'skills'`. */
+function resolveStudioPreloadTarget(studio: CreativeStudio): string {
+  if (studio.id === 'ads') return 'workflows';
+  if (studio.id === 'tv') return 'tv';
+  if (studio.id === 'game') return 'game';
+  return studio.surface === 'techniques' ? 'skills' : studio.id;
 }
 
 /** Preload lazy sidebar flyout menus (used by tests alongside `preloadAllWorkspaceSurfaces`). */
@@ -585,7 +594,9 @@ export function AppSidebar({
   showMediaShortcuts = true,
   showFooterAccount = false,
   visible = true,
+  pathname,
 }: AppNavigationProps & {
+  pathname?: string;
   searchNavigation?: Partial<WorkspaceSearchProps>;
   onCollapse: () => void;
   onAfterNavigate?: () => void;
@@ -968,10 +979,10 @@ export function AppSidebar({
       className="om-app-sidebar-item"
       ref={navView('nav_studio', shortDramaPosition, 'short_drama')}
       data-studio="short-drama"
-      data-badge={workspaceOnly ? 'NEW' : undefined}
       data-active={shortDramaActive || undefined}
       aria-current={shortDramaActive ? 'page' : undefined}
-      onPointerEnter={() => scheduleCloseFlyout(70)}
+      onPointerEnter={() => { scheduleCloseFlyout(70); prefetchStudioTarget('tv'); }}
+      onFocus={() => prefetchStudioTarget('tv')}
       onClick={() => {
         reportCreativeClick(trackingPage, 'creative_nav', 'nav_studio',
           { navTarget: 'short-drama', studio: 'short-drama', inOverflow: false },
@@ -981,6 +992,7 @@ export function AppSidebar({
     >
       <SidebarHoverIcon name="drama-slate-line" filled={shortDramaActive} />
       <span className="om-app-sidebar-item-label">{t('Film & Drama', undefined, 'sidebar')}</span>
+      {workspaceOnly && <NavBadge label="New" />}
     </Button>
   );
 
@@ -1058,7 +1070,7 @@ export function AppSidebar({
             {orderedStudios.map((studio, index) => {
               const active = isStudioActive(studio);
               const badge = 'navBadge' in studio && studio.navBadge !== 'Coming soon' ? studio.navBadge : undefined;
-              const preloadTarget = studio.surface === 'techniques' ? 'skills' : studio.id;
+              const preloadTarget = resolveStudioPreloadTarget(studio);
               return (
                 <div key={studio.id} className="om-sidebar-studios-entry">
                   <Button
@@ -1078,11 +1090,7 @@ export function AppSidebar({
                       <RemixIcon name={studio.icon} size={16} />
                     </span>
                     <span className="om-sidebar-studio-name">{sidebarStudioLabel(studio)}</span>
-                    {badge && (
-                      <span className="om-badge om-app-sidebar-badge" data-nav-badge={badge} lang="en">
-                        {badge}
-                      </span>
-                    )}
+                    {badge && <NavBadge label={badge} />}
                   </Button>
                 </div>
               );
@@ -1127,7 +1135,7 @@ export function AppSidebar({
   };
 
   const studioItemProps = (studio: CreativeStudio, position: number, active: boolean) => {
-    const preloadTarget = studio.surface === 'techniques' ? 'skills' : studio.id;
+    const preloadTarget = resolveStudioPreloadTarget(studio);
     return {
       ref: navView('nav_studio', position, studio.id),
       'data-active': active || undefined,
@@ -1318,7 +1326,7 @@ export function AppSidebar({
           </div>
         )}
         <SidebarOdiNav
-          odiActive={odiActive} conversations={conversations} onOpenOdi={onOpenOdi}
+          odiActive={odiActive} visible={visible} pathname={pathname} conversations={conversations} onOpenOdi={onOpenOdi}
           openSettings={openSettings} navigateAndClose={navigateAndClose} scheduleCloseFlyout={scheduleCloseFlyout}
         />
       </div>
@@ -1353,7 +1361,7 @@ export function AppSidebar({
               }}
             >
               <SidebarHoverIcon name="global-line" filled={isExploreActive} />
-              <span className="om-app-sidebar-item-label">{workspaceOnly ? t('Explore inspiration') : t('Explore')}</span>
+              <span className="om-app-sidebar-item-label">{t('Explore')}</span>
             </Button>
 
             {htmlCommunityAvailable() && (
@@ -1432,11 +1440,11 @@ export function AppSidebar({
                     type="button"
                     className="om-app-sidebar-item"
                     data-studio={studio.id}
-                    data-badge={studio.id === 'tv' ? 'NEW' : undefined}
                     {...studioItemProps(studio, index + 1, active)}
                   >
                     <SidebarHoverIcon name={WORKSPACE_STUDIO_ICONS[studio.id] ?? studio.icon} filled={active} />
                     <span className="om-app-sidebar-item-label">{sidebarStudioLabel(studio)}</span>
+                    {studio.id === 'tv' && <NavBadge label="New" />}
                   </Button>
                 );
               })}
@@ -1561,11 +1569,7 @@ export function AppSidebar({
                           <RemixIcon name={studio.icon} size={15} />
                         </span>
                         <span className="om-app-sidebar-item-label">{sidebarStudioLabel(studio)}</span>
-                        {badge && (
-                          <span className="om-badge om-app-sidebar-badge" data-nav-badge={badge} lang="en">
-                            {badge}
-                          </span>
-                        )}
+                        {badge && <NavBadge label={badge} />}
                       </Button>
                     </div>
                   );

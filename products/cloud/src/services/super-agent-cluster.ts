@@ -8,7 +8,8 @@ import type {
   SuperAgentOwnerCluster,
   SuperAgentStreamPacket,
 } from '../contracts/super-agent-cluster.ts';
-import type { EventBusListener } from '../infra/redis.ts';
+import type { EventBus } from '../contracts/events.ts';
+import { EventBusChannel } from '../infra/event-bus-channel.ts';
 import { PROCESS_TURN_HOLDER } from './agent-turns.ts';
 
 /** How long a queued message's session key stays in Redis waiting for its turn to drain. */
@@ -24,9 +25,7 @@ export interface SuperAgentClusterRedisHash {
   expire(key: string, seconds: number): Promise<unknown>;
 }
 
-export interface SuperAgentClusterEventBus {
-  publish(channel: string, payload: unknown): Promise<number>;
-  subscribe(channel: string, listener: EventBusListener): Promise<() => Promise<void>>;
+export interface SuperAgentClusterEventBus extends EventBus {
   /** Called when subscriptions are live again after a disconnect; messages published meanwhile were lost. */
   onReconnect?(listener: () => void): () => void;
 }
@@ -354,7 +353,7 @@ export function createRedisSuperAgentCluster(options: {
  */
 export function createMemorySuperAgentClusterHub() {
   const hashes = new Map<string, Map<string, string>>();
-  const channels = new Map<string, Set<EventBusListener>>();
+  const channels = new Map<string, EventBusChannel>();
   const reconnectListeners = new Set<() => void>();
 
   const redis: SuperAgentClusterRedisHash = {
@@ -394,13 +393,13 @@ export function createMemorySuperAgentClusterHub() {
 
   const eventBus: SuperAgentClusterEventBus = {
     async publish(channel, payload) {
-      const listeners = channels.get(channel);
+      const listeners = channels.get(channel)?.listeners;
       if (!listeners?.size) return 0;
       const serialized = JSON.stringify(payload);
-      const snapshot = [...listeners];
+      const snapshot = [...listeners.keys()];
       queueMicrotask(() => {
         for (const listener of snapshot) {
-          if (!channels.get(channel)?.has(listener)) continue;
+          if (!channels.get(channel)?.listeners.has(listener)) continue;
           try {
             listener(JSON.parse(serialized), channel);
           } catch {
@@ -410,19 +409,14 @@ export function createMemorySuperAgentClusterHub() {
       });
       return snapshot.length;
     },
-    async subscribe(channel, listener) {
-      let set = channels.get(channel);
-      if (!set) {
-        set = new Set();
-        channels.set(channel, set);
+    async subscribe(channel, listener, { signal } = {}) {
+      signal?.throwIfAborted();
+      let bucket = channels.get(channel);
+      if (!bucket) {
+        bucket = new EventBusChannel(async () => { channels.delete(channel); });
+        channels.set(channel, bucket);
       }
-      set.add(listener);
-      return async () => {
-        const current = channels.get(channel);
-        if (!current) return;
-        current.delete(listener);
-        if (!current.size) channels.delete(channel);
-      };
+      return bucket.subscribe(listener, signal);
     },
     onReconnect(listener) {
       reconnectListeners.add(listener);

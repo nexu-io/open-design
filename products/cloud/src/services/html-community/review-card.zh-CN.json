@@ -26,6 +26,7 @@
   "score": "自动评分",
   "findings": "提醒",
   "more": "还有 {count} 条提醒未显示",
+  "reviewTime": "{month} 月 {day} 日 {time}",
   "separator": "  ·  ",
   "expiredTitle": "这张审核卡已过期",
   "expiredHint": "作品已更新、撤回或在别处处理过。如果还需要审核，群里会有新卡片。",

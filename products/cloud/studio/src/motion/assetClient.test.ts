@@ -9,6 +9,9 @@ import {
   saveCachedAssetHistory,
   uploadLibraryAsset,
 } from './assetClient';
+import { findMediaStudio, findTechniqueStudio } from '../../../shared/studio-catalog';
+import { studioDestination } from './studioDestinations';
+import { requestStudioGeneration } from './studioAssetGeneration';
 import { gatewayRequest } from './gatewayClient';
 import { MAX_ASSET_BYTES } from '../../../shared/asset-limits';
 import { MULTIPART_DEFAULT_PART_BYTES, MULTIPART_STORAGE_PREFIX, MULTIPART_THRESHOLD_BYTES, UPLOAD_COMMIT_MAX_WAIT_MS } from '../hooks/cloudDirectUpload';
@@ -29,6 +32,30 @@ afterEach(() => {
   setPrivateSwrIdentity(null);
   window.localStorage.clear();
 });
+it.each([
+  ['design', 'image'], ['cinema', 'video'], ['sound', 'audio'],
+] as const)('tags only cloud %s generation matching %s', async (id, modality) => {
+  const studio = { destination: studioDestination(findMediaStudio(id)!) };
+  const args = { action: 'generate', modality, parameters: { mediaWorkbench: 'game' } };
+  setCachedCloudDisklessMode(true);
+  await requestStudioGeneration(studio, args);
+  expect(vi.mocked(gatewayRequest).mock.calls[0][2]).toEqual({
+    name: 'openmotion_assets_use', channel: 'gui', arguments: args, mediaWorkbench: id,
+  });
+
+  for (const other of ['image', 'video', 'audio', '3d']) {
+    if (other !== modality) await requestStudioGeneration(studio, { ...args, modality: other });
+  }
+  for (const action of ['retry_save', 'resume', 'status', 'cancel']) await assetRequest({ action, modality }, id);
+  await requestStudioGeneration(undefined, { ...args, mediaWorkbench: id });
+  await requestStudioGeneration({ destination: studioDestination(findTechniqueStudio('game')!) }, args);
+  setCachedCloudDisklessMode(false);
+  await requestStudioGeneration(studio, args);
+  for (const call of vi.mocked(gatewayRequest).mock.calls.slice(1)) {
+    expect(call[2]).not.toHaveProperty('mediaWorkbench');
+  }
+});
+
 it('only tags explicit Game generation outside the tool arguments', async () => {
   const args = { action: 'generate', modality: 'image', parameters: { mediaWorkbench: 'design' } };
   await assetRequest(args, 'game');

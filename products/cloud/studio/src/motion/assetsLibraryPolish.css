@@ -228,6 +228,8 @@
   border-radius: var(--motion-radius-md);
   background: var(--motion-raised);
   border: 1px solid var(--motion-border-subtle);
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 56px;
   transition: border-color var(--motion-duration-fast) ease, background-color var(--motion-duration-fast) ease;
 }
 .om-asset-list-row:hover {

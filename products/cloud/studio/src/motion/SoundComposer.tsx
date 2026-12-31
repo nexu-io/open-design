@@ -32,7 +32,7 @@ import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
 import { chosenParameterKeys, withCapabilityChoice } from './studioDraftChoices';
 import type { AssetDraft } from './AssetComposer';
-import { assetRequest } from './assetClient';
+import { requestStudioGeneration } from './studioAssetGeneration';
 import type { StudioCreation } from './CreativeWorkspace';
 import { GenerationModelPickers, CreationModelPicker } from './GenerationModelPickers';
 import { emptyParameters, requestParameters, type ParameterDraft } from './GenerationParameters';
@@ -99,6 +99,10 @@ export function SoundComposer({
   const { openModelSettings, openProviderSettings, openAccountSettings, openSubscriptionSettings } = useWorkspaceChrome();
   const home = studio.homeMediaControls;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  useEffect(() => {
+    if (!active) setSettingsOpen(false);
+    return () => setSettingsOpen(false);
+  }, [active]);
   const effectiveTab: SoundTabId = capabilityTabId ?? tabId;
   const modelId = studio.destination.model;
   const promptId = useId();
@@ -248,7 +252,7 @@ export function SoundComposer({
       const submittedPrompt = activeCapability
         ? buildCapabilityPrompt(activeCapability.id, draft.prompt, effectiveCapabilityOptions, runtimeCapabilities) || activeCapability.title
         : draft.prompt;
-      const result = await assetRequest<{ job: GenerationJob }>({
+      const result = await requestStudioGeneration(studio, {
         action: 'generate',
         requestId: crypto.randomUUID(),
         modality: 'audio',
@@ -643,12 +647,12 @@ export function SoundComposer({
         }}
         onChoose={chooseSoundModel}
       />
-    ) : hasPicker ? (
+    ) : hasPicker && (!home || active) ? (
       <CreationModelPicker
         layout={home ? 'dock' : 'default'}
         imageDock={home && {
           compact: true,
-          open: settingsOpen && active,
+          open: settingsOpen,
           onOpenChange: setSettingsOpen,
           preview: studio.guestPreview,
           autoSelected: false,

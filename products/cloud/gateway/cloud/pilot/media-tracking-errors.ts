@@ -2,6 +2,7 @@
  * Failure and upstream error classification helpers for Cloud Pilot media tracking (OPEND-7848).
  */
 import { sanitizeDiagnosticErrorSummary } from '../../../shared/cloud-tracking-bridge.ts';
+import { isMediaValidation422, MEDIA_VALIDATION_CODES } from '../../../shared/gateway.ts';
 import { CONCURRENCY_GATE_ERROR_CODES } from '../../../shared/monetization-gate.ts';
 import { sanitizeV2UpstreamErrorCode } from '../../../tracking/v2/contract.ts';
 import type {
@@ -110,14 +111,14 @@ const RISK_POLICY_CODES = new Set([
 ]);
 
 const INVALID_INPUT_CODES = new Set([
-  'invalid_request', 'invalid_parameters', 'invalid_input', 'invalid_filename',
+  'invalid_parameters', 'invalid_input', 'invalid_filename',
   'invalid_argument', 'invalid_arguments', 'invalid_batch', 'invalid_batch_count',
-  'invalid_prompt', 'missing_prompt', 'validation_failed', 'schema_validation_failed',
+  'invalid_prompt', 'missing_prompt', ...MEDIA_VALIDATION_CODES,
   'capability_model_incompatible', 'media_request_invalid', 'media_client_error',
   'media_conflict', 'quote_confirmation_required', 'reference_image_not_found',
   'asset_too_large', 'reference_too_large', 'reference_invalid_format',
   'unsupported_media_type', 'media_model_not_found', 'model_not_found',
-  'invalid_model', 'unknown_model', 'capability_not_found', 'prompt_too_long',
+  'invalid_model', 'unknown_model', 'capability_not_found',
 ]);
 
 const USER_RATE_LIMIT_CODES = new Set([
@@ -351,7 +352,7 @@ export function classifyPilotMediaFailure(
     AMR_MEDIA_ERROR_RE.exec(rawErrorText)?.[1] ??
     ''
   ).toLowerCase();
-  const { primaryCode, allCodes } = extractStructuredCodes(outputObj);
+  const { primaryCode, explicitUpstreamCode, allCodes } = extractStructuredCodes(outputObj);
   const leadingTextCode = extractLeadingTextCode(rawErrorText);
   const codeSet = new Set<string>(allCodes);
   if (leadingTextCode) codeSet.add(leadingTextCode);
@@ -589,6 +590,7 @@ export function classifyPilotMediaFailure(
     explicitCategory === 'invalid_request' ||
     explicitCategory === 'invalid_input' ||
     hasAnyCode(INVALID_INPUT_CODES) ||
+    isMediaValidation422(httpStatus, explicitUpstreamCode ?? explicitCode) ||
     lower.includes('invalid_parameters') ||
     lower.includes('asset_too_large') ||
     lower.includes('reference_too_large') ||

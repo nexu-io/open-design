@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
@@ -71,6 +72,7 @@ it('keeps the selected Seedance 2.6 ratio visible and submitted for a pinned ref
   };
   const container = document.createElement('div');
   document.body.append(container);
+  setCachedCloudDisklessMode(true);
   const root = createRoot(container);
   try {
     await act(async () => root.render(<AssetComposer
@@ -90,8 +92,9 @@ it('keeps the selected Seedance 2.6 ratio visible and submitted for a pinned ref
     await act(async () => container.querySelector<HTMLButtonElement>('.om-creation-submit-button')!.click());
     expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       parameters: expect.objectContaining({ ratio: '9:16' }), references: [reference],
-    }));
+    }), 'cinema');
   } finally {
+    setCachedCloudDisklessMode(null);
     await act(async () => root.unmount());
     container.remove();
   }

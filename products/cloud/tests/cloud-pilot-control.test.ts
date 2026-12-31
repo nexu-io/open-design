@@ -2409,6 +2409,7 @@ function streamRecorder() {
     writeHead() { return res; },
     write(chunk: string) {
       const fields = Object.fromEntries(chunk.trim().split('\n').map(line => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 2)]));
+      if (fields.event === 'ping') return true;
       frames.push({ ...(fields.id ? { id: fields.id } : {}), event: fields.event, data: fields.data });
       return true;
     },
@@ -4315,6 +4316,7 @@ function closeableStreamRecorder() {
       const fields = Object.fromEntries(
         chunk.trim().split('\n').map(line => [line.slice(0, line.indexOf(':')), line.slice(line.indexOf(':') + 2)]),
       );
+      if (fields.event === 'ping') return true;
       frames.push({ ...(fields.id ? { id: fields.id } : {}), event: fields.event, data: fields.data });
       return true;
     },

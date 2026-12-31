@@ -29,7 +29,7 @@ import { Popover } from '../components/ui/Popover';
 import { Skeleton } from '../components/ui/Skeleton';
 import { RemixIcon } from '../icons/RemixIcons';
 import { gatewayRequest, type Modality } from './gatewayClient';
-import { assetRequest } from './assetClient';
+import { requestStudioGeneration } from './studioAssetGeneration';
 import { SwapIcon } from '../icons/SwapIcon';
 import { AssetTaskHistory } from './AssetTaskHistory';
 import type { AssetChatSummary, AssetTaskMode } from './assetTasks';
@@ -92,7 +92,9 @@ import { RiAddLine, RiArrowDownSLine, RiArrowRightLine, RiChat1Line, RiCheckLine
 export interface AssetGuideExample { title: string; prompt: string; poster: string; clip?: string; posterAspect?: number }
 export interface AssetDraftSource { remixSource?: RemixSource; hubId?: string; templateId?: string; promptEdited?: boolean; initialPrompt?: string }
 export interface AssetDraft { submittedContentKey?: number; chosenModel?: string; chosenParameterKeys?: string[]; source?: AssetDraftSource; modality: Modality; prompt: string; capabilityOptions?: Record<string, string>; relight?: RelightChoices; videoChoices?: Record<string, string>; shotPreferences?: { aspect?: string; duration?: number }; preferredModel?: string; model?: string; parameters?: Record<string, unknown>; batchCount?: number; target?: { asset: LibraryAsset; versionId: string }; guideExample?: AssetGuideExample; references: { reference: AssetReference; name: string; isVideo?: boolean }[] }
-export function AssetComposer({ active, studio, composerLayout, dockHeader, dockCardRef, dockCollapsed = false, canCollapseDock = false, onDockCollapsedChange, draft, setDraft, promptAppliedToken = 0, agentReferences, setAgentReferences, jobs, showCurrentJob = true, mode, onMode, taskIds, history, selectingTask, onNew, onChatChanged, onChatStarted, onCancel, onView, onRetrySave, onResume, onRetryJob, onReference, onUploadReference, onUploadFiles, uploadingReferences = false, onCreated, onError, onInfo, onClose }: {
+export function AssetComposer({ active, studio, generationStudio = studio, composerLayout, dockHeader, dockCardRef, dockCollapsed = false, canCollapseDock = false, onDockCollapsedChange, draft, setDraft, promptAppliedToken = 0, agentReferences, setAgentReferences, jobs, showCurrentJob = true, mode, onMode, taskIds, history, selectingTask, onNew, onChatChanged, onChatStarted, onCancel, onView, onRetrySave, onResume, onRetryJob, onReference, onUploadReference, onUploadFiles, uploadingReferences = false, onCreated, onError, onInfo, onClose }: {
+  // An asset edit keeps its workbench, but uses the library form and catalog.
+  generationStudio?: Pick<StudioCreation, 'destination'>;
   active: boolean; studio?: StudioCreation; composerLayout?: 'sidebar' | 'dock'; dockHeader?: ReactNode; dockCardRef?: RefObject<HTMLDivElement | null>; dockCollapsed?: boolean; canCollapseDock?: boolean; onDockCollapsedChange?: (collapsed: boolean) => void; promptAppliedToken?: number; draft: AssetDraft; setDraft: Dispatch<SetStateAction<AssetDraft>>; jobs: GenerationJob[]; showCurrentJob?: boolean;
   agentReferences: AssetDraft['references']; setAgentReferences: (references: AssetDraft['references']) => void;
   mode: AssetTaskMode; onMode: (mode: AssetTaskMode) => void; taskIds: { direct?: string; agent?: string };
@@ -291,6 +293,17 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     ? Math.max(1, Math.min(4, Math.round(value)))
     : 1;
   const [mentionOpen, setMentionOpen] = useState(false);
+  const [featureSettingsOpen, setFeatureSettingsOpen] = useState(false);
+  useEffect(() => {
+    if (!active) {
+      setMentionOpen(false);
+      setFeatureSettingsOpen(false);
+    }
+    return () => {
+      setMentionOpen(false);
+      setFeatureSettingsOpen(false);
+    };
+  }, [active]);
   const [batchCount, setBatchCount] = useState(() => clampedBatchCount(draft.batchCount));
   const prevSceneIdRef = useRef(scene?.id);
   useEffect(() => {
@@ -555,7 +568,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       const requestIds = Array.from({ length: runCount }, () => crypto.randomUUID());
       if (!autoRetry && draft.modality === 'video') reportSeedanceRequests(requestIds, selected.modelId, sourceContext, v2Page, v2Scene, v2StudioCtx);
       if (!autoRetry && coveredByGrant && !submittedReferences.length) trackFreeGenerateClick(selected.modelId);
-      const createJob = (requestId: string) => assetRequest<{ job: GenerationJob }>({ ...baseRequest, requestId });
+      const createJob = (requestId: string) => requestStudioGeneration(generationStudio, { ...baseRequest, requestId });
       if (runCount <= 1) {
         const result = await createJob(requestIds[0]);
         trackNb3GiftJob(result.job.id, jobScope);
@@ -767,7 +780,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       }
     },
   };
-  const mentionTrigger = isVideoSidebar && draft.references.length > 0 && (
+  const mentionTrigger = isVideoSidebar && draft.references.length > 0 && active && (
     <Popover
       side="right"
       align="start"
@@ -1080,6 +1093,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
     parametersTitle={studio?.homeMediaControls ? t('Generation parameters') : undefined}
     renderImagePicker={isDock && studio ? settings => renderModelPicker({
       ...settings,
+      open: active && settings.open,
       anchor: dockCardRef,
       automatic: resolvedModels.automatic,
       autoSelected: !modelId,
@@ -1452,8 +1466,8 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
       {videoFeatureRule ? <RiSettings3Line size={15} /> : <RiSunLine size={15} />}
       {settingsLabel}<RiArrowDownSLine size={14} />
     </Button>;
-    const featureControl = (feature === 'relight' || (home && videoFeatureRule)) && (home ? (
-      <Popover trigger={featureTrigger} side="top" align="start" initialFocus={false} aria-label={settingsLabel}
+    const featureControl = (feature === 'relight' || (home && videoFeatureRule)) && (home ? (active ? (
+      <Popover open={featureSettingsOpen} onOpenChange={setFeatureSettingsOpen} trigger={featureTrigger} side="top" align="start" initialFocus={false} aria-label={settingsLabel}
         className="om-sa-mode-popover om-sa-params-popover om-parameter-popover om-sa-motion-settings om-home-lighting">
         <div className="om-sa-mode-menu" data-video-feature={videoFeature}>
           <div className="om-sa-mode-menu-head"><span className="om-sa-popover-label">{videoFeatureRule ? t(scene!.label) : t('Parameters')}</span></div>
@@ -1472,7 +1486,7 @@ export function AssetComposer({ active, studio, composerLayout, dockHeader, dock
           {renderFeatureFields()}
         </div>
       </Popover>
-    ) : (
+    ) : featureTrigger) : (
       <Popover trigger={featureTrigger} side="top" align="start" initialFocus={false} aria-label={t('Lighting settings')}
         className={cn('om-image-settings-popover om-relight-popover', formPopupClass)}>
         {renderFeatureFields()}

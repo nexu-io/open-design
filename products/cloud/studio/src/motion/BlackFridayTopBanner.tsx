@@ -111,6 +111,8 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   const isUltra = account?.state === 'signed-in' && !account.billingUnavailable && isUltraPlanTier(account.plan);
   const isTeamNonOwner = account?.state === 'signed-in' && resolveWorkspaceBillingNotice(account).isTeamNonOwner;
   const bannerRef = useRef<HTMLElement>(null);
+  const pointerRafRef = useRef<number | null>(null);
+  const pendingPointerXRef = useRef<number | null>(null);
   const { content: placements, status: cmsStatus } = useGlobalPlacementsState(locale);
   const startedColdRef = useRef(cmsStatus === 'loading');
   const cmsNotices = filterActivePlacementItems(placements?.topNotices?.items, 'opengame');
@@ -121,6 +123,7 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   const cmsHidden = cmsPending || cmsEmpty;
   const bannerHidden = isUltra || isTeamNonOwner || cmsHidden || readiness !== 'ready';
   const [slideIndex, setSlideIndex] = useState(0);
+  const [slidePhase, setSlidePhase] = useState<'idle' | 'leaving' | 'entering'>('idle');
   const [rotationPaused, setRotationPaused] = useState(false);
   const activeCmsNotice = cmsNotices.length > 0 ? cmsNotices[slideIndex % cmsNotices.length] : null;
   const rotationMs = Math.max(1000, placements?.topNotices?.rotationMs ?? 5000);
@@ -133,12 +136,33 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
 
   useEffect(() => {
     if (bannerHidden || cmsNotices.length < 2 || rotationPaused) return;
+    let swapTimer: number | undefined;
+    let settleTimer: number | undefined;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const timer = window.setInterval(() => {
-      if (!document.hidden) {
+      if (document.hidden) return;
+      if (reducedMotion) {
         setSlideIndex((idx) => (idx + 1) % cmsNotices.length);
+        return;
       }
+      setSlidePhase('leaving');
+      swapTimer = window.setTimeout(() => {
+        setSlideIndex((idx) => (idx + 1) % cmsNotices.length);
+        setSlidePhase('entering');
+        settleTimer = window.setTimeout(() => {
+          setSlidePhase('idle');
+        }, 380);
+      }, 190);
     }, rotationMs);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      if (swapTimer !== undefined) window.clearTimeout(swapTimer);
+      if (settleTimer !== undefined) window.clearTimeout(settleTimer);
+      setSlidePhase('idle');
+    };
   }, [bannerHidden, cmsNotices.length, rotationMs, rotationPaused]);
 
   // Publish the banner's rendered height on its host container so first-screen layouts below it
@@ -214,6 +238,13 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   // Only tick parent state every second when a Shadow DOM placement embeds a countdown
   // or when the native leaf countdown is hidden (so campaign expiration still triggers).
   const parentCountdown = useCampaignCountdown(!bannerHidden && (shadowNeedsCountdown || Boolean(cmsOverride) || !showCountdown), onExpire);
+
+  useEffect(() => () => {
+    if (pointerRafRef.current !== null) {
+      window.cancelAnimationFrame(pointerRafRef.current);
+      pointerRafRef.current = null;
+    }
+  }, []);
 
   if (bannerHidden) return null;
 
@@ -318,29 +349,56 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
   };
   const dismissible = activeCmsNotice?.dismissible !== false;
   const ctaTargetProps = cmsCta?.openInNewTab ? { target: '_blank', rel: 'noopener noreferrer' } : pricingLinkTargetProps();
-  const offerClassName = cmsNotices.length > 1 ? `${styles.offer} ${styles.offerRotating}` : styles.offer;
+  const isCustomTheme = activeCmsNotice?.theme?.preset === 'custom';
+  const showSlateHalo = !cmsOverride && !isCustomTheme;
 
   return (
     <aside
       ref={bannerRef}
       className={startedColdRef.current ? `${styles.banner} ${styles.bannerColdReveal}` : styles.banner}
       data-bf-top-banner="true"
+      data-custom-theme={isCustomTheme ? 'true' : undefined}
       data-tracert-expo=""
       data-tracert-spm-c={spmC}
       aria-label={copy.aria}
       style={
-        activeCmsNotice?.theme?.preset === 'custom'
+        isCustomTheme
           ? {
-              ...(activeCmsNotice.theme.backgroundColor ? { background: activeCmsNotice.theme.backgroundColor } : {}),
-              ...(activeCmsNotice.theme.textColor ? { color: activeCmsNotice.theme.textColor } : {}),
+              ...(activeCmsNotice?.theme?.backgroundColor ? { background: activeCmsNotice.theme.backgroundColor } : {}),
+              ...(activeCmsNotice?.theme?.textColor ? { color: activeCmsNotice.theme.textColor } : {}),
             }
           : undefined
       }
+      onMouseMove={showSlateHalo ? (event => {
+        pendingPointerXRef.current = event.clientX;
+        if (pointerRafRef.current !== null) return;
+        pointerRafRef.current = window.requestAnimationFrame(() => {
+          pointerRafRef.current = null;
+          const el = bannerRef.current;
+          const clientX = pendingPointerXRef.current;
+          if (!el || clientX === null) return;
+          const rect = el.getBoundingClientRect();
+          if (rect.width > 0) {
+            el.style.setProperty('--bf-mx', `${(((clientX - rect.left) / rect.width) * 100).toFixed(1)}%`);
+          }
+        });
+      }) : undefined}
       onMouseEnter={() => setRotationPaused(true)}
       onMouseLeave={() => setRotationPaused(false)}
       onFocus={() => setRotationPaused(true)}
       onBlur={() => setRotationPaused(false)}
     >
+      {showSlateHalo && (
+        <>
+          <span className={styles.haloRim} aria-hidden="true" />
+          <span className={styles.haloFlowA} aria-hidden="true" />
+          <span className={styles.haloFlowB} aria-hidden="true" />
+          <span className={styles.haloCore} aria-hidden="true" />
+          <span className={styles.haloCursor} aria-hidden="true" />
+          <span className={styles.haloGlint} aria-hidden="true" />
+          <span className={styles.haloInnerShadow} aria-hidden="true" />
+        </>
+      )}
       {cmsOverride ? (
         <PlacementShadowHtml
           html={cmsOverride.html}
@@ -352,26 +410,34 @@ export function BlackFridayTopBanner({ onClose, onExpire, trackingPage }: { onCl
           onClose={() => closeBanner('pointer')}
         />
       ) : (
-        <div className={styles.content}>
-          {showCountdown && (
-            <BannerCountdown label={copy.timerLabel} onExpire={onExpire} />
-          )}
+        <div
+          key={activeCmsNotice?.id ?? 'default'}
+          className={styles.content}
+          data-slide-phase={slidePhase}
+        >
           {activeCmsNotice?.contentHtml ? (
             <PlacementShadowHtml
-              className={offerClassName}
+              className={styles.offer}
               html={activeCmsNotice.contentHtml}
               tracking={activeCmsNotice.tracking}
               fallbackAttributedUrl={pricingHref}
               countdownText={countdownText}
-              extraCss=":host{display:inline-flex;align-items:center;justify-content:center;max-width:100%;text-wrap:balance;}span,b,strong{word-break:keep-all;overflow-wrap:break-word;}"
+              extraCss={
+                isCustomTheme
+                  ? ':host{display:inline-flex;align-items:center;justify-content:center;max-width:100%;text-wrap:balance;color:inherit;}span,b,strong{word-break:keep-all;overflow-wrap:break-word;}'
+                  : ":host{display:inline-flex;align-items:center;justify-content:center;max-width:100%;text-wrap:balance;color:var(--motion-promo-slate-text);}p,span,div{color:var(--motion-promo-slate-text)!important;}span,b,strong{word-break:keep-all;overflow-wrap:break-word;}b,strong{color:var(--motion-promo-slate-white)!important;font-weight:700!important;}span > span > b,span > span > strong{color:var(--motion-promo-slate-accent)!important;font-weight:750!important;}span[style*='background'],[class*='badge'],[class*='tag'],[class*='pill']{background:none!important;border:0!important;padding:0!important;border-radius:0!important;font-size:inherit!important;font-weight:600!important;color:var(--motion-promo-slate-text)!important;}"
+              }
               onLinkClick={trackShadowLinkClick}
             />
           ) : (
-            <p className={offerClassName}>
+            <p className={styles.offer}>
               {copy.offerBefore}
               <b>{copy.offerHighlight}</b>
               {copy.offerAfter}
             </p>
+          )}
+          {showCountdown && (
+            <BannerCountdown label={copy.timerLabel} onExpire={onExpire} />
           )}
           <a
             className={styles.cta}

@@ -72,6 +72,27 @@ test('routePreloadKeyForPath covers canonical and alias Explore, Design, and Gam
   assert.equal(routePreloadKeyForPath('/studios/game', new URLSearchParams('game=g1&templates=1')), null);
   assert.equal(routePreloadKeyForPath('/explore', new URLSearchParams('templates=1')), null);
 
+  // Sidebar entry routes covered by full 13-entry SSR route-preload manifest
+  assert.equal(routePreloadKeyForPath('/odi'), 'odi');
+  assert.equal(routePreloadKeyForPath('/assets'), 'assets');
+  assert.equal(routePreloadKeyForPath('/mcp-setup'), 'mcp');
+  assert.equal(routePreloadKeyForPath('/studios/ads'), 'ads');
+  assert.equal(routePreloadKeyForPath('/scenarios'), 'ads');
+  assert.equal(routePreloadKeyForPath('/studios/tv'), 'tv');
+  assert.equal(routePreloadKeyForPath('/motion'), 'motion');
+  assert.equal(routePreloadKeyForPath('/create/text-to-video'), 'create');
+  assert.equal(routePreloadKeyForPath('/create/text-to-image'), 'create');
+  assert.equal(routePreloadKeyForPath('/sound'), 'create');
+  assert.equal(routePreloadKeyForPath('/audio/tts'), 'create');
+
+  // Cinema landing renders LazyCinemaStudioPage (no manifest bucket); scene/editor routes use Create.
+  assert.equal(routePreloadKeyForPath('/cinema'), null);
+  assert.equal(routePreloadKeyForPath('/cinema/'), null);
+  assert.equal(routePreloadKeyForPath('/studios/cinema'), null);
+  assert.equal(routePreloadKeyForPath('/cinema/text-to-video'), 'create');
+  assert.equal(routePreloadKeyForPath('/cinema/image-to-video'), 'create');
+  assert.equal(routePreloadKeyForPath('/cinema', new URLSearchParams('model=v1')), 'create');
+
   // Unrelated routes
   assert.equal(routePreloadKeyForPath('/settings/account'), null);
   assert.equal(routePreloadKeyForPath('/editor'), null);
@@ -224,6 +245,7 @@ test('resolvePreloadLocaleNamespaces matches client resolveInitialI18nNamespaces
     ['/skills', '', ['core', 'skills', 'assets']],
     ['/plugins', '', ['core', 'mcp', 'skills', 'settings', 'assets']],
     ['/settings/general', '', ['core', 'settings', 'super-agent']],
+    ['/odi', '', ['core', 'settings', 'super-agent']],
     ['/mcp-setup', '', ['core', 'mcp', 'settings']],
     ['/mcp-setup/claude', '', ['core', 'mcp', 'settings']],
     ['/models/seedance-2-5', '', ['core', 'model-hub']],
@@ -296,6 +318,25 @@ test('renderRoutePreloadHints emits image, module, and style preloads while dedu
   assert.match(html, /<link rel="preload" as="style" crossorigin href="\/editor-assets\/DesignScenePage-abc123\.css">/);
   assert.doesNotMatch(html, /HomeTopNav-B6XBGywO\.js/);
   assert.equal(renderRoutePreloadHints(manifest, routePreloadKeyForPath('/design/projects/p1'), existingHtml), '');
+});
+
+test('message index hints follow the initial locale and reuse existing hints', () => {
+  const meta = '/editor-assets/meta-abc.js';
+  const coreKeys = '/editor-assets/core-keys-def.js';
+  const manifest = { messageIndex: { meta, coreKeys } };
+  const hints = (acceptLanguage: string, pathname = '/', html = '') =>
+    renderRoutePreloadHints(manifest, null, html, { acceptLanguage, pathname });
+  const shared = `<link rel="modulepreload" crossorigin href="${meta}">`;
+  const english = `<link rel="modulepreload" crossorigin href="${coreKeys}">`;
+  assert.equal(hints('en-US'), shared + english);
+  assert.equal(hints('ja'), shared);
+  assert.equal(renderRoutePreloadHints(manifest, null, '', {
+    acceptLanguage: 'en',
+    query: new URLSearchParams('od_locale=ja&locale=en'),
+  }), shared);
+  assert.equal(hints('en', '/zh-CN/models/nano-banana-3'), shared);
+  assert.equal(hints('zh-CN', '/en/models/nano-banana-3', shared), english);
+  assert.equal(hints('en', '/', shared + english), '');
 });
 
 test('routePreloadKeyForPath and renderRoutePreloadHints preload workflow app routes (/apps/drama-ad)', () => {

@@ -64,20 +64,20 @@ function resolveCollector(vars: RuntimeEnv, productionOrigin: boolean) {
 }
 
 /** Standalone Design API has no gateway tracking bridge or PostHog dependency. */
-export async function trackDesignExport(input: DesignExportCompletion, env = runtimeEnv.source): Promise<void> {
+export async function trackDesignExport(input: DesignExportCompletion, env = runtimeEnv.source): Promise<'sent' | 'skipped' | 'invalid'> {
   const vars = runtimeEnv.with(env);
-  if (env.DO_NOT_TRACK === '1' || !vars.bool('telemetry', true)) return;
+  if (env.DO_NOT_TRACK === '1' || !vars.bool('telemetry', true)) return 'skipped';
   const testRunId = sanitizeV2Uuid(vars.get('trackingTestRunId'));
-  if ((env.NODE_TEST_CONTEXT || env.NODE_ENV?.trim().toLowerCase() === 'test') && !testRunId) return;
+  if ((env.NODE_TEST_CONTEXT || env.NODE_ENV?.trim().toLowerCase() === 'test') && !testRunId) return 'skipped';
 
   const productionOrigin = isProductionOrigin(vars);
   const collector = resolveCollector(vars, productionOrigin);
-  if (!collector) return;
+  if (!collector) return 'skipped';
   const { url, scopeId, writeKey } = collector;
   const spmA = parseTracertSpmA(
     vars.get('tracertSpmA') || env.TRACERT_SPMA?.trim() || env.LENS_TRACERT_SPMA?.trim() || CREATOR_TRACERT_SPM_A,
   );
-  if (spmA === null) return;
+  if (spmA === null) return 'invalid';
 
   // NODE_ENV describes the container build, not the deployment's analytics environment.
   const environment = env.TRACERT_ENVIRONMENT?.trim() || env.LENS_ENVIRONMENT?.trim() || (productionOrigin ? 'prod' : 'test');
@@ -85,7 +85,7 @@ export async function trackDesignExport(input: DesignExportCompletion, env = run
     rawTrackingEnv: vars.get('trackingEnv') ?? (normalizeTracertEnvironment(environment) === 'prod' ? 'production' : 'test'),
     hasAnySinkConfigured: true,
   });
-  if (!gate.enabled) return;
+  if (!gate.enabled) return 'skipped';
   const endpoint: TracertEndpoint = {
     url, spmA, env: gate.env, tracertEnv: gate.env === 'production' ? 'prod' : 'test',
     testRunId: gate.env === 'test' ? testRunId : undefined,
@@ -108,7 +108,7 @@ export async function trackDesignExport(input: DesignExportCompletion, env = run
     is_internal: principals.isInternal({ accountId }), is_bot: false,
     studio: event.studio, work_type: event.workType, ...exportFinishedProps(event),
   };
-  if (!validateV2Event(properties).ok) return;
+  if (!validateV2Event(properties).ok) return 'invalid';
   const envelope = buildTracertEnvelope({
     endpoint, event: properties.event_name, eventId, occurredAt, appVersion, properties,
     identity: { installation_id: event.exportId, created_at: occurredAt, utm_source: null },
@@ -117,5 +117,9 @@ export async function trackDesignExport(input: DesignExportCompletion, env = run
   const capture = accountId
     ? { ...envelope, identity: { user_id: accountId, anonymous_id: null, session_id: null } }
     : envelope;
-  await postTracertBatch({ endpoint, scopeId, writeKey, batch: [capture], signal: new AbortController().signal });
+  const receipt = await postTracertBatch({
+    endpoint, scopeId, writeKey, batch: [capture], signal: new AbortController().signal, dropRejected: true,
+  });
+  if (receipt === 'retry') throw new Error('Tracert export delivery failed');
+  return receipt === 'accepted' ? 'sent' : 'invalid';
 }

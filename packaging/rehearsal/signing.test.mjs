@@ -675,7 +675,7 @@ for (const fault of ['', 'busy once', 'create', 'attach', 'layout', 'detach', 'c
     const root = temp(t);
     const env = mac(root);
     const app = join(root, 'OpenDesign.app');
-    const version = '1.0.0-beta.7';
+    const version = '1.0.0-beta.8';
     const image = join(root, 'OpenDesign.dmg');
     mkdirSync(join(app, 'Contents/Resources/app'), { recursive: true });
     writeFileSync(join(app, 'Contents/Resources/app/package.json'), JSON.stringify({ name: 'opendesign-next-test', version }));

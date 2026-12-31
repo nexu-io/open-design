@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { pageMetadata, renderPageMetadata, socialImage } from '../packages/design-system/metadata.js';
+import { pageMetadata, renderPageMetadata, resolveStudioRouteKey, socialImage } from '../packages/design-system/metadata.js';
 import { designTokens } from '../scripts/design-tokens.ts';
 
 test('generated entry heads contain one complete metadata set before JavaScript runs', async () => {
@@ -22,30 +22,25 @@ test('generated entry heads contain one complete metadata set before JavaScript 
 test('sharing copy stays public, localized and HTML-safe', () => {
   for (const locale of ['en', 'zh-CN', 'ja', 'ko', 'de', 'fr', 'ru', 'es', 'pt-BR', 'it', 'tr']) {
     const meta = pageMetadata(locale);
-    assert.equal(meta.title, 'OpenDesign — Open-Source AI Game & Video Studio');
+    assert.equal(meta.title, 'OpenDesign — Open-Source AI Creative Suite');
     assert.equal(meta.property['og:site_name'], 'OpenDesign');
     assert.equal(meta.name['application-name'], 'OpenDesign');
     assert.equal(meta.property['og:title'], meta.name['twitter:title']);
-    assert.equal(meta.property['og:title'], 'OpenDesign — Create with your AI agent');
+    assert.equal(meta.property['og:title'], 'OpenDesign — Open-Source AI Creative Suite');
     assert.equal(meta.property['og:description'], meta.name.description);
     assert.match(meta.property['og:locale'], /^[a-z]{2}_[A-Z]{2}$/);
     assert.doesNotMatch(JSON.stringify(meta), /localhost|127\.0\.0\.1|session=|project=/);
   }
-  assert.match(renderPageMetadata('en'), /Open-Source AI Game &amp; Video Studio/);
+  assert.match(renderPageMetadata('en'), /Open-Source AI Creative Suite/);
   assert.equal(pageMetadata('unsupported').title, pageMetadata('en').title);
-  assert.match(socialImage.url, /^https:\/\/releases\.open-design\.ai\//);
+  assert.match(socialImage.url, /^https:\/\/r\.open-design\.ai\/files\/[0-9a-f]{64}$/);
   assert.equal(pageMetadata().property['og:image:secure_url'], socialImage.url);
 });
 
-test('social previews reuse the registered README hero and matching card fields', async () => {
-  const manifest = JSON.parse(await readFile(new URL('../repository-media.json', import.meta.url), 'utf8'));
-  const hero = manifest.files.find((file: { path: string }) => file.path === 'docs/readme/brand-hero.jpg');
-  assert.ok(hero, 'The README hero must retain its public media record.');
-  assert.equal(socialImage.url, hero.url);
-  assert.ok(socialImage.url.includes(hero.sha256), 'The share URL must identify immutable original bytes.');
-  assert.ok(hero.bytes < 5 * 1024 * 1024, 'Keep the image within the large social card size limit.');
-  const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
-  assert.ok(readme.includes(socialImage.url), 'The website and README must use the same hero.');
+test('social previews use the shared creative suite artwork and matching card fields', async () => {
+  assert.equal(socialImage.width, 2000);
+  assert.equal(socialImage.height, 1050);
+  assert.equal(socialImage.type, 'image/jpeg');
   const meta = pageMetadata();
   assert.equal(meta.name['twitter:image'], meta.property['og:image']);
   assert.equal(meta.name['twitter:image:alt'], meta.property['og:image:alt']);
@@ -65,4 +60,34 @@ test('bookmark assets retain the product symbol and correctly sized PNG fallback
     assert.equal(png.readUInt32BE(16), size);
     assert.equal(png.readUInt32BE(20), size);
   }
+});
+
+test('Studio route metadata resolves MCP, account settings, and nested compat paths', () => {
+  for (const path of ['/mcp', '/studio/mcp', '/studio/mcp/', '/studio/mcp-setup', '/studio/mcp-setup/claude', '/studio/settings/mcp']) {
+    assert.equal(resolveStudioRouteKey(path), '/mcp-setup', path);
+    const meta = pageMetadata('en', true, path);
+    assert.equal(meta.title, 'MCP Setup — Connect Coding Agents | OpenDesign', path);
+    assert.equal(meta.property['og:title'], 'MCP Setup — Connect Coding Agents | OpenDesign', path);
+  }
+  for (const path of ['/account', '/studio/account', '/studio/account/general', '/studio/account/subscription', '/studio/settings/general']) {
+    assert.equal(resolveStudioRouteKey(path), '/settings/general', path);
+    const meta = pageMetadata('en', true, path);
+    assert.equal(meta.title, 'Workspace Settings | OpenDesign', path);
+    assert.equal(meta.property['og:title'], 'Workspace Settings | OpenDesign', path);
+  }
+  assert.equal(resolveStudioRouteKey('/studio/assets/asset-1'), '/assets');
+  assert.equal(resolveStudioRouteKey('/studio/studios/tv'), '/short-drama');
+  assert.equal(resolveStudioRouteKey('/studio/tv/'), '/short-drama');
+  assert.equal(resolveStudioRouteKey('/studio/tv/projects/p1/canvas/c1'), '/short-drama');
+  assert.equal(resolveStudioRouteKey('/studio/open-tv/ep-1'), '/short-drama');
+  for (const path of ['/ads', '/studio/ads', '/studio/ads/', '/studio/ads/campaign', '/studio/studios/ads', '/studio/studios/ads/launch']) {
+    assert.equal(resolveStudioRouteKey(path), '/marketing', path);
+    const meta = pageMetadata('en', true, path);
+    assert.equal(meta.title, 'Marketing Studio — AI Ads, Banners & Promo Videos | OpenMotion', path);
+  }
+  for (const locale of ['en', 'zh-CN', 'ja', 'ko', 'de', 'fr', 'ru', 'es', 'pt-BR', 'it', 'tr']) {
+    const meta = pageMetadata(locale, true, '/studio/audio/music');
+    assert.doesNotMatch(`${meta.name.description} ${meta.name.keywords}`, /royalty[- ]free|免版税|ロイヤリティフリー|lizenzfrei|libres de droits|libre de derechos|livres de royalties|telifsiz/i, locale);
+  }
+  assert.equal(resolveStudioRouteKey('/studio/audio'), '/sound');
 });
