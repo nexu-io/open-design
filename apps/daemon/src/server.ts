@@ -31,6 +31,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import net from 'node:net';
+import { pipeline } from 'node:stream/promises';
 import {
   composeOdNextStrategyBundleHeadV2,
   composeOdNextStrategyCorePromptV2,
@@ -2982,74 +2983,74 @@ function queueProjectUploadNaming(req) {
 }
 
 const projectUpload = multer({
-  storage: multer.diskStorage({
-    destination: async (req, _file, cb) => {
+  storage: {
+    async _handleFile(req, file, cb) {
       const naming = queueProjectUploadNaming(req);
+      // Multer already decrements its pending count on input stream errors.
+      // Reporting the same part again can finish cleanup before sibling writes.
+      const fail = (err: Error) => {
+        if (!file.stream.errored) cb(err);
+      };
+      let target;
       try {
-        // Route uploads into the project's actual root: for folder-imported
-        // projects (metadata.baseDir set) attachments need to land alongside
-        // the user's files so the agent can read them via the same path
-        // it sees. projectMetadataLookup is populated at startServer() boot
-        // and keyed by project id; null fallback gives the standard
-        // .od/projects/<id>/ behavior for non-imported projects.
+        // Imported projects use their external root. The web client sends
+        // the optional destination field before the file parts.
         const meta = projectMetadataLookup?.(req.params.id) ?? null;
-        // Optional `dir` form field (sent BEFORE the file parts by the web
-        // client) routes uploads into a subfolder, so files dropped/picked
-        // while viewing a folder land there instead of the project root. The
-        // sanitized relative dir is stashed on the request so the route can
-        // report each file's true project-relative path.
         const subdir = typeof req.body?.dir === 'string' ? req.body.dir : '';
-        const { absDir, relDir } = await ensureProjectSubdir(
-          PROJECTS_DIR,
-          req.params.id,
-          subdir,
-          meta,
-        );
-        // Multer invokes filename synchronously from this callback. Keep
-        // directory I/O concurrent, but let earlier file parts reserve first.
+        const { absDir, relDir } = await ensureProjectSubdir(PROJECTS_DIR, req.params.id, subdir, meta);
+        file.originalname = decodeMultipartFilename(file.originalname);
         await naming.previous;
-        (req as any)._uploadRelDir = relDir;
-        (req as any)._uploadAbsDir = absDir;
-        cb(null, absDir);
+        if (file.stream.errored) return;
+        req._uploadRelDir = relDir;
+        target = await openProjectUpload(absDir, sanitizeName(file.originalname));
       } catch (err) {
         await naming.previous;
-        cb(err, '');
+        fail(err);
+        return;
       } finally {
         naming.release();
       }
+
+      // Keep pending paths private until success. Multer removes completed
+      // parts on batch failure, while this writer owns any partial file.
+      const { handle, ...info } = target;
+      try {
+        const output = handle.createWriteStream();
+        await pipeline(file.stream, output);
+        if (req.aborted) throw new Error('Upload aborted');
+        info.size = output.bytesWritten;
+      } catch (err) {
+        await handle.close().catch(() => {});
+        await fs.promises.unlink(info.path).catch(() => {});
+        fail(err);
+        return;
+      }
+      cb(null, info);
     },
-    filename: (req, file, cb) => {
-      // multer@1 hands us latin1-decoded multipart filenames; restore the
-      // original UTF-8 so the response (and the on-disk name) preserves
-      // non-ASCII characters instead of mangling them. Then run the shared
-      // sanitiser and only add a suffix when that sanitized source name
-      // would collide with an existing or same-batch upload.
-      file.originalname = decodeMultipartFilename(file.originalname);
-      const safe = sanitizeName(file.originalname);
-      const uploadDir = typeof (req as any)._uploadAbsDir === 'string' ? (req as any)._uploadAbsDir : '';
-      const reserved = (req as any)._uploadReservedNames instanceof Set
-        ? (req as any)._uploadReservedNames
-        : ((req as any)._uploadReservedNames = new Set());
-      cb(null, uniqueUploadFileName(uploadDir, safe, reserved));
+    _removeFile(_req, file, cb) {
+      if (!file.path) return cb(null);
+      fs.unlink(file.path, cb);
     },
-  }),
+  },
   limits: { fileSize: 200 * 1024 * 1024 },  // 200MB — covers the largest design assets we expect (PPTX/PDF/raw images)
 });
 
-function uniqueUploadFileName(uploadDir, safeName, reserved) {
+/** Claim the name and write through the same handle, even across independent requests. */
+async function openProjectUpload(destination: string, safeName: string) {
   const parsed = path.parse(safeName);
   const base = parsed.name || parsed.base || 'file';
   const ext = parsed.ext || '';
-  for (let index = 0; index < 10_000; index += 1) {
-    const candidate = index === 0 ? safeName : `${base}-${index}${ext}`;
-    if (reserved.has(candidate)) continue;
-    if (uploadDir && fs.existsSync(path.join(uploadDir, candidate))) continue;
-    reserved.add(candidate);
-    return candidate;
+  for (let index = 0; ; index += 1) {
+    const suffix = index < 10_000 ? index : Date.now().toString(36);
+    const filename = index === 0 ? safeName : `${base}-${suffix}${ext}`;
+    const target = path.join(destination, filename);
+    try {
+      const handle = await fs.promises.open(target, 'wx');
+      return { handle, destination, filename, path: target };
+    } catch (err) {
+      if (err.code !== 'EEXIST' || index >= 10_000) throw err;
+    }
   }
-  const fallback = `${base}-${Date.now().toString(36)}${ext}`;
-  reserved.add(fallback);
-  return fallback;
 }
 
 function handleProjectUpload(req, res, next) {
