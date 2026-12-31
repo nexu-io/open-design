@@ -40,14 +40,17 @@ Run OpenDesign in a fully containerised environment without installing Node.js o
 
 ### Requirements
 
-* Docker Desktop
+* Docker Desktop, installed and running
 * Docker Compose v2
 
-Verify Docker is installed correctly:
+Before you continue, check that Compose is installed and that the Docker CLI can reach the Docker Engine:
 
 ```bash
 docker compose version
+docker info
 ```
+
+If Compose prints a version but `docker info` reports that it cannot connect to the Docker daemon, open Docker Desktop and wait for the engine to start. Run `docker info` again in the same terminal before continuing. If it still cannot connect, see [Troubleshooting the Docker daemon](https://docs.docker.com/engine/daemon/troubleshoot/).
 
 ---
 
