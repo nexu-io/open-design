@@ -169,12 +169,16 @@ export function DesignScenePage({
   useEffect(() => {
     setPlaceholderIndex(0);
     setPreviewTemplate(null);
-    if (!scenario || scenario.examples.length <= 1) return;
+  }, [scenario]);
+
+  const shouldRotatePlaceholder = Boolean(scenario && scenario.examples.length > 1 && !brief.trim() && !previewTemplate);
+  useEffect(() => {
+    if (!shouldRotatePlaceholder || !scenario) return;
     const id = window.setInterval(() => {
       if (!document.hidden) setPlaceholderIndex(i => (i + 1) % scenario.examples.length);
     }, 6000);
     return () => window.clearInterval(id);
-  }, [scenario]);
+  }, [shouldRotatePlaceholder, scenario]);
 
   useEffect(() => {
     designClient.listSkills().then(res => { if (Array.isArray(res?.skills)) setSkills(res.skills); }).catch(() => setSkills([]));

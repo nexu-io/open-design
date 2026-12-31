@@ -363,8 +363,8 @@
 }
 
 @keyframes om-audio-orb-glow {
-  0%, 100% { box-shadow: 0 0 10px color-mix(in srgb, var(--motion-signature-band) 36%, transparent); }
-  50% { box-shadow: 0 0 16px color-mix(in srgb, var(--motion-signature-band) 62%, transparent); }
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.06); opacity: 1; }
 }
 
 /* Tier 2: 2-column audio models directory */

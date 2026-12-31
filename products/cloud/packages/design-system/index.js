@@ -7,7 +7,7 @@ export const designSystemBase = '/design-system';
 export const designSystemAsset = (name) => `${designSystemBase}/${name}`;
 export const brand = Object.freeze({
   productName: 'OpenMotion',
-  website: Object.freeze({ name: 'OpenDesign', tagline: 'Open-Source AI Game & Video Studio' }),
+  website: Object.freeze({ name: 'OpenDesign', tagline: 'Open-Source AI Creative Suite' }),
   editorName: 'OpenDesign',
   editorLogo: Object.freeze({ light: 'opendesign-dark.svg', dark: 'opendesign-light.svg' }),
   productLogo: 'brand/openmotion-logo.svg',
@@ -44,7 +44,7 @@ export const designSystemDocuments = Object.freeze([
 ]);
 
 export const designSystemRuntimeFiles = Object.freeze([
-  ...publicDesignFiles, 'index.js', 'metadata.js', 'provider-icons.js', 'platform-icons.js', 'package.json', 'tailwind.css', 'inline-feedback.ts',
+  ...publicDesignFiles, 'index.js', 'metadata.js', 'locale-metadata.json', 'route-metadata.js', 'route-metadata-core.json', 'route-metadata-verticals.json', 'route-metadata-tools.json', 'provider-icons.js', 'platform-icons.js', 'package.json', 'tailwind.css', 'inline-feedback.ts',
   'studio/shell.css', 'studio/theme.css', 'studio/tokens.css', 'studio/palette-reset.css',
 ]);
 

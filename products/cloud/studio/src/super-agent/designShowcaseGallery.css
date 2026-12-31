@@ -2,10 +2,10 @@
    Filter rail styles live in components/studioFilterRail.css (shared across all 4 studios).
    Consumes design-system tokens with full light/dark theme parity. */
 
-/* First-screen optical balance: hero & composer share motionComposer.css's exact vertical baseline across Video, Design, and Game Studios */
+/* First-screen optical balance: align Design Studio's gallery vertical baseline with Motion Studio (which reserves space for its editor action link under the composer) */
 .om-sa-stream[data-mode='design'] .om-sa-mode-showcase[data-design-layout='tabs'] .om-sa-showcase-panel {
-  gap: var(--motion-space-18);
-  margin-block-start: var(--motion-space-24);
+  gap: var(--motion-space-16);
+  margin-block-start: var(--motion-space-64);
 }
 
 /* 4-Column Breathing Visual Masonry Container */

@@ -66,6 +66,8 @@ function useExploreMarquee(locale: Locale, namespaces: Parameters<typeof ensureL
     const speedPxPerSec = 52;
 
     const tick = (now: number) => {
+      frame = 0;
+      if (document.hidden) return;
       if (lastTime > 0 && !hoveredRef.current && !focusedRef.current && now >= manualPauseUntilRef.current) {
         const dt = Math.min(now - lastTime, 64);
         const half = scroller.scrollWidth / 2;
@@ -84,8 +86,25 @@ function useExploreMarquee(locale: Locale, namespaces: Parameters<typeof ensureL
       frame = window.requestAnimationFrame(tick);
     };
 
-    frame = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(frame);
+    const syncVisibility = () => {
+      if (document.hidden) {
+        if (frame) {
+          window.cancelAnimationFrame(frame);
+          frame = 0;
+        }
+        lastTime = 0;
+      } else if (!frame) {
+        lastTime = 0;
+        frame = window.requestAnimationFrame(tick);
+      }
+    };
+
+    document.addEventListener('visibilitychange', syncVisibility);
+    syncVisibility();
+    return () => {
+      document.removeEventListener('visibilitychange', syncVisibility);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, [inView]);
 
   const stepCarousel = useCallback((direction: -1 | 1) => {

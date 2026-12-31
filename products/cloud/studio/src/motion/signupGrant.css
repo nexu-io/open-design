@@ -123,7 +123,7 @@
 
 .om-app-sidebar-bonus {
   flex-shrink: 0;
-  padding: 0 var(--motion-space-8) var(--motion-space-6);
+  padding: 0 var(--motion-space-8) var(--motion-space-8);
   background: var(--design-shell);
 }
 .om-app-sidebar-bonus:empty { display: none; }

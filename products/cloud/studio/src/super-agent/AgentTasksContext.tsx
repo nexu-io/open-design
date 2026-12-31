@@ -66,9 +66,27 @@ export function useBackgroundTasksPolling(
   useEffect(() => {
     if (!enabled || !hasBackgroundTask) return;
     let cancelled = false;
-    let timer = window.setTimeout(refreshBackgroundTasks, 2000);
+    let timer: number | undefined;
+    let inFlight = false;
+
+    const clearTimer = () => {
+      if (timer !== undefined) {
+        window.clearTimeout(timer);
+        timer = undefined;
+      }
+    };
+
+    const scheduleNext = () => {
+      if (cancelled || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+      clearTimer();
+      timer = window.setTimeout(refreshBackgroundTasks, 2000);
+    };
 
     async function refreshBackgroundTasks() {
+      if (inFlight) return;
+      if (cancelled || (typeof document !== 'undefined' && document.visibilityState === 'hidden')) return;
+      inFlight = true;
+      timer = undefined;
       try {
         const outcomes = await Promise.allSettled(
           getBackgroundTaskIds().map(id => getSuperAgentChat(id, { fresh: true })),
@@ -95,15 +113,32 @@ export function useBackgroundTasksPolling(
           });
         }
       } finally {
+        inFlight = false;
         if (!cancelled && (ownerKey === 'local' || superAgentCacheOwner() === ownerKey)) {
-          timer = window.setTimeout(refreshBackgroundTasks, 2000);
+          scheduleNext();
         }
       }
     }
 
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        clearTimer();
+      } else if (!cancelled && timer === undefined && !inFlight) {
+        void refreshBackgroundTasks();
+      }
+    };
+
+    scheduleNext();
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
+      clearTimer();
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
     };
   }, [activeChatId, enabled, hasBackgroundTask, ownerKey, setConversations]);
 }

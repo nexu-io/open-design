@@ -120,7 +120,7 @@ function getFreshCachedStaticAsset(filePath: string, now: number): CachedStaticA
   return cached;
 }
 
-async function loadCachedStaticAsset(filePath: string, ttlMs: number): Promise<CachedStaticAsset> {
+async function loadCachedStaticAsset(filePath: string, ttlMs: number, load?: () => Promise<Buffer>): Promise<CachedStaticAsset> {
   const now = Date.now();
   const hit = getFreshCachedStaticAsset(filePath, now);
   if (hit) return hit;
@@ -129,7 +129,7 @@ async function loadCachedStaticAsset(filePath: string, ttlMs: number): Promise<C
   if (existingFlight) return existingFlight;
 
   const loadPromise = (async (): Promise<CachedStaticAsset> => {
-    const raw = await readFile(filePath);
+    const raw = await (load ? load() : readFile(filePath));
     const sha256 = createHash('sha256').update(raw).digest('hex');
     const entry: CachedStaticAsset = {
       raw,
@@ -200,23 +200,23 @@ async function getOrCompressStaticVariant(
 
 async function readCachedStaticPayload(
   filePath: string,
-  options: { compressible: boolean; immutable: boolean; negotiated: NegotiatedEncoding },
+  options: { compressible: boolean; immutable: boolean; negotiated: NegotiatedEncoding; load?: () => Promise<Buffer> },
 ): Promise<{ raw: Buffer; payload: Buffer; activeEncoding: NegotiatedEncoding; sha256: string | null }> {
   const { compressible, immutable, negotiated } = options;
-  if (!compressible && !immutable) {
+  if (!options.load && !compressible && !immutable) {
     const raw = await readFile(filePath);
     return { raw, payload: raw, activeEncoding: 'identity', sha256: null };
   }
   const ttlMs = immutable ? IMMUTABLE_STATIC_CACHE_TTL_MS : MUTABLE_STATIC_CACHE_TTL_MS;
   let entry = getFreshCachedStaticAsset(filePath, Date.now());
-  if (!entry) {
+  if (!entry && !options.load) {
     const fileInfo = await stat(filePath);
     if (fileInfo.size > MAX_STATIC_CACHE_FILE_BYTES) {
       const raw = await readFile(filePath);
       return { raw, payload: raw, activeEncoding: 'identity', sha256: null };
     }
-    entry = await loadCachedStaticAsset(filePath, ttlMs);
   }
+  entry ??= await loadCachedStaticAsset(filePath, ttlMs, options.load);
   if (compressible && negotiated !== 'identity') {
     const variant = await getOrCompressStaticVariant(filePath, entry, negotiated);
     if (variant) {
@@ -238,6 +238,7 @@ export async function buildCompressedStaticResponse(
     ifNoneMatch?: string | null;
     acceptEncoding?: string | null;
     immutable?: boolean;
+    load?: () => Promise<Buffer>;
   } = {},
 ): Promise<Response | null> {
   const compressible = isCompressibleMime(mimeType);
@@ -247,6 +248,7 @@ export async function buildCompressedStaticResponse(
       compressible,
       immutable: Boolean(options.immutable),
       negotiated,
+      load: options.load,
     });
     const headers = new Headers({
       'Content-Type': mimeType,

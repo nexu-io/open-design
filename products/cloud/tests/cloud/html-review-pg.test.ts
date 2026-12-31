@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { seoVersion } from '../../src/services/html-community/seo-review.ts';
-import { author, bundle, config, payload, pgOnly, pgReview, reviewerA, reviewerB, signed, decisionValue, previewLink } from './html-review.fixture.ts';
+import { cardButtons, author, bundle, config, payload, pgOnly, pgReview, reviewerA, reviewerB, signed, decisionValue, previewLink } from './html-review.fixture.ts';
 
 function cardClick(data: unknown, nonce?: string, now = Date.now()) {
   const local = new Date(now + 8 * 3_600_000).toISOString().slice(0, -1).replace('T', ' ');
@@ -46,7 +46,10 @@ for (const decision of ['approved', 'rejected', 'taken_down'] as const) {
     assert.ok(h.requests[1].content.includes(reviewerA));
     assert.match(h.requests[1].content, /\d+ 月 \d+ 日 \d\d:\d\d/);
     assert.ok(h.requests[1].content.includes(submission.title));
-    assert.ok(!h.requests[1].content.includes('callback'));
+    if (decision === 'approved') {
+      assert.equal(cardButtons(h.requests[1].content).length, 1);
+      assert.deepEqual(decisionValue(h.requests[1].content, 'taken_down'), { ...target, decision: 'taken_down', fromApproved: true });
+    } else assert.ok(!h.requests[1].content.includes('callback'));
     assert.equal(h.tokens(), 1);
   });
 }
@@ -449,4 +452,132 @@ test('CMS decisions roll back on audit failure and persist the authenticated acc
   await h.pool.query('ALTER TABLE html_community_moderation_log DROP CONSTRAINT unavailable');
   assert.equal((await request()).status, 200);
   assert.deepEqual(await h.logs(), [{ actor_id: 'reviewer', decision: 'taken_down' }]);
+});
+
+async function approveCard(h: Awaited<ReturnType<typeof pgReview>>, owner = author) {
+  const { submission } = await h.service.uploadAndDeploy(owner, bundle);
+  await h.next();
+  const message = h.messages.get(h.requests[0].uuid)!;
+  assert.match(await h.post(signed(payload(h.previews[0], message, 'approved'))), /审核已完成/);
+  await h.screening();
+  await h.next();
+  const action = decisionValue(h.requests[1].content, 'taken_down');
+  const click = (actor = reviewerB) => signed(payload(action, message, action.decision, actor));
+  return { message, click, item: (await h.store.getSubmission(submission.id))! };
+}
+
+test('approved card takes down the same files after SEO enrichment and patches the original message', pgOnly, async t => {
+  const h = await pgReview(t);
+  const { message, click, item } = await approveCard(h);
+  assert.ok(item.seoEnrichment);
+  await h.store.upsertSubmission({ ...item, expected: item, title: 'Orbital guide', description: 'Explore the solar system.',
+    updatedAt: item.updatedAt + 1 });
+  assert.notEqual(seoVersion((await h.store.getSubmission(item.id))!), seoVersion(item));
+  for (const decision of ['approved', 'rejected', 'taken_down'] as const) {
+    assert.match(await h.post(signed(payload(h.previews[0], message, decision))), /已处理/);
+  }
+  const request = click();
+  assert.match(await h.post(request), /审核已完成/);
+  assert.match(await h.post(request), /已处理/);
+  assert.match(await h.post(click()), /已处理/);
+  assert.deepEqual(await h.logs(), [{ actor_id: reviewerA, decision: 'approved' }, { actor_id: reviewerB, decision: 'taken_down' }]);
+  assert.deepEqual(await h.store.listPublicSubmissions(), []);
+  assert.equal(await h.service.findSeoItem(item.id), null);
+  await assert.rejects(h.service.getItem({ ...author, userId: 'visitor' }, item.id), { code: 'NOT_FOUND' });
+  await assert.rejects(h.service.getSnapshotAccess(item.slug), { code: 'PUBLICATION_TAKEN_DOWN' });
+  assert.equal(await h.next(), true);
+  assert.equal(await h.next(), false);
+  const patch = h.requests[2];
+  assert.equal(patch.method, 'PATCH');
+  assert.equal(patch.path, '/open-apis/im/v1/messages/' + message);
+  assert.match(patch.content, /作品已下架/);
+  assert.ok(patch.content.includes(reviewerB));
+  assert.match(patch.content, /\d+ 月 \d+ 日 \d\d:\d\d/);
+  assert.deepEqual(cardButtons(patch.content), []);
+});
+
+test('concurrent takedowns of a featured work record only the winning reviewer', pgOnly, async t => {
+  const h = await pgReview(t);
+  const { click, item } = await approveCard(h);
+  await h.service.moderateSubmission({ itemId: item.id, actorId: 'editor', decision: 'featured', providedToken: h.adminToken });
+  const actors = [reviewerA, reviewerB];
+  const results = await Promise.all(actors.map(actor => h.post(click(actor))));
+  const won = results.findIndex(result => result.includes('审核已完成'));
+  assert.ok(won >= 0);
+  assert.match(results[1 - won], /已处理/);
+  assert.deepEqual((await h.logs()).filter(row => row.decision === 'taken_down'), [{ actor_id: actors[won], decision: 'taken_down' }]);
+});
+
+test('an author and an outsider cannot take down an approved card', pgOnly, async t => {
+  const h = await pgReview(t);
+  const { click, item } = await approveCard(h, { ...author, userId: 'reviewer-b' });
+  for (const actor of [reviewerB, 'visitor']) assert.match(await h.post(click(actor)), /没有审核权限/);
+  assert.equal((await h.store.getSubmission(item.id))?.moderationStatus, 'approved');
+  assert.equal((await h.pool.query('SELECT * FROM html_review_receipts')).rowCount, 1);
+  assert.match(await h.post(click(reviewerA)), /审核已完成/);
+});
+
+for (const change of ['private', 'deleted', 'taken_down', 'replaced']) {
+  test('approved card expires without moderating a work that was ' + change, pgOnly, async t => {
+    const h = await pgReview(t);
+    const { click, item } = await approveCard(h);
+    if (change === 'deleted') await h.service.deleteSubmission(author, item.id);
+    else if (change === 'taken_down') {
+      await h.service.moderateSubmission({ itemId: item.id, actorId: 'editor', decision: 'taken_down', providedToken: h.adminToken });
+    } else {
+      await h.store.upsertSubmission({ ...item, expected: item, updatedAt: item.updatedAt + 1,
+        ...(change === 'private' ? { visibility: 'private' as const } : { snapshotRevision: 'f'.repeat(64) }) });
+    }
+    const before = await h.store.getSubmission(item.id);
+    const logs = await h.logs();
+    assert.match(await h.post(click()), /已过期/);
+    assert.deepEqual(await h.store.getSubmission(item.id), before);
+    assert.deepEqual(await h.logs(), logs);
+    await h.next();
+    assert.match(h.requests[2].content, /已过期/);
+    assert.deepEqual(cardButtons(h.requests[2].content), []);
+  });
+}
+
+for (const field of ['shareUrl', 'previewUrl'] as const) {
+  test('an old approval expires after independent approval of a new ' + field, pgOnly, async t => {
+    const h = await pgReview(t);
+    const { click, item } = await approveCard(h);
+    const { submission: other } = await h.service.uploadAndDeploy(author, {
+      ...bundle, title: 'Other', htmlContent: bundle.htmlContent.replaceAll('Orbit', 'Other'),
+    });
+    const { submission } = await h.service.createSubmission(author, {
+      submissionId: item.id, snapshotRevision: item.snapshotRevision!, updatedAt: item.updatedAt,
+      shareUrl: item.shareUrl, previewUrl: item.previewUrl, [field]: other[field],
+    });
+    assert.notEqual(submission[field], item[field]);
+    await h.service.moderateSubmission({ itemId: item.id, actorId: 'editor', decision: 'approved', providedToken: h.adminToken });
+    await h.screening();
+    const logs = await h.logs();
+    assert.match(await h.post(click()), /已过期/);
+    assert.deepEqual(await h.logs(), logs);
+    assert.equal((await h.store.getSubmission(item.id))?.moderationStatus, 'approved');
+    assert.equal((await h.app.request('/share/html/' + item.slug + '/index.html')).status, 200);
+    assert.equal((await h.service.listPublicSeoItems()).find(row => row.id === item.id)?.[field], other[field]);
+  });
+}
+
+test('a concurrent title edit rolls back the approved card receipt for retry', pgOnly, async t => {
+  const h = await pgReview(t);
+  const { click, item } = await approveCard(h);
+  const moderate = h.service.moderateReviewCard.bind(h.service);
+  h.service.moderateReviewCard = (store, input) => moderate({
+    ...store,
+    async upsertSubmission(...args) {
+      await h.store.upsertSubmission({ ...item, expected: item, title: 'Orbital guide', updatedAt: item.updatedAt + 1 });
+      return store.upsertSubmission(...args);
+    },
+  }, input);
+  const request = click();
+  assert.match(await h.post(request), /请重试/);
+  assert.equal((await h.pool.query('SELECT * FROM html_review_receipts')).rowCount, 1);
+  assert.equal((await h.store.getSubmission(item.id))?.moderationStatus, 'approved');
+  h.service.moderateReviewCard = moderate;
+  assert.match(await h.post(request), /审核已完成/);
+  assert.equal((await h.store.getSubmission(item.id))?.moderationStatus, 'taken_down');
 });

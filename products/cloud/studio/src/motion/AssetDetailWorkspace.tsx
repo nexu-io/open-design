@@ -130,14 +130,14 @@ function AssetVersionItem({
 
 export type AssetQuickStudioAction = 'remove-background' | 'relight' | 'image-to-video';
 
-export function AssetDetailWorkspace({ asset, versionId, active, uploading, saving = false, readOnly = false, navigation, editor, activity, taskControls, backLabel, modelDisplayName, voiceName, durationLabel, editLabel, onBack, onVersion, onUpdate, onDeleteVersion, onEdit, onReference, onFirstFrame, onContinueFromLastFrame, continuingLastFrame = false, onOpenReference, onUpload, onDownload, onCopyImage, onCopyUrl, onQuickStudioAction }: {
+export function AssetDetailWorkspace({ asset, versionId, active, uploading, saving = false, readOnly = false, navigation, editor, activity, taskControls, backLabel, modelDisplayName, voiceName, durationLabel, editLabel, onBack, onVersion, onUpdate, onDeleteVersion, onEdit, onReference, onFirstFrame, onContinueFromLastFrame, onLastFrameActionVisible, continuingLastFrame = false, onOpenReference, onUpload, onDownload, onCopyImage, onCopyUrl, onQuickStudioAction }: {
   asset: LibraryAsset; versionId: string; active: boolean; uploading: boolean; saving?: boolean; readOnly?: boolean; navigation: ReactNode; editor?: ReactNode; activity?: ReactNode; taskControls?: ReactNode;
   backLabel?: string; modelDisplayName?: string; voiceName?: string; durationLabel?: string; editLabel?: string;
   onBack: () => void; onVersion: (id: string) => void;
   onUpdate?: (changes: Record<string, unknown>) => Promise<boolean | void>;
   onDeleteVersion?: (versionId: string) => Promise<boolean | void>;
   onEdit?: () => void; onFirstFrame?: () => void; onReference?: () => void;
-  onContinueFromLastFrame?: () => void; continuingLastFrame?: boolean;
+  onContinueFromLastFrame?: () => void; onLastFrameActionVisible?: () => void; continuingLastFrame?: boolean;
   onOpenReference: (reference: AssetReference) => void; onUpload?: () => void; onDownload: () => void;
   onCopyImage?: () => void;
   onCopyUrl?: () => void;
@@ -148,6 +148,10 @@ export function AssetDetailWorkspace({ asset, versionId, active, uploading, savi
   const [deletingVersion, setDeletingVersion] = useState(false);
   const editing = Boolean(editor);
   const viewer = useRef<HTMLElement>(null);
+  const showLastFrameAction = active && !readOnly && !asset.trashedAt && !editing && Boolean(onContinueFromLastFrame);
+  useEffect(() => {
+    if (showLastFrameAction) onLastFrameActionVisible?.();
+  }, [showLastFrameAction, onLastFrameActionVisible]);
   useEffect(() => {
     const element = viewer.current!;
     const observer = new ResizeObserver(() => {

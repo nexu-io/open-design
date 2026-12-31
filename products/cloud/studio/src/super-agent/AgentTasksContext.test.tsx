@@ -4,13 +4,14 @@ import { expect, it, vi } from 'vitest';
 import { cleanupMounted, mountHost } from '../components/ui/mountHost.testHelpers';
 import { AgentTasksProvider, useOptionalAgentTasks } from './AgentTasksContext';
 
-const { owner, list, change } = vi.hoisted(() => ({ change: vi.fn(), owner: vi.fn(() => 'account'), list: vi.fn() }));
+const { owner, list, change, getChat } = vi.hoisted(() => ({ change: vi.fn(), owner: vi.fn(() => 'account'), list: vi.fn(), getChat: vi.fn() }));
 vi.mock('../utils/cloudRuntime', () => ({ isKnownCloudGuest: () => false, useIsKnownCloudGuest: () => false }));
 vi.mock('./useReadTaskResults', () => ({ useReadTaskResults: () => ({}) }));
 vi.mock('./superAgentClient', () => ({
   superAgentCacheOwner: owner,
   subscribeSuperAgentCacheOwner: () => () => {},
   listSuperAgentChats: list,
+  getSuperAgentChat: getChat,
   deleteSuperAgentChat: change,
   dismissExternalSuperAgentTask: change,
   updateSuperAgentChat: change,
@@ -54,4 +55,72 @@ it('does not consult a released owner after task mutations complete', async () =
     await Promise.all(changes);
   });
   expect(owner).not.toHaveBeenCalled();
+});
+
+it('pauses background task polling while the document is hidden and resumes when visible', async () => {
+  vi.useFakeTimers();
+  const originalVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+  let visibility: DocumentVisibilityState = 'hidden';
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+  try {
+    getChat.mockReset();
+    getChat.mockResolvedValue({ conversation: { id: 'bg-1', state: 'running', updatedAt: 10 } });
+    list.mockResolvedValue({
+      conversations: [{ id: 'bg-1', title: 'Background run', state: 'running', updatedAt: 10 }],
+      externalTasks: [],
+    });
+    mountHost(<AgentTasksProvider activeChatId={null}><div /></AgentTasksProvider>);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+    expect(getChat).not.toHaveBeenCalled();
+
+    visibility = 'visible';
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await Promise.resolve();
+    });
+    expect(getChat).toHaveBeenCalledWith('bg-1', { fresh: true });
+  } finally {
+    cleanupMounted();
+    if (originalVisibility) Object.defineProperty(document, 'visibilityState', originalVisibility);
+    else delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
+    vi.useRealTimers();
+  }
+});
+
+it('does not start a second refresh when the document becomes visible mid-poll', async () => {
+  vi.useFakeTimers();
+  const originalVisibility = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+  let visibility: DocumentVisibilityState = 'visible';
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+  const request = Promise.withResolvers<unknown>();
+  try {
+    getChat.mockReset();
+    getChat.mockReturnValue(request.promise);
+    list.mockResolvedValue({
+      conversations: [{ id: 'bg-1', title: 'Background run', state: 'running', updatedAt: 10 }],
+      externalTasks: [],
+    });
+    mountHost(<AgentTasksProvider activeChatId={null}><div /></AgentTasksProvider>);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(getChat).toHaveBeenCalledTimes(1);
+
+    visibility = 'hidden';
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      visibility = 'visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+      await Promise.resolve();
+    });
+    expect(getChat).toHaveBeenCalledTimes(1);
+
+    request.resolve({ conversation: { id: 'bg-1', state: 'running', updatedAt: 20 } });
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+  } finally {
+    cleanupMounted();
+    if (originalVisibility) Object.defineProperty(document, 'visibilityState', originalVisibility);
+    else delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
+    vi.useRealTimers();
+  }
 });

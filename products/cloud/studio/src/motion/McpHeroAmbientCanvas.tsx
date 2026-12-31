@@ -18,7 +18,15 @@ type GuidePulse = {
   length: number;
 };
 
-type MatrixColors = { glyph: string; pulse: string; glow: string };
+type MatrixColors = {
+  glyph: string;
+  pulse: string;
+  glow: string;
+  pulseStop0: string;
+  pulseStopH: string;
+  pulseStopV: string;
+  glowStop: string;
+};
 
 function createGrid(cols: number, rows: number): GridCell[] {
   const cells: GridCell[] = [];
@@ -51,15 +59,102 @@ const centeredCoordinate = (index: number) => index * GRID_STEP + GRID_STEP * 0.
 const alignedCoordinate = (index: number) => Math.round(centeredCoordinate(index)) + 0.5;
 const colorAt = (color: string, opacity: number) => `color-mix(in srgb, ${color} ${opacity * 100}%, transparent)`;
 
+type RgbaTuple = { r: number; g: number; b: number; a: number };
+
+function parseConcreteCssColor(value: string): RgbaTuple | null {
+  const trimmed = value.trim();
+  const hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(trimmed);
+  if (hex) {
+    const digits = hex[1];
+    if (digits.length === 3 || digits.length === 4) {
+      const r = parseInt(digits[0] + digits[0], 16);
+      const g = parseInt(digits[1] + digits[1], 16);
+      const b = parseInt(digits[2] + digits[2], 16);
+      const a = digits.length === 4 ? parseInt(digits[3] + digits[3], 16) / 255 : 1;
+      return { r, g, b, a };
+    }
+    const r = parseInt(digits.slice(0, 2), 16);
+    const g = parseInt(digits.slice(2, 4), 16);
+    const b = parseInt(digits.slice(4, 6), 16);
+    const a = digits.length === 8 ? parseInt(digits.slice(6, 8), 16) / 255 : 1;
+    return { r, g, b, a };
+  }
+  const rgb = /^rgba?\(\s*([\d.]+)(?:\s*,\s*|\s+)([\d.]+)(?:\s*,\s*|\s+)([\d.]+)(?:\s*(?:,|\/)\s*([\d.]+%?))?\s*\)$/i.exec(trimmed);
+  if (rgb) {
+    const r = Math.max(0, Math.min(255, Math.round(Number(rgb[1]))));
+    const g = Math.max(0, Math.min(255, Math.round(Number(rgb[2]))));
+    const b = Math.max(0, Math.min(255, Math.round(Number(rgb[3]))));
+    let a = 1;
+    if (rgb[4] !== undefined) {
+      a = rgb[4].endsWith('%') ? Number(rgb[4].slice(0, -1)) / 100 : Number(rgb[4]);
+    }
+    if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b) && Number.isFinite(a)) {
+      return { r, g, b, a: Math.max(0, Math.min(1, a)) };
+    }
+  }
+  return null;
+}
+
+function normalizeCanvasColor(ctx: Pick<CanvasRenderingContext2D, 'fillStyle'> | null, raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed || !ctx) return null;
+  const previous = ctx.fillStyle;
+  try {
+    ctx.fillStyle = '#010203';
+    ctx.fillStyle = trimmed;
+    const first = typeof ctx.fillStyle === 'string' ? ctx.fillStyle : '';
+    ctx.fillStyle = '#040506';
+    ctx.fillStyle = trimmed;
+    const second = typeof ctx.fillStyle === 'string' ? ctx.fillStyle : '';
+    return first && first === second ? first : null;
+  } finally {
+    ctx.fillStyle = previous;
+  }
+}
+
+/**
+ * Resolve a CSS color + opacity into a concrete rgba(...) stop string once per theme change
+ * so drawPulse never asks Canvas addColorStop to evaluate color-mix() on every animation frame.
+ */
+function resolveStopColor(ctx: Pick<CanvasRenderingContext2D, 'fillStyle'> | null, color: string, opacity: number): string {
+  const normalized = normalizeCanvasColor(ctx, color);
+  const parsed = parseConcreteCssColor(color) ?? (normalized ? parseConcreteCssColor(normalized) : null);
+  if (parsed) {
+    const alpha = Math.max(0, Math.min(1, parsed.a * opacity));
+    return `rgba(${parsed.r}, ${parsed.g}, ${parsed.b}, ${Number(alpha.toFixed(4))})`;
+  }
+  const mixed = colorAt(color, opacity);
+  const normalizedMixed = normalizeCanvasColor(ctx, mixed);
+  if (normalizedMixed && parseConcreteCssColor(normalizedMixed)) return normalizedMixed;
+  return 'rgba(0, 0, 0, 0)';
+}
+
+export function buildMatrixColors(
+  glyph: string,
+  pulse: string,
+  glow: string,
+  ctx: Pick<CanvasRenderingContext2D, 'fillStyle'> | null = null,
+): MatrixColors {
+  return {
+    glyph,
+    pulse,
+    glow,
+    pulseStop0: resolveStopColor(ctx, pulse, 0),
+    pulseStopH: resolveStopColor(ctx, pulse, 0.22),
+    pulseStopV: resolveStopColor(ctx, pulse, 0.20),
+    glowStop: resolveStopColor(ctx, glow, 0.04),
+  };
+}
+
 function drawPulse(ctx: CanvasRenderingContext2D, pulse: GuidePulse, colors: MatrixColors) {
   const lane = alignedCoordinate(pulse.lane);
   const tail = centeredCoordinate(pulse.position - pulse.direction * pulse.length);
   const head = centeredCoordinate(pulse.position);
   const [startX, startY, endX, endY] = pulse.horizontal ? [tail, lane, head, lane] : [lane, tail, lane, head];
   const gradient = ctx.createLinearGradient(startX, startY, endX, endY);
-  gradient.addColorStop(0, colorAt(colors.pulse, 0));
-  gradient.addColorStop(0.72, colorAt(colors.pulse, pulse.horizontal ? 0.22 : 0.20));
-  gradient.addColorStop(1, colorAt(colors.glow, 0.04));
+  gradient.addColorStop(0, colors.pulseStop0);
+  gradient.addColorStop(0.72, pulse.horizontal ? colors.pulseStopH : colors.pulseStopV);
+  gradient.addColorStop(1, colors.glowStop);
   ctx.globalAlpha = 1;
   ctx.strokeStyle = gradient;
   ctx.beginPath();
@@ -140,15 +235,18 @@ export function McpHeroAmbientCanvas({ clientId }: { clientId: string }) {
     let cells: GridCell[] = [], pulses: GuidePulse[] = [];
     let rafId: number | null = null;
     let frameTime = 0;
+    let lastDrawTime = 0;
     let inView = true;
+    const TARGET_FRAME_MS = 40; // ~24fps ambient cadence preserves motion feel while cutting idle CPU >50%
 
     const resolveColors = () => {
       const style = getComputedStyle(host);
-      return {
-        glyph: style.getPropertyValue('--motion-mcp-matrix-glyph').trim(),
-        pulse: style.getPropertyValue('--motion-mcp-matrix-pulse').trim(),
-        glow: style.getPropertyValue('--motion-mcp-matrix-glow').trim(),
-      };
+      return buildMatrixColors(
+        style.getPropertyValue('--motion-mcp-matrix-glyph').trim(),
+        style.getPropertyValue('--motion-mcp-matrix-pulse').trim(),
+        style.getPropertyValue('--motion-mcp-matrix-glow').trim(),
+        ctx,
+      );
     };
     let colors = resolveColors();
 
@@ -160,14 +258,18 @@ export function McpHeroAmbientCanvas({ clientId }: { clientId: string }) {
     };
 
     const tick = (now: number) => {
-      frameTime = now;
-      for (let i = 0; i < pulses.length; i++) {
-        const pulse = pulses[i];
-        pulse.position += pulse.direction * pulse.speed;
-        const limit = (pulse.horizontal ? cols : rows) + 6;
-        if (pulse.position < -6 || pulse.position > limit) pulses[i] = createPulse(cols, rows);
+      if (lastDrawTime === 0 || now - lastDrawTime >= TARGET_FRAME_MS) {
+        const dtScale = lastDrawTime === 0 ? 1 : Math.min((now - lastDrawTime) / 16.667, 4);
+        lastDrawTime = now;
+        frameTime = now;
+        for (let i = 0; i < pulses.length; i++) {
+          const pulse = pulses[i];
+          pulse.position += pulse.direction * pulse.speed * dtScale;
+          const limit = (pulse.horizontal ? cols : rows) + 6;
+          if (pulse.position < -6 || pulse.position > limit) pulses[i] = createPulse(cols, rows);
+        }
+        draw();
       }
-      draw();
       rafId = requestAnimationFrame(tick);
     };
 
@@ -196,7 +298,9 @@ export function McpHeroAmbientCanvas({ clientId }: { clientId: string }) {
       if (motion.matches || !inView || document.hidden) {
         if (rafId !== null) cancelAnimationFrame(rafId);
         rafId = null;
+        lastDrawTime = 0;
       } else if (rafId === null) {
+        lastDrawTime = 0;
         rafId = requestAnimationFrame(tick);
       }
     };
