@@ -41,7 +41,10 @@ export { isOpenDesignHostAvailable } from '@open-design/host';
 const DESIGN_HANDOFF_FILENAME = 'DESIGN-HANDOFF.md';
 const DESIGN_MANIFEST_FILENAME = 'DESIGN-MANIFEST.json';
 
-function safeFilename(name: string, fallback: string): string {
+// Exported so export callers (share menus) can name the exact file an
+// export will produce in their success feedback (issue #1236) instead of
+// re-implementing the slug rules and drifting from the real filename.
+export function safeFilename(name: string, fallback: string): string {
   const slug = (name || fallback)
     .replace(/[^\w.\-]+/g, '-')
     .replace(/^-+|-+$/g, '')
@@ -806,7 +809,9 @@ export type ProjectPdfExportResult = 'desktop' | 'fallback' | 'cancelled';
 
 export async function exportProjectAsPdf(opts: {
   deck: boolean;
-  fallbackPdf: () => void | Promise<void>;
+  // The fallback resolves whatever the browser exporter reports; the caller
+  // only needs it to settle before reporting 'fallback'.
+  fallbackPdf: () => void | Promise<unknown>;
   filePath: string;
   projectId: string;
   title: string;
@@ -1423,11 +1428,31 @@ export function openSandboxedPreviewInNewTab(
 // equivalent print rules; this is a safety net for older / partially
 // regenerated decks where the framework was stripped — without it,
 // horizontal-snap decks print only the visible slide.
+/**
+ * What an `exportAsPdf()` call actually did, so callers can show feedback that
+ * matches reality instead of assuming one shape for every path:
+ *
+ *   - `download`     — the programmatic PDF was assembled and its download
+ *                      started (the normal browser path);
+ *   - `desktop`      — the host ran its native Save-as-PDF flow (Save dialog →
+ *                      printToPDF → file written) and reported success;
+ *   - `print-window` — the programmatic path failed and the last-resort
+ *                      self-printing window was opened instead;
+ *   - `failed`       — nothing was produced: the native flow reported an
+ *                      error, or the browser blocked the fallback popup.
+ *
+ * A dismissed native Save dialog has no renderer-visible signal today: it
+ * resolves the same `{ ok: true }` bridge result as a completed save, because
+ * the `od:print-pdf` handler drops `DesktopExportPdfResult.canceled`
+ * (apps/desktop/src/main/runtime.ts). Reporting it needs a host-side change.
+ */
+export type PdfExportOutcome = 'download' | 'desktop' | 'print-window' | 'failed';
+
 export async function exportAsPdf(
   html: string,
   title: string,
   opts?: SrcdocOptions & { sandboxedPreview?: boolean; onProgress?: ExportProgress },
-): Promise<void> {
+): Promise<PdfExportOutcome> {
   const sandboxedPreview = opts?.sandboxedPreview ?? true;
   // Generate a per-export nonce so the print-ready handshake is resistant to
   // spoofing by untrusted scripts inside the exported artifact.
@@ -1450,7 +1475,7 @@ export async function exportAsPdf(
     doc = injectParentPrintReadyCache(doc, nonce);
     try {
       const result = await printHostPdf(doc, nonce, opts?.deck ? { deck: true } : undefined);
-      if (result.ok) return;
+      if (result.ok) return 'desktop';
       if (typeof alert !== 'undefined') {
         alert('Print failed. Please try Export PDF again or use the browser version.');
       }
@@ -1459,7 +1484,7 @@ export async function exportAsPdf(
         alert('Print failed. Please try Export PDF again or use the browser version.');
       }
     }
-    return;
+    return 'failed';
   }
 
   // Browser fallback (pure web): assemble the PDF programmatically — capture
@@ -1468,7 +1493,7 @@ export async function exportAsPdf(
   // below is kept only as a last-resort fallback if the capture path throws.
   try {
     await exportArtifactAsPdf(html, title, { deck: !!opts?.deck, onProgress: opts?.onProgress });
-    return;
+    return 'download';
   } catch (err) {
     console.warn('[exportAsPdf] programmatic PDF failed, falling back to print popup:', err);
   }
@@ -1497,7 +1522,7 @@ export async function exportAsPdf(
       alert('Popup blocked! Click the popup-blocked icon in your browser address bar (or browser menu), choose "Always allow pop-ups" for this site, then retry Export PDF.');
     }
     URL.revokeObjectURL(url);
-    return;
+    return 'failed';
   }
 
   if (sandboxedPreview) {
@@ -1512,6 +1537,7 @@ export async function exportAsPdf(
   // the Blob URL after the tab has had time to start loading it.
   win.location.href = url;
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  return 'print-window';
 }
 
 /**
