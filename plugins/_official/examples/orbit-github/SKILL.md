@@ -59,16 +59,16 @@ not a license to extend the page.
 ## ⚠️ Design system policy
 
 This skill ships with its **own** complete visual language baked into
-`example.html` (GitHub's Primer chrome). The user must **not** be
-asked to pick or attach a design system, and you must **not** inject
-any external DESIGN.md tokens into the output.
+`example.html` (GitHub's Primer chrome).
 
-- If the active project has a design system attached, **ignore it**.
-- If the user supplies brand tokens or a Figma file, **ignore them**.
-- Use exclusively the colors / fonts / radii defined in `example.html`.
+- If the user supplies brand tokens, a design system, or a Figma file, ask
+  whether to use those inputs or the GitHub example defaults, and apply
+  the answer. Do not silently ignore supplied design inputs.
+- Otherwise, use exclusively the colors / fonts / radii defined in
+  `example.html`.
 
-This is a hard constraint: the briefing must read as a real GitHub
-page, not as the user's brand.
+When no user design input is supplied, this is a hard constraint: the
+briefing must read as a real GitHub page, not as the user's brand.
 
 ## Canvas tokens (use these exact values)
 
