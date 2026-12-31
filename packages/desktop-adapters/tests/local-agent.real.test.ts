@@ -470,6 +470,10 @@ test("real Pi BYOK streaming + Local MCP Relay nonce + BYOK media direct call + 
       defaultModel: "doubao-seedream-3-0-t2i-250415",
       apiKey: "ark-user-media-secret",
     });
+    const initialBootstrap = await runtime.getBootstrapSnapshot();
+    assert.equal(initialBootstrap.mediaRoutingMode, "cloud-only");
+    const routingSettings = runtime.updateMediaRoutingSettings({ mediaRoutingMode: "byok-first" });
+    assert.equal(routingSettings.mediaRoutingMode, "byok-first");
 
     // Seed an expired Cloud MCP OAuth token with refresh token -> verify silent refresh!
     await runtime.getOAuthClient().saveDirectAccessToken({
@@ -2311,6 +2315,63 @@ test("migrated legacy media configurations respect supported modalities and moda
   } finally {
     await runtime.dispose();
     await closeServer(server);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("media routing defaults to cloud-only and withholds BYOK media tool until byok-first is enabled", async () => {
+  const root = mkdtempSync(join(tmpdir(), "od-la-cloud-default-"));
+  const store = LocalAgentStore.open(join(root, "local-agent.sqlite"));
+  assert.equal(store.getSettings().mediaRoutingMode, "cloud-only");
+
+  const relay = new LocalMcpRelayServer({
+    oauthClient: {
+      getStatus: async () => ({ connected: false }),
+      getValidAccessToken: async () => null,
+      setToolCount: () => undefined,
+      setLastError: () => undefined,
+    } as unknown as ConstructorParameters<typeof LocalMcpRelayServer>[0]["oauthClient"],
+    mediaOutputDir: () => join(root, "media"),
+    getMediaRoutingConfig: async () => ({
+      mode: store.getSettings().mediaRoutingMode,
+      defaultMediaProviders: { image: "openai", video: null, audio: null },
+      credentials: [{
+        providerId: "openai",
+        apiKey: "sk-relay-default-check",
+        baseUrl: "http://127.0.0.1:9/v1",
+        defaultModel: "gpt-image-1",
+        modalities: ["image"],
+      }],
+      textFallbacks: [],
+    }),
+  });
+
+  try {
+    const { url } = await relay.start();
+    const nonce = relay.issueRunNonce({ sessionId: "s-def", turnId: "t-def", messageId: "m-def" });
+    const headers = { "x-relay-nonce": nonce };
+
+    const cloudDefaultRes = await postRaw(
+      url,
+      headers,
+      JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+    );
+    const cloudDefaultTools = (JSON.parse(cloudDefaultRes.text) as { result: { tools: Array<{ name: string }> } }).result.tools;
+    assert.equal(cloudDefaultTools.some((t) => t.name === "opendesign_byok_media_generate"), false);
+
+    store.saveSettings({ mediaRoutingMode: "byok-first" });
+    assert.equal(store.getSettings().mediaRoutingMode, "byok-first");
+
+    const byokFirstRes = await postRaw(
+      url,
+      headers,
+      JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }),
+    );
+    const byokFirstTools = (JSON.parse(byokFirstRes.text) as { result: { tools: Array<{ name: string }> } }).result.tools;
+    assert.equal(byokFirstTools.some((t) => t.name === "opendesign_byok_media_generate"), true);
+  } finally {
+    await relay.stop();
+    store.close();
     rmSync(root, { recursive: true, force: true });
   }
 });
