@@ -65,8 +65,15 @@ it('replaces the editor and its autosave target on a Motion asset history push',
   const first = '11111111-1111-1111-1111-111111111111';
   const second = '22222222-2222-2222-2222-222222222222';
   let denyWrite = true;
-  const a = orderedEditFixture(first, { 'index.html': 'First' }, () =>
-    denyWrite ? Response.json({ message: 'Forbidden' }, { status: 403 }) : undefined);
+  let releaseWrite!: () => void;
+  const delayedWrite = new Promise<void>(resolve => { releaseWrite = resolve; });
+  let retryStarted!: () => void;
+  const retrying = new Promise<void>(resolve => { retryStarted = resolve; });
+  const a = orderedEditFixture(first, { 'index.html': 'First' }, async () => {
+    if (denyWrite) return Response.json({ message: 'Forbidden' }, { status: 403 });
+    retryStarted();
+    await delayedWrite;
+  });
   const b = orderedEditFixture(second, { 'index.html': 'Second' });
   const projects = [{ id: first, title: 'First' }, { id: second, title: 'Second' }];
   let finish!: () => void;
@@ -105,7 +112,16 @@ it('replaces the editor and its autosave target on a Motion asset history push',
     expect(save!.getPendingCandidate()?.content).toBe('Pending First');
     expect(usePlayerStore.getState().timelineProjectId).toBe(first);
     denyWrite = false;
-    await act(async () => navigateToMotionProject(second));
+    await act(async () => {
+      const switching = navigateToMotionProject(second);
+      await retrying;
+      expect(location.pathname).toBe('/assets');
+      expect(a.files['index.html']).toBe('First');
+      expect(b.files['index.html']).toBe('Second');
+      releaseWrite();
+      await switching;
+    });
+    expect(a.files['index.html']).toBe('Pending First');
     expect(location.pathname).toBe('/editor/' + second);
     await act(async () => {
       save?.handleContentChange('Intended for Second');
