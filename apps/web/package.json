@@ -50,7 +50,7 @@
     "micromark": "4.0.2",
     "micromark-extension-gfm": "3.0.0",
     "motion": "12.40.0",
-    "next": "16.2.6",
+    "next": "16.4.5",
     "openai": "6.38.0",
     "parse5": "8.0.1",
     "posthog-js": "1.374.2",
