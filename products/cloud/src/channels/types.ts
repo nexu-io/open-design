@@ -346,6 +346,8 @@ export type ChannelSyncMessage = {
 
 export type ChannelCoordinatorPort = {
   readonly instanceId: string;
+  saveRequest?: (key: string, event: InboundChannelEvent, ttlSeconds: number) => Promise<boolean>;
+  takeRequest?: (key: string) => Promise<InboundChannelEvent | null>;
   acquireLease: (channelId: string, ttlMs?: number) => Promise<boolean>;
   renewLease: (channelId: string, ttlMs?: number) => Promise<boolean>;
   releaseLease: (channelId: string) => Promise<void>;
@@ -383,6 +385,14 @@ export type ChannelApprovalSummary = {
 };
 
 export type ChannelSuperAgentTurnResult = {
+  mediaTurnStartedAt?: number;
+  mediaTurnId?: string;
+  mediaRequestIds?: string[];
+  mediaDebits?: Array<{
+    requestId: string;
+    modality: import('../../shared/super-agent.ts').SuperAgentLiveMediaModality;
+    title?: string;
+  }>;
   chatId: string;
   state: 'idle' | 'running' | 'waiting' | 'failed' | 'cancelled';
   assistantText: string;

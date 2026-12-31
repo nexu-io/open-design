@@ -614,7 +614,7 @@ export function createChannelInteraction(opts: ChannelInteractionOptions) {
             isZh,
             assistantName,
           });
-          if (finishOpts?.superseded) {
+          if (finishOpts?.superseded || (channel.platform === 'feishu' && payload.contextMeta?.billingOwner)) {
             await adapter.updateMessage!(channel, progressMessageId, supersededCard, fetchImpl).catch(() => {
               /* fail-open: superseded progress card update is non-blocking before posting final card */
             });

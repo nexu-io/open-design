@@ -1,3 +1,5 @@
+import { createReceiptQueue } from '../channels/feishu-receipt-queue.ts';
+import { createUsageReader } from '../channels/feishu-usage.ts';
 import { guardOwnerDelivery } from '../channels/owner-delivery.ts';
 import { matchesPrivateBinding } from '../channels/types.ts';
 import { createServer, type Server } from 'node:http';
@@ -426,6 +428,13 @@ export async function deliverChannelCallback(
       ? payload.deliveryUrl
       : deps.callbackWebhookUrl;
     const meta = (cb.payload as OutboundChannelMessage | undefined)?.contextMeta;
+    if (typeof meta?.billingOwner === 'string') {
+      const current = await deps.store.getByIdPublic(cb.channelId);
+      if (!current?.enabled || !matchesPrivateBinding(current, meta.billingOwner, meta.billingBindingId)) {
+        delete meta.billingOwner;
+        delete meta.billingAction;
+      }
+    }
     const originSenderId = extractCallbackOriginSenderId(cb);
     const privateChannel = meta?.requiresOwner === true ? await deps.store.getByIdPublic(cb.channelId) : undefined;
     if (meta?.requiresOwner === true) {
@@ -505,16 +514,23 @@ export async function deliverChannelCallback(
         ? outbound.progressMessageId.trim()
         : undefined;
       if (progressMessageId && typeof adapter.updateMessage === 'function') {
-        try {
-          await adapter.updateMessage(channel, progressMessageId, outbound, fetchImpl);
-        } catch {
+        // An edit can render a mention without sending a notification. Use a fresh reply.
+        let postReply = channel.platform === 'feishu' && Boolean(outbound.contextMeta?.billingOwner);
+        if (!postReply) {
+          try {
+            await adapter.updateMessage(channel, progressMessageId, outbound, fetchImpl);
+          } catch {
+            postReply = true;
+          }
+        }
+        if (postReply) {
           if (guard && !await guard.check()) return revoke();
           await adapter.sendMessage(channel, outbound, fetchImpl);
           if (outbound.cardTone !== 'working') {
             const supersededCard = buildSupersededPlaceholderMessage({
               chatId: outbound.chatId,
               threadId: outbound.threadId,
-              contextMeta: outbound.contextMeta,
+              contextMeta: outbound.contextMeta?.billingOwner ? undefined : outbound.contextMeta,
               isZh: isChinesePrompt(`${outbound.title ?? ''} ${outbound.text ?? ''}`),
             });
             await adapter.updateMessage(channel, progressMessageId, supersededCard, fetchImpl).catch(() => {
@@ -773,7 +789,13 @@ export async function bootstrapChannelsWorkerFromEnv(
     resolveTrackingActor,
   });
 
+  const receiptQueue = createReceiptQueue(env.REDIS_URL);
   const router = createChannelRouter({
+    queueUsage: receiptQueue.enqueue,
+    readUsage: createUsageReader({
+      apiUrl: env.AMR_API_INTERNAL_URL?.trim() || env.OPENDESIGN_API_URL?.trim(),
+      internalToken, resolveIdentity: ownerIdentityResolver, fetchImpl: workerFetch,
+    }),
     store,
     coordinator,
     runner: durableRunner,
@@ -875,6 +897,7 @@ export async function bootstrapChannelsWorkerFromEnv(
     releaseLeases: async () => {
       clearInterval(callbackTimer);
       await gateway.close();
+      await receiptQueue.close();
       await Promise.allSettled([
         cloudTracking.shutdown({ timeoutMs: 3000 }),
         eventBus.close(),

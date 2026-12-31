@@ -1,3 +1,5 @@
+import { createReceiptQueue } from '../channels/feishu-receipt-queue.ts';
+import { createUsageReader } from '../channels/feishu-usage.ts';
 import type { Context, Hono, MiddlewareHandler } from 'hono';
 import type { Redis } from 'ioredis';
 import type { CloudTrackingBridgeActor } from '../../shared/cloud-tracking-bridge.ts';
@@ -119,6 +121,7 @@ export type ChannelsReadinessStatus = {
 export type CreateChannelsAndOdiWiringInput = {
   deps: ChannelsOdiApiDeps;
   config: ChannelCipherConfig & Partial<MergedSiteConfig> & {
+    REDIS_URL?: string;
     AUTH_MODE: AuthContext['authMode'];
     PAT_AUTH_ENABLED?: boolean;
     AMR_API_INTERNAL_URL?: string;
@@ -345,6 +348,10 @@ export function createChannelsAndOdiWiring(input: CreateChannelsAndOdiWiringInpu
     : null;
 
   const routerDeps: ChannelRouterDeps = {
+    readUsage: createUsageReader({
+      apiUrl: config.AMR_API_INTERNAL_URL ?? config.OPENDESIGN_API_URL,
+      internalToken: amrInternalToken, resolveIdentity: ownerIdentityResolver, fetchImpl: channelFetch,
+    }),
     store: channelStore,
     coordinator: channelCoordinator,
     runner: effectiveRunner,
@@ -364,6 +371,8 @@ export function createChannelsAndOdiWiring(input: CreateChannelsAndOdiWiringInpu
     },
   };
 
+  const receipts = deps.channelRedis && config.REDIS_URL ? createReceiptQueue(config.REDIS_URL, routerDeps) : undefined;
+  if (receipts) routerDeps.queueUsage = receipts.enqueue;
   const channelRouter = createChannelRouter(routerDeps);
 
   // Consume durable turn jobs dispatched by standalone `worker-channels` replicas.
@@ -404,6 +413,7 @@ export function createChannelsAndOdiWiring(input: CreateChannelsAndOdiWiringInpu
       turnJobConsumer = null;
       await active.stop();
     }
+    await receipts?.close();
   };
 
   // Persistent WS gateways run exclusively in standalone `worker-channels` replicas.

@@ -326,6 +326,7 @@ import {
   applyObservedPilotMediaBatch,
   buildRetainedLiveMediaList,
   cleanupActiveLiveMediaResources,
+  completedMediaRequests,
   mapLocalGatewayPhaseToStage,
   recordObservedRemoteCompletionOnTurn,
   removeLiveMediaJobsFromTurn,
@@ -11820,6 +11821,8 @@ export class SuperAgentConversations {
             ...(typeof job.title === 'string' && job.title.trim() ? { title: humanizeAssetTitle(job.title) || job.title.trim() } : {}),
             ...(typeof rec.capabilityId === 'string' ? { capabilityId: rec.capabilityId } : {}),
             ...(reqId ? { requestId: reqId } : {}),
+            ...(job.model?.provider === 'opendesign' && typeof job.remoteId === 'string'
+              ? { provider: 'opendesign', remoteTaskId: job.remoteId } : {}),
             state,
             stage,
             ...(typeof job.phase === 'string' ? { phase: job.phase } : {}),
@@ -13680,6 +13683,13 @@ export class SuperAgentConversations {
       active.chat.lastTurnUsage = resolvedTurnUsage;
       this.storeTurnUsageDelta(active, resolvedTurnUsage);
     }
+    // Preserve upstream identifiers before discarding transient progress. Never infer
+    // a billing request from a local artifact, prompt, or timestamp.
+    const references = completedMediaRequests(active.liveMediaJobs?.values() ?? []);
+    const mediaUser = references.length ? [...active.chat.messages].reverse().find(m => m.role === 'user') : undefined;
+    active.chat.lastTurnMediaRequests = mediaUser
+      ? { messageId: mediaUser.id, startedAt: active.turnStartedAt, ids: references.map(item => item.requestId), references }
+      : undefined;
     active.chat.turnActivity = undefined;
     let unsettledPilotWriteTool = false;
     const isPilotRuntime = active.runtimeId === PILOT_RUNTIME_ID;

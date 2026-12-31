@@ -1,3 +1,4 @@
+import { approvalSource, notifyFeishuUsage, prepareFeishuBillingAlert } from './feishu-usage.ts';
 import { matchesPrivateBinding } from './types.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
@@ -919,7 +920,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
       rewriteOutboundChannelMessageForMergedSite(outbound, routerDeps.mergedSiteBase, routerDeps.publicOrigin);
     const ensureOdiWorkspaceLink = (outbound: OutboundChannelMessage): OutboundChannelMessage =>
       finalizeOutbound(
-        payload.kind === 'pa_start_async'
+        payload.kind === 'pa_start_async' && !outbound.contextMeta?.billingAlert
           ? ensureOdiWorkspaceLinkForOrigin(routerDeps.publicOrigin, event.text, outbound)
           : outbound,
       );
@@ -1076,6 +1077,8 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
             });
           }
           await turnJobs.completeJob?.(job.id, result);
+          // Receipt delivery is best effort and must never hold the result or job lease.
+          if (inboundCtx) await notifyFeishuUsage(routerDeps, payload.owner, event, result);
           // The durable channel job owns the single `turn_finished` for external-channel turns;
           // nested Super Agent turn tracking is suppressed via the `channel_job` tracking scope.
           await recordTurnJobSettlement({ result });
@@ -1115,9 +1118,11 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
               () => turnJobs.heartbeat?.(job.id), binding) : initial;
           });
           await checkApproval();
+          const source = approvalCtx
+            ? await approvalSource(routerDeps, event, payload.chatId, payload.approvalId) : event;
           if (approvalCtx) {
             const outbound = attachCallbackInteractionMeta(
-              finalizeOutbound(await formatDirectTurnResult(routerDeps, payload.owner, event, result, false)),
+              finalizeOutbound(await formatDirectTurnResult(routerDeps, payload.owner, source, result, false)),
               approvalCtx, true,
             );
             await checkApproval();
@@ -1127,6 +1132,11 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
             });
           }
           await turnJobs.completeJob?.(job.id, result);
+          if (approvalCtx && payload.approved) {
+            await notifyFeishuUsage(routerDeps, payload.owner, source, result, undefined, {
+              senderId: approvalCtx.senderId, bindingId: approvalCtx.contextMeta?.ownerBindingId,
+            });
+          }
           return;
         }
         case 'deploy_publish': {
@@ -1371,7 +1381,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
         const workspaceName = await resolveChannelWorkspaceName(routerDeps.store, job.channelId);
         const failOutbound: OutboundChannelMessage = attachCallbackInteractionMeta(
           ensureOdiWorkspaceLink(buildChannelErrorOutbound({
-            platform: inboundCtx.platform,
+            platform: inboundCtx.platform, chatType: inboundCtx.chatType,
             chatId: inboundCtx.chatId,
             threadId: inboundCtx.threadId,
             replyToMessageId: inboundCtx.messageId,
@@ -1383,6 +1393,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
           })),
           inboundCtx, privateTurn,
         );
+        await prepareFeishuBillingAlert(routerDeps, payload.owner, event, failOutbound);
         await turnJobs.enqueueCallback?.({
           deliveryId: `cb-${job.id}`,
           jobId: job.id,
