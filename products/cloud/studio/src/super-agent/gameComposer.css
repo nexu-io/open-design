@@ -577,5 +577,5 @@
 }
 
 @container sa-stream (max-width: 820px) {
-  .om-sa-showcase-bar:has(.om-sa-game-bar-controls) { padding-block: var(--motion-space-8); }
+  .om-sa-showcase-bar:not([data-studio-filter-rail="true"]):has(.om-sa-game-bar-controls) { padding-block: var(--motion-space-8); }
 }

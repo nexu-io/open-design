@@ -1,4 +1,5 @@
 import { captureChatSubmission, generationSubmission } from './chatOwner';
+import { captureGenerationScope } from './generationOwner';
 import { useAssetUploadSession } from './useStudioDraftBoundary';
 import { addPrefill, asPrefilled, recordSubmission, useAssetDraftContent } from './studioDraftContent';
 import { videoReferenceLimits } from '../../../shared/video-reference';
@@ -76,7 +77,7 @@ import { useAssetJobRecovery } from './useAssetJobRecovery';
 import { assetRequest, uploadLibraryAsset } from './assetClient';
 import { requestStudioGeneration } from './studioAssetGeneration';
 import { captureVideoLastFrame } from './videoLastFrame';
-import { getPrivateCacheEpoch, getPrivateStorageEpoch, subscribePrivateCacheInvalidation } from './swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateCacheEpoch, getPrivateStorageEpoch, subscribePrivateCacheInvalidation } from './swrCache';
 import { peekCachedAssetHistory, saveCachedAssetHistory } from './assetCache';
 import { AssetUploadError } from './assetUploadError';
 import { assetUploadMessage, type AssetUploadSummary } from '../i18n/assetUploadMessages';
@@ -510,6 +511,8 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     jobs, onInfo, onError, refreshHistory: () => setHistoryRetry(value => value + 1),
     updateJob: job => updateJobs(mergeAssetJobs(knownJobs.current, [job])),
   });
+  const ownerEpoch = getPrivateAccountLeaveEpoch();
+  const composing = creating && mode === 'direct' && !draft.target && !selectingTask;
   useEffect(() => subscribePrivateCacheInvalidation(() => {
     mediaReporter?.reset();
     knownJobs.current = [];
@@ -525,8 +528,9 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     setHistoryAuthBlocked(false);
     setHistoryLoading(true);
     setHistoryRetry(value => value + 1);
-    clearPreview();
-  }), [clearPreview, mediaReporter, dismissReturn]);
+    // Closing an open creator also unmounts its submission and invalidates its reference upload.
+    if (!composing || selectedAsset.current || ownerEpoch !== getPrivateAccountLeaveEpoch()) clearPreview();
+  }), [clearPreview, mediaReporter, dismissReturn, composing, ownerEpoch]);
   useVisibilityPolling(
     async signal => {
       const epoch = getPrivateCacheEpoch();
@@ -609,18 +613,18 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     if (!uploadingRef.current) referenceUploadPending.current = Boolean(onImported);
     if (newVersion && !targetId) return;
     if (uploadingRef.current || !files.length) return;
-    const session = beginUpload();
-    if (session === undefined) return;
+    const upload = beginUpload();
+    if (!upload) return;
+    const { session, submission, isCurrent } = upload;
     const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
     let attempted = 0;
     try {
-      const submission = captureChatSubmission();
       for (const file of files) {
-        if (uploadSession.current !== session || (shouldContinue && !shouldContinue())) break;
+        if (!isCurrent() || (shouldContinue && !shouldContinue())) break;
         attempted++;
         try {
           const asset = await uploadLibraryAsset(file, { submission, assetId: targetId, parentVersionId });
-          if (uploadSession.current !== session) return;
+          if (!isCurrent()) return;
           summary.uploaded++;
           if (request === selectionRequest.current) onImported?.(asset);
           if (newVersion && request === selectionRequest.current && selectedAsset.current?.id === targetId) open(asset);
@@ -634,7 +638,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
           } else summary.unknown++;
         }
       }
-      if (uploadSession.current !== session) return;
+      if (!isCurrent()) return;
       if (summary.uploaded || summary.unknown) refresh();
       if (attempted > 0 && (!shouldContinue || shouldContinue())) {
         toast.showToast(assetUploadMessage(summary), summary.failed || summary.unknown ? 'error' : 'info');
@@ -715,8 +719,9 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       return typeof mod.loadGateway === 'function' ? (await mod.loadGateway()).models : undefined;
     });
     assertRetryEpoch(accountEpoch, getPrivateCacheEpoch);
+    const { isCurrent } = captureGenerationScope(submission);
     const { job: next } = await requestStudioGeneration(studio, { ...request, draftEpoch, ...(submission ? { [generationSubmission]: submission } : {}) });
-    assertRetryEpoch(accountEpoch, getPrivateCacheEpoch);
+    if (!isCurrent()) throw new DOMException('The active workspace changed.', 'AbortError');
     registerGeneratedJob(next);
   };
   const retryFailedSoundJob = async (job: GenerationJob) => {
@@ -903,18 +908,16 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     const uploadDraftKey = live.draftKey;
     const uploadEpoch = live.taskEpoch;
     const uploadSceneId = live.sceneId;
-    const uploadPrivateEpoch = getPrivateCacheEpoch();
     const request = selectionRequest.current;
     const preserveAlpha = studioForm.destination.scene.id === 'remove-background';
     const maxBytes = enforceOpenDesignLimits ? OPEN_DESIGN_MAX_REFERENCE_BYTES : Infinity;
-    const session = beginUpload();
-    if (session === undefined) return;
-    const shouldContinue = () => uploadSession.current === session
-      && getPrivateCacheEpoch() === uploadPrivateEpoch
+    const upload = beginUpload();
+    if (!upload) return;
+    const { session, submission, isCurrent } = upload;
+    const shouldContinue = () => isCurrent()
       && draftContextRef.current.draftKey === uploadDraftKey
       && draftContextRef.current.taskEpoch === uploadEpoch
       && draftContextRef.current.sceneId === uploadSceneId;
-    const submission = captureChatSubmission();
     const attachedInBatch = new Set<string>();
     const currentEffectiveCount = () => {
       const ctx = draftContextRef.current;
@@ -983,7 +986,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
           } else summary.unknown++;
         }
       }
-      if (uploadSession.current !== session) return;
+      if (!isCurrent()) return;
       if (summary.uploaded || summary.unknown) refresh();
       if (attempted > 0) {
         toast.showToast(assetUploadMessage(summary), summary.failed || summary.unknown ? 'error' : 'info');

@@ -2,8 +2,10 @@ import { useEffect, useRef } from 'react';
 import { resumableJob, type GenerationJob } from '../../../shared/gateway';
 import { useI18n } from '../i18n/I18n';
 import { assetRequest } from './assetClient';
+import { captureChatSubmission, generationSubmission } from './chatOwner';
+import { captureGenerationScope } from './generationOwner';
 import * as tracking from './pageTracking';
-import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
+import { subscribePrivateCacheInvalidation } from './swrCache';
 
 export function useAssetJobRecovery({ jobs, updateJob, onInfo, onError, refreshHistory }: {
   jobs: GenerationJob[];
@@ -22,11 +24,14 @@ export function useAssetJobRecovery({ jobs, updateJob, onInfo, onError, refreshH
     void assetRequest({ action: 'cancel', jobId: job.id }).then(refreshHistory).catch(error => onError(error.message));
   };
   const resumeJob = async (job: GenerationJob) => {
-    const epoch = getPrivateCacheEpoch();
+    const submission = captureChatSubmission();
+    const { isCurrent } = captureGenerationScope(submission);
     tracking.reportAssetsClick('asset_tasks', 'resume_task', { modality: job.modality });
     try {
-      const { job: next } = await assetRequest<{ job: GenerationJob }>({ action: 'resume', jobId: job.id, requestId: `resume-${job.id}` });
-      if (epoch !== getPrivateCacheEpoch()) return;
+      const { job: next } = await assetRequest<{ job: GenerationJob }>({
+        action: 'resume', jobId: job.id, requestId: `resume-${job.id}`, ...(submission ? { [generationSubmission]: submission } : {}),
+      });
+      if (!isCurrent()) return;
       if (job.model.provider === 'opendesign') checkedJobs.current.add(next.id);
       updateJob(next);
     } catch (error) { onError((error as Error).message); }

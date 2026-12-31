@@ -109,11 +109,14 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       clearGuestStudioAutoSubmit(key);
     }
   };
+  // Verification replaces the media store. Deliver to its live callback with the tool used at submission.
+  const onJobsRef = useRef(onJobs);
+  onJobsRef.current = onJobs;
   const receiveJobs = (jobs: GenerationJob[], submittedDraft?: AssetDraft) => {
     const accepted = jobs.some(job => job.state !== 'failed' && job.state !== 'cancelled');
     if (!accepted) {
       // Never clear the Create draft or navigate away when the submission immediately failed or was cancelled.
-      if (threadId) onJobs?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
+      if (threadId) onJobsRef.current?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
       return;
     }
     const matchesSubmitted = (candidate: Pick<AssetDraft, 'prompt' | 'references'> | undefined) => {
@@ -145,7 +148,7 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       }
       clearGuestStudioAutoSubmit(draftKey);
     }
-    onJobs?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
+    onJobsRef.current?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
   };
   const model = models[toolId] === undefined ? initialDraft?.model ?? initialDraft?.chosenModel ?? null : models[toolId];
   const destination = useMemo(() => mediaEditorDestination(editorScene, model), [editorScene, model]);

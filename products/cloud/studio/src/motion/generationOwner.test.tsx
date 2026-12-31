@@ -1,210 +1,427 @@
 // @vitest-environment happy-dom
-import { Activity, act, useRef, useState } from 'react';
+import { Activity, act, useRef, useState, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { GatewayStatus, Model } from '../../../shared/gateway';
-import { findMediaStudio } from '../../../shared/studio-catalog';
+import type { GenerationJob } from '../../../shared/gateway';
+import { useMediaThreads } from '../composer/mediaThreads';
 import { I18nProvider } from '../i18n/I18n';
+import { GameHeroPicker } from '../super-agent/GameHeroPicker';
+import HomeMediaComposer from '../super-agent/HomeMediaComposer';
+import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { resetAccountSummaryCacheForTest, useAccountSummary } from './AccountSettings';
+import { AssetsPage } from './AssetsPage';
+import { readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
 import { AssetComposer, type AssetDraft } from './AssetComposer';
 import { SoundComposer } from './SoundComposer';
 import type { ParameterDraft } from './GenerationParameters';
-import * as gates from './monetization/monetizationGateBus';
-import { mediaEditorDestination, studioDestination } from './creativeStudios';
-import { beginPrivateOwnerVerification, dispatchPrivateAccountChanged, getPrivateAccountLeaveEpoch, isVerifyingPrivateOwner, setPrivateSwrIdentity } from './swrCache';
+import { HomeSoundComposer } from './HomeSoundComposer';
+import { accountMusic, makeStudio } from './soundStudioTestFixtures';
+import { WorkspaceChromeContext, type WorkspaceChrome } from './WorkspaceChromeContext';
+import { assetRequest } from './assetClient';
+import { bindChatAccount } from './chatOwner';
+import { remixTemplateFor } from './game/gameSkinTemplates';
+import { resetGameSkinsForTest } from './game/gameSkins';
+import { STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
+import { useOwnerVerification, useStudioDraftBoundary } from './useStudioDraftBoundary';
+import { beginPrivateOwnerVerification, checkMissedLogout, dispatchPrivateAccountChanged, getPrivateSwrIdentity, setPrivateSwrIdentity } from './swrCache';
 
-const { generate, loadGateway } = vi.hoisted(() => ({ generate: vi.fn(), loadGateway: vi.fn() }));
-vi.mock('./assetClient', () => ({ assetRequest: generate }));
-vi.mock('./gatewayClient', () => ({ loadGateway, gatewayRequest: vi.fn(), invalidateGatewayCache: vi.fn() }));
-vi.mock('./AssetConversation', () => ({ AssetConversation: () => null }));
-vi.mock('./WorkspaceFrame', () => ({ useWorkspaceChrome: () => ({}) }));
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const summary = { authenticated: true, user: { id: 'first' }, activeWorkspace: { id: 'personal' } };
+const job = { id: 'accepted', state: 'queued', updatedAt: 1, model: { provider: 'account', label: 'Test' }, prompt: 'Private forest' };
+const models = ['image', 'video'].map(modality => ({
+  id: 'account:' + modality, provider: 'account', modelId: modality, modality, mode: 'text-to-' + modality, label: modality, source: 'live',
+}));
+const delivered = vi.fn(), failed = vi.fn();
+let root: Root;
+let availableModels: (typeof models[number] & { maxInputImages?: number })[];
+let account: typeof summary | { authenticated: false };
+let lookup: PromiseWithResolvers<void>, accepted: PromiseWithResolvers<void>;
+let actions: string[], owners: string[];
+let catalog: Promise<void>, status: Promise<void>;
 
-const owner = { userId: 'first', workspaceId: 'team' };
-const onCreated = vi.fn();
-const onError = vi.fn();
-let container: HTMLDivElement, root: Root;
 beforeEach(() => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-  vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
-  generate.mockReset();
-  vi.clearAllMocks();
-  setPrivateSwrIdentity(owner);
-  container = document.body.appendChild(document.createElement('div'));
-  root = createRoot(container);
+  localStorage.clear();
+  sessionStorage.clear();
+  resetGameSkinsForTest();
+  resetAccountSummaryCacheForTest();
+  setCachedCloudDisklessMode(true);
+  delivered.mockClear();
+  failed.mockClear();
+  availableModels = models;
+  account = summary;
+  lookup = Promise.withResolvers();
+  accepted = Promise.withResolvers();
+  catalog = status = Promise.resolve();
+  actions = [];
+  owners = [];
+  vi.stubGlobal('fetch', async (url: RequestInfo | URL, init?: RequestInit) => {
+    const path = String(url);
+    if (path.includes('account/summary')) {
+      await lookup.promise;
+      return Response.json(account);
+    }
+    if (path.includes('models/status')) return Response.json({ providers: [{ id: availableModels[0].provider, available: true }], routes: {} });
+    if (path.includes('models/catalog')) {
+      await catalog;
+      return Response.json({ models: availableModels });
+    }
+    if (path.endsWith('/uploads/tickets')) return Response.json({ uploadId: 'clip', uploadUrl: '/put', method: 'PUT' });
+    if (path.endsWith('/uploads/clip/confirm')) return Response.json({ state: 'committed', result: { assetId: 'clip', versionId: 'v1' } });
+    if (path.includes('phase1/call')) {
+      const { action } = JSON.parse(String(init?.body)).arguments;
+      actions.push(action);
+      if (action === 'jobs') return Response.json({ jobs: [] });
+      if (action === 'list') return Response.json({ assets: [], total: 0 });
+      if (action === 'get') return Response.json({ asset: { id: 'clip', name: 'Clip', modality: 'video', currentVersionId: 'v1', versions: [{ id: 'v1' }] } });
+      if (action === 'generate') {
+        const headers = new Headers(init?.headers);
+        owners.push(headers.get('x-studio-draft-user-id') + ':' + headers.get('x-studio-draft-workspace-id'));
+        await accepted.promise;
+        return Response.json({ job });
+      }
+      await status;
+      return Response.json({ job: { ...job, state: 'completed', libraryAssets: [{ assetId: 'hero', versionId: 'v1' }] } });
+    }
+    return Response.json({});
+  });
+  root = createRoot(document.body.appendChild(document.createElement('div')));
 });
+
 afterEach(async () => {
   await act(async () => root.unmount());
-  container.remove();
-  vi.unstubAllGlobals();
+  document.body.replaceChildren();
+  resetAccountSummaryCacheForTest();
   setPrivateSwrIdentity(null);
+  setCachedCloudDisklessMode(null);
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
-function composer(modality: 'image' | 'video' | 'audio', batchCount?: number) {
-  const model: Model = modality === 'audio'
-    ? { id: 'account:elevenlabs-music-v2', provider: 'account', modelId: 'elevenlabs-music-v2', label: 'Music', modality, source: 'live', mode: 'text-to-audio' }
-    : { id: `codex:${modality}`, provider: 'codex', modelId: modality, label: modality, modality, source: 'builtin', mode: `text-to-${modality}` };
-  const status: GatewayStatus = {
-    providers: [{ id: model.provider, label: model.provider, available: true, enabled: true, configured: true,
-      credentialSource: 'none', verification: 'verified', reason: '' }],
-    agents: [], capabilities: [], routes: {},
-  };
-  const catalog = { models: [model], status };
-  loadGateway.mockResolvedValue(catalog);
-  function Editor() {
-    const [draft, setDraft] = useState<AssetDraft>({ modality, prompt: '', references: [], batchCount });
-    const [parameters, setParameters] = useState<Record<string, ParameterDraft>>({});
-    const promptRef = useRef<HTMLTextAreaElement>(null);
-    const props = { active: true, draft, setDraft, onCreated, onError };
-    if (modality === 'audio') return <SoundComposer {...props} tabId="music" studio={{
-      destination: studioDestination(findMediaStudio('sound')!, 'music', model.id),
-      catalog: { catalog, failed: false, retry: vi.fn() }, remember: vi.fn(), chooseModel: vi.fn(),
-    }} parameterDrafts={parameters} setParameterDrafts={setParameters} promptRef={promptRef} />;
-    return <AssetComposer {...props} studio={batchCount ? {
-      destination: mediaEditorDestination('text-to-image', model.id),
-      catalog: { catalog, failed: false, retry: vi.fn() }, remember: vi.fn(), chooseModel: vi.fn(),
-    } : undefined} mode="direct" onMode={vi.fn()} agentReferences={[]} setAgentReferences={vi.fn()}
-      jobs={[]} taskIds={{}} history={{ tasks: [], loading: false, onRetry: vi.fn(), onSelect: vi.fn() }}
-      selectingTask={false} onNew={vi.fn()} onChatChanged={vi.fn()} onChatStarted={vi.fn()} onCancel={vi.fn()}
-      onView={vi.fn()} onReference={vi.fn()} onClose={vi.fn()} />;
-  }
-  return () => act(async () => root.render(
-    <I18nProvider initialLocale="en">
-      <Activity key={getPrivateAccountLeaveEpoch()} mode={isVerifyingPrivateOwner() ? 'hidden' : 'visible'}><Editor /></Activity>
-    </I18nProvider>,
-  ));
+function verify(userId = 'first', workspaceId = 'personal') {
+  setPrivateSwrIdentity({ userId, workspaceId });
+  bindChatAccount({ state: 'signed-in', userId, activeWorkspace: { id: workspaceId } } as Parameters<typeof bindChatAccount>[0]);
 }
 
-async function start(render: ReturnType<typeof composer>) {
-  await render();
-  const prompt = container.querySelector('textarea')!;
-  const button = container.querySelector<HTMLButtonElement>('.om-creation-submit-button')!;
+it.each(['image', 'video'] as const)('delivers one accepted %s job through the initial account summary', async modality => {
+  await act(async () => root.render(<I18nProvider initialLocale="en">
+    <WorkspaceChromeContext.Provider value={{} as WorkspaceChrome}>
+      <AssetComposer active draft={{ modality, model: 'account:' + modality, prompt: 'Forest', references: [] }}
+        setDraft={vi.fn()} agentReferences={[]} setAgentReferences={vi.fn()} jobs={[]} mode="direct" onMode={vi.fn()}
+        taskIds={{}} history={{ tasks: [], loading: false, onRetry: vi.fn(), onSelect: vi.fn() }} selectingTask={false}
+        onNew={vi.fn()} onChatChanged={vi.fn()} onChatStarted={vi.fn()} onCancel={vi.fn()} onView={vi.fn()}
+        onReference={vi.fn()} onCreated={delivered} onError={failed} onClose={vi.fn()} />
+    </WorkspaceChromeContext.Provider>
+  </I18nProvider>));
+  expect(getPrivateSwrIdentity()).toBeNull();
+  const submit = document.querySelector<HTMLButtonElement>('.om-creation-submit-button')!;
+  expect(submit.disabled).toBe(false);
+  await act(async () => submit.click());
+  expect(actions).toEqual([]);
+  await act(async () => lookup.resolve());
+  expect(getPrivateSwrIdentity()).toBe('first:personal');
+  await act(async () => accepted.resolve());
+  expect(owners).toEqual(['first:personal']);
+  expect(delivered).toHaveBeenCalledExactlyOnceWith(job);
+  expect(failed).not.toHaveBeenCalled();
+});
+
+it('delivers one Home sound job through the initial account summary', async () => {
+  const studio = makeStudio('music', accountMusic.id);
+  studio.homeMediaControls = { mode: 'Audio generation', feature: 'music', scrollRef: { current: null } };
+  await act(async () => root.render(<I18nProvider initialLocale="en">
+    <WorkspaceChromeContext.Provider value={{} as WorkspaceChrome}>
+      <HomeSoundComposer active studio={studio} draft={{ modality: 'audio', prompt: 'Forest', references: [] }}
+        setDraft={vi.fn()} onCreated={delivered} onError={failed} onPickReference={vi.fn()} onUploadReference={vi.fn()} />
+    </WorkspaceChromeContext.Provider>
+  </I18nProvider>));
+  await act(async () => document.querySelector<HTMLButtonElement>('.om-dock-actions button')!.click());
+  await act(async () => lookup.resolve());
+  await act(async () => accepted.resolve());
+  expect(getPrivateSwrIdentity()).toBe('first:personal');
+  expect(owners).toEqual(['first:personal']);
+  expect(delivered).toHaveBeenCalledExactlyOnceWith(job);
+  expect(failed).not.toHaveBeenCalled();
+});
+
+it.each(['different first owner', 'account', 'workspace', 'sign-out', 'missed logout', 'logout during verification'])('rejects a late asset response after %s', async change => {
+  if (change !== 'different first owner' && change !== 'logout during verification') verify();
+  const result = assetRequest({ action: 'generate', modality: 'image' });
+  lookup.resolve();
+  await vi.waitFor(() => expect(owners).toEqual(['first:personal']));
+  if (change === 'sign-out') dispatchPrivateAccountChanged(true);
+  else if (change === 'missed logout' || change === 'logout during verification') {
+    localStorage.setItem(STUDIO_LOGOUT_REVISION, 'new');
+    if (change === 'missed logout') checkMissedLogout();
+    else verify();
+  } else if (change === 'workspace') verify('first', 'team');
+  else verify('second');
+  accepted.resolve();
+  await expect(result).rejects.toMatchObject({ name: 'AbortError' });
+});
+
+const button = (id: string) => document.querySelector<HTMLButtonElement>(`[data-testid="remix-hero-${id}"]`)!;
+function picker(gameId: string) {
+  return <I18nProvider initialLocale="en">
+    <GameHeroPicker gameId={gameId} template={remixTemplateFor('gold-miner')!} selection={{ skinId: 'original', params: {} }} onChange={delivered} game={null} />
+  </I18nProvider>;
+}
+
+function installCanvas() {
+  // happy-dom lacks bitmap decoding and a 2D canvas.
+  vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1 }));
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage() {}, getImageData: () => ({ width: 1, height: 1, data: new Uint8ClampedArray(4) }), putImageData() {},
+  } as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,AAAA');
+}
+
+async function draw() {
+  await act(async () => root.render(picker('gold-miner')));
+  await startDrawing();
+}
+
+async function startDrawing() {
+  await act(async () => button('ai').click());
+  await act(async () => button('example').click());
+  await act(async () => button('generate').click());
+}
+
+it.each(['eligibility', 'generation', 'polling', 'balance refresh'])('applies one drawing across an account update during %s', async phase => {
+  if (phase === 'balance refresh') verify();
+  const pending = Promise.withResolvers<void>();
+  if (phase === 'eligibility') catalog = pending.promise;
+  if (phase === 'polling') status = pending.promise;
+  installCanvas();
+  await draw();
+  await act(async () => lookup.resolve());
+  if (phase === 'eligibility') {
+    await act(async () => verify());
+    await act(async () => pending.resolve());
+  }
+  expect(owners).toEqual(['first:personal']);
+  if (phase === 'generation') await act(async () => verify());
+  vi.useFakeTimers();
+  await act(async () => accepted.resolve());
+  if (phase === 'balance refresh') await act(async () => dispatchPrivateAccountChanged(false));
+  await act(async () => vi.advanceTimersByTimeAsync(1500));
+  if (phase === 'polling') {
+    expect(actions).toEqual(['generate', 'status']);
+    await act(async () => verify());
+    await act(async () => pending.resolve());
+  }
+  expect(delivered).toHaveBeenCalledOnce();
+  expect(actions).toEqual(['generate', 'status']);
+  expect(delivered).toHaveBeenCalledWith(expect.objectContaining({ hero: 'data:image/png;base64,AAAA' }));
+});
+
+it.each(['Stop', 'game change', 'unmount', 'different first owner', 'sign-out'])('does not send a drawing after %s during owner lookup', async change => {
+  await draw();
+  expect(button('cancel')).toBeTruthy();
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(prompt, 'Keep this draft');
+    if (change === 'Stop') button('cancel').click();
+    else if (change === 'game change') root.render(picker('another-game'));
+    else if (change === 'unmount') root.render(null);
+    else if (change === 'different first owner') verify('second');
+    else dispatchPrivateAccountChanged(true);
+  });
+  await act(async () => lookup.resolve());
+  expect(actions).toEqual([]);
+  expect(delivered).not.toHaveBeenCalled();
+});
+
+it('stops polling an accepted drawing when the first summary names a different owner', async () => {
+  await draw();
+  await act(async () => lookup.resolve());
+  expect(owners).toEqual(['first:personal']);
+  await act(async () => accepted.resolve());
+  await act(async () => verify('second'));
+  expect(actions).toEqual(['generate', 'cancel']);
+  expect(delivered).not.toHaveBeenCalled();
+});
+
+function Editor({ kind }: { kind: 'image' | 'video' | 'audio' }) {
+  const [draft, setDraft] = useState<AssetDraft>({
+    modality: kind, model: kind === 'audio' ? accountMusic.id : 'account:' + kind, prompt: '', references: [],
+  });
+  const [parameters, setParameters] = useState<Record<string, ParameterDraft>>({});
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+  const [jobs, setJobs] = useState<GenerationJob[]>([]);
+  const onCreated = (next: GenerationJob) => {
+    delivered(next);
+    setJobs(previous => [...previous, next]);
+  };
+  if (kind === 'audio') {
+    return <SoundComposer active studio={makeStudio('music', accountMusic.id)} tabId="music" draft={draft}
+      setDraft={setDraft} onCreated={onCreated} onError={failed} parameterDrafts={parameters}
+      setParameterDrafts={setParameters} promptRef={promptRef} />;
+  }
+  return <AssetComposer active draft={draft} setDraft={setDraft} agentReferences={[]} setAgentReferences={vi.fn()}
+    jobs={jobs} mode="direct" onMode={vi.fn()} taskIds={{ direct: jobs[0]?.id }}
+    history={{ tasks: [], loading: false, onRetry: vi.fn(), onSelect: vi.fn() }} selectingTask={false}
+    onNew={vi.fn()} onChatChanged={vi.fn()} onChatStarted={vi.fn()} onCancel={vi.fn()} onView={vi.fn()}
+    onReference={vi.fn()} onCreated={onCreated} onError={failed} onClose={vi.fn()} />;
+}
+
+function Workspace({ children }: { children: ReactNode }) {
+  const { ownerEpoch } = useStudioDraftBoundary();
+  const { refresh } = useAccountSummary();
+  const checking = useOwnerVerification(refresh);
+  return <Activity key={ownerEpoch} mode={checking ? 'hidden' : 'visible'}>
+    <div id="editor">{children}</div>
+  </Activity>;
+}
+
+async function mountEditor(children: ReactNode) {
+  await act(async () => root.render(<I18nProvider initialLocale="en">
+    <WorkspaceChromeContext.Provider value={{} as WorkspaceChrome}>
+      <Workspace>{children}</Workspace>
+    </WorkspaceChromeContext.Provider>
+  </I18nProvider>));
+  await act(async () => { await vi.dynamicImportSettled(); });
+  return document.querySelector<HTMLElement>('#editor')!;
+}
+
+async function hideEditor() {
+  lookup = Promise.withResolvers();
+  await act(async () => {
+    beginPrivateOwnerVerification();
+    dispatchPrivateAccountChanged(false);
+  });
+  expect(document.querySelector<HTMLElement>('#editor')!.style.display).toBe('none');
+}
+
+async function enterPrompt(prompt: HTMLTextAreaElement) {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(prompt, 'Private forest');
     prompt.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  await act(async () => button.click());
-  return { prompt, button };
 }
 
-it.each([
-  ['same', 'during dispatch'],
-  ['same', 'after dispatch'],
-  ['same', 'with a balance refresh'],
-  ['different', 'during dispatch'],
-] as const)('reconciles a three-image batch for the %s owner after verification starts %s', async (next, timing) => {
-  const second = Promise.withResolvers<unknown>();
-  generate.mockImplementation(({ requestId }) => {
-    if (generate.mock.calls.length === 2) {
-      if (timing === 'during dispatch') beginPrivateOwnerVerification();
-      return second.promise;
+for (const kind of ['image', 'video', 'audio', 'game'] as const) {
+  it.each(['same owner', 'account switch', 'workspace switch', 'sign-out'])(`reconciles a pending ${kind} submission after verification (%s)`, async change => {
+    const drawing = kind === 'game';
+    if (drawing) installCanvas();
+    const editor = await mountEditor(kind === 'game' ? picker('gold-miner') : <Editor kind={kind} />);
+    if (drawing) await startDrawing();
+    else {
+      await enterPrompt(editor.querySelector('textarea')!);
+      await act(async () => editor.querySelector<HTMLButtonElement>('.om-creation-submit-button')!.click());
     }
-    return { job: { id: requestId, state: 'queued' } };
+    expect(getPrivateSwrIdentity()).toBeNull();
+    expect(actions).toEqual([]);
+    await act(async () => lookup.resolve());
+    expect(getPrivateSwrIdentity()).toBe('first:personal');
+    expect(owners).toEqual(['first:personal']);
+
+    await hideEditor();
+    vi.useFakeTimers();
+    await act(async () => accepted.resolve());
+    expect(delivered).not.toHaveBeenCalled();
+    if (change === 'account switch') account = { ...summary, user: { id: 'second' } };
+    if (change === 'workspace switch') account = { ...summary, activeWorkspace: { id: 'team' } };
+    if (change === 'sign-out') account = { authenticated: false };
+    await act(async () => lookup.resolve());
+    await act(async () => vi.advanceTimersByTimeAsync(1500));
+    expect(owners).toEqual(['first:personal']);
+    expect(failed).not.toHaveBeenCalled();
+    const restored = document.querySelector<HTMLElement>('#editor')!;
+    expect(restored.style.display).not.toBe('none');
+    if (change !== 'same owner') {
+      expect(restored).not.toBe(editor);
+      expect(delivered).not.toHaveBeenCalled();
+      expect(restored.querySelector('.om-creation-job')).toBeNull();
+      expect(restored.querySelector('textarea')?.value).not.toBe('Private forest');
+      return;
+    }
+    expect(restored).toBe(editor);
+    expect(actions).toEqual(drawing ? ['generate', 'status'] : ['generate']);
+    expect(delivered).toHaveBeenCalledExactlyOnceWith(drawing ? expect.objectContaining({ hero: 'data:image/png;base64,AAAA' }) : job);
+    expect(restored.querySelector('.om-composer-submit-error')).toBeNull();
+    expect(restored.textContent).not.toContain('Retry');
+    if (kind === 'image' || kind === 'video') expect(restored.querySelectorAll('.om-creation-job')).toHaveLength(1);
   });
-  const render = composer('image', 3);
-  const { button, prompt } = await start(render);
-  if (timing !== 'during dispatch') beginPrivateOwnerVerification();
-  if (timing === 'with a balance refresh') await act(async () => dispatchPrivateAccountChanged(false));
-  await render();
-  expect(generate).toHaveBeenCalledTimes(timing === 'during dispatch' ? 2 : 3);
-  setPrivateSwrIdentity(next === 'same' ? owner : { ...owner, workspaceId: 'other' });
-  await render();
-  if (next === 'same') expect(button.disabled).toBe(true);
-  await act(async () => second.resolve({ job: { id: 'second', state: 'queued' } }));
-  if (next === 'different') {
-    expect(container.querySelector('textarea')?.value).toBe('');
-    expect(onCreated).not.toHaveBeenCalled();
-    expect(generate).toHaveBeenCalledTimes(2);
-    return;
+}
+
+it('adds the first accepted Home job to the verified media thread', async () => {
+  availableModels = [{ ...models[0], id: 'opendesign:gpt-image-2.6-flare', provider: 'opendesign', modelId: 'gpt-image-2.6-flare' }];
+  function Home() {
+    const media = useMediaThreads(false);
+    return <>
+      <HomeMediaComposer kind="image" scrollRef={{ current: null }} active guest={false} onChange={vi.fn()}
+        onJobs={(jobs, tool) => {
+          delivered(jobs);
+          media.append(undefined, jobs, tool, { navigate: false });
+        }} />
+      <output>{media.threads.flatMap(thread => thread.turns.flatMap(turn => turn.ids)).join()}</output>
+    </>;
   }
-  await act(async () => button.click());
-  expect(new Set(generate.mock.calls.map(([request]) => request.requestId)).size).toBe(3);
-  expect(generate).toHaveBeenCalledTimes(3);
-  expect(prompt.value).toBe('');
-  expect(onCreated).toHaveBeenCalledTimes(3);
+  const editor = await mountEditor(<Home />);
+  await enterPrompt(editor.querySelector<HTMLTextAreaElement>('textarea.om-media-prompt')!);
+  const send = document.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+  expect(send.disabled).toBe(false);
+  await act(async () => send.click());
+  await act(async () => lookup.resolve());
+  expect(owners).toEqual(['first:personal']);
+  await act(async () => accepted.resolve());
+  expect(delivered).toHaveBeenCalledExactlyOnceWith([job]);
+  expect(document.querySelector('output')?.textContent).toBe(job.id);
 });
 
-it('keeps the recovery callback valid after a transient retry failure', async () => {
-  const gate = vi.spyOn(gates, 'handleMonetizationGateError').mockReturnValue(null);
-  try {
-    generate.mockRejectedValueOnce(new Error('Insufficient balance'))
-      .mockRejectedValueOnce(new Error('Service unavailable'))
-      .mockResolvedValue({ job: { id: 'accepted' } });
-    await start(composer('image'));
-    const recover = gate.mock.calls[0][1]!.onRecovered!;
-    await act(async () => { await expect(recover()).rejects.toThrow('Service unavailable'); });
-    await act(async () => { await recover('retry'); });
-    expect(onCreated).toHaveBeenCalledTimes(1);
-    await act(async () => { await recover('retry'); });
-    expect(generate).toHaveBeenCalledTimes(3);
-    expect(onCreated).toHaveBeenCalledExactlyOnceWith({ id: 'accepted' });
-  } finally { gate.mockRestore(); }
+it('keeps the uploaded video reference when the first summary confirms its owner', async () => {
+  vi.stubGlobal('XMLHttpRequest', undefined);
+  const modelId = 'doubao-seedance-2-0-260128';
+  availableModels = [{ ...models[1], id: 'opendesign:' + modelId, provider: 'opendesign', modelId, maxInputImages: 2 }];
+  await mountEditor(<HomeMediaComposer kind="video" scrollRef={{ current: null }} active guest={false} onChange={vi.fn()} />);
+  const input = document.querySelector<HTMLInputElement>('input[data-reference-upload="true"]')!;
+  Object.defineProperty(input, 'files', { value: [new File(['clip'], 'ref.mp4', { type: 'video/mp4' })] });
+  await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(actions).not.toContain('get');
+  await act(async () => lookup.resolve());
+  expect(actions.filter(action => action === 'get')).toHaveLength(1);
+  expect(readPersistedStudioDrafts<AssetDraft>()['home-video/__shared__']?.references)
+    .toMatchObject([{ reference: { assetId: 'clip' } }]);
 });
 
-it.each(['image', 'video', 'audio'] as const)('unlocks settled %s generation after verification and ignores late jobs after an owner change', async modality => {
-  const hidden = Promise.withResolvers<unknown>();
-  const late = Promise.withResolvers<unknown>();
-  const fresh = Promise.withResolvers<unknown>();
-  generate.mockReturnValueOnce(hidden.promise).mockReturnValueOnce(late.promise).mockReturnValueOnce(fresh.promise);
-  const render = composer(modality);
-  const { prompt, button } = await start(render);
-  expect(generate).toHaveBeenCalledOnce();
-  expect(button.disabled).toBe(true);
-  beginPrivateOwnerVerification();
-  await render();
-  await act(async () => {
-    if (modality === 'audio') hidden.reject(new DOMException('Verification pending', 'AbortError'));
-    else hidden.resolve({ job: { id: 'hidden' } });
-  });
-  expect(onCreated).not.toHaveBeenCalled();
-  setPrivateSwrIdentity(owner);
-  await render();
-  if (modality === 'audio') expect(onCreated).not.toHaveBeenCalled();
-  else expect(onCreated).toHaveBeenCalledExactlyOnceWith({ id: 'hidden' });
-  onCreated.mockClear();
-  expect(container.querySelector('textarea')).toBe(prompt);
-  expect(prompt.value).toBe('Keep this draft');
-  expect(generate).toHaveBeenCalledOnce();
-  expect(button.disabled).toBe(false);
-  await act(async () => button.click());
-  expect(generate).toHaveBeenCalledTimes(2);
-  beginPrivateOwnerVerification();
-  await render();
-  setPrivateSwrIdentity(owner);
-  await render();
-  expect(generate).toHaveBeenCalledTimes(2);
-  expect(button.disabled).toBe(true);
-  await act(async () => button.click());
-  expect(generate).toHaveBeenCalledTimes(2);
-  setPrivateSwrIdentity({ ...owner, workspaceId: 'other' });
-  const { button: freshButton } = await start(render);
-  expect(generate).toHaveBeenCalledTimes(3);
-  await act(async () => late.resolve({ job: { id: 'late' } }));
-  expect(onCreated).not.toHaveBeenCalled();
-  expect(onError).not.toHaveBeenCalled();
-  expect(freshButton.disabled).toBe(true);
-  await act(async () => fresh.resolve({ job: { id: 'fresh' } }));
-  expect(onCreated).toHaveBeenCalledExactlyOnceWith({ id: 'fresh' });
-  expect(freshButton.disabled).toBe(false);
-  beginPrivateOwnerVerification();
-  await render();
-  setPrivateSwrIdentity({ ...owner, userId: 'other' });
-  await render();
-  expect(container.querySelector('textarea')?.value).toBe('');
-  expect(generate).toHaveBeenCalledTimes(3);
+it.each(['image', 'video'])('keeps the Assets creator open with one %s job after the first summary', async modality => {
+  savePersistedStudioDraft('assets/create', { modality, prompt: 'Private forest', model: 'account:' + modality, references: [] });
+  await mountEditor(<AssetsPage active />);
+  const send = document.querySelector<HTMLButtonElement>('.om-creation-submit-button')!;
+  expect(send.disabled).toBe(false);
+  await act(async () => send.click());
+  await act(async () => lookup.resolve());
+  expect(owners).toEqual(['first:personal']);
+  await hideEditor();
+  await act(async () => accepted.resolve());
+  expect(document.querySelector('.om-placeholder-stage')).toBeNull();
+  await act(async () => lookup.resolve());
+  expect(owners).toEqual(['first:personal']);
+  expect(send.isConnected).toBe(true);
+  expect(document.querySelectorAll('.om-placeholder-stage')).toHaveLength(1);
+  expect(document.querySelector('.om-composer-submit-error')).toBeNull();
 });
 
-it('delivers a sound job accepted during verification exactly once', async () => {
-  const result = Promise.withResolvers<unknown>();
-  generate.mockReturnValueOnce(result.promise);
-  const render = composer('audio');
-  const { button } = await start(render);
-  beginPrivateOwnerVerification();
-  await render();
-  await act(async () => dispatchPrivateAccountChanged(false));
-  await act(async () => result.resolve({ job: { id: 'sound', state: 'queued' } }));
-  expect(onCreated).not.toHaveBeenCalled();
-  setPrivateSwrIdentity(owner);
-  await render();
-  expect(onCreated).toHaveBeenCalledExactlyOnceWith({ id: 'sound', state: 'queued' });
-  expect(generate).toHaveBeenCalledOnce();
-  expect(button.disabled).toBe(false);
+it('waits for verification when the next drawing poll falls inside the hidden interval', async () => {
+  installCanvas();
+  await mountEditor(picker('gold-miner'));
+  await startDrawing();
+  await act(async () => lookup.resolve());
+  vi.useFakeTimers();
+  await act(async () => accepted.resolve());
+  await hideEditor();
+  await act(async () => vi.advanceTimersByTimeAsync(1500));
+  expect(actions).toEqual(['generate']);
+  expect(delivered).not.toHaveBeenCalled();
+  await act(async () => lookup.resolve());
+  expect(actions).toEqual(['generate', 'status']);
+  expect(delivered).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hero: 'data:image/png;base64,AAAA' }));
+});
+
+it.each(['resume', 'retry_save'])('preserves %s through the first summary', async action => {
+  await mountEditor(null);
+  const request = assetRequest({ action, jobId: job.id });
+  expect(actions).toEqual([]);
+  await act(async () => lookup.resolve());
+  await expect(request).resolves.toMatchObject({ job: { id: job.id, state: 'completed' } });
+  expect(actions).toEqual([action]);
 });

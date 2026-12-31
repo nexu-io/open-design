@@ -40,6 +40,7 @@ export const LAZY_PAGE_MODULE_PATHS = [
   'motion/BrandKitPage.tsx',
   'motion/TemplateLibraryOverlay.tsx',
   'motion/NotFoundPage.tsx',
+  'motion/AssetAccessNoticePage.tsx',
   'motion/DesktopUpdatePrompt.tsx',
   'motion/MobileEditorDesktopGuide.tsx',
 ] as const;
@@ -72,6 +73,7 @@ export const LAZY_PAGE_I18N_MANIFEST: Record<typeof LAZY_PAGE_MODULE_PATHS[numbe
   'motion/McpConnectionPage.tsx': ['mcp', 'settings'],
   'motion/BrandKitPage.tsx': ['settings'],
   'motion/NotFoundPage.tsx': [],
+  'motion/AssetAccessNoticePage.tsx': [],
   'motion/DesktopUpdatePrompt.tsx': ['settings'],
   'motion/MobileEditorDesktopGuide.tsx': ['editor'],
   'motion/TemplateLibraryOverlay.tsx': ['mcp', 'settings'],
@@ -105,7 +107,8 @@ export type LazyPageKey =
   | 'connectionDialog'
   | 'desktopUpdate'
   | 'mobileEditorGuide'
-  | 'notFound';
+  | 'notFound'
+  | 'assetAccess';
 
 const preloaders = new Map<LazyPageKey, () => Promise<unknown>>();
 const pageI18nNamespaces = new Map<LazyPageKey, readonly I18nNamespace[]>();
@@ -163,6 +166,7 @@ export function resolveInitialRoutePreloadKey(pathname: string, search: string, 
   });
   switch (route.id) {
     case 'not-found': return 'notFound';
+    case 'asset-access': return 'assetAccess';
     case 'explore': return 'explore';
     case 'html-community': return 'htmlCommunity';
     case 'profile': return 'profile';
@@ -364,6 +368,10 @@ LAZY_PAGE_I18N_MANIFEST['motion/TemplateLibraryOverlay.tsx']);
 
 export const LazyNotFoundPage = lazyPage('notFound', () =>
   import('../motion/NotFoundPage').then(module => ({ default: module.NotFoundPage })),
+);
+
+export const LazyAssetAccessNoticePage = lazyPage('assetAccess', () =>
+  import('../motion/AssetAccessNoticePage').then(module => ({ default: module.AssetAccessNoticePage })),
 );
 
 export const LazyDesktopUpdatePrompt = lazyPage('desktopUpdate', () =>

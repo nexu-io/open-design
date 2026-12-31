@@ -477,6 +477,32 @@ test('OPEND-7989: Contract 2 snapshot/read/versions sync direct Pilot Shelf edit
   assert.equal(privateShareSource.json.forbidden, undefined);
 });
 
+test('MCP media imports store playable content types in the Studio manifest', async t => {
+  const { callInternal, req } = await startFixture(t);
+  const projectId = randomUUID();
+  const files = [{ path: 'index.html', contentBase64: 'YQ==' }];
+  const created = await callInternal('projects/create', { actor: ACTOR, project: { id: projectId }, files });
+  assert.equal(created.status, 200);
+  const expected = {
+    'assets/clip.MP4': 'video/mp4', 'assets/clip.webm': 'video/webm',
+    'assets/song.mp3': 'audio/mpeg', 'assets/song.wav': 'audio/wav', 'assets/song.ogg': 'audio/ogg',
+  };
+  let basis = '1';
+  for (const importPath of Object.keys(expected)) {
+    const saved = await callInternal('projects/commit', {
+      actor: ACTOR, projectId, basis, requestKey: 'od-mcp:' + basis, inputHash: basis.repeat(64),
+      importPath, puts: [{ path: importPath, contentBase64: 'Yg==' }],
+    });
+    assert.equal(saved.status, 200);
+    basis = String(saved.json.revision);
+  }
+  const detail = await req('GET', `/api/design/projects/${projectId}?workspaceId=${ACTOR.workspaceId}`);
+  assert.equal(detail.status, 200);
+  const manifest = detail.json.filesManifest as Array<{ path: string; contentType: string }>;
+  assert.deepEqual(Object.fromEntries(manifest.filter(file => file.path.startsWith('assets/'))
+    .map(file => [file.path, file.contentType])), expected);
+});
+
 test('a 16 MiB Design import fits the internal commit body after Base64 encoding', async t => {
   const { callInternal } = await startFixture(t);
   const projectId = randomUUID();

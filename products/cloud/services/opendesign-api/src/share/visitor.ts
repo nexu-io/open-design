@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import type { DesignPublicationRecord, Queryable } from '../db/types.js';
+import { DESIGN_MEDIA_TYPES } from '../media-types.js';
 import { previewGuard } from '../preview-guard.js';
 import { ShelfError, type ShelfClient } from '../shelf/client.js';
 import type { DesignBackendMetrics, ShareStopSurface } from '../observability/metrics.js';
@@ -23,7 +24,7 @@ const mime: Record<string, string> = {
   '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
   '.webp': 'image/webp', '.gif': 'image/gif', '.avif': 'image/avif', '.ico': 'image/x-icon',
   '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.otf': 'font/otf',
-  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg',
+  ...DESIGN_MEDIA_TYPES,
 };
 
 const MAX_BRIDGED_HTML_BYTES = 16 * 1024 * 1024;

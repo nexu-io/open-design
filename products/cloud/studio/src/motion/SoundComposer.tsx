@@ -220,10 +220,10 @@ export function SoundComposer({
 
   const submit = async (autoRetry?: { submission?: ChatSubmission }): Promise<void> => {
     if (!selected || accountNotIncluded || !promptReady || promptTooLong || !referencesReady || busy) return;
-    const generation = beginGeneration(Boolean(autoRetry));
+    const submission = autoRetry ? autoRetry.submission : captureChatSubmission();
+    const generation = beginGeneration(submission, Boolean(autoRetry));
     if (!generation) return;
     const { isCurrent, waitForOwner, onRecovered, draftEpoch, finish } = generation;
-    const submission = autoRetry ? autoRetry.submission : captureChatSubmission();
     // Keep sources for other audio tools without sending unsupported inputs.
     const references = home && maxReferences === 0 ? [] : draft.references;
     const studioContext = { studio: studio.destination.studio.id, scene: effectiveTab, model: selected.id, ...(activeCapability ? { capabilityId: activeCapability.id } : {}) };
@@ -285,7 +285,7 @@ export function SoundComposer({
           studioId,
           modality: 'audio',
           provider: selected.provider,
-          onRecovered: () => onRecovered(submission),
+          onRecovered,
         },
         { openModal: mounted.current },
       );
