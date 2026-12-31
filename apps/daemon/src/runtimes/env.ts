@@ -356,7 +356,7 @@ function finalizeRuntimeEnv(
   return finalizedEnv;
 }
 
-function stripKeysCaseInsensitive(
+export function stripKeysCaseInsensitive(
   env: NodeJS.ProcessEnv,
   keysToStrip: readonly string[],
 ): void {

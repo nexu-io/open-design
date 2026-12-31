@@ -1,4 +1,5 @@
 import type { ByokChatProviderConfig } from '@open-design/contracts';
+import { agentCapabilities } from './capabilities.js';
 
 export const BYOK_OPENCODE_AGENT_ID = 'byok-opencode';
 export const BYOK_OPENCODE_PROVIDER_ID = 'open-design-byok';
@@ -24,6 +25,47 @@ type ProviderPackage =
   | '@ai-sdk/openai-compatible'
   | '@ai-sdk/azure'
   | '@ai-sdk/google';
+
+/**
+ * OpenCode 2.x renamed the BYOK provider schema:
+ *   provider → providers, npm → package (@opencode/ai/providers/*),
+ *   options → settings, model modalities → model capabilities.
+ * The v2 CLI also proxies to the user's background server — which never sees
+ * the run-scoped `OPENCODE_CONFIG_CONTENT` — unless it runs `--standalone`.
+ */
+const OPENCODE_V2_PROVIDER_PACKAGE: Record<ByokChatProviderConfig['protocol'], string> = {
+  anthropic: '@opencode/ai/providers/anthropic',
+  openai: '@opencode/ai/providers/openai-compatible',
+  azure: '@opencode/ai/providers/azure',
+  google: '@opencode/ai/providers/google',
+  ollama: '@opencode/ai/providers/openai-compatible',
+  senseaudio: '@opencode/ai/providers/openai-compatible',
+  aihubmix: '@opencode/ai/providers/openai-compatible',
+};
+
+/**
+ * `--standalone` only exists on OpenCode 2.x and the version probe records the
+ * major, so prefer that over the `--help` probe: `--help` is a best-effort 5s
+ * read, and a miss used to silently fall back to the 1.x schema — which a 2.x
+ * CLI rejects with a config error naming the user's own global file.
+ */
+export function openCodeUsesV2ProviderSchema(
+  agentId: string = BYOK_OPENCODE_AGENT_ID,
+): boolean {
+  const caps = agentCapabilities.get(agentId);
+  if (typeof caps?.openCodeV2 === 'boolean') return caps.openCodeV2;
+  return caps?.standalone === true;
+}
+
+function openCodeV2ProviderPackage(
+  protocol: ByokChatProviderConfig['protocol'],
+  baseUrl: string,
+): string {
+  if (protocol === 'openai' && isRealOpenAIHost(baseUrl)) {
+    return '@opencode/ai/providers/openai';
+  }
+  return OPENCODE_V2_PROVIDER_PACKAGE[protocol];
+}
 
 export interface OpenCodeByokProviderConfig {
   providerId: string;
@@ -71,28 +113,48 @@ export function buildOpenCodeByokProviderConfig(
     provider.apiVersion,
     needsApiKey,
   );
-  const config = {
-    provider: {
-      [BYOK_OPENCODE_PROVIDER_ID]: {
-        name: 'OpenDesign BYOK',
-        ...providerEntry,
-        models: {
-          [rawModel]: {
-            name: rawModel,
-            // BYOK capability is unknown, not text-only. Allow OpenCode to
-            // forward images (including later Read tool results) and let the
-            // configured endpoint validate them. This run-scoped transport
-            // policy is not a persisted claim about the model's capabilities.
-            modalities: { input: ['text', 'image'], output: ['text'] },
-            limit: {
-              context: DEFAULT_CONTEXT_TOKEN_LIMIT,
-              output: DEFAULT_OUTPUT_TOKEN_LIMIT,
+  const config = openCodeUsesV2ProviderSchema()
+    ? {
+        providers: {
+          [BYOK_OPENCODE_PROVIDER_ID]: {
+            name: 'OpenDesign BYOK',
+            package: openCodeV2ProviderPackage(protocol, baseUrl),
+            settings: providerEntry.options,
+            models: {
+              [rawModel]: {
+                name: rawModel,
+                capabilities: { tools: true, input: ['text', 'image'], output: ['text'] },
+                limit: {
+                  context: DEFAULT_CONTEXT_TOKEN_LIMIT,
+                  output: DEFAULT_OUTPUT_TOKEN_LIMIT,
+                },
+              },
             },
           },
         },
-      },
-    },
-  };
+      }
+    : {
+        provider: {
+          [BYOK_OPENCODE_PROVIDER_ID]: {
+            name: 'OpenDesign BYOK',
+            ...providerEntry,
+            models: {
+              [rawModel]: {
+                name: rawModel,
+                // BYOK capability is unknown, not text-only. Allow OpenCode to
+                // forward images (including later Read tool results) and let the
+                // configured endpoint validate them. This run-scoped transport
+                // policy is not a persisted claim about the model's capabilities.
+                modalities: { input: ['text', 'image'], output: ['text'] },
+                limit: {
+                  context: DEFAULT_CONTEXT_TOKEN_LIMIT,
+                  output: DEFAULT_OUTPUT_TOKEN_LIMIT,
+                },
+              },
+            },
+          },
+        },
+      };
 
   return {
     providerId: BYOK_OPENCODE_PROVIDER_ID,

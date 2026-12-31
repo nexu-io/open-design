@@ -1,23 +1,78 @@
-import { lstat, realpath } from 'node:fs/promises';
+import { lstat, mkdir, realpath, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { agentCapabilities } from './capabilities.js';
 import { execAgentFile } from './invocation.js';
-import type { RuntimeAgentDef } from './types.js';
+import type { RuntimeAgentDef, RuntimeCapabilityMap } from './types.js';
 
 export const OPENCODE_SKIP_PERMISSIONS_FLAG = '--dangerously-skip-permissions';
+export const OPENCODE_AUTO_APPROVE_FLAG = '--auto';
 export const OPENCODE_WORKSPACE_DIR_FLAG = '--dir';
+export const OPENCODE_PURE_FLAG = '--pure';
 
 export const OPENCODE_PERMISSION_CAPABILITY = {
   helpArgs: ['run', '--help'],
   capabilityFlags: {
     [OPENCODE_SKIP_PERMISSIONS_FLAG]: 'skipPermissions',
+    [OPENCODE_AUTO_APPROVE_FLAG]: 'autoApprove',
+    [OPENCODE_WORKSPACE_DIR_FLAG]: 'workspaceDir',
+    [OPENCODE_PURE_FLAG]: 'pure',
+    '--standalone': 'standalone',
   },
 } satisfies Pick<RuntimeAgentDef, 'helpArgs' | 'capabilityFlags'>;
 
 export function appendOpenCodePermissionBypass(args: string[], agentId: string): void {
-  if (agentCapabilities.get(agentId)?.skipPermissions) {
+  const caps = agentCapabilities.get(agentId);
+  if (caps?.skipPermissions) {
     args.push(OPENCODE_SKIP_PERMISSIONS_FLAG);
+  } else if (caps?.autoApprove) {
+    // OpenCode v2 removed `--dangerously-skip-permissions` and replaced it with
+    // `--auto` ("auto-approve permissions that are not explicitly denied"). A
+    // headless run without either flag stalls on the first tool that needs
+    // approval, so fall back to the v2 spelling when the probe saw it.
+    args.push(OPENCODE_AUTO_APPROVE_FLAG);
   }
+}
+
+/**
+ * OpenCode prints `opencode v2.4.2`; some builds print a bare `2.4.2`, and
+ * prereleases add suffixes. The major is all the adapter needs.
+ */
+export function openCodeMajorVersion(version: string | null | undefined): number | null {
+  const match = /(\d+)\.(\d+)(?:\.(\d+))?/u.exec(String(version ?? ''));
+  if (!match) return null;
+  const major = Number(match[1]);
+  return Number.isFinite(major) ? major : null;
+}
+
+/**
+ * Capabilities implied by the OpenCode major version, used as defaults when the
+ * `--help` probe is missing or times out.
+ *
+ * 2.x replaced the whole non-interactive contract: it dropped `--dir`,
+ * `--pure` and `--dangerously-skip-permissions`, added `--auto` and
+ * `--standalone`, renamed the provider config schema, and stopped honoring the
+ * run-scoped env config without `--standalone`. Falling back to 1.x
+ * assumptions against a 2.x binary produces arguments it rejects and a config
+ * it cannot parse — and the resulting error names the user's own global config,
+ * which makes it look like a provider problem.
+ *
+ * 1.x returns only the major marker: its optional flags stay probe-driven, so a
+ * build that lacks one is never sent it.
+ */
+export function openCodeVersionCapabilities(version: string | null): RuntimeCapabilityMap {
+  const major = openCodeMajorVersion(version);
+  if (major === null) return {};
+  if (major >= 2) {
+    return {
+      openCodeV2: true,
+      skipPermissions: false,
+      autoApprove: true,
+      workspaceDir: false,
+      pure: false,
+      standalone: true,
+    };
+  }
+  return { openCodeV2: false };
 }
 
 export interface OpenCodeEditBaseResolution {
@@ -110,11 +165,31 @@ async function nearestGitAncestor(from: string): Promise<string | null> {
  * turn a missing flag back into the silent data-loss bug; an OpenCode build
  * without `--dir` should fail loudly at spawn instead.
  */
+/**
+ * Run against a private OpenCode server that inherits this child's env.
+ *
+ * OpenCode 2.x `run` reuses a background service when one is up, and a reused
+ * service carries its OWN environment — so the daemon's run-scoped
+ * `OPENCODE_CONFIG_CONTENT` (BYOK provider, MCP servers, directory grants) is
+ * silently ignored. `--standalone` gives the run a private server whose env is
+ * the daemon's. Capability-gated: 1.x has no such flag and no such problem.
+ */
+export function appendOpenCodeStandaloneServer(args: string[], agentId: string): void {
+  if (agentCapabilities.get(agentId)?.standalone === true) args.push('--standalone');
+}
+
 export function appendOpenCodeWorkspaceDir(
   args: string[],
   cwd: string | null | undefined,
+  agentId?: string,
 ): void {
   if (typeof cwd !== 'string' || cwd.length === 0) return;
+  // OpenCode v2 dropped `--dir`: it now resolves the workspace from the
+  // process cwd (verified against v2.4.2 — a run started inside `proj/` wrote
+  // there, not to the enclosing git root). Send the flag only when the
+  // installed CLI advertises it; passing it to v2 aborts the spawn with
+  // "Unrecognized flag: --dir".
+  if (agentId && !agentCapabilities.get(agentId)?.workspaceDir) return;
   args.push(OPENCODE_WORKSPACE_DIR_FLAG, cwd);
 }
 
@@ -144,4 +219,61 @@ export function openCodeSystemTempDirectories(
   }
   const root = env.TMPDIR || env.TMP || env.TEMP || '/tmp';
   return Array.from(new Set([root.length > 1 && root.endsWith('/') ? root.slice(0, -1) : root, '/tmp']));
+}
+
+/**
+ * A private, empty OpenCode config home for one run.
+ *
+ * OpenCode merges its global config into every invocation:
+ * `$XDG_CONFIG_HOME/opencode/opencode.json`, i.e. `~/.config/opencode/opencode.json`
+ * (confirmed with `opencode debug paths`). For a BYOK run the daemon owns the
+ * provider, so that file can only do harm:
+ *
+ *   - behaviour: its `default_agent`, `plugins`, `instructions` and
+ *     `permission` rules silently replace the daemon's (a global
+ *     `default_agent` even renames the session agent in `run` output);
+ *   - correctness: a global config written for a different major is rejected
+ *     outright — "Configuration is invalid at ~/.config/opencode/opencode.json
+ *     ↳ Unrecognized keys: …" — and the error names the user's own file, which
+ *     reads like a provider/API-key fault (#9365).
+ *
+ * Pointing the child's config dir at a per-run directory removes the input
+ * instead of guessing which keys the installed build accepts. Data
+ * (`auth.json`, sessions, the session DB) and state live under
+ * `XDG_DATA_HOME`/`XDG_STATE_HOME` and are deliberately left alone, so session
+ * resume keeps working.
+ *
+ * `root` is required and must come from the resolved daemon data root: a
+ * daemon-managed directory belongs under `OD_DATA_DIR`, never in the host
+ * temporary directory. In sandbox mode `OD_DATA_DIR` is the sandbox data root,
+ * so the private home stays inside the sandbox and never replaces the
+ * sandbox's own isolated config home with a host path.
+ */
+export function openCodePrivateConfigHome(runId: string, root: string): string {
+  if (!root) throw new Error('openCodePrivateConfigHome requires a daemon data root');
+  const safeRunId = String(runId).replace(/[^A-Za-z0-9._-]/gu, '_');
+  return path.join(root, safeRunId);
+}
+
+/**
+ * Create the private config home for one run.
+ *
+ * Separate from `openCodePrivateConfigHome` so the caller can allocate as late
+ * as possible — after the pre-spawn cancellation guard — and release the
+ * result through one idempotent owner.
+ */
+export async function createOpenCodeConfigHome(runId: string, root: string): Promise<string> {
+  const dir = openCodePrivateConfigHome(runId, root);
+  await mkdir(dir, { recursive: true });
+  return dir;
+}
+
+/**
+ * Remove a config home created by `createOpenCodeConfigHome`. Idempotent and
+ * never throws: a run must not fail because its scratch directory was already
+ * cleaned up by the other exit path.
+ */
+export function releaseOpenCodeConfigHome(dir: string | null | undefined): void {
+  if (!dir) return;
+  rm(dir, { recursive: true, force: true }).catch(() => {});
 }

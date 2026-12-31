@@ -40,6 +40,7 @@ import {
   resolveAgentLaunch,
   spawnEnvForAgent,
 } from '../src/agents.js';
+import { agentCapabilities } from '../src/runtimes/capabilities.js';
 import { readAppConfig, writeAppConfig } from '../src/app-config.js';
 import { listProviderModels } from '../src/integrations/provider-models.js';
 import { readVelaCredentialRevision } from '../src/integrations/vela.js';
@@ -1070,6 +1071,40 @@ describe('POST /api/test/connection provider mode', () => {
     expect(body.status).toBe(404);
   });
 
+  it('maps a 405 to a Base URL diagnosis instead of an unexplained unknown', async () => {
+    // A gateway that namespaces APIs answers /v1/models for model discovery but
+    // 405s the chat/messages route, so the run looks half-configured.
+    vi.stubGlobal(
+      'fetch',
+      passThroughOrUpstream((url) => {
+        if (url.endsWith('/models')) {
+          return jsonResponse({ data: [{ id: 'gateway-model' }] });
+        }
+        return new Response('Method Not Allowed', {
+          status: 405,
+          headers: { 'content-type': 'text/plain' },
+        });
+      }),
+    );
+
+    const res = await realFetch(`${baseUrl}/api/test/connection`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'provider',
+        protocol: 'anthropic',
+        baseUrl: 'http://127.0.0.1:8079/v1',
+        apiKey: 'local-gateway',
+        model: 'gateway-model',
+      }),
+    });
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.ok).toBe(false);
+    expect(body.kind).toBe('invalid_base_url');
+    expect(body.status).toBe(405);
+    expect(String(body.detail)).toContain('405');
+    expect(String(body.detail)).toContain('/anthropic/v1');
+  });
   it('maps OpenRouter no-endpoints 404 responses to not_found_model', async () => {
     vi.stubGlobal(
       'fetch',
@@ -1284,6 +1319,96 @@ describe('POST /api/test/connection provider mode', () => {
     expect(body.kind).toBe('success');
     expect(body.model).toBe('google/gemma-4-e4b');
     expect(body.sample).toBe('valid completion (length)');
+  });
+
+  it('accepts a gateway-resolved model echo for a provider-qualified model id', async () => {
+    // A local gateway (Bifrost, LiteLLM, …) routes `provider/model` to an
+    // upstream id and echoes the upstream name. The /v1/models check already
+    // proved the requested id exists, so the renamed echo must not fail.
+    vi.stubGlobal(
+      'fetch',
+      passThroughOrUpstream((url) => {
+        if (url === 'http://127.0.0.1:8079/v1/models') {
+          return jsonResponse({
+            data: [
+              {
+                id: 'tokenrouter/deepseek/deepseek-v4.1-flash-1017-free',
+                object: 'model',
+              },
+            ],
+          });
+        }
+        return jsonResponse({
+          id: 'chatcmpl-gw',
+          object: 'chat.completion',
+          model: 'deepseek-ai/DeepSeek-V4.1-Flash-1017',
+          choices: [
+            {
+              index: 0,
+              message: { role: 'assistant', content: 'ok' },
+              finish_reason: 'stop',
+            },
+          ],
+        });
+      }),
+    );
+
+    const res = await realFetch(`${baseUrl}/api/test/connection`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'provider',
+        protocol: 'openai',
+        baseUrl: 'http://127.0.0.1:8079/v1',
+        apiKey: 'local-gateway',
+        model: 'tokenrouter/deepseek/deepseek-v4.1-flash-1017-free',
+      }),
+    });
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.ok).toBe(true);
+    expect(body.kind).toBe('success');
+    expect(body.sample).toBe('ok');
+  });
+
+  it('still rejects a substituted model echo for an unqualified local model id', async () => {
+    vi.stubGlobal(
+      'fetch',
+      passThroughOrUpstream((url) => {
+        if (url === 'http://localhost:1234/v1/models') {
+          return jsonResponse({
+            data: [{ id: 'local-model', object: 'model' }],
+          });
+        }
+        return jsonResponse({
+          id: 'chatcmpl-sub',
+          object: 'chat.completion',
+          model: 'some-other-model',
+          choices: [
+            {
+              index: 0,
+              message: { role: 'assistant', content: 'ok' },
+              finish_reason: 'stop',
+            },
+          ],
+        });
+      }),
+    );
+
+    const res = await realFetch(`${baseUrl}/api/test/connection`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'provider',
+        protocol: 'openai',
+        baseUrl: 'http://localhost:1234/v1',
+        apiKey: 'lm-studio',
+        model: 'local-model',
+      }),
+    });
+    const body = (await res.json()) as Record<string, unknown>;
+    expect(body.ok).toBe(false);
+    expect(body.kind).toBe('not_found_model');
+    expect(body.detail).toContain('some-other-model');
   });
 
   it('rejects an unloaded local OpenAI-compatible model before completion', async () => {
@@ -3903,6 +4028,18 @@ process.exit(1);
     const markerDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'od-opencode-argv-'));
     const argvFile = path.join(markerDir, 'argv.json');
     const stdinFile = path.join(markerDir, 'stdin.txt');
+    // Pin the probed capability map to an OpenCode 1.x CLI: the assertions
+    // below describe the v1 argument order, which must not depend on whichever
+    // `opencode` build happens to be on PATH for this machine. The fake binary
+    // deliberately rejects `--dangerously-skip-permissions`, so leave the
+    // permission bypass off.
+    const previousCaps = agentCapabilities.get('opencode');
+    agentCapabilities.set('opencode', {
+      skipPermissions: false,
+      autoApprove: false,
+      workspaceDir: true,
+      pure: true,
+    });
     try {
       await withFakeOpenCode(
         `
@@ -3965,6 +4102,77 @@ process.stdin.on('end', () => {
         },
       );
     } finally {
+      if (previousCaps) agentCapabilities.set('opencode', previousCaps);
+      else agentCapabilities.delete('opencode');
+      await fsp.rm(markerDir, { recursive: true, force: true });
+    }
+  });
+
+  it('launches OpenCode 2.x connection tests with --auto and without v1-only flags', async () => {
+    const markerDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'od-opencode2-argv-'));
+    const argvFile = path.join(markerDir, 'argv.json');
+    const stdinFile = path.join(markerDir, 'stdin.txt');
+    // OpenCode 2.x removed --dir, --pure and --dangerously-skip-permissions,
+    // and renamed the permission bypass to --auto.
+    const previousCaps = agentCapabilities.get('opencode');
+    agentCapabilities.set('opencode', {
+      skipPermissions: false,
+      autoApprove: true,
+      workspaceDir: false,
+      pure: false,
+    });
+    try {
+      await withFakeOpenCode(
+        `
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+if (args[0] === 'models') {
+  console.log('github-copilot/gpt-4o');
+  process.exit(0);
+}
+fs.writeFileSync(${JSON.stringify(argvFile)}, JSON.stringify(args));
+let stdin = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (chunk) => { stdin += chunk; });
+process.stdin.on('end', () => {
+  fs.writeFileSync(${JSON.stringify(stdinFile)}, stdin);
+  console.log(JSON.stringify({ type: 'text', part: { text: 'ok' } }));
+});
+`,
+        async () => {
+          const res = await realFetch(`${baseUrl}/api/test/connection`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              mode: 'agent',
+              agentId: 'opencode',
+              model: 'github-copilot/gpt-4o',
+            }),
+          });
+          expect(res.status).toBe(200);
+          await expect(res.json()).resolves.toMatchObject({
+            ok: true,
+            kind: 'success',
+            agentName: 'OpenCode',
+            sample: 'ok',
+          });
+
+          const argv = JSON.parse(await fsp.readFile(argvFile, 'utf8')) as string[];
+          expect(argv).toEqual([
+            'run',
+            '--format',
+            'json',
+            '--auto',
+            '-m',
+            'github-copilot/gpt-4o',
+            '--title',
+            'Connection test',
+          ]);
+        },
+      );
+    } finally {
+      if (previousCaps) agentCapabilities.set('opencode', previousCaps);
+      else agentCapabilities.delete('opencode');
       await fsp.rm(markerDir, { recursive: true, force: true });
     }
   });

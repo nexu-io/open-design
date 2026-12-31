@@ -15,7 +15,7 @@ import {
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { delimiter, join, resolve } from 'node:path';
+import { delimiter, join, resolve, sep } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   composeLiveInstructionPrompt,
@@ -864,6 +864,7 @@ process.stdin.on('end', () => {
     const envFile = join(markerDir, 'opencode-config-content.json');
     const keyFile = join(markerDir, 'byok-key.txt');
     const argsFile = join(markerDir, 'args.json');
+    const childEnvFile = join(markerDir, 'child-env.json');
 
     const createProjectResponse = await fetch(`${baseUrl}/api/projects`, {
       method: 'POST',
@@ -881,6 +882,12 @@ process.stdin.on('end', () => {
   fs.writeFileSync(${JSON.stringify(envFile)}, process.env.OPENCODE_CONFIG_CONTENT || '');
   fs.writeFileSync(${JSON.stringify(keyFile)}, process.env.OPEN_DESIGN_BYOK_API_KEY || '');
   fs.writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify(process.argv.slice(2)));
+  fs.writeFileSync(${JSON.stringify(childEnvFile)}, JSON.stringify({
+    pwd: process.env.PWD || '',
+    xdgConfigHome: process.env.XDG_CONFIG_HOME || '',
+    opencodeConfigDir: process.env.OPENCODE_CONFIG_DIR || '',
+    opencodeConfig: process.env.OPENCODE_CONFIG || '',
+  }));
   console.log(JSON.stringify({ type: 'step_start' }));
   console.log(JSON.stringify({ type: 'text', part: { text: 'byok-opencode-ok' } }));
   console.log(JSON.stringify({ type: 'step_finish', part: { tokens: { input: 1, output: 1 } } }));
@@ -910,38 +917,58 @@ process.stdin.on('end', () => {
         expect(body).toContain('byok-opencode-ok');
 
         expect(await fsp.readFile(keyFile, 'utf8')).toBe('sk-test-byok');
-        expect(JSON.parse(await fsp.readFile(argsFile, 'utf8'))).toEqual([
-          'run',
-          '--format',
-          'json',
-          '--dir',
-          expect.stringContaining(projectId),
-          '-m',
-          'open-design-byok/deepseek-v4-flash',
-        ]);
-        const parsed = JSON.parse(await fsp.readFile(envFile, 'utf8')) as {
-          provider?: Record<string, {
-            npm?: string;
-            options?: Record<string, unknown>;
-            models?: Record<string, unknown>;
-          }>;
+        // Dialect-agnostic on purpose: `--dir`, `--standalone` and `--auto`
+        // depend on the installed CLI and are pinned by the dedicated launch
+        // argument tests. This test covers the BYOK credential/config bridge.
+        const argv = JSON.parse(await fsp.readFile(argsFile, 'utf8')) as string[];
+        expect(argv.slice(0, 3)).toEqual(['run', '--format', 'json']);
+        expect(argv).toContain('-m');
+        expect(argv).toContain('open-design-byok/deepseek-v4-flash');
+        const childEnv = JSON.parse(await fsp.readFile(childEnvFile, 'utf8')) as {
+          pwd: string;
+          xdgConfigHome: string;
+          opencodeConfigDir: string;
+          opencodeConfig: string;
         };
-        const provider = parsed.provider?.['open-design-byok'];
-        expect(provider).toMatchObject({
-          npm: '@ai-sdk/openai-compatible',
-          options: {
-            baseURL: 'https://api.senseaudio.cn',
-            apiKey: '{env:OPEN_DESIGN_BYOK_API_KEY}',
-          },
+        // OpenCode 2.x prefers $PWD over the spawn cwd; the child must inherit
+        // the project directory, not the daemon's.
+        expect(childEnv.pwd).toContain(projectId);
+        // BYOK owns the provider, so the run must not read the user's global
+        // OpenCode config (a config written for another major aborts the run
+        // with an error that names the user's own file).
+        // Daemon-managed state belongs under OD_DATA_DIR — never the host temp
+        // directory, which in sandbox mode is outside the sandbox root.
+        const configHomeRoot = join(
+          process.env.OD_DATA_DIR!,
+          'agent-runtime',
+          'opencode',
+          'config-home',
+        );
+        expect(childEnv.xdgConfigHome.startsWith(`${configHomeRoot}${sep}`)).toBe(true);
+        expect(childEnv.opencodeConfigDir).toBe(childEnv.xdgConfigHome);
+        expect(childEnv.opencodeConfig).toBe('');
+        // The lease is released when the run closes; rm is async, so poll.
+        await expect.poll(() => existsSync(childEnv.xdgConfigHome), { timeout: 5000 }).toBe(false);
+
+        const parsed = JSON.parse(await fsp.readFile(envFile, 'utf8')) as {
+          provider?: Record<string, unknown>;
+          providers?: Record<string, unknown>;
+        };
+        const provider = ((parsed.providers ?? parsed.provider) as Record<string, any>)?.[
+          'open-design-byok'
+        ];
+        expect(provider).toBeTruthy();
+        // 1.x declares `npm`/`options`; 2.x declares `package`/`settings`.
+        expect(provider.npm ?? provider.package).toBeTruthy();
+        const options = provider.options ?? provider.settings;
+        expect(options).toMatchObject({
+          baseURL: 'https://api.senseaudio.cn',
+          apiKey: '{env:OPEN_DESIGN_BYOK_API_KEY}',
         });
-        expect(provider?.models?.['deepseek-v4-flash']).toEqual({
-          name: 'deepseek-v4-flash',
-          modalities: { input: ['text', 'image'], output: ['text'] },
-          limit: {
-            context: 128_000,
-            output: 16_384,
-          },
-        });
+        const modelEntry = provider.models['deepseek-v4-flash'];
+        expect(modelEntry.name).toBe('deepseek-v4-flash');
+        expect((modelEntry.modalities ?? modelEntry.capabilities).input).toEqual(['text', 'image']);
+        expect(modelEntry.limit).toMatchObject({ context: 128_000, output: 16_384 });
         expect(JSON.stringify(parsed)).not.toContain('sk-test-byok');
       },
     );
@@ -1005,31 +1032,24 @@ process.stdin.on('end', () => {
         expect(body).toContain('byok-opencode-keyless-ok');
 
         expect(await fsp.readFile(keyFile, 'utf8')).toBe('');
-        expect(JSON.parse(await fsp.readFile(argsFile, 'utf8'))).toEqual([
-          'run',
-          '--format',
-          'json',
-          '--dir',
-          expect.stringContaining(projectId),
-          '-m',
-          'open-design-byok/model',
-        ]);
+        const argv = JSON.parse(await fsp.readFile(argsFile, 'utf8')) as string[];
+        expect(argv.slice(0, 3)).toEqual(['run', '--format', 'json']);
+        expect(argv).toContain('-m');
+        expect(argv).toContain('open-design-byok/model');
+
         const rawConfig = await fsp.readFile(envFile, 'utf8');
         const parsed = JSON.parse(rawConfig) as {
-          provider?: Record<string, {
-            npm?: string;
-            options?: Record<string, unknown>;
-            models?: Record<string, unknown>;
-          }>;
+          provider?: Record<string, unknown>;
+          providers?: Record<string, unknown>;
         };
-        const provider = parsed.provider?.['open-design-byok'];
-        expect(provider).toMatchObject({
-          npm: '@ai-sdk/openai-compatible',
-          options: {
-            baseURL: 'http://127.0.0.1:8000/v1',
-          },
-        });
-        expect(provider?.options).not.toHaveProperty('apiKey');
+        const provider = ((parsed.providers ?? parsed.provider) as Record<string, any>)?.[
+          'open-design-byok'
+        ];
+        expect(provider).toBeTruthy();
+        expect(provider.npm ?? provider.package).toBeTruthy();
+        const options = provider.options ?? provider.settings;
+        expect(options).toMatchObject({ baseURL: 'http://127.0.0.1:8000/v1' });
+        expect(options).not.toHaveProperty('apiKey');
         expect(rawConfig).not.toContain('OPEN_DESIGN_BYOK_API_KEY');
       },
     );
@@ -3848,6 +3868,16 @@ setTimeout(() => {
       await withFakeAgent(
         'opencode',
         `
+// Answer the contract probes immediately. Otherwise the daemon's bounded
+// --version / run --help reads wait for their timeout before the run can
+// start, which this test's 20s budget is not sized for.
+if (process.argv.includes('--version')) {
+  console.log('1.14.3');
+  process.exit(0);
+}
+if (process.argv.includes('--help')) {
+  process.exit(0);
+}
 console.log(JSON.stringify({ type: 'step_start' }));
 process.on('SIGTERM', () => {});
 setInterval(() => {}, 1000);
