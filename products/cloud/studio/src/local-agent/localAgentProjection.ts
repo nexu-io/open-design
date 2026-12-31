@@ -125,6 +125,10 @@ export function parseRecognizedStudioUrl(rawUrl: string | undefined): {
   if (!isRecognizedOrigin) return null;
 
   const path = parsed.pathname;
+  const gameQueryId = parsed.searchParams.get('game')?.trim();
+  if (/^\/(?:studios\/)?game\/?$/.test(path) && gameQueryId && /^[a-zA-Z0-9_-]{3,}$/.test(gameQueryId)) {
+    return { url: parsed.toString(), studio: 'game', projectId: gameQueryId };
+  }
   const gameMatch = /^\/(?:studios\/)?game\/(?:projects\/|editor\/|play\/)?([a-zA-Z0-9_-]{3,})/.exec(path);
   if (gameMatch?.[1]) {
     return { url: parsed.toString(), studio: 'game', projectId: gameMatch[1] };

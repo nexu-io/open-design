@@ -123,6 +123,20 @@ describe('localAgentProjection', () => {
     expect(extractLocalMediaRelativePath('/tmp/data/local-agent-media/las_other/img.png', 'las_1')).toBeNull();
     expect(parseRecognizedStudioUrl('https://apps.open-design.ai/design/proj_42')?.studio).toBe('design');
     expect(parseRecognizedStudioUrl('https://evil.example.com/design/proj_42')).toBeNull();
+    expect(parseRecognizedStudioUrl('https://apps.open-design.ai/studios/game?game=game_123')).toMatchObject({
+      studio: 'game',
+      projectId: 'game_123',
+    });
+    expect(parseRecognizedStudioUrl('https://apps.open-design.ai/game?game=game-456')).toMatchObject({
+      studio: 'game',
+      projectId: 'game-456',
+    });
+    expect(parseRecognizedStudioUrl('https://apps.open-design.ai/studios/game/editor/game-1')).toMatchObject({
+      studio: 'game',
+      projectId: 'game-1',
+    });
+    expect(parseRecognizedStudioUrl('https://apps.open-design.ai/studios/game?game=../bad')).toBeNull();
+    expect(parseRecognizedStudioUrl('https://apps.open-design.ai/studios/game?game=ab')).toBeNull();
 
     const detail: LocalAgentSessionDetail = {
       session: makeSession({ sessionId: 'las_1', title: 'Make headphones video' }),
