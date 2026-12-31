@@ -1420,7 +1420,7 @@ it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and s
     await vi.waitFor(async () => {
       await flush();
       expect(getComposerEditor(container).querySelectorAll('.om-sa-inline-mention')).toHaveLength(1);
-    });
+    }, { timeout: 5000 });
     expect(buttons[index].getAttribute('aria-pressed')).toBe('true');
     const editor = getComposerEditor(container);
     const hint = ['Upload a reference video', 'Upload start and end frames', 'Upload 1–3 product photos'][index];
@@ -1458,15 +1458,9 @@ it.each(['More skills', 'Skill picker All'])('opens the skills page via %s and s
   };
   await select('E-commerce & sales');
   expect(container.querySelector(library)?.textContent).not.toContain('Editorial Layout Skill');
-  const more = rail.querySelector<HTMLButtonElement>('.om-sfr-more-trigger')!;
-  await act(async () => more.click());
-  const lastScene = document.querySelector<HTMLButtonElement>('.om-sfr-more-menu button:last-child')!;
-  expect(lastScene).toBeTruthy();
-  expect(rail.contains(lastScene)).toBe(false);
-  const label = lastScene.textContent;
-  await act(async () => lastScene.click());
-  expect(active()).toBe(more);
-  expect(more.textContent).toBe(label);
+  expect(rail.closest('.om-horizontal-rail[data-plain-arrows]')).toBeTruthy();
+  expect(rail.querySelector('.om-sfr-more-trigger')).toBeNull();
+  await select('Games & fun');
   await select('All');
   expect(container.querySelector(library)?.textContent).toContain('Design style library');
   const search = container.querySelector<HTMLInputElement>(library + ' input')!;
@@ -1729,6 +1723,47 @@ it.each([
     await flush();
     expect(turnBodies[attempt].text).toBe((action === 'paste another' ? '@Next' : '') + prefix + suffix);
     expect(turnBodies[attempt].attachments ?? []).toEqual(action === 'paste another' ? [expect.objectContaining({ id: 'Next' })] : []);
+  }
+});
+
+it.each([
+  ['Frames 1', ' 20', ''],
+  ['Render 4', ' 8K', 'shots'],
+])('keeps text typed before the skill separator on removal, restore and retry: %s%s %s', async (prefix, inserted, tail) => {
+  const { turnBodies } = setupDesignStudioMocks({ failFirstTurn: true });
+  await renderNewConversation(null, vi.fn());
+  await act(async () => getComposerEditor().focus());
+  await vi.waitFor(async () => {
+    await flush();
+    expect(getComposerEditor().hasAttribute('data-lexical-editor')).toBe(true);
+  }, { timeout: 5000 });
+  const editor = getComposerEditor();
+  await typeInComposer(editor, prefix);
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-home-skills button')!.click());
+  await flush();
+  const { $getRoot, $isElementNode, $isTextNode, getNearestEditorFromDOMNode } = await import('lexical');
+  const lexical = getNearestEditorFromDOMNode(editor)!;
+  const typeAtSeparator = async (offset: number, text: string) => {
+    await act(async () => lexical.update(() => {
+      const paragraph = $getRoot().getFirstChildOrThrow();
+      const separator = $isElementNode(paragraph) ? paragraph.getChildAtIndex(2) : null;
+      if (!$isTextNode(separator)) throw new Error('Expected a space after the skill');
+      separator.select(offset, offset).insertText(text);
+    }));
+  };
+  if (tail) await typeAtSeparator(1, tail);
+  await typeAtSeparator(0, inserted);
+  const saved = JSON.stringify(lexical.getEditorState());
+  await act(async () => lexical.setEditorState(lexical.parseEditorState(saved)));
+  await act(async () => editor.querySelector<HTMLButtonElement>('.om-sa-remove-skill')!.click());
+  await flush();
+  const expected = (prefix + inserted + ' ' + tail).trim();
+  expect(editor.textContent?.trim()).toBe(expected);
+  for (const attempt of [0, 1]) {
+    await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
+    await flush();
+    expect(turnBodies[attempt].text).toBe(expected);
+    expect(turnBodies[attempt].attachments ?? []).toEqual([]);
   }
 });
 

@@ -33,7 +33,6 @@ export function StudioFilterRail({
   getPanelId,
   primaryIds,
   maxPrimary = 5,
-  portalOverflow = false,
   selectionMode = 'tab',
   barClassName,
   tabsClassName,
@@ -56,8 +55,6 @@ export function StudioFilterRail({
   primaryIds?: ReadonlySet<string>;
   /** Maximum number of primary tabs before collapsing overflow into "More" (skipped if only 1 item would overflow). */
   maxPrimary?: number;
-  /** Render More in the Studio portal when a scrolling tab list would clip it. */
-  portalOverflow?: boolean;
   /** 'tab' uses role="tablist"/role="tab"/aria-selected (SuperAgent studios); 'nav' uses <nav>/aria-current (Marketing Studio). */
   selectionMode?: 'tab' | 'nav';
   barClassName?: string;
@@ -288,7 +285,7 @@ export function StudioFilterRail({
             side="bottom"
             align="center"
             sideOffset={10}
-            container={portalOverflow ? undefined : null}
+            container={null}
             keepMounted
             initialFocus={false}
             aria-label={t('More')}

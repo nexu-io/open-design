@@ -169,6 +169,10 @@ function ConversationCommands({
       editor.registerNodeTransform(TextNode, node => {
         const previous = node.getPreviousSibling();
         if ($isMentionNode(previous)) previous.syncAutoSpace();
+        // Once displaced, the space belongs to the user's editable brief.
+        if (node.isToken() && node.getTextContent() === ' ' && !($isMentionNode(previous) && previous.hasAutoSpace())) {
+          node.setMode('normal');
+        }
       }),
       editor.registerCommand(
         KEY_ARROW_DOWN_COMMAND,

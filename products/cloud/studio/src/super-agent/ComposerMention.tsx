@@ -1,9 +1,6 @@
 import {
   $applyNodeReplacement,
-  $getState,
   $isTextNode,
-  $setState,
-  createState,
   DecoratorNode,
   type DOMExportOutput,
   type EditorConfig,
@@ -37,10 +34,6 @@ export type SerializedMentionNode = Spread<
   },
   SerializedLexicalNode
 >;
-
-// Keep only the editor's single space in the marked node. A selection can
-// remove it along with any amount of text before the user's next space.
-const skillSeparator = createState('skillSeparator', { parse: value => value === true });
 
 export class MentionNode extends DecoratorNode<ReactElement> {
   __attachment: SuperAgentResourceAttachment;
@@ -100,25 +93,23 @@ export class MentionNode extends DecoratorNode<ReactElement> {
     const owned = this.getLatest().__autoSpace;
     const next = this.getNextSibling();
     return $isTextNode(next) && next.getTextContent().startsWith(' ')
-      && (owned === true || (owned === 'isolated' && $getState(next, skillSeparator)));
+      && (owned === true || (owned === 'isolated' && next.isToken() && next.getTextContentSize() === 1));
   }
 
   syncAutoSpace(): void {
-    if (!this.getLatest().__autoSpace) return;
+    const owned = this.getLatest().__autoSpace;
+    if (!owned) return;
     if (!this.hasAutoSpace()) {
       this.getWritable().__autoSpace = false;
       return;
     }
     const next = this.getNextSibling();
-    if (!$isTextNode(next)) return;
-    if (next.getTextContentSize() > 1) {
-      const [, rest] = next.splitText(1);
-      $setState(rest, skillSeparator, false);
-    }
-    if (this.getLatest().__autoSpace === true) {
-      $setState(next, skillSeparator, true);
-      this.getWritable().__autoSpace = 'isolated';
-    }
+    if (owned === 'isolated' || !$isTextNode(next)) return;
+    // A token is atomic. Typing on either side creates ordinary text instead
+    // of transferring ownership to a newly typed leading space.
+    if (next.getTextContentSize() > 1) next.splitText(1);
+    next.setMode('token');
+    this.getWritable().__autoSpace = 'isolated';
   }
 
   getTextContent(): string {
@@ -149,6 +140,9 @@ export function $isMentionNode(node: LexicalNode | null | undefined): node is Me
 // A pasted chip can sit immediately before a space that belongs to the brief.
 export function $removeSkillMention(node: MentionNode) {
   const next = node.getNextSibling();
-  if (node.hasAutoSpace() && $isTextNode(next)) next.spliceText(0, 1, '');
+  if (node.hasAutoSpace() && $isTextNode(next)) {
+    if (next.getTextContentSize() === 1) next.remove();
+    else next.spliceText(0, 1, '');
+  }
   node.remove();
 }
