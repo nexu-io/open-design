@@ -15,8 +15,23 @@ import { dirname, join } from "node:path";
 import process from "node:process";
 
 import { domToPptxBundleResource } from "@/dom-to-pptx-resource.js";
-import { copyBundledResourceTrees } from "@/resources/index.js";
+import { copyBundledResourceTrees, linuxResources } from "@/resources/index.js";
 import { copyOptionalVelaCliBinary, resolveOptionalVelaCliBinary } from "@/vela-cli.js";
+
+describe("linuxResources.icon", () => {
+  // electron-builder installs a PNG into hicolor/<width>x<height>/apps, and icon
+  // lookup only searches the sizes hicolor's index.theme declares. 512x512 is the
+  // largest of those, and the directory `tools-pack linux install` writes to.
+  it("is 512x512 so packaged builds install it where icon lookup searches", async () => {
+    const png = await readFile(linuxResources.icon);
+
+    expect(png.subarray(12, 16).toString("ascii")).toBe("IHDR");
+    expect({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) }).toEqual({
+      width: 512,
+      height: 512,
+    });
+  });
+});
 
 async function writeFakeOpenCodeCompanion(
   source: string,
