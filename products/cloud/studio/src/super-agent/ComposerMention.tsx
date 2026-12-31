@@ -38,8 +38,8 @@ export type SerializedMentionNode = Spread<
   SerializedLexicalNode
 >;
 
-// Distinct node state keeps Lexical from merging the separator into a user's
-// adjacent space. Cutting the separator then removes its marker as well.
+// Keep only the editor's single space in the marked node. A selection can
+// remove it along with any amount of text before the user's next space.
 const skillSeparator = createState('skillSeparator', { parse: value => value === true });
 
 export class MentionNode extends DecoratorNode<ReactElement> {
@@ -111,12 +111,12 @@ export class MentionNode extends DecoratorNode<ReactElement> {
     }
     const next = this.getNextSibling();
     if (!$isTextNode(next)) return;
-    if (next.getTextContent().startsWith('  ')) {
-      const [space, rest] = next.splitText(1);
-      $setState(space, skillSeparator, true);
+    if (next.getTextContentSize() > 1) {
+      const [, rest] = next.splitText(1);
       $setState(rest, skillSeparator, false);
     }
-    if (this.getLatest().__autoSpace === true && $getState(next, skillSeparator)) {
+    if (this.getLatest().__autoSpace === true) {
+      $setState(next, skillSeparator, true);
       this.getWritable().__autoSpace = 'isolated';
     }
   }

@@ -1632,12 +1632,13 @@ it.each([
 });
 
 it.each([
-  ...['cut', 'remove', 'switch and remove', 'paste another'].map(action => [action, 'Frames 1', ' 20']),
-  ['cut space then chip', 'Frames 1', ' 20'],
-  ['cut space then chip', '4', ' 8K shots'],
-  ['restore then cut both', 'Frames 1', ' 20'],
-  ['restore then cut both', '4', ' 8K shots'],
-])('preserves the space between numbers on %s and retry (%s%s)', async (action, prefix, suffix) => {
+  ...['cut', 'remove', 'switch and remove', 'paste another'].map(action => [action, 'Frames 1', ' 20', '']),
+  ...['cut space then chip', 'restore then cut both'].flatMap(action =>
+    [' ', ' temporary'].flatMap(selected => [
+      [action, 'Frames 1', ' 20', selected],
+      [action, '4', ' 8K shots', selected],
+    ])),
+])('preserves the space between numbers on %s and retry (%s%s, cut "%s")', async (action, prefix, suffix, selected) => {
   const { turnBodies } = setupDesignStudioMocks({ failFirstTurn: true });
   await renderNewConversation(null, vi.fn());
   await act(async () => getComposerEditor().focus());
@@ -1648,7 +1649,7 @@ it.each([
   const editor = getComposerEditor(container);
   await typeInComposer(editor, prefix + suffix);
   const { COMPOSER_FRAGMENT_MIME } = await import('./composerInput');
-  const paste = async (title: string, at: string, withSpace = false) => {
+  const paste = async (title: string, at: string, trailing = '') => {
     const text = [...editor.querySelectorAll('*')].flatMap(el => [...el.childNodes])
       .find((n): n is Text => n.nodeType === Node.TEXT_NODE && n.textContent!.includes(at))!;
     const index = text.data.indexOf(at);
@@ -1660,9 +1661,9 @@ it.each([
       mentions: [{ kind: 'workflow', id: title, title }],
       segments: [
         { type: 'mention', kind: 'workflow', attachmentKey: 'workflow:' + title + ':', label: title },
-        ...(withSpace ? [{ type: 'text', text: ' ' }] : []),
+        ...(trailing ? [{ type: 'text', text: trailing }] : []),
       ],
-      autoSpaceAfter: withSpace ? [0] : [],
+      autoSpaceAfter: trailing ? [0] : [],
     });
     await act(async () => {
       editor.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
@@ -1686,26 +1687,32 @@ it.each([
     });
     expect(setData).toHaveBeenCalledWith('text/plain', expected);
   };
-  const withSpace = action === 'cut space then chip' || action === 'restore then cut both';
-  await paste('First', suffix, withSpace);
+  await paste('First', suffix, selected);
   if (action === 'restore then cut both') {
     const { getNearestEditorFromDOMNode } = await import('lexical');
     const lexical = getNearestEditorFromDOMNode(editor)!;
     const saved = JSON.stringify(lexical.getEditorState());
     await act(async () => lexical.setEditorState(lexical.parseEditorState(saved)));
   }
-  if (withSpace) {
-    expect(editor.textContent).toBe(prefix + 'First ' + suffix);
+  if (selected) {
+    expect(editor.textContent).toBe(prefix + 'First' + selected + suffix);
     const space = editor.querySelector('.om-sa-mention-slot')!.nextSibling!.firstChild!;
     const range = document.createRange();
     range.setStart(space, 0);
-    range.setEnd(space, 1);
-    await cut(range, ' ');
+    const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT);
+    walker.currentNode = space;
+    let remaining = selected.length;
+    while (remaining > walker.currentNode.textContent!.length) {
+      remaining -= walker.currentNode.textContent!.length;
+      if (!walker.nextNode()) throw new Error('Missing pasted text');
+    }
+    range.setEnd(walker.currentNode, remaining);
+    await cut(range, selected);
   }
   expect(editor.textContent).toBe(prefix + 'First' + suffix);
   if (action === 'paste another') {
     await paste('Next', 'Frames');
-  } else if (action === 'cut' || withSpace) {
+  } else if (action === 'cut' || selected) {
     const range = document.createRange();
     range.selectNode(editor.querySelector('.om-sa-mention-slot')!);
     await cut(range, '@First');
