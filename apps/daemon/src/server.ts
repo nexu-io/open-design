@@ -177,6 +177,7 @@ import {
   resolveRunProjectKindForAnalytics,
   retryFinalResultForRunStatus,
   runArtifactCountForRun,
+  runArtifactPathsForRun,
   runAdmissionEvidenceForRun,
   runDesignSystemCreatedForRun,
   runFilesWrittenForRun,
@@ -598,6 +599,7 @@ import {
 import {
   createRunArtifactBaselines,
   diffRunArtifacts,
+  projectRelativeArtifactPaths,
   snapshotProjectArtifacts,
   snapshotProjectArtifactsAsync,
 } from './run-artifact-fs.js';
@@ -12393,14 +12395,30 @@ export async function startServer({
       if (run.artifactOutcome) return run.artifactOutcome;
 
       const artifactBaseline = runArtifactBaselines.take(run.id);
-      const fallbackOutcome = () => ({
-        artifactCount: runArtifactCountForRun(run),
-        designSystemCreated: runDesignSystemCreatedForRun(run),
-        previewModuleCount: runPreviewModuleCountForRun(run),
-        filesWritten: runFilesWrittenForRun(run),
-        filesWrittenSource: 'tool_stream' as const,
-        filesWrittenUnknown: true,
-      });
+      const fallbackOutcome = () => {
+        // A contended whole-tree diff cannot attribute files, but the run's
+        // own successful write tool calls still do. Reuse that per-run
+        // evidence for artifactPaths so the result stays attributable (and
+        // validation can check the files this run actually wrote).
+        const artifactPaths = artifactBaseline
+          ? projectRelativeArtifactPaths(
+              artifactBaseline.cwd,
+              runArtifactPathsForRun(run),
+            )
+          : [];
+        if (artifactPaths.length > 0) run.artifactPaths = artifactPaths;
+        return {
+          artifactCount: artifactPaths.length > 0
+            ? artifactPaths.length
+            : runArtifactCountForRun(run),
+          designSystemCreated: runDesignSystemCreatedForRun(run),
+          previewModuleCount: runPreviewModuleCountForRun(run),
+          filesWritten: runFilesWrittenForRun(run),
+          filesWrittenSource: 'tool_stream' as const,
+          filesWrittenUnknown: true,
+          ...(artifactBaseline?.contended ? { contended: true } : {}),
+        };
+      };
       let outcome;
       if (!artifactBaseline || artifactBaseline.contended) {
         outcome = fallbackOutcome();
@@ -17641,9 +17659,11 @@ export async function startServer({
           processTreeQuiescentForFinalization = termination?.quiescent === true;
         }
         await resolveRunArtifactOutcomeBeforeFinishAsync();
+        const artifactContended = run.artifactOutcome?.contended === true;
         const deliverableFinalization = await finalizeSuccessfulRunDeliverable({
-          allowIndependentOutput: Boolean(strategyTaskAtStart),
+          allowIndependentOutput: Boolean(strategyTaskAtStart) || artifactContended,
           allowMultipleOutputCandidates: run.strategyRolloutDecision?.taskType === 'discovery',
+          ...(artifactContended ? { concurrentRun: true } : {}),
           ...(run.artifactOutcome?.diff && baselineEntryFile ? { baselineEntryFile } : {}),
           projectsRoot: PROJECTS_DIR,
           projectId: run.projectId ?? null,

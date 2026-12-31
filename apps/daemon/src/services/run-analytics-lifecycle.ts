@@ -1054,6 +1054,7 @@ export function createRunAnalyticsLifecycle(
             }
           }
           const touchedArtifactPaths = runTouchedArtifactPaths(run);
+          const runContended = run.artifactOutcome?.contended === true;
           const deliverable = run.externalPluginAnalytics
             ? await validateChatRunDeliverable({
                 db,
@@ -1063,6 +1064,9 @@ export function createRunAnalyticsLifecycle(
                 artifactCount,
                 ...(touchedArtifactPaths
                   ? { touchedPaths: touchedArtifactPaths }
+                  : {}),
+                ...(runContended
+                  ? { allowIndependentOutput: true, concurrentRun: true }
                   : {}),
               })
             : null;

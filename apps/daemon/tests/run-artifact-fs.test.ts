@@ -7,6 +7,7 @@ import {
   createRunArtifactBaselines,
   diffRunArtifacts,
   primaryArtifactChangeForRun,
+  projectRelativeArtifactPaths,
   snapshotProjectArtifacts,
   snapshotProjectArtifactsAsync,
 } from '../src/run-artifact-fs.js';
@@ -318,6 +319,21 @@ test('contended same-cwd runs are flagged so the caller skips the whole-tree dif
   assert.equal(c?.contended, false, 'a distinct-cwd run stays uncontended');
   // take() removes the entry — a second take is empty.
   assert.equal(reg.take('A'), undefined);
+});
+
+test('per-run write evidence becomes project-relative artifactPaths only inside the project', () => {
+  const root = path.resolve('fixture-project');
+  assert.deepEqual(
+    projectRelativeArtifactPaths(root, [
+      path.join(root, 'check', 'b.html'),
+      'check/a.html',
+      './check/a.html',
+      path.join(root, '..', 'outside.html'),
+      '../outside.html',
+      '',
+    ]),
+    ['check/a.html', 'check/b.html'],
+  );
 });
 
 test('a no-op turn (no file writes) reports zero', () => {

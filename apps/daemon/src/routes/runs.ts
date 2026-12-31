@@ -3242,6 +3242,7 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
       return;
     }
     const touchedArtifactPaths = runTouchedArtifactPaths(run);
+    const runContended = run.artifactOutcome?.contended === true;
     const deliverable = await validateChatRunDeliverable({
       db,
       projectsRoot: PROJECTS_DIR,
@@ -3252,6 +3253,7 @@ export function registerRunRoutes(app: Express, ctx: RegisterRunRoutesDeps) {
       ...(touchedArtifactPaths
         ? { touchedPaths: touchedArtifactPaths }
         : {}),
+      ...(runContended ? { allowIndependentOutput: true, concurrentRun: true } : {}),
     });
     design.runs.setDeliverableValidation?.(run, deliverable);
     res.json({

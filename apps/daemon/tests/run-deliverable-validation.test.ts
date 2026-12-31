@@ -60,6 +60,35 @@ describe('run deliverable validation', () => {
     expect((await validateRunDeliverable(input)).valid).toBe(false);
   });
 
+  it('reports unattributed contended runs separately from no_artifact and entry_missing', async () => {
+    const fixture = await projectFixture({
+      'check/a.html': '<main>Page A</main>',
+      'check/b.html': '<main>Page B</main>',
+    });
+    const input = {
+      ...fixture,
+      runStatus: 'succeeded' as const,
+      projectMetadata: { kind: 'prototype' as const },
+      concurrentRun: true,
+    };
+    // A count-only tool fallback for a contended run must not claim the run
+    // produced nothing, nor point at a project entry it cannot attribute.
+    await expect(validateRunDeliverable({ ...input, artifactCount: 0 }))
+      .resolves.toEqual({ valid: false, validation: 'unverified_concurrent_run' });
+    await expect(validateRunDeliverable({ ...input, artifactCount: 2 }))
+      .resolves.toEqual({ valid: false, validation: 'unverified_concurrent_run' });
+    // Only exact per-run write evidence unlocks validation of its own file.
+    await expect(validateRunDeliverable({
+      ...input,
+      artifactCount: 1,
+      touchedPaths: ['check/a.html'],
+      allowIndependentOutput: true,
+    })).resolves.toMatchObject({ valid: true, validation: 'valid', entryFile: 'check/a.html' });
+    // The uncontended default is unchanged.
+    await expect(validateRunDeliverable({ ...input, concurrentRun: false, artifactCount: 0 }))
+      .resolves.toEqual({ valid: false, validation: 'no_artifact' });
+  });
+
   it('accepts multiple Discovery outputs only when each touched candidate is readable', async () => {
     const fixture = await projectFixture({ 'slides.html': '<main>Deck</main>', 'manual.html': '<main>Manual</main>' });
     const input = { ...fixture, runStatus: 'succeeded' as const, artifactCount: 2,

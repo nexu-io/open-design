@@ -34,6 +34,7 @@ export function deliverableSyntaxFinalizerEnabled(
  */
 export async function finalizeSuccessfulRunDeliverable(input: {
   artifactCount: number;
+  concurrentRun?: boolean;
   previousMetrics?: DeliverableSyntaxMetrics;
   processTreeQuiescent: boolean;
   projectId: string | null;
@@ -55,6 +56,7 @@ export async function finalizeSuccessfulRunDeliverable(input: {
       : {}),
     runStatus: 'succeeded',
     artifactCount: input.artifactCount,
+    ...(input.concurrentRun ? { concurrentRun: true } : {}),
     ...(input.touchedPaths ? { touchedPaths: input.touchedPaths } : {}),
     ...(input.baselineEntryFile ? { baselineEntryFile: input.baselineEntryFile } : {}),
     ...(input.allowIndependentOutput ? { allowIndependentOutput: true } : {}),

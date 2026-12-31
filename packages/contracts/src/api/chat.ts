@@ -854,6 +854,9 @@ export interface ChatRunStatusResponse {
     | 'valid'
     | 'not_succeeded'
     | 'no_artifact'
+    /** The run overlapped another run in the same project and has no exact
+     *  per-run write evidence, so file attribution is unknown. */
+    | 'unverified_concurrent_run'
     | 'project_missing'
     | 'entry_missing'
     | 'entry_not_touched'
