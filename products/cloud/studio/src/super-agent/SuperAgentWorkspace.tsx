@@ -15,6 +15,7 @@ import { modelCatalogAvailable } from '../gameHostBoundary/availability';
 import { downloadGameFile } from './gameDownload';
 import { currentGameUrl, gameArtifactPath, replaceGameUrl } from '../gameHostBoundary/chrome';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
+import { startViewerDrag } from './viewerDrag';
 import { flushSync } from 'react-dom';
 import { Button } from 'open-design-ui/button';
 import { Modal } from 'open-design-ui/modal';
@@ -1175,8 +1176,8 @@ export function SuperAgentWorkspace({
 
   const rootRef = useRef<HTMLElement>(null);
   const sidebarDockedRef = useRef(true);
-  const dragStartRef = useRef<{ pointerId: number; startX: number; startWidth: number; ratio?: number } | null>(null);
-  const heightDragRef = useRef<{ pointerId: number; startY: number; startHeight: number } | null>(null);
+  const cancelDrag = useRef<(() => void) | null>(null);
+  const viewerPane = useRef<HTMLDivElement>(null);
   const [resizingViewer, setResizingViewer] = useState<'vertical' | 'horizontal' | null>(null);
   const lastArtifactStateRef = useRef<ArtifactSnapshotTrackingState>({ ...EMPTY_ARTIFACT_TRACKING_STATE });
   const prevBusyRef = useRef(false);
@@ -4983,52 +4984,45 @@ export function SuperAgentWorkspace({
       ? undefined
       : { width: effectiveViewerWidth, flexBasis: effectiveViewerWidth, flexGrow: 0, flexShrink: 1, maxWidth: '100%' };
 
-  const updateResize = useCallback((clientX: number, pointerId?: number) => {
-    const drag = dragStartRef.current;
-    if (!drag) return;
-    if (pointerId !== undefined && drag.pointerId !== pointerId) return;
-    drag.ratio = resizeViewer(drag.startWidth + drag.startX - clientX);
-  }, [resizeViewer]);
-
-  const stopResize = useCallback((pointerId?: number) => {
-    const drag = dragStartRef.current;
-    if (!drag) return;
-    if (pointerId !== undefined && drag.pointerId !== pointerId) return;
-    if (drag.ratio !== undefined) saveViewerRatio(drag.ratio);
-    dragStartRef.current = null;
-    setResizingViewer(prev => (prev === 'vertical' ? null : prev));
-  }, []);
-
-  const startResize = (clientX: number, pointerId: number) => {
-    const currentWidth = effectiveViewerWidth
-      ?? Math.round(rootRef.current?.querySelector<HTMLElement>('.om-sa-viewer-slot')?.getBoundingClientRect().width || MIN_VIEWER_WIDTH);
-    dragStartRef.current = { pointerId, startX: clientX, startWidth: currentWidth };
-    setResizingViewer('vertical');
-  };
-
-  useEffect(() => {
-    const onMove = (event: PointerEvent) => {
-      updateResize(event.clientX, event.pointerId);
-    };
-    const onUp = (event: PointerEvent) => {
-      stopResize(event.pointerId);
-    };
-    const onBlur = () => {
-      stopResize();
-      heightDragRef.current = null;
-      setResizingViewer(null);
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-    window.addEventListener('blur', onBlur);
+  useLayoutEffect(() => {
+    setResizingViewer(null);
     return () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-      window.removeEventListener('blur', onBlur);
+      cancelDrag.current?.();
+      cancelDrag.current = null;
     };
-  }, [updateResize, stopResize]);
+  }, [active, effectiveViewerOpen, viewerExpanded, narrow]);
+
+  const startResize = (event: React.PointerEvent<HTMLDivElement>) => {
+    const pane = viewerPane.current;
+    if (!pane || event.button !== 0 || !event.isPrimary || cancelDrag.current) return;
+    event.preventDefault();
+    const total = rootRef.current?.clientWidth ?? 0;
+    const sidebar = getDockedSidebarWidth();
+    const available = splitWidth(total, sidebar);
+    if (!narrow && available <= MIN_CENTER_WIDTH + MIN_VIEWER_WIDTH) return;
+    const start = narrow ? stackedViewer.value : effectiveViewerWidth
+      ?? Math.round(pane.getBoundingClientRect().width || MIN_VIEWER_WIDTH);
+    const origin = narrow ? event.clientY : event.clientX;
+    cancelDrag.current = startViewerDrag(
+      event.currentTarget, pane, event.pointerId, narrow,
+      coordinate => narrow
+        ? stackedArtifactViewerHeight(containerHeight, start + origin - coordinate, motionEditor).value
+        : clampSuperAgentViewerWidth(start + origin - coordinate, total, sidebar),
+      size => {
+        cancelDrag.current = null;
+        setResizingViewer(null);
+        if (size === undefined) return;
+        if (narrow) {
+          setViewerHeight(size);
+        } else {
+          const ratio = size / available;
+          setViewerRatio(ratio);
+          saveViewerRatio(ratio);
+        }
+      },
+    );
+    setResizingViewer(narrow ? 'horizontal' : 'vertical');
+  };
 
   const handlePrefetchChat = useCallback((id: string) => {
     prefetchSuperAgentChat(id);
@@ -5269,36 +5263,7 @@ export function SuperAgentWorkspace({
           aria-valuemax={maxViewerWidth}
           aria-valuenow={effectiveViewerWidth ?? maxViewerWidth}
           className="om-sa-resizer"
-          onPointerDown={event => {
-            if (event.button !== 0 || !event.isPrimary) return;
-            event.preventDefault();
-            if (typeof event.currentTarget.setPointerCapture === 'function') {
-              try {
-                event.currentTarget.setPointerCapture(event.pointerId);
-              } catch {
-                // fail-open: synthetic PointerEvent in tests may not have an active pointer id
-              }
-            }
-            startResize(event.clientX, event.pointerId);
-          }}
-          onPointerMove={event => {
-            if (dragStartRef.current?.pointerId !== event.pointerId) return;
-            event.stopPropagation();
-            updateResize(event.clientX, event.pointerId);
-          }}
-          onPointerUp={event => {
-            if (dragStartRef.current?.pointerId !== event.pointerId) return;
-            if (typeof event.currentTarget.hasPointerCapture === 'function' && event.currentTarget.hasPointerCapture(event.pointerId)) {
-              event.currentTarget.releasePointerCapture(event.pointerId);
-            }
-            stopResize(event.pointerId);
-          }}
-          onPointerCancel={event => {
-            stopResize(event.pointerId);
-          }}
-          onLostPointerCapture={event => {
-            stopResize(event.pointerId);
-          }}
+          onPointerDown={startResize}
           onKeyDown={event => {
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
             event.preventDefault();
@@ -5320,47 +5285,7 @@ export function SuperAgentWorkspace({
           aria-valuemax={stackedViewer.max}
           aria-valuenow={stackedViewer.value}
           className="om-sa-resizer om-sa-resizer--horizontal"
-          onPointerDown={event => {
-            if (event.button !== 0 || !event.isPrimary) return;
-            event.preventDefault();
-            if (typeof event.currentTarget.setPointerCapture === 'function') {
-              try {
-                event.currentTarget.setPointerCapture(event.pointerId);
-              } catch {
-                // fail-open: synthetic PointerEvent in tests may not have an active pointer id
-              }
-            }
-            heightDragRef.current = {
-              pointerId: event.pointerId,
-              startY: event.clientY,
-              startHeight: stackedViewer.value,
-            };
-            setResizingViewer('horizontal');
-          }}
-          onPointerMove={event => {
-            const drag = heightDragRef.current;
-            if (drag?.pointerId !== event.pointerId) return;
-            const height = drag.startHeight + drag.startY - event.clientY;
-            setViewerHeight(stackedArtifactViewerHeight(containerHeight, height).value);
-          }}
-          onPointerUp={event => {
-            if (heightDragRef.current?.pointerId !== event.pointerId) return;
-            if (typeof event.currentTarget.hasPointerCapture === 'function' && event.currentTarget.hasPointerCapture(event.pointerId)) {
-              event.currentTarget.releasePointerCapture(event.pointerId);
-            }
-            heightDragRef.current = null;
-            setResizingViewer(prev => (prev === 'horizontal' ? null : prev));
-          }}
-          onPointerCancel={event => {
-            if (heightDragRef.current?.pointerId !== event.pointerId) return;
-            heightDragRef.current = null;
-            setResizingViewer(prev => (prev === 'horizontal' ? null : prev));
-          }}
-          onLostPointerCapture={event => {
-            if (heightDragRef.current?.pointerId !== event.pointerId) return;
-            heightDragRef.current = null;
-            setResizingViewer(prev => (prev === 'horizontal' ? null : prev));
-          }}
+          onPointerDown={startResize}
           onKeyDown={event => {
             const { key } = event;
             const { min, max, value } = stackedViewer;
@@ -5395,6 +5320,7 @@ export function SuperAgentWorkspace({
       )}
       {effectiveViewerOpen && (
         <div
+          ref={viewerPane}
           id={viewerPaneId}
           className="om-sa-viewer-slot"
           style={viewerSizeStyle}

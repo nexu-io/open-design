@@ -143,6 +143,8 @@ import { hostAppLabel } from '../../../shared/host-default-agent';
 import { compactDirLabel, isInternalManagedStorageDir } from './changedFilePaths';
 import type { AccountHandoffResume } from './useAccountHandoff';
 import type { SuperAgentTurnFeedbackSubmit } from './ExecutionTimeline';
+import { ModeLandingLayout } from './ModeLandingLayout';
+import { loadModeResourceShowcase } from '../router/pageImports';
 import { warmModule } from '../utils/chunkLoadRecovery';
 import { lazyWithChunkReload, preloadableLazyWithChunkReload } from '../utils/chunkReload';
 import { loadApprovalCardComponent, loadExecutionTimelineComponent } from './executionTimelinePreload';
@@ -151,9 +153,7 @@ import { buildOptimisticDisplayChat, type SuperAgentPendingSubmission } from './
 const AgentLaunchDialog = lazyWithChunkReload(() =>
   import('../motion/AgentSettings').then(module => ({ default: module.AgentLaunchDialog })),
 );
-const ModeResourceShowcase = preloadableLazyWithChunkReload(() =>
-  import('./ModeResourceShowcase').then(module => ({ default: module.ModeResourceShowcase })),
-);
+const ModeResourceSlot = preloadableLazyWithChunkReload(loadModeResourceShowcase);
 const LazyModeComposerControls = preloadableLazyWithChunkReload(() =>
   import('./ModeComposerControls').then(module => ({ default: module.ModeComposerControls })),
 );
@@ -186,7 +186,7 @@ function MentionMenuMountSignal({ onMountChange }: { onMountChange: (mounted: bo
 
 export function preloadModeResourceShowcase(): Promise<unknown> {
   return Promise.all([
-    ModeResourceShowcase.preload(),
+    ModeResourceSlot.preload(),
     LazyModeComposerControls.preload(),
     LazyModeComposerTopBar.preload(),
     LazyComposerMentionMenu.preload(),
@@ -3718,8 +3718,8 @@ export function ConversationStream({
                   )}
                 </div>
               ) : activeMode ? (
-            <Suspense fallback={landingComposer}>
-            <ModeResourceShowcase
+            <ModeLandingLayout
+              Resource={ModeResourceSlot}
               active={active}
               browseGameTemplates={browseGameTemplates}
               browseGameNews={browseGameNews}
@@ -3792,13 +3792,12 @@ export function ConversationStream({
               onOpenMotionEditor={onOpenMotionEditor}
               motionEditorDisabled={motionEditorDisabled}
             />
-            </Suspense>
           ) : (
             <CreationHome
               active={active}
               templates={homeTemplates}
               onModeIntent={() => {
-                void warmModule(() => import('./ModeResourceShowcase'));
+                void warmModule(loadModeResourceShowcase);
                 void warmModule(() => import('./ModeComposerControls'));
               }}
               onHomePrompt={prompt => {

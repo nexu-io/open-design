@@ -19,3 +19,7 @@ export const loadSuperAgentPage = cachedPageImport(() =>
 export const loadStudioLauncherModelPicker = cachedPageImport(() =>
   import('../super-agent/StudioLauncherModelPicker').then(module => ({ default: module.StudioLauncherModelPicker })),
 );
+
+export const loadModeResourceShowcase = cachedPageImport(() =>
+  import('../super-agent/ModeResourceShowcase').then(module => ({ default: module.ModeResourceSlot })),
+);

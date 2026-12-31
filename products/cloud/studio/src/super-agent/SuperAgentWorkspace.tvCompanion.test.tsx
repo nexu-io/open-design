@@ -585,7 +585,8 @@ describe('SuperAgentWorkspace TV canvas companion', () => {
     const workspace = container.querySelector<HTMLElement>('.om-super-agent')!;
     const resizer = container.querySelector<HTMLElement>('.om-sa-resizer')!;
     const viewerSlot = container.querySelector<HTMLElement>('.om-sa-viewer-slot')!;
-    Object.defineProperty(workspace, 'clientWidth', { configurable: true, value: 1440 });
+    const measure = vi.fn(() => 1440);
+    Object.defineProperty(workspace, 'clientWidth', { configurable: true, get: measure });
     vi.spyOn(viewerSlot, 'getBoundingClientRect').mockReturnValue({
       width: 720, height: 800, top: 0, left: 720, right: 1440, bottom: 800, x: 720, y: 0, toJSON: () => ({}),
     });
@@ -607,24 +608,30 @@ describe('SuperAgentWorkspace TV canvas companion', () => {
     expect(setPointerCapture).toHaveBeenCalledWith(7);
     expect(workspace.getAttribute('data-resizing')).toBe('vertical');
 
-    // Drag rapidly right by 200px (shrinking the right TV iframe pane from 720px to 520px)
-    await act(async () => {
-      resizer.dispatchEvent(new PointerEvt('pointermove', {
-        bubbles: true, clientX: 920, pointerId: 7, isPrimary: true,
-      } as PointerEventInit));
-    });
+    const frame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(42);
+    const cancel = vi.spyOn(window, 'cancelAnimationFrame');
+    onTestFinished(() => { frame.mockRestore(); cancel.mockRestore(); });
+    measure.mockClear();
+    const move = (clientX: number, pointerId = 7) => resizer.dispatchEvent(new PointerEvt('pointermove', {
+      bubbles: true, clientX, pointerId, isPrimary: true,
+    } as PointerEventInit));
+    await act(async () => { move(800); move(920); move(300, 8); });
+    expect(frame).toHaveBeenCalledOnce();
+    expect(viewerSlot.style.width).not.toBe('520px');
+    frame.mock.calls[0][0](0);
     expect(viewerSlot.style.width).toBe('520px');
+    expect(viewerSlot.style.flexBasis).toBe('520px');
+    expect(resizer.getAttribute('aria-valuenow')).toBe('520');
+    expect(measure).not.toHaveBeenCalled();
 
     // A 1440px workspace minus sidebar and divider leaves 1199px. Keep 400px for chat.
     const ratioKey = 'motion.super-agent.viewer-ratio.v1';
     onTestFinished(() => writeStorage('local', ratioKey, null));
     expect(readStorage('local', ratioKey)).toBeNull();
-    await act(async () => {
-      resizer.dispatchEvent(new PointerEvt('pointermove', {
-        bubbles: true, clientX: 620, pointerId: 7, isPrimary: true,
-      } as PointerEventInit));
-    });
-    expect(viewerSlot.style.width).toBe('799px');
+    await act(async () => { move(620); });
+    expect(viewerSlot.style.width).toBe('520px');
+    expect(readStorage('local', ratioKey)).toBeNull();
+    expect(measure).not.toHaveBeenCalled();
 
     await act(async () => {
       resizer.dispatchEvent(new PointerEvt('pointerup', {
@@ -632,6 +639,7 @@ describe('SuperAgentWorkspace TV canvas companion', () => {
       } as PointerEventInit));
     });
 
+    expect(cancel).toHaveBeenCalledWith(42);
     expect(releasePointerCapture).toHaveBeenCalledWith(7);
     expect(Number(readStorage('local', ratioKey))).toBeCloseTo(799 / 1199);
     expect(workspace.hasAttribute('data-resizing')).toBe(false);

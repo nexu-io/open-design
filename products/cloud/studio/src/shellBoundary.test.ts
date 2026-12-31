@@ -289,6 +289,9 @@ describe("Studio entry shell dependency boundary", () => {
     const entry = path.resolve(studioSrcDir, "super-agent/SuperAgentWorkspace.tsx");
     const graph = collectStaticImportGraph(entry);
     for (const rel of [
+      "super-agent/HomeTemplateGallery.tsx",
+      "super-agent/GameRemixPanel.tsx",
+      "super-agent/ArtifactBrowserPane.tsx",
       "motion/AccountSettingsPanel.tsx",
       "motion/AgentSettings.tsx",
       "../../shared/provider-presets.json",

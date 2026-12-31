@@ -1,3 +1,4 @@
+import { ModeLandingLayout, type ResourceProps, type ResourceSlotProps } from './ModeLandingLayout';
 import { resourceSearchHaystack, isResearchReportTemplate, isResearchBoardTemplate, isResearchDeckTemplate, isResearchTemplate } from './researchTemplates';
 import { StudioFilterRail, studioFilterTabId, type StudioFilterRailItem } from '../components/StudioFilterRail';
 import { ResourceShowcaseThumb } from './ResourceShowcaseThumb';
@@ -258,35 +259,7 @@ function TemplateSearchField({ value, label, onChange }: {
   );
 }
 
-export function ModeResourceShowcase({
-  active = true,
-  browseGameTemplates = false,
-  browseGameNews = false,
-  mode,
-  attachments,
-  composerText = '',
-  modeOptions,
-  playingGameId = null,
-  onChangeModeOptions,
-  onToggleAttachment,
-  onPlayGame,
-  onDeployGame,
-  latestRemixedGame = null,
-  onSurpriseMe: _onSurpriseMe,
-  onGameLibraryCount,
-  onPreloadGameFeed,
-  composer,
-  showTabSweep = false,
-  motionScenes,
-  onApplyTemplate,
-  onFocusComposer,
-  onPickPrompt,
-  onOpenAllResources,
-  onOpenGameStudio,
-  onOpenInDesignStudio,
-  onOpenMotionEditor,
-  motionEditorDisabled = false,
-}: {
+export type ModeLandingProps = {
   active?: boolean;
   browseGameTemplates?: boolean;
   browseGameNews?: boolean;
@@ -323,7 +296,37 @@ export function ModeResourceShowcase({
   onOpenInDesignStudio?: (projectId: string) => void;
   onOpenMotionEditor?: (projectId: string) => void;
   motionEditorDisabled?: boolean;
-}) {
+};
+
+function ResourcePanel({
+  active = true,
+  browseGameTemplates = false,
+  browseGameNews = false,
+  mode,
+  attachments,
+  composerText = '',
+  modeOptions,
+  playingGameId = null,
+  onChangeModeOptions,
+  onToggleAttachment,
+  onPlayGame,
+  onDeployGame,
+  latestRemixedGame = null,
+  onGameLibraryCount,
+  onPreloadGameFeed,
+  activeFilter,
+  setActiveFilter,
+  catalogToolsHost,
+  gameTitleRef,
+  showCloudCatalog,
+  opendesignCloudEnabled,
+  motionScenes,
+  onApplyTemplate,
+  onFocusComposer,
+  onPickPrompt,
+  onOpenAllResources,
+  onOpenInDesignStudio,
+}: ResourceProps) {
   const { t, locale } = useI18n();
   const isZh = isChineseLocale(locale);
   const templateHeadingId = useId();
@@ -353,9 +356,6 @@ export function ModeResourceShowcase({
   const accountEpoch = useCloudAccountEpoch();
   const cacheOwner = useSyncExternalStore(subscribeSuperAgentCacheOwner, superAgentCacheOwner, superAgentCacheOwner);
   const designStudioEnabled = useCloudFeatureEnabled('designStudio');
-  const opendesignCloudEnabled = useCloudFeatureEnabled('opendesignCloud') && cloud;
-  const [catalogToolsHost, setCatalogToolsHost] = useState<HTMLDivElement | null>(null);
-  const useOpenDesignCloudCatalog = mode.id === 'design' && opendesignCloudEnabled && modeOptions?.designFormat !== 'image';
   const sharePlayStatsEnabled = useCloudFeatureEnabled('sharePlayStats');
   const [gameCatalog, setGameCatalog] = useState<GameCard[]>(() => (cloud ? communityGames : [...communityGames, ...starterBundledGames]));
   // External H5 single games stay isolated from Explore's template grid and only feed the dedicated leaderboard column.
@@ -367,7 +367,6 @@ export function ModeResourceShowcase({
     setGameCatalog(prev => [latestRemixedGame, ...prev.filter(item => item.id !== latestRemixedGame.id)]);
   }, [latestRemixedGame]);
 
-  const [activeFilter, setActiveFilter] = useState<string>('all');
   const scopedMotionTemplates = useMemo(() => {
     if (activeFilter === 'all') return motionCatalog;
     if (activeFilter === 'top-100-brands') return motionBrands.map(brand => brand.items[0]);
@@ -431,7 +430,6 @@ export function ModeResourceShowcase({
   const gallery = useGameGallery(Boolean(active && pagedGames && activeFilter !== 'community' && showGameTemplates), activeFilter, committedGameQuery, gameSort, locale);
   const galleryCounts = gallery.counts;
   const [visibleCount, setVisibleCount] = useState(PAGE_BATCH_SIZE);
-  const gameTitleRef = useRef<HTMLDivElement>(null);
   const showcaseSectionRef = useRef<HTMLElement | null>(null);
   const registerGameCover = useGameCoverLookahead(showcaseSectionRef, pagedGames && active && activeFilter !== 'community' && showGameTemplates);
   const gameSearchInputRef = useRef<HTMLInputElement | null>(null);
@@ -461,7 +459,7 @@ export function ModeResourceShowcase({
       return;
     }
     target.scrollIntoView?.({ behavior, block: 'start' });
-  }, []);
+  }, [gameTitleRef]);
 
   const publishedGameTemplates = useMemo(
     () => gameCatalog.filter(isMarketGame),
@@ -472,23 +470,13 @@ export function ModeResourceShowcase({
   useEffect(() => {
     if (active && mode.id === 'game') onGameLibraryCount?.(libraryCount);
   }, [active, mode.id, onGameLibraryCount, libraryCount]);
-  const gameTheme: GameHeroTheme = modeOptions?.gamePlayableAd === false ? 'epic' : 'money';
   const myGames = useMemo(
     () => gameCatalog.filter(g => g.source === 'mine').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     [gameCatalog],
   );
 
 
-  const isVideoMode = mode.id === 'motion' || mode.id === 'media';
-  const isMotionGraphicsView =
-    (mode.id === 'motion' && modeOptions?.motionEngine !== 'video-model')
-    || (mode.id === 'media' && modeOptions?.mediaSubMode === 'motion');
-  const isPureVideoView = isVideoMode && !isMotionGraphicsView;
-  const effectiveHeroMode = isPureVideoView
-    ? (findSuperAgentMode('media') ?? mode)
-    : isMotionGraphicsView
-      ? (findSuperAgentMode('motion') ?? mode)
-      : mode;
+  const { isVideoMode, isMotionGraphicsView, isPureVideoView } = modePresentation(mode, modeOptions);
   // Build real categories & live counts per mode.
   const filters = useMemo<FilterOption[]>(() => {
     const motionGraphicsFilters = (): FilterOption[] => {
@@ -685,7 +673,7 @@ export function ModeResourceShowcase({
     commitGameQuery('');
     setGameSort('relevance');
     setVisibleCount(PAGE_BATCH_SIZE);
-  }, [mode.id]);
+  }, [mode.id, setActiveFilter]);
 
   // Resolve both URL views and entry requests here so a mode reset cannot overwrite News.
   useEffect(() => {
@@ -698,14 +686,14 @@ export function ModeResourceShowcase({
     if (!wantsNews && !browseGameTemplates) return;
     const frame = requestAnimationFrame(() => scrollToShowcase('templates', wantsNews ? 'smooth' : 'instant'));
     return () => cancelAnimationFrame(frame);
-  }, [active, mode.id, browseGameTemplates, browseGameNews, gameDiscoveryAvailable, commitGameQuery, scrollToShowcase]);
+  }, [active, mode.id, browseGameTemplates, browseGameNews, gameDiscoveryAvailable, commitGameQuery, scrollToShowcase, setActiveFilter]);
 
   // Only a new scene or mode selects a filter. Browsing the gallery never changes the composer.
   useEffect(() => {
     if (!isVideoMode) return;
     setMotionQuery('');
     setActiveFilter(isPureVideoView ? 'all-media' : scene ? 'motion-' + scene : 'all');
-  }, [isVideoMode, isPureVideoView, scene]);
+  }, [isVideoMode, isPureVideoView, scene, setActiveFilter]);
 
   const prevAudioTypeRef = useRef(modeOptions?.audioType);
   useEffect(() => {
@@ -715,7 +703,7 @@ export function ModeResourceShowcase({
     if (mode.id === 'audio' && nextAudioType && prevAudioType && nextAudioType !== prevAudioType) {
       setActiveFilter(nextAudioType === 'voiceover' ? 'speech' : 'music');
     }
-  }, [mode.id, modeOptions?.audioType]);
+  }, [mode.id, modeOptions?.audioType, setActiveFilter]);
 
   const prevImageSceneRef = useRef<ImageDesignScene | undefined>(modeOptions?.imageScene);
 
@@ -727,7 +715,7 @@ export function ModeResourceShowcase({
         ? 'all-image'
         : (modeOptions?.designScenario ?? 'prototype'),
     );
-  }, [mode.id, modeOptions?.designFormat, modeOptions?.designScenario]);
+  }, [mode.id, modeOptions?.designFormat, modeOptions?.designScenario, setActiveFilter]);
 
   // Sync Image scene pill changes into the Image showcase tab.
   useEffect(() => {
@@ -737,7 +725,7 @@ export function ModeResourceShowcase({
     if (mode.id === 'design' && modeOptions?.designFormat === 'image' && nextScene && prevScene && nextScene !== prevScene) {
       setActiveFilter(nextScene);
     }
-  }, [mode.id, modeOptions?.designFormat, modeOptions?.imageScene]);
+  }, [mode.id, modeOptions?.designFormat, modeOptions?.imageScene, setActiveFilter]);
 
   useEffect(() => {
     if (mode.id === 'design') setDesignQuery('');
@@ -751,7 +739,7 @@ export function ModeResourceShowcase({
     if (mode.id === 'research' && next && prev && next !== prev) {
       setActiveFilter(researchFormatToFilter(next));
     }
-  }, [mode.id, modeOptions?.researchFormat]);
+  }, [mode.id, modeOptions?.researchFormat, setActiveFilter]);
 
   const prevVizTypeRef = useRef<VisualizationType | undefined>(modeOptions?.vizType);
   useEffect(() => {
@@ -761,7 +749,7 @@ export function ModeResourceShowcase({
     if (mode.id === 'visualization' && next && prev && next !== prev) {
       setActiveFilter(vizTypeToFilter(next));
     }
-  }, [mode.id, modeOptions?.vizType]);
+  }, [mode.id, modeOptions?.vizType, setActiveFilter]);
 
   // Reset visible scroll window when filter changes.
   useEffect(() => {
@@ -833,7 +821,7 @@ export function ModeResourceShowcase({
     };
 
     if (mode.id === 'design') {
-      if (modeOptions?.designFormat !== 'image' && !useOpenDesignCloudCatalog) {
+      if (modeOptions?.designFormat !== 'image' && !showCloudCatalog) {
         void ensure('design-template');
         void ensure('design-project');
         void ensure('design-skill');
@@ -867,7 +855,7 @@ export function ModeResourceShowcase({
     return () => {
       cancelled = true;
     };
-  }, [mode.id, modeOptions?.designFormat, useOpenDesignCloudCatalog, activeFilter, needsGameCatalog, designTemplates, designProjects, designSkills, pagedGames, cloud, cloudGuest, cacheOwner, designStudioEnabled, locale]);
+  }, [mode.id, modeOptions?.designFormat, showCloudCatalog, activeFilter, needsGameCatalog, designTemplates, designProjects, designSkills, pagedGames, cloud, cloudGuest, cacheOwner, designStudioEnabled, locale]);
 
   // Resolve active curated cards (Image / Cinema / Audio / AI Video).
   const curatedCards = useMemo<CuratedShowcaseCard[] | null>(() => {
@@ -1031,7 +1019,7 @@ export function ModeResourceShowcase({
     return () => observer.disconnect();
   }, [assetPage?.pageError, hasMore, loadMore, pagedGames, gallery.pending, gallery.error, gallery.page.nextOffset]);
 
-  const isDesignGallery = mode.id === 'design' && modeOptions?.designFormat !== 'image' && !useOpenDesignCloudCatalog;
+  const isDesignGallery = mode.id === 'design' && modeOptions?.designFormat !== 'image' && !showCloudCatalog;
   const useUnifiedFilterRail = mode.id === 'design' || mode.id === 'motion' || isMotionGraphicsView || mode.id === 'game';
   const designGalleryRef = useRef<HTMLDivElement | null>(null);
   const [designGalleryColumns, setDesignGalleryColumns] = useState(4);
@@ -1402,190 +1390,16 @@ export function ModeResourceShowcase({
     />
   );
 
-  const heroCopy = (
-    <div
-      className="om-sa-mode-hero-copy"
-      key={mode.id === 'game' ? `copy-${gameTheme}` : undefined}
-      ref={mode.id === 'game' ? gameTitleRef : undefined}
-    >
-      <h2>{t(mode.id === 'game' ? GAME_HERO_TITLES[gameTheme] : effectiveHeroMode.title)}</h2>
-      {mode.id === 'game' && <PublishTargets />}
-      {mode.id !== 'design' && mode.id !== 'motion' && effectiveHeroMode.subtitle && <p className="om-muted">{t(effectiveHeroMode.subtitle)}</p>}
-    </div>
-  );
-
+  if (mode.id === 'coding') return null;
   return (
-    <div
-      className="om-sa-mode-showcase"
-      data-motion-layout={motionScenes ? 'tabs' : undefined}
-      data-design-layout={mode.id === 'design' ? 'tabs' : undefined}
-      data-game-layout={mode.id === 'game' ? 'tabs' : undefined}
-    >
-      {useOpenDesignCloudCatalog && <div className="om-sa-design-tools-slot" ref={setCatalogToolsHost} />}
-      {(mode.id !== 'game' || !playingGameId) && <div
-        className="om-sa-mode-hero"
-        data-game-theme={mode.id === 'game' ? gameTheme : undefined}
-      >
-        {mode.id !== 'game' && mode.id !== 'design' && mode.id !== 'motion' && (
-          <span className="om-creation-icon om-sa-mode-hero-icon" data-tone={effectiveHeroMode.tone} aria-hidden="true">
-            <RemixIcon name={effectiveHeroMode.icon} size={22} />
-          </span>
-        )}
-        {mode.id === 'media' && isMotionGraphicsView && (
-          <div className="om-sa-motion-covers" aria-hidden="true">
-            {[sneakerCover, fragranceCover, honeyCover, bagCover, eyewearCover].map(src => (
-              <img key={src} src={src} alt="" draggable={false} />
-            ))}
-          </div>
-        )}
-        {heroCopy}
-
-        {mode.id === 'research' && (() => {
-          const activeFormat = modeOptions?.researchFormat ?? 'report';
-          return (
-            <div className="om-sa-design-module-strip" role="group" aria-label={t('Deliverable')}>
-              {RESEARCH_FORMAT_CHOICES.map(choice => {
-                const selected = activeFormat === choice.id;
-                return (
-                  <Button
-                    key={choice.id}
-                    variant="plain"
-                    type="button"
-                    className="om-sa-design-module-card"
-                    aria-pressed={selected}
-                    data-active={selected || undefined}
-                    onClick={() => {
-                      onChangeModeOptions?.({ researchFormat: choice.id });
-                      setActiveFilter(researchFormatToFilter(choice.id));
-                    }}
-                  >
-                    <span className="om-sa-design-module-icon" aria-hidden="true">
-                      <RemixIcon name={choice.icon} size={15} />
-                    </span>
-                    <span>{t(choice.label)}</span>
-                  </Button>
-                );
-              })}
-            </div>
-          );
-        })()}
-
-        {mode.id === 'visualization' && (() => {
-          const activeType = modeOptions?.vizType ?? 'dashboard';
-          return (
-            <div className="om-sa-design-module-strip" data-cols="5" role="group" aria-label={t('Visual type')}>
-              {VIZ_TYPE_CHOICES.map(choice => {
-                const selected = activeType === choice.id;
-                return (
-                  <Button
-                    key={choice.id}
-                    variant="plain"
-                    type="button"
-                    className="om-sa-design-module-card"
-                    aria-pressed={selected}
-                    data-active={selected || undefined}
-                    onClick={() => {
-                      onChangeModeOptions?.(visualizationOptionsPatch(choice.id), ['vizType']);
-                      setActiveFilter(vizTypeToFilter(choice.id));
-                    }}
-                  >
-                    <span className="om-sa-design-module-icon" aria-hidden="true">
-                      <RemixIcon name={choice.icon} size={15} />
-                    </span>
-                    <span>{t(choice.label)}</span>
-                  </Button>
-                );
-              })}
-            </div>
-          );
-        })()}
-
-      </div>}
-      <div className="om-sa-mode-composer-group">
-        {mode.id === 'game' && !playingGameId && (
-          <GameGenreDeck
-            selectedGenre={modeOptions?.gameGenre ?? null}
-            showSweep={showTabSweep}
-            onSelectGenre={id => onChangeModeOptions?.({ gameGenre: modeOptions?.gameGenre === id ? null : id })}
-          />
-        )}
-        {mode.id === 'design' && (
-          <DesignModuleDeck
-            active={active}
-            isHtml={modeOptions?.designFormat !== 'image'}
-            activeScenario={modeOptions?.designScenario ?? 'prototype'}
-            showSweep={showTabSweep}
-            onSelectImage={() => {
-              onChangeModeOptions?.({ designSceneExplicit: true, designFormat: 'image' }, ['designFormat']);
-              setActiveFilter('all-image');
-            }}
-            onSelectScenario={scenario => {
-              onChangeModeOptions?.({ ...designScenarioOptionsPatch(scenario), designSceneExplicit: true }, ['designScenario']);
-              setActiveFilter(scenario);
-            }}
-          />
-        )}
-        {motionScenes && (
-          <div
-            className="om-sa-motion-tabs"
-            data-sweep={motionScenes.showSweep || undefined}
-            role="group"
-            aria-label={t('Motion graphics')}
-          >
-            {motionScenes.tabs.map((tab, index) => (
-              <Button
-                key={tab.icon}
-                variant="plain"
-                type="button"
-                className="om-sa-motion-tab"
-                aria-pressed={motionScenes.selectedIndex === index}
-                disabled={motionScenes.disabled}
-                onClick={() => motionScenes.onSelect(index)}
-              >
-                <span className="om-sa-motion-tab-icon" aria-hidden="true">
-                  <MotionSceneIcon scene={tab.scene} />
-                </span>
-                {tab.label}
-              </Button>
-            ))}
-          </div>
-        )}
-        {composer}
-        {mode.id === 'motion' && onOpenMotionEditor && (
-          <MotionEditorLink onOpen={onOpenMotionEditor} disabled={motionEditorDisabled} />
-        )}
-        {mode.id !== 'game' && mode.id !== 'design' && !(mode.id === 'motion' && isMotionGraphicsView) && (
-          <div className="om-sa-mode-ideas" data-composer-source>
-            {effectiveHeroMode.quickIdeas.map(idea => (
-              <Button
-                key={idea.title}
-                variant="plain"
-                type="button"
-                className="om-sa-idea-chip"
-                onClick={() => onPickPrompt(t(idea.prompt), {
-                  ...(idea.optionsPatch ? { optionsPatch: idea.optionsPatch } : {}),
-                  referenceImage: null,
-                })}
-              >
-                <span className="om-sa-tone-icon" data-tone={effectiveHeroMode.tone} aria-hidden="true">
-                  <RiSparklingLine size={12} />
-                </span>
-                <span>{t(idea.title)}</span>
-              </Button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {mode.id !== 'coding' && (
       <section
         ref={showcaseSectionRef}
         className="om-sa-showcase-panel"
         data-design-gallery={isDesignGallery ? 'true' : undefined}
-        aria-labelledby={useOpenDesignCloudCatalog ? undefined : templateHeadingId}
+        aria-labelledby={showCloudCatalog ? undefined : templateHeadingId}
       >
         {mode.id === 'design' && opendesignCloudEnabled && (
-          <div hidden={!useOpenDesignCloudCatalog}>
+          <div hidden={!showCloudCatalog}>
             <Suspense
               fallback={
                 <div className="om-sa-showcase-grid" aria-busy="true">
@@ -1623,7 +1437,7 @@ export function ModeResourceShowcase({
             </Suspense>
           </div>
         )}
-        {!useOpenDesignCloudCatalog && (<>
+        {!showCloudCatalog && (<>
         <h3 id={templateHeadingId} className={useUnifiedFilterRail ? 'sr-only' : 'om-sa-showcase-heading'}>{t('Discover templates')}</h3>
         {(() => {
           const tablistClass = mode.id === 'game'
@@ -2235,7 +2049,227 @@ export function ModeResourceShowcase({
         })()}
         </>)}
       </section>
-      )}
+  );
+}
+
+function modePresentation(mode: SuperAgentModeSpec, modeOptions?: ModeComposerOptions) {
+  const isVideoMode = mode.id === 'motion' || mode.id === 'media';
+  const isMotionGraphicsView =
+    (mode.id === 'motion' && modeOptions?.motionEngine !== 'video-model')
+    || (mode.id === 'media' && modeOptions?.mediaSubMode === 'motion');
+  const isPureVideoView = isVideoMode && !isMotionGraphicsView;
+  const effectiveHeroMode = isPureVideoView
+    ? (findSuperAgentMode('media') ?? mode)
+    : isMotionGraphicsView
+      ? (findSuperAgentMode('motion') ?? mode)
+      : mode;
+  return { isVideoMode, isMotionGraphicsView, isPureVideoView, effectiveHeroMode };
+}
+
+function ResourceHeader({
+  mode, modeOptions, onChangeModeOptions, setActiveFilter, gameTitleRef, playingGameId, showCloudCatalog, setCatalogToolsHost,
+}: ResourceProps) {
+  const { t } = useI18n();
+  const { effectiveHeroMode, isMotionGraphicsView } = modePresentation(mode, modeOptions);
+  const gameTheme: GameHeroTheme = modeOptions?.gamePlayableAd === false ? 'epic' : 'money';
+  const heroCopy = (
+    <div
+      className="om-sa-mode-hero-copy"
+      key={mode.id === 'game' ? `copy-${gameTheme}` : undefined}
+      ref={mode.id === 'game' ? gameTitleRef : undefined}
+    >
+      <h2>{t(mode.id === 'game' ? GAME_HERO_TITLES[gameTheme] : effectiveHeroMode.title)}</h2>
+      {mode.id === 'game' && <PublishTargets />}
+      {mode.id !== 'design' && mode.id !== 'motion' && effectiveHeroMode.subtitle && <p className="om-muted">{t(effectiveHeroMode.subtitle)}</p>}
     </div>
   );
+
+  return (
+    <>
+      {showCloudCatalog && <div className="om-sa-design-tools-slot" ref={setCatalogToolsHost} />}
+      {(mode.id !== 'game' || !playingGameId) && <div
+        className="om-sa-mode-hero"
+        data-game-theme={mode.id === 'game' ? gameTheme : undefined}
+      >
+        {mode.id !== 'game' && mode.id !== 'design' && mode.id !== 'motion' && (
+          <span className="om-creation-icon om-sa-mode-hero-icon" data-tone={effectiveHeroMode.tone} aria-hidden="true">
+            <RemixIcon name={effectiveHeroMode.icon} size={22} />
+          </span>
+        )}
+        {mode.id === 'media' && isMotionGraphicsView && (
+          <div className="om-sa-motion-covers" aria-hidden="true">
+            {[sneakerCover, fragranceCover, honeyCover, bagCover, eyewearCover].map(src => (
+              <img key={src} src={src} alt="" draggable={false} />
+            ))}
+          </div>
+        )}
+        {heroCopy}
+
+        {mode.id === 'research' && (() => {
+          const activeFormat = modeOptions?.researchFormat ?? 'report';
+          return (
+            <div className="om-sa-design-module-strip" role="group" aria-label={t('Deliverable')}>
+              {RESEARCH_FORMAT_CHOICES.map(choice => {
+                const selected = activeFormat === choice.id;
+                return (
+                  <Button
+                    key={choice.id}
+                    variant="plain"
+                    type="button"
+                    className="om-sa-design-module-card"
+                    aria-pressed={selected}
+                    data-active={selected || undefined}
+                    onClick={() => {
+                      onChangeModeOptions?.({ researchFormat: choice.id });
+                      setActiveFilter(researchFormatToFilter(choice.id));
+                    }}
+                  >
+                    <span className="om-sa-design-module-icon" aria-hidden="true">
+                      <RemixIcon name={choice.icon} size={15} />
+                    </span>
+                    <span>{t(choice.label)}</span>
+                  </Button>
+                );
+              })}
+            </div>
+          );
+        })()}
+
+        {mode.id === 'visualization' && (() => {
+          const activeType = modeOptions?.vizType ?? 'dashboard';
+          return (
+            <div className="om-sa-design-module-strip" data-cols="5" role="group" aria-label={t('Visual type')}>
+              {VIZ_TYPE_CHOICES.map(choice => {
+                const selected = activeType === choice.id;
+                return (
+                  <Button
+                    key={choice.id}
+                    variant="plain"
+                    type="button"
+                    className="om-sa-design-module-card"
+                    aria-pressed={selected}
+                    data-active={selected || undefined}
+                    onClick={() => {
+                      onChangeModeOptions?.(visualizationOptionsPatch(choice.id), ['vizType']);
+                      setActiveFilter(vizTypeToFilter(choice.id));
+                    }}
+                  >
+                    <span className="om-sa-design-module-icon" aria-hidden="true">
+                      <RemixIcon name={choice.icon} size={15} />
+                    </span>
+                    <span>{t(choice.label)}</span>
+                  </Button>
+                );
+              })}
+            </div>
+          );
+        })()}
+
+      </div>}
+    </>
+  );
+}
+
+function ResourceTabs({
+  mode, active = true, modeOptions, onChangeModeOptions, playingGameId, showTabSweep = false, motionScenes, setActiveFilter,
+}: ResourceProps) {
+  const { t } = useI18n();
+  return (
+    <>
+        {mode.id === 'game' && !playingGameId && (
+          <GameGenreDeck
+            selectedGenre={modeOptions?.gameGenre ?? null}
+            showSweep={showTabSweep}
+            onSelectGenre={id => onChangeModeOptions?.({ gameGenre: modeOptions?.gameGenre === id ? null : id })}
+          />
+        )}
+        {mode.id === 'design' && (
+          <DesignModuleDeck
+            active={active}
+            isHtml={modeOptions?.designFormat !== 'image'}
+            activeScenario={modeOptions?.designScenario ?? 'prototype'}
+            showSweep={showTabSweep}
+            onSelectImage={() => {
+              onChangeModeOptions?.({ designSceneExplicit: true, designFormat: 'image' }, ['designFormat']);
+              setActiveFilter('all-image');
+            }}
+            onSelectScenario={scenario => {
+              onChangeModeOptions?.({ ...designScenarioOptionsPatch(scenario), designSceneExplicit: true }, ['designScenario']);
+              setActiveFilter(scenario);
+            }}
+          />
+        )}
+        {motionScenes && (
+          <div
+            className="om-sa-motion-tabs"
+            data-sweep={motionScenes.showSweep || undefined}
+            role="group"
+            aria-label={t('Motion graphics')}
+          >
+            {motionScenes.tabs.map((tab, index) => (
+              <Button
+                key={tab.icon}
+                variant="plain"
+                type="button"
+                className="om-sa-motion-tab"
+                aria-pressed={motionScenes.selectedIndex === index}
+                disabled={motionScenes.disabled}
+                onClick={() => motionScenes.onSelect(index)}
+              >
+                <span className="om-sa-motion-tab-icon" aria-hidden="true">
+                  <MotionSceneIcon scene={tab.scene} />
+                </span>
+                {tab.label}
+              </Button>
+            ))}
+          </div>
+        )}
+    </>
+  );
+}
+
+function ResourceIdeas({
+  mode, modeOptions, onOpenMotionEditor, motionEditorDisabled = false, onPickPrompt,
+}: ResourceProps) {
+  const { t } = useI18n();
+  const { effectiveHeroMode, isMotionGraphicsView } = modePresentation(mode, modeOptions);
+  return (
+    <>
+        {mode.id === 'motion' && onOpenMotionEditor && (
+          <MotionEditorLink onOpen={onOpenMotionEditor} disabled={motionEditorDisabled} />
+        )}
+        {mode.id !== 'game' && mode.id !== 'design' && !(mode.id === 'motion' && isMotionGraphicsView) && (
+          <div className="om-sa-mode-ideas" data-composer-source>
+            {effectiveHeroMode.quickIdeas.map(idea => (
+              <Button
+                key={idea.title}
+                variant="plain"
+                type="button"
+                className="om-sa-idea-chip"
+                onClick={() => onPickPrompt(t(idea.prompt), {
+                  ...(idea.optionsPatch ? { optionsPatch: idea.optionsPatch } : {}),
+                  referenceImage: null,
+                })}
+              >
+                <span className="om-sa-tone-icon" data-tone={effectiveHeroMode.tone} aria-hidden="true">
+                  <RiSparklingLine size={12} />
+                </span>
+                <span>{t(idea.title)}</span>
+              </Button>
+            ))}
+          </div>
+        )}
+    </>
+  );
+}
+
+const parts = { header: ResourceHeader, tabs: ResourceTabs, ideas: ResourceIdeas, panel: ResourcePanel };
+
+export function ModeResourceSlot({ slot, ...props }: ResourceSlotProps) {
+  const Part = parts[slot];
+  return <Part {...props} />;
+}
+
+export function ModeResourceShowcase(props: ModeLandingProps) {
+  return <ModeLandingLayout {...props} Resource={ModeResourceSlot} />;
 }

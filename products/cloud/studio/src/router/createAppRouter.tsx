@@ -13,6 +13,7 @@ import {
   createMemoryRouter,
   type RouteObject,
 } from 'react-router';
+import { notifyStudioRouteCommit } from '../motion/studioPerformance';
 import { useI18n } from '../i18n/I18n';
 import { isLocale, type Locale } from '../i18n/manifest';
 import { campaignPricingUrl, newCampaignEntryId, productCampaignSource } from '../motion/campaignAttribution';
@@ -379,7 +380,9 @@ export function StudioRouterProvider({
             if (found >= 0) memoryIdx = found;
           }
         })
-      : null;
+      : router.subscribe(state => {
+          if (state.navigation.state === 'idle') notifyStudioRouteCommit();
+        });
 
     const unregister = registerWorkspaceHistoryBridge({
       navigate: (to, options) => {
