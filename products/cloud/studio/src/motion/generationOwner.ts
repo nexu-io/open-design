@@ -1,0 +1,22 @@
+import type { ChatSubmission } from '../../../shared/chat-submission';
+import { captureChatResponseScope } from '../utils/chatResponseScope';
+import { captureChatSubmission } from './chatOwner';
+import { getPrivateCacheEpoch, getPrivateSwrIdentity } from './swrCache';
+
+// The first summary invalidates private caches even when it confirms the click's owner.
+// Only that first storage transition can be crossed, never a departure or missed logout.
+export function captureGenerationScope(submission?: ChatSubmission) {
+  const epoch = getPrivateCacheEpoch();
+  const scope = submission && getPrivateSwrIdentity() === null ? captureChatResponseScope(submission) : undefined;
+  const verified = (owner = submission?.binding.owner) => {
+    if (!owner || !scope?.hydrated(owner) || !submission?.session || submission.unconfirmed) return false;
+    const current = captureChatSubmission(true);
+    return current?.session === submission.session && current.binding.owner?.user === owner.user
+      && current.binding.owner.workspace === owner.workspace;
+  };
+  return {
+    isCurrent: () => epoch === getPrivateCacheEpoch() || verified(),
+    // Storage listeners run before the page binds the summary. Wait for the click's own lookup.
+    verified: async () => verified(await (submission?.initial ?? submission?.binding.owner)),
+  };
+}

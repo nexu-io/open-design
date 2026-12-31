@@ -12,6 +12,7 @@ import type { AssetDraft } from '../motion/AssetComposer';
 import { assetPromptForReuse, extractPresetOptionsFromPrompt } from '../motion/assetPromptForReuse';
 import { assetRequest } from '../motion/assetClient';
 import { captureChatSubmission, generationSubmission } from '../motion/chatOwner';
+import { captureGenerationScope } from '../motion/generationOwner';
 import { requestStudioGeneration } from '../motion/studioAssetGeneration';
 import { clearPersistedStudioDraft, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 import { isFeatureScene, mediaEditorDestination } from '../motion/creativeStudios';
@@ -184,13 +185,15 @@ export default function MediaConversation({ thread, media, active, headerNavigat
         const { job: current } = await assetRequest<{ job: GenerationJob }>({ action: 'cancel', jobId: job.id });
         media.merge([current]);
       } else if (command === 'resume') {
-        const epoch = getPrivateCacheEpoch();
+        const submission = captureChatSubmission();
+        const { isCurrent } = captureGenerationScope(submission);
         const { job: current } = await assetRequest<{ job: GenerationJob }>({
           action: 'resume',
+          ...(submission ? { [generationSubmission]: submission } : {}),
           jobId: job.id,
           requestId: 'resume-' + job.id,
         });
-        if (epoch !== getPrivateCacheEpoch()) return;
+        if (!isCurrent()) return;
         media.merge([current]);
       } else {
         const epoch = getPrivateCacheEpoch();

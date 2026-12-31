@@ -34,6 +34,7 @@ import { chosenParameterKeys, withCapabilityChoice } from './studioDraftChoices'
 import type { AssetDraft } from './AssetComposer';
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatSubmission, generationSubmission } from './chatOwner';
+import { captureGenerationScope } from './generationOwner';
 import { requestStudioGeneration } from './studioAssetGeneration';
 import type { StudioCreation } from './CreativeWorkspace';
 import { GenerationModelPickers, CreationModelPicker } from './GenerationModelPickers';
@@ -60,7 +61,6 @@ import { useWorkspaceChrome } from './WorkspaceFrame';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { RiLoader4Line, RiSettings3Line, RiSparklingFill } from 'open-design-ui/icons';
 
-import { getPrivateCacheEpoch } from './swrCache';
 import { INPUT_LABEL, INPUT_PLACEHOLDER, SUBMIT_LABEL, resolveSoundModels } from './soundComposerOptions';
 import { SoundPromptMeta } from './SoundPromptMeta';
 export { resolveSoundModels } from './soundComposerOptions';
@@ -226,8 +226,8 @@ export function SoundComposer({
   const submit = async (autoRetry?: { submission?: ChatSubmission }): Promise<void> => {
     if (!selected || accountNotIncluded || !promptReady || promptTooLong || !referencesReady || busy) return;
     setBusy(true);
-    const submitEpoch = getPrivateCacheEpoch();
     const submission = autoRetry ? autoRetry.submission : captureChatSubmission();
+    const { isCurrent } = captureGenerationScope(submission);
     // Keep sources for other audio tools without sending unsupported inputs.
     const references = home && maxReferences === 0 ? [] : draft.references;
     const studioContext = { studio: studio.destination.studio.id, scene: effectiveTab, model: selected.id, ...(activeCapability ? { capabilityId: activeCapability.id } : {}) };
@@ -263,7 +263,7 @@ export function SoundComposer({
         ...(Object.keys(effectiveCapabilityOptions).length ? { capabilityOptions: effectiveCapabilityOptions } : {}),
         references: references.map(item => item.reference),
       });
-      if (getPrivateCacheEpoch() === submitEpoch) {
+      if (isCurrent()) {
         // Deliver even when hidden inside React <Activity> so mode switching never drops accepted jobs.
         const accepted = result.job.state !== 'failed' && result.job.state !== 'cancelled';
         const clearHomeMedia = Boolean(studio?.homeMediaControls && accepted);

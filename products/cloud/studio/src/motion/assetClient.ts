@@ -1,5 +1,6 @@
 import { chatHeaders, type ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatSubmission, generationSubmission } from './chatOwner';
+import { captureGenerationScope } from './generationOwner';
 import type { MediaWorkbench } from '../../../shared/media-workbench';
 import { assetRequestContext } from '../../../shared/asset-request-context';
 import { gatewayRequest } from './gatewayClient';
@@ -104,12 +105,12 @@ export async function assetRequest<T>(
     invalidateAssetListCache();
     invalidateAssetHistoryCache();
   }
-  const epoch = getPrivateCacheEpoch();
   if (action === 'generate' || action === 'resume' || action === 'retry_save') submission ??= captureChatSubmission();
+  const { isCurrent } = captureGenerationScope(submission);
   const result = await gatewayRequest<T>('phase1/call', 'POST', {
     name: 'openmotion_assets_use', arguments: args, channel: 'gui', ...assetRequestContext(args, workbench),
   }, isRead ? { suppressAuthRecovery: true } : submission ? { submission, rejectRedirects: true } : undefined);
-  if (epoch !== getPrivateCacheEpoch()) throw new DOMException('The active workspace changed.', 'AbortError');
+  if (!isCurrent()) throw new DOMException('The active workspace changed.', 'AbortError');
   return result;
 }
 

@@ -1,4 +1,5 @@
 import { captureChatSubmission, generationSubmission } from './chatOwner';
+import { captureGenerationScope } from './generationOwner';
 import { addPrefill, asPrefilled, recordSubmission, useAssetDraftContent } from './studioDraftContent';
 import { videoReferenceLimits } from '../../../shared/video-reference';
 import { AssetGenerationCard } from './AssetCreationVisuals';
@@ -711,8 +712,9 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       return typeof mod.loadGateway === 'function' ? (await mod.loadGateway()).models : undefined;
     });
     assertRetryEpoch(accountEpoch, getPrivateCacheEpoch);
+    const { isCurrent } = captureGenerationScope(submission);
     const { job: next } = await requestStudioGeneration(studio, { ...request, ...(submission ? { [generationSubmission]: submission } : {}) });
-    assertRetryEpoch(accountEpoch, getPrivateCacheEpoch);
+    if (!isCurrent()) throw new DOMException('The active workspace changed.', 'AbortError');
     registerGeneratedJob(next);
   };
   const retryFailedSoundJob = async (job: GenerationJob) => {
