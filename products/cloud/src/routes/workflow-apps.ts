@@ -96,36 +96,95 @@ function emitWorkflowRunsCreated(
   const studio = resolveWorkflowAppV2Studio(slug);
   const accountId = auth.appUserId ?? auth.userId;
   for (const run of runs) {
-    void deps.workUsableMilestones
-      ?.recordWorkCreated({
-        workId: run.runId,
-        workType: 'motion',
-        studio,
-        authorAccountId: accountId,
-        workspaceId: auth.externalWorkspaceId ?? null,
-        createMode,
-        ...(sourceWorkId ? { sourceWorkId } : {}),
-      })
-      .catch(() => {});
-    deps.cloudTracking?.trackWorkCreated(
-      {
-        accountId,
-        workspaceId: auth.externalWorkspaceId ?? null,
-        workspaceType: auth.workspaceType ?? 'personal',
-        email: auth.email ?? null,
-        studio,
-        workType: 'motion',
-        surface: 'cloud_web',
-        traceId: batchId,
-      },
-      {
-        work_id: run.runId,
-        create_mode: createMode,
-        ...(createMode === 'remix' && sourceWorkId ? { source_work_id: sourceWorkId } : {}),
-        caller: 'user',
-      },
-    );
+    try {
+      void Promise.resolve(
+        deps.workUsableMilestones?.recordWorkCreated({
+          workId: run.runId,
+          workType: 'motion',
+          studio,
+          authorAccountId: accountId,
+          workspaceId: auth.externalWorkspaceId ?? null,
+          createMode,
+          ...(sourceWorkId ? { sourceWorkId } : {}),
+        }),
+      ).catch(() => {});
+    } catch {
+      // fail-open: milestone persistence must never break persisted run creation
+    }
+    try {
+      deps.cloudTracking?.trackWorkCreated(
+        {
+          accountId,
+          workspaceId: auth.externalWorkspaceId ?? null,
+          workspaceType: auth.workspaceType ?? 'personal',
+          email: auth.email ?? null,
+          studio,
+          workType: 'motion',
+          surface: 'cloud_web',
+          traceId: batchId,
+        },
+        {
+          work_id: run.runId,
+          create_mode: createMode,
+          ...(createMode === 'remix' && sourceWorkId ? { source_work_id: sourceWorkId } : {}),
+          caller: 'user',
+        },
+      );
+    } catch {
+      // fail-open: analytics failures must never fail persisted run creation
+    }
   }
+}
+
+function wrapCompletedExportResponse(
+  res: Response,
+  signal: AbortSignal,
+  onCompleted: () => void,
+): Response {
+  const invokeSafe = () => {
+    if (signal.aborted) return;
+    try {
+      onCompleted();
+    } catch {
+      // fail-open: export analytics must never break completed downloads
+    }
+  };
+  if (!res.body) {
+    invokeSafe();
+    return res;
+  }
+  const reader = res.body.getReader();
+  let cancelled = false;
+  let failed = false;
+  let finished = false;
+  const trackedBody = new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        const { done, value } = await reader.read();
+        if (done) {
+          controller.close();
+          if (!finished && !cancelled && !failed) {
+            finished = true;
+            invokeSafe();
+          }
+          return;
+        }
+        controller.enqueue(value);
+      } catch (error) {
+        failed = true;
+        controller.error(error);
+      }
+    },
+    async cancel(reason) {
+      cancelled = true;
+      await reader.cancel(reason).catch(() => {});
+    },
+  });
+  return new Response(trackedBody, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers,
+  });
 }
 
 /**
@@ -626,31 +685,33 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
     const run = await deps.store.getRun(workspaceOwner(auth), c.req.param('slug'), c.req.param('runId'));
     if (!run) throw new CloudError('NOT_FOUND', 'Workflow run not found', { status: 404 });
     const res = await buildRunExportZipResponse(c, auth, run, deps);
-    if (c.req.method === 'GET' && res.status === 200) {
+    if (c.req.method === 'GET' && res.status === 200 && deps.cloudTracking) {
       const studio = resolveWorkflowAppV2Studio(run.appSlug);
       const exportId = randomUUID();
-      deps.cloudTracking?.trackExportFinished(
-        {
-          accountId: auth.appUserId ?? auth.userId,
-          workspaceId: auth.externalWorkspaceId ?? null,
-          workspaceType: auth.workspaceType ?? 'personal',
-          email: auth.email ?? null,
-          studio,
-          workType: 'motion',
-          surface: 'cloud_web',
-          traceId: exportId,
-        },
-        {
-          export_id: exportId,
-          attempt_no: 1,
-          work_id: run.runId,
-          format: 'source_zip',
-          has_manual_edit: false,
-          caller: 'user',
-          outcome: 'success',
-          duration_ms: Math.max(0, Date.now() - startedAt),
-        },
-      );
+      return wrapCompletedExportResponse(res, c.req.raw.signal, () => {
+        deps.cloudTracking?.trackExportFinished(
+          {
+            accountId: auth.appUserId ?? auth.userId,
+            workspaceId: auth.externalWorkspaceId ?? null,
+            workspaceType: auth.workspaceType ?? 'personal',
+            email: auth.email ?? null,
+            studio,
+            workType: 'motion',
+            surface: 'cloud_web',
+            traceId: exportId,
+          },
+          {
+            export_id: exportId,
+            attempt_no: 1,
+            work_id: run.runId,
+            format: 'source_zip',
+            has_manual_edit: false,
+            caller: 'user',
+            outcome: 'success',
+            duration_ms: Math.max(0, Date.now() - startedAt),
+          },
+        );
+      });
     }
     return res;
   });
@@ -667,32 +728,35 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
       c.req.method === 'GET' &&
       download &&
       res.status === 200 &&
+      deps.cloudTracking &&
       (slot === 'final' || slot === 'clean' || slot === 'rough_cut')
     ) {
       const studio = resolveWorkflowAppV2Studio(run.appSlug);
       const exportId = randomUUID();
-      deps.cloudTracking?.trackExportFinished(
-        {
-          accountId: auth.appUserId ?? auth.userId,
-          workspaceId: auth.externalWorkspaceId ?? null,
-          workspaceType: auth.workspaceType ?? 'personal',
-          email: auth.email ?? null,
-          studio,
-          workType: 'motion',
-          surface: 'cloud_web',
-          traceId: exportId,
-        },
-        {
-          export_id: exportId,
-          attempt_no: 1,
-          work_id: run.runId,
-          format: 'mp4',
-          has_manual_edit: false,
-          caller: 'user',
-          outcome: 'success',
-          duration_ms: Math.max(0, Date.now() - startedAt),
-        },
-      );
+      return wrapCompletedExportResponse(res, c.req.raw.signal, () => {
+        deps.cloudTracking?.trackExportFinished(
+          {
+            accountId: auth.appUserId ?? auth.userId,
+            workspaceId: auth.externalWorkspaceId ?? null,
+            workspaceType: auth.workspaceType ?? 'personal',
+            email: auth.email ?? null,
+            studio,
+            workType: 'motion',
+            surface: 'cloud_web',
+            traceId: exportId,
+          },
+          {
+            export_id: exportId,
+            attempt_no: 1,
+            work_id: run.runId,
+            format: 'mp4',
+            has_manual_edit: false,
+            caller: 'user',
+            outcome: 'success',
+            duration_ms: Math.max(0, Date.now() - startedAt),
+          },
+        );
+      });
     }
     return res;
   });

@@ -725,14 +725,16 @@ export function resolveV2PageArrival(
         studio: 'marketing',
         workType: 'motion',
       };
-    case 'apps':
+    case 'apps': {
+      const effectiveSlug = page.workflowAppSlug || 'drama-ad';
       return {
         arrivalKey: page.workflowAppSlug ? `studio:apps:${page.workflowAppSlug}` : 'studio:apps',
         page: 'studio',
         scene: 'workflows',
-        studio: page.workflowAppSlug === 'drama-ad' ? 'tv' : 'marketing',
+        studio: effectiveSlug === 'drama-ad' ? 'tv' : 'marketing',
         workType: 'motion',
       };
+    }
     case 'skills':
       if (page.specialty?.id === 'ads') {
         return {

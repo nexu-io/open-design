@@ -578,6 +578,10 @@ export async function advanceDramaAdRun(
     releaseLease: true,
   });
   if (updated && ctx.onRunSucceeded) {
-    await Promise.resolve(ctx.onRunSucceeded(run, actor)).catch(() => {});
+    try {
+      void Promise.resolve(ctx.onRunSucceeded({ ...run, state }, actor)).catch(() => {});
+    } catch {
+      // fail-open: tracking callback errors must never fail a completed stitch
+    }
   }
 }

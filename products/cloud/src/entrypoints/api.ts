@@ -68,6 +68,7 @@ import {
 } from '../studio/agent-turn-lock.ts';
 import { isPhase1MotionWriteTool, phase1MotionWriteProjectId } from '../../shared/phase1-motion-write-tools.ts';
 import { createImageUpload, imageUploadPath } from '../mcp/image-upload.ts';
+import { resolveMcpToolWorkType } from '../mcp/tool-dispatcher.ts';
 import { readMcpProjectFile, type ProjectFileQuery } from '../mcp/project-file-read.ts';
 import {
   createCloudTracking,
@@ -5013,16 +5014,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
         email: auth?.email,
         deviceId: c.req.header(V2_HEADER_NAMES.deviceId) ?? cookies[V2_COOKIE_NAMES.deviceId],
         studio: report.studio,
-        workType:
-        report.props.work_id
-          ? report.studio === 'game' || report.studio === 'motion' || report.studio === 'design'
-            ? report.studio
-            : report.studio === 'tv'
-              ? 'motion'
-              : report.studio === 'marketing'
-                ? 'other'
-                : 'none'
-          : 'none',
+          workType: resolveMcpToolWorkType(report.studio, report.props.work_id),
         surface: 'cloud_web',
         traceId: c.req.header(V2_HEADER_NAMES.traceId) ?? report.props.tool_call_id,
       }, report.props);

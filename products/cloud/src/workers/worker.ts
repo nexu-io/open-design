@@ -311,6 +311,7 @@ export interface MediaWorkerDeps {
   readonly workerId: string;
   readonly modelGateway: PlatformModelGateway;
   readonly cloudTracking?: CloudTrackingHandle;
+  readonly workUsableMilestones?: WorkUsableMilestoneService;
   readonly shutdown: ShutdownCoordinator;
 }
 
@@ -323,7 +324,7 @@ export { buildMediaWorkerFailureLogFields, logMediaWorkerFailure } from './media
  * - `blob-gc` (`concurrency = 1`, repeatable schedulers)
  */
 export async function startMediaWorker(deps: MediaWorkerDeps): Promise<Worker[]> {
-  const { config, db, storage, eventBus, queues, logger, lens, workerId, modelGateway, cloudTracking, shutdown } = deps;
+  const { config, db, storage, eventBus, queues, logger, lens, workerId, modelGateway, cloudTracking, workUsableMilestones, shutdown } = deps;
   const ingestConcurrency = config.MEDIA_INGEST_CONCURRENCY ?? config.MEDIA_CONCURRENCY;
   const generateConcurrency = config.MEDIA_GENERATE_CONCURRENCY ?? Math.max(config.MEDIA_CONCURRENCY, 40);
   // Library files live in Shelf (OPEND-6234); the media process needs SHELF_BASE_URL and its service token.
@@ -487,7 +488,7 @@ export async function startMediaWorker(deps: MediaWorkerDeps): Promise<Worker[]>
   });
 
   await queues.scheduleBlobGcRepeatable(config.BLOB_GC_GRACE_SECONDS);
-  const workflowStitch = startWorkflowAppStitchRunner({ config, db, storage, queues, eventBus, library, libraryQuota, logger, workerId, shutdown });
+  const workflowStitch = startWorkflowAppStitchRunner({ config, db, storage, queues, eventBus, library, libraryQuota, logger, workerId, cloudTracking, workUsableMilestones, shutdown });
 
   // Register LIFO drain hooks: close BullMQ workers cleanly before quitting Redis connections.
   shutdown.register('bullmq-media-connections', async () => {
@@ -891,6 +892,7 @@ export async function startWorkerRuntime(options: StartWorkerRuntimeOptions): Pr
         workerId,
         modelGateway: gateway,
         cloudTracking,
+        workUsableMilestones,
         shutdown,
       });
       const stopFeedbackSync = startFeedbackSync(config, dbHandle.db, logger);

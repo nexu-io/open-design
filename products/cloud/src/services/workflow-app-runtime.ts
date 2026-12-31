@@ -6,7 +6,7 @@ import type { AuthContext } from '../contracts/auth.ts';
 import type { StoragePort } from '../contracts/storage.ts';
 import type { Database } from '../db/client.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
-import type { WorkUsableMilestoneService } from './work-usable-milestones.ts';
+import { WorkUsableMilestoneService } from './work-usable-milestones.ts';
 import { assetVersions } from '../db/schema/blobs-assets.ts';
 import type { AppConfig } from '../infra/config.ts';
 import type { Logger } from '../infra/logger.ts';
@@ -240,6 +240,8 @@ export function startWorkflowAppStitchRunner(deps: {
   readonly libraryQuota?: LibraryQuotaGuard;
   readonly logger: Logger;
   readonly workerId: string;
+  readonly cloudTracking?: CloudTrackingHandle;
+  readonly workUsableMilestones?: WorkUsableMilestoneService;
   readonly shutdown: ShutdownCoordinator;
 }): { readonly workflowStitchEnabled: boolean; readonly ffmpegAvailable: boolean } {
   const assets = new AssetLibraryService({
@@ -273,6 +275,8 @@ export function startWorkflowAppStitchRunner(deps: {
       componentLabel: 'Workflow stitch worker',
     }),
     logger: deps.logger.child({ component: 'workflow-app-stitch-runner' }),
+    cloudTracking: deps.cloudTracking,
+    workUsableMilestones: deps.workUsableMilestones ?? new WorkUsableMilestoneService(deps.db),
     workerId: `${deps.workerId}-wf-stitch`,
     onlySteps: ['stitch'],
     pollIntervalMs: 1_000,

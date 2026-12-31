@@ -2,7 +2,7 @@ import { templateTimeline } from '../../shared/drama-ad-template.ts';
 import { checkUnquotedFeed } from './workflow-app-drama-template.ts';
 import { dramaScene } from './workflow-app-drama-scene.ts';
 import { checkedTargetDurations, preflightVideoTiming, type DramaVideoRetry } from './workflow-app-drama-target.ts';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   workflowAssetContentPath,
   type DramaReviewImageEdit,
@@ -74,6 +74,70 @@ export function resolveWorkflowAppV2Studio(appSlug: string): V2Studio {
   return appSlug === 'drama-ad' ? 'tv' : 'marketing';
 }
 
+function hasUsableArtifactBacking(artifact: WorkflowAppArtifactRecord | undefined): boolean {
+  if (!artifact) return false;
+  return Boolean(
+    (typeof artifact.storageKey === 'string' && artifact.storageKey.trim()) ||
+    (typeof artifact.assetId === 'string' && artifact.assetId.trim()) ||
+    (typeof artifact.url === 'string' && artifact.url.trim()),
+  );
+}
+
+function stripCacheBustQuery(rawUrl: string | undefined): string {
+  if (!rawUrl) return '';
+  const idx = rawUrl.indexOf('?');
+  return idx >= 0 ? rawUrl.slice(0, idx) : rawUrl;
+}
+
+/**
+ * Computes a deterministic revision key for a completed workflow run's usable deliverables.
+ * Returns `null` when the run has no concrete usable deliverable (e.g. an empty custom workflow),
+ * changes when a revised deliverable or rerolled shot produces a new cut, and stays identical
+ * when the exact same completion result is replayed.
+ */
+export function resolveWorkflowRunUsableOutputRevision(run: WorkflowAppRunRecord): string | null {
+  const outputs = run.state?.outputs ?? {};
+  const isDramaAd = run.appSlug === 'drama-ad';
+  const deliverableSlots = isDramaAd
+    ? (['final', 'clean', 'rough_cut'] as const).filter((slot) => hasUsableArtifactBacking(outputs[slot]))
+    : Object.keys(outputs)
+        .filter((slot) => hasUsableArtifactBacking(outputs[slot]))
+        .sort();
+  if (deliverableSlots.length === 0) return null;
+
+  const deliverableFingerprint = deliverableSlots.map((slot) => {
+    const item = outputs[slot]!;
+    return {
+      slot,
+      storageKey: item.storageKey ?? '',
+      assetId: item.assetId ?? '',
+      versionId: item.versionId ?? '',
+      bytes: item.bytes ?? null,
+      // Exclude volatile `?v=<timestamp>` cache-busters so replaying the same stitch deduplicates cleanly.
+      url: item.storageKey || item.assetId ? '' : stripCacheBustQuery(item.url),
+    };
+  });
+
+  const shotFingerprint = isDramaAd
+    ? (run.state?.shots ?? []).map((shot) => {
+        const shotOutput = outputs[shot.slot];
+        return {
+          slot: shot.slot,
+          version: shot.version ?? 1,
+          mediaJobId: shot.mediaJobId ?? '',
+          assetId: shotOutput?.assetId ?? '',
+          versionId: shotOutput?.versionId ?? '',
+          storageKey: shotOutput?.storageKey ?? '',
+        };
+      })
+    : [];
+
+  return createHash('sha256')
+    .update(JSON.stringify({ outputs: deliverableFingerprint, shots: shotFingerprint }))
+    .digest('hex')
+    .slice(0, 24);
+}
+
 export async function emitWorkflowRunUsableReached(
   deps: {
     readonly cloudTracking?: CloudTrackingHandle;
@@ -82,37 +146,45 @@ export async function emitWorkflowRunUsableReached(
   run: WorkflowAppRunRecord,
   actor: AuthContext,
 ): Promise<void> {
-  const studio = resolveWorkflowAppV2Studio(run.appSlug);
-  const milestone = await deps.workUsableMilestones
-    ?.recordUsableReached({
-      workId: run.runId,
-      workType: 'motion',
-      dedupKey: `${run.appSlug}:${run.runId}:succeeded`.slice(0, 200),
-      verification: 'preview_verified',
-      hasManualEdit: false,
-      workCreatedAt: run.createdAt ? new Date(run.createdAt) : null,
-    })
-    .catch(() => null);
-  if (deps.workUsableMilestones && !milestone?.inserted) return;
-  deps.cloudTracking?.trackWorkUsableReached(
-    {
-      accountId: actor.appUserId ?? actor.userId,
-      workspaceId: actor.externalWorkspaceId ?? null,
-      workspaceType: actor.workspaceType ?? 'personal',
-      email: actor.email ?? null,
-      studio,
-      workType: 'motion',
-      surface: 'cloud_web',
-      traceId: run.runId,
-    },
-    {
-      work_id: run.runId,
-      usable_seq: milestone?.usableSeq ?? 1,
-      verification: 'preview_verified',
-      has_manual_edit: false,
-      since_created_ms: milestone?.sinceCreatedMs ?? Math.max(0, Date.now() - Date.parse(run.createdAt || '') || 0),
-    },
-  );
+  try {
+    const outputRevision = resolveWorkflowRunUsableOutputRevision(run);
+    if (!outputRevision) return;
+    const studio = resolveWorkflowAppV2Studio(run.appSlug);
+    const milestone = await deps.workUsableMilestones
+      ?.recordUsableReached({
+        workId: run.runId,
+        workType: 'motion',
+        dedupKey: `${run.appSlug}:${run.runId}:${outputRevision}`.slice(0, 200),
+        verification: 'preview_verified',
+        hasManualEdit: false,
+        workCreatedAt: run.createdAt ? new Date(run.createdAt) : null,
+      })
+      .catch(() => null);
+    if (deps.workUsableMilestones && !milestone?.inserted) return;
+    const createdMs = Date.parse(run.createdAt || '');
+    const fallbackSinceCreatedMs = Number.isFinite(createdMs) ? Math.max(0, Date.now() - createdMs) : 0;
+    deps.cloudTracking?.trackWorkUsableReached(
+      {
+        accountId: actor.appUserId ?? actor.userId,
+        workspaceId: actor.externalWorkspaceId ?? null,
+        workspaceType: actor.workspaceType ?? 'personal',
+        email: actor.email ?? null,
+        studio,
+        workType: 'motion',
+        surface: 'cloud_web',
+        traceId: run.runId,
+      },
+      {
+        work_id: run.runId,
+        usable_seq: milestone?.usableSeq ?? 1,
+        verification: 'preview_verified',
+        has_manual_edit: false,
+        since_created_ms: milestone?.sinceCreatedMs ?? fallbackSinceCreatedMs,
+      },
+    );
+  } catch {
+    // fail-open: tracking or milestone write failures must never disrupt workflow execution
+  }
 }
 
 export interface WorkflowAppRunnerDeps {
@@ -421,12 +493,13 @@ export class WorkflowAppRunner {
           logger: this.logger,
           cloudTracking: this.cloudTracking,
           workUsableMilestones: this.workUsableMilestones,
-          onRunSucceeded: (completedRun, completedActor) =>
-            emitWorkflowRunUsableReached(
+          onRunSucceeded: (completedRun, completedActor) => {
+            void emitWorkflowRunUsableReached(
               { cloudTracking: this.cloudTracking, workUsableMilestones: this.workUsableMilestones },
               completedRun,
               completedActor,
-            ),
+            );
+          },
           workerId: this.workerId,
           leaseMs: this.leaseMs,
         },
@@ -446,19 +519,12 @@ export class WorkflowAppRunner {
   ): Promise<void> {
     const specs: readonly WorkflowAppAtomicStepSpec[] = app.config.steps ?? [];
     if (specs.length === 0) {
-      const updated = await this.store.updateRunProgress(run.workspaceId, run.runId, {
+      await this.store.updateRunProgress(run.workspaceId, run.runId, {
         status: 'succeeded',
         currentStep: 'completed',
         expectedLeaseOwner: this.workerId,
         releaseLease: true,
       });
-      if (updated) {
-        await emitWorkflowRunUsableReached(
-          { cloudTracking: this.cloudTracking, workUsableMilestones: this.workUsableMilestones },
-          run,
-          actor,
-        ).catch(() => {});
-      }
       return;
     }
 
@@ -640,11 +706,11 @@ export class WorkflowAppRunner {
             });
           });
         } else if (updated && !hasMore) {
-          await emitWorkflowRunUsableReached(
+          void emitWorkflowRunUsableReached(
             { cloudTracking: this.cloudTracking, workUsableMilestones: this.workUsableMilestones },
-            run,
+            { ...run, state },
             actor,
-          ).catch(() => {});
+          );
         }
         return;
       }
@@ -690,11 +756,11 @@ export class WorkflowAppRunner {
       releaseLease: true,
     });
     if (updated) {
-      await emitWorkflowRunUsableReached(
+      void emitWorkflowRunUsableReached(
         { cloudTracking: this.cloudTracking, workUsableMilestones: this.workUsableMilestones },
-        run,
+        { ...run, state },
         actor,
-      ).catch(() => {});
+      );
     }
   }
 }

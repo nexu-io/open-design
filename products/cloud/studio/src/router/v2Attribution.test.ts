@@ -106,6 +106,19 @@ describe('Tracking v2 product attribution for route arrivals', () => {
       workType: 'motion',
     });
 
+    const defaultAppsArrival = resolveV2PageArrival(readWorkspacePage('', '', '/apps'), {
+      templatesPage: false,
+      standaloneMcp: false,
+      pathname: '/apps',
+    });
+    expect(defaultAppsArrival).toEqual({
+      arrivalKey: 'studio:apps',
+      page: 'studio',
+      scene: 'workflows',
+      studio: 'tv',
+      workType: 'motion',
+    });
+
     const dramaAdAppArrival = resolveV2PageArrival(readWorkspacePage('', '', '/apps/drama-ad'), {
       templatesPage: false,
       standaloneMcp: false,
@@ -116,6 +129,19 @@ describe('Tracking v2 product attribution for route arrivals', () => {
       page: 'studio',
       scene: 'workflows',
       studio: 'tv',
+      workType: 'motion',
+    });
+
+    const customWorkflowAppArrival = resolveV2PageArrival(readWorkspacePage('', '', '/apps/campaign-batch'), {
+      templatesPage: false,
+      standaloneMcp: false,
+      pathname: '/apps/campaign-batch',
+    });
+    expect(customWorkflowAppArrival).toEqual({
+      arrivalKey: 'studio:apps:campaign-batch',
+      page: 'studio',
+      scene: 'workflows',
+      studio: 'marketing',
       workType: 'motion',
     });
   });

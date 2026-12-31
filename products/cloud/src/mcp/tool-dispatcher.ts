@@ -336,6 +336,15 @@ const DEFERRED_P2_DESIGN_TOOLS = new Set([
 
 export { formatErrorResult };
 
+export function resolveMcpToolWorkType(studio: V2Studio, workId: string | undefined): V2WorkType {
+  if (!workId) return 'none';
+  if (studio === 'game') return 'game';
+  if (studio === 'design') return 'design';
+  if (studio === 'motion' || studio === 'tv') return 'motion';
+  if (studio === 'marketing') return 'other';
+  return 'none';
+}
+
 export class McpToolDispatcher {
   private readonly config: AppConfig;
   private readonly ports: McpDomainPorts;
@@ -504,15 +513,7 @@ export class McpToolDispatcher {
                 : name === 'openmotion_design_catalog' || webPublishInput?.targetKind === 'design'
                   ? 'design'
                   : 'motion';
-      const workType: V2WorkType = workId
-        ? studio === 'game'
-          ? 'game'
-          : studio === 'design'
-            ? 'design'
-            : studio === 'marketing'
-              ? 'other'
-              : 'motion'
-        : 'none';
+      const workType = resolveMcpToolWorkType(studio, workId);
       const isProbe =
         Boolean(ctx.isInternalProbe) ||
         name === 'openmotion_health' ||
