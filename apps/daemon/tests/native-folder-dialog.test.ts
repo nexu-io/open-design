@@ -1,3 +1,4 @@
+import { execFile } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import {
   buildWindowsFolderDialogCommand,
@@ -29,6 +30,39 @@ describe('native folder dialog helpers', () => {
     expect(script).toContain('$owner.ShowInTaskbar = $true;');
     expect(script).toContain("$owner.StartPosition = 'CenterScreen';");
   });
+
+  it('writes the selected folder as UTF-8 bytes instead of printing it in the console code page', () => {
+    const script = buildWindowsFolderDialogCommand().args[3] ?? '';
+
+    expect(script).toContain('$bytes = [System.Text.Encoding]::UTF8.GetBytes($dialog.SelectedPath);');
+    expect(script).toContain('[Console]::OpenStandardOutput().Write($bytes, 0, $bytes.Length);');
+  });
+
+  // Runs the real command with a stand-in for the dialog, so nothing has to be clicked. The console
+  // is put into a legacy code page first, because a PC that already uses UTF-8 would hide the bug.
+  // windowsHide gives PowerShell a console of its own, so the terminal running the tests is not changed.
+  it.runIf(process.platform === 'win32')('returns a non-ASCII folder path unchanged on Windows', async () => {
+    const folder = 'C:\\Users\\Müller\\Café\\作品\\Проекты\\日本語';
+    const { command, args } = buildWindowsFolderDialogCommand();
+    const legacyConsole = '[Console]::OutputEncoding = [System.Text.Encoding]::GetEncoding(437);';
+    const dialogStandIn = [
+      `New-Object PSObject -Property @{ Description = ''; ShowNewFolderButton = $false; SelectedPath = '${folder}' };`,
+      "$dialog | Add-Member -MemberType ScriptMethod -Name ShowDialog -Value { 'OK' };",
+    ].join(' ');
+    const script = `${legacyConsole} ${args[3]}`.replace(
+      'New-Object System.Windows.Forms.FolderBrowserDialog;',
+      () => dialogStandIn,
+    );
+    expect(script).toContain(dialogStandIn);
+
+    const stdout = await new Promise<string>((resolve, reject) => {
+      execFile(command, [...args.slice(0, 3), script], { encoding: 'utf8', windowsHide: true }, (err, out) =>
+        err ? reject(err) : resolve(out),
+      );
+    });
+
+    expect(stdout.trim()).toBe(folder);
+  }, 60_000);
 
   it('passes the owner form into the Windows folder picker', () => {
     const script = buildWindowsFolderDialogCommand().args[3] ?? '';

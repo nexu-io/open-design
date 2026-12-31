@@ -35,7 +35,13 @@ const WINDOWS_FOLDER_DIALOG_SCRIPT = [
   "$dialog.Description = 'Select a code folder to link';",
   '$dialog.ShowNewFolderButton = $true;',
   'try {',
-  '  if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) { $dialog.SelectedPath }',
+  '  if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {',
+  // PowerShell prints strings in the console's legacy code page (437, 850, 936, ...),
+  // but the daemon reads stdout as UTF-8, so write the path as UTF-8 bytes. Setting
+  // [Console]::OutputEncoding instead would outlive the script in a shared terminal.
+  '    $bytes = [System.Text.Encoding]::UTF8.GetBytes($dialog.SelectedPath);',
+  '    [Console]::OpenStandardOutput().Write($bytes, 0, $bytes.Length);',
+  '  }',
   '} finally {',
   '  $owner.Dispose();',
   '}',
