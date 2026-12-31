@@ -33,6 +33,8 @@
 // callers later, you'll want a bounded-concurrency reader and an
 // output-size limit.
 
+import { classifyScriptType } from './script-type.js';
+
 /**
  * A handle to a project-relative asset. Decoupled into `size` (cheap;
  * sourced from `stat` or equivalent) and `read()` (full materialization)
@@ -350,12 +352,36 @@ function buildInlineStyleBlock(tag: string, href: string, css: string): string {
   );
 }
 
+function isDeferredClassicScript(openTag: string): boolean {
+  if (!hasBooleanHtmlAttr(openTag, 'defer') || hasBooleanHtmlAttr(openTag, 'async')) return false;
+  return classifyScriptType(readScriptType(openTag)) === 'classic';
+}
+
+// Consumes each attribute together with its value, so text inside another
+// attribute's quotes is never read as a `type` attribute.
+const HTML_ATTR_RE = /\s([^\s=>"'/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+
+function readScriptType(openTag: string): string {
+  for (const [, name, doubleQuoted, singleQuoted, unquoted] of openTag.matchAll(HTML_ATTR_RE)) {
+    if (name?.toLowerCase() !== 'type') continue;
+    return (doubleQuoted ?? singleQuoted ?? unquoted ?? '').trim().toLowerCase();
+  }
+  return '';
+}
+
 function buildInlineScriptBlock(tag: string, js: string): string {
   const open = tag.match(/^<script\b[^>]*>/i)?.[0] ?? '<script>';
   const attrs = open
     .replace(/^<script/i, '')
     .replace(/>$/i, '')
     .replace(/\ssrc\s*=\s*(['"])[\s\S]*?\1/i, '');
+  // Browsers ignore `defer` on a script without `src` and run it immediately,
+  // before the elements after it are parsed. A data: URL keeps the file
+  // self-contained and the script deferred, in order and in global scope.
+  if (isDeferredClassicScript(open)) {
+    const encoded = Buffer.from(js, 'utf8').toString('base64');
+    return `<script src="data:text/javascript;charset=utf-8;base64,${encoded}"${attrs}></script>`;
+  }
   return `<script${attrs}>\n${js.replace(/<\/script/gi, '<\\/script')}\n</script>`;
 }
 

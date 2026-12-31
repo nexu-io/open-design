@@ -3,6 +3,8 @@ import { load } from 'cheerio';
 import path from 'node:path';
 import postcss, { type AtRule, type ChildNode, type Container } from 'postcss';
 
+import { classifyScriptType } from '../script-type.js';
+
 export const MAX_STANDALONE_ENTRY_BYTES = 2 * 1024 * 1024;
 export const MAX_STANDALONE_FIRST_LEVEL_CANDIDATES = 500;
 export const MAX_STANDALONE_GRAPH_NODES = 2_500;
@@ -954,12 +956,6 @@ function parseSrcset(value: string): Array<{ url: string; descriptor: string }> 
   return candidates;
 }
 
-function classifyScriptType(type: string): 'classic' | 'data' | 'module' {
-  if (type === 'module') return 'module';
-  if (!type || isJavaScriptMimeType(type)) return 'classic';
-  return 'data';
-}
-
 function hasEmbeddableLinkRelation(rel: string): boolean {
   return rel.split(/\s+/u).some((token) => EMBEDDABLE_LINK_RELATIONS.has(token));
 }
@@ -967,12 +963,6 @@ function hasEmbeddableLinkRelation(rel: string): boolean {
 function isHtmlMimeType(mime: string): boolean {
   const essence = mime.split(';', 1)[0]?.trim().toLowerCase() ?? '';
   return essence === 'text/html' || essence === 'application/xhtml+xml';
-}
-
-function isJavaScriptMimeType(type: string): boolean {
-  const essence = type.split(';', 1)[0]?.trim() ?? '';
-  return /^(?:(?:application|text)\/(?:x-)?(?:java|ecma)script|text\/(?:javascript1\.[0-5]|jscript|livescript))$/u
-    .test(essence);
 }
 
 function findCssUrlFunctions(value: string): Array<{ start: number; end: number; reference: string }> {
