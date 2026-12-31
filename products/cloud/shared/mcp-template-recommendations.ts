@@ -84,7 +84,7 @@ export function loadInlineProjectPreviews(templateIds: string[], options: { dire
     requireValue(video.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))
       && poster[0] === 0xff && poster[1] === 0xd8, 'invalid project media bytes');
     return { id, durationSeconds: item.durationSeconds, videoBase64: video.toString('base64'), videoMimeType: 'video/webm' as const,
-      posterBase64: poster.toString('base64'), posterMimeType: 'image/jpeg' };
+      posterBase64: poster.toString('base64'), posterMimeType: 'image/jpeg' as const };
   });
 }
 function freeze<T>(value: T): Readonly<T> {
