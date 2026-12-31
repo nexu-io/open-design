@@ -551,6 +551,109 @@ describe('unpublish retraction idempotency (dangling team-catalog heal)', () => 
       runtime.dispose();
     }
   });
+
+  it('keeps the share and marks sync_failed when the catalog remove fails after unpublish', async () => {
+    const principal: ResourceHubPrincipal = {
+      teamId: 't1',
+      memberId: 'owner-1',
+      role: 'owner',
+      lifecycleState: 'active',
+    };
+    const { run } = scriptedRun([
+      { match: ['remove', 'project-p1', '--json'], error: retractedError() },
+    ]);
+    const adapter = createVelaCliResourceAdapter({ ...OPTS, run });
+    const onMetadataRefreshComplete = vi.fn();
+    const runtime = createCollabRuntime({
+      adapter,
+      teamProjectCatalog: {
+        upsert: async () => ({}),
+        remove: async () => {
+          throw new Error('TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE');
+        },
+      },
+      onMetadataRefreshComplete,
+    });
+    runtime.rememberTeamShare('p1', principal, 'synced');
+    try {
+      await expect(runtime.requestTeamDelete('p1', principal)).rejects.toThrow(
+        'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+      );
+      expect(runtime.projectSyncState('p1', principal)).toBe('sync_failed');
+      expect(runtime.isTeamShareSuppressed('p1', principal)).toBe(false);
+      expect(onMetadataRefreshComplete).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it('marks sync_failed for an unclassified catalog remove failure too', async () => {
+    const principal: ResourceHubPrincipal = {
+      teamId: 't1',
+      memberId: 'owner-1',
+      role: 'owner',
+      lifecycleState: 'active',
+    };
+    const { run } = scriptedRun([
+      { match: ['remove', 'project-p1', '--json'], error: retractedError() },
+    ]);
+    const adapter = createVelaCliResourceAdapter({ ...OPTS, run });
+    const onMetadataRefreshComplete = vi.fn();
+    const runtime = createCollabRuntime({
+      adapter,
+      teamProjectCatalog: {
+        upsert: async () => ({}),
+        remove: async () => {
+          throw new Error('network unreachable');
+        },
+      },
+      onMetadataRefreshComplete,
+    });
+    runtime.rememberTeamShare('p1', principal, 'synced');
+    try {
+      await expect(runtime.requestTeamDelete('p1', principal)).rejects.toThrow('network unreachable');
+      expect(runtime.projectSyncState('p1', principal)).toBe('sync_failed');
+      expect(runtime.isTeamShareSuppressed('p1', principal)).toBe(false);
+      expect(onMetadataRefreshComplete).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it('keeps the catalog verdict when the onError persistence hook throws', async () => {
+    const principal: ResourceHubPrincipal = {
+      teamId: 't1',
+      memberId: 'owner-1',
+      role: 'owner',
+      lifecycleState: 'active',
+    };
+    const { run } = scriptedRun([
+      { match: ['remove', 'project-p1', '--json'], error: retractedError() },
+    ]);
+    const adapter = createVelaCliResourceAdapter({ ...OPTS, run });
+    const runtime = createCollabRuntime({
+      adapter,
+      teamProjectCatalog: {
+        upsert: async () => ({}),
+        remove: async () => {
+          throw new Error('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED');
+        },
+      },
+      onError: () => {
+        throw new Error('disk full');
+      },
+    });
+    runtime.rememberTeamShare('p1', principal, 'synced');
+    try {
+      await expect(runtime.requestTeamDelete('p1', principal)).rejects.toThrow(
+        'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+      );
+      expect(runtime.projectSyncState('p1', principal)).toBe('sync_failed');
+      expect(runtime.isTeamShareSuppressed('p1', principal)).toBe(false);
+    } finally {
+      runtime.dispose();
+    }
+  });
 });
 
 // Red spec for the resource-transport spawn budgets. Before these existed,

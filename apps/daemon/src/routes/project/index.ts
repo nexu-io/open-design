@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { trackedCommentFilePaths } from '../../collab/local-comment-files.js';
 import { CommentPreparationError, prepareCommentIdentity } from '../../services/comment-preparation.js';
 import { ProjectPublicFileStopPendingError } from '../../collab/project-public-file-stop.js';
-import type { ProjectDeleteResponse } from '@open-design/contracts';
+import type { ApiErrorCode, ProjectDeleteResponse } from '@open-design/contracts';
 import { publicFileMutationHandler } from '../public-file-mutation-handler.js';
 import { createPublicFileMutations, type PublicFileMutations } from '../../collab/public-file-mutations.js';
 import { rm } from 'node:fs/promises';
@@ -3669,6 +3669,36 @@ export function registerProjectRoutes(app: Express, ctx: RegisterProjectRoutesDe
     return /team_project_owner_conflict/i.test(String(error));
   }
 
+  /**
+   * A team-project delete whose published resource was retracted but whose
+   * catalog row survived (or could not be verified). These must not collapse
+   * into the generic 400 BAD_REQUEST that the web renders as a retryable
+   * unknown failure: an existing row is a permanent conflict until the team
+   * catalog drops it, while an unreadable CLI answer is retryable but still
+   * must not look like success.
+   */
+  function teamProjectCatalogRemoveFailure(
+    error: unknown,
+  ): { status: number; code: ApiErrorCode; message: string; retryable?: boolean } | null {
+    const text = error instanceof Error ? error.message : String(error);
+    if (text.includes('TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE')) {
+      return {
+        status: 409,
+        code: 'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+        message: 'the team catalog still lists this project; remove it in the team workspace or ask a team administrator to clear the catalog entry. If a team administrator also cannot clear it, contact support or file an issue',
+      };
+    }
+    if (text.includes('TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED')) {
+      return {
+        status: 503,
+        code: 'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
+        message: 'could not verify whether the team catalog row was removed; retry the delete',
+        retryable: true,
+      };
+    }
+    return null;
+  }
+
   const withVisibilityMoveLocks = projectMutations.withMoves;
 
   app.post('/api/workspaces/:workspaceId/projects/:projectId/move', async (req, res) => withVisibilityMoveLocks([req.params.projectId], async () => {
@@ -5672,7 +5702,19 @@ export function registerProjectRoutes(app: Express, ctx: RegisterProjectRoutesDe
             'workspace context is required to unshare this project before deleting it',
           );
         }
-        await collabSync.requestTeamDelete(project.id, workspaceProjectPrincipal(teamCtx));
+        try {
+          await collabSync.requestTeamDelete(project.id, workspaceProjectPrincipal(teamCtx));
+        } catch (error) {
+          const failure = teamProjectCatalogRemoveFailure(error);
+          if (!failure) throw error;
+          return sendApiError(
+            res,
+            failure.status,
+            failure.code,
+            failure.message,
+            failure.retryable ? { retryable: true } : {},
+          );
+        }
         try { collabSync.invalidateTeamProjectCatalog?.(); } catch { /* Best-effort display cache. */ }
       }
       // Stop any live agent run in this project before its row and directory

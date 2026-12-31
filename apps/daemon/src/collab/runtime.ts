@@ -944,7 +944,33 @@ export function createCollabRuntime(options: CreateCollabRuntimeOptions = {}): C
       const captured = { ...principal };
       return withPolicyChange(projectId, [captured], async () => {
         await unpublish({ projectId, principal: captured });
-        await remove(projectId, captured);
+        try {
+          await remove(projectId, captured);
+        } catch (error) {
+          // The published resource is already retracted, but the catalog row
+          // survived. Keep the share visible and mark it failed instead of
+          // forgetting it: dropping the local state here is what turns the row
+          // into an unreachable orphan (#9418). A retry can finish the
+          // catalog removal because the unpublish step is idempotent.
+          published.delete(scopedProjectKey(projectId, captured));
+          published.delete(projectId);
+          rememberTeamShare(projectId, captured, 'sync_failed');
+          refreshProjectAggregate(projectId);
+          try {
+            options.onError?.({ projectId, error, principal: captured });
+          } catch (persistError) {
+            // The catalog verdict is the failure the caller must see. A
+            // persistence error here would replace INCOMPLETE/UNVERIFIED with
+            // an unrelated error and change the HTTP mapping. Log it instead
+            // of dropping it silently: the lost `sync_failed` state stays
+            // diagnosable.
+            console.warn(
+              '[od] team project catalog removal state persistence failed:',
+              String(persistError),
+            );
+          }
+          throw error;
+        }
         forgetTeamShareState(projectId, [captured]);
       });
     },

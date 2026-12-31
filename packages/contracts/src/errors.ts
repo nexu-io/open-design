@@ -156,6 +156,16 @@ export const API_ERROR_CODES = [
   // registered owner unshares the project, so clients must not render it as
   // a "try again later" error.
   'TEAM_PROJECT_OWNER_CONFLICT',
+  // A permanent team-project delete removed the published resource but the
+  // catalog row survived (vela `team-projects remove` answered
+  // `{ ok: true, project: null }` and a bounded get/list still finds the row).
+  // The local project is intentionally kept: forgetting it would turn the row
+  // into an unreachable orphan. Permanent until the row is removed.
+  'TEAM_PROJECT_CATALOG_REMOVE_INCOMPLETE',
+  // The catalog remove could not be verified either way (CLI output/transport
+  // unreadable). Retryable: the caller must not treat the local project as
+  // deleted while the hub row may still exist.
+  'TEAM_PROJECT_CATALOG_REMOVE_UNVERIFIED',
   // `POST /api/runs/:id/steer` (B11 「引导对话」): the run's runtime cannot take
   // a mid-turn user message at all. Only a `promptInputFormat: 'stream-json'`
   // runtime keeps the child's stdin open past the opening prompt; every other
