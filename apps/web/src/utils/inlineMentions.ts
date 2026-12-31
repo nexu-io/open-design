@@ -126,7 +126,9 @@ function getMentionTokenIndex(entities: InlineMentionEntity[]): MentionTokenInde
     const token = entity.token;
     if (!token) continue;
     let node = root;
-    for (const char of token) {
+    // Match the UTF-16 indexing used when scanning the draft.
+    for (let i = 0; i < token.length; i += 1) {
+      const char = token.charAt(i);
       let child = node.children.get(char);
       if (!child) {
         child = { children: new Map() };
