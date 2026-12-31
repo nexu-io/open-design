@@ -47,6 +47,10 @@ import { startServer } from '../src/server.js';
 import { getRememberedLiveModels, rememberLiveModels } from '../src/runtimes/models.js';
 import { amrModelLoadingCache } from '../src/runtimes/amr-model-cache.js';
 import { buildAmrModelCacheKey } from '../src/runtimes/amr-model-probe.js';
+import {
+  BYOK_OPENCODE_PROVIDER_ID,
+  buildOpenCodeByokProviderConfig,
+} from '../src/runtimes/byok-opencode.js';
 
 type FetchInput = Parameters<typeof fetch>[0];
 type FetchInit = Parameters<typeof fetch>[1];
@@ -1847,6 +1851,33 @@ describe('POST /api/test/connection provider mode', () => {
       ([input]) => String(input) === 'https://api.moonshot.cn/v1/chat/completions',
     );
     expect(upstream).toBeDefined();
+  });
+
+  it('tests a versionless OpenAI-compatible base URL at the same endpoint the BYOK run calls', async () => {
+    const provider = {
+      protocol: 'openai' as const,
+      baseUrl: 'https://api.deepseek.com',
+      apiKey: 'deepseek-key',
+    };
+    const runEntry = buildOpenCodeByokProviderConfig(provider, 'deepseek-chat')
+      ?.config.provider as Record<string, { options: { baseURL: string } }>;
+    const runChatUrl = `${runEntry[BYOK_OPENCODE_PROVIDER_ID]!.options.baseURL}/chat/completions`;
+
+    const fetchMock = passThroughOrUpstream(() => jsonResponse({
+      choices: [{ message: { role: 'assistant', content: 'ok' } }],
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await realFetch(`${baseUrl}/api/test/connection`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mode: 'provider', ...provider, model: 'deepseek-chat' }),
+    });
+    expect(((await res.json()) as { ok?: unknown }).ok).toBe(true);
+    const testedUrls = fetchMock.mock.calls
+      .map(([input]) => String(input))
+      .filter((url) => url.endsWith('/chat/completions'));
+    expect(testedUrls).toEqual([runChatUrl]);
   });
 
   it('binds native OpenAI connection tests to the BYOK OpenCode responses route', async () => {

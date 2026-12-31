@@ -125,7 +125,7 @@ describe('byok-opencode runtime config', () => {
     });
   });
 
-  it('routes OpenAI-protocol BYOK with a non-OpenAI base URL to the OpenAI-compatible provider package', () => {
+  it('routes OpenAI-protocol BYOK with a non-OpenAI base URL to the versioned OpenAI-compatible provider package', () => {
     expect(buildOpenCodeByokProviderConfig(
       { protocol: 'openai', apiKey: 'sk-deepseek', baseUrl: 'https://api.deepseek.com' },
       'deepseek-v4-pro',
@@ -134,7 +134,7 @@ describe('byok-opencode runtime config', () => {
         [BYOK_OPENCODE_PROVIDER_ID]: {
           npm: '@ai-sdk/openai-compatible',
           options: {
-            baseURL: 'https://api.deepseek.com',
+            baseURL: 'https://api.deepseek.com/v1',
             apiKey: `{env:${BYOK_OPENCODE_API_KEY_ENV}}`,
           },
         },
@@ -145,6 +145,36 @@ describe('byok-opencode runtime config', () => {
       'deepseek-v4-pro',
     )?.config).toMatchObject({
       provider: { [BYOK_OPENCODE_PROVIDER_ID]: { npm: '@ai-sdk/openai' } },
+    });
+  });
+
+  it.each([
+    {
+      name: 'adds /v1 to a versionless gateway',
+      baseUrl: 'https://gateway.example',
+      expectedBaseUrl: 'https://gateway.example/v1',
+    },
+    {
+      name: 'keeps a /vN segment inside the path',
+      baseUrl: 'https://api.deepinfra.com/v1/openai',
+      expectedBaseUrl: 'https://api.deepinfra.com/v1/openai',
+    },
+    {
+      name: 'keeps a /v1beta segment',
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      expectedBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    },
+  ])('resolves OpenAI-compatible base URLs like the connection test: $name', ({ baseUrl, expectedBaseUrl }) => {
+    expect(buildOpenCodeByokProviderConfig(
+      { protocol: 'openai', apiKey: 'gateway-key', baseUrl },
+      'gateway-model',
+    )?.config).toMatchObject({
+      provider: {
+        [BYOK_OPENCODE_PROVIDER_ID]: {
+          npm: '@ai-sdk/openai-compatible',
+          options: { baseURL: expectedBaseUrl },
+        },
+      },
     });
   });
 
