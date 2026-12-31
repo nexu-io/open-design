@@ -83,16 +83,19 @@ export async function runCloudScenario(
   const design = deps.designProjectsFor ? await deps.designProjectsFor(owner).catch(() => null) : null;
   const origin = deps.config.APP_PUBLIC_ORIGIN.replace(/\/+$/, '');
   const accountId = auth.appUserId ?? auth.userId;
+  const externalWorkspaceId = auth.externalWorkspaceId ?? null;
   const existingBridge = getCloudTrackingBridge(dataDir);
   const trackingActor: CloudTrackingBridgeActor =
-    existingBridge && existingBridge.actor.accountId === accountId
+    existingBridge &&
+    existingBridge.actor.accountId === accountId &&
+    existingBridge.actor.externalWorkspaceId === externalWorkspaceId
       ? {
           ...existingBridge.actor,
           studio: existingBridge.actor.studio ?? 'marketing',
         }
       : {
           accountId,
-          externalWorkspaceId: auth.externalWorkspaceId ?? null,
+          externalWorkspaceId,
           workspaceType: auth.workspaceType ?? 'personal',
           email: auth.email ?? null,
           caller: auth.entry === 'mcp' ? 'external_client' : 'user',

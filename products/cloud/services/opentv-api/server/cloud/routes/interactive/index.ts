@@ -4,7 +4,7 @@ import { bodyLimit } from 'hono/body-limit';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { applyMediaSwap, fixOutOfBoundsEvents, revertMediaSwap } from '../../../../../../packages/opentv-shared/interactive-engine.ts';
-import { getLocalizedInteractiveTemplates } from '../../../../../../packages/opentv-shared/interactive-templates.ts';
+import { getLocalizedInteractiveTemplates, INTERACTIVE_TEMPLATES } from '../../../../../../packages/opentv-shared/interactive-templates.ts';
 import { simulateInteractiveStory, validateInteractiveStory } from '../../../../../../packages/opentv-shared/interactive-validator.ts';
 import { importExternalStoryManifest } from './importers.ts';
 import {
@@ -55,20 +55,41 @@ function createStoryAction(db: Pool) {
     const body = await input(c, z.looseObject(project));
     const projectId = name.parse(c.req.param('project') ?? body.projectId);
     if (body.projectId && body.projectId !== projectId) return c.json({ error: 'project_mismatch' }, 400);
-    const story = await transaction(db, async tx => {
+    const { story, createMode, templateId } = await transaction(db, async tx => {
       const access = await checkTvProjectAccess(tx, actor, projectId);
       if (access === 'hidden') fail(404, 'project_not_found');
       if (access !== 'writable') fail(403, 'forbidden');
       if (action === 'canvas') {
         const options = importSchema.extend(project).strict().parse(body);
-        return save(tx, ws, await importCanvas(tx, ws, projectId, options));
+        return {
+          story: await save(tx, ws, await importCanvas(tx, ws, projectId, options)),
+          createMode: 'import' as const,
+          templateId: undefined,
+        };
       }
       if (action === 'manifest') {
         const options = importManifestSchema.extend(project).strict().parse(body);
-        return save(tx, ws, importExternalStoryManifest({ projectId, rawManifest: options.manifest,
-          titleOverride: options.title, previewDurationCapMs: options.previewDurationCapMs }));
+        return {
+          story: await save(tx, ws, importExternalStoryManifest({ projectId, rawManifest: options.manifest,
+            titleOverride: options.title, previewDurationCapMs: options.previewDurationCapMs })),
+          createMode: 'import' as const,
+          templateId: undefined,
+        };
       }
-      return save(tx, ws, create(projectId, createSchema.extend(project).strict().parse(body)));
+      const parsedCreate = createSchema.extend(project).strict().parse(body);
+      const resolvedCreateMode: 'blank' | 'brief' | 'template' = parsedCreate.mode === 'script'
+        ? 'brief'
+        : parsedCreate.mode === 'template'
+          ? 'template'
+          : 'blank';
+      const resolvedTemplateId = resolvedCreateMode === 'template'
+        ? (parsedCreate.templateId ?? INTERACTIVE_TEMPLATES.find(t => t.featured)?.id)
+        : undefined;
+      return {
+        story: await save(tx, ws, create(projectId, parsedCreate)),
+        createMode: resolvedCreateMode,
+        templateId: resolvedTemplateId,
+      };
     });
     trackOpenTvWorkCreated(
       {
@@ -78,7 +99,8 @@ function createStoryAction(db: Pool) {
       },
       {
         workId: story.id,
-        createMode: action === 'create' ? 'brief' : 'import',
+        createMode,
+        ...(createMode === 'template' && templateId ? { templateId } : {}),
         caller: 'user',
       },
     );

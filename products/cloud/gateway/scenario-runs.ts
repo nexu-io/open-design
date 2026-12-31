@@ -1169,7 +1169,6 @@ export class ScenarioRuns {
       },
       run => {
         this.trackStep(run.scenarioId, input.stepId, 'add_iteration', 'success', run.steps[input.stepId]?.status);
-        emitScenarioWorkUsableReached(this.dataDirectory, run);
       },
     );
   }
@@ -1875,7 +1874,6 @@ export class ScenarioRuns {
       {
         onCommitted: run => {
           this.trackStep(run.scenarioId, input.stepId, 'create_motion', 'success', run.steps[input.stepId]?.status);
-          emitScenarioWorkUsableReached(this.dataDirectory, run);
         },
       },
     );

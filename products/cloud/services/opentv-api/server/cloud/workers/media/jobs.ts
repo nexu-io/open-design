@@ -363,28 +363,70 @@ export async function processMedia(db: Pool, store: MediaObjects, config: MediaC
       const save = () => publish(db, ws, outputs, binding, sourceId);
       const updatedCanvas = sourceId ? await prepare(sourceId, 'publish', s.signal, save) : await save();
       if ((job.kind === 'stitch' || job.kind === 'export') && outputs.video?.blobSha256) {
-        let accountId = job.actorAppUserId;
-        if (!accountId) {
-          const ownerRow = await db
-            .query<{ owner_member_id?: string }>(
-              'SELECT owner_member_id FROM tv_projects WHERE workspace_id = $1 AND project_id = $2',
-              [ws, job.projectId],
-            )
-            .catch(() => ({ rows: [] as Array<{ owner_member_id?: string }> }));
-          accountId = ownerRow.rows[0]?.owner_member_id ?? undefined;
-        }
+        const videoSha = outputs.video.blobSha256;
+        const videoAssetId = outputs.video.assetId ?? job.jobId;
         const trackingActor = {
-          accountId: accountId ?? null,
+          accountId: job.actorAppUserId ?? null,
           workspaceId: ws,
-          workspaceType: job.actorWorkspaceType ?? 'personal',
+          workspaceType: job.actorWorkspaceType ?? 'none',
           traceId: job.jobId,
         };
-        trackOpenTvWorkUsableReached(trackingActor, {
-          workId: job.projectId,
-          usableSeq: 1,
-          verification: 'export_completed',
-          sinceCreatedMs: 0,
-        });
+        const projectRow = await db
+          .query<{ created_at?: Date | string }>(
+            'SELECT created_at FROM tv_projects WHERE workspace_id = $1 AND project_id = $2',
+            [ws, job.projectId],
+          )
+          .catch(() => ({ rows: [] as Array<{ created_at?: Date | string }> }));
+        const rawCreatedAt = projectRow.rows[0]?.created_at;
+        const createdAtMs =
+          rawCreatedAt instanceof Date
+            ? rawCreatedAt.getTime()
+            : typeof rawCreatedAt === 'string'
+              ? Date.parse(rawCreatedAt)
+              : Number.NaN;
+        const sinceCreatedMs = Number.isFinite(createdAtMs) ? Math.max(0, Date.now() - createdAtMs) : 0;
+
+        const dupRow = await db
+          .query<{ dup?: boolean }>(
+            `SELECT EXISTS (
+               SELECT 1 FROM tv_project_assets
+               WHERE workspace_id = $1 AND project_id = $2 AND blob_sha256 = $3 AND asset_id <> $4
+             ) AS dup`,
+            [ws, job.projectId, videoSha, videoAssetId],
+          )
+          .catch(() => ({ rows: [] as Array<{ dup?: boolean }> }));
+        const isDuplicateVideoBlob = dupRow.rows[0]?.dup === true;
+
+        if (!isDuplicateVideoBlob) {
+          const seqRow = await db
+            .query<{ usable_seq?: number | string }>(
+              `SELECT COUNT(DISTINCT COALESCE(a.blob_sha256, j.job_id))::int AS usable_seq
+               FROM tv_jobs j
+               JOIN tv_dag_runs r ON r.workspace_id = j.workspace_id AND r.run_id = j.run_id
+               LEFT JOIN tv_project_assets a
+                 ON a.workspace_id = j.workspace_id
+                AND a.project_id = $2
+                AND (a.asset_id = j.job_id OR a.asset_id = j.job_id || '.mp4')
+               WHERE j.workspace_id = $1 AND r.project_id = $2 AND j.status = 'succeeded'
+                 AND (
+                   j.node_id = '__stitch__'
+                   OR j.node_id LIKE 'adapt-film/%'
+                   OR j.node_id LIKE 'interactive/%'
+                   OR j.job_id = $3
+                   OR a.asset_id IS NOT NULL
+                 )`,
+              [ws, job.projectId, job.jobId],
+            )
+            .catch(() => ({ rows: [] as Array<{ usable_seq?: number | string }> }));
+          const parsedSeq = Number(seqRow.rows[0]?.usable_seq ?? 1);
+          const usableSeq = Number.isSafeInteger(parsedSeq) && parsedSeq >= 1 ? parsedSeq : 1;
+          trackOpenTvWorkUsableReached(trackingActor, {
+            workId: job.projectId,
+            usableSeq,
+            verification: 'export_completed',
+            sinceCreatedMs,
+          });
+        }
         if (job.kind === 'export' || job.standaloneExport) {
           trackOpenTvExportFinished(trackingActor, {
             exportId: job.jobId,
@@ -401,17 +443,20 @@ export async function processMedia(db: Pool, store: MediaObjects, config: MediaC
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Media processing failed';
-    if (binding) await finish(db, binding, retry ? 'queued' : 'failed', { code: 'MEDIA_STITCH_FAILED', message });
+    const finalStatus = binding
+      ? await finish(db, binding, retry ? 'queued' : 'failed', { code: 'MEDIA_STITCH_FAILED', message })
+      : undefined;
     if (
-      !retry &&
       binding &&
-      (input.kind === 'export' || (input.kind === 'stitch' && input.standaloneExport === true))
+      (input.kind === 'export' || (input.kind === 'stitch' && input.standaloneExport === true)) &&
+      (finalStatus === 'cancelled' || !retry)
     ) {
+      const outcome = finalStatus === 'cancelled' ? 'cancelled' : 'failure';
       trackOpenTvExportFinished(
         {
           accountId: input.actorAppUserId ?? null,
           workspaceId: ws,
-          workspaceType: input.actorWorkspaceType ?? 'personal',
+          workspaceType: input.actorWorkspaceType ?? 'none',
           traceId: binding.jobId,
         },
         {
@@ -419,10 +464,14 @@ export async function processMedia(db: Pool, store: MediaObjects, config: MediaC
           workId: binding.projectId,
           format: 'mp4',
           caller: 'user',
-          outcome: 'failure',
-          failureStage: 'render',
-          failureCode: 'ffmpeg_failed',
-          failureCategory: 'infra',
+          outcome,
+          ...(outcome === 'failure'
+            ? {
+                failureStage: 'render' as const,
+                failureCode: 'ffmpeg_failed' as const,
+                failureCategory: 'infra' as const,
+              }
+            : {}),
           durationMs: Date.now() - startedAt,
         },
       );

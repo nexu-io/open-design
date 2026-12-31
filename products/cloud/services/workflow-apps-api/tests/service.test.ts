@@ -1371,12 +1371,33 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
     assert.equal(events[0].actor.studio, 'tv');
     assert.equal(events[0].actor.workType, 'motion');
 
-    // 2. Worker completion -> studio=tv work_usable_reached(usable_seq=1)
+    // 2. Worker completion -> studio=tv work_usable_reached(usable_seq=1) persisted in run.state
     assert.equal(await runner.tickOnce(), true);
     const usableEvents = events.filter((e) => e.event.eventName === 'work_usable_reached');
     assert.equal(usableEvents.length, 1);
     assert.equal(usableEvents[0].actor.studio, 'tv');
     assert.equal(usableEvents[0].event.props.work_id, runId);
+    assert.equal(usableEvents[0].event.props.usable_seq, 1);
+
+    // 2b. Restart / second worker instance advances usable_seq to 2 after shot reroll + restitch
+    const rerollRes = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/shots/1/reroll`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(rerollRes.status, 200);
+    const freshWorkerAfterRestart = new StandaloneWorkflowRunner({
+      store,
+      storage,
+      amr,
+      stitcher: createStandaloneStitcher(storage, { allowMockFallback: true }),
+      trackingSink,
+      mediaPollDelayMs: 5,
+    });
+    assert.equal(await freshWorkerAfterRestart.tickOnce(), true);
+    const usableAfterRestart = events.filter((e) => e.event.eventName === 'work_usable_reached');
+    assert.equal(usableAfterRestart.length, 2);
+    assert.equal(usableAfterRestart[1].event.props.usable_seq, 2);
 
     // 3. Inline preview & Range 206 do NOT emit export_finished; full ?download=1 on final & export.zip DO
     const inlinePreview = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/artifacts/final`);

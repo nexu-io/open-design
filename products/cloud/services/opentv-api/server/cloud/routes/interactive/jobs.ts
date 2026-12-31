@@ -202,7 +202,8 @@ export function jobs(
   app.post(item + '/generate-batch', c => generate(db, c, bus, false, cloudMedia));
   app.post(item + '/render-videos', async c => {
     const { nodeIds } = await input(c, renderVideosSchema.strict());
-    const { workspaceId, role, memberId } = c.get('actor');
+    const actor = c.get('actor');
+    const { workspaceId, role, memberId } = actor;
     const jobId = randomUUID();
     const runId = randomUUID();
     const job = await transaction(db, async tx => {
@@ -233,7 +234,16 @@ export function jobs(
         VALUES ($1,$2,$3,$4,$5)`, [workspaceId, projectId, target.id, runId, target.revision]);
       await tx.query(`INSERT INTO tv_jobs(workspace_id,job_id,run_id,node_id,amr_workspace_member_id,amr_workspace_role)
         VALUES ($1,$2,$3,$4,$5,$6)`, [workspaceId, jobId, runId, 'interactive/' + story.id, memberId, role]);
-      return { workspaceId, projectId, jobId, clips, subtitles, kind: 'stitch' as const };
+      return {
+        workspaceId,
+        projectId,
+        jobId,
+        clips,
+        subtitles,
+        kind: 'stitch' as const,
+        ...(actor.appUserId || actor.memberId ? { actorAppUserId: actor.appUserId || actor.memberId } : {}),
+        ...(actor.workspaceType ? { actorWorkspaceType: actor.workspaceType } : {}),
+      };
     });
     try {
       await queue().add(job.kind, job, { jobId, removeOnComplete: { age: 86400 }, removeOnFail: 100 });

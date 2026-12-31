@@ -180,56 +180,56 @@ export function trackStandaloneWorkflowRunExportFinished(
   );
 }
 
-const MAX_TRACKED_USABLE_RUNS = 4096;
+export function prepareStandaloneWorkflowUsableMilestone(
+  run: WorkflowAppRunRecord,
+): {
+  readonly nextTrackingUsable: { readonly seq: number; readonly lastRevision: string };
+  readonly emitSeq: number;
+} | null {
+  const revision = resolveStandaloneWorkflowRunUsableRevision(run);
+  if (!revision) return null;
+  const prev = run.state.trackingUsable;
+  if (prev?.lastRevision === revision) return null;
+  const nextSeq = (prev?.seq ?? 0) + 1;
+  return {
+    nextTrackingUsable: { seq: nextSeq, lastRevision: revision },
+    emitSeq: nextSeq,
+  };
+}
 
-export class StandaloneUsableMilestoneTracker {
-  readonly #byRun = new Map<string, { lastRevision: string; seq: number }>();
+export function trackStandaloneWorkflowRunUsableReached(
+  sink: WorkflowAppsTrackingSink | undefined,
+  run: WorkflowAppRunRecord,
+  usableSeq: number,
+  actorSnapshot: StoredActorSnapshot | null,
+): void {
+  const studio = resolveStandaloneWorkflowAppV2Studio(run.appSlug);
+  const workType = resolveStandaloneWorkflowAppV2WorkType(run.appSlug, run);
+  const accountId = actorSnapshot?.appUserId || actorSnapshot?.userId || run.userId;
+  const sinceCreatedMs = Number.isFinite(run.createdAtMs) ? Math.max(0, Date.now() - run.createdAtMs) : 0;
 
-  trackRunSucceeded(
-    sink: WorkflowAppsTrackingSink | undefined,
-    run: WorkflowAppRunRecord,
-    actorSnapshot: StoredActorSnapshot | null,
-  ): void {
-    const revision = resolveStandaloneWorkflowRunUsableRevision(run);
-    if (!revision) return;
-    const key = `${run.workspaceId}:${run.runId}`;
-    const prev = this.#byRun.get(key);
-    if (prev?.lastRevision === revision) return;
-    const nextSeq = (prev?.seq ?? 0) + 1;
-    if (!prev && this.#byRun.size >= MAX_TRACKED_USABLE_RUNS) {
-      const oldest = this.#byRun.keys().next().value;
-      if (oldest !== undefined) this.#byRun.delete(oldest);
-    }
-    this.#byRun.set(key, { lastRevision: revision, seq: nextSeq });
-
-    const studio = resolveStandaloneWorkflowAppV2Studio(run.appSlug);
-    const workType = resolveStandaloneWorkflowAppV2WorkType(run.appSlug, run);
-    const accountId = actorSnapshot?.appUserId || actorSnapshot?.userId || run.userId;
-    const sinceCreatedMs = Number.isFinite(run.createdAtMs) ? Math.max(0, Date.now() - run.createdAtMs) : 0;
-
-    invokeSafe(
-      sink,
-      {
-        accountId,
-        workspaceId: actorSnapshot?.workspaceId || run.workspaceId,
-        workspaceType: actorSnapshot?.workspaceType || 'personal',
-        surface: 'cloud_web',
-        traceId: run.runId,
-        studio,
-        workType,
+  invokeSafe(
+    sink,
+    {
+      accountId,
+      workspaceId: actorSnapshot?.workspaceId || run.workspaceId,
+      workspaceType: actorSnapshot?.workspaceType || 'personal',
+      surface: 'cloud_web',
+      traceId: run.runId,
+      studio,
+      workType,
+    },
+    {
+      eventName: 'work_usable_reached',
+      props: {
+        work_id: run.runId,
+        usable_seq: usableSeq,
+        verification: 'status_set',
+        ...(workType === 'motion' ? { has_manual_edit: false } : {}),
+        since_created_ms: sinceCreatedMs,
       },
-      {
-        eventName: 'work_usable_reached',
-        props: {
-          work_id: run.runId,
-          usable_seq: nextSeq,
-          verification: 'status_set',
-          ...(workType === 'motion' ? { has_manual_edit: false } : {}),
-          since_created_ms: sinceCreatedMs,
-        },
-      },
-    );
-  }
+    },
+  );
 }
 
 export function wrapStandaloneCompletedExportResponse(

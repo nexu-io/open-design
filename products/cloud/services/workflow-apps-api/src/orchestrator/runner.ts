@@ -25,7 +25,11 @@ import type { StoredActorSnapshot, WorkflowAppsStore } from '../db/store.ts';
 import type { VideoStitchPort } from '../media/stitcher.ts';
 import type { WorkflowAppsMetrics } from '../metrics.ts';
 import type { WorkflowObjectStorage } from '../storage/s3.ts';
-import { StandaloneUsableMilestoneTracker, type WorkflowAppsTrackingSink } from '../tracking.ts';
+import {
+  prepareStandaloneWorkflowUsableMilestone,
+  trackStandaloneWorkflowRunUsableReached,
+  type WorkflowAppsTrackingSink,
+} from '../tracking.ts';
 import { loadStandaloneDirectorSkill, planDramaScriptViaAmr } from './planner.ts';
 
 class RunCancelledError extends Error {
@@ -187,7 +191,6 @@ export class StandaloneWorkflowRunner {
   readonly #workerId: string;
   readonly #leaseMs: number;
   readonly #activeControllers = new Map<string, AbortController>();
-  readonly #usableMilestones = new StandaloneUsableMilestoneTracker();
   #stopped = false;
   #loopPromise: Promise<void> | null = null;
 
@@ -396,6 +399,7 @@ export class StandaloneWorkflowRunner {
       outputs: { ...run.state.outputs },
       traces: [...run.state.traces],
       spentUsd: run.state.spentUsd ?? 0,
+      ...(run.state.trackingUsable ? { trackingUsable: run.state.trackingUsable } : {}),
     };
 
     const setStep = (id: string, status: WorkflowAppRunStepRecord['status'], extra?: Partial<WorkflowAppRunStepRecord>) => {
@@ -852,6 +856,16 @@ export class StandaloneWorkflowRunner {
       summary: stitched.burnedSubtitles ? 'Stitched with burned subtitles' : 'Stitched clean cut',
     });
 
+    const milestone = prepareStandaloneWorkflowUsableMilestone({
+      ...run,
+      status: 'succeeded',
+      currentStep: 'completed',
+      state,
+    });
+    if (milestone) {
+      state = { ...state, trackingUsable: milestone.nextTrackingUsable };
+    }
+
     await this.saveProgress(run, {
       status: 'succeeded',
       currentStep: 'completed',
@@ -860,11 +874,14 @@ export class StandaloneWorkflowRunner {
       releaseLease: true,
     });
     this.#deps.metrics?.runsCompletedTotal.inc({ slug: run.appSlug, status: 'succeeded' });
-    this.#usableMilestones.trackRunSucceeded(
-      this.#deps.trackingSink,
-      { ...run, status: 'succeeded', currentStep: 'completed', state },
-      actorSnapshot,
-    );
+    if (milestone) {
+      trackStandaloneWorkflowRunUsableReached(
+        this.#deps.trackingSink,
+        { ...run, status: 'succeeded', currentStep: 'completed', state },
+        milestone.emitSeq,
+        actorSnapshot,
+      );
+    }
   }
 
   private async executeAtomicChainRun(
@@ -881,6 +898,7 @@ export class StandaloneWorkflowRunner {
       steps: [...run.state.steps],
       outputs: { ...run.state.outputs },
       traces: [...run.state.traces],
+      ...(run.state.trackingUsable ? { trackingUsable: run.state.trackingUsable } : {}),
     };
     let prevStorageKey: string | undefined;
     let prevMime: string | undefined;
@@ -985,6 +1003,16 @@ export class StandaloneWorkflowRunner {
       await this.saveProgress(run, { currentStep: spec.id, state });
     }
 
+    const milestone = prepareStandaloneWorkflowUsableMilestone({
+      ...run,
+      status: 'succeeded',
+      currentStep: 'completed',
+      state,
+    });
+    if (milestone) {
+      state = { ...state, trackingUsable: milestone.nextTrackingUsable };
+    }
+
     await this.saveProgress(run, {
       status: 'succeeded',
       currentStep: 'completed',
@@ -993,10 +1021,13 @@ export class StandaloneWorkflowRunner {
       releaseLease: true,
     });
     this.#deps.metrics?.runsCompletedTotal.inc({ slug: run.appSlug, status: 'succeeded' });
-    this.#usableMilestones.trackRunSucceeded(
-      this.#deps.trackingSink,
-      { ...run, status: 'succeeded', currentStep: 'completed', state },
-      actorSnapshot,
-    );
+    if (milestone) {
+      trackStandaloneWorkflowRunUsableReached(
+        this.#deps.trackingSink,
+        { ...run, status: 'succeeded', currentStep: 'completed', state },
+        milestone.emitSeq,
+        actorSnapshot,
+      );
+    }
   }
 }

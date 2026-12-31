@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { runtimeEnv, type RuntimeEnv } from '../shared/runtime-env.ts';
 import {
   CREATOR_TRACERT_SPM_A,
-  normalizeTracertEnvironment,
   parseTracertEndpoint,
 } from '../shared/tracking-runtime-config.ts';
 import {
@@ -30,6 +29,7 @@ import {
   DEFAULT_PROD_HOST_ALLOWLIST,
   InternalPrincipalsMatcher,
   ProdHostAllowlistGate,
+  parseProdHostList,
   resolveTrackingEnvironmentGate,
 } from './v2/ingest-helpers.ts';
 
@@ -225,7 +225,7 @@ function resolveTracertCollector(
     return url ? { url, spmA } : undefined;
   }
 
-  if (productionOrigin || enabled === 'true' || enabled === '1') {
+  if (enabled === 'true' || enabled === '1' || (productionOrigin && env.NODE_ENV?.trim().toLowerCase() === 'production')) {
     return { url: new URL(DEFAULT_TRACERT_ENDPOINT), spmA };
   }
   return undefined;
@@ -493,21 +493,33 @@ export async function trackStandaloneV2Event(
   const posthog = resolvePosthogCollector(vars);
   if (!tracert && !posthog) return 'skipped';
 
-  const rawTracertEnv =
-    env.TRACERT_ENVIRONMENT?.trim() ||
-    env.LENS_ENVIRONMENT?.trim() ||
-    (productionOrigin ? 'prod' : 'test');
+  const prodHostAllowlist = parseProdHostList(env.APP_TRACKING_PROD_HOSTS);
+  const rawPublicOrigin = vars.raw('publicOrigin');
   const gate = resolveTrackingEnvironmentGate({
-    rawTrackingEnv:
-      vars.get('trackingEnv') ?? (normalizeTracertEnvironment(rawTracertEnv) === 'prod' ? 'production' : 'test'),
+    rawTrackingEnv: vars.raw('trackingEnv'),
     nodeEnv: env.NODE_ENV,
-    publicOrigin: vars.raw('publicOrigin'),
+    publicOrigin: rawPublicOrigin,
+    prodHostAllowlist,
     hasAnySinkConfigured: true,
     activeApiKey: posthog?.token,
     prodApiKey: env.APP_TRACKING_PROD_API_KEY,
     nonProdApiKey: env.APP_TRACKING_NONPROD_API_KEY,
   });
   if (gate.startupError || !gate.enabled) return 'skipped';
+  // Explicit APP_TRACKING_ENV=production must still pass the production origin allowlist when APP_PUBLIC_ORIGIN is configured.
+  if (gate.env === 'production' && rawPublicOrigin?.trim()) {
+    const hostGate = new ProdHostAllowlistGate(prodHostAllowlist);
+    const parsedOrigin = URL.parse(rawPublicOrigin.trim());
+    if (
+      !parsedOrigin ||
+      parsedOrigin.protocol !== 'https:' ||
+      parsedOrigin.username ||
+      parsedOrigin.password ||
+      !hostGate.checkClientHost('production', parsedOrigin.origin).allowed
+    ) {
+      return 'skipped';
+    }
+  }
 
   const appVersion = env.APP_VERSION?.trim() || env.LENS_RELEASE?.trim() || 'unknown';
   const appCommit = env.APP_COMMIT || env.ORBIT_SOURCE_SHA || env.GIT_COMMIT || env.GIT_SHA;

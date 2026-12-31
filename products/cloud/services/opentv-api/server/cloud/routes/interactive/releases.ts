@@ -111,8 +111,27 @@ export function releases(app: Hono<CloudEnv>, db: Pool, origin: string) {
     const { format, allowPlaceholders } = await input(c, exportSchema.strict());
     const story = await read(db, c);
     const validation = validateInteractiveStory(story, { strictMedia: !allowPlaceholders });
-    if (!validation.publishable) return c.json({ code: 'EXPORT_BLOCKED', validation }, 422);
     const v2Format = format === 'html' ? 'html_bundle' : 'source_zip';
+    if (!validation.publishable) {
+      trackOpenTvExportFinished(
+        {
+          accountId: actor.appUserId || actor.memberId,
+          workspaceId: actor.workspaceId,
+          workspaceType: actor.workspaceType,
+        },
+        {
+          workId: story.id,
+          format: v2Format,
+          caller: 'user',
+          outcome: 'failure',
+          failureStage: 'validation',
+          failureCode: 'invalid_project',
+          failureCategory: 'user',
+          durationMs: Date.now() - startedAt,
+        },
+      );
+      return c.json({ code: 'EXPORT_BLOCKED', validation }, 422);
+    }
     try {
       const { buffer, assets, references } = await offline(db, workspace(c), story, format);
       const filename = story.id + '.' + format;

@@ -1209,9 +1209,10 @@ export function internalSuperAgentRoutes(
     });
 
     if (!result.replayed) {
+      const headerAppUserId = c.req.header('x-od-app-user-id')?.trim();
       trackOpenTvWorkCreated(
         {
-          accountId: resolvedScope.scope.memberId || null,
+          accountId: headerAppUserId || resolvedScope.scope.memberId || null,
           workspaceId,
           workspaceType: resolvedScope.scope.workspaceType,
         },
@@ -3832,6 +3833,10 @@ export function internalSuperAgentRoutes(
             projectId,
             jobId,
             canvasId: row.canvas_id,
+            ...(c.req.header('x-od-app-user-id')?.trim() || scope.memberId
+              ? { actorAppUserId: c.req.header('x-od-app-user-id')?.trim() || scope.memberId }
+              : {}),
+            actorWorkspaceType: scope.workspaceType,
             nodeId: spec.editorNode.id,
             runId: effectiveRunId,
             orderSeq,

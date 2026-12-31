@@ -35,14 +35,19 @@ function scenarioDeliverableRefKey(ref: PoolRef): string {
 }
 
 /**
- * Returns a deterministic fingerprint of non-upload deliverables in a Scenario run,
- * or `null` when the run has no generated / step-produced deliverable yet.
+ * Returns a deterministic fingerprint of concrete produced deliverables in a Scenario run
+ * (settled generated media assets or built Design pages), excluding raw uploads, pre-existing
+ * workspace links, script-only text iterations, and unrendered Motion project stubs.
  */
 export function resolveScenarioDeliverableDedupKey(run: ScenarioRun): string | null {
   const keys = [
     ...new Set(
       run.pool
-        .filter((item) => item.source !== 'upload')
+        .filter(
+          (item) =>
+            item.source === 'generated' ||
+            (item.source === 'step-output' && item.kind === 'page'),
+        )
         .map((item) => scenarioDeliverableRefKey(item.ref)),
     ),
   ].sort();

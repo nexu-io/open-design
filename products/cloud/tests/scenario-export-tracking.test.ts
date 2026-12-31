@@ -214,8 +214,8 @@ test('ScenarioRuns emits contract-valid 2.0 work_created, work_usable_reached, a
     );
     assert.equal(created.length, 1);
 
-    // Adding a script iteration produces a concrete step-output deliverable -> work_usable_reached
-    await runWithCloudTrackingActor(actor, dir, () =>
+    // Adding a script-only iteration must NOT prematurely emit work_usable_reached
+    const afterScript = await runWithCloudTrackingActor(actor, dir, () =>
       runs.addIteration({
         runId: adsRun.run.id,
         expectedRevision: adsRun.run.revision,
@@ -227,6 +227,48 @@ test('ScenarioRuns emits contract-valid 2.0 work_created, work_usable_reached, a
         },
       }),
     );
+    assert.equal(usable.length, 0);
+
+    // Completing a real generated media job via sync emits contract-valid work_usable_reached
+    const mediaStepId = Object.keys(afterScript.run.steps).find((k) => k !== afterScript.run.activeStepId)!;
+    const syncHost: ScenarioHost = {
+      ...createStubHost(),
+      assets: async (input) => {
+        if (input.action === 'generate') {
+          return { job: { id: 'job-mkt-gen-1', state: 'queued' } };
+        }
+        if (input.action === 'status') {
+          return {
+            job: {
+              id: 'job-mkt-gen-1',
+              state: 'completed',
+              libraryAssets: [{ assetId: 'asset-mkt-1', versionId: 'ver-mkt-1' }],
+            },
+          };
+        }
+        return { items: [] };
+      },
+      resolveAsset: async (ref) => ({
+        asset: { id: ref.assetId, name: 'Hero Banner', modality: 'image' },
+        version: { id: ref.versionId ?? 'ver-mkt-1', name: 'v1', sha256: 'abc' },
+        filename: 'hero.png',
+      }),
+    };
+    const afterGen = await runWithCloudTrackingActor(actor, dir, () =>
+      runs.generate(
+        {
+          runId: adsRun.run.id,
+          expectedRevision: afterScript.run.revision,
+          requestId: 'req-scenario-gen-img',
+          stepId: mediaStepId,
+          modality: 'image',
+          prompt: 'Hero product shot',
+        },
+        syncHost,
+      ),
+    );
+    assert.equal(usable.length, 0);
+    await runWithCloudTrackingActor(actor, dir, () => runs.sync({ runId: afterGen.run.id }, syncHost));
     assert.equal(usable.length, 1);
     assert.equal(usable[0].event.studio, 'marketing');
     assert.equal(usable[0].event.workType, 'other');

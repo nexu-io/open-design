@@ -155,6 +155,46 @@ test('trackStandaloneV2Event dual-writes valid events to Tracert and PostHog and
   assert.equal(skippedDnt, 'skipped');
   assert.equal(calls.length, 0);
 
+  // Local dev (NODE_ENV != production and APP_TRACKING_ENV unset) defaults OFF even if Tracert endpoint is present
+  const skippedLocalDev = await trackStandaloneV2Event(actor, event, {
+    env: {
+      TRACERT_ENDPOINT: 'https://tracert.example.test/t/events',
+      TRACERT_SPMA: '12',
+    },
+    fetch: fakeFetch,
+  });
+  assert.equal(skippedLocalDev, 'skipped');
+  assert.equal(calls.length, 0);
+
+  // Explicit production env with non-allowlisted APP_PUBLIC_ORIGIN is rejected by host gate
+  const skippedBadOrigin = await trackStandaloneV2Event(actor, event, {
+    env: {
+      NODE_ENV: 'production',
+      APP_TRACKING_ENV: 'production',
+      APP_PUBLIC_ORIGIN: 'https://staging.not-allowed.test',
+      TRACERT_ENDPOINT: 'https://tracert.example.test/t/events',
+      TRACERT_SPMA: '12',
+    },
+    fetch: fakeFetch,
+  });
+  assert.equal(skippedBadOrigin, 'skipped');
+  assert.equal(calls.length, 0);
+
+  // Explicit production env with allowlisted production origin delivers cleanly
+  const sentProd = await trackStandaloneV2Event(actor, event, {
+    env: {
+      NODE_ENV: 'production',
+      APP_TRACKING_ENV: 'production',
+      APP_PUBLIC_ORIGIN: 'https://open-design.ai',
+      TRACERT_ENDPOINT: 'https://tracert.example.test/t/events',
+      TRACERT_SPMA: '12',
+    },
+    fetch: fakeFetch,
+  });
+  assert.equal(sentProd, 'sent');
+  assert.equal(calls.length, 1);
+  calls.length = 0;
+
   // Dual-writes cleanly when both Tracert and PostHog are configured with valid test_run_id
   const sent = await trackStandaloneV2Event(actor, event, {
     env: {
