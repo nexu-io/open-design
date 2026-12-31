@@ -365,6 +365,37 @@ test('devin args use acp subcommand for json-rpc streaming', () => {
   assert.equal(devin.streamFormat, 'acp-json-rpc');
 });
 
+test('devin passes --model to acp at spawn for non-default models', () => {
+  // `devin acp --model` accepts the same fuzzy names as the interactive
+  // `/model` — including effort variants the ACP catalog validation in
+  // `session/set_config_option` rejects (e.g. `swe-2-1-xhigh`). Passing the
+  // model at spawn time is the only way those variants can stick.
+  const args = devin.buildArgs('', [], [], { model: 'swe-2-1-xhigh' });
+
+  assert.deepEqual(args, [
+    '--permission-mode',
+    'dangerous',
+    '--respect-workspace-trust',
+    'false',
+    'acp',
+    '--model',
+    'swe-2-1-xhigh',
+  ]);
+});
+
+test('devin omits --model when the default model is selected', () => {
+  const args = devin.buildArgs('', [], [], { model: 'default' });
+
+  assert.ok(!args.includes('--model'));
+  assert.deepEqual(args, [
+    '--permission-mode',
+    'dangerous',
+    '--respect-workspace-trust',
+    'false',
+    'acp',
+  ]);
+});
+
 test('pi args use rpc mode without --no-session and append model/thinking options', () => {
   const baseArgs = pi.buildArgs('', [], [], {}, {});
 
