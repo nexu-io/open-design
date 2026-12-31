@@ -39,6 +39,16 @@ pnpm --filter @open-design/web build  # web package build when needed
 
 Node `~24` and pnpm `10.33.x` are required. `nvm` / `fnm` are optional; use `nvm install 24 && nvm use 24` or `fnm install 24 && fnm use 24` if you prefer managing Node that way. macOS, Linux, and WSL2 are the primary paths. Windows native is supported; see [`docs/windows-troubleshooting.md`](docs/windows-troubleshooting.md) for the common setup gotchas.
 
+### Focused web checks
+
+During a small edit, run the affected test from the repository root. For example, to check when Settings starts model discovery, filter by both the file and the test name.
+
+```bash
+pnpm --filter @open-design/web test tests/components/SettingsDialog.execution.test.tsx -t 'does not fetch provider models while'
+```
+
+Check that the intended test ran. After a batch of related edits, drop the `-t` filter to run the file and check any affected integration boundaries. If the task calls for a full static scan, keep that scan for the batch and final verification. Before opening a PR, run `pnpm guard` and `pnpm typecheck`. CI runs the full web and daemon suites. See [local validation scope](AGENTS.md#local-validation-scope).
+
 ## Docker Setup
 
 Run OpenDesign without installing Node.js or pnpm.
