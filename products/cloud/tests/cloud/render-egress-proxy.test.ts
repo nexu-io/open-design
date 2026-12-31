@@ -5,6 +5,7 @@ import { mkdtemp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promis
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { browserAutomation, browserExecutable } from '../../shared/browser-executable.ts';
 import { pluginRoot, runHyperframesIsolated } from '../../hyperframes.ts';
 import {
@@ -17,6 +18,7 @@ import {
   RenderEgressDnsCache,
   isRenderEgressHostnameAllowed,
   isRenderEgressPublicIp,
+  sanitizeBlockedLogTarget,
   startRenderEgressProxy,
   type ResolvedDnsRecord,
 } from '../../src/workers/render-egress-proxy.ts';
@@ -271,6 +273,60 @@ describe('Render Egress Guard Proxy — Pre-DNS SSRF Blocking & IP Validation (I
       await proxy.close();
     }
   });
+
+  it('logs only validated hostname/port and never leaks asset paths, filenames, or query params on blocked or malformed requests', async () => {
+    assert.equal(
+      sanitizeBlockedLogTarget('http://cdn.example.com:8080/assets/secret-frame.png?token=abc123#frag'),
+      'cdn.example.com:8080',
+    );
+    assert.equal(
+      sanitizeBlockedLogTarget('https://user:pass@evil.example.com/private/key.pem?sig=xyz'),
+      'evil.example.com',
+    );
+    assert.equal(sanitizeBlockedLogTarget('169.254.169.254:443'), '169.254.169.254:443');
+    assert.equal(sanitizeBlockedLogTarget('[::1]:443'), '[::1]:443');
+    assert.equal(sanitizeBlockedLogTarget('/relative/secret-asset.png?token=leak'), undefined);
+    assert.equal(sanitizeBlockedLogTarget('bad/path?secret=1:443'), undefined);
+    assert.equal(sanitizeBlockedLogTarget('http://[broken/secret.png?x=1'), undefined);
+
+    const warnEntries: Array<Record<string, unknown>> = [];
+    const proxy = await startRenderEgressProxy({
+      logger: {
+        warn(_msg, fields) {
+          if (fields) warnEntries.push(fields as Record<string, unknown>);
+        },
+        info() {},
+        debug() {},
+      },
+    });
+    try {
+      await sendRawHttpProxyRequest(
+        proxy.port,
+        'GET http://asset-leak.example.com:8080/synthetic-secret.png?sig=topsecret HTTP/1.1\r\nHost: asset-leak.example.com:8080\r\nConnection: close\r\n\r\n',
+      );
+      await sendRawHttpProxyRequest(
+        proxy.port,
+        'GET /malformed-relative/secret-file.png?auth=leak HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n',
+      );
+      await sendRawHttpProxyRequest(
+        proxy.port,
+        'GET http://ws-leak.example.com/socket/secret-room?key=999 HTTP/1.1\r\nHost: ws-leak.example.com\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n',
+      );
+      await sendRawConnect(proxy.port, 'bad/secret-file.png?tok=1:443');
+
+      assert.ok(warnEntries.length >= 4);
+      const serialized = JSON.stringify(warnEntries);
+      for (const secretFragment of ['synthetic-secret', 'topsecret', 'malformed-relative', 'secret-file', 'auth=leak', 'secret-room', 'key=999', 'tok=1']) {
+        assert.equal(serialized.includes(secretFragment), false, `Blocked log leaked URL detail: ${secretFragment}`);
+      }
+      assert.equal(warnEntries[0].target, 'asset-leak.example.com:8080');
+      assert.equal(warnEntries[1].target, undefined);
+      assert.equal(warnEntries[2].target, 'ws-leak.example.com');
+      assert.equal(warnEntries[3].target, undefined);
+    } finally {
+      await proxy.close();
+    }
+  });
 });
 
 describe('Render Egress Guard Proxy — Pinned-IP Anti-Rebinding & DNS Cache/Rate-Limit Protection', () => {
@@ -451,6 +507,104 @@ describe('Render Egress Guard Proxy — Pinned-IP Anti-Rebinding & DNS Cache/Rat
       await closeEchoServer();
     }
   });
+
+  it('enforces maxConcurrentTunnels=64 strictly across a 72-request concurrent burst with 100ms DNS delay and releases slots afterward', async () => {
+    let activeUpstream = 0;
+    let peakUpstream = 0;
+    const holdServer = net.createServer((socket) => {
+      activeUpstream += 1;
+      peakUpstream = Math.max(peakUpstream, activeUpstream);
+      const timer = setTimeout(() => {
+        if (!socket.destroyed) socket.end('HELD');
+      }, 150);
+      timer.unref?.();
+      socket.once('close', () => {
+        clearTimeout(timer);
+        activeUpstream = Math.max(0, activeUpstream - 1);
+      });
+    });
+    const closeHoldServer = trackNetServer(holdServer);
+    await new Promise<void>((resolve) => holdServer.listen(0, '127.0.0.1', resolve));
+    const holdAddr = holdServer.address();
+    assert.ok(holdAddr && typeof holdAddr !== 'string');
+
+    const proxy = await startRenderEgressProxy({
+      maxConcurrentTunnels: 64,
+      maxConnections: 128,
+      dnsCacheOptions: {
+        resolveHost: async (): Promise<readonly ResolvedDnsRecord[]> => {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return [{ address: '142.250.190.46', family: 4, ttlSeconds: 120 }];
+        },
+      },
+      connectFn: () => net.connect({ host: '127.0.0.1', port: holdAddr.port }),
+    });
+
+    try {
+      const results = await Promise.all(
+        Array.from({ length: 72 }, () => sendRawConnect(proxy.port, 'burst.public-cdn.com:443', 'ping')),
+      );
+      const okCount = results.filter((r) => r.statusCode === 200 && r.body === 'HELD').length;
+      const limitedCount = results.filter((r) => r.statusCode === 503).length;
+      assert.equal(okCount, 64, `Expected exactly 64 tunnels allowed, got ${okCount}`);
+      assert.equal(limitedCount, 8, `Expected exactly 8 overflow requests rejected with 503, got ${limitedCount}`);
+      assert.equal(peakUpstream, 64, `Peak concurrent upstream tunnels ${peakUpstream} must equal cap 64`);
+      assert.equal(proxy.getStats().blockedByReason.tunnel_limit_exceeded, 8);
+
+      // Once burst tunnels close, slots are fully released and subsequent tunnels succeed.
+      const afterBurst = await sendRawConnect(proxy.port, 'burst.public-cdn.com:443', 'ping');
+      assert.equal(afterBurst.statusCode, 200);
+      assert.equal(afterBurst.body, 'HELD');
+    } finally {
+      await proxy.close();
+      await closeHoldServer();
+    }
+  });
+
+  it('fails over across multiple validated DNS A records without extra DNS lookups when the first pinned IP is unreachable', async () => {
+    const echoServer = net.createServer((socket) => {
+      socket.once('data', (chunk) => socket.end(`ECHO:${chunk.toString('utf8')}`));
+    });
+    const closeEchoServer = trackNetServer(echoServer);
+    await new Promise<void>((resolve) => echoServer.listen(0, '127.0.0.1', resolve));
+    const echoAddr = echoServer.address();
+    assert.ok(echoAddr && typeof echoAddr !== 'string');
+
+    let dnsCalls = 0;
+    const dialedHosts: string[] = [];
+    const proxy = await startRenderEgressProxy({
+      dnsCacheOptions: {
+        resolveHost: async (): Promise<readonly ResolvedDnsRecord[]> => {
+          dnsCalls += 1;
+          return [
+            { address: '93.184.216.34', family: 4, ttlSeconds: 120 },
+            { address: '142.250.190.46', family: 4, ttlSeconds: 120 },
+          ];
+        },
+      },
+      connectFn: (target) => {
+        dialedHosts.push(target.host);
+        if (target.host === '93.184.216.34') {
+          const dead = new net.Socket();
+          queueMicrotask(() => dead.destroy(Object.assign(new Error('ECONNREFUSED'), { code: 'ECONNREFUSED' })));
+          return dead;
+        }
+        return net.connect({ host: '127.0.0.1', port: echoAddr.port });
+      },
+    });
+
+    try {
+      const res = await sendRawConnect(proxy.port, 'multi-a.public-cdn.com:443', 'failover-ok');
+      assert.equal(res.statusCode, 200);
+      assert.equal(res.body, 'ECHO:failover-ok');
+      assert.deepEqual(dialedHosts, ['93.184.216.34', '142.250.190.46']);
+      assert.equal(dnsCalls, 1, 'Multi-record failover must not emit extra DNS queries');
+      assert.equal(proxy.getStats().upstreamConnectErrors, 0);
+    } finally {
+      await proxy.close();
+      await closeEchoServer();
+    }
+  });
 });
 
 describe('Chromium Egress Lockdown Hook & Render Env Validation', () => {
@@ -530,6 +684,86 @@ describe('Chromium Egress Lockdown Hook & Render Env Validation', () => {
       const patched = fixCaptureModule(chunkUrl.href, chunkSrc);
       assert.match(patched, /__hfRegisterRenderLoopbackPort/);
     }
+
+    // Verify chunk-IAZ2A7D6.js fails closed when preload hook is missing and releases closed/failed preview ports.
+    const captureChunkUrl = new URL('../../node_modules/hyperframes/dist/chunk-IAZ2A7D6.js', import.meta.url);
+    const patchedCapture = fixCaptureModule(captureChunkUrl.href, await readFile(captureChunkUrl, 'utf8'));
+
+    const fpMatch = patchedCapture.match(/^function createBrowserLaunchFingerprint\([^]*?^}/m);
+    assert.ok(fpMatch, 'createBrowserLaunchFingerprint must exist in patched chunk');
+    const runFpMissingHook = runInNewContext(`${fpMatch[0]}\ncreateBrowserLaunchFingerprint`, {
+      DEFAULT_CONFIG: { browserTimeout: 1000, protocolTimeout: 1000, forceScreenshot: false },
+      resolveHeadlessShellPath: () => '/usr/bin/chrome',
+      process: { platform: 'linux', env: { HYPERFRAMES_RENDER_EGRESS_PROXY_URL: 'http://127.0.0.1:45123' } },
+      globalThis: {},
+    });
+    assert.throws(() => runFpMissingHook(['--headless'], {}), /RENDER_EGRESS_PROXY_HOOK_MISSING/);
+
+    const createSessionMatch = patchedCapture.match(/^async function createCaptureSession\([^]*?^}/m);
+    const closeSessionMatch = patchedCapture.match(/^async function closeCaptureSession\([^]*?^}/m);
+    assert.ok(createSessionMatch && closeSessionMatch);
+
+    const activeRegistry = new Map<string, number>();
+    const registerTracked = (raw: string) => {
+      const port = new URL(raw).port;
+      const hosts = [`127.0.0.1:${port}`, `localhost:${port}`];
+      for (const h of hosts) activeRegistry.set(h, (activeRegistry.get(h) ?? 0) + 1);
+      let done = false;
+      return () => {
+        if (done) return;
+        done = true;
+        for (const h of hosts) {
+          const next = (activeRegistry.get(h) ?? 0) - 1;
+          if (next <= 0) activeRegistry.delete(h);
+          else activeRegistry.set(h, next);
+        }
+      };
+    };
+
+    const sessionCtx = runInNewContext(
+      `${createSessionMatch[0]}\n${closeSessionMatch[0]}\n({ createCaptureSession, closeCaptureSession })`,
+      {
+        globalThis: { __hfRegisterRenderLoopbackPort: registerTracked },
+        existsSync3: () => false,
+        mkdirSync: (dir: string) => {
+          if (dir.includes('fail-enotdir')) {
+            throw Object.assign(new Error('ENOTDIR: not a directory'), { code: 'ENOTDIR' });
+          }
+        },
+        resolveHeadlessShellPath: () => '/usr/bin/chrome',
+        process: { platform: 'linux' },
+        DEFAULT_CONFIG: { forceScreenshot: true, enablePageSideCompositing: false, browserGpuMode: 'software', browserTimeout: 1000 },
+        capturesAlpha: () => false,
+        resolveBrowserGpuMode: async () => 'software',
+        applyConcreteGpuScreenshotClamp: () => true,
+        buildChromeArgs: () => ['--headless'],
+        captureWithoutWaylandDisplay: async () => false,
+        acquireBrowser: async () => ({ release: async () => {}, forceRelease() {} }),
+        constructCaptureSessionWithRollback: async () => ({ pageReleased: true, browserReleased: true }),
+        usesSoftwareWebGpu: () => true,
+        waitForCloseWithTimeout: async () => true,
+        console: { warn() {}, error() {} },
+      },
+    );
+
+    // Repeated ENOTDIR failures must never leave stale closed preview ports registered.
+    for (const stalePort of [41001, 41002]) {
+      await assert.rejects(
+        () => sessionCtx.createCaptureSession(`http://localhost:${stalePort}`, '/tmp/fail-enotdir', { width: 320, height: 180, requiresWebGpu: false }),
+        { code: 'ENOTDIR' },
+      );
+    }
+    assert.deepEqual([...activeRegistry.keys()], [], 'Failed createCaptureSession must release preview port immediately');
+
+    // Successful session registers port while open and releases it on closeCaptureSession.
+    const liveSession = await sessionCtx.createCaptureSession('http://localhost:41003', '/tmp/ok-dir', { width: 320, height: 180, requiresWebGpu: false });
+    const launchArgsWhileOpen = applyRenderEgressProxyArgs(['--headless'], 'http://127.0.0.1:45123', activeRegistry);
+    assert.ok(launchArgsWhileOpen.includes('--proxy-bypass-list=<-loopback>;127.0.0.1:41003;localhost:41003'));
+
+    await sessionCtx.closeCaptureSession(liveSession);
+    assert.deepEqual([...activeRegistry.keys()], [], 'closeCaptureSession must release preview port');
+    const launchArgsAfterClose = applyRenderEgressProxyArgs(['--headless'], 'http://127.0.0.1:45123', activeRegistry);
+    assert.ok(launchArgsAfterClose.includes('--proxy-bypass-list=<-loopback>'));
   });
 
   it('enforces preview-only loopback, blocks IMDS/other loopback ports, and tunnels public HTTPS CONNECT in real headless Chrome', async (t) => {

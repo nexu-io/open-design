@@ -332,6 +332,7 @@ export type DnsCacheResolveOutcome =
       readonly ok: true;
       readonly address: string;
       readonly family: 4 | 6;
+      readonly addresses: readonly { readonly address: string; readonly family: 4 | 6 }[];
       readonly cacheHit: boolean;
     }
   | {
@@ -418,7 +419,13 @@ export class RenderEgressDnsCache {
     const cached = this.getValidCached(hostname, currentMs);
     if (cached) {
       if ('addresses' in cached) {
-        return { ok: true, address: cached.addresses[0].address, family: cached.addresses[0].family, cacheHit: true };
+        return {
+          ok: true,
+          address: cached.addresses[0].address,
+          family: cached.addresses[0].family,
+          addresses: cached.addresses,
+          cacheHit: true,
+        };
       }
       return { ok: false, reason: cached.reason, cacheHit: true };
     }
@@ -427,7 +434,13 @@ export class RenderEgressDnsCache {
     if (existingFlight) {
       const entry = await existingFlight;
       if ('addresses' in entry) {
-        return { ok: true, address: entry.addresses[0].address, family: entry.addresses[0].family, cacheHit: true };
+        return {
+          ok: true,
+          address: entry.addresses[0].address,
+          family: entry.addresses[0].family,
+          addresses: entry.addresses,
+          cacheHit: true,
+        };
       }
       return { ok: false, reason: entry.reason, cacheHit: true };
     }
@@ -500,10 +513,69 @@ export class RenderEgressDnsCache {
     this.inFlight.set(hostname, flight);
     const entry = await flight;
     if ('addresses' in entry) {
-      return { ok: true, address: entry.addresses[0].address, family: entry.addresses[0].family, cacheHit: false };
+      return {
+        ok: true,
+        address: entry.addresses[0].address,
+        family: entry.addresses[0].family,
+        addresses: entry.addresses,
+        cacheHit: false,
+      };
     }
     return { ok: false, reason: entry.reason, cacheHit: false };
   }
+}
+
+const LOG_SAFE_HOST_RE = /^[a-z0-9.-]{1,253}$/i;
+
+/**
+ * Strip paths, filenames, query strings, fragments, and credentials before logging blocked proxy targets.
+ * Returns only a validated `hostname` / `hostname:port` (or `[ipv6]:port`), or `undefined` for malformed inputs.
+ */
+export function sanitizeBlockedLogTarget(rawTarget?: string): string | undefined {
+  if (typeof rawTarget !== 'string') return undefined;
+  const trimmed = rawTarget.trim();
+  if (!trimmed || trimmed.length > 2_048 || /[\s\x00-\x1f\x7f]/.test(trimmed)) {
+    return undefined;
+  }
+
+  if (/^(?:https?|wss?):\/\//i.test(trimmed)) {
+    if (!URL.canParse(trimmed)) return undefined;
+    const parsed = new URL(trimmed);
+    if (!parsed.hostname) return undefined;
+    return parsed.host.toLowerCase();
+  }
+
+  if (trimmed.length > 260 || /[/\\@#?%]/.test(trimmed)) {
+    return undefined;
+  }
+
+  if (trimmed.startsWith('[')) {
+    const closeIdx = trimmed.indexOf(']');
+    if (closeIdx < 2) return undefined;
+    const ipv6 = trimmed.slice(1, closeIdx);
+    if (net.isIP(ipv6) !== 6) return undefined;
+    if (closeIdx === trimmed.length - 1) return `[${ipv6.toLowerCase()}]`;
+    if (trimmed[closeIdx + 1] !== ':') return undefined;
+    const portStr = trimmed.slice(closeIdx + 2);
+    if (!/^\d{1,5}$/.test(portStr)) return undefined;
+    const port = Number.parseInt(portStr, 10);
+    if (port < 1 || port > 65_535) return undefined;
+    return `[${ipv6.toLowerCase()}]:${port}`;
+  }
+
+  const colonIdx = trimmed.lastIndexOf(':');
+  if (colonIdx >= 0) {
+    if (colonIdx === 0 || trimmed.indexOf(':') !== colonIdx) return undefined;
+    const host = trimmed.slice(0, colonIdx);
+    const portStr = trimmed.slice(colonIdx + 1);
+    if (!LOG_SAFE_HOST_RE.test(host) || !/^\d{1,5}$/.test(portStr)) return undefined;
+    const port = Number.parseInt(portStr, 10);
+    if (port < 1 || port > 65_535) return undefined;
+    return `${host.toLowerCase()}:${port}`;
+  }
+
+  if (!LOG_SAFE_HOST_RE.test(trimmed)) return undefined;
+  return trimmed.toLowerCase();
 }
 
 function writeRawHttpError(socket: net.Socket, statusCode: number, statusText: string): void {
@@ -535,8 +607,8 @@ export async function startRenderEgressProxy(
   const connectFn: RenderEgressConnectFn = options.connectFn ?? ((target) => net.connect(target));
 
   const trackedSockets = new Set<net.Socket>();
-  const activeTunnels = new Set<net.Socket>();
   const uniqueHosts = new Set<string>();
+  let activeTunnelSlots = 0;
   let jobDnsLookups = 0;
   let isClosed = false;
 
@@ -558,10 +630,11 @@ export async function startRenderEgressProxy(
     if (reason === 'dns_rate_limited' || reason === 'dns_job_cap_exceeded' || reason === 'unique_host_cap_exceeded') {
       stats.dnsRateLimited += 1;
     }
+    const safeTarget = sanitizeBlockedLogTarget(target);
     options.logger?.warn('Blocked render egress request', {
       ...(options.jobId ? { jobId: options.jobId } : {}),
       reason,
-      ...(target ? { target: target.slice(0, 200) } : {}),
+      ...(safeTarget ? { target: safeTarget } : {}),
     });
   };
 
@@ -630,111 +703,178 @@ export async function startRenderEgressProxy(
         stats.uniqueHostsCount = uniqueHosts.size;
       }
 
-      if (activeTunnels.size >= maxConcurrentTunnels) {
-        recordBlock('tunnel_limit_exceeded', hostname);
+      if (activeTunnelSlots >= maxConcurrentTunnels) {
+        recordBlock('tunnel_limit_exceeded', `${hostname}:${parsed.port}`);
         writeRawHttpError(client, 503, 'Service Unavailable');
         return;
       }
 
-      const resolved = await dnsCache.resolve(hostname, {
-        canSpendJobLookup: () => jobDnsLookups < maxDnsLookupsPerJob,
-        onJobLookup: () => {
-          jobDnsLookups += 1;
-        },
-      });
-
-      if ('reason' in resolved) {
-        if (resolved.cacheHit) {
-          stats.dnsNegativeHits += 1;
-        } else if (resolved.reason !== 'dns_job_cap_exceeded' && resolved.reason !== 'dns_rate_limited') {
-          stats.dnsCacheMisses += 1;
-        }
-        recordBlock(resolved.reason, hostname);
-        if (resolved.reason === 'dns_job_cap_exceeded' || resolved.reason === 'dns_rate_limited') {
-          writeRawHttpError(client, 429, 'Too Many Requests');
-        } else if (resolved.reason === 'dns_lookup_failed') {
-          writeRawHttpError(client, 502, 'Bad Gateway');
-        } else {
-          writeRawHttpError(client, 403, 'Forbidden');
-        }
-        return;
-      }
-
-      if (resolved.cacheHit) {
-        stats.dnsCacheHits += 1;
-      } else {
-        stats.dnsCacheMisses += 1;
-      }
-
-      // Final defense-in-depth invariant right before opening any socket.
-      if (!isRenderEgressPublicIp(resolved.address)) {
-        recordBlock('non_public_ip', hostname);
-        writeRawHttpError(client, 403, 'Forbidden');
-        return;
-      }
-
-      if (isClosed || client.destroyed) {
-        if (!client.destroyed) client.destroy();
-        return;
-      }
-
-      const upstream = connectFn({
-        host: resolved.address,
-        port: parsed.port,
-        family: resolved.family,
-      });
-      trackSocket(upstream);
-      activeTunnels.add(upstream);
-
-      let settled = false;
-      const cleanupTunnel = () => {
-        activeTunnels.delete(upstream);
+      // Reserve a tunnel slot synchronously BEFORE awaiting DNS so bursts cannot overshoot maxConcurrentTunnels.
+      activeTunnelSlots += 1;
+      let slotReleased = false;
+      const releaseTunnelSlot = () => {
+        if (slotReleased) return;
+        slotReleased = true;
+        activeTunnelSlots = Math.max(0, activeTunnelSlots - 1);
       };
-      upstream.once('close', () => {
-        cleanupTunnel();
-        if (!client.destroyed) client.destroy();
-      });
-      client.once('close', () => {
-        cleanupTunnel();
-        if (!upstream.destroyed) upstream.destroy();
-      });
 
-      const connectTimer = setTimeout(() => {
-        if (!settled) {
-          settled = true;
-          stats.upstreamConnectErrors += 1;
-          writeRawHttpError(client, 504, 'Gateway Timeout');
-          upstream.destroy();
-        }
-      }, connectTimeoutMs);
-      connectTimer.unref?.();
+      let transferredSlotToDialer = false;
+      try {
+        const resolved = await dnsCache.resolve(hostname, {
+          canSpendJobLookup: () => jobDnsLookups < maxDnsLookupsPerJob,
+          onJobLookup: () => {
+            jobDnsLookups += 1;
+          },
+        });
 
-      upstream.once('error', () => {
-        clearTimeout(connectTimer);
-        if (!settled) {
-          settled = true;
-          stats.upstreamConnectErrors += 1;
-          writeRawHttpError(client, 502, 'Bad Gateway');
-        }
-        if (!upstream.destroyed) upstream.destroy();
-      });
-
-      upstream.once('connect', () => {
-        clearTimeout(connectTimer);
-        if (settled) return;
-        settled = true;
-        if (isClosed || client.destroyed) {
-          upstream.destroy();
+        if ('reason' in resolved) {
+          if (resolved.cacheHit) {
+            stats.dnsNegativeHits += 1;
+          } else if (resolved.reason !== 'dns_job_cap_exceeded' && resolved.reason !== 'dns_rate_limited') {
+            stats.dnsCacheMisses += 1;
+          }
+          recordBlock(resolved.reason, `${hostname}:${parsed.port}`);
+          if (resolved.reason === 'dns_job_cap_exceeded' || resolved.reason === 'dns_rate_limited') {
+            writeRawHttpError(client, 429, 'Too Many Requests');
+          } else if (resolved.reason === 'dns_lookup_failed') {
+            writeRawHttpError(client, 502, 'Bad Gateway');
+          } else {
+            writeRawHttpError(client, 403, 'Forbidden');
+          }
           return;
         }
-        stats.allowedTunnels += 1;
-        upstream.setTimeout(idleTimeoutMs, () => upstream.destroy());
-        client.setTimeout(idleTimeoutMs, () => client.destroy());
-        client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
-        if (head.length > 0) upstream.write(head);
-        upstream.pipe(client);
-        client.pipe(upstream);
-      });
+
+        if (resolved.cacheHit) {
+          stats.dnsCacheHits += 1;
+        } else {
+          stats.dnsCacheMisses += 1;
+        }
+
+        // Final defense-in-depth invariant right before opening any socket.
+        const candidates = resolved.addresses.filter((entry) => isRenderEgressPublicIp(entry.address));
+        if (candidates.length === 0 || candidates.length !== resolved.addresses.length) {
+          recordBlock('non_public_ip', `${hostname}:${parsed.port}`);
+          writeRawHttpError(client, 403, 'Forbidden');
+          return;
+        }
+
+        if (isClosed || client.destroyed) {
+          if (!client.destroyed) client.destroy();
+          return;
+        }
+
+        transferredSlotToDialer = true;
+        let settled = false;
+        let activeUpstream: net.Socket | null = null;
+
+        const finishWithError = (statusCode: number, statusText: string) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(connectTimer);
+          stats.upstreamConnectErrors += 1;
+          writeRawHttpError(client, statusCode, statusText);
+          if (activeUpstream && !activeUpstream.destroyed) activeUpstream.destroy();
+          releaseTunnelSlot();
+        };
+
+        const connectTimer = setTimeout(() => {
+          finishWithError(504, 'Gateway Timeout');
+        }, connectTimeoutMs);
+        connectTimer.unref?.();
+
+        client.once('close', () => {
+          settled = true;
+          clearTimeout(connectTimer);
+          if (activeUpstream && !activeUpstream.destroyed) activeUpstream.destroy();
+          releaseTunnelSlot();
+        });
+
+        const tryDialCandidate = (index: number) => {
+          if (settled || isClosed || client.destroyed) {
+            clearTimeout(connectTimer);
+            releaseTunnelSlot();
+            return;
+          }
+          const candidate = candidates[index];
+          if (!candidate) {
+            finishWithError(502, 'Bad Gateway');
+            return;
+          }
+
+          let upstream: net.Socket;
+          try {
+            upstream = connectFn({
+              host: candidate.address,
+              port: parsed.port,
+              family: candidate.family,
+            });
+          } catch {
+            // fail-open: advance to next validated pinned IP or return 502 if none remain.
+            if (index + 1 < candidates.length && !isClosed && !client.destroyed) {
+              tryDialCandidate(index + 1);
+            } else {
+              finishWithError(502, 'Bad Gateway');
+            }
+            return;
+          }
+          activeUpstream = upstream;
+          trackSocket(upstream);
+
+          let connected = false;
+
+          upstream.once('error', () => {
+            if (settled || connected) {
+              if (!upstream.destroyed) upstream.destroy();
+              return;
+            }
+            if (!upstream.destroyed) upstream.destroy();
+            if (index + 1 < candidates.length && !isClosed && !client.destroyed) {
+              tryDialCandidate(index + 1);
+            } else {
+              finishWithError(502, 'Bad Gateway');
+            }
+          });
+
+          upstream.once('close', () => {
+            if (activeUpstream === upstream) {
+              if (connected) {
+                releaseTunnelSlot();
+                if (!client.destroyed) client.destroy();
+              } else if (!settled) {
+                if (index + 1 < candidates.length && !isClosed && !client.destroyed) {
+                  tryDialCandidate(index + 1);
+                } else {
+                  finishWithError(502, 'Bad Gateway');
+                }
+              }
+            }
+          });
+
+          upstream.once('connect', () => {
+            clearTimeout(connectTimer);
+            if (settled || isClosed || client.destroyed) {
+              upstream.destroy();
+              releaseTunnelSlot();
+              return;
+            }
+            connected = true;
+            settled = true;
+            stats.allowedTunnels += 1;
+            upstream.setTimeout(idleTimeoutMs, () => upstream.destroy());
+            client.setTimeout(idleTimeoutMs, () => client.destroy());
+            client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+            if (head.length > 0) upstream.write(head);
+            upstream.pipe(client);
+            client.pipe(upstream);
+          });
+        };
+
+        tryDialCandidate(0);
+      } finally {
+        if (!transferredSlotToDialer) {
+          releaseTunnelSlot();
+        }
+      }
     })().catch(() => {
       writeRawHttpError(client, 502, 'Bad Gateway');
     });

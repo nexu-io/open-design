@@ -186,18 +186,83 @@ ${returnAnchor}`,
     source = replace(
       source,
       '  return {\n    args: chromeArgs,\n    executablePath: headlessShell,',
-      `  const effectiveChromeArgs = process.env.HYPERFRAMES_RENDER_EGRESS_PROXY_URL && typeof globalThis.__hfApplyRenderEgressProxyArgs === "function"
-    ? globalThis.__hfApplyRenderEgressProxyArgs([...chromeArgs], process.env.HYPERFRAMES_RENDER_EGRESS_PROXY_URL, globalThis.__hfRenderAllowedLoopbackHosts)
-    : chromeArgs;
+      `  let effectiveChromeArgs = chromeArgs;
+  if (process.env.HYPERFRAMES_RENDER_EGRESS_PROXY_URL) {
+    if (typeof globalThis.__hfApplyRenderEgressProxyArgs !== "function") {
+      throw new Error("RENDER_EGRESS_PROXY_HOOK_MISSING");
+    }
+    effectiveChromeArgs = globalThis.__hfApplyRenderEgressProxyArgs([...chromeArgs], process.env.HYPERFRAMES_RENDER_EGRESS_PROXY_URL, globalThis.__hfRenderAllowedLoopbackHosts);
+  }
   return {
     args: effectiveChromeArgs,
     executablePath: headlessShell,`,
     );
     source = replace(
       source,
-      'async function createCaptureSession(serverUrl, outputDir, options, onBeforeCapture = null, config) {',
       `async function createCaptureSession(serverUrl, outputDir, options, onBeforeCapture = null, config) {
-  globalThis.__hfRegisterRenderLoopbackPort?.(serverUrl);`,
+  if (!existsSync3(outputDir)) mkdirSync(outputDir, { recursive: true });`,
+      `async function createCaptureSession(serverUrl, outputDir, options, onBeforeCapture = null, config) {
+  const __hfReleaseSessionLoopback = globalThis.__hfRegisterRenderLoopbackPort?.(serverUrl) ?? (() => {});
+  try {
+  if (!existsSync3(outputDir)) mkdirSync(outputDir, { recursive: true });`,
+    );
+    source = replace(
+      source,
+      `  return constructCaptureSessionWithRollback({
+    browserLease,
+    serverUrl,
+    outputDir,
+    options,
+    onBeforeCapture,
+    config,
+    useDrawElement,
+    requiresWebGpu,
+    softwareWebGpu: usesSoftwareWebGpu(requiresWebGpu, gpuConfig)
+  });
+}`,
+      `  const __hfSession = await constructCaptureSessionWithRollback({
+    browserLease,
+    serverUrl,
+    outputDir,
+    options,
+    onBeforeCapture,
+    config,
+    useDrawElement,
+    requiresWebGpu,
+    softwareWebGpu: usesSoftwareWebGpu(requiresWebGpu, gpuConfig)
+  });
+  if (__hfSession && typeof __hfSession === "object") {
+    __hfSession.__hfReleaseLoopback = __hfReleaseSessionLoopback;
+  } else {
+    __hfReleaseSessionLoopback();
+  }
+  return __hfSession;
+  } catch (error) {
+    __hfReleaseSessionLoopback();
+    throw error;
+  }
+}`,
+    );
+    source = replace(
+      source,
+      `async function closeCaptureSession(session) {
+  if (session.chromeMemory) {`,
+      `async function closeCaptureSession(session) {
+  try {
+  if (session.chromeMemory) {`,
+    );
+    source = replace(
+      source,
+      `  session.isInitialized = false;
+}
+function prepareCaptureSessionForReuse(`,
+      `  session.isInitialized = false;
+  } finally {
+    session?.__hfReleaseLoopback?.();
+    if (session && typeof session === "object") session.__hfReleaseLoopback = void 0;
+  }
+}
+function prepareCaptureSessionForReuse(`,
     );
     source = replace(
       source,
@@ -214,7 +279,8 @@ ${returnAnchor}`,
       const actualPort = info.port;
       const url = \`http://localhost:\${actualPort}\`;
       const releaseLoopback = globalThis.__hfRegisterRenderLoopbackPort?.(actualPort) ?? (() => {});
-      server.once("close", releaseLoopback);
+      if (server.listening) server.once("close", releaseLoopback);
+      else releaseLoopback();
       resolve2({
         url,
         port: actualPort,
@@ -236,7 +302,8 @@ ${returnAnchor}`,
   const boundPort = await settleOnBrowserSafePort(server, host);
   if (host === "127.0.0.1" || host === "localhost") {
     const releaseLoopback = globalThis.__hfRegisterRenderLoopbackPort?.(boundPort) ?? (() => {});
-    server.once("close", releaseLoopback);
+    if (server.listening) server.once("close", releaseLoopback);
+    else releaseLoopback();
   }
   return boundPort;
 }`,
@@ -313,7 +380,8 @@ function recordSubTimelineWarning(session, timeoutMs) {
       }, reject);`,
     `      bound.then((boundPort) => {
         const releaseLoopback = globalThis.__hfRegisterRenderLoopbackPort?.(boundPort) ?? (() => {});
-        server.once("close", releaseLoopback);
+        if (server.listening) server.once("close", releaseLoopback);
+        else releaseLoopback();
         resolve11({
           url: \`http://localhost:\${boundPort}\`,
           port: boundPort,
