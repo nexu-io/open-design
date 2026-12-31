@@ -6,7 +6,7 @@ import type { AuthContext } from '../../src/contracts/auth.ts';
 import { ExportService, type ExportServiceDeps, type ExportJobRecord } from '../../src/services/export-service.ts';
 import { RedisEventBus, jobChannel } from '../../src/infra/redis.ts';
 
-function fixture(t: TestContext) {
+function fixture(t: TestContext, connected = true) {
   t.mock.method(Redis.prototype, 'connect', async () => {});
   const subscriptions: PromiseWithResolvers<void>[] = [];
   let client: Redis;
@@ -17,8 +17,10 @@ function fixture(t: TestContext) {
     return ack.promise;
   });
   const unsubscribe = t.mock.method(Redis.prototype, 'unsubscribe', async () => {});
+  const bus = new RedisEventBus('redis://127.0.0.1:6379');
+  if (connected) bus['sub'].emit('ready');
   return {
-    bus: new RedisEventBus('redis://127.0.0.1:6379'),
+    bus,
     subscriptions, subscribe, unsubscribe,
     send: () => client.emit('message', 'project', '{"change":1}'),
   };
@@ -95,7 +97,7 @@ it('keeps each lease until release and a replacement subscription survives an ou
 });
 
 it('tells reconnect listeners when the subscriber connection is ready again, not on the first connect (OPEND-6672)', async t => {
-  const { bus } = fixture(t);
+  const { bus } = fixture(t, false);
   const sub = (bus as unknown as { sub: Redis }).sub;
   const reconnected = t.mock.fn();
   const failing = t.mock.fn(() => { throw new Error('listener failed'); });
@@ -110,6 +112,43 @@ it('tells reconnect listeners when the subscriber connection is ready again, not
   releaseFailing();
   sub.emit('ready');
   assert.equal(reconnected.mock.callCount(), 1);
+});
+
+it('keeps cancelled subscriptions out of both real ioredis queues while disconnected', async t => {
+  t.mock.method(Redis.prototype, 'connect', async () => {});
+  const bus = new RedisEventBus('redis://127.0.0.1:6379');
+  const sub = bus['sub'];
+  sub.emit('ready');
+  sub.emit('close');
+  const channel = 'om:mcp:cancel:session';
+  const subscribe = t.mock.method(sub, 'subscribe');
+  for (let i = 0; i < 100; i++) {
+    const controller = new AbortController();
+    const pending = bus.subscribe(channel, () => {}, { signal: controller.signal });
+    controller.abort();
+    await assert.rejects(pending, { name: 'AbortError' });
+  }
+  assert.equal(bus['channels'].size, 0);
+  assert.equal(bus['deferredSubscriptions'].size, 0);
+  assert.equal(sub['commandQueue'].length, 0);
+  assert.equal(sub['offlineQueue'].length, 0);
+  assert.equal(subscribe.mock.callCount(), 0);
+
+  const listener = t.mock.fn();
+  const ack = Promise.withResolvers<number>();
+  subscribe.mock.mockImplementation(() => ack.promise);
+  const first = bus.subscribe(channel, listener);
+  const second = bus.subscribe(channel, listener);
+  assert.equal(subscribe.mock.callCount(), 0);
+  sub.emit('ready');
+  assert.deepEqual(subscribe.mock.calls.map(call => call.arguments), [[channel]]);
+  ack.resolve(1);
+  const releases = await Promise.all([first, second]);
+  sub.emit('message', channel, '{"requestId":42}');
+  assert.deepEqual(listener.mock.calls.map(call => call.arguments), [[{ requestId: 42 }, channel]]);
+  t.mock.method(sub, 'unsubscribe', async () => 0);
+  await Promise.all(releases.map(release => release()));
+  assert.equal(bus['channels'].size, 0);
 });
 
 function exportFixture(t: TestContext) {
@@ -140,6 +179,24 @@ it('detaches each timed-out export listener and ACK waiter even if Redis never r
     assert.equal((await result).state, 'running');
   }
   assert.equal(f.subscriptions.length, 1);
+});
+
+it('prunes empty online channels after a stalled ACK without unsubscribing replacements', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { bus, subscriptions, unsubscribe } = fixture(t);
+  const controller = new AbortController();
+  const abandoned = bus.subscribe('project', () => {}, { signal: controller.signal });
+  controller.abort();
+  await assert.rejects(abandoned, { name: 'AbortError' });
+  t.mock.timers.tick(1000);
+  assert.equal(bus['channels'].size, 0);
+  const active = bus.subscribe('project', () => {});
+  subscriptions[0].resolve();
+  subscriptions[1].resolve();
+  const release = await active;
+  assert.equal(unsubscribe.mock.callCount(), 0);
+  await release();
+  assert.equal(unsubscribe.mock.callCount(), 1);
 });
 
 it('cancels shared export waits independently and unsubscribes once after an orphaned ACK', async t => {

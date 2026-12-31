@@ -172,7 +172,8 @@ export class RedisEventBus implements EventBus {
   private readonly channels = new Map<string, EventBusChannel>();
   private readonly reconnectListeners = new Set<() => void>();
   private subscriberWasReady = false;
-  private subscriberOffline = false;
+  private subscriberOffline = true;
+  private readonly deferredSubscriptions = new Map<string, PromiseWithResolvers<unknown>>();
 
   constructor(redisUrl: string) {
     this.pub = createRedisClient(redisUrl, 'command');
@@ -188,6 +189,11 @@ export class RedisEventBus implements EventBus {
     this.sub.on('end', disconnect);
     this.sub.on('ready', () => {
       this.subscriberOffline = false;
+      // ioredis restores previous subscriptions. Only issue new ones that survived the outage.
+      for (const [channel, ack] of this.deferredSubscriptions) {
+        this.deferredSubscriptions.delete(channel);
+        ack.resolve(this.subscribeChannel(channel));
+      }
       // ioredis subscribes the channels again after a reconnect, but messages published while it was
       // disconnected are gone; listeners use this to read what they missed.
       if (this.subscriberWasReady) {
@@ -225,19 +231,36 @@ export class RedisEventBus implements EventBus {
     return observeDependencyOp('redis', 'publish', () => this.pub.publish(channel, serialized));
   }
 
+  private subscribeChannel(channel: string): Promise<unknown> {
+    if (!this.subscriberOffline) return observeDependencyOp('redis', 'subscribe', () => this.sub.subscribe(channel));
+    // Do not put transient requests in ioredis's uncancellable offline queue.
+    const ack = Promise.withResolvers<unknown>();
+    this.deferredSubscriptions.set(channel, ack);
+    return ack.promise;
+  }
+
   async subscribe(
     channel: string, listener: EventBusListener, { signal }: { signal?: AbortSignal } = {},
   ): Promise<() => Promise<void>> {
     signal?.throwIfAborted();
     let bucket = this.channels.get(channel);
     if (!bucket) {
-      const ready = observeDependencyOp('redis', 'subscribe', () => this.sub.subscribe(channel));
+      const ready = this.subscribeChannel(channel);
+      let pruneTimer: NodeJS.Timeout | undefined;
       bucket = new EventBusChannel(async state => {
-        // While connected, a retry can share the outstanding SUBSCRIBE. Offline ACKs may never arrive.
-        if (state === 'pending' && !this.subscriberOffline) return;
         const current = this.channels.get(channel);
         if (current && current !== bucket) return;
+        if (state === 'pending' && current && !this.subscriberOffline) {
+          // Allow immediate retries to share an outstanding ACK, even if Redis never answers.
+          pruneTimer ??= setTimeout(() => {
+            pruneTimer = undefined;
+            if (this.channels.get(channel) === current && !current.listeners.size) this.channels.delete(channel);
+          }, 1000).unref();
+          return;
+        }
+        clearTimeout(pruneTimer);
         this.channels.delete(channel);
+        this.deferredSubscriptions.delete(channel);
         // A pruned channel can still receive a late ACK. Never unsubscribe its replacement.
         if (state === 'acknowledged') await observeDependencyOp('redis', 'unsubscribe', () => this.sub.unsubscribe(channel));
       }, ready);
@@ -299,6 +322,8 @@ export class RedisEventBus implements EventBus {
   }
 
   async close(): Promise<void> {
+    for (const ack of this.deferredSubscriptions.values()) ack.reject(new Error('Redis event bus closed'));
+    this.deferredSubscriptions.clear();
     this.channels.clear();
     await Promise.allSettled([this.sub.quit(), this.pub.quit()]);
   }

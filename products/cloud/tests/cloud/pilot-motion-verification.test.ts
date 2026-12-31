@@ -112,6 +112,39 @@ describe('Pilot Motion verification', () => {
     assert.ok(standalone.diagnostics.some(d => d.code === 'standalone_composition_wrapped_in_template'));
   });
 
+  it('checks assets and template roles in mounted scenes outside compositions in both scopes', async () => {
+    const compositionPath = 'scenes/intro.html';
+    const root = still.replace('</div>', `<div id="host" data-composition-id="intro" data-composition-src="${compositionPath}"></div></div>`);
+    for (const image of ['<img src="gone.png">', '']) {
+      const child = scene.replace('<div ', '<div data-no-timeline ').replace('</div>', image + '</div>');
+      const verify = verification({ 'index.html': root, [compositionPath]: `<template>${child}</template>` });
+      for (const params of [{}, { compositionPath }]) {
+        const result = await verify(params);
+        assert.equal(result.ok, !image, JSON.stringify(result.diagnostics));
+        assert.ok(Array.isArray(result.diagnostics));
+        assert.ok(!result.diagnostics.some(d => d.code === 'standalone_composition_wrapped_in_template'));
+        if (image) assert.ok(result.diagnostics.some(d =>
+          d.file === compositionPath && d.code === 'missing_local_asset' && d.message.includes('gone.png')));
+      }
+    }
+  });
+
+  it('follows nested relative mounts once, ignoring cycles, comments and unrelated HTML', async () => {
+    const mount = (src: string) => `<div id="host" data-composition-id="intro" data-composition-src="${src}"></div>`;
+    const child = (src: string) => '<template>' + scene.replace('<div ', '<div data-no-timeline ')
+      .replace('</div>', mount(src) + '</div>') + '</template>';
+    const files = {
+      'index.html': still.replace('</div>', mount('scenes/a.html') + '<!--' + mount('old.html') + '--></div>'),
+      'scenes/a.html': child('../partials/b.html'),
+      'partials/b.html': child('../scenes/a.html'),
+      'unused.html': '<img src="gone.png">',
+    };
+    const full = await lintProjectInMemory(snapshot(files));
+    assert.deepEqual(full.results.map(r => r.file), ['index.html', 'scenes/a.html', 'partials/b.html']);
+    assert.equal(full.errorCount, 0, JSON.stringify(full.diagnostics));
+    assert.equal((await verification(files)({ compositionPath: 'partials/b.html' })).ok, true);
+  });
+
   it('skips root rules on snippets without dropping missing assets from scoped diagnostics', async () => {
     const compositionPath = 'compositions/fragment.html';
     const verify = verification({ 'index.html': still, [compositionPath]: '<img src="missing.png">' });
@@ -145,7 +178,7 @@ describe('Pilot Motion verification', () => {
     const orphan = 'compositions/orphan.html';
     const broken = '<template>' + scene.replace('</div>', '<div data-composition-src="missing.html"></div></div>') + '</template>';
     const files = {
-      'index.html': still.replace('</div>', `<div data-composition-src="${child}"></div></div>`),
+      'index.html': still.replace('</div>', `<div id="host" data-composition-id="intro" data-composition-src="${child}"></div></div>`),
       [child]: broken,
       [orphan]: broken,
     };
@@ -156,6 +189,7 @@ describe('Pilot Motion verification', () => {
     assert.ok(Array.isArray(full.diagnostics));
     const errors = full.diagnostics.filter(d => d.code === 'missing_or_empty_sub_composition');
     assert.deepEqual(errors.map(d => d.file).sort(), [child, orphan]);
+    assert.equal((await verify({ compositionPath: 'index.html' })).ok, true);
     for (const compositionPath of [child, orphan]) {
       const scoped = await verify({ compositionPath });
       assert.equal(scoped.blocksRender, true);

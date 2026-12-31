@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
+import type { Redis } from 'ioredis';
 import {
   WebStandardStreamableHTTPServerTransport,
   createMcpHandler,
@@ -53,30 +54,76 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]', '::1']);
 // Redis-Backed Multi-Replica `Mcp-Session-Id` Store (Zero Sticky Sessions)
 // ---------------------------------------------------------------------------
 
+type SessionOwner = Pick<AuthContext, 'workspaceId' | 'userId'>;
+type Selection = { projectId: string; sessionId: string };
+type RequestSession = McpSessionState & { requestRevision: number };
+
 export interface McpSessionStore {
+  /** Atomically touch an owned session and order concurrent POSTs across replicas. */
+  beginRequest(sessionId: string, owner: SessionOwner): Promise<RequestSession | null>;
+  /** Only apply a selection if its session still exists and no newer selection has won. */
+  bindSelection(session: RequestSession, selection: Selection): Promise<void>;
   get(sessionId: string): Promise<McpSessionState | null>;
   set(state: McpSessionState, ttlSec?: number): Promise<void>;
   delete(sessionId: string): Promise<boolean>;
 }
 
+// Read and patch the live value in one Redis operation. A ping advances requestRevision
+// but leaves selectionRevision alone, so it cannot suppress an in-flight selection.
+const BEGIN_REQUEST = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return nil end
+local ok, state = pcall(cjson.decode, raw)
+if not ok or type(state) ~= 'table' then return nil end
+if state.workspaceId ~= ARGV[1] or state.userId ~= ARGV[2] then return nil end
+state.requestRevision = (state.requestRevision or 0) + 1
+state.lastSeenAt = tonumber(ARGV[3])
+local updated = cjson.encode(state)
+redis.call('SET', KEYS[1], updated, 'EX', ARGV[4])
+return updated
+`;
+
+const BIND_SELECTION = `
+local raw = redis.call('GET', KEYS[1])
+if not raw then return end
+local state = cjson.decode(raw)
+local revision = tonumber(ARGV[1])
+if (state.selectionRevision or 0) >= revision then return end
+state.selectionRevision = revision
+state.boundProjectId = ARGV[2]
+state.boundSessionId = ARGV[3]
+redis.call('SET', KEYS[1], cjson.encode(state), 'KEEPTTL')
+`;
+
+type SessionRedis = Pick<Redis, 'get' | 'set' | 'del' | 'eval'>;
+
 export class RedisMcpSessionStore implements McpSessionStore {
-  private readonly redis: {
-    get(key: string): Promise<string | null>;
-    set(key: string, value: string, mode: 'EX', duration: number): Promise<unknown>;
-    del(key: string): Promise<number>;
-  };
+  private readonly redis: SessionRedis;
   private readonly defaultTtlSec: number;
 
   constructor(
-    redis: {
-      get(key: string): Promise<string | null>;
-      set(key: string, value: string, mode: 'EX', duration: number): Promise<unknown>;
-      del(key: string): Promise<number>;
-    },
+    redis: SessionRedis,
     defaultTtlSec = DEFAULT_MCP_SESSION_TTL_SEC,
   ) {
     this.redis = redis;
     this.defaultTtlSec = defaultTtlSec;
+  }
+
+  async beginRequest(sessionId: string, owner: SessionOwner): Promise<RequestSession | null> {
+    let key: string;
+    try {
+      key = mcpSessionKey(sessionId);
+    } catch {
+      return null;
+    }
+    const raw = await this.redis.eval(BEGIN_REQUEST, 1, key, owner.workspaceId, owner.userId,
+      Date.now(), Math.max(60, Math.floor(this.defaultTtlSec)));
+    return typeof raw === 'string' ? JSON.parse(raw) as RequestSession : null;
+  }
+
+  async bindSelection(session: RequestSession, selection: Selection): Promise<void> {
+    await this.redis.eval(BIND_SELECTION, 1, mcpSessionKey(session.sessionId),
+      session.requestRevision, selection.projectId, selection.sessionId);
   }
 
   async get(sessionId: string): Promise<McpSessionState | null> {
@@ -113,26 +160,54 @@ export class RedisMcpSessionStore implements McpSessionStore {
 }
 
 export class InMemoryMcpSessionStore implements McpSessionStore {
-  private readonly map = new Map<string, { state: McpSessionState; expiresAt: number }>();
+  private readonly map = new Map<string, {
+    state: McpSessionState;
+    expiresAt: number;
+    requestRevision: number;
+    selectionRevision: number;
+  }>();
   private readonly defaultTtlSec: number;
 
   constructor(defaultTtlSec = DEFAULT_MCP_SESSION_TTL_SEC) {
     this.defaultTtlSec = defaultTtlSec;
   }
 
-  async get(sessionId: string): Promise<McpSessionState | null> {
+  private liveEntry(sessionId: string) {
     const entry = this.map.get(sessionId);
     if (!entry) return null;
     if (Date.now() >= entry.expiresAt) {
       this.map.delete(sessionId);
       return null;
     }
-    return { ...entry.state };
+    return entry;
+  }
+
+  async get(sessionId: string): Promise<McpSessionState | null> {
+    const entry = this.liveEntry(sessionId);
+    return entry && { ...entry.state };
+  }
+
+  async beginRequest(sessionId: string, owner: SessionOwner): Promise<RequestSession | null> {
+    const entry = this.liveEntry(sessionId);
+    if (!entry || entry.state.workspaceId !== owner.workspaceId || entry.state.userId !== owner.userId) return null;
+    entry.state.lastSeenAt = Date.now();
+    entry.expiresAt = entry.state.lastSeenAt + Math.max(1, this.defaultTtlSec) * 1000;
+    return { ...entry.state, requestRevision: ++entry.requestRevision };
+  }
+
+  async bindSelection(session: RequestSession, selection: Selection): Promise<void> {
+    const entry = this.liveEntry(session.sessionId);
+    if (!entry || entry.selectionRevision >= session.requestRevision) return;
+    entry.selectionRevision = session.requestRevision;
+    entry.state.boundProjectId = selection.projectId;
+    entry.state.boundSessionId = selection.sessionId;
   }
 
   async set(state: McpSessionState, ttlSec = this.defaultTtlSec): Promise<void> {
     this.map.set(state.sessionId, {
       state: { ...state },
+      requestRevision: 0,
+      selectionRevision: 0,
       expiresAt: Date.now() + Math.max(1, ttlSec) * 1000,
     });
   }
@@ -337,6 +412,16 @@ interface InFlightSession {
   stopListening?: () => void;
 }
 
+function abortRequests(requests: InFlightSession['requests'], payload: unknown, reason?: string) {
+  if (!payload || typeof payload !== 'object') return;
+  if ('sessionDeleted' in payload && payload.sessionDeleted === true) {
+    for (const controller of requests.values()) controller.abort();
+  } else if ('requestId' in payload) {
+    const { requestId } = payload;
+    if (typeof requestId === 'string' || typeof requestId === 'number') requests.get(requestId)?.abort(reason);
+  }
+}
+
 function mcpCancelChannel(sessionId: string): string {
   return `om:mcp:cancel:${sessionId}`;
 }
@@ -367,13 +452,18 @@ export class McpStreamableHttpHandler {
     const controller = new AbortController();
     const { signal } = controller;
     const subscription = eventBus.subscribe(mcpCancelChannel(sessionId), payload => {
-      if (!payload || typeof payload !== 'object' || !('requestId' in payload)) return;
-      const { requestId } = payload;
-      if (typeof requestId === 'string' || typeof requestId === 'number') requests.get(requestId)?.abort();
+      abortRequests(requests, payload);
     }, { signal }).catch(() => {
       if (!signal.aborted) logger?.warn('mcp_cancel_subscribe_failed');
       return undefined;
     });
+    // A DELETE published before SUBSCRIBE was acknowledged could not reach this replica.
+    // Check once after registration without delaying dispatch or subscription cleanup.
+    void subscription.then(async unsubscribe => {
+      if (unsubscribe && !signal.aborted && !await this.deps.sessionStore.get(sessionId)) {
+        abortRequests(requests, { sessionDeleted: true });
+      }
+    }).catch(() => logger?.warn('mcp_session_recheck_failed'));
     return () => {
       // Detach before Redis ACK, and release even for buses that ignore the signal.
       controller.abort();
@@ -403,10 +493,11 @@ export class McpStreamableHttpHandler {
     };
   }
 
-  private async cancelRequest(sessionId: string, requestId: RequestId, reason?: string) {
-    this.inFlight.get(sessionId)?.requests.get(requestId)?.abort(reason);
+  private async cancelRequests(sessionId: string, payload: { requestId: RequestId } | { sessionDeleted: true }, reason?: string) {
+    const session = this.inFlight.get(sessionId);
+    if (session) abortRequests(session.requests, payload, reason);
     try {
-      await this.deps.eventBus?.publish(mcpCancelChannel(sessionId), { requestId });
+      await this.deps.eventBus?.publish(mcpCancelChannel(sessionId), payload);
     } catch {
       this.deps.logger?.warn('mcp_cancel_publish_failed');
     }
@@ -533,6 +624,7 @@ export class McpStreamableHttpHandler {
     const isInit = isInitializeRequest(parsedBody);
     let sessionState: McpSessionState | null = null;
     let newlyCreatedSessionId: string | null = null;
+    let onBindSelection: ((selection: Selection) => Promise<void>) | undefined;
 
     if (isInit) {
       const params = (parsedBody as { params?: Record<string, unknown> }).params ?? {};
@@ -560,22 +652,11 @@ export class McpStreamableHttpHandler {
         lastSeenAt: now,
       };
     } else if (incomingSessionId) {
-      sessionState = await this.loadOwnedSession(incomingSessionId, auth);
-      if (!sessionState) {
-        return jsonRpcErrorResponse(404, -32001, 'Session not found');
-      }
-      sessionState.lastSeenAt = Date.now();
-      await this.deps.sessionStore.set(sessionState, DEFAULT_MCP_SESSION_TTL_SEC);
+      const session = await this.deps.sessionStore.beginRequest(incomingSessionId, auth);
+      if (!session) return jsonRpcErrorResponse(404, -32001, 'Session not found');
+      sessionState = session;
+      onBindSelection = selection => this.deps.sessionStore.bindSelection(session, selection);
     }
-
-    const onBindSelection = sessionState
-      ? async (selection: { projectId: string; sessionId: string }) => {
-          sessionState!.boundProjectId = selection.projectId;
-          sessionState!.boundSessionId = selection.sessionId;
-          sessionState!.lastSeenAt = Date.now();
-          await this.deps.sessionStore.set(sessionState!, DEFAULT_MCP_SESSION_TTL_SEC);
-        }
-      : undefined;
 
     const hostedOpenGame = this.deps.config.APP_PRODUCT === 'opengame' && auth.authMethod !== 'pilot_turn';
     const templatePresentation =
@@ -600,7 +681,7 @@ export class McpStreamableHttpHandler {
 
     if (sessionId) {
       server.setNotificationHandler('notifications/cancelled', ({ params }) => {
-        if (params.requestId !== undefined) void this.cancelRequest(sessionId, params.requestId, params.reason);
+        if (params.requestId !== undefined) void this.cancelRequests(sessionId, { requestId: params.requestId }, params.reason);
       });
     }
 
@@ -764,6 +845,7 @@ export class McpStreamableHttpHandler {
       return jsonRpcErrorResponse(404, -32001, 'Session not found');
     }
     await this.deps.sessionStore.delete(session.sessionId);
+    await this.cancelRequests(session.sessionId, { sessionDeleted: true });
     return new Response(null, { status: 204 });
   }
 }

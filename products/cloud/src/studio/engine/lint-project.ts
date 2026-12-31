@@ -352,11 +352,11 @@ function lintStylesheetAndMaskAssetsVirtual(
   return findings;
 }
 
-function lintMultipleRootCompositionsVirtual(project: VirtualProjectReader): HyperframeLintFinding[] {
+function lintMultipleRootCompositionsVirtual(project: VirtualProjectReader, mounted: ReadonlySet<string>): HyperframeLintFinding[] {
   const rootComps: string[] = [];
   for (const file of project.listFiles()) {
     if (file.path.includes('/') || !file.path.endsWith('.html') || file.path.startsWith('._')) continue;
-    if (PAGES_OPENED_BESIDE_INDEX.has(file.path)) continue;
+    if (mounted.has(file.path) || PAGES_OPENED_BESIDE_INDEX.has(file.path)) continue;
     const html = project.readText(file.path);
     if (html && /data-composition-id/i.test(html)) {
       rootComps.push(file.path);
@@ -405,20 +405,32 @@ function lintBlankRootWithStandaloneVirtual(
   ];
 }
 
-function lintMissingOrEmptySubCompositionsVirtual(
-  project: VirtualProjectReader,
-  sources: HtmlSourceEntry[],
-): HyperframeLintFinding[] {
-  const visited = new Set<string>();
+function collectCompositionGraph(project: VirtualProjectReader, entry: HtmlSourceEntry, standalone: boolean) {
+  const sources = new Map<string, HtmlSourceEntry>();
+  const mounted = new Set<string>();
   const findings: HyperframeLintFinding[] = [];
-  const subSrcRe = /\bdata-composition-src\s*=\s*(?:"([^"]+)"|'([^']+)')/gi;
+  const add = (file: string, html: string) => {
+    sources.set(file, { html, compSrcPath: file === 'index.html' ? undefined : file });
+  };
+  const index = standalone ? null : project.readText('index.html');
+  if (index !== null) add('index.html', index);
+  sources.set(entry.compSrcPath ?? 'index.html', entry);
+  if (!standalone) {
+    // Keep linting library compositions even when the current timeline does not mount them.
+    for (const { path } of project.listFiles()) {
+      if (!isSubCompositionPath(path) || sources.has(path)) continue;
+      const html = project.readText(path);
+      if (html !== null) add(path, html);
+    }
+  }
 
-  const walk = (html: string, containingPath: string) => {
-    if (visited.has(containingPath)) return;
-    visited.add(containingPath);
+  // Map iteration visits newly discovered targets once, including nested and cyclic mounts.
+  for (const [containingPath, { html }] of sources) {
+    if (!/data-composition-src/i.test(html)) continue;
     const references = new Set<string>();
-    for (const match of html.matchAll(subSrcRe)) {
-      const srcPath = (match[1] ?? match[2] ?? '').trim();
+    const mounts = querySelectorAllDeep(parseHTMLContent(html), '[data-composition-src]');
+    for (const mount of mounts) {
+      const srcPath = mount.getAttribute('data-composition-src')?.trim();
       if (!srcPath || isPlaceholder(srcPath) || isRemoteOrInlineUrl(srcPath)) continue;
       const normalized = resolveCompositionReference(project, containingPath, decodedUrlPath(srcPath));
       if (references.has(normalized ?? srcPath)) continue;
@@ -434,6 +446,8 @@ function lintMissingOrEmptySubCompositionsVirtual(
         });
         continue;
       }
+      if (normalized !== 'index.html') mounted.add(normalized);
+      if (!sources.has(normalized)) add(normalized, subHtml);
       const validity = checkSubCompositionUsability(subHtml, parseHTMLContent);
       if (!validity.ok) {
         findings.push({
@@ -443,14 +457,10 @@ function lintMissingOrEmptySubCompositionsVirtual(
           message: `data-composition-src references "${srcPath}", but ${validity.detail ?? 'the file is empty or invalid'}.`,
           fixHint: `Write valid HTML into "${srcPath}" containing an element with data-composition-id, data-width, and data-height.`,
         });
-        continue;
       }
-      walk(subHtml, normalized);
     }
-  };
-  // Full lint includes unmounted compositions. Also follow mounts outside compositions/.
-  for (const { html, compSrcPath } of sources) walk(html, compSrcPath ?? 'index.html');
-  return findings;
+  }
+  return { sources: [...sources.values()], mounted, findings };
 }
 
 function lintDuplicateAudioTracksVirtual(
@@ -671,25 +681,17 @@ export async function lintProjectInMemory(
   const standalone = options.entryFile !== undefined;
   const scoped = options.compositionPath !== undefined;
   const entry = { html: rootHtml, compSrcPath: entryFile === 'index.html' ? undefined : entryFile };
-  const projectSources: HtmlSourceEntry[] = [entry];
-  if (!standalone) {
-    for (const { path } of project.listFiles()) {
-      if (path === entryFile || (path !== 'index.html' && !isSubCompositionPath(path))) continue;
-      const html = project.readText(path);
-      if (html !== null) projectSources.push({ html, compSrcPath: path === 'index.html' ? undefined : path });
-    }
-  }
-
-  const sources = scoped ? [entry] : projectSources;
-  const checkProject = !standalone && entryFile === 'index.html';
-  // Run the existing recursive walk before costly script analysis. Keep diagnostic order below.
   const duplicateAudio = lintDuplicateAudioTracksVirtual(project, rootHtml, entryFile);
+  const graph = readCompositionTree(() => collectCompositionGraph(project, entry, standalone));
+  const projectSources = standalone ? [entry] : graph.sources;
+  const sources = scoped ? [entry] : projectSources;
+  const checkProject = !standalone && !scoped;
   const projectFontFamilies = extractDeclaredFontFamilies(project, projectSources);
   const results: ProjectLintResult['results'] = [];
 
   for (const { html, compSrcPath } of sources) {
     const file = compSrcPath ?? 'index.html';
-    const isSubComposition = !standalone && isSubCompositionPath(file);
+    const isSubComposition = !standalone && (graph.mounted.has(file) || isSubCompositionPath(file));
     if (isSubComposition && isSnippetFragment(html)) {
       // Fragments have no composition root, but a scoped fragment still owns its asset diagnostics.
       if (scoped) results.push({
@@ -715,10 +717,10 @@ export async function lintProjectInMemory(
     ...(standalone || checkProject ? lintProjectAudioFilesVirtual(project, projectSources) : []),
     ...lintMissingMediaAssetsVirtual(project, sources),
     ...lintStylesheetAndMaskAssetsVirtual(project, sources),
-    ...(checkProject ? lintMultipleRootCompositionsVirtual(project) : []),
+    ...(checkProject ? lintMultipleRootCompositionsVirtual(project, graph.mounted) : []),
     ...(checkProject ? lintBlankRootWithStandaloneVirtual(rootHtml, projectSources) : []),
     ...duplicateAudio,
-    ...lintMissingOrEmptySubCompositionsVirtual(project, sources),
+    ...(scoped ? graph.findings.filter(finding => finding.file === entryFile) : graph.findings),
     ...lintVideoMetadataVirtual(project, sources),
   ];
 

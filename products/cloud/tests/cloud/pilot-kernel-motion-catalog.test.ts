@@ -262,7 +262,7 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
     });
   }
 
-  async function startHttpExportWaits(t: TestContext, eventBus?: EventBus) {
+  async function startHttpExportWaits(t: TestContext, eventBus?: EventBus, waitMs = 45_000) {
     const auth = makePilotAuth();
     const projectId = 'p1';
     const exportJobId = '44444444-4444-4444-8444-444444444444';
@@ -277,7 +277,9 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
     const wait = t.mock.method(service, 'waitForExport');
     t.mock.method(service, 'getExport', async () => ({ id: exportJobId, projectId, state: 'running' } as ExportJobRecord));
     const ports = createMcpDomainPorts({
-      workspace: { getProject: async () => ({ id: projectId, revision: 'a'.repeat(64), currentVersionId: 'v1' }) },
+      workspace: { getProject: async (_auth: AuthContext, id: string) => ({
+        id, sessionId: 'session-' + id, revision: 'a'.repeat(64), currentVersionId: 'v1',
+      }) },
       files: { listFiles: async () => [] },
       assetNames: { readAssetNames: async () => ({ assetNames: {} }) },
       exports: service,
@@ -298,9 +300,12 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
         method: 'POST', signal: t.signal, body: JSON.stringify(body),
         headers: { 'content-type': 'application/json', ...(sessionId && { 'mcp-session-id': sessionId }) },
       });
-      return { handler, post };
+      const remove = (sessionId: string) => fetch(`http://127.0.0.1:${address.port}/mcp`, {
+        method: 'DELETE', signal: t.signal, headers: { 'mcp-session-id': sessionId },
+      });
+      return { handler, post, remove };
     };
-    const { handler, post } = await startReplica();
+    const { handler, post, remove } = await startReplica();
     const initialize = async () => {
       const res = await post({ jsonrpc: '2.0', id: 0, method: 'initialize', params: {
         protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' },
@@ -312,15 +317,83 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
     const session = await initialize();
     const other = await initialize();
     const call = (id: string | number) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: {
-      name: 'opendesign_project_read', arguments: { studio: 'motion', action: 'get', projectId, exportJobId, waitMs: 45_000 },
+      name: 'opendesign_project_read', arguments: { studio: 'motion', action: 'get', projectId, exportJobId, waitMs },
     } });
     const cancel = (requestId: string | number) => ({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId } });
     const pending = post([call(1), call('1')], session);
     const earlyResponse = await Promise.race([subscribed.promise, pending]);
     if (earlyResponse) assert.fail(await earlyResponse.text());
     const signals = wait.mock.calls.map(call => call.arguments[2]?.signal);
-    return { handler, post, startReplica, signals, session, other, cancel, pending, released };
+    return { handler, post, remove, startReplica, signals, session, sessionStore, other, cancel, pending, released };
   }
+
+  it('orders overlapping selections by request start and never writes back a deleted session', async () => {
+    const store = new InMemoryMcpSessionStore();
+    const auth = makePilotAuth();
+    const sessionId = 'mcp';
+    await store.set({
+      sessionId, workspaceId: auth.workspaceId, userId: auth.userId, protocolVersion: '2025-11-25',
+      supportsMcpAppsUi: false, createdAt: Date.now(), lastSeenAt: Date.now(),
+    });
+    const older = await store.beginRequest(sessionId, auth);
+    const newer = await store.beginRequest(sessionId, auth);
+    assert.ok(older && newer);
+    await store.beginRequest(sessionId, auth); // A ping must not supersede either selection.
+    await store.bindSelection(newer, { projectId: 'p2', sessionId: 'second' });
+    await store.bindSelection(older, { projectId: 'p1', sessionId: 'first' });
+    assert.equal((await store.get(sessionId))?.boundProjectId, 'p2');
+    assert.equal((await store.get(sessionId))?.boundSessionId, 'second');
+    const late = await store.beginRequest(sessionId, auth);
+    assert.ok(late);
+    await store.delete(sessionId);
+    await store.bindSelection(late, { projectId: 'p3', sessionId: 'third' });
+    assert.equal(await store.beginRequest(sessionId, auth), null);
+  });
+
+  for (const remote of [false, true]) {
+    it(`deleting a session ${remote ? 'on another replica' : 'locally'} ends export waits and keeps ping at 404`,
+      { timeout: 5000 }, async t => {
+        const f = await startHttpExportWaits(t, remote ? createMemorySuperAgentClusterHub().eventBus : undefined, 1000);
+        const replica = remote ? await f.startReplica() : f;
+        assert.equal((await replica.remove(f.session)).status, 204);
+        assert.equal(await f.sessionStore.get(f.session), null);
+        await f.pending;
+        assert.equal((await f.post({ jsonrpc: '2.0', id: 3, method: 'ping' }, f.session)).status, 404);
+        assert.deepEqual(f.signals.map(signal => signal?.aborted), [true, true]);
+        assert.equal(f.released.mock.callCount(), 2);
+      });
+  }
+
+  it('catches deletion on another replica before the cancellation subscription is ready', { timeout: 5000 }, async t => {
+    const ack = Promise.withResolvers<void>();
+    const f = await startHttpExportWaits(t, {
+      subscribe: async () => { await ack.promise; return async () => {}; },
+      publish: async () => 0,
+    }, 1000);
+    const replica = await f.startReplica();
+    assert.equal((await replica.remove(f.session)).status, 204);
+    ack.resolve();
+    await f.pending;
+    assert.deepEqual(f.signals.map(signal => signal?.aborted), [true, true]);
+  });
+
+  it('preserves a newer selection across cross-replica cancellation and export status polls', { timeout: 5000 }, async t => {
+    const f = await startHttpExportWaits(t, createMemorySuperAgentClusterHub().eventBus);
+    const replica = await f.startReplica();
+    const read = (projectId: string, exportJobId?: string) => f.post({
+      jsonrpc: '2.0', id: 2, method: 'tools/call', params: {
+        name: 'opendesign_project_read', arguments: { studio: 'motion', action: 'get', projectId, exportJobId },
+      },
+    }, f.session);
+    const binding = async () => (await f.sessionStore.get(f.session))?.boundProjectId;
+    assert.equal((await read('p2')).status, 200);
+    assert.equal(await binding(), 'p2');
+    assert.equal((await replica.post([f.cancel(1), f.cancel('1')], f.session)).status, 202);
+    await f.pending;
+    assert.equal(await binding(), 'p2');
+    assert.equal((await read('p1', '44444444-4444-4444-8444-444444444444')).status, 200);
+    assert.equal(await binding(), 'p2');
+  });
 
   it('cancels individual export waits across HTTP POSTs in the owning MCP session', { timeout: 5000 }, async t => {
     const { handler, post, signals, session, other, cancel, pending, released } = await startHttpExportWaits(t);

@@ -779,8 +779,11 @@ export class McpToolDispatcher {
             clientName: ctx.clientName ?? ctx.clientInfo?.name,
             ...(ctx.synthetic ? { synthetic: true } : {}),
           });
+          // Export status polls and waits observe a job without selecting its project.
+          const exportStatus = name === 'opendesign_project_read' && typeof motionInput.exportJobId === 'string';
           if (
-            typeof rawResult.projectId === 'string'
+            !exportStatus && !ctx.signal?.aborted
+            && typeof rawResult.projectId === 'string'
             && typeof rawResult.sessionId === 'string'
             && ctx.onBindSelection
           ) {
@@ -1107,6 +1110,7 @@ export class McpToolDispatcher {
 
       // Update Redis-backed session selection binding if projectId & sessionId were returned.
       if (
+        !ctx.signal?.aborted &&
         typeof result.projectId === 'string' &&
         typeof result.sessionId === 'string' &&
         ctx.onBindSelection
