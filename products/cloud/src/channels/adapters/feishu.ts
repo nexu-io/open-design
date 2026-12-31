@@ -556,7 +556,7 @@ export const feishuAdapter: ChannelAdapter = {
         return {};
       })) as { code?: number; msg?: string; data?: { message_id?: string } };
       if (res.ok && data.code === 0) {
-        await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
+        await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread, channel);
         return { messageId: data.data?.message_id };
       }
       if (res.status === 429) {
@@ -579,8 +579,6 @@ export const feishuAdapter: ChannelAdapter = {
           /* fail-open: fallback standalone image post is best-effort */
         });
       }
-      await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
-
       const fallbackLines: string[] = [];
       if (message.title) fallbackLines.push(message.title);
       if (message.subtitle) fallbackLines.push(message.subtitle);
@@ -629,10 +627,9 @@ export const feishuAdapter: ChannelAdapter = {
         }
         lastMessageId = fbData.data?.message_id;
       }
+      await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread, channel);
       return { messageId: lastMessageId };
     }
-
-    await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
 
     const chunks = chunkChannelText(message.text, 4000);
     for (const chunk of chunks) {
@@ -653,6 +650,7 @@ export const feishuAdapter: ChannelAdapter = {
       }
       lastMessageId = data.data?.message_id;
     }
+    await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread, channel);
     return { messageId: lastMessageId };
   },
 
@@ -681,10 +679,11 @@ export const feishuAdapter: ChannelAdapter = {
     if (uploadedFiles.length > 0) {
       const useReply = Boolean(message.replyToMessageId);
       const replyInThread = useReply && Boolean(message.threadId?.startsWith('omt_'));
+      const receiveIdType = message.contextMeta?.receiveIdType === 'open_id' ? 'open_id' : 'chat_id';
       const endpoint = useReply
         ? `${base}/open-apis/im/v1/messages/${encodeURIComponent(message.replyToMessageId!)}/reply`
-        : `${base}/open-apis/im/v1/messages?receive_id_type=chat_id`;
-      await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
+        : `${base}/open-apis/im/v1/messages?receive_id_type=${receiveIdType}`;
+      await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread, channel);
     }
   },
 

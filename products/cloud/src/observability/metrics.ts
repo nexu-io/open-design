@@ -10,7 +10,10 @@ import { externalMediaTools } from '../../shared/external-media-mcp.ts';
 import { finalVideoTool } from '../../shared/phase1-tools.ts';
 import { publicToolName } from '../../shared/public-names.mjs';
 import { PRODUCT_ID, parseProductId } from '../../shared/product-identity.ts';
+import { V2_EVENT_SPECS } from '../../tracking/v2/contract.ts';
 import {
+  V2_EMITTERS,
+  V2_EVENT_NAMES,
   V2_FAILURE_CATEGORIES,
   V2_GENERATION_FAILURE_CODES,
   V2_GENERATION_FAILURE_STAGES,
@@ -118,6 +121,7 @@ const TURN_RESULTS = {
   PROCESS_EXITED: ['failed', 'process_exited'],
   NETWORK_ERROR: ['failed', 'network_error'],
   MODEL_ERROR: ['failed', 'model_error'],
+  SHELF_COMMIT_FAILED: ['failed', 'shelf_commit_failed'],
   PROTOCOL_ERROR: ['failed', 'protocol_error'],
   TURN_FAILED: ['failed', 'turn_failed'],
   OTHER: ['failed', 'other'],
@@ -148,6 +152,17 @@ const MEDIA_SAVE_PENDING_RETRY_OUTCOMES = new Set<string>(['scheduled', 'recover
 const MEDIA_PERSIST_SURFACES = new Set<string>(['cloud', 'desktop']);
 const MEDIA_PERSIST_FAILURE_CODES = new Set<string>(V2_GENERATION_FAILURE_CODES);
 const MEDIA_PERSIST_STABILITY_MODULES = new Set<string>(['multimodal']);
+const V2_METRIC_EVENTS = new Set<string>(V2_EVENT_NAMES);
+const V2_METRIC_EMITTERS = new Set<string>(V2_EMITTERS);
+const V2_FUNNEL_EVENTS = [
+  'page_viewed', 'work_created', 'work_usable_reached', 'turn_finished',
+  'generation_finished', 'export_finished', 'share_created', 'auth_journey_stage_reached',
+] as const;
+// Unlisted drop reasons intentionally share 'other' to keep label cardinality bounded.
+const V2_DROP_REASONS = new Set([
+  'validation_failed', 'prod_host_not_allowlisted', 'missing_distinct_id',
+  'missing_client_device_or_visit_id', 'invalid_emitter_or_owner', 'tracert_capture_error', 'other',
+]);
 const V2_METRIC_STUDIOS = new Set<string>(V2_STUDIOS);
 const V2_METRIC_SURFACES = new Set<string>(V2_SURFACES);
 const V2_METRIC_MODALITIES = new Set<string>(V2_MODALITIES);
@@ -881,6 +896,20 @@ export const mediaSavePendingConsecutiveFailures = new Gauge({
   registers: [metricsRegistry],
 });
 
+const trackingV2EventsTotal = new Counter({
+  name: `${METRIC_NAME_PREFIX}tracking_v2_events_total`,
+  help: 'Accepted external Tracking v2 events excluding bots, synthetic traffic and lost reconciliations.',
+  labelNames: ['event_name', 'emitter', 'surface'] as const,
+  registers: [metricsRegistry],
+});
+
+const trackingV2DroppedTotal = new Counter({
+  name: `${METRIC_NAME_PREFIX}tracking_v2_dropped_total`,
+  help: 'Tracking v2 drops and capture failures by bounded reason and event name.',
+  labelNames: ['reason', 'event_name'] as const,
+  registers: [metricsRegistry],
+});
+
 /**
  * Low-cardinality Prometheus mirror of Tracking v2 `generation_finished` for real-time
  * APE & Shield alerting (including `storage_failed` and `cloud_web` E2E failure rate)
@@ -912,6 +941,15 @@ export const turnBalanceRejectTotal = new Counter({
 });
 
 function initializeCloudProductMonitoringCounters(): void {
+  for (const event_name of V2_FUNNEL_EVENTS) {
+    trackingV2EventsTotal.inc({ event_name, emitter: V2_EVENT_SPECS[event_name].emitter, surface: 'cloud_web' }, 0);
+  }
+  for (const reason of V2_DROP_REASONS) {
+    // Origin checks happen before the batch is parsed and have no event name.
+    for (const event_name of [...V2_FUNNEL_EVENTS, 'other']) {
+      trackingV2DroppedTotal.inc({ reason, event_name }, 0);
+    }
+  }
   for (const modality of V2_MODALITIES) {
     mediaGenerationFinishedTotal.inc(
       {
@@ -1202,6 +1240,29 @@ export function recordMediaSavePendingRetry(params: {
     surface: normalizeMediaPersistSurfaceLabel(params.surface),
   });
   return true;
+}
+
+function trackingEventLabel(eventName?: string): string {
+  return eventName && V2_METRIC_EVENTS.has(eventName) ? eventName : 'other';
+}
+
+export function recordTrackingV2Event({ eventName, emitter, surface }: {
+  eventName: string;
+  emitter: string;
+  surface: string;
+}): void {
+  trackingV2EventsTotal.inc({
+    event_name: trackingEventLabel(eventName),
+    emitter: V2_METRIC_EMITTERS.has(emitter) ? emitter : 'other',
+    surface: V2_METRIC_SURFACES.has(surface) ? surface : 'other',
+  });
+}
+
+export function recordTrackingV2Dropped({ reason, eventName }: { reason: string; eventName?: string }): void {
+  trackingV2DroppedTotal.inc({
+    reason: V2_DROP_REASONS.has(reason) ? reason : 'other',
+    event_name: trackingEventLabel(eventName),
+  });
 }
 
 export function recordMediaGenerationFinished(params: {

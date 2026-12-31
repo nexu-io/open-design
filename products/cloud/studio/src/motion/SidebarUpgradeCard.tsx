@@ -1,7 +1,8 @@
+import { upgradeReadiness } from './upgradeReadiness';
 import { LEGACY_STORAGE_NAMESPACE } from '../../../shared/product-identity';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { Button } from 'open-design-ui/button';
-import { Fragment, useState, type MouseEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useI18n } from '../i18n/I18n';
 import { isDesktopApp } from '../utils/platformHost';
 import { defaultSignupGrantImageModel } from '../../../shared/signup-grant';
@@ -10,6 +11,7 @@ import { useSignupGrantOffer } from './useSignupGrantOffer';
 import { useAccountSummary } from './AccountSettings';
 import {
   campaignPricingHref,
+  hostedPricingBinding,
   campaignPricingUrl,
   newCampaignEntryId,
   pricingLinkTargetProps,
@@ -34,7 +36,7 @@ import {
 } from './yearEndFlagships';
 import { interactionMethod, reportYearEndClick, reportYearEndView, reportYearEndViewV2, useYearEndExposure, yearEndExposureKey, yearEndFields, type YearEndTargetTier } from './yearEndTracking';
 import styles from './SidebarUpgradeCard.module.css';
-import { RiArrowDownSLine, RiFlashlightFill } from 'open-design-ui/icons';
+import { RiArrowDownSLine, RiCheckLine, RiFlashlightFill } from 'open-design-ui/icons';
 
 const STRATEGY_VARIANT = {
   'non-annual-free': 'non_annual_free',
@@ -86,11 +88,15 @@ export function SidebarUpgradeCard({
   const { locale, t } = useI18n();
   const [entryId, setEntryId] = useState(newCampaignEntryId);
   const [collapsed, setCollapsed] = useState(readCollapsed);
+  const [bodyMounted, setBodyMounted] = useState(() => !readCollapsed());
+  const [bodyOpen, setBodyOpen] = useState(() => !readCollapsed());
+  const cardRef = useRef<HTMLElement | null>(null);
+  const unmountTimerRef = useRef<number | null>(null);
+  const openRafRef = useRef<number | null>(null);
   const markCheckoutReturn = useCheckoutReturnRefresh(trackingPage, 'header_pricing', undefined, { enabled: !onCheckout });
   const campaign = useBlackFridayActive();
-  const { account, error: accountError } = useAccountSummary();
+  const { account } = useAccountSummary();
   const cloudWeb = useCloudWebMode();
-  const accountPending = cloudWeb && account === null && !accountError;
   const handoff = cloudWeb && !isDesktopApp() && account?.authMode !== 'dev';
   const source = productCampaignSource('header_pricing');
 
@@ -99,6 +105,7 @@ export function SidebarUpgradeCard({
   const rawPlan = billingAvailable ? account.plan?.trim().toLowerCase() : undefined;
   const normalizedPlan = normalizePlanTier(rawPlan);
   const billingInterval = billingAvailable ? resolveBillingInterval(account) : undefined;
+  const readiness = upgradeReadiness(account, handoff, { annualOffer: true });
   const isAnnual = billingInterval === 'year';
   const isUltraPlan = isUltraPlanTier(rawPlan);
   const isMaxPlan = isMaxPlanTier(rawPlan);
@@ -109,17 +116,16 @@ export function SidebarUpgradeCard({
   const guestOffer = useSignupGrantOffer(cloudWeb && account?.state === 'signed-out');
   const isTeamNonOwner = signedIn && resolveWorkspaceBillingNotice(account).isTeamNonOwner;
   const activeGrantCardVisible = useIsActiveSignupGrantCardVisible(account, !cloudWeb);
-  const hidden = accountPending || isTeamNonOwner || Boolean(defaultSignupGrantImageModel(guestOffer)) || activeGrantCardVisible || (isUltraPlan && billingInterval !== 'month');
-  const isYearEndActive = campaign;
+  const hidden = readiness === 'pending' || isTeamNonOwner || Boolean(defaultSignupGrantImageModel(guestOffer)) || activeGrantCardVisible || (isUltraPlan && billingInterval !== 'month');
+  const ready = readiness === 'ready';
+  const isYearEndActive = campaign && ready;
 
-  const binding = signedIn ? { requireAuth: true, expectedAppUserId: account.appUserId, expectedExternalWorkspaceId: account.activeWorkspace?.externalWorkspaceId } : undefined;
-  const href = handoff
-    ? campaignPricingHref(locale, source, entryId, true, { ...binding, studioId: 'sidebar' })
-    : campaignPricingUrl(locale, source, entryId, {
-        studioId: 'sidebar',
-        modality: 'all',
-        account,
-      });
+  const pricingHref = (persistAuthContext = false) => {
+    const context = { studioId: 'sidebar', campaign: isYearEndActive, neutral: !ready, persistAuthContext };
+    return handoff
+      ? campaignPricingHref(locale, source, entryId, true, { ...hostedPricingBinding(account), ...context })
+      : campaignPricingUrl(locale, source, entryId, { ...context, modality: 'all', account });
+  };
 
   // Annual-first strategy:
   // 1) Non-annual users (Guest/Free or monthly paid plans) -> unified upgrade/switch to Annual.
@@ -131,16 +137,25 @@ export function SidebarUpgradeCard({
   const routeCtx = useV2RouteContext({ page: mapCreativePageToV2Page(trackingPage) });
   // Touchpoint 04: the offer each strategy recommends — the next annual tier, or annual on the current/entry tier.
   const targetTier: YearEndTargetTier | undefined = strategy === 'annual-max' ? 'ultra' : strategy === 'annual-pro' ? 'max' : strategy === 'annual-low' ? 'pro' : undefined;
-  const yearEnd = { ...yearEndFields('ye_04', { account, campaign, ...(targetTier ? { targetTier } : {}), targetInterval: 'year' }), offer_variant: STRATEGY_VARIANT[strategy] };
+  const yearEnd = ready
+    ? { ...yearEndFields('ye_04', { account, campaign, targetTier, targetInterval: 'year' }), offer_variant: STRATEGY_VARIANT[strategy] }
+    : yearEndFields('ye_04', { account, campaign: false });
   // A collapsed card is still an exposure of the same offer; a collapsed sidebar or suppressed/redirecting route is not.
   // Each entry (a new one after every click) is one exposure; v1 and v2 share the entry_id the next click reuses.
-  const afterExposure = useYearEndExposure(visible && !hidden && !routeCtx.suppressed && account !== null, yearEndExposureKey(yearEnd, `${strategy}|${entryId}`), () => {
+  const afterExposure = useYearEndExposure(visible && !hidden && !routeCtx.suppressed, yearEndExposureKey(yearEnd, `${ready ? strategy : 'generic'}|${entryId}`), () => {
     reportYearEndView(trackingPage, 'sidebar', 'upgrade', { ...yearEnd, hook_id: 'header_pricing', entry_id: entryId });
     reportYearEndViewV2('sidebar_card', routeCtx.page, entryId, {}, templateTrackingIds());
   });
-  if (hidden) return null;
 
-  const heading = (() => {
+  useEffect(() => () => {
+    if (unmountTimerRef.current !== null) window.clearTimeout(unmountTimerRef.current);
+    if (openRafRef.current !== null) window.cancelAnimationFrame(openRafRef.current);
+  }, []);
+
+  if (hidden) return null;
+  const href = pricingHref();
+  const neutralLabel = readiness === 'reauth' ? t('Sign in again') : t('View plans');
+  const heading = !ready ? t('Upgrade plan') : (() => {
     switch (strategy) {
       case 'annual-max':
         return t('Upgrade to Annual Ultra');
@@ -156,67 +171,58 @@ export function SidebarUpgradeCard({
     }
   })();
 
-  const perks = (() => {
+  const perks = !ready ? [] : (() => {
     switch (strategy) {
       case 'annual-max':
         return isYearEndActive
           ? [
-              t('**From $200/mo** · up to $8,000/mo pool'),
-              t('**Nano Banana 3 4K & HappyWan** unlimited'),
-              t('**High-speed queue** & max concurrency'),
+              t('**Nano Banana 3 4K** unlimited'),
+              t('**Up to $8,000/mo** · max speed'),
             ]
           : [
-              t('**Nano Banana 3 4K & HappyWan** unlimited'),
-              t('**High-speed queue** & max concurrency'),
-              t('**Up to $8,000/mo** flagship quota pool'),
+              t('**Nano Banana 3 4K** unlimited'),
+              t('**Up to $8,000/mo** · max speed'),
             ];
       case 'annual-pro':
         return isYearEndActive
           ? [
-              t('**Nano Banana 3 2K & HappyWan** unlimited'),
-              t('**High-speed queue** & larger monthly pool'),
-              t('**Prorated upgrade** · pay only the difference'),
+              t('**Nano Banana 3 2K** unlimited'),
+              t('**Larger pool** · pay difference'),
             ]
           : [
-              t('**Nano Banana 3 2K & HappyWan** unlimited'),
-              t('**High-speed queue** & larger monthly pool'),
-              t('**Higher concurrency** for parallel cloud builds'),
+              t('**Nano Banana 3 2K** unlimited'),
+              t('**Larger pool** · higher speed'),
             ];
       case 'annual-low':
         return isYearEndActive
           ? [
-              t('**10 flagships unlimited** up to 365 days'),
-              t('**Unlock high-speed queue** & HD output'),
-              t('**Prorated upgrade** · pay only the difference'),
+              t('**10 flagships** up to 365d unlimited'),
+              t('**High-speed queue** · pay difference'),
             ]
           : [
-              t('**10 flagships unlimited** up to 365 days'),
-              t('**Unlock high-speed queue** & HD output'),
-              t('**Images, video, SFX & 3D** accelerated'),
+              t('**10 flagships** up to 365d unlimited'),
+              t('**High-speed queue** · HD output'),
             ];
       case 'non-annual-paid':
         return [
-          t('**Lock in annual pricing** · prorated credit'),
-          t('**Nano Banana 3 & HappyWan** up to 365d unlimited'),
-          t('**High-speed queue** on Pro & above'),
+          t('**10 flagships** up to 365d unlimited'),
+          t('**Prorated credit** from monthly'),
         ];
       case 'non-annual-free':
       default:
         return isYearEndActive
           ? [
-              t('**Nano Banana 3 & HappyWan** up to 365d unlimited'),
-              t('**10 flagships unlimited** across all studios'),
-              t('**Go from $7/mo** · instant cloud access'),
+              t('**10 flagships** up to 365d unlimited'),
+              t('**Go from $7/mo** · all studios'),
             ]
           : [
-              t('**Images, video, SFX & 3D** in one plan'),
-              t('**High-speed queue** on Pro & above'),
-              t('**Go from $7/mo** · save more annually'),
+              t('**Images, video, SFX & 3D**'),
+              t('**High-speed queue** on Pro+'),
             ];
     }
   })();
 
-  const ctaLabel = (() => {
+  const ctaLabel = !ready ? neutralLabel : (() => {
     switch (strategy) {
       case 'annual-max':
         return t('Upgrade to Annual Ultra');
@@ -240,7 +246,7 @@ export function SidebarUpgradeCard({
     return t('Up to 60% off');
   })();
 
-  const ariaLabel = `${heading} · ${ctaLabel}`;
+  const ariaLabel = !ready ? neutralLabel : `${heading} · ${ctaLabel}`;
 
   function open(event: MouseEvent<HTMLAnchorElement>) {
     const clickedEntryId = entryId;
@@ -256,14 +262,7 @@ export function SidebarUpgradeCard({
       entry_id: clickedEntryId,
       ...templateTrackingIds(),
     });
-    event.currentTarget.href = handoff
-      ? campaignPricingHref(locale, source, clickedEntryId, true, { ...binding, persistAuthContext: true, studioId: 'sidebar' })
-      : campaignPricingUrl(locale, source, clickedEntryId, {
-          studioId: 'sidebar',
-          modality: 'all',
-          account,
-          ...(cloudWeb ? { persistAuthContext: true } : {}),
-        });
+    event.currentTarget.href = pricingHref(cloudWeb);
     const report = (destination: UpgradeDestination) =>
       reportYearEndClick(trackingPage, 'sidebar', 'open_pricing', {
         ...yearEnd,
@@ -273,18 +272,62 @@ export function SidebarUpgradeCard({
         interaction_method: method,
       });
     if (cloudWeb) report('landing_pricing');
-    else routeUpgradeClick(event, source, clickedEntryId, { context: { studioId: 'sidebar', modality: 'all', ...readActiveTemplateAttribution() }, report });
-    // Rotate once this entry's exposure is reported (it may still wait for the account read), so both carry one id.
+    else routeUpgradeClick(event, source, clickedEntryId, {
+      signedIn: readiness === 'reauth' ? false : undefined,
+      context: { studioId: 'sidebar', modality: 'all', ...readActiveTemplateAttribution() },
+      report,
+    });
+    // The next visible entry receives its own exposure and click id.
     window.setTimeout(() => afterExposure(() => setEntryId(newCampaignEntryId())), 0);
   }
 
   // Collapsing is a layout preference outside the upgrade funnel, so it is not tracked.
   function toggleCollapsed() {
-    setCollapsed(!collapsed);
-    saveCollapsed(!collapsed);
+    if (unmountTimerRef.current !== null) {
+      window.clearTimeout(unmountTimerRef.current);
+      unmountTimerRef.current = null;
+    }
+    if (openRafRef.current !== null) {
+      window.cancelAnimationFrame(openRafRef.current);
+      openRafRef.current = null;
+    }
+    const next = !collapsed;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const canAnimate = !reducedMotion && (cardRef.current?.getBoundingClientRect().height ?? 0) > 0;
+
+    setCollapsed(next);
+    saveCollapsed(next);
+
+    if (next) {
+      setBodyOpen(false);
+      if (canAnimate) {
+        unmountTimerRef.current = window.setTimeout(() => {
+          unmountTimerRef.current = null;
+          setBodyMounted(false);
+        }, 280);
+      } else {
+        setBodyMounted(false);
+      }
+    } else {
+      setBodyMounted(true);
+      if (canAnimate) {
+        setBodyOpen(false);
+        openRafRef.current = window.requestAnimationFrame(() => {
+          openRafRef.current = window.requestAnimationFrame(() => {
+            openRafRef.current = null;
+            setBodyOpen(true);
+          });
+        });
+      } else {
+        setBodyOpen(true);
+      }
+    }
   }
 
-  const metaBadge = badgeText ? (
+  const metaBadge = !ready ? null : badgeText ? (
     <span className={styles.discountBadge}>{badgeText}</span>
   ) : !signedIn || normalizedPlan === 'free' ? (
     <span className={styles.price}>{t('From $7/mo')}</span>
@@ -294,107 +337,115 @@ export function SidebarUpgradeCard({
     ? `${styles.cta} ${styles.ctaYearEnd}`
     : styles.cta;
 
-  if (collapsed) {
-    return (
-      <section
-        className={`${styles.card} ${styles.cardCollapsed}`}
-        data-campaign={isYearEndActive ? 'year-end' : 'standard'}
-        data-plan={normalizedPlan ?? (signedIn ? 'signed-in' : 'guest')}
-        data-strategy={strategy}
-        data-collapsed="true"
-        aria-label={t('Upgrade plan')}
-      >
-        <a
-          className={styles.compactLink}
-          data-layout="sidebar"
-          href={href}
-          {...(cloudWeb ? { target: '_blank', rel: 'noopener noreferrer' } : pricingLinkTargetProps())}
-          aria-label={ariaLabel}
-          onClick={open}
-          onAuxClick={event => {
-            if (event.button === 1) open(event);
-          }}
-        >
-          <span className={styles.icon} aria-hidden="true">
-            <RiFlashlightFill size={12} />
-          </span>
-          <span className={styles.title}>{heading}</span>
-          {metaBadge}
-        </a>
-        <Button
-          variant="plain"
-          type="button"
-          className={styles.toggleBtn}
-          data-sidebar-upgrade-control="true"
-          aria-label={t('Expand')}
-          aria-expanded={false}
-          title={t('Expand')}
-          onClick={toggleCollapsed}
-        >
-          <RiArrowDownSLine size={13} className={styles.toggleChevronUp} />
-        </Button>
-      </section>
-    );
-  }
+  const cardData = ready
+    ? { 'data-plan': normalizedPlan ?? (signedIn ? 'signed-in' : 'guest'), 'data-strategy': strategy }
+    : { 'data-upgrade-state': 'generic' };
+
+  const chevronClassName = collapsed
+    ? `${styles.toggleChevron} ${styles.toggleChevronUp}`
+    : styles.toggleChevron;
+  const cardClassName = collapsed
+    ? `${styles.card} ${styles.cardCollapsed}`
+    : styles.card;
+  const collapsedAttr = String(collapsed);
+
+  const toggleButton = (
+    <Button
+      variant="plain"
+      type="button"
+      className={styles.toggleBtn}
+      data-sidebar-upgrade-control="true"
+      aria-label={collapsed ? t('Expand') : t('Collapse')}
+      aria-expanded={!collapsed}
+      title={collapsed ? t('Expand') : t('Collapse')}
+      onClick={toggleCollapsed}
+    >
+      <RiArrowDownSLine size={13} className={chevronClassName} />
+    </Button>
+  );
 
   return (
     <section
-      className={styles.card}
+      ref={cardRef}
+      className={cardClassName}
       data-campaign={isYearEndActive ? 'year-end' : 'standard'}
-      data-plan={normalizedPlan ?? (signedIn ? 'signed-in' : 'guest')}
-      data-strategy={strategy}
-      data-collapsed="false"
+      {...cardData}
+      data-collapsed={collapsedAttr}
       aria-label={t('Upgrade plan')}
     >
       <div className={styles.header}>
-        <div className={styles.titleGroup}>
-          <span className={styles.icon} aria-hidden="true">
-            <RiFlashlightFill size={12} />
-          </span>
-          <h3 className={styles.title}>{heading}</h3>
-        </div>
-        <div className={styles.headerActions}>
-          {metaBadge}
-          <Button
-            variant="plain"
-            type="button"
-            className={styles.toggleBtn}
-            data-sidebar-upgrade-control="true"
-            aria-label={t('Collapse')}
-            aria-expanded={true}
-            title={t('Collapse')}
-            onClick={toggleCollapsed}
+        {collapsed ? (
+          <a
+            className={styles.compactLink}
+            data-layout="sidebar"
+            href={href}
+            {...(cloudWeb ? { target: '_blank', rel: 'noopener noreferrer' } : pricingLinkTargetProps())}
+            aria-label={ariaLabel}
+            onClick={open}
+            onAuxClick={event => {
+              if (event.button === 1) open(event);
+            }}
           >
-            <RiArrowDownSLine size={13} />
-          </Button>
-        </div>
+            <span className={styles.icon} aria-hidden="true">
+              <RiFlashlightFill size={13} />
+            </span>
+            <span className={styles.title}>{ready ? heading : neutralLabel}</span>
+            {metaBadge}
+          </a>
+        ) : (
+          <div className={styles.headerLead}>
+            <div className={styles.titleGroup}>
+              <span className={styles.icon} aria-hidden="true">
+                <RiFlashlightFill size={12} />
+              </span>
+              <h3 className={styles.title}>{heading}</h3>
+            </div>
+            {metaBadge}
+          </div>
+        )}
+        {toggleButton}
       </div>
 
-      <ul className={styles.perks}>
-        {perks.map((perk, index) => (
-          <li key={index} className={styles.perk}>
-            <span className={styles.dot} aria-hidden="true" />
-            <span className={styles.perkText} title={perk.replaceAll('**', '')}>
-              {renderEmphasis(perk)}
-            </span>
-          </li>
-        ))}
-      </ul>
+      {bodyMounted && (
+        <div
+          className={styles.collapseGrid}
+          data-open={bodyOpen ? 'true' : 'false'}
+          aria-hidden={!bodyOpen}
+        >
+          <div className={styles.collapseInner}>
+            <div className={styles.collapseContent}>
+              {ready && (
+                <ul className={styles.perks}>
+                  {perks.map((perk, index) => (
+                    <li key={index} className={styles.perk}>
+                      <RiCheckLine size={12} className={styles.perkCheck} aria-hidden="true" />
+                      <span className={styles.perkText} title={perk.replaceAll('**', '')}>
+                        {renderEmphasis(perk)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
 
-      <a
-        className={ctaClassName}
-        data-layout="sidebar"
-        data-sidebar-upgrade-control="true"
-        href={href}
-        {...(cloudWeb ? { target: '_blank', rel: 'noopener noreferrer' } : pricingLinkTargetProps())}
-        aria-label={ariaLabel}
-        onClick={open}
-        onAuxClick={event => {
-          if (event.button === 1) open(event);
-        }}
-      >
-        <span>{ctaLabel}</span>
-      </a>
+              <a
+                className={ctaClassName}
+                data-layout="sidebar"
+                data-sidebar-upgrade-control="true"
+                href={href}
+                {...(cloudWeb ? { target: '_blank', rel: 'noopener noreferrer' } : pricingLinkTargetProps())}
+                aria-label={ariaLabel}
+                tabIndex={bodyOpen ? undefined : -1}
+                onClick={open}
+                onAuxClick={event => {
+                  if (event.button === 1) open(event);
+                }}
+              >
+                <span>{ctaLabel}</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -9,25 +9,33 @@ import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { claimHostedPopup } from '../utils/hostedPopup';
 import { navigateWorkspaceHistory } from '../utils/workspaceHistory';
 import { isDesktopApp } from '../utils/platformHost';
+import { localPreferences } from '../../../packages/opentv-studio/web/src/store/preferences';
+import { findScenario } from '../../../shared/scenarios';
 import { STUDIO_DRAFT_OWNER_KEY } from '../../../shared/draft-carry';
-import { STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
-import { readPersistedStudioDrafts, savePersistedStudioDraft, STUDIO_DRAFTS_STORAGE_KEY } from './authRecoveryStore';
+import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
+import { armGuestStudioAutoSubmit, hasPendingGuestStudioAutoSubmit, ODI_LOGIN_INTENT_KEY, readPersistedStudioDrafts, savePersistedStudioDraft, STUDIO_DRAFTS_STORAGE_KEY } from './authRecoveryStore';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { $getRoot, getNearestEditorFromDOMNode } from 'lexical';
-import { getHostedAccountState, markHostedAccountSignedOut, resetAccountSummaryCacheForTest } from './AccountSettings';
+import { getHostedAccountState, markHostedAccountSignedOut, resetAccountSummaryCacheForTest, syncHostedAccountAfterSignIn } from './AccountSettings';
+import { uploadLibraryAsset } from './assetClient';
+import * as handoff from './superAgentHandoff';
+import * as popupAuth from './popupAuth';
+import { consumeSuperAgentHandoff, holdSuperAgentHandoff } from './superAgentHandoff';
+import { consumeAdsHeroGuestDraft, consumeAdsStudioSeed, peekAdsStudioSeed, saveAdsHeroGuestDraft, saveRunVisualSeed, setAdsStudioSeed } from '../scenario/adsStudioSeed';
+import { makeSnapshot } from './personalAgentFixtures';
 import { findTechniqueStudio } from '../../../shared/studio-catalog';
 import { MotionApp } from './MotionApp';
 import { SignoutConfirmation } from './SignoutConfirmation';
 import { SkillsPage } from './SkillsPage';
 import { useRequestSignout } from './unsentContent';
 import * as lane from './odSilentSignIn';
-import { setPrivateSwrIdentity } from './swrCache';
+import { dispatchPrivateAccountChanged, setPrivateSwrIdentity } from './swrCache';
 import { mockDraftUpload, uploadDraftAttachment } from './workspaceDraftTestHelpers';
 
 vi.mock('./videoLastFrame', () => ({ captureVideoLastFrame: async () => new File(['frame'], 'frame.png') }));
 vi.mock('./assetClient', async original => ({
   ...await original<typeof import('./assetClient')>(),
-  uploadLibraryAsset: async () => ({ id: 'frame', currentVersionId: 'v1', name: 'Last frame' }),
+  uploadLibraryAsset: vi.fn(async () => ({ id: 'frame', currentVersionId: 'v1', name: 'Last frame' })),
 }));
 
 type RemoteListener = Parameters<typeof import('./swrCache').subscribeRemoteAccountChange>[0];
@@ -55,8 +63,10 @@ const editors = [
   ['/audio/music', '.om-sound-prompt-block textarea'],
 ] as const;
 let root: Root, host: HTMLDivElement, pending: AbortController;
-const logout = vi.fn(() => Response.json({ ok: true }));
-const account = { authenticated: true, user: { id: 'ada', name: 'Ada' }, activeWorkspace: { id: 'ws' } };
+const logout = vi.fn((): Response | Promise<Response> => Response.json({ ok: true }));
+const sendTurn = vi.fn((): Response | Promise<Response> => Response.json({ state: makeSnapshot() }));
+const ada = { authenticated: true, user: { id: 'ada', name: 'Ada' }, activeWorkspace: { id: 'ws' } };
+let account = ada;
 const models = ['image', 'video', 'audio'].map(modality => ({
   id: 'opendesign:' + modality, provider: 'opendesign', modelId: modality, label: modality, modality,
   ...(modality === 'video' && { generationOptions: { fields: [
@@ -78,13 +88,16 @@ const api = vi.fn(async (input: string, init?: RequestInit) => {
   const { pathname } = new URL(input, location.origin);
   if (pathname.endsWith('/account/summary') || pathname === '/auth/session') return Response.json(account);
   if (pathname === '/auth/logout' && init?.method === 'POST') return logout();
-  if (pathname.endsWith('/settings/account')) return Response.json({ state: 'signed-in', userId: 'ada', authMode: 'oidc', name: 'Ada' });
+  if (pathname.endsWith('/settings/account')) return Response.json({ state: 'signed-in', userId: account.user.id, authMode: 'oidc', name: account.user.name });
+  if (pathname.endsWith('/personal-agent/turns') && init?.method === 'POST') return sendTurn();
+  if (pathname.endsWith('/personal-agent')) return Response.json(makeSnapshot());
   if (pathname.endsWith('/models/status')) return Response.json({ providers: [{ id: 'opendesign', available: true }], routes: {} });
   if (pathname.endsWith('/models/catalog')) return Response.json({ models: [...models,
     { ...models[2], id: 'opendesign:second', modelId: 'second', label: 'Second' },
   ] });
   if (pathname.endsWith('/phase1/call')) {
     const args = JSON.parse(String(init?.body)).arguments;
+    if (args?.action === 'scenario' && args.scenario.command === 'list') return Response.json({ runs: [] });
     if (args?.action === 'generate') return Response.json({ job: generate(args) });
     if (args?.action === 'jobs') return Response.json({ jobs: jobs() });
     if (args?.action === 'list' && ['/audio/music', '/create/text-to-video'].includes(location.pathname)) {
@@ -106,6 +119,7 @@ const api = vi.fn(async (input: string, init?: RequestInit) => {
 });
 beforeAll(() => preloadAllWorkspacePages());
 beforeEach(() => {
+  account = ada;
   // Show the standard Explore composer outside the seasonal takeover.
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2027-02-01T12:00:00Z'));
@@ -131,6 +145,8 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   jobs.mockReset();
+  logout.mockReset();
+  sendTurn.mockReset();
   vi.clearAllMocks();
   vi.unstubAllGlobals();
   setCloudAuthHint(null);
@@ -326,6 +342,11 @@ it.each(['remote logout', 'expiry', 'account switch'])('does not ask for %s', as
   expect(lane.beginLaneLogout).not.toHaveBeenCalled();
 });
 
+it.each(['/create/text-to-image', '/create/text-to-video'])('marks the prompt on %s as reported to the desktop client', async path => {
+  await mount([path, '.om-media-prompt']);
+  expect((await element('.om-media-prompt')).hasAttribute('data-draft-tracked')).toBe(true);
+});
+
 it('dismisses a pending confirmation when the account changes', async () => {
   await type(await mount(editors[1]));
   await click((await entry(false)).action);
@@ -354,6 +375,13 @@ async function openAssetsCreator() {
   await click(await element('[aria-label="Lake"], [data-asset-id="lake"] button'));
   await click(await find('button', 'Edit as new version'));
   await click(await element('[aria-label="New task"]'));
+}
+
+async function openLibraryComposer(desktop = false) {
+  // Cloud opens the local editor when restoring a library draft.
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  savePersistedStudioDraft('assets/create', { modality: 'image', prompt: '', references: [], batchCount: 2 });
+  return mount(['/assets', '.om-creation-prompt textarea'], desktop);
 }
 
 it.each([false, true])('guards library text (settings=%s)', async settings => {
@@ -756,4 +784,546 @@ it('guards a skill reference alone', async () => {
   await click(await element('[data-test-signout]'));
   expect(Boolean(dialog())).toBe(true);
   expect(signOutRequested).toBe(false);
+});
+
+const allInputs = [
+  ...editors, ...createInputs,
+  ['/apps/drama-ad', '.od-wa-textarea-sm'],
+  ['/motion', '.om-sa-composer-editor'],
+  ['/create/text-to-video', '#generation-negative_prompt'],
+  ['/skills/manim', '.om-skill-options input'],
+  [createInputs[5][0], '.om-skill-options input'],
+] as const;
+const leakRoutes = allInputs.flatMap(editor => [false, true].map(desktop => ({ editor, path: editor[0], selector: editor[1], desktop })));
+const valueOf = (node: HTMLElement) => node instanceof HTMLTextAreaElement || node instanceof HTMLInputElement ? node.value : node.textContent ?? '';
+const storedText = () => [safeSessionStorage(), safeLocalStorage()].flatMap(store => store
+  ? Array.from({ length: store.length }, (_, index) => store.key(index)!).filter(key => store.getItem(key)?.includes('Work in progress')) : []);
+const shownText = () => document.body.textContent?.includes('Work in progress')
+  || [...document.querySelectorAll<HTMLTextAreaElement | HTMLInputElement>('textarea, input')].some(node => node.value.includes('Work in progress'));
+
+async function signInAsGrace() {
+  account = { authenticated: true, user: { id: 'grace', name: 'Grace' }, activeWorkspace: { id: 'other' } };
+  await act(async () => { expect(await syncHostedAccountAfterSignIn()).toMatchObject({ userId: 'grace' }); });
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 100)); });
+}
+
+async function mountInput(editor: typeof allInputs[number], desktop: boolean) {
+  if (editor[0] === '/motion') {
+    const input = await mount(editor, desktop);
+    expect(location.pathname).toBe('/studios/motion');
+    return input;
+  }
+  if (editor[1] === '#generation-negative_prompt') {
+    await mount(editors[4], desktop);
+    return negativePrompt();
+  }
+  if (editor[0] === editors[2][0]) {
+    await mount(editors[1], desktop);
+    await act(async () => navigateWorkspaceHistory(editor[0]));
+    await waitFor(() => host.textContent?.includes('Already sent'), 'existing chat');
+    return element(editor[1]);
+  }
+  if (editor[1] !== '.od-wa-textarea-sm') return mount(editor, desktop);
+  await click(await mount([editor[0], '.od-wa-note-toggle'], desktop));
+  return element(editor[1]);
+}
+
+it.each(leakRoutes)('leaves nothing behind after a confirmed sign-out on $path $selector (desktop=$desktop)', async ({ editor, desktop }) => {
+  setCloudFeatureOverridesForTest({ designStudio: true, opendesignCloud: false });
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  await type(await mountInput(editor, desktop));
+  await click((await entry(false)).action);
+  expect(dialog()?.textContent).toContain('Sign out with unsent content?');
+  await click(await find('.om-dialog button', 'Sign out'));
+  expect(getHostedAccountState()).toBe('signed-out');
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 700)); });
+  expect.soft(shownText(), 'guest view').toBe(false);
+  expect.soft(storedText(), 'guest storage').toEqual([]);
+  await signInAsGrace();
+  expect.soft(shownText(), 'next account view').toBe(false);
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  const input = await mountInput(editor, desktop);
+  expect.soft(valueOf(input), 'next account after reload').toBe('');
+  expect.soft(storedText(), 'next account storage').toEqual([]);
+});
+
+const otherInputs = [
+  ['/scenarios', '.om-sume-composer-input'],
+  ['/scenarios/black-friday', '.om-ads-clean-textarea--core'],
+  ['/odi', '.om-channels-page textarea'],
+  ['/model-hub/nano-banana-3', '.om-nb3-text-input input'],
+] as const;
+it.each(otherInputs.flatMap(([path, selector]) => [false, true].map(desktop => ({ path, selector, desktop }))))(
+  'clears the creation prompt on $path (desktop=$desktop)', async ({ path, selector, desktop }) => {
+    setCloudFeatureOverridesForTest({ workflows: true });
+    setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+    if (path.startsWith('/model-hub/')) {
+      await mount([path, '.om-nb3-core'], desktop);
+      await click(await find('.om-nb3-core [role=tab]', 'Color & Typography'));
+    } else await mount([path, selector], desktop);
+    const input = await element(selector);
+    expect((input as HTMLTextAreaElement).disabled).toBe(false);
+    await type(input);
+    await expectSignout(false, true);
+    expect(dialog()?.textContent).toContain('Sign out with unsent content?');
+    await click(await find('.om-dialog button', 'Cancel'));
+    expect(valueOf(await element(selector))).toBe('Work in progress');
+    await expectSignout(false, true);
+    await click(await find('.om-dialog button', 'Sign out'));
+    expect(getHostedAccountState()).toBe('signed-out');
+    expect.soft(shownText(), 'guest view').toBe(false);
+    await signInAsGrace();
+    if (path.startsWith('/model-hub/')) await click(await find('.om-nb3-core [role=tab]', 'Color & Typography'));
+    if (path === '/scenarios/black-friday') {
+      expect(api.mock.calls.some(([, init]) => String(init?.body).includes('"command":"create"'))).toBe(false);
+    }
+    expect.soft(shownText(), 'next account view').toBe(false);
+    expect.soft(storedText(), 'next account storage').toEqual([]);
+  },
+);
+
+const progressKey = 'homeDraft.interactive.story';
+it.each([false, true])('asks about saved Film & Drama text and removes it after sign-out (desktop=%s)', async desktop => {
+  setCloudFeatureOverridesForTest({ opentvCloud: true });
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  const drafts = localPreferences();
+  drafts.set('homeDraft', 'Work in progress');
+  drafts.set(progressKey, '{"scene":2}');
+  await mount(editors[0], desktop);
+  // Text typed before sign-in and playback progress are not this account's unsent content.
+  await expectSignout(false, false);
+  await act(async () => root.unmount());
+  root = createRoot(host);
+  logout.mockClear();
+  account = ada;
+  setCloudAuthHint('authenticated');
+  resetAccountSummaryCacheForTest();
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  const key = 'homeDraft.' + JSON.stringify(['ada', 'ws']);
+  drafts.set(key, 'Work in progress');
+  await mount(editors[0], desktop);
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Cancel'));
+  expect(drafts.get(key)).toBe('Work in progress');
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Sign out'));
+  expect(getHostedAccountState()).toBe('signed-out');
+  expect.soft(storedText()).toEqual([]);
+  expect.soft(drafts.get(progressKey)).toBe('{"scene":2}');
+});
+
+it.each([false, true])('replaces the Film & Drama page after sign-out (desktop=%s)', async desktop => {
+  setCloudFeatureOverridesForTest({ opentvCloud: true });
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  vi.spyOn(HTMLIFrameElement.prototype, 'src', 'set').mockImplementation(() => {});
+  const frame = await mount(['/studios/tv', '.om-tv-studio-frame'], desktop) as HTMLIFrameElement;
+  await act(async () => window.dispatchEvent(new MessageEvent('message', {
+    source: frame.contentWindow, origin: location.origin, data: { type: 'opentv:draft', source: 'home', unsent: true },
+  })));
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Cancel'));
+  expect(host.querySelector('.om-tv-studio-frame')).toBe(frame);
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Sign out'));
+  expect(getHostedAccountState()).toBe('signed-out');
+  expect(frame.isConnected).toBe(false);
+});
+
+it('retires queued prompts, saved workflow inputs and login drafts even when their pages are closed', async () => {
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  await type(await mount(editors[0]));
+  const text = 'Work in progress';
+  holdSuperAgentHandoff({ prompt: text, newChat: true, autoSend: false });
+  setAdsStudioSeed({ idea: text });
+  saveRunVisualSeed('run', { brand: text });
+  saveAdsHeroGuestDraft({ heroUrl: text, styleId: 'auto', channelId: 'all-channel' });
+  safeSessionStorage()!.setItem(ODI_LOGIN_INTENT_KEY, JSON.stringify({ draft: text, returnTo: '/odi', expires: Date.now() + 60000 }));
+  await click((await entry(false)).action);
+  await click(await find('.om-dialog button', 'Sign out'));
+  expect.soft(consumeSuperAgentHandoff()).toBeNull();
+  expect.soft(peekAdsStudioSeed('black-friday')).toBeNull();
+  expect.soft(storedText()).toEqual([]);
+});
+
+it('does not replay a consumed workflow prompt after leaving an account', () => {
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  setAdsStudioSeed({ idea: 'Work in progress' });
+  expect(consumeAdsStudioSeed('black-friday')?.idea).toBe('Work in progress');
+  setPrivateSwrIdentity(null);
+  expect(peekAdsStudioSeed('black-friday')).toBeNull();
+});
+
+async function chooseFile(selector: string, file: File) {
+  const input = await element(selector);
+  Object.defineProperty(input, 'files', { value: [file] });
+  await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+}
+
+function dramaPhoto(): Awaited<ReturnType<typeof uploadLibraryAsset>> {
+  return {
+    id: 'product', name: 'product', modality: 'image', currentVersionId: 'v1', createdAt: 0, updatedAt: 0,
+    versions: [{ id: 'v1', createdAt: 0, source: 'upload', filename: 'private.png', mimeType: 'image/png', bytes: 32, sha256: '', references: [] }],
+  };
+}
+
+it.each([false, true])('guards a drama product photo alone before and after upload (desktop=%s)', async desktop => {
+  await mount(createInputs[2], desktop);
+  const upload = Promise.withResolvers<ReturnType<typeof dramaPhoto>>();
+  vi.mocked(uploadLibraryAsset).mockReturnValueOnce(upload.promise);
+  await chooseFile('.od-wa-product-photo input', new File(['photo'], 'private.png', { type: 'image/png' }));
+  expect(host.textContent).toContain('Uploading reference...');
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Cancel'));
+  await act(async () => upload.resolve(dramaPhoto()));
+  await element('img[alt="private.png"]');
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Cancel'));
+  await click(await element('[aria-label="Remove product photo"]'));
+  await expectSignout(false, false);
+});
+
+it.each([false, true].flatMap(desktop => [
+  { desktop, photo: 'product', selector: '.od-wa-product-photo:not(.od-wa-scene) input' },
+  { desktop, photo: 'scene', selector: '.od-wa-scene input' },
+]))('guards a completed drama $photo photo alone (desktop=$desktop)', async ({ desktop, selector }) => {
+  await mount(createInputs[2], desktop);
+  vi.mocked(uploadLibraryAsset).mockResolvedValueOnce(dramaPhoto());
+  await chooseFile(selector, new File(['photo'], 'private.png', { type: 'image/png' }));
+  await element('img[alt="private.png"]');
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Sign out'));
+  expect(host.querySelector('img[alt="private.png"]')).toBeNull();
+  await signInAsGrace();
+  expect(host.querySelector('img[alt="private.png"]')).toBeNull();
+});
+
+it('keeps drama inputs on Cancel and isolates photos and delayed script imports after confirmation', async () => {
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  await type(await mount(createInputs[2]));
+  await type(await element('.od-wa-editor-title'), 'Private title');
+  await click(await element('.od-wa-note-toggle'));
+  await type(await element('.od-wa-textarea-sm'), 'Private note');
+  vi.mocked(uploadLibraryAsset).mockResolvedValueOnce(dramaPhoto());
+  await chooseFile('.od-wa-product-photo input', new File(['photo'], 'private.png', { type: 'image/png' }));
+  await click((await entry(false)).action);
+  await click(await find('.om-dialog button', 'Cancel'));
+  expect(valueOf(await element('.od-wa-editor-body'))).toBe('Work in progress');
+  expect(valueOf(await element('.od-wa-editor-title'))).toBe('Private title');
+  expect(valueOf(await element('.od-wa-textarea-sm'))).toBe('Private note');
+  expect(host.querySelector('img[alt="private.png"]')).toBeTruthy();
+  const file = new File(['Work in progress'], 'late.txt');
+  const bytes = await file.arrayBuffer();
+  const read = Promise.withResolvers<ArrayBuffer>();
+  const importFile = vi.spyOn(file, 'arrayBuffer').mockReturnValue(read.promise);
+  await chooseFile('input[accept*=".docx"]', file);
+  expect(importFile).toHaveBeenCalledOnce();
+  await click((await entry(false)).action);
+  await click(await find('.om-dialog button', 'Sign out'));
+  expect(getHostedAccountState()).toBe('signed-out');
+  expect.soft(host.querySelector('[aria-label="Remove product photo"]')).toBeNull();
+  expect.soft(valueOf(await element('.od-wa-editor-body'))).toBe('');
+  await signInAsGrace();
+  await act(async () => { read.resolve(bytes); });
+  expect.soft(valueOf(await element('.od-wa-editor-body'))).toBe('');
+  expect.soft(valueOf(await element('.od-wa-editor-title'))).toBe('');
+  expect.soft(host.querySelector('[aria-label="Remove product photo"]')).toBeNull();
+  expect(storedText()).toEqual([]);
+});
+
+it('keeps an unsigned guest’s drama inputs on first sign-in', async () => {
+  setCloudAuthHint('guest');
+  await type(await mount(createInputs[2]));
+  expect(getHostedAccountState()).toBe('signed-out');
+  await signInAsGrace();
+  expect(valueOf(await element('.od-wa-editor-body'))).toBe('Work in progress');
+});
+
+it('keeps an Ads brief through a same-account refresh', async () => {
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  await type(await mount(createInputs[6]));
+  await act(async () => dispatchPrivateAccountChanged(false));
+  expect(valueOf(await element(createInputs[6][1]))).toBe('Work in progress');
+  await expectSignout(false, true);
+});
+
+it.each([false, true])('restores a guest Ads brief only within the same logout revision (missedLogout=%s)', async missedLogout => {
+  setCloudAuthHint('guest');
+  await mount(createInputs[6]);
+  saveAdsHeroGuestDraft({ heroUrl: 'Work in progress', styleId: 'auto', channelId: 'all-channel' });
+  if (missedLogout) safeLocalStorage()!.setItem(STUDIO_LOGOUT_REVISION, 'another-login');
+  await signInAsGrace();
+  expect(valueOf(await element(createInputs[6][1]))).toBe(missedLogout ? '' : 'Work in progress');
+  expect(storedText()).toEqual([]);
+});
+
+it('rejects an Ads brief from a previous logout revision before account hydration', () => {
+  saveAdsHeroGuestDraft({ heroUrl: 'Work in progress', styleId: 'auto', channelId: 'all-channel' });
+  safeLocalStorage()!.setItem(STUDIO_LOGOUT_REVISION, 'another-login');
+  expect(consumeAdsHeroGuestDraft()).toBeNull();
+  expect(storedText()).toEqual([]);
+});
+
+it.each([false, true])('removes hidden library input when signing out from Odi (desktop=%s)', async desktop => {
+  await type(await openLibraryComposer(desktop));
+  await act(async () => navigateWorkspaceHistory('/odi'));
+  await element('.om-channels-page textarea');
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Sign out'));
+  expect(getHostedAccountState()).toBe('signed-out');
+  expect.soft(shownText(), 'guest DOM').toBe(false);
+  expect.soft(storedText()).toEqual([]);
+  await signInAsGrace();
+  expect.soft(shownText(), 'next account DOM').toBe(false);
+  expect.soft(storedText()).toEqual([]);
+});
+
+it('allows another sign-out click while the first request hangs', async () => {
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  await mount(editors[0]);
+  logout.mockReturnValueOnce(new Promise<Response>(() => {}));
+  await expectSignout(false, false);
+  await signInAsGrace();
+  await click((await entry(false)).action);
+  expect(logout).toHaveBeenCalledTimes(2);
+  expect(getHostedAccountState()).toBe('signed-out');
+});
+
+it('retires an unclaimed guest submit on final signed-in MotionApp unmount', async () => {
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  await mount(editors[0]);
+  expect(getHostedAccountState()).toBe('signed-in');
+  armGuestStudioAutoSubmit('assets/create', models[0].id);
+  expect(hasPendingGuestStudioAutoSubmit('assets/create')).toBe(true);
+  await act(async () => root.unmount());
+  expect(hasPendingGuestStudioAutoSubmit('assets/create')).toBe(false);
+});
+
+const odiEditor = ['/odi', '.om-channels-page textarea'] as const;
+const mention = '@Launch Campaign Poster';
+async function sendMention() {
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  await mount(odiEditor);
+  await click(await element('[aria-label="Mention @ target"]'));
+  await click(await find('.om-pa-slash-cmd', mention));
+  expect((await element('.om-pa-attached-label')).textContent).toBe(mention);
+  const turn = Promise.withResolvers<Response>();
+  sendTurn.mockReturnValueOnce(turn.promise);
+  await click(await element('.om-pa-send-circle'));
+  expect(sendTurn).toHaveBeenCalledOnce();
+  expect(api.mock.calls.some(([, init]) => String(init?.body).includes('"activeWorkerChatId":"chat_active_1"'))).toBe(true);
+  return turn;
+}
+
+it('does not restore a sent Odi mention after navigating away during the request', async () => {
+  const turn = await sendMention();
+  await act(async () => navigateWorkspaceHistory('/explore'));
+  await element(editors[0][1]);
+  expect(host.querySelector(odiEditor[1])).toBeNull();
+  await act(async () => turn.resolve(Response.json({ state: makeSnapshot() })));
+  await act(async () => navigateWorkspaceHistory('/odi'));
+  expect(valueOf(await element(odiEditor[1]))).toBe('');
+  expect.soft(host.querySelector('.om-pa-attached-label')).toBeNull();
+  await expectSignout(false, false);
+});
+
+it.each(['unchanged', 'edited', 'cleared', 'switched'])('restores a failed Odi mention only for the original empty draft (%s)', async state => {
+  const turn = await sendMention();
+  expect.soft(host.querySelector('.om-pa-attached-label')).toBeNull();
+  if (state === 'edited' || state === 'cleared') await type(await element(odiEditor[1]));
+  if (state === 'cleared') await type(await element(odiEditor[1]), '');
+  const restored = state === 'unchanged' || state === 'cleared';
+  if (state === 'switched') await signInAsGrace();
+  await act(async () => turn.resolve(Response.json({}, { status: 500 })));
+  expect(valueOf(await element(odiEditor[1])).trim()).toBe(restored ? mention : state === 'edited' ? 'Work in progress' : '');
+  expect(host.querySelector('.om-pa-attached-label')?.textContent).toBe(restored ? mention : undefined);
+});
+
+it.each([
+  { change: 'account', owner: 'grace:other', revision: null, restored: false },
+  { change: 'sign-out and return', owner: 'ada:ws', revision: 'before', restored: false },
+  { change: 'nothing', owner: 'ada:ws', revision: null, restored: true },
+  { change: 'first guest sign-in', owner: null, revision: null, restored: true },
+])('restores an Odi login draft only for its owner after a redirect ($change)', async ({ owner, revision, restored }) => {
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  safeLocalStorage()!.removeItem(STUDIO_LOGOUT_REVISION);
+  safeSessionStorage()!.setItem(ODI_LOGIN_INTENT_KEY, JSON.stringify({
+    action: 'send', draft: 'Private Odi text', returnTo: '/odi', expires: Date.now() + 60_000, owner, revision,
+  }));
+  sendTurn.mockClear();
+  sendTurn.mockReturnValueOnce(Promise.resolve(Response.json({ state: makeSnapshot() })));
+  await mount(odiEditor);
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
+  expect(sendTurn).toHaveBeenCalledTimes(restored ? 1 : 0);
+  expect(valueOf(await element(odiEditor[1]))).toBe('');
+});
+
+it.each([false, true])('retains a failed Odi mention across navigation (return before failure=%s)', async early => {
+  const turn = await sendMention();
+  await act(async () => navigateWorkspaceHistory('/explore'));
+  await element(editors[0][1]);
+  if (early) await act(async () => navigateWorkspaceHistory('/odi'));
+  await act(async () => turn.resolve(Response.json({}, { status: 500 })));
+  if (!early) await act(async () => navigateWorkspaceHistory('/odi'));
+  expect(valueOf(await element(odiEditor[1])).trim()).toBe(mention);
+  expect((await element('.om-pa-attached-label')).textContent).toBe(mention);
+  await expectSignout(false, true);
+});
+
+it.each([false, true])('ignores the default Nano Banana headline (reverted=%s)', async reverted => {
+  await mount([otherInputs[3][0], '.om-nb3-core']);
+  await click(await find('.om-nb3-core [role=tab]', 'Color & Typography'));
+  const title = await element(otherInputs[3][1]);
+  const initial = valueOf(title);
+  expect(initial).toBeTruthy();
+  if (reverted) {
+    await type(title);
+    await type(title, initial);
+  }
+  await expectSignout(false, false);
+});
+
+it('guards an unapplied scenario URL', async () => {
+  setCloudFeatureOverridesForTest({ workflows: true });
+  await mount(otherInputs[1]);
+  await type(await element('input[aria-label="Product URL"]'), 'https://example.com/new');
+  await expectSignout(false, true);
+});
+
+function workflowRun() {
+  const scenario = findScenario('black-friday')!;
+  return {
+    schemaVersion: 1, id: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee', scenarioId: scenario.id, title: 'Campaign', revision: 1,
+    createdAt: 0, updatedAt: 0, archivedAt: null, locale: 'en', brief: {}, activeStepId: 'brief', pool: [],
+    steps: Object.fromEntries(scenario.steps.map(step => [step.id, {
+      stepId: step.id, status: 'todo', activeIterationId: null, iterations: [], bindings: {}, draft: {}, links: {},
+    }])),
+  };
+}
+
+it('guards scenario changes while saving and stops after the save succeeds', async () => {
+  setCloudFeatureOverridesForTest({ workflows: true });
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  const run = workflowRun();
+  const save = Promise.withResolvers<Response>();
+  const update = vi.fn(() => save.promise);
+  vi.stubGlobal('fetch', (input: string, init?: RequestInit) => {
+    const body = String(init?.body);
+    if (body.includes('"command":"get"')) return Response.json({ run });
+    if (body.includes('"command":"update_brief"')) return update();
+    return api(input, init);
+  });
+  const [path, selector] = otherInputs[1];
+  await type(await mount([path + '?run=' + run.id, selector]));
+  await waitFor(() => update.mock.calls.length, 'autosave');
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Cancel'));
+  await act(async () => save.resolve(Response.json({ run: { ...run, revision: 2, brief: { idea: 'Work in progress' } } })));
+  expect(valueOf(await element(selector))).toBe('Work in progress');
+  await expectSignout(false, false);
+});
+
+it.each(['edited draft', ''].flatMap(latest => [false, true].map(revisit => ({ latest, revisit }))))(
+  'keeps the latest guest Ads text "$latest" after cancelling login and signing in (revisit=$revisit)', async ({ latest, revisit }) => {
+    setCloudAuthHint('guest');
+    const popup = vi.spyOn(popupAuth, 'openAuthPopup').mockResolvedValue({ kind: 'cancelled' });
+    const input = await mount(createInputs[6]);
+    await type(input, 'first draft');
+    await click(await element('.om-sume-submit-btn'));
+    expect(popup).toHaveBeenCalledOnce();
+    expect(getHostedAccountState()).toBe('signed-out');
+    await type(input, latest);
+    if (revisit) {
+      await act(async () => navigateWorkspaceHistory('/explore'));
+      await element(editors[0][1]);
+      await act(async () => navigateWorkspaceHistory('/studios/ads'));
+      await element(createInputs[6][1]);
+    }
+    await signInAsGrace();
+    expect(valueOf(await element(createInputs[6][1]))).toBe(latest);
+    expect(consumeAdsHeroGuestDraft()).toBeNull();
+  },
+);
+
+async function startPendingAdsRun(desktop: boolean, command = 'create') {
+  setCloudFeatureOverridesForTest({ workflows: true });
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  const pendingRun = Promise.withResolvers<Response>();
+  const queue = vi.spyOn(handoff, 'queueSuperAgentHandoff');
+  const mutations: string[] = [];
+  vi.stubGlobal('fetch', (input: string, init?: RequestInit) => {
+    if (String(input).endsWith('/phase1/call')) {
+      const name = JSON.parse(String(init?.body)).arguments?.scenario?.command;
+      if (['create', 'add_pool', 'update_step'].includes(name)) {
+        mutations.push(name);
+        return name === command && mutations.indexOf(name) === mutations.length - 1 ? pendingRun.promise : Response.json({ run: workflowRun() });
+      }
+    }
+    return api(input, init);
+  });
+  await type(await mount(createInputs[6], desktop));
+  if (command === 'add_pool') {
+    await chooseFile('.om-sume-composer input[type=file]', new File(['photo'], 'private.png', { type: 'image/png' }));
+  }
+  await click(await element('.om-sume-submit-btn'));
+  expect(mutations.at(-1)).toBe(command);
+  return { pendingRun, queue, mutations };
+}
+
+it.each([false, true])('drops a late Ads run after logout and another sign-in (desktop=%s)', async desktop => {
+  const { pendingRun, queue } = await startPendingAdsRun(desktop);
+  await expectSignout(false, true);
+  await click(await find('.om-dialog button', 'Sign out'));
+  await signInAsGrace();
+  await act(async () => pendingRun.resolve(Response.json({ run: workflowRun() })));
+  expect(queue.mock.calls.map(([payload]) => [payload.prompt, payload.autoSend])).toEqual([]);
+  expect(location.pathname).toBe('/studios/ads');
+  expect(shownText()).toBe(false);
+  expect(storedText()).toEqual([]);
+});
+
+it.each([false, true])('only falls back on Ads create failure in the original workspace (switch=%s)', async switched => {
+  const { pendingRun, queue } = await startPendingAdsRun(false);
+  if (switched) await act(async () => { setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'another' }); });
+  await act(async () => pendingRun.reject(new Error('Offline')));
+  expect(queue.mock.calls.map(([payload]) => [payload.prompt, payload.autoSend])).toEqual(switched ? [] : [['Work in progress', true]]);
+  expect(location.pathname).toBe(switched ? '/studios/ads' : '/agent');
+});
+
+it('drops a late Ads result after another tab signs out and the same account returns', async () => {
+  const { pendingRun, queue } = await startPendingAdsRun(false);
+  const storage = safeLocalStorage()!;
+  const previous = storage.getItem(STUDIO_LOGOUT_REVISION);
+  storage.setItem(STUDIO_LOGOUT_REVISION, 'another-sign-out');
+  await act(async () => pendingRun.resolve(Response.json({ run: workflowRun() })));
+  expect(queue).not.toHaveBeenCalled();
+  expect(location.pathname).toBe('/studios/ads');
+  if (previous === null) storage.removeItem(STUDIO_LOGOUT_REVISION); else storage.setItem(STUDIO_LOGOUT_REVISION, previous);
+});
+
+it('does not create an Ads run after another tab switched the shared account', async () => {
+  setCloudFeatureOverridesForTest({ workflows: true });
+  setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+  await type(await mount(createInputs[6]));
+  safeLocalStorage()!.setItem(PRIVATE_SCOPE_STORAGE_KEY, 'grace:other');
+  await click(await element('.om-sume-submit-btn'));
+  expect(api.mock.calls.filter(([, init]) => String(init?.body).includes('"command":"create"'))).toEqual([]);
+  expect(location.pathname).toBe('/studios/ads');
+});
+
+it.each(['add_pool', 'update_step'])('stops Ads provisioning after a workspace change during %s', async command => {
+  const { pendingRun, queue, mutations } = await startPendingAdsRun(false, command);
+  await act(async () => { setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'another' }); });
+  await act(async () => pendingRun.resolve(Response.json({ run: workflowRun() })));
+  expect(mutations).toEqual(['create', command]);
+  expect(queue).not.toHaveBeenCalled();
+  expect(location.pathname).toBe('/studios/ads');
+});
+
+it('drops a late Ads result before the other tab’s workspace change event arrives', async () => {
+  const { pendingRun, queue } = await startPendingAdsRun(false);
+  safeLocalStorage()!.setItem(PRIVATE_SCOPE_STORAGE_KEY, 'ada:another');
+  await act(async () => pendingRun.resolve(Response.json({ run: workflowRun() })));
+  expect(queue).not.toHaveBeenCalled();
+  expect(location.pathname).toBe('/studios/ads');
 });

@@ -11,9 +11,6 @@
 .om-sa-home > .om-sa-prompt-starters {
   margin-top: var(--motion-space-16);
 }
-.om-sa-home .om-sa-composer-icon-btn[data-mention-trigger='plus']:not([data-active]) {
-  background-color: light-dark(var(--motion-inset), var(--motion-creation-home-secondary-surface));
-}
 /* Reset the shared hover fill as soon as the preview closes, even under a stationary pointer. */
 .om-sa-home .om-sa-prompt-starter-card:hover {
   transform: none;
@@ -74,11 +71,34 @@
     white-space: normal;
   }
 }
-/* Use the Game Studio options row and gap as extra writing space on both landing pages. */
+/* Keep the same writing space across modes, including audio without an upload tile. */
+:root[data-motion-ui][data-motion-studio] .om-home-media .om-dock-prompt-input,
 .om-sa-home .om-sa-composer-editor,
 .om-sa-composer[data-design-integrated] .om-sa-composer-editor {
   min-height: calc(44px + var(--motion-control) + var(--motion-space-10));
 }
+
+/* Reserve two toolbar rows on narrow screens instead of wrapping by model name. */
+@container creation-home (max-width: 640px) {
+  .om-sa-home .om-sa-composer-bar,
+  .om-home-media .om-dock-bottom-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    gap: var(--motion-space-4) var(--motion-space-6);
+  }
+  .om-home-media .om-dock-bottom-bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    justify-items: start;
+  }
+  .om-home-media .om-dock-controls-row { display: contents; }
+  .om-home-media .om-creation-model.om-dock-model-slot {
+    display: flex;
+    grid-column: 2 / -1;
+  }
+  .om-home-media .om-dock-actions { grid-area: 2 / 3; }
+}
+
 @media (forced-colors: none) {
   .om-sa-home .om-sa-composer,
   .om-sa-composer[data-design-integrated] {
@@ -331,22 +351,28 @@
   border-radius: var(--motion-radius-editor-control);
 }
 
-@property --sa-game-cover-phase {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
 @keyframes om-sa-game-cover-loop {
-  to { --sa-game-cover-phase: 360deg; }
+  0%, 100% {
+    translate: var(--sa-game-cover-offset) 0%;
+    scale: 1.045;
+  }
+  25% {
+    translate: calc(var(--sa-game-cover-offset) - 1.2%) -0.4%;
+    scale: 1.0575;
+  }
+  50% {
+    translate: var(--sa-game-cover-offset) -0.8%;
+    scale: 1.07;
+  }
+  75% {
+    translate: calc(var(--sa-game-cover-offset) + 1.2%) -0.4%;
+    scale: 1.0575;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .om-sa-game-feature .om-sa-starter-surface::before {
-    animation: om-sa-game-cover-loop 5s linear infinite;
+    animation: om-sa-game-cover-loop 5s ease-in-out infinite;
     transition: filter var(--motion-duration-normal) var(--motion-ease-out);
-    translate:
-      calc(var(--sa-game-cover-offset) - 1.2% * sin(var(--sa-game-cover-phase)))
-      calc(0.4% * (cos(var(--sa-game-cover-phase)) - 1));
-    scale: calc(1.045 + 0.025 * (0.5 - 0.5 * cos(var(--sa-game-cover-phase))));
   }
 }
 @container creation-home (min-width: 1050px) {

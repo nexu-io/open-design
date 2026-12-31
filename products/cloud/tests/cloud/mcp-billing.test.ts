@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { Modality, Model } from '../../shared/gateway.ts';
 import { createAuthRoutes } from '../../src/auth/routes.ts';
 import { createPat } from '../../src/auth/pat.ts';
 import { issueAuthorizationCode } from '../../src/auth/oauth21.ts';
 import { InMemoryAuthCache, InMemoryAuthStore } from '../../src/auth/store.ts';
 import type { CloudTrackingHandle, McpBillingTrackingEventName, McpBillingTrackingProps } from '../../src/cloud-tracking.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
+import { CloudError } from '../../src/contracts/errors.ts';
 import { parseConfig } from '../../src/infra/config.ts';
+import { quoteMediaGeneration, quoteUnavailable } from '../../src/services/media-quote.ts';
+import { MockModelGateway } from '../../src/services/mock-model-adapter.ts';
+import { McpBillingHandler } from '../../src/mcp/billing-handler.ts';
 import { McpToolDispatcher } from '../../src/mcp/tool-dispatcher.ts';
 import {
   buildMcpBillingGuidance,
@@ -68,6 +73,7 @@ function makeTrackingSpy() {
     allowsBrowserOrigin: () => true,
     acceptBrowserBatch: () => 0,
     trackWorkCreated: () => true,
+    trackAuthJourneyStage: () => true,
     trackWorkUsableReached: () => true,
     trackTurnFinished: () => true,
     trackToolCallFinished: (_actor: unknown, props: { tool_name: string; outcome: string }) => {
@@ -156,17 +162,18 @@ test('buildMcpBillingGuidance computes USD shortfall and formats structured bill
       balanceUsd: '0.12',
     },
     modality: 'video',
+    estimatedCostUsd: 0.6123,
     studioId: 'motion',
   });
 
   assert.equal(guidance.currentBalanceUsd, 0.12);
-  assert.equal(guidance.estimatedCostUsd, 0.6);
-  assert.equal(guidance.shortfallUsd, 0.48);
+  assert.equal(guidance.estimatedCostUsd, 0.6123);
+  assert.equal(guidance.shortfallUsd, 0.4923);
   assert.equal(guidance.recommendedKind, 'upgrade');
   assert.equal(guidance.recommendedPlan, 'pro');
   assert.match(guidance.cardText, /\$0\.12/);
-  assert.match(guidance.cardText, /\$0\.60/);
-  assert.match(guidance.cardText, /\$0\.48/);
+  assert.match(guidance.cardText, /\$0\.6123/);
+  assert.match(guidance.cardText, /\$0\.4923/);
   assert.match(guidance.cardText, /\/auth\/mcp-billing\?t=om_mb_/);
   assert.doesNotMatch(guidance.cardText, /credit|积分|クレジット|크레딧/i);
 });
@@ -268,7 +275,9 @@ test('McpToolDispatcher enriches failed insufficient_balance job status once per
     { action: 'status', jobId: '40200000-0000-4000-8000-000000000402' },
     { auth, supportsMcpAppsUi: false },
   );
-  assert.ok((poll1.structuredContent as Record<string, unknown>).billing);
+  assert.partialDeepStrictEqual(poll1.structuredContent, {
+    billing: { estimatedCostUsd: null, shortfallUsd: null, quoteExact: null },
+  });
   assert.ok((poll1.structuredContent as Record<string, unknown>).upgrade);
   assert.match(firstTextContent(poll1), /Insufficient Balance/);
   assert.equal(firstTextContent(poll1), (poll1.structuredContent as { billing: { cardText: string } }).billing.cardText);
@@ -314,6 +323,135 @@ test('McpToolDispatcher enriches failed insufficient_balance job status once per
   assert.ok((genErr.structuredContent as Record<string, unknown>).billing);
   assert.ok((genErr.structuredContent as Record<string, unknown>).upgrade);
   assert.equal(events.length, 3);
+});
+
+for (const code of ['insufficient_balance', 'tier_model_not_entitled'] as const) {
+  test(`Replayed MCP generation jobs use the standard ${code} error`, async () => {
+    const jobId = '40200000-0000-4000-8000-000000000402';
+    const fields = { id: jobId, state: 'failed', errorCode: code, retryable: false };
+    const job = {
+      ...fields, error: 'Stored message', topupUrl: 'https://example.test/topup', topup: {}, guidance: 'Stored guidance',
+      result: { error: { code, message: 'Stored result message', retryable: false } },
+    };
+    const original = structuredClone(job);
+    const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+      assets: { handleAssetsUse: async (_auth, args) => args.action === 'cancel' ? { job } : { job, replayed: true } },
+    });
+    const auth = makeMcpAuth({ scopes: ['mcp:tools', 'media:generate'] });
+    const generate = {
+      action: 'generate', requestId: 'replayed-request', model: 'opendesign:flux-3', modality: 'image', prompt: 'a cat',
+    };
+    const message = code === 'insufficient_balance'
+      ? 'Insufficient balance for this generation. Stop submitting this batch and do not retry automatically. Tell the user to check available credits for this model in OpenDesign Console. Wait for their confirmation before resuming.'
+      : 'The current plan does not include this request. Choose another model or check plan access.';
+    for (const args of [generate, { action: 'cancel', jobId }]) {
+      const response = await dispatcher.dispatch('openmotion_assets_use', args, { auth, supportsMcpAppsUi: false });
+      assert.deepEqual(response.structuredContent, {
+        job: { ...fields, error: message, result: { error: { code, message, retryable: false } } },
+        ...(args.action === 'generate' ? { replayed: true } : {}),
+        ...(args.action === 'generate' && code === 'insufficient_balance'
+          ? { error: { code, status: 402, message, retryable: false, stopBatch: true } } : {}),
+      });
+      assert.deepEqual(response.content, [{ type: 'text', text: JSON.stringify(response.structuredContent) }]);
+    }
+    assert.deepEqual(job, original);
+    const allowed = await dispatcher.dispatch('openmotion_assets_use', generate, { auth: makeMcpAuth(), supportsMcpAppsUi: false });
+    assert.deepEqual(allowed.structuredContent?.job, original);
+    assert.deepEqual(JSON.parse(firstTextContent(allowed)).job, original);
+  });
+
+  test(`MCP generation keeps ${code} generic without assets:read and preserves authorized cards`, async () => {
+    const { events, handle } = makeTrackingSpy();
+    let reads = 0;
+    const summary: GatewayBillingSummary = {
+      plan: 'plus', balanceUsd: '0.00', hasBalance: false,
+      mediaEntitlement: code === 'insufficient_balance' ? 'included' : 'not-included',
+    };
+    const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+      gateway: { ...makeGatewayStub(summary), getBillingSummary: async () => { reads++; return summary; } },
+      assets: { handleAssetsUse: async () => { throw new GatewayError(code, 'PRIVATE', { status: 402 }); } },
+    }, { cloudTracking: handle });
+    const submit = (auth: AuthContext) => dispatcher.dispatch('openmotion_assets_use', {
+      action: 'generate', requestId: 'scope-test', model: 'opendesign:flux-3', modality: 'image', prompt: 'a cat',
+    }, { auth, supportsMcpAppsUi: false });
+
+    const limited = await submit(makeMcpAuth({ scopes: ['mcp:tools', 'media:generate'] }));
+    assert.equal(reads, 0);
+    assert.equal(events.length, 0);
+    assert.equal(limited.isError, true);
+    assert.deepEqual(Object.keys(limited.structuredContent ?? {}), ['error']);
+    assert.partialDeepStrictEqual(limited.structuredContent, {
+      error: { code, status: 402, retryable: false, applied: false, outcomeUnknown: false,
+        ...(code === 'insufficient_balance' ? { stopBatch: true } : {}) },
+    });
+    assert.doesNotMatch(JSON.stringify(limited), /PRIVATE|https?:|cardText|balanceUsd|checkoutUrl|\bplus\b|\$/i);
+
+    const allowed = await submit(makeMcpAuth());
+    assert.equal(reads, 1);
+    assert.equal(events.length, 1);
+    assert.ok(allowed.structuredContent?.billing);
+    assert.match(firstTextContent(allowed), /\/auth\/mcp-billing/);
+  });
+}
+
+test('MCP balance stops use the standard error without assets:read', async () => {
+  const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+    assets: {
+      async handleAssetsUse() {
+        throw new CloudError('FORBIDDEN', 'PRIVATE', {
+          status: 402, applied: false, retryable: false,
+          details: { reason: 'insufficient_balance', topupUrl: 'https://example.test/billing', balanceUsd: '0.00' },
+        });
+      },
+    },
+  });
+  const auth = makeMcpAuth({ scopes: ['mcp:tools', 'media:generate'] });
+  const result = await dispatcher.dispatch('openmotion_assets_use', {
+    action: 'generate', requestId: 'cloud-stop', model: 'opendesign:flux-3', modality: 'image', prompt: 'a cat',
+  }, { auth, supportsMcpAppsUi: false });
+  assert.partialDeepStrictEqual(result.structuredContent, { error: { status: 402, stopBatch: true, retryable: false } });
+  assert.doesNotMatch(JSON.stringify(result), /PRIVATE|https?:|balanceUsd|topupUrl|details/);
+});
+
+test('MCP job guidance checks the current grant before reading a cached card', async () => {
+  const { events, handle } = makeTrackingSpy();
+  const handler = new McpBillingHandler({
+    config: TEST_CONFIG, cloudTracking: handle,
+    gateway: makeGatewayStub({ plan: 'plus', mediaEntitlement: 'included', hasBalance: false, balanceUsd: '0.00' }),
+  });
+  const limited = makeMcpAuth({ scopes: ['mcp:tools', 'media:generate'] });
+  for (const errorCode of ['insufficient_balance', 'tier_model_not_entitled']) {
+    const job = { id: 'job-' + errorCode, state: 'failed', errorCode, error: 'Stored message', guidance: 'Stored guidance' };
+    for (const action of ['status', 'wait_all']) {
+      const result = action === 'status' ? { job } : { jobs: [job] };
+      const enrich = (auth: AuthContext) => handler.maybeEnrichToolResult('openmotion_assets_use', { action }, { auth }, result);
+      assert.ok((await enrich(makeMcpAuth())).billing);
+      const standard = await enrich(limited);
+      assert.doesNotMatch(JSON.stringify(standard), /Stored|guidance/);
+      assert.match(JSON.stringify(standard), /Insufficient balance|current plan/);
+    }
+  }
+  assert.equal(events.length, 2);
+});
+
+test('MCP read operations reject a generation-only grant before billing lookup', async () => {
+  let reads = 0;
+  const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+    gateway: {
+      ...makeGatewayStub({ plan: 'free', mediaEntitlement: 'not-included' }),
+      getBillingSummary: async () => { reads++; throw new Error('Unexpected billing lookup'); },
+    },
+  });
+  const auth = makeMcpAuth({ scopes: ['mcp:tools', 'media:generate'] });
+  for (const [name, args] of [
+    ['get_balance_and_plans', {}], ['create_topup_checkout', {}],
+    ['openmotion_media_use', { action: 'inspect' }],
+    ['openmotion_assets_use', { action: 'status', jobId: '40200000-0000-4000-8000-000000000402' }],
+  ] as const) {
+    const result = await dispatcher.dispatch(name, args, { auth, supportsMcpAppsUi: false });
+    assert.partialDeepStrictEqual(result.structuredContent, { error: { status: 403 } });
+  }
+  assert.equal(reads, 0);
 });
 
 test('GET /auth/mcp-billing tracks click and redirects to attributed Console recharge page, rejecting expired tokens', async () => {
@@ -625,6 +763,68 @@ test('yearly paid subscribers default to $10 top-up with yearly upgrade interval
   assert.doesNotMatch(yearlyUltra.cardText, /Plus|Pro|Max|\/mo/);
 });
 
+const go = { plan: 'go', mediaEntitlement: 'not-included' } as const;
+const image: Model = {
+  provider: 'opendesign', source: 'live', modality: 'image', mode: 'text-to-image',
+  id: 'opendesign:nano-banana-3-lite', modelId: 'nano-banana-3-lite', label: 'Lite',
+};
+const video: Model = { ...image, modality: 'video', mode: 'text-to-video', id: 'opendesign:video', modelId: 'video' };
+const audio: Model = { ...image, modality: 'audio', mode: 'text-to-audio', id: 'opendesign:audio', modelId: 'audio' };
+
+async function inspectMedia(billing: GatewayBillingSummary, models: Model[], modality?: Modality) {
+  const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+    gateway: { ...makeGatewayStub(billing), listMediaModels: async () => models },
+  });
+  const result = await dispatcher.dispatch('openmotion_media_use', { action: 'inspect', ...(modality && { modality }) }, {
+    auth: makeMcpAuth(), supportsMcpAppsUi: false,
+  });
+  assert.equal(result.isError, undefined);
+  assert.deepEqual(JSON.parse(firstTextContent(result)), result.structuredContent);
+  const card = result.content[1];
+  return { data: result.structuredContent, card: card?.type === 'text' ? card.text : '' };
+}
+
+test('MCP inspect omits the upgrade action and card for an authorized live model in the requested modality', async () => {
+  for (const [billing, model] of [
+    [go, video], [go, audio], [go, image],
+    [{ ...go, plan: 'free' }, { ...image, imageAccess: 'catalog' }],
+  ] as const) {
+    const { data, card } = await inspectMedia(billing, [model], model.modality);
+    assert.partialDeepStrictEqual(data, {
+      providers: [{ mediaEntitlement: 'not-included', entitledModelIds: [model.id] }],
+    });
+    assert.equal(data?.upgrade, undefined);
+    assert.equal(data?.billing, undefined);
+    assert.equal(card, '');
+  }
+});
+
+test('MCP inspect keeps Plus guidance for unavailable modalities and unscoped requests', async () => {
+  for (const { data, card } of [
+    await inspectMedia(go, [image], 'video'),
+    await inspectMedia(go, [image], 'audio'),
+    await inspectMedia(go, [image, { ...video, id: image.id, source: 'builtin' }], 'video'),
+    await inspectMedia(go, [video]),
+    await inspectMedia({ ...go, plan: 'free' }, [video], 'video'),
+  ]) {
+    assert.partialDeepStrictEqual(data, {
+      billing: { reason: 'tier_model_not_entitled' }, upgrade: { plan: 'plus' },
+    });
+    assert.match(card, /Plan Upgrade Required/);
+  }
+});
+
+test('MCP inspect preserves signed-in unknown and low balance guidance with a live video model', async () => {
+  const unknown = await inspectMedia({ plan: 'unknown', mediaEntitlement: 'unknown' }, [video], 'video');
+  assert.equal(unknown.data?.billing, undefined);
+  assert.equal(unknown.data?.upgrade, undefined);
+  const low = await inspectMedia({ plan: 'plus', mediaEntitlement: 'included', hasBalance: false }, [video], 'video');
+  assert.partialDeepStrictEqual(low.data, {
+    billing: { reason: 'insufficient_balance' }, upgrade: { plan: 'pro' },
+  });
+  assert.match(low.card, /Insufficient Balance/);
+});
+
 test('MCP inspect describes the same checkout as the primary action', async () => {
   for (const plan of ['plus', 'max']) {
     const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
@@ -840,23 +1040,23 @@ test('get_balance_and_plans and inspect respect walletBalanceUsd and surface una
   assert.equal((inspectUnavailable.structuredContent as Record<string, unknown>).billing, undefined);
 });
 
-for (const [locale, example] of [
-  ['en', /general example.*not the price for this request/i],
-  ['zh', /通用示例，不是本次请求的价格/],
-  ['ja', /一般的な例.*今回のリクエストの料金ではありません/],
-  ['ko', /일반적인 예시.*이번 요청의 가격이 아닙니다/],
+for (const [locale, unknown] of [
+  ['en', 'Unknown'], ['zh', '未知'], ['ja', '不明'], ['ko', '알 수 없음'],
 ] as const) {
-  test('fixed MCP billing amounts are labeled as examples in ' + locale, async () => {
+  test('MCP billing without a request shows unknown amounts in ' + locale, async () => {
     const auth = makeMcpAuth();
-    const billing = { plan: 'plus', mediaEntitlement: 'included', hasBalance: false, balanceUsd: '0.05' } as const;
+    const billing = { plan: 'plus', mediaEntitlement: 'included', hasBalance: true, balanceUsd: '0.05' } as const;
     const dispatcher = new McpToolDispatcher(TEST_CONFIG, { gateway: makeGatewayStub(billing) });
     const result = await dispatcher.dispatch('get_balance_and_plans', { modality: 'video', locale }, { auth, supportsMcpAppsUi: false });
-    assert.match(firstTextContent(result), example);
-    assert.match(String(result.structuredContent?.nextStep), /general example/i);
+    assert.ok(firstTextContent(result).includes(unknown));
+    assert.match(firstTextContent(result), /action=estimate/);
+    assert.deepEqual(result.structuredContent?.estimatedTaskCost, { modality: 'video', costUsd: null, shortfallUsd: null });
+    assert.equal(result.structuredContent?.needsTopupOrUpgrade, false);
     const guidance = buildMcpBillingGuidance({ config: TEST_CONFIG, auth, billing, reason: 'insufficient_balance', modality: 'video', locale });
-    assert.ok(guidance);
-    assert.match(guidance.cardText, example);
-    assert.match(guidance.instruction, /general example/i);
+    assert.equal(guidance.cardText.split(unknown).length, 3);
+    assert.equal(guidance.estimatedCostUsd, null);
+    assert.equal(guidance.shortfallUsd, null);
+    assert.match(guidance.instruction, /unknown/i);
   });
 }
 
@@ -873,8 +1073,164 @@ for (const [product, authMethod, advertised] of [
     const result = await dispatcher.dispatch('get_balance_and_plans', {}, { auth, supportsMcpAppsUi: false });
     const guidance = buildMcpBillingGuidance({ config, auth, billing, reason: 'insufficient_balance' });
     for (const instruction of [String(result.structuredContent?.nextStep), guidance.instruction]) {
-      assert.match(instruction, /general example/i);
+      assert.match(instruction, /unknown/i);
       assert.equal(instruction.includes('openmotion_media_use(action=estimate)'), advertised);
     }
+  });
+}
+
+const generation = {
+  model: 'opendesign:mock-image-1', modality: 'image', prompt: 'A flower',
+  parameters: { aspect_ratio: '1:1', resolution: '1K', n: 1 },
+  references: [{ assetId: 'aaaaaaaa-1111-4222-8333-123456789abc', versionId: 'bbbbbbbb-1111-4222-8333-123456789abc' }],
+};
+
+for (const exact of [true, false]) {
+  test(`blocked generation matches the same MCP estimate (exact=${exact})`, async () => {
+    const auth = makeMcpAuth();
+    const models = await new MockModelGateway().listMediaModels(auth);
+    const tracking = makeTrackingSpy();
+    const requests: unknown[] = [];
+    const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+      gateway: makeGatewayStub({ plan: 'plus', mediaEntitlement: 'included', hasBalance: true, balanceUsd: '0.05' }),
+      assets: { handleAssetsUse: async () => {
+        throw new GatewayError(exact ? 'insufficient_balance' : 'tier_model_not_entitled', 'blocked', { status: 402 });
+      } },
+      mediaJobs: { handleMediaAction: async (ctx, args) => {
+        requests.push(args);
+        const model = models.find(item => item.id === args.model)!;
+        return quoteMediaGeneration({ estimateMedia: async () => ({ exact, is_estimate: true, credits: 1234 }) }, ctx, {
+          model, mode: model.mode, prompt: String(args.prompt), parameters: args.parameters as Record<string, unknown>,
+          references: (args.references as unknown[]).map(() => ({ modality: 'image' })),
+        });
+      } },
+    }, { cloudTracking: tracking.handle });
+    const ctx = { auth, supportsMcpAppsUi: false };
+    const estimate = await dispatcher.dispatch('openmotion_media_use', { action: 'estimate', ...generation }, ctx);
+    assert.equal(estimate.structuredContent?.inputImages, 1);
+    const blocked = await dispatcher.dispatch('openmotion_assets_use', { action: 'generate', requestId: 'blocked', ...generation }, ctx);
+    const card = blocked.structuredContent?.billing as Record<string, unknown>;
+    assert.equal(card.estimatedCostUsd, estimate.structuredContent?.[exact ? 'totalUsd' : 'estimatedUsd']);
+    assert.equal(card.quoteExact, exact);
+    assert.equal(card.shortfallUsd, 0.0734);
+    assert.ok(firstTextContent(blocked).includes('$0.1234'));
+    assert.ok(firstTextContent(blocked).includes('$0.0734'));
+    assert.equal(firstTextContent(blocked).includes('~$0.1234'), !exact);
+    assert.match(firstTextContent(blocked), exact ? /Quoted cost/ : /Est\. cost/);
+    assert.doesNotMatch(String(card.instruction), /general example/i);
+    assert.deepEqual(requests, [requests[0], requests[0]]);
+    assert.equal(tracking.events[0].props.estimated_cost_usd, 0.1234);
+  });
+}
+
+for (const failure of ['unavailable', 'timeout', 'balance']) {
+  test(`MCP billing preserves checkout when lookup fails (${failure})`, { timeout: 5000 }, async () => {
+    const tracking = makeTrackingSpy();
+    const gateway = makeGatewayStub({ plan: 'plus', mediaEntitlement: 'included', hasBalance: false, balanceUsd: '0' });
+    const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+      gateway: failure === 'balance' ? { ...gateway, getBillingSummary: async () => { throw new Error('offline'); } } : gateway,
+      assets: { handleAssetsUse: async () => { throw new GatewayError('insufficient_balance', 'blocked', { status: 402 }); } },
+      mediaJobs: { handleMediaAction: async () => {
+        if (failure === 'unavailable') throw quoteUnavailable();
+        if (failure === 'timeout') return new Promise(() => {});
+        return { exact: true, totalUsd: 1.25 };
+      } },
+    }, { cloudTracking: tracking.handle });
+    const result = await dispatcher.dispatch('openmotion_assets_use', { action: 'generate', requestId: 'blocked', ...generation },
+      { auth: makeMcpAuth(), supportsMcpAppsUi: false });
+    const card = result.structuredContent?.billing as Record<string, unknown>;
+    assert.equal(card.estimatedCostUsd, failure === 'balance' ? 1.25 : null);
+    assert.equal(card.shortfallUsd, null);
+    assert.match(firstTextContent(result), /Shortfall\*\*: Unknown/);
+    assert.match(String(card.checkoutUrl), /mcp-billing/);
+    assert.equal(tracking.events[0].props.estimated_cost_usd, failure === 'balance' ? 1.25 : undefined);
+  });
+}
+
+test('failed job pricing uses pinned inputs and keeps Team members out of checkout', async () => {
+  const { model, references, ...spec } = generation;
+  const jobId = '40200000-0000-4000-8000-000000000402';
+  const requests: unknown[] = [];
+  const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+    gateway: makeGatewayStub({ plan: 'plus', mediaEntitlement: 'included', hasBalance: false, balanceUsd: '0' }),
+    assets: { handleAssetsUse: async () => ({
+      job: { ...spec, id: jobId, state: 'failed', errorCode: 'tier_model_not_entitled',
+        model: { id: model }, modelId: 'mock-image-1', imageReferences: references },
+    }) },
+    mediaJobs: { handleMediaAction: async (_auth, args) => {
+      requests.push(args);
+      return { exact: false, estimatedUsd: 0.345 };
+    } },
+  });
+  const auth = makeMcpAuth({ workspaceType: 'team', role: 'editor' });
+  const result = await dispatcher.dispatch('openmotion_assets_use', { action: 'status', jobId }, { auth, supportsMcpAppsUi: false });
+  assert.deepEqual(requests, [{ ...generation, action: 'estimate', model: 'mock-image-1' }]);
+  const card = result.structuredContent?.billing as Record<string, unknown>;
+  assert.equal(card.billingManagementBlocked, 'team_non_owner');
+  assert.equal(card.checkoutUrl, '');
+  assert.equal(card.shortfallUsd, 0.345);
+  assert.match(String(card.cardText), /~\$0\.345/);
+
+  const readOnly = await dispatcher.dispatch('openmotion_assets_use', { action: 'status', jobId }, {
+    auth: { ...auth, scopes: ['mcp:tools', 'assets:read'] }, supportsMcpAppsUi: false,
+  });
+  assert.partialDeepStrictEqual(readOnly.structuredContent, {
+    billing: { estimatedCostUsd: null, shortfallUsd: null, billingManagementBlocked: 'team_non_owner' },
+  });
+  assert.equal(requests.length, 1);
+});
+
+test('read-only clients see their balance without an estimate action', async () => {
+  const auth = makeMcpAuth({ scopes: ['mcp:tools', 'assets:read'] });
+  const dispatcher = new McpToolDispatcher(TEST_CONFIG, {
+    gateway: makeGatewayStub({ plan: 'plus', mediaEntitlement: 'included', hasBalance: true, balanceUsd: '1.25' }),
+  });
+  const result = await dispatcher.dispatch('get_balance_and_plans', {}, { auth, supportsMcpAppsUi: false });
+  assert.equal(result.structuredContent?.balanceUsd, 1.25);
+  assert.match(firstTextContent(result), /\$1\.25/);
+  assert.doesNotMatch(firstTextContent(result), /action=estimate/);
+  assert.doesNotMatch(String(result.structuredContent?.nextStep), /action=estimate/);
+});
+
+for (const initial of ['expired', 'unavailable', 'timeout']) {
+  test(`failed job refreshes pricing after the quote lookup (${initial}) without repeating checkout or telemetry`, async (t) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+    const jobId = '40200000-0000-4000-8000-000000000402';
+    const tracking = makeTrackingSpy();
+    const authCache = new InMemoryAuthCache();
+    let calls = 0;
+    const makeDispatcher = () => new McpToolDispatcher(TEST_CONFIG, {
+      gateway: makeGatewayStub({ plan: 'plus', mediaEntitlement: 'included', hasBalance: false, balanceUsd: '0.05' }),
+      assets: { handleAssetsUse: async () => ({
+        job: { ...generation, id: jobId, state: 'failed', errorCode: 'insufficient_balance' },
+      }) },
+      mediaJobs: { handleMediaAction: async () => {
+        if (++calls === 1) {
+          if (initial === 'unavailable') throw quoteUnavailable();
+          if (initial === 'timeout') return new Promise(() => {});
+          return { exact: true, totalUsd: 0.125, expiresAt: new Date(Date.now() + 1000).toISOString() };
+        }
+        return { exact: true, totalUsd: 0.99, expiresAt: new Date(Date.now() + 60000).toISOString() };
+      } },
+    }, { cloudTracking: tracking.handle, authCache });
+    const dispatcher = makeDispatcher();
+    const ctx = { auth: makeMcpAuth(), supportsMcpAppsUi: false };
+    const poll = async (pod = dispatcher) => {
+      const result = await pod.dispatch('openmotion_assets_use', { action: 'status', jobId }, ctx);
+      return result.structuredContent?.billing as Record<string, unknown>;
+    };
+    const first = await poll();
+    assert.equal(first.estimatedCostUsd, initial === 'expired' ? 0.125 : null);
+    t.mock.timers.tick(1000);
+    const refreshed = await poll();
+    assert.equal(refreshed.estimatedCostUsd, 0.99);
+    assert.equal(refreshed.shortfallUsd, 0.94);
+    assert.equal(refreshed.quoteExact, true);
+    assert.match(String(refreshed.cardText), /Quoted cost.*\$0\.99/);
+    assert.equal(refreshed.checkoutUrl, first.checkoutUrl);
+    assert.equal(refreshed.entryId, first.entryId);
+    assert.deepEqual(await poll(makeDispatcher()), refreshed);
+    assert.equal(calls, 2);
+    assert.equal(tracking.events.length, 1);
   });
 }

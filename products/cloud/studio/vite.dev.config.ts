@@ -13,6 +13,7 @@ import {
   applyRemoteAuthState,
   buildOpenDesignApiProxyEntries,
   extractCloudShellTags,
+  markRemotePreviewOrigin,
   expiredDevSessionCookies,
   isLocalStudioRequest,
   hasCloudSessionCookie,
@@ -398,11 +399,11 @@ function openmotionStudioDevBackendPlugin(): Plugin {
         };
       }
 
-      // Loopback mode retained for Electron desktop dev (`npm run dev:desktop`).
+      // Loopback mode: proxy to a local backend named by the environment.
       const backend = runtimeEnv.get('devStudioBackend');
       if (!backend) {
         throw new Error(
-          `Set APP_REMOTE_STUDIO_ORIGIN (recommended via \`npm run dev\`) or ${RuntimeEnv.nameOf('devStudioBackend')} for loopback desktop dev.`,
+          `Set APP_REMOTE_STUDIO_ORIGIN (recommended via \`npm run dev\`) or ${RuntimeEnv.nameOf('devStudioBackend')} for loopback dev.`,
         );
       }
 
@@ -438,7 +439,7 @@ function openmotionStudioDevBackendPlugin(): Plugin {
         if (!cloudProxyMode) return html;
         const baseTags = await loadCloudShellTags();
         const hasAuth = sessionHint.getStore() === true;
-        const injected = applyRemoteAuthState(baseTags, hasAuth).join('\n    ');
+        const injected = applyRemoteAuthState(markRemotePreviewOrigin(baseTags), hasAuth).join('\n    ');
         return html.replace('</head>', () => `    ${injected}\n  </head>`);
       },
     },

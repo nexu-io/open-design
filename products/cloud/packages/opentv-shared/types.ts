@@ -741,9 +741,20 @@ export interface ModelOutputProfile {
   resolution: string;
 }
 
+export interface SpeechVoiceMetadata {
+  id: string;
+  name?: string;
+  language?: string;
+  gender?: string;
+  style?: string;
+  preview_url?: string;
+}
+
+export type SpeechVoiceOption = string | SpeechVoiceMetadata;
+
 export interface ModelCapabilities {
   strictImageSize?: boolean;
-  voices?: string[];
+  voices?: SpeechVoiceOption[];
   defaultVoice?: string;
   voiceRequired?: boolean;
   acceptsVoiceId?: boolean;

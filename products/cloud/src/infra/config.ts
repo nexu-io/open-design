@@ -84,6 +84,7 @@ const rawConfigSchema = z.object({
   GAME_PUBLIC_TEMPLATE_EXTRA_FRAME_ANCESTORS: templateFrameAncestors.optional(),
   WEB_PUBLISH_PUBLIC_ORIGIN: optionalUrl,
   APP_GAME_PREVIEW_ORIGIN: optionalUrl,
+  STUDIO_ASSET_ARCHIVE_ENABLED: booleanEnv.default(false),
   // Optional comma/whitespace-separated extra HTTPS origins appended to Studio CSP `frame-src`.
   STUDIO_CSP_EXTRA_FRAME_ORIGINS: optionalNonEmptyString,
   STUDIO_CSP_ENFORCE: booleanEnv.optional(),
@@ -380,6 +381,17 @@ const rawConfigSchema = z.object({
 
 export function maintenanceDatabaseUrl(env = new RuntimeEnv().source): string {
   return rawConfigSchema.shape.DATABASE_URL.parse(env.DATABASE_URL);
+}
+
+// The pre-rollout job needs no database, auth or application secrets.
+const studioAssetArchiveSchema = rawConfigSchema.pick({
+  STUDIO_ASSET_ARCHIVE_ENABLED: true,
+  S3_BUCKET: true, S3_REGION: true, S3_ENDPOINT: true, S3_FORCE_PATH_STYLE: true,
+  S3_ACCESS_KEY_ID: true, S3_SECRET_ACCESS_KEY: true,
+});
+
+export function studioAssetArchiveConfig(env = new RuntimeEnv().source) {
+  return studioAssetArchiveSchema.parse(env);
 }
 
 export type AppConfig = z.infer<typeof rawConfigSchema> & {

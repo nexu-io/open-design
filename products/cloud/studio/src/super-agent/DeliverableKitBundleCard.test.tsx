@@ -404,6 +404,7 @@ describe('DeliverableKitBundleCard', () => {
       failedCount: 0,
     });
     const singleDownloadSpy = vi.spyOn(ArtifactCardModule, 'triggerFetchDownload').mockResolvedValue('01-hero-poster-9x16.png');
+    const v2ClickSpy = vi.spyOn(trackingV2, 'trackV2ElementClicked').mockReturnValue('queued');
     const onOpenArtifactId = vi.fn();
     const onNotify = vi.fn();
 
@@ -453,6 +454,15 @@ describe('DeliverableKitBundleCard', () => {
     expect(singleDownloadSpy).toHaveBeenCalledWith(
       `${assetMediaUrl('a2', 'v1')}?download=1`,
       '01-hero-poster-9x16.png',
+    );
+    expect(v2ClickSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        page: 'chat',
+        area: 'chat_action_card',
+        element: 'download_resource',
+        option_value: 'asset_image',
+      }),
+      expect.objectContaining({ studio: 'super_agent', workType: 'design' }),
     );
   });
 

@@ -1,3 +1,4 @@
+import { usePendingAction } from './usePendingAction';
 import { buildCursorDeeplink, DSH_PLUGIN_URL } from './mcpInstallLinks';
 import { MCP_PLAN_MONTHLY_PRICES, nextMcpSubscription } from '../../../shared/external-media-mcp';
 import { Collapsible } from '@base-ui/react/collapsible';
@@ -89,8 +90,16 @@ export function McpConnectionPage({
 }) {
   const { t, locale } = useI18n();
   const toast = useToast();
+  const { showToast } = toast;
   const community = useCommunityLink();
-  const { info, setupHelpUrl, failed, retry } = useIntegrationInfo();
+  const { info, setupHelpUrl, failed, retry, retrying } = useIntegrationInfo();
+  const wasRetrying = useRef(false);
+  useEffect(() => {
+    if (wasRetrying.current && !retrying && failed) {
+      showToast(t('Could not load settings'), 'error');
+    }
+    wasRetrying.current = retrying;
+  }, [retrying, failed, showToast, t]);
   const brandKitEnabled = useCloudFeatureEnabled('brandKit');
   const opentvCloudEnabled = useCloudFeatureEnabled('opentvCloud');
   const modelProvidersEnabled = useCloudFeatureEnabled('modelProviders');
@@ -103,6 +112,8 @@ export function McpConnectionPage({
   const [manualScenario, setManualScenario] = useState<{ id: string; text: string } | null>(null);
   const [postCopyCount, setPostCopyCount] = useState(0);
   const [localRoute, setLocalRoute] = useState(() => readWorkspacePage(location.search, location.hash, location.pathname));
+  const setup = usePendingAction();
+  const exampleCopy = usePendingAction();
   const [setupResult, setSetupResult] = useState<{ clientId: McpClient; fallbackPrompt?: string; copied?: boolean } | null>(null);
 
   const { client: clientId, setup: setupMode } = route ?? localRoute;
@@ -267,7 +278,7 @@ export function McpConnectionPage({
   const manual = info
     ? desktop
       ? claudeDesktopManualConnection(info, language)
-      : manualConnection(info, client.host, language)
+      : manualConnection(info, client.host, language, t)
     : '';
   const cursorDeeplink = client.id === 'cursor' ? buildCursorDeeplink(info) : null;
   const cloudConfig = info && httpTransport && supported && !desktop ? integrationConfig(info, client.host) : null;
@@ -288,12 +299,12 @@ export function McpConnectionPage({
     const extra = { setup: setupMode, capability: report.capability, template: report.template, includesSetup: report.includesSetup };
     try {
       if (!(await copyTextToClipboard(text))) throw new Error('Clipboard copy failed');
-      toast.showToast(successMessage, 'info', 'feedback');
+      showToast(successMessage, 'info', 'feedback');
       setPostCopyCount(count => count + 1);
       tracking.reportMcpCopyResult(report.kind, 'clipboard_written', clientKey, extra);
       return true;
     } catch {
-      toast.showToast(t('Could not copy. Select and copy the text manually.'), 'error', 'feedback');
+      showToast(t('Could not copy. Select and copy the text manually.'), 'error', 'feedback');
       tracking.reportMcpCopyResult(report.kind, 'failed', clientKey, extra);
       return false;
     }
@@ -339,7 +350,7 @@ export function McpConnectionPage({
     setManualScenario(null);
     try {
       if (!(await copyTextToClipboard(instruction))) throw new Error('Clipboard copy failed');
-      toast.showToast(t('Copied. Paste into your Agent.'), 'info', 'feedback');
+      showToast(t('Copied. Paste into your Agent.'), 'info', 'feedback');
       setPostCopyCount(count => count + 1);
       tracking.reportMcpCopyResult('capability_example', 'clipboard_written', clientKey, {
         capability: item.id,
@@ -347,7 +358,7 @@ export function McpConnectionPage({
       });
     } catch {
       setManualScenario({ id: item.id, text: instruction });
-      toast.showToast(t('Could not copy. Select and copy the text manually.'), 'error', 'feedback');
+      showToast(t('Could not copy. Select and copy the text manually.'), 'error', 'feedback');
       tracking.reportMcpCopyResult('capability_example', 'failed', clientKey, {
         capability: item.id,
         includesSetup: item.id !== 'platform-export' && item.id !== 'review-comments',
@@ -385,9 +396,18 @@ export function McpConnectionPage({
       link.href = cursorDeeplink;
       link.style.display = 'none';
       document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      toast.showToast(t('Cursor install prompt triggered. If Cursor did not open, click Manual setup to copy the JSON.'), 'info', 'feedback');
+      try {
+        link.click();
+      } catch {
+        if (!manualOpen) handleToggleManual();
+        showToast(t('Remote connection unavailable'), 'error', 'feedback');
+        return;
+      } finally {
+        link.remove();
+      }
+      showToast(t('Cursor install prompt triggered. If Cursor did not open, click Manual setup to copy the JSON.'), 'info', 'feedback');
+      // Custom protocols have no completion event. Suppress duplicate launch prompts.
+      await new Promise(resolve => window.setTimeout(resolve, 2000));
       return;
     }
     const copyMessage = client.id === 'mcp'
@@ -420,7 +440,7 @@ export function McpConnectionPage({
   const renderSetup = (controls: ReactNode) => hostedGame ? (
     <McpHostedGameSteps key={client.id} agent={agent} tools={availableCloudTools} enabled={Boolean(httpTransport && supported)}
       onCopy={(text, capability) => copy(text, { kind: 'starter', capability, includesSetup: false }, t('Copied. Paste into your Agent.'))}>
-      {failed ? <SettingsError retry={retry} /> : info && !httpTransport ? (
+      {failed ? <SettingsError retry={retry} loading={retrying} /> : info && !httpTransport ? (
         <p className="om-muted">{t('Remote connection unavailable')}</p>
       ) : controls}
     </McpHostedGameSteps>
@@ -577,18 +597,19 @@ export function McpConnectionPage({
                     aria-label={primaryCtaLabel}
                     aria-expanded={desktop ? manualOpen : undefined}
                     aria-controls={desktop ? manualPanelId : undefined}
-                    disabled={hostedGame && !httpTransport}
+                    loading={loadingHostedSetup || setup.pending === client.id}
+                    disabled={setup.pending !== null || (hostedGame && !httpTransport)}
                     data-copied={setupCopied || undefined}
-                    onClick={() => void handlePrimarySetup()}
+                    onClick={() => void setup.run(client.id, handlePrimarySetup)}
                   >
                     <span>{setupCopied ? t('Copied to clipboard') : primaryCtaLabel}</span>
-                    {!setupCopied && <RemixIcon name={primaryCtaIcon} size={16} />}
+                    {!setupCopied && !loadingHostedSetup && !setup.pending && <RemixIcon name={primaryCtaIcon} size={16} />}
                   </Button>
                   {!desktop && (
                     <Button
                       variant="plain"
                       className="om-mcp-btn-secondary"
-                      disabled={loadingHostedSetup}
+                      loading={loadingHostedSetup}
                       aria-expanded={manualOpen}
                       aria-controls={manualPanelId}
                       onClick={handleToggleManual}
@@ -622,9 +643,9 @@ export function McpConnectionPage({
 
                 <Collapsible.Root open={manualOpen}>
                   <Collapsible.Panel id={manualPanelId} className="om-mcp-manual-reveal" inert={!manualOpen}>
-                    <div className="om-mcp-manual-pop">
+                    {manualOpen && <div className="om-mcp-manual-pop">
                       {failed ? (
-                        <SettingsError retry={retry} />
+                        <SettingsError retry={retry} loading={retrying} />
                       ) : !info ? (
                         <SettingsLoading />
                       ) : (
@@ -704,7 +725,7 @@ export function McpConnectionPage({
                           <span>{t('Note: Claude Desktop has no local terminal access — keep your local OpenDesign service running before merging this JSON.')}</span>
                         </div>
                       )}
-                    </div>
+                    </div>}
                   </Collapsible.Panel>
                 </Collapsible.Root>
               </>
@@ -762,9 +783,11 @@ export function McpConnectionPage({
                 variant="ghost"
                 className="om-button h-auto"
                 data-primary
-                onClick={() => void copyCapability(matchedExample)}
+                icon={<RiFileCopyLine size={15} aria-hidden="true" />}
+                loading={exampleCopy.pending === matchedExample.id}
+                disabled={exampleCopy.pending !== null}
+                onClick={() => void exampleCopy.run(matchedExample.id, () => copyCapability(matchedExample))}
               >
-                <RiFileCopyLine size={15} aria-hidden="true" />
                 {t('Copy prompt')}
               </Button>
               <Button size="sm"
@@ -867,10 +890,12 @@ export function McpConnectionPage({
           info={info}
           failed={failed}
           retry={retry}
+          retrying={retrying}
           supported={supported}
           deepLinkExample={example}
           manualScenario={manualScenario}
-          onCopyCapability={copyCapability}
+          copying={exampleCopy.pending}
+          onCopyCapability={item => exampleCopy.run(item.id, () => copyCapability(item))}
           onOpenProviders={openProviders('mcp_resources')}
           onDocLink={doc => docLink('mcp_resources', doc)()}
           onToggleTools={expanded => click('mcp_capabilities', 'tool_list_open', { expanded })}

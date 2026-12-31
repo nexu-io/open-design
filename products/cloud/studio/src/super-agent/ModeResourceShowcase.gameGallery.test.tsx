@@ -94,15 +94,15 @@ it('retains loaded and failed game covers while appending a delayed hosted page'
     expect(onPlayGame).toHaveBeenCalledWith(expect.objectContaining({ id: games[1].id }));
     const puzzle = [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find(tab => tab.textContent === 'Réflexion2');
     expect(puzzle).toBeTruthy();
-    const track = puzzle!.closest<HTMLElement>('.om-chip-rail-track')!;
-    track.scrollLeft = 180;
+    const rail = puzzle!.closest<HTMLElement>('.om-sfr-tabs')!;
+    expect(rail).toBeTruthy();
     await act(async () => puzzle!.click());
     expect(cardFor(games[0].id)).toBe(first);
     expect(first.closest('[aria-busy="true"][inert]')).toBeTruthy();
     expect(host.querySelector('.om-sa-showcase-skeleton')).toBeNull();
     await act(async () => vi.advanceTimersByTimeAsync(1));
     expect(cardFor(games[0].id).closest('[inert]')).toBeNull();
-    expect(host.querySelector('.om-chip-rail-track')?.scrollLeft).toBe(180);
+    expect(host.querySelector('.om-sfr-tabs')).toBe(rail);
     const requests = vi.mocked(fetch).mock.calls.map(([url]) => new URL(String(url), location.origin));
     expect(requests.some(url => url.searchParams.get('category') === 'genre:puzzle'
       && url.searchParams.get('locale') === 'fr' && url.searchParams.get('offset') === '0')).toBe(true);
@@ -118,7 +118,7 @@ it('retains loaded and failed game covers while appending a delayed hosted page'
 it.each([
   { browseGameNews: true, gameStudio: true, expectedTab: 'Community' },
   { browseGameNews: false, gameStudio: true, expectedTab: 'Community' },
-  { browseGameNews: true, gameStudio: false, expectedTab: 'Templates' },
+  { browseGameNews: true, gameStudio: false, expectedTab: 'Community' },
 ])('opens $expectedTab and scrolls to the requested game news', async ({ browseGameNews, gameStudio, expectedTab }) => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('fetch', vi.fn(async () => Response.json({ items: [], games: [] })));

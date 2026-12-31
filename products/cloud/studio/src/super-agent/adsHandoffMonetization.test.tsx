@@ -74,6 +74,7 @@ describe('Marketing Studio Super Agent handoff monetization gate', () => {
     };
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      if (url.includes('/settings/account')) return Response.json({ state: 'signed-in', plan: 'free' });
       if (url.includes('/settings/agents')) {
         return Response.json({ agents: [agent] });
       }
@@ -166,6 +167,7 @@ describe('Marketing Studio Super Agent handoff monetization gate', () => {
     };
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      if (url.includes('/settings/account')) return Response.json({ state: 'signed-in', plan: 'free' });
       if (url.includes('/settings/agents')) {
         return Response.json({ agents: [agent] });
       }
@@ -254,6 +256,7 @@ describe('Marketing Studio Super Agent handoff monetization gate', () => {
     };
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      if (url.includes('/settings/account')) return Response.json({ state: 'signed-in', plan: 'free' });
       if (url.includes('/settings/agents')) {
         return Response.json({ agents: [agent] });
       }

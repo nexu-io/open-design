@@ -72,6 +72,27 @@ test('routePreloadKeyForPath covers canonical and alias Explore, Design, and Gam
   assert.equal(routePreloadKeyForPath('/studios/game', new URLSearchParams('game=g1&templates=1')), null);
   assert.equal(routePreloadKeyForPath('/explore', new URLSearchParams('templates=1')), null);
 
+  // Sidebar entry routes covered by full 13-entry SSR route-preload manifest
+  assert.equal(routePreloadKeyForPath('/odi'), 'odi');
+  assert.equal(routePreloadKeyForPath('/assets'), 'assets');
+  assert.equal(routePreloadKeyForPath('/mcp-setup'), 'mcp');
+  assert.equal(routePreloadKeyForPath('/studios/ads'), 'ads');
+  assert.equal(routePreloadKeyForPath('/scenarios'), 'ads');
+  assert.equal(routePreloadKeyForPath('/studios/tv'), 'tv');
+  assert.equal(routePreloadKeyForPath('/motion'), 'motion');
+  assert.equal(routePreloadKeyForPath('/create/text-to-video'), 'create');
+  assert.equal(routePreloadKeyForPath('/create/text-to-image'), 'create');
+  assert.equal(routePreloadKeyForPath('/sound'), 'create');
+  assert.equal(routePreloadKeyForPath('/audio/tts'), 'create');
+
+  // Cinema landing renders LazyCinemaStudioPage (no manifest bucket); scene/editor routes use Create.
+  assert.equal(routePreloadKeyForPath('/cinema'), null);
+  assert.equal(routePreloadKeyForPath('/cinema/'), null);
+  assert.equal(routePreloadKeyForPath('/studios/cinema'), null);
+  assert.equal(routePreloadKeyForPath('/cinema/text-to-video'), 'create');
+  assert.equal(routePreloadKeyForPath('/cinema/image-to-video'), 'create');
+  assert.equal(routePreloadKeyForPath('/cinema', new URLSearchParams('model=v1')), 'create');
+
   // Unrelated routes
   assert.equal(routePreloadKeyForPath('/settings/account'), null);
   assert.equal(routePreloadKeyForPath('/editor'), null);
@@ -224,6 +245,7 @@ test('resolvePreloadLocaleNamespaces matches client resolveInitialI18nNamespaces
     ['/skills', '', ['core', 'skills', 'assets']],
     ['/plugins', '', ['core', 'mcp', 'skills', 'settings', 'assets']],
     ['/settings/general', '', ['core', 'settings', 'super-agent']],
+    ['/odi', '', ['core', 'settings', 'super-agent']],
     ['/mcp-setup', '', ['core', 'mcp', 'settings']],
     ['/mcp-setup/claude', '', ['core', 'mcp', 'settings']],
     ['/models/seedance-2-5', '', ['core', 'model-hub']],
@@ -296,4 +318,35 @@ test('renderRoutePreloadHints emits image, module, and style preloads while dedu
   assert.match(html, /<link rel="preload" as="style" crossorigin href="\/editor-assets\/DesignScenePage-abc123\.css">/);
   assert.doesNotMatch(html, /HomeTopNav-B6XBGywO\.js/);
   assert.equal(renderRoutePreloadHints(manifest, routePreloadKeyForPath('/design/projects/p1'), existingHtml), '');
+});
+
+test('routePreloadKeyForPath and renderRoutePreloadHints preload workflow app routes (/apps/drama-ad)', () => {
+  assert.equal(routePreloadKeyForPath('/apps'), 'workflowApps');
+  assert.equal(routePreloadKeyForPath('/apps/drama-ad'), 'workflowApps');
+  assert.equal(routePreloadKeyForPath('/apps/drama-ad/'), 'workflowApps');
+  assert.equal(routePreloadKeyForPath('/apps/drama-ad', new URLSearchParams('templates=1')), null);
+  assert.equal(routePreloadKeyForPath('/apps/drama-ad', new URLSearchParams('hostChrome=1')), null);
+
+  const manifest: RoutePreloadManifest = {
+    workflowApps: {
+      modules: ['/editor-assets/WorkflowAppPage-abc123.js'],
+      styles: ['/editor-assets/WorkflowAppPage-def456.css'],
+    },
+    locales: {
+      'zh-CN': {
+        core: '/editor-assets/locale-zh-CN-core-1.js',
+        assets: '/editor-assets/locale-zh-CN-assets-7.js',
+        design: '/editor-assets/locale-zh-CN-design-2.js',
+      },
+    },
+  };
+  const html = renderRoutePreloadHints(manifest, routePreloadKeyForPath('/apps/drama-ad'), '', {
+    acceptLanguage: 'zh-CN,zh;q=0.9',
+    pathname: '/apps/drama-ad',
+  });
+  assert.match(html, /<link rel="modulepreload" crossorigin href="\/editor-assets\/WorkflowAppPage-abc123\.js">/);
+  assert.match(html, /<link rel="preload" as="style" crossorigin href="\/editor-assets\/WorkflowAppPage-def456\.css">/);
+  assert.match(html, /locale-zh-CN-core-1\.js/);
+  assert.match(html, /locale-zh-CN-assets-7\.js/);
+  assert.doesNotMatch(html, /locale-zh-CN-design-2\.js/);
 });

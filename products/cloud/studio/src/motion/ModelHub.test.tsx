@@ -36,7 +36,12 @@ import { mediaEditorDestination } from './creativeStudios';
 import { gptImageStory, storyModels } from './exploreModelStories';
 import { I18nProvider } from '../i18n/I18n';
 import { ensureLocaleNamespaces } from '../i18n/messages';
-import modelHubUi from '../i18n/model-hub-ui.json';
+import { NON_ENGLISH_LOCALES } from '../i18n/manifest';
+
+const modelHubUiModules = import.meta.glob('../i18n/model-hub-ui/*.json', { eager: true, import: 'default' }) as Record<string, Record<string, string>>;
+const modelHubUi: Record<string, Record<string, string>> = Object.fromEntries(
+  NON_ENGLISH_LOCALES.map(locale => [locale, modelHubUiModules[`../i18n/model-hub-ui/${locale}.json`] ?? {}]),
+);
 
 declare const __MODEL_HUB_PREVIEW_URLS__: Record<string, string>;
 
@@ -747,6 +752,7 @@ it('resolves the hub against live authorization and keeps scoped grants in the r
   expect(resolve([flagship, other, lite]).selected?.id).toBe(lite.id);
   expect(resolve([flagship, other]).selected).toBeUndefined();
   expect(resolve([lite, flagship], { ...free, hasWalletBalance: true }).selected?.id).toBe(flagship.id);
+  expect(resolve([flagship], { ...free, plan: 'go', entitledModelIds: [flagship.id] }).selected?.id).toBe(flagship.id);
   expect(isModelRunnableOnProvider(preview, [free])).toBe(false);
   expect(isModelRunnableOnProvider(lite, [{ ...free, plan: undefined, mediaEntitlement: 'unknown', signupGrantState: undefined, entitledModelIds: undefined }])).toBe(false);
   expect(isModelRunnableOnProvider(flagship, [free])).toBe(false);

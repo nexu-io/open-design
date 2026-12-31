@@ -18,6 +18,7 @@ import { useI18n } from '../../i18n/I18n';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { GallerySearchField } from '../../motion/GalleryFilters';
 import { reportCreativeClick } from '../../motion/exploreTracking';
+import { discardDeferredGuestDraft } from '../../motion/guestAction';
 import { newTrackingId } from '../../motion/reporting';
 import { trackV2ElementClicked, trackV2SearchFinished } from '../../motion/trackingV2';
 import { sanitizeSnakeEnum, sanitizeV2EntityId } from '../../../../tracking/v2/contract.ts';
@@ -168,12 +169,16 @@ export function DesignScenePage({
   useEffect(() => {
     setPlaceholderIndex(0);
     setPreviewTemplate(null);
-    if (!scenario || scenario.examples.length <= 1) return;
+  }, [scenario]);
+
+  const shouldRotatePlaceholder = Boolean(scenario && scenario.examples.length > 1 && !brief.trim() && !previewTemplate);
+  useEffect(() => {
+    if (!shouldRotatePlaceholder || !scenario) return;
     const id = window.setInterval(() => {
       if (!document.hidden) setPlaceholderIndex(i => (i + 1) % scenario.examples.length);
     }, 6000);
     return () => window.clearInterval(id);
-  }, [scenario]);
+  }, [shouldRotatePlaceholder, scenario]);
 
   useEffect(() => {
     designClient.listSkills().then(res => { if (Array.isArray(res?.skills)) setSkills(res.skills); }).catch(() => setSkills([]));
@@ -432,6 +437,7 @@ export function DesignScenePage({
   const openCreatedProject = (id: unknown) => {
     if (typeof id !== 'string' || !id.trim()) throw new Error(t('Could not create project'));
     resetBrief();
+    discardDeferredGuestDraft('design');
     onOpenProject(id.trim());
   };
 

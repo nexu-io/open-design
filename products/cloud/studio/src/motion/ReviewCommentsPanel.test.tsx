@@ -17,7 +17,7 @@ const state = vi.hoisted(() => ({ projectId: 'project', composition: 'index.html
   save: vi.fn<() => Promise<void>>(), toast: vi.fn(), request: vi.fn(), createError: '', updateError: '',
   iframe: { current: null as HTMLIFrameElement | null },
   setComposition: vi.fn(),
-  listMounted: true, visible: true,
+  listMounted: true, visible: true, retrying: false,
 }));
 vi.mock('../contexts/StudioContext', () => ({ useStudioShellContext: () => ({
   projectId: state.projectId, activeCompPath: state.composition, setActiveCompPath: state.setComposition,
@@ -28,7 +28,10 @@ vi.mock('../contexts/DomEditContext', () => ({ useDomEditContext: () => ({
   buildDomSelectionFromTarget: vi.fn(), applyDomSelection: vi.fn(),
 }) }));
 vi.mock('../components/dock/dockLayoutStore', () => ({ useDockLayoutStore: (selector: (value: unknown) => unknown) => selector({ visiblePanels: new Set(state.visible ? ['comments'] : []) }) }));
-vi.mock('./useIntegrationInfo', () => ({ useIntegrationInfo: () => ({ info: { dataDirectory: '/fixture/workspace' } }) }));
+vi.mock('./useIntegrationInfo', () => ({ useIntegrationInfo: () => ({
+  info: state.retrying ? null : { dataDirectory: '/fixture/workspace' },
+  failed: state.retrying, retrying: state.retrying, retry: vi.fn(),
+}) }));
 vi.mock('./reviewCommentsClient', async original => ({ ...await original<typeof import('./reviewCommentsClient')>(), requestComments: (...args: unknown[]) => state.request(...args) }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
@@ -56,7 +59,7 @@ beforeEach(async () => {
   state.projectId = 'project'; state.composition = 'index.html'; state.revision = 'a'.repeat(64);
   useReviewPresentationStore.setState({ playerHost: null, listHost: null, intent: null, drafting: false, busy: false, count: 0, mode: null, composerOpen: false, placement: null, frame: null });
   state.iframe.current = null;
-  state.listMounted = true; state.visible = true;
+  state.listMounted = true; state.visible = true; state.retrying = false;
   state.selection.current = null; state.comments = []; state.createError = state.updateError = '';
   state.save.mockReset().mockResolvedValue(); state.toast.mockReset();
   state.setComposition.mockReset();
@@ -144,6 +147,14 @@ it('keeps the empty list simple and shows only recovery when loading fails', asy
   await act(async () => document.dispatchEvent(new Event('visibilitychange')));
   expect(document.querySelector('[role="alert"]')?.textContent).toContain('Could not load comments');
   expect(document.body.textContent).not.toContain('No comments here yet');
+});
+
+it('shows integration retry progress in the review footer', async () => {
+  state.retrying = true;
+  await chooseReviewAction('Comment here'); await type('First change'); await click('Save comment');
+  expect(button('Retry').disabled).toBe(true);
+  expect(button('Retry').getAttribute('aria-busy')).toBe('true');
+  expect(button('Copy pending for Agent (1)').disabled).toBe(true);
 });
 
 it('copies all pending comments without entering selection mode', async () => {

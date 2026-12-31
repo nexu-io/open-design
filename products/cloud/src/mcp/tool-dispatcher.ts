@@ -1,11 +1,11 @@
 import { imageToolReferenceRanges } from '../../shared/capability-registry.ts';
 import { compactModelParameterSummary, imageToolModel } from '../../shared/generation-options.ts';
-import { validateMediaQuote } from './media-quote-schema.ts';
+import { billingQuoteArgs, validateMediaQuote } from './media-quote-schema.ts';
 import { imageUploadActions } from '../../shared/mcp-image-upload.ts';
 import { requireToolScopes } from './tool-scopes.ts';
 import { dispatchExternalSocialCatalogTool, type SocialCatalogMcpPort } from './social-template-catalog.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
-import { balanceStopResult, isBalanceRefusal, isFailedBalanceJob } from './media-balance-result.ts';
+import { balanceStopResult, isBalanceRefusal, isFailedBalanceJob, standardBillingMessage } from './media-balance-result.ts';
 import { formatErrorResult, pilotGameToolError } from './tool-errors.ts';
 import { clearMediaBalanceCircuit, type MediaBalanceCircuitRedis } from '../services/media-balance-circuit.ts';
 import type { McpRecoveryReporter } from '../services/mcp-recovery-reporter.ts';
@@ -30,6 +30,7 @@ import {
 } from './billing-handler.ts';
 import { classifyMcpBillingErrorCode } from '../services/mcp-billing.ts';
 import { requireExternalGameAccess, type ExternalGameProjectTool } from '../services/external-game-projects.ts';
+import { supportsHostedMediaMcp } from '../../shared/integration.ts';
 import { assetUseTool } from '../../shared/cloud-asset-tools.ts';
 import { cloudPhase1Tools } from '../../shared/cloud-phase1-tools.ts';
 import { queryHostedCommunityFeed } from '../services/game-community.ts';
@@ -75,6 +76,7 @@ import type { CloudTrackingHandle } from '../cloud-tracking.ts';
 import type { CloudTrackingBridgeActor } from '../../shared/cloud-tracking-bridge.ts';
 import { identifyHost, type HostContext } from '../../tracking/host.ts';
 import type { MediaGenerationEntrySurface } from '../../tracking/tool-fields.ts';
+import type { MediaWorkbenchRoute } from '../../shared/media-workbench.ts';
 import type { MediaJobSubmissionContext } from '../routes/models.ts';
 import {
   elapsedSecondsSince,
@@ -104,6 +106,7 @@ import type {
 import { mapGameChannelExportFormat } from '../routes/games/publication.ts';
 import {
   hasMinRole,
+  hasScope,
   resolveAuthClientAppRaw,
   type AuthContext,
 } from '../contracts/auth.ts';
@@ -130,7 +133,20 @@ import {
 // Injected Domain Service Ports (Wired to Wave 2B Services in Wave 2C)
 // ---------------------------------------------------------------------------
 
+export interface MotionProjectLintResult {
+  readonly projectId: string;
+  readonly revision: string;
+  readonly currentVersionId: string | null;
+  readonly compositionPath?: string;
+  readonly ok: boolean;
+  readonly blocksRender: boolean;
+  readonly errors: number;
+  readonly warnings: number;
+  readonly diagnostics: readonly import('@hyperframes/lint').HyperframeLintFinding[];
+}
+
 export interface McpToolCallMeta {
+  readonly signal?: AbortSignal;
   readonly clientName?: string;
   readonly synthetic?: boolean;
 }
@@ -151,7 +167,8 @@ export interface McpDomainPorts extends AccountPlanSource {
   htmlCommunity?: import('../services/html-community/service.ts').HtmlCommunityService;
   componentFiles?: MotionComponentFiles;
   projects?: {
-    getProject(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
+    lintProject?(auth: AuthContext, args: { projectId: string; compositionPath?: string }): Promise<MotionProjectLintResult>;
+    getProject(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
     createProject(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
     editProject(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
     openPreview(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
@@ -179,6 +196,7 @@ export interface McpDomainPorts extends AccountPlanSource {
       options: {
         compatAlias: boolean;
         entrySurface?: MediaGenerationEntrySurface;
+        mediaWorkbench?: MediaWorkbenchRoute;
         hostContext?: HostContext;
         isSynthetic?: boolean;
       },
@@ -290,6 +308,8 @@ export interface McpDomainPorts extends AccountPlanSource {
 }
 
 export interface McpDispatchContext {
+  signal?: AbortSignal;
+  mediaWorkbench?: MediaWorkbenchRoute;
   auth: AuthContext;
   boundSessionId?: string;
   boundProjectId?: string;
@@ -358,6 +378,10 @@ export class McpToolDispatcher {
     this.billingHandler = new McpBillingHandler({
       config,
       gateway: ports.gateway,
+      estimateMedia: async (auth, request) => {
+        const args = billingQuoteArgs(request);
+        return args ? this.handleMediaUse(auth, args) : {};
+      },
       cloudTracking: options?.cloudTracking,
       authCache: options?.authCache,
     });
@@ -441,7 +465,7 @@ export class McpToolDispatcher {
       const rawClient = resolveAuthClientAppRaw(ctx.auth, explicitClientName);
       const normalizedClient = caller === 'external_client' ? normalizeClientApp(rawClient) : undefined;
       const webPublishInput =
-        (name === 'openmotion_assets_use' || name === 'openmotion_assets') &&
+        (name === assetUseTool.name || name === 'openmotion_assets') &&
         argsObj.action === 'web_publish' &&
         argsObj.webPublish &&
         typeof argsObj.webPublish === 'object' &&
@@ -467,7 +491,7 @@ export class McpToolDispatcher {
         (pilotTurn && isPilotGameTool(name, argsObj.studio)) ||
         Boolean(ctx.externalGame && ctx.externalGame.definition.name === name && studioArg !== 'design' && studioArg !== 'tv') ||
         name.startsWith('openmotion_game_') ||
-        ((name === 'openmotion_assets_use' || name === 'openmotion_assets') &&
+        ((name === assetUseTool.name || name === 'openmotion_assets') &&
           (argsObj.action === 'search_game_props' ||
             argsObj.action === 'import_game_prop' ||
             webPublishInput?.targetKind === 'game'));
@@ -543,6 +567,7 @@ export class McpToolDispatcher {
       // A successful status lookup can still report a terminal funding refusal.
       emitToolFinished('failure', { failureCode: 'insufficient_balance', failureCategory: 'user', metricOutcome: 'ok' });
       const stopped = balanceStopResult(result, error, {
+        includeTopup: hasScope(ctx.auth, 'assets:read'),
         modality: requestedModality,
         host: ctx.clientName ?? ctx.clientInfo?.name,
         consoleUrl: this.config.OPENDESIGN_CONSOLE_URL,
@@ -550,8 +575,12 @@ export class McpToolDispatcher {
       if (!this.ports.gateway?.getBillingSummary) return stopped;
       const job = result?.job as { id?: string; jobId?: string; modality?: string } | undefined;
       const guidance = await this.billingHandler.buildAndTrackGuidance(ctx, 'insufficient_balance', {
+        request: argsObj.action === 'generate' ? argsObj : job,
         modality: job?.modality ?? requestedModality ?? 'all', studioId: 'assets', jobId: job?.id ?? job?.jobId,
-      }).catch(() => null);
+      }).catch(() => {
+        this.logger?.warn('mcp_balance_guidance_unavailable');
+        return null;
+      });
       if (!guidance) return stopped;
       const structuredContent = { ...stopped.structuredContent, billing: guidance, ...billingAction(guidance) };
       return {
@@ -746,11 +775,15 @@ export class McpToolDispatcher {
           }
           accepted = true;
           const rawResult = await prepared.execute(ctx.auth, this.ports, ctx.boundSessionId, {
+            signal: ctx.signal,
             clientName: ctx.clientName ?? ctx.clientInfo?.name,
             ...(ctx.synthetic ? { synthetic: true } : {}),
           });
+          // Export status polls and waits observe a job without selecting its project.
+          const exportStatus = name === 'opendesign_project_read' && typeof motionInput.exportJobId === 'string';
           if (
-            typeof rawResult.projectId === 'string'
+            !exportStatus && !ctx.signal?.aborted
+            && typeof rawResult.projectId === 'string'
             && typeof rawResult.sessionId === 'string'
             && ctx.onBindSelection
           ) {
@@ -1059,7 +1092,7 @@ export class McpToolDispatcher {
       }
 
       const estimate = isMediaUseTool && argsObj.action === 'estimate' && ctx.auth.entry === 'mcp'
-        && this.config.APP_PRODUCT === 'opengame' && ctx.auth.authMethod !== 'pilot_turn';
+        && supportsHostedMediaMcp(this.config.APP_PRODUCT) && ctx.auth.authMethod !== 'pilot_turn';
       if (estimate) validateMediaQuote(argsObj);
       else validateInput(definition.inputSchema, argsObj);
       accepted = true;
@@ -1077,6 +1110,7 @@ export class McpToolDispatcher {
 
       // Update Redis-backed session selection binding if projectId & sessionId were returned.
       if (
+        !ctx.signal?.aborted &&
         typeof result.projectId === 'string' &&
         typeof result.sessionId === 'string' &&
         ctx.onBindSelection
@@ -1140,9 +1174,16 @@ export class McpToolDispatcher {
         const billingReason = classifyMcpBillingErrorCode(error.code) ?? (error.status === 402 ? 'insufficient_balance' : null);
         if (billingReason) {
           const guidance = await this.billingHandler.buildAndTrackGuidance(ctx, billingReason, {
+            request: externalMediaCall && argsObj.action === 'generate' ? argsObj : undefined,
             modality: typeof argsObj.modality === 'string' ? argsObj.modality : 'all',
             studioId: typeof argsObj.studio === 'string' ? argsObj.studio : 'assets',
           });
+          if (!guidance) {
+            // Use the standard message without the matching scope.
+            return formatErrorResult(new GatewayError(error.code, standardBillingMessage(billingReason), {
+              status: error.status ?? 402, outcomeUnknown: false,
+            }));
+          }
           const payload = {
             error: {
               code: error.code,
@@ -1446,6 +1487,7 @@ export class McpToolDispatcher {
             clientName: resolveAuthClientAppRaw(auth, explicitClientName),
             traceId: ctx.traceId,
             ...(ctx.synthetic ? { isSynthetic: true } : {}),
+            ...(ctx.mediaWorkbench ? { mediaWorkbench: ctx.mediaWorkbench } : {}),
           },
         );
       }
@@ -1504,7 +1546,7 @@ export class McpToolDispatcher {
         ...buildGatewayStatus(models, defaults, safeBilling),
         references: { opendesign: 'openmotion://workflow/media/opendesign' },
       };
-      return this.billingHandler.enrichInspectResult(auth, args, billing, statusResult, hostContext);
+      return this.billingHandler.enrichInspectResult(auth, args, billing, statusResult, models, hostContext);
     }
 
     if (action === 'reference') {
@@ -1589,7 +1631,7 @@ export class McpToolDispatcher {
     args: Record<string, unknown>,
     compatAlias: boolean,
     hostContext?: HostContext,
-    meta?: { clientName?: string; traceId?: string; isSynthetic?: boolean },
+    meta?: { clientName?: string; traceId?: string; isSynthetic?: boolean; mediaWorkbench?: MediaWorkbenchRoute },
   ): Promise<Record<string, unknown>> {
     const action = String(args.action ?? '');
 
@@ -1824,6 +1866,7 @@ export class McpToolDispatcher {
       entrySurface: auth.entry === 'mcp' ? 'mcp_assets_use' : auth.entry === 'web' ? 'studio' : 'unknown',
       ...(hostContext ? { hostContext } : {}),
       ...(meta?.isSynthetic ? { isSynthetic: true } : {}),
+      ...(meta?.mediaWorkbench ? { mediaWorkbench: meta.mediaWorkbench } : {}),
     });
 
     const job = action === 'status' ? result.job as (GenerationJob & Record<string, unknown>) | undefined : undefined;

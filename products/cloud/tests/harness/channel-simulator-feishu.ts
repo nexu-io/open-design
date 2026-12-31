@@ -156,6 +156,7 @@ export async function createFeishuSimulator(options?: {
   const acks: FeishuAckRecord[] = [];
   const pendingSent = new Map<string, { eventId: string; frameType: string; sentAtMs: number }>();
   const ackWaiters = new Map<string, Array<(rec: FeishuAckRecord) => void>>();
+  const uploadedFileTypes = new Map<string, string>();
 
   let seqCounter = 1n;
   let controlPings = 0;
@@ -257,6 +258,29 @@ export async function createFeishuSimulator(options?: {
           });
           return;
         }
+        if (
+          isSendOrReply
+          && (bodyRec.msg_type === 'file' || bodyRec.msg_type === 'media' || bodyRec.msg_type === 'audio')
+          && typeof bodyRec.content === 'string'
+        ) {
+          try {
+            const parsedContent = JSON.parse(bodyRec.content) as { file_key?: string };
+            const uploadedType = parsedContent.file_key ? uploadedFileTypes.get(parsedContent.file_key) : undefined;
+            if (uploadedType) {
+              const expectedMsgType = uploadedType === 'mp4' ? 'media' : uploadedType === 'opus' ? 'audio' : 'file';
+              if (bodyRec.msg_type !== expectedMsgType) {
+                record(400);
+                sendJson(res, 400, {
+                  code: 230055,
+                  msg: 'The type of file upload does not match the type of message being sent.',
+                });
+                return;
+              }
+            }
+          } catch {
+            // fail-open: malformed content falls through to normal simulator handling
+          }
+        }
         const messageId = `om_sim_${msgCounter++}`;
         record(200);
         sendJson(res, 200, {
@@ -274,8 +298,13 @@ export async function createFeishuSimulator(options?: {
       }
 
       if (method === 'POST' && parsed.pathname === '/open-apis/im/v1/files') {
+        const fileKey = `file_sim_${msgCounter++}`;
+        const fileTypeMatch = /name="file_type"\r?\n\r?\n([a-z0-9_]+)/i.exec(rawBody);
+        if (fileTypeMatch?.[1]) {
+          uploadedFileTypes.set(fileKey, fileTypeMatch[1].toLowerCase());
+        }
         record(200);
-        sendJson(res, 200, { code: 0, data: { file_key: `file_sim_${msgCounter++}` } });
+        sendJson(res, 200, { code: 0, data: { file_key: fileKey } });
         return;
       }
 
@@ -542,6 +571,7 @@ export async function createFeishuSimulator(options?: {
       apiCalls.length = 0;
       acks.length = 0;
       pendingSent.clear();
+      uploadedFileTypes.clear();
       controlPings = 0;
       cardErrorRemaining = 0;
       rateLimitRemaining = 0;

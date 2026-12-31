@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { createRoot, type Root } from 'react-dom/client';
 import { loadReportingTransport } from './reporting';
+import { OPENTV_API_PREFIX } from '../../../packages/opentv-contracts';
 import { findMediaStudio } from '../../../shared/studio-catalog';
 import { act, useState, type ComponentProps } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -208,17 +209,17 @@ it.each([
       expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         model: base.id, requireSignupGrant: true, references: [{ assetId: 'input', versionId: 'v1' }],
         parameters: expect.objectContaining({ quality: 'medium', size: '1024x1024' }),
-      }));
+      }), 'design');
       expect(open).not.toHaveBeenCalled();
     } else if (withReference) {
       expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         model: base.id, references: [{ assetId: 'input', versionId: 'v1' }],
-      }));
+      }), 'design');
       expect(generate.mock.calls[0][0]).not.toHaveProperty('requireSignupGrant');
     } else if (active) {
       expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         model: base.id, requireSignupGrant: true, parameters: expect.objectContaining({ quality: 'medium', size: '1024x1024' }),
-      }));
+      }), 'design');
       expect(open).not.toHaveBeenCalled();
     } else {
       expect(generate).not.toHaveBeenCalled();
@@ -542,6 +543,7 @@ it.each([
   ['ultra_400', 'unknown', true, '4K', 0],
   ['free', 'not-included', false, '8K', undefined],
   [undefined, 'unknown', true, '8K', undefined],
+  ['unknown', 'unknown', true, '8K', undefined],
   ['free', 'not-included', true, '8K', 0.3402],
 ] as const)('handles unknown grant image estimates for %s (%s, wallet %s) at %s', async (plan, mediaEntitlement, hasWalletBalance, resolution, costUsd) => {
   const { resetAccountSummaryCacheForTest } = await import('./AccountSettings');
@@ -586,7 +588,7 @@ it.each([
       expect(request).not.toHaveBeenCalled();
       expect(notice?.textContent).toBe('Resolutions outside your plan are billed per use.');
     } else {
-      expect(request).toHaveBeenCalledWith('/api/opentv/models/estimate', expect.anything());
+      expect(request).toHaveBeenCalledWith(OPENTV_API_PREFIX + '/models/estimate', expect.anything());
       expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toMatchObject({ model: image.modelId, resolution });
       expect(notice?.textContent).toContain(costUsd ? '$0.3402' : 'No extra charge for this generation.');
     }
@@ -1144,6 +1146,77 @@ it.each(['text-only', 'reference-only', 'one-reference'] as const)('guards %s si
   } finally {
     resetAccountSummaryCacheForTest();
     setCachedCloudDisklessMode(false);
+  }
+});
+
+it.each([
+  ['pro', 'included', undefined],
+  ['ultra_400', 'unknown', 'unknown'],
+  ['unknown', 'unknown', 'unknown'],
+] as const)('shows the workspace video billing notice below Generate for a team member on %s', async (plan, mediaEntitlement, signupGrantState) => {
+  const { resetAccountSummaryCacheForTest } = await import('./AccountSettings');
+  const { setCachedCloudDisklessMode } = await import('../utils/cloudRuntime');
+  const { setCloudFeatureOverridesForTest } = await import('../utils/cloudFeatures');
+  const { generationOptions } = await import('../../../shared/generation-options');
+  const video: Model = {
+    id: 'opendesign:sample-video', provider: 'opendesign', modelId: 'sample-video', label: 'Sample video',
+    source: 'live', modality: 'video', mode: 'text-to-video',
+    nativeOptions: { durations: [5, 10], resolutions: ['720p', '1080p'], ratios: ['16:9'] },
+  };
+  const billing = { plan, mediaEntitlement, hasBalance: true };
+  setCachedCloudDisklessMode(true);
+  setCloudFeatureOverridesForTest({ opentvCloud: true });
+  resetAccountSummaryCacheForTest();
+  gatewayRequest.mockResolvedValue({ authenticated: true, user: { id: 'member' }, activeWorkspace: { id: 'workspace', role: 'member' }, billing });
+  vi.useFakeTimers();
+  const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ exact: false, waived: false, batchCount: 1, costUsd: 0.25 }));
+  translate.mockImplementation((text, values) => text.replace('{amount}', String(values?.amount)));
+  try {
+    await act(async () => root.render(<AssetComposer {...props} draft={{
+      modality: 'video', model: video.id, prompt: 'A sunset', references: [],
+    }} studio={{
+      destination: studioDestination(findMediaStudio('cinema')!, 'text-to-video'), remember: vi.fn(), chooseModel: vi.fn(),
+      catalog: {
+        catalog: {
+          mode: 'opendesign', models: [{ ...video, generationOptions: generationOptions(video) }],
+          status: { routes: { video: video.id }, providers: [{ ...unifiedCloudProvider, ...billing, signupGrantState }], capabilities: [], agents: [] },
+        },
+        failed: false, retry: vi.fn(),
+      },
+    }} />));
+    expect(container.querySelector('.om-video-param-strip')?.textContent).toContain('5s');
+    await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+    if (plan === 'unknown') {
+      expect(request).not.toHaveBeenCalled();
+      expect(container.querySelector('.om-video-sidebar-submit [role="status"]')?.textContent).toBe('Video settings outside your plan are billed per use.');
+      return;
+    }
+    expect(request).toHaveBeenCalledWith(OPENTV_API_PREFIX + '/models/estimate', expect.anything());
+    expect(JSON.parse(String(request.mock.calls[0]![1]?.body))).toEqual({
+      nodeType: 'video', model: video.modelId, durationSec: 5, resolution: '720p', aspectRatio: '16:9', inputImages: 0, batchCount: 1,
+    });
+    expect(container.querySelector('.om-video-sidebar-submit [role="status"]')?.textContent).toContain('Estimated total: $0.25');
+
+    request.mockResolvedValueOnce(Response.json({ exact: true, waived: true, batchCount: 2, costUsd: 0 }));
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-video-param-strip')!.click());
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('.om-video-settings-popover .om-option-pill')]
+      .find(button => button.textContent === '10s')!.click());
+    expect(container.textContent).not.toContain('$0.25');
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[aria-label="Resolution"] [role="option"]')]
+      .find(button => button.textContent?.trim() === '1080p')!.click());
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-video-batch-stepper [aria-label="Next"]')!.click());
+    await act(async () => { await vi.advanceTimersByTimeAsync(350); });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(String(request.mock.calls[1]![1]?.body))).toMatchObject({ durationSec: 10, resolution: '1080p', batchCount: 2 });
+    expect(container.querySelector('.om-video-sidebar-submit [role="status"]')?.textContent).toBe('No extra charge for this generation.');
+    expect(generate).not.toHaveBeenCalled();
+  } finally {
+    translate.mockReset();
+    request.mockRestore();
+    vi.useRealTimers();
+    resetAccountSummaryCacheForTest();
+    setCloudFeatureOverridesForTest(null);
+    setCachedCloudDisklessMode(null);
   }
 });
 

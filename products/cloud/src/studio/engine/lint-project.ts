@@ -42,6 +42,13 @@ const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac
 const PAGES_OPENED_BESIDE_INDEX = new Set(['caption-skin.html', 'podcast-lanes.html']);
 const HEVC_CODEC_RE = /^(?:hevc|h265|hev1|hvc1)$/i;
 
+// Only skip exact copies shipped by assembleBuiltinTemplate. Hash the text we would
+// parse because edited scripts can retain the original file name and blob metadata.
+const BUNDLED_SCRIPT_DIGESTS = new Set([
+  'f34446bf875b5fb0dcd93819ffe1d9e182d46634ee855f5d904c6c4ac7cdbc95', // Three.js 0.147.0
+  '92bb9a96476f983d212a2bc4f54c889039c1696dd4461d40a736860938570fbb', // GSAP 3.15.0
+]);
+
 interface HtmlSourceEntry {
   html: string;
   compSrcPath?: string;
@@ -63,6 +70,13 @@ function isPlaceholder(src: string): boolean {
 function cleanAssetUrl(raw: string): string {
   const { basePath } = splitUrlSuffix(raw.trim());
   return decodedUrlPath(basePath);
+}
+
+function isSubCompositionPath(file: string): boolean {
+  return file.startsWith('compositions/') &&
+    !file.startsWith('compositions/components/') &&
+    file.endsWith('.html') &&
+    !path.posix.basename(file).startsWith('._');
 }
 
 function isSnippetFragment(html: string): boolean {
@@ -121,7 +135,7 @@ function collectExternalScriptsVirtual(
       resolveVirtualPath(baseDir, cleanAssetUrl(src)) ?? resolveVirtualPath('', cleanAssetUrl(src));
     if (!resolved) continue;
     const content = project.readText(resolved);
-    if (content === null) continue;
+    if (content === null || BUNDLED_SCRIPT_DIGESTS.has(contentDigest(content))) continue;
     const attrs = Array.from(script.attributes)
       .map((a) => `${a.name}="${a.value}"`)
       .join(' ');
@@ -338,11 +352,11 @@ function lintStylesheetAndMaskAssetsVirtual(
   return findings;
 }
 
-function lintMultipleRootCompositionsVirtual(project: VirtualProjectReader): HyperframeLintFinding[] {
+function lintMultipleRootCompositionsVirtual(project: VirtualProjectReader, mounted: ReadonlySet<string>): HyperframeLintFinding[] {
   const rootComps: string[] = [];
   for (const file of project.listFiles()) {
     if (file.path.includes('/') || !file.path.endsWith('.html') || file.path.startsWith('._')) continue;
-    if (PAGES_OPENED_BESIDE_INDEX.has(file.path)) continue;
+    if (mounted.has(file.path) || PAGES_OPENED_BESIDE_INDEX.has(file.path)) continue;
     const html = project.readText(file.path);
     if (html && /data-composition-id/i.test(html)) {
       rootComps.push(file.path);
@@ -391,47 +405,62 @@ function lintBlankRootWithStandaloneVirtual(
   ];
 }
 
-function lintMissingOrEmptySubCompositionsVirtual(
-  project: VirtualProjectReader,
-  rootHtml: string,
-  entryFile: string,
-): HyperframeLintFinding[] {
-  const visited = new Set<string>();
+function collectCompositionGraph(project: VirtualProjectReader, entry: HtmlSourceEntry, standalone: boolean) {
+  const sources = new Map<string, HtmlSourceEntry>();
+  const mounted = new Set<string>();
   const findings: HyperframeLintFinding[] = [];
-  const subSrcRe = /\bdata-composition-src\s*=\s*(?:"([^"]+)"|'([^']+)')/gi;
+  const add = (file: string, html: string) => {
+    sources.set(file, { html, compSrcPath: file === 'index.html' ? undefined : file });
+  };
+  const index = standalone ? null : project.readText('index.html');
+  if (index !== null) add('index.html', index);
+  sources.set(entry.compSrcPath ?? 'index.html', entry);
+  if (!standalone) {
+    // Keep linting library compositions even when the current timeline does not mount them.
+    for (const { path } of project.listFiles()) {
+      if (!isSubCompositionPath(path) || sources.has(path)) continue;
+      const html = project.readText(path);
+      if (html !== null) add(path, html);
+    }
+  }
 
-  const walk = (html: string, containingPath: string) => {
-    for (const match of html.matchAll(subSrcRe)) {
-      const srcPath = (match[1] ?? match[2] ?? '').trim();
+  // Map iteration visits newly discovered targets once, including nested and cyclic mounts.
+  for (const [containingPath, { html }] of sources) {
+    if (!/data-composition-src/i.test(html)) continue;
+    const references = new Set<string>();
+    const mounts = querySelectorAllDeep(parseHTMLContent(html), '[data-composition-src]');
+    for (const mount of mounts) {
+      const srcPath = mount.getAttribute('data-composition-src')?.trim();
       if (!srcPath || isPlaceholder(srcPath) || isRemoteOrInlineUrl(srcPath)) continue;
       const normalized = resolveCompositionReference(project, containingPath, decodedUrlPath(srcPath));
-      if (normalized && visited.has(normalized)) continue;
-      if (normalized) visited.add(normalized);
+      if (references.has(normalized ?? srcPath)) continue;
+      references.add(normalized ?? srcPath);
       const subHtml = normalized ? project.readText(normalized) : null;
       if (subHtml === null || !normalized) {
         findings.push({
           code: 'missing_or_empty_sub_composition',
           severity: 'error',
+          file: containingPath,
           message: `data-composition-src references "${srcPath}", but the file does not exist.`,
           fixHint: `Write valid HTML into "${srcPath}" with a data-composition-id root.`,
         });
         continue;
       }
+      if (normalized !== 'index.html') mounted.add(normalized);
+      if (!sources.has(normalized)) add(normalized, subHtml);
       const validity = checkSubCompositionUsability(subHtml, parseHTMLContent);
       if (!validity.ok) {
         findings.push({
           code: 'missing_or_empty_sub_composition',
           severity: 'error',
+          file: containingPath,
           message: `data-composition-src references "${srcPath}", but ${validity.detail ?? 'the file is empty or invalid'}.`,
           fixHint: `Write valid HTML into "${srcPath}" containing an element with data-composition-id, data-width, and data-height.`,
         });
-        continue;
       }
-      walk(subHtml, normalized);
     }
-  };
-  walk(rootHtml, entryFile);
-  return findings;
+  }
+  return { sources: [...sources.values()], mounted, findings };
 }
 
 function lintDuplicateAudioTracksVirtual(
@@ -610,9 +639,16 @@ export interface DisklessLintSummary extends ProjectLintResult {
  */
 export async function lintProjectInMemory(
   project: VirtualProjectReader,
-  options: { entryFile?: string; host?: 'studio' | 'cli'; distributed?: boolean } = {},
+  options: {
+    /** Render this file as its own standalone entry, regardless of its project role. */
+    entryFile?: string;
+    /** Limit diagnostics to this composition while preserving its project role. */
+    compositionPath?: string;
+    host?: 'studio' | 'cli';
+    distributed?: boolean;
+  } = {},
 ): Promise<DisklessLintSummary> {
-  const entryFile = normalizeVirtualPath(options.entryFile ?? 'index.html');
+  const entryFile = normalizeVirtualPath(options.entryFile ?? options.compositionPath ?? 'index.html');
   const rootHtml = project.readText(entryFile);
   if (rootHtml === null) {
     const missing: HyperframeLintFinding = {
@@ -642,75 +678,55 @@ export async function lintProjectInMemory(
     };
   }
 
-  const host = options.host ?? 'studio';
-  const distributed = options.distributed ?? true;
-  const rootCompSrcPath = entryFile === 'index.html' ? undefined : entryFile;
-
-  const allHtmlSources: HtmlSourceEntry[] = [{ html: rootHtml, compSrcPath: rootCompSrcPath }];
-  const subCompEntries: Array<{ path: string; html: string }> = [];
-
-  if (!options.entryFile) {
-    for (const file of project.listFiles()) {
-      if (
-        file.path.startsWith('compositions/') &&
-        !file.path.startsWith('compositions/components/') &&
-        file.path.endsWith('.html') &&
-        !path.posix.basename(file.path).startsWith('._')
-      ) {
-        const html = project.readText(file.path);
-        if (html !== null) {
-          allHtmlSources.push({ html, compSrcPath: file.path });
-          subCompEntries.push({ path: file.path, html });
-        }
-      }
-    }
-  }
-
-  // Run the existing recursive walk before costly script analysis. Keep diagnostic order below.
+  const standalone = options.entryFile !== undefined;
+  const scoped = options.compositionPath !== undefined;
+  const entry = { html: rootHtml, compSrcPath: entryFile === 'index.html' ? undefined : entryFile };
   const duplicateAudio = lintDuplicateAudioTracksVirtual(project, rootHtml, entryFile);
-  const projectFontFamilies = extractDeclaredFontFamilies(project, allHtmlSources);
+  const graph = readCompositionTree(() => collectCompositionGraph(project, entry, standalone));
+  const projectSources = standalone ? [entry] : graph.sources;
+  const sources = scoped ? [entry] : projectSources;
+  const checkProject = !standalone && !scoped;
+  const projectFontFamilies = extractDeclaredFontFamilies(project, projectSources);
   const results: ProjectLintResult['results'] = [];
 
-  const rootResult = await lintHyperframeHtml(rootHtml, {
-    filePath: entryFile,
-    compSrcPath: entryFile,
-    host,
-    distributed,
-    projectFontFamilies,
-    externalStyles: collectExternalStylesVirtual(project, rootHtml, rootCompSrcPath),
-    externalScripts: collectExternalScriptsVirtual(project, rootHtml, rootCompSrcPath),
-  });
-  results.push({ file: entryFile, result: rootResult, contentHash: contentDigest(rootHtml) });
-
-  for (const sub of subCompEntries) {
-    if (isSnippetFragment(sub.html)) continue;
-    const subResult = await lintHyperframeHtml(sub.html, {
-      filePath: sub.path,
-      isSubComposition: true,
-      compSrcPath: sub.path,
-      host,
-      distributed,
+  for (const { html, compSrcPath } of sources) {
+    const file = compSrcPath ?? 'index.html';
+    const isSubComposition = !standalone && (graph.mounted.has(file) || isSubCompositionPath(file));
+    if (isSubComposition && isSnippetFragment(html)) {
+      // Fragments have no composition root, but a scoped fragment still owns its asset diagnostics.
+      if (scoped) results.push({
+        file, contentHash: contentDigest(html),
+        result: { ok: true, findings: [], errorCount: 0, warningCount: 0, infoCount: 0 },
+      });
+      continue;
+    }
+    const result = await lintHyperframeHtml(html, {
+      filePath: file,
+      compSrcPath: file,
+      isSubComposition,
+      host: options.host ?? 'studio',
+      distributed: options.distributed ?? true,
       projectFontFamilies,
-      externalStyles: collectExternalStylesVirtual(project, sub.html, sub.path),
-      externalScripts: collectExternalScriptsVirtual(project, sub.html, sub.path),
+      externalStyles: collectExternalStylesVirtual(project, html, compSrcPath),
+      externalScripts: collectExternalScriptsVirtual(project, html, compSrcPath),
     });
-    results.push({ file: sub.path, result: subResult, contentHash: contentDigest(sub.html) });
+    results.push({ file, result, contentHash: contentDigest(html) });
   }
 
   const projectFindings: HyperframeLintFinding[] = [
-    ...lintProjectAudioFilesVirtual(project, allHtmlSources),
-    ...lintMissingMediaAssetsVirtual(project, allHtmlSources),
-    ...lintStylesheetAndMaskAssetsVirtual(project, allHtmlSources),
-    ...(!options.entryFile ? lintMultipleRootCompositionsVirtual(project) : []),
-    ...(!options.entryFile ? lintBlankRootWithStandaloneVirtual(rootHtml, allHtmlSources) : []),
+    ...(standalone || checkProject ? lintProjectAudioFilesVirtual(project, projectSources) : []),
+    ...lintMissingMediaAssetsVirtual(project, sources),
+    ...lintStylesheetAndMaskAssetsVirtual(project, sources),
+    ...(checkProject ? lintMultipleRootCompositionsVirtual(project, graph.mounted) : []),
+    ...(checkProject ? lintBlankRootWithStandaloneVirtual(rootHtml, projectSources) : []),
     ...duplicateAudio,
-    ...lintMissingOrEmptySubCompositionsVirtual(project, rootHtml, entryFile),
-    ...lintVideoMetadataVirtual(project, allHtmlSources),
+    ...(scoped ? graph.findings.filter(finding => finding.file === entryFile) : graph.findings),
+    ...lintVideoMetadataVirtual(project, sources),
   ];
 
   for (const finding of projectFindings) {
     const owner =
-      (finding.file ? results.find((entry) => entry.file === finding.file)?.result : undefined) ?? rootResult;
+      (finding.file ? results.find((entry) => entry.file === finding.file)?.result : undefined) ?? results[0].result;
     owner.findings.push(finding);
     if (finding.severity === 'error') {
       owner.errorCount += 1;

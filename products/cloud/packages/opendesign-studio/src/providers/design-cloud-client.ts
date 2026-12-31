@@ -387,14 +387,15 @@ export async function getDesignAuthSession(): Promise<DesignAuthSession | null> 
 
 type WorkspaceResponse = { context: { workspaceId: string; workspaceMemberId?: string } | null };
 
-export async function resolveDesignCloudRuntime(options?: { force?: boolean }) {
+export async function resolveDesignCloudRuntime(options?: { force?: boolean; requireActiveWorkspace?: boolean }) {
   const payload = await getOrFetchDesignSession(
     () => json<CachedDesignSessionPayload>('/api/design/session'),
     { force: options?.force },
   );
   if (!payload.authenticated) return null;
   const active =
-    payload.workspaces?.find(w => w.workspaceId === payload.activeWorkspaceId) ?? payload.workspaces?.[0] ?? null;
+    payload.workspaces?.find(w => w.workspaceId === payload.activeWorkspaceId)
+    ?? (options?.requireActiveWorkspace ? null : payload.workspaces?.[0]);
   return {
     session: { authenticated: true, mode: 'oidc' as const, pilotEnabled: false },
     workspaceId: active?.workspaceId ?? null,

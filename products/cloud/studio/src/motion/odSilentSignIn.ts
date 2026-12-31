@@ -12,9 +12,11 @@ import { HAD_AUTH_SESSION_KEY } from './authRecoveryStore';
 import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
 import { isEmbeddedAuthEnabled, isKnownCloudGuest } from '../utils/cloudRuntime';
 import { isBrowserTrackingSuppressed } from './tracking';
+import { isV2AttributionSuppressed } from './trackingV2';
 import { getBrowserTrackingDeviceId } from './trackingDeviceId';
 import { hashMessageKey } from '../../../shared/message-key';
 import { apiPath, readPublicBase } from '../../../shared/public-base';
+import { studioPathname } from '../utils/publicBase';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { expectDraftCarry } from '../utils/draftCarry';
 
@@ -84,13 +86,17 @@ export function isOdSilentSignInOptedOut(): boolean {
   return flag === '1' || (motionLaneEnabled() && (flag === undefined || readStorage(LOGOUT_PENDING) !== null));
 }
 
-export function silentSignInFrameUrl(popupId?: string): string {
+export function isSignInTrackingSuppressed(): boolean {
+  return isBrowserTrackingSuppressed() || isV2AttributionSuppressed() ||
+    (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tracking') === 'off');
+}
+
+export function silentSignInFrameUrl(popupId?: string, trackingSuppressed = false): string {
   const params = new URLSearchParams({ returnTo: OD_SILENT_SIGNIN_COMPLETE_PATH, prompt: 'none', hook_id: 'silent_sync' });
   if (popupId) params.set('returnTo', OD_SILENT_SIGNIN_COMPLETE_PATH + '?popup_id=' + encodeURIComponent(popupId));
-  const deviceId = typeof window !== 'undefined' && !isBrowserTrackingSuppressed()
-    ? getBrowserTrackingDeviceId()
-    : undefined;
-  if (deviceId) params.set('device_id', deviceId);
+  // Omitting device_id alone lets the login route recover an existing device cookie.
+  if (trackingSuppressed || isSignInTrackingSuppressed()) params.set('tracking', 'off');
+  else if (typeof window !== 'undefined') params.set('device_id', getBrowserTrackingDeviceId());
   // On the merged host the sign-in routes sit under its sign-in prefix; elsewhere this is the same path.
   return apiPath(`/auth/login?${params.toString()}`);
 }
@@ -214,6 +220,7 @@ export const odSilentSignInPage = {
 
 const handoffLeaseKey = OD_SILENT_SIGNIN_PAGE_FALLBACK_KEY + '.inFlight';
 const handoffLeaseMs = 15_000;
+const HANDOFF_CHECK_TIMEOUT_MS = 3000;
 const targetsKey = OD_SILENT_SIGNIN_PAGE_FALLBACK_KEY + '.targets';
 
 function isPassthrough(): boolean {
@@ -263,17 +270,46 @@ function watchHandoff(lease: string, remaining: number): void {
   window.addEventListener('storage', onRelease);
 }
 
-async function startSilentSignInPageFallback(): Promise<void> {
+/**
+ * The page cannot recover once it has left for a route that fails, so first confirm that the redirect reaches the
+ * browser through every proxy on the way.
+ */
+async function handoffRedirects(): Promise<boolean> {
+  const base = readPublicBase();
+  if (!base) return false;
+  const params = new URLSearchParams({ check: '1', returnTo: window.location.pathname + window.location.search });
+  try {
+    const response = await fetch(apiPath(OD_LEGACY_HANDOFF_START_PATH + '?' + params, base), {
+      cache: 'no-store', credentials: 'omit', redirect: 'manual', signal: AbortSignal.timeout(HANDOFF_CHECK_TIMEOUT_MS),
+    });
+    return response.type === 'opaqueredirect';
+  } catch {
+    // fail-open: Stay on the guest page when the hand-off cannot be reached.
+    return false;
+  }
+}
+
+/** True while another tab runs the hand-off; this tab then refreshes its account when that one returns. */
+function watchActiveHandoff(): boolean {
+  const lease = readStorage(handoffLeaseKey);
+  const remaining = Number(lease?.split(':')[0]) - Date.now();
+  if (!lease || !(remaining > 0 && remaining <= handoffLeaseMs)) return false;
+  watchHandoff(lease, remaining);
+  return true;
+}
+
+async function startSilentSignInPageFallback(signal?: AbortSignal): Promise<void> {
+  // `/asset-access` already renders an explicit sign-in CTA carrying `returnTo`; never hijack it
+  // into a full-page legacy hand-off (which under split-prefix rejects encoded `%2F` in `returnTo`).
+  if (studioPathname(window.location.pathname) === '/asset-access') return;
   if (!isPassthrough()) {
     navigateToHandoff(false);
     return;
   }
-  if (navigator.onLine === false) return;
+  if (navigator.onLine === false || watchActiveHandoff() || !(await handoffRedirects())) return;
   const start = () => {
-    if (isOdSilentSignInOptedOut()) return;
-    const lease = readStorage(handoffLeaseKey);
-    const remaining = Number(lease?.split(':')[0]) - Date.now();
-    if (lease && remaining > 0 && remaining <= handoffLeaseMs) return watchHandoff(lease, remaining);
+    // An explicit sign-in may have started, or even finished, during the check.
+    if (signal?.aborted || (hostedPopupApi && isEntitlementModalOpen()) || isOdSilentSignInOptedOut() || watchActiveHandoff()) return;
     navigateToHandoff(true);
   };
   if (!navigator.locks) return start();
@@ -345,7 +381,7 @@ export function startOdSilentSignInIfEligible(): Promise<boolean> | null {
   inflight = frame.then(async authenticated => {
     if (controller?.signal.aborted || hostedPopupPending()) return false;
     // Recheck: another tab may have signed out while the frame ran.
-    if (!authenticated && !returning && !isOdSilentSignInOptedOut()) await startSilentSignInPageFallback();
+    if (!authenticated && !returning && !isOdSilentSignInOptedOut()) await startSilentSignInPageFallback(controller?.signal);
     return authenticated;
   }).finally(() => {
     unsubscribe();

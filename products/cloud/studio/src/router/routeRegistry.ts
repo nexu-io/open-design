@@ -9,6 +9,7 @@ import { resolveDesignModuleV2 } from './routeArrivalHelpers';
 export type WorkspaceRouteId =
   | 'templates'
   | 'not-found'
+  | 'asset-access'
   | 'explore'
   | 'html-community'
   | 'profile'
@@ -132,6 +133,14 @@ export const workspaceRouteRegistry: readonly WorkspaceRouteDefinition[] = [
     trackingPage: 'explore',
     productDomain: 'platform',
     matches: page => page.notFound,
+  },
+  {
+    id: 'asset-access',
+    keepAlive: false,
+    standalone: true,
+    trackingPage: 'explore',
+    productDomain: 'platform',
+    matches: page => Boolean(page.assetAccess),
   },
   {
     id: 'explore',
@@ -388,6 +397,7 @@ export function isWorkspacePageOpen(page: WorkspacePage, templatesPage: boolean)
     || Boolean(page.profile)
     || page.superAgent
     || page.notFound
+    || Boolean(page.assetAccess)
     || Boolean(page.odi)
     || page.motion
     || Boolean(page.shortDrama)
@@ -453,7 +463,7 @@ export function resolveV2PageArrival(
   context: WorkspaceRouteMatchContext,
   projectId?: string,
 ): V2RouteArrivalDescriptor | null {
-  if (page.notFound || context.redirecting) return null;
+  if (page.notFound || page.assetAccess || context.redirecting) return null;
 
   // Template detail route (both `/templates?template=<id>` and standalone `?template=<id>` URLs)
   if (page.template) {
@@ -615,7 +625,7 @@ export function resolveV2PageArrival(
       return {
         arrivalKey: 'studio:tv',
         page: 'studio',
-        scene: 'video',
+        scene: 'short_drama',
         studio: 'motion',
         workType: 'motion',
       };
@@ -701,6 +711,13 @@ export function resolveV2PageArrival(
       };
     }
     case 'short-drama':
+      return {
+        arrivalKey: `studio:${route.id}`,
+        page: 'studio',
+        scene: 'short_drama',
+        studio: 'motion',
+        workType: 'motion',
+      };
     case 'cinema':
       return {
         arrivalKey: `studio:${route.id}`,

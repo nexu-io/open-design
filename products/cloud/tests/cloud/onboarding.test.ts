@@ -37,6 +37,12 @@ import { renderOAuthConsentHtml } from '../../src/auth/oauth21.ts';
 const REPO_ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 describe('Cloud install guide and stateless onboarding endpoints', () => {
+  it('explains interactive Claude Code sign-in in the hosted OpenDesign guide', async () => {
+    const guide = await renderCloudInstallGuide({ product: 'opengame', runtimeRoot: REPO_ROOT, publicOrigin: 'https://design.example.test' });
+    assert.match(guide, /claude mcp add .*opendesign .*`claude`.*`\/mcp`.*`opendesign`/);
+    assert.doesNotMatch(guide, /claude mcp login/);
+  });
+
   it('renders /install.md dynamically bound to APP_PUBLIC_ORIGIN without npm or source-clone steps', async () => {
     const customOrigin = 'https://staging-motion.example.test';
     const app = createOnboardingRoutes({
@@ -75,6 +81,8 @@ describe('Cloud install guide and stateless onboarding endpoints', () => {
     assert.ok(body.includes('claude mcp remove openmotion'));
     assert.ok(body.includes('codex mcp login openmotion'));
     assert.ok(body.includes('claude mcp login openmotion'));
+    assert.match(body, /If `claude mcp --help` lists `login`, run `claude mcp login openmotion`/);
+    assert.match(body, /If `login` is missing, ask the user to run `claude`.*`\/mcp`.*`openmotion`/);
     assert.ok(
       body.includes('Never launch `codex mcp login` in an Agent shell and end your turn'),
       'Cloud install.md must forbid ending a turn while CLI login holds the loopback callback port',
@@ -400,7 +408,9 @@ describe('Cloud install guide and stateless onboarding endpoints', () => {
 
     assert.equal(setupGuideUrl(cloudInfo), 'https://app.open-design.ai/install.md');
     assert.match(manualConnection(cloudInfo, 'codex', 'en'), /codex mcp login openmotion/);
-    assert.match(manualConnection(cloudInfo, 'claude', 'en'), /claude mcp login openmotion/);
+    const claude = manualConnection(cloudInfo, 'claude', 'en');
+    assert.match(claude, /claude mcp add .*openmotion .*\n.*claude.*\/mcp.*openmotion/);
+    assert.doesNotMatch(claude, /claude mcp login/);
     assert.ok(
       !integrationConfig(cloudInfo, 'codex').text.includes('bearer_token_env_var'),
       'OAuth-enabled cloud Codex config should not force a PAT env var',

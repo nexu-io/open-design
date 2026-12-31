@@ -1,5 +1,5 @@
 import type { SignupGrantState } from './signup-grant.ts';
-import type { AssetReferenceRole, LibraryGeneration } from './asset-library.ts';
+import type { AssetReference, AssetReferenceRole, LibraryGeneration } from './asset-library.ts';
 import type { ModelAudioKind } from './audio-kind.ts';
 import type { GenerationOptions } from './generation-options.ts';
 import { openDesignImageReferenceCap } from './opendesign-models.ts';
@@ -61,7 +61,7 @@ export type AccountMediaEntitlement = {
   /** True when post-debt spendable wallet cash (excluding signup-grant-only credit) is positive (ODC-144). */
   hasWalletBalance?: boolean;
   imageResolutionLimits?: import('./image-resolution-cap.ts').ImageResolutionLimits;
-  /** Live model IDs returned by the scoped account catalog, including limited grant access. */
+  /** Scoped live model IDs, including paid routes and limited grant access. Listing does not imply free usage. */
   entitledModelIds?: string[];
   /** Subset of the live image catalog that requires an active signup grant. */
   signupGrantOnlyModelIds?: string[];
@@ -89,6 +89,7 @@ export type GenerateInput = { modality: Modality; prompt: string; model?: string
   usage?: { compositionId?: string; elementId?: string; property?: string } };
 export type GeneratedAsset = { path: string; mimeType: string; bytes: number; available?: boolean };
 export type GenerationJob = { id: string; projectId?: string; library?: LibraryGeneration & { assetId: string; createNew?: boolean }; libraryAssets?: { assetId: string; versionId: string }[]; state: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+  imageReferences?: (AssetReference & { isVideo?: boolean })[];
   /** New generation results also belong to the local workspace library. */
   saveToLibrary?: boolean;
   /** Existing outputs are eligible for retry_save without another generation. */
@@ -167,10 +168,10 @@ export function requiresImageSignupGrant(model: RunnableModel, provider: Runnabl
 export function isModelRunnableOnProvider(model: RunnableModel, providers: readonly RunnableProvider[]): boolean {
   const provider = providers.find(item => item.id === model.provider);
   if (!provider?.available) return false;
+  const hosted = model.provider === 'opendesign' && provider.credentialSource === 'environment';
   // A local OpenDesign BYOK credential can also come from the environment.
   if ((model.modality === 'image' || model.imageAccess || provider.signupGrantOnlyModelIds?.includes(model.id))
-    && model.provider === 'opendesign' && provider.credentialSource === 'environment'
-    && provider.mediaEntitlement !== undefined) {
+    && hosted && provider.mediaEntitlement !== undefined) {
     if (model.source !== 'live') return false;
     const grantOnly = requiresImageSignupGrant(model, provider);
     const legacyIncluded = !provider.signupGrantOnlyModelIds && !grantOnly
@@ -180,9 +181,12 @@ export function isModelRunnableOnProvider(model: RunnableModel, providers: reado
     return provider.signupGrantState === 'active'
       && (provider.signupGrantExpiresAt === undefined || Date.parse(provider.signupGrantExpiresAt) > Date.now());
   }
+  // Go's scoped list can include paid video and audio. Never authorize a same-ID preview.
+  if (hosted && provider.plan === 'go' && model.modality !== 'image') {
+    return model.source === 'live' && Boolean(provider.entitledModelIds?.includes(model.id));
+  }
   if (hasFreeWalletMediaAccess(provider)) return model.source === 'live';
-  const accountBilled = model.provider === 'account'
-    || (model.provider === 'opendesign' && provider.credentialSource === 'environment');
+  const accountBilled = model.provider === 'account' || hosted;
   if (!accountBilled || provider.mediaEntitlement !== 'not-included') return true;
   return Boolean(provider.entitledModelIds?.includes(model.id));
 }

@@ -44,7 +44,7 @@ export function AssetGenerationCard({ job, pageName = 'assets', studioId, onCanc
     && (job.model.provider === 'account' || job.model.provider === 'opendesign' || isCloudWebMode())
     && isInsufficientBalanceError(job.error);
   const statusText = t(saving && working ? 'Saving to assets' : working && job.phase === 'reconnecting' ? 'Reconnecting…' : queuedConcurrency ? 'Queued · waiting for slot…' : queuedBusy ? 'Service busy · retrying automatically…' : job.state);
-  return <section className="om-creation-job" data-tone={job.modality} data-state={job.state} aria-label={t('Generation activity')} aria-busy={working}>
+  return <section className="om-creation-job" data-tone={job.modality} data-modality={job.modality} data-state={job.state} aria-label={t('Generation activity')} aria-busy={working}>
     <div className="om-creation-job-row">
       <div className="om-creation-job-thumbnail" aria-hidden="true">
         {done && preview && preview !== failedPreview && job.modality === 'image' ? <img src={preview} onError={() => setFailedPreview(preview)} alt="" /> : working ? <WorkingIndicator /> : <RemixIcon name={done ? 'checkbox-circle-line' : job.state === 'failed' ? 'error-warning-line' : 'pause-line'} size={18} />}

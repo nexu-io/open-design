@@ -20,9 +20,11 @@ import {
 import {
   exchangeOAuthToken,
   formatRedirectHostLabel,
+  isAllowedOAuthNativeAppScheme,
   isAllowedOAuthRedirectUri,
   isVerifiedOAuthRedirectUri,
   registerOAuthClient,
+  renderOAuthConsentHtml,
   validateAuthorizeRequest,
 } from '../../src/auth/oauth21.ts';
 import { parseConfig } from '../../src/infra/config.ts';
@@ -309,6 +311,39 @@ describe('AMR Identity Lookup, 60s Multi-Workspace Cache, Ban/503 Handling, DCR 
     assert.equal((await register('203.0.113.10')).status, 201);
     assert.equal((await register('203.0.113.11')).status, 429);
   });
+
+  it('defaults to one trusted hop for DCR when a proxy supplies a single client address', async () => {
+    const config = oidcConfig({ OAUTH_DCR_RATE_LIMIT_PER_MIN: '1' });
+    assert.equal(config.TRUST_PROXY_HOPS, 1);
+    const app = createAuthRoutes({ config, store: new InMemoryAuthStore() });
+    const register = (ip: string) => app.request('/oauth/register', {
+      method: 'POST',
+      headers: { 'x-forwarded-for': ip },
+      body: JSON.stringify({ redirect_uris: ['http://127.0.0.1:51234/callback'] }),
+    }, { incoming: { socket: { remoteAddress: '192.0.2.1' } } });
+
+    assert.equal((await register('203.0.113.10')).status, 201);
+    assert.equal((await register('203.0.113.10')).status, 429);
+    assert.equal((await register('203.0.113.11')).status, 201);
+  });
+
+  for (const hops of ['0', '2']) {
+    it(`uses socket-specific DCR limits when XFF is ignored or too short (hops: ${hops})`, async () => {
+      const config = oidcConfig({ TRUST_PROXY_HOPS: hops, OAUTH_DCR_RATE_LIMIT_PER_MIN: '1' });
+      const app = createAuthRoutes({ config, store: new InMemoryAuthStore() });
+      const register = (remoteAddress: string, forwarded?: string) => app.request('/oauth/register', {
+        method: 'POST',
+        headers: forwarded ? {
+          'x-forwarded-for': forwarded, 'x-real-ip': forwarded, 'cf-connecting-ip': forwarded,
+        } : {},
+        body: JSON.stringify({ redirect_uris: ['http://127.0.0.1:51234/callback'] }),
+      }, { incoming: { socket: { remoteAddress } } });
+
+      assert.equal((await register('192.0.2.1')).status, 201);
+      assert.equal((await register('192.0.2.1', '203.0.113.10')).status, 429);
+      assert.equal((await register('192.0.2.2', '203.0.113.10')).status, 201);
+    });
+  }
 
   it('enforces DCR redirect_uri allowlist, per-IP rate limiting, unused client cleanup, and connected-app revocation independent of web logout', async () => {
     const config = oidcConfig({ OAUTH_DCR_RATE_LIMIT_PER_MIN: '3' });
@@ -765,6 +800,195 @@ describe('AMR Identity Lookup, 60s Multi-Workspace Cache, Ban/503 Handling, DCR 
       }),
     });
     assert.equal(webAgentDcr.status, 201);
+  });
+
+  it('rejects browser and system handlers even with an authority, mixed case or control characters', () => {
+    for (const scheme of [
+      'javascript', 'vbscript', 'data', 'file', 'blob', 'about', 'view-source', 'jar',
+      'filesystem', 'resource', 'content', 'intent', 'cid', 'urn', 'uuid', 'feed', 'feeds', 'podcast',
+      'chrome', 'chromium', 'edge', 'devtools', 'extension', 'browser', 'brave', 'opera', 'vivaldi',
+      'firefox', 'safari', 'webkit', 'applewebdata', 'wyciwyg', 'place', 'cached-favicon', 'page-icon',
+      'isolated-app', 'externalfile', 'android-app', 'android.resource', 'googlechrome', 'googlechromes',
+      'googlechrome-x-callback', 'msedge', 'read', 'reader',
+      'ws', 'wss', 'ftp', 'ftps', 'sftp', 'tftp', 'gopher', 'ssh', 'telnet', 'smb', 'cifs', 'afp',
+      'ldap', 'ldaps', 'rlogin', 'tn3270', 'nfs', 'vnc', 'rdp', 'dav', 'davs', 'webdav', 'webdavs',
+      'rtsp', 'rtsps', 'rtmp', 'magnet',
+      'mailto', 'tel', 'callto', 'sms', 'smsto', 'mms', 'mmsto', 'sip', 'sips', 'facetime',
+      'telprompt', 'imessage', 'messages', 'message', 'news', 'nntp', 'snews', 'irc', 'ircs',
+      'xmpp', 'aim', 'skype', 'webcal', 'webcals', 'ical', 'geo', 'maps',
+      'shell', 'search', 'search-ms', 'windowsdefender', 'cmd', 'powershell', 'wscript', 'cscript',
+      'mshta', 'res', 'mk', 'hcp', 'mhtml', 'its', 'msits', 'script', 'outlook', 'onenote',
+      'onenote-cmd', 'word', 'excel', 'powerpoint', 'calculator', 'bingmaps', 'windowsfeedback',
+      'bingweather', 'msnim', 'mshelp', 'microsoft.windows.camera', 'microsoft.windows.photos',
+      'microsoft.windows.store', 'zune', 'zunevideo', 'zunemusic', 'xbox', 'xboxgames', 'xboxliveapp',
+      'applescript', 'shortcuts', 'automator', 'finder', 'help', 'x-man-page', 'x-help-script',
+      'x-dictionary', 'x-web-search', 'x-coredata', 'x-finder', 'dict', 'photos', 'photos-redirect',
+      'addressbook', 'calshow', 'reminders', 'notes', 'mobilenotes', 'prefs', 'app-prefs',
+      'itms', 'itmss', 'itunes', 'macappstore', 'macappstores', 'appstore', 'music', 'podcasts', 'videos',
+      'c', 'chrome-extension', 'chrome-untrusted', 'chrome-search', 'chrome-devtools', 'moz-extension', 'moz-icon',
+      'safari-extension', 'safari-web-extension', 'edge-extension', 'microsoft-edge', 'ms-msdt', 'ms-officecmd',
+      'ms-settings', 'ms-appinstaller', 'ms-browser-extension', 'ms-any.handler', 'windows-store', 'facetime-audio',
+      'itms-apps', 'x-apple.systempreferences', 'x-apple-finder', 'x-webkit-app-launch', 'itms-services', 'x-safari-https',
+    ]) {
+      const uri = scheme[0].toUpperCase() + scheme.slice(1) + '://host/callback';
+      for (const raw of [uri, ' ' + uri + ' ', '\u0000' + uri, uri.slice(0, 1) + '\t' + uri.slice(1)]) {
+        assert.equal(isAllowedOAuthRedirectUri(raw), false, JSON.stringify(raw));
+      }
+    }
+    for (const raw of [
+      'workbuddy:callback', 'workbuddy:/callback', 'workbuddy:///callback', 'workbuddy://',
+      'workbuddy://user:pass@host/callback', 'workbuddy://host/callback#frag',
+      ' workbuddy://host/cb', 'workbuddy://host/cb\n', 'work\tbuddy://host/cb', 'workbuddy://host/\u0000',
+      'workbuddy://host/cb#', 'workbuddy://host/a b', 'workbuddy://host/%xz', 'workbuddy://host/cb\\extra',
+      'bad;script-src://host/cb', 'bad_name://host/cb', '1app://host/cb',
+    ]) {
+      assert.equal(isAllowedOAuthRedirectUri(raw), false, JSON.stringify(raw));
+    }
+    for (const source of ['app:;script-src', 'app: https:', 'app:\n', '*:', 'app://']) {
+      assert.equal(isAllowedOAuthNativeAppScheme(source), false);
+    }
+    assert.ok(isAllowedOAuthRedirectUri('My+App-2://host/cb'));
+  });
+
+  it('rejects a previously registered system handler at authorization', async () => {
+    const store = new InMemoryAuthStore();
+    const redirectUri = 'x-apple.systempreferences://settings/cb';
+    const client = await store.createOAuthClient({
+      clientId: 'legacy', clientName: 'Legacy', clientSecretHash: null, tokenEndpointAuthMethod: 'none',
+      redirectUris: [redirectUri], grantTypes: ['authorization_code'],
+    });
+    await assert.rejects(validateAuthorizeRequest(store, buildOAuth21Config(oidcConfig()), {
+      clientId: client.clientId, redirectUri, responseType: 'code',
+      codeChallenge: generatePkcePair().codeChallenge, codeChallengeMethod: 'S256',
+    }), /Invalid redirect_uri/);
+  });
+
+  it('escapes the unlisted desktop callback in the consent warning and leaves known apps unchanged', () => {
+    const render = (redirectUri: string) => renderOAuthConsentHtml({
+      clientName: 'Test', redirectUri, workspaceName: 'Team', scopes: [],
+      formAction: '/oauth/authorize', hiddenFields: {},
+    });
+    const html = render("my+app://host&'name/private?state=secret");
+    assert.ok(html.includes('<b class="redirect-host">my+app://host&amp;&#39;name</b>'));
+    assert.ok(html.includes('此应用不在我们已知的应用列表中'));
+    assert.ok(html.includes('仅当你刚刚亲自发起了这次登录时才继续'));
+    assert.ok(!html.includes('private?state=secret'));
+    for (const uri of ['cursor://editor/callback', 'com.example.app:/callback']) {
+      const known = render(uri);
+      assert.ok(known.includes('应用名未经验证'));
+      assert.ok(known.includes('回调至 Desktop app ('));
+      assert.ok(!known.includes('ui-badge--warning'));
+    }
+  });
+
+  it('accepts WorkBuddy through consent and S256 exchange without trusting other callbacks', async t => {
+    const config = oidcConfig();
+    const store = new InMemoryAuthStore();
+    const { user, workspace } = store.seedWorkspace({ email: 'private@example.test', role: 'owner' });
+    const session = await createBrowserSession(store, { userId: user.id, workspaceId: workspace.id });
+    const app = createAuthRoutes({ config, store, cache: new InMemoryAuthCache() });
+    const warnings: unknown[] = [];
+    t.mock.method(process.stderr, 'write', (line: string) => {
+      const { ts, ...record } = JSON.parse(line);
+      warnings.push(record);
+      return true;
+    });
+    const redirect_uri = 'workbuddy://workbuddy/mcp/custom-mcp%3Aopenmotion/oauth/callback';
+    const other = 'other+app://host;script-src/private?state=secret';
+    const long = 'x'.repeat(100) + '://' + 'y'.repeat(300) + '/private';
+    const known = 'cursor://editor/callback';
+    const registration = await app.request('/oauth/register', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ client_name: 'Private Client', redirect_uris: [redirect_uri, other, long, known] }),
+    });
+    assert.equal(registration.status, 201);
+    const { client_id } = await registration.json() as { client_id: string };
+    const { codeChallenge, codeVerifier } = generatePkcePair();
+    const params = {
+      client_id, redirect_uri, response_type: 'code', scope: 'projects:read', state: 'private-state',
+      code_challenge: codeChallenge, code_challenge_method: 'S256',
+    };
+    const headers = { cookie: 'om_session=' + session.token, origin: config.APP_PUBLIC_ORIGIN, 'accept-language': 'en-US' };
+    const consent = (overrides = {}) =>
+      app.request('/oauth/authorize?' + new URLSearchParams({ ...params, ...overrides }), { headers });
+    assert.equal((await consent({ redirect_uri: redirect_uri.replace('%3A', ':') })).status, 400);
+    assert.equal((await consent({ code_challenge_method: 'plain' })).status, 400);
+    assert.equal((await consent({ redirect_uri: known })).status, 200);
+
+    const submit = (fields: Record<string, string>, routes = app) => routes.request('/oauth/authorize', {
+      method: 'POST', headers, body: new URLSearchParams({ ...params, decision: 'approve', ...fields }),
+    });
+    assert.equal((await submit({})).status, 400);
+    assert.equal((await submit({}, createAuthRoutes({ config, store }))).status, 503);
+    const requestConsent = async () => {
+      const page = await consent();
+      assert.equal(page.status, 200);
+      const policy = page.headers.get('content-security-policy')!;
+      assert.deepEqual(policy.split('; ').filter(d => d.startsWith('form-action')), ["form-action 'self' workbuddy:"]);
+      assert.doesNotMatch(policy, /other\+app|script-src|cursor:/);
+      const html = await page.text();
+      assert.ok(html.includes('<b class="redirect-host">workbuddy://workbuddy</b>'));
+      assert.match(html, /This app is not on our list of known apps/);
+      assert.match(html, /Only continue if you just started this sign-in yourself/);
+      const consent_token = html.match(/name="consent_token" value="([^"]+)"/)?.[1];
+      assert.ok(consent_token);
+      return consent_token;
+    };
+    const approve = async () => {
+      const result = await submit({ consent_token: await requestConsent() });
+      assert.equal(result.status, 302);
+      const location = new URL(result.headers.get('location')!);
+      assert.equal(location.href.split('?')[0], redirect_uri);
+      assert.equal(location.searchParams.get('state'), params.state);
+      const code = location.searchParams.get('code');
+      assert.ok(code);
+      return code;
+    };
+    const exchange = (code: string, code_verifier?: string) => app.request('/oauth/token', {
+      method: 'POST',
+      body: new URLSearchParams({
+        client_id, redirect_uri, grant_type: 'authorization_code', code, ...(code_verifier && { code_verifier }),
+      }),
+    });
+    const code = await approve();
+    const callback = { scheme: 'workbuddy', hostname: 'workbuddy' };
+    assert.deepEqual(warnings, [
+      {
+        component: 'oauth', level: 'warn', msg: 'oauth registration with unlisted desktop callback',
+        callbacks: [
+          callback,
+          { scheme: 'other+app', hostname: 'host;script-src' },
+          { scheme: 'x'.repeat(64), hostname: 'y'.repeat(200) },
+        ],
+      },
+      {
+        component: 'oauth', level: 'warn', msg: 'oauth authorization with unlisted desktop callback',
+        callbacks: [callback],
+      },
+    ]);
+    assert.equal((await exchange(code)).status, 400);
+    const wrong = await exchange(code, generatePkcePair().codeVerifier);
+    assert.equal(wrong.status, 400);
+    assert.match(await wrong.text(), /PKCE verification failed/);
+    const success = await exchange(await approve(), codeVerifier);
+    assert.equal(success.status, 200);
+    assert.ok(((await success.json()) as { access_token: string }).access_token);
+
+    const otherPage = await consent({ redirect_uri: other });
+    const policy = otherPage.headers.get('content-security-policy')!;
+    assert.match(policy, /form-action 'self' other\+app:;/);
+    assert.doesNotMatch(policy, /workbuddy|script-src/);
+
+    const deny = { consent_token: await requestConsent(), decision: 'deny' };
+    const tampered = await submit({ ...deny, redirect_uri: 'workbuddy://unregistered/cb' });
+    assert.equal(tampered.status, 400);
+    assert.equal(tampered.headers.get('location'), null);
+    const denied = await submit(deny);
+    assert.equal(denied.status, 302);
+    const location = new URL(denied.headers.get('location')!);
+    assert.equal(location.href.split('?')[0], redirect_uri);
+    assert.equal(location.searchParams.get('error'), 'access_denied');
+    assert.equal(location.searchParams.has('code'), false);
   });
 
   it('cuts off clients whose redirect host is on OAUTH_DCR_BLOCKED_HTTPS_HOSTS at register, authorize and token', async () => {

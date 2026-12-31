@@ -18,6 +18,7 @@ import {
   mcpAccountRecoveryUrl,
   type MonetizationModality,
 } from '../shared/product-identity.ts';
+import { CONCURRENCY_GATE_CODE_LIST, CONCURRENCY_GATE_ERROR_CODES } from '../shared/monetization-gate.ts';
 import { toPlacementContext } from '../shared/template-attribution.ts';
 import {
   buildDirectMcpBillingLink,
@@ -286,6 +287,8 @@ const jobMessages = {
 export const MCP_BALANCE_LOW_UPGRADE_URL = mcpAccountRecoveryUrl('mcp_balance_low');
 export const MCP_PLAN_UPGRADE_URL = mcpAccountRecoveryUrl('mcp_plan_upgrade');
 
+const mediaLimitMessage = 'OpenDesign media rate or concurrency limit reached. Wait for running tasks to finish, then try again.';
+
 // Service error codes the connector reports, mapped to fixed (translatable) messages.
 const requestMessages: Record<string, string> = {
   // A media 401 does not change the account state, so the user has to sign out before signing in again.
@@ -298,11 +301,10 @@ const requestMessages: Record<string, string> = {
   model_access_denied: `Your OpenDesign plan does not include this model. Multimodal generation requires Plus or above — choose another model or upgrade at ${MCP_PLAN_UPGRADE_URL}.`,
   insufficient_balance: `Your OpenDesign balance is too low for this request. Top up or upgrade at ${MCP_BALANCE_LOW_UPGRADE_URL}, then try again.`,
   quota_exceeded: `You have used up your OpenDesign plan quota. Top up or upgrade at ${MCP_BALANCE_LOW_UPGRADE_URL}, then try again.`,
-  tier_limit_exceeded: 'OpenDesign media rate or concurrency limit reached. Wait for running tasks to finish, then try again.',
-  video_concurrency_limit_exceeded: 'OpenDesign media rate or concurrency limit reached. Wait for running tasks to finish, then try again.',
+  ...Object.fromEntries(CONCURRENCY_GATE_CODE_LIST.map(code => [code, mediaLimitMessage])),
   provider_concurrency_exceeded: 'The model provider is temporarily at capacity. Wait a moment, then try again.',
-  upstream_rate_limited: 'OpenDesign media rate or concurrency limit reached. Wait for running tasks to finish, then try again.',
-  rate_limit_exceeded: 'OpenDesign media rate or concurrency limit reached. Wait for running tasks to finish, then try again.',
+  upstream_rate_limited: mediaLimitMessage,
+  rate_limit_exceeded: mediaLimitMessage,
   provider_error: 'The model provider could not complete this request. Try again later or choose another model.',
   request_state_unknown: 'OpenDesign could not confirm whether this request ran, so it was not resubmitted. Check your OpenDesign history before retrying.',
   media_execution_unknown: 'OpenDesign could not confirm whether this request ran, so it was not resubmitted. Check your OpenDesign history before retrying.',
@@ -313,6 +315,7 @@ const requestMessages: Record<string, string> = {
 /** Map a confirmed remote account task error code to a user-actionable, translatable message. */
 export function accountTerminalTaskMessage(code?: string): string {
   const normalized = code?.trim().toLowerCase();
+  if (normalized && CONCURRENCY_GATE_ERROR_CODES.has(normalized)) return jobMessages.taskBusy;
   switch (normalized) {
     case 'content_policy_violation':
     case 'safety_blocked':
@@ -322,8 +325,6 @@ export function accountTerminalTaskMessage(code?: string): string {
     case 'upstream_rate_limited':
     case 'provider_concurrency_exceeded':
     case 'rate_limit_exceeded':
-    case 'tier_limit_exceeded':
-    case 'video_concurrency_limit_exceeded':
       return jobMessages.taskBusy;
     case 'timeout':
     case 'provider_deadline_exceeded':

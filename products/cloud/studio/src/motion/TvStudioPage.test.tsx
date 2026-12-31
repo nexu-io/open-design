@@ -3,14 +3,20 @@ import { createPublicBase, renderPublicBaseMeta, resetPublicBaseCache } from '..
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import type { TvStudioAuthRequiredMessage, TvStudioRouteMessage } from '../../../packages/opentv-contracts';
+import type { TvStudioAuthRequiredMessage, TvStudioDraftMessage, TvStudioRouteMessage } from '../../../packages/opentv-contracts';
 import { TvStudioPage } from './TvStudioPage';
+import { UnsentContent } from './unsentContent';
 import { recordAuthReturnExpectation } from './authRecoveryStore';
 
 const workspace = { id: 'first', effectiveWriteAccess: 'read_only' };
 let mockAccount: Record<string, unknown> = { activeWorkspace: workspace };
 const runtimes = [{ status: 'online', agents: [{ models: [{ id: 'test/model', label: 'Model' }] }] }];
-vi.mock('./useAgentRuntimes', () => ({ useAgentRuntimes: () => ({ data: { runtimes } }) }));
+vi.mock('./useAgentRuntimes', () => ({
+  // Model the hook's disabled state so a regression that skips the guest catalog is caught.
+  useAgentRuntimes: (options?: { enabled?: boolean }) => (
+    options?.enabled === false ? { data: null } : { data: { runtimes } }
+  ),
+}));
 vi.mock('./AccountSettings', () => ({ useAccountSummary: () => ({ account: mockAccount }) }));
 vi.mock('../i18n/I18n', () => ({ useI18n: () => ({ locale: 'en', t: (s: string) => s }) }));
 vi.mock('./authRecoveryStore', () => ({ recordAuthReturnExpectation: vi.fn() }));
@@ -19,7 +25,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 function reportFrameMessage(
   frame: HTMLIFrameElement,
-  data: TvStudioRouteMessage | (TvStudioAuthRequiredMessage & { hookId?: string }) | { type: 'opentv:host-ready' },
+  data: TvStudioRouteMessage | TvStudioDraftMessage | (TvStudioAuthRequiredMessage & { hookId?: string }) | { type: 'opentv:host-ready' },
   source = frame.contentWindow,
   origin = window.location.origin,
 ) {
@@ -143,6 +149,8 @@ it('mounts the authentic OpenTV Home iframe in guest=1 mode when signed out and 
     expect(send).toHaveBeenLastCalledWith(expect.objectContaining({
       type: 'opentv:host-sync',
       guest: true,
+      agentModels: [{ id: 'test/model', label: 'Model', provider: 'test' }],
+      defaultAgentModelId: 'test/model',
     }), window.location.origin);
 
     reportFrameMessage(frame, {
@@ -159,6 +167,39 @@ it('mounts the authentic OpenTV Home iframe in guest=1 mode when signed out and 
   } finally {
     mockAccount = { activeWorkspace: workspace };
     await act(async () => root.unmount());
+    container.remove();
+    vi.restoreAllMocks();
+  }
+});
+
+it('counts unsent content reported by its own frame before sign-out', async () => {
+  const container = document.createElement('div');
+  vi.spyOn(HTMLIFrameElement.prototype, 'src', 'set').mockImplementation(() => {});
+  const frameWindow = { postMessage: vi.fn() } as unknown as Window;
+  vi.spyOn(HTMLIFrameElement.prototype, 'contentWindow', 'get').mockReturnValue(frameWindow);
+  document.body.append(container);
+  const root = createRoot(container);
+  const checks = new Set<() => boolean>();
+  const unsent = () => [...checks].some(check => check());
+  try {
+    await act(async () => root.render(
+      <UnsentContent.Provider value={{ checks, request: vi.fn() }}><TvStudioPage active /></UnsentContent.Provider>,
+    ));
+    const frame = container.querySelector('iframe')!;
+    const report = (source: 'home' | 'adapt', value: boolean, from: Window | null = frameWindow, origin?: string) =>
+      reportFrameMessage(frame, { type: 'opentv:draft', source, unsent: value }, from, origin);
+    expect(unsent()).toBe(false);
+    report('home', true, window);
+    report('home', true, frameWindow, 'https://example.test');
+    expect(unsent()).toBe(false);
+    report('home', true);
+    report('adapt', true);
+    report('home', false);
+    expect(unsent()).toBe(true);
+    report('adapt', false);
+    expect(unsent()).toBe(false);
+  } finally {
+    act(() => root.unmount());
     container.remove();
     vi.restoreAllMocks();
   }

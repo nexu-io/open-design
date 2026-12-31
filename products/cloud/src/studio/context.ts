@@ -13,7 +13,7 @@ import {
 } from '../contracts/auth.ts';
 import { apiErrorResponse } from '../entrypoints/api-error-response.ts';
 import { CloudError } from '../contracts/errors.ts';
-import type { RenderWorkerHealth } from '../contracts/events.ts';
+import type { EventBus, RenderWorkerHealth } from '../contracts/events.ts';
 import type {
   MediaIngestJobName,
   MediaIngestPayloadMap,
@@ -26,7 +26,7 @@ import type { Database } from '../db/client.ts';
 import type { ActiveProjectAgentTurn } from '../services/agent-turns.ts';
 import { assertNoActiveMotionAgentTurn } from './agent-turn-lock.ts';
 import type { AssetNamesService } from '../services/asset-names-service.ts';
-import type { EventBusPort, HotTextCachePort, ProjectFilesService } from '../services/project-files-service.ts';
+import type { HotTextCachePort, ProjectFilesService } from '../services/project-files-service.ts';
 import type { VersionHistoryService } from '../services/version-history-service.ts';
 import type { WorkRoundsService } from '../services/work-rounds-service.ts';
 import type { WorkUsableMilestoneService } from '../services/work-usable-milestones.ts';
@@ -34,11 +34,7 @@ import type { WorkspaceService } from '../services/workspace-service.ts';
 import type { StabilitySurface } from '../observability/metrics.ts';
 import type { ContainerFontCatalog } from './fonts-catalog.ts';
 
-export interface StudioEventBusPort extends EventBusPort {
-  subscribe(
-    channel: string,
-    listener: (payload: unknown, channel: string) => void,
-  ): Promise<() => Promise<void>>;
+export interface StudioEventBusPort extends EventBus {
   getRenderWorkersHealth(maxAgeMs?: number): Promise<RenderWorkerHealth[]>;
 }
 

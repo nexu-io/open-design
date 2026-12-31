@@ -7,7 +7,7 @@ on:
     branches:
       - desktop-test
     paths:
-      - 'desktop/config/test.payload.json'
+      - 'packages/signed-config/payloads/test.payload.json'
       - '.github/workflows/desktop-signed-config.yml'
   workflow_dispatch:
     inputs:
@@ -78,7 +78,7 @@ jobs:
             echo "channel=${CHANNEL}"
             echo "publish=${PUBLISH}"
             echo "sequence_override=${SEQUENCE_OVERRIDE}"
-            echo "payload_path=desktop/config/${CHANNEL}.payload.json"
+            echo "payload_path=packages/signed-config/payloads/${CHANNEL}.payload.json"
           } >> "${GITHUB_OUTPUT}"
 
       - name: Checkout repository

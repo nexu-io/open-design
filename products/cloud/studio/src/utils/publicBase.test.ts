@@ -146,7 +146,7 @@ describe('with the public base element', () => {
   });
 
   it('leaves same-origin public-site pages outside the Studio routes at the root', () => {
-    for (const value of ['/pricing', '/pricing/', '/pricing/team', '/about/', '/terms', '/privacy', '/zh/pricing', '/zh-cn/pricing', '/zh-cn/pricing/team', '/ja/pricing/', '/pt-br/pricing', '/careers?team=design', `${origin}/pricing/`, `${origin}/pricing/team`, `${origin}/ja/pricing/`, `${origin}/about/`]) {
+    for (const value of ['/pricing', '/pricing/', '/pricing/team', '/about/', '/terms', '/privacy', '/zh/pricing', '/zh-cn/pricing', '/zh-cn/pricing/team', '/ja/pricing/', '/pt-br/pricing', '/careers?team=design', '/cdn-cgi/rum', '/cdn-cgi/rum?', '/cdn-cgi/speculation', `${origin}/pricing/`, `${origin}/pricing/team`, `${origin}/ja/pricing/`, `${origin}/about/`, `${origin}/cdn-cgi/rum`, `${origin}/cdn-cgi/rum?v=1`]) {
       expect(publicUrl(value)).toBe(value);
     }
     expect(publicUrl(`${origin}/explore`)).toBe(`${origin}/studio/explore`);
@@ -345,4 +345,12 @@ describe('built file URLs', () => {
     expect(evaluate({})).toBe('/editor-assets/a.png');
     expect(evaluate({ __odAssetUrl: (file: string) => `/studio-assets/game/abc123/${file}` })).toBe('/studio-assets/game/abc123/editor-assets/a.png');
   });
+});
+
+it('restores a project from a bare editor path on both Studio mounts', async () => {
+  const { requestedProject } = await import('../motion/workspaceRouting');
+  const id = '96d90a40-7393-4041-8aa0-4752f676fadc';
+  expect(requestedProject('', '', '/editor/' + id)).toBe(id);
+  addMeta();
+  expect(requestedProject('', '', '/studio/editor/' + id)).toBe(id);
 });

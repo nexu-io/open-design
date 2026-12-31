@@ -67,6 +67,10 @@ export type IntegrationTransport =
 
 export const externalAgentUnavailable = 'External Agent connections are unavailable on OpenGame Cloud. Create games with Pilot in Game Studio.';
 
+export function supportsHostedMediaMcp(product: ProductId | undefined): boolean {
+  return product === 'opengame';
+}
+
 export const hostedOpenGameTools = [...externalMediaTools, ...externalBillingTools, ...externalGameTools, ...externalCatalogTools];
 
 export type IntegrationInfo = {
@@ -99,7 +103,7 @@ export function buildCloudIntegrationInfo(options: {
 }): IntegrationInfo {
   const origin = options.publicOrigin.replace(/\/$/, '');
   const mcpUrl = `${origin}/mcp`;
-  const hosted = options.product === 'opengame';
+  const hosted = supportsHostedMediaMcp(options.product);
   return {
     deployment: { type: 'cloud' },
     mcpProfile: 'phase1-cloud',
@@ -258,7 +262,16 @@ export function integrationConfig(info: IntegrationInfo, host: IntegrationHost) 
     text: JSON.stringify({ mcpServers: { openmotion: { type: 'stdio', command, args, env } } }, null, 2) + '\n' };
 }
 
-export function manualConnection(info: IntegrationInfo, host: IntegrationHost, locale: 'zh-CN' | 'en' = 'zh-CN') {
+type IntegrationTranslator = (message: string, values: Record<string, string>) => string;
+
+export function claudeSignIn(server: string, locale: 'zh-CN' | 'en' = 'en', translate?: IntegrationTranslator) {
+  const message = 'Run claude, enter /mcp, and select {server} to sign in.';
+  if (translate) return translate(message, { server });
+  if (locale === 'zh-CN') return `运行 claude，输入 /mcp，选择 ${server} 完成登录。`;
+  return message.replace('{server}', server);
+}
+
+export function manualConnection(info: IntegrationInfo, host: IntegrationHost, locale: 'zh-CN' | 'en' = 'zh-CN', translate?: IntegrationTranslator) {
   if (info.transport.type === 'unavailable') return externalAgentUnavailable;
   if (isStreamableHttpTransport(info.transport)) {
     const server = cloudServerName(info);
@@ -281,7 +294,7 @@ export function manualConnection(info: IntegrationInfo, host: IntegrationHost, l
         : `codex mcp add ${server} --url ${shellQuote(url)}\ncodex mcp get ${server}`;
     }
     return auth.oauth2
-      ? `claude mcp add --transport http --scope user ${server} ${shellQuote(url)}\nclaude mcp login ${server}\nclaude mcp get ${server}`
+      ? `claude mcp add --transport http --scope user ${server} ${shellQuote(url)}\n# ${claudeSignIn(server, locale, translate)}`
       : `claude mcp add --transport http --scope user ${server} ${shellQuote(url)}\nclaude mcp get ${server}`;
   }
 
@@ -352,10 +365,11 @@ export function setupPrompt(
   info: IntegrationInfo | null,
   host: IntegrationHost,
   locale: 'zh-CN' | 'en' = 'zh-CN',
-  translate: (message: string, values: Record<string, string>) => string =
-    (message, values) => message.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder),
+  translator?: IntegrationTranslator,
   options?: { waitForBrief?: boolean; setupHelpUrl?: string },
 ) {
+  const translate: IntegrationTranslator = translator ??
+    ((message, values) => message.replace(/\{(\w+)\}/g, (placeholder, key: string) => values[key] ?? placeholder));
   const waitForBrief = options?.waitForBrief ?? true;
   if (info?.transport.type === 'unavailable') return externalAgentUnavailable;
   if (info && isStreamableHttpTransport(info.transport)) {
@@ -366,10 +380,13 @@ export function setupPrompt(
         ? `ChatGPT Cloud requires a public HTTPS Streamable HTTP MCP endpoint with OAuth 2.1. Current endpoint: ${mcpUrl}.`
         : `ChatGPT 云端需要公开 HTTPS Streamable HTTP MCP 端点与 OAuth 2.1 授权。当前端点：${mcpUrl}。`;
     }
+    const signIn = host === 'claude' && info.transport.auth.oauth2
+      ? claudeSignIn(cloudServerName(info), locale, translator)
+      : '';
     if (isHostedOpenDesignIntegration(info)) {
       return locale === 'zh-CN'
-        ? `请按 ${guide} 将 ${hostNames[host]} 连接到 ${mcpUrl}，在浏览器完成授权，然后调用 openmotion_media_use action=models 验证连接。上传本地图片需要 assets:write，旧连接可重新授权。等我提出需求后，先用 action=estimate 询价，告诉我价格，等我同意后再生成。报价过期或规格改变时，重新询价并征得同意。遇到 quote_unavailable 就告诉我并停止，不要当成免费。`
-        : `Follow ${guide} to connect ${hostNames[host]} to ${mcpUrl}. Authorize in the browser, then verify with openmotion_media_use action=models. Local image uploads require assets:write. Reauthorize older connections for uploads. Wait for my request. ${translate('Use action=estimate first. Show me the price and wait for my approval before generating. If the quote expires or settings change, get a new quote and ask again. On quote_unavailable, tell me and stop. Never assume generation is free.', {})}`;
+        ? `请按 ${guide} 将 ${hostNames[host]} 连接到 ${mcpUrl}${signIn ? `。${signIn}` : '，'}在浏览器完成授权，然后调用 ${externalMediaTools[0].name} action=models 验证连接。上传本地图片需要 assets:write，旧连接可重新授权。等我提出需求后，先用 action=estimate 询价，告诉我价格，等我同意后再生成。报价过期或规格改变时，重新询价并征得同意。遇到 quote_unavailable 就告诉我并停止，不要当成免费。`
+        : `Follow ${guide} to connect ${hostNames[host]} to ${mcpUrl}. ${signIn ? signIn + ' ' : ''}Authorize in the browser, then verify with ${externalMediaTools[0].name} action=models. Local image uploads require assets:write. Reauthorize older connections for uploads. Wait for my request. ${translate('Use action=estimate first. Show me the price and wait for my approval before generating. If the quote expires or settings change, get a new quote and ask again. On quote_unavailable, tell me and stop. Never assume generation is free.', {})}`;
     }
     if (locale === 'zh-CN') {
       const lines = [
@@ -377,6 +394,7 @@ export function setupPrompt(
         '如果此前安装过本地 stdio 版 OpenMotion MCP 或本地 Codex 插件，请先按接入指引移除旧本地配置（保留本地工程文件），再接入此云端端点。',
         '不要安装 npm 包、克隆仓库、启动本地运行时或使用 docker exec。',
         '导入素材时使用 openmotion_import_assets 的 upload_ticket / url / library_asset 模式。',
+        ...(signIn ? [signIn] : []),
         cloudMcpPostAuthorizationInstructions(mcpUrl, host, 'zh-CN', options?.setupHelpUrl),
       ];
       if (waitForBrief) lines.push('等我给出创作要求后再创建或修改工程。');
@@ -387,6 +405,7 @@ export function setupPrompt(
       'If a legacy local stdio OpenMotion MCP server or local Codex plugin is installed, remove that legacy registration first per the guide (keeping local project files intact) before connecting this cloud endpoint.',
       'Do not install an npm package, clone the repository, start a local runtime, or wrap commands with docker exec.',
       'Import media using openmotion_import_assets cloud modes (upload_ticket, public HTTPS url, or workspace library_asset).',
+      ...(signIn ? [signIn] : []),
       cloudMcpPostAuthorizationInstructions(mcpUrl, host, 'en', options?.setupHelpUrl),
     ];
     if (waitForBrief) lines.push('Wait for my creative brief before creating or modifying a project.');

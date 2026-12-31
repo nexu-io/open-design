@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
-import { act, useRef, useState } from 'react';
+import { act, Activity, useRef, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AMR_VERIFIED_SPEECH_VOICES } from '../../../shared/amr-media-contract';
 import type { LibraryAsset } from '../../../shared/asset-library';
 import type { GenerationJob, Model } from '../../../shared/gateway';
 import { defaultCapabilities } from '../../../shared/capability-registry';
-import { generationOptions } from '../../../shared/generation-options';
 import { findMediaStudio } from '../../../shared/studio-catalog';
 import { I18nProvider, translate } from '../i18n/I18n';
 import { languages } from '../i18n/messages';
@@ -16,12 +15,15 @@ import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRunt
 import { resetAccountSummaryCacheForTest } from './AccountSettings';
 import { subscribeEntitlementModal } from './entitlementModalBus';
 import type { AssetDraft } from './AssetComposer';
-import type { useAssetBrowser } from './AssetBrowser';
 import { studioDestination } from './creativeStudios';
 import { CreativeWorkspace, type StudioCreation } from './CreativeWorkspace';
 import { account, completeRedirect, loginRedirect, prepareRedirect } from '../../tests/guestLoginTestHarness';
 import { clearGuestStudioAutoSubmit, clearPersistedStudioDraft, hasPendingGuestStudioAutoSubmit, readPersistedStudioDrafts } from './authRecoveryStore';
 import { useMediaCatalog } from './useMediaCatalog';
+import { preloadAssetsPageSubsurfaces } from './AssetsPage';
+import { HomeSoundComposer } from './HomeSoundComposer';
+import { withOptions, accountMusic, sunoMusic, falSfx, elevenSpeech, kokoroSpeech, makeAsset, makeBrowser, makeStudio } from './soundStudioTestFixtures';
+import { guestMediaCatalog } from './guestMediaCatalog';
 import { SoundSceneTabs } from './SoundSceneTabs';
 import { SoundStudioWorkspace } from './SoundStudioWorkspace';
 import {
@@ -33,7 +35,7 @@ import {
   voiceCharacterDetail,
 } from './soundPresets';
 import { resolveVoicePreview } from './voicePreviews';
-import { SOUND_TABS, classifyAudioTrackTab, isSfxModel, type SoundTabId } from './soundTabs';
+import { SOUND_TABS, classifyAudioTrackTab, isSfxModel } from './soundTabs';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 if (!('ResizeObserver' in globalThis)) {
@@ -70,146 +72,6 @@ vi.mock('./useMediaCatalog', () => ({ useMediaCatalog: vi.fn() }));
 vi.mock('./WorkspaceFrame', () => ({
   useWorkspaceChrome: () => chromeMocks,
 }));
-
-function withOptions(model: Model): Model {
-  return { ...model, generationOptions: generationOptions(model) };
-}
-
-const accountMusic: Model = withOptions({
-  id: 'account:elevenlabs-music-v2',
-  provider: 'account',
-  modelId: 'elevenlabs-music-v2',
-  label: 'ElevenLabs Music V2',
-  modality: 'audio',
-  mode: 'text-to-audio',
-  source: 'live',
-});
-
-const sunoMusic: Model = withOptions({
-  id: 'atlascloud:suno/chirp-v4',
-  provider: 'atlascloud',
-  modelId: 'suno/chirp-v4',
-  label: 'Suno v4',
-  modality: 'audio',
-  mode: 'text-to-audio',
-  source: 'builtin',
-});
-
-const falSfx: Model = withOptions({
-  id: 'fal:fal-ai/elevenlabs/sound-effects/v2',
-  provider: 'fal',
-  modelId: 'fal-ai/elevenlabs/sound-effects/v2',
-  label: 'ElevenLabs Sound Effects v2',
-  modality: 'audio',
-  mode: 'text-to-audio',
-  source: 'builtin',
-});
-
-const elevenSpeech: Model = withOptions({
-  id: 'account:elevenlabs-v3',
-  provider: 'account',
-  modelId: 'elevenlabs-v3',
-  label: 'ElevenLabs V3',
-  modality: 'audio',
-  mode: 'text-to-speech',
-  source: 'live',
-});
-
-const kokoroSpeech: Model = withOptions({
-  id: 'fal:fal-ai/kokoro/american-english',
-  provider: 'fal',
-  modelId: 'fal-ai/kokoro/american-english',
-  label: 'Kokoro',
-  modality: 'audio',
-  mode: 'text-to-speech',
-  source: 'builtin',
-});
-
-function makeAsset(id: string, overrides: Partial<LibraryAsset> = {}, versionOverrides: Partial<LibraryAsset['versions'][number]> = {}): LibraryAsset {
-  return {
-    id,
-    name: `Track ${id}`,
-    modality: 'audio',
-    createdAt: 1700000000000,
-    updatedAt: 1700000000000,
-    currentVersionId: 'v1',
-    versions: [
-      {
-        id: 'v1',
-        createdAt: 1700000000000,
-        source: 'generated',
-        filename: `${id}.mp3`,
-        mimeType: 'audio/mpeg',
-        bytes: 124_000,
-        sha256: `sha-${id}`,
-        duration: 18,
-        prompt: 'Soft piano pads for a sunrise launch film',
-        model: accountMusic.id,
-        parameters: { duration: 30 },
-        references: [],
-        ...versionOverrides,
-      },
-    ],
-    ...overrides,
-  };
-}
-
-function makeBrowser(assets: LibraryAsset[]): ReturnType<typeof useAssetBrowser> {
-  return {
-    kind: 'audio',
-    audioKind: 'all',
-    setAudioKind: undefined as unknown as ReturnType<typeof useAssetBrowser>['setAudioKind'],
-    query: '',
-    setQuery: vi.fn(),
-    submitQuery: vi.fn(),
-    source: 'all',
-    setSource: vi.fn(),
-    sort: 'newest',
-    setSort: vi.fn(),
-    data: { key: 'audio|all|all|newest|0', assets, total: assets.length, nextOffset: null },
-    stale: false,
-    loading: false,
-    error: false,
-    page: 0,
-    setPage: vi.fn(),
-    retry: vi.fn(),
-  };
-}
-
-function makeStudio(
-  tabId: SoundTabId,
-  modelId: string | null = null,
-  availableProviders: string[] = ['account', 'atlascloud', 'fal'],
-  models: Model[] = [accountMusic, sunoMusic, falSfx, elevenSpeech, kokoroSpeech],
-): StudioCreation {
-  const soundStudio = findMediaStudio('sound')!;
-  const backingScene = tabId === 'speech' || tabId === 'voice-clone' || tabId === 'voice-changer' || tabId === 'dubbing' ? 'speech' : 'music';
-  const destination = studioDestination(soundStudio, backingScene, modelId);
-  return {
-    destination,
-    soundTab: tabId,
-    draftKey: `sound/${tabId}`,
-    selectSoundTab: vi.fn(),
-    catalog: {
-      catalog: {
-        models,
-        status: {
-          providers: [
-            { id: 'account', label: 'OpenDesign', available: availableProviders.includes('account'), configured: availableProviders.includes('account'), source: 'none', mode: 'account' },
-            { id: 'atlascloud', label: 'AtlasCloud', available: availableProviders.includes('atlascloud'), configured: availableProviders.includes('atlascloud'), source: 'none', mode: 'api-key' },
-            { id: 'fal', label: 'fal', available: availableProviders.includes('fal'), configured: availableProviders.includes('fal'), source: 'none', mode: 'api-key' },
-          ],
-          routes: { audio: accountMusic.id },
-        },
-      },
-      failed: false,
-      retry: vi.fn(),
-    } as StudioCreation['catalog'],
-    remember: vi.fn(),
-    reuseInScene: vi.fn(),
-    chooseModel: vi.fn(),
-  };
-}
 
 describe('sound domain helpers', () => {
   it('toggles prompt tags idempotently across English and CJK', () => {
@@ -315,6 +177,8 @@ describe('SoundSceneTabs', () => {
   });
 });
 
+beforeAll(() => preloadAssetsPageSubsurfaces());
+
 describe('SoundStudioWorkspace', () => {
   let host: HTMLDivElement;
   let root: Root;
@@ -354,6 +218,103 @@ describe('SoundStudioWorkspace', () => {
     playSpy.mockRestore();
     pauseSpy.mockRestore();
     vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['music', accountMusic, 'music', '30s', { duration: 30 }],
+    ['sfx', falSfx, 'sound-effects', '5s', { duration_seconds: 5 }],
+    ['speech', elevenSpeech, 'speech', 'George', { voice: 'JBFqnCBsd6RMkjVDRZzb' }],
+  ] as const)('sends the selected %s parameters through the home audio composer', async (tab, model, capabilityId, option, expected) => {
+    const studio = makeStudio(tab, model.id);
+    studio.homeMediaControls = { mode: 'Audio generation', feature: tab, scrollRef: { current: null } };
+    const onCreated = vi.fn();
+    const onError = vi.fn();
+    function Harness() {
+      const [draft, setDraft] = useState<AssetDraft>({ prompt: 'Test prompt', modality: 'audio', references: [] });
+      return <HomeSoundComposer studio={studio} active draft={draft} setDraft={setDraft}
+        onCreated={onCreated} onError={onError} />;
+    }
+    await act(async () => root.render(<I18nProvider initialLocale="en"><Harness /></I18nProvider>));
+    const trigger = host.querySelector<HTMLButtonElement>('.om-image-settings-trigger')!;
+    await act(async () => trigger.click());
+    const panel = document.querySelector('[data-home-sound-settings]')!;
+    expect(panel.querySelector('.om-sound-prompt-tools')).toBeNull();
+    const choice = [...panel.querySelectorAll<HTMLButtonElement>('.om-sound-pill, .om-sound-voice-select')]
+      .find(button => button.textContent?.startsWith(option));
+    await act(async () => choice!.click());
+    expect(trigger.textContent).toContain(option);
+    await act(async () => trigger.click());
+    await act(async () => host.querySelector<HTMLButtonElement>('.om-dock-actions button')!.click());
+    expect(onError).not.toHaveBeenCalled();
+    expect(assetRequestMock).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'generate', modality: 'audio', capabilityId, model: model.id, mode: model.mode,
+      prompt: 'Test prompt', parameters: expect.objectContaining(expected),
+    }));
+    expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-sound-1' }));
+  });
+
+  it('hydrates saved draft.parameters in HomeSoundComposer and delivers jobs when hidden inside React Activity', async () => {
+    const studio = makeStudio('music', accountMusic.id);
+    studio.draftKey = 'home-music/music';
+    studio.homeMediaControls = { mode: 'Audio generation', feature: 'music', scrollRef: { current: null } };
+    let resolveAudio!: (value: { job: GenerationJob }) => void;
+    assetRequestMock.mockReturnValueOnce(new Promise(resolve => { resolveAudio = resolve; }));
+    const onCreated = vi.fn();
+    const onError = vi.fn();
+    function Harness() {
+      const [visible, setVisible] = useState(true);
+      const [draft, setDraft] = useState<AssetDraft>({
+        prompt: 'Warm piano',
+        modality: 'audio',
+        model: accountMusic.id,
+        parameters: { duration: 30 },
+        references: [],
+      });
+      return <>
+        <button type="button" data-toggle-activity onClick={() => setVisible(v => !v)}>Toggle</button>
+        <Activity mode={visible ? 'visible' : 'hidden'}>
+          <HomeSoundComposer studio={studio} active={visible} draft={draft} setDraft={setDraft}
+            onCreated={onCreated} onError={onError} />
+        </Activity>
+      </>;
+    }
+    await act(async () => root.render(<I18nProvider initialLocale="en"><Harness /></I18nProvider>));
+    // Saved draft.parameters (duration: 30) must be hydrated immediately in the settings summary
+    expect(host.querySelector<HTMLButtonElement>('.om-image-settings-trigger')?.textContent).toContain('30s');
+    const submitBtn = host.querySelector<HTMLButtonElement>('.om-dock-actions button')!;
+    await act(async () => submitBtn.click());
+    expect(assetRequestMock).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'generate',
+      modality: 'audio',
+      model: accountMusic.id,
+      parameters: expect.objectContaining({ duration: 30 }),
+    }));
+    // Hide inside <Activity mode="hidden"> while request is in flight
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-toggle-activity]')!.click());
+    await act(async () => resolveAudio({
+      job: {
+        id: 'job-sound-activity',
+        state: 'queued',
+        modality: 'audio',
+        prompt: 'Warm piano',
+        model: { id: accountMusic.id, label: accountMusic.label, provider: accountMusic.provider },
+        createdAt: 1,
+        updatedAt: 1,
+        phase: 'queued',
+        assets: [],
+        requestHash: 'h',
+      } as unknown as GenerationJob,
+    }));
+    expect(onCreated).toHaveBeenCalledWith(expect.objectContaining({ id: 'job-sound-activity' }));
+    // Show again: submitted prompt cleared; entering fresh text re-enables Send (not stuck busy)
+    await act(async () => host.querySelector<HTMLButtonElement>('[data-toggle-activity]')!.click());
+    const textarea = host.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')!;
+    expect(textarea.value).toBe('');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, 'Gentle cello');
+      textarea.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(host.querySelector<HTMLButtonElement>('.om-dock-actions button')?.disabled).toBe(false);
   });
 
   async function renderSound(
@@ -1186,6 +1147,30 @@ describe('SoundStudioWorkspace', () => {
     );
   });
 
+  it('localizes the built-in audio parameters and voice descriptions in Chinese', () => {
+    const models = [...guestMediaCatalog.models.filter(model => model.modality === 'audio'), sunoMusic, falSfx, kokoroSpeech];
+    const labels = new Set<string>();
+    for (const model of models) {
+      for (const field of model.generationOptions?.fields ?? []) {
+        labels.add(field.label);
+        for (const choice of field.choices ?? []) {
+          if (field.key === 'voice') {
+            const { value, detail } = parseVoiceChoice(choice);
+            labels.add(detail);
+            labels.add(voiceCharacterDetail(value, detail));
+          } else {
+            labels.add(choice.label);
+          }
+        }
+      }
+    }
+    expect(labels).toContain('Prompt influence');
+    expect(labels).toContain('English female');
+    for (const label of labels) {
+      if (label) expect(translate('zh-CN', label), label).toMatch(/[一-鿿]/);
+    }
+  });
+
   it('keeps Sound Studio translations complete across all supported locales without invalid terminology', () => {
     const baseKeys = Object.keys(soundStudioUi['zh-CN']).sort();
     for (const { locale } of languages) {
@@ -1455,7 +1440,7 @@ describe('SoundStudioWorkspace', () => {
       await renderSound(studio, options);
       expect(submit().disabled).toBe(false);
       await act(async () => submit().click());
-      expect(assetRequestMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', model: model.id }));
+      expect(assetRequestMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', model: model.id }), 'sound');
       expect(modal).not.toHaveBeenCalled();
 
       signedIn = false;
@@ -1539,7 +1524,7 @@ describe('SoundStudioWorkspace', () => {
       if (changed) expect(assetRequestMock).not.toHaveBeenCalled();
       else expect(assetRequestMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
         action: 'generate', modality: 'audio', prompt, model: accountMusic.id,
-      }));
+      }), 'sound');
       expect(hasPendingGuestStudioAutoSubmit('sound/music')).toBe(false);
     } finally {
       fetchSpy.mockRestore();
@@ -1610,12 +1595,154 @@ describe('SoundStudioWorkspace', () => {
         prompt,
         model: elevenSpeech.id,
         parameters: expect.objectContaining({ voice: nonDefaultVoice }),
-      }));
+      }), 'sound');
       expect(hasPendingGuestStudioAutoSubmit('sound/speech')).toBe(false);
     } finally {
       fetchSpy.mockRestore();
       clearGuestStudioAutoSubmit('sound/speech');
       clearPersistedStudioDraft('sound/speech');
+      setCloudAuthHint(null);
+      setCachedCloudDisklessMode(null);
+      await act(async () => resetAccountSummaryCacheForTest());
+    }
+  });
+
+  it.each([true, false])('preserves the selected speech voice through guest sign-in when switching models (%s)', async (switchModels) => {
+    const sarahVoice = elevenSpeech.generationOptions?.fields
+      .find(field => field.key === 'voice')?.choices
+      ?.find(choice => choice.label === 'Sarah') ?? { value: 'EXAVITQu4vr4xnSDxMaL', label: 'Sarah' };
+    const secondSpeech: Model = {
+      ...kokoroSpeech,
+      id: 'account:byteplus-tts',
+      provider: 'account',
+      modelId: 'byteplus-tts',
+      label: 'BytePlus Speech',
+      generationOptions: {
+        delivery: 'provider',
+        fields: [{
+          key: 'voice',
+          label: 'Voice',
+          kind: 'choice',
+          default: 'byteplus_default',
+          choices: [
+            { value: 'byteplus_default', label: 'Default' },
+            { value: 'byteplus_mindy', label: 'Mindy' },
+          ],
+        }],
+      },
+    };
+    const draftKey = 'home-music/speech';
+    const prompt = 'Welcome back to OpenDesign studio.';
+    const makeHomeSpeechStudio = (selectedId: string, onChoose: (id: string | null) => void, guestPreview: boolean): StudioCreation => {
+      const base = makeStudio('speech', selectedId);
+      return {
+        ...base,
+        draftKey,
+        guestPreview,
+        chooseModel: onChoose,
+        catalog: {
+          ...base.catalog,
+          catalog: {
+            ...base.catalog.catalog!,
+            models: [elevenSpeech, secondSpeech],
+          },
+        },
+        homeMediaControls: { mode: 'Audio generation', feature: 'speech', scrollRef: { current: null } },
+      };
+    };
+
+    setCachedCloudDisklessMode(true);
+    resetAccountSummaryCacheForTest();
+    setCloudAuthHint('guest');
+    let fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ state: 'signed-out', authenticated: false }));
+    try {
+      function GuestHarness() {
+        const [selectedModel, setSelectedModel] = useState<string>(elevenSpeech.id);
+        const [draft, setDraft] = useState<AssetDraft>({
+          prompt,
+          modality: 'audio',
+          model: elevenSpeech.id,
+          references: [],
+        });
+        const studio = makeHomeSpeechStudio(selectedModel, next => { if (next) setSelectedModel(next); }, true);
+        return <>
+          <button type="button" data-select-eleven onClick={() => setSelectedModel(elevenSpeech.id)}>Eleven</button>
+          <HomeSoundComposer studio={studio} active draft={draft} setDraft={setDraft}
+            onCreated={vi.fn()} onError={vi.fn()} />
+        </>;
+      }
+      await act(async () => root.render(<I18nProvider initialLocale="en"><GuestHarness /></I18nProvider>));
+
+      // 1. Open settings on ElevenLabs and pick Sarah.
+      const trigger = () => host.querySelector<HTMLButtonElement>('.om-image-settings-trigger')!;
+      const selectVoice = async (label: string) => {
+        if (!document.querySelector('[data-home-sound-settings]')) {
+          await act(async () => trigger().click());
+        }
+        const panel = document.querySelector('[data-home-sound-settings]')!;
+        const choice = [...panel.querySelectorAll<HTMLButtonElement>('.om-sound-pill, .om-sound-voice-select')]
+          .find(button => button.textContent?.includes(label));
+        expect(choice, `voice option ${label}`).toBeTruthy();
+        await act(async () => choice!.click());
+      };
+      await selectVoice(sarahVoice.label);
+      if (document.querySelector('[data-home-sound-settings]')) {
+        await act(async () => trigger().click());
+      }
+
+      if (switchModels) {
+        // 2. Switch to BytePlus, pick Mindy, then switch back to ElevenLabs.
+        const pickModel = async (label: string) => {
+          if (!document.querySelector('[data-home-sound-settings]')) {
+            await act(async () => trigger().click());
+          }
+          const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"], [role="option"], button')]
+            .find(el => el.textContent?.includes(label) && !el.closest('.om-dock-model-slot'));
+          expect(item, `model option ${label}`).toBeTruthy();
+          await act(async () => item!.click());
+        };
+        await pickModel('BytePlus Speech');
+        await selectVoice('Mindy');
+        await pickModel(elevenSpeech.label);
+        if (document.querySelector('[data-home-sound-settings]')) {
+          await act(async () => trigger().click());
+        }
+      }
+
+      // 3. Submit as guest (persists draft and arms guest auto-submit).
+      await act(async () => host.querySelector<HTMLButtonElement>('.om-dock-actions button')!.click());
+      expect(assetRequestMock).not.toHaveBeenCalled();
+      const persisted = readPersistedStudioDrafts<AssetDraft>()[draftKey];
+      expect(persisted?.model).toBe(elevenSpeech.id);
+      expect(persisted?.parameters?.voice).toBe(sarahVoice.value);
+
+      // 4. Complete sign-in and remount hydrated HomeSoundComposer from persisted draft.
+      await act(async () => root.unmount());
+      root = createRoot(host);
+      fetchSpy.mockRestore();
+      fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => Response.json({ ...account, authenticated: true, state: 'signed-in', plan: 'plus' }));
+      resetAccountSummaryCacheForTest();
+      setCloudAuthHint('authenticated');
+      await loginRedirect(draftKey);
+      function SignedInHarness() {
+        const [selectedModel, setSelectedModel] = useState<string>(persisted.model ?? elevenSpeech.id);
+        const [draft, setDraft] = useState<AssetDraft>(persisted);
+        const studio = makeHomeSpeechStudio(selectedModel, next => { if (next) setSelectedModel(next); }, false);
+        return <HomeSoundComposer studio={studio} active draft={draft} setDraft={setDraft}
+          onCreated={vi.fn()} onError={vi.fn()} />;
+      }
+      await act(async () => root.render(<I18nProvider initialLocale="en"><SignedInHarness /></I18nProvider>));
+      expect(assetRequestMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+        action: 'generate',
+        modality: 'audio',
+        prompt,
+        model: elevenSpeech.id,
+        parameters: expect.objectContaining({ voice: sarahVoice.value }),
+      }), 'sound');
+    } finally {
+      fetchSpy.mockRestore();
+      clearGuestStudioAutoSubmit(draftKey);
+      clearPersistedStudioDraft(draftKey);
       setCloudAuthHint(null);
       setCachedCloudDisklessMode(null);
       await act(async () => resetAccountSummaryCacheForTest());
@@ -1653,7 +1780,7 @@ describe('SoundStudioWorkspace', () => {
         await act(async () => submit.click());
         expect(modal).not.toHaveBeenCalled();
         if (locked) expect(assetRequestMock).not.toHaveBeenCalled();
-        else expect(assetRequestMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', model: model.id }));
+        else expect(assetRequestMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', model: model.id }), 'sound');
       } finally {
         unsubscribe();
         await act(async () => resetAccountSummaryCacheForTest());
@@ -1959,7 +2086,7 @@ describe('SoundStudioWorkspace', () => {
       action: 'generate',
       model: cloudEleven.id,
       parameters: expect.objectContaining({ voice: '21m00Tcm4TlvDq8ikWAM' }),
-    }));
+    }), 'sound');
 
     // 2. Recreating a historical custom-voice track keeps custom voice hidden and preserves other valid params (speed).
     assetRequestMock.mockClear();
@@ -1973,13 +2100,16 @@ describe('SoundStudioWorkspace', () => {
       model: cloudEleven.id,
       prompt: 'Recreate me cleanly.',
       parameters: expect.objectContaining({ voice: '21m00Tcm4TlvDq8ikWAM', speed: 1.1 }),
-    }));
+    }), 'sound');
 
     // 3. BytePlus TTS 2.0 also hides Custom voice ID while keeping Vivi selectable.
     await renderSound(cloudSpeechStudio(cloudByteplus.id), { assets: [], initialPrompt: '你好世界', locale: 'zh-CN' });
     expect(host.querySelector('.om-sound-custom-voice-toggle')).toBeNull();
     expect(host.querySelector('.om-sound-custom-voice-box')).toBeNull();
     expect(host.textContent).toContain('Vivi');
+    expect(host.textContent).toContain('中文男声');
+    expect(host.textContent).toContain('英文男声');
+    expect(host.textContent).not.toMatch(/(?:Chinese|English) (?:fe)?male/);
 
     // 4. Re-enabling the Cloud feature flag restores the inline Custom voice ID entry.
     setCloudFeatureOverridesForTest({ customVoiceId: true });

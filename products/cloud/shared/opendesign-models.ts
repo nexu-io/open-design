@@ -36,6 +36,27 @@ export const openDesignModels: readonly { modelId: string; label: string; modali
   { modelId: NB3_LITE_MODEL, label: 'Nano Banana 3 Lite', modality: 'image', mode: 'text-to-image', placeholder: false, nativeOptions: nb3LitePreview },
 ];
 
+export const flagshipImageFamilies = [
+  /^gpt-image-2[.-]6(?:-|$)/,
+  /^seedream-5[.-]5$/,
+  /^nano-banana-2[.-]1$/,
+  /^nano-banana-2(?:[.-]0)?$/,
+  /^gpt-image-2(?:[.-]0)?$/,
+  /^seedream-5[.-]0-pro$/,
+  /^seedream-5[.-]0-flash$/,
+  /^seedream-5[.-]0$/,
+  /^nano-banana-2-lite$/,
+];
+const flagshipImageLabels = ['GPT Image 2.6', 'Seedream 5.5', 'Nano Banana 2.1', 'Nano Banana 2', 'GPT Image 2', 'Seedream 5.0 Pro', 'Seedream 5.0 Flash', 'Seedream 5.0', 'Nano Banana 2 Lite'];
+
+export function flagshipImageLabel(name: string) {
+  const family = flagshipImageFamilies.findIndex(pattern => pattern.test(name));
+  const label = flagshipImageLabels[family];
+  if (family !== 0) return label;
+  const variant = name.match(/(?:-|\.)6-(.+)$/)?.[1];
+  return variant ? label + ' ' + variant.split('-').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ') : label;
+}
+
 const KNOWN_OPENDESIGN_MODEL_LABELS: Record<string, string> = {
   'nano-banana-3': 'Nano Banana 3',
   'nano-banana-3-pro': 'Nano Banana 3 Pro',
@@ -44,7 +65,8 @@ const KNOWN_OPENDESIGN_MODEL_LABELS: Record<string, string> = {
 
 export const openDesignModelLabel = (modelId: string) =>
   openDesignModels.find(model => model.modelId === modelId)?.label
-  ?? KNOWN_OPENDESIGN_MODEL_LABELS[modelId.trim().toLowerCase()];
+  ?? KNOWN_OPENDESIGN_MODEL_LABELS[modelId.trim().toLowerCase()]
+  ?? flagshipImageLabel(modelId.trim().toLowerCase());
 
 /**
  * Compact top-tier fallback ranking (Plan A: speed + production stability + cost) used ONLY when

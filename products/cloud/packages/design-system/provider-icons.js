@@ -313,6 +313,7 @@ export function modelBrandId(modelId) {
 const mediaFamilies = [
   [/^(?:bytedance\/|doubao-)?seedance(?:[-/.]|$)/, 'bytedance'],
   [/^(?:bytedance\/|doubao-)?seedream(?:[-/.]|$)/, 'bytedance'],
+  [/^byteplus-tts(?:[-/.]|$)/, 'bytedance'],
   [/^(?:google\/)?nano-banana(?:[-/.]|$)/, 'nano-banana'],
   [/^(?:google\/)?veo(?:[-/.0-9]|$)/, 'google'],
   [/^(?:fal-ai\/)?flux(?:[-/.]|$)/, 'flux'],

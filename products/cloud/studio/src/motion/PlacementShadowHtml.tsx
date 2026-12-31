@@ -35,6 +35,7 @@ export function PlacementShadowHtml({
   fallbackAttributedUrl,
   countdownText,
   extraCss,
+  themeCss,
   className,
   style,
   onLinkClick,
@@ -46,6 +47,7 @@ export function PlacementShadowHtml({
   fallbackAttributedUrl?: string;
   countdownText?: string;
   extraCss?: string;
+  themeCss?: string;
   className?: string;
   style?: CSSProperties;
   onLinkClick?: (info: PlacementShadowLinkActivation, event: MouseEvent) => void;
@@ -80,7 +82,7 @@ export function PlacementShadowHtml({
     const baseCss =
       ':host{display:block;all:initial;color:inherit;font:inherit;line-height:inherit;text-align:inherit;white-space:inherit;box-sizing:border-box;}' +
       '*,*::before,*::after{box-sizing:border-box;}';
-    shadow.innerHTML = `<style>${baseCss}${extraCss ?? ''}</style>${sanitizePlacementHtml(html)}`;
+    shadow.innerHTML = `<style>${baseCss}${extraCss ?? ''}${themeCss ?? ''}</style>${sanitizePlacementHtml(html)}`;
 
     if (countdownTextRef.current !== undefined) {
       shadow.querySelectorAll('[data-placement-countdown]').forEach((el) => {
@@ -181,7 +183,7 @@ export function PlacementShadowHtml({
     return () => {
       cleanups.forEach((fn) => fn());
     };
-  }, [html, stableLinks, stableTracking, fallbackAttributedUrl, extraCss]);
+  }, [html, stableLinks, stableTracking, fallbackAttributedUrl, extraCss, themeCss]);
 
   useEffect(() => {
     const shadow = hostRef.current?.shadowRoot;

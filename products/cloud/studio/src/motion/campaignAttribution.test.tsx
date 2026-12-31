@@ -1,10 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { captureLandingAttribution } from '../../../tracking/browser-attribution';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { consumeExternalCheckoutPending } from './entitlementModalBus';
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
 import { studioEvents } from '../../../tracking/events.ts';
 import { validProperties } from '../../../tracking/core.ts';
@@ -33,9 +35,11 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const tracked = () => vi.mocked(trackMotion).mock.calls.map(([event, properties]) => ({ event, properties: properties as Record<string, unknown> }));
 let root: Root;
 let container: HTMLDivElement;
+// Overlapping first loads can each build the mocked module, and events would then go to a second spy.
+beforeAll(async () => { await loadReportingTransport(); });
 beforeEach(() => {
   // Inside the campaign window unless a test moves the clock.
-  accountSummaryHook.account = null;
+  accountSummaryHook.account = { state: 'signed-out' };
   accountSummaryHook.error = false;
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(Date.parse('2026-12-15T12:00:00+08:00'));
@@ -92,7 +96,7 @@ it('keeps the incoming campaign and marketing attribution on the sidebar Upgrade
   window.history.replaceState(null, '', '/explore?' + incoming + '&access_token=not-attribution');
   captureLandingAttribution();
   window.history.replaceState(null, '', '/explore');
-  accountSummaryHook.account = { state: 'signed-in', authMode: 'oidc', appUserId: 'usr_test' };
+  accountSummaryHook.account = { state: 'signed-in', authMode: 'oidc', appUserId: 'usr_test', activeWorkspace: { externalWorkspaceId: 'ws_active' }, plan: 'free' };
   setCachedCloudDisklessMode(true);
   render(<><PricingEntry trackingPage="explore" layout="sidebar" /><BlackFridayTopBanner trackingPage="explore" onClose={() => {}} /></>);
   const links = [...container.querySelectorAll<HTMLAnchorElement>('a[href*="pricing"]')];
@@ -102,6 +106,11 @@ it('keeps the incoming campaign and marketing attribution on the sidebar Upgrade
     for (const [key, value] of incoming) expect(query.get(key)).toBe(value);
     expect(query.has('access_token')).toBe(false);
   }
+  accountSummaryHook.account = { ...accountSummaryHook.account, billingUnavailable: true };
+  render(<PricingEntry trackingPage="explore" />);
+  const generic = params(container.querySelector<HTMLAnchorElement>('a')!.href);
+  expect(generic.has('od_campaign_id')).toBe(false);
+  expect(generic.get('utm_source')).toBe('qa_test');
 });
 
 it('reports one banner impression per page load and joins each claim click to its Pricing link', async () => {
@@ -110,7 +119,7 @@ it('reports one banner impression per page load and joins each claim click to it
   render(<BlackFridayTopBanner trackingPage="explore" onClose={onClose} />);
   expect(tracked().filter(row => row.event === 'surface_view')).toEqual([
     { event: 'surface_view', properties: { page_name: 'explore', area: 'campaign_banner', element: 'banner', campaign_id: 'year_end_2026', hook_id: 'bf_banner',
-      entry_id: expect.stringMatching(/^[0-9a-f-]{36}$/), touchpoint_id: 'ye_03', plan_tier: 'unknown', plan_billing_cycle: 'unknown' } },
+      entry_id: expect.stringMatching(/^[0-9a-f-]{36}$/), touchpoint_id: 'ye_03', plan_tier: 'guest', plan_billing_cycle: 'unknown' } },
   ]);
 
   const cta = container.querySelector<HTMLAnchorElement>('a[href*="pricing"]')!;
@@ -146,24 +155,28 @@ it('reports the header Pricing click with the entry id on its link', async () =>
   expect(params(link.href).get('od_placement_id')).toBe('gui__studio__header__all');
   expect(params(link.href).has('utm_source')).toBe(false);
   await act(async () => { link.click(); await new Promise(resolve => setTimeout(resolve, 0)); });
-  expect(tracked()).toEqual([{ event: 'ui_click', properties: expect.objectContaining({ page_name: 'studio', area: 'header', element: 'open_pricing', campaign_id: 'year_end_2026', entry_id: stripProductPrefix(entry!) }) }]);
+  const nextEntry = params(link.href).get('od_entry_id');
+  expect(nextEntry).toMatch(entryIdPattern());
+  expect(nextEntry).not.toBe(entry);
+  expect(tracked()).toEqual([
+    { event: 'surface_view', properties: expect.objectContaining({ element: 'pricing_entry', entry_id: stripProductPrefix(entry!) }) },
+    { event: 'ui_click', properties: expect.objectContaining({ page_name: 'studio', area: 'header', element: 'open_pricing', campaign_id: 'year_end_2026', entry_id: stripProductPrefix(entry!) }) },
+    { event: 'surface_view', properties: expect.objectContaining({ element: 'pricing_entry', entry_id: stripProductPrefix(nextEntry!) }) },
+  ]);
 });
 
 it('always routes browser cloud OIDC Pricing clicks through /auth/upgrade-handoff (even when cached probe was signed-out) and keeps direct Pricing only in dev/desktop mode', async () => {
   setCachedCloudDisklessMode(true);
-  // 1. Account probe still in-flight (account === null) -> MUST route through same-origin /auth/upgrade-handoff
+  // No checkout until the account is known.
   accountSummaryHook.account = null;
-  accountSummaryHook.error = false;
   render(<PricingEntry trackingPage="studio" />);
-  let url = new URL(container.querySelector<HTMLAnchorElement>('a')!.href);
-  expect(url.pathname).toBe('/auth/upgrade-handoff');
-  expect(url.searchParams.get('targetPath')).toBe('/zh/pricing');
+  expect(container.querySelector('a')).toBeNull();
 
   // 2. Account probe failed (error === true) -> MUST NOT bypass upgrade handoff
   accountSummaryHook.account = { state: 'signed-out', authMode: 'oidc', consoleUrl: 'https://open-design.ai/cloud' };
   accountSummaryHook.error = true;
   render(<PricingEntry trackingPage="studio" />);
-  url = new URL(container.querySelector<HTMLAnchorElement>('a')!.href);
+  let url = new URL(container.querySelector<HTMLAnchorElement>('a')!.href);
   expect(url.pathname).toBe('/auth/upgrade-handoff');
   expect(url.searchParams.get('targetPath')).toBe('/zh/pricing');
 
@@ -189,6 +202,8 @@ it('always routes browser cloud OIDC Pricing clicks through /auth/upgrade-handof
     authMode: 'oidc',
     userId: 'u-b',
     appUserId: 'usr_app_b',
+    activeWorkspace: { externalWorkspaceId: 'ws_active' },
+    plan: 'free',
     consoleUrl: 'https://open-design.ai/cloud',
   };
   accountSummaryHook.error = false;
@@ -227,7 +242,7 @@ it('keeps the campaign banner claim in this deployment through the upgrade hando
   expect(url.searchParams.get('od_placement_id')).toBe('gui__studio__header__all');
 
   // A signed-in click carries the account and its active workspace, also on the address stamped at click time.
-  accountSummaryHook.account = { state: 'signed-in', authMode: 'oidc', appUserId: 'usr_banner', activeWorkspace: { externalWorkspaceId: 'ws_active' } };
+  accountSummaryHook.account = { state: 'signed-in', authMode: 'oidc', appUserId: 'usr_banner', plan: 'free', activeWorkspace: { externalWorkspaceId: 'ws_active' } };
   render(<BlackFridayTopBanner trackingPage="explore" onClose={() => {}} />);
   cta = container.querySelector<HTMLAnchorElement>('a[href*="pricing"]')!;
   cta.addEventListener('click', event => event.preventDefault());
@@ -678,4 +693,19 @@ it('persists TemplateAttributionContext in sessionStorage with 24h TTL, preserve
   } finally {
     clearActiveTemplateAttribution();
   }
+});
+
+it('keeps BlackFridayTopBanner stretched link intact on hover, sizes rotating copy naturally, and guards reduced-motion and forced-colors', () => {
+  const bannerCss = readFileSync(resolve(import.meta.dirname, './BlackFridayTopBanner.module.css'), 'utf8');
+  const ctaBlock = bannerCss.match(/\.cta\s*\{([^}]*)\}/)?.[1] ?? '';
+  const ctaHoverBlock = bannerCss.match(/\.banner:hover\s+\.cta,\s*\.cta:hover\s*\{([^}]*)\}/)?.[1] ?? '';
+  expect(ctaBlock).not.toMatch(/\b(position|transform|filter|will-change|contain)\s*:/);
+  expect(ctaHoverBlock).not.toMatch(/\b(position|transform|filter|will-change|contain)\s*:/);
+  expect(bannerCss).toMatch(/\.cta::after\s*\{[^}]*position:\s*absolute;[^}]*inset:\s*0;/);
+  expect(bannerCss).not.toContain('.offerRotating');
+  expect(bannerCss).toMatch(/@media\s*\(forced-colors:\s*none\)\s*\{[\s\S]*\.timerSeg[\s\S]*\.offer/);
+  const timerSepIndex = bannerCss.indexOf('.timerSep {');
+  const reducedMotionIndex = bannerCss.lastIndexOf('@media (prefers-reduced-motion: reduce)');
+  expect(timerSepIndex).toBeGreaterThan(-1);
+  expect(reducedMotionIndex).toBeGreaterThan(timerSepIndex);
 });

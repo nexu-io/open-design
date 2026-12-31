@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSidebarActivePillSnapshot, useSidebarActivePill } from './useSidebarActivePill';
 
 function mockRect(el: Element, rect: { top: number; left: number; width: number; height: number }) {
@@ -81,12 +81,15 @@ describe('useSidebarActivePill', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     act(() => root.unmount());
     host.remove();
     resetSidebarActivePillSnapshot();
   });
 
-  it('places the active pill instantly on initial mount and glides smoothly when switching items', async () => {
+  it('uses native row background at rest, glides smoothly on click switches, and settles back to native background', async () => {
+    vi.useFakeTimers();
+
     act(() => {
       root.render(<Harness initialActive="ads" />);
     });
@@ -104,37 +107,51 @@ describe('useSidebarActivePill', () => {
     mockRect(adsBtn, { top: 180, left: 8, width: 216, height: 34 });
     mockRect(designBtn, { top: 296, left: 8, width: 216, height: 34 });
 
-    // Trigger a scroll sync to place the initial active pill in jsdom where initial layout rects were 0.
-    act(() => {
-      scroll.dispatchEvent(new Event('scroll'));
-    });
+    // At rest (and during scroll), the floating pill stays hidden so the row renders its native CSS background.
+    expect(sidebar.dataset.activePill).toBeUndefined();
+    expect(pill.dataset.visible).toBe('false');
 
-    expect(sidebar.dataset.activePill).toBe('ready');
-    expect(pill.dataset.visible).toBe('true');
-    expect(pill.dataset.instant).toBe('true');
-    expect(pill.style.transform).toBe('translate3d(8.0px, 180.0px, 0)');
-
-    // Click another studio: should clear instant mode and glide to the new vertical offset.
+    // Pointer interaction captures the live layout rect even when initial jsdom mount had zero rects.
     await act(async () => {
+      designBtn.dispatchEvent(new Event('pointerdown', { bubbles: true }));
       designBtn.click();
       await Promise.resolve();
     });
 
+    expect(sidebar.dataset.activePill).toBe('gliding');
     expect(pill.dataset.instant).toBeUndefined();
     expect(pill.dataset.visible).toBe('true');
     expect(pill.style.transform).toBe('translate3d(8.0px, 296.0px, 0)');
 
-    // Click Create above scroll container: glides smoothly up to primary slot.
+    // Once the transform transition finishes, hand off seamlessly back to the row's native CSS background.
+    act(() => {
+      const ev = new Event('transitionend', { bubbles: true }) as TransitionEvent;
+      Object.defineProperty(ev, 'propertyName', { value: 'transform' });
+      pill.dispatchEvent(ev);
+    });
+    expect(sidebar.dataset.activePill).toBeUndefined();
+    expect(pill.dataset.visible).toBe('false');
+    expect(pill.dataset.instant).toBe('true');
+
+    // Click Create above scroll container: glides smoothly up to primary slot and settles via fallback timer.
     await act(async () => {
+      createBtn.dispatchEvent(new Event('pointerdown', { bubbles: true }));
       createBtn.click();
       await Promise.resolve();
     });
 
-    expect(pill.dataset.instant).toBeUndefined();
+    expect(sidebar.dataset.activePill).toBe('gliding');
+    expect(pill.dataset.visible).toBe('true');
     expect(pill.style.transform).toBe('translate3d(8.0px, 52.0px, 0)');
     expect(pill.style.clipPath).toBe('');
 
-    // Clearing active item hides the pill and removes activePill marker.
+    act(() => {
+      vi.advanceTimersByTime(450);
+    });
+    expect(sidebar.dataset.activePill).toBeUndefined();
+    expect(pill.dataset.visible).toBe('false');
+
+    // Clearing active item keeps pill hidden and removes activePill marker.
     await act(async () => {
       host.querySelector<HTMLButtonElement>('[data-id="clear"]')!.click();
       await Promise.resolve();
@@ -144,7 +161,7 @@ describe('useSidebarActivePill', () => {
     expect(sidebar.dataset.activePill).toBeUndefined();
   });
 
-  it('hides the pill when an active scroll item is scrolled completely outside the scroll viewport', () => {
+  it('keeps scrolling compositor-locked with zero floating pill drift and settles immediately if scrolled mid-glide', async () => {
     act(() => {
       root.render(<Harness initialActive="ads" />);
     });
@@ -152,16 +169,62 @@ describe('useSidebarActivePill', () => {
     const sidebar = host.querySelector<HTMLElement>('.om-app-sidebar')!;
     const scroll = host.querySelector<HTMLDivElement>('.om-app-sidebar-scroll')!;
     const adsBtn = host.querySelector<HTMLButtonElement>('[data-id="ads"]')!;
+    const designBtn = host.querySelector<HTMLButtonElement>('[data-id="design"]')!;
     const pill = host.querySelector<HTMLDivElement>('.om-app-sidebar-active-pill')!;
 
     mockRect(sidebar, { top: 0, left: 0, width: 232, height: 800 });
     mockRect(scroll, { top: 96, left: 0, width: 232, height: 400 });
-    mockRect(adsBtn, { top: 20, left: 8, width: 216, height: 34 });
+    mockRect(adsBtn, { top: 180, left: 8, width: 216, height: 34 });
+    mockRect(designBtn, { top: 296, left: 8, width: 216, height: 34 });
 
+    // Scrolling at rest never reveals the floating overlay pill.
     act(() => {
       scroll.dispatchEvent(new Event('scroll'));
     });
+    expect(pill.dataset.visible).toBe('false');
+    expect(sidebar.dataset.activePill).toBeUndefined();
+
+    // Start a glide, then scroll immediately mid-glide -> hands off to native background immediately.
+    await act(async () => {
+      designBtn.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      designBtn.click();
+      await Promise.resolve();
+    });
+    expect(sidebar.dataset.activePill).toBe('gliding');
+    expect(pill.dataset.visible).toBe('true');
+
+    act(() => {
+      scroll.scrollTop = 48;
+      scroll.dispatchEvent(new Event('scroll'));
+    });
+    expect(sidebar.dataset.activePill).toBeUndefined();
+    expect(pill.dataset.visible).toBe('false');
+  });
+
+  it('skips offscreen glide when switching from an active item scrolled outside the scroll viewport', async () => {
+    act(() => {
+      root.render(<Harness initialActive="ads" />);
+    });
+
+    const sidebar = host.querySelector<HTMLElement>('.om-app-sidebar')!;
+    const scroll = host.querySelector<HTMLDivElement>('.om-app-sidebar-scroll')!;
+    const adsBtn = host.querySelector<HTMLButtonElement>('[data-id="ads"]')!;
+    const createBtn = host.querySelector<HTMLButtonElement>('[data-id="create"]')!;
+    const pill = host.querySelector<HTMLDivElement>('.om-app-sidebar-active-pill')!;
+
+    mockRect(sidebar, { top: 0, left: 0, width: 232, height: 800 });
+    mockRect(scroll, { top: 96, left: 0, width: 232, height: 400 });
+    // Previous active item is scrolled completely above the scroll viewport.
+    mockRect(adsBtn, { top: 20, left: 8, width: 216, height: 34 });
+    mockRect(createBtn, { top: 52, left: 8, width: 216, height: 34 });
+
+    await act(async () => {
+      createBtn.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      createBtn.click();
+      await Promise.resolve();
+    });
 
     expect(pill.dataset.visible).toBe('false');
+    expect(sidebar.dataset.activePill).toBeUndefined();
   });
 });

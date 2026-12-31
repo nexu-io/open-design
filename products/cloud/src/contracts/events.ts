@@ -1,4 +1,13 @@
 import type { OrderedEditEvent } from '../../shared/ordered-edit-event.ts';
+
+export type EventBusListener = (payload: unknown, channel: string) => void;
+
+export interface EventBus {
+  publish(channel: string, payload: unknown): Promise<number>;
+  /** Aborting releases this subscription even while its acknowledgement is pending. */
+  subscribe(channel: string, listener: EventBusListener, options?: { signal?: AbortSignal }): Promise<() => Promise<void>>;
+}
+
 export type ProjectEvent =
   | {
       type: 'file-change' | 'files-changed';

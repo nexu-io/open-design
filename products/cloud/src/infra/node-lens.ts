@@ -251,9 +251,18 @@ export function lensRequestContextProvider(
 }
 
 /** Keep account paths, workspace queries and raw transport exceptions out of outbound spans. */
-export function createAmrIdentityFetch(lens: NodeLensClient, fetchImpl: typeof fetch = fetch): typeof fetch {
+export function createIdentityFetch(lens: NodeLensClient, base: typeof fetch = fetch): typeof fetch {
   const spanNamePrefix = 'amr-identity';
-  const oneTapFetch = lens.createFetch({ spanNamePrefix, fetchImpl });
+  const oneTapFetch = lens.createFetch({
+    spanNamePrefix,
+    fetchImpl: async (input, init) => {
+      try {
+        return await base(input, init);
+      } catch {
+        throw new Error('Authentication request failed.');
+      }
+    },
+  });
   return (input, init) => {
     if (init?.method === 'POST') return oneTapFetch(input, init);
     const origin = new URL(input instanceof Request ? input.url : input).origin;
@@ -262,7 +271,7 @@ export function createAmrIdentityFetch(lens: NodeLensClient, fetchImpl: typeof f
       spanNamePrefix,
       fetchImpl: async (_origin, propagated) => {
         try {
-          return await fetchImpl(input, propagated);
+          return await base(input, propagated);
         } catch {
           throw new Error('Account service request failed.');
         }
@@ -271,3 +280,5 @@ export function createAmrIdentityFetch(lens: NodeLensClient, fetchImpl: typeof f
     return traced(origin, init);
   };
 }
+
+export { createIdentityFetch as createAmrIdentityFetch };

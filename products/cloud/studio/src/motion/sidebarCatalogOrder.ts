@@ -5,7 +5,7 @@ export const WORKSPACE_STUDIO_ICONS: Partial<Record<string, string>> = {
   ads: 'ads-studio-line',
   motion: 'film-ai-line',
   design: 'pencil-ruler-2-line',
-  tv: 'clapperboard-line',
+  tv: 'drama-slate-line',
 };
 
 /** Same studios, same order as the cloud sidebar. Design Studio stays routable but is not listed yet. */
@@ -23,8 +23,6 @@ export const SIDEBAR_STUDIO_LABELS: Partial<Record<string, string>> = {
   design: 'Design Studio',
   game: 'Game Studio',
 };
-
-export const WORKSPACE_SIDEBAR_MEDIA_ORDER: readonly Modality[] = ['video', 'image', 'audio'];
 
 export const SIDEBAR_MODALITY_ICONS: Record<Modality, string> = {
   image: 'image-line',

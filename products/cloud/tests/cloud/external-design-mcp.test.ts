@@ -488,7 +488,8 @@ describe('External Design Streamable HTTP MCP (OPEND-8205)', () => {
       };
     };
     assert.match(unauthBody.authGuidance.cli.codex, /codex mcp add opendesign --url 'https:\/\/design\.example\.test\/mcp' && codex mcp login opendesign/);
-    assert.match(unauthBody.authGuidance.cli.claude, /claude mcp add --transport http --scope user opendesign 'https:\/\/design\.example\.test\/mcp' && claude mcp login opendesign/);
+    assert.match(unauthBody.authGuidance.cli.claude, /claude mcp add --transport http --scope user opendesign 'https:\/\/design\.example\.test\/mcp'\n.*claude.*\/mcp.*opendesign/);
+    assert.doesNotMatch(unauthBody.authGuidance.cli.claude, /claude mcp login/);
     assert.match(unauthBody.authGuidance.postAuthorizationInstructions, /OpenDesign tools/);
     assert.doesNotMatch(unauthBody.authGuidance.postAuthorizationInstructions, /OpenMotion tools/);
 

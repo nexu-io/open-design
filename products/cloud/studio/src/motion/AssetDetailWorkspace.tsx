@@ -49,7 +49,7 @@ function AssetNameEditor({ name, saving, onRename }: { name: string; saving: boo
     catch { /* The update handler owns failure feedback; retain the draft for retry. */ }
     finally { submitting.current = false; setPending(false); }
   };
-  return <div className="om-asset-name" aria-busy={pending}>
+  return <div className="om-asset-name" aria-busy={pending} data-asset-editing={editing}>
     {editing ? <Input ref={input} aria-label={t('Asset name')} maxLength={200} value={draft} readOnly={saving || pending}
       onChange={event => setDraft(event.target.value)} onBlur={() => void save(false)}
       onKeyDown={event => {
@@ -130,14 +130,14 @@ function AssetVersionItem({
 
 export type AssetQuickStudioAction = 'remove-background' | 'relight' | 'image-to-video';
 
-export function AssetDetailWorkspace({ asset, versionId, active, uploading, saving = false, readOnly = false, navigation, editor, activity, taskControls, backLabel, modelDisplayName, voiceName, durationLabel, editLabel, onBack, onVersion, onUpdate, onDeleteVersion, onEdit, onReference, onFirstFrame, onContinueFromLastFrame, continuingLastFrame = false, onOpenReference, onUpload, onDownload, onCopyImage, onCopyUrl, onQuickStudioAction }: {
+export function AssetDetailWorkspace({ asset, versionId, active, uploading, saving = false, readOnly = false, navigation, editor, activity, taskControls, backLabel, modelDisplayName, voiceName, durationLabel, editLabel, onBack, onVersion, onUpdate, onDeleteVersion, onEdit, onReference, onFirstFrame, onContinueFromLastFrame, onLastFrameActionVisible, continuingLastFrame = false, onOpenReference, onUpload, onDownload, onCopyImage, onCopyUrl, onQuickStudioAction }: {
   asset: LibraryAsset; versionId: string; active: boolean; uploading: boolean; saving?: boolean; readOnly?: boolean; navigation: ReactNode; editor?: ReactNode; activity?: ReactNode; taskControls?: ReactNode;
   backLabel?: string; modelDisplayName?: string; voiceName?: string; durationLabel?: string; editLabel?: string;
   onBack: () => void; onVersion: (id: string) => void;
   onUpdate?: (changes: Record<string, unknown>) => Promise<boolean | void>;
   onDeleteVersion?: (versionId: string) => Promise<boolean | void>;
   onEdit?: () => void; onFirstFrame?: () => void; onReference?: () => void;
-  onContinueFromLastFrame?: () => void; continuingLastFrame?: boolean;
+  onContinueFromLastFrame?: () => void; onLastFrameActionVisible?: () => void; continuingLastFrame?: boolean;
   onOpenReference: (reference: AssetReference) => void; onUpload?: () => void; onDownload: () => void;
   onCopyImage?: () => void;
   onCopyUrl?: () => void;
@@ -148,6 +148,10 @@ export function AssetDetailWorkspace({ asset, versionId, active, uploading, savi
   const [deletingVersion, setDeletingVersion] = useState(false);
   const editing = Boolean(editor);
   const viewer = useRef<HTMLElement>(null);
+  const showLastFrameAction = active && !readOnly && !asset.trashedAt && !editing && Boolean(onContinueFromLastFrame);
+  useEffect(() => {
+    if (showLastFrameAction) onLastFrameActionVisible?.();
+  }, [showLastFrameAction, onLastFrameActionVisible]);
   useEffect(() => {
     const element = viewer.current!;
     const observer = new ResizeObserver(() => {
@@ -158,7 +162,7 @@ export function AssetDetailWorkspace({ asset, versionId, active, uploading, savi
   const version = assetVersion(asset, versionId) ?? assetVersion(asset)!;
   const number = asset.versions.findIndex(v => v.id === version.id) + 1;
   const update = async (changes: Record<string, unknown>) => { if (!saving && !readOnly && onUpdate) await onUpdate(changes); };
-  return <section className="om-asset-workspace" aria-label={t('Asset preview')} data-editing={editing}>
+  return <section className="om-asset-workspace" aria-label={t('Asset preview')} data-asset-editing={editing}>
     <header className="om-asset-workspace-header">
       <Button variant="plain" className="om-nav-item" onClick={onBack}><RiArrowLeftLine size={16} />{backLabel ?? t('All assets')}</Button>
       <Tooltip label={asset.name} wrap><strong>{asset.name}</strong></Tooltip><span className="om-badge">V{number}</span>

@@ -1,3 +1,4 @@
+import { usePreviewSandbox } from '../../components/DesktopPreviewFrame';
 import { SectionErrorBoundary } from '../../components/SectionErrorBoundary';
 import { Modal } from 'open-design-ui/modal';
 import { Alert } from 'open-design-ui/alert';
@@ -65,7 +66,8 @@ import { gamesByDate } from './gameCatalogValidation';
 import { GameFeedStage, type GameReactionOrder } from './GameFeedStage';
 import { canPromptGameInteractionSignIn, isConfirmedCloudGuest, openGameInteractionSignIn, requireGameRemixSignIn } from './gameAuthPrompt';
 import { useGameFeedController, type FeedTransitionDirection } from './gameFeedEngine';
-import { bundledGames, communityGames, communityRemixPrompt, composeBrief, coverUrl, firstSendRequestId, formatPlays, gameApi, gameRemixIntent, gameSource, isIsolatedGameFrame, isPlayableRemixDraft, isTopEarningGame, mergeGameInteraction, applyScopedInteractionPatch, pickFavoritePatch, pickPlayPatch, pickReactionPatch, mergeCardFields, storedInstruction, genreCovers, genreLabels, settingCovers, styleCovers, genrePlaceholders, isLocalOnly, playableUrl, studioFrameUrl, recordsGamePlay, applyCloudInteractionPatches, rememberInstruction, settingLabels, styleLabels, TOP_EARNING_TAG, type GameInteractionPatch, type GameInteractionSummary } from './gameCatalog';
+import { communityGames, communityRemixPrompt, composeBrief, coverUrl, firstSendRequestId, formatPlays, gameApi, gameRemixIntent, gameSource, isIsolatedGameFrame, isPlayableRemixDraft, isTopEarningGame, mergeGameInteraction, applyScopedInteractionPatch, pickFavoritePatch, pickPlayPatch, pickReactionPatch, mergeCardFields, storedInstruction, genreCovers, genreLabels, settingCovers, styleCovers, genrePlaceholders, isLocalOnly, playableUrl, studioFrameUrl, recordsGamePlay, applyCloudInteractionPatches, rememberInstruction, settingLabels, styleLabels, TOP_EARNING_TAG, type GameInteractionPatch, type GameInteractionSummary } from './gameCatalogRuntime';
+import { loadBundledGames } from './loadBundledCatalog';
 import { buildGameSearchCreatePrompt, popularGameSearchTopics, searchGamesWithFallback } from './gameSearch';
 import { GameSearchRecovery } from './GameSearchRecovery';
 import { gameStatusBadge } from './gameStatusBadge';
@@ -89,7 +91,6 @@ import '../monetization/monetizationGate.css';
 import '../sceneDiscovery.css';
 import './gameStudio.css';
 import { publicUrl } from '../../utils/publicBase';
-
 type Menu = 'genre' | 'style' | 'setting';
 type Sort = 'relevance' | 'plays' | 'newest';
 type InteractionWriteField = 'reaction' | 'favorite' | 'play';
@@ -265,7 +266,7 @@ export function GameStudio({
   const [submitting, setSubmitting] = useState(false);
   const isCloudMode = useCloudDisklessMode();
   const sharePlayStatsEnabled = useCloudFeatureEnabled('sharePlayStats');
-  const [games, setGames] = useState<GameCard[]>(() => cloud ? [] : bundledGames);
+  const [games, setGames] = useState<GameCard[]>([]);
   const [cloudInteractions, setCloudInteractions] = useState<Record<string, Partial<GameInteractionSummary>>>({});
   const hydratedInteractionIds = useRef(new Set<string>());
   // Authoritative write sequence per game id and owned field. A hydration response captured before a newer
@@ -530,14 +531,24 @@ export function GameStudio({
     setGames(catalog.games); setOffline(false);
     hydrateCloudInteractions([...communityGames, ...catalog.games]);
   }, error => {
-    setGames(current => current.some(game => game.source === 'mine') ? current : cloud ? [] : bundledGames);
     if (isDeferredP2Error(error)) {
       setDeferred(true);
       setOffline(false);
     } else {
       setOffline(true);
     }
-    hydrateCloudInteractions([...communityGames, ...bundledGames]);
+    if (cloud) {
+      hydrateCloudInteractions(communityGames);
+    } else {
+      void loadBundledGames().then(bundled => {
+        // A recovered server catalog is authoritative even without personal games.
+        if (!studioMountedRef.current || loaded.current) return;
+        setGames(current => current.some(game => game.source === 'mine') ? current : bundled);
+        hydrateCloudInteractions([...communityGames, ...bundled]);
+      }, () => {
+        hydrateCloudInteractions(communityGames);
+      });
+    }
   });
   useEffect(() => {
     const sentinel = filtersSentinel.current;
@@ -1686,12 +1697,11 @@ function GameProject({
   // before React flushes `interactionEpoch`, and forward its shared reaction token.
   const onFeedGameUpdated = (card: GameCard, reactionToken?: number) =>
     onInteractionPatch(card.id, 'reaction', pickReactionPatch(card), currentAccountEpoch(), reactionToken);
-  const gameFrameKey = `${game.id}:${reload}:${url ?? ''}`;
+  const iframeUrl = url && !game.external && !url.startsWith('blob:') ? studioFrameUrl(url) : url;
+  const sandbox = usePreviewSandbox(iframeUrl, game.external ? 'allow-scripts allow-same-origin allow-pointer-lock allow-popups' : `allow-scripts allow-forms allow-pointer-lock${isIsolatedGameFrame(url) ? ' allow-same-origin' : ''}`);
+  const gameFrameKey = `${game.id}:${reload}:${url ?? ''}:${sandbox}`;
   const gameFrameActive = Boolean(playable && view === 'preview' && url && !(game.external && !game.external.embeddable));
   const gameSourceReady = useDeferredIframeSource(frame, gameFrameKey, gameFrameActive);
-  const iframeUrl = url && !game.external && !url.startsWith('blob:')
-    ? studioFrameUrl(url)
-    : url;
   return <div className="om-game-project" role="dialog" aria-modal="true" aria-label={game.title}>
     <header className="om-game-project-top">
       <Button size="xs" ref={close} variant="ghost" className="motion-icon-button" aria-label={t('All games')} onClick={onClose} icon={<RiArrowLeftLine size={18} />} />
@@ -1880,12 +1890,12 @@ function GameProject({
                   onGameUpdated={onFeedGameUpdated}
                 >
                   <div className="om-game-feed-frame-wrap">
-                    <iframe key={gameFrameKey} ref={frame} {...(gameSourceReady && iframeUrl ? { src: iframeUrl } : {})} title={game.title} onLoad={() => { if (!gameSourceReady) return; settleV2Load('success'); if (!playReported.current) { playReported.current = true; reportGameAction('play', 'success', game); } }} onError={() => { if (!gameSourceReady) return; settleV2Load('failure', { code: 'runtime_error', category: 'product' }); }} sandbox={game.external ? 'allow-scripts allow-same-origin allow-pointer-lock allow-popups' : `allow-scripts allow-forms allow-pointer-lock${isIsolatedGameFrame(url) ? ' allow-same-origin' : ''}`} allow="fullscreen; gamepad; autoplay; clipboard-write" />
+                    <iframe key={gameFrameKey} ref={frame} {...(gameSourceReady && iframeUrl ? { src: iframeUrl } : {})} title={game.title} onLoad={() => { if (!gameSourceReady) return; settleV2Load('success'); if (!playReported.current) { playReported.current = true; reportGameAction('play', 'success', game); } }} onError={() => { if (!gameSourceReady) return; settleV2Load('failure', { code: 'runtime_error', category: 'product' }); }} sandbox={sandbox} allow="fullscreen; gamepad; autoplay; clipboard-write" />
                   </div>
                 </GameFeedStage>
               </SectionErrorBoundary>
             ) : (
-              <iframe key={gameFrameKey} ref={frame} {...(gameSourceReady && iframeUrl ? { src: iframeUrl } : {})} title={game.title} onLoad={() => { if (!gameSourceReady) return; settleV2Load('success'); if (!playReported.current) { playReported.current = true; reportGameAction('play', 'success', game); } }} onError={() => { if (!gameSourceReady) return; settleV2Load('failure', { code: 'runtime_error', category: 'product' }); }} sandbox={game.external ? 'allow-scripts allow-same-origin allow-pointer-lock allow-popups' : `allow-scripts allow-forms allow-pointer-lock${isIsolatedGameFrame(url) ? ' allow-same-origin' : ''}`} allow="fullscreen; gamepad; autoplay; clipboard-write" />
+              <iframe key={gameFrameKey} ref={frame} {...(gameSourceReady && iframeUrl ? { src: iframeUrl } : {})} title={game.title} onLoad={() => { if (!gameSourceReady) return; settleV2Load('success'); if (!playReported.current) { playReported.current = true; reportGameAction('play', 'success', game); } }} onError={() => { if (!gameSourceReady) return; settleV2Load('failure', { code: 'runtime_error', category: 'product' }); }} sandbox={sandbox} allow="fullscreen; gamepad; autoplay; clipboard-write" />
             )
           )
           : <span className="om-muted">{t('Loading game…')}</span>}

@@ -272,33 +272,41 @@ export function createPgWorkflowAppsStore(pool: Pool): WorkflowAppsStore {
     },
 
     async createRuns(actor, entries) {
-      const out: WorkflowAppRunRecord[] = [];
-      for (const entry of entries) {
-        const nowMs = Date.now();
-        const runId = makeRunId();
-        const res = await pool.query(
-          `INSERT INTO workflow_app_runs (
-            workspace_id, user_id, run_id, batch_id, app_slug, title, mode, status,
-            current_step, input, state, actor_snapshot, credits_charged, created_at_ms, updated_at_ms
-          ) VALUES ($1,$2,$3,$4,$5,$6,$7,'queued','queued',$8,$9,$10,0,$11,$11)
-          RETURNING *`,
-          [
-            actor.workspaceId,
-            actor.userId,
-            runId,
-            entry.batchId,
-            entry.appSlug,
-            entry.title.slice(0, 200),
-            entry.mode,
-            JSON.stringify(entry.input),
-            JSON.stringify(entry.state),
-            JSON.stringify(entry.actorSnapshot),
-            nowMs,
-          ],
+      if (entries.length === 0) return [];
+      const nowMs = Date.now();
+      const params: unknown[] = [];
+      // One statement, so a failed row leaves no run from this batch for workers to claim.
+      const rows = entries.map((entry, idx) => {
+        const first = params.length + 1;
+        params.push(
+          actor.workspaceId,
+          actor.userId,
+          makeRunId(),
+          entry.batchId,
+          entry.appSlug,
+          entry.title.slice(0, 200),
+          entry.mode,
+          JSON.stringify(entry.input),
+          JSON.stringify(entry.state),
+          JSON.stringify(entry.actorSnapshot),
+          // Workers claim by created_at_ms, so distinct values keep the submitted order.
+          nowMs + idx,
         );
-        out.push(mapPgRunRow(res.rows[0]));
-      }
-      return out;
+        const [ws, user, run, batch, slug, title, mode, input, state, snapshot, ms] = Array.from(
+          { length: 11 },
+          (_, n) => `$${first + n}`,
+        );
+        return `(${ws},${user},${run},${batch},${slug},${title},${mode},'queued','queued',${input},${state},${snapshot},0,${ms},${ms})`;
+      });
+      const res = await pool.query(
+        `INSERT INTO workflow_app_runs (
+          workspace_id, user_id, run_id, batch_id, app_slug, title, mode, status,
+          current_step, input, state, actor_snapshot, credits_charged, created_at_ms, updated_at_ms
+        ) VALUES ${rows.join(',')}
+        RETURNING *`,
+        params,
+      );
+      return res.rows.map(mapPgRunRow).sort((a, b) => a.createdAtMs - b.createdAtMs);
     },
 
     async countActiveRuns(workspaceId, appSlug) {

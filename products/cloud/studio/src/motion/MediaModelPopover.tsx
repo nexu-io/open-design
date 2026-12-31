@@ -10,7 +10,8 @@ import { ModelAvatar } from './settingsPrimitives';
 import './mediaModelPopover.css';
 
 export interface ImageSettings {
-  summary: string;
+  compact?: boolean;
+  summary: readonly string[];
   panel: ReactNode;
   advancedCount?: number;
   anchor?: RefObject<HTMLElement | null>;
@@ -69,8 +70,9 @@ export function MediaModelPopover({
   const modelLabel = (model: Model) => dock?.label(model) ?? model.label;
   const label = displayModel ? modelLabel(displayModel) : fallbackLabel;
   const settingsTitle = imageSettings ? t('Parameter settings') : undefined;
-  const summary = imageSettings?.summary || (!dock && settingsTitle);
-  const triggerLabel = summary ? `${label} · ${summary}` : label;
+  const summary = imageSettings?.summary.join(' · ');
+  const triggerLabel = [label, summary || (!dock && settingsTitle)].filter(Boolean).join(' · ');
+  const compactParams = imageSettings?.compact && imageSettings.summary.length ? imageSettings.summary : undefined;
   const autoSelected = showAuto && modelsActive && !selectedModel;
   const activeModelId = showAuto ? selectedModel?.id : displayModel?.id;
 
@@ -78,11 +80,11 @@ export function MediaModelPopover({
   const filteredList = useMemo(() => {
     if (dock?.search || !query) return list;
     return list.filter(model =>
-      modelLabel(model).toLowerCase().includes(query)
+      (dock?.label(model) ?? model.label).toLowerCase().includes(query)
       || model.modelId.toLowerCase().includes(query)
       || model.provider.toLowerCase().includes(query),
     );
-  }, [list, query, dock?.search]);
+  }, [list, query, dock]);
   const isFiltering = Boolean(dock?.filtering || query);
   const showAutoRow = showAuto && (!dock || (defaultRouteModel && !isFiltering));
 
@@ -114,7 +116,12 @@ export function MediaModelPopover({
       ) : (
         <RiAddLine size={13} />
       )}
-      <span className="om-sa-composer-top-pill-label">{triggerLabel}</span>
+      <span className="om-sa-composer-top-pill-label">{compactParams ? label : triggerLabel}</span>
+      {compactParams && (
+        <span className="om-home-media-params">
+          {compactParams.map((param, index) => <span key={index}>{param}</span>)}
+        </span>
+      )}
       {dock?.badge}
       {imageSettings && advancedCount > 0 && (
         <span className="om-sa-param-badge">+{advancedCount}</span>
@@ -131,20 +138,24 @@ export function MediaModelPopover({
         onOpenChange(next);
       }}
       anchor={imageSettings?.anchor}
-      collisionAvoidance={imageSettings?.anchor ? { side: 'none', align: 'shift' } : undefined}
-      side={side}
+      collisionAvoidance={imageSettings?.compact
+        ? { side: 'flip', align: 'shift', fallbackAxisSide: 'none' }
+        : imageSettings?.anchor ? { side: 'none', align: 'shift' } : undefined}
+      side={imageSettings?.compact ? 'bottom' : side}
       align={align}
       initialFocus={false}
       aria-label={settingsTitle ?? title}
       tooltip={settingsTitle}
       className={imageSettings
-        ? 'om-sa-mode-popover om-parameter-popover om-sa-creation-settings'
+        ? cn('om-sa-mode-popover om-parameter-popover om-sa-creation-settings', imageSettings.compact && 'om-home-media-settings om-asset-parameters')
         : cn('om-sa-mode-popover om-sa-mode-model-popover om-sa-model-popover', parameterStyle && 'om-parameter-popover')}
       trigger={trigger ?? defaultTrigger}
     >
       <div className={imageSettings ? 'om-sa-mode-menu' : undefined}>
         <div className="om-sa-model-col">
-          {dock?.search ?? <ModelPickerSearch value={search} onChange={setSearch} />}
+          {imageSettings?.compact
+            ? <div className="om-sa-mode-menu-head"><span className="om-sa-popover-label">{modality === 'image' ? t('Image model', undefined, 'home composer') : title}</span></div>
+            : dock?.search ?? <ModelPickerSearch value={search} onChange={setSearch} />}
 
           <div className="om-sa-model-list om-sa-mode-model-list" role="listbox" aria-label={title}>
             {showAutoRow && (

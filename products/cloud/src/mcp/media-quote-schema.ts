@@ -42,3 +42,17 @@ export function validateMediaQuote(args: Record<string, unknown>) {
   // Apply the same cross-field constraints as generation without requiring an idempotency key.
   validateInput(assetUseTool.inputSchema, { requestId: 'estimate', ...args, action: 'generate' });
 }
+
+// A failed job exposes its model and pinned references under different keys from generate.
+export function billingQuoteArgs(request: Record<string, unknown>) {
+  const model = typeof request.model === 'string' ? request.model : request.modelId;
+  if (typeof model !== 'string' || !model.trim() || model === 'unknown') return;
+  const args = {
+    ...Object.fromEntries(fields.filter(key => key !== 'requestId' && key in request).map(key => [key, request[key]])),
+    action: 'estimate',
+    model,
+    ...(request.imageReferences ? { references: request.imageReferences } : {}),
+  };
+  validateMediaQuote(args);
+  return args;
+}

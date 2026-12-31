@@ -7,6 +7,20 @@ import { createMemorySuperAgentClusterHub } from '../../src/services/super-agent
 const OWNER_1 = { workspaceId: '00000000-0000-4000-8000-000000000001', userId: '00000000-0000-4000-8000-000000000011' };
 const OWNER_2 = { workspaceId: '00000000-0000-4000-8000-000000000001', userId: '00000000-0000-4000-8000-000000000022' };
 
+test('the memory bus releases duplicate subscriptions independently on abort and explicit cleanup', async () => {
+  const { eventBus } = createMemorySuperAgentClusterHub();
+  const controller = new AbortController();
+  const listener = () => {};
+  const release = await eventBus.subscribe('test', listener, { signal: controller.signal });
+  const other = await eventBus.subscribe('test', listener);
+  controller.abort();
+  await release();
+  assert.equal(await eventBus.publish('test', {}), 1);
+  await other();
+  assert.equal(await eventBus.publish('test', {}), 0);
+  await assert.rejects(eventBus.subscribe('test', listener, { signal: controller.signal }), { name: 'AbortError' });
+});
+
 test('super-agent cluster: live SSE packets fan out across replicas per owner+chat and ignore self-echoes', async () => {
   const hub = createMemorySuperAgentClusterHub();
   const podA = hub.replica('pod-a');

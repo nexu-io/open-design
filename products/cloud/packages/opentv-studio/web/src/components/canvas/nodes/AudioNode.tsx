@@ -226,7 +226,7 @@ export const AudioNode: React.FC<NodeProps> = ({ id, data, selected }) => {
             : 'Voiceover';
   const isTts = Boolean(nodeData.model || !output) && mode !== 'text-to-music' && mode !== 'text-to-sfx' && mode !== 'text-to-sound-effects';
   const { voice } = speechVoiceState(model, nodeData);
-  const voiceDisplay = voice ? speechVoiceLabel(voice, isZh) : formatVoiceDisplay(nodeData.voiceId || nodeData.speakerVoice);
+  const voiceDisplay = voice ? speechVoiceLabel(voice, isZh, model) : formatVoiceDisplay(nodeData.voiceId || nodeData.speakerVoice);
   const eyebrowRight = [modeLabel, isTts ? voiceDisplay : ''].filter(Boolean).join(' · ');
 
   const ensureSelected = useCallback(() => {
