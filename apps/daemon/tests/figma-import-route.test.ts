@@ -70,6 +70,53 @@ describe('POST /api/projects/:id/figma/import — HTTP layer', () => {
     expect(fs.existsSync(path.join(dataDir, 'projects', PROJECT_ID, 'figma', 'thumbnail.png'))).toBe(true);
   });
 
+  it('imports an uploaded Pencil .pen document into the same figma/ snapshot', async () => {
+    const pen = {
+      version: '2.28',
+      variables: { 'color.brand': { type: 'color', value: '#FF5500' } },
+      children: [{
+        type: 'page',
+        id: 'p1',
+        name: 'Home',
+        children: [{
+          type: 'frame', id: 'hero', name: 'Hero', x: 0, y: 0, width: 390, height: 844, layout: 'none',
+          fill: '$color.brand',
+          children: [{ type: 'text', id: 'headline', name: 'Headline', x: 24, y: 80, content: 'Hello' }],
+        }],
+      }],
+    };
+    const form = new FormData();
+    form.append('file', new Blob([JSON.stringify(pen)]), 'Agent canvas.pen');
+
+    const resp = await fetch(`${baseUrl}/api/projects/${PROJECT_ID}/figma/import`, {
+      method: 'POST',
+      body: form,
+    });
+    expect(resp.status).toBe(200);
+    const body = await resp.json();
+
+    expect(body.inventory).toMatchObject({ decoded: true, source: 'pen-file', pageCount: 1, frameCount: 1 });
+    expect(body.inventory.colors).toContain('#ff5500');
+    expect(body.label).toBe('Agent canvas.pen');
+    expect(body.files).toContain('figma/source.pen');
+    expect(body.suggestedPrompt).toMatch(/Pencil file "Agent canvas\.pen"/);
+
+    const tree = JSON.parse(fs.readFileSync(path.join(dataDir, 'projects', PROJECT_ID, 'figma', 'tree.json'), 'utf8'));
+    expect(tree.map((node) => node.id)).toEqual(['0:0', 'p1', 'hero', 'headline']);
+  });
+
+  it('answers a malformed .pen upload with FIGMA_IMPORT_FAILED', async () => {
+    const form = new FormData();
+    form.append('file', new Blob(['{"version": "2.28"']), 'broken.pen');
+    const resp = await fetch(`${baseUrl}/api/projects/${PROJECT_ID}/figma/import`, {
+      method: 'POST',
+      body: form,
+    });
+    expect(resp.status).toBe(400);
+    const body = await resp.json();
+    expect(body.error?.code ?? body.error).toMatch(/FIGMA_IMPORT_FAILED/);
+  });
+
   it('rejects a request with neither a file nor a Figma URL', async () => {
     const form = new FormData();
     const resp = await fetch(`${baseUrl}/api/projects/${PROJECT_ID}/figma/import`, {

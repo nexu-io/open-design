@@ -18,8 +18,9 @@ export interface FigmaInventory {
   /** True when the kiwi node-tree decoded; false = assets-only degraded
    *  result (thumbnail + embedded images + meta only). */
   decoded: boolean;
-  /** How the snapshot was produced. */
-  source: 'fig-file' | 'figma-url';
+  /** How the snapshot was produced. `pen-file` is a Pencil (pen.dev)
+   *  `.pen` document, imported through the same snapshot. */
+  source: 'fig-file' | 'figma-url' | 'pen-file';
   nodeCount: number;
   pageCount: number;
   frameCount: number;
