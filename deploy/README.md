@@ -54,8 +54,33 @@ Defaults:
 - Runtime data: before documenting, changing, or choosing persistent daemon
   storage, you MUST read root [`AGENTS.md`](../AGENTS.md) → **Daemon data
   directory contract**. This README MUST NOT restate it.
-- Node heap cap: `--max-old-space-size=192`
-- Compose memory cap: `384m` (`OPEN_DESIGN_MEM_LIMIT=256m` to override)
+- Node heap cap (runtime container): `--max-old-space-size=192`
+- Compose memory cap (runtime container): `384m` (`OPEN_DESIGN_MEM_LIMIT=256m` to override)
+
+### Resource requirements
+
+The heap and memory caps above describe the **runtime** container. Running a
+prebuilt image is intentionally small: a small VPS is fine, and the default
+Compose memory limit is `384m`.
+
+Building the image from source is a different, much heavier step — do not size
+a build host from the runtime numbers. If the prebuilt image cannot be pulled
+(for example, GHCR returns `unauthorized`; see the package-visibility note
+above), dropping `--no-build` makes Compose use the `build:` section in
+`docker-compose.yml`, which compiles the daemon and runs the Next.js
+production build (`next build`). That step can fail or hang when the host runs
+out of memory, which is easy to hit on the same small VPS that runs the
+finished container comfortably.
+
+- **Running a prebuilt image:** a small VPS is fine — the runtime caps above
+  are the whole sizing story.
+- **Building the image from source:** a 1 GB VPS is not recommended, because
+  the Next.js production build can exhaust memory. Use a build host with at
+  least 4 GB of RAM, preferably 8 GB. If the runtime server must stay small,
+  build the image on the larger host, push it to a registry, and deploy that
+  image to the smaller server. (The Colima swap helper under *Manual image
+  publish override* exists for the same out-of-memory failure mode during
+  manual publishes.)
 
 Do not publish the daemon directly on a public or shared LAN interface. The shared
 API token is single-tenant authentication, not user-level access control, and both
