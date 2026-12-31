@@ -9978,6 +9978,7 @@ function HtmlViewer({
    */
   const [menuAnchorId, setMenuAnchorId] = useState<string | null>(null);
   const toolbarMenuAnchorId = useId();
+  const toolbarExportAnchorId = useId();
   const [menuOrigin, setMenuOrigin] = useState<'toolbar' | 'artifact-card'>('toolbar');
   /*
    * 稳定身份 —— 这个回调会进 `AnchoredMenuShell` 里那条 effect 的依赖数组。
@@ -17811,7 +17812,12 @@ function HtmlViewer({
                   the handoff split button next door must count as "outside" so
                   opening it closes this popover (and vice versa via the
                   handoff button's own dismiss listener). */}
-              <div className="share-menu chrome-share-menu chrome-share-menu--unified" ref={shareRef}>
+              {/* Export keeps the same right edge as Share even when Share is clipped. */}
+              <div
+                className="share-menu chrome-share-menu chrome-share-menu--unified"
+                ref={shareRef}
+                data-artifact-anchor={toolbarExportAnchorId}
+              >
                 {/* Share and Export are separate header intents again (the
                     0.18.0 unified tabs buried Export one level deep and export
                     reach halved); they still share one popover shell so
@@ -17896,7 +17902,7 @@ function HtmlViewer({
                     */
                   <AnchoredMenuShell
                     stablePlacement={unifiedActionTab === 'share'}
-                    anchorId={menuAnchorId ?? toolbarMenuAnchorId}
+                    anchorId={menuAnchorId ?? (unifiedActionTab === 'export' ? toolbarExportAnchorId : toolbarMenuAnchorId)}
                     wrapperClassName="share-menu chrome-share-menu chrome-share-menu--unified"
                     className={
                       unifiedActionTab === 'share'
