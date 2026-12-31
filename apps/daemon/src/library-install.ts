@@ -203,6 +203,20 @@ export async function uninstallById(id, userDir, builtInDir, kind) {
     return { ok: false, error: 'Not found in user-installed items', status: 404 };
   }
 
+  // A derived example row (`<parent>:<example>`, one per `examples/*.html`)
+  // carries its parent's `dir`; removing that directory would delete the
+  // whole parent skill. Examples are not installed items, so refuse.
+  const parent = kind === 'skill'
+    ? installed.find((s) => s !== item && s.dir === item.dir && id.startsWith(`${s.id}:`))
+    : undefined;
+  if (parent) {
+    return {
+      ok: false,
+      error: `Cannot uninstall an example of "${parent.id}"; uninstall "${parent.id}" instead`,
+      status: 400,
+    };
+  }
+
   // item.dir points to the filesystem directory
   const target = item.dir;
   try {
