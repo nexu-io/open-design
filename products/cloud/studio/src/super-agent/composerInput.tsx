@@ -33,11 +33,11 @@ export function removeMentions(segments: ComposerSnapshot['segments'], remove: (
       continue;
     }
     if (trimSeparator && segment.type === 'text' && segment.text.startsWith(' ')) {
-      const before = kept.at(-1);
-      const next = segments[index + 1];
+      // Other chips may disappear after this one. Only text separates words.
+      const before = kept.findLast(s => s.type === 'text');
       const rest = segment.text.slice(1);
-      const after = rest || (next?.type === 'text' ? next.text : '');
-      if (before?.type === 'text' && needsSkillSeparator(before.text, after)) kept.push(segment);
+      const after = rest || segments.slice(index + 1).find(s => s.type === 'text')?.text || '';
+      if (before && needsSkillSeparator(before.text, after)) kept.push(segment);
       else if (rest) kept.push({ type: 'text', text: rest });
     } else {
       kept.push(segment);

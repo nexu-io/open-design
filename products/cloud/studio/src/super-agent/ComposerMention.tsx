@@ -138,15 +138,21 @@ export function $isMentionNode(node: LexicalNode | null | undefined): node is Me
   return node instanceof MentionNode;
 }
 
-// A pasted chip can sit immediately before a space that belongs to the brief.
+// Adjacent attachments can be removed in either order. Look through chips,
+// stopping at the nearest text or the edge of this line.
+function $adjacentText(from: LexicalNode, direction: 'previous' | 'next'): string {
+  let node = direction === 'previous' ? from.getPreviousSibling() : from.getNextSibling();
+  while ($isMentionNode(node)) {
+    node = direction === 'previous' ? node.getPreviousSibling() : node.getNextSibling();
+  }
+  return $isTextNode(node) ? node.getTextContent() : '';
+}
+
 export function $removeSkillMention(node: MentionNode) {
   const next = node.getNextSibling();
   if (node.hasAutoSpace() && $isTextNode(next)) {
-    const before = node.getPreviousSibling();
-    const following = next.getNextSibling();
     const rest = next.getTextContent().slice(1);
-    const after = rest || ($isTextNode(following) ? following.getTextContent() : '');
-    if ($isTextNode(before) && needsSkillSeparator(before.getTextContent(), after)) {
+    if (needsSkillSeparator($adjacentText(node, 'previous'), rest || $adjacentText(next, 'next'))) {
       next.setMode('normal');
     } else if (rest) next.spliceText(0, 1, '');
     else next.remove();

@@ -3,7 +3,7 @@ import { act, createRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
-import { COMPOSER_FRAGMENT_MIME } from './composerInput';
+import { COMPOSER_FRAGMENT_MIME, mentionsWithAutoSpace } from './composerInput';
 import type { ConversationPromptEditorHandle } from './ConversationPromptEditor';
 import { ComposerSurface } from './ComposerSurface';
 import { DeferredPromptEditor } from './DeferredPromptEditor';
@@ -79,6 +79,22 @@ it('keeps cold inputs usable until Lexical can take over without interrupting co
       ], [skill]);
       motion.current!.removeMentionByKey('design-skill:product:');
       expect(motion.current!.getSnapshot().text).toBe('Frames 1 20');
+      const image = { id: 'photo', kind: 'file', title: 'photo.png', mimeType: 'image/png' } as const;
+      const photo = { type: 'mention', kind: image.kind, label: image.title, attachmentKey: 'file:photo:' } as const;
+      for (const [prefix, tail] of [['Create 2', '30-second clips'], ['Render 4', '8K shots']]) {
+        for (const before of [false, true]) {
+          const chip = { type: 'mention', kind: skill.kind, label: skill.title, attachmentKey: 'design-skill:product:' } as const;
+          mentionsWithAutoSpace.add(chip);
+          motion.current!.setStructuredContent('', [
+            { type: 'text', text: prefix },
+            ...(before ? [photo] : []), chip, { type: 'text', text: ' ' },
+            ...(before ? [] : [photo]), { type: 'text', text: tail },
+          ], [skill, image]);
+          motion.current!.removeMentionByKey(chip.attachmentKey);
+          motion.current!.removeMentionByKey(photo.attachmentKey);
+          expect(motion.current!.getSnapshot().text).toBe(prefix + ' ' + tail);
+        }
+      }
       motion.current!.setPlainText('saved Motion prompt');
       motion.current!.appendPrompt('extra');
       motion.current!.insertMention(attachment);

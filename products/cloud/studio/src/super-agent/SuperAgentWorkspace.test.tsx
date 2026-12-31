@@ -1727,11 +1727,13 @@ it.each([
 });
 
 it.each([
-  ['Frames 1', ' 20', ''],
-  ['Render 4', ' 8K', 'shots'],
-  ['Create 2', '', '30-second clips'],
-  ['Render 4', '', '8K shots'],
-])('keeps text typed around the skill separator on removal, restore and retry: %s%s %s', async (prefix, inserted, tail) => {
+  ['Frames 1', ' 20', '', 'skill only'],
+  ['Render 4', ' 8K', 'shots', 'skill only'],
+  ...['skill only', 'skill first', 'image first'].flatMap(order => [
+    ['Create 2', '', '30-second clips', order],
+    ['Render 4', '', '8K shots', order],
+  ]),
+])('keeps text typed around the skill separator on removal, restore and retry: %s%s %s (%s)', async (prefix, inserted, tail, order) => {
   const { turnBodies } = setupDesignStudioMocks({ failFirstTurn: true });
   await renderNewConversation(null, vi.fn());
   await act(async () => getComposerEditor().focus());
@@ -1755,10 +1757,46 @@ it.each([
   };
   if (tail) await typeAtSeparator(1, tail);
   if (inserted) await typeAtSeparator(0, inserted);
+  if (order !== 'skill only') {
+    const { COMPOSER_FRAGMENT_MIME } = await import('./composerInput');
+    const fragment = JSON.stringify({
+      mentions: [{ id: 'photo', kind: 'file', title: 'photo.png', mimeType: 'image/png' }],
+      segments: [{ type: 'mention', attachmentKey: 'file:photo:', kind: 'file', label: 'photo.png' }],
+    });
+    await act(async () => lexical.update(() => {
+      const last = $getRoot().getLastDescendant();
+      if (!$isTextNode(last)) throw new Error('Missing brief after the skill');
+      last.select(0, 0);
+    }));
+    await act(async () => {
+      editor.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), {
+        clipboardData: { getData: (key: string) => key === COMPOSER_FRAGMENT_MIME ? fragment : '' },
+      }));
+    });
+  }
   const saved = JSON.stringify(lexical.getEditorState());
   await act(async () => lexical.setEditorState(lexical.parseEditorState(saved)));
+  const removeImage = async () => {
+    const image = editor.querySelector('[data-mention-key="file:photo:"]')!;
+    const range = document.createRange();
+    range.selectNode(image);
+    await act(async () => {
+      window.getSelection()!.removeAllRanges();
+      window.getSelection()!.addRange(range);
+      document.dispatchEvent(new Event('selectionchange'));
+    });
+    await act(async () => {
+      editor.dispatchEvent(Object.assign(new Event('cut', { bubbles: true, cancelable: true }), {
+        clipboardData: { setData: vi.fn() },
+      }));
+    });
+    await flush();
+    expect(editor.contains(image)).toBe(false);
+  };
+  if (order === 'image first') await removeImage();
   await act(async () => editor.querySelector<HTMLButtonElement>('.om-sa-remove-skill')!.click());
   await flush();
+  if (order === 'skill first') await removeImage();
   const expected = (prefix + inserted + ' ' + tail).trim();
   expect(editor.textContent?.trim()).toBe(expected);
   for (const attempt of [0, 1]) {
