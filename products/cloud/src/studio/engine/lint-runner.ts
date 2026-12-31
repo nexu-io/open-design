@@ -17,7 +17,7 @@ class LintFailure extends CloudError {
 function startWorker() {
   return new Worker(new URL('./lint-worker.ts', import.meta.url), {
     execArgv: [], env: {}, stdout: true, stderr: true,
-    // Keep the stack near V8’s main-thread default so deeply nested DOMs still fail validation.
+    // Keep the stack near V8's main-thread default so deeply nested DOMs still fail validation.
     resourceLimits: { maxOldGenerationSizeMb: 512, maxYoungGenerationSizeMb: 16, stackSizeMb: 1 },
   });
 }
@@ -73,6 +73,25 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000)
         const abort = () => fail('aborted');
         const timer = setTimeout(() => fail('timeout'), timeoutMs);
         const crash = () => fail('crash');
+        // A process-wide --max-old-space-size overrides Worker.resourceLimits.
+        // In that case also sample from outside the busy isolate. Keep at most
+        // one outstanding request, even while V8 is collecting garbage.
+        const limits = thread.resourceLimits;
+        const budget = ((limits.maxOldGenerationSizeMb ?? 512) + (limits.maxYoungGenerationSizeMb ?? 16)) * 1024 ** 2;
+        let sampling = false;
+        const monitor = setInterval(async () => {
+          if (sampling) return;
+          sampling = true;
+          try {
+            const heap = await thread.getHeapStatistics();
+            if (heap.heap_size_limit > budget * 1.1 && heap.used_heap_size > budget) fail('memory');
+            if (heap.heap_size_limit <= budget * 1.1) clearInterval(monitor);
+          } catch {
+            // Worker exit and error events carry the failure reason.
+          } finally {
+            sampling = false;
+          }
+        }, 100);
         const error = (err: NodeJS.ErrnoException) => fail(err.code === 'ERR_WORKER_OUT_OF_MEMORY' ? 'memory' : 'crash');
         const message = (reply: LintReply) => {
           if ('result' in reply && Array.isArray(reply.result?.findings)) resolve(reply.result);
@@ -81,6 +100,7 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000)
         };
         cleanup = () => {
           clearTimeout(timer);
+          clearInterval(monitor);
           signal?.removeEventListener('abort', abort);
           thread.off('message', message).off('messageerror', crash).off('error', error).off('exit', crash);
         };
