@@ -553,7 +553,9 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
     }
   };
   const handleOwnerClaim = async (channel: ChannelSummary) => {
-    if (!window.confirm(t('Disconnect the current owner and issue a new private code?'))) return;
+    if (!window.confirm(channel.ownerClaimCode
+      ? t('Revoke this code and issue a new one?')
+      : t('Disconnect the current owner and issue a new private code?'))) return;
     setBusyChannelId(channel.id);
     try {
       await gatewayRequest(`channels/${encodeURIComponent(channel.id)}/owner-claim`, 'POST', {});

@@ -1,5 +1,7 @@
 {
   "zh-CN": {
+    "Revoke and reissue code": "作废并重新发码",
+    "Revoke this code and issue a new one?": "作废当前认领码并生成新码？",
     "Link or replace owner": "绑定或更换拥有者",
     "Disconnect the current owner and issue a new private code?": "解除当前拥有者绑定并生成新的私密认领码？",
     "Link your Feishu account as owner": "绑定你的飞书账号，成为 Odi 拥有者",
@@ -737,6 +739,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "该机器人未连接到你当前所在的工作区。请切换工作区，或在下方连接你自己的机器人。"
   },
   "ja": {
+    "Revoke and reissue code": "コードを無効化して再発行",
+    "Revoke this code and issue a new one?": "現在のコードを無効化して再発行しますか？",
     "Link or replace owner": "所有者を連携・変更",
     "Disconnect the current owner and issue a new private code?": "現在の所有者を解除し、新しい非公開コードを発行しますか？",
     "Link your Feishu account as owner": "Feishu アカウントを所有者として連携",
@@ -1474,6 +1478,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "このボットは現在のワークスペースに接続されていません。ワークスペースを切り替えるか、下で自分のボットを接続してください。"
   },
   "ko": {
+    "Revoke and reissue code": "코드 폐기 및 재발급",
+    "Revoke this code and issue a new one?": "현재 코드를 폐기하고 새 코드를 발급할까요?",
     "Link or replace owner": "소유자 연결 또는 변경",
     "Disconnect the current owner and issue a new private code?": "현재 소유자 연결을 해제하고 새 비공개 코드를 발급할까요?",
     "Link your Feishu account as owner": "Feishu 계정을 소유자로 연결",
@@ -2211,6 +2217,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "이 봇은 현재 워크스페이스에 연결되어 있지 않습니다. 워크스페이스를 전환하거나 아래에서 내 봇을 연결하세요."
   },
   "de": {
+    "Revoke and reissue code": "Code ersetzen",
+    "Revoke this code and issue a new one?": "Bisherigen Code sperren und neuen erstellen?",
     "Link or replace owner": "Inhaber verknüpfen oder ändern",
     "Disconnect the current owner and issue a new private code?": "Aktuellen Inhaber trennen und neuen privaten Code erstellen?",
     "Link your Feishu account as owner": "Feishu-Konto als Inhaber verknüpfen",
@@ -2948,6 +2956,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Dieser Bot ist in deinem aktuellen Workspace nicht verbunden. Wechsle den Workspace oder verbinde unten deinen eigenen Bot."
   },
   "fr": {
+    "Revoke and reissue code": "Remplacer le code",
+    "Revoke this code and issue a new one?": "Révoquer le code actuel et en créer un nouveau ?",
     "Link or replace owner": "Associer ou remplacer le propriétaire",
     "Disconnect the current owner and issue a new private code?": "Dissocier le propriétaire actuel et créer un nouveau code privé ?",
     "Link your Feishu account as owner": "Associer votre compte Feishu en tant que propriétaire",
@@ -3685,6 +3695,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Ce bot n’est pas connecté dans votre espace de travail actuel. Changez d’espace de travail ou connectez votre propre bot ci-dessous."
   },
   "ru": {
+    "Revoke and reissue code": "Перевыпустить код",
+    "Revoke this code and issue a new one?": "Отменить этот код и создать новый?",
     "Link or replace owner": "Привязать или сменить владельца",
     "Disconnect the current owner and issue a new private code?": "Отвязать владельца и создать новый личный код?",
     "Link your Feishu account as owner": "Привязать аккаунт Feishu как владельца",
@@ -4422,6 +4434,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Этот бот не подключён в вашем текущем рабочем пространстве. Переключите рабочее пространство или подключите своего бота ниже."
   },
   "es": {
+    "Revoke and reissue code": "Renovar código",
+    "Revoke this code and issue a new one?": "¿Anular el código actual y generar otro?",
     "Link or replace owner": "Vincular o cambiar propietario",
     "Disconnect the current owner and issue a new private code?": "¿Desvincular al propietario actual y generar un código privado nuevo?",
     "Link your Feishu account as owner": "Vincula tu cuenta de Feishu como propietario",
@@ -5159,6 +5173,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Este bot no está conectado en tu espacio de trabajo actual. Cambia de espacio de trabajo o conecta tu propio bot abajo."
   },
   "pt-BR": {
+    "Revoke and reissue code": "Renovar código",
+    "Revoke this code and issue a new one?": "Invalidar o código atual e criar outro?",
     "Link or replace owner": "Vincular ou trocar proprietário",
     "Disconnect the current owner and issue a new private code?": "Desvincular o proprietário atual e gerar um novo código privado?",
     "Link your Feishu account as owner": "Vincule sua conta Feishu como proprietário",
@@ -5896,6 +5912,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Este bot não está conectado no seu espaço de trabalho atual. Troque de espaço de trabalho ou conecte seu próprio bot abaixo."
   },
   "it": {
+    "Revoke and reissue code": "Sostituisci codice",
+    "Revoke this code and issue a new one?": "Annullare il codice attuale e crearne uno nuovo?",
     "Link or replace owner": "Collega o cambia proprietario",
     "Disconnect the current owner and issue a new private code?": "Scollegare il proprietario e creare un nuovo codice privato?",
     "Link your Feishu account as owner": "Collega il tuo account Feishu come proprietario",
@@ -6633,6 +6651,8 @@
     "This bot is not connected in your current workspace. Switch workspaces or connect your own bot below.": "Questo bot non è connesso nella tua area di lavoro attuale. Cambia area di lavoro o collega il tuo bot qui sotto."
   },
   "tr": {
+    "Revoke and reissue code": "Kodu yenile",
+    "Revoke this code and issue a new one?": "Mevcut kod iptal edilip yenisi oluşturulsun mu?",
     "Link or replace owner": "Sahibi bağla veya değiştir",
     "Disconnect the current owner and issue a new private code?": "Mevcut sahibi kaldırıp yeni bir özel kod oluşturulsun mu?",
     "Link your Feishu account as owner": "Feishu hesabını sahip olarak bağla",

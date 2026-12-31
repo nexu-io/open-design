@@ -8,7 +8,7 @@ import type {
   ChannelSessionRecord,
   ChannelStatus,
 } from '../../../shared/channels.ts';
-import type { Database } from '../../db/client.ts';
+import type { Database, DbTransaction } from '../../db/client.ts';
 import { asInsert, asUpdate } from '../../db/helpers.ts';
 import { workspaces } from '../../db/schema/auth.ts';
 import { channelMessages, channelPairings, channels, channelSessions } from '../../db/schema/channels.ts';
@@ -17,7 +17,7 @@ import {
   deriveChannelBotUniqueKey,
   isPgBotUniqueViolation,
 } from '../bot-identity-key.ts';
-import { hasBoundChannelOwner } from '../types.ts';
+import { hasBoundChannelOwner, isBoundChannelOwner } from '../types.ts';
 import { generateFeishuOwnerCode } from '../crypto.ts';
 import type { ChannelCredentialCipher } from '../crypto.ts';
 import type {
@@ -112,6 +112,18 @@ function toMessageRecord(row: typeof channelMessages.$inferSelect): ChannelMessa
     error: row.error ?? null,
     createdAt: iso(row.createdAt) ?? new Date().toISOString(),
   };
+}
+
+async function insertOwnerCode(tx: DbTransaction,
+  channelId: string, ttlMs: number, now: Date) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const [created] = await tx.insert(channelPairings).values(asInsert(channelPairings, {
+      channelId, kind: 'pairing_request', role: 'owner', code: generateFeishuOwnerCode(),
+      externalSenderName: 'Owner', status: 'pending', expiresAt: new Date(now.getTime() + ttlMs),
+    })).onConflictDoNothing().returning();
+    if (created) return toPairingRecord(created);
+  }
+  throw new Error('Unable to allocate a unique owner code');
 }
 
 export function createPgChannelStore(db: Database, cipher: ChannelCredentialCipher): ChannelStorePort {
@@ -303,6 +315,9 @@ export function createPgChannelStore(db: Database, cipher: ChannelCredentialCiph
             eq(channelPairings.channelId, id), eq(channelPairings.status, 'pending'),
             patch.invalidateClaims === 'owner' ? eq(channelPairings.role, 'owner') : undefined,
           ));
+        }
+        if (changed && patch.issueOwnerCodeTtlMs) {
+          await insertOwnerCode(tx, id, patch.issueOwnerCodeTtlMs, new Date());
         }
         return changed;
       });
@@ -545,14 +560,35 @@ export function createPgChannelStore(db: Database, cipher: ChannelCredentialCiph
           eq(channelPairings.status, 'pending'), gt(channelPairings.expiresAt, now),
         )).orderBy(desc(channelPairings.createdAt)).limit(1);
         if (active) return toPairingRecord(active);
-        for (let attempt = 0; attempt < 3; attempt++) {
-          const [created] = await tx.insert(channelPairings).values(asInsert(channelPairings, {
-            channelId: channel.id, kind: 'pairing_request', role: 'owner', code: generateFeishuOwnerCode(),
-            externalSenderName: 'Owner', status: 'pending', expiresAt: new Date(now.getTime() + ttlMs),
-          })).onConflictDoNothing().returning();
-          if (created) return toPairingRecord(created);
-        }
-        return null;
+        return insertOwnerCode(tx, channel.id, ttlMs, now);
+      });
+    },
+
+    // Lock the channel before the pairing, in the same order as owner rotation.
+    async grantFeishuMember(channel, pairingId, status, senderId, approver) {
+      return db.transaction(async tx => {
+        const [row] = await tx.select().from(channels).where(and(
+          eq(channels.id, channel.id), eq(channels.workspaceId, channel.workspaceId),
+          eq(channels.ownerId, channel.ownerId), eq(channels.platform, 'feishu'),
+        )).for('update');
+        if (!row || row.botUniqueKey !== channel.botUniqueKey
+          || (approver && !isBoundChannelOwner(row.configJson, approver))) return null;
+        const now = new Date();
+        const [pairing] = await tx.update(channelPairings).set({ status, updatedAt: now }).where(and(
+          eq(channelPairings.channelId, channel.id), eq(channelPairings.id, pairingId),
+          eq(channelPairings.status, 'pending'), gt(channelPairings.expiresAt, now),
+          status === 'used' ? eq(channelPairings.kind, 'collaborator_invite')
+            : eq(channelPairings.externalSenderId, senderId),
+        )).returning();
+        if (!pairing) return null;
+        const config = row.configJson;
+        const collaborators = new Set(config.collaboratorSenders ?? []);
+        if (!isBoundChannelOwner(config, senderId)) collaborators.add(senderId);
+        await tx.update(channels).set({ updatedAt: now, configJson: {
+          ...config, allowedSenders: [...new Set([...config.allowedSenders, senderId])],
+          collaboratorSenders: [...collaborators],
+        } }).where(eq(channels.id, channel.id));
+        return toPairingRecord(pairing);
       });
     },
 

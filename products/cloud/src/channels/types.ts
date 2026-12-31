@@ -252,6 +252,7 @@ export type CreateChannelRecordInput = {
 export type UpdateChannelRecordPatch = {
   expectedConfig?: ChannelConfig;
   invalidateClaims?: 'all' | 'owner';
+  issueOwnerCodeTtlMs?: number;
   name?: string;
   enabled?: boolean;
   transport?: ChannelTransport;
@@ -316,6 +317,8 @@ export type ChannelStorePort = {
     expiresAt: string;
   }) => Promise<ChannelPairingRecord>;
   updatePairingStatus: (channelId: string, pairingId: string, status: ChannelPairingStatus) => Promise<ChannelPairingRecord | null>;
+  grantFeishuMember?: (channel: DecryptedChannel, pairingId: string, status: 'approved' | 'used',
+    senderId: string, approver?: string) => Promise<ChannelPairingRecord | null>;
   ensureFeishuOwnerCode?: (channel: DecryptedChannel, ttlMs: number) => Promise<ChannelPairingRecord | null>;
   bindFeishuOwner?: (channel: DecryptedChannel, pairingId: string, senderId: string) => Promise<boolean>;
   claimPairing?: (channelId: string, pairingId: string, claimant?: { platform?: string; chatId?: string }) => Promise<ChannelPairingRecord | null>;

@@ -114,12 +114,28 @@ function toSimulateReply(outbound: OutboundChannelMessage) {
 
 export async function interceptOwnerCode(store: ChannelRouterDeps['store'], channel: DecryptedChannel, event: InboundChannelEvent) {
   if (channel.platform !== 'feishu' || event.interactionAction) return null;
+  if (event.chatType === 'group') {
+    const codes = new Set(event.text.toUpperCase().match(/ODI-[A-Z0-9]{4}-[A-Z0-9]{4}/g));
+    if (codes.size) {
+      for (const code of codes) {
+        const row = await store.findPairingByCode(channel.id, code);
+        if (row?.kind === 'pairing_request' && row.role === 'owner' && !row.externalSenderId && row.status === 'pending') {
+          await store.updatePairingStatus(channel.id, row.id, 'expired');
+        }
+      }
+      return [...codes][0];
+    }
+  }
+  if (event.chatType === 'dm' && /^ODI-[A-Z0-9-]+$/i.test(event.text.trim())) {
+    return event.text.trim().toUpperCase();
+  }
   const parsed = parseSlashCommand(event.text);
   const candidate = parseUnpairedDmClaimCommand(event.text);
   const code = parsed && ['claim', 'join'].includes(parsed.command)
     ? parsed.args.trim().toUpperCase()
     : candidate?.kind === 'bare_code' ? candidate.code : candidate?.parsed.args;
   if (!code || (channel.config.ownerSenderId !== undefined && !code.startsWith('ODI-'))) return null;
+  if (code.startsWith('ODI-')) return code;
   const record = await store.findPairingByCode(channel.id, code);
   if (record?.kind !== 'pairing_request' || record.role !== 'owner' || record.externalSenderId) return null;
   if (event.chatType === 'group' && record.status === 'pending') {
@@ -170,8 +186,21 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
     };
   }
 
+  async function warnLeakedCode(channel: DecryptedChannel, event: InboundChannelEvent, adapter: ChannelAdapter) {
+    if (event.eventId && !await coordinator.claimEventDedup(channel.id, 'leaked:' + event.eventId, 300)) return [];
+    return emitChannelReplies(deps, fetchImpl, channel, event, [{
+      chatId: event.chatId, threadId: event.threadId, replyToMessageId: event.messageId,
+      text: channel.config.domain === 'lark'
+        ? 'This code is invalid. Get a new code in settings and send it privately to Odi.'
+        : '认领码已失效。请创建者在设置中获取新码，仅私聊发送给 Odi。',
+    }], false, adapter);
+  }
+
   async function handleConcurrencyLimited(channel: DecryptedChannel, event: InboundChannelEvent): Promise<void> {
-    if (await interceptOwnerCode(store, channel, event)) return;
+    if (await interceptOwnerCode(store, channel, event)) {
+      if (event.chatType === 'group') await warnLeakedCode(channel, event, getChannelAdapter(channel.platform));
+      return;
+    }
     const outbound = buildChannelErrorOutbound({
       platform: channel.platform,
       chatId: event.chatId,
@@ -284,7 +313,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
     }
     const ownerCode = !dryRun && await interceptOwnerCode(store, channel, event);
     if (ownerCode && event.chatType === 'group') {
-      return { handled: false, ignoredReason: 'pairing_expired', replies: [] };
+      return { handled: false, ignoredReason: 'pairing_expired', replies: await warnLeakedCode(channel, event, adapter) };
     }
     if (!dryRun && event.eventId) {
       const claimed = await coordinator.claimEventDedup(channel.id, event.eventId, 300);
@@ -454,9 +483,9 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
       && channel.config.routingMode !== 'direct_session'
       && event.chatType === 'dm'
       && cmd !== 'invite'
-      && !isCollaborator
-      && (dryRun || channel.platform !== 'feishu' || isBoundChannelOwner(channel.config, event.senderId))
-      && (dryRun || channel.config.accessPolicy !== 'open');
+      && (channel.platform === 'feishu'
+        ? isBoundChannelOwner(channel.config, event.senderId)
+        : !isCollaborator && (dryRun || channel.config.accessPolicy !== 'open'));
 
     if (deps.authorizeActor) {
       const requiredAction = resolveRequiredActorAction(cmd, cmdArgs, actionKind, shouldRoutePersonalAgent);

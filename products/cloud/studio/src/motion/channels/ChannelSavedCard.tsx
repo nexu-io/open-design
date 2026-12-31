@@ -120,9 +120,9 @@ export function ChannelSavedCard({
         <FeishuStartGuide channel={channel} onCopyText={onCopyText} onDismiss={onDismissGuide} />
       )}
 
-      {onOwnerClaim && channel.platform === 'feishu' && !ownerClaimCode && (
+      {onOwnerClaim && channel.platform === 'feishu' && (
         <Button type="button" variant="plain" disabled={busy} onClick={() => void onOwnerClaim(channel)}>
-          {t('Link or replace owner')}
+          {ownerClaimCode ? t('Revoke and reissue code') : t('Link or replace owner')}
         </Button>
       )}
       {ownerClaimCode && (
