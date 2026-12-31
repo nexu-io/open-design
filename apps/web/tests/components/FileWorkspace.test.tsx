@@ -435,8 +435,8 @@ it('S14 batch deletion warns only for active links attached to selected HTML fil
   expect(request.mock.calls.filter(([url]) => String(url).endsWith('/share-state'))).toHaveLength(1);
 });
 
-it('S14 HTML deletion without workspace identity does not guess that the file has no active links', async () => {
-  const request = vi.fn(async (_url: RequestInfo | URL) => new Response('', { status: 200 }));
+it('S14 HTML deletion without workspace identity confirms without a share warning and sends the delete', async () => {
+  const request = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response('', { status: 200 }));
   const confirmDelete = vi.fn(() => true);
   const alertFailure = vi.fn();
   vi.stubGlobal('fetch', request);
@@ -449,9 +449,12 @@ it('S14 HTML deletion without workspace identity does not guess that the file ha
   />);
   fireEvent.click(screen.getByTestId('design-file-menu-index.html'));
   fireEvent.click(screen.getByTestId('design-file-delete-index.html'));
-  await waitFor(() => expect(alertFailure).toHaveBeenCalled());
-  expect(confirmDelete).not.toHaveBeenCalled();
+  await waitFor(() => expect(confirmDelete).toHaveBeenCalledTimes(1));
+  expect(confirmDelete).not.toHaveBeenCalledWith(expect.stringContaining('pages being shared'));
+  expect(alertFailure).not.toHaveBeenCalled();
   expect(request.mock.calls.filter(([url]) => String(url).endsWith('/share-state'))).toHaveLength(0);
+  await waitFor(() => expect(request.mock.calls.some(([url, init]) =>
+    init?.method === 'DELETE' && String(url).includes('/api/projects/project-1/') && String(url).endsWith('/index.html'))).toBe(true));
 });
 it('S14 unavailable share-state blocks HTML deletion rather than silently claiming no active links', async () => {
   const request = vi.fn(async (_url: RequestInfo | URL) => new Response('', { status: 503 }));

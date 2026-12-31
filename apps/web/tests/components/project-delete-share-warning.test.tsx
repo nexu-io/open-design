@@ -9,8 +9,8 @@ const context: WorkspaceCollabContext = { workspaceId: 'ws', workspaceType: 'per
 const project: Project = { id: 'project', name: 'Example', skillId: null, designSystemId: null, createdAt: 1, updatedAt: 1 };
 const request = vi.fn<typeof fetch>();
 const remove = vi.fn(async () => true);
-function Harness() {
-  const flow = useProjectDeleteFlow({ onDelete: remove, analyticsPage: 'home', workspaceContext: context });
+function Harness({ workspaceContext = context }: { workspaceContext?: WorkspaceCollabContext | null }) {
+  const flow = useProjectDeleteFlow({ onDelete: remove, analyticsPage: 'home', workspaceContext });
   return <><button onClick={() => flow.request(project)}>Request delete</button><button onClick={() => void flow.commit()}>Invoke commit directly</button>{flow.target ? <ProjectDeleteConfirmDialog projectName={flow.target.name} activeShareCount={flow.activeShareCount} shareReadStatus={flow.shareReadStatus} pending={flow.pending} failed={flow.failed} onCancel={flow.cancel} onConfirm={() => void flow.commit()} /> : null}</>;
 }
 beforeEach(() => { request.mockReset(); remove.mockClear(); vi.stubGlobal('fetch', request); });
@@ -80,6 +80,17 @@ it('blocks deletion and visibly reports failed share-state reads, then allows ca
   fireEvent.click(screen.getByText('Request delete'));
   expect(await screen.findByText(/1 pages being shared/)).toBeVisible();
   expect(screen.getByTestId('project-delete-confirm-accept')).toBeEnabled();
+});
+it('without a workspace context confirms with zero links and deletes without reading share-state', async () => {
+  render(<Harness workspaceContext={null} />);
+  fireEvent.click(screen.getByText('Request delete'));
+  const accept = screen.getByTestId('project-delete-confirm-accept');
+  expect(accept).toBeEnabled();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText(/pages being shared/)).toBeNull();
+  fireEvent.click(accept);
+  await waitFor(() => expect(remove).toHaveBeenCalledExactlyOnceWith('project'));
+  expect(request).not.toHaveBeenCalled();
 });
 it('canceling ignores a late history response and never deletes', async () => {
   let finish!: (response: Response) => void;
