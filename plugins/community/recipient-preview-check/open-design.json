@@ -1,0 +1,35 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "recipient-preview-check",
+  "title": "Recipient Preview Check",
+  "version": "0.1.0",
+  "description": "Check that a published preview shows its expected content in a fresh signed-out Chrome context before sharing.",
+  "license": "Apache-2.0",
+  "author": {
+    "name": "Cloudbrowser",
+    "url": "https://cloudbrowser.tv/"
+  },
+  "homepage": "https://github.com/nexu-io/open-design/tree/main/plugins/community/recipient-preview-check",
+  "compat": {
+    "agentSkills": [{ "path": "./SKILL.md" }]
+  },
+  "tags": ["share", "preview", "web", "qa"],
+  "od": {
+    "kind": "skill",
+    "taskKind": "tune-collab",
+    "mode": "refine",
+    "scenario": "recipient-preview-check",
+    "useCase": {
+      "query": {
+        "en": "Check what a signed-out recipient sees at {{previewUrl}}. The expected heading is {{expectedHeading}}.",
+        "zh-CN": "确认未登录的收件人打开 {{previewUrl}} 时看到的内容。预期标题是 {{expectedHeading}}。"
+      }
+    },
+    "inputs": [
+      { "name": "previewUrl", "type": "string", "required": true },
+      { "name": "expectedHeading", "type": "string", "required": true }
+    ],
+    "capabilities": ["prompt:inject", "subprocess", "network"]
+  }
+}

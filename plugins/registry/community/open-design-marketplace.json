@@ -2,14 +2,14 @@
   "$schema": "https://open-design.ai/schemas/marketplace.v1.json",
   "specVersion": "1.0.0",
   "name": "open-design-community",
-  "version": "0.2.10",
+  "version": "0.2.11",
   "owner": {
     "name": "OpenDesign Community",
     "url": "https://open-design.ai/marketplace/community"
   },
   "metadata": {
     "description": "Default community plugin registry seed. Entries here are discoverable by default but remain restricted until the user installs and trusts them.",
-    "version": "0.2.10"
+    "version": "0.2.11"
   },
   "plugins": [
     {
@@ -139,6 +139,32 @@
         "design-to-code"
       ],
       "description": "Hand an Open Design project off to OpenCode as an offline-complete bundle: a verbatim project mirror, the design system materialized with real font binaries, and a machine-enforced adherence config."
+    },
+    {
+      "name": "community/recipient-preview-check",
+      "title": "Recipient Preview Check",
+      "version": "0.1.0",
+      "source": "github:nexu-io/open-design@main/plugins/community/recipient-preview-check",
+      "publisher": {
+        "id": "cloudbrowser",
+        "github": "laotoutou",
+        "url": "https://cloudbrowser.tv/"
+      },
+      "homepage": "https://github.com/nexu-io/open-design/tree/main/plugins/community/recipient-preview-check",
+      "license": "Apache-2.0",
+      "capabilitiesSummary": [
+        "prompt:inject",
+        "subprocess",
+        "network"
+      ],
+      "tags": [
+        "community",
+        "share",
+        "preview",
+        "web",
+        "qa"
+      ],
+      "description": "Check that a published preview shows its expected content in a fresh signed-out Chrome context before sharing."
     }
   ]
 }
