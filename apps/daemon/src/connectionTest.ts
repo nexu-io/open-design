@@ -42,6 +42,7 @@ import { diagnoseClaudeCliFailure } from './claude-diagnostics.js';
 import { createCopilotStreamHandler } from './copilot-stream.js';
 import { createJsonEventStreamHandler } from './runtimes/json-event-stream.js';
 import { agentStdinPromptPayload } from './runtimes/chat-run-lifecycle.js';
+import { ensureDetectedRuntimeCapabilities } from './runtimes/detection.js';
 import { agentCliEnvForAgent, validateAgentCliEnv } from './app-config.js';
 import {
   antigravityAuthGuidance,
@@ -2581,6 +2582,9 @@ async function testAgentConnectionInternal(
     }
     let args: string[];
     try {
+      if (def.id === 'antigravity') {
+        await ensureDetectedRuntimeCapabilities(def.id, configuredAgentEnv);
+      }
       promptFile = await preparePromptFileForAgent(def, SMOKE_PROMPT, 'connection-test');
       args = def.buildArgs(
         SMOKE_PROMPT,

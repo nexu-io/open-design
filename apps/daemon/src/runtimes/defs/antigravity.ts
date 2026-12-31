@@ -10,9 +10,10 @@ import { dirname, join } from 'node:path';
 
 import { DEFAULT_MODEL_OPTION } from './shared.js';
 import { agentCapabilities } from '../capabilities.js';
-import type { RuntimeAgentDef } from '../types.js';
+import type { RuntimeAgentDef, RuntimeModelOption } from '../types.js';
 
 const ANTIGRAVITY_SKIP_PERMISSIONS_FLAG = '--dangerously-skip-permissions';
+const ANTIGRAVITY_MODEL_FLAG = '--model';
 
 // Headless runs use agy's documented stdin channel (agy >= 1.1.15):
 //   agy --input-format stream-json --output-format stream-json
@@ -36,33 +37,81 @@ export function encodeAntigravityStdinPrompt(prompt: string): string {
   return `${JSON.stringify({ event: 'user', message: { content: prompt } })}\n`;
 }
 
-// `agy` v1.0.3 still has no `--model` flag (upstream issue #35), but the
-// TUI's Switch-Model picker writes the choice to its settings.json, and
-// every headless `agy` invocation re-reads that file on startup — verified by
-// capturing the `--log-file` line `Propagating selected model override to
-// backend: label="<model>"`. So we can route OD's model picker through
-// settings.json: when the user picks a concrete model in Settings, the
-// daemon writes the label into agy's settings.json right before spawn,
-// and the resulting headless run uses that model.
+export function antigravitySupportsModelFlag(): boolean {
+  return Boolean(agentCapabilities.get('antigravity')?.modelFlag);
+}
+
+const ANSI_ESCAPE_RE = /\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])/g;
+const MODEL_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._/:@-]*$/;
+
+/**
+ * Parse `agy models` stdout (`<id>\t<label>` rows) into picker options.
+ * Prepends `DEFAULT_MODEL_OPTION` and returns `null` when no live models
+ * are parsed so callers fall back to `fallbackModels`.
+ */
+export function parseAntigravityModels(
+  stdout: string,
+): RuntimeModelOption[] | null {
+  const cleaned = String(stdout || '').replace(ANSI_ESCAPE_RE, '');
+  const lines = cleaned
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith('#'));
+  if (lines.length === 0) return null;
+
+  const out: RuntimeModelOption[] = [DEFAULT_MODEL_OPTION];
+  const seen = new Set<string>([DEFAULT_MODEL_OPTION.id]);
+
+  for (const line of lines) {
+    if (/^(fetching available models|available models|models)\b/i.test(line)) {
+      continue;
+    }
+
+    let id = '';
+    let label = '';
+    const tabIdx = line.indexOf('\t');
+    if (tabIdx > 0) {
+      id = line.slice(0, tabIdx).trim();
+      label = line.slice(tabIdx + 1).trim();
+    } else {
+      const spaceMatch = line.match(
+        /^([A-Za-z0-9][A-Za-z0-9._/:@-]*)(?:\s{2,}|\s+-\s+)(.+)$/,
+      );
+      if (spaceMatch) {
+        id = spaceMatch[1] ?? '';
+        label = (spaceMatch[2] ?? '').trim();
+      } else if (MODEL_ID_RE.test(line)) {
+        id = line;
+        label = line;
+      }
+    }
+
+    if (!id || !MODEL_ID_RE.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ id, label: label || id });
+  }
+
+  return out.length > 1 ? out : null;
+}
+
+// Legacy `agy` builds (v1.0.x) had no `--model` flag or `agy models`
+// subcommand (upstream issue #35), so the TUI's Switch-Model picker wrote
+// the display label to `~/.gemini/antigravity-cli/settings.json`. Modern `agy`
+// builds expose both `agy models` (discovered via `listModels`) and `--model`
+// (probed via `capabilityFlags`).
+//
+// When `--model` is supported, `buildArgs` forwards `--model <id>` directly per
+// invocation without modifying settings.json. Older builds without `--model`
+// still fall back to `writeAntigravityModelSelection` + `acquireAntigravityModelLock`.
 //
 // Two ids the picker exposes are special:
-//   - 'default'         : leave settings.json untouched, so agy keeps
-//                         whatever the user last picked in its own TUI.
-//                         (Respects user choice when they switch models
-//                         from `agy` directly.)
-//   - any other id      : the literal display label agy expects (e.g.
-//                         "Gemini 3.1 Pro (High)", "Claude Sonnet 4.6
-//                         (Thinking)"). We persist it before spawn.
+//   - 'default'         : pass no `--model` flag and leave settings.json
+//                         untouched so agy uses its own configured default.
+//   - any other id      : model id from `agy models` (when `--model` is
+//                         supported) or legacy display label in settings.json.
 //
-// `supportsCustomModel: false` because the label set is a server-side
-// enum — a typed id agy doesn't recognise resolves to a silent
-// `availableModels` cache miss + empty headless output, which surfaces
-// to the user as a generic "empty response" error.
-//
-// The 8 model labels mirror what `Switch Model` in agy's TUI lists for
-// consumer-tier accounts as of 2026-05-28. The set is small and stable
-// enough to ship statically until upstream adds a programmatic
-// `agy models` subcommand (also tracked under issue #35).
+// `supportsCustomModel: false` remains disabled because invalid model ids fail
+// against the server-side catalog.
 const ANTIGRAVITY_SETTINGS_PATH = join(
   homedir(),
   '.gemini',
@@ -199,6 +248,12 @@ export const antigravityAgentDef = {
   helpArgs: ['--help'],
   capabilityFlags: {
     [ANTIGRAVITY_SKIP_PERMISSIONS_FLAG]: 'skipPermissions',
+    [ANTIGRAVITY_MODEL_FLAG]: 'modelFlag',
+  },
+  listModels: {
+    args: ['models'],
+    timeoutMs: 15_000,
+    parse: parseAntigravityModels,
   },
   fallbackModels: [
     DEFAULT_MODEL_OPTION,
@@ -236,22 +291,31 @@ export const antigravityAgentDef = {
     options = {},
     runtimeContext = {},
   ) => {
-    if (options.model && options.model !== DEFAULT_MODEL_OPTION.id) {
+    const concreteModel =
+      options.model && options.model !== DEFAULT_MODEL_OPTION.id
+        ? options.model
+        : null;
+    const useModelFlag = antigravitySupportsModelFlag();
+
+    if (concreteModel && !useModelFlag) {
       writeAntigravityModelSelection(
-        options.model,
+        concreteModel,
         runtimeContext.antigravitySettingsPath,
       );
     }
     const args: string[] = [];
     // Always opt into `--log-file` when the daemon supplied a path: the
-    // model lock in server.ts waits for agy to log the settings.json model
-    // override there, and the connection test folds its tail into auth /
+    // legacy model lock in server.ts waits for agy to log the settings.json
+    // model override there, and the connection test folds its tail into auth /
     // quota classification.
     //
     // Flag order is load-bearing on agy: put `--log-file` first so
     // diagnostics (model override / auth / quota) land in the log.
     if (runtimeContext.agentLogFilePath) {
       args.push('--log-file', runtimeContext.agentLogFilePath);
+    }
+    if (concreteModel && useModelFlag) {
+      args.push(ANTIGRAVITY_MODEL_FLAG, concreteModel);
     }
     // Daemon-managed headless runs have no interactive approval channel.
     if (agentCapabilities.get('antigravity')?.skipPermissions) {

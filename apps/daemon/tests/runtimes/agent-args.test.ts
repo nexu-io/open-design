@@ -3,7 +3,10 @@ import { test } from 'vitest';
 import {
   AGENT_DEFS, aider, antigravity, assert, claude, codex, copilot, cursorAgent, deepseek, devin, detectAgents, grokBuild, join, kilo, kimi, kiro, mkdtempSync, opencode, pi, qoder, qwen, rmSync, spawnEnvForAgent, tmpdir, vibe, writeFileSync, chmodSync,
 } from './helpers/test-helpers.js';
-import { writeAntigravityModelSelection } from '../../src/runtimes/defs/antigravity.js';
+import {
+  parseAntigravityModels,
+  writeAntigravityModelSelection,
+} from '../../src/runtimes/defs/antigravity.js';
 import { parseOpenCodeModels } from '../../src/runtimes/defs/opencode.js';
 import { agentCapabilities } from '../../src/runtimes/capabilities.js';
 import {
@@ -782,6 +785,7 @@ test('antigravity gates non-interactive permission bypass on the detected CLI ca
   assert.deepEqual(antigravity.helpArgs, ['--help']);
   assert.deepEqual(antigravity.capabilityFlags, {
     '--dangerously-skip-permissions': 'skipPermissions',
+    '--model': 'modelFlag',
   });
   assert.deepEqual(antigravity.buildArgs('', [], [], {}), AGY_STREAM_JSON_ARGS);
 
@@ -885,6 +889,139 @@ test('antigravity persists model selection to agy settings.json', () => {
     const recovered = JSON.parse(readFileSync(corruptPath, 'utf8'));
     assert.equal(recovered.model, 'Gemini 3.5 Flash (Low)');
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('parseAntigravityModels parses live agy models output and falls back on empty output', () => {
+  const sample = [
+    'Fetching available models...',
+    '\x1B[36mgemini-4-neon-high\tGemini 4 Neon (High)\x1B[0m',
+    'gemini-4-neon-low\tGemini 4 Neon (Low)',
+    'gemini-4-neon-low\tDuplicate Ignored',
+    'claude-opus-5-5-high  Claude Opus 5.5 (High)',
+    'gemini-pro-orchestrator - Orchestrator (Carbon)',
+    'bare-model-id',
+  ].join('\n');
+
+  assert.deepEqual(parseAntigravityModels(sample), [
+    { id: 'default', label: 'Default (CLI config)' },
+    { id: 'gemini-4-neon-high', label: 'Gemini 4 Neon (High)' },
+    { id: 'gemini-4-neon-low', label: 'Gemini 4 Neon (Low)' },
+    { id: 'claude-opus-5-5-high', label: 'Claude Opus 5.5 (High)' },
+    { id: 'gemini-pro-orchestrator', label: 'Orchestrator (Carbon)' },
+    { id: 'bare-model-id', label: 'bare-model-id' },
+  ]);
+
+  assert.equal(parseAntigravityModels(''), null);
+  assert.equal(parseAntigravityModels('Fetching available models...\n'), null);
+  assert.equal(antigravity.listModels?.args.join(' '), 'models');
+  assert.equal(antigravity.listModels?.timeoutMs, 15_000);
+});
+
+test('antigravity passes --model before permission flags without touching settings.json when --model is supported', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'od-agy-model-flag-'));
+  const settingsPath = join(dir, 'settings.json');
+  agentCapabilities.set('antigravity', {
+    skipPermissions: true,
+    modelFlag: true,
+  });
+  try {
+    const withModel = antigravity.buildArgs(
+      'hi',
+      [],
+      [],
+      { model: 'gemini-4-neon-low' },
+      {
+        agentLogFilePath: '/tmp/od-agy-test.log',
+        antigravitySettingsPath: settingsPath,
+      },
+    );
+    assert.deepEqual(withModel, [
+      '--log-file',
+      '/tmp/od-agy-test.log',
+      '--model',
+      'gemini-4-neon-low',
+      '--dangerously-skip-permissions',
+      ...AGY_STREAM_JSON_ARGS,
+    ]);
+    assert.equal(existsSync(settingsPath), false);
+
+    const withDefault = antigravity.buildArgs(
+      'hi',
+      [],
+      [],
+      { model: 'default' },
+      {
+        agentLogFilePath: '/tmp/od-agy-test.log',
+        antigravitySettingsPath: settingsPath,
+      },
+    );
+    assert.equal(withDefault.includes('--model'), false);
+    assert.equal(existsSync(settingsPath), false);
+  } finally {
+    agentCapabilities.delete('antigravity');
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('detectAgents discovers live Antigravity models and --model capability from agy', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'od-agy-detect-'));
+  const runner = join(dir, 'agy-fake.cjs');
+  writeFileSync(
+    runner,
+    `
+const arg = process.argv[2];
+if (arg === '--version') {
+  console.log('1.5.25');
+  process.exit(0);
+}
+if (arg === '--help') {
+  console.log('Usage: agy [flags]\\n  --dangerously-skip-permissions\\n  --model\\n');
+  process.exit(0);
+}
+if (arg === 'models') {
+  console.error('Fetching available models...');
+  console.log('gemini-4-neon-high\\tGemini 4 Neon (High)');
+  console.log('claude-opus-5-5-low\\tClaude Opus 5.5 (Low)');
+  process.exit(0);
+}
+process.exit(1);
+`,
+  );
+  if (process.platform === 'win32') {
+    writeFileSync(
+      join(dir, 'agy.cmd'),
+      `@echo off\r\n"${process.execPath}" "${runner}" %*\r\n`,
+    );
+  } else {
+    const bin = join(dir, 'agy');
+    writeFileSync(bin, `#!/bin/sh\nexec "${process.execPath}" "${runner}" "$@"\n`);
+    chmodSync(bin, 0o755);
+  }
+
+  try {
+    agentCapabilities.delete('antigravity');
+    process.env.OD_AGENT_HOME = dir;
+    process.env.PATH = dir;
+
+    const agents = await detectAgents();
+    const detected = agents.find((agent) => agent.id === 'antigravity');
+    assert.ok(detected);
+    assert.equal(detected.available, true);
+    assert.equal(detected.version, '1.5.25');
+    assert.equal(detected.modelsSource, 'live');
+    assert.deepEqual(detected.models, [
+      { id: 'default', label: 'Default (CLI config)' },
+      { id: 'gemini-4-neon-high', label: 'Gemini 4 Neon (High)' },
+      { id: 'claude-opus-5-5-low', label: 'Claude Opus 5.5 (Low)' },
+    ]);
+    assert.deepEqual(agentCapabilities.get('antigravity'), {
+      skipPermissions: true,
+      modelFlag: true,
+    });
+  } finally {
+    agentCapabilities.delete('antigravity');
     rmSync(dir, { recursive: true, force: true });
   }
 });
