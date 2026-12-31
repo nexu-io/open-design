@@ -93,6 +93,19 @@ for (const path of ['profile', 'settings', 'resubmit'] as const) {
   });
 }
 
+test('automatic review counts visible styled prose but excludes hidden copy', async t => {
+  const h = await createHarness({ autoApproveEnabled: true });
+  t.after(h.cleanup);
+  for (const hidden of [true, false]) {
+    const { submission } = await h.service.uploadAndDeploy(author, {
+      ...bundle, description: '',
+      htmlContent: bundle.htmlContent.replace('</head>', '<style>main{display:grid}.menu{display:none}</style></head>')
+        .replace('<canvas>', `<p class="${hidden ? 'menu' : 'tour'}">${bundle.description}</p><canvas>`),
+    });
+    assert.equal(submission.moderationStatus, hidden ? 'pending' : 'approved');
+  }
+});
+
 test('short, duplicate and declined works wait for human review', async t => {
   const h = await setup(t, true);
   const short = await h.service.uploadAndDeploy(author, {
