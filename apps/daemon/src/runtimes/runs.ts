@@ -8,8 +8,8 @@ import {
   turnEndedByAskingUser,
 } from '@open-design/contracts';
 import {
+  captureProcessSnapshot,
   collectProcessTreePids,
-  listProcessSnapshots,
   stopProcesses,
 } from '@open-design/platform';
 import { normalizeMediaExecutionPolicyForRun } from '../media/policy.js';
@@ -51,6 +51,19 @@ export const TERMINAL_RUN_STATUSES = new Set(['succeeded', 'failed', 'canceled']
 /** How many host-recorded media failures one attempt keeps. A fan-out that
  *  fails wholesale is still one verdict; the list is evidence, not a log. */
 const MAX_RUN_MEDIA_TASK_FAILURES = 20;
+
+const TEARDOWN_SNAPSHOT_TIMEOUT_MS = 3_000;
+
+async function captureTeardownSnapshots(canRecover = () => true) {
+  // A transient query failure shouldn't block teardown, but retrying must
+  // stay bounded and a persistently unavailable snapshot cannot prove exit.
+  const capture = () => captureProcessSnapshot({ timeoutMs: TEARDOWN_SNAPSHOT_TIMEOUT_MS })
+    .catch(() => []);
+  const snapshots = await capture();
+  if (snapshots.length > 0 || !canRecover()) return snapshots;
+  const recovered = await capture();
+  return canRecover() ? recovered : [];
+}
 
 /**
  * Did the HOST itself watch a piece of this turn's declared work fail?
@@ -2315,26 +2328,27 @@ export function createChatRunService({
         };
       }
 
-      const initialSnapshots = await listProcessSnapshots();
+      // If an ownership read failed, a later snapshot cannot replace it
+      // once the child exited and its descendants may have been reparented.
+      const childIsAlive = () => !childHasExited(child);
+      const initialSnapshots = await captureTeardownSnapshots(childIsAlive);
       let enumerationVerified = initialSnapshots.length > 0;
-      let childExitedDuringGrace = childHasExited(child);
       if (gracefulWaitMs > 0) {
-        childExitedDuringGrace = await waitForChildExit(child, gracefulWaitMs);
-        if (!childExitedDuringGrace) closeRunStdin(run);
+        if (!(await waitForChildExit(child, gracefulWaitMs))) closeRunStdin(run);
       }
-      const refreshedSnapshots = await listProcessSnapshots();
+      const refreshedSnapshots = await captureTeardownSnapshots(childIsAlive);
       enumerationVerified &&= refreshedSnapshots.length > 0;
       const snapshots = [...initialSnapshots, ...refreshedSnapshots];
+      const childStillOwned = childIsAlive();
       const pids = collectProcessTreePids(snapshots, [child.pid])
-        .filter((pid) => !childExitedDuringGrace || pid !== child.pid);
-      const terminationPids = pids.length > 0 || childExitedDuringGrace
+        .filter((pid) => childStillOwned || pid !== child.pid);
+      const terminationPids = pids.length > 0 || !childStillOwned
         ? pids
         : [child.pid];
-      const childStillOwned = !childExitedDuringGrace && !childHasExited(child);
       const onSignal = (pid) => { if (childStillOwned && pid === child.pid) reportChildSignal(); };
       const result = await stopProcesses(terminationPids, { termGraceMs, killGraceMs, onSignal });
 
-      const verificationSnapshots = await listProcessSnapshots();
+      const verificationSnapshots = await captureTeardownSnapshots();
       enumerationVerified &&= verificationSnapshots.length > 0;
       const livePids = new Set(verificationSnapshots.map((snapshot) => snapshot.pid));
       let remainingPids = collectProcessTreePids(
@@ -2353,7 +2367,7 @@ export function createChatRunService({
           onSignal,
         });
         forcedPids = [...new Set([...forcedPids, ...followUp.forcedPids])];
-        const finalSnapshots = await listProcessSnapshots();
+        const finalSnapshots = await captureTeardownSnapshots();
         enumerationVerified &&= finalSnapshots.length > 0;
         const finalLivePids = new Set(finalSnapshots.map((snapshot) => snapshot.pid));
         remainingPids = collectProcessTreePids(

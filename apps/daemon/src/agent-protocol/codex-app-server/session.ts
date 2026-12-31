@@ -235,6 +235,9 @@ export function attachCodexAppServerSession(
     if (fatalReported || aborted) return;
     fatalReported = true;
     onAgentEvent({ type: 'error', message });
+    // A failed handshake has no turn that could send turn/completed. The
+    // daemon has already received the error and is waiting for this child.
+    if (!promptSent) shutdown();
   }
 
   function startTurn(): void {
