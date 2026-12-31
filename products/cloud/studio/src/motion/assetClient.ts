@@ -111,6 +111,7 @@ type LibraryUploadOptions = {
   modality?: 'video';
   signal?: AbortSignal;
   onProgress?: (update: CloudFileUploadProgress) => void;
+  directTimeoutMs?: number;
   /** Optional same-origin staging for new, single-part assets when the direct PUT fails. */
   stageFallback?: (file: File, mimeType: string, signal?: AbortSignal) => Promise<{ uploadId: string; requestId: string }>;
 };
@@ -128,7 +129,7 @@ function isConfirmedLibraryAsset(asset: LibraryAsset | undefined, modality?: 'vi
     && asset.versions.some(version => version?.id === asset.currentVersionId));
 }
 
-export async function uploadLibraryAsset(file: File, { assetId, parentVersionId, modality, signal, onProgress, stageFallback }: LibraryUploadOptions = {}) {
+export async function uploadLibraryAsset(file: File, { assetId, parentVersionId, modality, signal, onProgress, stageFallback, directTimeoutMs }: LibraryUploadOptions = {}) {
   if (file.size > MAX_ASSET_BYTES) throw new AssetUploadError('rejected', 'size');
   if (!file.size) throw new AssetUploadError('rejected', 'unreadable');
   if (file.type === 'image/svg+xml' || /\.svgz?$/i.test(file.name)) {
@@ -136,7 +137,7 @@ export async function uploadLibraryAsset(file: File, { assetId, parentVersionId,
   }
   // The cloud API has no single-request library upload; it stores bytes through upload tickets.
   if (await resolvePendingCloudDisklessMode()) {
-    return uploadCloudLibraryAsset(file, { assetId, parentVersionId, modality, signal, onProgress, stageFallback });
+    return uploadCloudLibraryAsset(file, { assetId, parentVersionId, modality, signal, onProgress, stageFallback, directTimeoutMs });
   }
   const query = new URLSearchParams({ requestId: crypto.randomUUID() });
   if (assetId) query.set('assetId', assetId);
@@ -174,7 +175,7 @@ function committedFailure(data: ConfirmUploadPayload) {
  */
 async function uploadCloudLibraryAsset(
   file: File,
-  { assetId, parentVersionId, modality, signal, onProgress, stageFallback }: LibraryUploadOptions,
+  { assetId, parentVersionId, modality, signal, onProgress, stageFallback, directTimeoutMs }: LibraryUploadOptions,
 ): Promise<LibraryAsset> {
   if (signal?.aborted) throw new AssetUploadError('rejected');
   const mimeType = inferUploadMimeType(file);
@@ -260,7 +261,14 @@ async function uploadCloudLibraryAsset(
         onProgress,
         signal,
       })
-    : await uploadSingleToTicket({ ticket: ticketData, file, mimeType, onProgress, signal });
+    : await uploadSingleToTicket({
+        ticket: ticketData, file, mimeType, onProgress,
+        // Bound the storage PUT separately so a stalled connection can use
+        // the same-origin fallback without cancelling the entire operation.
+        signal: stageFallback && signal && directTimeoutMs
+          ? AbortSignal.any([signal, AbortSignal.timeout(directTimeoutMs)])
+          : signal,
+      });
   if (!transfer.ok) {
     if (!multipartTicket || signal?.aborted || transfer.category === 'too_large') {
       if (multipartTicket) clearResume();
@@ -282,6 +290,7 @@ async function uploadCloudLibraryAsset(
   }
   if (multipartTicket) clearResume();
 
+  onProgress?.({ phase: 'processing', progress: 100 });
   const confirmBody = { name: file.name, requestId, ...(parentVersionId ? { parentVersionId } : {}) };
   const deadline = Date.now() + UPLOAD_COMMIT_MAX_WAIT_MS;
   let committed: ConfirmUploadPayload;

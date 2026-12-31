@@ -8,6 +8,12 @@
   --motion-font-serif: "DM Serif Text", Georgia, "Songti SC", serif;
   --motion-creation-home-title-size: clamp(32px, 3.5cqi, 40px);
   --motion-creation-home-accent: #81fc58;
+  --motion-creation-showcase-shadow: #000;
+  --motion-creation-showcase-prototype: #121315;
+  --motion-creation-showcase-prototype-key: #cefe64;
+  --motion-creation-showcase-prototype-backdrop: radial-gradient(ellipse at 57% 100%,#9395a9,transparent 70%),linear-gradient(125deg,#34383d,#747c89 46%,#383745);
+  --motion-creation-showcase-focus: #9ecbff;
+  --motion-creation-showcase-game-title: #40ff45;
   --motion-creation-home-accent-ink: #1c2b15;
   --motion-creation-home-border: linear-gradient(35deg, #a8cbb66b, #62776c44 50%, #8da89a55);
   --motion-creation-home-game-border: linear-gradient(35deg, #d5f7bf99, #769f7055 38%, #8db7c833 75%, #cae3d666);

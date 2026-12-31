@@ -423,3 +423,32 @@
   .om-sa-starter-grid { grid-template-columns: minmax(0, 1fr); }
   .om-sa-tile-art { width: 40%; }
 }
+
+.om-home-updates {
+  width: 100%;
+  min-width: 0;
+  margin-top: 36px;
+}
+.om-home-updates > h2 {
+  margin: 0 0 20px;
+  color: var(--motion-strong);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+  text-align: start;
+}
+@media (min-width: 1101px) {
+  .om-creation-models .om-home-model-featured-title {
+    font-size: clamp(22px, 2vw, 34px);
+  }
+}
+.om-creation-models > .om-home-card {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+}
+.om-creation-models .motion-brand-lockup--responsive {
+  aspect-ratio: 1;
+  mask-image: url('../../../packages/design-system/brand/loading-mark.svg');
+}

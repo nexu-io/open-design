@@ -5252,7 +5252,7 @@ export function SuperAgentWorkspace({
             onOpenAgentSettings={onOpenAgentSettings}
             onOpenRuntimeSettings={openRuntimes}
             onOpenModelSettings={onOpenModelSettings}
-            onOpenGameStudio={onOpenGameStudio ? () => onOpenGameStudio() : undefined}
+            onOpenGameStudio={onOpenGameStudio}
             onOpenModelHub={onOpenModelHub}
             homeTemplates={homeTemplates && <SectionErrorBoundary section="super-agent-home-templates">{homeTemplates}</SectionErrorBoundary>}
             onError={message => showToast(message)}

@@ -521,7 +521,7 @@ export function ConversationStream({
   onOpenAgentSettings: () => void;
   onOpenRuntimeSettings?: () => void;
   onOpenModelSettings?: () => void;
-  onOpenGameStudio?: () => void;
+  onOpenGameStudio?: (gameId?: string) => void;
   onOpenModelHub?: (id: string) => void;
   homeTemplates?: ReactNode;
   onOpenMcp?: () => void;
@@ -3795,6 +3795,24 @@ export function ConversationStream({
             </Suspense>
           ) : (
             <CreationHome
+              onOpenGame={onOpenGameStudio}
+              onMotionRemix={({ id, name, poster, prompt }) => {
+                const item = { kind: 'motion-template' as const, id, title: name, previewUrl: poster };
+                const keepResource = (resource: SuperAgentResourceAttachment) => !isExplicitProjectTemplate(resource);
+                if (attachmentsRef.current.filter(keepResource).length >= MAX_TURN_ATTACHMENTS) {
+                  onError(t('Remove an attachment to make room for the template.'));
+                  return;
+                }
+                for (const mention of composerRef.current?.getSnapshot().mentions ?? []) {
+                  if (isExplicitProjectTemplate(mention)) composerRef.current?.removeMentionByKey(resourceKey(mention));
+                }
+                setCreationType('agent');
+                applyHomeExample(prompt);
+                updatePickedResources([...attachmentsRef.current.filter(keepResource), item]);
+                // The next example should replace this starter and keep the user's uploads.
+                autoSampleKeyRef.current = resourceKey(item);
+                handleApplyTemplate({ remix: true });
+              }}
               active={active}
               templates={homeTemplates}
               onModeIntent={() => {

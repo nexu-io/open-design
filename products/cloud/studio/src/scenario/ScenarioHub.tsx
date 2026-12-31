@@ -74,7 +74,13 @@ const LazySkillsPage = lazy(() =>
   ]).then(([module]) => ({ default: module.SkillsPage })),
 );
 
+function uploadedHeroPhoto(uploaded: UploadedSeedReference): HeroPhotoState {
+  const { assetId, versionId } = uploaded.reference;
+  return { previewUrl: assetMediaUrl(assetId, versionId), uploaded, uploading: false, name: uploaded.name };
+}
+
 export type AdsStudioDraft = {
+  incomingPhoto?: UploadedSeedReference;
   brief: RefObject<{
     heroUrl: string;
     editedSinceGuestSave?: boolean;
@@ -234,6 +240,13 @@ export function ScenarioHub({
   const [heroSubmitting, setHeroSubmitting] = useState(false);
   const [heroDragOver, setHeroDragOver] = useState(false);
   const [heroPhoto, setHeroPhoto] = useState<HeroPhotoState | null>(null);
+  useLayoutEffect(() => {
+    if (!active || !isMarketingRoute || !draft?.incomingPhoto) return;
+    setHeroPhoto(uploadedHeroPhoto(draft.incomingPhoto));
+    delete draft.incomingPhoto;
+    hubScrollRef.current?.scrollTo?.({ top: 0 });
+  }, [active, isMarketingRoute, draft]);
+
   const heroPhotoInputRef = useRef<HTMLInputElement>(null);
   const heroInputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -586,12 +599,7 @@ export function ScenarioHub({
     setHeroRecreateTarget(null);
     setHeroStyleTemplate(template);
     if (uploadedRef) {
-      setHeroPhoto({
-        previewUrl: assetMediaUrl(uploadedRef.reference.assetId, uploadedRef.reference.versionId),
-        uploaded: uploadedRef,
-        uploading: false,
-        name: uploadedRef.name,
-      });
+      setHeroPhoto(uploadedHeroPhoto(uploadedRef));
     }
     const kitActionMode = resolveFullKitStyleActionMode({
       cloudGuest,

@@ -19,13 +19,14 @@ export function useSeedanceImpression(
   surface: 'rail' | 'community',
   enabled: boolean,
   position?: number,
+  page: 'explore' | 'home' = 'explore',
 ) {
   const ref = useRef<HTMLDivElement>(null);
   const rail = surface === 'rail';
   useCardImpressions(ref, SEEDANCE_HUB, enabled, surface, id => {
     if (id !== SEEDANCE_HUB) return true;
     const element = rail ? 'card' : 'detail';
-    send('surface_view', {
+    if (page === 'explore') send('surface_view', {
       page_name: rail ? 'explore' : 'model_hub',
       area: rail ? 'explore_featured' : 'hub_header',
       element,
@@ -33,7 +34,7 @@ export function useSeedanceImpression(
       ...(position !== undefined ? { position } : {}),
     });
     trackV2ElementViewed({
-      page: 'explore',
+      page,
       area: rail ? 'home_model_rail' : 'hub_header',
       // V2 views have no option_value. Use the bounded element key for the model.
       element: 'seedance_2_6',

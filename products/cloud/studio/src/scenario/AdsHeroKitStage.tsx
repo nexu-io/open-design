@@ -125,14 +125,18 @@ const TECH_SLOT_META: readonly [SlotMeta, SlotMeta, SlotMeta, SlotMeta, SlotMeta
 
 export function AdsHeroKitStage({
   active = true,
+  expandedSample,
+  launchPreview,
   onActiveCaseChange,
 }: {
   active?: boolean;
+  expandedSample?: string;
+  launchPreview?: { src: string; poster: string };
   onActiveCaseChange?: (caseId: string) => void;
 }) {
   const { t } = useI18n();
 
-  const [caseIdx, setCaseIdx] = useState(0);
+  const [caseIdx, setCaseIdx] = useState(() => Math.max(0, KIT_CASES.findIndex(item => item.id === expandedSample)));
   const [introExpanded, setIntroExpanded] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [pinned, setPinned] = useState(false);
@@ -143,8 +147,9 @@ export function AdsHeroKitStage({
   const activeVideoRef = useRef<HTMLVideoElement | null>(null);
   const fadeTimerRef = useRef<number | null>(null);
 
-  const expanded = introExpanded || hovered || pinned;
+  const expanded = !!expandedSample || introExpanded || hovered || pinned;
   const activeCase = KIT_CASES[caseIdx] ?? KIT_CASES[0];
+  const launchSrc = launchPreview?.src ?? activeCase.pdpVideo;
   const reducedMotion = prefersReducedMotion();
   const shouldAutoPlayVideo = active && !reducedMotion;
   const heroFetchPriority = active ? 'high' : 'low';
@@ -155,6 +160,7 @@ export function AdsHeroKitStage({
 
   // Auto-unfold smoothly whenever entering / switching into Ads Studio
   useEffect(() => {
+    if (expandedSample) return;
     if (!active) {
       setIntroExpanded(false);
       setHovered(false);
@@ -171,7 +177,7 @@ export function AdsHeroKitStage({
       reducedMotion ? 0 : 220,
     );
     return () => window.clearTimeout(timer);
-  }, [active]);
+  }, [active, expandedSample]);
 
   // Once the user takes an active action (pointer outside stage, scroll, typing), hand control back to hover
   useEffect(() => {
@@ -260,11 +266,11 @@ export function AdsHeroKitStage({
     return () => {
       document.removeEventListener('visibilitychange', syncPlayback);
     };
-  }, [shouldAutoPlayVideo, activeCase.video, activeCase.pdpVideo]);
+  }, [shouldAutoPlayVideo, activeCase.video, launchSrc]);
 
   // Gently pre-warm Case 2/3 WebP images and posters during browser idle time (never videos)
   useEffect(() => {
-    if (!active || typeof window === 'undefined') return;
+    if (expandedSample || !active || typeof window === 'undefined') return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
     if (connection?.saveData) return;
 
@@ -293,7 +299,7 @@ export function AdsHeroKitStage({
         window.cancelIdleCallback(idleHandle);
       }
     };
-  }, [active]);
+  }, [active, expandedSample]);
 
   // Quiet auto-cycle while stacked; pauses immediately when inactive, expanded, or hovering thumbnails
   useEffect(() => {
@@ -340,6 +346,7 @@ export function AdsHeroKitStage({
     setHovered(false);
   };
   const handlePinFromMaterial = () => {
+    if (expandedSample) return;
     setIntroExpanded(false);
     if (!pinned) {
       reportAdsClick('ads_hero', 'expand_preview', { filterValue: activeCase.id });
@@ -417,12 +424,12 @@ export function AdsHeroKitStage({
 
               <div className="om-kit-piece" data-slot="1" onClick={handlePinFromMaterial}>
                 <div className="om-kit-media-box">
-                  {activeCase.pdpVideo ? (
+                  {launchSrc ? (
                     <video
                       ref={activeVideoRef}
-                      key={activeCase.pdpVideo}
-                      src={activeCase.pdpVideo}
-                      poster={activeCase.pdpPoster}
+                      key={launchSrc}
+                      src={launchSrc}
+                      poster={launchPreview?.poster ?? activeCase.pdpPoster}
                       autoPlay={shouldAutoPlayVideo}
                       loop
                       muted
@@ -532,6 +539,7 @@ export function AdsHeroKitStage({
       </div>
 
       {/* Micro Product Thumbnail Dock + Quiet Auto-Cycle Progress */}
+      {!expandedSample && (
       <div
         className="om-kit-thumb-dock"
         role="tablist"
@@ -576,6 +584,7 @@ export function AdsHeroKitStage({
           );
         })}
       </div>
+      )}
     </div>
   );
 }

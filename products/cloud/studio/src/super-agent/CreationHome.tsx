@@ -1,5 +1,6 @@
+import type { MotionRemix } from './StudioShowcase';
 import { MediaThreadSkeleton } from './MediaThreadSkeleton';
-import { Activity, Suspense, useEffect, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
+import { Activity, lazy, Suspense, useEffect, useState, type ComponentProps, type ReactNode, type RefObject } from 'react';
 import { Button } from 'open-design-ui/button';
 import type { SuperAgentDesignModuleId } from '../../../shared/super-agent';
 import { prioritizeVisibleCovers } from './prioritizeVisibleCovers';
@@ -24,6 +25,8 @@ import { useGuestAction } from '../motion/useStudioDraftBoundary';
 import { hasPendingGuestStudioAutoSubmit, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 import './creationHome.css';
 import { RiArrowRightUpLine } from 'open-design-ui/icons';
+
+const HomeShowcase = lazy(() => import('./HomeShowcase'));
 
 // Only the creation home uses asset studios. The standalone Game host supplies its own home.
 const HomeMediaComposer = preloadableLazyWithChunkReload(async () => {
@@ -73,7 +76,7 @@ export function CreationHome(props: ComponentProps<typeof CreationLanding> | { c
   return <CreationLanding {...props} />;
 }
 
-function CreationLanding({ active, composer, media, examples, templates, onModeIntent, onHomePrompt, onEnterMode, onOpenModelHub }: {
+function CreationLanding({ active, composer, media, examples, templates, onModeIntent, onHomePrompt, onEnterMode, onOpenModelHub, onOpenGame, onMotionRemix }: {
   active: boolean;
   composer: ReactNode;
   media?: {
@@ -89,6 +92,8 @@ function CreationLanding({ active, composer, media, examples, templates, onModeI
   templates: ReactNode;
   onModeIntent?: () => void;
   onHomePrompt: (prompt: string) => void;
+  onOpenGame?: (id?: string) => void;
+  onMotionRemix?: MotionRemix;
   onOpenModelHub?: (id: string) => void;
   onEnterMode: (mode: SuperAgentCreationModeId, designModule?: SuperAgentDesignModuleId, patch?: Partial<ModeComposerOptions>) => void;
 }) {
@@ -209,6 +214,10 @@ function CreationLanding({ active, composer, media, examples, templates, onModeI
           </Button>
         ))}
       </div>
+      <Suspense fallback={null}>
+        <HomeShowcase active={active} onOpenModelHub={onOpenModelHub} onOpenGame={onOpenGame}
+          onMotionRemix={onMotionRemix} onPrototype={onHomePrompt} />
+      </Suspense>
       {templates}
     </div>
   );

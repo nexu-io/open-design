@@ -178,8 +178,9 @@ export function mergeSocialHandoffAttachments(
   resourceKey: (att: Pick<SuperAgentResourceAttachment, 'kind' | 'id' | 'versionId'>) => string,
 ): SuperAgentResourceAttachment[] {
   const incomingHasSocial = (incoming ?? []).some(att => att.kind === 'social-template');
+  // Replace the previous video starter before the workspace caps attachments.
   const next: SuperAgentResourceAttachment[] = keepExisting
-    ? (incomingHasSocial ? existing.filter(att => att.kind !== 'social-template') : [...existing])
+    ? (incomingHasSocial ? existing.filter(att => att.kind !== 'social-template' && att.kind !== 'motion-template') : [...existing])
     : [];
   for (const att of incoming ?? []) {
     if (!next.some(item => resourceKey(item) === resourceKey(att))) {

@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useSkillPreview } from './useSkillPreview';
 
 /** Silent hover playback with an optional fallback for previews without a poster. */
-export function AssetHoverVideo({ src, className = 'om-asset-hover-video', fallback }: {
+export function AssetHoverVideo({ src, className = 'om-asset-hover-video', fallback, onEnded }: {
   src: string;
   className?: string;
   fallback?: ReactNode;
+  onEnded?: () => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false), [failed, setFailed] = useState(false);
@@ -31,7 +32,7 @@ export function AssetHoverVideo({ src, className = 'om-asset-hover-video', fallb
     };
   }, [videoSource, failed]);
   if (failed && fallback) return fallback;
-  return <video ref={video} className={className} muted loop playsInline preload="auto" aria-hidden="true"
+  return <video ref={video} className={className} muted loop={!onEnded} onEnded={onEnded} playsInline preload="auto" aria-hidden="true"
     data-playing={playing && !failed || undefined}
     style={{
       visibility: playing && !failed ? 'visible' : 'hidden',

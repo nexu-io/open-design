@@ -1,0 +1,91 @@
+.game-showcase.showcase-row { gap: 0; }
+.game-showcase .showcase-copy { width: 28%; padding: 1.25cqw 1.4cqw 1.4cqw 1.4cqw; }
+.game-showcase #home-game-heading {
+  margin: 0;
+  font-size: clamp(18px, 2.36cqw, 36px);
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: -.035em;
+  color: var(--motion-neutral-n0);
+}
+.game-showcase .showcase-copy span { margin-top: 1.25cqw; font-size: clamp(13px, 1.46cqw, 18px); }
+.game-stage {
+  --sea: color-mix(in srgb, var(--motion-brand) 34%, var(--motion-game-hero-blue));
+  --ink: var(--motion-game-hero-night);
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  min-width: 0;
+  aspect-ratio: 604 / 218;
+  container-type: inline-size;
+  border-radius: 14px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle, color-mix(in srgb, white 12%, transparent) .8px, transparent 1px) 0 0 / 14px 14px,
+    radial-gradient(ellipse at 50% 115%, var(--sea), transparent 64%),
+    radial-gradient(ellipse at 50% -18%, color-mix(in srgb, var(--sea) 55%, var(--ink)), transparent 74%),
+    color-mix(in srgb, var(--ink) 80%, var(--sea));
+}
+.game-deck { position: absolute; inset: 0; perspective: 149cqw; touch-action: pan-y pinch-zoom; user-select: none; }
+.game-stage button { min-width: 0; min-height: 0; padding: 0; border: none; background: transparent; cursor: pointer; }
+.game-stage .game-slide {
+  position: absolute;
+  width: 51.32%;
+  height: 78.44%;
+  left: 24.34%;
+  top: 8.26%;
+  border-radius: 2cqw;
+  overflow: hidden;
+  box-shadow: 0 1.6cqw 4cqw color-mix(in srgb, black 60%, transparent);
+  transition: transform .45s ease, filter .4s, opacity .32s;
+}
+.game-slide img, .game-slide video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.game-slide[data-offset="0"] { z-index: 2; border: 1px solid color-mix(in srgb, white 44%, transparent); }
+.game-slide[data-offset="-1"] { transform: translateX(-42.25%) rotateY(31deg) scale(.8); }
+.game-slide[data-offset="1"] { transform: translateX(42.25%) rotateY(-31deg) scale(.8); }
+.game-slide:not([data-offset="0"]) { filter: brightness(.78); }
+.game-slide:not([data-offset="0"]):hover { filter: brightness(1); }
+.game-slide[aria-hidden="true"] { opacity: 0; pointer-events: none; transform: scale(.62); }
+.game-stage .game-step {
+  position: absolute;
+  top: 48%;
+  left: 2.32%;
+  transform: translateY(-50%);
+  width: clamp(26px, 5.3cqw, 42px);
+  height: auto;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, white 30%, transparent);
+  color: var(--motion-neutral-n0);
+  background: color-mix(in srgb, var(--motion-creation-showcase-prototype) 93%, transparent);
+}
+.game-stage .game-step[data-dir="1"] { left: auto; right: 2.32%; }
+.game-stage .game-step:hover { background: var(--motion-neutral-n10); }
+.game-dots { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); display: flex; }
+.game-dots button { display: grid; place-items: center; width: auto; height: 4.45cqw; padding: 0 .45cqw; }
+.game-dots button::after { content: ''; width: .83cqw; height: .83cqw; border-radius: 1cqw; background: color-mix(in srgb, white 40%, transparent); transition: width .3s; }
+.game-dots button[aria-pressed=true]::after { width: 2.5cqw; background: white; }
+.game-stage button:focus-visible { outline: 2px solid var(--motion-creation-showcase-game-title); outline-offset: -2px; }
+@container showcase (max-width: 620px) {
+  .game-showcase .game-stage { width: 100%; flex: none; }
+  .game-showcase .showcase-copy { width: 100%; padding: 2px 2px 14px; gap: 0 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .game-stage .game-slide, .game-dots button::after { transition: none; }
+}
+.game-slide .game-try {
+  position: absolute;
+  right: 5%;
+  bottom: 8%;
+  padding: .5em 1em;
+  border-radius: 2em;
+  background: var(--motion-creation-showcase-game-title);
+  color: var(--motion-creation-showcase-shadow);
+  font-size: clamp(11px, 2cqw, 15px);
+  font-weight: 650;
+  line-height: 1;
+  opacity: 0;
+}
+.game-slide:is(:hover,:focus-visible) .game-try { opacity: 1; }

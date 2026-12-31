@@ -76,8 +76,8 @@ describe('Explore performance and media delivery budgets', () => {
     expect(sidebarCss).toContain('.om-home-topnav-placeholder');
   });
 
-  it('defers HomeLanding ambient model-card preview videos until after window load and idle', () => {
-    const source = readRepoFile('studio/src/motion/HomeLanding.tsx');
+  it('defers ambient model-card preview videos until after window load and idle', () => {
+    const source = readRepoFile('studio/src/motion/FeaturedModelRail.tsx');
     expect(source).toContain('requestIdleCallback');
     expect(source).toContain("document.readyState === 'complete'");
   });

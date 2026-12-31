@@ -6,6 +6,7 @@ import { assetMediaUrl } from '../../../shared/asset-library';
 import type { SignupGrantUsage } from '../../../shared/signup-grant';
 import { I18nProvider } from '../i18n/I18n';
 import { WorkspaceChromeContext, type WorkspaceChrome } from '../motion/WorkspaceChromeContext';
+import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { clearAdsHeroGuestDraft, clearAdsStudioSeed, consumeAdsHeroGuestDraft } from './adsStudioSeed';
 
@@ -13,6 +14,7 @@ import { clearAdsHeroGuestDraft, clearAdsStudioSeed, consumeAdsHeroGuestDraft } 
 
 const hubMockState = vi.hoisted(() => ({
   cloudGuest: false,
+  hydrating: false,
   accountEpoch: 0,
   uploadLibraryAsset: vi.fn(),
   account: null as {
@@ -33,6 +35,7 @@ vi.mock('../utils/cloudRuntime', async importOriginal => {
   return {
     ...actual,
     useIsKnownCloudGuest: () => hubMockState.cloudGuest,
+    useIsCloudAuthHydrating: () => hubMockState.hydrating,
     usePrivateCacheEpoch: () => hubMockState.accountEpoch,
   };
 });
@@ -57,7 +60,10 @@ vi.mock('../super-agent/StudioLauncherModelPicker', () => ({
   ),
 }));
 
-import { ScenarioHub } from './ScenarioHub';
+import { ScenarioHub, type AdsStudioDraft } from './ScenarioHub';
+import { AdsPhotoHandoff } from './AdsPhotoHandoff';
+import { ProductPhotoButton } from '../super-agent/ProductPhotoButton';
+import { AssetUploadError } from '../motion/assetUploadError';
 import { heroSignupGrantGuidance, productUrlGuidance } from './adsStudioSeed';
 
 function makeChrome(overrides: Partial<WorkspaceChrome> = {}): WorkspaceChrome {
@@ -76,6 +82,7 @@ describe('ScenarioHub review regressions', () => {
 
   beforeEach(() => {
     hubMockState.cloudGuest = false;
+    hubMockState.hydrating = false;
     hubMockState.accountEpoch = 0;
     hubMockState.account = null;
     hubMockState.uploadLibraryAsset.mockReset();
@@ -104,12 +111,14 @@ describe('ScenarioHub review regressions', () => {
     vi.restoreAllMocks();
   });
 
-  async function renderHub(chrome: WorkspaceChrome) {
+  async function renderHub(chrome: WorkspaceChrome, draft?: AdsStudioDraft) {
     await act(async () => {
       root.render(
         <I18nProvider initialLocale="en">
           <WorkspaceChromeContext.Provider value={chrome}>
             <ScenarioHub
+              draft={draft}
+              isMarketingRoute={!!draft}
               category={null}
               active
               onCategory={vi.fn()}
@@ -123,6 +132,165 @@ describe('ScenarioHub review regressions', () => {
       await Promise.resolve();
     });
   }
+
+  it('opens Ads with the uploaded product after confirmation and only sends on submit', async () => {
+    const draft: AdsStudioDraft = { brief: { current: null }, template: { current: null } };
+    const chrome = makeChrome();
+    const handoff = vi.fn((photo: NonNullable<AdsStudioDraft['incomingPhoto']>) => {
+      draft.incomingPhoto = photo;
+    });
+    const file = new File(['test'], 'product.png', { type: 'image/png' });
+    const asset = { id: 'product', currentVersionId: 'v1', name: file.name, modality: 'image' };
+    const upload = Promise.withResolvers<typeof asset>();
+    hubMockState.uploadLibraryAsset.mockReturnValue(upload.promise);
+    await act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <AdsPhotoHandoff.Provider value={handoff}><ProductPhotoButton active /></AdsPhotoHandoff.Provider>
+      </I18nProvider>,
+    ));
+    const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [file] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(handoff).not.toHaveBeenCalled();
+    expect(host.querySelector('button')?.disabled).toBe(true);
+    await act(async () => upload.resolve(asset));
+    expect(handoff).toHaveBeenCalledOnce();
+    await renderHub(chrome, draft);
+    expect(draft.incomingPhoto).toBeUndefined();
+    expect(host.querySelector('.om-sume-file-chip-thumb')?.getAttribute('src')).toBe(assetMediaUrl('product', 'v1'));
+    expect(hubMockState.uploadLibraryAsset).toHaveBeenCalledOnce();
+    expect(chrome.openInSuperAgent).not.toHaveBeenCalled();
+    await act(async () => host.querySelector<HTMLButtonElement>('.om-sume-submit-btn')!.click());
+    expect(chrome.openInSuperAgent).toHaveBeenCalledWith(expect.objectContaining({
+      attachments: expect.arrayContaining([expect.objectContaining({ id: 'product', versionId: 'v1' })]),
+    }));
+  });
+
+  it.each(['popup', 'redirect', 'cancel'])('handles a cold guest choosing a product photo before sign-in via %s', async mode => {
+    const handoff = vi.fn();
+    const file = new File(['product'], 'photo.png', { type: 'image/png' });
+    const requests: EntitlementModalRequest[] = [];
+    const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
+    const renderPicker = () => act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <AdsPhotoHandoff.Provider value={handoff}><ProductPhotoButton active /></AdsPhotoHandoff.Provider>
+      </I18nProvider>,
+    ));
+    try {
+      hubMockState.hydrating = true;
+      hubMockState.uploadLibraryAsset.mockResolvedValue({ id: 'photo', currentVersionId: 'v1' });
+      await renderPicker();
+      const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
+      Object.defineProperty(input, 'files', { value: [file] });
+      await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+      expect(requests).toHaveLength(0);
+      hubMockState.hydrating = false;
+      hubMockState.cloudGuest = true;
+      await renderPicker();
+      expect(requests).toHaveLength(1);
+      expect(host.querySelector('button')?.disabled).toBe(false);
+      expect(hubMockState.uploadLibraryAsset).not.toHaveBeenCalled();
+      // Embedded login also saves the draft before completing on this page.
+      requests[0].onBeforeAuthRedirect!();
+      if (mode === 'redirect') {
+        window.dispatchEvent(new Event('pagehide'));
+        await act(async () => root.render(null));
+      } else if (mode === 'cancel') {
+        requests[0].onAuthCancel?.();
+      }
+      hubMockState.cloudGuest = false;
+      await renderPicker();
+      expect(hubMockState.uploadLibraryAsset).not.toHaveBeenCalled();
+      if (mode !== 'redirect') expect(document.querySelector('.hf-toast-viewport')).toBeNull();
+      if (mode === 'popup') {
+        await act(async () => { await requests[0].onAuthSuccess!(); });
+        expect(hubMockState.uploadLibraryAsset).toHaveBeenCalledExactlyOnceWith(file, expect.anything());
+        expect(handoff).toHaveBeenCalledOnce();
+      } else if (mode === 'redirect') {
+        const retry = document.querySelector<HTMLButtonElement>('.hf-toast-viewport button')!;
+        const pick = vi.spyOn(host.querySelector<HTMLInputElement>('input[type=file]')!, 'click');
+        await act(async () => retry.click());
+        expect(pick).toHaveBeenCalledOnce();
+        expect(handoff).not.toHaveBeenCalled();
+      } else {
+        expect(handoff).not.toHaveBeenCalled();
+        expect(host.querySelector('button')?.disabled).toBe(false);
+      }
+      window.dispatchEvent(new Event('pagehide'));
+      await act(async () => root.render(null));
+      await renderPicker();
+      expect(document.querySelector('.hf-toast-viewport')).toBeNull();
+    } finally {
+      unsubscribe();
+    }
+  });
+
+  it.each([
+    ['unknown', 'Check the asset library before uploading unconfirmed files again.'],
+    ['rejected', 'Could not upload photo.png'],
+  ] as const)('distinguishes a product photo upload with outcome %s', async (outcome, message) => {
+    const handoff = vi.fn();
+    hubMockState.uploadLibraryAsset.mockRejectedValueOnce(new AssetUploadError(outcome));
+    await act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <AdsPhotoHandoff.Provider value={handoff}><ProductPhotoButton active /></AdsPhotoHandoff.Provider>
+      </I18nProvider>,
+    ));
+    const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [new File(['photo'], 'photo.png', { type: 'image/png' })] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(document.querySelector('.hf-toast-viewport')?.textContent).toContain(message);
+    expect(input.disabled).toBe(false);
+    expect(handoff).not.toHaveBeenCalled();
+    expect(hubMockState.uploadLibraryAsset).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the first product upload when the other picker is used after sign-in', async () => {
+    safeSessionStorage()?.setItem('om-ads-reselect-product-photo', String(Date.now() + 60_000));
+    const handoff = vi.fn();
+    const upload = Promise.withResolvers<{ id: string; currentVersionId: string }>();
+    hubMockState.uploadLibraryAsset.mockReturnValueOnce(upload.promise).mockRejectedValue(new Error('offline'));
+    await act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <AdsPhotoHandoff.Provider value={handoff}><ProductPhotoButton active /></AdsPhotoHandoff.Provider>
+      </I18nProvider>,
+    ));
+    const retry = document.querySelector<HTMLButtonElement>('.hf-toast-viewport button')!;
+    expect(retry.disabled).toBe(false);
+    const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
+    const select = async (name: string) => {
+      const file = new File(['test'], name, { type: 'image/png' });
+      Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+      await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    };
+    await select('first.png');
+    expect(retry.disabled).toBe(true);
+    expect(input.disabled).toBe(true);
+    await act(async () => retry.click());
+    await select('second.png');
+    await act(async () => upload.resolve({ id: 'first', currentVersionId: 'v1' }));
+    expect(hubMockState.uploadLibraryAsset).toHaveBeenCalledOnce();
+    expect(handoff).toHaveBeenCalledExactlyOnceWith({ name: 'first.png', reference: { assetId: 'first', versionId: 'v1' } });
+  });
+
+  it('keeps the picker available without navigating on cancellation or failed upload', async () => {
+    const handoff = vi.fn();
+    hubMockState.uploadLibraryAsset.mockRejectedValue(new Error('offline'));
+    await act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <AdsPhotoHandoff.Provider value={handoff}><ProductPhotoButton active /></AdsPhotoHandoff.Provider>
+      </I18nProvider>,
+    ));
+    const input = host.querySelector<HTMLInputElement>('input[type=file]')!;
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(hubMockState.uploadLibraryAsset).not.toHaveBeenCalled();
+    Object.defineProperty(input, 'files', { value: [new File(['test'], 'test.png', { type: 'image/png' })] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(handoff).not.toHaveBeenCalled();
+    expect(host.querySelector('[role=alert]')).toBeNull();
+    expect(document.querySelector('.hf-toast-viewport [role=alert]')?.textContent).toContain('test.png');
+    expect(host.querySelector('button')?.disabled).toBe(false);
+  });
 
   async function openFirstTemplateAndClickFullKit(options?: { uploadFile?: File }) {
     const card = host.querySelector<HTMLButtonElement>('[data-curated-template]')!;
