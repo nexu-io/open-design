@@ -14,7 +14,7 @@ import {
   pilotDesignRuntimeGuidance,
   PUBLISH_CONTEXT_TAG,
   TV_ADAPTATION_TAG,
-} from '../gateway/cloud/pilot/input.ts';
+} from '../gateway/pilot/input.ts';
 import {
   mergeToolMeta,
   pilotTurnKernelTools,

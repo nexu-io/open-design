@@ -19,7 +19,7 @@ import {
   lensLogContextProvider,
   lensRequestContextProvider,
 } from '../infra/node-lens.ts';
-import { registerGameRequestContextBridge } from '../../gateway/cloud/shelf/request-context.ts';
+import { registerGameRequestContextBridge } from '../../gateway/shelf/request-context.ts';
 import {
   METRICS_CONTENT_TYPE,
   initMotionExportMetrics,
@@ -67,7 +67,7 @@ import {
   attachMediaWorkerFailureHandlers,
   runWorkerJobWithLens,
 } from './media-worker-logging.ts';
-import { gameShelf } from '../../gateway/cloud/shelf/client.ts';
+import { gameShelf } from '../../gateway/shelf/client.ts';
 import { ShelfLibraryFileStore } from '../services/shelf-asset-store.ts';
 import { createLibraryQuotaGuard } from '../services/library-quota-ledger.ts';
 import {

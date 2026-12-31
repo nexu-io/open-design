@@ -152,7 +152,7 @@ const gamePackagePath = (file, repoRoot = REPO_ROOT) => {
 };
 
 // Strictly isolated OpenTV surfaces (enforced on every PR by tests/opentv-architecture-boundary.test.ts).
-// Excludes packages/opentv-contracts/ because OpenGame MCP (src/mcp/pilot-tv-kernel.ts) imports it.
+// Excludes packages/opentv-contracts/ because OpenGame MCP (gateway/pilot/pilot-tv-kernel.ts) imports it.
 const opentvOnlyPath = file => (
   file.startsWith('services/opentv-api/')
   || file.startsWith('packages/opentv-studio/')
@@ -173,7 +173,7 @@ const cloudStudioOnlyPath = file => (
   || file.startsWith('packages/opendesign-cloud/')
   || file.startsWith('src/auth/')
   || file.startsWith('src/db/')
-  || file === 'src/mcp/pilot-tv-kernel.ts'
+  || file === 'gateway/pilot/pilot-tv-kernel.ts'
   || file === 'src/services/workspace-service.ts'
   || (file.startsWith('src/services/opendesign-') && file !== 'src/services/opendesign-adapter.ts')
   || file.startsWith('src/services/tv-')
@@ -206,6 +206,14 @@ const cloudStudioOnlyPath = file => (
 
 const cloudApiCheckPath = file => (
   file.startsWith('src/')
+  // Modules the cloud API shares with the local runtime.
+  || file.startsWith('shared/contracts/')
+  || file === 'shared/byte-range.ts'
+  || file === 'shared/flow-capabilities.ts'
+  || file === 'shared/render-env.ts'
+  || file === 'gateway/gateway-metrics.ts'
+  || file === 'gateway/pilot/pilot-tv-kernel.ts'
+  || file === 'gateway/pilot/pilot-tv-verifiers.ts'
   || file.startsWith('packages/opentv-contracts/')
   || file === 'shared/workspace-switch-guard.ts'
   || /^tests\/cloud\/[^/]+\.test\.[cm]?[jt]sx?$/.test(file)

@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { gameMediaProjectRequestId, shelfGameMediaStore } from '../../gateway/cloud/shelf/game-media.ts';
-import { loadShelfSdk, type ShelfClient } from '../../gateway/cloud/shelf/client.ts';
+import { loadShelfSdk, type ShelfClient } from '../../gateway/shelf/client.ts';
 import { GameBundleFiles } from '../../src/services/game-bundle-files.ts';
 import { cloudDataKey } from '../../shared/cloud-data-dir.ts';
 

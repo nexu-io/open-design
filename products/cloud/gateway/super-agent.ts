@@ -71,7 +71,7 @@ import type {
   V2WorkType,
 } from '../tracking/v2/enums.ts';
 import { recordSuperAgentTurnTrace } from '../shared/super-agent-session-tracking.ts';
-import { recordSuperAgentTurn } from '../src/observability/gateway-metrics.ts';
+import { recordSuperAgentTurn } from './gateway-metrics.ts';
 import { modelId, slug, uuid } from '../tracking/core.ts';
 import { mcpRawToolNames, mcpToolNames } from '../tracking/events.ts';
 import { superAgentHostContext } from '../tracking/host.ts';
@@ -233,16 +233,16 @@ import { adoptAgentProcess, agentInvocation, claudeCliInvocation, normalizeAgent
 import { agentRuntimesFor, deploymentMode, isLocalDirectEnabled, resolvePublicOrigin } from './agent-runtimes.ts';
 import { clientDirectory } from './client-directory.ts';
 import { dataDirKey } from '../shared/cloud-data-dir.ts';
-import { builtAdaptationCanvas } from './cloud/pilot/tv-adaptation.ts';
-import { withPilotGrant, type PilotAccess, type PilotGrantLease } from './cloud/pilot/authorization.ts';
-import type { AmrPilotGrant } from '../src/auth/amr-pilot-auth.ts';
+import { builtAdaptationCanvas } from './pilot/tv-adaptation.ts';
+import { withPilotGrant, type PilotAccess, type PilotGrantLease } from './pilot/authorization.ts';
+import type { AmrPilotGrant } from '../shared/contracts/pilot-auth.ts';
 import {
   createPilotClient,
   pilotClient,
-} from './cloud/pilot/client.ts';
-import { tvDisplayOutput } from './cloud/pilot/tv-policy.ts';
-import { pilotGameAssetPlayUrl, sanitizeControlledToolOutput, type PilotMediaJobUpdate } from './cloud/pilot/events.ts';
-import { publishTurnAttachment, type PilotGame } from './cloud/pilot/input.ts';
+} from './pilot/client.ts';
+import { tvDisplayOutput } from './pilot/tv-policy.ts';
+import { pilotGameAssetPlayUrl, sanitizeControlledToolOutput, type PilotMediaJobUpdate } from './pilot/events.ts';
+import { publishTurnAttachment, type PilotGame } from './pilot/input.ts';
 import {
   CloudTurnError,
   cloudModelAcceptsImages,
@@ -252,12 +252,12 @@ import {
   resolveCloudTurnModel,
   splitModelValue,
   type CloudModel,
-} from './cloud/pilot/models.ts';
+} from './pilot/models.ts';
 import {
   applyPilotModelSettings,
   PILOT_MODEL_SWITCH_MESSAGES,
   PILOT_SETTINGS_DEADLINE_MS,
-} from './cloud/pilot/settings.ts';
+} from './pilot/settings.ts';
 import { conversationDigest } from './conversation-digest.ts';
 import { SUPER_AGENT_API } from '../shared/super-agent.ts';
 import { extractExportVerificationDurationSec } from '../shared/export-spec.ts';
@@ -267,7 +267,7 @@ import {
   initializeScopedStreamSubscriber,
   recordMotionExportRequest, resolveMotionExportToolArtifact,
   type ScopedStreamSubscriber,
-} from './cloud/motion-deliverables.ts';
+} from './motion-deliverables.ts';
 import {
   applyChatPatch,
   chatStreamUpdate,
@@ -279,10 +279,10 @@ import type {
   SuperAgentControlResult,
   SuperAgentOwnerCluster,
   SuperAgentStreamPacket,
-} from '../src/contracts/super-agent-cluster.ts';
+} from '../shared/contracts/super-agent-cluster.ts';
 import { executeRemoteServiceRun } from './agent-service-adapter.ts';
-import { pilotFailureReason } from './cloud/pilot/failure-reason.ts';
-import { isTvPilotConversation, tightenMediaPolicyForTv } from './cloud/pilot/input.ts';
+import { pilotFailureReason } from './pilot/failure-reason.ts';
+import { isTvPilotConversation, tightenMediaPolicyForTv } from './pilot/input.ts';
 import {
   cancelPilotInput,
   PILOT_MESSAGES,
@@ -296,7 +296,7 @@ import {
   type PilotResumeOutcome,
   type PilotTurnDeps,
   type PilotTurnOutcome,
-} from './cloud/pilot/run.ts';
+} from './pilot/run.ts';
 import { pilotFailureWithCode, resolveSuperAgentTurnFailureTelemetry } from './super-agent-failure-attribution.ts';
 import {
   APPROVAL_CONNECTION_MESSAGE,
@@ -307,7 +307,7 @@ import {
   PilotApprovalLoop,
   pilotApprovalEnabled,
   type PilotApprovalSdk,
-} from './cloud/pilot/approvals.ts';
+} from './pilot/approvals.ts';
 import {
   confirmGameMedia,
   declaredMediaKinds,
@@ -316,12 +316,12 @@ import {
   savedPilotDeliveryKinds,
   submittedMedia,
   type PilotDeliveryEvidence,
-} from './cloud/pilot/saved-delivery.ts';
-import { checkPilotDelivery, PILOT_DELIVERY_NOTICES, shouldNotifyPilotPresentFailure } from './cloud/pilot/delivery.ts';
-import { isPaidMediaApprovalError } from './cloud/pilot/approval-errors.ts';
-import { extractPilotMediaGenerationEvents, isPilotBuiltinMediaTool, recordPilotMediaJobModels, type PilotMediaBoundProject, type PilotObservedRemoteCompletion } from './cloud/pilot/media-tracking.ts';
-import type { LiveMediaJobPatch, LiveMediaUpdateSource } from './cloud/pilot/live-media-state.ts';
-import type { ObservedMediaJobEvent, PilotMediaTurnObserver } from './cloud/pilot/media-observer.ts';
+} from './pilot/saved-delivery.ts';
+import { checkPilotDelivery, PILOT_DELIVERY_NOTICES, shouldNotifyPilotPresentFailure } from './pilot/delivery.ts';
+import { isPaidMediaApprovalError } from './pilot/approval-errors.ts';
+import { extractPilotMediaGenerationEvents, isPilotBuiltinMediaTool, recordPilotMediaJobModels, type PilotMediaBoundProject, type PilotObservedRemoteCompletion } from './pilot/media-tracking.ts';
+import type { LiveMediaJobPatch, LiveMediaUpdateSource } from './pilot/live-media-state.ts';
+import type { ObservedMediaJobEvent, PilotMediaTurnObserver } from './pilot/media-observer.ts';
 import {
   applyObservedPilotMediaBatch,
   buildRetainedLiveMediaList,
@@ -334,19 +334,19 @@ import {
   seedPilotMediaObserverFromLiveJobs,
   syncPilotMediaObserverForJob,
   upsertLiveMediaJobOnTurn,
-} from './cloud/pilot/live-media-coordinator.ts';
+} from './pilot/live-media-coordinator.ts';
 import { chatProjectStoreFor, pilotWriteAccessFor } from './chat-project-bindings.ts';
-import { promoteOutputsHtmlToDesignProject } from './cloud/pilot/outputs-design-recovery.ts';
-import { gameShelf } from './cloud/shelf/client.ts';
-import { libraryAccessFor } from './cloud/shelf/library-index.ts';
-import { currentMotionProjectScope, motionProjectLookupFor } from './cloud/motion-projects.ts';
-import { cloudScenarioDesignStudioEnabled, createCloudWorkflowRunLookup, indexAndWriteBackPilotTurnOutputs, preserveUnsettledWorkflowOutputsBaseline, snapshotWorkflowOutputsBeforeTurn, validateWorkflowAttachments } from './cloud/scenario-runs.ts';
+import { promoteOutputsHtmlToDesignProject } from './pilot/outputs-design-recovery.ts';
+import { gameShelf } from './shelf/client.ts';
+import { libraryAccessFor } from './shelf/library-index.ts';
+import { currentMotionProjectScope, motionProjectLookupFor } from './motion-projects.ts';
+import { cloudScenarioDesignStudioEnabled, createCloudWorkflowRunLookup, indexAndWriteBackPilotTurnOutputs, preserveUnsettledWorkflowOutputsBaseline, snapshotWorkflowOutputsBeforeTurn, validateWorkflowAttachments } from './pilot/scenario-runs.ts';
 import { diskAttachmentStore, type AttachmentLocation, type AttachmentStore } from './super-agent-attachments.ts';
-import { preparePilotAttachments, withMotionTitles, type CatalogKind, type PilotAttachmentSources } from './cloud/pilot/attachments.ts';
+import { preparePilotAttachments, withMotionTitles, type CatalogKind, type PilotAttachmentSources } from './pilot/attachments.ts';
 import { designCatalog } from '../shared/design-catalog.ts';
-import { pilotCatalog } from './cloud/pilot/catalog.ts';
-import { ATTACHMENT_MESSAGES, shelfAttachmentStore, type ShelfAttachmentStore } from './cloud/shelf/attachments.ts';
-import { chatOutputsFileUrl, chatOutputsShelfProject, createChatOutputsProject, OUTPUTS_MOUNT } from './cloud/shelf/outputs.ts';
+import { pilotCatalog } from './pilot/catalog.ts';
+import { ATTACHMENT_MESSAGES, shelfAttachmentStore, type ShelfAttachmentStore } from './shelf/attachments.ts';
+import { chatOutputsFileUrl, chatOutputsShelfProject, createChatOutputsProject, OUTPUTS_MOUNT } from './shelf/outputs.ts';
 import { isClientRequestId, uuidForRequest } from './request-uuid.ts';
 import {
   configuredPilotSkills,
@@ -357,8 +357,8 @@ import {
   type PilotProjectMount,
   type PilotSessions,
   type PilotSessionsClient,
-} from './cloud/pilot/sessions.ts';
-import type { ChatProjectRecord } from '../src/contracts/agent-chat-projects.ts';
+} from './pilot/sessions.ts';
+import type { ChatProjectRecord } from '../shared/contracts/agent-chat-projects.ts';
 import { AgentConnectionClosedError, AssetAgentRpc, codexAppServerArgs } from './asset-chat.ts';
 import { AssetLibrary, assetHash } from './asset-library.ts';
 import { pilotTurnStoreFor } from './super-agent-turns.ts';
@@ -371,8 +371,8 @@ import {
   type ConversationStores,
   type StoredChat,
   type StoredUpload,
-} from '../src/contracts/agent-conversations.ts';
-import { PILOT_TURN_HOLD_TTL_MS, type PilotTurnStore, type StoredPilotGrant } from '../src/contracts/pilot-turns.ts';
+} from '../shared/contracts/agent-conversations.ts';
+import { PILOT_TURN_HOLD_TTL_MS, type PilotTurnStore, type StoredPilotGrant } from '../shared/contracts/pilot-turns.ts';
 import { resolveAssetPresentation, type AssetPresentationSource } from './asset-presentation.ts';
 import { acquireCatalogFile, catalogDimension, catalogQuery, getBuiltInKitMeta } from './model-catalog.ts';
 import { withProcessLock } from '../shared/process-lock.ts';

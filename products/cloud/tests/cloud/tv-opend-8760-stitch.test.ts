@@ -9,12 +9,12 @@ import {
   type TvInternalQuoteCard,
   type TvInternalQuotePreviewRequest,
 } from '../../packages/opentv-contracts/index.ts';
-import { isForbiddenPost402TvToolCall } from '../../gateway/cloud/pilot/tv-policy.ts';
+import { isForbiddenPost402TvToolCall } from '../../gateway/pilot/tv-policy.ts';
 import { validateInput } from '../../shared/phase1-tools.ts';
 import { getStudioSpec } from '../../shared/registries/studio-registry.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
 import { parseConfig, type AppConfig } from '../../src/infra/config.ts';
-import { createHttpPilotTvPort } from '../../src/mcp/pilot-tv-kernel.ts';
+import { createHttpPilotTvPort } from '../../gateway/pilot/pilot-tv-kernel.ts';
 import { McpToolDispatcher } from '../../src/mcp/tool-dispatcher.ts';
 
 function makeCloudConfig(): AppConfig {

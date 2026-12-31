@@ -2,7 +2,7 @@
 // (OPEND-6526).
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { mountSessionProject, PilotSessionError, type PilotProjectMountInput } from '../gateway/cloud/pilot/sessions.ts';
+import { mountSessionProject, PilotSessionError, type PilotProjectMountInput } from '../gateway/pilot/sessions.ts';
 
 const project = { projectId: 'game-1', shelfProjectId: 'shelf-1', access: 'rw' as const };
 

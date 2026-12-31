@@ -3,8 +3,8 @@ import test from 'node:test';
 import {
   extractPilotMediaGenerationEvents,
   recordPilotMediaJobModels,
-} from '../../gateway/cloud/pilot/media-tracking.ts';
-import { classifyPilotMediaFailure } from '../../gateway/cloud/pilot/media-tracking-errors.ts';
+} from '../../gateway/pilot/media-tracking.ts';
+import { classifyPilotMediaFailure } from '../../gateway/pilot/media-tracking-errors.ts';
 import type { CloudBridgeGenerationFinishedEvent } from '../../shared/cloud-tracking-bridge.ts';
 import { createCloudTracking } from '../../src/cloud-tracking.ts';
 import { validateV2Event } from '../../tracking/v2/contract.ts';
@@ -45,7 +45,7 @@ test('Pilot and worker attribute explicit media concurrency quotas to the user a
 });
 
 test('Pilot preserves the quota attribution when the TV bridge wraps a model limit', async () => {
-  const { mapInternalTvError } = await import('../../src/mcp/pilot-tv-kernel.ts');
+  const { mapInternalTvError } = await import('../../gateway/pilot/pilot-tv-kernel.ts');
   const quota = mapInternalTvError(400, { error: 'model_concurrency_limit_exceeded' });
   assert.equal(quota.code, 'RATE_LIMITED');
   assert.deepEqual(classifyPilotMediaFailure({ code: quota.code, details: quota.details }, ''), {
@@ -1243,7 +1243,7 @@ test('OPEND-9271: classifies plain-text guards, runtime_authority_unavailable, e
 });
 
 test('OPEND-9271: Pilot built-in media tools are strictly disjoint from Pilot MCP tools and poll replays deduplicate to a single Prometheus increment', async () => {
-  const { isPilotBuiltinMediaTool } = await import('../../gateway/cloud/pilot/media-tracking.ts');
+  const { isPilotBuiltinMediaTool } = await import('../../gateway/pilot/media-tracking.ts');
   const { PILOT_TURN_TOOL_NAMES } = await import('../../src/mcp/pilot-turn-tools.ts');
   const { metricsRegistry, resetMetricsForTests } = await import('../../src/observability/metrics.ts');
   const { forwardCloudBridgeGenerationFinished } = await import('../../src/services/cloud-bridge-tracking-hooks.ts');

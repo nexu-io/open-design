@@ -17,13 +17,13 @@ import {
   resolveCloudTurnModel,
   splitModelValue,
   type CloudModel,
-} from '../gateway/cloud/pilot/models.ts';
+} from '../gateway/pilot/models.ts';
 import { createHttpLlmBrainPort } from '../src/personal-agent/llm-client.ts';
 import { odiTurnModelId } from '../studio/src/motion/personal-agent/odiTurnModel.ts';
 import { runtimeEnv } from '../shared/runtime-env.ts';
-import { pilotPreviewModels } from '../gateway/cloud/pilot/preview-models.ts';
+import { pilotPreviewModels } from '../gateway/pilot/preview-models.ts';
 import { AgentRuntimeRegistry, cloudRuntimeDirectory } from '../gateway/agent-runtimes.ts';
-import type { PilotAccess } from '../gateway/cloud/pilot/authorization.ts';
+import type { PilotAccess } from '../gateway/pilot/authorization.ts';
 import { PILOT_AGENT_ID, PILOT_RUNTIME_ID } from '../shared/agent-runtimes.ts';
 
 const HAIKU = { provider: 'vela', id: 'claude-haiku-5.5', label: 'Claude Haiku 5.5', default: true };
@@ -614,7 +614,7 @@ describe('public cloud model catalog and fallback', () => {
           count += 1;
           const failure = behavior?.();
           if (failure) throw failure;
-          const { createPilotClient } = await import('../gateway/cloud/pilot/client.ts');
+          const { createPilotClient } = await import('../gateway/pilot/client.ts');
           const client = createPilotClient(process.env, { getTicket: async () => ticket })!;
           return {
             client,

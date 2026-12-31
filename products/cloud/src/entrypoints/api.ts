@@ -1,5 +1,5 @@
 import { CLOUD_API_PREFIX, LEGACY_API_PREFIX } from '../../shared/api-paths.ts';
-import { serveStudioManifest } from './flow-capabilities.ts';
+import { serveStudioManifest } from '../../shared/flow-capabilities.ts';
 import { installStudioShell, stripBridgeDeclarations } from './studio-shell.ts';
 import { STATIC_MIME_TYPES } from './static-mime-types.ts';
 import { healthPaths } from '../../gateway/health-paths.ts';
@@ -370,11 +370,11 @@ import {
 import { ShelfGameSource } from '../services/shelf-game-source.ts';
 import { createExternalGameTool, type CreateOwnedGame, type ExternalGameProjectTool } from '../services/external-game-projects.ts';
 import { createExternalDesignTool } from '../services/external-design-projects.ts';
-import { gameShelf, type ShelfClient } from '../../gateway/cloud/shelf/client.ts';
+import { gameShelf, type ShelfClient } from '../../gateway/shelf/client.ts';
 import {
   guestPilotDirectory,
   warmCloudModels,
-} from '../../gateway/cloud/pilot/models.ts';
+} from '../../gateway/pilot/models.ts';
 import { ShelfLibraryFileStore, type LibraryFileStore } from '../services/shelf-asset-store.ts';
 import { resolveQueuedCapPerWorkspace } from '../workers/media-queue-policy.ts';
 import { PREVIEW_BRIDGE_ASSET_RE, PREVIEW_BRIDGE_PATH } from '../studio/engine/preview-bridge.ts';
@@ -407,7 +407,7 @@ import {
   lensLogContextProvider,
   lensRequestContextProvider,
 } from '../infra/node-lens.ts';
-import { registerGameRequestContextBridge } from '../../gateway/cloud/shelf/request-context.ts';
+import { registerGameRequestContextBridge } from '../../gateway/shelf/request-context.ts';
 import { WindowedRateLimiter, resolveTrustedClientIp, type RateLimitConsumer } from '../infra/request-rate-limit.ts';
 import { cspReportRoutes, STUDIO_CSP_REPORT_PATH, type CspReportEnv } from '../routes/csp-report.ts';
 import { embeddedAuthConfigured } from '../auth/embedded-auth.ts';
@@ -444,7 +444,7 @@ import {
 } from '../infra/redis.ts';
 import { startReviewSync } from '../workers/html-review-sync.ts';
 import type { CreateReviewerPreviewUrl } from '../services/html-community/review-card.ts';
-import { sliceBufferByRange } from '../infra/byte-range.ts';
+import { sliceBufferByRange } from '../../shared/byte-range.ts';
 import { ShutdownCoordinator, closeHttpServerWithDrain, retireDrainingSockets } from '../infra/shutdown.ts';
 import { StorageService } from '../infra/storage.ts';
 import { parseStudioCspExtraFrameOrigins } from '../infra/studio-csp.ts';

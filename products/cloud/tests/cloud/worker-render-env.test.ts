@@ -32,7 +32,7 @@ import {
   assertRenderSubprocessEnvClean,
   buildRenderSubprocessEnv,
   injectStudioRenderParityScripts,
-} from '../../src/workers/render-env.ts';
+} from '../../shared/render-env.ts';
 import {
   applyRenderSettingsToExpectation,
   buildRenderExportArgs,

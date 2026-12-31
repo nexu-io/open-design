@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { buffer } from 'node:stream/consumers';
 import test, { type TestContext } from 'node:test';
-import { loadShelfSdk, type ShelfClient } from '../../gateway/cloud/shelf/client.ts';
+import { loadShelfSdk, type ShelfClient } from '../../gateway/shelf/client.ts';
 import type { DbHandle } from '../../src/db/client.ts';
 import { retrySaveWorkspaceMediaJob, type MediaJobLifecycleDeps } from '../../src/entrypoints/media-job-lifecycle.ts';
 import { deterministicUuid, ShelfLibraryFileStore, type LibraryFilePutFileInput } from '../../src/services/shelf-asset-store.ts';

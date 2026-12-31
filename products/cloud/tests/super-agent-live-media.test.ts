@@ -4,7 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { AssetAgentRpc } from '../gateway/asset-chat.ts';
-import { cleanupActiveLiveMediaResources, scheduleLocalQueueGraceTimer, type LiveMediaTurnState } from '../gateway/cloud/pilot/live-media-coordinator.ts';
+import { cleanupActiveLiveMediaResources, scheduleLocalQueueGraceTimer, type LiveMediaTurnState } from '../gateway/pilot/live-media-coordinator.ts';
 import { gatewayFor } from '../gateway/service.ts';
 import { SuperAgentConversations } from '../gateway/super-agent.ts';
 import type { SuperAgentChat } from '../shared/super-agent.ts';

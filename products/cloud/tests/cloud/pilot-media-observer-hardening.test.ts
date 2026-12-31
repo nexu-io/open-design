@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { upsertLiveMediaJobOnTurn, type LiveMediaTurnState } from '../../gateway/cloud/pilot/live-media-coordinator.ts';
-import { mergeLiveMediaJob } from '../../gateway/cloud/pilot/live-media-state.ts';
+import { upsertLiveMediaJobOnTurn, type LiveMediaTurnState } from '../../gateway/pilot/live-media-coordinator.ts';
+import { mergeLiveMediaJob } from '../../gateway/pilot/live-media-state.ts';
 import {
   createPilotMediaTurnObserver,
   type ObservedMediaJobEvent,
   type ObservedRemoteMediaTask,
-} from '../../gateway/cloud/pilot/media-observer.ts';
-import { createPilotMediaPollCoordinator } from '../../gateway/cloud/pilot/media-poll-coordinator.ts';
+} from '../../gateway/pilot/media-observer.ts';
+import { createPilotMediaPollCoordinator } from '../../gateway/pilot/media-poll-coordinator.ts';
 import { createCloudBridgeMediaObserver } from '../../src/services/cloud-media-observer.ts';
 import { GatewayError, type GatewayCallContext } from '../../src/services/model-gateway.ts';
 

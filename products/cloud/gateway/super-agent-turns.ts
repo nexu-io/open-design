@@ -5,7 +5,7 @@ import {
   parseStoredPilotGrant,
   type PilotTurnStore,
   type StoredPilotGrant,
-} from '../src/contracts/pilot-turns.ts';
+} from '../shared/contracts/pilot-turns.ts';
 import { isSuperAgentId } from '../shared/super-agent.ts';
 import type { WorkspaceStore } from '../workspace.ts';
 import { atomicAssetJson } from './asset-library.ts';

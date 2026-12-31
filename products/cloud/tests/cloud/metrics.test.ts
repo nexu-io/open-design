@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, beforeEach, describe, it } from 'node:test';
 import type { Redis } from 'ioredis';
-import { listGrantedCloudModels, listPublicCloudModels } from '../../gateway/cloud/pilot/models.ts';
+import { listGrantedCloudModels, listPublicCloudModels } from '../../gateway/pilot/models.ts';
 import { InMemoryAuthCache, InMemoryAuthStore } from '../../src/auth/index.ts';
 import { issuePilotTurnTokens, refreshPilotTurnTokens } from '../../src/auth/pilot-turn-grants.ts';
 import { createDbHandle } from '../../src/db/client.ts';

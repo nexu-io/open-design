@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { runPilotTurn } from '../gateway/cloud/pilot/run.ts';
+import { runPilotTurn } from '../gateway/pilot/run.ts';
 import type { setup as setupPilot } from './cloud-pilot-send.test.ts';
 
 export async function checkMotionExportContext(setup: typeof setupPilot) {

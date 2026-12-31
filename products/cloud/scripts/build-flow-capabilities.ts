@@ -1,7 +1,7 @@
 import { rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveFullAppCommit } from '../shared/build-info.ts';
-import { studioManifest } from '../src/entrypoints/flow-capabilities.ts';
+import { studioManifest } from '../shared/flow-capabilities.ts';
 
 // Container builds can pass the release commit even when Git metadata is excluded.
 const root = path.resolve(import.meta.dirname, '..');

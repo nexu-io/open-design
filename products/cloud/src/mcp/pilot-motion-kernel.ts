@@ -30,7 +30,7 @@ import { CloudError } from '../contracts/errors.ts';
 import { BuiltinTemplateGameSource, createGameTemplateRootResolver } from '../services/game-play-service.ts';
 import { dispatchHtmlCommunityCatalog } from './html-community-tools.ts';
 import type { TvInternalTemplateItem } from '../../packages/opentv-contracts/index.ts';
-import { tvActorFromAuth } from './pilot-tv-kernel.ts';
+import { tvActorFromAuth } from '../../gateway/pilot/pilot-tv-kernel.ts';
 import type { McpDomainPorts, McpToolCallMeta } from './tool-dispatcher.ts';
 
 type Args = Record<string, unknown>;

@@ -1,7 +1,7 @@
 /**
  * Single source of truth for canonical internal quote node scope encoding/parsing
  * shared byte-for-byte between `services/opentv-api` (`pilot/quotes.ts`) and
- * OpenGame MCP (`src/mcp/pilot-tv-kernel.ts`).
+ * OpenGame MCP (`gateway/pilot/pilot-tv-kernel.ts`).
  *
  * Canonical encoding rules:
  * - Full canvas batch (or omitted scope): `undefined` (serialized as `null` in fingerprint tuple)

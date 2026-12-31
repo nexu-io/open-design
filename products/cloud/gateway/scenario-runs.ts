@@ -14,7 +14,7 @@ import type { OmTracking } from '../shared/tracking.ts';
 import { slug } from '../tracking/core.ts';
 import { BundleBuildError, buildScenarioBundle } from './scenario-bundle.ts';
 import { summarizeRun } from './scenario-run-summary.ts';
-import type { ScenarioRecordStore } from '../src/contracts/scenario-store.ts';
+import type { ScenarioRecordStore } from '../shared/contracts/scenario-store.ts';
 import { emitScenarioBundleExportFinished } from './scenario-export-tracking.ts';
 
 function safeScenarioSlug(value: string): string {

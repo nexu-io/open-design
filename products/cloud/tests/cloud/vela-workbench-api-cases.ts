@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
-import { createGameShelfClient, setGameShelfForTesting } from '../../gateway/cloud/shelf/client.ts';
+import { createGameShelfClient, setGameShelfForTesting } from '../../gateway/shelf/client.ts';
 import { phaseOneCallPath } from '../../gateway/account-paths.ts';
 import { OPEN_DESIGN_MEDIA_PATH } from '../../gateway/opendesign.ts';
 import { assetUseTool } from '../../shared/cloud-asset-tools.ts';

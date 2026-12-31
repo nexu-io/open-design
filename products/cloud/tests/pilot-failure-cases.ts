@@ -1,4 +1,4 @@
-import { PILOT_MESSAGES } from '../gateway/cloud/pilot/messages.ts';
+import { PILOT_MESSAGES } from '../gateway/pilot/messages.ts';
 import type { SuperAgentPilotFailure } from '../shared/super-agent.ts';
 
 const topUp: SuperAgentPilotFailure = { code: 'quota_exceeded', canContinue: false, guidance: 'top_up' };

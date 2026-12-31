@@ -49,13 +49,13 @@ import { resolveAcquireGameKitRequest } from './shared/game-runtime-kit.ts';
 import { gameTools, normalizePlaytestScripts } from './shared/game-tools.ts';
 import { normalizeToolInput, validateInput } from './shared/phase1-tools.ts';
 import { ToolInputError, parseDryRunFlag } from './shared/tool-input-error.ts';
-import type { AuthContext } from './src/contracts/auth.ts';
+import type { AuthContext } from './shared/contracts/auth.ts';
 import {
   buildTvEmbedPath,
   dispatchPilotTvTool,
   summarizeTvCanvasRecord,
   type PilotTvPort,
-} from './src/mcp/pilot-tv-kernel.ts';
+} from './gateway/pilot/pilot-tv-kernel.ts';
 
 export type KernelDispatchOptions = {
   host?: HostContext;

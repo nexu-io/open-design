@@ -19,6 +19,9 @@ import {
   verifySignedTokenEnvelope,
   type SignedTokenEnvelopeFormat,
 } from './signed-token-envelope.ts';
+import type { PilotTurnClaims, PilotTurnTokens } from '../../shared/contracts/pilot-auth.ts';
+
+export type { PilotTurnClaims, PilotTurnTokens };
 
 export const PILOT_TURN_TOKEN_TYPE = 'og_pilot_turn' as const;
 export const PILOT_TURN_TOKEN_PREFIX = 'og_ptt_' as const;
@@ -82,26 +85,10 @@ const PILOT_TURN_REFRESH_ENVELOPE: SignedTokenEnvelopeFormat = {
 const ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,199}$/;
 const NONCE_RE = /^[A-Za-z0-9_-]{16,128}$/;
 
-export interface PilotTurnClaims {
-  readonly workspaceId: string;
-  readonly userId: string;
-  readonly chatId: string;
-  /** The Pilot input request ID of the turn. */
-  readonly turnId: string;
-}
-
 /** A refresh token's claims: the turn, the grant generation it was issued for and its single-use nonce. */
 export interface PilotTurnRefreshClaims extends PilotTurnClaims {
   readonly generation: number;
   readonly nonce: string;
-}
-
-/** What Pilot receives for one turn, and again from each refresh. */
-export interface PilotTurnTokens {
-  readonly accessToken: string;
-  readonly refreshToken: string;
-  /** Seconds until the access token expires. */
-  readonly expiresIn: number;
 }
 
 type ClaimPayload = { wid: string; uid: string; cid: string; tid: string };

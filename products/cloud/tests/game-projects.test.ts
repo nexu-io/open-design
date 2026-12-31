@@ -17,7 +17,7 @@ import { diskGameStore, BoundedExternalCoverCache, EXTERNAL_COVER_CACHE_TTL_MS, 
 import { readCachedWebPublishShareStats } from '../gateway/web-publish.ts';
 import { installCloudTrackingBridgeHooks, runWithCloudTrackingActor } from '../gateway/cloud-tracking-context.ts';
 import type { CloudBridgeWorkCreatedEvent, CloudTrackingBridgeHooks } from '../shared/cloud-tracking-bridge.ts';
-import type { ShelfClient } from '../gateway/cloud/shelf/client.ts';
+import type { ShelfClient } from '../gateway/shelf/client.ts';
 import { readProjectZip } from '../shared/project-zip.ts';
 import { gameTools } from '../shared/game-tools.ts';
 import { normalizeToolInput, phase1Tools, validateInput } from '../shared/phase1-tools.ts';

@@ -4,7 +4,7 @@ import {
   CLOUD_QUEUE_CONFIRM_GRACE_MS,
   LOCAL_QUEUE_CONFIRM_GRACE_MS,
   mergeLiveMediaJob,
-} from '../../gateway/cloud/pilot/live-media-state.ts';
+} from '../../gateway/pilot/live-media-state.ts';
 import {
   computeMediaPollIntervalMs,
   createPilotMediaTurnObserver,
@@ -12,8 +12,8 @@ import {
   setPilotMediaTaskObserver,
   type ObservedMediaJobEvent,
   type ObservedRemoteMediaTask,
-} from '../../gateway/cloud/pilot/media-observer.ts';
-import { createPilotMediaPollCoordinator } from '../../gateway/cloud/pilot/media-poll-coordinator.ts';
+} from '../../gateway/pilot/media-observer.ts';
+import { createPilotMediaPollCoordinator } from '../../gateway/pilot/media-poll-coordinator.ts';
 import {
   CLOUD_MEDIA_OBSERVER_IDENTITY_TTL_MS,
   createCloudBridgeMediaObserver,

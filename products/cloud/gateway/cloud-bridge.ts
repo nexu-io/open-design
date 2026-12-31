@@ -44,17 +44,17 @@ import {
 import { canonicalV2TurnId } from '../tracking/v2/contract.ts';
 import { CloudError } from '../src/contracts/errors.ts';
 import { remixStateCustomization } from '../shared/game-remix-inject.ts';
-import { createPilotAuthorization } from './cloud/pilot/authorization.ts';
-import { setPilotCatalog, type PilotCatalog } from './cloud/pilot/catalog.ts';
-import { checkPilotDelivery } from './cloud/pilot/delivery.ts';
-import { setPilotMediaTaskObserver, type ObservedRemoteMediaTask, type PilotMediaTaskObserver } from './cloud/pilot/media-observer.ts';
-import { setLibraryAccess, type LibraryIndexInput, type LibraryVersionFile } from './cloud/shelf/library-index.ts';
-import { runWithMotionProjectScope, setMotionProjectLister, setMotionProjectLookup, type CloudMotionProjectScope, type CloudMotionProjectSummary } from './cloud/motion-projects.ts';
-import { setScenarioAccess, type ResolvedCloudScenarioAsset } from './cloud/scenario-runs.ts';
+import { createPilotAuthorization } from './pilot/authorization.ts';
+import { setPilotCatalog, type PilotCatalog } from './pilot/catalog.ts';
+import { checkPilotDelivery } from './pilot/delivery.ts';
+import { setPilotMediaTaskObserver, type ObservedRemoteMediaTask, type PilotMediaTaskObserver } from './pilot/media-observer.ts';
+import { setLibraryAccess, type LibraryIndexInput, type LibraryVersionFile } from './shelf/library-index.ts';
+import { runWithMotionProjectScope, setMotionProjectLister, setMotionProjectLookup, type CloudMotionProjectScope, type CloudMotionProjectSummary } from './motion-projects.ts';
+import { setScenarioAccess, type ResolvedCloudScenarioAsset } from './pilot/scenario-runs.ts';
 import { shelfGameMediaStore } from './cloud/shelf/game-media.ts';
 import { cloudTrailerRunner, serveCloudTrailerMedia, type CloudTrailerServices } from './cloud/game-trailer.ts';
-import { configuredRemixShelf } from './cloud/shelf-remix.ts';
-import { setMotionDeliverableLookup, type MotionMetaResolver } from './cloud/motion-deliverables.ts';
+import { configuredRemixShelf } from './shelf-remix.ts';
+import { setMotionDeliverableLookup, type MotionMetaResolver } from './motion-deliverables.ts';
 import { cloudDataDir, cloudDataKey, isCloudDataOwner, listCloudDataOwners, type CloudDataOwner } from '../shared/cloud-data-dir.ts';
 import { runtimeEnv } from '../shared/runtime-env.ts';
 import type { CloudChannelBridgePort } from '../src/channels/cloud-adapters.ts';
@@ -361,7 +361,7 @@ export async function createCloudBridge(
     import('./agent-runtimes.ts'),
     import('../game-projects.ts'),
     import('./cloud/game-tools.ts'),
-    import('./cloud/pilot/run.ts'),
+    import('./pilot/run.ts'),
     import('./game-runtime-limiter.ts'),
   ]);
   const remoteDesignStores = options.remoteDesigns

@@ -3,7 +3,7 @@ import { lstat, readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { eq } from 'drizzle-orm';
 import { AssetLibrary } from '../../gateway/asset-library.ts';
-import { listShelfFilesAt, loadShelfSdk, type ShelfClient } from '../../gateway/cloud/shelf/client.ts';
+import { listShelfFilesAt, loadShelfSdk, type ShelfClient } from '../../gateway/shelf/client.ts';
 import {
   buildPublishBundle,
   isDesignPublishFilePath,

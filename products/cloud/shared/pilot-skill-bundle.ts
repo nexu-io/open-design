@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { buildPilotInstructions } from '../gateway/cloud/pilot/instructions.ts';
+import { buildPilotInstructions } from '../gateway/pilot/instructions.ts';
 import { CLOUD_SKILLS } from './studio-capabilities.ts';
 
 export const DEFAULT_RESOURCE_ID = '01306d95-1eac-45cd-a2f4-35759cd20c0d';

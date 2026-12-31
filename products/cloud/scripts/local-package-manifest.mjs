@@ -29,18 +29,14 @@ const hostedHostContracts = new Set([
   'shared/engine-command-contract.ts', 'shared/signed-config.ts',
 ]);
 
-// Modules under src/ that the local runtime (stdio MCP, local server, render) imports. They and their
-// value imports avoid the service dependencies above; tests/distribution-reachability.test.ts checks it.
+// Modules outside `runtimeSourceDirectories` that the local runtime (stdio MCP, local server, render) imports.
+// They and their value imports avoid the service dependencies above; tests/distribution-reachability.test.ts checks it.
 export const localRuntimeSourceFiles = [
   'packages/opentv-contracts/index.ts',
   'packages/opentv-contracts/canvas-nodes.ts',
   'packages/opentv-contracts/quote-scope.ts',
   'packages/opentv-contracts/quote-usd.ts',
   'packages/opentv-contracts/text-sanitize.ts',
-  'src/auth/amr-pilot-auth-error.ts', 'src/contracts/agent-conversations.ts', 'src/contracts/auth.ts',
-  'src/contracts/errors.ts', 'src/contracts/game-store.ts', 'src/contracts/pilot-turns.ts',
-  'src/infra/byte-range.ts', 'src/mcp/pilot-tv-kernel.ts', 'src/mcp/pilot-tv-verifiers.ts', 'src/observability/gateway-metrics.ts',
-  'src/workers/render-env.ts',
 ];
 
 export const isHostedOnlyFile = file => hostedHostContracts.has(file) || isHostedStudioMedia(file);

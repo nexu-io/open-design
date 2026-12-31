@@ -9,7 +9,7 @@ import { WechatCredentialCipher } from '../../src/services/wechat-credentials.ts
 import type { CloudWechatState } from '../../src/services/wechat-publish-store.ts';
 import { MINIGAME_ADS_CONFIG_FILE, MINIGAME_BRIDGE_SCRIPT_FILE } from '../../shared/game-sdk/minigame-bridge.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
-import type { ShelfClient } from '../../gateway/cloud/shelf/client.ts';
+import type { ShelfClient } from '../../gateway/shelf/client.ts';
 
 const actor: AuthContext = { userId: 'user', workspaceId: 'workspace', role: 'owner', scopes: [], authMode: 'dev', authMethod: 'dev_bypass' };
 const config = { NODE_ENV: 'test', AUTH_MODE: 'dev', ALLOW_INSECURE_DEV_AUTH: false } as const;

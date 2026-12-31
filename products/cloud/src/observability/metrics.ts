@@ -2,8 +2,9 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
 import { isIP } from 'node:net';
 import { Counter, Gauge, Histogram, Registry, collectDefaultMetrics } from 'prom-client';
-import { installGatewayMetrics } from './gateway-metrics.ts';
-export { observePilotRequest } from './gateway-metrics.ts';
+import { installGatewayMetrics, type BinaryOutcome, type PilotRequestOp, type PilotSseOutcome } from '../../gateway/gateway-metrics.ts';
+export { observePilotRequest } from '../../gateway/gateway-metrics.ts';
+export type { BinaryOutcome, PilotRequestOp, PilotSseOutcome };
 import { cloudPhase1Tools } from '../../shared/cloud-phase1-tools.ts';
 import { externalGameTools } from '../../shared/external-game-mcp.ts';
 import { externalMediaTools } from '../../shared/external-media-mcp.ts';
@@ -212,7 +213,6 @@ const KNOWN_DEPENDENCY_OPS = new Set<string>([
 ]);
 
 export type HttpMethodLabel = string;
-export type PilotSseOutcome = 'completed' | 'aborted' | 'error';
 export type AuthLoginFlow = 'oidc' | 'embedded' | 'one_tap' | 'other';
 export type AuthLoginFailureCategory = 'none' | 'policy' | 'user' | 'system';
 
@@ -275,18 +275,6 @@ export function classifyAuthLoginFailure(rawCode: string | undefined, httpStatus
   if (typeof httpStatus === 'number' && httpStatus >= 400 && httpStatus < 500) return { category: 'user', code: 'other' };
   return { category: 'system', code: 'other' };
 }
-export type PilotRequestOp =
-  | 'create_session'
-  | 'get_session'
-  | 'send_input'
-  | 'get_input'
-  | 'wait_for_input'
-  | 'cancel'
-  | 'read_history'
-  | 'list_models'
-  | 'mount_project'
-  | 'update_settings';
-export type BinaryOutcome = 'ok' | 'error';
 export type PilotGrantTokenOp = 'issue' | 'refresh';
 export type BullMqQueueState = 'waiting' | 'active' | 'delayed' | 'failed' | 'prioritized';
 export type BullMqJobOutcome = 'completed' | 'failed';

@@ -9,7 +9,7 @@ import {
   isInternalSdkInstalled,
   missingInternalSdks,
   resolveInternalSdk,
-} from '../../gateway/cloud/internal-sdk.ts';
+} from '../../gateway/internal-sdk.ts';
 import { parseConfig } from '../../src/infra/config.ts';
 
 const root = path.resolve(import.meta.dirname, '../..');

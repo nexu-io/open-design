@@ -17,9 +17,9 @@ import {
   effectivePilotSkills,
   isEvalSkillOverrideAllowed,
   isGameArchiveImportEnabled,
-} from '../gateway/cloud/pilot/sessions.ts';
-import type { PilotAccess } from '../gateway/cloud/pilot/authorization.ts';
-import { pilotInputRequestId } from '../gateway/cloud/pilot/run.ts';
+} from '../gateway/pilot/sessions.ts';
+import type { PilotAccess } from '../gateway/pilot/authorization.ts';
+import { pilotInputRequestId } from '../gateway/pilot/run.ts';
 import { SuperAgentConversations, superAgentConversations } from '../gateway/super-agent.ts';
 import type { AmrPilotGrant } from '../src/auth/amr-pilot-auth.ts';
 import { zip } from '../scripts/zip.mjs';

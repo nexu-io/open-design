@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { tvAdaptationHandoff } from '../../shared/tv-adaptation-handoff.ts';
-import { evaluateBlockedSocialVideoTurn } from '../../gateway/cloud/pilot/social-url-guard.ts';
+import { evaluateBlockedSocialVideoTurn } from '../../gateway/pilot/social-url-guard.ts';
 
 test('evaluateBlockedSocialVideoTurn intercepts anti-bot social links in 0ms for TV/video-adapt intents', () => {
   const douyin = evaluateBlockedSocialVideoTurn({

@@ -33,7 +33,7 @@ import {
   validateServiceEndpoint,
   type RemoteServiceConnectionConfig,
 } from './agent-service-adapter.ts';
-import type { PilotAccess } from './cloud/pilot/authorization.ts';
+import type { PilotAccess } from './pilot/authorization.ts';
 import {
   CloudTurnError,
   cloudRuntimeDirectory,
@@ -41,7 +41,7 @@ import {
   listGrantedCloudModels,
   guestPilotDirectory,
   pilotPickerDirectory,
-} from './cloud/pilot/models.ts';
+} from './pilot/models.ts';
 import { localAgentsFor } from './local-agents.ts';
 import { readSettings, writeSettings } from './settings-storage.ts';
 import { runtimeEnv } from '../shared/runtime-env.ts';
@@ -350,7 +350,7 @@ export class AgentRuntimeRegistry {
       if (pilotAccess) {
         // Signed-in cloud users must read per-user entitled models through their AMR grant (never the shared
         // public guest cache). Retry once on transient 503 and degrade cleanly to offline rather than throwing.
-        const { withPilotGrant } = await import('./cloud/pilot/authorization.ts');
+        const { withPilotGrant } = await import('./pilot/authorization.ts');
         const readGranted = () => withPilotGrant(pilotAccess, listGrantedCloudModels);
         let models = null;
         try {

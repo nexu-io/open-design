@@ -663,7 +663,7 @@
       "count": 7
     }
   },
-  "gateway/cloud/pilot/approvals.ts": {
+  "gateway/pilot/approvals.ts": {
     "od/no-process-env": {
       "count": 1
     },
@@ -674,47 +674,47 @@
       "count": 4
     }
   },
-  "gateway/cloud/pilot/attachments.ts": {
+  "gateway/pilot/attachments.ts": {
     "od/no-process-env": {
       "count": 1
     }
   },
-  "gateway/cloud/pilot/client.ts": {
+  "gateway/pilot/client.ts": {
     "od/no-process-env": {
       "count": 2
     }
   },
-  "gateway/cloud/pilot/delivery.ts": {
+  "gateway/pilot/delivery.ts": {
     "od/no-swallowed-catch": {
       "count": 1
     }
   },
-  "gateway/cloud/pilot/events.ts": {
+  "gateway/pilot/events.ts": {
     "od/no-swallowed-catch": {
       "count": 3
     }
   },
-  "gateway/cloud/pilot/input.ts": {
+  "gateway/pilot/input.ts": {
     "od/no-swallowed-catch": {
       "count": 2
     }
   },
-  "gateway/cloud/pilot/instructions.ts": {
+  "gateway/pilot/instructions.ts": {
     "od/no-product-token": {
       "count": 2
     }
   },
-  "gateway/cloud/pilot/media-tracking.ts": {
+  "gateway/pilot/media-tracking.ts": {
     "od/no-swallowed-catch": {
       "count": 1
     }
   },
-  "gateway/cloud/pilot/models.ts": {
+  "gateway/pilot/models.ts": {
     "od/no-process-env": {
       "count": 5
     }
   },
-  "gateway/cloud/pilot/run.ts": {
+  "gateway/pilot/run.ts": {
     "od/no-product-token": {
       "count": 1
     },
@@ -725,22 +725,22 @@
       "count": 1
     }
   },
-  "gateway/cloud/pilot/sessions.ts": {
+  "gateway/pilot/sessions.ts": {
     "od/no-swallowed-catch": {
       "count": 1
     }
   },
-  "gateway/cloud/pilot/settings.ts": {
+  "gateway/pilot/settings.ts": {
     "od/no-swallowed-catch": {
       "count": 1
     }
   },
-  "gateway/cloud/shelf-remix.ts": {
+  "gateway/shelf-remix.ts": {
     "od/no-product-token": {
       "count": 1
     }
   },
-  "gateway/cloud/shelf/attachments.ts": {
+  "gateway/shelf/attachments.ts": {
     "od/no-error-message-match": {
       "count": 2
     },
@@ -748,7 +748,7 @@
       "count": 2
     }
   },
-  "gateway/cloud/shelf/client.ts": {
+  "gateway/shelf/client.ts": {
     "od/no-process-env": {
       "count": 2
     },
@@ -761,7 +761,7 @@
       "count": 1
     }
   },
-  "gateway/cloud/shelf/outputs.ts": {
+  "gateway/shelf/outputs.ts": {
     "od/no-product-token": {
       "count": 1
     }
@@ -4725,7 +4725,7 @@
       "count": 22
     }
   },
-  "src/workers/render-env.ts": {
+  "shared/render-env.ts": {
     "od/no-process-env": {
       "count": 1
     }

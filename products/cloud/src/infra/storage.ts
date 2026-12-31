@@ -1,7 +1,7 @@
 import type { Database } from '../db/client.ts';
 import { TextRevisionStorage } from './text-revisions.ts';
 import { uploadLifecycleRules } from './upload-lifecycle.ts';
-import { singleByteRange } from './byte-range.ts';
+import { singleByteRange } from '../../shared/byte-range.ts';
 import { addAbortSignal, Readable } from 'node:stream';
 import {
   AbortMultipartUploadCommand,

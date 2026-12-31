@@ -18,7 +18,7 @@ import {
   createPgChannelActorAuthorizer,
   parseChannelPilotSessionKey,
 } from '../src/channels/cloud-runtime-helpers.ts';
-import { createPilotAuthorization } from '../gateway/cloud/pilot/authorization.ts';
+import { createPilotAuthorization } from '../gateway/pilot/authorization.ts';
 import { AmrPilotAuthClient } from '../src/auth/amr-pilot-auth.ts';
 import { buildChannelCredentialAad, ChannelCredentialCipher, fetchWithRetryAfter } from '../src/channels/crypto.ts';
 import { createChannelGatewayManager } from '../src/channels/gateway-manager.ts';

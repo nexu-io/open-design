@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import type { SettledEvent } from '@powerformer-internal/pilot-sdk';
-import { PILOT_MESSAGES, pilotInputRequestId } from '../gateway/cloud/pilot/run.ts';
+import { PILOT_MESSAGES, pilotInputRequestId } from '../gateway/pilot/run.ts';
 import {
   clearCloudTrackingActorCacheForTests,
   installCloudTrackingBridgeHooks,
@@ -14,7 +14,7 @@ import {
   resolveSuperAgentFailedStage,
   resolveSuperAgentTurnFailureTelemetry,
 } from '../gateway/super-agent-failure-attribution.ts';
-import type { PilotAccess } from '../gateway/cloud/pilot/authorization.ts';
+import type { PilotAccess } from '../gateway/pilot/authorization.ts';
 import type { CloudBridgeTurnFinishedEvent } from '../shared/cloud-tracking-bridge.ts';
 import { runtimeEnv } from '../shared/runtime-env.ts';
 import type { AmrPilotGrant } from '../src/auth/amr-pilot-auth.ts';

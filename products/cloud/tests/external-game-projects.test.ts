@@ -7,7 +7,7 @@ import { Hono } from 'hono';
 import { createCloudBridge } from '../gateway/cloud-bridge.ts';
 import { getCloudTrackingBridge, installCloudTrackingBridgeHooks, rememberCloudTrackingActorForDir } from '../gateway/cloud-tracking-context.ts';
 import type { CloudBridgeWorkCreatedEvent, CloudTrackingBridgeActor } from '../shared/cloud-tracking-bridge.ts';
-import { createGameShelfClient, type ShelfClient } from '../gateway/cloud/shelf/client.ts';
+import { createGameShelfClient, type ShelfClient } from '../gateway/shelf/client.ts';
 import { gameProjectsFor } from '../game-projects.ts';
 import { cloudDataDir } from '../shared/cloud-data-dir.ts';
 import type { AuthContext } from '../src/contracts/auth.ts';

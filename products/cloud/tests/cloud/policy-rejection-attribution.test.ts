@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
-import { extractPilotMediaGenerationEvent } from '../../gateway/cloud/pilot/media-tracking.ts';
+import { extractPilotMediaGenerationEvent } from '../../gateway/pilot/media-tracking.ts';
 import { classifySuperAgentTurnFailure } from '../../gateway/super-agent-turn-failure.ts';
 import { createCloudTracking } from '../../src/cloud-tracking.ts';
 import type { StoragePort } from '../../src/contracts/storage.ts';
@@ -321,7 +321,7 @@ describe('Content-policy rejection sub-codes', () => {
   });
 
   it('treats an immediate capability-run content-policy refusal as an input rejection', async () => {
-    const { extractPilotMediaGenerationEvents } = await import('../../gateway/cloud/pilot/media-tracking.ts');
+    const { extractPilotMediaGenerationEvents } = await import('../../gateway/pilot/media-tracking.ts');
     const immediate = extractPilotMediaGenerationEvents({
       callId: 'call-capability-policy',
       tool: 'opendesign_capability_run',

@@ -16,15 +16,15 @@ import {
   resolveTurnDesignSystemIds,
   tightenMediaPolicyForTv,
   type PilotGame,
-} from '../gateway/cloud/pilot/input.ts';
+} from '../gateway/pilot/input.ts';
 import {
   isAllowedTvHandoffFile,
   parseTvSuperAgentLaunchMessage,
   tightenHandoffPermissionMode,
 } from '../shared/tv-studio-host.ts';
-import { createPilotEventTranslator, isInsufficientBalanceToolFailure } from '../gateway/cloud/pilot/events.ts';
+import { createPilotEventTranslator, isInsufficientBalanceToolFailure } from '../gateway/pilot/events.ts';
 import { collectToolChangedFiles } from '../gateway/super-agent-workspace.ts';
-import { playableFilesDigest, shelfFilesDigest } from '../gateway/cloud/pilot/delivery.ts';
+import { playableFilesDigest, shelfFilesDigest } from '../gateway/pilot/delivery.ts';
 import { renderComposerOptions, TURN_CONTEXT_MAX_BYTES } from '../shared/agent-turn-context.ts';
 import {
   PILOT_MESSAGES,
@@ -34,9 +34,9 @@ import {
   runPilotTurn,
   type PilotInputClient, type PilotInputState, type PilotSession,
   type PilotSessions, type PilotTurn, type PilotTurnDeps,
-} from '../gateway/cloud/pilot/run.ts';
-import { ATTACHMENT_MESSAGES } from '../gateway/cloud/shelf/attachments.ts';
-import { PilotSessionError } from '../gateway/cloud/pilot/sessions.ts';
+} from '../gateway/pilot/run.ts';
+import { ATTACHMENT_MESSAGES } from '../gateway/shelf/attachments.ts';
+import { PilotSessionError } from '../gateway/pilot/sessions.ts';
 import { issuePilotTurnTokens } from '../src/auth/pilot-turn-grants.ts';
 import { verifyPilotTurnRefreshToken, verifyPilotTurnToken, type PilotTurnClaims } from '../src/auth/pilot-turn-token.ts';
 import { InMemoryAuthStore } from '../src/auth/store.ts';

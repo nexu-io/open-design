@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import {
   extractPilotMediaGenerationEvent,
   extractPilotMediaGenerationEvents,
-} from '../../gateway/cloud/pilot/media-tracking.ts';
+} from '../../gateway/pilot/media-tracking.ts';
 import {
   designScenarioToV2WorkSubCategory,
   designScenarioToV2WorkType,

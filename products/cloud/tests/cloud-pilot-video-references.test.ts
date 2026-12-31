@@ -4,11 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { DesignProjects, diskDesignRecords } from '../design-projects.ts';
-import { preparePilotAttachments, type PilotAttachmentSources } from '../gateway/cloud/pilot/attachments.ts';
-import { checkPilotDelivery, type PilotDeliveryGames } from '../gateway/cloud/pilot/delivery.ts';
-import { buildPilotInput } from '../gateway/cloud/pilot/input.ts';
-import { buildCloudHostEnvironment } from '../gateway/cloud/pilot/instructions.ts';
-import type { ShelfClient } from '../gateway/cloud/shelf/client.ts';
+import { preparePilotAttachments, type PilotAttachmentSources } from '../gateway/pilot/attachments.ts';
+import { checkPilotDelivery, type PilotDeliveryGames } from '../gateway/pilot/delivery.ts';
+import { buildPilotInput } from '../gateway/pilot/input.ts';
+import { buildCloudHostEnvironment } from '../gateway/pilot/instructions.ts';
+import type { ShelfClient } from '../gateway/shelf/client.ts';
 import { shelfDesignFiles } from '../gateway/cloud/shelf/design-files.ts';
 
 const uploads = new Map([

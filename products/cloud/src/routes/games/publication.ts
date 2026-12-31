@@ -6,8 +6,8 @@ import { isCloudPublishBrowserActor, requireCloudPublishApproval } from '../../s
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { loadShelfSdk } from '../../../gateway/cloud/shelf/client.ts';
-import { withGameRequestHeaders } from '../../../gateway/cloud/shelf/request-context.ts';
+import { loadShelfSdk } from '../../../gateway/shelf/client.ts';
+import { withGameRequestHeaders } from '../../../gateway/shelf/request-context.ts';
 import type { CloudTrackingHandle } from '../../cloud-tracking.ts';
 import {
   TRACKING_V2_PRODUCT,

@@ -21,7 +21,7 @@
  * Reading files, simulating logic and playtesting are not offered here (OPEND-6301): the Agent reads the mounted
  * project directory and plays the game in its own sandbox.
  */
-import { shelfGameTuning } from './shelf/game-tuning.ts';
+import { shelfGameTuning } from '../shelf/game-tuning.ts';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import type { CloudAssetIndexCall } from '../../src/mcp/tool-dispatcher.ts';
@@ -39,11 +39,11 @@ import type { GameRuntimeKitId } from '../../shared/game-runtime-kit.ts';
 import { remixStateCustomization } from '../../shared/game-remix-inject.ts';
 import type { WorkspaceStore } from '../../workspace.ts';
 import { superAgentConversations } from '../super-agent.ts';
-import { playableFilesDigest } from './pilot/delivery.ts';
-import { PilotSessionError, type PilotProjectMount } from './pilot/sessions.ts';
-import { listShelfFilesAt, loadShelfSdk, verifyShelfRevision, type ShelfClient, type ShelfFileEntry } from './shelf/client.ts';
-import { gameMediaFiles, libraryAccessFor } from './shelf/library-index.ts';
-import { chatOutputsShelfProject, OUTPUTS_MOUNT } from './shelf/outputs.ts';
+import { playableFilesDigest } from '../pilot/delivery.ts';
+import { PilotSessionError, type PilotProjectMount } from '../pilot/sessions.ts';
+import { listShelfFilesAt, loadShelfSdk, verifyShelfRevision, type ShelfClient, type ShelfFileEntry } from '../shelf/client.ts';
+import { gameMediaFiles, libraryAccessFor } from '../shelf/library-index.ts';
+import { chatOutputsShelfProject, OUTPUTS_MOUNT } from '../shelf/outputs.ts';
 
 export const CLOUD_GAME_TOOL_NAMES = [
   'openmotion_game_get',

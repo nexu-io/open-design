@@ -20,7 +20,7 @@ import {
 } from '../shared/agent-turn-context.ts';
 import { GAMEPLAY_SCREENSHOTS_MAX, normalizeGameplayScreenshots, parseGameplayScreenshotPath } from '../shared/game-contract.ts';
 import type { PilotMediaPolicy, SuperAgentChat, SuperAgentContextTag } from '../shared/super-agent.ts';
-import { formatTurnContext } from '../gateway/cloud/pilot/input.ts';
+import { formatTurnContext } from '../gateway/pilot/input.ts';
 import {
   runPilotTurn,
   type PilotInputClient,
@@ -28,12 +28,12 @@ import {
   type PilotSessions,
   type PilotTurn,
   type PilotTurnDeps,
-} from '../gateway/cloud/pilot/run.ts';
-import { pilotTurnIdentity } from '../gateway/cloud/pilot/turn-identity.ts';
+} from '../gateway/pilot/run.ts';
+import { pilotTurnIdentity } from '../gateway/pilot/turn-identity.ts';
 import {
   filterWorkspaceDefaultModels,
   setProcessWorkspaceDefaultMediaModelsResolver,
-} from '../gateway/cloud/pilot/workspace-defaults.ts';
+} from '../gateway/pilot/workspace-defaults.ts';
 
 const bytes = (text: string) => Buffer.byteLength(text, 'utf8');
 

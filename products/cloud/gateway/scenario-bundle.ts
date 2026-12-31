@@ -16,7 +16,7 @@ import { findScenarioStep, type ScenarioDefinition } from '../shared/scenarios.t
 import { sessionPath } from '../shared/workspace-url.ts';
 import { signScenarioBundleDownload } from './scenario-bundle-auth.ts';
 import type { ScenarioHost } from './scenario-runs.ts';
-import type { ScenarioRecordStore } from '../src/contracts/scenario-store.ts';
+import type { ScenarioRecordStore } from '../shared/contracts/scenario-store.ts';
 
 export type ScenarioBundleOptions = {
   requestId: string;

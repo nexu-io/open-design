@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { preparePilotAttachments } from '../gateway/cloud/pilot/attachments.ts';
-import { buildPilotInstructions, PILOT_INSTRUCTIONS_MAX_BYTES, PILOT_INSTRUCTIONS_VERSION } from '../gateway/cloud/pilot/instructions.ts';
+import { preparePilotAttachments } from '../gateway/pilot/attachments.ts';
+import { buildPilotInstructions, PILOT_INSTRUCTIONS_MAX_BYTES, PILOT_INSTRUCTIONS_VERSION } from '../gateway/pilot/instructions.ts';
 import {
   buildPilotWorkflowContext,
   extractBoundWorkflowAttachment,
@@ -9,7 +9,7 @@ import {
   WORKFLOW_CONTEXT_MAX_BYTES,
   WORKFLOW_CONTEXT_TAG,
   WORKFLOW_SUMMARY_FENCE,
-} from '../gateway/cloud/pilot/workflow-context.ts';
+} from '../gateway/pilot/workflow-context.ts';
 import {
   stripStreamingWorkflowSummaryFence,
   stripWorkflowSummaryFence,
@@ -19,11 +19,11 @@ import {
   indexAndWriteBackPilotTurnOutputs,
   setScenarioAccess,
   snapshotWorkflowOutputsBeforeTurn,
-} from '../gateway/cloud/scenario-runs.ts';
-import { setGameShelfForTesting } from '../gateway/cloud/shelf/client.ts';
-import { setLibraryAccess } from '../gateway/cloud/shelf/library-index.ts';
-import { pilotFailureMessage } from '../gateway/cloud/pilot/messages.ts';
-import { writeBackPilotWorkflowTurn } from '../gateway/cloud/pilot/workflow-writeback.ts';
+} from '../gateway/pilot/scenario-runs.ts';
+import { setGameShelfForTesting } from '../gateway/shelf/client.ts';
+import { setLibraryAccess } from '../gateway/shelf/library-index.ts';
+import { pilotFailureMessage } from '../gateway/pilot/messages.ts';
+import { writeBackPilotWorkflowTurn } from '../gateway/pilot/workflow-writeback.ts';
 import { ScenarioRuns } from '../gateway/scenario-runs.ts';
 import type { ScenarioRecordStore } from '../src/contracts/scenario-store.ts';
 import { pilotTurnKernelTools } from '../src/mcp/pilot-game-kernel.ts';

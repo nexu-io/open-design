@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 import type { PilotClient } from '@powerformer-internal/pilot-sdk';
-import { createPilotSessions } from '../gateway/cloud/pilot/sessions.ts';
+import { createPilotSessions } from '../gateway/pilot/sessions.ts';
 import {
   cancelPilotInput,
   followPilotTurn,
   settlePilotInput,
   type PilotInputClient,
-} from '../gateway/cloud/pilot/run.ts';
+} from '../gateway/pilot/run.ts';
 import type { SuperAgentChat, SuperAgentPilotInput } from '../shared/super-agent.ts';
 import { metricsRegistry, resetMetricsForTests } from '../src/observability/metrics.ts';
 

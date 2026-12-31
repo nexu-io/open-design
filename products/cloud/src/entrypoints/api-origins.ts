@@ -1,5 +1,5 @@
 import { mergedSiteOrigins } from '../infra/merged-site.ts';
-import { gameShelf } from '../../gateway/cloud/shelf/client.ts';
+import { gameShelf } from '../../gateway/shelf/client.ts';
 import type { AppConfig } from '../infra/config.ts';
 import { resolveCorsAllowedOrigins } from '../infra/storage.ts';
 

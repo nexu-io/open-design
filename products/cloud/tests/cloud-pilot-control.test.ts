@@ -10,25 +10,25 @@ import {
   APPROVAL_CONNECTION_MESSAGE,
   MockPilotApprovalSdk,
   PilotApprovalLoop,
-} from '../gateway/cloud/pilot/approvals.ts';
+} from '../gateway/pilot/approvals.ts';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import path from 'node:path';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import type { ModelSelection, SessionSettings, SettledEvent, StreamUpdate } from '@powerformer-internal/pilot-sdk';
-import { createPilotClient, type PilotSendInputOptions } from '../gateway/cloud/pilot/client.ts';
-import type { PilotAccess } from '../gateway/cloud/pilot/authorization.ts';
-import { CloudTurnError } from '../gateway/cloud/pilot/models.ts';
+import { createPilotClient, type PilotSendInputOptions } from '../gateway/pilot/client.ts';
+import type { PilotAccess } from '../gateway/pilot/authorization.ts';
+import { CloudTurnError } from '../gateway/pilot/models.ts';
 import {
   PILOT_MODEL_SWITCH_MESSAGES,
   pilotModelSwitchRequestId,
-} from '../gateway/cloud/pilot/settings.ts';
-import { PILOT_DELIVERY_NOTICES, shelfFilesDigest } from '../gateway/cloud/pilot/delivery.ts';
+} from '../gateway/pilot/settings.ts';
+import { PILOT_DELIVERY_NOTICES, shelfFilesDigest } from '../gateway/pilot/delivery.ts';
 import { chatProjectStoreFor, setPilotWriteAccess } from '../gateway/chat-project-bindings.ts';
-import { setGameShelfForTesting, type ShelfClient } from '../gateway/cloud/shelf/client.ts';
-import { setLibraryAccess, type LibraryIndexInput } from '../gateway/cloud/shelf/library-index.ts';
-import { chatOutputsFileUrl } from '../gateway/cloud/shelf/outputs.ts';
+import { setGameShelfForTesting, type ShelfClient } from '../gateway/shelf/client.ts';
+import { setLibraryAccess, type LibraryIndexInput } from '../gateway/shelf/library-index.ts';
+import { chatOutputsFileUrl } from '../gateway/shelf/outputs.ts';
 import { gameProjectsFor } from '../game-projects.ts';
 import { designProjectsFor } from '../design-projects.ts';
 import type { AmrPilotGrant } from '../src/auth/amr-pilot-auth.ts';
@@ -43,7 +43,7 @@ import {
   settlePilotInput,
   type PilotSessions,
   type PilotTurnDeps,
-} from '../gateway/cloud/pilot/run.ts';
+} from '../gateway/pilot/run.ts';
 import {
   CLUSTER_STOP_CONTROL_TIMEOUT_BUFFER_MS,
   extractActionCardFromTool,

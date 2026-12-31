@@ -20,7 +20,7 @@ import { CloudError, featureDeferredP2, isCloudError } from '../contracts/errors
 import { pilotDesignReadSchema, pilotTurnToolsByName } from './pilot-game-kernel.ts';
 import { buildTvInteractiveEmbedPath, readValidTvInteractiveStoryId } from '../../shared/tv-studio-host.ts';
 import { presentTvAsset } from './pilot-tv-asset-present.ts';
-import { buildTvEmbedPath, summarizeTvCanvasRecord, tvActorFromAuth } from './pilot-tv-kernel.ts';
+import { buildTvEmbedPath, summarizeTvCanvasRecord, tvActorFromAuth } from '../../gateway/pilot/pilot-tv-kernel.ts';
 import type { CloudAssetIndexCall, McpDispatchContext, McpDomainPorts } from './tool-dispatcher.ts';
 
 type Args = Record<string, unknown>;

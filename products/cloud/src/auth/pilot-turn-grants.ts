@@ -21,8 +21,11 @@ import {
   type PilotTurnClaims,
   type PilotTurnTokens,
 } from './pilot-turn-token.ts';
+import type { PilotTurnTokenIssuer } from '../../shared/contracts/pilot-auth.ts';
 import { resolvePreviewTokenSecret } from './preview-token.ts';
 import { randomBase64Url, sha256Hex, timingSafeStringEqual, type AuthStore, type PilotTurnGrantRecord } from './store.ts';
+
+export type { PilotTurnTokenIssuer };
 
 /**
  * How long a turn's grant, and so its access tokens, last: the turn limit (`PILOT_TURN_TIMEOUT_MINUTES`, which also
@@ -30,12 +33,6 @@ import { randomBase64Url, sha256Hex, timingSafeStringEqual, type AuthStore, type
  */
 export function pilotTurnGrantTtlSec(turnLimitMinutes: number): number {
   return (turnLimitMinutes + 30) * 60;
-}
-
-/** What the cloud bridge uses to give each Pilot turn its tokens and to end them with the turn. */
-export interface PilotTurnTokenIssuer {
-  issue(claims: PilotTurnClaims): Promise<PilotTurnTokens>;
-  revoke(turnId: string): Promise<void>;
 }
 
 function invalidGrant(reason: string): CloudError {

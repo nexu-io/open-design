@@ -8,7 +8,7 @@ import path from 'node:path';
 import type { DesignFileStore, StoredDesignProject } from '../../../src/contracts/design-store.ts';
 import { DesignError, designFile, isDesignProjectPath, type DesignAssetReader } from '../../../design-projects.ts';
 import { isShelfFileBytesLimit } from '../../../shared/asset-limits.ts';
-import { listShelfFilesAt, loadShelfSdk, readRecordedShelfFile, type ShelfClient } from './client.ts';
+import { listShelfFilesAt, loadShelfSdk, readRecordedShelfFile, type ShelfClient } from '../../shelf/client.ts';
 
 /** The Shelf create request ID of a design project: one Shelf project per design project, however often it is retried. */
 function designShelfRequestId(ownerKey: string, projectId: string): string {

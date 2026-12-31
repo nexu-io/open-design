@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { ShelfError } from '@powerformer-internal/shelf-sdk';
-import { readRecordedShelfFile, type ShelfClient } from '../../gateway/cloud/shelf/client.ts';
+import { readRecordedShelfFile, type ShelfClient } from '../../gateway/shelf/client.ts';
 import { isCloudError } from '../../src/contracts/errors.ts';
 import type { Database } from '../../src/db/client.ts';
 import { ShelfLibraryFileStore } from '../../src/services/shelf-asset-store.ts';

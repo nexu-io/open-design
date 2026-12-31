@@ -18,7 +18,7 @@
  */
 import { createHash } from 'node:crypto';
 import { and, asc, eq, gt, isNotNull, isNull, type SQL } from 'drizzle-orm';
-import { gameShelf } from '../gateway/cloud/shelf/client.ts';
+import { gameShelf } from '../gateway/shelf/client.ts';
 import { isMain } from '../shared/entry.ts';
 import type { StoragePort } from '../src/contracts/storage.ts';
 import { applyWorkspaceBlobRefDeltas } from '../src/db/cas.ts';

@@ -1214,7 +1214,7 @@ export const gamePublishActions = {
               ? say('Add China store compliance elements to “{title}”', { title: session.gameTitle })
               : say('Fix store technical issues in “{title}”', { title: session.gameTitle });
     // In cloud mode, Pilot drops client hiddenInstructions; carry structured compliance metadata on the attachment
-    // so gateway/cloud/pilot/input.ts builds allowlisted server-side Skill & verification instructions.
+    // so gateway/pilot/input.ts builds allowlisted server-side Skill & verification instructions.
     if (getCachedCloudDisklessMode()) {
       const revision = options.revision ?? remixEditRevision(session.gameId, session.revision);
       const attachment: SuperAgentResourceAttachment = {

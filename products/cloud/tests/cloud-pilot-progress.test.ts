@@ -8,14 +8,14 @@ import os from 'node:os';
 import path from 'node:path';
 import type { SettledEvent, StreamUpdate } from '@powerformer-internal/pilot-sdk';
 import type { AgentRunEvent } from '../shared/agent-runtimes.ts';
-import { createPilotEventTranslator, type PilotMediaJobUpdate } from '../gateway/cloud/pilot/events.ts';
+import { createPilotEventTranslator, type PilotMediaJobUpdate } from '../gateway/pilot/events.ts';
 import { busyQueueGuidanceForJob } from '../gateway/media-use.ts';
 import { ModelGateway } from '../gateway/service.ts';
 import { SuperAgentConversations, previewJson } from '../gateway/super-agent.ts';
 import { WorkspaceStore } from '../workspace.ts';
-import { followPilotTurn, type PilotInputClient } from '../gateway/cloud/pilot/run.ts';
-import { checkPilotDelivery, PILOT_DELIVERY_NOTICES, shelfFilesDigest, shouldNotifyPilotPresentFailure } from '../gateway/cloud/pilot/delivery.ts';
-import { SHELF_ATTACHMENTS_DIR } from '../gateway/cloud/shelf/client.ts';
+import { followPilotTurn, type PilotInputClient } from '../gateway/pilot/run.ts';
+import { checkPilotDelivery, PILOT_DELIVERY_NOTICES, shelfFilesDigest, shouldNotifyPilotPresentFailure } from '../gateway/pilot/delivery.ts';
+import { SHELF_ATTACHMENTS_DIR } from '../gateway/shelf/client.ts';
 
 const usage = { input: 10, output: 5, total: 15, cost: 0 };
 const settled = (cursor: string, event: Record<string, unknown>): SettledEvent => ({ v: 1, cursor, ...event } as SettledEvent);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createWorkspaceDefaultMediaModelsResolver } from '../../src/services/workspace-default-media-models.ts';
 import { bindCloudBridgeMediaObserver } from '../../src/services/cloud-media-observer.ts';
-import { pilotTurnIdentity } from '../../gateway/cloud/pilot/turn-identity.ts';
+import { pilotTurnIdentity } from '../../gateway/pilot/turn-identity.ts';
 import type { MembershipResolution } from '../../src/auth/store.ts';
 import type { Model } from '../../shared/gateway.ts';
 import type { GatewayBillingSummary, GatewayCallContext } from '../../src/services/model-gateway.ts';

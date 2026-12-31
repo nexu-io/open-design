@@ -10,17 +10,17 @@ import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { EventEmitter } from 'node:events';
 import type { AddressInfo } from 'node:net';
-import { preparePilotAttachments } from '../gateway/cloud/pilot/attachments.ts';
-import { createPilotClient } from '../gateway/cloud/pilot/client.ts';
+import { preparePilotAttachments } from '../gateway/pilot/attachments.ts';
+import { createPilotClient } from '../gateway/pilot/client.ts';
 import {
   buildPilotWorkflowContext,
   parseWorkflowSummaryBlock,
   WORKFLOW_CONTEXT_MAX_BYTES,
-} from '../gateway/cloud/pilot/workflow-context.ts';
-import { writeBackPilotWorkflowTurn } from '../gateway/cloud/pilot/workflow-writeback.ts';
-import { setGameShelfForTesting, type ShelfClient } from '../gateway/cloud/shelf/client.ts';
-import { setLibraryAccess } from '../gateway/cloud/shelf/library-index.ts';
-import { setScenarioAccess } from '../gateway/cloud/scenario-runs.ts';
+} from '../gateway/pilot/workflow-context.ts';
+import { writeBackPilotWorkflowTurn } from '../gateway/pilot/workflow-writeback.ts';
+import { setGameShelfForTesting, type ShelfClient } from '../gateway/shelf/client.ts';
+import { setLibraryAccess } from '../gateway/shelf/library-index.ts';
+import { setScenarioAccess } from '../gateway/pilot/scenario-runs.ts';
 import { ScenarioRuns } from '../gateway/scenario-runs.ts';
 import { SuperAgentConversations } from '../gateway/super-agent.ts';
 import { runtimeEnv } from '../shared/runtime-env.ts';

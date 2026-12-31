@@ -3,17 +3,17 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createPilotClient } from '../gateway/cloud/pilot/client.ts';
-import { pilotInputRequestId } from '../gateway/cloud/pilot/run.ts';
+import { createPilotClient } from '../gateway/pilot/client.ts';
+import { pilotInputRequestId } from '../gateway/pilot/run.ts';
 import {
   clearPendingWorkflowOutputBaselinesForTesting,
   indexAndWriteBackPilotTurnOutputs,
   setScenarioAccess,
   snapshotWorkflowOutputsBeforeTurn,
-} from '../gateway/cloud/scenario-runs.ts';
-import { setGameShelfForTesting, type ShelfClient } from '../gateway/cloud/shelf/client.ts';
-import { setLibraryAccess } from '../gateway/cloud/shelf/library-index.ts';
-import { chatOutputsFileUrl, reconcilePilotOutputArtifacts } from '../gateway/cloud/shelf/outputs.ts';
+} from '../gateway/pilot/scenario-runs.ts';
+import { setGameShelfForTesting, type ShelfClient } from '../gateway/shelf/client.ts';
+import { setLibraryAccess } from '../gateway/shelf/library-index.ts';
+import { chatOutputsFileUrl, reconcilePilotOutputArtifacts } from '../gateway/shelf/outputs.ts';
 import { ScenarioRuns } from '../gateway/scenario-runs.ts';
 import {
   SuperAgentConversations,

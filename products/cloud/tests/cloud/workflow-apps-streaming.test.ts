@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import { workflowAppsApiPath } from '../../shared/workflow-apps.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
 import { CloudError } from '../../src/contracts/errors.ts';
-import { singleByteRange } from '../../src/infra/byte-range.ts';
+import { singleByteRange } from '../../shared/byte-range.ts';
 import { createWorkflowAppRoutes } from '../../src/routes/workflow-apps.ts';
 import type { WorkflowAppArtifactStorage } from '../../src/routes/workflow-apps-helpers.ts';
 import { WorkflowAppRunner, buildActorSnapshotFromAuth, buildInitialWorkflowRunState } from '../../src/services/workflow-app-runner.ts';

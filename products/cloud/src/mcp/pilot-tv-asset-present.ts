@@ -4,7 +4,7 @@ import { isUuid } from '../../shared/project-validation.ts';
 import { ToolInputError } from '../../shared/tool-input-error.ts';
 import { CloudError } from '../contracts/errors.ts';
 import { getMimeType } from '../studio/etag.ts';
-import type { PilotTvActor, PilotTvPort } from './pilot-tv-kernel.ts';
+import type { PilotTvActor, PilotTvPort } from '../../gateway/pilot/pilot-tv-kernel.ts';
 
 type OutputGroup = { label?: unknown; assets: unknown };
 type CanvasReader = Pick<PilotTvPort, 'getCanvasOutputs' | 'getCanvas'>;

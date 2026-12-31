@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { WorkspaceStore } from '../workspace.ts';
 import { Phase1Service } from '../phase1.ts';
 import { GameProjects, gameProjectsFor } from '../game-projects.ts';
-import { setGameShelfForTesting, type ShelfClient } from '../gateway/cloud/shelf/client.ts';
+import { setGameShelfForTesting, type ShelfClient } from '../gateway/shelf/client.ts';
 import { AssetLibrary } from '../gateway/asset-library.ts';
 import {
   collectGameAssetManifestFromDir,

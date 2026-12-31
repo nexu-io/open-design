@@ -6,8 +6,8 @@ import { z } from 'zod';
 import { htmlCommunityEnabled } from '../../shared/html-community-feature.ts';
 import { prismPublicOrigin } from '../../shared/prism-publication.ts';
 import { RuntimeEnv } from '../../shared/runtime-env.ts';
-import { shelfAddress } from '../../gateway/cloud/shelf/client.ts';
-import { assertCloudInternalSdks } from '../../gateway/cloud/internal-sdk.ts';
+import { shelfAddress } from '../../gateway/shelf/client.ts';
+import { assertCloudInternalSdks } from '../../gateway/internal-sdk.ts';
 import { resolveNodeProductId } from '../../shared/product-identity.ts';
 import {
   DEFAULT_TRACES_SAMPLE_RATE,

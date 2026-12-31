@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildPilotInstructions } from '../gateway/cloud/pilot/instructions.ts';
+import { buildPilotInstructions } from '../gateway/pilot/instructions.ts';
 import {
   checkInlineReferencePaths,
   checkMarkdownAnchors,

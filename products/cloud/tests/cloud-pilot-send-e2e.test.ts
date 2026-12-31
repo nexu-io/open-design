@@ -11,8 +11,8 @@ import { EventEmitter } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { gameProjectsFor } from '../game-projects.ts';
 import { createCloudBridge } from '../gateway/cloud-bridge.ts';
-import { createPilotClient, type PilotSendInputOptions } from '../gateway/cloud/pilot/client.ts';
-import { setGameShelfForTesting, type ShelfClient } from '../gateway/cloud/shelf/client.ts';
+import { createPilotClient, type PilotSendInputOptions } from '../gateway/pilot/client.ts';
+import { setGameShelfForTesting, type ShelfClient } from '../gateway/shelf/client.ts';
 import { AmrPilotAuthClient } from '../src/auth/amr-pilot-auth.ts';
 import { SuperAgentConversations } from '../gateway/super-agent.ts';
 import { PILOT_RUNTIME_ID } from '../shared/agent-runtimes.ts';
@@ -1574,7 +1574,7 @@ test('cloud turn: redrawing a cover image on a building game uses the turn commi
     }),
   } as unknown as ShelfClient);
   const { game: { id: gameId } } = await games.create({ prompt: 'Cover Redraw', multiplayer: false });
-  const { shelfFilesDigest } = await import('../gateway/cloud/pilot/delivery.ts');
+  const { shelfFilesDigest } = await import('../gateway/pilot/delivery.ts');
   const initialDigest = shelfFilesDigest([{ path: 'index.html', size: indexHtml.byteLength, etag: 'e-index' }]);
   await games.recordShelfDelivery(gameId, initialDigest, true, '10');
   await games.status(gameId, 'building');

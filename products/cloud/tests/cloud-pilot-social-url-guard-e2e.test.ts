@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import test from 'node:test';
-import { runPilotTurn, type PilotSessions, type PilotTurn } from '../gateway/cloud/pilot/run.ts';
+import { runPilotTurn, type PilotSessions, type PilotTurn } from '../gateway/pilot/run.ts';
 import { SuperAgentConversations } from '../gateway/super-agent.ts';
 import type { SuperAgentChat } from '../shared/super-agent.ts';
 import { fixture } from './fixtures.ts';

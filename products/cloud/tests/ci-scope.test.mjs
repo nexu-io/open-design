@@ -292,7 +292,7 @@ test('CI uses the locked Studio and Game installs for the Game contract tests', 
   assert.equal(classifyChanges(['tests/agent-cmd-shim.test.ts']).windowsShim, true);
   assert.equal(classifyChanges(['tracking/tool-field-enums.ts']).windowsShim, true, 'Transitive runtime import of agent-cmd-shim retains Windows shim check');
   assert.equal(classifyChanges(['shared/agent-quota.ts']).windowsShim, true, 'Transitive shared runtime import of agent-cmd-shim retains Windows shim check');
-  assert.equal(classifyChanges(['gateway/cloud/pilot/models.ts']).windowsShim, false, 'Cloud pilot gateway files do not need Windows cmd-shim runner');
+  assert.equal(classifyChanges(['gateway/pilot/models.ts']).windowsShim, false, 'Cloud pilot gateway files do not need Windows cmd-shim runner');
   assert.equal(classifyChanges(['shared/tv-studio-host.ts']).windowsShim, false, 'Unrelated shared files do not need Windows cmd-shim runner');
   assert.equal(classifyChanges(['tracking/device.ts']).windowsShim, false, 'Unrelated tracking files do not need Windows cmd-shim runner');
   assert.equal(classifyChanges(['.github/CODEOWNERS']).full, false);
