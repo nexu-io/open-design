@@ -8,7 +8,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { promisify } from 'node:util';
 import { clientDirectoriesAllowed, clientDirectory } from './client-directory.ts';
-import { gameShelf, listShelfFiles, type ShelfClient } from './cloud/shelf/client.ts';
+import { gameShelf, listShelfFiles, listShelfFilesAt, type ShelfClient } from './cloud/shelf/client.ts';
 import { accountDirectory } from './account-directory.ts';
 import { isLocalDirectEnabled } from './agent-runtimes.ts';
 import { chatOutputsRootKey, chatOutputsShelfProject, OUTPUTS_MOUNT } from './cloud/shelf/outputs.ts';
@@ -32,6 +32,8 @@ const GAME_ID_RE = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,100}$/;
 const UUID_RE = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const MAX_ROOT_FILES = 1500;
 const MAX_DEPTH = 12;
+const WORKSPACE_LIST_DEPTH = 6;
+const WORKSPACE_SCAN_ENTRIES = 2000;
 const MAX_TEXT_READ_BYTES = 256 * 1024;
 const MAX_DIFF_TEXT_CHARS = 128 * 1024;
 const MAX_TURN_CHANGED_FILES = 200;
@@ -964,7 +966,7 @@ export async function resolveBrowsableRoots(
   chat: (Pick<SuperAgentChat, 'id' | 'workingDir' | 'artifacts'> & Partial<Pick<SuperAgentChat, 'remote'>>) | null,
   workingDir?: string,
   fallbackRepoDir?: string,
-  options: { allowCustomRoots?: boolean } = {},
+  options: { allowCustomRoots?: boolean; workspaceOnly?: boolean } = {},
 ): Promise<TaskProjectRoot[]> {
   const allowCustomRoots = options.allowCustomRoots ?? isLocalDirectEnabled();
   const roots: TaskProjectRoot[] = [];
@@ -978,6 +980,7 @@ export async function resolveBrowsableRoots(
   }
 
   const pushRoot = async (candidate: TaskProjectRoot) => {
+    if (options.workspaceOnly && candidate.kind !== 'workspace') return;
     if (!allowCustomRoots && candidate.kind === 'custom') return;
     const resolved = path.resolve(candidate.dir);
     if (seenDirs.has(resolved)) return;
@@ -990,8 +993,8 @@ export async function resolveBrowsableRoots(
       // In the cloud the conversation's own files are what the Agent saved into its outputs project (OPEND-6755).
       shelfProjectId = chatOutputsShelfProject(chat);
     }
-    if (shelfProjectId) {
-      // Cloud diskless Shelf-backed game/design projects have no local directory on the API pod's disk.
+    if (shelfProjectId || options.workspaceOnly) {
+      // Shelf roots are diskless. Workspace enumeration distinguishes a missing directory from an unreadable one.
       seenDirs.add(resolved);
       roots.push({ ...candidate, dir: resolved, shelfProjectId });
       return;
@@ -1245,6 +1248,7 @@ export async function resolveAuthorizedWorkspaceRoots(input: {
   registry: SuperAgentFileRootRegistry;
   requireScope?: boolean;
   allowCustomRoots?: boolean;
+  workspaceOnly?: boolean;
 }): Promise<{ roots: TaskProjectRoot[]; scope: { chatId?: string; rootId?: string } }> {
   const allowCustomRoots = input.allowCustomRoots ?? isLocalDirectEnabled();
   const chatId = input.chatId?.trim() || undefined;
@@ -1256,7 +1260,7 @@ export async function resolveAuthorizedWorkspaceRoots(input: {
   if (rootId && !allowCustomRoots) {
     throw new Error('UNAUTHORIZED_FILE_ROOT');
   }
-  if (chatId && !input.chat) {
+  if (chatId && (!input.chat || (input.workspaceOnly && input.chat.id !== chatId))) {
     throw new Error('FILE_ROOT_NOT_FOUND');
   }
 
@@ -1273,7 +1277,9 @@ export async function resolveAuthorizedWorkspaceRoots(input: {
   }
 
   if (chatId && input.chat) {
-    const chatRoots = await resolveBrowsableRoots(input.storeDir, input.chat, undefined, undefined, { allowCustomRoots });
+    const chatRoots = await resolveBrowsableRoots(input.storeDir, input.chat, undefined, undefined, {
+      allowCustomRoots, workspaceOnly: input.workspaceOnly,
+    });
     const registeredDir = roots[0]?.dir;
     roots.push(...chatRoots.filter(root => root.dir !== registeredDir));
   }
@@ -1302,7 +1308,7 @@ export async function listTaskWorkspaceEntries(
     ? Math.max(1, Math.min(200, Math.floor(Number(options.limit))))
     : 80;
   const multipleRoots = roots.length > 1;
-  const maxScanEntries = 2000;
+  const maxScanEntries = WORKSPACE_SCAN_ENTRIES;
   const protectedPolicy = options.storeDir
     ? await buildProtectedPathPolicy(options.storeDir)
     : null;
@@ -1357,7 +1363,7 @@ export async function listTaskWorkspaceEntries(
         const rootBoost = multipleRoots && root.kind !== 'custom' ? -0.5 : 0;
 
         if (isDir) {
-          if (next.depth < 6) {
+          if (next.depth < WORKSPACE_LIST_DEPTH) {
             queue.push({ relPrefix: relPath, depth: next.depth + 1 });
           }
           if (matches) {
@@ -1426,6 +1432,137 @@ export async function listTaskWorkspaceEntries(
   });
 
   return candidates.slice(0, limit).map(c => c.item);
+}
+
+type WorkspaceScan = {
+  files: Map<string, { sizeBytes: number; mtimeMs?: number }>;
+  scanTruncated: boolean;
+  shelfRevision?: string;
+};
+
+function excludedWorkspaceEntry(policy: ProtectedPathPolicy, rootDir: string, relPath: string, isDir: boolean) {
+  return shouldIgnoreEntry('workspace', relPath, path.posix.basename(relPath), isDir)
+    || isProtectedStoreFile(policy.storeReal, path.join(rootDir, relPath), {
+      rootKind: 'workspace', externalDirs: policy.externalDirs,
+    });
+}
+
+async function scanDiskWorkspace(rootDir: string, policy: ProtectedPathPolicy): Promise<WorkspaceScan> {
+  const files: WorkspaceScan['files'] = new Map();
+  try {
+    if (!(await lstat(rootDir)).isDirectory()) return { files, scanTruncated: true };
+  } catch (error) {
+    // A new chat may have no outputs directory yet. Every other failure makes the count unknown.
+    return { files, scanTruncated: (error as NodeJS.ErrnoException).code !== 'ENOENT' };
+  }
+  const queue = [{ prefix: '', depth: 0 }];
+  let scanned = 0;
+  let scanTruncated = false;
+  for (const { prefix, depth } of queue) {
+    if (scanned >= WORKSPACE_SCAN_ENTRIES) return { files, scanTruncated: true };
+    const dir = path.join(rootDir, prefix);
+    // Do not follow links, including a queued directory replaced since its parent was listed.
+    let entries;
+    try {
+      if (!isEqualPath(await realpath(dir), dir)) {
+        scanTruncated = true;
+        continue;
+      }
+      entries = await readdir(dir, { withFileTypes: true });
+    } catch {
+      scanTruncated = true;
+      continue;
+    }
+    // A bounded scan must visit the same subset even if readdir returns a different order.
+    entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    for (const entry of entries) {
+      const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
+      const isDir = entry.isDirectory();
+      if (excludedWorkspaceEntry(policy, rootDir, relPath, isDir || entry.isSymbolicLink())) continue;
+      if (scanned >= WORKSPACE_SCAN_ENTRIES) return { files, scanTruncated: true };
+      scanned++;
+      if (entry.isSymbolicLink() || normalizeRelPath(relPath) !== relPath) {
+        scanTruncated = true;
+      } else if (isDir) {
+        if (depth < WORKSPACE_LIST_DEPTH) queue.push({ prefix: relPath, depth: depth + 1 });
+        else scanTruncated = true;
+      } else if (entry.isFile()) {
+        try {
+          const info = await lstat(path.join(dir, entry.name));
+          if (info.isFile()) files.set(relPath, { sizeBytes: info.size, mtimeMs: info.mtimeMs });
+          else scanTruncated = true;
+        } catch {
+          scanTruncated = true;
+        }
+      }
+    }
+  }
+  return { files, scanTruncated };
+}
+
+async function scanShelfWorkspace(projectId: string, rootDir: string, policy: ProtectedPathPolicy): Promise<WorkspaceScan> {
+  const files: WorkspaceScan['files'] = new Map();
+  // Start at the latest revision on each request. listShelfFilesAt pins its remaining cursor reads to that revision.
+  let snapshot;
+  try {
+    snapshot = await fromGameShelf(shelf => listShelfFilesAt(shelf, projectId));
+  } catch {
+    return { files, scanTruncated: true };
+  }
+  if (!snapshot.revision) return { files, scanTruncated: true };
+  for (const file of snapshot.files) {
+    const filePath = normalizeRelPath(file.path);
+    const parents = filePath.split('/').slice(0, -1);
+    if (parents.some((name, i) => shouldIgnoreEntry('workspace', i === 0 ? name : filePath, name, true))) continue;
+    if (excludedWorkspaceEntry(policy, rootDir, filePath, false)) continue;
+    files.set(filePath, { sizeBytes: file.size });
+  }
+  return { files, scanTruncated: false, shelfRevision: snapshot.revision };
+}
+
+async function scanWorkspace(root: TaskProjectRoot | undefined, storeDir: string): Promise<WorkspaceScan> {
+  if (!root) return { files: new Map(), scanTruncated: false };
+  const policy = await buildProtectedPathPolicy(storeDir);
+  const rootDir = path.join(policy.storeReal, path.relative(storeDir, root.dir));
+  return root.shelfProjectId
+    ? scanShelfWorkspace(root.shelfProjectId, rootDir, policy)
+    : scanDiskWorkspace(rootDir, policy);
+}
+
+/** Enumerate only the authorized conversation outputs. Ranked search and uploads have independent limits. */
+export async function listTaskWorkspaceFilesPage(
+  roots: TaskProjectRoot[],
+  options: { storeDir: string; chatId: string; offset: number; limit: number },
+) {
+  const { chatId, offset, limit } = options;
+  const rootKey = chatOutputsRootKey(chatId);
+  const root = roots.find(item => item.kind === 'workspace' && item.key === rootKey);
+  const { files, scanTruncated, shelfRevision } = await scanWorkspace(root, options.storeDir);
+  const paths = [...files.keys()].sort();
+  const hash = createHash('sha256').update(JSON.stringify([rootKey, root?.shelfProjectId, shelfRevision, scanTruncated]));
+  if (!root?.shelfProjectId) {
+    for (const filePath of paths) {
+      const { sizeBytes, mtimeMs } = files.get(filePath)!;
+      hash.update(JSON.stringify([filePath, sizeBytes, mtimeMs]));
+    }
+  }
+  const revision = `${root?.shelfProjectId ? 'shelf' : 'disk'}:${hash.digest('hex')}`;
+  const items = paths.slice(offset, offset + limit).map((filePath): SuperAgentResourceAttachment => ({
+    id: `${rootKey}:${filePath}`,
+    kind: 'file',
+    title: path.posix.basename(filePath),
+    subtitle: filePath.includes('/') ? path.posix.dirname(filePath) : filePath,
+    filePath,
+    rootKey,
+    sizeBytes: files.get(filePath)!.sizeBytes,
+    mimeType: inferAttachmentMimeType(filePath),
+  }));
+  const end = offset + items.length;
+  const hasMore = end < paths.length;
+  return {
+    items, scope: 'workspace', revision, offset, limit, total: scanTruncated ? null : paths.length,
+    hasMore, nextOffset: hasMore ? end : null, scanTruncated,
+  };
 }
 
 async function openResolvedWorkspaceFile(

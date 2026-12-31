@@ -32,6 +32,7 @@ import { createLogger } from '../../src/infra/logger.ts';
 import { diskGameRecords } from '../../src/services/disk-game-records.ts';
 import { setGameShelfForTesting } from '../../gateway/cloud/shelf/client.ts';
 import { cloudDataDir } from '../../shared/cloud-data-dir.ts';
+import { nodeHttpFetch } from '../harness/channel-simulator.ts';
 
 const PUBLIC_ORIGIN = 'https://app.opengame.example.test';
 const SHARE_ORIGIN = 'https://share.opengame.example.test';
@@ -454,6 +455,17 @@ describe('Write authz negative matrix and /share/game header contract', () => {
     });
     assert.equal(createChatRes.status, 200, await createChatRes.clone().text());
     const chatId = ((await createChatRes.json()) as { conversation: { id: string } }).conversation.id;
+
+    await t.test('workspace file pages require project read access and the owning conversation', async () => {
+      const url = `${base}/cloud-api/super-agent/files?scope=workspace&chatId=${chatId}`;
+      const owner = await nodeHttpFetch(url, { headers: ownerA.cookieHeaders });
+      assert.equal(owner.status, 200);
+      assert.equal((await owner.json() as { scope: string }).scope, 'workspace');
+      assert.equal((await nodeHttpFetch(url, { headers: ownerA.patHeaders! })).status, 403);
+      for (const actor of [ownerB, peerEditorA]) {
+        assert.equal((await nodeHttpFetch(url, { headers: actor.cookieHeaders })).status, 404);
+      }
+    });
 
     await t.test('private trailer playback rechecks the caller after the owner plays the same URL (OPEND-6533)', async () => {
       const run = randomUUID();
