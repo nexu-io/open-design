@@ -22,6 +22,31 @@ function startWorker() {
   });
 }
 
+// A process-wide --max-old-space-size overrides Worker.resourceLimits.
+// In that case V8 can defer GC well past the configured old generation.
+// Allow one extra heap of transient allocations before terminating the job.
+// Never queue multiple probes while V8 is busy collecting garbage.
+function monitorHeap(thread: Worker, exceeded: () => void) {
+  const limits = thread.resourceLimits;
+  const budget = ((limits?.maxOldGenerationSizeMb ?? 512) + (limits?.maxYoungGenerationSizeMb ?? 16)) * 1024 ** 2;
+  const ceiling = 2 * budget;
+  let sampling = false;
+  const monitor = setInterval(async () => {
+    if (sampling) return;
+    sampling = true;
+    try {
+      const heap = await thread.getHeapStatistics();
+      if (heap.heap_size_limit <= ceiling) clearInterval(monitor);
+      else if (heap.used_heap_size > ceiling) exceeded();
+    } catch {
+      // Worker exit and error events carry the failure reason.
+    } finally {
+      sampling = false;
+    }
+  }, 100);
+  return monitor;
+}
+
 // One reusable worker per API process. Queue loaders, not hydrated snapshots.
 export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000) {
   let worker: Worker | undefined;
@@ -73,25 +98,7 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000)
         const abort = () => fail('aborted');
         const timer = setTimeout(() => fail('timeout'), timeoutMs);
         const crash = () => fail('crash');
-        // A process-wide --max-old-space-size overrides Worker.resourceLimits.
-        // In that case also sample from outside the busy isolate. Keep at most
-        // one outstanding request, even while V8 is collecting garbage.
-        const limits = thread.resourceLimits;
-        const budget = ((limits.maxOldGenerationSizeMb ?? 512) + (limits.maxYoungGenerationSizeMb ?? 16)) * 1024 ** 2;
-        let sampling = false;
-        const monitor = setInterval(async () => {
-          if (sampling) return;
-          sampling = true;
-          try {
-            const heap = await thread.getHeapStatistics();
-            if (heap.heap_size_limit > budget * 1.1 && heap.used_heap_size > budget) fail('memory');
-            if (heap.heap_size_limit <= budget * 1.1) clearInterval(monitor);
-          } catch {
-            // Worker exit and error events carry the failure reason.
-          } finally {
-            sampling = false;
-          }
-        }, 100);
+        const monitor = monitorHeap(thread, () => fail('memory'));
         const error = (err: NodeJS.ErrnoException) => fail(err.code === 'ERR_WORKER_OUT_OF_MEMORY' ? 'memory' : 'crash');
         const message = (reply: LintReply) => {
           if ('result' in reply && Array.isArray(reply.result?.findings)) resolve(reply.result);
