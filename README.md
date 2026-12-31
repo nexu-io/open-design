@@ -1,8 +1,10 @@
 <h1 align="center">OpenDesign: The 1st Collaborative AI Design Agent Workspace</h1>
 
 > [!TIP]
-> **☁️ Prefer zero local setup? Try [OpenDesign Cloud](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_en) directly in your browser.**
-> Build websites, prototypes, slides, motion videos, and games with AI agents — no CLI install or API keys needed. **[Launch Studio →](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_en)**
+> **☁️ Prefer zero local setup? Launch [OpenDesign Cloud Studio](https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_studio_en) directly in your browser.**
+> Build playable games, motion videos, short dramas, websites, and prototypes with AI agents — no CLI install or API keys needed. **[Launch Studio →](https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_studio_en)**
+>
+> **Jump straight in:** [🎮 Game Studio](https://open-design.ai/studio/game?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_game_en) · [✨ Motion Studio](https://open-design.ai/studio/motion?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_motion_en) · [🎬 Short Drama / TV Studio](https://open-design.ai/studio/studios/tv?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_tv_en)
 
 > 🎁 **Save up to 60% on annual OpenDesign plans. Get Go for just $8 in your first month.**<br>
 > Access leading language and multimodal models for text, image, and video creation in one place. [View plans →](https://open-design.ai/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_en)
@@ -18,7 +20,7 @@
 <p align="center">
   <a href="https://open-design.ai/?utm_source=github&utm_medium=referral&utm_content=readme_website">Website</a> ·
   <a href="https://open-design.ai/?utm_source=github&utm_medium=referral&utm_content=readme_download">Download</a> ·
-  <a href="https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_nav_en">OpenDesign Cloud</a> ·
+  <a href="https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_nav_studio_en">OpenDesign Cloud</a> ·
   <a href="https://discord.gg/mHAjSMV6gz">Discord</a> ·
   <a href="https://x.com/OpenDesignHQ">Follow @OpenDesignHQ</a>
 </p>

@@ -1,8 +1,10 @@
 <h1 align="center">OpenDesign: 최초의 협업형 AI 디자인 에이전트 워크스페이스</h1>
 
 > [!TIP]
-> **☁️ 로컬 설치 없이 바로 시작 — 브라우저에서 [OpenDesign Cloud](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_ko) 를 사용해 보세요.**
-> CLI 설치나 API 키 설정 없이 AI 에이전트와 웹·프로토타입·모션 영상·게임을 바로 제작할 수 있습니다. **[클라우드 스튜디오 열기 →](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_ko)**
+> **☁️ 로컬 설치 없이 바로 시작 — 브라우저에서 [OpenDesign Cloud Studio](https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_studio_ko) 를 사용해 보세요.**
+> CLI 설치나 API 키 설정 없이 AI 에이전트와 게임·모션 영상·숏드라마·웹 프로토타입을 바로 제작할 수 있습니다. **[클라우드 스튜디오 열기 →](https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_studio_ko)**
+>
+> **스튜디오 바로가기:** [🎮 Game Studio](https://open-design.ai/studio/game?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_game_ko) · [✨ Motion Studio](https://open-design.ai/studio/motion?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_motion_ko) · [🎬 Short Drama / TV Studio](https://open-design.ai/studio/studios/tv?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_tv_ko)
 
 > 🎁 **OpenDesign 연간 요금제 최대 60% 할인. Go는 첫 달 단 8달러입니다.**<br>
 > 주요 언어 모델과 멀티모달 모델을 한곳에서 활용해 텍스트, 이미지, 동영상을 만들어 보세요. [요금제 보기 →](https://open-design.ai/ko/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_ko)
@@ -16,7 +18,7 @@
 <p align="center">
   <a href="https://open-design.ai/">웹사이트</a> ·
   <a href="https://open-design.ai/">다운로드</a> ·
-  <a href="https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_nav_ko">OpenDesign Cloud</a> ·
+  <a href="https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_nav_studio_ko">OpenDesign Cloud</a> ·
   <a href="https://discord.gg/mHAjSMV6gz">Discord</a> ·
   <a href="https://x.com/OpenDesignHQ">@OpenDesignHQ 팔로우</a>
 </p>

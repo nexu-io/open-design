@@ -1,8 +1,10 @@
 <h1 align="center">OpenDesign：初の共同作業型AIデザインエージェントワークスペース</h1>
 
 > [!TIP]
-> **☁️ ローカル環境構築不要 — ブラウザで [OpenDesign Cloud](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_ja) をすぐ体験。**
-> インストールや API キー設定なしで、AI エージェントと Web・プロトタイプ・動画・ゲームを制作できます。**[クラウド版を開く →](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_ja)**
+> **☁️ ローカル環境構築不要 — ブラウザで [OpenDesign Cloud Studio](https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_studio_ja) をすぐ体験。**
+> インストールや API キー設定なしで、AI エージェントとゲーム・モーション動画・ショートドラマ・Web プロトタイプを制作できます。**[スタジオを開く →](https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_studio_ja)**
+>
+> **スタジオ直行：** [🎮 Game Studio](https://open-design.ai/studio/game?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_game_ja) · [✨ Motion Studio](https://open-design.ai/studio/motion?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_motion_ja) · [🎬 Short Drama / TV Studio](https://open-design.ai/studio/studios/tv?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_tv_ja)
 
 > 🎁 **OpenDesign の年払いプランが最大 60% オフ。Go は初月わずか 8 米ドル。**<br>
 > 主要な大規模言語モデルとマルチモーダルモデルを使って、テキスト・画像・動画をひとつの場所で作成できます。 [プランを見る →](https://open-design.ai/ja/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_ja-jp)
@@ -16,7 +18,7 @@
 <p align="center">
   <a href="https://open-design.ai/">ウェブサイト</a> ·
   <a href="https://open-design.ai/">ダウンロード</a> ·
-  <a href="https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_nav_ja">OpenDesign Cloud</a> ·
+  <a href="https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_nav_studio_ja">OpenDesign Cloud</a> ·
   <a href="https://discord.gg/mHAjSMV6gz">Discord</a> ·
   <a href="https://x.com/OpenDesignHQ">@OpenDesignHQ をフォロー</a>
 </p>

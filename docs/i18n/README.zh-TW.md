@@ -1,8 +1,10 @@
 <h1 align="center">OpenDesign：首個協作式 AI 設計 Agent 工作台</h1>
 
 > [!TIP]
-> **☁️ 不想在本地裝環境？直接在瀏覽器開啟 [OpenDesign 雲端工作台](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_zh_tw)。**
-> 免安裝、免設定 API Key，一句話讓 AI 幫你做網頁原型、簡報、動效影片與小遊戲。**[立即線上開始 →](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_zh_tw)**
+> **☁️ 不想在本地裝環境？直接在瀏覽器開啟 [OpenDesign 雲端工作台](https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_studio_zh_tw)。**
+> 免安裝、免設定 API Key，一句話讓 AI 幫你做小遊戲、動效影片、短劇與網頁原型。**[立即開啟工作台 →](https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_studio_zh_tw)**
+>
+> **場景工作台直達：** [🎮 遊戲工作台](https://open-design.ai/studio/game?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_game_zh_tw) · [✨ 動效影片工作台](https://open-design.ai/studio/motion?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_motion_zh_tw) · [🎬 短劇 / OpenTV 工作台](https://open-design.ai/studio/studios/tv?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_tv_zh_tw)
 
 > 🎁 **OpenDesign 會員年繳最低 4 折，Go 首月只要 8 美元**<br>
 > 一站式使用主流大型語言模型和多模態模型，創作文字、圖片和影片。[查看方案 →](https://open-design.ai/zh/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_zh-tw)
@@ -16,7 +18,7 @@
 <p align="center">
   <a href="https://open-design.ai/?utm_source=github&utm_medium=referral&utm_content=readme_website">官方網站</a> ·
   <a href="https://open-design.ai/?utm_source=github&utm_medium=referral&utm_content=readme_download">下載</a> ·
-  <a href="https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_nav_zh_tw">OpenDesign Cloud</a> ·
+  <a href="https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_nav_studio_zh_tw">OpenDesign Cloud</a> ·
   <a href="https://discord.gg/mHAjSMV6gz">Discord</a> ·
   <a href="https://x.com/OpenDesignHQ">追蹤 @OpenDesignHQ</a>
 </p>

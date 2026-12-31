@@ -1,8 +1,10 @@
 <h1 align="center">OpenDesign：首个协作式 AI 设计 Agent 工作台</h1>
 
 > [!TIP]
-> **☁️ 不想在本地装环境？直接在浏览器打开 [OpenDesign 云端工作台](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_zh)。**
-> 免安装、免配 API Key，一句话让 AI 帮你做网页原型、PPT、动效视频与小游戏。**[立即在线开始 →](https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_zh)**
+> **☁️ 不想在本地装环境？直接在浏览器打开 [OpenDesign 云端工作台](https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_studio_zh)。**
+> 免安装、免配 API Key，一句话让 AI 帮你做小游戏、动效视频、短剧与网页原型。**[立即打开工作台 →](https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_studio_zh)**
+>
+> **场景工作台直达：** [🎮 游戏工作台](https://open-design.ai/studio/game?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_game_zh) · [✨ 动效视频工作台](https://open-design.ai/studio/motion?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_motion_zh) · [🎬 短剧 / OpenTV 工作台](https://open-design.ai/studio/studios/tv?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_top_tv_zh)
 
 > 🎁 **OpenDesign 会员年付低至 4 折，Go 首月仅 $8**<br>
 > 一站式接入主流大语言模型和多模态模型，覆盖文本、图像、视频等创作场景。[查看套餐 →](https://open-design.ai/zh/pricing/?utm_source=github&utm_medium=referral&utm_content=readme_od_top_plans_zh-cn)
@@ -16,7 +18,7 @@
 <p align="center">
   <a href="https://open-design.ai/">官网</a> ·
   <a href="https://open-design.ai/">下载</a> ·
-  <a href="https://open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_nav_zh">OpenDesign Cloud</a> ·
+  <a href="https://open-design.ai/studio?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=open_design_nav_studio_zh">OpenDesign Cloud</a> ·
   <a href="https://discord.gg/mHAjSMV6gz">Discord</a> ·
   <a href="https://x.com/OpenDesignHQ">关注 @OpenDesignHQ</a>
 </p>
