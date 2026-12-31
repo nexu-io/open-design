@@ -1,5 +1,5 @@
 // Minimal YAML front-matter parser. Handles the subset used by SKILL.md in
-// our examples: scalar strings/numbers/booleans, block-literal (|) strings,
+// our examples: scalar strings/numbers/booleans, literal (|) and folded (>) blocks,
 // and flat arrays ("- foo"). Keeps the daemon dep-free. If you need real
 // YAML (nested objects, flow-style, anchors), swap for `yaml` or `js-yaml`.
 
@@ -21,6 +21,14 @@ export function parseFrontmatter(src: string): { data: FrontmatterObject; body: 
   const yaml = match[1] ?? '';
   const body = match[2] ?? '';
   return { data: parseYamlSubset(yaml), body };
+}
+
+// Between unindented lines a single break becomes a space and a run of
+// breaks loses one. Leave breaks around more-indented lines untouched.
+function foldBlockScalar(block: string): string {
+  return block.replace(/^(\S[^\n]*)(\n+)(?=\S)/gm, (_, line: string, breaks: string) =>
+    line + (breaks.length === 1 ? ' ' : breaks.slice(1)),
+  );
 }
 
 function parseYamlSubset(src: string): FrontmatterObject {
@@ -137,7 +145,8 @@ function parseYamlSubset(src: string): FrontmatterObject {
         i++;
       }
       if (Array.isArray(top.container)) throw new Error('frontmatter object container expected');
-      top.container[key] = collected.join('\n').trimEnd();
+      const block = collected.join('\n').trimEnd();
+      top.container[key] = val.startsWith('>') ? foldBlockScalar(block) : block;
       continue;
     }
 
