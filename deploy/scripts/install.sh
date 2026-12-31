@@ -220,6 +220,11 @@ if ! detect_container_runtime; then
       step "Install Docker with: ${install_cmd}"
       step "Or Podman: sudo yum install -y podman podman-compose"
       ;;
+    opensuse*|sles|sled)
+      install_cmd="sudo zypper install -y docker docker-compose"
+      step "Install Docker with: ${install_cmd}"
+      step "Or Podman: sudo zypper install -y podman"
+      ;;
     macos)
       install_cmd="brew install --cask docker"
       step "Install Docker with: ${install_cmd}"
@@ -287,7 +292,7 @@ fi
 if ! check_runtime_running; then
   warn "${CONTAINER_RUNTIME} is not running."
   case "$DISTRO" in
-    ubuntu|debian|fedora|centos|rhel|rocky|alma)
+    ubuntu|debian|fedora|centos|rhel|rocky|alma|opensuse*|sles|sled)
       if [ "$CONTAINER_RUNTIME" = "podman" ]; then
         step "Start with: podman machine init && podman machine start"
       else

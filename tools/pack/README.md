@@ -151,6 +151,7 @@ Headless mode targets environments without a display (WSL2, headless servers, CI
 - Arch / CachyOS: `sudo pacman -S desktop-file-utils gtk-update-icon-cache`
 - Debian / Ubuntu: `sudo apt install desktop-file-utils gtk-update-icon-cache`
 - Fedora: `sudo dnf install desktop-file-utils gtk-update-icon-cache`
+- openSUSE: `sudo zypper install desktop-file-utils gtk3-tools`
 
 `libfuse2` is needed for FUSE-mounted AppImage launch (the default mode when running an AppImage directly without `--appimage-extract-and-run`). `tools-pack linux start` always uses extract-and-run and bypasses FUSE entirely, so it does not need `libfuse2`. Most modern distros ship `libfuse2` by default; older Ubuntu LTS hosts may need `sudo apt install libfuse2t64` (or `libfuse2` on pre-24.04).
 
