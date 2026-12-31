@@ -1,5 +1,6 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { gzipSync } from 'node:zlib';
 import express from 'express';
 import type { Express } from 'express';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -13,6 +14,8 @@ interface DaemonAppOpts {
   contentType?: string;
   contentLength?: number | null;
   failFile?: string;
+  chunked?: boolean;
+  gzip?: boolean;
 }
 
 interface Harness {
@@ -48,6 +51,8 @@ function makeDaemonApp(opts: DaemonAppOpts = {}): Express {
     contentType = 'text/css',
     contentLength = null,
     failFile,
+    chunked = false,
+    gzip = false,
   } = opts;
   const app = express();
 
@@ -66,6 +71,15 @@ function makeDaemonApp(opts: DaemonAppOpts = {}): Express {
     }
     const headers: Record<string, string> = { 'content-type': contentType };
     if (contentLength != null) headers['content-length'] = String(contentLength);
+    if (gzip) {
+      res.set(headers).set('content-encoding', 'gzip').send(gzipSync(fileContent));
+      return;
+    }
+    if (chunked) {
+      res.set(headers).write(fileContent);
+      res.end();
+      return;
+    }
     res.set(headers).send(fileContent);
   });
 
@@ -132,6 +146,111 @@ describe('getArtifact maxBytes cap', () => {
     const body = parseArtifactBody(firstText(result.content));
     expect(body.truncated).toBe(true);
     expect(body.files.length).toBeLessThan(10);
+  });
+});
+
+describe('public MCP get_artifact hard text budget', () => {
+  const text = '你好🙂';
+  const size = Buffer.byteLength(text, 'utf8');
+
+  it.each(['auto', 'shallow'])('rejects an oversized default entry in %s mode', async (include) => {
+    const { server, baseUrl } = await startServer(makeDaemonApp({
+      fileContent: text,
+      contentType: 'text/html',
+    }));
+    try {
+      const args = { project: PROJECT_ID, include, maxBytes: size - 1 };
+      const result = await handleMcpToolCall(baseUrl, 'get_artifact', { ...args, strictMaxBytes: true });
+      expect(result.isError).toBe(true);
+      expect(firstText(result.content)).toMatch(/BUDGET_EXCEEDED.*index\.html.*10 bytes.*get_file/);
+      expect(firstText(result.content)).not.toContain(text);
+      for (const softArgs of [args, { ...args, strictMaxBytes: false }]) {
+        const soft = await handleMcpToolCall(baseUrl, 'get_artifact', softArgs);
+        expect(parseArtifactBody(firstText(soft.content))).toMatchObject({
+          entryFile: 'index.html', truncated: false, files: [{ content: text }],
+        });
+      }
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('counts chunked UTF-8 text and preserves metadata at an exact fit', async () => {
+    const { server, baseUrl } = await startServer(makeDaemonApp({
+      fileContent: text,
+      contentType: 'text/html',
+      chunked: true,
+    }));
+    try {
+      const args = { project: PROJECT_ID, include: 'auto', strictMaxBytes: true };
+      const rejected = await handleMcpToolCall(baseUrl, 'get_artifact', { ...args, maxBytes: size - 1 });
+      expect(rejected.isError).toBe(true);
+      expect(firstText(rejected.content)).toMatch(/BUDGET_EXCEEDED.*index\.html.*10 bytes/);
+      const exact = await handleMcpToolCall(baseUrl, 'get_artifact', { ...args, maxBytes: size });
+      expect(exact.isError).toBeUndefined();
+      expect(parseArtifactBody(firstText(exact.content))).toMatchObject({
+        entryFile: 'index.html',
+        projectId: PROJECT_ID,
+        manifest: { entryFile: 'index.html' },
+        truncated: false,
+        files: [{ name: 'index.html', mime: 'text/html', binary: false, content: text }],
+      });
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it.each(['auto', 'shallow'])('measures a UTF-8 entry with a BOM after decoding in %s mode', async (include) => {
+    const { server, baseUrl } = await startServer(makeDaemonApp({
+      fileContent: '\uFEFF' + text,
+      contentType: 'text/html',
+    }));
+    try {
+      const args = { project: PROJECT_ID, include, strictMaxBytes: true };
+      const exact = await handleMcpToolCall(baseUrl, 'get_artifact', { ...args, maxBytes: size });
+      expect(exact.isError).toBeUndefined();
+      expect(parseArtifactBody(firstText(exact.content))).toMatchObject({
+        entryFile: 'index.html',
+        files: [{ name: 'index.html', content: text, size: size + 3 }],
+      });
+      const rejected = await handleMcpToolCall(baseUrl, 'get_artifact', { ...args, maxBytes: size - 1 });
+      expect(rejected.isError).toBe(true);
+      expect(firstText(rejected.content)).toContain('BUDGET_EXCEEDED');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('uses decoded text bytes for a compressed response', async () => {
+    const { server, baseUrl } = await startServer(makeDaemonApp({ fileContent: text, gzip: true }));
+    try {
+      const args = { project: PROJECT_ID, include: 'shallow', strictMaxBytes: true };
+      const exact = await handleMcpToolCall(baseUrl, 'get_artifact', { ...args, maxBytes: size });
+      expect(exact.isError).toBeUndefined();
+      expect(parseArtifactBody(firstText(exact.content))).toMatchObject({ files: [{ content: text }] });
+      const rejected = await handleMcpToolCall(baseUrl, 'get_artifact', { ...args, maxBytes: size - 1 });
+      expect(rejected.isError).toBe(true);
+      expect(firstText(rejected.content)).toMatch(/BUDGET_EXCEEDED.*index\.html.*10 bytes/);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('rejects invalid hard-budget options instead of silently returning text', async () => {
+    const { server, baseUrl } = await startServer(makeDaemonApp({ fileContent: text }));
+    try {
+      const args = { project: PROJECT_ID, include: 'shallow' };
+      const wrongFlag = await handleMcpToolCall(baseUrl, 'get_artifact', { ...args, strictMaxBytes: 'true' });
+      expect(wrongFlag.isError).toBe(true);
+      expect(firstText(wrongFlag.content)).toContain('strictMaxBytes must be a boolean');
+      const wrongLimit = await handleMcpToolCall(baseUrl, 'get_artifact', {
+        ...args, strictMaxBytes: true, maxBytes: 0,
+      });
+      expect(wrongLimit.isError).toBe(true);
+      expect(firstText(wrongLimit.content)).toContain('maxBytes must be a positive finite number');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 });
 
