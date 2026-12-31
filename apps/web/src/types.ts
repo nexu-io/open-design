@@ -434,6 +434,8 @@ export interface AppConfig {
   // Caps the upstream completion length in API mode. Defaults to 8192 when
   // unset; raise it for providers (e.g. MiMo) that allow longer responses.
   maxTokens?: number;
+  /** Output limit advertised by the selected provider, used only when no known default exists. */
+  discoveredModelMaxTokens?: number;
   // Optional Codex-style animated companion. Older configs that pre-date
   // the feature land at `undefined`, which the loader normalizes to a
   // safe default (un-adopted, hidden until the user opts in).

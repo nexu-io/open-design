@@ -7,6 +7,8 @@ export interface ModelMetadata {
   capability?: ModelCapability;
   /** Provider/catalog-declared total context window; observability only. */
   contextWindowTokens?: number;
+  /** Provider/catalog-declared output ceiling; used as the default Max tokens for unknown ids. */
+  maxOutputTokens?: number;
 }
 
 export interface AgentModelOption {
