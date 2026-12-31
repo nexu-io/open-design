@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { wellKnownUserToolchainBins } from '@open-design/platform';
 import { resolveSandboxRuntimeConfigFromEnv } from '../sandbox-mode.js';
 import { expandHomePath } from './paths.js';
+import { executableAgentId } from './base-agent.js';
 import type { RuntimeAgentDef } from './types.js';
 
 const RUNTIME_PROJECT_ROOT = path.resolve(
@@ -196,7 +197,7 @@ function configuredExecutableOverride(
   def: RuntimeAgentDef,
   configuredEnv: Record<string, string> = {},
 ): string | null {
-  const envKey = AGENT_BIN_ENV_KEYS.get(def?.id);
+  const envKey = def ? AGENT_BIN_ENV_KEYS.get(executableAgentId(def)) : undefined;
   if (!envKey) return null;
   return executableFilePath(configuredEnv?.[envKey] ?? process.env[envKey]);
 }
@@ -287,10 +288,11 @@ function packagedBuiltInExecutable(
   def: RuntimeAgentDef,
   configuredEnv: Record<string, string> = {},
 ): string | null {
-  if (def.id === 'byok-opencode') {
+  const agentId = executableAgentId(def);
+  if (agentId === 'byok-opencode') {
     return resolveAmrOpenCodeExecutable({ ...process.env, ...configuredEnv });
   }
-  if (def.id !== 'amr') return null;
+  if (agentId !== 'amr') return null;
   const resourceRoot = process.env.OD_RESOURCE_ROOT?.trim();
   if (!resourceRoot) return null;
   if (
@@ -328,7 +330,7 @@ function packagedBuiltInExecutable(
 // last-resort fallback that ranks below PATH, so an explicit `npm i -g` /
 // Homebrew / version-manager install always wins.
 function codexAppBundleExecutable(def: RuntimeAgentDef): string | null {
-  if (def?.id !== 'codex') return null;
+  if (!def || executableAgentId(def) !== 'codex') return null;
   for (const candidate of codexAppBundleCandidates()) {
     const resolved = executableFilePath(candidate);
     if (resolved) return resolved;
@@ -433,7 +435,7 @@ export function inspectAgentExecutableResolution(
       pathCandidates.push(resolved);
     }
   }
-  const orderedPathCandidates = orderPathCandidatesForAgent(def.id, pathCandidates);
+  const orderedPathCandidates = orderPathCandidatesForAgent(executableAgentId(def), pathCandidates);
   // First hit among what is left. Plain order is not enough on its own — the
   // first file that merely *exists* can be a shim detection already proved
   // dead, which is why those are filtered out above rather than ranked below.

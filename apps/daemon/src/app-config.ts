@@ -400,14 +400,32 @@ function validateProjectLocations(raw: unknown): ProjectLocationPrefs[] | undefi
   return result;
 }
 
+function agentCliEnvEntry(
+  prefs: AgentCliEnvPrefs,
+  agentId: string,
+): Record<string, string> | null {
+  const env = prefs[agentId === 'byok-opencode' ? 'opencode' : agentId];
+  if (!env || typeof env !== 'object' || Array.isArray(env)) return null;
+  return env;
+}
+
+/**
+ * The Settings env for an agent. A local profile without its own entry falls
+ * back to `fallbackAgentId`, the runtime whose executable it shares (see
+ * `executableAgentId`), so it sees the same `*_BIN` and API settings.
+ */
 export function agentCliEnvForAgent(
   prefs: AgentCliEnvPrefs | undefined,
   agentId: string,
+  fallbackAgentId?: string,
 ): Record<string, string> {
   if (!prefs || typeof agentId !== 'string') return {};
-  const env = prefs[agentId === 'byok-opencode' ? 'opencode' : agentId];
-  if (!env || typeof env !== 'object' || Array.isArray(env)) return {};
-  return { ...env };
+  const env =
+    agentCliEnvEntry(prefs, agentId) ??
+    (fallbackAgentId && fallbackAgentId !== agentId
+      ? agentCliEnvEntry(prefs, fallbackAgentId)
+      : null);
+  return env ? { ...env } : {};
 }
 
 function normalizeAgentCliEnvPrefs(prefs: AppConfigPrefs): AppConfigPrefs {

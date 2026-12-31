@@ -148,12 +148,13 @@ function createLocalAgentDef(
     return null;
   }
 
-  const bin =
+  const ownBin =
     typeof profile.bin === 'string' &&
     profile.bin.trim() &&
     !profile.bin.includes('\0')
       ? profile.bin.trim()
-      : base.bin;
+      : null;
+  const bin = ownBin ?? base.bin;
   const name =
     typeof profile.name === 'string' && profile.name.trim()
       ? profile.name.trim()
@@ -173,6 +174,8 @@ function createLocalAgentDef(
     id,
     name,
     bin,
+    baseAgentId: base.id,
+    ...(ownBin == null ? { inheritsBaseExecutable: true } : {}),
     versionArgs: versionArgs.length > 0 ? versionArgs : base.versionArgs,
     ...(helpArgs.length > 0 ? { helpArgs } : {}),
     fallbackModels,

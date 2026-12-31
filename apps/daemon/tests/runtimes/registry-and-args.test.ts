@@ -1,7 +1,8 @@
 import { test } from 'vitest';
 import {
-  AGENT_DEFS, amp, assert, chmodSync, claude, codex, cursorAgent, detectAgents, grokBuild, join, mkdtempSync, rmSync, tmpdir, withEnvSnapshot, withPlatform, writeFileSync,
+  AGENT_DEFS, amp, assert, chmodSync, claude, codex, cursorAgent, detectAgents, grokBuild, inspectAgentExecutableResolution, join, mkdtempSync, rmSync, tmpdir, withEnvSnapshot, withPlatform, writeFileSync,
 } from './helpers/test-helpers.js';
+import { runtimeBaseAgentId } from '../../src/runtimes/base-agent.js';
 import { codexNeedsDangerFullAccessSandbox } from '../../src/runtimes/defs/codex.js';
 import { isKnownServiceTier } from '../../src/runtimes/models.js';
 import { readLocalAgentProfileDefs } from '../../src/runtimes/registry.js';
@@ -98,6 +99,92 @@ test('local agent profiles skip explicit unknown baseAgent without falling back'
 
       assert.deepEqual(profiles.map((profile) => profile.id), ['ok-wrapper']);
       assert.equal(profiles[0]?.bin, 'ok-wrapper');
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('local profiles extending byok-opencode inherit the BYOK capability', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'od-local-agent-profiles-byok-'));
+  try {
+    await withEnvSnapshot(['OD_AGENT_PROFILES_CONFIG'], async () => {
+      const config = join(dir, 'agents.local.json');
+      writeFileSync(
+        config,
+        JSON.stringify({
+          agents: [
+            {
+              id: 'team-byok',
+              name: 'Team BYOK',
+              baseAgent: 'byok-opencode',
+            },
+            { id: 'plain-opencode-profile', baseAgent: 'opencode' },
+          ],
+        }),
+      );
+      process.env.OD_AGENT_PROFILES_CONFIG = config;
+
+      const profiles = new Map(readLocalAgentProfileDefs().map((def) => [def.id, def]));
+      const byok = profiles.get('team-byok');
+      assert.ok(byok);
+      assert.equal(byok.name, 'Team BYOK');
+      assert.equal(byok.byokProvider, 'opencode');
+      assert.equal(byok.baseAgentId, 'byok-opencode');
+      assert.equal(runtimeBaseAgentId(byok), 'byok-opencode');
+      assert.equal(byok.inheritsBaseExecutable, true);
+      assert.ok(
+        byok
+          .buildArgs('', [], [], { model: 'open-design-byok/example-model' })
+          .includes('open-design-byok/example-model'),
+      );
+
+      // A profile on another runtime keeps that runtime's launch contract.
+      const plain = profiles.get('plain-opencode-profile');
+      assert.ok(plain);
+      assert.equal(plain.byokProvider, undefined);
+      assert.equal(runtimeBaseAgentId(plain), 'opencode');
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('local profiles without their own bin resolve the executable like their base runtime', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'od-local-agent-profiles-bin-'));
+  try {
+    await withEnvSnapshot(['OD_AGENT_PROFILES_CONFIG'], async () => {
+      const override = join(dir, process.platform === 'win32' ? 'opencode-override.exe' : 'opencode-override');
+      writeFileSync(override, '#!/bin/sh\nexit 0\n');
+      chmodSync(override, 0o755);
+      const config = join(dir, 'agents.local.json');
+      writeFileSync(
+        config,
+        JSON.stringify({
+          agents: [
+            { id: 'byok-default-bin', baseAgent: 'byok-opencode' },
+            { id: 'byok-own-bin', baseAgent: 'byok-opencode', bin: 'my-opencode-wrapper' },
+          ],
+        }),
+      );
+      process.env.OD_AGENT_PROFILES_CONFIG = config;
+
+      const profiles = new Map(readLocalAgentProfileDefs().map((def) => [def.id, def]));
+      const defaultBin = profiles.get('byok-default-bin');
+      const ownBin = profiles.get('byok-own-bin');
+      assert.ok(defaultBin);
+      assert.ok(ownBin);
+      assert.equal(ownBin.inheritsBaseExecutable, undefined);
+
+      const configuredEnv = { OPENCODE_BIN: override };
+      assert.equal(
+        inspectAgentExecutableResolution(defaultBin, configuredEnv).configuredOverridePath,
+        override,
+      );
+      assert.equal(
+        inspectAgentExecutableResolution(ownBin, configuredEnv).configuredOverridePath,
+        null,
+      );
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });

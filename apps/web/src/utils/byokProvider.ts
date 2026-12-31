@@ -1,5 +1,5 @@
 import type { KnownProvider } from '../state/config';
-import type { ApiProtocol } from '../types';
+import type { AgentInfo, ApiProtocol } from '../types';
 
 export function isLocalOllamaBaseUrl(baseUrl: string): boolean {
   try {
@@ -44,6 +44,23 @@ export const API_PROTOCOL_AGENT_IDS: Record<ApiProtocol, string> = {
 
 /** daemon 模式下那台替 BYOK 跑活的 OpenCode。 */
 export const BYOK_OPENCODE_AGENT_ID = 'byok-opencode';
+
+/**
+ * Whether a daemon-mode run on `agentId` goes through BYOK OpenCode and so
+ * needs the BYOK preflight and a run-scoped `byokProvider` payload.
+ *
+ * The daemon advertises this as the `byokProvider` capability on the agent,
+ * which a local profile inherits from `byok-opencode`. The built-in id is
+ * kept as a fallback for an agent list that has not loaded yet or comes from
+ * an older daemon that does not send the field.
+ */
+export function agentRunsOpenCodeByok(
+  agentId: string | null | undefined,
+  agent: Pick<AgentInfo, 'byokProvider'> | null | undefined,
+): boolean {
+  if (typeof agentId !== 'string' || !agentId) return false;
+  return agentId === BYOK_OPENCODE_AGENT_ID || agent?.byokProvider === 'opencode';
+}
 
 const BYOK_MANAGED_AGENT_IDS: ReadonlySet<string> = new Set<string>([
   BYOK_OPENCODE_AGENT_ID,

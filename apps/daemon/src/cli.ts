@@ -8629,7 +8629,8 @@ async function runRun(args) {
 BYOK start options:
   BYOK requires --model <id>; Azure also requires --byok-base-url.
   --byok-protocol <protocol>  anthropic|openai|azure|google|ollama|senseaudio|aihubmix.
-                              Selects byok-opencode unless --agent is explicit.
+                              Selects byok-opencode unless --agent is explicit;
+                              --agent may name a local profile that extends it.
   --byok-base-url <url>       Override the protocol's default service URL.
   --byok-api-version <value>  Optional provider API version.
   --byok-key-env <env>        Read the API key from this environment variable.

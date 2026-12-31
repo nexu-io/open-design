@@ -1629,6 +1629,72 @@ describe('EntryShell onboarding OpenDesign AMR runtime', () => {
     });
   });
 
+  it('checks the BYOK provider when the selected local profile runs BYOK OpenCode', async () => {
+    const fetchMock = vi.fn(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/api/integrations/vela/status')) {
+        return jsonResponse({
+          loggedIn: true,
+          profile: 'prod',
+          configPath: '/x',
+          user: { id: 'u', email: 'user@example.com' },
+        });
+      }
+      if (url.endsWith('/api/test/connection') && init?.method === 'POST') {
+        return jsonResponse({
+          ok: true,
+          kind: 'success',
+          latencyMs: 9,
+          model: 'example-model',
+          sample: 'pong',
+        });
+      }
+      throw new Error(`unexpected fetch: ${url}`);
+    });
+    globalThis.fetch = fetchMock as typeof fetch;
+    const profile = cliAgent({
+      id: 'team-byok',
+      name: 'Team BYOK',
+      bin: 'opencode',
+      byokProvider: 'opencode',
+    });
+    renderOnboarding({
+      config: baseConfig({
+        agentId: 'team-byok',
+        apiProtocol: 'openai',
+        apiKey: 'sk-test-profile',
+        baseUrl: 'https://llm.example.test/v1',
+        model: 'example-model',
+      }),
+      agents: [amrAgent(), profile],
+      onRefreshAgents: vi.fn(() => [amrAgent(), profile]),
+    });
+
+    await openLocalRuntimeSetup();
+    fireEvent.click(screen.getByRole('button', { name: /^Test$/i }));
+
+    await waitFor(() => {
+      const calls = fetchMock.mock.calls.filter(([url]) =>
+        String(url).endsWith('/api/test/connection'),
+      );
+      expect(calls.length).toBeGreaterThan(0);
+    });
+    const connectionTestCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).endsWith('/api/test/connection'),
+    );
+    for (const [, init] of connectionTestCalls) {
+      const body = JSON.parse(String(init?.body));
+      expect(body).toMatchObject({
+        mode: 'provider',
+        protocol: 'openai',
+        apiKey: 'sk-test-profile',
+        baseUrl: 'https://llm.example.test/v1',
+        model: 'example-model',
+      });
+      expect(body).not.toHaveProperty('agentId');
+    }
+  });
+
   it('renders Local CLI test failures as alerts in onboarding', async () => {
     const fetchMock = vi.fn(async (input, init) => {
       const url = String(input);

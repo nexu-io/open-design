@@ -41,6 +41,8 @@ import {
   spawnEnvForAgent,
 } from '../src/agents.js';
 import { readAppConfig, writeAppConfig } from '../src/app-config.js';
+import { AGENT_DEFS } from '../src/runtimes/registry.js';
+import type { RuntimeAgentDef } from '../src/runtimes/types.js';
 import { listProviderModels } from '../src/integrations/provider-models.js';
 import { readVelaCredentialRevision } from '../src/integrations/vela.js';
 import { startServer } from '../src/server.js';
@@ -3290,6 +3292,54 @@ process.stdin.on('end', () => {
         });
       },
     );
+  });
+
+  it('tests a local profile with the Settings executable of its base runtime', async () => {
+    const claude = getAgentDef('claude');
+    if (!claude) throw new Error('missing claude definition');
+    const profile: RuntimeAgentDef = {
+      ...claude,
+      id: 'team-claude',
+      name: 'Team Claude',
+      baseAgentId: 'claude',
+      inheritsBaseExecutable: true,
+    };
+    AGENT_DEFS.push(profile);
+    try {
+      // The fake binary is only reachable through Settings → CLAUDE_BIN, not
+      // through PATH, so the profile has to inherit the claude Settings env.
+      await withOnlyFakeAgent(
+        'claude-from-settings',
+        `
+let input = '';
+process.stdin.setEncoding('utf8');
+process.stdin.on('data', (chunk) => { input += chunk; });
+process.stdin.on('end', () => {
+  console.log(JSON.stringify({
+    type: 'assistant',
+    message: { id: 'msg_1', content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn' },
+  }));
+});
+`,
+        async () => {
+          const fakeBin = path.join(
+            String(process.env.PATH),
+            process.platform === 'win32' ? 'claude-from-settings.cmd' : 'claude-from-settings',
+          );
+          const result = await testAgentConnection({
+            agentId: 'team-claude',
+            agentCliEnv: { claude: { CLAUDE_BIN: fakeBin } },
+          });
+          expect(result).toMatchObject({
+            ok: true,
+            kind: 'success',
+            agentName: 'Team Claude',
+          });
+        },
+      );
+    } finally {
+      AGENT_DEFS.splice(AGENT_DEFS.indexOf(profile), 1);
+    }
   });
 
   it('accepts Claude smoke tests that completed cleanly before a late exit 1', async () => {

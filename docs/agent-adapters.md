@@ -152,6 +152,56 @@ additional local executable. User-defined local profiles may extend the base
 registry at runtime. Gemini remains available as a BYOK provider and MCP client
 target, but its local generation runtime was retired and is not an adapter id.
 
+### Local agent profiles
+
+The daemon reads local profiles from `~/.open-design/agents.local.json`, or from
+the file named by `OD_AGENT_PROFILES_CONFIG`. Sandbox mode only accepts a file
+inside the sandbox agent home. The file is either an array of profiles or an
+object with an `agents` array:
+
+```json
+{
+  "agents": [
+    {
+      "id": "team-byok",
+      "name": "Team BYOK",
+      "baseAgent": "byok-opencode"
+    }
+  ]
+}
+```
+
+A profile runs under its own `id`: the agent picker, run ownership and history
+show the profile, not the base agent. Everything else comes from `baseAgent`
+(default `claude`), which must be a shipped adapter id. Optional fields are
+`name`, `bin`, `args` (prefixed to the base arguments), `env`, `models`,
+`defaultModel`, `versionArgs` and `helpArgs`.
+
+Launch behavior follows the base runtime, not the id:
+
+- A profile that extends `byok-opencode` inherits its `byokProvider: "opencode"`
+  capability, which `/api/agents` reports. The web client and the daemon use
+  that capability to run the BYOK preflight, require a run-scoped
+  `byokProvider`, write the OpenCode provider config, and check the connection
+  against the provider. The profile therefore uses the provider and model
+  selected in Settings like the built-in agent does, and `models` /
+  `defaultModel` have no effect on it. From the CLI, pass the profile with
+  `od run start --agent <id>` together with the `--byok-*` flags.
+- When `bin` is omitted, the executable resolves the same way as for the base
+  runtime, including its `*_BIN` override and any packaged executable. Setting
+  `bin` makes the profile own its executable.
+- The child gets the base runtime's spawn environment: the todo-tool flag for
+  `claude`, `CODEX_HOME` for `codex`, and project-config discovery turned off
+  for `opencode`, `byok-opencode` and `mimo` (set
+  `OPENCODE_DISABLE_PROJECT_CONFIG` / `MIMOCODE_DISABLE_PROJECT_CONFIG` in the
+  profile `env` to change that). AMR is the exception: an AMR-based profile
+  keeps the generic environment, because the AMR account binding only makes
+  sense for the built-in `amr` agent.
+- Settings only stores Local CLI environment values for shipped agent ids. A
+  profile without `bin` uses the values of the runtime whose executable it
+  shares, so a `byok-opencode` profile picks up the `opencode` settings. A
+  profile with its own `bin` gets none of them; put what it needs in its `env`.
+
 ## 4. Skill composition and staging
 
 Skill delivery is shared daemon behavior; individual runtime definitions do not

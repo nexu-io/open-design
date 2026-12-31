@@ -99,6 +99,7 @@ import {
   BYOK_OPENCODE_PROVIDER_ID,
   buildOpenCodeByokProviderConfig,
 } from './runtimes/byok-opencode.js';
+import { executableAgentId, spawnEnvAgentId } from './runtimes/base-agent.js';
 
 export { validateBaseUrl } from '@open-design/contracts/api/connectionTest';
 
@@ -2342,9 +2343,12 @@ async function testAgentConnectionInternal(
       diagnostics: { phase: 'binary_resolution' },
     };
   }
+  // A local profile without its own Settings entry uses the one of the
+  // runtime whose executable it shares, exactly like a real run does.
   const configuredAgentEnv = agentCliEnvForAgent(
     validateAgentCliEnv(input.agentCliEnv),
     input.agentId,
+    executableAgentId(def),
   );
   const executableResolution = resolveAgentLaunch(def, configuredAgentEnv);
   const resolvedBin = executableResolution.selectedPath;
@@ -2637,7 +2641,7 @@ async function testAgentConnectionInternal(
         ? 'pipe'
         : 'ignore';
     const baseEnv = spawnEnvForAgent(
-      input.agentId,
+      spawnEnvAgentId(def),
       {
         ...process.env,
         ...(def.env || {}),
@@ -3152,8 +3156,12 @@ export async function testAgentConnection(
   const primaryResult = await testAgentConnectionInternal(input);
   const validatedPrefs = validateAgentCliEnv(input.agentCliEnv);
   const configuredCodexBin = validatedPrefs?.codex?.CODEX_BIN?.trim() || '';
-  const configuredAgentEnv = agentCliEnvForAgent(validatedPrefs, input.agentId);
   const def = getAgentDef(input.agentId);
+  const configuredAgentEnv = agentCliEnvForAgent(
+    validatedPrefs,
+    input.agentId,
+    def ? executableAgentId(def) : undefined,
+  );
   const executableResolution = def
     ? resolveAgentLaunch(def, configuredAgentEnv)
     : {
