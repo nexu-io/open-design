@@ -6,19 +6,19 @@
   container-type: inline-size;
   background: var(--motion-bg);
   color: var(--motion-text);
-  padding-inline: clamp(16px, 2.5vw, 40px);
-  padding-bottom: 40px;
+  padding-inline: clamp(var(--od-space-16), 2.5vw, var(--od-space-40));
+  padding-bottom: var(--od-space-40);
 }
 .om-creation-skills > header {
   position: sticky;
   top: 0;
   z-index: 1;
   background: var(--motion-bg);
-  padding: calc(var(--stage-inset, 0px) + 16px) 0 20px;
+  padding: calc(var(--stage-inset, 0px) + var(--od-space-16)) 0 var(--od-space-20);
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(180px, 100% - 740px, 320px) auto;
   align-items: center;
-  gap: 12px;
+  gap: var(--od-space-12);
 }
 .om-creation-skills > header > * { min-width: 0; }
 /* The header owns the sticky offset and keeps search alongside the shared rail. */
@@ -65,9 +65,9 @@
   font-weight: 500;
 }
 .om-creation-skill-info button {
-  border-radius: 999px;
+  border-radius: var(--od-radius-pill);
   flex: none;
-  padding-inline: 16px;
+  padding-inline: var(--od-space-16);
   background: var(--motion-panel);
   color: var(--motion-text);
 }
@@ -78,14 +78,14 @@
 .om-creation-skills-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 254px), 1fr));
-  gap: 28px 18px;
+  gap: var(--od-space-28) var(--od-space-18);
 }
 .om-creation-skill-art {
   display: grid;
   place-items: center;
   aspect-ratio: 16/9;
   overflow: hidden;
-  border-radius: 12px;
+  border-radius: var(--od-radius-lg);
   background: var(--motion-panel);
   color: var(--motion-dim);
 }
@@ -94,15 +94,15 @@
   display: grid;
   grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 4px 10px;
-  margin-top: 10px;
+  gap: var(--od-space-4) var(--od-space-10);
+  margin-top: var(--od-space-10);
 }
-.om-creation-skill-info h2 { margin: 0; color: var(--motion-strong); font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.om-creation-skill-info h2 { margin: 0; color: var(--motion-strong); font-size: var(--od-text-heading); font-weight: 600; overflow-wrap: anywhere; }
 .om-creation-skill-info p {
   grid-column: 1/-1;
   margin: 0;
   color: var(--motion-dim);
-  font-size: 13px;
+  font-size: var(--od-text-md);
   line-height: 1.6;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -112,6 +112,6 @@
 @container (max-width: 540px) {
   .om-creation-skills > header {
     grid-template-columns: minmax(0, 1fr) 42% auto;
-    gap: 6px;
+    gap: var(--od-space-6);
   }
 }

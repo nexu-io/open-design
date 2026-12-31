@@ -61,7 +61,7 @@
   user-select: none;
   color: light-dark(
     var(--motion-placeholder),
-    color-mix(in srgb, var(--motion-neutral-n7) 75%, var(--motion-neutral-n8))
+    color-mix(in srgb, var(--motion-neutral-n8) 20%, var(--motion-neutral-n7))
   );
 }
 
@@ -71,7 +71,7 @@
   pointer-events: none;
   color: light-dark(
     var(--motion-placeholder),
-    color-mix(in srgb, var(--motion-neutral-n7) 75%, var(--motion-neutral-n8))
+    color-mix(in srgb, var(--motion-neutral-n8) 20%, var(--motion-neutral-n7))
   );
   font: inherit;
   font-size: var(--motion-text-body);
