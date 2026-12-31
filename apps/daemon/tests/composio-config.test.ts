@@ -282,4 +282,63 @@ describe('composio config', () => {
       globalThis.fetch = originalFetch;
     }
   });
+
+  it('offers the Jira sprint read tools to the daily digest', async () => {
+    await useTempComposioStore();
+    writeComposioConfig({ apiKey: 'cmp_test' });
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (input: Parameters<typeof fetch>[0]) => {
+      const parsed = new URL(input.toString(), 'https://backend.composio.dev');
+      if (parsed.pathname === '/api/v3/auth_configs') {
+        return composioJson({
+          items: [
+            { id: 'ac_jira', status: 'ENABLED', toolkit: { slug: 'jira' } },
+          ],
+        });
+      }
+      if (parsed.pathname === '/api/v3.1/toolkits') {
+        return composioJson({
+          items: [
+            { slug: 'jira', name: 'Jira', categories: [{ name: 'Productivity' }] },
+          ],
+        });
+      }
+      if (
+        parsed.pathname === '/api/v3.1/tools'
+        && parsed.searchParams.get('toolkit_slug') === 'jira'
+      ) {
+        return composioJson({
+          items: [
+            ['JIRA_LIST_BOARDS', 'List boards'],
+            ['JIRA_LIST_SPRINTS', 'List sprints'],
+            ['JIRA_GET_SPRINT', 'Get sprint'],
+          ].map(([slug, name]) => ({
+            slug,
+            name,
+            description: `${name}.`,
+            toolkit: { slug: 'jira' },
+            input_parameters: { type: 'object', properties: {}, additionalProperties: false },
+            tags: [],
+          })),
+          total_items: 3,
+        });
+      }
+      return composioJson({ items: [] });
+    }) as typeof fetch;
+
+    try {
+      const definition = await composioConnectorProvider.getPreviewDefinition('jira', {
+        toolsLimit: 1000,
+      });
+
+      for (const name of ['jira.jira_list_boards', 'jira.jira_list_sprints', 'jira.jira_get_sprint']) {
+        expect(definition?.tools.find((candidate) => candidate.name === name), name).toMatchObject({
+          safety: { sideEffect: 'read', approval: 'auto' },
+          curation: expect.objectContaining({ useCases: ['personal_daily_digest'] }),
+        });
+      }
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
 });
