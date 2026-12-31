@@ -223,6 +223,9 @@
 :root[data-motion-ui] [data-slot="modal-panel"][data-odui-component="modal"] {
   z-index: 151;
 }
+:root[data-motion-ui] [data-slot="tooltip-positioner"] {
+  z-index: 200;
+}
 /* Transparent pass-through shell for Studio dialogs/lightboxes that own their own header, close button, and geometry. */
 :root[data-motion-ui] [data-slot="modal-panel"][data-odui-component="modal"].om-od-modal-shell {
   padding: 0;

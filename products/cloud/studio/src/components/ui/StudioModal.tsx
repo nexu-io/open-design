@@ -52,16 +52,16 @@ export function StudioModal({
       </Modal>
     );
   }
-  const isOpen = open ?? defaultOpen;
   const closeLabel = labels?.close ?? '关闭';
   const body: ReactNode = children != null && (
-    <Dialog.Description render={<div />} className="m-0 mt-2 text-step-13 leading-[22px]">
+    <Dialog.Description render={<div />} className="m-0 mt-2 text-step-13/relaxed">
       {children}
     </Dialog.Description>
   );
   return (
     <Dialog.Root
-      open={isOpen}
+      open={open}
+      defaultOpen={defaultOpen}
       onOpenChange={next => {
         if (!next) onCancel?.();
         onOpenChange?.(next);
@@ -92,7 +92,7 @@ export function StudioModal({
             aria-label={closeLabel}
             data-preview-state="default"
             render={<Button type="button" variant="ghost" />}
-            className="absolute end-3 top-3 size-8 rounded-full p-0 text-text-muted"
+            className="absolute inset-e-3 top-3 size-8 rounded-full p-0 text-text-muted"
           >
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path d="M2.5 2.5l11 11m0-11-11 11" stroke="currentColor" strokeWidth="1.5" />

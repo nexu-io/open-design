@@ -178,6 +178,26 @@ export function AdsTemplateRecreateDialog({
     onStep?.(delta);
   }, [currentIndex, onStep, template.id, templateLegacyModality, templateTrackingModality]);
 
+  const escapeDismissRef = useRef(false);
+
+  useEffect(() => {
+    let escapeResetTimer: number | null = null;
+    const onEscapeCapture = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      escapeDismissRef.current = true;
+      if (escapeResetTimer !== null) window.clearTimeout(escapeResetTimer);
+      escapeResetTimer = window.setTimeout(() => {
+        escapeDismissRef.current = false;
+        escapeResetTimer = null;
+      }, 0);
+    };
+    window.addEventListener('keydown', onEscapeCapture, true);
+    return () => {
+      window.removeEventListener('keydown', onEscapeCapture, true);
+      if (escapeResetTimer !== null) window.clearTimeout(escapeResetTimer);
+    };
+  }, []);
+
   useEffect(() => {
     if (!canCycle) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -258,7 +278,11 @@ export function AdsTemplateRecreateDialog({
       footer={null}
       className="om-od-modal-shell"
       onOpenChange={open => {
-        if (!open) dismissWith('escape_key');
+        if (!open) {
+          const viaEscape = escapeDismissRef.current;
+          escapeDismissRef.current = false;
+          dismissWith(viaEscape ? 'escape_key' : 'backdrop');
+        }
       }}
     >
       <div

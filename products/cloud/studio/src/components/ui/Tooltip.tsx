@@ -125,7 +125,7 @@ export function Tooltip({
   if (mountPortal) {
     const resolvedSide = side ?? (boxRef.current?.closest(".om-app-header") ? "bottom" : "top");
     const container = portalContainer
-      ?? (withinDialog ? boxRef.current?.closest("dialog") : null)
+      ?? (withinDialog ? boxRef.current?.closest<HTMLElement>('dialog, [data-slot="modal-panel"].om-od-modal-shell') : null)
       ?? (document.fullscreenElement?.contains(boxRef.current) ? document.fullscreenElement as HTMLElement : defaultPortal);
 
     if (isRich) {

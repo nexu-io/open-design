@@ -369,15 +369,16 @@ export function App() {
                   {drafts.map((d, i) => (
                     <div key={d.id} className="wf-card" data-active={String(d.id === activeDraft?.id)} style={{ padding: '6px 10px' }}>
                       <div className="wf-between">
-                        <div className="wf-row" style={{ flex: 1, cursor: 'pointer' }}>
+                        <div style={{ flex: 1 }}>
                           <Checkbox
-                            aria-label={d.title.trim() || `Script ${i + 1}`}
+                            className="wf-row"
                             checked={d.selected}
                             onChange={(e) =>
                               setDrafts((prev) => prev.map((x) => (x.id === d.id ? { ...x, selected: e.target.checked } : x)))
                             }
-                          />
-                          <span onClick={() => setActiveDraftId(d.id)}>{d.title.trim() || `Script ${i + 1}`}</span>
+                          >
+                            <span onClick={() => setActiveDraftId(d.id)}>{d.title.trim() || `Script ${i + 1}`}</span>
+                          </Checkbox>
                         </div>
                         <Button
                           variant="plain"

@@ -86,10 +86,15 @@ export function DesignTemplateDetailModal({
 
   useEffect(() => {
     if (!template) return;
+    let escapeResetTimer: number | null = null;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         closedByEscapeRef.current = true;
-        queueMicrotask(() => { closedByEscapeRef.current = false; });
+        if (escapeResetTimer !== null) window.clearTimeout(escapeResetTimer);
+        escapeResetTimer = window.setTimeout(() => {
+          closedByEscapeRef.current = false;
+          escapeResetTimer = null;
+        }, 0);
         return;
       }
       if (e.defaultPrevented || e.target instanceof HTMLTextAreaElement) return;
@@ -97,7 +102,10 @@ export function DesignTemplateDetailModal({
       else if (e.key === 'ArrowRight' && total > 1) onNavigate((index + 1) % total);
     };
     window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      if (escapeResetTimer !== null) window.clearTimeout(escapeResetTimer);
+    };
   }, [template, index, total, onNavigate]);
 
   const dialogRef = useRef<HTMLElement | null>(null);

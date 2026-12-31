@@ -228,11 +228,11 @@ test('Embedded email sign-in and registration preserve the document and auto-sen
         let navigations = 0;
         cdp.on('Page.frameNavigated', event => { if (!event.frame.parentId) navigations++; });
         await page.getByRole('button', { name: 'Sign in to send', exact: true }).first().click();
-        const modal = page.locator('dialog.om-embedded-auth');
+        const modal = page.locator('[role="dialog"] .om-embedded-auth');
         await modal.waitFor();
         await modal.locator('.om-auth-surface').waitFor();
         if (protectedEmail) await modal.getByRole('button', { name: 'Complete fixture security check' }).waitFor();
-        await page.waitForFunction(() => getComputedStyle(document.querySelector('dialog.om-embedded-auth')).opacity === '1');
+        await page.waitForFunction(() => getComputedStyle(document.querySelector('[role="dialog"] .om-embedded-auth')).opacity === '1');
         const geometry = await modal.evaluate(node => {
           const { x, y, width, height } = node.getBoundingClientRect();
           return { x, y, width, height, viewportWidth: window.innerWidth, viewportHeight: window.innerHeight, background: getComputedStyle(node).backgroundColor };

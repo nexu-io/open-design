@@ -404,7 +404,7 @@ async function run(browser, scenario, mobile, t) {
       if (scenario === 'providers-offline') assert.equal(providerLoads, 2);
       if (!scenario.startsWith('script-')) await address.fill(email);
       if (scenario === 'email-only') assert.equal(await page.locator('[data-auth-provider]').count(), 0);
-      const protectedDialog = page.locator('dialog[data-studio-auth-private][data-tracert-ignore][data-tracert-mask]' +
+      const protectedDialog = page.locator('[role="dialog"] [data-studio-auth-private][data-tracert-ignore][data-tracert-mask]' +
         '[data-ph-no-capture][data-clarity-mask="true"][data-sentry-block][data-sentry-mask]');
       assert.equal(await protectedDialog.locator('input[type=email]').count(), 1);
       const retry = page.getByRole('button', { name: 'Retry', exact: true });

@@ -209,7 +209,8 @@ export function BrandStoriesDialog({ series, covered, onClose, onTemplate, onCom
     >
       <div
         ref={setDialogRef}
-        className={`${styles.storyDialog} static! grid! grid-rows-[auto_auto_auto_minmax(0,1fr)] w-[calc(100vw-32px)]! h-[calc(100dvh-var(--om-desktop-safe-top,0px)-32px)]!`}
+        data-open=""
+        className={`${styles.storyDialog} static!`}
         onKeyDown={event => { if (event.key !== 'Escape') event.stopPropagation(); }}
       >
     <header className={styles.storyHeader}><Button size="sm" variant="ghost" className="om-button h-auto" onClick={close}><RiArrowLeftLine size={17} className="motion-icon" />{t('Back to template library')}</Button><span className={styles.storyHeaderLabel}>{t('Brand release history')}</span><Button size="xs" variant="ghost" className="om-button om-icon-button" onClick={close} aria-label={t('Close brand story')} autoFocus icon={<RiCloseLine size={19} className="motion-icon" />} /></header>

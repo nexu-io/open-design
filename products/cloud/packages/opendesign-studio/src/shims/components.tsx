@@ -1,5 +1,7 @@
 import {
   forwardRef,
+  useCallback,
+  useRef,
   type CSSProperties,
   type FormEventHandler,
   type HTMLAttributes,
@@ -92,10 +94,48 @@ export function Dialog({
   children,
 }: DialogProps) {
   const panelClass = className ? `od-cloud-dialog ${className}` : 'od-cloud-dialog';
+  const modalPanelRef = useRef<HTMLElement | null>(null);
+  const originalLabelledByRef = useRef<string | null>(null);
+  const originalDescribedByRef = useRef<string | null>(null);
+
+  const syncModalSemantics = useCallback(
+    (node: HTMLElement | null) => {
+      if (node) {
+        const panel = node.closest<HTMLElement>('[data-slot="modal-panel"]');
+        modalPanelRef.current = panel;
+        if (panel) {
+          if (originalLabelledByRef.current === null) {
+            originalLabelledByRef.current = panel.getAttribute('aria-labelledby');
+          }
+          if (originalDescribedByRef.current === null) {
+            originalDescribedByRef.current = panel.getAttribute('aria-describedby');
+          }
+          panel.setAttribute('role', role);
+          if (ariaLabelledBy) panel.setAttribute('aria-labelledby', ariaLabelledBy);
+          else if (originalLabelledByRef.current) panel.setAttribute('aria-labelledby', originalLabelledByRef.current);
+          if (ariaDescribedBy) panel.setAttribute('aria-describedby', ariaDescribedBy);
+          else if (originalDescribedByRef.current) panel.setAttribute('aria-describedby', originalDescribedByRef.current);
+        }
+      } else if (modalPanelRef.current) {
+        modalPanelRef.current.setAttribute('role', 'dialog');
+        if (originalLabelledByRef.current) {
+          modalPanelRef.current.setAttribute('aria-labelledby', originalLabelledByRef.current);
+        }
+        if (originalDescribedByRef.current) {
+          modalPanelRef.current.setAttribute('aria-describedby', originalDescribedByRef.current);
+        }
+        modalPanelRef.current = null;
+        originalLabelledByRef.current = null;
+        originalDescribedByRef.current = null;
+      }
+    },
+    [role, ariaLabelledBy, ariaDescribedBy],
+  );
 
   const content =
     as === 'form' ? (
       <form
+        ref={syncModalSemantics}
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
         className={panelClass}
@@ -106,6 +146,7 @@ export function Dialog({
       </form>
     ) : (
       <div
+        ref={syncModalSemantics}
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
         className={panelClass}

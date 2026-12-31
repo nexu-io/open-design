@@ -108,6 +108,7 @@ export function LocalH3ExternalServerPanel({
                   value={preset.engine}
                   data-testid={`local-h3-external-preset-${preset.engine}`}
                   className="otv-h3-reqs-tab"
+                  onClick={() => handlePreset(preset.engine, preset.url)}
                 >
                   <span>{copy[preset.key]}</span>
                 </TabsTrigger>

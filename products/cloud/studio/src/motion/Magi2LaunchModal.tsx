@@ -438,14 +438,22 @@ export function Magi2LaunchModal({
   useEffect(() => {
     if (!mounted) return;
     popupRef.current?.focus();
+    let escapeResetTimer: number | null = null;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         escapeDismissRef.current = true;
-        queueMicrotask(() => { escapeDismissRef.current = false; });
+        if (escapeResetTimer !== null) window.clearTimeout(escapeResetTimer);
+        escapeResetTimer = window.setTimeout(() => {
+          escapeDismissRef.current = false;
+          escapeResetTimer = null;
+        }, 0);
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
-    return () => window.removeEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      if (escapeResetTimer !== null) window.clearTimeout(escapeResetTimer);
+    };
   }, [mounted]);
 
   useEffect(() => {
