@@ -929,6 +929,56 @@ describe('SettingsDialog execution settings BYOK interactions', () => {
     ).toBe(false);
   });
 
+  it('clears a model-specific max-tokens override when switching to a lower-bound model (#8048)', async () => {
+    const { onPersist } = renderSettingsDialog({
+      apiKey: 'sk-ant-test',
+      model: 'deepseek-v4-pro',
+    });
+
+    const maxTokensInput = screen.getByRole('spinbutton', { name: /Max tokens/ }) as HTMLInputElement;
+    expect(maxTokensInput.max).toBe('384000');
+
+    fireEvent.change(maxTokensInput, { target: { value: '384000' } });
+    await waitFor(() => {
+      const latestConfig = onPersist.mock.calls.at(-1)?.[0] as AppConfig | undefined;
+      expect(latestConfig?.maxTokens).toBe(384000);
+    });
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Model' }));
+    const modelPopover = screen.getByTestId('settings-byok-model-popover');
+    fireEvent.click(within(modelPopover).getByRole('option', { name: 'claude-sonnet-4-5' }));
+
+    await waitFor(() => {
+      expect(maxTokensInput.max).toBe(String(MAX_MAX_TOKENS));
+      expect(maxTokensInput.value).toBe('');
+      const latestConfig = onPersist.mock.calls.at(-1)?.[0] as AppConfig | undefined;
+      expect(latestConfig?.model).toBe('claude-sonnet-4-5');
+      expect(latestConfig?.maxTokens).toBeUndefined();
+    });
+
+    // Also verify switching into the custom-model flow (model: '') clears an
+    // override above the baseline cap.
+    cleanup();
+    const customRender = renderSettingsDialog({
+      apiKey: 'sk-ant-test',
+      model: 'deepseek-v4-pro',
+      maxTokens: 384000,
+    });
+    const customMaxTokensInput = screen.getByRole('spinbutton', { name: /Max tokens/ }) as HTMLInputElement;
+    expect(customMaxTokensInput.value).toBe('384000');
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Model' }));
+    const customModelPopover = screen.getByTestId('settings-byok-model-popover');
+    fireEvent.click(within(customModelPopover).getByRole('option', { name: 'Custom (type below)…' }));
+
+    await waitFor(() => {
+      expect(customMaxTokensInput.max).toBe(String(MAX_MAX_TOKENS));
+      expect(customMaxTokensInput.value).toBe('');
+      const latestConfig = customRender.onPersist.mock.calls.at(-1)?.[0] as AppConfig | undefined;
+      expect(latestConfig?.maxTokens).toBeUndefined();
+    });
+  });
+
   it('lets Anthropic and Google users customize the default base URL', () => {
     renderSettingsDialog();
 

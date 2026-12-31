@@ -2337,6 +2337,16 @@ export function SettingsDialog({
         : undefined;
     setCfg((c) => ({ ...c, maxTokens: nextMaxTokens }));
   };
+  const maxTokensBound = maxTokensUpperBound(cfg.model);
+  useEffect(() => {
+    if (cfg.maxTokens == null || cfg.maxTokens <= maxTokensBound) return;
+    setCfg((c) => (
+      c.maxTokens != null && c.maxTokens > maxTokensUpperBound(c.model)
+        ? { ...c, maxTokens: undefined }
+        : c
+    ));
+    setMaxTokensInput('');
+  }, [cfg.maxTokens, maxTokensBound]);
   const markAgentInstallIntent = () => {
     pendingAgentInstallRescanRef.current = true;
   };
