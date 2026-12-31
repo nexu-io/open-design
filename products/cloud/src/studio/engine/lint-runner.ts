@@ -17,7 +17,8 @@ class LintFailure extends CloudError {
 function startWorker() {
   return new Worker(new URL('./lint-worker.ts', import.meta.url), {
     execArgv: [], env: {}, stdout: true, stderr: true,
-    resourceLimits: { maxOldGenerationSizeMb: 512, maxYoungGenerationSizeMb: 16, stackSizeMb: 4 },
+    // Keep the stack near V8’s main-thread default so deeply nested DOMs still fail validation.
+    resourceLimits: { maxOldGenerationSizeMb: 512, maxYoungGenerationSizeMb: 16, stackSizeMb: 1 },
   });
 }
 
