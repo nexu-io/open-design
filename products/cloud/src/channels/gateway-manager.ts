@@ -1,5 +1,5 @@
 import { getChannelAdapter } from './adapters/index.ts';
-import { logChannelStructured } from './observability.ts';
+import { logChannelStructured, sanitizeChannelLogDetail } from './observability.ts';
 import type { ChannelRouter } from './router.ts';
 import type {
   ChannelRateLimitDimension,
@@ -53,8 +53,25 @@ function transportConfigSignature(channel: DecryptedChannel): string {
 const RECONCILE_INTERVAL_MS = 20_000;
 const LEASE_TTL_MS = 45_000;
 const LEASE_RENEW_MS = 15_000;
+const DEFAULT_LEASE_RENEW_RETRY_DELAY_MS = 1_500;
 const DEFAULT_MAX_INBOUND_WINDOW_KEYS = 10_000;
 const DEFAULT_INBOUND_SWEEP_INTERVAL_MS = 60_000;
+
+function waitWithAbort(ms: number, signal: AbortSignal): Promise<void> {
+  if (ms <= 0 || signal.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    (timer as unknown as { unref?: () => void }).unref?.();
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 export type ChannelGatewayManagerDeps = {
   store: ChannelStorePort;
@@ -73,6 +90,7 @@ export type ChannelGatewayManagerDeps = {
   reconcileIntervalMs?: number;
   leaseTtlMs?: number;
   leaseRenewMs?: number;
+  leaseRenewRetryDelayMs?: number;
   onRevoke?: (msg: ChannelSyncMessage) => Promise<void> | void;
   onRateLimited?: (info: { channelId: string; dimension: string; key: string }) => Promise<void> | void;
 };
@@ -88,6 +106,7 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
   const reconcileIntervalMs = deps.reconcileIntervalMs ?? RECONCILE_INTERVAL_MS;
   const leaseTtlMs = deps.leaseTtlMs ?? LEASE_TTL_MS;
   const leaseRenewMs = deps.leaseRenewMs ?? LEASE_RENEW_MS;
+  const leaseRenewRetryDelayMs = Math.max(0, deps.leaseRenewRetryDelayMs ?? DEFAULT_LEASE_RENEW_RETRY_DELAY_MS);
 
   const running = new Map<string, RunningEntry>();
   const pendingStarts = new Map<string, PendingStartEntry>();
@@ -260,33 +279,54 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
     }
 
     const abort = new AbortController();
-    const renewTimer = setInterval(() => {
-      void coordinator.renewLease(channel.id, leaseTtlMs).then((ok) => {
-        if (!ok && channelGeneration.get(channel.id) === gen) {
-          recordChannelGatewayEvent({ platform: channel.platform, event: 'lease_lost' });
+    let renewingLease = false;
+    const handleLeaseLost = () => {
+      if (closed || abort.signal.aborted || channelGeneration.get(channel.id) !== gen) return;
+      recordChannelGatewayEvent({ platform: channel.platform, event: 'lease_lost' });
+      logChannelStructured('warn', {
+        component: 'worker-channels',
+        event: 'gateway_lease_lost',
+        platform: channel.platform,
+        channel_id: channel.id,
+        workspace_id: channel.workspaceId,
+        reason: 'lease_lost',
+      });
+      logger?.warn('Lost channel transport lease; stopping', { channelId: channel.id });
+      void stopEntry(channel.id, false);
+    };
+    const attemptLeaseRenew = async () => {
+      if (renewingLease || closed || abort.signal.aborted || channelGeneration.get(channel.id) !== gen) return;
+      renewingLease = true;
+      try {
+        const ok = await coordinator.renewLease(channel.id, leaseTtlMs);
+        if (!ok) handleLeaseLost();
+      } catch (firstErr) {
+        if (closed || abort.signal.aborted || channelGeneration.get(channel.id) !== gen) return;
+        // One bounded retry absorbs transient Redis failover/rollover blips without noisy bursts.
+        await waitWithAbort(leaseRenewRetryDelayMs, abort.signal);
+        if (closed || abort.signal.aborted || channelGeneration.get(channel.id) !== gen) return;
+        try {
+          const retryOk = await coordinator.renewLease(channel.id, leaseTtlMs);
+          if (!retryOk) handleLeaseLost();
+        } catch (retryErr) {
+          if (closed || abort.signal.aborted || channelGeneration.get(channel.id) !== gen) return;
+          recordChannelGatewayEvent({ platform: channel.platform, event: 'lease_renew_failed' });
           logChannelStructured('warn', {
             component: 'worker-channels',
-            event: 'gateway_lease_lost',
+            event: 'gateway_lease_renew_failed',
             platform: channel.platform,
             channel_id: channel.id,
             workspace_id: channel.workspaceId,
-            reason: 'lease_lost',
+            reason: 'lease_renew_failed',
+            error_detail: sanitizeChannelLogDetail(retryErr) ?? sanitizeChannelLogDetail(firstErr),
           });
-          logger?.warn('Lost channel transport lease; stopping', { channelId: channel.id });
-          void stopEntry(channel.id, false);
         }
-      }).catch(() => {
-        // fail-open: transient lease renewal failure retries on next interval.
-        recordChannelGatewayEvent({ platform: channel.platform, event: 'lease_renew_failed' });
-        logChannelStructured('warn', {
-          component: 'worker-channels',
-          event: 'gateway_lease_renew_failed',
-          platform: channel.platform,
-          channel_id: channel.id,
-          workspace_id: channel.workspaceId,
-          reason: 'lease_renew_failed',
-        });
-      });
+      } finally {
+        renewingLease = false;
+      }
+    };
+    const renewTimer = setInterval(() => {
+      void attemptLeaseRenew();
     }, leaseRenewMs);
     if (typeof (renewTimer as unknown as { unref?: () => void }).unref === 'function') {
       (renewTimer as unknown as { unref: () => void }).unref();

@@ -54,6 +54,8 @@ export type ChannelLocaleMessages = {
   progressTitle: string;
   statusWorking: string;
   progressFooter: string;
+  progressStillWorkingStep: string;
+  progressStillWorkingText: string;
   backgroundTitle: string;
   approvalTitle: string;
   statusConfirm: string;
