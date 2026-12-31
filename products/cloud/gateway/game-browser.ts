@@ -16,6 +16,9 @@ export const GAME_BROWSER_BASE_ARGS = [
   '--disable-sync',
   '--no-first-run',
   '--no-default-browser-check',
+  '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+  '--disable-quic',
+  '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
 ] as const;
 
 export type GameViewport = { width: number; height: number; deviceScaleFactor: number };
@@ -44,12 +47,20 @@ export function gameViewportFor(
 
 export async function launchGameBrowser(
   puppeteer: { launch: (options: Record<string, unknown>) => Promise<Browser> },
-  options: { executablePath: string; userDataDir: string; tmpDir?: string; timeout?: number; defaultViewport?: GameViewport },
+  options: { executablePath: string; userDataDir: string; tmpDir?: string; timeout?: number; defaultViewport?: GameViewport; allowedOrigin?: string },
   platform: NodeJS.Platform = process.platform,
 ): Promise<Browser> {
-  const baseArgs = platform === 'linux'
+  const baseArgs: string[] = platform === 'linux'
     ? [...GAME_BROWSER_BASE_ARGS, '--disable-dev-shm-usage']
     : [...GAME_BROWSER_BASE_ARGS];
+  if (options.allowedOrigin) {
+    const allowed = new URL(options.allowedOrigin);
+    // Route every non-game host/port (including other loopback ports and preconnect) into the rejecting local server.
+    baseArgs.push(
+      `--proxy-server=http://${allowed.host}`,
+      `--proxy-bypass-list=<-loopback>;${allowed.host}`,
+    );
+  }
   const launchOpts = {
     executablePath: options.executablePath,
     headless: true,
