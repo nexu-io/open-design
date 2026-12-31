@@ -77,5 +77,17 @@ test('Studio route metadata resolves MCP, account settings, and nested compat pa
   }
   assert.equal(resolveStudioRouteKey('/studio/assets/asset-1'), '/assets');
   assert.equal(resolveStudioRouteKey('/studio/studios/tv'), '/short-drama');
+  assert.equal(resolveStudioRouteKey('/studio/tv/'), '/short-drama');
+  assert.equal(resolveStudioRouteKey('/studio/tv/projects/p1/canvas/c1'), '/short-drama');
+  assert.equal(resolveStudioRouteKey('/studio/open-tv/ep-1'), '/short-drama');
+  for (const path of ['/ads', '/studio/ads', '/studio/ads/', '/studio/ads/campaign', '/studio/studios/ads', '/studio/studios/ads/launch']) {
+    assert.equal(resolveStudioRouteKey(path), '/marketing', path);
+    const meta = pageMetadata('en', true, path);
+    assert.equal(meta.title, 'Marketing Studio — AI Ads, Banners & Promo Videos | OpenMotion', path);
+  }
+  for (const locale of ['en', 'zh-CN', 'ja', 'ko', 'de', 'fr', 'ru', 'es', 'pt-BR', 'it', 'tr']) {
+    const meta = pageMetadata(locale, true, '/studio/audio/music');
+    assert.doesNotMatch(`${meta.name.description} ${meta.name.keywords}`, /royalty[- ]free|免版税|ロイヤリティフリー|lizenzfrei|libres de droits|libre de derechos|livres de royalties|telifsiz/i, locale);
+  }
   assert.equal(resolveStudioRouteKey('/studio/audio'), '/sound');
 });

@@ -116,17 +116,17 @@
   "/audio/music": {
     "en": [
       "AI Music Generator — Custom Tracks Online | OpenDesign",
-      "Generate royalty-free background music, loops, and custom soundtracks for videos and games from text prompts in OpenDesign.",
-      "AI music generator, text to music, custom video soundtrack, royalty-free AI music, OpenDesign"
+      "Generate custom background music, loops, and soundtracks for videos and games from text prompts in OpenDesign.",
+      "AI music generator, text to music, custom video soundtrack, AI background music, OpenDesign"
     ],
     "zh-CN": [
       "AI 音乐生成 — 定制视频与游戏配乐 | OpenDesign",
-      "在 OpenDesign 中通过文字提示词生成免版税背景音乐、循环乐段与定制配乐，适配视频与游戏项目。",
+      "在 OpenDesign 中通过文字提示词生成背景音乐、循环乐段与定制配乐，适配视频与游戏项目。",
       "AI 音乐生成, 文字生成音乐, 视频背景音乐, 游戏配乐生成, OpenDesign"
     ],
     "ja": [
       "AI 音楽生成 — カスタムトラック作成 | OpenDesign",
-      "動画やゲーム向けのロイヤリティフリー BGM、ループ音源、オリジナルサウンドトラックをプロンプトから OpenDesign で生成できます。",
+      "動画やゲーム向けの BGM、ループ音源、オリジナルサウンドトラックをプロンプトから OpenDesign で生成できます。",
       "AI 音楽生成, テキストから音楽, 動画 BGM 作成, OpenDesign"
     ],
     "ko": [
@@ -136,12 +136,12 @@
     ],
     "de": [
       "KI-Musikgenerator — Eigene Tracks online erstellen | OpenDesign",
-      "Erstelle lizenzfreie Hintergrundmusik, Loops und individuelle Soundtracks für Videos und Spiele per Text-Prompt in OpenDesign.",
+      "Erstelle Hintergrundmusik, Loops und individuelle Soundtracks für Videos und Spiele per Text-Prompt in OpenDesign.",
       "KI Musikgenerator, Text zu Musik, Video-Soundtrack, OpenDesign"
     ],
     "fr": [
       "Générateur de Musique IA — Pistes sur mesure | OpenDesign",
-      "Générez des musiques de fond libres de droits, boucles et bandes-son sur mesure pour vos vidéos et jeux à partir de texte dans OpenDesign.",
+      "Générez des musiques de fond, boucles et bandes-son sur mesure pour vos vidéos et jeux à partir de texte dans OpenDesign.",
       "Générateur de musique IA, texte vers musique, bande-son vidéo, OpenDesign"
     ],
     "ru": [
@@ -151,22 +151,22 @@
     ],
     "es": [
       "Generador de Música IA — Pistas a Medida | OpenDesign",
-      "Genera música de fondo libre de derechos, bucles y bandas sonoras a medida para vídeos y juegos desde texto en OpenDesign.",
+      "Genera música de fondo, bucles y bandas sonoras a medida para vídeos y juegos desde texto en OpenDesign.",
       "Generador de música IA, texto a música, banda sonora para vídeo, OpenDesign"
     ],
     "pt-BR": [
       "Gerador de Música IA — Trilhas Personalizadas | OpenDesign",
-      "Gere músicas de fundo livres de royalties, loops e trilhas personalizadas para vídeos e jogos a partir de texto no OpenDesign.",
+      "Gere músicas de fundo, loops e trilhas personalizadas para vídeos e jogos a partir de texto no OpenDesign.",
       "Gerador de música IA, texto para música, trilha sonora para vídeo, OpenDesign"
     ],
     "it": [
       "Generatore di Musica IA — Tracce Personalizzate | OpenDesign",
-      "Genera musica di sottofondo royalty-free, loop e colonne sonore personalizzate per video e giochi da prompt testuali in OpenDesign.",
+      "Genera musica di sottofondo, loop e colonne sonore personalizzate per video e giochi da prompt testuali in OpenDesign.",
       "Generatore musica IA, testo in musica, colonna sonora video, OpenDesign"
     ],
     "tr": [
       "AI Müzik Üretici — Özel Parçalar Oluşturun | OpenDesign",
-      "Videolar ve oyunlar için metin istemlerinden telifsiz arka plan müzikleri, döngüler ve özel müzikler OpenDesign içinde üretin.",
+      "Videolar ve oyunlar için metin istemlerinden arka plan müzikleri, döngüler ve özel müzikler OpenDesign içinde üretin.",
       "AI müzik üretici, metinden müzik, video arka plan müziği, OpenDesign"
     ]
   },

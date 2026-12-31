@@ -8,6 +8,8 @@ const ROUTE_ALIASES = Object.freeze({
   '/studios/game': '/game',
   '/studios/shorts': '/shorts',
   '/studios/marketing': '/marketing',
+  '/studios/ads': '/marketing',
+  '/ads': '/marketing',
   '/studios/explainer': '/explainer',
   '/studios/3d': '/3d',
   '/studios/tv': '/short-drama',
@@ -41,11 +43,11 @@ export function resolveStudioRouteKey(pathname) {
   if (lower.startsWith('/design/') || lower.startsWith('/studios/design/')) return '/design';
   if (lower.startsWith('/motion/') || lower.startsWith('/studios/motion/')) return '/motion';
   if (lower.startsWith('/game/') || lower.startsWith('/studios/game/')) return '/game';
-  if (lower.startsWith('/short-drama/') || lower.startsWith('/studios/tv/')) return '/short-drama';
+  if (lower.startsWith('/short-drama/') || lower.startsWith('/studios/tv/') || lower.startsWith('/tv/') || lower.startsWith('/open-tv/')) return '/short-drama';
   if (lower.startsWith('/cinema/')) return '/cinema';
   if (lower.startsWith('/sound/')) return '/sound';
   if (lower.startsWith('/shorts/') || lower.startsWith('/studios/shorts/')) return '/shorts';
-  if (lower.startsWith('/marketing/') || lower.startsWith('/studios/marketing/')) return '/marketing';
+  if (lower.startsWith('/marketing/') || lower.startsWith('/studios/marketing/') || lower.startsWith('/ads/') || lower.startsWith('/studios/ads/')) return '/marketing';
   if (lower.startsWith('/explainer/') || lower.startsWith('/studios/explainer/')) return '/explainer';
   if (lower.startsWith('/3d/') || lower.startsWith('/studios/3d/')) return '/3d';
   if (lower.startsWith('/assets/')) return '/assets';
