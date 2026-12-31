@@ -18,7 +18,12 @@
  * WHEN to use it and builds the URL.
  */
 
-import { buildProjectPoweredFileUrl, type ProjectPreviewIsolationResponse } from '@open-design/contracts';
+import {
+  buildProjectPoweredFileUrl,
+  type ProjectPreviewIsolationResponse,
+  type WorkspaceCollabContext,
+} from '@open-design/contracts';
+import { workspaceResourceUrl } from '../collab/workspace-identity';
 
 let isolationProbe: Promise<ProjectPreviewIsolationResponse | null> | null = null;
 
@@ -95,10 +100,12 @@ export async function resolvePoweredBaseOrigin(
 export async function resolvePoweredPreviewUrl(
   projectId: string,
   filePath: string,
+  workspaceContext?: WorkspaceCollabContext | null,
 ): Promise<string | null> {
   const info = await fetchPreviewIsolation();
   if (!info || !info.supported || info.projectOrigins !== true || !info.baseOrigin) return null;
   const base = await resolvePoweredBaseOrigin(info.baseOrigin, projectId);
   if (!base) return null;
-  return buildProjectPoweredFileUrl(base, projectId, filePath);
+  const url = buildProjectPoweredFileUrl(base, projectId, filePath);
+  return url ? workspaceResourceUrl(url, workspaceContext) : null;
 }

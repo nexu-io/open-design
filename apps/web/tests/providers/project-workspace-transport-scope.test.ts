@@ -93,7 +93,7 @@ afterEach(() => {
 });
 
 describe('persisted project Workspace transport scope', () => {
-  it('mints a srcDoc preview base without client-supplied Workspace authority', async () => {
+  it('mints a srcDoc preview base with Workspace headers while keeping Workspace ids out of the returned URL', async () => {
     const workspaceA = teamContext('workspace-a', 'member-a');
     const expiresAt = Date.now() + 60 * 60 * 1000;
     vi.stubGlobal('location', { href: 'od://app/projects/project-1' });
@@ -116,12 +116,10 @@ describe('persisted project Workspace transport scope', () => {
       expiresAt,
     });
 
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/projects/project-1/preview-url?file=pages%2Fbrand.html',
-      {
-        cache: 'no-store',
-      },
-    );
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('/api/projects/project-1/preview-url?file=pages%2Fbrand.html');
+    expect(init?.cache).toBe('no-store');
+    expect(requestScope(init)).toEqual(['workspace-a', 'member-a']);
   });
 
   it('rejects a preview base response for a different project', async () => {

@@ -10824,7 +10824,7 @@ function HtmlViewer({
     ) return;
     let cancelled = false;
     const identity = srcDocPreviewBaseIdentity;
-    void fetchProjectPreviewBaseHref(projectId, file.name).then((scope) => {
+    void fetchProjectPreviewBaseHref(projectId, file.name, workspaceContext).then((scope) => {
       if (cancelled || !scope) return;
       const next = { identity, scope };
       activeSrcDocPreviewBaseRef.current = next;
@@ -10941,7 +10941,7 @@ function HtmlViewer({
 
       // A daemon restart or a suspended browser can invalidate the in-memory
       // capability. Replace only the live <base>; do not navigate the iframe.
-      const replacement = await fetchProjectPreviewBaseHref(projectId, file.name);
+      const replacement = await fetchProjectPreviewBaseHref(projectId, file.name, workspaceContext);
       if (cancelled) return;
       if (!replacement) {
         schedule(scope, true);
@@ -10978,6 +10978,7 @@ function HtmlViewer({
     useUrlLoadPreview,
     urlPreviewBaseIdentity,
     workspaceActive,
+    workspaceContext,
   ]);
   const basePreviewSrcUrl = useMemo(
     () => appendResourceQuery(
@@ -11198,17 +11199,22 @@ function HtmlViewer({
     url: null,
   });
   useEffect(() => {
-    if (!(needsPowered && useUrlLoadPreview)) {
+    if (!(needsPowered && useUrlLoadPreview) || projectResourceReadBlocked) {
       setPowered({ resolved: false, url: null });
       return;
     }
     let cancelled = false;
     setPowered({ resolved: false, url: null });
-    void resolvePoweredPreviewUrl(projectId, file.name).then((base) => {
+    void resolvePoweredPreviewUrl(projectId, file.name, workspaceContext).then((base) => {
       if (cancelled) return;
       setPowered({
         resolved: true,
-        url: base ? `${base}?v=${Math.round(file.mtime)}&r=${reloadKey}&${BASE_PREVIEW_BRIDGE_QUERY}` : null,
+        url: base
+          ? appendResourceQuery(
+              base,
+              `v=${Math.round(file.mtime)}&r=${reloadKey}&${BASE_PREVIEW_BRIDGE_QUERY}`,
+            )
+          : null,
       });
     });
     return () => {
@@ -11217,11 +11223,13 @@ function HtmlViewer({
   }, [
     needsPowered,
     useUrlLoadPreview,
+    projectResourceReadBlocked,
     projectId,
     file.name,
     file.mtime,
     previewBridgeQuery,
     reloadKey,
+    workspaceContext,
   ]);
   const usePoweredPreview = needsPowered && useUrlLoadPreview && powered.url != null;
   const poweredResolving = needsPowered && useUrlLoadPreview && !powered.resolved;
@@ -11232,6 +11240,7 @@ function HtmlViewer({
     size: number;
     refreshKey: number;
     reloadKey: number;
+    workspaceScopeKey: string;
     url: string;
   } | null>(null);
 
@@ -11266,6 +11275,7 @@ function HtmlViewer({
           size: file.size,
           refreshKey: filesRefreshKey,
           reloadKey,
+          workspaceScopeKey: workspaceIdentityCacheKey(workspaceContext),
           url: nextSrc,
         });
       } else {
@@ -11290,6 +11300,7 @@ function HtmlViewer({
     reloadKey,
     transportPreviewMeasurementDocumentEpoch,
     usePoweredPreview,
+    workspaceContext,
   ]);
 
   useEffect(() => {
@@ -12295,17 +12306,20 @@ function HtmlViewer({
     && poweredPreviewSrcOverride.size === file.size
     && poweredPreviewSrcOverride.refreshKey === filesRefreshKey
     && poweredPreviewSrcOverride.reloadKey === reloadKey
+    && poweredPreviewSrcOverride.workspaceScopeKey === workspaceIdentityCacheKey(workspaceContext)
     ? poweredPreviewSrcOverride.url
     : null;
   // Powered preview: swap the URL-load iframe to the cross-origin isolated
   // daemon origin + `allow-same-origin` so Workers/Storage/WASM/SAB work.
   // While the isolation probe resolves, park at about:blank instead of loading
   // the opaque URL, so a large artifact isn't fetched twice.
-  const urlFrameBaseSrc = usePoweredPreview
-    ? (powered.url as string)
-    : poweredResolving
-      ? 'about:blank'
-      : urlTransportSrc;
+  const urlFrameBaseSrc = projectResourceReadBlocked
+    ? 'about:blank'
+    : usePoweredPreview
+      ? (powered.url as string)
+      : poweredResolving
+        ? 'about:blank'
+        : urlTransportSrc;
   const computedUrlFrameSrc = urlFrameBaseSrc === 'about:blank'
     ? urlFrameBaseSrc
     : appendResourceQuery(

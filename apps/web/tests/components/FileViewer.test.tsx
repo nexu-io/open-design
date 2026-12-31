@@ -2985,6 +2985,67 @@ describe('FileViewer SVG artifacts', () => {
     });
   });
 
+  it('carries workspace identity on powered WebGL preview URLs without corrupting query parameters', async () => {
+    const context = teamWorkspaceContext();
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request) => {
+      const url = typeof input === 'string'
+        ? input
+        : input instanceof Request
+          ? input.url
+          : String(input);
+      if (url === '/api/preview/isolation') {
+        return new Response(JSON.stringify({
+          supported: true,
+          projectOrigins: true,
+          baseOrigin: 'http://127.0.0.1:43111',
+        }), {
+          headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return new Response('', { status: 404 });
+    }));
+
+    const file = baseFile({
+      name: 'caustic-pool.html',
+      path: 'caustic-pool.html',
+      mime: 'text/html',
+      kind: 'html',
+      mtime: 1000,
+      artifactManifest: {
+        version: 1,
+        kind: 'html',
+        title: 'Caustic Pool',
+        entry: 'caustic-pool.html',
+        renderer: 'html',
+        exports: ['html'],
+      },
+    });
+    const webglHtml = '<!doctype html><html><body><canvas id="gl"></canvas><script>document.getElementById("gl").getContext("webgl2")</script></body></html>';
+
+    renderWithProjectWorkspace(
+      <FileViewer
+        projectId="project-1"
+        projectKind="prototype"
+        file={file}
+        liveHtml={webglHtml}
+      />,
+      context,
+    );
+
+    await waitFor(() => {
+      const frame = screen.getByTestId('artifact-preview-frame') as HTMLIFrameElement;
+      expect(frame.getAttribute('data-od-powered')).toBe('true');
+      const src = frame.getAttribute('src') ?? '';
+      expect(src).not.toContain('??');
+      const parsed = new URL(src);
+      expect(parsed.pathname).toBe('/api/projects/project-1/powered/caustic-pool.html');
+      expect(parsed.searchParams.get('workspaceId')).toBe(context.workspaceId);
+      expect(parsed.searchParams.get('workspaceMemberId')).toBe(context.workspaceMemberId);
+      expect(parsed.searchParams.get('v')).toBe('1000');
+      expect(parsed.searchParams.get('r')).toBe('0');
+    });
+  });
+
   it('remounts the srcDoc HTML preview when reload is requested', () => {
     const file = baseFile({
       name: 'deck.html',
@@ -9116,7 +9177,7 @@ describe('FileViewer tweaks toolbar', () => {
         />
       </CollabProvider>
     );
-    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input.toString();
       if (url.includes('/api/projects/project-1/preview-url')) {
         return new Response(JSON.stringify({
@@ -9143,10 +9204,14 @@ describe('FileViewer tweaks toolbar', () => {
     });
     expect(frame.srcdoc).toContain('img.src = "logos/mark.png"');
     expect(frame.srcdoc).not.toContain('/api/projects/project-1/raw/?workspaceId=');
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/api/projects/project-1/preview-url?file=brand.html',
-      { cache: 'no-store' },
-    );
+    const previewUrlCall = fetchMock.mock.calls.find(([input]) => (
+      String(input) === '/api/projects/project-1/preview-url?file=brand.html'
+    ));
+    expect(previewUrlCall).toBeTruthy();
+    expect(previewUrlCall?.[1]).toMatchObject({ cache: 'no-store' });
+    const previewHeaders = new Headers(previewUrlCall?.[1]?.headers);
+    expect(previewHeaders.get('x-od-workspace-id')).toBe(context.workspaceId);
+    expect(previewHeaders.get('x-od-workspace-member-id')).toBe(context.workspaceMemberId);
 
     rerender(renderViewer(urlLoadHtml));
     await waitFor(() => {
