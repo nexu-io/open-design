@@ -42,6 +42,12 @@ function TemplateMediaCardFrame({
   dataAttrs: Record<string, string | true | undefined>;
   children: ReactNode;
 }) {
+  const pointerHoveredRef = useRef(false);
+  const focusActiveRef = useRef(false);
+  const syncHover = () => {
+    onHoverChange?.(pointerHoveredRef.current || focusActiveRef.current);
+  };
+
   return (
     <article
       ref={articleRef}
@@ -54,10 +60,15 @@ function TemplateMediaCardFrame({
       tabIndex={0}
       aria-label={`${typeLabel} · ${title}`}
       onClick={onSelect}
-      onMouseEnter={onHoverChange ? () => onHoverChange(true) : undefined}
-      onMouseLeave={onHoverChange ? () => onHoverChange(false) : undefined}
-      onFocus={onHoverChange ? () => onHoverChange(true) : undefined}
-      onBlur={onHoverChange ? () => onHoverChange(false) : undefined}
+      onMouseEnter={onHoverChange ? () => { pointerHoveredRef.current = true; syncHover(); } : undefined}
+      onMouseLeave={onHoverChange ? () => { pointerHoveredRef.current = false; syncHover(); } : undefined}
+      onFocus={onHoverChange ? () => { focusActiveRef.current = true; syncHover(); } : undefined}
+      onBlur={onHoverChange ? event => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          focusActiveRef.current = false;
+          syncHover();
+        }
+      } : undefined}
       onKeyDown={event => {
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
@@ -79,6 +90,60 @@ function TemplateMediaCardFrame({
   );
 }
 
+const MAX_CONCURRENT_ADS_CARD_VIDEOS = 2;
+const MAX_ADS_CARD_VIDEO_NOTIFY_PASSES = 8;
+const adsCardVideoSlots = new Map<string, boolean>();
+const adsCardVideoListeners = new Set<() => void>();
+let notifyingAdsCardVideoSlots = false;
+let adsCardVideoSlotsDirty = false;
+
+function notifyAdsCardVideoSlots() {
+  if (notifyingAdsCardVideoSlots) {
+    // A priority claim can evict another card while listeners are running; re-run the
+    // pass so the evicted card observes its revoked slot instead of keeping a third video.
+    adsCardVideoSlotsDirty = true;
+    return;
+  }
+  notifyingAdsCardVideoSlots = true;
+  try {
+    let passes = 0;
+    do {
+      adsCardVideoSlotsDirty = false;
+      for (const listener of [...adsCardVideoListeners]) listener();
+      passes += 1;
+    } while (adsCardVideoSlotsDirty && passes < MAX_ADS_CARD_VIDEO_NOTIFY_PASSES);
+  } finally {
+    notifyingAdsCardVideoSlots = false;
+    adsCardVideoSlotsDirty = false;
+  }
+}
+
+function claimAdsCardVideoSlot(id: string, priority: boolean): boolean {
+  if (adsCardVideoSlots.has(id)) {
+    adsCardVideoSlots.set(id, priority);
+    return true;
+  }
+  if (adsCardVideoSlots.size >= MAX_CONCURRENT_ADS_CARD_VIDEOS) {
+    if (!priority) return false;
+    let victim: string | undefined;
+    for (const [slotId, isPriority] of adsCardVideoSlots) {
+      if (!isPriority) {
+        victim = slotId;
+        break;
+      }
+    }
+    victim ??= adsCardVideoSlots.keys().next().value;
+    if (victim) adsCardVideoSlots.delete(victim);
+  }
+  adsCardVideoSlots.set(id, priority);
+  notifyAdsCardVideoSlots();
+  return true;
+}
+
+function releaseAdsCardVideoSlot(id: string): void {
+  if (adsCardVideoSlots.delete(id)) notifyAdsCardVideoSlots();
+}
+
 export function CollectionCuratedCard({
   item,
   format,
@@ -97,13 +162,23 @@ export function CollectionCuratedCard({
   const cardRef = useRef<HTMLElement | null>(null);
   const [hovered, setHovered] = useState(false);
   const [inView, setInView] = useState(false);
+  const [docVisible, setDocVisible] = useState(() => (typeof document === 'undefined' ? true : !document.hidden));
+  const [slotGranted, setSlotGranted] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
+
   useEffect(() => {
     setImgLoaded(false);
   }, [item.poster]);
   const attachImg = useCallback((node: HTMLImageElement | null) => {
     if (node && node.complete && node.naturalWidth > 0) setImgLoaded(true);
   }, []);
+
+  useEffect(() => {
+    if (!isVideoTemplate || typeof document === 'undefined') return;
+    const onVisibility = () => setDocVisible(!document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [isVideoTemplate]);
 
   useEffect(() => {
     if (!isVideoTemplate || !active) {
@@ -124,7 +199,26 @@ export function CollectionCuratedCard({
     return () => observer.disconnect();
   }, [isVideoTemplate, active]);
 
-  const shouldPlayVideo = Boolean(isVideoTemplate && active && (hovered || inView));
+  const wantsVideo = Boolean(isVideoTemplate && active && docVisible && (hovered || inView));
+  useEffect(() => {
+    if (!isVideoTemplate) return;
+    const syncSlot = () => {
+      if (!wantsVideo) {
+        releaseAdsCardVideoSlot(item.id);
+        setSlotGranted(false);
+        return;
+      }
+      setSlotGranted(claimAdsCardVideoSlot(item.id, hovered));
+    };
+    adsCardVideoListeners.add(syncSlot);
+    syncSlot();
+    return () => {
+      adsCardVideoListeners.delete(syncSlot);
+      releaseAdsCardVideoSlot(item.id);
+    };
+  }, [isVideoTemplate, item.id, wantsVideo, hovered]);
+
+  const shouldPlayVideo = wantsVideo && slotGranted;
   const useDirectTitle = isVideoTemplate || MARKETPLACE_TEMPLATE_IDS.has(item.id);
   const title = useDirectTitle ? t(item.titleEn) : formatKitStyleTitle(item, t);
   const translatedBadge = t(item.badgeEn);

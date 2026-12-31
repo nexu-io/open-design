@@ -15,6 +15,7 @@
   z-index: 40;
   width: 100%;
   min-height: var(--motion-space-44);
+  contain: layout style;
   container-type: inline-size;
   container-name: campaign-banner;
   border: 0;

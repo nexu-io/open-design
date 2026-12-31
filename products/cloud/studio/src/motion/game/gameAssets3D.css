@@ -98,6 +98,7 @@
 }
 .om-game-assets-search-clear:hover { color: var(--motion-text); }
 .om-game-assets-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.om-game-assets-grid > li { content-visibility: auto; contain-intrinsic-size: auto 220px; }
 .om-game-assets-grid > li > span[aria-hidden] { display: block; aspect-ratio: 1; border-radius: 12px; }
 .om-game-asset { display: flex; flex-direction: column; gap: 8px; width: 100%; padding: 8px; border-radius: 14px; text-align: left; }
 .om-game-asset:hover { background: var(--motion-hover); }

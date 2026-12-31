@@ -25,7 +25,7 @@ import {
   resetGameLoad,
   resolveGameFrameUrl,
   type GameLoadStatus,
-} from './gameCatalog';
+} from './gameCatalogRuntime';
 import type { FeedTransitionDirection } from './gameFeedEngine';
 import { RiAlertLine, RiArrowDownSLine, RiCloseLine, RiExternalLinkLine, RiRefreshLine } from 'open-design-ui/icons';
 

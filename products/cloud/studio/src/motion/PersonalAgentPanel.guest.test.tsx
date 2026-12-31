@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl } from '../../../shared/api-paths';
 import { makeSnapshot } from './personalAgentFixtures';
 import { I18nProvider } from '../i18n/I18n';
@@ -9,12 +9,13 @@ import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRunt
 import { resetAccountSummaryCacheForTest, syncHostedAccountAfterSignIn } from './AccountSettings';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from './entitlementModalBus';
 import { consumeAuthCancelledFromUrl } from './authRecoveryStore';
-import { PersonalAgentPanel } from './PersonalAgentPanel';
+import { PersonalAgentPanel, preloadPersonalAgentDrawer } from './PersonalAgentPanel';
 import { clearPrivateSwrCache, dispatchPrivateAccountChanged } from './swrCache';
 import { resetTrackingV2ForTests } from './trackingV2';
 import { setNativeValue, jsonResponse, flushMicrotasks } from './personalAgent.test-utils';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+beforeAll(() => preloadPersonalAgentDrawer());
 
 let container: HTMLDivElement;
 let root: Root;
