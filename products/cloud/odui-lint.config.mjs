@@ -11,10 +11,13 @@ export default {
   extraTokenFiles: [
     'packages/design-system/tokens.css',
     'packages/design-system/studio/tokens.css',
+    'packages/design-system/material.css',
+    'packages/design-system/studio/application.css',
   ],
   ignoredCssFiles: [
     'packages/design-system/tokens.css',
     'packages/design-system/studio/tokens.css',
+    'packages/design-system/material.css',
     'studio/src/scenario/scenario.css',
   ],
   disallowedControlImports: [

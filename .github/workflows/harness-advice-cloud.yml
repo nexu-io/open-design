@@ -55,6 +55,7 @@ jobs:
             --advisory --result-file "$RUNNER_TEMP/harness.json" > /dev/null 2> "$RUNNER_TEMP/harness.log" ||
             { grep -v '^::warning' "$RUNNER_TEMP/harness.log"; exit 1; }
           # Lint also lists, and annotates, violations older than this PR. Show only those on changed lines.
+          set -o pipefail
           jq -r '
             def safe: tostring | gsub("[[:cntrl:]]"; " ") | .[:400];
             # Lines starting with "Frozen at" are per-file totals of the same violations.
@@ -66,7 +67,7 @@ jobs:
             | (if $rows == [] then "### 没有新增问题 · No new findings"
                else "### 有新增问题 · Advisory only", "    File:line  Rule", $rows[:1000][] end),
               "", (.checks[] | "- \(.id) \(.status) (\([.diagnostics[] | new] | length) new)")
-          ' "$RUNNER_TEMP/harness.json" >> "$GITHUB_STEP_SUMMARY"
+          ' "$RUNNER_TEMP/harness.json" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Report unavailable verification
         if: failure()
         run: echo '### 没跑成 · Verification unavailable' >> "$GITHUB_STEP_SUMMARY"
