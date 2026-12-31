@@ -486,6 +486,20 @@ it('omits author names from requests and reuses drafts after a display name chan
   assert.equal(requests.length, 1);
 });
 
+it('disables reasoning and omits blank provider IDs on primary and fallback requests', async () => {
+  const requests: Record<string, unknown>[] = [];
+  const config = serviceConfig(async (_, init) => {
+    requests.push(JSON.parse(String(init?.body)));
+    return requests.length === 1 ? new Response('', { status: 502 }) : completion();
+  });
+  await enrichHtmlSubmissionSeo(sampleItem(), { ...config, providerId: '', fallbackProviderId: '  ' });
+  assert.deepEqual(requests.map(body => body.model), ['primary', 'secondary']);
+  for (const body of requests) {
+    assert.equal(body.reasoning_effort, 'none');
+    assert.equal('provider_id' in body, false);
+  }
+});
+
 it('limits output on both routes and stops after a truncated completion', async () => {
   for (const firstFails of [false, true]) {
     const limits: number[] = [];
