@@ -1397,11 +1397,51 @@ export function readVelaLoginStatus(
     async (): Promise<VelaLoginStatusRead> => {
       const resp = await fetch(url, { cache: 'no-store' });
       const body = await resp.json().catch(() => null);
-      return { ok: resp.ok, httpStatus: resp.status, body };
+      const read = { ok: resp.ok, httpStatus: resp.status, body };
+      noteManagedCloudDisabledRead(read);
+      return read;
     },
     // ttl 0 — join an open request, retain nothing after it settles.
     0,
   );
+}
+
+/**
+ * True when the daemon refused the status read because the instance operator
+ * turned managed cloud agents off (`OD_DISABLE_MANAGED_CLOUD`, #9729). Surfaces
+ * that offer the managed sign-in use it to stop offering it at all, instead of
+ * showing a button that can only fail.
+ */
+export function isManagedCloudDisabledRead(read: VelaLoginStatusRead): boolean {
+  if (read.httpStatus !== 403) return false;
+  const body = read.body as { error?: { code?: unknown } } | null;
+  return body?.error?.code === 'MANAGED_CLOUD_DISABLED';
+}
+
+// Last known answer to "did the operator turn managed cloud agents off?",
+// learned from the status reads every signed-out surface already makes. The
+// setting is fixed for the daemon's lifetime, so any read can update it.
+let managedCloudDisabled = false;
+const managedCloudDisabledListeners = new Set<() => void>();
+
+function noteManagedCloudDisabledRead(read: VelaLoginStatusRead): void {
+  // Only a successful status read proves the opt-out was lifted; a network
+  // or 5xx failure says nothing either way.
+  const next = isManagedCloudDisabledRead(read) ? true : read.ok ? false : managedCloudDisabled;
+  if (next === managedCloudDisabled) return;
+  managedCloudDisabled = next;
+  for (const listener of managedCloudDisabledListeners) listener();
+}
+
+export function subscribeManagedCloudDisabled(listener: () => void): () => void {
+  managedCloudDisabledListeners.add(listener);
+  return () => {
+    managedCloudDisabledListeners.delete(listener);
+  };
+}
+
+export function getManagedCloudDisabledSnapshot(): boolean {
+  return managedCloudDisabled;
 }
 
 export async function fetchVelaLoginStatus(options: { refresh?: boolean } = {}): Promise<VelaLoginStatus | null> {

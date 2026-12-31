@@ -1,6 +1,7 @@
 import { isStockProvider } from '@open-design/contracts';
 import type { StockProvider, StockSearchAttempt, StockSlot } from '@open-design/contracts';
 import { runVelaCommand, velaWorkspaceCommandOptions } from '../integrations/vela-command.js';
+import { assertManagedCloudCapabilityEnabled } from '../integrations/managed-cloud-policy.js';
 
 export type StockSearchCandidate = {
   id: string;
@@ -29,6 +30,8 @@ export async function searchVelaStockPhotos(
   input: VelaStockSearchInput,
   runCommand: typeof runVelaCommand = runVelaCommand,
 ): Promise<StockSearchServiceReport> {
+  // Operator opt-out (#9729): the search slots go to the managed service.
+  assertManagedCloudCapabilityEnabled('agents');
   const workspaceOptions = velaWorkspaceCommandOptions(input.workspaceId);
   const stdout = await runCommand(['media', 'stock-search', '--request-file', '-', '--json'], {
     ...workspaceOptions,

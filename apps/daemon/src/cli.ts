@@ -1344,7 +1344,7 @@ Options:
     }
     case 'logout': {
       const statusResp = await fetch(`${base}/api/integrations/vela/status`);
-      if (!statusResp.ok) throw new Error(`AMR status failed: HTTP ${statusResp.status}`);
+      if (!statusResp.ok) return structuredHttpFailure(statusResp);
       const status = await statusResp.json() as {user?: {id?: string} | null; credentialRevision?: string};
       if (!status.credentialRevision) throw new Error('Update Open Design before signing out: logout target verification is unavailable.');
       const logoutResp = await fetch(`${base}/api/integrations/vela/logout`, {
@@ -2040,7 +2040,7 @@ async function runMedia(args) {
     const response = await fetch(`${daemonUrl.replace(/\/$/, '')}/api/media/models?${query}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : workspaceHeadersFromExplicitFlags(flags) ?? {},
     });
-    if (!response.ok) throw new Error(`Media catalog request failed (${response.status})`);
+    if (!response.ok) return structuredHttpFailure(response);
     console.log(JSON.stringify(await response.json()));
     return;
   }

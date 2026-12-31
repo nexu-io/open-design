@@ -83,6 +83,27 @@ through that authenticated proxy. It disables daemon-side bearer enforcement for
 all `/api/*` requests, so direct access to the daemon must remain blocked. The
 Compose variable maps to daemon env `OD_DISABLE_API_AUTH`.
 
+To stop the instance from offering OpenDesign-managed cloud integrations, set:
+
+```bash
+OD_DISABLE_MANAGED_CLOUD=agents
+```
+
+The value is a comma-separated list of capabilities, or `all`. `agents` covers
+everything that runs through the managed AMR account and its CLI: the managed
+cloud agent and the managed media and stock image services.
+With it set, the daemon no longer lists them. Any request that would use them,
+such as a run, a sign-in, a connection test or an image or video generation, is
+refused with `MANAGED_CLOUD_DISABLED` before a process starts or a request goes
+out, even when cloud credentials are already stored. Agents installed locally and
+media providers configured with your own keys keep working. Keys this version
+does not support yet are logged at startup and otherwise ignored.
+
+This key does not cut all traffic to OpenDesign servers. Telemetry (which has
+its own opt-in), the public message feed, the what's-new notes and the plugin
+marketplace can still reach them. If you need the instance to stay off the
+internet entirely, enforce that at the network layer.
+
 Pin a specific published image with a digest instead of the mutable `latest` tag:
 
 ```bash

@@ -61,6 +61,12 @@ import {
   velaWalletSnapshotReader,
 } from '../integrations/vela-wallet.js';
 import { runVelaCommand } from '../integrations/vela-command.js';
+import {
+  isManagedCloudCapabilityDisabled,
+  managedCloudDisabledMessage,
+  MANAGED_CLOUD_DISABLED_CODE,
+} from '../integrations/managed-cloud-policy.js';
+import { sendApiError } from '../http/api-errors.js';
 import { amrModelLoadingCache } from '../runtimes/amr-model-cache.js';
 import type { VerifiedWorkspaceRequestContextResult } from '../collab/request-workspace-context.js';
 import { buildAmrModelCacheKey } from '../runtimes/amr-model-probe.js';
@@ -85,6 +91,14 @@ import {
 const AMR_API_PROXY_PREFIX = '/api/integrations/vela/api-proxy';
 const VELA_MESSAGE_CENTER_PREFIX = '/api/integrations/vela/message-center';
 const VELA_PUBLIC_MESSAGE_CENTER_PREFIX = '/api/integrations/vela/message-center-public';
+// Routes under the Vela prefix that the `agents` key leaves alone. They still
+// reach OpenDesign servers: AMR analytics mirroring (governed by the telemetry
+// opt-in) and the anonymous public message feed. A later key can cover them.
+const MANAGED_AGENT_ROUTE_EXEMPTIONS: ReadonlySet<string> = new Set([
+  '/api/integrations/vela/analytics-entry',
+  '/api/integrations/vela/analytics-profile',
+  '/api/integrations/vela/message-center-public/messages',
+]);
 const AMR_API_UPSTREAM_ORIGIN = 'https://amr-api.open-design.ai';
 const PROXY_HOP_BY_HOP_HEADERS = new Set([
   'connection',
@@ -1103,6 +1117,20 @@ export function registerVelaRoutes(app: Express, deps: RegisterVelaRoutesDeps): 
     },
   };
   const { readAppConfig } = deps.appConfig;
+  // Operator opt-out (#9729). Every AMR account route reads the stored Vela
+  // credentials and then spawns the CLI or calls the managed API, so with
+  // managed cloud agents disabled they all answer MANAGED_CLOUD_DISABLED
+  // before doing either. The web reads that code from /status to stop
+  // offering sign-in, and `od amr` prints it as a structured error.
+  // AMR analytics mirroring (already governed by the telemetry opt-in) and
+  // the anonymous public message feed still contact OpenDesign servers; they
+  // are not agent integrations and would fit a later key.
+  const refuseDisabledManagedAgentRoutes = (req: Request, res: Response, next: () => void) => {
+    if (!isManagedCloudCapabilityDisabled('agents', env)) return next();
+    if (MANAGED_AGENT_ROUTE_EXEMPTIONS.has(req.path)) return next();
+    sendApiError(res, 403, MANAGED_CLOUD_DISABLED_CODE, managedCloudDisabledMessage('agents'));
+  };
+  app.all(['/api/amr/*splat', '/api/integrations/vela/*splat'], refuseDisabledManagedAgentRoutes);
   app.post('/api/amr/web-intent', async (req, res) => {
     try {
       const config = await readAppConfig(RUNTIME_DATA_DIR);

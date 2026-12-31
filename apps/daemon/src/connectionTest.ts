@@ -86,6 +86,10 @@ import { readVelaCredentialRevision, resolveAmrProfile } from './integrations/ve
 import { amrModelLoadingCache } from './runtimes/amr-model-cache.js';
 import { buildAmrModelCacheKey } from './runtimes/amr-model-probe.js';
 import {
+  isManagedCloudAgentDisabled,
+  ManagedCloudDisabledError,
+} from './integrations/managed-cloud-policy.js';
+import {
   fetchVelaPresetModels,
   fetchVelaRemoteModelsWithRetry,
 } from './runtimes/defs/amr.js';
@@ -2325,6 +2329,11 @@ async function resolveConnectionTestModelForAgent(
 async function testAgentConnectionInternal(
   input: AgentConnectionInput,
 ): Promise<ConnectionTestResponse> {
+  // Operator opt-out (#9729). The HTTP route answers 403 first; this keeps
+  // any other caller from launching a disabled managed agent.
+  if (isManagedCloudAgentDisabled(input.agentId)) {
+    throw new ManagedCloudDisabledError('agents');
+  }
   const start = Date.now();
   let model =
     typeof input.model === 'string' && input.model.trim()

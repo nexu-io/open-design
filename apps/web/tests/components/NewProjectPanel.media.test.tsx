@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NewProjectPanel } from '../../src/components/NewProjectPanel';
 import { resetVelaMediaModelsCacheForTests } from '../../src/media/vela-models';
+import { readVelaLoginStatus } from '../../src/providers/daemon';
 
 describe('NewProjectPanel media provider badges', () => {
   beforeEach(() => {
@@ -581,5 +582,57 @@ describe('NewProjectPanel media provider badges', () => {
         }),
       }),
     );
+  });
+
+  describe('with managed cloud agents turned off (#9729)', () => {
+    const answerStatus = async (status: number, body: unknown) => {
+      vi.stubGlobal('fetch', vi.fn(async () => Response.json(body, { status })));
+      await readVelaLoginStatus();
+    };
+
+    beforeEach(async () => {
+      await answerStatus(403, { error: { code: 'MANAGED_CLOUD_DISABLED', message: 'disabled' } });
+    });
+
+    afterEach(async () => {
+      // Leave the shared store as the other cases expect it.
+      await answerStatus(200, { loggedIn: false });
+    });
+
+    it('hides the Cloud image models and creates with an offered model', async () => {
+      const onCreate = vi.fn();
+      render(
+        <NewProjectPanel
+          skills={[]}
+          designSystems={[]}
+          defaultDesignSystemId={null}
+          templates={[]}
+          onDeleteTemplate={vi.fn()}
+          promptTemplates={[]}
+          onCreate={onCreate}
+          // A self-hosted operator brings their own key; the managed route is
+          // the only thing turned off.
+          mediaProviders={{
+            openai: { apiKey: '', apiKeyConfigured: true, apiKeyTail: '1234', baseUrl: '' },
+          }}
+        />,
+      );
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Media' }));
+      fireEvent.click(screen.getByRole('tab', { name: 'Image' }));
+      await waitFor(() => {
+        expect(screen.getByTestId('model-picker-trigger').textContent).not.toContain('(Cloud)');
+      });
+      fireEvent.click(screen.getByTestId('model-picker-trigger'));
+      expect(screen.queryByTestId('model-picker-option-vela/gpt-image-2')).toBeNull();
+      expect(screen.queryByTestId('model-picker-option-vela/seedream-5.5')).toBeNull();
+
+      fireEvent.change(screen.getByTestId('new-project-name'), {
+        target: { value: 'Self-hosted image' },
+      });
+      fireEvent.click(screen.getByTestId('create-project'));
+      const metadata = onCreate.mock.calls[0]?.[0]?.metadata as { imageModel?: string } | undefined;
+      expect(metadata?.imageModel).toBe('gpt-image-2');
+    });
   });
 });

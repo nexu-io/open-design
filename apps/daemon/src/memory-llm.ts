@@ -76,6 +76,10 @@ import {
   spawnEnvForAgent,
 } from './agents.js';
 import { agentCliEnvForAgent, readAppConfig } from './app-config.js';
+import {
+  isManagedCloudAgentDisabled,
+  ManagedCloudDisabledError,
+} from './integrations/managed-cloud-policy.js';
 import { createJsonEventStreamHandler } from './runtimes/json-event-stream.js';
 
 const SYSTEM_PROMPT = `You are a memory extractor for a personal AI design assistant.
@@ -950,6 +954,11 @@ function extractJsonEventText(kind, raw, agentName) {
 }
 
 async function callLocalCli(provider, system, user, options) {
+  // Operator opt-out (#9729): memory extraction must not fall back to a
+  // disabled managed agent just because it was picked before the opt-out.
+  if (isManagedCloudAgentDisabled(provider.agentId)) {
+    throw new ManagedCloudDisabledError('agents');
+  }
   if (typeof options?.localCliRunner === 'function') {
     return options.localCliRunner({
       agentId: provider.agentId,
