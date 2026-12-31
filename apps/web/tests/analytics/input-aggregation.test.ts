@@ -167,7 +167,17 @@ it('H04 retains over two offline hours of both areas and periods instead of hitt
   expect(delivered.pending).toHaveLength(0); expect(delivered.rawPending).toHaveLength(0);
 });
 it('H05 bounds a prolonged offline raw outbox without deleting already committed facts', async () => {
-  const { a, send } = setup(); send.mockResolvedValue(false);
-  for (let i = 0; i < 1025; i++) await a.observe(raw({ event_id: `raw-${i}` }));
-  expect(a.stopped).toBe('queue_limit');
+  const { a, send, store } = setup(); send.mockResolvedValue(false);
+  // Restore a nearly full outbox instead of cloning and encoding 1,024 growing snapshots.
+  await a.observe(raw({ event_id: 'raw-0' }));
+  const saved = await store.read() as { rawPending: Record<string, unknown>[] };
+  const backlog = Array.from({ length: 1023 }, (_, i) => ({ ...saved.rawPending[0], event_id: `raw-${i}` }));
+  await store.write({ ...saved, rawPending: backlog, completed: backlog.map(event => event.event_id) });
+  const resumed = new InputAggregation(send, store);
+  await resumed.observe(raw({ event_id: 'raw-1023' }));
+  expect(resumed.stopped).toBeNull();
+  await resumed.observe(raw({ event_id: 'raw-1024' }));
+  expect(resumed.stopped).toBe('queue_limit');
+  const final = await store.read() as { rawPending: { event_id: string }[] };
+  expect(final.rawPending.map(event => event.event_id)).toEqual([...backlog.map(event => event.event_id), 'raw-1023']);
 });
