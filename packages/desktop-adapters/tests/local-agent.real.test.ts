@@ -2120,6 +2120,11 @@ test("migrated legacy media configurations respect supported modalities and moda
       res.end(JSON.stringify({ images: [{ url: `${base}/asset.png` }] }));
       return;
     }
+    if (req.method === "POST" && req.url?.startsWith("/fal-versioned/fal-ai/veo3")) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ video: { url: `${base}/video.mp4` } }));
+      return;
+    }
     if (req.url === "/asset.png" && req.method === "GET") {
       res.writeHead(200, { "content-type": "image/png" });
       res.end(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
@@ -2250,6 +2255,17 @@ test("migrated legacy media configurations respect supported modalities and moda
       /returned image media for a video generation request/,
     );
     assert.equal(seen.length, falWrongTypeBefore + 1, "media type validation must happen before downloading media");
+
+    const versionedFalVideo = await generateByokMedia({
+      providerId: "fal",
+      apiKey: "fal-legacy-key",
+      baseUrl: `http://127.0.0.1:${String(port)}/fal-versioned`,
+      model: "fal-ai/veo3",
+      modality: "video",
+      prompt: "test",
+      outputDir: join(root, "out"),
+    });
+    assert.equal(readFileSync(versionedFalVideo.localPath, "utf8"), "FAKE_MP4");
 
     const minimaxVideo = await generateByokMedia({
       providerId: "minimax",

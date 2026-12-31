@@ -558,13 +558,13 @@ async function resolveVolcengineVideo(
 
 function falModelModality(model: string): ByokMediaModality | null {
   const lower = model.toLowerCase();
-  if (/(?:^|[/_.-])(?:audio|music|tts|speech|voice|whisper|suno|lyria|stable-audio|ace-step|elevenlabs)(?:$|[/_.-])/.test(lower)) {
+  if (/(?:^|[/_.-])(?:audio|music|tts|speech|voice|whisper|suno|lyria\d*|stable-audio|ace-step|elevenlabs)(?=$|[/_.\d-])/.test(lower)) {
     return "audio";
   }
-  if (/(?:^|[/_.-])(?:video|kling|veo|sora|wan|hunyuan|seedance|minimax|hailuo|luma|ray2?|mochi|ltx|pixverse|pika)(?:$|[/_.-])/.test(lower)) {
+  if (/(?:^|[/_.-])(?:video|kling|veo\d*|sora\d*|wan\d*|hunyuan|seedance|minimax|hailuo|luma|ray\d*|mochi|ltx|pixverse|pika)(?=$|[/_.\d-])/.test(lower)) {
     return "video";
   }
-  if (/(?:^|[/_.-])(?:flux|image|sdxl|stable-diffusion|recraft|ideogram|qwen-image|seedream|gpt-image|nano-banana)(?:$|[/_.-])/.test(lower)) {
+  if (/(?:^|[/_.-])(?:flux|image|imagen\d*|sdxl|stable-diffusion|recraft|ideogram|qwen-image|seedream|gpt-image|nano-banana)(?=$|[/_.\d-])/.test(lower)) {
     return "image";
   }
   return null;
@@ -831,7 +831,8 @@ export async function generateByokMedia(request: ByokMediaGenerateRequest): Prom
   if (modalityDefault && (!explicitModel || model === preset.defaultModel)) {
     model = modalityDefault;
   }
-  if (request.providerId === "fal" && falModelModality(model) !== request.modality) {
+  const declaredFalModality = request.providerId === "fal" ? falModelModality(model) : null;
+  if (declaredFalModality && declaredFalModality !== request.modality) {
     throw new Error(
       `fal.ai model "${model}" is not valid for ${request.modality} generation. Choose a ${request.modality}-capable model before generating.`,
     );
