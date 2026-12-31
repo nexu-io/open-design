@@ -9,7 +9,7 @@ import { externalGameTools } from '../../shared/external-game-mcp.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
 import { withQuoteAction } from './media-quote-schema.ts';
 import { assetUseTool } from '../../shared/cloud-asset-tools.ts';
-import { CLIENT_CAPABILITIES_META_KEY, Server, inputRequired } from '@modelcontextprotocol/server';
+import { CLIENT_CAPABILITIES_META_KEY, Server, inputRequired, type RequestId } from '@modelcontextprotocol/server';
 import { createToolRegistry } from '../../shared/mcp-registry.ts';
 import { cloudMcpLocalMigrationInstructions, cloudMcpPostAuthorizationInstructions } from '../../shared/integration.ts';
 import { wechatGameTool, gameCustomizeTool } from '../../shared/game-tools.ts';
@@ -52,6 +52,7 @@ export interface CreatePerRequestMcpServerOptions {
   auth: AuthContext;
   sessionState: McpSessionState | null;
   dispatcher: McpToolDispatcher;
+  trackRequest?: (id: RequestId) => { signal: AbortSignal; release: () => void };
   publicOrigin: string;
   product?: string;
   logger?: Logger;
@@ -226,7 +227,7 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
     };
   });
 
-  server.setRequestHandler('tools/call', async (request, { mcpReq }) => {
+  server.setRequestHandler('tools/call', async (request, { mcpReq, http }) => {
     const startedNs = process.hrtime.bigint();
     let args = request.params.arguments ?? {};
     const name = publicToolName(request.params.name);
@@ -289,11 +290,16 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
         return formatErrorResult(new CloudError('NOT_FOUND', 'Unknown hosted OpenGame tool.', { applied: false }));
       }
     }
+    const tracked = options.trackRequest?.(mcpReq.id);
+    const signals = [mcpReq.signal];
+    if (http?.req) signals.push(http.req.signal);
+    if (tracked) signals.push(tracked.signal);
     const result = await options.dispatcher.dispatch(
       request.params.name,
       args,
       {
         auth: options.auth,
+        signal: AbortSignal.any(signals),
         clientName: options.sessionState?.clientInfo?.name,
         boundSessionId: options.sessionState?.boundSessionId,
         boundProjectId: options.sessionState?.boundProjectId,
@@ -306,7 +312,7 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
         ...(gameTool ? { externalGame: { definition: gameTool, call: options.externalGameTool } } : {}),
         ...(options.shelfRevisions ? { shelfRevisions: options.shelfRevisions } : {}),
       },
-    );
+    ).finally(tracked?.release);
     const approval = publishApprovalMcpResult(result.structuredContent, (mcpReq.envelope as Record<string, unknown> | undefined)?.[CLIENT_CAPABILITIES_META_KEY]);
     if (approval?.resultType === 'input_required') {
       const { message, url } = approval.inputRequests.publish_approval.params;

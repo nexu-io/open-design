@@ -8,6 +8,7 @@ import { createApiApp } from '../../src/entrypoints/api.ts';
 import { InMemoryAuthCache, InMemoryAuthStore, createPat } from '../../src/auth/index.ts';
 import { httpRequestDurationSeconds, mcpToolOutcomesTotal, oauthTokenRevocationsTotal, recordMcpToolOutcome,
   recordOAuthTokenRevocation, renderPrometheusMetrics, resolveMcpCallerSource } from '../../src/observability/metrics.ts';
+import { InMemoryMcpSessionStore } from '../../src/mcp/http-transport.ts';
 import { McpToolDispatcher } from '../../src/mcp/tool-dispatcher.ts';
 import { parseConfig } from '../../src/infra/config.ts';
 import { ToolInputError } from '../../shared/tool-input-error.ts';
@@ -74,11 +75,13 @@ describe('OPEND-8249 MCP caller_source metrics and structured invalid_input logs
     const runtimeRoot = await mkdtemp(path.join(tmpdir(), 'og-8249-api-'));
     t.after(() => rm(runtimeRoot, { recursive: true, force: true }));
     const authStore = new InMemoryAuthStore();
+    const mcpSessionStore = new InMemoryMcpSessionStore();
+    t.mock.method(mcpSessionStore, 'get', async () => { throw new Error('store down'); });
     const { app } = createApiApp({
       config: testConfig({ APP_PRODUCT: 'openmotion' }), db: {} as never, storage: {} as never, queues: {} as never,
       eventBus: { publish: async () => 0, subscribe: async () => async () => {}, checkHealth: async () => true } as never,
       authStore, authCache: new InMemoryAuthCache(),
-      mcpSessionStore: { get: async () => { throw new Error('store down'); }, set: async () => {}, delete: async () => false },
+      mcpSessionStore,
       runtimeRoot, disableWelcomeBootstrap: true, logger,
     });
     assert.equal((await app.request('https://motion.example.test/mcp', { method: 'DELETE', headers: { 'mcp-session-id': '00000000-0000-4000-8000-000000000824' } })).status, 500);

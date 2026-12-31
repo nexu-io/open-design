@@ -85,19 +85,35 @@
   transition: none;
 }
 
-:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-active-pill='ready'] :is(
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-active-pill='gliding'] :is(
   .om-app-sidebar-item,
   .om-app-sidebar-new-task,
   .om-app-sidebar-split,
   .om-sa-chat-row
 )[data-active='true'],
-:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'][data-active-pill='ready'] :is(
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-workspace-only='true'][data-active-pill='gliding'] :is(
   .om-app-sidebar-item,
   .om-app-sidebar-new-task,
   .om-sa-chat-row
 )[data-active='true'] {
   background: transparent;
   background-color: transparent;
+}
+
+/* Keep native active-row background handoff instantaneous (zero flicker on glide start/end) */
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar :is(
+  .om-app-sidebar-item,
+  .om-app-sidebar-new-task,
+  .om-app-sidebar-split,
+  .om-sa-chat-row
+)[data-active='true'],
+:root[data-motion-ui][data-motion-studio] .om-app-sidebar[data-active-pill='gliding'] :is(
+  .om-app-sidebar-item,
+  .om-app-sidebar-new-task,
+  .om-app-sidebar-split,
+  .om-sa-chat-row
+) {
+  transition-property: color;
 }
 
 .om-app-sidebar-head,

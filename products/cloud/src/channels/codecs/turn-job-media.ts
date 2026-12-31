@@ -7,10 +7,31 @@
  */
 
 export const MAX_TURN_JOB_MEDIA_BYTES = 15 * 1024 * 1024;
+export const MAX_TURN_JOB_COVER_IMAGE_BYTES = 2 * 1024 * 1024;
+export const MAX_TURN_JOB_MEDIA_ITEMS = 10;
 const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/;
 
 function maxBase64CharsForBytes(maxBytes: number): number {
   return Math.ceil(maxBytes / 3) * 4;
+}
+
+function validateEncodedTurnJobBytes(encoded: string, maxBytes: number): number {
+  if (typeof encoded !== 'string') {
+    throw new Error('Turn job media base64 payload must be a string');
+  }
+  const maxChars = maxBase64CharsForBytes(maxBytes);
+  if (encoded.length > maxChars) {
+    throw new Error(`Turn job media base64 payload exceeds ${maxBytes} byte limit`);
+  }
+  if (encoded.length % 4 !== 0 || !BASE64_PATTERN.test(encoded)) {
+    throw new Error('Turn job media base64 payload is malformed');
+  }
+  const padding = encoded.endsWith('==') ? 2 : encoded.endsWith('=') ? 1 : 0;
+  const decodedBytes = encoded.length === 0 ? 0 : (encoded.length / 4) * 3 - padding;
+  if (decodedBytes > maxBytes) {
+    throw new Error(`Turn job media exceeds ${maxBytes} byte limit`);
+  }
+  return decodedBytes;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -46,16 +67,7 @@ export function decodeTurnJobBytes(
   encoded: string,
   maxBytes = MAX_TURN_JOB_MEDIA_BYTES,
 ): Buffer {
-  if (typeof encoded !== 'string') {
-    throw new Error('Turn job media base64 payload must be a string');
-  }
-  const maxChars = maxBase64CharsForBytes(maxBytes);
-  if (encoded.length > maxChars) {
-    throw new Error(`Turn job media base64 payload exceeds ${maxBytes} byte limit`);
-  }
-  if (encoded.length % 4 !== 0 || !BASE64_PATTERN.test(encoded)) {
-    throw new Error('Turn job media base64 payload is malformed');
-  }
+  validateEncodedTurnJobBytes(encoded, maxBytes);
   const decoded = Buffer.from(encoded, 'base64');
   if (decoded.byteLength > maxBytes) {
     throw new Error(`Turn job media exceeds ${maxBytes} byte limit`);
@@ -74,30 +86,71 @@ export function encodeCallbackMediaPayload(
   if (!isRecord(payload) || !Array.isArray(payload.media)) {
     return payload;
   }
+  if (payload.media.length > MAX_TURN_JOB_MEDIA_ITEMS) {
+    throw new Error(`Turn job media item count exceeds ${MAX_TURN_JOB_MEDIA_ITEMS} limit`);
+  }
+  const coverMaxBytes = Math.min(maxBytes, MAX_TURN_JOB_COVER_IMAGE_BYTES);
+  const totalMaxBytes = maxBytes * 3 + coverMaxBytes * 3;
+  let totalBytes = 0;
+  const addBytes = (delta: number) => {
+    totalBytes += delta;
+    if (totalBytes > totalMaxBytes) {
+      throw new Error(`Turn job cumulative media exceeds ${totalMaxBytes} byte limit`);
+    }
+  };
   let changed = false;
   const media = payload.media.map((entry) => {
     if (!isRecord(entry)) return entry;
+    let next: Record<string, unknown> = entry;
+    let entryChanged = false;
+
     const rawBytes = entry.bytes;
     if (Buffer.isBuffer(rawBytes) || rawBytes instanceof Uint8Array) {
-      changed = true;
-      const { bytes: _bytes, ...rest } = entry;
-      return {
+      entryChanged = true;
+      addBytes(rawBytes.byteLength);
+      const { bytes: _bytes, ...rest } = next;
+      next = {
         ...rest,
         bytesBase64: encodeTurnJobBytes(rawBytes, maxBytes),
       };
-    }
-    if (isLegacyJsonBuffer(rawBytes)) {
-      changed = true;
+    } else if (isLegacyJsonBuffer(rawBytes)) {
+      entryChanged = true;
       const bytes = decodeLegacyJsonBuffer(rawBytes, maxBytes);
-      const { bytes: _bytes, ...rest } = entry;
-      return {
+      addBytes(bytes.byteLength);
+      const { bytes: _bytes, ...rest } = next;
+      next = {
         ...rest,
         bytesBase64: encodeTurnJobBytes(bytes, maxBytes),
       };
+    } else if (typeof entry.bytesBase64 === 'string') {
+      addBytes(validateEncodedTurnJobBytes(entry.bytesBase64, maxBytes));
     }
-    if (typeof entry.bytesBase64 === 'string') {
-      // Validate bound on already-encoded payloads.
-      decodeTurnJobBytes(entry.bytesBase64, maxBytes);
+
+    const rawCoverBytes = entry.coverImageBytes;
+    if (Buffer.isBuffer(rawCoverBytes) || rawCoverBytes instanceof Uint8Array) {
+      entryChanged = true;
+      addBytes(rawCoverBytes.byteLength);
+      const { coverImageBytes: _cover, ...rest } = next;
+      next = {
+        ...rest,
+        coverImageBytesBase64: encodeTurnJobBytes(rawCoverBytes, coverMaxBytes),
+      };
+    } else if (isLegacyJsonBuffer(rawCoverBytes)) {
+      entryChanged = true;
+      const coverBytes = decodeLegacyJsonBuffer(rawCoverBytes, coverMaxBytes);
+      addBytes(coverBytes.byteLength);
+      const { coverImageBytes: _cover, ...rest } = next;
+      next = {
+        ...rest,
+        coverImageBytesBase64: encodeTurnJobBytes(coverBytes, coverMaxBytes),
+      };
+    } else if (typeof entry.coverImageBytesBase64 === 'string') {
+      addBytes(validateEncodedTurnJobBytes(entry.coverImageBytesBase64, coverMaxBytes));
+    }
+
+    if (entryChanged) {
+      changed = true;
+      return next;
     }
     return entry;
   });
@@ -133,24 +186,67 @@ export function decodeCallbackMediaPayload(
   if (!isRecord(payload) || !Array.isArray(payload.media)) {
     return payload;
   }
+  if (payload.media.length > MAX_TURN_JOB_MEDIA_ITEMS) {
+    throw new Error(`Turn job media item count exceeds ${MAX_TURN_JOB_MEDIA_ITEMS} limit`);
+  }
+  const coverMaxBytes = Math.min(maxBytes, MAX_TURN_JOB_COVER_IMAGE_BYTES);
+  const totalMaxBytes = maxBytes * 3 + coverMaxBytes * 3;
+  let totalBytes = 0;
+  const addBytes = (delta: number) => {
+    totalBytes += delta;
+    if (totalBytes > totalMaxBytes) {
+      throw new Error(`Turn job cumulative media exceeds ${totalMaxBytes} byte limit`);
+    }
+  };
   let changed = false;
   const media = payload.media.map((entry) => {
     if (!isRecord(entry)) return entry;
+    let next: Record<string, unknown> = entry;
+    let entryChanged = false;
+
     if (typeof entry.bytesBase64 === 'string') {
-      changed = true;
-      const { bytesBase64, ...rest } = entry;
-      return {
+      entryChanged = true;
+      const decoded = decodeTurnJobBytes(entry.bytesBase64, maxBytes);
+      addBytes(decoded.byteLength);
+      const { bytesBase64: _bytesBase64, ...rest } = next;
+      next = {
         ...rest,
-        bytes: decodeTurnJobBytes(bytesBase64, maxBytes),
+        bytes: decoded,
+      };
+    } else if (isLegacyJsonBuffer(entry.bytes)) {
+      entryChanged = true;
+      const decoded = decodeLegacyJsonBuffer(entry.bytes, maxBytes);
+      addBytes(decoded.byteLength);
+      const { bytes: _bytes, ...rest } = next;
+      next = {
+        ...rest,
+        bytes: decoded,
       };
     }
-    if (isLegacyJsonBuffer(entry.bytes)) {
-      changed = true;
-      const { bytes, ...rest } = entry;
-      return {
+
+    if (typeof entry.coverImageBytesBase64 === 'string') {
+      entryChanged = true;
+      const decoded = decodeTurnJobBytes(entry.coverImageBytesBase64, coverMaxBytes);
+      addBytes(decoded.byteLength);
+      const { coverImageBytesBase64: _coverImageBytesBase64, ...rest } = next;
+      next = {
         ...rest,
-        bytes: decodeLegacyJsonBuffer(bytes, maxBytes),
+        coverImageBytes: decoded,
       };
+    } else if (isLegacyJsonBuffer(entry.coverImageBytes)) {
+      entryChanged = true;
+      const decoded = decodeLegacyJsonBuffer(entry.coverImageBytes, coverMaxBytes);
+      addBytes(decoded.byteLength);
+      const { coverImageBytes: _coverImageBytes, ...rest } = next;
+      next = {
+        ...rest,
+        coverImageBytes: decoded,
+      };
+    }
+
+    if (entryChanged) {
+      changed = true;
+      return next;
     }
     return entry;
   });

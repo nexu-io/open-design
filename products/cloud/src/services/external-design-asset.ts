@@ -44,7 +44,7 @@ export async function prepareDesignAsset(
     throw new CloudError('INVALID_ARGUMENT', 'Select a nonempty supported Design asset.', { applied: false });
   }
   const mime = asset.mimeType.split(';', 1)[0].trim().toLowerCase();
-  const expected = ext === '.ogg' ? 'audio/ogg' : designMimeFor(asset.filename);
+  const expected = designMimeFor(asset.filename);
   const detected = detectRasterImageMime(asset.bytes);
   const raster = expected === 'image/png' || expected === 'image/jpeg' || expected === 'image/webp';
   if (mime !== expected || ((raster || detected) && detected !== expected)) {

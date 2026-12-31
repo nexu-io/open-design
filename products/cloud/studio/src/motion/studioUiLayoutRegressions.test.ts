@@ -233,6 +233,12 @@ describe('Studio UI layout regressions', () => {
     expect(workspace?.[1]).toContain('--stage-inset: 0px;');
   });
 
+  it('preserves line breaks and wraps long URLs in HTML agent setup snippets', () => {
+    const css = readStudioCss('./html-community/styles/detail-modal.css');
+    expect(css).toMatch(/^\.om-html-mcp-code(?=,|\s)[^{}]*\{[^}]*white-space: pre-wrap;/m);
+    expect(css).toMatch(/^\.om-html-mcp-code(?=,|\s)[^{}]*\{[^}]*overflow-wrap: anywhere;/m);
+  });
+
   it('sizes workspace cards by feed width and keeps the discovery rail beside them', () => {
     const feed = readStudioCss('./html-community/styles/hero-sidebar.css');
     const responsive = readStudioCss('./html-community/styles/detail-modal.css');

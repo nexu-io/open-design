@@ -16,6 +16,7 @@ export function resolveWorkspaceActivePage(
   if (page.plugins) return 'plugins';
   if (templatesPage) return 'templates';
   if (page.notFound) return 'not_found';
+  if (page.assetAccess) return 'asset_access';
   if (page.specialty?.id === 'tv') return 'tv';
   if (page.specialty?.id === 'game') return 'game';
   if (page.superAgent) return 'agent';

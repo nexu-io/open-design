@@ -19,8 +19,6 @@ import { SuperAgentWorkspace } from './SuperAgentWorkspace';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const flush = () => new Promise(resolve => setTimeout(resolve, 25));
-
 function makeChromeValue(): WorkspaceChromeContextValue {
   return {
     assetsOpen: false,
@@ -81,6 +79,14 @@ describe('External MCP mirror sidebar and explicit handoff', () => {
   let container: HTMLDivElement;
   let root: Root;
   const originalFetch = globalThis.fetch;
+
+  function waitForElement<T extends Element = Element>(selector: string) {
+    return vi.waitFor(() => {
+      const element = container.querySelector<T>(selector);
+      expect(element).toBeTruthy();
+      return element;
+    }, { timeout: 4000 });
+  }
 
   beforeEach(() => {
     clearSuperAgentCache();
@@ -154,11 +160,8 @@ describe('External MCP mirror sidebar and explicit handoff', () => {
         </I18nProvider>,
       );
     });
-    await flush();
-    await flush();
 
-    const externalRow = container.querySelector<HTMLElement>('[data-external="true"]');
-    expect(externalRow).toBeTruthy();
+    const externalRow = await waitForElement<HTMLElement>('[data-external="true"]');
     expect(externalRow?.textContent).toContain('Desk Escape');
     expect(externalRow?.textContent).toContain('MCP');
     expect(externalRow?.getAttribute('data-active')).toBe('true');
@@ -291,16 +294,14 @@ describe('External MCP mirror sidebar and explicit handoff', () => {
         </I18nProvider>,
       );
     });
-    // Wait for the lazy panel to mount before checking the handoff state.
-    await vi.waitFor(async () => {
-      await act(flush);
-      expect(container.querySelector('.om-sa-external-handoff')).toBeTruthy();
-    }, { timeout: 3000 });
 
+    // Let useRequestedGameDeepLink finish loading the game runtime inside act.
+    await act(async () => {
+      await import('../motion/game/gameCatalogRuntime');
+    });
+    const panel = await waitForElement('.om-sa-external-handoff');
     // No empty chat auto-created; read-only handoff panel shown and composer detached.
     expect(createdPayloads).toHaveLength(0);
-    const panel = container.querySelector('.om-sa-external-handoff');
-    expect(panel).toBeTruthy();
     expect(panel?.textContent).toContain('Created via Antigravity MCP');
     expect(panel?.textContent).toContain('Desk Escape');
     expect(panel?.textContent).toContain('Validated build');
@@ -311,12 +312,13 @@ describe('External MCP mirror sidebar and explicit handoff', () => {
     await act(async () => {
       takeOverBtn?.click();
     });
-    await flush();
 
-    expect(createdPayloads).toHaveLength(1);
+    await vi.waitFor(() => {
+      expect(createdPayloads).toHaveLength(1);
+      expect(onChatIdChange).toHaveBeenCalledWith(createdChat.id);
+    });
     expect(createdPayloads[0].externalHandoff?.projectId).toBe(sampleExternalGame.id);
     expect(createdPayloads[0].initialArtifact?.projectId).toBe(sampleExternalGame.id);
-    expect(onChatIdChange).toHaveBeenCalledWith(createdChat.id);
   });
 
   it('renders ExternalHandoffReadyPanel suggestion chips and ExternalMcpHandoffPanel preview fallback', async () => {
@@ -347,10 +349,8 @@ describe('External MCP mirror sidebar and explicit handoff', () => {
         </I18nProvider>,
       );
     });
-    await flush();
 
-    const previewBtn = container.querySelector<HTMLButtonElement>('.om-sa-external-handoff-secondary');
-    expect(previewBtn).toBeTruthy();
+    const previewBtn = await waitForElement<HTMLButtonElement>('.om-sa-external-handoff-secondary');
     await act(async () => { previewBtn?.click(); });
     expect(onOpenPreview).toHaveBeenCalledTimes(1);
 
