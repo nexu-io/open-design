@@ -3,6 +3,7 @@ import {
   AGENT_DEFS, amp, assert, chmodSync, claude, codex, cursorAgent, detectAgents, grokBuild, join, mkdtempSync, rmSync, tmpdir, withEnvSnapshot, withPlatform, writeFileSync,
 } from './helpers/test-helpers.js';
 import { codexNeedsDangerFullAccessSandbox } from '../../src/runtimes/defs/codex.js';
+import { agentCapabilities } from '../../src/runtimes/capabilities.js';
 import { isKnownServiceTier } from '../../src/runtimes/models.js';
 import { readLocalAgentProfileDefs } from '../../src/runtimes/registry.js';
 
@@ -72,6 +73,56 @@ test('local agent profiles inherit a base adapter and can pin the default model'
       assert.equal(explicitArgs[explicitArgs.indexOf('--model') + 1], 'zyb-gpt');
     });
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('an opencode-based local profile uses its own resolved capabilities, not the base agent global', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'od-local-agent-profile-opencode-'));
+  const previousCaps = agentCapabilities.get('opencode');
+  try {
+    agentCapabilities.set('opencode', { workspaceDir: true, variant: true });
+    await withEnvSnapshot(['OD_AGENT_PROFILES_CONFIG'], async () => {
+      const config = join(dir, 'agents.local.json');
+      writeFileSync(
+        config,
+        JSON.stringify({
+          agents: [{
+            id: 'oc-wrapper',
+            name: 'OpenCode Wrapper',
+            baseAgent: 'opencode',
+            bin: 'oc-wrapper',
+          }],
+        }),
+      );
+      process.env.OD_AGENT_PROFILES_CONFIG = config;
+
+      const [profile] = readLocalAgentProfileDefs();
+      assert.ok(profile);
+      assert.equal(profile.id, 'oc-wrapper');
+      assert.deepEqual(profile.helpArgs, ['run', '--help']);
+
+      const args = profile.buildArgs('design a dashboard', [], [], {}, {
+        cwd: '/projects/p1',
+        capabilities: { workspaceDir: false },
+      });
+      assert.deepEqual(args, ['run', '--format', 'json']);
+
+      const pinnedArgs = profile.buildArgs('design a dashboard', [], [], {}, {
+        cwd: '/projects/p1',
+        capabilities: { workspaceDir: true },
+      });
+      assert.deepEqual(pinnedArgs, [
+        'run',
+        '--format',
+        'json',
+        '--dir',
+        '/projects/p1',
+      ]);
+    });
+  } finally {
+    if (previousCaps === undefined) agentCapabilities.delete('opencode');
+    else agentCapabilities.set('opencode', previousCaps);
     rmSync(dir, { recursive: true, force: true });
   }
 });

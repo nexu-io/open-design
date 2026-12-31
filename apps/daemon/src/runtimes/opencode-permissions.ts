@@ -2,20 +2,48 @@ import { lstat, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { agentCapabilities } from './capabilities.js';
 import { execAgentFile } from './invocation.js';
-import type { RuntimeAgentDef } from './types.js';
+import type {
+  RuntimeAgentDef,
+  RuntimeCapabilityMap,
+  RuntimeContext,
+} from './types.js';
 
 export const OPENCODE_SKIP_PERMISSIONS_FLAG = '--dangerously-skip-permissions';
 export const OPENCODE_WORKSPACE_DIR_FLAG = '--dir';
+export const OPENCODE_PURE_FLAG = '--pure';
+export const OPENCODE_VARIANT_FLAG = '--variant';
 
-export const OPENCODE_PERMISSION_CAPABILITY = {
+// Adapters declare only the capability keys their own argv uses. `pureMode` is
+// consumed by connection tests, `variant` by the OpenCode adapter, and
+// `workspaceDir`/`skipPermissions` by both OpenCode adapters.
+export const OPENCODE_RUN_CAPABILITY = {
   helpArgs: ['run', '--help'],
   capabilityFlags: {
     [OPENCODE_SKIP_PERMISSIONS_FLAG]: 'skipPermissions',
+    [OPENCODE_WORKSPACE_DIR_FLAG]: 'workspaceDir',
+    [OPENCODE_PURE_FLAG]: 'pureMode',
+    [OPENCODE_VARIANT_FLAG]: 'variant',
   },
 } satisfies Pick<RuntimeAgentDef, 'helpArgs' | 'capabilityFlags'>;
 
-export function appendOpenCodePermissionBypass(args: string[], agentId: string): void {
-  if (agentCapabilities.get(agentId)?.skipPermissions) {
+/**
+ * Capabilities for one buildArgs call. Runtime callers pass the map returned by
+ * ensureDetectedRuntimeCapabilities for this exact launch scope; the global map
+ * fallback exists only for tests and direct callers without a resolved scope.
+ */
+export function resolveOpenCodeCapabilities(
+  runtimeContext: RuntimeContext | undefined,
+  fallbackAgentId: string,
+): RuntimeCapabilityMap | null | undefined {
+  if (runtimeContext?.capabilities !== undefined) return runtimeContext.capabilities;
+  return agentCapabilities.get(fallbackAgentId);
+}
+
+export function appendOpenCodePermissionBypass(
+  args: string[],
+  capabilities: RuntimeCapabilityMap | null | undefined,
+): void {
+  if (capabilities?.skipPermissions === true) {
     args.push(OPENCODE_SKIP_PERMISSIONS_FLAG);
   }
 }
@@ -105,17 +133,45 @@ async function nearestGitAncestor(from: string): Promise<string | null> {
  * `no_artifact`. `permission.external_directory` cannot catch it either — once
  * the repository is the worktree, writing inside it is an in-project write.
  *
- * Sent unconditionally, matching the BYOK OpenCode definition that already
- * carried this workaround. Gating it on the `--help` capability probe would
- * turn a missing flag back into the silent data-loss bug; an OpenCode build
- * without `--dir` should fail loudly at spawn instead.
+ * Capability policy: optional flags are fail-closed. A flag is emitted only
+ * when the installed CLI positively advertised it in `run --help`; an unknown
+ * capability or a failed probe omits the flag so a V2 build never receives an
+ * "Unrecognized flag" argv. OpenCode 2 removed `--dir` too: there the process
+ * cwd already decides where relative writes land (verified against 2.6.6 by
+ * writing from a nested directory inside a Git worktree). A V1 build whose
+ * probe fails transiently omits the flag for that run and is re-probed on the
+ * next `ensureDetectedRuntimeCapabilities` call.
  */
 export function appendOpenCodeWorkspaceDir(
   args: string[],
   cwd: string | null | undefined,
+  capabilities: RuntimeCapabilityMap | null | undefined,
 ): void {
   if (typeof cwd !== 'string' || cwd.length === 0) return;
+  if (capabilities?.workspaceDir !== true) return;
   args.push(OPENCODE_WORKSPACE_DIR_FLAG, cwd);
+}
+
+const OPENCODE_WORKSPACE_AGENTS = new Set(['opencode', 'byok-opencode']);
+
+/**
+ * Pin `PWD` to the directory a run was started for.
+ *
+ * OpenCode 2 resolves its workspace from `options.root ?? process.env.PWD ??
+ * process.cwd()`. `spawn({ cwd })` changes the child's cwd but not `PWD`, so a
+ * daemon launched from the repository root would hand OpenCode the repository
+ * as its workspace even though the project directory is the cwd. Setting `PWD`
+ * keeps every resolution input pointed at the same directory; OpenCode 1
+ * ignores it.
+ */
+export function pinOpenCodeWorkspaceEnv<T extends NodeJS.ProcessEnv>(
+  env: T,
+  cwd: string | null | undefined,
+  agentId: string,
+): T {
+  if (!OPENCODE_WORKSPACE_AGENTS.has(agentId)) return env;
+  if (typeof cwd !== 'string' || cwd.length === 0) return env;
+  return { ...env, PWD: cwd };
 }
 
 /**

@@ -1,8 +1,9 @@
 import { DEFAULT_MODEL_OPTION } from './shared.js';
 import {
-  OPENCODE_PERMISSION_CAPABILITY,
+  OPENCODE_RUN_CAPABILITY,
   appendOpenCodePermissionBypass,
   appendOpenCodeWorkspaceDir,
+  resolveOpenCodeCapabilities,
 } from '../opencode-permissions.js';
 import { getRememberedLiveModels } from '../models.js';
 import type { RuntimeAgentDef, RuntimeModelOption } from '../types.js';
@@ -111,7 +112,7 @@ export const opencodeAgentDef = {
     bin: 'opencode-cli',
     fallbackBins: ['opencode'],
     versionArgs: ['--version'],
-    ...OPENCODE_PERMISSION_CAPABILITY,
+    ...OPENCODE_RUN_CAPABILITY,
     // `opencode models` prints `provider/model` per line. Real-world
     // `opencode models` calls can take >8s (network round-trip to the
     // provider registry), so the previous 8s budget timed out and fell back
@@ -141,8 +142,9 @@ export const opencodeAgentDef = {
         '--format',
         'json',
       ];
-      appendOpenCodePermissionBypass(args, 'opencode');
-      appendOpenCodeWorkspaceDir(args, runtimeContext.cwd);
+      const capabilities = resolveOpenCodeCapabilities(runtimeContext, 'opencode');
+      appendOpenCodePermissionBypass(args, capabilities);
+      appendOpenCodeWorkspaceDir(args, runtimeContext.cwd, capabilities);
       // Capture-style resume: OpenCode mints its own session id (reported on
       // the stream as `sessionID`, e.g. `ses_...`). On a follow-up turn the
       // daemon continues that session with `-s <id>` instead of re-sending the
@@ -160,7 +162,10 @@ export const opencodeAgentDef = {
       if (options.model && options.model !== 'default') {
         args.push('-m', options.model);
       }
-      if (supportsOpenCodeVariant(options.model, options.reasoning)) {
+      if (
+        supportsOpenCodeVariant(options.model, options.reasoning)
+        && capabilities?.variant === true
+      ) {
         args.push('--variant', options.reasoning);
       }
       return args;

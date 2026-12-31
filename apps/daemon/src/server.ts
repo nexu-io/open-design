@@ -156,7 +156,7 @@ import {
 // Shared with `POST /api/runs/:id/steer` so the opening prompt and a B11
 // mid-turn steering frame are encoded by the same writer.
 import { encodeStreamJsonUserMessage } from './runtimes/run-steering.js';
-import { openCodeSystemTempDirectories } from './runtimes/opencode-permissions.js';
+import { openCodeSystemTempDirectories, pinOpenCodeWorkspaceEnv } from './runtimes/opencode-permissions.js';
 import { assertOdNextSemanticRequestFactProducerCoverage } from './runtimes/od-next-exact-input.js';
 import {
   normalizeRunContextSelection,
@@ -14559,7 +14559,7 @@ export async function startServer({
       // Optional argv flags are gated on the `--help` capability map, which used
       // to be filled only by `GET /api/agents`. Probe it here so a daemon that
       // has never served that route still builds the same argv as one that has.
-      await ensureDetectedRuntimeCapabilities(def.id, configuredAgentEnv);
+      const capabilities = await ensureDetectedRuntimeCapabilities(def.id, configuredAgentEnv);
       args = def.buildArgs(
         composed,
         promptImagePaths,
@@ -14567,6 +14567,7 @@ export async function startServer({
         agentOptions,
         {
           cwd: effectiveCwd,
+          capabilities,
           hasPriorAssistantTurn,
           agentLogFilePath,
           promptFilePath: promptFile?.path,
@@ -15091,16 +15092,20 @@ export async function startServer({
         }
       : {};
     const configuredAgentSpawnEnv = createDaemonDataDirConfiguredAgentEnv(configuredAgentEnv);
-    const agentSpawnEnv = spawnEnvForAgent(
+    const agentSpawnEnv = pinOpenCodeWorkspaceEnv(
+      spawnEnvForAgent(
+        def.id,
+        {
+          ...createAgentRuntimeEnv(process.env, daemonUrl, toolTokenGrant, OD_NODE_BIN, inheritedEnvironment),
+          ...(def.env || {}),
+          ...browserUseRuntimeEnv,
+        },
+        configuredAgentSpawnEnv,
+        undefined,
+        { resolvedBin: agentLaunch.selectedPath },
+      ),
+      effectiveCwd,
       def.id,
-      {
-        ...createAgentRuntimeEnv(process.env, daemonUrl, toolTokenGrant, OD_NODE_BIN, inheritedEnvironment),
-        ...(def.env || {}),
-        ...browserUseRuntimeEnv,
-      },
-      configuredAgentSpawnEnv,
-      undefined,
-      { resolvedBin: agentLaunch.selectedPath },
     );
     const runControlSession = def.id === 'amr'
       ? readVelaControlApiContext(agentSpawnEnv, configuredAgentSpawnEnv)

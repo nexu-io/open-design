@@ -5,6 +5,7 @@ import {
 } from './helpers/test-helpers.js';
 import { writeAntigravityModelSelection } from '../../src/runtimes/defs/antigravity.js';
 import { parseOpenCodeModels } from '../../src/runtimes/defs/opencode.js';
+import { pinOpenCodeWorkspaceEnv } from '../../src/runtimes/opencode-permissions.js';
 import { agentCapabilities } from '../../src/runtimes/capabilities.js';
 import {
   getRememberedLiveModels,
@@ -160,10 +161,11 @@ test('opencode parses live verbose variant metadata and only forwards variants a
 
   rememberLiveModels('opencode', parsed ?? []);
   try {
+    const capabilities = { variant: true };
     assert.deepEqual(opencode.buildArgs('', [], [], {
       model: 'openai/gpt-5.6-sol',
       reasoning: 'high',
-    }), [
+    }, { capabilities }), [
       'run',
       '--format',
       'json',
@@ -175,7 +177,7 @@ test('opencode parses live verbose variant metadata and only forwards variants a
     assert.deepEqual(opencode.buildArgs('', [], [], {
       model: 'openai/gpt-5.6-terra',
       reasoning: 'high',
-    }), [
+    }, { capabilities }), [
       'run',
       '--format',
       'json',
@@ -187,7 +189,7 @@ test('opencode parses live verbose variant metadata and only forwards variants a
     assert.deepEqual(opencode.buildArgs('', [], [], {
       model: 'openai/gpt-5.6-luna',
       reasoning: 'max',
-    }), [
+    }, { capabilities }), [
       'run',
       '--format',
       'json',
@@ -199,7 +201,7 @@ test('opencode parses live verbose variant metadata and only forwards variants a
     assert.deepEqual(opencode.buildArgs('', [], [], {
       model: 'custom/reasoner',
       reasoning: 'ultra',
-    }), [
+    }, { capabilities }), [
       'run',
       '--format',
       'json',
@@ -211,7 +213,7 @@ test('opencode parses live verbose variant metadata and only forwards variants a
     assert.deepEqual(opencode.buildArgs('', [], [], {
       model: 'custom/plain',
       reasoning: 'ultra',
-    }), [
+    }, { capabilities }), [
       'run',
       '--format',
       'json',
@@ -223,7 +225,33 @@ test('opencode parses live verbose variant metadata and only forwards variants a
   }
 });
 
+test('opencode omits --variant when the installed CLI does not advertise it', () => {
+  const previousModels = getRememberedLiveModels('opencode');
+  rememberLiveModels('opencode', [
+    {
+      id: 'openai/gpt-5.6-sol',
+      label: 'openai/gpt-5.6-sol',
+      reasoningOptions: [{ id: 'high', label: 'high' }],
+    },
+  ]);
+  try {
+    assert.deepEqual(opencode.buildArgs('', [], [], {
+      model: 'openai/gpt-5.6-sol',
+      reasoning: 'high',
+    }, { capabilities: { variant: false } }), [
+      'run',
+      '--format',
+      'json',
+      '-m',
+      'openai/gpt-5.6-sol',
+    ]);
+  } finally {
+    rememberLiveModels('opencode', previousModels);
+  }
+});
+
 test('opencode passes --dangerously-skip-permissions when the help probe finds it', () => {
+  const previous = agentCapabilities.get('opencode');
   agentCapabilities.set('opencode', { skipPermissions: true });
   try {
     const args = opencode.buildArgs('design a dashboard', [], [], {});
@@ -234,24 +262,77 @@ test('opencode passes --dangerously-skip-permissions when the help probe finds i
       '--dangerously-skip-permissions',
     ]);
   } finally {
-    agentCapabilities.delete('opencode');
+    if (previous === undefined) agentCapabilities.delete('opencode');
+    else agentCapabilities.set('opencode', previous);
   }
 });
 
-test('opencode pins its workspace to the project cwd', () => {
+test('opencode pins its workspace to the project cwd when the CLI advertises --dir', () => {
   // OpenCode resolves its project by walking up to the nearest enclosing git
   // root, not by using its process cwd. A managed project directory is not a
   // repository, so a development install (daemon data dir under the checkout)
   // made OpenCode adopt the whole Open Design repository as the workspace: it
   // wrote the deliverable at the repository root, the project stayed empty, and
   // the Run reported `no_artifact`.
-  const args = opencode.buildArgs('design a dashboard', [], [], {}, { cwd: '/projects/p1' });
+  const args = opencode.buildArgs(
+    'design a dashboard',
+    [],
+    [],
+    {},
+    { cwd: '/projects/p1', capabilities: { workspaceDir: true } },
+  );
   assert.deepEqual(args, ['run', '--format', 'json', '--dir', '/projects/p1']);
 });
 
 test('opencode omits --dir for a run with no project directory', () => {
   const args = opencode.buildArgs('design a dashboard', [], [], {}, {});
   assert.equal(args.includes('--dir'), false);
+});
+
+test('opencode omits --dir when the installed CLI does not advertise it (OpenCode 2)', () => {
+  // OpenCode 2 dropped `--dir` from `opencode run`; the process cwd already
+  // decides where relative writes land. Sending the flag would make the spawn
+  // fail with "Unrecognized flag: --dir".
+  const previous = agentCapabilities.get('opencode');
+  agentCapabilities.set('opencode', { workspaceDir: false });
+  try {
+    const args = opencode.buildArgs('design a dashboard', [], [], {}, { cwd: '/projects/p1' });
+    assert.deepEqual(args, ['run', '--format', 'json']);
+  } finally {
+    if (previous === undefined) agentCapabilities.delete('opencode');
+    else agentCapabilities.set('opencode', previous);
+  }
+});
+
+test('opencode pins PWD to the project cwd for its child process', () => {
+  // OpenCode 2 resolves its workspace from `options.root ?? process.env.PWD ??
+  // process.cwd()`. spawn({ cwd }) does not update PWD, so the daemon's own
+  // launch directory would otherwise win.
+  assert.deepEqual(
+    pinOpenCodeWorkspaceEnv({ PWD: '/repo', PATH: '/bin' }, '/projects/p1', 'opencode'),
+    { PWD: '/projects/p1', PATH: '/bin' },
+  );
+  assert.deepEqual(
+    pinOpenCodeWorkspaceEnv({ PWD: '/repo' }, '/projects/p1', 'byok-opencode'),
+    { PWD: '/projects/p1' },
+  );
+  // Other agents keep the inherited environment untouched.
+  assert.deepEqual(
+    pinOpenCodeWorkspaceEnv({ PWD: '/repo' }, '/projects/p1', 'codex'),
+    { PWD: '/repo' },
+  );
+});
+
+test('opencode omits optional flags when capability state is unknown (fail-closed)', () => {
+  const previous = agentCapabilities.get('opencode');
+  agentCapabilities.delete('opencode');
+  try {
+    const args = opencode.buildArgs('design a dashboard', [], [], {}, { cwd: '/projects/p1' });
+    assert.deepEqual(args, ['run', '--format', 'json']);
+  } finally {
+    if (previous === undefined) agentCapabilities.delete('opencode');
+    else agentCapabilities.set('opencode', previous);
+  }
 });
 
 // Copilot reads the prompt from stdin when `-p` is omitted entirely
