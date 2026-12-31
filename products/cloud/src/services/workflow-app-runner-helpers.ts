@@ -512,8 +512,10 @@ export function parseMediaJobPayload(raw: Record<string, unknown>): ParsedMediaJ
       : rawStage;
   const progress =
     state === 'completed' ? 100 : state === 'failed' || state === 'cancelled' ? 0 : rawProgress;
-  const outcomeUnknown = state === 'failed' &&
-    (job.errorCode === 'request_state_unknown' || job.errorCode === 'media_execution_unknown');
+  // A worker can exhaust its status reads while the provider is still rendering.
+  const outcomeUnknown = state === 'failed' && job.remoteTerminal !== true && !job.savePending &&
+    (job.errorCode === 'request_state_unknown' || job.errorCode === 'media_execution_unknown' ||
+      (job.remoteId && job.remoteTerminal === false));
   const stage = outcomeUnknown ? 'request_state_unknown' : state === 'queued' || state === 'running' ? normalizedStage : state;
   let assetId = typeof job.assetId === 'string' && job.assetId ? job.assetId : undefined;
   let versionId = typeof job.versionId === 'string' && job.versionId ? job.versionId : undefined;
