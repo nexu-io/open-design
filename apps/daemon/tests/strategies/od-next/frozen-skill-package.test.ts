@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, symlink, writeFile, mkdir } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -278,5 +279,60 @@ describe('OD Next frozen user-selected Skill package', () => {
       .toBe('frozen guide\n');
     expect(await readFile(path.join(cwd, roots[1]!, 'references/guide.md'), 'utf8'))
       .toBe('second guide\n');
+  });
+
+  it('reads back a package frozen while html-ppt-presenter-mode was still the Skill id', async () => {
+    const skill = await fixtureSkill('html-ppt-presenter-mode-reveal');
+    const current = await captureFrozenSkillPackage({ skillId: skill.id, catalog: [skill] });
+    const selections = current.selections.map((selection) => ({
+      ...selection,
+      canonicalId: 'html-ppt-presenter-mode',
+    }));
+    // Same identity a capture produced before the rename: packageIdentityInput
+    // serialized by canonicalJson (keys in sorted order).
+    const identityInput = {
+      schema: current.schema,
+      selections: selections.map((selection) => ({
+        bodyByteLength: selection.bodyByteLength,
+        bodyDigest: selection.bodyDigest,
+        canonicalId: selection.canonicalId,
+        files: selection.files.map((file) => ({
+          byteLength: file.byteLength,
+          digest: file.digest,
+          path: file.path,
+        })),
+        name: selection.name,
+      })),
+    };
+    const stored = {
+      schema: current.schema,
+      identity: `sha256:${createHash('sha256').update(JSON.stringify(identityInput)).digest('hex')}`,
+      selections,
+    };
+    const db = packageDb();
+    try {
+      db.prepare(`
+        INSERT INTO strategy_task_frozen_skill_packages (
+          task_execution_id, schema, identity, payload_json
+        ) VALUES (?, ?, ?, ?)
+      `).run('task-1', stored.schema, stored.identity, JSON.stringify(stored));
+
+      const restored = getFrozenSkillPackage(db, 'task-1');
+      expect(restored.identity).toBe(stored.identity);
+      expect(restored.selections[0]?.canonicalId).toBe('html-ppt-presenter-mode');
+      const cwd = await mkdtemp(path.join(os.tmpdir(), 'od-frozen-presenter-'));
+      temporaryRoots.push(cwd);
+      const roots = await materializeFrozenSkillPackage({ frozen: restored, cwd });
+      expect(roots).toHaveLength(1);
+      expect(await readFile(path.join(cwd, roots[0]!, 'SKILL.md'), 'utf8'))
+        .toBe(restored.selections[0]!.body);
+
+      // A package frozen from now on must carry the current id.
+      db.prepare('INSERT INTO strategy_task_executions (task_execution_id) VALUES (?)').run('task-2');
+      expect(() => insertFrozenSkillPackage(db, 'task-2', restored))
+        .toThrow(InvalidFrozenSkillPackageError);
+    } finally {
+      db.close();
+    }
   });
 });
