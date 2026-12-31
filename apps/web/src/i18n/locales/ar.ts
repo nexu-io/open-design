@@ -3507,6 +3507,7 @@ export const ar: Dict = {
   'fileViewer.exportSlideEta': 'الشريحة {current}/{total} · يتبقى ~{seconds}ث',
   'fileViewer.exportFailedTitle': 'فشل التصدير',
   'fileViewer.exportFailedDescription': 'لم يكتمل هذا التصدير. يرجى المحاولة مرة أخرى.',
+  'fileViewer.exportReady': 'جاهز للحفظ',
   'fileViewer.exportDone': 'اكتمل التصدير',
   'fileViewer.exportImageFailed': 'فشل التقاط الصورة. يرجى المحاولة مرة أخرى أو استخدام أداة لقطة الشاشة في المتصفح.',
   'fileViewer.exportImageModalSubtitle': 'اختر تنسيقًا، ثم نزّل المعاينة الحالية كصورة.',

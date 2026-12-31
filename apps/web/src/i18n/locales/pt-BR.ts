@@ -3496,6 +3496,7 @@ export const ptBR: Dict = {
   'fileViewer.exportSlideEta': 'Slide {current}/{total} · ~{seconds}s restantes',
   'fileViewer.exportFailedTitle': 'Falha na exportação',
   'fileViewer.exportFailedDescription': 'Esta exportação não foi concluída. Tente novamente.',
+  'fileViewer.exportReady': 'Pronto para salvar',
   'fileViewer.exportDone': 'Exportação concluída',
   'fileViewer.exportImageFailed': 'Falha ao capturar a imagem. Tente novamente ou use a ferramenta de captura de tela do seu navegador.',
   'fileViewer.exportImageModalSubtitle': 'Escolha um formato e baixe a prévia atual como imagem.',

@@ -3496,6 +3496,7 @@ export const it: Dict = {
   'fileViewer.exportSlideEta': 'Diapositiva {current}/{total} · ~{seconds}s rimanenti',
   'fileViewer.exportFailedTitle': 'Esportazione non riuscita',
   'fileViewer.exportFailedDescription': 'Questa esportazione non è stata completata. Riprova.',
+  'fileViewer.exportReady': 'Pronto per il salvataggio',
   'fileViewer.exportDone': 'Esportazione completata',
   'fileViewer.exportImageFailed': 'Acquisizione immagine non riuscita. Riprova o usa lo strumento screenshot del browser.',
   'fileViewer.exportImageModalSubtitle': 'Scegli un formato, poi scarica l\'anteprima corrente come immagine.',

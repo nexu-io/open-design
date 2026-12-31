@@ -4434,6 +4434,7 @@ export interface Dict {
   'fileViewer.exportSlideEta': string;
   'fileViewer.exportFailedTitle': string;
   'fileViewer.exportFailedDescription': string;
+  'fileViewer.exportReady': string;
   'fileViewer.exportDone': string;
   'fileViewer.exportImageFailed': string;
   'fileViewer.exportImageModalSubtitle': string;

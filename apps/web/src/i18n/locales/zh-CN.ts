@@ -3668,6 +3668,7 @@ export const zhCN: Dict = {
     "正在导出第 {current}/{total} 页 · 约剩 {seconds} 秒",
   "fileViewer.exportFailedTitle": "导出失败",
   "fileViewer.exportFailedDescription": "本次导出未完成，请重新尝试。",
+  "fileViewer.exportReady": "可以保存了",
   "fileViewer.exportDone": "导出完成",
   "fileViewer.exportImageFailed":
     "图片捕获失败，请重试或使用浏览器的截图工具。",
