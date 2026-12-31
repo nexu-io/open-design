@@ -260,7 +260,10 @@ export function preloadStudioRoute(target: string): void {
 
 /** Preload all lazy workspace page chunks (used by tests to avoid transform-time suspense races). */
 export function preloadAllWorkspacePages(): Promise<unknown[]> {
-  return Promise.all(Array.from(preloaders.values(), load => load()));
+  return Promise.all([
+    ...Array.from(preloaders.values(), load => load()),
+    import('../motion/AssetsPage').then(module => module.preloadAssetsPageSubsurfaces()),
+  ]);
 }
 
 export const LazyExploreStudios = lazyPage('explore', loadExplorePage, LAZY_PAGE_I18N_MANIFEST['motion/ExploreStudios.tsx']);

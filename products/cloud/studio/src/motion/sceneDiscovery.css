@@ -1304,6 +1304,8 @@
   background: var(--motion-video-ink);
   color: var(--motion-strong);
   text-align: start;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 320px;
 }
 :root[data-motion-ui][data-motion-studio] .om-hub-showcase-card:is(:hover, :focus-within) {
   background-color: var(--motion-video-ink);

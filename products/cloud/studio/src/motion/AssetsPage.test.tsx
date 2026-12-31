@@ -2,8 +2,8 @@
 import { registerFrameUploadCases } from './assetFrameUploadTestCases';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { AssetsPage } from './AssetsPage';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { AssetsPage, preloadAssetsPageSubsurfaces } from './AssetsPage';
 import type { AssetDraft } from './AssetComposer';
 import { assetRequest, uploadLibraryAsset } from './assetClient';
 import { AssetUploadError } from './assetUploadError';
@@ -48,6 +48,7 @@ let pendingWrite: ReturnType<typeof deferred<void>> | undefined;
 let pendingRead: ReturnType<typeof deferred<{ asset: LibraryAsset }>> | undefined;
 let pendingList: ReturnType<typeof deferred<{ assets: LibraryAsset[]; total: number; nextOffset: null }>> | undefined;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+beforeAll(() => preloadAssetsPageSubsurfaces());
 beforeEach(() => {
   vi.useFakeTimers(); vi.clearAllMocks(); pendingWrite = undefined; pendingRead = undefined; pendingList = undefined;
   accountState = 'signed-in';
