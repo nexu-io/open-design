@@ -104,6 +104,14 @@ function preloadSidebarFlyoutMenu(id: SidebarFlyoutId): void {
   else if (id === 'audio') void loadAudioNavMenu().catch(() => {});
 }
 
+/** Map a CreativeStudio sidebar entry to its real route-prefetch target instead of generic `'skills'`. */
+function resolveStudioPreloadTarget(studio: CreativeStudio): string {
+  if (studio.id === 'ads') return 'workflows';
+  if (studio.id === 'tv') return 'tv';
+  if (studio.id === 'game') return 'game';
+  return studio.surface === 'techniques' ? 'skills' : studio.id;
+}
+
 /** Preload lazy sidebar flyout menus (used by tests alongside `preloadAllWorkspaceSurfaces`). */
 export function preloadSidebarFlyoutMenus(): Promise<unknown[]> {
   return Promise.all([loadImageMegaMenu(), loadVideoMegaMenu(), loadAudioNavMenu()]);
@@ -971,7 +979,8 @@ export function AppSidebar({
       data-badge={workspaceOnly ? 'NEW' : undefined}
       data-active={shortDramaActive || undefined}
       aria-current={shortDramaActive ? 'page' : undefined}
-      onPointerEnter={() => scheduleCloseFlyout(70)}
+      onPointerEnter={() => { scheduleCloseFlyout(70); prefetchStudioTarget('tv'); }}
+      onFocus={() => prefetchStudioTarget('tv')}
       onClick={() => {
         reportCreativeClick(trackingPage, 'creative_nav', 'nav_studio',
           { navTarget: 'short-drama', studio: 'short-drama', inOverflow: false },
@@ -1058,7 +1067,7 @@ export function AppSidebar({
             {orderedStudios.map((studio, index) => {
               const active = isStudioActive(studio);
               const badge = 'navBadge' in studio && studio.navBadge !== 'Coming soon' ? studio.navBadge : undefined;
-              const preloadTarget = studio.surface === 'techniques' ? 'skills' : studio.id;
+              const preloadTarget = resolveStudioPreloadTarget(studio);
               return (
                 <div key={studio.id} className="om-sidebar-studios-entry">
                   <Button
@@ -1127,7 +1136,7 @@ export function AppSidebar({
   };
 
   const studioItemProps = (studio: CreativeStudio, position: number, active: boolean) => {
-    const preloadTarget = studio.surface === 'techniques' ? 'skills' : studio.id;
+    const preloadTarget = resolveStudioPreloadTarget(studio);
     return {
       ref: navView('nav_studio', position, studio.id),
       'data-active': active || undefined,
@@ -1353,7 +1362,7 @@ export function AppSidebar({
               }}
             >
               <SidebarHoverIcon name="global-line" filled={isExploreActive} />
-              <span className="om-app-sidebar-item-label">{workspaceOnly ? t('Explore inspiration') : t('Explore')}</span>
+              <span className="om-app-sidebar-item-label">{t('Explore')}</span>
             </Button>
 
             {htmlCommunityAvailable() && (

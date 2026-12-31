@@ -1,16 +1,17 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as taskContext from '../contexts/AgentTasksContext';
 import { makeSnapshot } from './personalAgentFixtures';
 import { I18nProvider } from '../i18n/I18n';
 import { apiUrl } from '../../../shared/api-paths';
 import { flushMicrotasks, jsonResponse, setNativeValue } from './personalAgent.test-utils';
-import { PersonalAgentPanel } from './PersonalAgentPanel';
+import { PersonalAgentPanel, preloadPersonalAgentDrawer } from './PersonalAgentPanel';
 import { clearPrivateSwrCache } from './swrCache';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+beforeAll(() => preloadPersonalAgentDrawer());
 let container: HTMLDivElement;
 let root: Root;
 

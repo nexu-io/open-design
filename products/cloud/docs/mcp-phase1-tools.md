@@ -87,7 +87,7 @@ The quote accepts the following settings when supported by the selected model. T
 | Music | Positive integer `duration` in seconds or `music_length_ms` in milliseconds |
 | Sound effects | Integer `duration_seconds` from 1 to 30 |
 
-Omit `generate_audio` when toggle support is unknown. Both explicit values require support. If a provider rejects video settings, external MCP generation stops without resubmitting different settings. Check the job with `openmotion_assets_use(action="status")` for the rejected field when available. Balance and checkout cards show general examples. Use the quote for the specific request.
+Omit `generate_audio` when toggle support is unknown. Both explicit values require support. If a provider rejects video settings, external MCP generation stops without resubmitting different settings. Check the job with `openmotion_assets_use(action="status")` for the rejected field when available. Blocked generation cards use the request quote when available. `billing.quoteExact` distinguishes exact prices from estimates. Unknown costs and shortfalls are null, including `estimatedTaskCost.costUsd` and `estimatedTaskCost.shortfallUsd` on balance checks. Use `action="estimate"` with the specific request for pricing.
 
 Before paid generation, show the user the price and settings and wait for explicit approval. Requote and ask again if the quote expires or the settings, prompt, model or references change. On `quote_unavailable`, explain that the price is unknown and stop. Never assume generation is free. Check the model catalog before trying another quote. The client follows this approval flow. The generation API does not enforce it.
 

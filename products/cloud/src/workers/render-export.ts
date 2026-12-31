@@ -1385,6 +1385,7 @@ export async function processExportRenderJob(
       workType: 'motion' as const,
       surface: caller === 'external_client' ? ('external_mcp' as const) : ('cloud_web' as const),
       traceId,
+      ...(isSynthetic ? { isSynthetic: true } : {}),
     };
 
     deps.cloudTracking.trackExportFinished(

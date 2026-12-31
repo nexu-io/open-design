@@ -14,11 +14,10 @@ import { CloudError, isCloudError } from '../contracts/errors.ts';
 import { sanitizeBrowserDeviceId, type CloudTrackingHandle } from '../cloud-tracking.ts';
 import { V2_COOKIE_NAMES, V2_HEADER_NAMES } from '../../tracking/v2/enums.ts';
 import { normalizeStudio, normalizeWorkType, sanitizeV2EntityId, sanitizeV2Uuid } from '../../tracking/v2/contract.ts';
-import { isProductionCloudConfig, type AppConfig } from '../infra/config.ts';
+import type { AppConfig } from '../infra/config.ts';
 import { createLogger } from '../infra/logger.ts';
 import { resolveTrustedClientIp, type WindowedRateLimiter } from '../infra/request-rate-limit.ts';
 import {
-  isSyntheticTraffic,
   recordAuthLoginAttempt,
   recordPilotGrantToken,
   recordUpgradeHandoffFailure,
@@ -79,6 +78,7 @@ import {
   registerOAuthClient,
   renderOAuthConsentHtml,
   revokeOAuthToken,
+  unlistedOAuthCallback,
   validateAuthorizeRequest,
   type OAuth21Config,
 } from './oauth21.ts';
@@ -371,9 +371,16 @@ function describeRedirectHosts(value: unknown): string[] {
 export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   const amrPilotAuth = deps.amrPilotAuth ?? amrPilotAuthFromConfig(deps.config);
   const app = new Hono<AuthEnv>();
-  const emitJourneyStage = authJourney.createAuthJourneyEmitter(deps.cloudTracking);
+  const journeyEmitter = (c: Context) => authJourney.createAuthJourneyEmitter(deps, c);
   const oauthCfg = deps.oauth21 ?? buildOAuth21Config(deps.config);
   const oauthLog = createLogger({ bindings: { component: 'oauth' } });
+  const warnUnlistedCallbacks = (stage: 'registration' | 'authorization', redirectUris: string[]) => {
+    const callbacks = redirectUris.flatMap(uri => {
+      const callback = unlistedOAuthCallback(uri);
+      return callback ? [{ scheme: callback.scheme.slice(0, 64), hostname: callback.hostname.slice(0, 200) }] : [];
+    });
+    if (callbacks.length) oauthLog.warn(`oauth ${stage} with unlisted desktop callback`, { callbacks });
+  };
   const secureCookie = isHttpsOrigin(deps.config.APP_PUBLIC_ORIGIN);
   const { motionLane } = deps;
   function accountSwitchScript(state: string, action: AccountSwitchAction): string {
@@ -536,14 +543,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     }));
   }
 
-  const isTrustedSynthetic = (c: { req: { url: string; raw: Request }; env?: unknown }): boolean =>
-    isSyntheticTraffic({
-      url: c.req.url,
-      headers: c.req.raw.headers,
-      remoteAddress: (c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress,
-      authToken: deps.config.SYNTHETIC_PROBE_TOKEN,
-      allowUntrustedMarkers: !isProductionCloudConfig(deps.config),
-    });
+  const isTrustedSynthetic = (c: Context) => authJourney.isTrustedSynthetic(c, deps.config);
 
   // -------------------------------------------------------------------------
   // RFC 9728 & RFC 8414 Well-Known Metadata
@@ -636,7 +636,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     try {
       login = await deps.oidc.startLogin(returnTo, {
         ...(!completingPopup && authJourney.createOidcLoginJourney(
-          emitJourneyStage, dntSuppressed, c.req.query('journey_id') ?? c.req.header('x-od-journey-id'),
+          journeyEmitter(c), dntSuppressed, c.req.query('journey_id') ?? c.req.header('x-od-journey-id'),
           entryId, hookId, v2Handoff.attempt_id, deviceId, popup ? 'oidc_popup' : silent ? 'oidc_silent' : 'oidc_redirect',
         )),
         journeyMetadata: { hookId, entryId, attemptId: v2Handoff.attempt_id },
@@ -772,6 +772,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     const clearSwitch = accountSwitchScript(state, { phase: 'clear' });
     // Script hand-offs navigate the browser directly, so they carry the public page path.
     const publicPage = publicPageFor(deps.config, c.req.raw);
+    const emitJourneyStage = journeyEmitter(c);
     let journey: ReturnType<typeof authJourney.verifiedJourney>;
     let popupJourneyKey: string | undefined;
     let verifiedPopupMeta: VerifiedOidcTransaction | null = null;
@@ -1220,7 +1221,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     await next();
     if (c.req.method !== 'GET' || c.req.header('authorization')) return;
     const cookies = parseCookies(c.req.header('cookie'));
-    void authJourney.probe(c, deps.cache, deps.cloudTracking, cookies, c.res.ok);
+    void authJourney.probe(c, deps, cookies, c.res.ok);
     const clearProbe = finishOidcProbe(deps.config, cookies, c.res.ok);
     if (clearProbe) c.header('Set-Cookie', clearProbe, { append: true });
   });
@@ -1237,7 +1238,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       auth,
       { bypassCache: true },
     );
-    void authJourney.probe(c, deps.cache, deps.cloudTracking, parseCookies(c.req.header('cookie')), true);
+    void authJourney.probe(c, deps, parseCookies(c.req.header('cookie')), true);
     return c.json({
       authenticated: true,
       authMode: auth.authMode,
@@ -1358,7 +1359,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
         await rememberIssuedOneTapBinding(deps.cache, challenge.challengeId, browserBindingHash, bindingTtlSec);
         if (!authJourney.suppressed(c)) {
           const journey = { journeyId: randomUUID(), transport: 'onetap' as const, attemptId: sanitizeV2EntityId(attemptId) };
-          emitJourneyStage({ ...journey, stage: 'entry_start' });
+          journeyEmitter(c)({ ...journey, stage: 'entry_start' });
           void authJourney.saveJourney(deps.cache, 'onetap:' + browserBindingHash, journey, bindingTtlSec);
         }
         const cookieName = oneTapChallengeCookieName(challenge.challengeId);
@@ -1750,7 +1751,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
 
         if (!authJourney.suppressed(c)) {
           void authJourney.takeJourney(deps.cache, 'onetap:' + browserBindingHash).then(journey => {
-            if (journey) authJourney.established(deps.cache, emitJourneyStage,
+            if (journey) authJourney.established(deps.cache, journeyEmitter(c),
               { ...journey, hookId: v2HookId, entryId: v2EntryId }, session.tokenHash, membership);
           });
         }
@@ -2340,6 +2341,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       const registered = await registerOAuthClient(deps.store, body, {
         blockedHttpsHosts: oauthCfg.blockedHttpsHosts,
       });
+      warnUnlistedCallbacks('registration', registered.redirect_uris);
       oauthLog.info('oauth dcr client registered', {
         clientId: registered.client_id,
         clientName: registered.client_name,
@@ -2459,6 +2461,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     const consentToken = randomBase64Url(24);
     if (deps.cache) await storeOAuthConsentToken(deps.cache, consentToken, userId, workspaceId, validated, OAUTH_CONSENT_TTL_SEC);
 
+    warnUnlistedCallbacks('authorization', [validated.redirectUri]);
     const html = renderOAuthConsentHtml({
       language: c.req.header('accept-language'),
       productName: deps.config.APP_PRODUCT === 'opengame' ? 'OpenDesign' : 'OpenMotion',
@@ -2581,6 +2584,9 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     if (deps.cache) {
       const checkErr = await verifyAndConsumeOAuthConsentToken(deps.cache, fields.consent_token, auth.userId, validated);
       if (checkErr) return c.json({ error: checkErr.error, error_description: checkErr.description }, checkErr.status);
+    } else if (unlistedOAuthCallback(validated.redirectUri)) {
+      // Unlisted apps must always go through the consent page and its warning.
+      return c.json({ error: 'temporarily_unavailable', error_description: 'Consent verification unavailable' }, 503);
     }
 
     applyOAuthRedirectSecurityHeaders(c);

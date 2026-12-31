@@ -34,7 +34,7 @@ import {
   writeGameAudioPref,
   type GameAudioPref,
 } from './gameAudioPref';
-import { gameApi, genreLabels, isTopEarningGame, mergeGameInteraction, TOP_EARNING_TAG } from './gameCatalog';
+import { gameApi, genreLabels, isTopEarningGame, mergeGameInteraction, TOP_EARNING_TAG } from './gameCatalogRuntime';
 import {
   computeSeededLikeBaseline,
   formatFeedLikeCount,

@@ -1,10 +1,12 @@
+import { visualSourceIndices } from '../../shared/drama-ad-visual.ts';
 import { incompatibleDramaClip } from '../../shared/drama-ad-video.ts';
+import { dramaDurations } from '../../shared/drama-ad-video-options.ts';
 import { planDramaScript } from '../../shared/drama-ad-timeline.ts';
-import { preflightReferences } from './workflow-app-drama-references.ts';
+import { checkedTargetDurations, verifyDramaTargetPlan } from './workflow-app-drama-target.ts';
+import { hasDramaReferences, preflightReferences, validateDramaCasts, type ReferenceStage } from './workflow-app-drama-references.ts';
 import {
   DRAMA_AD_MODEL_PRESETS,
   findDramaAdModelPreset,
-  workflowAssetContentPath,
   type WorkflowAppArtifactRecord,
   type WorkflowAppDefinition,
   type WorkflowAppDramaAdConfig,
@@ -21,10 +23,7 @@ import type { Logger } from '../infra/logger.ts';
 import type { MediaJobPort } from '../routes/models.ts';
 import {
   DEFAULT_DRAMA_AD_CONFIG,
-  buildDramaAdTurnaroundPrompt,
   pad2,
-  parseTurnaroundJob,
-  resolveLiveImageModel,
   runArtifactUrl,
   upsertStep,
   upsertTrace,
@@ -36,7 +35,9 @@ import {
   resolveDramaPlanSchedule,
   verifyDramaSourceTimeline,
 } from './workflow-app-drama-director.ts';
-import { advanceDramaShots, cancelOrphanJob } from './workflow-app-drama-media.ts';
+import { advanceDramaImages, needsDramaImageOrder } from './workflow-app-drama-images.ts';
+import { checkReviewVersions, reviewedSceneInput } from './workflow-app-drama-review.ts';
+import { advanceDramaShots } from './workflow-app-drama-media.ts';
 import { WorkflowAppLeaseLostError } from './workflow-app-llm.ts';
 import { checkTemplateModel, confirmTemplateEstimate, verifyDramaEstimate } from './workflow-app-drama-template.ts';
 import { DramaClipAspectError, DramaClipDurationError, type WorkflowAppStitchPort } from './workflow-app-stitcher.ts';
@@ -73,7 +74,7 @@ function stripProviderPrefix(raw?: string): string | undefined {
   return trimmed.includes(':') ? trimmed.slice(trimmed.indexOf(':') + 1).trim() || undefined : trimmed;
 }
 
-function dramaAdConfig(app: WorkflowAppDefinition, input: WorkflowAppRunInput): WorkflowAppDramaAdConfig {
+export function dramaAdConfig(app: WorkflowAppDefinition, input: WorkflowAppRunInput): WorkflowAppDramaAdConfig {
   return {
     ...DEFAULT_DRAMA_AD_CONFIG,
     ...app.config.dramaAd,
@@ -98,9 +99,9 @@ export function checkDramaLandscape(app: WorkflowAppDefinition, inputs: readonly
 export function preflightDramaProducts(
   deps: Pick<DramaAdRunnerContext, 'resolveProducts' | 'listModels'>,
   actor: AuthContext, app: WorkflowAppDefinition, inputs: readonly WorkflowAppRunInput[],
-  videoOnly = false, useSheetOnly?: boolean,
+  stage: ReferenceStage = 'planning', useSheetOnly?: boolean,
 ) {
-  return preflightReferences(deps, actor, app, inputs, dramaAdConfig, videoOnly, useSheetOnly);
+  return preflightReferences(deps, actor, app, inputs, dramaAdConfig, stage, useSheetOnly);
 }
 
 async function loadLiveModels(ctx: DramaAdRunnerContext, actor: AuthContext): Promise<readonly Model[]> {
@@ -123,7 +124,7 @@ export async function advanceDramaAdRun(
   const cfg = dramaAdConfig(app, run.input);
   const product = run.input.productReference;
   const hasProductReference = Boolean(product);
-  const hasReferences = Boolean(product || run.input.sceneReference);
+  const hasReferences = hasDramaReferences(run.input);
   const nowIso = new Date().toISOString();
   let state: WorkflowAppRunState = run.state;
 
@@ -140,20 +141,21 @@ export async function advanceDramaAdRun(
       releaseLease: false,
     });
     if (!planning) return;
-    const script = run.input.script || run.title;
+    const script = run.input.script || run.input.title || run.title;
     const models = hasReferences ? await preflightDramaProducts(ctx, actor, app, [run.input]) : undefined;
     const original = run.input.timingMode === 'original' ||
       (!ctx.llm.commerceDirector && planDramaScript(script, cfg.shotCount, run.input.timingMode).timingMode === 'original');
     const liveModels = models ?? (ctx.llm.commerceDirector || !original || cfg.aspectRatio === '16:9'
       ? await loadLiveModels(ctx, actor) : []);
     checkDramaLandscape(app, [run.input], liveModels);
+    const targetDurationsSec = checkedTargetDurations(run.input, liveModels);
     const { baseSchedule, schedule: capped, maxClipSec } = resolveDramaPlanSchedule({
-      script, shotCount: cfg.shotCount, timingMode: run.input.timingMode, adaptationNote: run.input.adaptationNote,
+      script, shotCount: cfg.shotCount, targetDurationsSec, timingMode: run.input.timingMode, adaptationNote: run.input.adaptationNote,
       commerceDirector: Boolean(ctx.llm.commerceDirector), liveModels,
       preferredModelId: cfg.videoModel, fallbackModelIds: preset.fallbackModelIds, aspectRatio: cfg.aspectRatio,
     });
     const estimate = run.input.adaptedDurationsSec;
-    if (estimate && !baseSchedule) {
+    if (estimate && !baseSchedule && !targetDurationsSec) {
       verifyDramaEstimate(estimate, planDramaScript(script, cfg.shotCount, run.input.timingMode, maxClipSec).shots);
     }
     const schedule = baseSchedule && confirmTemplateEstimate(baseSchedule, liveModels, cfg, estimate, capped);
@@ -161,13 +163,17 @@ export async function advanceDramaAdRun(
     let plan: WorkflowAppDramaPlan;
     try {
       plan = await ctx.llm.planDramaAd({
-        title: run.title,
+        title: run.input.title || run.title,
         script,
         commerce: schedule,
+        ...(targetDurationsSec && { targetDurationsSec }),
         timingMode: run.input.timingMode,
         ...(maxClipSec ? { maxClipSec } : {}),
         hasProductReference,
-        hasSceneReference: Boolean(run.input.sceneReference),
+        hasSceneReference: Boolean(run.input.sceneReference || run.input.generateScene),
+        visualRequirements: run.input.visualRequirements,
+        visualReferenceCount: run.input.visualReferences?.length,
+        visualReferenceTargets: run.input.visualReferenceTargets,
         adaptationNote: run.input.adaptationNote,
         config: cfg,
         requestId,
@@ -181,6 +187,9 @@ export async function advanceDramaAdRun(
       throw error;
     }
 
+    if (run.input.visualReferenceTargets) {
+      plan = { ...plan, sceneReferenceIndices: visualSourceIndices(run.input, 'scene') };
+    }
     if (estimate) verifyDramaEstimate(estimate, plan.beats);
     if (schedule && plan.templateId !== schedule.templateId) {
       throw new Error('The packaged director is unavailable. No images or videos were submitted.');
@@ -190,7 +199,7 @@ export async function advanceDramaAdRun(
     }
     if (plan.sourceTimeline) {
       verifyDramaSourceTimeline(script, cfg.shotCount, plan.beats, savedTimelineMode(plan), plan.templateId,
-        plan.durationChoicesSec ?? plan.maxClipSec, plan.voiceReadings);
+        plan.durationChoicesSec ?? plan.maxClipSec, plan.voiceReadings, undefined, targetDurationsSec);
     }
     const shots: WorkflowAppShotState[] = plan.beats.map((beat) => ({
       index: beat.index,
@@ -261,33 +270,38 @@ export async function advanceDramaAdRun(
     return;
   }
 
-  const needsImage = !state.turnaround?.mediaJobId && state.turnaround?.status !== 'succeeded';
-  const needsVideo = state.turnaround?.status === 'succeeded' &&
+  const needsImage = needsDramaImageOrder(run);
+  const needsVideo = state.turnaround?.status === 'succeeded' && !run.input.generateScene &&
+    (!state.scene || state.scene.status === 'succeeded') &&
     (run.mode === 'auto' || state.turnaround.confirmedAt) &&
     state.shots?.some((shot) => shot.status === 'pending' && !shot.mediaJobId && shot.stage !== 'recovery_only');
   if ((needsImage || needsVideo) && run.input.timingMode === 'original' &&
       (!state.plan.sourceTimeline || state.plan.timingMode !== 'original')) {
     throw new Error('The saved storyboard does not preserve the requested original timing.');
   }
+  const targetDurations = run.input.targetDurationSec ? run.input.adaptedDurationsSec : undefined;
+  if (needsImage || needsVideo) verifyDramaTargetPlan(run.input, state.plan, state.shots ?? []);
   if (state.plan.sourceTimeline && (needsImage || needsVideo)) {
     verifyDramaSourceTimeline(
-      run.input.script || run.title, cfg.shotCount, state.shots ?? [], savedTimelineMode(state.plan), state.plan.templateId,
+      run.input.script || run.input.title || run.title, cfg.shotCount, state.shots ?? [], savedTimelineMode(state.plan), state.plan.templateId,
       state.plan.durationChoicesSec ?? state.plan.maxClipSec, state.plan.voiceReadings, state.plan.beats,
+      targetDurations,
     );
   }
 
-  // Stage 1B: Character Turnaround Sheet (atomic Image via `mediaJobs`, versioned for V1/V2 rerolls)
-  if (!state.turnaround || state.turnaround.status !== 'succeeded') {
-    const turnaroundVersion = state.turnaround?.version ?? 1;
-    const requestId = `${run.runId}_img_turnaround_v${turnaroundVersion}`;
-    let turnaround = state.turnaround;
-
-    if (!turnaround?.mediaJobId) {
+  // Stage 1B: generate missing images only; the pair shares one approval.
+  if (state.turnaround?.status !== 'succeeded' || run.input.generateScene ||
+      (state.scene && state.scene.status !== 'succeeded')) {
+    let liveModels: readonly Model[] = [];
+    if (needsImage) {
       if (!(await ctx.store.renewRunLease(run.workspaceId, run.runId, ctx.workerId, ctx.leaseMs))) {
         return;
       }
-      const liveModels = hasReferences
-        ? await preflightDramaProducts(ctx, actor, app, [run.input], false, Boolean(state.plan.templateId))
+      // Each image order rechecks its own filtered references in prepareDramaImage.
+      // Previously queued redraws can still carry the superseded scene pin.
+      const input = state.scene?.status === 'pending' ? reviewedSceneInput(run.input, state.scene) : run.input;
+      liveModels = hasReferences
+        ? await preflightDramaProducts(ctx, actor, app, [input], 'imageOrder', Boolean(state.plan.templateId))
         : await loadLiveModels(ctx, actor);
       checkDramaLandscape(app, [run.input], liveModels);
       if (state.plan.templateId) checkTemplateModel(liveModels, cfg, state.shots ?? []);
@@ -300,217 +314,20 @@ export async function advanceDramaAdRun(
       if (ctx.listModels && run.input.videoModel && matchedVideoModel?.modelId !== cfg.videoModel) {
         throw new Error('Selected video model is unavailable. No substitute was submitted.');
       }
-      const issue = incompatibleDramaClip(matchedVideoModel, state.plan.sourceTimeline ? state.shots ?? [] : [], cfg.aspectRatio);
+      if (targetDurations && (!matchedVideoModel || !dramaDurations(matchedVideoModel))) {
+        throw new Error('Choose a video model that supports a fixed duration.');
+      }
+      const issue = incompatibleDramaClip(matchedVideoModel, state.plan.sourceTimeline || targetDurations ? state.shots ?? [] : [], cfg.aspectRatio);
       if (issue !== undefined) {
         const detail = issue === 0 ? 'use a turnaround reference for this aspect ratio' : `render ${issue}s clips`;
         throw new Error(`The selected video model cannot ${detail}. Choose another model before generating.`);
       }
-      const resolvedImage = resolveLiveImageModel(cfg.imageModel, liveModels, '3:2', hasProductReference);
-      if (state.plan.templateId && (resolvedImage.modelId !== cfg.imageModel ||
-          !liveModels.some(m => m.modality === 'image' && m.modelId === cfg.imageModel))) {
-        throw new Error('The selected turnaround model is unavailable. Choose another image model.');
-      }
-      const prompt = buildDramaAdTurnaroundPrompt({
-        plan: state.plan,
-        config: cfg,
-        adaptationNote: run.input.adaptationNote,
-        feedback: turnaround?.feedback,
-        hasProductReference,
-      });
-
-      const submitted = parseTurnaroundJob(
-        await ctx.mediaJobs.submitGeneration(actor, {
-          modality: 'image',
-          mode: 'text-to-image',
-          model: resolvedImage.modelId,
-          prompt,
-          requestId,
-          name: `${run.title} - Turnaround V${turnaroundVersion}`,
-          parameters: resolvedImage.parameters,
-          ...(product ? { references: [product] } : {}),
-        }),
-      );
-
-      turnaround = {
-        version: turnaroundVersion,
-        prompt,
-        mediaJobId: submitted.jobId,
-        assetId: submitted.assetId,
-        versionId: submitted.versionId,
-        feedback: turnaround?.feedback,
-        versions: turnaround?.versions ?? [],
-        status:
-          submitted.state === 'completed'
-            ? 'succeeded'
-            : submitted.state === 'failed' || submitted.state === 'cancelled'
-              ? 'failed'
-              : 'running',
-        progress: submitted.progress,
-        stage: submitted.stage,
-        error: submitted.error,
-      };
-      state = {
-        ...state,
-        turnaround,
-        steps: upsertStep(state.steps, 'turnaround', {
-          status: turnaround.status,
-          startedAt: nowIso,
-          mediaJobIds: submitted.jobId ? [submitted.jobId] : [],
-        }),
-        traces: upsertTrace(state.traces, {
-          id: `trace_${requestId}`,
-          stepId: 'turnaround',
-          operation: 'atomic_image',
-          model: resolvedImage.modelId,
-          requestId,
-          status:
-            submitted.state === 'completed'
-              ? 'succeeded'
-              : submitted.state === 'failed'
-                ? 'failed'
-                : 'running',
-          startedAt: nowIso,
-          mediaJobId: submitted.jobId,
-        }),
-      };
-    } else {
-      const polled = parseTurnaroundJob(await ctx.mediaJobs.getJob(actor, turnaround.mediaJobId), turnaround);
-      const existingTraceModel = state.traces.find((tr) => tr.requestId === requestId)?.model ?? cfg.imageModel;
-      turnaround = {
-        ...turnaround,
-        assetId: polled.assetId ?? turnaround.assetId,
-        versionId: polled.versionId ?? turnaround.versionId,
-        status:
-          polled.state === 'completed'
-            ? 'succeeded'
-            : polled.state === 'failed' || polled.state === 'cancelled'
-              ? 'failed'
-              : 'running',
-        progress: polled.progress ?? turnaround.progress,
-        stage: polled.stage ?? turnaround.stage,
-        error: polled.error,
-      };
-      state = {
-        ...state,
-        turnaround,
-        traces: upsertTrace(state.traces, {
-          id: `trace_${requestId}`,
-          stepId: 'turnaround',
-          operation: 'atomic_image',
-          model: existingTraceModel,
-          requestId,
-          status:
-            polled.state === 'completed'
-              ? 'succeeded'
-              : polled.state === 'failed'
-                ? 'failed'
-                : polled.state === 'cancelled'
-                  ? 'cancelled'
-                  : 'running',
-          startedAt: nowIso,
-          ...(polled.state === 'completed' || polled.state === 'failed' ? { finishedAt: nowIso } : {}),
-          mediaJobId: turnaround.mediaJobId,
-          ...(polled.error ? { detail: polled.error } : {}),
-        }),
-      };
     }
-
-    if (turnaround.status === 'failed') {
-      await ctx.store.updateRunProgress(run.workspaceId, run.runId, {
-        status: 'failed',
-        currentStep: 'turnaround',
-        errorMessage: turnaround.error || 'Turnaround image generation failed',
-        state: {
-          ...state,
-          steps: upsertStep(state.steps, 'turnaround', {
-            status: 'failed',
-            finishedAt: nowIso,
-            error: turnaround.error || 'Turnaround image generation failed',
-          }),
-        },
-        expectedLeaseOwner: ctx.workerId,
-        releaseLease: true,
-      });
-      return;
-    }
-
-    if (turnaround.status !== 'succeeded') {
-      const persisted = await ctx.store.updateRunProgress(run.workspaceId, run.runId, {
-        status: 'running',
-        currentStep: 'turnaround',
-        state,
-        expectedLeaseOwner: ctx.workerId,
-        releaseLease: true,
-        nextPollDelayMs: 2_500,
-      });
-      if (!persisted && !run.state.turnaround?.mediaJobId && turnaround.mediaJobId) {
-        await cancelOrphanJob(ctx, actor, run.runId, turnaround.mediaJobId);
-      }
-      return;
-    }
-
-    if (!turnaround.assetId || !turnaround.versionId) throw new Error('Missing turnaround reference');
-    const url = workflowAssetContentPath(turnaround.assetId, turnaround.versionId);
-    const existingVersions = turnaround.versions ?? [];
-    const currentVersionEntry = {
-      version: turnaroundVersion,
-      prompt: turnaround.prompt,
-      note: turnaround.feedback,
-      mediaJobId: turnaround.mediaJobId,
-      assetId: turnaround.assetId,
-      versionId: turnaround.versionId,
-      url,
-      createdAt: nowIso,
-    };
-    const mergedVersions = existingVersions.some((v) => v.version === turnaroundVersion)
-      ? existingVersions.map((v) => (v.version === turnaroundVersion ? currentVersionEntry : v))
-      : [...existingVersions, currentVersionEntry];
-    const turnaroundDone = { ...turnaround, url, progress: 100, stage: 'completed', versions: mergedVersions };
-    const outputs: Record<string, WorkflowAppArtifactRecord> = {
-      ...state.outputs,
-      turnaround: {
-        slot: 'turnaround',
-        label: `Turnaround V${turnaroundVersion}`,
-        kind: 'image',
-        mimeType: 'image/png',
-        assetId: turnaroundDone.assetId,
-        versionId: turnaroundDone.versionId,
-        url,
-        summary: `3:2 character turnaround (V${turnaroundVersion})`,
-      },
-    };
-
-    const needsConfirm = run.mode === 'confirm_turnaround' && !turnaroundDone.confirmedAt;
-    let nextSteps = upsertStep(state.steps, 'turnaround', {
-      status: 'succeeded',
-      finishedAt: nowIso,
-      summary: `Turnaround V${turnaroundVersion} ready`,
-    });
-    nextSteps = upsertStep(nextSteps, 'confirm_turnaround', {
-      status: needsConfirm ? 'awaiting_confirmation' : 'skipped',
-      ...(needsConfirm ? { startedAt: nowIso, summary: 'Awaiting turnaround approval' } : {}),
-    });
-
-    state = {
-      ...state,
-      turnaround: turnaroundDone,
-      outputs,
-      steps: nextSteps,
-      spentUsd: Number(((state.spentUsd ?? 0) + preset.castUsd).toFixed(2)),
-    };
-
-    await ctx.store.updateRunProgress(run.workspaceId, run.runId, {
-      status: needsConfirm ? 'awaiting_confirmation' : 'running',
-      currentStep: needsConfirm ? 'confirm_turnaround' : 'shots',
-      state,
-      expectedLeaseOwner: ctx.workerId,
-      releaseLease: true,
-      nextPollDelayMs: 0,
-    });
-    return;
+    return advanceDramaImages(ctx, actor, run, cfg, liveModels, preset.castUsd, nowIso);
   }
 
-  if (run.mode === 'confirm_turnaround' && !state.turnaround.confirmedAt) {
+  if (run.mode === 'confirm_turnaround' &&
+      (!state.turnaround.confirmedAt || (state.scene && !state.scene.confirmedAt))) {
     await ctx.store.updateRunProgress(run.workspaceId, run.runId, {
       status: 'awaiting_confirmation',
       currentStep: 'confirm_turnaround',
@@ -527,8 +344,9 @@ export async function advanceDramaAdRun(
   if (!allShotsDone) {
     let liveModels: readonly Model[] = [];
     if (needsVideo) {
+      if (state.scene) checkReviewVersions(run, { turnaround: state.turnaround.version, scene: state.scene.version });
       liveModels = hasReferences
-        ? await preflightDramaProducts(ctx, actor, app, [run.input], true, Boolean(state.plan.templateId))
+        ? await preflightDramaProducts(ctx, actor, app, [run.input], 'video', Boolean(state.plan.templateId))
         : await loadLiveModels(ctx, actor);
     }
     const target = resolveDramaAdVideoTarget({
@@ -541,6 +359,9 @@ export async function advanceDramaAdRun(
     });
     const { matchedVideoModel, turnaroundRef } = target;
     if (needsVideo) {
+      if (targetDurations && (!matchedVideoModel || !dramaDurations(matchedVideoModel))) {
+        throw new Error('Choose a video model that supports a fixed duration.');
+      }
       checkDramaLandscape(app, [run.input], liveModels);
       if (cfg.aspectRatio === '16:9' && target.resolvedRatio !== cfg.aspectRatio) {
         throw new Error('The selected model cannot preserve the requested 16:9 video frame.');
@@ -561,15 +382,7 @@ export async function advanceDramaAdRun(
     }
     if (needsVideo) {
       // Recheck access once before fan-out: a reviewed sheet can be deleted or revoked before approval.
-      const ref = turnaroundRef[0];
-      if (!ref) throw new Error('The turnaround image is unavailable. No video was submitted.');
-      if (ctx.resolveProducts) {
-        const [image] = await ctx.resolveProducts(actor, [ref]);
-        if (!image || image.assetId !== ref.assetId || image.versionId !== ref.versionId ||
-            image.modality !== 'image' || !Number.isSafeInteger(image.sizeBytes) || image.sizeBytes < 1) {
-          throw new Error('The turnaround image is unavailable. No video was submitted.');
-        }
-      }
+      await validateDramaCasts(ctx, actor, [state.turnaround]);
     }
     if (needsVideo && (hasReferences || state.plan.templateId)) {
       if (turnaroundRef.length !== 1 || turnaroundRef[0].role !== 'reference') {
@@ -579,7 +392,6 @@ export async function advanceDramaAdRun(
     return advanceDramaShots(ctx, run, actor, {
       target,
       currentPlan: state.plan,
-      turnaroundFeedback: state.turnaround.feedback,
       aspectRatio: cfg.aspectRatio,
       nowIso,
     });
@@ -724,8 +536,12 @@ export async function advanceDramaAdRun(
     ? [...rates.values()].reduce<number | undefined>((sum, rate) =>
       sum === undefined || rate === undefined ? undefined : sum + rate, 0)
     : existingShots.reduce((sum, shot) => sum + preset.shotUsd * (shot.version || 1), 0);
-  const turnaroundCount = Math.max(1, state.turnaround.versions?.length ?? state.turnaround.version ?? 1);
-  const spentUsd = totalVideoUsd === undefined ? undefined : Number((turnaroundCount * preset.castUsd + totalVideoUsd).toFixed(2));
+  // Uploads and restores create review versions without submitting an image job.
+  const imageJobs = state.traces.filter(t => t.operation === 'atomic_image');
+  const generated = imageJobs.length || state.scene
+    ? imageJobs.filter(t => t.status === 'succeeded').length
+    : Math.max(1, state.turnaround.versions?.length ?? state.turnaround.version ?? 1);
+  const spentUsd = totalVideoUsd === undefined ? undefined : Number((generated * preset.castUsd + totalVideoUsd).toFixed(2));
 
   state = {
     ...state,

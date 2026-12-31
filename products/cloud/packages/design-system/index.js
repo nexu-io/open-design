@@ -7,7 +7,7 @@ export const designSystemBase = '/design-system';
 export const designSystemAsset = (name) => `${designSystemBase}/${name}`;
 export const brand = Object.freeze({
   productName: 'OpenMotion',
-  website: Object.freeze({ name: 'OpenDesign', tagline: 'Open-Source AI Game & Video Studio' }),
+  website: Object.freeze({ name: 'OpenDesign', tagline: 'Open-Source AI Creative Suite' }),
   editorName: 'OpenDesign',
   editorLogo: Object.freeze({ light: 'opendesign-dark.svg', dark: 'opendesign-light.svg' }),
   productLogo: 'brand/openmotion-logo.svg',
@@ -30,7 +30,7 @@ export const publicDesignFiles = Object.freeze([
   'fonts/AlbertSans-VariableFont_wght.woff2', 'fonts/IBMPlexMono-Regular.woff2',
   'fonts/AlbertSans-VariableFont_wght.ttf', 'fonts/IBMPlexMono-Regular.ttf',
   'fonts/instrument-serif-latin-400-normal.woff2', 'fonts/instrument-serif-latin-400-italic.woff2', 'fonts/Instrument-Serif-OFL.txt',
-  'fonts/unbounded-latin-900-normal.woff2', 'fonts/Unbounded-OFL.txt',
+  'fonts/unbounded-latin-600-normal.woff2', 'fonts/unbounded-latin-700-normal.woff2', 'fonts/unbounded-latin-900-normal.woff2', 'fonts/Unbounded-OFL.txt',
   'fonts/Albert-Sans-OFL.txt', 'fonts/IBM-Plex-Mono-OFL.txt', 'fonts/NOTICES.txt',
   'remix-icon-LICENSE.txt', 'remix-icon-NOTICE.txt',
   ...providerIconFiles, 'providers/sources.json', 'providers/NOTICE.md',
@@ -44,7 +44,7 @@ export const designSystemDocuments = Object.freeze([
 ]);
 
 export const designSystemRuntimeFiles = Object.freeze([
-  ...publicDesignFiles, 'index.js', 'metadata.js', 'provider-icons.js', 'platform-icons.js', 'package.json', 'tailwind.css', 'inline-feedback.ts',
+  ...publicDesignFiles, 'index.js', 'metadata.js', 'locale-metadata.json', 'route-metadata.js', 'route-metadata-core.json', 'route-metadata-verticals.json', 'route-metadata-tools.json', 'provider-icons.js', 'platform-icons.js', 'package.json', 'tailwind.css', 'inline-feedback.ts',
   'studio/shell.css', 'studio/theme.css', 'studio/tokens.css', 'studio/palette-reset.css',
 ]);
 
