@@ -232,6 +232,7 @@ export type TrackingCliProviderId =
   | 'atomcode'
   | 'deepseek'
   | 'deepseek_harness'
+  | 'kimchi'
   | 'amr'
   | 'other';
 
