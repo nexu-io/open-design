@@ -281,8 +281,40 @@ function parseLocalCatalogScope(value: unknown, field: string): LocalCatalogScop
   return { workspaceId, workspaceMemberId };
 }
 
+/**
+ * JSON-stringify with object keys sorted at every depth, so two structurally
+ * equivalent values compare equal regardless of the key order a client used
+ * when it re-serialized them. Array order is preserved (it is meaningful).
+ */
+function stableJsonValue(value: unknown): string {
+  const sortKeys = (input: unknown): unknown => {
+    if (Array.isArray(input)) return input.map(sortKeys);
+    if (input && typeof input === 'object') {
+      const record = input as Record<string, unknown>;
+      return Object.fromEntries(
+        Object.keys(record)
+          .sort()
+          .map((key) => [key, sortKeys(record[key])]),
+      );
+    }
+    return input;
+  };
+  return JSON.stringify(sortKeys(value)) ?? 'undefined';
+}
+
+/**
+ * Linked-folder patch: daemon-owned metadata guards must compare VALUES, not the
+ * serialization a client happened to produce. `JSON.stringify` is key-order
+ * sensitive, so a client that reads a project and echoes its metadata back
+ * (with an extra `linkedDirs` entry) was rejected as if it had tampered with
+ * the binding — even though every field was identical.
+ */
+function sameJsonValue(left: unknown, right: unknown): boolean {
+  return stableJsonValue(left ?? null) === stableJsonValue(right ?? null);
+}
+
 function sameLocalCatalogScopes(left: unknown, right: unknown): boolean {
-  return JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+  return sameJsonValue(left, right);
 }
 
 /**
@@ -5343,8 +5375,12 @@ export function registerProjectRoutes(app: Express, ctx: RegisterProjectRoutesDe
       if (patch.metadata && typeof patch.metadata === 'object') {
         const existing = getProject(db, req.params.id);
         const existingMeta = existing?.metadata;
-        if ('_commentFiles' in patch.metadata) return sendApiError(res, 400, 'BAD_REQUEST', '_commentFiles is daemon-owned');
+        // `_commentFiles` is daemon-owned: a client that reads a project and
+        // echoes its metadata back (to patch an unrelated field such as
+        // `linkedDirs`) must not fail here. The stored value always wins, and a
+        // value supplied for a project that has none is dropped.
         if (existingMeta?._commentFiles) patch.metadata._commentFiles = existingMeta._commentFiles;
+        else delete patch.metadata._commentFiles;
         if (
           'localCatalogScopes' in patch.metadata
           && !sameLocalCatalogScopes(
@@ -5357,42 +5393,6 @@ export function registerProjectRoutes(app: Express, ctx: RegisterProjectRoutesDe
             400,
             'BAD_REQUEST',
             'localCatalogScopes can only be set during project creation',
-          );
-        }
-        if (
-          'scenarioBinding' in patch.metadata
-          && JSON.stringify(patch.metadata.scenarioBinding)
-            !== JSON.stringify(existingMeta?.scenarioBinding)
-        ) {
-          return sendApiError(
-            res,
-            400,
-            'BAD_REQUEST',
-            'scenarioBinding is daemon-owned',
-          );
-        }
-        if (
-          'strategyBinding' in patch.metadata
-          && JSON.stringify(patch.metadata.strategyBinding)
-            !== JSON.stringify(existingMeta?.strategyBinding)
-        ) {
-          return sendApiError(
-            res,
-            400,
-            'BAD_REQUEST',
-            'strategyBinding is daemon-owned',
-          );
-        }
-        if (
-          'exampleBinding' in patch.metadata
-          && JSON.stringify(patch.metadata.exampleBinding)
-            !== JSON.stringify(existingMeta?.exampleBinding)
-        ) {
-          return sendApiError(
-            res,
-            400,
-            'BAD_REQUEST',
-            'exampleBinding is daemon-owned',
           );
         }
         if ('fromTrustedPicker' in patch.metadata
@@ -5476,26 +5476,19 @@ export function registerProjectRoutes(app: Express, ctx: RegisterProjectRoutesDe
             localCatalogScopes: existingMeta.localCatalogScopes,
           };
         }
-        if (existingMeta?.scenarioBinding) {
-          patch.metadata = {
-            ...patch.metadata,
-            scenarioBinding: existingMeta.scenarioBinding,
-          };
-        }
-        if (existingMeta?.strategyBinding) {
-          patch.metadata = {
-            ...patch.metadata,
-            strategyBinding: existingMeta.strategyBinding,
-          };
-        }
-        // `updateProject` replaces metadata wholesale, so a patch that simply
-        // omits the daemon-owned example binding would erase the user's
-        // example without ever naming it.
-        if (existingMeta?.exampleBinding) {
-          patch.metadata = {
-            ...patch.metadata,
-            exampleBinding: existingMeta.exampleBinding,
-          };
+        // Daemon-owned bindings are never writable through PATCH: the Web
+        // echoes a project's metadata back when it patches an unrelated field
+        // such as `linkedDirs`, and a re-serialized (or newer-shaped) echo is
+        // not a tampering attempt. Keep the stored value, and drop a value
+        // supplied for a project that has none, instead of failing the patch.
+        // `updateProject` replaces metadata wholesale, so an omitted value is
+        // re-stamped rather than erased.
+        for (const key of ['scenarioBinding', 'strategyBinding', 'exampleBinding'] as const) {
+          if (existingMeta?.[key]) {
+            patch.metadata[key] = existingMeta[key];
+          } else {
+            delete patch.metadata[key];
+          }
         }
       }
       if (patch.metadata?.linkedDirs) {
