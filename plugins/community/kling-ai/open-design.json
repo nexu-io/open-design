@@ -1,0 +1,56 @@
+{
+  "$schema": "https://open-design.ai/schemas/plugin.v1.json",
+  "specVersion": "1.0.0",
+  "name": "community-kling-ai",
+  "title": "Kling AI",
+  "version": "1.0.0",
+  "description": "Prompt-only workflow skill for generating and editing videos, images, and audio using Kling AI's official dual-region Hosted Remote MCP (Kling 4.5 Preview, Image 4.0, Omni-Reference, Audio 1.0); requires adding a Kling MCP server in Settings -> MCP servers.",
+  "license": "MIT",
+  "author": {
+    "name": "Kling AI Open Ecosystem Team",
+    "url": "https://github.com/klingai-tech/claude-plugin"
+  },
+  "homepage": "https://kling.ai/app/mcp/guide",
+  "plugin": {
+    "repo": "https://github.com/klingai-tech/claude-plugin"
+  },
+  "tags": [
+    "community",
+    "video",
+    "image",
+    "audio",
+    "kling-ai",
+    "remote-mcp",
+    "generative-media"
+  ],
+  "compat": {
+    "agentSkills": [
+      {
+        "path": "./SKILL.md"
+      }
+    ]
+  },
+  "od": {
+    "kind": "skill",
+    "taskKind": "new-generation",
+    "mode": "video",
+    "platform": "desktop",
+    "scenario": "product",
+    "useCase": {
+      "query": {
+        "en": "Generate a Kling 4.5 Preview product showcase video or Image 4.0 reference still via Kling AI's official Remote MCP.",
+        "zh-CN": "通过可灵 AI 官方远程 MCP 生成 Kling 4.5 Preview 产品展示视频或 Image 4.0 参考图。"
+      }
+    },
+    "context": {
+      "skills": [
+        {
+          "path": "./SKILL.md"
+        }
+      ]
+    },
+    "capabilities": [
+      "prompt:inject"
+    ]
+  }
+}
