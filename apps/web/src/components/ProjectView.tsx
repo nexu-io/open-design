@@ -5838,8 +5838,17 @@ export function ProjectView({
   // When the URL points at a specific file, fire an open request so the
   // FileWorkspace promotes it to an active tab. We watch routeFileName
   // (the parsed segment) so back/forward navigation triggers the same path.
+  // URL changes written by the tab sync below are skipped: requesting that file
+  // again would override a tab switch the user made in the meantime.
+  const lastSyncedFileRef = useRef<string | null>(null);
   useEffect(() => {
     if (!routeFileName) return;
+    if (routeFileName === lastSyncedFileRef.current) {
+      // Still the baseline for takeover detection: later tab updates that keep
+      // this file active are not the user steering the preview.
+      lastHostRequestedOpenRef.current = routeFileName;
+      return;
+    }
     requestOpenFile(routeFileName);
   }, [routeFileName, requestOpenFile]);
 
@@ -5873,6 +5882,7 @@ export function ProjectView({
     if (nextKey === lastSyncedRouteKeyRef.current) return;
     lastSyncedRouteKeyRef.current = nextKey;
     lastSyncedConversationIdRef.current = effectiveConversationId;
+    lastSyncedFileRef.current = target;
     // PerishCode + Codex P1 on PR #1508: the prior version of this
     // sync stripped any `/conversations/:cid` segment from the URL as
     // soon as a tab became active, which regressed the deep-link
