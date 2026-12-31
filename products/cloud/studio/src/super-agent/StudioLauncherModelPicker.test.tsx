@@ -57,6 +57,7 @@ vi.mock('../utils/superAgentPreferences', () => ({
 vi.mock('./AgentModelPicker', () => ({
   AgentModelPicker: (props: {
     selection: AgentSelection;
+    activeRuntime?: AgentRuntimeInfo;
     onChangeSelection: (next: AgentSelection) => void;
   }) => {
     mockState.pickerOnChange = props.onChangeSelection;
@@ -64,6 +65,7 @@ vi.mock('./AgentModelPicker', () => ({
       <div
         data-mock-agent-picker=""
         data-runtime-id={props.selection.runtimeId ?? ''}
+        data-active-runtime-id={props.activeRuntime?.id ?? ''}
         data-engine={props.selection.engine}
         data-model={props.selection.model}
       />
@@ -384,5 +386,70 @@ describe('StudioLauncherModelPicker', () => {
     expect(remounted.getAttribute('data-engine')).toBe('claude');
     expect(remounted.getAttribute('data-model')).toBe('claude-sonnet-4-5');
     expect(onSelectionChange2).toHaveBeenLastCalledWith(claudePick);
+  });
+
+  it('shows Cloud offline instead of auto-selecting Local Agent when the cloud catalog is unavailable, then recovers to Cloud', async () => {
+    const localSnapshot: LocalAgentBootstrapSnapshot = {
+      protocolVersion: '1',
+      providers: [
+        {
+          id: 'claude',
+          label: 'Claude Code',
+          installed: true,
+          authStatus: 'ready',
+          models: [{ id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' }],
+        },
+      ],
+      textProviders: [],
+      multimodalProviders: [],
+      mcp: { connected: false, serverUrl: 'https://apps.open-design.ai/mcp', scope: null, expiresAtMs: null, toolCount: null },
+      legacyDetected: false,
+    };
+    setDesktopLocalAgentStateForTest({
+      available: true,
+      connecting: false,
+      error: null,
+      snapshot: localSnapshot,
+    });
+    const onSelectionChange = vi.fn();
+    mockState.runtimesDir = {
+      defaultRuntimeId: PILOT_RUNTIME_ID,
+      localDirectAvailable: false,
+      runtimes: [{ ...PILOT_RUNTIME, status: 'offline', runnableAgentIds: [] }],
+    };
+
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <StudioLauncherModelPicker active onSelectionChange={onSelectionChange} />
+        </I18nProvider>,
+      );
+      await Promise.resolve();
+    });
+
+    const offlinePicker = host.querySelector('[data-mock-agent-picker]')!;
+    expect(offlinePicker.getAttribute('data-runtime-id')).not.toBe(DESKTOP_LOCAL_RUNTIME_ID);
+    expect(offlinePicker.getAttribute('data-active-runtime-id')).toBe(PILOT_RUNTIME_ID);
+    expect(onSelectionChange.mock.calls.every(([sel]) => sel === null || sel.runtimeId !== DESKTOP_LOCAL_RUNTIME_ID)).toBe(true);
+
+    mockState.runtimesDir = {
+      defaultRuntimeId: PILOT_RUNTIME_ID,
+      localDirectAvailable: false,
+      runtimes: [PILOT_RUNTIME],
+    };
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <StudioLauncherModelPicker active onSelectionChange={onSelectionChange} />
+        </I18nProvider>,
+      );
+      await Promise.resolve();
+    });
+
+    const recoveredPicker = host.querySelector('[data-mock-agent-picker]')!;
+    expect(recoveredPicker.getAttribute('data-runtime-id')).toBe(PILOT_RUNTIME_ID);
+    expect(recoveredPicker.getAttribute('data-active-runtime-id')).toBe(PILOT_RUNTIME_ID);
+    expect(recoveredPicker.getAttribute('data-model')).toBe('cloud-last-model');
+    expect(onSelectionChange.mock.calls.every(([sel]) => sel === null || sel.runtimeId !== DESKTOP_LOCAL_RUNTIME_ID)).toBe(true);
   });
 });

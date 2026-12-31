@@ -288,10 +288,14 @@ export function StudioLauncherModelPicker({
 
   const activeRuntime = useMemo(() => {
     if (!availableRuntimes.length) return undefined;
-    return (selection.runtimeId ? availableRuntimes.find(rt => rt.id === selection.runtimeId) : undefined)
-      ?? availableRuntimes.find(rt => rt.id === runtimesDir?.defaultRuntimeId)
-      ?? availableRuntimes.find(rt => rt.status === 'online')
-      ?? availableRuntimes[0];
+    const selected = selection.runtimeId ? availableRuntimes.find(rt => rt.id === selection.runtimeId) : undefined;
+    if (selected) return selected;
+    const defaultRuntime = runtimesDir?.defaultRuntimeId
+      ? availableRuntimes.find(rt => rt.id === runtimesDir.defaultRuntimeId && !isDesktopLocalRuntimeId(rt.id))
+      : undefined;
+    if (defaultRuntime) return defaultRuntime;
+    return availableRuntimes.find(rt => rt.status === 'online' && !isDesktopLocalRuntimeId(rt.id))
+      ?? availableRuntimes.find(rt => !isDesktopLocalRuntimeId(rt.id));
   }, [availableRuntimes, selection.runtimeId, runtimesDir?.defaultRuntimeId]);
 
   const effectiveAgents = useMemo<LocalAgent[]>(() => {

@@ -2080,3 +2080,221 @@ test("BYOK media supports Azure deployment URLs, JPEG magic-byte detection, Mini
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("migrated legacy media configurations respect supported modalities and modality-specific defaults", async () => {
+  const root = mkdtempSync(join(tmpdir(), "od-la-legacy-media-"));
+  const legacyDir = join(root, "legacy-027-media");
+  mkdirSync(legacyDir, { recursive: true });
+  writeFileSync(
+    join(legacyDir, "media-config.json"),
+    JSON.stringify({
+      providers: {
+        fal: { apiKey: "{{SECRET_fal_legacy}}" },
+        grok: { apiKey: "{{SECRET_grok_legacy}}" },
+        openai: { apiKey: "{{SECRET_openai_legacy}}" },
+      },
+    }),
+    "utf8",
+  );
+
+  const seen: { url: string; body: Record<string, unknown> | null }[] = [];
+  const server = http.createServer(async (req, res) => {
+    const port = (server.address() as AddressInfo).port;
+    const base = `http://127.0.0.1:${String(port)}`;
+    let body: Record<string, unknown> | null = null;
+    if (req.method === "POST") {
+      try {
+        body = await readJsonBody(req);
+      } catch {
+        body = null;
+      }
+    }
+    seen.push({ url: `${req.method ?? "GET"} ${req.url ?? "/"}`, body });
+    if (req.method === "POST" && req.url?.startsWith("/fal/fal-ai/flux/schnell")) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ images: [{ url: `${base}/asset.png` }] }));
+      return;
+    }
+    if (req.method === "POST" && req.url?.startsWith("/fal/video-wrong-type/")) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ images: [{ url: `${base}/asset.png` }] }));
+      return;
+    }
+    if (req.url === "/asset.png" && req.method === "GET") {
+      res.writeHead(200, { "content-type": "image/png" });
+      res.end(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+      return;
+    }
+    if (req.url === "/minimax/video_generation" && req.method === "POST") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ video_url: `${base}/video.mp4` }));
+      return;
+    }
+    if (req.url === "/volcengine/contents/generations/tasks" && req.method === "POST") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ video_url: `${base}/video.mp4` }));
+      return;
+    }
+    if (req.method === "POST" && req.url?.startsWith("/gemini/models/") && req.url.endsWith(":predictLongRunning")) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ video_url: `${base}/video.mp4` }));
+      return;
+    }
+    if (req.url === "/video.mp4" && req.method === "GET") {
+      res.writeHead(200, { "content-type": "video/mp4" });
+      res.end(Buffer.from("FAKE_MP4"));
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  const port = await listenServer(server);
+  const runtime = new LocalAgentRuntime({
+    dataRoot: join(root, "data"),
+    secretVault: new LocalAgentSecretVault(createTestAesSafeStorage()),
+    openExternalUrl: () => undefined,
+    getMode: () => "local",
+    getAccountContext: () => ({ accountKey: "acct_legacy_media", accountId: "user_legacy_media" }),
+    legacyCandidateDirs: [legacyDir],
+  });
+
+  try {
+    const scan = runtime.scanLegacy();
+    assert.ok(scan.summary.mediaEntries.some((entry) => entry.providerId === "fal"));
+    assert.ok(scan.summary.mediaEntries.some((entry) => entry.providerId === "grok"));
+    await runtime.importFromLegacyScan();
+
+    const providers = await runtime.listMediaProviders();
+    const fal = providers.find((entry) => entry.providerId === "fal");
+    const grok = providers.find((entry) => entry.providerId === "grok");
+    const openai = providers.find((entry) => entry.providerId === "openai");
+    assert.ok(fal?.hasApiKey, "migrated fal key must stay available");
+    assert.ok(grok?.hasApiKey, "migrated grok key must stay available");
+    assert.equal(openai?.hasApiKey, true);
+    assert.deepEqual(grok?.modalities, ["image"]);
+    assert.deepEqual(openai?.modalities, ["image", "audio"]);
+
+    const beforeRejected = seen.length;
+    await assert.rejects(
+      () => generateByokMedia({
+        providerId: "grok",
+        apiKey: "grok-legacy-key",
+        baseUrl: `http://127.0.0.1:${String(port)}/grok`,
+        model: "grok-2-image",
+        modality: "video",
+        prompt: "test",
+        outputDir: join(root, "out"),
+      }),
+      /does not support video generation/,
+    );
+    await assert.rejects(
+      () => generateByokMedia({
+        providerId: "openai",
+        apiKey: "openai-legacy-key",
+        baseUrl: `http://127.0.0.1:${String(port)}/v1`,
+        model: "gpt-image-1",
+        modality: "video",
+        prompt: "test",
+        outputDir: join(root, "out"),
+      }),
+      /does not support video generation/,
+    );
+    await assert.rejects(
+      () => generateByokMedia({
+        providerId: "fal",
+        apiKey: "fal-legacy-key",
+        baseUrl: `http://127.0.0.1:${String(port)}/fal`,
+        model: fal?.defaultModel ?? "fal-ai/flux/schnell",
+        modality: "video",
+        prompt: "test",
+        outputDir: join(root, "out"),
+      }),
+      /not valid for video generation/,
+    );
+    await assert.rejects(
+      () => generateByokMedia({
+        providerId: "fal",
+        apiKey: "fal-legacy-key",
+        baseUrl: `http://127.0.0.1:${String(port)}/fal`,
+        model: fal?.defaultModel ?? "fal-ai/flux/schnell",
+        modality: "audio",
+        prompt: "test",
+        outputDir: join(root, "out"),
+      }),
+      /not valid for audio generation/,
+    );
+    assert.equal(seen.length, beforeRejected, "rejected combinations must not reach any provider endpoint");
+
+    const falImage = await generateByokMedia({
+      providerId: "fal",
+      apiKey: "fal-legacy-key",
+      baseUrl: `http://127.0.0.1:${String(port)}/fal`,
+      model: fal?.defaultModel ?? "fal-ai/flux/schnell",
+      modality: "image",
+      prompt: "test",
+      outputDir: join(root, "out"),
+    });
+    assert.equal(falImage.mimeType, "image/png");
+
+    const falWrongTypeBefore = seen.length;
+    await assert.rejects(
+      () => generateByokMedia({
+        providerId: "fal",
+        apiKey: "fal-legacy-key",
+        baseUrl: `http://127.0.0.1:${String(port)}/fal/video-wrong-type`,
+        model: "fal-ai/kling-video/v1/standard/text-to-video",
+        modality: "video",
+        prompt: "test",
+        outputDir: join(root, "out"),
+      }),
+      /returned image media for a video generation request/,
+    );
+    assert.equal(seen.length, falWrongTypeBefore + 1, "media type validation must happen before downloading media");
+
+    const minimaxVideo = await generateByokMedia({
+      providerId: "minimax",
+      apiKey: "mm-key",
+      baseUrl: `http://127.0.0.1:${String(port)}/minimax`,
+      model: "image-01",
+      modality: "video",
+      prompt: "ocean",
+      outputDir: join(root, "out"),
+    });
+    assert.equal(readFileSync(minimaxVideo.localPath, "utf8"), "FAKE_MP4");
+    assert.equal(seen.find((entry) => entry.url === "POST /minimax/video_generation")?.body?.model, "MiniMax-Hailuo-02");
+
+    const volcVideo = await generateByokMedia({
+      providerId: "volcengine",
+      apiKey: "ark-key",
+      baseUrl: `http://127.0.0.1:${String(port)}/volcengine`,
+      model: "doubao-seedream-4-0-20260415",
+      modality: "video",
+      prompt: "test",
+      outputDir: join(root, "out"),
+    });
+    assert.equal(readFileSync(volcVideo.localPath, "utf8"), "FAKE_MP4");
+    assert.equal(
+      seen.find((entry) => entry.url === "POST /volcengine/contents/generations/tasks")?.body?.model,
+      "doubao-seedance-1-0-pro-250528",
+    );
+
+    const veoVideo = await generateByokMedia({
+      providerId: "nanobanana",
+      apiKey: "goog-key",
+      baseUrl: `http://127.0.0.1:${String(port)}/gemini`,
+      model: "gemini-2.5-flash-image-preview",
+      modality: "video",
+      prompt: "test",
+      outputDir: join(root, "out"),
+    });
+    assert.equal(readFileSync(veoVideo.localPath, "utf8"), "FAKE_MP4");
+    assert.ok(
+      seen.some((entry) => entry.url.startsWith("POST /gemini/models/veo-2.0-generate-001:predictLongRunning")),
+      "image default model must resolve to a video-capable Veo model",
+    );
+  } finally {
+    await runtime.dispose();
+    await closeServer(server);
+    rmSync(root, { recursive: true, force: true });
+  }
+});

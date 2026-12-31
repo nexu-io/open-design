@@ -20,6 +20,7 @@ export interface ByokMediaProviderPreset {
   readonly label: string;
   readonly defaultBaseUrl: string;
   readonly defaultModel: string;
+  readonly defaultModelsByModality?: Partial<Record<ByokMediaModality, string>>;
   readonly modalities: readonly ByokMediaModality[];
   readonly authStyle: "bearer" | "key" | "x-goog-api-key" | "xi-api-key";
   readonly visibility: "primary" | "legacy";
@@ -189,6 +190,10 @@ export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
     label: "MiniMax (Image / Audio / Hailuo)",
     defaultBaseUrl: "https://api.minimax.io/v1",
     defaultModel: "image-01",
+    defaultModelsByModality: {
+      audio: "speech-02-turbo",
+      video: "MiniMax-Hailuo-02",
+    },
     modalities: ["image", "audio", "video"],
     authStyle: "bearer",
     visibility: "primary",
@@ -199,6 +204,9 @@ export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
     label: "Volcengine Ark (Seedream / Seedance)",
     defaultBaseUrl: "https://ark.cn-beijing.volces.com/api/v3",
     defaultModel: "doubao-seedream-4-0-20260415",
+    defaultModelsByModality: {
+      video: "doubao-seedance-1-0-pro-250528",
+    },
     modalities: ["image", "video"],
     authStyle: "bearer",
     visibility: "primary",
@@ -209,10 +217,13 @@ export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
     label: "OpenAI (Image / TTS)",
     defaultBaseUrl: "https://api.openai.com/v1",
     defaultModel: "gpt-image-1",
-    modalities: ["image", "audio", "video"],
+    defaultModelsByModality: {
+      audio: "gpt-4o-mini-tts",
+    },
+    modalities: ["image", "audio"],
     authStyle: "bearer",
     visibility: "primary",
-    legacyNote: "Supports OpenAI Images, Audio Speech, and Sora video endpoints.",
+    legacyNote: "Supports OpenAI Images and Audio Speech endpoints (video generation is not enabled).",
   },
   {
     providerId: "openrouter",
@@ -229,6 +240,9 @@ export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
     label: "Google Gemini (Image / Veo)",
     defaultBaseUrl: "https://generativelanguage.googleapis.com/v1beta",
     defaultModel: "gemini-2.5-flash-image-preview",
+    defaultModelsByModality: {
+      video: "veo-2.0-generate-001",
+    },
     modalities: ["image", "video"],
     authStyle: "x-goog-api-key",
     visibility: "primary",
@@ -249,20 +263,20 @@ export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
     label: "xAI Grok (Aurora / Imagine)",
     defaultBaseUrl: "https://api.x.ai/v1",
     defaultModel: "grok-2-image",
-    modalities: ["image", "video"],
+    modalities: ["image"],
     authStyle: "bearer",
     visibility: "legacy",
-    legacyNote: "Legacy 0.27.x xAI Grok image and video adapter.",
+    legacyNote: "Legacy 0.27.x xAI Grok image adapter (video is not enabled).",
   },
   {
     providerId: "imagerouter",
     label: "ImageRouter",
     defaultBaseUrl: "https://api.imagerouter.io/v1",
     defaultModel: "openai/gpt-image-1",
-    modalities: ["image", "video"],
+    modalities: ["image"],
     authStyle: "bearer",
     visibility: "legacy",
-    legacyNote: "Legacy 0.27.x ImageRouter gateway adapter.",
+    legacyNote: "Legacy 0.27.x ImageRouter gateway adapter (image only).",
   },
   {
     providerId: "fal",
@@ -319,10 +333,13 @@ export const BYOK_MEDIA_PROVIDER_PRESETS: readonly ByokMediaProviderPreset[] = [
     label: "AIHubMix (Multimodal Gateway)",
     defaultBaseUrl: "https://aihubmix.com/v1",
     defaultModel: "gpt-image-1",
-    modalities: ["image", "audio", "video"],
+    defaultModelsByModality: {
+      audio: "gpt-4o-mini-tts",
+    },
+    modalities: ["image", "audio"],
     authStyle: "bearer",
     visibility: "legacy",
-    legacyNote: "Legacy 0.27.x AIHubMix multimodal gateway adapter.",
+    legacyNote: "Legacy 0.27.x AIHubMix image and speech gateway adapter (video is not enabled).",
   },
 ];
 

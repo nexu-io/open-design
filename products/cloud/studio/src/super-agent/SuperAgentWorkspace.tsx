@@ -4889,9 +4889,18 @@ export function SuperAgentWorkspace({
     if (!agentsLoaded) {
       return { label: t('Local Agents'), detail: t('Checking Agent runtimes…'), ready: false, count: 0, loading: true };
     }
-    const readyOnlineRuntimes = availableRuntimes.filter(rt => rt.status === 'online' && rt.runnableAgentIds.length > 0);
+    const selectedIsDesktopLocal = isDesktopLocalRuntimeId(selection.runtimeId);
+    const readyOnlineRuntimes = availableRuntimes.filter(
+      rt => rt.status === 'online'
+        && rt.runnableAgentIds.length > 0
+        && (selectedIsDesktopLocal || !isDesktopLocalRuntimeId(rt.id)),
+    );
     const selectedRuntime = availableRuntimes.find(rt => rt.id === selection.runtimeId && rt.status === 'online');
-    const targetRuntime = selectedRuntime ?? readyOnlineRuntimes[0] ?? availableRuntimes.find(rt => rt.status === 'online');
+    const targetRuntime = selectedRuntime
+      ?? readyOnlineRuntimes[0]
+      ?? availableRuntimes.find(
+        rt => rt.status === 'online' && (selectedIsDesktopLocal || !isDesktopLocalRuntimeId(rt.id)),
+      );
     const readyAgents = targetRuntime
       ? targetRuntime.agents.filter(item => item.installed && item.auth !== 'signed-out')
       : [];

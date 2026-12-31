@@ -556,6 +556,59 @@ async function resolveVolcengineVideo(
   throw new Error("Volcengine video task timed out");
 }
 
+function falModelModality(model: string): ByokMediaModality | null {
+  const lower = model.toLowerCase();
+  if (/(?:^|[/_.-])(?:audio|music|tts|speech|voice|whisper|suno|lyria|stable-audio|ace-step|elevenlabs)(?:$|[/_.-])/.test(lower)) {
+    return "audio";
+  }
+  if (/(?:^|[/_.-])(?:video|kling|veo|sora|wan|hunyuan|seedance|minimax|hailuo|luma|ray2?|mochi|ltx|pixverse|pika)(?:$|[/_.-])/.test(lower)) {
+    return "video";
+  }
+  if (/(?:^|[/_.-])(?:flux|image|sdxl|stable-diffusion|recraft|ideogram|qwen-image|seedream|gpt-image|nano-banana)(?:$|[/_.-])/.test(lower)) {
+    return "image";
+  }
+  return null;
+}
+
+function hasFalImagePayload(data: unknown): boolean {
+  if (!isRecord(data)) return false;
+  if (Array.isArray(data.images) && data.images.length > 0) return true;
+  if (Array.isArray(data.data) && data.data.length > 0 && isRecord(data.data[0])) {
+    const first = data.data[0];
+    if (typeof first.b64_json === "string" || typeof first.url === "string") return true;
+  }
+  return false;
+}
+
+function extractFalMedia(data: unknown, modality: ByokMediaModality): { readonly b64?: string | undefined; readonly url?: string | undefined; readonly mime?: string | undefined } {
+  if (modality === "image") return extractFirstUrlOrBase64(data);
+  if (modality === "video") {
+    if (isRecord(data)) {
+      if (isRecord(data.video) && typeof data.video.url === "string" && data.video.url) return { url: data.video.url };
+      if (typeof data.video_url === "string" && data.video_url) return { url: data.video_url };
+      if (Array.isArray(data.videos) && isRecord(data.videos[0]) && typeof data.videos[0].url === "string") {
+        return { url: data.videos[0].url };
+      }
+    }
+    if (hasFalImagePayload(data)) {
+      throw new Error("fal.ai returned image media for a video generation request");
+    }
+    return extractFirstUrlOrBase64(data);
+  }
+  if (isRecord(data)) {
+    if (isRecord(data.audio) && typeof data.audio.url === "string" && data.audio.url) return { url: data.audio.url };
+    if (isRecord(data.audio_file) && typeof data.audio_file.url === "string" && data.audio_file.url) return { url: data.audio_file.url };
+    if (typeof data.audio_url === "string" && data.audio_url) return { url: data.audio_url };
+    if (Array.isArray(data.audios) && isRecord(data.audios[0]) && typeof data.audios[0].url === "string") {
+      return { url: data.audios[0].url };
+    }
+  }
+  if (hasFalImagePayload(data)) {
+    throw new Error("fal.ai returned image media for an audio generation request");
+  }
+  return extractFirstUrlOrBase64(data);
+}
+
 async function resolveFalMedia(
   baseUrl: string,
   apiKey: string,
@@ -579,7 +632,7 @@ async function resolveFalMedia(
   if (submit.statusCode < 200 || submit.statusCode >= 300 || !isRecord(submit.data)) {
     throw new Error(`fal.ai returned HTTP ${String(submit.statusCode)}: ${redactSensitiveText(submit.rawText.slice(0, 240))}`);
   }
-  const direct = extractFirstUrlOrBase64(submit.data);
+  const direct = extractFalMedia(submit.data, modality);
   if (direct.url) return downloadBinary(direct.url, modality, signal);
   const responseUrl = typeof submit.data.response_url === "string" ? submit.data.response_url : "";
   const statusUrl = typeof submit.data.status_url === "string" ? submit.data.status_url : "";
@@ -606,7 +659,7 @@ async function resolveFalMedia(
       timeoutMs: 30_000,
       signal,
     });
-    const found = extractFirstUrlOrBase64(res.data);
+    const found = extractFalMedia(res.data, modality);
     if (found.url) return downloadBinary(found.url, modality, signal);
   }
   throw new Error("fal.ai generation timed out");
@@ -761,45 +814,6 @@ async function resolveMiniMaxMedia(
   throw new Error("MiniMax video task timed out");
 }
 
-async function resolveGenericVideo(
-  baseUrl: string,
-  apiKey: string,
-  model: string,
-  prompt: string,
-  signal?: AbortSignal,
-): Promise<RawMediaBinary> {
-  const base = trimTrailingSlash(baseUrl);
-  const submit = await httpJson<Record<string, unknown>>({
-    method: "POST",
-    url: `${base}/videos/generations`,
-    headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
-    body: JSON.stringify({ model, prompt }),
-    timeoutMs: 120_000,
-    signal,
-  });
-  if (submit.statusCode < 200 || submit.statusCode >= 300 || !isRecord(submit.data)) {
-    throw new Error(`Video provider returned HTTP ${String(submit.statusCode)}`);
-  }
-  const direct = extractFirstUrlOrBase64(submit.data);
-  if (direct.url) return downloadBinary(direct.url, "video", signal);
-  const id = typeof submit.data.id === "string" ? submit.data.id : typeof submit.data.request_id === "string" ? submit.data.request_id : "";
-  if (!id) throw new Error("Video provider returned neither video URL nor poll id");
-  for (let i = 0; i < 60; i++) {
-    await sleepMs(1500, signal);
-    const poll = await httpJson<Record<string, unknown>>({
-      method: "GET",
-      url: `${base}/videos/generations/${encodeURIComponent(id)}`,
-      headers: { authorization: `Bearer ${apiKey}` },
-      timeoutMs: 30_000,
-      signal,
-    });
-    const found = extractFirstUrlOrBase64(poll.data);
-    if (found.url) return downloadBinary(found.url, "video", signal);
-    if (isRecord(poll.data) && poll.data.status === "failed") throw new Error("Video generation failed");
-  }
-  throw new Error("Video generation timed out");
-}
-
 /**
  * Directly invokes the user's configured multimodal BYOK provider endpoint using their local API key.
  * Zero Open Design cloud calls, zero cloud credits spent, API key never leaves the local machine
@@ -807,8 +821,21 @@ async function resolveGenericVideo(
  */
 export async function generateByokMedia(request: ByokMediaGenerateRequest): Promise<ByokMediaGenerateResult> {
   const preset = getMediaPreset(request.providerId);
+  if (!preset.modalities.includes(request.modality)) {
+    throw new Error(`${preset.label} does not support ${request.modality} generation`);
+  }
   const baseUrl = trimTrailingSlash(request.baseUrl?.trim() || preset.defaultBaseUrl);
-  const model = request.model?.trim() || preset.defaultModel;
+  const explicitModel = request.model?.trim();
+  const modalityDefault = preset.defaultModelsByModality?.[request.modality];
+  let model = explicitModel || preset.defaultModel;
+  if (modalityDefault && (!explicitModel || model === preset.defaultModel)) {
+    model = modalityDefault;
+  }
+  if (request.providerId === "fal" && falModelModality(model) !== request.modality) {
+    throw new Error(
+      `fal.ai model "${model}" is not valid for ${request.modality} generation. Choose a ${request.modality}-capable model before generating.`,
+    );
+  }
   const mediaKey = request.apiKey.trim();
   if (!mediaKey) {
     throw new Error(`Missing API key for BYOK media provider ${request.providerId}`);
@@ -819,9 +846,7 @@ export async function generateByokMedia(request: ByokMediaGenerateRequest): Prom
     case "openai":
     case "aihubmix":
       if (request.modality === "audio") {
-        binary = await resolveOpenAiCompatibleSpeech(baseUrl, mediaKey, model === "gpt-image-1" ? "gpt-4o-mini-tts" : model, request.prompt, request.voice, request.signal);
-      } else if (request.modality === "video") {
-        binary = await resolveGenericVideo(baseUrl, mediaKey, model, request.prompt, request.signal);
+        binary = await resolveOpenAiCompatibleSpeech(baseUrl, mediaKey, model, request.prompt, request.voice, request.signal);
       } else {
         binary = await resolveOpenAiCompatibleImage(baseUrl, mediaKey, model, request.prompt, request.size, request.signal);
       }
@@ -831,11 +856,7 @@ export async function generateByokMedia(request: ByokMediaGenerateRequest): Prom
       break;
     case "grok":
     case "imagerouter":
-      if (request.modality === "video") {
-        binary = await resolveGenericVideo(baseUrl, mediaKey, model, request.prompt, request.signal);
-      } else {
-        binary = await resolveOpenAiCompatibleImage(baseUrl, mediaKey, model, request.prompt, request.size, request.signal);
-      }
+      binary = await resolveOpenAiCompatibleImage(baseUrl, mediaKey, model, request.prompt, request.size, request.signal);
       break;
     case "volcengine":
       if (request.modality === "video") {

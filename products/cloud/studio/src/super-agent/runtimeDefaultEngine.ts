@@ -1,4 +1,5 @@
 import { LOCAL_DIRECT_RUNTIME_ID, PILOT_AGENT_ID, PILOT_RUNTIME_ID, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
+import { DESKTOP_LOCAL_RUNTIME_ID } from '../local-agent/desktopLocalAgentRuntime';
 import { hostAppAgents, pickDefaultAgent } from '../../../shared/host-default-agent';
 import type { AgentChoice, LocalAgent } from '../../../shared/local-agents';
 import type { SuperAgentEngine } from '../../../shared/super-agent';
@@ -137,6 +138,9 @@ export function resolveRuntimeSelectionUpdate(options: {
   } = options;
   const online = availableRuntimes.filter(item => item.status === 'online');
   if (!online.length) return null;
+  // Keep Local Agent available only through deliberate selection: never let a cloud catalog
+  // outage (or any automatic default-resolution pass) promote it on the user's behalf.
+  const autoSelectable = online.filter(item => item.id !== DESKTOP_LOCAL_RUNTIME_ID);
 
   const engineFor = (runtime: AgentRuntimeInfo) => effectiveEngineForRuntime(
     runtime, selection.engine, agents, savedDefault, hostAgent, userPicked,
@@ -160,8 +164,8 @@ export function resolveRuntimeSelectionUpdate(options: {
   }
 
   const preferred =
-    (runtimesDir.defaultRuntimeId && online.find(item => item.id === runtimesDir.defaultRuntimeId))
-    ?? (!runtimesDir.localDirectAvailable ? online.find(item => item.runnableAgentIds.length > 0) ?? online[0] : undefined);
+    (runtimesDir.defaultRuntimeId && autoSelectable.find(item => item.id === runtimesDir.defaultRuntimeId))
+    ?? (!runtimesDir.localDirectAvailable ? autoSelectable.find(item => item.runnableAgentIds.length > 0) ?? autoSelectable[0] : undefined);
   if (!preferred) return null;
 
   // Wait for the user's last pick (and any in-flight runtime refresh after sign-in) so the picker never stamps a stale guest default (OPEND-6233).

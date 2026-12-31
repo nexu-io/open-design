@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import type { LocalAgent } from '../../../shared/local-agents';
-import { defaultEngineForRuntime, effectiveEngineForRuntime, preferredCloudModel } from './runtimeDefaultEngine';
+import { defaultEngineForRuntime, effectiveEngineForRuntime, preferredCloudModel, resolveRuntimeSelectionUpdate } from './runtimeDefaultEngine';
 
 const agent = (id: string): LocalAgent => ({ id, installed: true, auth: 'signed-in', models: [] } as unknown as LocalAgent);
 
@@ -70,5 +70,86 @@ describe('preferredCloudModel', () => {
 
   it('returns nothing when the engine has no models', () => {
     expect(preferredCloudModel(runtime, 'codex', 'vela/b')).toBeUndefined();
+  });
+});
+
+describe('resolveRuntimeSelectionUpdate desktop Local Agent guard', () => {
+  const desktopLocal: AgentRuntimeInfo = {
+    id: 'desktop:local',
+    kind: 'local-direct',
+    name: 'Local Agent',
+    status: 'online',
+    agents: [agent('claude')],
+    runnableAgentIds: ['claude'],
+  };
+  const cloud = (status: 'online' | 'offline'): AgentRuntimeInfo => ({
+    id: 'service:pilot',
+    kind: 'remote-service',
+    name: 'Cloud',
+    status,
+    agents: [{ id: 'pilot', installed: true, auth: 'signed-in', models: [{ id: 'provider/a', default: true }] } as unknown as LocalAgent],
+    runnableAgentIds: status === 'online' ? ['pilot'] : [],
+  });
+
+  it('keeps Cloud offline instead of auto-selecting desktop Local Agent during a catalog outage', () => {
+    const update = resolveRuntimeSelectionUpdate({
+      runtimesDir: { defaultRuntimeId: 'service:pilot', localDirectAvailable: false },
+      availableRuntimes: [cloud('offline'), desktopLocal],
+      selection: { runtimeId: undefined, engine: 'antigravity', model: 'default' },
+      agents: [],
+      savedDefault: null,
+      hostAgent: null,
+      userPicked: false,
+      lastCloudModel: null,
+      allowCloudDraftSync: true,
+      allowCurrentRuntimeCorrection: true,
+    });
+    expect(update).toBeNull();
+  });
+
+  it('preserves an explicit Local Agent selection and a Cloud selection after recovery', () => {
+    const explicitLocal = resolveRuntimeSelectionUpdate({
+      runtimesDir: { defaultRuntimeId: 'service:pilot', localDirectAvailable: false },
+      availableRuntimes: [cloud('online'), desktopLocal],
+      selection: { runtimeId: 'desktop:local', engine: 'claude', model: 'default' },
+      agents: [],
+      savedDefault: null,
+      hostAgent: null,
+      userPicked: true,
+      lastCloudModel: null,
+      allowCloudDraftSync: true,
+      allowCurrentRuntimeCorrection: true,
+    });
+    expect(explicitLocal).toBeNull();
+
+    const cloudSelection = resolveRuntimeSelectionUpdate({
+      runtimesDir: { defaultRuntimeId: 'service:pilot', localDirectAvailable: false },
+      availableRuntimes: [cloud('online'), desktopLocal],
+      selection: { runtimeId: 'service:pilot', engine: 'pilot', model: 'provider/a' },
+      agents: [],
+      savedDefault: null,
+      hostAgent: null,
+      userPicked: false,
+      lastCloudModel: 'provider/a',
+      allowCloudDraftSync: true,
+      allowCurrentRuntimeCorrection: true,
+    });
+    expect(cloudSelection).toBeNull();
+  });
+
+  it('can still resolve to Cloud when it is the only online allowed runtime', () => {
+    const update = resolveRuntimeSelectionUpdate({
+      runtimesDir: { defaultRuntimeId: 'service:pilot', localDirectAvailable: false },
+      availableRuntimes: [cloud('online'), desktopLocal],
+      selection: { runtimeId: undefined, engine: 'antigravity', model: 'default' },
+      agents: [],
+      savedDefault: null,
+      hostAgent: null,
+      userPicked: false,
+      lastCloudModel: null,
+      allowCloudDraftSync: true,
+      allowCurrentRuntimeCorrection: true,
+    });
+    expect(update).toMatchObject({ type: 'replace', runtimeId: 'service:pilot', engine: 'pilot', model: 'provider/a' });
   });
 });

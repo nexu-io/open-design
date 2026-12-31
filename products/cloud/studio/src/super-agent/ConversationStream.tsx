@@ -30,7 +30,7 @@ import { IconButton } from 'open-design-ui/icon-button';
 import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowRightLine, RiArrowRightUpLine, RiArrowUpLine, RiCheckboxBlankFill, RiClapperboardLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiEyeLine, RiFileCopyLine, RiFolderLine, RiGitForkLine, RiLayoutColumnLine, RiLayoutLine, RiLoader4Line, RiLockLine, RiMovieLine, RiPlugLine, RiRefreshLine, RiRobotLine, RiShieldCheckLine, RiSideBarLine, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
 import { startTransition, Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { PILOT_AGENT_ID, PILOT_RUNTIME_ID, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
-import { isDesktopLocalRuntimeId } from '../local-agent/desktopLocalAgentRuntime';
+import { DESKTOP_LOCAL_RUNTIME_ID, isDesktopLocalRuntimeId } from '../local-agent/desktopLocalAgentRuntime';
 import { isLocalAgentChatId } from '../local-agent/localAgentProjection';
 import { useLocalAgentCopy } from '../local-agent/useLocalAgentCopy';
 import { designRoutes, findDesignScenario } from '../../../shared/design-project';
@@ -1072,9 +1072,10 @@ export function ConversationStream({
 
   const activeRuntime = useMemo(() => {
     if (!runtimes?.length) return undefined;
-    return runtimes.find(rt => rt.id === selection.runtimeId)
-      ?? runtimes.find(rt => rt.status === 'online')
-      ?? runtimes[0];
+    const selected = runtimes.find(rt => rt.id === selection.runtimeId);
+    if (selected) return selected;
+    return runtimes.find(rt => rt.status === 'online' && rt.id !== DESKTOP_LOCAL_RUNTIME_ID)
+      ?? runtimes.find(rt => rt.id !== DESKTOP_LOCAL_RUNTIME_ID);
   }, [runtimes, selection.runtimeId]);
 
   const cloudDisklessMode = useCloudDisklessMode();

@@ -74,7 +74,7 @@ function resolveTextSlotMediaFallback(
     return { providerId: "nanobanana", modalities: ["image"] };
   }
   if (slot.protocol === "aihubmix") {
-    return { providerId: "aihubmix", modalities: ["image", "video", "audio"] };
+    return { providerId: "aihubmix", modalities: ["image", "audio"] };
   }
   if (slot.protocol === "senseaudio") {
     return { providerId: "senseaudio", modalities: ["image", "audio"] };
