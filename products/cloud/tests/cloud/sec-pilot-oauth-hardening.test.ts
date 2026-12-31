@@ -213,6 +213,7 @@ describe('Step 2 P0 Cloud Security Hardening (R2-H1, R2-H2, R2-H3)', () => {
       '/account',
       createAccountRoutes({
         config,
+        cloudTools: [],
         authStore: store,
         cache,
         gateway: { listMediaModels: async () => [] } as never,

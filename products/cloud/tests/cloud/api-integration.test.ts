@@ -28,8 +28,9 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import sharp from 'sharp';
+import { apiUrl } from '../../shared/api-paths.ts';
 import { cloudPhase1Tools } from '../../shared/cloud-phase1-tools.ts';
-import { isIntegrationInfo } from '../../shared/integration.ts';
+import { isIntegrationInfo, type IntegrationInfo } from '../../shared/integration.ts';
 import {
   InMemoryAuthCache,
   InMemoryAuthStore,
@@ -2940,6 +2941,30 @@ describe('Cloud API Entrypoint — Auth Isolation & First-Access Welcome Bootstr
     assert.equal(mcp.status, 401, 'the turn token is checked, not refused as an external Agent');
     assert.notEqual((await mcp.json()).code, 'EXTERNAL_AGENT_UNAVAILABLE');
   });
+
+  for (const enabled of [true, false]) {
+    it(`keeps integration tool names consistent with HTML Explore ${enabled ? 'on' : 'off'}`, async () => {
+      const unexpectedTicketAccess = () => { throw new Error('Discovery should not access upload tickets'); };
+      const { app } = createApiFixture({
+        config: { HTML_COMMUNITY_ENABLED: String(enabled), S3_BUCKET: 'test-bucket' },
+        deps: { chatTickets: { set: unexpectedTicketAccess, get: unexpectedTicketAccess, getdel: unexpectedTicketAccess } },
+      });
+
+      async function toolNames(path: string) {
+        const res = await app.request(path);
+        assert.equal(res.status, 200, path);
+        const info: IntegrationInfo = await res.json();
+        assert.ok(isIntegrationInfo(info));
+        return info.tools.map(tool => tool.name);
+      }
+
+      const publicTools = await toolNames('/connect/integration');
+      assert.equal(publicTools.includes('opendesign_publish'), enabled);
+      assert.deepEqual(await toolNames(apiUrl('account/integration')), publicTools);
+      assert.deepEqual(await toolNames(apiUrl('integration')), publicTools);
+    });
+  }
+
   it('enforces AUTH_MODE=oidc on protected APIs, rejects browser cookie on /mcp, and accepts PAT Bearer', async () => {
     const fixture = createApiFixture({ config: { AUTH_MODE: 'oidc' } });
     const { app, authStore, pgClient } = fixture;

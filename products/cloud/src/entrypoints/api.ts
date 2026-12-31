@@ -5564,6 +5564,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   const accountRoutes = createAccountRoutes({
     logger,
     config,
+    cloudTools,
     authStore,
     gateway,
     amrIdentity,
