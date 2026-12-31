@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { getEventListeners } from 'node:events';
+import { setImmediate } from 'node:timers/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { drizzle } from 'drizzle-orm/pg-proxy';
 import { runWithMotionProjectScope } from '../../gateway/cloud/motion-projects.ts';
@@ -15,7 +17,7 @@ import { createExportRoutes } from '../../src/routes/exports.ts';
 import { extractExportVerificationDurationSec } from '../../shared/export-spec.ts';
 import type { SuperAgentArtifact } from '../../shared/super-agent.ts';
 import { resolveMotionDeliverableMeta } from '../../src/services/motion-deliverables.ts';
-import { ExportService } from '../../src/services/export-service.ts';
+import { ExportService, type ExportServiceDeps } from '../../src/services/export-service.ts';
 import { CloudError } from '../../src/contracts/errors.ts';
 import {
   exportArchiveJobId,
@@ -316,6 +318,136 @@ describe('export archive: POST /exports/:jobId/archive', () => {
   });
 });
 
+
+describe('Bounded export status reads', () => {
+  const ctx = { workspaceId: WID, userId: UID } as AuthContext;
+  const running = {
+    id: EXPORT_V1, workspaceId: WID, projectId: UID, state: 'running', createdAt: new Date(), updatedAt: new Date(),
+  };
+  const options = { projectId: UID, waitMs: 60_000 };
+
+  function fixture(rows: unknown[][], subscribe?: ExportServiceDeps['eventBus']['subscribe']) {
+    const { db, selectConditions } = fakeDb(rows);
+    let notify: (payload: unknown) => void;
+    let reconnect: (() => void) | undefined;
+    const calls = { subscribed: 0, released: 0 };
+    const eventBus: ExportServiceDeps['eventBus'] = {
+      publish: async () => 0,
+      subscribe: async (channel, listener) => {
+        calls.subscribed++;
+        notify = payload => listener(payload, channel);
+        if (subscribe) return subscribe(channel, listener);
+        return async () => { calls.released++; };
+      },
+      onReconnect: listener => {
+        reconnect = listener;
+        return () => { reconnect = undefined; };
+      },
+    };
+    const service = new ExportService({ db, eventBus } as ExportServiceDeps);
+    return {
+      service, calls, selectConditions,
+      emit: (state: string, workspaceId = WID) => notify({ jobId: EXPORT_V1, workspaceId, state }),
+      reconnect: () => reconnect?.(),
+      listening: () => !!reconnect,
+    };
+  }
+
+  it('skips subscriptions for immediate reads, pre-aborted calls and terminal jobs', async () => {
+    for (const [state, input] of [
+      ['running', {}], ['running', { waitMs: 0 }], ['running', { ...options, signal: AbortSignal.abort() }],
+      ['completed', options], ['failed', options], ['cancelled', options],
+    ] as const) {
+      const { service, calls } = fixture([[{ ...running, state }], []]);
+      assert.equal((await service.waitForExport(ctx, EXPORT_V1, input)).state, state);
+      assert.equal(calls.subscribed, 0);
+    }
+  });
+
+  it('checks ownership before subscribing', async () => {
+    const { service, calls } = fixture([[running]]);
+    await assert.rejects(service.waitForExport(ctx, EXPORT_V1, { ...options, projectId: WID }), { code: 'EXPORT_NOT_FOUND' });
+    assert.equal(calls.subscribed, 0);
+  });
+
+  for (const state of ['completed', 'failed', 'cancelled']) {
+    it(`wakes on ${state} and reads the authoritative record, including any pending archive`, async () => {
+      const f = fixture([[running], [running], [{ ...running, state }], [archiveRow('queued')]]);
+      const signal = new AbortController().signal;
+      const pending = f.service.waitForExport(ctx, EXPORT_V1, { ...options, signal });
+      await setImmediate();
+      f.emit('running');
+      f.emit('completed', 'another-workspace');
+      await setImmediate();
+      assert.equal(f.selectConditions.length, 2);
+      f.emit(state);
+      const result = await pending;
+      assert.equal(result.state, state);
+      assert.equal(result.archive?.state, state === 'completed' ? 'queued' : undefined);
+      assert.deepEqual(f.calls, { subscribed: 1, released: 1 });
+      assert.equal(f.listening(), false);
+      assert.equal(getEventListeners(signal, 'abort').length, 0);
+    });
+  }
+
+  it('catches completion before subscription acknowledgement without needing an event', async () => {
+    const f = fixture([[running], [{ ...running, state: 'completed' }], [archiveRow('running')]]);
+    const result = await f.service.waitForExport(ctx, EXPORT_V1, options);
+    assert.equal(result.state, 'completed');
+    assert.equal(result.archive?.state, 'running');
+    assert.equal(f.calls.released, 1);
+  });
+
+  it('caps the wait at 60 seconds and returns fresh progress on timeout', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const f = fixture([[running], [running], [{ ...running, progress: 73 }]]);
+    const pending = f.service.waitForExport(ctx, EXPORT_V1, { ...options, waitMs: 90_000 });
+    await setImmediate();
+    t.mock.timers.tick(59_999);
+    await setImmediate();
+    assert.equal(f.calls.released, 0);
+    t.mock.timers.tick(1);
+    assert.equal((await pending).progress, 73);
+    assert.equal(f.calls.released, 1);
+  });
+
+  it('stops on abort or reconnect and releases the live subscription', async () => {
+    for (const reason of ['abort', 'reconnect']) {
+      const f = fixture([[running], [running], [running]]);
+      const controller = new AbortController();
+      const pending = f.service.waitForExport(ctx, EXPORT_V1, { ...options, signal: controller.signal });
+      await setImmediate();
+      if (reason === 'abort') controller.abort();
+      else f.reconnect();
+      assert.equal((await pending).state, 'running');
+      assert.equal(f.calls.released, 1);
+      assert.equal(f.listening(), false);
+      assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+    }
+  });
+
+  it('falls back to a scoped read on subscription failure and propagates lost ownership', async () => {
+    const failed = fixture([[running], [{ ...running, state: 'failed' }]], async () => { throw new Error('offline'); });
+    assert.equal((await failed.service.waitForExport(ctx, EXPORT_V1, options)).state, 'failed');
+    const moved = fixture([[running], [{ ...running, projectId: WID }]]);
+    await assert.rejects(moved.service.waitForExport(ctx, EXPORT_V1, options), { code: 'EXPORT_NOT_FOUND' });
+    assert.equal(moved.calls.released, 1);
+  });
+
+  it('releases a late subscription even if the bus stalls past timeout and rejects cleanup', async t => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const ack = Promise.withResolvers<() => Promise<void>>();
+    const f = fixture([[running], [running]], () => ack.promise);
+    const pending = f.service.waitForExport(ctx, EXPORT_V1, { ...options, waitMs: 25 });
+    await setImmediate();
+    t.mock.timers.tick(25);
+    assert.equal((await pending).state, 'running');
+    let released = 0;
+    ack.resolve(async () => { released++; throw new Error('disconnected'); });
+    await setImmediate();
+    assert.equal(released, 1);
+  });
+});
 
 describe('Motion deliverable metadata', () => {
   const owner = { workspaceId: WID, userId: UID };

@@ -260,10 +260,13 @@ const buildPilotTools = (community: boolean, agent = false): readonly KernelTool
   ),
   buildScopedKernelTool(
     'opendesign_project_read',
-    'Read workspace projects without mutating state. Game: action=list lists mounted conversation games, action=get reads a mounted game and file inventory, action=versions returns current Shelf revision info. Design: action=list lists mounted conversation design projects, action=get with projectId returns mount and access. Motion: action=list|get|versions lists projects, reads metadata/files/exportJobId/workId, or lists saved versions. TV: action=list lists projects, action=get returns <=250B compact summary or 1-hop neighborhood with nodeId, action=outputs returns generated node media URLs and error states. Pass studio="tv", projectId and output assetId to opendesign_present.',
+    'Read workspace projects without mutating state. Game: action=list lists mounted conversation games, action=get reads a mounted game and file inventory, action=versions returns current Shelf revision info. Design: action=list lists mounted conversation design projects, action=get with projectId returns mount and access. Motion: list projects, get metadata/files/workId or exportJobId (waitMs optional, capped at 60s), versions lists saved versions. TV: action=list lists projects, action=get returns <=250B compact summary or 1-hop neighborhood with nodeId, action=outputs returns generated node media URLs and error states. Pass studio="tv", projectId and output assetId to opendesign_present.',
     ['canvasId', 'nodeId', 'sessionId', 'trashed', 'cursor', 'limit', 'exportJobId', 'workId', 'expectedRevision'],
     { action: ['get', 'list', 'versions', 'outputs'] },
-    { studios: ['game', 'design', 'motion', 'tv'], projectIdRequired: false },
+    {
+      studios: ['game', 'design', 'motion', 'tv'], projectIdRequired: false,
+      extraProperties: { waitMs: { type: 'integer', minimum: 0 } },
+    },
   ),
   buildScopedKernelTool(
     'opendesign_file_read',

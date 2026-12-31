@@ -1003,6 +1003,15 @@ export function preparePilotMotionOperation(
   switch (name) {
     case 'opendesign_project_read': {
       const action = String(input.action ?? '');
+      const { waitMs } = input;
+      if (waitMs !== undefined) {
+        if (typeof waitMs !== 'number' || !Number.isSafeInteger(waitMs) || waitMs < 0) {
+          throw new ToolInputError('waitMs must be a non-negative integer.', 'waitMs', 'invalid_format');
+        }
+        if (waitMs > 0 && (action !== 'get' || typeof input.exportJobId !== 'string' || !input.exportJobId.trim())) {
+          throw new ToolInputError('Positive waitMs requires action=get and exportJobId.', 'waitMs', 'invalid_combination');
+        }
+      }
       if (action === 'list') {
         if (input.projectId !== undefined) {
           throw new ToolInputError(
@@ -1072,6 +1081,7 @@ export function preparePilotMotionOperation(
               ...(typeof input.sessionId === 'string' ? { sessionId: input.sessionId } : {}),
               ...(typeof input.workId === 'string' ? { workId: input.workId } : {}),
               ...(typeof input.exportJobId === 'string' ? { exportJobId: input.exportJobId } : {}),
+              ...(waitMs ? { waitMs } : {}),
               ...(typeof input.expectedRevision === 'string' ? { expectedRevision: input.expectedRevision } : {}),
             });
             return 'inlineWork' in res

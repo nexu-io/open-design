@@ -56,7 +56,7 @@ export interface ExportServiceDeps {
   readonly storage: StoragePort;
   readonly queues: Pick<QueueService, 'enqueueRenderExport' | 'renderExport' | 'enqueueMediaIngest'>;
   readonly eventBus: Pick<RedisEventBus, 'publish' | 'subscribe'> &
-    Partial<Pick<RedisEventBus, 'getRenderWorkersHealth'>>;
+    Partial<Pick<RedisEventBus, 'getRenderWorkersHealth' | 'onReconnect'>>;
   readonly presignGetTtlSec?: number;
   readonly cloudTracking?: CloudTrackingHandle;
   readonly surface?: StabilitySurface;
@@ -261,8 +261,7 @@ export class ExportService {
   private readonly db: Database;
   private readonly storage: StoragePort;
   private readonly queues: Pick<QueueService, 'enqueueRenderExport' | 'renderExport' | 'enqueueMediaIngest'>;
-  private readonly eventBus: Pick<RedisEventBus, 'publish' | 'subscribe'> &
-    Partial<Pick<RedisEventBus, 'getRenderWorkersHealth'>>;
+  private readonly eventBus: ExportServiceDeps['eventBus'];
   private readonly presignGetTtlSec: number;
   private readonly cloudTracking?: CloudTrackingHandle;
   private readonly surface: StabilitySurface;
@@ -852,6 +851,42 @@ export class ExportService {
       throw new CloudError('EXPORT_NOT_FOUND', 'Export job not found in this project', { status: 404 });
     }
     return (await this.withArchives(ctx.workspaceId, [job]))[0];
+  }
+
+  /** Progress is a wake-up hint. Only a scoped read can report the export and its library archive. */
+  async waitForExport(
+    ctx: AuthContext,
+    jobId: string,
+    { projectId, waitMs = 0, signal }: { projectId?: string; waitMs?: number; signal?: AbortSignal } = {},
+  ): Promise<ExportJobRecord> {
+    const read = () => this.getExport(ctx, jobId, { projectId });
+    const initial = await read();
+    if (!(waitMs > 0) || TERMINAL_JOB_STATES.has(initial.state) || signal?.aborted) return initial;
+
+    const { promise: wake, resolve } = Promise.withResolvers<void>();
+    const stop = () => resolve();
+    const subscription = this.subscribeJobProgress(jobId, (event) => {
+      if (event.workspaceId === ctx.workspaceId && event.jobId === jobId && TERMINAL_JOB_STATES.has(event.state)) stop();
+    }).catch(() => undefined);
+    const timer = setTimeout(stop, Math.min(waitMs, 60_000));
+    let removeReconnect: (() => void) | undefined;
+    try {
+      removeReconnect = this.eventBus.onReconnect?.(stop);
+      signal?.addEventListener('abort', stop, { once: true });
+      if (await Promise.race([subscription, wake])) {
+        // A transition between the initial read and the subscription acknowledgement has no live event.
+        const current = await read();
+        if (TERMINAL_JOB_STATES.has(current.state)) return current;
+        await wake;
+      }
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', stop);
+      removeReconnect?.();
+      // An ACK may arrive after timeout or abort. Release it even then, without waiting for Redis.
+      void subscription.then(unsubscribe => unsubscribe?.()).catch(() => {});
+    }
+    return read();
   }
 
   /** The export record alone, for operations on the export itself (download, delete). */

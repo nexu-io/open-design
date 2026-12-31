@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import type { AuthContext } from '../../src/contracts/auth.ts';
 import { PAT_SCOPES } from '../../src/contracts/auth.ts';
 import { parseConfig, type AppConfig } from '../../src/infra/config.ts';
+import { createMcpDomainPorts } from '../../src/entrypoints/api.ts';
 import { McpToolDispatcher } from '../../src/mcp/tool-dispatcher.ts';
 import { PILOT_RESERVED_MEDIA_TOOL_NAMES, PILOT_TURN_TOOL_NAMES, pilotTurnTools } from '../../src/mcp/pilot-turn-tools.ts';
 import { designCatalog } from '../../shared/design-catalog.ts';
@@ -105,6 +106,56 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
 
     const report = evaluateKernelGates(tools);
     assert.equal(report.ok, true, JSON.stringify(report.violations));
+  });
+
+  it('validates Motion waits and preserves the project response and presigned download', async () => {
+    const auth = makePilotAuth();
+    const projectId = 'p1';
+    const exportJobId = 'job1';
+    const job = { id: exportJobId, state: 'completed', archive: { state: 'queued' } };
+    const downloadUrl = 'https://example.test/video.mp4';
+    const calls: unknown[] = [];
+    let revision = 'a'.repeat(64);
+    const ports = createMcpDomainPorts({
+      workspace: { getProject: async () => ({ id: projectId, revision, currentVersionId: 'v1' }) },
+      files: { listFiles: async () => [] },
+      assetNames: { readAssetNames: async () => ({ assetNames: {} }) },
+      exports: {
+        getExport: async (...args: unknown[]) => { calls.push(['get', ...args]); return job; },
+        waitForExport: async (...args: unknown[]) => {
+          calls.push(['wait', ...args]);
+          revision = 'b'.repeat(64);
+          return job;
+        },
+        presignExportFile: async (...args: unknown[]) => { calls.push(['sign', ...args]); return { url: downloadUrl }; },
+      },
+    } as unknown as Parameters<typeof createMcpDomainPorts>[0]);
+    const dispatcher = new McpToolDispatcher(makeStatelessCloudConfig(), ports);
+    const read = (args: Record<string, unknown>) => dispatcher.dispatch('opendesign_project_read',
+      { studio: 'motion', action: 'get', projectId, ...args }, { auth, supportsMcpAppsUi: false });
+
+    for (const args of [
+      { waitMs: 1 }, { waitMs: 1, exportJobId: ' ' }, { waitMs: 1, action: 'versions', exportJobId },
+      { waitMs: -1, exportJobId }, { waitMs: 0.5, exportJobId }, { waitMs: 'slow', exportJobId },
+    ]) {
+      const response = await read(args);
+      assert.equal(response.isError, true, JSON.stringify(args));
+      assert.match(JSON.stringify(response.structuredContent), /INVALID_ARGUMENT/);
+    }
+    assert.equal(calls.length, 0);
+    for (const waitMs of [undefined, 0, 250, 90_000]) {
+      const result = await read({ exportJobId, ...(waitMs === undefined ? {} : { waitMs }) });
+      assert.notEqual(result.isError, true, JSON.stringify(result.structuredContent));
+      assert.deepEqual(result.structuredContent?.exportJob, { ...job, downloadUrl });
+      assert.equal(result.structuredContent?.revision, revision);
+      assert.deepEqual(calls.splice(0), [
+        [waitMs ? 'wait' : 'get', auth, exportJobId, waitMs ? { projectId, waitMs } : { projectId }],
+        ['sign', auth, exportJobId, { disposition: 'inline' }],
+      ]);
+    }
+    revision = 'a'.repeat(64);
+    const conflict = await read({ exportJobId, waitMs: 1, expectedRevision: revision });
+    assert.match(JSON.stringify(conflict.structuredContent), /VERSION_CONFLICT/);
   });
 
   it('serves stateless read-only Design Catalog entries via opendesign_catalog without APP_DATA_DIR', async () => {

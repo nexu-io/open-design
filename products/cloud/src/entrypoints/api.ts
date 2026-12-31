@@ -2053,14 +2053,18 @@ export function createMcpDomainPorts(deps: {
           };
         }
 
-        let project = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
-        if (typeof args.expectedRevision === 'string' && project.revision !== args.expectedRevision) {
-          throw new CloudError('VERSION_CONFLICT', 'Project revision does not match expectedRevision', {
-            status: 409,
-            applied: false,
-            details: { currentRevision: project.revision, currentVersionId: project.currentVersionId },
-          });
-        }
+        const readProject = async () => {
+          const project = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
+          if (typeof args.expectedRevision === 'string' && project.revision !== args.expectedRevision) {
+            throw new CloudError('VERSION_CONFLICT', 'Project revision does not match expectedRevision', {
+              status: 409,
+              applied: false,
+              details: { currentRevision: project.revision, currentVersionId: project.currentVersionId },
+            });
+          }
+          return project;
+        };
+        let project = await readProject();
 
         if (args.inspect) {
           const query = args.inspect as { compositionPath: string; offset?: number; limit?: number };
@@ -2090,14 +2094,14 @@ export function createMcpDomainPorts(deps: {
           }
           project = head; // A retained export or pagination snapshot can advance the version ID with identical bytes.
         }
-        const projectState = {
-          projectId, sessionId: project.sessionId, project, revision: project.revision,
-          currentVersionId: project.currentVersionId,
-          version: { versionId: project.currentVersionId, versionNumber: project.currentVersionNumber },
-        };
         let exportJob: Record<string, unknown> | undefined;
         if (typeof args.exportJobId === 'string') {
-          const job = await deps.exports.getExport(auth, args.exportJobId, { projectId });
+          const waitMs = typeof args.waitMs === 'number' && args.waitMs > 0 ? args.waitMs : 0;
+          const job = waitMs
+            ? await deps.exports.waitForExport(auth, args.exportJobId, { projectId, waitMs })
+            : await deps.exports.getExport(auth, args.exportJobId, { projectId });
+          // A long wait may span edits. Refresh the guards before reading the file inventory.
+          if (waitMs) project = await readProject();
           let downloadUrl: string | undefined;
           if (job.state === 'completed') {
             const presigned = await deps.exports
@@ -2108,6 +2112,11 @@ export function createMcpDomainPorts(deps: {
           exportJob = { ...job, ...(downloadUrl ? { downloadUrl } : {}) };
         }
 
+        const projectState = {
+          projectId, sessionId: project.sessionId, project, revision: project.revision,
+          currentVersionId: project.currentVersionId,
+          version: { versionId: project.currentVersionId, versionNumber: project.currentVersionNumber },
+        };
         let inlineWork: Record<string, unknown> | undefined;
         if (typeof args.workId === 'string') {
           const round = await deps.workRounds.get(auth, project.id, args.workId);
