@@ -142,11 +142,12 @@ Approve any packages that appear in the list (commonly `better-sqlite3`, `electr
 pnpm install
 ```
 
-> **Expected on Windows native:** `better-sqlite3` does not publish a win32
-> prebuilt binary for Node 24, so `pnpm install` compiles it from source with
-> node-gyp (often around two minutes). Install Visual Studio Build Tools 2022
-> or newer as described in step 4 *before* running `pnpm install`. Compilation
-> output by itself is not a Node-version incompatibility.
+> **Compiling on Windows native:** The pinned `better-sqlite3` version offers
+> [Node 24 Windows x64 and arm64 prebuilds](https://github.com/WiseLibs/better-sqlite3/releases/expanded_assets/v12.10.0).
+> If a matching binary is unavailable or cannot be downloaded, installation
+> can fall back to source compilation with node-gyp. If that happens, use the
+> Visual Studio Build Tools setup in step 4 and retry. Compilation output by
+> itself does not indicate a Node-version incompatibility.
 
 ---
 
@@ -240,7 +241,6 @@ pnpm -v
 where.exe pnpm
 where.exe node
 where.exe opencode
-corepack --version
 python --version   # or py --version
 Get-ExecutionPolicy -List
 ```
@@ -251,11 +251,12 @@ If you want a double-click entry point on Windows, create a `launch.bat` file in
 
 ```bat
 @echo off
-cd /d %~dp0
-corepack pnpm tools-dev run web
+cd /d "%~dp0" || exit /b 1
+call pnpm tools-dev run web
 ```
 
-That keeps the launcher on the supported `pnpm tools-dev run web` path while still giving you a one-click start.
+The launcher uses the `pnpm` installed in step 2; it does not require
+Corepack. The quoted path also works when the repository path contains spaces.
 
 ---
 
