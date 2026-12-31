@@ -4,6 +4,7 @@
 
 - **Windows** — You’ll see the OpenDesign logo instead of a blank window while Studio loads.
 - **Drafts** — Before you close a window, quit, switch accounts or restart for an update, OpenDesign checks with Studio to see whether your draft is saved. The check includes attachments even if you haven’t typed anything, as well as text you’re still composing. If Studio confirms your draft is saved, OpenDesign skips the warning unless you’re switching accounts and the draft is saved only on this device.
+- **Continue Last Project** — If a page stops responding while OpenDesign checks for unsaved work, you can now try again or quit. Before, the app could stay stuck.
 
 ## Crash and stability reports
 
