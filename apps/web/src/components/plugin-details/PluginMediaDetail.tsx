@@ -104,7 +104,35 @@ export function PluginMediaDetail({
   const pluginInfoLabel = localizePluginChrome(locale, 'pluginInfo');
   const query = resolvePluginQueryFallback(od.useCase?.query);
   const media = useMemo(() => readMedia(record), [record]);
-  const hasAsset = Boolean(media.poster || media.videoUrl || media.audioUrl);
+
+  // Remember WHICH poster the browser reported as failed (record + URL)
+  // rather than a bare flag: a dead host, a hotlink block or a decode error
+  // then swaps in the unavailable / glyph states below instead of leaving the
+  // browser's broken-image glyph — with the plugin title as alt text — in the
+  // middle of the preview pane (#3894). The gallery card has degraded this way
+  // since #2955; the detail stage never did.
+  //
+  // Keying on the pair means the failure clears itself the moment the stage
+  // shows something else — another plugin, or a preview the daemon
+  // repopulated after an offline flip — so a record never inherits the
+  // previous failure, and a modal that swaps records in place never paints a
+  // stale "unavailable" frame while a reset effect catches up. A failed image
+  // is removed from the DOM, so the same pair can't re-report the error.
+  const [failedPoster, setFailedPoster] = useState<{
+    id: string;
+    url: string;
+  } | null>(null);
+  const poster = media.poster !== null
+    && !(
+      failedPoster
+      && failedPoster.id === record.id
+      && failedPoster.url === media.poster
+    )
+    ? media.poster
+    : null;
+  // A poster that failed to load is not an asset the stage can show: an
+  // image-only plugin degrades to the same state a poster-less one gets.
+  const hasAsset = Boolean(poster || media.videoUrl || media.audioUrl);
 
   // Reset transient state when the active record swaps so the next
   // open never inherits the previous plugin's copied flag.
@@ -145,13 +173,14 @@ export function PluginMediaDetail({
         />
       ) : media.isAudio && media.audioUrl ? (
         <div className="plugin-media-stage__audio">
-          {media.poster ? (
+          {poster ? (
             <img
               className="plugin-media-stage__audio-poster"
-              src={media.poster}
+              src={poster}
               alt={localizedTitle}
               referrerPolicy="no-referrer"
               loading="lazy"
+              onError={() => setFailedPoster({ id: record.id, url: poster })}
             />
           ) : (
             <div
@@ -168,13 +197,14 @@ export function PluginMediaDetail({
             preload="none"
           />
         </div>
-      ) : media.poster ? (
+      ) : poster ? (
         <img
           className="plugin-media-stage__image"
-          src={media.poster}
+          src={poster}
           alt={localizedTitle}
           loading="lazy"
           referrerPolicy="no-referrer"
+          onError={() => setFailedPoster({ id: record.id, url: poster })}
         />
       ) : null}
     </div>
