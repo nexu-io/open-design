@@ -1835,3 +1835,39 @@ test('Open Feishu receipts and quota alerts require verified ownership across me
   await deliverReceipt(deps, { ...job, receiptId: 'rebound' }, adapter);
   assert.equal(sent.length, 2);
 });
+
+test('Private receipt rechecks the binding inside the Feishu 429 retry loop', async () => {
+  const { deliverReceipt } = await import('../../src/channels/feishu-usage.ts');
+  for (const phase of ['replace', 'same-account', 'unchanged']) {
+    const store = makeMemoryStore();
+    const owner = { workspaceId: 'ws', ownerId: 'creator' };
+    const deps = { store, runner: makeStubRunner(), coordinator: createLocalChannelCoordinator(), publicOrigin: 'https://studio.example.test' };
+    const service = createChannelService({ ...deps, router: createChannelRouter(deps) });
+    const { channel: { id } } = await service.create(owner, {
+      platform: 'feishu', credentials: { appId: 'cli_429_' + phase, appSecret: 'mock' },
+    });
+    const channel = store.channels.get(id)!;
+    channel.config.ownerSenderId = 'ou_A';
+    channel.config.ownerBindingId = 'v1';
+    let posts = 0, success = 0;
+    await deliverReceipt({ ...deps, readUsage: async () => new Map([['media', '42']]),
+      fetchImpl: async url => {
+        if (String(url).includes('/messages?')) {
+          posts++;
+          if (posts === 1) {
+            if (phase !== 'unchanged') setTimeout(() => {
+              channel.config.ownerSenderId = phase === 'replace' ? 'ou_B' : 'ou_A';
+              channel.config.ownerBindingId = 'v2';
+            }, 1);
+            return new Response(null, { status: 429, headers: { 'retry-after': '0.02' } });
+          }
+          success++;
+        }
+        return Response.json({ code: 0, tenant_access_token: 'mock', data: { message_id: 'om_result' } });
+      },
+    }, { owner, channelId: id, botKey: channel.botUniqueKey, recipient: 'ou_A', senderId: 'ou_A', chatId: 'oc_group',
+      bindingId: 'v1', ids: ['media'], receiptId: phase });
+    assert.equal(posts, phase === 'unchanged' ? 2 : 1, phase);
+    assert.equal(success, phase === 'unchanged' ? 1 : 0, phase);
+  }
+});

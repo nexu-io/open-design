@@ -1,4 +1,4 @@
-import { notifyFeishuUsage, usageOriginKey } from './feishu-usage.ts';
+import { approvalSource, notifyFeishuUsage } from './feishu-usage.ts';
 import type { ChannelSessionRecord, ChannelSimulateResult } from '../../shared/channels.ts';
 import {
   recordChannelInbound,
@@ -490,13 +490,10 @@ export async function handleChannelSlashCommand(params: {
       runner.answerApproval(owner, approvalSessionId, targetApproval.id, cmd === 'approve'));
     if (ctx.durableCallbackHandled) return { handled: true, command: cmd, superAgentChatId: approvalSessionId, replies: [] };
     if (guard && !await guard.check()) return revoked;
-    let source = event;
-    if (!dryRun && event.platform === 'feishu' && event.chatType === 'group') {
-      const original = await coordinator.takeRequest?.(usageOriginKey(event, approvalSessionId, targetApproval.id))
-        .catch(() => null);
-      source = { ...event, senderId: original?.senderId ?? 'unknown', senderName: undefined };
-      if (cmd === 'approve') await notifyFeishuUsage(deps, owner, source, updated, adapter);
-    }
+    const source = await approvalSource(deps, event, approvalSessionId, targetApproval.id);
+    if (cmd === 'approve') await notifyFeishuUsage(deps, owner, source, updated, adapter, {
+      senderId: event.senderId, bindingId,
+    });
     const msg = await formatDirectTurnResult(deps, owner, source, updated, dryRun);
     if (guard && !await guard.check()) return revoked;
     const replies = await emitChannelReplies(deps, guard?.request ?? fetchImpl, channel, event, [msg], dryRun, adapter, updated.chatId);

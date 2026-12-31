@@ -1,4 +1,4 @@
-import { notifyFeishuUsage, prepareFeishuBillingAlert } from './feishu-usage.ts';
+import { approvalSource, notifyFeishuUsage, prepareFeishuBillingAlert } from './feishu-usage.ts';
 import { matchesPrivateBinding } from './types.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
@@ -1118,9 +1118,11 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
               () => turnJobs.heartbeat?.(job.id), binding) : initial;
           });
           await checkApproval();
+          const source = approvalCtx
+            ? await approvalSource(routerDeps, event, payload.chatId, payload.approvalId) : event;
           if (approvalCtx) {
             const outbound = attachCallbackInteractionMeta(
-              finalizeOutbound(await formatDirectTurnResult(routerDeps, payload.owner, event, result, false)),
+              finalizeOutbound(await formatDirectTurnResult(routerDeps, payload.owner, source, result, false)),
               approvalCtx, true,
             );
             await checkApproval();
@@ -1130,6 +1132,11 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
             });
           }
           await turnJobs.completeJob?.(job.id, result);
+          if (approvalCtx && payload.approved) {
+            await notifyFeishuUsage(routerDeps, payload.owner, source, result, undefined, {
+              senderId: approvalCtx.senderId, bindingId: approvalCtx.contextMeta?.ownerBindingId,
+            });
+          }
           return;
         }
         case 'deploy_publish': {

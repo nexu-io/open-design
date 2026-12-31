@@ -1,3 +1,4 @@
+import { guardOwnerDelivery } from './owner-delivery.ts';
 import { UnrecoverableError } from 'bullmq';
 import { createHash } from 'node:crypto';
 import { feishuAdapter, feishuBaseUrl, getFeishuTenantToken } from './adapters/feishu.ts';
@@ -203,6 +204,12 @@ export async function prepareFeishuBillingAlert(
       card.contextMeta.billingAction = action;
       return;
     }
+    const bindingId = latest.config.ownerBindingId;
+    const guard = guardOwnerDelivery(request, async () => {
+      const live = await deps.store.getByOwner(owner, event.channelId);
+      return !!live?.enabled && live.botUniqueKey === latest.botUniqueKey
+        && live.config.ownerBindingId === bindingId && uniqueRecipient(live) === recipient;
+    });
     await adapter.sendMessage(latest, {
       chatId: recipient, contextMeta: { receiveIdType: 'open_id', billingAlert: true },
       forceCard: true, cardTone: 'info',
@@ -210,7 +217,7 @@ export async function prepareFeishuBillingAlert(
       text: (daily ? (zh ? '今天的创作额度已用完。' : 'The daily creation limit has been reached.')
         : (zh ? '当前积分不足，群成员暂时无法继续创作。' : 'Group members cannot continue due to insufficient credits.'))
         + '\n' + action,
-    }, request);
+    }, guard.request);
   } catch {
     if (claimed) await deps.coordinator.releaseEventDedup?.(event.channelId, key).catch(() => {});
     deps.logger?.warn('Feishu owner alert unavailable', { channelId: event.channelId });
@@ -279,21 +286,32 @@ export async function deliverReceipt(
   const channel = await active();
   if (!channel) return;
   const zh = channel.config.domain !== 'lark';
+  const guard = guardOwnerDelivery(deps.fetchImpl ?? fetch, async () => !!await active());
   try {
     await adapter.sendMessage(channel, {
       chatId: recipient, contextMeta: { receiveIdType: 'open_id', receiptId }, forceCard: true, cardTone: 'info',
       title: (zh ? '群聊创作积分明细' : 'Group creation charge') + (group ? ' · ' + group : ''),
       text: receiptText(zh, known || member?.name || '', self, total.toString(), job.work),
-    }, deps.fetchImpl ?? fetch);
+    }, guard.request);
   } catch {
+    if (guard.revoked) return;
     // An accepted POST may have lost its response. A retry could duplicate the private notice.
     console.warn('Feishu receipt delivery unconfirmed', { channelId, receiptId });
   }
 }
 
+export async function approvalSource(
+  deps: ChannelRouterDeps, event: InboundChannelEvent, chatId: string, approvalId: string,
+): Promise<InboundChannelEvent> {
+  if (event.platform !== 'feishu' || event.chatType !== 'group') return event;
+  const original = await deps.coordinator.takeRequest?.(usageOriginKey(event, chatId, approvalId)).catch(() => null);
+  return { ...event, senderId: original?.senderId ?? 'unknown', senderName: undefined };
+}
+
 export async function notifyFeishuUsage(
   deps: ChannelRouterDeps, owner: ChannelOwner, event: InboundChannelEvent,
   result: ChannelSuperAgentTurnResult, adapter: Pick<ChannelAdapter, 'sendMessage'> = feishuAdapter,
+  approval?: { senderId: string; bindingId: unknown },
 ): Promise<void> {
   if (event.platform !== 'feishu' || event.chatType !== 'group' || result.state !== 'idle'
     || !result.mediaRequestIds?.length || (!deps.readUsage && !deps.queueUsage)) return;
@@ -302,7 +320,8 @@ export async function notifyFeishuUsage(
     const channel = await deps.store.getByOwner(owner, event.channelId);
     if (!channel?.enabled || channel.platform !== 'feishu') return;
     const recipient = uniqueRecipient(channel);
-    if (!recipient) return;
+    if (!recipient || (approval && (approval.senderId !== recipient
+      || approval.bindingId !== channel.config.ownerBindingId))) return;
     const receiptId = createHash('sha256').update(JSON.stringify([event.channelId, result.chatId,
       result.mediaTurnId || ids])).digest('hex').slice(0, 32);
     const job: ReceiptJob = {

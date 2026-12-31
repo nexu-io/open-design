@@ -2793,3 +2793,62 @@ test('Queued direct and Personal Agent approvals cannot execute or reply after F
     }
   }
 });
+
+test('Feishu manual approval has one durable group result and one original-author receipt on both sides of the sync timeout', async () => {
+  const { handleChannelSlashCommand } = await import('../../src/channels/router-commands.ts');
+  const { usageOriginKey } = await import('../../src/channels/feishu-usage.ts');
+  for (const delay of [0, 60]) {
+    const channel = makeTestChannel({ config: normalizeChannelConfig('feishu', {
+      accessPolicy: 'open', paidGenerationPolicy: 'ask', ownerSenderId: 'ou_A', ownerBindingId: 'v1',
+    }) });
+    const owner = { ownerId: channel.ownerId, workspaceId: channel.workspaceId };
+    const port = createInMemoryCloudTurnJobPort();
+    const bridge = createWorkerTurnJobBridge(port, { syncTimeoutMs: 20 });
+    const coordinator = createLocalChannelCoordinator();
+    const event = {
+      channelId: channel.id, platform: 'feishu' as const, chatId: 'oc_group', threadKey: 'oc_group',
+      eventId: 'approve', senderId: 'ou_A', chatType: 'group' as const, isMentioned: true, text: '/approve',
+      interactionAction: { kind: 'approve' as const, sessionId: 'chat', targetId: 'paid' },
+    };
+    await coordinator.saveRequest!(usageOriginKey(event, 'chat', 'paid'), { ...event, senderId: 'ou_author' }, 300);
+    let approvals = 0, sends = 0;
+    const receipts: import('../../src/channels/feishu-usage.ts').ReceiptJob[] = [];
+    const store = { getByOwner: async () => channel, getByIdPublic: async () => channel };
+    const runner = { ...bridge.runner, getChat: async () => ({
+      chatId: 'chat', state: 'waiting' as const, assistantText: '', artifacts: [], approvals: [{ id: 'paid', title: 'Image' }],
+    }) };
+    const deps = { runner, coordinator, store: store as never, publicOrigin: 'https://studio.example.test',
+      queueUsage: async (job: typeof receipts[number]) => { receipts.push(job); } };
+    const fetchImpl: typeof fetch = async (url, init) => {
+      if (String(url).includes('/messages')) {
+        sends++;
+        assert.match(String(init?.body), /oc_group/);
+      }
+      return Response.json({ code: 0, tenant_access_token: 'mock', data: { message_id: 'om_result' } });
+    };
+    const handle = createTurnJobConsumerHandler({
+      turnJobs: port, routerDeps: deps, sessions: {} as never,
+      runner: { ...runner, answerApproval: async () => {
+        approvals++;
+        if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+        return { chatId: 'chat', state: 'idle', assistantText: 'image ready', artifacts: [], approvals: [], mediaRequestIds: ['paid-media'] };
+      } },
+    });
+    const reply = await handleChannelSlashCommand({ deps, fetchImpl, owner, channel, event, cmd: 'approve', cmdArgs: 'paid',
+      existingSession: null, dryRun: false, isCollaborator: false, adapter: getChannelAdapter('feishu') });
+    assert.deepEqual(reply?.replies, []);
+    const job = (await port.claimNextJob!())!;
+    await handle(job);
+    assert.equal((await port.getJob!(job.id))?.status, 'completed');
+    const pending = await port.claimPendingCallbacks!(5);
+    assert.equal(pending.length, 1);
+    assert.equal(await deliverChannelCallback(pending[0]!, { turnJobs: port, store, workerId: 'test', fetchImpl }), 'delivered');
+    assert.equal(approvals, 1);
+    assert.equal(sends, 1);
+    assert.equal(receipts.length, 1);
+    assert.equal(receipts[0]!.recipient, 'ou_A');
+    assert.equal(receipts[0]!.senderId, 'ou_author');
+    assert.deepEqual(receipts[0]!.ids, ['paid-media']);
+    assert.equal((await port.claimPendingCallbacks!(5)).length, 0);
+  }
+});
