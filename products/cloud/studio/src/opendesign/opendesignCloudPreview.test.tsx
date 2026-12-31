@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { Blob as NodeBlob } from 'node:buffer';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -837,6 +838,86 @@ describe('OPEND-7989 source edit, externalRevision sync, reload, and version his
 
     return { container, renderWorkspace };
   }
+
+  it('provides only referenced project media to the opaque preview, including legacy octet-stream files', async () => {
+    const backend = createCloudBackendMock();
+    const version = backend.pushVersion('agent', [
+      '<video src="./assets/clip.MP4?v=1"></video><video src="/assets/clip.MP4"></video>',
+      '<audio><source src="assets/song.ogg"></audio>',
+      '<video src="../assets/unused.mp4"></video><video src="//outside.test/assets/unused.mp4"></video>',
+      '<video src="assets/missing.mp4"></video><!-- <video src="assets/unused.mp4"></video> -->',
+    ].join(''));
+    for (const path of ['assets/clip.MP4', 'assets/song.ogg', 'assets/unused.mp4']) {
+      version.files_manifest.push({
+        path, sizeBytes: 50 * 1024 * 1024, blobSha256: 'a'.repeat(64),
+        contentType: path.endsWith('.ogg') ? 'audio/ogg' : 'application/octet-stream',
+      });
+    }
+    const reads: URL[] = [];
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input), location.href);
+      const file = url.searchParams.get('filePath');
+      if (file && file !== 'index.html') {
+        reads.push(url);
+        // Node's MessagePort can structured-clone a native Blob, unlike happy-dom's Blob.
+        const response = new Response();
+        response.blob = async () => new NodeBlob([new Uint8Array([1, 2, 3])], { type: 'application/octet-stream' });
+        return response;
+      }
+      return backend.mockFetch(input, init);
+    });
+    const { container, renderWorkspace } = createWorkspace(backend);
+    await renderWorkspace('2:100', 0);
+    const frame = container.querySelector('iframe')!;
+    expect(frame.getAttribute('sandbox')).toBe('allow-scripts');
+    expect(frame.srcdoc).toContain('media-src data: blob:');
+    expect(frame.srcdoc).not.toMatch(/data:(video|audio)\//);
+    const initialSrcDoc = frame.srcdoc;
+    const doc = new DOMParser().parseFromString(initialSrcDoc, 'text/html');
+    expect(doc.querySelector('video')?.getAttribute('src')).toBeNull();
+    const script = doc.querySelector('script[data-od-preview-media]');
+    expect(script).not.toBeNull();
+
+    // happy-dom does not run srcdoc. Exercise the injected receiver and the Studio sender together.
+    const events = new EventTarget();
+    const blobs: Blob[] = [];
+    const urls = {
+      createObjectURL(blob: Blob) { blobs.push(blob); return 'blob:null/' + blob.type; },
+      revokeObjectURL: vi.fn(),
+    };
+    const parent = {
+      postMessage(data: unknown, _origin: string, ports: MessagePort[]) {
+        const host = frame.ownerDocument.defaultView!;
+        const report = (overrides: MessageEventInit = {}) => host.dispatchEvent(new MessageEvent('message', {
+          data, ports, source: frame.contentWindow, origin: 'null', ...overrides,
+        }));
+        report({ source: window });
+        report({ origin: 'https://outside.test' });
+        report({ data: { type: 'od:preview-media', id: 'stale' } });
+        expect(reads).toEqual([]);
+        report();
+      },
+    };
+    const run = new Function('document', 'parent', 'URL', 'addEventListener', script!.textContent!);
+    run(doc, parent, urls, events.addEventListener.bind(events));
+    events.dispatchEvent(new Event('DOMContentLoaded'));
+    await vi.waitFor(() => expect(blobs).toHaveLength(2));
+    expect(reads.map(url => url.searchParams.get('filePath')).sort()).toEqual(['assets/clip.MP4', 'assets/song.ogg']);
+    for (const url of reads) {
+      expect(url.pathname.split('/').at(-2)).toBe(backend.projectId);
+      expect(url.searchParams.get('versionId')).toBe(version.version_id);
+    }
+    expect(Array.from(doc.querySelectorAll('video')).slice(0, 2).map(el => el.getAttribute('src')))
+      .toEqual(['blob:null/video/mp4', 'blob:null/video/mp4']);
+    expect(doc.querySelector('audio source')?.getAttribute('src')).toBe('blob:null/audio/ogg');
+    expect(new Uint8Array(await blobs[0]!.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
+    await renderWorkspace('2:100', 0);
+    expect(container.querySelector('iframe')?.srcdoc).toBe(initialSrcDoc);
+    expect(reads).toHaveLength(2);
+    events.dispatchEvent(new Event('pagehide'));
+    expect(urls.revokeObjectURL).toHaveBeenCalledWith('blob:null/video/mp4');
+    expect(urls.revokeObjectURL).toHaveBeenCalledWith('blob:null/audio/ogg');
+  });
 
   it('uses a fresh isolated runner only for interactive previews when Studio supplies an origin', async () => {
     const backend = createCloudBackendMock();
