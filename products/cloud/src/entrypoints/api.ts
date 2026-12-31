@@ -403,6 +403,7 @@ import type { NodeLensClient } from '@powerformer/lens/node';
 import { createLogger, sanitizeLogErrorMessage, type CreateLoggerOptions, type Logger } from '../infra/logger.ts';
 import {
   createCloudNodeLens,
+  createIdentityFetch,
   lensLogContextProvider,
   lensRequestContextProvider,
 } from '../infra/node-lens.ts';
@@ -3816,12 +3817,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   const amrIdentity =
     deps.amrIdentity ??
     (config.AUTH_MODE === 'oidc'
-      ? amrIdentityClientFromAppConfig(
-          config,
-          authCache,
-          logger,
-          lens.createFetch({ spanNamePrefix: 'amr-identity' }),
-        )
+      ? amrIdentityClientFromAppConfig(config, authCache, logger, createIdentityFetch(lens))
       : undefined);
 
   const bridgeAmrPilotAuth = amrPilotAuthFromConfig(
