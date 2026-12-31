@@ -4,6 +4,7 @@ export const CAPABILITIES = {
   session_resume: true,
   session_cancel: true,
   structured_events: true,
+  image_paths: true,
 } as const;
 
 export type ModelCatalogEntry = {
@@ -29,6 +30,7 @@ export type ExecuteCommand = {
   request_id: string;
   cwd: string;
   prompt: string;
+  image_paths?: string[];
   resume_session_id?: string;
   model?: { provider: string; id: string };
   reasoning_effort?: string;
@@ -64,6 +66,9 @@ export function parseHostCommand(value: unknown): HostCommand {
   if (input.type !== 'execute' || !nonEmpty(input.cwd) || !nonEmpty(input.prompt) || !Array.isArray(input.mcp_servers)) {
     throw new Error('invalid execute command');
   }
+  if (input.image_paths !== undefined && (!Array.isArray(input.image_paths) || !input.image_paths.every(nonEmpty))) {
+    throw new Error('invalid image paths');
+  }
   const model = record(input.model);
   if (input.model !== undefined && (!model || !nonEmpty(model.provider) || !nonEmpty(model.id))) {
     throw new Error('invalid model selection');
@@ -80,6 +85,7 @@ export function parseHostCommand(value: unknown): HostCommand {
     request_id: input.request_id,
     cwd: input.cwd,
     prompt: input.prompt,
+    ...(input.image_paths === undefined ? {} : { image_paths: input.image_paths as string[] }),
     mcp_servers: input.mcp_servers,
     ...(input.resume_session_id === undefined ? {} : { resume_session_id: input.resume_session_id }),
     ...(model === null ? {} : { model: { provider: model.provider as string, id: model.id as string } }),

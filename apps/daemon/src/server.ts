@@ -16778,6 +16778,7 @@ export async function startServer({
         child,
         requestId: run.id,
         prompt: composed,
+        imagePaths: promptImagePaths.map((imagePath) => path.resolve(imagePath)),
         cwd: effectiveCwd,
         model: safeModel,
         reasoningEffort: safeReasoning,

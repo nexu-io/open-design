@@ -26,7 +26,12 @@ selection; cancelling does not select the agent or mutate the Harness profile.
 
 The probe prints exactly one JSON object. OpenDesign starts one short-lived
 `dsh --profile open-design --stdio` process per run; Harness session storage
-provides cold resume across later processes.
+provides cold resume across later processes. The profile advertises
+`capabilities.image_paths` and accepts an optional `image_paths` list of
+absolute, daemon-selected attachment paths on `execute`. Harness validates and
+stores those images as durable references before sending the user turn.
+The daemon never sends image paths to a profile that does not advertise this
+capability; its existing explicit setup flow can repair older profiles.
 
 The models command prints the provider-qualified catalog assembled by the
 user's Harness profile. OpenDesign refreshes this read-only catalog during

@@ -78,14 +78,14 @@ describe('DeepSeek Harness Windows carrier', () => {
     }
   });
 
-  it('marks an incompatible profile unavailable without exposing runtime output', async () => {
+  it.each(['bad-identity', 'legacy-profile'])('marks %s profile unavailable without exposing runtime output', async (mode) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'od-dsh-carrier-'));
     try {
       const carrier = writeFakeDshCarrier(dir);
       const detected = await detectAgent(deepseekHarnessAgentDef, {
         DSH_BIN: carrier,
         DSH_HOME: createProfileHome(dir),
-        OD_DSH_FAKE_MODE: 'bad-identity',
+        OD_DSH_FAKE_MODE: mode,
       });
       expect(detected.available).toBe(false);
       expect(detected.path).toBe(carrier);

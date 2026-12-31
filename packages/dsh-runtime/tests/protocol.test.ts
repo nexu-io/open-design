@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, test } from 'vitest';
@@ -26,6 +27,7 @@ describe('@open-design/dsh-runtime protocol', () => {
         session_resume: true,
         session_cancel: true,
         structured_events: true,
+        image_paths: true,
       },
     });
   });
@@ -52,6 +54,13 @@ describe('@open-design/dsh-runtime protocol', () => {
       type: 'cancel',
       request_id: 'run-1',
     });
+  });
+
+  test('preserves attached paths and rejects malformed image lists', () => {
+    const command = { v: 1, type: 'execute', request_id: 'run-1', cwd: '/project', prompt: 'look', mcp_servers: [], image_paths: ['/project/a.png', '/project/b.jpg'] };
+    assert.deepEqual(parseHostCommand(command), command);
+    assert.throws(() => parseHostCommand({ ...command, image_paths: [''] }), /image paths/);
+    assert.throws(() => parseHostCommand({ ...command, image_paths: [42] }), /image paths/);
   });
 
   test('emits a namespaced Harness model catalog', () => {
@@ -218,6 +227,57 @@ describe('@open-design/dsh-runtime protocol', () => {
     const frames = chunks.map((chunk) => JSON.parse(chunk) as { type: string; status?: string });
     assert.equal(frames.at(-1)?.type, 'result');
     assert.equal(frames.at(-1)?.status, 'cancelled');
+  });
+
+  test('delivers admitted image references alongside the user text', async () => {
+    const dir = mkdtempSync(resolve(tmpdir(), 'od-dsh-image-'));
+    const file = resolve(dir, 'sample.png');
+    const bytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lXcAAAAASUVORK5CYII=', 'base64');
+    writeFileSync(file, bytes);
+    const ref = { attachmentId: 'fixed-ref', mediaType: 'image/png', width: 1, height: 1, bytes: bytes.length };
+    const messages: unknown[] = [];
+    const frames: string[] = [];
+    let sessionEvent: (session: { id: unknown }, event: unknown) => void = () => {};
+    let saves = 0;
+    const ctx = {
+      agentDefaultModel: { currentSelection: () => ({ provider: 'deepseek-official', model: 'model' }) },
+      agents: { create: async ({ sessionId }: { sessionId: unknown }) => ({
+        agent: { session: { seq: 0 }, whenIdle: async () => {}, followup: async (message: unknown) => {
+          messages.push(message);
+          sessionEvent({ id: sessionId }, { seq: 1, type: 'turn/end', data: { reason: { kind: 'completed' } } });
+        } },
+        dispose: async () => {},
+      }) },
+      on: (_name: string, callback: typeof sessionEvent) => { sessionEvent = callback; return () => {}; },
+      sessions: { flush: async () => {} },
+      attachments: {
+        imageLimits: { maxImageBytes: 1024, maxMessageImageBytes: 1024, maxImagesPerMessage: 1 },
+        validateImage: async (input: { data: Uint8Array; mediaType: string }) => {
+          assert.deepEqual(Buffer.from(input.data), bytes);
+          assert.equal(input.mediaType, 'image/png');
+        },
+        saveImage: async () => { saves += 1; return ref; },
+      },
+    };
+    try {
+      const command = { v: 1 as const, type: 'execute' as const, request_id: 'image-run', cwd: dir, prompt: 'look',
+        image_paths: [file], mcp_servers: [] };
+      const output = { write: (chunk: string) => frames.push(chunk) };
+      await internals.execute(ctx as never, command, output, () => {}, new AbortController().signal);
+      assert.equal(messages.length, 1);
+      assert.deepEqual((messages[0] as { content: unknown }).content, [
+        { type: 'text', text: 'look' }, { type: 'image', attachment: ref },
+      ]);
+      assert.equal(JSON.parse(frames.at(-1)!).status, 'completed');
+      assert.equal(saves, 1);
+      // A second image exceeds the deployment's count limit; no partial message is sent.
+      await internals.execute(ctx as never, { ...command, image_paths: [file, file] }, output, () => {}, new AbortController().signal);
+      assert.equal(messages.length, 1);
+      assert.equal(saves, 1);
+      assert.equal(JSON.parse(frames.at(-1)!).status, 'failed');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test('cancels a resumed request during restore without starting its follow-up turn', async () => {

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { open } from 'node:fs/promises';
+import { basename, extname, isAbsolute } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
 import type { Context } from '@deepseek-ai/cordis';
@@ -9,6 +11,7 @@ import {
   type ModelSelectionRef,
 } from '@deepseek-ai/dsh-agent';
 import type {} from '@deepseek-ai/dsh-agent-default-model';
+import type { ImageMediaType, SaveImageAttachment } from '@deepseek-ai/dsh-attachment';
 import {
   createUserMessage,
   ReasoningEffortId,
@@ -34,6 +37,7 @@ export const inject = [
   'llm',
   'sessions',
   'sessionPersistence',
+  'attachments',
 ];
 
 const PLUGIN_VERSION = '0.1.0';
@@ -282,6 +286,62 @@ function emitSessionEvent(
   }
 }
 
+const imageMediaTypes: Readonly<Record<string, ImageMediaType>> = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+};
+
+async function readPromptImage(file: string, maxBytes: number): Promise<SaveImageAttachment> {
+  const mediaType = imageMediaTypes[extname(file).toLowerCase()];
+  if (!isAbsolute(file) || !mediaType) throw new Error('Invalid image attachment path or format.');
+  const handle = await open(file, 'r');
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile() || stat.size <= 0 || stat.size > maxBytes) {
+      throw new Error('Image attachment exceeds the supported size or is not a regular file.');
+    }
+    // Read at most the admitted size plus one byte; a changing file cannot bypass the byte limit.
+    const data = Buffer.alloc(stat.size + 1);
+    let offset = 0;
+    while (offset < data.length) {
+      const { bytesRead } = await handle.read(data, offset, data.length - offset, offset);
+      if (!bytesRead) break;
+      offset += bytesRead;
+    }
+    if (offset !== stat.size) throw new Error('Image attachment changed while reading.');
+    return { data: data.subarray(0, offset), mediaType, name: basename(file) };
+  } finally {
+    await handle.close();
+  }
+}
+
+async function promptContent(ctx: Context, request: ExecuteCommand, signal: AbortSignal): Promise<ContentBlock[]> {
+  const content: ContentBlock[] = [{ type: 'text', text: request.prompt }];
+  const paths = request.image_paths ?? [];
+  if (!paths.length) return content;
+  const limits = ctx.attachments.imageLimits;
+  if (paths.length > limits.maxImagesPerMessage) throw new Error('Too many image attachments.');
+  let remaining = limits.maxMessageImageBytes;
+  const images: SaveImageAttachment[] = [];
+  for (const file of paths) {
+    signal.throwIfAborted();
+    const image = await readPromptImage(file, Math.min(limits.maxImageBytes, remaining));
+    remaining -= image.data.length;
+    await ctx.attachments.validateImage(image);
+    images.push(image);
+  }
+  for (const image of images) {
+    signal.throwIfAborted();
+    const attachment = await ctx.attachments.saveImage(image);
+    content.push({ type: 'image', attachment });
+  }
+  signal.throwIfAborted();
+  return content;
+}
+
 async function execute(
   ctx: Context,
   request: ExecuteCommand,
@@ -367,8 +427,12 @@ async function execute(
     }
     firstSeq = handle.agent.session.seq + 1;
     disposeEvent = ctx.on('session/event', onSessionEvent);
+    const content: ContentBlock[] = request.image_paths?.length
+      ? await promptContent(ctx, request, signal)
+      : [{ type: 'text', text: request.prompt }];
+    signal.throwIfAborted();
     await handle.agent.followup(createUserMessage({
-      content: [{ type: 'text', text: request.prompt }],
+      content,
       source: { kind: 'user' },
     }));
     await handle.agent.whenIdle();
