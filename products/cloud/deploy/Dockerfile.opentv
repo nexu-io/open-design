@@ -27,8 +27,9 @@ RUN --mount=type=secret,id=npm_registry,required=false \
 WORKDIR /workspace
 COPY packages/opentv-contracts packages/opentv-contracts
 COPY packages/opentv-shared packages/opentv-shared
-COPY tracking/package.json tracking/
-COPY tracking/v2/policy-rejection.ts tracking/v2/media-failure.ts tracking/v2/
+COPY tracking/package.json tracking/standalone-v2-node.ts tracking/
+COPY tracking/v2/ tracking/v2/
+COPY shared/runtime-env.ts shared/tracking-runtime-config.ts shared/
 COPY services/opentv-api/tsconfig.server.json services/opentv-api/
 COPY services/opentv-api/deploy/tsconfig.json services/opentv-api/deploy/
 COPY services/opentv-api/server services/opentv-api/server

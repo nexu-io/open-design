@@ -20,6 +20,7 @@ import {
 import type { MediaObjects } from './objects.ts';
 import { withSandbox, type MediaConfig } from './runtime.ts';
 import { build, render, sculta } from './sculta.ts';
+import { trackOpenTvExportFinished, trackOpenTvWorkUsableReached } from '../../tracking-v2.ts';
 
 type AdaptStage = 'download' | 'probe' | 'frames' | 'encode' | 'read' | 'write' | 'publish';
 
@@ -155,6 +156,8 @@ const schema = z.discriminatedUnion('kind', [
     adaptFilm: z.boolean().optional(),
     writeToCanvas: z.boolean().optional(),
     standaloneExport: z.boolean().optional(),
+    actorAppUserId: id.optional(),
+    actorWorkspaceType: z.enum(['personal', 'team']).optional(),
     canvasId: id.optional(),
     nodeId: id.optional(),
     runId: id.optional(),
@@ -188,6 +191,7 @@ export function stitchProgressKey(workspaceId: string, jobId: string): string {
 
 export async function processMedia(db: Pool, store: MediaObjects, config: MediaConfig, input: MediaJob,
   retry = false, fetchFile = download, onProgress?: (update: StitchProgressUpdate) => void | Promise<void>) {
+  const startedAt = Date.now();
   const { workspaceId: ws, projectId, jobId } = envelope.parse(input);
   if (!!projectId !== !!jobId) throw new Error('Incomplete project job');
   const stitchMeta = input.kind === 'stitch' || input.kind === 'export'
@@ -358,12 +362,71 @@ export async function processMedia(db: Pool, store: MediaObjects, config: MediaC
       const sourceId = job.kind === 'adapt_analyze' ? job.sourceId : undefined;
       const save = () => publish(db, ws, outputs, binding, sourceId);
       const updatedCanvas = sourceId ? await prepare(sourceId, 'publish', s.signal, save) : await save();
+      if ((job.kind === 'stitch' || job.kind === 'export') && outputs.video?.blobSha256) {
+        let accountId = job.actorAppUserId;
+        if (!accountId) {
+          const ownerRow = await db
+            .query<{ owner_member_id?: string }>(
+              'SELECT owner_member_id FROM tv_projects WHERE workspace_id = $1 AND project_id = $2',
+              [ws, job.projectId],
+            )
+            .catch(() => ({ rows: [] as Array<{ owner_member_id?: string }> }));
+          accountId = ownerRow.rows[0]?.owner_member_id ?? undefined;
+        }
+        const trackingActor = {
+          accountId: accountId ?? null,
+          workspaceId: ws,
+          workspaceType: job.actorWorkspaceType ?? 'personal',
+          traceId: job.jobId,
+        };
+        trackOpenTvWorkUsableReached(trackingActor, {
+          workId: job.projectId,
+          usableSeq: 1,
+          verification: 'export_completed',
+          sinceCreatedMs: 0,
+        });
+        if (job.kind === 'export' || job.standaloneExport) {
+          trackOpenTvExportFinished(trackingActor, {
+            exportId: job.jobId,
+            workId: job.projectId,
+            format: 'mp4',
+            caller: 'user',
+            outcome: 'success',
+            durationMs: Date.now() - startedAt,
+          });
+        }
+      }
       // Migration 0003 stores status only. BullMQ carries the result manifest to consumers.
       return { workspaceId: ws, jobId, sourceId, outputs, metadata, ...(updatedCanvas ? { updatedCanvas } : {}) };
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Media processing failed';
     if (binding) await finish(db, binding, retry ? 'queued' : 'failed', { code: 'MEDIA_STITCH_FAILED', message });
+    if (
+      !retry &&
+      binding &&
+      (input.kind === 'export' || (input.kind === 'stitch' && input.standaloneExport === true))
+    ) {
+      trackOpenTvExportFinished(
+        {
+          accountId: input.actorAppUserId ?? null,
+          workspaceId: ws,
+          workspaceType: input.actorWorkspaceType ?? 'personal',
+          traceId: binding.jobId,
+        },
+        {
+          exportId: binding.jobId,
+          workId: binding.projectId,
+          format: 'mp4',
+          caller: 'user',
+          outcome: 'failure',
+          failureStage: 'render',
+          failureCode: 'ffmpeg_failed',
+          failureCategory: 'infra',
+          durationMs: Date.now() - startedAt,
+        },
+      );
+    }
     throw error;
   }
 }

@@ -15,7 +15,11 @@ import { slug } from '../tracking/core.ts';
 import { BundleBuildError, buildScenarioBundle } from './scenario-bundle.ts';
 import { summarizeRun } from './scenario-run-summary.ts';
 import type { ScenarioRecordStore } from '../src/contracts/scenario-store.ts';
-import { emitScenarioBundleExportFinished } from './scenario-export-tracking.ts';
+import {
+  emitScenarioBundleExportFinished,
+  emitScenarioWorkCreated,
+  emitScenarioWorkUsableReached,
+} from './scenario-export-tracking.ts';
 
 function safeScenarioSlug(value: string): string {
   return slug.test(value) ? value : 'other';
@@ -715,6 +719,11 @@ export class ScenarioRuns {
       const result = { run: computeDefaultBindings(run, scenario) };
       await this.writeReceipt('create', rid, inputHash, result);
       this.trackRun(run, 'create', 'success');
+      emitScenarioWorkCreated(this.dataDirectory, {
+        scenarioId: run.scenarioId,
+        workId: run.id,
+        createdAt: new Date(run.createdAt),
+      });
       return result;
     });
   }
@@ -1160,6 +1169,7 @@ export class ScenarioRuns {
       },
       run => {
         this.trackStep(run.scenarioId, input.stepId, 'add_iteration', 'success', run.steps[input.stepId]?.status);
+        emitScenarioWorkUsableReached(this.dataDirectory, run);
       },
     );
   }
@@ -1418,6 +1428,9 @@ export class ScenarioRuns {
         run.revision += 1;
         run.updatedAt = Date.now();
         await this.saveRun(run);
+        if (updates.some(update => update.state === 'completed' && update.resolvedAssets.length > 0)) {
+          emitScenarioWorkUsableReached(this.dataDirectory, run);
+        }
       }
       return { run: computeDefaultBindings(run, liveScenario) };
     });
@@ -1583,6 +1596,7 @@ export class ScenarioRuns {
       {
         onCommitted: run => {
           this.trackStep(run.scenarioId, input.stepId, 'create_page', 'success', run.steps[input.stepId]?.status);
+          emitScenarioWorkUsableReached(this.dataDirectory, run);
         },
       },
     );
@@ -1861,6 +1875,7 @@ export class ScenarioRuns {
       {
         onCommitted: run => {
           this.trackStep(run.scenarioId, input.stepId, 'create_motion', 'success', run.steps[input.stepId]?.status);
+          emitScenarioWorkUsableReached(this.dataDirectory, run);
         },
       },
     );

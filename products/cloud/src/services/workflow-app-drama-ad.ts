@@ -58,8 +58,6 @@ export interface DramaAdRunnerContext {
   readonly llm: WorkflowAppLlmPort;
   readonly stitcher: WorkflowAppStitchPort;
   readonly logger?: Logger;
-  readonly cloudTracking?: unknown;
-  readonly workUsableMilestones?: unknown;
   readonly onRunSucceeded?: (run: WorkflowAppRunRecord, actor: AuthContext) => Promise<void> | void;
   readonly workerId: string;
   readonly leaseMs: number;

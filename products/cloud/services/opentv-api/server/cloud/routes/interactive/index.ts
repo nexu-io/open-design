@@ -15,6 +15,7 @@ import type { DeferredQuoteMedia } from '../../pilot/quotes.ts';
 import type { CloudEnv } from '../../auth/session.ts';
 import { InvalidGraph } from '../../workers/gen/plan.ts';
 import { checkTvProjectAccess, name, transaction } from '../projects/common.ts';
+import { trackOpenTvWorkCreated } from '../../tracking-v2.ts';
 import { findNode, importCanvas, link, sync } from './canvas.ts';
 import { jobs } from './jobs.ts';
 import { fail } from './media.ts';
@@ -69,6 +70,18 @@ function createStoryAction(db: Pool) {
       }
       return save(tx, ws, create(projectId, createSchema.extend(project).strict().parse(body)));
     });
+    trackOpenTvWorkCreated(
+      {
+        accountId: actor.appUserId || actor.memberId,
+        workspaceId: actor.workspaceId,
+        workspaceType: actor.workspaceType,
+      },
+      {
+        workId: story.id,
+        createMode: action === 'create' ? 'brief' : 'import',
+        caller: 'user',
+      },
+    );
     return c.json({ ...await view(db, ws, story), importedNodes: action === 'canvas' ? story.nodes.length : undefined }, 201);
   };
 }

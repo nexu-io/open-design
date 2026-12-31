@@ -8,6 +8,7 @@ import type { Amr } from '../../auth/amr.ts';
 import type { OpenTvPresenceStore } from '../../collab/presence.ts';
 import type { Media } from '../../pilot/media.ts';
 import type { Storage } from '../../storage/index.ts';
+import { trackOpenTvWorkCreated } from '../../tracking-v2.ts';
 import { canvases, selectCanvasNodeTake, type StitchQueueLike } from './canvases.ts';
 import { body, checkTvProjectAccess, name, router, transaction, tvProjectReadableSql } from './common.ts';
 import { exportCloudProjectBundle, type CloudProjectExportOptions } from './export.ts';
@@ -101,7 +102,7 @@ export function projects(
     const { workspaceId, memberId, workspaceType, writable } = actor;
     if (!writable) return c.json({ error: 'read_only' }, 403);
     const value = await body(c, projectCreate);
-    return transaction(db, async client => {
+    const created = await transaction(db, async client => {
       const project = await createProject(client, workspaceId, memberId, value.title, {
         aspectRatio: value.aspectRatio,
         kind: value.kind,
@@ -115,16 +116,30 @@ export function projects(
         initialPrompt: value.initialPrompt,
         initialBriefLabel: value.initialBriefLabel,
       });
-      return c.json({
-        project: enrichTvProjectForActor({
-          ...project,
-          ...(canvas?.id ? { activeCanvasId: canvas.id } : {}),
-          ...(value.aspectRatio ? { aspectRatio: value.aspectRatio } : {}),
-          ...(value.kind ? { kind: value.kind } : {}),
-        }, actor),
-        canvas,
-      }, 201);
+      return { project, canvas };
     });
+    trackOpenTvWorkCreated(
+      {
+        accountId: actor.appUserId || actor.memberId,
+        workspaceId: actor.workspaceId,
+        workspaceType: actor.workspaceType,
+      },
+      {
+        workId: created.project.id,
+        createMode: value.initialPrompt?.trim() ? 'brief' : 'blank',
+        caller: 'user',
+      },
+      opts.env,
+    );
+    return c.json({
+      project: enrichTvProjectForActor({
+        ...created.project,
+        ...(created.canvas?.id ? { activeCanvasId: created.canvas.id } : {}),
+        ...(value.aspectRatio ? { aspectRatio: value.aspectRatio } : {}),
+        ...(value.kind ? { kind: value.kind } : {}),
+      }, actor),
+      canvas: created.canvas,
+    }, 201);
   });
 
   app.get('/:project', async c => {

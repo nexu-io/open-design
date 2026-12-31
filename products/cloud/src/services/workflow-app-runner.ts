@@ -491,8 +491,6 @@ export class WorkflowAppRunner {
           llm: this.llm,
           stitcher: this.stitcher,
           logger: this.logger,
-          cloudTracking: this.cloudTracking,
-          workUsableMilestones: this.workUsableMilestones,
           onRunSucceeded: (completedRun, completedActor) => {
             void emitWorkflowRunUsableReached(
               { cloudTracking: this.cloudTracking, workUsableMilestones: this.workUsableMilestones },

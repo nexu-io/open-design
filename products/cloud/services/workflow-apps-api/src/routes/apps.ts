@@ -25,6 +25,12 @@ import { actorToSnapshot, WorkflowRunConflictError, type WorkflowAppsStore } fro
 import type { WorkflowAppsMetrics } from '../metrics.ts';
 import { buildInitialRunState, cancelInFlightAmrJobs, hasUnresolvedTask } from '../orchestrator/runner.ts';
 import type { WorkflowObjectStorage } from '../storage/s3.ts';
+import {
+  trackStandaloneWorkflowRunExportFinished,
+  trackStandaloneWorkflowRunsCreated,
+  wrapStandaloneCompletedExportResponse,
+  type WorkflowAppsTrackingSink,
+} from '../tracking.ts';
 
 export interface AppsEnv {
   Variables: {
@@ -94,6 +100,7 @@ export function mountWorkflowAppsRoutes(
     readonly allowedOrigins: readonly string[];
     readonly concurrencyLimit: number;
     readonly metrics?: WorkflowAppsMetrics;
+    readonly trackingSink?: WorkflowAppsTrackingSink;
     readonly onRunCancelled?: (workspaceId: string, runId: string) => void;
   },
 ): void {
@@ -329,6 +336,7 @@ export function mountWorkflowAppsRoutes(
       })),
     );
     deps.metrics?.runsSubmittedTotal.inc({ slug, mode }, created.length);
+    trackStandaloneWorkflowRunsCreated(deps.trackingSink, actor, slug, batchId, created, 'brief');
     return c.json({ batchId, runs: created }, 201);
   });
 
@@ -575,6 +583,7 @@ export function mountWorkflowAppsRoutes(
         };
       }),
     );
+    trackStandaloneWorkflowRunsCreated(deps.trackingSink, actor, slug, batchId, created, 'remix', source.runId);
     return c.json({ batchId, runs: created }, 201);
   });
 
@@ -617,6 +626,7 @@ export function mountWorkflowAppsRoutes(
     if (!opened) return c.json({ code: 'NOT_FOUND', error: 'Artifact stream unavailable' }, 404);
 
     const download = c.req.query('download') === '1';
+    const exportStartedAtMs = Date.now();
     const ext =
       artifact.mimeType.includes('mp4') ? 'mp4' : artifact.mimeType.includes('png') ? 'png' : artifact.mimeType.includes('jpeg') ? 'jpg' : 'txt';
     const filename = `${sanitizeArchiveSegment(run.title)}_${sanitizeArchiveSegment(slot)}.${ext}`;
@@ -632,7 +642,18 @@ export function mountWorkflowAppsRoutes(
     }
 
     const webStream = Readable.toWeb(opened.stream) as ReadableStream;
-    return new Response(webStream, { status: parsedRange ? 206 : 200, headers });
+    const response = new Response(webStream, { status: parsedRange ? 206 : 200, headers });
+    const isDeliverableExport =
+      c.req.method === 'GET' &&
+      download &&
+      !parsedRange &&
+      (slot === 'final' || slot === 'clean' || slot === 'rough_cut');
+    if (isDeliverableExport) {
+      return wrapStandaloneCompletedExportResponse(response, c.req.raw.signal, () => {
+        trackStandaloneWorkflowRunExportFinished(deps.trackingSink, actor, run, 'mp4', exportStartedAtMs, 'success');
+      });
+    }
+    return response;
   });
 
   sub.get('/:slug/runs/:runId/export.zip', async (c) => {
@@ -641,6 +662,7 @@ export function mountWorkflowAppsRoutes(
     const actor = c.get('actor');
     const run = await deps.store.getRun(actor, c.req.param('slug'), c.req.param('runId'));
     if (!run) return c.json({ code: 'NOT_FOUND', error: 'Run not found' }, 404);
+    const exportStartedAtMs = Date.now();
 
     const includeParam = c.req.query('include') ?? 'final,clean,raw_clips,subs,cast';
     const includes = new Set(includeParam.split(',').map((s) => s.trim()).filter(Boolean));
@@ -668,7 +690,7 @@ export function mountWorkflowAppsRoutes(
     }
 
     const zipped = zipSync(files, { level: 0 });
-    return new Response(Buffer.from(zipped), {
+    const response = new Response(Buffer.from(zipped), {
       status: 200,
       headers: {
         'Content-Type': 'application/zip',
@@ -676,5 +698,18 @@ export function mountWorkflowAppsRoutes(
         'Content-Length': String(zipped.byteLength),
       },
     });
+    if (c.req.method === 'GET') {
+      return wrapStandaloneCompletedExportResponse(response, c.req.raw.signal, () => {
+        trackStandaloneWorkflowRunExportFinished(
+          deps.trackingSink,
+          actor,
+          run,
+          'source_zip',
+          exportStartedAtMs,
+          'success',
+        );
+      });
+    }
+    return response;
   });
 }

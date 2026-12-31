@@ -27,6 +27,7 @@ import {
 } from '../../../../../packages/opentv-contracts/index.ts';
 import { creditsToUsd } from '../../../../../packages/opentv-contracts/quote-usd.ts';
 import { jobNotice } from './job-notice.ts';
+import { trackOpenTvWorkCreated } from '../tracking-v2.ts';
 import type { WorkspaceActor } from '../../../../../packages/opentv-shared/cloud-contracts.ts';
 import {
   createBlankStory,
@@ -1206,6 +1207,22 @@ export function internalSuperAgentRoutes(
         ...(createdStoryId ? { storyId: createdStoryId } : {}),
       };
     });
+
+    if (!result.replayed) {
+      trackOpenTvWorkCreated(
+        {
+          accountId: resolvedScope.scope.memberId || null,
+          workspaceId,
+          workspaceType: resolvedScope.scope.workspaceType,
+        },
+        {
+          workId: result.projectId,
+          createMode: result.templateId ? 'template' : 'brief',
+          ...(result.templateId ? { templateId: result.templateId } : {}),
+          caller: 'own_agent',
+        },
+      );
+    }
 
     const summary: TvSuperAgentCanvasSummary & { templateId?: string; storyId?: string } = {
       projectId: result.projectId,

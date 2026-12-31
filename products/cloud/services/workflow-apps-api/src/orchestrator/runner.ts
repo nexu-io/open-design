@@ -25,6 +25,7 @@ import type { StoredActorSnapshot, WorkflowAppsStore } from '../db/store.ts';
 import type { VideoStitchPort } from '../media/stitcher.ts';
 import type { WorkflowAppsMetrics } from '../metrics.ts';
 import type { WorkflowObjectStorage } from '../storage/s3.ts';
+import { StandaloneUsableMilestoneTracker, type WorkflowAppsTrackingSink } from '../tracking.ts';
 import { loadStandaloneDirectorSkill, planDramaScriptViaAmr } from './planner.ts';
 
 class RunCancelledError extends Error {
@@ -173,6 +174,7 @@ export interface StandaloneRunnerDeps {
   readonly defaultLlmModel?: string;
   readonly concurrencyLimit?: number;
   readonly metrics?: WorkflowAppsMetrics;
+  readonly trackingSink?: WorkflowAppsTrackingSink;
   readonly workerId?: string;
   readonly leaseMs?: number;
   readonly pollIntervalMs?: number;
@@ -185,6 +187,7 @@ export class StandaloneWorkflowRunner {
   readonly #workerId: string;
   readonly #leaseMs: number;
   readonly #activeControllers = new Map<string, AbortController>();
+  readonly #usableMilestones = new StandaloneUsableMilestoneTracker();
   #stopped = false;
   #loopPromise: Promise<void> | null = null;
 
@@ -254,9 +257,9 @@ export class StandaloneWorkflowRunner {
       }
       const actor = this.toAttribution(run, actorSnapshot);
       if (app.orchestratorKind === 'drama_ad') {
-        await this.executeDramaAdRun(app, run, actor, controller.signal);
+        await this.executeDramaAdRun(app, run, actor, actorSnapshot, controller.signal);
       } else {
-        await this.executeAtomicChainRun(app, run, actor, controller.signal);
+        await this.executeAtomicChainRun(app, run, actor, actorSnapshot, controller.signal);
       }
     } catch (err) {
       if (err instanceof RunCancelledError || controller.signal.aborted) {
@@ -380,6 +383,7 @@ export class StandaloneWorkflowRunner {
     app: WorkflowAppDefinition,
     run: WorkflowAppRunRecord,
     actor: AmrAttribution,
+    actorSnapshot: StoredActorSnapshot | null,
     signal: AbortSignal,
   ): Promise<void> {
     const cfg = app.config.dramaAd ?? DEFAULT_DRAMA_AD_CONFIG;
@@ -856,12 +860,18 @@ export class StandaloneWorkflowRunner {
       releaseLease: true,
     });
     this.#deps.metrics?.runsCompletedTotal.inc({ slug: run.appSlug, status: 'succeeded' });
+    this.#usableMilestones.trackRunSucceeded(
+      this.#deps.trackingSink,
+      { ...run, status: 'succeeded', currentStep: 'completed', state },
+      actorSnapshot,
+    );
   }
 
   private async executeAtomicChainRun(
     app: WorkflowAppDefinition,
     run: WorkflowAppRunRecord,
     actor: AmrAttribution,
+    actorSnapshot: StoredActorSnapshot | null,
     signal: AbortSignal,
   ): Promise<void> {
     const specs = app.config.steps ?? [];
@@ -983,5 +993,10 @@ export class StandaloneWorkflowRunner {
       releaseLease: true,
     });
     this.#deps.metrics?.runsCompletedTotal.inc({ slug: run.appSlug, status: 'succeeded' });
+    this.#usableMilestones.trackRunSucceeded(
+      this.#deps.trackingSink,
+      { ...run, status: 'succeeded', currentStep: 'completed', state },
+      actorSnapshot,
+    );
   }
 }
