@@ -307,6 +307,9 @@ authentication, and the boundary between REST and MCP.
 - Streaming: `--output-format json` emits JSONL with the same expressive shape as Claude Code's stream-json (`assistant.reasoning_delta`, `assistant.message_delta`, `tool.execution_start/complete`, `result`). `apps/daemon/src/copilot-stream.ts` maps these onto the same UI events as `claude-stream.ts`.
 - Skills use the shared composition/staging path in §4.
 - Surgical edits: dedicated `edit` tool.
+- Models: the daemon reads the signed-in CLI's catalog from the ACP
+  `session/new` response. If the probe fails or returns an empty catalog,
+  Settings shows the static hints and still accepts a custom model ID.
 - Copilot declares no proactive `authProbe`; detection proves that the binary
   is invocable, while login and account scope remain owned by the CLI.
 
