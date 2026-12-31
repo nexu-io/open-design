@@ -337,6 +337,22 @@ describe('public MCP get_artifact active context fallbacks', () => {
     expect(body.files?.[0]?.content).toContain('<h1>index.html</h1>');
   });
 
+  it.each(['path', 'filename', 'constructor'])(
+    'rejects the undeclared argument %s before returning the default entry',
+    async (key) => {
+      const result = await handleMcpToolCall(baseUrl, 'get_artifact', {
+        project: PROJECT_ID,
+        [key]: 'detail.html',
+        include: 'shallow',
+      });
+
+      expect(result.isError).toBe(true);
+      const message = firstText(result.content);
+      expect(message).toContain(key);
+      expect(message).toContain('entry');
+    },
+  );
+
   it('does not stamp active context when project and entry are explicit', async () => {
     const result = await handleMcpToolCall(baseUrl, 'get_artifact', {
       project: PROJECT_ID,
