@@ -474,6 +474,15 @@
   margin: 0;
 }
 
+.library-install-error-details {
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.library-install-error-details summary {
+  cursor: pointer;
+}
+
 .library-install-status {
   display: flex;
   flex-wrap: wrap;
