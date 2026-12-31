@@ -27,6 +27,17 @@ describe('NewProjectPanel image provider visibility', () => {
     expect(models.some((model) => model.id === 'elevenlabs-sfx')).toBe(true);
   });
 
+  it('offers Pixel Router Auto and named text models on their own surfaces without changing defaults', () => {
+    for (const surface of ['image', 'video'] as const) {
+      const models = supportedModels(surface, surface === 'image' ? IMAGE_MODELS : VIDEO_MODELS);
+      const routes = models.filter((model) => model.provider === 'pixelrouter');
+      expect(routes.map((model) => model.id)).toContain('pixelrouter/auto-' + surface);
+      expect(routes.some((model) => model.id.startsWith('pixelrouter/bytedance/'))).toBe(true);
+      expect(routes.every((model) => !model.default)).toBe(true);
+      for (const model of routes) expect(model.caps).toEqual([surface === 'image' ? 't2i' : 't2v']);
+    }
+  });
+
   it('shows OpenRouter in supported image models', () => {
     const models = supportedModels('image', IMAGE_MODELS);
     expect(models.some((model) => model.provider === 'openrouter')).toBe(true);
