@@ -370,7 +370,9 @@ export function resolveProjectRelativePath(
 ): string | null {
   if (/^(?:https?:|data:|blob:|mailto:|tel:|#|\/)/i.test(assetRef)) return null;
   try {
-    const url = new URL(assetRef, `https://od.local/${baseDirFor(ownerFileName)}`);
+    // The owner is a decoded project path. Only the asset reference is already a URL.
+    const baseDir = baseDirFor(ownerFileName).split('/').map(encodeURIComponent).join('/');
+    const url = new URL(assetRef, `https://od.local/${baseDir}`);
     if (url.origin !== 'https://od.local') return null;
     return decodeURIComponent(url.pathname.replace(/^\/+/, ''));
   } catch {

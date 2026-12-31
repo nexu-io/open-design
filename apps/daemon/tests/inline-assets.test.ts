@@ -142,6 +142,24 @@ describe('inlineRelativeAssets (FS-backed)', () => {
     expect(out).not.toContain('src="../shared/util.js"');
   });
 
+  it.each(['Q1 #2', '100%', 'Q1%20Draft'])(
+    'treats the owner directory "%s" as a literal path while resolving asset URLs',
+    async (folder) => {
+      write(`${folder}/slides/theme v2.css`, 'body{color:blue}');
+      write(`${folder}/shared util.js`, 'window.nested = true;');
+      write('theme v2.css', 'body{color:red}');
+      write('Q1 Draft/slides/theme v2.css', 'body{color:red}');
+      const html =
+        '<link rel="stylesheet" href="theme%20v2.css?v=1#top">' +
+        '<script src="../shared%20util.js"></script>';
+
+      const out = await inlineRelativeAssets(html, `${folder}/slides/index.html`, fsReader());
+      expect(out).toContain('body{color:blue}');
+      expect(out).not.toContain('body{color:red}');
+      expect(out).toContain('window.nested = true;');
+    },
+  );
+
   it('throws InlineAssetsLimitError("owner") with limit="owner" when the owner HTML exceeds maxOwnerBytes', async () => {
     const html = '<html><head>' + 'x'.repeat(500) + '</head></html>';
     await expect(
