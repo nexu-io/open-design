@@ -15,6 +15,7 @@ import type { CSSProperties } from 'react';
  */
 
 export const CHAT_PANEL_WIDTH_STORAGE_KEY = 'open-design.project.chatPanelWidth';
+export const CHAT_PANEL_COLLAPSED_STORAGE_KEY = 'open-design.project.chatPanelCollapsed';
 export const DEFAULT_CHAT_PANEL_WIDTH = 460;
 export const MIN_CHAT_PANEL_WIDTH = 345;
 export const FALLBACK_MAX_CHAT_PANEL_WIDTH = 720;
@@ -103,6 +104,27 @@ export function saveChatPanelWidth(width: number): void {
       CHAT_PANEL_WIDTH_STORAGE_KEY,
       String(clampPreferredChatPanelWidth(width)),
     );
+  } catch {
+    // localStorage can be unavailable in hardened browser contexts.
+  }
+}
+
+export function readSavedChatPanelCollapsed(): boolean | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(CHAT_PANEL_COLLAPSED_STORAGE_KEY);
+    if (raw === 'true') return true;
+    if (raw === 'false') return false;
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveChatPanelCollapsed(collapsed: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(CHAT_PANEL_COLLAPSED_STORAGE_KEY, String(collapsed));
   } catch {
     // localStorage can be unavailable in hardened browser contexts.
   }
