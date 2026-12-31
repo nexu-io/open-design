@@ -7,6 +7,7 @@ export {
   type AcpMcpServerInput,
   type ModelOption,
   buildAcpSessionNewParams,
+  buildPromptBlocks,
   normalizeModels,
   detectAcpModels,
   attachAcpSession,
