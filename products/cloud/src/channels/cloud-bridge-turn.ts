@@ -13,11 +13,13 @@ import type { CloudTrackingBridgeActor } from '../../shared/cloud-tracking-bridg
 import type { ManagedSessionDetail, ManagedSessionProjectKind, ManagedSessionSummary } from '../../shared/personal-agent.ts';
 import type { SuperAgentChat, SuperAgentChatSummary, SuperAgentResourceAttachment } from '../../shared/super-agent.ts';
 import type { CloudChannelBridgePort } from './cloud-adapters.ts';
+import { channelMessages, formatChannelTemplate } from './i18n.ts';
 import { humanizeWorkerStep, isChinesePrompt } from './interaction.ts';
 import type { ChannelSuperAgentTurnResult, ChannelUploadedAttachment } from './types.ts';
 
 export const CHANNEL_TURN_WAIT_TIMEOUT_MS = 35 * 60_000;
 const CHANNEL_TURN_POLL_INTERVAL_MS = 600;
+const DEFAULT_PROGRESS_HEARTBEAT_MILESTONES_MS = [120_000, 300_000, 600_000, 1_200_000] as const;
 
 export interface ChannelSuperAgentTurnInput {
   text: string;
@@ -167,9 +169,11 @@ export function createCloudChannelBridgeMethods(deps: {
   digestChat: (chat: SuperAgentChat) => string;
   pollTimeoutMs?: number;
   pollIntervalMs?: number;
+  progressHeartbeatMilestonesMs?: readonly number[];
 }): Required<Omit<CloudChannelBridgePort, 'readModelFile'>> {
   const pollTimeoutMs = Math.max(10, deps.pollTimeoutMs ?? CHANNEL_TURN_WAIT_TIMEOUT_MS);
   const pollIntervalMs = Math.max(5, deps.pollIntervalMs ?? CHANNEL_TURN_POLL_INTERVAL_MS);
+  const progressHeartbeatMilestonesMs = deps.progressHeartbeatMilestonesMs ?? DEFAULT_PROGRESS_HEARTBEAT_MILESTONES_MS;
 
   const extractDetailErrorCode = (error: unknown): string | undefined => {
     if (error instanceof CloudError && error.details && typeof error.details.errorCode === 'string') {
@@ -189,10 +193,15 @@ export function createCloudChannelBridgeMethods(deps: {
     isZh: boolean,
     emitStep?: (step?: string, note?: string) => Promise<void> | void,
   ): Promise<ChannelSuperAgentTurnResult> => {
-    const deadline = Date.now() + pollTimeoutMs;
+    const pollStartedMs = Date.now();
+    const deadline = pollStartedMs + pollTimeoutMs;
+    const silenceFloorMs = Math.min(30_000, Math.max(1, progressHeartbeatMilestonesMs[0] ?? 30_000));
+    let lastProgressAtMs = pollStartedMs;
     let seenMsgCount = -1;
+    let nextHeartbeatIdx = 0;
     while (!deps.isClosing() && Date.now() < deadline) {
       const current = await manager.get(chatId);
+      let emittedFreshMessage = false;
       if (emitStep && Array.isArray(current.messages)) {
         if (seenMsgCount < 0) seenMsgCount = findLastUserMessageIndex(current.messages) + 1;
         if (current.messages.length > seenMsgCount) {
@@ -201,6 +210,8 @@ export function createCloudChannelBridgeMethods(deps: {
           for (const msg of freshMsgs) {
             const humanized = humanizeWorkerStep({ role: msg.role, text: msg.text ?? '' }, isZh);
             if (!humanized) continue;
+            emittedFreshMessage = true;
+            lastProgressAtMs = Date.now();
             try {
               await emitStep(humanized.step, humanized.note);
             } catch {
@@ -210,6 +221,25 @@ export function createCloudChannelBridgeMethods(deps: {
         }
       }
       if (current.state !== 'running') return mapChatToTurnResult(current);
+      if (emitStep && !emittedFreshMessage && nextHeartbeatIdx < progressHeartbeatMilestonesMs.length) {
+        const now = Date.now();
+        const elapsedMs = now - pollStartedMs;
+        if (elapsedMs >= progressHeartbeatMilestonesMs[nextHeartbeatIdx]! && now - lastProgressAtMs >= silenceFloorMs) {
+          while (
+            nextHeartbeatIdx < progressHeartbeatMilestonesMs.length
+            && elapsedMs >= progressHeartbeatMilestonesMs[nextHeartbeatIdx]!
+          ) {
+            nextHeartbeatIdx += 1;
+          }
+          lastProgressAtMs = now;
+          const minutes = String(Math.max(1, Math.round(elapsedMs / 60_000)));
+          try {
+            await emitStep(formatChannelTemplate(channelMessages(isZh).progressStillWorkingStep, { minutes }));
+          } catch {
+            // fail-open: elapsed-time heartbeat failures must never disrupt turn settlement.
+          }
+        }
+      }
       await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
     }
 

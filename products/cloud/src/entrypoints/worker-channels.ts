@@ -20,10 +20,15 @@ import { createChannelGatewayManager } from '../channels/gateway-manager.ts';
 import {
   buildSupersededPlaceholderMessage,
   isChinesePrompt,
+  isProgressMessageFinalized,
   markProgressMessageFinalized,
 } from '../channels/interaction.ts';
 import { rewriteOutboundChannelMessageForMergedSite } from '../channels/merged-site-urls.ts';
-import { logChannelStructured } from '../channels/observability.ts';
+import {
+  classifyPermanentCallbackDeliveryError,
+  logChannelStructured,
+  sanitizeChannelLogDetail,
+} from '../channels/observability.ts';
 import { createChannelRouter } from '../channels/router.ts';
 import { createPgChannelStore } from '../channels/stores/pg-store.ts';
 import {
@@ -305,7 +310,8 @@ function createWorkerFetch(env: EnvSource, baseFetch: typeof fetch = fetch): typ
 }
 
 export type DeliverChannelCallbackDeps = {
-  turnJobs: Pick<CloudTurnJobPort, 'markCallbackDelivered' | 'markCallbackFailed' | 'scheduleCallbackRetry'>;
+  turnJobs: Pick<CloudTurnJobPort, 'markCallbackDelivered' | 'markCallbackFailed' | 'scheduleCallbackRetry'>
+    & Partial<Pick<CloudTurnJobPort, 'getJob' | 'getCallback'>>;
   store: Pick<ChannelStorePort, 'getByIdPublic'> & Partial<Pick<ChannelStorePort, 'recordMessage'>>;
   workerId: string;
   callbackWebhookUrl?: string;
@@ -387,9 +393,31 @@ export async function deliverChannelCallback(
 ): Promise<'delivered' | 'retrying' | 'failed'> {
   const fetchImpl = deps.fetchImpl ?? fetch;
   const payload = (cb.payload && typeof cb.payload === 'object' ? cb.payload : {}) as Record<string, unknown>;
+  const payloadContextMeta =
+    payload.contextMeta && typeof payload.contextMeta === 'object' && !Array.isArray(payload.contextMeta)
+      ? (payload.contextMeta as Record<string, unknown>)
+      : undefined;
+  const isProgressHeartbeat =
+    cb.deliveryId.startsWith('cb-hb-') || payloadContextMeta?.progressHeartbeat === true;
   let resolvedPlatform = inferCallbackPlatform(cb.payload, cb.platform);
   let resolvedWorkspaceId: string | undefined;
   let usedWebhookTarget = false;
+  const isHeartbeatJobAlreadySettled = async (): Promise<boolean> => {
+    try {
+      const [jobSnap, terminalCb] = await Promise.all([
+        deps.turnJobs.getJob?.(cb.jobId) ?? Promise.resolve(null),
+        deps.turnJobs.getCallback?.(`cb-${cb.jobId}`) ?? Promise.resolve(null),
+      ]);
+      if (terminalCb) return true;
+      if (jobSnap && (jobSnap.status === 'completed' || jobSnap.status === 'failed' || jobSnap.status === 'cancelled')) {
+        return true;
+      }
+      return false;
+    } catch {
+      // fail-open: transient Redis lookup errors fall back to local finalized guard.
+      return false;
+    }
+  };
   const recordAudit = async (status: 'sent' | 'failed', error?: string): Promise<void> => {
     await Promise.resolve(deps.store.recordMessage?.({
       channelId: cb.channelId,
@@ -419,6 +447,10 @@ export async function deliverChannelCallback(
       : deps.callbackWebhookUrl;
     if (targetUrl) {
       usedWebhookTarget = true;
+      if (isProgressHeartbeat && (await isHeartbeatJobAlreadySettled())) {
+        await deps.turnJobs.markCallbackDelivered?.(cb.deliveryId, cb.leaseToken);
+        return 'delivered';
+      }
       const webhookPayload = cb.payload && typeof cb.payload === 'object' && !Array.isArray(cb.payload)
         ? rewriteOutboundChannelMessageForMergedSite(
             cb.payload as OutboundChannelMessage,
@@ -426,6 +458,48 @@ export async function deliverChannelCallback(
             deps.appOrigin,
           )
         : cb.payload;
+      if (isProgressHeartbeat) {
+        try {
+          const res = await fetchImpl(targetUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              deliveryId: cb.deliveryId,
+              jobId: cb.jobId,
+              channelId: cb.channelId,
+              workerId: deps.workerId,
+              payload: webhookPayload,
+            }),
+          });
+          if (!res.ok) {
+            logChannelStructured('warn', {
+              component: 'worker-channels',
+              event: 'channel_callback_heartbeat_skipped',
+              platform: resolvedPlatform,
+              channel_id: cb.channelId,
+              workspace_id: resolvedWorkspaceId,
+              job_id: cb.jobId,
+              delivery_id: cb.deliveryId,
+              reason: 'heartbeat_webhook_failed',
+              error_detail: `Callback delivery HTTP ${res.status}`,
+            });
+          }
+        } catch (hbErr) {
+          logChannelStructured('warn', {
+            component: 'worker-channels',
+            event: 'channel_callback_heartbeat_skipped',
+            platform: resolvedPlatform,
+            channel_id: cb.channelId,
+            workspace_id: resolvedWorkspaceId,
+            job_id: cb.jobId,
+            delivery_id: cb.deliveryId,
+            reason: 'heartbeat_webhook_failed',
+            error_detail: sanitizeChannelLogDetail(hbErr),
+          });
+        }
+        await deps.turnJobs.markCallbackDelivered?.(cb.deliveryId, cb.leaseToken);
+        return 'delivered';
+      }
       const res = await fetchImpl(targetUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -438,7 +512,9 @@ export async function deliverChannelCallback(
         }),
       });
       if (!res.ok) {
-        throw new Error(`Callback delivery HTTP ${res.status}`);
+        const httpErr = new Error(`Callback delivery HTTP ${res.status}`) as Error & { status?: number };
+        httpErr.status = res.status;
+        throw httpErr;
       }
     } else {
       const channel = await deps.store.getByIdPublic(cb.channelId);
@@ -484,6 +560,34 @@ export async function deliverChannelCallback(
       const progressMessageId = typeof outbound.progressMessageId === 'string' && outbound.progressMessageId.trim()
         ? outbound.progressMessageId.trim()
         : undefined;
+      if (isProgressHeartbeat) {
+        // Explicit progress heartbeats only patch a still-live placeholder card in place.
+        // Cross-replica Redis settlement checks plus the local finalized guard ensure a late
+        // heartbeat never overwrites a delivered terminal card, never falls back to sendMessage
+        // spam, and never finalizes the placeholder or swaps the Typing reaction.
+        const canPatchLivePlaceholder =
+          Boolean(progressMessageId)
+          && typeof adapter.updateMessage === 'function'
+          && !isProgressMessageFinalized(progressMessageId!)
+          && !(await isHeartbeatJobAlreadySettled());
+        if (canPatchLivePlaceholder && progressMessageId && typeof adapter.updateMessage === 'function') {
+          await adapter.updateMessage(channel, progressMessageId, outbound, fetchImpl).catch((hbErr) => {
+            logChannelStructured('warn', {
+              component: 'worker-channels',
+              event: 'channel_callback_heartbeat_skipped',
+              platform: resolvedPlatform,
+              channel_id: cb.channelId,
+              workspace_id: resolvedWorkspaceId,
+              job_id: cb.jobId,
+              delivery_id: cb.deliveryId,
+              reason: 'heartbeat_update_failed',
+              error_detail: sanitizeChannelLogDetail(hbErr),
+            });
+          });
+        }
+        await deps.turnJobs.markCallbackDelivered?.(cb.deliveryId, cb.leaseToken);
+        return 'delivered';
+      }
       if (progressMessageId && typeof adapter.updateMessage === 'function') {
         try {
           await adapter.updateMessage(channel, progressMessageId, outbound, fetchImpl);
@@ -519,7 +623,42 @@ export async function deliverChannelCallback(
     return 'delivered';
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
+    const errorDetail = sanitizeChannelLogDetail(error);
     const transportReason = usedWebhookTarget ? 'http_error' : 'adapter_error';
+    const permanentErr = classifyPermanentCallbackDeliveryError(error, {
+      platform: resolvedPlatform,
+      usedWebhookTarget,
+    });
+    if (permanentErr) {
+      const failed = await deps.turnJobs.markCallbackFailed?.(
+        cb.deliveryId,
+        errMsg,
+        cb.leaseToken,
+        { deadLetter: false },
+      );
+      if (failed !== null) {
+        await recordAudit('failed', errMsg);
+        recordChannelCallbackDelivery({
+          platform: resolvedPlatform,
+          outcome: 'failed',
+          reason: transportReason,
+        });
+        logChannelStructured('warn', {
+          component: 'worker-channels',
+          event: 'channel_callback_permanent_failed',
+          platform: resolvedPlatform,
+          channel_id: cb.channelId,
+          workspace_id: resolvedWorkspaceId,
+          job_id: cb.jobId,
+          delivery_id: cb.deliveryId,
+          attempts: failed?.attempts ?? cb.attempts,
+          error_code: permanentErr.errorCode,
+          error_detail: errorDetail,
+          reason: transportReason,
+        });
+      }
+      return 'failed';
+    }
     if (deps.turnJobs.scheduleCallbackRetry) {
       const updated = await deps.turnJobs.scheduleCallbackRetry(
         cb.deliveryId,
@@ -552,6 +691,7 @@ export async function deliverChannelCallback(
           delivery_id: cb.deliveryId,
           attempts: updated.attempts,
           error_code: transportReason === 'http_error' ? 'CALLBACK_HTTP_ERROR' : 'CALLBACK_ADAPTER_ERROR',
+          error_detail: errorDetail,
           reason: transportReason,
         });
         return 'retrying';
@@ -573,6 +713,7 @@ export async function deliverChannelCallback(
           delivery_id: cb.deliveryId,
           attempts: updated.attempts,
           error_code: 'CALLBACK_MAX_ATTEMPTS',
+          error_detail: errorDetail,
           reason: 'max_attempts',
         });
       }
@@ -598,6 +739,7 @@ export async function deliverChannelCallback(
         delivery_id: cb.deliveryId,
         attempts: failed?.attempts ?? cb.attempts,
         error_code: transportReason === 'http_error' ? 'CALLBACK_HTTP_ERROR' : 'CALLBACK_ADAPTER_ERROR',
+        error_detail: errorDetail,
         reason: transportReason,
       });
     }

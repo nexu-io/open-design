@@ -14,8 +14,8 @@ import {
 } from '../observability/metrics.ts';
 
 export const DEFAULT_CALLBACK_MAX_ATTEMPTS = 5;
-export const DEFAULT_CALLBACK_RETRY_BASE_MS = 1_000;
-export const DEFAULT_CALLBACK_RETRY_MAX_MS = 30_000;
+export const DEFAULT_CALLBACK_RETRY_BASE_MS = 3_000;
+export const DEFAULT_CALLBACK_RETRY_MAX_MS = 60_000;
 export const DEFAULT_JOB_LEASE_TTL_MS = 60_000;
 export const DEFAULT_JOB_MAX_ATTEMPTS = 3;
 export const JOB_RECORD_TTL_SEC = 3_600;
@@ -990,8 +990,8 @@ else
   local nowMs = tonumber(ARGV[3])
   local nextAtMs = tonumber(ARGV[9])
   if not nextAtMs then
-    local safeBase = math.max(1, tonumber(ARGV[7]) or 1000)
-    local safeMax = math.max(safeBase, tonumber(ARGV[8]) or 30000)
+    local safeBase = math.max(1, tonumber(ARGV[7]) or 3000)
+    local safeMax = math.max(safeBase, tonumber(ARGV[8]) or 60000)
     local exp = math.max(0, attempts - 1)
     local delayMs = math.min(safeMax, safeBase * (2 ^ exp))
     nextAtMs = nowMs + delayMs

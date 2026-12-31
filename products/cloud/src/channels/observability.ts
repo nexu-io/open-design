@@ -40,6 +40,7 @@ export interface ChannelStructuredLogFields {
   readonly job_id?: string;
   readonly delivery_id?: string;
   readonly error_code?: string;
+  readonly error_detail?: string;
   readonly reason?: string;
   readonly operation?: string;
   readonly outcome?: string;
@@ -366,4 +367,135 @@ export function classifyChannelBotTestErrorReason(
     if (/5\d\d|fetch|network|econn|upstream|unavailable/i.test(rawError)) return 'upstream_error';
   }
   return 'other';
+}
+
+const LOG_DETAIL_URL_USERINFO_RE = /([a-z][a-z0-9+.-]*:\/\/)([^/\s@]+)@/gi;
+const LOG_DETAIL_WEBHOOK_PATH_RE =
+  /(\/webhooks\/\d+\/)[^\s/?#"')]+|(\/services\/[A-Za-z0-9]+\/[A-Za-z0-9]+\/)[^\s/?#"')]+|(\/bot\/v2\/hook\/)[^\s/?#"')]+/gi;
+const LOG_DETAIL_URL_QUERY_RE = /(https?:\/\/[^\s?#"')]+)[?#][^\s"'<>)]+/gi;
+const LOG_DETAIL_BEARER_RE = /\b(Bearer|Bot)\s+[A-Za-z0-9._~+/-]+=*/gi;
+const LOG_DETAIL_KV_SECRET_RE =
+  /("?[A-Za-z0-9_.-]*(?:token|secret|password|passwd|authorization|api[_-]?key|encrypt[_-]?key)"?\s*[:=]\s*"?)([^\s,;"'}\]]+)/gi;
+const LOG_DETAIL_TOKEN_PREFIX_RE =
+  /\b(?:xox[abpr]-[A-Za-z0-9-]+|xapp-[A-Za-z0-9-]+|cli_[A-Za-z0-9]+|sk-[A-Za-z0-9_-]{8,}|eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})\b/g;
+
+/**
+ * Produces a bounded, secret-redacted diagnostic snippet for structured Loki logs.
+ * Must NEVER be passed into Prometheus labels.
+ */
+export function sanitizeChannelLogDetail(error: unknown, maxLen = 160): string | undefined {
+  const raw =
+    error instanceof Error
+      ? error.message
+      : typeof error === 'string'
+        ? error
+        : extractRawErrorInfo(error).message;
+  if (!raw) return undefined;
+  const cleaned = raw
+    .replace(LOG_DETAIL_URL_USERINFO_RE, '$1[redacted]@')
+    .replace(LOG_DETAIL_WEBHOOK_PATH_RE, (_m, g1?: string, g2?: string, g3?: string) => `${g1 ?? g2 ?? g3 ?? ''}[redacted]`)
+    .replace(LOG_DETAIL_URL_QUERY_RE, '$1?[redacted]')
+    .replace(LOG_DETAIL_BEARER_RE, '$1 [redacted]')
+    .replace(LOG_DETAIL_KV_SECRET_RE, '$1[redacted]')
+    .replace(LOG_DETAIL_TOKEN_PREFIX_RE, '[redacted]')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return undefined;
+  return cleaned.length > maxLen ? `${cleaned.slice(0, Math.max(1, maxLen - 1))}…` : cleaned;
+}
+
+const TRANSIENT_CALLBACK_ERROR_RE =
+  /\b(?:408|429|500|502|503|504)\b|rate\s*limit(?:ed)?|ratelimited|too\s+many\s+requests|time[d\s_-]*out|econnreset|econnrefused|etimedout|enotfound|epipe|ehostunreach|enetunreach|eai_again|socket\s+hang\s+up|und_err_|fetch\s+failed|network\s+error|service[_\s]+unavailable|temporarily[_\s]+unavailable/i;
+
+const PERMANENT_WEBHOOK_STATUSES = new Set([410]);
+
+const FEISHU_PERMANENT_CODES = new Set(['230002', '230006', '230013', '230027']);
+const FEISHU_PERMANENT_CODE_ANCHORED_RE = /(?:(?:code|errcode)\s*[:=]\s*|\()(?:230002|230006|230013|230027)(?:\b|\))/i;
+const FEISHU_PERMANENT_MSG_RE =
+  /bot\/user\s+can\s+not\s+be\s+out\s+of\s+the\s+chat|bot\s+(?:is\s+)?not\s+in\s+(?:the\s+)?chat|no\s+availability\s+to\s+this\s+user|bot\s+ability\s+is\s+not\s+activated|chat\s+is\s+dissolved|invalid\s+receive_id|app_id\s+is\s+invalid|app_secret\s+is\s+invalid|bot\s+is\s+not\s+enabled/i;
+
+const DISCORD_PERMANENT_CODES = new Set(['50001', '50007', '50013', '10003']);
+const DISCORD_PERMANENT_CODE_ANCHORED_RE = /(?:(?:code|errcode)\s*[:=]\s*|\()(?:50001|50007|50013|10003)(?:\b|\))/i;
+const DISCORD_PERMANENT_MSG_RE =
+  /cannot\s+send\s+messages\s+to\s+this\s+user|unknown\s+channel|missing\s+access|missing\s+permissions|discord\s+bot\s+token\s+is\s+required/i;
+
+const SLACK_PERMANENT_MSG_RE =
+  /\b(?:channel_not_found|not_in_channel|is_archived|account_inactive|token_revoked|invalid_auth|cannot_dm_bot|user_not_found)\b/i;
+
+export interface PermanentCallbackDeliveryError {
+  readonly errorCode: string;
+  readonly reason: string;
+}
+
+/**
+ * Classifies unmistakable permanent callback delivery failures (deleted/dissolved chat,
+ * bot removed from chat, permanent recipient block, revoked credentials, or webhook HTTP 410)
+ * so worker-channels fails fast without burning 5 retries or polluting `callbacks_dlq`.
+ * Strictly platform-scoped and fails open (returns `null`) for 408/429/5xx, expired tokens,
+ * and network/timeout errors.
+ */
+export function classifyPermanentCallbackDeliveryError(
+  error: unknown,
+  options?: { platform?: string; usedWebhookTarget?: boolean; httpStatus?: number | null },
+): PermanentCallbackDeliveryError | null {
+  const info = extractRawErrorInfo(error);
+  const httpStatus = options?.httpStatus ?? info.httpStatus;
+  if (httpStatus !== undefined && httpStatus !== null && (httpStatus === 408 || httpStatus === 429 || httpStatus >= 500)) {
+    return null;
+  }
+  if (info.message && TRANSIENT_CALLBACK_ERROR_RE.test(info.message)) {
+    return null;
+  }
+  if (options?.usedWebhookTarget) {
+    if (httpStatus !== undefined && httpStatus !== null && PERMANENT_WEBHOOK_STATUSES.has(httpStatus)) {
+      return {
+        errorCode: `CALLBACK_HTTP_${httpStatus}`,
+        reason: sanitizeChannelLogDetail(error) ?? `http_${httpStatus}`,
+      };
+    }
+    return null;
+  }
+  const platform = (options?.platform ?? '').trim().toLowerCase();
+  const structuredCodes = [info.detailCode, info.code]
+    .filter((c): c is string => typeof c === 'string' && c.length > 0)
+    .map((c) => c.trim());
+  const msg = info.message ?? '';
+
+  if (platform === 'feishu') {
+    if (
+      structuredCodes.some((c) => FEISHU_PERMANENT_CODES.has(c))
+      || FEISHU_PERMANENT_CODE_ANCHORED_RE.test(msg)
+      || FEISHU_PERMANENT_MSG_RE.test(msg)
+    ) {
+      return {
+        errorCode: 'CALLBACK_PERMANENT_ERROR',
+        reason: sanitizeChannelLogDetail(error) ?? 'permanent_delivery_error',
+      };
+    }
+    return null;
+  }
+  if (platform === 'discord') {
+    if (
+      structuredCodes.some((c) => DISCORD_PERMANENT_CODES.has(c))
+      || DISCORD_PERMANENT_CODE_ANCHORED_RE.test(msg)
+      || DISCORD_PERMANENT_MSG_RE.test(msg)
+    ) {
+      return {
+        errorCode: 'CALLBACK_PERMANENT_ERROR',
+        reason: sanitizeChannelLogDetail(error) ?? 'permanent_delivery_error',
+      };
+    }
+    return null;
+  }
+  if (platform === 'slack') {
+    const candidate = [...structuredCodes, msg].filter(Boolean).join(' ');
+    if (candidate && SLACK_PERMANENT_MSG_RE.test(candidate)) {
+      return {
+        errorCode: 'CALLBACK_PERMANENT_ERROR',
+        reason: sanitizeChannelLogDetail(error) ?? 'permanent_delivery_error',
+      };
+    }
+    return null;
+  }
+  return null;
 }
