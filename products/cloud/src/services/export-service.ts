@@ -47,7 +47,7 @@ import { gatewayCallContextFromAuth } from './model-gateway.ts';
 import type { LibraryQuotaGuard } from './library-quota-ledger.ts';
 export type ExportFormat = 'mp4' | 'mov' | 'webm' | 'gif';
 const EXPORT_FORMATS: ReadonlySet<string> = new Set(['mp4', 'mov', 'webm', 'gif']);
-const MAX_EXPORT_WAIT_MS = 45_000;
+export const MAX_EXPORT_WAIT_MS = 20_000;
 const TERMINAL_JOB_STATES: ReadonlySet<JobState> = new Set(['completed', 'failed', 'cancelled']);
 const DEFAULT_EXPORT_PRESIGN_TTL_SEC = 300;
 const EXPORT_DEADLINE_MS = 30 * 60_000;

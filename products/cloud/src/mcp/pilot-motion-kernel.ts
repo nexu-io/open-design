@@ -1003,7 +1003,7 @@ export function preparePilotMotionOperation(
   switch (name) {
     case 'opendesign_project_read': {
       const action = String(input.action ?? '');
-      // Export status waits are capped at 45s by the service, leaving 15s for request overhead.
+      // Export status waits are capped at 20s by the service, leaving 10s headroom under Pilot's 30s MCP timeout.
       const { waitMs } = input;
       if (waitMs !== undefined) {
         if (typeof waitMs !== 'number' || !Number.isSafeInteger(waitMs) || waitMs < 0) {

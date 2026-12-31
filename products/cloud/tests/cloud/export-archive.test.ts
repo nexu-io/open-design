@@ -398,12 +398,12 @@ describe('Bounded export status reads', () => {
     assert.equal(f.calls.released, 1);
   });
 
-  it('caps the wait at 45 seconds and returns the latest observed progress without another read', async t => {
+  it('caps the wait at 20 seconds and returns the latest observed progress without another read', async t => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const f = fixture([[running], [{ ...running, progress: 73 }]]);
     const pending = f.service.waitForExport(ctx, EXPORT_V1, { ...options, waitMs: 90_000 });
     await setImmediate();
-    t.mock.timers.tick(44_999);
+    t.mock.timers.tick(19_999);
     await setImmediate();
     assert.equal(f.calls.released, 0);
     t.mock.timers.tick(1);
