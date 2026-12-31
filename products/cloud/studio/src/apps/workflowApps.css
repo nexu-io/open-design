@@ -77,7 +77,7 @@
   min-width: 0;
 }
 
-.om-app-stage-body:has(> :is(.om-stage-top-right-bar, .om-app-collapsed-bar[data-variant='bar']:not([data-under-top-nav='true']))) .od-wa-topbar {
+.om-app-stage-body:has(> :is(.om-stage-top-right-bar, .om-app-collapsed-bar[data-variant='bar'])) .od-wa-topbar {
   border-top: 1px solid var(--wa-border);
 }
 

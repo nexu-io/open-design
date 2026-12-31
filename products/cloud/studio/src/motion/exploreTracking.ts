@@ -10,13 +10,12 @@ import type { YearEndFields } from './yearEndTracking';
 import { gameFields } from './game/gameTracking';
 import { embeddedView, modelFields, newTrackingId, optionId, send, slugField, type Fields } from './reporting';
 import { trackV2ElementClicked, trackV2ElementViewed } from './trackingV2';
-import { studioPathname } from '../utils/publicBase';
 
 type Click = Fields<'ui_click'>;
 export type CreativePage = NonNullable<Click['page_name']>;
 export type CreativeArea = Extract<Click['area'], 'asset_create' | 'creative_nav' | 'explore_tabs' | 'explore_spotlight' | 'explore_featured' | 'explore_feed' | 'explore_collection' | 'capability_index' | 'studio_bar' | 'model_overview'>;
 type Medium = NonNullable<Click['medium']>;
-/** The primary navigation this build renders. Sent with navigation clicks and creative page views so the top bar and the sidebar can be compared. */
+/** The primary navigation this build renders. Sent with navigation clicks and creative page views. */
 export const NAV_LAYOUT: NonNullable<Click['nav_layout']> = 'sidebar';
 
 /** What a click or view is about, as catalogue ids. Values that are not bounded slugs are left out. */
@@ -95,25 +94,12 @@ export function reportCreativeClick(
   });
 }
 
-/**
- * The navigation the viewed page actually renders, matching WorkspaceFrame: on wide screens the Explore home,
- * Community, MCP, Skills and the Image/Video create pages use the top bar; everything else the sidebar.
- */
-function pageNavLayout(page: string, community: string | null | undefined, medium: string | null | undefined): NonNullable<Click['nav_layout']> {
-  if (typeof window === 'undefined' || window.innerWidth < 768) return NAV_LAYOUT;
-  const path = studioPathname().replace(/\/$/, '');
-  if (page === 'explore' && !community && (!medium || medium === 'all')) return 'top';
-  if (path.startsWith('/create/') || path.startsWith('/skills') || path.startsWith('/plugins') || path === '/explore/community') return 'top';
-  return NAV_LAYOUT;
-}
-
 type ViewPage = Extract<CreativePage, 'explore' | 'creative_studio' | 'model_overview'>;
 export function reportCreativePageView(page: ViewPage, hasProject: boolean, target: CreativeTarget & { landing?: boolean } = {}) {
   const { studio, scene, model, community, medium, landing } = target;
-  const navLayout = pageNavLayout(page, community, medium);
   send('page_view', { page_name: page, view_id: newTrackingId(), embedded: embeddedView(), has_project: hasProject,
     ...slugField('studio_id', studio), ...slugField('scene_id', scene), ...modelFields(model),
-    ...slugField('explore_community', community ?? undefined), ...(medium ? { medium } : {}), ...(landing === undefined ? {} : { landing }), nav_layout: navLayout });
+    ...slugField('explore_community', community ?? undefined), ...(medium ? { medium } : {}), ...(landing === undefined ? {} : { landing }), nav_layout: NAV_LAYOUT });
 }
 
 

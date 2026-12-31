@@ -306,17 +306,17 @@ test('renderRoutePreloadHints emits image, module, and style preloads while dedu
   const manifest: RoutePreloadManifest = {
     design: {
       images: ['/editor-assets/studio-glass-sculpture-D8YlUmGd.avif'],
-      modules: ['/editor-assets/DesignScenePage-BAOM39Es.js', '/editor-assets/HomeTopNav-B6XBGywO.js'],
+      modules: ['/editor-assets/DesignScenePage-BAOM39Es.js', '/editor-assets/HomeLanding-B6XBGywO.js'],
       styles: ['/editor-assets/DesignScenePage-abc123.css'],
     },
   };
-  const existingHtml = '<link rel="modulepreload" crossorigin href="/editor-assets/HomeTopNav-B6XBGywO.js" />';
+  const existingHtml = '<link rel="modulepreload" crossorigin href="/editor-assets/HomeLanding-B6XBGywO.js" />';
   const html = renderRoutePreloadHints(manifest, routePreloadKeyForPath('/design/prototype'), existingHtml);
 
   assert.match(html, /<link rel="preload" as="image" href="\/editor-assets\/studio-glass-sculpture-D8YlUmGd\.avif" fetchpriority="high">/);
   assert.match(html, /<link rel="modulepreload" crossorigin href="\/editor-assets\/DesignScenePage-BAOM39Es\.js">/);
   assert.match(html, /<link rel="preload" as="style" crossorigin href="\/editor-assets\/DesignScenePage-abc123\.css">/);
-  assert.doesNotMatch(html, /HomeTopNav-B6XBGywO\.js/);
+  assert.doesNotMatch(html, /HomeLanding-B6XBGywO\.js/);
   assert.equal(renderRoutePreloadHints(manifest, routePreloadKeyForPath('/design/projects/p1'), existingHtml), '');
 });
 

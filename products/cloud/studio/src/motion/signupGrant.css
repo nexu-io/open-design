@@ -357,7 +357,7 @@
   justify-content: center;
 }
 
-[data-motion-studio] :is(.om-app-sidebar-foot, .om-app-collapsed-bar, .om-home-topnav) .om-app-sidebar-guest-btn .om-avatar {
+[data-motion-studio] :is(.om-app-sidebar-foot, .om-app-collapsed-bar) .om-app-sidebar-guest-btn .om-avatar {
   position: relative;
   width: 30px;
   height: 30px;
@@ -379,13 +379,13 @@
   display: none;
 }
 
-[data-motion-studio] :is(.om-app-sidebar-foot, .om-app-collapsed-bar, .om-home-topnav) .om-app-sidebar-guest-btn:is(:hover, :focus-visible, [aria-expanded="true"]) .om-avatar {
+[data-motion-studio] :is(.om-app-sidebar-foot, .om-app-collapsed-bar) .om-app-sidebar-guest-btn:is(:hover, :focus-visible, [aria-expanded="true"]) .om-avatar {
   background: var(--motion-header-pill-hover-bg);
   border-color: color-mix(in srgb, var(--motion-black-friday-ink-light) 34%, transparent);
   color: var(--motion-black-friday-ink-light);
 }
 
-[data-motion-studio][data-theme="paper"] :is(.om-app-sidebar-foot, .om-app-collapsed-bar, .om-home-topnav) .om-app-sidebar-guest-btn:is(:hover, :focus-visible, [aria-expanded="true"]) .om-avatar {
+[data-motion-studio][data-theme="paper"] :is(.om-app-sidebar-foot, .om-app-collapsed-bar) .om-app-sidebar-guest-btn:is(:hover, :focus-visible, [aria-expanded="true"]) .om-avatar {
   background: var(--color-hover);
   border-color: var(--motion-border-strong);
   color: var(--motion-strong);

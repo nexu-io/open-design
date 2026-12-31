@@ -11,7 +11,7 @@ export function stageFilterBar(bar: HTMLElement | null) {
     bar.toggleAttribute('data-stage-pinned', scroller.scrollTop > 0 && Math.abs(distance) < 1);
   };
   const measure = () => {
-    const header = stage.querySelector<HTMLElement>(':scope > .om-stage-top-right-bar, :scope > .om-app-collapsed-bar:not([data-under-top-nav])');
+    const header = stage.querySelector<HTMLElement>(':scope > .om-stage-top-right-bar, :scope > .om-app-collapsed-bar');
     const actions = header?.querySelector('.om-app-collapsed-bar-right') ?? header?.querySelector(':scope > :not([data-media-tabs])');
     if (!header || !actions || scroller.closest('[data-viewer-open]')) {
       bar.removeAttribute('data-stage-filters');

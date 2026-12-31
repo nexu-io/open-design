@@ -7027,14 +7027,6 @@
       "count": 1
     }
   },
-  "studio/src/motion/HomeTopNav.tsx": {
-    "od/no-product-token": {
-      "count": 4
-    },
-    "od/no-shell-imports-product": {
-      "count": 1
-    }
-  },
   "studio/src/motion/HubVideoWall.tsx": {
     "od/no-cjk-literal": {
       "count": 7

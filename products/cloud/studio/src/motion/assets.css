@@ -399,7 +399,7 @@
   .om-assets-view-switch { display: flex; }
   /* On phones the view switch precedes the gallery under the shared header. */
   .om-app-stage-body:has([data-media-tabs] .om-video-scene-tab) .om-assets-page[data-create-video-layout] > .om-assets-view-switch {
-    margin-block-start: var(--stage-inset, 0px);
+    margin-block-start: var(--view-switch-inset, var(--stage-inset, 0px));
   }
   .om-app-stage-body:has([data-media-tabs] .om-video-scene-tab) .om-assets-page[data-create-video-layout] > .om-assets-view-switch ~ .om-assets-library {
     padding-block-start: 0;
@@ -3919,13 +3919,13 @@ video.om-step-output-art {
   flex: 1;
 }
 
-/* Video modes leave the side panel on narrow screens, and image-dock studios
-   can show a visible top bar (such as Back to Explore or Brand Kit). Reserve
-   the stage inset above those bars instead of adding an inset inside the gallery. */
-.om-app-stage-body .om-creative-workspace:has(> .om-studio-bar:is([data-video-bar], [data-image-dock-bar]):not([data-empty])) {
+/* A return breadcrumb can be the only row above the gallery when scene tabs
+   move to the floating header. Reserve its clearance once, before that row. */
+.om-app-stage-body .om-creative-workspace:has(> .om-workspace-breadcrumb, > .om-studio-bar:is([data-video-bar], [data-image-dock-bar]):not([data-empty])) {
+  --view-switch-inset: 0px;
   box-sizing: border-box;
   padding-block-start: var(--stage-inset, 0px);
 }
-.om-app-stage-body .om-creative-workspace:has(> .om-studio-bar:is([data-video-bar], [data-image-dock-bar]):not([data-empty])) .om-assets-page:is([data-create-video-layout], [data-image-dock="true"]) .om-assets-library {
+.om-app-stage-body .om-creative-workspace:has(> .om-workspace-breadcrumb, > .om-studio-bar:is([data-video-bar], [data-image-dock-bar]):not([data-empty])) .om-assets-page:is([data-create-video-layout], [data-image-dock="true"]) .om-assets-library {
   padding-block-start: 0;
 }

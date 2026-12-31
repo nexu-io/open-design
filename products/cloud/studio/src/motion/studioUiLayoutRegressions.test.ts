@@ -250,16 +250,19 @@ describe('Studio UI layout regressions', () => {
     expect(responsive).not.toMatch(/\.om-html-hub\s*\{[^}]*--om-html-rail-w:/);
   });
 
-  it('keeps outer stage clearance for non-empty video and image-dock studio bars without double-padding the library', () => {
+  it('reserves stage clearance for a return breadcrumb or visible media bar without double-padding the gallery', () => {
     const assetsCss = readStudioCss('./assets.css');
     const outerRule = assetsCss.match(
-      /\.om-app-stage-body \.om-creative-workspace:has\(> \.om-studio-bar:is\(\[data-video-bar\], \[data-image-dock-bar\]\):not\(\[data-empty\]\)\)\s*\{([^}]*)\}/,
+      /\.om-app-stage-body \.om-creative-workspace:has\(> \.om-workspace-breadcrumb, > \.om-studio-bar:is\(\[data-video-bar\], \[data-image-dock-bar\]\):not\(\[data-empty\]\)\)\s*\{([^}]*)\}/,
     );
     expect(outerRule?.[1]).toContain('box-sizing: border-box;');
     expect(outerRule?.[1]).toContain('padding-block-start: var(--stage-inset, 0px);');
 
+    expect(outerRule?.[1]).toContain('--view-switch-inset: 0px;');
+    expect(assetsCss).toContain('margin-block-start: var(--view-switch-inset, var(--stage-inset, 0px));');
+
     const innerResetRule = assetsCss.match(
-      /\.om-app-stage-body \.om-creative-workspace:has\(> \.om-studio-bar:is\(\[data-video-bar\], \[data-image-dock-bar\]\):not\(\[data-empty\]\)\) \.om-assets-page:is\(\[data-create-video-layout\], \[data-image-dock="true"\]\) \.om-assets-library\s*\{([^}]*)\}/,
+      /\.om-app-stage-body \.om-creative-workspace:has\(> \.om-workspace-breadcrumb, > \.om-studio-bar:is\(\[data-video-bar\], \[data-image-dock-bar\]\):not\(\[data-empty\]\)\) \.om-assets-page:is\(\[data-create-video-layout\], \[data-image-dock="true"\]\) \.om-assets-library\s*\{([^}]*)\}/,
     );
     expect(innerResetRule?.[1]).toContain('padding-block-start: 0;');
   });
@@ -369,7 +372,7 @@ describe('Studio UI layout regressions', () => {
     expect(barBlock?.[1]).not.toContain('width: auto;');
 
     const sidebarCss = readStudioCss('./appSidebar.css');
-    expect(sidebarCss).toContain('.om-app-stage-body > :is(.om-stage-top-right-bar, .om-app-collapsed-bar[data-variant=\'bar\']:not([data-under-top-nav=\'true\'])) {');
+    expect(sidebarCss).toContain('.om-app-stage-body > :is(.om-stage-top-right-bar, .om-app-collapsed-bar[data-variant=\'bar\']) {');
     expect(sidebarCss).not.toContain('.om-stage-top-right-bar:has(> [data-media-tabs]:not(:empty))');
     const scrollTimelineBlock = sidebarCss.match(
       /@supports \(timeline-scope: --stage-scroll\) and \(animation-timeline: scroll\(\)\)\s*\{([\s\S]*?)animation: stage-header-glass/,

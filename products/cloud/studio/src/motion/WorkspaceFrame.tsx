@@ -112,8 +112,6 @@ import { RiCloseLine, RiInformationLine, RiSideBarLine } from "open-design-ui/ic
 export { WorkspaceGoogleOneTap };
 export type { WorkspaceSurfaceKey } from './WorkspaceChromeContext';
 
-// The home top bar pulls in the studio scene catalog, so it loads on demand instead of with the entry shell.
-const LazyHomeTopNav = lazyWithChunkReload(() => import('./HomeTopNav').then(m => ({ default: m.HomeTopNav })));
 
 const LazyMagi2LaunchModal = lazyWithChunkReload(() =>
   import('./Magi2LaunchModal').then(m => ({ default: m.Magi2LaunchModal })),
@@ -922,7 +920,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       const target = {
         ...studioDestination(entry, keepCurrent ? page.studio!.scene.id : scenesForStudio(entry).find(scene => scene.modality === 'audio')?.id, keepCurrent ? page.studio!.model : null),
         mediaTab: true as const,
-        ...(dockWorkspaceRail ? { workspaceRail: true as const } : {}),
+        ...(dockWorkspaceRail && !showBrowseMediaShortcuts ? { workspaceRail: true as const } : {}),
       };
       navigatePage({ studio: target, soundTab: keepCurrent ? page.soundTab ?? null : null, skill: null, settings: null, assets: false, skills: false, templates: false, ...lastExplore.current },
         false, mode);
@@ -1086,7 +1084,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       emitArrival();
     });
   }, [v2RouteArrival?.arrivalKey, v2RouteArrival?.page, v2RouteArrival?.scene, hostChrome, editorPendingHydration]);
-  // Where the top navigation is shown, so its clicks segment by the page the user was on.
+  // Attribute sidebar clicks to the current page.
   const navTrackingPage = resolveNavTrackingPage(page, { templatesPage, standaloneMcp });
   // Keep listening for checkout returns after the sidebar drawer closes.
   const markPricingCheckout = useCheckoutReturnRefresh(navTrackingPage, 'header_pricing', undefined, { enabled: !hostChrome });
@@ -1237,12 +1235,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     navPage, navSettings, navTemplatesPage, navCurrentPage, navDesignWorkflow, navEditorActive, t,
   });
   const showMobileNavigation = narrow && !hostChrome;
-  // Browse pages (Explore home, Model hubs, Community, MCP, Plugins, Skills) and standalone media generators
-  // (Image, Video, Audio) show the global horizontal top bar with full-bleed width.
-  // Browse destinations reached from Create and its search keep the workspace sidebar docked.
-  // Entering Studios, Super Agent, Library, or Settings switches to Studio Mode: hides the top bar
-  // and docks the full-height left workspace panel.
-  const desktopShell = !hostChrome && !narrow;
+  const dockWorkspaceRail = !hostChrome && !narrow;
   const isMediaToolPage = !navSettings && !navPage.designScene && !navPage.specialty && !navPage.cinemaLanding
     && (Boolean(navPage.soundTab) || Boolean(navPage.studio?.scene.modality));
   const isExploreBrowseTemplateLibrary = navTemplatesPage
@@ -1258,7 +1251,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     && !navPage.workflowApps
     && !navPage.assets
     && !navSettings;
-  const isBrowseFullWidth = !navPage.workspaceRail && (isExploreBrowseTemplateLibrary
+  const showBrowseMediaShortcuts = !navPage.workspaceRail && (isExploreBrowseTemplateLibrary
     || (!navTemplatesPage
       && ((navPage.explore && !navSettings)
         || (navPage.htmlCommunity && !navSettings)
@@ -1268,8 +1261,6 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         || navCurrentPage === 'plugins'
         || (navPage.skills && !navSettings)
         || isMediaToolPage)));
-  const dockWorkspaceRail = desktopShell && !isBrowseFullWidth;
-  const showHomeTopNav = desktopShell && !dockWorkspaceRail;
   const prevDockWorkspaceRailRef = useRef(dockWorkspaceRail);
   useEffect(() => {
     const wasDocked = prevDockWorkspaceRailRef.current;
@@ -1284,11 +1275,10 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const communityHeader = navPage.workspaceRail && routerLocation.pathname.replace(/\/$/, '') === HOME_COMMUNITY_PATH;
   const workspaceExplore = navPage.workspaceRail && !navTemplatesPage && !navSettings
     && (navPage.explore || navPage.htmlCommunity) && !communityHeader;
-  const mediaTabs = (isMediaToolPage || communityHeader) && !showHomeTopNav ? <div data-media-tabs ref={setMediaTabsHost} /> : null;
+  const mediaTabs = (isMediaToolPage || communityHeader) ? <div data-media-tabs ref={setMediaTabsHost} /> : null;
   const gamePreviewHeader = !hostChrome && !navSettings && !navTemplatesPage && (navPage.specialty?.id === 'game' || Boolean(navPage.superAgent && navPage.superAgentMode === 'game')) && activeGameId != null;
   const sessionHeader = gamePreviewHeader || (!hostChrome && navSuperAgentActive && Boolean(navPage.superAgentChat));
   const bfBannerVisible = !hostChrome && bfBannerShown;
-  const desktopApp = isDesktopApp();
   useEffect(() => {
     const appEl = applicationRef.current;
     if (!appEl) return;
@@ -1347,7 +1337,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     const patch = resolveOpenDesignScenePatch(designScene, studioRouteFlags, lastExplore.current);
     if (patch) navigatePage(patch, false, mode);
   };
-  // Only the rail and its narrow drawer override the shared top navigation search actions.
+  // Preserve the search source for both the docked sidebar and the drawer.
   const sidebarSearchNavigation: Partial<WorkspaceSearchProps> = {
     onBrowseTemplates: openLibraryFrom(true),
     onSkill: id => openSkill(id, 'sidebar-search'),
@@ -1435,18 +1425,9 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     <div ref={applicationRef} className="om-application" data-embedded={presentation.embedded} data-host-chrome={hostChrome} data-has-bf-banner={bfBannerVisible || undefined} data-navigation-collapsed={navigationCollapsed}>
       <div
         className="om-app-shell"
-        data-unified-nav={showHomeTopNav || undefined}
         data-agent-landing={navSuperAgentActive && !navPage.superAgentChat ? navPage.superAgentMode ?? undefined : undefined}
       >
-        {bfBannerVisible && (!showHomeTopNav || !desktopApp) && (
-          <BlackFridayTopBanner trackingPage={navTrackingPage} onClose={closeBfBanner} onExpire={expireBfBanner} />
-        )}
-        {showHomeTopNav && (
-          <Suspense fallback={<div className="om-home-topnav-placeholder" style={{ height: 52, minHeight: 52, flex: '0 0 auto' }} aria-hidden="true" />}>
-            <LazyHomeTopNav {...appNavProps} />
-          </Suspense>
-        )}
-        {bfBannerVisible && showHomeTopNav && desktopApp && (
+        {bfBannerVisible && (
           <BlackFridayTopBanner trackingPage={navTrackingPage} onClose={closeBfBanner} onExpire={expireBfBanner} />
         )}
         <div className="om-app-shell-body">
@@ -1460,6 +1441,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
               <AppSidebar
                 {...sidebarProps}
                 workspaceOnly
+                showMediaShortcuts={showBrowseMediaShortcuts}
                 showFooterAccount={editorRoute}
                 visible={appSidebarOpen}
                 onCollapse={() => updateAppSidebarOpen(false)}
@@ -1479,7 +1461,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
                   <AppSidebar
                     {...sidebarProps}
                     inDrawer
-                    showMediaShortcuts={isBrowseFullWidth}
+                    showMediaShortcuts={showBrowseMediaShortcuts}
                     onCollapse={() => setAppSidebarDrawerOpen(false)}
                     onAfterNavigate={() => setAppSidebarDrawerOpen(false)}
                   />
@@ -1496,15 +1478,14 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
               onResumePendingDraft={resumePendingDraft}
             />}
             <div className="om-app-stage-body" data-workspace-explore={workspaceExplore || undefined}>
-              {!hostChrome && !showTopHeader && !showHomeTopNav && <DesktopWindowControls floating />}
-              {!hostChrome && !showTopHeader && !showHomeTopNav && !editorRoute && !sessionHeader && <StageTopRightBar mediaTabs={mediaTabs} trackingPage={navTrackingPage}>
+              {!hostChrome && !showTopHeader && <DesktopWindowControls floating />}
+              {!hostChrome && !showTopHeader && !editorRoute && !sessionHeader && <StageTopRightBar mediaTabs={mediaTabs} trackingPage={navTrackingPage}>
                 <ApplicationAccountMenu variant="header" settings={settings} openSettings={openSettings} trackingPage={navTrackingPage} />
               </StageTopRightBar>}
               {showTopHeader && (
                 <AppCollapsedTopBar
                   {...appNavProps}
                   mediaTabs={mediaTabs}
-                  underTopNav={showHomeTopNav}
                   triggerHost={gamePreviewHeader ? gameTriggerHost ?? sidebarTriggerHost : (showCollapsedWorkspaceBar || sessionHeader) && navSuperAgentActive ? sidebarTriggerHost : null}
                   sidebarCollapsed={!appSidebarOpen || narrow}
                   onExpand={() => narrow ? setAppSidebarDrawerOpen(true) : updateAppSidebarOpen(true)}

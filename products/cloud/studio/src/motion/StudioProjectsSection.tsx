@@ -10,6 +10,7 @@ import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { useI18n, type Translate } from '../i18n/I18n';
 import { Skeleton } from '../components/ui/Skeleton';
 import { isKnownCloudGuest, useCloudDisklessMode } from '../utils/cloudRuntime';
+import { flushStudioPendingEdits } from '../utils/studioPendingEdits';
 import { initializeWorkspaceHistory, workspaceHistoryIndex, writeWorkspaceHistory } from '../utils/workspaceHistory';
 import { motionStudioEntry, resolveStudioEntryPatch } from './studioEntryRouting';
 import { navigateToStudioEntry, TvProjectsEmptyState } from './studioAssetsEmptyState';
@@ -134,7 +135,12 @@ function openDesignProject(id: string) {
   writeWorkspaceHistory(target, false, { page: index === null ? null : { href: location.href, index }, settings: null });
 }
 
-function navigateToMotionProject(id: string) {
+export async function navigateToMotionProject(id: string) {
+  // Assets keeps the previous editor mounted. Let it report errors and retain
+  // its draft for retry before a history push can unmount it.
+  const source = location.href;
+  const result = await flushStudioPendingEdits();
+  if (result.status !== 'clean' || location.href !== source) return;
   const target = new URL(motionProjectUrl(id), location.href);
   initializeWorkspaceHistory();
   const index = workspaceHistoryIndex();

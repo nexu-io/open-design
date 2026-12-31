@@ -56,7 +56,6 @@ import { loadExplorePage } from '../router/pageImports';
 import { WorkspaceFrame } from './WorkspaceFrame';
 import { WorkspaceChromeContext, type WorkspaceChrome } from './WorkspaceChromeContext';
 import { AppCollapsedTopBar, AppSidebar, type AppNavigationProps } from './AppSidebar';
-import { HomeTopNav } from './HomeTopNav';
 import { BlackFridayTopBanner, resetBlackFridayImpression } from './BlackFridayTopBanner';
 import { McpTemplateShowcase } from './McpTemplateShowcase';
 import { findSuperAgentMode, ModeResourceShowcase } from '../super-agent/ModeResourceShowcase';
@@ -2442,26 +2441,7 @@ describe('OpenDesign Tracking v2 — OPEND-6953 Track 2 regressions (R1, R2, R5,
     await act(async () => { collapseBtn.click(); });
     await act(async () => { libraryBtn.click(); });
 
-    // 2. HomeTopNav with currentPage='mcp' fallback emits page: 'settings' (never 'library').
-    await act(async () => {
-      root!.render(
-        createElement(
-          MemoryRouter,
-          { initialEntries: ['/mcp-setup'] },
-          createElement(
-            WorkspaceChromeContext.Provider,
-            { value: stubChrome },
-            createElement(HomeTopNav, { ...baseNavProps, currentPage: 'mcp' }),
-          ),
-        ),
-      );
-    });
-    const exploreNavBtn = [...host!.querySelectorAll<HTMLButtonElement>('button')].find(
-      b => b.textContent?.trim() === 'Explore',
-    )!;
-    await act(async () => { exploreNavBtn.click(); });
-
-    // 3. McpTemplateShowcase emits page: 'settings', scene: 'mcp', studio: 'none', work_type: 'none' (zero 'library').
+    // 2. McpTemplateShowcase emits page: 'settings', scene: 'mcp', studio: 'none', work_type: 'none' (zero 'library').
     await act(async () => {
       root!.render(
         createElement(
@@ -2491,7 +2471,7 @@ describe('OpenDesign Tracking v2 — OPEND-6953 Track 2 regressions (R1, R2, R5,
     expect(copyPromptBtn).toBeTruthy();
     await act(async () => { copyPromptBtn.click(); });
 
-    // 4. ModeResourceShowcase game_community/sign_in emits scene: 'community' with canonical page: 'studio'.
+    // 3. ModeResourceShowcase game_community/sign_in emits scene: 'community' with canonical page: 'studio'.
     requestCommunityFeed();
     const gameMode = findSuperAgentMode('game')!;
     await act(async () => {
@@ -2548,11 +2528,6 @@ describe('OpenDesign Tracking v2 — OPEND-6953 Track 2 regressions (R1, R2, R5,
       nav_target: 'home',
       option_value: 'library',
     });
-
-    const topNavClick = events.find(
-      e => e.event_name === 'element_clicked' && e.properties.area === 'header' && e.properties.element === 'nav_item',
-    );
-    expect(topNavClick?.properties).toMatchObject({ page: 'settings', nav_target: 'explore' });
 
     const mcpView = events.find(
       e => e.event_name === 'element_viewed' && e.properties.area === 'mcp_connect',

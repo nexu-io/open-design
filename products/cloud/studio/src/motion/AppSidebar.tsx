@@ -1,3 +1,5 @@
+import { Tooltip as TaskTooltip, TooltipContent, TooltipTrigger } from 'open-design-ui/tooltip';
+import { useTextOverflow } from '../components/ui/useTextOverflow';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import { ConversationNameForm } from '../composer/ConversationTitle';
 import { resolveWorkspaceLink } from '../utils/workspaceLink';
@@ -7,7 +9,6 @@ import { workspaceSearchTargets } from './workspaceSearchTargets';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
-import { RiCodeBoxFill, RiCodeBoxLine } from 'open-design-ui/icons';
 import { Input } from 'open-design-ui/input';
 import { memo, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useEffectiveStudioContext } from './useEffectiveStudioContext';
@@ -22,19 +23,12 @@ import { Menu, MenuItem, MenuSeparator } from '../components/ui/Menu';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
-import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import { ensureActiveLocaleNamespaces, useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { preloadWorkspacePage } from '../router/lazyPages';
 import { prefetchStudioTarget } from '../router/routePrefetch';
 import { useOptionalAgentTasks } from '../super-agent/AgentTasksContext';
-import {
-  ConversationActionMenu,
-  ConversationRowContent,
-  conversationTaskTooltip,
-  ExternalTaskRowContent,
-  externalTaskTooltip,
-} from '../super-agent/ConversationSidebar';
+import { ConversationActionMenu, TaskRowButton } from '../super-agent/ConversationSidebar';
 import { getDesktopBridge, isDesktopApp, openExternalUrl, useDesktopChrome } from '../utils/platformHost';
 import { lazyWithChunkReload } from '../utils/chunkReload';
 import { ApplicationAccountMenu } from './ApplicationChrome';
@@ -46,6 +40,7 @@ import { BetaBadge } from './BetaBadge';
 import { SidebarOdiNav } from './personal-agent/SidebarOdiNav';
 import {
   mediaLabels,
+  mediaNavDestination,
   sceneDestination,
   scenesForStudio,
   studioIconTone,
@@ -143,6 +138,41 @@ function mediaThreadHref(id: string) {
   const target = '/agent' + mediaHash(id);
   const url = resolveWorkspaceLink(target, location.href);
   return url ? url.pathname + url.search + url.hash : target;
+}
+
+function MediaTaskLink({ item, active, onSelect }: {
+  item: ReturnType<typeof mediaThreadSummary>;
+  active: boolean;
+  onSelect: (id: string) => void;
+}) {
+  const { t } = useI18n();
+  const { ref, overflowing } = useTextOverflow(item.title);
+  const first = item.firstJob;
+  const cover = first?.modality === 'image' && first.libraryAssets?.[0];
+  return (
+    <TaskTooltip disabled={!overflowing}>
+      <TooltipTrigger
+        delay={220}
+        render={<a className="om-sa-chat-row-btn" href={mediaThreadHref(item.id)}
+          onClick={event => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            onSelect(item.id);
+          }}
+          aria-current={active ? 'page' : undefined} style={{ textDecoration: 'none' }} />}
+      >
+        {cover ? <img width="22" height="22" style={{ borderRadius: 'var(--motion-radius-step-5)', objectFit: 'cover' }} alt="" src={assetMediaUrl(cover.assetId, cover.versionId)} />
+          : <RemixIcon name={first?.modality === 'audio' ? 'voiceprint-line' : first?.modality === 'video' ? 'film-line' : 'image-line'} size={16} />}
+        <span ref={ref} className="om-sa-chat-title">{item.title}</span>
+        {item.busy && <span className="om-sa-chat-status" data-state="running" aria-label={t('Generating')}>
+          <RemixIcon name="loader-4-line" size={14} />
+        </span>}
+      </TooltipTrigger>
+      <TooltipContent placement="right" className="max-w-[min(300px,calc(100vw-16px))] whitespace-normal wrap-break-word rounded-md">
+        {item.title}
+      </TooltipContent>
+    </TaskTooltip>
+  );
 }
 
 type ConversationEntry =
@@ -249,33 +279,26 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
 
   const renderExternalRow = (item: SuperAgentExternalTaskSummary) => {
     const isActive = item.studio === 'game' && item.projectId === activeGameId;
-    const tip = externalTaskTooltip(item, t);
     return (
       <div key={item.id} className="om-sa-chat-row" data-external="true" data-active={isActive || undefined}>
-        <Tooltip label={tip.label} description={tip.description} side="right" delay={220}>
-          <Button
-            variant="plain"
-            type="button"
-            className="om-sa-chat-row-btn"
-            aria-current={isActive ? 'page' : undefined}
-            onClick={() => {
-              trackV2ElementClicked(
-                {
-                  page: routeCtx.page,
-                  ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
-                  area: 'workspace_rail',
-                  element: 'select_task',
-                  option_value: 'external_game',
-                  work_id: sanitizeV2EntityId(item.projectId),
-                },
-                { studio: 'game', workType: 'game' },
-              );
-              onSelectExternalGame?.(item.projectId);
-            }}
-          >
-            <ExternalTaskRowContent item={item} />
-          </Button>
-        </Tooltip>
+        <TaskRowButton
+          item={item}
+          aria-current={isActive ? 'page' : undefined}
+          onClick={() => {
+            trackV2ElementClicked(
+              {
+                page: routeCtx.page,
+                ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
+                area: 'workspace_rail',
+                element: 'select_task',
+                option_value: 'external_game',
+                work_id: sanitizeV2EntityId(item.projectId),
+              },
+              { studio: 'game', workType: 'game' },
+            );
+            onSelectExternalGame?.(item.projectId);
+          }}
+        />
         {dismissExternalTask && (
           <Menu
             modal={false}
@@ -328,53 +351,32 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
       );
     }
 
-    const tip = kind === 'media' ? { label: item.title } : conversationTaskTooltip(item, t);
-    const first = kind === 'media' ? item.firstJob : undefined;
-    const cover = first?.modality === 'image' && first.libraryAssets?.[0];
     return (
       <div key={key} className="om-sa-chat-row" data-active={isActive || undefined}>
-        <Tooltip label={tip.label} description={tip.description} side="right" delay={220}>
-          {kind === 'media' ? (
-            <a className="om-sa-chat-row-btn" href={mediaThreadHref(item.id)}
-              onClick={event => {
-                if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-                event.preventDefault();
-                onSelectMedia(item.id);
-              }}
-              aria-current={isActive ? 'page' : undefined} style={{ textDecoration: 'none' }}>
-              {cover ? <img width="22" height="22" style={{ borderRadius: 'var(--motion-radius-step-5)', objectFit: 'cover' }} alt="" src={assetMediaUrl(cover.assetId, cover.versionId)} />
-                : <RemixIcon name={first?.modality === 'audio' ? 'voiceprint-line' : first?.modality === 'video' ? 'film-line' : 'image-line'} size={16} />}
-              <span className="om-sa-chat-title">{item.title}</span>
-              {item.busy && <span className="om-sa-chat-status" data-state="running" aria-label={t('Generating')}>
-                <RemixIcon name="loader-4-line" size={14} />
-              </span>}
-            </a>
-          ) : (
-            <Button
-              variant="plain"
-              type="button"
-              className="om-sa-chat-row-btn"
-              aria-current={isActive ? 'page' : undefined}
-              onPointerEnter={() => prefetchTask?.(item.id)}
-              onFocus={() => prefetchTask?.(item.id)}
-              onClick={() => {
-                trackV2ElementClicked(
-                  {
-                    page: routeCtx.page,
-                    ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
-                    area: 'workspace_rail',
-                    element: 'select_task',
-                    option_value: 'chat',
-                  },
-                  { studio: 'super_agent' },
-                );
-                onSelectChat(item.id);
-              }}
-            >
-              <ConversationRowContent item={item} resultRead={taskResultRead ? taskResultRead(item) : true} />
-            </Button>
-          )}
-        </Tooltip>
+        {kind === 'media' ? (
+          <MediaTaskLink item={item} active={isActive} onSelect={onSelectMedia} />
+        ) : (
+          <TaskRowButton
+            item={item}
+            resultRead={taskResultRead ? taskResultRead(item) : true}
+            aria-current={isActive ? 'page' : undefined}
+            onPointerEnter={() => prefetchTask?.(item.id)}
+            onFocus={() => prefetchTask?.(item.id)}
+            onClick={() => {
+              trackV2ElementClicked(
+                {
+                  page: routeCtx.page,
+                  ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
+                  area: 'workspace_rail',
+                  element: 'select_task',
+                  option_value: 'chat',
+                },
+                { studio: 'super_agent' },
+              );
+              onSelectChat(item.id);
+            }}
+          />
+        )}
         <ConversationActionMenu
           pinned={item.pinned}
           onTogglePin={() => void handleTogglePin(entry)}
@@ -868,6 +870,10 @@ export function AppSidebar({
         onChooseStudio(studio, kind);
         return;
       }
+      if (workspaceOnly) {
+        onNavigate(mediaNavDestination(kind, destination));
+        return;
+      }
       const scenes = scenesForStudio(studio);
       const sameModality = destination?.studio.id === studio.id && destination.scene.modality === kind;
       const scene = sameModality ? destination.scene : scenes.find(item => item.modality === kind) ?? scenes[0];
@@ -878,8 +884,9 @@ export function AppSidebar({
 
   const isModalityActive = (kind: Modality) => {
     if (kind === 'audio') {
-      return destination?.scene.modality === 'audio';
+      return Boolean(soundTab) || destination?.scene.modality === 'audio';
     }
+    if (kind === 'video' && cinemaActive && workspaceOnly) return true;
     const studio = mediaStudios.find(item => item.primaryModality === kind);
     return Boolean(studio && destination?.landing && destination.studio.id === studio.id);
   };
@@ -907,7 +914,6 @@ export function AppSidebar({
     : isCreationHome && media.active ? 'media:' + media.active.id : null;
   const isNewTaskActive = isCreationHome && !activeTaskKey;
   const isExploreActive = currentPage === 'explore' && !settings && !assetsOpen;
-  const isCommunityActive = currentPage === 'html-community' && !settings && !assetsOpen;
   const createLabel = t('Create', undefined, 'sidebar');
   const createMenuLabel = `${createLabel} · ${t('Features')}`;
   const createButtonContent = (
@@ -1365,35 +1371,6 @@ export function AppSidebar({
               <span className="om-app-sidebar-item-label">{t('Explore')}</span>
             </Button>
 
-            {htmlCommunityAvailable() && (
-              <Button
-                variant="plain"
-                type="button"
-                className="om-app-sidebar-item"
-                ref={navView('nav_item', undefined, 'html_community')}
-                data-active={isCommunityActive || undefined}
-                aria-current={isCommunityActive ? 'page' : undefined}
-                onPointerEnter={() => preloadWorkspacePage('htmlCommunity')}
-                onFocus={() => preloadWorkspacePage('htmlCommunity')}
-                onClick={() => {
-                  trackV2ElementClicked({
-                    page: routeCtx.page,
-                    ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
-                    area: 'workspace_rail',
-                    element: 'nav_item',
-                    nav_target: 'html_community',
-                  });
-                  navigateAndClose(() => onOpenPage('html-community'));
-                }}
-              >
-                <span className="om-app-sidebar-item-icon om-app-sidebar-hover-icon" data-filled={isCommunityActive || undefined} aria-hidden="true">
-                  <RiCodeBoxLine size={18} data-variant="line" />
-                  <RiCodeBoxFill size={18} data-variant="fill" />
-                </span>
-                <span className="om-app-sidebar-item-label">{t('HTML Community')}</span>
-              </Button>
-            )}
-
             <Button
               variant="plain"
               type="button"
@@ -1452,7 +1429,7 @@ export function AppSidebar({
             </div>
           )}
 
-          {!workspaceOnly && showMediaShortcuts && <div className="om-app-sidebar-section" role="group" aria-label={t('Assets')}>
+          {showMediaShortcuts && <div className="om-app-sidebar-section" role="group" aria-label={t('Assets')}>
             <h2 className="om-app-sidebar-section-title">{t('Assets')}</h2>
             {(['image', 'video', 'audio'] as const).map((kind, index) => {
               const active = isModalityActive(kind);
@@ -1721,21 +1698,10 @@ export function AppCollapsedTopBar({
   mediaTabs,
   onNewTask,
   triggerHost,
-  underTopNav = false,
   sidebarCollapsed = true,
   variant = 'bar',
   overDarkHero = false,
   onExpand,
-  currentPage,
-  activeChatId,
-  specialty,
-  motionActive,
-  designActive,
-  cinemaActive,
-  shortDramaActive,
-  scenarioActive,
-  soundTab,
-  destination,
   openSettings,
   settings,
   trackingPage,
@@ -1774,7 +1740,6 @@ export function AppCollapsedTopBar({
 > & {
   mediaTabs?: ReactNode;
   triggerHost?: HTMLSpanElement | null;
-  underTopNav?: boolean;
   sidebarCollapsed?: boolean;
   variant?: 'bar' | 'overlay';
   overDarkHero?: boolean;
@@ -1791,32 +1756,8 @@ export function AppCollapsedTopBar({
     });
     onNewTask();
   };
-  const agentTasks = useOptionalAgentTasks();
   const isOverlay = variant === 'overlay';
   const showPageIdentity = !isOverlay && pageTitle !== null;
-  const activeChatIntent = currentPage === 'agent' && activeChatId
-    ? agentTasks?.conversations.find(item => item.id === activeChatId)?.intent ?? null
-    : null;
-  const activeStudioContext = useEffectiveStudioContext({
-    currentPage,
-    activeChatId,
-    specialty,
-    motionActive,
-    designActive,
-    cinemaActive,
-    shortDramaActive,
-    scenarioActive,
-    destination,
-    soundTab,
-    activeChatIntent,
-  });
-  const studioTitles: Record<string, string> = {
-    game: 'Game Studio', motion: 'Motion Studio', design: 'Design Studio', tv: 'Short Drama Studio', ads: 'Marketing Studio',
-  };
-  const effectiveTitle = pageTitle ?? (underTopNav
-    ? t((activeStudioContext && studioTitles[activeStudioContext]) || 'Workspace')
-    : undefined);
-
   const expandButton = (
     <Tooltip label={t('Open sidebar')} side="bottom">
       <Button size="xs"
@@ -1847,7 +1788,6 @@ export function AppCollapsedTopBar({
     <header
       className="om-app-collapsed-bar"
       data-variant={variant}
-      data-under-top-nav={underTopNav || undefined}
       data-over-dark-hero={overDarkHero || undefined}
       data-sidebar-collapsed={sidebarCollapsed || undefined}
     >
@@ -1858,8 +1798,8 @@ export function AppCollapsedTopBar({
           </div>
         )}
         {showPageIdentity && sidebarCollapsed && <span className="om-app-collapsed-divider" aria-hidden="true" />}
-        {showPageIdentity && (effectiveTitle ? (
-          <span className="om-app-collapsed-title">{effectiveTitle}</span>
+        {showPageIdentity && (pageTitle ? (
+          <span className="om-app-collapsed-title">{pageTitle}</span>
         ) : sidebarCollapsed ? (
           <Button variant="plain" type="button" className="om-app-brand" ref={navView('brand_logo')} onClick={onBrandClick} aria-label={`OpenDesign · ${t('Create', undefined, 'sidebar')}`}>
             <BrandLogo variant="editor" compact />
@@ -1869,28 +1809,26 @@ export function AppCollapsedTopBar({
       </div>
 
       {mediaTabs}
-      {!underTopNav && (
-        <div className="om-app-collapsed-bar-right">
-          <div className={isOverlay ? 'om-app-overlay-cluster' : 'om-app-collapsed-actions'}>
-            {sidebarCollapsed && (
-              <div className="om-app-header-links">
-                <TopBarRouterLink trackingPage={trackingPage} />
-                <TopBarGitHubLink trackingPage={trackingPage} />
-                <PricingEntry trackingPage={trackingPage} layout="header" />
-              </div>
-            )}
-            {sidebarCollapsed && (
-              <ApplicationAccountMenu
-                variant="header"
-                settings={settings}
-                openSettings={openSettings}
-                trackingPage={trackingPage}
-              />
-            )}
-          </div>
-          <DesktopWindowControls />
+      <div className="om-app-collapsed-bar-right">
+        <div className={isOverlay ? 'om-app-overlay-cluster' : 'om-app-collapsed-actions'}>
+          {sidebarCollapsed && (
+            <div className="om-app-header-links">
+              <TopBarRouterLink trackingPage={trackingPage} />
+              <TopBarGitHubLink trackingPage={trackingPage} />
+              <PricingEntry trackingPage={trackingPage} layout="header" />
+            </div>
+          )}
+          {sidebarCollapsed && (
+            <ApplicationAccountMenu
+              variant="header"
+              settings={settings}
+              openSettings={openSettings}
+              trackingPage={trackingPage}
+            />
+          )}
         </div>
-      )}
+        <DesktopWindowControls />
+      </div>
     </header>
   );
 }

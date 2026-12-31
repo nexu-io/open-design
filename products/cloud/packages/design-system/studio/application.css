@@ -133,7 +133,7 @@
   cursor: default;
   user-select: none;
 }
-[data-motion-studio] .om-nav-item:is(.om-home-topnav-brand, .om-app-brand):hover {
+[data-motion-studio] .om-nav-item.om-app-brand:hover {
   background: transparent;
 }
 [data-motion-studio] .om-nav-item .om-beta-badge {
@@ -153,7 +153,7 @@
 }
 [data-motion-studio] .om-badge[data-nav-badge="Hot"] { color: var(--motion-warning); background: var(--motion-warning-soft); }
 [data-motion-studio] .om-badge[data-nav-badge="Coming soon"] { color: var(--motion-muted); background: var(--motion-panel); }
-:is(.om-home-topnav-link, .om-app-sidebar-item)[data-badge]::after {
+.om-app-sidebar-item[data-badge]::after {
   content: attr(data-badge);
   display: inline-flex;
   align-items: center;

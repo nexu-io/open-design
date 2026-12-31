@@ -1,28 +1,4 @@
-/* Auto-hide the global top navigation bar while scrolling down the HTML Explore feed. */
-.om-app-shell:has(.om-html-scroll:where([data-html-layout="workspace"])) > .om-home-topnav {
-  overflow: hidden;
-  transition:
-    height var(--motion-duration-slow) cubic-bezier(0.22, 1, 0.36, 1),
-    min-height var(--motion-duration-slow) cubic-bezier(0.22, 1, 0.36, 1),
-    opacity var(--motion-duration-normal) var(--motion-ease-out);
-}
-
-.om-app-shell:has(.om-html-scroll:where([data-html-layout="workspace"])) > .om-home-topnav > * {
-  transition: transform var(--motion-duration-slow) cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.om-app-shell:has(.om-html-scroll:where([data-html-layout="workspace"])[data-topnav-hidden="true"]):not(:has(> .om-home-topnav:focus-within)) > .om-home-topnav {
-  height: 0;
-  min-height: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.om-app-shell:has(.om-html-scroll:where([data-html-layout="workspace"])[data-topnav-hidden="true"]):not(:has(> .om-home-topnav:focus-within)) > .om-home-topnav > * {
-  transform: translateY(calc(var(--motion-space-6) * -1));
-}
-
-.om-app-stage .om-app-stage-body:has(.om-html-scroll:where([data-html-layout="workspace"])) > .om-app-collapsed-bar[data-variant='bar']:not([data-under-top-nav='true']) {
+.om-app-stage .om-app-stage-body:has(.om-html-scroll:where([data-html-layout="workspace"])) > .om-app-collapsed-bar[data-variant='bar'] {
   overflow: hidden;
   transition:
     height var(--motion-duration-slow) cubic-bezier(0.22, 1, 0.36, 1),
@@ -34,14 +10,14 @@
   --stage-inset: 0px;
 }
 
-.om-app-stage .om-app-stage-body:has(.om-html-scroll:where([data-html-layout="workspace"])[data-topnav-hidden="true"]):not(:has(> .om-app-collapsed-bar:focus-within)) > .om-app-collapsed-bar[data-variant='bar']:not([data-under-top-nav='true']) {
+.om-app-stage .om-app-stage-body:has(.om-html-scroll:where([data-html-layout="workspace"])[data-topnav-hidden="true"]):not(:has(> .om-app-collapsed-bar:focus-within)) > .om-app-collapsed-bar[data-variant='bar'] {
   height: 0;
   min-height: 0;
   opacity: 0;
   pointer-events: none;
 }
 
-.om-app-stage .om-app-stage-body:has(> .om-app-collapsed-bar:not([data-under-top-nav='true'])) .om-html-scroll:where([data-html-layout="workspace"]) {
+.om-app-stage .om-app-stage-body:has(> .om-app-collapsed-bar) .om-html-scroll:where([data-html-layout="workspace"]) {
   box-sizing: border-box;
   padding-block-start: var(--stage-inset, 48px);
   scroll-padding-block-start: var(--stage-inset, 48px);

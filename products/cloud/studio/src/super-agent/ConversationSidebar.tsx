@@ -2,7 +2,8 @@ import { IconButton } from 'open-design-ui/icon-button';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { Modal } from 'open-design-ui/modal';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Tooltip as TaskTooltip, TooltipContent, TooltipTrigger } from 'open-design-ui/tooltip';
+import { type Ref, useCallback, useEffect, useRef, useState } from 'react';
 import { describeExternalMcpOrigin } from '../../../shared/external-mcp-origin';
 import { rankSearchResults } from '../../../shared/fuzzy-search';
 import { superAgentIntentMeta } from '../../../shared/super-agent-shell';
@@ -12,6 +13,7 @@ import type {
 } from '../../../shared/super-agent';
 import { Menu, MenuItem, MenuSeparator } from '../components/ui/Menu';
 import { Skeleton } from '../components/ui/Skeleton';
+import { useTextOverflow } from '../components/ui/useTextOverflow';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
@@ -61,7 +63,49 @@ export function conversationTaskTooltip(
   };
 }
 
-export function ConversationRowContent({ item, resultRead }: { item: SuperAgentChatSummary; resultRead: boolean }) {
+type TaskRowButtonProps = {
+  item: SuperAgentChatSummary | SuperAgentExternalTaskSummary;
+  resultRead?: boolean;
+  'aria-current'?: 'page';
+  onClick: () => void;
+  onPointerEnter?: () => void;
+  onFocus?: () => void;
+};
+
+export function TaskRowButton({ item, resultRead = true, ...props }: TaskRowButtonProps) {
+  const { t } = useI18n();
+  const { ref, overflowing } = useTextOverflow(item.title);
+  const origin = 'studio' in item ? externalTaskTooltip(item, t) : conversationTaskTooltip(item, t);
+  const showOrigin = Boolean(origin.description);
+
+  return (
+    <TaskTooltip disabled={!overflowing && !showOrigin}>
+      <TooltipTrigger
+        delay={220}
+        render={<Button variant="plain" type="button" className="om-sa-chat-row-btn" {...props} />}
+      >
+        {'studio' in item
+          ? <ExternalTaskRowContent item={item} titleRef={ref} />
+          : <ConversationRowContent item={item} resultRead={resultRead} titleRef={ref} />}
+      </TooltipTrigger>
+      <TooltipContent placement="right" className="max-w-[min(300px,calc(100vw-16px))] whitespace-normal wrap-break-word rounded-md">
+        {overflowing && item.title}
+        {showOrigin && (
+          <>
+            <span className="block">{origin.label}</span>
+            <span className="block font-normal">{origin.description}</span>
+          </>
+        )}
+      </TooltipContent>
+    </TaskTooltip>
+  );
+}
+
+export function ConversationRowContent({ item, resultRead, titleRef }: {
+  item: SuperAgentChatSummary;
+  resultRead: boolean;
+  titleRef?: Ref<HTMLSpanElement>;
+}) {
   const { t } = useI18n();
   const intent = superAgentIntentMeta(item.intent, item);
   const state = item.state === 'idle' && item.messageCount > 0 && !resultRead ? 'completed' : item.state;
@@ -78,7 +122,7 @@ export function ConversationRowContent({ item, resultRead }: { item: SuperAgentC
           <RemixIcon name={intent.icon} size={14} />
         </span>
       </span>
-      <span className="om-sa-chat-title">{item.title}</span>
+      <span ref={titleRef} className="om-sa-chat-title">{item.title}</span>
       {state !== 'idle' && (
         <span
           className={labelledStatus ? 'om-badge om-sa-chat-status-badge' : 'om-sa-chat-status'}
@@ -146,7 +190,7 @@ export function ConversationActionMenu({ pinned, onTogglePin, onRename, onDelete
   );
 }
 
-export function ExternalTaskRowContent({ item }: { item: SuperAgentExternalTaskSummary }) {
+export function ExternalTaskRowContent({ item, titleRef }: { item: SuperAgentExternalTaskSummary; titleRef: Ref<HTMLSpanElement> }) {
   const { t } = useI18n();
   const gameMeta = superAgentIntentMeta('game');
   return (
@@ -156,7 +200,7 @@ export function ExternalTaskRowContent({ item }: { item: SuperAgentExternalTaskS
           <RemixIcon name={gameMeta.icon} size={14} />
         </span>
       </span>
-      <span className="om-sa-chat-title">{item.title}</span>
+      <span ref={titleRef} className="om-sa-chat-title">{item.title}</span>
       {item.status === 'building' ? (
         <span
           className="om-sa-chat-status"
@@ -263,20 +307,13 @@ export function ConversationSidebar({
 
   const renderExternalRow = (item: SuperAgentExternalTaskSummary) => {
     const isActive = item.projectId === activeExternalGameId;
-    const tip = externalTaskTooltip(item, t);
     return (
       <div key={item.id} className="om-sa-chat-row" data-external="true" data-active={isActive || undefined}>
-        <Tooltip label={tip.label} description={tip.description} side="right" delay={220}>
-          <Button
-            variant="plain"
-            type="button"
-            className="om-sa-chat-row-btn"
-            aria-current={isActive ? 'page' : undefined}
-            onClick={() => onSelectExternalGame?.(item.projectId)}
-          >
-            <ExternalTaskRowContent item={item} />
-          </Button>
-        </Tooltip>
+        <TaskRowButton
+          item={item}
+          aria-current={isActive ? 'page' : undefined}
+          onClick={() => onSelectExternalGame?.(item.projectId)}
+        />
         {onDismissExternalTask && (
           <Menu
             modal={false}
@@ -369,32 +406,26 @@ export function ConversationSidebar({
       );
     }
 
-    const tip = conversationTaskTooltip(item, t);
     return (
       <div key={item.id} className="om-sa-chat-row" data-active={isActive || undefined}>
-        <Tooltip label={tip.label} description={tip.description} side="right" delay={220}>
-          <Button
-            variant="plain"
-            type="button"
-            className="om-sa-chat-row-btn"
-            aria-current={isActive ? 'page' : undefined}
-            onPointerEnter={() => onPrefetch?.(item.id)}
-            onFocus={() => onPrefetch?.(item.id)}
-            onClick={() => {
-              const workId = sanitizeV2EntityId(item.id);
-              trackV2ElementClicked({
-                page: 'chat',
-                area: 'sidebar',
-                element: 'nav_item',
-                ...(workId ? { work_id: workId } : {}),
-                option_value: 'select_chat',
-              }, { studio: 'super_agent' });
-              onSelect(item.id);
-            }}
-          >
-            <ConversationRowContent item={item} resultRead={taskResultRead(item)} />
-          </Button>
-        </Tooltip>
+        <TaskRowButton
+          item={item}
+          resultRead={taskResultRead(item)}
+          aria-current={isActive ? 'page' : undefined}
+          onPointerEnter={() => onPrefetch?.(item.id)}
+          onFocus={() => onPrefetch?.(item.id)}
+          onClick={() => {
+            const workId = sanitizeV2EntityId(item.id);
+            trackV2ElementClicked({
+              page: 'chat',
+              area: 'sidebar',
+              element: 'nav_item',
+              ...(workId ? { work_id: workId } : {}),
+              option_value: 'select_chat',
+            }, { studio: 'super_agent' });
+            onSelect(item.id);
+          }}
+        />
         <ConversationActionMenu
           pinned={item.pinned}
           onTogglePin={() => onTogglePin(item.id, !item.pinned)}

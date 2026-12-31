@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CLOUD_API_PREFIX, LEGACY_API_PREFIX } from '../../../shared/api-paths';
+import { renderPublicBaseMeta, resetPublicBaseCache } from '../../../shared/public-base';
 import { I18nProvider } from '../i18n/I18n';
 import { OD_SILENT_SIGNIN_OPT_OUT_KEY } from '../utils/accountStorage';
 import { safeLocalStorage } from '../utils/safeStorage';
@@ -139,20 +140,35 @@ describe('AssetAccessNoticePage', () => {
     expect(onOpenChannels).toHaveBeenCalledOnce();
   });
 
-  it('parses /asset-access route state cleanly via readWorkspacePage', () => {
-    const signinPage = readWorkspacePage(
-      `?reason=signin&returnTo=${encodeURIComponent(SAMPLE_RETURN_TO)}`,
-      '',
-      '/asset-access',
-    );
-    expect(signinPage.notFound).toBe(false);
-    expect(signinPage.assetAccess).toBe(true);
-    expect(signinPage.assetAccessReason).toBe('signin');
-    expect(signinPage.assetAccessReturnTo).toBe(SAMPLE_RETURN_TO);
-
-    const unavailablePage = readWorkspacePage('?reason=unavailable', '', '/asset-access');
-    expect(unavailablePage.notFound).toBe(false);
-    expect(unavailablePage.assetAccess).toBe(true);
-    expect(unavailablePage.assetAccessReason).toBe('unavailable');
+  it.each(['', '/studio'])('keeps the download target across sign-in at %s/asset-access', prefix => {
+    const meta = document.createElement('template');
+    meta.innerHTML = renderPublicBaseMeta({
+      origin: location.origin, pagePrefix: '/studio', authPrefix: '/studio/_api/game',
+      apiPrefix: '/studio/_api/site', assetPrefix: '/studio-assets/game/build',
+    });
+    const base = meta.content.firstElementChild!;
+    if (prefix) document.head.append(base);
+    resetPublicBaseCache();
+    try {
+      const path = prefix + '/asset-access';
+      const page = readWorkspacePage(`?reason=signin&returnTo=${encodeURIComponent(SAMPLE_RETURN_TO)}`, '', path);
+      expect(page).toMatchObject({ assetAccess: true, assetAccessReason: 'signin', assetAccessReturnTo: SAMPLE_RETURN_TO });
+      const login = new URL(buildAssetAccessLoginHref(page.assetAccessReturnTo), location.origin);
+      expect(login.pathname).toBe(prefix ? '/studio/_api/game/auth/login' : '/auth/login');
+      expect(login.searchParams.get('returnTo')).toBe(SAMPLE_RETURN_TO);
+      const onNavigateExternal = vi.fn();
+      const el = renderPage(
+        <AssetAccessNoticePage reason="signin" authenticated returnTo={page.assetAccessReturnTo}
+          onExplore={vi.fn()} onOpenOdi={vi.fn()} onOpenChannels={vi.fn()} onNavigateExternal={onNavigateExternal} />,
+      );
+      act(() => el.querySelector('button')!.click());
+      expect(onNavigateExternal).toHaveBeenCalledWith((prefix ? '/studio/_api/site' : '') + SAMPLE_RETURN_TO);
+      expect(readWorkspacePage('?reason=unavailable', '', path)).toMatchObject({
+        assetAccess: true, assetAccessReason: 'unavailable', assetAccessReturnTo: null,
+      });
+    } finally {
+      base.remove();
+      resetPublicBaseCache();
+    }
   });
 });

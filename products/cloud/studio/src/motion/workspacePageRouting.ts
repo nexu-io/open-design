@@ -360,7 +360,7 @@ export function workspacePageHref(
     page.htmlCommunityTopic = page.htmlCommunity ? (patch.htmlCommunityTopic ?? null) : null;
     page.profile = Boolean(patch.profile);
     page.profileTab = page.profile ? (patch.profileTab ?? null) : null;
-    // The logo opens standalone Explore. Only explicit sidebar links opt Explore into the workspace.
+    // Keep explicit workspace entry context for Explore return links independently of the shell layout.
     const fromWorkspace = patch.workspaceRail || currentSearchPage === 'agent' || current.workspaceRail;
     page.workspaceRail = Boolean(
       page.htmlCommunity

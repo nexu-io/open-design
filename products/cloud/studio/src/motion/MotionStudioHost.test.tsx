@@ -32,7 +32,7 @@ vi.mock('./SettingsCenter', () => ({
   SettingsCenter: ({ onBack }: { onBack: () => void }) => <section data-testid="settings-center"><button type="button" onClick={onBack}>返回</button></section>,
 }));
 
-beforeAll(() => Promise.all([preloadAllWorkspacePages(), import('./HomeTopNav')]));
+beforeAll(() => preloadAllWorkspacePages());
 
 const state = vi.hoisted(() => ({
   connectionError: '',
@@ -396,7 +396,7 @@ it.each([[1440, '探索'], [800, '探索'], [1440, '返回'], [800, '返回']] a
       const openBtn = container.querySelector<HTMLButtonElement>('[aria-label="打开侧边栏"]');
       openBtn?.click();
       await new Promise(resolve => setTimeout(resolve, 0));
-      [...document.querySelectorAll<HTMLButtonElement>('.om-home-topnav button, .om-app-sidebar button')].find(el => el.textContent?.trim() === label || el.getAttribute('aria-label') === label)!.click();
+      [...document.querySelectorAll<HTMLButtonElement>('.om-app-sidebar button')].find(el => el.textContent?.trim() === label || el.getAttribute('aria-label') === label)!.click();
     }
   });
   expect(container.querySelector('[data-testid="settings-center"]')).toBeNull();
