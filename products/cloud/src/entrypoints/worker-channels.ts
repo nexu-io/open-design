@@ -1,3 +1,4 @@
+import { guardOwnerDelivery } from '../channels/owner-delivery.ts';
 import { matchesPrivateBinding } from '../channels/types.ts';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -386,7 +387,8 @@ export async function deliverChannelCallback(
   cb: CallbackDelivery,
   deps: DeliverChannelCallbackDeps,
 ): Promise<'delivered' | 'retrying' | 'failed'> {
-  const fetchImpl = deps.fetchImpl ?? fetch;
+  let fetchImpl = deps.fetchImpl ?? fetch;
+  let guard: ReturnType<typeof guardOwnerDelivery> | undefined;
   const payload = (cb.payload && typeof cb.payload === 'object' ? cb.payload : {}) as Record<string, unknown>;
   let resolvedPlatform = inferCallbackPlatform(cb.payload, cb.platform);
   let resolvedWorkspaceId: string | undefined;
@@ -414,6 +416,11 @@ export async function deliverChannelCallback(
       // fail-open: audit persistence must never affect callback delivery or retries.
     });
   };
+  const revoke = async () => {
+    await deps.turnJobs.markCallbackFailed?.(cb.deliveryId, 'channel_access_revoked', cb.leaseToken, { deadLetter: false });
+    await recordAudit('failed', 'channel_access_revoked');
+    return 'failed' as const;
+  };
   try {
     const targetUrl = typeof payload.deliveryUrl === 'string' && /^https?:\/\//i.test(payload.deliveryUrl)
       ? payload.deliveryUrl
@@ -421,11 +428,15 @@ export async function deliverChannelCallback(
     const meta = (cb.payload as OutboundChannelMessage | undefined)?.contextMeta;
     const originSenderId = extractCallbackOriginSenderId(cb);
     const privateChannel = meta?.requiresOwner === true ? await deps.store.getByIdPublic(cb.channelId) : undefined;
-    if (meta?.requiresOwner === true && (!isChannelCallbackAuthorized(privateChannel ?? null, originSenderId)
-      || !privateChannel || !matchesPrivateBinding(privateChannel, originSenderId, meta.ownerBindingId))) {
-      await deps.turnJobs.markCallbackFailed?.(cb.deliveryId, 'channel_access_revoked', cb.leaseToken, { deadLetter: false });
-      await recordAudit('failed', 'channel_access_revoked');
-      return 'failed';
+    if (meta?.requiresOwner === true) {
+      const bindingId = meta.ownerBindingId;
+      const valid = (current: DecryptedChannel | null) => isChannelCallbackAuthorized(current, originSenderId)
+        && matchesPrivateBinding(current, originSenderId, bindingId);
+      if (!valid(privateChannel ?? null)) return revoke();
+      if (privateChannel?.platform === 'feishu') {
+        guard = guardOwnerDelivery(fetchImpl, async () => valid(await deps.store.getByIdPublic(cb.channelId)));
+        fetchImpl = guard.request;
+      }
     }
     if (targetUrl) {
       usedWebhookTarget = true;
@@ -497,14 +508,7 @@ export async function deliverChannelCallback(
         try {
           await adapter.updateMessage(channel, progressMessageId, outbound, fetchImpl);
         } catch {
-          if (privateChannel) {
-            const latest = await deps.store.getByIdPublic(cb.channelId);
-            if (!isChannelCallbackAuthorized(latest, originSenderId)
-              || !matchesPrivateBinding(latest, originSenderId, meta?.ownerBindingId)) {
-              await deps.turnJobs.markCallbackFailed?.(cb.deliveryId, 'channel_access_revoked', cb.leaseToken, { deadLetter: false });
-              return 'failed';
-            }
-          }
+          if (guard && !await guard.check()) return revoke();
           await adapter.sendMessage(channel, outbound, fetchImpl);
           if (outbound.cardTone !== 'working') {
             const supersededCard = buildSupersededPlaceholderMessage({
@@ -524,6 +528,8 @@ export async function deliverChannelCallback(
       }
       await swapCallbackReaction(adapter, channel, outbound, fetchImpl);
     }
+    // Best-effort attachment and reaction helpers can absorb transport errors.
+    if (guard && !await guard.check()) return revoke();
     const marked = await deps.turnJobs.markCallbackDelivered?.(cb.deliveryId, cb.leaseToken);
     if (marked !== null) {
       await recordAudit('sent');
@@ -536,6 +542,7 @@ export async function deliverChannelCallback(
     return 'delivered';
   } catch (error) {
     const errMsg = error instanceof Error ? error.message : String(error);
+    if (guard?.revoked) return revoke();
     const transportReason = usedWebhookTarget ? 'http_error' : 'adapter_error';
     if (deps.turnJobs.scheduleCallbackRetry) {
       const updated = await deps.turnJobs.scheduleCallbackRetry(
