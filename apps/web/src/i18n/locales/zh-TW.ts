@@ -3160,6 +3160,8 @@ export const zhTW: Dict = {
   "preview.errorBody":
     "範例 HTML 載入失敗。請確認 OpenDesign 正在執行後重試。",
   "preview.retry": "重試",
+  "preview.videoLoadFailed": "無法載入影片「{name}」。",
+  "preview.audioLoadFailed": "無法載入音訊「{name}」。",
   "preview.unavailableTitle": "{noun}尚未附帶預覽範例。",
   "preview.unavailableBody": "請在對話中執行此 Prompt 來產生 {kind} 產物。",
   "preview.nounSkill": "此技能",

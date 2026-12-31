@@ -3838,6 +3838,8 @@ export interface Dict {
   'preview.errorTitle': string;
   'preview.errorBody': string;
   'preview.retry': string;
+  'preview.videoLoadFailed': string;
+  'preview.audioLoadFailed': string;
   // Friendly placeholder copy for surfaces whose `od.preview.type` is
   // not `html`, or whose manifest declares a preview entry that doesn't
   // ship on disk — they have no fetchable example artifact, so the

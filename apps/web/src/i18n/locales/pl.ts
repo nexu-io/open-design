@@ -2948,6 +2948,8 @@ export const pl: Dict = {
   'preview.errorTitle': 'Nie udało się załadować tego przykładu.',
   'preview.errorBody': 'Nie udało się pobrać kodu HTML przykładu. Upewnij się, że OpenDesign jest uruchomiony, i spróbuj ponownie.',
   'preview.retry': 'Spróbuj ponownie',
+  'preview.videoLoadFailed': 'Nie udało się wczytać wideo „{name}”.',
+  'preview.audioLoadFailed': 'Nie udało się wczytać audio „{name}”.',
   'preview.unavailableTitle': 'Brak dołączonego podglądu dla {noun}.',
   'preview.unavailableBody': 'Uruchom prompt w czacie, aby wygenerować {kind} wynik.',
   'preview.nounSkill': 'tej umiejętności',

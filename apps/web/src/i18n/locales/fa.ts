@@ -2959,6 +2959,8 @@ export const fa: Dict = {
   'preview.errorTitle': 'بارگیری این نمونه ممکن نشد.',
   'preview.errorBody': 'دریافت HTML نمونه با خطا مواجه شد. مطمئن شوید OpenDesign در حال اجراست و دوباره تلاش کنید.',
   'preview.retry': 'تلاش دوباره',
+  'preview.videoLoadFailed': 'بارگذاری ویدیوی «{name}» ممکن نشد.',
+  'preview.audioLoadFailed': 'بارگذاری صدای «{name}» ممکن نشد.',
   'preview.unavailableTitle': 'برای {noun} پیش‌نمایش همراهی وجود ندارد.',
   'preview.unavailableBody': 'برای ساخت خروجی {kind}، پرامپت را در گفتگو اجرا کنید.',
   'preview.nounSkill': 'این مهارت',

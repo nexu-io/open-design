@@ -2948,6 +2948,8 @@ export const hu: Dict = {
   'preview.errorTitle': 'A példa betöltése nem sikerült.',
   'preview.errorBody': 'A példa HTML-jének letöltése meghiúsult. Győződj meg róla, hogy az OpenDesign fut, majd próbáld újra.',
   'preview.retry': 'Újra',
+  'preview.videoLoadFailed': 'Nem sikerült betölteni a(z) „{name}” videót.',
+  'preview.audioLoadFailed': 'Nem sikerült betölteni a(z) „{name}” hangot.',
   'preview.unavailableTitle': 'Nincs mellékelt előnézet: {noun}.',
   'preview.unavailableBody': 'Futtasd a promptot a csevegésben, hogy {kind} kimenetet készíts.',
   'preview.nounSkill': 'ez a skill',

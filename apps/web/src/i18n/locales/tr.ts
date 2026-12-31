@@ -2948,6 +2948,8 @@ export const tr: Dict = {
   'preview.errorTitle': 'Bu örnek yüklenemedi.',
   'preview.errorBody': 'Örnek HTML\'i alınamadı. OpenDesign\'ın çalıştığından emin olup tekrar deneyin.',
   'preview.retry': 'Tekrar dene',
+  'preview.videoLoadFailed': '"{name}" videosu yüklenemedi.',
+  'preview.audioLoadFailed': '"{name}" sesi yüklenemedi.',
   'preview.unavailableTitle': '{noun} için birlikte gelen bir önizleme yok.',
   'preview.unavailableBody': 'Sohbette istemini çalıştırarak {kind} çıktısı üretin.',
   'preview.nounSkill': 'bu yetenek',

@@ -2948,6 +2948,8 @@ export const it: Dict = {
   'preview.errorTitle': 'Impossibile caricare questo esempio.',
   'preview.errorBody': 'Il caricamento dell\'HTML dell\'esempio è fallito. Verifica che OpenDesign sia in esecuzione e riprova.',
   'preview.retry': 'Riprova',
+  'preview.videoLoadFailed': 'Impossibile caricare il video «{name}».',
+  'preview.audioLoadFailed': 'Impossibile caricare l’audio «{name}».',
   'preview.unavailableTitle': 'Nessuna anteprima fornita per {noun}.',
   'preview.unavailableBody': 'Esegui il prompt nella chat per generare un risultato {kind}.',
   'preview.nounSkill': 'questa competenza',
