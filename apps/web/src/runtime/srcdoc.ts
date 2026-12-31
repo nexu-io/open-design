@@ -1016,7 +1016,19 @@ function injectPreviewContentSizeBridge(doc: string, documentEpoch: string): str
 // snapshot bridge) — fast and free of any external script load or network wait.
 function injectExportCaptureBridge(doc: string): string {
   const script = `<script data-od-export-capture-bridge>(function(){
-  function raf(){ return new Promise(function(r){ requestAnimationFrame(function(){ r(); }); }); }
+  // Resolve on the next animation frame, but never wait forever: browsers
+  // throttle or suspend requestAnimationFrame in off-screen opaque-origin
+  // iframes (the export iframe sits at left:-100000px under an allow-scripts
+  // sandbox), which used to stall the capture bridge until its 45s timeout
+  // and fall back to a print popup the browser then blocks.
+  function raf(){
+    return new Promise(function(r){
+      var done = false;
+      var timer = setTimeout(finish, 50);
+      function finish(){ if (done) return; done = true; clearTimeout(timer); r(); }
+      try { requestAnimationFrame(finish); } catch (_) { finish(); }
+    });
+  }
   function settle(){
     var fonts = (document.fonts && document.fonts.ready) ? document.fonts.ready.catch(function(){}) : Promise.resolve();
     var imgs = Promise.all(Array.prototype.slice.call(document.images||[]).map(function(img){
