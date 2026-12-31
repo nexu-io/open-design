@@ -619,17 +619,20 @@ const sideEffectingGet = [/^\/api\/settings\/account$/, /^\/api\/models$/, /^\/a
 
 function workspaceFilesRequest(params: URLSearchParams) {
   const scopes = params.getAll('scope');
-  if (!scopes.some(Boolean)) return null;
-  if (scopes.length !== 1 || scopes[0] !== 'workspace') throw new Error('INVALID_SCOPE');
+  if (scopes.length > 1 || (scopes[0] && scopes[0] !== 'workspace')) throw new Error('INVALID_SCOPE');
+  if (!scopes[0]) return null;
+  for (const key of ['chatId', 'offset', 'limit', 'revision', 'rootId', 'workingDir', 'query']) {
+    if (params.getAll(key).length > 1) throw new Error('DUPLICATE_PARAMETER');
+  }
   const chatId = params.get('chatId')?.trim();
-  if (!chatId || params.get('rootId') || params.get('workingDir')) throw new Error('INVALID_FILE_ROOT');
+  if (!chatId || params.getAll('rootId').some(Boolean) || params.getAll('workingDir').some(Boolean)) throw new Error('INVALID_FILE_ROOT');
   if (params.getAll('query').some(Boolean)) throw new Error('INVALID_QUERY');
   const offset = params.get('offset') ?? '0';
   const limit = params.get('limit') ?? '200';
   if (!/^\d+$/.test(offset) || !Number.isSafeInteger(Number(offset))) throw new Error('INVALID_OFFSET');
   if (!/^\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > 200) throw new Error('INVALID_LIMIT');
   const revision = params.get('revision');
-  if (Number(offset) > 0 && !revision) throw new Error('WORKSPACE_REVISION_REQUIRED');
+  if (revision === '' || (Number(offset) > 0 && revision === null)) throw new Error('WORKSPACE_REVISION_REQUIRED');
   return { chatId, offset: Number(offset), limit: Number(limit), revision };
 }
 
@@ -1320,7 +1323,17 @@ export async function handler(req: IncomingMessage, res: ServerResponse, store =
           workspaceOnly: Boolean(page),
         });
         if (page) {
-          const result = await listTaskWorkspaceFilesPage(roots, { storeDir: authorityDir, ...page });
+          const controller = new AbortController();
+          res.once('close', () => { if (!res.writableEnded) controller.abort(); });
+          if (res.destroyed) controller.abort();
+          const result = await listTaskWorkspaceFilesPage(roots, {
+            storeDir: authorityDir, ...page, signal: controller.signal,
+          }).catch(error => {
+            if (controller.signal.aborted || error?.name === 'AbortError') {
+              throw new Error(GAME_FILES_UNAVAILABLE, { cause: error });
+            }
+            throw error;
+          });
           if (page.revision !== null && page.revision !== result.revision) {
             return json(res, 409, { error: 'WORKSPACE_REVISION_MISMATCH', revision: result.revision });
           }

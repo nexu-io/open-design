@@ -16,6 +16,7 @@
  * The variable names follow the Shelf integration guide, so the deployment configures them once for every caller.
  * The OpenGame api pod also needs the `od.powerformer.net/amr-client: "true"` label to pass Shelf's network policy.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFile } from 'node:fs/promises';
 import type { ShelfClient } from '@powerformer-internal/shelf-sdk';
 import { loadShelfSdkModule } from '../internal-sdk.ts';
@@ -70,6 +71,15 @@ function shelfTimeoutMs(env?: NodeJS.ProcessEnv): number {
     : DEFAULT_SHELF_CLIENT_TIMEOUT_MS;
 }
 
+// The SDK's list input has no signal. Bind cancellation only to the current listing's HTTP requests,
+// preserving the SDK timeout and the shared client's concurrent requests.
+const listingSignal = new AsyncLocalStorage<AbortSignal>();
+const shelfFetch: typeof fetch = (url, init) => {
+  const signal = listingSignal.getStore();
+  if (!signal) return gameServiceFetch(url, init);
+  return gameServiceFetch(url, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal });
+};
+
 /** Creates a client from the environment, or returns null when no Shelf address is configured. */
 export function createGameShelfClient(env: NodeJS.ProcessEnv = process.env): ShelfClient | null {
   const baseUrl = shelfAddress(env);
@@ -78,7 +88,7 @@ export function createGameShelfClient(env: NodeJS.ProcessEnv = process.env): She
     return loadShelfSdk().createShelfClient({
       baseUrl,
       timeoutMs,
-      fetch: gameServiceFetch,
+      fetch: shelfFetch,
       getAuthorization: shelfAuthorization(env),
     });
   }
@@ -88,7 +98,7 @@ export function createGameShelfClient(env: NodeJS.ProcessEnv = process.env): She
   return loadShelfSdk().createShelfClient({
     baseUrl,
     timeoutMs,
-    fetch: gameServiceFetch,
+    fetch: shelfFetch,
     getAuthorization: () => `Bearer ${token}`,
   });
 }
@@ -151,22 +161,55 @@ export async function listShelfFiles(client: Pick<ShelfClient, 'list'>, projectI
   return (await listShelfFilesAt(client, projectId, signal, revision, prefix)).files;
 }
 
-/** Every file of a project and the revision they were listed at (the latest one unless `revision` is given). */
-export async function listShelfFilesAt(client: Pick<ShelfClient, 'list'>, projectId: string, signal?: AbortSignal, revision?: string, prefix?: string): Promise<{ revision: string; files: ShelfFileEntry[] }> {
+/** A bounded listing could not establish a complete, coherent snapshot. No partial list is usable. */
+export class ShelfListingTruncatedError extends Error {}
+
+type ShelfListingLimits = { maxPages?: number; maxEntries?: number };
+
+/** List the latest or a pinned revision. Only callers opting into limits get truncation errors. */
+export async function listShelfFilesAt(
+  client: Pick<ShelfClient, 'list'>,
+  projectId: string,
+  signal?: AbortSignal,
+  revisionOrLimits?: string | ShelfListingLimits,
+  prefix?: string,
+): Promise<{ revision: string; files: ShelfFileEntry[] }> {
+  const limits = typeof revisionOrLimits === 'object' ? revisionOrLimits : undefined;
+  let revision = typeof revisionOrLimits === 'string' ? revisionOrLimits : undefined;
   const files: ShelfFileEntry[] = [];
   let cursor: string | undefined;
   const seen = new Set<string>();
+  let entryCount = 0;
   do {
     signal?.throwIfAborted();
-    const page = await client.list({ projectId, recursive: true, revision, ...(prefix ? { prefix } : {}), ...(cursor ? { cursor } : {}) });
-    verifyShelfRevision(revision, page.revision);
+    if (limits?.maxPages !== undefined && seen.size >= limits.maxPages) {
+      throw new ShelfListingTruncatedError('Shelf listing exceeded the page limit.');
+    }
+    const readPage = () => client.list({ projectId, recursive: true, revision, ...(prefix ? { prefix } : {}), ...(cursor ? { cursor } : {}) });
+    const page = await (limits && signal ? listingSignal.run(signal, readPage) : readPage());
+    if (limits) {
+      signal?.throwIfAborted();
+      if (!page.revision || (revision && revision !== page.revision)) {
+        throw new ShelfListingTruncatedError('Shelf listing changed revision.');
+      }
+      entryCount += page.entries.length;
+      if (limits.maxEntries !== undefined && entryCount > limits.maxEntries) {
+        throw new ShelfListingTruncatedError('Shelf listing exceeded the entry limit.');
+      }
+    } else {
+      verifyShelfRevision(revision, page.revision);
+    }
     for (const entry of page.entries) {
       if (entry.kind === 'file') files.push({ path: entry.path, size: entry.size, etag: entry.etag });
     }
     revision ??= page.revision;
     cursor = page.nextCursor;
     if (cursor) {
-      if (seen.has(cursor)) throw new (loadShelfSdk().ShelfError)('unavailable', 'Shelf returned a repeated directory cursor.');
+      if (seen.has(cursor)) {
+        const message = 'Shelf returned a repeated directory cursor.';
+        if (limits) throw new ShelfListingTruncatedError(message);
+        throw new (loadShelfSdk().ShelfError)('unavailable', message);
+      }
       seen.add(cursor);
     }
   } while (cursor);

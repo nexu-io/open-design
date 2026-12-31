@@ -809,7 +809,7 @@ jobs:
       - name: Super Agent regression
         if: matrix.suite == 'runtime'
         timeout-minutes: 5
-        run: node --test --test-concurrency=4 tests/super-agent.test.ts tests/super-agent-live-media.test.ts tests/super-agent-turn-saves.test.ts tests/super-agent-first-send.test.ts tests/super-agent-intent-state.test.ts tests/super-agent-stream.test.ts tests/redaction-super-agent-attribution.test.ts tests/super-agent-codex-runtime.test.ts tests/super-agent-codex-path-guard.test.ts tests/super-agent-telemetry-and-resources.test.ts tests/external-mcp-mirror.test.ts
+        run: node --test --test-concurrency=4 tests/super-agent.test.ts tests/super-agent-workspace-files.test.ts tests/super-agent-live-media.test.ts tests/super-agent-turn-saves.test.ts tests/super-agent-first-send.test.ts tests/super-agent-intent-state.test.ts tests/super-agent-stream.test.ts tests/redaction-super-agent-attribution.test.ts tests/super-agent-codex-runtime.test.ts tests/super-agent-codex-path-guard.test.ts tests/super-agent-telemetry-and-resources.test.ts tests/external-mcp-mirror.test.ts
       - name: Related template preview browser regression
         if: matrix.suite == 'runtime'
         run: node --experimental-strip-types tests/related-template-preview-browser.mjs "$RUNNER_TEMP/related-template-preview"

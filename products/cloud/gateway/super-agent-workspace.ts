@@ -8,7 +8,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { promisify } from 'node:util';
 import { clientDirectoriesAllowed, clientDirectory } from './client-directory.ts';
-import { gameShelf, listShelfFiles, listShelfFilesAt, type ShelfClient } from './cloud/shelf/client.ts';
+import { gameShelf, listShelfFiles, listShelfFilesAt, ShelfListingTruncatedError, type ShelfClient } from './cloud/shelf/client.ts';
 import { accountDirectory } from './account-directory.ts';
 import { isLocalDirectEnabled } from './agent-runtimes.ts';
 import { chatOutputsRootKey, chatOutputsShelfProject, OUTPUTS_MOUNT } from './cloud/shelf/outputs.ts';
@@ -34,6 +34,7 @@ const MAX_ROOT_FILES = 1500;
 const MAX_DEPTH = 12;
 const WORKSPACE_LIST_DEPTH = 6;
 const WORKSPACE_SCAN_ENTRIES = 2000;
+const WORKSPACE_SHELF_PAGES = 50;
 const MAX_TEXT_READ_BYTES = 256 * 1024;
 const MAX_DIFF_TEXT_CHARS = 128 * 1024;
 const MAX_TURN_CHANGED_FILES = 200;
@@ -125,6 +126,7 @@ async function fromGameShelf<T>(run: (shelf: ShelfClient) => Promise<T>): Promis
   try {
     return await run(shelf);
   } catch (error) {
+    if (error instanceof ShelfListingTruncatedError) throw error;
     const code = shelfErrorCode(error);
     if (code === 'not_found') throw new Error('FILE_NOT_FOUND');
     if (code === 'invalid_path') throw new Error('INVALID_FILE_PATH');
@@ -1435,7 +1437,7 @@ export async function listTaskWorkspaceEntries(
 }
 
 type WorkspaceScan = {
-  files: Map<string, { sizeBytes: number; mtimeMs?: number }>;
+  files: Map<string, { sizeBytes: number; diskMetadata?: string }>;
   scanTruncated: boolean;
   shelfRevision?: string;
 };
@@ -1447,7 +1449,8 @@ function excludedWorkspaceEntry(policy: ProtectedPathPolicy, rootDir: string, re
     });
 }
 
-async function scanDiskWorkspace(rootDir: string, policy: ProtectedPathPolicy): Promise<WorkspaceScan> {
+async function scanDiskWorkspace(rootDir: string, policy: ProtectedPathPolicy, signal?: AbortSignal): Promise<WorkspaceScan> {
+  signal?.throwIfAborted();
   const files: WorkspaceScan['files'] = new Map();
   try {
     if (!(await lstat(rootDir)).isDirectory()) return { files, scanTruncated: true };
@@ -1459,6 +1462,7 @@ async function scanDiskWorkspace(rootDir: string, policy: ProtectedPathPolicy): 
   let scanned = 0;
   let scanTruncated = false;
   for (const { prefix, depth } of queue) {
+    signal?.throwIfAborted();
     if (scanned >= WORKSPACE_SCAN_ENTRIES) return { files, scanTruncated: true };
     const dir = path.join(rootDir, prefix);
     // Do not follow links, including a queued directory replaced since its parent was listed.
@@ -1474,8 +1478,10 @@ async function scanDiskWorkspace(rootDir: string, policy: ProtectedPathPolicy): 
       continue;
     }
     // A bounded scan must visit the same subset even if readdir returns a different order.
+    signal?.throwIfAborted();
     entries.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
     for (const entry of entries) {
+      signal?.throwIfAborted();
       const relPath = prefix ? `${prefix}/${entry.name}` : entry.name;
       const isDir = entry.isDirectory();
       if (excludedWorkspaceEntry(policy, rootDir, relPath, isDir || entry.isSymbolicLink())) continue;
@@ -1488,9 +1494,14 @@ async function scanDiskWorkspace(rootDir: string, policy: ProtectedPathPolicy): 
         else scanTruncated = true;
       } else if (entry.isFile()) {
         try {
-          const info = await lstat(path.join(dir, entry.name));
-          if (info.isFile()) files.set(relPath, { sizeBytes: info.size, mtimeMs: info.mtimeMs });
-          else scanTruncated = true;
+          const info = await lstat(path.join(dir, entry.name), { bigint: true });
+          if (info.isFile()) {
+            // Preserve exact identifiers and nanosecond timestamps even when a writer restores mtime.
+            files.set(relPath, {
+              sizeBytes: Number(info.size),
+              diskMetadata: [info.dev, info.ino, info.size, info.mtimeNs, info.ctimeNs].join(':'),
+            });
+          } else scanTruncated = true;
         } catch {
           scanTruncated = true;
         }
@@ -1500,51 +1511,63 @@ async function scanDiskWorkspace(rootDir: string, policy: ProtectedPathPolicy): 
   return { files, scanTruncated };
 }
 
-async function scanShelfWorkspace(projectId: string, rootDir: string, policy: ProtectedPathPolicy): Promise<WorkspaceScan> {
+async function scanShelfWorkspace(
+  projectId: string, rootDir: string, policy: ProtectedPathPolicy, signal?: AbortSignal,
+): Promise<WorkspaceScan> {
   const files: WorkspaceScan['files'] = new Map();
   // Start at the latest revision on each request. listShelfFilesAt pins its remaining cursor reads to that revision.
   let snapshot;
   try {
-    snapshot = await fromGameShelf(shelf => listShelfFilesAt(shelf, projectId));
-  } catch {
-    return { files, scanTruncated: true };
+    snapshot = await fromGameShelf(shelf => listShelfFilesAt(shelf, projectId, signal, {
+      maxPages: WORKSPACE_SHELF_PAGES, maxEntries: WORKSPACE_SCAN_ENTRIES,
+    }));
+  } catch (error) {
+    signal?.throwIfAborted();
+    if (error instanceof ShelfListingTruncatedError) return { files, scanTruncated: true };
+    throw error;
   }
-  if (!snapshot.revision) return { files, scanTruncated: true };
   for (const file of snapshot.files) {
-    const filePath = normalizeRelPath(file.path);
-    const parents = filePath.split('/').slice(0, -1);
-    if (parents.some((name, i) => shouldIgnoreEntry('workspace', i === 0 ? name : filePath, name, true))) continue;
+    signal?.throwIfAborted();
+    // A Shelf key must round-trip exactly through file-content. Never repair or merge ambiguous keys.
+    const filePath = file.path;
+    const parts = filePath.split('/');
+    if (filePath !== filePath.trim() || filePath.includes('\\') || filePath.includes('\0')
+      || parts.some(part => !part || part === '.' || part === '..') || files.has(filePath)) {
+      return { files: new Map(), scanTruncated: true };
+    }
+    if (parts.slice(0, -1).some((name, i) => shouldIgnoreEntry('workspace', i === 0 ? name : filePath, name, true))) continue;
     if (excludedWorkspaceEntry(policy, rootDir, filePath, false)) continue;
     files.set(filePath, { sizeBytes: file.size });
   }
   return { files, scanTruncated: false, shelfRevision: snapshot.revision };
 }
 
-async function scanWorkspace(root: TaskProjectRoot | undefined, storeDir: string): Promise<WorkspaceScan> {
+async function scanWorkspace(root: TaskProjectRoot | undefined, storeDir: string, signal?: AbortSignal): Promise<WorkspaceScan> {
+  signal?.throwIfAborted();
   if (!root) return { files: new Map(), scanTruncated: false };
   const policy = await buildProtectedPathPolicy(storeDir);
   const rootDir = path.join(policy.storeReal, path.relative(storeDir, root.dir));
   return root.shelfProjectId
-    ? scanShelfWorkspace(root.shelfProjectId, rootDir, policy)
-    : scanDiskWorkspace(rootDir, policy);
+    ? scanShelfWorkspace(root.shelfProjectId, rootDir, policy, signal)
+    : scanDiskWorkspace(rootDir, policy, signal);
 }
 
 /** Enumerate only the authorized conversation outputs. Ranked search and uploads have independent limits. */
 export async function listTaskWorkspaceFilesPage(
   roots: TaskProjectRoot[],
-  options: { storeDir: string; chatId: string; offset: number; limit: number },
+  options: { storeDir: string; chatId: string; offset: number; limit: number; signal?: AbortSignal },
 ) {
   const { chatId, offset, limit } = options;
   const rootKey = chatOutputsRootKey(chatId);
   const root = roots.find(item => item.kind === 'workspace' && item.key === rootKey);
-  const { files, scanTruncated, shelfRevision } = await scanWorkspace(root, options.storeDir);
+  const { files, scanTruncated, shelfRevision } = await scanWorkspace(root, options.storeDir, options.signal);
+  options.signal?.throwIfAborted();
   const paths = [...files.keys()].sort();
   const hash = createHash('sha256').update(JSON.stringify([rootKey, root?.shelfProjectId, shelfRevision, scanTruncated]));
-  if (!root?.shelfProjectId) {
-    for (const filePath of paths) {
-      const { sizeBytes, mtimeMs } = files.get(filePath)!;
-      hash.update(JSON.stringify([filePath, sizeBytes, mtimeMs]));
-    }
+  // Visibility policy may change independently of the Shelf revision.
+  for (const filePath of paths) {
+    const { sizeBytes, diskMetadata } = files.get(filePath)!;
+    hash.update(JSON.stringify([filePath, sizeBytes, diskMetadata]));
   }
   const revision = `${root?.shelfProjectId ? 'shelf' : 'disk'}:${hash.digest('hex')}`;
   const items = paths.slice(offset, offset + limit).map((filePath): SuperAgentResourceAttachment => ({
