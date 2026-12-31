@@ -367,7 +367,7 @@ function WorkspaceFrameInner({ children, switchingProject = false, waitForSaves,
       reportedFailure.current = getStudioSaveSnapshot(projectId);
       const previous = sessionId ? sessionHref(sessionId, projectId) : projectHref(projectId);
       writeWorkspaceHistory(preservePresentation(previous, location.search), true);
-      showNavigationToast(t('Could not save the project. Resolve pending edits and try again.'), 'error', 'feedback');
+      showNavigationToast(t('Changes could not be saved. Check the connection and project before continuing.'), 'error', 'feedback');
     };
     const timeout = window.setTimeout(fail, 15_000);
     // Ordered writes (including manual captions) can outlive the field and DOM drain.

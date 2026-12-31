@@ -105,7 +105,7 @@ it.each(['before', 'after'])('blocks the switch once for a 403 %s choosing B', a
   await go('/editor/' + second);
   if (when === 'after') await settle(true);
   expect(location.pathname).toBe('/editor/' + first);
-  expect(document.body.textContent).toContain('Could not save the project');
+  expect(document.body.textContent).toContain('Changes could not be saved');
   expect(previews).toEqual([first]);
   await go('/assets');
   await go('/editor/' + second);
@@ -121,7 +121,7 @@ it.each([5000, 20000])('waits for a manual caption with a %i ms response', async
   expect(previews).toEqual([first]);
   if (delay > 15000) {
     expect(location.pathname).toBe('/editor/' + first);
-    expect(document.body.textContent).toContain('Could not save the project');
+    expect(document.body.textContent).toContain('Changes could not be saved');
     await act(async () => { await vi.advanceTimersByTimeAsync(delay - 15000); });
   }
   vi.useRealTimers();

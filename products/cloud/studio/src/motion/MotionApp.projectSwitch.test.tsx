@@ -125,7 +125,7 @@ it('keeps a rejected draft until retrying the switch saves it to the original pr
   await act(async () => writeWorkspaceHistory('/assets'));
   await act(async () => writeWorkspaceHistory(motionProjectUrl(second)));
   await act(async () => vi.waitFor(() => expect(location.pathname).toBe('/editor/' + first)));
-  expect(document.body.textContent).toContain('Could not save the project');
+  expect(document.body.textContent).toContain('Changes could not be saved');
   expect(save?.getPendingCandidate()?.content).toBe('Draft');
   expect(previews).toEqual([first]);
   expect(a.packets).toHaveLength(2);
