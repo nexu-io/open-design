@@ -3,6 +3,7 @@ import { it } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
 import { Worker } from 'node:worker_threads';
 import { isTextProjectPath } from '../../shared/project-validation.ts';
+import { CloudError } from '../../src/contracts/errors.ts';
 import { createMcpDomainPorts } from '../../src/entrypoints/api.ts';
 import { preparePilotMotionOperation } from '../../src/mcp/pilot-motion-kernel.ts';
 import { formatErrorResult } from '../../src/mcp/tool-errors.ts';
@@ -26,6 +27,74 @@ export function registerSharedLintCases(createEnv: typeof createStudioTestEnv) {
     });
     await edit('first');
     return { ...env, projectId, verify, web, edit };
+  }
+
+  it('reads only lint inputs, one blob at a time, including scripts with unusual extensions', async t => {
+    const { files, auth, projectId, verify } = await setup();
+    await files.commitChanges(auth, { projectId, ops: [
+      { op: 'upsert_text', path: 'index.html', content: '<html><script src="code.txt"></script></html>' },
+      { op: 'upsert_text', path: 'code.txt', content: 'Date.now()' },
+      ...Array.from({ length: 20 }, (_, i) => ({
+        op: 'upsert_text' as const, path: 'unused' + i + '.js', content: 'const unused = ' + i,
+      })),
+    ] });
+    const direct = await lintProjectInMemory(await files.loadVirtualProject(auth, projectId));
+    const read = files.readTextBlob.bind(files);
+    let active = 0;
+    let peak = 0;
+    const reads = t.mock.method(files, 'readTextBlob', async (...args: Parameters<typeof read>) => {
+      peak = Math.max(peak, ++active);
+      try { return await read(...args); } finally { active--; }
+    });
+    assert.deepEqual((await verify()).diagnostics, direct.diagnostics);
+    assert.equal(peak, 1);
+    assert.equal(reads.mock.callCount(), 2);
+  });
+
+  it('leaves no sibling blob reads running after a lint input fails', async t => {
+    const { files, auth, projectId, verify } = await setup();
+    await files.commitChanges(auth, { projectId, ops: [
+      { op: 'upsert_text', path: 'index.html', content: '<html><script src="script.js"></script></html>' },
+      { op: 'upsert_text', path: 'script.js', content: 'Date.now()' },
+    ] });
+    const gate = Promise.withResolvers<string>();
+    const reads = t.mock.method(files, 'readTextBlob', () => gate.promise);
+    reads.mock.mockImplementationOnce(async () => { throw new CloudError('STORAGE_ERROR', 'failed read'); });
+    try {
+      await assert.rejects(verify(), { code: 'STORAGE_ERROR' });
+      assert.equal(reads.mock.callCount(), 1);
+    } finally {
+      gate.resolve('');
+      reads.mock.restore();
+    }
+    assert.ok(Array.isArray((await verify()).diagnostics));
+  });
+
+  for (const stage of ['file index', 'cached Motion validation']) {
+    for (const outcome of ['aborted', 'timeout']) {
+      it(`reports ${outcome} during a stalled ${stage}`, async t => {
+        const { files, workspace, auth, projectId, verify, web } = await setup();
+        const started = Promise.withResolvers<void>();
+        const stall = () => {
+          started.resolve();
+          return new Promise<never>(() => {});
+        };
+        if (stage === 'file index') {
+          t.mock.method(files, 'listFiles', stall);
+        } else {
+          assert.equal((await web()).status, 200);
+          const current = await workspace.getProject(auth, projectId);
+          t.mock.method(workspace, 'getProject', stall).mock.mockImplementationOnce(async () => current);
+        }
+        t.mock.timers.enable({ apis: ['setTimeout'] });
+        const controller = new AbortController();
+        const pending = verify(undefined, controller.signal);
+        await started.promise;
+        if (outcome === 'aborted') controller.abort();
+        else t.mock.timers.tick(90_001);
+        await assert.rejects(Promise.race([pending, turn()]), { outcome });
+      });
+    }
   }
 
   it('shares web and simultaneous Motion checks, validates every caller and misses after edits', async t => {

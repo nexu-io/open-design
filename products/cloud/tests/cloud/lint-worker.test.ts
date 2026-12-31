@@ -8,9 +8,9 @@ import { lintProjectInMemory } from '../../src/studio/engine/lint-project.ts';
 import { createLintRunner, runProjectLint } from '../../src/studio/engine/lint-runner.ts';
 import { InMemoryVirtualProject } from '../../src/studio/virtual-project-store.ts';
 
-function project(id: string) {
+function project(id: string, html = `<html><img src="${id}.png"><script src="code"></script><script src="code"></script></html>`) {
   const textContents = new Map([
-    ['index.html', `<html><img src="${id}.png"><script src="code"></script><script src="code"></script></html>`],
+    ['index.html', html],
     ['code', 'Date.now()'], ['unused.txt', 'unused'],
   ]);
   const files = [...textContents].map(([path, text]) => ({
@@ -44,6 +44,32 @@ it('matches the direct summary for every packaged Studio project', async t => {
     }
   }
   t.diagnostic(`${projectDefinitions.length} templates`);
+});
+
+it('lints a large inline array with many simultaneously live syntax nodes', async () => {
+  const html = '<html><body><div data-composition-id="main" data-width="1920" data-height="1080" data-duration="5" data-no-timeline></div>'
+    + '<script>const points = [' + '{x:1,y:2},'.repeat(120_000) + '];</script></body></html>';
+  const result = await runProjectLint(async () => project('points', html));
+  assert.equal(result.results.length, 1);
+  assert.equal(result.blocksRender, false);
+  assert.equal(result.errorCount, 0);
+});
+
+it('cancels a stalled blob read when worker execution times out', async t => {
+  const started = Promise.withResolvers<AbortSignal>();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const run = createLintRunner();
+  const pending = run(async () => ({
+    listFiles: () => project('slow').listFiles(),
+    readText(_path, signal) {
+      started.resolve(signal);
+      return new Promise<never>(() => {});
+    },
+  }));
+  const signal = await started.promise;
+  t.mock.timers.tick(30_001);
+  await assert.rejects(pending, { outcome: 'timeout' });
+  assert.ok(signal.aborted);
 });
 
 it('bounds admission before loading, isolates projects and pulls each referenced file once', async t => {

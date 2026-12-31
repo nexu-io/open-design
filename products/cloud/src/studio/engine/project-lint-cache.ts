@@ -6,7 +6,7 @@ import type { ProjectFilesService } from '../../services/project-files-service.t
 import { fileContentVersion } from '../etag.ts';
 import type { VirtualFileRecord } from '../virtual-project-store.ts';
 import type { DisklessLintSummary } from './lint-project.ts';
-import { LintFailure, runProjectLint } from './lint-runner.ts';
+import { LINT_STAGE_TIMEOUT_MS, LintFailure, runProjectLint, withLintDeadline } from './lint-runner.ts';
 
 // Keep the cached decoder independent of the loader's auth and project references.
 function motionReader(buffer: Buffer): Entry['motion'] {
@@ -69,10 +69,20 @@ async function compute(files: ProjectFilesService, auth: AuthContext, projectId:
   compositionPath: string | undefined, expected: string | undefined, signal?: AbortSignal): Promise<Entry> {
   let revision = '';
   const result = await runProjectLint(async active => {
-    const virtual = await files.loadVirtualProject(auth, projectId, undefined, Infinity, active);
+    // Keep only the authorized inventory here. The worker caches requested text
+    // and waits for each reply before it can request another blob.
+    const virtual = await files.loadVirtualProject(auth, projectId, () => false, 0, active);
     if (expected !== undefined && fingerprint(virtual.listFiles()) !== expected) changed();
     revision = virtual.revision;
-    return virtual;
+    return {
+      listFiles: () => virtual.listFiles(),
+      readText(path, signal) {
+        const text = virtual.readText(path);
+        if (text !== null) return text;
+        const file = virtual.getFile(path);
+        return file?.isText ? files.readTextBlob(auth.workspaceId, file.blobScope, file.sha256, signal) : null;
+      },
+    };
   }, compositionPath, signal);
   const fullBody = JSON.stringify(result);
   // Preserve the findings view's validator across edits with identical visible findings.
@@ -115,13 +125,21 @@ async function join(key: string, flight: Flight, validate: (entry: Entry) => Pro
 
 export async function getProjectLint(files: ProjectFilesService, auth: AuthContext, projectId: string,
   options: { compositionPath?: string; signal?: AbortSignal; validate?: (revision: string) => Promise<void> } = {}) {
-  const { compositionPath, signal, validate } = options;
+  // Include the index and revision checks in each caller's overall budget
+  // for queueing, loading and execution, even when no worker is needed.
+  return withLintDeadline(signal => lookup(files, auth, projectId, signal, options.compositionPath, options.validate),
+    options.signal, 3 * LINT_STAGE_TIMEOUT_MS);
+}
+
+async function lookup(files: ProjectFilesService, auth: AuthContext, projectId: string, signal: AbortSignal,
+  compositionPath?: string, validate?: (revision: string) => Promise<void>) {
   // listFiles checks project access for every caller, including hits and followers.
   // A snapshot-only port has no authoritative index for a cache lookup.
   const index = await files.listFiles?.(auth, projectId);
-  if (signal?.aborted) throw new LintFailure('aborted');
+  signal.throwIfAborted();
   if (!index) {
     const entry = await compute(files, auth, projectId, compositionPath, undefined, signal);
+    signal.throwIfAborted();
     await validate?.(entry.revision);
     return entry;
   }
@@ -130,7 +148,7 @@ export async function getProjectLint(files: ProjectFilesService, auth: AuthConte
   const cached = cache.get(key);
   if (cached) {
     await validate?.(cached.revision);
-    if (signal?.aborted) throw new LintFailure('aborted');
+    signal.throwIfAborted();
     remember(key, cached);
     return cached;
   }
@@ -144,6 +162,7 @@ export async function getProjectLint(files: ProjectFilesService, auth: AuthConte
   return join(key, flight, async entry => {
     // Catch edits and metadata-only changes that landed while the worker ran.
     if (fingerprint(await files.listFiles(auth, projectId)) !== digest) changed();
+    signal.throwIfAborted();
     await validate?.(entry.revision);
   }, signal);
 }

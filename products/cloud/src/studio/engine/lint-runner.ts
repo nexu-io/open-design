@@ -18,11 +18,21 @@ export class LintFailure extends CloudError {
   }
 }
 
+// The worker requests one file at a time. Archive inputs are already in memory.
+interface LintSnapshot {
+  listFiles: VirtualProjectReader['listFiles'];
+  readText(path: string, signal: AbortSignal): string | null | Promise<string | null>;
+}
+
+export const LINT_STAGE_TIMEOUT_MS = 30_000;
+
+// V8 reserves three semi-spaces (half the young generation each).
+// Both 512 + 3 * 8 and 440 + 3 * 32 give a 536 MiB heap.
 function startWorker() {
   return new Worker(new URL('./lint-worker.ts', import.meta.url), {
     execArgv: [], env: {}, stdout: true, stderr: true,
     // Keep the stack near V8's main-thread default so deeply nested DOMs still fail validation.
-    resourceLimits: { maxOldGenerationSizeMb: 512, maxYoungGenerationSizeMb: 16, stackSizeMb: 1 },
+    resourceLimits: { maxOldGenerationSizeMb: 440, maxYoungGenerationSizeMb: 64, stackSizeMb: 1 },
   });
 }
 
@@ -31,9 +41,8 @@ function startWorker() {
 // Allow one extra heap of transient allocations before terminating the job.
 // Never queue multiple probes while V8 is busy collecting garbage.
 function monitorHeap(thread: Worker, exceeded: () => void) {
-  const limits = thread.resourceLimits;
-  const budget = ((limits?.maxOldGenerationSizeMb ?? 512) + (limits?.maxYoungGenerationSizeMb ?? 16)) * 1024 ** 2;
-  const ceiling = 2 * budget;
+  // Keep the override guard at twice the original 512 + 16 MiB budget.
+  const ceiling = 2 * 528 * 1024 ** 2;
   let sampling = false;
   const monitor = setInterval(async () => {
     if (sampling) return;
@@ -51,8 +60,28 @@ function monitorHeap(thread: Worker, exceeded: () => void) {
   return monitor;
 }
 
+// Storage may stall before a worker even receives its first message. Race
+// cancellation as well as forwarding it to readers that can stop upstream.
+export async function withLintDeadline<T>(load: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal,
+  timeoutMs = LINT_STAGE_TIMEOUT_MS) {
+  if (signal?.aborted) throw new LintFailure('aborted');
+  const controller = new AbortController();
+  const abort = () => controller.abort(new LintFailure('aborted'));
+  const timeout = setTimeout(() => controller.abort(new LintFailure('timeout')), timeoutMs);
+  signal?.addEventListener('abort', abort, { once: true });
+  try {
+    const stopped = new Promise<never>((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });
+    });
+    return await Promise.race([load(controller.signal), stopped]);
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener('abort', abort);
+  }
+}
+
 // One reusable worker per API process. Queue loaders, not hydrated snapshots.
-export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000) {
+export function createLintRunner(createWorker = startWorker, timeoutMs = LINT_STAGE_TIMEOUT_MS) {
   let worker: Worker | undefined;
   let busy = false;
   const queue = new Set<() => void>();
@@ -95,10 +124,11 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000)
     return worker;
   }
 
-  async function execute(project: VirtualProjectReader, compositionPath?: string, signal?: AbortSignal) {
+  async function execute(project: LintSnapshot, compositionPath?: string, signal?: AbortSignal) {
     const thread = ensureWorker();
     thread.ref();
     const { port1, port2 } = new MessageChannel();
+    const reads = new AbortController();
     const ready = new Int32Array(new SharedArrayBuffer(4));
     let cleanup = () => {};
     try {
@@ -122,12 +152,18 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000)
         };
         signal?.addEventListener('abort', abort, { once: true });
         thread.once('message', message).once('messageerror', crash).once('error', error).once('exit', crash);
-        port1.on('message', (path: string) => {
+        port1.on('message', async (path: string) => {
           try {
-            port1.postMessage(project.readText(path));
+            if (reads.signal.aborted) return;
+            const text = await project.readText(path, reads.signal);
+            if (reads.signal.aborted) return;
+            port1.postMessage(text);
             Atomics.store(ready, 0, 1);
             Atomics.notify(ready, 0);
-          } catch { fail('failed'); }
+          } catch (err) {
+            if (err instanceof CloudError) reject(err);
+            else fail('failed');
+          }
         });
         const files = project.listFiles().map(({ path, metadata }) => ({
           path, durationSec: metadata?.durationSec, codec: metadata?.codec,
@@ -135,6 +171,7 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000)
         thread.postMessage({ files, port: port2, ready, compositionPath } satisfies LintJob, [port2]);
       });
     } catch (error) {
+      reads.abort();
       worker = undefined;
       await thread.terminate();
       throw error;
@@ -145,25 +182,7 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000)
     }
   }
 
-  // Storage may stall before a worker even receives its first message. Race
-  // cancellation as well as forwarding it to readers that can stop upstream.
-  async function loadSnapshot(load: (signal: AbortSignal) => Promise<VirtualProjectReader>, signal?: AbortSignal) {
-    const controller = new AbortController();
-    const abort = () => controller.abort(new LintFailure('aborted'));
-    const timeout = setTimeout(() => controller.abort(new LintFailure('timeout')), timeoutMs);
-    signal?.addEventListener('abort', abort, { once: true });
-    try {
-      const stopped = new Promise<never>((_, reject) => {
-        controller.signal.addEventListener('abort', () => reject(controller.signal.reason), { once: true });
-      });
-      return await Promise.race([load(controller.signal), stopped]);
-    } finally {
-      clearTimeout(timeout);
-      signal?.removeEventListener('abort', abort);
-    }
-  }
-
-  async function run(load: (signal: AbortSignal) => Promise<VirtualProjectReader>, compositionPath?: string, signal?: AbortSignal, archive = false) {
+  async function run(load: (signal: AbortSignal) => Promise<LintSnapshot>, compositionPath?: string, signal?: AbortSignal, archive = false) {
     const start = performance.now();
     let outcome: Outcome = 'failed';
     let bytes = 'unknown';
@@ -172,7 +191,7 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000)
       await acquire(signal, archive);
       try {
         if (signal?.aborted) throw new LintFailure('aborted');
-        const project = await loadSnapshot(load, signal);
+        const project = await withLintDeadline(load, signal, timeoutMs);
         if (signal?.aborted) throw new LintFailure('aborted');
         const files = project.listFiles();
         const size = files.reduce((n, file) => n + (file.isText ? file.sizeBytes : 0), 0);
