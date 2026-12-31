@@ -1244,20 +1244,21 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     account?.state === 'signed-in' ? account.appUserId || account.userId || '' : '',
     workspaceReadOnly, activeWorkspaceKey,
   );
-  const { design: myDesignProjects, motion: myMotionProjects, tv: myTvWorkspace } = useStudioProjectCatalogs({
+  const { design: designCatalog, motion: myMotionProjects, tv: myTvWorkspace } = useStudioProjectCatalogs({
     active: !studio && active && !hostedGuest, cloudWeb, kind, studioProjectView, designTrash, workspaceKey: activeWorkspaceKey, externalWorkspaceId: activeWorkspace?.externalWorkspaceId ?? activeWorkspace?.id ?? null,
   });
   const trashedDesignProjects = useTrashedDesignProjects(!studio && active && !hostedGuest && kind === 'trash', designTrash.key, designTrash.listTrash);
   const trashedMotionProjects = useTrashedMotionProjects(!studio && active && !hostedGuest && kind === 'trash', activeWorkspaceKey);
-  const trashProjectActions = useTrashedProjectBatchActions({ designTrash, trashedDesignProjects, trashedMotionProjects, myDesignProjects, myMotionProjects });
+  const trashProjectActions = useTrashedProjectBatchActions({ designTrash, trashedDesignProjects, trashedMotionProjects, myDesignProjects: designCatalog, myMotionProjects });
   const projectCardManager = useStudioProjectCardManager({
-    designTrash, designProjects: myDesignProjects.projects,
+    designTrash, designProjects: designCatalog.projects,
     tvWorkspaceId, isTeamWorkspace, readOnly: workspaceReadOnly, openInSuperAgent: chrome?.openInSuperAgent,
     onInviteTeammates: canInviteTeammates && Boolean(account?.consoleUrl) ? openInviteTeammates : undefined,
-    refreshDesign: myDesignProjects.refresh, refreshMotion: myMotionProjects.refresh,
+    refreshDesign: designCatalog.refresh, refreshMotion: myMotionProjects.refresh,
     refreshGames: myGames.refresh, refreshTv: myTvWorkspace.retry,
     onToast: onInfo, onError,
   });
+  const myDesignProjects = { ...designCatalog, projects: projectCardManager.displayDesignProjects };
   const visibleAssets = useMemo(() => (browser.data?.assets ?? []), [browser.data?.assets]);
   const [gameRowColumns, setGameRowColumns] = useState(estimateGameRowColumns);
   const showAllProjectsShelf = !studio && kind === 'all' && browser.source === 'all';

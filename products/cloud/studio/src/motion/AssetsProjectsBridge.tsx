@@ -198,8 +198,16 @@ export function useStudioProjectCardManager({
   const [dialogBusy, setDialogBusy] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
 
+  // Keep the original objects for workspace-bound trash checks. Show confirmed
+  // renames until a successful catalog load replaces the list.
+  const [catalog, setCatalog] = useState({ source: designProjects, projects: designProjects });
+  if (catalog.source !== designProjects) {
+    setCatalog({ source: designProjects, projects: designProjects });
+  }
+
   const confirming = useRef(false);
   useLayoutEffect(() => {
+    setEditing(null);
     setDeleting(null);
     setDialogBusy(false);
     setDialogError(null);
@@ -335,12 +343,21 @@ export function useStudioProjectCardManager({
     }
     setDialogBusy(true);
     setDialogError(null);
+    const isCurrent = () => editing.kind !== 'design' || designTrash.isCurrent();
+    let renamedDesign = false;
     try {
       const id = editing.project.id;
       const design = editing.kind === 'design' ? await designEditClient() : null;
+      if (!isCurrent()) return;
       if (titleChanged) {
         if (design) {
           await design.renameProject(id, nextTitle);
+          if (!isCurrent()) return;
+          renamedDesign = true;
+          setCatalog(current => ({
+            ...current,
+            projects: current.projects?.map(project => project.id === id ? { ...project, title: nextTitle } : project) ?? null,
+          }));
         } else if (editing.kind === 'motion') {
           await motionApi(`/projects/${encodeURIComponent(id)}`, {
             method: 'PATCH',
@@ -360,6 +377,7 @@ export function useStudioProjectCardManager({
       if (visibilityChanged && nextVisibility) {
         if (design) {
           await design.updateProjectVisibility(id, nextVisibility);
+          if (!isCurrent()) return;
         } else if (editing.kind === 'motion') {
           await motionApi(`/projects/${encodeURIComponent(id)}/visibility`, {
             method: 'PATCH',
@@ -389,11 +407,17 @@ export function useStudioProjectCardManager({
         onToast(t('Project renamed'));
       }
     } catch (error) {
-      setDialogError((error as Error).message || t('Failed to update project.'));
+      if (!isCurrent()) return;
+      if (renamedDesign) {
+        refreshDesign();
+        setDialogError(t('Project renamed. Failed to update visibility.'));
+      } else {
+        setDialogError((error as Error).message || t('Failed to update project.'));
+      }
     } finally {
-      setDialogBusy(false);
+      if (isCurrent()) setDialogBusy(false);
     }
-  }, [dialogBusy, editing, isTeamWorkspace, isZh, onToast, refreshDesign, refreshGames, refreshMotion, refreshTv, t, tvWorkspaceId]);
+  }, [designTrash, dialogBusy, editing, isTeamWorkspace, isZh, onToast, refreshDesign, refreshGames, refreshMotion, refreshTv, t, tvWorkspaceId]);
 
   const confirmDelete = useCallback(async () => {
     if (!deleting || dialogBusy || confirming.current || readOnly) return;
@@ -564,7 +588,7 @@ export function useStudioProjectCardManager({
     if (kinds.has('tv')) refreshTv();
   }, [refreshDesign, refreshGames, refreshMotion, refreshTv]);
 
-  return { designActions, motionActions, gameActions, tvActions, removeProjectByKind, refreshProjectKinds, dialogs };
+  return { displayDesignProjects: catalog.projects, designActions, motionActions, gameActions, tvActions, removeProjectByKind, refreshProjectKinds, dialogs };
 }
 
 function TrashedProjectsPanelBase<T extends { id: string; title: string }>({
