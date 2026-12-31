@@ -13351,6 +13351,16 @@ function HtmlViewer({
         }
         return;
       }
+      if (data.type === 'od-edit-history-shortcut') {
+        // Keyboard focus was inside the iframe, so the host window listener never
+        // saw this chord. The sending frame was already validated above.
+        if (data.action === 'undo') {
+          if (manualEditHistory.length > 0) void undoManualEdit();
+        } else if (data.action === 'redo') {
+          if (manualEditUndone.length > 0) void redoManualEdit();
+        }
+        return;
+      }
       if (data.type === 'od-edit-text-commit') {
         // Keep the apply promise reachable so any teardown (host- or
         // iframe-initiated) can await it and honor a failed save before tearing
@@ -13431,7 +13441,7 @@ function HtmlViewer({
     }
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [isRetainedPreviewIframeSource, manualEditMode, source, workspaceActive]);
+  }, [isRetainedPreviewIframeSource, manualEditMode, source, workspaceActive, manualEditHistory.length, manualEditUndone.length]);
 
   function nextManualEditPreviewVersion(): number {
     manualEditPreviewVersionRef.current += 1;
@@ -14213,6 +14223,7 @@ function HtmlViewer({
       setManualEditHistory(rest);
       setManualEditUndone((current) => [latest, ...current]);
       setManualEditDraft((current) => ({ ...current, fullSource: latest.beforeSource }));
+      setManualEditError(null);
       finish('success');
       await onFileSaved?.();
     } catch (error) {
@@ -14277,6 +14288,7 @@ function HtmlViewer({
       setManualEditUndone(rest);
       setManualEditHistory((current) => [latest, ...current]);
       setManualEditDraft((current) => ({ ...current, fullSource: latest.afterSource }));
+      setManualEditError(null);
       finish('success');
       await onFileSaved?.();
     } catch (error) {
@@ -14287,6 +14299,36 @@ function HtmlViewer({
       setManualEditSaving(false);
     }
   }
+
+  // Undo/redo must outlive the inspector. Deleting the selected element clears
+  // the selection, which unmounts `ManualEditPanel`; without a viewer-level
+  // binding the history entry that delete just pushed becomes unreachable.
+  // Inputs keep their native text undo: only shortcuts outside an editable
+  // field are treated as document history.
+  useEffect(() => {
+    if (!manualEditMode) return;
+    function onHistoryShortcut(event: KeyboardEvent) {
+      if (event.isComposing || event.altKey) return;
+      if (!event.metaKey && !event.ctrlKey) return;
+      const key = event.key.toLowerCase();
+      const redo = (key === 'z' && event.shiftKey) || (key === 'y' && !event.shiftKey);
+      const undo = key === 'z' && !event.shiftKey;
+      if (!undo && !redo) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')) return;
+      if (undo) {
+        if (manualEditHistory.length === 0) return;
+        event.preventDefault();
+        void undoManualEdit();
+        return;
+      }
+      if (manualEditUndone.length === 0) return;
+      event.preventDefault();
+      void redoManualEdit();
+    }
+    window.addEventListener('keydown', onHistoryShortcut);
+    return () => window.removeEventListener('keydown', onHistoryShortcut);
+  }, [manualEditMode, manualEditHistory.length, manualEditUndone.length]);
 
   // Inspect-mode picker: same `od:comment-target` payload, different sink.
   // The bridge tags the message with a computed-style snapshot so the panel
@@ -16922,6 +16964,60 @@ function HtmlViewer({
       }}
     />
   ) : null;
+  // Visible whenever edit history or a history error exists but the inspector
+  // does not — the delete path clears the selection and takes the panel (and its
+  // undo button) with it, and a conflict clears the stacks while still needing
+  // to explain why undo was refused. The bar mirrors the shortcuts above so both
+  // entry points agree.
+  const manualEditHistoryOverlay =
+    manualEditMode
+    && !manualEditPanelActive
+    && (manualEditHistory.length > 0 || manualEditUndone.length > 0 || manualEditError) ? (
+      <div className="manual-edit-history-overlay" data-testid="manual-edit-history-overlay">
+        {manualEditError ? (
+          <div
+            className="manual-edit-history-error"
+            role="alert"
+            data-testid="manual-edit-history-error"
+          >
+            {manualEditError}
+          </div>
+        ) : null}
+        {manualEditHistory.length > 0 || manualEditUndone.length > 0 ? (
+          <div
+            className="manual-edit-history-bar"
+            data-testid="manual-edit-history-bar"
+          >
+            <button
+              type="button"
+              className="manual-edit-history-btn"
+              data-testid="manual-edit-history-undo"
+              aria-label={t('manualEdit.undo')}
+              title={t('manualEdit.undo')}
+              disabled={manualEditSaving || manualEditHistory.length === 0}
+              onClick={() => {
+                void undoManualEdit();
+              }}
+            >
+              <Icon name="undo" size={15} />
+            </button>
+            <button
+              type="button"
+              className="manual-edit-history-btn"
+              data-testid="manual-edit-history-redo"
+              aria-label={t('manualEdit.redo')}
+              title={t('manualEdit.redo')}
+              disabled={manualEditSaving || manualEditUndone.length === 0}
+              onClick={() => {
+                void redoManualEdit();
+              }}
+            >
+              <Icon name="redo" size={15} />
+            </button>
+          </div>
+        ) : null}
+      </div>
+    ) : null;
   const manualEditHoverAffordance =
     manualEditMode &&
     manualEditHoverTarget &&
@@ -18130,6 +18226,7 @@ function HtmlViewer({
             onMouseLeave={manualEditMode ? clearManualEditHover : undefined}
           >
             {manualEditPanel}
+            {manualEditHistoryOverlay}
             {manualEditHoverAffordance}
             {showDeckThumbnailRail && !deckThumbnailsCollapsed ? (
               <DeckThumbnailRail
