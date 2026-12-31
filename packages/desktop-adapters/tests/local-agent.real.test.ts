@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import type { NormalizedAgentEvent } from "@open-design/bridge-contract";
+import { LocalAgentSessionDetailSchema, type NormalizedAgentEvent } from "@open-design/bridge-contract";
 import {
   CloudMcpOAuthClient,
   LocalAgentRuntime,
@@ -14,9 +14,16 @@ import {
   LocalAgentStore,
   LocalMcpRelayServer,
   applyProxyEnv,
+  buildConversationHistoryDigest,
+  buildLocalAgentInstructions,
+  classifyClaudeToolCategory,
   generateByokMedia,
   mergeCodexConfigToml,
   mergeLoopbackNoProxy,
+  parseClaudeInitModels,
+  parseCodexJsonlItem,
+  parseCodexModelList,
+  truncateRedacted,
   type Electron46AsyncSafeStorage,
   type LocalAgentEnvSnapshot,
 } from "@open-design/desktop-adapters";
@@ -1035,7 +1042,8 @@ test("Codex config merge preserves provider/model settings, strips unrelated MCP
   assert.equal(merged.includes('approval_policy = "on-request"'), false);
   assert.equal(merged.includes("Notify"), false);
   assert.equal(merged.split("\n").some(line => line.trim() === "]"), false);
-  assert.equal(merged.includes("plugins"), false);
+  assert.equal(merged.includes("[plugins"), false);
+  assert.equal(merged.includes("plugins = false"), true);
   assert.equal(merged.includes("marketplaces"), false);
   assert.equal(merged.includes('profile = "work"'), true);
   assert.equal(merged.includes('model = "gpt-6.3-astra"'), true);
@@ -1429,4 +1437,530 @@ test("security & reliability regressions: interrupted streaming recovery, BYOK o
     await closeServer(mockServer);
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("live CLI model catalog parsers & Codex reasoning effort override", () => {
+  const claudeParsed = parseClaudeInitModels({
+    claude_code_version: "2.1.358",
+    models: [
+      { value: "default", displayName: "Default" },
+      {
+        value: "opus",
+        displayName: "Opus",
+        description: "Opus 4.6 · Most capable",
+        supportsEffort: true,
+        supportedEffortLevels: ["low", "medium", "high", "xhigh", "max"],
+      },
+      {
+        value: "group/opencode-glm[1m]",
+        displayName: "Opus",
+        supportsEffort: false,
+        supportedEffortLevels: ["high"],
+      },
+      { value: "bad;id", displayName: "Injected" },
+    ],
+  });
+  assert.equal(claudeParsed.version, "2.1.358 (Claude Code)");
+  assert.deepEqual(claudeParsed.models, [
+    {
+      id: "opus",
+      label: "Opus 4.6",
+      reasoning: ["low", "medium", "high", "xhigh", "max"],
+    },
+    {
+      id: "group/opencode-glm[1m]",
+      label: "Opus",
+    },
+  ]);
+
+  const codexParsed = parseCodexModelList([
+    { slug: "default", display_name: "Default" },
+    { slug: "hidden-model", display_name: "Hidden", visibility: "hide" },
+    { slug: "hidden-bool", display_name: "Hidden 2", hidden: true },
+    {
+      slug: "gpt-6.3-astra",
+      display_name: "GPT-6.3 Astra",
+      supportedReasoningEfforts: [{ reasoningEffort: "low" }, { reasoningEffort: "medium" }, { reasoningEffort: "high" }],
+    },
+    {
+      model: "gpt-6.2-sol",
+      name: "GPT-6.3 Astra",
+      supported_reasoning_levels: [{ effort: "medium" }, { effort: "xhigh" }],
+    },
+  ]);
+  assert.deepEqual(codexParsed, [
+    {
+      id: "gpt-6.3-astra",
+      label: "GPT-6.3 Astra",
+      reasoning: ["low", "medium", "high"],
+    },
+    {
+      id: "gpt-6.2-sol",
+      label: "GPT-6.3 Astra (gpt-6.2-sol)",
+      reasoning: ["medium", "xhigh"],
+    },
+  ]);
+
+  const userToml = [
+    'model = "gpt-6.3-astra"',
+    'model_reasoning_effort = "xhigh"',
+    'approval_policy = "on-request"',
+  ].join("\n");
+  const preserved = mergeCodexConfigToml(userToml, "http://127.0.0.1:9999/mcp", "nonce-1");
+  assert.match(preserved, /model_reasoning_effort = "xhigh"/);
+  const overridden = mergeCodexConfigToml(userToml, "http://127.0.0.1:9999/mcp", "nonce-1", {
+    reasoningEffort: "low",
+  });
+  assert.equal(overridden.match(/model_reasoning_effort\s*=/g)?.length, 1);
+  assert.match(overridden, /model_reasoning_effort = "low"/);
+
+  const withInstructions = mergeCodexConfigToml(
+    `${userToml}\ndeveloper_instructions = "old"\n[features]\nplugins = true\n`,
+    "http://127.0.0.1:9999/mcp",
+    "nonce-1",
+    { developerInstructions: "Use OpenDesign MCP tools first." },
+  );
+  assert.equal(withInstructions.match(/developer_instructions\s*=/g)?.length, 1);
+  assert.match(withInstructions, /developer_instructions = "Use OpenDesign MCP tools first\."/);
+  assert.match(withInstructions, /\[features\]\ncomputer_use = false\nmemories = false\nplugins = false/);
+  assert.doesNotMatch(withInstructions, /plugins = true/);
+
+  const disconnectedPrompt = buildLocalAgentInstructions({
+    providerId: "codex",
+    cloudMcpConnected: false,
+    byokMediaAvailable: false,
+    toolNames: [],
+  });
+  assert.match(disconnectedPrompt, /NOT connected yet/i);
+  assert.match(disconnectedPrompt, /~\/\.agents\/skills/);
+
+  const connectedPrompt = buildLocalAgentInstructions({
+    providerId: "claude",
+    cloudMcpConnected: true,
+    byokMediaAvailable: true,
+    toolNames: ["opendesign_catalog", "opendesign_byok_media_generate"],
+  });
+  assert.match(connectedPrompt, /opendesign_catalog/);
+  assert.match(connectedPrompt, /opendesign_byok_media_generate/);
+
+  const digest = buildConversationHistoryDigest([
+    { messageId: "m1", sessionId: "s1", role: "user", content: "Create a 4:5 card", status: "completed", createdAtMs: 1 },
+    { messageId: "m2", sessionId: "s1", role: "assistant", content: "Ready once MCP is authorized", status: "completed", createdAtMs: 2 },
+  ]);
+  assert.match(digest, /<opendesign-conversation-context/);
+  assert.match(digest, /User: Create a 4:5 card/);
+  assert.match(digest, /Assistant: Ready once MCP is authorized/);
+});
+
+test("LocalMcpRelayServer exposes resources/prompts capabilities and refreshes dynamically after mid-session OAuth", async () => {
+  const root = mkdtempSync(join(tmpdir(), "od-relay-dyn-"));
+  const store = LocalAgentStore.open(join(root, "local-agent.sqlite"));
+  const vault = new LocalAgentSecretVault(createTestAesSafeStorage());
+
+  const cloudServer = http.createServer(async (req, res) => {
+    const parsed = await readJsonBody(req).catch(() => {
+      // fail-open: empty notification bodies may not contain JSON
+      return {};
+    });
+    if (parsed.method === "initialize") {
+      res.writeHead(200, { "content-type": "application/json", "mcp-session-id": "cloud-dyn-1" });
+      res.end(JSON.stringify({ jsonrpc: "2.0", id: parsed.id, result: { protocolVersion: "2025-03-26", capabilities: { tools: {}, resources: {} } } }));
+      return;
+    }
+    if (parsed.method === "notifications/initialized") {
+      res.writeHead(202).end();
+      return;
+    }
+    if (parsed.method === "tools/list") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ jsonrpc: "2.0", id: parsed.id, result: { tools: [{ name: "opendesign_catalog", description: "Catalog" }] } }));
+      return;
+    }
+    if (parsed.method === "resources/list") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ jsonrpc: "2.0", id: parsed.id, result: { resources: [{ uri: "opendesign://workflow/game/start", name: "Game Start" }] } }));
+      return;
+    }
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ jsonrpc: "2.0", id: parsed.id, result: {} }));
+  });
+  const cloudPort = await listenServer(cloudServer);
+
+  const oauthClient = new CloudMcpOAuthClient({
+    store,
+    vault,
+    accountKey: () => "acct-dyn",
+    accountId: () => "acct-dyn",
+    mcpEndpoint: `http://127.0.0.1:${String(cloudPort)}/mcp`,
+    openExternalUrl: () => undefined,
+  });
+  const relay = new LocalMcpRelayServer({
+    oauthClient,
+    mediaOutputDir: () => join(root, "media"),
+    getMediaRoutingConfig: async () => ({
+      mode: "byok-first",
+      defaultMediaProviders: { image: null, video: null, audio: null },
+      credentials: [],
+      textFallbacks: [],
+    }),
+  });
+
+  try {
+    await relay.start();
+    const nonce = relay.issueRunNonce({ sessionId: "s-dyn", turnId: "t-dyn", messageId: "m-dyn" });
+    const headers = { "x-relay-nonce": nonce };
+
+    // 1. initialize advertises tools, resources, and prompts listChanged
+    const initRes = await postRaw(
+      relay.getRelayUrl(),
+      headers,
+      JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
+    );
+    const initJson = JSON.parse(initRes.text) as { result: { capabilities: Record<string, { listChanged?: boolean }> } };
+    assert.equal(initJson.result.capabilities.tools?.listChanged, true);
+    assert.equal(initJson.result.capabilities.resources?.listChanged, true);
+    assert.equal(initJson.result.capabilities.prompts?.listChanged, true);
+
+    // 2. While disconnected, resources/list returns [] and resources/read returns clean -32002
+    const emptyRes = await postRaw(
+      relay.getRelayUrl(),
+      headers,
+      JSON.stringify({ jsonrpc: "2.0", id: 2, method: "resources/list", params: {} }),
+    );
+    assert.deepEqual(JSON.parse(emptyRes.text).result, { resources: [] });
+    const blockedRead = await postRaw(
+      relay.getRelayUrl(),
+      headers,
+      JSON.stringify({ jsonrpc: "2.0", id: 3, method: "resources/read", params: { uri: "opendesign://workflow/game/start" } }),
+    );
+    assert.equal(JSON.parse(blockedRead.text).error.code, -32002);
+
+    // 3. After mid-session OAuth + notifyAuthStateChanged, relay dynamically exposes Cloud MCP tools & resources
+    await oauthClient.saveDirectAccessToken({
+      accessToken: "om_oat_live_dyn",
+      expiresAtMs: Date.now() + 600_000,
+    });
+    relay.notifyAuthStateChanged();
+
+    const liveToolsRes = await postRaw(
+      relay.getRelayUrl(),
+      headers,
+      JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tools/list", params: {} }),
+    );
+    assert.deepEqual(
+      JSON.parse(liveToolsRes.text).result.tools.map((t: { name: string }) => t.name),
+      ["opendesign_catalog"],
+    );
+    const liveResourcesRes = await postRaw(
+      relay.getRelayUrl(),
+      headers,
+      JSON.stringify({ jsonrpc: "2.0", id: 5, method: "resources/list", params: {} }),
+    );
+    assert.equal(JSON.parse(liveResourcesRes.text).result.resources[0].uri, "opendesign://workflow/game/start");
+  } finally {
+    await relay.stop();
+    store.close();
+    await closeServer(cloudServer);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("parseCodexJsonlItem and classifyClaudeToolCategory capture commands, file changes, web search, and redact secrets", () => {
+  const ctx = { sessionId: "s1", turnId: "t1", messageId: "m1", nowMs: 5_000 };
+
+  const cmdStart = parseCodexJsonlItem(
+    "item.started",
+    {
+      id: "cmd-1",
+      type: "command_execution",
+      command: "curl -H 'Authorization: Bearer sk-secret-abcdef1234567890123456' https://example.com",
+      status: "in_progress",
+    },
+    ctx,
+  );
+  assert.equal(cmdStart?.type, "tool.started");
+  if (cmdStart?.type === "tool.started") {
+    assert.equal(cmdStart.category, "command");
+    assert.equal(cmdStart.startedAtMs, 5_000);
+    assert.equal(cmdStart.command?.includes("sk-secret-abcdef"), false);
+  }
+
+  const cmdDone = parseCodexJsonlItem(
+    "item.completed",
+    {
+      id: "cmd-1",
+      type: "command_execution",
+      command: "echo ok",
+      aggregated_output: "ok sk-secret-abcdef1234567890123456",
+      exit_code: 0,
+      status: "completed",
+    },
+    { ...ctx, nowMs: 5_400 },
+  );
+  assert.equal(cmdDone?.type, "tool.completed");
+  if (cmdDone?.type === "tool.completed") {
+    assert.equal(cmdDone.ok, true);
+    assert.equal(cmdDone.exitCode, 0);
+    assert.equal(cmdDone.finishedAtMs, 5_400);
+    assert.equal(cmdDone.summary?.includes("sk-secret-abcdef"), false);
+  }
+
+  const cmdMissingExitFailed = parseCodexJsonlItem(
+    "item.completed",
+    { id: "cmd-2", type: "command_execution", command: "rm -rf /nope", status: "declined" },
+    ctx,
+  );
+  assert.equal(cmdMissingExitFailed?.type, "tool.completed");
+  if (cmdMissingExitFailed?.type === "tool.completed") {
+    assert.equal(cmdMissingExitFailed.ok, false);
+    assert.equal(cmdMissingExitFailed.exitCode, undefined);
+  }
+
+  const fileAdd = parseCodexJsonlItem(
+    "item.completed",
+    {
+      id: "fc-1",
+      type: "file_change",
+      status: "completed",
+      changes: [{ path: "src/scene.ts", kind: "add" }],
+    },
+    ctx,
+  );
+  assert.equal(fileAdd?.type, "tool.completed");
+  if (fileAdd?.type === "tool.completed") {
+    assert.equal(fileAdd.category, "file_write");
+    assert.equal(fileAdd.name, "write_file");
+    assert.match(fileAdd.summary ?? "", /scene\.ts/);
+  }
+
+  const webSearch = parseCodexJsonlItem(
+    "item.started",
+    { id: "ws-1", type: "web_search", query: "open design studio layout" },
+    ctx,
+  );
+  assert.equal(webSearch?.type, "tool.started");
+  if (webSearch?.type === "tool.started") {
+    assert.equal(webSearch.category, "web");
+    assert.equal(webSearch.name, "web_search");
+  }
+
+  const relaySkipped = parseCodexJsonlItem(
+    "item.started",
+    { id: "mcp-1", type: "mcp_tool_call", server: "opendesign", tool: "opendesign_catalog" },
+    ctx,
+  );
+  assert.equal(relaySkipped, null);
+
+  assert.equal(classifyClaudeToolCategory("Bash"), "command");
+  assert.equal(classifyClaudeToolCategory("Read"), "file_read");
+  assert.equal(classifyClaudeToolCategory("Write"), "file_write");
+  assert.equal(classifyClaudeToolCategory("Edit"), "file_edit");
+  assert.equal(classifyClaudeToolCategory("Grep"), "search");
+  assert.equal(classifyClaudeToolCategory("WebFetch"), "web");
+  assert.equal(classifyClaudeToolCategory("mcp__github__list_prs"), "mcp");
+});
+
+test("LocalAgentRuntime targeted abort, live activeTurn merge, structured displayText/contextTags, rename, skipCloudMcp, and cross-provider thread reset", async () => {
+  const root = mkdtempSync(join(tmpdir(), "od-stage1-runtime-"));
+  let cloudMcpHitCount = 0;
+  let holdSlowTurn = false;
+  let releaseSlowTurn: (() => void) | null = null;
+
+  const byokServer = http.createServer(async (req, res) => {
+    if (req.method === "POST" && req.url === "/v1/chat/completions") {
+      await readJsonBody(req);
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "Partial live chunk" } }] })}\n\n`);
+      if (holdSlowTurn) {
+        await new Promise<void>((resolveHold) => {
+          releaseSlowTurn = resolveHold;
+          req.on("close", resolveHold);
+        });
+        res.end();
+        return;
+      }
+      res.write("data: [DONE]\n\n");
+      res.end();
+      return;
+    }
+    res.writeHead(404).end();
+  });
+
+  const cloudServer = http.createServer(async (req, res) => {
+    cloudMcpHitCount += 1;
+    const rpc = await readJsonBody(req);
+    if (rpc.method === "initialize") {
+      res.writeHead(200, { "content-type": "application/json", "mcp-session-id": "s-stage1" });
+      res.end(JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result: { protocolVersion: "2025-03-26", capabilities: { tools: {} } } }));
+      return;
+    }
+    if (rpc.method === "tools/list") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result: { tools: [{ name: "opendesign_catalog" }] } }));
+      return;
+    }
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result: {} }));
+  });
+
+  const byokPort = await listenServer(byokServer);
+  const cloudPort = await listenServer(cloudServer);
+  const vault = new LocalAgentSecretVault(createTestAesSafeStorage());
+  const runtime = new LocalAgentRuntime({
+    dataRoot: join(root, "data"),
+    secretVault: vault,
+    openExternalUrl: () => undefined,
+    getMode: () => "local",
+    getAccountContext: () => ({ accountKey: "acct_s1", accountId: "acct_s1" }),
+    mcpEndpoint: `http://127.0.0.1:${String(cloudPort)}/mcp`,
+    legacyCandidateDirs: [],
+  });
+
+  const events: NormalizedAgentEvent[] = [];
+  runtime.subscribe((ev) => events.push(ev));
+
+  try {
+    await runtime.start();
+    await runtime.saveTextProvider({
+      id: "openai",
+      label: "OpenAI",
+      protocol: "openai",
+      baseUrl: `http://127.0.0.1:${String(byokPort)}/v1`,
+      defaultModel: "gpt-5",
+      apiKey: "sk-stage1-key",
+      setAsDefault: true,
+    });
+    await runtime.getOAuthClient().saveDirectAccessToken({
+      accessToken: "om_oat_stage1",
+      expiresAtMs: Date.now() + 600_000,
+    });
+
+    // 1. Live activeTurn merge + targeted abort rejects mismatched sessionId
+    const sessionA = runtime.createSession({ providerId: "pi-byok", model: "openai:gpt-5", textProviderConfigId: "openai" });
+    const sessionB = runtime.createSession({ providerId: "pi-byok", model: "openai:gpt-5", textProviderConfigId: "openai" });
+    holdSlowTurn = true;
+    const sent = await runtime.sendMessage({
+      sessionId: sessionA.sessionId,
+      content: "Full expanded prompt with hidden instructions",
+      displayText: "Short clean user prompt",
+      contextTags: [{ kind: "mode", label: "Design" }],
+      skipCloudMcp: true,
+    });
+
+    // Wait for first streamed delta to land in memory
+    const deltaDeadline = Date.now() + 3000;
+    while (Date.now() < deltaDeadline && !events.some((e) => e.type === "text.delta")) {
+      await new Promise((r) => setTimeout(r, 15));
+    }
+
+    const bootstrap = await runtime.getBootstrapSnapshot();
+    assert.equal(bootstrap.activeTurn?.sessionId, sessionA.sessionId);
+    assert.equal(bootstrap.activeTurn?.turnId, sent.turnId);
+    assert.equal(bootstrap.sessions.find((s) => s.sessionId === sessionA.sessionId)?.state, "running");
+
+    // Live in-memory merge returns partial chunk even while still streaming in SQLite
+    const liveDetail = runtime.getSessionDetail(sessionA.sessionId);
+    assert.equal(liveDetail?.session.title, "Short clean user prompt");
+    assert.equal(liveDetail?.messages[0]?.displayText, "Short clean user prompt");
+    assert.deepEqual(liveDetail?.messages[0]?.contextTags, [{ kind: "mode", label: "Design" }]);
+    assert.equal(liveDetail?.messages[1]?.content, "Partial live chunk");
+
+    // skipCloudMcp=true must prevent ANY Cloud MCP network hits even when OAuth token is valid
+    assert.equal(cloudMcpHitCount, 0);
+
+    // Targeted abort with wrong sessionId or turnId MUST return false and keep turn running
+    assert.equal(await runtime.abortTurn({ sessionId: sessionB.sessionId }), false);
+    assert.equal(await runtime.abortTurn({ sessionId: sessionA.sessionId, turnId: "turn_wrong" }), false);
+    assert.equal(runtime.isTurnActive(), true);
+
+    // Targeted abort with matching sessionId waits until settled and persists aborted status
+    assert.equal(await runtime.abortTurn({ sessionId: sessionA.sessionId, turnId: sent.turnId }), true);
+    assert.equal(runtime.isTurnActive(), false);
+    const afterAbort = runtime.getSessionDetail(sessionA.sessionId);
+    assert.equal(afterAbort?.messages[1]?.status, "aborted");
+    assert.equal(afterAbort?.session.state, "cancelled");
+
+    // 2. Rename session persists cleanly
+    const renamed = runtime.renameSession(sessionA.sessionId, "Renamed Local Task");
+    assert.equal(renamed?.title, "Renamed Local Task");
+    assert.equal(runtime.getSessionDetail(sessionA.sessionId)?.session.title, "Renamed Local Task");
+
+    // 3. Cross-provider switch clears stale providerThreadId immediately
+    holdSlowTurn = false;
+    releaseSlowTurn?.();
+    const storeDirect = LocalAgentStore.open(join(root, "data", "local-agent", "local-agent.sqlite"));
+    storeDirect.upsertSession({
+      ...sessionB,
+      providerId: "claude",
+      model: "claude-sonnet-4-5",
+      providerThreadId: "claude-stale-thread-42",
+    });
+    storeDirect.close();
+
+    events.length = 0;
+    await runtime.sendMessage({
+      sessionId: sessionB.sessionId,
+      content: "Continue via Pi BYOK",
+      providerId: "pi-byok",
+      model: "openai:gpt-5",
+      textProviderConfigId: "openai",
+      skipCloudMcp: true,
+    });
+    const doneDeadline = Date.now() + 3000;
+    while (Date.now() < doneDeadline && !events.some((e) => e.sessionId === sessionB.sessionId && (e.type === "turn.completed" || e.type === "turn.failed"))) {
+      await new Promise((r) => setTimeout(r, 15));
+    }
+    assert.equal(events.some((e) => e.sessionId === sessionB.sessionId && e.type === "turn.completed"), true);
+    const switchedDetail = runtime.getSessionDetail(sessionB.sessionId);
+    assert.equal(switchedDetail?.session.providerId, "pi-byok");
+    assert.equal(switchedDetail?.session.providerThreadId, undefined);
+    assert.equal(cloudMcpHitCount, 0);
+
+    // 4. Concurrent rename during active turn survives turn completion AND output stays valid against Zod schema
+    holdSlowTurn = true;
+    events.length = 0;
+    await runtime.sendMessage({
+      sessionId: sessionB.sessionId,
+      content: "Slow turn while renaming",
+      providerId: "pi-byok",
+      model: "openai:gpt-5",
+      textProviderConfigId: "openai",
+      skipCloudMcp: true,
+    });
+    const renameDeadline = Date.now() + 3000;
+    while (Date.now() < renameDeadline && !events.some((e) => e.type === "text.delta")) {
+      await new Promise((r) => setTimeout(r, 15));
+    }
+    runtime.renameSession(sessionB.sessionId, "Renamed Mid-Turn Title");
+    holdSlowTurn = false;
+    releaseSlowTurn?.();
+    const finishDeadline = Date.now() + 3000;
+    while (Date.now() < finishDeadline && !events.some((e) => e.type === "turn.completed" || e.type === "turn.failed")) {
+      await new Promise((r) => setTimeout(r, 15));
+    }
+    const postRenameDetail = runtime.getSessionDetail(sessionB.sessionId);
+    assert.equal(postRenameDetail?.session.title, "Renamed Mid-Turn Title");
+    assert.doesNotThrow(() => LocalAgentSessionDetailSchema.parse(postRenameDetail));
+  } finally {
+    releaseSlowTurn?.();
+    await runtime.dispose();
+    await closeServer(byokServer);
+    await closeServer(cloudServer);
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("truncateRedacted redacts secrets across slice boundaries and never exceeds maxChars", () => {
+  const prefix = "a".repeat(45);
+  const raw = `${prefix} sk-proj-supersecret1234567890abcdef and om_oat_secretToken9876543210`;
+  const clipped = truncateRedacted(raw, 60);
+  assert.ok(clipped.length <= 60);
+  assert.equal(clipped.includes("supersecret"), false);
+  assert.equal(clipped.includes("om_oat_"), false);
+  assert.equal(clipped.includes("[REDACTED_API_KEY]") || clipped.includes("[REDACTED"), true);
+
+  const hugeErr = `Bearer secret_jwt_token_value ${"x".repeat(2500)}`;
+  const bounded = truncateRedacted(hugeErr, 1000);
+  assert.equal(bounded.length, 1000);
+  assert.equal(bounded.includes("secret_jwt_token_value"), false);
 });

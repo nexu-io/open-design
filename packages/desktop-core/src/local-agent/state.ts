@@ -73,36 +73,90 @@ export function reduceLocalAgentEvent(
       return { ...state, reasoning: state.reasoning + event.delta };
     case "tool.started": {
       if (state.turnId !== event.turnId) return state;
+      const existing = state.toolCalls.find((item) => item.callId === event.callId);
       const nextCall: LocalAgentToolCall = {
         callId: event.callId,
         name: event.name,
-        status: "running",
-        ...(event.argsSummary !== undefined ? { argsSummary: event.argsSummary } : {}),
-        ...(event.route !== undefined ? { route: event.route } : {}),
-        ...(event.providerId !== undefined ? { providerId: event.providerId } : {}),
+        status: existing?.status === "completed" || existing?.status === "failed" ? existing.status : "running",
+        ...(event.category !== undefined
+          ? { category: event.category }
+          : existing?.category !== undefined
+            ? { category: existing.category }
+            : {}),
+        ...(event.command !== undefined
+          ? { command: event.command }
+          : existing?.command !== undefined
+            ? { command: existing.command }
+            : {}),
+        ...(event.argsSummary !== undefined
+          ? { argsSummary: event.argsSummary }
+          : existing?.argsSummary !== undefined
+            ? { argsSummary: existing.argsSummary }
+            : {}),
+        ...(event.route !== undefined
+          ? { route: event.route }
+          : existing?.route !== undefined
+            ? { route: existing.route }
+            : {}),
+        ...(event.providerId !== undefined
+          ? { providerId: event.providerId }
+          : existing?.providerId !== undefined
+            ? { providerId: existing.providerId }
+            : {}),
+        ...(event.startedAtMs !== undefined
+          ? { startedAtMs: event.startedAtMs }
+          : existing?.startedAtMs !== undefined
+            ? { startedAtMs: existing.startedAtMs }
+            : {}),
+        ...(existing?.resultSummary !== undefined ? { resultSummary: existing.resultSummary } : {}),
+        ...(existing?.exitCode !== undefined ? { exitCode: existing.exitCode } : {}),
+        ...(existing?.studioUrl !== undefined ? { studioUrl: existing.studioUrl } : {}),
+        ...(existing?.finishedAtMs !== undefined ? { finishedAtMs: existing.finishedAtMs } : {}),
       };
-      const exists = state.toolCalls.some((item) => item.callId === event.callId);
       return {
         ...state,
-        toolCalls: exists
+        toolCalls: existing
           ? state.toolCalls.map((item) => (item.callId === event.callId ? nextCall : item))
           : [...state.toolCalls, nextCall],
       };
     }
     case "tool.completed": {
       if (state.turnId !== event.turnId) return state;
-      const updated = state.toolCalls.map((item) =>
-        item.callId === event.callId
-          ? {
-              ...item,
+      const hasExisting = state.toolCalls.some((item) => item.callId === event.callId);
+      const updated = hasExisting
+        ? state.toolCalls.map((item) =>
+            item.callId === event.callId
+              ? {
+                  ...item,
+                  ...(event.name !== undefined ? { name: event.name } : {}),
+                  ...(event.category !== undefined ? { category: event.category } : {}),
+                  ...(event.command !== undefined ? { command: event.command } : {}),
+                  ...(event.exitCode !== undefined ? { exitCode: event.exitCode } : {}),
+                  status: event.ok ? ("completed" as const) : ("failed" as const),
+                  ...(event.summary !== undefined ? { resultSummary: event.summary } : {}),
+                  ...(event.route !== undefined ? { route: event.route } : {}),
+                  ...(event.providerId !== undefined ? { providerId: event.providerId } : {}),
+                  ...(event.studioUrl !== undefined ? { studioUrl: event.studioUrl } : {}),
+                  ...(event.finishedAtMs !== undefined ? { finishedAtMs: event.finishedAtMs } : {}),
+                }
+              : item,
+          )
+        : [
+            ...state.toolCalls,
+            {
+              callId: event.callId,
+              name: event.name ?? "tool",
+              ...(event.category !== undefined ? { category: event.category } : {}),
+              ...(event.command !== undefined ? { command: event.command } : {}),
+              ...(event.exitCode !== undefined ? { exitCode: event.exitCode } : {}),
               status: event.ok ? ("completed" as const) : ("failed" as const),
               ...(event.summary !== undefined ? { resultSummary: event.summary } : {}),
               ...(event.route !== undefined ? { route: event.route } : {}),
               ...(event.providerId !== undefined ? { providerId: event.providerId } : {}),
               ...(event.studioUrl !== undefined ? { studioUrl: event.studioUrl } : {}),
-            }
-          : item,
-      );
+              ...(event.finishedAtMs !== undefined ? { finishedAtMs: event.finishedAtMs } : {}),
+            },
+          ];
       const artifacts = event.artifact
         ? [...state.artifacts.filter((a) => a.id !== event.artifact!.id), event.artifact]
         : state.artifacts;
@@ -136,13 +190,23 @@ export function reduceLocalAgentEvent(
       return { ...state, phase: "awaiting_approval", pendingApprovalId: event.approvalId };
     case "turn.completed":
       if (state.turnId !== event.turnId) return state;
-      return { ...state, phase: "idle", pendingApprovalId: null };
+      return {
+        ...state,
+        phase: "idle",
+        pendingApprovalId: null,
+        toolCalls: state.toolCalls.map((item) =>
+          item.status === "running" ? { ...item, status: "completed" as const } : item,
+        ),
+      };
     case "turn.failed":
       if (state.turnId !== event.turnId) return state;
       return {
         ...state,
         phase: "idle",
         pendingApprovalId: null,
+        toolCalls: state.toolCalls.map((item) =>
+          item.status === "running" ? { ...item, status: "failed" as const } : item,
+        ),
         errorCode: event.code,
         errorMessage: event.message,
       };

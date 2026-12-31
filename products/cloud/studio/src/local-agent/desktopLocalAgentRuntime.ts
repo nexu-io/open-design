@@ -1,5 +1,8 @@
 import type { AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import type { AgentModel, LocalAgent } from '../../../shared/local-agents';
+import type { SuperAgentEngine } from '../../../shared/super-agent';
+import { getPrivateSwrIdentity, subscribePrivateCacheInvalidation } from '../motion/swrCache';
+import { safeLocalStorage } from '../utils/safeStorage';
 import type {
   ByokTextProtocol,
   ByokTextProviderSummary,
@@ -203,6 +206,7 @@ function mapProviderToStudioAgent(
             id: item.id,
             label: item.label || item.id,
             source: 'cli' as const,
+            ...(item.reasoning?.length ? { reasoning: [...item.reasoning] } : {}),
             ...(idx === 0 ? { default: true } : {}),
           }));
 
@@ -263,8 +267,162 @@ export function pickPreferredDesktopLocalEngine(
           model: def ? `${def.id}:${def.defaultModel}` : 'default',
         };
       }
-      return { providerId: id, model: found.models[0]?.id ?? 'default' };
+      return { providerId: id, model: 'default' };
     }
   }
   return { providerId: 'claude', model: 'default' };
+}
+
+export interface RememberedComposerSelection {
+  readonly runtimeId?: string;
+  readonly engine: SuperAgentEngine;
+  readonly model: string;
+  readonly reasoning: string;
+}
+
+const REMEMBERED_COMPOSER_SELECTION_KEY = 'om.studio.composerAgentSelection.v1';
+let memoryFallbackSelection: RememberedComposerSelection | null = null;
+const composerSelectionListeners = new Set<(next: RememberedComposerSelection | null) => void>();
+let cachedCloudModelHint: { scope: string | null; epoch: number; value: string | null } | null = null;
+
+subscribePrivateCacheInvalidation(() => {
+  cachedCloudModelHint = null;
+});
+
+function normalizeRememberedSelection(raw: unknown): RememberedComposerSelection | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const record = raw as Record<string, unknown>;
+  const engine = typeof record.engine === 'string' && record.engine.trim() ? record.engine.trim() : '';
+  const model = typeof record.model === 'string' && record.model.trim() ? record.model.trim() : 'default';
+  const reasoning = typeof record.reasoning === 'string' && record.reasoning.trim() ? record.reasoning.trim() : 'default';
+  const runtimeId = typeof record.runtimeId === 'string' && record.runtimeId.trim() ? record.runtimeId.trim() : undefined;
+  if (!engine) return null;
+  return {
+    ...(runtimeId ? { runtimeId } : {}),
+    engine: engine as SuperAgentEngine,
+    model,
+    reasoning,
+  };
+}
+
+function notifyComposerSelectionListeners(next: RememberedComposerSelection | null): void {
+  for (const listener of composerSelectionListeners) {
+    try {
+      listener(next);
+    } catch {
+      // fail-open: isolate subscriber callback errors so other pickers keep syncing
+    }
+  }
+}
+
+export function readRememberedComposerSelection(): RememberedComposerSelection | null {
+  const storage = safeLocalStorage();
+  if (!storage) return memoryFallbackSelection;
+  try {
+    const raw = storage.getItem(REMEMBERED_COMPOSER_SELECTION_KEY);
+    if (!raw) return null;
+    return normalizeRememberedSelection(JSON.parse(raw));
+  } catch {
+    // fail-open: ignore malformed or restricted storage entries
+    return null;
+  }
+}
+
+export function saveRememberedComposerSelection(selection: RememberedComposerSelection): void {
+  const normalized = normalizeRememberedSelection(selection);
+  if (!normalized) return;
+  const storage = safeLocalStorage();
+  if (storage) {
+    try {
+      storage.setItem(REMEMBERED_COMPOSER_SELECTION_KEY, JSON.stringify(normalized));
+    } catch {
+      // fail-open: quota or private-mode restriction falls back to in-memory copy
+      memoryFallbackSelection = normalized;
+    }
+  } else {
+    memoryFallbackSelection = normalized;
+  }
+  notifyComposerSelectionListeners(normalized);
+}
+
+export function clearRememberedComposerSelection(options?: { readonly keepDesktopLocal?: boolean }): void {
+  const current = readRememberedComposerSelection();
+  if (options?.keepDesktopLocal && current && isDesktopLocalRuntimeId(current.runtimeId)) {
+    return;
+  }
+  memoryFallbackSelection = null;
+  const storage = safeLocalStorage();
+  if (storage) {
+    try {
+      storage.removeItem(REMEMBERED_COMPOSER_SELECTION_KEY);
+    } catch {
+      // fail-open: storage may be read-only in restricted contexts
+    }
+  }
+  notifyComposerSelectionListeners(null);
+}
+
+export function subscribeRememberedComposerSelection(
+  listener: (next: RememberedComposerSelection | null) => void,
+): () => void {
+  composerSelectionListeners.add(listener);
+  return () => {
+    composerSelectionListeners.delete(listener);
+  };
+}
+
+export function resetRememberedComposerSelectionForTest(): void {
+  cachedCloudModelHint = null;
+  clearRememberedComposerSelection();
+}
+
+export function readCachedLastCloudModelHint(accountEpoch: number): string | null | undefined {
+  if (!cachedCloudModelHint) return undefined;
+  if (cachedCloudModelHint.epoch !== accountEpoch || cachedCloudModelHint.scope !== getPrivateSwrIdentity()) {
+    return undefined;
+  }
+  return cachedCloudModelHint.value;
+}
+
+export function writeCachedLastCloudModelHint(accountEpoch: number, value: string | null): void {
+  cachedCloudModelHint = {
+    scope: getPrivateSwrIdentity(),
+    epoch: accountEpoch,
+    value,
+  };
+}
+
+export function resolveRememberedDesktopLocalSelection(
+  saved: RememberedComposerSelection | null,
+  snapshot: LocalAgentBootstrapSnapshot | null,
+): RememberedComposerSelection | null {
+  if (!saved || !isDesktopLocalRuntimeId(saved.runtimeId)) return null;
+  if (!snapshot) return saved;
+  const providerId = normalizeDesktopLocalProviderId(saved.engine);
+  const matched = snapshot.providers.find(p => p.id === providerId && p.installed && p.authStatus === 'ready');
+  if (matched) {
+    const modelValid =
+      saved.model === 'default'
+      || (providerId === 'pi-byok'
+        ? snapshot.textProviders.some(
+            tp =>
+              isConfiguredTextProvider(tp)
+              && (!tp.requiresApiKey || tp.hasApiKey)
+              && `${tp.id}:${tp.defaultModel}` === saved.model,
+          )
+        : matched.models.some(item => item.id === saved.model));
+    return {
+      runtimeId: DESKTOP_LOCAL_RUNTIME_ID,
+      engine: providerId,
+      model: modelValid ? saved.model : 'default',
+      reasoning: saved.reasoning || 'default',
+    };
+  }
+  const preferred = pickPreferredDesktopLocalEngine(snapshot);
+  return {
+    runtimeId: DESKTOP_LOCAL_RUNTIME_ID,
+    engine: preferred.providerId,
+    model: preferred.model,
+    reasoning: 'default',
+  };
 }

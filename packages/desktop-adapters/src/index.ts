@@ -27,7 +27,7 @@ export type {
   SanitizedArgvResult,
 } from "./os-security/protocol-guard.js";
 
-export { fireAndLog, redactError, redactSensitiveText } from "./redaction/redact.js";
+export { fireAndLog, redactError, redactSensitiveText, truncateRedacted } from "./redaction/redact.js";
 
 export { type DesktopOptions, desktopOptions, usableDownloadFolder } from "./storage/desktop-options.js";
 export { SafeJsonFile, JsonStorageError } from "./storage/safe-json-file.js";
@@ -148,6 +148,12 @@ export { CloudMcpOAuthClient } from "./local-agent/oauth-mcp.js";
 export type { CloudMcpAuthorizeRequest, CloudMcpOAuthClientOptions, OAuthMetadata } from "./local-agent/oauth-mcp.js";
 export { LocalMcpRelayServer } from "./local-agent/mcp-relay.js";
 export type { ActiveTurnContext, LocalMcpRelayOptions, LocalMediaCredentialLookup, McpToolSchema } from "./local-agent/mcp-relay.js";
-export { mergeCodexConfigToml } from "./local-agent/providers/codex.js";
+export {
+  buildConversationHistoryDigest,
+  buildLocalAgentInstructions,
+} from "./local-agent/instructions.js";
+export type { LocalAgentInstructionContext } from "./local-agent/instructions.js";
+export { classifyClaudeToolCategory, parseClaudeInitModels, probeClaudeCli } from "./local-agent/providers/claude.js";
+export { mergeCodexConfigToml, parseCodexJsonlItem, parseCodexModelList, probeCodexCli } from "./local-agent/providers/codex.js";
 export { LocalAgentRuntime } from "./local-agent/service.js";
-export type { LegacyImportResult, LocalAgentRuntimeOptions, SendMessageInput } from "./local-agent/service.js";
+export type { AbortTurnInput, LegacyImportResult, LocalAgentRuntimeOptions, SendMessageInput } from "./local-agent/service.js";

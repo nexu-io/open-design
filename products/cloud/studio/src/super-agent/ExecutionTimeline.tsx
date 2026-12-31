@@ -3129,32 +3129,36 @@ export function ExecutionTimeline({
                                 </Button>
                               </Tooltip>
                             )}
-                            <Tooltip label={likeLabel}>
-                              <Button
-                                variant="plain"
-                                className="om-sa-turn-action-btn om-sa-turn-rate-btn"
-                                data-rating="positive"
-                                data-active={activeRating === 'positive' ? 'positive' : undefined}
-                                aria-label={likeLabel}
-                                aria-pressed={activeRating === 'positive'}
-                                onClick={() => handleThumbClick(turn.id, 'positive', feedbackScene, primaryArtifactKind)}
-                              >
-                                {activeRating === 'positive' ? <RiThumbUpFill size={13} /> : <RiThumbUpLine size={13} />}
-                              </Button>
-                            </Tooltip>
-                            <Tooltip label={dislikeLabel}>
-                              <Button
-                                variant="plain"
-                                className="om-sa-turn-action-btn om-sa-turn-rate-btn"
-                                data-rating="negative"
-                                data-active={activeRating === 'negative' ? 'negative' : undefined}
-                                aria-label={dislikeLabel}
-                                aria-pressed={activeRating === 'negative'}
-                                onClick={() => handleThumbClick(turn.id, 'negative', feedbackScene, primaryArtifactKind)}
-                              >
-                                {activeRating === 'negative' ? <RiThumbDownFill size={13} /> : <RiThumbDownLine size={13} />}
-                              </Button>
-                            </Tooltip>
+                            {onRateTurn && (
+                              <>
+                                <Tooltip label={likeLabel}>
+                                  <Button
+                                    variant="plain"
+                                    className="om-sa-turn-action-btn om-sa-turn-rate-btn"
+                                    data-rating="positive"
+                                    data-active={activeRating === 'positive' ? 'positive' : undefined}
+                                    aria-label={likeLabel}
+                                    aria-pressed={activeRating === 'positive'}
+                                    onClick={() => handleThumbClick(turn.id, 'positive', feedbackScene, primaryArtifactKind)}
+                                  >
+                                    {activeRating === 'positive' ? <RiThumbUpFill size={13} /> : <RiThumbUpLine size={13} />}
+                                  </Button>
+                                </Tooltip>
+                                <Tooltip label={dislikeLabel}>
+                                  <Button
+                                    variant="plain"
+                                    className="om-sa-turn-action-btn om-sa-turn-rate-btn"
+                                    data-rating="negative"
+                                    data-active={activeRating === 'negative' ? 'negative' : undefined}
+                                    aria-label={dislikeLabel}
+                                    aria-pressed={activeRating === 'negative'}
+                                    onClick={() => handleThumbClick(turn.id, 'negative', feedbackScene, primaryArtifactKind)}
+                                  >
+                                    {activeRating === 'negative' ? <RiThumbDownFill size={13} /> : <RiThumbDownLine size={13} />}
+                                  </Button>
+                                </Tooltip>
+                              </>
+                            )}
                             <TurnResendButton userMessage={turn.user} disabled={busy || sending || Boolean(continueDisabled)} onResendTurn={onResendTurn} />
                           </div>
                         </div>

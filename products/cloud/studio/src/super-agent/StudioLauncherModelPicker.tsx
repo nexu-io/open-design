@@ -15,9 +15,20 @@ import { useCloudAccountEpoch, useIsKnownCloudGuest } from '../utils/cloudRuntim
 import { loadLastCloudModel, saveLastCloudModel } from '../utils/superAgentPreferences';
 import { AgentModelPicker, type EngineChoice } from './AgentModelPicker';
 import { useDesktopLocalAgent } from '../local-agent/desktopLocalAgentClient';
-import { buildDesktopLocalRuntime, isDesktopLocalRuntimeId } from '../local-agent/desktopLocalAgentRuntime';
+import {
+  buildDesktopLocalRuntime,
+  clearRememberedComposerSelection,
+  isDesktopLocalRuntimeId,
+  readCachedLastCloudModelHint,
+  readRememberedComposerSelection,
+  resolveRememberedDesktopLocalSelection,
+  saveRememberedComposerSelection,
+  subscribeRememberedComposerSelection,
+  writeCachedLastCloudModelHint,
+  type RememberedComposerSelection,
+} from '../local-agent/desktopLocalAgentRuntime';
 import type { AgentSelection } from './ConversationStream';
-import { buildAvailableRuntimes, resolveRuntimeSelectionUpdate } from './runtimeDefaultEngine';
+import { buildAvailableRuntimes, preferredCloudModel, resolveRuntimeSelectionUpdate } from './runtimeDefaultEngine';
 import './superAgent.css';
 
 export type LauncherAgentSelection = NonNullable<SuperAgentHandoffPayload['agentSelection']>;
@@ -49,15 +60,51 @@ export function StudioLauncherModelPicker({
   const agents = useMemo(() => agentDir?.agents ?? [], [agentDir]);
 
   const [open, setOpen] = useState(false);
-  const [selection, setSelection] = useState<AgentSelection>(() =>
-    isCloudOnly
-      ? { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'default', reasoning: 'default' }
-      : { engine: 'antigravity', model: 'default', reasoning: 'default' },
-  );
+  const resolveRemembered = useCallback((saved: RememberedComposerSelection | null): AgentSelection | null => {
+    if (isOdi || !saved) return null;
+    if (isDesktopLocalRuntimeId(saved.runtimeId)) {
+      if (!desktopLocal.available && !desktopLocal.connecting) return null;
+      return resolveRememberedDesktopLocalSelection(saved, desktopLocal.snapshot) ?? saved;
+    }
+    if (saved.runtimeId === PILOT_RUNTIME_ID) {
+      if (cloudGuest) return null;
+      return saved;
+    }
+    if (isCloudOnly) return null;
+    return saved;
+  }, [isOdi, desktopLocal.available, desktopLocal.connecting, desktopLocal.snapshot, cloudGuest, isCloudOnly]);
+
+  const initialBootstrap = useMemo(() => {
+    const remembered = resolveRemembered(readRememberedComposerSelection());
+    if (remembered) {
+      return { selection: remembered, userPicked: true };
+    }
+    const cachedCloudModel = cloudGuest ? null : readCachedLastCloudModelHint(cloudAccountEpoch);
+    const warmPilot = runtimesDir?.runtimes.find(rt => rt.id === PILOT_RUNTIME_ID && rt.status === 'online');
+    if (warmPilot && (isCloudOnly || runtimesDir?.defaultRuntimeId === PILOT_RUNTIME_ID || !runtimesDir?.localDirectAvailable)) {
+      const model = preferredCloudModel(warmPilot, PILOT_AGENT_ID, cachedCloudModel) ?? 'default';
+      return {
+        selection: { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model, reasoning: 'default' } satisfies AgentSelection,
+        userPicked: false,
+      };
+    }
+    return {
+      selection: (isCloudOnly
+        ? { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'default', reasoning: 'default' }
+        : { engine: 'antigravity', model: 'default', reasoning: 'default' }) satisfies AgentSelection,
+      userPicked: false,
+    };
+    // Initial state snapshot on mount only — subsequent updates are driven by effects & user picks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [selection, setSelection] = useState<AgentSelection>(() => initialBootstrap.selection);
   const [browsingEngine, setBrowsingEngine] = useState<SuperAgentEngine>(selection.engine);
-  const userPickedRef = useRef(false);
-  const [userPicked, setUserPicked] = useState(false);
-  const [lastCloudModel, setLastCloudModel] = useState<string | null | undefined>(undefined);
+  const userPickedRef = useRef(initialBootstrap.userPicked);
+  const [userPicked, setUserPicked] = useState(initialBootstrap.userPicked);
+  const [lastCloudModel, setLastCloudModel] = useState<string | null | undefined>(() =>
+    cloudGuest ? null : readCachedLastCloudModelHint(cloudAccountEpoch),
+  );
   const lastCloudModelRequestedRef = useRef(false);
   const lastCloudModelEpochRef = useRef(cloudAccountEpoch);
 
@@ -87,10 +134,75 @@ export function StudioLauncherModelPicker({
     if (lastCloudModelEpochRef.current === cloudAccountEpoch) return;
     lastCloudModelEpochRef.current = cloudAccountEpoch;
     lastCloudModelRequestedRef.current = false;
+    setLastCloudModel(undefined);
+    if (!isOdi && isDesktopLocalRuntimeId(selection.runtimeId)) {
+      return;
+    }
+    if (!isOdi) {
+      clearRememberedComposerSelection({ keepDesktopLocal: true });
+    }
     userPickedRef.current = false;
     setUserPicked(false);
-    setLastCloudModel(undefined);
-  }, [cloudAccountEpoch]);
+  }, [cloudAccountEpoch, isOdi, selection.runtimeId]);
+
+  // Keep studio launcher pickers synchronized with explicit choices made in other studios.
+  useEffect(() => {
+    if (isOdi) return;
+    return subscribeRememberedComposerSelection(next => {
+      if (!next) {
+        if (!isDesktopLocalRuntimeId(selection.runtimeId)) {
+          userPickedRef.current = false;
+          setUserPicked(false);
+        }
+        return;
+      }
+      const resolved = resolveRemembered(next);
+      if (!resolved) return;
+      userPickedRef.current = true;
+      setUserPicked(true);
+      setSelection(prev =>
+        prev.runtimeId === resolved.runtimeId
+        && prev.engine === resolved.engine
+        && prev.model === resolved.model
+        && prev.reasoning === resolved.reasoning
+          ? prev
+          : resolved,
+      );
+    });
+  }, [isOdi, resolveRemembered, selection.runtimeId]);
+
+  // Restore saved Desktop Local Agent selection on cold daemon boot, or fall back if daemon is unavailable.
+  useEffect(() => {
+    if (isOdi) return;
+    if (desktopLocal.available && desktopLocal.snapshot) {
+      const saved = readRememberedComposerSelection();
+      if (saved && isDesktopLocalRuntimeId(saved.runtimeId) && (!userPickedRef.current || isDesktopLocalRuntimeId(selection.runtimeId))) {
+        const resolved = resolveRememberedDesktopLocalSelection(saved, desktopLocal.snapshot);
+        if (resolved) {
+          userPickedRef.current = true;
+          setUserPicked(true);
+          setSelection(prev =>
+            prev.runtimeId === resolved.runtimeId
+            && prev.engine === resolved.engine
+            && prev.model === resolved.model
+            && prev.reasoning === resolved.reasoning
+              ? prev
+              : resolved,
+          );
+        }
+      }
+      return;
+    }
+    if (!desktopLocal.available && !desktopLocal.connecting && isDesktopLocalRuntimeId(selection.runtimeId)) {
+      userPickedRef.current = false;
+      setUserPicked(false);
+      setSelection(
+        isCloudOnly
+          ? { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'default', reasoning: 'default' }
+          : { engine: 'antigravity', model: 'default', reasoning: 'default' },
+      );
+    }
+  }, [isOdi, desktopLocal.available, desktopLocal.connecting, desktopLocal.snapshot, isCloudOnly, selection.runtimeId]);
 
   useEffect(() => {
     if (!active || !pilotOnline) return;
@@ -104,8 +216,9 @@ export function StudioLauncherModelPicker({
     let settled = false;
     void loadLastCloudModel().then(value => {
       settled = true;
+      writeCachedLastCloudModelHint(cloudAccountEpoch, value);
       if (!mounted) return;
-      setLastCloudModel(current => (current === undefined || current === null ? value : current));
+      setLastCloudModel(current => (userPickedRef.current ? current : value));
     });
     return () => {
       mounted = false;
@@ -282,10 +395,14 @@ export function StudioLauncherModelPicker({
     const isPilotPick = (next.runtimeId ?? selection.runtimeId) === PILOT_RUNTIME_ID && next.model !== 'default';
     if (isPilotPick && next.model !== lastCloudModel) {
       setLastCloudModel(next.model);
+      writeCachedLastCloudModelHint(cloudAccountEpoch, next.model);
       saveLastCloudModel(next.model);
     }
+    if (!isOdi) {
+      saveRememberedComposerSelection(next);
+    }
     setSelection(next);
-  }, [selection.runtimeId, lastCloudModel, routeCtx.page, routeCtx.scene, studioId]);
+  }, [selection.runtimeId, lastCloudModel, cloudAccountEpoch, isOdi, routeCtx.page, routeCtx.scene, studioId]);
 
   return (
     <AgentModelPicker

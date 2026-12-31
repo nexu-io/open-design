@@ -18,6 +18,13 @@ import type {
   SuperAgentExternalTaskSummary,
 } from '../../../shared/super-agent';
 import { isKnownCloudGuest, useIsKnownCloudGuest } from '../utils/cloudRuntime';
+import { isDesktopLocalAgentAvailable } from '../local-agent/desktopLocalAgentClient';
+import { isLocalAgentChatId } from '../local-agent/localAgentProjection';
+import {
+  getLocalSessionSummariesSnapshot,
+  refreshLocalSessionSummaries,
+  subscribeLocalSessionSummaries,
+} from '../local-agent/localAgentSessionStore';
 import {
   deleteSuperAgentChat,
   dismissExternalSuperAgentTask,
@@ -59,7 +66,9 @@ export function useBackgroundTasksPolling(
   enabled = true,
   ownerKey = 'local',
 ) {
-  const backgroundTasks = conversations.filter(item => item.id !== activeChatId && isTaskInProgress(item));
+  const backgroundTasks = conversations.filter(
+    item => !isLocalAgentChatId(item.id) && item.id !== activeChatId && isTaskInProgress(item),
+  );
   const hasBackgroundTask = backgroundTasks.length > 0;
   const getBackgroundTaskIds = useEffectEvent(() => backgroundTasks.map(item => item.id));
 
@@ -127,7 +136,25 @@ export function AgentTasksProvider({
     return () => { mounted.current = false; };
   }, []);
   const initialCached = cloudGuest ? undefined : peekCachedSuperAgentChatList();
-  const [conversations, setConversations] = useState<SuperAgentChatSummary[]>(() => initialCached ?? []);
+  const [cloudConversations, setCloudConversations] = useState<SuperAgentChatSummary[]>(() => initialCached ?? []);
+  const localConversations = useSyncExternalStore(
+    subscribeLocalSessionSummaries,
+    getLocalSessionSummariesSnapshot,
+    () => [],
+  );
+  const conversations = useMemo(() => {
+    if (localConversations.length === 0) return cloudConversations;
+    const byId = new Map<string, SuperAgentChatSummary>();
+    for (const item of cloudConversations) {
+      if (!isLocalAgentChatId(item.id)) byId.set(item.id, item);
+    }
+    for (const item of localConversations) {
+      byId.set(item.id, item);
+    }
+    return [...byId.values()].sort(
+      (a, b) => Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) || b.updatedAt - a.updatedAt,
+    );
+  }, [cloudConversations, localConversations]);
   const [loading, setLoading] = useState(() => !cloudGuest && !initialCached);
   const [externalTasks, setExternalTasks] = useState<SuperAgentExternalTaskSummary[]>(() => cloudGuest ? [] : peekCachedSuperAgentExternalTasks() ?? []);
   const hasLoadedRef = useRef(Boolean(initialCached));
@@ -139,13 +166,18 @@ export function AgentTasksProvider({
   }, []);
 
   const refresh = useCallback((options?: { fresh?: boolean }) => {
+    if (isDesktopLocalAgentAvailable()) {
+      void refreshLocalSessionSummaries().catch(() => {
+        // fail-open: non-blocking local sidebar refresh keeps cached summaries on transient RPC failure
+      });
+    }
     if (isKnownCloudGuest()) {
       refreshSeqRef.current++;
       hasLoadedRef.current = false;
-      setConversations([]);
+      setCloudConversations([]);
       setExternalTasks([]);
       setLoading(false);
-      setViewedChatState(null);
+      setViewedChatState(prev => (prev && isLocalAgentChatId(prev.id) ? prev : null));
       return;
     }
     const requestOwner = superAgentCacheOwner();
@@ -155,7 +187,7 @@ export function AgentTasksProvider({
       .then(result => {
         if (refreshSeqRef.current !== seq || superAgentCacheOwner() !== requestOwner) return;
         hasLoadedRef.current = true;
-        setConversations(Array.isArray(result?.conversations) ? result.conversations : []);
+        setCloudConversations(Array.isArray(result?.conversations) ? result.conversations : []);
         setExternalTasks(Array.isArray(result?.externalTasks) ? result.externalTasks : []);
       })
       .catch(() => { /* Non-blocking sidebar refresh */ })
@@ -170,17 +202,22 @@ export function AgentTasksProvider({
     if (cloudGuest) {
       refreshSeqRef.current++;
       hasLoadedRef.current = false;
-      setConversations([]);
+      setCloudConversations([]);
       setExternalTasks([]);
       setLoading(false);
-      setViewedChatState(null);
+      setViewedChatState(prev => (prev && isLocalAgentChatId(prev.id) ? prev : null));
+      if (isDesktopLocalAgentAvailable()) {
+        void refreshLocalSessionSummaries().catch(() => {
+          // fail-open: non-blocking guest local sidebar refresh retries on next focus or event
+        });
+      }
       return;
     }
     if (prevOwnerRef.current !== owner) {
       prevOwnerRef.current = owner;
       const cached = peekCachedSuperAgentChatList();
       hasLoadedRef.current = Boolean(cached);
-      setConversations(cached ?? []);
+      setCloudConversations(cached ?? []);
       setExternalTasks(peekCachedSuperAgentExternalTasks() ?? []);
       setLoading(!cached);
       setViewedChatState(null);
@@ -207,17 +244,18 @@ export function AgentTasksProvider({
     };
   }, [refresh]);
 
-  useBackgroundTasksPolling(conversations, activeChatId, setConversations, true, owner);
+  useBackgroundTasksPolling(cloudConversations, activeChatId, setCloudConversations, true, owner);
 
   const upsertConversation = useCallback((chat: SuperAgentChat, summary?: SuperAgentChatSummary) => {
+    if (isLocalAgentChatId(chat.id)) return;
     hasLoadedRef.current = true;
     if (summary) {
-      setConversations(previous => upsertSummaryItem(previous, summary));
+      setCloudConversations(previous => upsertSummaryItem(previous, summary));
     } else {
       const opOwner = superAgentCacheOwner();
       void loadSummarizeSuperAgentChat().then(summarize => {
         if (summarize && mounted.current && superAgentCacheOwner() === opOwner) {
-          setConversations(previous => upsertSummaryItem(previous, summarize(chat)));
+          setCloudConversations(previous => upsertSummaryItem(previous, summarize(chat)));
         }
       });
     }
@@ -234,7 +272,8 @@ export function AgentTasksProvider({
   }, []);
 
   const removeConversation = useCallback((id: string) => {
-    setConversations(previous => previous.filter(item => item.id !== id));
+    if (isLocalAgentChatId(id)) return;
+    setCloudConversations(previous => previous.filter(item => item.id !== id));
   }, []);
 
   const dismissExternalTask = useCallback(async (studio: 'game', projectId: string) => {
@@ -245,11 +284,14 @@ export function AgentTasksProvider({
   }, []);
 
   const togglePin = useCallback(async (id: string, pinned: boolean) => {
+    if (isLocalAgentChatId(id)) {
+      throw new Error('Pinning is not supported for local agent sessions.');
+    }
     const opOwner = superAgentCacheOwner();
     const updated = await updateSuperAgentChat(id, { pinned });
     const summarize = await loadSummarizeSuperAgentChat();
     if (mounted.current && superAgentCacheOwner() === opOwner) {
-      setConversations(previous => {
+      setCloudConversations(previous => {
         if (summarize) return upsertSummaryItem(previous, summarize(updated.conversation));
         const existing = previous.find(item => item.id === id);
         return existing
@@ -263,9 +305,12 @@ export function AgentTasksProvider({
   const rename = useCallback(async (id: string, title: string) => {
     const opOwner = superAgentCacheOwner();
     const updated = await updateSuperAgentChat(id, { title });
+    if (isLocalAgentChatId(id)) {
+      return updated.conversation;
+    }
     const summarize = await loadSummarizeSuperAgentChat();
     if (mounted.current && superAgentCacheOwner() === opOwner) {
-      setConversations(previous => {
+      setCloudConversations(previous => {
         if (summarize) return upsertSummaryItem(previous, summarize(updated.conversation));
         const existing = previous.find(item => item.id === id);
         return existing
@@ -279,8 +324,8 @@ export function AgentTasksProvider({
   const remove = useCallback(async (id: string) => {
     const opOwner = superAgentCacheOwner();
     await deleteSuperAgentChat(id);
-    if (mounted.current && superAgentCacheOwner() === opOwner) {
-      setConversations(previous => previous.filter(item => item.id !== id));
+    if (!isLocalAgentChatId(id) && mounted.current && superAgentCacheOwner() === opOwner) {
+      setCloudConversations(previous => previous.filter(item => item.id !== id));
     }
   }, []);
 
@@ -298,7 +343,7 @@ export function AgentTasksProvider({
     upsertConversation,
     removeConversation,
     dismissExternalTask,
-    updateConversations: setConversations,
+    updateConversations: setCloudConversations,
     togglePin,
     rename,
     remove,

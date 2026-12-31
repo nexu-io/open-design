@@ -621,3 +621,21 @@ it('keeps loaded models visible without a loading state during background refres
   await act(async () => request.resolve(Response.json(makeRuntimesPayload(true))));
   expect(latest.data).not.toBe(previous);
 });
+
+it('hydrates newly mounted route pickers synchronously from the warm runtimes cache without flashing loading', async () => {
+  const mock = installCloudFetchMock();
+  const initialStates: Array<{ hasData: boolean; loading: boolean }> = [];
+  const FirstSubscriber = () => { useAgentRuntimes(); return null; };
+  const SecondSubscriber = () => {
+    const { data, loading } = useAgentRuntimes();
+    if (initialStates.length === 0) {
+      initialStates.push({ hasData: Boolean(data), loading });
+    }
+    return null;
+  };
+  await act(async () => root.render(<FirstSubscriber />));
+  expect(mock.runtimeCalls()).toBe(1);
+  await act(async () => root.render(<><FirstSubscriber /><SecondSubscriber /></>));
+  expect(initialStates).toEqual([{ hasData: true, loading: false }]);
+  expect(mock.runtimeCalls()).toBe(1);
+});

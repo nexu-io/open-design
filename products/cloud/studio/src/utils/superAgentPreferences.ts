@@ -4,6 +4,7 @@ import {
   type SuperAgentFollowUpMode,
 } from '../../../shared/super-agent';
 import { getSuperAgentPreferences, updateSuperAgentPreferences } from '../super-agent/superAgentClient';
+import { getPrivateSwrIdentity, subscribePrivateCacheInvalidation } from '../motion/swrCache';
 import { isKnownCloudGuest } from './cloudRuntime';
 import { readStudioUiPreferences, writeStudioUiPreferences } from './studioUiPreferences';
 
@@ -12,6 +13,13 @@ const AUTO_MULTIMODAL_EVENT = 'motion:super-agent-auto-multimodal-change';
 const DEFAULT_FOLLOW_UP_BEHAVIOR: SuperAgentFollowUpMode = 'queue';
 const DEFAULT_AUTO_MULTIMODAL_GENERATION = DEFAULT_SUPER_AGENT_PREFERENCES.autoMultimodalGeneration;
 let autoMultimodalMutationVersion = 0;
+let cachedLastCloudModel: { scope: string | null; value: string | null } | null = null;
+let inflightLastCloudModel: { scope: string | null; promise: Promise<string | null> } | null = null;
+
+subscribePrivateCacheInvalidation(() => {
+  cachedLastCloudModel = null;
+  inflightLastCloudModel = null;
+});
 
 /** Reads the cached default for automatic multimodal generation (`true` by default). */
 export function savedAutoMultimodalGeneration(): boolean {
@@ -34,18 +42,39 @@ export function setCachedAutoMultimodalGeneration(enabled: boolean): void {
  */
 export async function loadLastCloudModel(timeoutMs = 3_000): Promise<string | null> {
   if (isKnownCloudGuest()) return null;
-  try {
-    const result = await getSuperAgentPreferences(AbortSignal.timeout(timeoutMs));
-    const value = result?.preferences?.cloudModel;
-    return typeof value === 'string' && value ? value : null;
-  } catch {
-    return null;
+  const scope = getPrivateSwrIdentity();
+  if (cachedLastCloudModel && cachedLastCloudModel.scope === scope) {
+    return cachedLastCloudModel.value;
   }
+  if (inflightLastCloudModel && inflightLastCloudModel.scope === scope) {
+    return inflightLastCloudModel.promise;
+  }
+  const request = (async () => {
+    try {
+      const result = await getSuperAgentPreferences(AbortSignal.timeout(timeoutMs));
+      const raw = result?.preferences?.cloudModel;
+      const value = typeof raw === 'string' && raw ? raw : null;
+      if (getPrivateSwrIdentity() === scope && !isKnownCloudGuest()) {
+        cachedLastCloudModel = { scope, value };
+      }
+      return value;
+    } catch {
+      return null;
+    }
+  })();
+  const entry = { scope, promise: request };
+  inflightLastCloudModel = entry;
+  return request.finally(() => {
+    if (inflightLastCloudModel === entry) {
+      inflightLastCloudModel = null;
+    }
+  });
 }
 
 /** Saves the cloud model the user just picked. Failures are silent: the next visit restores the last saved pick. */
 export function saveLastCloudModel(value: string): void {
   if (isKnownCloudGuest()) return;
+  cachedLastCloudModel = { scope: getPrivateSwrIdentity(), value };
   void updateSuperAgentPreferences({ cloudModel: value }).catch(() => {});
 }
 

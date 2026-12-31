@@ -1,3 +1,4 @@
+import { getChatCapabilities } from '../local-agent/localAgentSuperAgentAdapter';
 import { usePreviewSandbox } from '../components/DesktopPreviewFrame';
 import { sameBrowserUrl } from './browserUrlComparison';
 import { StaticDesignTemplatePreviewFrame } from './StaticDesignTemplatePreviewFrame';
@@ -5947,6 +5948,22 @@ export function ArtifactBrowserPane({
         ) : activeArtifact.kind === 'web' && activeArtifact.url ? (
           (() => {
             const activeWebChatId = localPreviewArtifactIds?.has(activeArtifact.id) ? null : chatId;
+            if (activeWebChatId && !getChatCapabilities(activeWebChatId).supportsBrowserTools) {
+              return (
+                <div className="om-empty om-sa-viewer-empty">
+                  <RiGlobalLine size={24} />
+                  <p>{activeArtifact.title || activeArtifact.url}</p>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => window.open(activeArtifact.url!, '_blank', 'noopener,noreferrer')}
+                  >
+                    {t('Open in new tab')}
+                  </Button>
+                </div>
+              );
+            }
             const activeWebSessionId = activeWebChatId || effectivePreviewBrowserSessionId;
             return (
           <div className="om-sa-web-stage">

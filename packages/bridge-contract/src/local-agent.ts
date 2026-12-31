@@ -150,6 +150,7 @@ export const ByokMediaProviderSaveInputSchema: z.ZodType<ByokMediaProviderSaveIn
 export type LocalAgentModelOption = {
   readonly id: string;
   readonly label: string;
+  readonly reasoning?: readonly string[] | undefined;
 }
 
 export type LocalAgentCliStatus = {
@@ -174,6 +175,7 @@ export const LocalAgentCliStatusSchema: z.ZodType<LocalAgentCliStatus> = z.stric
   models: z.array(z.strictObject({
     id: z.string().min(1).max(200),
     label: z.string().min(1).max(200),
+    reasoning: z.array(z.string().min(1).max(40)).max(16).optional(),
   })),
 }) as z.ZodType<LocalAgentCliStatus>;
 
@@ -199,26 +201,51 @@ export const CloudMcpAuthStatusSchema: z.ZodType<CloudMcpAuthStatus> = z.strictO
   lastError: z.string().max(400).nullable(),
 }) as z.ZodType<CloudMcpAuthStatus>;
 
+export const LOCAL_AGENT_TOOL_CATEGORIES = [
+  "command",
+  "file_read",
+  "file_write",
+  "file_edit",
+  "file_delete",
+  "search",
+  "web",
+  "mcp",
+  "agent",
+  "tool",
+] as const;
+export type LocalAgentToolCategory = (typeof LOCAL_AGENT_TOOL_CATEGORIES)[number];
+export const LocalAgentToolCategorySchema: z.ZodType<LocalAgentToolCategory> = z.enum(LOCAL_AGENT_TOOL_CATEGORIES);
+
 export type LocalAgentToolCall = {
   readonly callId: string;
   readonly name: string;
+  readonly category?: LocalAgentToolCategory | undefined;
+  readonly command?: string | undefined;
+  readonly exitCode?: number | undefined;
   readonly argsSummary?: string | undefined;
   readonly status: "running" | "completed" | "failed";
   readonly resultSummary?: string | undefined;
   readonly route?: "byok-media" | "cloud-mcp" | "local" | undefined;
   readonly providerId?: string | undefined;
   readonly studioUrl?: string | undefined;
+  readonly startedAtMs?: number | undefined;
+  readonly finishedAtMs?: number | undefined;
 }
 
 export const LocalAgentToolCallSchema: z.ZodType<LocalAgentToolCall> = z.strictObject({
   callId: z.string().min(1).max(128),
   name: z.string().min(1).max(160),
+  category: LocalAgentToolCategorySchema.optional(),
+  command: z.string().max(800).optional(),
+  exitCode: z.number().int().optional(),
   argsSummary: z.string().max(800).optional(),
   status: z.enum(["running", "completed", "failed"]),
   resultSummary: z.string().max(1200).optional(),
   route: z.enum(["byok-media", "cloud-mcp", "local"]).optional(),
   providerId: z.string().max(64).optional(),
   studioUrl: z.string().max(2048).optional(),
+  startedAtMs: z.number().int().nonnegative().optional(),
+  finishedAtMs: z.number().int().nonnegative().optional(),
 }) as z.ZodType<LocalAgentToolCall>;
 
 export type LocalAgentArtifact = {
@@ -249,11 +276,23 @@ export const LocalAgentArtifactSchema: z.ZodType<LocalAgentArtifact> = z.strictO
   providerId: z.string().max(64).optional(),
 }) as z.ZodType<LocalAgentArtifact>;
 
+export type LocalAgentContextTag = {
+  readonly kind: "mode" | "param" | "skill";
+  readonly label: string;
+};
+
+export const LocalAgentContextTagSchema: z.ZodType<LocalAgentContextTag> = z.strictObject({
+  kind: z.enum(["mode", "param", "skill"]),
+  label: z.string().min(1).max(120),
+}) as z.ZodType<LocalAgentContextTag>;
+
 export type LocalAgentMessage = {
   readonly messageId: string;
   readonly sessionId: string;
   readonly role: "user" | "assistant" | "system";
   readonly content: string;
+  readonly displayText?: string | undefined;
+  readonly contextTags?: readonly LocalAgentContextTag[] | undefined;
   readonly reasoning?: string | undefined;
   readonly toolCalls?: readonly LocalAgentToolCall[] | undefined;
   readonly artifacts?: readonly LocalAgentArtifact[] | undefined;
@@ -267,6 +306,8 @@ export const LocalAgentMessageSchema: z.ZodType<LocalAgentMessage> = z.strictObj
   sessionId: z.string().min(1).max(128),
   role: z.enum(["user", "assistant", "system"]),
   content: z.string(),
+  displayText: z.string().optional(),
+  contextTags: z.array(LocalAgentContextTagSchema).max(24).optional(),
   reasoning: z.string().optional(),
   toolCalls: z.array(LocalAgentToolCallSchema).optional(),
   artifacts: z.array(LocalAgentArtifactSchema).optional(),
@@ -283,6 +324,9 @@ export type LocalAgentSession = {
   readonly model: string;
   readonly textProviderConfigId?: string | undefined;
   readonly providerThreadId?: string | undefined;
+  readonly state?: "idle" | "running" | "failed" | "cancelled" | undefined;
+  readonly messageCount?: number | undefined;
+  readonly lastTurnId?: string | undefined;
   readonly createdAtMs: number;
   readonly updatedAtMs: number;
 }
@@ -295,6 +339,9 @@ export const LocalAgentSessionSchema: z.ZodType<LocalAgentSession> = z.strictObj
   model: z.string().max(200),
   textProviderConfigId: z.string().max(64).optional(),
   providerThreadId: z.string().max(256).optional(),
+  state: z.enum(["idle", "running", "failed", "cancelled"]).optional(),
+  messageCount: z.number().int().nonnegative().optional(),
+  lastTurnId: z.string().max(128).optional(),
   createdAtMs: z.number().int().nonnegative(),
   updatedAtMs: z.number().int().nonnegative(),
 }) as z.ZodType<LocalAgentSession>;
@@ -339,9 +386,12 @@ export type NormalizedAgentEvent =
       readonly messageId: string;
       readonly callId: string;
       readonly name: string;
+      readonly category?: LocalAgentToolCategory | undefined;
+      readonly command?: string | undefined;
       readonly argsSummary?: string | undefined;
       readonly route?: "byok-media" | "cloud-mcp" | "local" | undefined;
       readonly providerId?: string | undefined;
+      readonly startedAtMs?: number | undefined;
     }
   | {
       readonly type: "tool.completed";
@@ -350,11 +400,16 @@ export type NormalizedAgentEvent =
       readonly messageId: string;
       readonly callId: string;
       readonly ok: boolean;
+      readonly name?: string | undefined;
+      readonly category?: LocalAgentToolCategory | undefined;
+      readonly command?: string | undefined;
+      readonly exitCode?: number | undefined;
       readonly summary?: string | undefined;
       readonly route?: "byok-media" | "cloud-mcp" | "local" | undefined;
       readonly providerId?: string | undefined;
       readonly studioUrl?: string | undefined;
       readonly artifact?: LocalAgentArtifact | undefined;
+      readonly finishedAtMs?: number | undefined;
     }
   | {
       readonly type: "preview.ready";
@@ -419,9 +474,12 @@ export const NormalizedAgentEventSchema: z.ZodType<NormalizedAgentEvent> = z.dis
     messageId: z.string().min(1),
     callId: z.string().min(1),
     name: z.string().min(1),
+    category: LocalAgentToolCategorySchema.optional(),
+    command: z.string().max(800).optional(),
     argsSummary: z.string().optional(),
     route: z.enum(["byok-media", "cloud-mcp", "local"]).optional(),
     providerId: z.string().optional(),
+    startedAtMs: z.number().int().nonnegative().optional(),
   }),
   z.strictObject({
     type: z.literal("tool.completed"),
@@ -430,11 +488,16 @@ export const NormalizedAgentEventSchema: z.ZodType<NormalizedAgentEvent> = z.dis
     messageId: z.string().min(1),
     callId: z.string().min(1),
     ok: z.boolean(),
+    name: z.string().min(1).optional(),
+    category: LocalAgentToolCategorySchema.optional(),
+    command: z.string().max(800).optional(),
+    exitCode: z.number().int().optional(),
     summary: z.string().optional(),
     route: z.enum(["byok-media", "cloud-mcp", "local"]).optional(),
     providerId: z.string().optional(),
     studioUrl: z.string().optional(),
     artifact: LocalAgentArtifactSchema.optional(),
+    finishedAtMs: z.number().int().nonnegative().optional(),
   }),
   z.strictObject({
     type: z.literal("preview.ready"),
@@ -534,6 +597,20 @@ export type LocalAgentDefaultMediaProviders = {
   readonly audio: ByokMediaProviderId | null;
 }
 
+export type LocalAgentActiveTurnSummary = {
+  readonly sessionId: string;
+  readonly turnId: string;
+  readonly messageId: string;
+  readonly phase: "running" | "awaiting_approval" | "aborting";
+};
+
+export const LocalAgentActiveTurnSummarySchema: z.ZodType<LocalAgentActiveTurnSummary> = z.strictObject({
+  sessionId: z.string().min(1).max(128),
+  turnId: z.string().min(1).max(128),
+  messageId: z.string().min(1).max(128),
+  phase: z.enum(["running", "awaiting_approval", "aborting"]),
+}) as z.ZodType<LocalAgentActiveTurnSummary>;
+
 export type LocalAgentBootstrapSnapshot = {
   readonly mode: AgentExecutionMode;
   readonly accountId: string | null;
@@ -544,6 +621,7 @@ export type LocalAgentBootstrapSnapshot = {
   readonly defaultMediaProviders: LocalAgentDefaultMediaProviders;
   readonly cloudMcp: CloudMcpAuthStatus;
   readonly sessions: readonly LocalAgentSession[];
+  readonly activeTurn?: LocalAgentActiveTurnSummary | null | undefined;
   readonly legacyScan: LegacyConfigScanSummary;
 }
 
@@ -561,6 +639,7 @@ export const LocalAgentBootstrapSnapshotSchema: z.ZodType<LocalAgentBootstrapSna
   }),
   cloudMcp: CloudMcpAuthStatusSchema,
   sessions: z.array(LocalAgentSessionSchema),
+  activeTurn: LocalAgentActiveTurnSummarySchema.nullable().optional(),
   legacyScan: LegacyConfigScanSummarySchema,
 }) as z.ZodType<LocalAgentBootstrapSnapshot>;
 

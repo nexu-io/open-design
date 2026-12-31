@@ -47,15 +47,21 @@ import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import { designRoutes } from '../../../shared/design-project';
 import type { GameCard } from '../../../shared/game-contract';
 import type { ProviderSetupEntry } from '../../../shared/workspace-url';
-import { AgentModelPicker } from './AgentModelPicker';
-import { LocalAgentStreamPanel } from '../local-agent/LocalAgentStreamPanel';
+import { isDesktopApp } from '../utils/platformHost';
 import { useDesktopLocalAgent } from '../local-agent/desktopLocalAgentClient';
 import {
   buildDesktopLocalRuntime,
-  composeLocalAgentHandoffPrompt,
+  clearRememberedComposerSelection,
   isDesktopLocalRuntimeId,
-  normalizeDesktopLocalProviderId,
+  readCachedLastCloudModelHint,
+  readRememberedComposerSelection,
+  resolveRememberedDesktopLocalSelection,
+  saveRememberedComposerSelection,
+  subscribeRememberedComposerSelection,
+  writeCachedLastCloudModelHint,
+  type RememberedComposerSelection,
 } from '../local-agent/desktopLocalAgentRuntime';
+import { isLocalAgentChatId } from '../local-agent/localAgentProjection';
 import {
   NEW_VIEWER_TAB_ID, SUPER_AGENT_API,
   safeBrowserTabId,
@@ -66,7 +72,6 @@ import {
   type SuperAgentDesignModuleId,
   type SuperAgentChatSummary,
   type SuperAgentContextTag,
-  type SuperAgentEngine,
   type SuperAgentFileOperation,
   type SuperAgentIntent,
   type SuperAgentInteractionTrack,
@@ -195,6 +200,7 @@ import {
   dismissExternalSuperAgentTask,
   enqueueSuperAgentMessage,
   fetchWorkspaceResources,
+  getChatCapabilities,
   getSuperAgentChat,
   isStaleSuperAgentSnapshot,
   listSuperAgentChats,
@@ -932,21 +938,45 @@ export function SuperAgentWorkspace({
     });
   }, [composerScopeKey]);
 
-  const [selection, setSelection] = useState<AgentSelection>(() =>
-    isCloudOnly
-      ? { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'default', reasoning: 'default' }
-      : { engine: 'antigravity', model: 'default', reasoning: 'default' },
-  );
-  const [localAgentEngaged, setLocalAgentEngaged] = useState(false);
-  const [pendingLocalPrompt, setPendingLocalPrompt] = useState<string | null>(null);
-  const [localPickerOpen, setLocalPickerOpen] = useState(false);
-  const [localBrowsingEngine, setLocalBrowsingEngine] = useState<SuperAgentEngine>('claude');
-  const userPickedEngineRef = useRef(false);
+  const resolveRememberedWorkspaceSelection = useCallback((saved: RememberedComposerSelection | null): AgentSelection | null => {
+    if (!saved) return null;
+    if (isDesktopLocalRuntimeId(saved.runtimeId)) {
+      if (!desktopLocal.available && !desktopLocal.connecting) return null;
+      return resolveRememberedDesktopLocalSelection(saved, desktopLocal.snapshot) ?? saved;
+    }
+    if (saved.runtimeId === PILOT_RUNTIME_ID) {
+      if (cloudGuest) return null;
+      return saved;
+    }
+    if (isCloudOnly) return null;
+    return saved;
+  }, [desktopLocal.available, desktopLocal.connecting, desktopLocal.snapshot, cloudGuest, isCloudOnly]);
+
+  const initialWorkspaceSelection = useMemo(() => {
+    if (!chatId) {
+      const remembered = resolveRememberedWorkspaceSelection(readRememberedComposerSelection());
+      if (remembered) return { selection: remembered, userPicked: true };
+    }
+    return {
+      selection: (isCloudOnly
+        ? { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'default', reasoning: 'default' }
+        : { engine: 'antigravity', model: 'default', reasoning: 'default' }) satisfies AgentSelection,
+      userPicked: false,
+    };
+    // Initial mount snapshot only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [selection, setSelection] = useState<AgentSelection>(() => initialWorkspaceSelection.selection);
+  const prevDesktopEpochRef = useRef<number>(desktopLocal.available ? (desktopLocal.epoch ?? 0) : 0);
+  const userPickedEngineRef = useRef(initialWorkspaceSelection.userPicked);
   const [switchingModelChatId, setSwitchingModelChatId] = useState<string | null>(null);
   const switchingModelRef = useRef(false);
   const modelSwitchSeqRef = useRef(0);
   // The cloud model the user last picked: undefined while loading, null when there is none (OPEND-6233).
-  const [lastCloudModel, setLastCloudModel] = useState<string | null | undefined>(undefined);
+  const [lastCloudModel, setLastCloudModel] = useState<string | null | undefined>(() =>
+    cloudGuest ? null : readCachedLastCloudModelHint(cloudAccountEpoch),
+  );
   const lastCloudModelRequestedRef = useRef(false);
   const appliedExternalSelectionIdRef = useRef<number | null>(null);
   useEffect(() => {
@@ -996,7 +1026,6 @@ export function SuperAgentWorkspace({
     if (previousHomeVisit.current === homeVisit) return;
     previousHomeVisit.current = homeVisit; cancelVisualAutoPreviewRef.current(); pendingCreatedChatIdRef.current = null;
     setDraftSeed(null); setViewerOpen(false); setViewerExpanded(false); handledRequestedGameRef.current = null;
-    setLocalAgentEngaged(false); setPendingLocalPrompt(null);
   }, [homeVisit]);
   // Clear a one-shot mode seed once the route owns that mode so later Browser Back to `/agent` resets to CreationHome.
   useEffect(() => { if (draftSeed?.mode && requestedMode === draftSeed.mode) setDraftSeed(null); }, [draftSeed, requestedMode]);
@@ -1025,7 +1054,7 @@ export function SuperAgentWorkspace({
   const previewArtifactIdsRef = useRef<Set<string>>(new Set());
   const staleActiveChat = Boolean(active && activeChat && activeChat.id !== pendingCreatedChatIdRef.current && (chatId ? activeChat.id !== chatId : true));
   const effectiveActiveChat = staleActiveChat ? null : (activeChat ?? (!chatId ? instant.instantPreview?.chat ?? null : null));
-  const effectiveLoadingChat = loadingChat || Boolean(active && chatId && !cloudGuest && !effectiveActiveChat && !loadFailed);
+  const effectiveLoadingChat = loadingChat || Boolean(active && chatId && (!cloudGuest || isLocalAgentChatId(chatId)) && !effectiveActiveChat && !loadFailed);
   const effectiveViewerOpen = staleActiveChat ? false : viewerOpen;
   const localPreviewArtifactIds = useMemo(
     () => new Set(previewArtifacts.filter(item => item.kind !== 'game-project' || !effectiveActiveChat?.artifacts.some(artifact => artifact.id === item.id)).map(item => item.id)),
@@ -1448,10 +1477,86 @@ export function SuperAgentWorkspace({
     if (lastCloudModelEpochRef.current === cloudAccountEpoch) return;
     lastCloudModelEpochRef.current = cloudAccountEpoch;
     lastCloudModelRequestedRef.current = false;
-    userPickedEngineRef.current = false;
     setLastCloudModel(undefined);
+    clearRememberedComposerSelection({ keepDesktopLocal: true });
+    if (isDesktopLocalRuntimeId(selection.runtimeId)) return;
+    userPickedEngineRef.current = false;
     setSelection(previous => resetGuestPilotSelectionModel(previous, activeChat?.threadId));
-  }, [cloudAccountEpoch, activeChat?.threadId]);
+  }, [cloudAccountEpoch, activeChat?.threadId, selection.runtimeId]);
+
+  // Keep blank studio composers synced with explicit agent/model choices made in other studio pickers (e.g. Marketing).
+  useEffect(() => subscribeRememberedComposerSelection(next => {
+    if (routedChatIdRef.current || latestSnapshot.current) return;
+    if (!next) {
+      if (!isDesktopLocalRuntimeId(selection.runtimeId)) {
+        userPickedEngineRef.current = false;
+      }
+      return;
+    }
+    const resolved = resolveRememberedWorkspaceSelection(next);
+    if (!resolved) return;
+    userPickedEngineRef.current = true;
+    setSelection(prev =>
+      prev.runtimeId === resolved.runtimeId
+      && prev.engine === resolved.engine
+      && prev.model === resolved.model
+      && prev.reasoning === resolved.reasoning
+        ? prev
+        : resolved,
+    );
+  }), [resolveRememberedWorkspaceSelection, selection.runtimeId]);
+
+  // Restore the user's remembered studio selection when leaving a specific conversation for a blank studio page.
+  const prevRoutedChatIdRef = useRef<string | null>(chatId);
+  useEffect(() => {
+    const previousChatId = prevRoutedChatIdRef.current;
+    prevRoutedChatIdRef.current = chatId;
+    if (previousChatId !== null && chatId === null) {
+      const resolved = resolveRememberedWorkspaceSelection(readRememberedComposerSelection());
+      if (resolved) {
+        userPickedEngineRef.current = true;
+        setSelection(prev =>
+          prev.runtimeId === resolved.runtimeId
+          && prev.engine === resolved.engine
+          && prev.model === resolved.model
+          && prev.reasoning === resolved.reasoning
+            ? prev
+            : resolved,
+        );
+      }
+    }
+  }, [chatId, resolveRememberedWorkspaceSelection]);
+
+  // Restore saved Desktop Local Agent choice once the daemon connects on cold boot, or fall back if daemon drops.
+  useEffect(() => {
+    if (chatId || activeChat) return;
+    if (desktopLocal.available && desktopLocal.snapshot) {
+      const saved = readRememberedComposerSelection();
+      if (saved && isDesktopLocalRuntimeId(saved.runtimeId) && (!userPickedEngineRef.current || isDesktopLocalRuntimeId(selection.runtimeId))) {
+        const resolved = resolveRememberedDesktopLocalSelection(saved, desktopLocal.snapshot);
+        if (resolved) {
+          userPickedEngineRef.current = true;
+          setSelection(prev =>
+            prev.runtimeId === resolved.runtimeId
+            && prev.engine === resolved.engine
+            && prev.model === resolved.model
+            && prev.reasoning === resolved.reasoning
+              ? prev
+              : resolved,
+          );
+        }
+      }
+      return;
+    }
+    if (!desktopLocal.available && !desktopLocal.connecting && isDesktopLocalRuntimeId(selection.runtimeId)) {
+      userPickedEngineRef.current = false;
+      setSelection(
+        isCloudOnly
+          ? { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'default', reasoning: 'default' }
+          : { engine: 'antigravity', model: 'default', reasoning: 'default' },
+      );
+    }
+  }, [chatId, activeChat, desktopLocal.available, desktopLocal.connecting, desktopLocal.snapshot, isCloudOnly, selection.runtimeId]);
 
   // Read the user's last cloud pick once the cloud runtime is available, whatever conversation is open (OPEND-6233).
   const pilotOnline = availableRuntimes.some(item => item.id === PILOT_RUNTIME_ID && item.status === 'online');
@@ -1469,8 +1574,9 @@ export function SuperAgentWorkspace({
     // A pick made while this loads wins over the stored value; an empty draft picks up a late value.
     void loadLastCloudModel().then(value => {
       settled = true;
+      writeCachedLastCloudModelHint(cloudAccountEpoch, value);
       if (!active) return;
-      setLastCloudModel(current => (current === undefined || current === null ? value : current));
+      setLastCloudModel(current => (userPickedEngineRef.current ? current : value));
     });
     return () => {
       active = false;
@@ -1586,7 +1692,7 @@ export function SuperAgentWorkspace({
       setConversations(prev => upsertChatSummary(prev, next));
     }
 
-    if (isInitialLoad && next.messages.length > 0) {
+    if (isInitialLoad && (next.messages.length > 0 || isLocalAgentChatId(next.id))) {
       setSelection({
         ...(next.runtimeId ? { runtimeId: next.runtimeId } : {}),
         engine: next.engine,
@@ -1849,6 +1955,30 @@ export function SuperAgentWorkspace({
     return exitingStaleChat;
   });
 
+  const desktopLocalEpoch = desktopLocal.epoch ?? 0;
+  useEffect(() => {
+    const prevConnectedEpoch = prevDesktopEpochRef.current;
+    if (desktopLocal.available && desktopLocalEpoch > 0) {
+      prevDesktopEpochRef.current = desktopLocalEpoch;
+    }
+    // Only reset/exit an open local chat when a previously connected desktop epoch changes
+    // (account switch, revocation, or reconnect), never on initial cold handshake (0 -> 1).
+    if (prevConnectedEpoch === 0 || prevConnectedEpoch === desktopLocalEpoch) return;
+    prevDesktopEpochRef.current = desktopLocal.available ? desktopLocalEpoch : 0;
+    if (isLocalAgentChatId(chatId) || isLocalAgentChatId(latestSnapshot.current?.id)) {
+      latestSnapshot.current = null;
+      pendingCreatedChatIdRef.current = null;
+      setActiveChat(null);
+      setLoadingChat(false);
+      setLoadFailed(false);
+      setLoadFailureStatus(null);
+      resetViewerState(lastArtifactStateRef.current.artifactIds);
+      if (isLocalAgentChatId(chatId)) {
+        onChatIdChange(null, true);
+      }
+    }
+  }, [desktopLocal.available, desktopLocalEpoch, chatId, onChatIdChange, resetViewerState]);
+
   // Load selected chat & keep SSE alive while active or while a task is running in the background
   useEffect(() => {
     // The first account summary after an authenticated cold navigation can establish
@@ -1859,11 +1989,13 @@ export function SuperAgentWorkspace({
       previousChatOwner.current = chatOwner;
       if (!active || exitingStaleChat) return;
     }
-    if (pendingViewerRestore.current?.chatId !== chatId || cloudGuest || !active) cancelPendingViewerRestore();
-    // A confirmed guest has no access to any conversation: close the SSE subscription, drop the
+    const viewingLocalChat = isLocalAgentChatId(subscribedChatId);
+    if (pendingViewerRestore.current?.chatId !== chatId || (cloudGuest && !viewingLocalChat) || !active) cancelPendingViewerRestore();
+    // A confirmed guest has no access to any cloud conversation: close the SSE subscription, drop the
     // previous account's chat and viewer tabs, and never fetch or resync (which would 401-loop
-    // on an in-place sign-out while `/agent/<chatId>` stays mounted).
-    if (cloudGuest) {
+    // on an in-place sign-out while `/agent/<chatId>` stays mounted). Local desktop sessions (`las_*`)
+    // remain accessible locally without touching cloud endpoints.
+    if (cloudGuest && !viewingLocalChat) {
       latestSnapshot.current = null;
       pendingCreatedChatIdRef.current = null;
       setActiveChat(null);
@@ -1873,6 +2005,27 @@ export function SuperAgentWorkspace({
         resetViewerState(lastArtifactStateRef.current.artifactIds);
       }
       return;
+    }
+    if (viewingLocalChat && !desktopLocal.available) {
+      if (desktopLocal.connecting) {
+        setLoadingChat(true);
+        setLoadFailed(false);
+        return;
+      }
+      if (desktopLocal.error || !isDesktopApp()) {
+        setLoadingChat(false);
+        setLoadFailureStatus(503);
+        setLoadFailed(true);
+        return;
+      }
+      setLoadingChat(true);
+      setLoadFailed(false);
+      const timer = window.setTimeout(() => {
+        setLoadingChat(false);
+        setLoadFailureStatus(503);
+        setLoadFailed(true);
+      }, 4000);
+      return () => window.clearTimeout(timer);
     }
     if (!active && !subscribedChatId) return;
     if (active && !subscribedChatId) {
@@ -2035,7 +2188,7 @@ export function SuperAgentWorkspace({
       document.removeEventListener('visibilitychange', onVisibilityChange);
       unsubscribe();
     };
-  }, [active, subscribedChatId, chatRetry, applyChatSnapshot, resetViewerState, cloudGuest, chatOwner, cancelPendingViewerRestore, cancelPendingVisualPreviewProbe]);
+  }, [active, subscribedChatId, chatRetry, applyChatSnapshot, resetViewerState, cloudGuest, chatOwner, cancelPendingViewerRestore, cancelPendingVisualPreviewProbe, desktopLocal.available, desktopLocal.connecting, desktopLocal.error, desktopLocalEpoch]);
 
   useEffect(() => {
     if (viewerOpen || (activeChat?.artifacts.length ?? 0) > 0) {
@@ -2304,7 +2457,7 @@ export function SuperAgentWorkspace({
       if (activeChat?.id === id) {
         releasePreviewWebTabs(previewArtifactsRef.current);
         for (const item of activeChat.artifacts) {
-          if (item.kind === 'web' && !isTvStudioArtifact(item)) {
+          if (item.kind === 'web' && !isTvStudioArtifact(item) && !isLocalAgentChatId(id)) {
             void closeSuperAgentBrowserTab(id, safeBrowserTabId(item.id));
           }
           if (item.kind === 'game-project') {
@@ -2329,27 +2482,24 @@ export function SuperAgentWorkspace({
   const handleChangeSelection = (next: AgentSelection) => {
     if (isDesktopLocalRuntimeId(next.runtimeId)) {
       userPickedEngineRef.current = true;
+      saveRememberedComposerSelection(next);
       setSelection(next);
-      setLocalBrowsingEngine(next.engine);
-      if (effectiveActiveChat || effectiveViewerOpen) {
-        setLocalAgentEngaged(true);
-      }
       return;
     }
     if (isDesktopLocalRuntimeId(selection.runtimeId)) {
-      setLocalAgentEngaged(false);
-      setPendingLocalPrompt(null);
       if (next.runtimeId === PILOT_RUNTIME_ID && next.model === 'default' && lastCloudModel) {
         next = { ...next, model: lastCloudModel };
       }
     }
     const cloudPick = (next.runtimeId ?? selection.runtimeId) === PILOT_RUNTIME_ID && next.model !== 'default';
-    if (!cloudPick || !activeChat) {
+    if (!cloudPick || !activeChat || isLocalAgentChatId(activeChat.id)) {
       userPickedEngineRef.current = true;
       if (cloudPick && next.model !== lastCloudModel) {
         setLastCloudModel(next.model);
+        writeCachedLastCloudModelHint(cloudAccountEpoch, next.model);
         saveLastCloudModel(next.model);
       }
+      saveRememberedComposerSelection(next);
       setSelection(next);
       return;
     }
@@ -2371,6 +2521,7 @@ export function SuperAgentWorkspace({
         : latestSnapshot.current?.id === targetChatId);
 
     userPickedEngineRef.current = true;
+    saveRememberedComposerSelection(next);
     setSelection(next);
     switchingModelRef.current = true;
     setSwitchingModelChatId(targetChatId);
@@ -2380,6 +2531,7 @@ export function SuperAgentWorkspace({
         const result = await switchSuperAgentChatModel(targetChatId, next.model);
         if (next.model !== lastCloudModel) {
           setLastCloudModel(next.model);
+          writeCachedLastCloudModelHint(cloudAccountEpoch, next.model);
           saveLastCloudModel(next.model);
         }
         if (isCurrentChat()) {
@@ -2429,21 +2581,6 @@ export function SuperAgentWorkspace({
     text: string,
     meta?: ComposerSendMeta,
   ): Promise<boolean> => {
-    if (desktopLocal.available && isDesktopLocalRuntimeId(selection.runtimeId)) {
-      const outgoingAttachments = meta?.overrideAttachments ?? attachmentsRef.current;
-      const handedOff = composeLocalAgentHandoffPrompt(text, {
-        hiddenInstructions: meta?.hiddenInstructions,
-        contextTags: meta?.contextTags,
-        attachments: outgoingAttachments,
-      });
-      if (!handedOff) return false;
-      if (!meta?.keepDraftAttachments && !meta?.overrideAttachments) {
-        setAttachments([]);
-      }
-      setPendingLocalPrompt(handedOff);
-      setLocalAgentEngaged(true);
-      return true;
-    }
     selectionSourceRef.current = 'auto';
     // The composer's draft and attachments belong to the conversation on screen and to its blank-draft generation.
     // Once the user has opened another conversation or reset the blank task, a finished or failed send leaves that
@@ -2451,12 +2588,19 @@ export function SuperAgentWorkspace({
     // still clears the attachments it sent (OPEND-6641, OPEND-6676).
     const sendScopeKey = composerScopeRef.current.key;
     const scopeStillOwned = () => composerScopeRef.current.key === sendScopeKey;
+    const targetIsLocal = isDesktopLocalRuntimeId(selection.runtimeId);
+    const activeIsLocal = isLocalAgentChatId(activeChat?.id);
+    const crossRuntimeSend = Boolean(activeChat && targetIsLocal !== activeIsLocal);
+    if (crossRuntimeSend) {
+      resetViewerState(lastArtifactStateRef.current.artifactIds);
+    }
     beginSending();
     try {
       const requestId = meta?.requestId ?? meta?.turnRequestId ?? (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `sa-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
-      const outgoingAttachments = meta?.overrideAttachments ?? attachmentsRef.current;
+      const rawAttachments = meta?.overrideAttachments ?? attachmentsRef.current;
+      const outgoingAttachments = crossRuntimeSend ? [] : rawAttachments;
       const turnPayload: SuperAgentTurnInput = {
         requestId,
         text,
@@ -2465,7 +2609,7 @@ export function SuperAgentWorkspace({
         ...(meta?.contextTags?.length ? { contextTags: meta.contextTags } : {}),
         ...(meta?.mode ? { mode: meta.mode } : {}),
         ...(meta?.workingDir ? { workingDir: meta.workingDir } : {}),
-        ...(viewerOpen && activeTabId ? { activeArtifactId: activeTabId } : {}),
+        ...(!crossRuntimeSend && viewerOpen && activeTabId ? { activeArtifactId: activeTabId } : {}),
         ...(selection.runtimeId ? { runtimeId: selection.runtimeId } : {}),
         engine: meta?.engine ?? selection.engine,
         model: meta?.model ?? (meta?.engine && meta.engine !== selection.engine ? 'default' : turnModel),
@@ -2482,7 +2626,11 @@ export function SuperAgentWorkspace({
         onPersistCloudModel: model => { setLastCloudModel(model); saveLastCloudModel(model); },
         setSelection,
       });
-      if (activeChat?.state === 'running' && !(activeChat.approvals?.length)) {
+      if (!crossRuntimeSend && activeChat?.state === 'running' && !(activeChat.approvals?.length)) {
+        if (!getChatCapabilities(activeChat.id, selection.runtimeId).supportsQueue) {
+          showToast(t('This local agent task is already running. Stop it before sending a follow-up.'), 'info', 'feedback');
+          return false;
+        }
         meta?.onTargetChat?.(activeChat.id);
         const effectiveBehavior = meta?.followUpBehavior ?? followUpBehavior;
         if (effectiveBehavior === 'queue') {
@@ -2509,11 +2657,11 @@ export function SuperAgentWorkspace({
       const targetIntent = modeChatIntent(meta?.mode);
       const init = {
         ...(targetIntent ? { intent: targetIntent } : {}),
-        ...(meta?.initialArtifact ? { initialArtifact: meta.initialArtifact } : {}),
+        ...(!crossRuntimeSend && meta?.initialArtifact ? { initialArtifact: meta.initialArtifact } : {}),
         ...(meta?.interactionTrack ? { interactionTrack: meta.interactionTrack } : {}),
         ...(meta?.supportsChoiceCard !== undefined ? { supportsChoiceCard: meta.supportsChoiceCard } : {}),
       };
-      if (activeChat) {
+      if (activeChat && !crossRuntimeSend) {
         const target = await ensureChatCreated(init);
         meta?.onTargetChat?.(target.id);
         const result = await startSuperAgentTurn(target.id, turnPayload);
@@ -2853,10 +3001,11 @@ export function SuperAgentWorkspace({
 
       const now = Date.now();
       const artifactId = `design:${projectId}`;
+      const companionUsesLocal = isDesktopLocalRuntimeId(selection.runtimeId);
       const { conversation } = await createSuperAgentChat({
-        engine: selection.engine,
-        model: requestedCreateModel,
-        runtimeId: selection.runtimeId,
+        ...(companionUsesLocal
+          ? {}
+          : { engine: selection.engine, model: requestedCreateModel, runtimeId: selection.runtimeId }),
         permissionMode: effectivePermissionMode,
         title: resolvedTitle,
         intent: 'design',
@@ -3123,10 +3272,11 @@ export function SuperAgentWorkspace({
             workspaceId: target.workspaceId,
           })
         : buildTvCanvasArtifactUrl(projectId, resolvedCanvasId!, target.workspaceId);
+      const companionUsesLocal = isDesktopLocalRuntimeId(selection.runtimeId);
       const { conversation } = await createSuperAgentChat({
-        engine: selection.engine,
-        model: requestedCreateModel,
-        runtimeId: selection.runtimeId,
+        ...(companionUsesLocal
+          ? {}
+          : { engine: selection.engine, model: requestedCreateModel, runtimeId: selection.runtimeId }),
         permissionMode: effectivePermissionMode,
         title: resolvedTitle,
         intent: 'tv',
@@ -4428,9 +4578,12 @@ export function SuperAgentWorkspace({
         const title = localizedGameTitle(copy, locale);
         rememberInstruction(copy.id, created.agentInstruction);
         if (!stillViewing()) return;
+        const companionUsesLocal = isDesktopLocalRuntimeId(selection.runtimeId);
         const { conversation } = await createSuperAgentChat({
-          engine: selection.engine, model: requestedCreateModel,
-          runtimeId: selection.runtimeId, permissionMode: effectivePermissionMode, title, intent: 'game', initialArtifact: toGameArtifact(copy, title),
+          ...(companionUsesLocal
+            ? {}
+            : { engine: selection.engine, model: requestedCreateModel, runtimeId: selection.runtimeId }),
+          permissionMode: effectivePermissionMode, title, intent: 'game', initialArtifact: toGameArtifact(copy, title),
           interactionTrack: 'direct', supportsChoiceCard: false,
           requestId: trialRemix.current.requestId,
         });
@@ -4527,6 +4680,7 @@ export function SuperAgentWorkspace({
 
       const displayTitle = localizedGameTitle(game, locale);
       const artifactPatch = toGameArtifact(game, displayTitle);
+      const companionUsesLocal = isDesktopLocalRuntimeId(selection.runtimeId);
       const res = await createSuperAgentChat({
         title: displayTitle,
         intent: 'game',
@@ -4538,9 +4692,9 @@ export function SuperAgentWorkspace({
           ...(game.mcpOrigin ? { origin: game.mcpOrigin } : {}),
           handedOffAt: Date.now(),
         },
-        runtimeId: selection.runtimeId,
-        engine: selection.engine,
-        model: requestedCreateModel,
+        ...(companionUsesLocal
+          ? {}
+          : { runtimeId: selection.runtimeId, engine: selection.engine, model: requestedCreateModel }),
         permissionMode: effectivePermissionMode,
       });
       const created = res.conversation;
@@ -4600,7 +4754,7 @@ export function SuperAgentWorkspace({
     if (automaticallyOpenedMotionId === tabId) setAutomaticallyOpenedMotionId(null);
     const target = viewerArtifacts.find(item => item.id === tabId);
     const isLocalPreview = previewArtifactIdsRef.current.has(tabId);
-    if (target?.kind === 'web' && !isTvStudioArtifact(target)) {
+    if (target?.kind === 'web' && !isTvStudioArtifact(target) && (isLocalPreview || !isLocalAgentChatId(activeChat?.id))) {
       void closeSuperAgentBrowserTab(
         isLocalPreview ? null : (activeChat?.id ?? null),
         safeBrowserTabId(tabId),
@@ -4709,26 +4863,55 @@ export function SuperAgentWorkspace({
     if (desktopLocal.available && isDesktopLocalRuntimeId(payload.agentSelection?.runtimeId ?? selection.runtimeId)) {
       if (dispatchedHandoffIdsRef.current.has(pendingAutoSend.id)) return;
       dispatchedHandoffIdsRef.current.add(pendingAutoSend.id);
+      const localSelection: AgentSelection = payload.agentSelection
+        ? {
+            runtimeId: payload.agentSelection.runtimeId,
+            engine: payload.agentSelection.engine,
+            model: payload.agentSelection.model,
+            reasoning: payload.agentSelection.reasoning,
+          }
+        : selection;
       if (payload.agentSelection) {
         userPickedEngineRef.current = true;
-        setSelection({
-          runtimeId: payload.agentSelection.runtimeId,
-          engine: payload.agentSelection.engine,
-          model: payload.agentSelection.model,
-          reasoning: payload.agentSelection.reasoning,
-        });
-        setLocalBrowsingEngine(payload.agentSelection.engine);
+        setSelection(localSelection);
       }
-      const handedOff = composeLocalAgentHandoffPrompt(payload.prompt ?? '', {
-        hiddenInstructions: payload.hiddenInstructions,
-        contextTags: payload.contextTags,
-        attachments: payload.attachments,
-      });
-      if (handedOff) {
-        setPendingLocalPrompt(handedOff);
-      }
-      setLocalAgentEngaged(true);
-      setPendingAutoSends(current => current.filter(entry => entry.id !== pendingAutoSend.id));
+      const activeEntryId = pendingAutoSend.id;
+      setPendingAutoSends(current => current.map(entry => (entry.id === activeEntryId ? { ...entry, inFlight: true } : entry)));
+      void (async () => {
+        beginSending();
+        try {
+          const requestId =
+            typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+              ? crypto.randomUUID()
+              : `la-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+          const promptText = (payload.prompt ?? '').trim();
+          const turn: SuperAgentTurnInput | undefined = promptText
+            ? {
+                requestId,
+                text: promptText,
+                ...(payload.hiddenInstructions?.trim() ? { hiddenInstructions: payload.hiddenInstructions.trim() } : {}),
+                ...(payload.contextTags?.length ? { contextTags: payload.contextTags } : {}),
+                ...(payload.mode ? { mode: payload.mode } : {}),
+                ...(payload.attachments?.length ? { attachments: payload.attachments } : {}),
+                runtimeId: localSelection.runtimeId,
+                engine: localSelection.engine,
+                model: localSelection.model,
+                reasoning: localSelection.reasoning,
+                permissionMode: effectivePermissionMode,
+              }
+            : undefined;
+          await createChat({
+            selectionOverride: localSelection,
+            ...(payload.title ? { title: payload.title } : {}),
+            ...(turn ? { requestId, turn } : {}),
+          });
+        } catch (error) {
+          showToast(error instanceof Error ? t(error.message) : t('Failed to send local agent turn'), 'error', 'feedback');
+        } finally {
+          endSending();
+          setPendingAutoSends(current => current.filter(entry => entry.id !== activeEntryId));
+        }
+      })();
       return;
     }
     const existingChatId = payload.existingChatId;
@@ -4858,6 +5041,10 @@ export function SuperAgentWorkspace({
       showToast(t('Start a conversation first to export its session log.'), 'info', 'feedback');
       return;
     }
+    if (!getChatCapabilities(activeChat.id).supportsExport) {
+      showToast(t('Session export is not supported for local agent sessions.'), 'info', 'feedback');
+      return;
+    }
     downloadGameFile(superAgentSessionExportUrl(activeChat.id), `openmotion-session-${activeChat.id.slice(0, 12)}.zip`);
     showToast(t('Downloading session log ZIP…'), 'info', 'feedback');
   }, [activeChat, showToast, t]);
@@ -4865,6 +5052,10 @@ export function SuperAgentWorkspace({
   const handleCompactSession = useCallback(async () => {
     if (!activeChat) {
       showToast(t('Start a conversation first to compact history.'), 'info', 'feedback');
+      return;
+    }
+    if (!getChatCapabilities(activeChat.id).supportsCompact) {
+      showToast(t('Compacting is not supported for local agent sessions.'), 'info', 'feedback');
       return;
     }
     if (activeChat.state === 'running') {
@@ -4903,9 +5094,10 @@ export function SuperAgentWorkspace({
         return;
       }
       if (command === 'feedback') {
+        const allowChatLogs = Boolean(activeChat && getChatCapabilities(activeChat.id).supportsFeedback);
         setFeedbackRating('note');
         setFeedbackNote('');
-        setFeedbackIncludeLogs(Boolean(activeChat));
+        setFeedbackIncludeLogs(allowChatLogs);
         setFeedbackOpen(true);
       }
     },
@@ -4916,6 +5108,7 @@ export function SuperAgentWorkspace({
 
   const handleRateTurn = useCallback(async (input: import('./ExecutionTimeline').SuperAgentTurnFeedbackSubmit) => {
     const chatId = activeChat?.id;
+    if (isLocalAgentChatId(chatId)) return;
     const seqKey = `${chatId ?? 'draft'}:${input.turnId}`;
     const seq = (turnFeedbackSeqRef.current[seqKey] ?? 0) + 1;
     turnFeedbackSeqRef.current[seqKey] = seq;
@@ -4988,12 +5181,13 @@ export function SuperAgentWorkspace({
     const trimmed = feedbackNote.trim();
     if (!trimmed || feedbackSubmitting) return;
     setFeedbackSubmitting(true);
+    const cloudChatId = activeChat && getChatCapabilities(activeChat.id).supportsFeedback ? activeChat.id : null;
     try {
       await submitSuperAgentFeedback({
-        chatId: activeChat?.id ?? null,
+        chatId: cloudChatId,
         rating: feedbackRating,
         note: trimmed,
-        includeLogs: Boolean(activeChat) && feedbackIncludeLogs,
+        includeLogs: Boolean(cloudChatId) && feedbackIncludeLogs,
       });
       setFeedbackOpen(false);
       setFeedbackNote('');
@@ -5163,70 +5357,17 @@ export function SuperAgentWorkspace({
     </SectionErrorBoundary>
   );
 
-  const localAgentRuntime = useMemo(
-    () => availableRuntimes.find(rt => isDesktopLocalRuntimeId(rt.id)),
-    [availableRuntimes],
-  );
-  const desktopLocalActive = Boolean(
-    desktopLocal.available
-    && isDesktopLocalRuntimeId(selection.runtimeId)
-    && (localAgentEngaged || Boolean(effectiveActiveChat) || effectiveViewerOpen),
-  );
-  const handleSwitchBackToCloud = useCallback(() => {
-    setLocalAgentEngaged(false);
-    setPendingLocalPrompt(null);
-    userPickedEngineRef.current = true;
-    setSelection({
-      runtimeId: PILOT_RUNTIME_ID,
-      engine: PILOT_AGENT_ID,
-      model: lastCloudModel ?? 'default',
-      reasoning: 'default',
-    });
-  }, [lastCloudModel]);
-  const handleOpenLocalAgentStudioUrl = useCallback(
-    (url: string) => {
-      const now = Date.now();
-      openLocalPreviewArtifact({
-        id: `local-agent-url:${now}`,
-        kind: 'web',
-        title: t('Studio Preview'),
-        url,
-        createdAt: now,
-        updatedAt: now,
-        presentedAt: now,
-      });
-    },
-    [openLocalPreviewArtifact, t],
-  );
-  const localComposerPicker = desktopLocalActive ? (
-    <AgentModelPicker
-      studioId={isGameStudioRoute ? 'game' : 'super_agent'}
-      open={localPickerOpen}
-      onOpenChange={setLocalPickerOpen}
-      compact
-      side="top"
-      selection={selection}
-      activeRuntime={localAgentRuntime}
-      activeAgent={
-        localAgentRuntime?.agents.find(item => item.id === selection.engine)
-        ?? localAgentRuntime?.agents[0]
-      }
-      runtimes={availableRuntimes}
-      runtimeOnline={Boolean(localAgentRuntime)}
-      runtimesLoading={false}
-      engineChoices={(localAgentRuntime?.agents ?? []).map(agent => ({
-        id: agent.id as SuperAgentEngine,
-        label: agent.label,
-        agent,
-        ready: Boolean(agent.installed && agent.auth !== 'signed-out'),
-      }))}
-      browsingEngine={localBrowsingEngine}
-      inspectingEngine={null}
-      onBrowseEngine={setLocalBrowsingEngine}
-      onChangeSelection={handleChangeSelection}
-      onOpenAgentSettings={onOpenAgentSettings}
-    />
-  ) : null;
+  const handleToggleViewer = () => {
+    cancelPendingVisualPreviewProbe();
+    setAutomaticallyOpenedMotionId(null);
+    rememberViewerChoice(!viewerOpen);
+    if (viewerOpen) {
+      closeViewer();
+    } else {
+      setViewerOpen(true);
+    }
+  };
+  const activeChatCapabilities = getChatCapabilities(presentedChat?.id ?? chatId, selection.runtimeId);
 
   // Stacked previews sit below the conversation. Keep account controls on the top row.
   const actionsInViewer = viewerOpen && (viewerExpanded || !narrow || playingGameId != null);
@@ -5261,19 +5402,6 @@ export function SuperAgentWorkspace({
       )}
 
         <div className="om-sa-center-slot" style={effectiveViewerOpen && viewerExpanded ? { display: 'none' } : undefined}>
-          {desktopLocalActive ? (
-            <LocalAgentStreamPanel
-              activeProviderId={normalizeDesktopLocalProviderId(selection.engine)}
-              activeModel={selection.model}
-              initialPrompt={pendingLocalPrompt}
-              onConsumeInitialPrompt={() => setPendingLocalPrompt(null)}
-              composerAgentPicker={localComposerPicker}
-              onSwitchToCloud={handleSwitchBackToCloud}
-              onOpenLocalSettings={onOpenAgentSettings}
-              onOpenStudioUrl={handleOpenLocalAgentStudioUrl}
-              onNotify={(message, tone) => showToast(message, tone ?? 'info', 'feedback')}
-            />
-          ) : (
           <ConversationStream catalogComposerRef={catalogComposerRef} active={active} onHasDraftChange={setHasComposerDraft} chat={presentedChat}
             externalPendingSubmission={externalPendingSubmission}
             routedChatId={chatId}
@@ -5360,16 +5488,7 @@ export function SuperAgentWorkspace({
             onPreloadGameFeed={handlePreloadGameFeed}
             onRetryLoad={() => setChatRetry(value => value + 1)}
             onOpenSidebar={() => setSidebarOpen(true)}
-            onToggleViewer={() => {
-              cancelPendingVisualPreviewProbe();
-              setAutomaticallyOpenedMotionId(null);
-              rememberViewerChoice(!viewerOpen);
-              if (viewerOpen) {
-                closeViewer();
-              } else {
-                setViewerOpen(true);
-              }
-            }}
+            onToggleViewer={handleToggleViewer}
             onRenameChat={title => (activeChat ? handleRename(activeChat.id, title) : undefined)}
             onChangeSelection={handleChangeSelection}
             onSend={handleSend}
@@ -5390,7 +5509,7 @@ export function SuperAgentWorkspace({
             onOpenWebUrl={url => void handleOpenWebUrl(url)}
             onCopyText={code => void handleCopyText(code)}
             onNotify={(msg, tone) => showToast(msg, tone === 'error' ? 'error' : 'info', 'feedback')}
-            onRateTurn={handleRateTurn}
+            onRateTurn={activeChatCapabilities.supportsFeedback ? handleRateTurn : undefined}
             onRunCommand={handleComposerCommand}
             onOpenAccountSettings={onOpenAccountSettings}
             onTriggerActionCard={card => void handleTriggerActionCard(card)}
@@ -5410,7 +5529,6 @@ export function SuperAgentWorkspace({
             homeTemplates={homeTemplates && <SectionErrorBoundary section="super-agent-home-templates">{homeTemplates}</SectionErrorBoundary>}
             onError={message => showToast(message)}
           />
-          )}
         </div>
 
       {effectiveViewerOpen && !viewerExpanded && !narrow && (

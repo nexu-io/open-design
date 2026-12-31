@@ -43,6 +43,7 @@ import { HelpMenu, TopBarGitHubLink, TopBarRouterLink } from './AppsCornerEntrie
 import { SidebarUpgradeCard } from './SidebarUpgradeCard';
 import { PricingEntry } from './PricingEntry';
 import { BetaBadge } from './BetaBadge';
+import { isLocalAgentChatId } from '../local-agent/localAgentProjection';
 import { SidebarOdiNav } from './personal-agent/SidebarOdiNav';
 import {
   mediaLabels,
@@ -369,7 +370,7 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
         </Tooltip>
         <ConversationActionMenu
           pinned={item.pinned}
-          onTogglePin={() => void handleTogglePin(entry)}
+          onTogglePin={kind === 'chat' && isLocalAgentChatId(item.id) ? undefined : () => void handleTogglePin(entry)}
           onRename={() => setEditingId(key)}
           onDelete={() => setPendingDeleteTask({ entry, isActive })}
         />

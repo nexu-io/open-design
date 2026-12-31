@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { dispatchPrivateAccountChanged } from '../motion/swrCache';
 
 export type LocalAgentExecutionMode = 'cloud' | 'local';
 export type LocalAgentProviderId = 'claude' | 'codex' | 'pi-byok';
@@ -32,6 +33,7 @@ export type ByokMediaProviderId =
 export interface LocalAgentModelOption {
   readonly id: string;
   readonly label: string;
+  readonly reasoning?: readonly string[];
 }
 
 export interface LocalAgentCliStatus {
@@ -83,6 +85,18 @@ export interface CloudMcpAuthStatus {
   readonly lastError: string | null;
 }
 
+export type LocalAgentToolCategory =
+  | 'command'
+  | 'file_read'
+  | 'file_write'
+  | 'file_edit'
+  | 'file_delete'
+  | 'search'
+  | 'web'
+  | 'mcp'
+  | 'agent'
+  | 'tool';
+
 export interface LocalAgentSession {
   readonly sessionId: string;
   readonly accountKey: string;
@@ -91,6 +105,9 @@ export interface LocalAgentSession {
   readonly model: string;
   readonly textProviderConfigId?: string;
   readonly providerThreadId?: string;
+  readonly state?: 'idle' | 'running' | 'failed' | 'cancelled';
+  readonly messageCount?: number;
+  readonly lastTurnId?: string;
   readonly createdAtMs: number;
   readonly updatedAtMs: number;
 }
@@ -98,12 +115,17 @@ export interface LocalAgentSession {
 export interface LocalAgentToolCall {
   readonly callId: string;
   readonly name: string;
+  readonly category?: LocalAgentToolCategory;
+  readonly command?: string;
+  readonly exitCode?: number;
   readonly argsSummary?: string;
   readonly status: 'running' | 'completed' | 'failed';
   readonly resultSummary?: string;
   readonly route?: 'byok-media' | 'cloud-mcp' | 'local';
   readonly providerId?: string;
   readonly studioUrl?: string;
+  readonly startedAtMs?: number;
+  readonly finishedAtMs?: number;
 }
 
 export interface LocalAgentArtifact {
@@ -120,17 +142,31 @@ export interface LocalAgentArtifact {
   readonly providerId?: string;
 }
 
+export interface LocalAgentContextTag {
+  readonly kind: 'mode' | 'param' | 'skill';
+  readonly label: string;
+}
+
 export interface LocalAgentMessage {
   readonly messageId: string;
   readonly sessionId: string;
   readonly role: 'user' | 'assistant' | 'system';
   readonly content: string;
+  readonly displayText?: string;
+  readonly contextTags?: readonly LocalAgentContextTag[];
   readonly reasoning?: string;
   readonly toolCalls?: readonly LocalAgentToolCall[];
   readonly artifacts?: readonly LocalAgentArtifact[];
   readonly status: 'streaming' | 'completed' | 'failed' | 'aborted';
   readonly errorMessage?: string;
   readonly createdAtMs: number;
+}
+
+export interface LocalAgentActiveTurnSummary {
+  readonly sessionId: string;
+  readonly turnId: string;
+  readonly messageId: string;
+  readonly phase: 'running' | 'awaiting_approval' | 'aborting';
 }
 
 export interface LocalAgentSessionDetail {
@@ -181,6 +217,7 @@ export interface LocalAgentBootstrapSnapshot {
   };
   readonly cloudMcp: CloudMcpAuthStatus;
   readonly sessions: readonly LocalAgentSession[];
+  readonly activeTurn?: LocalAgentActiveTurnSummary | null;
   readonly legacyScan: LegacyConfigScanSummary;
 }
 
@@ -188,8 +225,8 @@ export type NormalizedAgentEvent =
   | { readonly type: 'turn.started'; readonly sessionId: string; readonly turnId: string; readonly messageId: string; readonly providerId: LocalAgentProviderId; readonly providerThreadId?: string }
   | { readonly type: 'text.delta'; readonly sessionId: string; readonly turnId: string; readonly messageId: string; readonly delta: string }
   | { readonly type: 'reasoning.delta'; readonly sessionId: string; readonly turnId: string; readonly messageId: string; readonly delta: string }
-  | { readonly type: 'tool.started'; readonly sessionId: string; readonly turnId: string; readonly messageId: string; readonly callId: string; readonly name: string; readonly argsSummary?: string; readonly route?: 'byok-media' | 'cloud-mcp' | 'local'; readonly providerId?: string }
-  | { readonly type: 'tool.completed'; readonly sessionId: string; readonly turnId: string; readonly messageId: string; readonly callId: string; readonly ok: boolean; readonly summary?: string; readonly route?: 'byok-media' | 'cloud-mcp' | 'local'; readonly providerId?: string; readonly studioUrl?: string; readonly artifact?: LocalAgentArtifact }
+  | { readonly type: 'tool.started'; readonly sessionId: string; readonly turnId: string; readonly messageId: string; readonly callId: string; readonly name: string; readonly category?: LocalAgentToolCategory; readonly command?: string; readonly argsSummary?: string; readonly route?: 'byok-media' | 'cloud-mcp' | 'local'; readonly providerId?: string; readonly startedAtMs?: number }
+  | { readonly type: 'tool.completed'; readonly sessionId: string; readonly turnId: string; readonly messageId: string; readonly callId: string; readonly ok: boolean; readonly name?: string; readonly category?: LocalAgentToolCategory; readonly command?: string; readonly exitCode?: number; readonly summary?: string; readonly route?: 'byok-media' | 'cloud-mcp' | 'local'; readonly providerId?: string; readonly studioUrl?: string; readonly artifact?: LocalAgentArtifact; readonly finishedAtMs?: number }
   | { readonly type: 'preview.ready'; readonly sessionId: string; readonly turnId: string; readonly studio: 'design' | 'game' | 'tv' | 'motion'; readonly projectId: string; readonly studioUrl: string; readonly title?: string }
   | { readonly type: 'approval.requested'; readonly sessionId: string; readonly turnId: string; readonly approvalId: string; readonly kind: 'spend' | 'publish'; readonly url?: string; readonly detail: string }
   | { readonly type: 'turn.completed'; readonly sessionId: string; readonly turnId: string; readonly messageId: string }
@@ -235,6 +272,9 @@ export interface DesktopLocalAgentState {
   readonly connecting: boolean;
   readonly error: string | null;
   readonly snapshot: LocalAgentBootstrapSnapshot | null;
+  readonly epoch?: number;
+  /** Monotonically incremented only on fresh `localAgent.bootstrap` refreshes (never on partial snapshot patches). */
+  readonly bootstrapVersion?: number;
 }
 
 declare global {
@@ -249,18 +289,29 @@ interface DaemonConnection {
   readonly sessionToken: string;
 }
 
+const MAX_SSE_RECONNECT_ATTEMPTS = 3;
+const SSE_RECONNECT_BACKOFF_MS = [500, 1000, 2000] as const;
+
 // Keep daemon credentials exclusively in module closure (never in localStorage, sessionStorage, cookies, or URLs).
 let activeConnection: DaemonConnection | null = null;
+let connectionEpoch = 0;
+let bootstrapVersion = 0;
 let eventStreamAbort: AbortController | null = null;
+let sseReconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let sseReconnectAttempts = 0;
 let state: DesktopLocalAgentState = {
   available: false,
   connecting: false,
   error: null,
   snapshot: null,
+  epoch: 0,
+  bootstrapVersion: 0,
 };
 
 const stateListeners = new Set<() => void>();
 const eventListeners = new Set<(event: NormalizedAgentEvent) => void>();
+const epochListeners = new Set<(epoch: number) => void>();
+const reconnectListeners = new Set<() => void>();
 let bootstrapped = false;
 let handshakePromise: Promise<boolean> | null = null;
 let queuedHandshakeDetail: DesktopLocalAgentHandshakeDetail | null = null;
@@ -275,16 +326,58 @@ function notifyState(): void {
   }
 }
 
+function notifyEpoch(nextEpoch: number): void {
+  for (const listener of epochListeners) {
+    try {
+      listener(nextEpoch);
+    } catch {
+      // fail-open: isolate epoch listener errors
+    }
+  }
+}
+
+function notifyReconnect(): void {
+  for (const listener of reconnectListeners) {
+    try {
+      listener();
+    } catch {
+      // fail-open: isolate reconnect listener errors
+    }
+  }
+}
+
 function setState(patch: Partial<DesktopLocalAgentState>): void {
-  state = { ...state, ...patch };
+  state = { ...state, ...patch, epoch: connectionEpoch, bootstrapVersion };
   notifyState();
 }
 
+function clearSseReconnectTimer(): void {
+  if (sseReconnectTimer !== null) {
+    clearTimeout(sseReconnectTimer);
+    sseReconnectTimer = null;
+  }
+}
+
 function stopEventStream(): void {
+  clearSseReconnectTimer();
+  sseReconnectAttempts = 0;
   if (eventStreamAbort) {
     eventStreamAbort.abort();
     eventStreamAbort = null;
   }
+}
+
+function revokeConnection(reason?: string): void {
+  stopEventStream();
+  activeConnection = null;
+  connectionEpoch += 1;
+  notifyEpoch(connectionEpoch);
+  setState({
+    available: false,
+    connecting: false,
+    snapshot: null,
+    error: reason ?? null,
+  });
 }
 
 function dispatchEventBlock(block: string): void {
@@ -312,13 +405,37 @@ function dispatchEventBlock(block: string): void {
   }
 }
 
-function ensureEventStream(): void {
+function scheduleEventStreamReconnect(conn: DaemonConnection, expectedEpoch: number): void {
+  if (
+    sseReconnectTimer !== null
+    || activeConnection !== conn
+    || connectionEpoch !== expectedEpoch
+    || eventListeners.size === 0
+  ) {
+    return;
+  }
+  if (sseReconnectAttempts >= MAX_SSE_RECONNECT_ATTEMPTS) {
+    return;
+  }
+  const delayMs = SSE_RECONNECT_BACKOFF_MS[Math.min(sseReconnectAttempts, SSE_RECONNECT_BACKOFF_MS.length - 1)] ?? 2000;
+  sseReconnectAttempts += 1;
+  sseReconnectTimer = setTimeout(() => {
+    sseReconnectTimer = null;
+    if (activeConnection !== conn || connectionEpoch !== expectedEpoch || eventListeners.size === 0) return;
+    ensureEventStream(true);
+  }, delayMs);
+}
+
+function ensureEventStream(isReconnect = false): void {
   if (!activeConnection || eventStreamAbort || eventListeners.size === 0) return;
+  clearSseReconnectTimer();
   const conn = activeConnection;
+  const streamEpoch = connectionEpoch;
   const controller = new AbortController();
   eventStreamAbort = controller;
 
   void (async () => {
+    let shouldReconnect = false;
     try {
       const response = await fetch(`${conn.baseUrl}/v1/events`, {
         method: 'GET',
@@ -328,13 +445,31 @@ function ensureEventStream(): void {
         },
         signal: controller.signal,
       });
-      if (!response.ok || !response.body) return;
+      if (controller.signal.aborted || activeConnection !== conn || connectionEpoch !== streamEpoch) {
+        return;
+      }
+      if (response.status === 401 || response.status === 403) {
+        // Fail fast on revoked/unauthorized session token; wait for a fresh desktop handshake.
+        revokeConnection('Desktop Local Agent session expired.');
+        return;
+      }
+      if (!response.ok || !response.body) {
+        shouldReconnect = true;
+        return;
+      }
+      sseReconnectAttempts = 0;
+      if (isReconnect) {
+        notifyReconnect();
+      }
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
-      while (!controller.signal.aborted && activeConnection === conn) {
+      while (!controller.signal.aborted && activeConnection === conn && connectionEpoch === streamEpoch) {
         const { value, done } = await reader.read();
-        if (done) break;
+        if (done) {
+          shouldReconnect = true;
+          break;
+        }
         buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, '\n');
         let sep = buffer.indexOf('\n\n');
         while (sep !== -1) {
@@ -344,12 +479,20 @@ function ensureEventStream(): void {
           sep = buffer.indexOf('\n\n');
         }
       }
-      if (buffer.trim()) dispatchEventBlock(buffer);
+      if (buffer.trim() && !controller.signal.aborted && activeConnection === conn && connectionEpoch === streamEpoch) {
+        dispatchEventBlock(buffer);
+      }
     } catch {
-      // fail-open: SSE stream ended or was intentionally aborted during disconnect/reconnect
+      // fail-open: SSE stream ended or was aborted; retry boundedly if still active
+      if (!controller.signal.aborted && activeConnection === conn && connectionEpoch === streamEpoch) {
+        shouldReconnect = true;
+      }
     } finally {
       if (eventStreamAbort === controller) {
         eventStreamAbort = null;
+      }
+      if (shouldReconnect && !controller.signal.aborted && activeConnection === conn && connectionEpoch === streamEpoch) {
+        scheduleEventStreamReconnect(conn, streamEpoch);
       }
     }
   })();
@@ -360,6 +503,7 @@ async function rpc<T>(capability: string, input: unknown = {}): Promise<T> {
   if (!conn) {
     throw new Error('Desktop Local Agent daemon is not connected.');
   }
+  const reqEpoch = connectionEpoch;
   const response = await fetch(`${conn.baseUrl}/v1/rpc`, {
     method: 'POST',
     headers: {
@@ -369,6 +513,12 @@ async function rpc<T>(capability: string, input: unknown = {}): Promise<T> {
     },
     body: JSON.stringify({ capability, input }),
   });
+  if (response.status === 401 || response.status === 403) {
+    if (activeConnection === conn && connectionEpoch === reqEpoch) {
+      revokeConnection('Desktop Local Agent session expired.');
+    }
+    throw new Error(`Local Agent session unauthorized (${response.status})`);
+  }
   const payload = (await response.json().catch(() => {
     // fail-open: daemon may return an empty or non-JSON body on transport/status failures
     return null;
@@ -377,6 +527,9 @@ async function rpc<T>(capability: string, input: unknown = {}): Promise<T> {
     data?: T;
     error?: { code?: string; message?: string };
   } | null;
+  if (reqEpoch !== connectionEpoch || activeConnection !== conn) {
+    throw new DOMException('Desktop Local Agent connection changed.', 'AbortError');
+  }
   if (!response.ok || !payload) {
     throw new Error(payload?.error?.message || `Local Agent RPC failed (${response.status})`);
   }
@@ -428,19 +581,26 @@ export async function connectDesktopLocalAgentHandshake(
         return false;
       }
       stopEventStream();
+      connectionEpoch += 1;
+      const nextEpoch = connectionEpoch;
       activeConnection = {
         port,
         baseUrl,
         sessionToken: payload.sessionToken,
       };
+      notifyEpoch(nextEpoch);
       const snapshot = await rpc<LocalAgentBootstrapSnapshot>('localAgent.bootstrap', {});
+      if (connectionEpoch !== nextEpoch) {
+        return false;
+      }
+      bootstrapVersion += 1;
       setState({
         available: true,
         connecting: false,
         error: null,
         snapshot,
       });
-      ensureEventStream();
+      ensureEventStream(false);
       return true;
     } catch (error) {
       setState({
@@ -462,6 +622,10 @@ export async function connectDesktopLocalAgentHandshake(
 
   handshakePromise = task;
   return task;
+}
+
+export function disconnectDesktopLocalAgent(reason?: string): void {
+  revokeConnection(reason);
 }
 
 function consumeDevPairingHash(): DesktopLocalAgentHandshakeDetail | null {
@@ -530,8 +694,12 @@ export function getDesktopLocalAgentState(): DesktopLocalAgentState {
   return state;
 }
 
+export function getDesktopLocalAgentEpoch(): number {
+  return connectionEpoch;
+}
+
 export function isDesktopLocalAgentAvailable(): boolean {
-  return state.available || state.connecting;
+  return state.available;
 }
 
 export function subscribeDesktopLocalAgentState(listener: () => void): () => void {
@@ -541,11 +709,25 @@ export function subscribeDesktopLocalAgentState(listener: () => void): () => voi
   };
 }
 
+export function subscribeDesktopLocalAgentEpoch(listener: (epoch: number) => void): () => void {
+  epochListeners.add(listener);
+  return () => {
+    epochListeners.delete(listener);
+  };
+}
+
+export function subscribeDesktopLocalAgentReconnect(listener: () => void): () => void {
+  reconnectListeners.add(listener);
+  return () => {
+    reconnectListeners.delete(listener);
+  };
+}
+
 export function subscribeDesktopLocalAgentEvents(
   listener: (event: NormalizedAgentEvent) => void,
 ): () => void {
   eventListeners.add(listener);
-  ensureEventStream();
+  ensureEventStream(false);
   return () => {
     eventListeners.delete(listener);
     if (eventListeners.size === 0) {
@@ -565,6 +747,7 @@ export function useDesktopLocalAgent(): DesktopLocalAgentState {
 export async function refreshDesktopLocalAgentSnapshot(): Promise<LocalAgentBootstrapSnapshot | null> {
   if (!activeConnection) return null;
   const snapshot = await rpc<LocalAgentBootstrapSnapshot>('localAgent.bootstrap', {});
+  bootstrapVersion += 1;
   setState({ available: true, snapshot, error: null });
   return snapshot;
 }
@@ -586,6 +769,11 @@ export async function connectDesktopCloudMcp(options?: {
   );
   if (state.snapshot) {
     setState({ snapshot: { ...state.snapshot, cloudMcp } });
+  }
+  // In-client OAuth shares Electron's session cookie jar; when the user signs in during MCP consent,
+  // notify Studio so the main window immediately exits guest mode and unlocks private Studio previews.
+  if (cloudMcp.connected && typeof window !== 'undefined') {
+    dispatchPrivateAccountChanged(false);
   }
   return cloudMcp;
 }
@@ -738,6 +926,15 @@ export async function getDesktopLocalSession(sessionId: string): Promise<LocalAg
   return rpc<LocalAgentSessionDetail | null>('localAgent.sessions.get', { sessionId });
 }
 
+export async function renameDesktopLocalSession(
+  sessionId: string,
+  title: string,
+): Promise<LocalAgentSession | null> {
+  const renamed = await rpc<LocalAgentSession | null>('localAgent.sessions.rename', { sessionId, title });
+  await listDesktopLocalSessions();
+  return renamed;
+}
+
 export async function deleteDesktopLocalSession(sessionId: string): Promise<void> {
   await rpc<{ readonly ok: boolean }>('localAgent.sessions.delete', { sessionId });
   await listDesktopLocalSessions();
@@ -746,33 +943,59 @@ export async function deleteDesktopLocalSession(sessionId: string): Promise<void
 export async function sendDesktopLocalTurn(input: {
   readonly sessionId: string;
   readonly content: string;
+  readonly displayText?: string;
+  readonly contextTags?: readonly LocalAgentContextTag[];
   readonly providerId?: LocalAgentProviderId;
   readonly model?: string;
+  readonly reasoning?: string;
   readonly textProviderConfigId?: string;
+  readonly skipCloudMcp?: boolean;
 }): Promise<{ readonly turnId: string; readonly userMessageId: string; readonly assistantMessageId: string }> {
   return rpc('localAgent.turn.send', input);
 }
 
-export async function abortDesktopLocalTurn(): Promise<{ readonly aborted: boolean }> {
-  return rpc<{ readonly aborted: boolean }>('localAgent.turn.abort', {});
+export async function abortDesktopLocalTurn(target?: {
+  readonly sessionId?: string;
+  readonly turnId?: string;
+}): Promise<{ readonly aborted: boolean }> {
+  return rpc<{ readonly aborted: boolean }>('localAgent.turn.abort', {
+    ...(target?.sessionId ? { sessionId: target.sessionId } : {}),
+    ...(target?.turnId ? { turnId: target.turnId } : {}),
+  });
 }
 
-export async function fetchDesktopLocalMediaBlobUrl(relativePath: string): Promise<string | null> {
+export async function fetchDesktopLocalMediaBlobUrl(
+  relativePath: string,
+  expectedEpoch?: number,
+): Promise<string | null> {
   const conn = activeConnection;
   if (!conn) return null;
+  const reqEpoch = expectedEpoch ?? connectionEpoch;
+  if (reqEpoch !== connectionEpoch) return null;
   const clean = relativePath.replace(/^\/+/, '');
   const response = await fetch(`${conn.baseUrl}/v1/media/${encodeURI(clean)}`, {
     method: 'GET',
     headers: { 'X-OD-Local-Agent-Token': conn.sessionToken },
   });
+  if (response.status === 401) {
+    if (activeConnection === conn && connectionEpoch === reqEpoch) {
+      revokeConnection('Desktop Local Agent session expired.');
+    }
+    return null;
+  }
   if (!response.ok) return null;
   const blob = await response.blob();
+  if (reqEpoch !== connectionEpoch || activeConnection !== conn) {
+    return null;
+  }
   return URL.createObjectURL(blob);
 }
 
 export function resetDesktopLocalAgentForTest(): void {
   stopEventStream();
   activeConnection = null;
+  connectionEpoch += 1;
+  bootstrapVersion = 0;
   handshakePromise = null;
   queuedHandshakeDetail = null;
   bootstrapped = false;
@@ -781,11 +1004,23 @@ export function resetDesktopLocalAgentForTest(): void {
     connecting: false,
     error: null,
     snapshot: null,
+    epoch: connectionEpoch,
+    bootstrapVersion,
   };
+  notifyEpoch(connectionEpoch);
   notifyState();
 }
 
 export function setDesktopLocalAgentStateForTest(next: DesktopLocalAgentState): void {
-  state = next;
+  if (typeof next.epoch === 'number') {
+    connectionEpoch = next.epoch;
+  }
+  if (typeof next.bootstrapVersion === 'number') {
+    bootstrapVersion = next.bootstrapVersion;
+  } else if (next.snapshot) {
+    bootstrapVersion += 1;
+  }
+  state = { ...next, epoch: connectionEpoch, bootstrapVersion };
+  notifyEpoch(connectionEpoch);
   notifyState();
 }

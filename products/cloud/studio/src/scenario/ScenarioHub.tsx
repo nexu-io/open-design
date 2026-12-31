@@ -26,6 +26,7 @@ import {
 } from '../motion/creativeStudios';
 import type { SkillParameters } from '../motion/skillCatalog';
 import { useAccountSummary } from '../motion/AccountSettings';
+import { isDesktopLocalRuntimeId } from '../local-agent/desktopLocalAgentRuntime';
 import { AdsHeroComposer, type HeroAgentSelection, type HeroPhotoState } from './AdsHeroComposer';
 import { AdsHeroKitStage } from './AdsHeroKitStage';
 import { AdsHubCampaignMenu } from './AdsHubCampaignMenu';
@@ -434,7 +435,8 @@ export function ScenarioHub({
         promptEdited: Boolean(trimmed || hasPhoto),
       });
     }
-    if (handleScenarioBriefAccess({ cloudGuest, chrome, instruction: trimmed })) return;
+    const isDesktopLocalHero = isDesktopLocalRuntimeId(heroAgentSelectionRef.current?.runtimeId);
+    if (!isDesktopLocalHero && handleScenarioBriefAccess({ cloudGuest, chrome, instruction: trimmed })) return;
 
     if (chrome?.openInSuperAgent) {
       // Also stops when another tab signs out and the same account signs back in.
@@ -457,7 +459,7 @@ export function ScenarioHub({
         const skippedSteps = resolveSkippedStepsForChannel(activeHeroChannel.id, targetId);
 
         let ensuredRun: ScenarioRun | null = null;
-        if (workflowsEnabled && !cloudGuest && scenarioDef) {
+        if (workflowsEnabled && !cloudGuest && !isDesktopLocalHero && scenarioDef) {
           const provisioned = await provisionBoundAdsHeroRun({
             isCurrentOwner,
             requestToken,

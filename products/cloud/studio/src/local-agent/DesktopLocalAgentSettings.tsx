@@ -1,4 +1,6 @@
+import { Alert } from 'open-design-ui/alert';
 import { Button } from 'open-design-ui/button';
+import { Divider } from 'open-design-ui/divider';
 import { Input } from 'open-design-ui/input';
 import {
   RiAddLine,
@@ -15,7 +17,6 @@ import {
 } from 'open-design-ui/icons';
 import { useState, type ReactNode } from 'react';
 import { cn } from '../components/ui/cn';
-import { fieldBase, fieldText } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { Tab, TabPanel, Tabs, TabsIndicator, TabsList } from '../components/ui/Tabs';
 import { StudioToastViewport } from '../components/StudioToastViewport';
@@ -50,8 +51,7 @@ import './desktopLocalAgent.css';
 
 type SettingsTab = 'agents' | 'text' | 'media' | 'legacy';
 
-const INPUT_BOX_CLASS = cn(fieldBase, 'focus-within:ring-0 data-[preview-state=focus]:ring-0');
-const INPUT_TEXT_CLASS = cn(fieldText, 'px-0');
+const FORM_SELECT_CLASS = 'h-ctl-lg rounded-xl bg-bg-0 border-outline-border px-3 text-step-13 font-normal text-text-0';
 
 function StatusPill({
   tone,
@@ -115,9 +115,14 @@ function formatProviderVersion(
 
 function formatProviderDetail(
   detail: string | undefined,
+  authStatus: 'ready' | 'login-required' | 'needs-key' | 'not-installed' | 'unknown',
   t: (key: string, params?: Record<string, string | number>) => string,
 ): string {
-  if (!detail) return t('Install locally and sign in via terminal');
+  if (!detail) {
+    return authStatus === 'ready'
+      ? t('Local CLI ready')
+      : t('Install locally and sign in via terminal');
+  }
   const cliReady = detail.match(/^Local CLI ready \((.+)\)$/);
   if (cliReady?.[1]) {
     return t('Local CLI ready ({path})', { path: cliReady[1] });
@@ -365,10 +370,11 @@ export function DesktopLocalAgentSettings() {
             {t('{count} ready', { count: readyProvidersCount })}
           </StatusPill>
           <Button
-            variant="plain"
             type="button"
-            className="om-dla-btn-tonal"
-            disabled={busyKey === 'rescan'}
+            variant="secondary"
+            size="sm"
+            icon={<RiRefreshLine />}
+            loading={busyKey === 'rescan'}
             onClick={() =>
               void runAction(
                 'rescan',
@@ -380,8 +386,7 @@ export function DesktopLocalAgentSettings() {
               )
             }
           >
-            <RiRefreshLine size={14} />
-            <span>{t('Rescan')}</span>
+            {t('Rescan')}
           </Button>
         </div>
       </header>
@@ -442,27 +447,28 @@ export function DesktopLocalAgentSettings() {
                             </StatusPill>
                           </div>
                           <span className="om-dla-provider-sub">
-                            {formatProviderDetail(provider.detail, t)}
+                            {formatProviderDetail(provider.detail, provider.authStatus, t)}
                           </span>
                         </div>
                       </div>
                       <div className="om-dla-row-actions">
                         {provider.id === 'pi-byok' ? (
                           <Button
-                            variant="plain"
                             type="button"
-                            className="om-dla-btn-tonal"
+                            variant="outline"
+                            size="sm"
+                            icon={<RiShieldCheckLine />}
                             onClick={() => setActiveTab('text')}
                           >
-                            <RiShieldCheckLine size={14} />
-                            <span>{t('Configure BYOK')}</span>
+                            {t('Configure BYOK')}
                           </Button>
                         ) : (
                           <Button
-                            variant="plain"
                             type="button"
-                            className="om-dla-btn-tonal"
-                            disabled={busyKey === `probe-${provider.id}`}
+                            variant="outline"
+                            size="sm"
+                            icon={<RiTerminalBoxLine />}
+                            loading={busyKey === `probe-${provider.id}`}
                             onClick={() =>
                               void runAction(
                                 `probe-${provider.id}`,
@@ -471,8 +477,7 @@ export function DesktopLocalAgentSettings() {
                               )
                             }
                           >
-                            <RiTerminalBoxLine size={14} />
-                            <span>{t('Check status')}</span>
+                            {t('Check status')}
                           </Button>
                         )}
                       </div>
@@ -521,10 +526,10 @@ export function DesktopLocalAgentSettings() {
                 <div className="om-dla-row-actions">
                   {snapshot.cloudMcp.connected ? (
                     <Button
-                      variant="plain"
                       type="button"
-                      className="om-dla-btn-danger"
-                      disabled={busyKey === 'mcp-disconnect'}
+                      variant="danger"
+                      size="sm"
+                      loading={busyKey === 'mcp-disconnect'}
                       onClick={() =>
                         void runAction(
                           'mcp-disconnect',
@@ -533,15 +538,16 @@ export function DesktopLocalAgentSettings() {
                         )
                       }
                     >
-                      <span>{t('Disconnect')}</span>
+                      {t('Disconnect')}
                     </Button>
                   ) : (
                     <>
                       <Button
-                        variant="plain"
                         type="button"
-                        className="om-dla-btn-primary"
-                        disabled={busyKey === 'mcp-connect'}
+                        variant="primary"
+                        size="sm"
+                        icon={<RiPlugLine />}
+                        loading={busyKey === 'mcp-connect'}
                         onClick={() =>
                           void runAction(
                             'mcp-connect',
@@ -550,16 +556,14 @@ export function DesktopLocalAgentSettings() {
                           )
                         }
                       >
-                        <RiPlugLine size={14} />
-                        <span>
-                          {busyKey === 'mcp-connect' ? t('Authorizing…') : t('Connect Cloud MCP')}
-                        </span>
+                        {busyKey === 'mcp-connect' ? t('Authorizing…') : t('Connect Cloud MCP')}
                       </Button>
                       <Button
-                        variant="plain"
                         type="button"
-                        className="om-dla-btn-tonal"
-                        disabled={busyKey === 'mcp-connect-browser'}
+                        variant="outline"
+                        size="sm"
+                        icon={<RiExternalLinkLine />}
+                        loading={busyKey === 'mcp-connect-browser'}
                         onClick={() =>
                           void runAction(
                             'mcp-connect-browser',
@@ -568,13 +572,20 @@ export function DesktopLocalAgentSettings() {
                           )
                         }
                       >
-                        <RiExternalLinkLine size={14} />
-                        <span>{t('Use browser (Google/Apple)')}</span>
+                        {t('Use browser (Google/Apple)')}
                       </Button>
                     </>
                   )}
                 </div>
               </div>
+              {snapshot.cloudMcp.lastError && (
+                <Alert
+                  variant="error"
+                  compact
+                  className="w-full"
+                  description={snapshot.cloudMcp.lastError}
+                />
+              )}
             </section>
           </div>
         </TabPanel>
@@ -599,6 +610,7 @@ export function DesktopLocalAgentSettings() {
                     <span className="om-dla-field-label">{t('Provider preset')}</span>
                     <Select
                       label={t('Provider preset')}
+                      className={FORM_SELECT_CLASS}
                       value={presetId}
                       onCommit={applyTextPreset}
                       options={DESKTOP_TEXT_PROVIDER_PRESETS.map(p => ({
@@ -611,6 +623,7 @@ export function DesktopLocalAgentSettings() {
                     <span className="om-dla-field-label">{t('Protocol')}</span>
                     <Select
                       label={t('Protocol')}
+                      className={FORM_SELECT_CLASS}
                       value={textProtocol}
                       onCommit={value => setTextProtocol(value as ByokTextProtocol)}
                       options={[
@@ -627,9 +640,7 @@ export function DesktopLocalAgentSettings() {
                   <div className="om-dla-field">
                     <span className="om-dla-field-label">{t('Display name')}</span>
                     <Input
-                      size="small"
-                      className={INPUT_BOX_CLASS}
-                      inputClassName={INPUT_TEXT_CLASS}
+                      size="default"
                       value={textLabel}
                       onValueChange={setTextLabel}
                       placeholder="OpenAI"
@@ -638,9 +649,7 @@ export function DesktopLocalAgentSettings() {
                   <div className="om-dla-field">
                     <span className="om-dla-field-label">{t('Default model')}</span>
                     <Input
-                      size="small"
-                      className={INPUT_BOX_CLASS}
-                      inputClassName={INPUT_TEXT_CLASS}
+                      size="default"
                       value={textModel}
                       onValueChange={setTextModel}
                       placeholder="gpt-5"
@@ -649,9 +658,7 @@ export function DesktopLocalAgentSettings() {
                   <div className="om-dla-field">
                     <span className="om-dla-field-label">{t('Base URL')}</span>
                     <Input
-                      size="small"
-                      className={INPUT_BOX_CLASS}
-                      inputClassName={INPUT_TEXT_CLASS}
+                      size="default"
                       value={textBaseUrl}
                       onValueChange={setTextBaseUrl}
                       placeholder="https://api.openai.com/v1"
@@ -660,10 +667,8 @@ export function DesktopLocalAgentSettings() {
                   <div className="om-dla-field">
                     <span className="om-dla-field-label">{t('API key (local Keychain)')}</span>
                     <Input
-                      size="small"
+                      size="default"
                       type="password"
-                      className={INPUT_BOX_CLASS}
-                      inputClassName={INPUT_TEXT_CLASS}
                       value={textApiKey}
                       onValueChange={setTextApiKey}
                       placeholder={
@@ -677,6 +682,8 @@ export function DesktopLocalAgentSettings() {
                   </div>
                 </div>
 
+                <Divider />
+
                 <div className="om-dla-form-footer">
                   <span className="om-muted">
                     {t('Pi Agent runs in-process locally and calls your endpoint directly.')}
@@ -684,32 +691,32 @@ export function DesktopLocalAgentSettings() {
                   <div className="om-dla-row-actions">
                     {editingTextId && (
                       <Button
-                        variant="plain"
                         type="button"
-                        className="om-dla-btn-tonal"
+                        variant="ghost"
+                        size="sm"
                         onClick={() => applyTextPreset(presetId)}
                       >
-                        <span>{t('Cancel')}</span>
+                        {t('Cancel')}
                       </Button>
                     )}
                     <Button
-                      variant="plain"
                       type="button"
-                      className="om-dla-btn-tonal"
-                      disabled={busyKey === 'test-text'}
+                      variant="outline"
+                      size="sm"
+                      loading={busyKey === 'test-text'}
                       onClick={() => void handleTestText()}
                     >
-                      <span>{busyKey === 'test-text' ? t('Testing…') : t('Test connection')}</span>
+                      {busyKey === 'test-text' ? t('Testing…') : t('Test connection')}
                     </Button>
                     <Button
-                      variant="plain"
                       type="button"
-                      className="om-dla-btn-primary"
-                      disabled={busyKey === 'save-text'}
+                      variant="primary"
+                      size="sm"
+                      icon={<RiAddLine />}
+                      loading={busyKey === 'save-text'}
                       onClick={() => void handleSaveText()}
                     >
-                      <RiAddLine size={14} />
-                      <span>{editingTextId ? t('Update provider') : t('Save provider')}</span>
+                      {editingTextId ? t('Update provider') : t('Save provider')}
                     </Button>
                   </div>
                 </div>
@@ -740,10 +747,11 @@ export function DesktopLocalAgentSettings() {
                       <div className="om-dla-row-actions">
                         {!row.isDefault && (
                           <Button
-                            variant="plain"
                             type="button"
-                            className="om-dla-btn-tonal"
-                            disabled={busyKey === `default-${row.id}`}
+                            variant="outline"
+                            size="sm"
+                            icon={<RiCheckLine />}
+                            loading={busyKey === `default-${row.id}`}
                             onClick={() =>
                               void runAction(
                                 `default-${row.id}`,
@@ -762,23 +770,24 @@ export function DesktopLocalAgentSettings() {
                               )
                             }
                           >
-                            <RiCheckLine size={14} />
-                            <span>{t('Set default')}</span>
+                            {t('Set default')}
                           </Button>
                         )}
                         <Button
-                          variant="plain"
                           type="button"
-                          className="om-dla-btn-tonal"
+                          variant="outline"
+                          size="sm"
                           onClick={() => beginEditTextProvider(row)}
                         >
-                          <span>{t('Edit')}</span>
+                          {t('Edit')}
                         </Button>
                         <Button
-                          variant="plain"
                           type="button"
-                          className="om-dla-btn-danger"
-                          disabled={busyKey === `del-${row.id}`}
+                          variant="danger"
+                          size="xs"
+                          icon={<RiDeleteBinLine />}
+                          aria-label={t('Delete')}
+                          loading={busyKey === `del-${row.id}`}
                           onClick={() =>
                             void runAction(
                               `del-${row.id}`,
@@ -786,9 +795,7 @@ export function DesktopLocalAgentSettings() {
                               t('Provider removed'),
                             )
                           }
-                        >
-                          <RiDeleteBinLine size={14} />
-                        </Button>
+                        />
                       </div>
                     </div>
                   ))}
@@ -818,6 +825,7 @@ export function DesktopLocalAgentSettings() {
                     <span className="om-dla-field-label">{t('Routing strategy')}</span>
                     <Select
                       label={t('Routing strategy')}
+                      className={FORM_SELECT_CLASS}
                       value={snapshot.mediaRoutingMode}
                       onCommit={value =>
                         void runAction(
@@ -846,6 +854,7 @@ export function DesktopLocalAgentSettings() {
                           </span>
                           <Select
                             label={modality}
+                            className={FORM_SELECT_CLASS}
                             value={snapshot.defaultMediaProviders[modality] ?? '__auto__'}
                             onCommit={value => void handleModalityDefault(modality, value)}
                             options={[
@@ -893,28 +902,22 @@ export function DesktopLocalAgentSettings() {
                       {isEditing ? (
                         <>
                           <Input
-                            size="small"
-                            className={INPUT_BOX_CLASS}
-                            inputClassName={INPUT_TEXT_CLASS}
+                            size="default"
                             value={mediaBaseUrl}
                             onValueChange={setMediaBaseUrl}
                             placeholder={row.baseUrl}
                             aria-label={`${row.label} Base URL`}
                           />
                           <Input
-                            size="small"
-                            className={INPUT_BOX_CLASS}
-                            inputClassName={INPUT_TEXT_CLASS}
+                            size="default"
                             value={mediaModel}
                             onValueChange={setMediaModel}
                             placeholder={row.defaultModel || t('Default model')}
                             aria-label={`${row.label} Default Model`}
                           />
                           <Input
-                            size="small"
+                            size="default"
                             type="password"
-                            className={INPUT_BOX_CLASS}
-                            inputClassName={INPUT_TEXT_CLASS}
                             value={mediaApiKey}
                             onValueChange={setMediaApiKey}
                             placeholder={row.hasApiKey ? t('Leave blank to keep key') : t('Paste API key')}
@@ -922,59 +925,61 @@ export function DesktopLocalAgentSettings() {
                           />
                           <div className="om-dla-row-actions">
                             <Button
-                              variant="plain"
                               type="button"
-                              className="om-dla-btn-primary"
-                              disabled={busyKey === `save-media-${row.providerId}`}
+                              variant="primary"
+                              size="sm"
+                              loading={busyKey === `save-media-${row.providerId}`}
                               onClick={() => void handleSaveMedia(row.providerId)}
                             >
-                              <span>{t('Save')}</span>
+                              {t('Save')}
                             </Button>
                             <Button
-                              variant="plain"
                               type="button"
-                              className="om-dla-btn-tonal"
-                              disabled={busyKey === `test-media-${row.providerId}`}
+                              variant="outline"
+                              size="sm"
+                              loading={busyKey === `test-media-${row.providerId}`}
                               onClick={() => void handleTestMedia(row.providerId)}
                             >
-                              <span>{t('Test')}</span>
+                              {t('Test')}
                             </Button>
                             <Button
-                              variant="plain"
                               type="button"
-                              className="om-dla-btn-tonal"
+                              variant="ghost"
+                              size="sm"
                               onClick={() => setEditingMediaId(null)}
                             >
-                              <span>{t('Cancel')}</span>
+                              {t('Cancel')}
                             </Button>
                           </div>
                         </>
                       ) : (
                         <div className="om-dla-row-actions">
                           <Button
-                            variant="plain"
                             type="button"
-                            className="om-dla-btn-tonal"
+                            variant="outline"
+                            size="sm"
                             onClick={() => beginEditMediaProvider(row)}
                           >
-                            <span>{row.hasApiKey ? t('Edit') : t('Configure')}</span>
+                            {row.hasApiKey ? t('Edit') : t('Configure')}
                           </Button>
                           {row.hasApiKey && (
                             <>
                               <Button
-                                variant="plain"
                                 type="button"
-                                className="om-dla-btn-tonal"
-                                disabled={busyKey === `test-media-${row.providerId}`}
+                                variant="outline"
+                                size="sm"
+                                loading={busyKey === `test-media-${row.providerId}`}
                                 onClick={() => void handleTestMedia(row.providerId)}
                               >
-                                <span>{t('Test')}</span>
+                                {t('Test')}
                               </Button>
                               <Button
-                                variant="plain"
                                 type="button"
-                                className="om-dla-btn-danger"
-                                disabled={busyKey === `clear-media-${row.providerId}`}
+                                variant="danger"
+                                size="xs"
+                                icon={<RiDeleteBinLine />}
+                                aria-label={t('Delete')}
+                                loading={busyKey === `clear-media-${row.providerId}`}
                                 onClick={() =>
                                   void runAction(
                                     `clear-media-${row.providerId}`,
@@ -982,9 +987,7 @@ export function DesktopLocalAgentSettings() {
                                     t('Key removed'),
                                   )
                                 }
-                              >
-                                <RiDeleteBinLine size={14} />
-                              </Button>
+                              />
                             </>
                           )}
                         </div>
@@ -1029,29 +1032,25 @@ export function DesktopLocalAgentSettings() {
               {(snapshot.legacyScan.foundLegacyDir ||
                 snapshot.legacyScan.mediaEntries.length > 0 ||
                 snapshot.legacyScan.textHints.length > 0) && (
-                <div className="om-dla-provider-row">
-                  <div className="om-dla-provider-lead">
-                    <RiDownload2Line size={16} />
-                    <div className="om-dla-provider-meta">
-                      <div className="om-dla-provider-title">
-                        <span>
-                          {t('{text} text + {media} multimodal provider(s)', {
-                            text: snapshot.legacyScan.textHints.length,
-                            media: snapshot.legacyScan.mediaEntries.length,
-                          })}
-                        </span>
-                      </div>
-                      <span className="om-dla-provider-sub">
-                        {snapshot.legacyScan.legacyDirLabel || snapshot.legacyScan.localStorageNote}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="om-dla-row-actions">
+                <Alert
+                  variant="neutral"
+                  className="w-full"
+                  icon={<RiDownload2Line />}
+                  title={t('{text} text + {media} multimodal provider(s)', {
+                    text: snapshot.legacyScan.textHints.length,
+                    media: snapshot.legacyScan.mediaEntries.length,
+                  })}
+                  description={
+                    snapshot.legacyScan.legacyDirLabel || snapshot.legacyScan.localStorageNote
+                  }
+                >
+                  <div className="om-dla-mcp-alert-actions">
                     <Button
-                      variant="plain"
                       type="button"
-                      className="om-dla-btn-primary"
-                      disabled={busyKey === 'legacy-import'}
+                      variant="primary"
+                      size="sm"
+                      icon={<RiDownload2Line />}
+                      loading={busyKey === 'legacy-import'}
                       onClick={() =>
                         void runAction('legacy-import', async () => {
                           const res = await importDesktopLegacyScan();
@@ -1065,23 +1064,22 @@ export function DesktopLocalAgentSettings() {
                         })
                       }
                     >
-                      <RiDownload2Line size={14} />
-                      <span>{t('One-click import')}</span>
+                      {t('One-click import')}
                     </Button>
                     {!snapshot.legacyScan.dismissed && (
                       <Button
-                        variant="plain"
                         type="button"
-                        className="om-dla-btn-tonal"
+                        variant="ghost"
+                        size="sm"
                         onClick={() =>
                           void runAction('legacy-dismiss', () => dismissDesktopLegacyScan())
                         }
                       >
-                        <span>{t('Dismiss')}</span>
+                        {t('Dismiss')}
                       </Button>
                     )}
                   </div>
-                </div>
+                </Alert>
               )}
 
               <div className="om-dla-card">
@@ -1098,10 +1096,11 @@ export function DesktopLocalAgentSettings() {
                 </div>
                 <div className="om-dla-row-actions">
                   <Button
-                    variant="plain"
                     type="button"
-                    className="om-dla-btn-primary"
-                    disabled={!legacyPayload.trim() || busyKey === 'legacy-paste'}
+                    variant="primary"
+                    size="sm"
+                    disabled={!legacyPayload.trim()}
+                    loading={busyKey === 'legacy-paste'}
                     onClick={() =>
                       void runAction('legacy-paste', async () => {
                         const res = await importDesktopLegacyPaste(legacyPayload);
@@ -1116,7 +1115,7 @@ export function DesktopLocalAgentSettings() {
                       })
                     }
                   >
-                    <span>{t('Import pasted JSON')}</span>
+                    {t('Import pasted JSON')}
                   </Button>
                 </div>
               </div>

@@ -4,7 +4,7 @@ import type {
   LocalAgentMessage,
   NormalizedAgentEvent,
 } from "@open-design/bridge-contract";
-import { redactSensitiveText } from "../../redaction/redact.js";
+import { truncateRedacted } from "../../redaction/redact.js";
 import { httpStreamSse, trimTrailingSlash } from "../http-client.js";
 import type { ActiveTurnContext, LocalMcpRelayServer, McpToolSchema } from "../mcp-relay.js";
 
@@ -24,6 +24,8 @@ export interface PiByokTurnRequest {
   readonly messageId: string;
   readonly history: readonly LocalAgentMessage[];
   readonly userPrompt: string;
+  readonly systemInstructions?: string | undefined;
+  readonly skipCloudMcp?: boolean | undefined;
   readonly provider: PiByokProviderConfig;
   readonly relay: LocalMcpRelayServer;
   readonly signal: AbortSignal;
@@ -87,8 +89,17 @@ function parseToolArgumentsStrict(
   }
 }
 
-function buildInitialMessages(history: readonly LocalAgentMessage[], userPrompt: string): ChatTurnMessage[] {
-  const out: ChatTurnMessage[] = [{ role: "system", content: PI_BYOK_SYSTEM_PROMPT }];
+function buildInitialMessages(
+  history: readonly LocalAgentMessage[],
+  userPrompt: string,
+  systemInstructions?: string,
+): ChatTurnMessage[] {
+  const out: ChatTurnMessage[] = [
+    {
+      role: "system",
+      content: systemInstructions?.trim() || PI_BYOK_SYSTEM_PROMPT,
+    },
+  ];
   const recent = history.slice(-24);
   for (const msg of recent) {
     if (msg.role === "user" || msg.role === "assistant") {
@@ -227,7 +238,7 @@ async function runOpenAiCompatibleRound(
 
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw new Error(
-      `BYOK endpoint (${provider.label}) returned HTTP ${String(res.statusCode)}: ${redactSensitiveText(res.rawErrorBody.slice(0, 280))}`,
+      `BYOK endpoint (${provider.label}) returned HTTP ${String(res.statusCode)}: ${truncateRedacted(res.rawErrorBody, 280)}`,
     );
   }
 
@@ -373,7 +384,7 @@ async function runAnthropicRound(
 
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw new Error(
-      `Anthropic BYOK endpoint (${provider.label}) returned HTTP ${String(res.statusCode)}: ${redactSensitiveText(res.rawErrorBody.slice(0, 280))}`,
+      `Anthropic BYOK endpoint (${provider.label}) returned HTTP ${String(res.statusCode)}: ${truncateRedacted(res.rawErrorBody, 280)}`,
     );
   }
 
@@ -503,7 +514,7 @@ async function runGoogleGeminiRound(
 
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw new Error(
-      `Google Gemini BYOK endpoint (${provider.label}) returned HTTP ${String(res.statusCode)}: ${redactSensitiveText(res.rawErrorBody.slice(0, 280))}`,
+      `Google Gemini BYOK endpoint (${provider.label}) returned HTTP ${String(res.statusCode)}: ${truncateRedacted(res.rawErrorBody, 280)}`,
     );
   }
 
@@ -520,9 +531,10 @@ export async function runPiByokTurn(req: PiByokTurnRequest): Promise<PiByokTurnR
     sessionId: req.sessionId,
     turnId: req.turnId,
     messageId: req.messageId,
+    skipCloudMcp: req.skipCloudMcp,
   };
-  const tools = await req.relay.listAvailableTools(req.signal);
-  const messages = buildInitialMessages(req.history, req.userPrompt);
+  const tools = await req.relay.listAvailableTools(req.signal, { skipCloudMcp: req.skipCloudMcp });
+  const messages = buildInitialMessages(req.history, req.userPrompt, req.systemInstructions);
 
   let cumulativeText = "";
   let cumulativeReasoning = "";

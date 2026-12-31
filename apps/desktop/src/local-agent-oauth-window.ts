@@ -59,6 +59,63 @@ function classifyAuthorizeUrl(
   }
 }
 
+const DEV_SESSION_COOKIE_NAME_RE = /^(?:om_session|om_sso_session(?:_[a-f0-9]{32})?)$/i;
+
+/**
+ * Dev-only helper: when running Electron against a local Vite dev proxy (`http://127.0.0.1:<port>`),
+ * in-client Cloud MCP OAuth completes against `https://apps.open-design.ai` (or staging).
+ * Mirroring only OpenDesign session cookies onto the parent loopback dev URL gives dev testing
+ * the exact same shared-session login experience that production Electron already has natively.
+ * Strict no-op in production or for non-loopback parent URLs.
+ */
+export async function mirrorDevSessionCookiesToLoopback(
+  profileSession: Session,
+  parentUrlRaw: string,
+  allowStagingHost: boolean,
+): Promise<boolean> {
+  if (!allowStagingHost) return false;
+  let target: URL;
+  try {
+    target = new URL(parentUrlRaw);
+  } catch {
+    // fail-open: ignore unparseable or blank parent URL when deciding dev cookie mirroring
+    return false;
+  }
+  if (target.protocol !== "http:" || (target.hostname !== "127.0.0.1" && target.hostname !== "localhost")) {
+    return false;
+  }
+
+  const sourceUrls = ["https://apps.open-design.ai"];
+  const staging = stagingStudioOrigin();
+  if (staging && !sourceUrls.includes(staging)) {
+    sourceUrls.push(staging);
+  }
+
+  let mirrored = false;
+  for (const sourceUrl of sourceUrls) {
+    try {
+      const cookies = await profileSession.cookies.get({ url: sourceUrl });
+      for (const cookie of cookies) {
+        if (!DEV_SESSION_COOKIE_NAME_RE.test(cookie.name) || !cookie.value) continue;
+        await profileSession.cookies.set({
+          url: target.origin,
+          name: cookie.name,
+          value: cookie.value,
+          path: cookie.path || "/",
+          httpOnly: cookie.httpOnly ?? true,
+          secure: false,
+          sameSite: "lax",
+          ...(typeof cookie.expirationDate === "number" ? { expirationDate: cookie.expirationDate } : {}),
+        });
+        mirrored = true;
+      }
+    } catch {
+      // fail-open: dev cookie mirroring is best-effort and never blocks OAuth completion
+    }
+  }
+  return mirrored;
+}
+
 export interface OpenInClientOAuthWindowOptions {
   readonly parent: BrowserWindow | null;
   readonly profileSession: Session;
@@ -175,8 +232,11 @@ export function openInClientOAuthWindow(options: OpenInClientOAuthWindowOptions)
   view.on("did-navigate", (_event, url) => {
     if (classifyAuthorizeUrl(url, redirectOrigin, redirectPath, true, allowStagingHost) === "callback") {
       reachedCallback = true;
-      // Close shortly after the loopback callback finishes so the user returns directly to Settings.
-      setTimeout(closeWindow, 250).unref();
+      const parentUrl = parent && !parent.isDestroyed() ? parent.webContents.getURL() : "";
+      void mirrorDevSessionCookiesToLoopback(profileSession, parentUrl, allowStagingHost).finally(() => {
+        // Close shortly after the loopback callback finishes so the user returns directly to Studio.
+        setTimeout(closeWindow, 250).unref();
+      });
     }
   });
 

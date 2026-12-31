@@ -1367,10 +1367,10 @@ button.om-app-brand {
   flex-shrink: 0;
   border: 0;
   border-radius: var(--motion-radius-full);
-  padding: 1px var(--motion-space-6);
+  padding: 3px var(--motion-space-6);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-medium);
-  line-height: 1.45;
+  line-height: 1;
   white-space: nowrap;
   background: color-mix(in srgb, var(--motion-text) 7%, transparent);
   color: var(--motion-muted);

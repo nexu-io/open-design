@@ -403,10 +403,10 @@
   white-space: nowrap;
   border: 0;
   border-radius: var(--motion-radius-full);
-  padding: 1px var(--motion-space-6);
+  padding: 3px var(--motion-space-6);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-medium);
-  line-height: 1.45;
+  line-height: 1;
   background: color-mix(in srgb, var(--motion-text) 7%, transparent);
   color: var(--motion-muted);
 }
@@ -1577,13 +1577,14 @@ button.om-sa-stream-title:hover:not(:disabled) {
   justify-content: flex-start;
   align-items: center;
   gap: var(--motion-space-6);
-  padding: 3px var(--motion-space-6);
+  padding: 5px var(--motion-space-6);
   border: 0;
   border-radius: var(--motion-radius-sm);
   background: transparent;
   text-align: left;
   cursor: pointer;
   font-size: var(--motion-text-xs);
+  line-height: 1;
   color: var(--motion-muted);
   transition: background var(--motion-duration-fast) var(--motion-ease-out);
 }
@@ -1759,12 +1760,13 @@ button.om-sa-stream-title:hover:not(:disabled) {
   align-items: center;
   flex-shrink: 0;
   gap: 4px;
-  padding: 2px var(--motion-space-8);
+  padding: 4px var(--motion-space-8);
   border-radius: var(--motion-radius-sm);
   background: var(--motion-accent-soft);
   color: var(--motion-accent);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-semibold);
+  line-height: 1;
 }
 
 .om-sa-tool-body {
@@ -2340,23 +2342,26 @@ button.om-sa-stream-title:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: var(--motion-space-20);
+  height: var(--motion-space-20);
   border-radius: var(--motion-radius-sm);
   flex: 0 0 auto;
   overflow: hidden;
 }
 
-.om-sa-model-avatar .om-avatar {
-  width: 18px;
-  height: 18px;
+.om-sa-model-avatar .om-avatar,
+[data-motion-studio] .om-sa-model-avatar .om-avatar {
+  width: var(--motion-space-18);
+  height: var(--motion-space-18);
   border-radius: var(--motion-radius-xs);
   border: 0;
 }
 
-.om-sa-model-avatar .om-provider-avatar[data-mark="true"] img:not([data-padded]) {
+.om-sa-model-avatar .om-provider-avatar[data-mark="true"] img,
+[data-motion-studio] .om-sa-model-avatar .om-provider-avatar[data-mark="true"] img {
   width: var(--motion-space-16);
   height: var(--motion-space-16);
+  object-fit: contain;
 }
 
 .om-sa-model-trigger-name {
@@ -2549,17 +2554,25 @@ button.om-sa-stream-title:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: var(--motion-space-20);
+  height: var(--motion-space-20);
   border-radius: var(--motion-radius-xs);
   overflow: hidden;
 }
 
-.om-sa-model-rail-avatar .om-avatar {
-  width: 18px;
-  height: 18px;
+.om-sa-model-rail-avatar .om-avatar,
+[data-motion-studio] .om-sa-model-rail-avatar .om-avatar {
+  width: var(--motion-space-20);
+  height: var(--motion-space-20);
   border-radius: var(--motion-radius-xs);
   border: 0;
+}
+
+.om-sa-model-rail-avatar .om-provider-avatar[data-mark="true"] img,
+[data-motion-studio] .om-sa-model-rail-avatar .om-provider-avatar[data-mark="true"] img {
+  width: var(--motion-space-18);
+  height: var(--motion-space-18);
+  object-fit: contain;
 }
 
 .om-sa-model-col {
@@ -2663,6 +2676,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   color: var(--motion-text);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-medium);
+  line-height: 1;
   transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
 }
 
@@ -2809,7 +2823,8 @@ button.om-sa-stream-title:hover:not(:disabled) {
   align-items: center;
   gap: 3px;
   font-size: var(--motion-text-xs);
-  padding: 1px 6px;
+  line-height: 1;
+  padding: 3px 6px;
   border-radius: 999px;
   background: var(--motion-inset);
   color: var(--motion-muted);
@@ -3031,6 +3046,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   color: var(--motion-muted);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-medium);
+  line-height: 1;
   white-space: nowrap;
   transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
 }
@@ -8439,13 +8455,14 @@ button.om-sa-stream-title:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px var(--motion-space-8);
+  padding: 6px var(--motion-space-8);
   border-radius: var(--motion-radius-full);
   border: 1px solid var(--motion-border-subtle);
   background: transparent;
   color: var(--motion-muted);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-medium);
+  line-height: 1;
   max-width: 180px;
 }
 
@@ -8674,13 +8691,14 @@ button.om-sa-stream-title:hover:not(:disabled) {
 .om-sa-exit-pill {
   display: inline-flex;
   align-items: center;
-  padding: 1px var(--motion-space-6);
+  padding: 3px var(--motion-space-6);
   border-radius: var(--motion-radius-xs);
   border: 0;
   background: color-mix(in srgb, var(--motion-danger) 12%, transparent);
   color: var(--motion-danger);
   font-family: var(--motion-font-mono);
   font-size: var(--motion-text-xs);
+  line-height: 1;
   flex-shrink: 0;
 }
 
@@ -8845,11 +8863,12 @@ button.om-sa-stream-title:hover:not(:disabled) {
   gap: var(--motion-space-8);
   flex: 1 1 auto;
   min-width: 0;
-  padding: 6px var(--motion-space-6);
+  padding: 7px var(--motion-space-6);
   border: 0;
   border-radius: var(--motion-radius-md);
   background: transparent;
   font-size: var(--motion-text-xs);
+  line-height: 1;
   color: var(--motion-muted);
   transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
 }
@@ -8895,6 +8914,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   border-radius: var(--motion-radius-md);
   background: transparent;
   font-size: var(--motion-text-xs);
+  line-height: 1;
   color: var(--motion-muted);
   white-space: nowrap;
   flex-shrink: 0;
@@ -8956,9 +8976,10 @@ button.om-sa-stream-title:hover:not(:disabled) {
   flex: 1 1 auto;
   min-width: 0;
   justify-content: flex-start;
-  padding: 5px var(--motion-space-4);
+  padding: 6px var(--motion-space-4);
   border: 0;
   font-size: var(--motion-text-xs);
+  line-height: 1;
   color: var(--motion-text);
   background: transparent;
 }
@@ -9148,12 +9169,13 @@ button.om-sa-stream-title:hover:not(:disabled) {
   gap: var(--motion-space-6);
   max-width: 100%;
   min-width: 0;
-  padding: 4px var(--motion-space-6);
+  padding: 5px var(--motion-space-6);
   border: 0;
   border-radius: var(--motion-radius-md);
   background: transparent;
   color: var(--motion-dim);
   font-size: 11px;
+  line-height: 1;
   transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
 }
 
@@ -9849,6 +9871,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   color: var(--motion-text);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-medium);
+  line-height: 1;
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
@@ -12308,7 +12331,9 @@ button.om-sa-stream-title:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: var(--motion-space-6);
+  padding: var(--motion-space-4) var(--motion-space-8);
   border: 0;
+  line-height: 1;
   background: var(--motion-inset);
   color: var(--motion-muted);
 }
@@ -12737,6 +12762,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   color: var(--motion-strong);
   font-size: var(--motion-text-sm);
   font-weight: var(--motion-weight-medium);
+  line-height: 1;
   white-space: nowrap;
   flex-shrink: 0;
   box-sizing: border-box;
@@ -12798,6 +12824,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   white-space: normal;
   overflow-wrap: anywhere;
   height: auto;
+  line-height: 1.35;
   padding-block: var(--motion-space-6);
 }
 

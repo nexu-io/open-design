@@ -12,6 +12,7 @@ import {
   LegacyConfigScanSummarySchema,
   LocalAgentBootstrapSnapshotSchema,
   LocalAgentCliStatusSchema,
+  LocalAgentContextTagSchema,
   LocalAgentProviderIdSchema,
   LocalAgentSessionDetailSchema,
   LocalAgentSessionSchema,
@@ -28,6 +29,7 @@ import {
   type LegacyConfigScanSummary,
   type LocalAgentBootstrapSnapshot,
   type LocalAgentCliStatus,
+  type LocalAgentContextTag,
   type LocalAgentProviderId,
   type LocalAgentSession,
   type LocalAgentSessionDetail,
@@ -85,7 +87,7 @@ export function registerLocalAgentCapabilities(
       rateLimitClass: "standard",
       inputSchema: EmptyInputSchema,
       outputSchema: z.array(LocalAgentCliStatusSchema),
-      handle: async () => runtime.detectProviders(),
+      handle: async () => runtime.detectProviders({ forceRefresh: true }),
     }, consumeAuthorizedCall),
   );
 
@@ -142,6 +144,24 @@ export function registerLocalAgentCapabilities(
   );
 
   transport.register(
+    defineCapability<
+      { readonly sessionId: string; readonly title: string },
+      LocalAgentSession | null,
+      AuthorizedCall<{ readonly sessionId: string; readonly title: string }>
+    >({
+      name: "localAgent.sessions.rename",
+      allowedRoles: ["local-agent-workbench"],
+      rateLimitClass: "standard",
+      inputSchema: z.strictObject({
+        sessionId: z.string().min(1).max(128),
+        title: z.string().min(1).max(200),
+      }),
+      outputSchema: LocalAgentSessionSchema.nullable(),
+      handle: async ({ input }) => runtime.renameSession(input.sessionId, input.title),
+    }, consumeAuthorizedCall),
+  );
+
+  transport.register(
     defineCapability<{ readonly sessionId: string }, { readonly ok: boolean }, AuthorizedCall<{ readonly sessionId: string }>>({
       name: "localAgent.sessions.delete",
       allowedRoles: ["local-agent-workbench"],
@@ -160,17 +180,25 @@ export function registerLocalAgentCapabilities(
       {
         readonly sessionId: string;
         readonly content: string;
+        readonly displayText?: string | undefined;
+        readonly contextTags?: readonly LocalAgentContextTag[] | undefined;
         readonly providerId?: LocalAgentProviderId | undefined;
         readonly model?: string | undefined;
+        readonly reasoning?: string | undefined;
         readonly textProviderConfigId?: string | undefined;
+        readonly skipCloudMcp?: boolean | undefined;
       },
       { readonly turnId: string; readonly userMessageId: string; readonly assistantMessageId: string },
       AuthorizedCall<{
         readonly sessionId: string;
         readonly content: string;
+        readonly displayText?: string | undefined;
+        readonly contextTags?: readonly LocalAgentContextTag[] | undefined;
         readonly providerId?: LocalAgentProviderId | undefined;
         readonly model?: string | undefined;
+        readonly reasoning?: string | undefined;
         readonly textProviderConfigId?: string | undefined;
+        readonly skipCloudMcp?: boolean | undefined;
       }>
     >({
       name: "localAgent.turn.send",
@@ -179,9 +207,13 @@ export function registerLocalAgentCapabilities(
       inputSchema: z.strictObject({
         sessionId: z.string().min(1).max(128),
         content: z.string().min(1).max(60_000),
+        displayText: z.string().max(60_000).optional(),
+        contextTags: z.array(LocalAgentContextTagSchema).max(24).optional(),
         providerId: LocalAgentProviderIdSchema.optional(),
         model: z.string().max(200).optional(),
+        reasoning: z.string().max(40).optional(),
         textProviderConfigId: z.string().max(64).optional(),
+        skipCloudMcp: z.boolean().optional(),
       }),
       outputSchema: z.strictObject({
         turnId: z.string().min(1),
@@ -193,13 +225,20 @@ export function registerLocalAgentCapabilities(
   );
 
   transport.register(
-    defineCapability<Record<string, never>, { readonly aborted: boolean }, AuthorizedCall<Record<string, never>>>({
+    defineCapability<
+      { readonly sessionId?: string | undefined; readonly turnId?: string | undefined },
+      { readonly aborted: boolean },
+      AuthorizedCall<{ readonly sessionId?: string | undefined; readonly turnId?: string | undefined }>
+    >({
       name: "localAgent.turn.abort",
       allowedRoles: ["local-agent-workbench"],
       rateLimitClass: "standard",
-      inputSchema: EmptyInputSchema,
+      inputSchema: z.strictObject({
+        sessionId: z.string().min(1).max(128).optional(),
+        turnId: z.string().min(1).max(128).optional(),
+      }),
       outputSchema: z.strictObject({ aborted: z.boolean() }),
-      handle: async () => ({ aborted: runtime.abortActiveTurn() }),
+      handle: async ({ input }) => ({ aborted: await runtime.abortTurn(input) }),
     }, consumeAuthorizedCall),
   );
 

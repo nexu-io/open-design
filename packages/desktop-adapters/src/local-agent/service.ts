@@ -12,24 +12,28 @@ import type {
   ByokTextProviderSummary,
   CloudMcpAuthStatus,
   LegacyConfigScanSummary,
+  LocalAgentActiveTurnSummary,
   LocalAgentBootstrapSnapshot,
   LocalAgentCliStatus,
+  LocalAgentContextTag,
   LocalAgentMessage,
   LocalAgentProviderId,
   LocalAgentSession,
   LocalAgentSessionDetail,
+  LocalAgentToolCall,
   MediaRoutingMode,
   NormalizedAgentEvent,
 } from "@open-design/bridge-contract";
 import {
   createInitialLocalAgentTurnState,
   reduceLocalAgentEvent,
+  requestLocalAgentAbort,
   shouldAbortLocalAgentOnSessionChange,
   type LocalAgentTurnState,
 } from "@open-design/desktop-core";
 import { readLocalAgentEnv } from "../os-security/local-agent-env.js";
 import { buildSecretBinding, type LocalAgentSecretVault, maskSecret } from "../os-security/secret-vault.js";
-import { redactSensitiveText } from "../redaction/redact.js";
+import { truncateRedacted } from "../redaction/redact.js";
 import {
   parseLegacyImportPayload,
   readEnvMediaKey,
@@ -60,6 +64,7 @@ import {
   BYOK_TEXT_PROVIDER_PRESETS,
   getMediaPreset,
 } from "./presets.js";
+import { buildConversationHistoryDigest, buildLocalAgentInstructions } from "./instructions.js";
 import { probeClaudeCli, runClaudeTurn } from "./providers/claude.js";
 import { probeCodexCli, runCodexTurn } from "./providers/codex.js";
 import { runPiByokTurn } from "./providers/pi-byok.js";
@@ -82,9 +87,40 @@ export interface LocalAgentRuntimeOptions {
 export interface SendMessageInput {
   readonly sessionId: string;
   readonly content: string;
+  readonly displayText?: string | undefined;
+  readonly contextTags?: readonly LocalAgentContextTag[] | undefined;
   readonly providerId?: LocalAgentProviderId | undefined;
   readonly model?: string | undefined;
+  readonly reasoning?: string | undefined;
   readonly textProviderConfigId?: string | undefined;
+  readonly skipCloudMcp?: boolean | undefined;
+}
+
+export interface AbortTurnInput {
+  readonly sessionId?: string | undefined;
+  readonly turnId?: string | undefined;
+}
+
+interface ActiveTurnRecord {
+  readonly sessionId: string;
+  readonly turnId: string;
+  readonly messageId: string;
+  readonly abortController: AbortController;
+  readonly settledPromise: Promise<void>;
+  readonly resolveSettled: () => void;
+  phase: "running" | "awaiting_approval" | "aborting";
+}
+
+function finalizeToolCallsForPersistence(
+  toolCalls: readonly LocalAgentToolCall[],
+  terminalStatus: "completed" | "failed",
+  finishedAtMs: number,
+): readonly LocalAgentToolCall[] {
+  return toolCalls.map((tc) =>
+    tc.status === "running"
+      ? { ...tc, status: terminalStatus, finishedAtMs: tc.finishedAtMs ?? finishedAtMs }
+      : tc,
+  );
 }
 
 export interface LegacyImportResult {
@@ -118,10 +154,22 @@ export class LocalAgentRuntime {
 
   private readonly listeners = new Set<(event: NormalizedAgentEvent) => void>();
   private readonly turnStates = new Map<string, LocalAgentTurnState>();
-  private activeAbort: AbortController | null = null;
+  private readonly sessionToolFingerprints = new Map<string, string>();
+  private readonly staleThreadSessions = new Set<string>();
+  private readonly skipCloudMcpSessions = new Set<string>();
+  private activeTurnRecord: ActiveTurnRecord | null = null;
   private activeTurnState: LocalAgentTurnState = createInitialLocalAgentTurnState();
   private lastAccountId: string | null = null;
   private disposed = false;
+  private cachedCliProviders: {
+    readonly atMs: number;
+    readonly claude: LocalAgentCliStatus;
+    readonly codex: LocalAgentCliStatus;
+  } | null = null;
+  private cliProbeInFlight: Promise<{
+    readonly claude: LocalAgentCliStatus;
+    readonly codex: LocalAgentCliStatus;
+  }> | null = null;
 
   public constructor(options: LocalAgentRuntimeOptions) {
     this.dataRoot = options.dataRoot;
@@ -168,7 +216,7 @@ export class LocalAgentRuntime {
 
   public async dispose(): Promise<void> {
     this.disposed = true;
-    this.abortActiveTurn();
+    await this.abortTurn();
     await this.relay.stop();
     this.store.close();
     if (this.transportFetch && getDefaultHttpTransportFetch() === this.transportFetch) {
@@ -184,7 +232,18 @@ export class LocalAgentRuntime {
   }
 
   public isTurnActive(): boolean {
-    return this.activeAbort !== null;
+    return this.activeTurnRecord !== null;
+  }
+
+  public getActiveTurnSummary(): LocalAgentActiveTurnSummary | null {
+    const rec = this.activeTurnRecord;
+    if (!rec) return null;
+    return {
+      sessionId: rec.sessionId,
+      turnId: rec.turnId,
+      messageId: rec.messageId,
+      phase: rec.phase,
+    };
   }
 
   public getActiveTurnState(): LocalAgentTurnState {
@@ -214,9 +273,12 @@ export class LocalAgentRuntime {
     });
     this.lastAccountId = input.nextAccountId;
     if (shouldAbort) {
-      this.abortActiveTurn();
+      await this.abortTurn();
       this.relay.resetAccountState();
       this.oauthClient.resetAccountState();
+      this.sessionToolFingerprints.clear();
+      this.staleThreadSessions.clear();
+      this.skipCloudMcpSessions.clear();
     }
     return shouldAbort;
   }
@@ -227,7 +289,7 @@ export class LocalAgentRuntime {
 
   public async setExecutionMode(mode: AgentExecutionMode): Promise<AgentExecutionMode> {
     if (mode === "cloud") {
-      this.abortActiveTurn();
+      await this.abortTurn();
     }
     this.store.saveSettings({ agentExecutionMode: mode });
     await this.setModeCallback?.(mode);
@@ -235,7 +297,7 @@ export class LocalAgentRuntime {
   }
 
   public async getBootstrapSnapshot(): Promise<LocalAgentBootstrapSnapshot> {
-    const { accountKey, accountId } = this.getAccountContext();
+    const { accountId } = this.getAccountContext();
     const [providers, textProviders, mediaProviders, cloudMcp] = await Promise.all([
       this.detectProviders(),
       this.listTextProviders(),
@@ -243,7 +305,7 @@ export class LocalAgentRuntime {
       this.oauthClient.getStatus(),
     ]);
     const settings = this.store.getSettings();
-    const sessions = this.store.listSessions(accountKey);
+    const sessions = this.listSessions();
     const legacyScan = this.scanLegacy().summary;
 
     return {
@@ -256,14 +318,46 @@ export class LocalAgentRuntime {
       defaultMediaProviders: settings.defaultMediaProviders,
       cloudMcp,
       sessions,
+      activeTurn: this.getActiveTurnSummary(),
       legacyScan,
     };
   }
 
-  public async detectProviders(): Promise<readonly LocalAgentCliStatus[]> {
-    const [claude, codex, textProviders] = await Promise.all([
-      probeClaudeCli(),
-      probeCodexCli(),
+  private async probeCliProviders(forceRefresh = false): Promise<{
+    readonly claude: LocalAgentCliStatus;
+    readonly codex: LocalAgentCliStatus;
+  }> {
+    const nowMs = this.now();
+    if (!forceRefresh && this.cachedCliProviders && nowMs - this.cachedCliProviders.atMs < 60_000) {
+      return {
+        claude: this.cachedCliProviders.claude,
+        codex: this.cachedCliProviders.codex,
+      };
+    }
+    if (!forceRefresh && this.cliProbeInFlight) {
+      return this.cliProbeInFlight;
+    }
+    const probeTask = (async () => {
+      const [claude, codex] = await Promise.all([probeClaudeCli(), probeCodexCli()]);
+      this.cachedCliProviders = { atMs: this.now(), claude, codex };
+      return { claude, codex };
+    })();
+    if (!forceRefresh) {
+      this.cliProbeInFlight = probeTask.finally(() => {
+        if (this.cliProbeInFlight === probeTask) {
+          this.cliProbeInFlight = null;
+        }
+      });
+      return this.cliProbeInFlight;
+    }
+    return probeTask;
+  }
+
+  public async detectProviders(options?: {
+    readonly forceRefresh?: boolean | undefined;
+  }): Promise<readonly LocalAgentCliStatus[]> {
+    const [{ claude, codex }, textProviders] = await Promise.all([
+      this.probeCliProviders(options?.forceRefresh === true),
       this.listTextProviders(),
     ]);
     const configuredText = textProviders.filter((p) => p.updatedAtMs > 0 && (!p.requiresApiKey || p.hasApiKey));
@@ -707,6 +801,15 @@ export class LocalAgentRuntime {
     };
   }
 
+  private markExistingThreadsStale(): void {
+    const { accountKey } = this.getAccountContext();
+    for (const s of this.store.listSessions(accountKey)) {
+      if (s.providerThreadId) {
+        this.staleThreadSessions.add(s.sessionId);
+      }
+    }
+  }
+
   public async connectCloudMcp(
     signalOrOptions?: AbortSignal | { readonly signal?: AbortSignal | undefined; readonly forceSystemBrowser?: boolean | undefined },
   ): Promise<CloudMcpAuthStatus> {
@@ -715,17 +818,28 @@ export class LocalAgentRuntime {
         ? signalOrOptions
         : signalOrOptions?.signal;
     await this.oauthClient.connectInteractive(signalOrOptions);
+    this.relay.notifyAuthStateChanged();
+    this.skipCloudMcpSessions.clear();
+    this.markExistingThreadsStale();
     await this.relay.listAvailableTools(signal);
     return this.oauthClient.getStatus();
   }
 
   public async disconnectCloudMcp(): Promise<CloudMcpAuthStatus> {
     this.relay.resetAccountState();
+    this.markExistingThreadsStale();
     return this.oauthClient.disconnect();
   }
 
   public listSessions(): readonly LocalAgentSession[] {
-    return this.store.listSessions(this.getAccountContext().accountKey);
+    const sessions = this.store.listSessions(this.getAccountContext().accountKey);
+    const active = this.activeTurnRecord;
+    if (!active) return sessions;
+    return sessions.map((session) =>
+      session.sessionId === active.sessionId
+        ? { ...session, state: "running", lastTurnId: active.turnId }
+        : session,
+    );
   }
 
   public createSession(input?: {
@@ -753,17 +867,87 @@ export class LocalAgentRuntime {
     const { accountKey } = this.getAccountContext();
     const session = this.store.getSession(accountKey, sessionId);
     if (!session) return null;
-    const messages = this.store.listMessages(sessionId);
-    return { session, messages };
+    const rawMessages = this.store.listMessages(sessionId);
+    const active = this.activeTurnRecord;
+    const isActiveForSession = active !== null && active.sessionId === sessionId;
+    const liveTurnState = isActiveForSession ? this.turnStates.get(active.turnId) : undefined;
+
+    const messages =
+      isActiveForSession && liveTurnState
+        ? rawMessages.map((msg) => {
+            if (msg.messageId !== active.messageId || msg.status !== "streaming") return msg;
+            return {
+              ...msg,
+              content: liveTurnState.text || msg.content,
+              ...(liveTurnState.reasoning
+                ? { reasoning: liveTurnState.reasoning }
+                : msg.reasoning
+                  ? { reasoning: msg.reasoning }
+                  : {}),
+              ...(liveTurnState.toolCalls.length > 0
+                ? { toolCalls: liveTurnState.toolCalls }
+                : msg.toolCalls
+                  ? { toolCalls: msg.toolCalls }
+                  : {}),
+              ...(liveTurnState.artifacts.length > 0
+                ? { artifacts: liveTurnState.artifacts }
+                : msg.artifacts
+                  ? { artifacts: msg.artifacts }
+                  : {}),
+            };
+          })
+        : rawMessages;
+
+    const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+    const derivedState: LocalAgentSession["state"] = isActiveForSession
+      ? "running"
+      : lastAssistant?.status === "streaming"
+        ? "running"
+        : lastAssistant?.status === "failed"
+          ? "failed"
+          : lastAssistant?.status === "aborted"
+            ? "cancelled"
+            : "idle";
+    const lastTurnId = isActiveForSession
+      ? active.turnId
+      : messages.length > 0
+        ? messages[messages.length - 1]?.messageId
+        : undefined;
+
+    const enrichedSession: LocalAgentSession = {
+      ...session,
+      state: derivedState,
+      messageCount: messages.length,
+      ...(lastTurnId ? { lastTurnId } : {}),
+    };
+    return { session: enrichedSession, messages };
+  }
+
+  public renameSession(sessionId: string, title: string): LocalAgentSession | null {
+    const trimmed = title.trim();
+    if (!trimmed) {
+      throw new Error("Session title cannot be empty");
+    }
+    const { accountKey } = this.getAccountContext();
+    const renamed = this.store.renameSession(accountKey, sessionId, trimmed.slice(0, 200), this.now());
+    if (!renamed) return null;
+    const active = this.activeTurnRecord;
+    if (active && active.sessionId === renamed.sessionId) {
+      return { ...renamed, state: "running", lastTurnId: active.turnId };
+    }
+    return renamed;
   }
 
   public deleteSession(sessionId: string): void {
     const { accountKey } = this.getAccountContext();
     const session = this.store.getSession(accountKey, sessionId);
     if (!session) return;
-    if (this.activeTurnState.sessionId === session.sessionId) {
+    if (this.activeTurnRecord?.sessionId === session.sessionId) {
       this.abortActiveTurn();
     }
+    this.sessionToolFingerprints.delete(session.sessionId);
+    this.staleThreadSessions.delete(session.sessionId);
+    this.skipCloudMcpSessions.delete(session.sessionId);
     this.store.deleteSession(accountKey, session.sessionId);
     const codexHomes = resolve(this.dataRoot, "local-agent", "codex-homes");
     const sessionHome = resolve(codexHomes, session.sessionId);
@@ -778,10 +962,35 @@ export class LocalAgentRuntime {
   }
 
   public abortActiveTurn(): boolean {
-    if (!this.activeAbort) return false;
-    this.activeAbort.abort();
-    this.activeAbort = null;
+    const record = this.activeTurnRecord;
+    if (!record) return false;
+    record.phase = "aborting";
+    this.activeTurnState = requestLocalAgentAbort(this.activeTurnState);
+    record.abortController.abort();
     this.relay.revokeNonce();
+    return true;
+  }
+
+  public async abortTurn(target?: AbortTurnInput): Promise<boolean> {
+    const record = this.activeTurnRecord;
+    if (!record) return false;
+    if (target?.sessionId && record.sessionId !== target.sessionId) {
+      return false;
+    }
+    if (target?.turnId && record.turnId !== target.turnId) {
+      return false;
+    }
+    record.phase = "aborting";
+    this.activeTurnState = requestLocalAgentAbort(this.activeTurnState);
+    record.abortController.abort();
+    this.relay.revokeNonce();
+    await Promise.race([
+      record.settledPromise,
+      new Promise<void>((resolveWait) => {
+        const timer = setTimeout(resolveWait, 2500);
+        timer.unref();
+      }),
+    ]);
     return true;
   }
 
@@ -790,8 +999,10 @@ export class LocalAgentRuntime {
     readonly userMessageId: string;
     readonly assistantMessageId: string;
   }> {
-    if (this.activeAbort) {
-      throw new Error("A local agent turn is already running. Abort it before starting another.");
+    if (this.activeTurnRecord) {
+      throw new Error(
+        `A local agent turn is already running in session ${this.activeTurnRecord.sessionId}. Stop it before starting another.`,
+      );
     }
     const { accountKey } = this.getAccountContext();
     const session = this.store.getSession(accountKey, input.sessionId);
@@ -803,20 +1014,38 @@ export class LocalAgentRuntime {
       throw new Error("Message content cannot be empty");
     }
 
+    const displayText = input.displayText?.trim() || undefined;
+    const contextTags = input.contextTags && input.contextTags.length > 0 ? input.contextTags : undefined;
+
+    if (input.skipCloudMcp === true) {
+      this.skipCloudMcpSessions.add(session.sessionId);
+    } else if (input.skipCloudMcp === false) {
+      this.skipCloudMcpSessions.delete(session.sessionId);
+    }
+    const skipCloudMcp = this.skipCloudMcpSessions.has(session.sessionId);
+
     const providerId = input.providerId ?? session.providerId;
     const model = input.model ?? session.model;
     const textProviderConfigId = input.textProviderConfigId ?? session.textProviderConfigId;
+    const providerChanged =
+      session.providerId !== providerId ||
+      (providerId === "pi-byok" &&
+        Boolean(textProviderConfigId && session.textProviderConfigId && textProviderConfigId !== session.textProviderConfigId));
     const nowMs = this.now();
 
     const historyBefore = this.store.listMessages(session.sessionId);
     const shouldAutoTitle = historyBefore.length === 0 && session.title === "New Local Agent Session";
-    const nextTitle = shouldAutoTitle ? prompt.slice(0, 48) : session.title;
+    const titleSource = displayText ?? prompt;
+    const nextTitle = shouldAutoTitle ? titleSource.slice(0, 48) : session.title;
     const updatedSession: LocalAgentSession = {
-      ...session,
+      sessionId: session.sessionId,
+      accountKey: session.accountKey,
       title: nextTitle,
       providerId,
       model,
       ...(textProviderConfigId ? { textProviderConfigId } : {}),
+      ...(!providerChanged && session.providerThreadId ? { providerThreadId: session.providerThreadId } : {}),
+      createdAtMs: session.createdAtMs,
       updatedAtMs: nowMs,
     };
     this.store.upsertSession(updatedSession);
@@ -830,6 +1059,8 @@ export class LocalAgentRuntime {
       sessionId: session.sessionId,
       role: "user",
       content: prompt,
+      ...(displayText ? { displayText } : {}),
+      ...(contextTags ? { contextTags } : {}),
       status: "completed",
       createdAtMs: nowMs,
     });
@@ -843,7 +1074,20 @@ export class LocalAgentRuntime {
     });
 
     const abortController = new AbortController();
-    this.activeAbort = abortController;
+    let resolveSettled = (): void => undefined;
+    const settledPromise = new Promise<void>((resolvePromise) => {
+      resolveSettled = resolvePromise;
+    });
+    const record: ActiveTurnRecord = {
+      sessionId: session.sessionId,
+      turnId,
+      messageId: assistantMessageId,
+      abortController,
+      settledPromise,
+      resolveSettled,
+      phase: "running",
+    };
+    this.activeTurnRecord = record;
 
     let relayNonce: string;
     try {
@@ -852,12 +1096,14 @@ export class LocalAgentRuntime {
         sessionId: session.sessionId,
         turnId,
         messageId: assistantMessageId,
+        skipCloudMcp,
       });
     } catch (error) {
-      if (this.activeAbort === abortController) {
-        this.activeAbort = null;
+      if (this.activeTurnRecord === record) {
+        this.activeTurnRecord = null;
       }
-      const errMsg = redactSensitiveText(error instanceof Error ? error.message : "Failed to start local relay");
+      record.resolveSettled();
+      const errMsg = truncateRedacted(error instanceof Error ? error.message : "Failed to start local relay", 1000);
       if (!this.disposed) {
         this.store.upsertMessage({
           messageId: assistantMessageId,
@@ -879,7 +1125,7 @@ export class LocalAgentRuntime {
       turnId,
       messageId: assistantMessageId,
       providerId,
-      ...(session.providerThreadId ? { providerThreadId: session.providerThreadId } : {}),
+      ...(updatedSession.providerThreadId ? { providerThreadId: updatedSession.providerThreadId } : {}),
     });
 
     void this.executeTurnAsync({
@@ -887,12 +1133,15 @@ export class LocalAgentRuntime {
       historyBefore,
       prompt,
       providerId,
+      providerChanged,
+      skipCloudMcp,
       model,
+      reasoning: input.reasoning,
       textProviderConfigId,
       turnId,
       assistantMessageId,
       relayNonce,
-      abortController,
+      record,
     });
 
     return { turnId, userMessageId, assistantMessageId };
@@ -903,36 +1152,71 @@ export class LocalAgentRuntime {
     readonly historyBefore: readonly LocalAgentMessage[];
     readonly prompt: string;
     readonly providerId: LocalAgentProviderId;
+    readonly providerChanged: boolean;
+    readonly skipCloudMcp: boolean;
     readonly model: string;
+    readonly reasoning?: string | undefined;
     readonly textProviderConfigId?: string | undefined;
     readonly turnId: string;
     readonly assistantMessageId: string;
     readonly relayNonce: string;
-    readonly abortController: AbortController;
+    readonly record: ActiveTurnRecord;
   }): Promise<void> {
     const {
       session,
       historyBefore,
       prompt,
       providerId,
+      providerChanged,
+      skipCloudMcp,
       model,
+      reasoning,
       textProviderConfigId,
       turnId,
       assistantMessageId,
       relayNonce,
-      abortController,
+      record,
     } = args;
+    const { abortController } = record;
 
     try {
-      let nextThreadId = session.providerThreadId;
+      const availableTools = await this.relay.listAvailableTools(abortController.signal, { skipCloudMcp });
+      const toolNames = availableTools.map((tool) => tool.name).sort();
+      const toolFingerprint = `${skipCloudMcp ? "local-only:" : "full:"}${toolNames.join(",")}`;
+      const byokMediaAvailable = toolNames.includes("opendesign_byok_media_generate");
+      const cloudMcpConnected = !skipCloudMcp && toolNames.some((name) => name !== "opendesign_byok_media_generate");
+      const systemInstructions = buildLocalAgentInstructions({
+        providerId,
+        cloudMcpConnected,
+        byokMediaAvailable,
+        toolNames,
+      });
+
+      const prevFingerprint = this.sessionToolFingerprints.get(session.sessionId);
+      const toolsChanged =
+        Boolean(session.providerThreadId) &&
+        (this.staleThreadSessions.has(session.sessionId) ||
+          (prevFingerprint !== undefined && prevFingerprint !== toolFingerprint));
+      const mustResetCliThread = providerChanged || toolsChanged;
+      const effectiveResumeThreadId = mustResetCliThread ? undefined : session.providerThreadId;
+      const carryHistory = (mustResetCliThread || !effectiveResumeThreadId) && historyBefore.length > 0;
+      const carryReason = providerChanged
+        ? "Switched local agent engine mid-conversation; continue seamlessly from the prior context below."
+        : undefined;
+      const carriedDigest = carryHistory ? buildConversationHistoryDigest(historyBefore, carryReason) : "";
+      const effectiveCliPrompt = carriedDigest ? `${carriedDigest}\n\n${prompt}` : prompt;
+
+      let nextThreadId = effectiveResumeThreadId;
       if (providerId === "claude") {
         const res = await runClaudeTurn({
           sessionId: session.sessionId,
           turnId,
           messageId: assistantMessageId,
-          prompt,
+          prompt: effectiveCliPrompt,
+          instructions: systemInstructions,
           model,
-          resumeThreadId: session.providerThreadId,
+          reasoning,
+          resumeThreadId: effectiveResumeThreadId,
           cwd: this.cwd,
           relayUrl: this.relay.getRelayUrl(),
           relayNonce,
@@ -945,9 +1229,11 @@ export class LocalAgentRuntime {
           sessionId: session.sessionId,
           turnId,
           messageId: assistantMessageId,
-          prompt,
+          prompt: effectiveCliPrompt,
+          instructions: systemInstructions,
           model,
-          resumeThreadId: session.providerThreadId,
+          reasoning,
+          resumeThreadId: effectiveResumeThreadId,
           sessionHomeDir: join(this.dataRoot, "local-agent", "codex-homes", session.sessionId),
           cwd: this.cwd,
           relayUrl: this.relay.getRelayUrl(),
@@ -964,33 +1250,39 @@ export class LocalAgentRuntime {
           messageId: assistantMessageId,
           history: historyBefore,
           userPrompt: prompt,
+          systemInstructions,
+          skipCloudMcp,
           provider: resolvedProvider,
           relay: this.relay,
           signal: abortController.signal,
           onEvent: (ev) => this.emitEvent(ev),
         });
+        nextThreadId = undefined;
       }
+      this.sessionToolFingerprints.set(session.sessionId, toolFingerprint);
+      this.staleThreadSessions.delete(session.sessionId);
 
+      const finishedAtMs = this.now();
       const finalState = this.turnStates.get(turnId) ?? createInitialLocalAgentTurnState();
-      if (!this.disposed && this.store.getSession(session.accountKey, session.sessionId)) {
+      const convergedTools = finalizeToolCallsForPersistence(finalState.toolCalls, "completed", finishedAtMs);
+      const latestSession = !this.disposed ? this.store.getSession(session.accountKey, session.sessionId) : null;
+      if (latestSession) {
         this.store.upsertMessage({
           messageId: assistantMessageId,
           sessionId: session.sessionId,
           role: "assistant",
           content: finalState.text,
           ...(finalState.reasoning ? { reasoning: finalState.reasoning } : {}),
-          ...(finalState.toolCalls.length > 0 ? { toolCalls: finalState.toolCalls } : {}),
+          ...(convergedTools.length > 0 ? { toolCalls: convergedTools } : {}),
           ...(finalState.artifacts.length > 0 ? { artifacts: finalState.artifacts } : {}),
           status: "completed",
-          createdAtMs: this.now(),
+          createdAtMs: finishedAtMs,
         });
-        if (nextThreadId) {
-          this.store.upsertSession({
-            ...session,
-            providerThreadId: nextThreadId,
-            updatedAtMs: this.now(),
-          });
-        }
+        this.store.upsertSession({
+          ...latestSession,
+          ...(nextThreadId ? { providerThreadId: nextThreadId } : {}),
+          updatedAtMs: finishedAtMs,
+        });
       }
       this.emitEvent({
         type: "turn.completed",
@@ -1002,8 +1294,10 @@ export class LocalAgentRuntime {
       const aborted = abortController.signal.aborted;
       const errMsg = aborted
         ? "Turn aborted"
-        : redactSensitiveText(error instanceof Error ? error.message : "Local agent execution failed");
+        : truncateRedacted(error instanceof Error ? error.message : "Local agent execution failed", 1000);
+      const finishedAtMs = this.now();
       const finalState = this.turnStates.get(turnId) ?? createInitialLocalAgentTurnState();
+      const convergedTools = finalizeToolCallsForPersistence(finalState.toolCalls, "failed", finishedAtMs);
       if (!this.disposed && this.store.getSession(session.accountKey, session.sessionId)) {
         this.store.upsertMessage({
           messageId: assistantMessageId,
@@ -1011,11 +1305,11 @@ export class LocalAgentRuntime {
           role: "assistant",
           content: finalState.text,
           ...(finalState.reasoning ? { reasoning: finalState.reasoning } : {}),
-          ...(finalState.toolCalls.length > 0 ? { toolCalls: finalState.toolCalls } : {}),
+          ...(convergedTools.length > 0 ? { toolCalls: convergedTools } : {}),
           ...(finalState.artifacts.length > 0 ? { artifacts: finalState.artifacts } : {}),
           status: aborted ? "aborted" : "failed",
           errorMessage: errMsg,
-          createdAtMs: this.now(),
+          createdAtMs: finishedAtMs,
         });
       }
       this.emitEvent({
@@ -1028,10 +1322,11 @@ export class LocalAgentRuntime {
       });
     } finally {
       this.turnStates.delete(turnId);
-      if (this.activeAbort === abortController) {
-        this.activeAbort = null;
+      if (this.activeTurnRecord === record) {
+        this.activeTurnRecord = null;
       }
       this.relay.revokeNonce(relayNonce);
+      record.resolveSettled();
     }
   }
 

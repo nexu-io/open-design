@@ -7,6 +7,7 @@ import type {
   ByokMediaProviderId,
   ByokTextProtocol,
   LocalAgentArtifact,
+  LocalAgentContextTag,
   LocalAgentMessage,
   LocalAgentProviderId,
   LocalAgentSession,
@@ -114,6 +115,8 @@ export class LocalAgentStore {
             session_id TEXT NOT NULL REFERENCES local_agent_sessions(session_id) ON DELETE CASCADE,
             role TEXT NOT NULL,
             content TEXT NOT NULL,
+            display_text TEXT,
+            context_tags_json TEXT,
             reasoning TEXT,
             tool_calls_json TEXT,
             artifacts_json TEXT,
@@ -171,6 +174,17 @@ export class LocalAgentStore {
               error_message = COALESCE(error_message, 'Interrupted when desktop app closed')
           WHERE status = 'streaming';
         `);
+        const msgCols = new Set(
+          (db.prepare("PRAGMA table_info(local_agent_messages)").all() as Array<{ name: string }>).map(
+            (c) => c.name,
+          ),
+        );
+        if (!msgCols.has("display_text")) {
+          db.exec("ALTER TABLE local_agent_messages ADD COLUMN display_text TEXT");
+        }
+        if (!msgCols.has("context_tags_json")) {
+          db.exec("ALTER TABLE local_agent_messages ADD COLUMN context_tags_json TEXT");
+        }
         return db;
       } catch (err) {
         db.close();
@@ -210,29 +224,48 @@ export class LocalAgentStore {
 
   public listSessions(accountKey: string): LocalAgentSession[] {
     const stmt = this.db.prepare(
-      `SELECT session_id, account_key, title, provider_id, model, text_provider_config_id,
-              provider_thread_id, created_at_ms, updated_at_ms
-       FROM local_agent_sessions
-       WHERE account_key = ?
-       ORDER BY updated_at_ms DESC
+      `SELECT s.session_id, s.account_key, s.title, s.provider_id, s.model, s.text_provider_config_id,
+              s.provider_thread_id, s.created_at_ms, s.updated_at_ms,
+              (SELECT COUNT(*) FROM local_agent_messages m WHERE m.session_id = s.session_id) AS message_count,
+              (SELECT m.message_id FROM local_agent_messages m WHERE m.session_id = s.session_id ORDER BY m.created_at_ms DESC LIMIT 1) AS last_turn_id,
+              (SELECT m.status FROM local_agent_messages m WHERE m.session_id = s.session_id AND m.role = 'assistant' ORDER BY m.created_at_ms DESC LIMIT 1) AS last_assistant_status
+       FROM local_agent_sessions s
+       WHERE s.account_key = ?
+       ORDER BY s.updated_at_ms DESC
        LIMIT 200`,
     );
     const rows = stmt.all(accountKey) as Array<Record<string, unknown>>;
-    return rows.map((row) => ({
-      sessionId: String(row.session_id),
-      accountKey: String(row.account_key),
-      title: String(row.title),
-      providerId: String(row.provider_id) as LocalAgentProviderId,
-      model: String(row.model),
-      ...(typeof row.text_provider_config_id === "string"
-        ? { textProviderConfigId: row.text_provider_config_id }
-        : {}),
-      ...(typeof row.provider_thread_id === "string"
-        ? { providerThreadId: row.provider_thread_id }
-        : {}),
-      createdAtMs: Number(row.created_at_ms),
-      updatedAtMs: Number(row.updated_at_ms),
-    }));
+    return rows.map((row) => {
+      const lastStatus = typeof row.last_assistant_status === "string" ? row.last_assistant_status : null;
+      const state: LocalAgentSession["state"] =
+        lastStatus === "streaming"
+          ? "running"
+          : lastStatus === "failed"
+            ? "failed"
+            : lastStatus === "aborted"
+              ? "cancelled"
+              : "idle";
+      return {
+        sessionId: String(row.session_id),
+        accountKey: String(row.account_key),
+        title: String(row.title),
+        providerId: String(row.provider_id) as LocalAgentProviderId,
+        model: String(row.model),
+        ...(typeof row.text_provider_config_id === "string"
+          ? { textProviderConfigId: row.text_provider_config_id }
+          : {}),
+        ...(typeof row.provider_thread_id === "string"
+          ? { providerThreadId: row.provider_thread_id }
+          : {}),
+        state,
+        messageCount: Number(row.message_count ?? 0),
+        ...(typeof row.last_turn_id === "string" && row.last_turn_id
+          ? { lastTurnId: row.last_turn_id }
+          : {}),
+        createdAtMs: Number(row.created_at_ms),
+        updatedAtMs: Number(row.updated_at_ms),
+      };
+    });
   }
 
   public getSession(accountKey: string, sessionId: string): LocalAgentSession | null {
@@ -290,6 +323,23 @@ export class LocalAgentStore {
       );
   }
 
+  public renameSession(
+    accountKey: string,
+    sessionId: string,
+    title: string,
+    updatedAtMs: number,
+  ): LocalAgentSession | null {
+    const res = this.db
+      .prepare(
+        `UPDATE local_agent_sessions
+         SET title = ?, updated_at_ms = ?
+         WHERE account_key = ? AND session_id = ?`,
+      )
+      .run(title, updatedAtMs, accountKey, sessionId);
+    if (Number(res.changes) === 0) return null;
+    return this.getSession(accountKey, sessionId);
+  }
+
   public deleteSession(accountKey: string, sessionId: string): boolean {
     const result = this.db
       .prepare("DELETE FROM local_agent_sessions WHERE account_key = ? AND session_id = ?")
@@ -300,8 +350,8 @@ export class LocalAgentStore {
   public listMessages(sessionId: string): LocalAgentMessage[] {
     const rows = this.db
       .prepare(
-        `SELECT message_id, session_id, role, content, reasoning, tool_calls_json,
-                artifacts_json, status, error_message, created_at_ms
+        `SELECT message_id, session_id, role, content, display_text, context_tags_json,
+                reasoning, tool_calls_json, artifacts_json, status, error_message, created_at_ms
          FROM local_agent_messages
          WHERE session_id = ?
          ORDER BY created_at_ms ASC`,
@@ -312,6 +362,12 @@ export class LocalAgentStore {
       sessionId: String(row.session_id),
       role: String(row.role) as LocalAgentMessage["role"],
       content: String(row.content),
+      ...(typeof row.display_text === "string" && row.display_text
+        ? { displayText: row.display_text }
+        : {}),
+      ...(typeof row.context_tags_json === "string"
+        ? { contextTags: JSON.parse(row.context_tags_json) as LocalAgentContextTag[] }
+        : {}),
       ...(typeof row.reasoning === "string" && row.reasoning ? { reasoning: row.reasoning } : {}),
       ...(typeof row.tool_calls_json === "string"
         ? { toolCalls: JSON.parse(row.tool_calls_json) as LocalAgentToolCall[] }
@@ -331,22 +387,27 @@ export class LocalAgentStore {
     this.db
       .prepare(
         `INSERT INTO local_agent_messages
-           (message_id, session_id, role, content, reasoning, tool_calls_json,
-            artifacts_json, status, error_message, created_at_ms)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           (message_id, session_id, role, content, display_text, context_tags_json,
+            reasoning, tool_calls_json, artifacts_json, status, error_message, created_at_ms)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(message_id) DO UPDATE SET
            content = excluded.content,
+           display_text = COALESCE(excluded.display_text, local_agent_messages.display_text),
+           context_tags_json = COALESCE(excluded.context_tags_json, local_agent_messages.context_tags_json),
            reasoning = excluded.reasoning,
            tool_calls_json = excluded.tool_calls_json,
            artifacts_json = excluded.artifacts_json,
            status = excluded.status,
-           error_message = excluded.error_message`,
+           error_message = excluded.error_message,
+           created_at_ms = MAX(local_agent_messages.created_at_ms, excluded.created_at_ms)`,
       )
       .run(
         message.messageId,
         message.sessionId,
         message.role,
         message.content,
+        message.displayText ?? null,
+        message.contextTags ? JSON.stringify(message.contextTags) : null,
         message.reasoning ?? null,
         message.toolCalls ? JSON.stringify(message.toolCalls) : null,
         message.artifacts ? JSON.stringify(message.artifacts) : null,

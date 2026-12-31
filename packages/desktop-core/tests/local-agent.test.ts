@@ -92,6 +92,88 @@ test("reduceLocalAgentEvent reduces streaming turn lifecycle accurately", () => 
   assert.equal(state.phase, "idle");
 });
 
+test("reduceLocalAgentEvent upserts completion-only tools and converges running tools on terminal turn events", () => {
+  let state = createInitialLocalAgentTurnState();
+  state = reduceLocalAgentEvent(state, {
+    type: "turn.started",
+    sessionId: "s2",
+    turnId: "t2",
+    messageId: "m2",
+    providerId: "codex",
+  });
+  state = reduceLocalAgentEvent(state, {
+    type: "tool.started",
+    sessionId: "s2",
+    turnId: "t2",
+    messageId: "m2",
+    callId: "cmd_1",
+    name: "bash",
+    category: "command",
+    command: "ls -la",
+    route: "local",
+    startedAtMs: 1_000,
+  });
+  // Completion-only event (e.g. Codex file_change) without prior tool.started
+  state = reduceLocalAgentEvent(state, {
+    type: "tool.completed",
+    sessionId: "s2",
+    turnId: "t2",
+    messageId: "m2",
+    callId: "file_1",
+    ok: true,
+    name: "edit_file",
+    category: "file_edit",
+    summary: "update src/app.ts",
+    route: "local",
+    finishedAtMs: 1_250,
+  });
+
+  assert.equal(state.toolCalls.length, 2);
+  assert.equal(state.toolCalls[0]?.command, "ls -la");
+  assert.equal(state.toolCalls[0]?.status, "running");
+  assert.equal(state.toolCalls[1]?.callId, "file_1");
+  assert.equal(state.toolCalls[1]?.category, "file_edit");
+  assert.equal(state.toolCalls[1]?.status, "completed");
+
+  // Turn completion converges any dangling running tool to completed
+  state = reduceLocalAgentEvent(state, {
+    type: "turn.completed",
+    sessionId: "s2",
+    turnId: "t2",
+    messageId: "m2",
+  });
+  assert.equal(state.toolCalls[0]?.status, "completed");
+
+  // Failed turn converges dangling running tool to failed
+  state = reduceLocalAgentEvent(state, {
+    type: "turn.started",
+    sessionId: "s2",
+    turnId: "t3",
+    messageId: "m3",
+    providerId: "codex",
+  });
+  state = reduceLocalAgentEvent(state, {
+    type: "tool.started",
+    sessionId: "s2",
+    turnId: "t3",
+    messageId: "m3",
+    callId: "cmd_2",
+    name: "bash",
+    category: "command",
+    command: "sleep 10",
+    startedAtMs: 2_000,
+  });
+  state = reduceLocalAgentEvent(state, {
+    type: "turn.failed",
+    sessionId: "s2",
+    turnId: "t3",
+    messageId: "m3",
+    code: "ABORTED",
+    message: "Turn aborted",
+  });
+  assert.equal(state.toolCalls[0]?.status, "failed");
+});
+
 test("shouldAbortLocalAgentOnSessionChange enforces fail-closed account circuit breaker", () => {
   assert.equal(
     shouldAbortLocalAgentOnSessionChange({

@@ -38,6 +38,40 @@ import {
   compressAnnotationPngDataUrl,
   estimateDataUrlDecodedBytes,
 } from './annotationImageCompression';
+import { isDesktopLocalRuntimeId } from '../local-agent/desktopLocalAgentRuntime';
+import { isLocalAgentChatId } from '../local-agent/localAgentProjection';
+import {
+  approveLocalAction,
+  createLocalChat,
+  deleteLocalChat,
+  getChatCapabilities,
+  getLocalChat,
+  peekLocalChat,
+  prefetchLocalChat,
+  startLocalTurn,
+  stopLocalChat,
+  subscribeLocalChat,
+  updateLocalChat,
+  type SuperAgentChatCapabilities,
+} from '../local-agent/localAgentSuperAgentAdapter';
+
+export { getChatCapabilities, type SuperAgentChatCapabilities };
+
+export function resolveChatTransport(
+  id?: string | null,
+  runtimeId?: string | null,
+): 'local' | 'cloud' {
+  return isLocalAgentChatId(id) || isDesktopLocalRuntimeId(runtimeId) ? 'local' : 'cloud';
+}
+
+function assertCloudChatId(id: string | null | undefined, operation: string): void {
+  if (isLocalAgentChatId(id)) {
+    throw Object.assign(
+      new Error(`${operation} is not supported for local agent sessions.`),
+      { status: 400, code: 'LOCAL_CHAT_UNSUPPORTED' },
+    );
+  }
+}
 
 const MAX_CACHED_CHATS = 24;
 const CHAT_CACHE_TTL_MS = 30_000;
@@ -124,6 +158,7 @@ export function clearSuperAgentCache(): void {
 }
 
 export function peekCachedSuperAgentChat(id: string): SuperAgentChat | undefined {
+  if (isLocalAgentChatId(id)) return peekLocalChat(id);
   synchronizeCacheOwner();
   if (!isClientCacheEnabled()) return undefined;
   const cached = chatCache.get(id);
@@ -144,6 +179,7 @@ export function isStaleSuperAgentSnapshot(current: SuperAgentChat | null | undef
 }
 
 export function seedCachedSuperAgentChat(chat: SuperAgentChat, source: ChatSnapshotSource = 'snapshot'): void {
+  if (isLocalAgentChatId(chat.id)) return;
   synchronizeCacheOwner();
   // A turn can start over HTTP before the stream sends anything, even without a cache.
   for (const listener of chatSnapshotListeners) listener(chat);
@@ -166,6 +202,10 @@ export function seedCachedSuperAgentChat(chat: SuperAgentChat, source: ChatSnaps
 }
 
 export function prefetchSuperAgentChat(id: string): void {
+  if (isLocalAgentChatId(id)) {
+    prefetchLocalChat(id);
+    return;
+  }
   synchronizeCacheOwner();
   if (!isClientCacheEnabled() || !id) return;
   const cached = chatCache.get(id);
@@ -414,11 +454,24 @@ export async function createSuperAgentChat(body: {
    */
   turn?: SuperAgentTurnInput;
 } = {}) {
+  const isCloudCompanionCreation = Boolean(body.initialArtifact || body.externalHandoff);
+  if (!isCloudCompanionCreation && (isDesktopLocalRuntimeId(body.runtimeId) || isDesktopLocalRuntimeId(body.turn?.runtimeId))) {
+    return createLocalChat({
+      title: body.title,
+      engine: body.engine,
+      model: body.model,
+      turn: body.turn,
+    });
+  }
+  const normalizedBody =
+    isCloudCompanionCreation && isDesktopLocalRuntimeId(body.runtimeId)
+      ? { ...body, runtimeId: undefined, engine: undefined, model: undefined }
+      : body;
   invalidateChatListCache();
-  const resolvedRefShareId = body.refShareId ?? readV2ShareReferral().refShareId;
-  const payload = resolvedRefShareId && body.refShareId === undefined
-    ? { ...body, refShareId: resolvedRefShareId }
-    : body;
+  const resolvedRefShareId = normalizedBody.refShareId ?? readV2ShareReferral().refShareId;
+  const payload = resolvedRefShareId && normalizedBody.refShareId === undefined
+    ? { ...normalizedBody, refShareId: resolvedRefShareId }
+    : normalizedBody;
   let res: { conversation: SuperAgentChat; turnStarted?: boolean };
   try {
     res = await saRequest<{ conversation: SuperAgentChat; turnStarted?: boolean }>('/chats', 'POST', payload);
@@ -437,6 +490,9 @@ export async function createSuperAgentChat(body: {
 }
 
 export async function getSuperAgentChat(id: string, { fresh = false, signal }: { fresh?: boolean; signal?: AbortSignal } = {}) {
+  if (isLocalAgentChatId(id)) {
+    return getLocalChat(id, { fresh });
+  }
   synchronizeCacheOwner();
   if (!fresh && isClientCacheEnabled()) {
     const cached = chatCache.get(id);
@@ -474,6 +530,12 @@ export async function updateSuperAgentChat(
     removeArtifactId?: string;
   },
 ) {
+  if (isLocalAgentChatId(id)) {
+    return updateLocalChat(id, {
+      ...(patch.title !== undefined ? { title: patch.title } : {}),
+      ...(patch.activeArtifactId !== undefined ? { activeArtifactId: patch.activeArtifactId } : {}),
+    });
+  }
   invalidateChatListCache();
   const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}`, 'PATCH', patch);
   if (res?.conversation) seedCachedSuperAgentChat(res.conversation, 'http-patch');
@@ -481,6 +543,9 @@ export async function updateSuperAgentChat(
 }
 
 export async function deleteSuperAgentChat(id: string) {
+  if (isLocalAgentChatId(id)) {
+    return deleteLocalChat(id);
+  }
   chatCache.delete(id);
   inflightChats.delete(id);
   invalidateChatListCache();
@@ -490,6 +555,9 @@ export async function deleteSuperAgentChat(id: string) {
 }
 
 export async function startSuperAgentTurn(id: string, input: SuperAgentTurnInput) {
+  if (isLocalAgentChatId(id)) {
+    return startLocalTurn(id, input);
+  }
   invalidateChatListCache();
   const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}/turn`, 'POST', input);
   if (res?.conversation) seedCachedSuperAgentChat(res.conversation);
@@ -497,6 +565,7 @@ export async function startSuperAgentTurn(id: string, input: SuperAgentTurnInput
 }
 
 export async function switchSuperAgentChatModel(id: string, model: string, requestId?: string) {
+  assertCloudChatId(id, 'Switching cloud model');
   invalidateChatListCache();
   const res = await saRequest<{ conversation: SuperAgentChat }>(
     `/chats/${encodeURIComponent(id)}/model`,
@@ -508,6 +577,7 @@ export async function switchSuperAgentChatModel(id: string, model: string, reque
 }
 
 export async function enqueueSuperAgentMessage(id: string, input: SuperAgentTurnInput) {
+  assertCloudChatId(id, 'Queuing follow-up messages');
   invalidateChatListCache();
   const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}/queue`, 'POST', input);
   if (res?.conversation) seedCachedSuperAgentChat(res.conversation);
@@ -519,6 +589,7 @@ export async function updateSuperAgentQueuedMessage(
   queueId: string,
   patch: Omit<Partial<SuperAgentTurnInput>, 'mode'> & { mode?: SuperAgentModeId | null },
 ) {
+  assertCloudChatId(id, 'Updating queued messages');
   invalidateChatListCache();
   const res = await saRequest<{ conversation: SuperAgentChat }>(
     `/chats/${encodeURIComponent(id)}/queue/${encodeURIComponent(queueId)}`,
@@ -530,6 +601,7 @@ export async function updateSuperAgentQueuedMessage(
 }
 
 export async function deleteSuperAgentQueuedMessage(id: string, queueId: string) {
+  assertCloudChatId(id, 'Deleting queued messages');
   invalidateChatListCache();
   const res = await saRequest<{ conversation: SuperAgentChat }>(
     `/chats/${encodeURIComponent(id)}/queue/${encodeURIComponent(queueId)}`,
@@ -540,6 +612,7 @@ export async function deleteSuperAgentQueuedMessage(id: string, queueId: string)
 }
 
 export async function sendSuperAgentQueuedMessageNow(id: string, queueId: string) {
+  assertCloudChatId(id, 'Sending queued messages');
   invalidateChatListCache();
   const res = await saRequest<{ conversation: SuperAgentChat }>(
     `/chats/${encodeURIComponent(id)}/queue/${encodeURIComponent(queueId)}/send`,
@@ -551,6 +624,9 @@ export async function sendSuperAgentQueuedMessageNow(id: string, queueId: string
 }
 
 export async function stopSuperAgentChat(id: string) {
+  if (isLocalAgentChatId(id)) {
+    return stopLocalChat(id);
+  }
   invalidateChatListCache();
   const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}/stop`, 'POST', {});
   if (res?.conversation) seedCachedSuperAgentChat(res.conversation);
@@ -563,6 +639,9 @@ export async function approveSuperAgentAction(
   accepted: boolean,
   alwaysAllow = false,
 ) {
+  if (isLocalAgentChatId(id)) {
+    return approveLocalAction(id, approvalId, accepted);
+  }
   invalidateChatListCache();
   const res = await saRequest<{ conversation: SuperAgentChat }>(`/chats/${encodeURIComponent(id)}/approve`, 'POST', {
     approvalId,
@@ -585,6 +664,9 @@ export function subscribeSuperAgentChat(
   onChat: (chat: SuperAgentChat) => void,
   onError?: () => void,
 ): () => void {
+  if (isLocalAgentChatId(id)) {
+    return subscribeLocalChat(id, onChat, onError);
+  }
   if (typeof EventSource === 'undefined') return () => {};
   const owner = synchronizeCacheOwner();
   let source: EventSource;
@@ -764,6 +846,7 @@ export function superAgentBrowserEndpoint(
   tabId: string,
   previewSessionId = 'preview',
 ) {
+  assertCloudChatId(chatId, 'Cloud browser sessions');
   if (chatId) {
     return `${SUPER_AGENT_API}/chats/${encodeURIComponent(chatId)}/browser/${encodeURIComponent(tabId)}`;
   }
@@ -776,6 +859,7 @@ export function closeSuperAgentBrowserTab(
   tabId: string,
   previewSessionId = 'preview',
 ): Promise<void> {
+  if (isLocalAgentChatId(chatId)) return Promise.resolve();
   return gameFetch(superAgentBrowserEndpoint(chatId, tabId, previewSessionId), { method: 'DELETE' }).then(
     () => undefined,
     () => undefined,
@@ -789,6 +873,7 @@ export async function uploadSuperAgentAnnotationImage(
   previewSessionId = 'preview',
   signal?: AbortSignal,
 ): Promise<{ id: string; screenshotUrl: string; screenshotPath: string }> {
+  assertCloudChatId(chatId, 'Uploading annotation images');
   const endpoint = chatId
     ? `${SUPER_AGENT_API}/chats/${encodeURIComponent(chatId)}/annotations`
     : `${SUPER_AGENT_API}/preview-annotations/${encodeURIComponent(previewSessionId)}`;
@@ -843,6 +928,7 @@ export async function captureSuperAgentPreviewSnapshot(
   height?: number,
   signal?: AbortSignal,
 ): Promise<BrowserScreenshotResult> {
+  assertCloudChatId(chatId, 'Capturing cloud preview snapshots');
   const response = await gameFetch(`${SUPER_AGENT_API}/chats/${encodeURIComponent(chatId)}/preview-snapshot`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -882,6 +968,7 @@ export async function uploadSuperAgentFile(
   relativePath?: string,
   options?: { chatId?: string; signal?: AbortSignal },
 ): Promise<SuperAgentResourceAttachment> {
+  assertCloudChatId(options?.chatId, 'Uploading files to cloud');
   if (!getCachedCloudDisklessMode() && isMediaLibraryCandidate(file)) {
     try {
       const asset = await uploadLibraryAsset(file);
@@ -994,6 +1081,7 @@ export async function fetchSuperAgentWorkspaceFiles(params: {
   query?: string;
   limit?: number;
 } = {}): Promise<SuperAgentResourceAttachment[]> {
+  if (isLocalAgentChatId(params.chatId)) return [];
   if (isKnownCloudGuest()) return [];
   if (getCachedCloudDisklessMode()) {
     const sp = new URLSearchParams();
@@ -1061,6 +1149,7 @@ export async function readSuperAgentFileContent(params: {
   mimeType: string;
   previewUrl?: string;
 }> {
+  assertCloudChatId(params.chatId, 'Reading cloud workspace files');
   if (params.rootKey === 'upload' && params.uploadId) {
     return saRequest(`${`/uploads/${encodeURIComponent(params.uploadId)}?format=json`}`);
   }
@@ -1131,6 +1220,7 @@ export async function compactSuperAgentChat(chatId: string): Promise<{
   compactedCount: number;
   summary: string;
 }> {
+  assertCloudChatId(chatId, 'Compacting conversation');
   const result = await saRequest<{
     conversation: SuperAgentChat;
     compactedCount: number;
@@ -1143,6 +1233,7 @@ export async function compactSuperAgentChat(chatId: string): Promise<{
 }
 
 export function superAgentSessionExportUrl(chatId: string): string {
+  assertCloudChatId(chatId, 'Exporting cloud conversation');
   return `${SUPER_AGENT_API}/chats/${encodeURIComponent(chatId)}/export`;
 }
 
@@ -1157,6 +1248,7 @@ export async function submitSuperAgentFeedback(input: {
   action?: SuperAgentTurnFeedbackAction;
   includeLogs?: boolean;
 }): Promise<{ id: string; createdAt: number; filePath: string; turnFeedback?: SuperAgentTurnFeedback | null }> {
+  assertCloudChatId(input.chatId, 'Submitting cloud feedback');
   const result = await saRequest<{ id: string; createdAt: number; filePath: string; turnFeedback?: SuperAgentTurnFeedback | null }>('/feedback', 'POST', {
     ...(input.chatId ? { chatId: input.chatId } : {}),
     ...(input.turnId ? { turnId: input.turnId } : {}),

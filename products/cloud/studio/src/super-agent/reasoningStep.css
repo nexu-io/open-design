@@ -15,7 +15,7 @@
   justify-content: flex-start;
   align-items: center;
   gap: var(--motion-space-6);
-  padding: var(--motion-space-2) var(--motion-space-6);
+  padding: var(--motion-space-4) var(--motion-space-6);
   margin-left: calc(var(--motion-space-6) * -1);
   border: 0;
   border-radius: var(--motion-radius-sm);
@@ -23,6 +23,7 @@
   text-align: left;
   cursor: pointer;
   font-size: var(--motion-text-xs);
+  line-height: 1;
   color: var(--motion-muted);
   transition: background var(--motion-duration-fast) var(--motion-ease-out);
 }

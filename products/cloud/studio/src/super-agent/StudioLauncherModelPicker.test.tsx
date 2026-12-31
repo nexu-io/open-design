@@ -72,6 +72,16 @@ vi.mock('./AgentModelPicker', () => ({
 }));
 
 import { StudioLauncherModelPicker } from './StudioLauncherModelPicker';
+import {
+  resetDesktopLocalAgentForTest,
+  setDesktopLocalAgentStateForTest,
+  type LocalAgentBootstrapSnapshot,
+} from '../local-agent/desktopLocalAgentClient';
+import {
+  DESKTOP_LOCAL_RUNTIME_ID,
+  resetRememberedComposerSelectionForTest,
+  saveRememberedComposerSelection,
+} from '../local-agent/desktopLocalAgentRuntime';
 
 const PILOT_RUNTIME: AgentRuntimeInfo = {
   id: PILOT_RUNTIME_ID,
@@ -120,6 +130,8 @@ describe('StudioLauncherModelPicker', () => {
       root.unmount();
     });
     host.remove();
+    resetRememberedComposerSelectionForTest();
+    resetDesktopLocalAgentForTest();
     vi.clearAllMocks();
   });
 
@@ -279,5 +291,98 @@ describe('StudioLauncherModelPicker', () => {
       await Promise.resolve();
     });
     expect(onSelectionChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('remembers Desktop Local Agent and explicit cloud selections across studio route remounts without flashing back to default', async () => {
+    const localSnapshot: LocalAgentBootstrapSnapshot = {
+      protocolVersion: '1',
+      providers: [
+        {
+          id: 'codex',
+          label: 'Codex CLI',
+          installed: true,
+          authStatus: 'ready',
+          models: [{ id: 'gpt-5.3-codex', label: 'GPT-5.3 Codex' }],
+        },
+        {
+          id: 'claude',
+          label: 'Claude Code',
+          installed: true,
+          authStatus: 'ready',
+          models: [{ id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' }],
+        },
+      ],
+      textProviders: [],
+      multimodalProviders: [],
+      mcp: { connected: true, serverUrl: 'https://apps.open-design.ai/mcp', scope: 'read', expiresAtMs: null, toolCount: 20 },
+      legacyDetected: false,
+    };
+    setDesktopLocalAgentStateForTest({
+      available: true,
+      connecting: false,
+      error: null,
+      snapshot: localSnapshot,
+    });
+    mockState.runtimesDir = {
+      defaultRuntimeId: PILOT_RUNTIME_ID,
+      localDirectAvailable: false,
+      runtimes: [PILOT_RUNTIME],
+    };
+
+    const onSelectionChange1 = vi.fn();
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <StudioLauncherModelPicker active onSelectionChange={onSelectionChange1} />
+        </I18nProvider>,
+      );
+      await Promise.resolve();
+    });
+
+    const codexPick: AgentSelection = {
+      runtimeId: DESKTOP_LOCAL_RUNTIME_ID,
+      engine: 'codex',
+      model: 'gpt-5.3-codex',
+      reasoning: 'default',
+    };
+    await act(async () => {
+      mockState.pickerOnChange?.(codexPick);
+    });
+    expect(onSelectionChange1).toHaveBeenLastCalledWith(codexPick);
+
+    // Simulate leaving Marketing studio (unmount) and navigating back (fresh mount).
+    await act(async () => {
+      root.unmount();
+    });
+    root = createRoot(host);
+    const onSelectionChange2 = vi.fn();
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <StudioLauncherModelPicker active onSelectionChange={onSelectionChange2} />
+        </I18nProvider>,
+      );
+    });
+
+    // Frame 1 immediately restores Codex CLI and passes it to the composer without falling back to cloud default.
+    const remounted = host.querySelector('[data-mock-agent-picker]')!;
+    expect(remounted.getAttribute('data-runtime-id')).toBe(DESKTOP_LOCAL_RUNTIME_ID);
+    expect(remounted.getAttribute('data-engine')).toBe('codex');
+    expect(remounted.getAttribute('data-model')).toBe('gpt-5.3-codex');
+    expect(onSelectionChange2).toHaveBeenLastCalledWith(codexPick);
+
+    // Switching selection in another studio (e.g. Design Studio) live-syncs mounted launcher pickers.
+    const claudePick: AgentSelection = {
+      runtimeId: DESKTOP_LOCAL_RUNTIME_ID,
+      engine: 'claude',
+      model: 'claude-sonnet-4-5',
+      reasoning: 'default',
+    };
+    await act(async () => {
+      saveRememberedComposerSelection(claudePick);
+    });
+    expect(remounted.getAttribute('data-engine')).toBe('claude');
+    expect(remounted.getAttribute('data-model')).toBe('claude-sonnet-4-5');
+    expect(onSelectionChange2).toHaveBeenLastCalledWith(claudePick);
   });
 });

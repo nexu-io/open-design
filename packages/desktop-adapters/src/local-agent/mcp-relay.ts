@@ -10,7 +10,7 @@ import type {
   NormalizedAgentEvent,
 } from "@open-design/bridge-contract";
 import { resolveMediaRoute } from "@open-design/desktop-core";
-import { redactSensitiveText } from "../redaction/redact.js";
+import { redactSensitiveText, truncateRedacted } from "../redaction/redact.js";
 import { generateByokMedia } from "./byok-media.js";
 import { httpJson } from "./http-client.js";
 import type { CloudMcpOAuthClient } from "./oauth-mcp.js";
@@ -53,6 +53,7 @@ export interface ActiveTurnContext {
   readonly sessionId: string;
   readonly turnId: string;
   readonly messageId: string;
+  readonly skipCloudMcp?: boolean | undefined;
 }
 
 const BYOK_MEDIA_TOOL_NAME = "opendesign_byok_media_generate";
@@ -89,8 +90,7 @@ function constantTimeEquals(a: string, b: string): boolean {
 function summarizeArgs(args: Record<string, unknown> | undefined): string {
   if (!args) return "";
   try {
-    const raw = JSON.stringify(args);
-    return redactSensitiveText(raw.length > 360 ? `${raw.slice(0, 357)}...` : raw);
+    return truncateRedacted(JSON.stringify(args), 360);
   } catch {
     // fail-open: omit args summary when non-serializable
     return "";
@@ -220,11 +220,25 @@ export class LocalMcpRelayServer {
     this.cloudInitInflight = null;
   }
 
+  /**
+   * Resets cached Cloud MCP initialization state when OAuth authorization changes
+   * mid-session, so the very next `tools/list` or `resources/list` discovers the
+   * updated cloud catalog without disrupting in-flight local relay nonces.
+   */
+  public notifyAuthStateChanged(): void {
+    this.mcpSessionId = null;
+    this.cloudInitialized = false;
+    this.cloudInitInflight = null;
+  }
+
   public getRelayUrl(): string {
     return `http://127.0.0.1:${String(this.port)}/mcp`;
   }
 
-  public async listAvailableTools(signal?: AbortSignal): Promise<readonly McpToolSchema[]> {
+  public async listAvailableTools(
+    signal?: AbortSignal,
+    options?: { readonly skipCloudMcp?: boolean | undefined },
+  ): Promise<readonly McpToolSchema[]> {
     const tools: McpToolSchema[] = [];
     const mediaConfig = await this.getMediaRoutingConfig();
     if (
@@ -232,6 +246,10 @@ export class LocalMcpRelayServer {
       (mediaConfig.credentials.length > 0 || mediaConfig.textFallbacks.length > 0)
     ) {
       tools.push(BYOK_MEDIA_TOOL_SCHEMA);
+    }
+
+    if (options?.skipCloudMcp === true) {
+      return tools;
     }
 
     const token = await this.oauthClient.getValidAccessToken();
@@ -381,7 +399,11 @@ export class LocalMcpRelayServer {
             id: rpcId,
             result: {
               protocolVersion: "2025-03-26",
-              capabilities: { tools: {} },
+              capabilities: {
+                tools: { listChanged: true },
+                resources: { listChanged: true },
+                prompts: { listChanged: true },
+              },
               serverInfo: { name: "opendesign-local-relay", version: "1.0.0" },
             },
           }),
@@ -414,10 +436,59 @@ export class LocalMcpRelayServer {
         return;
       }
 
+      const skipCloudMcp = turnSnapshot?.skipCloudMcp === true;
+
       if (method === "tools/list") {
-        const tools = await this.listAvailableTools(runSignal);
+        const tools = await this.listAvailableTools(runSignal, { skipCloudMcp });
         res.writeHead(200, relayHeaders);
         res.end(JSON.stringify({ jsonrpc: "2.0", id: rpcId, result: { tools } }));
+        return;
+      }
+
+      if (
+        method === "resources/list" ||
+        method === "resources/templates/list" ||
+        method === "prompts/list"
+      ) {
+        const token = skipCloudMcp ? null : await this.oauthClient.getValidAccessToken();
+        if (!token) {
+          const emptyResult =
+            method === "resources/list"
+              ? { resources: [] }
+              : method === "resources/templates/list"
+                ? { resourceTemplates: [] }
+                : { prompts: [] };
+          res.writeHead(200, relayHeaders);
+          res.end(JSON.stringify({ jsonrpc: "2.0", id: rpcId, result: emptyResult }));
+          return;
+        }
+        const forwarded = await this.forwardJsonRpcToCloud(body, runSignal);
+        res.writeHead(200, relayHeaders);
+        res.end(JSON.stringify({ jsonrpc: "2.0", id: rpcId, ...forwarded }));
+        return;
+      }
+
+      if (method === "resources/read" || method === "prompts/get") {
+        const token = skipCloudMcp ? null : await this.oauthClient.getValidAccessToken();
+        if (!token) {
+          res.writeHead(200, relayHeaders);
+          res.end(
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: rpcId,
+              error: {
+                code: -32002,
+                message: skipCloudMcp
+                  ? "OpenDesign Cloud MCP is disabled for this local-only session."
+                  : "OpenDesign Cloud MCP is not connected. Authorize MCP first.",
+              },
+            }),
+          );
+          return;
+        }
+        const forwarded = await this.forwardJsonRpcToCloud(body, runSignal);
+        res.writeHead(200, relayHeaders);
+        res.end(JSON.stringify({ jsonrpc: "2.0", id: rpcId, ...forwarded }));
         return;
       }
 
@@ -431,6 +502,18 @@ export class LocalMcpRelayServer {
         } else {
           res.end(JSON.stringify({ jsonrpc: "2.0", id: rpcId, result: outcome.mcpResult }));
         }
+        return;
+      }
+
+      if (skipCloudMcp) {
+        res.writeHead(200, relayHeaders);
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: rpcId,
+            error: { code: -32601, message: "Method not available while Cloud MCP is disabled for this session." },
+          }),
+        );
         return;
       }
 
@@ -468,11 +551,12 @@ export class LocalMcpRelayServer {
   }> {
     const callId = `mcp-${randomUUID().slice(0, 10)}`;
     const turn = explicitTurn !== undefined ? explicitTurn : this.activeTurn;
+    const skipCloudMcp = turn?.skipCloudMcp === true;
     const modality = inferModalityFromToolCall(toolName, toolArgs);
 
     if (modality) {
       const mediaConfig = await this.getMediaRoutingConfig();
-      const cloudStatus = await this.oauthClient.getStatus();
+      const cloudStatus = skipCloudMcp ? { connected: false } : await this.oauthClient.getStatus();
       const requestedProvider =
         typeof toolArgs.providerId === "string" ? (toolArgs.providerId as ByokMediaProviderId) : undefined;
       const decision = resolveMediaRoute({
@@ -518,9 +602,11 @@ export class LocalMcpRelayServer {
               messageId: turn.messageId,
               callId,
               name: toolName,
+              category: "tool",
               argsSummary: summarizeArgs(toolArgs),
               route: "byok-media",
               providerId: decision.providerId,
+              startedAtMs: Date.now(),
             });
           }
           try {
@@ -549,7 +635,10 @@ export class LocalMcpRelayServer {
               providerId: decision.providerId,
             };
 
-            const summary = `Generated ${modality} via BYOK (${decision.providerId} / ${generated.model}): ${generated.localPath}`;
+            const summary = truncateRedacted(
+              `Generated ${modality} via BYOK (${decision.providerId} / ${generated.model}): ${generated.localPath}`,
+              1200,
+            );
             if (turn && this.onEvent) {
               this.onEvent({
                 type: "tool.completed",
@@ -558,10 +647,13 @@ export class LocalMcpRelayServer {
                 messageId: turn.messageId,
                 callId,
                 ok: true,
+                name: toolName,
+                category: "tool",
                 summary,
                 route: "byok-media",
                 providerId: decision.providerId,
                 artifact,
+                finishedAtMs: Date.now(),
               });
             }
             const modelResult = {
@@ -583,7 +675,7 @@ export class LocalMcpRelayServer {
               artifact,
             };
           } catch (error) {
-            const msg = redactSensitiveText(error instanceof Error ? error.message : "BYOK media generation failed");
+            const msg = truncateRedacted(error instanceof Error ? error.message : "BYOK media generation failed", 1200);
             if (turn && this.onEvent) {
               this.onEvent({
                 type: "tool.completed",
@@ -592,9 +684,12 @@ export class LocalMcpRelayServer {
                 messageId: turn.messageId,
                 callId,
                 ok: false,
+                name: toolName,
+                category: "tool",
                 summary: msg,
                 route: "byok-media",
                 providerId: decision.providerId,
+                finishedAtMs: Date.now(),
               });
             }
             return {
@@ -613,6 +708,15 @@ export class LocalMcpRelayServer {
       }
     }
 
+    if (skipCloudMcp) {
+      const msg = "OpenDesign Cloud MCP is disabled for this local-only session.";
+      return {
+        error: { code: -32002, message: msg },
+        textSummary: msg,
+        route: "cloud-mcp",
+      };
+    }
+
     // Forward to Cloud MCP
     if (turn && this.onEvent) {
       this.onEvent({
@@ -622,8 +726,10 @@ export class LocalMcpRelayServer {
         messageId: turn.messageId,
         callId,
         name: toolName,
+        category: "mcp",
         argsSummary: summarizeArgs(toolArgs),
         route: "cloud-mcp",
+        startedAtMs: Date.now(),
       });
     }
 
@@ -638,7 +744,10 @@ export class LocalMcpRelayServer {
         signal,
       );
       if (isRecord(forwarded.error)) {
-        const errMsg = typeof forwarded.error.message === "string" ? forwarded.error.message : "Cloud MCP tool error";
+        const errMsg = truncateRedacted(
+          typeof forwarded.error.message === "string" ? forwarded.error.message : "Cloud MCP tool error",
+          1200,
+        );
         if (turn && this.onEvent) {
           this.onEvent({
             type: "tool.completed",
@@ -647,8 +756,11 @@ export class LocalMcpRelayServer {
             messageId: turn.messageId,
             callId,
             ok: false,
+            name: toolName,
+            category: "mcp",
             summary: errMsg,
             route: "cloud-mcp",
+            finishedAtMs: Date.now(),
           });
         }
         return {
@@ -685,10 +797,13 @@ export class LocalMcpRelayServer {
           messageId: turn.messageId,
           callId,
           ok: true,
-          summary: rawText.slice(0, 600),
+          name: toolName,
+          category: "mcp",
+          summary: truncateRedacted(rawText, 600),
           route: "cloud-mcp",
           ...(extracted.studioUrl ? { studioUrl: extracted.studioUrl } : {}),
           ...(artifact ? { artifact } : {}),
+          finishedAtMs: Date.now(),
         });
         if (extracted.studioUrl) {
           this.onEvent({
@@ -710,7 +825,7 @@ export class LocalMcpRelayServer {
         artifact,
       };
     } catch (error) {
-      const errMsg = redactSensitiveText(error instanceof Error ? error.message : "Cloud MCP call failed");
+      const errMsg = truncateRedacted(error instanceof Error ? error.message : "Cloud MCP call failed", 1200);
       if (turn && this.onEvent) {
         this.onEvent({
           type: "tool.completed",
@@ -719,8 +834,11 @@ export class LocalMcpRelayServer {
           messageId: turn.messageId,
           callId,
           ok: false,
+          name: toolName,
+          category: "mcp",
           summary: errMsg,
           route: "cloud-mcp",
+          finishedAtMs: Date.now(),
         });
       }
       return {

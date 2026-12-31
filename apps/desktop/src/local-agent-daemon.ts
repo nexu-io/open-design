@@ -15,7 +15,7 @@ import {
   createLoopbackLocalAgentServer,
   LOCAL_AGENT_DAEMON_PROTOCOL,
 } from "./local-agent-loopback.js";
-import { openInClientOAuthWindow } from "./local-agent-oauth-window.js";
+import { mirrorDevSessionCookiesToLoopback, openInClientOAuthWindow } from "./local-agent-oauth-window.js";
 import type { DesktopShellRuntime } from "./main.js";
 import { isStudioSite } from "./project-route.js";
 
@@ -187,6 +187,12 @@ export function createLocalAgentDaemonController(
     }
     await ensureStarted();
     if (win.isDestroyed() || win.webContents.getURL() !== url) return;
+    const mirroredDevAuth = await mirrorDevSessionCookiesToLoopback(
+      win.webContents.session,
+      url,
+      cloud !== "production",
+    );
+    if (win.isDestroyed() || win.webContents.getURL() !== url) return;
     const minted = loopback.mintNonce(origin);
     if (!minted) return;
     const detail = JSON.stringify({
@@ -194,9 +200,12 @@ export function createLocalAgentDaemonController(
       nonce: minted.nonce,
       protocolVersion: LOCAL_AGENT_DAEMON_PROTOCOL,
     });
+    const notifyAuthSnippet = mirroredDevAuth
+      ? ` window.dispatchEvent(new Event("motion:account-changed"));`
+      : "";
     await win.webContents
       .executeJavaScript(
-        `(() => { const d = ${detail}; window.__OD_LOCAL_AGENT_HANDSHAKE__ = d; window.dispatchEvent(new CustomEvent("od:local-agent-handshake", { detail: d })); })();`,
+        `(() => { const d = ${detail}; window.__OD_LOCAL_AGENT_HANDSHAKE__ = d; window.dispatchEvent(new CustomEvent("od:local-agent-handshake", { detail: d }));${notifyAuthSnippet} })();`,
         false,
       )
       .catch(() => {
