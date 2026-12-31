@@ -9,7 +9,7 @@ import { makeUpdate } from './mac-update.mjs';
 
 const { appleTeamId: team } = JSON.parse(readFileSync(new URL('../rehearsal/public.json', import.meta.url)));
 const hash = value => createHash('sha256').update(value).digest('hex');
-const version = '1.0.0-beta.9';
+const version = '1.0.0-beta.10';
 
 test('a timed-out update tool cannot succeed or report a busy disk', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'update-timeout-'));
