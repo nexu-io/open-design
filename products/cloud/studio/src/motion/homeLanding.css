@@ -1048,56 +1048,56 @@
 }
 .om-home-grid-campaign-cta:hover { filter: brightness(1.08); }
 
-/* Year-End purple arcade campaign card (aligned with ExploreYearEndArcadeHero & Year-End banner tokens) */
+/* Pricing 2026 Slate Perimeter Halo campaign card (aligned with #01 top banner & #06 launch modal) */
 .om-home-grid-campaign[data-campaign-theme='year-end'] {
   gap: 14px;
-  border-color: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 32%, transparent);
+  border-color: color-mix(in srgb, var(--motion-promo-slate-edge) 34%, transparent);
   background:
     radial-gradient(
       125% 95% at 50% -10%,
-      color-mix(in srgb, var(--motion-yearend-arcade-neon) 42%, transparent) 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-violet) 18%, transparent) 46%,
+      color-mix(in srgb, var(--motion-promo-slate-mid) 44%, transparent) 0%,
+      color-mix(in srgb, var(--motion-promo-slate-deep) 20%, transparent) 46%,
       transparent 76%
     ),
     radial-gradient(
       90% 62% at 50% 114%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 16%, transparent) 0%,
+      color-mix(in srgb, var(--motion-promo-slate-edge) 32%, transparent) 0%,
       transparent 72%
     ),
-    var(--motion-yearend-arcade-card-bg);
+    var(--motion-promo-slate-surface);
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 24%, transparent),
-    0 12px 32px color-mix(in srgb, var(--motion-yearend-arcade-neon) 14%, transparent);
+    inset 0 0 0 1px color-mix(in srgb, var(--motion-promo-slate-text) 28%, transparent),
+    inset 0 0 14px 0 color-mix(in srgb, var(--motion-promo-slate-accent) 28%, transparent);
   transition: border-color .2s ease, box-shadow .2s ease;
 }
 .om-home-grid-campaign[data-campaign-theme='year-end']:hover {
-  border-color: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 48%, transparent);
+  border-color: color-mix(in srgb, var(--motion-promo-slate-edge) 52%, transparent);
   box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 34%, transparent),
-    0 14px 36px color-mix(in srgb, var(--motion-yearend-arcade-neon) 22%, transparent);
+    inset 0 0 0 1px color-mix(in srgb, var(--motion-promo-slate-text) 42%, transparent),
+    inset 0 0 18px 0 color-mix(in srgb, var(--motion-promo-slate-accent) 38%, transparent);
 }
 .om-home-grid-campaign[data-campaign-theme='year-end'] .om-home-grid-countdown {
-  color: var(--motion-yearend-arcade-badge-fg);
+  color: var(--motion-promo-slate-edge);
 }
 .om-home-grid-campaign[data-campaign-theme='year-end'] .om-home-grid-countdown span {
   padding: 3px 9px;
   border-radius: 6px;
-  background: color-mix(in srgb, var(--motion-yearend-arcade-ink-deep) 74%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-orchid) 28%, transparent);
+  background: color-mix(in srgb, var(--motion-neutral-n0) 8%, var(--motion-promo-slate-surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--motion-promo-slate-edge) 28%, transparent);
 }
 .om-home-grid-campaign[data-campaign-theme='year-end'] .om-home-grid-countdown b {
-  color: var(--motion-yearend-arcade-white);
+  color: var(--motion-promo-slate-white);
 }
 .om-home-grid-campaign[data-campaign-theme='year-end'] .om-home-grid-campaign-title {
   gap: 4px;
   background: none;
   -webkit-background-clip: border-box;
   background-clip: border-box;
-  color: var(--motion-yearend-arcade-white);
+  color: var(--motion-promo-slate-white);
   letter-spacing: -.015em;
 }
 .om-home-grid-campaign[data-campaign-theme='year-end'] .om-home-grid-campaign-title > span:first-child {
-  background: linear-gradient(180deg, var(--motion-yearend-arcade-white) 0%, var(--motion-yearend-arcade-orchid-bright) 100%);
+  background: linear-gradient(180deg, var(--motion-promo-slate-white) 0%, var(--motion-promo-slate-text) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1106,33 +1106,33 @@
   font-size: 0.78em;
   letter-spacing: .01em;
   background: linear-gradient(
-    180deg,
-    var(--motion-yearend-arcade-orchid-bright) 0%,
-    var(--motion-yearend-arcade-orchid) 58%,
-    var(--motion-yearend-arcade-neon) 100%
+    96deg,
+    var(--motion-promo-slate-white) 0%,
+    var(--motion-promo-slate-text) 52%,
+    var(--motion-promo-slate-accent) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--motion-yearend-arcade-neon) 38%, transparent));
+  filter: none;
 }
 .om-home-grid-campaign[data-campaign-theme='year-end'] p {
   max-width: 28ch;
   line-height: 1.45;
-  color: color-mix(in srgb, var(--motion-yearend-arcade-headline) 78%, transparent);
+  color: color-mix(in srgb, var(--motion-promo-slate-sub) 78%, transparent);
 }
 .om-home-grid-campaign[data-campaign-theme='year-end'] .om-home-grid-campaign-cta {
   padding: 0 24px;
   font-weight: 700;
-  background: var(--motion-yearend-arcade-white);
-  color: var(--motion-yearend-arcade-banner-cta-ink);
-  box-shadow: 0 6px 20px color-mix(in srgb, var(--motion-yearend-arcade-neon) 38%, transparent);
+  background: var(--motion-promo-slate-white);
+  color: var(--motion-promo-slate-ink);
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--motion-promo-slate-mid) 34%, transparent);
   transition: background .18s ease, box-shadow .18s ease, transform .18s ease;
 }
 .om-home-grid-campaign[data-campaign-theme='year-end'] .om-home-grid-campaign-cta:hover {
   filter: none;
-  background: var(--motion-yearend-arcade-lime-hover);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--motion-yearend-arcade-orchid) 48%, transparent);
+  background: var(--motion-promo-slate-cta-hover);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--motion-promo-slate-edge) 40%, transparent);
   transform: translateY(-1px);
 }
 @media (prefers-reduced-motion: reduce) {

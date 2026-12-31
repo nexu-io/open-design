@@ -36,7 +36,7 @@
     "design:tokens": "node --experimental-strip-types scripts/design-tokens.ts",
     "design:check": "node --experimental-strip-types scripts/design-check.ts",
     "design:lint": "odui-lint --changed",
-    "design:lint:ci": "odui-lint --base origin/cloud/opendesign --head HEAD",
+    "design:lint:ci": "odui-lint --base origin/next --head HEAD",
     "pretest": "npm run build:studio",
     "prepackage:plugin": "npm run build:studio",
     "test:cold-home": "node studio/tests/e2e/cold-home.mjs",
@@ -108,14 +108,14 @@
     "diff": "9.0.0",
     "drizzle-orm": "0.41.0",
     "fontkit": "2.0.4",
-    "framer-motion": "^15.0.3",
+    "framer-motion": "15.0.3",
     "gsap": "3.15.0",
     "hono": "4.13.16",
     "hyperframes": "0.9.7",
     "ioredis": "5.11.1",
     "ismobilejs": "1.1.1",
     "jose": "6.2.17",
-    "lucide-react": "^1.96.0",
+    "lucide-react": "1.96.0",
     "miniprogram-ci": "2.1.31",
     "parse5": "8.1.0",
     "pg": "8.23.1",
@@ -129,7 +129,7 @@
     "zod": "4.6.7"
   },
   "optionalDependencies": {
-    "@powerformer-internal/pilot-sdk": "0.8.3",
+    "@powerformer-internal/pilot-sdk": "0.9.0",
     "@powerformer-internal/shelf-sdk": "0.1.0"
   },
   "overrides": {

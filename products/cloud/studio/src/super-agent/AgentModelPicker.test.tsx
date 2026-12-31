@@ -179,6 +179,18 @@ it('uses model artwork in the composer and the cloud list regardless of the rout
   }
 });
 
+it('keeps trackpad scrolling over model search from reaching the page while allowing zoom', async () => {
+  await mount({ models: [{ id: 'alpha', label: 'Alpha', source: 'alias' }] });
+  const search = document.querySelector<HTMLInputElement>('.om-sa-model-search input')!;
+  search.focus();
+  // happy-dom's WheelEvent omits the MouseEvent modifier keys.
+  const wheel = (ctrlKey: boolean) => Object.defineProperty(
+    new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -2 }), 'ctrlKey', { value: ctrlKey },
+  );
+  expect(search.dispatchEvent(wheel(false))).toBe(false);
+  expect(search.dispatchEvent(wheel(true))).toBe(true);
+});
+
 it('pins bookmarked cloud models once, searches the full list, and removes empty group labels', async () => {
   vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
   setCachedCloudDisklessMode(true);
@@ -216,8 +228,8 @@ it('renders the model picker popover with the opaque floating-surface override c
   const popup = document.querySelector<HTMLElement>('.om-sa-model-popover');
   expect(popup).toBeTruthy();
   expect(popup?.classList.contains('hf-od-floating-surface')).toBe(true);
-  const superAgentCss = readFileSync(path.resolve(__dirname, 'superAgent.css'), 'utf8');
-  expect(superAgentCss).toMatch(
+  const modelPickerCss = readFileSync(path.resolve(__dirname, 'agentModelPicker.css'), 'utf8');
+  expect(modelPickerCss).toMatch(
     /:root\[data-motion-ui\]\s+\.hf-od-floating-surface\.om-sa-model-popover[\s\S]*?background:\s*var\(--motion-floating-surface\)[\s\S]*?backdrop-filter:\s*none/,
   );
   const modelSearchCss = readFileSync(path.resolve(__dirname, 'modelPickerSearch.css'), 'utf8');

@@ -28,7 +28,7 @@
 
 .icon {
   flex: none;
-  color: light-dark(var(--motion-success), var(--motion-creation-home-accent));
+  color: var(--motion-promo-green-accent);
 }
 
 .creatorActions {

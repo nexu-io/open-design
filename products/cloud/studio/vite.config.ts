@@ -79,9 +79,14 @@ function openmotionBootLoadingPlugin() {
           minify: true,
           format: 'iife',
           write: false,
-          loader: { '.svg': 'dataurl' },
+          // Embed the wordmark in the shell only. The script reuses that image.
+          loader: { '.svg': 'file' },
+          outdir: 'boot',
+          assetNames: '[name]',
+          publicPath: '/design-system/brand',
         });
-        const code = result.outputFiles[0].text.replace(/<\/script>/gi, '<\\/script>');
+        const wordmark = result.outputFiles.find(file => file.path.endsWith('loading-wordmark.svg'))!;
+        const code = result.outputFiles.find(file => file.path.endsWith('.js'))!.text.replace(/<\/script>/gi, '<\\/script>');
         scriptHashes = [
           shellScript('theme'), shellScript('desktop'), code,
           presenterScript, videoEscapeScript, guideBridgeScript(false), guideBridgeScript(true),
@@ -127,8 +132,6 @@ function openmotionBootLoadingPlugin() {
         );
         const styles = await esbuild({
           stdin: {
-            // The pixel-scan script already embeds its wordmark. Keep the CSS
-            // fallback on the package-owned asset path instead of duplicating it.
             contents: prunedTokensCss + '\n' + loadingCss.replaceAll("url('./brand/", "url('/design-system/brand/"),
             loader: 'css',
           },
@@ -141,6 +144,7 @@ function openmotionBootLoadingPlugin() {
         return html
           .replace('<link rel="stylesheet" href="/design-system/tokens.css" />', '<!-- openmotion:boot-css -->')
           .replace('<link rel="stylesheet" href="/design-system/loading.css" />', '')
+          .replace('src="/design-system/brand/loading-wordmark.svg"', `src="data:image/svg+xml;base64,${Buffer.from(wordmark.contents).toString('base64')}"`)
           .replace(tag, () => `<script>${code}</script>`);
       },
     },
@@ -235,7 +239,7 @@ function openmotionPreloadMainPlugin() {
             ['ExploreStudios', '/studio/src/motion/ExploreStudios.tsx'],
             ['HomeLanding', '/studio/src/motion/HomeLanding.tsx'],
           ],
-          [findAsset('yearend-arcade-pov-violet', '.webp')],
+          [],
         ),
         design: buildRouteSpec(
           [
@@ -243,16 +247,18 @@ function openmotionPreloadMainPlugin() {
           ],
           [findAsset('studio-glass-sculpture', '.avif')],
         ),
-        game: buildRouteSpec(
-          [
-            agentChunk,
-          ],
-          [],
-        ),
+        game: buildRouteSpec([agentChunk], []),
         workflowApps: buildRouteSpec(
           [['WorkflowAppPage', '/studio/src/apps/WorkflowAppPage.tsx']],
           [],
         ),
+        odi: buildRouteSpec([['ChannelSettings', '/studio/src/motion/ChannelSettings.tsx']], []),
+        assets: buildRouteSpec([['AssetsPage', '/studio/src/motion/AssetsPage.tsx']], []),
+        mcp: buildRouteSpec([['McpConnectionPage', '/studio/src/motion/McpConnectionPage.tsx']], []),
+        ads: buildRouteSpec([['ScenarioHub', '/studio/src/scenario/ScenarioHub.tsx']], []),
+        tv: buildRouteSpec([['TvStudioPage', '/studio/src/motion/TvStudioPage.tsx']], []),
+        motion: buildRouteSpec([['MotionStudioPage', '/studio/src/motion/MotionStudioPage.tsx']], []),
+        create: buildRouteSpec([['CreativeWorkspace', '/studio/src/motion/CreativeWorkspace.tsx']], []),
         ...(Object.keys(locales).length > 0 ? { locales } : {}),
       };
 

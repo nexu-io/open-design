@@ -101,7 +101,7 @@ export async function browserSessionStatus(deps: AuthRoutesDeps, c: Context) {
   const cookies = parseCookies(c.req.header('cookie'));
   const rawSession = readBrowserSessionToken(cookies);
   const authenticated = !!rawSession && await hasActiveBrowserSessionToken(deps.store, rawSession, { authMode, cache: deps.cache });
-  void probe(c, deps.cache, deps.cloudTracking, cookies, authenticated);
+  void probe(c, deps, cookies, authenticated);
   const clearProbe = finishOidcProbe(deps.config, cookies, authenticated);
   if (clearProbe) c.header('Set-Cookie', clearProbe, { append: true });
   const id = c.req.header('x-studio-popup-id');

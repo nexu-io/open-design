@@ -249,3 +249,18 @@ export function lensRequestContextProvider(
     };
   };
 }
+
+/** Normalize POST failures before Lens records the client span. */
+export function createIdentityFetch(lens: NodeLensClient, base: typeof fetch = fetch): typeof fetch {
+  return lens.createFetch({
+    spanNamePrefix: 'amr-identity',
+    fetchImpl: async (input, init) => {
+      if (init?.method !== 'POST') return base(input, init);
+      try {
+        return await base(input, init);
+      } catch {
+        throw new Error('Authentication request failed.');
+      }
+    },
+  });
+}

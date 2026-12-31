@@ -1,6 +1,7 @@
 import { activeSignupGrant, defaultSignupGrantImageModel, signupGrantImageModel, signupGrantSupportsImage, type SignupGrantOffer, type SignupGrantUsage } from '../../../shared/signup-grant';
 import { capabilitySupportsModel, findCapability, type CapabilityDefinition } from '../../../shared/capability-registry';
 import { hasFreeWalletMediaAccess, requiresImageSignupGrant, isModelRunnableOnProvider, modelReferenceLimit, type Modality, type Model, type ProviderState } from '../../../shared/gateway';
+import { modelCapabilities } from '../../../shared/model-capabilities';
 import { imageFeatures } from '../../../shared/image-features';
 import { videoFeatures } from '../../../shared/video-features';
 import { isFeatureScene, sceneFeature, sceneVideoFeature, supportsScene, type StudioDestination, type StudioScene } from './creativeStudios';
@@ -96,6 +97,7 @@ export function creationModels(
   templateModelId?: string,
   signupGrant?: SignupGrantUsage,
   guestGrant?: SignupGrantOffer,
+  preferEndFrame = false,
 ) {
   const providers = gateway?.status.providers ?? [];
   const scene = destination?.scene;
@@ -178,11 +180,17 @@ export function creationModels(
   const hubGrantModel = nb3Hub && grantPreferred && matchesModelHubText('nano-banana-3', [grantPreferred.modelId])
     ? grantPreferred : nb3Hub ? templateMatch(grantChoices) : undefined;
   const strictHub = nb3Hub && (hosted?.mediaEntitlement !== 'included' || grantHub || hubGrantModel);
-  const automatic = strictHub ? hubGrantModel ?? (grantHub ? undefined : templateMatch(available) ?? templateMatch(compatible))
+  const defaultModel = strictHub ? hubGrantModel ?? (grantHub ? undefined : templateMatch(available) ?? templateMatch(compatible))
     : templateMatch(available) ?? grantPreferred ?? recommended(available)
       ?? available.find(model => model.id === gateway?.status.routes[modality]) ?? available[0]
       ?? templateMatch(accountPreviews, true) ?? recommended(accountPreviews) ?? accountPreviews[0]
       ?? (scene ? templateMatch(compatible) ?? templateMatch(compatible, allowScenePlaceholders) ?? recommended(compatible) ?? compatible[0] : undefined);
+  // The home frame tool needs two slots. Keep the provider, explicit picks and template routes intact.
+  const automatic = preferEndFrame && scene?.id === 'image-to-video' && !templateModelId && defaultModel
+    && !modelCapabilities(defaultModel).video.lastFrame && (activeCap?.input.maxReferences ?? Infinity) >= 2
+    ? (providers.length ? available : compatible).find(model =>
+        model.provider === defaultModel.provider && modelCapabilities(model).video.lastFrame) ?? defaultModel
+    : defaultModel;
   const staleCloudPreviewPin = Boolean(
     modelId
     && !pinned

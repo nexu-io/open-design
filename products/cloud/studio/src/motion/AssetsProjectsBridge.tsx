@@ -8,6 +8,7 @@ import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import type { GameCard } from '../../../shared/game-contract';
 import { designClient } from '../design/designClient';
+import { designEditClient } from '../design/designWrites';
 import { useI18n } from '../i18n/I18n';
 import type { AssetKind } from './AssetBrowser';
 import { gameApi } from './game/gameCatalogRuntime';
@@ -275,7 +276,8 @@ export function useStudioProjectCardManager({
     setBusyId(id);
     try {
       if (target.kind === 'design') {
-        await designClient.updateProjectVisibility(id, nextVisibility);
+        const design = await designEditClient();
+        await design.updateProjectVisibility(id, nextVisibility);
         refreshDesign();
       } else if (target.kind === 'motion') {
         await motionApi(`/projects/${encodeURIComponent(id)}/visibility`, {
@@ -320,9 +322,10 @@ export function useStudioProjectCardManager({
     setDialogError(null);
     try {
       const id = editing.project.id;
+      const design = editing.kind === 'design' ? await designEditClient() : null;
       if (titleChanged) {
-        if (editing.kind === 'design') {
-          await designClient.renameProject(id, nextTitle);
+        if (design) {
+          await design.renameProject(id, nextTitle);
         } else if (editing.kind === 'motion') {
           await motionApi(`/projects/${encodeURIComponent(id)}`, {
             method: 'PATCH',
@@ -340,8 +343,8 @@ export function useStudioProjectCardManager({
         }
       }
       if (visibilityChanged && nextVisibility) {
-        if (editing.kind === 'design') {
-          await designClient.updateProjectVisibility(id, nextVisibility);
+        if (design) {
+          await design.updateProjectVisibility(id, nextVisibility);
         } else if (editing.kind === 'motion') {
           await motionApi(`/projects/${encodeURIComponent(id)}/visibility`, {
             method: 'PATCH',

@@ -19,7 +19,12 @@ function type(label: string, value: string) {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
-function click(text: string) { const button = [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === text)!; expect(button).toBeTruthy(); button.click(); }
+function findButton(text: string) {
+  const button = [...document.querySelectorAll('button')].find(button => button.textContent?.trim() === text);
+  expect(button).toBeTruthy();
+  return button!;
+}
+function click(text: string) { findButton(text).click(); }
 async function mount(providerId?: string | null) {
   const host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   await act(async () => root!.render(<I18nProvider initialLocale="en"><ModelSettings openAccount={() => {}} providerId={providerId} /></I18nProvider>));
@@ -297,6 +302,61 @@ it('keeps explicitly linked providers selected even on a rejected-key entry', as
     : Response.json({ providers: [account, { ...account, id: 'rejected', label: 'Rejected', protocol: 'media', configured: true, verification: 'rejected' }], models: [], defaults: {} })));
   await mount('account');
   expect(document.querySelector('.om-provider-heading h1')?.textContent).toBe('OpenDesign');
+});
+
+it('shows progress only on the active provider account action and recovers after failure', async () => {
+  const logout = Promise.withResolvers<Response>();
+  const login = Promise.withResolvers<Response>();
+  const post = vi.fn().mockReturnValueOnce(logout.promise).mockReturnValueOnce(login.promise);
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') return post(url);
+    return /\/settings\/account(\?|$)/.test(url) ? Response.json({ state: 'reauth-required' })
+      : Response.json({ providers: [account], models: [], defaults: {} });
+  });
+  await mount('account');
+  const signIn = findButton('Sign in again');
+  const signOut = findButton('Sign out');
+  await act(async () => { signOut.click(); signOut.click(); });
+  expect(post).toHaveBeenCalledOnce();
+  expect(post).toHaveBeenCalledWith(expect.stringMatching(/\/logout$/));
+  expect(signIn.disabled).toBe(true);
+  expect(signIn.getAttribute('aria-busy')).not.toBe('true');
+  expect(signOut.disabled).toBe(true);
+  expect(signOut.textContent).toBe('Signing out…');
+  expect(signOut.getAttribute('aria-busy')).toBe('true');
+  expect(signOut.querySelector('[data-slot="button-spinner"]')).toBeTruthy();
+
+  await act(async () => logout.reject(new Error('Offline')));
+  expect(signOut.textContent).toBe('Sign out');
+  expect(signOut.disabled).toBe(false);
+  expect(signIn.disabled).toBe(false);
+  await act(async () => signIn.click());
+  expect(signIn.getAttribute('aria-busy')).toBe('true');
+  expect(signIn.querySelector('svg')).toBeNull();
+  expect(signOut.getAttribute('aria-busy')).not.toBe('true');
+  await act(async () => login.reject(new Error('Offline')));
+  expect(signIn.disabled).toBe(false);
+  expect(signOut.disabled).toBe(false);
+});
+
+it('shows busy feedback on fallback sign-in while the provider has no account summary', async () => {
+  const login = Promise.withResolvers<Response>();
+  const post = vi.fn(() => login.promise);
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') return post();
+    return /\/settings\/account(\?|$)/.test(url) ? new Response(null, { status: 503 })
+      : Response.json({ providers: [account], models: [], defaults: {} });
+  });
+  await mount('account');
+  const button = document.querySelector<HTMLButtonElement>('.om-account-callout-action button')!;
+  await act(async () => { button.click(); button.click(); });
+  expect(post).toHaveBeenCalledOnce();
+  expect(button.disabled).toBe(true);
+  expect(button.getAttribute('aria-busy')).toBe('true');
+  expect(button.querySelector('[data-slot="button-spinner"]')).toBeTruthy();
+  await act(async () => login.reject(new Error('Offline')));
+  expect(button.disabled).toBe(false);
+  expect(button.hasAttribute('aria-busy')).toBe(false);
 });
 
 it('signs in in place from the OpenDesign provider guide without leaving the page', async () => {

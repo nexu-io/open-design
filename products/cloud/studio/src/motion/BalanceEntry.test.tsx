@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -112,4 +114,13 @@ it('names the plan under the account name', () => {
   expect(planLabel('Pro', t)).toBe('Pro 套餐');
   expect(planLabel('ultra_400', t)).toBe('Ultra 400 套餐');
   expect(planLabel('go_max', t)).toBe('Go Max 套餐');
+});
+
+it('uses Pricing 2026 spring-green usage ring and shields account-menu promo rows from generic gray hover', () => {
+  const balanceCss = readFileSync(resolve(import.meta.dirname, './BalanceEntry.module.css'), 'utf8');
+  const balanceTsx = readFileSync(resolve(import.meta.dirname, './BalanceEntry.tsx'), 'utf8');
+  const appCss = readFileSync(resolve(import.meta.dirname, './application.css'), 'utf8');
+  expect(balanceCss).toMatch(/\.ringFill\s*\{[^}]*stroke:\s*var\(--motion-promo-green-accent\);/);
+  expect(balanceTsx).toContain('data-sidebar-upgrade-control="true"');
+  expect(appCss).toContain(':not(:disabled, [data-disabled], [aria-disabled="true"], [data-sidebar-upgrade-control])');
 });

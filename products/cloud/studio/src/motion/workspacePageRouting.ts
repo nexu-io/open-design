@@ -620,5 +620,9 @@ export function workspacePageHref(
   // Closing a collection or switching destinations also dismisses its current detail.
   const template = patch.templates === false ? patch.template : page.template;
   if (template) url.searchParams.set('template', template);
+  // The media fragment belongs to one creation session, never to a new destination.
+  if (url.hash.startsWith('#media-') && (url.pathname !== '/agent' || page.superAgentMode || patch.superAgent)) {
+    url.hash = '';
+  }
   return url.pathname + url.search + url.hash;
 }

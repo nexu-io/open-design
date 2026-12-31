@@ -6,7 +6,7 @@
   bottom: calc(100% + var(--motion-space-8));
   display: flex;
   flex-direction: column;
-  max-height: min(400px, 54vh, 100cqh - 100% - var(--motion-space-24));
+  max-height: min(400px, 54vh, 100dvh - 100% - var(--motion-space-24));
   box-sizing: border-box;
   padding: 0;
   border: 1px solid var(--motion-border-subtle);
@@ -312,7 +312,7 @@
   width: 100%;
   min-width: 0;
   min-height: 28px;
-  max-height: min(140px, 20cqh);
+  max-height: min(140px, 20dvh);
   padding: var(--motion-space-2) var(--motion-space-2) 0;
   border: 0;
   background: transparent;
@@ -354,14 +354,7 @@
   display: flex;
   align-items: center;
   gap: var(--motion-space-4);
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.om-pa-composer-left::-webkit-scrollbar {
-  display: none;
+  flex: 1 0 auto;
 }
 
 :root[data-motion-ui][data-motion-studio] .om-pa-composer-pill {
@@ -1006,7 +999,7 @@
   white-space: nowrap;
 }
 
-@container (max-height: 360px) {
+@media (max-height: 410px) {
   .om-pa-composer {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;

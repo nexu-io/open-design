@@ -1,3 +1,10 @@
+import { Tooltip as TaskTooltip, TooltipContent, TooltipTrigger } from 'open-design-ui/tooltip';
+import { useTextOverflow } from '../components/ui/useTextOverflow';
+import { assetMediaUrl } from '../../../shared/asset-library';
+import { ConversationNameForm } from '../composer/ConversationTitle';
+import { resolveWorkspaceLink } from '../utils/workspaceLink';
+import { writeWorkspaceHistory } from '../utils/workspaceHistory';
+import { mediaHash, mediaThreadSummary, useMediaThreads } from '../composer/mediaThreads';
 import { workspaceSearchTargets } from './workspaceSearchTargets';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
 import { Button } from 'open-design-ui/button';
@@ -21,7 +28,7 @@ import { RemixIcon } from '../icons/RemixIcons';
 import { preloadWorkspacePage } from '../router/lazyPages';
 import { prefetchStudioTarget } from '../router/routePrefetch';
 import { useOptionalAgentTasks } from '../super-agent/AgentTasksContext';
-import { TaskRowButton } from '../super-agent/ConversationSidebar';
+import { ConversationActionMenu, TaskRowButton } from '../super-agent/ConversationSidebar';
 import { getDesktopBridge, isDesktopApp, openExternalUrl, useDesktopChrome } from '../utils/platformHost';
 import { lazyWithChunkReload } from '../utils/chunkReload';
 import { ApplicationAccountMenu } from './ApplicationChrome';
@@ -29,7 +36,6 @@ import { SettingsDialog } from './settingsPrimitives';
 import { HelpMenu, TopBarGitHubLink, TopBarRouterLink } from './AppsCornerEntries';
 import { SidebarUpgradeCard } from './SidebarUpgradeCard';
 import { PricingEntry } from './PricingEntry';
-import { AudioNavMenu, ImageMegaMenu, VideoMegaMenu } from './workspaceFeatureImports';
 import { BetaBadge } from './BetaBadge';
 import { SidebarOdiNav } from './personal-agent/SidebarOdiNav';
 import {
@@ -62,7 +68,6 @@ import {
   SIDEBAR_MODALITY_ICONS,
   SIDEBAR_STUDIO_LABELS,
   SIDEBAR_STUDIO_ORDER,
-  WORKSPACE_SIDEBAR_MEDIA_ORDER,
   WORKSPACE_STUDIO_ICONS,
 } from './sidebarCatalogOrder';
 import { FlyoutErrorBoundary, FlyoutReadyFocus } from './sidebarFlyoutGuards';
@@ -71,7 +76,7 @@ import { useSidebarActivePill } from './useSidebarActivePill';
 import './appSidebar.css';
 import './sidebarFlyout.css';
 import './appSidebarMotion.css';
-import { RiArrowDownSLine, RiArrowRightSLine, RiArrowRightUpLine, RiCheckboxBlankLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiEyeOffLine, RiGamepadLine, RiMore2Line, RiPokerDiamondsFill, RiPokerDiamondsLine, RiSideBarLine, RiStackLine, RiSubtractLine } from 'open-design-ui/icons';
+import { RiArrowDownSLine, RiArrowRightSLine, RiArrowRightUpLine, RiCheckboxBlankLine, RiCloseLine, RiEyeOffLine, RiGamepadLine, RiMore2Line, RiSideBarLine, RiStackLine, RiSubtractLine } from 'open-design-ui/icons';
 
 type SidebarFlyoutId = 'agent' | 'image' | 'video' | 'audio' | 'studios' | 'mcp';
 
@@ -92,6 +97,14 @@ function preloadSidebarFlyoutMenu(id: SidebarFlyoutId): void {
   if (id === 'image') void loadImageMegaMenu().catch(() => {});
   else if (id === 'video') void loadVideoMegaMenu().catch(() => {});
   else if (id === 'audio') void loadAudioNavMenu().catch(() => {});
+}
+
+/** Map a CreativeStudio sidebar entry to its real route-prefetch target instead of generic `'skills'`. */
+function resolveStudioPreloadTarget(studio: CreativeStudio): string {
+  if (studio.id === 'ads') return 'workflows';
+  if (studio.id === 'tv') return 'tv';
+  if (studio.id === 'game') return 'game';
+  return studio.surface === 'techniques' ? 'skills' : studio.id;
 }
 
 /** Preload lazy sidebar flyout menus (used by tests alongside `preloadAllWorkspaceSurfaces`). */
@@ -121,13 +134,60 @@ function saveStudiosExpanded(expanded: boolean) {
   } catch { /* Ignore unavailable storage. */ }
 }
 
+function mediaThreadHref(id: string) {
+  const target = '/agent' + mediaHash(id);
+  const url = resolveWorkspaceLink(target, location.href);
+  return url ? url.pathname + url.search + url.hash : target;
+}
+
+function MediaTaskLink({ item, active, onSelect }: {
+  item: ReturnType<typeof mediaThreadSummary>;
+  active: boolean;
+  onSelect: (id: string) => void;
+}) {
+  const { t } = useI18n();
+  const { ref, overflowing } = useTextOverflow(item.title);
+  const first = item.firstJob;
+  const cover = first?.modality === 'image' && first.libraryAssets?.[0];
+  return (
+    <TaskTooltip disabled={!overflowing}>
+      <TooltipTrigger
+        delay={220}
+        render={<a className="om-sa-chat-row-btn" href={mediaThreadHref(item.id)}
+          onClick={event => {
+            if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            onSelect(item.id);
+          }}
+          aria-current={active ? 'page' : undefined} style={{ textDecoration: 'none' }} />}
+      >
+        {cover ? <img width="22" height="22" style={{ borderRadius: 'var(--motion-radius-step-5)', objectFit: 'cover' }} alt="" src={assetMediaUrl(cover.assetId, cover.versionId)} />
+          : <RemixIcon name={first?.modality === 'audio' ? 'voiceprint-line' : first?.modality === 'video' ? 'film-line' : 'image-line'} size={16} />}
+        <span ref={ref} className="om-sa-chat-title">{item.title}</span>
+        {item.busy && <span className="om-sa-chat-status" data-state="running" aria-label={t('Generating')}>
+          <RemixIcon name="loader-4-line" size={14} />
+        </span>}
+      </TooltipTrigger>
+      <TooltipContent placement="right" className="max-w-[min(300px,calc(100vw-16px))] whitespace-normal break-words rounded-md">
+        {item.title}
+      </TooltipContent>
+    </TaskTooltip>
+  );
+}
+
+type ConversationEntry =
+  | { kind: 'chat'; chat: SuperAgentChatSummary }
+  | { kind: 'media'; chat: ReturnType<typeof mediaThreadSummary> };
+
 const SidebarTasksSection = memo(function SidebarTasksSection({
   conversations,
   externalTasks,
   loading,
-  activeTaskId,
+  media,
+  activeTaskKey,
   activeGameId,
   onSelectChat,
+  onSelectMedia,
   onSelectExternalGame,
   onNewTask,
   onNotify,
@@ -142,9 +202,11 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
   conversations: SuperAgentChatSummary[];
   externalTasks: SuperAgentExternalTaskSummary[];
   loading: boolean;
-  activeTaskId: string | null;
+  media: ReturnType<typeof useMediaThreads>;
+  activeTaskKey: string | null;
   activeGameId: string | null;
   onSelectChat: (chatId: string) => void;
+  onSelectMedia: (id: string) => void;
   onSelectExternalGame?: (gameId: string) => void;
   onNewTask: () => void;
   onNotify?: (message: string, tone?: 'info' | 'error') => void;
@@ -159,38 +221,33 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
   const { t } = useI18n();
   const routeCtx = useV2RouteContext({ page: 'home' });
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [draftTitle, setDraftTitle] = useState('');
-  const [pendingDeleteTask, setPendingDeleteTask] = useState<{ id: string; title: string } | null>(null);
+  const [pendingDeleteTask, setPendingDeleteTask] = useState<{ entry: ConversationEntry; isActive: boolean } | null>(null);
   const [deletingTask, setDeletingTask] = useState(false);
-  const cancelRenameRef = useRef(false);
 
-  const commitRename = async (id: string) => {
-    const next = draftTitle.trim();
-    setEditingId(null);
-    if (!next || !renameTask) return;
+  const commitRename = async ({ kind, chat }: ConversationEntry, next: string) => {
     try {
-      await renameTask(id, next);
+      if (kind === 'media') media.rename(chat.id, next);
+      else await renameTask?.(chat.id, next);
     } catch (error) {
       onNotify?.(error instanceof Error ? error.message : t('Could not rename conversation'), 'error');
     }
   };
 
-  const handleTogglePin = async (id: string, pinned: boolean) => {
-    if (!togglePinTask) return;
+  const handleTogglePin = async ({ kind, chat }: ConversationEntry) => {
     try {
-      await togglePinTask(id, pinned);
+      if (kind === 'media') media.togglePin(chat.id, !chat.pinned);
+      else await togglePinTask?.(chat.id, !chat.pinned);
     } catch (error) {
       onNotify?.(error instanceof Error ? error.message : t('Could not update conversation'), 'error');
     }
   };
 
-  const handleDeleteTask = async (id: string) => {
-    if (!removeTask) return;
+  const handleDeleteTask = async ({ kind, chat }: ConversationEntry, isActive: boolean) => {
     try {
-      await removeTask(id);
-      if (activeTaskId === id) {
-        onNewTask();
-      }
+      if (kind === 'media') media.remove(chat.id);
+      else if (removeTask) await removeTask(chat.id);
+      else return;
+      if (isActive) onNewTask();
       onNotify?.(t('Conversation deleted'), 'info');
     } catch (error) {
       onNotify?.(error instanceof Error ? error.message : t('Could not delete conversation'), 'error');
@@ -208,13 +265,17 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
   };
 
   const { pinned, recentEntries } = useMemo(() => {
-    const pinnedChats = conversations.filter(item => item.pinned);
-    const mergedRecent = [
-      ...conversations.filter(item => !item.pinned).map(chat => ({ kind: 'chat' as const, updatedAt: chat.updatedAt, chat })),
+    const entries: ConversationEntry[] = [
+      ...conversations.map(chat => ({ kind: 'chat' as const, chat })),
+      ...media.threads.map(thread => ({ kind: 'media' as const, chat: mediaThreadSummary(thread, media.jobs, t('Generations')) })),
+    ];
+    const pinned = entries.filter(entry => entry.chat.pinned).sort((a, b) => b.chat.updatedAt - a.chat.updatedAt);
+    const recentEntries = [
+      ...entries.filter(entry => !entry.chat.pinned).map(entry => ({ ...entry, updatedAt: entry.chat.updatedAt })),
       ...externalTasks.map(task => ({ kind: 'external' as const, updatedAt: task.updatedAt, task })),
     ].sort((a, b) => b.updatedAt - a.updatedAt);
-    return { pinned: pinnedChats, recentEntries: mergedRecent };
-  }, [conversations, externalTasks]);
+    return { pinned, recentEntries };
+  }, [conversations, externalTasks, media.threads, media.jobs, t]);
 
   const renderExternalRow = (item: SuperAgentExternalTaskSummary) => {
     const isActive = item.studio === 'game' && item.projectId === activeGameId;
@@ -275,112 +336,53 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
     );
   };
 
-  const renderTaskRow = (item: SuperAgentChatSummary) => {
-    const isActive = item.id === activeTaskId;
-    const isEditing = editingId === item.id;
-
-    if (isEditing) {
+  const renderTaskRow = (entry: ConversationEntry) => {
+    const { chat: item, kind } = entry;
+    const key = kind + ':' + item.id;
+    const isActive = key === activeTaskKey;
+    if (editingId === key) {
       return (
-        <form
-          key={item.id}
-          className="om-sa-chat-rename"
-          onSubmit={event => {
-            event.preventDefault();
-            void commitRename(item.id);
-          }}
-        >
-          <Input
-            className="h-auto rounded-none border-0 bg-transparent shadow-none ring-0 focus-within:ring-0"
-            inputClassName="px-0"
-            autoFocus
-            maxLength={100}
-            value={draftTitle}
-            aria-label={t('Conversation name')}
-            onFocus={event => event.currentTarget.select()}
-            onChange={event => setDraftTitle(event.target.value)}
-            onBlur={() => {
-              if (cancelRenameRef.current) {
-                cancelRenameRef.current = false;
-                return;
-              }
-              if (editingId === item.id) void commitRename(item.id);
-            }}
-            onKeyDown={event => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                cancelRenameRef.current = true;
-                setEditingId(null);
-              }
-            }}
-          />
-        </form>
+        <ConversationNameForm
+          key={key}
+          title={item.title}
+          onClose={() => setEditingId(null)}
+          onRename={next => commitRename(entry, next)}
+        />
       );
     }
 
     return (
-      <div key={item.id} className="om-sa-chat-row" data-active={isActive || undefined}>
-        <TaskRowButton
-          item={item}
-          resultRead={taskResultRead ? taskResultRead(item) : true}
-          aria-current={isActive ? 'page' : undefined}
-          onPointerEnter={() => prefetchTask?.(item.id)}
-          onFocus={() => prefetchTask?.(item.id)}
-          onClick={() => {
-            trackV2ElementClicked(
-              {
-                page: routeCtx.page,
-                ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
-                area: 'workspace_rail',
-                element: 'select_task',
-                option_value: 'chat',
-              },
-              { studio: 'super_agent' },
-            );
-            onSelectChat(item.id);
-          }}
-        />
-        <Menu
-          modal={false}
-          side="bottom"
-          align="end"
-          aria-label={t('Conversation actions')}
-          className="om-selection-panel om-menu-panel"
-          trigger={
-            <Button
-              variant="plain"
-              size="sm"
-              className="om-sa-chat-more"
-              aria-label={t('Conversation actions')}
-            >
-              <RiMore2Line size={14} />
-            </Button>
-          }
-        >
-          <MenuItem onClick={() => void handleTogglePin(item.id, !item.pinned)}>
-            <span className="om-menu-label">
-              {item.pinned ? <RiPokerDiamondsFill size={15} /> : <RiPokerDiamondsLine size={15} />}
-              {t(item.pinned ? 'Unpin conversation' : 'Pin conversation')}
-            </span>
-          </MenuItem>
-          <MenuItem
+      <div key={key} className="om-sa-chat-row" data-active={isActive || undefined}>
+        {kind === 'media' ? (
+          <MediaTaskLink item={item} active={isActive} onSelect={onSelectMedia} />
+        ) : (
+          <TaskRowButton
+            item={item}
+            resultRead={taskResultRead ? taskResultRead(item) : true}
+            aria-current={isActive ? 'page' : undefined}
+            onPointerEnter={() => prefetchTask?.(item.id)}
+            onFocus={() => prefetchTask?.(item.id)}
             onClick={() => {
-              setDraftTitle(item.title);
-              setEditingId(item.id);
+              trackV2ElementClicked(
+                {
+                  page: routeCtx.page,
+                  ...(routeCtx.scene ? { scene: routeCtx.scene } : {}),
+                  area: 'workspace_rail',
+                  element: 'select_task',
+                  option_value: 'chat',
+                },
+                { studio: 'super_agent' },
+              );
+              onSelectChat(item.id);
             }}
-          >
-            <span className="om-menu-label">
-              <RiEditLine size={15} />
-              {t('Rename')}
-            </span>
-          </MenuItem>
-          <MenuSeparator />
-          <MenuItem onClick={() => setPendingDeleteTask({ id: item.id, title: item.title })}>
-            <span className="om-menu-label om-sa-danger-label">
-              <RiDeleteBinLine size={15} />
-              {t('Delete conversation')}
-            </span>
-          </MenuItem>
-        </Menu>
+          />
+        )}
+        <ConversationActionMenu
+          pinned={item.pinned}
+          onTogglePin={() => void handleTogglePin(entry)}
+          onRename={() => setEditingId(key)}
+          onDelete={() => setPendingDeleteTask({ entry, isActive })}
+        />
       </div>
     );
   };
@@ -396,7 +398,7 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
 
       <section className="om-sa-chat-group" aria-label={t('Tasks')}>
         <h2 className="om-sa-chat-group-title om-app-sidebar-task-title">{t('Tasks')}</h2>
-        {loading && !conversations.length && !externalTasks.length ? (
+        {!media.threads.length && loading && !conversations.length && !externalTasks.length ? (
           <div className="om-sa-chat-skeletons" aria-hidden="true">
             {['76%', '62%', '84%', '54%', '70%', '66%'].map((width, index) => (
               <div key={index} className="om-sa-chat-skeleton-row">
@@ -405,12 +407,12 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
               </div>
             ))}
           </div>
-        ) : !conversations.length && !externalTasks.length ? (
+        ) : !media.threads.length && !conversations.length && !externalTasks.length ? (
           <p className="om-sa-chat-empty">
             {t('Your creative tasks will appear here.')}
           </p>
         ) : (
-          recentEntries.map(entry => (entry.kind === 'chat' ? renderTaskRow(entry.chat) : renderExternalRow(entry.task)))
+          recentEntries.map(entry => (entry.kind === 'external' ? renderExternalRow(entry.task) : renderTaskRow(entry)))
         )}
       </section>
       {pendingDeleteTask && (
@@ -420,7 +422,7 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
         >
           <div className="om-asset-action-dialog">
             <p className="om-muted">
-              {t('Delete "{title}"? This cannot be undone.', { title: pendingDeleteTask.title })}
+              {t('Delete "{title}"? This cannot be undone.', { title: pendingDeleteTask.entry.chat.title })}
             </p>
             <div className="om-asset-action-dialog-foot">
               <Button size="sm" type="button" variant="ghost" disabled={deletingTask} onClick={() => setPendingDeleteTask(null)}>
@@ -434,7 +436,7 @@ const SidebarTasksSection = memo(function SidebarTasksSection({
                   const target = pendingDeleteTask;
                   setDeletingTask(true);
                   try {
-                    await handleDeleteTask(target.id);
+                    await handleDeleteTask(target.entry, target.isActive);
                     setPendingDeleteTask(null);
                   } finally {
                     setDeletingTask(false);
@@ -590,6 +592,7 @@ export function AppSidebar({
   inDrawer = false,
   showHelp = false,
   workspaceOnly = false,
+  showMediaShortcuts = true,
   showFooterAccount = false,
   visible = true,
 }: AppNavigationProps & {
@@ -600,6 +603,7 @@ export function AppSidebar({
   inDrawer?: boolean;
   showHelp?: boolean;
   workspaceOnly?: boolean;
+  showMediaShortcuts?: boolean;
   showFooterAccount?: boolean;
   /** False while the docked sidebar is collapsed: it stays mounted (inert, zero width) but nothing in it is shown. */
   visible?: boolean;
@@ -867,7 +871,7 @@ export function AppSidebar({
         return;
       }
       if (workspaceOnly) {
-        onNavigate({ ...mediaNavDestination(kind, destination), workspaceRail: true });
+        onNavigate(mediaNavDestination(kind, destination));
         return;
       }
       const scenes = scenesForStudio(studio);
@@ -904,7 +908,11 @@ export function AppSidebar({
   const sidebarStudioLabel = (studio: CreativeStudio) =>
     t(SIDEBAR_STUDIO_LABELS[studio.id] ?? studio.title, undefined, 'sidebar');
 
-  const isNewTaskActive = currentPage === 'agent' && !activeChatId && !settings && !assetsOpen && !designActive && !motionActive && specialty?.id !== 'game' && specialty?.id !== 'tv' && specialty?.id !== 'ads' && !scenarioActive;
+  const media = useMediaThreads();
+  const isCreationHome = currentPage === 'agent' && !activeChatId && !settings && !assetsOpen && !designActive && !motionActive && specialty?.id !== 'game' && specialty?.id !== 'tv' && specialty?.id !== 'ads' && !scenarioActive;
+  const activeTaskKey = currentPage === 'agent' && activeChatId ? 'chat:' + activeChatId
+    : isCreationHome && media.active ? 'media:' + media.active.id : null;
+  const isNewTaskActive = isCreationHome && !activeTaskKey;
   const isExploreActive = currentPage === 'explore' && !settings && !assetsOpen;
   const createLabel = t('Create', undefined, 'sidebar');
   const createMenuLabel = `${createLabel} · ${t('Features')}`;
@@ -933,6 +941,12 @@ export function AppSidebar({
     const actions = taskActionsRef.current;
     actions.closeFlyoutNow();
     actions.onSelectChat(chatId);
+    actions.onAfterNavigate?.();
+  }, []);
+  const handleSelectMedia = useCallback((id: string) => {
+    const actions = taskActionsRef.current;
+    actions.closeFlyoutNow();
+    writeWorkspaceHistory(mediaThreadHref(id), false, { page: null, settings: null, selectedAgentMode: null });
     actions.onAfterNavigate?.();
   }, []);
   const handleSelectExternalGame = useCallback((gameId: string) => {
@@ -971,7 +985,8 @@ export function AppSidebar({
       data-badge={workspaceOnly ? 'NEW' : undefined}
       data-active={shortDramaActive || undefined}
       aria-current={shortDramaActive ? 'page' : undefined}
-      onPointerEnter={() => scheduleCloseFlyout(70)}
+      onPointerEnter={() => { scheduleCloseFlyout(70); prefetchStudioTarget('tv'); }}
+      onFocus={() => prefetchStudioTarget('tv')}
       onClick={() => {
         reportCreativeClick(trackingPage, 'creative_nav', 'nav_studio',
           { navTarget: 'short-drama', studio: 'short-drama', inOverflow: false },
@@ -1058,7 +1073,7 @@ export function AppSidebar({
             {orderedStudios.map((studio, index) => {
               const active = isStudioActive(studio);
               const badge = 'navBadge' in studio && studio.navBadge !== 'Coming soon' ? studio.navBadge : undefined;
-              const preloadTarget = studio.surface === 'techniques' ? 'skills' : studio.id;
+              const preloadTarget = resolveStudioPreloadTarget(studio);
               return (
                 <div key={studio.id} className="om-sidebar-studios-entry">
                   <Button
@@ -1127,7 +1142,7 @@ export function AppSidebar({
   };
 
   const studioItemProps = (studio: CreativeStudio, position: number, active: boolean) => {
-    const preloadTarget = studio.surface === 'techniques' ? 'skills' : studio.id;
+    const preloadTarget = resolveStudioPreloadTarget(studio);
     return {
       ref: navView('nav_studio', position, studio.id),
       'data-active': active || undefined,
@@ -1353,7 +1368,7 @@ export function AppSidebar({
               }}
             >
               <SidebarHoverIcon name="global-line" filled={isExploreActive} />
-              <span className="om-app-sidebar-item-label">{workspaceOnly ? t('Explore inspiration') : t('Explore')}</span>
+              <span className="om-app-sidebar-item-label">{t('Explore')}</span>
             </Button>
 
             <Button
@@ -1414,48 +1429,7 @@ export function AppSidebar({
             </div>
           )}
 
-          {workspaceOnly && (
-            <div className="om-app-sidebar-section" role="group" aria-label={t('Generate', undefined, 'sidebar')}>
-              <h2 className="om-app-sidebar-section-title">{t('Generate', undefined, 'sidebar')}</h2>
-              {WORKSPACE_SIDEBAR_MEDIA_ORDER.map((kind, index) => {
-                const active = isModalityActive(kind);
-                const product = kind === 'audio' ? undefined : EXTERNAL_PRODUCT_LINKS.find(link => link.id === (kind === 'image' ? 'nano3' : 'happywan'));
-                return (
-                  <Button
-                    key={kind}
-                    variant="plain"
-                    type="button"
-                    className="om-app-sidebar-item"
-                    ref={navView('nav_media', index + 1)}
-                    data-modality={kind}
-                    data-active={active || undefined}
-                    aria-current={active ? 'page' : undefined}
-                    onPointerEnter={() => {
-                      scheduleCloseFlyout(70);
-                      prefetchStudioTarget(kind);
-                    }}
-                    onFocus={() => prefetchStudioTarget(kind)}
-                    onClick={() => activateModality(kind, index + 1)}
-                  >
-                    <SidebarHoverIcon name={modalityIcons[kind]} filled={active} />
-                    <span className="om-app-sidebar-item-label">{t(mediaLabels[kind])}</span>
-                    {product && (
-                      <span className="om-app-sidebar-model-slot" aria-hidden="true">
-                        <span className="om-badge om-app-sidebar-model">
-                          {product.id === 'nano3' ? <NanoBananaMark monochrome /> : <HappyWanMark monochrome />}
-                          {product.label}
-                        </span>
-                      </span>
-                    )}
-                  </Button>
-                );
-              })}
-            </div>
-          )}
-
-          {!workspaceOnly && (
-            <>
-              <div className="om-app-sidebar-section" role="group" aria-label={t('Assets')}>
+          {showMediaShortcuts && <div className="om-app-sidebar-section" role="group" aria-label={t('Assets')}>
             <h2 className="om-app-sidebar-section-title">{t('Assets')}</h2>
             {(['image', 'video', 'audio'] as const).map((kind, index) => {
               const active = isModalityActive(kind);
@@ -1503,8 +1477,10 @@ export function AppSidebar({
                 </div>
               );
             })}
-          </div>
+          </div>}
 
+          {!workspaceOnly && (
+            <>
           <div className="om-app-sidebar-section" role="group" aria-label={t('Workspace')}>
             <h2 className="om-app-sidebar-section-title">{t('Workspace')}</h2>
             {studiosExpanded || inDrawer ? (
@@ -1671,9 +1647,11 @@ export function AppSidebar({
             conversations={conversations}
             externalTasks={externalTasks}
             loading={tasksLoading}
-            activeTaskId={currentPage === 'agent' ? activeChatId : null}
+            media={media}
+            activeTaskKey={activeTaskKey}
             activeGameId={activeExternalMirrorId}
             onSelectChat={handleSelectTask}
+            onSelectMedia={handleSelectMedia}
             onSelectExternalGame={handleSelectExternalGame}
             onNewTask={handleNewTaskFromList}
             onNotify={handleNotifyFromList}

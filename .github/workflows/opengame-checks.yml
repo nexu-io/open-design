@@ -84,6 +84,40 @@ jobs:
           node .github/scripts/motion-scan.mjs install "$RUNNER_TEMP/scanner"
           node .github/scripts/motion-scan.mjs source . "$RUNNER_TEMP/source-scan.json" "$RUNNER_TEMP/scanner/gitleaks"
 
+  design:
+    name: Design system and UI lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: products/cloud/.node-version
+          package-manager-cache: false
+      - *cloud-base
+      - name: Install locked public UI verification tools
+        run: |
+          mkdir "$RUNNER_TEMP/ui-tools"
+          jq '{name, version, private: true, devDependencies: (.devDependencies | {
+            "open-design-ui", "open-design-ui-lint", tailwindcss, typescript, postcss})}' package.json > "$RUNNER_TEMP/ui-tools/package.json"
+          cp package-lock.json "$RUNNER_TEMP/ui-tools/"
+          (cd "$RUNNER_TEMP/ui-tools" && npm ci --ignore-scripts --no-audit --no-fund)
+          mv "$RUNNER_TEMP/ui-tools/node_modules" node_modules
+      - name: Check design system and lint changed UI files
+        run: |
+          npm run design:check
+          node --test tests/ui-metrics.test.ts
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            set -o pipefail
+            npm run design:lint -- --base "$BASE_SHA" --head HEAD --github-annotations \
+              | sed -E 's/^::(error|warning) file=/::\1 file=products\/cloud\//'
+          fi
+
   opentv:
     name: OpenTV cloud checks
     runs-on: ubuntu-24.04
@@ -114,7 +148,9 @@ jobs:
           npm --prefix packages/opentv-studio ci --no-fund --no-audit --ignore-scripts
           npm --prefix packages/opentv-studio run lint:icons
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            npm --prefix packages/opentv-studio run lint:ui -- --base "$BASE_SHA" --head HEAD --github-annotations
+            set -o pipefail
+            npm --prefix packages/opentv-studio run lint:ui -- --base "$BASE_SHA" --head HEAD --github-annotations \
+              | sed -E 's/^::(error|warning) file=/::\1 file=products\/cloud\/packages\/opentv-studio\//'
           fi
 
   workflow-apps:
@@ -132,6 +168,7 @@ jobs:
         with:
           node-version-file: products/cloud/.node-version
           package-manager-cache: false
+      - *cloud-base
       - name: Check standalone Workflow Apps service and web SPA
         run: |
           npm --prefix services/workflow-apps-api ci --no-fund --no-audit --ignore-scripts
@@ -142,6 +179,11 @@ jobs:
           npm --prefix packages/workflow-apps-web run typecheck
           npm --prefix packages/workflow-apps-web run build
           npm --prefix packages/workflow-apps-web test
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            set -o pipefail
+            npm --prefix packages/workflow-apps-web run lint:ui -- --base "$BASE_SHA" --head HEAD --github-annotations \
+              | sed -E 's/^::(error|warning) file=/::\1 file=products\/cloud\/packages\/workflow-apps-web\//'
+          fi
 
   migrations:
     name: Design and TV migrations

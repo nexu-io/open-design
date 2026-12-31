@@ -1,9 +1,8 @@
 import { OdiGuestLoginModal } from './personal-agent/OdiGuestLoginModal';
 import { type DrawerIntent, type GuestSettings, useOdiGuestLogin } from './personal-agent/useOdiGuestLogin';
 import { RouteBriefsContext, useUnsentContent, type RouteBriefs } from './unsentContent';
-import { useCallback, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
 import { recordPerformanceMetric } from '../../../packages/observability/browser';
-import { odiClipDuration } from '../../../packages/design-system/react/OdiAvatar';
 import type { ChannelPlatform, ChannelSummary } from '../../../shared/channels';
 import {
   DEFAULT_PERSONAL_AGENT_NAME,
@@ -11,6 +10,7 @@ import {
   type PersonalAgentMessageReplyRef,
   type PersonalAgentStateSnapshot,
 } from '../../../shared/personal-agent';
+import type { LauncherAgentSelection } from '../super-agent/StudioLauncherModelPicker';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
@@ -28,9 +28,20 @@ import {
 } from './swrCache';
 import { OdiMaterialProvider } from './personal-agent/OdiMaterial';
 import { PersonalAgentChatStream } from './personal-agent/PersonalAgentChatStream';
+import { OdiIdentity, useOdiIdentityTransition, useOdiReactions } from './personal-agent/OdiIdentity';
 import { PersonalAgentDock } from './personal-agent/PersonalAgentDock';
-import { PersonalAgentDrawer, type DrawerTab } from './personal-agent/PersonalAgentDrawer';
+import type { DrawerTab } from './personal-agent/PersonalAgentDrawer';
 import { PersonalAgentHeader } from './personal-agent/PersonalAgentHeader';
+
+import { preloadableComponent } from '../utils/preloadableComponent';
+
+const personalAgentDrawer = preloadableComponent(
+  () => import('./personal-agent/PersonalAgentDrawer').then(module => ({ default: module.PersonalAgentDrawer })),
+);
+export function preloadPersonalAgentDrawer(): Promise<void> {
+  return personalAgentDrawer.load().then(() => {});
+}
+const LazyPersonalAgentDrawer = personalAgentDrawer.Component;
 import {
   navigateInternal,
   normalizeSnapshot,
@@ -112,6 +123,7 @@ function PersonalAgentContent({
   const localBriefs = useRef<RouteBriefs>({ epoch: 0 });
   const briefs = useContext(RouteBriefsContext) ?? localBriefs.current;
   const [composerText, setComposerText] = useState(briefs.odi?.text ?? '');
+  const [selection, setSelection] = useState<LauncherAgentSelection | null>(null);
   const [cursorPos, setCursorPos] = useState(0);
   const [paletteDismissed, setPaletteDismissed] = useState(false);
   const [paletteIndex, setPaletteIndex] = useState(0);
@@ -130,8 +142,7 @@ function PersonalAgentContent({
   }, [briefs]);
   useUnsentContent(() => Boolean(composerText.trim() || attachedTarget));
   const [composerFocused, setComposerFocused] = useState(false);
-  const [typing, setTyping] = useState(false);
-  const [reaction, setReaction] = useState<{ mood: 'happy' | 'concerned' } | null>(null);
+  const { typing, setTyping, reaction, setReaction } = useOdiReactions(composerText);
   const [sending, setSending] = useState(false);
   const [pendingUserText, setPendingUserText] = useState<string | null>(null);
   const [pendingReplyTo, setPendingReplyTo] = useState<PersonalAgentMessageReplyRef | null>(null);
@@ -183,18 +194,6 @@ function PersonalAgentContent({
   }, []);
   const skipNextAutoScrollRef = useRef(false);
   const previewHistoryIds = useRef<Set<string> | null>(null);
-
-  useEffect(() => {
-    if (!typing) return;
-    const timer = window.setTimeout(() => setTyping(false), 900);
-    return () => window.clearTimeout(timer);
-  }, [typing, composerText]);
-
-  useEffect(() => {
-    if (!reaction) return;
-    const timer = window.setTimeout(() => setReaction(null), odiClipDuration(reaction.mood));
-    return () => window.clearTimeout(timer);
-  }, [reaction]);
 
   useOdiActivitySync(state, authRequired, setReaction);
 
@@ -357,6 +356,7 @@ function PersonalAgentContent({
       sendingRef.current = false;
       deferredForSilentAuthRef.current = false;
       setSending(false);
+      setSelection(null);
       setPendingUserText(null);
       setPendingReplyTo(null);
       setPendingBaselineCount(0);
@@ -470,6 +470,7 @@ function PersonalAgentContent({
     setNameDraft,
     setDrawerOpen,
     openDrawerTo,
+    model: selection?.model,
     composerText,
     setComposerText,
     setCursorPos,
@@ -656,6 +657,18 @@ function PersonalAgentContent({
   const avatarExpression = mood !== 'idle' ? mood : reaction?.mood
     ?? (composerFocused ? (typing ? 'typing' : 'listening') : 'idle');
 
+  const identityRef = useOdiIdentityTransition();
+  const identity = (
+    <OdiIdentity
+      identityRef={identityRef}
+      isEmptyThread={isEmptyThread}
+      displayName={displayName}
+      avatarExpression={avatarExpression}
+      statusText={statusText}
+      dot={dot}
+    />
+  );
+
   const closeDrawer = () => {
     setDrawerOpen(false);
     setDrawerDraft(null);
@@ -670,10 +683,7 @@ function PersonalAgentContent({
       <div className="om-pa-stage">
         <PersonalAgentHeader
           displayName={displayName}
-          avatarExpression={avatarExpression}
-          statusText={statusText}
-          statusDot={dot}
-          hideIdentity={isEmptyThread}
+          identity={isEmptyThread ? null : identity}
           drawerOpen={drawerOpen}
           hasDrawerAttention={hasDrawerAttention}
           enabledChannelCount={enabledChannels.length}
@@ -704,9 +714,7 @@ function PersonalAgentContent({
           loadingOlder={loadingOlder}
           olderRemainingCount={olderRemainingCount}
           displayName={displayName}
-          avatarExpression={avatarExpression}
-          statusText={statusText}
-          statusDot={dot}
+          emptyIdentity={identity}
           highlightedMsgId={highlightedMsgId}
           copiedMsgId={copiedMsgId}
           savedMsgId={savedMsgId}
@@ -732,6 +740,8 @@ function PersonalAgentContent({
 
         <PersonalAgentDock
             composerRef={composerRef}
+            onSelectionChange={setSelection}
+            onGuestModelPick={() => handleSignIn()}
             authRequired={authRequired}
             authPending={!authRequired && (cloudAuthHydrating || (loading && !state))}
             isEmpty={isEmptyThread}
@@ -782,8 +792,9 @@ function PersonalAgentContent({
             if (e.target === e.currentTarget) closeDrawer();
           }}
         >
-          <PersonalAgentDrawer
-            key={guestDrawer ? 'guest' : drawerDraft ? 'retry' : 'account'}
+          <Suspense fallback={null}>
+            <LazyPersonalAgentDrawer
+              key={guestDrawer ? 'guest' : drawerDraft ? 'retry' : 'account'}
             drawerDraft={drawerDraft}
             savingSettings={savingSettings}
             onGuestView={guestDrawer ? tab => handleSignIn({ tab }) : undefined}
@@ -826,9 +837,10 @@ function PersonalAgentContent({
             onToggleScheduleComposer={setScheduleComposerOpen}
             onCreateSchedule={actions.handleCreateSchedule}
             onUpdateSchedule={actions.handleUpdateSchedule}
-            onRunScheduleNow={actions.handleRunScheduleNow}
-            onDeleteSchedule={actions.handleDeleteSchedule}
-          />
+              onRunScheduleNow={actions.handleRunScheduleNow}
+              onDeleteSchedule={actions.handleDeleteSchedule}
+            />
+          </Suspense>
         </div>
       )}
       <StudioToastViewport {...toast} />

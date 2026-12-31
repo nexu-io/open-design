@@ -124,20 +124,33 @@ void main() {
 }
 `;
 
+function supportsLoadingAnimation() {
+  const { userAgentData } = navigator as Navigator & { userAgentData?: { platform?: string } };
+  const platform = userAgentData?.platform?.trim() || `${navigator.platform} ${navigator.userAgent}`;
+  if (/\bwin(?:dows|32|64)\b/i.test(platform)) return false;
+  return /\b(mac(?:os|intel|intosh|ppc)?|darwin|ios|iphone|ipad|ipod|android|linux|cros|chrome\s?os)\b/i.test(platform);
+}
+
 /** Mount one independent copy of the desktop splash, with a static image underneath. */
 export function mountOpenDesignLoading(host: HTMLElement): () => void {
-  const image = document.createElement("img");
-  image.alt = "";
-  image.draggable = false;
-  image.src = wordmarkUrl;
-  const canvas = document.createElement("canvas");
-  for (const element of [image, canvas]) {
-    Object.assign(element.style, { position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" });
-  }
+  const layer = { position: "absolute", inset: "0", width: "100%", height: "100%", objectFit: "contain", pointerEvents: "none" };
   host.dataset.opendesignLoading = "";
   host.style.position = "relative";
-  host.replaceChildren(image, canvas);
+  let image = host.querySelector<HTMLImageElement>(":scope > img");
+  if (!image) {
+    image = document.createElement("img");
+    image.alt = "";
+    image.draggable = false;
+    image.src = wordmarkUrl;
+    host.replaceChildren(image);
+  }
+  Object.assign(image.style, layer);
+  if (!supportsLoadingAnimation()) return () => host.replaceChildren();
+
+  const canvas = document.createElement("canvas");
+  Object.assign(canvas.style, layer);
   canvas.hidden = true;
+  host.append(canvas);
   const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let gl: WebGLRenderingContext | null = null;
   let raf = 0;
@@ -287,9 +300,9 @@ export function mountOpenDesignLoading(host: HTMLElement): () => void {
   const lost = (event: Event) => { event.preventDefault(); stop(); };
   canvas.addEventListener("webglcontextlost", lost);
   canvas.addEventListener("webglcontextrestored", start);
-  image.addEventListener("load", start);
   motion.addEventListener("change", start);
-  start();
+  if (image.complete && image.naturalWidth) start();
+  else image.addEventListener("load", start, { once: true });
   return () => {
     disposed = true;
     stop();

@@ -31,7 +31,7 @@ export function linkPreflight(now: number): HtmlCommunityItem['preflight'] {
   };
 }
 
-function snapshotTarget(item: HtmlCommunityItem) {
+export function snapshotTarget(item: HtmlCommunityItem) {
   return sha256Canonical([item.id, item.snapshotRevision, item.entryPath, item.shareUrl, item.previewUrl]);
 }
 

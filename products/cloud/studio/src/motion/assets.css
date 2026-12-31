@@ -720,8 +720,8 @@
 .om-gen-open > img,
 .om-gen-open > video,
 .om-gen-open .om-asset-hover-video { display: block; width: 100%; height: 100%; object-fit: contain; }
-.om-gen-card[data-revealing="true"] .om-gen-open > :is(img, video) { animation: om-gen-unblur 600ms ease-out; }
-@keyframes om-gen-unblur { from { filter: blur(24px); opacity: .9; } to { filter: blur(0); opacity: 1; } }
+.om-gen-card[data-revealing="true"] .om-gen-open > :is(img, video) { animation: om-gen-unblur 320ms ease-out; }
+@keyframes om-gen-unblur { from { transform: scale(1.015); opacity: .72; } to { transform: scale(1); opacity: 1; } }
 
 .om-gen-skeleton { width: 100%; height: auto; aspect-ratio: var(--ar); }
 
