@@ -18,3 +18,15 @@
     - id: open-design-runtime
       name: '@open-design/dsh-runtime'
       inject: [openDesignStartup]
+
+# OpenDesign's DSH sessions live under their own root so they do not appear as
+# ungrouped entries in the user's DSH Web session list, and the two histories
+# stay independent. Set DSH_OPEN_DESIGN_SESSION_ROOT=shared to keep the DSH
+# default store. Existing sessions are not moved.
+- id: session-persistence-jsonl
+  config:
+    root: !!js >-
+      process.env.DSH_OPEN_DESIGN_SESSION_ROOT === 'shared'
+        ? dshHomePath('sessions')
+        : dshHomePath('od-sessions')
+

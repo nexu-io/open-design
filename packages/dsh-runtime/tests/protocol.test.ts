@@ -15,6 +15,13 @@ describe('@open-design/dsh-runtime protocol', () => {
     assert.match(readFileSync(resolve('cordis.patch.yml'), 'utf8'), /@open-design\/dsh-runtime/);
   });
 
+  test('keeps OpenDesign sessions in their own store by default', () => {
+    const patch = readFileSync(resolve('cordis.patch.yml'), 'utf8');
+    assert.match(patch, /- id: session-persistence-jsonl/);
+    assert.match(patch, /dshHomePath\('od-sessions'\)/);
+    assert.match(patch, /DSH_OPEN_DESIGN_SESSION_ROOT === 'shared'/);
+  });
+
   test('emits the strict probe identity', () => {
     assert.deepEqual(identityFrame('probe', 'test'), {
       v: 1,
