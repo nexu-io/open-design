@@ -83,3 +83,22 @@ it('defaults to the full prompt after discovery unless the user has selected ano
   await openMcpDialog();
   expect(active()).toBe('CLI One-Liner');
 });
+
+it('clears the remote JSON copy confirmation when discovery switches to the full prompt', async () => {
+  vi.stubEnv('HTML_COMMUNITY_ENABLED', 'true');
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('navigator', { clipboard: { writeText }, userAgent: navigator.userAgent });
+  const options = { publicOrigin: 'https://studio.example.test', version: '1', authMode: 'oidc' as const };
+  integration.info = buildCloudIntegrationInfo({ ...options, tools: [] });
+  await openMcpDialog();
+  const remote = document.querySelector('.om-html-mcp-code')?.textContent;
+  const copy = Array.from(document.querySelectorAll('button')).find(button => button.textContent === 'Copy');
+  await act(async () => copy?.click());
+  expect(writeText).toHaveBeenCalledWith(remote);
+  expect(copy?.textContent).toBe('Copied');
+
+  integration.info = buildCloudIntegrationInfo({ ...options, tools: [htmlPublishTool] });
+  await openMcpDialog();
+  expect(document.querySelector('.om-html-mcp-tab[data-active]')?.textContent).toBe('Full Agent Prompt');
+  expect(copy?.textContent).toBe('Copy');
+});
