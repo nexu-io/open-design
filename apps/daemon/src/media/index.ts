@@ -1926,12 +1926,18 @@ async function renderOpenRouterImage(
     stream: false,
   };
 
-  // Pass aspect ratio + image size through image_config when specified.
+  // Pass aspect ratio + a model-supported image size through image_config.
+  // Seedream rejects 1K (it supports 2K/4K); Gemini accepts 1K. For models
+  // without a known size contract, omit image_size so OpenRouter applies the
+  // model's own default instead of forcing a value the model may reject.
   const aspectRatio = openRouterAspectFor(ctx.aspect);
   const imageConfig: Record<string, unknown> = {
     aspect_ratio: aspectRatio,
-    image_size: '1K',
   };
+  const imageSize = openRouterImageSizeFor(wireModel);
+  if (imageSize) {
+    imageConfig.image_size = imageSize;
+  }
   body.image_config = imageConfig;
 
   const resp = await fetch(`${baseUrl}/chat/completions`, withMediaRequestInit(ctx, {
@@ -2248,6 +2254,20 @@ function openRouterAspectFor(aspect?: string): string {
     return aspect;
   }
   return '16:9';
+}
+
+/**
+ * Image sizes accepted by the model families we route through OpenRouter.
+ * Returns null when the model has no known size contract, in which case the
+ * caller omits `image_config.image_size` and lets the model use its default.
+ */
+function openRouterImageSizeFor(wireModel: string): '1K' | '2K' | null {
+  const slug = wireModel.toLowerCase();
+  // Seedream 4.x/5.x only accept 2K or 4K; 2K is the cheaper supported size.
+  if (slug.includes('seedream')) return '2K';
+  // Gemini image models accept 1K as their standard output size.
+  if (slug.includes('gemini')) return '1K';
+  return null;
 }
 
 async function renderLeonardoImage(ctx: MediaContext, credentials: ProviderConfig): Promise<RenderResult> {
