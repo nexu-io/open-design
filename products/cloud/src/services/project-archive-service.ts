@@ -182,7 +182,7 @@ async function validateZipProjectInMemory(projectTitle: string, files: ReadonlyM
 
   // Verify HTML/composition parsing works cleanly without local disk.
   archiveSignal()?.throwIfAborted();
-  await runProjectLint(async () => virtual, undefined, archiveSignal());
+  await runProjectLint.archive(virtual, archiveSignal());
   archiveSignal()?.throwIfAborted();
 }
 

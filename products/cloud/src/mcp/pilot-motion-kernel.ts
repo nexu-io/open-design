@@ -1157,7 +1157,7 @@ export function preparePilotMotionOperation(
       return {
         write: false,
         scopes: ['projects:read'],
-        async execute(auth, ports) {
+        async execute(auth, ports, _boundSessionId, meta) {
           if (!ports.projects) {
             throw new CloudError('SERVICE_UNAVAILABLE', 'Project service is not wired', { status: 503, applied: false });
           }
@@ -1169,7 +1169,7 @@ export function preparePilotMotionOperation(
             const lint = await ports.projects.lintProject(auth, {
               projectId,
               ...(inspect.compositionPath ? { compositionPath: inspect.compositionPath } : {}),
-            });
+            }, meta);
             return { studio: 'motion', verifier, ...lint };
           }
           const inspected = await ports.projects.getProject(auth, {

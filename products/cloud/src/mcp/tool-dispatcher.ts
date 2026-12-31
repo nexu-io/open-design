@@ -134,6 +134,7 @@ import {
 // ---------------------------------------------------------------------------
 
 export interface MotionProjectLintResult {
+  readonly skippedLibraryFiles: readonly string[];
   readonly projectId: string;
   readonly revision: string;
   readonly currentVersionId: string | null;
@@ -167,7 +168,7 @@ export interface McpDomainPorts extends AccountPlanSource {
   htmlCommunity?: import('../services/html-community/service.ts').HtmlCommunityService;
   componentFiles?: MotionComponentFiles;
   projects?: {
-    lintProject?(auth: AuthContext, args: { projectId: string; compositionPath?: string }): Promise<MotionProjectLintResult>;
+    lintProject?(auth: AuthContext, args: { projectId: string; compositionPath?: string }, meta?: McpToolCallMeta): Promise<MotionProjectLintResult>;
     getProject(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
     createProject(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
     editProject(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;

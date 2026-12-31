@@ -6,10 +6,14 @@ import type { DisklessLintSummary } from './lint-project.ts';
 import type { LintJob, LintReply } from './lint-worker.ts';
 
 type Outcome = 'success' | 'full' | 'timeout' | 'memory' | 'crash' | 'failed' | 'invalid' | 'aborted';
-class LintFailure extends CloudError {
+export class LintFailure extends CloudError {
   readonly outcome: Outcome;
   constructor(outcome: Outcome) {
-    super('SERVICE_UNAVAILABLE', 'The project check did not finish. Please try again.');
+    super('SERVICE_UNAVAILABLE', outcome === 'timeout'
+      ? 'The project check timed out. Please try again.'
+      : 'The project check did not finish. Please try again.', {
+      details: { lintOutcome: outcome }, retryable: true,
+    });
     this.outcome = outcome;
   }
 }
@@ -53,22 +57,27 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000)
   let busy = false;
   const queue = new Set<() => void>();
 
-  async function acquire(signal?: AbortSignal) {
+  // ArchiveBudget admits one archive at a time. Reserve one FIFO position
+  // for export validation, using its existing archive deadline while waiting.
+  let archiveQueued = false;
+  async function acquire(signal: AbortSignal | undefined, archive: boolean) {
     if (signal?.aborted) throw new LintFailure('aborted');
     if (!busy) {
       busy = true;
       return;
     }
-    if (queue.size >= 4) throw new LintFailure('full');
+    if (archive ? archiveQueued : queue.size - Number(archiveQueued) >= 4) throw new LintFailure('full');
+    if (archive) archiveQueued = true;
     await new Promise<void>((resolve, reject) => {
       const cleanup = () => {
         clearTimeout(timer);
         signal?.removeEventListener('abort', abort);
         queue.delete(next);
+        if (archive) archiveQueued = false;
       };
       const next = () => { cleanup(); resolve(); };
       const abort = () => { cleanup(); reject(new LintFailure('aborted')); };
-      const timer = setTimeout(() => { cleanup(); reject(new LintFailure('timeout')); }, timeoutMs);
+      const timer = archive && signal ? undefined : setTimeout(() => { cleanup(); reject(new LintFailure('timeout')); }, timeoutMs);
       signal?.addEventListener('abort', abort, { once: true });
       queue.add(next);
     });
@@ -154,13 +163,13 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000)
     }
   }
 
-  async function run(load: (signal: AbortSignal) => Promise<VirtualProjectReader>, compositionPath?: string, signal?: AbortSignal) {
+  async function run(load: (signal: AbortSignal) => Promise<VirtualProjectReader>, compositionPath?: string, signal?: AbortSignal, archive = false) {
     const start = performance.now();
     let outcome: Outcome = 'failed';
     let bytes = 'unknown';
     let scenes = 'unknown';
     try {
-      await acquire(signal);
+      await acquire(signal, archive);
       try {
         if (signal?.aborted) throw new LintFailure('aborted');
         const project = await loadSnapshot(load, signal);
@@ -187,7 +196,10 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = 30_000)
     }
   }
 
-  return Object.assign(run, { warm: () => { ensureWorker(); } });
+  return Object.assign(run, {
+    warm: () => { ensureWorker(); },
+    archive: (project: VirtualProjectReader, signal?: AbortSignal) => run(async () => project, undefined, signal, true),
+  });
 }
 
 export const runProjectLint = createLintRunner();
