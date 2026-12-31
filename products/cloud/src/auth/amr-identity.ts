@@ -100,12 +100,18 @@ export interface AmrOneTapHandoffTicketResponse {
 
 export type AmrOneTapErrorStatus = 400 | 401 | 403 | 404 | 409 | 503;
 
+const ONE_TAP_REJECTION_CODES = new Set([
+  'INVALID_ID_TOKEN', 'CHALLENGE_INVALID', 'ORIGIN_NOT_ALLOWED', 'FORBIDDEN',
+  'ACCOUNT_BANNED', 'ACCOUNT_FROZEN', 'EMAIL_DOMAIN_BLOCKED', 'LINK_CONFIRM_REQUIRED',
+  'NETWORK_TIMEOUT', 'AUTH_UNAVAILABLE', 'ONE_TAP_UNAVAILABLE',
+]);
+
 export class AmrOneTapError extends Error {
   readonly status: AmrOneTapErrorStatus;
   readonly code: string;
 
-  constructor(status: AmrOneTapErrorStatus, code: string, message: string, cause?: unknown) {
-    super(message, cause !== undefined ? { cause } : undefined);
+  constructor(status: AmrOneTapErrorStatus, code: string, message: string) {
+    super(message);
     this.name = 'AmrOneTapError';
     this.status = status;
     this.code = code;
@@ -739,7 +745,7 @@ export class AmrIdentityClient {
           body: JSON.stringify(payload),
           signal,
         });
-      } catch (cause) {
+      } catch {
         if (attempt + 1 < maxAttempts) continue;
         const diagnosticId = randomUUID();
         this.logger.warn(`AMR ${actionLabel} unavailable`, {
@@ -750,18 +756,12 @@ export class AmrIdentityClient {
           503,
           'AUTH_UNAVAILABLE',
           'Temporarily unable to reach OpenDesign authentication service.',
-          cause,
         );
       }
 
       const rawBody = (await response.json().catch(() => null)) as Record<string, unknown> | null;
       const rawCode = typeof rawBody?.code === 'string' && rawBody.code.trim() ? rawBody.code.trim() : null;
-      const rawMessage =
-        (typeof rawBody?.message === 'string' && rawBody.message.trim()
-          ? rawBody.message.trim()
-          : typeof rawBody?.error === 'string' && rawBody.error.trim()
-            ? rawBody.error.trim()
-            : null) ?? `OpenDesign authentication service failed with HTTP ${response.status}.`;
+      const message = `OpenDesign authentication service failed with HTTP ${response.status}.`;
 
       if (response.status === 400 || response.status === 403 || response.status === 409) {
         const fallbackCode =
@@ -770,7 +770,8 @@ export class AmrIdentityClient {
             : response.status === 403
               ? 'FORBIDDEN'
               : 'LINK_CONFIRM_REQUIRED';
-        throw new AmrOneTapError(response.status, rawCode ?? fallbackCode, rawMessage);
+        const code = rawCode && ONE_TAP_REJECTION_CODES.has(rawCode) ? rawCode : fallbackCode;
+        throw new AmrOneTapError(response.status, code, message);
       }
 
       // Terminal handoff-ticket rejections keep their status and code so callers can ask for a fresh
@@ -779,14 +780,14 @@ export class AmrIdentityClient {
         (response.status === 401 && rawCode === 'SESSION_PROOF_INVALID') ||
         (response.status === 404 && rawCode === 'USER_NOT_FOUND')
       ) {
-        throw new AmrOneTapError(response.status, rawCode, rawMessage);
+        throw new AmrOneTapError(response.status, rawCode, message);
       }
 
       if (response.status === 503) {
         const code = rawCode === 'ONE_TAP_UNAVAILABLE' ? 'ONE_TAP_UNAVAILABLE' : 'AUTH_UNAVAILABLE';
         // Retry transient upstream 503 once when retryTransient is enabled; fail fast when One Tap is disabled.
         if (code !== 'ONE_TAP_UNAVAILABLE' && attempt + 1 < maxAttempts) continue;
-        throw new AmrOneTapError(503, code, rawMessage);
+        throw new AmrOneTapError(503, code, message);
       }
 
       if (!response.ok || !rawBody) {
@@ -796,7 +797,7 @@ export class AmrIdentityClient {
           diagnosticId,
           upstreamStatus: response.status,
         });
-        throw new AmrOneTapError(503, 'AUTH_UNAVAILABLE', rawMessage);
+        throw new AmrOneTapError(503, 'AUTH_UNAVAILABLE', message);
       }
 
       return rawBody;
