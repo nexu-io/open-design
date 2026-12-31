@@ -371,6 +371,7 @@ test('Feishu/Lark 1-click registration enforces hardcoded hosts, hides device_co
   assert.equal(poll3.channel.platform, 'feishu');
   assert.equal(poll3.channel.name, 'Odi Personal Bot');
   assert.equal(poll3.channel.config.domain, 'lark');
+  assert.equal(poll3.channel.config.ownerSenderId, 'ou_auto_owner_42');
   assert.deepEqual(poll3.channel.config.allowedSenders, ['ou_auto_owner_42']);
   assert.equal(poll3.channel.ownerClaimCode, undefined);
   assert.equal(JSON.stringify(poll3).includes('super-secret-never-sent-to-browser-9999'), false);
@@ -1231,4 +1232,257 @@ test('Service preserves ownerClaimCode on update/toggle, expires stale owner cod
   assert.equal(await regStore.acquireLock('reg-lock-1', 5000), null, 'Wrong token must not release lock');
   await regStore.releaseLock('reg-lock-1', token1);
   assert.ok(await regStore.acquireLock('reg-lock-1', 5000), 'Matching token releases lock');
+});
+
+test('Legacy open Feishu membership edits preserve unbound state and the original private claim', async () => {
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const turns: string[] = [];
+  const publicOrigin = 'https://studio.example.test';
+  const router = createChannelRouter({
+    store, coordinator, publicOrigin, runner: makeStubRunner(text => turns.push(text)),
+    personalAgent: { handleChannelTurn: async () => { throw new Error('unexpected Personal Agent'); } } as never,
+    fetchImpl: async () => Response.json({ code: 0, tenant_access_token: 'mock', data: { message_id: 'om_test' } }),
+  });
+  const owner = { workspaceId: 'ws', ownerId: 'creator' };
+  const service = createChannelService({ store, coordinator, router, publicOrigin });
+  const { channel: { id }, ownerClaimCode } = await service.create(owner, {
+    platform: 'feishu', credentials: { appId: 'cli_legacy', appSecret: 'mock' },
+  });
+  delete store.channels.get(id)!.config.ownerSenderId;
+  const row = (await store.findPairingByCode(id, ownerClaimCode!))!;
+  store.pairings.set(row.id, { ...row, code: 'ABC12345' });
+  await service.update(owner, id, { config: { allowedSenders: ['ou_member'] } });
+  const saved = (await service.get(owner, id)).channel;
+  assert.equal(saved.config.ownerSenderId, null);
+  assert.equal(saved.ownerClaimCode?.code, 'ABC12345');
+  const send = (senderId: string, text: string, chatType: 'dm' | 'group' = 'dm') =>
+    router.handleInbound(store.channels.get(id)!, {
+      platform: 'feishu', eventId: senderId + chatType + text, channelId: id, chatId: 'oc_legacy', threadKey: 'oc_legacy',
+      chatType, isMentioned: true, senderId, text,
+    });
+  await send('ou_member', 'ODI-2025');
+  await send('ou_member', '（ODI-1234-ABCD）。');
+  assert.deepEqual(turns, ['ODI-2025']);
+  assert.equal((await send('ou_real', 'ABC12345')).handled, true);
+  const stale = { ownerSenderId: null, ownerBindingId: null };
+  await assert.rejects(service.issueOwnerClaim(owner, id, stale), { code: 'REVISION_CONFLICT' });
+  assert.equal((await service.update(owner, id, { name: 'New name' })).channel.config.ownerSenderId, 'ou_real');
+  const realUpdate = store.update;
+  let fresh = '';
+  store.update = async (...args) => {
+    const updated = await realUpdate(...args);
+    if (args[2].name === 'Delayed') {
+      fresh = (await service.issueOwnerClaim(owner, id, { ...stale, ownerSenderId: 'ou_real' })).channel.ownerClaimCode!.code;
+    }
+    return updated;
+  };
+  await service.update(owner, id, { name: 'Delayed' });
+  assert.ok(fresh);
+  assert.equal((await service.get(owner, id)).channel.ownerClaimCode?.code, fresh);
+  const updateStatus = store.updatePairingStatus;
+  store.updatePairingStatus = async (...args) => {
+    if (args[2] !== 'expired') return updateStatus(...args);
+    assert.equal((await send('ou_new', fresh)).handled, true);
+    return null;
+  };
+  const leak = await send('ou_member', fresh + '！', 'group');
+  assert.match(leak.replies[0]!.text, /可能已被使用/);
+  assert.equal((await service.get(owner, id)).channel.config.ownerSenderId, 'ou_new');
+});
+
+test('Approved Feishu collaborators need creator confirmation and a matching private recovery code', async () => {
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const publicOrigin = 'https://studio.example.test';
+  const router = createChannelRouter({
+    store, coordinator, publicOrigin, runner: makeStubRunner(),
+    fetchImpl: async () => Response.json({ code: 0, tenant_access_token: 'mock', data: { message_id: 'om_sent' } }),
+  });
+  const owner = { workspaceId: 'ws', ownerId: 'creator' };
+  const service = createChannelService({ store, coordinator, router, publicOrigin });
+  const created = await service.create(owner, {
+    platform: 'feishu', credentials: { appId: 'cli_test', appSecret: 'mock' }, config: { accessPolicy: 'pairing' },
+  });
+  const id = created.channel.id;
+  const original = created.ownerClaimCode!;
+  let seq = 0;
+  const send = async (senderId: string, text: string) =>
+    router.handleInbound((await store.getByIdPublic(id))!, {
+      platform: 'feishu', channelId: id, chatId: 'oc_' + senderId, threadKey: 'oc_' + senderId,
+      chatType: 'dm', eventId: String(++seq), isMentioned: true, senderId, text,
+    });
+  const approve = async (sender: string) => {
+    await send(sender, 'hello');
+    const request = (await store.findPendingPairingBySender(id, sender))!;
+    assert.ok(request);
+    await service.decidePairing(owner, id, request.id, true);
+    assert.equal((await service.get(owner, id)).channel.config.ownerSenderId, null);
+    assert.equal((await send(sender, original)).handled, false);
+    return request.id;
+  };
+  await approve('ou_member');
+  const recoveryPairingId = await approve('ou_self');
+  const expected = { ownerSenderId: null, ownerBindingId: null, recoveryPairingId };
+  await assert.rejects(service.issueOwnerClaim({ ...owner, ownerId: crypto.randomUUID() }, id, expected));
+  await assert.rejects(service.issueOwnerClaim(owner, id, { ...expected, recoveryPairingId: crypto.randomUUID() }));
+  const recovery = (await service.issueOwnerClaim(owner, id, expected)).channel;
+  const firstCode = recovery.ownerClaimCode!.code;
+  assert.notEqual(firstCode, original);
+  await assert.rejects(service.issueOwnerClaim(owner, id, expected));
+  const reissued = (await service.issueOwnerClaim(owner, id, {
+    ownerSenderId: null, ownerBindingId: recovery.config.ownerBindingId,
+  })).channel;
+  const fresh = reissued.ownerClaimCode!.code;
+  assert.notEqual(fresh, firstCode);
+  assert.equal((await send('ou_self', firstCode)).handled, false);
+  assert.equal((await send('ou_other', fresh)).handled, false);
+  assert.equal((await send('ou_member', fresh)).handled, false);
+  assert.equal((await send('ou_self', original)).handled, false);
+  assert.equal((await send('ou_self', fresh)).handled, true);
+  const bound = (await service.get(owner, id)).channel;
+  assert.equal(bound.config.ownerSenderId, 'ou_self');
+  assert.deepEqual(bound.config.collaboratorSenders, ['ou_member']);
+  assert.equal(bound.config.ownerRecoverySenderId, undefined);
+  assert.equal(bound.ownerClaimCode, undefined);
+});
+
+test('Feishu recovery expires on recipient removal or credential rotation', async () => {
+  for (const resetCredentials of [false, true]) {
+    const store = makeMemoryStore();
+    const coordinator = createLocalChannelCoordinator();
+    const owner = { workspaceId: 'ws', ownerId: 'creator' };
+    const publicOrigin = 'https://studio.example.test';
+    const router = createChannelRouter({ store, coordinator, runner: makeStubRunner(), publicOrigin });
+    const service = createChannelService({ store, coordinator, router, publicOrigin });
+    const created = await service.create(owner, {
+      platform: 'feishu', credentials: { appId: 'cli_test', appSecret: 'mock' },
+      config: { accessPolicy: 'pairing', allowedSenders: ['ou_self'], collaboratorSenders: ['ou_self'] },
+    });
+    const id = created.channel.id;
+    const current = store.channels.get(id)!;
+    current.config.ownerRecoverySenderId = 'ou_self';
+    const edited = await service.update(owner, id, { config: { ownerRecoverySenderId: 'ou_other' } });
+    assert.equal(edited.channel.config.ownerRecoverySenderId, 'ou_self');
+    const changed = await service.update(owner, id, resetCredentials
+      ? { credentials: { appSecret: 'new-secret' } }
+      : { config: { allowedSenders: [], collaboratorSenders: [] } });
+    assert.equal(changed.channel.config.ownerRecoverySenderId, undefined);
+    assert.notEqual(changed.channel.config.ownerBindingId, edited.channel.config.ownerBindingId);
+    assert.equal((await store.findPairingByCode(id, created.ownerClaimCode!))?.status, 'expired');
+  }
+});
+
+test('Open Feishu channels keep owner redemption private, single-use and independent of access', async () => {
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const turns: string[] = [];
+  const router = createChannelRouter({
+    store, coordinator, runner: makeStubRunner((text) => turns.push(text)), publicOrigin: 'https://studio.example.test',
+    fetchImpl: async () => Response.json({ code: 0, tenant_access_token: 'mock', data: { message_id: 'om_sent' } }),
+  });
+  const owner = { workspaceId: 'ws', ownerId: 'creator' };
+  const service = createChannelService({ store, coordinator, router, publicOrigin: 'https://studio.example.test' });
+  const created = await service.create(owner, {
+    platform: 'feishu', credentials: { appId: 'cli_test', appSecret: 'mock' },
+    config: { accessPolicy: 'open', allowedSenders: ['ou_member'], collaboratorSenders: ['ou_member'] },
+  });
+  const id = created.channel.id;
+  assert.equal(created.channel.config.paidGenerationPolicy, 'auto');
+  const spoof = await service.update(owner, id, { config: { ownerSenderId: 'ou_spoof' } });
+  assert.equal(spoof.channel.config.ownerSenderId, null);
+  const code = created.ownerClaimCode;
+  assert.ok(code);
+  assert.equal((await service.list({ ...owner, ownerId: 'other' })).channels.length, 0);
+  await assert.rejects(service.get({ ...owner, ownerId: 'other' }, id));
+  assert.equal((await service.update(owner, id, { config: { accessPolicy: 'allowlist' } })).channel.ownerClaimCode?.code, code);
+  await service.update(owner, id, { config: { accessPolicy: 'open' } });
+  let seq = 0;
+  const send = async (senderId: string, text: string, chatType: 'dm' | 'group' = 'dm') =>
+    router.handleInbound(store.channels.get(id)!, {
+      platform: 'feishu', channelId: id, chatId: 'oc_test', threadKey: 'oc_test',
+      chatType, eventId: String(++seq), isMentioned: true, senderId, text,
+    });
+  assert.equal((await send('ou_member', code)).handled, false);
+  assert.equal((await send('unknown', code)).handled, false);
+  assert.equal((await send('ou_stranger', '/claim WRONG123')).handled, false);
+  const leak = await send('ou_stranger', '帮我绑定 ' + code.toLowerCase() + ' 谢谢', 'group');
+  assert.equal(leak.handled, false);
+  assert.match(leak.replies[0]!.text, /已失效/);
+  assert.equal(JSON.stringify(leak.replies).includes(code), false);
+  assert.equal((await send('ou_member', 'ODI-WXYZ-1234')).handled, false);
+  assert.equal((await send('ou_stranger', code)).handled, false);
+  assert.equal((await service.list(owner)).channels[0]?.ownerClaimCode, undefined);
+  await assert.rejects(service.issueOwnerClaim({ ...owner, ownerId: 'other' }, id));
+  const busy = (await service.issueOwnerClaim(owner, id)).channel.ownerClaimCode!;
+  await router.handleConcurrencyLimited(store.channels.get(id)!, {
+    platform: 'feishu', channelId: id, chatId: 'oc_test', threadKey: 'oc_test',
+    chatType: 'group', eventId: 'busy', isMentioned: false, senderId: 'ou_owner', text: '/claim ' + busy.code,
+  });
+  assert.equal((await store.findPairingByCode(id, busy.code))?.status, 'expired');
+  const replacement = (await service.issueOwnerClaim(owner, id)).channel.ownerClaimCode;
+  assert.ok(replacement && replacement.code !== code);
+  const row = await store.findPairingByCode(id, replacement.code);
+  assert.ok(row);
+  store.pairings.set(row.id, { ...row, expiresAt: new Date(0).toISOString() });
+  assert.equal((await send('ou_stranger', replacement.code)).handled, false);
+  assert.equal((await service.get(owner, id)).channel.ownerClaimCode, undefined);
+  const fresh = (await service.issueOwnerClaim(owner, id)).channel.ownerClaimCode?.code;
+  assert.ok(fresh && fresh !== replacement.code);
+  const claims = await Promise.all([send('ou_owner', fresh.toLowerCase()), send('ou_owner', fresh)]);
+  assert.equal(claims.filter((r) => r.handled).length, 1);
+  assert.equal((await send('ou_stranger', fresh)).handled, false);
+  const bound = (await service.get(owner, id)).channel;
+  assert.equal(bound.ownerClaimCode, undefined);
+  assert.deepEqual(bound.config.allowedSenders.sort(), ['ou_member', 'ou_owner']);
+  assert.deepEqual(bound.config.collaboratorSenders, ['ou_member']);
+  assert.deepEqual(turns, []);
+  await send('ou_stranger', 'abcdefgh');
+  assert.deepEqual(turns, ['abcdefgh']);
+  assert.equal(bound.config.ownerSenderId, 'ou_owner');
+  const original = store.createPairing;
+  store.createPairing = async () => { throw new Error('unavailable'); };
+  await assert.rejects(service.issueOwnerClaim(owner, id));
+  assert.equal((await service.get(owner, id)).channel.config.ownerSenderId, 'ou_owner');
+  store.createPairing = original;
+  const update = store.update;
+  store.update = async () => null;
+  await assert.rejects(service.update(owner, id, { name: 'conflict' }), { code: 'REVISION_CONFLICT' });
+  store.update = update;
+  const rotated = await service.update(owner, id, { credentials: { appSecret: 'new-secret' } });
+  assert.equal(rotated.channel.config.ownerSenderId, null);
+  assert.deepEqual(rotated.channel.config.allowedSenders, []);
+  assert.ok(rotated.channel.ownerClaimCode);
+  const ask = await service.update(owner, id, { config: { paidGenerationPolicy: 'ask' } });
+  assert.equal(ask.channel.config.paidGenerationPolicy, 'ask');
+  assert.equal((await service.update(owner, id, { name: 'Same app' })).channel.config.paidGenerationPolicy, 'ask');
+});
+
+test('Feishu quick registration without a scanner identity issues the fallback owner code', async () => {
+  const store = makeMemoryStore();
+  const coordinator = createLocalChannelCoordinator();
+  const owner = { workspaceId: 'ws', ownerId: 'user' };
+  const router = createChannelRouter({ store, coordinator, runner: makeStubRunner(), publicOrigin: 'https://studio.example.test' });
+  const service = createChannelService({
+    store, coordinator, router, publicOrigin: 'https://studio.example.test',
+    fetchImpl: async (url, init) => {
+      const action = new URLSearchParams(String(init?.body)).get('action');
+      if (action === 'begin') return Response.json({
+        device_code: 'test', user_code: 'sample', expires_in: 600, interval: 5,
+        verification_uri_complete: format({
+          protocol: 'https:', hostname: 'open.feishu.cn', pathname: '/page/launcher', query: { user_code: 'sample' },
+        }),
+      });
+      if (action === 'poll') return Response.json({ client_id: 'cli_sample', client_secret: 'mock' });
+      if (String(url).includes('tenant_access_token')) return Response.json({ code: 0, tenant_access_token: 'mock' });
+      return Response.json({ code: 0, bot: { open_id: 'ou_bot' } });
+    },
+  });
+  const start = await service.beginFeishuRegistration(owner, {});
+  const result = await service.pollFeishuRegistration(owner, start.registrationId);
+  assert.equal(result.autoBoundOwner, false);
+  assert.equal(result.channel?.config.paidGenerationPolicy, 'auto');
+  assert.equal(result.channel?.config.accessPolicy, 'open');
+  assert.deepEqual(result.channel.config.allowedSenders, []);
+  assert.ok(result.channel.ownerClaimCode?.code);
 });

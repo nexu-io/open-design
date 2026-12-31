@@ -343,6 +343,9 @@ describe('ChannelSettings OPEND-9170, OPEND-9153, and OPEND-8931', () => {
   it('auto-opens Pairings drawer, highlights matched pairingCode from Web deep-link, and shows guidance when bot belongs to another workspace (OPEND-8931)', async () => {
     window.history.replaceState({}, '', '/settings/channels?channelId=ch_feishu_1&pairingCode=PAIR7788');
     const channel = makeChannel({ id: 'ch_feishu_1', name: 'Studio Bot' });
+    channel.config.allowedSenders = [];
+    channel.config.ownerSenderId = null;
+    const claims: unknown[] = [];
     const pairings: ChannelPairingRecord[] = [
       makePairing({ id: 'pair_1', channelId: 'ch_feishu_1', code: 'PAIR7788', status: 'pending' }),
       makePairing({ id: 'pair_2', channelId: 'ch_feishu_1', code: 'OTHER999', status: 'pending' }),
@@ -359,7 +362,13 @@ describe('ChannelSettings OPEND-9170, OPEND-9153, and OPEND-8931', () => {
         if (url.includes('/pairings') && method === 'GET') {
           return jsonResponse({ pairings });
         }
-        if (url.includes('/pairings/pair_1/approve') && method === 'POST') {
+        if (url.endsWith('/owner-claim') && method === 'POST') {
+          claims.push(JSON.parse(String(init?.body)));
+          return jsonResponse({});
+        }
+        if (url.includes('/pairings/pair_1/decide') && method === 'POST') {
+          channel.config.allowedSenders = ['ou_bob'];
+          channel.config.collaboratorSenders = ['ou_bob'];
           pairings[0] = { ...pairings[0]!, status: 'approved' };
           return jsonResponse({ ok: true, pairing: pairings[0] });
         }
@@ -396,6 +405,18 @@ describe('ChannelSettings OPEND-9170, OPEND-9153, and OPEND-8931', () => {
     await flushMicrotasks();
     expect(container.querySelector('.om-channels-pairing-handoff')).toBeNull();
     expect(window.location.search).toBe('');
+
+    expect(claims).toEqual([]);
+    const recover = Array.from(container.querySelectorAll('button')).find(b => b.textContent === 'This is my Feishu account');
+    expect(recover).toBeTruthy();
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await act(async () => { recover!.click(); });
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('ou_bob'));
+    expect(claims).toEqual([]);
+    await act(async () => { recover!.click(); });
+    await flushMicrotasks();
+    expect(claims).toEqual([{ ownerSenderId: null, ownerBindingId: null, recoveryPairingId: 'pair_1' }]);
+    confirm.mockRestore();
 
     // 2. Non-owner / other-workspace deep-link shows guidance banner + Dismiss clears it
     act(() => root.unmount());

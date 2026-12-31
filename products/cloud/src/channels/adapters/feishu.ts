@@ -212,6 +212,8 @@ export function parseFeishuEventPayload(
       || val.kind === 'pairing_reject'
       ? val.kind
       : undefined;
+    // Legacy cards did not distinguish DMs. Default to group privacy unless explicitly private.
+    const group = val.group !== false && kind !== 'pairing_approve' && kind !== 'pairing_reject';
     const callbackLocale = typeof val.locale === 'string' && val.locale.trim() ? val.locale.trim() : undefined;
     return {
       channelId: channel.id,
@@ -222,10 +224,10 @@ export function parseFeishuEventPayload(
       ...(threadId ? { threadId } : {}),
       messageId: context?.open_message_id,
       senderId: String(operator?.open_id ?? 'unknown'),
-      chatType: 'dm',
+      chatType: group ? 'group' : 'dm',
       isMentioned: true,
       text: kind === 'approve' ? '/approve' : kind === 'reject' ? '/reject' : kind === 'deploy' ? '/deploy' : '',
-      ...(callbackLocale ? { contextMeta: { locale: callbackLocale } } : {}),
+      contextMeta: { ...(callbackLocale ? { locale: callbackLocale } : {}), ...(group ? { feishuGroup: true } : {}) },
       ...(kind
         ? {
             interactionAction: {
@@ -291,6 +293,7 @@ export function parseFeishuEventPayload(
     ? CHANNEL_STATIC_COPY.feishuImageUnsupported
     : CHANNEL_STATIC_COPY.feishuFileUnsupported;
   const contextMeta: Record<string, unknown> = {
+    ...(chatType === 'group' ? { feishuGroup: true } : {}),
     ...(isNonTextAttachment
       ? { nonTextAttachment: true, ...(!text ? { syntheticAttachmentPlaceholder: true } : {}) }
       : {}),

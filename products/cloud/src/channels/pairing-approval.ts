@@ -276,7 +276,7 @@ export async function handlePairingRequiredPolicy(params: {
       code: generatePairingCode(8),
       externalSenderId: event.senderId,
       externalSenderName: event.senderName ?? null,
-      role: hasExistingOwner ? 'collaborator' : 'owner',
+      role: channel.platform === 'feishu' || hasExistingOwner ? 'collaborator' : 'owner',
       expiresAt: new Date(Date.now() + PAIRING_TTL_MS).toISOString(),
     });
     if (!dryRun) {
@@ -327,16 +327,16 @@ export async function handlePairingRequiredPolicy(params: {
         chatId: event.chatId,
         threadId: event.threadId,
         replyToMessageId: event.messageId,
-        title: copy.pairingRequiredTitle,
-        subtitle: copy.pairingRequiredSubtitle,
+        title: channel.platform === 'feishu' ? copy.feishuFirstAccessTitle : copy.pairingRequiredTitle,
+        subtitle: channel.platform === 'feishu' ? channel.name : copy.pairingRequiredSubtitle,
         statusLabel: copy.pairingRequiredStatus,
         cardTone: 'approval',
         forceCard: true,
-        text: formatChannelTemplate(copy.pairingRequiredOwnerText, {
+        text: formatChannelTemplate(channel.platform === 'feishu' ? copy.feishuFirstAccess : copy.pairingRequiredOwnerText, {
           code: pairing.code,
           channelName: channel.name,
         }),
-        footer: copy.pairingRequiredOwnerFooter,
+        footer: channel.platform === 'feishu' ? undefined : copy.pairingRequiredOwnerFooter,
         ...(links.length > 0 ? { links } : {}),
         contextMeta: event.contextMeta,
       }
@@ -575,21 +575,21 @@ export async function handlePairingApprovalInteraction(params: {
   }
 
   const approved = action.kind === 'pairing_approve';
-  const transitioned = await deps.store.updatePairingStatus(
-    latestChannel.id,
-    pairing.id,
-    approved ? 'approved' : 'rejected',
-  );
+  const grant = approved && latestChannel.platform === 'feishu' && pairing.externalSenderId && deps.store.grantFeishuMember;
+  const transitioned = grant
+    ? await grant(latestChannel, pairing.id, 'approved', pairing.externalSenderId!, event.senderId)
+    : await deps.store.updatePairingStatus(latestChannel.id, pairing.id, approved ? 'approved' : 'rejected');
   if (!transitioned) {
     const latest = await deps.store.findPairingById(latestChannel.id, pairing.id).catch(() => {
       // fail-open: render already-processed state when concurrent transition won.
       return null;
     });
-    const replies = await publishTerminalCard(latest ? outcomeForStatus(latest.status) : (approved ? 'approved' : 'rejected'));
+    if (!latest || latest.status === 'pending') return { handled: false, ignoredReason: 'forbidden', replies: [] };
+    const replies = await publishTerminalCard(outcomeForStatus(latest.status));
     return { handled: true, command: action.kind, replies };
   }
   recordChannelPairing({ platform: latestChannel.platform, outcome: approved ? 'confirmed' : 'rejected' });
-  if (approved && pairing.externalSenderId) {
+  if (!grant && approved && pairing.externalSenderId) {
     const refreshed = (await deps.store.getByIdPublic(latestChannel.id).catch(() => {
       // fail-open: fall back to latestChannel snapshot if reload fails before merge.
       return null;
@@ -600,13 +600,15 @@ export async function handlePairingApprovalInteraction(params: {
     const nextCollaborators = isExistingOwner
       ? currentCollaborators.filter((senderId) => senderId !== pairing.externalSenderId)
       : [...new Set([...currentCollaborators, pairing.externalSenderId])];
-    await deps.store.update(owner, latestChannel.id, {
+    const saved = await deps.store.update(owner, latestChannel.id, {
+      expectedConfig: refreshed.config,
       config: {
         ...refreshed.config,
         allowedSenders: nextAllowed,
         collaboratorSenders: nextCollaborators,
       },
     });
+    if (!saved) throw new Error('Channel changed during approval');
   }
 
   const replies = await publishTerminalCard(approved ? 'approved' : 'rejected');

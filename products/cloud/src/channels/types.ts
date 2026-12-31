@@ -253,6 +253,9 @@ export type CreateChannelRecordInput = {
 };
 
 export type UpdateChannelRecordPatch = {
+  expectedConfig?: ChannelConfig;
+  invalidateClaims?: 'all' | 'owner';
+  issueOwnerCodeTtlMs?: number;
   name?: string;
   enabled?: boolean;
   transport?: ChannelTransport;
@@ -303,7 +306,7 @@ export type ChannelStorePort = {
   deleteSession: (channelId: string, externalThreadKey: string) => Promise<void>;
   listSessions: (channelId: string, limit?: number) => Promise<ChannelSessionRecord[]>;
 
-  listPairings: (channelId: string, limit?: number) => Promise<ChannelPairingRecord[]>;
+  listPairings: (channelId: string, limit?: number, includeApprovedFor?: string[]) => Promise<ChannelPairingRecord[]>;
   findPendingPairingBySender: (channelId: string, externalSenderId: string) => Promise<ChannelPairingRecord | null>;
   findPairingByCode: (channelId: string, code: string) => Promise<ChannelPairingRecord | null>;
   findPairingById: (channelId: string, pairingId: string) => Promise<ChannelPairingRecord | null>;
@@ -317,6 +320,10 @@ export type ChannelStorePort = {
     expiresAt: string;
   }) => Promise<ChannelPairingRecord>;
   updatePairingStatus: (channelId: string, pairingId: string, status: ChannelPairingStatus) => Promise<ChannelPairingRecord | null>;
+  grantFeishuMember?: (channel: DecryptedChannel, pairingId: string, status: 'approved' | 'used',
+    senderId: string, approver?: string) => Promise<ChannelPairingRecord | null>;
+  ensureFeishuOwnerCode?: (channel: DecryptedChannel, ttlMs: number) => Promise<ChannelPairingRecord | null>;
+  bindFeishuOwner?: (channel: DecryptedChannel, pairingId: string, senderId: string) => Promise<boolean>;
   claimPairing?: (channelId: string, pairingId: string, claimant?: { platform?: string; chatId?: string }) => Promise<ChannelPairingRecord | null>;
 
   recordMessage: (input: {
@@ -418,6 +425,7 @@ export type ChannelTurnInboundContext = {
 };
 
 export type ChannelSuperAgentRunner = {
+  durableFeishuApprovals?: boolean;
   runTurn: (
     owner: ChannelOwner,
     input: {
@@ -515,11 +523,29 @@ export type ChannelLogger = {
  * Returns true when the given senderId is currently bound as a non-collaborator owner.
  */
 export function isBoundChannelOwner(
-  config: Pick<ChannelConfig, 'allowedSenders' | 'collaboratorSenders'>,
+  config: Pick<ChannelConfig, 'allowedSenders' | 'collaboratorSenders' | 'ownerSenderId' | 'domain' | 'accessPolicy'>,
   senderId: string,
 ): boolean {
+  if (config.ownerSenderId !== undefined) return !!senderId && config.ownerSenderId === senderId;
+  // Open channels never required a pairing. A sole member proves no ownership.
+  if (config.domain && config.accessPolicy === 'open') return false;
   const collaborators = config.collaboratorSenders ?? [];
+  if (config.domain && config.allowedSenders.filter(id => !collaborators.includes(id)).length !== 1) return false;
   return config.allowedSenders.includes(senderId) && !collaborators.includes(senderId);
+}
+
+export function canRedeemFeishuOwnerCode(config: ChannelConfig, sender: string): boolean {
+  if (!/^ou_[A-Za-z0-9_-]+$/.test(sender) || hasBoundChannelOwner(config)) return false;
+  if (config.ownerRecoverySenderId) {
+    return sender === config.ownerRecoverySenderId && !!config.collaboratorSenders?.includes(sender)
+      && config.allowedSenders.includes(sender);
+  }
+  return !config.collaboratorSenders?.includes(sender);
+}
+
+export function matchesPrivateBinding(channel: DecryptedChannel, sender: string | undefined, bindingId: unknown) {
+  return channel.platform !== 'feishu' || (!!sender && isBoundChannelOwner(channel.config, sender)
+    && channel.config.ownerBindingId === bindingId);
 }
 
 /**
@@ -528,7 +554,8 @@ export function isBoundChannelOwner(
  * and must not suppress or expire the pending owner claim code.
  */
 export function hasBoundChannelOwner(
-  config: Pick<ChannelConfig, 'allowedSenders' | 'collaboratorSenders'>,
+  config: Pick<ChannelConfig, 'allowedSenders' | 'collaboratorSenders' | 'ownerSenderId' | 'domain' | 'accessPolicy'>,
 ): boolean {
+  if (config.ownerSenderId !== undefined) return Boolean(config.ownerSenderId);
   return config.allowedSenders.some((senderId) => isBoundChannelOwner(config, senderId));
 }

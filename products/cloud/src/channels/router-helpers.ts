@@ -116,7 +116,7 @@ export function parseUnpairedDmClaimCommand(text: string): UnpairedDmClaimCandid
       },
     };
   }
-  if (/^[A-Za-z0-9]{8}$/.test(trimmed)) {
+  if (/^(?:[A-Za-z0-9]{8}|ODI-[A-Z0-9]{4}-[A-Z0-9]{4})$/i.test(trimmed)) {
     return { kind: 'bare_code', code: trimmed.toUpperCase() };
   }
   return null;
@@ -395,12 +395,16 @@ export async function formatDirectTurnResult(
   const isZh = isChinesePrompt(event.text) || isChinesePrompt(result.assistantText);
   const copy = channelMessages(isZh);
   const taskLinkUrl = `${publicOrigin.replace(/\/+$/, '')}/agent/${encodeURIComponent(result.chatId)}`;
-  const finalize = (msg: OutboundChannelMessage): OutboundChannelMessage =>
-    rewriteOutboundChannelMessageForMergedSite(msg, mergedSiteBase, publicOrigin);
+  const group = event.platform === 'feishu' && event.chatType === 'group';
+  const finalize = (msg: OutboundChannelMessage): OutboundChannelMessage => {
+    const outgoing = rewriteOutboundChannelMessageForMergedSite(msg, mergedSiteBase, publicOrigin);
+    if (group) outgoing.links = outgoing.links?.filter(link => !link.url.includes('/agent/'));
+    return outgoing;
+  };
 
   if (result.state === 'waiting' && result.approvals.length > 0) {
     const approval = result.approvals[0]!;
-    const creditLine = approval.estimatedCredits !== undefined
+    const creditLine = !group && approval.estimatedCredits !== undefined
       ? formatChannelTemplate(copy.turnApprovalCredit, { credits: approval.estimatedCredits })
       : '';
     const bodyTemplate = approval.target ? copy.turnApprovalBodyWithTarget : copy.turnApprovalBodyNoTarget;
@@ -465,7 +469,7 @@ export async function formatDirectTurnResult(
       title: copy.turnFailedTitle,
       statusLabel: copy.statusAttention,
       cardTone: 'error',
-      text: result.error || copy.turnFailedDefaultText,
+      text: group ? copy.turnFailedDefaultText : result.error || copy.turnFailedDefaultText,
       footer: copy.turnFailedFooter,
       links: [{ label: copy.linkViewTask, url: taskLinkUrl }],
       contextMeta: baseMeta,

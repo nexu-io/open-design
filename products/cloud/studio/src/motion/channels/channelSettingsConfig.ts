@@ -165,7 +165,7 @@ export function createEmptyForm(platform: ChannelPlatform = 'feishu'): ChannelFo
     enabled: true,
     credentials: {},
     feishuDomain: 'feishu',
-    accessPolicy: 'pairing',
+    accessPolicy: platform === 'feishu' ? 'open' : 'pairing',
     groupRequireMention: true,
     allowWebDeploy: true,
   };

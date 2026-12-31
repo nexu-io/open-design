@@ -19,7 +19,7 @@ import { CloudError } from '../contracts/errors.ts';
 import { recordChannelBotTest, recordChannelPairing } from '../observability/metrics.ts';
 import { getChannelAdapter } from './adapters/index.ts';
 import { createChannelBotBindingGuard } from './service-bot-binding.ts';
-import { generatePairingCode, maskChannelCredentials } from './crypto.ts';
+import { generateFeishuOwnerCode, generatePairingCode, maskChannelCredentials } from './crypto.ts';
 import { enrichChannelTestFailure } from './error-presenter.ts';
 import {
   classifyChannelBotTestErrorReason,
@@ -168,7 +168,7 @@ export function createChannelService(deps: ChannelServiceDeps) {
     }
   }
 
-  async function expireUnboundOwnerClaimCodes(channelId: string): Promise<void> {
+  async function expireUnboundOwnerClaimCodes(channelId: string, exceptCode?: string): Promise<void> {
     if (typeof store.listPairings !== 'function' || typeof store.updatePairingStatus !== 'function') {
       return;
     }
@@ -177,7 +177,7 @@ export function createChannelService(deps: ChannelServiceDeps) {
       const stale = pairings.filter(
         (p) =>
           p.kind === 'pairing_request'
-          && p.role === 'owner'
+          && p.role === 'owner' && p.code !== exceptCode
           && !p.externalSenderId
           && p.status === 'pending',
       );
@@ -195,7 +195,7 @@ export function createChannelService(deps: ChannelServiceDeps) {
 
   async function findActiveOwnerClaimCode(channel: DecryptedChannel): Promise<ChannelOwnerClaimCode | null> {
     if (
-      channel.config.accessPolicy !== 'pairing'
+      (channel.platform !== 'feishu' && channel.config.accessPolicy !== 'pairing')
       || hasBoundChannelOwner(channel.config)
       || typeof store.listPairings !== 'function'
     ) {
@@ -221,17 +221,21 @@ export function createChannelService(deps: ChannelServiceDeps) {
 
   async function ensureOwnerClaimCode(channel: DecryptedChannel): Promise<ChannelOwnerClaimCode | null> {
     if (
-      channel.config.accessPolicy !== 'pairing'
+      (channel.platform !== 'feishu' && channel.config.accessPolicy !== 'pairing')
       || hasBoundChannelOwner(channel.config)
       || typeof store.createPairing !== 'function'
     ) {
       return null;
     }
     try {
+      if (channel.platform === 'feishu' && store.ensureFeishuOwnerCode) {
+        const code = await store.ensureFeishuOwnerCode(channel, OWNER_CLAIM_TTL_MS);
+        return code ? { code: code.code, expiresAt: code.expiresAt } : null;
+      }
       const pairing = await store.createPairing({
         channelId: channel.id,
         kind: 'pairing_request',
-        code: generatePairingCode(8),
+        code: channel.platform === 'feishu' ? generateFeishuOwnerCode() : generatePairingCode(8),
         externalSenderId: null,
         externalSenderName: 'Owner',
         role: 'owner',
@@ -333,7 +337,10 @@ export function createChannelService(deps: ChannelServiceDeps) {
         ? input.transport
         : spec.defaultTransport;
       const name = (typeof input.name === 'string' && input.name.trim() ? input.name.trim() : spec.name).slice(0, 80);
-      const config = normalizeAndValidateChannelConfig(input.platform, input.config);
+      const config = normalizeAndValidateChannelConfig(input.platform, input.platform === 'feishu'
+        ? { accessPolicy: 'open', ...input.config, ownerSenderId: null, ownerBindingId: undefined,
+            paidGenerationPolicy: input.config?.paidGenerationPolicy ?? 'auto' }
+        : input.config);
       const credentials = sanitizeCredentials(input.credentials);
       const enabled = typeof input.enabled === 'boolean' ? input.enabled : true;
 
@@ -402,7 +409,7 @@ export function createChannelService(deps: ChannelServiceDeps) {
         : current.transport;
       const nextConfig = input.config
         ? normalizeAndValidateChannelConfig(current.platform, { ...current.config, ...input.config })
-        : current.config;
+        : { ...current.config };
       const incomingCreds = sanitizeCredentials(input.credentials);
       const mergedCreds = Object.keys(incomingCreds).length > 0
         ? { ...current.credentials, ...incomingCreds }
@@ -412,6 +419,28 @@ export function createChannelService(deps: ChannelServiceDeps) {
       const nextName = typeof input.name === 'string' && input.name.trim() ? input.name.trim().slice(0, 80) : undefined;
       const nextEnabled = typeof input.enabled === 'boolean' ? input.enabled : current.enabled;
       const effectiveCreds = mergedCreds ?? current.credentials;
+      const resetOwner = current.platform === 'feishu' && ((['appId', 'appSecret'] as const).some(
+        key => effectiveCreds[key] !== current.credentials[key],
+      ) || current.config.domain !== nextConfig.domain);
+      const target = current.platform === 'feishu' ? current.config.ownerRecoverySenderId : undefined;
+      const removedTarget = !!target && (!nextConfig.allowedSenders.includes(target)
+        || !nextConfig.collaboratorSenders?.includes(target));
+      if (current.platform === 'feishu') {
+        const legacyOwner = current.config.accessPolicy === 'open' ? null : current.config.allowedSenders.find(id => isBoundChannelOwner(current.config, id));
+        nextConfig.ownerSenderId = resetOwner ? null : current.config.ownerSenderId === undefined
+          ? legacyOwner ?? null
+          : current.config.ownerSenderId;
+        nextConfig.ownerBindingId = resetOwner || removedTarget ? randomUUID() : current.config.ownerBindingId;
+        nextConfig.ownerRecoverySenderId = resetOwner || removedTarget ? undefined : target;
+        if (nextConfig.ownerSenderId) {
+          nextConfig.allowedSenders = [...new Set([...nextConfig.allowedSenders, nextConfig.ownerSenderId])];
+          nextConfig.collaboratorSenders = nextConfig.collaboratorSenders?.filter(id => id !== nextConfig.ownerSenderId);
+        }
+        if (resetOwner) {
+          nextConfig.allowedSenders = [];
+          nextConfig.collaboratorSenders = [];
+        }
+      }
       const nextBotIdentity = mergedCreds
         ? await probeInitialBotIdentity({
             ...current,
@@ -435,6 +464,9 @@ export function createChannelService(deps: ChannelServiceDeps) {
           ...(typeof input.enabled === 'boolean' ? { enabled: input.enabled } : {}),
           transport: nextTransport,
           config: nextConfig,
+          expectedConfig: current.config,
+          invalidateClaims: resetOwner ? 'all' : removedTarget ? 'owner' : undefined,
+          issueOwnerCodeTtlMs: resetOwner ? OWNER_CLAIM_TTL_MS : undefined,
           ...(mergedCreds ? { credentials: mergedCreds, botIdentity: nextBotIdentity } : {}),
           ...(nextBotUniqueKey !== undefined ? { botUniqueKey: nextBotUniqueKey } : {}),
           ...(shouldResetRuntimeError
@@ -445,15 +477,20 @@ export function createChannelService(deps: ChannelServiceDeps) {
         await handleUniqueBotRaceError(error, owner, current.platform, effectiveCreds, nextBotIdentity, id);
         throw error;
       }
-      if (!updated) throw new CloudError('NOT_FOUND', 'Channel not found.', { status: 404 });
+      if (!updated) {
+        await requireOwned(owner, id);
+        throw new CloudError('REVISION_CONFLICT', 'Channel changed. Refresh and retry.', { status: 409 });
+      }
 
-      if (updated.config.accessPolicy !== 'pairing' || hasBoundChannelOwner(updated.config)) {
+      if (updated.platform !== 'feishu' && (updated.config.accessPolicy !== 'pairing' || hasBoundChannelOwner(updated.config))) {
         await expireUnboundOwnerClaimCodes(updated.id);
       }
 
-      let ownerClaim = await findActiveOwnerClaimCode(updated);
+      if ((resetOwner || removedTarget) && !store.ensureFeishuOwnerCode) await expireUnboundOwnerClaimCodes(id);
+      let ownerClaim = resetOwner && !store.ensureFeishuOwnerCode ? await ensureOwnerClaimCode(updated) : await findActiveOwnerClaimCode(updated);
       if (
         !ownerClaim
+        && updated.platform !== 'feishu'
         && current.config.accessPolicy !== 'pairing'
         && updated.config.accessPolicy === 'pairing'
         && !hasBoundChannelOwner(updated.config)
@@ -670,6 +707,47 @@ export function createChannelService(deps: ChannelServiceDeps) {
       return result;
     },
 
+    async issueOwnerClaim(owner: ChannelOwner, id: string, expected?: Record<string, unknown>) {
+      const current = await requireOwned(owner, id);
+      if (current.platform !== 'feishu') throw new CloudError('INVALID_ARGUMENT', 'Feishu only.', { status: 400 });
+      if (expected && (expected.ownerSenderId !== (current.config.ownerSenderId ?? null)
+        || expected.ownerBindingId !== (current.config.ownerBindingId ?? null))) {
+        throw new CloudError('REVISION_CONFLICT', 'Owner changed. Refresh and retry.', { status: 409 });
+      }
+      // Reissuing rotates the secret, never the creator-confirmed recipient.
+      let recoverySender = current.config.ownerRecoverySenderId;
+      if (expected?.recoveryPairingId !== undefined) {
+        const pairingId = expected.recoveryPairingId;
+        const row = typeof pairingId === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(pairingId)
+          ? await store.findPairingById(id, pairingId) : null;
+        const sender = row?.externalSenderId;
+        if (hasBoundChannelOwner(current.config) || row?.kind !== 'pairing_request' || row.status !== 'approved'
+          || !sender || !/^ou_[A-Za-z0-9_-]+$/.test(sender) || !current.config.allowedSenders.includes(sender)
+          || !current.config.collaboratorSenders?.includes(sender)) {
+          throw new CloudError('REVISION_CONFLICT', 'This account is not eligible for recovery.', { status: 409 });
+        }
+        recoverySender = sender;
+      }
+      const config = { ...current.config, ownerSenderId: null, ownerBindingId: randomUUID(),
+        ownerRecoverySenderId: recoverySender,
+        allowedSenders: current.config.allowedSenders.filter(sender => !isBoundChannelOwner(current.config, sender)) };
+      const pending = store.ensureFeishuOwnerCode ? null : await ensureOwnerClaimCode({ ...current, config });
+      if (!store.ensureFeishuOwnerCode && !pending) throw new CloudError('REVISION_CONFLICT', 'Could not issue a new owner code.', { status: 409 });
+      const updated = await store.update(owner, id, {
+        config, expectedConfig: current.config, invalidateClaims: 'owner', issueOwnerCodeTtlMs: OWNER_CLAIM_TTL_MS,
+      });
+      if (!updated) throw new CloudError('REVISION_CONFLICT', 'Channel changed.', { status: 409 });
+      if (pending) await expireUnboundOwnerClaimCodes(id, pending.code);
+      const previous = current.config.ownerSenderId ?? current.config.allowedSenders.find(sender => isBoundChannelOwner(current.config, sender));
+      if (previous) await coordinator.publishSync({
+        channelId: id, action: 'revoke', workspaceId: owner.workspaceId, principal: previous,
+      });
+      const code = pending ?? await findActiveOwnerClaimCode(updated);
+      await coordinator.publishSync({ channelId: id, action: updated.enabled ? 'reload' : 'stop' });
+      if (!code) throw new CloudError('REVISION_CONFLICT', 'Could not issue a new owner code.', { status: 409 });
+      return { channel: summarizeChannel(updated, code, updated.workspaceName) };
+    },
+
     async reconnect(owner: ChannelOwner, id: string): Promise<{ ok: true }> {
       const channel = await requireOwned(owner, id);
       await coordinator.publishSync({ channelId: channel.id, action: channel.enabled ? 'reload' : 'stop' });
@@ -712,8 +790,10 @@ export function createChannelService(deps: ChannelServiceDeps) {
     },
 
     async listPairings(owner: ChannelOwner, id: string) {
-      await requireOwned(owner, id);
-      return { pairings: await store.listPairings(id, 50) };
+      const channel = await requireOwned(owner, id);
+      const candidates = channel.platform === 'feishu' && !hasBoundChannelOwner(channel.config)
+        ? channel.config.collaboratorSenders : undefined;
+      return { pairings: await store.listPairings(id, 50, candidates) };
     },
 
     async createCollaboratorInvite(owner: ChannelOwner, id: string, note?: string): Promise<{ pairing: ChannelPairingRecord; joinCommand: string }> {
@@ -780,8 +860,14 @@ export function createChannelService(deps: ChannelServiceDeps) {
           },
         );
       }
+      if (channel.platform === 'feishu' && approved && pairing.role === 'owner' && !pairing.externalSenderId) {
+        throw new CloudError('REVISION_CONFLICT', 'Owner binding is unavailable.', { status: 409 });
+      }
       const nextStatus = approved ? 'approved' : 'rejected';
-      const updatedPairing = await store.updatePairingStatus(id, pairingId, nextStatus);
+      const grant = approved && channel.platform === 'feishu' && pairing.externalSenderId && store.grantFeishuMember;
+      const updatedPairing = grant
+        ? await grant(channel, pairingId, 'approved', pairing.externalSenderId!)
+        : await store.updatePairingStatus(id, pairingId, nextStatus);
       if (!updatedPairing) {
         const latest = await store.findPairingById(id, pairingId).catch(() => {
           // fail-open: fall back to conflict response if post-race re-read fails.
@@ -820,26 +906,28 @@ export function createChannelService(deps: ChannelServiceDeps) {
         );
       }
       recordChannelPairing({ platform: channel.platform, outcome: approved ? 'confirmed' : 'failed' });
-      let updatedChannel = channel;
-      if (approved && pairing.externalSenderId) {
+      let updatedChannel = grant ? await requireOwned(owner, id) : channel;
+      if (!grant && approved && pairing.externalSenderId) {
         const latestChannel = (await store.getByOwner(owner, id)) ?? channel;
         const currentCollaborators = latestChannel.config.collaboratorSenders ?? [];
         const hasExistingOwner = hasBoundChannelOwner(latestChannel.config);
         const isExistingSenderOwner = isBoundChannelOwner(latestChannel.config, pairing.externalSenderId);
-        const promoteToOwner = pairing.role === 'owner'
-          || (pairing.kind === 'pairing_request' && !hasExistingOwner);
+        const promoteToOwner = (channel.platform !== 'feishu' && pairing.role === 'owner')
+          || (channel.platform !== 'feishu' && pairing.kind === 'pairing_request' && !hasExistingOwner);
         const nextAllowed = [...new Set([...latestChannel.config.allowedSenders, pairing.externalSenderId])];
         const nextCollaborators = promoteToOwner || isExistingSenderOwner
           ? currentCollaborators.filter((senderId) => senderId !== pairing.externalSenderId)
           : [...new Set([...currentCollaborators, pairing.externalSenderId])];
         const saved = await store.update(owner, id, {
+          expectedConfig: latestChannel.config,
           config: {
             ...latestChannel.config,
             allowedSenders: nextAllowed,
             collaboratorSenders: nextCollaborators,
           },
         });
-        if (saved) updatedChannel = saved;
+        if (!saved) throw new CloudError('REVISION_CONFLICT', 'Channel changed.', { status: 409 });
+        updatedChannel = saved;
         if (promoteToOwner) {
           await expireUnboundOwnerClaimCodes(updatedChannel.id);
         }

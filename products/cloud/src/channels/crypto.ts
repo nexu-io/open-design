@@ -339,6 +339,10 @@ export function generatePairingCode(length = 8): string {
   return code;
 }
 
+export function generateFeishuOwnerCode(): string {
+  return `ODI-${generatePairingCode(4)}-${generatePairingCode(4)}`;
+}
+
 export async function fetchWithRetryAfter(
   fetchImpl: typeof fetch,
   input: RequestInfo | URL,

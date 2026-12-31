@@ -175,10 +175,12 @@ function createFakeTurnJobRedis(): FakeRedisInspection {
 
       if (script.includes('-- JOB_SUBMIT_LUA')) {
         const [idemKey, jobKey, queueKey, chatMapKey] = keys as [string, string, string, string];
-        const [jobId, idempotencyKey, workspaceId, channelId, originSenderId, payloadJson, nowIso, maxAttempts, ttlRaw, jobPrefix, hasChatMap] = argv;
+        const [jobId, idempotencyKey, workspaceId, channelId, originSenderId, payloadJson, nowIso, maxAttempts, ttlRaw, jobPrefix, hasChatMap, retryJson] = argv;
         const ttl = Number(ttlRaw);
         const existingId = getString(idemKey);
-        if (existingId && getHash(`${jobPrefix}${existingId}`)) {
+        const previous = existingId && getHash(`${jobPrefix}${existingId}`);
+        const retry = previous && retryJson && ['failed', 'cancelled'].includes(previous.get('status') ?? '');
+        if (existingId && previous && !retry) {
           if (hasChatMap === '1') setString(chatMapKey, existingId, ttl);
           return [0, existingId];
         }
@@ -187,7 +189,7 @@ function createFakeTurnJobRedis(): FakeRedisInspection {
         entry.fields.set('idempotencyKey', idempotencyKey!);
         entry.fields.set('workspaceId', workspaceId!);
         entry.fields.set('channelId', channelId!);
-        entry.fields.set('payload', payloadJson!);
+        entry.fields.set('payload', retry ? retryJson! : payloadJson!);
         entry.fields.set('status', 'queued');
         entry.fields.set('attempts', '0');
         entry.fields.set('maxAttempts', maxAttempts!);
@@ -197,7 +199,7 @@ function createFakeTurnJobRedis(): FakeRedisInspection {
         setString(idemKey, jobId!, ttl);
         rpushList(queueKey, jobId!);
         if (hasChatMap === '1') setString(chatMapKey, jobId!, ttl);
-        return [1, jobId!];
+        return [retry ? 2 : 1, jobId!];
       }
 
       if (script.includes('-- JOB_REAP_LEASES_LUA')) {
@@ -2605,4 +2607,237 @@ test('Polish: deliverChannelCallback skips duplicate revocation audit when markC
   );
   assert.equal(appended.length, 1);
   assert.equal(appended[0]?.title, 'Approval check');
+});
+
+test('Feishu accepted sends do not depend on another owner lookup', async () => {
+  const port = createInMemoryCloudTurnJobPort();
+  const channel = makeTestChannel({ config: normalizeChannelConfig('feishu', {
+    accessPolicy: 'open', ownerSenderId: 'ou_A', ownerBindingId: 'original',
+  }) });
+  await port.enqueueCallback!({ deliveryId: 'accepted', jobId: 'job', originSenderId: 'ou_A',
+    channelId: channel.id, platform: 'feishu', payload: { chatId: 'oc_A', text: 'done',
+      contextMeta: { requiresOwner: true, ownerBindingId: 'original' } } });
+  const [callback] = await port.claimPendingCallbacks!(1);
+  let accepted = 0;
+  const outcome = await deliverChannelCallback(callback!, {
+    turnJobs: port, workerId: 'test', store: { getByIdPublic: async () => {
+      if (accepted) throw new Error('temporary lookup failure');
+      return channel;
+    } },
+    fetchImpl: async input => {
+      if (String(input).includes('/messages')) accepted++;
+      return Response.json({ code: 0, tenant_access_token: 'mock', data: { message_id: 'om_done' } });
+    },
+  });
+  assert.equal(accepted, 1);
+  assert.equal(outcome, 'delivered');
+  assert.deepEqual(await port.claimPendingCallbacks!(1), []);
+});
+
+test('Failed Feishu decisions retry once only while the approval remains pending', async () => {
+  for (const mode of ['direct', 'personal']) {
+    for (const pending of [true, false]) {
+      const port = createInMemoryCloudTurnJobPort();
+      const channel = makeTestChannel({ config: normalizeChannelConfig('feishu', {
+        accessPolicy: 'open', ownerSenderId: 'ou_A', ownerBindingId: 'original',
+      }) });
+      const owner = { ownerId: channel.ownerId, workspaceId: channel.workspaceId };
+      const bridge = createWorkerTurnJobBridge(port, { syncTimeoutMs: 2000 });
+      const decide = (approve: boolean) => runWithChannelInboundContext({
+        platform: 'feishu', channelId: channel.id, senderId: 'ou_A', chatType: 'dm',
+        chatId: 'oc_A', threadKey: 'oc_A', contextMeta: { ownerBindingId: 'original' },
+      }, () => mode === 'direct'
+        ? bridge.runner.answerApproval(owner, 'chat', 'approval', approve)
+        : bridge.sessions.answerSessionApproval(owner, 'chat', 'approval', approve)).catch(err => err);
+      let calls = 0;
+      const apply = async () => {
+        if (++calls === 1) throw new Error('503');
+        return { chatId: 'chat', state: 'idle', assistantText: 'done', approvals: [], artifacts: [] };
+      };
+      const inspect = async () => ({ approvals: pending ? [{ id: 'approval' }] : [] });
+      const runner = { answerApproval: apply, getChat: inspect } as never;
+      const handler = createTurnJobConsumerHandler({
+        turnJobs: port, runner, sessions: { answerSessionApproval: apply, inspectSession: inspect } as never,
+        routerDeps: { store: { getByIdPublic: async () => channel } as never, runner,
+          coordinator: createLocalChannelCoordinator(), publicOrigin: 'https://studio.example.test' },
+      });
+      for (const first of [true, false]) {
+        const actions = first ? [decide(true)] : [decide(false), decide(true)];
+        await new Promise(resolve => setImmediate(resolve));
+        const job = await port.claimNextJob!();
+        assert.ok(job);
+        assert.equal(await port.claimNextJob!(), null);
+        await handler(job);
+        await Promise.all(actions);
+        assert.equal((await port.getJob!(job.id))?.status, !first && pending ? 'completed' : 'failed');
+      }
+      assert.equal(calls, pending ? 2 : 1);
+      if (pending) {
+        await decide(true);
+        assert.equal(await port.claimNextJob!(), null);
+      }
+    }
+  }
+});
+
+test('Cancelled Feishu approval retries coalesce and require pending verification', async () => {
+  for (const port of [createInMemoryCloudTurnJobPort(), createRedisCloudTurnJobPort(createFakeTurnJobRedis().redis)]) {
+    const input = { idempotencyKey: 'approval:cancel', workspaceId: 'ws', channelId: 'ch',
+      payload: { kind: 'pa_answer_approval', inboundContext: { platform: 'feishu' } } };
+    const first = await port.submit(input);
+    assert.equal(await port.cancel(first.id), true);
+    const [retry, duplicate] = await Promise.all([port.submit(input), port.submit(input)]);
+    assert.notEqual(retry.id, first.id);
+    assert.equal(duplicate.id, retry.id);
+    assert.deepEqual(retry.payload, { ...input.payload, verifyPending: true });
+  }
+});
+
+test('Open Feishu drops stale owner work at queue, completion, callback and retry boundaries', async () => {
+  for (const phase of ['queued', 'running', 'callback', 'retry', 'same-owner', 'ordinary']) {
+    const port = createInMemoryCloudTurnJobPort();
+    const channel = makeTestChannel({ config: normalizeChannelConfig('feishu', {
+      accessPolicy: 'open', ownerSenderId: 'ou_A', allowedSenders: ['ou_A', 'ou_B'],
+    }) });
+    const owner = { workspaceId: channel.workspaceId, ownerId: channel.ownerId };
+    const replace = () => {
+      channel.config.ownerSenderId = phase === 'same-owner' ? 'ou_A' : 'ou_B';
+      channel.config.ownerBindingId = 'changed';
+    };
+    const store = { getByIdPublic: async () => channel, upsertSession: async () => ({}) };
+    let runs = 0;
+    const run = async () => {
+      runs++;
+      if (phase === 'running') replace();
+      return { chatId: 'chat', state: 'idle' as const, assistantText: 'result', approvals: [], artifacts: [] };
+    };
+    const runner = { runTurn: run } as never;
+    const handle = createTurnJobConsumerHandler({
+      turnJobs: port, runner, sessions: { createAndRunSession: run } as never,
+      routerDeps: { store: store as never, coordinator: createLocalChannelCoordinator(), runner, publicOrigin: 'https://studio.example.test' },
+    });
+    const job = await port.submit({
+      channelId: channel.id, workspaceId: owner.workspaceId, originSenderId: 'ou_A', idempotencyKey: phase,
+      payload: { kind: phase === 'ordinary' ? 'run_turn' : 'pa_start_async', owner, input: {
+        channelId: channel.id, title: phase, text: 'hello', requestId: phase,
+        inboundContext: { platform: 'feishu', chatId: 'oc_A', senderId: 'ou_A', threadKey: 'oc_A', chatType: 'dm' },
+      } },
+    });
+    if (phase === 'queued' || phase === 'ordinary') replace();
+    await handle((await port.claimNextJob!())!);
+    assert.equal(runs, phase === 'queued' ? 0 : 1, phase);
+    const cb = (await port.claimPendingCallbacks!(1))[0];
+    if (phase === 'queued' || phase === 'running') {
+      assert.equal(cb, undefined);
+      assert.equal((await port.getJob!(job.id))?.error, 'channel_access_revoked');
+      continue;
+    }
+    assert.ok(cb, phase);
+    let sends = 0;
+    const deliver = () => deliverChannelCallback(cb, {
+      turnJobs: port, store, workerId: 'worker', callbackWebhookUrl: 'https://example.test/callback',
+      fetchImpl: async () => { sends++; return new Response('', { status: phase === 'retry' ? 503 : 200 }); },
+    });
+    if (phase === 'retry') {
+      assert.equal(await deliver(), 'retrying');
+      assert.equal(sends, 1);
+      sends = 0;
+    }
+    replace();
+    assert.equal(await deliver(), phase === 'ordinary' ? 'delivered' : 'failed', phase);
+    assert.equal(sends, phase === 'ordinary' ? 1 : 0);
+  }
+});
+
+test('Feishu private callback stops after upload, during retry and on fallback, including same-account replacement', async () => {
+  for (const phase of ['upload', 'backoff', 'fallback', 'same-account', 'unchanged']) {
+    const port = createInMemoryCloudTurnJobPort();
+    const channel = makeTestChannel({ config: normalizeChannelConfig('feishu', {
+      accessPolicy: 'open', ownerSenderId: 'ou_A', ownerBindingId: 'original',
+    }) });
+    const payload: OutboundChannelMessage = {
+      chatId: 'oc_A', text: 'Private result', threadId: 'omt_A', replyToMessageId: 'om_A',
+      progressMessageId: 'om_progress', forceCard: true,
+      contextMeta: { requiresOwner: true, ownerBindingId: 'original' },
+      media: [{ kind: 'video', filename: 'video.mp4', mimeType: 'video/mp4', bytes: Buffer.from('mp4-sim-bytes') }],
+    };
+    await port.enqueueCallback!({ deliveryId: 'cb-' + phase, jobId: phase, originSenderId: 'ou_A',
+      channelId: channel.id, platform: 'feishu', payload });
+    const [callback] = await port.claimPendingCallbacks!(1);
+    let uploads = 0, patches = 0, attachments = 0, stale = 0;
+    const replace = () => {
+      channel.config.ownerSenderId = phase === 'same-account' ? 'ou_A' : 'ou_B';
+      channel.config.ownerBindingId = 'next';
+    };
+    const outcome = await deliverChannelCallback(callback!, {
+      turnJobs: port, store: { getByIdPublic: async () => channel }, workerId: 'test',
+      fetchImpl: async (input, init) => {
+        if (channel.config.ownerBindingId !== 'original') stale++;
+        if (String(input).includes('/files')) {
+          uploads++;
+          if (phase === 'upload' || (phase === 'fallback' && uploads === 2)) replace();
+          return Response.json({ code: 0, data: { file_key: 'file_test' } });
+        }
+        if (init?.method === 'PATCH') {
+          patches++;
+          if (phase === 'fallback') return Response.json({ code: 230099 }, { status: 400 });
+          if (patches === 1 && phase !== 'upload') {
+            if (phase !== 'unchanged') setTimeout(replace, 1);
+            return new Response(null, { status: 429, headers: { 'retry-after': '0.02' } });
+          }
+        }
+        if (String(input).endsWith('/om_A/reply')) attachments++;
+        return Response.json({ code: 0, tenant_access_token: 'mock', data: { message_id: 'om_done' } });
+      },
+    });
+    assert.equal(uploads, phase === 'fallback' ? 2 : 1, phase);
+    assert.equal(stale, 0, phase);
+    assert.equal(attachments, phase === 'unchanged' ? 1 : 0, phase);
+    assert.equal(outcome, phase === 'unchanged' ? 'delivered' : 'failed', phase);
+    if (phase !== 'unchanged') assert.equal((await port.getCallback!(callback!.deliveryId))?.error, 'channel_access_revoked');
+  }
+});
+
+test('Queued direct and Personal Agent approvals cannot execute or reply after Feishu rebind', async () => {
+  for (const mode of ['direct', 'personal']) {
+    for (const phase of ['queued', 'during', 'unchanged']) {
+      const port = createInMemoryCloudTurnJobPort();
+      const channel = makeTestChannel({ config: normalizeChannelConfig('feishu', {
+        accessPolicy: 'open', ownerSenderId: 'ou_A', ownerBindingId: 'original',
+      }) });
+      const owner = { ownerId: channel.ownerId, workspaceId: channel.workspaceId };
+      const bridge = createWorkerTurnJobBridge(port, { syncTimeoutMs: 2000 });
+      const ctx = { platform: 'feishu' as const, channelId: channel.id, senderId: 'ou_A', chatType: 'dm' as const,
+        chatId: 'oc_A', threadKey: 'oc_A', contextMeta: { ownerBindingId: 'original' }, durableCallbackHandled: false };
+      const pending = runWithChannelInboundContext(ctx, () => mode === 'direct'
+        ? bridge.runner.answerApproval(owner, 'chat', 'approval', true)
+        : bridge.sessions.answerSessionApproval(owner, 'chat', 'approval', true)).catch(err => err);
+      await new Promise(resolve => setImmediate(resolve));
+      const job = (await port.claimNextJob!())!;
+      assert.equal(job.channelId, channel.id);
+      assert.equal(job.originSenderId, 'ou_A');
+      let calls = 0;
+      const replace = () => { channel.config.ownerBindingId = 'replacement'; channel.config.ownerSenderId = 'ou_B'; };
+      const approve = async () => {
+        calls++;
+        if (phase === 'during') replace();
+        return { chatId: 'chat', state: 'idle', assistantText: 'private', approvals: [], artifacts: [] };
+      };
+      const runner = { answerApproval: approve } as never;
+      const handler = createTurnJobConsumerHandler({
+        turnJobs: port, runner, sessions: { answerSessionApproval: approve } as never,
+        routerDeps: { store: { getByIdPublic: async () => channel } as never, runner,
+          coordinator: createLocalChannelCoordinator(), publicOrigin: 'https://studio.example.test' },
+      });
+      if (phase === 'queued') replace();
+      await handler(job);
+      await pending;
+      assert.equal(calls, phase === 'queued' ? 0 : 1);
+      const finished = await port.getJob!(job.id);
+      if (phase !== 'unchanged') assert.equal(finished?.error, 'channel_access_revoked');
+      else assert.equal(finished?.status, 'completed');
+      const callbacks = await port.claimPendingCallbacks!(2);
+      assert.equal(callbacks.length, mode === 'direct' && phase === 'unchanged' ? 1 : 0);
+    }
+  }
 });

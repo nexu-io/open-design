@@ -553,6 +553,31 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
       if (mountedRef.current) setSaving(false);
     }
   };
+  const handleOwnerClaim = async (channel: ChannelSummary, recovery?: ChannelPairingRecord) => {
+    if (!window.confirm(recovery
+      ? t('Confirm that {account} is your Feishu account. The old code will expire. Only this account can redeem the new code.', {
+          account: [recovery.externalSenderName, recovery.externalSenderId].filter(Boolean).join(' · '),
+        })
+      : channel.ownerClaimCode
+      ? t('Revoke this code and issue a new one?')
+      : t('Disconnect the current owner and issue a new private code?'))) return;
+    setBusyChannelId(channel.id);
+    try {
+      await gatewayRequest(`channels/${encodeURIComponent(channel.id)}/owner-claim`, 'POST', {
+        ownerSenderId: channel.config.ownerSenderId ?? null,
+        ownerBindingId: channel.config.ownerBindingId ?? null,
+        ...(recovery ? { recoveryPairingId: recovery.id } : {}),
+      });
+      await loadChannels({ silent: true });
+      if (pairingsChannelId === channel.id) await loadPairings(channel.id);
+      if (recovery) toast.showToast(t('Send the new code to Odi privately from the confirmed account.'), 'info');
+    } catch (err) {
+      toast.showToast(err instanceof Error ? err.message : t('Could not update channel.'), 'error');
+    } finally {
+      if (mountedRef.current) setBusyChannelId(null);
+    }
+  };
+
   const handleToggleEnabled = async (channel: ChannelSummary, enabled: boolean) => {
     setBusyChannelId(channel.id);
     try {
@@ -890,6 +915,7 @@ export function ChannelSettings({ view = 'channels', onSignIn }: ChannelSettings
       decidingPairingId={decidingPairingId}
       creatingInvite={creatingInvite}
       lastInviteCode={lastInviteCode}
+      onOwnerClaim={handleOwnerClaim}
       onToggleEnabled={handleToggleEnabled}
       onTestSaved={handleTestSaved}
       onTogglePairings={handleTogglePairings}

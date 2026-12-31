@@ -1196,7 +1196,7 @@ describe('OPEND-9855 Odi & Channels Observability (P0-2 Tracking v2 + P0-3 Prome
       workspaceId: '11111111-1111-4111-8111-111111111111',
       ownerId: '22222222-2222-4222-8222-222222222222',
       platform: 'feishu',
-      config: normalizeChannelConfig('feishu', { accessPolicy: 'open' }),
+      config: normalizeChannelConfig('feishu', { accessPolicy: 'open', ownerSenderId: 'sender-open' }),
     });
     const chStore = createMinimalChannelStore([channel]);
     const owner = {

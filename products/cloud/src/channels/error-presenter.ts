@@ -175,6 +175,19 @@ export function buildChannelErrorOutbound(input: BuildChannelErrorOutboundInput)
     },
   });
 
+  if (input.platform === 'feishu' && input.contextMeta?.feishuGroup
+    && (resolved.code === 'BILLING_INSUFFICIENT_CREDITS' || resolved.code === 'BILLING_DAILY_LIMIT_EXCEEDED')) {
+    const daily = resolved.code === 'BILLING_DAILY_LIMIT_EXCEEDED';
+    return {
+      chatId: input.chatId, threadId: input.threadId, replyToMessageId: input.replyToMessageId,
+      title: isZh ? '这次创作未完成' : 'Creation could not finish',
+      text: isZh
+        ? (daily ? '今天的额度已用完，请明天再试或联系 Odi 拥有者。' : '可用积分不足，请联系 Odi 拥有者。')
+        : (daily ? 'Daily limit reached. Try tomorrow or contact the Odi owner.' : 'Insufficient credits. Contact the Odi owner.'),
+      cardTone: 'info', contextMeta: { ...input.contextMeta, errorCode: resolved.code },
+    };
+  }
+
   const rendered = renderPlatformText(input.platform, resolved);
   const baseLinks = buildLinks(resolved, safeOrigin, isZh);
   const links: OutboundLinkItem[] = [];

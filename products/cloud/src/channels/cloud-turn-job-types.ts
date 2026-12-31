@@ -42,7 +42,7 @@ export type TurnJobPayload =
     }
   | { kind: 'abort_turn'; owner: ChannelOwner; chatId: string }
   | { kind: 'get_chat'; owner: ChannelOwner; chatId: string }
-  | { kind: 'answer_approval'; owner: ChannelOwner; chatId: string; approvalId: string; approved: boolean }
+  | { kind: 'answer_approval'; verifyPending?: boolean; inboundContext?: ChannelTurnInboundContext; resumeChatId?: string; owner: ChannelOwner; chatId: string; approvalId: string; approved: boolean }
   | {
       kind: 'deploy_publish';
       owner: ChannelOwner;
@@ -63,6 +63,7 @@ export type TurnJobPayload =
   | { kind: 'pa_search_sessions'; owner: ChannelOwner; query: string }
   | {
       kind: 'pa_create_and_run';
+      ownerBindingId?: unknown;
       owner: ChannelOwner;
       input: {
         title: string;
@@ -77,6 +78,7 @@ export type TurnJobPayload =
     }
   | {
       kind: 'pa_send_to_session';
+      ownerBindingId?: unknown;
       owner: ChannelOwner;
       input: {
         chatId: string;
@@ -108,7 +110,7 @@ export type TurnJobPayload =
       };
     }
   | { kind: 'pa_stop_session'; owner: ChannelOwner; chatId: string }
-  | { kind: 'pa_answer_approval'; owner: ChannelOwner; chatId: string; approvalId: string; accepted: boolean }
+  | { kind: 'pa_answer_approval'; verifyPending?: boolean; inboundContext?: ChannelTurnInboundContext; owner: ChannelOwner; chatId: string; approvalId: string; accepted: boolean }
   | { kind: 'pa_rename_session'; owner: ChannelOwner; chatId: string; title: string };
 
 const SYNC_JOB_POLL_MS = 40;

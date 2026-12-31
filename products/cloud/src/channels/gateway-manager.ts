@@ -1,6 +1,6 @@
 import { getChannelAdapter } from './adapters/index.ts';
 import { logChannelStructured } from './observability.ts';
-import type { ChannelRouter } from './router.ts';
+import { isLegacyOwnerCode, type ChannelRouter } from './router.ts';
 import type {
   ChannelRateLimitDimension,
   ChannelRateLimiter,
@@ -306,6 +306,12 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
               || event.contextMeta?.botMessage === true
               || (fresh.botIdentity?.botId && event.senderId === fresh.botIdentity.botId)
             ) return;
+            // Invalidate leaked owner codes even when the chat has no concurrency slots.
+            if (fresh.platform === 'feishu' && event.chatType === 'group'
+              && (/ODI-[A-Z0-9]{4}-[A-Z0-9]{4}/i.test(event.text) || await isLegacyOwnerCode(store, fresh, event))) {
+              await router.handleInbound(fresh, event);
+              return;
+            }
             const command = event.text.trim().toLowerCase().split(/\s+/, 1)[0];
             const isControlCommand = new Set(['/new', '/compact', '/reset', '/help', '/status']).has(command);
             if (!isControlCommand && !(await allowInbound({ ...event, workspaceId: fresh.workspaceId }))) {

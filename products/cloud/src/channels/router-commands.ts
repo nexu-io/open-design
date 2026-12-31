@@ -8,6 +8,8 @@ import {
   buildOpenDesignStudioPortals,
   OPENDESIGN_BRAND,
 } from './brand.ts';
+import { runWithChannelInboundContext } from './cloud-turn-job-bridge.ts';
+import { guardOwnerDelivery } from './owner-delivery.ts';
 import { generatePairingCode } from './crypto.ts';
 import { channelMessages, formatChannelTemplate } from './i18n.ts';
 import { isChinesePrompt } from './interaction.ts';
@@ -24,8 +26,10 @@ import {
 } from './router-helpers.ts';
 import {
   CHANNEL_SLASH_COMMANDS,
+  canRedeemFeishuOwnerCode,
   hasBoundChannelOwner,
   isBoundChannelOwner,
+  matchesPrivateBinding,
   PERSONAL_AGENT_SESSION_ID,
   type ChannelAdapter,
   type ChannelDeployTargetKind,
@@ -50,7 +54,7 @@ export async function handleJoinOrClaimCommand(params: {
 }): Promise<ChannelSimulateResult> {
   const { deps, fetchImpl, owner, channel, event, parsed, dryRun, adapter } = params;
   const { store, publicOrigin } = deps;
-  const isZh = isChinesePrompt(event.text);
+  const isZh = channel.platform === 'feishu' ? channel.config.domain !== 'lark' : isChinesePrompt(event.text);
   const copy = channelMessages(isZh);
   const code = parsed.args.trim().toUpperCase();
 
@@ -73,7 +77,11 @@ export async function handleJoinOrClaimCommand(params: {
   // (externalSenderId set) always require approval in Studio.
   const isClaimableOwnerCode = event.chatType === 'dm'
     && pairing?.kind === 'pairing_request'
+    && pairing.role === 'owner'
     && !pairing.externalSenderId
+    && (channel.platform !== 'feishu' || (
+      latestBeforeClaim.enabled && canRedeemFeishuOwnerCode(latestBeforeClaim.config, event.senderId)
+    ))
     && !hasExistingOwner;
   const allowedKind = isClaimableOwnerCode || pairing?.kind === 'collaborator_invite';
   if (!pairing || !allowedKind || pairing.status !== 'pending' || Date.parse(pairing.expiresAt) <= Date.now()) {
@@ -81,7 +89,9 @@ export async function handleJoinOrClaimCommand(params: {
     const isSupersededOwnerCode = Boolean(
       pairing?.kind === 'pairing_request' && !pairing.externalSenderId && hasExistingOwner,
     );
-    if (pairing && pairing.status === 'pending' && (isExpired || isSupersededOwnerCode)) {
+    const exposed = channel.platform === 'feishu' && event.chatType === 'group'
+      && pairing?.kind === 'pairing_request' && pairing.role === 'owner' && !pairing.externalSenderId;
+    if (!dryRun && pairing && pairing.status === 'pending' && (isExpired || isSupersededOwnerCode || exposed)) {
       await store.updatePairingStatus(channel.id, pairing.id, 'expired');
     }
     if (!dryRun) {
@@ -101,7 +111,10 @@ export async function handleJoinOrClaimCommand(params: {
       chatId: event.chatId,
       threadId: event.threadId,
       replyToMessageId: event.messageId,
-      text: copy.joinInvalidOrExpired,
+      text: exposed
+        ? (isZh ? '认领码已失效。请创建者在设置中获取新码，仅私聊发送给 Odi。'
+          : 'This code is no longer valid. Get a new code from settings and send it privately.')
+        : copy.joinInvalidOrExpired,
       contextMeta: event.contextMeta,
     }], dryRun, adapter);
     return {
@@ -116,7 +129,14 @@ export async function handleJoinOrClaimCommand(params: {
     return { handled: false, command: parsed.command, ignoredReason: 'dry_run', replies: [] };
   }
 
-  const claimed = store.claimPairing
+  const ownerClaim = isClaimableOwnerCode && channel.platform === 'feishu';
+  const atomicBind = ownerClaim && store.bindFeishuOwner;
+  const grant = channel.platform === 'feishu' && pairing.kind === 'collaborator_invite' && store.grantFeishuMember;
+  const claimed = grant
+    ? await grant(channel, pairing.id, 'used', event.senderId)
+    : atomicBind
+    ? await atomicBind(channel, pairing.id, event.senderId)
+    : store.claimPairing
     ? await store.claimPairing(channel.id, pairing.id, { platform: channel.platform, chatId: event.chatId })
     : await store.updatePairingStatus(channel.id, pairing.id, 'used');
   if (!claimed) {
@@ -141,24 +161,33 @@ export async function handleJoinOrClaimCommand(params: {
     return { handled: false, command: parsed.command, ignoredReason: 'pairing_already_claimed', replies };
   }
 
-  const latestChannel = (await store.getByIdPublic(channel.id)) ?? channel;
-  const nextAllowed = [...new Set([...latestChannel.config.allowedSenders, event.senderId])];
-  const currentCollaborators = latestChannel.config.collaboratorSenders ?? [];
-  const isExistingOwner = isBoundChannelOwner(latestChannel.config, event.senderId);
-  const nextCollaborators = pairing.kind === 'collaborator_invite'
-    ? (isExistingOwner
-      ? latestChannel.config.collaboratorSenders
-      : [...new Set([...currentCollaborators, event.senderId])])
-    : pairing.role === 'owner'
-      ? currentCollaborators.filter((senderId) => senderId !== event.senderId)
-      : latestChannel.config.collaboratorSenders;
-  await store.update(owner, channel.id, {
-    config: {
-      ...latestChannel.config,
-      allowedSenders: nextAllowed,
-      ...(nextCollaborators !== undefined ? { collaboratorSenders: nextCollaborators } : {}),
-    },
-  });
+  if (!atomicBind && !grant) {
+    const latestChannel = (await store.getByIdPublic(channel.id)) ?? channel;
+    const nextAllowed = [...new Set([...latestChannel.config.allowedSenders, event.senderId])];
+    const currentCollaborators = latestChannel.config.collaboratorSenders ?? [];
+    const isExistingOwner = isBoundChannelOwner(latestChannel.config, event.senderId);
+    const nextCollaborators = pairing.kind === 'collaborator_invite'
+      ? (isExistingOwner
+        ? latestChannel.config.collaboratorSenders
+        : [...new Set([...currentCollaborators, event.senderId])])
+      : pairing.role === 'owner'
+        ? currentCollaborators.filter((senderId) => senderId !== event.senderId)
+        : latestChannel.config.collaboratorSenders;
+    const saved = await store.update(owner, channel.id, {
+      expectedConfig: latestChannel.config,
+      config: {
+        ...latestChannel.config,
+        ...(ownerClaim ? { ownerSenderId: event.senderId, ownerRecoverySenderId: undefined } : {}),
+        allowedSenders: nextAllowed,
+        ...(nextCollaborators !== undefined ? { collaboratorSenders: nextCollaborators } : {}),
+      },
+    });
+    if (!saved) throw new Error('Channel changed during invite redemption');
+  }
+  if (ownerClaim) {
+    await deps.coordinator.publishSync({ channelId: channel.id, action: 'reload' })
+      .catch(() => deps.logger?.warn('Owner bound but channel refresh failed', { channelId: channel.id }));
+  }
   recordChannelPairing({ platform: channel.platform, outcome: 'confirmed' });
   recordChannelInbound({ platform: channel.platform, outcome: 'accepted', reason: 'none' });
 
@@ -166,11 +195,14 @@ export async function handleJoinOrClaimCommand(params: {
     chatId: event.chatId,
     threadId: event.threadId,
     replyToMessageId: event.messageId,
-    title: copy.joinSuccessTitle,
+    title: ownerClaim ? (isZh ? '飞书账号已绑定' : 'Feishu account linked') : copy.joinSuccessTitle,
     statusLabel: copy.joinSuccessStatus,
     cardTone: 'done',
-    text: copy.joinSuccessText,
-    footer: copy.joinSuccessFooter,
+    text: ownerClaim
+      ? (isZh ? '你已成为这个 Odi 的拥有者。'
+        : 'You are now the owner of this Odi.')
+      : copy.joinSuccessText,
+    footer: ownerClaim ? undefined : copy.joinSuccessFooter,
     brandPortals: buildOpenDesignStudioPortals(publicOrigin, isZh, deps.mergedSiteBase),
     contextMeta: event.contextMeta,
   }], dryRun, adapter);
@@ -341,6 +373,7 @@ export async function handleChannelSlashCommand(params: {
       text,
       links: chat
         ? formatArtifactsLinks(chat, publicOrigin, previewOrigin, isZh, deps.mergedSiteBase)
+          .filter(link => channel.platform !== 'feishu' || event.chatType !== 'group' || !link.url.includes('/agent/'))
         : undefined,
       brandPortals: buildOpenDesignMinimalPortals(isZh, deps.mergedSiteBase),
       contextMeta: event.contextMeta,
@@ -375,8 +408,9 @@ export async function handleChannelSlashCommand(params: {
   }
 
   if (cmd === 'approve' || cmd === 'reject') {
-    if (deps.authorizeActor) {
-      const authz = await deps.authorizeActor(owner, event, 'write');
+    const blocked = channel.platform === 'feishu' && !isBoundChannelOwner(channel.config, event.senderId);
+    if (blocked || deps.authorizeActor) {
+      const authz = blocked ? { allowed: false } : await deps.authorizeActor!(owner, event, 'write');
       if (!authz.allowed) {
         const replies = await emitChannelReplies(deps, fetchImpl, channel, event, [{
           chatId: event.chatId,
@@ -424,7 +458,13 @@ export async function handleChannelSlashCommand(params: {
       }], dryRun, adapter, approvalSessionId);
       return { handled: true, command: cmd, superAgentChatId: approvalSessionId, replies };
     }
-    const approvalClaimed = await coordinator.claimEventDedup(channel.id, `approval:${targetApproval.id}`, 300);
+    const approvalKey = channel.platform === 'feishu'
+      ? JSON.stringify([event.senderId, channel.config.ownerBindingId, approvalSessionId, targetApproval.id])
+      : targetApproval.id;
+    // The durable queue already serializes these decisions. A separate five-minute
+    // lock would prevent recovery from a failed or cancelled attempt.
+    const approvalClaimed = (channel.platform === 'feishu' && runner.durableFeishuApprovals)
+      || await coordinator.claimEventDedup(channel.id, `approval:${approvalKey}`, 300);
     if (!approvalClaimed) {
       const replies = await emitChannelReplies(deps, fetchImpl, channel, event, [{
         chatId: event.chatId,
@@ -435,9 +475,26 @@ export async function handleChannelSlashCommand(params: {
       }], dryRun, adapter, approvalSessionId);
       return { handled: true, command: cmd, superAgentChatId: approvalSessionId, replies };
     }
-    const updated = await runner.answerApproval(owner, approvalSessionId, targetApproval.id, cmd === 'approve');
+    const bindingId = channel.config.ownerBindingId;
+    const guard = channel.platform === 'feishu' ? guardOwnerDelivery(fetchImpl, async () => {
+      const latest = await store.getByIdPublic(channel.id);
+      return !!latest?.enabled && matchesPrivateBinding(latest, event.senderId, bindingId);
+    }) : undefined;
+    const revoked = { handled: false, command: cmd, ignoredReason: 'channel_access_revoked', replies: [] };
+    if (guard && !await guard.check()) return revoked;
+    const ctx = {
+      channelId: channel.id, platform: channel.platform, chatId: event.chatId, threadKey: event.threadKey,
+      threadId: event.threadId, messageId: event.messageId, senderId: event.senderId, senderName: event.senderName,
+      chatType: event.chatType, contextMeta: { ...event.contextMeta, ownerBindingId: bindingId },
+      durableCallbackHandled: false,
+    };
+    const updated = await runWithChannelInboundContext(ctx, () =>
+      runner.answerApproval(owner, approvalSessionId, targetApproval.id, cmd === 'approve'));
+    if (ctx.durableCallbackHandled) return { handled: true, command: cmd, superAgentChatId: approvalSessionId, replies: [] };
+    if (guard && !await guard.check()) return revoked;
     const msg = await formatDirectTurnResult(deps, owner, event, updated, dryRun);
-    const replies = await emitChannelReplies(deps, fetchImpl, channel, event, [msg], dryRun, adapter, updated.chatId);
+    if (guard && !await guard.check()) return revoked;
+    const replies = await emitChannelReplies(deps, guard?.request ?? fetchImpl, channel, event, [msg], dryRun, adapter, updated.chatId);
     return { handled: true, command: cmd, superAgentChatId: updated.chatId, replies };
   }
 
@@ -499,10 +556,11 @@ export async function handleChannelSlashCommand(params: {
       lines.push('', formatChannelTemplate(copy.inviteWorkspaceLine, { workspaceName: wsInfo.workspaceName }));
     }
     const links: OutboundLinkItem[] = [];
-    if (wsInfo.consoleUrl && /^https?:\/\//i.test(wsInfo.consoleUrl)) {
+    const privateLinks = channel.platform !== 'feishu' || event.chatType !== 'group';
+    if (privateLinks && wsInfo.consoleUrl && /^https?:\/\//i.test(wsInfo.consoleUrl)) {
       links.push({ label: copy.inviteManageMembers, url: wsInfo.consoleUrl });
     }
-    if (existingSession) {
+    if (privateLinks && existingSession) {
       const origin = publicOrigin.replace(/\/+$/, '');
       const isPersonal = existingSession.superAgentChatId === PERSONAL_AGENT_SESSION_ID;
       links.push({

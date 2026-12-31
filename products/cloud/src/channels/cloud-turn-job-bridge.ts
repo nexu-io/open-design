@@ -1,3 +1,4 @@
+import { matchesPrivateBinding } from './types.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { isClientRequestId, uuidForRequest } from '../../gateway/request-uuid.ts';
@@ -64,17 +65,31 @@ type InteractionAckSnapshot = {
 };
 
 type TrackedInboundContext = ChannelTurnInboundContext & {
+  channelId?: string;
   durableCallbackHandled?: boolean;
   awaitInitialAck?: () => Promise<InteractionAckSnapshot>;
   isSubmittedJobStillRunning?: () => Promise<boolean>;
 };
 
 const inboundContextStorage = new AsyncLocalStorage<TrackedInboundContext>();
+
+function approvalOrigin() {
+  const active = inboundContextStorage.getStore();
+  if (active?.platform !== 'feishu') return;
+  if (!active.channelId || !active.senderId) throw new Error('Missing Feishu approval origin');
+  const { platform, chatId, threadKey, threadId, messageId, senderId, senderName, chatType, contextMeta } = active;
+  const inboundContext: ChannelTurnInboundContext = {
+    platform, chatId, threadKey, threadId, messageId, senderId, senderName, chatType, contextMeta,
+  };
+  const bindingKey = JSON.stringify([active.channelId, senderId, contextMeta?.ownerBindingId]);
+  return { active, channelId: active.channelId, inboundContext, bindingKey };
+}
 const SYNTHETIC_TURN_CHANNEL_IDS = new Set(['odi', 'control', 'deploy', 'attachment', 'personal-agent']);
 
 function attachCallbackInteractionMeta(
   outbound: OutboundChannelMessage,
   inboundCtx: ChannelTurnInboundContext,
+  privateTurn: boolean,
 ): OutboundChannelMessage {
   return {
     ...outbound,
@@ -83,6 +98,7 @@ function attachCallbackInteractionMeta(
     ...(inboundCtx.workingReactionHandle ? { workingReactionHandle: inboundCtx.workingReactionHandle } : {}),
     contextMeta: {
       ...outbound.contextMeta,
+      ...(privateTurn ? { requiresOwner: true, ownerBindingId: inboundCtx.contextMeta?.ownerBindingId } : {}),
       ...(inboundCtx.platform ? { channelPlatform: inboundCtx.platform } : {}),
       ...(inboundCtx.senderId ? { originSenderId: inboundCtx.senderId } : {}),
     },
@@ -164,6 +180,7 @@ export function createWorkerTurnJobBridge(
   };
 
   const runner: ChannelSuperAgentRunner = {
+    durableFeishuApprovals: true,
     async runTurn(owner, input) {
       const activeCtx = inboundContextStorage.getStore();
       const ack = activeCtx?.awaitInitialAck
@@ -251,6 +268,19 @@ export function createWorkerTurnJobBridge(
       });
     },
     async answerApproval(owner, chatId, approvalId, approved) {
+      const origin = approvalOrigin();
+      if (origin) {
+        // Both immediate and late results have one owner: the durable callback.
+        await turnJobs.submit({
+          idempotencyKey: `approval:${origin.bindingKey}:${chatId}:${approvalId}`,
+          workspaceId: owner.workspaceId, channelId: origin.channelId,
+          originSenderId: origin.inboundContext.senderId,
+          payload: { kind: 'answer_approval', owner, chatId, approvalId, approved,
+            inboundContext: origin.inboundContext } satisfies TurnJobPayload,
+        });
+        origin.active.durableCallbackHandled = true;
+        return { chatId, state: 'running', assistantText: '', artifacts: [], approvals: [] };
+      }
       return submitAndAwaitTurnJob<ChannelSuperAgentTurnResult>(
         turnJobs,
         {
@@ -355,7 +385,7 @@ export function createWorkerTurnJobBridge(
           workspaceId: owner.workspaceId,
           channelId: input.channelId ?? 'odi',
           ...(activeCtx?.senderId ? { originSenderId: activeCtx.senderId } : {}),
-          payload: { kind: 'pa_create_and_run', owner, input },
+          payload: { kind: 'pa_create_and_run', owner, input, ownerBindingId: activeCtx?.contextMeta?.ownerBindingId },
         },
         timeoutMs,
       );
@@ -369,7 +399,7 @@ export function createWorkerTurnJobBridge(
           workspaceId: owner.workspaceId,
           channelId: input.channelId ?? 'odi',
           ...(activeCtx?.senderId ? { originSenderId: activeCtx.senderId } : {}),
-          payload: { kind: 'pa_send_to_session', owner, input },
+          payload: { kind: 'pa_send_to_session', owner, input, ownerBindingId: activeCtx?.contextMeta?.ownerBindingId },
         },
         timeoutMs,
       );
@@ -453,17 +483,22 @@ export function createWorkerTurnJobBridge(
         timeoutMs,
       );
     },
-    answerSessionApproval: (owner, chatId, approvalId, accepted) =>
-      submitAndAwaitTurnJob<ChannelSuperAgentTurnResult>(
+    answerSessionApproval: (owner, chatId, approvalId, accepted) => {
+      const origin = approvalOrigin();
+      return submitAndAwaitTurnJob<ChannelSuperAgentTurnResult>(
         turnJobs,
         {
-          idempotencyKey: `pa:approve:${chatId}:${approvalId}:${accepted}:${randomUUID()}`,
+          idempotencyKey: origin ? `pa:approve:${origin.bindingKey}:${chatId}:${approvalId}`
+            : `pa:approve:${chatId}:${approvalId}:${accepted}:${randomUUID()}`,
           workspaceId: owner.workspaceId,
-          channelId: 'odi',
-          payload: { kind: 'pa_answer_approval', owner, chatId, approvalId, accepted },
+          channelId: origin?.channelId ?? 'odi',
+          originSenderId: origin?.inboundContext.senderId,
+          payload: { kind: 'pa_answer_approval', owner, chatId, approvalId, accepted,
+            inboundContext: origin?.inboundContext },
         },
         timeoutMs,
-      ),
+      );
+    },
     renameSession: (owner, chatId, title) =>
       submitAndAwaitTurnJob<boolean>(
         turnJobs,
@@ -534,12 +569,14 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
   const validateLiveChannelAccess = async (
     channelId: string,
     originSenderId?: string,
+    binding?: { id: unknown },
   ): Promise<boolean> => {
     if (SYNTHETIC_TURN_CHANNEL_IDS.has(channelId)) return true;
     const getByIdPublic = routerDeps.store?.getByIdPublic;
     if (typeof getByIdPublic !== 'function') return true;
     const channel = await getByIdPublic(channelId);
     if (!channel || !channel.enabled) return false;
+    if (binding && !matchesPrivateBinding(channel, originSenderId, binding.id)) return false;
     if (channel.config.accessPolicy === 'open') return true;
     if (!originSenderId) return true;
     return channel.config.allowedSenders.includes(originSenderId);
@@ -551,13 +588,14 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
     channelId: string,
     originSenderId: string | undefined,
     heartbeat: () => Promise<unknown> | undefined,
+    binding?: { id: unknown },
   ): Promise<ChannelSuperAgentTurnResult> => {
     if (initial.state !== 'running') return initial;
     const deadline = Date.now() + asyncWaitTimeoutMs;
     while (!deps.isClosing?.() && Date.now() < deadline) {
       await new Promise((resolve) => setTimeout(resolve, asyncPollIntervalMs));
       if (deps.isClosing?.()) break;
-      if (!(await validateLiveChannelAccess(channelId, originSenderId))) {
+      if (!(await validateLiveChannelAccess(channelId, originSenderId, binding))) {
         await runner.stopTurn(owner, initial.chatId).catch(() => {
           // fail-open: best-effort abort when channel access is revoked mid-turn.
         });
@@ -621,8 +659,16 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
         };
 
     const isCallbackEligible = payload.kind === 'run_turn' || payload.kind === 'pa_start_async';
-    const inboundCtx = isCallbackEligible ? payload.input.inboundContext : undefined;
+    const approvalCtx = payload.kind === 'answer_approval' || payload.kind === 'pa_answer_approval'
+      ? payload.inboundContext : undefined;
+    const inboundCtx = isCallbackEligible ? payload.input.inboundContext : approvalCtx;
+    const hasCallback = isCallbackEligible || (payload.kind === 'answer_approval' && !!approvalCtx);
     const originSenderId = job.originSenderId ?? inboundCtx?.senderId;
+    const privateTurn = payload.kind === 'pa_start_async' || payload.kind === 'pa_create_and_run'
+      || payload.kind === 'pa_send_to_session' || !!approvalCtx;
+    const binding = privateTurn ? {
+      id: 'ownerBindingId' in payload ? payload.ownerBindingId : inboundCtx?.contextMeta?.ownerBindingId,
+    } : undefined;
     const promptText = isCallbackEligible ? payload.input.text : '';
     const event = syntheticEventForJob(job, inboundCtx, promptText);
     const jobPlatform = normalizeChannelMetricPlatform(inboundCtx?.platform ?? job.platform);
@@ -879,8 +925,29 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
           : outbound,
       );
 
+    const checkApproval = async () => {
+      if (approvalCtx && (SYNTHETIC_TURN_CHANNEL_IDS.has(job.channelId) || !routerDeps.store?.getByIdPublic
+        || originSenderId !== approvalCtx.senderId
+        || !await validateLiveChannelAccess(job.channelId, originSenderId, binding))) {
+        throw new CloudError('FORBIDDEN', 'Channel access revoked', {
+          status: 403, details: { errorCode: 'CHANNEL_ACCESS_REVOKED' },
+        });
+      }
+    };
+    const checkPendingDecision = async () => {
+      await checkApproval();
+      if ((payload.kind !== 'answer_approval' && payload.kind !== 'pa_answer_approval')
+        || !approvalCtx || (!payload.verifyPending && (job.attempts ?? 1) <= 1)) return;
+      const current = payload.kind === 'answer_approval'
+        ? await runner.getChat(payload.owner, payload.chatId)
+        : await sessions.inspectSession(payload.owner, payload.chatId);
+      if (!current?.approvals.some(item => item.id === payload.approvalId)) {
+        throw new CloudError('REVISION_CONFLICT', 'Approval is no longer pending.', { status: 409 });
+      }
+      await checkApproval();
+    };
     const isStopCommand = payload.kind === 'abort_turn' || payload.kind === 'pa_stop_session';
-    if (!isStopCommand && !(await validateLiveChannelAccess(job.channelId, originSenderId))) {
+    if (!isStopCommand && !(await validateLiveChannelAccess(job.channelId, originSenderId, binding))) {
       logChannelStructured('warn', {
         component: 'channels-bridge',
         event: 'channel_turnjob_access_revoked',
@@ -914,7 +981,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
           reason,
         });
         await turnJobs.failJob?.(job.id, reason);
-        if (isCallbackEligible && inboundCtx) {
+        if (hasCallback && inboundCtx) {
           const workspaceName = await resolveChannelWorkspaceName(routerDeps.store, job.channelId);
           const forbiddenOutbound: OutboundChannelMessage = attachCallbackInteractionMeta(
             ensureOdiWorkspaceLink(buildChannelErrorOutbound({
@@ -929,7 +996,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
               httpStatus: 403,
               contextMeta: inboundCtx.contextMeta,
             })),
-            inboundCtx,
+            inboundCtx, privateTurn,
           );
           await turnJobs.enqueueCallback?.({
             deliveryId: `cb-${job.id}`,
@@ -992,7 +1059,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
               );
             }),
           );
-          if (!(await validateLiveChannelAccess(job.channelId, originSenderId))) {
+          if (!(await validateLiveChannelAccess(job.channelId, originSenderId, binding))) {
             await turnJobs.failJob?.(job.id, 'channel_access_revoked');
             return;
           }
@@ -1010,7 +1077,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
             });
             const outbound = attachCallbackInteractionMeta(
               finalizeOutbound(await formatDirectTurnResult(routerDeps, payload.owner, event, result, false)),
-              inboundCtx,
+              inboundCtx, privateTurn,
             );
             await turnJobs.enqueueCallback?.({
               deliveryId: `cb-${job.id}`,
@@ -1052,9 +1119,27 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
           return;
         }
         case 'answer_approval': {
-          const result = await withJobHeartbeat(job.id, () =>
-            runner.answerApproval(payload.owner, payload.chatId, payload.approvalId, payload.approved),
-          );
+          const result = await withJobHeartbeat(job.id, async () => {
+            if (payload.resumeChatId) await checkApproval();
+            else await checkPendingDecision();
+            const initial: ChannelSuperAgentTurnResult = payload.resumeChatId
+              ? { chatId: payload.resumeChatId, state: 'running', assistantText: '', artifacts: [], approvals: [] }
+              : await runner.answerApproval(payload.owner, payload.chatId, payload.approvalId, payload.approved);
+            return approvalCtx ? waitForTerminalTurn(payload.owner, initial, job.channelId, originSenderId,
+              () => turnJobs.heartbeat?.(job.id), binding) : initial;
+          });
+          await checkApproval();
+          if (approvalCtx) {
+            const outbound = attachCallbackInteractionMeta(
+              finalizeOutbound(await formatDirectTurnResult(routerDeps, payload.owner, event, result, false)),
+              approvalCtx, true,
+            );
+            await checkApproval();
+            await turnJobs.enqueueCallback?.({
+              deliveryId: `cb-${job.id}`, jobId: job.id, channelId: job.channelId,
+              platform: approvalCtx.platform, originSenderId, payload: outbound,
+            });
+          }
           await turnJobs.completeJob?.(job.id, result);
           return;
         }
@@ -1097,6 +1182,10 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
               sessions.createAndRunSession(payload.owner, payload.input),
             ),
           );
+          if (!(await validateLiveChannelAccess(job.channelId, originSenderId, binding))) {
+            await turnJobs.failJob?.(job.id, 'channel_access_revoked');
+            return;
+          }
           await turnJobs.completeJob?.(job.id, result);
           return;
         }
@@ -1106,6 +1195,10 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
               sessions.sendToSession(payload.owner, payload.input),
             ),
           );
+          if (!(await validateLiveChannelAccess(job.channelId, originSenderId, binding))) {
+            await turnJobs.failJob?.(job.id, 'channel_access_revoked');
+            return;
+          }
           await turnJobs.completeJob?.(job.id, result);
           return;
         }
@@ -1128,6 +1221,9 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
                 // fail-open: session pointer persistence must not cancel the worker turn.
               });
             }
+            if (!(await validateLiveChannelAccess(job.channelId, originSenderId, binding))) {
+              throw new CloudError('FORBIDDEN', 'Channel access revoked', { status: 403 });
+            }
             let current: ChannelSuperAgentTurnResult = payload.resumeChatId
               ? await waitForTerminalTurn(
                   payload.owner,
@@ -1142,7 +1238,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
                   originSenderId,
                   async () => {
                     await turnJobs.heartbeat?.(job.id);
-                  },
+                  }, binding,
                 )
               : payload.input.chatId
                 ? await sessions.sendToSession(payload.owner, {
@@ -1158,13 +1254,13 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
                 originSenderId,
                 async () => {
                   await turnJobs.heartbeat?.(job.id);
-                },
+                }, binding,
               );
             }
             return current;
           }));
 
-          if (!(await validateLiveChannelAccess(job.channelId, originSenderId))) {
+          if (!(await validateLiveChannelAccess(job.channelId, originSenderId, binding))) {
             await turnJobs.failJob?.(job.id, 'channel_access_revoked');
             return;
           }
@@ -1191,8 +1287,12 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
               ensureOdiWorkspaceLink(
                 await formatDirectTurnResult(routerDeps, payload.owner, event, result, false),
               ),
-              inboundCtx,
+              inboundCtx, privateTurn,
             );
+            if (!(await validateLiveChannelAccess(job.channelId, originSenderId, binding))) {
+              await turnJobs.failJob?.(job.id, 'channel_access_revoked');
+              return;
+            }
             await turnJobs.enqueueCallback?.({
               deliveryId: `cb-${job.id}`,
               jobId: job.id,
@@ -1212,14 +1312,16 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
           return;
         }
         case 'pa_answer_approval': {
-          const result = await withJobHeartbeat(job.id, () =>
-            sessions.answerSessionApproval(
+          const result = await withJobHeartbeat(job.id, async () => {
+            await checkPendingDecision();
+            return sessions.answerSessionApproval(
               payload.owner,
               payload.chatId,
               payload.approvalId,
               payload.accepted,
-            ),
-          );
+            );
+          });
+          await checkApproval();
           await turnJobs.completeJob?.(job.id, result);
           return;
         }
@@ -1242,6 +1344,12 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
           reason: 'channel_access_revoked',
         });
         await turnJobs.failJob?.(job.id, 'channel_access_revoked');
+        return;
+      }
+      if (detailCode === 'TURN_STILL_RUNNING' && payload.kind === 'answer_approval' && approvalCtx) {
+        await turnJobs.requeueJob?.(job.id, {
+          payload: { ...payload, resumeChatId: extractErrorChatId(error) ?? payload.chatId },
+        });
         return;
       }
       if (detailCode === 'TURN_STILL_RUNNING' && (payload.kind === 'run_turn' || payload.kind === 'pa_start_async')) {
@@ -1267,13 +1375,13 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
               ?? job.id,
           )
         : error;
-      const canNotifyFailure = isCallbackEligible && inboundCtx
-        ? await validateLiveChannelAccess(job.channelId, originSenderId).catch(() => {
-            // fail-open: transient store lookup failure does not hide terminal turn errors from the user.
-            return true;
+      const canNotifyFailure = hasCallback && inboundCtx
+        ? await validateLiveChannelAccess(job.channelId, originSenderId, binding).catch(() => {
+            // Never forward a private error when ownership cannot be checked.
+            return !privateTurn;
           })
         : false;
-      if (isCallbackEligible && inboundCtx && canNotifyFailure) {
+      if (hasCallback && inboundCtx && canNotifyFailure) {
         const workspaceName = await resolveChannelWorkspaceName(routerDeps.store, job.channelId);
         const failOutbound: OutboundChannelMessage = attachCallbackInteractionMeta(
           ensureOdiWorkspaceLink(buildChannelErrorOutbound({
@@ -1287,7 +1395,7 @@ export function createTurnJobConsumerHandler(deps: TurnJobConsumerDeps): (job: C
             error: effectiveError,
             contextMeta: inboundCtx.contextMeta,
           })),
-          inboundCtx,
+          inboundCtx, privateTurn,
         );
         await turnJobs.enqueueCallback?.({
           deliveryId: `cb-${job.id}`,

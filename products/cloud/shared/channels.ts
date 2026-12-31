@@ -144,6 +144,12 @@ const CHANNEL_ROUTING_MODES = [
 export type ChannelRoutingMode = typeof CHANNEL_ROUTING_MODES[number];
 
 export type ChannelConfig = {
+  /** Missing on legacy rows. Null explicitly means no verified owner. */
+  ownerSenderId?: string | null;
+  /** Rotates on disconnect or credential reset, including rebind to the same sender. */
+  ownerBindingId?: string;
+  /** Server-selected Feishu account for a creator-confirmed recovery code. */
+  ownerRecoverySenderId?: string;
   domain?: 'feishu' | 'lark';
   sandbox?: boolean;
   wechatMode?: 'ilink' | 'wecom';
@@ -473,6 +479,8 @@ export function normalizeChannelConfig(
     config.autoClaimOwner = raw.autoClaimOwner;
   }
   if (platform === 'feishu') {
+    if (raw?.ownerBindingId) config.ownerBindingId = raw.ownerBindingId;
+    if (raw?.ownerSenderId !== undefined) config.ownerSenderId = raw.ownerSenderId;
     config.domain = raw?.domain === 'lark' ? 'lark' : 'feishu';
   }
   if (typeof raw?.defaultModel === 'string' && raw.defaultModel.trim()) {

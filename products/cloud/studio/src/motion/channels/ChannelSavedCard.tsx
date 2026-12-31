@@ -29,6 +29,7 @@ export type ChannelSavedCardProps = {
   decidingPairingId: string | null;
   creatingInvite: boolean;
   lastInviteCode: string | null;
+  onOwnerClaim?: (channel: ChannelSummary, recovery?: ChannelPairingRecord) => Promise<void>;
   onToggleEnabled: (channel: ChannelSummary, enabled: boolean) => Promise<void>;
   onTestSaved: (channel: ChannelSummary) => Promise<void>;
   onTogglePairings: (channelId: string) => Promise<void>;
@@ -62,6 +63,7 @@ export function ChannelSavedCard({
   decidingPairingId,
   creatingInvite,
   lastInviteCode,
+  onOwnerClaim,
   onToggleEnabled,
   onTestSaved,
   onTogglePairings,
@@ -118,13 +120,23 @@ export function ChannelSavedCard({
         <FeishuStartGuide channel={channel} onCopyText={onCopyText} onDismiss={onDismissGuide} />
       )}
 
+      {onOwnerClaim && channel.platform === 'feishu' && (
+        <Button type="button" variant="plain" disabled={busy} onClick={() => void onOwnerClaim(channel)}>
+          {ownerClaimCode ? t('Revoke and reissue code') : t('Link or replace owner')}
+        </Button>
+      )}
       {ownerClaimCode && (
         <div className="om-channel-owner-claim" role="status">
           <div className="om-channel-owner-claim-copy">
             <RemixIcon name="shield-check-line" size={15} className="om-channel-owner-claim-icon" />
             <div>
-              <strong>{t('Link your account')}</strong>
-              <p>{t('Send this code to this bot in DM (valid 24h)')}</p>
+              <strong>{t(channel.platform === 'feishu' ? 'Link your Feishu account as owner' : 'Link your account')}</strong>
+              {channel.platform === 'feishu' && <p>{channel.config.ownerRecoverySenderId
+                ? t('Send the new code to Odi privately from the confirmed account.')
+                : t('Approval only allows collaboration. Already approved? Select “This is my Feishu account” under Pairings & invites.')}</p>}
+              <p>{t(channel.platform === 'feishu'
+                ? 'Send this code privately to Odi from your Feishu account within 24 hours. Do not share it.'
+                : 'Send this code to this bot in DM (valid 24h)')}</p>
             </div>
           </div>
           <div className="om-channel-owner-claim-actions">
@@ -171,7 +183,10 @@ export function ChannelSavedCard({
         )}
         <span>
           <RemixIcon name="user-3-line" size={13} />
-          {channel.config.accessPolicy === 'pairing'
+          {channel.platform === 'feishu'
+            ? [t('Who can use Odi'), t(channel.config.accessPolicy === 'open' ? 'Anyone'
+              : channel.config.accessPolicy === 'pairing' ? 'Approval required' : 'Selected members only')].join(' · ')
+            : channel.config.accessPolicy === 'pairing'
             ? (channel.config.allowedSenders.length > 0
                 ? t('DM: {count} linked', { count: channel.config.allowedSenders.length })
                 : t('DM: pairing required'))
@@ -370,6 +385,15 @@ export function ChannelSavedCard({
                         </span>
                       </div>
                     </div>
+                    {onOwnerClaim && channel.platform === 'feishu' && !channel.config.ownerSenderId
+                      && pairing.kind === 'pairing_request' && pairing.status === 'approved' && pairing.externalSenderId
+                      && channel.config.collaboratorSenders?.includes(pairing.externalSenderId)
+                      && channel.config.allowedSenders.includes(pairing.externalSenderId) && (
+                      <Button variant="plain" type="button" disabled={busy}
+                        onClick={() => void onOwnerClaim(channel, pairing)}>
+                        {t('This is my Feishu account')}
+                      </Button>
+                    )}
                     {canDecide && (
                       <div className="om-channel-pairing-actions">
                         <Button
