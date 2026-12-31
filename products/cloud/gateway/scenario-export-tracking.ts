@@ -13,11 +13,11 @@ function resolveScenarioExportV2Attribution(scenarioId: string): {
   workType: V2WorkType;
   hasManualEdit?: boolean;
 } {
-  if (scenarioId === 'design-full-chain') return { studio: 'design', workType: 'design' };
+  if (scenarioId === 'design-full-chain') return { studio: 'marketing', workType: 'design' };
   if (scenarioId === 'motion-full-chain' || scenarioId === 'gemini-4-neon') {
-    return { studio: 'motion', workType: 'motion', hasManualEdit: false };
+    return { studio: 'marketing', workType: 'motion', hasManualEdit: false };
   }
-  return { studio: 'motion', workType: 'other' };
+  return { studio: 'marketing', workType: 'other' };
 }
 
 function classifyScenarioExportFailure(error: unknown): {

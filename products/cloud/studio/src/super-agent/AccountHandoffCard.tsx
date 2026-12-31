@@ -31,7 +31,7 @@ export function AccountHandoffCard({ card, handoffKey, studioId, onResume, onOpe
   copy?: { title?: string; description?: string };
   /** Unique per chat + turn; gateway card ids repeat across turns and chats. */
   handoffKey?: string;
-  studioId?: 'game' | 'motion' | 'design' | 'tv' | 'super_agent' | 'odi';
+  studioId?: 'game' | 'motion' | 'design' | 'tv' | 'marketing' | 'super_agent' | 'odi';
   onResume?: AccountHandoffResume;
   onOpenSettings?: (card: SuperAgentActionCard, target: 'account' | 'api_key') => void;
   gameId?: string;

@@ -66,6 +66,55 @@ export {
   type WorkflowAppStitchResult,
 };
 
+import type { CloudTrackingHandle } from '../cloud-tracking.ts';
+import type { WorkUsableMilestoneService } from './work-usable-milestones.ts';
+import type { V2Studio } from '../../tracking/v2/enums.ts';
+
+export function resolveWorkflowAppV2Studio(appSlug: string): V2Studio {
+  return appSlug === 'drama-ad' ? 'tv' : 'marketing';
+}
+
+export async function emitWorkflowRunUsableReached(
+  deps: {
+    readonly cloudTracking?: CloudTrackingHandle;
+    readonly workUsableMilestones?: WorkUsableMilestoneService;
+  },
+  run: WorkflowAppRunRecord,
+  actor: AuthContext,
+): Promise<void> {
+  const studio = resolveWorkflowAppV2Studio(run.appSlug);
+  const milestone = await deps.workUsableMilestones
+    ?.recordUsableReached({
+      workId: run.runId,
+      workType: 'motion',
+      dedupKey: `${run.appSlug}:${run.runId}:succeeded`.slice(0, 200),
+      verification: 'preview_verified',
+      hasManualEdit: false,
+      workCreatedAt: run.createdAt ? new Date(run.createdAt) : null,
+    })
+    .catch(() => null);
+  if (deps.workUsableMilestones && !milestone?.inserted) return;
+  deps.cloudTracking?.trackWorkUsableReached(
+    {
+      accountId: actor.appUserId ?? actor.userId,
+      workspaceId: actor.externalWorkspaceId ?? null,
+      workspaceType: actor.workspaceType ?? 'personal',
+      email: actor.email ?? null,
+      studio,
+      workType: 'motion',
+      surface: 'cloud_web',
+      traceId: run.runId,
+    },
+    {
+      work_id: run.runId,
+      usable_seq: milestone?.usableSeq ?? 1,
+      verification: 'preview_verified',
+      has_manual_edit: false,
+      since_created_ms: milestone?.sinceCreatedMs ?? Math.max(0, Date.now() - Date.parse(run.createdAt || '') || 0),
+    },
+  );
+}
+
 export interface WorkflowAppRunnerDeps {
   readonly store: WorkflowAppsStore;
   readonly mediaJobs: Pick<MediaJobPort, 'submitGeneration' | 'getJob' | 'cancelJob'> & Partial<Pick<MediaJobPort, 'resumeJob'>>;
@@ -76,6 +125,8 @@ export interface WorkflowAppRunnerDeps {
   readonly llm?: WorkflowAppLlmPort;
   readonly stitcher?: WorkflowAppStitchPort;
   readonly logger?: Logger;
+  readonly cloudTracking?: CloudTrackingHandle;
+  readonly workUsableMilestones?: WorkUsableMilestoneService;
   readonly workerId?: string;
   readonly pollIntervalMs?: number;
   readonly idleIntervalMs?: number;
@@ -104,6 +155,8 @@ export class WorkflowAppRunner {
   private readonly llm: WorkflowAppLlmPort;
   private readonly stitcher: WorkflowAppStitchPort;
   private readonly logger?: Logger;
+  private readonly cloudTracking?: CloudTrackingHandle;
+  private readonly workUsableMilestones?: WorkUsableMilestoneService;
   private readonly workerId: string;
   private readonly pollIntervalMs: number;
   private readonly idleIntervalMs: number;
@@ -123,6 +176,8 @@ export class WorkflowAppRunner {
     this.llm = deps.llm ?? createDefaultWorkflowAppLlmPort({ logger: deps.logger });
     this.stitcher = deps.stitcher ?? createFfmpegWorkflowAppStitcher(deps.storage, deps.logger);
     this.logger = deps.logger;
+    this.cloudTracking = deps.cloudTracking;
+    this.workUsableMilestones = deps.workUsableMilestones;
     this.workerId = deps.workerId ?? `wf-runner-${randomUUID().slice(0, 8)}`;
     this.pollIntervalMs = deps.pollIntervalMs ?? 500;
     this.idleIntervalMs = deps.idleIntervalMs ?? 2_000;
@@ -364,6 +419,14 @@ export class WorkflowAppRunner {
           llm: this.llm,
           stitcher: this.stitcher,
           logger: this.logger,
+          cloudTracking: this.cloudTracking,
+          workUsableMilestones: this.workUsableMilestones,
+          onRunSucceeded: (completedRun, completedActor) =>
+            emitWorkflowRunUsableReached(
+              { cloudTracking: this.cloudTracking, workUsableMilestones: this.workUsableMilestones },
+              completedRun,
+              completedActor,
+            ),
           workerId: this.workerId,
           leaseMs: this.leaseMs,
         },
@@ -383,12 +446,19 @@ export class WorkflowAppRunner {
   ): Promise<void> {
     const specs: readonly WorkflowAppAtomicStepSpec[] = app.config.steps ?? [];
     if (specs.length === 0) {
-      await this.store.updateRunProgress(run.workspaceId, run.runId, {
+      const updated = await this.store.updateRunProgress(run.workspaceId, run.runId, {
         status: 'succeeded',
         currentStep: 'completed',
         expectedLeaseOwner: this.workerId,
         releaseLease: true,
       });
+      if (updated) {
+        await emitWorkflowRunUsableReached(
+          { cloudTracking: this.cloudTracking, workUsableMilestones: this.workUsableMilestones },
+          run,
+          actor,
+        ).catch(() => {});
+      }
       return;
     }
 
@@ -569,6 +639,12 @@ export class WorkflowAppRunner {
               error: error instanceof Error ? error.message : String(error),
             });
           });
+        } else if (updated && !hasMore) {
+          await emitWorkflowRunUsableReached(
+            { cloudTracking: this.cloudTracking, workUsableMilestones: this.workUsableMilestones },
+            run,
+            actor,
+          ).catch(() => {});
         }
         return;
       }
@@ -606,12 +682,19 @@ export class WorkflowAppRunner {
       return;
     }
 
-    await this.store.updateRunProgress(run.workspaceId, run.runId, {
+    const updated = await this.store.updateRunProgress(run.workspaceId, run.runId, {
       status: 'succeeded',
       currentStep: 'completed',
       state,
       expectedLeaseOwner: this.workerId,
       releaseLease: true,
     });
+    if (updated) {
+      await emitWorkflowRunUsableReached(
+        { cloudTracking: this.cloudTracking, workUsableMilestones: this.workUsableMilestones },
+        run,
+        actor,
+      ).catch(() => {});
+    }
   }
 }

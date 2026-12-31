@@ -20,7 +20,7 @@ import { isDesktopApp, openExternalUrl } from '../utils/platformHost';
 import { useCloudBalanceRecovery } from './useCloudBalanceRecovery';
 import './balanceGateActionCard.css';
 
-export type ResolvedGateStudio = 'game' | 'motion' | 'design' | 'tv' | 'super_agent' | 'odi';
+export type ResolvedGateStudio = 'game' | 'motion' | 'design' | 'tv' | 'marketing' | 'super_agent' | 'odi';
 
 export interface BalanceGateTeamMemberNotice {
   workspaceName?: string | null;

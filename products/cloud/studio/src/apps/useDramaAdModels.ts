@@ -166,7 +166,7 @@ export function useDramaAdModels(
         hook_id: 'model_switcher_gate',
         entry_id: entryId,
       },
-      { studio: 'motion' },
+      { studio: 'tv' },
     );
     reportEntitlementGateClick('creative_studio', 'open_pricing', 'model_picker_upgrade', {
       studio_id: 'motion',

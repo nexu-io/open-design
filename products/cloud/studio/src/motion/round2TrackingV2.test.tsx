@@ -55,7 +55,7 @@ describe('Round-2 Tracking v2 coverage (Ads, onboarding, templates & navigation)
     expect(sentPackets.some(p => p.event_name === 'page_viewed')).toBe(false);
     expect(sentPackets.some(p =>
       p.event_name === 'element_viewed'
-      && p.studio === 'motion'
+      && p.studio === 'marketing'
       && p.work_type === 'design'
       && p.properties.area === 'template_detail'
       && p.properties.element === 'detail'
@@ -63,7 +63,7 @@ describe('Round-2 Tracking v2 coverage (Ads, onboarding, templates & navigation)
     )).toBe(true);
     expect(sentPackets.some(p =>
       p.event_name === 'element_clicked'
-      && p.studio === 'motion'
+      && p.studio === 'marketing'
       && p.work_type === 'motion'
       && p.properties.area === 'template_library'
       && p.properties.element === 'open_template'

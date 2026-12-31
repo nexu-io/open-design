@@ -25,11 +25,14 @@ import type { DramaVideoRetry } from '../services/workflow-app-drama-target.ts';
 import { hasDramaReferences } from '../services/workflow-app-drama-references.ts';
 import { parseReviewBatch, parseReviewEdit, parseReviewVersions } from './workflow-app-drama-review.ts';
 import type { MediaJobPort } from './models.ts';
+import type { CloudTrackingHandle } from '../cloud-tracking.ts';
+import type { WorkUsableMilestoneService } from '../services/work-usable-milestones.ts';
 import {
   WorkflowAppRunner,
   buildActorSnapshotFromAuth,
   buildInitialWorkflowRunState,
   hasLocalFfmpegBinary,
+  resolveWorkflowAppV2Studio,
   type WorkflowAppAssetByteReader,
   type WorkflowAppLlmPort,
   type WorkflowAppRunnerDeps,
@@ -76,7 +79,53 @@ export interface WorkflowAppRoutesDeps {
   readonly readAssetBytes?: WorkflowAppAssetByteReader;
   readonly openAssetStream?: WorkflowAppAssetStreamReader;
   readonly concurrencyLimit?: number;
+  readonly cloudTracking?: CloudTrackingHandle;
+  readonly workUsableMilestones?: WorkUsableMilestoneService;
   readonly getAuth?: (c: Context) => AuthContext | undefined;
+}
+
+function emitWorkflowRunsCreated(
+  deps: Pick<WorkflowAppRoutesDeps, 'cloudTracking' | 'workUsableMilestones'>,
+  auth: AuthContext,
+  slug: string,
+  batchId: string,
+  runs: readonly { runId: string }[],
+  createMode: 'brief' | 'remix',
+  sourceWorkId?: string,
+): void {
+  const studio = resolveWorkflowAppV2Studio(slug);
+  const accountId = auth.appUserId ?? auth.userId;
+  for (const run of runs) {
+    void deps.workUsableMilestones
+      ?.recordWorkCreated({
+        workId: run.runId,
+        workType: 'motion',
+        studio,
+        authorAccountId: accountId,
+        workspaceId: auth.externalWorkspaceId ?? null,
+        createMode,
+        ...(sourceWorkId ? { sourceWorkId } : {}),
+      })
+      .catch(() => {});
+    deps.cloudTracking?.trackWorkCreated(
+      {
+        accountId,
+        workspaceId: auth.externalWorkspaceId ?? null,
+        workspaceType: auth.workspaceType ?? 'personal',
+        email: auth.email ?? null,
+        studio,
+        workType: 'motion',
+        surface: 'cloud_web',
+        traceId: batchId,
+      },
+      {
+        work_id: run.runId,
+        create_mode: createMode,
+        ...(createMode === 'remix' && sourceWorkId ? { source_work_id: sourceWorkId } : {}),
+        caller: 'user',
+      },
+    );
+  }
 }
 
 /**
@@ -299,6 +348,7 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
       })),
     );
 
+    emitWorkflowRunsCreated(deps, auth, slug, batchId, createdRuns, 'brief');
     deps.runner.nudge();
     return c.json({ batchId, runs: createdRuns }, 201);
   });
@@ -550,6 +600,7 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
       });
 
       const runs = await deps.store.createRuns(workspaceOwner(auth), variantParams);
+      emitWorkflowRunsCreated(deps, auth, slug, batchId, runs, 'remix', source.runId);
       deps.runner.nudge();
       return c.json({ batchId, runs }, 201);
     },
@@ -570,17 +621,80 @@ export function createWorkflowAppRoutes(deps: WorkflowAppRoutesDeps): Hono {
   });
 
   app.on(['GET', 'HEAD'], '/:slug/runs/:runId/export.zip', async (c) => {
+    const startedAt = Date.now();
     const auth = authorize(c, readOnly);
     const run = await deps.store.getRun(workspaceOwner(auth), c.req.param('slug'), c.req.param('runId'));
     if (!run) throw new CloudError('NOT_FOUND', 'Workflow run not found', { status: 404 });
-    return buildRunExportZipResponse(c, auth, run, deps);
+    const res = await buildRunExportZipResponse(c, auth, run, deps);
+    if (c.req.method === 'GET' && res.status === 200) {
+      const studio = resolveWorkflowAppV2Studio(run.appSlug);
+      const exportId = randomUUID();
+      deps.cloudTracking?.trackExportFinished(
+        {
+          accountId: auth.appUserId ?? auth.userId,
+          workspaceId: auth.externalWorkspaceId ?? null,
+          workspaceType: auth.workspaceType ?? 'personal',
+          email: auth.email ?? null,
+          studio,
+          workType: 'motion',
+          surface: 'cloud_web',
+          traceId: exportId,
+        },
+        {
+          export_id: exportId,
+          attempt_no: 1,
+          work_id: run.runId,
+          format: 'source_zip',
+          has_manual_edit: false,
+          caller: 'user',
+          outcome: 'success',
+          duration_ms: Math.max(0, Date.now() - startedAt),
+        },
+      );
+    }
+    return res;
   });
 
   app.on(['GET', 'HEAD'], '/:slug/runs/:runId/artifacts/:slot', async (c) => {
+    const startedAt = Date.now();
     const auth = authorize(c, readOnly);
+    const slot = c.req.param('slot');
+    const download = c.req.query('download') === '1';
     const run = await deps.store.getRun(workspaceOwner(auth), c.req.param('slug'), c.req.param('runId'));
     if (!run) throw new CloudError('NOT_FOUND', 'Workflow run not found', { status: 404 });
-    return serveRunArtifactResponse(c, run, c.req.param('slot'), c.req.query('download') === '1', deps.storage);
+    const res = await serveRunArtifactResponse(c, run, slot, download, deps.storage);
+    if (
+      c.req.method === 'GET' &&
+      download &&
+      res.status === 200 &&
+      (slot === 'final' || slot === 'clean' || slot === 'rough_cut')
+    ) {
+      const studio = resolveWorkflowAppV2Studio(run.appSlug);
+      const exportId = randomUUID();
+      deps.cloudTracking?.trackExportFinished(
+        {
+          accountId: auth.appUserId ?? auth.userId,
+          workspaceId: auth.externalWorkspaceId ?? null,
+          workspaceType: auth.workspaceType ?? 'personal',
+          email: auth.email ?? null,
+          studio,
+          workType: 'motion',
+          surface: 'cloud_web',
+          traceId: exportId,
+        },
+        {
+          export_id: exportId,
+          attempt_no: 1,
+          work_id: run.runId,
+          format: 'mp4',
+          has_manual_edit: false,
+          caller: 'user',
+          outcome: 'success',
+          duration_ms: Math.max(0, Date.now() - startedAt),
+        },
+      );
+    }
+    return res;
   });
 
   return app;
@@ -598,6 +712,8 @@ export interface MountWorkflowAppRoutesDeps {
   readonly openAssetStream?: WorkflowAppAssetStreamReader;
   readonly concurrencyLimit?: number;
   readonly logger?: Logger;
+  readonly cloudTracking?: CloudTrackingHandle;
+  readonly workUsableMilestones?: WorkUsableMilestoneService;
   readonly store?: WorkflowAppsStore;
   readonly llm?: WorkflowAppLlmPort;
   readonly stitcher?: WorkflowAppStitchPort;
@@ -622,6 +738,8 @@ export function mountWorkflowAppRoutes(
     llm: deps.llm,
     stitcher: deps.stitcher,
     logger: deps.logger,
+    cloudTracking: deps.cloudTracking,
+    workUsableMilestones: deps.workUsableMilestones,
     concurrencyLimit,
     ...(canStitchLocally ? {} : { excludeSteps: ['stitch'] }),
   });
@@ -641,6 +759,8 @@ export function mountWorkflowAppRoutes(
       readAssetBytes: deps.readAssetBytes,
       openAssetStream: deps.openAssetStream,
       concurrencyLimit,
+      cloudTracking: deps.cloudTracking,
+      workUsableMilestones: deps.workUsableMilestones,
     }),
   );
 

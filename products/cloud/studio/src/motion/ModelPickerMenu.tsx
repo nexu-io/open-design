@@ -8,6 +8,7 @@ import { isUnifiedCloudGateway } from '../../../shared/monetization-gate';
 import type { AccountSummary } from '../../../shared/provider-directory';
 import { sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
 import type { V2Studio } from '../../../tracking/v2/enums';
+import { normalizeStudio } from '../../../tracking/v2/contract';
 import { cn } from '../components/ui/cn';
 import { useI18n } from '../i18n/I18n';
 import { useV2RouteContext } from '../router/V2RouteContext';
@@ -383,7 +384,7 @@ export function ModelPickerYearEndBar({
     if (cloudWeb) markExternalCheckoutPending('header_pricing', clickedId, attribution);
     else markCheckoutReturn(clickedId);
     if (surface === 'agent') {
-      reportYearEndClickV2('agent_picker_bar', route.page, clickedId, { studio: studioId as 'super_agent' | 'game' | 'motion' | 'design' });
+      reportYearEndClickV2('agent_picker_bar', route.page, clickedId, { studio: normalizeStudio(studioId) });
     } else {
       reportYearEndClickV2('media_picker_footer', 'studio', clickedId);
     }
@@ -427,7 +428,7 @@ export function ModelPickerYearEndBar({
           )}
           report={() => {
             if (surface === 'agent') {
-              reportYearEndViewV2('agent_picker_bar', route.page, entryId, { studio: studioId as 'super_agent' | 'game' | 'motion' | 'design' });
+              reportYearEndViewV2('agent_picker_bar', route.page, entryId, { studio: normalizeStudio(studioId) });
             } else {
               reportYearEndViewV2('media_picker_footer', 'studio', entryId);
             }
@@ -603,9 +604,8 @@ export function useMediaModelTierGate({
   const { locale } = useI18n();
   const { account } = useAccountSummary({ eager: false });
   const cloudGuest = useIsKnownCloudGuest();
-  const v2Studio: V2Studio = studioId === 'game' || studioId === 'design' || studioId === 'super_agent' || studioId === 'motion'
-    ? studioId
-    : 'motion';
+  const normalizedV2Studio = normalizeStudio(studioId);
+  const v2Studio: V2Studio = normalizedV2Studio === 'none' ? 'motion' : normalizedV2Studio;
   const routeCtx = useV2RouteContext({ page: 'studio', studio: v2Studio });
   const [entryId, setEntryId] = useState(newCampaignEntryId);
   const [resGateEntryId, setResGateEntryId] = useState<string>(newCampaignEntryId);

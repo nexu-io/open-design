@@ -58,6 +58,9 @@ export interface DramaAdRunnerContext {
   readonly llm: WorkflowAppLlmPort;
   readonly stitcher: WorkflowAppStitchPort;
   readonly logger?: Logger;
+  readonly cloudTracking?: unknown;
+  readonly workUsableMilestones?: unknown;
+  readonly onRunSucceeded?: (run: WorkflowAppRunRecord, actor: AuthContext) => Promise<void> | void;
   readonly workerId: string;
   readonly leaseMs: number;
 }
@@ -567,11 +570,14 @@ export async function advanceDramaAdRun(
     }),
   };
 
-  await ctx.store.updateRunProgress(run.workspaceId, run.runId, {
+  const updated = await ctx.store.updateRunProgress(run.workspaceId, run.runId, {
     status: 'succeeded',
     currentStep: 'completed',
     state,
     expectedLeaseOwner: ctx.workerId,
     releaseLease: true,
   });
+  if (updated && ctx.onRunSucceeded) {
+    await Promise.resolve(ctx.onRunSucceeded(run, actor)).catch(() => {});
+  }
 }

@@ -110,7 +110,7 @@ export function PilotFailureCard({
 }: {
   failure: SuperAgentPilotFailure;
   message?: string;
-  studioId?: 'game' | 'motion' | 'design' | 'tv' | 'super_agent' | 'odi';
+  studioId?: 'game' | 'motion' | 'design' | 'tv' | 'marketing' | 'super_agent' | 'odi';
   onChooseModel?: () => void;
   onResume?: () => void | boolean | Promise<unknown>;
   resumeDisabled?: boolean;

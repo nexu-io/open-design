@@ -5013,7 +5013,16 @@ export function createApiApp(deps: CreateApiAppDeps): {
         email: auth?.email,
         deviceId: c.req.header(V2_HEADER_NAMES.deviceId) ?? cookies[V2_COOKIE_NAMES.deviceId],
         studio: report.studio,
-        workType: report.props.work_id && report.studio !== 'super_agent' ? report.studio : 'none',
+        workType:
+        report.props.work_id
+          ? report.studio === 'game' || report.studio === 'motion' || report.studio === 'design'
+            ? report.studio
+            : report.studio === 'tv'
+              ? 'motion'
+              : report.studio === 'marketing'
+                ? 'other'
+                : 'none'
+          : 'none',
         surface: 'cloud_web',
         traceId: c.req.header(V2_HEADER_NAMES.traceId) ?? report.props.tool_call_id,
       }, report.props);
@@ -5544,7 +5553,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   mountAssetRoutes(app, { auth: authWithWelcome, assetService: assets });
   mountMediaThreadRoutes(app, { auth: authWithWelcome, db });
   mountStudioProductRoutes(app, { config, authenticate: authWithWelcome, db });
-  const workflowAppsRuntime = mountWorkflowAppsApi(app, { config, authenticate: authWithWelcome, db, assets, mediaJobs, listModels: (auth) => gateway.listMediaModels(gatewayCallContextFromAuth(auth)), storage, logger, startBackgroundLoop: Boolean(deps.startWorkflowAppRunner) });
+  const workflowAppsRuntime = mountWorkflowAppsApi(app, { config, authenticate: authWithWelcome, db, assets, mediaJobs, listModels: (auth) => gateway.listMediaModels(gatewayCallContextFromAuth(auth)), storage, logger, cloudTracking, workUsableMilestones, startBackgroundLoop: Boolean(deps.startWorkflowAppRunner) });
   app.route('/', createLibraryUsageRoutes({ db, guard: assets.libraryQuota, auth: authWithWelcome }));
   app.route('/motion-api', createExportRoutes({ exportService: exportsService, isSynthetic: isTrustedSynthetic }));
   app.route(

@@ -481,21 +481,35 @@ export class McpToolDispatcher {
             argsObj.action === 'import_game_prop' ||
             webPublishInput?.targetKind === 'game'));
       const studio: V2Studio =
-        studioArg === 'game' || studioArg === 'motion' || studioArg === 'design' || studioArg === 'super_agent'
+        studioArg === 'game' ||
+        studioArg === 'motion' ||
+        studioArg === 'design' ||
+        studioArg === 'super_agent' ||
+        studioArg === 'odi' ||
+        studioArg === 'tv' ||
+        studioArg === 'marketing'
           ? studioArg
-          : studioArg === 'tv'
-            ? 'super_agent'
-            : isGameTool
-              ? 'game'
-              : name === 'openmotion_design_catalog' || webPublishInput?.targetKind === 'design'
-                ? 'design'
-                : 'motion';
+          : studioArg === 'ads' || studioArg === 'openads' || studioArg === 'open_ads' || studioArg === 'ad_studio'
+            ? 'marketing'
+            : studioArg === 'short-drama' ||
+                studioArg === 'shortdrama' ||
+                studioArg === 'short_drama' ||
+                studioArg === 'drama' ||
+                studioArg === 'drama-ad' ||
+                studioArg === 'drama_ad' ||
+                studioArg === 'opentv'
+              ? 'tv'
+              : isGameTool
+                ? 'game'
+                : name === 'openmotion_design_catalog' || webPublishInput?.targetKind === 'design'
+                  ? 'design'
+                  : 'motion';
       const workType: V2WorkType = workId
         ? studio === 'game'
           ? 'game'
           : studio === 'design'
             ? 'design'
-            : studioArg === 'tv'
+            : studio === 'marketing'
               ? 'other'
               : 'motion'
         : 'none';

@@ -43,6 +43,7 @@ it('attributes Ads / Marketing scenarios (including real ScenarioIds and categor
   expect(resolveMonetizationStudioId(null, { scenarioId: 'product-ads-video' })).toBe('ads');
   expect(resolveMonetizationStudioId(null, { scenarioId: 'marketing-launch' })).toBe('ads');
   expect(resolveMonetizationStudioId({ intent: 'game' })).toBe('game');
-  expect(toV2MonetizationStudio('ads')).toBe('motion');
+  expect(toV2MonetizationStudio('ads')).toBe('marketing');
+  expect(toV2MonetizationStudio('tv')).toBe('tv');
   expect(toV2MonetizationStudio('design')).toBe('design');
 });

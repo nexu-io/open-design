@@ -616,7 +616,7 @@ export function resolveV2PageArrival(
         arrivalKey: 'studio:tv',
         page: 'studio',
         scene: 'short_drama',
-        studio: 'motion',
+        studio: 'tv',
         workType: 'motion',
       };
     case 'design': {
@@ -657,7 +657,7 @@ export function resolveV2PageArrival(
           arrivalKey: 'studio:ads',
           page: 'studio',
           scene: 'workflows',
-          studio: 'motion',
+          studio: 'marketing',
           workType: 'motion',
         };
       }
@@ -705,7 +705,7 @@ export function resolveV2PageArrival(
         arrivalKey: `studio:${route.id}`,
         page: 'studio',
         scene: 'short_drama',
-        studio: 'motion',
+        studio: 'tv',
         workType: 'motion',
       };
     case 'cinema':
@@ -722,7 +722,7 @@ export function resolveV2PageArrival(
         arrivalKey: page.scenario ? `studio:scenario:${page.scenario}` : 'studio:scenarios',
         page: 'studio',
         scene: 'workflows',
-        studio: 'motion',
+        studio: 'marketing',
         workType: 'motion',
       };
     case 'apps':
@@ -730,7 +730,7 @@ export function resolveV2PageArrival(
         arrivalKey: page.workflowAppSlug ? `studio:apps:${page.workflowAppSlug}` : 'studio:apps',
         page: 'studio',
         scene: 'workflows',
-        studio: 'motion',
+        studio: page.workflowAppSlug === 'drama-ad' ? 'tv' : 'marketing',
         workType: 'motion',
       };
     case 'skills':
@@ -739,7 +739,7 @@ export function resolveV2PageArrival(
           arrivalKey: 'studio:ads',
           page: 'studio',
           scene: 'workflows',
-          studio: 'motion',
+          studio: 'marketing',
           workType: 'motion',
         };
       }

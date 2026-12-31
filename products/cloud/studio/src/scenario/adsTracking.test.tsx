@@ -276,7 +276,7 @@ it('emits v2 Ads Studio events with template_id, 1-based position, composer area
     await flushTrackingV2();
 
     expect(sent.find(e => e.event_name === 'element_viewed')).toMatchObject({
-      studio: 'motion',
+      studio: 'marketing',
       properties: {
         page: 'template_detail',
         area: 'template_detail',
