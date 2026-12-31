@@ -91,7 +91,7 @@ interface ProjectPayload { project?: ProjectSummary; id?: string; name?: string;
 interface ActiveContext { active?: boolean; projectId?: string; projectName?: string | null; fileName?: string | null; ageMs?: number | null }
 type ResolvedProject = { id: string; name: string; source: 'uuid' | 'id' | 'exact' | 'slug' | 'substring' };
 interface ProjectListCache { baseUrl: string; t: number; list: ProjectSummary[] }
-interface McpArgs extends JsonObject { project?: unknown; entry?: unknown; include?: unknown; maxBytes?: unknown; path?: unknown; offset?: unknown; limit?: unknown; since?: unknown; query?: unknown; pattern?: unknown; max?: unknown; name?: unknown; content?: unknown; encoding?: unknown; artifactManifest?: unknown; confirm?: unknown; prompt?: unknown; plugin?: unknown; inputs?: unknown; agent?: unknown; model?: unknown; serviceTier?: unknown; apiKey?: unknown; requestId?: unknown; resume?: unknown; runId?: unknown; id?: unknown; designSystem?: unknown; skill?: unknown; skills?: string[]; includeUnavailable?: unknown; artifactType?: unknown; projectTitle?: unknown; locale?: unknown; knownAnswers?: unknown; skip?: unknown; briefDraftId?: unknown; nonce?: unknown; answers?: unknown; externalPluginContext?: unknown; pluginWorkflowId?: unknown }
+interface McpArgs extends JsonObject { project?: unknown; entry?: unknown; include?: unknown; maxBytes?: unknown; strictMaxBytes?: unknown; path?: unknown; offset?: unknown; limit?: unknown; since?: unknown; query?: unknown; pattern?: unknown; max?: unknown; name?: unknown; content?: unknown; encoding?: unknown; artifactManifest?: unknown; confirm?: unknown; prompt?: unknown; plugin?: unknown; inputs?: unknown; agent?: unknown; model?: unknown; serviceTier?: unknown; apiKey?: unknown; requestId?: unknown; resume?: unknown; runId?: unknown; id?: unknown; designSystem?: unknown; skill?: unknown; skills?: string[]; includeUnavailable?: unknown; artifactType?: unknown; projectTitle?: unknown; locale?: unknown; knownAnswers?: unknown; skip?: unknown; briefDraftId?: unknown; nonce?: unknown; answers?: unknown; externalPluginContext?: unknown; pluginWorkflowId?: unknown }
 interface ProjectFileBundleEntry { name: string; mime: string; size: number | null; content: string | null; binary: boolean }
 interface BundleInput { project: ProjectPayload | ProjectSummary; entry: string; files: ProjectFileBundleEntry[]; truncated: boolean; skippedFileCount?: number; active: ActiveContext | null; resolved?: ResolvedProject | null }
 interface ErrorWithCode { message?: string; code?: string; cause?: { code?: string } }
@@ -487,7 +487,12 @@ export const TOOL_DEFS = [
         maxBytes: {
           type: 'number',
           description:
-            'Soft cap on total text bytes (default 1_500_000). Also capped at 200 files. Excess files are dropped and truncated:true is set.',
+            'Text budget in bytes (default 1_500_000). By default the entry file may exceed it in auto and shallow mode. Bundles are capped at 200 files. Skipped files over budget set truncated:true.',
+        },
+        strictMaxBytes: {
+          type: 'boolean',
+          description:
+            'Apply maxBytes to all returned UTF-8 file text, including the entry. In auto and shallow mode an oversized entry returns BUDGET_EXCEEDED with its path and size. The response envelope is excluded. Defaults to false.',
         },
         pluginWorkflowId: PLUGIN_WORKFLOW_ID_ARG,
       },
@@ -2312,6 +2317,7 @@ async function handleMcpToolCall(
           args.include,
           args.maxBytes,
           headers,
+          args.strictMaxBytes,
         );
       case 'search_files': {
         const { id, resolved, active } = await resolveProjectArg(baseUrl, args.project, headers);
@@ -3266,6 +3272,7 @@ async function getArtifact(
   includeMode: unknown,
   maxBytesArg: unknown,
   headers?: Record<string, string>,
+  strictMaxBytes?: unknown,
 ) {
   const include = includeMode == null || includeMode === '' ? 'auto' : includeMode;
   if (typeof include !== 'string' || !VALID_INCLUDE_MODES.has(include)) {
@@ -3273,8 +3280,14 @@ async function getArtifact(
       `invalid include "${includeMode}"; expected one of: auto, all, shallow`,
     );
   }
-  const maxBytes =
-    typeof maxBytesArg === 'number' && Number.isFinite(maxBytesArg) && maxBytesArg > 0 ? maxBytesArg : DEFAULT_MAX_BYTES;
+  if (strictMaxBytes !== undefined && typeof strictMaxBytes !== 'boolean') {
+    return errorResult('strictMaxBytes must be a boolean.');
+  }
+  const validMaxBytes = typeof maxBytesArg === 'number' && Number.isFinite(maxBytesArg) && maxBytesArg > 0;
+  if (strictMaxBytes && maxBytesArg !== undefined && !validMaxBytes) {
+    return errorResult('maxBytes must be a positive finite number when strictMaxBytes is true.');
+  }
+  const maxBytes = validMaxBytes ? maxBytesArg : DEFAULT_MAX_BYTES;
 
   const { id, active, resolved } = await resolveProjectArg(baseUrl, projectArg, headers);
   const data = await getJson<ProjectPayload>(
@@ -3297,16 +3310,6 @@ async function getArtifact(
     );
   }
 
-  if (include === 'shallow') {
-    let file;
-    try {
-      file = await fetchProjectFile(baseUrl, id, entry, undefined, headers);
-    } catch (err) {
-      return errorResult(errorMessage(err));
-    }
-    return okBundle({ project, entry, files: [file], truncated: false, skippedFileCount: 0, active, resolved });
-  }
-
   if (include === 'all') {
     const meta = await getJson<{ files?: Array<{ name: string }> }>(
       `${baseUrl}/api/projects/${encodeURIComponent(id)}/files`,
@@ -3323,7 +3326,7 @@ async function getArtifact(
       }
       try {
         const remaining = maxBytes - totalTextBytes(fetched);
-        fetched.push(await fetchProjectFile(baseUrl, id, f.name, remaining, headers));
+        fetched.push(await fetchProjectFile(baseUrl, id, f.name, remaining, headers, strictMaxBytes));
       } catch (err) {
         if (err instanceof BudgetExceededError) truncated = true;
         else skippedFileCount += 1;
@@ -3333,15 +3336,26 @@ async function getArtifact(
     return okBundle({ project, entry, files: fetched, truncated, skippedFileCount, active, resolved });
   }
 
-  // Auto mode: BFS from entry. The entry's own fetch must succeed - 
-  // a 404 there almost always means the agent typo'd `entry:`, and
-  // returning an empty bundle would hide that.
+  // Read the entry in both shallow and auto mode. Keep an entry read
+  // failure distinct from a partial bundle of optional dependencies.
   let entryFile;
   try {
-    entryFile = await fetchProjectFile(baseUrl, id, entry, undefined, headers);
+    entryFile = await fetchProjectFile(
+      baseUrl, id, entry, strictMaxBytes ? maxBytes : undefined, headers, strictMaxBytes,
+    );
   } catch (err) {
+    if (err instanceof BudgetExceededError) {
+      return errorResult(
+        `BUDGET_EXCEEDED: ${err.message} of ${maxBytes} bytes. Use get_file to read a window or increase maxBytes.`,
+      );
+    }
     return errorResult(errorMessage(err));
   }
+  if (include === 'shallow') {
+    return okBundle({ project, entry, files: [entryFile], truncated: false, skippedFileCount: 0, active, resolved });
+  }
+
+  // Auto mode follows references from the entry.
   const MAX_DEPTH = 3;
   const visited = new Set([entry]);
   const fetched = [entryFile];
@@ -3365,7 +3379,7 @@ async function getArtifact(
       let file;
       try {
         const remaining = maxBytes - totalTextBytes(fetched);
-        file = await fetchProjectFile(baseUrl, id, refPath, remaining, headers);
+        file = await fetchProjectFile(baseUrl, id, refPath, remaining, headers, strictMaxBytes);
       } catch (err) {
         if (err instanceof BudgetExceededError) truncated = true;
         else skippedFileCount += 1;
@@ -3395,6 +3409,7 @@ async function fetchProjectFile(
   relPath: string,
   remainingBytes = Infinity,
   headers?: Record<string, string>,
+  budgetDecodedText = false,
 ): Promise<ProjectFileBundleEntry> {
   const segments = String(relPath)
     .split('/')
@@ -3414,7 +3429,11 @@ async function fetchProjectFile(
   }
   // If the server advertises a size that already exceeds our remaining
   // budget, skip reading the body to avoid a large allocation.
-  if (size !== null && size > remainingBytes) {
+  // Response.text() strips a three-byte UTF-8 BOM. For a strict budget,
+  // also use the decoded body when the encoded length is incomparable.
+  const headerLimit = remainingBytes + (budgetDecodedText ? 3 : 0);
+  const canUseLength = !budgetDecodedText || !resp.headers.has('content-encoding');
+  if (size !== null && canUseLength && size > headerLimit) {
     throw new BudgetExceededError(`file ${relPath} (${size} bytes) exceeds remaining budget`);
   }
   const content = await resp.text();
