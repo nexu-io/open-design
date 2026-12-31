@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isIntegrationInfo } from '../../../shared/integration-info';
 import type { IntegrationInfo } from '../../../shared/integration';
 import { readPublicBase, toPublic } from '../../../shared/public-base';
@@ -100,7 +100,15 @@ function subscribeIntegration(forceRefresh: boolean): { promise: Promise<Integra
 
 export function useIntegrationInfo() {
   const [info, setInfo] = useState<IntegrationInfo | null>(freshIntegration);
-  const [failed, setFailed] = useState(false), [attempt, retry] = useState(0);
+  const [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
+  const [retrying, setRetrying] = useState(false);
+  const retryLock = useRef(false);
+  function retry() {
+    if (retryLock.current) return;
+    retryLock.current = true;
+    setRetrying(true);
+    setAttempt(value => value + 1);
+  }
   useEffect(() => {
     let cancelled = false;
     const forceRefresh = attempt > 0;
@@ -110,11 +118,17 @@ export function useIntegrationInfo() {
     } else {
       setInfo(null);
     }
-    setFailed(false);
+    if (!retryLock.current) setFailed(false);
     const sub = subscribeIntegration(forceRefresh);
     void sub.promise
-      .then(value => { if (!cancelled) setInfo(value); })
-      .catch(() => { if (!cancelled && !staleCached) setFailed(true); });
+      .then(value => { if (!cancelled) { setInfo(value); setFailed(false); } })
+      .catch(() => { if (!cancelled && !staleCached) setFailed(true); })
+      .finally(() => {
+        if (!cancelled) {
+          retryLock.current = false;
+          setRetrying(false);
+        }
+      });
     return () => {
       cancelled = true;
       sub.cancel();
@@ -123,11 +137,11 @@ export function useIntegrationInfo() {
   useEffect(() => {
     const onAccountChanged = () => {
       setInfo(null);
-      retry(value => value + 1);
+      setAttempt(value => value + 1);
     };
     return subscribePrivateCacheInvalidation(onAccountChanged);
   }, []);
   const base = info?.deployment?.type === 'cloud' ? readPublicBase() : null;
   const setupHelpUrl = base ? base.origin + toPublic('/mcp-setup', base) : undefined;
-  return { info, setupHelpUrl, failed, retry: () => retry(value => value + 1) };
+  return { info, setupHelpUrl, failed, retry, retrying };
 }

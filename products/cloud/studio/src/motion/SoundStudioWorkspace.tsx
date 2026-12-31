@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type 
 import { assetMediaUrl, assetVersion, type AssetVersion, type LibraryAsset } from '../../../shared/asset-library';
 import { classifyAudioKind, type AudioKind } from '../../../shared/audio-kind';
 import { externalBalanceCards, hasSavedGeneration, isExternalBalanceFailure, matchesGenerationQuery, rememberActiveJobs } from './assetTasks';
-import { resumableJob, type GenerationJob, type Model } from '../../../shared/gateway';
+import { SETTLED_AUDIO_MESSAGE, resumableJob, settledCloudAudio, type GenerationJob, type Model } from '../../../shared/gateway';
 import { generationOptions, sanitizeSpeechVoiceParameters } from '../../../shared/generation-options';
 import { formatDuration } from '../components/sidebar/assetHelpers';
 import { Menu, MenuItem, MenuSeparator } from '../components/ui/Menu';
@@ -22,7 +22,7 @@ import type { AssetDraft } from './AssetComposer';
 import type { StudioCreation } from './CreativeWorkspace';
 import { emptyParameters, type ParameterDraft } from './GenerationParameters';
 import { ResizablePane } from './ResizablePane';
-import { assetRequest } from './assetClient';
+import { requestStudioGeneration } from './studioAssetGeneration';
 import { resolveFailureCardGate } from './monetization/monetizationGateBus';
 import { SoundComposer, resolveSoundModels } from './SoundComposer';
 import { SoundPlayerDock, useSoundPlayer, type SoundPlayableTrack } from './SoundPlayerDock';
@@ -240,7 +240,7 @@ function SoundFailedRow({
   const resumable = resumableJob(job);
   const cancelled = job.state === 'cancelled' && !job.savePending;
 
-  const diagnostic = formatGenerationJobError(job.error, t);
+  const diagnostic = formatGenerationJobError(settledCloudAudio(job) ? SETTLED_AUDIO_MESSAGE : job.error, t);
 
   const retrySave = async () => {
     if (!onRetrySave || retrying) return;
@@ -610,7 +610,7 @@ export function SoundStudioWorkspace({
       if (typeFilter !== 'all' && classifyAudioKind(job.model.id, job.model.mode, 'generated', `${job.model.modelId} ${job.model.label}`) !== typeFilter) return false;
       if (job.state === 'queued' || job.state === 'running') return true;
       if (isExternalBalanceFailure(job)) return balanceCards.has(job.id);
-      if (job.savePending || resumableJob(job)) return true;
+      if (job.savePending || resumableJob(job) || settledCloudAudio(job)) return true;
       return sessionSet.has(job.id);
     });
   }, [jobs, sessionJobIds, observedJobIds, dismissedJobIds, browser.page, browser.source, browser.query, typeFilter]);
@@ -931,7 +931,7 @@ export function SoundStudioWorkspace({
       if (next) handleCreated(next);
       return;
     }
-    const result = await assetRequest<{ job: GenerationJob }>({
+    const result = await requestStudioGeneration(studio, {
       action: 'generate',
       requestId: crypto.randomUUID(),
       modality: 'audio',
@@ -1488,7 +1488,7 @@ export function SoundStudioWorkspace({
                             <div className="om-sound-starter-copy">
                               <div className="om-sound-row-title-line">
                                 <strong>{t(starter.title)}</strong>
-                                <span className="om-sound-mono-readout">{starter.durationSeconds}s</span>
+                                <span className="om-sound-mono-readout">{t('{value}s', { value: starter.durationSeconds })}</span>
                                 {starter.loop && <span className="om-badge">{t('Loop')}</span>}
                               </div>
                               <p className="om-sound-row-desc">{t(starter.prompt)}</p>
@@ -1511,7 +1511,7 @@ export function SoundStudioWorkspace({
                               <div className="om-sound-starter-copy">
                                 <div className="om-sound-row-title-line">
                                   <strong>{t(item.title)}</strong>
-                                  <span className="om-sound-mono-readout">~{seconds}s</span>
+                                  <span className="om-sound-mono-readout">~{t('{value}s', { value: seconds })}</span>
                                 </div>
                                 <p className="om-sound-row-desc">{localized}</p>
                               </div>

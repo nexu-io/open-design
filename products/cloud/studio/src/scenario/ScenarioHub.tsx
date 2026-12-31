@@ -10,6 +10,7 @@ import type { TechniqueStudio } from '../../../shared/studio-catalog';
 import { buildAdsHeroHandoffPayload } from './adsHeroHandoff';
 import { useOptionalWorkspaceChrome } from '../motion/WorkspaceChromeContext';
 import { handleAdsMonetizationError } from './adsMonetization';
+import { checkMissedLogout, getPrivateStorageEpoch, isCurrentPrivateStorageEpoch } from '../motion/swrCache';
 import { preloadSuperAgentHandoffTargets } from '../motion/superAgentHandoff';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
@@ -76,6 +77,7 @@ const LazySkillsPage = lazy(() =>
 export type AdsStudioDraft = {
   brief: RefObject<{
     heroUrl: string;
+    editedSinceGuestSave?: boolean;
     agentFollowUp: string;
     verticalTrack: AdsVerticalTrack;
     scene: StudioSceneId;
@@ -165,10 +167,12 @@ export function ScenarioHub({
     if (category === 'role') return 'social';
     return draft?.brief.current?.scene ?? 'all';
   });
-  const [heroUrl, setHeroUrl] = useState(() => initialScenarioHeroUrl(draft?.brief.current?.heroUrl));
+  // A retained empty value can be an explicit edit after cancelling sign-in.
+  const [heroUrl, setHeroUrl] = useState(() => draft?.brief.current?.heroUrl ?? initialScenarioHeroUrl());
+  const [editedSinceGuestSave, setEditedSinceGuestSave] = useState(draft?.brief.current?.editedSinceGuestSave ?? false);
   useLayoutEffect(() => {
-    if (draft) draft.brief.current = { heroUrl, agentFollowUp: '', verticalTrack, scene };
-  }, [draft, heroUrl, verticalTrack, scene]);
+    if (draft) draft.brief.current = { heroUrl, editedSinceGuestSave, agentFollowUp: '', verticalTrack, scene };
+  }, [draft, heroUrl, editedSinceGuestSave, verticalTrack, scene]);
 
   const marketingAccountKey = useMemo(
     () => resolveMarketingStudioAccountKey(account, cloudGuest),
@@ -250,6 +254,7 @@ export function ScenarioHub({
   };
 
   const persistGuestHeroDraft = useCallback((override?: { heroUrl?: string; styleTemplateId?: string }) => {
+    setEditedSinceGuestSave(false);
     const current = latestHeroDraftRef.current;
     const resolvedStyleTemplateId = override?.styleTemplateId ?? current.styleTemplateId;
     saveAdsHeroGuestDraft({
@@ -275,7 +280,7 @@ export function ScenarioHub({
   useEffect(() => {
     if (!active || cloudGuest) return;
     const restored = consumeAdsHeroGuestDraft();
-    if (!restored) return;
+    if (!restored || editedSinceGuestSave) return;
     if (restored.heroUrl) setHeroUrl(restored.heroUrl);
     const chIdx = HERO_CHANNEL_OPTIONS.findIndex(opt => opt.id === restored.channelId);
     if (chIdx >= 0) {
@@ -294,7 +299,7 @@ export function ScenarioHub({
       'info',
       'feedback',
     );
-  }, [active, cloudGuest, t, toast, triggerComposerPulse]);
+  }, [active, cloudGuest, editedSinceGuestSave, t, toast, triggerComposerPulse]);
 
   useEffect(() => {
     return () => {
@@ -406,12 +411,7 @@ export function ScenarioHub({
     }
     const trimmed = raw.trim();
     if (cloudGuest) {
-      saveAdsHeroGuestDraft({
-        heroUrl: trimmed,
-        channelId: activeHeroChannel.id,
-        styleId: activeHeroStyle.id,
-        ...(heroStyleTemplate ? { styleTemplateId: heroStyleTemplate.id } : {}),
-      });
+      persistGuestHeroDraft({ heroUrl: trimmed });
     } else {
       clearAdsHeroGuestDraft();
     }
@@ -437,6 +437,12 @@ export function ScenarioHub({
     if (handleScenarioBriefAccess({ cloudGuest, chrome, instruction: trimmed })) return;
 
     if (chrome?.openInSuperAgent) {
+      // Also stops when another tab signs out and the same account signs back in.
+      const ownerEpoch = getPrivateStorageEpoch();
+      const isCurrentOwner = () => {
+        checkMissedLogout();
+        return isCurrentPrivateStorageEpoch(ownerEpoch);
+      };
       setHeroSubmitting(true);
       chrome.preloadSurface?.('agent');
       preloadSuperAgentHandoffTargets();
@@ -453,6 +459,7 @@ export function ScenarioHub({
         let ensuredRun: ScenarioRun | null = null;
         if (workflowsEnabled && !cloudGuest && scenarioDef) {
           const provisioned = await provisionBoundAdsHeroRun({
+            isCurrentOwner,
             requestToken,
             targetId,
             chatTitle,
@@ -467,10 +474,10 @@ export function ScenarioHub({
               handleAdsMonetizationError(err, {
                 sceneId: targetId,
                 modality: 'all',
-                onRetry: () => handleHeroStart(overrideBrief, { isRetry: true }),
+                onRetry: () => isCurrentOwner() ? handleHeroStart(overrideBrief, { isRetry: true }) : undefined,
               }),
           });
-          if (provisioned.aborted) return;
+          if (provisioned.aborted || !isCurrentOwner()) return;
           ensuredRun = provisioned.run;
         }
 
@@ -501,6 +508,7 @@ export function ScenarioHub({
           t,
         });
 
+        if (!isCurrentOwner()) return;
         markAuthenticatedStudioUse();
         chrome.openInSuperAgent(payload);
         if (overrideBrief === undefined) {
@@ -667,7 +675,10 @@ export function ScenarioHub({
             <AdsHeroComposer
               active={active}
               heroUrl={heroUrl}
-              onHeroUrlChange={setHeroUrl}
+              onHeroUrlChange={value => {
+                setEditedSinceGuestSave(true);
+                setHeroUrl(value);
+              }}
               heroPhoto={heroPhoto}
               onRemoveHeroPhoto={() => setHeroPhoto(null)}
               heroStyleTemplate={heroStyleTemplate}
@@ -717,7 +728,7 @@ export function ScenarioHub({
             className="om-fr-section om-sume-templates-section"
             aria-labelledby="om-ads-templates-heading"
           >
-            <div className="om-sume-templates-head">
+            <div className="om-sume-templates-head sr-only">
               <div className="om-sume-templates-head-copy">
                 <h2 id="om-ads-templates-heading" className="om-sume-templates-title">
                   {t('Marketing templates')}

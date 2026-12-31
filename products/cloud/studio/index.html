@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="dns-prefetch" href="https://r.open-design.ai" />
-    <link rel="preconnect" href="https://r.open-design.ai" crossorigin />
+    <link rel="preconnect" href="https://r.open-design.ai" crossorigin>
     <!-- openmotion:metadata -->
 <title>OpenDesign — Open-Source AI Game &amp; Video Studio</title>
 <meta name="description" content="Open-source AI Game &amp; Video Studio. Turn ideas, templates and references into playable games and editable videos with your AI agent." />
@@ -86,7 +86,9 @@
   <body>
     <div id="root">
       <div class="motion-loading" data-full-page role="status">
-        <span class="motion-loading-mark" role="progressbar" aria-label="OpenDesign"></span>
+        <span class="motion-loading-mark" data-opendesign-loading role="progressbar" aria-label="OpenDesign" style="position:relative">
+          <img src="/design-system/brand/loading-wordmark.svg" alt="" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none" />
+        </span>
       </div>
     </div>
     <script type="module" src="/src/bootLoading.ts"></script>

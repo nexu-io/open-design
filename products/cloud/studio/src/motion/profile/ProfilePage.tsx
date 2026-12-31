@@ -461,7 +461,7 @@ export function ProfilePage({
         {qrItem && (
           <Dialog.Root open onOpenChange={next => { if (!next) setQrItem(null); }}>
             <Dialog.Portal>
-              <Dialog.Backdrop className="om-design-dialog-backdrop" />
+              <Dialog.Backdrop className="om-design-dialog-backdrop om-html-dialog-backdrop" />
               <Dialog.Popup className="om-profile-qr-dialog" aria-label={t('QR Code')}>
                 <div className="flex items-center justify-between gap-2">
                   <Dialog.Title className="m-0 min-w-0 flex-1 truncate text-sm font-bold text-text-0">{qrItem.title}</Dialog.Title>

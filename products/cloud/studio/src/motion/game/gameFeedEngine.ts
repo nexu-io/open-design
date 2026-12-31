@@ -10,15 +10,8 @@ import {
   getExternalPlayableGamesSnapshot,
   warmExternalGameOrigins,
 } from './externalPlayableGames';
-import {
-  communityGames,
-  coverUrl,
-  formatPlays,
-  gameApi,
-  isTopEarningGame,
-  loadBundledGames,
-  prefetchPublicTrialFrame,
-} from './gameCatalogRuntime';
+import { coverUrl, formatPlays } from './gameCardMeta';
+import { isTopEarningGame } from '../../../../shared/game-gallery';
 import { initialLocalFeedTemplates } from './starterBundledGames';
 import { readAllStoredGameReactions } from './gameReactions';
 import { isDeferredP2Error } from '../p2Deferred';
@@ -37,8 +30,8 @@ export function buildRoundFeedSeed(
 /** Merge live service catalog with bundled templates, community games, and verified external H5 embeds. */
 export function mergeCatalogIntoPool(
   liveGames: readonly GameCard[] | null | undefined,
-  fallbackBundled: readonly GameCard[] = [],
-  community: readonly GameCard[] = [...communityGames, ...getExternalPlayableGamesSnapshot()],
+  fallbackBundled: readonly GameCard[],
+  community: readonly GameCard[],
 ): GameCard[] {
   const byId = new Map<string, GameCard>();
   for (const item of liveGames ?? []) {
@@ -243,12 +236,13 @@ export function useGameFeedController({
     const request = generation.current;
     const excluded = new Set([...seenIdsRef.current, ...forwardQueueRef.current.map(game => game.id)]);
     if (anchorId) excluded.add(anchorId);
-    const pending = gameApi.randomTrial({
+    const params = {
       seed: buildRoundFeedSeed(visitorSeedRef.current!, roundRef.current++),
       limit, currentId: anchorId,
       excludeIds: [...excluded].slice(-1024),
       reactions: Object.fromEntries(Object.entries(readAllStoredGameReactions()).slice(-512)),
-    }).then(result => {
+    };
+    const pending = import('./gameCatalogRuntime').then(({ gameApi }) => gameApi.randomTrial(params)).then(result => {
       if (request !== generation.current) return;
       setCloudTotal(result.totalAvailable);
       if (result.cycled) {
@@ -281,11 +275,13 @@ export function useGameFeedController({
     }
     if (hydration.current) return hydration.current;
     const request = generation.current;
-    hydration.current = Promise.allSettled([
-      gameApi.catalog(),
-      fetchExternalPlayableCatalog(),
-      loadBundledGames(),
-    ]).then(([catalog, , bundledResult]) => {
+    hydration.current = import('./gameCatalogRuntime').then(async ({ gameApi, loadBundledGames, communityGames }) => {
+      if (request !== generation.current) return;
+      const [catalog, , bundledResult] = await Promise.allSettled([
+        gameApi.catalog(),
+        fetchExternalPlayableCatalog(),
+        loadBundledGames(),
+      ]);
       if (request !== generation.current) return;
       const games = catalog.status === 'fulfilled' && Array.isArray(catalog.value?.games) ? catalog.value.games : null;
       const bundled = bundledResult.status === 'fulfilled' && bundledResult.value.length > 0
@@ -580,7 +576,9 @@ export function useGameFeedController({
         if (candidate.external?.embeddable) {
           warmExternalGameOrigins(candidate.external.url, { includeGameSubdomain: candidate === candidates[0] });
         } else {
-          prefetchPublicTrialFrame(candidate);
+          void import('./gameCatalogRuntime').then(runtime => runtime.prefetchPublicTrialFrame(candidate)).catch(() => {
+            // fail-open: selecting a game retries the speculative preload.
+          });
         }
       }
     };

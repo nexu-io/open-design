@@ -281,9 +281,7 @@ describe('SC-1 Game Interactions Service & Routes', () => {
     assert.match(sqlText, /ON DELETE set null/);
   });
 
-  it('derives distinct guest play actor keys from trusted proxy headers, including the X-Real-IP fallback', async () => {
-    // A proxy that only forwards X-Real-IP must still yield one bucket per guest; before the shared
-    // resolver landed, every such guest collapsed into `guest:direct:<ua>` and hit the rate limit together.
+  it('derives guest play keys from the socket or the trusted XFF position only', async () => {
     const actorKeys: string[] = [];
     const interactions = new GameInteractionService({
       store: new InMemoryGameInteractionStore(),
@@ -309,7 +307,7 @@ describe('SC-1 Game Interactions Service & Routes', () => {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...headers },
         body: JSON.stringify({ source: 'community' }),
-      });
+      }, { incoming: { socket: { remoteAddress: '192.0.2.1' } } });
 
     assert.equal((await play({ 'x-real-ip': '198.51.100.24', 'user-agent': 'ua/1' })).status, 200);
     assert.equal((await play({ 'x-real-ip': '198.51.100.25', 'user-agent': 'ua/1' })).status, 200);
@@ -318,8 +316,8 @@ describe('SC-1 Game Interactions Service & Routes', () => {
       200,
     );
     assert.deepEqual(actorKeys, [
-      'guest:198.51.100.24:ua/1',
-      'guest:198.51.100.25:ua/1',
+      'guest:192.0.2.1:ua/1',
+      'guest:192.0.2.1:ua/1',
       'guest:10.0.0.2:ua/1',
     ]);
   });

@@ -4,6 +4,8 @@ import {
   HTML_COMMUNITY_CATEGORIES,
   type HtmlCommunityCategory,
   type HtmlCommunityItem,
+  type HtmlCommunitySeoFaq,
+  type HtmlCommunitySeoTemplates,
 } from '../../../shared/html-community.ts';
 import type { HtmlCommunityLocale } from '../../../shared/localized-html-community.ts';
 import { prismCatalogUrl } from '../../../shared/prism-publication.ts';
@@ -20,6 +22,7 @@ export type PrismHtmlLocalizedHubCopy = {
   seoDescription: string;
   heading: string;
   brandSuffix: string;
+  seoTemplates?: HtmlCommunitySeoTemplates;
 };
 
 export type PrismHtmlLocalizedCategoryCopy = {
@@ -79,11 +82,27 @@ const PRISM_SOURCE_KINDS = [
   'user-published',
 ] as const;
 
+const prismSeoFaqSchema = z.object({
+  question: z.string().min(1).max(240),
+  answer: z.string().min(1).max(800),
+});
+
+const prismSeoTemplatesSchema = z.object({
+  tagTitleTemplate: z.string().min(1).max(180).optional(),
+  tagDescriptionTemplate: z.string().min(1).max(320).optional(),
+  detailTitleCategorySuffix: z.record(z.string(), z.string().min(1).max(80)).optional(),
+  detailTitleHtmlPreviewLabel: z.string().min(1).max(80).optional(),
+  detailDescriptionHtmlSuffix: z.string().min(1).max(200).optional(),
+  defaultDetailFaqs: z.array(prismSeoFaqSchema).max(6).optional(),
+}).optional();
+
 const prismItemSchema = z.object({
   id: z.string().min(1).max(128),
   slug: z.string().min(1).max(128),
   title: z.string().min(1).max(160),
   description: z.string().min(1).max(2000),
+  seoOverview: z.string().max(1200).nullish(),
+  faqs: z.array(prismSeoFaqSchema).max(6).nullish(),
   category: z.enum(HTML_COMMUNITY_CATEGORIES),
   tags: z.array(z.string().min(1).max(48)).max(12),
   sourceKind: z.enum(PRISM_SOURCE_KINDS),
@@ -110,6 +129,7 @@ const prismLocalePayloadSchema = z.object({
     seoDescription: z.string().min(1),
     heading: z.string().min(1),
     brandSuffix: z.string().min(1),
+    seoTemplates: prismSeoTemplatesSchema,
   }),
   categories: z.array(
     z.object({
@@ -195,7 +215,10 @@ export function parsePrismHtmlCommunityPublication(
     throw new Error(`Prism HTML Community publication missing English/default locale "${data.defaultLocale}"`);
   }
 
-  const translationsById = new Map<string, Record<string, { title: string; description: string }>>();
+  const translationsById = new Map<
+    string,
+    Record<string, { title: string; description: string; seoOverview?: string; faqs?: HtmlCommunitySeoFaq[] }>
+  >();
   const locales = new Set<HtmlCommunityLocale>();
   const hubByLocale: ParsedPrismHtmlCommunityCatalog['hubByLocale'] = {};
   const categoriesByLocale: ParsedPrismHtmlCommunityCatalog['categoriesByLocale'] = {};
@@ -224,7 +247,12 @@ export function parsePrismHtmlCommunityPublication(
       seenIds.add(entry.id);
       if (studioLocale === 'en') continue;
       const existing = translationsById.get(entry.id) ?? {};
-      existing[studioLocale] = { title: entry.title, description: entry.description };
+      existing[studioLocale] = {
+        title: entry.title,
+        description: entry.description,
+        ...(entry.seoOverview?.trim() ? { seoOverview: entry.seoOverview.trim() } : {}),
+        ...(entry.faqs?.length ? { faqs: entry.faqs } : {}),
+      };
       translationsById.set(entry.id, existing);
     }
   }
@@ -270,7 +298,7 @@ export function parsePrismHtmlCommunityPublication(
       authorHandle,
       visibility: 'public',
       moderationStatus: entry.moderationStatus,
-      editorialRank: baseItem?.editorialRank ?? idx + 1,
+      editorialRank: idx + 1,
       allowRemix: entry.allowRemix,
       remixTarget: inferRemixTarget(entry, baseItem),
       qualityScore: entry.qualityScore,
@@ -286,6 +314,14 @@ export function parsePrismHtmlCommunityPublication(
         shares: 0,
         reactions: {},
       },
+      ...(entry.seoOverview?.trim() || entry.faqs?.length
+        ? {
+            seoDisplay: {
+              ...(entry.seoOverview?.trim() ? { overview: entry.seoOverview.trim() } : {}),
+              ...(entry.faqs?.length ? { faqs: entry.faqs } : {}),
+            },
+          }
+        : {}),
       ...(i18n && Object.keys(i18n).length > 0 ? { i18n } : {}),
     };
   });

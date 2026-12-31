@@ -17,6 +17,7 @@ RUN --mount=type=secret,id=npm_registry,env=OPENGAME_NPM_REGISTRY,required=true 
     sh /cloud-npm-ci.sh
 
 COPY . .
+ARG APP_COMMIT=
 # Package all API defaults, but leave only static starter imports in Studio's game.json glob.
 RUN set -eu; mkdir -p /app/card-defaults; \
     cp --parents templates/games/*/game.json /app/card-defaults/; \
@@ -30,7 +31,7 @@ ARG SENTRY_DEBUG_IDS=
 RUN STUDIO_SOURCEMAP="${STUDIO_SOURCEMAP}" \
     SENTRY_DEBUG_IDS="${SENTRY_DEBUG_IDS}" \
     NODE_OPTIONS="--max-old-space-size=4096" \
-    npm run build:studio \
+    npm run build:studio -- "${APP_COMMIT}" \
   && rm -rf /app/studio-prod-build /app/studio-sourcemaps \
   && cp -a /app/studio/build /app/studio-prod-build \
   && find /app/studio-prod-build -type f -name '*.map' -delete \
@@ -156,6 +157,7 @@ COPY packages/motion-package/ ./packages/motion-package/
 COPY packages/observability/ ./packages/observability/
 COPY packages/opendesign-contracts/ ./packages/opendesign-contracts/
 COPY packages/opentv-contracts/ ./packages/opentv-contracts/
+COPY packages/workflow-apps-contracts/ ./packages/workflow-apps-contracts/
 COPY templates/compositions/ ./templates/compositions/
 COPY templates/index.html ./templates/index.html
 COPY web/ ./web/
@@ -241,10 +243,21 @@ RUN --mount=type=bind,target=/source \
     fi; \
     node -e "const c = (process.argv[1] || '').trim().toLowerCase(); if (/^[0-9a-f]{7,40}$/.test(c)) require('node:fs').writeFileSync('shared/build-info.json', JSON.stringify({ commit: c.slice(0, 7), ...(c.length >= 12 ? { fullCommit: c.slice(0, 12) } : {}) }) + '\n');" "$SHA"
 
+# Only API preflight and media submission need the private SDK.
+FROM prod-base AS media-gateway
+RUN --mount=type=secret,id=npm_registry,env=OPENGAME_NPM_REGISTRY,required=true \
+    --mount=type=cache,target=/root/.npm \
+    --mount=type=bind,source=scripts/install-vela-sdk.sh,target=/install-vela-sdk.sh \
+    sh /install-vela-sdk.sh
+# Exercise the installed package with the same user as both runtime images.
+USER node
+RUN node --input-type=module -e "import { createMediaClient } from '@powerformer-internal/vela-sdk'; import { prepareNodeImage } from '@powerformer-internal/vela-sdk/node'; import sharp from 'sharp'; if ([createMediaClient, prepareNodeImage, sharp].some(fn => typeof fn !== 'function')) process.exit(1)"
+USER root
+
 # -----------------------------------------------------------------------------
 # Target 1: api — stateless, diskless HTTP/SSE/MCP server (NO Chromium/FFmpeg)
 # -----------------------------------------------------------------------------
-FROM prod-base AS api
+FROM media-gateway AS api
 # The API plans scripts, the media worker runs the original finishing pass.
 RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 \
@@ -282,6 +295,7 @@ RUN python3 -I -B -X utf8 /app/src/services/commerce-dialogue/director.py \
 # Check API, game bridge server and initialization imports before publishing an image.
 RUN node --experimental-strip-types --input-type=module -e " \
   await import('./src/entrypoints/api.ts'); \
+  await import('./src/jobs/archive-studio-assets.ts'); \
   await import('./gateway/cloud-bridge.ts'); \
   await import('./server.ts'); \
   const { GameRuntime } = await import('./gateway/game-vm-runtime.ts'); \
@@ -303,7 +317,7 @@ CMD ["node", "--experimental-strip-types", "src/entrypoints/api.ts"]
 # Target 2: worker-media — media ingest, probing, thumbnails, generation, GC
 # Node + FFmpeg/ffprobe + fontconfig/Noto CJK fonts for subtitle burn-in (NO Chromium)
 # -----------------------------------------------------------------------------
-FROM prod-base AS worker-media
+FROM media-gateway AS worker-media
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
     ffmpeg \

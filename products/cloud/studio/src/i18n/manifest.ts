@@ -73,6 +73,7 @@ export const I18N_EXTENSION_SOURCES: readonly I18nExtensionSource[] = [
   { kind: 'multi-locale-json', path: 'studio/src/i18n/auth-recovery-ui.json', namespace: 'core' },
   { kind: 'per-locale-dir', dir: 'studio/src/i18n/mcp-ui', namespace: 'mcp' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/mcp-tools-ui.json', namespace: 'mcp' },
+  { kind: 'multi-locale-json', path: 'studio/src/i18n/mcp-image-upload.json', namespace: 'mcp' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/mcp-migration-ui.json', namespace: 'mcp' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/assets-ui.json', namespace: 'assets' },
   { kind: 'multi-locale-json', path: 'studio/src/i18n/workflow-apps-ui.json', namespace: 'assets' },
@@ -121,6 +122,11 @@ export const I18N_EXTENSION_SOURCES: readonly I18nExtensionSource[] = [
   { kind: 'multi-locale-json', path: 'studio/src/i18n/desktop-platform-ui.json', namespace: 'core' },
 ];
 
+export const COMPOSITION_ERROR_MESSAGES: readonly string[] = [
+  'The project HTML is nested too deeply. Reduce the nesting and try again.',
+  'Cannot read composition HTML. Check the root element in index.html and its linked compositions.',
+];
+
 /**
  * Keys defined in a single feature-scoped JSON file that are also rendered in
  * the always-mounted global shell (sidebar, workspace frame, account/balance
@@ -141,6 +147,8 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Auto (Recommended)',
   'Uses {model}',
   'Image model',
+  'Image model (home composer)',
+  'Video model',
   'Supports image reference & edit',
   'Smart',
   'Parameter settings',
@@ -182,6 +190,7 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Account credits in USD',
   'Account menu',
   'Account models and your own providers can be selected side by side.',
+  'Account refreshed',
   'Actions for {title}',
   'Ad-revenue game',
   'Advanced parameters',
@@ -214,7 +223,9 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Building your game',
   'Cancelling…',
   'Check your connection and try again.',
+  'Choose a ZIP file up to 100 MB.',
   'Choose a ZIP file up to 500 MB.',
+  'Use a smaller ZIP to stay within the web app’s 100 MB upload limit. Export fewer projects at a time and import them separately.',
   'Choose a response supported by your model. Timed captions require timestamps; text-only results can still be reviewed and copied.',
   'Choose or configure {target} in the model picker below.',
   'Clear',
@@ -247,6 +258,7 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Could not create token',
   'Could not delete conversation',
   'Could not export projects: {message}',
+  ...COMPOSITION_ERROR_MESSAGES,
   'Could not import projects: {message}',
   'Could not load conversation',
   'Could not load personal access tokens.',
@@ -258,7 +270,9 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Could not revoke token',
   'Could not save. Try again.',
   'Could not sign out',
+  'Could not start sign-in',
   'Could not start Super Agent',
+  'Could not update account',
   'Could not update conversation',
   'Couldn\'t load your plan and balance. Account models are unaffected and can be used as usual.',
   'Couldn\'t open your browser. Try again.',
@@ -357,7 +371,7 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Open project',
   'Open sidebar',
   'OpenDesign sign-in expired',
-  'OpenMotion or HyperFrames ZIP · Up to 500 MB. Local assets are included; linked online resources still need the internet.',
+  'OpenMotion or HyperFrames ZIP · Up to {limit} MB. Local assets are included; linked online resources still need the internet.',
   'Opened in file manager',
   'Optimized · {from} → {to} files',
   'Or copy this link to open it in another browser:',
@@ -472,6 +486,7 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Token copied',
   'Token name',
   'Token revoked',
+  'Tokens refreshed',
   'Transcription response',
   'Try an idea',
   'Try now',
@@ -485,6 +500,7 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Upgrade (generation offer)',
   'Upgrade to Plus',
   'Upgrade to Plus (subscription offer)',
+  'Upload failed',
   'Upload files',
   'Upload files…',
   'Use a Bearer token to connect external MCP Agents or evaluation runners when OAuth 2.1 is unavailable.',

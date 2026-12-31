@@ -27,7 +27,7 @@ export async function syncNextReview(db: Database, send: ReturnType<typeof creat
     logger.error('HTML review message needs reconciliation', { id: job.id });
     return true;
   }
-  const item = job.result ? null : await createPgHtmlCommunityStore(db).getSubmission(job.submissionId);
+  const item = await createPgHtmlCommunityStore(db).getSubmission(job.submissionId);
   const result = await send(job, item);
   if (result.status !== 'retry') {
     await db.update(cards).set(asUpdate(cards, {

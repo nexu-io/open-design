@@ -4,6 +4,7 @@ import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import type { AuthContext } from '../../contracts/auth.ts';
 import { CloudError, featureDeferredP2 } from '../../contracts/errors.ts';
+import { loudnessClipSchema } from '../../contracts/jobs.ts';
 import type { JobProgressEvent } from '../../contracts/events.ts';
 import type { VideoSpriteManifest } from '../../contracts/storage.ts';
 import { asInsert, asUpdate } from '../../db/helpers.ts';
@@ -515,8 +516,12 @@ export function createStudioMediaRoutes(deps: DisklessStudioDeps): Hono<{ Variab
       path?: string;
       targetPath?: string;
       targetLufs?: number;
+      clip?: unknown;
     } | null;
 
+    const clip = loudnessClipSchema.optional().safeParse(body?.clip);
+    if (!clip.success) return c.json({ error: 'Invalid loudness clip window or volume' }, 400);
+    const options = clip.data ? { clip: clip.data } : {};
     const sourcePath = body?.sourcePath ?? body?.path;
     if (!sourcePath) {
       throw new CloudError('INVALID_ARGUMENT', 'sourcePath is required for loudness normalization.', {
@@ -548,7 +553,7 @@ export function createStudioMediaRoutes(deps: DisklessStudioDeps): Hono<{ Variab
         state: 'queued',
         stage: 'loudness_normalize',
         progress: 0,
-        inputPayload: { sourcePath: file.path, sha256: file.sha256, targetPath, targetLufs },
+        inputPayload: { sourcePath: file.path, sha256: file.sha256, targetPath, targetLufs, ...options },
         createdAt: now,
         updatedAt: now,
       }),
@@ -564,6 +569,7 @@ export function createStudioMediaRoutes(deps: DisklessStudioDeps): Hono<{ Variab
           sha256: file.sha256,
           targetPath,
           targetLufs,
+          ...options,
         });
       } catch (err) {
         const failNow = new Date();

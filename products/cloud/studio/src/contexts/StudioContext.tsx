@@ -37,6 +37,7 @@ export interface StudioShellValue {
     exportBusy: boolean;
     loadError: string | null;
     actionError: string | null;
+    retryAt?: number;
     dismissActionError: () => void;
     reloadRenders: () => void;
     recheckRender?: (jobId?: string) => void;

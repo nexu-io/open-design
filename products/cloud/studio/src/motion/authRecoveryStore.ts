@@ -1,4 +1,4 @@
-import { GUEST_STUDIO_AUTOSUBMIT_KEY, PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY, revokeStudioIntent, studioSessionStorage } from './studioDraftSession';
+import { GUEST_STUDIO_AUTOSUBMIT_KEY, ODI_LOGIN_INTENT_KEY, PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY, revokeStudioIntent, studioSessionStorage } from './studioDraftSession';
 import { matchesAuthReturnPath } from './authReturnPath';
 export { matchesAuthReturnPath };
 import { claimGuestAction, revokeGuestAction, takeGuestLoginReturn } from './guestAction';
@@ -9,10 +9,9 @@ if (typeof window !== 'undefined') takeGuestLoginReturn();
 
 export const AUTH_PENDING_DRAFT_KEY = 'openmotion.auth.pending-draft.v1';
 export const AUTH_RETURN_EXPECTATION_KEY = 'opendesign.auth.return-expectation.v1';
-export const ODI_LOGIN_INTENT_KEY = 'om:odi-login-intent';
 export const SA_GUEST_SEND_DRAFT_KEY = 'om:sa-guest-send-draft';
 export const HOME_DRAFT_STORAGE_KEY = 'motion.home.draft.v1';
-export { PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY };
+export { ODI_LOGIN_INTENT_KEY, PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY };
 export const HAD_AUTH_SESSION_KEY = 'openmotion.auth.had-session.v1';
 export const AUTH_RECOVERY_EVENT = 'motion:auth-recovery';
 export const AUTH_PENDING_DRAFT_CHANGED_EVENT = 'motion:auth-pending-draft-changed';

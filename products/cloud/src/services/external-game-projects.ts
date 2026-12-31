@@ -182,6 +182,9 @@ export function requireExternalGameAccess(auth: AuthContext, name: ExternalGameT
   const write = isExternalGameWrite(name, args.action, args);
   const scope = write ? 'projects:write' : 'projects:read';
   if (!hasScope(auth, scope)) throw new CloudError('INSUFFICIENT_SCOPE', `Missing required scope '${scope}'`, { applied: false, details: { requiredScope: scope } });
+  if (name === 'opendesign_file_write' && args.action === 'import_asset' && !hasScope(auth, 'assets:read')) {
+    throw new CloudError('INSUFFICIENT_SCOPE', "Missing required scope 'assets:read'", { applied: false, details: { requiredScope: 'assets:read' } });
+  }
   if (write && !canWriteExternalGame(auth)) throw new CloudError('FORBIDDEN', 'This workspace is read-only.', { applied: false });
 }
 

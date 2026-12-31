@@ -3,7 +3,7 @@ import { subscribeAccountChanged } from '../../gameHostBoundary/account';
 import { captureStorageScope, flushStorage } from '../../gameHostBoundary/storage';
 import type { GameCard, GameCustomization } from '../../../../shared/game-contract';
 import { remixStateCustomization } from '../../../../shared/game-remix-inject';
-import { gameApi } from './gameCatalogRuntime';
+import type { gameApi } from './gameCatalogRuntime';
 import { getPrivateSwrIdentity } from '../swrCache';
 import { getCachedCloudDisklessMode, getCloudAuthHint } from '../../utils/cloudRuntime';
 
@@ -12,7 +12,7 @@ export const remixScope = () => getCachedCloudDisklessMode()
 
 type Save = {
   kind: 'selection' | 'agent';
-  build: () => Promise<{ game: GameCard; selection: GameCustomization }>;
+  build: (api: typeof gameApi) => Promise<{ game: GameCard; selection: GameCustomization }>;
 };
 type Queue = {
   jobs: Save[];
@@ -81,8 +81,9 @@ function enqueue(id: string, job: Save): Promise<GameCard> {
         // Automatic hero updates read Shelf and cannot recover an unsaved player selection.
         if (next.kind === 'agent' && queue.failed?.kind === 'selection') continue;
         try {
+          const { gameApi } = await import('./gameCatalogRuntime');
           requireScope();
-          const { game, selection } = await next.build();
+          const { game, selection } = await next.build(gameApi);
           requireScope();
           const revision = remixEditRevision(id, game.shelfRevision);
           const saved = await gameApi.saveRemixState(id, selection, revision);
@@ -119,7 +120,7 @@ export function persistGameCopy(game: GameCard, selection: GameCustomization, on
 export function persistAgentHero(id: string) {
   return enqueue(id, {
     kind: 'agent',
-    build: async () => {
+    build: async gameApi => {
       const game = await gameApi.remixState(id);
       const { hero: _replaced, ...saved } = remixStateCustomization(game.remixState, game.remix);
       return { game, selection: { ...saved, agentHero: true } };

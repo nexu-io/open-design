@@ -27,7 +27,9 @@
           "packages/game/",
           "packages/opentv-studio/",
           "packages/opentv-shared/",
-          "services/opentv-api/"
+          "services/opentv-api/",
+          "packages/workflow-apps-web/",
+          "services/workflow-apps-api/"
         ],
         "aliases": { "@/": "studio/src/" }
       }
@@ -53,8 +55,12 @@
       }
     },
     {
-      "files": ["gateway/**", "server.ts", "packages/opentv-contracts/**"],
+      "files": ["gateway/**", "server.ts", "packages/opentv-contracts/**", "packages/workflow-apps-contracts/**"],
       "rules": { "od/no-api-path-literal": "off", "od/no-raw-fetch": "off" }
+    },
+    {
+      "files": ["packages/cloud-amr-kit/**"],
+      "rules": { "od/no-api-path-literal": "off", "od/no-raw-fetch": "off", "od/no-process-env": "off" }
     },
     {
       "files": ["src/**", "gateway/**"],
@@ -70,6 +76,10 @@
               {
                 "group": ["**/services/opentv-api/**", "**/packages/opentv-studio/**", "**/packages/opentv-shared/**"],
                 "message": "opengame-api must not import independent services/opentv-api or packages/opentv-studio code; use HTTP contracts and packages/opentv-contracts only."
+              },
+              {
+                "group": ["**/services/workflow-apps-api/**", "**/packages/workflow-apps-web/**", "**/packages/cloud-amr-kit/**"],
+                "message": "host backend must not import standalone services/workflow-apps-api or packages/workflow-apps-web; communicate via HTTP and packages/workflow-apps-contracts only."
               }
             ]
           }
@@ -88,6 +98,48 @@
               {
                 "group": ["**/src/**", "../../src/*", "../../../src/*", "**/gateway/**", "../../gateway/*", "**/studio/**", "../../studio/*"],
                 "message": "services/opendesign-api must remain physically isolated from opengame src/, gateway/, and studio/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["services/workflow-apps-api/**"],
+      "rules": {
+        "od/no-api-path-literal": "off",
+        "od/no-raw-fetch": "off",
+        "od/no-process-env": "off",
+        "od/no-product-token": [
+          "error",
+          { "allow": ["OPENGAME_INTERNAL_BASE_URL", "OPENGAME_SESSION_RESOLVE_TOKEN"] }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["../../src/*", "../../../src/*", "../../../../src/*", "**/gateway/**", "../../gateway/*", "**/studio/**", "../../studio/*", "**/packages/workflow-apps-web/**"],
+                "message": "services/workflow-apps-api must remain physically isolated from host src/, gateway/, studio/, and packages/workflow-apps-web/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/workflow-apps-web/**"],
+      "rules": {
+        "od/no-api-path-literal": "off",
+        "od/no-raw-fetch": "off",
+        "od/no-process-env": "off",
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/studio/**", "../../studio/*", "../../../studio/*", "**/src/**", "**/gateway/**", "**/services/workflow-apps-api/**"],
+                "message": "packages/workflow-apps-web must remain physically isolated from host studio/, src/, gateway/, and services/workflow-apps-api/."
               }
             ]
           }

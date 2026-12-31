@@ -1,3 +1,4 @@
+import { resetFailedImport } from '../utils/chunkReload';
 import { Button } from 'open-design-ui/button';
 import { useI18n } from '../i18n/I18n';
 import { useStudioHost } from '../motion/StudioHost';
@@ -24,6 +25,7 @@ export class StudioErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
+    resetFailedImport(error);
     recordBrowserDiagnostic('react_crash', error.message, error.stack);
     captureReactBoundaryError(error, info, 'StudioErrorBoundary');
     console.error("[Studio] Uncaught error:", error, info.componentStack);

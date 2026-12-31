@@ -2,6 +2,7 @@ import manifest from "../open-design.json" with { type: "json" };
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { normalizePath } from "vite";
+import { communityGames } from "../../../shared/community-games.ts";
 import { isDisplayableCommunityItem, type CommunityFeedItem } from "../../../shared/game-community-feed.ts";
 import { isListedGameTemplate } from "../../../shared/game-contract.ts";
 
@@ -28,6 +29,7 @@ export const gameDefines = {
   __STUDIO_PREVIEW_URLS__: "{}",
   __HOSTED_GAME_PREVIEW_URLS__: JSON.stringify(hostedGamePreviewUrls),
   __BUNDLED_GAME_IDS__: JSON.stringify(bundledGameIds),
+  __COMMUNITY_GAME_IDS__: JSON.stringify(communityGames.map(game => game.id)),
   __GAME_COMMUNITY_ITEM_IDS__: JSON.stringify(communityFeed.filter(isDisplayableCommunityItem).map(item => item.id)),
   __OD_MOUNTED_PRODUCT__: JSON.stringify(manifest.od.tracking.product),
 };
@@ -40,7 +42,7 @@ export const workspaceInputs = new Set([
   "RouteSurfaceFallback.tsx", "settingsPrimitives.tsx",
   "creationModels.ts", "creativeStudios.ts", "generationLabels.ts", "imageMenuModels.ts",
   "modelHubMeta.ts", "studioDestinations.ts", "hostedGamePreviews.ts", "model-hubs/fableCollection.ts",
-  "modelAssetPreview.css",
+  "modelAssetPreview.css", "model-hubs/fableAgentSelection.ts", "studioProviders.ts",
   "gameAssetPreview/index.ts", "gameAssetPreview/GameAssetPreview.tsx", "gameAssetPreview/InspectorControls.tsx",
   "gameAssetPreview/SpritePreview.tsx", "gameAssetPreview/TiledMap.ts",
   "gameAssetPreview/TiledMapPreview.tsx", "gameAssetPreview/atlas.ts", "gameAssetPreview/formats.ts",

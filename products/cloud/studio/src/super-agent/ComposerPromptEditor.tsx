@@ -5,7 +5,7 @@ import { ComposerHandoff, HANDOFF_UPLOAD_TAG } from './ComposerHandoff';
 import { LexicalComposerContext, useLexicalComposerContext } from '@lexical/react/LexicalComposerContext';
 import { ContentEditable } from '@lexical/react/LexicalContentEditable';
 import { LexicalErrorBoundary } from '@lexical/react/LexicalErrorBoundary';
-import { HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
+import { createEmptyHistoryState, HistoryPlugin } from '@lexical/react/LexicalHistoryPlugin';
 import { PlainTextPlugin } from '@lexical/react/LexicalPlainTextPlugin';
 import {
   $createLineBreakNode,
@@ -26,9 +26,9 @@ import {
 import { useEffect, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { type SuperAgentPromptSegment, type SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { $createMentionNode, MentionNode } from './ComposerMention';
+import { composerInput, composerTrigger, COMPOSER_FRAGMENT_MIME, extractClipboardFiles } from './composerInput';
 export type { ComposerSnapshot } from './composerSnapshot';
-
-export const COMPOSER_FRAGMENT_MIME = 'application/x-openmotion-mention-fragment+json';
+export { COMPOSER_FRAGMENT_MIME } from './composerInput';
 
 export type ComposerMentionTrigger = {
   active: boolean;
@@ -38,41 +38,13 @@ export type ComposerMentionTrigger = {
 
 type MenuKeyAction = 'up' | 'down' | 'confirm' | 'escape';
 
-const TRIGGER_RE = /(?:^|[^A-Za-z0-9_])@([^\s@]{0,64})$/;
-const SLASH_TRIGGER_RE = /(?:^|\s)\/([^\s/]{0,40})$/;
-
 function detectTriggerInSelection(): ComposerMentionTrigger {
   const selection = $getSelection();
   if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
   const anchorNode = selection.anchor.getNode();
   if (!$isTextNode(anchorNode)) return null;
   const textBefore = anchorNode.getTextContent().slice(0, selection.anchor.offset);
-  const atMatched = TRIGGER_RE.exec(textBefore);
-  if (atMatched) {
-    return { active: true, kind: 'at', query: atMatched[1] ?? '' };
-  }
-  const slashMatched = SLASH_TRIGGER_RE.exec(textBefore);
-  if (slashMatched) {
-    return { active: true, kind: 'slash', query: slashMatched[1] ?? '' };
-  }
-  return null;
-}
-
-function extractClipboardFiles(clipboardData: DataTransfer | null): File[] {
-  if (!clipboardData) return [];
-  if (clipboardData.files && clipboardData.files.length > 0) {
-    return Array.from(clipboardData.files);
-  }
-  const files: File[] = [];
-  if (clipboardData.items) {
-    for (const item of Array.from(clipboardData.items)) {
-      if (item.kind === 'file') {
-        const f = item.getAsFile();
-        if (f) files.push(f);
-      }
-    }
-  }
-  return files;
+  return composerTrigger(textBefore);
 }
 
 function EditorPlugins({
@@ -127,7 +99,7 @@ function EditorPlugins({
     editor.setEditable(!disabled);
   }, [editor, disabled]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let lastTriggerJson = '';
     const notify = (editorState: EditorState, insertedUpload = false) => {
       const snap = serializeLexicalEditorState(editorState);
@@ -145,7 +117,8 @@ function EditorPlugins({
         }
       });
     };
-    if (handoff?.editor && !handoff.consumed) notify(editor.getEditorState());
+    // A fresh editor is empty until its parent restores the pending native input.
+    if (handoff?.editor && !handoff.consumed && !editor.getEditorState().isEmpty()) notify(editor.getEditorState());
     return editor.registerUpdateListener(({ editorState, tags }) => notify(editorState, tags.has(HANDOFF_UPLOAD_TAG)));
   }, [editor, handoff]);
 
@@ -273,20 +246,16 @@ export type ComposerPromptEditorProps = {
 
 // The workspace adds menu navigation, structured editing and clipboard commands
 // to the same editor. History and input handling are live from the first key.
-export function ComposerPromptEditor({
-  editorRef, children, ariaLabel, placeholder, example, disabled = false, mentionMenuOpen = false,
-  onMenuKey, onFocus, onBlur, onChange, onTriggerChange, onSubmit, onPasteFiles, onRestoreMentions,
-}: ComposerPromptEditorProps) {
+export function ComposerPromptEditor(props: ComposerPromptEditorProps) {
+  const { editorRef, children, disabled = false, mentionMenuOpen = false, onMenuKey, onFocus, onBlur,
+    onChange, onTriggerChange, onSubmit, onPasteFiles, onRestoreMentions } = props;
   const handoff = useContext(ComposerHandoff);
   const [transfer] = useState(() => handoff && !handoff.consumed ? handoff : null);
   const [existing] = useState(() => transfer?.editor);
   const [isEmpty, setIsEmpty] = useState(true);
 
-  const prefix = example?.placeholderPrefix ? example.placeholderPrefix + ' ' : '';
-  const exampleBody = example?.placeholderText ?? example?.text;
-  const exampleLabel = example ? prefix + exampleBody : undefined;
-  const visibleExample = isEmpty && !disabled ? example : undefined;
-  const tabExample = mentionMenuOpen ? undefined : visibleExample;
+  const input = composerInput(props, isEmpty);
+  const [history] = useState(() => transfer ? (transfer.history ??= createEmptyHistoryState()) : undefined);
 
   const [initialConfig] = useState(
     () => ({
@@ -305,39 +274,11 @@ export function ComposerPromptEditor({
   const plugins = (
     <>
       <PlainTextPlugin
-        contentEditable={
-          <ContentEditable
-            className="om-sa-composer-editor"
-            onFocus={onFocus}
-            onBlur={onBlur}
-            aria-label={ariaLabel}
-            aria-multiline="true"
-            aria-disabled={disabled ? 'true' : undefined}
-            aria-keyshortcuts={tabExample ? 'Tab' : undefined}
-            aria-description={visibleExample ? (tabExample ? `${exampleLabel} ${tabExample.hint}` : exampleLabel) : undefined}
-            data-placeholder={exampleLabel ?? placeholder}
-            spellCheck
-          />
-        }
-        placeholder={
-          <div className="om-sa-composer-placeholder" aria-hidden="true">
-            {visibleExample ? (
-              <>
-                <span className="om-sa-example-text">{exampleLabel}</span>
-                {tabExample && (
-                  <span className="om-sa-example-hint">
-                    {tabExample.hint.split(/(\bTab\b)/).map((part, index) =>
-                      part === 'Tab' ? <kbd className="ui-kbd" key={index}>{part}</kbd> : part
-                    )}
-                  </span>
-                )}
-              </>
-            ) : placeholder}
-          </div>
-        }
+        contentEditable={<ContentEditable {...input.attributes} onFocus={onFocus} onBlur={onBlur} />}
+        placeholder={input.placeholder}
         ErrorBoundary={LexicalErrorBoundary}
       />
-      <HistoryPlugin externalHistoryState={transfer?.history} />
+      <HistoryPlugin externalHistoryState={history} />
       <EditorPlugins
         editorRef={editorRef}
         disabled={disabled}

@@ -110,11 +110,22 @@ export interface InternalDesignListResponse {
 }
 
 export interface InternalDesignGetRequest {
+  /** Resolve commit receipts against the same version snapshot for a writable project. */
+  commitRequestKeys?: string[];
   actor: SuperAgentDesignActor;
   projectId: string;
 }
 
+export interface InternalDesignCommitReceipt {
+  versionId: string;
+  /** Explicit null identifies a legacy commit with no input digest. */
+  inputHash: string | null;
+  importPath: string | null;
+}
+
 export interface InternalDesignGetResponse {
+  /** A null value confirms no match. Omission means the lookup was unavailable. */
+  commitReceipts?: Record<string, InternalDesignCommitReceipt | null>;
   project: InternalDesignProjectDto | null;
   currentVersionId: string | null;
   versions: InternalDesignVersionDto[];
@@ -167,6 +178,8 @@ export interface InternalDesignCommitRequest {
   puts: InternalDesignFileWriteDto[];
   deletes: string[];
   requestKey: string;
+  inputHash?: string;
+  importPath?: string;
   entry?: string;
   title?: string;
   summary?: string | null;
@@ -175,6 +188,8 @@ export interface InternalDesignCommitRequest {
 }
 
 export interface InternalDesignCommitResponse {
+  inputHash?: string | null;
+  importPath?: string | null;
   revision: string;
   files: InternalDesignFileDto[];
   versionId?: string;

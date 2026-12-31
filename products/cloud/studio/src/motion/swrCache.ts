@@ -83,6 +83,7 @@ function invalidatePrivateAccountCaches(
   leavingAccount = false,
   leavingVerifiedAccount = false,
   retainedDraftUserId: string | null = null,
+  leavingUser = leavingAccount,
 ): void {
   if (remote) {
     // The originating tab already purged shared storage. Do not delete its new snapshots.
@@ -96,7 +97,7 @@ function invalidatePrivateAccountCaches(
     if (!remote) {
       try {
         const storage = getStorage();
-        if (storage) clearPrivateAccountStorage(storage, leavingAccount);
+        if (storage) clearPrivateAccountStorage(storage, leavingAccount, leavingUser);
       } catch { /* Storage may be unavailable; retire in-memory state regardless. */ }
     }
     observedLogout = logoutRevision();
@@ -178,7 +179,7 @@ function getStorage(): Storage | null {
   }
 }
 
-function logoutRevision() {
+export function logoutRevision(): string | null {
   try {
     return getStorage()?.getItem(STUDIO_LOGOUT_REVISION) ?? null;
   } catch {
@@ -203,18 +204,32 @@ export function getPrivateSwrIdentity(): string | null {
   }
 }
 
+type PrivateIdentity = { userId?: string | null; workspaceId?: string | null } | null;
+
+function privateScope(identity: PrivateIdentity) {
+  const userPart = identity?.userId?.trim() || '';
+  const workspacePart = identity?.workspaceId?.trim() || '';
+  return userPart || workspacePart ? `${userPart}:${workspacePart}` : null;
+}
+
+/** A popup may refresh the current login. Only an uninterrupted verified scope keeps its drafts. */
+export function refreshPrivateSwrAfterSignIn(identity: PrivateIdentity): void {
+  if (identity && scopeVerifiedInTab && privateScope(identity) === getPrivateSwrIdentity()
+    && observedLogout === logoutRevision() && isCurrentPrivateStorageEpoch(privateStorageEpoch)) {
+    invalidatePrivateAccountCaches();
+    return;
+  }
+  clearPrivateSwrCache();
+}
+
 /**
  * Binds private SWR snapshots to the verified account + workspace identity.
  * Any identity switch (user change, workspace switch, or sign-out) immediately
  * clears previously cached private entries so cross-account/cross-workspace
  * data is never restored from storage.
  */
-export function setPrivateSwrIdentity(
-  identity: { userId?: string | null; workspaceId?: string | null } | null,
-): boolean {
-  const userPart = identity?.userId?.trim() || '';
-  const workspacePart = identity?.workspaceId?.trim() || '';
-  const nextScope = userPart || workspacePart ? `${userPart}:${workspacePart}` : null;
+export function setPrivateSwrIdentity(identity: PrivateIdentity, signedOut = false): boolean {
+  const nextScope = privateScope(identity);
   const currentScope = getPrivateSwrIdentity();
   const wasVerified = scopeVerifiedInTab;
   // Mark verified before the no-op early return so a returning tab whose persisted
@@ -241,7 +256,10 @@ export function setPrivateSwrIdentity(
       // Ignore storage write failures.
     }
   }
-  invalidatePrivateAccountCaches(false, true, currentScope !== null, wasVerified && currentScope !== null, nextUser);
+  // A scope that only disappears can be an expired session, so the caller has to confirm a sign-out.
+  const leavingUser = signedOut
+    || (currentScope !== null && nextScope !== null && extractPrivateScopeUserId(currentScope) !== nextUser);
+  invalidatePrivateAccountCaches(false, true, currentScope !== null, wasVerified && currentScope !== null, nextUser, leavingUser);
   notifyPrivateIdentityChanged();
   return true;
 }
@@ -363,7 +381,7 @@ export function clearPrivateSwrCache(): void {
       // Ignore storage removal errors.
     }
   }
-  invalidatePrivateAccountCaches(false, true, previousScope !== null, wasVerified && previousScope !== null, null);
+  invalidatePrivateAccountCaches(false, true, previousScope !== null, wasVerified && previousScope !== null, null, false);
   if (previousScope !== null) notifyPrivateIdentityChanged();
 }
 

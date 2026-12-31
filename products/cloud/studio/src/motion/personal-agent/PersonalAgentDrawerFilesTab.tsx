@@ -130,7 +130,13 @@ export function PersonalAgentDrawerFilesTab({
           ))}
         </div>
       )}
-      <SharedMenuRoot handle={fileMenuHandle} side="bottom" align="end" aria-label={t('More')}>
+      <SharedMenuRoot
+        handle={fileMenuHandle}
+        side="bottom"
+        align="end"
+        className="max-w-(--available-width)"
+        aria-label={t('More')}
+      >
         {(payload) => payload ? (
           <>
             {payload.sessionId && (

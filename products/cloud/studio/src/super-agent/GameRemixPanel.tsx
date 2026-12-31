@@ -17,10 +17,9 @@ import type { SuperAgentActionCard } from '../../../shared/super-agent';
 import { GameReplayGuard, useGameReplayGuard } from './GameReplayGuard';
 import { GameHeroPicker } from './GameHeroPicker';
 import { GameThemeAiPicker } from './GameThemeAiPicker';
+import { AGENT_EDIT_MINUTES, remixSuggestions } from './gameRemixSuggestions';
 import './gameRemixPanel.css';
 import { RiArrowRightUpLine, RiCheckLine, RiCheckboxCircleFill, RiLoader4Line, RiLoginBoxLine, RiRefreshLine, RiShareForwardLine, RiSparklingFill } from 'open-design-ui/icons';
-
-import { AGENT_EDIT_MINUTES, remixSuggestions } from './gameRemixSuggestions';
 
 /**
  * Direct "1-click reskin" entry button on a template tile (matches the adjacent Remix pill without an icon).

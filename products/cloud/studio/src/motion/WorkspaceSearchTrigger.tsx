@@ -2,7 +2,8 @@ import { Button } from 'open-design-ui/button';
 import { Component, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Tooltip } from '../components/ui/Tooltip';
 import { ensureActiveLocaleNamespaces, useI18n, type I18nNamespace } from '../i18n/I18n';
-import { preloadableLazyWithChunkReload } from '../utils/chunkReload';
+import { isStylesheetFailure } from '../utils/chunkLoadRecovery';
+import { preloadableLazyWithChunkReload, resetFailedImport } from '../utils/chunkReload';
 import type { WorkspaceSearchProps } from './WorkspaceSearch';
 import { SidebarSearch, type SidebarSearchOptions } from './SidebarSearch';
 import { RiSearchLine } from 'open-design-ui/icons';
@@ -32,12 +33,16 @@ function hasBlockingDialogOpen(): boolean {
 }
 
 class SearchTriggerErrorBoundary extends Component<
-  { fallback: ReactNode; children: ReactNode },
+  { fallback: ReactNode; children: ReactNode; onFailure: () => void },
   { hasError: boolean }
 > {
   state = { hasError: false };
   static getDerivedStateFromError() {
     return { hasError: true };
+  }
+  componentDidCatch(error: unknown) {
+    resetFailedImport(error);
+    if (!isStylesheetFailure(error)) this.props.onFailure();
   }
   render() {
     return this.state.hasError ? this.props.fallback : this.props.children;
@@ -122,14 +127,14 @@ export function WorkspaceSearchTrigger({ sidebar, ...props }: WorkspaceSearchPro
 
   if (sidebar) {
     return (
-      <SearchTriggerErrorBoundary fallback={fallbackTrigger}>
+      <SearchTriggerErrorBoundary fallback={fallbackTrigger} onFailure={close}>
         <SidebarSearch {...props} sidebar={sidebar} close={close} initialOpenMethod={activatedMethod} />
       </SearchTriggerErrorBoundary>
     );
   }
 
   return (
-    <SearchTriggerErrorBoundary fallback={fallbackTrigger}>
+    <SearchTriggerErrorBoundary fallback={fallbackTrigger} onFailure={close}>
       <Suspense fallback={fallbackTrigger}>
         <LazyWorkspaceSearch {...props} initialOpenMethod={activatedMethod} />
       </Suspense>

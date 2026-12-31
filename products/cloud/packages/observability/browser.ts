@@ -2,6 +2,7 @@ import type * as SentryTypes from '@sentry/react';
 import { AUTH_REQUEST, authSurfaceMounted, canShowAuthForm, protectAuthFetch } from './auth-privacy.ts';
 import { cleanBrowserEnvelope, cleanRequestUrls, excludedSpan } from './browser-urls.ts';
 import { createPageBundleFilter, PAGE_BUNDLE } from './page-bundles.ts';
+import { renderCrashTags } from './render-crash.ts';
 import type { ErrorInfo } from 'react';
 import { sentryPlugin, type SentryBrowserSdkLike as LensSentrySdkLike } from '@powerformer/lens/plugins/sentry';
 import {
@@ -51,10 +52,12 @@ export interface SentryBrowserSdkLike {
   addBreadcrumb: typeof SentryTypes.addBreadcrumb;
   flush: typeof SentryTypes.flush;
   metrics: typeof SentryTypes.metrics;
+  getIsolationScope?: typeof SentryTypes.getIsolationScope;
   withScope?: typeof SentryTypes.withScope;
 }
 
 export interface InitBrowserObservabilityOptions {
+  readonly publicBase?: { readonly assetPrefix: string; readonly pagePrefix: string } | null;
   readonly config?: BrowserObservabilityConfig | null;
   readonly sdk?: SentryBrowserSdkLike;
   readonly loader?: () => Promise<SentryBrowserSdkLike>;
@@ -117,6 +120,7 @@ type QueuedOperation =
   | { readonly kind: 'breadcrumb'; readonly breadcrumb: ObservabilityBreadcrumbInput };
 
 let activeSdk: SentryBrowserSdkLike | null = null;
+let studioBase: InitBrowserObservabilityOptions['publicBase'];
 let renderCrashClient: ReturnType<typeof SentryTypes.init>;
 let activeMonitorReset: (() => void) | null = null;
 let activeConfig: BrowserObservabilityConfig | null = null;
@@ -585,12 +589,7 @@ function replayQueuedOperations(sdk: SentryBrowserSdkLike): void {
       } else if (op.kind === 'react_boundary') {
         captureScopedReactBoundaryException(sdk, op.error, op.componentStack, op.boundaryName);
       } else if (op.kind === 'exception') {
-        const tags: Record<string, string> = { ...(op.context.tags ?? {}) };
-        if (op.context.area) tags.area = op.context.area;
-        sdk.captureException(op.error, {
-          ...(Object.keys(tags).length > 0 ? { tags } : {}),
-          ...(op.context.extra ? { extra: op.context.extra } : {}),
-        });
+        captureSdkException(sdk, op.error, op.context);
       }
     } catch {
       // Never allow buffered telemetry replay to throw.
@@ -720,7 +719,20 @@ function initializeSdkInstance(
             } catch {
               // Domain enrichment must never disrupt event delivery.
             }
-            return initOptions.beforeSend ? initOptions.beforeSend(event, hint) : event;
+            const accepted = initOptions.beforeSend ? initOptions.beforeSend(event, hint) : event;
+            const message = event.exception?.values?.[0]?.value;
+            if (!isPreviewDiagnostic(event.tags?.area, message)) {
+              return accepted;
+            }
+            // Rebuild after Lens so scope, stack URLs and envelope trace metadata stay out.
+            return Promise.resolve(accepted).then(result => result && ({
+              type: result.type,
+              event_id: result.event_id,
+              timestamp: result.timestamp,
+              exception: { values: [{ type: 'Error', value: message }] },
+              tags: { stage: result.tags?.stage },
+              extra: { elapsedMs: result.extra?.elapsedMs },
+            }));
           },
           beforeSendTransaction(event, hint) {
             if (AUTH_REQUEST.test(event.request?.url ?? '') || AUTH_REQUEST.test(event.transaction ?? '')) return null;
@@ -820,6 +832,7 @@ export function initBrowserObservability(
   options: InitBrowserObservabilityOptions = {},
 ): boolean {
   if (enabled) return true;
+  studioBase = options.publicBase;
 
   const config =
     options.config !== undefined ? options.config : readBrowserObservabilityConfig();
@@ -877,6 +890,38 @@ export async function waitForBrowserObservabilityReady(): Promise<boolean> {
   return loadPromise;
 }
 
+function isPreviewDiagnostic(area: unknown, message: unknown): message is string {
+  return area === 'motion-preview' &&
+    (message === 'Preview readiness timeout' || message === 'Preview first-frame media error');
+}
+
+function captureSdkException(sdk: SentryBrowserSdkLike, error: unknown, context: CaptureExceptionContext): string {
+  const tags: Record<string, string> = { ...(context.tags ?? {}) };
+  if (context.area) tags.area = context.area;
+  const capture = () => sdk.captureException(error, {
+    ...(Object.keys(tags).length > 0 ? { tags } : {}),
+    ...(context.extra ? { extra: context.extra } : {}),
+  });
+  if (!(error instanceof Error && isPreviewDiagnostic(tags.area, error.message)) ||
+      !sdk.withScope || !sdk.getIsolationScope) {
+    return capture();
+  }
+
+  // Sentry v11 reads both scopes synchronously before beforeSend. The browser
+  // shares its isolation scope, so restore its session as soon as capture returns.
+  const isolation = sdk.getIsolationScope();
+  return sdk.withScope(scope => {
+    scope.setSession(undefined);
+    const session = isolation.getSession();
+    isolation.setSession(undefined);
+    try {
+      return capture();
+    } finally {
+      isolation.setSession(session);
+    }
+  });
+}
+
 export function captureBrowserException(
   error: unknown,
   context: CaptureExceptionContext = {},
@@ -887,12 +932,7 @@ export function captureBrowserException(
     return undefined;
   }
   try {
-    const tags: Record<string, string> = { ...(context.tags ?? {}) };
-    if (context.area) tags.area = context.area;
-    return activeSdk.captureException(error, {
-      ...(Object.keys(tags).length > 0 ? { tags } : {}),
-      ...(context.extra ? { extra: context.extra } : {}),
-    });
+    return captureSdkException(activeSdk, error, context);
   } catch {
     return undefined;
   }
@@ -918,16 +958,6 @@ const STUDIO_MODULE_PATH_RE =
   /^(?:(?:\/studio|\/studio-assets\/game\/[\w.-]+)?\/(editor-assets)\/|(?:\/studio)?\/(opentv-app\/assets)\/)([\w.-]+-[\w-]{8}\.js)$/;
 const DEBUG_ID_STACK_ASSET_RE =
   /(?:https?:\/\/[^/\s)]+)?(?:(?:\/studio|\/studio-assets\/game\/[\w.-]+)?\/(editor-assets)\/|(?:\/studio)?\/(opentv-app\/assets)\/)([\w.-]+\.js)/;
-const ALLOWED_RENDER_ERROR_NAMES = new Set([
-  'Error',
-  'TypeError',
-  'ReferenceError',
-  'RangeError',
-  'SyntaxError',
-  'URIError',
-  'ChunkLoadError',
-  'DOMException',
-]);
 const BOUNDARY_SURFACE_RE = /^[a-z0-9][a-z0-9:_-]{0,63}$/i;
 const COMPONENT_STACK_NAME_RE = /^\s*(?:at|in)\s+([A-Z][A-Za-z0-9_$]{0,63})(?:\s|$|\()/;
 const REACT_MINIFIED_ERROR_RE = /\bMinified React error #(\d{1,4})\b/;
@@ -1075,17 +1105,6 @@ function collectStudioDebugMetaImages(
   return images.length > 0 ? images : undefined;
 }
 
-function extractSafeRenderErrorName(error: unknown): string {
-  try {
-    if (error instanceof Error && typeof error.name === 'string' && ALLOWED_RENDER_ERROR_NAMES.has(error.name)) {
-      return error.name;
-    }
-  } catch {
-    // Ignore hostile error getters.
-  }
-  return 'Error';
-}
-
 function extractReactMinifiedErrorCode(error: unknown): string | undefined {
   try {
     if (error instanceof Error && typeof error.message === 'string') {
@@ -1147,10 +1166,15 @@ export function captureStudioRenderCrash(
   if (!enabled || !activeConfig) return site;
   try {
     const surface = sanitizeBoundarySurface(meta?.surface);
-    const errorName = extractSafeRenderErrorName(error);
+    const crash = renderCrashTags(error, studioBase?.pagePrefix);
+    const errorName = crash.error_name === 'unknown' ? 'Error' : crash.error_name;
     const reactErrorCode = extractReactMinifiedErrorCode(error);
     const rawPathname = meta?.routeTemplate ?? (typeof window !== 'undefined' ? window.location?.pathname : undefined);
-    const routeTemplate = normalizeObservabilityRoute(rawPathname, { surface });
+    // Preserve mounted route transactions and explicit boundary metadata.
+    // Unscoped section failures use the generic route allowlist.
+    const routeTemplate = meta?.routeTemplate || surface || (boundary === 'RouteErrorBoundary' && !studioBase?.pagePrefix)
+      ? normalizeObservabilityRoute(rawPathname, { surface })
+      : crash.route_template;
     const domain =
       meta?.domain ??
       resolveProductDomain({
@@ -1186,7 +1210,8 @@ export function captureStudioRenderCrash(
         app_surface: 'studio-web',
         error_boundary: boundary,
         product_domain: domain,
-        error_name: errorName,
+        error_name: crash.error_name,
+        error_category: crash.error_category,
         ...(surface ? { boundary_surface: surface } : {}),
         ...(routeTemplate ? { route_template: routeTemplate } : {}),
         ...(typeof meta?.keepAlive === 'boolean' ? { keep_alive: meta.keepAlive ? 'true' : 'false' } : {}),
@@ -1371,6 +1396,7 @@ export function resetBrowserObservabilityForTests(): void {
   removeEarlyBootListeners = null;
   activeSdk = null;
   renderCrashClient = undefined;
+  studioBase = undefined;
   activeConfig = null;
   enabled = false;
   loadPromise = null;

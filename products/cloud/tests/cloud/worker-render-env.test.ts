@@ -1531,6 +1531,7 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
       for (const scenario of [
         { compositionPath: 'compositions/fps60.html', expectedFps: 60, expectedDuration: 3 },
         { compositionPath: 'compositions/inherit24.html', expectedFps: 24, expectedDuration: 4 },
+        { compositionPath: 'compositions/inherit24.html', expectedFps: 24, expectedDuration: 4, name: 'OpenMotion 示例短片-3d9f2d.mp4' },
       ]) {
         let passedArgs: string[] = [];
         let verifiedExpected: unknown;
@@ -1568,12 +1569,14 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
             versionId: VID_A,
             revision: REV_1,
             compositionPath: scenario.compositionPath,
-            outputName: 'scene.mp4',
+            outputName: scenario.name ?? 'scene.mp4',
             format: 'mp4',
             phase1: true,
           },
         );
         assert.equal(res.state, 'completed');
+        assert.equal(res.outputName, scenario.name ?? 'scene.mp4');
+        assert.equal(res.s3Key, exportKey(WID_A, JID_OK, scenario.name ? 'OpenMotion_____-3d9f2d.mp4' : 'scene.mp4'));
         assert.equal(
           passedArgs[passedArgs.indexOf('--fps') + 1],
           String(scenario.expectedFps),
@@ -1620,7 +1623,7 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
 
       // 1. Even with browser telemetryOptOut=true, server business facts (export_finished + work_usable_reached) still emit.
       const optedOutOkDb = createFakeRenderDb(snapshotRows, () => [
-        { id: JID_OK, inputPayload: { telemetryOptOut: true }, workId: null },
+        { id: JID_OK, inputPayload: { telemetryOptOut: true, isSynthetic: true }, workId: null },
       ]);
       const optedOutOk = await processExportRenderJob(
         {
@@ -1665,6 +1668,8 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
         ['export_finished', 'work_usable_reached'],
       );
       assert.equal(recorded[0].actor.accountId, 'amr_user_optout');
+      // The persisted synthetic marker applies to both events even if the queue payload lacked it.
+      assert.ok(recorded.every(entry => entry.actor.isSynthetic === true));
       assert.equal(recorded[0].props.outcome, 'success');
       assert.equal(recorded[1].props.verification, 'export_completed');
 
@@ -1771,6 +1776,7 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
         ['export_finished', 'work_usable_reached'],
       );
       assert.equal(recorded[0].actor.accountId, 'amr_normal_user');
+      assert.ok(recorded.every(entry => !entry.actor.isSynthetic));
       assert.equal(recorded[0].props.format, 'mp4');
       assert.equal(recorded[1].props.work_id, PID_A);
       assert.equal(recorded[1].props.verification, 'export_completed');

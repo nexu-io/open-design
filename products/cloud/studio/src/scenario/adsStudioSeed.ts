@@ -1,4 +1,5 @@
 import type { AssetReference } from '../../../shared/asset-library';
+import { STUDIO_LOGOUT_REVISION } from '../../../shared/draft-carry';
 import type { ScenarioId } from '../../../shared/scenarios';
 import { activeSignupGrant, signupGrantSupportsImage, type SignupGrantUsage } from '../../../shared/signup-grant';
 import type { WorkflowChannelPack } from '../../../shared/workflow-channel';
@@ -149,7 +150,7 @@ export type PersistedVisualSeed = {
 const SEED_STORAGE_KEY = 'om-ads-studio-seed';
 const HERO_GUEST_DRAFT_KEY = 'om-ads-hero-guest-draft';
 const HERO_GUEST_DRAFT_TTL_MS = 30 * 60 * 1000;
-const RUN_VISUAL_PREFIX = 'om-ads-run-visual:';
+export const RUN_VISUAL_PREFIX = 'om-ads-run-visual:';
 const RUN_PANEL_STORAGE_PREFIX = 'om-ads-run-panel:';
 const SEED_TTL_MS = 10 * 60 * 1000;
 const STRICT_MODE_REPLAY_MS = 1500;
@@ -173,7 +174,7 @@ export function saveAdsHeroGuestDraft(draft: Omit<AdsHeroGuestDraft, 'createdAt'
   try {
     safeSessionStorage()?.setItem(
       HERO_GUEST_DRAFT_KEY,
-      JSON.stringify({ ...draft, createdAt: Date.now() }),
+      JSON.stringify({ ...draft, createdAt: Date.now(), revision: safeLocalStorage()?.getItem(STUDIO_LOGOUT_REVISION) }),
     );
   } catch {
     // fail-open: browser storage may be unavailable
@@ -187,8 +188,9 @@ export function consumeAdsHeroGuestDraft(): AdsHeroGuestDraft | null {
     const raw = storage?.getItem(HERO_GUEST_DRAFT_KEY);
     if (!raw) return null;
     storage?.removeItem(HERO_GUEST_DRAFT_KEY);
-    const parsed = JSON.parse(raw) as AdsHeroGuestDraft;
+    const parsed = JSON.parse(raw) as AdsHeroGuestDraft & { revision?: string | null };
     if (!parsed || typeof parsed.createdAt !== 'number') return null;
+    if (parsed.revision !== safeLocalStorage()?.getItem(STUDIO_LOGOUT_REVISION)) return null;
     if (Date.now() - parsed.createdAt > HERO_GUEST_DRAFT_TTL_MS) return null;
     return parsed;
   } catch {

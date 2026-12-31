@@ -1,5 +1,7 @@
 // @vitest-environment happy-dom
 
+import 'fake-indexeddb/auto';
+import { IDBFactory } from 'fake-indexeddb';
 import { apiUrl } from '../../../shared/api-paths';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { matchesTracePropagationTargets } from '@sentry/core';
@@ -8,7 +10,6 @@ import {
   type BrowserObservabilityConfig,
 } from '@openmotion/observability/config';
 import {
-  DEFAULT_MAX_ERRORS_PER_SESSION,
   addObservabilityBreadcrumb,
   captureBrowserException,
   captureReactBoundaryError,
@@ -63,8 +64,12 @@ function createFakeSdk() {
   };
 }
 
+const LENS_DAILY_ERROR_LIMIT = 12;
+
 describe('@openmotion/observability/browser', () => {
   beforeEach(() => {
+    // Lens keeps its daily error limit in IndexedDB. Start each case with an empty one.
+    globalThis.indexedDB = new IDBFactory();
     resetBrowserObservabilityForTests();
     delete (window as unknown as Record<string, unknown>)[RUNTIME_CONFIG_GLOBAL_KEY];
   });
@@ -258,6 +263,41 @@ describe('@openmotion/observability/browser', () => {
     }
   });
 
+  it('reports only bounded render categories, error names and route templates', async () => {
+    const { sdk } = createFakeSdk();
+    const sendEvent = vi.fn();
+    const beforeSend = vi.fn(event => event);
+    vi.mocked(sdk.init).mockReturnValue({ sendEvent, getOptions: () => ({ beforeSend }) } as ReturnType<typeof sdk.init>);
+    initBrowserObservability({ sdk, config: { dsn: TEST_DSN, environment: 'test', tracesSampleRate: 0 } });
+    const hostile = new Error('private');
+    Object.defineProperty(hostile, 'name', { get() { throw new Error('private'); } });
+    const cases = [
+      ['/studio/design/projects/private', new TypeError('private'), '/design/projects/:id', 'TypeError', 'render'],
+      ['/settings/private', new Error('Unable to preload CSS for https://private.test'), '/settings/:section', 'Error', 'css_load'],
+      ['/agent/private', new TypeError('Failed to fetch dynamically imported module: private'), '/agent/:id', 'TypeError', 'chunk_load'],
+      ['/studio/studios/private/private', Object.assign(new Error('private'), { name: 'private' }), '/studios/:studio/:scene', 'Error', 'render'],
+      ['/studio/ads/private', new Error('private'), '/ads/:id', 'Error', 'render'],
+      ['/studio/mcp', new Error('private'), '/mcp', 'Error', 'render'],
+      ['/private', hostile, '/:unknown', 'unknown', 'render'],
+      ['/explore', 'private', '/explore', 'unknown', 'render'],
+    ] as const;
+    try {
+      for (const [path, error, route, name, category] of cases) {
+        vi.stubGlobal('location', new URL('https://private.test' + path + '?private#private'));
+        captureStudioRenderCrash(error, 'SectionErrorBoundary');
+        await Promise.resolve();
+        expect(sendEvent.mock.lastCall?.[0].tags).toMatchObject({
+          error_boundary: 'SectionErrorBoundary', error_name: name, error_category: category, route_template: route,
+        });
+      }
+      expect(sendEvent).toHaveBeenCalledTimes(cases.length);
+      expect(beforeSend).toHaveBeenCalledTimes(cases.length);
+      expect(JSON.stringify([sendEvent.mock.calls, beforeSend.mock.calls])).not.toContain('private');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('buffers only the prepared render event and honors Lens decisions without inheriting scope data', async () => {
     const { sdk } = createFakeSdk();
     const sendEvent = vi.fn();
@@ -356,16 +396,15 @@ describe('@openmotion/observability/browser', () => {
     expect(options.sampleRate).toBe(1);
     const beforeSend = options.beforeSend as (event: Record<string, unknown>, hint?: unknown) => unknown;
 
-    // 20 sampled-out non-fatal errors (Math.random >= 0.1) drop BEFORE charging Lens's 15-error quota
+    // 20 sampled-out non-fatal errors (Math.random >= 0.1) drop BEFORE charging Lens's error quota
     const highRandom = vi.spyOn(Math, 'random').mockReturnValue(0.5);
     try {
       for (let i = 0; i < 20; i += 1) {
-        expect(beforeSend({ message: `dropped-non-fatal-${i}` }, {})).toBeNull();
+        expect(await beforeSend({ message: `dropped-non-fatal-${i}` }, {})).toBeNull();
       }
       // Fatal render crash still captures at 100% even when Math.random >= 0.1 and after 20 sampled-out errors
       captureStudioRenderCrash(new Error('fatal'), 'RouteErrorBoundary');
-      await Promise.resolve();
-      expect(sendEvent).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(sendEvent).toHaveBeenCalledTimes(1));
     } finally {
       highRandom.mockRestore();
     }
@@ -373,7 +412,7 @@ describe('@openmotion/observability/browser', () => {
     // Surviving non-fatal error (Math.random < 0.1) still passes and gets scrubbed
     const lowRandom = vi.spyOn(Math, 'random').mockReturnValue(0.05);
     try {
-      expect(beforeSend({ message: 'kept-non-fatal' }, {})).not.toBeNull();
+      expect(await beforeSend({ message: 'kept-non-fatal' }, {})).not.toBeNull();
     } finally {
       lowRandom.mockRestore();
     }
@@ -441,20 +480,20 @@ describe('@openmotion/observability/browser', () => {
     const beforeSend = options.beforeSend as (
       event: Record<string, unknown>,
       hint?: Record<string, unknown>,
-    ) => Record<string, unknown> | null;
-    expect(beforeSend({ message: 'ResizeObserver loop limit exceeded' })).toBeNull();
-    expect(beforeSend({ message: 'Script error.' })).toBeNull();
-    expect(beforeSend({ message: 'Non-Error promise rejection captured with value: undefined' })).toBeNull();
-    expect(beforeSend({ exception: { values: [{ type: 'TypeError', value: 'Failed to fetch' }] } })).toBeNull();
-    expect(beforeSend({ exception: { values: [{ type: 'QuotaExceededError', value: 'Quota exceeded' }] } })).toBeNull();
-    expect(beforeSend({ exception: { values: [{ type: 'NotAllowedError', value: "play() failed because the user didn't interact" }] } })).toBeNull();
-    expect(beforeSend({
+    ) => Promise<Record<string, unknown> | null>;
+    expect(await beforeSend({ message: 'ResizeObserver loop limit exceeded' })).toBeNull();
+    expect(await beforeSend({ message: 'Script error.' })).toBeNull();
+    expect(await beforeSend({ message: 'Non-Error promise rejection captured with value: undefined' })).toBeNull();
+    expect(await beforeSend({ exception: { values: [{ type: 'TypeError', value: 'Failed to fetch' }] } })).toBeNull();
+    expect(await beforeSend({ exception: { values: [{ type: 'QuotaExceededError', value: 'Quota exceeded' }] } })).toBeNull();
+    expect(await beforeSend({ exception: { values: [{ type: 'NotAllowedError', value: "play() failed because the user didn't interact" }] } })).toBeNull();
+    expect(await beforeSend({
       exception: { values: [{ type: 'Error', value: 'safari ext', stacktrace: { frames: [{ filename: 'webkit-masked-url://hidden/' }] } }] },
     })).toBeNull();
-    expect(beforeSend({ tags: { error_source: 'http_client', http_status: '501' } })).toBeNull();
-    expect(beforeSend({ tags: { error_source: 'http_client', http_status: '402' } })).toBeNull();
+    expect(await beforeSend({ tags: { error_source: 'http_client', http_status: '501' } })).toBeNull();
+    expect(await beforeSend({ tags: { error_source: 'http_client', http_status: '402' } })).toBeNull();
     expect(
-      beforeSend({
+      await beforeSend({
         exception: {
           values: [
             {
@@ -475,15 +514,15 @@ describe('@openmotion/observability/browser', () => {
     const samplePassSpy = vi.spyOn(Math, 'random').mockReturnValue(0.05);
     let keptCount = 0;
     try {
-      expect(beforeSend({
+      expect(await beforeSend({
         exception: { values: [{ type: 'TypeError', value: 'Failed to fetch', stacktrace: { frames: [studioFrame] } }] },
       })).not.toBeNull();
       keptCount++;
-      expect(beforeSend({
+      expect(await beforeSend({
         exception: { values: [{ type: 'QuotaExceededError', value: 'Quota exceeded', stacktrace: { frames: [studioFrame] } }] },
       })).not.toBeNull();
       keptCount++;
-      expect(beforeSend({
+      expect(await beforeSend({
         exception: {
           values: [
             { type: 'TypeError', value: 'Failed to fetch' },
@@ -495,12 +534,12 @@ describe('@openmotion/observability/browser', () => {
 
       onLineSpy.mockReturnValue(false);
       // Offline browser drops raw unwrapped fetch TypeError even with a frame, unless it hit an ErrorBoundary.
-      expect(beforeSend({
+      expect(await beforeSend({
         exception: { values: [{ type: 'TypeError', value: 'Failed to fetch', stacktrace: { frames: [studioFrame] } }] },
       })).toBeNull();
-      expect(beforeSend({
+      expect(await beforeSend({
         tags: { error_boundary: 'StudioErrorBoundary' },
-        exception: { values: [{ type: 'TypeError', value: 'Failed to fetch', stacktrace: { frames: [studioFrame] } }] },
+        exception: { values: [{ type: 'TypeError', value: 'Failed to fetch dynamically', stacktrace: { frames: [studioFrame] } }] },
       })).not.toBeNull();
       keptCount++;
     } finally {
@@ -517,7 +556,7 @@ describe('@openmotion/observability/browser', () => {
     ).toBeNull();
 
     // Real first-party errors preserve line/column numbers for OPEND-7606 sourcemap resolution.
-    const realCrash = beforeSend({
+    const realCrash = await beforeSend({
       message: 'Failed fetch https://motion.example.com/api/projects/p1/preview?preview_token=secret999',
       exception: {
         values: [{
@@ -535,12 +574,12 @@ describe('@openmotion/observability/browser', () => {
     const preservedFrame = (realCrash?.exception as { values?: Array<{ stacktrace?: { frames?: Array<{ lineno?: number; colno?: number }> } }> })?.values?.[0]?.stacktrace?.frames?.[0];
     expect(preservedFrame).toMatchObject({ lineno: 42, colno: 17 });
 
-    // Remaining allowed events hit the tightened 15-event per-session cap; next event is dropped.
+    // Remaining allowed events hit Lens's limit of 12 ordinary errors per UTC day; next event is dropped.
     try {
-      for (let i = 0; i < DEFAULT_MAX_ERRORS_PER_SESSION - keptCount; i++) {
-        expect(beforeSend({ message: `err-${i}` })).not.toBeNull();
+      for (let i = 0; i < LENS_DAILY_ERROR_LIMIT - keptCount; i++) {
+        expect(await beforeSend({ message: `err-${i}` })).not.toBeNull();
       }
-      expect(beforeSend({ message: 'err-over-cap' })).toBeNull();
+      expect(await beforeSend({ message: 'err-over-cap' })).toBeNull();
     } finally {
       samplePassSpy.mockRestore();
     }
@@ -607,7 +646,7 @@ describe('@openmotion/observability/browser', () => {
     expect(sdk.flush).toHaveBeenCalledWith(500);
   });
 
-  it('groups initial bundles by clean URL and limits failures to three per page before the Lens quota', () => {
+  it('groups initial bundles by clean URL and limits failures to three per page before the Lens quota', async () => {
     const { sdk, getOptions } = createFakeSdk();
     const shell = document.createElement('div');
     shell.innerHTML = `
@@ -620,7 +659,7 @@ describe('@openmotion/observability/browser', () => {
     document.body.append(shell);
     try {
       initBrowserObservability({ sdk, config: { dsn: TEST_DSN, environment: 'test', tracesSampleRate: 0 } });
-      const send = getOptions()!.beforeSend as (event: Record<string, unknown>) => Record<string, unknown> | null;
+      const send = getOptions()!.beforeSend as (event: Record<string, unknown>) => Promise<Record<string, unknown> | null>;
       const resource = (tag: string, url: string, status?: string) => send({
         exception: { values: [{ type: 'ResourceLoadError' }] },
         tags: { error_source: 'resource_load', resource_tag: tag, http_status: status },
@@ -628,25 +667,25 @@ describe('@openmotion/observability/browser', () => {
       });
       shell.insertAdjacentHTML('beforeend', '<link rel="preload" as="style" href="/editor-assets/later.css">');
       for (const path of ['next.js', 'later.css', 'genre-casual.webp', 'codex-mark.svg']) {
-        expect(resource('link', '/editor-assets/' + path)).toBeNull();
+        expect(await resource('link', '/editor-assets/' + path)).toBeNull();
       }
-      expect(resource('img', '/design-system/providers/logo.svg')).toBeNull();
-      expect(resource('img', '/editor-assets/boot.js')).toBeNull();
-      expect(resource('script', 'https://external.example/editor-assets/boot.js')).toBeNull();
-      expect(resource('script', '/editor-assets/main.css')).toBeNull();
+      expect(await resource('img', '/design-system/providers/logo.svg')).toBeNull();
+      expect(await resource('img', '/editor-assets/boot.js')).toBeNull();
+      expect(await resource('script', 'https://external.example/editor-assets/boot.js')).toBeNull();
+      expect(await resource('script', '/editor-assets/main.css')).toBeNull();
       const main = location.origin + '/editor-assets/main.js';
-      expect(resource('link', main + '?v=1#part', '503')).toMatchObject({
+      expect(await resource('link', main + '?v=1#part', '503')).toMatchObject({
         fingerprint: ['studio-bundle', main],
         exception: { values: [{ type: 'StudioBundleLoadError' }] },
         tags: { resource_url: main, http_status: '503' },
         extra: { url: main },
       });
-      for (let i = 0; i < 55; i++) expect(resource('script', main + '?v=' + i)).toBeNull();
-      expect(resource('script', '/editor-assets/boot.js')).not.toBeNull();
-      expect(resource('link', '/editor-assets/main.css')).not.toBeNull();
-      expect(resource('link', '/editor-assets/page.css')).toBeNull();
-      expect(send({ tags: { error_source: 'http_client', http_status: '502' } })).not.toBeNull();
-      expect(send({ message: 'ordinary exception' })).not.toBeNull();
+      for (let i = 0; i < 55; i++) expect(await resource('script', main + '?v=' + i)).toBeNull();
+      expect(await resource('script', '/editor-assets/boot.js')).not.toBeNull();
+      expect(await resource('link', '/editor-assets/main.css')).not.toBeNull();
+      expect(await resource('link', '/editor-assets/page.css')).toBeNull();
+      expect(await send({ tags: { error_source: 'http_client', http_status: '502' } })).not.toBeNull();
+      expect(await send({ message: 'ordinary exception' })).not.toBeNull();
     } finally {
       shell.remove();
     }
@@ -824,7 +863,7 @@ describe('@openmotion/observability/browser', () => {
     }
   });
 
-  it('scopes error_boundary to the boundary capture so subsequent stackless noise is still dropped', () => {
+  it('scopes error_boundary to the boundary capture so subsequent stackless noise is still dropped', async () => {
     const { sdk, getOptions } = createFakeSdk();
     const globalTags: Record<string, string | undefined> = {};
     let activeScopeTags: Record<string, string | undefined> | null = null;
@@ -847,20 +886,20 @@ describe('@openmotion/observability/browser', () => {
       }
     }) as unknown as SentryBrowserSdkLike['withScope'];
 
-    const sendThroughBeforeSend = (event: Record<string, unknown>) => {
+    const sendThroughBeforeSend = async (event: Record<string, unknown>) => {
       const mergedTags: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(activeScopeTags ?? globalTags)) {
         if (v !== undefined) mergedTags[k] = v;
       }
-      const beforeSend = getOptions()!.beforeSend as (ev: Record<string, unknown>) => Record<string, unknown> | null;
+      const beforeSend = getOptions()!.beforeSend as (ev: Record<string, unknown>) => Promise<Record<string, unknown> | null>;
       const eventTags = event.tags as Record<string, unknown> | undefined;
-      const result = beforeSend({ ...event, tags: eventTags ? { ...mergedTags, ...eventTags } : mergedTags });
+      const result = await beforeSend({ ...event, tags: eventTags ? { ...mergedTags, ...eventTags } : mergedTags });
       if (result) emitted.push(result);
       return result;
     };
 
     sdk.captureReactException = vi.fn((error: Error) => {
-      sendThroughBeforeSend({ exception: { values: [{ type: error.name, value: error.message }] } });
+      void sendThroughBeforeSend({ exception: { values: [{ type: error.name, value: error.message }] } });
       return 'react-scoped-1';
     }) as unknown as SentryBrowserSdkLike['captureReactException'];
 
@@ -875,15 +914,15 @@ describe('@openmotion/observability/browser', () => {
     expect(
       captureReactBoundaryError(new TypeError('Failed to fetch'), { componentStack: '\n in Studio' }, 'StudioErrorBoundary'),
     ).toBe('react-scoped-1');
-    expect(emitted).toHaveLength(1);
+    await vi.waitFor(() => expect(emitted).toHaveLength(1));
     expect((emitted[0]?.tags as Record<string, unknown>)?.error_boundary).toBe('StudioErrorBoundary');
     expect(globalTags.error_boundary).toBeUndefined();
 
     // 2. Subsequent unrelated stackless noise must NOT inherit error_boundary and must be dropped.
-    expect(sendThroughBeforeSend({ message: 'Script error.' })).toBeNull();
-    expect(sendThroughBeforeSend({ message: 'Non-Error promise rejection captured with value: undefined' })).toBeNull();
-    expect(sendThroughBeforeSend({ exception: { values: [{ type: 'TypeError', value: 'Failed to fetch' }] } })).toBeNull();
-    expect(sendThroughBeforeSend({ exception: { values: [{ type: 'QuotaExceededError', value: 'Quota exceeded' }] } })).toBeNull();
+    expect(await sendThroughBeforeSend({ message: 'Script error.' })).toBeNull();
+    expect(await sendThroughBeforeSend({ message: 'Non-Error promise rejection captured with value: undefined' })).toBeNull();
+    expect(await sendThroughBeforeSend({ exception: { values: [{ type: 'TypeError', value: 'Failed to fetch' }] } })).toBeNull();
+    expect(await sendThroughBeforeSend({ exception: { values: [{ type: 'QuotaExceededError', value: 'Quota exceeded' }] } })).toBeNull();
     expect(emitted).toHaveLength(1);
   });
 
@@ -1019,7 +1058,7 @@ describe('@openmotion/observability/browser', () => {
     }
   });
 
-  it('overrides stale transition scope product_domain in beforeSend using live pathname and tracks lazy-boot context', () => {
+  it('overrides stale transition scope product_domain in beforeSend using live pathname and tracks lazy-boot context', async () => {
     const { sdk, getOptions } = createFakeSdk();
     vi.stubGlobal('location', new URL('https://open-design.ai/studios/game'));
     try {
@@ -1028,15 +1067,15 @@ describe('@openmotion/observability/browser', () => {
         config: { dsn: TEST_DSN, environment: 'production', tracesSampleRate: 0 },
       });
       // Simulate stale scope tag from previous route during startRouteTransition chunk load.
-      const beforeSend = getOptions()!.beforeSend as (event: Record<string, unknown>) => Record<string, unknown> | null;
-      const chunkErr = beforeSend({
-        message: 'ChunkLoadError',
+      const beforeSend = getOptions()!.beforeSend as (event: Record<string, unknown>) => Promise<Record<string, unknown> | null>;
+      const chunkErr = await beforeSend({
+        message: 'ChunkLoadError game',
         tags: { product_domain: 'opentv' },
       });
       expect((chunkErr?.tags as Record<string, unknown>)?.product_domain).toBe('game');
 
       // Explicit boundary event (e.g. KeepAlive background tv crash) keeps its boundary-derived domain.
-      const bgCrash = beforeSend({
+      const bgCrash = await beforeSend({
         message: 'StudioRenderError',
         tags: { error_boundary: 'RouteErrorBoundary', product_domain: 'opentv' },
       });
@@ -1044,26 +1083,26 @@ describe('@openmotion/observability/browser', () => {
 
       // Navigating from a domain route to an explicit platform route clears stale domain tags too.
       vi.stubGlobal('location', new URL('https://open-design.ai/explore'));
-      const exploreTransition = beforeSend({
-        message: 'ChunkLoadError',
+      const exploreTransition = await beforeSend({
+        message: 'ChunkLoadError explore',
         tags: { product_domain: 'game' },
       });
       expect((exploreTransition?.tags as Record<string, unknown>)?.product_domain).toBe('platform');
       vi.stubGlobal('location', new URL('https://open-design.ai/settings/mcp'));
-      const settingsTransition = beforeSend({
-        message: 'ChunkLoadError',
+      const settingsTransition = await beforeSend({
+        message: 'ChunkLoadError settings',
         tags: { product_domain: 'game' },
       });
       expect((settingsTransition?.tags as Record<string, unknown>)?.product_domain).toBe('platform');
       vi.stubGlobal('location', new URL('https://open-design.ai/odi'));
-      const odiTransition = beforeSend({
-        message: 'ChunkLoadError',
+      const odiTransition = await beforeSend({
+        message: 'ChunkLoadError odi',
         tags: { product_domain: 'game' },
       });
       expect((odiTransition?.tags as Record<string, unknown>)?.product_domain).toBe('agent');
       vi.stubGlobal('location', new URL('https://open-design.ai/channels'));
-      const channelsTransition = beforeSend({
-        message: 'ChunkLoadError',
+      const channelsTransition = await beforeSend({
+        message: 'ChunkLoadError channels',
         tags: { product_domain: 'game' },
       });
       expect((channelsTransition?.tags as Record<string, unknown>)?.product_domain).toBe('platform');

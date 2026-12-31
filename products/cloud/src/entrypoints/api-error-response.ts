@@ -5,6 +5,9 @@ import { isCloudError } from '../contracts/errors.ts';
 
 export function apiErrorResponse(error: unknown, c: Context): Response | undefined {
   if (isCloudError(error)) {
+    if (error.code === 'EXPORT_FAILURE_COOLDOWN') {
+      c.header('Retry-After', String(error.details?.retryAfterSeconds));
+    }
     return c.json(error.toJSON(), error.status as ContentfulStatusCode);
   }
   if (error instanceof HTTPException && error.status >= 400 && error.status < 500) {

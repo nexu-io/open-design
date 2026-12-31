@@ -1,4 +1,5 @@
-import { lazy, Suspense, type ChangeEvent, type ClipboardEvent, type DragEvent, type RefObject } from 'react';
+import { lazyWithChunkReload } from '../utils/chunkReload';
+import { Suspense, type ChangeEvent, type ClipboardEvent, type DragEvent, type RefObject } from 'react';
 import { Button } from 'open-design-ui/button';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem } from '../components/ui/Menu';
@@ -11,7 +12,7 @@ import type { UploadedSeedReference } from './adsStudioSeed';
 import { reportAdsComposerV2Click } from './adsTracking';
 import type { CuratedAdTemplate } from './curatedAdTemplates';
 
-const LazyStudioLauncherModelPicker = lazy(loadStudioLauncherModelPicker);
+const LazyStudioLauncherModelPicker = lazyWithChunkReload(loadStudioLauncherModelPicker, { viteOnly: true });
 
 export type HeroAgentSelection = NonNullable<SuperAgentHandoffPayload['agentSelection']>;
 

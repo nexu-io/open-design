@@ -17,9 +17,13 @@ import { I18nProvider, translate, type Locale } from '../i18n/I18n';
 import * as assetClient from '../motion/assetClient';
 import { invalidateGatewayCache } from '../motion/gatewayClient';
 import { dispatchPrivateAccountChanged } from '../motion/swrCache';
+import * as chunkLoadRecovery from '../utils/chunkLoadRecovery';
 import { makeSampleRun } from './workflowAppRun.fixture';
 import { WorkflowAppPage } from './WorkflowAppPage';
-import { buildExportTreePreview, estimateDraftBatch, runPricingPreset, turnaroundUnitUsd } from './dramaAdHelpers';
+import { buildExportTreePreview } from './dramaAdHelpers';
+import { flashCatalog, flashModel, rates, videoCatalog, withQuotes } from './workflowAppQuotes.fixture';
+
+vi.mock('./useDramaQuotes', async () => ({ useDramaQuotes: (await import('./workflowAppQuotes.fixture')).useDramaQuotes }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -33,6 +37,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  rates.delete(flashModel);
   act(() => root.unmount());
   container.remove();
   vi.useRealTimers();
@@ -43,7 +48,7 @@ afterEach(() => {
 
 const dramaRunsPath = workflowAppsApiPath('/drama-ad/runs');
 const confirmPath = `${dramaRunsPath}/run_test_001/confirm`;
-const queue = () => container.querySelector('section[aria-label="24h Production Queue"]');
+const queue = () => container.querySelector('section[aria-label="Production Queue"]');
 const stage = () => container.querySelector('section[aria-label="Stage & Delivery"]');
 
 // Vitest omits CSS imports. Exercise the layout rules on the rendered workbench.
@@ -65,6 +70,12 @@ function button(text: string, scope: Element = container) {
   const match = Array.from(scope.querySelectorAll('button')).find((b) => b.textContent?.includes(text));
   expect(match, text).toBeDefined();
   return match!;
+}
+
+function toggleAutoVideo(intake: Element, enabled: boolean) {
+  const checkbox = intake.querySelector<HTMLInputElement>('.od-wa-skip-review input[type="checkbox"]')!;
+  expect(checkbox.checked).toBe(!enabled);
+  checkbox.click();
 }
 
 function withFinalVideo(run: WorkflowAppRunRecord): WorkflowAppRunRecord {
@@ -134,6 +145,7 @@ async function renderWorkbench(
       </I18nProvider>,
     );
   });
+  await act(async () => { await vi.dynamicImportSettled(); });
   return { requests, server };
 }
 
@@ -173,11 +185,13 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const run = makeSampleRun({ status: 'cancelled', currentStep: 'cancelled' });
     const saved = { ...run, input: { ...run.input, modelPresetId: 'magi2' } };
     await renderWorkbench([saved], undefined, locale);
-    await act(async () => button(translate(locale, '24h Queue')).click());
     const card = button(run.title, container.querySelector('#od-wa-queue')!);
     expect(card.querySelector('.od-wa-tag')?.textContent).toBe(status);
     expect(card.querySelector('.od-wa-q-meta')?.textContent).toBe([status, clips, model].join(' · '));
-    await act(async () => card.click());
+    await act(async () => {
+      card.click();
+      await vi.dynamicImportSettled();
+    });
     const stageText = container.querySelector('.od-wa-stage')?.textContent;
     expect(stageText).toContain(status);
     expect(stageText).not.toContain('cancelled');
@@ -202,16 +216,14 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     await renderWorkbench([run], url => url === `${dramaRunsPath}/${run.runId}/cancel`
       ? Response.json({ code: 'VERSION_CONFLICT', error: 'Run abc is already cancelled' }, { status: 409 })
       : undefined, 'zh-CN');
-    await act(async () => button('24h 排产队列').click());
-    await act(async () => button(run.title).click());
-    await act(async () => button('成片', container.querySelector('.od-wa-stage')!).click());
+    expect(container.querySelector('.od-wa-stage .od-wa-tabs-list')).toBeNull();
     await act(async () => button('取消任务').click());
     expect(document.body.textContent).toContain('任务已变更，请刷新队列查看最新状态。');
     expect(document.body.textContent).not.toContain('already cancelled');
   });
 
-  it('starts with one blank script and keeps the queue and review closed until requested', async () => {
-    const { requests } = await renderWorkbench();
+  it('shows all three panels from the empty state through submission and review', async () => {
+    const { requests } = await renderWorkbench([], withQuotes);
     const intake = container.querySelector('section[aria-label="Script Intake"]')!;
     const editor = intake.querySelector('textarea')!;
     const submit = button('Generate turnarounds & queue');
@@ -219,9 +231,15 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(intake.textContent).not.toContain('4 samples');
     expect(editor.value).toBe('');
     expect(submit.disabled).toBe(true);
-    expect(button('24h Queue').getAttribute('aria-expanded')).toBe('false');
-    expect(queue()).toBeNull();
-    expect(stage()).toBeNull();
+    const panels = container.querySelectorAll<HTMLElement>('main.od-wa-workbench > section');
+    expect(panels).toHaveLength(3);
+    expect(panels[0]).toBe(intake);
+    expect(panels[1]).toBe(queue());
+    expect(panels[2]).toBe(stage());
+    expect(queue()!.querySelector('.od-wa-q-card')).toBeNull();
+    expect(stage()?.textContent).toContain('Add scripts to the production queue');
+    expect(container.querySelector('.od-wa-topbar')?.textContent).not.toMatch(/Production Queue|Continue writing/);
+    expect(stage()?.querySelector('button[aria-label="Close"]')).toBeNull();
 
     const dialogue = 'Girl: Test\nAlien: Ready';
     await enterDialogue(editor, dialogue);
@@ -230,24 +248,40 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     await act(async () => submit.click());
     const request = requests.mock.calls.find(([url, init]) => url === dramaRunsPath && init?.method === 'POST');
     expect(JSON.parse(String(request?.[1]?.body)).items).toMatchObject([{ script: dialogue }]);
-    expect(button('24h Queue').getAttribute('aria-expanded')).toBe('true');
     expect(queue()?.textContent).toContain('Approve all');
-    expect(stage()).toBeNull();
-
-    await act(async () => button('24h Queue').click());
-    expect(queue()).toBeNull();
-    expect(container.querySelector<HTMLTextAreaElement>('section[aria-label="Script Intake"] textarea')?.value).toBe(dialogue);
-
-    await act(async () => button('24h Queue').click());
-    await act(async () => button('Alien & Crispy Yam Chips', queue()!).click());
+    expect(queue()?.querySelector('.od-wa-q-card-active')?.textContent).toContain('Alien & Crispy Yam Chips');
     expect(stage()?.textContent).toContain('Alien & Crispy Yam Chips');
+    expect(stage()?.querySelector('button[aria-label="Close"]')).toBeNull();
+    expect(editor.value).toBe(dialogue);
+    const nextScript = 'Girl: Writing the next script';
+    await enterDialogue(editor, nextScript);
     requests.mockClear();
     await act(async () => button('Confirm & render', stage()!).click());
     expectOwnedPost(requests, confirmPath);
+    expect(intake.querySelector('textarea')?.value).toBe(nextScript);
+    expect(queue()?.querySelector('.od-wa-q-card-active')?.textContent).toContain('Alien & Crispy Yam Chips');
+    expect(stage()?.querySelector('.od-wa-shots-grid')).not.toBeNull();
+    for (const panel of panels) expect(panel.isConnected).toBe(true);
+  });
+
+  it('adds a submission to the queue without replacing the video being reviewed', async () => {
+    const history = withFinalVideo(makeSampleRun({ runId: 'earlier', title: 'Earlier result' }));
+    await renderWorkbench([history], withQuotes);
+    const player = stage()!.querySelector('video')!;
+    expect(player.getAttribute('src')).toBe(workflowAssetContentPath(history.runId, 'final'));
+    const editor = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Script Intake"]')!;
+    await enterDialogue(editor, 'Girl: Test\nAlien: Ready');
+    await act(async () => button('Generate turnarounds & queue').click());
+    expect(queue()!.querySelectorAll('.od-wa-q-card')).toHaveLength(2);
+    expect(queue()!.querySelector('.od-wa-q-card-active')?.textContent).toContain(history.title);
+    expect(stage()!.querySelector('video')).toBe(player);
+    await act(async () => button('Alien & Crispy Yam Chips', queue()!).click());
+    expect(stage()?.querySelector('.od-wa-render-button')).not.toBeNull();
+    expect(editor.value).toBe('Girl: Test\nAlien: Ready');
   });
 
   it('defaults to valid script timing even with dense dialogue and sends an explicit opt-out', async () => {
-    const { requests } = await renderWorkbench();
+    const { requests } = await renderWorkbench([], withQuotes);
     const intake = container.querySelector('section[aria-label="Script Intake"]')!;
     const editor = intake.querySelector('textarea')!;
     const script = [
@@ -277,7 +311,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
   });
 
   it('keeps original timing per script and rechecks model compatibility when it changes', async () => {
-    const { requests } = await renderWorkbench([], videoCatalog);
+    const { requests } = await renderWorkbench([], withQuotes);
     const intake = container.querySelector('section[aria-label="Script Intake"]')!;
     const editor = intake.querySelector('textarea')!;
     const timing = () => intake.querySelector<HTMLInputElement>('.od-wa-editor-foot input[type="checkbox"]');
@@ -308,7 +342,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(items[1]).toMatchObject({ script: '旅客：再见。', timingMode: 'smart' });
   });
 
-  it('estimates eligible untimed Chinese dialogue with the template minimum of five scenes and 45 seconds', async () => {
+  it('estimates untimed Chinese dialogue from speech rather than forcing a minimum ad length', async () => {
     await renderWorkbench();
     const intake = container.querySelector('section[aria-label="Script Intake"]')!;
     const dialogue = [31, 31, 38, 37, 18, 17].map((length, i) =>
@@ -316,16 +350,17 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     );
     await enterDialogue(intake.querySelector('textarea')!, dialogue.join('\n'));
     const summary = intake.querySelector('.od-wa-editor-foot')!;
-    expect(summary.textContent).toContain('≈ Clips: 5 · 45s');
+    expect(summary.textContent).toContain('≈ Clips: 4 · 33s');
     expect(summary.textContent).not.toContain('Use original timing');
   });
 
   it('previews script sections, speaker turns and timed clips, and reprices selected scripts on edit', async () => {
-    await renderWorkbench();
+    await renderWorkbench([], withQuotes);
     const intake = container.querySelector('section[aria-label="Script Intake"]')!;
     const editor = intake.querySelector('textarea')!;
     const summary = () => intake.querySelector('.od-wa-editor-foot')?.textContent;
     const estimate = () => intake.querySelector('.od-wa-pane-foot')?.textContent;
+    await selectVideo('Seedance 2.6');
     await enterDialogue(editor, '（1）12S\n画面：站台\n店主：上车了吗？\n（2）15S\n旅客：到了。\n（3）6秒\n旁白：下一站。');
     expect(summary()).toContain('The AI director identifies the cast during storyboarding.');
     expect(summary()).not.toMatch(/店主|旅客|旁白|画面/);
@@ -343,7 +378,9 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     await enterDialogue(editor, 'An open-ended description with no speaker cues.');
     expect(summary()).toContain('The director will plan the clips and timing.');
     expect(summary()).not.toMatch(/dialogue turns/i);
-    expect(estimate()).toContain('Est. video: $0.59 · Total: $0.67');
+    expect(estimate()).toContain('No video estimate for Seedance 2.6.');
+    expect(estimate()).not.toContain('Total:');
+    expect(intake.querySelector('.od-wa-est-usd')?.textContent).toBe('$0.08');
 
     await enterDialogue(editor, '（1）4秒\n售票员：这段台词在指定的时间以内很难以自然语速完整地读完。');
     expect(summary()).toContain('Clips: 1 · 4s');
@@ -360,7 +397,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     await enterDialogue(editor, '（1）6秒\n售票员：下一站。');
     expect(summary()).toContain('Clips: 1 · 6s');
     expect(summary()).not.toContain('recommended');
-    await act(async () => button('Full auto 24h', intake).click());
+    await act(async () => toggleAutoVideo(intake, true));
     expect(estimate()).toContain('$0.36');
     await act(async () => intake.querySelector<HTMLElement>('[aria-label="Select script Script 1"]')!.click());
     expect(estimate()).toContain('$0.11');
@@ -388,37 +425,20 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
   it('uses the saved shots and run model at review, and never counts pending clips as rendering', async () => {
     const run = makeSampleRun();
     const saved = { ...run, input: { ...run.input, videoModel: 'magi-2' } };
-    await renderWorkbench([saved]);
-    await act(async () => button('24h Queue').click());
+    await renderWorkbench([saved], withQuotes);
     expect(queue()?.textContent).toContain('Clips: 2 · 13s');
-    await act(async () => button(saved.title, queue()!).click());
     expect(button('Confirm & render', stage()!).textContent).toContain('Clips: 2 · 13s · Est. $0.22');
     await act(async () => button('Shots', stage()!).click());
     expect(stage()?.textContent).toContain('Clips: 2 · 13s');
-    expect(stage()?.textContent).not.toContain('rendering');
-    expect(stage()?.textContent).not.toContain('Queued');
-    expect(stage()?.textContent).not.toContain('Reroll');
+    const plannedShots = stage()!.querySelectorAll('.od-wa-planned-shot');
+    expect(plannedShots).toHaveLength(2);
+    for (const shot of plannedShots) {
+      expect(shot.textContent).not.toMatch(/rendering|Queued|Reroll/);
+      expect(shot.querySelector('button')).toBeNull();
+    }
     expect(stage()?.querySelector('.od-wa-shot-progress')).toBeNull();
     expect(stage()?.querySelector('.od-wa-shots-progress')).toBeNull();
     expect(buildExportTreePreview(saved, ['raw_clips'], key => key)).toContain('01.mp4 .. 02.mp4');
-  });
-
-  it('uses workspace rates for known models only and handles scripts without a local shot plan', () => {
-    const run = makeSampleRun();
-    const custom = { ...DRAMA_AD_MODEL_PRESETS[0], shotUsd: 0.24, videoUsd: 1, castUsd: 0.10 };
-    expect(runPricingPreset(run, [custom])).toEqual(custom);
-    expect(runPricingPreset({ ...run, input: { ...run.input, videoModel: 'unpriced' } }, [custom])).toBeUndefined();
-    expect(turnaroundUnitUsd(undefined, [custom])).toBe(0.10);
-    expect(turnaroundUnitUsd(undefined, [custom, DRAMA_AD_MODEL_PRESETS[1]])).toBeUndefined();
-    expect(turnaroundUnitUsd(undefined, [])).toBeUndefined();
-    expect(turnaroundUnitUsd(undefined, [{ ...custom, castUsd: 0 }])).toBe(0);
-    const batch = estimateDraftBatch(custom, [2, 0], 'confirm_turnaround');
-    expect(batch.stageNowUsd).toBeCloseTo(0.20);
-    expect(batch.remainingAfterApprovalUsd).toBeCloseTo(1.48);
-    expect(batch.totalUsd).toBeCloseTo(1.68);
-    const auto = estimateDraftBatch(custom, [2, 0], 'auto');
-    expect(auto.stageNowUsd).toBeCloseTo(batch.totalUsd);
-    expect(auto.remainingAfterApprovalUsd).toBe(0);
   });
 
   it('keeps an oversized import editable and blocks submission until the selection fits', async () => {
@@ -441,7 +461,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
   });
 
   it('imports one file as separately editable scripts and submits them in document order', async () => {
-    const { requests } = await renderWorkbench();
+    const { requests } = await renderWorkbench([], withQuotes);
     const intake = container.querySelector('section[aria-label="Script Intake"]')!;
     const input = intake.querySelector<HTMLInputElement>('input[type="file"]')!;
     const files = new DataTransfer();
@@ -471,7 +491,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
   it('reserves the action directly below the sheet when a manually opened run reaches review', async () => {
     const queued = makeSampleRun({ status: 'queued', currentStep: 'plan' });
     const { server, requests } = await renderWorkbench([queued]);
-    await act(async () => button('24h Queue').click());
     await act(async () => button(queued.title, queue()!).click());
     expect(stage()?.querySelector('.od-wa-render-button')).toBeNull();
     server.runs = [makeSampleRun()];
@@ -487,6 +506,10 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(getComputedStyle(card).gridTemplateRows).toBe('auto minmax(0, 1fr) auto');
     expect(getComputedStyle(preview).minHeight).toBe('0');
     await act(async () => confirm.click());
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('Estimate unavailable');
+    expect(requests.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+    await act(async () => button('Confirm and generate', dialog).click());
     expectOwnedPost(requests, confirmPath);
     expect(stage()?.querySelector('.od-wa-render-button')).toBeNull();
   });
@@ -497,8 +520,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const characters = [{ name: '小雨', appearance: '短发', wardrobe: '蓝色外套' }];
     const plan = { title: queued.title, visualStyle: 'Film', characters, beats: [], srt: '' };
     const { server } = await renderWorkbench([queued, previous]);
-    await act(async () => button('24h Queue').click());
-    await act(async () => button(queued.title, queue()!).click());
     server.runs = [makeSampleRun({ state: { ...queued.state, plan } }), previous];
     await act(async () => queue()!.querySelector<HTMLButtonElement>('button[aria-label="Refresh"]')!.click());
     expect(button('Confirm & render', stage()!).textContent).toContain('Clips: 2 · 13s');
@@ -507,13 +528,13 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(stage()?.textContent).not.toMatch(/Cast:|小雨/);
   });
 
-  it('opens the final video once for a newly completed personal run while the queue stays closed', async () => {
+  it('keeps the selected result and script in place while other jobs finish or the queue refreshes', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     const mine = makeSampleRun({ status: 'running', currentStep: 'shots' });
-    const teammate = { ...mine, runId: 'team', userId: 'user-2' };
+    const teammate = { ...mine, runId: 'team', userId: 'user-2', title: 'Team result' };
     const noVideo = { ...mine, runId: 'no-video' };
-    const history = withFinalVideo({ ...mine, runId: 'history' });
+    const history = withFinalVideo({ ...mine, runId: 'history', title: 'Earlier result' });
     const { server, requests } = await renderWorkbench([history, teammate, noVideo, mine]);
     const poll = async () => {
       requests.mockClear();
@@ -521,23 +542,30 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       expect(requests).toHaveBeenCalledWith(expect.stringContaining(`${dramaRunsPath}?`), expect.anything());
       expect(requests).not.toHaveBeenCalledWith(workflowAppsApiPath('/drama-ad/bootstrap'), expect.anything());
     };
-    expect(queue()).toBeNull();
-    expect(stage()).toBeNull();
+    const editor = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Script Intake"]')!;
+    const draft = 'Host: Keep this draft while other runs finish.';
+    await enterDialogue(editor, draft);
+    const currentVideo = () => stage()?.querySelector('video')?.getAttribute('src');
+    const historyUrl = workflowAssetContentPath(history.runId, 'final');
+    expect(currentVideo()).toBe(historyUrl);
 
     server.runs = [history, withFinalVideo(teammate), { ...noVideo, status: 'succeeded' }, mine];
     await poll();
-    expect(stage()).toBeNull();
+    expect(currentVideo()).toBe(historyUrl);
 
-    server.runs = [history, withFinalVideo(teammate), withFinalVideo(mine)];
+    server.runs = [withFinalVideo(mine), history, withFinalVideo(teammate)];
     await poll();
-    expect(queue()).toBeNull();
-    expect(stage()?.querySelector('video')?.getAttribute('src')).toBe(workflowAssetContentPath(mine.runId, 'final'));
+    expect(currentVideo()).toBe(historyUrl);
+    expect(queue()?.querySelector('.od-wa-q-card-active')?.textContent).toContain(history.title);
+    await act(async () => button(mine.title, queue()!).click());
+    expect(currentVideo()).toBe(workflowAssetContentPath(mine.runId, 'final'));
+    expect(stage()?.querySelector('button[aria-label="Close"]')).toBeNull();
+    expect(editor.value).toBe(draft);
 
-    await act(async () => stage()!.querySelector<HTMLButtonElement>('button[aria-label="Close"]')!.click());
-    expect(stage()).toBeNull();
-    await act(async () => button('24h Queue').click());
+    await act(async () => button(history.title, queue()!).click());
     await act(async () => queue()!.querySelector<HTMLButtonElement>('button[aria-label="Refresh"]')!.click());
-    expect(stage()).toBeNull();
+    expect(currentVideo()).toBe(historyUrl);
+    expect(container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Script Intake"]')?.value).toBe(draft);
   });
 
   it.each([
@@ -545,6 +573,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     { grantOnly: true, ordinary: true, expected: 'ordinary' },
     { grantOnly: true, ordinary: false, expected: null },
   ])('checks workflow image funding with grantOnly=$grantOnly and ordinary=$ordinary', async ({ grantOnly, ordinary, expected }) => {
+    const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
     const { requests } = await renderWorkbench([], url => {
       if (grantOnly && (url.includes('/models/status') || url.includes('/models/capabilities'))) {
         return Response.json({
@@ -583,35 +612,13 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     await act(async () => submitButton.click());
 
     if (!expected) {
+      expect(open).toHaveBeenCalled();
       expect(requests.mock.calls.some(([url, init]) => url === dramaRunsPath && init?.method === 'POST')).toBe(false);
       return;
     }
     const post = expectOwnedPost(requests, dramaRunsPath);
     expect(JSON.parse(String(post?.body))).toMatchObject({ imageModel: expected, videoModel: 'magi-2' });
   });
-
-  function videoCatalog(url: string, includePhotoModel = false) {
-    const base = { provider: 'opendesign', modality: 'video', mode: 'text-to-video', source: 'live', maxInputImages: 4 };
-    if (url.includes('/models/status') || url.includes('/models/capabilities')) {
-      return Response.json({
-        providers: [{ id: 'opendesign', available: true, enabled: true, configured: true, credentialSource: 'environment', mediaEntitlement: 'included', plan: 'pro' }],
-        agents: [], routes: {}, capabilities: [],
-      });
-    }
-    if (url.includes('/models/catalog') || /\/models(?:\?|$)/.test(url)) {
-      return Response.json({ mode: 'opendesign', models: [
-        ...(includePhotoModel ? [{
-          ...base, id: 'opendesign:seedream-5.0-flash', modelId: 'seedream-5.0-flash', label: 'Seedream',
-          modality: 'image', mode: 'text-to-image', supportsImageReference: true,
-        }] : []),
-        { ...base, id: 'opendesign:magi-2', modelId: 'magi-2', label: 'Magi 2', nativeOptions: { durations: [4, 5] } },
-        { ...base, id: 'opendesign:doubao-seedance-2-6-261215', modelId: 'doubao-seedance-2-6-261215', label: 'Seedance 2.6', nativeOptions: { durations: [4, 5, 6, 7, 8, 9, 10] } },
-        { ...base, id: 'opendesign:frame', modelId: 'frame', label: 'Frame only', nativeOptions: { image_roles: ['first_frame'] } },
-        { ...base, id: 'opendesign:single', modelId: 'single', label: 'One reference', maxInputImages: 1, nativeOptions: { image_roles: ['reference'] } },
-        { ...base, id: 'opendesign:flash', modelId: 'doubao-seedance-2-5-flash-261115', label: 'Adaptive Flash', nativeOptions: { ratios: ['9:16', 'adaptive'], image_roles: ['reference'] } },
-      ] });
-    }
-  }
 
   function productAsset(id = 'v1') {
     return {
@@ -623,7 +630,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     };
   }
 
-  async function chooseFile(file: File, selector = 'input[accept*="image/jpeg"]') {
+  async function chooseFile(file: File, selector = '.od-wa-product-photo input[accept*="image/jpeg"]') {
     const input = container.querySelector<HTMLInputElement>(selector)!;
     const files = new DataTransfer();
     files.items.add(file);
@@ -635,8 +642,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
 
   it('lets the intake grow above the estimate and opens both model menus outside the photo draft scroller', async () => {
     vi.spyOn(assetClient, 'uploadLibraryAsset').mockResolvedValue(productAsset());
-    await renderWorkbench([], (url) => videoCatalog(url, true));
-    await act(async () => button('24h Queue').click());
+    await renderWorkbench([], withQuotes);
     await chooseFile(new File(['脚本1：早餐铺\n店主：开门了。\n脚本2：花店\n店主：花到了。'], 'shops.txt'), 'input[accept*=".docx"]');
     await chooseFile(new File(['image'], 'product_pouch.png', { type: 'image/png' }));
     applyWorkbenchStyles();
@@ -645,8 +651,8 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(scroll.querySelector('.od-wa-product-thumb')).toBeTruthy();
     expect(scroll.nextElementSibling).toBe(intake.querySelector('.od-wa-pane-foot'));
     expect(getComputedStyle(intake).height).not.toContain('640px');
-    expect(getComputedStyle(intake).maxHeight).toContain('100%');
-    expect(getComputedStyle(scroll).flexBasis).toBe('auto');
+    expect(getComputedStyle(intake).minHeight).toBe('0');
+    expect(getComputedStyle(scroll).minHeight).toBe('0');
     expect(getComputedStyle(scroll).overflowY).toBe('auto');
 
     const triggers = scroll.querySelectorAll<HTMLButtonElement>('button[aria-label="Generation model"]');
@@ -665,7 +671,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
   it('keeps an in-flight product photo on the first imported script even after switching drafts', async () => {
     let finish!: (asset: ReturnType<typeof productAsset>) => void;
     vi.spyOn(assetClient, 'uploadLibraryAsset').mockReturnValue(new Promise((resolve) => { finish = resolve; }));
-    const { requests } = await renderWorkbench([], (url) => videoCatalog(url, true));
+    const { requests } = await renderWorkbench([], withQuotes);
     await chooseFile(new File(['image'], 'bun.jpg', { type: 'image/jpeg' }));
     await chooseFile(new File(['脚本1：早餐铺\n店主：开门了。\n脚本2：花店\n店主：花到了。'], 'shops.txt'), 'input[accept*=".docx"]');
     const submit = button('Generate turnarounds & queue');
@@ -689,7 +695,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       .mockRejectedValueOnce(new Error('Upload failed'))
       .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }))
       .mockResolvedValue(productAsset('v2'));
-    await renderWorkbench([], (url) => videoCatalog(url, true));
+    await renderWorkbench([], withQuotes);
     await enterDialogue(container.querySelector('textarea')!, '店主：开门了。');
     const submit = button('Generate turnarounds & queue');
     await chooseFile(new File(['gif'], 'product.gif', { type: 'image/gif' }));
@@ -719,7 +725,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
 
   it('accepts one video reference for the template cast sheet while keeping the photo for turnaround generation', async () => {
     vi.spyOn(assetClient, 'uploadLibraryAsset').mockResolvedValue(productAsset());
-    const { requests } = await renderWorkbench([], (url) => videoCatalog(url, true));
+    const { requests } = await renderWorkbench([], withQuotes);
     const editor = container.querySelector('textarea')!;
     await enterDialogue(editor, commerceSampleScript);
     await chooseFile(new File(['image'], 'product.png', { type: 'image/png' }));
@@ -763,7 +769,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
   }
 
   it('quotes shorter clips after a manual model change and waits for approval before sending the original script', async () => {
-    const { requests } = await renderWorkbench([], videoCatalog);
+    const { requests } = await renderWorkbench([], withQuotes);
     const script = [
       '年夜饭桌上，朋友聚会2女1男，3人一起举杯：新年快乐！',
       '短发妹妹说：春晚播完了，咱们看会儿短剧啊，最近仙侠剧特别火！',
@@ -776,42 +782,22 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(container.textContent).not.toContain('Adjusted for');
     await selectVideo('Magi 2');
     expect(preview.textContent).toContain('Estimated dialogue turns: 5');
-    expect(container.textContent).toContain('Adjusted for Magi 2 · Clips: 5 · 45s → Clips: 9 · 45s');
+    expect(container.textContent).toContain('Adjusted for Magi 2 · Clips: 2 · 18s → Clips: 4 · 18s');
     const submit = button('Generate turnarounds & queue');
     await act(async () => submit.click());
     const dialog = () => document.querySelector('[role="dialog"]')!;
-    expect(dialog().textContent).toContain('Est. video: $0.99 · Total: $1.03');
+    expect(dialog().textContent).toContain('Est. video: $0.44 · Total: $0.48');
     await act(async () => button('Cancel', dialog()).click());
     expect(requests.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
     await act(async () => submit.click());
     await act(async () => button('Generate turnarounds & queue', dialog()).click());
     const post = expectOwnedPost(requests, dramaRunsPath);
     expect(JSON.parse(String(post?.body)).items).toMatchObject([{
-      script, timingMode: 'smart', videoModel: 'magi-2', adaptedDurationsSec: Array(9).fill(5),
+      script, timingMode: 'smart', videoModel: 'magi-2', adaptedDurationsSec: [4, 5, 4, 5],
     }]);
   });
 
-  const flashModel = 'doubao-seedance-2-6-flash-261215';
   const fiveScenes = Array.from({ length: 5 }, (_, i) => `第${i + 1}段 9秒\n店主：今天的煎锅怎么用？`).join('\n');
-
-  function flashCatalog(url: string, quoted: boolean) {
-    if (url === workflowAppsApiPath('/drama-ad/bootstrap')) {
-      const otherRates = DRAMA_AD_MODEL_PRESETS.filter(preset => preset.modelId !== flashModel);
-      const rate = { ...otherRates[0], id: 'workspace-flash', modelId: flashModel, shotUsd: 0.09 };
-      return Response.json({ bootstrap: {
-        userId: 'user-1', workspaceId: 'ws-1', modelPresets: quoted ? [...otherRates, rate] : otherRates,
-      } });
-    }
-    if (url.includes('/models/catalog') || /\/models(?:\?|$)/.test(url)) {
-      return Response.json({ mode: 'opendesign', models: [
-        { id: 'opendesign:seedream-5.0-flash', provider: 'opendesign', modelId: 'seedream-5.0-flash',
-          label: 'Seedream 5.0 Flash', modality: 'image', source: 'live', mode: 'text-to-image' },
-        { id: 'opendesign:' + flashModel, provider: 'opendesign', modelId: flashModel, label: 'Seedance 2.6 Flash',
-          modality: 'video', source: 'live', mode: 'text-to-video', nativeOptions: { durations: [9], image_roles: ['reference'] } },
-      ] });
-    }
-    return videoCatalog(url);
-  }
 
   it('quotes the cast independently and never submits the preset of a different Flash model', async () => {
     const { requests } = await renderWorkbench([], url => flashCatalog(url, false));
@@ -825,10 +811,10 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     await act(async () => button('New script', intake).click());
     await enterDialogue(editor, fiveScenes);
     expect(now()).toBe('$0.08');
-    await act(async () => button('Full auto 24h', intake).click());
+    await act(async () => toggleAutoVideo(intake, true));
     expect(now()).not.toContain('$');
     expect(intake.querySelector('.od-wa-est-sub')?.textContent).toContain('$0.08');
-    await act(async () => button('Review cast first', intake).click());
+    await act(async () => toggleAutoVideo(intake, false));
     await act(async () => button('Generate turnarounds & queue', intake).click());
     const request = requests.mock.calls.find(([url, init]) => url === dramaRunsPath && init?.method === 'POST');
     const body = JSON.parse(String(request?.[1]?.body));
@@ -838,14 +824,15 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     }
   });
 
-  it('uses the exact workspace Flash preset for a five-clip estimate and submission', async () => {
+  it('quotes five clips independently of the saved Flash preset and keeps the exact preset on submission', async () => {
+    rates.set(flashModel, 0.09);
     const { requests } = await renderWorkbench([], url => flashCatalog(url, true));
     const intake = container.querySelector('section[aria-label="Script Intake"]')!;
     await enterDialogue(intake.querySelector('textarea')!, fiveScenes);
     expect(intake.textContent).toContain('Est. video: $0.45 · Total: $0.49');
-    await act(async () => button('Full auto 24h', intake).click());
+    await act(async () => toggleAutoVideo(intake, true));
     expect(intake.querySelector('.od-wa-est-usd')?.textContent).toBe('$0.49');
-    await act(async () => button('Submit to 24h auto queue', intake).click());
+    await act(async () => button('Queue for automatic production', intake).click());
     const request = requests.mock.calls.find(([url, init]) => url === dramaRunsPath && init?.method === 'POST');
     const body = JSON.parse(String(request?.[1]?.body));
     expect(body.modelPresetId).toBe('workspace-flash');
@@ -855,15 +842,14 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
   it.each([true, false])('uses the saved Flash model for approval, with a separate cast reroll estimate (quoted=%s)', async quoted => {
     const base = makeSampleRun();
     const run = { ...base, input: { ...base.input, modelPresetId: 'seedance25_flash', videoModel: 'opendesign:' + flashModel } };
-    await renderWorkbench([run], url => flashCatalog(url, quoted));
-    await act(async () => button('24h Queue').click());
-    await act(async () => button(run.title, queue()!).click());
+    if (quoted) rates.set(flashModel, 0.09);
+    await renderWorkbench([run], url => flashCatalog(url, !quoted));
     expect(button('Confirm & render', stage()!).textContent).toContain(quoted ? 'Est. $0.18' : 'Estimate unavailable');
     expect(stage()?.textContent).toContain('Refine & Reroll TurnaroundEst. $0.04');
   });
 
   it('selects a compatible model for the entire batch and keeps an explicit choice while preventing invalid submissions', async () => {
-    const { requests } = await renderWorkbench([], videoCatalog);
+    const { requests } = await renderWorkbench([], withQuotes);
     const intake = container.querySelector('section[aria-label="Script Intake"]')!;
     const editor = intake.querySelector('textarea')!;
     const submit = button('Generate turnarounds & queue', intake);
@@ -895,11 +881,15 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
 
   it('keeps adaptive presets out of the price list while the live catalogue is unavailable', async () => {
     await renderWorkbench();
-    await act(async () => button('Compare pricing').click());
+    await act(async () => {
+      button('Compare pricing').click();
+      await vi.dynamicImportSettled();
+    });
     const dialog = document.querySelector('[aria-label="Compare pricing"]')!;
     expect(dialog.textContent).toContain('Magi 2');
     expect(dialog.textContent).toContain('Seedance 2.6');
     expect(dialog.textContent).not.toContain('Seedance 2.5 Flash');
+    expect(dialog.querySelector('tbody')?.textContent).not.toContain('$');
   });
 
   it('blocks paid submission when the whole catalogue follows the landscape input', async () => {
@@ -938,7 +928,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
   it('lets the user cancel a cast reroll without submitting a paid request', async () => {
     const run = makeSampleRun();
     const { requests } = await renderWorkbench([run], url => flashCatalog(url, true));
-    await act(async () => button('24h Queue').click());
     await act(async () => button(run.title, queue()!).click());
     await act(async () => button('Reroll', stage()!).click());
     expect(chargeDialog().textContent).toContain('Est. $0.04');
@@ -960,10 +949,9 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
         ],
       },
     };
-    const { requests } = await renderWorkbench([run], videoCatalog);
-    await act(async () => button('24h Queue').click());
+    const { requests } = await renderWorkbench([run], withQuotes);
     await act(async () => button(run.title, queue()!).click());
-    await act(async () => button('Turnaround', stage()!).click());
+    expect(stage()?.querySelector('.od-wa-cinema-card')).not.toBeNull();
     await act(async () => button('Reroll', stage()!).click());
     expect(chargeDialog().textContent).toContain('Continue with Magi 2 (1)');
     expect(chargeDialog().textContent).toContain('Est. $0.15');
@@ -976,9 +964,8 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const path = `${dramaRunsPath}/${run.runId}/shots/2/reroll`;
     const { requests } = await renderWorkbench([run], url =>
       url === path ? Response.json({ run: { ...run, status: 'queued' } }) : videoCatalog(url));
-    await act(async () => button('24h Queue').click());
     await act(async () => button(run.title, queue()!).click());
-    await act(async () => button('Shots', stage()!).click());
+    expect(stage()?.querySelector('.od-wa-shots-grid')).not.toBeNull();
     const retry = button('Retry · Billed again', stage()!);
     await act(async () => retry.click());
     expect(chargeDialog().textContent).toContain('Check clips 02 · Seedance 2.6 × 1');
@@ -995,7 +982,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const path = `${dramaRunsPath}/${run.runId}/shots/2/reroll`;
     const { requests } = await renderWorkbench([run], (url) =>
       url === path ? Response.json({ run: { ...run, status: 'queued' } }) : videoCatalog(url));
-    await act(async () => button('24h Queue').click());
     await act(async () => button(run.title, queue()!).click());
     expect(button('Continue with Seedance 2.6 (1)', stage()!).disabled).toBe(false);
     await selectVideo('Magi 2');
@@ -1026,7 +1012,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       },
     };
     const { requests } = await renderWorkbench([run], videoCatalog);
-    await act(async () => button('24h Queue').click());
     await act(async () => button(run.title, queue()!).click());
     await selectVideo('Magi 2');
     const panel = stage()!;
@@ -1058,16 +1043,15 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const path = `${dramaRunsPath}/${run.runId}/shots/2/reroll`;
     const { requests } = await renderWorkbench([run], (url) =>
       url === path ? Response.json({ run: { ...run, status: 'queued' } }) : videoCatalog(url));
-    await act(async () => button('24h Queue').click());
     await act(async () => button(run.title, queue()!).click());
     await selectVideo('Seedance 2.6');
     expect(button('Retry all failed (4)', stage()!).textContent).toContain('Est. $0.28');
     await selectVideo('Magi 2');
-    await act(async () => button('Delivery', stage()!).click());
+    expect(stage()?.querySelector('.od-wa-shots-progress')).not.toBeNull();
     expect(stage()?.textContent).toContain('Total duration stays the same.');
     expect(stage()?.textContent).not.toContain('cannot render');
     expect(button('Split and retry with Magi 2 (8 clips)', stage()!).textContent).toContain('Billed again · Est. $0.88');
-    await act(async () => button('View clips and retry individually', stage()!).click());
+    expect(stage()?.querySelector('.od-wa-shots-grid')).not.toBeNull();
     expect(button('Retry · Billed again', stage()!).disabled).toBe(true);
     const retry = button('Split and retry with Magi 2 (8 clips)', stage()!);
     expect(retry.disabled).toBe(false);
@@ -1096,7 +1080,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       ] },
     };
     const { requests } = await renderWorkbench([run], videoCatalog);
-    await act(async () => button('24h Queue').click());
     await act(async () => button(run.title, queue()!).click());
     await selectVideo('Magi 2');
     expect(stage()?.textContent).not.toContain('Split and retry');
@@ -1109,7 +1092,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const path = `${dramaRunsPath}/${run.runId}/recover-clips`;
     const { requests } = await renderWorkbench([run], (url) =>
       url === path ? Response.json({ run: { ...run, status: 'queued' } }) : videoCatalog(url));
-    await act(async () => button('24h Queue').click());
     await act(async () => button(run.title, queue()!).click());
     await selectVideo('Magi 2');
     expect(stage()?.textContent).not.toContain('Continue with');
@@ -1132,17 +1114,16 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       ] },
     };
     const { requests } = await renderWorkbench([run], videoCatalog);
-    await act(async () => button('24h Queue').click());
     await act(async () => button(run.title, queue()!).click());
     expect(queue()?.textContent).toContain('Awaiting confirmation');
-    await act(async () => button('Delivery', stage()!).click());
+    expect(stage()?.querySelector('.od-wa-shots-progress')).not.toBeNull();
     expect(stage()?.textContent).toContain('Check clips 02');
     expect(stage()?.textContent).toContain('1/2 clips ready');
     expect(stage()?.textContent).toContain('Completed clips are kept');
     expect(stage()?.textContent).toContain('A new attempt may incur another charge');
     expect(button('Check and recover original jobs', stage()!).disabled).toBe(false);
     expect(stage()?.textContent).toContain('Billed again');
-    await act(async () => button('View clips and retry individually', stage()!).click());
+    expect(stage()?.querySelector('.od-wa-shots-grid')).not.toBeNull();
     expect(button('Retry · Billed again', stage()!).textContent).toContain('Est. $');
     expect(requests.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
   });
@@ -1157,7 +1138,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       ] },
     };
     await renderWorkbench([run], videoCatalog);
-    await act(async () => button('24h Queue').click());
     await act(async () => button(run.title, queue()!).click());
     expect(queue()?.textContent).toContain('Awaiting confirmation');
     expect(stage()?.textContent).toContain('Awaiting confirmation (1)');
@@ -1178,7 +1158,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       ] },
     };
     const { requests } = await renderWorkbench([run], videoCatalog);
-    await act(async () => button('24h Queue').click());
     await act(async () => button(run.title, queue()!).click());
     expect(stage()?.textContent).toContain('Checking the original job without resubmitting');
     expect(stage()?.textContent).toContain('Not submitted');
@@ -1200,7 +1179,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       const path = `${dramaRunsPath}/${run.runId}/${paid ? 'shots/2/reroll' : 'recover-clips'}`;
       const { requests } = await renderWorkbench([run], (url) =>
         url === path ? Response.json({ run: { ...run, status: 'queued' } }) : videoCatalog(url));
-      await act(async () => button('24h Queue').click());
       await act(async () => button(run.title, queue()!).click());
       await selectVideo('Seedance 2.6');
       const recover = button('Check and recover original jobs', stage()!);
@@ -1270,15 +1248,8 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     });
     await renderWorkbench([runningRun]);
 
-    await act(async () => button('24h Queue').click());
     await act(async () => button('Alien & Crispy Yam Chips', queue()!).click());
-    await act(async () => {
-      const shotsTab = Array.from(stage()!.querySelectorAll<HTMLElement>('[role="tab"]')).find((el) =>
-        el.textContent?.includes('Shots'),
-      );
-      expect(shotsTab).toBeDefined();
-      shotsTab!.click();
-    });
+    expect(stage()?.querySelector('.od-wa-shots-grid')).not.toBeNull();
 
     const stageText = stage()!.textContent ?? '';
     expect(stageText).toContain('Rendering video...');
@@ -1294,14 +1265,7 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const shotVideo = stage()!.querySelector<HTMLVideoElement>('.od-wa-shot-preview video');
     expect(shotVideo?.getAttribute('src')).toBe(workflowAssetContentPath('s1', 'v1'));
 
-    // Switching back to Delivery must NOT fall back to turnaround image on the Final Video tab
-    await act(async () => {
-      const deliveryTab = Array.from(stage()!.querySelectorAll<HTMLElement>('[role="tab"]')).find((el) =>
-        el.textContent?.includes('Delivery'),
-      );
-      expect(deliveryTab).toBeDefined();
-      deliveryTab!.click();
-    });
+    expect(stage()?.querySelector('[role="tablist"]')).toBeNull();
     expect(stage()!.querySelector('.od-wa-cinema-viewport img')).toBeNull();
   });
 
@@ -1365,7 +1329,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     expect(requests).toHaveBeenCalledWith(bootstrapPath, expect.anything());
     expect(requests).toHaveBeenCalledWith(expect.stringContaining(`${dramaRunsPath}?`), expect.anything());
     expect(container.querySelector('.od-wa-slot-pill')?.textContent).toContain('0/4');
-    await act(async () => button('24h Queue').click());
     expect(queue()?.textContent).toContain('Alien & Crispy Yam Chips');
   });
 
@@ -1381,7 +1344,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       return url === target ? stale : unauthorized();
     });
     expect(container.querySelector('.od-wa-notice-auth')).toBeTruthy();
-    await act(async () => button('24h Queue').click());
     signedIn = true;
     await act(async () => { dispatchPrivateAccountChanged(false); });
     expect(queue()?.textContent).toContain(run.title);
@@ -1395,34 +1357,49 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     await renderWorkbench([], url => {
       if (url.includes('/models/catalog') || /\/models(?:\?|$)/.test(url)) {
         return Response.json({ mode: 'opendesign', models: [
-          { id: 'opendesign:magi-2', provider: 'opendesign', modelId: 'magi-2', label: 'Magi 2 Live', modality: 'video', source: 'live', mode: 'text-to-video', recommendedCapabilities: ['high_quality'] },
-          { id: 'opendesign:flash', provider: 'opendesign', modelId: 'doubao-seedance-2-5-flash-261115', label: 'Seedance 2.5 Flash', modality: 'video', source: 'live', mode: 'text-to-video', nativeOptions: { first_frame_requires_adaptive_ratio: false } },
+          { id: 'opendesign:seedream-5.0-flash', provider: 'opendesign', modelId: 'seedream-5.0-flash',
+            label: 'Seedream', modality: 'image', source: 'live', mode: 'text-to-image' },
+          { id: 'opendesign:magi-2', provider: 'opendesign', modelId: 'magi-2', label: 'Magi 2 Live', nativeOptions: { durations: [4, 5] }, modality: 'video', source: 'live', mode: 'text-to-video', recommendedCapabilities: ['high_quality'] },
+          { id: 'opendesign:flash', provider: 'opendesign', modelId: 'doubao-seedance-2-5-flash-261115', label: 'Seedance 2.5 Flash', modality: 'video', source: 'live', mode: 'text-to-video', nativeOptions: { durations: [5, 10], first_frame_requires_adaptive_ratio: false } },
           { id: 'opendesign:wan-2.7', provider: 'opendesign', modelId: 'wan-2.7', label: 'Wan 2.7 Live', modality: 'video', source: 'live', mode: 'text-to-video', description: 'Balanced cinematic motion', nativeOptions: { first_frame_requires_adaptive_ratio: false } },
         ] });
       }
       return videoCatalog(url);
     });
 
-    await act(async () => button('24h Queue').click());
     const emptyText = queue()?.textContent ?? '';
-    expect(emptyText).toContain('Add or import scripts in Script Intake to queue a 24h cloud batch.');
+    expect(emptyText).toContain('Add or import scripts in Script Intake, then send them to the production queue.');
     expect(emptyText).not.toContain('on the left');
 
-    await act(async () => button('Compare pricing').click());
+    await act(async () => {
+      button('Compare pricing').click();
+      await vi.dynamicImportSettled();
+    });
     const dialog = document.querySelector('[aria-label="Compare pricing"]')!;
     expect(dialog).toBeTruthy();
     expect(dialog.textContent).toContain('Magi 2 Live');
     expect(dialog.textContent).toContain('Wan 2.7 Live');
     expect(dialog.textContent).toContain('Balanced cinematic motion');
-    const row = (label: string) => Array.from(dialog.querySelectorAll('tbody tr'))
-      .find(tr => tr.textContent?.includes(label))?.textContent;
-    expect(row('Seedance 2.5 Flash')).toContain('$0.30');
-    expect(row('Magi 2 Live')).toContain('$0.68');
-    expect(row('Wan 2.7 Live')).toContain('Estimate unavailable');
-    expect(row('Wan 2.7 Live')).not.toContain('$');
+    const row = (label: string) => Array.from(dialog.querySelectorAll<HTMLTableRowElement>('tbody tr'))
+      .find(tr => tr.textContent?.includes(label))!;
+    const prices = (label: string) => Array.from(row(label).cells).slice(1).map(cell => cell.textContent);
+    expect(dialog.textContent).toContain('Example near 30s');
+    expect(row('Seedance 2.5 Flash').textContent).toContain('Clips: 3 · 30s');
+    expect(prices('Seedance 2.5 Flash')).toEqual(['$0.05', '$0.19']);
+    expect(row('Magi 2 Live').textContent).toContain('Clips: 6 · 30s');
+    expect(prices('Magi 2 Live')).toEqual(['$0.11', '$0.70']);
+    expect(prices('Wan 2.7 Live')).toEqual(['—', 'Estimate unavailable']);
     const footerBtn = dialog.querySelector('.od-wa-modal-ft button')!;
     expect(footerBtn.textContent?.trim()).toBe('Close');
   });
+
+  async function submitWithoutEstimate() {
+    const submit = 'Generate turnarounds & queue';
+    await act(async () => button(submit).click());
+    const dialog = document.querySelector('[role="dialog"]')!;
+    expect(dialog.textContent).toContain('Estimate unavailable');
+    await act(async () => button(submit, dialog).click());
+  }
 
   it.each(['userId', 'workspaceId'])('keeps the draft and blocks submission if bootstrap lacks %s', async missing => {
     const { requests } = await renderWorkbench([], url =>
@@ -1434,11 +1411,11 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const editor = container.querySelector<HTMLTextAreaElement>('section[aria-label="Script Intake"] textarea')!;
     const script = 'Host: Save this until my workspace is verified.';
     await enterDialogue(editor, script);
-    await act(async () => button('Generate turnarounds & queue').click());
+    await submitWithoutEstimate();
     expect(requests.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
     expect(document.body.textContent).toContain('Could not verify the account and workspace. Please try again.');
     expect(editor.value).toBe(script);
-    expect(queue()).toBeNull();
+    expect(queue()!.querySelector('.od-wa-q-card')).toBeNull();
   });
 
   const accountConflict = {
@@ -1462,11 +1439,11 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       const editor = container.querySelector<HTMLTextAreaElement>('section[aria-label="Script Intake"] textarea')!;
       const dialogue = 'Host: Do not lose this script on account switch.';
       await enterDialogue(editor, dialogue);
-      await act(async () => button('Generate turnarounds & queue').click());
+      await submitWithoutEstimate();
 
       expectOwnedPost(requests, dramaRunsPath);
       expect(editor.value).toBe(dialogue);
-      expect(queue()).toBeNull();
+      expect(queue()!.querySelector('.od-wa-q-card')).toBeNull();
       expect(document.body.textContent).toContain(message);
     },
   );
@@ -1479,13 +1456,13 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     await act(async () => dispatchPrivateAccountChanged(false, true));
     expect(requests.mock.calls.filter(([url]) => url === workflowAppsApiPath('/drama-ad/bootstrap')).length)
       .toBeGreaterThanOrEqual(2);
-    await act(async () => button('Generate turnarounds & queue').click());
+    await submitWithoutEstimate();
     expectOwnedPost(requests, dramaRunsPath);
 
     await enterDialogue(editor, '');
     await enterDialogue(editor, 'Host: Brand-new script under user-2.');
     requests.mockClear();
-    await act(async () => button('Generate turnarounds & queue').click());
+    await submitWithoutEstimate();
     expectOwnedPost(requests, dramaRunsPath, 'user-2');
   });
 
@@ -1496,7 +1473,6 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       const path = `${dramaRunsPath}/${run.runId}/shots/2/reroll`;
       const { requests, server } = await renderWorkbench([run], url =>
         url === path ? Response.json({ code, current, error }, { status: 409 }) : videoCatalog(url));
-      await act(async () => button('24h Queue').click());
       await act(async () => button(run.title, queue()!).click());
       await act(async () => button('Retry · Billed again', stage()!).click());
       expect(chargeDialog().textContent).toContain('Check clips 02 · Seedance 2.6 × 1');
@@ -1507,6 +1483,8 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
       await act(async () => dispatchPrivateAccountChanged(false, true));
       expect(requests).toHaveBeenCalledWith(workflowAppsApiPath('/drama-ad/bootstrap'), expect.anything());
       expect(requests.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      await act(async () => button('Retry · Billed again', stage()!).click());
       await confirmCharge('Est. $0.07');
       const post = expectOwnedPost(requests, path);
       expect(JSON.parse(String(post?.body))).toEqual({ videoModel: 'doubao-seedance-2-6-261215' });
@@ -1514,18 +1492,19 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     },
   );
 
-  it('sends a confirmed cast reroll under the original account after a cross-tab sign-in', async () => {
+  it('discards the stale quote and requires a new cast confirmation under the original owner after a cross-tab sign-in', async () => {
     const run = makeSampleRun();
     const path = `${dramaRunsPath}/${run.runId}/reroll-cast`;
     const { code, error, current, message } = accountConflict;
     const { requests, server } = await renderWorkbench([run], url =>
       url === path ? Response.json({ code, current, error }, { status: 409 }) : videoCatalog(url, true));
-    await act(async () => button('24h Queue').click());
     await act(async () => button(run.title, queue()!).click());
     await act(async () => button('Reroll', stage()!).click());
     server.userId = current.user;
     await act(async () => dispatchPrivateAccountChanged(false, true));
     expect(requests.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    await act(async () => button('Reroll', stage()!).click());
     await confirmCharge('Est. $0.04');
     expectOwnedPost(requests, path);
     expect(document.body.textContent).toContain(message);
@@ -1541,10 +1520,10 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
     const { code, error, current, message } = workspaceConflict;
     const { requests, server } = await renderWorkbench([run], url =>
       url === path ? Response.json({ code, current, error }, { status: 409 }) : undefined);
-    await act(async () => button('24h Queue').click());
     await act(async () => button(run.title, queue()!).click());
     server.workspaceId = current.workspace;
     await act(async () => dispatchPrivateAccountChanged(false, true));
+    await act(async () => button('Original clips (2)', stage()!).click());
     await act(async () => button('Re-stitch (free)', stage()!).click());
     const post = expectOwnedPost(requests, path);
     expect(JSON.parse(String(post?.body))).toEqual({});
@@ -1554,5 +1533,88 @@ describe('WorkflowAppPage (Feed Drama Ad Workbench)', () => {
   it('reserves --stage-inset clearance on .od-wa-page so floating collapsed/top-right Studio bars never overlap the workbench topbar', () => {
     const css = readFileSync(path.resolve(__dirname, 'workflowApps.css'), 'utf8');
     expect(css).toMatch(/\.od-wa-page\s*\{[^}]*box-sizing:\s*border-box;[^}]*padding-block-start:\s*var\(--stage-inset,\s*0px\);/);
+  });
+
+  it('renders the sign-in notice immediately and skips doomed 401 workspace fetches for a known cloud guest, then reloads on sign-in', async () => {
+    const runtimeMeta = document.createElement('meta');
+    runtimeMeta.name = 'openmotion-runtime';
+    runtimeMeta.content = 'cloud-diskless';
+    const authMeta = document.createElement('meta');
+    authMeta.name = 'openmotion-auth';
+    authMeta.content = 'guest';
+    document.head.append(runtimeMeta, authMeta);
+    const listeners = vi.spyOn(window, 'addEventListener');
+    try {
+      const sampleRun = makeSampleRun();
+      const { requests } = await renderWorkbench([sampleRun]);
+      const workflowCallsBeforeSignIn = requests.mock.calls.filter(([url]) =>
+        String(url).startsWith(workflowAppsApiPath()),
+      );
+      expect(workflowCallsBeforeSignIn).toHaveLength(0);
+      expect(container.querySelector('.od-wa-notice-auth')?.textContent).toContain('Sign in to OpenDesign');
+
+      // Happy DOM does not implement window.focus(). Exercise the actual focus handlers.
+      const focus = listeners.mock.calls.filter(([name]) => name === 'focus');
+      expect(focus.length).toBeGreaterThan(0);
+      await act(async () => {
+        for (const [, listener] of focus) {
+          if (typeof listener === 'function') listener(new Event('focus'));
+          else listener.handleEvent(new Event('focus'));
+        }
+      });
+      expect(
+        requests.mock.calls.filter(([url]) => String(url).startsWith(workflowAppsApiPath())),
+      ).toHaveLength(0);
+
+      authMeta.content = 'authenticated';
+      await act(async () => {
+        dispatchPrivateAccountChanged(false);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      expect(container.querySelector('.od-wa-notice-auth')).toBeNull();
+      expect(requests).toHaveBeenCalledWith(workflowAppsApiPath('/drama-ad/bootstrap'), expect.anything());
+      expect(requests).toHaveBeenCalledWith(expect.stringContaining(`${dramaRunsPath}?`), expect.anything());
+    } finally {
+      runtimeMeta.remove();
+      authMeta.remove();
+    }
+  });
+
+  it('uses warmModule for Slots hover/focus prefetch so failed background downloads keep unsaved scripts intact', async () => {
+    await renderWorkbench();
+    const editor = container.querySelector<HTMLTextAreaElement>('section[aria-label="Script Intake"] textarea')!;
+    await enterDialogue(editor, 'My unsaved script');
+
+    vi.useFakeTimers();
+    const reload = vi.fn();
+    const events = new EventTarget();
+    const storage = { getItem: () => null, setItem: vi.fn() };
+    const dispose = chunkLoadRecovery.bindVitePreloadErrorReload(events, { storage, reload });
+    const warm = chunkLoadRecovery.warmModule;
+    const failedImport = vi.fn(async () => {
+      const payload = new TypeError('Failed to fetch dynamically imported module');
+      events.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload }));
+      throw payload;
+    });
+    vi.spyOn(chunkLoadRecovery, 'warmModule').mockImplementation(() => warm(failedImport));
+
+    try {
+      expect(queue()).toBeTruthy();
+      expect(stage()).toBeTruthy();
+      const slotsBtn = button('Slots');
+
+      await act(async () => {
+        slotsBtn.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        slotsBtn.focus();
+        await vi.runAllTimersAsync();
+      });
+
+      expect(failedImport).toHaveBeenCalledTimes(2);
+      expect(reload).not.toHaveBeenCalled();
+      expect(editor.isConnected).toBe(true);
+      expect(editor.value).toBe('My unsaved script');
+    } finally {
+      dispose();
+    }
   });
 });

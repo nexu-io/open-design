@@ -1,4 +1,10 @@
 import type { Translate } from './I18n';
+import { COMPOSITION_ERROR_MESSAGES } from './manifest';
+
+// Preserve arbitrary console output and other diagnostics shared by the same UI.
+export function compositionErrorMessage(message: string, t: Translate): string {
+  return COMPOSITION_ERROR_MESSAGES.includes(message) ? t(message) : message;
+}
 
 // Keep diagnostics in the response/log; only actionable copy reaches the user.
 export function importValidationMessage(reason: string, t: Translate): string {

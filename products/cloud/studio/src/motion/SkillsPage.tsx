@@ -368,12 +368,13 @@ export function SkillsPage({ skillId, onSkillChange, routeCategory, onCategoryCh
               kind: 'param', optionKey, label, source: parameters.explicitOptions?.includes(key) ? 'explicit' : 'default',
             });
             chrome.openInSuperAgent!(buildSuperAgentHandoff(
-              { kind: 'skill', id: selected.id, title, subtitle: t(selected.tagline), tags: [selected.category], ...(studio?.id === 'game' ? { studio: 'game' as const } : (studio || !externalAgentSetup) ? { studio: 'motion' as const } : {}) },
+              { kind: 'skill', id: selected.id, title, subtitle: t(selected.tagline), tags: [selected.category], ...(studio?.id === 'game' ? { studio: 'game' as const } : (studio || cloudWeb) ? { studio: 'motion' as const } : {}) },
               {
                 prompt: parameters.subject.trim() || undefined,
-                hiddenInstructions: externalAgentSetup
-                  ? (prompt || undefined)
-                  : buildSkillSuperAgentInstructions(selected, title, parameters),
+                // The hosted Super Agent already has its tools, so it must not get the external-agent install steps.
+                hiddenInstructions: cloudWeb
+                  ? buildSkillSuperAgentInstructions(selected, title, parameters)
+                  : (prompt || undefined),
                 ...(referenceAttachment ? { attachments: [referenceAttachment] } : {}),
                 contextTags: [
                   option('aspect', 'motionAspect', parameters.aspect),

@@ -67,7 +67,7 @@ flowchart LR
 | 源码 | 职责 |
 | --- | --- |
 | `shared/gateway.ts` | 无凭据的 Model、Provider、Capability、GenerationJob 合约 |
-| `shared/provider-registry.ts` | Shared registration metadata for dedicated media, compatible presets, account and local Codex; IDs, setup links, endpoint policy and credential environment names |
+| `shared/builtin-providers.ts` | Registration metadata for dedicated media, account and local Codex; IDs, setup links, endpoint policy and credential environment names |
 | `gateway/connections.ts` | Shared provider configuration, credential/endpoint resolution and default storage, retaining existing file layouts |
 | `gateway/agents.ts` | 本地检测与 Codex 内置生图调用 |
 | `gateway/catalog.ts` | 目录规范化、来源、模态识别与默认候选 |
@@ -79,7 +79,7 @@ flowchart LR
 | `studio/src/motion/MotionTimelineMedia.tsx` | 选择范围与原生导入/放置的桥接 |
 | `studio/src/motion/TimelineMediaBar.tsx`、`timelineMediaSelection.ts` | 片段/标尺/范围的上下文入口，项目素材定位与图片替换保护 |
 
-Register dedicated providers in `shared/provider-registry.ts` and compatible presets through its imported preset directory. Dedicated media IDs derive the adapter-map type; implement `ProviderAdapter` and the provider's catalogue protocol without creating another configuration store or task queue. Account and CLI login remain separate authentication boundaries. Reference-image support still requires an explicit `supportsImageReference` declaration and an implemented adapter; model names do not establish support. Editor consumers may pass `usage: {compositionId, elementId, property}` and consume `onComplete`; only the timeline image-edit flow explicitly replaces its target. Complete films still require the Agent to generate assets, compose editable source, inspect and export.
+Register dedicated providers in `shared/builtin-providers.ts` and compatible presets in `shared/provider-presets.json`. The full `shared/provider-registry.ts` combines both sources. Dedicated media IDs derive the adapter-map type; implement `ProviderAdapter` and the provider's catalogue protocol without creating another configuration store or task queue. Account and CLI login remain separate authentication boundaries. Reference-image support still requires an explicit `supportsImageReference` declaration and an implemented adapter; model names do not establish support. Editor consumers may pass `usage: {compositionId, elementId, property}` and consume `onComplete`; only the timeline image-edit flow explicitly replaces its target. Complete films still require the Agent to generate assets, compose editable source, inspect and export.
 
 ## HTTP 与 MCP
 
@@ -157,6 +157,6 @@ See [generation options](generation-options.md) for the shared Studio/MCP parame
 
 ## Original Cloud task recovery
 
-Use resume with the original jobId and a stable requestId to check a failed/interrupted Cloud task with a known remoteId, without uploading inputs or submitting another paid generation. Cancelled jobs and confirmed remote failures cannot resume. Use retry_save only for retained local outputs (savePending); regeneration is a separate paid request requiring authorization. Studio offers Check original task on eligible failed jobs. Reference counts follow the selected model before any reference file is read; there is no fixed library count ceiling. Local Codex/account editing remains one image, video remains one first frame, and project referenceAsset remains image-only.
+Use resume with the original jobId and a stable requestId to check an eligible failed or interrupted Cloud task with an active remoteId, without uploading inputs or submitting another paid generation. Cancelled jobs and confirmed remote failures cannot resume. A failed or cancelled Cloud audio job with `audio_outcome_unknown` and no pending save is terminal (`remoteTerminal=true`, `retryable=false`). Do not query the provider again for that task. Even with a remoteId, `resume` fails. MCP returns HTTP 200 with `isError=true` and `structuredContent.error.status=409`. Only the direct API returns HTTP 409. Use retry_save only for retained local outputs (savePending); regeneration is a separate paid request requiring authorization. Studio offers Check original task on eligible failed jobs. Reference counts follow the selected model before any reference file is read; there is no fixed library count ceiling. Local Codex/account editing remains one image, video remains one first frame, and project referenceAsset remains image-only.
 
 Cloud tasks keep bounded read retries (five attempts) and local timeouts (30 minutes for video, 15 for other media). Interrupted tasks remain failed until explicitly resumed; reconnection never retries upload or generation POSTs. Status and generated asset versions preserve bounded, redacted structured result metadata. Confirmed remote failures retain short error codes and retryable flags and cannot resume, even if the provider labels them retryable. Every returned output is saved with existing media validation. Non-empty parameters.images selects image edits; combining it with pinned local references is rejected before submission.

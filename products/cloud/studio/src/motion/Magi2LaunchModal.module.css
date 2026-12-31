@@ -8,6 +8,12 @@
   transition: opacity 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  .backdrop {
+    background: var(--motion-scrim-solid);
+  }
+}
+
 .backdrop[data-visible='true'] {
   opacity: 1;
   pointer-events: auto;
@@ -29,16 +35,16 @@
 }
 
 .modal {
-  --om-m2-bg: color-mix(in srgb, var(--motion-yearend-arcade-spot) 35%, var(--motion-yearend-arcade-stage));
-  --om-m2-ink: var(--motion-yearend-arcade-white);
-  --om-m2-secondary: color-mix(in srgb, var(--motion-yearend-arcade-badge-fg) 76%, transparent);
-  --om-m2-accent: var(--motion-yearend-arcade-orchid-bright);
-  --om-m2-countdown: var(--motion-yearend-arcade-orchid-bright);
-  --om-m2-countdown-colon: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 58%, transparent);
-  --om-m2-cta-shadow-rest: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 22%, transparent);
-  --om-m2-cta-shadow-peak: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 42%, transparent);
-  --om-m2-cta-glow: color-mix(in srgb, var(--motion-yearend-arcade-neon) 46%, transparent);
-  --om-m2-cta-ring: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 52%, transparent);
+  --om-m2-bg: var(--motion-promo-slate-void);
+  --om-m2-ink: var(--motion-promo-slate-white);
+  --om-m2-secondary: color-mix(in srgb, var(--motion-promo-slate-sub) 78%, transparent);
+  --om-m2-accent: var(--motion-promo-slate-accent);
+  --om-m2-countdown: var(--motion-promo-slate-edge);
+  --om-m2-countdown-colon: color-mix(in srgb, var(--motion-promo-slate-edge) 54%, transparent);
+  --om-m2-cta-shadow-rest: color-mix(in srgb, var(--motion-promo-slate-accent) 22%, transparent);
+  --om-m2-cta-shadow-peak: color-mix(in srgb, var(--motion-promo-slate-edge) 42%, transparent);
+  --om-m2-cta-glow: color-mix(in srgb, var(--motion-promo-slate-mid) 44%, transparent);
+  --om-m2-cta-ring: color-mix(in srgb, var(--motion-promo-slate-edge) 52%, transparent);
 
   position: relative;
   isolation: isolate;
@@ -48,11 +54,9 @@
   max-height: calc(100dvh - 32px);
   background: var(--om-m2-bg);
   color: var(--om-m2-ink);
-  border: none;
+  border: 1px solid color-mix(in srgb, var(--motion-promo-slate-edge) 32%, transparent);
   border-radius: 22px;
-  box-shadow:
-    0 24px 60px color-mix(in srgb, var(--motion-yearend-arcade-shadow) 48%, transparent),
-    0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-white) 8%, transparent);
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--motion-promo-slate-void) 58%, transparent);
   display: grid;
   grid-template-columns: 1.18fr 1fr;
   overflow: hidden;
@@ -64,6 +68,35 @@
   box-sizing: border-box;
   font-family: var(--motion-font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+.modal::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--motion-promo-slate-text) 34%, transparent),
+    inset 0 0 22px 0 color-mix(in srgb, var(--motion-promo-slate-accent) 34%, transparent);
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--motion-promo-slate-edge) 32%, transparent) 0%,
+      color-mix(in srgb, var(--motion-promo-slate-mid) 14%, transparent) 9%,
+      transparent 22%,
+      transparent 78%,
+      color-mix(in srgb, var(--motion-promo-slate-mid) 16%, transparent) 91%,
+      color-mix(in srgb, var(--motion-promo-slate-edge) 36%, transparent) 100%
+    ),
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--motion-promo-slate-edge) 24%, transparent) 0%,
+      transparent 9%,
+      transparent 91%,
+      color-mix(in srgb, var(--motion-promo-slate-edge) 24%, transparent) 100%
+    );
 }
 
 .modal:is(:focus, :focus-visible),
@@ -78,6 +111,8 @@
 }
 
 .mediaPane {
+  position: relative;
+  z-index: 0;
   padding: 0;
   display: flex;
   min-width: 0;
@@ -90,7 +125,7 @@
   min-height: 368px;
   border-radius: 0;
   overflow: hidden;
-  background: var(--motion-yearend-arcade-stage);
+  background: var(--om-m2-bg);
   border: none;
 }
 
@@ -102,37 +137,51 @@
   object-fit: cover;
   object-position: 50% 46%;
   display: block;
-  background: var(--motion-yearend-arcade-stage);
+  background: var(--om-m2-bg);
 }
 
 .videoScrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 62%,
-    color-mix(in srgb, var(--om-m2-bg) 48%, transparent) 80%,
-    color-mix(in srgb, var(--om-m2-bg) 90%, transparent) 94%,
-    var(--om-m2-bg) 100%
-  );
+  background:
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--om-m2-bg) 76%, transparent) 0%,
+      transparent 8%,
+      transparent 66%,
+      color-mix(in srgb, var(--om-m2-bg) 38%, transparent) 79%,
+      color-mix(in srgb, var(--om-m2-bg) 84%, transparent) 90%,
+      var(--om-m2-bg) 96%,
+      var(--om-m2-bg) 100%
+    ),
+    linear-gradient(
+      180deg,
+      var(--om-m2-bg) 0%,
+      color-mix(in srgb, var(--om-m2-bg) 82%, transparent) 8%,
+      transparent 22%,
+      transparent 78%,
+      color-mix(in srgb, var(--om-m2-bg) 82%, transparent) 92%,
+      var(--om-m2-bg) 100%
+    );
   pointer-events: none;
 }
 
 .contentPane {
   position: relative;
-  padding: var(--od-space-44) var(--od-space-28) var(--od-space-28) var(--od-space-24);
+  z-index: 2;
+  padding: 40px 38px 38px 20px;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 22px;
+  gap: 0;
   min-width: 0;
   box-sizing: border-box;
 }
 
 .close {
   position: absolute;
-  top: 14px;
-  right: 14px;
+  top: 16px;
+  right: 16px;
   z-index: 4;
   width: 30px;
   height: 30px;
@@ -141,7 +190,7 @@
   border-radius: 50%;
   border: none;
   background: transparent;
-  color: color-mix(in srgb, var(--motion-yearend-arcade-badge-fg) 62%, transparent);
+  color: color-mix(in srgb, var(--motion-promo-slate-sub) 64%, transparent);
   display: grid;
   place-items: center;
   padding: 0;
@@ -150,12 +199,12 @@
 }
 
 .close:hover {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 12%, transparent);
-  color: var(--motion-yearend-arcade-white);
+  background: color-mix(in srgb, var(--motion-promo-slate-edge) 14%, transparent);
+  color: var(--motion-promo-slate-white);
 }
 
 .close:focus-visible {
-  outline: 1.5px solid color-mix(in srgb, var(--motion-yearend-arcade-white) 72%, transparent);
+  outline: 1.5px solid color-mix(in srgb, var(--motion-promo-slate-white) 72%, transparent);
   outline-offset: 2px;
 }
 
@@ -167,61 +216,64 @@
 
 .heroCopy {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .eyebrow {
-  font-size: clamp(20px, 2vw, 24px);
-  font-weight: 700;
-  line-height: 1.24;
-  letter-spacing: -0.025em;
-  background: linear-gradient(
-    92deg,
-    var(--motion-yearend-arcade-white) 4%,
-    var(--motion-yearend-arcade-badge-fg) 48%,
-    var(--motion-yearend-arcade-orchid) 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  color: var(--om-m2-accent);
-  overflow-wrap: break-word;
-  text-wrap: balance;
+  display: inline;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+  color: inherit;
 }
 
 .headline {
-  margin: 5px 0 0;
-  font-size: clamp(20px, 2vw, 24px);
-  font-weight: 700;
-  line-height: 1.24;
+  margin: 0;
+  font-family: var(--motion-promo-font-display);
+  font-size: clamp(23px, 2.3vw, 26px);
+  font-weight: 600;
+  line-height: 1.22;
   letter-spacing: -0.025em;
-  color: var(--motion-yearend-arcade-white);
+  background: linear-gradient(96deg, var(--motion-promo-slate-white) 0%, var(--motion-promo-slate-white) 56%, var(--motion-promo-slate-sub) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
   overflow-wrap: break-word;
   text-wrap: balance;
 }
 
-.modal[data-script='latin'] .eyebrow,
+.modal[data-script='latin'] .eyebrow {
+  font-size: inherit;
+  line-height: inherit;
+}
+
 .modal[data-script='latin'] .headline {
-  font-size: clamp(18.5px, 1.85vw, 22px);
+  font-size: clamp(22px, 2.2vw, 26px);
   line-height: 1.22;
 }
 
 .desc {
-  margin: 12px 0 0;
+  margin: 14px 0 0;
   font-size: 13px;
-  line-height: 1.66;
-  color: var(--om-m2-secondary);
+  font-weight: 400;
+  line-height: 1.68;
+  color: color-mix(in srgb, var(--motion-promo-slate-sub) 76%, transparent);
   overflow-wrap: break-word;
+  text-wrap: pretty;
 }
 
 .desc strong {
-  color: var(--motion-yearend-arcade-white);
-  font-weight: 600;
+  color: inherit;
+  font-weight: 400;
 }
 
 .actionGroup {
   display: flex;
   flex-direction: column;
-  gap: 13px;
+  gap: 12px;
+  margin-top: 26px;
 }
 
 .ctaStack {
@@ -238,8 +290,8 @@
   padding: 0 20px;
   border-radius: 999px;
   border: none;
-  background: var(--motion-yearend-arcade-white);
-  color: var(--motion-yearend-arcade-lime-ink);
+  background: var(--motion-promo-slate-white);
+  color: var(--motion-promo-slate-ink);
   font-size: 14.5px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -316,8 +368,8 @@
 }
 
 .cta:hover {
-  background: var(--motion-yearend-arcade-lime-hover);
-  color: var(--motion-yearend-arcade-lime-ink);
+  background: var(--motion-promo-slate-cta-hover);
+  color: var(--motion-promo-slate-ink);
   transform: translateY(-1px) scale(1.015);
 }
 
@@ -364,61 +416,60 @@
 }
 
 .countdown {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  font-size: 12.5px;
-  line-height: 1.4;
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 18px;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.015em;
 }
 
+/* Preserve screen-reader prefix while rendering clean HH : MM : SS editorial clock */
 .countdownLabel {
-  font-size: 12px;
-  font-weight: 500;
-  color: color-mix(in srgb, var(--motion-yearend-arcade-white) 56%, transparent);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
   white-space: nowrap;
+  border: 0;
 }
 
 .countdownTime {
   display: inline-flex;
-  align-items: baseline;
-  font-family: var(--motion-font-mono);
-  font-size: 13px;
+  align-items: center;
+  gap: 6px;
+  contain: layout style paint;
+  font-family: var(--motion-promo-font-display);
+  font-size: 14.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
-  letter-spacing: 0;
+  letter-spacing: 0.03em;
   white-space: nowrap;
-  color: var(--om-m2-countdown);
 }
 
 .digitSeg {
   display: inline-flex;
   justify-content: center;
-  width: 2ch;
+  min-width: 2.2ch;
+  contain: layout style;
+  background: linear-gradient(180deg, var(--motion-promo-slate-white) 18%, var(--motion-promo-slate-text) 62%, var(--motion-promo-slate-edge) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
 }
 
-.colon,
-.dot {
+.colon {
   display: inline-flex;
   justify-content: center;
-  width: 0.72ch;
-  color: var(--om-m2-countdown-colon);
-}
-
-.dot {
-  color: var(--om-m2-countdown);
-}
-
-.msGroup {
-  display: inline-flex;
-  align-items: baseline;
-  color: var(--om-m2-countdown);
+  width: 0.45ch;
+  transform: translateY(-1px);
+  color: color-mix(in srgb, var(--motion-promo-slate-text) 68%, transparent);
+  font-weight: 600;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -456,8 +507,12 @@
   .videoScrim {
     background: linear-gradient(
       180deg,
-      transparent 54%,
-      color-mix(in srgb, var(--om-m2-bg) 56%, transparent) 80%,
+      var(--om-m2-bg) 0%,
+      color-mix(in srgb, var(--om-m2-bg) 68%, transparent) 8%,
+      transparent 20%,
+      transparent 56%,
+      color-mix(in srgb, var(--om-m2-bg) 62%, transparent) 78%,
+      var(--om-m2-bg) 95%,
       var(--om-m2-bg) 100%
     );
   }
@@ -505,8 +560,12 @@
   }
 
   .eyebrow,
+  .modal[data-script='latin'] .eyebrow {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
   .headline,
-  .modal[data-script='latin'] .eyebrow,
   .modal[data-script='latin'] .headline {
     font-size: 20px;
     line-height: 1.24;

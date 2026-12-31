@@ -23,7 +23,7 @@ import { ModelEditor, modelKindLabel } from './ModelEditor';
 import { modelDisplayLabel, modelMediaCapabilities, shouldShowInlineModelId } from './modelMediaCapabilities';
 import { ModelCatalog } from './ModelCatalog';
 import { apiKeyError, apiUrlError, providerNameError } from './settingsValidation';
-import { AccountStatus, useAccountSignIn } from './AccountSettings';
+import { AccountStatus, useAccountSignIn } from './AccountSettingsPanel';
 import { RiAccountCircleLine, RiAddLine, RiArrowLeftLine, RiArrowRightLine, RiCheckLine, RiCheckboxCircleLine, RiCloseLine, RiExternalLinkLine, RiEyeLine, RiEyeOffLine, RiFilter3Line, RiInformationLine, RiMore2Line, RiRefreshLine, RiSearchLine } from "open-design-ui/icons";
 export { kindLabels, modelKindLabel } from './ModelEditor';
 const categories = [{ id: 'all', label: 'All providers' }, { id: 'configured', label: 'Configured' }, { id: 'multimodal', label: 'Multimodal' }, { id: 'language', label: 'Language' }, { id: 'media', label: 'Media' }, { id: 'local', label: 'Local' }, { id: 'custom', label: 'Custom' }];
@@ -200,7 +200,7 @@ function formatPlanLabel(plan?: string | null) {
  */
 function AccountProviderHeader({ provider, openAccount, showToast }: { provider: ProviderConnection; openAccount?: () => void; showToast: ReturnType<typeof useToast>['showToast'] }) {
   // Until the summary loads (or if it fails), the callout below still signs in here rather than leaving the page.
-  const { t } = useI18n(), { state: { account }, busy, action, subscription, refreshBilling, trackBrowserSignIn } = useAccountSignIn('provider_detail', showToast, provider);
+  const { t } = useI18n(), { state: { account }, busy, loggingOut, action, subscription, refreshBilling, trackBrowserSignIn } = useAccountSignIn('provider_detail', showToast, provider);
   const [refreshing, setRefreshing] = useState(false);
   const entry = tracking.settingsEntryFrom();
   const showStatusGuide = Boolean(account && ['signed-out', 'unavailable', 'authorizing', 'reauth-required'].includes(account.state));
@@ -246,7 +246,7 @@ function AccountProviderHeader({ provider, openAccount, showToast }: { provider:
       </div>
       {provider.configured && openAccount && !showStatusGuide && !showBillingRecovery && <Button size="sm" variant="ghost" className="om-button h-auto" onClick={openAccount}>{t('Manage account')}<RiArrowRightLine size={14} /></Button>}
     </header>
-    {showStatusGuide ? <AccountStatus account={account!} busy={busy} action={action} showToast={showToast} onOpenBrowserSignIn={trackBrowserSignIn} v2Page="settings" />
+    {showStatusGuide ? <AccountStatus account={account!} busy={busy} loggingOut={loggingOut} action={action} showToast={showToast} onOpenBrowserSignIn={trackBrowserSignIn} v2Page="settings" />
       : showBillingRecovery ? <section className="om-card om-card-stack">
         <h2 className="om-subtitle">{t(billingUnavailable ? 'OpenDesign billing is unavailable' : 'OpenDesign balance is too low')}</h2>
         <p className="om-muted">{t(billingUnavailable ? "Couldn't verify your OpenDesign plan and balance right now." : 'Your OpenDesign balance was too low for the media request. Check your credits in OpenDesign, then refresh here.')}</p>
@@ -263,7 +263,7 @@ function AccountProviderHeader({ provider, openAccount, showToast }: { provider:
           <p className="om-muted">{t('Sign in with OpenDesign to sync your models, subscription and usage.')}</p>
         </div>
         <div className="om-account-callout-action">
-          <Button size="sm" variant="ghost" className="om-button h-auto" data-primary disabled={busy} onClick={() => void action('login')}>{t('Sign in with OpenDesign')}</Button>
+          <Button size="sm" variant="ghost" className="om-button h-auto" data-primary disabled={busy} loading={busy && !loggingOut} onClick={() => void action('login')}>{t('Sign in with OpenDesign')}</Button>
         </div>
       </div>
       : advisoryReason ? <div className="om-provider-notice" role="note"><RiInformationLine size={16} /><span>{t(advisoryReason)}</span></div>

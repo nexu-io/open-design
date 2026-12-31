@@ -26,7 +26,7 @@ describe('Fitting untimed drama dialogue to the selected duration grid', () => {
     const before = structuredClone(original);
     assert.equal(fitDramaTimeline(original, [8, 9, 10]), original);
     const fitted = fitDramaTimeline(original, [4, 5])!;
-    assert.deepEqual(fitted.shots.map(shot => shot.durationSec), Array(9).fill(5));
+    assert.deepEqual(fitted.shots.map(shot => shot.durationSec), [5, 5, 4, 5, 5, 4]);
     assert.deepEqual(cues(fitted), cues(original));
     assert.deepEqual(fitted.roles, ['甲', '乙', '丙']);
     assert.equal(fitted.turns, 6);
@@ -44,12 +44,12 @@ describe('Fitting untimed drama dialogue to the selected duration grid', () => {
 
   it('chooses the nearest whole runtime on discrete grids and declines excessive drift', () => {
     const original = commerceSchedule(story)!.timeline;
-    const fitted = fitDramaTimeline(original, [6, 8])!;
-    assert.equal(fitted.shots.length, 6);
-    assert.equal(fitted.shots.reduce((sum, shot) => sum + shot.durationSec, 0), 46);
-    assert.ok(fitted.shots.every(shot => [6, 8].includes(shot.durationSec)));
+    const fitted = fitDramaTimeline(original, [6, 9])!;
+    assert.equal(fitted.shots.length, 3);
+    assert.equal(fitted.shots.reduce((sum, shot) => sum + shot.durationSec, 0), 27);
+    assert.ok(fitted.shots.every(shot => [6, 9].includes(shot.durationSec)));
     assert.deepEqual(cues(fitted), cues(original));
-    assert.equal(fitDramaTimeline(original, [6]), undefined);
+    assert.equal(fitDramaTimeline(original, [8]), undefined);
     assert.equal(fitDramaTimeline(original, [NaN, 4.5, -1]), undefined);
   });
 
@@ -59,7 +59,7 @@ describe('Fitting untimed drama dialogue to the selected duration grid', () => {
     assert.equal(fitDramaTimeline(planDramaScript(script, 6, 'smart'), [5]), undefined);
     const original = commerceSchedule(story)!.timeline;
     assert.equal(fitDramaTimeline({ ...original, shots: [{ durationSec: 8, lines: [] }] }, [4]), undefined);
-    assert.equal(fitDramaTimeline({ ...original, shots: Array(6).fill(original.shots.at(-1)) }, [4]), undefined);
+    assert.equal(fitDramaTimeline({ ...original, shots: Array(7).fill(original.shots.at(-1)) }, [4]), undefined);
     const line = { speaker: 'Guest', text: '…', startSec: 0.1 };
     assert.equal(fitDramaTimeline({ ...original, shots: [{ durationSec: 8, lines: [line] }] }, [4]), undefined);
   });

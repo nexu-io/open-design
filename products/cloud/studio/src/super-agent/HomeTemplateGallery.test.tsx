@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import { LEGACY_API_PREFIX } from '../../../shared/api-paths';
 import { act } from 'react';
 import type { GameCard } from '../../../shared/game-contract';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTestUtils';
-import { I18nProvider } from '../i18n/I18n';
+import { I18nProvider, useI18n } from '../i18n/I18n';
 import { designClient } from '../design/designClient';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
 import { buildGptImageShowcaseCases } from '../motion/model-hubs/curatedCases';
@@ -13,6 +14,7 @@ import nanoCatalog from '../motion/model-hubs/nano-banana-3/catalog.json';
 import { mediaEditorDestination } from '../motion/studioDestinations';
 import type { SocialTemplateCard } from '../../../shared/social-templates';
 import { consumeSuperAgentHandoff } from '../motion/superAgentHandoff';
+import * as gameCards from '../motion/game/gameCards';
 import * as runtime from '../motion/game/gameCatalogRuntime';
 import { setCachedCloudDisklessMode, setCloudAuthHint, useCloudDisklessMode } from '../utils/cloudRuntime';
 import { bundledFeaturedById, clearFeaturedGameCacheForTest, featuredGameIds, HomeTemplateGallery, selectRecommendedGames } from './HomeTemplateGallery';
@@ -47,7 +49,7 @@ vi.mock('./composerCatalog', () => ({
   loadDesignTemplateSummaries: async () => ['mobile-app', 'prototype', 'web-clone', 'deck', 'document', 'webgl']
     .map(scenario => ({ id: scenario, title: scenario, scenario, tags: [], previewUrl: 'about:blank' })),
 }));
-vi.mock('./ModeResourceShowcase', () => ({
+vi.mock('./modeResourceCards', () => ({
   buildImageCardsByCategory: () => [{ ...media, subtitle: ['GPT Image 2.6', 'Image'], optionsPatch: { imageModelId: 'image-model' } }],
   buildCinemaCardsByCategory: () => [{
     ...media, subtitle: ['Seedance 2.5', '9:16'], optionsPatch: { videoModelId: 'video-model' },
@@ -241,7 +243,10 @@ test('Chinese featured image picks keep the original IDs and hand off the locali
     const poster = card.querySelector('img')!.getAttribute('src');
     const { id } = nanoCatalog.aestheticTemplates.find(item => item.imageUrl === poster)!;
     const prompt = prompts[id as keyof typeof prompts];
-    await act(async () => card.click());
+    await act(async () => {
+      card.click();
+      await vi.dynamicImportSettled();
+    });
     expect(onNavigate.mock.lastCall?.[1]).toMatchObject({
       prompt, guideExample: { prompt, poster }, source: { templateId: id, initialPrompt: prompt, promptEdited: false },
     });
@@ -566,8 +571,8 @@ test('selectRecommendedGames backfills 8 cloud games when bundled templates are 
     maxPlayers: 1,
     status: 'published' as const,
     source: 'template' as const,
-    playUrl: `/motion-api/games/${id}/play/index.html`,
-    cover: `/motion-api/games/${id}/play/cover.webp`,
+    playUrl: `${LEGACY_API_PREFIX}/games/${id}/play/index.html`,
+    cover: `${LEGACY_API_PREFIX}/games/${id}/play/cover.webp`,
     plays: 0,
     likes: 0,
     dislikes: 0,
@@ -626,11 +631,14 @@ test('zero-result search hides failed Motion retry shelf and offers Clear search
   expect(input.value).toBe('');
 });
 
-test('hydrates missing featured games via cloudCard when cloud builds prune manifests', async () => {
+test('hydrates missing featured games via batch fetchCloudGameCards (with per-card fallback) when cloud builds prune manifests', async () => {
   const bundledId = featuredGameIds[0];
   const originalBundled = new Map(bundledFeaturedById);
   const bundle = vi.spyOn(runtime, 'loadBundledGames');
-  const cloudCardSpy = vi.spyOn(runtime.gameApi, 'cloudCard').mockImplementation(async (id: string) => ({
+  const cloudCardsSpy = vi.spyOn(gameCards, 'fetchCloudGameCards').mockImplementation(async (ids: readonly string[]) => (
+    ids.map(id => ({ ...race, id, cover: `https://r.open-design.ai/files/${id}.webp` }))
+  ));
+  const cloudCardSpy = vi.spyOn(gameCards, 'fetchCloudGameCard').mockImplementation(async (id: string) => ({
     ...race, id, cover: `https://r.open-design.ai/files/${id}.webp`,
   }));
   try {
@@ -642,7 +650,9 @@ test('hydrates missing featured games via cloudCard when cloud builds prune mani
       </I18nProvider>,
     ));
     expect(bundle).not.toHaveBeenCalled();
-    expect(cloudCardSpy).toHaveBeenCalledTimes(featuredGameIds.length - 1);
+    expect(cloudCardsSpy).toHaveBeenCalledTimes(1);
+    expect(cloudCardsSpy).toHaveBeenCalledWith(featuredGameIds.slice(1), 'en', expect.any(AbortSignal));
+    expect(cloudCardSpy).not.toHaveBeenCalled();
     const covers = [...group('game').querySelectorAll<HTMLImageElement>('.om-home-game-cover')];
     expect(covers).toHaveLength(featuredGameIds.length);
     expect(covers.map(img => img.getAttribute('src'))).toEqual(
@@ -650,6 +660,44 @@ test('hydrates missing featured games via cloudCard when cloud builds prune mani
         ? runtime.coverUrl({ id: bundledId, cover: 'cover.webp' })
         : `https://r.open-design.ai/files/${id}.webp`)),
     );
+  } finally {
+    for (const [id, card] of originalBundled) bundledFeaturedById.set(id, card);
+  }
+});
+
+test('partitions cached cloud featured game cards by locale so switching locale re-fetches localized titles', async () => {
+  const originalBundled = new Map(bundledFeaturedById);
+  const cloudCardsSpy = vi.spyOn(gameCards, 'fetchCloudGameCards').mockImplementation(async (ids: readonly string[], locale?: string) => (
+    ids.map(id => ({
+      ...race,
+      id,
+      title: `${locale ?? 'en'}-${id}`,
+      cover: `https://r.open-design.ai/files/${id}.webp`,
+    }))
+  ));
+  let switchLocale: ((next: 'en' | 'zh-CN') => void) | undefined;
+  function LocaleHarness() {
+    const { setLocale } = useI18n();
+    switchLocale = next => setLocale(next);
+    return <HomeTemplateGallery active onOpenGame={onOpenGame} onOpenProject={onOpenProject} onNavigate={onNavigate} />;
+  }
+  try {
+    for (const id of featuredGameIds.slice(1)) bundledFeaturedById.delete(id);
+    await act(async () => root.render(null));
+    await act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <LocaleHarness />
+      </I18nProvider>,
+    ));
+    expect(cloudCardsSpy).toHaveBeenCalledTimes(1);
+    expect(group('game').textContent).toContain(`en-${featuredGameIds[1]}`);
+
+    await act(async () => {
+      switchLocale?.('zh-CN');
+    });
+    expect(cloudCardsSpy).toHaveBeenCalledTimes(2);
+    expect(cloudCardsSpy).toHaveBeenLastCalledWith(featuredGameIds.slice(1), 'zh-CN', expect.any(AbortSignal));
+    expect(group('game').textContent).toContain(`zh-CN-${featuredGameIds[1]}`);
   } finally {
     for (const [id, card] of originalBundled) bundledFeaturedById.set(id, card);
   }

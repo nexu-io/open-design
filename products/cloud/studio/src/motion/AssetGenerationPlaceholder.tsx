@@ -1,7 +1,7 @@
 import { Button } from 'open-design-ui/button';
 import { useEffect, useRef, useState } from 'react';
 import { assetThumbnailUrl } from '../../../shared/asset-library';
-import { resumableJob, type GenerationJob, type Model } from '../../../shared/gateway';
+import { SETTLED_AUDIO_MESSAGE, resumableJob, settledCloudAudio, type GenerationJob, type Model } from '../../../shared/gateway';
 import { useI18n } from '../i18n/I18n';
 import { Tooltip } from '../components/ui/Tooltip';
 import { WorkingIndicator } from './AssetCreationVisuals';
@@ -99,7 +99,7 @@ export function AssetGenerationPlaceholder({
         : queuedBusy
           ? t('Service busy · retrying automatically…')
         : job.state === 'queued'
-          ? t('Queued')
+          ? t(job.phase === 'resuming' ? 'Checking original task…' : 'Queued')
           : working
             ? `${t('Generating')} · ${elapsed}`
             : done
@@ -110,7 +110,7 @@ export function AssetGenerationPlaceholder({
                   ? t('Generation failed')
                   : t('Generation stopped');
 
-  const errorText = formatGenerationJobError(job.error, t);
+  const errorText = formatGenerationJobError(settledCloudAudio(job) ? SETTLED_AUDIO_MESSAGE : job.error, t);
   const modelName = modelDisplayLabel(models, job.model.id, job.model.label);
   const taskTitle = job.prompt?.trim() || modelName || job.model.label;
   const taskMeta = [

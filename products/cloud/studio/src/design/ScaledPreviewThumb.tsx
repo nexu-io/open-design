@@ -1,27 +1,20 @@
 import './design.css';
+import '../components/studioTemplateReveal.css';
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Skeleton } from '../components/ui/Skeleton';
 import { CoverPlaceholder } from '../components/ui/CoverPlaceholder';
 import { findScrollContainer, observeScrollActivity } from '../utils/scrollActivity';
+import {
+  offscreenDistance, releaseThumbSlot, requestThumbSlot, retryThumbSlot, updateThumbSlotHover,
+} from './previewThumbSlots';
+
+export { MAX_ACTIVE_THUMBS } from './previewThumbSlots';
 
 const VIRTUAL_WIDTH = 960;
 const VIRTUAL_HEIGHT = 600;
-export const MAX_ACTIVE_THUMBS = 16;
 const READY_FALLBACK_MS = 500;
 const STAGGER_BATCH_SIZE = 2;
 const STAGGER_TICK_MS = 32;
-
-type SlotEntry = {
-  hovered: boolean;
-  onEvict: () => void;
-};
-
-type WaiterEntry = SlotEntry & {
-  onGrant: () => void;
-};
-
-const activeThumbSlots = new Map<string, SlotEntry>();
-const waitingThumbSlots = new Map<string, WaiterEntry>();
 
 const visibilityListeners = new Set<(visible: boolean) => void>();
 let visibilityListenerAttached = false;
@@ -91,81 +84,6 @@ function disposeIframeResources(iframe: HTMLIFrameElement | null): void {
   }
 }
 
-function acquireThumbSlot(
-  id: string,
-  hovered: boolean,
-  onEvict: () => void,
-  onGrant?: () => void,
-): boolean {
-  if (activeThumbSlots.has(id)) {
-    const existing = activeThumbSlots.get(id)!;
-    existing.hovered = hovered;
-    existing.onEvict = onEvict;
-    waitingThumbSlots.delete(id);
-    return true;
-  }
-  if (activeThumbSlots.size < MAX_ACTIVE_THUMBS) {
-    waitingThumbSlots.delete(id);
-    activeThumbSlots.set(id, { hovered, onEvict });
-    return true;
-  }
-  // Only evict an existing visible tile when the user hovers a throttled card; never let
-  // lower rows evict Row 1 visible thumbnails during initial layout/scroll intersection.
-  if (!hovered) {
-    if (onGrant) {
-      waitingThumbSlots.set(id, { hovered, onEvict, onGrant });
-    }
-    return false;
-  }
-  while (activeThumbSlots.size >= MAX_ACTIVE_THUMBS) {
-    let victimKey: string | null = null;
-    for (const [key, entry] of activeThumbSlots) {
-      if (!entry.hovered) {
-        victimKey = key;
-        break;
-      }
-    }
-    if (victimKey === null) {
-      victimKey = activeThumbSlots.keys().next().value ?? null;
-    }
-    if (victimKey === null) break;
-    const victim = activeThumbSlots.get(victimKey);
-    activeThumbSlots.delete(victimKey);
-    victim?.onEvict();
-  }
-  waitingThumbSlots.delete(id);
-  activeThumbSlots.set(id, { hovered, onEvict });
-  return true;
-}
-
-function grantNextWaitingThumb(): void {
-  while (activeThumbSlots.size < MAX_ACTIVE_THUMBS && waitingThumbSlots.size > 0) {
-    const next = waitingThumbSlots.entries().next().value as [string, WaiterEntry] | undefined;
-    if (!next) break;
-    const [nextId, waiter] = next;
-    waitingThumbSlots.delete(nextId);
-    activeThumbSlots.set(nextId, { hovered: waiter.hovered, onEvict: waiter.onEvict });
-    waiter.onGrant();
-  }
-}
-
-function releaseThumbSlot(id: string): void {
-  waitingThumbSlots.delete(id);
-  const removed = activeThumbSlots.delete(id);
-  if (removed) grantNextWaitingThumb();
-}
-
-function updateThumbSlotHover(id: string, hovered: boolean): void {
-  const entry = activeThumbSlots.get(id);
-  if (!entry) return;
-  entry.hovered = hovered;
-  // Promote hovered entries toward the tail so FIFO eviction targets older idle cards first.
-  if (hovered) {
-    activeThumbSlots.delete(id);
-    activeThumbSlots.set(id, entry);
-  }
-}
-
 function isDesignPreviewUrl(src: string): boolean {
   if (src.startsWith('/motion-api/design/')) return true;
   if (/^https?:\/\//i.test(src)) {
@@ -228,6 +146,7 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
   onAuthExpiredRef.current = onAuthExpired;
   const authExpiredRef = useRef(false);
   const authNotifiedSrcRef = useRef<string | null>(null);
+  const measureDistance = useRef<() => number | null>(() => 0);
   const [pageVisible, setPageVisible] = useState(() =>
     typeof document === 'undefined' ? true : !document.hidden,
   );
@@ -249,6 +168,7 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
   }, []);
   const pageWidth = viewport?.width ?? VIRTUAL_WIDTH;
   const pageHeight = viewport?.height ?? VIRTUAL_HEIGHT;
+  const hasCrop = Boolean(crop);
   const shownWidth = crop?.width ?? pageWidth;
 
   const waitForReady = brandedFallback && src?.startsWith('/motion-api/design/catalog/templates/');
@@ -271,10 +191,12 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
     const el = hostRef.current;
     if (!el) return;
     const updateScale = () => {
-      const width = el.getBoundingClientRect().width;
+      // Read layout clientWidth (immune to CSS transform animations like scale(0.986) on mount)
+      // and over-bleed by 2px so subpixel rounding never exposes a right/bottom dark sliver.
+      const width = el.clientWidth || el.getBoundingClientRect().width;
       if (width > 0) {
-        const nextScale = width / shownWidth;
-        setScale(prev => (Math.abs(prev - nextScale) > 0.002 ? nextScale : prev));
+        const nextScale = hasCrop ? width / shownWidth : (width + 2) / shownWidth;
+        setScale(prev => (Math.abs(prev - nextScale) > 0.0005 ? nextScale : prev));
       }
     };
     updateScale();
@@ -290,13 +212,18 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
       setLoaded(false);
       return () => { ro?.disconnect(); };
     }
-    if (typeof IntersectionObserver === 'undefined') {
-      inViewRef.current = true;
-      setVisible(true);
-      return () => { ro?.disconnect(); };
-    }
     const scrollHost = findScrollContainer(el);
-    const scrollActivity = observeScrollActivity(scrollHost, () => {
+    const observerRoot = scrollHost && scrollHost !== document.documentElement && scrollHost !== document.body
+      ? scrollHost
+      : null;
+    const withoutObserver = typeof IntersectionObserver === 'undefined';
+    const reveal = () => {
+      setVisible(true);
+      retryThumbSlot(instanceId);
+    };
+    const scrollTarget = withoutObserver ? observerRoot ?? window : scrollHost;
+    const scrollActivity = observeScrollActivity(scrollTarget, () => {
+      if (withoutObserver && offscreenDistance(el, observerRoot) > 0) return;
       if (!inViewRef.current) {
         cancelSettledThumb(instanceId);
         setVisible(false);
@@ -305,34 +232,41 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
       }
       if (hoveredRef.current) {
         cancelSettledThumb(instanceId);
-        setVisible(true);
+        reveal();
         return;
       }
       enqueueSettledThumb(instanceId, () => {
         if (inViewRef.current && !scrollActivity.isScrolling()) {
-          setVisible(true);
+          reveal();
         }
       });
     });
-    const observerRoot = scrollHost && scrollHost !== document.documentElement && scrollHost !== document.body
-      ? scrollHost
-      : null;
-    const io = new IntersectionObserver(entries => {
-      const inView = entries.some(e => e.isIntersecting);
+    measureDistance.current = () => scrollActivity.isScrolling() ? null : offscreenDistance(el, observerRoot);
+    const io = withoutObserver ? null : new IntersectionObserver(entries => {
+      const inView = entries.at(-1)?.isIntersecting ?? false;
       inViewRef.current = inView;
       if (scrollActivity.isScrolling()) return;
       cancelSettledThumb(instanceId);
-      setVisible(inView);
-      if (!inView) setLoaded(false);
+      if (inView) reveal();
+      else {
+        setVisible(false);
+        setLoaded(false);
+      }
     }, { root: observerRoot, rootMargin: '0px' });
-    io.observe(el);
+    if (io) {
+      io.observe(el);
+    } else {
+      // Keep cards eligible for hover and scroll retries. Slot grants check their current bounds.
+      inViewRef.current = true;
+      reveal();
+    }
     return () => {
       cancelSettledThumb(instanceId);
       scrollActivity.disconnect();
-      io.disconnect();
+      io?.disconnect();
       ro?.disconnect();
     };
-  }, [active, pageVisible, instanceId, shownWidth]);
+  }, [active, pageVisible, instanceId, shownWidth, hasCrop]);
 
   const wantMount = Boolean(active && pageVisible && visible && thumbSrc);
 
@@ -349,13 +283,13 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
       setLoaded(false);
       return;
     }
-    const granted = acquireThumbSlot(
-      instanceId,
-      hoveredRef.current,
-      evictSelf,
-      () => setSlotGranted(true),
-    );
-    setSlotGranted(granted);
+    setSlotGranted(false);
+    requestThumbSlot(instanceId, {
+      distance: () => measureDistance.current(),
+      hovered: hoveredRef.current,
+      onEvict: evictSelf,
+      onGrant: () => setSlotGranted(true),
+    });
     return () => {
       releaseThumbSlot(instanceId);
     };
@@ -421,12 +355,6 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
       cancelSettledThumb(instanceId);
       setVisible(true);
     }
-    if (play && wantMount && !slotGranted) {
-      if (acquireThumbSlot(instanceId, true, evictSelf)) {
-        setSlotGranted(true);
-      }
-      return;
-    }
     updateThumbSlotHover(instanceId, play);
     try {
       iframeRef.current?.contentWindow?.postMessage({ type: 'om:thumb-play', play: play && playOnHover }, '*');
@@ -461,7 +389,9 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
       onMouseEnter={() => setPlaying(true)}
       onMouseLeave={() => setPlaying(false)}
     >
-      {!loaded && (brandedFallback ? <CoverPlaceholder fill /> : <Skeleton className="om-design-thumb-skeleton" />)}
+      <span className="om-design-thumb-skeleton-layer" data-hidden={loaded ? 'true' : undefined} aria-hidden="true">
+        {brandedFallback ? <CoverPlaceholder fill /> : <Skeleton className="om-design-thumb-skeleton" animated={false} />}
+      </span>
       {shouldMount && (
         <div className="om-design-thumb-art">
           <iframe
@@ -470,11 +400,14 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
             title={title}
             src={thumbSrc}
             sandbox="allow-scripts"
+            scrolling="no"
             tabIndex={-1}
             onLoad={handleIframeLoad}
             style={{
               width: pageWidth,
               height: pageHeight,
+              top: crop ? 0 : -1,
+              left: crop ? 0 : -1,
               transform: crop ? `scale(${scale}) translate(${-crop.x}px, ${-crop.y}px)` : `scale(${scale})`,
               transformOrigin: 'top left',
               opacity: loaded ? 1 : 0,

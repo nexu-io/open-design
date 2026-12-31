@@ -7,6 +7,9 @@ import { creationHooks } from './legacyHooks.ts';
 
 import { sha256Bytes } from './sha256.ts';
 import { isV2PlatformScopeConflict } from './attribution.ts';
+import { AUTH_JOURNEY_STAGE_EVENT_SPEC, type V2AuthJourneyStageProps } from './auth-journey.ts';
+import { type V2PageViewedProps } from './page-event.ts';
+export { type V2PageViewedProps } from './page-event.ts';
 export { normalizeWorkspaceType } from './attribution.ts';
 import {
   TRACKING_V2_PRODUCT,
@@ -168,25 +171,6 @@ export interface V2CommonEnvelope {
   device_type: V2DeviceType | null;
   os: string | null;
   browser: string | null;
-}
-
-export interface V2PageViewedProps {
-  page: V2Page;
-  scene?: V2PageScene;
-  work_id?: string;
-  template_id?: string;
-  share_id?: string;
-  is_owner_view?: boolean;
-  referrer_kind?: V2ReferrerKind;
-  utm_source?: string;
-  utm_medium?: string;
-  utm_campaign?: string;
-  utm_content?: string;
-  utm_term?: string;
-  ref_share_id?: string;
-  ref_work_id?: string;
-  referral_code?: string;
-  load_ms?: number;
 }
 
 export interface V2ElementViewedProps {
@@ -424,6 +408,7 @@ export interface V2EventPropertiesMap {
   element_viewed: V2ElementViewedProps;
   element_clicked: V2ElementClickedProps;
   signin_finished: V2SigninFinishedProps;
+  auth_journey_stage_reached: V2AuthJourneyStageProps;
   search_finished: V2SearchFinishedProps;
   work_created: V2WorkCreatedProps;
   work_usable_reached: V2WorkUsableReachedProps;
@@ -676,6 +661,7 @@ export const V2_EVENT_SPECS: Readonly<Record<V2EventName, V2EventSpec>> = {
       duration_ms: REQ_NONNEG_INT,
     },
   },
+  auth_journey_stage_reached: AUTH_JOURNEY_STAGE_EVENT_SPEC,
   search_finished: {
     name: 'search_finished',
     priority: 'P1',
@@ -1339,7 +1325,7 @@ export function normalizeStudio(raw: string | null | undefined): V2Studio {
   const norm = raw.trim().toLowerCase();
   if ((V2_STUDIOS as readonly string[]).includes(norm)) return norm as V2Studio;
   if (norm === 'opengame' || norm === 'games') return 'game';
-  if (norm === 'openmotion' || norm === 'video' || norm === 'cinema' || norm === 'ads' || norm === 'openads' || norm === 'marketing' || norm === 'sound' || norm === 'audio') return 'motion';
+  if (norm === 'openmotion' || norm === 'video' || norm === 'cinema' || norm === 'sound' || norm === 'audio' || norm === 'ads' || norm === 'openads' || norm === 'open_ads' || norm === 'marketing' || norm === 'ad_studio' || norm === 'short-drama' || norm === 'shortdrama' || norm === 'short_drama' || norm === 'drama' || norm === 'tv' || norm === 'opentv') return 'motion';
   if (norm === 'opendesign' || norm === 'open_design' || norm === 'image') return 'design';
   if (norm === 'agent' || norm === 'chat' || norm === 'super-agent' || norm === 'pilot') return 'super_agent';
   if (norm === 'personal-agent' || norm === 'personal_agent') return 'odi';
@@ -1453,12 +1439,12 @@ export function normalizeToolName(raw: string | null | undefined): V2CanonicalTo
   if (lower.startsWith('opendesign_verify') || lower.includes('verify')) return 'opendesign_verify';
   if (lower.startsWith('opendesign_studio_action') || lower === 'openmotion_game_customize') return 'opendesign_studio_action';
   if (lower.startsWith('opendesign_media') || lower.startsWith('openmotion_media') || lower.includes('generate_media') || lower.includes('generate_image') || lower.includes('generate_video') || lower.includes('generate_audio') || lower.includes('generate_3d') || lower.includes('media_gen')) return 'media_generate';
-  if (lower.startsWith('opendesign_assets') || lower.includes('asset')) return 'asset_manage';
+  if (lower === 'opendesign_image_import' || lower.startsWith('opendesign_assets') || lower.includes('asset')) return 'asset_manage';
   if (lower.startsWith('opendesign_templates') || lower.includes('template') || lower.includes('_skill') || lower === 'openmotion_design_catalog') return 'opendesign_templates';
   if (lower.startsWith('opendesign_export') || lower.includes('render') || lower.includes('export')) return 'render_export';
   if (lower.startsWith('opendesign_publish') || lower === 'openmotion_game_wechat' || lower.includes('publish') || lower.includes('share')) return 'web_publish';
   if (lower === 'opendesign_present' || lower.includes('preview') || lower.includes('browser') || lower.includes('screenshot')) return 'browser_preview';
-  if (lower === 'openmotion_game_community') return 'opendesign_search';
+  if (lower === 'opendesign_image_search' || lower === 'openmotion_game_community') return 'opendesign_search';
   if (lower.includes('web_search') || lower.includes('search_web')) return 'web_search';
   if (lower.includes('web_fetch') || lower.includes('fetch_url')) return 'web_fetch';
   if (lower.includes('project')) return 'project_manage';

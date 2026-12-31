@@ -8,6 +8,10 @@
   --motion-dialog-scrim: var(--motion-overlay);
   --motion-dialog-backdrop: none;
 }
+/* The embedded sign-in canvas and its controls share a dedicated surface. */
+[data-motion-studio] .om-dialog.om-embedded-auth {
+  --motion-floating-surface: var(--motion-auth-dialog);
+}
 /* Base UI portals and standalone dialogs keep their original light surfaces.
    Scope the dark fill to the outer panel, leaving fields and tooltips alone. */
 :root[data-motion-ui][data-motion-studio]:not([data-theme="paper"], [data-theme="light"]) :is(
@@ -52,96 +56,122 @@
   background: var(--motion-skeleton-base);
 }
 
-/* Promotional cards, strips and compact notices share theme-relative materials. */
+/* Promotional cards, strips and compact notices share Pricing 2026 theme-relative materials. */
 :where([data-motion-ui]) {
-  --motion-campaign-card-background:
+  /* Airy pastel cool spring-green bottom-glow strip (#07 #08-#11 #15 #16 #18 #19 #21 #26) */
+  --motion-promo-strip-bg:
     radial-gradient(
-      125% 78% at 50% 108%,
-      color-mix(in srgb, var(--motion-brand) 34%, transparent) 0%,
-      color-mix(in srgb, var(--motion-brand) 12%, transparent) 46%,
-      transparent 74%
-    ) padding-box,
+      ellipse 106% 52% at 50% 110%,
+      color-mix(in srgb, var(--motion-promo-green-halo) 82%, transparent) 0%,
+      color-mix(in srgb, var(--motion-promo-green-glow) 50%, transparent) 28%,
+      color-mix(in srgb, var(--motion-promo-green-mid) 18%, transparent) 54%,
+      transparent 80%
+    ),
+    linear-gradient(
+      180deg,
+      var(--motion-promo-green-dark-base) 36%,
+      color-mix(in srgb, var(--motion-promo-green-glow) 5%, transparent) 68%,
+      color-mix(in srgb, var(--motion-promo-green-glow) 28%, transparent) 100%
+    ),
+    var(--motion-promo-green-dark-base);
+  /* Vivid cool spring-green bottom-glow action surface (#03 .yearEndItem #17 #23) */
+  --motion-promo-vivid-bg:
     radial-gradient(
-      100% 50% at 50% 0%,
-      color-mix(in srgb, var(--motion-brand) 10%, transparent) 0%,
-      transparent 65%
-    ) padding-box,
+      ellipse 108% 64% at 50% 116%,
+      color-mix(in srgb, var(--motion-promo-green-halo) 94%, transparent) 0%,
+      color-mix(in srgb, var(--motion-promo-green-glow) 76%, transparent) 24%,
+      color-mix(in srgb, var(--motion-promo-green-mid) 36%, transparent) 50%,
+      color-mix(in srgb, var(--motion-promo-green-deep) 14%, transparent) 74%,
+      transparent 94%
+    ),
     linear-gradient(
       180deg,
-      var(--motion-inset) 0%,
-      var(--motion-bg) 100%
-    ) padding-box,
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--motion-brand) 18%, var(--motion-border)) 0%,
-      color-mix(in srgb, var(--motion-brand) 34%, transparent) 55%,
-      color-mix(in srgb, var(--motion-brand) 60%, transparent) 100%
-    ) border-box;
-  --motion-campaign-card-box-shadow:
-    inset 0 -10px 24px -4px color-mix(in srgb, var(--motion-brand) 32%, transparent),
-    inset 0 -1px 8px color-mix(in srgb, var(--motion-brand) 34%, transparent),
-    inset 0 1px 0 color-mix(in srgb, var(--motion-strong) 8%, transparent),
-    var(--motion-shadow-md);
-  --motion-campaign-compact-background:
+      var(--motion-promo-green-dark-card) 28%,
+      color-mix(in srgb, var(--motion-promo-green-deep) 32%, transparent) 64%,
+      color-mix(in srgb, var(--motion-promo-green-glow) 76%, transparent) 100%
+    ),
+    var(--motion-promo-green-dark-card);
+  /* Pricing Max hero card bottom cool spring-green glow (#04 #05 GenerationOffer) */
+  --motion-promo-max-card-bg:
     radial-gradient(
-      95% 80% at 50% 115%,
-      color-mix(in srgb, var(--motion-brand) 19%, transparent) 0%,
-      transparent 66%
-    ) padding-box,
-    linear-gradient(var(--motion-bg), var(--motion-bg)) padding-box,
+      ellipse 116% 42% at 50% 106%,
+      color-mix(in srgb, var(--motion-promo-green-halo) 94%, transparent) 0%,
+      color-mix(in srgb, var(--motion-promo-green-glow) 84%, transparent) 24%,
+      color-mix(in srgb, var(--motion-promo-green-mid) 50%, transparent) 48%,
+      color-mix(in srgb, var(--motion-promo-green-deep) 20%, transparent) 70%,
+      transparent 90%
+    ),
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--motion-brand) 11%, transparent) 0%,
-      color-mix(in srgb, var(--motion-brand) 20%, transparent) 55%,
-      color-mix(in srgb, var(--motion-brand) 34%, transparent) 100%
-    ) border-box;
-  --motion-campaign-compact-box-shadow:
-    inset 0 -4px 12px -4px color-mix(in srgb, var(--motion-brand) 19%, transparent),
-    inset 0 -1px 4px color-mix(in srgb, var(--motion-brand) 16%, transparent);
-  --motion-campaign-action: color-mix(in srgb, var(--motion-brand) 78%, var(--motion-neutral-n2));
-  --motion-campaign-action-hover: color-mix(in srgb, var(--motion-brand) 88%, var(--motion-neutral-n1));
-  --motion-campaign-action-active: color-mix(in srgb, var(--motion-brand) 72%, var(--motion-neutral-n2));
-  --motion-campaign-focus-ring: 1.5px solid color-mix(in srgb, var(--motion-brand) 80%, transparent);
-  --motion-campaign-notice-background:
-    linear-gradient(var(--motion-bg), var(--motion-bg)) padding-box,
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--motion-brand) 10%, transparent) 0%,
-      color-mix(in srgb, var(--motion-brand) 22%, transparent) 55%,
-      color-mix(in srgb, var(--motion-brand) 42%, transparent) 100%
-    ) border-box;
-  --motion-campaign-notice-box-shadow:
-    inset 0 -1px 18px color-mix(in srgb, var(--motion-brand) 20%, transparent),
-    inset 0 0 6px color-mix(in srgb, var(--motion-brand) 14%, transparent);
-  --motion-campaign-notice-hover-background:
-    linear-gradient(var(--motion-bg), var(--motion-bg)) padding-box,
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--motion-brand) 16%, transparent) 0%,
-      color-mix(in srgb, var(--motion-brand) 34%, transparent) 55%,
-      color-mix(in srgb, var(--motion-brand) 58%, transparent) 100%
-    ) border-box;
-  --motion-campaign-notice-hover-box-shadow:
-    inset 0 -1px 22px color-mix(in srgb, var(--motion-brand) 28%, transparent),
-    inset 0 0 8px color-mix(in srgb, var(--motion-brand) 20%, transparent);
-  --motion-campaign-strip-background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--motion-brand) 7%, var(--motion-panel)) 0%,
-    var(--motion-panel) 52%
-  );
-  --motion-campaign-strip-hover-background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--motion-brand) 12%, var(--motion-hover)) 0%,
-    var(--motion-nav-hover) 56%
-  );
+      var(--motion-promo-green-dark-card) 56%,
+      color-mix(in srgb, var(--motion-promo-green-deep) 44%, transparent) 76%,
+      color-mix(in srgb, var(--motion-promo-green-glow) 82%, transparent) 100%
+    ),
+    var(--motion-promo-green-dark-card);
+  --motion-campaign-card-background: var(--motion-promo-max-card-bg);
+  --motion-campaign-card-box-shadow: var(--motion-shadow-sm);
+  --motion-campaign-compact-background: var(--motion-promo-strip-bg);
+  --motion-campaign-compact-box-shadow: none;
+  --motion-campaign-action: var(--motion-promo-mono-cta);
+  --motion-campaign-action-hover: var(--motion-promo-mono-cta-hover);
+  --motion-campaign-action-active: var(--motion-promo-mono-cta-hover);
+  --motion-campaign-focus-ring: 1.5px solid color-mix(in srgb, var(--motion-promo-green-accent) 72%, transparent);
+  --motion-campaign-notice-background: var(--motion-promo-strip-bg);
+  --motion-campaign-notice-box-shadow: none;
+  --motion-campaign-notice-hover-background: var(--motion-promo-vivid-bg);
+  --motion-campaign-notice-hover-box-shadow: none;
+  --motion-campaign-strip-background: var(--motion-promo-strip-bg);
+  --motion-campaign-strip-hover-background: var(--motion-promo-vivid-bg);
   --motion-campaign-strip-focus-shadow: inset 0 0 0 1.5px var(--motion-focus);
-  --motion-campaign-strip-accent: var(--motion-campaign-accent);
-  --motion-campaign-accent: color-mix(in srgb, var(--motion-brand) 82%, var(--motion-strong));
+  --motion-campaign-strip-accent: var(--motion-promo-green-accent);
+  --motion-campaign-accent: var(--motion-promo-green-accent);
 }
 
-/* Keep small action labels and keyboard focus legible on light surfaces. */
+/* Keep small action labels, bottom glows and keyboard focus crisp on Paper Light surfaces. */
 :where([data-motion-ui]:is([data-theme="paper"], [data-theme="light"])) {
-  --motion-campaign-accent: color-mix(in srgb, var(--motion-brand) 35%, var(--motion-strong));
-  --motion-campaign-strip-accent: var(--motion-accent);
-  --motion-campaign-focus-ring: 1.5px solid var(--motion-campaign-accent);
+  --motion-promo-strip-bg:
+    radial-gradient(
+      ellipse 108% 68% at 50% 114%,
+      color-mix(in srgb, var(--motion-promo-green-light-glow) 60%, transparent) 0%,
+      color-mix(in srgb, var(--motion-promo-green-light-mid) 34%, transparent) 38%,
+      color-mix(in srgb, var(--motion-promo-green-light-base) 12%, transparent) 68%,
+      transparent 92%
+    ),
+    linear-gradient(
+      180deg,
+      var(--motion-neutral-n0) 22%,
+      var(--motion-promo-green-light-soft) 62%,
+      var(--motion-promo-green-light-base) 100%
+    );
+  --motion-promo-vivid-bg:
+    radial-gradient(
+      ellipse 114% 78% at 50% 112%,
+      color-mix(in srgb, var(--motion-promo-green-light-glow) 88%, transparent) 0%,
+      color-mix(in srgb, var(--motion-promo-green-light-mid) 62%, transparent) 32%,
+      color-mix(in srgb, var(--motion-promo-green-light-base) 28%, transparent) 62%,
+      transparent 94%
+    ),
+    linear-gradient(
+      180deg,
+      var(--motion-promo-green-light-soft) 10%,
+      var(--motion-promo-green-light-base) 54%,
+      var(--motion-promo-green-light-vivid-base) 100%
+    );
+  --motion-promo-max-card-bg:
+    radial-gradient(
+      ellipse 118% 74% at 50% 100%,
+      color-mix(in srgb, var(--motion-promo-green-light-glow) 84%, transparent) 0%,
+      color-mix(in srgb, var(--motion-promo-green-light-mid) 56%, transparent) 32%,
+      color-mix(in srgb, var(--motion-promo-green-light-base) 26%, transparent) 60%,
+      transparent 94%
+    ),
+    linear-gradient(
+      180deg,
+      var(--motion-neutral-n0) 0%,
+      var(--motion-promo-green-light-soft) 52%,
+      var(--motion-promo-green-light-vivid-base) 100%
+    );
+  --motion-campaign-accent: var(--motion-promo-green-accent);
+  --motion-campaign-strip-accent: var(--motion-promo-green-accent);
+  --motion-campaign-focus-ring: 1.5px solid var(--motion-promo-green-accent);
 }

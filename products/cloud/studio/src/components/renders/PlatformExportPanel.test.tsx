@@ -6,7 +6,7 @@ import { I18nProvider } from '../../i18n/I18n';
 import { PlatformExportPanel } from './PlatformExportPanel';
 
 const state = vi.hoisted(() => ({
-  projectId: 'project-a', statusId: 'project-a', blocked: false, empty: false, loading: false, failed: false,
+  projectId: 'project-a', statusId: 'project-a', blocked: false, empty: false, loading: false, failed: false, retrying: false,
   save: vi.fn<() => Promise<void>>(), connect: vi.fn(), retry: vi.fn(), close: vi.fn(),
   info: { name: 'OpenMotion', previewUrl: 'http://127.0.0.1:4567', dataDirectory: '/fixture/workspace', transport: { env: { SECRET: 'must-not-copy' } } },
 }));
@@ -15,13 +15,13 @@ vi.mock('../../motion/WorkspaceChromeContext', () => ({ useWorkspaceChrome: () =
   workspace: { status: { projectId: state.statusId }, projects: [{ id: state.projectId, title: `Title ${state.projectId}` }] },
   switchingDisabled: state.blocked, beforeViewChange: state.save, openConnections: state.connect,
 }) }));
-vi.mock('../../motion/useIntegrationInfo', () => ({ useIntegrationInfo: () => ({ info: state.loading || state.failed ? null : state.info, failed: state.failed, retry: state.retry }) }));
+vi.mock('../../motion/useIntegrationInfo', () => ({ useIntegrationInfo: () => ({ info: state.loading || state.failed ? null : state.info, failed: state.failed, retrying: state.retrying, retry: state.retry }) }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let root: Root;
 const button = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find(node => (node.getAttribute('aria-label') || node.textContent?.trim()) === name)!;
 const render = () => act(async () => root.render(<I18nProvider initialLocale="en"><PlatformExportPanel onClose={state.close} /></I18nProvider>));
 beforeEach(async () => {
-  state.projectId = state.statusId = 'project-a'; state.blocked = state.empty = state.loading = state.failed = false;
+  state.projectId = state.statusId = 'project-a'; state.blocked = state.empty = state.loading = state.failed = state.retrying = false;
   state.save.mockReset().mockResolvedValue(); state.connect.mockReset(); state.close.mockReset(); state.retry.mockReset();
   const host = document.createElement('div'); document.body.append(host); root = createRoot(host); await render();
 });
@@ -76,6 +76,11 @@ it('blocks empty, mismatched or switching projects and pending integration', asy
 it('recovers failed integration and opens the existing MCP handbook', async () => {
   state.failed = true; await render(); expect(button('Copy for Agent').disabled).toBe(true);
   await act(async () => button('Retry').click()); expect(state.retry).toHaveBeenCalledOnce();
+  state.retrying = true; await render();
+  expect(button('Retry').disabled).toBe(true);
+  expect(button('Retry').getAttribute('aria-busy')).toBe('true');
+  state.retrying = false; await render();
+  expect(button('Retry').disabled).toBe(false);
   await act(async () => button('Connection help').click()); expect(state.close).toHaveBeenCalledOnce(); expect(state.connect).toHaveBeenCalledExactlyOnceWith('platform_export');
   expect(state.save).not.toHaveBeenCalled();
 });

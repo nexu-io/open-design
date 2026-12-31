@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl } from '../../../shared/api-paths';
 import type { ChannelPairingRecord, ChannelSummary } from '../../../shared/channels';
 import { I18nProvider } from '../i18n/I18n';
+import { makeChannel } from './channelSettingsFixtures';
 import { ChannelSettings } from './ChannelSettings';
 import { resetChannelSetupGuideCacheForTests } from './channels/ChannelSetupGuide';
 import { configureTrackingV2, flushTrackingV2, resetTrackingV2ForTests } from './trackingV2';
@@ -16,44 +17,6 @@ type RecordedFetchCall = {
   method: string;
   body: unknown;
 };
-function makeChannel(overrides: Partial<ChannelSummary> = {}): ChannelSummary {
-  return {
-    id: 'ch_feishu_1',
-    workspaceId: 'ws_1',
-    ownerId: 'user_1',
-    platform: 'feishu',
-    name: 'Feishu Workspace Bot',
-    enabled: true,
-    transport: 'feishu_ws',
-    config: {
-      domain: 'feishu',
-      accessPolicy: 'pairing',
-      allowedSenders: [],
-      groupRequireMention: true,
-      paidGenerationPolicy: 'auto',
-      allowWebDeploy: true,
-      requireDeployApproval: false,
-    },
-    credentials: {
-      configuredFields: ['appId', 'appSecret'],
-      hints: { appId: 'cli_a1***99', appSecret: 'sec_***42' },
-    },
-    hasWebhookSecret: false,
-    webhookUrl: '',
-    botIdentity: {
-      botId: 'bot_1',
-      botName: 'Odi Feishu Bot',
-      teamName: 'OpenDesign Cloud',
-    },
-    status: 'connected',
-    lastError: null,
-    lastConnectedAt: '2026-04-01T10:00:00.000Z',
-    lastEventAt: '2026-04-01T10:05:00.000Z',
-    createdAt: '2026-04-01T09:00:00.000Z',
-    updatedAt: '2026-04-01T10:05:00.000Z',
-    ...overrides,
-  };
-}
 function makePairing(overrides: Partial<ChannelPairingRecord> = {}): ChannelPairingRecord {
   return {
     id: 'pair_1',
@@ -787,100 +750,6 @@ describe('ChannelSettings pure-cloud channel management', () => {
     expect(rows[1]!.textContent).toContain('待使用');
     expect(rows[1]!.textContent).toContain('复制');
     expect(rows[1]!.textContent).not.toContain('批准');
-  });
-  it('completes Feishu 1-click quick connect with inline QR, desktop open link, and automatic polling', async () => {
-    vi.useFakeTimers();
-    try {
-      const savedChannels: ChannelSummary[] = [];
-      let pollCount = 0;
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-          const url = String(input);
-          const method = (init?.method ?? 'GET').toUpperCase();
-          if (url.endsWith(apiUrl('channels')) && method === 'GET') {
-            return jsonResponse({ channels: [...savedChannels] });
-          }
-          if (url.endsWith(apiUrl('channels/feishu/registration/begin')) && method === 'POST') {
-            return jsonResponse({
-              registrationId: '11111111-2222-4333-8444-555555555555',
-              domain: 'feishu',
-              verificationUrl: `${FEISHU_OPEN_ORIGIN}/page/launcher?user_code=FAST-9999`,
-              userCode: 'FAST-9999',
-              intervalSeconds: 2,
-              expiresAt: new Date(Date.now() + 600_000).toISOString(),
-            }, 201);
-          }
-          if (url.endsWith(apiUrl('channels/feishu/registration/11111111-2222-4333-8444-555555555555/poll')) && method === 'POST') {
-            pollCount += 1;
-            if (pollCount === 1) {
-              return jsonResponse({ status: 'pending', intervalSeconds: 2 });
-            }
-            const created = makeChannel({
-              id: 'ch_feishu_quick_1',
-              name: 'Odi Quick Bot',
-              config: {
-                domain: 'feishu',
-                accessPolicy: 'pairing',
-                allowedSenders: ['ou_quick_owner'],
-                groupRequireMention: true,
-                paidGenerationPolicy: 'auto',
-                allowWebDeploy: true,
-                requireDeployApproval: false,
-              },
-            });
-            savedChannels.push(created);
-            return jsonResponse({
-              status: 'completed',
-              channel: created,
-              autoBoundOwner: true,
-            });
-          }
-          return jsonResponse({});
-        }),
-      );
-      await act(async () => {
-        root.render(
-          <I18nProvider initialLocale="en">
-            <ChannelSettings />
-          </I18nProvider>,
-        );
-      });
-      await flushMicrotasks();
-      const feishuCard = container.querySelector('.om-channel-catalog-card[data-platform="feishu"]')!;
-      await act(async () => {
-        (feishuCard.querySelector('button') as HTMLButtonElement).click();
-      });
-      const startBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('.om-channel-quick-connect button')).find(
-        (b) => b.textContent?.includes('Connect with Feishu'),
-      );
-      expect(startBtn).toBeDefined();
-      await act(async () => {
-        startBtn!.click();
-      });
-      await flushMicrotasks();
-      const qrImg = container.querySelector<HTMLImageElement>('.om-channel-qr-img');
-      expect(qrImg).not.toBeNull();
-      expect(qrImg!.getAttribute('src')).toMatch(/^data:image\//);
-      const openLink = container.querySelector<HTMLAnchorElement>('.om-channel-quick-qr-buttons a');
-      expect(openLink?.getAttribute('href')).toBe(`${FEISHU_OPEN_ORIGIN}/page/launcher?user_code=FAST-9999`);
-      expect(container.textContent).toContain('FAST-9999');
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(2_000);
-      });
-      await flushMicrotasks();
-      expect(pollCount).toBe(1);
-      expect(container.querySelector('.om-channel-editor')).not.toBeNull();
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(2_000);
-      });
-      await flushMicrotasks();
-      expect(pollCount).toBe(2);
-      expect(container.querySelector('.om-channel-editor')).toBeNull();
-      expect(container.textContent).toContain('Odi Quick Bot');
-    } finally {
-      vi.useRealTimers();
-    }
   });
   it('renders Discord 1-click invite URL, Slack 1-click prefilled manifest URL, and saved card owner claim code with 1-click copy', async () => {
     const writeText = vi.fn(async () => {});

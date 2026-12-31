@@ -233,7 +233,7 @@ function commentToDto(comment: DesignComment): InternalDesignCommentDto {
 
 type ErrorBody = {
   code?: string;
-  error?: string | { code?: string; message?: string };
+  error?: string | { code?: string; message?: string; retryable?: boolean };
   message?: string;
 };
 
@@ -275,7 +275,9 @@ function mapHttpError(status: number, body: ErrorBody | null): Error {
     err.status = status;
     return err;
   }
-  return new CloudError('SERVICE_UNAVAILABLE', message, { status: 503 });
+  return new CloudError('SERVICE_UNAVAILABLE', message, {
+    status: 503, retryable: typeof nested?.retryable === 'boolean' ? nested.retryable : undefined,
+  });
 }
 
 /**
@@ -334,7 +336,10 @@ export class OpenDesignHttpClient {
       }
       throw mapHttpError(response.status, parsed);
     }
-    return (parsed ?? {}) as TRes;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new CloudError('SERVICE_UNAVAILABLE', 'Invalid Design service response.', { status: 503 });
+    }
+    return parsed;
   }
 
   async resolveActor(owner: DesignOwner): Promise<SuperAgentDesignActor> {
@@ -710,11 +715,11 @@ export class OpenDesignHttpClient {
     return res.projects ?? [];
   }
 
-  async getExternalProjectDetail(owner: DesignOwner, projectId: string): Promise<InternalDesignGetResponse> {
-    const actor = await this.resolveActor(owner);
+  async getExternalProjectDetail(owner: DesignOwner, projectId: string, commitRequestKeys?: string[]): Promise<InternalDesignGetResponse> {
     return this.post<InternalDesignGetRequest, InternalDesignGetResponse>('projects/get', {
-      actor,
+      actor: await this.resolveActor(owner),
       projectId,
+      commitRequestKeys,
     });
   }
 
@@ -767,6 +772,8 @@ export class OpenDesignHttpClient {
       projectId: string;
       basis: string;
       requestKey: string;
+      inputHash?: string;
+      importPath?: string;
       puts: Array<{ path: string; contentBase64: string }>;
       deletes?: string[];
       entry?: string;
@@ -782,6 +789,8 @@ export class OpenDesignHttpClient {
       puts: input.puts,
       deletes: input.deletes ?? [],
       requestKey: input.requestKey,
+      inputHash: input.inputHash,
+      importPath: input.importPath,
       ...(input.entry ? { entry: input.entry } : {}),
       ...(input.title ? { title: input.title } : {}),
       ...(input.summary ? { summary: input.summary } : {}),

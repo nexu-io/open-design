@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Button } from 'open-design-ui/button';
 import type { ScenarioId } from '../../../shared/scenarios';
+import { StudioFilterRail, type StudioFilterRailItem } from '../components/StudioFilterRail';
 import { Menu, MenuItem } from '../components/ui/Menu';
 import { useI18n } from '../i18n/I18n';
 import type { AssetDraft } from '../motion/AssetComposer';
@@ -49,6 +50,7 @@ import { RiArrowDownSLine, RiCheckLine } from 'open-design-ui/icons';
 export type AdsVerticalTrack = 'game' | 'commerce';
 
 export function AdsTemplateCollection({
+  root,
   templateDraft,
   active = true,
   onSelectSkill,
@@ -78,46 +80,6 @@ export function AdsTemplateCollection({
     dir: 'none',
     seq: 0,
   });
-  const tabsNavRef = useRef<HTMLElement | null>(null);
-  const tabButtonRefs = useRef<Partial<Record<AdsCollectionTabId, HTMLButtonElement | null>>>({});
-  const [tabIndicator, setTabIndicator] = useState<{
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-    ready: boolean;
-    animated: boolean;
-  }>({ x: 0, y: 0, width: 0, height: 0, ready: false, animated: false });
-
-  const syncTabIndicator = useCallback((animate: boolean) => {
-    const navEl = tabsNavRef.current;
-    const activeEl = tabButtonRefs.current[tab];
-    if (!navEl || !activeEl) return;
-    const x = activeEl.offsetLeft;
-    const y = activeEl.offsetTop;
-    const width = activeEl.offsetWidth;
-    const height = activeEl.offsetHeight;
-    if (width <= 0 || height <= 0) return;
-    setTabIndicator(prev => {
-      if (prev.ready && prev.x === x && prev.y === y && prev.width === width && prev.height === height) {
-        return prev;
-      }
-      return { x, y, width, height, ready: true, animated: prev.ready && animate };
-    });
-  }, [tab]);
-
-  useLayoutEffect(() => {
-    syncTabIndicator(true);
-    const navEl = tabsNavRef.current;
-    if (!navEl || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => syncTabIndicator(false));
-    observer.observe(navEl);
-    for (const entry of COLLECTION_TABS) {
-      const btn = tabButtonRefs.current[entry.id];
-      if (btn) observer.observe(btn);
-    }
-    return () => observer.disconnect();
-  }, [syncTabIndicator, locale]);
 
   const handleSelectTab = (nextTab: AdsCollectionTabId) => {
     if (nextTab === tab) return;
@@ -126,13 +88,13 @@ export function AdsTemplateCollection({
     const dir: 'left' | 'right' = nextIdx >= prevIdx ? 'right' : 'left';
     setTab(nextTab);
     setTabSlide(prev => ({ dir, seq: prev.seq + 1 }));
-    tabButtonRefs.current[nextTab]?.scrollIntoView({
-      behavior: 'smooth',
-      inline: 'nearest',
-      block: 'nearest',
-    });
     reportAdsClick('ads_templates', 'category_select', { filter: nextTab });
   };
+
+  const collectionRailItems = useMemo<StudioFilterRailItem[]>(
+    () => COLLECTION_TABS.map(entry => ({ id: entry.id, label: t(entry.labelKey) })),
+    [t],
+  );
 
   const [industry, setIndustry] = useState<KitIndustryCategoryId>('all');
   const [query, setQuery] = useState('');
@@ -407,47 +369,18 @@ export function AdsTemplateCollection({
 
   return (
     <div className="om-ads-collection">
-      <div className="om-ads-collection-nav">
-        <div className="om-ads-collection-bar">
-          <nav
-            ref={tabsNavRef}
-            className="om-design-scene-tabs om-ads-collection-tabs"
-            data-indicator-ready={tabIndicator.ready ? 'true' : undefined}
-            aria-label={t('Ad template categories')}
-          >
-            {tabIndicator.ready && (
-              <span
-                className="om-ads-tab-indicator"
-                data-animated={tabIndicator.animated ? 'true' : undefined}
-                aria-hidden="true"
-                style={{
-                  width: `${tabIndicator.width}px`,
-                  height: `${tabIndicator.height}px`,
-                  transform: `translate3d(${tabIndicator.x}px, ${tabIndicator.y}px, 0)`,
-                }}
-              />
-            )}
-            {COLLECTION_TABS.map(entry => {
-              const isSelected = tab === entry.id;
-              return (
-                <Button
-                  key={entry.id}
-                  ref={node => {
-                    tabButtonRefs.current[entry.id] = node;
-                  }}
-                  type="button"
-                  size="sm"
-                  variant="plain"
-                  className="om-nav-item"
-                  aria-current={isSelected ? 'page' : undefined}
-                  onClick={() => handleSelectTab(entry.id)}
-                >
-                  {t(entry.labelKey)}
-                </Button>
-              );
-            })}
-          </nav>
-
+      <StudioFilterRail
+        items={collectionRailItems}
+        activeId={tab}
+        scopeKey={`ads:${locale}`}
+        onSelect={nextId => handleSelectTab(nextId as AdsCollectionTabId)}
+        ariaLabel={t('Ad template categories')}
+        selectionMode="nav"
+        barClassName="om-ads-collection-bar"
+        tabsClassName="om-design-scene-tabs om-ads-collection-tabs"
+        tabClassName="om-nav-item"
+        scrollRoot={root}
+        trailing={(
           <div className="om-ads-collection-tools">
             <Menu
               align="end"
@@ -492,8 +425,8 @@ export function AdsTemplateCollection({
               onChange={handleQueryChange}
             />
           </div>
-        </div>
-      </div>
+        )}
+      />
 
       {currentItems.length === 0 ? (
         <div className="om-discovery-empty om-ads-collection-empty">

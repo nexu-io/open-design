@@ -8,8 +8,9 @@ import type { AccountSummary } from '../../../../shared/provider-directory';
 import { useI18n } from '../../i18n/I18n';
 import { isDesktopApp, openExternalUrl } from '../../utils/platformHost';
 import { RemixIcon } from '../../icons/RemixIcons';
-import { useAccountSummary, type CloudAccountSummary } from '../AccountSettings';
-import { buildCloudSubscriptionUrl, getHostedSubscriptionAccount } from '../accountOffer';
+import { readUpgradeOffer, upgradeBillingCycle } from '../upgradeReadiness';
+import { useAccountSummary } from '../AccountSettings';
+import { buildCloudSubscriptionUrl } from '../accountOffer';
 import { useOptionalWorkspaceChrome } from '../WorkspaceChromeContext';
 import { workspacePageHref } from '../workspacePageRouting';
 import { yearEndFields } from '../yearEndTracking';
@@ -19,7 +20,6 @@ import { useCloudWebMode } from '../entitlementModalBus';
 import { routeUpgradeClick } from '../upgradeRouting';
 import { isGoOrPlusPlanTier, isMaxPlanTier, isProPlanTier, isUltraPlanTier } from '../yearEndFlagships';
 import { evaluateEntitlementRefresh, readAccountPlan, resolveTemplateAttribution, templateTrackingIds } from '../entitlementAttribution';
-import { peekCachedGateway } from '../gatewayCache';
 import { gatewayRequest } from '../gatewayClient';
 import { reportEntitlementModalClick, reportEntitlementModalView, reportEntitlementRefresh } from '../pageTracking';
 import { trackV2ElementClicked, trackV2ElementViewedWithEntryId } from '../trackingV2';
@@ -36,7 +36,6 @@ import {
   openMonetizationGate,
   readPreviewGateFromSearch,
   requiredPlanForResolution,
-  resolveWorkspaceBillingNotice,
   useMonetizationGate,
   type MonetizationGateKind,
   type MonetizationGateRequest,
@@ -192,16 +191,37 @@ function gateEntrySource(gate: Pick<MonetizationGateRequest, 'kind' | 'reason' |
  * Global monetization gate modal for OpenGame (balance depleted / concurrency limit / 2K-4K resolution upgrade).
  * Opening checkout starts a 5s entitlement poll + focus refresh and auto-closes once credits or plan recover.
  */
-/** The cached gateway plan, for Year-End fields reported before the account summary loads. */
-const cachedAccountPlan = () => peekCachedGateway()?.status.providers.find(provider => provider.id === 'account')?.plan;
-
 export function MonetizationGateModal() {
   const { locale, t } = useI18n();
   const cloudWeb = useCloudWebMode();
   const gate = useMonetizationGate();
   const openSubscriptionSettings = useOptionalWorkspaceChrome()?.openSubscriptionSettings;
-  const { account, refresh } = useAccountSummary({ eager: false });
-  const campaign = useBlackFridayActive();
+  // Consume one settled read per opening, even if another subscriber replaces our request.
+  const pendingBaseline = useRef<((summary: AccountSummary | null) => void) | null>(null);
+  const settleBaseline = useCallback((summary: AccountSummary | null) => {
+    const apply = pendingBaseline.current;
+    pendingBaseline.current = null;
+    apply?.(summary);
+  }, []);
+  const { account: summaryAccount, refresh } = useAccountSummary({ eager: false, onRefreshSettled: settleBaseline });
+  const [refreshedGate, setRefreshedGate] = useState<MonetizationGateRequest | null>(null);
+  const hosted = cloudWeb && !isDesktopApp();
+  const campaignActive = useBlackFridayActive();
+  function readGateOffer() {
+    const { account, billingNotice, readiness: accountReadiness } = readUpgradeOffer(summaryAccount, hosted);
+    const readiness = gate && refreshedGate === gate ? accountReadiness : 'pending';
+    const ready = readiness === 'ready';
+    const accountPlanRaw = ready && account?.state === 'signed-in' ? account.plan : undefined;
+    return {
+      account, billingNotice, readiness, ready, accountPlanRaw,
+      campaign: campaignActive && ready && !billingNotice.isTeamNonOwner,
+      isPaidAccount: classifyBalanceGateAudience(accountPlanRaw) === 'paid',
+      isMediaTopUp: ready && gate?.mediaFailure && gate.reason === 'insufficient_balance',
+    };
+  }
+  const offer = readGateOffer();
+  const { account, billingNotice, readiness, ready, campaign, accountPlanRaw, isPaidAccount, isMediaTopUp } = offer;
+  const isTeamMemberBillingBlocked = billingNotice.isTeamNonOwner;
   const routeCtx = useV2RouteContext({ page: mapCreativePageToV2Page(gate?.pageName ?? 'creative_studio') });
   const routeCtxRef = useRef(routeCtx);
   routeCtxRef.current = routeCtx;
@@ -229,7 +249,7 @@ export function MonetizationGateModal() {
   const closeTimerRef = useRef<number | null>(null);
   const popupRef = useRef<HTMLDivElement | null>(null);
   const activeGateRef = useRef<MonetizationGateRequest | null>(null);
-  const reportedGateRef = useRef<MonetizationGateRequest | null>(null);
+  const initializedGateRef = useRef<MonetizationGateRequest | null>(null);
   activeGateRef.current = gate;
 
   // Allow QA / PM preview via `?previewGate=balance` or `?previewGate=concurrency`.
@@ -246,10 +266,12 @@ export function MonetizationGateModal() {
     }
   }, [gate]);
 
-  // Reset state and record the impression once for each gate opening.
+  // Read a new baseline once per opening, even when the last summary is still cached.
   useEffect(() => {
     if (!gate) {
-      reportedGateRef.current = null;
+      initializedGateRef.current = null;
+      pendingBaseline.current = null;
+      setRefreshedGate(null);
       checkoutOpenedRef.current = false;
       setCheckoutOpened(false);
       setPolling(false);
@@ -261,8 +283,8 @@ export function MonetizationGateModal() {
       pollAttemptsRef.current = 0;
       return;
     }
-    if (reportedGateRef.current === gate) return;
-    reportedGateRef.current = gate;
+    if (initializedGateRef.current === gate) return;
+    initializedGateRef.current = gate;
     nextGateOpeningSeq += 1;
     checkoutKeyRef.current = gate.entryId ? `entry:${gate.entryId}` : `opening:${nextGateOpeningSeq}`;
     checkoutOpenedRef.current = false;
@@ -275,14 +297,53 @@ export function MonetizationGateModal() {
     recoveredNotifiedRef.current = false;
     pollAttemptsRef.current = 0;
     lastReturnCheckAtRef.current = 0;
-    baselineRef.current = account && account.state === 'signed-in' && !account.billingUnavailable
+    baselineRef.current = summaryAccount && summaryAccount.state === 'signed-in' && !summaryAccount.billingUnavailable
       ? {
-          plan: readAccountPlan(account),
-          balance: parseBalanceNumber(account.balance),
-          quota: quotaShare(account.quota),
+          plan: readAccountPlan(summaryAccount),
+          balance: parseBalanceNumber(summaryAccount.balance),
+          quota: quotaShare(summaryAccount.quota),
         }
       : { plan: undefined, balance: null, quota: null };
 
+    pendingBaseline.current = summary => {
+      if (activeGateRef.current !== gate || recoveredNotifiedRef.current) return;
+      setRefreshedGate(gate);
+      if (!summary || summary.state !== 'signed-in' || summary.billingUnavailable) return;
+      const nextPlan = readAccountPlan(summary);
+      const nextBalance = parseBalanceNumber(summary.balance);
+      const nextQuota = quotaShare(summary.quota);
+      if (!checkoutOpenedRef.current) {
+        baselineRef.current = { plan: nextPlan, balance: nextBalance, quota: nextQuota };
+        return;
+      }
+      // If the user clicked checkout before this pre-checkout refresh returned, still populate
+      // missing baseline fields or adopt a lower real server balance/quota, without ever raising
+      // an already-known baseline with a post-payment balance.
+      const prev = baselineRef.current;
+      baselineRef.current = {
+        plan: prev.plan ?? nextPlan,
+        balance:
+          prev.balance === null
+            ? nextBalance
+            : nextBalance !== null
+              ? Math.min(prev.balance, nextBalance)
+              : prev.balance,
+        quota:
+          prev.quota === null
+            ? nextQuota
+            : nextQuota !== null
+              ? Math.min(prev.quota, nextQuota)
+              : prev.quota,
+      };
+    };
+    void refresh(true);
+  }, [gate, summaryAccount, refresh]);
+
+  const exposedGate = useRef<MonetizationGateRequest | null>(null);
+  useEffect(() => {
+    if (!gate) exposedGate.current = null;
+    if (!gate || readiness === 'pending' || exposedGate.current === gate) return;
+    exposedGate.current = gate;
     const hookId = gate.hookId ?? (gate.reason === 'plan_not_included' ? 'studio_free_gate' : defaultGateHookId(gate.kind));
     const currentRoute = routeCtxRef.current;
     const viewKey = gate.entryId
@@ -311,40 +372,9 @@ export function MonetizationGateModal() {
       ...(gate.modality ? { modality: gate.modality } : {}),
       ...gateTemplateTrackingIds(resolveTemplateAttribution(gate)),
       entry_id: effectiveEntryId,
-      ...yearEndFields('ye_11', { account, fallbackPlan: cachedAccountPlan(), campaign }),
+      ...yearEndFields('ye_11', { account, campaign }),
     });
-
-    void refresh(true).then(summary => {
-      if (activeGateRef.current !== gate || recoveredNotifiedRef.current) return;
-      if (!summary || summary.state !== 'signed-in' || summary.billingUnavailable) return;
-      const nextPlan = readAccountPlan(summary);
-      const nextBalance = parseBalanceNumber(summary.balance);
-      const nextQuota = quotaShare(summary.quota);
-      if (!checkoutOpenedRef.current) {
-        baselineRef.current = { plan: nextPlan, balance: nextBalance, quota: nextQuota };
-        return;
-      }
-      // If the user clicked checkout before this pre-checkout refresh returned, still populate
-      // missing baseline fields or adopt a lower real server balance/quota, without ever raising
-      // an already-known baseline with a post-payment balance.
-      const prev = baselineRef.current;
-      baselineRef.current = {
-        plan: prev.plan ?? nextPlan,
-        balance:
-          prev.balance === null
-            ? nextBalance
-            : nextBalance !== null
-              ? Math.min(prev.balance, nextBalance)
-              : prev.balance,
-        quota:
-          prev.quota === null
-            ? nextQuota
-            : nextQuota !== null
-              ? Math.min(prev.quota, nextQuota)
-              : prev.quota,
-      };
-    });
-  }, [gate, campaign, initialEntryId, refresh]);
+  }, [gate, readiness, account, campaign]);
 
   const runOnRecovered = useCallback(async (target: MonetizationGateRequest) => {
     const scheduleClose = () => {
@@ -527,28 +557,14 @@ export function MonetizationGateModal() {
   const isResolution = gate.kind === 'resolution';
   const isPastDue = gate.kind === 'balance' && gate.reason === 'billing_past_due';
   const isMediaQuota = gate.mediaFailure && gate.reason === 'quota_exceeded';
-  const isMediaTopUp = gate.mediaFailure && gate.reason === 'insufficient_balance';
   const hookId = gate.hookId ?? (isPlanNotIncluded ? 'studio_free_gate' : defaultGateHookId(gate.kind));
   const source = gateEntrySource(gate);
   const pageName = gate.pageName ?? 'creative_studio';
-  const storedHostedAccount = getHostedSubscriptionAccount();
-  const rawCloudAccount = account as CloudAccountSummary | null;
-  const hostedAccount = rawCloudAccount
-    ? {
-        ...storedHostedAccount,
-        ...rawCloudAccount,
-        appUserId: rawCloudAccount.appUserId ?? storedHostedAccount?.appUserId,
-        activeWorkspace: rawCloudAccount.activeWorkspace ?? storedHostedAccount?.activeWorkspace,
-        authMode: rawCloudAccount.authMode ?? storedHostedAccount?.authMode,
-      }
-    : storedHostedAccount;
-  const accountPlanRaw = account?.state === 'signed-in' ? account.plan : undefined;
-  const isPaidAccount = classifyBalanceGateAudience(accountPlanRaw) === 'paid';
   const isUltra = isUltraPlanTier(accountPlanRaw);
   const isMax = isMaxPlanTier(accountPlanRaw);
   const isPro = isProPlanTier(accountPlanRaw);
   const isGoOrPlus = isGoOrPlusPlanTier(accountPlanRaw);
-  const effectivePlanTier = isPlanNotIncluded
+  const effectivePlanTier = ready && isPlanNotIncluded
     ? resolvePlanGateTier({ requiredPlan: gate.requiredPlan, isPaidAccount, isGoOrPlus, isPro, isMax, isUltra })
     : undefined;
   const explicitTargetTier = gate.requiredPlan === 'pro' || gate.requiredPlan === 'max' || gate.requiredPlan === 'ultra'
@@ -557,48 +573,37 @@ export function MonetizationGateModal() {
   const resolutionTargetTier = isResolution
     ? requiredPlanForResolution(gate.resolutionLabel, gate.requiredPlan)
     : undefined;
-  const resolvedRecommendedPlan = gate.recommendedPlan
-    ?? (isResolution
-      ? resolutionTargetTier
-      : isPlanNotIncluded && !requiresGoPlan
-        ? (explicitTargetTier ?? (!isPaidAccount ? 'plus' : undefined))
-        : undefined);
-  const resolvedBillingCycle = gate.billingCycle
-    ?? (resolvedRecommendedPlan ? (hostedAccount?.billingInterval === 'month' ? 'monthly' : 'yearly') : undefined);
-  const planSelection = {
-    ...(resolvedRecommendedPlan ? { recommendedPlan: resolvedRecommendedPlan } : {}),
-    ...(resolvedBillingCycle ? { billingCycle: resolvedBillingCycle } : {}),
+  const planContext = { hookId, studioId: gate.studioId ?? 'unknown', modality: gate.modality ?? 'all' } as const;
+  const checkoutHref = (entryId: string, current: typeof offer, persistAuthContext: boolean) => {
+    const target = current.account;
+    const extras = gateTemplateContextExtras(resolveTemplateAttribution(gate), gate.subGate, gate.placementId);
+    const auth = { requireAuth: true, loginForGuest: true, persistAuthContext };
+    if (current.isMediaTopUp) {
+      const context = { entryId, studioId: gate.studioId, modality: gate.modality, ...extras };
+      const href = hosted && target?.authMode !== 'dev'
+        ? buildCloudSubscriptionUrl({ hookId, ...context }, target, { ...auth, billing: 'recharge' })
+        : directAttributedBillingUrl({ target: 'r', touchpoint: hookId, ...context });
+      return { href };
+    }
+    const recommendedPlan = !current.ready ? undefined : gate.recommendedPlan
+      ?? (isResolution
+        ? resolutionTargetTier
+        : isPlanNotIncluded && !requiresGoPlan
+          ? (explicitTargetTier ?? (!current.isPaidAccount ? 'plus' : undefined))
+          : undefined);
+    const billingCycle = !current.ready ? undefined : gate.billingCycle
+      ?? (recommendedPlan ? upgradeBillingCycle(target) : undefined);
+    const selection = { recommendedPlan, billingCycle, campaign: current.campaign, neutral: !current.ready };
+    const context = { ...planContext, ...extras, ...selection };
+    const href = hosted
+      ? buildCloudSubscriptionUrl(campaignPlansAttribution(source, entryId, context), target, { ...auth, ...selection })
+      : campaignPricingUrl(locale, source, entryId, { ...context, account: target, persistAuthContext });
+    return { href, context };
   };
-  const gateContextExtras = gateTemplateContextExtras(resolveTemplateAttribution(gate), gate.subGate, gate.placementId);
-  const useHostedRechargeHandoff = Boolean(isMediaTopUp && cloudWeb && !isDesktopApp() && hostedAccount?.authMode !== 'dev');
-  const pricingHref = isMediaTopUp
-    ? useHostedRechargeHandoff
-      ? buildCloudSubscriptionUrl(
-          { hookId, entryId: resolvedEntryId, studioId: gate.studioId, modality: gate.modality, ...gateContextExtras },
-          hostedAccount, { requireAuth: true, loginForGuest: true, billing: 'recharge', persistAuthContext: false },
-        )
-      : directAttributedBillingUrl({
-          target: 'r', entryId: resolvedEntryId, touchpoint: hookId, studioId: gate.studioId, modality: gate.modality, ...gateContextExtras,
-        })
-    : campaignPricingUrl(locale, source, resolvedEntryId, {
-        hookId, studioId: gate.studioId ?? 'unknown', modality: gate.modality ?? 'all', account: hostedAccount, ...gateContextExtras, ...planSelection,
-      });
-  const useCloudNativeHandoff = cloudWeb && !isDesktopApp() && !isMediaTopUp;
-  const primaryHref = useCloudNativeHandoff
-    ? buildCloudSubscriptionUrl(
-      campaignPlansAttribution(source, resolvedEntryId, {
-        hookId, studioId: gate.studioId ?? 'unknown', modality: gate.modality ?? 'all', ...gateContextExtras,
-      }),
-      hostedAccount,
-      { requireAuth: true, loginForGuest: true, persistAuthContext: false, ...planSelection },
-    )
-    : pricingHref;
   const isUltraMediaQuota = isUltra && isMediaQuota;
-  const currentPlan = account?.state === 'signed-in' && account.plan ? planLabel(account.plan, t) : t('Free plan');
-  const balanceText = account?.state === 'signed-in' && account.balance != null ? formatBalance(account.balance) : null;
-  const quotaPercent = account?.state === 'signed-in' ? quotaShare(account.quota) : null;
-  const billingNotice = resolveWorkspaceBillingNotice(hostedAccount);
-  const isTeamMemberBillingBlocked = billingNotice.isTeamNonOwner;
+  const currentPlan = !ready ? '—' : account?.state === 'signed-in' && account.plan ? planLabel(account.plan, t) : t('Free plan');
+  const balanceText = ready && account?.state === 'signed-in' && account.balance != null ? formatBalance(account.balance) : null;
+  const quotaPercent = ready && account?.state === 'signed-in' ? quotaShare(account.quota) : null;
   const isTeamMemberPlanGate = isTeamMemberBillingBlocked && (!isBalance || isPlanNotIncluded || chatModel);
   const isUltraTopUpOnly = isUltra && isBalance && !isPlanNotIncluded && !isPastDue && !isMediaQuota;
   const presentation = describeGatePresentation(isPlanNotIncluded ? { ...gate, kind: 'plan' } : gate, t, effectivePlanTier);
@@ -625,13 +630,17 @@ export function MonetizationGateModal() {
   }
 
   function handleDismiss(method: 'close_button' | 'backdrop' | 'escape_key' = 'close_button') {
+    if (exposedGate.current !== gate) {
+      closeMonetizationGate();
+      return;
+    }
     const activeEntryId = resolvedEntryIdRef.current;
     reportEntitlementModalClick(pageName, 'close_modal', hookId, {
       ...(gate?.studioId ? { studio_id: gate.studioId } : {}),
       ...(gate?.modality ? { modality: gate.modality } : {}),
       ...gateTemplateTrackingIds(resolveTemplateAttribution(gate)),
       entry_id: activeEntryId,
-      ...yearEndFields('ye_11', { account, fallbackPlan: cachedAccountPlan(), campaign }),
+      ...yearEndFields('ye_11', { account, campaign }),
     });
     trackV2ElementClicked(
       {
@@ -664,7 +673,11 @@ export function MonetizationGateModal() {
   function handleOpenPricing(event: MouseEvent<HTMLAnchorElement>) {
     const activeEntryId = resolvedEntryIdRef.current;
     const activeTpl = resolveTemplateAttribution(gate);
-    const clickContextExtras = gateTemplateContextExtras(activeTpl, gate?.subGate, gate?.placementId);
+    const live = readGateOffer();
+    if (live.readiness === 'pending' || live.billingNotice.isTeamNonOwner) {
+      event.preventDefault();
+      return;
+    }
     const clickTrackingIds = gateTemplateTrackingIds(activeTpl);
     trackV2ElementClicked(
       {
@@ -678,51 +691,38 @@ export function MonetizationGateModal() {
       },
       { studio: gate?.studioId },
     );
-    const liveAccount = hostedAccount ?? getHostedSubscriptionAccount();
-    if (isMediaTopUp) {
-      if (useHostedRechargeHandoff) {
-        event.currentTarget.href = buildCloudSubscriptionUrl(
-          { hookId, entryId: activeEntryId, studioId: gate?.studioId, modality: gate?.modality, ...clickContextExtras },
-          liveAccount,
-          { requireAuth: true, loginForGuest: true, billing: 'recharge', persistAuthContext: true },
-        );
-      } else if (isDesktopApp()) {
+    const checkout = checkoutHref(activeEntryId, live, cloudWeb);
+    event.currentTarget.href = checkout.href;
+    if (live.isMediaTopUp) {
+      if (isDesktopApp()) {
         event.preventDefault();
-        void openExternalUrl(pricingHref).catch(() => {});
+        void openExternalUrl(event.currentTarget.href).catch(() => {});
       }
       startCheckoutTracking();
       return;
     }
-    if (useCloudNativeHandoff) {
-      event.currentTarget.href = buildCloudSubscriptionUrl(
-        campaignPlansAttribution(source, activeEntryId, { hookId, studioId: gate?.studioId ?? 'unknown', modality: gate?.modality ?? 'all', ...clickContextExtras }),
-        liveAccount,
-        { requireAuth: true, loginForGuest: true, ...planSelection },
-      );
+    if (hosted) {
       reportEntitlementModalClick(pageName, 'open_pricing', hookId, {
         ...(gate?.studioId ? { studio_id: gate.studioId } : {}),
         ...(gate?.modality ? { modality: gate.modality } : {}),
         ...clickTrackingIds,
         entry_id: activeEntryId,
         destination: 'amr_plans',
-        ...yearEndFields('ye_11', { account, fallbackPlan: cachedAccountPlan(), campaign }),
+        ...yearEndFields('ye_11', { account, campaign }),
       });
       startCheckoutTracking();
       return;
     }
-    event.currentTarget.href = campaignPricingUrl(locale, source, activeEntryId, {
-      ...clickContextExtras, hookId, studioId: gate?.studioId, modality: gate?.modality, account: liveAccount, ...planSelection,
-      ...(cloudWeb ? { persistAuthContext: true } : {}),
-    });
     routeUpgradeClick(event, source, activeEntryId, {
-      context: { hookId, studioId: gate?.studioId ?? 'unknown', modality: gate?.modality ?? 'all', ...clickContextExtras, ...planSelection },
+      signedIn: live.readiness === 'reauth' ? false : undefined,
+      context: checkout.context,
       report: destination => reportEntitlementModalClick(pageName, 'open_pricing', hookId, {
         ...(gate?.studioId ? { studio_id: gate.studioId } : {}),
         ...(gate?.modality ? { modality: gate.modality } : {}),
         ...clickTrackingIds,
         entry_id: activeEntryId,
         destination,
-        ...yearEndFields('ye_11', { account, fallbackPlan: cachedAccountPlan(), campaign }),
+        ...yearEndFields('ye_11', { account, campaign }),
       }),
     });
     startCheckoutTracking();
@@ -733,14 +733,14 @@ export function MonetizationGateModal() {
       ...(gate?.studioId ? { studio_id: gate.studioId } : {}),
       ...(gate?.modality ? { modality: gate.modality } : {}),
       entry_id: resolvedEntryIdRef.current,
-      ...yearEndFields('ye_11', { account, fallbackPlan: cachedAccountPlan(), campaign }),
+      ...yearEndFields('ye_11', { account, campaign }),
     });
     setPollTimedOut(false);
     void checkEntitlementNow(false);
   }
 
-  const showPerks = !isTeamMemberBillingBlocked && !chatModel && !isPastDue && !isUltraTopUpOnly && !isMediaTopUp && !isUltraMediaQuota && !(isPaidAccount && !isResolution && !isMax && !isPro && !isGoOrPlus);
-  const showCampaignPromo = campaign && !isTeamMemberBillingBlocked && !isPastDue && !isUltra && !isMediaTopUp;
+  const showPerks = ready && !isTeamMemberBillingBlocked && !chatModel && !isPastDue && !isUltraTopUpOnly && !isMediaTopUp && !isUltraMediaQuota && !(isPaidAccount && !isResolution && !isMax && !isPro && !isGoOrPlus);
+  const showCampaignPromo = campaign && !isPastDue && !isUltra && !isMediaTopUp;
 
   const gatePerks = !showPerks
     ? []
@@ -820,18 +820,6 @@ export function MonetizationGateModal() {
       ? t('Max or above')
       : t('Pro or above');
 
-  const headerTag = requiresGoPlan ? { label: 'Go', tone: 'neutral' as const } : isPastDue
-    ? { label: t('Payment due'), tone: 'danger' as const }
-    : isMediaQuota
-      ? { label: t('Weekly quota'), tone: 'warn' as const }
-      : isBalance && !isPlanNotIncluded
-        ? { label: t('Credits required'), tone: 'warn' as const }
-        : isResolution
-          ? { label: resolutionRequiredLabel, tone: 'neutral' as const }
-          : isPlanNotIncluded
-            ? { label: presentation.badge, tone: 'neutral' as const }
-            : { label: t('Parallel Builds'), tone: 'neutral' as const };
-
   const kvRows: Array<{ label: string; value: string; tone?: 'warn' | 'danger' }> = [
     { label: t('Current plan'), value: currentPlan },
   ];
@@ -862,7 +850,7 @@ export function MonetizationGateModal() {
     }
   }
 
-  const primaryLabel = isPastDue
+  const primaryLabel = readiness === 'reauth' ? t('Sign in again') : !ready ? t('View plans') : isPastDue
     ? t('Update payment')
     : isUltraTopUpOnly || isMediaTopUp
       ? t('Top up credits')
@@ -883,7 +871,7 @@ export function MonetizationGateModal() {
           className="om-mg-popup"
           data-paid={isTeamMemberBillingBlocked ? undefined : 'true'}
           data-role-notice={isTeamMemberBillingBlocked ? 'team-member' : undefined}
-          data-campaign={campaign && !isTeamMemberBillingBlocked ? 'year-end' : undefined}
+          data-campaign={campaign ? 'year-end' : undefined}
           data-testid={`${gate.kind}-gate-dialog`}
         >
           <header className="om-mg-head">
@@ -894,7 +882,6 @@ export function MonetizationGateModal() {
               <Dialog.Title className="om-mg-title">{title}</Dialog.Title>
             </div>
             <div className="om-mg-head-end">
-              <span className="om-mg-tag" data-tone={headerTag.tone}>{headerTag.label}</span>
               <Button variant="plain" type="button" className="om-mg-close" aria-label={t('Close')} onClick={() => handleDismiss('close_button')}>
                 <RiCloseLine size={16} />
               </Button>
@@ -916,7 +903,7 @@ export function MonetizationGateModal() {
             )}
 
             {showPerks && gatePerks.length > 0 && (
-              <div className="om-mg-perks" data-campaign={campaign && !isTeamMemberBillingBlocked ? 'year-end' : undefined}>
+              <div className="om-mg-perks" data-campaign={campaign ? 'year-end' : undefined}>
                 <p className="om-mg-perks-title">{perksTitle}</p>
                 <ul className="om-mg-perks-list">
                   {gatePerks.map(perk => (
@@ -1001,7 +988,7 @@ export function MonetizationGateModal() {
             <Button variant="plain" type="button" className="om-mg-secondary" onClick={() => handleDismiss('close_button')}>
               {isTeamMemberBillingBlocked || isUltraTopUpOnly || isUltraMediaQuota ? t('Close') : t('Not now')}
             </Button>
-            {isTeamMemberBillingBlocked ? (
+            {readiness !== 'pending' && (isTeamMemberBillingBlocked ? (
               <Button
                 variant="plain"
                 type="button"
@@ -1041,7 +1028,7 @@ export function MonetizationGateModal() {
                   {t('Subscription & usage')}
                 </a> : <a
                   className="om-mg-primary"
-                  href={primaryHref}
+                  href={checkoutHref(resolvedEntryId, offer, false).href}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={handleOpenPricing}
@@ -1051,7 +1038,7 @@ export function MonetizationGateModal() {
                   <span>{primaryLabel}</span>
                 </a>}
               </>
-            )}
+            ))}
           </footer>
         </Dialog.Popup>
       </Dialog.Portal>

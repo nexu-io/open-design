@@ -14,7 +14,7 @@ const hooks = registerHooks({
     return name === "electron" ? { url: native, shortCircuit: true } : next(name, context);
   },
 });
-const { projectId } = await import("../dist/project-route.js");
+const { projectId, recentProject, recentProjectUrl } = await import("../dist/project-route.js");
 const { attachRecentProject } = await import("../dist/recent-project.js");
 hooks.deregister();
 
@@ -124,4 +124,50 @@ it("keeps the last Studio project when an apps editor navigates or gains focus",
   win.emit("focus");
   await resume();
   assert.deepEqual(f.opened, [{ id: "p1" }]);
+});
+
+for (const [route, kind, endpoint, payload] of [
+  ["agent/p1", "agent", "cloud-api/super-agent/chats/p1", { conversation: { id: "p1" } }],
+  ["design/projects/p1", "design", "api/design/projects/p1", { projectId: "p1" }],
+  ["studios/design/projects/p1", "design", "api/design/projects/p1", { projectId: "p1" }],
+  ["studios/tv/projects/p1/canvas/c1", "tv", "api/opentv/projects/p1", { project: { id: "p1" } }],
+  ["tv/projects/p1/storyboard/c1", "tv", "api/opentv/projects/p1", { project: { id: "p1" } }],
+] as const) {
+  it("resumes " + route + " only after checking its own resource", async t => {
+    const f = fixture(t);
+    const { view } = f.create();
+    view.getURL = () => base + route + "?private=a#fragment";
+    view.emit("did-navigate-in-page", {}, view.getURL(), true);
+    assert.doesNotMatch(readFileSync(f.path, "utf8"), /private|fragment|https|canvas|storyboard/);
+    const original = f.profile.fetch;
+    const next = f.create(); // Legacy editor with the same ID is a different resource.
+    for (const response of [new Response(null, { status: 403 }), Response.json({
+      projectId: "wrong", project: { id: "wrong" }, conversation: { id: "wrong" }, projects: [{ id: "p1" }],
+    }), Response.json(payload)]) {
+      f.profile.fetch = async (url, options) => {
+        if (url !== base + endpoint) return original(url, options);
+        f.paths.push(url);
+        return response;
+      };
+      assert.deepEqual(f.opened, []);
+      await next.resume();
+      assert.deepEqual(f.paths.splice(0), [base + "auth/me", base + endpoint]);
+    }
+    assert.deepEqual(f.opened, [{ kind, id: "p1" }]);
+  });
+}
+
+it("rebuilds only canonical Studio destinations and rejects unrelated or malformed routes", () => {
+  for (const [route, destination] of [
+    ["project/p1", "editor/p1"], ["agent/p1", "agent/p1"],
+    ["studios/design/projects/p1/", "design/projects/p1"],
+    ["tv/projects/p1", "tv/projects/p1"], ["studios/tv/projects/p1/interactive/c1", "tv/projects/p1"],
+  ]) {
+    assert.equal(recentProjectUrl(recentProject(base + route + "?private=a#fragment")), base + destination);
+  }
+  for (const route of ["agent/", "agent/a/b", "agent/%2F", "agent/" + "a".repeat(129),
+    "design/projects/p1/raw", "studios/tv/projects/p1/assets", "tv/projects/p1/canvas/a/b", "auth/agent/p1"]) {
+    assert.equal(recentProject(base + route), undefined);
+  }
+  assert.equal(recentProject("https://apps.open-design.ai/agent/p1"), undefined);
 });

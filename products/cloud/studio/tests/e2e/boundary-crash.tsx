@@ -1,3 +1,4 @@
+import { readPublicBase } from '../../../shared/public-base';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
@@ -11,7 +12,7 @@ import { flushBrowserDiagnostics } from '../../src/motion/diagnostics';
 
 const marker = 'fixturePRIVATE';
 const enabled = location.pathname !== '/disabled';
-initBrowserObservability({ config: enabled ? {
+initBrowserObservability({ publicBase: readPublicBase(), config: enabled ? {
   dsn: 'http://public@' + location.host + '/42', tracesSampleRate: 0,
   environment: 'test', release: 'studio@fixture',
 } : null });
@@ -19,6 +20,7 @@ const root = createRoot(document.getElementById('root')!, createReactRootErrorHa
 let failure = '';
 
 function BrokenPage() {
+  if (failure === 'vendor') (window as Window & { vendorThrow?: () => never }).vendorThrow?.();
   if (failure === 'chunk') throw new Error('Failed to fetch dynamically imported module: /files/draft/' + marker);
   if (failure === 'second') throw new Error(marker + ' second');
   if (failure === 'dynamic') {

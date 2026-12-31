@@ -9,6 +9,12 @@
   background: var(--motion-overlay);
 }
 
+@media (prefers-reduced-transparency: reduce) {
+  .om-mg-backdrop {
+    background: var(--motion-scrim-solid);
+  }
+}
+
 .om-mg-popup {
   position: fixed;
   top: calc(50% + var(--om-desktop-safe-top, 0px) / 2);
@@ -20,9 +26,9 @@
   display: flex;
   flex-direction: column;
   border-radius: var(--motion-radius-xl);
-  background: var(--motion-inset);
-  border: 0;
-  box-shadow: var(--motion-shadow-lg);
+  background: var(--motion-promo-modal-surface);
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 9%, transparent);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--motion-promo-slate-void) 64%, transparent);
   color: var(--motion-text);
   overflow: hidden;
   outline: none;
@@ -31,12 +37,13 @@
 .om-mg-popup:focus,
 .om-mg-popup:focus-visible {
   outline: none !important;
-  box-shadow: var(--motion-shadow-lg);
+  box-shadow: 0 24px 64px color-mix(in srgb, var(--motion-promo-slate-void) 64%, transparent);
 }
 
 :where([data-theme="paper"]) .om-mg-popup {
-  background: var(--motion-panel);
-  border-color: var(--motion-border-subtle);
+  background: var(--motion-promo-modal-surface);
+  border-color: color-mix(in srgb, var(--motion-strong) 7%, transparent);
+  box-shadow: var(--motion-shadow-lg);
 }
 
 /* Band 1: Header (clean spacing, zero redundant hairline dividers) */
@@ -112,14 +119,16 @@
 }
 
 .om-mg-tag[data-tone="yearend"] {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-violet) 20%, transparent);
-  color: var(--motion-yearend-arcade-badge-fg);
+  border: 1px solid var(--motion-promo-green-pill-border);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
   font-weight: var(--motion-weight-semibold);
 }
 
 :where([data-theme="paper"]) .om-mg-tag[data-tone="yearend"] {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-violet) 14%, transparent);
-  color: var(--motion-yearend-arcade-extrude-1);
+  border-color: var(--motion-promo-green-pill-border);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
 }
 
 .om-mg-close {
@@ -172,6 +181,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--motion-space-6);
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--motion-strong) 6%, transparent);
+  border-radius: var(--motion-radius-lg);
+  background: color-mix(in srgb, var(--motion-strong) 4%, transparent);
 }
 
 .om-mg-kv {
@@ -239,24 +252,25 @@
 .om-mg-perks-list li svg {
   flex: none;
   margin-top: 3px;
-  color: var(--motion-success);
+  color: var(--motion-promo-green-accent);
 }
 
-/* Subtle campaign discount strip aligned with A2 Super Agent inline cards (hidden outside campaigns / past-due / Ultra) */
+/* Pricing 2026 airy pastel cool spring-green bottom-glow promo strip (hidden outside campaigns / past-due / Ultra) */
 .om-mg-promo {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--motion-space-8);
-  padding: 7px 10px;
-  border-radius: var(--motion-radius-md);
-  background: linear-gradient(
-    108deg,
-    color-mix(in srgb, var(--motion-panel) 20%, var(--motion-yearend-arcade-violet)) 0%,
-    color-mix(in srgb, var(--motion-panel) 20%, var(--motion-yearend-arcade-neon)) 100%
-  );
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--motion-yearend-arcade-white) 14%, transparent);
-  color: var(--motion-yearend-arcade-white);
+  padding: 9px 12px;
+  border: 0;
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-promo-strip-bg);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-origin: border-box;
+  background-clip: border-box;
+  box-shadow: none;
+  color: var(--motion-strong);
 }
 
 .om-mg-promo-copy {
@@ -278,7 +292,7 @@
 .om-mg-promo-icon {
   flex: none;
   margin-top: 2px;
-  color: var(--motion-creation-home-accent);
+  color: var(--motion-promo-green-accent);
 }
 
 .om-mg-promo-badge {
@@ -286,34 +300,32 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 19px;
+  height: 20px;
   padding: 0 7px;
-  border-radius: var(--motion-radius-sm);
-  background: color-mix(in srgb, var(--motion-yearend-arcade-ink-deep) 48%, transparent);
-  color: var(--motion-yearend-arcade-white);
-  font-family: var(--motion-font-mono);
+  border: 1px solid color-mix(in srgb, var(--motion-promo-green-pill-border) 42%, transparent);
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
+  font-family: var(--motion-font-sans);
   font-size: var(--motion-text-step-10);
-  font-weight: var(--motion-weight-bold);
+  font-weight: var(--motion-weight-semibold);
   line-height: 1;
 }
 
 :where([data-theme="paper"]) .om-mg-promo {
-  background: linear-gradient(
-    108deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 12%, var(--motion-panel)) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, var(--motion-panel)) 100%
-  );
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-violet) 20%, transparent);
-  color: var(--motion-yearend-arcade-extrude-1);
+  border: 0;
+  background: var(--motion-promo-strip-bg);
+  color: var(--motion-strong);
 }
 
 :where([data-theme="paper"]) .om-mg-promo-icon {
-  color: var(--motion-success);
+  color: var(--motion-promo-green-accent);
 }
 
 :where([data-theme="paper"]) .om-mg-promo-badge {
-  background: var(--motion-yearend-arcade-violet);
-  color: var(--motion-yearend-arcade-white);
+  border: 0;
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
 }
 
 .om-mg-status {
@@ -434,25 +446,25 @@
   color: var(--motion-on-action);
 }
 
-/* Paid modal: unified brand-green CTA matching Super Agent paid cards */
+/* Paid modal: Pricing 2026 cool spring-green primary CTA */
 .om-mg-popup[data-paid="true"] .om-mg-primary {
-  background: var(--motion-creation-home-accent);
-  color: var(--motion-creation-home-accent-ink);
+  background: var(--motion-promo-green-cta);
+  color: var(--motion-promo-green-cta-ink);
 }
 
 .om-mg-popup[data-paid="true"] .om-mg-primary:hover {
-  background: color-mix(in srgb, var(--motion-creation-home-accent) 88%, var(--motion-strong));
-  color: var(--motion-creation-home-accent-ink);
+  background: var(--motion-promo-green-cta-hover);
+  color: var(--motion-promo-green-cta-ink);
 }
 
 :where([data-theme="paper"]) .om-mg-popup[data-paid="true"] .om-mg-primary {
-  background: color-mix(in srgb, var(--motion-creation-home-accent) 92%, var(--motion-strong));
-  color: var(--motion-creation-home-accent-ink);
+  background: var(--motion-promo-green-cta);
+  color: var(--motion-promo-green-cta-ink);
 }
 
 :where([data-theme="paper"]) .om-mg-popup[data-paid="true"] .om-mg-primary:hover {
-  background: color-mix(in srgb, var(--motion-creation-home-accent) 84%, var(--motion-strong));
-  color: var(--motion-creation-home-accent-ink);
+  background: var(--motion-promo-green-cta-hover);
+  color: var(--motion-promo-green-cta-ink);
 }
 
 /* Inline post-export upsell bar (elevated panel surface in dark; tinted inset mix in paper) */

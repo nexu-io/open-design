@@ -1,3 +1,4 @@
+import { RELOAD_GRACE_MS } from './chunkLoadRecovery';
 import type { Locale } from '../i18n/manifest';
 
 // Keep the pre-React entry independent of locale dictionary chunks. The unit
@@ -21,6 +22,7 @@ export function showStartupFailure(
   shell: HTMLElement | null,
   locale: Locale,
   reload = () => window.location.reload(),
+  allowRepeat = true,
 ): void {
   // Do not replace a newer React loading boundary or a mounted application.
   if (!shell?.isConnected || shell.parentElement?.id !== 'root') return;
@@ -30,7 +32,10 @@ export function showStartupFailure(
   retry.textContent = failureMessages[locale] ?? failureMessages.en;
   retry.addEventListener('click', () => {
     retry.disabled = true;
-    try { reload(); } catch { retry.disabled = false; }
+    try {
+      reload();
+      if (allowRepeat) setTimeout(() => { retry.disabled = false; }, RELOAD_GRACE_MS);
+    } catch { retry.disabled = false; }
   });
   shell.lang = locale;
   shell.setAttribute('role', 'alert');

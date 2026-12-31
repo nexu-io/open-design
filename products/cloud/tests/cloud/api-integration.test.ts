@@ -1,7 +1,10 @@
+import { registerImageUploadCases } from './mcp-image-upload-api-cases.ts';
 import { projectSessionRequest, verifyProjectSessionSwitch } from './session-recovery-api-cases.ts';
+import { verifyMediaDiscovery } from './media-quote-api-cases.ts';
 import { registerMediaQueue100ApiCases } from './media-queue-100-api-cases.ts';
 import { assertStudioFeatureMeta } from './studio-feature-meta.ts';
 import { registerMergedPreviewOriginCases } from './merged-preview-origin-cases.ts';
+import { registerVelaWorkbenchCases } from './vela-workbench-api-cases.ts';
 import { registerPrismReadinessCases } from './prism-readiness-api-cases.ts';
 import { connectMcp, registerAccountApiCases } from './signup-grant-api-cases.ts';
 import { registerSeedance26VideoCases } from './seedance26-api-cases.ts';
@@ -743,7 +746,10 @@ it('returns an uncacheable 413 for oversized user feedback without an unhandled 
   assert.ok(!lines.some(line => JSON.parse(line).msg === 'Unhandled API error'));
 });
 
-registerAccountApiCases(createApiFixture, SILENT_LOGGER, 'opengame');
+registerImageUploadCases(createApiFixture);
+const gameProduct = 'opengame';
+registerAccountApiCases(createApiFixture, SILENT_LOGGER, gameProduct);
+registerVelaWorkbenchCases(createApiFixture, gameProduct);
 
 describe('Cloud read ownership', () => {
   it('isolates project reads across OpenGame workspaces', async (t) => {
@@ -1337,7 +1343,20 @@ describe('Cloud read ownership', () => {
     });
 
     await t.test('render downloads and progress streams authorize the project or job', async () => {
+      async function checkStream(pathname: string) {
+        for (const method of ['GET', 'HEAD']) {
+          const own = await b.get(pathname, method);
+          assert.equal(own.status, 200, pathname);
+          assert.match(own.headers.get('content-disposition') ?? '', /^attachment;/, pathname);
+          assert.equal(own.headers.get('location'), null, pathname);
+          if (method === 'GET') assert.ok((await own.arrayBuffer()).byteLength > 0, pathname);
+          const foreign = await a.get(pathname, method);
+          assert.equal(foreign.status, 404, pathname);
+          assert.equal(foreign.headers.get('location'), null, pathname);
+        }
+      }
       for (const route of ['/api/render', '/motion-api/render', '/motion-api/exports']) {
+        await checkStream(`${route}/${b.jobId}/download?delivery=stream`);
         for (const action of ['view', 'download']) {
           const pathname = `${route}/${b.jobId}/${action}`;
           const own = await b.get(pathname);
@@ -1356,6 +1375,8 @@ describe('Cloud read ownership', () => {
       for (const prefix of ['/api', '/motion-api']) {
         const renderFile = `/renders/file/${b.renderName}`;
         const pathname = `${prefix}/projects/${b.project.projectId}${renderFile}`;
+        assert.equal((await b.get(`${pathname}?download=1`)).status, 302, pathname);
+        await checkStream(`${pathname}?download=1&delivery=stream`);
         assert.equal((await b.get(pathname)).status, 302, pathname);
         assert.equal((await a.get(pathname)).status, 404, pathname);
         const mismatched = await a.get(`${prefix}/projects/${a.project.projectId}${renderFile}`);
@@ -2782,7 +2803,7 @@ describe('Cloud API Entrypoint — Auth Isolation & First-Access Welcome Bootstr
       assert.ok((await response.text()).includes(config.APP_PUBLIC_ORIGIN + '/mcp'));
     }
     const resource = await (await app.request('/.well-known/oauth-protected-resource/mcp')).json();
-    assert.deepEqual(resource.scopes_supported, ['mcp:tools', 'assets:read', 'media:generate', 'projects:read', 'projects:write']);
+    assert.deepEqual(resource.scopes_supported, ['mcp:tools', 'assets:read', 'media:generate', 'projects:read', 'projects:write', 'assets:write']);
     assert.equal((await app.request('/mcp', { method: 'POST' })).status, 401);
     const redirectUri = 'http://127.0.0.1:43877/callback';
     const registration = await app.request('/oauth/register', {
@@ -2799,6 +2820,8 @@ describe('Cloud API Entrypoint — Auth Isolation & First-Access Welcome Bootstr
     const consent = await app.request('/oauth/authorize?' + authorization, { headers: { Cookie: cookie } });
     const consentPage = await consent.text();
     assert.match(consentPage, /创建和修改我的游戏/);
+    assert.match(consentPage, /上传图片到此工作区的素材库/);
+    assert.match(consentPage, /assets:write · PNG, JPEG, WebP, GIF · ≤ 16 MiB/);
     assert.match(consentPage, /停止分享/);
     const consentToken = /name="consent_token" value="([^"]+)"/.exec(consentPage)?.[1];
     assert.ok(consentToken);
@@ -2829,10 +2852,8 @@ describe('Cloud API Entrypoint — Auth Isolation & First-Access Welcome Bootstr
     assert.deepEqual(listed.map((tool: { name: string }) => tool.name).sort(), names.toSorted());
     const invoke = async (name: string, action: string, args: Record<string, unknown> = {}) =>
       (await (await rpc('tools/call', { name, arguments: { action, ...args } })).json()).result;
-    assert.deepEqual((await invoke('openmotion_assets_use', 'jobs')).structuredContent.jobs, []);
-    assert.equal((await invoke('openmotion_assets_use', 'web_publish')).isError, true);
+    await verifyMediaDiscovery(listed, invoke);
     assert.equal((await invoke('openmotion_get_project', 'get')).isError, true);
-
     const models = await invoke('openmotion_media_use', 'models');
     const createdJobIds: string[] = [];
     for (const [modality, model] of [
@@ -3900,6 +3921,21 @@ describe('Cloud API Entrypoint — Static Assets, Read-Only GSAP & API 404 vs SP
       assert.match(
         isolatedHtml,
         /<link rel="preconnect" href="https:\/\/r\.open-design\.ai" crossorigin>/,
+      );
+      assert.equal(
+        (isolatedHtml.match(/rel="preconnect" href="https:\/\/r\.open-design\.ai"/g) ?? []).length,
+        1,
+      );
+      const isolatedAgent = await isolated.app.request('/agent');
+      assert.equal(isolatedAgent.status, 200);
+      const isolatedAgentHtml = await isolatedAgent.text();
+      assert.doesNotMatch(
+        isolatedAgentHtml,
+        /<link rel="preconnect" href="https:\/\/preview\.example\.test"/,
+      );
+      assert.equal(
+        (isolatedAgentHtml.match(/rel="preconnect" href="https:\/\/r\.open-design\.ai"/g) ?? []).length,
+        1,
       );
     }
   });

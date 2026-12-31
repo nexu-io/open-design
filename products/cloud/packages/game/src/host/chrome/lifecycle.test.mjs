@@ -10,7 +10,7 @@ import { act, Component, createElement as h, createRef, Suspense, useImperativeH
 import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { bindGameHost } from "../binding.ts";
-import { lazyWithChunkReload, preloadableLazyWithChunkReload } from "./chunks.ts";
+import { lazyWithChunkReload, preloadableLazyWithChunkReload, resetFailedImport } from "./chunks.ts";
 import { peekRepositoryStars, readRepositoryStars, useSkillPreview } from "./media.ts";
 import repository from "./repository.json" with { type: "json" };
 
@@ -79,6 +79,7 @@ function renderRoot(t) {
 class Recovery extends Component {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { resetFailedImport(error); }
   render() { return this.state.failed ? "Retry" : this.props.children; }
 }
 

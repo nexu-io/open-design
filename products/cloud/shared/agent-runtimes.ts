@@ -38,6 +38,8 @@ export type AgentRuntimeInfo = {
   kind: AgentRuntimeKind;
   name: string;
   status: AgentRuntimeStatus;
+  /** Pilot successfully returned no grants for the signed-in account. */
+  emptyModelGrant?: true;
   platform?: string;
   arch?: string;
   hostname?: string;
@@ -132,12 +134,14 @@ export type AgentRunDispatch = {
 export type AgentRunEvent =
   | { type: 'thread.started'; threadId: string }
   | { type: 'status.update'; phase: SuperAgentTurnActivity['phase']; label?: string; activeToolName?: string }
-  | { type: 'reasoning.delta'; messageId?: string; delta: string }
+  | { type: 'reasoning.delta'; messageId?: string; delta: string; replace?: boolean }
+  | { type: 'reasoning.discard'; messageId: string }
   | { type: 'reasoning.complete'; messageId?: string; text: string; durationMs?: number }
   | { type: 'plan.update'; entries: SuperAgentPlanEntry[] }
   | { type: 'usage.update'; usage: SuperAgentUsage; cumulative?: boolean }
   | { type: 'context.compacted'; count?: number; itemId?: string }
   | { type: 'message.delta'; messageId?: string; delta: string; phase?: SuperAgentMessagePhase }
+  | { type: 'message.discard'; messageId: string }
   | { type: 'message.complete'; messageId?: string; text: string; phase?: SuperAgentMessagePhase }
   | {
       type: 'tool.started';

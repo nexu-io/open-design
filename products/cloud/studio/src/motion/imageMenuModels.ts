@@ -1,7 +1,7 @@
 import { isCloudWebMode } from './entitlementModalBus';
 import { generationOptions } from '../../../shared/generation-options';
 import { hasFreeWalletMediaAccess, isModelRunnableOnProvider, requiresImageSignupGrant, type Model, type ProviderState } from '../../../shared/gateway';
-import { providerRegistry, registeredProvider } from '../../../shared/provider-registry';
+import { studioProviders } from './studioProviders';
 import { openDesignImageReferenceCap, openDesignModelLabel, openDesignModels } from '../../../shared/opendesign-models';
 import { openDesignVideoModels, videoModelBadge, videoModelLabel } from '../../../shared/video-features';
 import { supportsScene, studioScenes, type StudioScene } from './creativeStudios';
@@ -61,7 +61,7 @@ export function needsUnifiedCloudMediaUpgrade(providers: readonly ProviderState[
   return isUnifiedCloudGateway(providers) && provider?.available === false && provider.mediaEntitlement === 'not-included';
 }
 export function providerDisplayName(providerId: string, providers: ProviderState[] = []) {
-  return providers.find(provider => provider.id === providerId)?.label ?? registeredProvider(providerId)?.label ?? providerId;
+  return providers.find(provider => provider.id === providerId)?.label ?? studioProviders().find(provider => provider.id === providerId)?.label ?? providerId;
 }
 
 /** OpenDesign account first on Web Cloud, OpenDesign Cloud (API key) first in local/BYOK mode.
@@ -72,6 +72,7 @@ export function providerRank(providerId: string) {
   const openDesignOrder = isCloudWebMode() ? cloudOpenDesignOrder : desktopOpenDesignOrder;
   const openDesign = openDesignOrder.indexOf(providerId);
   if (openDesign >= 0) return openDesign;
+  const providerRegistry = studioProviders();
   const index = providerRegistry.findIndex(provider => provider.id === providerId);
   return openDesignOrder.length + (index < 0 ? providerRegistry.length : index);
 }

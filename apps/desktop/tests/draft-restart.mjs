@@ -7,11 +7,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import electron from "electron";
 
-const root = mkdtempSync(join(tmpdir(), "draft-restart-"));
+const inherited = { ...process.env };
+const root = inherited.OD_SMOKE_ROOT ?? mkdtempSync(join(tmpdir(), "draft-restart-"));
 function run(mode) {
   return spawnSync(electron, [
     ...process.argv.slice(2), fileURLToPath(new URL("./electron-smoke.mjs", import.meta.url)), mode,
-  ], { env: { ...process.env, OD_SMOKE_ROOT: root }, timeout: 30000, encoding: "utf8" });
+  ], { env: { ...inherited, OD_SMOKE_ROOT: root }, timeout: 30000, encoding: "utf8" });
 }
 const killed = run("--crash-draft");
 assert.equal(killed.signal, "SIGKILL", killed.stderr);

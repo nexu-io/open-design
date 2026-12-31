@@ -5,6 +5,7 @@ import { RemixIcon } from '../../icons/RemixIcons';
 import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
 import { Toggle } from '../settingsPrimitives';
 import { ChannelErrorAlert } from './ChannelErrorAlert';
+import { FeishuStartGuide } from './FeishuStartGuide';
 import { FeishuVisibilityPopover } from './FeishuVisibilityPopover';
 import {
   buildDiscordBotInviteUrl,
@@ -15,6 +16,7 @@ import {
 
 export type ChannelSavedCardProps = {
   channel: ChannelSummary;
+  onDismissGuide?: () => void;
   workspaceName?: string | null;
   busy: boolean;
   savedTestError?: { message: string; code?: string; httpStatus?: number; workspaceName?: string; sameWorkspace?: boolean } | null;
@@ -47,6 +49,7 @@ const PAIRING_ROLE_LABELS: Record<string, string> = {
 
 export function ChannelSavedCard({
   channel,
+  onDismissGuide,
   workspaceName,
   busy,
   savedTestError,
@@ -110,6 +113,10 @@ export function ChannelSavedCard({
           />
         </div>
       </div>
+
+      {onDismissGuide && channel.platform === 'feishu' && channel.enabled && tone !== 'error' && !ownerClaimCode && (
+        <FeishuStartGuide channel={channel} onCopyText={onCopyText} onDismiss={onDismissGuide} />
+      )}
 
       {ownerClaimCode && (
         <div className="om-channel-owner-claim" role="status">

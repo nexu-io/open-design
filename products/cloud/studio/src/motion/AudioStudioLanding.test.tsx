@@ -157,6 +157,11 @@ it.each([
   expect(textarea.value).toBe(original);
 });
 
+it('shows the music duration range in Chinese with seconds spelled out', async () => {
+  await openPage('/audio/music', 'zh-CN');
+  expect(host.querySelector('.om-sound-param-head label')?.textContent).toBe('时长（3–300 秒）');
+});
+
 it.each([false, true])('corrects out-of-range music durations on blur and submits seconds in the model unit (hosted=%s)', async hosted => {
   setCachedCloudDisklessMode(hosted);
   savePersistedStudioDraft('sound/music', { modality: 'audio', references: [], prompt: 'A short instrumental' });
@@ -168,6 +173,8 @@ it.each([false, true])('corrects out-of-range music durations on blur and submit
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }); };
+  expect(input.closest('.om-sound-param-field')?.textContent).toContain('Duration (3–300 seconds)');
+  expect([input.min, input.max]).toEqual(['3', '300']);
   await edit('2');
   await act(async () => prompt.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true })));
   expect(generate).not.toHaveBeenCalled();

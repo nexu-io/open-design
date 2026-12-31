@@ -8,6 +8,7 @@ import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { and, eq, inArray } from 'drizzle-orm';
 import sharp from 'sharp';
+import { mediaFilename } from '../../shared/render-name.ts';
 import {
   CANVAS_DIMENSIONS,
   checkOutputResolutionCompatibility,
@@ -67,6 +68,7 @@ import {
   compThumbnailKey,
   exportKey,
 } from '../infra/storage.ts';
+import { hydrateMissingProjectGsap } from '../services/project-gsap.ts';
 import { resolveBlobStorageKey } from '../services/project-files-service.ts';
 import type { BlobScope } from '../contracts/storage.ts';
 import type { QueueService } from '../infra/queues.ts';
@@ -750,15 +752,14 @@ export async function hydrateSnapshotFilesToDir(params: {
     hydratedCount = params.files.length;
   }
 
-  // Inject studio manual edits & studio motion render parity scripts into the ephemeral HTML copy (#9 §6.3).
+  await hydrateMissingProjectGsap(resolvedRoot, params.files);
   const parity = await injectStudioRenderParityIntoHydratedDir(resolvedRoot, params.compositionPath);
 
   return {
     projectDir: resolvedRoot,
     fileCount: hydratedCount,
     skippedUnreferencedCount,
-    injectedManualEdits: parity.injectedManualEdits,
-    injectedStudioMotion: parity.injectedStudioMotion,
+    ...parity,
   };
 }
 
@@ -1269,6 +1270,7 @@ export async function processExportRenderJob(
   const compositionPath = payload.compositionPath ?? 'index.html';
   const runtimeRoot = deps.runtimeRoot ?? pluginRoot;
   let cleanupDir: string | undefined;
+  // Keep the existing scratch filename and object key independent of the download name.
   const safeOutputName =
     path
       .basename(payload.outputName)
@@ -1383,6 +1385,7 @@ export async function processExportRenderJob(
       workType: 'motion' as const,
       surface: caller === 'external_client' ? ('external_mcp' as const) : ('cloud_web' as const),
       traceId,
+      ...(isSynthetic ? { isSynthetic: true } : {}),
     };
 
     deps.cloudTracking.trackExportFinished(
@@ -1817,7 +1820,7 @@ export async function processExportRenderJob(
     const resultJson: Record<string, unknown> = {
       s3Key: outputKey,
       logS3Key: logKey,
-      outputName: safeOutputName,
+      outputName: mediaFilename(path.basename(payload.outputName), `.${format}`),
       format,
       mimeType,
       bytes: outputStat.size,

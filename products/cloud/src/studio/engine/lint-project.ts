@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { readCompositionTree } from './composition-error.ts';
 import {
   CSS_URL_RE,
   checkSubCompositionUsability,
@@ -40,6 +41,13 @@ import {
 const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.m4a', '.aac', '.ogg', '.flac', '.opus', '.aif', '.aiff']);
 const PAGES_OPENED_BESIDE_INDEX = new Set(['caption-skin.html', 'podcast-lanes.html']);
 const HEVC_CODEC_RE = /^(?:hevc|h265|hev1|hvc1)$/i;
+
+// Only skip exact copies shipped by assembleBuiltinTemplate. Hash the text we would
+// parse because edited scripts can retain the original file name and blob metadata.
+const BUNDLED_SCRIPT_DIGESTS = new Set([
+  'f34446bf875b5fb0dcd93819ffe1d9e182d46634ee855f5d904c6c4ac7cdbc95', // Three.js 0.147.0
+  '92bb9a96476f983d212a2bc4f54c889039c1696dd4461d40a736860938570fbb', // GSAP 3.15.0
+]);
 
 interface HtmlSourceEntry {
   html: string;
@@ -120,7 +128,7 @@ function collectExternalScriptsVirtual(
       resolveVirtualPath(baseDir, cleanAssetUrl(src)) ?? resolveVirtualPath('', cleanAssetUrl(src));
     if (!resolved) continue;
     const content = project.readText(resolved);
-    if (content === null) continue;
+    if (content === null || BUNDLED_SCRIPT_DIGESTS.has(contentDigest(content))) continue;
     const attrs = Array.from(script.attributes)
       .map((a) => `${a.name}="${a.value}"`)
       .join(' ');
@@ -518,7 +526,7 @@ function lintDuplicateAudioTracksVirtual(
   };
 
   const rootDoc = parseHTMLContent(rootHtml);
-  visit(rootDoc, rootDoc, new Map(), 0, [], [entryFile]);
+  readCompositionTree(() => visit(rootDoc, rootDoc, new Map(), 0, [], [entryFile]));
 
   const findings: HyperframeLintFinding[] = [];
   for (let i = 0; i < spans.length; i++) {
@@ -665,6 +673,8 @@ export async function lintProjectInMemory(
     }
   }
 
+  // Run the existing recursive walk before costly script analysis. Keep diagnostic order below.
+  const duplicateAudio = lintDuplicateAudioTracksVirtual(project, rootHtml, entryFile);
   const projectFontFamilies = extractDeclaredFontFamilies(project, allHtmlSources);
   const results: ProjectLintResult['results'] = [];
 
@@ -700,7 +710,7 @@ export async function lintProjectInMemory(
     ...lintStylesheetAndMaskAssetsVirtual(project, allHtmlSources),
     ...(!options.entryFile ? lintMultipleRootCompositionsVirtual(project) : []),
     ...(!options.entryFile ? lintBlankRootWithStandaloneVirtual(rootHtml, allHtmlSources) : []),
-    ...lintDuplicateAudioTracksVirtual(project, rootHtml, entryFile),
+    ...duplicateAudio,
     ...lintMissingOrEmptySubCompositionsVirtual(project, rootHtml, entryFile),
     ...lintVideoMetadataVirtual(project, allHtmlSources),
   ];

@@ -12,7 +12,7 @@ import {
 import type { Model } from '../../shared/gateway.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
 import type { MediaJobPort } from '../../src/routes/models.ts';
-import { adaptAmrVideoPayloadFromRejection } from '../../src/services/amr-video-adaptation.ts';
+import { buildAmrVideoSubmitPayload } from '../../src/services/amr-video-adaptation.ts';
 import {
   compileDramaAdVideoPrompt,
   detectDramaScriptLanguage,
@@ -141,7 +141,9 @@ describe('Workflow Apps user-billed Pilot LLM planner & prompt de-poisoning', ()
     const revoked: string[] = [];
     const pilotRequests: Array<{ url: string; method: string; auth: string | null; body: unknown }> = [];
     let pollCalls = 0;
-    const directed = sampleFairyTaleLlmJson();
+    const directed = {
+      ...sampleFairyTaleLlmJson(), scenePrompt: '林间木屋，右窗透入暖光。', sceneReferenceIndices: [2],
+    };
     const { originalTiming, smartTiming } = loadDramaAdDirectorSkill().meta.en;
 
     const llm = createPilotWorkflowAppLlmPort({
@@ -210,6 +212,7 @@ describe('Workflow Apps user-billed Pilot LLM planner & prompt de-poisoning', ()
     const plan = await llm.planDramaAd({
       title: '童话追剧脚本',
       script: FAIRY_TALE_SCRIPT,
+      hasSceneReference: true, visualRequirements: '图1用于人物，图2只用于环境。', visualReferenceCount: 2,
       config: DRAMA_AD_CONFIG,
       requestId: 'run_1_llm_plan',
       actor: makeAuth(),
@@ -218,6 +221,8 @@ describe('Workflow Apps user-billed Pilot LLM planner & prompt de-poisoning', ()
     assert.deepEqual(issued, [{ actor: 'usr_amr_1', workspace: 'ws_amr_1' }]);
     assert.deepEqual(revoked, ['grant_123']);
     assert.equal(plan.modelUsed, 'google/gemini-3.8-flash');
+    assert.equal(plan.scenePrompt, directed.scenePrompt);
+    assert.deepEqual(plan.sceneReferenceIndices, [2]);
     assert.deepEqual(
       plan.characters.map((c) => c.name),
       ['外婆', '大灰狼', '小红帽'],
@@ -238,6 +243,7 @@ describe('Workflow Apps user-billed Pilot LLM planner & prompt de-poisoning', ()
     assert.equal(createBody.mounts, undefined);
     assert.equal(createBody.mcp, undefined);
     assert.ok(String(createBody.instructions).includes(originalTiming));
+    assert.match(String(createBody.instructions), /sceneReferenceIndices.*mixed-purpose/);
 
     const inputReq = pilotRequests.find((r) => r.url.endsWith('/v1/sessions/sess_drama_1/inputs') && r.method === 'POST');
     assert.ok(inputReq);
@@ -246,6 +252,9 @@ describe('Workflow Apps user-billed Pilot LLM planner & prompt de-poisoning', ()
     assert.ok(prompt.includes(FAIRY_TALE_SCRIPT));
     assert.doesNotMatch(prompt, /advisoryRoleRoster/);
     const metadata = JSON.parse(prompt.split('Input metadata JSON:')[1].split('\n\n')[0]);
+    assert.equal(metadata.artDirection.referenceCount, 2);
+    assert.match(prompt, /"scenePrompt"/);
+    assert.match(prompt, /"sceneReferenceIndices"/);
     assert.ok(metadata.lockedTimeline.length > 0);
     for (const shot of metadata.lockedTimeline) for (const line of shot.lines) {
       assert.ok(line.id && line.text);
@@ -277,6 +286,7 @@ describe('Workflow Apps user-billed Pilot LLM planner & prompt de-poisoning', ()
     assert.match(timedPrompt, /"timingMode": "smart"/);
     assert.match(timedPrompt, /"plannedTotalSec": 19/);
     assert.equal(smart.timingMode, 'smart');
+    assert.deepEqual(smart.sceneReferenceIndices, []);
     assert.equal(smart.timingVersion, 2);
     assert.deepEqual(smart.beats.map(beat => beat.durationSec), [5, 5, 9]);
     verifyDramaSourceTimeline(FAIRY_TALE_SCRIPT, 6, smart.beats, 'smart');
@@ -296,6 +306,7 @@ describe('Workflow Apps user-billed Pilot LLM planner & prompt de-poisoning', ()
     assert.equal(untimed.beats[0].dialogue, '外婆: 你好，小红帽。\n小红帽: 外婆你好！');
     verifyDramaSourceTimeline(untimedScript, 6, untimed.beats);
 
+    directed.scenePrompt = '淡墨林梢，清晨薄雾。';
     const freeform = await llm.planDramaAd({
       title: 'Forest', script: '森林清晨薄雾，镜头掠过树梢。', config: DRAMA_AD_CONFIG,
       requestId: 'run_silent', actor: makeAuth(),
@@ -306,6 +317,7 @@ describe('Workflow Apps user-billed Pilot LLM planner & prompt de-poisoning', ()
     assert.match(silentPrompt, /Keep silent shots silent/);
     assert.doesNotMatch(silentPrompt, /"lockedTimeline"/);
     assert.equal(freeform.timingMode, 'smart');
+    assert.equal(freeform.scenePrompt, directed.scenePrompt);
     assert.equal(freeform.timingVersion, 2);
     assert.equal(freeform.sourceTimeline, undefined);
     assert.equal(freeform.beats[0].dialogue, '');
@@ -663,7 +675,18 @@ describe('Workflow Apps user-billed Pilot LLM planner & prompt de-poisoning', ()
       assert.deepEqual(videoSub.references, [
         { assetId: 'asset_job_1', versionId: 'ver_job_1', role: scenario.expectedRole },
       ]);
-      assert.equal((videoSub.parameters as Record<string, unknown>).ratio, scenario.expectedRatio, scenario.label);
+      const parameters = videoSub.parameters as Record<string, unknown>;
+      assert.equal(parameters.ratio, scenario.expectedRatio, scenario.label);
+      // The workflow chooses the role before submission. Verify the AMR wire
+      // request too, including the absence of ratio for a first frame.
+      const payload = buildAmrVideoSubmitPayload({
+        jobId: 'job_2', modality: 'video', mode: 'text-to-video',
+        modelId: scenario.videoModel.modelId, prompt: String(videoSub.prompt),
+        parameters, inputs: [{ remoteAssetId: 'med_turnaround_1', role: scenario.expectedRole }],
+      }, parameters);
+      assert.deepEqual(payload.images, [{ asset_id: 'med_turnaround_1', role: scenario.expectedRole }]);
+      assert.equal(payload.ratio, scenario.expectedRatio, scenario.label);
+      if (scenario.expectedRatio === undefined) assert.ok(!Object.hasOwn(payload, 'ratio'));
     }
   });
 
@@ -684,23 +707,6 @@ describe('Workflow Apps user-billed Pilot LLM planner & prompt de-poisoning', ()
     const serialized = JSON.stringify(fallbackPlan);
     assert.equal(/Warm cream knitwear|urban protagonist|Macro hero product texture|Closing product hero packshot/i.test(serialized), false);
     assert.equal(/hero product packaging/i.test(DRAMA_AD_CONFIG.turnaroundPromptPrefix), false);
-  });
-
-  it('strips ratio when adaptAmrVideoPayloadFromRejection falls back from reference to first_frame', () => {
-    const adapted = adaptAmrVideoPayloadFromRejection(
-      {
-        model: 'frame-only-video',
-        prompt: 'Forest cottage shot',
-        ratio: '9:16',
-        images: [{ asset_id: 'med_turnaround_1', role: 'reference' }],
-      },
-      ['images'],
-    );
-    assert.deepEqual(adapted, {
-      model: 'frame-only-video',
-      prompt: 'Forest cottage shot',
-      images: [{ asset_id: 'med_turnaround_1', role: 'first_frame' }],
-    });
   });
 
   it('extracts JSON objects and picks best entitled Pilot text models cleanly', () => {

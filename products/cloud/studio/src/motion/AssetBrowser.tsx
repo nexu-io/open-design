@@ -12,7 +12,7 @@ import {
   type AssetVersionProject,
 } from '../../../shared/asset-library';
 import type { AudioKind } from '../../../shared/audio-kind';
-import { useI18n } from '../i18n/I18n';
+import { ensureLocaleNamespaces, useI18n } from '../i18n/I18n';
 import {
   computeGridColumns,
   DEFAULT_VIRTUALIZE_THRESHOLD,
@@ -27,6 +27,8 @@ import { SettingsDialog } from './settingsPrimitives';
 import { useCloudDisklessMode, useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
 import { assetRequest } from './assetClient';
+import { newTrackingId } from './reporting';
+import { trackV2SearchFinished } from './trackingV2';
 import { invalidateAssetListCache, peekCachedAssetList, runCachedAssetList, type AssetListArgs, type AssetListResult } from './assetCache';
 import { AssetsGuestEmptyState } from './EntitlementTouchpointCards';
 import type { AssetCardSize, AssetLibraryViewMode } from './StudioProjectsSection';
@@ -49,7 +51,7 @@ export const assetKinds = [{ id: 'all', label: 'All assets', icon: 'folder-open-
 const ASSET_GRID_CONTEXT_SELECTORS = ['.om-assets-main', '.om-assets-host'] as const;
 export type AssetKind = typeof assetKinds[number]['id'] | 'trash';
 /** The gallery and detail filmstrip share one loaded collection and filter state. */
-export function useAssetBrowser({ kind, revision = 0, active = true, lockedSource }: { kind: AssetKind; revision?: number; active?: boolean; lockedSource?: 'generated' | 'upload' }) {
+export function useAssetBrowser({ kind, revision = 0, active = true, lockedSource, trackSearch = false }: { kind: AssetKind; revision?: number; active?: boolean; lockedSource?: 'generated' | 'upload'; trackSearch?: boolean }) {
   const [search, setSearch] = useState<{ query: string; submitSeq: number; submitBaseKey: string | null }>({
     query: '',
     submitSeq: 0,
@@ -104,6 +106,10 @@ export function useAssetBrowser({ kind, revision = 0, active = true, lockedSourc
   const [lastLoaded, setLastLoaded] = useState(result);
   const [error, setError] = useState(false), [loading, setLoading] = useState(() => !cloudGuest && !initialCached), [retry, setRetry] = useState(0);
   const [authRequired, setAuthRequired] = useState(() => cloudGuest);
+  const lastReportedSearchRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!query.trim()) lastReportedSearchRef.current = null;
+  }, [query]);
   useEffect(() => {
     const onAccountChanged = () => {
       setResult(undefined);
@@ -143,6 +149,7 @@ export function useAssetBrowser({ kind, revision = 0, active = true, lockedSourc
     setError(false);
     let fetchedFromNetwork = false;
     const runFetch = () => {
+      const startedAt = Date.now();
       void runCachedAssetList(
         listArgs,
         normalized => {
@@ -157,6 +164,26 @@ export function useAssetBrowser({ kind, revision = 0, active = true, lockedSourc
           const settled = { ...next, key: requestKey, fromCache: !fetchedFromNetwork };
           setResult(settled);
           setLastLoaded(settled);
+          const trimmedQuery = query.trim();
+          const searchReportKey = `${kind}|${effectiveAudioKind}|${trimmedQuery}|${source}|${sort}|${search.submitSeq}`;
+          if (trackSearch && page === 0 && trimmedQuery && lastReportedSearchRef.current !== searchReportKey) {
+            lastReportedSearchRef.current = searchReportKey;
+            try {
+              trackV2SearchFinished(
+                {
+                  search_id: newTrackingId(),
+                  search_scope: 'asset',
+                  query_text: trimmedQuery,
+                  result_count: next.total,
+                  filter_category: kind === 'all' ? 'all' : kind === 'video' ? 'video' : 'other',
+                  duration_ms: Math.max(0, Date.now() - startedAt),
+                },
+                { studio: 'none', workType: 'none' },
+              );
+            } catch {
+              // fail-open: telemetry must not interrupt or discard search results
+            }
+          }
         })
         .catch((failure: unknown) => {
           if (!isCurrent()) return;
@@ -179,8 +206,8 @@ export function useAssetBrowser({ kind, revision = 0, active = true, lockedSourc
     }
     const timer = setTimeout(runFetch, query ? 180 : 0);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [active, cloudGuest, listArgs, query, revision, retry, requestKey, submitted, submitSeq]);
-  return { kind, audioKind: effectiveAudioKind, setAudioKind, query, setQuery, submitQuery, source, setSource, sort, setSort, data, settledData: lastLoaded, stale, loading: loading || (stale && !error && !authRequired), error, authRequired, page, setPage, retry: () => setRetry(v => v + 1) };
+  }, [active, cloudGuest, effectiveAudioKind, kind, listArgs, page, query, revision, retry, requestKey, search.submitSeq, sort, source, submitted, submitSeq, trackSearch]);
+  return { kind, audioKind: effectiveAudioKind, setAudioKind, query, setQuery, submitQuery, searchSubmitSeq: search.submitSeq, submitted, source, setSource, sort, setSort, data, settledData: lastLoaded, stale, loading: loading || (stale && !error && !authRequired), error, authRequired, page, setPage, retry: () => setRetry(v => v + 1) };
 }
 /** Source filter choices. Media found in games and saved exports exist only in the cloud library, so local Studio omits them. */
 export function useAssetSourceOptions() {
@@ -275,7 +302,10 @@ export function AssetBrowserContent({
   leadingTiles?: ReactNode;
   hoverPreview?: boolean;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  useEffect(() => {
+    if (locale && locale !== 'en') void ensureLocaleNamespaces(locale, ['assets']);
+  }, [locale]);
   const { kind, query, setQuery, source, setSource, sort, setSort, data, stale, loading, error, page, setPage, retry } = browser;
   const sourceOptions = useAssetSourceOptions();
   const [previewId, setPreviewId] = useState<string>();

@@ -1,8 +1,6 @@
-import type { SuperAgentModeId } from '../../../shared/super-agent';
-import { visualizationOptionsPatch, type ModeComposerOptions } from './ModeComposerControls';
+import { visualizationOptionsPatch, type ModeComposerOptions } from './modeComposerHelpers';
 import type { ResourceCategoryTab } from './ResourcePickerDialog';
-
-export type SuperAgentCreationModeId = SuperAgentModeId;
+import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
 
 export type SuperAgentModeSpec = {
   id: SuperAgentCreationModeId;
@@ -225,7 +223,6 @@ export const SUPER_AGENT_MODES: readonly SuperAgentModeSpec[] = [
     ],
   },
 ];
-
 export function findSuperAgentMode(id: string | null): SuperAgentModeSpec | null {
   return id ? SUPER_AGENT_MODES.find(item => item.id === id) ?? null : null;
 }

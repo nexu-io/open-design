@@ -8,6 +8,8 @@
  * a catalog snapshot lags behind live provider changes.
  */
 
+import type { SpeechVoiceOption } from '../../../../../packages/opentv-shared/types.ts';
+
 export interface CloudImageOutputProfile {
   aspect_ratio: string;
   resolution: string;
@@ -19,6 +21,8 @@ export interface CloudImageProfileSet {
 }
 
 export interface CloudModelCapabilities {
+  voices?: SpeechVoiceOption[];
+  defaultVoice?: string;
   resolutions?: string[];
   defaultResolution?: string;
   durations?: number[];

@@ -1,15 +1,19 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { V2Page, V2Studio } from '../../../tracking/v2/enums.ts';
 import { getCachedCloudDisklessMode, useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import {
   claimAutoResumePendingDraft,
+  currentReturnToPath,
   disarmAutoResumePendingDraft,
   isHomeBriefDraftAction,
   matchesAuthReturnPath,
   readAuthPendingDraft,
+  retireUnclaimedStudioIntent,
 } from './authRecoveryStore';
-import { useGuestAction } from './useStudioDraftBoundary';
-import { getPrivateSwrIdentity } from './swrCache';
+import { consumeGuestDraft, useGuestDraftBackup } from '../utils/guestDraftStore';
+import { subscribeStudioDraftReset } from './studioDraftSession';
+import { useGuestAction, useGuestLoginStatus } from './useStudioDraftBoundary';
+import { getPrivateSwrIdentity, subscribePrivateSwrIdentity } from './swrCache';
 import { trackV2ElementViewed } from './trackingV2';
 import type { WorkspaceChrome } from './WorkspaceChromeContext';
 
@@ -25,6 +29,11 @@ export function usePendingBriefAutoResume(params: {
   enabled: boolean;
   chrome: WorkspaceChrome | null;
   draft: string;
+  backup?: {
+    composer: 'home' | `studio:${string}`;
+    active: boolean;
+    setDraft: (text: string) => void;
+  };
   requireCloudMode?: boolean;
   page: V2Page;
   studio: V2Studio;
@@ -41,6 +50,32 @@ export function usePendingBriefAutoResume(params: {
   }, [params.draft]);
   const cloudGuest = useIsKnownCloudGuest();
   const isGuest = Boolean(chrome?.guestMode || cloudGuest);
+  const { draft, backup } = params;
+  const { active, composer, setDraft } = backup ?? {};
+  const scope = useSyncExternalStore(subscribePrivateSwrIdentity, getPrivateSwrIdentity);
+  const loginStatus = useGuestLoginStatus();
+  // Keep saving after sign-in: text carried over from the guest page must also survive a refresh or another sign-in.
+  const clearBackup = useGuestDraftBackup(enabled && Boolean(active) && (isGuest || Boolean(scope)) && !loginStatus, draft, () => ({
+    hasSavedDraft: Boolean(draft.trim()) && !readInitialPendingBrief(true, composer === 'home'),
+    serializedDraft: JSON.stringify({ composer, text: draft, returnTo: currentReturnToPath(), autoSend: false, savedAt: Date.now() }),
+  }));
+  useEffect(() => setDraft && subscribeStudioDraftReset(() => {
+    clearBackup();
+    setDraft('');
+  }, retireUnclaimedStudioIntent), [clearBackup, setDraft]);
+  const hadInput = useRef(Boolean(draft));
+  useEffect(() => {
+    if (draft) hadInput.current = true;
+    else clearBackup();
+  }, [draft, clearBackup]);
+
+  // Consume the backup even when Send or an edit already owns the input.
+  useEffect(() => {
+    if (!enabled || !active || !composer || !setDraft || loginStatus || (!isGuest && !scope)) return;
+    const saved = consumeGuestDraft(composer);
+    if (saved && !hadInput.current && !readInitialPendingBrief(true, composer === 'home')) setDraft(saved.text);
+  }, [enabled, active, loginStatus, isGuest, scope, composer, setDraft]);
+
   const confirmedSignedIn = enabled && !isGuest
     && ((requireCloudMode ? true : getCachedCloudDisklessMode()) ? Boolean(chrome?.workspace.status || getPrivateSwrIdentity()) : true);
   const mountedPendingBriefRef = useRef<boolean>((() => {
@@ -73,4 +108,7 @@ export function usePendingBriefAutoResume(params: {
     }, { studio, viewKey: `${viewKeyPrefix}:${claimed.idempotencyKey}` });
     onResumeRef.current(claimed.instruction.trim(), claimed.idempotencyKey);
   }, [approved, confirmedSignedIn, page, studio, viewKeyPrefix]);
+
+  // For the owner to drop the backup when it sends the text and may unmount in the same update.
+  return clearBackup;
 }

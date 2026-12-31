@@ -396,10 +396,6 @@ export function buildHtmlEmbedCode(url: string, title: string): string {
   return `<iframe src="${safeUrl}" title="${safeTitle}" width="100%" height="560" style="border:0;border-radius:12px;" loading="lazy" allowfullscreen></iframe>`;
 }
 
-export function buildShareOnXUrl(url: string, title: string): string {
-  const params = new URLSearchParams({
-    text: title ? `Check out "${title}" built & hosted on OpenDesign Explore` : 'Check out this live HTML creation on OpenDesign Explore',
-    url,
-  });
-  return `https://twitter.com/intent/tweet?${params.toString()}`;
+export function buildShareOnXUrl(url: string, text: string): string {
+  return `https://twitter.com/intent/tweet?${new URLSearchParams({ text, url }).toString()}`;
 }

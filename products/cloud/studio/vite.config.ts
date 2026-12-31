@@ -14,6 +14,7 @@ import path from 'node:path';
 import { resolveDesignSystemFile } from '../packages/design-system/index.js';
 import { isDisplayableCommunityItem, type CommunityFeedItem } from '../shared/game-community-feed.ts';
 import { runtimeEnv } from '../shared/runtime-env.ts';
+import { communityGames } from '../shared/community-games.ts';
 import { isListedGameTemplate } from '../shared/game-contract.ts';
 import { resolveDevServerPrismVisualConfig } from '../shared/prism-visual-manifest.ts';
 import { resolveNodeProductId } from '../shared/product-identity.ts';
@@ -78,9 +79,14 @@ function openmotionBootLoadingPlugin() {
           minify: true,
           format: 'iife',
           write: false,
-          loader: { '.svg': 'dataurl' },
+          // Embed the wordmark in the shell only. The script reuses that image.
+          loader: { '.svg': 'file' },
+          outdir: 'boot',
+          assetNames: '[name]',
+          publicPath: '/design-system/brand',
         });
-        const code = result.outputFiles[0].text.replace(/<\/script>/gi, '<\\/script>');
+        const wordmark = result.outputFiles.find(file => file.path.endsWith('loading-wordmark.svg'))!;
+        const code = result.outputFiles.find(file => file.path.endsWith('.js'))!.text.replace(/<\/script>/gi, '<\\/script>');
         scriptHashes = [
           shellScript('theme'), shellScript('desktop'), code,
           presenterScript, videoEscapeScript, guideBridgeScript(false), guideBridgeScript(true),
@@ -89,11 +95,44 @@ function openmotionBootLoadingPlugin() {
           readFile(local('../packages/design-system/tokens.css'), 'utf8'),
           readFile(local('../packages/design-system/loading.css'), 'utf8'),
         ]);
+        // Full `packages/design-system/tokens.css` (~34 KB) is already bundled into the
+        // cacheable `main-*.css` stylesheet via `studio.css -> tailwind.css -> theme.css`.
+        // Inline only the CSS custom properties transitively needed by `loading.css` so
+        // uncached `no-store` HTML responses drop ~32 KB while keeping identical boot paint.
+        const neededVars = new Set<string>();
+        const collectVars = (text: string) => {
+          for (const match of text.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)/g)) {
+            neededVars.add(match[1]);
+          }
+        };
+        collectVars(loadingCss);
+        const tokenDefs = new Map<string, string[]>();
+        for (const match of tokensCss.matchAll(/(--[a-zA-Z0-9_-]+)\s*:\s*([^;]+);/g)) {
+          const list = tokenDefs.get(match[1]) ?? [];
+          list.push(match[2]);
+          tokenDefs.set(match[1], list);
+        }
+        let expanded = true;
+        while (expanded) {
+          expanded = false;
+          for (const name of Array.from(neededVars)) {
+            for (const val of tokenDefs.get(name) ?? []) {
+              for (const ref of val.matchAll(/var\(\s*(--[a-zA-Z0-9_-]+)/g)) {
+                if (!neededVars.has(ref[1])) {
+                  neededVars.add(ref[1]);
+                  expanded = true;
+                }
+              }
+            }
+          }
+        }
+        const prunedTokensCss = tokensCss.replace(
+          /^\s*(--[a-zA-Z0-9_-]+)\s*:[^;]+;\s*$/gm,
+          (line, varName: string) => (neededVars.has(varName) ? line : ''),
+        );
         const styles = await esbuild({
           stdin: {
-            // The pixel-scan script already embeds its wordmark. Keep the CSS
-            // fallback on the package-owned asset path instead of duplicating it.
-            contents: tokensCss + '\n' + loadingCss.replaceAll("url('./brand/", "url('/design-system/brand/"),
+            contents: prunedTokensCss + '\n' + loadingCss.replaceAll("url('./brand/", "url('/design-system/brand/"),
             loader: 'css',
           },
           minify: true,
@@ -105,6 +144,7 @@ function openmotionBootLoadingPlugin() {
         return html
           .replace('<link rel="stylesheet" href="/design-system/tokens.css" />', '<!-- openmotion:boot-css -->')
           .replace('<link rel="stylesheet" href="/design-system/loading.css" />', '')
+          .replace('src="/design-system/brand/loading-wordmark.svg"', `src="data:image/svg+xml;base64,${Buffer.from(wordmark.contents).toString('base64')}"`)
           .replace(tag, () => `<script>${code}</script>`);
       },
     },
@@ -128,16 +168,11 @@ function openmotionPreloadMainPlugin() {
     type: string;
     fileName: string;
     name?: string;
-    code?: string;
     facadeModuleId?: string | null;
     isEntry?: boolean;
     imports?: string[];
     viteMetadata?: { importedCss?: Set<string> };
   };
-  // Prioritize substantial dependencies in HTML. Vite still fetches the full
-  // static graph when startStudio imports main, including small shared chunks.
-  const shouldPreloadDependency = (chunk?: BundleEntry) =>
-    chunk?.type === 'chunk' && !chunk.isEntry && (chunk.code?.length ?? 0) >= 32 * 1024;
   return {
     name: 'openmotion-preload-main',
     apply: 'build' as const,
@@ -161,43 +196,18 @@ function openmotionPreloadMainPlugin() {
             && entry.fileName.endsWith(ext),
         )?.fileName;
 
-      const mainChunk = findChunk('main', '/studio/src/main.tsx');
-      const mainPreloadedJs = new Set<string>([
-        ...(mainChunk ? [mainChunk.fileName, ...(mainChunk.imports ?? []).filter(file => shouldPreloadDependency(bundle[file]))] : []),
-      ]);
-      const mainPreloadedCss = new Set<string>([
-        ...(mainChunk?.viteMetadata?.importedCss ?? []),
-        ...((mainChunk?.imports ?? []).flatMap(file => [...(bundle[file]?.viteMetadata?.importedCss ?? [])])),
-      ]);
-
+      // Explicit route roots only. Vite follows their dependencies when the route is requested.
       const buildRouteSpec = (
         chunkSpecs: Array<[string, string]>,
         imageAssets: Array<string | undefined>,
       ) => {
         const modules = new Set<string>();
         const styles = new Set<string>();
-        const addChunkAndDirectImports = (chunk: BundleEntry | undefined) => {
-          if (!chunk || chunk.type !== 'chunk' || chunk.isEntry) return;
-          if (!mainPreloadedJs.has(chunk.fileName)) modules.add(`/${chunk.fileName}`);
-          for (const cssFile of chunk.viteMetadata?.importedCss ?? []) {
-            if (!mainPreloadedCss.has(cssFile)) styles.add(`/${cssFile}`);
-          }
-          for (const importedFile of chunk.imports ?? []) {
-            const dep = bundle[importedFile];
-            if (!dep || dep.type !== 'chunk' || dep.isEntry) continue;
-            // Only preload substantial direct JS dependencies (>=32KB); this avoids
-            // preloading tiny/empty CSS-only stub chunks Vite removes during build
-            // and keeps HTTP/2 priority clean for LCP images and core chunks.
-            if (!mainPreloadedJs.has(dep.fileName) && shouldPreloadDependency(dep)) {
-              modules.add(`/${dep.fileName}`);
-            }
-            for (const cssFile of dep.viteMetadata?.importedCss ?? []) {
-              if (!mainPreloadedCss.has(cssFile)) styles.add(`/${cssFile}`);
-            }
-          }
-        };
         for (const [chunkName, suffix] of chunkSpecs) {
-          addChunkAndDirectImports(findChunk(chunkName, suffix));
+          const chunk = findChunk(chunkName, suffix);
+          if (!chunk || chunk.isEntry) continue;
+          modules.add(`/${chunk.fileName}`);
+          for (const cssFile of chunk.viteMetadata?.importedCss ?? []) styles.add(`/${cssFile}`);
         }
         const images = imageAssets.filter((file): file is string => Boolean(file)).map(file => `/${file}`);
         return {
@@ -242,9 +252,12 @@ function openmotionPreloadMainPlugin() {
         game: buildRouteSpec(
           [
             agentChunk,
-            ['ModeResourceShowcase', '/studio/src/super-agent/ModeResourceShowcase.tsx'],
             ['HomeTopNav', '/studio/src/motion/HomeTopNav.tsx'],
           ],
+          [],
+        ),
+        workflowApps: buildRouteSpec(
+          [['WorkflowAppPage', '/studio/src/apps/WorkflowAppPage.tsx']],
           [],
         ),
         ...(Object.keys(locales).length > 0 ? { locales } : {}),
@@ -273,10 +286,10 @@ function openmotionPreloadMainPlugin() {
         const cssPreloads = new Set<string>(mainChunk.viteMetadata?.importedCss ?? []);
         for (const importedFile of mainChunk.imports ?? []) {
           const importedChunk = bundle[importedFile];
-          if (importedChunk?.isEntry) continue;
-          if (shouldPreloadDependency(importedChunk)) jsPreloads.add(importedFile);
-          for (const cssFile of importedChunk?.viteMetadata?.importedCss ?? []) {
-            cssPreloads.add(cssFile);
+          // Only the framework is shared by every route. Direct imports may contain
+          // arbitrary feature code as Rollup changes the shared chunk boundaries.
+          if (importedChunk?.name === 'vendor-react' || importedChunk?.name === 'vendor-router') {
+            jsPreloads.add(importedFile);
           }
         }
 
@@ -405,6 +418,7 @@ export default defineConfig({
     __STUDIO_PREVIEW_URLS__: JSON.stringify(skillPreviewUrls),
     __MODEL_HUB_PREVIEW_URLS__: JSON.stringify(modelHubPreviewUrls),
     __HOSTED_GAME_PREVIEW_URLS__: JSON.stringify(hostedGamePreviewUrls),
+    __COMMUNITY_GAME_IDS__: JSON.stringify(communityGames.map(game => game.id)),
     __BUNDLED_GAME_IDS__: JSON.stringify(bundledGameIds),
     __GAME_COMMUNITY_ITEM_IDS__: JSON.stringify(bundledCommunityItemIds),
     __OM_BUILD_PRODUCT__: JSON.stringify(resolveNodeProductId()),
@@ -433,6 +447,17 @@ export default defineConfig({
       },
       output: {
         manualChunks(id) {
+          // Both are needed before main. Do not let manual vendor chunks claim
+          // them transitively and pull the telemetry stack into startStudio.
+          if (id === '\0vite/preload-helper.js' || id.endsWith('/shared/workspace-page-name.ts')) {
+            return 'studio-bootstrap';
+          }
+          // Keep standalone vendor runtimes and event schemas out of shared navigation helpers.
+          if (id.includes('/node_modules/cn/')) return 'vendor-cn';
+          if (id.includes('/node_modules/@powerformer/lens/') && !id.includes('/plugins/')) return 'vendor-lens';
+          if (id.endsWith('/tracking/events.ts') || id.endsWith('/tracking/tool-field-enums.ts')) {
+            return 'tracking-schema';
+          }
           if (
             id.includes('/node_modules/react/')
             || id.includes('/node_modules/react-dom/')

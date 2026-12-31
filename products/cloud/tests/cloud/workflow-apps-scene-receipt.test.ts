@@ -53,8 +53,9 @@ function setup() {
   return { routes, submit, check, state, media, reads, requestId };
 }
 
-it('recovers a lost scene response by the original request UUID without another submission', async () => {
+it('recovers a lost scene response by the original request UUID without another submission', async t => {
   const { submit, check, routes, media, state, requestId } = setup();
+  const admission = t.mock.method(media.port, 'submitGeneration');
   assert.equal((await submit()).status, 202); // Discard the response body, including its job ID.
   state.auth = makeAuth({ scopes: ['assets:read'] });
   state.visible = false;
@@ -71,7 +72,10 @@ it('recovers a lost scene response by the original request UUID without another 
     mimeType: 'image/png', sizeBytes: 1234,
   });
   assert.deepEqual(await (await check()).json(), ready);
-  assert.deepEqual(media.submittedRequestIds, ['drama_scene_' + requestId]);
+  assert.deepEqual(
+    admission.mock.calls.map(({ arguments: [, input, context] }) => [input.requestId, input.modality, context?.workflowApp]),
+    [['drama_scene_' + requestId, 'image', 'drama-ad']],
+  );
 });
 
 it('rejects malformed or unauthorized scene lookups and hides other owners and unrelated media', async () => {

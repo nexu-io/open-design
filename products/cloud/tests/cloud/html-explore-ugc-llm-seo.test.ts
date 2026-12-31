@@ -703,6 +703,7 @@ it('renders the same approved text in the public API, localized metadata and esc
   await f.run();
   const app = createHtmlCommunityRoutes({
     service: f.service, authenticate: async (_, next) => next(), authStore: { findUserById: async () => null },
+    publicUrl: (_request, path) => 'https://example.org' + path,
     limiter: new WindowedRateLimiter(), trustProxyHops: 0, playOrigin: 'https://example.org', frameAncestors: "'self'",
   });
   for (const path of ['/items/' + f.item.id, '/feed?category=motion-3d&q=astronomy']) {

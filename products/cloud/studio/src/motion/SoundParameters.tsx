@@ -4,19 +4,39 @@ import { InputNumber } from 'open-design-ui/input-number';
 import { Slider } from 'open-design-ui/slider';
 import { useId, useState } from 'react';
 import type { Model } from '../../../shared/gateway';
-import { generationOptions, resolveSpeechVoice, type GenerationOption } from '../../../shared/generation-options';
+import { generationOptions, resolveSpeechVoice, sanitizeSpeechVoiceParameters, type GenerationOption } from '../../../shared/generation-options';
 import { Select } from '../components/ui/Select';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
-import { durationUnitsPerSecond, requestParameters, type ParameterDraft } from './GenerationParameters';
+import { durationUnitsPerSecond, isDurationField, requestParameters, type ParameterDraft } from './GenerationParameters';
 import { DURATION_PRESETS, SFX_DURATION_PRESETS, SPEED_PRESETS, parseVoiceChoice, voiceCharacterDetail } from './soundPresets';
 import type { SoundLiveTabId } from './soundTabs';
 import { voicePreviewTrackId, type VoicePreviewController } from './voicePreviews';
 import { RiAddLine, RiArrowDownSLine, RiCloseLine, RiEqualizerLine } from 'open-design-ui/icons';
 
 const PRIMARY_AUDIO_KEYS = new Set(['voice', 'speed', 'duration', 'duration_seconds', 'music_length_ms', 'instrumental', 'vocal_gender', 'loop']);
+
+export function soundParameterDraftFromParams(
+  params: Record<string, unknown>,
+  model?: Model,
+  allowCustomVoice = true,
+): ParameterDraft {
+  const sanitized = sanitizeSpeechVoiceParameters(model, params, allowCustomVoice) ?? {};
+  const structuredKeys = new Set(model ? ((model.generationOptions ?? generationOptions(model, false))?.fields.map(field => field.key) ?? []) : []);
+  const values: Record<string, unknown> = {};
+  const extra: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(sanitized)) {
+    if (value === undefined) continue;
+    if (structuredKeys.has(key)) values[key] = value;
+    else extra[key] = value;
+  }
+  return {
+    values,
+    advanced: Object.keys(extra).length > 0 ? JSON.stringify(extra, null, 2) : '{}',
+  };
+}
 
 function resolveParameterState(model: Model, draft: ParameterDraft) {
   let extra: Record<string, unknown> = {};
@@ -31,6 +51,28 @@ function resolveParameterState(model: Model, draft: ParameterDraft) {
   const primaryFields = fields.filter(f => PRIMARY_AUDIO_KEYS.has(f.key));
   const secondaryFields = fields.filter(f => !PRIMARY_AUDIO_KEYS.has(f.key));
   return { fields, primaryFields, secondaryFields, valueOf };
+}
+
+/** Show the same values as the audio controls, converting provider-specific units for display. */
+export function soundParameterSummary(model: Model, draft: ParameterDraft, allowCustomVoice: boolean, t: ReturnType<typeof useI18n>['t']) {
+  const { primaryFields, valueOf } = resolveParameterState(model, draft);
+  const summary: string[] = [];
+  for (const field of primaryFields) {
+    const value = valueOf(field);
+    if (field.key === 'voice') {
+      const voice = resolveSpeechVoice(model, value, allowCustomVoice);
+      const choice = field.choices?.find(item => String(item.value) === voice);
+      if (choice) summary.push(parseVoiceChoice(choice).name);
+      else if (voice) summary.push(t('Custom voice'));
+    } else if (field.key === 'speed' && typeof value === 'number') {
+      summary.push(`${value}×`);
+    } else if (isDurationField(field)) {
+      summary.push(typeof value === 'number' ? t('{value}s', { value: value / durationUnitsPerSecond(field) }) : t('Auto'));
+    } else if (value === true) {
+      summary.push(t(field.label));
+    }
+  }
+  return summary;
 }
 
 function updateFieldValue(draft: ParameterDraft, field: GenerationOption, next: unknown): ParameterDraft {
@@ -288,15 +330,17 @@ export function SoundParameters({
   const renderDurationField = (field: GenerationOption) => {
     const current = valueOf(field);
     const unit = durationUnitsPerSecond(field);
+    const min = (field.min ?? unit) / unit;
+    const max = field.max === undefined ? undefined : field.max / unit;
     const currentNum = typeof current === 'number' ? current / unit : undefined;
     const presets = tabId === 'sfx' || field.key === 'duration_seconds' ? SFX_DURATION_PRESETS : DURATION_PRESETS;
     return (
       <div className="om-sound-param-field" key={field.key}>
         <div className="om-sound-param-head">
-          <label className="om-sound-field-label" htmlFor={`${idPrefix}-${field.key}`}>
-            {t('Duration')}
+          <label className="om-sound-field-label" id={`${idPrefix}-${field.key}-label`} htmlFor={`${idPrefix}-${field.key}`}>
+            {tabId === 'music' && max !== undefined ? t('Duration ({min}–{max} seconds)', { min, max }) : t('Duration')}
           </label>
-          {currentNum !== undefined && <span className="om-sound-mono-readout">{currentNum}s</span>}
+          {currentNum !== undefined && <span className="om-sound-mono-readout">{t('{value}s', { value: currentNum })}</span>}
         </div>
         <div className="om-sound-duration-row">
           <div className="om-sound-pill-group" role="group" aria-label={t(field.label)}>
@@ -320,7 +364,7 @@ export function SoundParameters({
                 disabled={disabled}
                 onClick={() => setField(field, seconds * unit)}
               >
-                {seconds}s
+                {t('{value}s', { value: seconds })}
               </Button>
             ))}
           </div>
@@ -330,7 +374,14 @@ export function SoundParameters({
             className="om-sound-duration-input"
             id={`${idPrefix}-${field.key}`}
             aria-label={t('Custom duration (seconds)')}
-            // Keep out-of-range values until blur/submit like the native number input; InputNumber's min/max clamp immediately while typing.
+            aria-describedby={tabId === 'music' && max !== undefined ? `${idPrefix}-${field.key}-label` : undefined}
+            // Expose bounds on the editable input. InputNumber's own min/max would clamp while typing.
+            ref={input => {
+              if (!input) return;
+              input.min = String(min);
+              if (max === undefined) input.removeAttribute('max');
+              else input.max = String(max);
+            }}
             step={(field.step ?? unit) / unit}
             disabled={disabled}
             placeholder="--"
@@ -357,7 +408,7 @@ export function SoundParameters({
     return (
       <div className="om-sound-param-field" key={field.key}>
         <div className="om-sound-param-head">
-          <span className="om-sound-field-label">{t('Speed')}</span>
+          <span className="om-sound-field-label">{t('Speech speed')}</span>
           <span className="om-sound-mono-readout">{speed.toFixed(1)}x</span>
         </div>
         <div className="om-sound-speed-controls">
@@ -473,7 +524,7 @@ export function SoundParameters({
     <section className="om-sound-block om-sound-param-card" aria-label={t('Audio settings')}>
       {primaryFields.map(field => {
         if (field.key === 'voice') return renderVoiceField(field);
-        if (field.key === 'duration' || field.key === 'duration_seconds' || field.key === 'music_length_ms') return renderDurationField(field);
+        if (isDurationField(field)) return renderDurationField(field);
         if (field.key === 'speed') return renderSpeedField(field);
         if (field.kind === 'boolean') return renderBooleanField(field);
         if (field.kind === 'choice') return renderChoiceField(field);

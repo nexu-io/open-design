@@ -1080,44 +1080,33 @@
 .om-hub-promo-pill {
   display: inline-flex;
   align-items: center;
-  padding: 3px var(--motion-space-8);
-  border: 0;
-  border-radius: var(--motion-radius-md);
-  background: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 24%, transparent),
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 24%, transparent)
-  );
-  color: var(--motion-yearend-arcade-badge-fg);
+  gap: 5px;
+  padding: 3px var(--motion-space-10);
+  border: 1px solid var(--motion-promo-green-border);
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-promo-vivid-bg);
+  background-clip: padding-box;
+  color: var(--motion-promo-green-pill-fg);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-semibold);
   line-height: 1.25;
   text-decoration: none;
   white-space: nowrap;
-  transition: background var(--motion-duration-fast);
+  transition: border-color var(--motion-duration-fast);
 }
 .om-hub-promo-pill:hover {
-  background: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 34%, transparent),
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 34%, transparent)
-  );
+  border-color: var(--motion-promo-green-border-hover);
+  background: var(--motion-promo-vivid-bg);
   text-decoration: none;
 }
 :where([data-theme="paper"]) .om-hub-promo-pill {
-  background: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 12%, transparent),
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 18%, transparent)
-  );
-  color: var(--motion-yearend-arcade-extrude-1);
+  border-color: var(--motion-promo-green-border);
+  background: var(--motion-promo-vivid-bg);
+  color: var(--motion-promo-green-pill-fg);
 }
 :where([data-theme="paper"]) .om-hub-promo-pill:hover {
-  background: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--motion-yearend-arcade-violet) 18%, transparent),
-    color-mix(in srgb, var(--motion-yearend-arcade-orchid) 26%, transparent)
-  );
+  border-color: var(--motion-promo-green-border-hover);
+  background: var(--motion-promo-vivid-bg);
 }
 .om-hub-editorial-title-block :is(h1, h2) {
   margin: 0;
@@ -2047,9 +2036,9 @@ body:has(.om-hub-lightbox-backdrop) .om-assets-main { overflow: hidden; }
 .om-fable-access-hint-link:hover {
   color: var(--motion-strong);
 }
-
 .om-fable-catalog {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--motion-space-16);
 }
 .om-fable-toolbar {

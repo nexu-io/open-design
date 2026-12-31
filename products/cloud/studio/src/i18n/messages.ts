@@ -1,8 +1,7 @@
-import { knownMessageDeltas, legacyZhReverse } from 'virtual:openmotion-i18n/meta';
+import { isIndexedMessage, legacySource, registerCoreKeys } from './messageIndex';
 import {
   I18N_NAMESPACES,
   NON_ENGLISH_LOCALES,
-  hashMessageKey,
   isLocale,
   languages,
   type I18nNamespace,
@@ -16,15 +15,6 @@ import {
 export { languages, isLocale, NON_ENGLISH_LOCALES, I18N_NAMESPACES };
 export type { Locale, NonEnglishLocale, I18nNamespace, Message, MessageValues, Translate };
 
-const knownKeyHashSet = (() => {
-  const set = new Set<number>();
-  let acc = 0;
-  for (let i = 0; i < knownMessageDeltas.length; i++) {
-    acc += knownMessageDeltas[i];
-    set.add(acc);
-  }
-  return set;
-})();
 const loadedDictionaries: Partial<Record<NonEnglishLocale, Record<string, Message>>> = {};
 const loadedNamespaces: Partial<Record<NonEnglishLocale, Set<I18nNamespace>>> = {};
 const activatedNamespaces = new Set<I18nNamespace>(['core']);
@@ -221,6 +211,7 @@ function loadSingleNamespace(locale: NonEnglishLocale, namespace: I18nNamespace)
       .then(module => {
         const target = loadedDictionaries[locale] ?? (loadedDictionaries[locale] = {});
         Object.assign(target, module.default);
+        if (namespace === 'core') registerCoreKeys(module.default);
         const set = loadedNamespaces[locale] ?? (loadedNamespaces[locale] = new Set());
         set.add(namespace);
         delete reverseIndexes[locale];
@@ -335,6 +326,8 @@ function getReverseIndex(locale: Locale): Map<string, string> | undefined {
 }
 
 const singular: Record<string, string> = {
+  '{count} clips': '{count} clip',
+  '{count} of your tasks await approval': '{count} of your tasks awaits approval',
   '{count} renders': '{count} render', '{count} layers': '{count} layer',
   '{count} works': '{count} work',
   '{count} images': '{count} image',
@@ -395,7 +388,7 @@ function matchMcpRecoveryMessage(message: string): { template: string; url: stri
 const isKnownKey = (message: string): boolean => {
   const zh = loadedDictionaries['zh-CN'];
   if (zh && Object.hasOwn(zh, message)) return true;
-  return knownKeyHashSet.has(hashMessageKey(message));
+  return isIndexedMessage(message);
 };
 
 export const isKnownMessage = (message: string): boolean => {
@@ -407,7 +400,8 @@ export const isKnownMessage = (message: string): boolean => {
 /** Accept legacy Chinese labels and already-localized built-in labels. */
 export function sourceMessage(message: string, locale: Locale = 'zh-CN'): string {
   if (isKnownMessage(message)) return message;
-  if (Object.hasOwn(legacyZhReverse, message)) return legacyZhReverse[message];
+  const legacy = legacySource(message);
+  if (legacy) return legacy;
   if (locale !== 'en') {
     hydrateTestLocale(locale);
     const fromRequested = getReverseIndex(locale)?.get(message);

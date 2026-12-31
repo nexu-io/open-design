@@ -1,4 +1,6 @@
-import { and, eq, inArray, lte, sql } from 'drizzle-orm';
+import { reconcileUploadDeliveries, type UploadDeliveryDeps } from './upload-delivery.ts';
+import { cleanupTerminalUpload } from './upload-cleanup.ts';
+import { and, eq, inArray, lte, or, sql } from 'drizzle-orm';
 import {
   DEFAULT_BLOB_GC_GRACE_SECONDS,
   type BlobGcJobName,
@@ -43,6 +45,8 @@ export interface BlobGcDeps {
   readonly storage: Pick<StoragePort, 'deleteObject' | 'deletePrefix' | 'ensureTextCheckpoint'>;
   readonly logger: Logger;
   readonly casOps?: BlobGcCasOps;
+  readonly queues?: UploadDeliveryDeps['queues'];
+  readonly eventBus?: UploadDeliveryDeps['eventBus'];
 }
 
 export interface SweepUnreferencedBlobsResult {
@@ -173,31 +177,47 @@ export async function sweepExpiredUploads(
   payload: BlobGcPayloadMap['sweep_expired_uploads'],
 ): Promise<SweepExpiredUploadsResult> {
   const now = new Date();
-  const expiredTickets = await deps.db
-    .select()
-    .from(uploadTickets)
-    .where(and(inArray(uploadTickets.state, ['issued', 'uploaded']), lte(uploadTickets.expiresAt, now)))
-    .limit(payload.batchSize);
+  const cutoff = new Date(now.getTime() - 10 * 60_000);
+  // Confirm takes the same row lock. Commit the claim before any object-store I/O.
+  // A missed delete (including a crashed sweeper) becomes eligible again after ten minutes.
+  const claimed = await deps.db.transaction(async tx => {
+    const rows = await tx.select().from(uploadTickets)
+      .where(or(
+        and(eq(uploadTickets.state, 'issued'), lte(uploadTickets.expiresAt, now)),
+        // Older producers could stop after failing the job but before resetting the ticket.
+        and(eq(uploadTickets.state, 'uploaded'), sql`EXISTS (
+          SELECT 1 FROM jobs j
+          WHERE j.id = (${uploadTickets.resultPayload}->>'jobId')::uuid
+            AND j.workspace_id = ${uploadTickets.workspaceId} AND j.kind = 'media_ingest'
+            AND j.state = 'failed' AND j.updated_at <= ${cutoff}
+            AND j.input_payload->>'operation' = 'upload_commit'
+            AND j.input_payload->>'uploadId' = ${uploadTickets.id}::text
+        )`),
+        and(inArray(uploadTickets.state, ['expired', 'failed']),
+          sql`(${uploadTickets.resultPayload}->>'stagingCleanup') IS DISTINCT FROM 'done'`,
+          or(sql`(${uploadTickets.resultPayload}->>'stagingCleanup') IS DISTINCT FROM 'claimed'`,
+            lte(uploadTickets.updatedAt, cutoff))),
+      ))
+      .orderBy(uploadTickets.updatedAt)
+      .limit(payload.batchSize)
+      .for('update', { skipLocked: true });
+    for (const state of ['issued', 'uploaded', 'failed', 'expired'] as const) {
+      const ids = rows.filter(row => row.state === state).map(row => row.id);
+      if (!ids.length) continue;
+      await tx.update(uploadTickets).set(asUpdate(uploadTickets, {
+        state: state === 'issued' ? 'expired' : state === 'uploaded' ? 'failed' : state,
+        updatedAt: now,
+        resultPayload: sql`coalesce(${uploadTickets.resultPayload}, '{}'::jsonb) || '{"stagingCleanup":"claimed"}'::jsonb`,
+      })).where(inArray(uploadTickets.id, ids));
+    }
+    return rows;
+  });
 
   let swept = 0;
   let failed = 0;
-
-  for (const ticket of expiredTickets) {
+  for (const ticket of claimed) {
     try {
-      await deps.storage.deleteObject(ticket.s3StagingKey).catch(() => {});
-      if (ticket.licenseS3StagingKey) {
-        await deps.storage.deleteObject(ticket.licenseS3StagingKey).catch(() => {});
-      }
-      await deps.db
-        .update(uploadTickets)
-        .set(asUpdate(uploadTickets, { state: 'expired', updatedAt: new Date() }))
-        .where(
-          and(
-            eq(uploadTickets.id, ticket.id),
-            eq(uploadTickets.workspaceId, ticket.workspaceId),
-            inArray(uploadTickets.state, ['issued', 'uploaded']),
-          ),
-        );
+      await cleanupTerminalUpload(deps, ticket);
       swept += 1;
     } catch (error) {
       failed += 1;
@@ -209,6 +229,9 @@ export async function sweepExpiredUploads(
     }
   }
 
+  if (deps.queues && deps.eventBus) {
+    await reconcileUploadDeliveries({ ...deps, queues: deps.queues, eventBus: deps.eventBus });
+  }
   return { swept, failed };
 }
 

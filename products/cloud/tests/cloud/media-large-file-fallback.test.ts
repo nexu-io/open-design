@@ -290,7 +290,9 @@ describe('OPEND-9284: S3 CAS fallback for library files exceeding Shelf per-file
       const { db, inserted } = makeGenerateDb({});
       const storage = new InMemoryStorage();
       const library = new FakeLibraryFileStore();
-      library.failNextPut = libraryStorageLimit(new Error('project quota'), 'project_bytes');
+      const limit = libraryStorageLimit(new Error('project quota'), 'project_bytes');
+      library.failNextPut = limit;
+      let scheduled = 0;
 
       await assert.rejects(
         () => processMediaGenerateJob(
@@ -300,6 +302,7 @@ describe('OPEND-9284: S3 CAS fallback for library files exceeding Shelf per-file
             eventBus: { publish: async () => 1, subscribe: async () => async () => {} },
             logger: SILENT_LOGGER,
             workerId: 'media-gen-limit',
+            scheduleSavePendingRetry: async () => { scheduled += 1; },
             tmpBaseDir: tmpDir,
             gateway: makeVideoGateway([payloadBytes]),
             library,
@@ -309,11 +312,9 @@ describe('OPEND-9284: S3 CAS fallback for library files exceeding Shelf per-file
           'generate_media',
           { jobId: JID_A, workspaceId: WID_A },
         ),
-        (error: unknown) => {
-          const cause = error instanceof Error && 'cause' in error ? error.cause : error;
-          return isCloudError(cause) && cause.code === 'LIBRARY_STORAGE_LIMIT';
-        },
+        (error: unknown) => error instanceof UnrecoverableError && error.cause === limit,
       );
+      assert.equal(scheduled, 0);
       assert.equal(storage.objects.size, 0, 'must not bypass project_bytes quota into S3');
       assert.equal(inserted.some((entry) => entry.table === assetVersions), false);
     } finally {
@@ -610,15 +611,12 @@ describe('OPEND-9284: S3 CAS fallback for library files exceeding Shelf per-file
     assert.equal(enqueued[0]?.name, 'library_move');
   });
 
-  it('classifies LIBRARY_QUOTA_EXCEEDED as user entitlement_required and logs quotaReason from CloudError details', () => {
-    assert.deepEqual(
-      classifyMediaGenerationFailure('LIBRARY_QUOTA_EXCEEDED', 'save', true),
-      { failureStage: 'save', failureCode: 'entitlement_required', failureCategory: 'user' },
-    );
-    assert.deepEqual(
-      classifyMediaGenerationFailure('LIBRARY_STORAGE_LIMIT', 'save', true),
-      { failureStage: 'save', failureCode: 'storage_failed', failureCategory: 'infra' },
-    );
+  it('attributes library limits to user entitlement and logs the Shelf quota reason', () => {
+    const expected = { failureStage: 'save', failureCode: 'entitlement_required', failureCategory: 'user' };
+    for (const code of ['LIBRARY_QUOTA_EXCEEDED', 'LIBRARY_STORAGE_LIMIT', 'library_storage_limit']) {
+      assert.deepEqual(classifyMediaGenerationFailure(code, 'saving', true), expected);
+      assert.deepEqual(classifyMediaGenerationFailure('MEDIA_GENERATE_FAILED', undefined, true, { upstreamCode: code }), expected);
+    }
 
     const err = libraryStorageLimit(new Error('blob too large'), 'file_bytes');
     const fields = buildMediaWorkerFailureLogFields(

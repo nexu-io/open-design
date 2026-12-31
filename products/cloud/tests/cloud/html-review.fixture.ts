@@ -150,3 +150,15 @@ export async function pgReview(t: TestContext, autoApproveEnabled = false,
   const logs = async () => (await pool.query('SELECT actor_id, decision FROM html_community_moderation_log')).rows;
   return { ...h, ...fake, next, run, db, pool, callbacks, cms, post, retry, logs, screening: () => Promise.all(background) };
 }
+
+type CardButton = { tag: string; text: { content: string }; behaviors: { type: string; default_url: string; value: ReviewTarget & { decision: ReviewAction['decision'] } }[] };
+/** Finds card buttons by behavior, so tests do not depend on the layout. */
+export function cardButtons(content: string): CardButton[] {
+  const walk = (node: unknown): CardButton[] => !node || typeof node !== 'object' ? []
+    : (node as CardButton).tag === 'button' ? [node as CardButton] : Object.values(node).flatMap(walk);
+  return walk(JSON.parse(content));
+}
+export const previewLink = (content: string) =>
+  new URL(cardButtons(content).find(button => button.behaviors[0]!.type === 'open_url')!.behaviors[0]!.default_url);
+export const decisionValue = (content: string, decision: string) =>
+  cardButtons(content).find(button => button.behaviors[0]!.value?.decision === decision)!.behaviors[0]!.value;

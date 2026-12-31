@@ -1,3 +1,5 @@
+import { StudioToastViewport } from '../../components/StudioToastViewport';
+import { useAuthorPreview } from '../html-community/useAuthorPreview';
 import { htmlItemForDisplay } from '../../../../shared/html-community-url';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
@@ -192,9 +194,10 @@ function ProfileItemCard({
 }) {
   const item = htmlItemForDisplay(publication);
   const [confirmPublic, setConfirmPublic] = useState(false);
+  const preview = useAuthorPreview(item);
   const isOwned = mode === 'owned';
   const takenDown = item.moderationStatus === 'taken_down';
-  const fullShareUrl = isOwned && !takenDown ? resolveFullShareUrl(item) : '';
+  const fullShareUrl = isOwned && !takenDown && !preview.open ? resolveFullShareUrl(item) : '';
   const qrUrl = isOwned && /^https?:\/\//i.test(fullShareUrl) ? buildQrDataUrl(fullShareUrl) : null;
   const catMeta = CATEGORY_VISUAL_META[item.category];
   const relDate = isOwned ? formatRelativeTime(item.updatedAt, locale) : '';
@@ -235,8 +238,10 @@ function ProfileItemCard({
         )}
         {isOwned && !takenDown && (
           <div className="om-profile-link-url-row">
-            <span className="om-profile-link-icon"><RemixIcon name="link" size={12} /></span>
-            <span className="om-profile-link-url" title={fullShareUrl}>{fullShareUrl}</span>
+            {fullShareUrl && <>
+              <span className="om-profile-link-icon"><RemixIcon name="link" size={12} /></span>
+              <span className="om-profile-link-url" title={fullShareUrl}>{fullShareUrl}</span>
+            </>}
             {relDate && <span className="om-profile-link-date">{relDate}</span>}
           </div>
         )}
@@ -248,6 +253,10 @@ function ProfileItemCard({
     <article className="om-profile-link-card">
       {takenDown ? (
         <div className="om-profile-card-main">{stageAndBody}</div>
+      ) : isOwned && preview.open ? (
+        <Button type="button" variant="plain" className="om-profile-card-main om-profile-card-btn" aria-label={`${t('Open')} ${item.title}`} onClick={preview.open}>
+          {stageAndBody}
+        </Button>
       ) : isOwned && fullShareUrl ? (
         <a href={fullShareUrl} target="_blank" rel="noopener noreferrer" className="om-profile-card-main" aria-label={`${t('Open')} ${item.title}`}>
           {stageAndBody}
@@ -258,6 +267,7 @@ function ProfileItemCard({
         </Button>
       )}
 
+      <StudioToastViewport {...preview.feedback} />
       <div className="om-profile-card-footer">
         <div className="om-profile-footer-stats">
           {!isOwned && (
@@ -323,8 +333,8 @@ function ProfileItemCard({
           >
             {isOwned ? (
               <>
-                {fullShareUrl && (
-                  <MenuItem icon={<RemixIcon name="external-link-line" size={14} />} onClick={() => window.open(fullShareUrl, '_blank', 'noopener,noreferrer')}>
+                {(preview.open || fullShareUrl) && (
+                  <MenuItem icon={<RemixIcon name="external-link-line" size={14} />} onClick={preview.open ?? (() => window.open(fullShareUrl, '_blank', 'noopener,noreferrer'))}>
                     {t('Open')}
                   </MenuItem>
                 )}
@@ -339,7 +349,7 @@ function ProfileItemCard({
                   </MenuItem>
                 )}
                 {fullShareUrl && /^https?:\/\//i.test(fullShareUrl) && (
-                  <MenuItem icon={<RemixIcon name="share-forward-line" size={14} />} onClick={() => window.open(buildShareOnXUrl(fullShareUrl, item.title), '_blank', 'noopener,noreferrer')}>
+                  <MenuItem icon={<RemixIcon name="share-forward-line" size={14} />} onClick={() => window.open(buildShareOnXUrl(fullShareUrl, t('Check out "{title}" on OpenDesign Explore', { title: item.title })), '_blank', 'noopener,noreferrer')}>
                     {t('Share on X')}
                   </MenuItem>
                 )}
@@ -387,7 +397,7 @@ function ProfileItemCard({
         {confirmPublic && isOwned && canSubmit && (
           <Dialog.Root open onOpenChange={setConfirmPublic}>
             <Dialog.Portal>
-              <Dialog.Backdrop className="om-design-dialog-backdrop" />
+              <Dialog.Backdrop className="om-design-dialog-backdrop om-html-dialog-backdrop" />
               <Dialog.Popup className="om-profile-qr-dialog">
                 <Dialog.Title className="m-0 text-sm font-bold text-text-0">{t('Make public and submit')}</Dialog.Title>
                 <Dialog.Description className="m-0 break-words text-sm text-text-muted">{item.title}</Dialog.Description>

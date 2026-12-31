@@ -2,8 +2,11 @@
 import { typeInComposer, isTemplateCatalogRequest, checkSceneFilters, checkTemplateReplacement } from './motionComposer.test-utils';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { onTestFinished, afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { describe, onTestFinished, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameCard } from '../../../shared/game-contract';
+import { collectDirtyWorkspaceDrafts } from '../../../shared/workspace-switch-guard';
+import { UnsentContent } from '../motion/unsentContent';
+import { AgentTasksProvider, useOptionalAgentTasks } from './AgentTasksContext';
 import type { SuperAgentArtifact, SuperAgentChat, SuperAgentChatSummary, SuperAgentResourceCatalog } from '../../../shared/super-agent';
 import { createSampleResources } from './fixtures/workspaceResources';
 import { NearScreenIntersectionObserver } from '../hooks/intersectionObserverTestUtils';
@@ -548,6 +551,175 @@ async function renderNewConversation(chatId: string | null, changeChat: (...args
   await flush();
 }
 
+describe('project conversation drafts', () => {
+  const owner = { userId: 'alice', workspaceId: 'one' };
+  const secondId = '22222222-2222-4222-8222-222222222222';
+  const turns = vi.fn();
+  beforeEach(() => {
+    turns.mockClear();
+    setCachedCloudDisklessMode(true);
+    setCloudAuthHint('authenticated');
+    setPrivateSwrIdentity(owner);
+    const fallback = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url === SUPER_AGENT_API + '/uploads') return Response.json({
+        attachment: { id: 'up-1', kind: 'file', title: 'spec.md', rootKey: 'upload', filePath: 'spec.md' },
+      });
+      for (const id of [CHAT_ID, secondId]) {
+        const conversation = { ...sampleChat, id, state: 'idle', approvals: [], artifacts: [], activeArtifactId: undefined };
+        if (url === SUPER_AGENT_API + '/chats/' + id) return Response.json({ conversation });
+        if (url === SUPER_AGENT_API + '/chats/' + id + '/turn') {
+          turns(id);
+          return Response.json({ conversation });
+        }
+      }
+      return fallback(input, init);
+    };
+  });
+  afterEach(() => {
+    setPrivateSwrIdentity(null);
+    setCloudAuthHint(null);
+    setCachedCloudDisklessMode(null);
+    clearSuperAgentCache();
+  });
+
+  async function visit(chatId: string | null, active = Boolean(chatId)) {
+    await act(async () => root.render(<I18nProvider initialLocale="en">
+      <SuperAgentWorkspace active={active} chatId={chatId} onChatIdChange={vi.fn()}
+        onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+        onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
+    </I18nProvider>));
+    await flush();
+  }
+
+  it('restores each conversation independently after leaving the workspace view', async () => {
+    await visit(CHAT_ID);
+    await typeInComposer(getComposerEditor(), 'First revision');
+    await visit(null);
+    await visit(secondId);
+    expect(getComposerEditor().textContent).toBe('');
+    await typeInComposer(getComposerEditor(), 'Second revision');
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('First revision');
+    await visit(secondId);
+    expect(getComposerEditor().textContent).toBe('Second revision');
+  });
+
+  it('does not restore an unsaved queued message edit as a draft after switching conversations', async () => {
+    const fallback = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      if (String(input) !== SUPER_AGENT_API + '/chats/' + CHAT_ID) return fallback(input, init);
+      return Response.json({ conversation: {
+        ...sampleChat, id: CHAT_ID, state: 'running', approvals: [], artifacts: [], activeArtifactId: undefined,
+        queuedMessages: [{ id: 'q-1', text: 'Original follow-up', createdAt: 1000, updatedAt: 1000 }],
+      } });
+    };
+    await visit(CHAT_ID);
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-queue-row button[aria-label="Edit"]')!.click());
+    expect(getComposerEditor().textContent).toBe('Original follow-up');
+    await typeInComposer(getComposerEditor(), 'Unsaved edit', { clear: true });
+    await visit(secondId);
+    await visit(CHAT_ID);
+    expect(container.querySelector('.om-sa-queue-text')?.textContent).toBe('Original follow-up');
+    expect(getComposerEditor().textContent).toBe('');
+  });
+
+  it.each([null, { ...owner, userId: 'bob' }, { ...owner, workspaceId: 'two' }])(
+    'discards parked text when leaving the owner for %j', async next => {
+      await visit(CHAT_ID);
+      await typeInComposer(getComposerEditor(), 'Private revision');
+      await visit(null);
+      await act(async () => { setPrivateSwrIdentity(next); });
+      await visit(CHAT_ID);
+      expect(getComposerEditor().textContent).toBe('');
+      await act(async () => { setPrivateSwrIdentity(owner); });
+      await visit(null);
+      await visit(CHAT_ID);
+      expect(getComposerEditor().textContent).toBe('');
+    },
+  );
+
+  it('restores an uploaded file only in the conversation that attached it', async () => {
+    await visit(CHAT_ID);
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    const mention = () => getComposerEditor().querySelector('.om-sa-inline-mention')?.textContent;
+    await act(async () => {
+      Object.defineProperty(input, 'files', { value: [new File(['notes'], 'spec.md', { type: 'text/markdown' })], configurable: true });
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      await flush();
+    });
+    expect(mention()).toContain('spec.md');
+    await visit(secondId);
+    expect(mention()).toBeUndefined();
+    await visit(CHAT_ID);
+    expect(mention()).toContain('spec.md');
+  });
+
+  it('keeps the current conversation when Settings retains its route ID', async () => {
+    await visit(CHAT_ID);
+    await typeInComposer(getComposerEditor(), 'Keep this revision');
+    await visit(CHAT_ID, false);
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('Keep this revision');
+  });
+
+  it.each(['own list', 'shared sidebar'])('asks before discarding text waiting in another conversation, until it is deleted from the %s', async list => {
+    let tasks: ReturnType<typeof useOptionalAgentTasks> = null;
+    const Tasks = () => { tasks = useOptionalAgentTasks(); return null; };
+    const unsent = { checks: new Set<() => boolean>(), request: vi.fn() };
+    const asksOnSignout = () => [...unsent.checks].some(check => check());
+    const workspace = (chatId: string | null, active: boolean) => (
+      <SuperAgentWorkspace active={active} chatId={chatId} onChatIdChange={vi.fn()}
+        onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
+        onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
+    );
+    const open = async (chatId: string | null, active = true) => {
+      await act(async () => root.render(<UnsentContent.Provider value={unsent}><I18nProvider initialLocale="en">
+        {list === 'own list' ? workspace(chatId, active)
+          : <AgentTasksProvider activeChatId={chatId}><Tasks />{workspace(chatId, active)}</AgentTasksProvider>}
+      </I18nProvider></UnsentContent.Provider>));
+      await flush();
+    };
+    await open(CHAT_ID);
+    expect(asksOnSignout()).toBe(false);
+    await typeInComposer(getComposerEditor(), 'Waiting revision');
+    await open(null, false);
+    expect(collectDirtyWorkspaceDrafts()).toEqual([expect.objectContaining({ text: 'Waiting revision' })]);
+    await open(secondId);
+    expect(getComposerEditor().textContent).toBe('');
+    expect(asksOnSignout()).toBe(true);
+    expect(collectDirtyWorkspaceDrafts()).toEqual([expect.objectContaining({ text: 'Waiting revision' })]);
+
+    if (list === 'shared sidebar') await act(async () => { await tasks!.remove(CHAT_ID); });
+    else {
+      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Conversation actions"]')!.click());
+      await flush();
+      await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+        .find(item => item.textContent?.includes('Delete conversation'))!.click());
+      await flush();
+      await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+        .find(button => button.textContent?.trim() === 'Delete')!.click());
+      await flush();
+    }
+    expect(asksOnSignout()).toBe(false);
+    expect(collectDirtyWorkspaceDrafts()).toEqual([]);
+  });
+
+  it('never restores a submitted draft', async () => {
+    await visit(CHAT_ID);
+    await typeInComposer(getComposerEditor(), 'Send this revision');
+    await visit(null);
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('Send this revision');
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    expect(turns).toHaveBeenCalledExactlyOnceWith(CHAT_ID);
+    await visit(null);
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('');
+  });
+});
+
 it('keeps the Agent composer interactive when the conversation list fails', async () => {
   const sidebar = vi.spyOn(await import('./ConversationSidebar'), 'ConversationSidebar')
     .mockImplementation(() => { throw new Error('sidebar'); });
@@ -679,7 +851,19 @@ it('parks vertical studio drafts when opening a feature mode and never resurrect
   expect(container.querySelector('.om-sa-template-chip')).toBeNull();
 });
 
-it('clears an active Create starter template when the user explicitly attaches another template via + -> Templates', async () => {
+async function chooseComposerMention(title: string) {
+  await typeInComposer(getComposerEditor(container), ' @' + title.split(' ')[0]);
+  const option = () => [...document.querySelectorAll<HTMLButtonElement>('.om-sa-mention-row')]
+    .find(row => row.textContent?.includes(title));
+  await vi.waitFor(async () => {
+    await flush();
+    expect(option()).toBeDefined();
+  }, { timeout: 3000 });
+  await act(async () => option()!.click());
+  await flush();
+}
+
+it('clears an active Create starter template when the user explicitly attaches another template via @', async () => {
   clearSuperAgentCache();
   const turns = vi.fn();
   const fallback = globalThis.fetch;
@@ -710,24 +894,7 @@ it('clears an active Create starter template when the user explicitly attaches a
   await act(async () => brandStarter.click());
   expect(container.querySelector('.om-sa-template-chip')?.textContent).toContain('Interactive brand site');
 
-  // Open + menu -> Templates -> select custom-saas-kit.
-  await act(async () => container.querySelector<HTMLButtonElement>('[data-mention-trigger="plus"]')!.click());
-  await flush();
-  const menu = document.querySelector<HTMLElement>('.om-sa-mention-menu[data-source="design-attachments"]')!;
-  const tplOption = [...menu.querySelectorAll<HTMLButtonElement>('[role="option"]')]
-    .find(btn => btn.textContent?.trim() === 'Templates')!;
-  expect(tplOption).toBeDefined();
-  await act(async () => tplOption.click());
-  const submenu = document.querySelector<HTMLElement>('[data-composer-submenu][data-source="templates"]')!;
-  await vi.waitFor(async () => {
-    await flush();
-    expect(submenu.textContent).toContain('SaaS Dashboard Kit');
-  }, { timeout: 3000 });
-  const pickBtn = [...submenu.querySelectorAll<HTMLButtonElement>('[role="option"]')]
-    .find(btn => btn.textContent?.includes('SaaS Dashboard Kit'))!;
-  expect(pickBtn).toBeDefined();
-  await act(async () => pickBtn.click());
-  await flush();
+  await chooseComposerMention('SaaS Dashboard Kit');
   expect(container.querySelector('.om-sa-template-chip')).toBeNull();
   await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
   await vi.waitFor(() => expect(turns).toHaveBeenCalledTimes(1));
@@ -968,7 +1135,7 @@ it.each([
   });
 });
 
-it('renders Super Agent empty home with the Design Studio attachment menu and adds a project to the draft', async () => {
+it('keeps the home upload tile separate from the workspace resources menu', async () => {
   await act(async () => {
     root.render(
       <I18nProvider initialLocale="en">
@@ -1013,6 +1180,14 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   );
   expect(standaloneResBtn).toBeUndefined();
 
+  const upload = container.querySelector<HTMLButtonElement>('.om-sa-motion-media-add[aria-label="Upload media"]')!;
+  await act(async () => upload.click());
+  await flush();
+  const uploadActions = [...document.querySelectorAll('[role="menuitem"]')];
+  expect(uploadActions.map(action => action.textContent)).toEqual(['Upload files', 'Add from asset library']);
+  await act(async () => upload.click());
+  await flush();
+
   // The creation home uses the compact menu and its project submenu.
   const plusBtn = [...document.querySelectorAll('button')].find(
     b => b.getAttribute('aria-label') === 'Attach workspace resources',
@@ -1025,9 +1200,10 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   expect(menu.querySelector('input')).toBeNull();
   const actions = [...menu.querySelectorAll<HTMLButtonElement>('[role="option"]')];
   expect(actions.map(action => action.textContent)).toEqual([
-    'Local upload', 'From asset library', 'Brand Kit', 'Reference other projects', 'Skills & Workflows', 'Templates',
+    'Brand Kit', 'Reference other projects', 'Skills & Workflows', 'Templates',
   ]);
-  await act(async () => actions[3].click());
+  const projectAction = actions.find(action => action.textContent === 'Reference other projects')!;
+  await act(async () => projectAction.click());
   const projects = document.querySelector<HTMLElement>('[data-composer-submenu][data-source="projects"]')!;
   await vi.waitFor(async () => {
     await flush();
@@ -1082,7 +1258,7 @@ it('renders Super Agent empty home with the Design Studio attachment menu and ad
   await scrollTo(254);
   expect(homeComposer.dataset.position).toBe('compact');
   expect(editor.closest('[inert]')).toBeTruthy();
-  const summary = homeComposer.querySelector<HTMLButtonElement>('.om-sa-dock-summary')!;
+  const summary = homeComposer.querySelector<HTMLButtonElement>('.om-home-compact button')!;
   expect(summary.textContent).toContain('Aura Pro');
   await act(async () => summary.click());
   expect(homeComposer.dataset.position).toBe('expanded');
@@ -4330,7 +4506,7 @@ it('keeps multiplayer games playable in the standalone catalog and sends the gam
     const gameCount = Number(gameTab.querySelector('.om-sa-tab-count')?.textContent);
     expect(container.querySelector('.om-sa-showcase-bar .om-sa-showcase-more')).toBeNull();
     expect(container.querySelector('.om-sa-showcase-bar .om-sa-game-bar-controls .om-sa-game-search')).toBeTruthy();
-    expect(container.querySelector('.om-sa-showcase-bar .om-sa-game-bar-controls .om-sa-game-sort')).toBeTruthy();
+    expect(container.querySelector('.om-sa-showcase-bar .om-sa-game-bar-controls .om-sa-game-sort')).toBeNull();
     expect(container.querySelectorAll('.om-sa-game-showcase-card').length).toBeLessThan(gameCount);
     while (container.querySelector<HTMLButtonElement>('.om-sa-load-more-btn')) {
       const loadMore = container.querySelector<HTMLButtonElement>('.om-sa-load-more-btn')!;
@@ -5669,7 +5845,7 @@ it('auto-enters Game mode when opened from Game Studio, plays games in Artifact 
   expect(container.querySelector('.om-sa-mode-hero')).toBeNull();
   expect(container.querySelector('.om-sa-stream-head')).toBeNull();
   expect(container.querySelector('.om-sa-game-search input')).toBeTruthy();
-  expect(container.querySelector('.om-sa-game-sort [role="combobox"]')).toBeTruthy();
+  expect(container.querySelector('.om-sa-game-sort [role="combobox"]')).toBeNull();
   const landscapeTile = container.querySelector<HTMLElement>('article.om-sa-game-tile[data-orientation="landscape"] .om-sa-game-tile-cover');
   const portraitTile = container.querySelector<HTMLElement>('article.om-sa-game-tile[data-orientation="portrait"] .om-sa-game-tile-cover');
   expect(landscapeTile?.style.aspectRatio).toBe(`${16 / 10} / 1`);
@@ -5889,33 +6065,7 @@ it('auto-enters Game mode when opened from Game Studio, plays games in Artifact 
   expect(container.querySelector('.om-sa-mode-showcase[data-game-layout="tabs"]')).toBeTruthy();
   expect(container.querySelector('.om-sa-game-deck')).toBeTruthy();
   expect(container.querySelector('.om-sa-mode-hero-copy h2')?.textContent).toBe('Create and ship playable ads, all in one place');
-
-  // Random play from the primary navigation opens the right-hand viewer directly on a game from the feed pool without creating a chat,
-  // and clicking "Next game" switches in-place cleanly without stacking extra tabs.
-  const randomPlay = container.querySelector<HTMLButtonElement>('.om-sa-game-showcase-nav .om-sa-game-bar-surprise')!;
-  expect(randomPlay.textContent).toBe('Play a random game');
-  await act(async () => randomPlay.click());
-  await flush();
-
-  const feedViewer = container.querySelector('.om-sa-viewer');
-  expect(feedViewer).toBeTruthy();
-  expect(feedViewer?.querySelector('[data-game-feed-stage]')).toBeTruthy();
-  expect(chatCreateCalls).toBe(0);
-  const firstFeedGameId = feedViewer?.querySelector('[data-game-feed-stage]')?.getAttribute('data-game-id');
-  expect(firstFeedGameId).toBeTruthy();
-  expect(feedViewer?.querySelector('.om-sa-game-tab-count')).toBeNull();
-
-  const nextFeedBtn = feedViewer?.querySelector<HTMLButtonElement>('button[aria-label="Next game"]')!;
-  expect(nextFeedBtn).toBeTruthy();
-  await act(async () => nextFeedBtn.click());
-  await flush();
-
-  const secondFeedGameId = feedViewer?.querySelector('[data-game-feed-stage]')?.getAttribute('data-game-id');
-  expect(secondFeedGameId).toBeTruthy();
-  expect(secondFeedGameId).not.toBe(firstFeedGameId);
-  expect(feedViewer?.querySelector('.om-sa-game-tab-count')).toBeNull();
-
-  await closeAllPreviewTabs();
+  expect(container.querySelector('.om-sa-game-showcase-nav .om-sa-game-bar-surprise')).toBeNull();
   expect(container.querySelector('.om-sa-viewer')).toBeNull();
 });
 
@@ -10750,7 +10900,7 @@ it('auto-attaches sample reference images for edit cards, syncs scene/audioType,
   await act(async () => container.querySelector<HTMLButtonElement>('button[aria-label="Send"]')!.click());
   // Failed turn restores draft text & sample attachment cleanly
   await flush();
-  expect(editor.textContent).toContain('Keep the speaker in place');
+  expect(getComposerEditor(container).textContent).toContain('Keep the speaker in place');
   expect(container.querySelector('.om-sa-composer-chips')?.textContent).toContain('speaker-studio.webp');
 
   // Now submit while /turn fetch stays in-flight: composer must clear immediately before response resolves
@@ -10763,7 +10913,7 @@ it('auto-attaches sample reference images for edit cards, syncs scene/audioType,
   });
   expect(sendClickDone).toBe(true);
   await vi.waitFor(() => {
-    expect(editor.textContent).toBe('');
+    expect(getComposerEditor(container).textContent).toBe('');
     expect(container.querySelector('.om-sa-composer-chips')).toBeNull();
   }, { timeout: 2000 });
   expect(container.querySelector('.om-sa-followup-pill')).toBeNull();

@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import type { HttpBindings } from '@hono/node-server';
 import { and, eq } from 'drizzle-orm';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -80,10 +79,7 @@ export function createUserFeedbackRoutes(deps: {
     const parsed = submission.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ code: 'INVALID_ARGUMENT' }, 400);
     const auth = c.get('auth');
-    const ip = resolveTrustedClientIp(c.req.raw.headers, {
-      trustProxyHops: deps.trustProxyHops,
-      fallback: (c.env as Partial<HttpBindings> | undefined)?.incoming?.socket?.remoteAddress ?? 'unknown',
-    });
+    const ip = resolveTrustedClientIp(c, deps.trustProxyHops, 'unknown');
     const allowed = await deps.limiter.allow('user-feedback', auth ? 'user:' + auth.userId : 'ip:' + ip,
       { perKeyLimit: auth ? 10 : 5, windowMs: 600_000 });
     if (!allowed) return c.json({ code: 'RATE_LIMITED' }, 429);

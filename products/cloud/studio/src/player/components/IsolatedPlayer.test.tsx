@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { captureBrowserException } from "@openmotion/observability/browser";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -7,6 +8,7 @@ import { PREVIEW_BRIDGE_SOURCE, PREVIEW_BRIDGE_VERSION } from "../lib/previewAda
 import { usePlayerStore } from "../store/playerStore";
 import { IsolatedPlayer } from "./IsolatedPlayer";
 
+vi.mock("@openmotion/observability/browser", () => ({ captureBrowserException: vi.fn() }));
 vi.mock("../lib/previewLease", () => ({ bindPreviewLease: vi.fn() }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -165,12 +167,69 @@ it("caps repeated overload, gives manual retry a fresh budget and cancels on unm
 });
 
 
+it("shows a recoverable project preview failure before the first frame and ignores stale failures", () => {
+  const player = mountPlayer({ trackAssets: true });
+  const error = () => player.host.querySelector('[data-testid="composition-preview-error"]');
+  try {
+    player.notify("preview-build-failed", { token: "wrong-grant" });
+    expect(error()).toBeNull();
+    player.notify("preview-build-failed");
+    expect(error()?.textContent).toContain("Preview failed to load");
+    expect(error()?.textContent).toContain("Retry preview");
+    expect(player.backdrop()).toBeNull();
+    expect(player.compositionLoading).toHaveBeenLastCalledWith(false);
+    expect(usePlayerStore.getState().previewBooted).toBe(true);
+    expect(usePlayerStore.getState().previewLoadError).toBe(true);
+    act(() => error()!.querySelector("button")!.click());
+    player.notify("preview-build-failed", { token: "grant-1" });
+    player.notify("timeline-state", { firstFrame: "ready" });
+    advance(15_000);
+    expect(error()).toBeNull();
+    expect(usePlayerStore.getState().previewLoadError).toBe(false);
+    expect(player.ready).toHaveBeenCalledOnce();
+    expect(player.error).toHaveBeenCalledOnce();
+  } finally { player.unmount(); }
+});
+
+it("reports only the readiness stage and elapsed time and resets both on retry", () => {
+  const player = mountPlayer();
+  try {
+    player.notify("asset-readiness", { status: "loading", completed: 1, total: 2, pendingAsset: "private.png" });
+    advance(15_000);
+    expect(player.host.textContent).toContain("Preview assets did not finish loading.");
+    expect(captureBrowserException).toHaveBeenLastCalledWith(new Error("Preview readiness timeout"), {
+      area: "motion-preview", tags: { stage: "assets" }, extra: { elapsedMs: 15_000 },
+    });
+    act(() => player.host.querySelector("button")!.click());
+    player.notify("preview-ready", { token: "grant-1" });
+    advance(15_000);
+    expect(player.host.textContent).toContain("The preview document did not load.");
+    expect(captureBrowserException).toHaveBeenLastCalledWith(new Error("Preview readiness timeout"), {
+      area: "motion-preview", tags: { stage: "document" }, extra: { elapsedMs: 15_000 },
+    });
+  } finally { player.unmount(); }
+});
+
+it("retains the error deadline for a silent document when the editor releases its cover early", () => {
+  const player = mountPlayer({ trackAssets: true });
+  try {
+    act(() => void player.frame.dispatchEvent(new Event("load")));
+    advance(12_000);
+    act(() => usePlayerStore.getState().skipAssetReadiness());
+    advance(3_000);
+    expect(player.host.textContent).toContain("The preview script did not start.");
+    expect(player.host.textContent).toContain("Retry preview");
+    expect(player.backdrop()).toBeNull();
+  } finally { player.unmount(); }
+});
+
 it("keeps the no-duration deadline after the status expires and gives a manual retry a fresh cover", () => {
   const player = mountPlayer({ trackAssets: true });
   const loading = () => player.host.querySelector('[data-testid="composition-loading-overlay"]');
   try {
     expect(loading()?.textContent).toContain("Preparing the first preview frame");
-    player.notify("timeline-state", { firstFrame: "ready", duration: 0 });
+    player.notify("timeline-state", { firstFrame: "ready", duration: 0,
+      assets: { status: "loading", completed: 0, total: 0 } });
     advance(3_000);
     expect(player.status()).toBeNull();
     expect(player.backdrop()).not.toBeNull();
@@ -179,6 +238,7 @@ it("keeps the no-duration deadline after the status expires and gives a manual r
     advance(12_000);
     expect(loading()).toBeNull();
     expect(player.backdrop()).toBeNull();
+    expect(player.error).toHaveBeenCalledWith("The player did not signal readiness.");
     expect(player.error).toHaveBeenCalledOnce();
     expect(player.host.textContent).toContain("Retry preview");
     act(() => player.host.querySelector("button")!.click());
@@ -209,6 +269,7 @@ it("offers retry on first-frame media errors before and after editing unlocks, i
   const player = mountPlayer({ trackAssets: true });
   try {
     player.notify("timeline-state", { firstFrame: "error" });
+    expect(player.host.textContent).toContain("Preview assets did not finish loading.");
     expect(player.error).toHaveBeenCalledOnce();
     player.notify("timeline-state", { firstFrame: "ready" });
     expect(player.host.textContent).toContain("Retry preview");
@@ -230,6 +291,7 @@ it("retains the first-frame timeout for an untracked preview without an editor g
   try {
     player.notify("timeline-state", { firstFrame: "loading" });
     advance(90_001);
+    expect(player.host.textContent).toContain("The player did not signal readiness.");
     expect(player.error).toHaveBeenCalledOnce();
     expect(player.host.textContent).toContain("Retry preview");
   } finally { player.unmount(); }

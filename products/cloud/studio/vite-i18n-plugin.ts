@@ -22,6 +22,8 @@ const repoRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
 const VIRTUAL_META_ID = 'virtual:openmotion-i18n/meta';
 const RESOLVED_META_ID = '\0openmotion-i18n/meta.js';
+const VIRTUAL_CORE_KEYS_ID = VIRTUAL_META_ID + '/core-keys';
+const RESOLVED_CORE_KEYS_ID = RESOLVED_META_ID.replace('meta.js', 'core-keys.js');
 const VIRTUAL_LOCALE_PREFIX = 'virtual:openmotion-i18n/locale/';
 const RESOLVED_LOCALE_PREFIX = '\0openmotion-i18n/locale-';
 
@@ -188,7 +190,7 @@ function parseResolvedLocaleId(id: string): { locale: NonEnglishLocale; namespac
   return null;
 }
 
-function buildMetaModule(): { code: string; watchFiles: string[] } {
+function buildMetaModule(commonCore: Set<string>, coreOnly: boolean): string {
   const zhDictionary = buildLocaleDictionary('zh-CN');
   const knownKeys = Object.keys(zhDictionary);
   const hashSet = new Set<number>();
@@ -199,7 +201,7 @@ function buildMetaModule(): { code: string; watchFiles: string[] } {
       throw new Error(`openmotion-i18n: hash collision detected while indexing message key "${key}"`);
     }
     hashSet.add(digest);
-    sortedHashes.push(digest);
+    if (commonCore.has(key) === coreOnly) sortedHashes.push(digest);
   }
   sortedHashes.sort((a, b) => a - b);
   const knownMessageDeltas: number[] = [];
@@ -208,6 +210,9 @@ function buildMetaModule(): { code: string; watchFiles: string[] } {
     knownMessageDeltas.push(digest - prev);
     prev = digest;
   }
+
+  const keys = `export const knownMessageDeltas = ${JSON.stringify(knownMessageDeltas)};`;
+  if (coreOnly) return keys;
 
   const legacyZhReverse: Record<string, string> = {};
   const recordReverse = (sourceKey: string, value: Message | undefined) => {
@@ -230,15 +235,7 @@ function buildMetaModule(): { code: string; watchFiles: string[] } {
     recordReverse(sourceKey, zhDictionary[sourceKey]);
   }
 
-  const code = [
-    `export const knownMessageDeltas = ${JSON.stringify(knownMessageDeltas)};`,
-    `export const legacyZhReverse = ${JSON.stringify(legacyZhReverse)};`,
-  ].join('\n');
-
-  return {
-    code,
-    watchFiles: collectSourceFilesForLocale('zh-CN'),
-  };
+  return `${keys}\nexport const legacyZhReverse = ${JSON.stringify(legacyZhReverse)};`;
 }
 
 const watchedLocaleRelativePaths = new Set<string>([
@@ -259,13 +256,15 @@ function isLocaleJsonFile(absolutePath: string): boolean {
 /**
  * Transposes module-split i18n JSON files into per-locale namespace lazy
  * chunks (`locale-zh-CN-core-*.js`, `locale-zh-CN-design-*.js`, ...) plus a
- * tiny eager metadata module for `isKnownMessage()` and legacy Chinese backend
+ * shared asynchronous metadata module for `isKnownMessage()` and legacy Chinese backend
  * reverse lookups.
  */
 export function openmotionI18nPlugin(): Plugin {
+  let commonCore: Set<string> | null = null;
   let cachedCanonicalOwners: Map<string, I18nNamespace> | null = null;
   const cachedLocaleNamespaces = new Map<NonEnglishLocale, Record<I18nNamespace, Record<string, Message>>>();
   const clearCache = () => {
+    commonCore = null;
     cachedCanonicalOwners = null;
     cachedLocaleNamespaces.clear();
   };
@@ -292,6 +291,7 @@ export function openmotionI18nPlugin(): Plugin {
       this.emitFile({ type: 'asset', fileName: 'super-agent-search-titles.zh-CN.json', source: JSON.stringify(translations) });
     },
     resolveId(id) {
+      if (id === VIRTUAL_CORE_KEYS_ID) return RESOLVED_CORE_KEYS_ID;
       if (id === VIRTUAL_META_ID) return RESOLVED_META_ID;
       if (id.startsWith(VIRTUAL_LOCALE_PREFIX)) {
         const parsed = parseLocaleRequest(id.slice(VIRTUAL_LOCALE_PREFIX.length));
@@ -304,10 +304,15 @@ export function openmotionI18nPlugin(): Plugin {
       return null;
     },
     load(id) {
-      if (id === RESOLVED_META_ID) {
-        const { code, watchFiles } = buildMetaModule();
-        for (const file of watchFiles) this.addWatchFile(path.resolve(repoRoot, file));
-        return code;
+      if (id === RESOLVED_META_ID || id === RESOLVED_CORE_KEYS_ID) {
+        for (const file of watchedLocaleRelativePaths) this.addWatchFile(path.resolve(repoRoot, file));
+        // Every non-English startup already downloads core. Only English needs
+        // a separate index for those keys. Keep partial translations in meta.
+        if (!commonCore) {
+          const cores = NON_ENGLISH_LOCALES.map(locale => getLocaleNamespaces(locale).core);
+          commonCore = new Set(Object.keys(cores[0]).filter(key => cores.every(core => Object.hasOwn(core, key))));
+        }
+        return buildMetaModule(commonCore, id === RESOLVED_CORE_KEYS_ID);
       }
       const parsed = parseResolvedLocaleId(id);
       if (parsed) {
@@ -332,6 +337,7 @@ export function openmotionI18nPlugin(): Plugin {
       const invalidated = [];
       const ids = [
         RESOLVED_META_ID,
+        RESOLVED_CORE_KEYS_ID,
         ...NON_ENGLISH_LOCALES.flatMap(locale => [
           `${RESOLVED_LOCALE_PREFIX}${locale}.js`,
           ...I18N_NAMESPACES.map(ns => `${RESOLVED_LOCALE_PREFIX}${locale}-${ns}.js`),

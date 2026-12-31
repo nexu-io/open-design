@@ -23,6 +23,8 @@ export interface MediaJobSubmissionContext {
   readonly entrySurface?: MediaGenerationEntrySurface;
   readonly hostContext?: HostContext;
   readonly isSynthetic?: boolean;
+  /** Set by the workflow runner only. Never derive it from tool arguments or browser hints. */
+  readonly workflowApp?: 'drama-ad';
   /** Internal workflows can require an exact video request, including reference roles. */
   readonly preserveVideoParameters?: true;
 }

@@ -9,6 +9,7 @@ declare global {
   interface Window {
     flushCanvasSaves?: typeof canvasSaves.flushAll;
     discardCanvasDrafts?: typeof canvasSaves.nativePageHide;
+    hasUnsavedCanvas?: () => boolean;
   }
 }
 
@@ -37,11 +38,16 @@ export function useCanvasLeaveGuard() {
   useEffect(() => {
     const native = !hosted && getHost().available(nativeCanvasFlush);
     if (!hosted) window.flushCanvasSaves = native ? saves.flushForNativeLeave : saves.flushAll;
+    // The Studio page that embeds this app reports canvas saves to the desktop client.
+    if (!hosted) window.hasUnsavedCanvas = () => saves.hasUnsavedChanges();
     // Page lifecycle events carry no confirmation of a native discard.
     if (native) window.discardCanvasDrafts = saves.nativePageHide;
     window.addEventListener('beforeunload', saves.beforeUnload);
     return () => {
-      if (!hosted) delete window.flushCanvasSaves;
+      if (!hosted) {
+        delete window.flushCanvasSaves;
+        delete window.hasUnsavedCanvas;
+      }
       if (native) delete window.discardCanvasDrafts;
       window.removeEventListener('beforeunload', saves.beforeUnload);
     };

@@ -55,7 +55,7 @@ it('keeps sign-in, registration, verification and session clients on the protect
   for (const name of ['../api/directEmail.ts', '../api/hostedPopup.ts']) {
     if (existsSync(path(name))) clients.push(name);
   }
-  for (const name of ['AccountSettings.tsx', ...clients, 'hostedSignout.ts', 'EmbeddedAuthForm.tsx']) {
+  for (const name of [...clients, 'AccountSettingsPanel.tsx', 'EmbeddedAuthForm.tsx']) {
     const { xhr, fetch } = clientTransport(readFileSync(path(name), 'utf8'));
     expect(xhr, name).toBe(false);
     if (clients.includes(name)) expect(fetch, name).toBe(true);

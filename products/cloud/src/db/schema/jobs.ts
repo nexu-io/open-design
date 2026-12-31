@@ -60,6 +60,9 @@ export const jobs = pgTable(
       .on(t.workspaceId, t.kind, t.idempotencyKey)
       .where(sql`${t.idempotencyKey} IS NOT NULL`),
     index('idx_jobs_workspace_project_kind').on(t.workspaceId, t.projectId, t.kind, t.createdAt.desc()),
+    index('idx_jobs_export_user_outcomes')
+      .on(sql`(${t.inputPayload} ->> 'userId')`, t.terminalAt.desc(), t.id.desc())
+      .where(sql`${t.kind} = 'export_render' AND ${t.terminalAt} IS NOT NULL`),
     index('idx_jobs_workspace_active')
       .on(t.workspaceId, t.kind, t.state)
       .where(sql`${t.state} IN ('queued', 'running', 'cancelling')`),

@@ -1,10 +1,12 @@
 import { Button } from "open-design-ui/button";
 import { InputNumber } from "open-design-ui/input-number";
 import { useI18n } from "../../i18n/I18n";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { getCachedCloudDisklessMode } from "../../utils/cloudRuntime";
+import { useLayoutEffect, useRef, useEffect, useMemo, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { audioGainToDb } from "@hyperframes/core/audio-gain";
 import type { TimelineElement } from "../store/timelineElement";
+import { previewScriptWritePending, subscribePreviewScriptWrites } from "../previewReloading";
 import { usePlayerStore } from "../store/playerStore";
 import { useTimelineEditContextOptional } from "../../contexts/TimelineEditContext";
 import { useStudioShellContextOptional } from "../../contexts/StudioContext";
@@ -108,15 +110,36 @@ export function AudioGainDialog({
   }));
   const peakDb = peakAmplitudeDb(clips);
   const outOfRange = PEAK_MODES.has(mode) && mode !== "loudness" && Number(valueFor(mode)) > 0;
-  const canApply = !outOfRange && !(PEAK_MODES.has(mode) && peakDb === null);
+  const pending = useRef<AbortController | null>(null);
+  const [measuring, setMeasuring] = useState(false);
+  const selected = usePlayerStore((s) => s.selectedElementId);
+  const selection = usePlayerStore((s) => s.selectedElementIds);
+  useLayoutEffect(() => () => pending.current?.abort(), [projectId, elements, selected, selection]);
+  const canApply = !measuring && !outOfRange && !(PEAK_MODES.has(mode) && peakDb === null);
 
   const apply = async () => {
-    if (!canApply) return;
-    onClose();
+    if (!canApply || pending.current) return;
+    const controller = mode === "loudness" && getCachedCloudDisklessMode() ? new AbortController() : null;
+    const unsubscribe = controller && subscribePreviewScriptWrites(() => controller.abort());
+    if (controller) {
+      pending.current = controller;
+      setMeasuring(true);
+    } else onClose();
     try {
       if (mode === "loudness") {
         if (!projectId) return;
-        showToast?.(await normalizeClipsLoudness(projectId, elements, edit), "info");
+        const cloud = controller ? {
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]),
+          onMeasured: () => {
+            if (previewScriptWritePending()) controller.abort();
+            controller.signal.throwIfAborted();
+            unsubscribe?.();
+            pending.current = null;
+            onClose();
+          },
+        } : undefined;
+        const message = await normalizeClipsLoudness(projectId, elements, edit, cloud);
+        showToast?.(message, "info");
         return;
       }
       const byKey = new Map(elements.map((el) => [keyOf(el), el]));
@@ -127,7 +150,15 @@ export function AudioGainDialog({
       });
       await writeClipGains(edits, edit, AUDIO_GAIN_LABEL);
     } catch (error) {
+      if (controller?.signal.aborted) return;
       showToast?.(error instanceof Error ? error.message : String(error), "error");
+    } finally {
+      if (controller) {
+        unsubscribe?.();
+        controller.abort();
+        pending.current = null;
+        setMeasuring(false);
+      }
     }
   };
 
@@ -188,7 +219,7 @@ export function AudioGainDialog({
             key={row.mode}
             label={t(row.label)}
             checked={mode === row.mode}
-            disabled={PEAK_MODES.has(row.mode) && peaks !== null && peakDb === null}
+            disabled={measuring || (PEAK_MODES.has(row.mode) && peaks !== null && peakDb === null)}
             onSelect={() => setMode(row.mode)}
           >
             {field(row.mode)}
@@ -196,6 +227,7 @@ export function AudioGainDialog({
         ))}
         <Row
           label={t("Normalize loudness to −16 LUFS")}
+          disabled={measuring}
           checked={mode === "loudness"}
           onSelect={() => setMode("loudness")}
         />
@@ -218,7 +250,7 @@ export function AudioGainDialog({
             className="rounded bg-blue-500 px-3 py-1 text-white disabled:opacity-40"
             onClick={() => void apply()}
           >
-            {t("OK")}
+            {measuring ? t("measuring…") : t("OK")}
           </Button>
         </div>
       </div>

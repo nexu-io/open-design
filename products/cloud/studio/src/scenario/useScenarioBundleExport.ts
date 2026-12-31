@@ -148,7 +148,10 @@ export function useScenarioBundleExport({
             ? {
                 key: `download-${bundle.bundleId}`,
                 label: t('Download'),
-                onClick: () => triggerBrowserDownload(signedDownloadUrl, bundle.filename),
+                onClick: () => {
+                  reportAdsClick('ads_workbench', 'download_package', { sceneId: scenario.id, filterValue: 'zip' });
+                  triggerBrowserDownload(signedDownloadUrl, bundle.filename);
+                },
               }
             : undefined,
         );
@@ -208,11 +211,13 @@ export function useScenarioBundleExport({
       }
     }
     if (!isExpired && exportState.signedDownloadUrl) {
+      reportAdsClick('ads_workbench', 'download_package', { sceneId: scenario.id, filterValue: 'zip' });
       setExportState(prev => ({ ...prev, status: 'downloading', error: null }));
       triggerBrowserDownload(exportState.signedDownloadUrl, exportState.bundle.filename);
       setExportState(prev => ({ ...prev, status: 'ready' }));
       return;
     }
+    reportAdsClick('ads_workbench', 'download_package', { sceneId: scenario.id, filterValue: 'zip' });
     setExportState(prev => ({ ...prev, status: 'expired', error: null }));
     try {
       const minted = await requestBundleDownloadLink(exportState.bundle.bundleId, run.id);
@@ -230,7 +235,7 @@ export function useScenarioBundleExport({
       setExportState(prev => ({ ...prev, status: 'error', error: message }));
       toast.showToast(message, 'error', 'feedback');
     }
-  }, [exportState, handleExportBundle, run, t, toast, triggerBrowserDownload]);
+  }, [exportState, handleExportBundle, run, scenario.id, t, toast, triggerBrowserDownload]);
 
   const scopedExportState = exportState.runId && run && exportState.runId === run.id ? exportState : null;
 

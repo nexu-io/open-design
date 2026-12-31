@@ -208,10 +208,11 @@ function hasEmbeddedFontData(html: string): boolean {
 export function sanitizeExportBaseName(raw: string | undefined, fallback = 'design'): string {
   const stripped = (raw || '')
     .replace(/\.(?:html?|md|markdown|pdf|pptx|zip|png|jpe?g)$/i, '')
-    .replace(/[^\w\-. \u4e00-\u9fff]+/g, '_')
-    .replace(/^[\s._-]+|[\s._-]+$/g, '')
-    .slice(0, 80);
-  return stripped || fallback;
+    .split(/[<>:"/\\|?*\u0000-\u001f]+/)
+    .filter(Boolean)
+    .join('_')
+    .trim();
+  return Array.from(stripped).slice(0, 80).join('').replace(/[. ]+$/, '') || fallback;
 }
 
 export function triggerBlobDownload(blob: Blob, filename: string): void {

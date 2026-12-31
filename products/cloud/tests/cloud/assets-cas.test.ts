@@ -1834,6 +1834,7 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, 
       selectQueue: [
         [completedExportRow], // HEAD download
         [completedExportRow], // GET download
+        [completedExportRow], // GET stream with range
         [runningExportRow], // cancel select
         [runningExportRow], // SSE initial getExport
         [runningExportRow], // SSE post-subscribe re-check
@@ -1854,6 +1855,7 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, 
       getAuth: () => authFor(),
     });
 
+    await storage.putObject(completedExportRow.resultJson.s3Key, Buffer.alloc(987654, 42), 'video/mp4');
     const headExportRes = await exportApp.request(`http://localhost/exports/${JID_A}/download`, { method: 'HEAD' });
     assert.equal(headExportRes.status, 200);
     assert.equal(headExportRes.headers.get('content-type'), 'video/mp4');
@@ -1866,6 +1868,14 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, 
     assert.equal(dlExportRes.headers.get('cache-control'), 'private, max-age=60');
     assert.equal(dlExportRes.headers.get('vary'), 'Origin, Cookie');
     assert.match(dlExportRes.headers.get('location') ?? '', /attachment%3B%20filename%3D%22launch-film\.mp4%22/);
+
+    const streamDlExportRes = await exportApp.request(`http://localhost/exports/${JID_A}/download?delivery=stream`, { headers: { Range: 'bytes=-3' } });
+    assert.equal(streamDlExportRes.status, 206);
+    assert.equal(streamDlExportRes.headers.get('cache-control'), 'private, no-store');
+    assert.equal(streamDlExportRes.headers.get('content-length'), '3');
+    assert.equal(streamDlExportRes.headers.get('content-range'), 'bytes 987651-987653/987654');
+    assert.match(streamDlExportRes.headers.get('content-disposition') ?? '', /^attachment; filename="launch-film.mp4"/);
+    assert.equal(await streamDlExportRes.text(), '***');
 
     const cancelRes = await exportApp.request(`http://localhost/exports/${JID_A}/cancel`, { method: 'POST' });
     assert.equal(cancelRes.status, 200);
@@ -1891,6 +1901,23 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, 
     const sseText = await sseRes.text();
     assert.match(sseText, /"stage":"rendering"/);
     assert.match(sseText, /"status":"complete"/);
+  });
+
+  it('presigns Unicode export names with an ASCII fallback and the original storage key', async () => {
+    const storage = new MemoryStorage();
+    const filename = '示例-الفيديو.mp4';
+    const s3Key = exportKey(WID_A, JID_A, 'legacy.mp4');
+    const { db } = createScriptedDb({ selectQueue: [[{
+      id: JID_A, workspaceId: WID_A, projectId: PID_A, kind: 'export_render', state: 'completed',
+      createdAt: new Date(), updatedAt: new Date(),
+      resultJson: { s3Key, outputName: filename, mimeType: 'video/mp4', bytes: 123, sha256: SHA_A },
+    }]] });
+    const svc = new ExportService({ db, storage, eventBus: new MemoryEventBus(), queues: {} as never });
+    const result = await svc.presignExportFile(authFor(), JID_A);
+    assert.equal(result.metadata.s3Key, s3Key);
+    const disposition = storage.presignedGets.at(-1)?.disposition ?? '';
+    assert.match(disposition, /^attachment; filename="[ -~]+"; filename\*=UTF-8''/);
+    assert.equal(decodeURIComponent(disposition.split("UTF-8''")[1]), filename);
   });
 
   it('never lets frame: true override explicit attachment disposition in ExportService or legacy render file route', async () => {
@@ -1942,6 +1969,7 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, 
         [videoExportRow], // presignExportFile inline + frame: true
         [videoExportRow], [videoExportRow], [videoExportRow], // route (frame=1&retry=1): lookup + meta + presign
         [videoExportRow], [videoExportRow], [videoExportRow], // route (download=1&frame=1): lookup + meta + presign
+        [videoExportRow], [videoExportRow], [videoExportRow], // streaming attachment with frame=1
         [gifExportRow], [gifExportRow], [gifExportRow], // route (non-video frame=1&retry=1): lookup + meta + presign
       ],
     });
@@ -1981,12 +2009,20 @@ describe('Asset & Export Hono Routes: Direct HEAD Metadata, Proxied File Reads, 
     assert.equal(storage.presignedGets.at(-1)?.disposition, 'inline');
     assert.equal(storage.presignedGets.at(-1)?.cacheWindowSec, 0);
 
+    await storage.putObject(videoExportRow.resultJson.s3Key, Buffer.alloc(987654), 'video/mp4');
     const downloadRes = await exportApp.request(
       `http://localhost/projects/${PID_A}/renders/file/launch-film.mp4?download=1&frame=1`,
     );
     assert.equal(downloadRes.status, 302);
     assert.equal(downloadRes.headers.get('cache-control'), 'private, max-age=60');
     assert.equal(storage.presignedGets.at(-1)?.disposition, 'attachment; filename="launch-film.mp4"');
+
+    const streamDownloadRes = await exportApp.request(
+      `http://localhost/projects/${PID_A}/renders/file/launch-film.mp4?download=1&frame=1&delivery=stream`,
+    );
+    assert.equal(streamDownloadRes.status, 200);
+    assert.equal(streamDownloadRes.headers.get('cache-control'), 'private, no-store');
+    assert.match(streamDownloadRes.headers.get('content-disposition')!, /^attachment; filename="launch-film.mp4"/);
 
     const gifFrameRes = await exportApp.request(
       `http://localhost/projects/${PID_A}/renders/file/loop.gif?frame=1&retry=1`,
@@ -2203,3 +2239,27 @@ void projectFiles;
 void projectVersions;
 void projects;
 void assetVersions;
+
+it('uses the sanitized generated image title only on explicit downloads', async () => {
+  const storage = new MemoryStorage();
+  const bytes = Buffer.from('image bytes');
+  await storage.putObject(workspaceBlobKey(WID_A, SHA_A), bytes, 'image/png');
+  const row = {
+    assetTrashed: false, versionId: VID_A, assetId: AID_A, filename: 'media.png', mimeType: 'image/png',
+    source: 'generated', assetName: "咖啡馆/日落's.png", sizeBytes: bytes.length, sha256: SHA_A, blobMetadata: null,
+  };
+  const { db } = createScriptedDb({ selectQueue: [[row], [row], [row], [{ ...row, source: 'upload' }]] });
+  const assetService = new AssetLibraryService({
+    db, storage, library: new FakeLibraryFileStore(), queues: { enqueueMediaIngest: async () => ({}) as never },
+  });
+  const app = createAssetRoutes({ assetService, getAuth: () => authFor() });
+  const url = `http://localhost/${AID_A}/versions/${VID_A}/file`;
+  for (const method of ['HEAD', 'GET']) {
+    const response = await app.request(url + '?download=1', { method });
+    assert.equal(response.status, 200);
+    assert.ok(response.headers.get('content-disposition')?.endsWith("filename*=UTF-8''" + encodeURIComponent('咖啡馆_日落') + '%27s.png'));
+    if (method === 'GET') assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  }
+  assert.match((await app.request(url)).headers.get('content-disposition')!, /^inline; filename="media.png"/);
+  assert.match((await app.request(url + '?download=1')).headers.get('content-disposition')!, /^attachment; filename="media.png"/);
+});

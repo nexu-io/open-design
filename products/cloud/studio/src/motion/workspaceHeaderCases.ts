@@ -40,7 +40,7 @@ export function registerWorkspaceHeaderCases(getFixture: () => HeaderFixture) {
     expect(container.querySelector('[data-media-tabs] .om-asset-tabs')).not.toBeNull();
     expect(container.querySelector('.om-back-to-explore')).toBeNull();
     expect(container.querySelector('.om-studio-bar[data-video-bar]')?.getAttribute('data-empty')).toBe('true');
-    await click('Explore inspiration');
+    await click('Explore');
     expect(location.pathname).toBe('/explore');
   });
 
@@ -182,6 +182,8 @@ export function registerWorkspaceHeaderCases(getFixture: () => HeaderFixture) {
     ['/agent/review-chat', 'creative_studio', 1280, false],
     ['/studios/game', 'skills', 1280, false],
     ['/studios/game?game=community-omw-castle-valley', 'skills', 700, true],
+    ['/agent?mode=game&game=community-omw-castle-valley', 'skills', 1280, false],
+    ['/studios/game?game=nonexistent-game-id', 'skills', 1280, false],
   ] as const)('keeps pricing in the active header on %s with source %s at %d px', async (url, trackingPage, width, drawer) => {
     const { container, fetcher, mount, click, waitForMount, focusWindow } = getFixture();
     const { getMotionSignedIn, setMotionSignedIn } = await import('./trackingContext');
@@ -203,15 +205,23 @@ export function registerWorkspaceHeaderCases(getFixture: () => HeaderFixture) {
       expect(trackMotion).toHaveBeenCalledWith('ui_click', expect.objectContaining({ ...pricingContext, element: 'open_pricing' }));
     };
     if (drawer) expect(sidebarPricing()).toBeNull();
-    const gamePreview = url.startsWith('/studios/game?game=');
+    const missingGamePreview = url === '/studios/game?game=nonexistent-game-id';
+    const gamePreview = url.startsWith('/studios/game?game=') && !missingGamePreview
+      || url.startsWith('/agent?mode=game&game=');
     const session = url.startsWith('/agent/') || gamePreview;
     if (gamePreview) {
       await waitForMount(() => Boolean(container.querySelector('.om-sa-game-studio-bar .om-game-mcp')), 'game preview actions');
       expect(container.querySelector('.om-stage-top-right-bar, .om-app-collapsed-bar')).toBeNull();
       expect(container.querySelector('.om-sa-game-studio-bar .om-game-mcp')).toBeTruthy();
-      const toggle = container.querySelector('.om-sa-sidebar-trigger-host button[aria-label="Open sidebar"]');
-      expect(toggle).toBeTruthy();
-      expect(toggle?.closest('[hidden], [style*="display: none"]')).toBeNull();
+      if (drawer) {
+        const toggle = container.querySelector('.om-sa-sidebar-trigger-host button[aria-label="Open sidebar"]');
+        expect(toggle).toBeTruthy();
+        expect(toggle?.closest('[hidden], [style*="display: none"]')).toBeNull();
+      }
+    }
+    if (missingGamePreview) {
+      expect(container.querySelector('.om-sa-game-studio-bar')).toBeNull();
+      expect(container.querySelector('.om-stage-top-right-bar')).toBeTruthy();
     }
     const headerPricing = container.querySelector<HTMLAnchorElement>(session ? '.om-session-actions a[data-layout="header"]' : '[data-testid="stage-topbar-monetization"] a[data-layout="header"], .om-app-collapsed-bar a[data-layout="header"]');
     expect(container.querySelectorAll('.om-session-actions a[data-layout="header"], [data-testid="stage-topbar-monetization"] a[data-layout="header"], .om-app-collapsed-bar a[data-layout="header"]')).toHaveLength(1);

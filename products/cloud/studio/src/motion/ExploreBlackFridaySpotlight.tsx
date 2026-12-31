@@ -1,3 +1,4 @@
+import { DesktopPreviewFrame } from '../components/DesktopPreviewFrame';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from 'open-design-ui/button';
@@ -274,12 +275,12 @@ function FloatingGameHoverPreview({
           }}
         />
         {liveUrl && startupState !== 'failed' && (
-          <iframe
+          <DesktopPreviewFrame
             ref={frameRef}
             className="om-editorial-hover-frame"
             src={liveUrl}
             title={preview.pick.title}
-            sandbox="allow-scripts allow-same-origin"
+            sandbox={'allow-scripts allow-same-origin'}
             allow=""
             tabIndex={-1}
             aria-hidden="true"

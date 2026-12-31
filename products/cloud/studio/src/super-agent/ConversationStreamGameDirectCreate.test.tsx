@@ -14,7 +14,8 @@ import { bundledCommunityItems } from '../motion/game/gameCommunityFeedData';
 import * as trackingV2 from '../motion/trackingV2';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
-import { ConversationStream, preloadModeResourceShowcase } from './ConversationStream';
+import { preloadConversationPromptEditor } from './DeferredPromptEditor';
+import { preloadModeResourceShowcase, ConversationStream } from './ConversationStream';
 
 const uploadFile = vi.hoisted(() => vi.fn());
 vi.mock('./superAgentClient', async importOriginal => ({
@@ -31,7 +32,7 @@ const flush = async () => {
   await act(async () => { await Promise.resolve(); await Promise.resolve(); });
 };
 
-await preloadModeResourceShowcase();
+await Promise.all([preloadModeResourceShowcase(), preloadConversationPromptEditor()]);
 
 beforeEach(() => {
   uploadFile.mockReset();
@@ -53,6 +54,8 @@ afterEach(() => {
   root = null;
   container?.remove();
   container = null;
+  // Leaving a guest editor saves its text for the next visit.
+  sessionStorage.clear();
   setCachedCloudDisklessMode(null);
   setCloudFeatureOverridesForTest(null);
   vi.unstubAllGlobals();

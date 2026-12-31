@@ -1,3 +1,4 @@
+import { ensureMessageIndex } from './i18n/messageIndex';
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { deserialize } from "node:v8";
@@ -22,6 +23,9 @@ if (typeof CSS.escape !== "function") {
 if (typeof globalThis.confirm !== "function") {
   (globalThis as Record<string, unknown>).confirm = () => false;
 }
+
+// Component tests mount without the browser entry point.
+await ensureMessageIndex("en");
 
 // Register a lazy per-locale V8 snapshot loader created once in
 // `vitest-i18n-global-setup.ts`, so English-only test files do 0 deserialization

@@ -1,4 +1,10 @@
+import {
+  DRAMA_OFFSCREEN_CUE_RE,
+  DRAMA_OFFSCREEN_PREFIX_RE,
+  DRAMA_VOICE_OVER_RE,
+} from '../packages/workflow-apps-contracts/src/types.ts';
 import { pauseSeconds, speechUnits, type SpeechUnit as Unit } from './drama-ad-speech.ts';
+import { fitRequestedDialogue, MAX_DRAMA_CLIPS } from './drama-ad-duration-fit.ts';
 import {
   dialogueSubject, dramaCastMembers, dramaLineBreak, isDramaDirection, isWrappedNote, splitDialogueRow, unwrapDialogueRow,
 } from './drama-ad-cues.ts';
@@ -7,7 +13,7 @@ import {
 type Line = { speaker: string; text: string; startSec: number; offscreen?: true };
 type Shot = { durationSec: number; lines: Line[]; sectionIndex?: number };
 export type DramaTimingMode = 'smart' | 'original';
-export type DramaTimelineMode = DramaTimingMode | 'smart-v1' | 'legacy';
+export type DramaTimelineMode = DramaTimingMode | 'smart-v1' | 'legacy' | 'feed';
 
 export type DramaScriptPlan = {
   timingMode: DramaTimingMode;
@@ -20,9 +26,6 @@ export type DramaScriptPlan = {
   shots: Shot[];
 };
 
-const VOICE_OVER = /^(?:旁白|画外音?|解说员?|narrator|announcer|off-?camera|voice[- ]?over|v\.?o\.?)$/iu;
-const OFFSCREEN_CUE = /[（(][^（）()]*(?:旁白|画外|解说|off-?camera|voice[- ]?over|\bv\.?o\b)[^（）()]*[）)]/iu;
-const OFFSCREEN_PREFIX = /^(?:画外音|画外(?!音)|旁白|voice[- ]?over\s+|off-?camera\s+|v\.?o\.?\s+)\s*(?:[-—]\s*)?(?=\p{L})/iu;
 const SECTION = /^(?:[（(]\s*\d+\s*[)）]|第\s*\d+\s*段)\s*(\d+(?:\.\d+)?)\s*(?:秒|s|sec)$/iu;
 // Accept an explicit total when there are no numbered sections. Only whole
 // header lines qualify, so a price or duration mentioned in speech is untouched.
@@ -39,7 +42,11 @@ export function isDramaTimingHeader(line: string): boolean {
 }
 
 export function isDramaVoiceOnly(prefix: string): boolean {
-  return OFFSCREEN_CUE.test(prefix) || OFFSCREEN_PREFIX.test(prefix.trim()) || VOICE_OVER.test(dramaSpeakerName(prefix));
+  return (
+    DRAMA_OFFSCREEN_CUE_RE.test(prefix) ||
+    DRAMA_OFFSCREEN_PREFIX_RE.test(prefix.trim()) ||
+    DRAMA_VOICE_OVER_RE.test(dramaSpeakerName(prefix))
+  );
 }
 
 /** Extract the subject of a speech cue, never the person being addressed. */
@@ -47,16 +54,16 @@ export function dramaSpeakerName(prefix: string): string {
   const cue = prefix.trim();
   // An entire parenthesized voice label is itself the cue, not an annotation.
   const voice = /^[（(]([^（）()]+)[）)]$/u.exec(cue)?.[1].trim();
-  if (voice && VOICE_OVER.test(voice)) return voice;
+  if (voice && DRAMA_VOICE_OVER_RE.test(voice)) return voice;
   const subject = dialogueSubject(cue, speakerSubject);
   // A narrator with a direction or a speech verb is still the entire subject.
-  if (VOICE_OVER.test(subject) || !OFFSCREEN_PREFIX.test(cue)) return subject;
-  return speakerSubject(cue.replace(OFFSCREEN_PREFIX, ''));
+  if (DRAMA_VOICE_OVER_RE.test(subject) || !DRAMA_OFFSCREEN_PREFIX_RE.test(cue)) return subject;
+  return speakerSubject(cue.replace(DRAMA_OFFSCREEN_PREFIX_RE, ''));
 }
 
 function speakerSubject(prefix: string): string {
   const label = prefix.trim().replace(/^[【[]|[】\]]$/gu, '').replace(/[（(][^（）()]*[）)]/gu, '').trim();
-  if (VOICE_OVER.test(label)) return label;
+  if (DRAMA_VOICE_OVER_RE.test(label)) return label;
   if (isDramaDirection(label) || /^(?:https?|[0-9]+)$/iu.test(label)) return '';
   const subject = label.replace(SPEECH_CUE, '').replace(/\s+(?:says?|said|asks?|asked)(?:\s+to\s+.+)?$/iu, '');
   let name = subject.split(ACTION, 1)[0];
@@ -71,10 +78,9 @@ export function dialogueTurn(cue: string, text: string, turn: number, mode?: Dra
   const legacy = mode === 'legacy';
   const name = legacy ? speakerSubject(cue) : dramaSpeakerName(cue);
   const speaker = name || (legacy || mode === 'smart-v1' ? '' : `#${turn + 1}`);
-  const voice = legacy ? OFFSCREEN_CUE.test(cue) || VOICE_OVER.test(speaker) : isDramaVoiceOnly(cue);
+  const voice = legacy ? DRAMA_OFFSCREEN_CUE_RE.test(cue) || DRAMA_VOICE_OVER_RE.test(speaker) : isDramaVoiceOnly(cue);
   return { speaker, text, ...(voice && { offscreen: true as const }) };
 }
-
 type Section = { seconds: number; units: Unit[]; visual?: boolean };
 function speechSeconds(units: Unit[]): number {
   return units.reduce((sum, unit) => sum + unit.seconds, 0);
@@ -217,8 +223,9 @@ function planNaturalShots(
   limit: number,
   brisk: boolean,
   clipCap = 10,
+  visual = false,
 ): Shot[] {
-  const effectiveLimit = clipCap < 10 ? Math.min(12, Math.max(limit, Math.ceil((limit * 10) / clipCap))) : limit;
+  const effectiveLimit = clipCap < 10 ? Math.min(MAX_DRAMA_CLIPS, Math.max(limit, Math.ceil((limit * 10) / clipCap))) : limit;
   const structured = sections.find(section => section.units.length)?.units[0] === units[0] &&
     sections.every(section => section.units.length || section.visual);
   if (structured) {
@@ -231,7 +238,7 @@ function planNaturalShots(
   } else if (sections.length && !plan.warnings.includes('timing')) {
     plan.warnings.push('timing');
   }
-  const seconds = suggestedSeconds({ seconds: 0, units }, true, brisk, clipCap);
+  const seconds = suggestedSeconds({ seconds: 0, units, visual }, true, brisk, clipCap);
   if (seconds > effectiveLimit * clipCap) {
     if (!plan.warnings.includes('overflow')) plan.warnings.push('overflow');
     plan.warnings.push('dense');
@@ -244,6 +251,7 @@ export function planDramaScript(
   maxShots = 6,
   mode?: DramaTimelineMode,
   maxClipSec?: number,
+  targetDurationsSec?: readonly number[],
 ): DramaScriptPlan {
   const smart = mode !== 'legacy';
   const current = smart && mode !== 'smart-v1';
@@ -257,9 +265,16 @@ export function planDramaScript(
   const sections: Section[] = [];
   const units: Unit[] = [];
   let unparsed = false;
+  // Untimed directions share one brief staging allowance, even for many notes.
+  let visual = false;
   let totalHint: number | undefined;
+  // Keep accepting a single quoted block or escaped line breaks from imported documents.
+  if (mode === 'feed') {
+    script = script.trim();
+    if (script.startsWith('“') && script.endsWith('”') && !script.slice(1, -1).includes('”')) script = script.slice(1, -1);
+  }
   for (const raw of script.split(current ? dramaLineBreak : /\r\n?|\n/u)) {
-    const line = unwrapDialogueRow(raw.trim());
+    const line = unwrapDialogueRow(mode === 'feed' ? raw.trim().replace(/\\$/u, '').trimEnd() : raw.trim());
     if (!line) continue;
     const total = current && TOTAL.exec(line);
     if (total) {
@@ -283,6 +298,7 @@ export function planDramaScript(
     const section = sections.at(-1);
     if (current ? isWrappedNote(line) : /^[（(][^（）()]*[）)]$/u.test(line)) {
       if (section) section.visual = true;
+      else if (mode === 'feed') visual = true;
       continue;
     }
     // Keep the original delimiter and cue length for persisted v1 timings.
@@ -290,6 +306,7 @@ export function planDramaScript(
     const row = current ? splitDialogueRow(line) : legacy && { cue: legacy[1], text: legacy[2] };
     if (row && isDramaDirection(row.cue)) {
       if (section) section.visual = true;
+      else if (mode === 'feed') visual = true;
       continue;
     }
     const turn = row && dialogueTurn(row.cue, row.text, plan.turns, mode);
@@ -318,6 +335,16 @@ export function planDramaScript(
     }
   }
 
+  if (targetDurationsSec) {
+    // Unstructured prose still goes through the director. Only fix the slot
+    // durations there, never infer that a missing local cue means silence.
+    const target: DramaScriptPlan = { ...plan, requestedSec: undefined, warnings: [] };
+    if (unparsed || !units.length) return target;
+    const shots = fitRequestedDialogue(units, plan.roles, targetDurationsSec);
+    if (!shots) target.warnings.push('dense');
+    else target.shots = shots;
+    return target;
+  }
   if (!sections.length && totalHint !== undefined) {
     sections.push({ seconds: totalHint, units });
     plan.requestedSec = totalHint;
@@ -351,7 +378,7 @@ export function planDramaScript(
       // Sections reference these same units. Preserve their boundaries when possible.
       for (const unit of units) unit.seconds = unit.adSeconds;
     }
-    plan.shots = planNaturalShots(plan, units, sections, limit, current, clipCap);
+    plan.shots = planNaturalShots(plan, units, sections, limit, current, clipCap, visual);
     return plan;
   }
   // Retain the original scheduling and token weights for persisted plans.

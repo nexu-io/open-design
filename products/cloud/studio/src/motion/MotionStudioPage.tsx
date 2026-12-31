@@ -174,7 +174,7 @@ export function MotionStudioPage({ active, editorDisabled, onOpenEditor, onBackT
               onOpenAgent();
             }}><RemixIcon name={scene.icon} size={18} /><span>{t(scene.label, undefined, 'motion scene')}</span></Button>)}
           </div>
-          <StudioPromptBox hints={MOTION_HINTS} mode="motion" onOpenAgent={onOpenAgent} label="Describe the video you want to make" />
+          <StudioPromptBox active={active} hints={MOTION_HINTS} mode="motion" onOpenAgent={onOpenAgent} label="Describe the video you want to make" />
         </>}
         <MotionEditorLink legacy onOpen={onOpenEditor} disabled={editorDisabled} />
       </div>

@@ -84,6 +84,7 @@ const rawConfigSchema = z.object({
   GAME_PUBLIC_TEMPLATE_EXTRA_FRAME_ANCESTORS: templateFrameAncestors.optional(),
   WEB_PUBLISH_PUBLIC_ORIGIN: optionalUrl,
   APP_GAME_PREVIEW_ORIGIN: optionalUrl,
+  STUDIO_ASSET_ARCHIVE_ENABLED: booleanEnv.default(false),
   // Optional comma/whitespace-separated extra HTTPS origins appended to Studio CSP `frame-src`.
   STUDIO_CSP_EXTRA_FRAME_ORIGINS: optionalNonEmptyString,
   STUDIO_CSP_ENFORCE: booleanEnv.optional(),
@@ -206,6 +207,10 @@ const rawConfigSchema = z.object({
   // Contract 2 (TV): SuperAgent internal HTTP bridge to independent `services/opentv-api` (`/api/internal/opentv/*`).
   OPENTV_INTERNAL_BASE_URL: optionalUrl,
   OPENTV_SUPERAGENT_SERVICE_TOKEN: optionalNonEmptyString.pipe(z.string().min(16).optional()),
+  // Feature flag enabling the Phase-1 standalone `workflow-apps-api` iframe host shell on `/apps/:slug`.
+  // Keep `false` on production `/apps/drama-ad` traffic until the follow-up #1965 parity PR lands
+  // (template timeline, product photo staging, paid/split retries, clip recovery, and Python finishing).
+  WORKFLOW_APPS_STANDALONE_ENABLED: booleanEnv.default(false),
   // Pilot's confidential OAuth client: it refreshes each turn's OpenGame MCP tokens at `POST /oauth/token` (OPEND-6188).
   PILOT_OAUTH_CLIENT_ID: optionalNonEmptyString.pipe(z.string().max(128).optional()),
   PILOT_OAUTH_CLIENT_SECRET: optionalNonEmptyString.pipe(z.string().min(32).optional()),
@@ -247,6 +252,7 @@ const rawConfigSchema = z.object({
   APP_PILOT_ALLOW_EVAL_SKILL_OVERRIDE: booleanEnv.default(false),
   // Hand Game routes to the shell.
   APP_GAME_SHELL_ENABLED: booleanEnv.default(false),
+  APP_STUDIO_SHELL_DECLARATION: booleanEnv.default(false).describe('Declare eligible Studio documents to the gateway'),
   // OpenGame defaults to the Game shell setting unless the Motion mount is configured separately.
   APP_MOTION_LANE_ENABLED: booleanEnv.optional(),
   APP_GAME_ARCHIVE_IMPORT_ENABLED: booleanEnv.default(false),
@@ -366,6 +372,17 @@ const rawConfigSchema = z.object({
 
 export function maintenanceDatabaseUrl(env = new RuntimeEnv().source): string {
   return rawConfigSchema.shape.DATABASE_URL.parse(env.DATABASE_URL);
+}
+
+// The pre-rollout job needs no database, auth or application secrets.
+const studioAssetArchiveSchema = rawConfigSchema.pick({
+  STUDIO_ASSET_ARCHIVE_ENABLED: true,
+  S3_BUCKET: true, S3_REGION: true, S3_ENDPOINT: true, S3_FORCE_PATH_STYLE: true,
+  S3_ACCESS_KEY_ID: true, S3_SECRET_ACCESS_KEY: true,
+});
+
+export function studioAssetArchiveConfig(env = new RuntimeEnv().source) {
+  return studioAssetArchiveSchema.parse(env);
 }
 
 export type AppConfig = z.infer<typeof rawConfigSchema> & {

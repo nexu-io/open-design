@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { simulateBrowserEvent } from '../utils/motionLaneTestUtils';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { captureLandingAttribution } from '../../../tracking/browser-attribution';
 import { act } from 'react';
@@ -7,7 +8,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { AccountSummary } from '../../../shared/provider-directory';
 import { I18nProvider, type Locale } from '../i18n/I18n';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
-import { AccountSettings, fetchAccountSummary, readHostedAccountSummary, resetAccountSummaryCacheForTest, syncHostedActiveWorkspace, useAccountSummary } from './AccountSettings';
+import { fetchAccountSummary, readHostedAccountSummary, resetAccountSummaryCacheForTest, syncHostedActiveWorkspace, useAccountSummary } from './AccountSettings';
+import { AccountSettings } from './AccountSettingsPanel';
 import { getHostedSubscriptionAccount, setHostedSubscriptionAccount } from './accountOffer';
 import { notifyRuntimesChanged, resetAgentRuntimesCacheForTest, useAgentRuntimes } from './useAgentRuntimes';
 import { openPlansDialogWith } from './upgradeRouting';
@@ -64,7 +66,7 @@ it.each([false, true])('opens hosted sign-in from the Account offer with trackin
     expect(login.pathname).toBe('/auth/login');
     expect(Object.fromEntries(login.searchParams)).toEqual({
       returnTo, surface: 'cloud_web',
-      ...(suppressed ? { tracking: 'off' } : { hook_id: 'onboarding_signin', entry_id: entryId, device_id: expect.stringMatching(uuid) }),
+      ...(suppressed ? { tracking: 'off' } : { hook_id: 'onboarding_signin', entry_id: entryId, journey_id: entryId, device_id: expect.stringMatching(uuid) }),
     });
     expect(hooks.request.mock.calls.every(([, method]) => method !== 'POST')).toBe(true);
   } finally {
@@ -789,7 +791,7 @@ it('omits the retired Account upgrade card for signed-in Free accounts', async (
 });
 
 it('shares the exact entry_id between SignInGuide and UpgradeGuide element_viewed and their CTA clicks', async () => {
-  const { AccountStatus, UpgradeGuide, useAccountSignIn } = await import('./AccountSettings');
+  const { AccountStatus, UpgradeGuide, useAccountSignIn } = await import('./AccountSettingsPanel');
   setCachedCloudDisklessMode(false);
   resetAccountSummaryCacheForTest();
   setPrivateSwrIdentity(null);
@@ -1658,4 +1660,47 @@ it('keeps the plain Go to upgrade fallback button on Subscription for Free users
     setCachedCloudDisklessMode(null);
     openExternal.mockRestore();
   }
+});
+
+it('keeps a hosted redirect busy until departure and recovers from a cancelled navigation', async () => {
+  setCachedCloudDisklessMode(true);
+  const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
+  try {
+    const page = await open({ state: 'signed-out' });
+    vi.useFakeTimers();
+    const login = button(page, 'Sign in now') as HTMLButtonElement;
+    await act(async () => login.click());
+    expect(login.getAttribute('aria-busy')).toBe('true');
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); login.click(); });
+    expect(assign).toHaveBeenCalledTimes(1);
+    await act(async () => vi.advanceTimersByTimeAsync(6000));
+    expect(login.disabled).toBe(false);
+    expect(document.body.textContent).toContain('Could not start sign-in');
+    await act(async () => login.click());
+    expect(assign).toHaveBeenCalledTimes(2);
+    await act(async () => { simulateBrowserEvent(window, new Event('pagehide')); });
+    expect(login.disabled).toBe(false);
+  } finally {
+    vi.useRealTimers();
+    assign.mockRestore();
+    setCachedCloudDisklessMode(null);
+  }
+});
+
+it('keeps a failed account read retryable and reports success only after the retry settles', async () => {
+  const read = Promise.withResolvers<AccountSummary>();
+  hooks.request.mockRejectedValueOnce(new Error('Offline'));
+  const page = await open({ state: 'signed-out' });
+  const retry = page.querySelector<HTMLButtonElement>('.om-empty-state-btn')!;
+  hooks.request.mockClear().mockReturnValueOnce(read.promise);
+  await act(async () => { retry.click(); retry.click(); });
+  expect(retry.disabled).toBe(true);
+  expect(retry.getAttribute('aria-busy')).toBe('true');
+  expect(hooks.request).toHaveBeenCalledTimes(1);
+  await act(async () => read.reject(new Error('Offline')));
+  expect(retry.disabled).toBe(false);
+  expect(document.querySelector('.motion-feedback-layer')?.textContent).toContain('Could not load settings');
+  await act(async () => retry.click());
+  expect(document.body.textContent).toContain('Account refreshed');
+  expect(button(page, 'Sign in now')).toBeTruthy();
 });

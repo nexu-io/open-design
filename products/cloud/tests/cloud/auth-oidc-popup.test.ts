@@ -18,6 +18,8 @@ import {
   createAuthRoutes,
   type AuthEnv,
 } from '../../src/auth/index.ts';
+import type { CloudTrackingHandle } from '../../src/cloud-tracking.ts';
+import type { V2AuthJourneyStageProps } from '../../tracking/v2/auth-journey.ts';
 import { parseConfig, type AppConfig } from '../../src/infra/config.ts';
 
 function makeConfig(overrides: Record<string, string | undefined> = {}): AppConfig {
@@ -37,7 +39,14 @@ function makeConfig(overrides: Record<string, string | undefined> = {}): AppConf
   });
 }
 
-async function createOidcHarness(options: { gateway?: Record<string, string>; motionLane?: boolean; failTokenExchange?: boolean; rejection?: () => Response | undefined; configOverrides?: Record<string, string | undefined> } = {}) {
+async function createOidcHarness(options: {
+  cloudTracking?: Pick<CloudTrackingHandle, 'trackAuthJourneyStage'>;
+  gateway?: Record<string, string>;
+  motionLane?: boolean;
+  failTokenExchange?: boolean;
+  rejection?: () => Response | undefined;
+  configOverrides?: Record<string, string | undefined>;
+} = {}) {
   const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const publicJwk = await exportJWK(publicKey);
   const kid = 'popup-test-kid-1';
@@ -94,7 +103,10 @@ async function createOidcHarness(options: { gateway?: Record<string, string>; mo
   );
 
   const app = new Hono<AuthEnv>();
-  app.route('/', createAuthRoutes({ config, store, cache, oidc, motionLane: options.motionLane }));
+  app.route('/', createAuthRoutes({
+    config, store, cache, oidc, motionLane: options.motionLane,
+    cloudTracking: options.cloudTracking as CloudTrackingHandle | undefined,
+  }));
 
   async function authorizeLogin(path: string, run?: (res: Response) => Promise<string>, cookie?: string) {
     const res = await app.request(path, { headers: { ...options.gateway, ...(cookie && { Cookie: cookie }) } });
@@ -1052,15 +1064,15 @@ describe('Hosted OIDC failure responses stay as users saw them before diagnostic
 });
 
 
-it('keeps the hosted window sessionless and only lets the same account complete one bound silent exchange', async () => {
+async function createHostedPopupHarness(cloudTracking?: Pick<CloudTrackingHandle, 'trackAuthJourneyStage'>) {
   const site = 'https://studio.example.test';
   const gateway = { host: 'gateway.example.test', 'x-od-public-origin': site };
-  const harness = await createOidcHarness({ gateway, configOverrides: {
+  const harness = await createOidcHarness({ gateway, cloudTracking, configOverrides: {
     APP_MERGED_SITE_ORIGIN: site, APP_MERGED_SITE_GATEWAY_HOST: gateway.host, APP_MERGED_SITE_PASSTHROUGH: 'true',
     STUDIO_CSP_ENFORCE_ORIGIN: site, STUDIO_HOSTED_POPUP_ORIGIN: site, TRUST_PROXY_HOPS: '1',
     PREVIEW_PUBLIC_ORIGIN: 'https://preview.example.test', OPENDESIGN_API_URL: 'https://idp.example.test',
   } });
-  const { app, authorizeLogin, selectSubject } = harness;
+  const { app } = harness;
   const resolveAccount = async (response: Response) => {
     const source = /<script nonce="([^"]+)">([\s\S]*?)<\/script>/.exec(await response.text());
     assert.ok(source);
@@ -1091,6 +1103,12 @@ it('keeps the hosted window sessionless and only lets the same account complete 
     const response = await app.request('/auth/session', { headers: { ...(merged && gateway), cookie, 'x-studio-popup-id': id } });
     return response.json() as Promise<{ authenticated: boolean; popupReady?: boolean }>;
   };
+  return { ...harness, site, gateway, resolveAccount, complete, cookiePair, probe };
+}
+
+it('keeps the hosted window sessionless and only lets the same account complete one bound silent exchange', async () => {
+  const harness = await createHostedPopupHarness();
+  const { app, authorizeLogin, selectSubject, site, gateway, resolveAccount, complete, cookiePair, probe } = harness;
   for (const [error, status] of [['login_required', 'error'], ['access_denied', 'cancelled']] as const) {
     const popup = await authorizeLogin('/auth/login?popup=1&prompt=none&popup_id=studio_cancel', resolveAccount);
     const response = await app.request('/auth/callback?error=' + error + '&state=' + encodeURIComponent(popup.state), {
@@ -1132,6 +1150,77 @@ it('keeps the hosted window sessionless and only lets the same account complete 
     }
   }
 });
+
+const deviceCookie = 'od_device_id=22222222-2222-4222-8222-222222222222';
+
+it('honors tracking=off from a silent frame through an authenticated probe without privacy headers', async () => {
+  const stages: V2AuthJourneyStageProps[] = [];
+  const { authorizeLogin, complete, cookiePair, probe } = await createHostedPopupHarness({
+    trackAuthJourneyStage(_actor, props) { stages.push(props); return true; },
+  });
+  const frame = '/auth/login?prompt=none&hook_id=silent_sync&returnTo=/auth/silent-complete&tracking=off';
+  const silent = await authorizeLogin(frame, undefined, deviceCookie);
+  const result = await complete(silent.state, deviceCookie + '; ' + cookiePair(silent.res, 'om_oidc_silent_'));
+  assert.equal(result.headers.get('location'), '/auth/silent-complete');
+  const cookie = deviceCookie + '; ' + cookiePair(result, 'om_sso_session=');
+  assert.equal((await probe('', cookie)).authenticated, true);
+  assert.deepEqual(stages, []);
+});
+
+for (const scenario of ['attributed', 'malformed ids', 'tracking off', 'opt out at confirmation', 'cache failure']) {
+  it(`keeps hosted popup completion on one journey (${scenario})`, async t => {
+    const stages: V2AuthJourneyStageProps[] = [];
+    const { authorizeLogin, resolveAccount, complete, cookiePair, probe, cache } = await createHostedPopupHarness({
+      trackAuthJourneyStage(_actor, props) { stages.push(props); return true; },
+    });
+    if (scenario === 'cache failure') {
+      const getdel = cache.getdel.bind(cache);
+      t.mock.method(cache, 'getdel', async (key: string) => {
+        if (key.startsWith('om:journey:')) throw new Error('Telemetry cache unavailable');
+        return getdel(key);
+      });
+    }
+    const id = 'studio_journey';
+    const journeyId = '11111111-1111-4111-8111-111111111111';
+    const params = new URLSearchParams({
+      popup: '1', prompt: 'none', popup_id: id, hook_id: 'header_signin',
+      journey_id: scenario === 'malformed ids' ? 'bad id' : journeyId,
+      entry_id: scenario === 'malformed ids' ? 'bad entry' : 'campaign_entry',
+    });
+    if (scenario === 'tracking off') params.set('tracking', 'off');
+    const popup = await authorizeLogin('/auth/login?' + params, resolveAccount, deviceCookie);
+    const intent = deviceCookie + '; ' + cookiePair(popup.res, 'om_oidc_intent=');
+    const response = await complete(popup.state, intent + '; ' + cookiePair(popup.res, 'om_oidc_tx='));
+    assert.equal(response.status, 200);
+    assert.equal((await probe(id, intent)).popupReady, true);
+
+    const returnTo = '/auth/silent-complete?popup_id=' + id;
+    const frame = new URLSearchParams({ prompt: 'none', hook_id: 'silent_sync', returnTo });
+    if (scenario === 'opt out at confirmation') frame.set('tracking', 'off');
+    const silent = await authorizeLogin('/auth/login?' + frame, undefined, intent);
+    const result = await complete(silent.state, intent + '; ' + cookiePair(silent.res, 'om_oidc_silent_'));
+    assert.equal(result.headers.get('location'), returnTo);
+    const cookie = intent + '; ' + cookiePair(result, 'om_sso_session_');
+    assert.equal((await probe(id, cookie)).authenticated, true);
+    assert.equal((await probe(id, cookie)).authenticated, true);
+
+    const expected = ['entry_start', 'oidc_begin', 'callback_received', 'code_exchanged'];
+    if (scenario === 'tracking off') return assert.deepEqual(stages, []);
+    if (scenario !== 'cache failure' && scenario !== 'opt out at confirmation') expected.push('session_established', 'first_probe_succeeded');
+    assert.deepEqual(stages.map(event => event.stage), expected);
+    const first = stages[0];
+    if (scenario === 'malformed ids') {
+      assert.match(first.journey_id, /^[0-9a-f-]{36}$/);
+      assert.match(first.entry_id!, /^[0-9a-f-]{36}$/);
+    } else {
+      assert.equal(first.journey_id, journeyId);
+      assert.equal(first.entry_id, 'campaign_entry');
+    }
+    assert.equal(first.hook_id, 'header_signin');
+    assert.equal(first.transport, 'oidc_popup');
+    for (const event of stages) assert.deepEqual(event, { ...first, stage: event.stage });
+  });
+}
 
 it('closes a confirmed Studio popup without creating a session or reporting a failure on a disabled instance', async t => {
   const failures: string[] = [];

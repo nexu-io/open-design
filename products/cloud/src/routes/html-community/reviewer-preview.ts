@@ -9,6 +9,8 @@ import { SnapshotFileTooLarge } from '../../services/motion-share-storage.ts';
 import { getMimeType } from '../../studio/etag.ts';
 
 const cookie = '__Secure-html-review';
+// One cookie per preview, so that several tabs can open at once without replacing each other's verifier.
+const verifierCookie = '__Secure-html-author-';
 const fileLimit = 8 * 1024 * 1024;
 const unavailable = 'This review link has expired or the submission is no longer available. Request a new link.';
 const locked = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
@@ -95,7 +97,7 @@ function resourceCredentials(bytes: Buffer) {
 
 export function reviewerPreviewRoutes(service: HtmlCommunityService, trustProxyHops: number) {
   const router = new Hono();
-  const preview = service.reviewerPreview;
+  const preview = service.isolatedPreview;
   router.use('*', async (c, next) => {
     c.header('Cache-Control', 'private, no-store');
     c.header('CDN-Cache-Control', 'no-store');
@@ -117,9 +119,19 @@ export function reviewerPreviewRoutes(service: HtmlCommunityService, trustProxyH
     c.header('Content-Security-Policy', `${locked}; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self'`);
     return c.html(shell(nonce));
   });
+  router.get('/author', c => {
+    const start = preview.beginAuthorPreview(c.req.query('state'));
+    if (!start) return c.text(unavailable, 403);
+    setCookie(c, verifierCookie + start.id, start.verifier, {
+      httpOnly: true, secure: true, sameSite: 'Lax', path: reviewPath, maxAge: 2 * 60,
+    });
+    return c.redirect(start.url, 302);
+  });
   router.get('/open', async c => {
     const token = /^Bearer (\S+)$/.exec(c.req.header('authorization') ?? '')?.[1];
-    const access = await preview.exchange(token);
+    const verifiers = Object.entries(getCookie(c)).filter(([name]) => name.startsWith(verifierCookie)).map(([, value]) => value);
+    let access = await preview.exchange(token, verifiers.shift());
+    for (const verifier of verifiers) access ??= await preview.exchange(token, verifier);
     if (!access) return c.text(unavailable, 403);
     const prefix = `${reviewPath}/files/${access.scope}/`;
     setCookie(c, cookie, access.grant, {
@@ -139,8 +151,10 @@ export function reviewerPreviewRoutes(service: HtmlCommunityService, trustProxyH
     const access = await preview.file(grant, scope, path);
     if (!access) return c.text(unavailable, 403);
     try {
-      const bytes = await service.readSnapshotFile(access.revision, path, fileLimit);
-      if (bytes.byteLength > fileLimit) throw new SnapshotFileTooLarge();
+      // Authors must be able to open everything the upload accepted.
+      const limit = access.target.authorId ? service.maxUploadBytes : fileLimit;
+      const bytes = await service.readSnapshotFile(access.revision, path, limit);
+      if (bytes.byteLength > limit) throw new SnapshotFileTooLarge();
       const body = /\.html?$/i.test(path) ? resourceCredentials(bytes) : bytes;
       // A withdrawal or a replacement during a slow storage read must also revoke this response.
       if (!await preview.file(grant, scope, path)) return c.text(unavailable, 403);

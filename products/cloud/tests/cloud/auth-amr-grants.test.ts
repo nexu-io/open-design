@@ -276,6 +276,39 @@ describe('AMR Identity Lookup, 60s Multi-Workspace Cache, Ban/503 Handling, DCR 
     assert.equal((await register('203.0.113.11')).status, 429);
   });
 
+  it('defaults to one trusted hop for DCR when a proxy supplies a single client address', async () => {
+    const config = oidcConfig({ OAUTH_DCR_RATE_LIMIT_PER_MIN: '1' });
+    assert.equal(config.TRUST_PROXY_HOPS, 1);
+    const app = createAuthRoutes({ config, store: new InMemoryAuthStore() });
+    const register = (ip: string) => app.request('/oauth/register', {
+      method: 'POST',
+      headers: { 'x-forwarded-for': ip },
+      body: JSON.stringify({ redirect_uris: ['http://127.0.0.1:51234/callback'] }),
+    }, { incoming: { socket: { remoteAddress: '192.0.2.1' } } });
+
+    assert.equal((await register('203.0.113.10')).status, 201);
+    assert.equal((await register('203.0.113.10')).status, 429);
+    assert.equal((await register('203.0.113.11')).status, 201);
+  });
+
+  for (const hops of ['0', '2']) {
+    it(`uses socket-specific DCR limits when XFF is ignored or too short (hops: ${hops})`, async () => {
+      const config = oidcConfig({ TRUST_PROXY_HOPS: hops, OAUTH_DCR_RATE_LIMIT_PER_MIN: '1' });
+      const app = createAuthRoutes({ config, store: new InMemoryAuthStore() });
+      const register = (remoteAddress: string, forwarded?: string) => app.request('/oauth/register', {
+        method: 'POST',
+        headers: forwarded ? {
+          'x-forwarded-for': forwarded, 'x-real-ip': forwarded, 'cf-connecting-ip': forwarded,
+        } : {},
+        body: JSON.stringify({ redirect_uris: ['http://127.0.0.1:51234/callback'] }),
+      }, { incoming: { socket: { remoteAddress } } });
+
+      assert.equal((await register('192.0.2.1')).status, 201);
+      assert.equal((await register('192.0.2.1', '203.0.113.10')).status, 429);
+      assert.equal((await register('192.0.2.2', '203.0.113.10')).status, 201);
+    });
+  }
+
   it('enforces DCR redirect_uri allowlist, per-IP rate limiting, unused client cleanup, and connected-app revocation independent of web logout', async () => {
     const config = oidcConfig({ OAUTH_DCR_RATE_LIMIT_PER_MIN: '3' });
     const store = new InMemoryAuthStore();

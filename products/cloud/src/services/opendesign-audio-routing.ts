@@ -3,7 +3,7 @@
  */
 import { classifyAudioKind, isSfxModel, isSpeechModel } from '../../shared/audio-kind.ts';
 import type { Model } from '../../shared/gateway.ts';
-import { musicWireParameters } from '../../shared/generation-options.ts';
+import { modelDefaults, musicWireParameters } from '../../shared/generation-options.ts';
 import { GatewayError } from './model-gateway.ts';
 
 export function buildAudioSubmitRequest(input: {
@@ -19,7 +19,8 @@ export function buildAudioSubmitRequest(input: {
     classifyAudioKind(modelId, model.mode, undefined, model.label, model.audioKind) === 'speech';
 
   if (isSpeech) {
-    const { voice, ...speechOptions } = resolved;
+    // Speech needs a top-level voice before SDK preflight. Leave other defaults to the SDK.
+    const { voice = modelDefaults(model).voice, ...speechOptions } = resolved;
     if (typeof voice !== 'string' || !voice.trim()) {
       throw new GatewayError('invalid_request', 'Choose a provider voice ID in parameters.voice', {
         status: 400,
