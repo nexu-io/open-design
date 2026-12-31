@@ -129,7 +129,10 @@ export async function handleJoinOrClaimCommand(params: {
 
   const ownerClaim = isClaimableOwnerCode && channel.platform === 'feishu';
   const atomicBind = ownerClaim && store.bindFeishuOwner;
-  const claimed = atomicBind
+  const grant = channel.platform === 'feishu' && pairing.kind === 'collaborator_invite' && store.grantFeishuMember;
+  const claimed = grant
+    ? await grant(channel, pairing.id, 'used', event.senderId)
+    : atomicBind
     ? await atomicBind(channel, pairing.id, event.senderId)
     : store.claimPairing
     ? await store.claimPairing(channel.id, pairing.id, { platform: channel.platform, chatId: event.chatId })
@@ -156,7 +159,7 @@ export async function handleJoinOrClaimCommand(params: {
     return { handled: false, command: parsed.command, ignoredReason: 'pairing_already_claimed', replies };
   }
 
-  if (!atomicBind) {
+  if (!atomicBind && !grant) {
     const latestChannel = (await store.getByIdPublic(channel.id)) ?? channel;
     const nextAllowed = [...new Set([...latestChannel.config.allowedSenders, event.senderId])];
     const currentCollaborators = latestChannel.config.collaboratorSenders ?? [];
@@ -168,7 +171,7 @@ export async function handleJoinOrClaimCommand(params: {
       : pairing.role === 'owner'
         ? currentCollaborators.filter((senderId) => senderId !== event.senderId)
         : latestChannel.config.collaboratorSenders;
-    await store.update(owner, channel.id, {
+    const saved = await store.update(owner, channel.id, {
       expectedConfig: latestChannel.config,
       config: {
         ...latestChannel.config,
@@ -177,6 +180,7 @@ export async function handleJoinOrClaimCommand(params: {
         ...(nextCollaborators !== undefined ? { collaboratorSenders: nextCollaborators } : {}),
       },
     });
+    if (!saved) throw new Error('Channel changed during invite redemption');
   }
   if (ownerClaim) {
     await deps.coordinator.publishSync({ channelId: channel.id, action: 'reload' })
@@ -193,8 +197,8 @@ export async function handleJoinOrClaimCommand(params: {
     statusLabel: copy.joinSuccessStatus,
     cardTone: 'done',
     text: ownerClaim
-      ? (isZh ? '你已成为这个 Odi 的拥有者。发布申请和扣费明细会私聊发给你。'
-        : 'You are now the owner of this Odi. Publication requests and charge receipts will arrive here.')
+      ? (isZh ? '你已成为这个 Odi 的拥有者。'
+        : 'You are now the owner of this Odi.')
       : copy.joinSuccessText,
     footer: ownerClaim ? undefined : copy.joinSuccessFooter,
     brandPortals: buildOpenDesignStudioPortals(publicOrigin, isZh, deps.mergedSiteBase),
@@ -367,6 +371,7 @@ export async function handleChannelSlashCommand(params: {
       text,
       links: chat
         ? formatArtifactsLinks(chat, publicOrigin, previewOrigin, isZh, deps.mergedSiteBase)
+          .filter(link => channel.platform !== 'feishu' || event.chatType !== 'group' || !link.url.includes('/agent/'))
         : undefined,
       brandPortals: buildOpenDesignMinimalPortals(isZh, deps.mergedSiteBase),
       contextMeta: event.contextMeta,
@@ -533,10 +538,11 @@ export async function handleChannelSlashCommand(params: {
       lines.push('', formatChannelTemplate(copy.inviteWorkspaceLine, { workspaceName: wsInfo.workspaceName }));
     }
     const links: OutboundLinkItem[] = [];
-    if (wsInfo.consoleUrl && /^https?:\/\//i.test(wsInfo.consoleUrl)) {
+    const privateLinks = channel.platform !== 'feishu' || event.chatType !== 'group';
+    if (privateLinks && wsInfo.consoleUrl && /^https?:\/\//i.test(wsInfo.consoleUrl)) {
       links.push({ label: copy.inviteManageMembers, url: wsInfo.consoleUrl });
     }
-    if (existingSession) {
+    if (privateLinks && existingSession) {
       const origin = publicOrigin.replace(/\/+$/, '');
       const isPersonal = existingSession.superAgentChatId === PERSONAL_AGENT_SESSION_ID;
       links.push({

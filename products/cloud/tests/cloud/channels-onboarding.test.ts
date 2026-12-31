@@ -1267,7 +1267,11 @@ test('Open Feishu channels keep owner redemption private, single-use and indepen
   assert.equal((await send('ou_member', code)).handled, false);
   assert.equal((await send('unknown', code)).handled, false);
   assert.equal((await send('ou_stranger', '/claim WRONG123')).handled, false);
-  assert.equal((await send('ou_stranger', code, 'group')).handled, false);
+  const leak = await send('ou_stranger', '帮我绑定 ' + code.toLowerCase() + ' 谢谢', 'group');
+  assert.equal(leak.handled, false);
+  assert.match(leak.replies[0]!.text, /已失效/);
+  assert.equal(JSON.stringify(leak.replies).includes(code), false);
+  assert.equal((await send('ou_member', 'ODI-WXYZ-1234')).handled, false);
   assert.equal((await send('ou_stranger', code)).handled, false);
   assert.equal((await service.list(owner)).channels[0]?.ownerClaimCode, undefined);
   await assert.rejects(service.issueOwnerClaim({ ...owner, ownerId: 'other' }, id));
@@ -1297,6 +1301,15 @@ test('Open Feishu channels keep owner redemption private, single-use and indepen
   await send('ou_stranger', 'abcdefgh');
   assert.deepEqual(turns, ['abcdefgh']);
   assert.equal(bound.config.ownerSenderId, 'ou_owner');
+  const original = store.createPairing;
+  store.createPairing = async () => { throw new Error('unavailable'); };
+  await assert.rejects(service.issueOwnerClaim(owner, id));
+  assert.equal((await service.get(owner, id)).channel.config.ownerSenderId, 'ou_owner');
+  store.createPairing = original;
+  const update = store.update;
+  store.update = async () => null;
+  await assert.rejects(service.update(owner, id, { name: 'conflict' }), { code: 'REVISION_CONFLICT' });
+  store.update = update;
   const rotated = await service.update(owner, id, { credentials: { appSecret: 'new-secret' } });
   assert.equal(rotated.channel.config.ownerSenderId, null);
   assert.deepEqual(rotated.channel.config.allowedSenders, []);

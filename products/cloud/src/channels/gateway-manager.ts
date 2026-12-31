@@ -307,7 +307,11 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
               || (fresh.botIdentity?.botId && event.senderId === fresh.botIdentity.botId)
             ) return;
             // Invalidate leaked owner codes even when the chat has no concurrency slots.
-            if (event.chatType === 'group' && await interceptOwnerCode(store, fresh, event)) return;
+            if (fresh.platform === 'feishu' && event.chatType === 'group'
+              && (/ODI-[A-Z0-9]{4}-[A-Z0-9]{4}/i.test(event.text) || await interceptOwnerCode(store, fresh, event))) {
+              await router.handleInbound(fresh, event);
+              return;
+            }
             const command = event.text.trim().toLowerCase().split(/\s+/, 1)[0];
             const isControlCommand = new Set(['/new', '/compact', '/reset', '/help', '/status']).has(command);
             if (!isControlCommand && !(await allowInbound({ ...event, workspaceId: fresh.workspaceId }))) {

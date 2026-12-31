@@ -1039,6 +1039,67 @@ test('gateway manager cancels in-flight channel starts on stop or reload without
   }
 });
 
+test('Open Feishu DMs route only the verified owner to the personal agent', async () => {
+  const owner = { workspaceId: 'ws-test-1', ownerId: 'owner-1' };
+  const channel = makeTestChannel({
+    config: normalizeChannelConfig('feishu', {
+      accessPolicy: 'open', ownerSenderId: 'ou_owner',
+      allowedSenders: ['ou_owner'],
+      collaboratorSenders: [],
+      groupPolicy: 'mention',
+      routingMode: 'personal_agent',
+    }),
+  });
+  const store = makeMemoryChannelStore([channel]);
+  const coordinator = createLocalChannelCoordinator();
+  const personalAgentTurns: string[] = [];
+  const directTurns: string[] = [];
+  const okFeishuFetch: typeof fetch = async () =>
+    new Response(JSON.stringify({ code: 0, tenant_access_token: 'tok-test', expire: 7200, data: { message_id: 'om_pair_1' } }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+  const router = createChannelRouter({
+    store,
+    coordinator,
+    runner: {
+      ...makeStubRunner(),
+      runTurn: async (_o, input) => {
+        directTurns.push(input.text);
+        return {
+          chatId: 'sa-direct-1',
+          state: 'idle',
+          assistantText: 'Direct reply',
+          artifacts: [],
+          approvals: [],
+        };
+      },
+    },
+    personalAgent: {
+      handleChannelTurn: async (_o, input) => {
+        personalAgentTurns.push(input.text);
+        return {
+          handled: true,
+          replyText: 'Odi reply',
+          command: null,
+        };
+      },
+    },
+    publicOrigin: 'https://cloud.example.test',
+    fetchImpl: okFeishuFetch,
+  });
+
+  for (const senderId of ['ou_owner', 'ou_member']) {
+    await router.handleInbound(channel, {
+      channelId: channel.id, platform: 'feishu', eventId: senderId, chatId: senderId,
+      threadKey: senderId, senderId, chatType: 'dm', isMentioned: true, text: 'hello ' + senderId,
+    });
+  }
+  assert.deepEqual(personalAgentTurns, ['hello ou_owner']);
+  assert.deepEqual(directTurns, ['hello ou_member']);
+});
+
 test('Feishu pairing approval grants only collaborator access, even to the first sender', async () => {
   const owner = { workspaceId: 'ws-test-1', ownerId: 'owner-1' };
   const channel = makeTestChannel({

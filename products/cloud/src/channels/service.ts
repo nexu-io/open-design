@@ -168,7 +168,7 @@ export function createChannelService(deps: ChannelServiceDeps) {
     }
   }
 
-  async function expireUnboundOwnerClaimCodes(channelId: string): Promise<void> {
+  async function expireUnboundOwnerClaimCodes(channelId: string, exceptCode?: string): Promise<void> {
     if (typeof store.listPairings !== 'function' || typeof store.updatePairingStatus !== 'function') {
       return;
     }
@@ -177,7 +177,7 @@ export function createChannelService(deps: ChannelServiceDeps) {
       const stale = pairings.filter(
         (p) =>
           p.kind === 'pairing_request'
-          && p.role === 'owner'
+          && p.role === 'owner' && p.code !== exceptCode
           && !p.externalSenderId
           && p.status === 'pending',
       );
@@ -461,6 +461,7 @@ export function createChannelService(deps: ChannelServiceDeps) {
           config: nextConfig,
           expectedConfig: current.config,
           invalidateClaims: resetOwner ? 'all' : undefined,
+          issueOwnerCodeTtlMs: resetOwner ? OWNER_CLAIM_TTL_MS : undefined,
           ...(mergedCreds ? { credentials: mergedCreds, botIdentity: nextBotIdentity } : {}),
           ...(nextBotUniqueKey !== undefined ? { botUniqueKey: nextBotUniqueKey } : {}),
           ...(shouldResetRuntimeError
@@ -471,14 +472,17 @@ export function createChannelService(deps: ChannelServiceDeps) {
         await handleUniqueBotRaceError(error, owner, current.platform, effectiveCreds, nextBotIdentity, id);
         throw error;
       }
-      if (!updated) throw new CloudError('NOT_FOUND', 'Channel not found.', { status: 404 });
+      if (!updated) {
+        await requireOwned(owner, id);
+        throw new CloudError('REVISION_CONFLICT', 'Channel changed. Refresh and retry.', { status: 409 });
+      }
 
       if ((updated.platform !== 'feishu' && updated.config.accessPolicy !== 'pairing') || hasBoundChannelOwner(updated.config)) {
         await expireUnboundOwnerClaimCodes(updated.id);
       }
 
       if (resetOwner && !store.ensureFeishuOwnerCode) await expireUnboundOwnerClaimCodes(id);
-      let ownerClaim = resetOwner ? await ensureOwnerClaimCode(updated) : await findActiveOwnerClaimCode(updated);
+      let ownerClaim = resetOwner && !store.ensureFeishuOwnerCode ? await ensureOwnerClaimCode(updated) : await findActiveOwnerClaimCode(updated);
       if (
         !ownerClaim
         && updated.platform !== 'feishu'
@@ -703,10 +707,14 @@ export function createChannelService(deps: ChannelServiceDeps) {
       if (current.platform !== 'feishu') throw new CloudError('INVALID_ARGUMENT', 'Feishu only.', { status: 400 });
       const config = { ...current.config, ownerSenderId: null,
         allowedSenders: current.config.allowedSenders.filter(sender => !isBoundChannelOwner(current.config, sender)) };
-      const updated = await store.update(owner, id, { config, expectedConfig: current.config, invalidateClaims: 'owner' });
+      const pending = store.ensureFeishuOwnerCode ? null : await ensureOwnerClaimCode({ ...current, config });
+      if (!store.ensureFeishuOwnerCode && !pending) throw new CloudError('REVISION_CONFLICT', 'Could not issue a new owner code.', { status: 409 });
+      const updated = await store.update(owner, id, {
+        config, expectedConfig: current.config, invalidateClaims: 'owner', issueOwnerCodeTtlMs: OWNER_CLAIM_TTL_MS,
+      });
       if (!updated) throw new CloudError('REVISION_CONFLICT', 'Channel changed.', { status: 409 });
-      if (!store.ensureFeishuOwnerCode) await expireUnboundOwnerClaimCodes(id);
-      const code = await ensureOwnerClaimCode(updated);
+      if (pending) await expireUnboundOwnerClaimCodes(id, pending.code);
+      const code = pending ?? await findActiveOwnerClaimCode(updated);
       await coordinator.publishSync({ channelId: id, action: updated.enabled ? 'reload' : 'stop' });
       if (!code) throw new CloudError('REVISION_CONFLICT', 'Could not issue a new owner code.', { status: 409 });
       return { channel: summarizeChannel(updated, code, updated.workspaceName) };
@@ -826,7 +834,10 @@ export function createChannelService(deps: ChannelServiceDeps) {
         throw new CloudError('REVISION_CONFLICT', 'Owner binding is unavailable.', { status: 409 });
       }
       const nextStatus = approved ? 'approved' : 'rejected';
-      const updatedPairing = await store.updatePairingStatus(id, pairingId, nextStatus);
+      const grant = approved && channel.platform === 'feishu' && pairing.externalSenderId && store.grantFeishuMember;
+      const updatedPairing = grant
+        ? await grant(channel, pairingId, 'approved', pairing.externalSenderId!)
+        : await store.updatePairingStatus(id, pairingId, nextStatus);
       if (!updatedPairing) {
         const latest = await store.findPairingById(id, pairingId).catch(() => {
           // fail-open: fall back to conflict response if post-race re-read fails.
@@ -865,8 +876,8 @@ export function createChannelService(deps: ChannelServiceDeps) {
         );
       }
       recordChannelPairing({ platform: channel.platform, outcome: approved ? 'confirmed' : 'failed' });
-      let updatedChannel = channel;
-      if (approved && pairing.externalSenderId) {
+      let updatedChannel = grant ? await requireOwned(owner, id) : channel;
+      if (!grant && approved && pairing.externalSenderId) {
         const latestChannel = (await store.getByOwner(owner, id)) ?? channel;
         const currentCollaborators = latestChannel.config.collaboratorSenders ?? [];
         const hasExistingOwner = hasBoundChannelOwner(latestChannel.config);
@@ -885,7 +896,8 @@ export function createChannelService(deps: ChannelServiceDeps) {
             collaboratorSenders: nextCollaborators,
           },
         });
-        if (saved) updatedChannel = saved;
+        if (!saved) throw new CloudError('REVISION_CONFLICT', 'Channel changed.', { status: 409 });
+        updatedChannel = saved;
         if (promoteToOwner) {
           await expireUnboundOwnerClaimCodes(updatedChannel.id);
         }
