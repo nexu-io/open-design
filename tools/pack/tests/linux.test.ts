@@ -60,6 +60,7 @@ import {
   createLinuxDesktopLaunchEnv,
   inspectPackedLinuxApp,
   LINUX_APPIMAGE_EXECUTABLE_ARGS,
+  LINUX_APP_BUILDER_ICON,
   matchesAppImageProcess,
   renderDesktopTemplate,
   renderLinuxAppImageAppRun,
@@ -642,6 +643,23 @@ MimeType=x-scheme-handler/od;
       iconName: "open-design-ns",
     });
     expect(out).toContain("MimeType=x-scheme-handler/od;");
+  });
+});
+
+describe("LINUX_APP_BUILDER_ICON", () => {
+  // electron-builder installs a lone PNG into hicolor/<width>x<height>/apps,
+  // and icon lookup only searches the sizes hicolor's index.theme declares.
+  // 512x512 is the largest declared size; the 1024x1024 source icon installed
+  // into hicolor/1024x1024/apps and the packaged menu entry rendered without
+  // an icon (#8588).
+  it("is 512x512 so packaged builds install it where icon lookup searches", async () => {
+    const png = await readFile(LINUX_APP_BUILDER_ICON);
+
+    expect(png.subarray(12, 16).toString("ascii")).toBe("IHDR");
+    expect({ width: png.readUInt32BE(16), height: png.readUInt32BE(20) }).toEqual({
+      width: 512,
+      height: 512,
+    });
   });
 });
 
