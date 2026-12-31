@@ -4,6 +4,7 @@ import { parseLocalizedModelHubPath } from '../../shared/localized-model-hub.ts'
 import { scenarioDefinitions } from '../../shared/scenarios.ts';
 import { isNotFoundSpaPath, isPricingRedirectPath, spaPathnameToSearch } from '../../shared/spa-routes.ts';
 import { findLandingScene, findMediaStudio, findTechniqueStudio } from '../../shared/studio-catalog.ts';
+import { landingLocaleToStudioLocale } from '../../shared/studio-locale.ts';
 import { workspacePageName } from '../../shared/workspace-page-name.ts';
 
 export type RoutePreloadKey =
@@ -27,6 +28,7 @@ export type RoutePreloadEntry = {
 };
 
 export type RoutePreloadManifest = Partial<Record<RoutePreloadKey, RoutePreloadEntry>> & {
+  messageIndex?: { meta?: string; coreKeys?: string };
   locales?: Record<string, Record<string, string>>;
 };
 
@@ -324,10 +326,14 @@ export function renderRoutePreloadHints(
   const htmlRoute = options?.pathname ? parseLocalizedHtmlCommunityPath(options.pathname) : null;
   const pathLocale = (options?.pathname ? parseLocalizedModelHubPath(options.pathname)?.locale : undefined)
     ?? (htmlRoute?.explicitLocalePrefix ? htmlRoute.locale : undefined);
-  const locale = pathLocale !== undefined
-    ? (pathLocale === 'en' ? null : pathLocale)
-    : resolvePreloadLocale(options?.acceptLanguage);
-  const localeMap = locale ? manifest.locales?.[locale] : undefined;
+  const locale = pathLocale
+    ?? landingLocaleToStudioLocale(options?.query?.get('od_locale'))
+    ?? landingLocaleToStudioLocale(options?.query?.get('locale'))
+    ?? resolvePreloadLocale(options?.acceptLanguage)
+    ?? 'en';
+  addModulePreload(manifest.messageIndex?.meta);
+  if (locale === 'en') addModulePreload(manifest.messageIndex?.coreKeys);
+  const localeMap = locale === 'en' ? undefined : manifest.locales?.[locale];
   if (localeMap) {
     const namespaces = options?.pathname
       ? resolvePreloadLocaleNamespaces(options.pathname, options.query, { opendesignCloud: options.opendesignCloud })
