@@ -4,7 +4,7 @@ import { Select } from '../components/ui/Select';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
-import { Modal } from 'open-design-ui/modal';
+import { StudioModal } from '../components/ui/StudioModal';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useI18n } from '../i18n/I18n';
 import { newTrackingId } from '../motion/reporting';
@@ -96,7 +96,7 @@ function ModelThumbnail({ model, preview, audioPlaying, onToggleAudio }: {
         {t('Preview image')}
       </Button>
       {previewOpen && (
-        <Modal
+        <StudioModal
           open
           onOpenChange={setPreviewOpen}
           title={model.title}
@@ -114,7 +114,7 @@ function ModelThumbnail({ model, preview, audioPlaying, onToggleAudio }: {
             </div>
             <div className="om-sa-lightbox-stage"><img className="om-sa-lightbox-img" src={model.thumbnailUrl} alt={model.title} /></div>
           </div>
-        </Modal>
+        </StudioModal>
       )}
     </>}
   </div>;

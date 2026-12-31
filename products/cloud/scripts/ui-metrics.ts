@@ -206,6 +206,13 @@ const ADAPTER_SPECS: AdapterSpec[] = [
     displayName: 'ContextMenu',
   },
   {
+    file: 'studio/src/components/ui/StudioModal.tsx',
+    exportName: 'StudioModal',
+    family: 'modal',
+    backing: [{ module: 'open-design-ui/modal', exportName: 'Modal' }],
+    displayName: 'StudioModal',
+  },
+  {
     file: 'packages/opentv-studio/web/src/components/modals/ModalDialog.tsx',
     exportName: 'ModalDialog',
     family: 'modal',

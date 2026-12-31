@@ -15,7 +15,7 @@ import { currentGameUrl, gameArtifactPath, replaceGameUrl } from '../gameHostBou
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { flushSync } from 'react-dom';
 import { Button } from 'open-design-ui/button';
-import { Modal } from 'open-design-ui/modal';
+import { StudioModal } from '../components/ui/StudioModal';
 import { Suspense, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { LOCAL_DIRECT_RUNTIME_ID, PILOT_AGENT_ID, PILOT_RUNTIME_ID, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import { hostAppLabel, pickDefaultAgent } from '../../../shared/host-default-agent';
@@ -5107,7 +5107,7 @@ export function SuperAgentWorkspace({
 
       {/* Release the modal focus and pointer handling as soon as the drawer closes. */}
       {!usesGlobalSidebar && sidebarAsDrawer && sidebarOpen && (
-        <Modal
+        <StudioModal
           open
           onOpenChange={setSidebarOpen}
           title={t('Conversations')}
@@ -5122,7 +5122,7 @@ export function SuperAgentWorkspace({
           >
             {sidebarNode}
           </div>
-        </Modal>
+        </StudioModal>
       )}
 
         <div className="om-sa-center-slot" style={effectiveViewerOpen && viewerExpanded ? { display: 'none' } : undefined}>
@@ -5381,7 +5381,7 @@ export function SuperAgentWorkspace({
       )}
 
       {recovery.text && active && (
-        <Modal
+        <StudioModal
           open
           size="md"
           className="translate-none om-sa-feedback-dialog"
@@ -5396,7 +5396,7 @@ export function SuperAgentWorkspace({
           }
         >
           <textarea className="om-sa-feedback-input" rows={8} aria-label={t('Code')} value={recovery.text} readOnly />
-        </Modal>
+        </StudioModal>
       )}
       {effectiveViewerOpen && (
         <div
@@ -5542,7 +5542,7 @@ export function SuperAgentWorkspace({
         </Suspense>
       )}
 
-      <Modal
+      <StudioModal
         open={feedbackOpen}
         onOpenChange={setFeedbackOpen}
         size="md"
@@ -5633,7 +5633,7 @@ export function SuperAgentWorkspace({
             </div>
           </div>
         </div>
-      </Modal>
+      </StudioModal>
     </main>
     </SessionActionsInViewer.Provider>
   );

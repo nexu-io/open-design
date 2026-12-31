@@ -1,5 +1,5 @@
 import { Button } from 'open-design-ui/button';
-import { Modal } from 'open-design-ui/modal';
+import { StudioModal } from '../components/ui/StudioModal';
 import {
   useCallback,
   useEffect,
@@ -393,7 +393,7 @@ export function MediaPreviewLightbox({
     : undefined;
 
   return (
-    <Modal
+    <StudioModal
       open={open}
       onOpenChange={onOpenChange}
       title={activeItem.title}
@@ -577,6 +577,6 @@ export function MediaPreviewLightbox({
             ) : null}
           </div>
       </div>
-    </Modal>
+    </StudioModal>
   );
 }

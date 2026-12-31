@@ -1,5 +1,5 @@
 import { Button } from 'open-design-ui/button';
-import { Modal } from 'open-design-ui/modal';
+import { StudioModal } from '../components/ui/StudioModal';
 import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import {
   useCallback, useEffect, useLayoutEffect,
@@ -1030,7 +1030,7 @@ export function SupportingAssetLightbox({
   const metaLine = metaParts.join(' · ');
 
   return (
-    <Modal
+    <StudioModal
       open
       title={artifact.title}
       labels={{ close: t('Dismiss') }}
@@ -1166,7 +1166,7 @@ export function SupportingAssetLightbox({
             )}
           </div>
       </div>
-    </Modal>
+    </StudioModal>
   );
 }
 

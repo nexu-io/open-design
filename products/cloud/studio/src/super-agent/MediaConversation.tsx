@@ -1,5 +1,5 @@
 import { Button } from 'open-design-ui/button';
-import { Modal } from 'open-design-ui/modal';
+import { StudioModal } from '../components/ui/StudioModal';
 import { Slider } from 'open-design-ui/slider';
 import { Activity, useLayoutEffect, useRef, useState, type ReactEventHandler, type ReactNode } from 'react';
 import { assetMediaUrl } from '../../../shared/asset-library';
@@ -39,7 +39,7 @@ function ImageResult({ src, alt, downloadLabel, onLoad }: {
     <Button type="button" variant="plain" className="mc-preview-trigger" aria-label={t('Preview image')} onClick={() => setPreviewOpen(true)}>
       <img src={src} alt={alt} onLoad={onLoad} />
     </Button>
-    <Modal
+    <StudioModal
       open={previewOpen}
       onOpenChange={setPreviewOpen}
       title={t('Preview image')}
@@ -65,7 +65,7 @@ function ImageResult({ src, alt, downloadLabel, onLoad }: {
           />
         </div>
       </div>
-    </Modal>
+    </StudioModal>
   </>;
 }
 
