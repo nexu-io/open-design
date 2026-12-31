@@ -18,6 +18,17 @@ describe('summarizeProjectNameFromPrompt', () => {
     ).toBe('Settings Page Managing Desktop Pets');
   });
 
+  it.each([
+    ['Create Analytics Dashboard', 'Analytics Dashboard'],
+    ['Build Android app', 'Android App'],
+    ['Create theme browser', 'Theme Browser'],
+    ['Create Apple pie', 'Apple Pie'],
+    ['Build an Android app', 'Android App'],
+    ['Design this settings page', 'Settings Page'],
+  ])('preserves whole words when summarizing %s', (prompt, expected) => {
+    expect(summarizeProjectNameFromPrompt(prompt)).toBe(expected);
+  });
+
   it('summarizes turn-this-into prompts by the requested artifact', () => {
     expect(
       summarizeProjectNameFromPrompt(
