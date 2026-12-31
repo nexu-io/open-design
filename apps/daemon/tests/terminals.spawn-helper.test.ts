@@ -49,3 +49,26 @@ describeIfHelper('terminal spawn-helper executable repair', () => {
     }
   });
 });
+
+/**
+ * Linux has no spawn-helper and node-pty ships no linux prebuild, so the
+ * suite above always skips there. A source install only gets a working
+ * `pty.node` when pnpm is allowed to run node-pty's build script
+ * (`onlyBuiltDependencies`); this case fails loudly when it was not.
+ */
+describe.runIf(process.platform === 'linux')('terminal PTY on Linux', () => {
+  it('spawns a PTY from the locally built node-pty addon', async () => {
+    const terminals = createTerminalService();
+    const session = await terminals.create({
+      projectId: 'p-linux-pty',
+      cwd: process.cwd(),
+    });
+
+    try {
+      expect(session.status).toBe('running');
+      expect(typeof session.pty.pid).toBe('number');
+    } finally {
+      terminals.kill(session, 'SIGTERM');
+    }
+  });
+});
