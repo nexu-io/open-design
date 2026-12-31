@@ -1705,8 +1705,26 @@ export async function searchProjectFiles(projectsRoot, projectId, query, opts = 
     }
     const lines = content.split('\n');
     for (let i = 0; i < lines.length; i++) {
-      if (re.test(lines[i])) {
-        const snippet = lines[i].length > 220 ? lines[i].slice(0, 220) + '…' : lines[i];
+      const line = lines[i];
+      const match = re.exec(line);
+      if (match) {
+        let snippet = line;
+        if (line.length > 220) {
+          // Reserve one of 221 UTF-16 units per ellipsis. Keep the old prefix
+          // when it fits, otherwise center the first hit or show its start.
+          const width = 219;
+          const length = match[0].length;
+          const context = Math.max(0, Math.floor((width - length) / 2));
+          let start = match.index + length <= 220
+            ? 0
+            : Math.min(match.index - context, line.length - 220);
+          let end = Math.min(line.length, start + (start === 0 ? 220 : width));
+          if (start === line.length - 220) end = line.length;
+          // Move cuts inward if they fall between a surrogate pair.
+          if (/[\uDC00-\uDFFF]/.test(line[start])) start++;
+          if (/[\uDC00-\uDFFF]/.test(line[end])) end--;
+          snippet = (start ? '…' : '') + line.slice(start, end) + (end < line.length ? '…' : '');
+        }
         matches.push({ file: f.name, line: i + 1, snippet });
         if (matches.length >= max) return matches;
       }
