@@ -21,6 +21,7 @@ import { isCloudFeatureEnabled, useCloudFeatureEnabled } from '../utils/cloudFea
 import { gameShellEnabled } from '../utils/gameShell';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { parseProjectIdFromHash } from '../utils/projectRouting';
+import { getStudioSaveSnapshot, subscribeStudioSaves, type StudioSaveSnapshot } from '../utils/studioSaveState';
 import { MotionLoading } from './MotionLoading';
 import { projectHref, sessionHref, type WorkspaceRoute } from './workspaceRouting';
 import isMobile from 'ismobilejs';
@@ -350,27 +351,44 @@ function WorkspaceFrameInner({ children, switchingProject = false, waitForSaves,
   });
   const navigationError = blockerError ?? workspace.navigationError;
   const navigationToast = useToast();
+  const { showToast: showNavigationToast } = navigationToast;
+  const reportedFailure = useRef<StudioSaveSnapshot | null>(null);
   useEffect(() => {
     if (!switchingProject || !projectId || !onNavigate) return;
     const target = location.href;
     let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
     // Release the navigation guard on timeout, leaving the writer and its draft alive.
     const fail = () => {
       if (cancelled || location.href !== target) return;
       cancelled = true;
+      // A rolled-back edit leaves the Not saved badge set. Report it once without
+      // clearing the badge or bypassing the editor's own guard on the next attempt.
+      reportedFailure.current = getStudioSaveSnapshot(projectId);
       const previous = sessionId ? sessionHref(sessionId, projectId) : projectHref(projectId);
       writeWorkspaceHistory(preservePresentation(previous, location.search), true);
-      navigationToast.showToast(t('Could not save the project. Resolve pending edits and try again.'), 'error', 'feedback');
+      showNavigationToast(t('Could not save the project. Resolve pending edits and try again.'), 'error', 'feedback');
     };
     const timeout = window.setTimeout(fail, 15_000);
-    void beforeViewChange().then(() => {
-      if (!cancelled && location.href === target) onNavigate(target);
-    }, fail);
+    // Ordered writes (including manual captions) can outlive the field and DOM drain.
+    const checkProjectSaves = () => {
+      if (cancelled || location.href !== target) return;
+      const snapshot = getStudioSaveSnapshot(projectId);
+      if (snapshot.pending) {
+        unsubscribe ??= subscribeStudioSaves(checkProjectSaves);
+        return;
+      }
+      if (snapshot.failed && snapshot !== reportedFailure.current) return fail();
+      cancelled = true;
+      onNavigate(target);
+    };
+    void beforeViewChange().then(checkProjectSaves, fail);
     return () => {
       cancelled = true;
+      unsubscribe?.();
       window.clearTimeout(timeout);
     };
-  }, [switchingProject, routerLocation, projectId, sessionId, beforeViewChange, onNavigate, navigationToast.showToast, t]);
+  }, [switchingProject, routerLocation, projectId, sessionId, beforeViewChange, onNavigate, showNavigationToast, t]);
   useEffect(() => {
     if (!navigationError) return;
     const id = navigationToast.showToast(navigationError.message, 'error', 'feedback');
