@@ -1369,11 +1369,11 @@ describe('buildTracePayload', () => {
   it('promotes model + reasoning to first-class generation fields', () => {
     const batch = buildTracePayload(
       makeCtx({
-        turn: { model: 'claude-sonnet-4-5', reasoning: 'high' },
+        turn: { model: 'claude-sonnet-5-6', reasoning: 'high' },
       }),
     );
     const gen = bodyOf(batch, 'generation-create', 'llm');
-    expect(gen.model).toBe('claude-sonnet-4-5');
+    expect(gen.model).toBe('claude-sonnet-5-6');
     expect(gen.modelParameters).toEqual({ reasoning: 'high' });
   });
 
@@ -1404,7 +1404,7 @@ describe('buildTracePayload', () => {
             user_action: 'retry',
           },
         },
-        turn: { model: 'claude-sonnet-4-5', skillId: 'landing-page' },
+        turn: { model: 'claude-sonnet-5-6', skillId: 'landing-page' },
         runtime: {
           os: 'linux',
           arch: 'x64',
@@ -1421,7 +1421,7 @@ describe('buildTracePayload', () => {
     );
     const trace = (batch[0] as any).body;
     const m = trace.metadata;
-    expect(m.model).toBe('claude-sonnet-4-5');
+    expect(m.model).toBe('claude-sonnet-5-6');
     expect(m.skillId).toBe('landing-page');
     expect(m.os).toBe('linux');
     expect(m.arch).toBe('x64');

@@ -35,7 +35,7 @@ const VISUAL_CONFIG = {
   mode: 'daemon',
   apiKey: '',
   baseUrl: 'https://api.anthropic.com',
-  model: 'claude-sonnet-4-5',
+  model: 'claude-sonnet-5-6',
   agentId: 'mock',
   skillId: null,
   designSystemId: null,
@@ -77,7 +77,7 @@ export const VISUAL_CLI_AGENTS = [
       { id: 'haiku-alias', label: 'Haiku (alias)' },
       { id: 'sonnet-nightly', label: 'Sonnet Nightly' },
       { id: 'opus-nightly', label: 'Opus Nightly' },
-      { id: 'sonnet-4.5', label: 'Sonnet 4.5' },
+      { id: 'sonnet-5.6', label: 'Sonnet 5.6' },
       { id: 'opus-4.5', label: 'Opus 4.5' },
     ],
   },
@@ -326,7 +326,7 @@ export async function configureVisualPage(page: Page, options: VisualPageOptions
         models: [
           { id: 'gpt-4o', label: 'GPT-4o' },
           { id: 'gpt-4o-mini', label: 'GPT-4o mini' },
-          { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' },
+          { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
         ],
       },
     });

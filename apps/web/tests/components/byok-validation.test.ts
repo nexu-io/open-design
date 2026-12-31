@@ -96,7 +96,7 @@ describe('BYOK draft validation', () => {
     const anthropic = validateByokDraft('anthropic', {
       apiKey: 'sk-openai-key',
       baseUrl: 'https://api.anthropic.com',
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-6',
     });
     expect(anthropic.ok).toBe(false);
     expect(anthropic.issues).toEqual(
@@ -186,7 +186,7 @@ describe('BYOK draft validation', () => {
     const withoutHint = validateByokDraft('anthropic', {
       apiKey: 'sk-openai-key',
       baseUrl: 'https://api.anthropic.comsssss',
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-6',
     });
     expect(withoutHint.issues).not.toEqual(
       expect.arrayContaining([
@@ -202,7 +202,7 @@ describe('BYOK draft validation', () => {
       {
         apiKey: 'sk-openai-key',
         baseUrl: 'https://api.anthropic.comsssss',
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-5-6',
       },
       { keyValidationBaseUrl: 'https://api.anthropic.com' },
     );

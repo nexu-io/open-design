@@ -228,7 +228,7 @@ test('[P0] @critical onboarding Local CLI card lets the user pick an agent model
       { id: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash' },
       { id: 'glm-5', label: 'GLM 5' },
       { id: 'qwen3-235b', label: 'Qwen3 235B' },
-      { id: 'claude-sonnet-4.5', label: 'Claude Sonnet 4.5' },
+      { id: 'claude-sonnet-5.6', label: 'Claude Sonnet 5.6' },
       { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
       { id: 'kimi-k2.6', label: 'Kimi K2.6' },
     ],
@@ -564,7 +564,7 @@ test('[P0] completed BYOK setup stays usable while the unrelated Cloud session i
     mode: 'api',
     apiKey: 'persisted-byok-key',
     baseUrl: 'https://api.anthropic.com',
-    model: 'claude-sonnet-4-5',
+    model: 'claude-sonnet-5-6',
     agentId: null,
     onboardingCompleted: true,
   } satisfies Partial<OnboardingConfig>);
@@ -583,7 +583,7 @@ test('[P0] completed BYOK setup stays usable while the unrelated Cloud session i
     mode: 'api',
     apiKey: 'persisted-byok-key',
     baseUrl: 'https://api.anthropic.com',
-    model: 'claude-sonnet-4-5',
+    model: 'claude-sonnet-5-6',
     onboardingCompleted: true,
   });
 });
@@ -904,7 +904,7 @@ test('[P0] @critical onboarding BYOK path can fetch models, test the provider, a
         kind: 'success',
         latencyMs: 14,
         models: [
-          { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' },
+          { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
           { id: 'claude-opus-4-8', label: 'Claude Opus 4.8' },
         ],
       },
@@ -962,7 +962,7 @@ test('[P0] onboarding BYOK Continue tests the configuration and retries after fa
         ok: true,
         kind: 'success',
         latencyMs: 14,
-        models: [{ id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' }],
+        models: [{ id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' }],
       },
     });
   });
@@ -973,7 +973,7 @@ test('[P0] onboarding BYOK Continue tests the configuration and retries after fa
             ok: true,
             kind: 'success',
             latencyMs: 18,
-            model: 'claude-sonnet-4-5',
+            model: 'claude-sonnet-5-6',
             sample: 'Connected',
           }
         : {
@@ -999,7 +999,7 @@ test('[P0] onboarding BYOK Continue tests the configuration and retries after fa
   await fillInlineField(page, 'Base URL', 'https://api.anthropic.com');
   await page.getByRole('button', { name: /Fetch models/i }).click();
   await expect(page.getByText(/Fetched 1 model/)).toBeVisible();
-  await selectOnboardingOption(byokPanel, 'Model', 'Claude Sonnet 4.5');
+  await selectOnboardingOption(byokPanel, 'Model', 'Claude Sonnet 5.6');
   await expect(continueButton).not.toHaveAttribute('aria-disabled', 'true');
 
   await continueButton.click();
@@ -1047,7 +1047,7 @@ test('[P0] onboarding BYOK path supports Anthropic model selection and API key v
 
   await fillInlineField(page, 'Base URL', 'https://api.anthropic.com');
   const byokPanel = onboardingByokPanel(page);
-  await selectOnboardingOption(byokPanel, 'Model', 'claude-sonnet-4-5');
+  await selectOnboardingOption(byokPanel, 'Model', 'claude-sonnet-5-6');
   await page.getByRole('button', { name: /^Test$/i }).click();
   await expectConnectionSuccess(page);
 
@@ -1056,7 +1056,7 @@ test('[P0] onboarding BYOK path supports Anthropic model selection and API key v
     protocol: 'anthropic',
     apiKey: 'anthropic-test-key',
     baseUrl: 'https://api.anthropic.com',
-    model: 'claude-sonnet-4-5',
+    model: 'claude-sonnet-5-6',
   });
 
   await page.getByRole('button', { name: /^Continue$/i }).click();
@@ -1066,7 +1066,7 @@ test('[P0] onboarding BYOK path supports Anthropic model selection and API key v
     apiProtocol: 'anthropic',
     apiKey: 'anthropic-test-key',
     baseUrl: 'https://api.anthropic.com',
-    model: 'claude-sonnet-4-5',
+    model: 'claude-sonnet-5-6',
     onboardingCompleted: true,
   });
 });
@@ -1083,7 +1083,7 @@ test('[P0] onboarding BYOK successful test is invalidated when connection settin
         ok: true,
         kind: 'success',
         latencyMs: 11,
-        models: [{ id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' }],
+        models: [{ id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' }],
       },
     });
   });
@@ -1093,7 +1093,7 @@ test('[P0] onboarding BYOK successful test is invalidated when connection settin
         ok: true,
         kind: 'success',
         latencyMs: 16,
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-5-6',
         sample: 'Connected',
       },
     });
@@ -1110,7 +1110,7 @@ test('[P0] onboarding BYOK successful test is invalidated when connection settin
   await fillInlineField(page, 'Base URL', 'https://api.anthropic.com');
   await page.getByRole('button', { name: /Fetch models/i }).click();
   await expect(page.getByText(/Fetched 1 model/)).toBeVisible();
-  await selectOnboardingOption(byokPanel, 'Model', 'Claude Sonnet 4.5');
+  await selectOnboardingOption(byokPanel, 'Model', 'Claude Sonnet 5.6');
   await page.getByRole('button', { name: /^Test$/i }).click();
   await expectConnectionSuccess(page);
   await expect(continueButton).not.toHaveAttribute('aria-disabled', 'true');
@@ -1136,7 +1136,7 @@ test('[P0] onboarding BYOK successful test is invalidated when Base URL or model
         kind: 'success',
         latencyMs: 12,
         models: [
-          { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' },
+          { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
           { id: 'claude-opus-4-8', label: 'Claude Opus 4.8' },
         ],
       },
@@ -1148,7 +1148,7 @@ test('[P0] onboarding BYOK successful test is invalidated when Base URL or model
         ok: true,
         kind: 'success',
         latencyMs: 17,
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-5-6',
         sample: 'Connected',
       },
     });
@@ -1168,7 +1168,7 @@ test('[P0] onboarding BYOK successful test is invalidated when Base URL or model
   // status and (after the test below) the connection status share role=status,
   // so a bare getByRole('status') would be ambiguous on later assertions.
   await expect(page.getByText(/Fetched 2 models/)).toBeVisible();
-  await selectOnboardingOption(byokPanel, 'Model', 'Claude Sonnet 4.5');
+  await selectOnboardingOption(byokPanel, 'Model', 'Claude Sonnet 5.6');
   await page.getByRole('button', { name: /^Test$/i }).click();
   await expectConnectionSuccess(page);
   await expect(continueButton).not.toHaveAttribute('aria-disabled', 'true');

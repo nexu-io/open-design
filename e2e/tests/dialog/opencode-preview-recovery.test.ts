@@ -69,7 +69,7 @@ if (args[0] === '--version' && existsSync(${JSON.stringify(unavailable)})) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         await writeFile(env.OPENCODE_CONFIG!, JSON.stringify({
-          model: 'anthropic/claude-sonnet-4-5', small_model: 'anthropic/claude-sonnet-4-5',
+          model: 'anthropic/claude-sonnet-5-6', small_model: 'anthropic/claude-sonnet-5-6',
           enabled_providers: ['anthropic'], permission: 'allow',
           provider: { anthropic: { options: { baseURL: `${provider.baseUrl}/v1`, apiKey: 'local-fixture-only' } } },
         }));

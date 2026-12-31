@@ -577,7 +577,7 @@ async function pickProvider(projectRoot, dataDir, chatAgentId, chatProvider, cha
   // user is chatting with — even though the daemon never persists
   // BYOK creds itself. Use the per-protocol fast-model default instead
   // of the chat model the user is paying for, so a memory pass on a
-  // big chat model (gpt-4o, claude-sonnet-4-5) silently turns into a
+  // big chat model (gpt-4o, claude-sonnet-5-6) silently turns into a
   // cheap haiku/mini call. The caller can opt into using the chat
   // model verbatim by setting `chatProvider.model`.
   //

@@ -32,11 +32,11 @@ describe('opencode buildArgs session resume', () => {
       'prompt',
       [],
       [],
-      { model: 'anthropic/claude-sonnet-4-5' },
+      { model: 'anthropic/claude-sonnet-5-6' },
       { resumeSessionId: SESSION },
     );
     expect(args[args.indexOf('-s') + 1]).toBe(SESSION);
-    expect(args[args.indexOf('-m') + 1]).toBe('anthropic/claude-sonnet-4-5');
+    expect(args[args.indexOf('-m') + 1]).toBe('anthropic/claude-sonnet-5-6');
   });
 
   it('uses plain `run` when no session context is supplied (back-compat)', () => {

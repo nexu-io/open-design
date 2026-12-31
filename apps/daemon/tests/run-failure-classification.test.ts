@@ -320,7 +320,7 @@ describe('classifyRunFailure', () => {
       'Bad Request: {',
       '  "error": {',
       '    "code": "400",',
-      '    "message": "Unsupported model claude-sonnet-4-5"',
+      '    "message": "Unsupported model claude-sonnet-5-6"',
       '  }',
       '}',
     ].join('\n');

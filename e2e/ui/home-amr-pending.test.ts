@@ -46,7 +46,7 @@ const AMR_CONFIG = {
   mode: 'daemon',
   apiKey: '',
   baseUrl: 'https://api.anthropic.com',
-  model: 'claude-sonnet-4-5',
+  model: 'claude-sonnet-5-6',
   agentId: 'amr',
   skillId: null,
   designSystemId: null,

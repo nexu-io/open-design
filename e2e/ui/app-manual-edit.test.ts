@@ -807,7 +807,7 @@ test('[P1] first-loop onboarding completes once after a successful artifact expo
     mode: 'daemon',
     apiKey: '',
     baseUrl: 'https://api.anthropic.com',
-    model: 'claude-sonnet-4-5',
+    model: 'claude-sonnet-5-6',
     agentId: 'mock',
     skillId: null,
     designSystemId: null,

@@ -22,6 +22,11 @@ export const MAX_MAX_TOKENS = 200000;
 const LITELLM_MODELS = litellmData.models as Record<string, number>;
 
 const OVERRIDES: Record<string, number> = {
+  // Claude Sonnet 5.6 postdates the vendored LiteLLM slice, which stops at
+  // Sonnet 4.6. Same 64k output ceiling as the 4.x Sonnet entries LiteLLM
+  // ships; without this the default model falls through to 8192.
+  'claude-sonnet-5-6': 64000,
+
   // LiteLLM lists MiMo via OpenRouter and Novita aliases (16k / 32k) but
   // not the canonical `mimo-v2.5-pro` id we hand to Xiaomi's direct API.
   // 32k matches what issue #29 reports as the working ceiling.

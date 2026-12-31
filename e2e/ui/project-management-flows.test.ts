@@ -1202,7 +1202,7 @@ test('[P1] project detail composer context actions emit analytics event fields',
           mode: 'daemon',
           apiKey: '',
           baseUrl: 'https://api.anthropic.com',
-          model: 'claude-sonnet-4-5',
+          model: 'claude-sonnet-5-6',
           agentId: 'codex',
           skillId: null,
           designSystemId: null,
@@ -1328,7 +1328,7 @@ async function wireTeamRunBalanceFixtures(
           mode: 'daemon',
           apiKey: '',
           baseUrl: 'https://api.anthropic.com',
-          model: 'claude-sonnet-4-5',
+          model: 'claude-sonnet-5-6',
           agentId: 'amr',
           skillId: null,
           designSystemId: null,
@@ -1349,13 +1349,13 @@ async function wireTeamRunBalanceFixtures(
       bin: 'amr',
       available: true,
       version: 'cloud',
-      models: [{ id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' }],
+      models: [{ id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' }],
     },
   ]);
   await page.route('**/api/amr/models', (route) => route.fulfill({
     json: {
       source: 'remote',
-      models: [{ id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' }],
+      models: [{ id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' }],
       refreshing: false,
     },
   }));
@@ -1653,7 +1653,7 @@ test('[P0] Team project send keeps exact Team run scope through project bootstra
   // an admission prerequisite. Both read paths must retain the Team scope.
   await expect.poll(() => balanceRequests.fundingQueries().length).toBe(1);
   expect(balanceRequests.fundingQueries()).toEqual([{
-    workspaceId: TEAM_RUN_CONTEXT.workspaceId, modelId: 'claude-sonnet-4-5',
+    workspaceId: TEAM_RUN_CONTEXT.workspaceId, modelId: 'claude-sonnet-5-6',
   }]);
   const teamBillingQueries = balanceRequests.teamBillingQueries();
   for (const query of teamBillingQueries) {
@@ -1756,7 +1756,7 @@ test('[P0] Team project balance gate ignores funded Personal wallet and still se
   // an admission prerequisite. Both read paths must retain the Team scope.
   await expect.poll(() => balanceRequests.fundingQueries().length).toBe(1);
   expect(balanceRequests.fundingQueries()).toEqual([{
-    workspaceId: TEAM_RUN_CONTEXT.workspaceId, modelId: 'claude-sonnet-4-5',
+    workspaceId: TEAM_RUN_CONTEXT.workspaceId, modelId: 'claude-sonnet-5-6',
   }]);
   const teamBillingQueries = balanceRequests.teamBillingQueries();
   for (const query of teamBillingQueries) {

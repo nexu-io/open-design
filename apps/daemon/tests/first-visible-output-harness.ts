@@ -186,7 +186,7 @@ const SESSION = 'ses_first_visible_output_0001';
 const argv = process.argv.slice(2);
 if (argv.includes('--version')) { console.log('1.17.7'); process.exit(0); }
 if (argv.includes('--help')) { console.log('opencode run [message..]'); process.exit(0); }
-if (argv[0] === 'models') { console.log('anthropic/claude-sonnet-4-5'); process.exit(0); }
+if (argv[0] === 'models') { console.log('anthropic/claude-sonnet-5-6'); process.exit(0); }
 let stdin = '';
 let done = false;
 function emit(obj) {

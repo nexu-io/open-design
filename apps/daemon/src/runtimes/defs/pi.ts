@@ -31,8 +31,8 @@ export const piAgentDef = {
     fallbackModels: [
       DEFAULT_MODEL_OPTION,
       {
-        id: 'anthropic/claude-sonnet-4-5',
-        label: 'Claude Sonnet 4.5 (anthropic)',
+        id: 'anthropic/claude-sonnet-5-6',
+        label: 'Claude Sonnet 5.6 (anthropic)',
       },
       { id: 'anthropic/claude-opus-4-5', label: 'Claude Opus 4.5 (anthropic)' },
       { id: 'openai/gpt-5', label: 'GPT-5 (openai)' },
@@ -62,7 +62,7 @@ export const piAgentDef = {
     ) => {
       const args = ['--mode', 'rpc'];
       if (options.model && options.model !== 'default') {
-        // pi --model accepts patterns ("sonnet", "anthropic/claude-sonnet-4-5",
+        // pi --model accepts patterns ("sonnet", "anthropic/claude-sonnet-5-6",
         // "openai/gpt-5:high") so we pass the value through as-is.
         args.push('--model', options.model);
       }

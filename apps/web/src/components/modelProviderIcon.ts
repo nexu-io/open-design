@@ -1,5 +1,5 @@
 // Brand mark for a model id. Accepts both BYOK-style `provider/model` ids
-// (e.g. `anthropic/claude-sonnet-4-5`) and bare catalog ids (e.g.
+// (e.g. `anthropic/claude-sonnet-5-6`) and bare catalog ids (e.g.
 // `claude-fable-5`, `deepseek-v4-flash`): the vendor token is the slash
 // prefix when present, otherwise the id's leading `-` token — the same
 // derivation the two-level picker's company grouping uses. Unknown vendors

@@ -95,7 +95,17 @@ describe('KNOWN_PROVIDERS', () => {
     expect(openRouter?.retiredModels).toEqual([
       'anthropic/claude-3.7-sonnet',
       'anthropic/claude-3.5-sonnet',
+      'anthropic/claude-sonnet-4.5',
     ]);
+  });
+
+  it('defaults Anthropic to a live Sonnet and records the retired 4.5 id', () => {
+    const anthropic = KNOWN_PROVIDERS.find(
+      (provider) => provider.label === 'Anthropic (Claude)',
+    );
+
+    expect(defaultKnownProviderModel(anthropic)).toBe('claude-sonnet-5-6');
+    expect(anthropic?.retiredModels).toEqual(['claude-sonnet-4-5']);
   });
 });
 
@@ -1218,7 +1228,7 @@ describe('loadConfig', () => {
       mode: 'api',
       apiKey: 'sk-test',
       baseUrl: 'https://api.anthropic.com',
-      model: 'claude-sonnet-4-5',
+      model: 'claude-sonnet-5-6',
       agentId: null,
       skillId: null,
       designSystemId: null,

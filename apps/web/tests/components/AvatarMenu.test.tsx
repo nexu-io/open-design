@@ -168,7 +168,7 @@ const baseConfig: AppConfig = {
   baseUrl: 'https://api.anthropic.com',
   apiProviderBaseUrl: 'https://api.anthropic.com',
   apiProtocolConfigs: {},
-  model: 'claude-sonnet-4-5',
+  model: 'claude-sonnet-5-6',
   agentId: 'codex',
   skillId: null,
   designSystemId: null,

@@ -26,7 +26,7 @@ async function seedEntryHome(page: Page, options?: { locale?: string }) {
         mode: 'daemon',
         apiKey: '',
         baseUrl: 'https://api.anthropic.com',
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-5-6',
         agentId: 'codex',
         skillId: null,
         designSystemId: null,

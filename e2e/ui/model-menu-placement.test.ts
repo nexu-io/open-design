@@ -15,7 +15,7 @@ test.use({ viewport: { width: 1280, height: 720 } });
 test('[P1] home Flash model remains clickable below workspace chrome', async ({ page }, testInfo) => {
   const config = {
     mode: 'daemon', apiKey: '', baseUrl: 'https://api.anthropic.com',
-    model: 'claude-sonnet-4-5', agentId: 'amr', skillId: null,
+    model: 'claude-sonnet-5-6', agentId: 'amr', skillId: null,
     designSystemId: null, onboardingCompleted: true,
     agentModels: { amr: { model: 'deepseek-v4.1-flash' } },
     privacyDecisionAt: 1,

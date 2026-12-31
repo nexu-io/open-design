@@ -151,7 +151,7 @@ describe('byok-opencode runtime config', () => {
   it('normalizes origin-only native provider base URLs for OpenCode provider packages', () => {
     expect(buildOpenCodeByokProviderConfig(
       { protocol: 'anthropic', apiKey: 'sk-ant', baseUrl: 'https://api.anthropic.com' },
-      'claude-sonnet-4-5',
+      'claude-sonnet-5-6',
     )?.config).toMatchObject({
       provider: {
         [BYOK_OPENCODE_PROVIDER_ID]: {
@@ -268,7 +268,7 @@ describe('byok-opencode runtime config', () => {
   it('maps other native BYOK protocols to provider packages', () => {
     expect(buildOpenCodeByokProviderConfig(
       { protocol: 'anthropic', apiKey: 'sk-ant', baseUrl: 'https://api.anthropic.com' },
-      'claude-sonnet-4-5',
+      'claude-sonnet-5-6',
     )?.config).toMatchObject({
       provider: { [BYOK_OPENCODE_PROVIDER_ID]: { npm: '@ai-sdk/anthropic' } },
     });

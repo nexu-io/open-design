@@ -34,7 +34,7 @@ export const atomcodeAgentDef = {
     fallbackModels: [
         DEFAULT_MODEL_OPTION,
         { id: 'claude-sonnet-4-6', label: 'Claude Sonnet 4.6' },
-        { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' },
+        { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
         { id: 'gpt-5.2', label: 'GPT-5.2' },
         { id: 'glm-5.2', label: 'GLM-5.2' },
         { id: 'deepseek-v4', label: 'DeepSeek V4' },

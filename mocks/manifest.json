@@ -1533,7 +1533,7 @@
       "sha256": "5f9b538c4cad5211f8029eb36dd7cd4eea6ded654e2c7953e394db6a2ae1f845",
       "bytes": 3062,
       "agent": "claude",
-      "model": "claude-sonnet-4-5",
+      "model": "claude-sonnet-5-6",
       "outcome": "failed",
       "tool_count": 0,
       "duration_ms": 1996,

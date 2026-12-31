@@ -1106,7 +1106,7 @@ export function InlineModelSwitcher({
   );
 
   // Chip text — keep it tight so the pill doesn't wrap on small viewports.
-  // CLI: "Claude · Sonnet 4.5"; BYOK: "Anthropic · sonnet-4.5".
+  // CLI: "Claude · Sonnet 5.6"; BYOK: "Anthropic · sonnet-5.6".
   const chipMode =
     config.mode === 'daemon'
       ? t('inlineSwitcher.chipCli')

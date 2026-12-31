@@ -101,17 +101,17 @@ test('opencode args pass model-supported variants without changing the default a
     prompt,
     [],
     [],
-    { model: 'anthropic/claude-sonnet-4-5' },
+    { model: 'anthropic/claude-sonnet-5-6' },
   );
   assert.deepEqual(withModel, [
     'run',
     '--format',
     'json',
     '-m',
-    'anthropic/claude-sonnet-4-5',
+    'anthropic/claude-sonnet-5-6',
   ]);
   assert.deepEqual(opencode.buildArgs(prompt, [], [], {
-    model: 'anthropic/claude-sonnet-4-5',
+    model: 'anthropic/claude-sonnet-5-6',
     reasoning: 'high',
   }), withModel);
   assert.deepEqual(opencode.buildArgs(prompt, [], [], {
@@ -374,12 +374,12 @@ test('pi args use rpc mode without --no-session and append model/thinking option
   assert.equal(pi.streamFormat, 'pi-rpc');
   assert.equal(pi.supportsImagePaths, true);
 
-  const withModel = pi.buildArgs('', [], [], { model: 'anthropic/claude-sonnet-4-5' }, {});
+  const withModel = pi.buildArgs('', [], [], { model: 'anthropic/claude-sonnet-5-6' }, {});
   assert.deepEqual(withModel, [
     '--mode',
     'rpc',
     '--model',
-    'anthropic/claude-sonnet-4-5',
+    'anthropic/claude-sonnet-5-6',
   ]);
 
   const withThinking = pi.buildArgs('', [], [], { reasoning: 'high' }, {});
@@ -398,12 +398,12 @@ test('pi fetchModels reads the model table from stdout', async () => {
     if (process.platform === 'win32') {
       writeFileSync(
         bin,
-        '@echo off\r\nif "%~1"=="--list-models" (\r\n  echo provider model context max-out thinking images\r\n  echo anthropic claude-sonnet-4-5 200K 64K yes yes\r\n  exit /b 0\r\n)\r\nexit /b 1\r\n',
+        '@echo off\r\nif "%~1"=="--list-models" (\r\n  echo provider model context max-out thinking images\r\n  echo anthropic claude-sonnet-5-6 200K 64K yes yes\r\n  exit /b 0\r\n)\r\nexit /b 1\r\n',
       );
     } else {
       writeFileSync(
         bin,
-        '#!/bin/sh\nif [ "$1" = "--list-models" ]; then\n  printf \'%s\\n\' \\\n    \'provider model context max-out thinking images\' \\\n    \'anthropic claude-sonnet-4-5 200K 64K yes yes\'\n  exit 0\nfi\nexit 1\n',
+        '#!/bin/sh\nif [ "$1" = "--list-models" ]; then\n  printf \'%s\\n\' \\\n    \'provider model context max-out thinking images\' \\\n    \'anthropic claude-sonnet-5-6 200K 64K yes yes\'\n  exit 0\nfi\nexit 1\n',
       );
       chmodSync(bin, 0o755);
     }
@@ -414,8 +414,8 @@ test('pi fetchModels reads the model table from stdout', async () => {
     assert.deepEqual(models, [
       { id: 'default', label: 'Default (CLI config)' },
       {
-        id: 'anthropic/claude-sonnet-4-5',
-        label: 'anthropic/claude-sonnet-4-5',
+        id: 'anthropic/claude-sonnet-5-6',
+        label: 'anthropic/claude-sonnet-5-6',
       },
     ]);
   } finally {

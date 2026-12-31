@@ -371,8 +371,8 @@ describe('POST /api/provider/models', () => {
       return jsonResponse({
         data: [
           {
-            id: 'claude-sonnet-4-5',
-            display_name: 'Claude Sonnet 4.5',
+            id: 'claude-sonnet-5-6',
+            display_name: 'Claude Sonnet 5.6',
             type: 'model',
           },
           {
@@ -398,7 +398,7 @@ describe('POST /api/provider/models', () => {
     await expect(res.json()).resolves.toMatchObject({
       ok: true,
       models: [
-        { id: 'claude-sonnet-4-5', label: 'Claude Sonnet 4.5' },
+        { id: 'claude-sonnet-5-6', label: 'Claude Sonnet 5.6' },
         { id: 'claude-haiku-4-5', label: 'Claude Haiku 4.5' },
       ],
     });
@@ -705,14 +705,14 @@ describe('POST /api/test/connection provider mode', () => {
         protocol: 'anthropic',
         baseUrl: 'https://api.anthropic.com',
         apiKey: 'sk-ant-test',
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-5-6',
       }),
     });
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.ok).toBe(true);
     expect(body.kind).toBe('success');
-    expect(body.model).toBe('claude-sonnet-4-5');
+    expect(body.model).toBe('claude-sonnet-5-6');
     expect(body.sample).toBe('ok');
   });
 
@@ -734,7 +734,7 @@ describe('POST /api/test/connection provider mode', () => {
         protocol: 'anthropic',
         baseUrl: 'https://api.anthropic.com',
         apiKey: 'sk-success-secret',
-        model: 'claude-sonnet-4-5',
+        model: 'claude-sonnet-5-6',
       }),
     });
     const body = (await res.json()) as Record<string, unknown>;

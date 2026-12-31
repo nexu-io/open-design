@@ -4,13 +4,13 @@ import { modelProviderIconSrc } from '../../src/components/modelProviderIcon';
 
 describe('modelProviderIconSrc', () => {
   it('maps AMR-style provider/model ids to their bundled brand mark', () => {
-    expect(modelProviderIconSrc('anthropic/claude-sonnet-4-5')).toBe('/agent-icons/claude.svg');
+    expect(modelProviderIconSrc('anthropic/claude-sonnet-5-6')).toBe('/agent-icons/claude.svg');
     expect(modelProviderIconSrc('openai/gpt-5')).toBe('/model-icons/openai.svg');
     expect(modelProviderIconSrc('google/gemini-2.5-pro')).toBe('/model-icons/google-gemini.svg');
     expect(modelProviderIconSrc('xai/grok-4')).toBe('/model-icons/x.svg');
     expect(modelProviderIconSrc('deepseek/deepseek-chat')).toBe('/agent-icons/deepseek.svg');
     expect(modelProviderIconSrc('qwen/qwen3-max')).toBe('/agent-icons/qwen.svg');
-    expect(modelProviderIconSrc('openrouter/anthropic/claude-sonnet-4-5')).toBe(
+    expect(modelProviderIconSrc('openrouter/anthropic/claude-sonnet-5-6')).toBe(
       '/model-icons/openrouter.svg',
     );
   });

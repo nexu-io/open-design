@@ -78,7 +78,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   mode: 'daemon',
   apiKey: '',
   baseUrl: 'https://api.anthropic.com',
-  model: 'claude-sonnet-4-5',
+  model: 'claude-sonnet-5-6',
   // New configs should be explicit. loadConfig() still detects parsed legacy
   // saved configs that did not have this field and migrates those from their
   // saved baseUrl/model before applying the current migration version.
@@ -144,7 +144,8 @@ export const KNOWN_PROVIDERS: KnownProvider[] = [
     label: 'Anthropic (Claude)',
     protocol: 'anthropic',
     baseUrl: 'https://api.anthropic.com',
-    preferredModels: ['claude-sonnet-4-5', 'claude-opus-4-5', 'claude-haiku-4-5'],
+    preferredModels: ['claude-sonnet-5-6', 'claude-opus-4-5', 'claude-haiku-4-5'],
+    retiredModels: ['claude-sonnet-4-5'],
   },
   {
     label: 'DeepSeek — Anthropic',
@@ -213,7 +214,7 @@ export const KNOWN_PROVIDERS: KnownProvider[] = [
     baseUrl: 'https://openrouter.ai/api/v1',
     preferredModels: [
       'anthropic/claude-sonnet-4.6',
-      'anthropic/claude-sonnet-4.5',
+      'anthropic/claude-sonnet-5.6',
       'google/gemini-2.5-flash',
       'google/gemini-2.5-pro',
       'openai/gpt-4o',
@@ -224,6 +225,7 @@ export const KNOWN_PROVIDERS: KnownProvider[] = [
     retiredModels: [
       'anthropic/claude-3.7-sonnet',
       'anthropic/claude-3.5-sonnet',
+      'anthropic/claude-sonnet-4.5',
     ],
   },
   {
@@ -500,7 +502,7 @@ export const KNOWN_PROVIDERS: KnownProvider[] = [
       'gpt-4o',
       'gpt-4o-mini',
       'claude-opus-4-8',
-      'claude-sonnet-4-5',
+      'claude-sonnet-5-6',
       'claude-haiku-4-5',
       'gemini-2.0-flash',
       'deepseek-chat',
