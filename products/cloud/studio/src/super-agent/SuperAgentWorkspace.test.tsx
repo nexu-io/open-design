@@ -1729,7 +1729,9 @@ it.each([
 it.each([
   ['Frames 1', ' 20', ''],
   ['Render 4', ' 8K', 'shots'],
-])('keeps text typed before the skill separator on removal, restore and retry: %s%s %s', async (prefix, inserted, tail) => {
+  ['Create 2', '', '30-second clips'],
+  ['Render 4', '', '8K shots'],
+])('keeps text typed around the skill separator on removal, restore and retry: %s%s %s', async (prefix, inserted, tail) => {
   const { turnBodies } = setupDesignStudioMocks({ failFirstTurn: true });
   await renderNewConversation(null, vi.fn());
   await act(async () => getComposerEditor().focus());
@@ -1752,7 +1754,7 @@ it.each([
     }));
   };
   if (tail) await typeAtSeparator(1, tail);
-  await typeAtSeparator(0, inserted);
+  if (inserted) await typeAtSeparator(0, inserted);
   const saved = JSON.stringify(lexical.getEditorState());
   await act(async () => lexical.setEditorState(lexical.parseEditorState(saved)));
   await act(async () => editor.querySelector<HTMLButtonElement>('.om-sa-remove-skill')!.click());

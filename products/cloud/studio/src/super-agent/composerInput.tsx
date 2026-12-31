@@ -11,6 +11,11 @@ export const COMPOSER_FRAGMENT_MIME = `application/x-${LEGACY_STORAGE_NAMESPACE}
 // and in-memory draft restore, without adding fields to the turn payload.
 export const mentionsWithAutoSpace = new WeakSet<ComposerSnapshot['segments'][number]>();
 
+// An inserted space becomes part of the brief once it separates two runs of text.
+export function needsSkillSeparator(before: string, after: string) {
+  return /\S$/u.test(before) && /^\S/u.test(after);
+}
+
 export function writeComposerFragment({ segments, mentions }: ComposerSnapshot) {
   const autoSpaceAfter = segments.flatMap((segment, index) => {
     const next = segments[index + 1];
@@ -22,13 +27,18 @@ export function writeComposerFragment({ segments, mentions }: ComposerSnapshot) 
 export function removeMentions(segments: ComposerSnapshot['segments'], remove: (segment: ComposerSnapshot['segments'][number]) => boolean) {
   const kept: ComposerSnapshot['segments'] = [];
   let trimSeparator = false;
-  for (const segment of segments) {
+  for (const [index, segment] of segments.entries()) {
     if (segment.type === 'mention' && remove(segment)) {
       trimSeparator = isSkillResource(segment) && mentionsWithAutoSpace.has(segment);
       continue;
     }
     if (trimSeparator && segment.type === 'text' && segment.text.startsWith(' ')) {
-      if (segment.text.length > 1) kept.push({ type: 'text', text: segment.text.slice(1) });
+      const before = kept.at(-1);
+      const next = segments[index + 1];
+      const rest = segment.text.slice(1);
+      const after = rest || (next?.type === 'text' ? next.text : '');
+      if (before?.type === 'text' && needsSkillSeparator(before.text, after)) kept.push(segment);
+      else if (rest) kept.push({ type: 'text', text: rest });
     } else {
       kept.push(segment);
     }

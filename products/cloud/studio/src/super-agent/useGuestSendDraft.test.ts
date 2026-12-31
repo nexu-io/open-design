@@ -62,3 +62,19 @@ it('removes only the automatic separator when deleting a skill after a guest ref
   expect(restore('  20')).toEqual([{ type: 'text', text: ' 20' }]);
   expect(restore('20')).toEqual([{ type: 'text', text: '20' }]);
 });
+
+it.each([
+  ['Create 2', ' 30-second clips', 'Create 2 30-second clips'],
+  ['Render 4', ' 8K shots', 'Render 4 8K shots'],
+  ['Render 4 ', ' 8K shots', 'Render 4 8K shots'],
+  ['Render 4', '  8K shots', 'Render 4 8K shots'],
+  ['Render 4', ' ', 'Render 4'],
+])('keeps the boundary in a restored native draft: %s | %s', (prefix, suffix, expected) => {
+  const restored = guestComposerSnapshot({
+    composer: 'agent', text: prefix + '@Campaign' + suffix, example: false, gameTemplate: null,
+    attachments: [{ id: 'campaign', kind: 'workflow', title: 'Campaign' }],
+    inlineMentions: [{ offset: prefix.length, attachmentKey: 'workflow:campaign:', autoSpaceAfter: true }],
+  });
+  const kept = removeMentions(restored.segments, () => true);
+  expect(kept.map(s => s.type === 'text' ? s.text : s.label).join('')).toBe(expected);
+});

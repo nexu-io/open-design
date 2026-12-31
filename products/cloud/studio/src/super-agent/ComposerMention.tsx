@@ -12,6 +12,7 @@ import {
 import { createContext, useContext, type ComponentType, type ReactElement } from 'react';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
+import { needsSkillSeparator } from './composerInput';
 
 export const MentionView = createContext<ComponentType<{ attachment: SuperAgentResourceAttachment }> | null>(null);
 
@@ -141,8 +142,14 @@ export function $isMentionNode(node: LexicalNode | null | undefined): node is Me
 export function $removeSkillMention(node: MentionNode) {
   const next = node.getNextSibling();
   if (node.hasAutoSpace() && $isTextNode(next)) {
-    if (next.getTextContentSize() === 1) next.remove();
-    else next.spliceText(0, 1, '');
+    const before = node.getPreviousSibling();
+    const following = next.getNextSibling();
+    const rest = next.getTextContent().slice(1);
+    const after = rest || ($isTextNode(following) ? following.getTextContent() : '');
+    if ($isTextNode(before) && needsSkillSeparator(before.getTextContent(), after)) {
+      next.setMode('normal');
+    } else if (rest) next.spliceText(0, 1, '');
+    else next.remove();
   }
   node.remove();
 }
