@@ -896,7 +896,9 @@ export function exportReactComponentAsZip(
 // active file's project-relative path; if it lives inside a top-level
 // directory we scope the archive to that directory, otherwise we ask the
 // daemon for the whole project. Falls back to the in-memory single-file
-// ZIP on any failure so the action never silently no-ops.
+// ZIP on any archive failure so the action never silently no-ops. A
+// historical `versionId` export has no fallback: it throws so the caller
+// can surface the error rather than ship a ZIP missing inlined resources.
 export async function exportProjectAsZip(opts: {
   projectId: string;
   filePath: string;
@@ -912,19 +914,18 @@ export async function exportProjectAsZip(opts: {
       .map((segment) => encodeURIComponent(segment))
       .join('/');
     const query = new URLSearchParams({ inline: '1', versionId: opts.versionId });
-    try {
-      const url = `/api/projects/${encodeURIComponent(opts.projectId)}/export/${segments}?${query.toString()}`;
-      const resp = opts.workspaceContext
-        ? await fetch(url, {
-            headers: workspaceProjectHeaders(opts.workspaceContext),
-          })
-        : await fetch(url);
-      if (!resp.ok) throw new Error(`version html export request failed (${resp.status})`);
-      return exportAsZip(await resp.text(), opts.fallbackTitle);
-    } catch (err) {
-      console.warn('[exportProjectAsZip] falling back to single-file ZIP:', err);
-      return exportAsZip(opts.fallbackHtml, opts.fallbackTitle);
-    }
+    // No raw-HTML fallback for a historical version: the fallback source
+    // lacks the local resources the daemon would have inlined, so a ZIP
+    // built from it would silently be incomplete. Surface the failure
+    // instead, matching exportProjectAsHtml.
+    const url = `/api/projects/${encodeURIComponent(opts.projectId)}/export/${segments}?${query.toString()}`;
+    const resp = opts.workspaceContext
+      ? await fetch(url, {
+          headers: workspaceProjectHeaders(opts.workspaceContext),
+        })
+      : await fetch(url);
+    if (!resp.ok) throw new Error(`version html export request failed (${resp.status})`);
+    return exportAsZip(await resp.text(), opts.fallbackTitle);
   }
   const root = archiveRootFromFilePath(opts.filePath);
   const url = `/api/projects/${encodeURIComponent(opts.projectId)}/archive${
