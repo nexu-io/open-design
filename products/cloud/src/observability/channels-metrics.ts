@@ -12,6 +12,7 @@ export const CHANNEL_GATEWAY_EVENTS = [
   'lease_acquired',
   'lease_lost',
   'lease_renew_failed',
+  'credential_invalid',
   'error',
 ] as const;
 export type ChannelGatewayEvent = (typeof CHANNEL_GATEWAY_EVENTS)[number];

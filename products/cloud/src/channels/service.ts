@@ -649,6 +649,15 @@ export function createChannelService(deps: ChannelServiceDeps) {
         }).catch(() => {
           // fail-open: connection probe result is still returned when runtime-state persistence fails.
         });
+        if (channel.enabled && channel.status !== 'connected') {
+          await coordinator.publishSync({
+            channelId: channel.id,
+            action: 'reload',
+            workspaceId: owner.workspaceId,
+          }).catch(() => {
+            // fail-open: periodic reconcile cooldown still recovers if pub/sub publish fails.
+          });
+        }
       } else {
         const reason = classifyChannelBotTestErrorReason(result.errorCode, result.error ?? result.message);
         recordChannelBotTest({ platform: channel.platform, outcome: 'error', reason });
