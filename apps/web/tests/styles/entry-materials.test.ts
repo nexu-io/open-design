@@ -156,15 +156,51 @@ describe('entry layout materials (styles/home/entry-layout.css)', () => {
     expect(declarations(entryLayoutCss, '.entry:not(.entry--rail-open) .entry-main--scroll')).toMatch(
       /margin-left:\s*12px/,
     );
-    // Narrow-window auto-collapse keeps `.entry--rail-open`, so it needs its own
-    // copy of that gutter.
+    // Narrow-window overlay drawer keeps `.entry--rail-open`, so it needs its own
+    // copy of that gutter and renders the open rail as a fixed drawer + scrim.
+    const narrowOpenMain = declarationsInside(
+      entryLayoutCss,
+      '@media (max-width: 1080px)',
+      '.entry-shell--no-header .entry.entry--rail-open .entry-main--scroll',
+    );
+    expect(narrowOpenMain).toMatch(/margin-left:\s*12px/);
+    expect(narrowOpenMain).toMatch(/grid-column:\s*2/);
+    const narrowOpenRail = declarationsInside(
+      entryLayoutCss,
+      '@media (max-width: 1080px)',
+      '.entry--rail-open .entry-nav-rail',
+    );
+    expect(narrowOpenRail).toMatch(/position:\s*fixed/);
+    expect(narrowOpenRail).toMatch(/width:\s*min\(236px,\s*85vw\)/);
+    expect(narrowOpenRail).toMatch(/pointer-events:\s*auto/);
     expect(
       declarationsInside(
         entryLayoutCss,
         '@media (max-width: 1080px)',
-        '.entry-shell--no-header .entry.entry--rail-open .entry-main--scroll',
+        '.entry--rail-open .entry-nav-rail__scrim',
       ),
-    ).toMatch(/margin-left:\s*12px/);
+    ).toMatch(/display:\s*block/);
+    expect(
+      declarationsInside(
+        entryLayoutCss,
+        '@media (max-width: 480px)',
+        '.workspace-tabs-strip:has(.workspace-tabs-rail-actions)',
+      ),
+    ).toMatch(/min-width:\s*52px/);
+    expect(
+      declarationsInside(
+        entryLayoutCss,
+        '@media (max-width: 480px)',
+        '.workspace-chrome-account-actions',
+      ),
+    ).toMatch(/overflow:\s*visible/);
+    expect(
+      declarationsInside(
+        entryLayoutCss,
+        '@media (max-width: 380px)',
+        '.entry-top-right-cluster .entry-star-badge',
+      ),
+    ).toMatch(/display:\s*none/);
   });
 
   it('degrades the content card to a solid surface without transparency / backdrop-filter', () => {
