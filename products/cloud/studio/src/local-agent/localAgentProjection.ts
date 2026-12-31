@@ -124,7 +124,7 @@ export function parseRecognizedStudioUrl(rawUrl: string | undefined): {
     || (parsed.protocol === 'http:' && (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost'));
   if (!isRecognizedOrigin) return null;
 
-  const path = parsed.pathname;
+  const path = parsed.pathname.replace(/^\/studio(?=\/)/, '');
   const gameQueryId = parsed.searchParams.get('game')?.trim();
   if (/^\/(?:studios\/)?game\/?$/.test(path) && gameQueryId && /^[a-zA-Z0-9_-]{3,}$/.test(gameQueryId)) {
     return { url: parsed.toString(), studio: 'game', projectId: gameQueryId };

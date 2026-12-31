@@ -135,6 +135,18 @@ describe('localAgentProjection', () => {
       studio: 'game',
       projectId: 'game-1',
     });
+    expect(parseRecognizedStudioUrl('https://open-design.ai/studio/studios/game?game=game_123')).toMatchObject({
+      studio: 'game',
+      projectId: 'game_123',
+    });
+    expect(parseRecognizedStudioUrl('https://open-design.ai/studio/game/?game=game-456')).toMatchObject({
+      studio: 'game',
+      projectId: 'game-456',
+    });
+    expect(parseRecognizedStudioUrl('https://open-design.ai/studio/game/editor/game-1')).toMatchObject({
+      studio: 'game',
+      projectId: 'game-1',
+    });
     expect(parseRecognizedStudioUrl('https://apps.open-design.ai/studios/game?game=../bad')).toBeNull();
     expect(parseRecognizedStudioUrl('https://apps.open-design.ai/studios/game?game=ab')).toBeNull();
 
@@ -231,6 +243,69 @@ describe('localAgentProjection', () => {
     expect(chat.artifacts[1]?.kind).toBe('asset-image');
     expect(chat.artifacts[1]?.url).toBe('blob:https://apps.open-design.ai/media-1');
     expect(chat.activeArtifactId).toBe('studio:design:proj_9');
+  });
+
+  it('projects Game Studio previews from root-relative and merged-site URL forms identically', () => {
+    const detail: LocalAgentSessionDetail = {
+      session: makeSession({ sessionId: 'las_game', title: 'Build a game' }),
+      messages: [
+        {
+          messageId: 'm_game',
+          sessionId: 'las_game',
+          role: 'assistant',
+          content: 'Built the game.',
+          artifacts: [
+            {
+              id: 'game:root-studios',
+              kind: 'studio',
+              title: 'Game root studios',
+              studio: 'game',
+              studioUrl: 'https://apps.open-design.ai/studios/game?game=game_123',
+            },
+            {
+              id: 'game:root-game',
+              kind: 'studio',
+              title: 'Game root game',
+              studio: 'game',
+              studioUrl: 'https://open-design.ai/game/?game=game_123',
+            },
+            {
+              id: 'game:merged-studios',
+              kind: 'studio',
+              title: 'Game merged studios',
+              studio: 'game',
+              studioUrl: 'https://open-design.ai/studio/studios/game?game=game_123',
+            },
+            {
+              id: 'game:merged-game',
+              kind: 'studio',
+              title: 'Game merged game',
+              studio: 'game',
+              studioUrl: 'https://open-design.ai/studio/game/?game=game_123',
+            },
+            {
+              id: 'game:untrusted',
+              kind: 'studio',
+              title: 'Untrusted game',
+              studio: 'game',
+              studioUrl: 'https://evil.example/studio/studios/game?game=game_123',
+            },
+          ],
+          status: 'completed',
+          createdAtMs: 1_000,
+        },
+      ],
+    };
+
+    const chat = localSessionDetailToSuperAgentChat(detail);
+    expect(chat.artifacts.map(a => a.id)).toEqual([
+      'game:root-studios',
+      'game:root-game',
+      'game:merged-studios',
+      'game:merged-game',
+    ]);
+    expect(chat.artifacts.map(a => a.kind)).toEqual(['game-project', 'game-project', 'game-project', 'game-project']);
+    expect(chat.artifacts.map(a => a.projectId)).toEqual(['game_123', 'game_123', 'game_123', 'game_123']);
   });
 
   it('reports local capabilities as disabled for cloud-only features', () => {
