@@ -546,6 +546,35 @@ external-directory flags can widen a CLI's reach.
   `OD_CODEX_SANDBOX=danger-full-access` operator override uses
   `danger-full-access` because the workspace-write path cannot support the
   required shell execution there.
+- `OD_CODEX_PERMISSION_PROFILE=<id>` (app-server transport only) sends Codex's
+  experimental `permissions` field with that profile id instead of `sandbox`,
+  so a profile from the user's Codex config (or a built-in such as
+  `:read-only`) applies, including read-deny filesystem rules that the legacy
+  sandbox modes cannot express. The profile then also decides network access
+  and writable roots. It requires Codex **0.131.0** or newer; an older
+  server fails the run rather than silently ignoring the profile. Unset keeps
+  the `sandbox` behavior above.
+- Select the profile in **Settings → Execution → Local CLI → Codex → Advanced:
+  proxy & custom paths**, or through the existing generic config command:
+
+  ```sh
+  od config set agentCliEnv --value-json '{"codex":{"OD_CODEX_PERMISSION_PROFILE":"project-edit"}}' --json
+  od config get agentCliEnv --json
+  od config unset agentCliEnv --json
+  ```
+
+  The web input and CLI both use `GET`/`PUT /api/app-config`. Emptying the web
+  input removes only this variable. The generic CLI examples set or unset the
+  whole top-level `agentCliEnv` value; merge the existing JSON first when other
+  CLI overrides must be retained. Environment-only operators can keep setting
+  `OD_CODEX_PERMISSION_PROFILE` in the daemon process environment.
+- Resolution follows the other Codex launch options: an explicit per-run
+  session selection wins when an embedding daemon caller supplies one, then
+  saved `agentCliEnv.codex.OD_CODEX_PERMISSION_PROFILE`, then the daemon's
+  process environment, then unset. Saved config is resolved by the already
+  running daemon for every run, including runs submitted by `od`; it does not
+  require restarting the daemon or inheriting the CLI client's environment.
+  The legacy `exec-json` transport cannot honor a profile.
 
 Provider/org policy and any sandbox internal to the CLI still apply, but users
 must treat these runs as trusted agent execution with the authority shown by

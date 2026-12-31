@@ -11311,8 +11311,9 @@ Common options:
         process.exit(2);
       }
       const cfg = await fetchConfig();
-      const next = { ...cfg };
-      delete next[key];
+      // PUT /api/app-config is a patch: omitted keys are preserved. Send an
+      // explicit null so the existing config writer actually clears the key.
+      const next = { ...cfg, [key]: null };
       const written = await writeConfig(next);
       if (flags.json) {
         process.stdout.write(JSON.stringify(written, null, 2) + '\n');

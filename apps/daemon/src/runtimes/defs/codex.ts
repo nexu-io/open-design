@@ -274,6 +274,64 @@ export function codexNeedsDangerFullAccessSandbox(
   return Boolean(env.WSL_DISTRO_NAME?.trim());
 }
 
+/**
+ * Operator switch naming a Codex permission profile for app-server runs (#9712).
+ *
+ * Unset — the shipping default — keeps the legacy `sandbox` field on
+ * `thread/start` / `thread/resume`. No existing run's filesystem boundary
+ * changes because someone shipped this.
+ *
+ * Set to a profile id (`project-edit`, or a built-in such as `:read-only`) and
+ * the app-server thread sends the experimental `permissions` field INSTEAD of
+ * `sandbox`. Codex rejects a request carrying both
+ * (`-32600 "`permissions` cannot be combined with `sandbox`"`), and the field
+ * is ignored below codex 0.131.0, so the session refuses the run rather than
+ * falling back to a boundary nobody selected.
+ *
+ * Why this exists at all: the legacy `sandbox` modes restrict WRITES only —
+ * `workspace-write` still lets a Codex turn read the whole account (home,
+ * dotfiles, other repos). A profile's `[permissions.<name>.filesystem]` table
+ * can deny reads, which is the only way to keep a design agent inside its
+ * project.
+ *
+ * Selecting a profile also moves two things this transport used to set through
+ * legacy config onto the profile, because codex gates every legacy
+ * `[sandbox_workspace_write]` read behind `selected_profile_id.is_none()`:
+ *
+ *   - network access (`sandbox_workspace_write.network_access=true`) — the
+ *     profile's `[permissions.<name>.network] enabled` decides instead;
+ *   - extra writable roots (`sandbox_workspace_write.writable_roots`, the
+ *     config equivalent of `--add-dir`) — a root the profile does not name
+ *     stops being writable. The od-next input projection root is the one this
+ *     daemon actually passes here, so a profile that omits it will see writes
+ *     to that root refused.
+ *
+ * The app-server transport is the only consumer: `codex exec` has no
+ * `--permission-profile` flag (only `codex sandbox` does), so the `exec-json`
+ * transport cannot honour this switch.
+ */
+export const CODEX_PERMISSION_PROFILE_ENV_VAR = 'OD_CODEX_PERMISSION_PROFILE';
+
+/**
+ * Read the operator's permission-profile selection.
+ *
+ * Passes a trimmed, non-empty id straight through: Codex itself is the
+ * authority on which ids exist (`[permissions.<id>]` in the user's config, or
+ * a built-in such as `:read-only` / `:workspace`), and it fails the request
+ * loudly for an unknown one. Guessing here would only let a typo select a
+ * boundary Codex never defined. The daemon's synthetic `default` sentinel is
+ * treated as "no selection", like every other Codex option.
+ */
+export function codexPermissionProfile(
+  env: NodeJS.ProcessEnv | Record<string, string | undefined> = process.env,
+): string | null {
+  const raw = env[CODEX_PERMISSION_PROFILE_ENV_VAR];
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === 'default') return null;
+  return trimmed;
+}
+
 export const codexAgentDef = {
     id: 'codex',
     name: 'Codex CLI',
@@ -598,6 +656,14 @@ function buildCodexAppServerArgs(
   // the model / effort / summary knobs it stays on argv on this transport too.
   args.push(...codexUpdatePlanToolArgs());
   if (codexResolvedSandboxMode() === 'workspace-write') {
+    // These two overrides are NOT dropped when `OD_CODEX_PERMISSION_PROFILE`
+    // selects a profile, even though a selected profile ignores them: codex's
+    // `Config::load` gates every legacy `[sandbox_workspace_write]` read behind
+    // `selected_profile_id.is_none()`, so under a profile they are inert
+    // rather than harmful. Keeping them means an operator who flips the switch
+    // back mid-thread gets byte-identical argv to the run before it, and a
+    // reading of codex that turns out wrong costs nothing instead of silently
+    // dropping the network grant this transport has always made.
     args.push('-c', 'sandbox_workspace_write.network_access=true');
     const dirs = (extraAllowedDirs || []).filter(
       (d) => typeof d === 'string' && d.length > 0,

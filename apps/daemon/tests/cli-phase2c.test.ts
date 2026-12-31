@@ -402,6 +402,52 @@ describe('Phase 2C CLI wrappers', () => {
     expect(fileDiff.stdout).toContain('-same\\r');
     expect(fileDiff.stdout).toContain('+same');
   });
+
+  it('round-trips the codex permission profile through generic od config', async () => {
+    const getEnv = async (): Promise<Record<string, Record<string, string>> | null> => {
+      const got = await runCli(['config', 'get', 'agentCliEnv', '--json']);
+      return JSON.parse(got.stdout) as Record<string, Record<string, string>> | null;
+    };
+    const prior = await getEnv();
+    try {
+      // `unset` must send an explicit null: PUT app-config preserves omitted
+      // keys, so merely deleting this property from the request was a no-op.
+      await runCli([
+        'config', 'set', 'agentCliEnv',
+        '--value-json', '{"codex":{"CODEX_HOME":"~/.codex-clear-check"}}',
+      ]);
+      await runCli(['config', 'unset', 'agentCliEnv', '--json']);
+      expect(await getEnv()).toBeNull();
+
+      const set = await runCli([
+        'config', 'set', 'agentCliEnv',
+        '--value-json', '{"codex":{"OD_CODEX_PERMISSION_PROFILE":"project-edit"}}',
+        '--json',
+      ]);
+      const setBody = JSON.parse(set.stdout) as {
+        agentCliEnv?: Record<string, Record<string, string>>;
+      };
+      expect(setBody.agentCliEnv?.codex?.OD_CODEX_PERMISSION_PROFILE).toBe('project-edit');
+
+      const persisted = await getEnv();
+      expect(persisted?.codex?.OD_CODEX_PERMISSION_PROFILE).toBe('project-edit');
+
+      const unset = await runCli(['config', 'unset', 'agentCliEnv', '--json']);
+      const unsetBody = JSON.parse(unset.stdout) as { agentCliEnv?: unknown };
+      expect(unsetBody.agentCliEnv).toBeUndefined();
+      expect(await getEnv()).toBeNull();
+    } finally {
+      if (prior === null) {
+        await runCli(['config', 'unset', 'agentCliEnv', '--json']);
+      } else {
+        await runCli([
+          'config', 'set', 'agentCliEnv',
+          '--value-json', JSON.stringify(prior),
+          '--json',
+        ]);
+      }
+    }
+  });
 });
 
 describe('mintImportTokenForCli', () => {

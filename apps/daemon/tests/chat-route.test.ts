@@ -1818,6 +1818,87 @@ process.exit(0);
     }
   });
 
+  it('uses the saved codex permission profile over the daemon environment on /api/runs', async () => {
+    if (!process.env.OD_DATA_DIR) {
+      throw new Error('OD_DATA_DIR is required for codex permission profile tests');
+    }
+    const threadParamsPath = join(tmpdir(), `od-codex-thread-${randomUUID()}.json`);
+    const previousConfig = await readAppConfig(process.env.OD_DATA_DIR);
+    const previousProfile = process.env.OD_CODEX_PERMISSION_PROFILE;
+    const previousTransport = process.env.OD_CODEX_TRANSPORT;
+    try {
+      process.env.OD_CODEX_PERMISSION_PROFILE = 'process-env-profile';
+      process.env.OD_CODEX_TRANSPORT = 'app-server';
+      await writeAppConfig(process.env.OD_DATA_DIR, {
+        agentCliEnv: { codex: { OD_CODEX_PERMISSION_PROFILE: 'saved-profile' } },
+      });
+      await withFakeAgent(
+        'codex',
+        `
+const fs = require('node:fs');
+const readline = require('node:readline');
+const args = process.argv.slice(2);
+if (args.includes('--version')) { console.log('codex-cli 0.149.1'); process.exit(0); }
+if (args[0] === 'login' && args[1] === 'status') { console.log('Logged in'); process.exit(0); }
+if (args[0] === 'debug' && args[1] === 'models') {
+  console.log(JSON.stringify([{ id: 'gpt-5.5', name: 'gpt-5.5' }]));
+  process.exit(0);
+}
+if (!args.includes('app-server')) process.exit(0);
+const rl = readline.createInterface({ input: process.stdin });
+const send = (value) => process.stdout.write(JSON.stringify(value) + '\\n');
+let threadId = 'th-saved-profile';
+rl.on('line', (line) => {
+  const request = JSON.parse(line);
+  const reply = (result) => send({ jsonrpc: '2.0', id: request.id, result });
+  if (request.method === 'initialize') {
+    reply({ userAgent: 'codex/0.149.1' });
+  } else if (request.method === 'initialized') {
+    return;
+  } else if (request.method === 'thread/start') {
+    fs.writeFileSync(${JSON.stringify(threadParamsPath)}, JSON.stringify(request.params));
+    reply({ thread: { id: threadId, cwd: request.params.cwd } });
+  } else if (request.method === 'turn/start') {
+    reply({ turn: { id: 'tu-1', status: 'inProgress' } });
+    send({ jsonrpc: '2.0', method: 'item/completed', params: { threadId, turnId: 'tu-1', item: { type: 'agentMessage', id: 'msg-1', text: 'done' } } });
+    send({ jsonrpc: '2.0', method: 'turn/completed', params: { threadId, turnId: 'tu-1', turn: { id: 'tu-1', status: 'completed', items: [] } } });
+  } else if (request.id != null) {
+    reply({});
+  }
+});
+rl.on('close', () => process.exit(0));
+`,
+        async () => {
+          const createResponse = await fetch(`${baseUrl}/api/runs`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ agentId: 'codex', message: 'hello' }),
+          });
+          expect(createResponse.status).toBe(202);
+          const { runId } = await createResponse.json() as { runId: string };
+          const statusBody = await waitForRunStatus(baseUrl, runId);
+          expect(statusBody.status).toBe('succeeded');
+
+          const threadParams = JSON.parse(
+            readFileSync(threadParamsPath, 'utf8'),
+          ) as Record<string, unknown>;
+          expect(threadParams.permissions).toBe('saved-profile');
+          expect('sandbox' in threadParams).toBe(false);
+        },
+      );
+    } finally {
+      rmSync(threadParamsPath, { force: true });
+      if (previousProfile == null) delete process.env.OD_CODEX_PERMISSION_PROFILE;
+      else process.env.OD_CODEX_PERMISSION_PROFILE = previousProfile;
+      if (previousTransport == null) delete process.env.OD_CODEX_TRANSPORT;
+      else process.env.OD_CODEX_TRANSPORT = previousTransport;
+      await writeAppConfig(process.env.OD_DATA_DIR, {
+        agentCliEnv: previousConfig.agentCliEnv ?? null,
+        agentCliEnvIntent: previousConfig.agentCliEnvIntent ?? null,
+      });
+    }
+  });
+
   it('allows plugin authoring to succeed when the requested generated-plugin artifacts exist before close', async () => {
     const projectId = `proj-plugin-authoring-success-${randomUUID()}`;
 
