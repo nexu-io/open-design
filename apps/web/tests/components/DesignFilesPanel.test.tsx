@@ -549,6 +549,28 @@ describe("DesignFilesPanel selection", () => {
     expect(container.querySelector(".df-preview")).toBeNull();
   });
 
+  it.each(['html', 'text'] as const)('keeps the %s rename open for IME candidate keys', async (kind) => {
+    const name = kind === 'html' ? 'page.html' : 'notes.txt';
+    const next = `设计.${extForKind(kind)}`;
+    const onRenameFile = vi.fn().mockResolvedValue(file({ name: next, kind }));
+    const { container } = renderPanel([file({ name, kind })], { onRenameFile });
+    fireEvent.click(screen.getByTestId(`design-file-menu-${name}`));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    const input = container.querySelector('.df-rename-input')!;
+    fireEvent.change(input, { target: { value: 'sheji' } });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+    fireEvent.keyDown(input, { key: 'Escape', isComposing: true });
+    expect(onRenameFile).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
+
+    fireEvent.change(input, { target: { value: next } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(container.querySelector('.df-rename-input')).toBeNull());
+    expect(onRenameFile).toHaveBeenCalledTimes(1);
+    expect(onRenameFile).toHaveBeenCalledWith(name, next);
+  });
+
   // The card's name button is the inline-rename entry point for editors, and
   // stays a plain open target for read-only viewers (who have no rename path).
   it("starts an inline rename from the card name for editors", () => {

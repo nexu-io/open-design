@@ -82,6 +82,7 @@ import { trackEntryNavigationClick } from '../analytics/events';
 import { entryViewToTracking } from '../analytics/workspace';
 import { homeHeroChipLabel } from './home-hero/chip-labels';
 import { isMacPlatform } from '../utils/platform';
+import { consumeRenameImeKey } from '../utils/imeComposing';
 import { useGlideIndicator } from '../hooks/useGlideIndicator';
 import { useLiquidGlass } from '../hooks/useLiquidGlass';
 import { WORKSPACE_CHROME_ACCOUNT_ACTIONS_ID } from './workspaceChromeActions';
@@ -2230,6 +2231,7 @@ export function WorkspaceTabsBar({
                         onChange={(event) => setDockRenameDraft(event.target.value)}
                         onBlur={() => commitDockRename(rowProject)}
                         onKeyDown={(event) => {
+                          if (consumeRenameImeKey(event)) return;
                           if (event.key === 'Enter') {
                             event.preventDefault();
                             commitDockRename(rowProject);
