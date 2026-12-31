@@ -2317,10 +2317,6 @@ async function runMediaGenerate(rawArgs) {
     process.exit(2);
   }
   const images = repeatableFlagValues(rawArgs, 'image');
-  if (flags.model.startsWith('vela/') && images.length > 5) {
-    console.error(`Vela media accepts at most 5 --image values; received ${images.length}`);
-    process.exit(2);
-  }
 
   // Long-form media prompts (detailed image/video descriptions, program-
   // generated prompts) arrive via --prompt-file <path|-> (stdin) per the CLI
@@ -2767,11 +2763,13 @@ Common options:
                             meta.json / index.html. Use \`media scaffold\` to
                             create it; the daemon renders it with its pinned
                             HyperFrames runtime.
-  --image <path>            Project-relative reference image; repeat up to 5
-                            times for Vela image editing or video references.
-                            The first video image is the first frame; the rest
-                            are references. Existing providers still receive
-                            the first image through the legacy single-image field.
+  --image <path>            Project-relative reference image; repeat for Vela
+                            image editing or video references. When the selected
+                            model publishes an input-image limit, it is validated
+                            before submission. The first video image is the
+                            first frame; the rest are references. Existing
+                            providers still receive the first image through the
+                            legacy single-image field.
   --daemon-url <url>
 
 Output: a single line of JSON: {"file": { name, size, kind, mime, ... }}
