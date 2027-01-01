@@ -497,7 +497,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
     const submission = autoRetry ? autoRetry.submission : generation.submission ?? captureChatSubmission();
     const started = beginGeneration(submission, Boolean(autoRetry));
     if (!started) return;
-    const { isCurrent, waitForOwner, onRecovered, draftEpoch, finish } = started;
+    const { isCurrent, ownerUnknown, waitForOwner, onRecovered, draftEpoch, finish } = started;
     const jobScope = cloudWeb && selected.provider === 'opendesign' && selected.modelId === NB3_LITE_MODEL ? getPrivateSwrIdentity() : null;
     const studioContext = studio
       ? { studio: studio.destination.studio.id, scene: studio.destination.scene.id, model: selected.id, ...(activeCapability ? { capabilityId: activeCapability.id } : {}) }
@@ -601,7 +601,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
       } else {
         const { createdJobs, rejectedReasons, pending } = await generation.batch(requestIds, createJob, resumed, snapshot);
         await waitForOwner();
-        if (!isCurrent()) return;
+        if (!isCurrent() && !ownerUnknown()) return;
         interrupted = pending;
         const primaryFailure = rejectedReasons.find(reason => Boolean(detectMonetizationGateFromError(reason, { provider: selected.provider }))) ?? rejectedReasons[0];
         if (createdJobs.length > 0) {
@@ -632,7 +632,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
         tracking.reportAssetGenerationSubmit(draft.modality, 'success', draft.references.length, Boolean(draft.target), studioContext, sourceContext);
       }
     } catch (error) {
-      if (!isCurrent()) return;
+      if (!isCurrent() && !ownerUnknown()) return;
       tracking.reportAssetGenerationSubmit(draft.modality, 'failure', draft.references.length, Boolean(draft.target), studioContext, sourceContext);
       if (autoRetry) throw error;
       const gate = handleMonetizationGateError(
