@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { MessageChannel, Worker } from 'node:worker_threads';
@@ -165,4 +167,26 @@ it('releases a stalled snapshot on timeout or disconnect even if the loader igno
     assert.ok(signal.aborted);
     await assert.rejects(run(async () => { throw new Error('next loader started'); }), /next loader started/);
   }
+});
+
+it('keeps the worker heap limit when NODE_OPTIONS sets a larger process heap', async () => {
+  const script = `
+    import { once } from 'node:events';
+    import { getHeapStatistics } from 'node:v8';
+    import { startLintWorker } from ${JSON.stringify(new URL('../../src/studio/engine/lint-runner.ts', import.meta.url).href)};
+    const before = getHeapStatistics().heap_size_limit;
+    const worker = startLintWorker();
+    await once(worker, 'online');
+    const { heap_size_limit } = await worker.getHeapStatistics();
+    await worker.terminate();
+    console.log(JSON.stringify({ before, after: getHeapStatistics().heap_size_limit, worker: heap_size_limit }));
+    process.exit();
+  `;
+  const { stdout } = await promisify(execFile)(process.execPath, ['--experimental-strip-types', '--input-type=module', '--eval', script], {
+    env: { ...process.env, NODE_OPTIONS: '--max-old-space-size=3072' },
+  });
+  const limits = JSON.parse(stdout.trim().split('\n').at(-1)!);
+  assert.equal(limits.worker, 536 * 1024 ** 2);
+  assert.ok(limits.before >= 3072 * 1024 ** 2);
+  assert.equal(limits.after, limits.before);
 });

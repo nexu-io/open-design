@@ -1,3 +1,4 @@
+import { setFlagsFromString } from 'node:v8';
 import { MessageChannel, Worker } from 'node:worker_threads';
 import { CloudError } from '../../contracts/errors.ts';
 import { projectLintDuration } from '../../observability/metrics.ts';
@@ -28,7 +29,11 @@ export const LINT_STAGE_TIMEOUT_MS = 30_000;
 
 // V8 reserves three semi-spaces (half the young generation each).
 // Both 512 + 3 * 8 and 440 + 3 * 32 give a 536 MiB heap.
-function startWorker() {
+export function startLintWorker() {
+  // Production sets --max-old-space-size through NODE_OPTIONS. V8 applies that
+  // flag to every new isolate and ignores resourceLimits. Clear it for threads
+  // created from here on. The main heap was sized at startup and keeps its limit.
+  setFlagsFromString('--max-old-space-size=0');
   return new Worker(new URL('./lint-worker.ts', import.meta.url), {
     execArgv: [], env: {}, stdout: true, stderr: true,
     // Keep the stack near V8's main-thread default so deeply nested DOMs still fail validation.
@@ -36,8 +41,8 @@ function startWorker() {
   });
 }
 
-// A process-wide --max-old-space-size overrides Worker.resourceLimits.
-// In that case V8 can defer GC well past the configured old generation.
+// Fallback in case a process-wide V8 flag still overrides the worker's limits.
+// V8 can then defer GC well past the configured old generation.
 // Allow one extra heap of transient allocations before terminating the job.
 // Never queue multiple probes while V8 is busy collecting garbage.
 function monitorHeap(thread: Worker, exceeded: () => void) {
@@ -85,7 +90,7 @@ export async function withLintDeadline<T>(load: (signal: AbortSignal) => Promise
 }
 
 // One reusable worker per API process. Queue loaders, not hydrated snapshots.
-export function createLintRunner(createWorker = startWorker, timeoutMs = LINT_STAGE_TIMEOUT_MS) {
+export function createLintRunner(createWorker = startLintWorker, timeoutMs = LINT_STAGE_TIMEOUT_MS) {
   let worker: Worker | undefined;
   let busy = false;
   const queue = new Set<() => void>();
