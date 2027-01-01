@@ -518,6 +518,13 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
       for (const job of created) onCreated(job);
       return;
     }
+    // Retry can replay a job already in the turn while its details are still loading.
+    const updates = created.filter(job => previousIds?.includes(job.id));
+    if (updates.length) {
+      studio.homeMediaControls.mergeThreadJobs?.(updates);
+      created = created.filter(job => !previousIds?.includes(job.id));
+      if (!created.length) return;
+    }
     if (pending) pending.deliveredIds = [...(previousIds ?? []), ...created.map(job => job.id)];
     onCreated(created[0], created, draft, { previousIds, pending });
   };
@@ -554,7 +561,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
     setFailure(current => current?.batch !== batch ? current : remaining ? { ...current, batch: remaining } : null);
     if (!ids.length && retryBatch) {
       setDraft(current => current === draft ? { ...current, prompt: '', ...(studio?.homeMediaControls ? { references: [] } : {}) } : current);
-      if (accepted.length) onCreated(accepted[0], accepted, draft, { previousIds: batch.deliveredIds });
+      if (accepted.length) deliverJobs(accepted);
     }
   }, [batch, recoveryJob, retryBatch, autoSubmitDraftKey, draft, setDraft, studio?.homeMediaControls, onHomeRecovery, onCreated]);
   const submitError = batch && !retryBatch?.canDispatch() ? undefined : failure?.message;

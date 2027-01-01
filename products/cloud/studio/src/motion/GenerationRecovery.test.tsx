@@ -23,7 +23,7 @@ import { beginPrivateOwnerVerification, dispatchPrivateAccountChanged, getPrivat
 import { useStudioDraftBoundary } from './useStudioDraftBoundary';
 import { readWorkspacePage } from './workspacePageRouting';
 
-const { generate, resume, save, jobs, summary } = vi.hoisted(() => ({ generate: vi.fn(), resume: vi.fn(), save: vi.fn(), jobs: vi.fn(), summary: vi.fn() }));
+const { generate, resume, save, jobs, summary, mediaThreads } = vi.hoisted(() => ({ generate: vi.fn(), resume: vi.fn(), save: vi.fn(), jobs: vi.fn(), summary: vi.fn(), mediaThreads: vi.fn() }));
 vi.mock('./WorkspaceFrame', () => ({ useWorkspaceChrome: () => ({}), useOptionalWorkspaceChrome: () => ({}) }));
 vi.mock('./assetClient', () => ({
   assetRequest: async (request: { action: string }, ...args: unknown[]) => {
@@ -35,7 +35,10 @@ vi.mock('./assetClient', () => ({
   },
 }));
 vi.mock('./gatewayClient', () => ({
-  gatewayRequest: async (route: string) => route.startsWith('account/summary') ? summary() : {},
+  gatewayRequest: async (route: string, method: string, body: unknown) => {
+    if (route === 'media-threads') return mediaThreads(method, body);
+    return route.startsWith('account/summary') ? summary() : {};
+  },
   loadGateway: async () => ({
     models: [
       { id: 'opendesign:image', modelId: 'image', provider: 'opendesign', modality: 'image', label: 'Image', source: 'live', mode: 'text-to-image',
@@ -73,6 +76,7 @@ beforeEach(() => {
   setCloudAuthHint('authenticated');
   summary.mockReset().mockResolvedValue({ ...account, state: 'signed-in', authenticated: true, plan: 'plus' });
   jobs.mockReset().mockResolvedValue({ jobs: [] });
+  mediaThreads.mockReset();
   resume.mockReset();
   save.mockReset();
   generate.mockReset().mockResolvedValue({ job: { id: 'new-job' } });
@@ -498,6 +502,45 @@ it('restores accepted images to their original media turn when leaving during a 
   expect(host.querySelectorAll('.mc-feed article')).toHaveLength(2);
   expect(images().slice(1)).toEqual(requestIds().map(id => expect.stringContaining(id)));
 });
+
+function ReopenedThread() {
+  const media = useMediaThreads();
+  return media.active && <MediaConversation thread={media.active} media={media} active renderAgent={() => null} />;
+}
+
+it.each([[false, false], [true, false], [false, true], [true, true]] as const)(
+  'delivers a recovered thread image once when Retry precedes job details (save pending: %s, details first: %s)', async (pending, detailsFirst) => {
+    summary.mockResolvedValue({ ...account, userId: signedIn.userId, state: 'signed-in', authenticated: true, plan: 'plus' });
+    const [one, two] = await recoverSecond(2, { home: true, direct: true, job: remote });
+    const first = { ...saved, id: 'first', libraryAssets: [{ assetId: 'first', versionId: 'v1' }] };
+    const turns = () => mediaThreads.mock.calls.flatMap(([method, body]) => method === 'POST' && body.id === 'thread' ? [body.turn] : []);
+    expect(turns().map(turn => turn.ids)).toEqual([['first', 'second']]);
+
+    await act(async () => root.render(null));
+    dispatchPrivateAccountChanged(false);
+    history.replaceState(null, '', '#media-thread');
+    mediaThreads.mockResolvedValue({ threads: [{ id: 'thread', turns: turns() }] });
+    const details = Promise.withResolvers<unknown>();
+    jobs.mockReturnValue(details.promise);
+    const retry = Promise.withResolvers<unknown>();
+    generate.mockReturnValueOnce(retry.promise);
+    await act(async () => root.render(<GenerationSurface><ReopenedThread /></GenerationSurface>));
+    await click('Retry');
+    expect(requestIds()).toEqual([one, two, two]);
+    const load = () => act(async () => details.resolve({ jobs: [first, remote] }));
+    if (detailsFirst) await load();
+    await act(async () => retry.resolve({ job: pending ? { ...recovered, updatedAt: 3 } : saved }));
+    if (!detailsFirst) await load();
+    if (pending) {
+      expect(button('Retry')?.disabled).toBe(true);
+      save.mockResolvedValueOnce({ job: saved });
+      await click('Retry save');
+    }
+    expect(turns().map(turn => turn.ids)).toEqual([['first', 'second']]);
+    expect(images()).toEqual([expect.stringContaining('first'), expect.stringContaining('asset')]);
+    expect(button('Retry')).toBeUndefined();
+  },
+);
 
 it('offers Retry saving on Home when replay recovers the first image', async () => {
   generate.mockRejectedValueOnce(new Error('Response lost')).mockResolvedValueOnce({ job: { ...recovered, id: 'first' } });

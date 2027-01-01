@@ -240,6 +240,7 @@ export default function MediaConversation({ thread, media, active, headerNavigat
         <Activity key={kind} mode={currentKind === kind ? 'visible' : 'hidden'}>
           <HomeMediaComposer key={revision} threadId={thread.id} threadJobs={media.jobs} kind={kind} tool={tool} seed={seed}
             active={active && currentKind === kind} guest={false} scrollRef={dock}
+            mergeThreadJobs={jobs => mediaRef.current.merge(jobs)}
             onJobs={(batch, source) => { media.append(thread.id, batch, source); }}
             onChange={switchMode} />
         </Activity>
