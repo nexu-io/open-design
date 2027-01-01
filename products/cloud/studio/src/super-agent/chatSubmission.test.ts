@@ -2,6 +2,7 @@ import { startBackgroundSuperAgentTask } from './backgroundSuperAgentTask';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { chatHeaders, manualSubmission } from '../../../shared/chat-submission';
 import { bindChatAccount, captureChatSubmission } from '../motion/chatOwner';
+import { setPrivateSwrIdentity } from '../motion/swrCache';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { consumeSuperAgentHandoff, queueSuperAgentHandoff } from '../motion/superAgentHandoff';
 import { createSuperAgentChat, enqueueSuperAgentMessage, startSuperAgentTurn } from './superAgentClient';
@@ -14,6 +15,7 @@ beforeEach(() => setCachedCloudDisklessMode(true));
 afterEach(() => {
   vi.unstubAllGlobals();
   bindChatAccount(null);
+  setPrivateSwrIdentity(null);
   setCloudAuthHint(null);
   setCachedCloudDisklessMode(null);
 });
@@ -143,6 +145,72 @@ it('rejects a cloud turn when a successful account response lacks an owner', asy
   expect(read).toHaveBeenCalledTimes(1);
   expect(read).toHaveBeenCalledWith(expect.stringContaining('/account/summary'), expect.objectContaining({ method: 'GET' }));
 });
+
+it.each(['same', 'account', 'workspace', 'sign-out', 'return', 'different user', 'during lookup', 'storage'] as const)(
+  'retries a missing workspace only on an explicit click with no known owner change (%s)', async change => {
+    const { selectUploads, uploadBatch } = await import('./composerUploads');
+    const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+    resetAccountSummaryCacheForTest();
+    const files = ['one', 'two', 'three'].map(name => new File([name], name));
+    const options = { id: 1, signal: new AbortController().signal, t: (key: string) => key, insert: vi.fn() };
+    const writes: RequestInit[] = [];
+    const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+      if (init.method === 'POST') {
+        writes.push(init);
+        return Response.json({ attachment: { kind: 'file', id: 'one', title: 'one' } });
+      }
+      if (change === 'during lookup') bind('second', 'shared');
+      const user = { id: change === 'different user' ? 'second' : 'first' };
+      return Response.json({ authenticated: true, user, activeWorkspace: { id: 'shared' } });
+    }).mockResolvedValueOnce(Response.json({ authenticated: true, user: { id: 'first' } }));
+    vi.stubGlobal('fetch', fetch);
+    const entries = selectUploads({ files });
+    const { failed } = await uploadBatch(entries, options);
+    expect(failed).toHaveLength(3);
+    // A page summary without a workspace publishes the default storage key.
+    if (change === 'same' || change === 'storage') {
+      setPrivateSwrIdentity({ userId: 'first', workspaceId: change === 'same' ? 'default' : 'other' });
+    }
+    if (change === 'sign-out') bindChatAccount(null);
+    if (change === 'account' || change === 'workspace' || change === 'return') {
+      bind('first', 'shared');
+      bind(change === 'account' ? 'second' : 'first', change === 'account' ? 'shared' : 'other');
+      if (change === 'return') bind('first', 'shared');
+    }
+    // Replaying the original entries without clicking Retry must not refresh the lookup.
+    await uploadBatch(entries, options);
+    expect(fetch).toHaveBeenCalledOnce();
+    await uploadBatch(selectUploads({ retry: failed, targetKey: failed[1].key }), options);
+    if (change === 'different user') {
+      bind('first', 'shared');
+      await uploadBatch(selectUploads({ retry: failed }), options);
+    }
+    expect(writes).toHaveLength(change === 'same' ? 1 : 0);
+    if (change === 'same') expect(writes[0].body).toBe(files[1]);
+  },
+);
+
+it.each([['second', 'shared'], ['first', 'other'], [null, null]])(
+  'never retries a confirmed upload under a replacement owner (%s/%s)', async (user, workspace) => {
+    const { selectUploads, uploadBatch } = await import('./composerUploads');
+    const options = { id: 1, signal: new AbortController().signal, t: (key: string) => key, insert: vi.fn() };
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({}, { status: 409 }));
+    vi.stubGlobal('fetch', fetch);
+    bind('first', 'shared');
+    const { failed } = await uploadBatch(selectUploads({ files: [new File(['test'], 'one')] }), options);
+    expect(failed).toHaveLength(1);
+    if (user && workspace) bind(user, workspace);
+    else bindChatAccount(null);
+    fetch.mockClear();
+    await uploadBatch(selectUploads({ retry: failed }), options);
+    expect(fetch).toHaveBeenCalledTimes(user ? 1 : 0);
+    for (const [, init] of fetch.mock.calls) {
+      const headers = new Headers(init.headers);
+      expect(headers.get('x-studio-draft-user-id')).toBe('first');
+      expect(headers.get('x-studio-draft-workspace-id')).toBe('shared');
+    }
+  },
+);
 
 it('pins a file batch and its failed retries to the owner at selection', async () => {
   const { selectUploads, uploadBatch } = await import('./composerUploads');

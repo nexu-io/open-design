@@ -117,6 +117,17 @@ describe('editing an owned Shelf Remix', () => {
     expect(resolve).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the hero picker mounted across a same-workspace account refresh', async () => {
+    const read = vi.spyOn(gameApi, 'remixState').mockResolvedValue(savedGame);
+    await open();
+    const picker = () => container.querySelector('[data-testid="remix-hero-upload"]');
+    const original = picker();
+    expect(original).toBeTruthy();
+    await act(async () => window.dispatchEvent(new Event('motion:account-changed')));
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(picker()).toBe(original);
+  });
+
   it('reopens the current settings and saves edits to the exact project and loaded revision', async () => {
     const read = vi.spyOn(gameApi, 'remixState').mockResolvedValue(savedGame);
     const write = vi.spyOn(gameApi, 'saveRemixState').mockResolvedValue({ ...savedGame, shelfRevision: 'saved-2' });

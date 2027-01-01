@@ -2,7 +2,7 @@
 // with AI". Ready-made and uploaded heroes swap in at once without an account. Drawing uses the account's
 // image models (motion/game/heroDrawing.ts) and the same account rules as media generation: when sign-in
 // or an upgrade stands in the way it shows the Super Agent's own card, then draws once that card resumes.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { Popover } from '../components/ui/Popover';
@@ -15,7 +15,7 @@ import { newCampaignEntryId } from '../motion/campaignAttribution';
 import { openEntitlementModal, useCloudWebMode } from '../motion/entitlementModalBus';
 import { captureChatSubmission } from '../motion/chatOwner';
 import { captureGenerationScope } from '../motion/generationOwner';
-import { getPrivateSwrIdentity, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation } from '../motion/swrCache';
+import { getPrivateStorageEpoch, getPrivateSwrIdentity, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, waitForPrivateOwnerVerification } from '../motion/swrCache';
 import type { GameCard } from '../../../shared/game-contract';
 import type { SuperAgentActionCard } from '../../../shared/super-agent';
 import { RemixGateCard, remixDrawGate, type RemixGate } from './GameRemixGate';
@@ -90,11 +90,16 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
   // error, so nothing from it shows up later, here or after coming back.
   const runRef = useRef(0);
   useEffect(() => () => {
-    // Activity disconnects effects during verification. The submission still owns the run.
+    // Activity hides the picker while the owner is checked. Hiding it for another page still stops the run.
     if (isVerifyingPrivateOwner()) return;
     runRef.current++;
     abortRef.current?.abort();
     setDrawing('idle');
+  }, []);
+  // Unlike other effects, insertion cleanup still runs when a hidden picker is removed.
+  useInsertionEffect(() => () => {
+    runRef.current++;
+    abortRef.current?.abort();
   }, []);
   const shownGameRef = useRef(gameId);
   const verifyRun = useRef<(() => Promise<boolean>) | null>(null);
@@ -167,7 +172,7 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     const askedFor = gameId;
     const run = ++runRef.current;
     const stale = () => runRef.current !== run;
-    const { isCurrent, verified } = captureGenerationScope(submission);
+    const { hasLeft, isCurrent, verified } = captureGenerationScope(submission);
     verifyRun.current = verified;
     let setup: Awaited<ReturnType<typeof remixDrawGate>>;
     try {
@@ -197,6 +202,8 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     const model = setup.model;
     const controller = new AbortController();
     abortRef.current = controller;
+    let verification: Promise<boolean> | undefined;
+    verifyRun.current = () => verification ??= verified(controller.signal);
     const active = () => !stale() && !controller.signal.aborted && isCurrent();
     if (submission) submission.canDispatch = active;
     const lookName = look.ai ? look.ai.prompt : t(look.name);
@@ -205,7 +212,12 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     setDrawing('busy');
     try {
       const result = await drawHero(model, heroPrompt(sentence, lookName, { view: template.heroAi?.view, subject: template.heroAi?.subject }), { signal: controller.signal, title: sentence.slice(0, 60), submission });
-      // Stopped, or the player moved to another game: the drawing is not used.
+      // Keep the decoded picture and the busy state until the storage listener finishes checking the owner.
+      if (verification && !(await verification)) return;
+      // A session check can start during bitmap decoding without changing the storage epoch.
+      if (!stale() && !hasLeft() && isVerifyingPrivateOwner()) {
+        await waitForPrivateOwnerVerification(getPrivateStorageEpoch(), controller.signal);
+      }
       if (!active()) return;
       addHeroToLibrary(template.id, result.hero, 'ai');
       setHero(result.hero, askedFor);

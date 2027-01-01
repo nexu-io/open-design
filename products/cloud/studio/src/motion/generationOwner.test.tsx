@@ -20,7 +20,7 @@ import { WorkspaceChromeContext, type WorkspaceChrome } from './WorkspaceChromeC
 import { assetRequest } from './assetClient';
 import { bindChatAccount } from './chatOwner';
 import { remixTemplateFor } from './game/gameSkinTemplates';
-import { resetGameSkinsForTest } from './game/gameSkins';
+import { getRemixState, resetGameSkinsForTest } from './game/gameSkins';
 import { STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
 import { useOwnerVerification, useStudioDraftBoundary } from './useStudioDraftBoundary';
 import { beginPrivateOwnerVerification, checkMissedLogout, dispatchPrivateAccountChanged, getPrivateSwrIdentity, setPrivateSwrIdentity } from './swrCache';
@@ -167,9 +167,9 @@ function picker(gameId: string) {
   </I18nProvider>;
 }
 
-function installCanvas() {
+function installCanvas(decode = async () => ({ width: 1, height: 1 })) {
   // happy-dom lacks bitmap decoding and a 2D canvas.
-  vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1 }));
+  vi.stubGlobal('createImageBitmap', decode);
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
     drawImage() {}, getImageData: () => ({ width: 1, height: 1, data: new Uint8ClampedArray(4) }), putImageData() {},
   } as unknown as CanvasRenderingContext2D);
@@ -186,6 +186,44 @@ async function startDrawing() {
   await act(async () => button('example').click());
   await act(async () => button('generate').click());
 }
+
+async function waitForHeroDecode() {
+  const bitmap = Promise.withResolvers<{ width: number; height: number }>();
+  const decode = vi.fn(() => bitmap.promise);
+  installCanvas(decode);
+  vi.useFakeTimers();
+  await act(async () => accepted.resolve());
+  await act(async () => vi.advanceTimersByTimeAsync(1500));
+  expect(decode).toHaveBeenCalledOnce();
+  return bitmap;
+}
+
+it.each(['same owner', 'Stop', 'account', 'workspace', 'unmount', 'game change'])('holds a decoded hero during verification: %s', async change => {
+  await draw();
+  await act(async () => lookup.resolve());
+  const bitmap = await waitForHeroDecode();
+
+  // Storage publishes the identity before the page binds the verified summary.
+  await act(async () => {
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'personal' });
+    bitmap.resolve({ width: 1, height: 1 });
+  });
+  expect(delivered).not.toHaveBeenCalled();
+  expect(getRemixState().heroLibrary['gold-miner']).toBeUndefined();
+  expect(button('cancel')).toBeTruthy();
+  expect(button('generate')).toBeNull();
+  await act(async () => {
+    if (change === 'Stop') button('cancel').click();
+    if (change === 'unmount') root.render(null);
+    if (change === 'game change') root.render(picker('another-game'));
+  });
+  await act(async () => verify(change === 'account' ? 'second' : 'first', change === 'workspace' ? 'team' : 'personal'));
+  expect(actions).toEqual(['generate', 'status']);
+  expect(getRemixState().heroLibrary['gold-miner'] ?? []).toHaveLength(change === 'same owner' ? 1 : 0);
+  if (change === 'same owner') {
+    expect(delivered).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hero: 'data:image/png;base64,AAAA' }));
+  } else expect(delivered).not.toHaveBeenCalled();
+});
 
 it.each(['eligibility', 'generation', 'polling', 'balance refresh'])('applies one drawing across an account update during %s', async phase => {
   if (phase === 'balance refresh') verify();
@@ -290,6 +328,83 @@ async function hideEditor() {
   });
   expect(document.querySelector<HTMLElement>('#editor')!.style.display).toBe('none');
 }
+
+it.each(['same owner', 'account', 'workspace', 'sign-out', 'unmount'])('finishes decoding a hero while Studio verifies the owner: %s', async change => {
+  const editor = await mountEditor(picker('gold-miner'));
+  await act(async () => lookup.resolve());
+  await startDrawing();
+  const bitmap = await waitForHeroDecode();
+
+  await hideEditor();
+  await act(async () => bitmap.resolve({ width: 1, height: 1 }));
+  expect(delivered).not.toHaveBeenCalled();
+  expect(getRemixState().heroLibrary['gold-miner']).toBeUndefined();
+  if (change === 'unmount') await mountEditor(null);
+  if (change === 'account') account = { ...summary, user: { id: 'second' } };
+  if (change === 'workspace') account = { ...summary, activeWorkspace: { id: 'team' } };
+  if (change === 'sign-out') account = { authenticated: false };
+  await act(async () => lookup.resolve());
+  expect(actions).toEqual(['generate', 'status']);
+  expect(owners).toEqual(['first:personal']);
+  expect(getRemixState().heroLibrary['gold-miner'] ?? []).toHaveLength(change === 'same owner' ? 1 : 0);
+  if (change === 'same owner') {
+    expect(document.querySelector('#editor')).toBe(editor);
+    expect(delivered).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hero: 'data:image/png;base64,AAAA' }));
+  } else expect(delivered).not.toHaveBeenCalled();
+});
+
+it('lets Stop release a decoded hero before owner verification settles', async () => {
+  verify();
+  await draw();
+  const bitmap = await waitForHeroDecode();
+  beginPrivateOwnerVerification();
+  await act(async () => bitmap.resolve({ width: 1, height: 1 }));
+  expect(button('cancel')).toBeTruthy();
+  await act(async () => button('cancel').click());
+  expect(button('generate')).toBeTruthy();
+  await act(async () => verify());
+  expect(actions).toEqual(['generate', 'status']);
+  expect(delivered).not.toHaveBeenCalled();
+  expect(getRemixState().heroLibrary['gold-miner']).toBeUndefined();
+});
+
+it('stops a drawing when another page hides the picker outside owner verification', async () => {
+  verify();
+  const page = (mode: 'visible' | 'hidden') => <Activity mode={mode}>{picker('gold-miner')}</Activity>;
+  await act(async () => root.render(page('visible')));
+  await startDrawing();
+  const bitmap = await waitForHeroDecode();
+  await act(async () => root.render(page('hidden')));
+  await act(async () => bitmap.resolve({ width: 1, height: 1 }));
+  await act(async () => root.render(page('visible')));
+  expect(delivered).not.toHaveBeenCalled();
+  expect(getRemixState().heroLibrary['gold-miner']).toBeUndefined();
+  expect(button('cancel')).toBeNull();
+});
+
+it.each(['before', 'during'])('stops a hidden picker unmounted %s a status request', async phase => {
+  installCanvas();
+  const pending = Promise.withResolvers<void>();
+  status = pending.promise;
+  await mountEditor(picker('gold-miner'));
+  await act(async () => lookup.resolve());
+  await startDrawing();
+  vi.useFakeTimers();
+  await act(async () => accepted.resolve());
+  if (phase === 'during') await act(async () => vi.advanceTimersByTimeAsync(1500));
+  await hideEditor();
+  const requests = vi.spyOn(globalThis, 'fetch');
+  await mountEditor(null);
+  expect(button('ai')).toBeNull();
+  await act(async () => pending.resolve());
+  await act(async () => lookup.resolve());
+  await act(async () => vi.advanceTimersByTimeAsync(3000));
+  expect(document.querySelector<HTMLElement>('#editor')!.style.display).not.toBe('none');
+  expect(actions).toEqual(phase === 'during' ? ['generate', 'status'] : ['generate']);
+  expect(requests.mock.calls.map(([url]) => String(url)).filter(url => !url.includes('/tracking'))).toEqual([]);
+  expect(delivered).not.toHaveBeenCalled();
+  expect(getRemixState().heroLibrary['gold-miner']).toBeUndefined();
+});
 
 async function enterPrompt(prompt: HTMLTextAreaElement) {
   await act(async () => {

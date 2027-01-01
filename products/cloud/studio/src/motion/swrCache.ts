@@ -50,16 +50,18 @@ export function beginPrivateOwnerVerification(): void {
 }
 
 /** Wait only for an existing submission. Callers must recheck its epoch before using it. */
-export async function waitForPrivateOwnerVerification(epoch: number): Promise<void> {
-  while (verifyingOwner && epoch === privateStorageEpoch) {
+export async function waitForPrivateOwnerVerification(epoch: number, signal?: AbortSignal): Promise<void> {
+  while (verifyingOwner && epoch === privateStorageEpoch && !signal?.aborted) {
     await new Promise<void>(resolve => {
       const resume = () => {
         stopIdentity();
         stopStorage();
+        signal?.removeEventListener('abort', resume);
         resolve();
       };
       const stopIdentity = subscribePrivateSwrIdentity(resume);
       const stopStorage = subscribePrivateStorageInvalidation(resume);
+      signal?.addEventListener('abort', resume, { once: true });
     });
   }
 }
