@@ -489,7 +489,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
     const submission = autoRetry ? autoRetry.submission : captureChatSubmission();
     const generation = beginGeneration(submission, Boolean(autoRetry));
     if (!generation) return;
-    const { isCurrent, waitForOwner, onRecovered, draftEpoch, finish } = generation;
+    const { isCurrent, ownerUnknown, waitForOwner, onRecovered, draftEpoch, finish } = generation;
     setSubmitError(null);
     const jobScope = cloudWeb && selected.provider === 'opendesign' && selected.modelId === NB3_LITE_MODEL ? getPrivateSwrIdentity() : null;
     const studioContext = studio
@@ -592,7 +592,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
       } else {
         const settled = await Promise.allSettled(requestIds.map(createJob));
         await waitForOwner();
-        if (!isCurrent()) return;
+        if (!isCurrent() && !ownerUnknown()) return;
         const createdJobs = settled
           .filter((item): item is PromiseFulfilledResult<{ job: GenerationJob }> => item.status === 'fulfilled')
           .map(item => item.value.job);
@@ -626,7 +626,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
         }
       }
     } catch (error) {
-      if (!isCurrent()) return;
+      if (!isCurrent() && !ownerUnknown()) return;
       tracking.reportAssetGenerationSubmit(draft.modality, 'failure', draft.references.length, Boolean(draft.target), studioContext, sourceContext);
       if (autoRetry) throw error;
       const gate = handleMonetizationGateError(

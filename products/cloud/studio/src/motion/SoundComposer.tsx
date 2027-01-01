@@ -223,7 +223,7 @@ export function SoundComposer({
     const submission = autoRetry ? autoRetry.submission : captureChatSubmission();
     const generation = beginGeneration(submission, Boolean(autoRetry));
     if (!generation) return;
-    const { isCurrent, waitForOwner, onRecovered, draftEpoch, finish } = generation;
+    const { isCurrent, ownerUnknown, waitForOwner, onRecovered, draftEpoch, finish } = generation;
     // Keep sources for other audio tools without sending unsupported inputs.
     const references = home && maxReferences === 0 ? [] : draft.references;
     const studioContext = { studio: studio.destination.studio.id, scene: effectiveTab, model: selected.id, ...(activeCapability ? { capabilityId: activeCapability.id } : {}) };
@@ -275,7 +275,7 @@ export function SoundComposer({
       else onCreated(result.job);
       tracking.reportAssetGenerationSubmit('audio', 'success', references.length, false, studioContext);
     } catch (error) {
-      if (!isCurrent()) return;
+      if (!isCurrent() && !ownerUnknown()) return;
       tracking.reportAssetGenerationSubmit('audio', 'failure', references.length, false, studioContext);
       if (autoRetry) throw error;
       const gate = handleMonetizationGateError(

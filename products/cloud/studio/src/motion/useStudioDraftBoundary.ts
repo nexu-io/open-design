@@ -107,6 +107,8 @@ export function useGenerationSubmit(homeMedia = false) {
       setBusy(false);
     });
     const isCurrent = () => generation.current === attempt && scope.isCurrent();
+    // The clicked owner was never confirmed, so nothing was sent. Say so instead of dropping the click.
+    const ownerUnknown = () => generation.current === attempt && !scope.hasLeft() && Boolean(submission?.unconfirmed);
     const waitForOwner = () => {
       if (!scope.hasLeft()) return waitForPrivateOwnerVerification(getPrivateStorageEpoch());
     };
@@ -123,7 +125,7 @@ export function useGenerationSubmit(homeMedia = false) {
       await submitRef.current({ submission });
       if (generation.current === attempt) generation.current = null;
     };
-    return { isCurrent, waitForOwner, canStart, onRecovered, draftEpoch, finish };
+    return { isCurrent, ownerUnknown, waitForOwner, canStart, onRecovered, draftEpoch, finish };
   };
   return { busy, setBusy, mounted, submitRef, beginGeneration };
 }
