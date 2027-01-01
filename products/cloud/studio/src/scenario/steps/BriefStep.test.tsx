@@ -575,18 +575,14 @@ describe('BriefStep', () => {
       expect(api.run?.id).toBe(selected.id);
       expect(field().value).toBe('Saved');
       expect(selected.brief.productName).toBe('Saved');
-      if (!offline && phase !== 'refresh') expect(draft.brief.productName).toBe(text);
+      if (!offline) expect(draft.brief.productName).toBe(text);
       offline = false;
       await mounted.rerender(<Editor runId={draft.id} />);
       expect(field().value).toBe(text);
-      if (phase === 'refresh') {
-        expect(writes.map(write => write.expectedRevision)).toEqual([1]);
-        expect(draft.brief.productName).toBeUndefined();
-        return;
-      }
       await act(async () => { await vi.advanceTimersByTimeAsync(850); });
       expect(draft.brief.productName).toBe(text);
-      expect(writes.map(write => [write.runId, write.expectedRevision])).toEqual(writes.map((_, i) => [draft.id, i + 1]));
+      const base = phase === 'refresh' ? 2 : 1;
+      expect(writes.map(write => [write.runId, write.expectedRevision])).toEqual(writes.map((_, i) => [draft.id, base + i]));
     } finally {
       await mounted.unmount();
       setPrivateSwrIdentity(null);
@@ -726,7 +722,7 @@ describe('BriefStep', () => {
         await act(async () => { await briefSaveRef.current!(); });
         expect(updates).toHaveLength(2);
         expect(updates[1].brief).toEqual(expected);
-        if (!recovering) expect(updates[1].requestId).toBe(updates[0].requestId);
+        expect(updates[1].requestId).not.toBe(updates[0].requestId);
         expect(api.run?.brief).toEqual(expected);
         await act(async () => { await api.refresh(); });
         expect(field('productName').value).toBe(expected.productName);
