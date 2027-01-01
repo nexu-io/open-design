@@ -195,6 +195,8 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     const model = setup.model;
     const controller = new AbortController();
     abortRef.current = controller;
+    let verification: Promise<boolean> | undefined;
+    verifyRun.current = () => verification ??= verified(controller.signal);
     // Balance refreshes between polls leave the drawing's storage owner intact.
     const active = () => !stale() && !controller.signal.aborted && (isCurrentPrivateStorageEpoch(storage) || isCurrent());
     if (submission) submission.canDispatch = active;
@@ -204,7 +206,8 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     setDrawing('busy');
     try {
       const result = await drawHero(model, heroPrompt(sentence, lookName, { view: template.heroAi?.view, subject: template.heroAi?.subject }), { signal: controller.signal, title: sentence.slice(0, 60), submission });
-      // Stopped, or the player moved to another game: the drawing is not used.
+      // Keep the decoded picture and the busy state until the storage listener finishes checking the owner.
+      if (verification && !(await verification)) return;
       if (!active()) return;
       addHeroToLibrary(template.id, result.hero, 'ai');
       setHero(result.hero, askedFor);

@@ -1,6 +1,6 @@
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatResponseScope } from '../utils/chatResponseScope';
-import { captureChatSubmission } from './chatOwner';
+import { captureChatSubmission, onceChatAccountBound } from './chatOwner';
 import { getPrivateCacheEpoch, getPrivateSwrIdentity } from './swrCache';
 
 // The first summary invalidates private caches even when it confirms the click's owner.
@@ -17,6 +17,21 @@ export function captureGenerationScope(submission?: ChatSubmission) {
   return {
     isCurrent: () => epoch === getPrivateCacheEpoch() || verified(),
     // Storage listeners run before the page binds the summary. Wait for the click's own lookup.
-    verified: async () => verified(await (submission?.initial ?? submission?.binding.owner)),
+    verified: async (signal?: AbortSignal) => {
+      const owner = await (submission?.initial ?? submission?.binding.owner);
+      // After dispatch the lookup is already settled, but the page may still be binding that owner.
+      if (signal && !signal.aborted && owner && scope?.hydrated(owner) && !captureChatSubmission(true)?.binding.owner) {
+        await new Promise<void>(resolve => {
+          const finish = () => {
+            off();
+            signal.removeEventListener('abort', finish);
+            resolve();
+          };
+          const off = onceChatAccountBound(finish);
+          signal.addEventListener('abort', finish, { once: true });
+        });
+      }
+      return verified(owner);
+    },
   };
 }

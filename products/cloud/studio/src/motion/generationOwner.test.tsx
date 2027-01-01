@@ -13,7 +13,7 @@ import { WorkspaceChromeContext, type WorkspaceChrome } from './WorkspaceChromeC
 import { assetRequest } from './assetClient';
 import { bindChatAccount } from './chatOwner';
 import { remixTemplateFor } from './game/gameSkinTemplates';
-import { resetGameSkinsForTest } from './game/gameSkins';
+import { getRemixState, resetGameSkinsForTest } from './game/gameSkins';
 import { STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
 import { checkMissedLogout, dispatchPrivateAccountChanged, getPrivateSwrIdentity, setPrivateSwrIdentity } from './swrCache';
 
@@ -157,17 +157,54 @@ async function draw() {
   await act(async () => button('generate').click());
 }
 
+function mockCanvas(decode = async () => ({ width: 1, height: 1 })) {
+  // happy-dom lacks bitmap decoding and a 2D canvas.
+  vi.stubGlobal('createImageBitmap', decode);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+    drawImage() {}, getImageData: () => ({ width: 1, height: 1, data: new Uint8ClampedArray(4) }), putImageData() {},
+  } as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,AAAA');
+}
+
+it.each(['same owner', 'Stop', 'account', 'workspace', 'unmount', 'game change'])('holds a decoded hero during verification: %s', async change => {
+  const bitmap = Promise.withResolvers<{ width: number; height: number }>();
+  const decode = vi.fn(() => bitmap.promise);
+  mockCanvas(decode);
+  await draw();
+  await act(async () => lookup.resolve());
+  vi.useFakeTimers();
+  await act(async () => accepted.resolve());
+  await act(async () => vi.advanceTimersByTimeAsync(1500));
+  expect(decode).toHaveBeenCalledOnce();
+
+  // Storage publishes the identity before the page binds the verified summary.
+  await act(async () => {
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'personal' });
+    bitmap.resolve({ width: 1, height: 1 });
+  });
+  expect(delivered).not.toHaveBeenCalled();
+  expect(getRemixState().heroLibrary['gold-miner']).toBeUndefined();
+  expect(button('cancel')).toBeTruthy();
+  expect(button('generate')).toBeNull();
+  await act(async () => {
+    if (change === 'Stop') button('cancel').click();
+    if (change === 'unmount') root.render(null);
+    if (change === 'game change') root.render(picker('another-game'));
+  });
+  await act(async () => verify(change === 'account' ? 'second' : 'first', change === 'workspace' ? 'team' : 'personal'));
+  expect(actions).toEqual(['generate', 'status']);
+  expect(getRemixState().heroLibrary['gold-miner'] ?? []).toHaveLength(change === 'same owner' ? 1 : 0);
+  if (change === 'same owner') {
+    expect(delivered).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ hero: 'data:image/png;base64,AAAA' }));
+  } else expect(delivered).not.toHaveBeenCalled();
+});
+
 it.each(['eligibility', 'generation', 'polling', 'balance refresh'])('applies one drawing across an account update during %s', async phase => {
   if (phase === 'balance refresh') verify();
   const pending = Promise.withResolvers<void>();
   if (phase === 'eligibility') catalog = pending.promise;
   if (phase === 'polling') status = pending.promise;
-  // happy-dom lacks bitmap decoding and a 2D canvas.
-  vi.stubGlobal('createImageBitmap', async () => ({ width: 1, height: 1 }));
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
-    drawImage() {}, getImageData: () => ({ width: 1, height: 1, data: new Uint8ClampedArray(4) }), putImageData() {},
-  } as unknown as CanvasRenderingContext2D);
-  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,AAAA');
+  mockCanvas();
   await draw();
   await act(async () => lookup.resolve());
   if (phase === 'eligibility') {

@@ -1355,6 +1355,44 @@ it.each(['text', 'mode', 'attachment', 'template', 'unchanged'])('checks %s whil
   }
 });
 
+it('uploads the original three files once when Retry failed is clicked after an offline account lookup', async () => {
+  const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+  resetAccountSummaryCacheForTest();
+  cloudState.guest = false;
+  setCachedCloudDisklessMode(true);
+  onTestFinished(() => {
+    resetAccountSummaryCacheForTest();
+    setCachedCloudDisklessMode(null);
+  });
+  const files = ['one', 'two', 'three'].map(name => new File([name], name));
+  const uploads: RequestInit[] = [];
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (String(url).includes('/account/summary')) throw new TypeError('Offline');
+    if (!String(url).endsWith('/super-agent/uploads')) return Response.json({ items: [] });
+    uploads.push(init);
+    const title = new Headers(init.headers).get('x-file-name');
+    return Response.json({ attachment: { kind: 'file', title, id: title } });
+  });
+  render();
+  await flush();
+  const input = container!.querySelector<HTMLInputElement>('input[type="file"]:not([webkitdirectory])')!;
+  Object.defineProperty(input, 'files', { value: files });
+  await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(container!.querySelectorAll('.om-sa-upload-status-item-retry')).toHaveLength(3);
+  await act(async () => bindChatAccount({
+    state: 'signed-in', userId: 'first', activeWorkspace: { id: 'shared' },
+  } as Parameters<typeof bindChatAccount>[0]));
+  expect(uploads).toHaveLength(0);
+  await act(async () => container!.querySelector<HTMLButtonElement>('.om-sa-upload-status-retry')!.click());
+  expect(uploads).toHaveLength(3);
+  uploads.forEach(({ body, headers }, index) => {
+    expect(body).toBe(files[index]);
+    expect(new Headers(headers).get('x-studio-draft-user-id')).toBe('first');
+    expect(new Headers(headers).get('x-studio-draft-workspace-id')).toBe('shared');
+  });
+  expect(container!.querySelector('.om-sa-upload-status')).toBeNull();
+});
+
 it.each(['remove', 'replace', 'same metadata', 'add', 'redirect', 'unchanged'])(
   'requires the original local Motion selection for guest auto-send (%s)', async change => {
     const requests: EntitlementModalRequest[] = [];
