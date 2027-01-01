@@ -141,6 +141,11 @@ describe('parseDesignMd', () => {
     expect(parsed.typography.display?.weights).toEqual(expect.arrayContaining([400, 600, 700]));
   });
 
+  it('does not report layout tokens as posture rules when there are none', () => {
+    const md = '## Layout\n\n- **Radius:** 8px\n- **Border weight:** 1px\n- **Spacing:** 4px\n\n### Posture rules\n- (none)';
+    expect(parseDesignMd(md).layout.postureRules).toEqual([]);
+  });
+
   it('returns empty modules for an empty document without throwing', () => {
     const parsed = parseDesignMd('');
     expect(parsed.colors).toEqual([]);

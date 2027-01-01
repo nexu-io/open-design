@@ -336,11 +336,13 @@ function parseLayout(section: Section | undefined): ParsedLayout {
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter((l) => /^[-*]\s+/.test(l))
-      .map((l) => clean(l.replace(/^[-*]\s+/, '')))
+      .map((l) => l.replace(/^[-*]\s+/, ''))
       .filter((l) => {
-        const key = (l.match(/^\*\*(.+?)\*\*/) ?? [])[1]?.toLowerCase() ?? '';
-        return l.length > 0 && !explicit.has(key) && !/^\(none/i.test(l);
+        const key = (l.match(/^\*\*(.+?)\*\*/) ?? [])[1]?.replace(/[:：]$/, '').toLowerCase() ?? '';
+        return !explicit.has(key);
       })
+      .map(clean)
+      .filter((l) => l.length > 0 && !/^\(none/i.test(l))
       .slice(0, 6);
   }
   return { radius, borderWeight, spacing, postureRules };
