@@ -45,7 +45,7 @@ const first = '11111111-1111-1111-1111-111111111111';
 const second = '22222222-2222-2222-2222-222222222222';
 const third = '33333333-3333-3333-3333-333333333333';
 
-async function openFirst(beforeCommit?: () => Promise<void> | Response | void, link?: string) {
+async function openFirst(beforeCommit?: () => Promise<Response | void> | Response | void, link?: string) {
   const a = orderedEditFixture(first, { 'index.html': 'First' }, beforeCommit);
   const b = orderedEditFixture(second, { 'index.html': 'Second' });
   const c = orderedEditFixture(third, { 'index.html': 'Third' });
@@ -58,7 +58,10 @@ async function openFirst(beforeCommit?: () => Promise<void> | Response | void, l
     if (pathname.startsWith('/api/projects/' + first + '/')) return a.request(url, init);
     if (pathname.startsWith('/api/projects/' + second + '/')) return b.request(url, init);
     if (pathname.startsWith('/api/projects/' + third + '/')) return c.request(url, init);
-    if (pathname === '/motion-api/projects') return Response.json({ activeId: first, projects });
+    if (pathname === '/motion-api/projects') return Response.json({
+      activeId: first, projects,
+      sessions: projects.map(({ id }) => ({ id, activeArtifactId: id === first ? undefined : id, artifacts: [{ id, projectId: id }] })),
+    });
     if (pathname === '/motion-api/sessions/' + first) return Response.json({ id: first, artifacts: [{ id: first, projectId: first }] });
     const projectId = searchParams.get('projectId');
     if (pathname === '/motion-api/preview/open') {
@@ -199,7 +202,7 @@ it('opens the previous editor once when going back through Assets during a previ
   expect(location.pathname).toBe('/editor/' + first);
 });
 
-it('returns to the draft on timeout and ignores the late switch', async () => {
+it.each([false, true])('returns to the draft on timeout and ignores the late switch after timestamp change: %s', async changeTime => {
   const write = Promise.withResolvers<void>();
   onTestFinished(() => write.resolve());
   const { host, a, previews } = await openFirst(() => write.promise);
@@ -213,8 +216,10 @@ it('returns to the draft on timeout and ignores the late switch', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   try {
     await act(async () => writeWorkspaceHistory(motionProjectUrl(second)));
+    if (changeTime) history.replaceState(history.state, '', motionProjectUrl(second) + '?t=3');
     await act(async () => { await vi.advanceTimersByTimeAsync(15_000); });
     expect(location.pathname).toBe('/editor/' + first);
+    expect(document.body.textContent).toContain('Changes could not be saved');
     expect(host.querySelector('[data-viewer-project]')?.closest('[inert]')).toBeNull();
     expect(save?.getPendingCandidate()?.content).toBe('Slow draft');
   } finally {
@@ -273,5 +278,56 @@ it.each([`/editor?session=${first}`, `/editor#project/${first}`, `/?project=${fi
   const { host, finish } = await openFirst(undefined, link);
   await act(async () => finish());
   expect(location.pathname).toBe('/editor/' + first);
+  expect(host.querySelector('[data-viewer-project]')?.textContent).toBe('First');
+});
+
+it.each([
+  [`/editor#project/${second}`, second],
+  [`/editor?session=${second}`, second],
+  ['/editor', first],
+  [`/editor/${first}?session=${first}`, first],
+])('restarts a pending lookup once for %s', async (link, expected) => {
+  const { host, previews, finish } = await openFirst(undefined, motionProjectUrl(first));
+  expect(previews).toEqual([first]);
+  await act(async () => writeWorkspaceHistory(link));
+  expect(previews).toEqual([first, expected]);
+  await act(async () => finish());
+  expect(host.querySelector(`[data-viewer-project="${expected}"]`)).not.toBeNull();
+  expect(previews).toEqual([first, expected]);
+});
+
+it.each(['cleanup', 'timestamp', 'rejection'])('settles a pending switch after URL replacement with %s', async scenario => {
+  const write = Promise.withResolvers<Response | void>();
+  onTestFinished(() => write.resolve());
+  const { a, host, previews, finish } = await openFirst(() => write.promise);
+  finish();
+  act(() => save!.handleContentChange('Slow draft'));
+  await act(async () => writeWorkspaceHistory('/assets'));
+  const target = `/editor/${second}?session=${second}`;
+  const hash = `#project/${second}`;
+  await act(async () => writeWorkspaceHistory(target + (scenario === 'timestamp' ? hash : '&checkout=success' + hash)));
+  await act(async () => vi.waitFor(() => expect(a.packets).toHaveLength(1)));
+  const latest = target + hash + (scenario === 'timestamp' ? '?t=3' : '');
+  history.replaceState(history.state, '', latest);
+  await act(async () => {
+    write.resolve(scenario === 'rejection' ? new Response(null, { status: 403 }) : undefined);
+    await save?.flushPendingSave();
+  });
+  if (scenario === 'rejection') {
+    expect(location.pathname).toBe('/editor/' + first);
+    expect(document.body.textContent).toContain('Changes could not be saved');
+    expect(previews).toEqual([first]);
+    return;
+  }
+  expect(previews).toEqual([first, second]);
+  expect(host.querySelector('[data-viewer-project]')?.textContent).toBe('Second');
+  expect(location.href).toBe(location.origin + latest);
+});
+
+it('keeps one pending lookup across equivalent editor links', async () => {
+  const { host, previews, finish } = await openFirst(undefined, motionProjectUrl(first));
+  await act(async () => writeWorkspaceHistory(`/editor#project/${first}?t=3`));
+  await act(async () => finish());
+  expect(previews).toEqual([first]);
   expect(host.querySelector('[data-viewer-project]')?.textContent).toBe('First');
 });

@@ -23,7 +23,7 @@ import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { parseProjectIdFromHash } from '../utils/projectRouting';
 import { getStudioSaveSnapshot, subscribeStudioSaves, type StudioSaveSnapshot } from '../utils/studioSaveState';
 import { MotionLoading } from './MotionLoading';
-import { projectHref, sessionHref, type WorkspaceRoute } from './workspaceRouting';
+import { locationTarget, projectHref, sameTarget, sessionHref, type WorkspaceRoute } from './workspaceRouting';
 import isMobile from 'ismobilejs';
 import { Button } from 'open-design-ui/button';
 import type { SkillCategory } from './skillCategories';
@@ -390,11 +390,11 @@ function WorkspaceFrameInner({ children, switchingProject = false, waitForSaves,
   const { showToast: showNavigationToast } = navigationToast;
   useEffect(() => {
     if (!switchingProject || !projectId || !onNavigate) return;
-    const target = location.href;
+    const target = locationTarget();
     const controller = new AbortController();
-    const current = () => !controller.signal.aborted && location.href === target;
+    const current = () => !controller.signal.aborted && sameTarget(locationTarget(), target);
     void waitForProjectChange(controller.signal).then(() => {
-      if (current()) onNavigate(target);
+      if (current()) onNavigate(location.href);
     }, error => {
       if (!current()) return;
       const previous = sessionId ? sessionHref(sessionId, projectId) : projectHref(projectId);

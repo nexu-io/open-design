@@ -10,7 +10,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useInRouterContext, useLocation } from 'react-router';
 import { useI18n } from '../i18n/I18n';
 import { WorkspaceFrame, WorkspaceMenuButton, useWorkspaceChrome } from './WorkspaceFrame';
-import { requestedProject, validWorkspaceProject, type WorkspaceRoute } from './workspaceRouting';
+import { locationTarget, sameTarget, validWorkspaceProject, type WorkspaceRoute } from './workspaceRouting';
 import { parseProjectIdFromHash } from '../utils/projectRouting';
 import { resolveWorkspaceRoute } from './resolveWorkspaceRoute';
 import { preloadMotionProjectEditor } from './MotionProjectEditor';
@@ -84,25 +84,14 @@ export function MotionApp() {
   return <MotionAppContent />;
 }
 
-function lookupTarget(projectId: string | null, sessionId: string | null) {
-  if (projectId !== null) return `project:${projectId}`;
-  return sessionId === null ? null : `session:${sessionId}`;
-}
-
-function locationTarget() {
-  return lookupTarget(requestedProject(location.search, location.hash, location.pathname), new URLSearchParams(location.search).get('session'));
-}
-
 function MotionAppContent() {
   const { t } = useI18n();
   const host = useStudioHost();
   const routerLocation = useLocation();
   const editorId = editorProjectIdFromPath(routerLocation.pathname);
-  const [previousEditorId, setPreviousEditorId] = useState(editorId);
-  const [route, setRoute] = useState(() => ({
-    projectId: editorId ?? requestedProject(routerLocation.search, routerLocation.hash),
-    sessionId: new URLSearchParams(routerLocation.search).get('session'),
-  }));
+  const routerTarget = locationTarget(routerLocation);
+  const [previousTarget, setPreviousTarget] = useState(routerTarget);
+  const [route, setRoute] = useState(routerTarget);
   const { projectId, sessionId } = route;
   const pendingCreateScene = unresolvedCreateSceneId(routerLocation.search, routerLocation.hash, routerLocation.pathname);
   const dynamicRouteCatalog = useMediaCatalog(Boolean(pendingCreateScene));
@@ -130,13 +119,13 @@ function MotionAppContent() {
   // Asset cards push history directly. Keep a mounted editor until WorkspaceFrame
   // authorizes the change. A pending lookup can be replaced immediately.
   const switchingProject = Boolean(editorId && ready?.artifact && editorId !== ready.artifact.projectId);
-  if (previousEditorId !== editorId) {
-    setPreviousEditorId(editorId);
-    if (editorId && !ready?.artifact && editorId !== projectId) {
+  if (!settingsPage && !sameTarget(previousTarget, routerTarget)) {
+    setPreviousTarget(routerTarget);
+    if (!ready?.artifact && !sameTarget(route, routerTarget)) {
       setReady(null);
       setRouteError(null);
       setLibraryOnly(false);
-      setRoute({ projectId: editorId, sessionId: new URLSearchParams(routerLocation.search).get('session') });
+      setRoute(routerTarget);
     }
   }
   const resolvingRoute = !ready && !routeError;
@@ -147,12 +136,9 @@ function MotionAppContent() {
     setReady(opened ?? null);
     setRouteError(null);
     setLibraryOnly(nextPage.templates);
-    const next = {
-      projectId: editorProjectIdFromPath(target.pathname) ?? requestedProject(target.search, target.hash),
-      sessionId: target.searchParams.get('session'),
-    };
+    const next = locationTarget(target);
     // A guarded POP may already have started this lookup in the render above.
-    setRoute(current => resolvingRoute && current.projectId === next.projectId && current.sessionId === next.sessionId ? current : next);
+    setRoute(current => resolvingRoute && sameTarget(current, next) ? current : next);
   }, [resolvingRoute]);
   const view = useRef({ id: crypto.randomUUID(), started: performance.now(), sent: false });
   useEffect(() => {
@@ -228,12 +214,10 @@ function MotionAppContent() {
     const controller = new AbortController();
     // onNavigate can start a lookup before history reaches its target.
     const initial = locationTarget();
-    const target = lookupTarget(projectId, sessionId);
     const superseded = () => {
       if (controller.signal.aborted) return true;
-      if (target === null) return false;
       const current = locationTarget();
-      return current !== initial && current !== target;
+      return !sameTarget(current, initial) && !sameTarget(current, route);
     };
     let previewLease: PreparedPreviewLease | undefined;
     setRouteError(null);
@@ -292,8 +276,10 @@ function MotionAppContent() {
     }
   }, []);
   const shellLoading = !ready && !routeError && !libraryOnly && !settingsPage;
+  // Let the lookup resolve a session link before the workspace starts watching for its first artifact.
+  const pendingSession = resolvingRoute && !projectId;
   return <WorkspaceFrame waitForSaves={waitForSaves} switchingProject={switchingProject} projectId={ready?.artifact?.projectId ?? (routeError ? undefined : projectId ?? undefined)}
-    sessionId={libraryOnly ? undefined : ready?.sessionId ?? sessionId ?? undefined} onNavigate={onNavigate}
+    sessionId={libraryOnly || pendingSession ? undefined : ready?.sessionId ?? sessionId ?? undefined} onNavigate={onNavigate}
     onInvalidProject={onInvalidProject}
     blocked={shellLoading || switchingProject} onLibraryClose={libraryOnly ? closeLibrary : undefined}>
     <div ref={surface} className="motion-project-surface">
