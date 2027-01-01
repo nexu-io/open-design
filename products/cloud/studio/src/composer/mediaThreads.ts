@@ -1,6 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { GenerationJob } from '../../../shared/gateway';
-import { normalizeMediaThreadRecord, type MediaThreadRecord } from '../../../shared/media-threads';
+import { appendMediaTurn, normalizeMediaThreadRecord, type MediaThreadRecord } from '../../../shared/media-threads';
 import { WORKSPACE_LOCATION_CHANGED } from '../utils/workspaceHistory';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { useAccountSummary } from '../motion/AccountSettings';
@@ -12,7 +12,7 @@ import { clearPersistedStudioDraft, readPersistedStudioDrafts } from '../motion/
 import type { StudioScene } from '../motion/creativeStudios';
 import type { SoundTabId } from '../motion/soundTabs';
 
-export type MediaTool = { kind: 'image' | 'video' | 'music'; scene: StudioScene['id']; sound?: SoundTabId };
+export type MediaTool = { kind: 'image' | 'video' | 'music'; scene: StudioScene['id']; sound?: SoundTabId; previousIds?: string[] };
 export type MediaTurn = MediaTool & { ids: string[] };
 export type MediaThread = { id: string; turns: MediaTurn[]; title?: string; pinned?: boolean; updatedAt?: number };
 export const cancelling = (job?: GenerationJob) => String(job?.state) === 'cancelling' || (job?.state === 'running' && job.phase === 'cancelling');
@@ -206,7 +206,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
     if (deletedIds.has(serverThread.id)) return;
     confirmedTurnCounts.set(serverThread.id, Math.max(confirmedTurnCounts.get(serverThread.id) ?? 0, serverThread.turns.length));
     const current = threads.find(item => item.id === serverThread.id);
-    if (current && current.turns.length > serverThread.turns.length && (unsyncedAppends.get(serverThread.id)?.length ?? 0) > 0) {
+    if (current && current.turns.length >= serverThread.turns.length && (unsyncedAppends.get(serverThread.id)?.length ?? 0) > 0) {
       return;
     }
     const next = sortMediaThreads([
@@ -392,15 +392,17 @@ function createStore(storageKey: string, cloudMode: boolean) {
   function append(id: string | undefined, batch: GenerationJob[], tool: MediaTool, options?: { navigate?: boolean }) {
     if (!currentOwner()) return;
     read();
+    // A partial Home turn creates its thread with the first accepted job ID.
+    id ??= tool.previousIds?.[0];
     const previous = threads.find(thread => thread.id === id);
     // An in-flight follow-up must not recreate a thread that was just removed.
     if (!batch.length || (id && !previous)) return;
-    const turn: MediaTurn = { kind: tool.kind, scene: tool.scene, ...(tool.sound ? { sound: tool.sound } : {}), ids: batch.map(job => job.id) };
+    const turn: MediaTurn = { kind: tool.kind, scene: tool.scene, ...(tool.sound ? { sound: tool.sound } : {}), ids: [...(tool.previousIds ?? []), ...batch.map(job => job.id)] };
     const nextId = previous?.id ?? batch[0].id;
     const next: MediaThread = {
       ...previous,
       id: nextId,
-      turns: [...(previous?.turns ?? []), turn],
+      turns: appendMediaTurn(previous?.turns ?? [], turn),
       updatedAt: batch[0].updatedAt,
     };
     deletedIds.delete(nextId);

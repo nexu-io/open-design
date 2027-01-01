@@ -71,6 +71,7 @@ import { assetTasks, newExternalBalanceFailures, rememberActiveJobs, hasSavedGen
 import { gatewayRequest } from './gatewayClient';
 import { peekCachedGateway } from './gatewayCache';
 import { assertRetryEpoch, buildRetryAssetRequest } from './videoSubmissionDefaults';
+import type { BatchDelivery } from './useGuestStudioSignIn';
 import type { AssetComposer as AssetComposerComponent, AssetDraft } from './AssetComposer';
 import { AssetGenerationPlaceholder } from './AssetGenerationPlaceholder';
 import { MediaGenerationHistory } from './MediaGenerationHistory';
@@ -695,10 +696,10 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       updateJobs(mergeAssetJobs(knownJobs.current, [next]));
     } catch (error) { onError((error as Error).message.startsWith('SAVE_NOT_AVAILABLE:') ? t('The retained files are missing, changed or unreadable. Saving cannot be retried. No new generation was requested.') : (error as Error).message); }
   };
-  const registerGeneratedJob = (job: GenerationJob, { announce = true, batch = [job], submittedDraft }: { announce?: boolean; batch?: GenerationJob[]; submittedDraft?: AssetDraft } = {}) => {
+  const registerGeneratedJob = (job: GenerationJob, { announce = true, batch = [job], submittedDraft, delivery }: { announce?: boolean; batch?: GenerationJob[]; submittedDraft?: AssetDraft; delivery?: BatchDelivery } = {}) => {
     if (studio?.homeMediaControls?.onJobs) {
       setSessionJobIds([]);
-      return studio.homeMediaControls.onJobs(batch, submittedDraft);
+      return studio.homeMediaControls.onJobs(batch, submittedDraft, delivery);
     }
     updateJobs(mergeAssetJobs(knownJobs.current, [job])); setTaskIds(current => ({ ...current, direct: job.id }));
     mediaReporter?.created(job);
@@ -1153,9 +1154,9 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       startDraft(mode === 'agent' ? draft : { modality: draft.modality, prompt: '', references: [] }, mode);
     }, onChatChanged: chatChanged,
     onChatStarted: id => setTaskIds(current => ({ ...current, agent: id })),
-    onHomeRecovery: studio?.homeMediaControls?.onJobs && !studio.homeMediaControls.threadJobs ? job => {
-      updateJobs(mergeAssetJobs(knownJobs.current, [job]));
-      setSessionJobIds([job.id]);
+    onHomeRecovery: studio?.homeMediaControls?.onJobs && !studio.homeMediaControls.threadJobs ? batch => {
+      updateJobs(mergeAssetJobs(knownJobs.current, batch));
+      setSessionJobIds(batch.map(job => job.id));
     } : undefined,
     onCancel: cancelJob, onRetrySave: retrySave, onResume: resumeJob, onRetryJob: retryFailedJob, onView: viewJob, uploadingReferences, onUploadReference: studioForm ? role => {
       if (hostedGuest) return openEntitlementModal({ mode: 'guest', hookId: 'studio_generate' });
@@ -1165,7 +1166,8 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
         input.multiple = !role && studioAttachableReferences > 1;
         input.click();
       }
-    } : undefined, onUploadFiles: studioForm ? (files, source, framesTarget) => { void uploadReferenceFiles(files, source === 'paste' ? 'other' : 'library_drop', undefined, framesTarget); } : undefined, onReference: openReferencePicker, onCreated: (job, batch, submittedDraft = draft) => {
+    } : undefined, onUploadFiles: studioForm ? (files, source, framesTarget) => { void uploadReferenceFiles(files, source === 'paste' ? 'other' : 'library_drop', undefined, framesTarget); } : undefined, onReference: openReferencePicker, onCreated: (job, batch, submittedDraft = draft, delivery) => {
+      if (delivery?.pending) return registerGeneratedJob(job, { batch, submittedDraft, delivery });
       const accepted = (batch ?? [job]).some(item => item.state !== 'failed' && item.state !== 'cancelled');
       const clearHomeMedia = Boolean(homeMedia && accepted);
       const clearedPrompt = ((isImageDockStudio && !submittedDraft.target) || clearHomeMedia) && accepted;
@@ -1177,7 +1179,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
         job,
       );
       if (!studio) clearPersistedStudioDraft('assets/create');
-      registerGeneratedJob(job, { batch, submittedDraft });
+      registerGeneratedJob(job, { batch, submittedDraft, delivery });
     }, onError, onInfo, onClose: () => {
       if (!studio) { clearGuestStudioAutoSubmit('assets/create'); clearPersistedStudioDraft('assets/create'); }
       selectionRequest.current++; setSelectingTask(false); setCreating(false); setPromptAppliedToken(0);

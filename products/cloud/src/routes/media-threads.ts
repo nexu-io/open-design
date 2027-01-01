@@ -10,6 +10,7 @@ import {
   MEDIA_THREAD_MAX_TITLE_LEN,
   MEDIA_THREAD_MAX_TURNS,
   MEDIA_THREADS_MAX_ITEMS,
+  appendMediaTurn,
   normalizeMediaThreadRecord,
   normalizeMediaThreadTitle,
   normalizeMediaThreadTurn,
@@ -204,7 +205,7 @@ export function createPgMediaThreadStore(db: Database): MediaThreadStore {
           const record = rowToRecord(existing);
           return record ? { thread: record, created: false } : null;
         }
-        const nextTurns = [...currentTurns, turn].slice(-MEDIA_THREAD_MAX_TURNS);
+        const nextTurns = appendMediaTurn(currentTurns, turn).slice(-MEDIA_THREAD_MAX_TURNS);
         const nextUpdatedAt = updatedAt.getTime() > existing.updatedAt.getTime() ? updatedAt : existing.updatedAt;
         const [updated] = await tx
           .update(mediaThreads)

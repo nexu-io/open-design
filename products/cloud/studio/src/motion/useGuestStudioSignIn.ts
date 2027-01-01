@@ -6,6 +6,7 @@ import { trackV2ElementViewed } from './trackingV2';
 import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { isDesktopApp } from '../utils/platformHost';
 import { beginGuestAction, claimGuestAction } from './guestAction';
+import { onStudioDraftsRetired } from './studioDraftSession';
 import { useGuestAction } from './useStudioDraftBoundary';
 import { startAccountLogin } from './accountLogin';
 import type { EntitlementHookId } from './entitlementModalBus';
@@ -227,7 +228,7 @@ export async function submitGenerationBatch(ids: string[], create: (id: string) 
     // replayable until the mounted composer can deliver the completed batch.
     if (progress && progress.ids.length > 1 && result.status === 'fulfilled') {
       progress.ids = progress.ids.slice(1);
-      if (progress.homeJobs) progress.homeJobs = [...progress.homeJobs, result.value.job];
+      progress.accepted = [...progress.accepted, result.value.job];
     }
   }
   return results;
@@ -248,10 +249,18 @@ export function trackStudioResume(
 export type InterruptedBatch = {
   ids: string[];
   recoveryJobId?: string;
-  homeJobs?: GenerationJob[];
+  accepted: GenerationJob[];
+  deliveredIds?: string[];
+  rejected?: boolean;
   snapshot: string;
   canDispatch: () => boolean;
 };
+
+// Keep request IDs in this page only, including while the editor is unmounted.
+export const resumedBatches = new Map<string, InterruptedBatch>();
+onStudioDraftsRetired(() => resumedBatches.clear());
+
+export type BatchDelivery = { previousIds?: string[]; pending?: InterruptedBatch };
 
 export function needsJobRecovery(job: GenerationJob) {
   return Boolean(job.savePending || (job.remoteId && resumableJob(job)));
@@ -284,6 +293,7 @@ export function useStudioGeneration(cloudWeb: boolean, modality: string) {
       const rejectedReasons = results.flatMap(item => item.status === 'rejected' ? [item.reason] : []);
       const last = results.at(-1);
       const pending = batch && last && batchFailed(last) ? batch : undefined;
+      if (pending && last?.status === 'rejected') pending.rejected = last.reason?.name !== 'AbortError';
       if (pending && last?.status === 'fulfilled') {
         // Keep the original request while its output can still be checked or saved.
         if (needsJobRecovery(last.value.job)) pending.recoveryJobId = last.value.job.id;

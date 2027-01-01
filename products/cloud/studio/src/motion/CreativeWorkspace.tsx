@@ -15,6 +15,7 @@ import { WorkspaceResourceActions } from './WorkspaceResourceActions';
 import { BackToExploreButton } from './BackToExploreButton';
 import { AssetsPage } from './AssetsPage';
 import { findCinemaTemplate, type CinemaTemplate } from './cinemaTemplates';
+import type { BatchDelivery } from './useGuestStudioSignIn';
 import type { AssetDraft } from './AssetComposer';
 import { useMediaCatalog } from './useMediaCatalog';
 import { guestMediaCatalog } from './guestMediaCatalog';
@@ -58,7 +59,7 @@ export type StudioCreation = {
   homeMediaControls?: {
     scrollRef: RefObject<HTMLDivElement | null>; mode: ReactNode; feature: ReactNode;
     threadJobs?: ReadonlyMap<string, import('../../../shared/gateway').GenerationJob>;
-    onJobs?: (jobs: import('../../../shared/gateway').GenerationJob[], submittedDraft?: AssetDraft) => void;
+    onJobs?: (jobs: import('../../../shared/gateway').GenerationJob[], submittedDraft?: AssetDraft, delivery?: BatchDelivery) => void;
   };
   setSceneTabsHost?: (element: HTMLDivElement | null) => void;
 };

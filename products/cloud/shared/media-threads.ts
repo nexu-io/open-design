@@ -106,3 +106,14 @@ export function sameMediaThreadTurn(a: MediaThreadTurn, b: MediaThreadTurn): boo
   if (a.ids.length !== b.ids.length) return false;
   return a.ids.every((id, idx) => id === b.ids[idx]);
 }
+
+// A resumed image batch reports the same turn with a longer list of accepted jobs.
+export function appendMediaTurn<T extends Pick<MediaThreadTurn, 'kind' | 'scene' | 'ids'>>(turns: T[], turn: T): T[] {
+  const index = turn.kind === 'image' ? turns.findIndex(item =>
+    item.kind === turn.kind && item.scene === turn.scene && item.ids[0] === turn.ids[0]) : -1;
+  if (index < 0) return [...turns, turn];
+  const previous = turns[index];
+  if (!previous.ids.slice(0, turn.ids.length).every((id, i) => id === turn.ids[i])) return [...turns, turn];
+  if (previous.ids.length >= turn.ids.length) return turns;
+  return turns.with(index, turn);
+}
