@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScenarioRun, ScenarioRunSummary } from '../../../shared/scenario-runs';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
 import { findScenario } from '../../../shared/scenarios';
+import { getPrivateAccountLeaveEpoch, setPrivateSwrIdentity } from '../motion/swrCache';
 import {
   useScenarioRun,
   type UseScenarioRunOptions,
@@ -194,6 +195,88 @@ describe('useScenarioRun', () => {
     expect(onRunCreated).not.toHaveBeenCalled();
     expect(latest.run?.id).toBe(RUN_ID_2);
     expect(fetch.mock.calls.map(([, init]) => parsePhase1Call(init).command)).toEqual(action === 'brief flush' ? ['get'] : ['create', 'get']);
+  });
+
+  it('retries an accepted generation after visiting another run without submitting a second job', async () => {
+    const requests: Record<string, unknown>[] = [];
+    const jobs = new Set<string>();
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const { command, args } = parsePhase1Call(init);
+      const id = String(args.runId);
+      if (command === 'get') return jsonResponse({ run: makeRun({ id, revision: id === RUN_ID_1 && jobs.size ? 2 : 1 }) });
+      requests.push(args);
+      if (id === RUN_ID_1 && !jobs.has(String(args.requestId))) {
+        jobs.add(String(args.requestId));
+        throw new TypeError('Response lost');
+      }
+      return jsonResponse({ run: makeRun({ id, revision: 2 }) });
+    });
+    let latest!: UseScenarioRunResult;
+    function Harness({ runId }: { runId: string }) {
+      latest = useScenarioRun({ scenarioId: 'black-friday', runId, active: true, locale: 'en',
+        t: msg => msg, onRunCreated: vi.fn(), onToast: vi.fn() });
+      return null;
+    }
+    const open = (runId: string) => act(async () => {
+      root.render(<Harness key={getPrivateAccountLeaveEpoch()} runId={runId} />);
+    });
+    const generate = (prompt = 'Tote') => latest.mutate('generate:product-images', 'generate', {
+      stepId: 'product-images', modality: 'image', model: 'fixture', prompt, parameters: { size: 'square' },
+    });
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'one' });
+    try {
+      await open(RUN_ID_1);
+      await act(async () => { await expect(generate()).rejects.toThrow('Response lost'); });
+      await open(RUN_ID_2);
+      await act(async () => { await generate(); });
+      expect(requests[1].requestId).not.toBe(requests[0].requestId);
+      await open(RUN_ID_1);
+      await act(async () => { await generate(); });
+      expect(requests[0].requestId).toMatch(/^mut-/);
+      expect(requests[2]).toEqual(requests[0]);
+      expect(jobs.size).toBe(1);
+
+      await act(async () => { await expect(generate()).rejects.toThrow('Response lost'); });
+      await act(async () => { await expect(generate('Backpack')).rejects.toThrow('Response lost'); });
+      expect(requests[4].requestId).not.toBe(requests[3].requestId);
+      await open(RUN_ID_2);
+      setPrivateSwrIdentity({ userId: 'first', workspaceId: 'two' });
+      await act(async () => { await expect(generate('Backpack')).rejects.toMatchObject({ name: 'AbortError' }); });
+      await open(RUN_ID_1);
+      await act(async () => { await expect(generate('Backpack')).rejects.toThrow('Response lost'); });
+      expect(requests[5].requestId).not.toBe(requests[4].requestId);
+      expect(jobs.size).toBe(4);
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
+  });
+
+  it('uses a new brief request ID after refreshing a save whose response was lost', async () => {
+    const run = makeRun();
+    const saves: Record<string, unknown>[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const { command, args } = parsePhase1Call(init);
+      if (command === 'update_brief') {
+        if (saves.length && args.requestId === saves[0].requestId && args.expectedRevision !== saves[0].expectedRevision) {
+          return jsonResponse({ error: 'INVALID_ARGUMENT: different arguments' }, 400);
+        }
+        saves.push(args);
+        run.brief = { productName: 'Tote' };
+        run.revision++;
+        if (saves.length === 1) throw new TypeError('Response lost');
+      }
+      return jsonResponse({ run });
+    });
+    let latest!: UseScenarioRunResult;
+    renderHook({ scenarioId: 'black-friday', runId: RUN_ID_1, active: true, locale: 'en', t: msg => msg,
+      onRunCreated: vi.fn(), onToast: vi.fn() }, value => { latest = value; });
+    await act(async () => {});
+    const save = () => latest.mutate('brief-autosave', 'update_brief', { brief: { productName: 'Tote' } });
+    await act(async () => { await expect(save()).rejects.toThrow('Response lost'); });
+    await act(async () => { await latest.refresh(); });
+    await act(async () => { await save(); });
+    expect(saves.map(save => save.expectedRevision)).toEqual([1, 2]);
+    expect(saves[1].requestId).not.toBe(saves[0].requestId);
   });
 
   it('loads a saved run again after a visit to a blank draft', async () => {

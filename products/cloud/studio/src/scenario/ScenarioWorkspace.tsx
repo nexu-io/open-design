@@ -347,7 +347,7 @@ function AccountWorkspace({
     onWorkspaceRun,
   });
 
-  const { scenario, run, loading, deferred, error, busy, ensureRun, mutate, refresh, startNewRun, isOtherWorkspace, reload } = runState;
+  const { scenario, run, loading, deferred, error, busy, draftRunId, ensureRun, mutate, refresh, startNewRun, isOtherWorkspace, reload } = runState;
 
   const activeStep = useMemo(
     () =>
@@ -919,8 +919,8 @@ function AccountWorkspace({
   );
 
   const stepApi = useMemo(
-    () => ({ ensureRun, mutate, refresh, busy }),
-    [busy, ensureRun, mutate, refresh],
+    () => ({ ensureRun, mutate, refresh, busy, draftRunId }),
+    [busy, draftRunId, ensureRun, mutate, refresh],
   );
 
   const stepPool = useMemo(

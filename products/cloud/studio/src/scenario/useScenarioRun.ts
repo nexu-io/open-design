@@ -101,10 +101,17 @@ export type UseScenarioRunResult = ScenarioRunApi & {
   reload: () => void;
 };
 
+type RequestScope = {
+  scenarioId: ScenarioId;
+  runId: string | null;
+  createRequestId?: string;
+  draftRunId?: string;
+};
+
 function stableArgsSignature(command: ScenarioCommand, args: Record<string, unknown>): string {
   const filtered: Record<string, unknown> = {};
   for (const key of Object.keys(args).sort()) {
-    if (key === 'runId' || key === 'expectedRevision' || key === 'requestId') continue;
+    if (key === 'runId' || key === 'requestId') continue;
     filtered[key] = args[key];
   }
   return `${command}:${JSON.stringify(filtered)}`;
@@ -143,8 +150,7 @@ export function useScenarioRun({
   const loadedRef = useRef<string | null>(null);
   const ensurePromiseRef = useRef<Promise<ScenarioRun> | null>(null);
   const newRunPromiseRef = useRef<Promise<ScenarioRun> | null>(null);
-  const createRequestIdRef = useRef<string>(makeScenarioRequestId('create'));
-  const intentRequestsRef = useRef<Map<string, { requestId: string; signature: string }>>(new Map());
+  const intentRequestsRef = useRef<Map<string, { requestId: string; signature: string; revision: number }>>(new Map());
   const busyCountsRef = useRef<Map<string, number>>(new Map());
   const syncInFlightRef = useRef(false);
   const refreshPromiseRef = useRef<Promise<void> | null>(null);
@@ -204,13 +210,20 @@ export function useScenarioRun({
   }, []);
 
   // Reconnecting Activity and publishing our own run ID both continue the current draft.
-  const requestScope = useRef({ scenarioId, runId });
+  const requestScope = useRef<RequestScope>({ scenarioId, runId });
   useEffect(() => {
     const previous = requestScope.current;
+    if (previous.scenarioId === scenarioId && (previous.runId === runId || runId === runRef.current?.id)) {
+      previous.runId = runId;
+      return;
+    }
     requestScope.current = { scenarioId, runId };
-    if (previous.scenarioId === scenarioId && (previous.runId === runId || runId === runRef.current?.id)) return;
-    createRequestIdRef.current = makeScenarioRequestId('create');
-    intentRequestsRef.current.clear();
+    if (previous.scenarioId !== scenarioId) {
+      intentRequestsRef.current.clear();
+    } else if (!previous.runId && runId) {
+      // The outgoing blank editor can still flush while the selected run loads.
+      requestScope.current.createRequestId = previous.createRequestId;
+    }
     ensurePromiseRef.current = null;
     newRunPromiseRef.current = null;
   }, [scenarioId, runId]);
@@ -234,9 +247,9 @@ export function useScenarioRun({
     if (!sameWorkspace()) throw new DOMException('Account changed', 'AbortError');
   }, [sameWorkspace]);
 
-  const assertDraft = useCallback((requestId: string) => {
+  const assertDraft = useCallback((draft: RequestScope) => {
     checkAccount();
-    if (requestId !== createRequestIdRef.current) throw new DOMException('The draft changed.', 'AbortError');
+    if (draft !== requestScope.current) throw new DOMException('The draft changed.', 'AbortError');
   }, [checkAccount]);
 
   // Another draft opened after a workspace switch needs a fresh editor. The old edits stay bound to theirs.
@@ -263,11 +276,11 @@ export function useScenarioRun({
       // Only a blank, explicitly requested draft can start outside the retained editor's workspace.
       const fresh = !options?.brief && isOtherWorkspace();
       const epoch = getPrivateAccountLeaveEpoch();
-      const draftId = createRequestIdRef.current;
+      const draft = requestScope.current;
       if (!fresh) {
         checkAccount();
         await briefSaveRef?.current?.();
-        assertDraft(draftId);
+        assertDraft(draft);
       }
       const res = await scenarioClient.create({
         requestId: makeScenarioRequestId('new'),
@@ -278,14 +291,13 @@ export function useScenarioRun({
       if (epoch !== getPrivateAccountLeaveEpoch() || !(fresh ? isOtherWorkspace() : sameWorkspace())) {
         throw new DOMException('Account changed', 'AbortError');
       }
-      if (draftId !== createRequestIdRef.current) throw new DOMException('The draft changed.', 'AbortError');
+      if (draft !== requestScope.current) throw new DOMException('The draft changed.', 'AbortError');
       if (fresh) {
         // Route through leaveWorkspaceDraft so the previous form never binds to the new run.
         onRunCreatedRef.current(res.run.id, false);
         return res.run;
       }
-      createRequestIdRef.current = makeScenarioRequestId('create');
-      intentRequestsRef.current.clear();
+      requestScope.current = { scenarioId, runId: res.run.id };
       ensurePromiseRef.current = null;
       applyRun(res.run, false);
       setError(null);
@@ -404,29 +416,33 @@ export function useScenarioRun({
     if (runRef.current && runRef.current.scenarioId === scenarioId) {
       return runRef.current;
     }
-    const requestId = createRequestIdRef.current;
+    const draft = requestScope.current;
     if (ensurePromiseRef.current) {
       const created = await ensurePromiseRef.current;
-      assertDraft(requestId);
+      assertDraft(draft);
       return created;
     }
+    draft.createRequestId ??= makeScenarioRequestId('create');
     beginBusy('ensure-run');
     try {
       // A brief save can share creation with an upload that gets cancelled on navigation.
       const creation = scenarioClient.create({
-        requestId,
+        requestId: draft.createRequestId,
         scenarioId,
         locale,
       }).then(result => result.run);
       ensurePromiseRef.current = creation;
       const created = await creation;
       checkWrite();
-      assertDraft(requestId);
-      applyRun(created, false);
-      onRunCreatedRef.current(created.id, true);
+      assertDraft(draft);
+      if (!draft.runId) {
+        draft.draftRunId = created.id;
+        applyRun(created, false);
+        onRunCreatedRef.current(created.id, true);
+      }
       return created;
     } finally {
-      if (requestId === createRequestIdRef.current) ensurePromiseRef.current = null;
+      if (draft === requestScope.current) ensurePromiseRef.current = null;
       endBusy('ensure-run');
     }
   }, [applyRun, assertDraft, beginBusy, endBusy, locale, scenarioId, checkAccount]);
@@ -463,18 +479,28 @@ export function useScenarioRun({
       const checkPool = command === 'add_pool' ? guardPoolWrite(mountedRef) : undefined;
       const checkWrite = () => { checkAccount(); checkPool?.(); };
       beginBusy(intent);
+      let key = '';
+      let requestId = typeof args.requestId === 'string' ? args.requestId : '';
+      const forgetRequest = () => {
+        if (intentRequestsRef.current.get(key)?.requestId === requestId) intentRequestsRef.current.delete(key);
+      };
       try {
         const current = await ensureRun(checkWrite);
         checkWrite();
-        const signature = stableArgsSignature(command, args);
-        let requestId = typeof args.requestId === 'string' && args.requestId ? args.requestId : '';
+        key = JSON.stringify([current.id, intent]);
+        let revision = current.revision;
         if (!requestId) {
-          const existing = intentRequestsRef.current.get(intent);
+          const signature = stableArgsSignature(command, command === 'update_brief'
+            ? { ...args, expectedRevision: args.expectedRevision ?? revision }
+            : args);
+          const existing = intentRequestsRef.current.get(key);
           if (existing && existing.signature === signature) {
             requestId = existing.requestId;
+            // A generation receipt includes the revision sent before the job was accepted.
+            if (command === 'generate') revision = existing.revision;
           } else {
             requestId = makeScenarioRequestId('mut');
-            intentRequestsRef.current.set(intent, { requestId, signature });
+            intentRequestsRef.current.set(key, { requestId, signature, revision });
           }
         }
 
@@ -484,12 +510,12 @@ export function useScenarioRun({
           requestId,
         };
         if (!COMMANDS_WITHOUT_REVISION.has(command) && payload.expectedRevision === undefined) {
-          payload.expectedRevision = current.revision;
+          payload.expectedRevision = revision;
         }
 
         const result = await scenarioRequest<T>(command, payload);
         checkWrite();
-        intentRequestsRef.current.delete(intent);
+        forgetRequest();
         if (result && typeof result === 'object' && 'run' in result) {
           const nextRun = (result as { run?: ScenarioRun }).run;
           if (nextRun && nextRun.id === current.id && nextRun.id === runRef.current?.id && nextRun.revision >= runRef.current.revision) {
@@ -500,6 +526,7 @@ export function useScenarioRun({
       } catch (err) {
         checkWrite();
         if (err instanceof ScenarioApiError && err.code === 'SCENARIO_CONFLICT') {
+          if (command === 'generate') forgetRequest();
           const current = runRef.current;
           if (current) {
             try {
@@ -517,7 +544,7 @@ export function useScenarioRun({
             'feedback',
           );
         } else if (err instanceof ScenarioApiError && err.code === 'INVALID_ARGUMENT') {
-          intentRequestsRef.current.delete(intent);
+          forgetRequest();
         }
         throw err;
       } finally {
@@ -622,6 +649,7 @@ export function useScenarioRun({
     deferred,
     error,
     pendingJobs,
+    draftRunId: requestScope.current.draftRunId,
     busy,
     ensureRun,
     mutate,
