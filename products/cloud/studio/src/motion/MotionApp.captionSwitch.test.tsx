@@ -11,7 +11,7 @@ import { usePlayerStore } from '../player/store/playerStore';
 import { preloadAllWorkspacePages } from '../router/lazyPages';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { desktopDraftStatus } from '../utils/desktopDrafts';
-import { buildProjectApiPath } from '../utils/projectRouting';
+import { buildProjectApiPath, parseProjectHashRoute } from '../utils/projectRouting';
 import { getStudioSaveSnapshot } from '../utils/studioSaveState';
 import { writeWorkspaceHistory } from '../utils/workspaceHistory';
 import { CaptionsPanel } from './CaptionsPanel';
@@ -36,12 +36,13 @@ const go = (path: string) => act(async () => writeWorkspaceHistory(path));
 const file = 'index.html';
 const html = '<main data-composition-id="intro" data-width="1920" data-height="1080" data-duration="10"></main>';
 
-async function mountCaptions(signedIn = false, native = false) {
+async function mountCaptions(signedIn = false, native = false, initialTime?: number) {
   useDockLayoutStore.setState({ visiblePanels: new Set(['captions']) });
   const first = crypto.randomUUID(), second = crypto.randomUUID();
   const response = Promise.withResolvers<Response | void>();
   const a = orderedEditFixture(first, { [file]: html }, vi.fn().mockImplementationOnce(() => response.promise));
   const b = orderedEditFixture(second, { [file]: html });
+  const preview = Promise.withResolvers<void>();
   const previews: string[] = [];
   const read = Promise.withResolvers<void>();
   const writes: string[] = [];
@@ -77,17 +78,19 @@ async function mountCaptions(signedIn = false, native = false) {
     });
     if (pathname === '/motion-api/preview/open') {
       previews.push(projectId!);
+      if (initialTime !== undefined) await preview.promise;
       return Response.json({ projectId, sessionId: projectId, artifact: { id: projectId, projectId, kind: 'motion-project', title: projectId } });
     }
     return Response.json({ projectId, revision: 'r', files: [], jobs: [], entries: [], documents: [], sources: [], models: [] });
   });
   setCachedCloudDisklessMode(!native);
-  history.replaceState(null, '', '/editor/' + first);
+  history.replaceState(null, '', '/editor/' + first + (initialTime === undefined ? '' : `#project/${first}?t=${initialTime}`));
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
   onTestFinished(() => {
     vi.useRealTimers();
+    preview.resolve();
     read.resolve();
     response.resolve();
     act(() => root.unmount());
@@ -111,7 +114,7 @@ async function mountCaptions(signedIn = false, native = false) {
   });
   const submit = () => act(async () => [...host.querySelectorAll('button:not([role="tab"])')].find(node => node.textContent === 'Add captions')!.click());
   pauseRead = native;
-  return { read, writes, first, second, settle, previews, a, b, input, type, submit };
+  return { preview, read, writes, first, second, settle, previews, a, b, input, type, submit };
 }
 
 async function visitProject(id: string) {
@@ -296,6 +299,35 @@ it.each(['rejection', 'timeout'])('keeps A on history %s and allows a later swit
   await act(async () => history.back());
   expect(location.pathname).toBe('/editor/' + second);
   expect(b.packets).toHaveLength(0);
+});
+
+it('opens the requested editor when only the timestamp changes during lookup', async () => {
+  const { first, preview, previews, input } = await mountCaptions(false, false, 7);
+  expect(previews).toEqual([first]);
+  await go(`/editor/${first}#project/${first}?t=3`);
+  await act(async () => preview.resolve());
+  expect(parseProjectHashRoute(location.hash)?.params.get('t')).toBe('3');
+  expect(usePlayerStore.getState().timelineProjectId).toBe(first);
+  expect(input()).not.toBeNull();
+});
+
+it('keeps an invalid native caption draft without blocking a project switch', async () => {
+  const { first, second, read, writes, type, submit, input, previews } = await mountCaptions(false, true);
+  await act(async () => document.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="Caption tools"] [role="tab"]')[1]!.click());
+  const draft = 'Opening\n   \nClosing';
+  await type(draft);
+  await submit();
+  await act(async () => {
+    read.resolve();
+    await vi.waitFor(() => expect(getStudioSaveSnapshot(first).pending).toBe(0));
+  });
+  expect(input().value).toBe(draft);
+  expect(writes).toEqual([]);
+  expect.soft(getStudioSaveSnapshot(first).failed).toBe(false);
+  await type('');
+  await visitProject(second);
+  expect.soft(document.body.textContent).not.toContain('Changes could not be saved');
+  expect(previews).toEqual([first, second]);
 });
 
 it('waits for a native caption source read and keeps a rejected write in A for retry', async () => {
