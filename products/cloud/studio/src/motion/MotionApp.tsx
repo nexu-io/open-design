@@ -24,12 +24,13 @@ import { sanitizeV2EntityId } from '../../../tracking/v2/contract.ts';
 import { flushStudioPendingEdits } from '../utils/studioPendingEdits';
 import { writeWorkspaceHistory } from '../utils/workspaceHistory';
 import { editorProjectIdFromPath, isNotFoundSpaPath, isStandaloneSpaPath } from '../../../shared/spa-routes';
+import { resolveLegacyQueryRedirect } from '../router/LegacyQueryRedirect';
 import { StudioRouterProvider } from '../router/createAppRouter';
 import { peekCachedGateway } from './gatewayClient';
 import { useMediaCatalog } from './useMediaCatalog';
 import { readWorkspacePage, unresolvedCreateSceneId } from './workspacePageRouting';
 import { installUpgradeIntentResume } from './upgradeIntent';
-import { publicUrl, studioHref, studioPathname } from '../utils/publicBase';
+import { publicUrl, studioHref } from '../utils/publicBase';
 import { RiLockLine, RiLoginBoxLine, RiWifiOffLine } from "open-design-ui/icons";
 
 // The host registers its full save guard once mounted. Drain listeners even before registration.
@@ -217,11 +218,16 @@ function MotionAppContent() {
   useEffect(() => {
     if (ready || settingsPage || resolvingDynamicCreate) return;
     const controller = new AbortController();
-    // History can move before React runs the previous lookup's cleanup. Compare
-    // the requested path, since a session can legitimately resolve to a new URL.
-    const lookupProject = editorProjectIdFromPath(studioPathname());
-    const superseded = () => controller.signal.aborted ||
-      (lookupProject !== null && editorProjectIdFromPath(studioPathname()) !== lookupProject);
+    // History can move before React cleans up a lookup, including session and hash links.
+    const lookupHref = studioHref();
+    const { pathname, search, hash } = new URL(lookupHref);
+    // The router replaces root bookmarks in place while the initial lookup is running.
+    const redirect = pathname === '/' ? resolveLegacyQueryRedirect(pathname, search, hash) : null;
+    const canonicalHref = redirect && new URL(redirect, lookupHref).href;
+    const superseded = () => {
+      const current = studioHref();
+      return controller.signal.aborted || (current !== lookupHref && current !== canonicalHref);
+    };
     let previewLease: PreparedPreviewLease | undefined;
     setRouteError(null);
     async function resolve() {

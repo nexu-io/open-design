@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
 import { ModelEditor } from './ModelEditor';
 import { TranscriptEditor } from './TranscriptEditor';
-import { RouteBriefsContext } from './unsentContent';
+import { RouteBriefsContext, type RouteBriefs } from './unsentContent';
 import { TranscriptWorkflowBrief } from './TranscriptWorkflowBrief';
 import { usePlayerStore } from '../player/store/playerStore';
 import { recordingWav } from './recordingWav';
@@ -52,6 +52,33 @@ it('shows retry progress while the workflow brief waits for discovery', async ()
   expect(button('Retry').disabled).toBe(true);
   expect(button('Retry').getAttribute('aria-busy')).toBe('true');
   expect(button('Copy production brief').disabled).toBe(true);
+});
+
+it.each(['Bilibili', 'English', 'Adapt the full video'])('restores the %s choice only in its project without expanding More options', async choice => {
+  const briefs: RouteBriefs = { epoch: 0 };
+  const open = (projectId: string) => render(<RouteBriefsContext.Provider value={briefs}>
+    <TranscriptWorkflowBrief key={projectId} projectId={projectId} sourcePaths={[]} transcript={null} />
+  </RouteBriefsContext.Provider>);
+  await open('a');
+  expect(briefs.workflows?.size ?? 0).toBe(0);
+  await act(async () => button(choice).click());
+  await open('b');
+  expect(button(choice).getAttribute('aria-pressed')).toBe('false');
+  await open('a');
+  expect(button(choice).getAttribute('aria-pressed')).toBe('true');
+  expect(button('More options').getAttribute('aria-expanded')).toBe('false');
+  await act(async () => button('More options').click());
+  await type('[aria-label="Editorial requirements"]', 'Opening');
+  await open('b');
+  await open('a');
+  expect(button('More options').getAttribute('aria-expanded')).toBe('true');
+  await type('[aria-label="Editorial requirements"]', '');
+  await open('b');
+  await open('a');
+  expect(button(choice).getAttribute('aria-pressed')).toBe('true');
+  expect(button('More options').getAttribute('aria-expanded')).toBe('false');
+  await act(async () => button(choice === 'Adapt the full video' ? 'Extract highlights' : choice).click());
+  expect(briefs.workflows?.size).toBe(0);
 });
 
 it('keeps workflow instructions with their project across editor reloads', async () => {
@@ -222,4 +249,14 @@ it('pause markers seek a real gap without editing text or source footage', async
   await type('textarea[aria-label="Segment text"]', 'Draft correction');
   expect(button('Caption styles').disabled).toBe(true);
   expect(button('Import SRT / VTT').disabled).toBe(true);
+});
+
+it('does not count the Chinese default platform as unsent content', async () => {
+  const briefs: RouteBriefs = { epoch: 0 };
+  await act(async () => root.render(<I18nProvider initialLocale="zh-CN">
+    <RouteBriefsContext.Provider value={briefs}>
+      <TranscriptWorkflowBrief projectId="a" sourcePaths={[]} transcript={null} />
+    </RouteBriefsContext.Provider>
+  </I18nProvider>));
+  expect(briefs.workflows?.size ?? 0).toBe(0);
 });

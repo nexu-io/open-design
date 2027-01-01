@@ -36,36 +36,59 @@ const go = (path: string) => act(async () => writeWorkspaceHistory(path));
 const file = 'index.html';
 const html = '<main data-composition-id="intro" data-width="1920" data-height="1080" data-duration="10"></main>';
 
-async function mountCaptions(signedIn = false) {
+async function mountCaptions(signedIn = false, native = false) {
   useDockLayoutStore.setState({ visiblePanels: new Set(['captions']) });
   const first = crypto.randomUUID(), second = crypto.randomUUID();
   const response = Promise.withResolvers<Response | void>();
-  const a = orderedEditFixture(first, { [file]: html }, () => response.promise);
+  const a = orderedEditFixture(first, { [file]: html }, vi.fn().mockImplementationOnce(() => response.promise));
   const b = orderedEditFixture(second, { [file]: html });
   const previews: string[] = [];
+  const read = Promise.withResolvers<void>();
+  const writes: string[] = [];
+  let pauseRead = false;
   vi.stubGlobal('EventSource', class extends EventTarget { close() {} });
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
     const { pathname, searchParams } = new URL(url, location.origin);
+    if (native && pathname.includes('/files/')) {
+      if (!pathname.endsWith('/files/' + file)) return Response.json({ missing: true, content: '', version: null });
+      const target = pathname.startsWith(buildProjectApiPath(first, '/files/')) ? a : b;
+      if (init?.method === 'PUT') {
+        writes.push(pathname);
+        if (writes.length === 1) return new Response(null, { status: 403 });
+        target.files[file] = String(init.body);
+        return Response.json({ version: 'updated' });
+      }
+      if (pauseRead && target === a) await read.promise;
+      return Response.json({ content: target.files[file] });
+    }
     if (pathname.startsWith(buildProjectApiPath(second, '/files/')) || pathname === buildProjectApiPath(second, '/text-edits/batch')) return b.request(url, init);
     if (pathname.startsWith(buildProjectApiPath(first, '/files/')) || pathname === buildProjectApiPath(first, '/text-edits/batch')) return a.request(url, init);
     if (signedIn && (pathname.endsWith('/account/summary') || pathname === '/auth/session')) {
       return Response.json({ authenticated: true, user: { id: 'ada', name: 'Ada' }, activeWorkspace: { id: 'ws' } });
     }
     const projectId = searchParams.get('projectId');
-    if (pathname === '/motion-api/projects') return Response.json({ activeId: first, projects: [first, second].map(id => ({ id, title: id })) });
+    if (native && pathname.startsWith('/design-api/sessions/')) {
+      const id = pathname.split('/').at(-1);
+      return Response.json({ id, artifacts: [{ id, projectId: id }] });
+    }
+    if (pathname === '/motion-api/projects') return Response.json({
+      activeId: first, projects: [first, second].map(id => ({ id, title: id })),
+      sessions: native ? [first, second].map(id => ({ id, artifacts: [{ projectId: id }] })) : undefined,
+    });
     if (pathname === '/motion-api/preview/open') {
       previews.push(projectId!);
       return Response.json({ projectId, sessionId: projectId, artifact: { id: projectId, projectId, kind: 'motion-project', title: projectId } });
     }
-    return Response.json({ projectId, revision: 'r', files: [], jobs: [], entries: [] });
+    return Response.json({ projectId, revision: 'r', files: [], jobs: [], entries: [], documents: [], sources: [], models: [] });
   });
-  setCachedCloudDisklessMode(true);
+  setCachedCloudDisklessMode(!native);
   history.replaceState(null, '', '/editor/' + first);
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
   onTestFinished(() => {
     vi.useRealTimers();
+    read.resolve();
     response.resolve();
     act(() => root.unmount());
     host.remove();
@@ -87,7 +110,8 @@ async function mountCaptions(signedIn = false) {
     input().dispatchEvent(new Event('input', { bubbles: true }));
   });
   const submit = () => act(async () => [...host.querySelectorAll('button:not([role="tab"])')].find(node => node.textContent === 'Add captions')!.click());
-  return { first, second, settle, previews, a, b, input, type, submit };
+  pauseRead = native;
+  return { read, writes, first, second, settle, previews, a, b, input, type, submit };
 }
 
 async function visitProject(id: string) {
@@ -216,4 +240,85 @@ it('honors a return to Assets while the caption is saving', async () => {
   await settle();
   expect(location.pathname).toBe('/assets');
   expect(previews).toEqual([first]);
+});
+
+async function captionBetweenEditors(direction: 'back' | 'forward') {
+  const panel = await mountCaptions();
+  const { first, second, previews, a, type, submit } = panel;
+  await go('/editor/' + second);
+  if (direction === 'back') await go('/editor/' + first);
+  else await act(async () => history.back());
+  expect(location.pathname).toBe('/editor/' + first);
+  previews.length = 0;
+  await type('Opening');
+  await submit();
+  await act(async () => vi.waitFor(() => expect(a.packets).toHaveLength(1)));
+  return panel;
+}
+
+it.each(['back', 'forward'] as const)('waits for a manual caption on direct editor history %s', async direction => {
+  const { second, previews, a, b, settle } = await captionBetweenEditors(direction);
+  await act(async () => history[direction]());
+  expect(previews).toEqual([]);
+  await settle();
+  expect(previews).toEqual([second]);
+  expect(a.files[file]).toContain('Opening');
+  expect(b.packets).toHaveLength(0);
+});
+
+it('cancels a pending editor Back when the user opens Assets', async () => {
+  const { previews, settle } = await captionBetweenEditors('back');
+  await act(async () => history.back());
+  await go('/assets');
+  await settle();
+  expect(location.pathname).toBe('/assets');
+  expect(previews).toEqual([]);
+});
+
+it.each(['rejection', 'timeout'])('keeps A on history %s and allows a later switch', async reason => {
+  const { first, second, previews, a, b, type, submit, settle } = await captionBetweenEditors('back');
+  if (reason === 'timeout') vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  await act(async () => history.back());
+  if (reason === 'timeout') {
+    await act(async () => { await vi.advanceTimersByTimeAsync(15000); });
+    vi.useRealTimers();
+  } else await settle(true);
+  expect(location.pathname).toBe('/editor/' + first);
+  expect(document.body.textContent).toContain('Changes could not be saved');
+  if (reason === 'timeout') await settle();
+  else {
+    await act(async () => document.querySelector<HTMLButtonElement>('[role="tablist"][aria-label="Caption tools"] [role="tab"]')!.click());
+    await type('Retry');
+    await submit();
+    await act(async () => vi.waitFor(() => expect(a.files[file]).toContain('Retry')));
+  }
+  expect(previews).toEqual([]);
+  await act(async () => history.back());
+  expect(location.pathname).toBe('/editor/' + second);
+  expect(b.packets).toHaveLength(0);
+});
+
+it('waits for a native caption source read and keeps a rejected write in A for retry', async () => {
+  const { first, second, read, writes, a, b, type, submit, previews } = await mountCaptions(false, true);
+  await act(async () => document.querySelectorAll<HTMLButtonElement>('[role="tablist"][aria-label="Caption tools"] [role="tab"]')[1]!.click());
+  await type('Native opening');
+  await submit();
+  expect(getStudioSaveSnapshot(first).pending).toBeGreaterThan(0);
+  await visitProject(second);
+  expect(previews).toEqual([first]);
+  expect(writes).toEqual([]);
+  await act(async () => {
+    read.resolve();
+    await vi.waitFor(() => expect(getStudioSaveSnapshot(first).failed).toBe(true));
+  });
+  expect(location.pathname).toBe('/editor/' + first);
+  expect(document.body.textContent).toContain('Changes could not be saved');
+  await type('Native retry');
+  await submit();
+  await visitProject(second);
+  await act(async () => vi.waitFor(() => expect(getStudioSaveSnapshot(first).pending).toBe(0)));
+  expect(previews).toEqual([first, second]);
+  expect(writes).toEqual(Array(2).fill(buildProjectApiPath(first, '/files/' + file)));
+  expect(a.files[file]).toContain('Native retry');
+  expect(b.files[file]).toBe(html);
 });

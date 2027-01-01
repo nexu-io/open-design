@@ -44,7 +44,7 @@ const first = '11111111-1111-1111-1111-111111111111';
 const second = '22222222-2222-2222-2222-222222222222';
 const third = '33333333-3333-3333-3333-333333333333';
 
-async function openFirst(beforeCommit?: () => Promise<void> | Response | void) {
+async function openFirst(beforeCommit?: () => Promise<void> | Response | void, link?: string) {
   const a = orderedEditFixture(first, { 'index.html': 'First' }, beforeCommit);
   const b = orderedEditFixture(second, { 'index.html': 'Second' });
   const c = orderedEditFixture(third, { 'index.html': 'Third' });
@@ -58,17 +58,18 @@ async function openFirst(beforeCommit?: () => Promise<void> | Response | void) {
     if (pathname.startsWith('/api/projects/' + second + '/')) return b.request(url, init);
     if (pathname.startsWith('/api/projects/' + third + '/')) return c.request(url, init);
     if (pathname === '/motion-api/projects') return Response.json({ activeId: first, projects });
+    if (pathname === '/motion-api/sessions/' + first) return Response.json({ id: first, artifacts: [{ id: first, projectId: first }] });
     const projectId = searchParams.get('projectId');
     if (pathname === '/motion-api/preview/open') {
       previews.push(projectId!);
-      if (projectId === second) await opening;
+      if (projectId === (link ? first : second)) await opening;
       const title = projects.find(item => item.id === projectId)!.title;
       return Response.json({ projectId, sessionId: projectId, artifact: { id: projectId, projectId, kind: 'motion-project', title } });
     }
     return Response.json({ projectId, revision: 'r' });
   }));
   setCachedCloudDisklessMode(true);
-  history.replaceState(null, '', motionProjectUrl(first));
+  history.replaceState(null, '', link ?? motionProjectUrl(first));
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -81,6 +82,7 @@ async function openFirst(beforeCommit?: () => Promise<void> | Response | void) {
     history.replaceState(null, '', '/');
   });
   await act(async () => root.render(<I18nProvider><MotionApp /></I18nProvider>));
+  if (link) return { host, a, b, finish, previews };
   expect(host.querySelector('[data-viewer-project]')?.textContent).toBe('First');
   expect(usePlayerStore.getState().timelineProjectId).toBe(first);
   return { host, a, b, finish, previews };
@@ -223,4 +225,29 @@ it('returns to the draft on timeout and ignores the late switch', async () => {
   }
   expect(a.files['index.html']).toBe('Slow draft');
   expect(previews).toEqual([first]);
+});
+
+it.each([`/editor?session=${first}`, `/editor#project/${first}`])('discards a late lookup from %s in the same turn as navigation', async link => {
+  const { host, a, b, finish, previews } = await openFirst(undefined, link);
+  expect(previews).toContain(first);
+  await act(async () => {
+    writeWorkspaceHistory(motionProjectUrl(second));
+    finish();
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(location.pathname).toBe('/editor/' + second);
+  expect(host.querySelector('[data-viewer-project]')?.textContent).toBe('Second');
+  await act(async () => {
+    save!.handleContentChange('Edited Second');
+    await save!.flushPendingSave();
+  });
+  expect(a.packets).toHaveLength(0);
+  expect(b.files['index.html']).toBe('Edited Second');
+});
+
+it.each([`/editor?session=${first}`, `/editor#project/${first}`])('opens an uninterrupted link from %s', async link => {
+  const { host, finish } = await openFirst(undefined, link);
+  await act(async () => finish());
+  expect(location.pathname).toBe('/editor/' + first);
+  expect(host.querySelector('[data-viewer-project]')?.textContent).toBe('First');
 });

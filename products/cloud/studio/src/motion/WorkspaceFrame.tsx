@@ -342,53 +342,67 @@ function WorkspaceFrameInner({ children, switchingProject = false, waitForSaves,
   const handleBlockedError = useCallback((errorMessage: string | null) => {
     setBlockerError(errorMessage ? { message: errorMessage } : null);
   }, []);
-  useWorkspaceBlocker({
-    enabled: Boolean(onNavigate),
-    actingRef: workspace.actingRef ?? fallbackActingRef,
-    waitForSaves: beforeViewChange,
-    onBlockedError: handleBlockedError,
-    onProjectChangeProceed: onNavigate,
-  });
-  const navigationError = blockerError ?? workspace.navigationError;
-  const navigationToast = useToast();
-  const { showToast: showNavigationToast } = navigationToast;
   const reportedFailure = useRef<StudioSaveSnapshot | null>(null);
-  useEffect(() => {
-    if (!switchingProject || !projectId || !onNavigate) return;
-    const target = location.href;
-    let cancelled = false;
+  const waitForProjectChange = useCallback((signal: AbortSignal) => new Promise<void>((resolve, reject) => {
+    if (!projectId) return resolve();
     let unsubscribe: (() => void) | undefined;
-    // Release the navigation guard on timeout, leaving the writer and its draft alive.
-    const fail = () => {
-      if (cancelled || location.href !== target) return;
-      cancelled = true;
-      // A rolled-back edit leaves the Not saved badge set. Report it once without
-      // clearing the badge or bypassing the editor's own guard on the next attempt.
-      reportedFailure.current = getStudioSaveSnapshot(projectId);
-      const previous = sessionId ? sessionHref(sessionId, projectId) : projectHref(projectId);
-      writeWorkspaceHistory(preservePresentation(previous, location.search), true);
-      showNavigationToast(t('Changes could not be saved. Check the connection and project before continuing.'), 'error', 'feedback');
+    let finished = false;
+    const cleanup = () => {
+      finished = true;
+      unsubscribe?.();
+      window.clearTimeout(timeout);
+      signal.removeEventListener('abort', cancel);
     };
+    const cancel = () => { cleanup(); resolve(); };
+    const fail = () => {
+      if (finished) return;
+      cleanup();
+      // Report a rolled-back edit once without clearing the Not saved badge.
+      reportedFailure.current = getStudioSaveSnapshot(projectId);
+      reject(new Error(t('Changes could not be saved. Check the connection and project before continuing.')));
+    };
+    // Release only the navigation guard on timeout, leaving the writer alive.
     const timeout = window.setTimeout(fail, 15_000);
-    // Ordered writes (including manual captions) can outlive the field and DOM drain.
+    signal.addEventListener('abort', cancel);
     const checkProjectSaves = () => {
-      if (cancelled || location.href !== target) return;
+      if (finished) return;
       const snapshot = getStudioSaveSnapshot(projectId);
       if (snapshot.pending) {
         unsubscribe ??= subscribeStudioSaves(checkProjectSaves);
         return;
       }
       if (snapshot.failed && snapshot !== reportedFailure.current) return fail();
-      cancelled = true;
-      onNavigate(target);
+      cleanup();
+      resolve();
     };
     void beforeViewChange().then(checkProjectSaves, fail);
-    return () => {
-      cancelled = true;
-      unsubscribe?.();
-      window.clearTimeout(timeout);
-    };
-  }, [switchingProject, routerLocation, projectId, sessionId, beforeViewChange, onNavigate, showNavigationToast, t]);
+  }), [projectId, beforeViewChange, t]);
+  useWorkspaceBlocker({
+    enabled: Boolean(onNavigate),
+    actingRef: workspace.actingRef ?? fallbackActingRef,
+    waitForSaves: (target, signal) => projectId && target && target !== projectId
+      ? waitForProjectChange(signal) : beforeViewChange(),
+    onBlockedError: handleBlockedError,
+    onProjectChangeProceed: onNavigate,
+  });
+  const navigationError = blockerError ?? workspace.navigationError;
+  const navigationToast = useToast();
+  const { showToast: showNavigationToast } = navigationToast;
+  useEffect(() => {
+    if (!switchingProject || !projectId || !onNavigate) return;
+    const target = location.href;
+    const controller = new AbortController();
+    const current = () => !controller.signal.aborted && location.href === target;
+    void waitForProjectChange(controller.signal).then(() => {
+      if (current()) onNavigate(target);
+    }, error => {
+      if (!current()) return;
+      const previous = sessionId ? sessionHref(sessionId, projectId) : projectHref(projectId);
+      writeWorkspaceHistory(preservePresentation(previous, location.search), true);
+      showNavigationToast(error.message, 'error', 'feedback');
+    });
+    return () => controller.abort();
+  }, [switchingProject, routerLocation, projectId, sessionId, waitForProjectChange, onNavigate, showNavigationToast]);
   useEffect(() => {
     if (!navigationError) return;
     const id = navigationToast.showToast(navigationError.message, 'error', 'feedback');

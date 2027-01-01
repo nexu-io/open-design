@@ -4,6 +4,7 @@ import { scheduleCommittedTimelinePreview } from '../player/committedTimelinePre
 import { supportsOrderedTextEdits } from '../utils/confirmedTextSources';
 import { serializeStudioFileMutation } from '../utils/studioFileMutationCoordinator';
 import { readProjectFileContent, writeProjectFilesWithHistoryInQueue } from '../utils/studioFileHistory';
+import { trackStudioProjectMutation } from '../utils/studioSaveState';
 import { saveOrderedTimeline } from '../utils/orderedTimelineEdits';
 
 type PanelTarget = Pick<StudioShellValue, 'projectId' | 'activeCompPath' | 'previewIframeRef' | 'writeProjectFile' | 'recordEdit' | 'reloadPreview'>;
@@ -16,7 +17,7 @@ export function editPanelComposition(shell: PanelTarget, label: string,
   const frame = previewIframeRef.current;
   if (!supportsOrderedTextEdits(projectId)) {
     // Standalone Studio's native file server offers conditional file writes and local history.
-    return serializeStudioFileMutation(shell.writeProjectFile, path, async () => {
+    return trackStudioProjectMutation(projectId, path, () => serializeStudioFileMutation(shell.writeProjectFile, path, async () => {
       const before = await readProjectFileContent(projectId, path);
       const after = await apply(before);
       return writeProjectFilesWithHistoryInQueue({
@@ -28,7 +29,7 @@ export function editPanelComposition(shell: PanelTarget, label: string,
           if (frame?.isConnected && previewIframeRef.current === frame) reloadPreview([path]);
         },
       });
-    });
+    }));
   }
   return saveOrderedTimeline(projectId, [{ path, apply }], label, {
     recordEdit,
