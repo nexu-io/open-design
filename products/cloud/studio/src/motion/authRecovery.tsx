@@ -297,6 +297,7 @@ export function AuthRecoveryNotice({
       (pendingDraft.templateId ||
         pendingDraft.instruction ||
         pendingDraft.action === 'create_project' ||
+        pendingDraft.action === 'create_artifact' ||
         pendingDraft.action === 'open_editor'),
   );
   if (signedIn && pendingDraft && !pendingDraft.autoResume && onResumePendingDraft && canManuallyResume) {

@@ -193,7 +193,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   if (page.superAgent) lastAgentChat.current = page.superAgentChat ?? null;
   const agentRouteSnapshot = useRef({ page, templatesPage, gameStudioEnabled, designStudioEnabled, opendesignCloudEnabled, opentvCloudEnabled });
   agentRouteSnapshot.current = { page, templatesPage, gameStudioEnabled, designStudioEnabled, opendesignCloudEnabled, opentvCloudEnabled };
-  const { ownerEpoch, setStudioVisit, ...draftBoundary } = useStudioDraftBoundary(routerLocation.pathname);
+  const { ownerEpoch, userEpoch, setStudioVisit, ...draftBoundary } = useStudioDraftBoundary(routerLocation.pathname);
   const [communityHubArrival, setCommunityHubArrival] = useState(0);
   const [agentHomeVisit, setAgentHomeVisit] = useState(0);
   const libraryOpen = useRef(libraryRequested);
@@ -613,10 +613,17 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         ? workspace.createArtifact(sessionId, draft.templateId, draft.idempotencyKey)
         : workspace.startSession(draft.instruction, draft.templateId, 'motion', draft.idempotencyKey);
     }
+    if (draft.action === 'create_artifact') {
+      if (!draft.sessionId) return false;
+      return workspace.createArtifact(draft.sessionId, draft.templateId, draft.idempotencyKey, draft.templateId ? 'template' : undefined);
+    }
     if (draft.action === 'create_project') {
       return workspace.create(draft.instruction, draft.idempotencyKey);
     }
     if (draft.action === 'open_editor') {
+      if (draft.sessionId) return workspace.openSession(draft.sessionId, draft.projectId);
+      if (draft.projectId) return workspace.open('projects', draft.projectId);
+      if (draft.templateId) return workspace.open('templates', draft.templateId);
       const target = workspace.projects[0];
       if (target) {
         if (target.id === projectId) {
@@ -636,7 +643,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       return workspace.startSession(draft.instruction, undefined, 'motion', draft.idempotencyKey);
     }
     return true;
-  }, [navigatePage, sessionId, workspace.createArtifact, workspace.startSession, workspace.create, workspace.open, workspace.projects, projectId, openEditor]);
+  }, [navigatePage, sessionId, workspace.createArtifact, workspace.startSession, workspace.create, workspace.open, workspace.openSession, workspace.projects, projectId, openEditor]);
   const autoResumeRef = useRef<{ key: string; failures: number; waiting: boolean } | null>(null);
   const autoResumeTimer = useRef<number | undefined>(undefined);
   const [autoResumeRetry, setAutoResumeRetry] = useState(0);
@@ -1555,7 +1562,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       <MediaTabsHost.Provider value={mediaTabsHost}>
       <WorkspaceBriefs epoch={draftBoundary.assetLibraryEpoch}>
       {checkingOwner && <RouteLoadingFallback retryVerification={accountError ? () => refreshHostedAccount(false, true) : undefined} />}
-      <Activity key={ownerEpoch} mode={checkingOwner ? 'hidden' : 'visible'}>
+      <Activity key={userEpoch} mode={checkingOwner ? 'hidden' : 'visible'}>
       {checkingLogin ? <RouteLoadingFallback /> : <RouteViewport
         page={settings && lastAgentChat.current ? { ...page, superAgentChat: lastAgentChat.current } : page}
         routeTransitionPending={routeTransitionPending}

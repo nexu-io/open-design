@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, Activity } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
@@ -182,5 +182,34 @@ it.each(['pool', 'drop', 'media', 'product'] as const)('binds %s tickets and ass
     setCachedCloudDisklessMode(null);
     vi.unstubAllGlobals();
     container.remove();
+  }
+});
+
+it('retires the product dialog when verification hides the workflow during a workspace switch', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  const render = (hidden: boolean) => act(async () => root.render(
+    <Activity mode={hidden ? 'hidden' : 'visible'}>
+      <I18nProvider initialLocale="en">
+        <StudioProductPicker selected={null} onSelect={vi.fn()} toast={{ showToast: vi.fn() }} />
+      </I18nProvider>
+    </Activity>,
+  ));
+  vi.stubGlobal('fetch', async () => Response.json({ products: [] }));
+  try {
+    setPrivateSwrIdentity({ userId: 'one', workspaceId: 'personal' });
+    await render(false);
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-product-state=empty]')!.click());
+    expect(document.querySelector('[data-product-add]')).not.toBeNull();
+    await render(true);
+    await act(async () => { setPrivateSwrIdentity({ userId: 'one', workspaceId: 'team' }); });
+    await render(false);
+    expect(document.querySelector('[data-product-add]')).toBeNull();
+  } finally {
+    act(() => root.unmount());
+    container.remove();
+    setPrivateSwrIdentity(null);
+    vi.unstubAllGlobals();
   }
 });

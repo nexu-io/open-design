@@ -196,7 +196,7 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
         if (!view.masked && owner === view.owner && revision === view.revision && notice === accountNotice) {
           // Let motionApi capture the expired owner before verification clears the account cache.
           if (response.status === 401 && method === 'POST' && isVerifiedPrivateWorkspace() && getPrivateSwrIdentity()
-            && /^\/(?:projects|sessions(?:\/[^/]+\/artifacts)?)$/.test(apiRelativePath(path) ?? '')) return response;
+            && /^\/(?:projects|sessions(?:\/[^/]+\/artifacts)?|(?:projects|sessions|templates)\/[^/]+\/open)$/.test(apiRelativePath(path) ?? '')) return response;
           verifyPrivateSession(true);
         }
         throw cancelled();

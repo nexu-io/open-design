@@ -1,7 +1,7 @@
 import { captureChatSubmission } from '../motion/chatOwner';
 import { Button } from 'open-design-ui/button';
 import { Modal } from 'open-design-ui/modal';
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type DragEvent } from 'react';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import { FieldInput, FieldTextarea } from '../components/ui/FormField';
 import type { useToast } from '../hooks/useToast';
@@ -19,15 +19,23 @@ const newDraft = (): Draft => ({ key: crypto.randomUUID(), name: '', url: '', de
 
 const imageUrl = (image: StudioProductImage) => assetMediaUrl(image.assetId, image.versionId);
 
+type StudioProductPickerProps = {
+  selected: StudioProduct | null;
+  onSelect(product: StudioProduct): void;
+  toast: Pick<ReturnType<typeof useToast>, 'showToast'>;
+};
+
 /**
  * Product studios start from a product. Like Higgsfield's product picker: a dialog of
  * product cards led by "Add product"; a product added once stays in My products.
  */
-export function StudioProductPicker({ selected, onSelect, toast }: {
-  selected: StudioProduct | null;
-  onSelect(product: StudioProduct): void;
-  toast: Pick<ReturnType<typeof useToast>, 'showToast'>;
-}) {
+export function StudioProductPicker(props: StudioProductPickerProps) {
+  // Activity disconnects effects during verification. Check the snapshot again when it returns.
+  const epoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateStorageEpoch);
+  return <ProductPicker key={epoch} {...props} />;
+}
+
+function ProductPicker({ selected, onSelect, toast }: StudioProductPickerProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [products, setProducts] = useState<StudioProduct[]>(currentStudioProducts);
@@ -39,12 +47,6 @@ export function StudioProductPicker({ selected, onSelect, toast }: {
   const fileInput = useRef<HTMLInputElement>(null);
   const captureUpload = useCapturePoolUpload();
   const epoch = getPrivateStorageEpoch();
-  useEffect(() => subscribePrivateStorageInvalidation(() => {
-    setOpen(false);
-    setProducts([]);
-    setDraft(null);
-    setUploading(false);
-  }), []);
   useEffect(() => subscribeStudioProducts(() => setProducts(currentStudioProducts())), []);
 
   const openDialog = () => {

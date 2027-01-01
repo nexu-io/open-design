@@ -60,6 +60,7 @@ export interface AuthPendingDraft {
   readonly returnTo: string;
   readonly action:
     | 'create_project'
+    | 'create_artifact'
     | 'create_brief'
     | 'create_game'
     | 'start_session'
@@ -74,6 +75,7 @@ export interface AuthPendingDraft {
   readonly templateId?: string;
   readonly instruction?: string;
   readonly projectId?: string;
+  readonly sessionId?: string;
   readonly gameId?: string;
   readonly gameSource?: PendingGameInteractionSource;
   readonly reactionValue?: -1 | 0 | 1;
@@ -499,6 +501,7 @@ export function saveAuthPendingDraft(
     existing.templateId === input.templateId &&
     existing.instruction === input.instruction &&
     existing.projectId === input.projectId &&
+    existing.sessionId === input.sessionId &&
     existing.gameId === input.gameId &&
     existing.gameSource === input.gameSource &&
     existing.reactionValue === input.reactionValue &&
@@ -511,6 +514,7 @@ export function saveAuthPendingDraft(
     ...(input.templateId ? { templateId: input.templateId } : {}),
     ...(input.instruction ? { instruction: input.instruction } : {}),
     ...(input.projectId ? { projectId: input.projectId } : {}),
+    ...(input.sessionId ? { sessionId: input.sessionId } : {}),
     ...(input.gameId ? { gameId: input.gameId } : {}),
     ...(input.gameSource ? { gameSource: input.gameSource } : {}),
     ...(input.reactionValue !== undefined ? { reactionValue: input.reactionValue } : {}),
@@ -590,6 +594,7 @@ function storedPendingDraft(nowMs: number): StoredDraft | null {
       ...(typeof parsed.templateId === 'string' ? { templateId: parsed.templateId } : {}),
       ...(typeof parsed.instruction === 'string' ? { instruction: parsed.instruction } : {}),
       ...(typeof parsed.projectId === 'string' ? { projectId: parsed.projectId } : {}),
+      ...(typeof parsed.sessionId === 'string' ? { sessionId: parsed.sessionId } : {}),
       ...(typeof parsed.gameId === 'string' && parsed.gameId.trim() ? { gameId: parsed.gameId.trim() } : {}),
       ...(validGameSource ? { gameSource: validGameSource } : {}),
       ...(validReactionValue !== undefined ? { reactionValue: validReactionValue } : {}),

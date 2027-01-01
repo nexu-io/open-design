@@ -1,4 +1,5 @@
-import { readPrivateView, subscribePrivateView } from '../motion/privateSession';
+import { getPrivateAccountLeaveEpoch, getPrivateSwrIdentity, isCurrentPrivateAccount, subscribePrivateStorageInvalidation, verifiedPrivateScope } from '../motion/swrCache';
+import { isCurrentPrivateView, isVerifiedPrivateWorkspace, privateSessionEnabled, readPrivateView, subscribePrivateView } from '../motion/privateSession';
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { DesignComment, DesignEditorApp, DesignProjectDetail, DesignVersion } from '../../../shared/design-project';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
@@ -14,6 +15,8 @@ export type DesignProjectState = {
   loading: boolean;
   error: string | null;
   deferred: boolean;
+  active: boolean;
+  sameWorkspace: () => boolean;
   refresh: () => Promise<void>;
   setProject: (next: DesignProjectDetail) => void;
   setComments: (next: DesignComment[]) => void;
@@ -28,7 +31,24 @@ const PREVIEW_ADDRESS_REFRESH_MS = 30 * 60_000;
  */
 
 export function useDesignProject(projectId: string): DesignProjectState {
-  const { revision, guest } = useSyncExternalStore(subscribePrivateView, readPrivateView);
+  const view = useSyncExternalStore(subscribePrivateView, readPrivateView);
+  const { guest } = view;
+  const epoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateAccountLeaveEpoch);
+  const origin = useRef({ view, epoch, scope: getPrivateSwrIdentity() });
+  // The first project response can bind a cold tab. A later workspace cannot adopt its edits.
+  if (epoch === origin.current.epoch) {
+    if (origin.current.view.owner === undefined) origin.current.view = view;
+    origin.current.scope ??= getPrivateSwrIdentity();
+  }
+  const sameWorkspace = useCallback(() => {
+    const start = origin.current;
+    const current = getPrivateAccountLeaveEpoch();
+    if (readPrivateView().masked || !isCurrentPrivateView(start.view) || !isCurrentPrivateAccount(current)) return false;
+    if (start.epoch === current) return true;
+    return privateSessionEnabled() ? !!start.view.owner && isVerifiedPrivateWorkspace()
+      : !!start.scope && start.scope === verifiedPrivateScope();
+  }, []);
+  const active = sameWorkspace();
   const [project, setProject] = useState<DesignProjectDetail | null>(null);
   const [versions, setVersions] = useState<DesignVersion[]>([]);
   const [comments, setComments] = useState<DesignComment[]>([]);
@@ -44,16 +64,16 @@ export function useDesignProject(projectId: string): DesignProjectState {
 
   const applyProject = useCallback((next: DesignProjectDetail) => {
     // A save can finish decoding after logout, even with previously accepted headers.
-    if (guest || readPrivateView().revision !== revision) return;
+    if (!sameWorkspace()) return;
     revRef.current = next.revision;
     versionRef.current = next.versionId;
     commentsCountRef.current = next.openComments;
     previewIssuedAtRef.current = next.previewBase ? Date.now() : null;
     setProject(next);
-  }, [guest, revision]);
+  }, [sameWorkspace]);
 
   const loadAll = useCallback(async (silent = false) => {
-    if (guest || readPrivateView().revision !== revision) return;
+    if (!sameWorkspace()) return;
     if (!silent) setLoading(true);
     try {
       const [{ project: detail }, verRes, comRes] = await Promise.all([
@@ -61,32 +81,34 @@ export function useDesignProject(projectId: string): DesignProjectState {
         designClient.listVersions(projectId).catch(() => ({ versions: [] as DesignVersion[], currentVersionId: null })),
         designClient.listComments(projectId).catch(() => ({ comments: [] as DesignComment[] })),
       ]);
-      if (readPrivateView().revision !== revision) return;
+      if (!sameWorkspace()) return;
       setDeferred(false);
       applyProject(detail);
       setVersions(Array.isArray(verRes?.versions) ? verRes.versions : []);
       setComments(Array.isArray(comRes?.comments) ? comRes.comments : []);
       setError(null);
     } catch (err) {
-      if (readPrivateView().revision !== revision) return;
+      if (!sameWorkspace()) return;
       if (!silent) setProject(null);
       if (err instanceof Error && err.name === 'AbortError') return;
       const unavailable = isDeferredP2Error(err);
       setDeferred(unavailable);
       setError(unavailable ? null : err instanceof Error ? err.message : 'Failed to load design project');
     } finally {
-      if (!silent && readPrivateView().revision === revision) setLoading(false);
+      if (!silent && sameWorkspace()) setLoading(false);
     }
-  }, [projectId, applyProject, revision, guest]);
+  }, [projectId, applyProject, sameWorkspace]);
 
   useLayoutEffect(() => {
     if (guest) { setProject(null); setLoading(false); return; }
-    void loadAll(false);
+    if (!active) return;
+    void loadAll(revRef.current !== null);
     designClient.detectEditors().then(res => setEditors(res.editors)).catch(() => setEditors([]));
-  }, [loadAll, guest]);
+  }, [loadAll, guest, active]);
 
   useVisibilityPolling(
     async signal => {
+      if (!sameWorkspace()) return;
       const state = await designClient.getState(projectId);
       if (signal.aborted) return;
       const previewExpiring = previewIssuedAtRef.current !== null && Date.now() - previewIssuedAtRef.current > PREVIEW_ADDRESS_REFRESH_MS;
@@ -94,13 +116,13 @@ export function useDesignProject(projectId: string): DesignProjectState {
         await loadAll(true);
       }
     },
-    { enabled: !guest && Boolean(projectId) && !deferred, intervalMs: 2500, immediate: false, resetKey: projectId },
+    { enabled: active && Boolean(projectId) && !deferred, intervalMs: 2500, immediate: false, resetKey: projectId },
   );
 
   return {
     project, versions, currentVersionId: project?.versionId ?? null, comments, editors, loading, error, deferred,
-    refresh: () => loadAll(true),
+    active, sameWorkspace, refresh: () => loadAll(true),
     setProject: applyProject,
-    setComments: next => { if (!guest && readPrivateView().revision === revision) setComments(next); },
+    setComments: next => { if (sameWorkspace()) setComments(next); },
   };
 }

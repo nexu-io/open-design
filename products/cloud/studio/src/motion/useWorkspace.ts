@@ -20,7 +20,7 @@ import {
   type AuthRecoveryDetail,
 } from './authRecoveryStore';
 import { verifyPrivateSession } from './privateSession';
-import { clearPrivateSwrCache, getPrivateCacheEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, readSwrCache, subscribePrivateCacheInvalidation, writeSwrCache } from './swrCache';
+import { clearPrivateSwrCache, getPrivateCacheEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, readSwrCache, subscribePrivateCacheInvalidation, verifiedPrivateScope, writeSwrCache } from './swrCache';
 import { apiUrl } from '../../../shared/api-paths';
 import { getCachedCloudDisklessMode, isKnownCloudGuest, setCloudAuthHint, useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import { readV2ShareReferral } from './trackingV2';
@@ -136,6 +136,8 @@ export async function motionApi<T>(path: string, init?: MotionApiRequestInit, pr
   }
   if (!response.ok) {
     const expiredOwner = getPrivateSwrIdentity();
+    // A private target must never become a guest draft claimable by the next local sign-in.
+    const canRecover = !(recoveryDraft?.projectId || recoveryDraft?.sessionId) || !!verifiedPrivateScope();
     if (response.status === 401 && currentAccount) {
       // Stop private polling before notifying invalidation subscribers, including
       // the subscriber that owns this read. Otherwise its immediate refresh can loop on 401.
@@ -158,7 +160,7 @@ export async function motionApi<T>(path: string, init?: MotionApiRequestInit, pr
     if (authRecovery) error.authRecovery = authRecovery;
     if (currentAccount && authRecovery && (authRecovery.kind === 'auth_unavailable' || (!suppressAuthRecovery && (isMutating || recoveryDraft)))) {
       // Only this request's own 401 may cross the cache reset above. Never expose its text to a guest.
-      if (authRecovery.kind === 'auth_required' && recoveryDraft && isCurrentDraft && !getPrivateSwrIdentity()) {
+      if (authRecovery.kind === 'auth_required' && recoveryDraft && canRecover && isCurrentDraft && !getPrivateSwrIdentity()) {
         saveAuthPendingDraft(recoveryDraft, expiredOwner);
         notifyAuthRecovery({ ...authRecovery, hasDraft: true });
       } else notifyAuthRecovery(authRecovery);
@@ -502,15 +504,16 @@ export function useWorkspace(
     };
   }, [cloudGuest, effectiveProjectId, request, connectionCheck, sessionWithoutProject]);
 
-  const transition = useCallback(async (path?: string, options?: { instruction?: string; mode?: string; templateId?: string; projectId?: string; requestId?: string; refShareId?: string }, route: { session?: boolean; revealArtifact?: boolean; existing?: OpenTarget } = {}) => {
+  const transition = useCallback(async (path?: string, options?: { instruction?: string; mode?: string; templateId?: string; projectId?: string; requestId?: string; refShareId?: string }, route: { session?: boolean; revealArtifact?: boolean; existing?: OpenTarget; artifactSessionId?: string; templateId?: string } = {}) => {
     if (acting.current) return false;
     const isCurrentDraft = capturePendingDraft();
     acting.current = true; setBusy(true); setError('');
-    const recoveryDraft = {
-      action: options?.templateId ? 'use_template' : 'create_project',
-      templateId: options?.templateId, instruction: options?.instruction,
-      projectId: options?.projectId ?? effectiveProjectId, idempotencyKey: options?.requestId,
-    } as const;
+    // Keep the requested destination through the status check and the eventual write.
+    const recoveryDraft: MotionApiRequestInit['recoveryDraft'] = route.existing || route.templateId
+      ? { action: 'open_editor', ...route.existing, templateId: route.templateId }
+      : route.artifactSessionId
+        ? { action: 'create_artifact', sessionId: route.artifactSessionId, templateId: options?.templateId, idempotencyKey: options?.requestId }
+        : { action: 'create_project', instruction: options?.instruction, idempotencyKey: options?.requestId };
     try {
       await waitForSaves();
       if (!isCurrentDraft()) return false;
@@ -567,7 +570,7 @@ export function useWorkspace(
     return transition(
       `/${kind}/${encodeURIComponent(id)}/open`,
       shareReferral.refShareId ? shareReferral : undefined,
-      { existing: kind === 'projects' ? { projectId: id } : undefined },
+      kind === 'projects' ? { existing: { projectId: id } } : { templateId: id },
     );
   }, [transition]);
   const followActiveProject = useCallback((id: string) => navigate(projectHref(id), true), [navigate]);
@@ -616,9 +619,10 @@ export function useWorkspace(
       isCurrentDraft = capturePendingDraft();
       const existing = created.session?.artifacts.find(item => item.id === created.session.activeArtifactId) ?? created.session?.artifacts[0];
       if (existing) { navigate(sessionHref(createdId, existing.projectId, true)); return true; }
-      const current = await request<WorkspaceStatus>(workspaceStatusPath, { isCurrentDraft, recoveryDraft });
+      const artifactDraft = { ...recoveryDraft, action: 'create_artifact', sessionId: createdId } as const;
+      const current = await request<WorkspaceStatus>(workspaceStatusPath, { isCurrentDraft, recoveryDraft: artifactDraft });
       const next = await request<WorkspaceStatus>(`/sessions/${createdId}/artifacts`, {
-        method: 'POST', isCurrentDraft, recoveryDraft,
+        method: 'POST', isCurrentDraft, recoveryDraft: artifactDraft,
         ...jsonBody({
           expectedRevision: current.revision,
           expectedProjectId: current.projectId,
@@ -640,12 +644,10 @@ export function useWorkspace(
     finally { acting.current = false; setBusy(false); }
   }, [waitForSaves, request, navigate]);
   const openSession = useCallback((id: string, artifactProjectId?: string) => transition(`/sessions/${encodeURIComponent(id)}/open`, artifactProjectId ? { projectId: artifactProjectId } : undefined, { session: true, revealArtifact: Boolean(artifactProjectId), existing: { sessionId: id, projectId: artifactProjectId } }), [transition]);
-  const createArtifact = useCallback((id: string, templateId?: string, requestId?: string) => {
+  const createArtifact = useCallback((id: string, templateId?: string, requestId?: string, projectType?: 'template') => {
     syncTemplateAttributionForProject(templateId ? { templateId, hookOrigin: 'create_artifact' } : null);
-    const payload: { templateId?: string; requestId?: string; refShareId?: string } = { ...readV2ShareReferral() };
-    if (templateId) payload.templateId = templateId;
-    if (requestId) payload.requestId = requestId;
-    return transition(`/sessions/${encodeURIComponent(id)}/artifacts`, Object.keys(payload).length > 0 ? payload : undefined, { session: true });
+    const payload = { ...readV2ShareReferral(), templateId, requestId, projectType };
+    return transition(`/sessions/${encodeURIComponent(id)}/artifacts`, payload, { session: true, artifactSessionId: id });
   }, [transition]);
   const renameItem = useCallback(async (
     id: string,

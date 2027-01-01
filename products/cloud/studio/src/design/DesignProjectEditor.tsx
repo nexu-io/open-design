@@ -326,7 +326,7 @@ function designToolToExternalTool(tool: AnnotationTool): 'select' | 'region' | '
 export function DesignProjectEditor(props: DesignProjectEditorProps) {
   // The next account may have access to the very same project. Its local edits are still private.
   const { revision } = useSyncExternalStore(subscribePrivateView, readPrivateView);
-  return <ProjectEditor key={revision} {...props} />;
+  return <ProjectEditor key={`${revision}:${props.projectId}`} {...props} />;
 }
 
 function ProjectEditor({
@@ -357,7 +357,7 @@ function ProjectEditor({
   const { info: integrationInfo } = useIntegrationInfo();
   const promptOptions = { integration: integrationInfo, language: locale !== 'en' ? locale : null };
   const toast = useToast();
-  const { project, versions, currentVersionId, comments, editors, loading, error, deferred, refresh, setProject, setComments } = useDesignProject(projectId);
+  const { project, versions, currentVersionId, comments, editors, loading, error, deferred, active: inWorkspace, sameWorkspace, refresh, setProject, setComments } = useDesignProject(projectId);
 
   const [titleDraft, setTitleDraft] = useState('');
   const [visibilityBusy, setVisibilityBusy] = useState(false);
@@ -537,9 +537,11 @@ function ProjectEditor({
     setSelectedCode(null);
   }, [requestedFile, setEffectiveViewMode]);
 
-  // Sync title and default viewport when project loads
+  // Activity reconnects effects after verification even when the project did not change.
+  const initializedProject = useRef<string>(undefined);
   useEffect(() => {
-    if (!project) return;
+    if (!project || initializedProject.current === project.id) return;
+    initializedProject.current = project.id;
     setTitleDraft(project.title);
     if (!controlledViewport && project.scenario === 'mobile-app') setViewportId('mobile');
   }, [project?.id]);
@@ -556,13 +558,15 @@ function ProjectEditor({
     if (previewVersionId === currentVersionId) setPreviewVersionId(null);
   }, [previewVersionId, currentVersionId]);
 
-  // Reset edit session when switching project or active file
+  const previousFile = useRef(activeFile);
   useEffect(() => {
+    if (previousFile.current === activeFile) return;
+    previousFile.current = activeFile;
     setCodeEditing(false);
     setCodeEditBaseRevision(null);
     setCodeConflict(false);
     setSelectedCode(null);
-  }, [project?.id, activeFile]);
+  }, [activeFile]);
 
   useEffect(() => {
     setSelectedCode(null);
@@ -570,7 +574,7 @@ function ProjectEditor({
 
   // Load text content for active file (needed for code view, deck parsing, and srcdoc bridge)
   useEffect(() => {
-    if (!project || !activeFile) return;
+    if (!project || !activeFile || !inWorkspace) return;
     let cancelled = false;
     const seq = ++fileReadSeqRef.current;
     setCodeLoading(true);
@@ -584,7 +588,7 @@ function ProjectEditor({
       if (!cancelled && fileReadSeqRef.current === seq) setCodeLoading(false);
     });
     return () => { cancelled = true; };
-  }, [project?.id, project?.revision, activeFile, reloadNonce]);
+  }, [project?.id, project?.revision, activeFile, reloadNonce, inWorkspace]);
 
   const htmlFiles = useMemo(() => project?.files.filter(f => f.kind === 'html') ?? [], [project]);
   const effectiveFile = activeFile || project?.entry || '';
@@ -765,7 +769,7 @@ function ProjectEditor({
   }, [showToast, t]);
 
   const commitTitle = async () => {
-    if (!project || readPrivateView().masked) return;
+    if (!project || !sameWorkspace()) return;
     const next = titleDraft.trim();
     if (!next || next === project.title) { setTitleDraft(project.title); return; }
     try {
@@ -773,13 +777,14 @@ function ProjectEditor({
       setProject(updated);
       showToast(t('Project renamed'), 'info', 'feedback');
     } catch (err) {
+      if (!sameWorkspace()) return;
       setTitleDraft(project.title);
       showToast(err instanceof Error ? err.message : t('Could not rename project'), 'error', 'feedback');
     }
   };
 
   const saveCode = async (overrideRevision?: string) => {
-    if (!project || !activeFile || savingCode || reloadingCode) return;
+    if (!project || !sameWorkspace() || !activeFile || savingCode || reloadingCode) return;
     setSavingCode(true);
     try {
       const { project: updated } = await designClient.writeFiles(project.id, {
@@ -788,6 +793,7 @@ function ProjectEditor({
         summary: `Manual edit to ${activeFile}`,
         source: 'manual',
       });
+      if (!sameWorkspace()) return;
       setProject(updated);
       setFileContent(codeDraft);
       setCodeEditBaseRevision(null);
@@ -809,7 +815,7 @@ function ProjectEditor({
   };
 
   const discardAndReloadLatest = async () => {
-    if (!project || !activeFile || savingCode || reloadingCode) return;
+    if (!project || !sameWorkspace() || !activeFile || savingCode || reloadingCode) return;
     setReloadingCode(true);
     const seq = ++fileReadSeqRef.current;
     try {
@@ -834,7 +840,7 @@ function ProjectEditor({
   };
 
   const handleRestoreVersion = async (versionId: string) => {
-    if (!project || restoringVersion) return;
+    if (!project || !sameWorkspace() || restoringVersion) return;
     setRestoringVersion(true);
     try {
       const { project: updated, version, changed } = await designClient.restoreVersion(project.id, versionId, project.revision);
@@ -870,7 +876,7 @@ function ProjectEditor({
   };
 
   const handleExport = async (format: DesignExportFormat, versionId?: string | null) => {
-    if (!project) return;
+    if (!project || !sameWorkspace()) return;
     trackDesignEditorElementClick(project, 'export', format);
     setExporting(format);
     setExportOpen(false);
@@ -893,7 +899,7 @@ function ProjectEditor({
   };
 
   const handleOpenIn = async (editorId: string, label: string) => {
-    if (!project) return;
+    if (!project || !sameWorkspace()) return;
     trackDesignEditorElementClick(project, 'open_in_editor', editorId);
     setOpenInOpen(false);
     try {
@@ -905,7 +911,7 @@ function ProjectEditor({
   };
 
   const openPresenterPopup = async () => {
-    if (!project) return;
+    if (!project || !sameWorkspace()) return;
     trackDesignEditorElementClick(project, 'open_in_editor', 'presenter');
     const popup = window.open('', 'om-design-presenter', 'width=1200,height=760');
     if (!popup) { showToast(t('Pop-up blocked by browser'), 'error', 'feedback'); return; }
@@ -1046,7 +1052,7 @@ function ProjectEditor({
   }, [captureRef, effectiveViewMode, captureDesignSnapshot]);
 
   const attachDraftToSuperAgent = async (sendImmediately: boolean) => {
-    if (!project || previewVersion || !pendingDraft || !onAttachToChat || attachingChat) return;
+    if (!project || !sameWorkspace() || previewVersion || !pendingDraft || !onAttachToChat || attachingChat) return;
     setChatSubmission(sendImmediately ? 'send' : 'attach');
     try {
       const el = overlayRef.current;
@@ -1067,6 +1073,7 @@ function ProjectEditor({
         comment: commentText.trim(),
         captureBase: captureDesignSnapshot,
       });
+      if (!sameWorkspace()) return;
       onAttachToChat(attachment, sendImmediately, ...(submission ? [submission] : []));
       setPendingDraft(null);
       setCommentText('');
@@ -1077,7 +1084,7 @@ function ProjectEditor({
   };
 
   const attachCommentsToSuperAgent = async (comments: DesignComment[], sendImmediately: boolean) => {
-    if (!project || !onAttachToChat || !comments.length || attachingChat) return;
+    if (!project || !sameWorkspace() || !onAttachToChat || !comments.length || attachingChat) return;
     const submission = captureChatSubmission();
     const batch = comments.slice(0, 8);
     setChatSubmission('comments');
@@ -1087,6 +1094,7 @@ function ProjectEditor({
           project, comment, artifactId, chatId, submission,
           slideCount: isDeck ? Math.max(1, slideCount || deckSlides.length) : undefined,
         });
+        if (!sameWorkspace()) return;
         onAttachToChat(attachment, sendImmediately && idx === batch.length - 1, ...(submission ? [submission] : []));
       }
     } finally {
@@ -1095,7 +1103,7 @@ function ProjectEditor({
   };
 
   const handleAttachCodeSelection = () => {
-    if (!project || !onAttachToChat || !selectedCode) return;
+    if (!project || !sameWorkspace() || !onAttachToChat || !selectedCode) return;
     const attachment = buildDesignCodeSelectionAttachment({
       project,
       artifactId,
@@ -1107,7 +1115,7 @@ function ProjectEditor({
   };
 
   const submitDraftComment = async () => {
-    if (!project || previewVersion || !pendingDraft) return;
+    if (!project || !sameWorkspace() || previewVersion || !pendingDraft) return;
     const autoText = pendingDraft.element
       ? `${pendingDraft.element.tagName} ${pendingDraft.element.label}`.slice(0, 120)
       : pendingDraft.region
@@ -1154,7 +1162,7 @@ function ProjectEditor({
   };
 
   const toggleCommentStatus = async (comment: DesignComment) => {
-    if (!project) return;
+    if (!project || !sameWorkspace()) return;
     try {
       const nextStatus = comment.status === 'open' ? 'resolved' : 'open';
       const { comment: updated } = await designClient.updateComment(project.id, comment.id, {
@@ -1167,7 +1175,7 @@ function ProjectEditor({
   };
 
   const removeComment = async (commentId: string) => {
-    if (!project) return;
+    if (!project || !sameWorkspace()) return;
     try {
       await designClient.deleteComment(project.id, commentId);
       setComments(comments.filter(c => c.id !== commentId));
@@ -1597,6 +1605,7 @@ function ProjectEditor({
       {deckControls}
       <div className="om-design-header-group" style={{ marginLeft: 'auto' }}>
         <ProjectPresenceBar
+          enabled={inWorkspace}
           kind="design"
           projectId={project.id}
           visibility={project.visibility}
@@ -1607,7 +1616,7 @@ function ProjectEditor({
           isOwner={project.isOwner !== false}
           busy={visibilityBusy}
           onChangeVisibility={async (next) => {
-            if (visibilityBusy) return;
+            if (visibilityBusy || !sameWorkspace()) return;
             setVisibilityBusy(true);
             try {
               const res = await designClient.updateProjectVisibility(project.id, next);
@@ -1665,6 +1674,7 @@ function ProjectEditor({
 
           <div className="om-design-header-group">
             <ProjectPresenceBar
+              enabled={inWorkspace}
               kind="design"
               projectId={project.id}
               visibility={project.visibility}
@@ -1675,7 +1685,7 @@ function ProjectEditor({
               isOwner={project.isOwner !== false}
               busy={visibilityBusy}
               onChangeVisibility={async (next) => {
-                if (visibilityBusy) return;
+                if (visibilityBusy || !sameWorkspace()) return;
                 setVisibilityBusy(true);
                 try {
                   const res = await designClient.updateProjectVisibility(project.id, next);
@@ -1709,7 +1719,7 @@ function ProjectEditor({
             </Popover.Root>
 
             {/* Share live deploy popover */}
-            <DesignDeployPopover
+            {inWorkspace && <DesignDeployPopover
               projectId={project.id}
               filePath={isHtmlActive ? activeFile : project.entry}
               title={project.title}
@@ -1723,7 +1733,7 @@ function ProjectEditor({
                   showToast(t('Could not copy. Select and copy the text manually.'), 'error', 'feedback');
                 }
               }}
-            />
+            />}
 
             {/* Export menu */}
             <Popover.Root modal={false} open={exportOpen} onOpenChange={setExportOpen}>
@@ -1986,7 +1996,7 @@ function ProjectEditor({
                         variant="plain"
                         className="om-design-file-attach-btn"
                         aria-label={`${t('Attach file')}: ${file.path}`}
-                        onClick={() => onAttachFile(file.path)}
+                        onClick={() => sameWorkspace() && onAttachFile(file.path)}
                       >
                         <RiAddLine size={13} />
                       </Button>
@@ -2488,7 +2498,7 @@ function ProjectEditor({
                       variant="plain"
                       className="om-design-tonal-btn"
                       icon={<RiAddLine size={13} />}
-                      onClick={() => onAttachFile(effectiveFile)}
+                      onClick={() => sameWorkspace() && onAttachFile(effectiveFile)}
                     >
                       {t('Attach file')}
                     </Button>
@@ -2496,7 +2506,7 @@ function ProjectEditor({
                   {codeEditing ? (
                     <>
                       <Button type="button" size="xs" variant="ghost" disabled={savingCode || reloadingCode} onClick={() => { setCodeDraft(fileContent); setCodeEditBaseRevision(null); setCodeConflict(false); setCodeEditing(false); }}>{t('Cancel')}</Button>
-                      <Button type="button" size="xs" variant="primary" loading={savingCode} disabled={reloadingCode} icon={<RiSaveLine size={14} />} onClick={() => void saveCode()}>
+                      <Button type="button" size="xs" variant="primary" loading={savingCode} disabled={reloadingCode || !inWorkspace} icon={<RiSaveLine size={14} />} onClick={() => void saveCode()}>
                         {t('Save version')}
                       </Button>
                     </>
@@ -2521,7 +2531,7 @@ function ProjectEditor({
                       size="xs"
                       variant="primary"
                       loading={savingCode}
-                      disabled={reloadingCode}
+                      disabled={reloadingCode || !inWorkspace}
                       onClick={() => {
                         setCodeEditBaseRevision(project.revision);
                         void saveCode(project.revision);
