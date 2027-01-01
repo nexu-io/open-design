@@ -264,7 +264,6 @@ test('Shelf enumeration pins all cursors, filters paths, and rejects a newer rev
   const names = Array.from({ length: 248 }, (_, i) => `assets/${247 - i}.png`);
   const calls: Parameters<ShelfClient['list']>[0][] = [];
   let latest = 'r1';
-  let failure: 'unavailable' | 'abort' | 'drift' | 'repeated-cursor' | undefined;
   const { page } = await shelfWorkspace(t, store, {
     async list(input) {
       calls.push(input);
@@ -272,11 +271,8 @@ test('Shelf enumeration pins all cursors, filters paths, and rejects a newer rev
         revision: latest, nextCursor: 'remaining',
         entries: [{ kind: 'directory', path: 'assets' }, ...names.slice(0, 100).map(file)],
       };
-      if (failure === 'unavailable') throw new Error('Shelf unavailable');
-      if (failure === 'abort') throw new DOMException('Canceled', 'AbortError');
       return {
-        revision: failure === 'drift' ? 'unexpected' : latest,
-        nextCursor: failure === 'repeated-cursor' ? 'remaining' : undefined,
+        revision: latest,
         entries: [...names.slice(100), 'annotations/private.txt',
           'assets/.hidden/a.png', 'dist/output', 'assets/node_modules/secret', 'mcp-test.json',
           '.openmotion/attachments/upload.png'].map(file),
@@ -300,21 +296,51 @@ test('Shelf enumeration pins all cursors, filters paths, and rejects a newer rev
   const continuation = { ...start, cursor: 'remaining', revision: 'r1' };
   assert.deepEqual(calls, [start, continuation, start, continuation]);
 
-  for (failure of ['unavailable', 'abort'] as const) {
-    assert.deepEqual(await page(next, 503), { error: 'GAME_FILES_UNAVAILABLE' });
-  }
-  failure = undefined;
-  assert.deepEqual(await page(next), last);
   latest = 'r2';
   const mismatch = await page(next, 409);
   assert.notEqual(mismatch.revision, first.revision);
   assert.deepEqual(mismatch, { error: 'WORKSPACE_REVISION_MISMATCH', revision: (await page()).revision });
-  for (failure of ['drift', 'repeated-cursor'] as const) {
-    const incomplete = await page();
-    assert.equal(incomplete.scanTruncated, true, failure);
-    assert.equal(incomplete.total, null);
-    assert.deepEqual(incomplete.items, []);
+}, false));
+
+test('unstable Shelf reads return 503 on both initial and continuation requests and allow retry', t => fixture(async store => {
+  let failure: 'unavailable' | 'abort' | 'drift' | 'repeated-cursor' | 'missing-revision' | undefined;
+  const { page } = await shelfWorkspace(t, store, {
+    async list({ cursor }) {
+      if (!cursor) return {
+        revision: failure === 'missing-revision' ? '' : 'r1', nextCursor: 'remaining', entries: [file('a.txt')],
+      };
+      if (failure === 'unavailable') throw new Error('Shelf unavailable');
+      if (failure === 'abort') throw new DOMException('Canceled', 'AbortError');
+      return {
+        revision: failure === 'drift' ? 'unexpected' : 'r1',
+        nextCursor: failure === 'repeated-cursor' ? 'remaining' : undefined,
+        entries: [file('b.txt')],
+      };
+    },
+  });
+  const first = await page('&limit=1');
+  const next = `&offset=1&limit=1&revision=${first.revision}`;
+  const last = await page(next);
+  assert.deepEqual(paths(last.items), ['b.txt']);
+  for (failure of ['drift', 'repeated-cursor', 'missing-revision', 'unavailable', 'abort'] as const) {
+    for (const query of ['&limit=1', next]) {
+      assert.deepEqual(await page(query, 503), { error: 'GAME_FILES_UNAVAILABLE' }, failure);
+    }
   }
+  failure = undefined;
+  assert.deepEqual(await page(next), last);
+}, false));
+
+test('Shelf ignores top-level annotations and ignored directories at any depth', t => fixture(async store => {
+  const { page } = await shelfWorkspace(t, store, {
+    list: async () => ({
+      revision: 'r1',
+      entries: ['annotations/a.txt', 'assets/annotations/b.txt', 'assets/nested/node_modules/c.txt'].map(file),
+    }),
+  });
+  const result = await page();
+  assert.deepEqual(paths(result.items), ['assets/annotations/b.txt']);
+  assert.equal(result.total, 1);
 }, false));
 
 test('invalid or duplicate Shelf paths discard the whole listing instead of aliasing a valid file', t => fixture(async store => {

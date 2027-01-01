@@ -1535,7 +1535,7 @@ async function scanShelfWorkspace(
       || parts.some(part => !part || part === '.' || part === '..') || files.has(filePath)) {
       return { files: new Map(), scanTruncated: true };
     }
-    if (parts.slice(0, -1).some((name, i) => shouldIgnoreEntry('workspace', i === 0 ? name : filePath, name, true))) continue;
+    if (parts.slice(0, -1).some((name, i) => shouldIgnoreEntry('workspace', parts.slice(0, i + 1).join('/'), name, true))) continue;
     if (excludedWorkspaceEntry(policy, rootDir, filePath, false)) continue;
     files.set(filePath, { sizeBytes: file.size });
   }

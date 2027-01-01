@@ -161,7 +161,7 @@ export async function listShelfFiles(client: Pick<ShelfClient, 'list'>, projectI
   return (await listShelfFilesAt(client, projectId, signal, revision, prefix)).files;
 }
 
-/** A bounded listing could not establish a complete, coherent snapshot. No partial list is usable. */
+/** Only a hard page or entry limit truncates a listing. Unstable cursor reads are retryable failures. */
 export class ShelfListingTruncatedError extends Error {}
 
 type ShelfListingLimits = { maxPages?: number; maxEntries?: number };
@@ -189,15 +189,14 @@ export async function listShelfFilesAt(
     const page = await (limits && signal ? listingSignal.run(signal, readPage) : readPage());
     if (limits) {
       signal?.throwIfAborted();
-      if (!page.revision || (revision && revision !== page.revision)) {
-        throw new ShelfListingTruncatedError('Shelf listing changed revision.');
-      }
+      if (!page.revision) throw new (loadShelfSdk().ShelfError)('unavailable', 'Shelf did not return a listing revision.');
+    }
+    verifyShelfRevision(revision, page.revision);
+    if (limits?.maxEntries !== undefined) {
       entryCount += page.entries.length;
-      if (limits.maxEntries !== undefined && entryCount > limits.maxEntries) {
+      if (entryCount > limits.maxEntries) {
         throw new ShelfListingTruncatedError('Shelf listing exceeded the entry limit.');
       }
-    } else {
-      verifyShelfRevision(revision, page.revision);
     }
     for (const entry of page.entries) {
       if (entry.kind === 'file') files.push({ path: entry.path, size: entry.size, etag: entry.etag });
@@ -206,9 +205,7 @@ export async function listShelfFilesAt(
     cursor = page.nextCursor;
     if (cursor) {
       if (seen.has(cursor)) {
-        const message = 'Shelf returned a repeated directory cursor.';
-        if (limits) throw new ShelfListingTruncatedError(message);
-        throw new (loadShelfSdk().ShelfError)('unavailable', message);
+        throw new (loadShelfSdk().ShelfError)('unavailable', 'Shelf returned a repeated directory cursor.');
       }
       seen.add(cursor);
     }
