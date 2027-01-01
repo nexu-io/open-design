@@ -245,7 +245,16 @@ it.each([`/editor?session=${first}`, `/editor#project/${first}`])('discards a la
   expect(b.files['index.html']).toBe('Edited Second');
 });
 
-it.each([`/editor?session=${first}`, `/editor#project/${first}`])('opens an uninterrupted link from %s', async link => {
+it.each([`/editor/${first}?session=${first}`, `/editor?session=${first}`])('opens %s after checkout cleanup during lookup', async link => {
+  const { host, finish, previews } = await openFirst(undefined, link + '&checkout=success');
+  expect(previews).toContain(first);
+  history.replaceState(history.state, '', link);
+  await act(async () => finish());
+  expect(host.querySelector('[data-viewer-project]')?.textContent).toBe('First');
+  expect(location.pathname).toBe('/editor/' + first);
+});
+
+it.each([`/editor?session=${first}`, `/editor#project/${first}`, `/?project=${first}`, `/#project/${first}`])('opens an uninterrupted link from %s', async link => {
   const { host, finish } = await openFirst(undefined, link);
   await act(async () => finish());
   expect(location.pathname).toBe('/editor/' + first);
