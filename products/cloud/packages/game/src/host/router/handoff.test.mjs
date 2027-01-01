@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chatHeaders } from "../../../../../shared/chat-submission.ts";
-import { mount, signedIn } from "../account/fixture.mjs";
+import { mount, settle, signedIn } from "../account/fixture.mjs";
 import { getPrivateAccountLeaveEpoch, getPrivateSwrIdentity, installCache } from "../storage/swrCache.ts";
 import * as handoff from "./handoff.ts";
 
@@ -72,4 +72,69 @@ test("the first account after a click binds the pending handoff once", async t =
   assert.equal(submission.canDispatch(submission), true);
   state.change(signedIn("second"));
   assert.equal(submission.canDispatch(submission), false);
+});
+
+function deliversOnce() {
+  handoff.queueSuperAgentHandoff(message);
+  const entry = handoff.consumeSuperAgentHandoffEntry();
+  assert.ok(entry);
+  const { submission } = entry.payload;
+  assert.equal(handoff.ownsHandoff(entry), true);
+  assert.equal(submission.canDispatch(submission), true);
+  assert.equal(handoff.consumeSuperAgentHandoffEntry(), null);
+  return entry;
+}
+
+function staysRetired(entry) {
+  const { submission } = entry.payload;
+  assert.equal(handoff.ownsHandoff(entry), false);
+  assert.equal(submission.canDispatch(submission), false);
+  handoff.holdSuperAgentHandoff(entry);
+  assert.equal(handoff.consumeSuperAgentHandoffEntry(), null);
+}
+
+test("fresh handoffs work each time the same account recovers from a failed read", async t => {
+  const { host, account, state } = await mount(t, signedIn());
+  installCache(account, host.signal);
+  const retired = [deliversOnce()];
+  for (let failures = 0; failures < 2; failures++) {
+    state.account = { state: "unavailable" };
+    await account.refresh();
+    await account.refresh();
+    assert.equal(account.read().state, "unavailable");
+    const click = account.captureChatSubmission();
+    retired.forEach(staysRetired);
+    state.account = signedIn();
+    await account.refresh();
+    retired.forEach(staysRetired);
+    assert.equal(account.ownsChatSubmission(click), true);
+    retired.push(deliversOnce());
+  }
+});
+
+test("another account never adopts a click made while the account was unavailable", async t => {
+  const { host, account, state } = await mount(t, signedIn());
+  installCache(account, host.signal);
+  state.change({ state: "unavailable" });
+  const click = account.captureChatSubmission();
+  state.change({ ...signedIn(), user: { id: "other" } });
+  assert.equal(account.ownsChatSubmission(click), false);
+  deliversOnce();
+});
+
+test("a cancelled sign-in that still finds an account retires the guest click and accepts a fresh one", async t => {
+  const { promise, resolve } = Promise.withResolvers();
+  const { host, account, state } = await mount(t, undefined, { chrome: { requestSignIn: () => promise } });
+  installCache(account, host.signal);
+  handoff.queueSuperAgentHandoff(message);
+  const guest = handoff.consumeSuperAgentHandoffEntry();
+  const login = assert.rejects(account.login({ hookId: "header_signin" }), { name: "AbortError" });
+  await settle();
+  state.change(signedIn());
+  await account.cancel();
+  resolve({ ok: true, data: { started: true } });
+  await login;
+  assert.equal(account.read().state, "signed-in");
+  staysRetired(guest);
+  deliversOnce();
 });

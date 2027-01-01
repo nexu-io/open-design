@@ -43,6 +43,10 @@ export function createChatOwners() {
       if (binding.owner) binding = {};
       binding.owner = { user, workspace };
     },
+    /** Retire earlier clicks without forgetting the owner, so later clicks by that owner still match. */
+    renew() {
+      binding = { ...binding };
+    },
   };
 }
 
