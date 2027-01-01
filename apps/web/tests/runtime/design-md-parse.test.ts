@@ -141,6 +141,30 @@ describe('parseDesignMd', () => {
     expect(parsed.typography.display?.weights).toEqual(expect.arrayContaining([400, 600, 700]));
   });
 
+  it('does not report layout tokens as posture rules when there are none', () => {
+    const md = '## Layout\n\n- **Radius:** 8px\n- **Border weight:** 1px\n- **Spacing:** 4px\n\n### Posture rules\n- (none)';
+    expect(parseDesignMd(md).layout.postureRules).toEqual([]);
+  });
+
+  it('excludes plain-label layout tokens but keeps other bullets as posture rules', () => {
+    const md = [
+      '## Layout',
+      '',
+      '- Radius: 8px',
+      '- Border weight : 1px',
+      '- spacing：4px',
+      '- Spacing scale: 4, 8, 16',
+      '- Spacing stays generous around headlines',
+      '- Container: max 1200px',
+    ].join('\n');
+
+    expect(parseDesignMd(md).layout.postureRules).toEqual([
+      'Spacing scale: 4, 8, 16',
+      'Spacing stays generous around headlines',
+      'Container: max 1200px',
+    ]);
+  });
+
   it('returns empty modules for an empty document without throwing', () => {
     const parsed = parseDesignMd('');
     expect(parsed.colors).toEqual([]);
