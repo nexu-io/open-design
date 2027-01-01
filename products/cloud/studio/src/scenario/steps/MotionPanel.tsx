@@ -26,6 +26,7 @@ import {
   poolKindIcon,
   poolKindLabel,
 } from './stepUtils';
+import { useStepEdits } from './useStepEdits';
 import { RiArrowDownSLine, RiArrowRightSLine, RiClapperboardLine, RiExternalLinkLine, RiFlashlightLine, RiLink, RiMovieLine, RiPlugLine } from 'open-design-ui/icons';
 
 function PoolAssetThumb({ item }: { item: PoolItem }) {
@@ -57,6 +58,7 @@ export function MotionPanel({
   toast,
   nav,
 }: StepProps) {
+  const edits = useStepEdits(api, step.id);
   const { t, locale } = useI18n();
   const { info: integration } = useIntegrationInfo();
   const chrome = useOptionalWorkspaceChrome();
@@ -95,8 +97,8 @@ export function MotionPanel({
   const [selectedSkillId, setSelectedSkillId] = useState<string | null>(motionConfig.skills[0] ?? null);
 
   const defaultTitle = `${run?.title ?? scenario.title} · ${step.title}`.slice(0, 100);
-  const [title, setTitle] = useState(defaultTitle);
-  const [requirements, setRequirements] = useState('');
+  const [title, setTitle] = useState(edits.title ?? defaultTitle);
+  const [requirements, setRequirements] = useState(edits.requirements ?? '');
   const [creating, setCreating] = useState(false);
   const [linking, setLinking] = useState(false);
   const [openingProject, setOpeningProject] = useState(false);
@@ -189,6 +191,8 @@ export function MotionPanel({
           poolItemIds: selectedPoolIds,
         },
       );
+      if (edits.title === title) delete edits.title;
+      if (edits.requirements === requirements) delete edits.requirements;
       toast.showToast(t('Motion project created'), 'info', 'feedback');
     } catch (error) {
       if (!isScenarioConflictError(error)) {
@@ -480,7 +484,7 @@ export function MotionPanel({
             className="om-step-input"
             value={title}
             maxLength={100}
-            onChange={e => setTitle(e.target.value)}
+            onChange={e => { edits.title = e.target.value; setTitle(e.target.value); }}
           />
         </div>
 
@@ -494,7 +498,7 @@ export function MotionPanel({
             rows={2}
             value={requirements}
             placeholder={t('Pacing, transitions, text callouts or music cues…')}
-            onChange={e => setRequirements(e.target.value)}
+            onChange={e => { edits.requirements = e.target.value; setRequirements(e.target.value); }}
           />
         </div>
 

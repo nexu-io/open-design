@@ -1,8 +1,8 @@
 import { Button } from 'open-design-ui/button';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { assetMediaUrl } from '../../../../shared/asset-library';
 import { publicProductUrl, draftSocialPosts, socialPostsMarkdown } from '../../../../shared/scenario-content';
-import { findOutputIteration, type PoolItem, type ScenarioRun, type SocialPost, type StepIteration } from '../../../../shared/scenario-runs';
+import { findOutputIteration, type PoolItem, type SocialPost, type StepIteration } from '../../../../shared/scenario-runs';
 import { socialPlatforms, type SocialPlatformId } from '../../../../shared/scenarios';
 import { MenuItem, Select } from '../../components/ui';
 import { FilterChip } from '../../components/ui/FilterChip';
@@ -26,6 +26,7 @@ import {
   isScenarioConflictError,
   poolKindIcon,
 } from './stepUtils';
+import { useStepEdits } from './useStepEdits';
 import { RiArrowLeftSLine, RiArrowRightSLine, RiChat1Line, RiCloseLine, RiDownload2Line, RiFileCopyLine, RiLink, RiPlugLine, RiRefreshLine, RiSaveLine, RiSparklingLine } from 'open-design-ui/icons';
 
 const TONE_OPTIONS = [
@@ -110,6 +111,7 @@ export function SocialPackStep({
   renderIterations,
   renderCapabilityBar,
 }: StepProps) {
+  const edits = useStepEdits(api, step.id);
   const { t, locale } = useI18n();
   const { info: integration } = useIntegrationInfo();
 
@@ -149,18 +151,15 @@ export function SocialPackStep({
   }, [activeIteration]);
   const [lastVariant, setLastVariant] = useState(iterVariant);
 
-  const [posts, setPosts] = useState<SocialPost[]>(() => extractPostsFromIteration(activeIteration));
-  const [dirty, setDirty] = useState(false);
+  const [posts, setPosts] = useState<SocialPost[]>(() => edits.posts ?? extractPostsFromIteration(activeIteration));
+  const [dirty, setDirty] = useState(Boolean(edits.posts));
   const containsLocalLink = posts.some(post => (post.link && !publicProductUrl(post.link)) || /https?:\/\/(localhost|127\.|\[::1\])/.test(post.text));
   const [hashtagInputs, setHashtagInputs] = useState<Record<string, string>>({});
   const [drafting, setDrafting] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const postEdits = useRef(0);
-  const postSource = useRef({ id: activeIteration?.id, iterVariant });
   useEffect(() => {
-    if (postSource.current.id === activeIteration?.id && postSource.current.iterVariant === iterVariant) return;
-    postSource.current = { id: activeIteration?.id, iterVariant };
+    if (edits.posts) return;
     setPosts(extractPostsFromIteration(activeIteration));
     setLastVariant(iterVariant);
     setDirty(false);
@@ -174,14 +173,10 @@ export function SocialPackStep({
     );
   };
 
-  const acceptPosts = (saved: ScenarioRun, editsAtSubmit: number, variant: number) => {
-    if (postEdits.current === editsAtSubmit) {
-      setDirty(false);
-      return;
-    }
-    // The saved iteration is the base for edits made while the request was pending.
-    const iteration = findOutputIteration(saved.steps[step.id], 'social');
-    postSource.current = { id: iteration?.id, iterVariant: variant };
+  const acceptPosts = (submitted: SocialPost[]) => {
+    if (edits.posts !== submitted) return;
+    delete edits.posts;
+    setDirty(false);
   };
 
   const handleDraftPosts = async (nextVariant: number) => {
@@ -199,10 +194,10 @@ export function SocialPackStep({
         link: link.trim() || undefined,
         locale: briefLocale,
       });
+      edits.posts = generated;
       setPosts(generated);
       setLastVariant(nextVariant);
-      const editsAtSubmit = postEdits.current;
-      const result = await api.mutate(`social-draft:${step.id}:v${nextVariant}`, 'add_iteration', {
+      await api.mutate(`social-draft:${step.id}:v${nextVariant}`, 'add_iteration', {
         stepId: step.id,
         iteration: {
           source: 'local',
@@ -210,7 +205,7 @@ export function SocialPackStep({
           settings: { tone, variant: nextVariant, platforms: selectedPlatforms, link: link.trim() },
         },
       });
-      acceptPosts(result.run, editsAtSubmit, nextVariant);
+      acceptPosts(generated);
       toast.showToast(nextVariant > 0 ? t('Drafts regenerated') : t('Social posts drafted'), 'info', 'feedback');
     } catch (error) {
       setDirty(true);
@@ -226,9 +221,8 @@ export function SocialPackStep({
     if (!posts.length) return;
     setSaving(true);
     try {
-      const editsAtSubmit = postEdits.current;
       const variant = Math.max(0, lastVariant);
-      const result = await api.mutate(`social-save:${step.id}`, 'add_iteration', {
+      await api.mutate(`social-save:${step.id}`, 'add_iteration', {
         stepId: step.id,
         iteration: {
           source: 'manual',
@@ -236,7 +230,7 @@ export function SocialPackStep({
           settings: { tone, variant, platforms: selectedPlatforms, link: link.trim() },
         },
       });
-      acceptPosts(result.run, editsAtSubmit, variant);
+      acceptPosts(posts);
       toast.showToast(t('Edits saved as new version'), 'info', 'feedback');
     } catch (error) {
       if (!isScenarioConflictError(error)) {
@@ -248,9 +242,9 @@ export function SocialPackStep({
   };
 
   const updatePost = (postId: string, updater: (post: SocialPost) => SocialPost) => {
-    postEdits.current++;
     setDirty(true);
-    setPosts(prev => prev.map(post => (post.id === postId ? updater(post) : post)));
+    edits.posts = (edits.posts ?? posts).map(post => (post.id === postId ? updater(post) : post));
+    setPosts(edits.posts);
   };
 
   const handleAddHashtag = (postId: string) => {

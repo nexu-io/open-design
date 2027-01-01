@@ -29,6 +29,7 @@ import {
   extractErrorMessage,
   isScenarioConflictError,
 } from './stepUtils';
+import { useStepEdits } from './useStepEdits';
 import { RiAddLine, RiArrowDownSLine, RiArrowRightSLine, RiCheckLine, RiCheckboxCircleFill, RiCloseLine, RiDownload2Line, RiEqualizerLine, RiExternalLinkLine, RiFileCopyLine, RiMovieLine, RiPlugLine, RiSaveLine, RiSparklingLine, RiVoiceprintLine } from 'open-design-ui/icons';
 
 function initialBriefValues(
@@ -73,6 +74,7 @@ export function BriefStep({
   renderIterations,
   renderCapabilityBar,
 }: StepProps) {
+  const edits = useStepEdits(api, step.id);
   const { t, locale } = useI18n();
   const { info: integration } = useIntegrationInfo();
   const isGemini = scenario.id === 'gemini-4-neon';
@@ -82,13 +84,13 @@ export function BriefStep({
   const geminiHub = isGemini ? gemini4Spotlight : null;
   const { catalog: geminiCatalog, failed: geminiCatalogFailed, retry: retryGeminiCatalog } = useMediaCatalog(active && isGemini);
 
+  const { edit, flushBrief: flushBriefSave, flushInBackground, scheduleAutosave } = useBriefAutosave(scenario.briefFields, api, briefSaveRef);
   const [values, setValues] = useState<Record<string, string | string[]>>(() =>
-    initialBriefValues(scenario.briefFields, run?.brief, locale),
+    initialBriefValues(scenario.briefFields, { ...run?.brief, ...edit.values }, locale),
   );
   const [editorMode, setEditorMode] = useState<'guided' | 'form'>('guided');
   const [promptsExpanded, setPromptsExpanded] = useState(false);
   const [geminiExpanded, setGeminiExpanded] = useState(false);
-  const dirtyFieldsRef = useRef<Set<string>>(new Set());
   const activeFieldRef = useRef<string | null>(null);
   const latestValuesRef = useRef(values);
   latestValuesRef.current = values;
@@ -100,12 +102,11 @@ export function BriefStep({
       : ''),
     [isAiInfluencer, state],
   );
-  const [scriptText, setScriptText] = useState(activeScriptFromRun);
-  const [scriptExpanded, setScriptExpanded] = useState(() => Boolean(activeScriptFromRun.trim()));
-  const scriptDraft = useRef<string | null>(null);
+  const [scriptText, setScriptText] = useState(edits.script ?? activeScriptFromRun);
+  const [scriptExpanded, setScriptExpanded] = useState(() => Boolean((edits.script ?? activeScriptFromRun).trim()));
 
   useEffect(() => {
-    if (scriptDraft.current === null) {
+    if (edits.script === undefined) {
       setScriptText(activeScriptFromRun);
       if (activeScriptFromRun.trim()) {
         setScriptExpanded(true);
@@ -121,8 +122,8 @@ export function BriefStep({
     form.current = { scenarioId: scenario.id, runId };
     const ownDraft = previous.runId === null && runId === api.draftRunId;
     if (previous.scenarioId === scenario.id && (previous.runId === runId || ownDraft)) return;
-    dirtyFieldsRef.current.clear();
-    scriptDraft.current = null;
+    edit.values = {};
+    delete edits.script;
     setScriptText(activeScriptFromRun);
     setValues(initialBriefValues(scenario.briefFields, run?.brief, locale));
     setPromptsExpanded(false);
@@ -138,7 +139,7 @@ export function BriefStep({
       const next = { ...prev };
       let changed = false;
       for (const field of scenario.briefFields) {
-        if (dirtyFieldsRef.current.has(field.id) || activeFieldRef.current === field.id) continue;
+        if (field.id in edit.values || activeFieldRef.current === field.id) continue;
         const remote = run.brief[field.id];
         if (remote === undefined) continue;
         const prevSerialized = JSON.stringify(prev[field.id] ?? '');
@@ -152,36 +153,26 @@ export function BriefStep({
     });
   }, [run?.brief, run?.revision, scenario.briefFields]);
 
-  const { flushBrief: flushBriefSave, flushInBackground, scheduleAutosave } = useBriefAutosave(
-    scenario.briefFields, api.mutate, dirtyFieldsRef, latestValuesRef, briefSaveRef,
-  );
-
   const updateField = (fieldId: string, value: string | string[]) => {
-    dirtyFieldsRef.current.add(fieldId);
     const next = { ...latestValuesRef.current, [fieldId]: value };
     latestValuesRef.current = next;
     setValues(next);
-    scheduleAutosave();
+    scheduleAutosave({ [fieldId]: value });
   };
 
   const handleApplyPreset = (preset: BriefPreset) => {
     const merged = initialBriefValues(scenario.briefFields, preset.values, locale);
-    for (const field of scenario.briefFields) {
-      dirtyFieldsRef.current.add(field.id);
-    }
     latestValuesRef.current = merged;
     setValues(merged);
-    scheduleAutosave();
+    scheduleAutosave(merged);
     toast.showToast(t('Example applied'), 'info', 'feedback');
   };
 
   const handleClearAll = () => {
     const cleared = initialBriefValues(scenario.briefFields, {}, locale);
-    for (const field of scenario.briefFields) {
-      dirtyFieldsRef.current.add(field.id);
-    }
+    latestValuesRef.current = cleared;
     setValues(cleared);
-    scheduleAutosave();
+    scheduleAutosave(cleared);
   };
 
   const [savingRevision, setSavingRevision] = useState(false);
@@ -209,7 +200,7 @@ export function BriefStep({
 
   const handleRestoreBrief = async (savedValues: Record<string, string | string[]>) => {
     const merged = initialBriefValues(scenario.briefFields, savedValues, locale);
-    dirtyFieldsRef.current.clear();
+    edit.values = {};
     setValues(merged);
     try {
       await api.mutate('brief-restore', 'update_brief', {
@@ -271,7 +262,7 @@ export function BriefStep({
       const lang = typeof values.language === 'string' && values.language ? values.language : locale;
       const generated = scriptOutline(values, lang);
       setScriptText(generated);
-      scriptDraft.current = null;
+      edits.script = generated;
       await api.mutate('brief-script-outline', 'add_iteration', {
         stepId: step.id,
         iteration: {
@@ -279,6 +270,7 @@ export function BriefStep({
           outputs: [{ type: 'script', text: generated }],
         },
       });
+      if (edits.script === generated) delete edits.script;
       toast.showToast(t('Script outline generated'), 'info', 'feedback');
     } catch (error) {
       if (!isScenarioConflictError(error)) {
@@ -302,7 +294,7 @@ export function BriefStep({
           outputs: [{ type: 'script', text: trimmed }],
         },
       });
-      if (scriptDraft.current === scriptText) scriptDraft.current = null;
+      if (edits.script === scriptText) delete edits.script;
       toast.showToast(t('Script saved'), 'info', 'feedback');
     } catch (error) {
       if (!isScenarioConflictError(error)) {
@@ -411,7 +403,7 @@ export function BriefStep({
       onFocus: () => { activeFieldRef.current = field.id; },
       onBlur: () => {
         activeFieldRef.current = null;
-        if (dirtyFieldsRef.current.size > 0) flushInBackground();
+        flushInBackground();
       },
       onChange: (e: { target: { value: string } }) => updateField(field.id, e.target.value),
     };
@@ -500,7 +492,7 @@ export function BriefStep({
           onUpdateField={updateField}
           onFocusField={fieldId => {
             activeFieldRef.current = fieldId;
-            if (fieldId === null && dirtyFieldsRef.current.size > 0) {
+            if (fieldId === null) {
               flushInBackground();
             }
           }}
@@ -626,7 +618,7 @@ export function BriefStep({
                 placeholder={t('Generate an outline or write your spoken script here.')}
                 value={scriptText}
                 onChange={e => {
-                  scriptDraft.current = e.target.value;
+                  edits.script = e.target.value;
                   setScriptText(e.target.value);
                 }}
               />
@@ -870,7 +862,7 @@ export function BriefStep({
                   size="xs"
                   onClick={() => {
                     setScriptText(scriptOut.text);
-                    scriptDraft.current = null;
+                    delete edits.script;
                     setScriptExpanded(true);
                   }}
                 >
