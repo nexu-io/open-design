@@ -198,6 +198,13 @@ function createStore(storageKey: string, cloudMode: boolean) {
         }
       } else if (remote && local.turns.length > remote.turns.length && local.turns.length <= confirmedTurns) {
         byId.set(local.id, local);
+      } else if (remote && confirmedTurns) {
+        // Resuming an image batch extends a turn without increasing the turn count.
+        remote.turns = remote.turns.map((turn, index) => {
+          const saved = local.turns[index];
+          return index < confirmedTurns && turn.kind === 'image' && saved?.kind === turn.kind && saved.scene === turn.scene
+            && turn.ids.length < saved.ids.length && turn.ids.every((id, i) => id === saved.ids[i]) ? saved : turn;
+        });
       }
     }
     save(sortMediaThreads([...byId.values()]));
