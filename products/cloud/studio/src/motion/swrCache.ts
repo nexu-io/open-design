@@ -529,7 +529,8 @@ export function checkMissedLogout() {
   try {
     const scope = storage.getItem(PRIVATE_SCOPE_STORAGE_KEY)?.trim() || null;
     const changed = revision !== observedLogout;
-    if (!changed && (!activePrivateScope || scope === activePrivateScope)) return;
+    // Cleared browser storage alone is not a sign-out while the account is unchanged.
+    if ((!changed || !revision) && (!activePrivateScope || scope === activePrivateScope)) return;
     lastAccountChange = storage.getItem(ACCOUNT_CHANGE_STORAGE_KEY);
     // A missing marker or a scope change without a fresh marker cannot rule out a sign-out.
     const workspaceOnly = changed && !!revision && sameUser(activePrivateScope, scope) && isWorkspaceRevision(observedLogout, revision);
