@@ -96,7 +96,7 @@ function captureSubmission(observeOnly: boolean, handoff: boolean) {
   submission.retryOwner = async () => {
     if (known.changed) return;
     const owner = binding.owner ?? await resolveOwner(known, undefined, true);
-    if (!owner || logout !== logoutRevision() || !stillBound() || !isCurrentPrivateStorageEpoch(getPrivateStorageEpoch())) return;
+    if (!owner || !stillBound() || !isCurrentPrivateStorageEpoch(getPrivateStorageEpoch())) return;
     const matches = (hint: Partial<ChatOwner>) =>
       (!hint.user || hint.user === owner.user) && (!hint.workspace || hint.workspace === owner.workspace);
     if (!matches(known) || (binding.owner && !matches(binding.owner))) return;
@@ -107,8 +107,8 @@ function captureSubmission(observeOnly: boolean, handoff: boolean) {
     const placeholder = `${owner.user}:default`;
     const departures = getPrivateAccountLeaveEpoch() - leave;
     const hydrated = current === scope && (!identity || identity === placeholder)
-      && departures <= 1 && isWorkspaceHydration(storage + (identity ? 1 : 2));
-    if (!hydrated && (departures || (identity && identity !== scope))) return;
+      && departures <= 1 && isWorkspaceHydration(storage + (identity ? 1 : 2), logout);
+    if (!hydrated && (departures || logout !== logoutRevision() || (identity && identity !== scope))) return;
     if (current && current !== scope && current !== known.incompleteScope) return;
     return owner;
   };

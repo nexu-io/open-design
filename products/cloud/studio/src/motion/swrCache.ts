@@ -28,7 +28,7 @@ const privateCacheListeners = new Set<() => void>();
 const privateStorageListeners = new Set<(leavingAccount: boolean) => void>();
 let privateStorageEpoch = 0;
 let verifyingOwner = false;
-let workspaceHydrationEpoch = -1;
+let workspaceHydration: { epoch: number; logout: string | null } | undefined;
 let privateAccountLeaveEpoch = 0;
 let observedLogout: string | null | undefined;
 let lastAccountChange: string | null = null;
@@ -92,8 +92,10 @@ export function getPrivateAccountLeaveEpoch(): number {
   return privateAccountLeaveEpoch;
 }
 
-export function isWorkspaceHydration(epoch: number): boolean {
-  return epoch === privateStorageEpoch && epoch === workspaceHydrationEpoch && observedLogout === logoutRevision();
+/** `logout` is the revision at the click. Hydration rotates it once, and a sign-out on either side must not match. */
+export function isWorkspaceHydration(epoch: number, logout: string | null): boolean {
+  return epoch === privateStorageEpoch && epoch === workspaceHydration?.epoch
+    && workspaceHydration.logout === logout && observedLogout === logoutRevision();
 }
 
 export function subscribePrivateStorageInvalidation(listener: (leavingAccount: boolean) => void): () => void {
@@ -327,7 +329,7 @@ export function setPrivateSwrIdentity(identity: PrivateIdentity, signedOut = fal
     || (currentScope !== null && nextScope !== null && extractPrivateScopeUserId(currentScope) !== nextUser);
   // Record the exact boundary for upload Retry without relaxing any cache or leave invalidation.
   if (!signedOut && nextUser && currentScope === `${nextUser}:default` && observedLogout === logoutRevision()) {
-    workspaceHydrationEpoch = privateStorageEpoch + 1;
+    workspaceHydration = { epoch: privateStorageEpoch + 1, logout: observedLogout };
   }
   invalidatePrivateAccountCaches(false, true, currentScope !== null, (wasChecking || wasVerified) && currentScope !== null, nextUser, leavingUser);
   notifyPrivateIdentityChanged();
