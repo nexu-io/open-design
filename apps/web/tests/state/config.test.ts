@@ -84,6 +84,24 @@ describe('KNOWN_PROVIDERS', () => {
     expect(defaultKnownProviderModel(ollamaCloud)).toBe('gpt-oss:120b');
   });
 
+  it('includes GMI Cloud as an OpenAI-compatible BYOK preset', () => {
+    const gmi = KNOWN_PROVIDERS.find((provider) => provider.label === 'GMI Cloud');
+    const gmiPreset = BYOK_PROVIDER_PRESETS.find((preset) => preset.id === 'gmi');
+
+    expect(gmi).toEqual(expect.objectContaining({
+      protocol: 'openai',
+      baseUrl: 'https://api.gmi-serving.com/v1',
+      preferredModels: expect.arrayContaining(['deepseek-ai/DeepSeek-V4-Pro']),
+
+    }));
+    expect(gmiPreset).toEqual(expect.objectContaining({
+      title: 'GMI Cloud',
+      protocol: 'openai',
+      baseUrl: 'https://api.gmi-serving.com/v1',
+      preferredModels: gmi?.preferredModels,
+    }));
+  });
+
   it('defaults OpenRouter to a live model and records retired defaults', () => {
     const openRouter = KNOWN_PROVIDERS.find(
       (provider) => provider.label === 'OpenRouter',
