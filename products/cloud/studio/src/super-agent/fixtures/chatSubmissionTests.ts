@@ -341,10 +341,10 @@ export function registerChatSubmissionTests(
     await vi.waitFor(() => expect(writes).toEqual([['shared', prompt], ['next', prompt]]));
   });
 
-  const cloudRuntimes = () => Response.json({
+  const cloudRuntimes = (models = [{ id: 'gpt-5', label: 'GPT-5' }]) => Response.json({
     deploymentMode: 'cloud', localDirectAvailable: false, defaultRuntimeId: 'service:pilot',
     runtimes: [{ id: 'service:pilot', kind: 'remote-service', status: 'online', name: 'Cloud', runnableAgentIds: ['codex'],
-      agents: [{ id: 'codex', label: 'Codex', installed: true, auth: 'signed-in', models: [{ id: 'gpt-5', label: 'GPT-5' }] }] }],
+      agents: [{ id: 'codex', label: 'Codex', installed: true, auth: 'signed-in', models }] }],
   });
 
   it.each(['account', 'workspace', 'account and back', 'balance refresh', 'replacement account'])('keeps the Send owner across a pending attachment PATCH (%s)', async change => {
@@ -458,22 +458,35 @@ export function registerChatSubmissionTests(
     { outcome: 'workspace conflict', prompt: 'Original workspace only' },
     { outcome: 'lost', prompt: 'Send from the composer', manual: true },
     { outcome: 'rejected', prompt: 'Private composer draft', manual: true },
-  ])('handles a Motion send across a workspace switch ($outcome, case %#)', async ({ outcome, prompt, manual }) => {
+    { outcome: 'lost', prompt: 'Switch model', manual: true, edit: 'model' },
+    { outcome: 'rejected', prompt: 'Choose another model', manual: true, edit: 'model' },
+    { outcome: 'rejected', prompt: 'Retire model', manual: true, edit: 'removed' },
+    { outcome: 'lost', prompt: 'Longer intro', manual: true, edit: 'duration' },
+    { outcome: 'lost', prompt: 'Keep my duration', manual: true, customDuration: true },
+    { outcome: 'lost', prompt: 'Switch mode', manual: true, edit: 'mode' },
+  ])('handles a Motion send across a workspace switch ($outcome, case %#)', async ({ outcome, prompt, manual, edit, customDuration }) => {
     const harness = setup();
     const container = getContainer();
     const editor = () => getComposerEditor(container);
     const send = () => act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    const chooseDuration = async () => {
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-mode-param-trigger')!.click());
+      const choices = [...document.querySelectorAll<HTMLButtonElement>('.om-sa-popover-pill')];
+      await act(async () => choices.find(button => button.textContent === '30s')!.click());
+    };
     const fallback = globalThis.fetch;
     const release = Promise.withResolvers<void>();
     const conversations = new Set<string>();
     const turns = new Set<string>();
     const owners: string[][] = [];
     const posts: { requestId: string; turn: { text: string; requestId: string } }[] = [];
+    let models = [{ id: 'provider/a', label: 'Model A' }, { id: 'provider/b', label: 'Model B' }];
     let user = 'first', workspace = 'shared';
     setCachedCloudDisklessMode(true);
     globalThis.fetch = async (input, init) => {
       const headers = { 'X-Studio-Owner': user + '-' + workspace };
-      if (String(input).includes('/agent-runtimes')) return cloudRuntimes();
+      if (String(input).includes('/agent-runtimes')) return cloudRuntimes(models);
+      if (String(input) === SUPER_AGENT_API + '/preferences') return Response.json({ preferences: { cloudModel: 'provider/a' } });
       if (String(input) === apiUrl('account/summary')) {
         return Response.json({ authenticated: true, user: { id: user }, activeWorkspace: { id: workspace } }, { headers });
       }
@@ -507,9 +520,13 @@ export function registerChatSubmissionTests(
       await fetch(apiUrl('account/summary'));
     });
     await switchTo('first', 'shared');
-    queueSuperAgentHandoff({ prompt, mode: 'motion', autoSend: !manual, newChat: true });
+    queueSuperAgentHandoff({ prompt, mode: edit === 'mode' ? 'research' : 'motion', autoSend: !manual, newChat: true });
     await harness.render(null);
-    if (manual) await send();
+    if (manual) {
+      await vi.waitFor(() => expect(container.querySelector('.om-sa-model-trigger-name')?.textContent).toBe('Model A'));
+      if (customDuration) await chooseDuration();
+      await send();
+    }
     await vi.waitFor(() => expect(posts).toHaveLength(1));
     await switchTo('first', 'other');
     await act(async () => release.resolve());
@@ -528,8 +545,38 @@ export function registerChatSubmissionTests(
     await switchTo('first', 'shared');
     if (outcome !== 'accepted') await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
     if (outcome === 'edited') await typeInComposer(editor(), '!');
+    if (edit === 'model' || edit === 'removed') {
+      if (edit === 'removed') {
+        models = models.slice(1);
+        await act(async () => { window.dispatchEvent(new Event('motion:runtimes-changed')); });
+      }
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-model-trigger')!.click());
+      const choices = [...document.querySelectorAll<HTMLButtonElement>('.om-sa-model-row [role="option"]')];
+      if (edit === 'removed') expect(choices.some(row => row.textContent?.includes('Model A'))).toBe(false);
+      await act(async () => choices.find(row => row.textContent?.includes('Model B'))!.click());
+      expect(container.querySelector('.om-sa-model-trigger-name')?.textContent).toBe('Model B');
+    } else if (edit === 'mode') {
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Creation mode"]')!.click());
+      const modes = [...document.querySelectorAll<HTMLElement>('.om-sa-creation-mode-menu [role="option"]')];
+      await act(async () => modes.find(mode => mode.textContent?.includes('Motion'))!.click());
+    } else if (edit === 'duration') {
+      await chooseDuration();
+    }
     await send();
-    const count = outcome === 'edited' ? 2 : 1;
+    if (edit === 'model' || edit === 'removed') {
+      expect(posts[0]).toMatchObject({ model: 'provider/a', turn: { model: 'provider/a' } });
+      expect(posts[1]).toMatchObject({ model: 'provider/b', turn: { model: 'provider/b' } });
+    } else if (edit === 'mode') {
+      expect(posts[0].turn).toMatchObject({ mode: 'research' });
+      expect(posts[1].turn).toMatchObject({ mode: 'motion' });
+    } else if (edit === 'duration' || customDuration) {
+      expect(posts[1].turn).toMatchObject({
+        contextTags: expect.arrayContaining([expect.objectContaining({ optionKey: 'motionDuration', label: '30s', source: 'explicit' })]),
+        hiddenInstructions: expect.stringContaining('duration="30s"'),
+      });
+      expect(posts[1].turn).not.toMatchObject({ hiddenInstructions: expect.stringContaining('duration="15s"') });
+    }
+    const count = outcome === 'edited' || (edit && outcome === 'lost') ? 2 : 1;
     expect(owners).toEqual(posts.map(() => ['first-shared', 'first', 'shared']));
     expect(posts[0].turn.text).toBe(prompt);
     expect(conversations.size).toBe(count);
@@ -543,11 +590,12 @@ export function registerChatSubmissionTests(
         expect(post.requestId).toBeTruthy();
         expect(post.turn.requestId).toBeTruthy();
       }
-      if (outcome === 'edited') {
-        expect(posts[1].turn.text).toBe(prompt + '!');
+      if (outcome === 'edited' || edit) {
+        expect(posts[1].turn.text).toBe(outcome === 'edited' ? prompt + '!' : prompt);
         expect(posts[1].requestId).not.toBe(posts[0].requestId);
         expect(posts[1].turn.requestId).not.toBe(posts[0].turn.requestId);
       } else if (outcome === 'lost') {
+        expect(posts[1]).toEqual(posts[0]);
         expect(posts[1].requestId).toBe(posts[0].requestId);
         expect(JSON.stringify(posts[1].turn)).toBe(JSON.stringify(posts[0].turn));
       }

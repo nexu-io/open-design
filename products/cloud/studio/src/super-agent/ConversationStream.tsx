@@ -839,7 +839,7 @@ export function ConversationStream({
   }, [abortPendingUploads]);
 
   const applySeed = useCallback((draftSeed: Omit<SuperAgentDraftSeed, 'id'>) => {
-    if (draftSeed.attachments) onAttachmentsChange(draftSeed.attachments);
+    if (draftSeed.attachments && !draftSeed.composerDraft) onAttachmentsChange(draftSeed.attachments);
     draftSubmission.current = draftSeed.submission;
     seededThisCommitRef.current = true;
     const shared = { hiddenInstructions: draftSeed.hiddenInstructions, contextTags: draftSeed.contextTags, setText, setSegments, setInlineMentions, clearInlineKeys: () => { prevInlineKeysRef.current = new Set(); }, setPlainText: (next: string) => composerRef.current?.setPlainText(next), setPendingHidden: (next: string | undefined) => { pendingHiddenInstructionsRef.current = next; }, setPendingTags: (next: SuperAgentContextTag[] | undefined) => { pendingContextTagsRef.current = next; }, focusComposer: () => composerRef.current?.focus() };
@@ -848,6 +848,11 @@ export function ConversationStream({
     invalidatePendingUploads();
     pendingDraftRequestIdRef.current = draftSeed.requestId ? { ...draftSeed, route: draftRoute(activeUploadChatId, draftStudio) } : null;
     pendingGameBrief.current = draftSeed.gameBriefRequestId ? { text: draftSeed.text, requestId: draftSeed.gameBriefRequestId } : null;
+    if (draftSeed.composerDraft) {
+      // Restore the inputs, so generated mode instructions are built only once.
+      applyComposerDraft({ ...draftSeed.composerDraft, submission: draftSeed.submission }, true);
+      return;
+    }
     applyFullDraftSeed({ ...shared, text: draftSeed.text, remix: draftSeed.remix, resetModeOptions, triggerRemixAttention, applyMode: () => {
       if (draftSeed.mode && !chat?.messages.length) enterMode(draftSeed.mode, draftSeed.designModule, { ...(draftSeed.gameBriefRequestId ? DEFAULT_MODE_COMPOSER_OPTIONS : { gameTemplate: null }), ...(draftSeed.motionOptions?.aspect ? { motionAspect: draftSeed.motionOptions.aspect } : {}), ...(draftSeed.motionOptions?.duration ? { motionDuration: draftSeed.motionOptions.duration } : {}) }, draftSeed.motionOptions ? draftSeed.contextTags?.flatMap(tag => tag.source === 'explicit' && tag.optionKey ? [tag.optionKey] : []) : []);
       else if (!draftSeed.mode) setActiveModeId(null);
@@ -1380,10 +1385,12 @@ export function ConversationStream({
       // A restored send still belongs to its original workspace, even on a second switch.
       const pending = pendingDraftRequestIdRef.current;
       if (pending?.retryTurn) {
-        const { text } = readOutgoingDraftContent(previous.draftKey);
-        if (text || previous.attachments.length) holdRejectedDraft(pending.route, {
-          ...pending, text, attachments: previous.attachments,
-          ...(text !== pending.text && { requestId: undefined, retryTurn: undefined }),
+        const content = readOutgoingDraftContent(previous.draftKey);
+        if (content.text || previous.attachments.length) holdRejectedDraft(pending.route, {
+          ...pending, text: content.text, attachments: previous.attachments,
+          ...((pending.composerDraft || editedOptionKeys.current.size) && {
+            composerDraft: captureComposerDraft(content, previous.attachments),
+          }),
         });
       }
       handleDraftOwnerTransition({
@@ -2772,8 +2779,11 @@ export function ConversationStream({
       // The default-on playable ad only shapes a brand-new game; edits keep the attached game's format.
       const startsNewGame = submitMode?.id === 'game' && !chat?.messages.length && !cappedAttachments.some(att => att.kind === 'game-project');
       const promptModeOptions = startsNewGame ? activeModeOptions : withoutImplicitPlayableAd(activeModeOptions);
-      // Start from the example's project settings without applying defaults from an unopened studio panel.
-      const settingsMode = isHomeComposer && starterTemplate ? null : submitMode;
+      // An unopened settings panel must not add defaults to a template or an auto-sent handoff.
+      const retryTurn = submittedDraftRequest?.retryTurn;
+      const untouchedHandoff = retryTurn && !submittedDraftRequest.composerDraft
+        && retryTurn.mode === submitMode?.id && !editedOptionKeys.current.size;
+      const settingsMode = (isHomeComposer && starterTemplate) || untouchedHandoff ? null : submitMode;
       const prefix = settingsMode
         ? formatModePromptPrefix(settingsMode, promptModeOptions, mediaModelsRef.current, mediaExtra)
         : '';
@@ -3062,11 +3072,10 @@ export function ConversationStream({
         });
         followRef.current = true;
       }
-      const unchanged = submittedDraftRequest?.retryTurn
-        ? submittedDraftRequest.text === snapText && JSON.stringify(submittedDraftRequest.retryTurn.attachments) === JSON.stringify(outgoingAttachments)
-        : submittedDraftRequest?.text.trim() === snapText.trim();
-      const matched = unchanged ? submittedDraftRequest : null;
-      const effectiveRequestId = matched?.retryTurn?.requestId ?? cloudGameFirstSendId ?? matched?.requestId ?? resumedId;
+      const pendingRequest = retryTurn || submittedDraftRequest?.text.trim() === snapText.trim()
+        ? submittedDraftRequest : null;
+      // Only the workspace can match a saved turn after adding the current agent and model.
+      const effectiveRequestId = retryTurn ? undefined : cloudGameFirstSendId ?? pendingRequest?.requestId ?? resumedId;
       clearComposerAfterSubmit({ clearAttachments: true, resetMode: true });
       try {
         const ok = await onSend(outgoingBody, {
@@ -3082,7 +3091,8 @@ export function ConversationStream({
           ...(initialArtifact ? { initialArtifact } : {}),
           ...(effectiveFollowUp ? { followUpBehavior: effectiveFollowUp } : {}),
           ...(effectiveRequestId ? { requestId: effectiveRequestId } : turnRequestId ? { turnRequestId } : {}),
-          ...(matched?.retryTurn ? { retryTurn: matched.retryTurn } : {}),
+          ...(!untouchedHandoff && { composerDraft: draftSnapshot }),
+          ...(retryTurn ? { retryTurn } : {}),
           ...(mergedChoiceCardResponse ? { choiceCardResponse: mergedChoiceCardResponse } : {}),
           interactionTrack: enableCreativeAlign ? 'creative-align' : 'direct',
           supportsChoiceCard: enableCreativeAlign,
@@ -3091,8 +3101,8 @@ export function ConversationStream({
           if (canMergeChoiceCardDraft && activeCardDraft) {
             activeChoiceCardDraftRef.current = activeCardDraft;
           }
-          if (matched && effectiveScopeKeyRef.current === scopeAtStart) {
-            pendingDraftRequestIdRef.current = matched;
+          if (pendingRequest && effectiveScopeKeyRef.current === scopeAtStart) {
+            pendingDraftRequestIdRef.current = pendingRequest;
           }
           restoreComposerDraft(draftSnapshot);
         } else if (cloudGameFirstSendId && effectiveScopeKeyRef.current === scopeAtStart) {

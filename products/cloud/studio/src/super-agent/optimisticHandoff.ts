@@ -23,6 +23,7 @@ import {
   ownsHandoff,
   type PendingSuperAgentHandoffEntry,
 } from '../motion/superAgentHandoff';
+import type { ComposerDraft } from './composerDraftTypes';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
 
 export type SuperAgentPendingSubmission = {
@@ -53,6 +54,7 @@ export type SuperAgentDraftSeed = {
   preserveExistingText?: boolean;
   requestId?: string;
   retryTurn?: SuperAgentTurnInput;
+  composerDraft?: ComposerDraft;
   gameBriefRequestId?: string;
   remix?: boolean;
   hiddenInstructions?: string;

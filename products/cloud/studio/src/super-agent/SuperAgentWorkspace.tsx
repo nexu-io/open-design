@@ -2,7 +2,7 @@ import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
 import { DraftRecoveryContext } from '../../../packages/opendesign-studio/src/components/cloud/draftRecovery';
 import { Checkbox } from 'open-design-ui/checkbox';
 import { useDesignDraftRecovery } from '../opendesign/useDesignDraftRecovery';
-import type { ChatSend, ChatQueueEdit, NewChat } from './chatSend';
+import { isExactTurnRetry, type ChatSend, type ChatQueueEdit, type NewChat } from './chatSend';
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatSubmission } from '../motion/chatOwner';
 import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
@@ -2426,12 +2426,12 @@ export function SuperAgentWorkspace({
     beginSending();
     let turnPayload: SuperAgentTurnInput | undefined;
     try {
-      const requestId = meta?.requestId ?? meta?.turnRequestId ?? (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      const newRequestId = meta?.requestId ?? meta?.turnRequestId ?? (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `sa-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
       // The gateway checks the entire turn against its receipt, including the original mode defaults.
-      turnPayload = meta?.retryTurn ?? {
-        requestId,
+      turnPayload = {
+        requestId: newRequestId,
         text,
         ...(meta?.segments?.length ? { segments: meta.segments } : {}),
         ...(meta?.hiddenInstructions?.trim() ? { hiddenInstructions: meta.hiddenInstructions.trim() } : {}),
@@ -2449,6 +2449,10 @@ export function SuperAgentWorkspace({
         ...(meta?.supportsChoiceCard !== undefined ? { supportsChoiceCard: meta.supportsChoiceCard } : {}),
         ...(meta?.choiceCardResponse ? { choiceCardResponse: meta.choiceCardResponse } : {}),
       };
+      if (meta?.retryTurn && isExactTurnRetry(meta.retryTurn, turnPayload, userPickedEngineRef.current)) {
+        turnPayload = meta.retryTurn;
+      }
+      const { requestId } = turnPayload;
       applySendModelSelection({
         engineOverride: meta?.engine, modelOverride: meta?.model === activeChat?.model ? undefined : meta?.model, currentEngine: selection.engine, currentRuntimeId: selection.runtimeId, lastCloudModel,
         onMarkUserPicked: () => { userPickedEngineRef.current = true; },
@@ -2483,8 +2487,8 @@ export function SuperAgentWorkspace({
       const init = {
         ...(targetIntent ? { intent: targetIntent } : {}),
         ...(meta?.initialArtifact ? { initialArtifact: meta.initialArtifact } : {}),
-        ...(meta?.interactionTrack ? { interactionTrack: meta.interactionTrack } : {}),
-        ...(meta?.supportsChoiceCard !== undefined ? { supportsChoiceCard: meta.supportsChoiceCard } : {}),
+        ...(turnPayload.interactionTrack ? { interactionTrack: turnPayload.interactionTrack } : {}),
+        ...(turnPayload.supportsChoiceCard !== undefined ? { supportsChoiceCard: turnPayload.supportsChoiceCard } : {}),
       };
       if (activeChat) {
         const storageEpoch = getPrivateStorageEpoch();
@@ -2523,7 +2527,7 @@ export function SuperAgentWorkspace({
       }
       const { mode, requestId, hiddenInstructions, contextTags } = meta ?? {};
       const draft = { text, submission, mode, requestId, hiddenInstructions, contextTags, attachments: outgoingAttachments };
-      const retry = turnPayload && { requestId: turnPayload.requestId, retryTurn: turnPayload };
+      const retry = turnPayload && { requestId: turnPayload.requestId, retryTurn: turnPayload, composerDraft: meta?.composerDraft };
       const mismatch = accountMismatch(error);
       if (mismatch || ((!scopeStillOwned() || meta?.gamePrompt) && (error as { current?: unknown })?.current)) {
         restoreRejectedDraft(route, error, mismatch ? { ...draft, ...retry } : draft, ownerEpoch);
