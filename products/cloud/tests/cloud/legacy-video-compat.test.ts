@@ -43,6 +43,21 @@ it('reconciles legacy reference and frame roles using the catalog and preserves 
   assert.equal(calls[1].body.ratio, undefined);
 });
 
+for (const rejection of [
+  { error: { code: 'invalid_request', retryable: true } },
+  { error: 'invalid_request', retryable: true },
+]) {
+  it('never adapts a retryable HTTP 400 video request: ' + JSON.stringify(rejection), async () => {
+    const { gateway, calls } = harness(Response.json(rejection, { status: 400 }));
+    const parameters = { duration: 8, resolution: '720p', generate_audio: true };
+    await assert.rejects(gateway.submitTask(ctx, { ...job, parameters }), {
+      status: 400, code: 'invalid_request', upstreamCode: 'invalid_request', retryable: true,
+    });
+    assert.deepEqual(calls.map(call => call.key), [ctx.idempotencyKey]);
+    assert.partialDeepStrictEqual(calls[0].body, parameters);
+  });
+}
+
 for (const path of [['duration'], 'duration', undefined]) {
   it('adapts legacy invalid_request once for ' + JSON.stringify(path), async () => {
     const { gateway, calls } = harness(Response.json({

@@ -1,3 +1,4 @@
+import { NavBadge } from '../components/ui/NavBadge';
 import { Button } from 'open-design-ui/button';
 import type { CSSProperties } from 'react';
 import { defaultCapabilities, findCapability, type CapabilityDefinition } from '../../../shared/capability-registry';
@@ -330,7 +331,7 @@ export function AudioNavMenu({ destination, activeSoundTab, catalog, failed, onS
               <AudioFeaturePreview id={card.id} />
               <span className="om-audio-menu-card-caption">
                 <strong>{t(card.label)}</strong>
-                {card.soon && <span className="om-audio-menu-soon">{t('Soon')}</span>}
+                {card.soon && <NavBadge label="Soon" size="xs" />}
               </span>
             </Button>
           );
@@ -366,7 +367,7 @@ export function AudioNavMenu({ destination, activeSoundTab, catalog, failed, onS
                   </span>
                   <span className="om-audio-menu-model-name">{model.label}</span>
                   {newModelIds.has(model.id) && (
-                    <span className="om-audio-menu-new-pill">{t('NEW')}</span>
+                    <NavBadge label="New" size="xs" />
                   )}
                 </Button>
               ))}
@@ -384,7 +385,7 @@ export function AudioNavMenu({ destination, activeSoundTab, catalog, failed, onS
           onClick={() => openModel(spotlight.model)}
         >
           <span className="om-audio-menu-spotlight-copy">
-            <span className="om-audio-menu-new-pill">{t('NEW')}</span>
+            <NavBadge label="New" size="xs" />
             <strong className="om-audio-menu-spotlight-title">{spotlight.model.label}</strong>
             <span className="om-audio-menu-spotlight-desc">{t(spotlight.description)}</span>
           </span>

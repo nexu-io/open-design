@@ -24,14 +24,10 @@ import { isUpstreamServiceAuthError } from '../authRecoveryStore';
 import { captureChatSubmission } from '../chatOwner';
 import type { GatewayRequestOptions } from '../gatewayClient';
 import { trackV2ElementClicked } from '../trackingV2';
+import { dismissOdiNewBadge } from './odiNewBadge';
 import { odiTurnModelId } from './odiTurnModel';
 import type { DrawerTab } from './PersonalAgentDrawer';
-import {
-  copyTextToClipboard,
-  navigateInternal,
-  normalizeSnapshot,
-  type AttachedTarget,
-} from './personalAgentHelpers';
+import { copyTextToClipboard, navigateInternal, normalizeSnapshot, type AttachedTarget } from './personalAgentHelpers';
 
 type OdiRequestFn = <T>(
   path: string,
@@ -272,6 +268,7 @@ export function usePersonalAgentActions({
         || res.assistantMessage?.toolCalls?.some((call) => call.name === 'sessions_dispatch'),
       );
       recordTurn('ok', dispatchedAsync);
+      dismissOdiNewBadge();
       applySnapshot(res.state, {
         forceRefresh: true,
         touchedChatId: res.assistantMessage?.activeWorkerChatId ?? attachedTarget?.chatId ?? undefined,

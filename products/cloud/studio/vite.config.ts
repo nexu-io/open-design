@@ -231,6 +231,8 @@ function openmotionPreloadMainPlugin() {
         locales[localeCode][namespace] = `/${entry.fileName}`;
       }
 
+      const meta = findChunk('meta', '/openmotion-i18n/meta.js');
+      const coreKeys = findChunk('core-keys', '/openmotion-i18n/core-keys.js');
       const agentChunk: [string, string] = ['SuperAgentWorkspace', '/studio/src/super-agent/SuperAgentWorkspace.tsx'];
       const topNavChunk: [string, string] = ['HomeTopNav', '/studio/src/motion/HomeTopNav.tsx'];
       const manifest = {
@@ -251,6 +253,10 @@ function openmotionPreloadMainPlugin() {
           [findAsset('studio-glass-sculpture', '.avif')],
         ),
         game: buildRouteSpec([agentChunk, topNavChunk], []),
+        messageIndex: {
+          meta: meta && `/${meta.fileName}`,
+          coreKeys: coreKeys && `/${coreKeys.fileName}`,
+        },
         workflowApps: buildRouteSpec(
           [['WorkflowAppPage', '/studio/src/apps/WorkflowAppPage.tsx']],
           [],
@@ -455,6 +461,7 @@ export default defineConfig({
             return 'studio-bootstrap';
           }
           // Keep standalone vendor runtimes and event schemas out of shared navigation helpers.
+          if (id.endsWith('/studio/src/icons/RemixIcons.tsx')) return 'studio-icons';
           if (id.includes('/node_modules/cn/')) return 'vendor-cn';
           if (id.includes('/node_modules/@powerformer/lens/') && !id.includes('/plugins/')) return 'vendor-lens';
           if (id.endsWith('/tracking/events.ts') || id.endsWith('/tracking/tool-field-enums.ts')) {

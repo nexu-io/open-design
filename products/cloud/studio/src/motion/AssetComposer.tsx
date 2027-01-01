@@ -296,6 +296,17 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
     ? Math.max(1, Math.min(4, Math.round(value)))
     : 1;
   const [mentionOpen, setMentionOpen] = useState(false);
+  const [featureSettingsOpen, setFeatureSettingsOpen] = useState(false);
+  useEffect(() => {
+    if (!active) {
+      setMentionOpen(false);
+      setFeatureSettingsOpen(false);
+    }
+    return () => {
+      setMentionOpen(false);
+      setFeatureSettingsOpen(false);
+    };
+  }, [active]);
   const [batchCount, setBatchCount] = useState(() => clampedBatchCount(draft.batchCount));
   const prevSceneIdRef = useRef(scene?.id);
   useEffect(() => {
@@ -775,7 +786,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
       }
     },
   };
-  const mentionTrigger = isVideoSidebar && draft.references.length > 0 && (
+  const mentionTrigger = isVideoSidebar && draft.references.length > 0 && active && (
     <Popover
       side="right"
       align="start"
@@ -1088,6 +1099,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
     parametersTitle={studio?.homeMediaControls ? t('Generation parameters') : undefined}
     renderImagePicker={isDock && studio ? settings => renderModelPicker({
       ...settings,
+      open: active && settings.open,
       anchor: dockCardRef,
       automatic: resolvedModels.automatic,
       autoSelected: !modelId,
@@ -1460,8 +1472,8 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
       {videoFeatureRule ? <RiSettings3Line size={15} /> : <RiSunLine size={15} />}
       {settingsLabel}<RiArrowDownSLine size={14} />
     </Button>;
-    const featureControl = (feature === 'relight' || (home && videoFeatureRule)) && (home ? (
-      <Popover trigger={featureTrigger} side="top" align="start" initialFocus={false} aria-label={settingsLabel}
+    const featureControl = (feature === 'relight' || (home && videoFeatureRule)) && (home ? (active ? (
+      <Popover open={featureSettingsOpen} onOpenChange={setFeatureSettingsOpen} trigger={featureTrigger} side="top" align="start" initialFocus={false} aria-label={settingsLabel}
         className="om-sa-mode-popover om-sa-params-popover om-parameter-popover om-sa-motion-settings om-home-lighting">
         <div className="om-sa-mode-menu" data-video-feature={videoFeature}>
           <div className="om-sa-mode-menu-head"><span className="om-sa-popover-label">{videoFeatureRule ? t(scene!.label) : t('Parameters')}</span></div>
@@ -1480,7 +1492,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
           {renderFeatureFields()}
         </div>
       </Popover>
-    ) : (
+    ) : featureTrigger) : (
       <Popover trigger={featureTrigger} side="top" align="start" initialFocus={false} aria-label={t('Lighting settings')}
         className={cn('om-image-settings-popover om-relight-popover', formPopupClass)}>
         {renderFeatureFields()}

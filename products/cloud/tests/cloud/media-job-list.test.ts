@@ -19,6 +19,16 @@ const failure: Parameters<typeof serializeJob>[0] = {
   workerId: null, claimToken: null, deadlineAt: null, startedAt: null, terminalAt: null, deletedAt: null,
 };
 
+test('failed validation jobs retain the actionable message and cannot resume the same request', () => {
+  const errorMessage = 'Prompt must be at most 5200 characters.';
+  for (const errorCode of ['invalid_request', 'string_too_long', 'http_422']) {
+    const job = serializeJob({ ...failure, errorCode, errorMessage });
+    assert.equal(job.error, errorMessage);
+    assert.equal(job.retryable, false);
+  }
+  assert.equal(serializeJob({ ...failure, errorCode: 'provider_error' }).retryable, undefined);
+});
+
 test('Studio can identify its own fast external failures without disclosing the actor', () => {
   const job = serializeListedJob(failure, web);
   assert.partialDeepStrictEqual(job, { jobId: failure.id, state: 'failed', errorCode: 'insufficient_balance', ownExternalMcpJob: true });

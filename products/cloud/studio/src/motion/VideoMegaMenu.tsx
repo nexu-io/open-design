@@ -1,3 +1,4 @@
+import { NavBadge } from '../components/ui/NavBadge';
 import { Button } from 'open-design-ui/button';
 import { defaultCapabilities, findCapability, listCapabilitiesForChannel, type CapabilityDefinition } from '../../../shared/capability-registry';
 import { hasFreeWalletMediaAccess } from '../../../shared/gateway';
@@ -14,11 +15,6 @@ import type { useMediaCatalog } from './useMediaCatalog';
 import speakerRoom from './scene-art/speaker-room.webp';
 import speakerStudio from './scene-art/speaker-studio.webp';
 import { RiArrowRightSFill, RiCameraLine, RiImageLine, RiPlayFill } from 'open-design-ui/icons';
-
-function MenuBadge({ label }: { label: string }) {
-  const { t } = useI18n();
-  return <span className="om-image-menu-badge" data-tone={label === 'New' ? 'new' : label === 'Popular' ? 'top' : 'soon'}>{t(label)}</span>;
-}
 
 const findScene = (id: StudioScene['id']) => studioScenes.find(scene => scene.id === id)!;
 const textVideoScene = findScene('text-to-video');
@@ -89,13 +85,13 @@ export function VideoMegaMenu({ catalog, destination, onNavigate }: {
         onClick={() => onNavigate(sceneDestination(textVideoScene, destination, family.representative.id))}>
         <ModelAvatar name={family.label} modelId={family.representative.modelId} provider={{ id: family.representative.provider, custom: family.representative.source === 'custom' }} />
         <span className="om-media-mega-label">{family.label}</span>
-        {badge && <MenuBadge label={badge} />}
+        {badge && <NavBadge size="xs" label={badge} />}
       </Button>;
     }),
     ...pendingOpenDesign.map(entry => <Button key={'pending:' + entry.modelId} variant="plain" className="om-nav-item om-media-mega-row" disabled aria-disabled="true">
       <ModelAvatar name={entry.label} modelId={entry.modelId} provider={{ id: 'opendesign', custom: false }} />
       <span className="om-media-mega-label">{entry.label}</span>
-      <MenuBadge label="Soon" />
+      <NavBadge size="xs" label="Soon" />
     </Button>),
   ];
 
@@ -112,7 +108,7 @@ export function VideoMegaMenu({ catalog, destination, onNavigate }: {
         aria-current={startEndLive && destination?.scene.id === startEndCap!.id ? 'page' : undefined}
         onClick={startEndLive ? () => openFeature(videoCapabilityScene(startEndCap!)) : undefined}>
         <span className="om-scene-tile-art om-video-keyframes-demo">
-          {!startEndLive && <MenuBadge label="Soon" />}
+          {!startEndLive && <NavBadge size="xs" label="Soon" />}
           <span className="om-video-keyframes-pair" aria-hidden="true">
             <img src={speakerStudio} alt="" />
             <RiArrowRightSFill size={14} />
@@ -138,7 +134,7 @@ export function VideoMegaMenu({ catalog, destination, onNavigate }: {
         ...upcomingVideoCaps.map(cap => <Button key={cap.id} variant="plain" className="om-nav-item om-media-mega-row" disabled aria-disabled="true">
           <span className="om-image-menu-icon"><RemixIcon name={cap.icon} size={16} /></span>
           <span className="om-media-mega-label">{t(cap.title)}</span>
-          <MenuBadge label="Soon" />
+          <NavBadge size="xs" label="Soon" />
         </Button>),
       ]} />
 
