@@ -21,7 +21,7 @@ import { assetRequest } from './assetClient';
 import { bindChatAccount } from './chatOwner';
 import { remixTemplateFor } from './game/gameSkinTemplates';
 import { getRemixState, resetGameSkinsForTest } from './game/gameSkins';
-import { STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
+import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
 import { useOwnerVerification, useStudioDraftBoundary } from './useStudioDraftBoundary';
 import { beginPrivateOwnerVerification, checkMissedLogout, dispatchPrivateAccountChanged, getPrivateSwrIdentity, setPrivateSwrIdentity } from './swrCache';
 
@@ -619,4 +619,73 @@ it.each(['resume', 'retry_save'])('preserves %s through the first summary', asyn
   await act(async () => lookup.resolve());
   await expect(request).resolves.toMatchObject({ job: { id: job.id, state: 'completed' } });
   expect(actions).toEqual([action]);
+});
+
+function fillStorage(previousUser?: string) {
+  vi.stubGlobal('localStorage', new Storage());
+  if (previousUser) verify(previousUser);
+  const write = localStorage.setItem.bind(localStorage);
+  vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+    if (key === PRIVATE_SCOPE_STORAGE_KEY) throw new DOMException('Full', 'QuotaExceededError');
+    write(key, value);
+  });
+  return write;
+}
+
+it.each(['generate', 'resume', 'retry_save'])('allows %s for the verified owner when the scope write exceeds quota', async action => {
+  fillStorage();
+  verify();
+  const submit = await renderAsset('image');
+  expect(localStorage.getItem(PRIVATE_SCOPE_STORAGE_KEY)).toBeNull();
+  if (action === 'generate') {
+    accepted.resolve();
+    await act(async () => submit.click());
+    expect(owners).toEqual(['first:personal']);
+    expect(delivered).toHaveBeenCalledExactlyOnceWith(job);
+  } else {
+    await expect(assetRequest({ action, jobId: job.id })).resolves.toMatchObject({ job: { id: job.id } });
+  }
+  expect(actions).toContain(action);
+});
+
+it('uses the verified owner only until the old marker is removed from full storage', async () => {
+  fillStorage('previous');
+  verify();
+  const submit = await renderAsset('image');
+  expect(localStorage.getItem(PRIVATE_SCOPE_STORAGE_KEY)).toBe('previous:personal');
+  await act(async () => submit.click());
+  expect(owners).toEqual(['first:personal']);
+  localStorage.removeItem(PRIVATE_SCOPE_STORAGE_KEY);
+  await act(async () => accepted.resolve());
+  expect(delivered).not.toHaveBeenCalled();
+});
+
+it.each(['scope', 'revision', 'sign-out'])('blocks requests when the %s marker changes before its storage event', async change => {
+  const write = fillStorage();
+  verify();
+  const submit = await renderAsset('image');
+  if (change === 'scope') write(PRIVATE_SCOPE_STORAGE_KEY, 'second:personal');
+  if (change === 'revision') write(STUDIO_LOGOUT_REVISION, crypto.randomUUID());
+  if (change === 'sign-out') write('om:account-change', JSON.stringify({ signedOut: true }));
+  await act(async () => submit.click());
+  await expect(assetRequest({ action: 'resume', jobId: job.id })).rejects.toMatchObject({ name: 'AbortError' });
+  expect(actions).toEqual([]);
+});
+
+it.each(['account', 'workspace', 'sign-out'])('rejects a late generation on %s while storage is full', async change => {
+  fillStorage();
+  verify();
+  const submit = await renderAsset('image');
+  await act(async () => submit.click());
+  expect(owners).toEqual(['first:personal']);
+  await act(async () => {
+    if (change === 'sign-out') dispatchPrivateAccountChanged(true);
+    else if (change === 'workspace') verify('first', 'team');
+    else verify('second');
+    accepted.resolve();
+  });
+  expect(delivered).not.toHaveBeenCalled();
+  if (change !== 'sign-out') {
+    await expect(assetRequest({ action: 'resume', jobId: 'another' })).resolves.toMatchObject({ job: { state: 'completed' } });
+  }
 });

@@ -21,7 +21,7 @@ const MAX_PRIVATE_BYTES = 256 * 1024;
 
 const memoryCache = new Map<string, SwrEnvelope<unknown>>();
 // Only this tab knows it failed to replace this exact marker. A later deletion is a boundary.
-let unwrittenScope: { scope: string; previous: string | null } | undefined;
+let unwrittenScope: { scope: string; previous: string | null; accountChange: string | null } | undefined;
 let activePrivateScope: string | null | undefined = undefined;
 let testModeOverride: boolean | null = null;
 const privateIdentityListeners = new Set<() => void>();
@@ -124,20 +124,25 @@ export function subscribePrivateStorageInvalidation(listener: (leavingAccount: b
 
 /** Reject late writes, including in a tab that has not processed the scope storage event yet. */
 export function isCurrentPrivateStorageEpoch(epoch: number): boolean {
-  return !verifyingOwner && epoch === privateStorageEpoch && matchesStoredScope(false);
+  return !verifyingOwner && epoch === privateStorageEpoch && matchesStoredScope();
 }
 
-function matchesStoredScope(upload: boolean) {
+function matchesStoredScope(repair = false) {
   try {
     const storage = getStorage();
     const scope = getPrivateSwrIdentity();
     // Storage is an early warning only. Private writes still carry the in-memory owner.
     if (!storage) return true;
     const stored = storage.getItem(PRIVATE_SCOPE_STORAGE_KEY)?.trim() || null;
-    if (upload && unwrittenScope && scopeVerifiedInTab && unwrittenScope.scope === scope) {
-      const { previous } = unwrittenScope;
+    if (unwrittenScope) {
+      const { previous, accountChange } = unwrittenScope;
+      if (scopeVerifiedInTab && unwrittenScope.scope === scope && stored === previous
+        && observedLogout === logoutRevision() && accountChange === storage.getItem(ACCOUNT_CHANGE_STORAGE_KEY)) {
+        if (!repair) return true;
+        unwrittenScope = undefined;
+        return writeScope(storage, scope, previous);
+      }
       unwrittenScope = undefined;
-      if (stored === previous) return writeScope(storage, scope, previous);
     }
     return stored === scope;
   } catch {
@@ -145,8 +150,7 @@ function matchesStoredScope(upload: boolean) {
   }
 }
 
-// A full store can still be read. The verified account remains usable for uploads
-// until the marker changes, but draft writes still require a persisted match.
+// Quota can prevent publishing a verified owner even when cross-tab changes are still readable.
 function writeScope(storage: Storage, scope: string, previous: string | null): boolean {
   try {
     storage.setItem(PRIVATE_SCOPE_STORAGE_KEY, scope);
@@ -154,7 +158,7 @@ function writeScope(storage: Storage, scope: string, previous: string | null): b
   } catch (error) {
     if (!(error instanceof DOMException && error.name === 'QuotaExceededError')) return false;
     if ((storage.getItem(PRIVATE_SCOPE_STORAGE_KEY)?.trim() || null) !== previous) return false;
-    unwrittenScope = { scope, previous };
+    unwrittenScope = { scope, previous, accountChange: storage.getItem(ACCOUNT_CHANGE_STORAGE_KEY) };
     return true;
   }
 }
@@ -360,13 +364,14 @@ export function setPrivateSwrIdentity(identity: PrivateIdentity, signedOut = fal
     return false;
   }
   if (nextScope === null) scopeVerifiedInTab = false;
+  const previousMarker = unwrittenScope ? unwrittenScope.previous : currentScope;
   unwrittenScope = undefined;
   activePrivateScope = nextScope;
   const storage = getStorage();
   if (storage) {
     try {
       if (nextScope) {
-        writeScope(storage, nextScope, currentScope);
+        writeScope(storage, nextScope, previousMarker);
       } else {
         storage.removeItem(PRIVATE_SCOPE_STORAGE_KEY);
       }
@@ -529,6 +534,7 @@ export function checkMissedLogout() {
   try {
     const scope = storage.getItem(PRIVATE_SCOPE_STORAGE_KEY)?.trim() || null;
     const changed = revision !== observedLogout;
+    if (!changed && unwrittenScope && matchesStoredScope()) return;
     // Cleared browser storage alone is not a sign-out while the account is unchanged.
     if ((!changed || !revision) && (!activePrivateScope || scope === activePrivateScope)) return;
     lastAccountChange = storage.getItem(ACCOUNT_CHANGE_STORAGE_KEY);
@@ -557,6 +563,8 @@ if (typeof window !== 'undefined') {
     // state is retired on a verified identity change or confirmed sign-out only.
     const confirmedSignOut = change?.signedOut === true;
     if (confirmedSignOut) scopeVerifiedInTab = false;
+    // Check for an outstanding remote notice before replacing it with our own.
+    if (unwrittenScope) matchesStoredScope();
     invalidatePrivateAccountCaches(
       false,
       confirmedSignOut,
@@ -570,6 +578,7 @@ if (typeof window !== 'undefined') {
         signedOut: change?.signedOut ?? false,
       });
       getStorage()?.setItem(ACCOUNT_CHANGE_STORAGE_KEY, lastAccountChange);
+      if (unwrittenScope && !confirmedSignOut) unwrittenScope.accountChange = lastAccountChange;
     } catch { /* Storage may be unavailable; local invalidation still holds. */ }
     notifyAccountListeners();
   });

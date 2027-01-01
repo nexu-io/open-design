@@ -279,20 +279,29 @@ export function ApplicationAccountMenu({
   const activeWorkspace = signedIn ? account?.activeWorkspace ?? null : null;
   const workspaces = signedIn ? (account?.workspaces ?? (activeWorkspace ? [activeWorkspace] : [])) : [];
   const canInviteMembers = Boolean(activeWorkspace) && canInviteWorkspaceMembers(signedIn, activeWorkspace);
-  const lastObservedWorkspaceIdRef = useRef<string | null>(null);
+  const lastWorkspace = useRef<{
+    id: string; userId?: string; retained?: { href: string; id: string };
+  } | null>(null);
   const manualSwitchInFlightRef = useRef(false);
   useEffect(() => {
     const currentId = activeWorkspace?.id ?? null;
     if (!signedIn || !currentId) {
-      lastObservedWorkspaceIdRef.current = null;
+      lastWorkspace.current = null;
       return;
     }
-    const previousId = lastObservedWorkspaceIdRef.current;
-    lastObservedWorkspaceIdRef.current = currentId;
-    if (!previousId || previousId === currentId || manualSwitchInFlightRef.current) return;
-    // Server recovered a revoked/removed workspace back to personal workspace (OPEND-8359):
-    // leave any stale workspace-scoped entity route cleanly and notify mounted surfaces.
-    const exitHref = typeof window !== 'undefined' ? workspaceSwitchExitHref(window.location.href) : null;
+    const previous = lastWorkspace.current;
+    lastWorkspace.current = { id: currentId, userId: account?.userId };
+    if (!previous || manualSwitchInFlightRef.current) return;
+    const href = window.location.href;
+    const ownerId = previous.retained?.href === href ? previous.retained.id : previous.id;
+    if (ownerId === currentId) return;
+    const exitHref = workspaceSwitchExitHref(href);
+    // A remote switch keeps the project mounted. Check its original membership on later refreshes too.
+    if (account?.userId && account.userId === previous.userId && account.workspaces?.some(ws => ws.id === ownerId)) {
+      if (exitHref) lastWorkspace.current.retained = { href, id: ownerId };
+      return;
+    }
+    // Server recovered a revoked/removed workspace back to personal workspace (OPEND-8359).
     void (async () => {
       if (exitHref) {
         await navigateWorkspaceHistory(exitHref, true);
@@ -300,7 +309,7 @@ export function ApplicationAccountMenu({
       window.dispatchEvent(new Event('motion:account-changed'));
       notifyProvidersChanged();
     })();
-  }, [signedIn, activeWorkspace?.id]);
+  }, [signedIn, activeWorkspace?.id, account?.userId, account?.workspaces]);
   const performWorkspaceSwitch = async (
     workspaceId: string,
     options: { expectedWorkspaceId?: string; isHandoff?: boolean } = {},
@@ -328,7 +337,7 @@ export function ApplicationAccountMenu({
           await navigateWorkspaceHistory(exitHref, true);
         }
         if (conflict?.activeWorkspace?.id) {
-          lastObservedWorkspaceIdRef.current = conflict.activeWorkspace.id;
+          lastWorkspace.current = { id: conflict.activeWorkspace.id, userId: account?.userId };
           syncHostedActiveWorkspace(conflict.activeWorkspace);
         }
         window.dispatchEvent(new Event('motion:account-resync'));
@@ -353,7 +362,7 @@ export function ApplicationAccountMenu({
         await navigateWorkspaceHistory(exitHref, true);
       }
       if (nextWorkspace) {
-        lastObservedWorkspaceIdRef.current = nextWorkspace.id;
+        lastWorkspace.current = { id: nextWorkspace.id, userId: account?.userId };
         syncHostedActiveWorkspace(nextWorkspace);
         if (options.isHandoff && !workspaces.some(w => w.id === nextWorkspace.id)) {
           void refresh(true, true);

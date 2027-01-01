@@ -507,6 +507,80 @@ export function registerChatSubmissionTests(
     },
   );
 
+  it.each(['navigate', 'cancel', 'retry', 'navigate during retry'])('does not restore a conflicting queue edit after %s', async action => {
+    const harness = setup();
+    const chat = harness.handoffChat;
+    const route = '/agent/' + chat.id;
+    const previous = location.href;
+    history.replaceState(null, '', route);
+    const text = 'Queued edit!';
+    chat.queuedMessages = [{ id: 'q1', requestId: 'queued', createdAt: 1, updatedAt: 1, text: 'Queued edit' }];
+    const bind = (id: string) => {
+      bindChatAccount({ state: 'signed-in', userId: 'first', activeWorkspace: { id } } as Parameters<typeof bindChatAccount>[0]);
+      setPrivateSwrIdentity({ userId: 'first', workspaceId: id });
+    };
+    onTestFinished(() => {
+      history.replaceState(null, '', previous);
+      bindChatAccount(null);
+      setPrivateSwrIdentity(null);
+      setCachedCloudDisklessMode(null);
+    });
+    setCachedCloudDisklessMode(true);
+    bind('shared');
+    const path = SUPER_AGENT_API + '/chats/' + chat.id;
+    const fallback = globalThis.fetch;
+    const rejected = Promise.withResolvers<Response>();
+    const retry = Promise.withResolvers<void>();
+    const patches: string[] = [];
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/agent-runtimes')) return cloudRuntimes();
+      if (url === path + '/queue/q1' && init?.method === 'PATCH') {
+        patches.push(JSON.parse(String(init.body)).text);
+        if (patches.length === 1) return rejected.promise;
+        if (action === 'navigate during retry') await retry.promise;
+      }
+      if (url.startsWith(path)) return Response.json({ conversation: chat });
+      return fallback(input, init);
+    };
+    const container = getContainer();
+    const click = (selector: string) => act(async () => container.querySelector<HTMLButtonElement>(selector)!.click());
+    await harness.render(chat.id);
+    const edit = '.om-sa-queue-actions [aria-label="Edit"]';
+    await vi.waitFor(() => expect(container.querySelector(edit)).toBeTruthy());
+    await click(edit);
+    await typeInComposer(getComposerEditor(container), '!');
+    await click('.om-sa-send-btn');
+    await vi.waitFor(() => expect(patches).toEqual([text]));
+    if (action === 'navigate') {
+      history.replaceState(null, '', '/agent');
+      await harness.render(null);
+    }
+    await act(async () => rejected.resolve(Response.json({
+      code: 'DRAFT_WORKSPACE_MISMATCH', current: { user: 'first', workspace: 'other' },
+    }, { status: 409 })));
+    if (action !== 'navigate') {
+      expect(readStorage('session', workspaceRetryKey)).toContain(text);
+      expect(getComposerEditor(container).textContent).toBe(text);
+      if (action === 'cancel') await click('.om-sa-composer-edit-cancel');
+      else {
+        await click('.om-sa-send-btn');
+        expect(patches).toEqual([text, text]);
+        if (action === 'navigate during retry') {
+          history.replaceState(null, '', '/agent');
+          await harness.render(null);
+          await act(async () => retry.resolve());
+          history.replaceState(null, '', route);
+        }
+      }
+    }
+    await harness.unmount();
+    bind('other');
+    await harness.render(action === 'navigate' ? null : chat.id);
+    expect(getComposerEditor(container).textContent).toBe('');
+    expect(readStorage('session', workspaceRetryKey)).toBeNull();
+  });
+
   it.each([true, false])('restores a rejected queue edit without creating a turn (still queued: %s)', async present => {
     const harness = setup();
     const chat = harness.handoffChat;

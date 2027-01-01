@@ -40,7 +40,20 @@ export function clearCardRetry(card: string) {
   }
 }
 
-export function chatConflict(error: unknown, t: Translate, submission?: ChatSubmission, text?: string, card?: string) {
+export function clearQueueRetry(queueId: string, route = currentReturnToPath()) {
+  try {
+    const saved = parseWorkspaceRetry(readStorage('session', workspaceRetryKey));
+    if (saved?.queueId === queueId && saved.route === route && saved.user === captureChatSubmission(true)?.binding.owner?.user) {
+      writeStorage('session', workspaceRetryKey, null);
+    }
+  } catch {
+    // fail-open: Storage is optional. The live edit has already finished.
+  }
+}
+
+export type RetryTarget = { card?: string; queueId?: string };
+
+export function chatConflict(error: unknown, t: Translate, submission?: ChatSubmission, text?: string, { card, queueId }: RetryTarget = {}) {
   const conflict = error as { status?: number; code?: string; current?: ChatOwner & { label: string } };
   if (conflict?.status !== 409) return;
   const { user, workspace } = conflict.current ?? {};
@@ -48,7 +61,7 @@ export function chatConflict(error: unknown, t: Translate, submission?: ChatSubm
     if ((text || card) && user && workspace && user === submission?.binding.owner?.user && user === captureChatSubmission()?.binding.owner?.user) {
       try {
         writeStorage('session', workspaceRetryKey, JSON.stringify({
-          user, workspace, text: text ?? '', card, route: currentReturnToPath(), expires: Date.now() + 15 * 60_000,
+          user, workspace, text: text ?? '', card, queueId, route: currentReturnToPath(), expires: Date.now() + 15 * 60_000,
         }));
       } catch {
         // fail-open: The live composer still owns the text when storage is disabled.

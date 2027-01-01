@@ -6,7 +6,7 @@ import type { ChatSend, ChatQueueEdit, NewChat } from './chatSend';
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatSubmission } from '../motion/chatOwner';
 import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
-import { chatConflict } from '../utils/chatConflict';
+import { chatConflict, type RetryTarget } from '../utils/chatConflict';
 import { accountMismatch, draftRoute, holdRejectedDraft, workspaceHandoffTarget } from './rejectedChatDraft';
 import { artifactKindFromContentType } from './artifactContentType';
 import { mergeSocialHandoffAttachments } from './socialTemplateComposer';
@@ -807,8 +807,8 @@ export function SuperAgentWorkspace({
     if (window.confirm(t('Discard changes'))) recovery.dismiss();
   };
   const { toasts, showToast, dismissToast } = useToast();
-  const showConflict = useCallback((error: unknown, submission?: ChatSubmission, text?: string, card?: string) => {
-    const message = chatConflict(error, t, submission, text, card);
+  const showConflict = useCallback((error: unknown, submission?: ChatSubmission, text?: string, target?: RetryTarget) => {
+    const message = chatConflict(error, t, submission, text, target);
     if (message) showToast(message, 'error', 'feedback');
     return Boolean(message);
   }, [showToast, t]);
@@ -2515,7 +2515,7 @@ export function SuperAgentWorkspace({
         if (!meta?.keepDraftAttachments && scopeStillOwned()) setAttachments([]);
         return true;
       }
-      if (meta?.keepDraftAttachments && !meta.gamePrompt && showConflict(error, submission, undefined, meta.continuationKey)) {
+      if (meta?.keepDraftAttachments && !meta.gamePrompt && showConflict(error, submission, undefined, { card: meta.continuationKey })) {
         if (meta.continuationKey) throw Object.assign(new Error(t('Could not continue the conversation. Try again.')), { status: 409 });
         return false;
       }
@@ -2612,7 +2612,11 @@ export function SuperAgentWorkspace({
     } catch (error) {
       if (error instanceof AcceptedChatOutsideScope) return true;
       if (accountMismatch(error)) holdRejectedDraft(returnRoute, { queueId, ...patch, mode: patch.mode ?? undefined, submission });
-      if (!showConflict(error, submission, patch.text)) showToast(error instanceof Error ? error.message : t('Could not update queued message'));
+      const current = composerScopeRef.current;
+      const sameTask = current.route === composerRoute && draftRoute(current.chatId, current.studio) === returnRoute;
+      if (!showConflict(error, submission, sameTask ? patch.text : undefined, { queueId })) {
+        showToast(error instanceof Error ? error.message : t('Could not update queued message'));
+      }
       return false;
     } finally {
       endSending();

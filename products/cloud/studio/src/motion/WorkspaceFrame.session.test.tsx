@@ -6,6 +6,7 @@ import { DESIGN_API, designRoutes } from '../../../shared/design-project';
 import { MCP_STATUS_API, MCP_TOKENS_API } from '../../../shared/mcp-http';
 import { DesignProjectEditor } from '../design/DesignProjectEditor';
 import { I18nProvider } from '../i18n/I18n';
+import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { acceptVerifiedSession, resetAccountSummaryCacheForTest } from './AccountSettings';
 import { AgentMcpTokensCard } from './AgentMcpTokensCard';
@@ -26,15 +27,19 @@ const project = {
 
 let workspace: ReturnType<typeof useWorkspaceChrome>['workspace'];
 let editing = false;
-vi.mock('../router/RouteViewport', () => ({
-  RouteViewport() {
-    workspace = useWorkspaceChrome().workspace;
-    return editing ? <>
-      <DesignProjectEditor projectId={id} onBack={vi.fn()} />
-      <AgentMcpTokensCard showToast={vi.fn()} />
-    </> : null;
-  },
-}));
+vi.mock(import('../router/RouteViewport'), async importOriginal => {
+  const { RouteViewport } = await importOriginal();
+  return {
+    RouteViewport(props) {
+      workspace = useWorkspaceChrome().workspace;
+      if (!props.page.assets) return <RouteViewport {...props} />;
+      return editing ? <>
+        <DesignProjectEditor projectId={id} onBack={vi.fn()} />
+        <AgentMcpTokensCard showToast={vi.fn()} />
+      </> : null;
+    },
+  };
+});
 
 const requests: string[] = [];
 let stored: Record<string, string>;
@@ -42,6 +47,7 @@ let secondRead: PromiseWithResolvers<void> | undefined;
 const writes: { path: string; owner: string | null; scope: string | null; body: Record<string, unknown> }[] = [];
 let user: string, team: string, expireAt: string;
 let expired: boolean;
+let memberships: string[] | undefined;
 let failReads: number | 'network' | undefined;
 let saving: PromiseWithResolvers<void> | undefined;
 let root: ReturnType<typeof createRoot>;
@@ -64,6 +70,7 @@ beforeEach(async () => {
   stored = { 'index.html': 'FIRST', 'second.html': 'SECOND' };
   secondRead = failReads = saving = undefined;
   requests.length = 0;
+  memberships = undefined;
   user = 'first';
   team = 'one';
   expired = editing = false;
@@ -78,7 +85,7 @@ beforeEach(async () => {
     const headers = { 'X-Studio-Owner': user + '-' + team };
     const denied = () => Response.json({ errorCode: 'auth_required', sessionExpired: true }, { status: 401 });
     if (path === '/auth/me' || path === '/auth/session' || path.endsWith('/account/summary')) return expired ? denied()
-      : Response.json({ authenticated: true, user: { id: user }, activeWorkspace: { id: team } }, { headers });
+      : Response.json({ authenticated: true, user: { id: user }, activeWorkspace: { id: team }, workspaces: memberships?.map(id => ({ id })) }, { headers });
     if (path === MCP_STATUS_API) return Response.json({ publicEndpoint: '/mcp', tokens: [{ id: team, label: team + ' client' }] });
     if (path === MCP_TOKENS_API) return Response.json({ summary: { id: 'fixture' }, configs: { streamableHttpJson: 'fixture-json', claudeCli: 'fixture-cli' } });
     if (init?.method && init.method !== 'GET' && /^\/motion-api\/(projects|sessions|design)\b/.test(path)) {
@@ -133,6 +140,7 @@ afterEach(() => {
   clearAuthPendingDraft();
   resetAccountSummaryCacheForTest();
   setCachedCloudDisklessMode(null);
+  setCloudFeatureOverridesForTest(null);
   document.head.innerHTML = head;
   history.replaceState(null, '', url);
   setCloudAuthHint(null);
@@ -206,6 +214,99 @@ function missedSwitch(workspaceId: string) {
   localStorage.setItem(PRIVATE_SCOPE_STORAGE_KEY, user + ':' + team);
   clearPrivateAccountStorage(localStorage, true, false);
 }
+
+async function remoteSwitch(next: string) {
+  const oldValue = getPrivateSwrIdentity();
+  missedSwitch(next);
+  await act(async () => {
+    window.dispatchEvent(new StorageEvent('storage', { key: PRIVATE_SCOPE_STORAGE_KEY, oldValue, newValue: user + ':' + team }));
+  });
+  expect(getPrivateSwrIdentity()).toBe(user + ':' + next);
+}
+
+async function openProjectRoute(path: string) {
+  memberships = ['one', 'two'];
+  setCloudFeatureOverridesForTest({ designStudio: true, opendesignCloud: false, gameStudio: true, workflows: true, openAds: true });
+  history.replaceState(null, '', path);
+  await mount();
+  await act(async () => { await vi.dynamicImportSettled(); });
+  expect(host.querySelector('.om-account-trigger')).not.toBeNull();
+  expect(location.pathname + location.search).toBe(path);
+}
+
+it.each(['/design/projects/', '/studios/design/projects/'].flatMap(path =>
+  [1, 4096].map(size => ({ path, size })),
+))('keeps $size unsaved characters on $path through a remote workspace round trip', async ({ path, size }) => {
+  await openProjectRoute(path + id);
+  await click('Code');
+  await click('Edit source');
+  const editor = source()!;
+  const value = text.slice(0, size);
+  await act(async () => {
+    edit(editor, value);
+    edit(title(), 'Unpublished');
+  });
+  for (const next of ['two', 'one']) {
+    await remoteSwitch(next);
+    expect(location.pathname + location.search).toBe(path + id);
+    expect(source()).toBe(editor);
+    expect(editor.value).toBe(value);
+    expect(title().value).toBe('Unpublished');
+    if (next === 'two') {
+      await act(async () => { title().focus(); title().blur(); });
+      await click('Save version');
+      expect(writes).toEqual([]);
+    }
+  }
+  await click('Save version');
+  expect(writes).toMatchObject([{ owner: 'first-one', body: { files: [{ content: value }] } }]);
+});
+
+it.each([
+  '/editor/' + id, '/editor/' + id + '?session=target', '/editor?session=' + id,
+  '/studios/game?game=' + id, '/scenarios/black-friday/' + id, '/scenarios/black-friday?run=' + id,
+])('keeps the open route %s across a remote workspace round trip', async path => {
+  await openProjectRoute(path);
+  for (const next of ['two', 'one']) {
+    await remoteSwitch(next);
+    expect(location.pathname + location.search).toBe(path);
+  }
+});
+
+it.each(['revocation', 'revocation while away', 'account change'])('leaves a Design project on %s', async change => {
+  await openProjectRoute('/design/projects/' + id);
+  await click('Code');
+  await click('Edit source');
+  await act(async () => edit(source()!, text));
+  if (change === 'revocation while away') {
+    await remoteSwitch('two');
+    memberships = ['two'];
+    await act(async () => { window.dispatchEvent(new Event('motion:account-resync')); });
+  } else {
+    if (change === 'account change') user = 'second';
+    else memberships = ['two'];
+    await remoteSwitch('two');
+  }
+  await act(async () => { await vi.dynamicImportSettled(); });
+  expect(location.pathname).toBe('/studios/design');
+  expect(source()).toBeNull();
+  expect(writes).toEqual([]);
+});
+
+it('opens Design when quota prevents publishing the verified account', async () => {
+  clearPrivateSwrCache();
+  vi.stubGlobal('localStorage', new Storage());
+  const write = localStorage.setItem.bind(localStorage);
+  vi.spyOn(localStorage, 'setItem').mockImplementation((key, value) => {
+    if (key === PRIVATE_SCOPE_STORAGE_KEY) throw new DOMException('Full', 'QuotaExceededError');
+    write(key, value);
+  });
+  await act(async () => { verifyPrivateSession(true); });
+  await openProjectRoute('/design/projects/' + id);
+  await act(async () => { window.dispatchEvent(new Event('pageshow')); });
+  expect(localStorage.getItem(PRIVATE_SCOPE_STORAGE_KEY)).toBeNull();
+  expect(title()?.value).toBe(project.title);
+});
 
 it.each(['local', 'remote', 'missed', 'missed round trip'])('keeps Design work and the one-time copy control across a %s workspace switch', async change => {
   await draft();

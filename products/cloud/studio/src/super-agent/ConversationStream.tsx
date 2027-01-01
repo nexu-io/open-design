@@ -8,6 +8,7 @@ import { useGuestChatOwner } from './useGuestChatOwner';
 import type { ChatSend, ChatQueueEdit } from './chatSend';
 import { draftRoute, restoreRejectedChatDraft } from './rejectedChatDraft';
 import type { ChatSubmission } from '../../../shared/chat-submission';
+import { clearQueueRetry } from '../utils/chatConflict';
 import { captureChatSubmission } from '../motion/chatOwner';
 import { CreationTypeMenu, type CreationType } from './CreationTypeMenu';
 import { SuspenseMountSignal } from './SuspenseMountSignal';
@@ -2238,6 +2239,7 @@ export function ConversationStream({
   };
 
   const handleCancelEditQueued = () => {
+    if (editingQueuedId) clearQueueRetry(editingQueuedId);
     setEditingQueuedId(null);
     setText('');
     setSegments([]);
@@ -2954,6 +2956,7 @@ export function ConversationStream({
       if (!mountedRef.current || effectiveScopeKeyRef.current !== scopeAtStart) return;
       if (editingQueuedId && onUpdateQueued) {
         const targetQueuedId = editingQueuedId;
+        const route = currentReturnToPath();
         const patch = {
           text: rawBody,
           ...(bodySegments ? { segments: bodySegments } : { segments: [] }),
@@ -2968,7 +2971,8 @@ export function ConversationStream({
         const ok = submission
           ? await onUpdateQueued(targetQueuedId, patch, submission)
           : await onUpdateQueued(targetQueuedId, patch);
-        if (!ok) {
+        if (ok) clearQueueRetry(targetQueuedId, route);
+        else {
           restoreComposerDraft({ ...draftSnapshot, editingQueuedId: targetQueuedId });
         }
         return;
