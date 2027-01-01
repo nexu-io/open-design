@@ -1,3 +1,4 @@
+import { NavBadge } from '../components/ui/NavBadge';
 import { useEffect, useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { cleanLegacyScenarioTitle, findScenario, type ScenarioId } from '../../../shared/scenarios';
@@ -105,11 +106,7 @@ export function ScenarioMegaMenu({
           >
             <span className="om-studio-mega-art" aria-hidden="true">
               <ExploreCoverImage src={scenarioCover(scenario.id)} eager />
-              {scenario.badge && (
-                <span className="om-badge" data-nav-badge={scenario.badge} lang="en">
-                  {scenario.badge}
-                </span>
-              )}
+              {scenario.badge && <NavBadge label={scenario.badge} />}
             </span>
             <strong className="om-studio-mega-title">{t(scenarioStudio(scenario.id).title)}</strong>
             <span className="om-studio-mega-kit">

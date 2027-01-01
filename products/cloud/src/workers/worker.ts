@@ -77,6 +77,7 @@ import {
   sweepStaleRenderTempDirs,
   type RenderHealthHeartbeatHandle,
 } from './render-export.ts';
+import { RenderEgressDnsCache } from './render-egress-proxy.ts';
 export interface WorkerRuntimeHandle {
   readonly role: 'media' | 'render';
   readonly workerId: string;
@@ -592,6 +593,7 @@ export async function startRenderWorker(deps: RenderWorkerDeps): Promise<{
   const renderConn = createRedisClient(config.REDIS_URL, 'bullmq');
   const bakeStateConn = createRedisClient(config.REDIS_URL, 'command');
   const bakeState = new RedisCatalogFilmstripBakeState(bakeStateConn);
+  const egressDnsCache = new RenderEgressDnsCache();
   const shouldYieldCatalogBake = queues
     ? () => hasWaitingUserRenderWork(queues.renderExport)
     : undefined;
@@ -618,6 +620,7 @@ export async function startRenderWorker(deps: RenderWorkerDeps): Promise<{
                   logger: logger.child({ queue: QUEUE_NAMES.renderExport, bullJobId: job.id, jobName: name }),
                   workerId, surface: stabilitySurface, cloudTracking, workUsableMilestones, concurrency, tmpBaseDir,
                   captureWorkers: config.RENDER_CAPTURE_WORKERS,
+                  egressDnsCache,
                   bakeState,
                   shouldYieldCatalogBake,
                 },

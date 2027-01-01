@@ -548,7 +548,7 @@ it('opens settings without starting the retained project and resolves it only on
   // Home trades the left sidebar for the top bar; its wordmark carries the brand.
   await waitForMount(() => container.querySelector('.om-home-topnav-brand'), 'home top bar');
   expect(container.querySelector('.om-home-topnav-brand')?.getAttribute('aria-label')).toBe('OpenDesign (Beta)');
-  expect(container.querySelector('.om-home-topnav-brand .om-beta-badge')?.textContent).toBe('Beta');
+  expect(container.querySelector('.om-home-topnav-brand .om-beta-badge')?.textContent).toBe('BETA');
   expect(container.querySelector('.om-app-sidebar')).toBeNull();
   expect(container.querySelector('.om-app-rail, [data-project]')).toBeNull();
   await click('Motion Studio'); await click('Continue editing “First project”');
@@ -1565,7 +1565,7 @@ it('lists primary destinations in the browse top bar and switches to the Super A
   await mount();
   const topNav = container.querySelector('.om-home-topnav nav.om-home-topnav-links')!;
   const topDestinations = [...topNav.querySelectorAll('button')].map(node => node.textContent?.trim());
-  expect(topNav.querySelector('[data-studio="game"]')?.getAttribute('data-badge')).toBeNull();
+  expect(topNav.querySelector('[data-studio="game"] [data-nav-badge]')).toBeNull();
   expect(topDestinations).toEqual(['Explore', 'Game Studio', 'Marketing Studio', 'Motion Studio', 'Design Studio', 'Short Drama Studio', 'Image', 'Video', 'Audio', 'HTML Hub', 'Community', 'MCP', 'Plugins']);
   expect(topNav.querySelector('a[data-external-product]')).toBeNull();
   expect(container.querySelector('.om-app-sidebar')).toBeNull();
@@ -1583,7 +1583,7 @@ it('lists primary destinations in the browse top bar and switches to the Super A
   const railNav = container.querySelector('.om-app-sidebar nav.om-app-sidebar-nav')!;
   const railDestinations = [...railNav.querySelectorAll('button')].map(node => node.querySelector('.om-app-sidebar-item-label')?.textContent?.trim());
   expect(railDestinations).toEqual(['Explore', 'HTML Community', 'Library', 'MCP', 'Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio']);
-  expect([...railNav.querySelectorAll('[data-badge]')].map(node => [node.getAttribute('data-studio'), node.getAttribute('data-badge')])).toEqual([['tv', 'NEW']]);
+  expect([...railNav.querySelectorAll('[data-nav-badge]')].map(node => [node.closest('[data-studio]')?.getAttribute('data-studio'), node.textContent])).toEqual([['tv', 'NEW']]);
   expect(railNav.querySelector('[data-studio="ads"] [data-sidebar-icon]')?.getAttribute('data-sidebar-icon')).toBe('ads-studio-line');
   const tvIcon = railNav.querySelector('[data-studio="tv"] svg.om-sidebar-anim-icon.om-ic-drama');
   expect(tvIcon?.getAttribute('data-sidebar-icon')).toBe('drama-slate-line');

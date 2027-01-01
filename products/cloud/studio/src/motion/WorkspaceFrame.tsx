@@ -1405,7 +1405,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   };
 
   const sidebarProps = {
-    ...appNavProps, searchNavigation: sidebarSearchNavigation,
+    ...appNavProps, pathname: routerLocation.pathname, searchNavigation: sidebarSearchNavigation,
     showHelp: !editorRoute && helpInSidebar, onPricingCheckout: markPricingCheckout,
   };
 

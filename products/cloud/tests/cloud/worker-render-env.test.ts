@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { access, mkdir, mkdtemp, readdir, readFile, rm, writeFile, utimes } from 'node:fs/promises';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -1777,10 +1778,112 @@ describe('Sub-scene (<template>) Export Expectation, Parity Injection & Settings
       );
       assert.equal(recorded[0].actor.accountId, 'amr_normal_user');
       assert.ok(recorded.every(entry => !entry.actor.isSynthetic));
-      assert.equal(recorded[0].props.format, 'mp4');
+    assert.equal(recorded[0].props.format, 'mp4');
       assert.equal(recorded[1].props.work_id, PID_A);
       assert.equal(recorded[1].props.verification, 'export_completed');
       assert.equal(typeof recorded[1].props.has_manual_edit, 'boolean');
+    } finally {
+      await rm(tmpBase, { recursive: true, force: true });
+    }
+  });
+
+  it('starts a per-job loopback egress guard proxy for export_render and render_thumbnail and closes it on completion and failure', async () => {
+    const probeHttpStatus = (targetUrl: string): Promise<number> =>
+      new Promise((resolve, reject) => {
+        const req = http.get(targetUrl, (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        });
+        req.once('error', reject);
+      });
+    const tmpBase = await mkdtemp(path.join(os.tmpdir(), 'om-test-render-egress-lifecycle-'));
+    try {
+      const storage = new MemoryStorage();
+      const eventBus = new MemoryEventBus();
+      const indexHtml = '<!doctype html><html><body><div data-composition-id="root" data-width="1280" data-height="720" data-fps="30" data-duration="2">ok</div></body></html>';
+      const indexSha = sha256(indexHtml);
+      await storage.putObject(workspaceBlobKey(WID_A, indexSha), indexHtml, 'text/html');
+      const snapshotRows = [
+        { path: 'index.html', blobScope: 'workspace', sha256: indexSha, sizeBytes: indexHtml.length, mimeType: 'text/html' },
+      ];
+      const fakeMp4 = Buffer.concat([Buffer.from([0, 0, 0, 20]), Buffer.from('ftypisom'), Buffer.alloc(64, 7)]);
+
+      let exportProxyUrl = '';
+      const exportOk = await processExportRenderJob(
+        {
+          db: createFakeRenderDb(snapshotRows, () => [{ id: JID_OK }]),
+          storage,
+          eventBus,
+          logger: SILENT_LOGGER,
+          workerId: 'render-egress-test',
+          tmpBaseDir: tmpBase,
+          runRenderCommand: async (_rt, _dir, args, opts) => {
+            exportProxyUrl = opts.env.HYPERFRAMES_RENDER_EGRESS_PROXY_URL ?? '';
+            assert.match(exportProxyUrl, /^http:\/\/127\.0\.0\.1:\d+$/);
+            const liveStatus = await probeHttpStatus(`${exportProxyUrl}/health-probe-plain-http`);
+            assert.equal(liveStatus, 403);
+            await writeFile(args[args.indexOf('--output') + 1], fakeMp4);
+            return { code: 0, stdout: 'Render complete\n', stderr: '' };
+          },
+          verifyExportFn: async (outFile, expected) => ({
+            scope: 'technical',
+            status: 'passed',
+            file: outFile,
+            sha256: sha256(fakeMp4),
+            expected,
+            checks: [{ name: 'probe', status: 'passed', details: 'ok' }],
+            remainingChecks: [],
+          }),
+        },
+        {
+          jobId: JID_OK,
+          workspaceId: WID_A,
+          projectId: PID_A,
+          versionId: VID_A,
+          revision: REV_1,
+          outputName: 'egress-ok.mp4',
+          format: 'mp4',
+          phase1: true,
+        },
+      );
+      assert.equal(exportOk.state, 'completed');
+      await assert.rejects(() => probeHttpStatus(exportProxyUrl), 'Egress guard proxy must close after export_render finishes');
+
+      // Thumbnail job also receives a live loopback egress guard proxy and closes it even on failure.
+      let thumbProxyUrl = '';
+      await assert.rejects(
+        () =>
+          processRenderThumbnailJob(
+            {
+              db: createFakeRenderDb(snapshotRows),
+              storage,
+              eventBus,
+              logger: SILENT_LOGGER,
+              workerId: 'render-egress-test',
+              tmpBaseDir: tmpBase,
+              renderThumbnailFn: async ({ env }) => {
+                thumbProxyUrl = env.HYPERFRAMES_RENDER_EGRESS_PROXY_URL ?? '';
+                assert.match(thumbProxyUrl, /^http:\/\/127\.0\.0\.1:\d+$/);
+                const liveStatus = await probeHttpStatus(`${thumbProxyUrl}/thumb-plain-http`);
+                assert.equal(liveStatus, 403);
+                throw new Error('simulated thumbnail failure');
+              },
+            },
+            {
+              workspaceId: WID_A,
+              projectId: PID_A,
+              versionId: VID_A,
+              revision: REV_1,
+              compositionPath: 'index.html',
+              cacheKey: 'egress-thumb-test',
+              timeSec: 0,
+              width: 320,
+              height: 180,
+            },
+          ),
+        /simulated thumbnail failure/,
+      );
+      await assert.rejects(() => probeHttpStatus(thumbProxyUrl), 'Egress guard proxy must close even when render_thumbnail fails');
     } finally {
       await rm(tmpBase, { recursive: true, force: true });
     }

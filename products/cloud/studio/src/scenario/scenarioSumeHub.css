@@ -4,7 +4,7 @@
 
 :where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"])) .om-ads-hub-shell,
 :where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"])) .om-ads-framer-hub {
-  background: var(--motion-canvas);
+  background: var(--motion-bg);
 }
 
 /* Seamless obsidian sidebar & collapsed top bar pairing when Ads Studio Hub is active in dark mode */
@@ -12,7 +12,7 @@
   .om-app-shell-body:has(.om-ads-framer-hub[data-active="true"]),
 :where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"]))
   .om-app-shell-body:has(.om-ads-framer-hub[data-active="true"]) .om-app-stage {
-  background: var(--motion-canvas);
+  background: var(--motion-bg);
 }
 
 /* Float collapsed top bar seamlessly over the ambient wash so the glow flows uninterrupted from y=0 */
@@ -66,10 +66,10 @@
 }
 
 :where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"])) .om-fr-hero--sume {
-  background: var(--motion-canvas);
+  background: var(--motion-bg);
 }
 
-/* Plan A: Product-Aware Dynamic Studio Ambient Wash (Gaussian-Eased Radial Gradients + Monochrome Dither) */
+/* Shared studio overhead skylight (aligned with Design, Motion, and Game Studios) */
 .om-sume-ambient-stage {
   position: absolute;
   inset: 0;
@@ -79,156 +79,45 @@
   isolation: isolate;
 }
 
-/* Subtle zenith overhead softbox (smooth Gaussian falloff, zero blur downsampling) */
-.om-sume-ambient-stage::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  background: radial-gradient(
-    ellipse 62% 44% at 50% 0%,
-    color-mix(in srgb, var(--motion-neutral-n0) 3.6%, transparent) 0%,
-    color-mix(in srgb, var(--motion-neutral-n0) 3.1%, transparent) 14%,
-    color-mix(in srgb, var(--motion-neutral-n0) 2.4%, transparent) 28%,
-    color-mix(in srgb, var(--motion-neutral-n0) 1.5%, transparent) 44%,
-    color-mix(in srgb, var(--motion-neutral-n0) 0.8%, transparent) 60%,
-    color-mix(in srgb, var(--motion-neutral-n0) 0.3%, transparent) 76%,
-    transparent 92%
-  );
-}
+@media (forced-colors: none) {
+  .om-sume-ambient-stage::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    --studio-overhead-light:
+      radial-gradient(
+        ellipse 66% 62% at 50% -10%,
+        color-mix(in srgb, var(--motion-creation-home-video-glow) 13%, transparent) 0%,
+        color-mix(in srgb, var(--motion-creation-home-video-glow) 5%, transparent) 42%,
+        transparent 78%
+      ),
+      radial-gradient(
+        ellipse 48% 46% at 38% 0%,
+        color-mix(in srgb, var(--motion-creative-video) 7%, transparent) 0%,
+        color-mix(in srgb, var(--motion-creative-video) 2.5%, transparent) 46%,
+        transparent 76%
+      );
+    background-image:
+      linear-gradient(to bottom, transparent, var(--motion-bg) 61%),
+      var(--studio-overhead-light);
+    background-size: 100% min(100dvh, 620px);
+    background-repeat: no-repeat;
+  }
 
-/* Pure-monochrome fine filmic dither masked to the glow zone (breaks 8-bit banding without lifting var(--motion-canvas)) */
-.om-sume-ambient-stage::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  opacity: 0;
-  mix-blend-mode: overlay;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.25' numOctaves='1' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-size: 140px 140px;
-  -webkit-mask-image: radial-gradient(
-    ellipse 72% 68% at 50% 32%,
-    var(--motion-yearend-arcade-shadow) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-shadow) 72%, transparent) 56%,
-    transparent 96%
-  );
-  mask-image: radial-gradient(
-    ellipse 72% 68% at 50% 32%,
-    var(--motion-yearend-arcade-shadow) 0%,
-    color-mix(in srgb, var(--motion-yearend-arcade-shadow) 72%, transparent) 56%,
-    transparent 96%
-  );
-}
-
-:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"])) .om-sume-ambient-stage::after {
-  opacity: 0.10;
-}
-
-.om-sume-ambient-wash {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  opacity: 0;
-  transition: opacity 950ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: opacity;
-}
-
-.om-sume-ambient-wash[data-active="true"] {
-  opacity: 0;
-}
-
-:where([data-motion-ui][data-theme="dark"], [data-motion-ui][data-motion-studio]:not([data-theme="paper"])) .om-sume-ambient-wash[data-active="true"] {
-  opacity: 1;
-}
-
-/* Case 1 · White Musk: Glacial Aqua Mist (Dark mode obsidian glow) */
-.om-sume-ambient-wash--aqua {
-  background:
-    radial-gradient(
-      ellipse 44% 38% at 54% 34%,
-      color-mix(in srgb, var(--motion-accent) 4.4%, transparent) 0%,
-      color-mix(in srgb, var(--motion-accent) 3.6%, transparent) 18%,
-      color-mix(in srgb, var(--motion-accent) 2.5%, transparent) 36%,
-      color-mix(in srgb, var(--motion-accent) 1.4%, transparent) 54%,
-      color-mix(in srgb, var(--motion-accent) 0.5%, transparent) 72%,
-      transparent 92%
-    ),
-    radial-gradient(
-      ellipse 52% 52% at 49% 28%,
-      color-mix(in srgb, var(--motion-creative-agent) 10.5%, transparent) 0%,
-      color-mix(in srgb, var(--motion-creative-agent) 9.8%, transparent) 9%,
-      color-mix(in srgb, var(--motion-creative-agent) 8.4%, transparent) 18%,
-      color-mix(in srgb, var(--motion-creative-agent) 6.7%, transparent) 27%,
-      color-mix(in srgb, var(--motion-creative-agent) 4.9%, transparent) 36%,
-      color-mix(in srgb, var(--motion-creative-agent) 3.4%, transparent) 45%,
-      color-mix(in srgb, var(--motion-creative-agent) 2.1%, transparent) 54%,
-      color-mix(in srgb, var(--motion-creative-agent) 1.2%, transparent) 63%,
-      color-mix(in srgb, var(--motion-creative-agent) 0.6%, transparent) 72%,
-      color-mix(in srgb, var(--motion-creative-agent) 0.2%, transparent) 82%,
-      transparent 94%
-    );
-}
-
-/* Case 2 · B&O Beoplay H100: Cool Silver-Indigo Acoustic Glow (Dark mode) */
-.om-sume-ambient-wash--gold {
-  background:
-    radial-gradient(
-      ellipse 44% 38% at 54% 34%,
-      color-mix(in srgb, var(--motion-accent) 4.8%, transparent) 0%,
-      color-mix(in srgb, var(--motion-accent) 3.9%, transparent) 18%,
-      color-mix(in srgb, var(--motion-accent) 2.7%, transparent) 36%,
-      color-mix(in srgb, var(--motion-accent) 1.5%, transparent) 54%,
-      color-mix(in srgb, var(--motion-accent) 0.5%, transparent) 72%,
-      transparent 92%
-    ),
-    radial-gradient(
-      ellipse 52% 52% at 49% 28%,
-      color-mix(in srgb, var(--motion-creative-video) 11.5%, transparent) 0%,
-      color-mix(in srgb, var(--motion-creative-video) 10.7%, transparent) 9%,
-      color-mix(in srgb, var(--motion-creative-video) 9.2%, transparent) 18%,
-      color-mix(in srgb, var(--motion-creative-video) 7.4%, transparent) 27%,
-      color-mix(in srgb, var(--motion-creative-video) 5.4%, transparent) 36%,
-      color-mix(in srgb, var(--motion-creative-video) 3.7%, transparent) 45%,
-      color-mix(in srgb, var(--motion-creative-video) 2.3%, transparent) 54%,
-      color-mix(in srgb, var(--motion-creative-video) 1.3%, transparent) 63%,
-      color-mix(in srgb, var(--motion-creative-video) 0.6%, transparent) 72%,
-      color-mix(in srgb, var(--motion-creative-video) 0.2%, transparent) 82%,
-      transparent 94%
-    );
-}
-
-/* Case 3 · Atelier NŌM Jacket: Terracotta Burgundy Editorial Glow (Dark mode) */
-.om-sume-ambient-wash--linen {
-  background:
-    radial-gradient(
-      ellipse 44% 38% at 54% 34%,
-      color-mix(in srgb, var(--motion-accent) 4.6%, transparent) 0%,
-      color-mix(in srgb, var(--motion-accent) 3.7%, transparent) 18%,
-      color-mix(in srgb, var(--motion-accent) 2.6%, transparent) 36%,
-      color-mix(in srgb, var(--motion-accent) 1.4%, transparent) 54%,
-      color-mix(in srgb, var(--motion-accent) 0.5%, transparent) 72%,
-      transparent 92%
-    ),
-    radial-gradient(
-      ellipse 52% 52% at 49% 28%,
-      color-mix(in srgb, var(--motion-black-friday-artwork) 10.8%, transparent) 0%,
-      color-mix(in srgb, var(--motion-black-friday-artwork) 10%, transparent) 9%,
-      color-mix(in srgb, var(--motion-black-friday-artwork) 8.6%, transparent) 18%,
-      color-mix(in srgb, var(--motion-black-friday-artwork) 6.9%, transparent) 27%,
-      color-mix(in srgb, var(--motion-black-friday-artwork) 5.1%, transparent) 36%,
-      color-mix(in srgb, var(--motion-black-friday-artwork) 3.5%, transparent) 45%,
-      color-mix(in srgb, var(--motion-black-friday-artwork) 2.2%, transparent) 54%,
-      color-mix(in srgb, var(--motion-black-friday-artwork) 1.3%, transparent) 63%,
-      color-mix(in srgb, var(--motion-black-friday-artwork) 0.6%, transparent) 72%,
-      color-mix(in srgb, var(--motion-black-friday-artwork) 0.2%, transparent) 82%,
-      transparent 94%
-    );
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .om-sume-ambient-wash {
-    transition: none;
+  :root:is([data-theme="paper"], [data-theme="light"]) .om-sume-ambient-stage::before {
+    --studio-overhead-light:
+      radial-gradient(
+        ellipse 66% 62% at 50% -10%,
+        color-mix(in srgb, var(--motion-creation-home-video-glow) 18%, transparent) 0%,
+        color-mix(in srgb, var(--motion-creation-home-video-glow) 6%, transparent) 44%,
+        transparent 78%
+      ),
+      radial-gradient(
+        ellipse 48% 46% at 38% 0%,
+        color-mix(in srgb, var(--motion-creative-video) 6%, transparent) 0%,
+        transparent 74%
+      );
   }
 }
 

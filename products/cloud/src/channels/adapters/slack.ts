@@ -1,6 +1,7 @@
 import { chunkChannelText, type ChannelBotIdentity, type ChannelTestResult } from '../../../shared/channels.ts';
 import { OPENDESIGN_BRAND } from '../brand.ts';
 import { fetchWithRetryAfter } from '../crypto.ts';
+import { classifyPermanentGatewayCredentialError } from '../observability.ts';
 import type {
   ActiveChannelTransport,
   AdapterInboundCallbacks,
@@ -33,6 +34,9 @@ function formatSlackEndpointError(
   status: number,
 ): string {
   const trimmed = errorCode?.trim();
+  if (status === 408 || status === 429 || status >= 500) {
+    return trimmed || `Slack API failed (${status})`;
+  }
   if (trimmed && SLACK_AUTH_ERROR_CODES.has(trimmed.toLowerCase())) {
     return `Slack ${tokenKind} error (${endpoint}): ${trimmed}`;
   }
@@ -335,9 +339,11 @@ export const slackAdapter: ChannelAdapter = {
           error?: string;
         };
         if (!openRes.ok || !openData.ok || !openData.url) {
-          throw new Error(
+          const openErr = new Error(
             formatSlackEndpointError('apps.connections.open', 'App Token', openData.error, openRes.status),
-          );
+          ) as Error & { status?: number };
+          openErr.status = openRes.status;
+          throw openErr;
         }
         if (stopped || options?.signal?.aborted) return;
 
@@ -450,7 +456,27 @@ export const slackAdapter: ChannelAdapter = {
         });
       } catch (error) {
         if (stopped || options?.signal?.aborted) return;
-        await callbacks.onStatus?.('error', error instanceof Error ? error.message : 'Slack Socket Mode failed');
+        const msg = error instanceof Error ? error.message : 'Slack Socket Mode failed';
+        const httpStatus =
+          error && typeof error === 'object' && typeof (error as { status?: unknown }).status === 'number'
+            ? (error as { status: number }).status
+            : undefined;
+        const permanentCredErr = classifyPermanentGatewayCredentialError(error, {
+          platform: 'slack',
+          httpStatus,
+        });
+        if (permanentCredErr) {
+          stopped = true;
+          await callbacks.onStatus?.('error', msg, undefined, {
+            ...(httpStatus !== undefined ? { httpStatus } : {}),
+            permanentCredentialError: permanentCredErr,
+          });
+          return;
+        }
+        await callbacks.onStatus?.('error', msg, undefined, {
+          ...(httpStatus !== undefined ? { httpStatus } : {}),
+          permanentCredentialError: null,
+        });
         reconnectTimer = setTimeout(() => {
           void connect();
         }, backoffMs);

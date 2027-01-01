@@ -25,7 +25,7 @@ export function imageModelLabel(model: Model) {
 }
 export function imageModelBadge(model: Model) {
   if (model.modality === 'video') return videoModelBadge(model);
-  return ['New', 'New', 'Popular', 'Popular', 'Popular'][familyIndex(model)];
+  return (['New', 'New', 'Popular', 'Popular', 'Popular'] as const)[familyIndex(model)];
 }
 export function isOpenDesignProvider(providerId: string) {
   return providerId === 'account' || providerId === 'opendesign';

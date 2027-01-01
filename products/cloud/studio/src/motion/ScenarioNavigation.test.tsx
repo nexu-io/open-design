@@ -200,7 +200,7 @@ it('opens Super Agent creation modes and launches game creation from the navigat
   const cards = [...menu.querySelectorAll<HTMLButtonElement>('.om-scene-tile')];
   const more = [...menu.querySelectorAll<HTMLButtonElement>('.om-agent-nav-list button')];
   expect(cards.map(card => card.querySelector('strong')?.textContent)).toEqual(['Build a game', 'Generate image', 'Generate video', 'Create audio']);
-  expect(cards[0].querySelector('[data-nav-badge="New"]')?.textContent).toBe('New');
+  expect(cards[0].querySelector('[data-nav-badge="NEW"]')?.textContent).toBe('NEW');
   expect(more.map(row => row.textContent)).toEqual(['Coding', 'Cinema Video', 'Create slides', 'Build a website']);
   await act(async () => cards[2].click());
   expect(props.onOpenAgentStart).toHaveBeenLastCalledWith('motion');
@@ -214,7 +214,7 @@ it('opens Super Agent creation modes and launches game creation from the navigat
 
   await act(async () => trigger.click());
   const spotlight = document.querySelector<HTMLButtonElement>('.om-creative-menu-agent .om-audio-menu-spotlight')!;
-  expect(spotlight.querySelector('[data-nav-badge="New"]')?.textContent).toBe('New');
+  expect(spotlight.querySelector('[data-nav-badge="NEW"]')?.textContent).toBe('NEW');
   expect(spotlight.querySelector('strong')?.textContent).toBe('Build a minigame in minutes');
   await act(async () => spotlight.click());
   expect(props.onOpenAgentStart).toHaveBeenLastCalledWith('game');
@@ -254,6 +254,7 @@ it('lists the four active cloud studios in the collapsed Studios flyout without 
     expect(buttons.find(btn => btn.textContent?.includes(studio)), studio).toBeTruthy();
   }
   const flyoutMotion = buttons.find(btn => btn.textContent?.includes('Motion Studio'))!;
+  expect(flyoutMotion.querySelector('[data-nav-badge]')).toBeNull();
   await act(async () => flyoutMotion.click());
   expect(props.onChooseStudio).toHaveBeenCalledWith(expect.objectContaining({ id: 'motion' }));
 });
@@ -311,12 +312,17 @@ it('localizes workspace studios without duplicate media shortcuts in the sidebar
     });
     const sections = [...container.querySelectorAll<HTMLElement>('.om-app-sidebar-section[role="group"]')];
     expect(sections, locale).toHaveLength(1);
+    const filmBadge = sections[0].querySelector('[data-studio="tv"] [data-nav-badge="NEW"]')!;
+    const odiBadge = container.querySelector('.om-app-sidebar-odi [data-nav-badge="NEW"]')!;
+    expect(filmBadge.className).toBe(odiBadge.className);
+    expect(filmBadge.getAttribute('data-size')).toBe(odiBadge.getAttribute('data-size'));
+    expect(filmBadge.hasAttribute('data-entrance')).toBe(false);
     const studiosLabels = [...sections[0].querySelectorAll<HTMLElement>('.om-app-sidebar-item-label')].map(el => el.textContent?.trim());
     expect(studiosLabels, locale).toEqual([...expectedStudios]);
     expect(container.querySelector('.om-app-sidebar-nav [data-modality]'), locale).toBeNull();
     expect(container.querySelector('.om-app-sidebar-nav + .om-app-sidebar-tasks'), locale).not.toBeNull();
     expect(
-      [...sections[0].querySelectorAll('[data-badge]')].map(node => [node.getAttribute('data-studio'), node.getAttribute('data-badge')]),
+      [...sections[0].querySelectorAll('[data-nav-badge]')].map(node => [node.closest('[data-studio]')?.getAttribute('data-studio'), node.textContent]),
       locale,
     ).toEqual([['tv', 'NEW']]);
   }

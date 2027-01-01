@@ -1,7 +1,7 @@
 import type { VelaBlock } from './vela-preflight.ts';
 import { type ReferenceUpload } from './vela-reference.ts';
 import { signupGrantImageModel, NB3_LITE_MODEL, signupGrantState, signupUsageState, type SignupGrant } from '../../shared/signup-grant.ts';
-import { SETTLED_AUDIO_MESSAGE, type GatewayStatus, type Modality, type Model } from '../../shared/gateway.ts';
+import { isMediaValidation422, MEDIA_VALIDATION_CODES, SETTLED_AUDIO_MESSAGE, type GatewayStatus, type Modality, type Model } from '../../shared/gateway.ts';
 import type { ObservedRemoteMediaTask, SuperAgentLiveMediaRemoteEndpoint } from '../../shared/live-media-types.ts';
 import { BILLING_ATTENTION_ERROR_CODES, CONCURRENCY_GATE_ERROR_CODES } from '../../shared/monetization-gate.ts';
 import { mcpAccountRecoveryUrl } from '../../shared/product-identity.ts';
@@ -316,6 +316,7 @@ export class MissingSignupOptionsError extends GatewayError {}
 
 export function normalizeGatewayErrorCode(code: string): string {
   const normalized = code.toLowerCase();
+  if (MEDIA_VALIDATION_CODES.has(normalized)) return 'invalid_request';
   if (['insufficient_credits', 'credits_exhausted', 'balance_low', 'payment_required'].includes(normalized)) return 'insufficient_balance';
   if (BILLING_ATTENTION_ERROR_CODES.has(normalized)) return 'billing_past_due';
   if (['rate_limit_exceeded', 'upstream_rate_limited', 'too_many_requests'].includes(normalized)) return 'rate_limited';
@@ -330,7 +331,8 @@ export function classifyGatewayError(
     status,
     retryable,
     retryAfterMs,
-  }: { rawCode?: string; status?: number; retryable?: boolean; retryAfterMs?: number },
+    validationMessage,
+  }: { rawCode?: string; status?: number; retryable?: boolean; retryAfterMs?: number; validationMessage?: string },
   fallbackCode?: string,
 ): GatewayTaskError {
   const upstreamCode = rawCode ?? (status !== undefined ? `http_${status}` : undefined);
@@ -352,6 +354,14 @@ export function classifyGatewayError(
     )
   ) {
     code = 'rate_limited';
+  }
+  if (code === 'invalid_request' || (status === 400 && !code) || isMediaValidation422(status, code)) {
+    return {
+      code: 'invalid_request', message: validationMessage ?? GATEWAY_ERROR_MESSAGES.invalid_request,
+      // A retryable 400 is not a definitive rejection that permits changing a paid video request.
+      // The queue still excludes invalid_request, and confirmed 422s remain terminal.
+      retryable: status === 400 && retryable === true, outcomeUnknown, upstreamCode,
+    };
   }
   code ??= defaultGatewayErrorCode(status);
   const validRetryAfterMs =

@@ -934,4 +934,135 @@ describe('HtmlCommunityDetailModal', () => {
     expect(asidePopover).not.toBeNull();
     expect(asidePopover!.querySelector<HTMLInputElement>('.om-html-detail-share-url-input')?.value).toBe('https://open-design.app/artifact/item-1?ref=alice');
   });
+
+  it('normalizes public sandbox preview shareUrl to /studio/html-explore/{slug} under merged public base', async () => {
+    const { createPublicBase, renderPublicBaseMeta, resetPublicBaseCache } = await import('../../../../shared/public-base');
+    document.head.insertAdjacentHTML(
+      'beforeend',
+      renderPublicBaseMeta(createPublicBase({
+        origin: window.location.origin,
+        pagePrefix: '/studio',
+        apiPrefix: '/studio',
+        authPrefix: '/studio',
+        assetPrefix: '/studio',
+      })),
+    );
+    resetPublicBaseCache();
+    try {
+      const work = {
+        ...SAMPLE_ITEMS[0]!,
+        id: 'item-sandbox',
+        title: 'Fluted Glass Toy',
+        slug: 'fluted-glass-toy',
+        visibility: 'public' as const,
+        moderationStatus: 'approved' as const,
+        shareUrl: 'https://preview.open-design.ai/share/html/fluted-glass-toy/',
+        previewUrl: 'https://preview.open-design.ai/share/html/fluted-glass-toy/',
+      };
+      vi.mocked(htmlCommunityClient.fetchItem).mockResolvedValue({
+        item: work,
+        comments: [],
+        related: [],
+        viewer: { liked: false, bookmarked: false },
+      });
+
+      const root = createRoot(container);
+      await act(async () => {
+        root.render(
+          <I18nProvider locale="en">
+            <HtmlCommunityLayout.Provider value="workspace">
+              <HtmlCommunityDetailModal
+                itemId={work.id}
+                poolItems={[work]}
+                onClose={() => {}}
+                onRemix={() => {}}
+                onItemUpdated={() => {}}
+                onSelectTopic={() => {}}
+              />
+            </HtmlCommunityLayout.Provider>
+          </I18nProvider>,
+        );
+        await flushMicrotasks();
+      });
+
+      const shareBtn = document.body.querySelector<HTMLButtonElement>('[data-action="share"] button');
+      expect(shareBtn).not.toBeNull();
+      await act(async () => {
+        shareBtn!.click();
+        await flushMicrotasks();
+      });
+
+      const popover = document.body.querySelector('.om-html-detail-share-popover');
+      expect(popover).not.toBeNull();
+      expect(popover!.querySelector<HTMLInputElement>('.om-html-detail-share-url-input')?.value).toBe(
+        `${window.location.origin}/studio/html-explore/fluted-glass-toy?ref=alice`,
+      );
+      const shareXLink = popover!.querySelector<HTMLAnchorElement>('a.om-html-detail-share-action-btn');
+      expect(new URL(shareXLink!.href).searchParams.get('url')).toBe(
+        `${window.location.origin}/studio/html-explore/fluted-glass-toy`,
+      );
+
+      await act(async () => {
+        root.unmount();
+      });
+
+      // External curated links whose query string happens to contain /share/html/ must stay untouched.
+      const externalCurated = {
+        ...SAMPLE_ITEMS[0]!,
+        id: 'item-external-query',
+        title: 'External Curated Demo',
+        slug: 'external-curated-demo',
+        sourceKind: 'open-source' as const,
+        visibility: 'public' as const,
+        moderationStatus: 'approved' as const,
+        shareUrl: 'https://example.org/?path=/share/html/demo/',
+        previewUrl: 'https://example.org/?path=/share/html/demo/',
+      };
+      vi.mocked(htmlCommunityClient.fetchItem).mockResolvedValue({
+        item: externalCurated,
+        comments: [],
+        related: [],
+        viewer: { liked: false, bookmarked: false },
+      });
+
+      const root2 = createRoot(container);
+      await act(async () => {
+        root2.render(
+          <I18nProvider locale="en">
+            <HtmlCommunityLayout.Provider value="workspace">
+              <HtmlCommunityDetailModal
+                itemId={externalCurated.id}
+                poolItems={[externalCurated]}
+                onClose={() => {}}
+                onRemix={() => {}}
+                onItemUpdated={() => {}}
+                onSelectTopic={() => {}}
+              />
+            </HtmlCommunityLayout.Provider>
+          </I18nProvider>,
+        );
+        await flushMicrotasks();
+      });
+
+      const shareBtn2 = document.body.querySelector<HTMLButtonElement>('[data-action="share"] button');
+      expect(shareBtn2).not.toBeNull();
+      await act(async () => {
+        shareBtn2!.click();
+        await flushMicrotasks();
+      });
+
+      const popover2 = document.body.querySelector('.om-html-detail-share-popover');
+      expect(popover2).not.toBeNull();
+      expect(popover2!.querySelector<HTMLInputElement>('.om-html-detail-share-url-input')?.value).toBe(
+        'https://example.org/?path=%2Fshare%2Fhtml%2Fdemo%2F&ref=alice',
+      );
+
+      await act(async () => {
+        root2.unmount();
+      });
+    } finally {
+      document.head.querySelectorAll('meta[name="od-public-base"]').forEach(node => node.remove());
+      resetPublicBaseCache();
+    }
+  });
 });

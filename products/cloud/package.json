@@ -126,6 +126,7 @@
     "quickjs-emscripten-core": "0.32.0",
     "sharp": "0.35.5",
     "three": "0.183.2",
+    "tldts": "7.4.19",
     "zod": "4.6.7"
   },
   "optionalDependencies": {

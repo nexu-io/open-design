@@ -1003,6 +1003,16 @@ export function preparePilotMotionOperation(
   switch (name) {
     case 'opendesign_project_read': {
       const action = String(input.action ?? '');
+      // Export status waits are capped at 20s by the service, leaving 10s headroom under Pilot's 30s MCP timeout.
+      const { waitMs } = input;
+      if (waitMs !== undefined) {
+        if (typeof waitMs !== 'number' || !Number.isSafeInteger(waitMs) || waitMs < 0) {
+          throw new ToolInputError('waitMs must be a non-negative integer.', 'waitMs', 'invalid_format');
+        }
+        if (waitMs > 0 && (action !== 'get' || typeof input.exportJobId !== 'string' || !input.exportJobId.trim())) {
+          throw new ToolInputError('Positive waitMs requires action=get and exportJobId.', 'waitMs', 'invalid_combination');
+        }
+      }
       if (action === 'list') {
         if (input.projectId !== undefined) {
           throw new ToolInputError(
@@ -1063,7 +1073,7 @@ export function preparePilotMotionOperation(
         return {
           write: false,
           scopes: ['projects:read'],
-          async execute(auth, ports) {
+          async execute(auth, ports, _boundSessionId, meta) {
             if (!ports.projects) {
               throw new CloudError('SERVICE_UNAVAILABLE', 'Project service is not wired', { status: 503, applied: false });
             }
@@ -1072,8 +1082,9 @@ export function preparePilotMotionOperation(
               ...(typeof input.sessionId === 'string' ? { sessionId: input.sessionId } : {}),
               ...(typeof input.workId === 'string' ? { workId: input.workId } : {}),
               ...(typeof input.exportJobId === 'string' ? { exportJobId: input.exportJobId } : {}),
+              ...(waitMs ? { waitMs } : {}),
               ...(typeof input.expectedRevision === 'string' ? { expectedRevision: input.expectedRevision } : {}),
-            });
+            }, meta);
             return 'inlineWork' in res
               ? { studio: 'motion', ...res }
               : { ...res, studio: 'motion', filePolicy: motionSpec.filePolicy };
@@ -1150,10 +1161,22 @@ export function preparePilotMotionOperation(
           if (!ports.projects) {
             throw new CloudError('SERVICE_UNAVAILABLE', 'Project service is not wired', { status: 503, applied: false });
           }
-          const inspected = await ports.projects.getProject(auth, { projectId, inspect });
+          if (verifier === 'lint') {
+            if (!ports.projects.lintProject) {
+              throw new CloudError('SERVICE_UNAVAILABLE', 'Motion lint is not wired', { status: 503, applied: false });
+            }
+            // An omitted path checks the entire project, including sub-compositions.
+            const lint = await ports.projects.lintProject(auth, {
+              projectId,
+              ...(inspect.compositionPath ? { compositionPath: inspect.compositionPath } : {}),
+            });
+            return { studio: 'motion', verifier, ...lint };
+          }
+          const inspected = await ports.projects.getProject(auth, {
+            projectId, inspect: { compositionPath: 'index.html', ...inspect },
+          });
           return {
             studio: 'motion',
-            projectId,
             verifier,
             ok: true,
             ...inspected,

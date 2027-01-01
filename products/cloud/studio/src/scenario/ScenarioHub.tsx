@@ -649,11 +649,7 @@ export function ScenarioHub({
         aria-label={t('Marketing Studio')}
       >
         <header className="om-fr-hero om-fr-hero--sume" data-track={verticalTrack} data-hero-case={activeHeroCaseId}>
-          <div className="om-sume-ambient-stage" aria-hidden="true">
-            <span className="om-sume-ambient-wash om-sume-ambient-wash--aqua" data-active={activeHeroCaseId === 'white-musk' ? 'true' : undefined} />
-            <span className="om-sume-ambient-wash om-sume-ambient-wash--gold" data-active={activeHeroCaseId === 'bo-h100' ? 'true' : undefined} />
-            <span className="om-sume-ambient-wash om-sume-ambient-wash--linen" data-active={activeHeroCaseId === 'atelier-nom-jacket' ? 'true' : undefined} />
-          </div>
+          <div className="om-sume-ambient-stage" aria-hidden="true" />
           {workflowsEnabled && !cloudGuest && (
             <div className="om-sume-topbar-float">
               <AdsHubCampaignMenu
