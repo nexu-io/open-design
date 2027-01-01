@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
-import { Worker } from 'node:worker_threads';
+import { MessageChannel, Worker } from 'node:worker_threads';
 import { isTextProjectPath } from '../../shared/project-validation.ts';
 import { projectLintDuration } from '../../src/observability/metrics.ts';
+import { ArchiveBudget } from '../../src/services/archive-budget.ts';
 import { assembleBuiltinTemplate, projectDefinitions } from '../../src/services/builtin-template-source.ts';
 import { lintProjectInMemory } from '../../src/studio/engine/lint-project.ts';
 import { createLintRunner, runProjectLint } from '../../src/studio/engine/lint-runner.ts';
+import { createLintReader } from '../../src/studio/engine/lint-worker.ts';
 import { InMemoryVirtualProject } from '../../src/studio/virtual-project-store.ts';
 
 function project(id: string, html = `<html><img src="${id}.png"><script src="code"></script><script src="code"></script></html>`) {
@@ -53,6 +55,51 @@ it('lints a large inline array with many simultaneously live syntax nodes', asyn
   assert.equal(result.results.length, 1);
   assert.equal(result.blocksRender, false);
   assert.equal(result.errorCount, 0);
+});
+
+it('returns null for files without media metadata and preserves zero duration and codec', () => {
+  const { port1, port2 } = new MessageChannel();
+  try {
+    const reader = createLintReader({
+      files: [{ path: 'index.html' }, { path: 'silent.mp4', durationSec: 0 }, { path: 'clip.mp4', codec: 'hevc' }],
+      port: port1, ready: new Int32Array(new SharedArrayBuffer(4)),
+    });
+    assert.equal(reader.getBlobMetadata('index.html'), null);
+    assert.equal(reader.getBlobMetadata('missing.mp4'), null);
+    assert.equal(reader.getBlobMetadata('silent.mp4')?.durationSec, 0);
+    assert.equal(reader.getBlobMetadata('clip.mp4')?.codec, 'hevc');
+  } finally {
+    port1.close();
+    port2.close();
+  }
+});
+
+it('lets export run past 30 seconds while interactive waiters still time out', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const run = createLintRunner();
+  const snapshot = project('export');
+  const started = Promise.withResolvers<void>();
+  t.mock.method(snapshot, 'readText', () => { started.resolve(); return '<html></html>'; });
+  const exporting = new ArchiveBudget(1).run(1, undefined, signal => run.archive(snapshot, signal));
+  await started.promise;
+  const waiting = run(async () => assert.fail('waiter should expire'));
+  t.mock.timers.tick(30_001);
+  await Promise.all([exporting, assert.rejects(waiting, { outcome: 'timeout' })]);
+});
+
+it('stops export execution at the original archive deadline', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const run = createLintRunner();
+  const snapshot = project('export');
+  const started = Promise.withResolvers<void>();
+  t.mock.method(snapshot, 'readText', () => { started.resolve(); return '<html></html>'; });
+  const exporting = new ArchiveBudget(1).run(1, undefined, signal => {
+    t.mock.timers.tick(590_000);
+    return run.archive(snapshot, signal);
+  });
+  await started.promise;
+  t.mock.timers.tick(10_001);
+  await assert.rejects(exporting, /Archive processing timed out/);
 });
 
 it('cancels a stalled blob read when worker execution times out', async t => {

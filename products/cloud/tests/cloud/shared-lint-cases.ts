@@ -7,6 +7,7 @@ import { CloudError } from '../../src/contracts/errors.ts';
 import { createMcpDomainPorts } from '../../src/entrypoints/api.ts';
 import { preparePilotMotionOperation } from '../../src/mcp/pilot-motion-kernel.ts';
 import { formatErrorResult } from '../../src/mcp/tool-errors.ts';
+import { projectLintDuration } from '../../src/observability/metrics.ts';
 import { getBuiltinTemplateSource } from '../../src/services/builtin-template-source.ts';
 import { lintProjectInMemory } from '../../src/studio/engine/lint-project.ts';
 import { InMemoryVirtualProject } from '../../src/studio/virtual-project-store.ts';
@@ -70,7 +71,7 @@ export function registerSharedLintCases(createEnv: typeof createStudioTestEnv) {
     assert.ok(Array.isArray((await verify()).diagnostics));
   });
 
-  for (const stage of ['file index', 'cached Motion validation']) {
+  for (const stage of ['initial Motion lookup', 'file index', 'cached Motion validation']) {
     for (const outcome of ['aborted', 'timeout']) {
       it(`reports ${outcome} during a stalled ${stage}`, async t => {
         const { files, workspace, auth, projectId, verify, web } = await setup();
@@ -79,7 +80,9 @@ export function registerSharedLintCases(createEnv: typeof createStudioTestEnv) {
           started.resolve();
           return new Promise<never>(() => {});
         };
-        if (stage === 'file index') {
+        if (stage === 'initial Motion lookup') {
+          t.mock.method(workspace, 'getProject', stall);
+        } else if (stage === 'file index') {
           t.mock.method(files, 'listFiles', stall);
         } else {
           assert.equal((await web()).status, 200);
@@ -95,6 +98,80 @@ export function registerSharedLintCases(createEnv: typeof createStudioTestEnv) {
         await assert.rejects(Promise.race([pending, turn()]), { outcome });
       });
     }
+  }
+
+  it('expires idle results ten minutes after insertion even after a cache hit', async t => {
+    const { files, verify, web } = await setup();
+    const loads = t.mock.method(files, 'loadVirtualProject');
+    // Only advance timers. A lazy Date.now() check alone cannot release idle entries.
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    await verify();
+    t.mock.timers.tick(599_999);
+    assert.equal((await web()).status, 200);
+    assert.equal(loads.mock.callCount(), 1);
+    t.mock.timers.tick(1);
+    await Promise.all([verify(), verify()]);
+    assert.equal(loads.mock.callCount(), 2);
+  });
+
+  it('uses the current revision on repeated Motion hits with identical files', async t => {
+    const { files, pgClient, verify, web } = await setup();
+    const loads = t.mock.method(files, 'loadVirtualProject');
+    assert.equal((await web()).status, 200);
+    const revision = 'b'.repeat(64);
+    pgClient.rows('projects')[0].revision = revision;
+    for (let i = 0; i < 2; i++) assert.equal((await verify()).revision, revision);
+    assert.equal(loads.mock.callCount(), 1);
+  });
+
+  it('rejects an edit for the original caller but lets a later revision join identical work', async t => {
+    const { files, pgClient, verify } = await setup();
+    const started = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    const read = files.readTextBlob.bind(files);
+    const reads = t.mock.method(files, 'readTextBlob', async (...args: Parameters<typeof read>) => {
+      started.resolve();
+      await gate.promise;
+      return read(...args);
+    });
+    const original = assert.rejects(verify(), { code: 'VERSION_CONFLICT', status: 409 });
+    await started.promise;
+    const revision = 'c'.repeat(64);
+    pgClient.rows('projects')[0].revision = revision;
+    const follower = verify();
+    await turn();
+    gate.resolve();
+    await original;
+    assert.equal((await follower).revision, revision);
+    assert.equal((await verify()).revision, revision);
+    assert.equal(reads.mock.callCount(), 1);
+  });
+
+  for (const outcome of ['timeout', 'aborted']) {
+    it(`records ${outcome} when the last reader leaves during snapshot loading`, async t => {
+      const { files, verify } = await setup();
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const list = files.listFiles.bind(files);
+      t.mock.method(files, 'listFiles', (...args: Parameters<typeof list>) => {
+        t.mock.timers.tick(70_000);
+        return list(...args);
+      });
+      const started = Promise.withResolvers<void>();
+      t.mock.method(files, 'loadVirtualProject', () => {
+        started.resolve();
+        return new Promise<never>(() => {});
+      });
+      const observe = t.mock.method(projectLintDuration, 'observe');
+      const controller = new AbortController();
+      const pending = verify(undefined, controller.signal);
+      await started.promise;
+      if (outcome === 'timeout') t.mock.timers.tick(20_001);
+      else controller.abort();
+      await assert.rejects(pending, { outcome });
+      await turn();
+      assert.equal(observe.mock.callCount(), 1);
+      assert.partialDeepStrictEqual(observe.mock.calls[0].arguments[0], { outcome });
+    });
   }
 
   it('shares web and simultaneous Motion checks, validates every caller and misses after edits', async t => {

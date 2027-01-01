@@ -15,13 +15,16 @@ export type LintReply = { result: DisklessLintSummary } | { invalid?: string };
 // References need not have conventional extensions. Ask for text on first use
 // instead of cloning unrelated documents or guessing which paths lint follows.
 // Only the worker waits synchronously, preserving the engine's reader contract.
-function reader({ files, port, ready }: LintJob): LintReader {
+export function createLintReader({ files, port, ready }: LintJob): LintReader {
   const paths = new Map(files.map(file => [file.path, file]));
   const texts = new Map<string, string | null>();
   return {
     listFiles: () => files,
     exists: path => paths.has(normalizeVirtualPath(path)),
-    getBlobMetadata: path => paths.get(normalizeVirtualPath(path)) ?? null,
+    getBlobMetadata(path) {
+      const file = paths.get(normalizeVirtualPath(path));
+      return file && (file.durationSec != null || file.codec != null) ? file : null;
+    },
     readText(path) {
       const key = normalizeVirtualPath(path);
       if (!texts.has(key)) {
@@ -37,9 +40,9 @@ function reader({ files, port, ready }: LintJob): LintReader {
   };
 }
 
-parentPort!.on('message', async (job: LintJob) => {
+parentPort?.on('message', async (job: LintJob) => {
   try {
-    const result = await lintProjectInMemory(reader(job), { compositionPath: job.compositionPath });
+    const result = await lintProjectInMemory(createLintReader(job), { compositionPath: job.compositionPath });
     parentPort!.postMessage({ result } satisfies LintReply);
   } catch (error) {
     const invalid = error instanceof CloudError && error.code === 'INVALID_ARGUMENT' ? error.message : undefined;

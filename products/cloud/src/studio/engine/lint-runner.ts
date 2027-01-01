@@ -60,13 +60,17 @@ function monitorHeap(thread: Worker, exceeded: () => void) {
   return monitor;
 }
 
+function abortFailure(signal?: AbortSignal) {
+  return signal?.reason instanceof LintFailure ? signal.reason : new LintFailure('aborted');
+}
+
 // Storage may stall before a worker even receives its first message. Race
 // cancellation as well as forwarding it to readers that can stop upstream.
 export async function withLintDeadline<T>(load: (signal: AbortSignal) => Promise<T>, signal?: AbortSignal,
   timeoutMs = LINT_STAGE_TIMEOUT_MS) {
-  if (signal?.aborted) throw new LintFailure('aborted');
+  if (signal?.aborted) throw abortFailure(signal);
   const controller = new AbortController();
-  const abort = () => controller.abort(new LintFailure('aborted'));
+  const abort = () => controller.abort(abortFailure(signal));
   const timeout = setTimeout(() => controller.abort(new LintFailure('timeout')), timeoutMs);
   signal?.addEventListener('abort', abort, { once: true });
   try {
@@ -90,7 +94,7 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = LINT_ST
   // for export validation, using its existing archive deadline while waiting.
   let archiveQueued = false;
   async function acquire(signal: AbortSignal | undefined, archive: boolean) {
-    if (signal?.aborted) throw new LintFailure('aborted');
+    if (signal?.aborted) throw abortFailure(signal);
     if (!busy) {
       busy = true;
       return;
@@ -105,7 +109,7 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = LINT_ST
         if (archive) archiveQueued = false;
       };
       const next = () => { cleanup(); resolve(); };
-      const abort = () => { cleanup(); reject(new LintFailure('aborted')); };
+      const abort = () => { cleanup(); reject(abortFailure(signal)); };
       const timer = archive && signal ? undefined : setTimeout(() => { cleanup(); reject(new LintFailure('timeout')); }, timeoutMs);
       signal?.addEventListener('abort', abort, { once: true });
       queue.add(next);
@@ -124,7 +128,7 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = LINT_ST
     return worker;
   }
 
-  async function execute(project: LintSnapshot, compositionPath?: string, signal?: AbortSignal) {
+  async function execute(project: LintSnapshot, compositionPath: string | undefined, signal: AbortSignal | undefined, archive: boolean) {
     const thread = ensureWorker();
     thread.ref();
     const { port1, port2 } = new MessageChannel();
@@ -134,8 +138,9 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = LINT_ST
     try {
       return await new Promise<DisklessLintSummary>((resolve, reject) => {
         const fail = (outcome: Outcome) => reject(new LintFailure(outcome));
-        const abort = () => fail('aborted');
-        const timer = setTimeout(() => fail('timeout'), timeoutMs);
+        const abort = () => reject(abortFailure(signal));
+        // ArchiveBudget's signal covers both the queue and execution. Never restart its clock.
+        const timer = archive && signal ? undefined : setTimeout(() => fail('timeout'), timeoutMs);
         const crash = () => fail('crash');
         const monitor = monitorHeap(thread, () => fail('memory'));
         const error = (err: NodeJS.ErrnoException) => fail(err.code === 'ERR_WORKER_OUT_OF_MEMORY' ? 'memory' : 'crash');
@@ -190,15 +195,15 @@ export function createLintRunner(createWorker = startWorker, timeoutMs = LINT_ST
     try {
       await acquire(signal, archive);
       try {
-        if (signal?.aborted) throw new LintFailure('aborted');
+        if (signal?.aborted) throw abortFailure(signal);
         const project = await withLintDeadline(load, signal, timeoutMs);
-        if (signal?.aborted) throw new LintFailure('aborted');
+        if (signal?.aborted) throw abortFailure(signal);
         const files = project.listFiles();
         const size = files.reduce((n, file) => n + (file.isText ? file.sizeBytes : 0), 0);
         const count = listVirtualCompositions(files).length;
         bytes = size <= 262144 ? 'le256k' : size <= 1048576 ? 'le1m' : size <= 4194304 ? 'le4m' : 'gt4m';
         scenes = count <= 1 ? 'le1' : count <= 5 ? 'le5' : count <= 15 ? 'le15' : 'gt15';
-        const result = await execute(project, compositionPath, signal);
+        const result = await execute(project, compositionPath, signal, archive);
         outcome = 'success';
         return result;
       } finally {

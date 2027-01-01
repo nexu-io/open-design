@@ -2013,20 +2013,13 @@ export function createMcpDomainPorts(deps: {
         if (compositionPath && !/\.html?$/i.test(compositionPath)) {
           throw new CloudError('INVALID_ARGUMENT', 'Lint an HTML composition.', { status: 400 });
         }
-        const project = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
         const entry = await getProjectLint(deps.files, auth, projectId, {
           compositionPath, signal: meta?.signal,
-          async validate(revision) {
-            const current = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
-            if (revision !== project.revision || current.revision !== project.revision ||
-                current.currentVersionId !== project.currentVersionId) {
-              throw new CloudError('VERSION_CONFLICT', 'The project changed during lint. Read it again.', { status: 409 });
-            }
-          },
+          getProject: () => deps.workspace.getProject(auth, projectId, { allowTrashed: true }),
         });
         const lint = entry.motion();
         return {
-          projectId, revision: project.revision, currentVersionId: project.currentVersionId,
+          projectId, revision: entry.revision, currentVersionId: entry.currentVersionId,
           ...(compositionPath ? { compositionPath } : {}),
           ok: !lint.blocksRender, blocksRender: lint.blocksRender, skippedLibraryFiles: lint.skippedLibraryFiles,
           errors: lint.errorCount, warnings: lint.warningCount, diagnostics: lint.diagnostics,

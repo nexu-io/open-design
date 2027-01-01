@@ -6,7 +6,7 @@ import type { ProjectFilesService } from '../../services/project-files-service.t
 import { fileContentVersion } from '../etag.ts';
 import type { VirtualFileRecord } from '../virtual-project-store.ts';
 import type { DisklessLintSummary } from './lint-project.ts';
-import { LINT_STAGE_TIMEOUT_MS, LintFailure, runProjectLint, withLintDeadline } from './lint-runner.ts';
+import { LINT_STAGE_TIMEOUT_MS, runProjectLint, withLintDeadline } from './lint-runner.ts';
 
 // Keep the cached decoder independent of the loader's auth and project references.
 function motionReader(buffer: Buffer): Entry['motion'] {
@@ -31,25 +31,28 @@ interface Flight {
 
 // Share immutable response strings across both transports. Bound large reports
 // separately from the entry count, accounting for two bytes per UTF-16 unit.
-const cache = new Map<string, Entry>();
+const cache = new Map<string, { entry: Entry; expiresAt: number; timer: NodeJS.Timeout }>();
+// Match the preview document cache. Hits update LRU order without extending the TTL.
+const ttlMs = 10 * 60_000;
 const flights = new Map<string, Flight>();
 const maxBytes = 16 * 1024 * 1024;
 let cachedBytes = 0;
 
+function forget(key: string) {
+  const cached = cache.get(key);
+  if (!cached) return;
+  clearTimeout(cached.timer);
+  cache.delete(key);
+  cachedBytes -= cached.entry.bytes;
+}
+
 function remember(key: string, entry: Entry) {
-  if (entry.bytes > maxBytes) return;
-  const previous = cache.get(key);
-  if (previous) {
-    cache.delete(key);
-    cachedBytes -= previous.bytes;
-  }
-  cache.set(key, entry);
+  if (entry.bytes > maxBytes || cache.has(key)) return;
+  const timer = setTimeout(forget, ttlMs, key);
+  timer.unref();
+  cache.set(key, { entry, expiresAt: Date.now() + ttlMs, timer });
   cachedBytes += entry.bytes;
-  while (cache.size > 64 || cachedBytes > maxBytes) {
-    const [oldest, removed] = cache.entries().next().value!;
-    cache.delete(oldest);
-    cachedBytes -= removed.bytes;
-  }
+  while (cache.size > 64 || cachedBytes > maxBytes) forget(cache.keys().next().value!);
 }
 
 function fingerprint(files: readonly VirtualFileRecord[]) {
@@ -102,37 +105,50 @@ async function compute(files: ProjectFilesService, auth: AuthContext, projectId:
   };
 }
 
-async function join(key: string, flight: Flight, validate: (entry: Entry) => Promise<void>, signal?: AbortSignal) {
+async function join(key: string, flight: Flight, validate: (entry: Entry) => Promise<void>, signal: AbortSignal) {
   flight.readers++;
   const stop = Promise.withResolvers<never>();
-  const abort = () => stop.reject(new LintFailure('aborted'));
-  signal?.addEventListener('abort', abort, { once: true });
+  const abort = () => stop.reject(signal.reason);
+  signal.addEventListener('abort', abort, { once: true });
   try {
-    if (signal?.aborted) abort();
+    if (signal.aborted) abort();
     const entry = await Promise.race([flight.result, stop.promise]);
     await Promise.race([validate(entry), stop.promise]);
-    if (signal?.aborted) throw new LintFailure('aborted');
+    signal.throwIfAborted();
     remember(key, entry);
     return entry;
   } finally {
-    signal?.removeEventListener('abort', abort);
+    signal.removeEventListener('abort', abort);
     if (--flight.readers === 0 && flights.get(key) === flight) {
       flights.delete(key);
-      flight.controller.abort();
+      flight.controller.abort(signal.reason);
     }
   }
 }
 
 export async function getProjectLint(files: ProjectFilesService, auth: AuthContext, projectId: string,
-  options: { compositionPath?: string; signal?: AbortSignal; validate?: (revision: string) => Promise<void> } = {}) {
-  // Include the index and revision checks in each caller's overall budget
-  // for queueing, loading and execution, even when no worker is needed.
-  return withLintDeadline(signal => lookup(files, auth, projectId, signal, options.compositionPath, options.validate),
-    options.signal, 3 * LINT_STAGE_TIMEOUT_MS);
+  options: {
+    compositionPath?: string;
+    signal?: AbortSignal;
+    getProject?: () => Promise<{ revision: string; currentVersionId: string | null }>;
+  } = {}) {
+  // Include both Motion project reads and the file index in each caller's budget.
+  return withLintDeadline(async signal => {
+    const { getProject } = options;
+    const project = await getProject?.();
+    signal.throwIfAborted();
+    const entry = await lookup(files, auth, projectId, signal, options.compositionPath, async snapshotRevision => {
+      if (!getProject || !project) return;
+      const current = await getProject();
+      if ((snapshotRevision !== undefined && snapshotRevision !== project.revision) ||
+          current.revision !== project.revision || current.currentVersionId !== project.currentVersionId) changed();
+    });
+    return { ...entry, revision: project?.revision ?? entry.revision, currentVersionId: project?.currentVersionId ?? null };
+  }, options.signal, 3 * LINT_STAGE_TIMEOUT_MS);
 }
 
 async function lookup(files: ProjectFilesService, auth: AuthContext, projectId: string, signal: AbortSignal,
-  compositionPath?: string, validate?: (revision: string) => Promise<void>) {
+  compositionPath: string | undefined, validate: (snapshotRevision?: string) => Promise<void>) {
   // listFiles checks project access for every caller, including hits and followers.
   // A snapshot-only port has no authoritative index for a cache lookup.
   const index = await files.listFiles?.(auth, projectId);
@@ -140,19 +156,24 @@ async function lookup(files: ProjectFilesService, auth: AuthContext, projectId: 
   if (!index) {
     const entry = await compute(files, auth, projectId, compositionPath, undefined, signal);
     signal.throwIfAborted();
-    await validate?.(entry.revision);
+    await validate(entry.revision);
     return entry;
   }
   const digest = fingerprint(index);
   const key = JSON.stringify([auth.workspaceId, projectId, digest, compositionPath]);
   const cached = cache.get(key);
-  if (cached) {
-    await validate?.(cached.revision);
+  // Reused work can predate this caller's revision. The complete fingerprint
+  // establishes identical inputs. Validate the caller's own version on both sides.
+  if (cached && Date.now() < cached.expiresAt) {
+    cache.delete(key);
+    cache.set(key, cached);
+    await validate();
     signal.throwIfAborted();
-    remember(key, cached);
-    return cached;
+    return cached.entry;
   }
+  if (cached) forget(key);
   let flight = flights.get(key);
+  const joining = !!flight;
   if (!flight) {
     const controller = new AbortController();
     const result = compute(files, auth, projectId, compositionPath, digest, controller.signal);
@@ -163,6 +184,6 @@ async function lookup(files: ProjectFilesService, auth: AuthContext, projectId: 
     // Catch edits and metadata-only changes that landed while the worker ran.
     if (fingerprint(await files.listFiles(auth, projectId)) !== digest) changed();
     signal.throwIfAborted();
-    await validate?.(entry.revision);
+    await validate(joining ? undefined : entry.revision);
   }, signal);
 }
