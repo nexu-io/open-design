@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, it } from 'node:test';
 import { Hono } from 'hono';
 import { apiUrl, CLOUD_API_PREFIX } from '../../shared/api-paths.ts';
-import type { MediaThreadRecord } from '../../shared/media-threads.ts';
+import { appendMediaTurn, type MediaThreadRecord } from '../../shared/media-threads.ts';
 import { runtimeEnv } from '../../shared/runtime-env.ts';
 import type { AuthEnv } from '../../src/auth/middleware.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
@@ -67,6 +67,16 @@ function makeStubStore(): MediaThreadStore {
     },
   };
 }
+
+it('extends an interrupted image turn once without replacing later messages', () => {
+  const first = { kind: 'image' as const, scene: 'text-to-image', ids: ['one'] };
+  const followUp = { ...first, ids: ['other'] };
+  const finished = { ...first, ids: ['one', 'two', 'three', 'four'] };
+  const turns = appendMediaTurn([first, followUp], finished);
+  assert.deepEqual(turns, [finished, followUp]);
+  assert.deepEqual(appendMediaTurn(turns, first), turns);
+  assert.deepEqual(appendMediaTurn(turns, finished), turns);
+});
 
 describe('media-threads routes: auth, RBAC, and validation', () => {
   it('returns 401 when auth context is missing', async () => {

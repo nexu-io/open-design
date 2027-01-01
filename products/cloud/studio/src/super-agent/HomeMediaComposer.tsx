@@ -1,5 +1,6 @@
 import type { GenerationJob } from '../../../shared/gateway';
-import type { MediaTool } from '../composer/mediaThreads';
+import { resumedBatches, type BatchDelivery } from '../motion/useGuestStudioSignIn';
+import { mediaHash, type MediaTool } from '../composer/mediaThreads';
 import { asFramePair } from '../motion/homeMediaDraft';
 import { Button } from 'open-design-ui/button';
 import { type RefObject, useMemo, useRef, useState } from 'react';
@@ -113,11 +114,26 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
   // Verification replaces the media store. Deliver to its live callback with the tool used at submission.
   const onJobsRef = useRef(onJobs);
   onJobsRef.current = onJobs;
-  const receiveJobs = (jobs: GenerationJob[], submittedDraft?: AssetDraft) => {
+  const receiveJobs = (jobs: GenerationJob[], submittedDraft?: AssetDraft, delivery?: BatchDelivery) => {
+    const source = { kind, scene: editorScene, sound: audioTool?.id, previousIds: delivery?.previousIds };
+    if (delivery?.pending) {
+      const { pending } = delivery;
+      if (!pending.canDispatch() || resumedBatches.get(draftKey) !== pending) return;
+      onJobsRef.current?.(jobs, source);
+      // Opening the first result replaces Home with the thread's own composer.
+      if (!threadId && location.hash === mediaHash(jobs[0].id) && pending.canDispatch()) {
+        const nextKey = `media-${jobs[0].id}/${kind}/${toolId}`;
+        resumedBatches.delete(draftKey);
+        resumedBatches.set(nextKey, pending);
+        savePersistedStudioDraft(nextKey, submittedDraft);
+        clearPrefixDrafts();
+      }
+      return;
+    }
     const accepted = jobs.some(job => job.state !== 'failed' && job.state !== 'cancelled');
     if (!accepted) {
       // Never clear the Create draft or navigate away when the submission immediately failed or was cancelled.
-      if (threadId) onJobsRef.current?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
+      if (threadId) onJobsRef.current?.(jobs, source);
       return;
     }
     const matchesSubmitted = (candidate: Pick<AssetDraft, 'prompt' | 'references'> | undefined) => {
@@ -149,7 +165,7 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       }
       clearGuestStudioAutoSubmit(draftKey);
     }
-    onJobsRef.current?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
+    onJobsRef.current?.(jobs, source);
   };
   const model = models[toolId] === undefined ? initialDraft?.model ?? initialDraft?.chosenModel ?? null : models[toolId];
   const destination = useMemo(() => mediaEditorDestination(editorScene, model), [editorScene, model]);

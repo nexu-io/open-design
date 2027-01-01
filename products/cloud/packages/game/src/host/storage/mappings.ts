@@ -18,7 +18,7 @@ export default [
     exports: [
       "getPrivateAccountLeaveEpoch", "getPrivateStorageEpoch", "isCurrentPrivateStorageEpoch", "isVerifyingPrivateOwner", "waitForPrivateOwnerVerification", "subscribePrivateStorageInvalidation",
       "getPrivateCacheEpoch", "getPrivateSwrIdentity", "subscribePrivateCacheInvalidation",
-      "subscribePrivateAccountChanged", "readSwrCache", "writeSwrCache",
+      "subscribePrivateAccountChanged", "subscribePrivateSwrIdentity", "readSwrCache", "writeSwrCache",
     ],
   },
 ] satisfies HostMapping[];

@@ -17,6 +17,7 @@ import { preloadAssetsPageSubsurfaces } from './AssetsPage';
 import { armGuestStudioAutoSubmit, savePersistedStudioDraft } from './authRecoveryStore';
 import { CreativeWorkspace } from './CreativeWorkspace';
 import { generationSubmission } from './chatOwner';
+import { beginGuestAction } from './guestAction';
 import { closeMonetizationGate, getMonetizationGateSnapshot } from './monetization/monetizationGateBus';
 import { beginPrivateOwnerVerification, dispatchPrivateAccountChanged, getPrivateStorageEpoch, setPrivateSwrIdentity } from './swrCache';
 import { useStudioDraftBoundary } from './useStudioDraftBoundary';
@@ -37,7 +38,10 @@ vi.mock('./gatewayClient', () => ({
   gatewayRequest: async (route: string) => route.startsWith('account/summary') ? summary() : {},
   loadGateway: async () => ({
     models: [
-      { id: 'opendesign:image', modelId: 'image', provider: 'opendesign', modality: 'image', label: 'Image', source: 'live', mode: 'text-to-image' },
+      { id: 'opendesign:image', modelId: 'image', provider: 'opendesign', modality: 'image', label: 'Image', source: 'live', mode: 'text-to-image',
+        generationOptions: { delivery: 'provider', fields: [
+          { key: 'quality', label: 'Quality', kind: 'choice', default: 'medium', choices: [{ value: 'medium', label: 'Medium' }, { value: 'high', label: 'High' }] },
+        ] } },
       { id: 'opendesign:elevenlabs-music-v2', modelId: 'elevenlabs-music-v2', provider: 'opendesign', modality: 'audio', label: 'Music', source: 'live', mode: 'text-to-audio' },
     ],
     status: { providers: [{ id: 'opendesign', available: true, mediaEntitlement: 'included' }], routes: {} },
@@ -310,12 +314,47 @@ for (const home of [false, true]) {
     }
   });
 
+  it.each([false, true])(`reuses IDs only for unchanged settings after reopening ${surface} (edit: %s)`, async edit => {
+    history.replaceState(null, '', image);
+    setPrivateSwrIdentity(signedIn);
+    const model = 'opendesign:image';
+    savePersistedStudioDraft(key, { prompt, modality: 'image', model, batchCount: 4, references: [] });
+    await render();
+    const settings = () => host.querySelector<HTMLButtonElement>('.om-image-settings-trigger')!;
+    await act(async () => settings().click());
+    const quality = () => document.querySelectorAll<HTMLButtonElement>('[role="group"][aria-label="Quality"] button');
+    await act(async () => quality()[1].click());
+    const second = Promise.withResolvers<unknown>();
+    generate.mockResolvedValueOnce({ job: { ...saved, id: 'first' } }).mockReturnValueOnce(second.promise)
+      .mockImplementation(({ requestId }) => ({ job: { ...saved, id: requestId } }));
+    armGuestStudioAutoSubmit(key, model);
+    const confirm = beginGuestAction(key, 'image');
+    await act(async () => { expect(confirm()).toBe(true); });
+    expect(requestIds()).toHaveLength(2);
+    await act(async () => root.render(null));
+    await render();
+    expect(host.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.value).toBe(prompt);
+    await act(async () => settings().click());
+    expect(quality()[1].getAttribute('aria-pressed')).toBe('true');
+    expect(button('Retry')?.disabled).toBe(false);
+    if (edit) {
+      await act(async () => quality()[0].click());
+      expect(button('Retry')).toBeUndefined();
+      await act(async () => (home ? host.querySelector<HTMLButtonElement>('.om-sa-send-btn')! : submit()).click());
+    } else await click('Retry');
+    await act(async () => second.resolve({ job: saved }));
+    expect(new Set(requestIds()).size).toBe(edit ? 6 : 4);
+    if (!edit) expect(requestIds()[2]).toBe(requestIds()[1]);
+    for (const [request] of generate.mock.calls.slice(2)) expect(request.parameters.quality).toBe(edit ? 'medium' : 'high');
+  });
+
   it(`does not replay accepted ${surface} images when returning during the second response`, async () => {
     const second = Promise.withResolvers<unknown>();
     generate.mockResolvedValueOnce({ job: { ...saved, id: 'first' } }).mockReturnValueOnce(second.promise);
     const ids = await start();
     await act(async () => root.render(null));
     await render();
+    if (home) expect(host.querySelectorAll('.om-creation-job[data-state="completed"]')).toHaveLength(1);
     const replay = Promise.withResolvers<unknown>();
     generate.mockReturnValueOnce(replay.promise);
     await click('Retry');
@@ -325,6 +364,22 @@ for (const home of [false, true]) {
     expect(requestIds()).toEqual([ids[0], ids[1], ...ids.slice(1)]);
     expect(new Set(requestIds()).size).toBe(4);
     if (home) expect(onJobs.mock.calls[0][0].map((job: GenerationJob) => job.id)).toEqual(['first', ...ids.slice(1)]);
+  });
+
+  it(`delivers the accepted ${surface} image after leaving during the next request`, async () => {
+    const second = Promise.withResolvers<unknown>();
+    generate.mockResolvedValueOnce({ job: { ...saved, id: 'first', state: 'queued', phase: 'queued', libraryAssets: [] } })
+      .mockReturnValueOnce(second.promise);
+    const ids = await start();
+    await act(async () => root.render(null));
+    await act(async () => second.reject(new Error('Response lost')));
+    await render();
+    if (home) expect(onJobs.mock.calls[0][0]).toMatchObject([{ id: 'first' }]);
+    else expect(host.querySelectorAll('.om-placeholder-tile[data-state="queued"]')).toHaveLength(1);
+    await click('Retry');
+    expect(new Set(requestIds()).size).toBe(4);
+    if (home) expect(onJobs.mock.calls.flatMap(([jobs]) => jobs.map((job: GenerationJob) => job.id))).toEqual(['first', ...ids.slice(1)]);
+    else expect(host.querySelectorAll('.om-placeholder-tile[data-state="queued"]')).toHaveLength(1);
   });
 
   it(`can check a missing ${surface} recovery job with its original request ID`, async () => {
@@ -372,6 +427,77 @@ for (const home of [false, true]) {
     expect(onJobs).not.toHaveBeenCalled();
   });
 }
+
+function HomeWithConversation() {
+  const media = useMediaThreads(false);
+  return <>
+    <output>{media.threads.length}</output>
+    {media.active
+      ? <MediaConversation thread={media.active} media={media} active renderAgent={() => null} />
+      : <HomeMediaComposer kind="image" active guest={false} scrollRef={{ current: null }} onChange={vi.fn()}
+          onJobs={(batch, tool) => media.append(undefined, batch, tool)} />}
+  </>;
+}
+
+const acceptedImage = ({ requestId }: { requestId: string }) => ({
+  job: { ...saved, id: 'job-' + requestId, libraryAssets: [{ assetId: requestId, versionId: 'v1' }] },
+});
+const images = () => [...host.querySelectorAll<HTMLAnchorElement>('.mc-download')].map(link => link.href);
+
+it.each([402, 503, undefined])('shows accepted Home images and extends the same turn after Retry (status %s)', async status => {
+  summary.mockResolvedValue({ ...account, userId: signedIn.userId, state: 'signed-in', authenticated: true, plan: 'plus' });
+  await prepareBatch(4, 'home-image/text-to-image');
+  const error = Object.assign(new Error(status === 402 ? 'Insufficient balance' : 'Unavailable'), { status });
+  generate.mockImplementationOnce(acceptedImage).mockRejectedValueOnce(error).mockImplementation(acceptedImage);
+  await act(async () => root.render(<GenerationSurface><HomeWithConversation /></GenerationSurface>));
+  expect(requestIds()).toHaveLength(2);
+  if (status === 402) {
+    expect(getMonetizationGateSnapshot()?.kind).toBe('balance');
+    closeMonetizationGate();
+  }
+  expect(images()).toEqual([expect.stringContaining(requestIds()[0])]);
+  expect(host.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.value).toBe(prompt);
+  await click('Retry');
+  const ids = [...new Set(requestIds())];
+  expect(ids).toHaveLength(4);
+  expect(requestIds()).toEqual([ids[0], ids[1], ...ids.slice(1)]);
+  expect(host.querySelector('output')?.textContent).toBe('1');
+  expect(host.querySelectorAll('.mc-feed article')).toHaveLength(1);
+  expect(images()).toEqual(ids.map(id => expect.stringContaining(id)));
+  expect(button('Retry')).toBeUndefined();
+});
+
+it('delivers only newly accepted images on successive Home retries', async () => {
+  const lost = new Error('Response lost');
+  generate.mockImplementationOnce(acceptedImage).mockRejectedValueOnce(lost)
+    .mockImplementationOnce(acceptedImage).mockRejectedValueOnce(lost);
+  const onJobs = await renderHomeBatch(4);
+  expect(onJobs.mock.calls[0][0]).toHaveLength(1);
+  await click('Retry');
+  expect(onJobs.mock.calls[1][0]).toHaveLength(1);
+  await click('Retry');
+  const ids = [...new Set(requestIds())];
+  expect(ids).toHaveLength(4);
+  expect(onJobs.mock.calls.map(([batch]) => batch.map((job: GenerationJob) => job.id)))
+    .toEqual([['job-' + ids[0]], ['job-' + ids[1]], ids.slice(2)]);
+});
+
+it('restores accepted images to their original media turn when leaving during a follow-up', async () => {
+  await prepareBatch(4, 'media-thread/image/text-to-image');
+  const second = Promise.withResolvers<unknown>();
+  generate.mockImplementationOnce(acceptedImage).mockReturnValueOnce(second.promise).mockImplementation(acceptedImage);
+  const render = () => act(async () => root.render(<GenerationSurface><HomeThread /></GenerationSurface>));
+  await render();
+  expect(requestIds()).toHaveLength(2);
+  await act(async () => root.render(null));
+  await act(async () => second.resolve(acceptedImage({ requestId: requestIds()[1] })));
+  await render();
+  expect(images().slice(1)).toEqual(requestIds().map(id => expect.stringContaining(id)));
+  await click('Retry');
+  expect(new Set(requestIds()).size).toBe(4);
+  expect(host.querySelectorAll('.mc-feed article')).toHaveLength(2);
+  expect(images().slice(1)).toEqual(requestIds().map(id => expect.stringContaining(id)));
+});
 
 it('offers Retry saving on Home when replay recovers the first image', async () => {
   generate.mockRejectedValueOnce(new Error('Response lost')).mockResolvedValueOnce({ job: { ...recovered, id: 'first' } });

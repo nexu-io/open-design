@@ -53,6 +53,7 @@ export const getPrivateStorageEpoch = getPrivateCacheEpoch;
 export const isCurrentPrivateStorageEpoch = (captured: number) => captured === epoch;
 export const getPrivateSwrIdentity = () => storageOwner(getGameHost().account);
 export const subscribePrivateAccountChanged = (listener: () => void) => getGameHost().account.subscribe(listener);
+export const subscribePrivateSwrIdentity = subscribePrivateAccountChanged;
 
 export function subscribePrivateCacheInvalidation(listener: () => void) {
   return subscribePrivateStorageInvalidation(() => listener());
