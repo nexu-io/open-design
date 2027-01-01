@@ -22,8 +22,9 @@ import { CreationTypeMenu, type CreationType } from './CreationTypeMenu';
 import '../motion/assets.css';
 import './homeMediaComposer.css';
 
-export default function HomeMediaComposer({ kind, scrollRef, active, guest, returnKey, onChange, onJobs, tool, seed, threadId }: {
+export default function HomeMediaComposer({ kind, scrollRef, active, guest, returnKey, onChange, onJobs, tool, seed, threadId, threadJobs }: {
   threadId?: string;
+  threadJobs?: ReadonlyMap<string, GenerationJob>;
   tool?: MediaTool;
   seed?: AssetDraft;
   onJobs?: (jobs: GenerationJob[], tool: MediaTool) => void;
@@ -205,6 +206,6 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       persistDraft(draftKey, draft);
     },
     chooseModel: next => setModels(prev => prev[toolId] === next ? prev : { ...prev, [toolId]: next }),
-    homeMediaControls: { onJobs: onJobs && receiveJobs, scrollRef, mode: active ? <CreationTypeMenu value={kind} onChange={onChange} /> : null, feature },
+    homeMediaControls: { threadJobs, onJobs: onJobs && receiveJobs, scrollRef, mode: active ? <CreationTypeMenu value={kind} onChange={onChange} /> : null, feature },
   }} />;
 }

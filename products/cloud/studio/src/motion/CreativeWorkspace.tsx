@@ -57,6 +57,7 @@ export type StudioCreation = {
   dockSceneSwitcher?: ReactNode;
   homeMediaControls?: {
     scrollRef: RefObject<HTMLDivElement | null>; mode: ReactNode; feature: ReactNode;
+    threadJobs?: ReadonlyMap<string, import('../../../shared/gateway').GenerationJob>;
     onJobs?: (jobs: import('../../../shared/gateway').GenerationJob[], submittedDraft?: AssetDraft) => void;
   };
   setSceneTabsHost?: (element: HTMLDivElement | null) => void;

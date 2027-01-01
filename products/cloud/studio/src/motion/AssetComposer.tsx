@@ -484,9 +484,26 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
   const snapshot = JSON.stringify([draft.target ? null : { ...draft, submittedContentKey: undefined }, mode, scene?.id, modelId, batchCount, parameterDrafts, videoMediaMode]);
   const batch = failure?.batch;
   const retryBatch = batch?.snapshot === snapshot ? batch : undefined;
+  // Retry saving may only queue the save. Both the job card and Home publish its final state.
+  const saveJob = batch?.saveJobId
+    ? studio?.homeMediaControls?.threadJobs?.get(batch.saveJobId) ?? jobs.find(job => job.id === batch.saveJobId)
+    : undefined;
+  const waitingForSave = Boolean(retryBatch && saveJob);
+  useLayoutEffect(() => {
+    if (!batch || !saveJob || saveJob.savePending || !batch.canDispatch()) return;
+    if (saveJob.state !== 'completed' && saveJob.state !== 'failed' && saveJob.state !== 'cancelled') return;
+    const ids = batch.ids.slice(1);
+    if (saveJob.state !== 'completed') ids.unshift(crypto.randomUUID());
+    setFailure(current => current?.batch !== batch ? current : ids.length
+      ? { ...current, batch: { ...batch, ids, saveJobId: undefined } }
+      : null);
+    if (!ids.length && retryBatch) {
+      setDraft(current => current === draft ? { ...current, prompt: '', ...(studio?.homeMediaControls ? { references: [] } : {}) } : current);
+    }
+  }, [batch, saveJob, retryBatch, draft, setDraft, studio?.homeMediaControls]);
   const submitError = batch && !retryBatch?.canDispatch() ? undefined : failure?.message;
   const submit = async (autoRetry?: { submission?: ChatSubmission }, resumed = Boolean(retryBatch)) => {
-    if (generation.blocked || (retryBatch && !retryBatch.canDispatch())) return;
+    if (generation.blocked || waitingForSave || (retryBatch && !retryBatch.canDispatch())) return;
     if (exhaustedGrant) { openGrantPricing('quota_exhausted'); return; }
     if (!selected || accountNotIncluded || !promptReady || busy || uploadingReferences || invalidReferences || capabilityBlocked) return;
     // Recheck the absolute expiry at click time even when an idle tab hasn't rerendered.
@@ -1137,7 +1154,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
     : exhaustedGrant ? { disabled: busy, onClick: () => openGrantPricing('quota_exhausted') }
     : hostedGuest
     ? { disabled: busy || uploadingReferences, onClick: () => void signInToGenerate() }
-    : { disabled: generation.blocked || busy || uploadingReferences || !selected || accountNotIncluded || !promptReady || invalidReferences || capabilityBlocked, onClick: () => void submit() };
+    : { disabled: generation.blocked || waitingForSave || busy || uploadingReferences || !selected || accountNotIncluded || !promptReady || invalidReferences || capabilityBlocked, onClick: () => void submit() };
   const generateLabel = t(guestGrantSignup && hostedGuest ? 'Sign in for free images'
     : hostedGuest ? 'Sign in to generate'
     : exhaustedGrant ? 'Upgrade to Plus'
@@ -1422,7 +1439,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
         <p>{submitError}</p>
       </div>
       <div className="om-composer-submit-error-actions">
-        <Button variant="plain" className="om-nav-item" disabled={busy} onClick={() => void submit()}>{t('Retry')}</Button>
+        <Button variant="plain" className="om-nav-item" disabled={busy || waitingForSave} onClick={() => void submit()}>{t('Retry')}</Button>
         <Button variant="plain" className="om-nav-item" onClick={() => setFailure(batch ? { batch } : null)}>{t('Dismiss')}</Button>
       </div>
     </div>
