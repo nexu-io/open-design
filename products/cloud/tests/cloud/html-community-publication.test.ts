@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { apiUrl } from '../../shared/api-paths.ts';
-import { createHarness } from './html-community.fixture.ts';
+import { createHarness, uncertainSeoStyles } from './html-community.fixture.ts';
 
 const author = { userId: 'user-free-1', signedIn: true, plan: 'free', displayName: 'Creator', handle: 'creator' };
 const bundle = {
@@ -93,35 +93,17 @@ for (const path of ['profile', 'settings', 'resubmit'] as const) {
   });
 }
 
-test('automatic review counts visible styled prose but excludes hidden copy', async t => {
-  const h = await createHarness({ autoApproveEnabled: true });
-  t.after(h.cleanup);
-  for (const hidden of [true, false]) {
-    const { submission } = await h.service.uploadAndDeploy(author, {
-      ...bundle, description: '',
-      htmlContent: bundle.htmlContent.replace('</head>', '<style>main{display:grid}.menu{display:none}</style></head>')
-        .replace('<canvas>', `<p class="${hidden ? 'menu' : 'tour'}">${bundle.description}</p><canvas>`),
-    });
-    assert.equal(submission.moderationStatus, hidden ? 'pending' : 'approved');
-  }
-});
-
-for (const [css, title, expected] of [
-  ['main .tour{display:none}', 'Band', 'pending'],
-  ['.tour{display:none}.tour{display:block}', 'Band', 'approved'],
-  ['.tour{display:none}.broken{', 'Band', 'pending'],
-  ['.tour:focus{display:none}', 'Band', 'pending'],
-  ['.tour{display:none}', 'Summer tour dates for the band', 'approved'],
-] as const) {
-  test(`automatic review of ${title} with ${css}`, async t => {
+const layoutStyle = '<style>main{display:grid}</style>';
+for (const [index, style] of [layoutStyle, ...uncertainSeoStyles].entries()) {
+  test(`uses the page excerpt for publication review (style case ${index})`, async t => {
     const h = await createHarness({ autoApproveEnabled: true });
     t.after(h.cleanup);
     const { submission } = await h.service.uploadAndDeploy(author, {
-      ...bundle, title, description: '',
-      htmlContent: bundle.htmlContent.replace('</head>', `<style>${css}</style></head>`)
-        .replace('Orbit<canvas>', `Tour dates<p class="tour">${bundle.description}</p><canvas>`),
+      ...bundle, title: 'Summer tour dates for the band', description: '',
+      htmlContent: bundle.htmlContent.replace('Orbit<canvas>', `<p class="tour">${bundle.description}</p><canvas>`)
+        .replace('</body>', style + '</body>'),
     });
-    assert.equal(submission.moderationStatus, expected);
+    assert.equal(submission.moderationStatus, style === layoutStyle ? 'approved' : 'pending');
   });
 }
 
