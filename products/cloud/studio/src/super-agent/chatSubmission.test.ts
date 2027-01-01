@@ -2,6 +2,7 @@ import { startBackgroundSuperAgentTask } from './backgroundSuperAgentTask';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { chatHeaders, manualSubmission } from '../../../shared/chat-submission';
 import { bindChatAccount, captureChatSubmission } from '../motion/chatOwner';
+import { STUDIO_LOGOUT_REVISION } from '../motion/privateAccountStorage';
 import { setPrivateSwrIdentity } from '../motion/swrCache';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { consumeSuperAgentHandoff, queueSuperAgentHandoff } from '../motion/superAgentHandoff';
@@ -172,11 +173,21 @@ it('rejects a cloud turn when a successful account response lacks an owner', asy
 });
 
 it.each(['same', 'hydrated', 'already pending', 'account', 'workspace', 'sign-out', 'return', 'account return',
-  'different user', 'during lookup', 'storage', 'other workspace first', 'hydrated then switched'] as const)(
+  'different user', 'during lookup', 'storage', 'other workspace first', 'hydrated then switched',
+  'signed out elsewhere, then hydrated', 'hydrated, then signed out elsewhere'] as const)(
   'retries a missing workspace only on an explicit click with no known owner change (%s)', async change => {
     const { selectUploads, uploadBatch } = await import('./composerUploads');
     const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
     resetAccountSummaryCacheForTest();
+    // Publishing an identity changes the sign-out revision only when storage is available.
+    const values = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      get length() { return values.size; },
+      key: (index: number) => [...values.keys()][index] ?? null,
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, value); },
+      removeItem: (key: string) => { values.delete(key); },
+    });
     const files = ['one', 'two', 'three'].map(name => new File([name], name));
     const options = { id: 1, signal: new AbortController().signal, t: (key: string) => key, insert: vi.fn() };
     const writes: RequestInit[] = [];
@@ -203,7 +214,8 @@ it.each(['same', 'hydrated', 'already pending', 'account', 'workspace', 'sign-ou
       bind('second', 'shared');
       bind('first', 'shared');
     }
-    if (['hydrated', 'already pending', 'other workspace first', 'hydrated then switched'].includes(change)) {
+    if (change === 'signed out elsewhere, then hydrated') localStorage.setItem(STUDIO_LOGOUT_REVISION, 'another-tab');
+    if (change.includes('hydrated') || change === 'already pending' || change === 'other workspace first') {
       setPrivateSwrIdentity({ userId: 'first', workspaceId: change === 'other workspace first' ? 'other' : 'default' });
       setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
       bind('first', 'shared');
@@ -212,6 +224,7 @@ it.each(['same', 'hydrated', 'already pending', 'account', 'workspace', 'sign-ou
         setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
       }
     }
+    if (change === 'hydrated, then signed out elsewhere') localStorage.setItem(STUDIO_LOGOUT_REVISION, 'another-tab');
     if (change === 'sign-out') bindChatAccount(null);
     if (change === 'account' || change === 'workspace' || change === 'return') {
       bind('first', 'shared');
