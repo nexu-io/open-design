@@ -60,6 +60,29 @@ export type WorkspaceRouteRedirectTarget =
   | { readonly kind: 'explore' }
   | { readonly kind: 'pending' };
 
+export interface DesignStudioCloudFlags {
+  readonly designStudioEnabled: boolean;
+  readonly cloudDiskless: boolean;
+  readonly opendesignCloudEnabled: boolean;
+  readonly designScene: boolean;
+  readonly templatesPage: boolean;
+  readonly settings: boolean;
+}
+
+/**
+ * Single gate for whether a Design surface mounts inside the cloud Super Agent
+ * shell. Shared by `RouteViewport` and lazy-page preloading so the preloaded
+ * chunk cannot drift from the chunk the viewport actually mounts.
+ */
+export function isDesignStudioCloudActive(flags: DesignStudioCloudFlags): boolean {
+  return flags.designStudioEnabled
+    && flags.cloudDiskless
+    && flags.opendesignCloudEnabled
+    && flags.designScene
+    && !flags.templatesPage
+    && !flags.settings;
+}
+
 /**
  * Pure cross-route feature-gate redirect resolver shared by `WorkspaceFrame` and
  * `resolveV2PageArrival()`. In-page query cleanup (such as `/sound?tab=sfx`) stays

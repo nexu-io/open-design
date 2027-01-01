@@ -72,7 +72,7 @@ import { KeepAliveSlot } from './KeepAliveOutlet';
 import { useWorkspaceKeepAlive } from './useKeepAliveRetain';
 import { RouteLoadingFallback, RouteSurface, RouteViewportSettings } from './RouteViewportSettings';
 import { HtmlCommunityRoutes } from './HtmlCommunityRoutes';
-import { resolveActiveWorkspaceRoute } from './routeRegistry';
+import { isDesignStudioCloudActive, resolveActiveWorkspaceRoute } from './routeRegistry';
 import type { ProductDomain } from '@openmotion/observability/browser';
 import { useCloudFeatureEnabled, useExternalAgentSetupAvailable } from '../utils/cloudFeatures';
 import { GameBuildReadyNotice } from '../super-agent/GameBuildReadyNotice';
@@ -256,9 +256,14 @@ export function RouteViewport({
     navigatePage({ assets: true, settings: null, brandKit: null, templates: false });
   }, [navigatePage]);
   const activeRoute = resolveActiveWorkspaceRoute(page, { templatesPage, standaloneMcp });
-  const designStudioCloudActive = Boolean(
-    designStudioEnabled && opendesignCloudEnabled && page.designScene && !templatesPage && !settings,
-  );
+  const designStudioCloudActive = isDesignStudioCloudActive({
+    designStudioEnabled,
+    cloudDiskless,
+    opendesignCloudEnabled: opendesignCloudFeatureEnabled,
+    designScene: Boolean(page.designScene),
+    templatesPage,
+    settings: Boolean(settings),
+  });
   const tvWorkspaceRouteTarget = opentvCloudEnabled && page.specialty?.id === 'tv' && !skillsOpen && !settings && !templatesPage
     ? parseTvStudioWorkspaceSubPath(page.tvPath)
     : null;

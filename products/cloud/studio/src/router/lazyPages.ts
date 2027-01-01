@@ -6,7 +6,7 @@ import { lazyWithChunkReload } from '../utils/chunkReload';
 import { isCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { getCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { cachedPageImport, loadExplorePage, loadSuperAgentPage } from './pageImports';
-import { resolveActiveWorkspaceRoute } from './routeRegistry';
+import { isDesignStudioCloudActive, resolveActiveWorkspaceRoute } from './routeRegistry';
 
 /**
  * Canonical source paths (relative to `studio/src/`) for lazy-loaded workspace
@@ -151,10 +151,12 @@ export function preloadWorkspacePage(key: LazyPageKey): void {
   void load().catch(() => {});
 }
 
-function designInsideCloudAgent() {
-  return getCachedCloudDisklessMode()
-    && isCloudFeatureEnabled('designStudio')
-    && isCloudFeatureEnabled('opendesignCloud');
+function cloudDesignFeatureFlags() {
+  return {
+    designStudioEnabled: isCloudFeatureEnabled('designStudio'),
+    cloudDiskless: getCachedCloudDisklessMode(),
+    opendesignCloudEnabled: isCloudFeatureEnabled('opendesignCloud'),
+  };
 }
 
 /**
@@ -190,7 +192,12 @@ function initialPageKey(page: ReturnType<typeof readWorkspacePage>, search: stri
       return page.specialty?.id === 'ads' && !page.skills ? 'scenarioHub' : 'skills';
     case 'plugins': return 'plugins';
     case 'design':
-      if (!page.settings && designInsideCloudAgent()) return 'agent';
+      if (isDesignStudioCloudActive({
+        ...cloudDesignFeatureFlags(),
+        designScene: Boolean(page.designScene),
+        templatesPage: page.templates,
+        settings: Boolean(page.settings),
+      })) return 'agent';
       return page.designProject ? 'designEditor' : 'design';
     case 'brand-kit': return 'brandKit';
     case 'odi': return 'channels';
@@ -252,7 +259,14 @@ export function preloadStudioRoute(target: string): void {
   if (target === 'html-community') { preloadWorkspacePage('htmlCommunity'); return; }
   if (target === 'profile') { preloadWorkspacePage('profile'); return; }
   if (target === 'design') {
-    if (!designInsideCloudAgent()) preloadWorkspacePage('design');
+    // A nav/hover intent carries no page state; treat it as a Design surface.
+    const designInsideCloudAgent = isDesignStudioCloudActive({
+      ...cloudDesignFeatureFlags(),
+      designScene: true,
+      templatesPage: false,
+      settings: false,
+    });
+    if (!designInsideCloudAgent) preloadWorkspacePage('design');
     preloadWorkspacePage('agent');
     return;
   }
