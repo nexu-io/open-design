@@ -174,7 +174,10 @@ it.each(['account', 'sign-out', 'missed sign-out', 'missed sign-out then switch'
     if (change === 'sign-out') setPrivateSwrIdentity(null, true);
     if (change.startsWith('missed sign-out')) clearPrivateAccountStorage(localStorage, true);
     if (change === 'missed sign-out then switch') missedSwitch('two');
-    if (change === 'removed revision') localStorage.removeItem(STUDIO_LOGOUT_REVISION);
+    if (change === 'removed revision') {
+      missedSwitch('one');
+      localStorage.removeItem(STUDIO_LOGOUT_REVISION);
+    }
     if (change === 'unmarked switch') {
       account = { ...owner, workspaceId: 'two' };
       localStorage.setItem(PRIVATE_SCOPE_STORAGE_KEY, 'first:two');
