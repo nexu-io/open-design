@@ -120,6 +120,8 @@ export async function createGameAccount(host: AccountHost) {
         workspaceVersion++;
         lifetime.abort();
         lifetime = new AbortController();
+        // A click keeps the lifetime of its binding, so the next click needs a new one.
+        owners.renew();
       }
       epoch++;
       billing.reset(account.state === 'signed-in', forceBilling);
