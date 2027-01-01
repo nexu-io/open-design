@@ -1,7 +1,8 @@
 import { captureChatSubmission } from '../motion/chatOwner';
+import { captureGenerationScope } from '../motion/generationOwner';
 import { Button } from 'open-design-ui/button';
 import { Modal } from 'open-design-ui/modal';
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type DragEvent } from 'react';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import { FieldInput, FieldTextarea } from '../components/ui/FormField';
 import type { useToast } from '../hooks/useToast';
@@ -17,15 +18,23 @@ const newDraft = (): Draft => ({ key: crypto.randomUUID(), name: '', url: '', de
 
 const imageUrl = (image: StudioProductImage) => assetMediaUrl(image.assetId, image.versionId);
 
+type StudioProductPickerProps = {
+  selected: StudioProduct | null;
+  onSelect(product: StudioProduct): void;
+  toast: Pick<ReturnType<typeof useToast>, 'showToast'>;
+};
+
 /**
  * Product studios start from a product. Like Higgsfield's product picker: a dialog of
  * product cards led by "Add product"; a product added once stays in My products.
  */
-export function StudioProductPicker({ selected, onSelect, toast }: {
-  selected: StudioProduct | null;
-  onSelect(product: StudioProduct): void;
-  toast: Pick<ReturnType<typeof useToast>, 'showToast'>;
-}) {
+export function StudioProductPicker(props: StudioProductPickerProps) {
+  // Activity disconnects effects during verification. Recheck the owner when it returns.
+  const epoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateStorageEpoch);
+  return <ProductPicker key={epoch} {...props} />;
+}
+
+function ProductPicker({ selected, onSelect, toast }: StudioProductPickerProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [products, setProducts] = useState<StudioProduct[]>(currentStudioProducts);
@@ -36,12 +45,6 @@ export function StudioProductPicker({ selected, onSelect, toast }: {
   const [dragging, setDragging] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const epoch = getPrivateStorageEpoch();
-  useEffect(() => subscribePrivateStorageInvalidation(() => {
-    setOpen(false);
-    setProducts([]);
-    setDraft(null);
-    setUploading(false);
-  }), []);
   useEffect(() => subscribeStudioProducts(() => setProducts(currentStudioProducts())), []);
 
   const openDialog = () => {
@@ -66,7 +69,9 @@ export function StudioProductPicker({ selected, onSelect, toast }: {
     try {
       const added: StudioProductImage[] = [];
       const submission = captureChatSubmission();
+      const scope = captureGenerationScope(submission);
       for (const file of images.slice(0, Math.max(0, room))) {
+        if (!scope.isCurrent()) return;
         try {
           const asset = await uploadLibraryAsset(file, { submission });
           added.push({ assetId: asset.id, versionId: asset.currentVersionId, name: asset.name || file.name });
@@ -74,6 +79,7 @@ export function StudioProductPicker({ selected, onSelect, toast }: {
           toast.showToast(t('Could not upload {name}', { name: file.name }), 'error', 'feedback');
         }
       }
+      if (!scope.isCurrent()) return;
       // Photos land only in the draft that started the upload, never in one opened after cancelling it.
       setDraft(current => current && current.key === draftKey ? { ...current, images: [...current.images, ...added].slice(0, MAX_PRODUCT_IMAGES) } : current);
     } finally {

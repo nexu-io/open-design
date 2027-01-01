@@ -10,6 +10,7 @@ import { FieldInput } from '../components/ui/FormField';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem } from '../components/ui/Menu';
 import type { useToast } from '../hooks/useToast';
 import { captureChatSubmission } from '../motion/chatOwner';
+import { captureGenerationScope } from '../motion/generationOwner';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { useUnsentContent } from '../motion/unsentContent';
@@ -903,8 +904,9 @@ export function ScenarioStudioView({
   };
 
   const uploadFiles = async (files: File[]) => {
-    const submission = captureChatSubmission();
     if (!files.length) return;
+    const submission = captureChatSubmission();
+    const scope = captureGenerationScope(submission);
     setUploading(true);
     try {
       await api.ensureRun();
@@ -930,6 +932,7 @@ export function ScenarioStudioView({
           }
         }
         try {
+          if (!scope.isCurrent()) return;
           const asset = await uploadLibraryAsset(ready, { submission });
           uploadSummary.uploaded += 1;
           items.push({
@@ -946,6 +949,7 @@ export function ScenarioStudioView({
           }
         }
       }
+      if (!scope.isCurrent()) return;
       if (failedNames.length > 0) {
         const detail = uploadSummary.reasons.size > 0 || uploadSummary.unknown > 0
           ? assetUploadMessage(uploadSummary, t)

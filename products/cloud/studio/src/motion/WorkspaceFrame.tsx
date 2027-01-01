@@ -193,7 +193,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   if (page.superAgent) lastAgentChat.current = page.superAgentChat ?? null;
   const agentRouteSnapshot = useRef({ page, templatesPage, gameStudioEnabled, designStudioEnabled, opendesignCloudEnabled, opentvCloudEnabled });
   agentRouteSnapshot.current = { page, templatesPage, gameStudioEnabled, designStudioEnabled, opendesignCloudEnabled, opentvCloudEnabled };
-  const { ownerEpoch, setStudioVisit, ...draftBoundary } = useStudioDraftBoundary(routerLocation.pathname);
+  const { ownerEpoch, userEpoch, setStudioVisit, ...draftBoundary } = useStudioDraftBoundary(routerLocation.pathname);
   const [communityHubArrival, setCommunityHubArrival] = useState(0);
   const [agentHomeVisit, setAgentHomeVisit] = useState(0);
   const libraryOpen = useRef(libraryRequested);
@@ -1555,7 +1555,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       <MediaTabsHost.Provider value={mediaTabsHost}>
       <WorkspaceBriefs epoch={draftBoundary.assetLibraryEpoch}>
       {checkingOwner && <RouteLoadingFallback retryVerification={accountError ? () => refreshHostedAccount(false, true) : undefined} />}
-      <Activity key={ownerEpoch} mode={checkingOwner ? 'hidden' : 'visible'}>
+      <Activity key={userEpoch} mode={checkingOwner ? 'hidden' : 'visible'}>
       {checkingLogin ? <RouteLoadingFallback /> : <RouteViewport
         page={settings && lastAgentChat.current ? { ...page, superAgentChat: lastAgentChat.current } : page}
         routeTransitionPending={routeTransitionPending}

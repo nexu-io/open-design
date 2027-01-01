@@ -4,6 +4,7 @@ import { Activity, act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { beginPrivateOwnerVerification, setPrivateSwrIdentity } from './swrCache';
+import { AssetPicker } from './AssetBrowser';
 import { AssetsPage, preloadAssetsPageSubsurfaces } from './AssetsPage';
 import type { AssetDraft } from './AssetComposer';
 import { assetRequest, uploadLibraryAsset } from './assetClient';
@@ -3072,6 +3073,30 @@ async function renderHomeVideo() {
   await flush();
   return { remember, renderMode };
 }
+
+it.each(['page', 'picker'])('drops the old asset list and selection when the %s resumes in another workspace', async surface => {
+  const owner = { userId: 'first', workspaceId: 'one' };
+  setPrivateSwrIdentity(owner);
+  const view = surface === 'page' ? <AssetsPage active /> : <AssetPicker onClose={vi.fn()} onPick={vi.fn()} />;
+  const show = (mode: 'hidden' | 'visible') => act(async () => root.render(<Activity mode={mode}>{view}</Activity>));
+  try {
+    await show('visible');
+    await flush();
+    await click('Picture A');
+    expect(button('Picture A')).toBeDefined();
+    await act(async () => { beginPrivateOwnerVerification(); });
+    await show('hidden');
+    records.delete('A');
+    await act(async () => { setPrivateSwrIdentity({ ...owner, workspaceId: 'two' }); });
+    await show('visible');
+    expect(button('Picture A')).toBeUndefined();
+    await flush();
+    expect(document.body.textContent).not.toContain('Picture A');
+    expect(button('Picture B')).toBeDefined();
+  } finally {
+    await act(async () => { setPrivateSwrIdentity(null); });
+  }
+});
 
 it('stops home video uploads on verification even when the mode is already hidden', async () => {
   const owner = { userId: 'first', workspaceId: 'team' };

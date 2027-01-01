@@ -854,6 +854,22 @@ const otherInputs = [
   ['/odi', '.om-channels-page textarea'],
   ['/model-hub/nano-banana-3', '.om-nb3-text-input input'],
 ] as const;
+it.each([editors[1], editors[2], editors[3], otherInputs[1], otherInputs[2]])(
+  'resets the active composer on %s when verification hid the workspace switch', async (path, selector) => {
+    setCloudFeatureOverridesForTest({ workflows: true });
+    setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
+    await type(await mount([path, selector]));
+    await act(async () => beginPrivateOwnerVerification());
+    account = { ...ada, activeWorkspace: { id: 'team' } };
+    await act(async () => { setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'team' }); });
+    expect(valueOf(await element(selector))).toBe('');
+    // Chat offers the same user a manual copy, without inserting it in the new workspace.
+    if (path.startsWith('/agent')) {
+      expect(host.querySelector('[data-testid="workspace-recovered-draft-banner"]')?.textContent).toContain('Work in progress');
+    } else expect(shownText()).toBe(false);
+  },
+);
+
 it.each(otherInputs.flatMap(([path, selector]) => [false, true].map(desktop => ({ path, selector, desktop }))))(
   'clears the creation prompt on $path (desktop=$desktop)', async ({ path, selector, desktop }) => {
     setCloudFeatureOverridesForTest({ workflows: true });

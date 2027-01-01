@@ -1,4 +1,5 @@
 import { captureChatSubmission } from '../motion/chatOwner';
+import { captureGenerationScope } from '../motion/generationOwner';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
@@ -360,7 +361,9 @@ export function AssetPoolPanel({
       const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
 
       const submission = captureChatSubmission();
+      const scope = captureGenerationScope(submission);
       for (const file of files) {
+        if (!scope.isCurrent()) return;
         try {
           const uploaded = await uploadLibraryAsset(file, { submission });
           toAdd.push({
@@ -377,6 +380,7 @@ export function AssetPoolPanel({
           recordAssetUploadFailure(summary, file, error);
         }
       }
+      if (!scope.isCurrent()) return;
 
       if (toAdd.length > 0) {
         await addItemsBatched(toAdd);

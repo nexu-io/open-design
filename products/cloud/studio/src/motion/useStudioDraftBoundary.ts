@@ -4,7 +4,7 @@ import type { SkillParameters } from './skillCatalog';
 import { captureChatSubmission } from './chatOwner';
 import { captureGenerationScope } from './generationOwner';
 import type { AssetDraft } from './AssetComposer';
-import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, waitForPrivateOwnerVerification } from './swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateUserLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, waitForPrivateOwnerVerification } from './swrCache';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { clearGuestStudioAutoSubmit, matchesAuthReturnPath, retireUnclaimedStudioIntent, type AuthPendingDraft } from './authRecoveryStore';
 import { deferGuestLoginReturn, guestActionStore, verifyGuestLoginReturn } from './guestAction';
@@ -176,6 +176,7 @@ function leaveSignedInPage() {
 
 export function useStudioDraftBoundary(pathname = window.location.pathname) {
   const ownerEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateAccountLeaveEpoch, () => 0);
+  const userEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateUserLeaveEpoch, () => 0);
   // Replace the map on departure so callbacks on retired pages can never write into the new one.
   const ownerDrafts = useMemo(() => ({
     ownerEpoch,
@@ -200,5 +201,5 @@ export function useStudioDraftBoundary(pathname = window.location.pathname) {
     setAssetLibraryEpoch(epoch => epoch + 1);
     setStudioVisit(visit => visit + 1);
   }, retireUnclaimedStudioIntent), [studioDrafts, skillBriefs]);
-  return { ...ownerDrafts, studioVisit, setStudioVisit, assetLibraryEpoch };
+  return { ...ownerDrafts, userEpoch, studioVisit, setStudioVisit, assetLibraryEpoch };
 }
