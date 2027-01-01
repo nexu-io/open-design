@@ -1484,8 +1484,9 @@
   display: none;
 }
 
-/* Keep the editor mounted, including its unsaved source. Hide portals and native dialogs too. */
-body:has(> [data-session-check]) > :not([data-session-check]),
-body:has(> [data-session-check]) dialog {
-  display: none !important;
+/* Keep the editor mounted, including its unsaved source. Hide portals and native dialogs too.
+   The unused ID outranks any component's own display rule. */
+body:not(#_):has(> [data-session-check]) > :not([data-session-check]),
+body:not(#_):has(> [data-session-check]) dialog {
+  display: none;
 }
