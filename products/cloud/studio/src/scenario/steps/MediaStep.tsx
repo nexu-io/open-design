@@ -1,4 +1,5 @@
 import { captureChatSubmission } from '../../motion/chatOwner';
+import { captureGenerationScope } from '../../motion/generationOwner';
 import { Button } from 'open-design-ui/button';
 import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { assetDownloadUrl, assetMediaUrl, assetUploadAccept, type AssetReference, type LibraryAsset } from '../../../../shared/asset-library';
@@ -361,13 +362,16 @@ export function MediaStep(props: StepProps) {
       const uploaded: LibraryAsset[] = [];
       const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
       const submission = captureChatSubmission();
+      const scope = captureGenerationScope(submission);
       for (const file of files) {
+        if (!scope.isCurrent()) return;
         try {
           uploaded.push(await uploadLibraryAsset(file, { submission, modality: modality === 'video' ? 'video' : undefined }));
         } catch (error) {
           recordAssetUploadFailure(summary, file, error);
         }
       }
+      if (!scope.isCurrent()) return;
       if (modality !== 'image') summary.imageFormatHelp = false;
       if (!uploaded.length) {
         toast.showToast(assetUploadMessage(summary), 'error', 'feedback');
@@ -385,6 +389,7 @@ export function MediaStep(props: StepProps) {
           })),
         },
       );
+      if (!scope.isCurrent()) return;
       await api.mutate(`upload-iter:${step.id}`, 'add_iteration', {
         stepId: step.id,
         iteration: {

@@ -19,7 +19,7 @@ import * as tracking from './pageTracking';
 import { trackV2ElementClicked, trackV2ElementViewed, trackV2SearchFinished } from './trackingV2';
 import { newTrackingId } from './reporting';
 import { destinationTarget, reportCreativePageView, reportHubClick } from './exploreTracking';
-import { type ComponentProps, type ComponentType, createElement, type CSSProperties, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentProps, type ComponentType, createElement, type CSSProperties, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Skeleton } from '../components/ui/Skeleton';
 import { ensureActiveLocaleNamespaces } from '../i18n/messages';
 import { assetMediaUrl, assetVersion, type AssetReferenceRole, type LibraryAsset } from '../../../shared/asset-library';
@@ -78,7 +78,7 @@ import { useAssetJobRecovery } from './useAssetJobRecovery';
 import { assetRequest, uploadLibraryAsset } from './assetClient';
 import { requestStudioGeneration } from './studioAssetGeneration';
 import { captureVideoLastFrame } from './videoLastFrame';
-import { getPrivateAccountLeaveEpoch, getPrivateCacheEpoch, getPrivateStorageEpoch, subscribePrivateCacheInvalidation } from './swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateCacheEpoch, getPrivateStorageEpoch, subscribePrivateCacheInvalidation, subscribePrivateStorageInvalidation } from './swrCache';
 import { peekCachedAssetHistory, saveCachedAssetHistory } from './assetCache';
 import { AssetUploadError } from './assetUploadError';
 import { assetUploadMessage, type AssetUploadSummary } from '../i18n/assetUploadMessages';
@@ -203,7 +203,12 @@ const LazyImageCommunityShowcase = lazy(() => Promise.all([
 ]).then(([mod]) => ({ default: mod.StudioCommunityShowcase })));
 export type LibraryAssetTab = AssetKind | 'games' | 'tv';
 
-export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false, studio, routeId, routeVersion, onAssetRoute, onOpenStudio, backLabel, onBackToSource, requestedTab, onOpenBrandKit }: { routeId?: string | null; routeVersion?: string | null; onAssetRoute?: (id: string | null, version: string | null) => void; onOpenStudio?: (studio: StudioDestination, seed?: string | AssetDraft) => void; backLabel?: string; onBackToSource?: () => void; active: boolean; onKeepAliveStateChange?: (retained: boolean) => void; hasProject?: boolean; studio?: StudioCreation; requestedTab?: { kind: LibraryAssetTab; epoch: number } | null; onOpenBrandKit?: (kitId?: string | null) => void }) {
+export function AssetsPage(props: ComponentProps<typeof WorkspaceAssetsPage>) {
+  const ownerEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateAccountLeaveEpoch, () => 0);
+  return <WorkspaceAssetsPage key={ownerEpoch} {...props} />;
+}
+
+function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = false, studio, routeId, routeVersion, onAssetRoute, onOpenStudio, backLabel, onBackToSource, requestedTab, onOpenBrandKit }: { routeId?: string | null; routeVersion?: string | null; onAssetRoute?: (id: string | null, version: string | null) => void; onOpenStudio?: (studio: StudioDestination, seed?: string | AssetDraft) => void; backLabel?: string; onBackToSource?: () => void; active: boolean; onKeepAliveStateChange?: (retained: boolean) => void; hasProject?: boolean; studio?: StudioCreation; requestedTab?: { kind: LibraryAssetTab; epoch: number } | null; onOpenBrandKit?: (kitId?: string | null) => void }) {
   const { t, locale } = useI18n(), toast = useToast();
   const homeMedia = Boolean(studio?.homeMediaControls);
   const cloudWeb = useCloudWebMode();

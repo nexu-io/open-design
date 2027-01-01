@@ -1,0 +1,199 @@
+// @vitest-environment happy-dom
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { DESIGN_API, designRoutes } from '../../../shared/design-project';
+import { MCP_STATUS_API, MCP_TOKENS_API } from '../../../shared/mcp-http';
+import { DesignProjectEditor } from '../design/DesignProjectEditor';
+import { I18nProvider } from '../i18n/I18n';
+import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
+import { resetAccountSummaryCacheForTest } from './AccountSettings';
+import { AgentMcpTokensCard } from './AgentMcpTokensCard';
+import { clearPrivateAccountStorage, PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
+import { beginPrivateOwnerVerification, checkMissedLogout, getPrivateSwrIdentity, setPrivateSwrIdentity } from './swrCache';
+import { WorkspaceFrame } from './WorkspaceFrame';
+
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+const id = '22222222-2222-4222-8222-222222222222';
+const revision = 'b'.repeat(64);
+const project = {
+  id, title: 'Team project', scenario: 'prototype', entry: 'index.html', revision, openComments: 0,
+  versionId: 'v1', versionLabel: 'v1', previewUrl: designRoutes.raw(id, 'index.html'),
+  files: ['index.html', 'second.html'].map(path => ({ path, size: 12, sha256: revision, kind: 'html' })),
+};
+
+vi.mock('../router/RouteViewport', () => ({
+  RouteViewport: () => <>
+    <DesignProjectEditor projectId={id} onBack={vi.fn()} />
+    <AgentMcpTokensCard showToast={vi.fn()} />
+  </>,
+}));
+
+const requests: string[] = [];
+const writes: { owner: string | null; body: unknown }[] = [];
+const owner = { userId: 'first', workspaceId: 'one' };
+let account: typeof owner;
+let secondRead: PromiseWithResolvers<void> | undefined;
+let root: ReturnType<typeof createRoot>;
+const host = document.createElement('div');
+const frameFetch = window.happyDOM.settings.fetch;
+const interceptor = frameFetch.interceptor;
+const button = (label: string) => [...host.querySelectorAll('button')].find(b => b.textContent.trim() === label);
+const click = (label: string) => act(async () => button(label)!.click());
+const source = () => host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Source editor"]');
+const title = () => host.querySelector<HTMLInputElement>('input[aria-label="Project title"]')!;
+const text = 'x'.repeat(4096);
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  frameFetch.interceptor = { beforeAsyncRequest: async ({ window: frame }) => new frame.Response('<!doctype html>') };
+  account = owner;
+  secondRead = undefined;
+  writes.length = requests.length = 0;
+  history.replaceState(null, '', '/assets');
+  localStorage.clear();
+  setCachedCloudDisklessMode(true);
+  setCloudAuthHint('authenticated');
+  setPrivateSwrIdentity(owner);
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input), location.href).pathname;
+    if (path.endsWith('/account/summary') || path === '/auth/session') {
+      return Response.json({ authenticated: true, user: { id: account.userId }, activeWorkspace: { id: account.workspaceId } });
+    }
+    if (path === MCP_STATUS_API) return Response.json({ publicEndpoint: '/mcp', tokens: [{ id: 'fixture', label: account.workspaceId + ' client' }] });
+    if (path === MCP_TOKENS_API) return Response.json({ summary: { id: 'fixture' }, configs: { streamableHttpJson: 'fixture-json', claudeCli: 'fixture-cli' } });
+    if (path.startsWith(DESIGN_API)) {
+      requests.push(path);
+      if (init?.method && init.method !== 'GET') writes.push({ owner: getPrivateSwrIdentity(), body: JSON.parse(String(init.body)) });
+      const second = path === designRoutes.file(id, 'second.html');
+      if (second) await secondRead?.promise;
+      return Response.json({ project, versions: [], editors: [], comments: [], revision, versionId: 'v1', openComments: 0,
+        path: second ? 'second.html' : 'index.html', content: second ? 'SECOND' : 'FIRST' });
+    }
+    return Response.json({ projects: [], projectId: id, revision });
+  });
+  root = createRoot(document.body.appendChild(host));
+  await act(async () => root.render(
+    <I18nProvider initialLocale="en">
+      <WorkspaceFrame waitForSaves={async () => {}}>{null}</WorkspaceFrame>
+    </I18nProvider>,
+  ));
+  await click('Code');
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+  setPrivateSwrIdentity(null);
+  resetAccountSummaryCacheForTest();
+  setCloudAuthHint(null);
+  setCachedCloudDisklessMode(null);
+  history.replaceState(null, '', '/');
+  frameFetch.interceptor = interceptor;
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+function edit(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value);
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+async function draft() {
+  await click('Issue MCP token');
+  await click('Edit source');
+  await act(async () => {
+    edit(source()!, text);
+    edit(title(), 'Unpublished');
+  });
+  expectDraft();
+}
+
+function expectDraft() {
+  expect(source()?.value).toBe(text);
+  expect(title().value).toBe('Unpublished');
+  expect(button('Copy MCP JSON')).toBeDefined();
+}
+
+async function switchTo(workspaceId: string) {
+  await act(async () => { beginPrivateOwnerVerification(); });
+  account = { ...owner, workspaceId };
+  await act(async () => { setPrivateSwrIdentity(account); });
+}
+
+// The other tab purges shared storage while this tab cannot receive storage events.
+function missedSwitch(team: string) {
+  account = { ...owner, workspaceId: team };
+  localStorage.setItem(PRIVATE_SCOPE_STORAGE_KEY, owner.userId + ':' + team);
+  clearPrivateAccountStorage(localStorage, true, false);
+}
+
+it.each(['local', 'remote', 'missed', 'missed round trip'])('keeps Design work and the one-time copy control across a %s workspace switch', async change => {
+  await draft();
+  requests.length = 0;
+  if (change === 'local') await switchTo('two');
+  else {
+    missedSwitch('two');
+    if (change === 'missed round trip') missedSwitch('one');
+    await act(async () => {
+      if (change === 'remote') {
+        window.dispatchEvent(new StorageEvent('storage', { key: PRIVATE_SCOPE_STORAGE_KEY, oldValue: 'first:one', newValue: 'first:two' }));
+      } else checkMissedLogout();
+      setPrivateSwrIdentity(account);
+    });
+  }
+  expectDraft();
+  if (account.workspaceId === 'two') {
+    expect(host.textContent).toContain('two client');
+    await act(async () => { title().focus(); title().blur(); });
+    await click('Save version');
+    await act(() => vi.advanceTimersByTimeAsync(11000));
+    expect(requests).toEqual([]);
+    await switchTo('one');
+    expectDraft();
+  }
+  await click('Save version');
+  expect(writes).toMatchObject([{ owner: 'first:one', body: { expectedRevision: revision, files: [{ path: 'index.html', content: text }] } }]);
+});
+
+it.each(['account', 'sign-out', 'missed sign-out', 'missed sign-out then switch', 'unknown revision', 'removed revision', 'unmarked switch'])('retires Design work and one-time results on %s', async change => {
+  await draft();
+  if (change === 'removed revision') await switchTo('two');
+  await act(async () => {
+    if (change === 'account') account = { ...owner, userId: 'other' };
+    if (change === 'sign-out') setPrivateSwrIdentity(null, true);
+    if (change.startsWith('missed sign-out')) clearPrivateAccountStorage(localStorage, true);
+    if (change === 'missed sign-out then switch') missedSwitch('two');
+    if (change === 'removed revision') localStorage.removeItem(STUDIO_LOGOUT_REVISION);
+    if (change === 'unmarked switch') {
+      account = { ...owner, workspaceId: 'two' };
+      localStorage.setItem(PRIVATE_SCOPE_STORAGE_KEY, 'first:two');
+    }
+    if (change === 'unknown revision') localStorage.setItem(STUDIO_LOGOUT_REVISION, 'unknown');
+    checkMissedLogout();
+    setPrivateSwrIdentity(account);
+  });
+  expect(source()).toBeNull();
+  expect(title().value).toBe(project.title);
+  expect(button('Copy MCP JSON')).toBeUndefined();
+});
+
+it.each([false, true])('requires the selected file’s own source before editing and saving it (switch=%s)', async switching => {
+  expect(host.textContent).toContain('FIRST');
+  secondRead = Promise.withResolvers<void>();
+  if (switching) await switchTo('two');
+  await click('second.html');
+  if (switching) {
+    await click('Edit source');
+    expect(source()).toBeNull();
+    await switchTo('one');
+  }
+  await click('Edit source');
+  expect(source()).toBeNull();
+  await act(async () => secondRead!.resolve());
+  await click('Edit source');
+  expect(source()?.value).toBe('SECOND');
+  await act(async () => edit(source()!, source()!.value + '!'));
+  await click('Save version');
+  expect(writes).toMatchObject([{ owner: 'first:one', body: { expectedRevision: revision, files: [{ path: 'second.html', content: 'SECOND!' }] } }]);
+});

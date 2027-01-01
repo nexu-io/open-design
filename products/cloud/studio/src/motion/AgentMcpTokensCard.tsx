@@ -1,6 +1,6 @@
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   MCP_STATUS_API,
   MCP_TOKENS_API,
@@ -12,7 +12,7 @@ import { Select } from '../components/ui/Select';
 import type { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { RiDeleteBinLine, RiFileCopyLine, RiPlugLine, RiShieldCheckLine, RiTerminalBoxLine } from 'open-design-ui/icons';
-import { useMountEffect } from '../hooks/useMountEffect';
+import { getPrivateAccountLeaveEpoch, subscribePrivateStorageInvalidation } from './swrCache';
 import { usePendingAction } from './usePendingAction';
 import { SettingsError } from './settingsPrimitives';
 import { copyTextToClipboard } from '../utils/clipboard';
@@ -66,10 +66,12 @@ export function AgentMcpTokensCard({
     }
   }
 
-  useMountEffect(() => {
+  const ownerEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateAccountLeaveEpoch);
+  useEffect(() => {
+    setStatus(null);
     void loadStatus();
     return () => { latestRead.current++; };
-  });
+  }, [ownerEpoch]);
 
   async function copyText(text: string) {
     try {

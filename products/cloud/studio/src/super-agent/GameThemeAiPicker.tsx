@@ -1,4 +1,4 @@
-import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, waitForPrivateOwnerVerification } from '../motion/swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, waitForPrivateOwnerVerification } from '../motion/swrCache';
 // "Draw a theme with AI" in the theme row of the remix panel. The player describes a theme in one sentence;
 // the account's image models draw every picture the template swaps for a theme (motion/game/themeDrawing.ts),
 // charged to the player's own account by the service. The account steps are the hero drawing's own
@@ -41,9 +41,9 @@ type Props = {
   onAskAgent?: (description: string) => void;
 };
 
-// A verification hides the picker. Only a new storage lifetime or game gets a fresh batch.
+// Keep the guest sign-in handoff until the account, workspace or game is left.
 export function GameThemeAiPicker(props: Props) {
-  const epoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateStorageEpoch, () => 0);
+  const epoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateAccountLeaveEpoch, () => 0);
   return <ThemePicker key={`${epoch}:${props.gameId}`} {...props} />;
 }
 
@@ -79,7 +79,7 @@ function ThemePicker({ gameId, template, selection, onChange, game, onOpenAccoun
   }, []);
   // Activity disconnects passive effects during verification. A real departure must still abort a hidden run.
   useInsertionEffect(() => {
-    const unsubscribe = subscribePrivateStorageInvalidation(stopRun);
+    const unsubscribe = subscribePrivateStorageInvalidation(leaving => { if (leaving) stopRun(); });
     return () => { unsubscribe(); stopRun(); };
   }, [stopRun]);
   useEffect(() => () => {

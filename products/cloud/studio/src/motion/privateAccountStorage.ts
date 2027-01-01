@@ -38,6 +38,17 @@ const PRIVATE_KEYS = new Set([
   'om-game-instructions', // Legacy map indexed by game ID.
 ]);
 
+// Workspace changes still rotate the draft revision. Carry the last user boundary through
+// any number of switches so a suspended tab can also detect a sign-out followed by a return.
+const workspaceRevision = /^([a-f0-9-]{36}|)\.[a-f0-9-]{36}$/;
+function userRevision(revision: string | null) {
+  return revision?.match(workspaceRevision)?.[1] ?? revision ?? '';
+}
+
+export function isWorkspaceRevision(previous: string | null, next: string): boolean {
+  return next.match(workspaceRevision)?.[1] === userRevision(previous);
+}
+
 /** Shared storage is purged only by the tab establishing the account boundary. */
 export function clearPrivateAccountStorage(storage: Storage, leavingAccount: boolean, leavingUser = leavingAccount): void {
   const keysToRemove: string[] = [];
@@ -57,5 +68,9 @@ export function clearPrivateAccountStorage(storage: Storage, leavingAccount: boo
   // session expired, still needs it. Only a sign-out or a different user ends it.
   if (leavingUser) clearTvDrafts(storage);
   // A returning tab may have missed the entire sign-out and sign-in sequence.
-  storage.setItem(STUDIO_LOGOUT_REVISION, crypto.randomUUID());
+  const revision = crypto.randomUUID();
+  const workspaceOnly = !leavingUser && storage.getItem(PRIVATE_SCOPE_STORAGE_KEY);
+  const previous = userRevision(storage.getItem(STUDIO_LOGOUT_REVISION));
+  storage.setItem(STUDIO_LOGOUT_REVISION, workspaceOnly && (!previous || /^[a-f0-9-]{36}$/.test(previous))
+    ? previous + '.' + revision : revision);
 }
