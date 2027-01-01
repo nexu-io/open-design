@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
+import { assetDownloadUrl } from '../../../shared/asset-library';
 import { PILOT_SAVE_UNCONFIRMED_MESSAGE } from '../../../shared/pilot-errors';
 import type { SuperAgentChat } from '../../../shared/super-agent';
 import { I18nProvider } from '../i18n/I18n';
@@ -98,9 +99,35 @@ it.each(['en', 'zh-CN'] as const)('separates unconfirmed overwrites and missing 
     expect(cards[0].querySelector('a')?.href).toContain('/old/versions/v1/file');
     expect(cards[1].textContent).toContain(locale === 'en' ? 'File unavailable' : '文件不可用');
     expect(cards[1].querySelector('a, button')).toBeNull();
-    expect(cards[2].querySelector('a')?.href).toContain('music.mp3');
+    expect(cards[2].textContent).toContain('music.mp3');
+    expect(cards[2].querySelector('a')).toBeNull();
+    expect(cards[2].textContent).not.toContain(locale === 'en' ? 'File unavailable' : '文件不可用');
     expect(container.querySelector('img[src*="saved.png"]')).toBeTruthy();
     expect(container.querySelector('img[src*="old.png"], img[src*="missing.png"]')).toBeNull();
+  } finally {
+    vi.unstubAllGlobals();
+    await act(async () => root.unmount());
+  }
+});
+
+it('opens the second confirmed save when a failed third save retains the first version ID', async () => {
+  const container = document.createElement('div');
+  const root = createRoot(container);
+  const chat = {
+    ...failedChat,
+    artifacts: [{
+      ...failedChat.artifacts[0],
+      downloadUrl: assetDownloadUrl('old', 'v2', 'old.png'),
+    }],
+  };
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { headers: { 'Content-Type': 'image/png' } })));
+  try {
+    await act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <ExecutionTimeline {...timelineCallbacks} chat={chat} busy={false} sending={false} />
+      </I18nProvider>,
+    ));
+    expect(container.querySelector('.om-sa-unconfirmed-result a')?.getAttribute('href')).toContain('/old/versions/v2/file');
   } finally {
     vi.unstubAllGlobals();
     await act(async () => root.unmount());

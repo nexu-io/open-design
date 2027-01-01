@@ -12,7 +12,9 @@ export function UnconfirmedResultCard({ artifact }: { artifact: SuperAgentArtifa
   const { assetId, versionId, kind } = artifact;
   const archived = assetId && versionId ? normalizeMediaUrl(assetMediaUrl(assetId, versionId)) : null;
   const file = normalizeMediaUrl(artifact.url || artifact.previewUrl);
-  const download = normalizeMediaUrl(artifact.downloadUrl);
+  const download = normalizeMediaUrl(artifact.downloadUrl)?.split(/[?#]/, 1)[0];
+  const latest = download && /^\/(?:motion-api|cloud-api)\/assets\/[\w-]+\/versions\/[\w-]+\/file$/.test(download)
+    ? download : null;
   const [previous, setPrevious] = useState<string | null>();
 
   useEffect(() => {
@@ -21,10 +23,9 @@ export function UnconfirmedResultCard({ artifact }: { artifact: SuperAgentArtifa
     setPrevious(undefined);
     const check = async () => {
       if (!isMediaArtifact(kind)) return;
-      // Prefer the immutable library version. A readable workspace path alone
-      // says nothing about whether the failed turn saved its replacement.
-      for (const url of new Set([archived, download, file])) {
-        if (!url || !/^\/(?![\/\\])/.test(url)) continue;
+      // A repeated save can update the download URL while retaining the first library IDs.
+      for (const url of new Set([latest, archived])) {
+        if (!url) continue;
         const status = await probeMediaPreviewAvailability(url, kind, signal);
         if (signal.aborted) return;
         if (status === 'ready') {
@@ -32,11 +33,14 @@ export function UnconfirmedResultCard({ artifact }: { artifact: SuperAgentArtifa
           return;
         }
       }
-      setPrevious(null);
+      // Workspace files can change. Probe them only to decide whether to show the warning.
+      if (!file || !/^\/(?![\/\\])/.test(file)) return;
+      const status = await probeMediaPreviewAvailability(file, kind, signal);
+      if (!signal.aborted && status !== 'ready') setPrevious(null);
     };
     void check();
     return () => controller.abort();
-  }, [archived, download, file, kind]);
+  }, [archived, latest, file, kind]);
 
   return (
     <div className="om-sa-interrupted-card om-sa-unconfirmed-result" role="status">
