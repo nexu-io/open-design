@@ -2,6 +2,8 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
+import { setCachedCloudDisklessMode } from "./utils/cloudRuntime";
+import { setCloudFeatureOverridesForTest } from "./utils/cloudFeatures";
 import { escapeRegex } from "./utils/regex";
 import { getHistoryShortcutLabel } from "./utils/historyShortcuts";
 import { settingsSectionLabel } from "./motion/settingsMeta";
@@ -535,6 +537,31 @@ describe("workspace route registry", () => {
     expect(resolveActiveWorkspaceRoute(mcp, { templatesPage: false, standaloneMcp: true }).id).toBe("mcp");
     expect(resolveNavTrackingPage(mcp, { templatesPage: false, standaloneMcp: true })).toBe("mcp");
   });
+
+  it.each(["/studios/design", "/design/projects", "/design/projects/proj-1"])(
+    "preloads the agent and Design labels only for cloud-hosted Design at %s",
+    path => {
+      const standalone = path.endsWith("proj-1") ? "designEditor" : "design";
+      try {
+        setCachedCloudDisklessMode(true);
+        setCloudFeatureOverridesForTest({ designStudio: true, opendesignCloud: true });
+        expect(resolveInitialRoutePreloadKey(path, "")).toBe("agent");
+        expect(resolveInitialI18nNamespaces(path, "")).toEqual(["super-agent", "game", "settings", "design"]);
+        expect(resolveInitialRoutePreloadKey(path, "?hostChrome=1")).toBeNull();
+
+        setCloudFeatureOverridesForTest({ designStudio: true, opendesignCloud: false });
+        expect(resolveInitialRoutePreloadKey(path, "")).toBe(standalone);
+        setCloudFeatureOverridesForTest({ designStudio: false, opendesignCloud: true });
+        expect(resolveInitialRoutePreloadKey(path, "")).toBe(standalone);
+        setCloudFeatureOverridesForTest({ designStudio: true, opendesignCloud: true });
+        setCachedCloudDisklessMode(false);
+        expect(resolveInitialRoutePreloadKey(path, "")).toBe(standalone);
+      } finally {
+        setCloudFeatureOverridesForTest(null);
+        setCachedCloudDisklessMode(null);
+      }
+    },
+  );
 
   it("maps initial URLs to the exact lazy page chunk rendered by RouteViewport", () => {
     expect(resolveInitialRoutePreloadKey("/", "")).toBe("agent");

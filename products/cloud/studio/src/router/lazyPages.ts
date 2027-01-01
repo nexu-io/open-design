@@ -151,15 +151,24 @@ export function preloadWorkspacePage(key: LazyPageKey): void {
   void load().catch(() => {});
 }
 
+function designInsideCloudAgent() {
+  return getCachedCloudDisklessMode()
+    && isCloudFeatureEnabled('designStudio')
+    && isCloudFeatureEnabled('opendesignCloud');
+}
+
 /**
  * Resolve the lazy page chunk key for an initial URL using the canonical
  * `readWorkspacePage` + `resolveActiveWorkspaceRoute` tables so initial route
  * preloading cannot drift from `RouteViewport`.
  */
 export function resolveInitialRoutePreloadKey(pathname: string, search: string, hash = ''): LazyPageKey | null {
-  const query = new URLSearchParams(search);
-  if (query.get('hostChrome') === '1' || isPricingRedirectPath(pathname)) return null;
-  const page = readWorkspacePage(search, hash, pathname);
+  if (isPricingRedirectPath(pathname)) return null;
+  return initialPageKey(readWorkspacePage(search, hash, pathname), search);
+}
+
+function initialPageKey(page: ReturnType<typeof readWorkspacePage>, search: string): LazyPageKey | null {
+  if (new URLSearchParams(search).get('hostChrome') === '1') return null;
   const route = resolveActiveWorkspaceRoute(page, {
     templatesPage: page.templates,
     standaloneMcp: page.settings === 'mcp' && !page.mcpInSettings,
@@ -180,7 +189,9 @@ export function resolveInitialRoutePreloadKey(pathname: string, search: string, 
       // RouteViewport renders LazyScenarioHub for the ads specialty and LazySkillsPage otherwise.
       return page.specialty?.id === 'ads' && !page.skills ? 'scenarioHub' : 'skills';
     case 'plugins': return 'plugins';
-    case 'design': return page.designProject ? 'designEditor' : 'design';
+    case 'design':
+      if (!page.settings && designInsideCloudAgent()) return 'agent';
+      return page.designProject ? 'designEditor' : 'design';
     case 'brand-kit': return 'brandKit';
     case 'odi': return 'channels';
     case 'settings': return 'settings';
@@ -209,9 +220,13 @@ export const EDITOR_I18N_NAMESPACES: readonly I18nNamespace[] = ['editor', 'sett
  */
 export function resolveInitialI18nNamespaces(pathname: string, search: string, hash = ''): readonly I18nNamespace[] {
   if (isPricingRedirectPath(pathname)) return [];
-  const key = resolveInitialRoutePreloadKey(pathname, search, hash);
-  if (key) return pageI18nNamespaces.get(key) ?? [];
   const page = readWorkspacePage(search, hash, pathname);
+  const key = initialPageKey(page, search);
+  if (key) {
+    const namespaces = pageI18nNamespaces.get(key) ?? [];
+    // The cloud agent embeds Design, whose labels must also be ready at first paint.
+    return key === 'agent' && page.designScene ? [...namespaces, 'design'] : namespaces;
+  }
   const route = resolveActiveWorkspaceRoute(page, {
     templatesPage: page.templates,
     standaloneMcp: page.settings === 'mcp' && !page.mcpInSettings,
@@ -237,12 +252,7 @@ export function preloadStudioRoute(target: string): void {
   if (target === 'html-community') { preloadWorkspacePage('htmlCommunity'); return; }
   if (target === 'profile') { preloadWorkspacePage('profile'); return; }
   if (target === 'design') {
-    // Mirrors RouteViewport: Design Studio only mounts inside Super Agent when cloud diskless mode
-    // is active alongside the designStudio and opendesignCloud features.
-    const designInsideCloudAgent = getCachedCloudDisklessMode()
-      && isCloudFeatureEnabled('designStudio')
-      && isCloudFeatureEnabled('opendesignCloud');
-    if (!designInsideCloudAgent) preloadWorkspacePage('design');
+    if (!designInsideCloudAgent()) preloadWorkspacePage('design');
     preloadWorkspacePage('agent');
     return;
   }
