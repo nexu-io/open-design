@@ -111,8 +111,15 @@ function normalizeProviderBaseUrl(
   if (protocol === 'anthropic' && !hasVersionedApiPath(trimmed)) {
     return appendVersionedApiPath(trimmed);
   }
-  if (protocol === 'openai' && isExactOrigin(trimmed, 'https://api.openai.com')) {
-    return 'https://api.openai.com/v1';
+  if (protocol === 'openai' && !hasVersionedApiPath(trimmed)) {
+    // The Settings connection test resolves an OpenAI-compatible base URL
+    // through appendVersionedApiPath (connectionTest.ts), so a versionless
+    // URL is tested at `<base>/v1/chat/completions`. The run path must apply
+    // the same rule, or a provider that passes the test (e.g. a gateway
+    // whose API lives under /v1) fails every run with the SDK appending
+    // /chat/completions to the raw base URL instead. URLs that already
+    // carry a version segment (/v1, /v1beta, /v4, ...) are left untouched.
+    return appendVersionedApiPath(trimmed);
   }
   if (protocol === 'google' && isExactOrigin(trimmed, 'https://generativelanguage.googleapis.com')) {
     return 'https://generativelanguage.googleapis.com/v1beta';
@@ -263,7 +270,10 @@ function safeUrlPathname(value: string): string {
 }
 
 function hasVersionedApiPath(value: string): boolean {
-  return /\/v\d+(?:\/|$)/.test(safeUrlPathname(value));
+  // Version segments may carry an alpha/beta suffix (e.g. Google's /v1beta);
+  // without it, /v1beta/openai would be misread as versionless and gain a
+  // bogus trailing /v1.
+  return /\/v\d+(?:(?:alpha|beta)\d*)?(?:\/|$)/.test(safeUrlPathname(value));
 }
 
 function appendVersionedApiPath(value: string): string {
