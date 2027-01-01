@@ -119,8 +119,8 @@ export function BriefStep({
   useEffect(() => {
     const previous = form.current;
     form.current = { scenarioId: scenario.id, runId };
-    // Both reconnecting and assigning the first ID leave local edits pending until update_brief succeeds.
-    if (previous.scenarioId === scenario.id && (previous.runId === runId || previous.runId === null)) return;
+    const ownDraft = previous.runId === null && runId === api.draftRunId;
+    if (previous.scenarioId === scenario.id && (previous.runId === runId || ownDraft)) return;
     dirtyFieldsRef.current.clear();
     scriptDraft.current = null;
     setScriptText(activeScriptFromRun);
