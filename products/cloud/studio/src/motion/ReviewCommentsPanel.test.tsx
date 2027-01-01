@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { ReviewComment, ReviewCommentsInput } from '../../../shared/review-comments';
+import type { ReviewComment, ReviewCommentsInput, ReviewMark } from '../../../shared/review-comments';
 import type { DomEditSelection } from '../components/editor/domEditingTypes';
 import { makeSelection } from '../hooks/domSelectionTestHarness';
 import { I18nProvider } from '../i18n/I18n';
@@ -264,6 +264,59 @@ it('saves annotation geometry against its frozen time even after the playhead mo
   expect(button('Return to annotated frame')).toBeTruthy();
   await click('Save comment');
   expect(state.comments[0].anchor).toMatchObject({ scope: 'frame', time: 1, annotation: { version: 1, width: 640, height: 360, marks: [{ kind: 'rectangle' }] } });
+});
+
+async function submitDelayedReview() {
+  readyPreview(); await chooseReviewAction('Draw a comment');
+  await act(async () => useReviewMarkupStore.getState().add({ kind: 'rectangle', points: [{ x: 0.2, y: 0.3 }, { x: 0.6, y: 0.7 }] }));
+  await type('Align these areas');
+  const receipt = Promise.withResolvers<void>();
+  const request = state.request.getMockImplementation()!;
+  state.request.mockImplementationOnce(async input => {
+    await receipt.promise;
+    return request(input);
+  });
+  await click('Save comment');
+  state.projectId = 'another'; await render();
+  return () => act(async () => receipt.resolve());
+}
+
+const composer = () => document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Comment"]');
+
+it('keeps a second rectangle across a late success and another project switch', async () => {
+  const finish = await submitDelayedReview();
+  state.projectId = 'project'; await render();
+  const second: ReviewMark = { kind: 'rectangle', points: [{ x: 0.1, y: 0.2 }, { x: 0.7, y: 0.8 }] };
+  await act(async () => useReviewMarkupStore.getState().add(second));
+  await finish();
+  expect(state.comments[0].anchor.annotation?.marks).toHaveLength(1);
+  expect(useReviewMarkupStore.getState().draft?.annotation.marks).toHaveLength(2);
+  state.projectId = 'another'; await render();
+  state.projectId = 'project'; await render();
+  expect(composer()?.value).toBe('Align these areas');
+  await click('Save comment');
+  expect(state.comments[1]).toMatchObject({ projectId: 'project', anchor: { time: 1, annotation: { marks: [{ kind: 'rectangle' }, second] } } });
+});
+
+it('clears an unchanged restored review and its marks on late success', async () => {
+  const finish = await submitDelayedReview();
+  state.projectId = 'project'; await render();
+  expect(composer()?.value).toBe('Align these areas');
+  expect(useReviewMarkupStore.getState().draft?.annotation.marks).toHaveLength(1);
+  await finish();
+  expect(briefs.reviews?.has('project')).toBe(false);
+  expect(composer()).toBeNull();
+  expect(useReviewMarkupStore.getState().draft).toBeNull();
+});
+
+it('preserves a review in another project on late success', async () => {
+  const finish = await submitDelayedReview();
+  await chooseReviewAction('Comment on the whole video');
+  await type('Another review');
+  await finish();
+  expect(composer()?.value).toBe('Another review');
+  expect(briefs.reviews?.get('another')?.text).toBe('Another review');
+  expect(briefs.reviews?.has('project')).toBe(false);
 });
 
 it('recapturing a changed source clears old ink while preserving the written feedback', async () => {

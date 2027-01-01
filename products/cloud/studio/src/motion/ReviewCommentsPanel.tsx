@@ -33,7 +33,7 @@ import { RiArrowDownSLine, RiChat1Line, RiCloseLine, RiEditLine, RiTimeLine, RiU
 const scopeLabels = { project: 'Whole video', frame: 'Current frame', element: 'Selected element' } as const;
 type Draft = { anchor: ReviewAnchor; sourceRevision: string; requestId: string; annotated: boolean };
 
-export type ReviewDraft = { draft: Draft; text: string; markup: ReviewMarkupDraft | null; needsRecapture: boolean };
+export type ReviewDraft = { draft: Draft; text: string; markup: ReviewMarkupDraft | null; needsRecapture: boolean; clearComposer?: () => void };
 
 export function ReviewCommentsPanel() {
   const reviewCommentsEnabled = useCloudFeatureEnabled('reviewComments');
@@ -81,7 +81,9 @@ function ProjectReviewComments() {
     if (!briefs) return;
     const drawing = draft?.annotated ? useReviewMarkupStore.getState().draft : null;
     if (draft && (text || drawing?.annotation.marks.length || drawing?.label)) {
-      (briefs.reviews ??= new Map()).set(projectId, { draft, text, markup: drawing, needsRecapture });
+      const entry: ReviewDraft = { draft, text, markup: drawing, needsRecapture, clearComposer };
+      (briefs.reviews ??= new Map()).set(projectId, entry);
+      return () => { delete entry.clearComposer; };
     } else briefs.reviews?.delete(projectId);
   }, [briefs, projectId, draft, text, markup, needsRecapture]);
   useEffect(() => { useReviewMarkupStore.getState().patch({ locked: review.busy || needsRecapture, stale: needsRecapture }); }, [review.busy, needsRecapture]);
@@ -131,9 +133,12 @@ function ProjectReviewComments() {
       useReviewPresentationStore.setState({ composerOpen: true });
     });
   }, [placement]);
-  function cancel() {
+  function clearComposer() {
     setDraft(null); setText(''); setNeedsRecapture(false); useReviewMarkupStore.getState().reset();
     useReviewPresentationStore.setState({ mode: null, composerOpen: false, placement: null });
+  }
+  function cancel() {
+    clearComposer();
     requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[data-review-player] button[aria-pressed]')?.focus());
   }
   function returnToFrame() {
@@ -187,13 +192,20 @@ function ProjectReviewComments() {
       try {
         useReviewMarkupStore.getState().patch({ locked: true });
         const result = await review.mutate({ operation: 'create', anchor, requestId, expectedRevision: draft.sourceRevision, text: text.trim() });
-        if (briefs?.reviews?.get(projectId)?.draft === draft) briefs.reviews.delete(projectId);
-        if (alive.current) { useReviewMarkupStore.getState().reset(); if (result.comment?.anchor.annotation) useReviewMarkupStore.getState().show(result.comment); }
+        if (briefs) {
+          const current = briefs.reviews?.get(projectId);
+          // Anchor edits replace the draft, but mark edits replace only the annotation.
+          if (current?.draft !== draft || current.text !== text || current.markup?.annotation !== drawing?.annotation ||
+            current.markup?.label !== drawing?.label || current.markup?.inProgress) return;
+          briefs.reviews?.delete(projectId);
+          current.clearComposer?.();
+        } else if (alive.current) clearComposer();
+        if (alive.current && result.comment?.anchor.annotation) useReviewMarkupStore.getState().show(result.comment);
       } catch (cause) {
         if (alive.current && cause instanceof Error && cause.message.startsWith('VERSION_CONFLICT:')) setNeedsRecapture(true);
         throw cause;
       }
-      if (alive.current) { setDraft(null); setText(''); useReviewPresentationStore.setState({ mode: null, composerOpen: false, placement: null }); setFilter('open'); showToast(t('Comment saved')); }
+      if (alive.current) { setFilter('open'); showToast(t('Comment saved')); }
     });
   }
   function copy() {
