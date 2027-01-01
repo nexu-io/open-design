@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import type { SkillParameters } from './skillCatalog';
 import { captureChatSubmission } from './chatOwner';
@@ -78,19 +78,23 @@ export function useGenerationSubmit(homeMedia = false) {
   const submitRef = useRef<(autoRetry?: { submission?: ChatSubmission }) => Promise<void>>(async () => {});
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true);
-  const generation = useRef<{ pending: boolean } | null>(null);
+  const generation = useRef<{ pending: boolean; resumedBatch: boolean } | null>(null);
+  // Activity disconnects ordinary effects when hidden. Only removal stops the serial batch.
+  useInsertionEffect(() => () => {
+    if (generation.current?.resumedBatch) generation.current = null;
+  }, []);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
       // Activity disconnects effects while verification hides the editor.
-      if (homeMedia || isVerifyingPrivateOwner()) return;
+      if (homeMedia || generation.current?.resumedBatch || isVerifyingPrivateOwner()) return;
       generation.current = null;
       setBusy(false);
     };
   }, [homeMedia]);
-  const beginGeneration = (submission?: ChatSubmission, retry = false) => {
-    const attempt = retry ? generation.current : { pending: false };
+  const beginGeneration = (submission?: ChatSubmission, retry = false, resumedBatch = false) => {
+    const attempt = retry ? generation.current : { pending: false, resumedBatch };
     if (!attempt || generation.current?.pending || !isCurrentPrivateStorageEpoch(draftEpoch)) return;
     attempt.pending = true;
     generation.current = attempt;

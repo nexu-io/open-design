@@ -16,6 +16,7 @@ import './signupGrant.css';
 import { trackNb3GiftJob } from './nb3GiftRefresh';
 import { trackedDraftField } from '../utils/desktopDrafts';
 import { getPrivateSwrIdentity } from './swrCache';
+import { onStudioDraftsRetired } from './studioDraftSession';
 import { NB3_FLAGSHIP_MODEL, NB3_LITE_MODEL, signupGrantImageModel, signupImageParameters } from '../../../shared/signup-grant';
 import { useCreationModels } from './useCreationModels';
 import { Button } from 'open-design-ui/button';
@@ -91,6 +92,10 @@ import type { V2Page, V2PageScene } from '../../../tracking/v2/enums.ts';
 import { getStudioRandomInspirations, pickNextRandomInspiration } from '../super-agent/studioPromptStarters';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { RiAddLine, RiArrowDownSLine, RiArrowRightLine, RiChat1Line, RiCheckLine, RiCloseLine, RiErrorWarningLine, RiFlashlightFill, RiHistoryLine, RiImageLine, RiInformationLine, RiLoader4Line, RiPenNibLine, RiPlugLine, RiRefreshLine, RiSettings3Line, RiSparklingFill, RiSparklingLine, RiStackLine, RiSunLine, RiUploadLine } from "open-design-ui/icons";
+
+// Keep request IDs in this page only, including while the editor is unmounted.
+const resumedBatches = new Map<string, InterruptedBatch>();
+onStudioDraftsRetired(() => resumedBatches.clear());
 
 export interface AssetGuideExample { title: string; prompt: string; poster: string; clip?: string; posterAspect?: number }
 export interface AssetDraftSource { remixSource?: RemixSource; hubId?: string; templateId?: string; promptEdited?: boolean; initialPrompt?: string }
@@ -211,7 +216,11 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
   const featureMode = isFeatureScene(scene);
   const modelId = studio?.destination.model ?? draft.model;
   const [agentSending, setAgentSending] = useState(false);
-  const [failure, setFailure] = useState<{ message?: string; batch?: InterruptedBatch } | null>(null);
+  const autoSubmitDraftKey = studio?.draftKey ?? (cloudWeb ? 'assets/create' : undefined);
+  const [failure, setFailure] = useState<{ message?: string; batch?: InterruptedBatch } | null>(() => {
+    const batch = autoSubmitDraftKey && resumedBatches.get(autoSubmitDraftKey);
+    return batch ? { batch, message: t('Generation stopped') } : null;
+  });
   const directScrollRef = useRef<HTMLDivElement>(null);
   const lastScrolledJobIdRef = useRef<string | undefined>(undefined);
   const [parameterDrafts, setParameterDrafts] = useState<Record<string, ParameterDraft>>({});
@@ -500,24 +509,28 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
   const recoveryJob = batch?.recoveryJobId
     ? studio?.homeMediaControls?.threadJobs?.get(batch.recoveryJobId) ?? jobs.find(job => job.id === batch.recoveryJobId)
     : undefined;
-  const waitingForRecovery = Boolean(retryBatch?.recoveryJobId);
+  // A remount can lose the card. Retry then looks up the same request ID.
+  const waitingForRecovery = Boolean(retryBatch && recoveryJob);
   useLayoutEffect(() => {
     if (!batch || !recoveryJob || needsJobRecovery(recoveryJob) || !batch.canDispatch()) return;
     if (recoveryJob.state !== 'completed' && recoveryJob.state !== 'failed' && recoveryJob.state !== 'cancelled') return;
     const ids = batch.ids.slice(1);
     if (recoveryJob.state !== 'completed') ids.unshift(crypto.randomUUID());
     const homeJobs = batch.homeJobs && recoveryJob.state === 'completed' ? [...batch.homeJobs, recoveryJob] : batch.homeJobs;
-    setFailure(current => current?.batch !== batch ? current : ids.length
-      ? { ...current, batch: { ...batch, ids, recoveryJobId: undefined, homeJobs } }
-      : null);
+    const remaining = ids.length ? { ...batch, ids, recoveryJobId: undefined, homeJobs } : undefined;
+    if (autoSubmitDraftKey && resumedBatches.get(autoSubmitDraftKey) === batch) {
+      if (remaining) resumedBatches.set(autoSubmitDraftKey, remaining);
+      else resumedBatches.delete(autoSubmitDraftKey);
+    }
+    setFailure(current => current?.batch !== batch ? current : remaining ? { ...current, batch: remaining } : null);
     if (!ids.length && retryBatch) {
       setDraft(current => current === draft ? { ...current, prompt: '', ...(studio?.homeMediaControls ? { references: [] } : {}) } : current);
       if (homeJobs?.length) onCreated(homeJobs[0], homeJobs, draft);
     }
-  }, [batch, recoveryJob, retryBatch, draft, setDraft, studio?.homeMediaControls, onCreated]);
+  }, [batch, recoveryJob, retryBatch, autoSubmitDraftKey, draft, setDraft, studio?.homeMediaControls, onCreated]);
   const submitError = batch && !retryBatch?.canDispatch() ? undefined : failure?.message;
   const submit = async (autoRetry?: { submission?: ChatSubmission }, resumed = Boolean(retryBatch)) => {
-    if (generation.blocked || waitingForRecovery || (retryBatch && !retryBatch.canDispatch())) return;
+    if (generation.blocked || waitingForRecovery || (resumed && !generation.submission) || (retryBatch && !retryBatch.canDispatch())) return;
     if (exhaustedGrant) { openGrantPricing('quota_exhausted'); return; }
     if (!selected || accountNotIncluded || !promptReady || busy || uploadingReferences || invalidReferences || capabilityBlocked) return;
     // Recheck the absolute expiry at click time even when an idle tab hasn't rerendered.
@@ -525,8 +538,12 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
       void refreshAccount(true).then(() => notifyProvidersChanged());
       return;
     }
+    const nativeCountField = ((draft.references.length > 0 ? generationOptions(selected, true) : undefined) ?? selected.generationOptions)?.fields.find(field => field.presentation === 'count');
+    const runCount = showStudioBatch && !nativeCountField
+      ? Math.max(1, Math.min(4, batchCount))
+      : 1;
     const submission = autoRetry ? autoRetry.submission : generation.submission ?? captureChatSubmission();
-    const started = beginGeneration(submission, Boolean(autoRetry));
+    const started = beginGeneration(submission, Boolean(autoRetry), resumed && runCount > 1);
     if (!started) return;
     const { isCurrent, ownerUnknown, waitForOwner, onRecovered, draftEpoch, finish } = started;
     const jobScope = cloudWeb && selected.provider === 'opendesign' && selected.modelId === NB3_LITE_MODEL ? getPrivateSwrIdentity() : null;
@@ -576,10 +593,6 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
       const resolvedSubmitParams = resolveGenerationParameters(selected, submittedParameters, submittedReferences);
       validateGenerationOptions(selected, resolvedSubmitParams, submittedReferences.length > 0);
       assertOpenDesignMediaRequestParameters(selected, resolvedSubmitParams, prompt);
-      const nativeCountField = ((draft.references.length > 0 ? generationOptions(selected, true) : undefined) ?? selected.generationOptions)?.fields.find(field => field.presentation === 'count');
-      const runCount = showStudioBatch && !nativeCountField
-        ? Math.max(1, Math.min(4, batchCount))
-        : 1;
       const submittedMode = draft.modality === 'video' && submittedReferences.length > 0 && selected.mode === 'text-to-video'
         ? 'image-to-video'
         : selected.mode;
@@ -600,11 +613,20 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
       const requestIds = retryBatch?.ids ?? Array.from({ length: runCount }, () => crypto.randomUUID());
       if (!autoRetry && draft.modality === 'video') reportSeedanceRequests(requestIds, selected.modelId, sourceContext, v2Page, v2Scene, v2StudioCtx);
       if (!autoRetry && coveredByGrant && !submittedReferences.length) trackFreeGenerateClick(selected.modelId);
+      // Capture the accepted prefix before a late response can advance the previous attempt.
+      const prefix = retryBatch?.homeJobs;
+      const running = runCount > 1 && resumed && generation.submission ? {
+        ids: requestIds, snapshot, canDispatch: generation.submission.canDispatch,
+        homeJobs: onHomeRecovery ? prefix ?? [] : undefined,
+      } : undefined;
+      if (autoSubmitDraftKey && running) resumedBatches.set(autoSubmitDraftKey, running);
+      const superseded = () => running && autoSubmitDraftKey && resumedBatches.get(autoSubmitDraftKey) !== running;
       const createJob = async (requestId: string) => {
         if (!isCurrent()) {
           await waitForOwner();
           if (!isCurrent()) throw new DOMException('The active workspace changed.', 'AbortError');
         }
+        if (superseded()) throw new DOMException('Generation stopped', 'AbortError');
         return requestStudioGeneration(generationStudio, {
           ...baseRequest, requestId, draftEpoch, ...(submission ? { [generationSubmission]: submission } : {}),
         });
@@ -630,14 +652,12 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
         else onCreated(result.job);
         tracking.reportAssetGenerationSubmit(draft.modality, 'success', draft.references.length, Boolean(draft.target), studioContext, sourceContext);
       } else {
-        const { createdJobs, rejectedReasons, pending } = await generation.batch(requestIds, createJob, resumed, snapshot);
+        const { createdJobs, rejectedReasons, pending } = await generation.batch(requestIds, createJob, running);
         await waitForOwner();
-        if (!isCurrent() && !ownerUnknown()) return;
-        // Starting a Home thread navigates away. Keep the accepted prefix with this draft until the batch finishes.
-        const homeJobs = retryBatch?.homeJobs?.concat(createdJobs) ?? createdJobs;
-        interrupted = pending && onHomeRecovery
-          ? { ...pending, homeJobs: rejectedReasons.length ? homeJobs : homeJobs.slice(0, -1) }
-          : pending;
+        if (superseded() || (!isCurrent() && !ownerUnknown())) return;
+        if (autoSubmitDraftKey && running && !pending) resumedBatches.delete(autoSubmitDraftKey);
+        interrupted = pending;
+        const homeJobs = prefix?.concat(createdJobs) ?? createdJobs;
         const primaryFailure = rejectedReasons.find(reason => Boolean(detectMonetizationGateFromError(reason, { provider: selected.provider }))) ?? rejectedReasons[0];
         if (createdJobs.length > 0) {
           for (const job of createdJobs) trackNb3GiftJob(job.id, jobScope);
@@ -691,7 +711,6 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
     } finally { finish(); }
   };
   submitRef.current = submit;
-  const autoSubmitDraftKey = studio?.draftKey ?? (cloudWeb ? 'assets/create' : undefined);
   const { signInInFlightRef, runGuestSignIn } = useGuestStudioSignIn({
     active, isGuest: hostedGuest, draftKey: autoSubmitDraftKey, cloudWeb, mountedRef: mounted,
     setBusy, onError, errorMessage: t('Could not update account'),

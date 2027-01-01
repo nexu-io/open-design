@@ -216,13 +216,19 @@ function batchFailed(result: BatchResult) {
 }
 
 // Stop a resumed batch before the next billable request, even on an HTTP 200 failure.
-export async function submitGenerationBatch(ids: string[], create: (id: string) => Promise<{ job: GenerationJob }>, resumed: boolean) {
+export async function submitGenerationBatch(ids: string[], create: (id: string) => Promise<{ job: GenerationJob }>, resumed: boolean, progress?: InterruptedBatch) {
   if (!resumed) return Promise.allSettled(ids.map(create));
   const results: BatchResult[] = [];
   for (const id of ids) {
     const [result] = await Promise.allSettled([create(id)]);
     results.push(result);
     if (batchFailed(result)) break;
+    // Keep the outstanding ID until its response arrives. The last item stays
+    // replayable until the mounted composer can deliver the completed batch.
+    if (progress && progress.ids.length > 1 && result.status === 'fulfilled') {
+      progress.ids = progress.ids.slice(1);
+      if (progress.homeJobs) progress.homeJobs = [...progress.homeJobs, result.value.job];
+    }
   }
   return results;
 }
@@ -272,21 +278,17 @@ export function useStudioGeneration(cloudWeb: boolean, modality: string) {
     retryAccount: hosted && error && !submission ? () => refresh(true, true) : undefined,
     blocked: Boolean(hosted && !submission),
     submission,
-    async batch(ids: string[], create: (id: string) => Promise<{ job: GenerationJob }>, resumed: boolean, snapshot: string) {
-      const results = await submitGenerationBatch(ids, create, resumed);
+    async batch(ids: string[], create: (id: string) => Promise<{ job: GenerationJob }>, batch?: InterruptedBatch) {
+      const results = await submitGenerationBatch(ids, create, Boolean(batch), batch);
       const createdJobs = results.flatMap(item => item.status === 'fulfilled' ? [item.value.job] : []);
       const rejectedReasons = results.flatMap(item => item.status === 'rejected' ? [item.reason] : []);
-      // Resumed requests run serially. Only the successful prefix is complete.
-      const stoppedAt = resumed ? results.findIndex(batchFailed) : -1;
-      const unfinished = stoppedAt >= 0 ? ids.slice(stoppedAt) : [];
-      const stopped = results[stoppedAt];
-      const job = stopped?.status === 'fulfilled' ? stopped.value.job : undefined;
-      // Keep the original request while its output can still be checked or saved.
-      const recoveryJobId = job && needsJobRecovery(job) ? job.id : undefined;
-      if (job && !recoveryJobId) unfinished[0] = crypto.randomUUID();
-      const pending = submission && stoppedAt >= 0
-        ? { ids: unfinished, recoveryJobId, snapshot, canDispatch: submission.canDispatch }
-        : undefined;
+      const last = results.at(-1);
+      const pending = batch && last && batchFailed(last) ? batch : undefined;
+      if (pending && last?.status === 'fulfilled') {
+        // Keep the original request while its output can still be checked or saved.
+        if (needsJobRecovery(last.value.job)) pending.recoveryJobId = last.value.job.id;
+        else pending.ids = [crypto.randomUUID(), ...pending.ids.slice(1)];
+      }
       return { createdJobs, rejectedReasons, pending };
     },
     resume(lowBalance: boolean, showBalance: () => void, submit: (resumed: boolean) => Promise<void>) {

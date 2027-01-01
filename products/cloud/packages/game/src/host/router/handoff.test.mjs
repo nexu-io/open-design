@@ -138,3 +138,21 @@ test("a cancelled sign-in that still finds an account retires the guest click an
   staysRetired(guest);
   deliversOnce();
 });
+
+test("unchanged guest reads keep a pending handoff until the first sign-in", async t => {
+  const { host, account, state } = await mount(t);
+  installCache(account, host.signal);
+  handoff.queueSuperAgentHandoff(message);
+  await account.refresh();
+  await account.refresh();
+  state.change({ state: "signed-out" });
+  state.change(signedIn());
+  const entry = handoff.consumeSuperAgentHandoffEntry();
+  assert.ok(entry);
+  assert.equal(entry.payload.submission.canDispatch(entry.payload.submission), true);
+  state.change({ state: "signed-out" });
+  staysRetired(entry);
+  handoff.queueSuperAgentHandoff(message);
+  await account.refresh();
+  assert.ok(handoff.consumeSuperAgentHandoffEntry());
+});

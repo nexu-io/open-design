@@ -18,7 +18,7 @@ import { armGuestStudioAutoSubmit, savePersistedStudioDraft } from './authRecove
 import { CreativeWorkspace } from './CreativeWorkspace';
 import { generationSubmission } from './chatOwner';
 import { closeMonetizationGate, getMonetizationGateSnapshot } from './monetization/monetizationGateBus';
-import { beginPrivateOwnerVerification, getPrivateStorageEpoch, setPrivateSwrIdentity } from './swrCache';
+import { beginPrivateOwnerVerification, dispatchPrivateAccountChanged, getPrivateStorageEpoch, setPrivateSwrIdentity } from './swrCache';
 import { useStudioDraftBoundary } from './useStudioDraftBoundary';
 import { readWorkspacePage } from './workspacePageRouting';
 
@@ -241,6 +241,136 @@ async function renderHomeBatch(count: number) {
     <HomeMediaComposer kind="image" active guest={false} scrollRef={{ current: null }} onJobs={onJobs} onChange={vi.fn()} />
   </GenerationSurface>));
   return onJobs;
+}
+
+for (const home of [false, true]) {
+  const surface = home ? 'Home' : 'Studio';
+  const key = home ? 'home-image/text-to-image' : 'design/text-to-image';
+  const onJobs = vi.fn();
+  const render = (hidden = false) => act(async () => root.render(
+    <Activity mode={hidden ? 'hidden' : 'visible'}>{home ? <GenerationSurface>
+      <HomeMediaComposer kind="image" active guest={false} scrollRef={{ current: null }} onJobs={onJobs} onChange={vi.fn()} />
+    </GenerationSurface> : <Workspace />}</Activity>,
+  ));
+  const start = async () => {
+    onJobs.mockClear();
+    await prepareBatch(4, key);
+    const uuid = vi.spyOn(crypto, 'randomUUID');
+    generate.mockImplementation(({ requestId }) => ({ job: { ...saved, id: requestId } }));
+    await render();
+    const ids = uuid.mock.results.map(result => result.value);
+    const first = ids.indexOf(requestIds()[0]);
+    return ids.slice(first, first + 4);
+  };
+
+  it.each([false, true])(`keeps ${surface} recovery available through a balance refresh (remote: %s)`, async check => {
+    generate.mockResolvedValueOnce({ job: { ...saved, id: 'first' } }).mockResolvedValueOnce({ job: check ? remote : recovered });
+    const ids = await start();
+    await act(async () => dispatchPrivateAccountChanged(false));
+    const action = check ? 'Check original task' : 'Retry saving';
+    expect(button(action)).toBeDefined();
+    expect(button('Retry')?.disabled).toBe(true);
+    (check ? resume : save).mockResolvedValueOnce({ job: saved });
+    await click(action);
+    await click('Retry');
+    expect(requestIds()).toEqual(ids);
+    expect(new Set(requestIds()).size).toBe(4);
+    if (home) {
+      expect(onJobs).toHaveBeenCalledOnce();
+      expect(onJobs.mock.calls[0][0].map((job: GenerationJob) => job.id)).toEqual(['first', 'second', ...ids.slice(2)]);
+    }
+  });
+
+  it.each(['hide', 'unmount', 'return before response'])(`keeps the original ${surface} batch when leaving during the first request (%s)`, async change => {
+    const first = Promise.withResolvers<unknown>();
+    generate.mockReturnValueOnce(first.promise);
+    const ids = await start();
+    expect(requestIds()).toEqual(ids.slice(0, 1));
+    if (change === 'hide') await render(true);
+    else await act(async () => root.render(null));
+    for (const id of ids) {
+      expect(JSON.stringify(sessionStorage)).not.toContain(id);
+      expect(JSON.stringify(localStorage)).not.toContain(id);
+    }
+    const finish = () => act(async () => first.resolve({ job: { ...saved, id: ids[0] } }));
+    if (change !== 'return before response') await finish();
+    if (change !== 'hide') expect(generate).toHaveBeenCalledOnce();
+    await render();
+    if (change !== 'hide') {
+      expect(button('Retry')?.disabled).toBe(false);
+      await click('Retry');
+    }
+    if (change === 'return before response') await finish();
+    expect([...new Set(requestIds())]).toEqual(ids);
+    expect(requestIds()).toHaveLength(change === 'return before response' ? 5 : 4);
+    expect(host.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.value).toBe('');
+    if (home) {
+      expect(onJobs).toHaveBeenCalledOnce();
+      expect(onJobs.mock.calls[0][0].map((job: GenerationJob) => job.id)).toEqual(ids);
+    }
+  });
+
+  it(`does not replay accepted ${surface} images when returning during the second response`, async () => {
+    const second = Promise.withResolvers<unknown>();
+    generate.mockResolvedValueOnce({ job: { ...saved, id: 'first' } }).mockReturnValueOnce(second.promise);
+    const ids = await start();
+    await act(async () => root.render(null));
+    await render();
+    const replay = Promise.withResolvers<unknown>();
+    generate.mockReturnValueOnce(replay.promise);
+    await click('Retry');
+    await act(async () => second.resolve({ job: saved }));
+    expect(requestIds()).toEqual([ids[0], ids[1], ids[1]]);
+    await act(async () => replay.resolve({ job: { ...saved, id: ids[1] } }));
+    expect(requestIds()).toEqual([ids[0], ids[1], ...ids.slice(1)]);
+    expect(new Set(requestIds()).size).toBe(4);
+    if (home) expect(onJobs.mock.calls[0][0].map((job: GenerationJob) => job.id)).toEqual(['first', ...ids.slice(1)]);
+  });
+
+  it(`can check a missing ${surface} recovery job with its original request ID`, async () => {
+    generate.mockResolvedValueOnce({ job: remote });
+    const ids = await start();
+    expect(button('Retry')?.disabled).toBe(true);
+    await act(async () => root.render(null));
+    await render();
+    expect(button('Retry')?.disabled).toBe(false);
+    await click('Retry');
+    expect(requestIds()).toEqual([ids[0], ...ids]);
+    expect(new Set(requestIds()).size).toBe(4);
+    if (home) expect(onJobs.mock.calls[0][0]).toHaveLength(4);
+  });
+
+  it(`does not offer a detached ${surface} batch for an edited draft`, async () => {
+    generate.mockRejectedValueOnce(new Error('Response lost'));
+    const ids = await start();
+    expect(button('Retry')).toBeDefined();
+    const field = host.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, 'New prompt');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => root.render(null));
+    await render();
+    expect(host.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.value).toBe('New prompt');
+    expect(button('Retry')).toBeUndefined();
+    expect(requestIds()).toEqual(ids.slice(0, 1));
+  });
+
+  it.each(['account', 'workspace', 'sign-out'])(`discards a detached ${surface} batch on %s even if the owner returns`, async change => {
+    const first = Promise.withResolvers<unknown>();
+    generate.mockReturnValueOnce(first.promise);
+    const ids = await start();
+    await act(async () => root.render(null));
+    if (change === 'sign-out') setPrivateSwrIdentity(null, true);
+    else setPrivateSwrIdentity({ ...signedIn, [change === 'account' ? 'userId' : 'workspaceId']: 'other' });
+    setPrivateSwrIdentity(signedIn);
+    savePersistedStudioDraft(key, { prompt, modality: 'image', model: 'opendesign:image', batchCount: 4, references: [] });
+    await render();
+    await act(async () => first.resolve({ job: saved }));
+    expect(button('Retry')).toBeUndefined();
+    expect(requestIds()).toEqual(ids.slice(0, 1));
+    expect(onJobs).not.toHaveBeenCalled();
+  });
 }
 
 it('offers Retry saving on Home when replay recovers the first image', async () => {
