@@ -135,7 +135,7 @@ const PATTERN_RULES: readonly PatternRule[] = [
   {
     code: 'FEISHU_INVALID_CREDENTIALS',
     platforms: ['feishu'],
-    pattern: /invalid\s+app[_\s-]?(?:id|secret)|app\s+secret\s+invalid|tenant_access_token|invalid\s+param|\b10003\b|\b10014\b|\b10013\b|\b99991661\b/i,
+    pattern: /invalid\s+app[_\s-]?(?:id|secret)|app[_\s-]?(?:id|secret)(?:\s+or\s+app[_\s-]?(?:id|secret))?\s+(?:is\s+)?invalid|app[_\s-]?(?:id|secret)(?:\s+and\s+app[_\s-]?(?:id|secret))?\s+(?:is|are)\s+required|feishu\s+ws\s+endpoint\s+(?:unauthorized|failed)\s*\(401\)|tenant_access_token|invalid\s+param|\b10003\b|\b10014\b|\b10013\b|\b99991661\b/i,
   },
 
   // Discord-specific errors
@@ -151,7 +151,7 @@ const PATTERN_RULES: readonly PatternRule[] = [
   {
     code: 'DISCORD_INVALID_TOKEN',
     platforms: ['discord'],
-    pattern: /\b4004\b|authentication\s+failed|invalid\s+(?:bot\s+)?token|unauthorized|401\b/i,
+    pattern: /\b4004\b|authentication\s+failed|invalid\s+(?:bot\s+)?token|(?:bot\s+)?token\s+is\s+required|unauthorized|\b401\b/i,
   },
 
   // Slack-specific errors

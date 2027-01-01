@@ -5,6 +5,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
 import { DesignSystemPalettePopover, resetDesignSystemsPaletteCache } from './DesignSystemPalettePopover';
 
+const panelImports = vi.hoisted(() => new Set<string>());
+vi.mock('../../../packages/opendesign-studio/src/components/cloud/CloudCatalogGallery', async importOriginal => {
+  panelImports.add('gallery');
+  return importOriginal();
+});
+vi.mock('../../../packages/opendesign-studio/src/components/cloud/CloudDesignSystemPopover', async importOriginal => {
+  panelImports.add('preview');
+  return importOriginal();
+});
+
+const initialImports = [...panelImports];
+
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 let root: Root;
@@ -12,7 +24,7 @@ let container: HTMLDivElement;
 
 async function flushUi() {
   await act(async () => {
-    await Promise.resolve();
+    await vi.dynamicImportSettled();
     await new Promise(resolve => setTimeout(resolve, 0));
   });
 }
@@ -36,6 +48,23 @@ afterEach(async () => {
 });
 
 describe('DesignSystemPalettePopover', () => {
+  it('waits for design mode before warming the panels and keeps the selected trigger usable', async () => {
+    expect(initialImports).toEqual([]);
+    const onSelect = vi.fn();
+    await act(async () => root.render(
+      <DesignSystemPalettePopover open={false} onOpenChange={vi.fn()} onSelect={onSelect}
+        selectedId="ink" selectedName="Ink" />,
+    ));
+    expect(container.textContent).toContain('Ink');
+    const clear = container.querySelector('[aria-label="Remove design system"]')!;
+    await act(async () => {
+      clear.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
+    expect(onSelect).toHaveBeenCalledWith(null);
+    await vi.dynamicImportSettled();
+    expect(panelImports).toEqual(new Set(['gallery', 'preview']));
+  });
+
   it.each([true, false])('opens a Studio preset with cloud preview pages available: %s', async hasPreviews => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);

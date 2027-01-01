@@ -205,7 +205,7 @@ it('keeps project switching, templates, history actions and native export in the
   expect(document.querySelector('button.om-app-brand')?.getAttribute('aria-label')).toContain('OpenDesign');
   expect(document.querySelector('.om-app-brand [role=img]')?.getAttribute('aria-label')).toBe('OpenDesign');
   expect(document.querySelector('.om-app-brand .motion-brand-lockup--responsive')).not.toBeNull();
-  expect(document.querySelector('.om-app-brand .om-beta-badge')?.textContent).toBe('Beta');
+  expect(document.querySelector('.om-app-brand .om-beta-badge')?.textContent).toBe('BETA');
   await act(async () => [...document.querySelectorAll<HTMLButtonElement>('.om-app-sidebar button')].find(el => el.textContent?.trim() === translate('zh-CN', 'Explore'))!.click());
   await act(async () => button('Browse templates').click());
   expect(container.querySelectorAll('[role="dialog"]')).toHaveLength(1);

@@ -1061,6 +1061,17 @@ describe('OPEND-7989 source edit, externalRevision sync, reload, and version his
       expect(inspection.getAttribute('sandbox')).toBe('allow-same-origin');
       expect(inspection.hasAttribute('src')).toBe(false);
       expect(inspection.srcdoc).toContain('Initial Title');
+      await act(async () => comments.click());
+      await flushUi();
+      expect(container.querySelector('iframe')!.hasAttribute('src')).toBe(true);
+
+      // A local Studio against a remote backend cannot use that backend's runner.
+      meta.dataset.remoteDev = '';
+      await renderWorkspace('1:100', 2);
+      const local = container.querySelector('iframe')!;
+      expect(local.getAttribute('sandbox')).toBe('allow-scripts');
+      expect(local.hasAttribute('src')).toBe(false);
+      expect(local.srcdoc).toContain('Initial Title');
     } finally {
       meta.remove();
       settings.fetch.interceptor = interceptor;

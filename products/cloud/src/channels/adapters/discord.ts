@@ -1,5 +1,6 @@
 import { chunkChannelText, type ChannelBotIdentity, type ChannelTestResult } from '../../../shared/channels.ts';
 import { fetchWithRetryAfter } from '../crypto.ts';
+import { classifyPermanentGatewayCredentialError } from '../observability.ts';
 import type {
   ActiveChannelTransport,
   AdapterInboundCallbacks,
@@ -128,7 +129,10 @@ export const discordAdapter: ChannelAdapter = {
             return {};
           })) as { url?: string; message?: string };
           if (!gwRes.ok || !gwData.url) {
-            throw new Error(gwData.message || `Discord gateway lookup failed (${gwRes.status})`);
+            const message = gwData.message?.trim() || `Discord gateway lookup failed (${gwRes.status})`;
+            const gatewayErr = new Error(message) as Error & { status?: number };
+            gatewayErr.status = gwRes.status;
+            throw gatewayErr;
           }
           wsUrl = gwData.url;
         }
@@ -373,7 +377,11 @@ export const discordAdapter: ChannelAdapter = {
           if (code !== undefined && DISCORD_FATAL_CLOSE_CODES.has(code)) {
             // Stop blind reconnect loops on fatal Gateway close codes (e.g. 4014 Disallowed intent, 4004 Auth failed).
             stopped = true;
-            void callbacks.onStatus?.('error', formatDiscordFatalCloseError(code, reason));
+            const fatalMsg = formatDiscordFatalCloseError(code, reason);
+            const permanentCredErr = classifyPermanentGatewayCredentialError(fatalMsg, { platform: 'discord' });
+            void callbacks.onStatus?.('error', fatalMsg, undefined, {
+              permanentCredentialError: permanentCredErr,
+            });
             return;
           }
           const detail = code !== undefined
@@ -402,7 +410,27 @@ export const discordAdapter: ChannelAdapter = {
       } catch (error) {
         clearTimers();
         if (stopped || options?.signal?.aborted) return;
-        await callbacks.onStatus?.('error', error instanceof Error ? error.message : 'Discord Gateway failed');
+        const msg = error instanceof Error ? error.message : 'Discord Gateway failed';
+        const httpStatus =
+          error && typeof error === 'object' && typeof (error as { status?: unknown }).status === 'number'
+            ? (error as { status: number }).status
+            : undefined;
+        const permanentCredErr = classifyPermanentGatewayCredentialError(error, {
+          platform: 'discord',
+          httpStatus,
+        });
+        if (permanentCredErr) {
+          stopped = true;
+          await callbacks.onStatus?.('error', msg, undefined, {
+            ...(httpStatus !== undefined ? { httpStatus } : {}),
+            permanentCredentialError: permanentCredErr,
+          });
+          return;
+        }
+        await callbacks.onStatus?.('error', msg, undefined, {
+          ...(httpStatus !== undefined ? { httpStatus } : {}),
+          permanentCredentialError: null,
+        });
         reconnectTimer = setTimeout(() => {
           void connect(false);
         }, backoffMs);

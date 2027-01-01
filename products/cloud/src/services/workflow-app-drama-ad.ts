@@ -37,7 +37,7 @@ import {
 } from './workflow-app-drama-director.ts';
 import { advanceDramaImages, needsDramaImageOrder } from './workflow-app-drama-images.ts';
 import { checkReviewVersions, reviewedSceneInput } from './workflow-app-drama-review.ts';
-import { advanceDramaShots } from './workflow-app-drama-media.ts';
+import { advanceDramaShots, dramaDispatchCapacity } from './workflow-app-drama-media.ts';
 import { WorkflowAppLeaseLostError } from './workflow-app-llm.ts';
 import { checkTemplateModel, confirmTemplateEstimate, verifyDramaEstimate } from './workflow-app-drama-template.ts';
 import { DramaClipAspectError, DramaClipDurationError, type WorkflowAppStitchPort } from './workflow-app-stitcher.ts';
@@ -271,10 +271,11 @@ export async function advanceDramaAdRun(
   }
 
   const needsImage = needsDramaImageOrder(run);
-  const needsVideo = state.turnaround?.status === 'succeeded' && !run.input.generateScene &&
+  const dispatchCapacity = state.turnaround?.status === 'succeeded' && !run.input.generateScene &&
     (!state.scene || state.scene.status === 'succeeded') &&
-    (run.mode === 'auto' || state.turnaround.confirmedAt) &&
-    state.shots?.some((shot) => shot.status === 'pending' && !shot.mediaJobId && shot.stage !== 'recovery_only');
+    (run.mode === 'auto' || state.turnaround.confirmedAt)
+    ? dramaDispatchCapacity(state.shots ?? []) : 0;
+  const needsVideo = dispatchCapacity > 0;
   if ((needsImage || needsVideo) && run.input.timingMode === 'original' &&
       (!state.plan.sourceTimeline || state.plan.timingMode !== 'original')) {
     throw new Error('The saved storyboard does not preserve the requested original timing.');
@@ -391,6 +392,7 @@ export async function advanceDramaAdRun(
     }
     return advanceDramaShots(ctx, run, actor, {
       target,
+      dispatchCapacity,
       currentPlan: state.plan,
       aspectRatio: cfg.aspectRatio,
       nowIso,

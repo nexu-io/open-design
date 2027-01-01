@@ -290,6 +290,7 @@ import {
   mountHtmlCommunityApiRoutes,
   mountHtmlCommunityShareRoutes,
   resolveHtmlCommunityLegacyRedirect,
+  resolveHtmlExploreSeoOrigin,
 } from '../routes/html-community/mount.ts';
 import { reviewerPreviewRoutes } from '../routes/html-community/reviewer-preview.ts';
 import { reviewPath, type ReviewTarget } from '../services/html-community/reviewer-preview.ts';
@@ -377,6 +378,7 @@ import {
 } from '../../gateway/cloud/pilot/models.ts';
 import { ShelfLibraryFileStore, type LibraryFileStore } from '../services/shelf-asset-store.ts';
 import { resolveQueuedCapPerWorkspace } from '../workers/media-queue-policy.ts';
+import { lintProjectInMemory } from '../studio/engine/lint-project.ts';
 import { PREVIEW_BRIDGE_ASSET_RE, PREVIEW_BRIDGE_PATH } from '../studio/engine/preview-bridge.ts';
 import { BROWSER_EXPORT_VENDOR_PATH } from '../studio/routes/preview.ts';
 import { isAssetLease, renewAssetLease, resolveAssetWorkspace } from '../auth/preview-asset-lease.ts';
@@ -2006,7 +2008,27 @@ export function createMcpDomainPorts(deps: {
   return {
     componentFiles: deps.files,
     projects: {
-      async getProject(auth, args) {
+      async lintProject(auth, { projectId, compositionPath: path }) {
+        const compositionPath = path === undefined ? undefined : normalizeSafeProjectPath(path);
+        if (compositionPath && !/\.html?$/i.test(compositionPath)) {
+          throw new CloudError('INVALID_ARGUMENT', 'Lint an HTML composition.', { status: 400 });
+        }
+        const project = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
+        const virtual = await deps.files.loadVirtualProject(auth, projectId);
+        const current = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
+        if (virtual.revision !== project.revision || current.revision !== project.revision ||
+            current.currentVersionId !== project.currentVersionId) {
+          throw new CloudError('VERSION_CONFLICT', 'The project changed during lint. Read it again.', { status: 409 });
+        }
+        const lint = await lintProjectInMemory(virtual, { compositionPath });
+        return {
+          projectId, revision: current.revision, currentVersionId: current.currentVersionId,
+          ...(compositionPath ? { compositionPath } : {}),
+          ok: !lint.blocksRender, blocksRender: lint.blocksRender,
+          errors: lint.errorCount, warnings: lint.warningCount, diagnostics: lint.diagnostics,
+        };
+      },
+      async getProject(auth, args, meta) {
         const projectId = typeof args.projectId === 'string' ? args.projectId : undefined;
         if (args.file && !projectId) throw new CloudError('INVALID_ARGUMENT', 'A file read requires an explicit projectId.', { status: 400 });
         if (args.inspect && (!projectId || args.file || args.workId || args.exportJobId)) {
@@ -2033,14 +2055,18 @@ export function createMcpDomainPorts(deps: {
           };
         }
 
-        let project = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
-        if (typeof args.expectedRevision === 'string' && project.revision !== args.expectedRevision) {
-          throw new CloudError('VERSION_CONFLICT', 'Project revision does not match expectedRevision', {
-            status: 409,
-            applied: false,
-            details: { currentRevision: project.revision, currentVersionId: project.currentVersionId },
-          });
-        }
+        const readProject = async () => {
+          const project = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
+          if (typeof args.expectedRevision === 'string' && project.revision !== args.expectedRevision) {
+            throw new CloudError('VERSION_CONFLICT', 'Project revision does not match expectedRevision', {
+              status: 409,
+              applied: false,
+              details: { currentRevision: project.revision, currentVersionId: project.currentVersionId },
+            });
+          }
+          return project;
+        };
+        let project = await readProject();
 
         if (args.inspect) {
           const query = args.inspect as { compositionPath: string; offset?: number; limit?: number };
@@ -2070,14 +2096,16 @@ export function createMcpDomainPorts(deps: {
           }
           project = head; // A retained export or pagination snapshot can advance the version ID with identical bytes.
         }
-        const projectState = {
-          projectId, sessionId: project.sessionId, project, revision: project.revision,
-          currentVersionId: project.currentVersionId,
-          version: { versionId: project.currentVersionId, versionNumber: project.currentVersionNumber },
-        };
         let exportJob: Record<string, unknown> | undefined;
         if (typeof args.exportJobId === 'string') {
-          const job = await deps.exports.getExport(auth, args.exportJobId, { projectId });
+          const waitMs = typeof args.waitMs === 'number' && args.waitMs > 0 ? args.waitMs : 0;
+          const job = waitMs
+            ? await deps.exports.waitForExport(auth, args.exportJobId, {
+                projectId, waitMs, ...(meta?.signal && { signal: meta.signal }),
+              })
+            : await deps.exports.getExport(auth, args.exportJobId, { projectId });
+          // A long wait may span edits. Refresh the guards before reading the file inventory.
+          if (waitMs) project = await readProject();
           let downloadUrl: string | undefined;
           if (job.state === 'completed') {
             const presigned = await deps.exports
@@ -2088,6 +2116,11 @@ export function createMcpDomainPorts(deps: {
           exportJob = { ...job, ...(downloadUrl ? { downloadUrl } : {}) };
         }
 
+        const projectState = {
+          projectId, sessionId: project.sessionId, project, revision: project.revision,
+          currentVersionId: project.currentVersionId,
+          version: { versionId: project.currentVersionId, versionNumber: project.currentVersionNumber },
+        };
         let inlineWork: Record<string, unknown> | undefined;
         if (typeof args.workId === 'string') {
           const round = await deps.workRounds.get(auth, project.id, args.workId);
@@ -6415,7 +6448,8 @@ export function createApiApp(deps: CreateApiAppDeps): {
       let localizedHtml = localizeStudioDocument(rawHtml, pathname, config.APP_PUBLIC_ORIGIN, c.req.header('accept-language'));
       let htmlRobotsHeaders: Record<string, string> = {};
       if (htmlCommunityEnabled) {
-        const seo = await applyHtmlCommunitySeoToDocument({ service: htmlCommunityService, html: localizedHtml, pathname, appPublicOrigin: config.APP_PUBLIC_ORIGIN });
+        const seoOrigin = resolveHtmlExploreSeoOrigin(config, c.req.raw);
+        const seo = await applyHtmlCommunitySeoToDocument({ service: htmlCommunityService, html: localizedHtml, pathname, appPublicOrigin: seoOrigin });
         if (seo instanceof Response) return page.finish(seo);
         localizedHtml = seo.html;
         if (seo.notFound) notFoundRoute = true;

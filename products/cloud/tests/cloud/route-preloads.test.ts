@@ -320,6 +320,25 @@ test('renderRoutePreloadHints emits image, module, and style preloads while dedu
   assert.equal(renderRoutePreloadHints(manifest, routePreloadKeyForPath('/design/projects/p1'), existingHtml), '');
 });
 
+test('message index hints follow the initial locale and reuse existing hints', () => {
+  const meta = '/editor-assets/meta-abc.js';
+  const coreKeys = '/editor-assets/core-keys-def.js';
+  const manifest = { messageIndex: { meta, coreKeys } };
+  const hints = (acceptLanguage: string, pathname = '/', html = '') =>
+    renderRoutePreloadHints(manifest, null, html, { acceptLanguage, pathname });
+  const shared = `<link rel="modulepreload" crossorigin href="${meta}">`;
+  const english = `<link rel="modulepreload" crossorigin href="${coreKeys}">`;
+  assert.equal(hints('en-US'), shared + english);
+  assert.equal(hints('ja'), shared);
+  assert.equal(renderRoutePreloadHints(manifest, null, '', {
+    acceptLanguage: 'en',
+    query: new URLSearchParams('od_locale=ja&locale=en'),
+  }), shared);
+  assert.equal(hints('en', '/zh-CN/models/nano-banana-3'), shared);
+  assert.equal(hints('zh-CN', '/en/models/nano-banana-3', shared), english);
+  assert.equal(hints('en', '/', shared + english), '');
+});
+
 test('routePreloadKeyForPath and renderRoutePreloadHints preload workflow app routes (/apps/drama-ad)', () => {
   assert.equal(routePreloadKeyForPath('/apps'), 'workflowApps');
   assert.equal(routePreloadKeyForPath('/apps/drama-ad'), 'workflowApps');

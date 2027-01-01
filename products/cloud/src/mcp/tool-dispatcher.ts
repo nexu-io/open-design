@@ -133,7 +133,20 @@ import {
 // Injected Domain Service Ports (Wired to Wave 2B Services in Wave 2C)
 // ---------------------------------------------------------------------------
 
+export interface MotionProjectLintResult {
+  readonly projectId: string;
+  readonly revision: string;
+  readonly currentVersionId: string | null;
+  readonly compositionPath?: string;
+  readonly ok: boolean;
+  readonly blocksRender: boolean;
+  readonly errors: number;
+  readonly warnings: number;
+  readonly diagnostics: readonly import('@hyperframes/lint').HyperframeLintFinding[];
+}
+
 export interface McpToolCallMeta {
+  readonly signal?: AbortSignal;
   readonly clientName?: string;
   readonly synthetic?: boolean;
 }
@@ -154,7 +167,8 @@ export interface McpDomainPorts extends AccountPlanSource {
   htmlCommunity?: import('../services/html-community/service.ts').HtmlCommunityService;
   componentFiles?: MotionComponentFiles;
   projects?: {
-    getProject(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
+    lintProject?(auth: AuthContext, args: { projectId: string; compositionPath?: string }): Promise<MotionProjectLintResult>;
+    getProject(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
     createProject(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
     editProject(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
     openPreview(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
@@ -294,6 +308,7 @@ export interface McpDomainPorts extends AccountPlanSource {
 }
 
 export interface McpDispatchContext {
+  signal?: AbortSignal;
   mediaWorkbench?: MediaWorkbenchRoute;
   auth: AuthContext;
   boundSessionId?: string;
@@ -760,11 +775,15 @@ export class McpToolDispatcher {
           }
           accepted = true;
           const rawResult = await prepared.execute(ctx.auth, this.ports, ctx.boundSessionId, {
+            signal: ctx.signal,
             clientName: ctx.clientName ?? ctx.clientInfo?.name,
             ...(ctx.synthetic ? { synthetic: true } : {}),
           });
+          // Export status polls and waits observe a job without selecting its project.
+          const exportStatus = name === 'opendesign_project_read' && typeof motionInput.exportJobId === 'string';
           if (
-            typeof rawResult.projectId === 'string'
+            !exportStatus && !ctx.signal?.aborted
+            && typeof rawResult.projectId === 'string'
             && typeof rawResult.sessionId === 'string'
             && ctx.onBindSelection
           ) {
@@ -1091,6 +1110,7 @@ export class McpToolDispatcher {
 
       // Update Redis-backed session selection binding if projectId & sessionId were returned.
       if (
+        !ctx.signal?.aborted &&
         typeof result.projectId === 'string' &&
         typeof result.sessionId === 'string' &&
         ctx.onBindSelection

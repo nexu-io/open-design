@@ -22,9 +22,12 @@ test('Studio production root preloads only shell and active route assets', {
   ));
   assert.ok([...files].some(file => file.startsWith('editor-assets/main-') && file.endsWith('.js')));
   assert.ok([...files].some(file => file.startsWith('editor-assets/SuperAgentWorkspace-') && file.endsWith('.js')));
+  for (const prefix of ['meta', 'core-keys']) {
+    assert.equal([...files].filter(file => file.startsWith(`editor-assets/${prefix}-`)).length, 1);
+  }
   let total = 0;
   for (const file of files) {
-    assert.doesNotMatch(file, /\/(?:AccountSettings|AgentSettings|vendor-lexical|gameCatalogRuntime|ModeResourceShowcase|ExploreStudios|provider-registry|locale-|meta-|core-keys-)/);
+    assert.doesNotMatch(file, /\/(?:AccountSettings|AgentSettings|vendor-lexical|gameCatalogRuntime|ModeResourceShowcase|ExploreStudios|provider-registry|locale-)/);
     total += gzipSync(readFileSync(new URL(file, build))).length;
   }
   // OPEND-10015 baseline on next was 46 links and 1,552,831 gzip bytes.

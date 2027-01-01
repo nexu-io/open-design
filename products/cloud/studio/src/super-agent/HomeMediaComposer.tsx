@@ -206,6 +206,6 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       persistDraft(draftKey, draft);
     },
     chooseModel: next => setModels(prev => prev[toolId] === next ? prev : { ...prev, [toolId]: next }),
-    homeMediaControls: { threadJobs, onJobs: onJobs && receiveJobs, scrollRef, mode: active ? <CreationTypeMenu value={kind} onChange={onChange} /> : null, feature },
+    homeMediaControls: { threadJobs, onJobs: onJobs && receiveJobs, scrollRef, mode: active ? <CreationTypeMenu value={kind} onChange={onChange} /> : null, feature: active ? feature : null },
   }} />;
 }

@@ -1,4 +1,6 @@
-// Only documented field names and fixed reason codes may leave the gateway.
+import { z } from 'zod';
+
+// Tracking uses only documented field names and fixed reason codes.
 // SDK issues use dotted paths. The HTTP adapter also sees arrays of path segments.
 const FIELDS = new Set([
   'model', 'prompt', 'operation', 'size', 'output', 'aspect_ratio', 'quality', 'n',
@@ -45,6 +47,22 @@ const REASONS = new Map([
   ['unsupported voice', 'unsupported_voice'],
 ]);
 
+// Display only. Accept bounded prompt guidance with a provider-supplied limit,
+// never arbitrary exception text or echoed input. Codes alone drive retries.
+const promptGuidance = z.union([
+  z.string().regex(/^String should have at most [\d,]+ characters?\.?$/i),
+  z.string().regex(/^(?:the |music |parameters\.)?prompt (?:length )?(?:must be at most|cannot exceed|must not exceed|exceeds (?:the )?maximum length of) [\d,]+ characters?\.?$/i),
+  z.string().regex(/^prompt (?:is )?too long(?:[.:, (]+max(?:imum)?(?: length)?(?: is| of)?[: ]+[\d,]+ characters?\)?)?[.!]?$/i),
+  z.string().regex(/^提示词(?:长度)?(?:不能超过|最多|不得超过) *[\d,]+ *个?字符[。！]?$/),
+]);
+
+function validationHint(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.length > 240) return;
+  const text = value.trim();
+  if (REASONS.has(text.toLowerCase())) return text;
+  return promptGuidance.safeParse(text).data;
+}
+
 export function readAmrValidation(body: Record<string, unknown>, error?: Record<string, unknown>) {
   const params = new Set<string>();
   const limit = 16;
@@ -58,12 +76,14 @@ export function readAmrValidation(body: Record<string, unknown>, error?: Record<
   let unsafeVideoAdaptation = issues.length > limit
     || [error?.param, body.param, body.invalidParam].some(nestedReference);
   let invalidReason: string | undefined;
+  let validationMessage: string | undefined;
   for (const issue of issues.slice(0, limit)) {
     if (!issue || typeof issue !== 'object') continue;
     unsafeVideoAdaptation ||= [issue.path, issue.param, issue.field].some(nestedReference);
     const field = fieldName(issue.path) ?? fieldName(issue.param) ?? fieldName(issue.field);
     if (!field) continue;
     if (!params.size) invalidReason = REASONS.get(issue.message);
+    if (field === 'prompt') validationMessage ??= validationHint(issue.message);
     params.add(field);
   }
   // The SDK derives invalidParam from the first path segment. A nested
@@ -76,7 +96,15 @@ export function readAmrValidation(body: Record<string, unknown>, error?: Record<
       (body.invalidReason === 'model_unavailable' || body.invalidReason === 'model_edits_unsupported')) {
     invalidReason = body.invalidReason;
   }
+  for (const detail of [error?.detail, body.detail]) {
+    if (!Array.isArray(detail)) continue;
+    for (const item of detail.slice(0, limit)) {
+      if (item?.type === 'string_too_long') validationMessage ??= validationHint(item.msg);
+    }
+  }
+  validationMessage ??= validationHint(error?.message) ?? validationHint(body.message) ?? validationHint(body.error_message);
   return {
+    ...(validationMessage ? { validationMessage } : {}),
     ...(unsafeVideoAdaptation ? { unsafeVideoAdaptation } : {}),
     ...(params.size ? { invalidParams: [...params] } : {}),
     ...(invalidReason ? { invalidReason } : {}),

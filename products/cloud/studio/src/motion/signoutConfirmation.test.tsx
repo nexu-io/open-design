@@ -29,7 +29,7 @@ import { SignoutConfirmation } from './SignoutConfirmation';
 import { SkillsPage } from './SkillsPage';
 import { useRequestSignout } from './unsentContent';
 import * as lane from './odSilentSignIn';
-import { dispatchPrivateAccountChanged, setPrivateSwrIdentity } from './swrCache';
+import { beginPrivateOwnerVerification, dispatchPrivateAccountChanged, setPrivateSwrIdentity } from './swrCache';
 import { mockDraftUpload, uploadDraftAttachment } from './workspaceDraftTestHelpers';
 
 vi.mock('./videoLastFrame', () => ({ captureVideoLastFrame: async () => new File(['frame'], 'frame.png') }));
@@ -1101,12 +1101,13 @@ it('retires an unclaimed guest submit on final signed-in MotionApp unmount', asy
 
 const odiEditor = ['/odi', '.om-channels-page textarea'] as const;
 const mention = '@Launch Campaign Poster';
-async function sendMention() {
+async function sendMention(text = '') {
   setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
   await mount(odiEditor);
   await click(await element('[aria-label="Mention @ target"]'));
   await click(await find('.om-pa-slash-cmd', mention));
   expect((await element('.om-pa-attached-label')).textContent).toBe(mention);
+  if (text) await type(await element(odiEditor[1]), text);
   const turn = Promise.withResolvers<Response>();
   sendTurn.mockReturnValueOnce(turn.promise);
   await click(await element('.om-pa-send-circle'));
@@ -1138,6 +1139,29 @@ it.each(['unchanged', 'edited', 'cleared', 'switched'])('restores a failed Odi m
   expect(valueOf(await element(odiEditor[1])).trim()).toBe(restored ? mention : state === 'edited' ? 'Work in progress' : '');
   expect(host.querySelector('.om-pa-attached-label')?.textContent).toBe(restored ? mention : undefined);
 });
+
+it.each(['HTTP 503', 'network error'].flatMap(failure => [true, false].map(sameOwner => ({ failure, sameOwner }))))(
+  'restores an Odi message that fails with $failure during account verification only for its owner (same owner=$sameOwner)',
+  async ({ failure, sameOwner }) => {
+    const text = mention + ' ' + 'x'.repeat(3_000);
+    const turn = await sendMention(text);
+    await act(async () => beginPrivateOwnerVerification());
+    await act(async () => {
+      if (failure === 'HTTP 503') turn.resolve(Response.json({}, { status: 503 }));
+      else turn.reject(new TypeError('Failed to fetch'));
+    });
+    if (sameOwner) await act(async () => setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' }));
+    else await signInAsGrace();
+    expect(valueOf(await element(odiEditor[1]))).toBe(sameOwner ? text : '');
+    expect(host.querySelector('.om-pa-attached-label')?.textContent).toBe(sameOwner ? mention : undefined);
+    if (!sameOwner) return;
+    sendTurn.mockReturnValueOnce(new Promise<Response>(() => {}));
+    api.mockClear();
+    await click(await element('.om-pa-send-circle'));
+    const retry = api.mock.calls.map(([, init]) => String(init?.body)).find(body => body.includes('"activeWorkerChatId"'));
+    expect(JSON.parse(retry!)).toMatchObject({ text, activeWorkerChatId: 'chat_active_1' });
+  },
+);
 
 it.each([
   { change: 'account', owner: 'grace:other', revision: null, restored: false },
