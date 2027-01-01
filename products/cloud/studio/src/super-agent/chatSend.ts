@@ -20,6 +20,7 @@ export type ChatSend = (
     submission?: ChatSubmission;
     continuationKey?: string;
     gamePrompt?: boolean;
+    retryTurn?: SuperAgentTurnInput;
   },
 ) => Promise<boolean>;
 

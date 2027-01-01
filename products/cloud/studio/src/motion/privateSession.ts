@@ -2,6 +2,7 @@ import { apiRelativePath, apiUrl } from '../../../shared/api-paths';
 import { externalMediaTools } from '../../../shared/external-media-mcp';
 import { readPublicBase } from '../../../shared/public-base';
 import { getCachedCloudDisklessMode, isKnownCloudGuest } from '../utils/cloudRuntime';
+import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
 import { IncrementalSha256 } from '../utils/streamingSha256';
 import { getPrivateAccountLeaveEpoch, getPrivateSwrIdentity } from './swrCache';
 import type { CloudSummaryApiResponse } from './cloudAccountTypes';
@@ -241,18 +242,21 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
         });
       } else await pending;
     }
-    if (startedCheck && revision !== view.revision) throw cancelled();
+    // A successful chat write must not become an unsent draft when we discard its private result.
+    const staleResponse = () => write && /^\/super-agent\/chats(?:\/|$)/.test(apiRelativePath(path) ?? '')
+      ? new AcceptedChatOutsideScope() : cancelled();
+    if (startedCheck && revision !== view.revision) throw staleResponse();
     if (view.owner === undefined) {
       // A guest with a shared scope can bind only through the matching path above.
-      if (initialGuest && (notice !== accountNotice || scope)) throw cancelled();
+      if (initialGuest && (notice !== accountNotice || scope)) throw staleResponse();
       publish({ ...view, owner: label });
     }
     // A response may cross the current verification, never an entire A → B → A cycle.
     if (label === view.owner && view.revision <= revision + 1) return response;
-    if (revision !== view.revision) throw cancelled();
+    if (revision !== view.revision) throw staleResponse();
     // First binding need not invalidate a mounted list. Repeat a read once, never a write.
     if (retryRead && view.owner && method === 'GET') return guarded(input, init, false);
-    throw cancelled();
+    throw staleResponse();
   };
   window.fetch = guarded;
   const onPageHide = () => { checkedSinceHide = false; };

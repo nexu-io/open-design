@@ -52,6 +52,7 @@ export type SuperAgentDraftSeed = {
   text: string;
   preserveExistingText?: boolean;
   requestId?: string;
+  retryTurn?: SuperAgentTurnInput;
   gameBriefRequestId?: string;
   remix?: boolean;
   hiddenInstructions?: string;
@@ -160,11 +161,14 @@ function handoffToPendingSubmission(entry: {
   };
 }
 
-export function recoverRejectedHandoff(route: string, entry: QueuedAutoSendHandoff, error: unknown) {
+export function recoverRejectedHandoff(route: string, entry: QueuedAutoSendHandoff, error: unknown, turn?: SuperAgentTurnInput) {
   const { payload, ownerEpoch } = entry;
   const target = workspaceHandoffTarget(error, payload.submission, ownerEpoch);
   if (!target && !accountMismatch(error) && ownsHandoff(entry)) return;
-  const draft = { ...buildHandoffDraftSeed(0, payload), attachments: payload.attachments };
+  const draft = {
+    ...buildHandoffDraftSeed(0, payload), attachments: payload.attachments,
+    ...(!target && turn && { requestId: turn.requestId, retryTurn: turn }),
+  };
   const verified = holdRejectedDraft(route, draft, target);
   return verified ? { ...draft, submission: verified } : 'held';
 }

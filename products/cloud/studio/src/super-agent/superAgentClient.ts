@@ -31,6 +31,7 @@ import { AssetUploadError } from '../motion/assetUploadError';
 import { isClientCacheEnabled } from '../utils/clientCacheMode';
 import { isCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { getCachedCloudDisklessMode, isKnownCloudGuest, subscribeCloudDisklessMode } from '../utils/cloudRuntime';
+import { privateSessionEnabled } from '../motion/privateSession';
 import { getPrivateCacheEpoch, getPrivateSwrIdentity, subscribePrivateCacheInvalidation } from '../motion/swrCache';
 import { readV2ShareReferral } from '../motion/trackingV2';
 import {
@@ -228,7 +229,9 @@ async function saRequest<T>(path: string, method = 'GET', body?: unknown, signal
   }
   if (!response.ok) {
     const error = new Error(typeof data?.error === 'string' ? data.error : `Request failed (${response.status})`);
-    throw Object.assign(error, { status: response.status, current: data?.current, ...(typeof data?.code === 'string' ? { code: data.code } : {}) });
+    // A tab owner includes its workspace. Never transfer its rejected draft to the server's new workspace.
+    const code = data?.code === 'DRAFT_WORKSPACE_MISMATCH' && privateSessionEnabled() ? 'DRAFT_OWNER_MISMATCH' : data?.code;
+    throw Object.assign(error, { status: response.status, current: data?.current, ...(typeof code === 'string' ? { code } : {}) });
   }
   return data as T;
 }

@@ -3,6 +3,7 @@ import { getMonetizationGateSnapshot, closeMonetizationGate } from '../../motion
 import { resetAccountHandoffSessions } from '../useAccountHandoff';
 import { readStorage, writeStorage } from '../../gameHostBoundary/storage';
 import * as conflicts from '../../utils/chatConflict';
+import { apiUrl } from '../../../../shared/api-paths';
 import { workspaceRetryKey } from '../../../../shared/chat-submission';
 import * as agentClient from '../superAgentClient';
 import { communityGames } from '../../motion/game/gameCatalog';
@@ -16,6 +17,7 @@ import { setCachedCloudDisklessMode } from '../../utils/cloudRuntime';
 import { PRIVATE_SCOPE_STORAGE_KEY } from '../../motion/privateAccountStorage';
 import { dispatchPrivateAccountChanged, setPrivateSwrIdentity, subscribePrivateAccountChanged } from '../../motion/swrCache';
 import { bindChatAccount } from '../../motion/chatOwner';
+import { installPrivateSession } from '../../motion/privateSession';
 import { queueSuperAgentHandoff } from '../../motion/superAgentHandoff';
 
 export function registerChatSubmissionTests(
@@ -443,6 +445,113 @@ export function registerChatSubmissionTests(
     }
     // A fresh lookup after A → B → A would have the same header values but a different binding.
     if (change !== 'replacement account') expect(turn.mock.calls[0][2]?.binding).toBe(patch.mock.calls[0][2]?.binding);
+  });
+
+  it.each([
+    { outcome: 'accepted', prompt: 'Make a Motion intro' },
+    { outcome: 'accepted', prompt: 'x' },
+    { outcome: 'accepted', prompt: '海辺の夕日 🌅' },
+    { outcome: 'accepted', prompt: 'a'.repeat(8192) },
+    { outcome: 'lost', prompt: 'Retry the same intro' },
+    { outcome: 'edited', prompt: 'Change the intro' },
+    { outcome: 'rejected', prompt: 'Private intro' },
+    { outcome: 'workspace conflict', prompt: 'Original workspace only' },
+    { outcome: 'lost', prompt: 'Send from the composer', manual: true },
+    { outcome: 'rejected', prompt: 'Private composer draft', manual: true },
+  ])('handles a Motion send across a workspace switch ($outcome, case %#)', async ({ outcome, prompt, manual }) => {
+    const harness = setup();
+    const container = getContainer();
+    const editor = () => getComposerEditor(container);
+    const send = () => act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    const fallback = globalThis.fetch;
+    const release = Promise.withResolvers<void>();
+    const conversations = new Set<string>();
+    const turns = new Set<string>();
+    const owners: string[][] = [];
+    const posts: { requestId: string; turn: { text: string; requestId: string } }[] = [];
+    let user = 'first', workspace = 'shared';
+    setCachedCloudDisklessMode(true);
+    globalThis.fetch = async (input, init) => {
+      const headers = { 'X-Studio-Owner': user + '-' + workspace };
+      if (String(input).includes('/agent-runtimes')) return cloudRuntimes();
+      if (String(input) === apiUrl('account/summary')) {
+        return Response.json({ authenticated: true, user: { id: user }, activeWorkspace: { id: workspace } }, { headers });
+      }
+      if (String(input) !== SUPER_AGENT_API + '/chats' || init?.method !== 'POST') return fallback(input, init);
+      const body = JSON.parse(String(init.body));
+      const sent = new Headers(init.headers);
+      owners.push(['x-studio-owner', 'x-studio-draft-user-id', 'x-studio-draft-workspace-id'].map(key => sent.get(key)!));
+      posts.push(body);
+      if (posts.length === 1 && (outcome === 'workspace conflict' || outcome === 'rejected')) {
+        await release.promise;
+        const code = outcome === 'rejected' ? 'DRAFT_OWNER_MISMATCH' : 'DRAFT_WORKSPACE_MISMATCH';
+        return Response.json({ code, current: { user: outcome === 'rejected' ? 'second' : 'first', workspace: 'other' } }, { status: 409 });
+      }
+      const id = body.requestId ?? 'new-' + posts.length;
+      conversations.add(id);
+      turns.add(id + '/' + body.turn.requestId);
+      if (posts.length === 1) {
+        await release.promise;
+        if (outcome !== 'accepted') throw new TypeError('Response lost');
+      }
+      return Response.json({ conversation: harness.handoffChat, turnStarted: true }, { headers });
+    };
+    const dispose = installPrivateSession(() => {
+      bindChatAccount({ state: 'signed-in', userId: user, activeWorkspace: { id: workspace } } as Parameters<typeof bindChatAccount>[0]);
+      setPrivateSwrIdentity({ userId: user, workspaceId: workspace });
+    });
+    onTestFinished(() => { dispose(); bindChatAccount(null); setPrivateSwrIdentity(null); setCachedCloudDisklessMode(null); });
+    const switchTo = (userId: string, workspaceId: string) => act(async () => {
+      user = userId;
+      workspace = workspaceId;
+      await fetch(apiUrl('account/summary'));
+    });
+    await switchTo('first', 'shared');
+    queueSuperAgentHandoff({ prompt, mode: 'motion', autoSend: !manual, newChat: true });
+    await harness.render(null);
+    if (manual) await send();
+    await vi.waitFor(() => expect(posts).toHaveLength(1));
+    await switchTo('first', 'other');
+    await act(async () => release.resolve());
+    expect(editor().textContent).toBe('');
+    expect(container.querySelector('[data-testid="workspace-recovered-draft-banner"]')).toBeNull();
+    expect(harness.onChatIdChange).not.toHaveBeenCalled();
+    if (outcome === 'rejected' || outcome === 'lost') {
+      await switchTo('second', 'shared');
+      expect(editor().textContent).toBe('');
+      expect(container.textContent).not.toContain(prompt);
+      await switchTo('first', 'shared');
+      await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+      await switchTo('first', 'other');
+      expect(container.textContent).not.toContain(prompt);
+    }
+    await switchTo('first', 'shared');
+    if (outcome !== 'accepted') await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+    if (outcome === 'edited') await typeInComposer(editor(), '!');
+    await send();
+    const count = outcome === 'edited' ? 2 : 1;
+    expect(owners).toEqual(posts.map(() => ['first-shared', 'first', 'shared']));
+    expect(posts[0].turn.text).toBe(prompt);
+    expect(conversations.size).toBe(count);
+    expect(turns.size).toBe(count);
+    if (outcome === 'accepted') {
+      expect(editor().textContent).toBe('');
+      expect(posts).toHaveLength(1);
+    } else {
+      expect(posts).toHaveLength(2);
+      for (const post of posts) {
+        expect(post.requestId).toBeTruthy();
+        expect(post.turn.requestId).toBeTruthy();
+      }
+      if (outcome === 'edited') {
+        expect(posts[1].turn.text).toBe(prompt + '!');
+        expect(posts[1].requestId).not.toBe(posts[0].requestId);
+        expect(posts[1].turn.requestId).not.toBe(posts[0].turn.requestId);
+      } else if (outcome === 'lost') {
+        expect(posts[1].requestId).toBe(posts[0].requestId);
+        expect(JSON.stringify(posts[1].turn)).toBe(JSON.stringify(posts[0].turn));
+      }
+    }
   });
 
   it.each(['returned', 'still away', 'switch during read', 'occupied', 'server switched', 'other workspace', 'stale storage', 'failed read'])(

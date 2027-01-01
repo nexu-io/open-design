@@ -414,6 +414,31 @@ it('unwraps feature preset directions and restores capability options on Edit ag
   );
 });
 
+it.each([2, 3, 4])('keeps all %i acknowledged downloads when a poll predates the resumed batch', async count => {
+  setCachedCloudDisklessMode(true);
+  const batch = Array.from({ length: count }, (_, i) => job('image-' + i, 'completed'));
+  const ids = batch.map(item => item.id);
+  const thread = (ids: string[]) => ({ id: ids[0], turns: [{ ...tool, ids }] });
+  const poll = Promise.withResolvers<unknown>();
+  vi.mocked(gatewayRequest)
+    .mockResolvedValueOnce({ thread: thread(ids.slice(0, 1)) })
+    .mockReturnValueOnce(poll.promise)
+    .mockResolvedValueOnce({ thread: thread(ids) });
+  vi.mocked(assetRequest).mockResolvedValueOnce({ jobs: batch.slice(0, 1) });
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, batch.slice(0, 1), tool));
+  const refresh = media.refresh();
+  await act(async () => media.append(undefined, batch.slice(1), { ...tool, previousIds: [ids[0]] }));
+  expect(media.hasPendingCloudSync()).toBe(false);
+  expect(host.querySelectorAll('.mc-result > a[download]')).toHaveLength(count);
+  await act(async () => {
+    poll.resolve({ threads: [thread(ids.slice(0, 1))] });
+    await refresh;
+  });
+  expect(host.querySelectorAll('.mc-result > a[download]')).toHaveLength(count);
+  expect(media.active?.turns).toEqual(thread(ids).turns);
+});
+
 it('records background jobs without navigating away when navigate is false and recovers from transient cloud POST/DELETE/deep-link failures', async () => {
   setCachedCloudDisklessMode(true);
   clearPrivateSwrCache();

@@ -6,7 +6,7 @@ import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
 import { expiredHandoff, useComposerDraftRestore } from './composerDraft';
 import { useGuestChatOwner } from './useGuestChatOwner';
 import type { ChatSend, ChatQueueEdit } from './chatSend';
-import { draftRoute, restoreRejectedChatDraft } from './rejectedChatDraft';
+import { draftRoute, holdRejectedDraft, restoreRejectedChatDraft } from './rejectedChatDraft';
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import { clearQueueRetry } from '../utils/chatConflict';
 import { captureChatSubmission } from '../motion/chatOwner';
@@ -801,7 +801,7 @@ export function ConversationStream({
 
   const appliedDraftSeedRef = useRef<number | null>(null); const clearStarterContextRef = useRef<() => void>(() => {}); const clearStagedGuestFilesRef = useRef<() => void>(() => {});
   const draftSubmission = useRef<ChatSubmission | undefined>(undefined);
-  const pendingDraftRequestIdRef = useRef<{ text: string; requestId: string } | null>(null);
+  const pendingDraftRequestIdRef = useRef<(Omit<SuperAgentDraftSeed, 'id'> & { route: string }) | null>(null);
   const pendingGameBrief = useRef<{ text: string; requestId: string } | null>(null);
   const pendingHiddenInstructionsRef = useRef<string | undefined>(undefined);
   const pendingHiddenDraftRef = useRef<{ text: string; supportsChoiceCard: boolean } | undefined>(undefined);
@@ -846,13 +846,13 @@ export function ConversationStream({
     if (draftSeed.preserveExistingText) { applyPreservedDraftSeed({ ...shared, addition: draftSeed.text, existingSnapshot: composerRef.current?.getSnapshot() ?? { text: textRef.current, segments: [], mentions: [] }, exampleDraft: exampleDraftRef.current, hasSocialAttachment: attachmentsRef.current.some(item => item.kind === 'social-template'), clearExampleDraft: () => { exampleDraftRef.current = null; }, clearStarterContext: () => clearStarterContextRef.current(), setStructuredContent: (nextText, nextSegments, nextMentions) => composerRef.current?.setStructuredContent(nextText, nextSegments, nextMentions), scrollTop: () => listRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' }) }); return; }
     exampleDraftRef.current = null; setSelectedStarter(null);
     invalidatePendingUploads();
-    pendingDraftRequestIdRef.current = draftSeed.requestId ? { text: draftSeed.text, requestId: draftSeed.requestId } : null;
+    pendingDraftRequestIdRef.current = draftSeed.requestId ? { ...draftSeed, route: draftRoute(activeUploadChatId, draftStudio) } : null;
     pendingGameBrief.current = draftSeed.gameBriefRequestId ? { text: draftSeed.text, requestId: draftSeed.gameBriefRequestId } : null;
     applyFullDraftSeed({ ...shared, text: draftSeed.text, remix: draftSeed.remix, resetModeOptions, triggerRemixAttention, applyMode: () => {
       if (draftSeed.mode && !chat?.messages.length) enterMode(draftSeed.mode, draftSeed.designModule, { ...(draftSeed.gameBriefRequestId ? DEFAULT_MODE_COMPOSER_OPTIONS : { gameTemplate: null }), ...(draftSeed.motionOptions?.aspect ? { motionAspect: draftSeed.motionOptions.aspect } : {}), ...(draftSeed.motionOptions?.duration ? { motionDuration: draftSeed.motionOptions.duration } : {}) }, draftSeed.motionOptions ? draftSeed.contextTags?.flatMap(tag => tag.source === 'explicit' && tag.optionKey ? [tag.optionKey] : []) : []);
       else if (!draftSeed.mode) setActiveModeId(null);
     } });
-  }, [onAttachmentsChange, chat?.messages.length, enterMode, invalidatePendingUploads, resetModeOptions, triggerRemixAttention]);
+  }, [onAttachmentsChange, chat?.messages.length, enterMode, invalidatePendingUploads, resetModeOptions, triggerRemixAttention, activeUploadChatId, draftStudio]);
   useEffect(() => {
     if (!draftSeed || appliedDraftSeedRef.current === draftSeed.id) return;
     appliedDraftSeedRef.current = draftSeed.id;
@@ -1377,13 +1377,22 @@ export function ConversationStream({
     if (previous.draftOwner !== draftOwner) {
       setEditingQueuedId(null);
       resetSelection({ discardPending: true });
+      // A restored send still belongs to its original workspace, even on a second switch.
+      const pending = pendingDraftRequestIdRef.current;
+      if (pending?.retryTurn) {
+        const { text } = readOutgoingDraftContent(previous.draftKey);
+        if (text || previous.attachments.length) holdRejectedDraft(pending.route, {
+          ...pending, text, attachments: previous.attachments,
+          ...(text !== pending.text && { requestId: undefined, retryTurn: undefined }),
+        });
+      }
       handleDraftOwnerTransition({
         previousUserId: previous.draftAccountUserId,
         nextUserId: resolvedDraftAccountUserId,
         previousOwner: previous.draftOwner,
-        attachmentCount: expired ? 0 : previous.attachments.length,
+        attachmentCount: expired || pending?.retryTurn ? 0 : previous.attachments.length,
         readManualText: () => {
-          if (expired) return "";
+          if (expired || pending?.retryTurn) return "";
           const content = readOutgoingDraftContent(previous.draftKey);
           return exampleDraftRef.current && hasUntouchedExample(content, exampleDraftRef.current) ? '' : content.text.trim();
         },
@@ -3053,10 +3062,11 @@ export function ConversationStream({
         });
         followRef.current = true;
       }
-      const matchedDraftRequestId = submittedDraftRequest && submittedDraftRequest.text.trim() === snapText.trim()
-        ? submittedDraftRequest.requestId
-        : undefined;
-      const effectiveRequestId = cloudGameFirstSendId ?? matchedDraftRequestId ?? resumedId;
+      const unchanged = submittedDraftRequest?.retryTurn
+        ? submittedDraftRequest.text === snapText && JSON.stringify(submittedDraftRequest.retryTurn.attachments) === JSON.stringify(outgoingAttachments)
+        : submittedDraftRequest?.text.trim() === snapText.trim();
+      const matched = unchanged ? submittedDraftRequest : null;
+      const effectiveRequestId = matched?.retryTurn?.requestId ?? cloudGameFirstSendId ?? matched?.requestId ?? resumedId;
       clearComposerAfterSubmit({ clearAttachments: true, resetMode: true });
       try {
         const ok = await onSend(outgoingBody, {
@@ -3072,6 +3082,7 @@ export function ConversationStream({
           ...(initialArtifact ? { initialArtifact } : {}),
           ...(effectiveFollowUp ? { followUpBehavior: effectiveFollowUp } : {}),
           ...(effectiveRequestId ? { requestId: effectiveRequestId } : turnRequestId ? { turnRequestId } : {}),
+          ...(matched?.retryTurn ? { retryTurn: matched.retryTurn } : {}),
           ...(mergedChoiceCardResponse ? { choiceCardResponse: mergedChoiceCardResponse } : {}),
           interactionTrack: enableCreativeAlign ? 'creative-align' : 'direct',
           supportsChoiceCard: enableCreativeAlign,
@@ -3080,8 +3091,8 @@ export function ConversationStream({
           if (canMergeChoiceCardDraft && activeCardDraft) {
             activeChoiceCardDraftRef.current = activeCardDraft;
           }
-          if (matchedDraftRequestId && effectiveScopeKeyRef.current === scopeAtStart) {
-            pendingDraftRequestIdRef.current = submittedDraftRequest;
+          if (matched && effectiveScopeKeyRef.current === scopeAtStart) {
+            pendingDraftRequestIdRef.current = matched;
           }
           restoreComposerDraft(draftSnapshot);
         } else if (cloudGameFirstSendId && effectiveScopeKeyRef.current === scopeAtStart) {

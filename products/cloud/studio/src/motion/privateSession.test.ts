@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { apiUrl } from '../../../shared/api-paths';
 import { resetPublicBaseCache } from '../../../shared/public-base';
+import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
 import { isDesktopApp } from '../utils/platformHost';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { studioApiFetch } from '../utils/studioApiFetch';
@@ -217,6 +218,17 @@ it('rebinds workspace data without resetting an open project for the same user',
   await studioApiFetch(summary);
   expect(verified).toHaveBeenLastCalledWith(expect.objectContaining({ activeWorkspaceId: 'second' }), true);
   expect(readPrivateView().revision).toBe(0);
+});
+
+it.each(['turn', 'queue'])('discards an accepted %s response without treating it as a failed send', async action => {
+  const late = Promise.withResolvers<Response>();
+  network.mockResolvedValueOnce(me('one')).mockReturnValueOnce(late.promise).mockResolvedValueOnce(me('two'));
+  await studioApiFetch(summary);
+  const write = studioApiFetch(apiUrl('super-agent/chats/existing/' + action), { method: 'POST' });
+  await studioApiFetch(summary);
+  late.resolve(response('one', { conversation: { id: 'private' } }));
+  await expect(write).rejects.toBeInstanceOf(AcceptedChatOutsideScope);
+  expect(network).toHaveBeenCalledTimes(3);
 });
 
 it('rechecks the account when a cached page is restored without a focus event', async () => {
