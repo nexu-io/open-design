@@ -173,15 +173,20 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     const run = ++runRef.current;
     const stale = () => runRef.current !== run;
     const { hasLeft, isCurrent, verified } = captureGenerationScope(submission);
-    verifyRun.current = verified;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    let verification: Promise<boolean> | undefined;
+    const verify = () => verification ??= verified(controller.signal);
+    verifyRun.current = verify;
     let setup: Awaited<ReturnType<typeof remixDrawGate>>;
     try {
       setup = await remixDrawGate().catch(async error => {
         // Initial verification can invalidate the catalog read. Only retry eligibility.
-        if (error?.name !== 'AbortError' || !(await verified()) || stale()) throw error;
+        if (error?.name !== 'AbortError' || !(await verify()) || stale()) throw error;
         return remixDrawGate();
       });
     } catch { if (!stale()) showFailure('failed'); return; }
+    if (verification && !(await verification)) return;
     if (stale()) return;
     if (setup.gate) {
       if (setup.gate === 'sign_in' && cloudWeb) {
@@ -200,10 +205,6 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     }
     if (!setup.model) { showFailure('no_model'); return; }
     const model = setup.model;
-    const controller = new AbortController();
-    abortRef.current = controller;
-    let verification: Promise<boolean> | undefined;
-    verifyRun.current = () => verification ??= verified(controller.signal);
     const active = () => !stale() && !controller.signal.aborted && isCurrent();
     if (submission) submission.canDispatch = active;
     const lookName = look.ai ? look.ai.prompt : t(look.name);
@@ -380,14 +381,14 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
                     <span>{t('Carry on with the pictures I have')}</span>
                   </Button>
                 </div>
-              ) : drawing === 'busy' ? (
+              ) : drawing !== 'idle' ? (
                 <div className="om-remix-hero-progress" data-testid="remix-hero-drawing" role="status">
                   <p className="om-remix-notice">
                     <RiLoader4Line size={14} />
-                    <span>{t('Drawing your hero. About {seconds} seconds; keep playing meanwhile.', { seconds: HERO_AI_SECONDS })}</span>
+                    <span>{drawing === 'checking' ? t('Checking…') : t('Drawing your hero. About {seconds} seconds; keep playing meanwhile.', { seconds: HERO_AI_SECONDS })}</span>
                   </p>
-                  <p className="om-remix-hint">{t('Waited {seconds} s', { seconds: Math.max(0, Math.round((now - startedAtRef.current) / 1000)) })}</p>
-                  <Button variant="plain" type="button" className="om-remix-link" data-testid="remix-hero-cancel" onClick={() => abortRef.current?.abort()}>
+                  {drawing === 'busy' && <p className="om-remix-hint">{t('Waited {seconds} s', { seconds: Math.max(0, Math.round((now - startedAtRef.current) / 1000)) })}</p>}
+                  <Button variant="plain" type="button" className="om-remix-link" data-testid="remix-hero-cancel" onClick={stopRun}>
                     <span>{t('Stop drawing')}</span>
                   </Button>
                 </div>
@@ -416,7 +417,7 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
                     className="om-button h-auto om-remix-primary"
                     data-primary
                     data-testid="remix-hero-generate"
-                    disabled={!prompt.trim() || drawing !== 'idle'}
+                    disabled={!prompt.trim()}
                     onClick={() => {
                       reportGameRemixClick('hero_ai_generate', game ?? gameId);
                       if (onAskAgent) {
