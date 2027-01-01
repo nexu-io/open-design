@@ -518,6 +518,71 @@ describe('BriefStep', () => {
     }
   });
 
+  it('retries the outgoing blank draft with its original create ID without replacing the selected run', async () => {
+    vi.useFakeTimers();
+    const draft = makeBaseRun('black-friday');
+    const selected = { ...draft, id: '22222222-2222-4222-8222-222222222222' };
+    const retry = Promise.withResolvers<Response>();
+    const creates: string[] = [];
+    const updates: { runId: string; brief: Record<string, string> }[] = [];
+    const created = vi.fn();
+    vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
+      const request = JSON.parse(String(init.body)).arguments.scenario;
+      if (request.command === 'get') return Response.json({ run: selected });
+      if (request.command === 'create') {
+        creates.push(request.requestId);
+        if (creates.length === 1) throw new TypeError('Response lost');
+        return retry.promise;
+      }
+      updates.push({ runId: request.runId, brief: request.brief });
+      return Response.json({ run: draft });
+    });
+    const { props } = createStepProps('black-friday', 'brief', { run: null });
+    const briefSaveRef: BriefSaveRef = { current: null };
+    let api!: UseScenarioRunResult;
+    function Editor({ runId }: { runId: string | null }) {
+      api = useScenarioRun({ scenarioId: 'black-friday', runId, active: true, locale: 'en', resumeLatest: false,
+        t: msg => msg, onRunCreated: created, onToast: vi.fn(), briefSaveRef });
+      return api.loading ? null : <BriefStep {...props} renderExportMenu={() => null} run={api.run} api={api} briefSaveRef={briefSaveRef} />;
+    }
+    const mounted = await mountStep(<Editor runId={null} />);
+    try {
+      const input = mounted.container.querySelector<HTMLInputElement>('#brief-black-friday-productName')!;
+      await act(async () => setFieldValue(input, 'Draft only'));
+      await act(async () => { await vi.advanceTimersByTimeAsync(850); });
+      expect(creates).toHaveLength(1);
+      await mounted.rerender(<Editor runId={selected.id} />);
+      expect(api.run?.id).toBe(selected.id);
+      await act(async () => retry.resolve(Response.json({ run: draft })));
+      expect(creates).toEqual([creates[0], creates[0]]);
+      expect(updates).toEqual([{ runId: draft.id, brief: { productName: 'Draft only' } }]);
+      expect(created).not.toHaveBeenCalled();
+      expect(api.run?.id).toBe(selected.id);
+    } finally {
+      await mounted.unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('discards blank form edits when an existing run is selected before autosave', async () => {
+    vi.useFakeTimers();
+    const draft = createStepProps('black-friday', 'brief', { run: null });
+    const run = makeBaseRun('black-friday', { brief: { productName: 'Saved Tote' } });
+    const selected = createStepProps('black-friday', 'brief', { run });
+    const mounted = await mountStep(<BriefStep {...draft.props} />);
+    const field = () => mounted.container.querySelector<HTMLInputElement>('#brief-black-friday-productName')!;
+    try {
+      await act(async () => setFieldValue(field(), 'Draft only'));
+      await mounted.rerender(<BriefStep {...selected.props} />);
+      expect(field().value).toBe('Saved Tote');
+      await act(async () => { await vi.advanceTimersByTimeAsync(850); });
+      expect(draft.mocks.mutate).not.toHaveBeenCalled();
+      expect(selected.mocks.mutate).not.toHaveBeenCalled();
+    } finally {
+      await mounted.unmount();
+    }
+  });
+
   it.each(['during verification', 'after verification', 'after a failed create'])(
     'keeps one blank brief and its request when creation finishes %s', async timing => {
       vi.useFakeTimers();

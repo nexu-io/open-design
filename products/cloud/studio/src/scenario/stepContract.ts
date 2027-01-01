@@ -17,6 +17,7 @@ import type { useToast } from '../hooks/useToast';
 import type { StudioDestination } from '../motion/creativeStudios';
 
 export type ScenarioRunApi = {
+  draftRunId?: string;
   ensureRun(): Promise<ScenarioRun>;
   mutate<T = { run: ScenarioRun }>(intent: string, command: ScenarioCommand, args: Record<string, unknown>): Promise<T>;
   refresh(options?: { throwOnError?: boolean }): Promise<void>;

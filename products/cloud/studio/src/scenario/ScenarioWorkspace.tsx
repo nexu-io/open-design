@@ -343,7 +343,7 @@ export function ScenarioWorkspace({
     resumeLatest: !designEntry && !seededEntry,
   });
 
-  const { scenario, run, loading, deferred, error, busy, ensureRun, mutate, refresh, startNewRun, reload } = runState;
+  const { scenario, run, loading, deferred, error, busy, draftRunId, ensureRun, mutate, refresh, startNewRun, reload } = runState;
 
   const activeStep = useMemo(
     () =>
@@ -915,8 +915,8 @@ export function ScenarioWorkspace({
   );
 
   const stepApi = useMemo(
-    () => ({ ensureRun, mutate, refresh, busy }),
-    [busy, ensureRun, mutate, refresh],
+    () => ({ ensureRun, mutate, refresh, busy, draftRunId }),
+    [busy, draftRunId, ensureRun, mutate, refresh],
   );
 
   const stepPool = useMemo(
