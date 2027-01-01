@@ -107,8 +107,9 @@ export async function createGameAccount(host: AccountHost) {
     const confirmsLogin = nextOwner && (!previousOwner || (source === 'event' && nextOwner === previousOwner));
     if (confirmsLogin && signIn.deferConfirmation(next, ownerOf)) return;
     account = normalize(next);
-    if (account.state !== 'unavailable') owners.update(account.user?.id, account.workspace?.id);
     const switched = previousOwner !== nextOwner || previous.state !== account.state;
+    // An unchanged guest read must not retire work that is waiting for the first sign-in.
+    if (account.state !== 'unavailable' && (nextOwner || switched)) owners.update(account.user?.id, account.workspace?.id);
     if (switched) {
       // A guest signing in continues the same handoff. Leaving an authenticated scope
       // must release its retained cards, even if the conversation is currently hidden.
