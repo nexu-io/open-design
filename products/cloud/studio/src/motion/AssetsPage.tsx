@@ -516,12 +516,14 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
   const composing = creating && mode === 'direct' && !draft.target && !selectingTask;
   useEffect(() => subscribePrivateCacheInvalidation(() => {
     mediaReporter?.reset();
-    knownJobs.current = [];
+    // Balance refreshes invalidate history, but session cards still own pending saves and checks.
+    const left = ownerEpoch !== getPrivateAccountLeaveEpoch();
+    knownJobs.current = left ? [] : knownJobs.current.filter(job => sessionJobIds.includes(job.id));
+    setJobs(knownJobs.current);
+    if (left) setSessionJobIds([]);
     knownConversations.current = [];
     jobsHydrated.current = false;
     firstJobsPollFailed.current = false;
-    setJobs([]);
-    setSessionJobIds([]);
     dismissReturn();
     setDismissedJobIds(new Set());
     setConversations([]);
@@ -530,8 +532,8 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     setHistoryLoading(true);
     setHistoryRetry(value => value + 1);
     // Closing an open creator also unmounts its submission and invalidates its reference upload.
-    if (!composing || selectedAsset.current || ownerEpoch !== getPrivateAccountLeaveEpoch()) clearPreview();
-  }), [clearPreview, mediaReporter, dismissReturn, composing, ownerEpoch]);
+    if (!composing || selectedAsset.current || left) clearPreview();
+  }), [clearPreview, mediaReporter, dismissReturn, composing, ownerEpoch, sessionJobIds]);
   useVisibilityPolling(
     async signal => {
       const epoch = getPrivateCacheEpoch();
