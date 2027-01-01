@@ -80,6 +80,7 @@ beforeEach(async () => {
   document.head.innerHTML = '<meta name="openmotion-runtime" content="cloud-diskless">';
   setCachedCloudDisklessMode(true);
   setCloudAuthHint('authenticated');
+  let currentRevision = revision;
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = new URL(String(input), location.href).pathname;
     const headers = { 'X-Studio-Owner': user + '-' + team };
@@ -106,15 +107,18 @@ beforeEach(async () => {
         return Response.json({ error: 'Temporarily unavailable' }, { status: failReads, headers });
       }
       if (path === designRoutes.write(id)) {
-        for (const file of JSON.parse(String(init?.body)).files) stored[file.path] = file.content;
+        const body = JSON.parse(String(init?.body));
         if (saving) {
+          if (body.expectedRevision !== currentRevision) return Response.json({ code: 'VERSION_CONFLICT' }, { status: 409, headers });
           await saving.promise;
-          return Response.json({ project: { ...project, revision: 'c'.repeat(64) } }, { headers });
+          currentRevision = 'c'.repeat(64);
         }
+        for (const file of body.files) stored[file.path] = file.content;
+        if (saving) return Response.json({ project: { ...project, revision: currentRevision } }, { headers });
       }
       const file = path === designRoutes.file(id, 'second.html') ? 'second.html' : 'index.html';
       if (file === 'second.html') await secondRead?.promise;
-      return Response.json({ project, versions: [], editors: [], comments: [], revision, versionId: 'v1', openComments: 0,
+      return Response.json({ project: { ...project, revision: currentRevision }, versions: [], editors: [], comments: [], revision: currentRevision, versionId: 'v1', openComments: 0,
         path: file, content: stored[file] }, { headers });
     }
     return Response.json({ projects: [], projectId: id, revision, sessionId: 'created' });
@@ -468,7 +472,7 @@ it('reports a template that cannot be copied when its recovered action runs insi
 });
 
 it.each([
-  ['session check', 503], ['session check', 'network'], ['workspace return', 503], ['workspace return', 'network'],
+  ['session check', 501], ['session check', 503], ['session check', 'network'], ['workspace return', 503], ['workspace return', 'network'],
 ] as const)('keeps unsaved Design work when the refresh after a %s fails (%s)', async (change, failure) => {
   await draft();
   failReads = failure;
@@ -481,6 +485,7 @@ it.each([
   const notice = () => host.querySelector('[data-testid="design-refresh-failed"]');
   await act(() => vi.advanceTimersByTimeAsync(0));
   expect(notice()).not.toBeNull();
+  expect(button('Retry')?.classList.contains('om-design-tonal-btn')).toBe(true);
   expectDraft();
   await click('Retry');
   expect(notice()).not.toBeNull();
@@ -511,4 +516,99 @@ it('saves text typed during a save against the version that save created', async
   expect(source()?.value).toBe(text + '!');
   await click('Save version');
   expect(writes.at(-1)).toMatchObject({ body: { expectedRevision: 'c'.repeat(64), files: [{ content: text + '!' }] } });
+});
+
+it('conflicts instead of rebasing a reopened file on a save from its previous edit', async () => {
+  await openCode();
+  await click('Edit source');
+  await act(async () => edit(source()!, 'Revised'));
+  saving = Promise.withResolvers<void>();
+  await click('Save version');
+  await click('second.html');
+  await click('index.html');
+  await click('Edit source');
+  expect(source()?.value).toBe('FIRST');
+  const reopened = 'FIRST<p>New paragraph</p>';
+  await act(async () => edit(source()!, reopened));
+  await act(async () => saving!.resolve());
+  await click('Save version');
+  expect(writes.at(-1)).toMatchObject({ body: { expectedRevision: revision, files: [{ content: reopened }] } });
+  expect(button('Overwrite with my draft')).toBeDefined();
+  expect(source()?.value).toBe(reopened);
+  await click('Discard draft & reload latest');
+  expect(source()?.value).toBe('Revised');
+});
+
+it('keeps the accepted revision when a save completes during verification', async () => {
+  await draft();
+  saving = Promise.withResolvers<void>();
+  await click('Save version');
+  await act(async () => edit(source()!, text + '!'));
+  await act(async () => beginPrivateOwnerVerification());
+  await act(async () => saving!.resolve());
+  await act(async () => { verifyPrivateSession(true); });
+  expect(source()?.value).toBe(text + '!');
+  await click('Save version');
+  expect(writes).toMatchObject([
+    { body: { expectedRevision: revision } },
+    { body: { expectedRevision: 'c'.repeat(64), files: [{ content: text + '!' }] } },
+  ]);
+  expect(button('Overwrite with my draft')).toBeUndefined();
+});
+
+it.each(['title', 'title failure', 'comment', 'region', 'pen'])('keeps newer Design text through verification (%s)', async kind => {
+  await openCode();
+  const pending = Promise.withResolvers<Response>();
+  const call = globalThis.fetch;
+  const attempts: string[] = [];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    if (String(input).includes(DESIGN_API) && init?.body) {
+      attempts.push(String(init.body));
+      return pending.promise;
+    }
+    return call(input, init);
+  });
+  if (kind === 'region' || kind === 'pen') {
+    const label = kind === 'region' ? 'Region' : 'Draw';
+    await act(async () => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click());
+    const overlay = host.querySelector<HTMLElement>('.om-design-overlay')!;
+    overlay.setPointerCapture = vi.fn();
+    for (const event of ['pointerdown', 'pointermove', 'pointerup']) {
+      const pos = event === 'pointerdown' ? 10 : 80;
+      await act(async () => {
+        overlay.dispatchEvent(new PointerEvent(event, { bubbles: true, buttons: 1, clientX: pos, clientY: pos }));
+      });
+    }
+    await act(() => vi.advanceTimersByTimeAsync(250));
+  } else if (kind === 'comment') {
+    await act(async () => { host.querySelector<HTMLButtonElement>('button[aria-label="Comment"]')!.click(); });
+    const frame = host.querySelector<HTMLIFrameElement>('.om-design-iframe')!;
+    const post = vi.spyOn(frame.contentWindow!, 'postMessage');
+    await act(async () => { frame.dispatchEvent(new Event('load')); });
+    const token = post.mock.calls[0][0].token;
+    post.mockRestore();
+    await act(async () => {
+      window.dispatchEvent(new MessageEvent('message', {
+        source: frame.contentWindow,
+        data: { type: 'om:design-pick', token, element: { tagName: 'h1', selector: 'h1', label: 'Heading' } },
+      }));
+    });
+  }
+  const field = () => kind.startsWith('title') ? title() : host.querySelector<HTMLTextAreaElement>('.om-design-popover textarea')!;
+  await act(async () => edit(field(), 'My new text'));
+  await switchTo('one');
+  expect(field().value).toBe('My new text');
+  if (kind.startsWith('title')) await act(async () => { title().focus(); title().blur(); });
+  else await click('Save annotation');
+  expect(attempts).toHaveLength(1);
+  await act(async () => edit(field(), 'My newer text'));
+  await act(async () => beginPrivateOwnerVerification());
+  if (kind !== 'title failure') {
+    await act(async () => pending.resolve(Response.json({ project, comments: [], comment: { id: 'saved' } }, { headers: { 'X-Studio-Owner': 'first-one' } })));
+  }
+  failReads = 503;
+  await act(async () => { verifyPrivateSession(true); });
+  if (kind === 'title failure') await act(async () => pending.resolve(new Response(null, { status: 503 })));
+  expect(field()?.value).toBe('My newer text');
+  expect(attempts).toHaveLength(1);
 });

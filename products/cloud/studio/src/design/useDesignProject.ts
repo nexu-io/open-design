@@ -100,7 +100,7 @@ export function useDesignProject(projectId: string): DesignProjectState {
       if (err instanceof DesignApiError && (err.status === 403 || err.status === 404)) setProject(null);
       else refreshFailedRef.current = revRef.current !== null;
       if (err instanceof Error && err.name === 'AbortError') return;
-      const unavailable = isDeferredP2Error(err);
+      const unavailable = revRef.current === null && isDeferredP2Error(err);
       setDeferred(unavailable);
       setError(unavailable ? null : err instanceof Error ? err.message : 'Failed to load design project');
     } finally {

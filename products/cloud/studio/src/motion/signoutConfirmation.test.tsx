@@ -1367,3 +1367,13 @@ it('drops a late Ads result before the other tab’s workspace change event arri
   expect(queue).not.toHaveBeenCalled();
   expect(location.pathname).toBe('/studios/ads');
 });
+
+it.each(['create', 'add_pool', 'update_step'])('hands off the original Ads run when %s finishes during verification', async command => {
+  const { pendingRun, queue, mutations } = await startPendingAdsRun(false, command);
+  await act(async () => beginPrivateOwnerVerification());
+  await act(async () => pendingRun.resolve(Response.json({ run: workflowRun() })));
+  expect(queue).not.toHaveBeenCalled();
+  await act(async () => { setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' }); });
+  expect(queue.mock.calls.map(([payload]) => [payload.prompt, payload.autoSend])).toEqual([['Work in progress', true]]);
+  expect(mutations.filter(name => name === 'create')).toHaveLength(1);
+});

@@ -203,12 +203,17 @@ export function useScenarioRun({
     setBusy(new Set(busyCountsRef.current.keys()));
   }, []);
 
-  // Reset per-scenario draft request state when switching scenarios.
+  // Reconnecting Activity and publishing our own run ID both continue the current draft.
+  const requestScope = useRef({ scenarioId, runId });
   useEffect(() => {
+    const previous = requestScope.current;
+    requestScope.current = { scenarioId, runId };
+    if (previous.scenarioId === scenarioId && (previous.runId === runId || runId === runRef.current?.id)) return;
     createRequestIdRef.current = makeScenarioRequestId('create');
     intentRequestsRef.current.clear();
     ensurePromiseRef.current = null;
-  }, [scenarioId]);
+    newRunPromiseRef.current = null;
+  }, [scenarioId, runId]);
 
   // Hydrate a cold editor once. A sibling workspace keeps the form visible but cannot save it.
   const account = useRef(readPrivateView());
@@ -228,6 +233,11 @@ export function useScenarioRun({
   const checkAccount = useCallback(() => {
     if (!sameWorkspace()) throw new DOMException('Account changed', 'AbortError');
   }, [sameWorkspace]);
+
+  const assertDraft = useCallback((requestId: string) => {
+    checkAccount();
+    if (requestId !== createRequestIdRef.current) throw new DOMException('The draft changed.', 'AbortError');
+  }, [checkAccount]);
 
   // Another draft opened after a workspace switch needs a fresh editor. The old edits stay bound to theirs.
   const workspaceBound = useRef(false);
@@ -253,10 +263,11 @@ export function useScenarioRun({
       // Only a blank, explicitly requested draft can start outside the retained editor's workspace.
       const fresh = !options?.brief && isOtherWorkspace();
       const epoch = getPrivateAccountLeaveEpoch();
+      const draftId = createRequestIdRef.current;
       if (!fresh) {
         checkAccount();
         await briefSaveRef?.current?.();
-        checkAccount();
+        assertDraft(draftId);
       }
       const res = await scenarioClient.create({
         requestId: makeScenarioRequestId('new'),
@@ -267,6 +278,7 @@ export function useScenarioRun({
       if (epoch !== getPrivateAccountLeaveEpoch() || !(fresh ? isOtherWorkspace() : sameWorkspace())) {
         throw new DOMException('Account changed', 'AbortError');
       }
+      if (draftId !== createRequestIdRef.current) throw new DOMException('The draft changed.', 'AbortError');
       if (fresh) {
         // Route through leaveWorkspaceDraft so the previous form never binds to the new run.
         onRunCreatedRef.current(res.run.id, false);
@@ -280,12 +292,13 @@ export function useScenarioRun({
       onRunCreatedRef.current(res.run.id, false);
       return res.run;
     };
-    newRunPromiseRef.current = create().finally(() => {
-      newRunPromiseRef.current = null;
+    const promise = create().finally(() => {
+      if (newRunPromiseRef.current === promise) newRunPromiseRef.current = null;
       endBusy(intent);
     });
-    return newRunPromiseRef.current;
-  }, [applyRun, beginBusy, endBusy, briefSaveRef, checkAccount, isOtherWorkspace, sameWorkspace, locale, scenarioId]);
+    newRunPromiseRef.current = promise;
+    return promise;
+  }, [applyRun, assertDraft, beginBusy, endBusy, briefSaveRef, checkAccount, isOtherWorkspace, sameWorkspace, locale, scenarioId]);
 
   const startNewRunRef = useRef(startNewRun);
   startNewRunRef.current = startNewRun;
@@ -391,28 +404,32 @@ export function useScenarioRun({
     if (runRef.current && runRef.current.scenarioId === scenarioId) {
       return runRef.current;
     }
+    const requestId = createRequestIdRef.current;
     if (ensurePromiseRef.current) {
-      return ensurePromiseRef.current;
+      const created = await ensurePromiseRef.current;
+      assertDraft(requestId);
+      return created;
     }
     beginBusy('ensure-run');
     try {
       // A brief save can share creation with an upload that gets cancelled on navigation.
       const creation = scenarioClient.create({
-        requestId: createRequestIdRef.current,
+        requestId,
         scenarioId,
         locale,
       }).then(result => result.run);
       ensurePromiseRef.current = creation;
       const created = await creation;
       checkWrite();
+      assertDraft(requestId);
       applyRun(created, false);
       onRunCreatedRef.current(created.id, true);
       return created;
     } finally {
-      ensurePromiseRef.current = null;
+      if (requestId === createRequestIdRef.current) ensurePromiseRef.current = null;
       endBusy('ensure-run');
     }
-  }, [applyRun, beginBusy, endBusy, locale, scenarioId, checkAccount]);
+  }, [applyRun, assertDraft, beginBusy, endBusy, locale, scenarioId, checkAccount]);
 
   const refresh = useCallback((options?: { throwOnError?: boolean }): Promise<void> => {
     if (refreshPromiseRef.current) {
