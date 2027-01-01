@@ -166,6 +166,35 @@ describe('useScenarioRun', () => {
     expect(container.textContent).toBe(switched ? '1/0' : '3/0');
   });
 
+  it.each(['blank draft', 'new run', 'brief flush'])('does not publish a pending %s over an explicitly selected run', async action => {
+    const flush = Promise.withResolvers<string | undefined>();
+    const create = Promise.withResolvers<Response>();
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
+      parsePhase1Call(init).command === 'create' ? create.promise : jsonResponse({ run: makeRun({ id: RUN_ID_2 }) }));
+    const onRunCreated = vi.fn();
+    let latest!: UseScenarioRunResult;
+    function Harness({ runId }: { runId: string | null }) {
+      latest = useScenarioRun({ scenarioId: 'black-friday', runId, active: true, locale: 'en', resumeLatest: false,
+        t: msg => msg, onRunCreated, onToast: vi.fn(), briefSaveRef: { current: action === 'brief flush' ? () => flush.promise : null } });
+      return null;
+    }
+    await act(async () => root.render(<Harness runId={null} />));
+    let pending!: Promise<unknown>;
+    await act(async () => {
+      pending = action === 'blank draft' ? latest.mutate('brief', 'update_brief', { brief: { idea: 'Private' } }) : latest.startNewRun();
+    });
+    await act(async () => root.render(<Harness runId={RUN_ID_2} />));
+    expect(latest.run?.id).toBe(RUN_ID_2);
+    await act(async () => {
+      flush.resolve(undefined);
+      create.resolve(jsonResponse({ run: makeRun({ id: RUN_ID_1 }) }));
+      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    });
+    expect(onRunCreated).not.toHaveBeenCalled();
+    expect(latest.run?.id).toBe(RUN_ID_2);
+    expect(fetch.mock.calls.map(([, init]) => parsePhase1Call(init).command)).toEqual(action === 'brief flush' ? ['get'] : ['create', 'get']);
+  });
+
   it('loads a saved run again after a visit to a blank draft', async () => {
     const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse({ run: makeRun() }));
     let latest!: UseScenarioRunResult;

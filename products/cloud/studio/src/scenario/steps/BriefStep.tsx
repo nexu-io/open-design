@@ -102,10 +102,10 @@ export function BriefStep({
   );
   const [scriptText, setScriptText] = useState(activeScriptFromRun);
   const [scriptExpanded, setScriptExpanded] = useState(() => Boolean(activeScriptFromRun.trim()));
-  const scriptDirtyRef = useRef(false);
+  const scriptDraft = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!scriptDirtyRef.current) {
+    if (scriptDraft.current === null) {
       setScriptText(activeScriptFromRun);
       if (activeScriptFromRun.trim()) {
         setScriptExpanded(true);
@@ -115,13 +115,15 @@ export function BriefStep({
 
   // Reset form when scenario or run id changes
   const runId = run?.id ?? null;
-  const formKey = `${scenario.id}:${runId}`;
-  const formKeyRef = useRef(formKey);
+  const form = useRef({ scenarioId: scenario.id, runId });
   useEffect(() => {
-    // Reconnecting a hidden editor runs this again. Its unsaved text still belongs to the same run.
-    if (formKeyRef.current === formKey) return;
-    formKeyRef.current = formKey;
+    const previous = form.current;
+    form.current = { scenarioId: scenario.id, runId };
+    // Both reconnecting and assigning the first ID leave local edits pending until update_brief succeeds.
+    if (previous.scenarioId === scenario.id && (previous.runId === runId || previous.runId === null)) return;
     dirtyFieldsRef.current.clear();
+    scriptDraft.current = null;
+    setScriptText(activeScriptFromRun);
     setValues(initialBriefValues(scenario.briefFields, run?.brief, locale));
     setPromptsExpanded(false);
     setGeminiExpanded(false);
@@ -269,7 +271,7 @@ export function BriefStep({
       const lang = typeof values.language === 'string' && values.language ? values.language : locale;
       const generated = scriptOutline(values, lang);
       setScriptText(generated);
-      scriptDirtyRef.current = false;
+      scriptDraft.current = null;
       await api.mutate('brief-script-outline', 'add_iteration', {
         stepId: step.id,
         iteration: {
@@ -300,7 +302,7 @@ export function BriefStep({
           outputs: [{ type: 'script', text: trimmed }],
         },
       });
-      scriptDirtyRef.current = false;
+      if (scriptDraft.current === scriptText) scriptDraft.current = null;
       toast.showToast(t('Script saved'), 'info', 'feedback');
     } catch (error) {
       if (!isScenarioConflictError(error)) {
@@ -624,7 +626,7 @@ export function BriefStep({
                 placeholder={t('Generate an outline or write your spoken script here.')}
                 value={scriptText}
                 onChange={e => {
-                  scriptDirtyRef.current = true;
+                  scriptDraft.current = e.target.value;
                   setScriptText(e.target.value);
                 }}
               />
@@ -868,7 +870,7 @@ export function BriefStep({
                   size="xs"
                   onClick={() => {
                     setScriptText(scriptOut.text);
-                    scriptDirtyRef.current = false;
+                    scriptDraft.current = null;
                     setScriptExpanded(true);
                   }}
                 >

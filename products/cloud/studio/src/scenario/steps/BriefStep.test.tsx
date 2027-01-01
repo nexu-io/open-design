@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
-import { Activity, act, useRef, useSyncExternalStore } from 'react';
+import { Activity, act, useRef, useState, useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StepIteration } from '../../../../shared/scenario-runs';
 import { I18nProvider } from '../../i18n/I18n';
-import { getPrivateAccountLeaveEpoch, beginPrivateOwnerVerification, isVerifyingPrivateOwner, setPrivateSwrIdentity, subscribePrivateSwrIdentity } from '../../motion/swrCache';
+import { getPrivateAccountLeaveEpoch, beginPrivateOwnerVerification, dispatchPrivateAccountChanged, isVerifyingPrivateOwner, setPrivateSwrIdentity, subscribePrivateSwrIdentity } from '../../motion/swrCache';
 import type { BriefSaveRef } from '../stepContract';
 import { useScenarioRun, type UseScenarioRunResult } from '../useScenarioRun';
 import { BriefStep } from './BriefStep';
@@ -517,6 +517,86 @@ describe('BriefStep', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it.each(['during verification', 'after verification', 'after a failed create'])(
+    'keeps one blank brief and its request when creation finishes %s', async timing => {
+      vi.useFakeTimers();
+      const owner = { userId: 'first', workspaceId: 'one' };
+      setPrivateSwrIdentity(owner);
+      const run = makeBaseRun('black-friday');
+      const create = Promise.withResolvers<Response>();
+      const creates: string[] = [];
+      const updates: { requestId: string; brief: Record<string, string> }[] = [];
+      const recovering = timing === 'after a failed create';
+      vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
+        const request = JSON.parse(String(init.body)).arguments.scenario;
+        if (request.command === 'create') {
+          creates.push(request.requestId);
+          if (recovering && creates.length === 1) return new Response(null, { status: 503 });
+          return create.promise;
+        }
+        if (request.command === 'update_brief') {
+          updates.push(request);
+          if (updates.length === 1) return new Response(null, { status: 503 });
+          return Response.json({ run: { ...run, brief: request.brief, revision: 2 } });
+        }
+        return new Response(null, { status: 503 });
+      });
+      const { props } = createStepProps('black-friday', 'brief', { run: null });
+      const briefSaveRef: BriefSaveRef = { current: null };
+      let api!: UseScenarioRunResult;
+      function Editor() {
+        const [runId, setRunId] = useState<string | null>(null);
+        api = useScenarioRun({ scenarioId: 'black-friday', runId, active: true, locale: 'en', resumeLatest: false,
+          t: message => message, onRunCreated: setRunId, onToast: vi.fn(), briefSaveRef });
+        return <BriefStep {...props} renderExportMenu={() => null} run={api.run} api={api} briefSaveRef={briefSaveRef} />;
+      }
+      function Page() {
+        const checking = useSyncExternalStore(subscribePrivateSwrIdentity, isVerifyingPrivateOwner);
+        return <Activity mode={checking ? 'hidden' : 'visible'}><Editor /></Activity>;
+      }
+      const mounted = await mountStep(<Page />);
+      const field = (name: string) => mounted.container.querySelector<HTMLInputElement>('#brief-black-friday-' + name)!;
+      const finish = () => act(async () => create.resolve(Response.json({ run })));
+      const tick = () => act(() => vi.advanceTimersByTimeAsync(850));
+      try {
+        await act(async () => [...mounted.container.querySelectorAll('button')].find(b => b.textContent.includes('All fields'))!.click());
+        await act(async () => {
+          setFieldValue(field('productName'), 'x'.repeat(45));
+          setFieldValue(field('promoCode'), 'KEEP');
+        });
+        await tick();
+        expect(creates).toHaveLength(1);
+        await act(async () => beginPrivateOwnerVerification());
+        await act(async () => dispatchPrivateAccountChanged(false));
+        if (timing === 'during verification') await finish();
+        expect(updates).toHaveLength(0);
+        await act(async () => { setPrivateSwrIdentity(owner); });
+        if (timing !== 'during verification') await tick();
+        if (recovering) await act(async () => setFieldValue(field('productName'), 'x'.repeat(80)));
+        if (timing !== 'during verification') await finish();
+        const expected = { productName: 'x'.repeat(recovering ? 80 : 45), promoCode: 'KEEP' };
+        expect(creates).toHaveLength(recovering ? 2 : 1);
+        expect(creates[0]).toMatch(/^create-/);
+        expect(new Set(creates).size).toBe(1);
+        expect(updates).toHaveLength(1);
+        expect(field('productName').value).toBe(expected.productName);
+        expect(field('promoCode').value).toBe('KEEP');
+        await act(async () => { await briefSaveRef.current!(); });
+        expect(updates).toHaveLength(2);
+        expect(updates[1].brief).toEqual(expected);
+        if (!recovering) expect(updates[1].requestId).toBe(updates[0].requestId);
+        expect(api.run?.brief).toEqual(expected);
+        await act(async () => { await api.refresh(); });
+        expect(field('productName').value).toBe(expected.productName);
+        expect(field('promoCode').value).toBe('KEEP');
+      } finally {
+        await mounted.unmount();
+        setPrivateSwrIdentity(null);
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 
   it('does not publish a run or a draft copy that finishes after its account left', async () => {
     setPrivateSwrIdentity({ userId: 'first', workspaceId: 'one' });
