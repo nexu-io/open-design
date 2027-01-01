@@ -11,7 +11,8 @@ import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { useIntegrationInfo } from '../useIntegrationInfo';
 import heroBackdropArt from './hero-backdrop.webp';
-import { buildHtmlCommunityMcpSnippets, type HtmlMcpTabId } from './htmlCommunityMcp';
+import type { HtmlMcpTabId } from './htmlCommunityMcp';
+import { useHtmlMcpTabs } from './useHtmlMcpTabs';
 import { extractDroppedFiles } from './htmlDropIngestion';
 import { useHtmlCommunityLayout } from './htmlCommunityLayout';
 
@@ -114,9 +115,6 @@ export function HtmlCommunityHero({
 }: HtmlCommunityHeroProps) {
   const layout = useHtmlCommunityLayout();
   const { t } = useI18n();
-  const [mcpTab, setMcpTab] = useState<HtmlMcpTabId>('remote');
-  const [copiedMcp, setCopiedMcp] = useState(false);
-  const [copiedEndpoint, setCopiedEndpoint] = useState(false);
   const [mcpStatus, setMcpStatus] = useState<McpHttpStatus | null>(null);
   const { info: integrationInfo } = useIntegrationInfo();
 
@@ -154,10 +152,10 @@ export function HtmlCommunityHero({
     return () => { cancelled = true; };
   }, [mcpModalOpen, hasMcpStatus]);
 
-  const mcpSnippets = useMemo(
-    () => buildHtmlCommunityMcpSnippets(integrationInfo, mcpStatus),
-    [integrationInfo, mcpStatus],
-  );
+  const { snippets: mcpSnippets, active: mcpTab, select: setMcpTab, copiedTarget, copyValue } =
+    useHtmlMcpTabs(integrationInfo, mcpStatus, mcpModalOpen);
+  const copiedMcp = copiedTarget === 'snippet';
+  const copiedEndpoint = copiedTarget === 'endpoint';
   const activeMcpSnippet = mcpSnippets[mcpTab];
   const activeTabMeta = MCP_TABS.find(tab => tab.id === mcpTab) ?? MCP_TABS[0]!;
 
@@ -324,12 +322,7 @@ export function HtmlCommunityHero({
                     size="sm"
                     variant="plain"
                     className="om-html-card-primary-btn shrink-0"
-                    onClick={() => {
-                      // fail-open: clipboard write may be denied outside secure context
-                      void navigator.clipboard.writeText(mcpSnippets.endpoint).catch(() => {});
-                      setCopiedEndpoint(true);
-                      setTimeout(() => setCopiedEndpoint(false), 2000);
-                    }}
+                    onClick={() => void copyValue('endpoint')}
                   >
                     <RemixIcon name={copiedEndpoint ? 'check-line' : 'file-copy-line'} size={13} />
                     <span>{t(copiedEndpoint ? 'Copied' : 'Copy endpoint URL')}</span>
@@ -344,7 +337,7 @@ export function HtmlCommunityHero({
                       variant="plain"
                       className="om-html-mcp-tab"
                       data-active={mcpTab === tab.id || undefined}
-                      onClick={() => { setMcpTab(tab.id); setCopiedMcp(false); }}
+                      onClick={() => setMcpTab(tab.id)}
                     >
                       <RemixIcon name={tab.icon} size={13} />
                       <span>{t(tab.label)}</span>
@@ -360,12 +353,7 @@ export function HtmlCommunityHero({
                   size="md"
                   variant="plain"
                   className="om-html-card-primary-btn"
-                  onClick={() => {
-                    // fail-open: clipboard write may be denied outside secure context
-                    void navigator.clipboard.writeText(activeMcpSnippet).catch(() => {});
-                    setCopiedMcp(true);
-                    setTimeout(() => setCopiedMcp(false), 2000);
-                  }}
+                  onClick={() => void copyValue('snippet')}
                 >
                   <RemixIcon name={copiedMcp ? 'check-line' : 'file-copy-line'} size={13} />
                   <span>{t(copiedMcp ? 'Copied' : 'Copy')}</span>

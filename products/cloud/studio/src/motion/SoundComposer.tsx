@@ -102,6 +102,10 @@ export function SoundComposer({
   const { openModelSettings, openProviderSettings, openAccountSettings, openSubscriptionSettings } = useWorkspaceChrome();
   const home = studio.homeMediaControls;
   const [settingsOpen, setSettingsOpen] = useState(false);
+  useEffect(() => {
+    if (!active) setSettingsOpen(false);
+    return () => setSettingsOpen(false);
+  }, [active]);
   const effectiveTab: SoundTabId = capabilityTabId ?? tabId;
   const modelId = studio.destination.model;
   const promptId = useId();
@@ -223,10 +227,10 @@ export function SoundComposer({
   const submit = async (autoRetry?: { submission?: ChatSubmission }, resumed = false): Promise<void> => {
     if (generation.blocked) return;
     if (!selected || accountNotIncluded || !promptReady || promptTooLong || !referencesReady || busy) return;
-    const started = beginGeneration(Boolean(autoRetry));
-    if (!started) return;
-    const { isCurrent, waitForOwner, onRecovered, draftEpoch, finish } = started;
     const submission = autoRetry ? autoRetry.submission : generation.submission ?? captureChatSubmission();
+    const started = beginGeneration(submission, Boolean(autoRetry));
+    if (!started) return;
+    const { isCurrent, ownerUnknown, waitForOwner, onRecovered, draftEpoch, finish } = started;
     // Keep sources for other audio tools without sending unsupported inputs.
     const references = home && maxReferences === 0 ? [] : draft.references;
     const studioContext = { studio: studio.destination.studio.id, scene: effectiveTab, model: selected.id, ...(activeCapability ? { capabilityId: activeCapability.id } : {}) };
@@ -278,7 +282,7 @@ export function SoundComposer({
       else onCreated(result.job);
       tracking.reportAssetGenerationSubmit('audio', 'success', references.length, false, studioContext);
     } catch (error) {
-      if (!isCurrent()) return;
+      if (!isCurrent() && !ownerUnknown()) return;
       tracking.reportAssetGenerationSubmit('audio', 'failure', references.length, false, studioContext);
       if (autoRetry) throw error;
       const gate = handleMonetizationGateError(
@@ -288,7 +292,7 @@ export function SoundComposer({
           studioId,
           modality: 'audio',
           provider: selected.provider,
-          onRecovered: resumed ? undefined : () => onRecovered(submission),
+          onRecovered: resumed ? undefined : onRecovered,
         },
         { openModal: mounted.current },
       );
@@ -640,12 +644,12 @@ export function SoundComposer({
         }}
         onChoose={chooseSoundModel}
       />
-    ) : hasPicker ? (
+    ) : hasPicker && (!home || active) ? (
       <CreationModelPicker
         layout={home ? 'dock' : 'default'}
         imageDock={home && {
           compact: true,
-          open: settingsOpen && active,
+          open: settingsOpen,
           onOpenChange: setSettingsOpen,
           preview: studio.guestPreview,
           autoSelected: false,

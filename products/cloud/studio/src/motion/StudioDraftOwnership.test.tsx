@@ -2,9 +2,10 @@
 import { act, useLayoutEffect, useState, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { RouteViewport } from '../router/RouteViewport';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
+import { preloadAssetsPageSubsurfaces } from './AssetsPage';
 import { readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
 import { bindChatAccount } from './chatOwner';
 import { setPrivateSwrIdentity } from './swrCache';
@@ -59,6 +60,8 @@ function Workspace() {
   } as unknown as ComponentProps<typeof RouteViewport>;
   return <RouteViewport {...props} {...useStudioDraftBoundary()} />;
 }
+
+beforeAll(() => preloadAssetsPageSubsurfaces());
 
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;

@@ -30,6 +30,7 @@ const privateCacheListeners = new Set<() => void>();
 const privateStorageListeners = new Set<(leavingAccount: boolean) => void>();
 let privateStorageEpoch = 0;
 let verifyingOwner = false;
+let workspaceHydration: { epoch: number; logout: string | null } | undefined;
 let privateAccountLeaveEpoch = 0;
 // Workflow editors survive a workspace switch for copying, but never a user change or sign-out.
 let privateUserLeaveEpoch = 0;
@@ -54,16 +55,18 @@ export function beginPrivateOwnerVerification(): void {
 }
 
 /** Wait only for an existing submission. Callers must recheck its epoch before using it. */
-export async function waitForPrivateOwnerVerification(epoch: number): Promise<void> {
-  while (verifyingOwner && epoch === privateStorageEpoch) {
+export async function waitForPrivateOwnerVerification(epoch: number, signal?: AbortSignal): Promise<void> {
+  while (verifyingOwner && epoch === privateStorageEpoch && !signal?.aborted) {
     await new Promise<void>(resolve => {
       const resume = () => {
         stopIdentity();
         stopStorage();
+        signal?.removeEventListener('abort', resume);
         resolve();
       };
       const stopIdentity = subscribePrivateSwrIdentity(resume);
       const stopStorage = subscribePrivateStorageInvalidation(resume);
+      signal?.addEventListener('abort', resume, { once: true });
     });
   }
 }
@@ -98,6 +101,12 @@ export const getPrivateUserLeaveEpoch = () => privateUserLeaveEpoch;
 export function isCurrentPrivateAccount(owner: number) {
   // Initial hydration advances storage without leaving an account. Also check for a cross-tab write awaiting its event.
   return !verifyingOwner && owner === getPrivateAccountLeaveEpoch() && matchesStoredScope(true);
+}
+
+/** `logout` is the revision at the click. Hydration rotates it once, and a sign-out on either side must not match. */
+export function isWorkspaceHydration(epoch: number, logout: string | null): boolean {
+  return epoch === privateStorageEpoch && epoch === workspaceHydration?.epoch
+    && workspaceHydration.logout === logout && observedLogout === logoutRevision();
 }
 
 export function subscribePrivateStorageInvalidation(listener: (leavingAccount: boolean) => void): () => void {
@@ -359,6 +368,10 @@ export function setPrivateSwrIdentity(identity: PrivateIdentity, signedOut = fal
   // A scope that only disappears can be an expired session, so the caller has to confirm a sign-out.
   const leavingUser = signedOut
     || (currentScope !== null && nextScope !== null && extractPrivateScopeUserId(currentScope) !== nextUser);
+  // Record the exact boundary for upload Retry without relaxing any cache or leave invalidation.
+  if (!signedOut && nextUser && currentScope === `${nextUser}:default` && observedLogout === logoutRevision()) {
+    workspaceHydration = { epoch: privateStorageEpoch + 1, logout: observedLogout };
+  }
   invalidatePrivateAccountCaches(false, true, currentScope !== null, (wasChecking || wasVerified) && currentScope !== null, nextUser, leavingUser);
   notifyPrivateIdentityChanged();
   return true;

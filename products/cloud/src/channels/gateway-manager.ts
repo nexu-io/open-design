@@ -1,5 +1,8 @@
 import { getChannelAdapter } from './adapters/index.ts';
-import { logChannelStructured } from './observability.ts';
+import {
+  classifyPermanentGatewayCredentialError,
+  logChannelStructured,
+} from './observability.ts';
 import type { ChannelRouter } from './router.ts';
 import type {
   ChannelRateLimitDimension,
@@ -53,8 +56,14 @@ function transportConfigSignature(channel: DecryptedChannel): string {
 const RECONCILE_INTERVAL_MS = 20_000;
 const LEASE_TTL_MS = 45_000;
 const LEASE_RENEW_MS = 15_000;
+const DEFAULT_CREDENTIAL_CIRCUIT_COOLDOWN_MS = 15 * 60_000;
 const DEFAULT_MAX_INBOUND_WINDOW_KEYS = 10_000;
 const DEFAULT_INBOUND_SWEEP_INTERVAL_MS = 60_000;
+
+type CredentialCircuitEntry = {
+  configSignature: string;
+  openedAtMs: number;
+};
 
 export type ChannelGatewayManagerDeps = {
   store: ChannelStorePort;
@@ -73,6 +82,8 @@ export type ChannelGatewayManagerDeps = {
   reconcileIntervalMs?: number;
   leaseTtlMs?: number;
   leaseRenewMs?: number;
+  credentialCircuitCooldownMs?: number;
+  nowMs?: () => number;
   onRevoke?: (msg: ChannelSyncMessage) => Promise<void> | void;
   onRateLimited?: (info: { channelId: string; dimension: string; key: string }) => Promise<void> | void;
 };
@@ -88,10 +99,16 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
   const reconcileIntervalMs = deps.reconcileIntervalMs ?? RECONCILE_INTERVAL_MS;
   const leaseTtlMs = deps.leaseTtlMs ?? LEASE_TTL_MS;
   const leaseRenewMs = deps.leaseRenewMs ?? LEASE_RENEW_MS;
+  const credentialCircuitCooldownMs = Math.max(
+    1_000,
+    deps.credentialCircuitCooldownMs ?? DEFAULT_CREDENTIAL_CIRCUIT_COOLDOWN_MS,
+  );
+  const nowMs = deps.nowMs ?? Date.now;
 
   const running = new Map<string, RunningEntry>();
   const pendingStarts = new Map<string, PendingStartEntry>();
   const connectedChannels = new Map<string, ChannelMetricPlatform>();
+  const credentialCircuitOpen = new Map<string, CredentialCircuitEntry>();
   const channelGeneration = new Map<string, number>();
   const latestIntent = new Map<string, 'start' | 'stop'>();
   const inboundWindows = new Map<string, number[]>();
@@ -232,6 +249,12 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
     if (closed || !channel.enabled) return;
 
     const signature = transportConfigSignature(channel);
+    const circuit = credentialCircuitOpen.get(channel.id);
+    if (circuit && circuit.configSignature === signature && nowMs() - circuit.openedAtMs < credentialCircuitCooldownMs) {
+      return;
+    }
+    credentialCircuitOpen.delete(channel.id);
+
     const existing = running.get(channel.id);
     if (existing && existing.configSignature === signature) return;
     if (pendingStarts.has(channel.id)) return;
@@ -332,7 +355,7 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
               if (!isControlCommand) await releaseInboundSlot(fresh.id, event.chatId);
             }
           },
-          onStatus: async (status, error, botIdentity) => {
+          onStatus: async (status, error, botIdentity, meta) => {
             if (channelGeneration.get(channel.id) === gen && !closed && !abort.signal.aborted) {
               const metricPlatform = normalizeChannelMetricPlatform(channel.platform);
               if (status === 'connected') {
@@ -356,16 +379,47 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
                 recordChannelGatewayEvent({ platform: metricPlatform, event: 'disconnected' });
               } else if (status === 'error') {
                 connectedChannels.delete(channel.id);
-                recordChannelGatewayEvent({ platform: metricPlatform, event: 'error' });
-                logChannelStructured('error', {
-                  component: 'worker-channels',
-                  event: 'gateway_error',
-                  platform: metricPlatform,
-                  channel_id: channel.id,
-                  workspace_id: channel.workspaceId,
-                  error_code: 'GATEWAY_ERROR',
-                  reason: error ? error.slice(0, 160) : 'gateway_error',
-                });
+                const permanentCredErr =
+                  meta?.permanentCredentialError !== undefined
+                    ? meta.permanentCredentialError
+                    : classifyPermanentGatewayCredentialError(error, {
+                        platform: channel.platform,
+                        httpStatus: meta?.httpStatus,
+                      });
+                if (permanentCredErr) {
+                  credentialCircuitOpen.set(channel.id, { configSignature: signature, openedAtMs: nowMs() });
+                  recordChannelGatewayEvent({ platform: metricPlatform, event: 'credential_invalid' });
+                  logChannelStructured('warn', {
+                    component: 'worker-channels',
+                    event: 'gateway_credential_circuit_open',
+                    platform: metricPlatform,
+                    channel_id: channel.id,
+                    workspace_id: channel.workspaceId,
+                    error_code: permanentCredErr.errorCode,
+                    reason: permanentCredErr.reason,
+                  });
+                  logger?.warn('Circuit-breaking channel transport after permanent credential error', {
+                    channelId: channel.id,
+                    platform: channel.platform,
+                    errorCode: permanentCredErr.errorCode,
+                  });
+                  if (running.get(channel.id)?.generation === gen) {
+                    void stopEntry(channel.id, true);
+                  } else {
+                    abort.abort();
+                  }
+                } else {
+                  recordChannelGatewayEvent({ platform: metricPlatform, event: 'error' });
+                  logChannelStructured('error', {
+                    component: 'worker-channels',
+                    event: 'gateway_error',
+                    platform: metricPlatform,
+                    channel_id: channel.id,
+                    workspace_id: channel.workspaceId,
+                    error_code: 'GATEWAY_ERROR',
+                    reason: error ? error.slice(0, 160) : 'gateway_error',
+                  });
+                }
               }
             }
             await store.updateRuntimeState(channel.id, {
@@ -400,7 +454,15 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
           })
         : false;
 
-      if (staleGeneration || !stillEnabled || !stillLeased || channelGeneration.get(channel.id) !== gen) {
+      if (
+        staleGeneration
+        || closed
+        || abort.signal.aborted
+        || credentialCircuitOpen.get(channel.id)?.configSignature === signature
+        || !stillEnabled
+        || !stillLeased
+        || channelGeneration.get(channel.id) !== gen
+      ) {
         clearInterval(renewTimer);
         abort.abort();
         connectedChannels.delete(channel.id);
@@ -434,17 +496,39 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
         await coordinator.releaseLease(channel.id);
         if (!closed && !abort.signal.aborted) {
           const errMsg = error instanceof Error ? error.message : 'Failed to start channel transport';
-          recordChannelGatewayEvent({ platform: channel.platform, event: 'error' });
-          logChannelStructured('error', {
-            component: 'worker-channels',
-            event: 'gateway_start_failed',
+          const permanentCredErr = classifyPermanentGatewayCredentialError(error, {
             platform: channel.platform,
-            channel_id: channel.id,
-            workspace_id: channel.workspaceId,
-            error_code: 'GATEWAY_START_FAILED',
-            reason: errMsg.slice(0, 160),
           });
-          logger?.warn('Channel transport startup failed', { channelId: channel.id, platform: channel.platform, error: errMsg });
+          if (permanentCredErr) {
+            credentialCircuitOpen.set(channel.id, { configSignature: signature, openedAtMs: nowMs() });
+            recordChannelGatewayEvent({ platform: channel.platform, event: 'credential_invalid' });
+            logChannelStructured('warn', {
+              component: 'worker-channels',
+              event: 'gateway_credential_circuit_open',
+              platform: channel.platform,
+              channel_id: channel.id,
+              workspace_id: channel.workspaceId,
+              error_code: permanentCredErr.errorCode,
+              reason: permanentCredErr.reason,
+            });
+            logger?.warn('Circuit-breaking channel transport after permanent credential startup error', {
+              channelId: channel.id,
+              platform: channel.platform,
+              errorCode: permanentCredErr.errorCode,
+            });
+          } else {
+            recordChannelGatewayEvent({ platform: channel.platform, event: 'error' });
+            logChannelStructured('error', {
+              component: 'worker-channels',
+              event: 'gateway_start_failed',
+              platform: channel.platform,
+              channel_id: channel.id,
+              workspace_id: channel.workspaceId,
+              error_code: 'GATEWAY_START_FAILED',
+              reason: errMsg.slice(0, 160),
+            });
+            logger?.warn('Channel transport startup failed', { channelId: channel.id, platform: channel.platform, error: errMsg });
+          }
           await store.updateRuntimeState(channel.id, { status: 'error', lastError: errMsg }).catch(() => {
             // fail-open: startup failure is already logged above.
           });
@@ -462,7 +546,13 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
       const knownIds = new Set([...running.keys(), ...pendingStarts.keys()]);
       for (const activeId of knownIds) {
         if (!desiredIds.has(activeId)) {
+          credentialCircuitOpen.delete(activeId);
           await stopEntry(activeId, true);
+        }
+      }
+      for (const circuitId of credentialCircuitOpen.keys()) {
+        if (!desiredIds.has(circuitId)) {
+          credentialCircuitOpen.delete(circuitId);
         }
       }
       for (const channel of desired) {
@@ -483,6 +573,7 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
     const channel = await store.getByIdPublic(channelId);
     if (!channel || !channel.enabled) {
       await stopEntry(channelId, true);
+      credentialCircuitOpen.delete(channelId);
       if (channel && !channel.enabled) {
         await store.updateRuntimeState(channelId, { status: 'disconnected', lastError: null }).catch(() => {
           // fail-open: runtime status persistence is best-effort.
@@ -491,6 +582,7 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
       return;
     }
     await stopEntry(channelId, true);
+    credentialCircuitOpen.delete(channelId);
     await startChannel(channel);
   };
 
@@ -499,6 +591,7 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
       if (closed || reconcileTimer) return;
       unsubscribeSync = await coordinator.subscribeSync((msg) => {
         if (msg.action === 'stop') {
+          credentialCircuitOpen.delete(msg.channelId);
           void stopEntry(msg.channelId, true);
         } else if (msg.action === 'revoke') {
           router.abortChannelTurns?.(msg.channelId, { workspaceId: msg.workspaceId, principal: msg.principal });
@@ -507,6 +600,7 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
           });
           // Principal-scoped revokes abort only that principal's active turns so the channel stays connected.
           if (msg.channelId !== '*' && !msg.principal) {
+            credentialCircuitOpen.delete(msg.channelId);
             void stopEntry(msg.channelId, true);
           }
         } else {
@@ -532,7 +626,10 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
 
     reconcile,
     reloadChannel,
-    stopChannel: (channelId: string) => stopEntry(channelId, true),
+    stopChannel: (channelId: string) => {
+      credentialCircuitOpen.delete(channelId);
+      return stopEntry(channelId, true);
+    },
     activeCount: () => running.size,
     getConnectedCountsByPlatform: (): Record<ChannelMetricPlatform, number> => {
       const counts: Record<ChannelMetricPlatform, number> = {
@@ -572,6 +669,7 @@ export function createChannelGatewayManager(deps: ChannelGatewayManagerDeps) {
       }
       const allIds = new Set([...running.keys(), ...pendingStarts.keys()]);
       await Promise.allSettled([...allIds].map((id) => stopEntry(id, true)));
+      credentialCircuitOpen.clear();
       inboundWindows.clear();
     },
   };

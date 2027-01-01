@@ -131,7 +131,7 @@ type ModeEditor = { kind: MediaTool['kind']; tool?: MediaTool; seed?: AssetDraft
 
 export default function MediaConversation({ thread, media, active, headerNavigation, renderAgent }: {
   thread: MediaThread; media: ReturnType<typeof useMediaThreads>; active: boolean; headerNavigation?: ReactNode;
-  renderAgent: (switchMode: (kind: CreationType) => void) => ReactNode;
+  renderAgent: (switchMode: (kind: CreationType) => void, agentActive: boolean) => ReactNode;
 }) {
   const { t } = useI18n();
   const [renaming, setRenaming] = useState(false);
@@ -177,27 +177,30 @@ export default function MediaConversation({ thread, media, active, headerNavigat
       };
     });
   };
+  // A verified refresh can replace the store while a job action is pending.
+  const mediaRef = useRef(media);
+  mediaRef.current = media;
   const action = async (job: GenerationJob, source: MediaTool, command: 'cancel' | 'resume' | 'retry' | 'retry_save') => {
-    const generation = beginGeneration();
+    const submission = command === 'cancel' ? undefined : captureChatSubmission();
+    const generation = beginGeneration(submission);
     if (!generation) return;
     const { isCurrent, draftEpoch, finish } = generation;
     setError('');
     try {
       if (command === 'cancel') {
         const { job: current } = await assetRequest<{ job: GenerationJob }>({ action: 'cancel', jobId: job.id });
-        if (isCurrent()) media.merge([current]);
+        if (isCurrent()) mediaRef.current.merge([current]);
       } else if (command === 'resume') {
-        const epoch = getPrivateCacheEpoch();
         const { job: current } = await assetRequest<{ job: GenerationJob }>({
           action: 'resume',
+          ...(submission ? { [generationSubmission]: submission } : {}),
           jobId: job.id,
           requestId: 'resume-' + job.id,
         });
-        if (epoch !== getPrivateCacheEpoch()) return;
-        if (isCurrent()) media.merge([current]);
+        await generation.waitForOwner();
+        if (isCurrent()) mediaRef.current.merge([current]);
       } else {
         const epoch = getPrivateCacheEpoch();
-        const submission = captureChatSubmission();
         const request = command === 'retry_save' ? { action: command, jobId: job.id, requestId: 'save-' + job.id }
           : await buildRetryAssetRequest(job, [], getPrivateCacheEpoch, async () => (await loadGateway()).models);
         if (!generation.canStart()) return;
@@ -208,8 +211,8 @@ export default function MediaConversation({ thread, media, active, headerNavigat
           : await requestStudioGeneration({ destination: mediaEditorDestination(source.scene) }, ownedRequest);
         await generation.waitForOwner();
         if (!isCurrent()) return;
-        if (command === 'retry_save') media.merge([next]);
-        else media.append(thread.id, [next], source);
+        if (command === 'retry_save') mediaRef.current.merge([next]);
+        else mediaRef.current.append(thread.id, [next], source);
       }
     } catch (reason) {
       if (isCurrent()) setError((reason as Error).message);
@@ -231,11 +234,11 @@ export default function MediaConversation({ thread, media, active, headerNavigat
     {(error || media.error) && <div role="alert">{error || t('Could not load tasks. Retrying…')}</div>}
     <footer>
       {agentVisited && <Activity mode={currentKind === 'agent' ? 'visible' : 'hidden'}>
-        {renderAgent(switchMode)}
+        {renderAgent(switchMode, active && currentKind === 'agent')}
       </Activity>}
       {modes.map(({ kind, tool, seed, revision }) => (
         <Activity key={kind} mode={currentKind === kind ? 'visible' : 'hidden'}>
-          <HomeMediaComposer key={revision} threadId={thread.id} kind={kind} tool={tool} seed={seed}
+          <HomeMediaComposer key={revision} threadId={thread.id} threadJobs={media.jobs} kind={kind} tool={tool} seed={seed}
             active={active && currentKind === kind} guest={false} scrollRef={dock}
             onJobs={(batch, source) => { media.append(thread.id, batch, source); }}
             onChange={switchMode} />

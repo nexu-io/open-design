@@ -63,6 +63,7 @@ import {
   LazyModelHub, LazyModelOverview,
   LazyMotionStudioPage,
   LazyNotFoundPage,
+  LazyAssetAccessNoticePage,
   LazyPluginsPage,
   LazyScenarioHub, LazyScenarioWorkspace,
   LazySkillsPage,
@@ -376,6 +377,18 @@ export function RouteViewport({
     <>
     <Suspense fallback={<RouteLoadingFallback />}>
       {page.notFound && !templatesPage && <RouteSurface surface="not_found"><LazyNotFoundPage onExplore={openHome} /></RouteSurface>}
+      {page.assetAccess && !templatesPage && (
+        <RouteSurface surface="asset_access">
+          <LazyAssetAccessNoticePage
+            reason={page.assetAccessReason ?? 'unavailable'}
+            returnTo={page.assetAccessReturnTo}
+            authenticated={account?.state === 'signed-in'}
+            onExplore={openHome}
+            onOpenOdi={() => navigatePage({ odi: true, templates: false })}
+            onOpenChannels={() => openSettings('channels')}
+          />
+        </RouteSurface>
+      )}
       <KeepAliveSlot routeId="explore" active={exploreActive} visited={keepAliveVisited} keepMounted={page.explore} suspendWhenHidden className="om-explore-host">
         <RouteSurface surface="explore" keepAlive domain="platform" routeTemplate={!exploreActive ? '/explore' : undefined}>
           <LazyExploreStudios

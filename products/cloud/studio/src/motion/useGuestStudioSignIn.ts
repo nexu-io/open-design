@@ -1,4 +1,4 @@
-import type { GenerationJob } from '../../../shared/gateway';
+import { resumableJob, type GenerationJob } from '../../../shared/gateway';
 import { hostedPopupApi } from '../utils/hostedPopup';
 import { confirmedSubmission } from './chatOwner';
 import { useAccountSummary } from './AccountSettings';
@@ -212,7 +212,7 @@ export function useGuestStudioAutoSubmit(params: {
 type BatchResult = PromiseSettledResult<{ job: GenerationJob }>;
 
 function batchFailed(result: BatchResult) {
-  return result.status === 'rejected' || result.value.job.state === 'failed' || result.value.job.state === 'cancelled';
+  return result.status === 'rejected' || result.value.job.savePending || result.value.job.state === 'failed' || result.value.job.state === 'cancelled';
 }
 
 // Stop a resumed batch before the next billable request, even on an HTTP 200 failure.
@@ -239,7 +239,17 @@ export function trackStudioResume(
   };
 }
 
-export type InterruptedBatch = { ids: string[]; snapshot: string; canDispatch: () => boolean };
+export type InterruptedBatch = {
+  ids: string[];
+  recoveryJobId?: string;
+  homeJobs?: GenerationJob[];
+  snapshot: string;
+  canDispatch: () => boolean;
+};
+
+export function needsJobRecovery(job: GenerationJob) {
+  return Boolean(job.savePending || (job.remoteId && resumableJob(job)));
+}
 
 export function useStudioGeneration(cloudWeb: boolean, modality: string) {
   const { account, error, refresh } = useAccountSummary({ eager: cloudWeb });
@@ -269,10 +279,13 @@ export function useStudioGeneration(cloudWeb: boolean, modality: string) {
       // Resumed requests run serially. Only the successful prefix is complete.
       const stoppedAt = resumed ? results.findIndex(batchFailed) : -1;
       const unfinished = stoppedAt >= 0 ? ids.slice(stoppedAt) : [];
-      // The gateway replays an ended job for its original ID, so only a new ID can run it again.
-      if (results[stoppedAt]?.status === 'fulfilled') unfinished[0] = crypto.randomUUID();
+      const stopped = results[stoppedAt];
+      const job = stopped?.status === 'fulfilled' ? stopped.value.job : undefined;
+      // Keep the original request while its output can still be checked or saved.
+      const recoveryJobId = job && needsJobRecovery(job) ? job.id : undefined;
+      if (job && !recoveryJobId) unfinished[0] = crypto.randomUUID();
       const pending = submission && stoppedAt >= 0
-        ? { ids: unfinished, snapshot, canDispatch: submission.canDispatch }
+        ? { ids: unfinished, recoveryJobId, snapshot, canDispatch: submission.canDispatch }
         : undefined;
       return { createdJobs, rejectedReasons, pending };
     },

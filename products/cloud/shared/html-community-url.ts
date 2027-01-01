@@ -22,6 +22,23 @@ function displayUrl(raw: string): string {
   return '';
 }
 
+const SANDBOX_SHARE_PATH_RE = /^\/(?:(?:[^/]+\/)?motion-api\/html-community\/preview|html-community\/preview|share\/html)(?:\/|$)/i;
+
+export function isHtmlCommunitySandboxShareUrl(
+  item: Pick<HtmlCommunityItem, 'sourceKind'>,
+  rawUrl: string,
+): boolean {
+  if (item.sourceKind !== 'user-published') return false;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  try {
+    const { pathname } = new URL(trimmed, 'https://relative.invalid');
+    return SANDBOX_SHARE_PATH_RE.test(pathname);
+  } catch {
+    return false;
+  }
+}
+
 export function htmlItemForDisplay(item: HtmlCommunityItem): HtmlCommunityItem {
   return {
     ...item,

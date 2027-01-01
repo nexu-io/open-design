@@ -2,6 +2,8 @@ import { startBackgroundSuperAgentTask } from './backgroundSuperAgentTask';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { chatHeaders, manualSubmission } from '../../../shared/chat-submission';
 import { bindChatAccount, captureChatSubmission } from '../motion/chatOwner';
+import { STUDIO_LOGOUT_REVISION } from '../motion/privateAccountStorage';
+import { setPrivateSwrIdentity } from '../motion/swrCache';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { consumeSuperAgentHandoff, queueSuperAgentHandoff } from '../motion/superAgentHandoff';
 import { createSuperAgentChat, enqueueSuperAgentMessage, startSuperAgentTurn } from './superAgentClient';
@@ -14,6 +16,7 @@ beforeEach(() => setCachedCloudDisklessMode(true));
 afterEach(() => {
   vi.unstubAllGlobals();
   bindChatAccount(null);
+  setPrivateSwrIdentity(null);
   setCloudAuthHint(null);
   setCachedCloudDisklessMode(null);
 });
@@ -51,7 +54,7 @@ it('keeps the first guest login even on manual retry after a conflict', async ()
 });
 
 it.each([['first', 'shared'], ['second', 'shared'], ['first', 'other']])(
-  'keeps the first observed account when a cold read fails and recovers as %s/%s', async (user, workspace) => {
+  'requires a fresh click when the first owner appeared during a failed read and recovery returns %s/%s', async (user, workspace) => {
     const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
     resetAccountSummaryCacheForTest();
     const first = Promise.withResolvers<Response>();
@@ -64,11 +67,36 @@ it.each([['first', 'shared'], ['second', 'shared'], ['first', 'other']])(
     bind('first', 'shared');
     bind(user, workspace);
     first.reject(new TypeError('Offline'));
-    await startSuperAgentTurn('chat', turn, draft);
+    await expect(startSuperAgentTurn('chat', turn, draft)).rejects.toThrow('Could not update account');
+    expect(fetch.mock.calls.filter(([, init]) => init.method === 'POST')).toHaveLength(0);
+    await startSuperAgentTurn('chat', turn, captureChatSubmission());
     const writes = fetch.mock.calls.filter(([, init]) => init.method === 'POST');
     expect(writes).toHaveLength(1);
     const headers = new Headers(writes[0][1].headers);
-    expect([headers.get('x-studio-draft-user-id'), headers.get('x-studio-draft-workspace-id')]).toEqual(['first', 'shared']);
+    expect([headers.get('x-studio-draft-user-id'), headers.get('x-studio-draft-workspace-id')]).toEqual([user, workspace]);
+  },
+);
+
+it.each(['same', 'account', 'workspace', 'sign-out', 'return'])(
+  'uses a private identity known before a failed read only while uninterrupted (%s)', async change => {
+    const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+    resetAccountSummaryCacheForTest();
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+    const lookup = Promise.withResolvers<Response>();
+    const fetch = vi.fn(async (_url: string, init: RequestInit) => init.method === 'POST' ? Response.json({}) : lookup.promise);
+    vi.stubGlobal('fetch', fetch);
+    const draft = captureChatSubmission();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    if (change === 'sign-out') bindChatAccount(null);
+    if (change === 'return') bind('second', 'shared');
+    bind(change === 'account' ? 'second' : 'first', change === 'workspace' ? 'other' : 'shared');
+    lookup.reject(new TypeError('Offline'));
+    const send = startSuperAgentTurn('chat', turn, draft);
+    if (change === 'same') await send;
+    else await expect(send).rejects.toThrow('Could not update account');
+    const writes = fetch.mock.calls.filter(([, init]) => init.method === 'POST');
+    expect(writes).toHaveLength(change === 'same' ? 1 : 0);
+    if (change === 'same') expect(new Headers(writes[0][1].headers).get('x-studio-draft-workspace-id')).toBe('shared');
   },
 );
 
@@ -143,6 +171,104 @@ it('rejects a cloud turn when a successful account response lacks an owner', asy
   expect(read).toHaveBeenCalledTimes(1);
   expect(read).toHaveBeenCalledWith(expect.stringContaining('/account/summary'), expect.objectContaining({ method: 'GET' }));
 });
+
+it.each(['same', 'hydrated', 'already pending', 'account', 'workspace', 'sign-out', 'return', 'account return',
+  'different user', 'during lookup', 'storage', 'other workspace first', 'hydrated then switched',
+  'signed out elsewhere, then hydrated', 'hydrated, then signed out elsewhere'] as const)(
+  'retries a missing workspace only on an explicit click with no known owner change (%s)', async change => {
+    const { selectUploads, uploadBatch } = await import('./composerUploads');
+    const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+    resetAccountSummaryCacheForTest();
+    // Publishing an identity changes the sign-out revision only when storage is available.
+    const values = new Map<string, string>();
+    vi.stubGlobal('localStorage', {
+      get length() { return values.size; },
+      key: (index: number) => [...values.keys()][index] ?? null,
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, value); },
+      removeItem: (key: string) => { values.delete(key); },
+    });
+    const files = ['one', 'two', 'three'].map(name => new File([name], name));
+    const options = { id: 1, signal: new AbortController().signal, t: (key: string) => key, insert: vi.fn() };
+    const writes: RequestInit[] = [];
+    const fetch = vi.fn(async (_url: string, init: RequestInit) => {
+      if (init.method === 'POST') {
+        writes.push(init);
+        return Response.json({ attachment: { kind: 'file', id: 'one', title: 'one' } });
+      }
+      if (change === 'during lookup') bind('second', 'shared');
+      const user = { id: change === 'different user' ? 'second' : 'first' };
+      return Response.json({ authenticated: true, user, activeWorkspace: { id: 'shared' } });
+    }).mockResolvedValueOnce(Response.json({ authenticated: true, user: { id: 'first' } }));
+    vi.stubGlobal('fetch', fetch);
+    if (change === 'already pending') setPrivateSwrIdentity({ userId: 'first', workspaceId: 'default' });
+    const entries = selectUploads({ files });
+    const { failed } = await uploadBatch(entries, options);
+    expect(failed).toHaveLength(3);
+    // A page summary without a workspace publishes the default storage key.
+    if (change === 'same' || change === 'storage') {
+      setPrivateSwrIdentity({ userId: 'first', workspaceId: change === 'same' ? 'default' : 'other' });
+    }
+    if (change === 'account return') {
+      bind('first', 'shared');
+      bind('second', 'shared');
+      bind('first', 'shared');
+    }
+    if (change === 'signed out elsewhere, then hydrated') localStorage.setItem(STUDIO_LOGOUT_REVISION, 'another-tab');
+    if (change.includes('hydrated') || change === 'already pending' || change === 'other workspace first') {
+      setPrivateSwrIdentity({ userId: 'first', workspaceId: change === 'other workspace first' ? 'other' : 'default' });
+      setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+      bind('first', 'shared');
+      if (change === 'hydrated then switched') {
+        setPrivateSwrIdentity({ userId: 'first', workspaceId: 'other' });
+        setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+      }
+    }
+    if (change === 'hydrated, then signed out elsewhere') localStorage.setItem(STUDIO_LOGOUT_REVISION, 'another-tab');
+    if (change === 'sign-out') bindChatAccount(null);
+    if (change === 'account' || change === 'workspace' || change === 'return') {
+      bind('first', 'shared');
+      bind(change === 'account' ? 'second' : 'first', change === 'account' ? 'shared' : 'other');
+      if (change === 'return') bind('first', 'shared');
+    }
+    // Replaying the original entries without clicking Retry must not refresh the lookup.
+    await uploadBatch(entries, options);
+    expect(fetch).toHaveBeenCalledOnce();
+    await uploadBatch(selectUploads({ retry: failed, targetKey: failed[1].key }), options);
+    if (change === 'different user') {
+      bind('first', 'shared');
+      await uploadBatch(selectUploads({ retry: failed }), options);
+    }
+    const allowed = ['same', 'hydrated', 'already pending'].includes(change);
+    expect(writes).toHaveLength(allowed ? 1 : 0);
+    if (allowed) {
+      expect(writes[0].body).toBe(files[1]);
+      expect(new Headers(writes[0].headers).get('x-studio-draft-workspace-id')).toBe('shared');
+    }
+  },
+);
+
+it.each([['second', 'shared'], ['first', 'other'], [null, null]])(
+  'never retries a confirmed upload under a replacement owner (%s/%s)', async (user, workspace) => {
+    const { selectUploads, uploadBatch } = await import('./composerUploads');
+    const options = { id: 1, signal: new AbortController().signal, t: (key: string) => key, insert: vi.fn() };
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => Response.json({}, { status: 409 }));
+    vi.stubGlobal('fetch', fetch);
+    bind('first', 'shared');
+    const { failed } = await uploadBatch(selectUploads({ files: [new File(['test'], 'one')] }), options);
+    expect(failed).toHaveLength(1);
+    if (user && workspace) bind(user, workspace);
+    else bindChatAccount(null);
+    fetch.mockClear();
+    await uploadBatch(selectUploads({ retry: failed }), options);
+    expect(fetch).toHaveBeenCalledTimes(user ? 1 : 0);
+    for (const [, init] of fetch.mock.calls) {
+      const headers = new Headers(init.headers);
+      expect(headers.get('x-studio-draft-user-id')).toBe('first');
+      expect(headers.get('x-studio-draft-workspace-id')).toBe('shared');
+    }
+  },
+);
 
 it('pins a file batch and its failed retries to the owner at selection', async () => {
   const { selectUploads, uploadBatch } = await import('./composerUploads');

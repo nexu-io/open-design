@@ -1,4 +1,5 @@
-import { htmlItemForDisplay } from '../../../../shared/html-community-url';
+import { htmlItemForDisplay, isHtmlCommunitySandboxShareUrl } from '../../../../shared/html-community-url';
+import { toPublic } from '../../../../shared/public-base';
 import { isPrivateUpload } from './useAuthorPreview';
 import { useHtmlCommunityWrite } from './useHtmlCommunityWrite';
 import { Dialog } from '@base-ui/react/dialog';
@@ -58,16 +59,24 @@ function resolveCanonicalShareUrl(
   if (!item) return '';
   const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
   const raw = item.shareUrl?.trim() ?? '';
+  if (
+    allowFallbackToDetailPage
+    && isVisibleInPublicHtmlCommunity(item)
+    && (!raw || isHtmlCommunitySandboxShareUrl(item, raw))
+  ) {
+    const canonicalPath = toPublic(localizedHtmlCommunityPath(communityLocale, item.slug || item.id));
+    return origin ? `${origin}${canonicalPath}` : canonicalPath;
+  }
   if (!raw) {
     if (!allowFallbackToDetailPage) return '';
-    const canonicalPath = localizedHtmlCommunityPath(communityLocale, item.slug || item.id);
+    const canonicalPath = toPublic(localizedHtmlCommunityPath(communityLocale, item.slug || item.id));
     return origin ? `${origin}${canonicalPath}` : canonicalPath;
   }
   if (raw.startsWith('/')) {
     const parsedLegacy = parseLocalizedHtmlCommunityPath(raw);
-    const normalizedPath = parsedLegacy?.isLegacyBase
+    const normalizedPath = toPublic(parsedLegacy?.isLegacyBase
       ? localizedHtmlCommunityPath(parsedLegacy.locale, parsedLegacy.slug)
-      : raw;
+      : raw);
     return origin ? `${origin}${normalizedPath}` : normalizedPath;
   }
   try {
@@ -420,7 +429,7 @@ export function HtmlCommunityDetailModal({
   const fullShareUrl = resolveCanonicalShareUrl(activeItem, communityLocale, true);
   const shareUrlWithRef = resolveShareUrlWithRef(fullShareUrl, activeItem?.authorHandle);
   const shareOnXUrl = activeItem && isVisibleInPublicHtmlCommunity(activeItem)
-    ? `${typeof window !== 'undefined' && window.location?.origin ? window.location.origin : ''}${localizedHtmlCommunityPath(communityLocale, activeItem.slug || activeItem.id)}`
+    ? `${typeof window !== 'undefined' && window.location?.origin ? window.location.origin : ''}${toPublic(localizedHtmlCommunityPath(communityLocale, activeItem.slug || activeItem.id))}`
     : shareUrlWithRef;
   const openTabHref = embedShareUrl || activeItem?.previewUrl || '';
 

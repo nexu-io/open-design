@@ -611,6 +611,62 @@ it.each([
   expect(host.textContent).toContain('Generate again');
 });
 
+it('closes and unmounts the Agent CreationTypeMenu portal when switching back from Agent mode inside Activity', async () => {
+  const { CreationTypeMenu } = await import('./CreationTypeMenu');
+  function RealMenuView() {
+    const current = useMediaThreads(false);
+    useLayoutEffect(() => { media = current; });
+    return current.active && (
+      <MediaConversation
+        media={current}
+        thread={current.active}
+        active
+        renderAgent={(switchMode, agentActive) => (
+          <div data-agent-composer>
+            {agentActive && <CreationTypeMenu value="agent" onChange={switchMode} />}
+          </div>
+        )}
+      />
+    );
+  }
+
+  await act(async () => root.render(<RealMenuView />));
+  await act(async () => media.append(undefined, [job('portal-1', 'completed')], tool));
+
+  // Switch from Image to Agent mode.
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-agent]')!.click());
+  const trigger = host.querySelector<HTMLButtonElement>('[data-agent-composer] .om-creation-mode-trigger')!;
+  expect(trigger).not.toBeNull();
+
+  // Open the real portaled CreationTypeMenu in Agent mode.
+  await act(async () => trigger.click());
+  await vi.waitFor(() => {
+    expect(document.querySelector('.om-creation-mode-menu [data-creation-option="image"]')).not.toBeNull();
+  });
+
+  // Choose Image generation from the Agent menu: mode switches AND the portaled menu must disappear.
+  const imageOption = document.querySelector<HTMLElement>('.om-creation-mode-menu [data-creation-option="image"]')!;
+  await act(async () => imageOption.click());
+  await vi.waitFor(() => {
+    expect(document.querySelector('.om-creation-mode-menu')).toBeNull();
+  });
+  expect(host.querySelector('[data-editor="image"]')).not.toBeNull();
+
+  // Re-entering Agent mode remounts a closed CreationTypeMenu ready to open cleanly again.
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-agent]')!.click());
+  expect(document.querySelector('.om-creation-mode-menu')).toBeNull();
+  const reopenedTrigger = host.querySelector<HTMLButtonElement>('[data-agent-composer] .om-creation-mode-trigger')!;
+  await act(async () => reopenedTrigger.click());
+  await vi.waitFor(() => {
+    expect(document.querySelector('.om-creation-mode-menu [data-creation-option="video"]')).not.toBeNull();
+  });
+  await act(async () => document.querySelector<HTMLElement>('.om-creation-mode-menu [data-creation-option="video"]')!.click());
+  await vi.waitFor(() => {
+    expect(document.querySelector('.om-creation-mode-menu')).toBeNull();
+  });
+  expect(host.querySelector('[data-editor="video"]')).not.toBeNull();
+});
+
 it.each([
   ['image', 'text-to-image', 'image', 'design'],
   ['video', 'text-to-video', 'video', 'cinema'],

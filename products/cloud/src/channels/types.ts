@@ -140,6 +140,9 @@ export type OutboundMediaItem = {
   mimeType: string;
   bytes?: Buffer;
   url?: string;
+  durationMs?: number;
+  coverImageBytes?: Buffer;
+  coverImageMimeType?: string;
 };
 
 export type OutboundActionItem = {
@@ -182,9 +185,22 @@ export type OutboundChannelMessage = {
 };
 
 
+export type AdapterStatusMeta = {
+  httpStatus?: number;
+  permanentCredentialError?: {
+    errorCode: string;
+    reason: string;
+  } | null;
+};
+
 export type AdapterInboundCallbacks = {
   onInbound: (event: InboundChannelEvent) => Promise<void>;
-  onStatus?: (status: ChannelStatus, error?: string | null, botIdentity?: ChannelBotIdentity | null) => Promise<void>;
+  onStatus?: (
+    status: ChannelStatus,
+    error?: string | null,
+    botIdentity?: ChannelBotIdentity | null,
+    meta?: AdapterStatusMeta,
+  ) => Promise<void>;
 };
 
 export type AdapterRuntimeOptions = {
@@ -448,7 +464,13 @@ export type ChannelSuperAgentRunner = {
     owner: ChannelOwner,
     chatId: string,
     artifact: ChannelArtifactSummary,
-  ) => Promise<{ bytes: Buffer; mimeType: string; filename: string } | null>;
+  ) => Promise<{
+    bytes: Buffer;
+    mimeType: string;
+    filename: string;
+    coverImageBytes?: Buffer;
+    coverImageMimeType?: string;
+  } | null>;
 };
 
 export type ChannelDeployTargetKind = 'game' | 'design' | 'motion';

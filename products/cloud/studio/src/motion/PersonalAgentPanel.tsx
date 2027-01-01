@@ -1,7 +1,7 @@
 import { OdiGuestLoginModal } from './personal-agent/OdiGuestLoginModal';
 import { type DrawerIntent, type GuestSettings, useOdiGuestLogin } from './personal-agent/useOdiGuestLogin';
-import { RouteBriefsContext, useUnsentContent, type RouteBriefs } from './unsentContent';
-import { useCallback, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
+import { RouteBriefsContext, useUnsentContent, type OdiDraft, type RouteBriefs } from './unsentContent';
+import { Suspense, useCallback, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
 import { recordPerformanceMetric } from '../../../packages/observability/browser';
 import type { ChannelPlatform, ChannelSummary } from '../../../shared/channels';
 import {
@@ -30,8 +30,18 @@ import { OdiMaterialProvider } from './personal-agent/OdiMaterial';
 import { PersonalAgentChatStream } from './personal-agent/PersonalAgentChatStream';
 import { OdiIdentity, useOdiIdentityTransition, useOdiReactions } from './personal-agent/OdiIdentity';
 import { PersonalAgentDock } from './personal-agent/PersonalAgentDock';
-import { PersonalAgentDrawer, type DrawerTab } from './personal-agent/PersonalAgentDrawer';
+import type { DrawerTab } from './personal-agent/PersonalAgentDrawer';
 import { PersonalAgentHeader } from './personal-agent/PersonalAgentHeader';
+
+import { preloadableComponent } from '../utils/preloadableComponent';
+
+const personalAgentDrawer = preloadableComponent(
+  () => import('./personal-agent/PersonalAgentDrawer').then(module => ({ default: module.PersonalAgentDrawer })),
+);
+export function preloadPersonalAgentDrawer(): Promise<void> {
+  return personalAgentDrawer.load().then(() => {});
+}
+const LazyPersonalAgentDrawer = personalAgentDrawer.Component;
 import {
   navigateInternal,
   normalizeSnapshot,
@@ -118,18 +128,27 @@ function PersonalAgentContent({
   const [paletteDismissed, setPaletteDismissed] = useState(false);
   const [paletteIndex, setPaletteIndex] = useState(0);
   const [attachedTarget, setAttachedTarget] = useState<AttachedTarget | null>(briefs.odi?.target ?? null);
+  const savedBrief = useRef(briefs.odi);
+  const restoreDraft = useCallback((draft: OdiDraft) => {
+    savedBrief.current = draft;
+    setComposerText(draft.text);
+    setCursorPos(draft.text.length);
+    setAttachedTarget(draft.target);
+  }, []);
   useLayoutEffect(() => {
+    // A turn can fail while this panel is hidden. Show its draft before this empty composer replaces it.
+    if (briefs.odi && briefs.odi !== savedBrief.current) {
+      restoreDraft(briefs.odi);
+      return;
+    }
     briefs.odi = composerText.trim() || attachedTarget ? { text: composerText, target: attachedTarget } : undefined;
-  }, [briefs, composerText, attachedTarget]);
+    savedBrief.current = briefs.odi;
+  }, [briefs, composerText, attachedTarget, restoreDraft]);
   // A failed turn can arrive while Odi is away or after a new panel has mounted.
   useLayoutEffect(() => {
-    briefs.restoreOdi = draft => {
-      setComposerText(draft.text);
-      setCursorPos(draft.text.length);
-      setAttachedTarget(draft.target);
-    };
+    briefs.restoreOdi = restoreDraft;
     return () => { briefs.restoreOdi = undefined; };
-  }, [briefs]);
+  }, [briefs, restoreDraft]);
   useUnsentContent(() => Boolean(composerText.trim() || attachedTarget));
   const [composerFocused, setComposerFocused] = useState(false);
   const { typing, setTyping, reaction, setReaction } = useOdiReactions(composerText);
@@ -782,8 +801,9 @@ function PersonalAgentContent({
             if (e.target === e.currentTarget) closeDrawer();
           }}
         >
-          <PersonalAgentDrawer
-            key={guestDrawer ? 'guest' : drawerDraft ? 'retry' : 'account'}
+          <Suspense fallback={null}>
+            <LazyPersonalAgentDrawer
+              key={guestDrawer ? 'guest' : drawerDraft ? 'retry' : 'account'}
             drawerDraft={drawerDraft}
             savingSettings={savingSettings}
             onGuestView={guestDrawer ? tab => handleSignIn({ tab }) : undefined}
@@ -826,9 +846,10 @@ function PersonalAgentContent({
             onToggleScheduleComposer={setScheduleComposerOpen}
             onCreateSchedule={actions.handleCreateSchedule}
             onUpdateSchedule={actions.handleUpdateSchedule}
-            onRunScheduleNow={actions.handleRunScheduleNow}
-            onDeleteSchedule={actions.handleDeleteSchedule}
-          />
+              onRunScheduleNow={actions.handleRunScheduleNow}
+              onDeleteSchedule={actions.handleDeleteSchedule}
+            />
+          </Suspense>
         </div>
       )}
       <StudioToastViewport {...toast} />

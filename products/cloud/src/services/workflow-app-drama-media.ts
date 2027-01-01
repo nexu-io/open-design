@@ -26,8 +26,23 @@ import {
   type ParsedMediaJobResult,
 } from './workflow-app-runner-helpers.ts';
 
-// Stagger dispatch by a poll interval, without waiting for earlier renders to finish.
-const MAX_NEW_ACTIVE_CLIPS_PER_TICK = 2;
+// Keep the previous two-clip burst as a per-run ceiling across polls. Queued
+// jobs already consume their worker busy window, even before provider admission.
+const MAX_IN_FLIGHT_CLIPS = 2;
+
+function pendingSubmission(shot: WorkflowAppShotState): boolean {
+  return shot.status === 'pending' && !shot.mediaJobId && shot.stage !== 'recovery_only';
+}
+
+export function dramaDispatchCapacity(shots: readonly WorkflowAppShotState[]): number {
+  if (!shots.some(pendingSubmission)) return 0;
+  // Reserve all receipts up front, including later siblings of a rerolled clip
+  // and originals being rechecked. The persisted snapshot survives lease handoff.
+  const active = shots.filter(s => s.mediaJobId && s.stage !== 'recovery_only' &&
+    (s.status === 'running' || s.status === 'pending' ||
+      (s.status === 'failed' && s.stage === 'request_state_unknown'))).length;
+  return Math.max(0, MAX_IN_FLIGHT_CLIPS - active);
+}
 
 export async function cancelOrphanJob(
   ctx: DramaAdRunnerContext,
@@ -53,6 +68,7 @@ export async function advanceDramaShots(
   options: {
     readonly target: ReturnType<typeof resolveDramaAdVideoTarget>;
     readonly currentPlan: WorkflowAppDramaPlan;
+    readonly dispatchCapacity: number;
     readonly aspectRatio: string;
     readonly nowIso: string;
   },
@@ -68,7 +84,7 @@ export async function advanceDramaShots(
   // Check every new clip before submitting the first one. Never extend a dense
   // locked line a second time or leave a partially submitted, mistimed batch.
   const submissions = existingShots.map((shot) => {
-    if (shot.mediaJobId || shot.status !== 'pending' || shot.stage === 'recovery_only') return undefined;
+    if (!options.dispatchCapacity || !pendingSubmission(shot)) return undefined;
     const { fixedTiming, targetSec, duration } = timing(shot);
     if (!duration) {
       throw new Error(`The selected model cannot render shot ${shot.index} at ${targetSec}s. Choose a model supporting the script timing.`);
@@ -104,7 +120,7 @@ export async function advanceDramaShots(
     jobId: '', state: 'failed',
     error: 'Clip status cannot be checked without the original job ID. No new request was made.',
   };
-  let newActiveClips = 0;
+  let available = options.dispatchCapacity;
   for (let i = 0; i < existingShots.length; i += 1) {
     const shot = existingShots[i];
     if (shot.status === 'succeeded' || shot.status === 'failed' || shot.stage === 'recovery_only') {
@@ -113,14 +129,14 @@ export async function advanceDramaShots(
     }
     const shotVersion = shot.version || 1;
     const requestId = `${run.runId}_vid_${shot.slot}_v${shotVersion}`;
-    const isNewSubmission = !shot.mediaJobId && shot.status === 'pending';
+    const isNewSubmission = pendingSubmission(shot);
     const reviewOriginal = shot.status === 'pending' && shot.stage === 'checking_original' && Boolean(shot.mediaJobId);
     let result: ParsedMediaJobResult = missingReceipt;
     let effectiveDurationSec = shot.durationSec;
     let effectiveLines = shot.lines;
 
     if (isNewSubmission) {
-      if (newActiveClips >= MAX_NEW_ACTIVE_CLIPS_PER_TICK) {
+      if (available === 0) {
         updatedShots.push(shot);
         continue;
       }
@@ -152,9 +168,9 @@ export async function advanceDramaShots(
         }, currentPlan.templateId || shot.promptEdited || run.input.targetDurationSec || aspectRatio === '16:9'
           ? { preserveVideoParameters: true } : undefined),
       );
-      if (result.state === 'queued' || result.state === 'running') {
-        newActiveClips += 1;
-        if (!result.jobId) result = missingReceipt;
+      if (result.state === 'queued' || result.state === 'running' || result.stage === 'request_state_unknown') {
+        if (result.jobId) available -= 1;
+        else result = missingReceipt;
       }
     } else if (shot.mediaJobId) {
       const originalId = shot.mediaJobId;
@@ -305,7 +321,11 @@ export async function advanceDramaShots(
 
   const failedShots = updatedShots.filter((s) => s.status === 'failed');
   const failedShot = failedShots[0] ?? updatedShots.find(s => s.stage === 'recovery_only');
-  const anyActive = updatedShots.some((s) => s.stage !== 'recovery_only' && (s.status === 'running' || s.status === 'pending'));
+  // If unresolved receipts fill both slots after the read budget, stop for explicit recovery.
+  // Pending siblings alone cannot advance and must not keep the runner polling forever.
+  const capacity = dramaDispatchCapacity(updatedShots);
+  const anyActive = capacity > 0 || updatedShots.some(s => s.stage !== 'recovery_only' &&
+    (s.status === 'running' || (s.status === 'pending' && s.mediaJobId)));
   const doneCount = updatedShots.filter((s) => s.status === 'succeeded').length;
   const allCompleted = updatedShots.length > 0 && doneCount === updatedShots.length;
 
@@ -342,6 +362,7 @@ export async function advanceDramaShots(
     state,
     expectedLeaseOwner: ctx.workerId,
     releaseLease: true,
-    nextPollDelayMs: allCompleted ? 0 : 3_000,
+    // Reclaim immediately for fresh submission preflight when polling freed a slot.
+    nextPollDelayMs: allCompleted || capacity > 0 ? 0 : 3_000,
   });
 }

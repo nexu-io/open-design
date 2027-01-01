@@ -57,6 +57,7 @@ export const SPA_ROUTE_PREFIXES = [
   '/models',
   '/model-hub',
   '/assets',
+  '/asset-access',
   '/brand-kit',
   '/account',
   '/settings',
@@ -304,6 +305,8 @@ export function isStandaloneSpaPath(
   if (normalized.startsWith('/templates/')) return false;
   if (normalized === '/404') return true;
   if (normalized.startsWith('/404/')) return false;
+  if (normalized === '/asset-access') return true;
+  if (normalized.startsWith('/asset-access/')) return false;
   return isWorkspaceSettingsPage(spaPathnameToSearch(normalized, search), hash, capabilities);
 }
 
@@ -555,6 +558,9 @@ export function spaPathnameToSearch(pathname: string, search = ''): string {
         break;
       case '404':
         query.set('page', '404');
+        break;
+      case 'asset-access':
+        query.set('page', 'asset-access');
         break;
     }
   }

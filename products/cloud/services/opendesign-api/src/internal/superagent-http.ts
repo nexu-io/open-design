@@ -49,6 +49,7 @@ import type {
   ManifestFileEntry,
   TransactionalDb,
 } from '../db/types.js';
+import { DESIGN_MEDIA_TYPES } from '../media-types.js';
 import { mapShelfErrorToCloudError, ShelfError, type ShelfClient } from '../shelf/client.js';
 import { manifestDigest } from '../shelf/digest.js';
 import {
@@ -89,6 +90,7 @@ const MIME_BY_EXT: Readonly<Record<string, string>> = {
   '.woff2': 'font/woff2',
   '.woff': 'font/woff',
   '.ttf': 'font/ttf',
+  ...DESIGN_MEDIA_TYPES,
 };
 
 function mimeForPath(filePath: string, contentType?: string): string {

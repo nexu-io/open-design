@@ -11287,7 +11287,7 @@
       "count": 1
     }
   },
-  "studio/src/utils/chunkLoadRecovery.ts": {
+  "shared/chunkLoadRecovery.ts": {
     "od/no-product-token": {
       "count": 1
     },

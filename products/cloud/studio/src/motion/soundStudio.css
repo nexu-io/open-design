@@ -215,6 +215,8 @@
   gap: var(--motion-space-16);
   padding: var(--motion-space-12) var(--motion-space-18);
   min-width: 0;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 74px;
 }
 .om-sound-generating-row {
   grid-template-columns: auto minmax(160px, 240px) minmax(180px, 1fr) auto auto;

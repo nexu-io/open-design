@@ -267,13 +267,14 @@ export function GameRemixHost({
   const ownedShelfId = cloud && metadata?.remixOf && getCloudAuthHint() !== 'guest' ? metadata.shelfProjectId : undefined;
   // The Agent saved its drawing to the copy's remix settings: read them again once its turn is over.
   const drawnAt = remix.agentEdits[gameId]?.kind === 'draw' ? remix.agentEdits[gameId]?.finishedAt : undefined;
-  const openKey = JSON.stringify([scope, accountEpoch, gameId, ownedShelfId, selectedRevision, reloadKey, drawnAt]);
+  // Refreshing the same workspace must not unmount the picker while it is drawing.
+  const openKey = JSON.stringify([scope, scope ? getPrivateStorageEpoch() : accountEpoch, gameId, ownedShelfId, selectedRevision, reloadKey, drawnAt]);
   const [loaded, setLoaded] = useState<{ key: string; game: GameCard } | null>(null);
   const feedbackRef = useRef({ onNotify, t });
   feedbackRef.current = { onNotify, t };
 
   useEffect(() => {
-    setLoaded(null);
+    setLoaded(current => current?.key === openKey ? current : null);
     if (!ownedShelfId) return;
     let active = true;
     const storageEpoch = getPrivateStorageEpoch();
@@ -293,7 +294,7 @@ export function GameRemixHost({
       if (isCurrent()) feedbackRef.current.onNotify?.(error instanceof Error ? error.message : feedbackRef.current.t('Could not load game files'), 'error');
     });
     return () => { active = false; };
-  }, [gameId, openKey, ownedShelfId, scope, selectedRevision]);
+  }, [accountEpoch, gameId, openKey, ownedShelfId, scope, selectedRevision]);
 
   const shelfGame = loaded?.key === openKey ? loaded.game : null;
   const ownedGame = cloud ? shelfGame : metadata;

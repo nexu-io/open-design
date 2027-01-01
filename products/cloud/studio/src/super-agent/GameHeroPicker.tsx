@@ -2,7 +2,7 @@
 // with AI". Ready-made and uploaded heroes swap in at once without an account. Drawing uses the account's
 // image models (motion/game/heroDrawing.ts) and the same account rules as media generation: when sign-in
 // or an upgrade stands in the way it shows the Super Agent's own card, then draws once that card resumes.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { Popover } from '../components/ui/Popover';
@@ -14,7 +14,8 @@ import { detectMonetizationGateFromError } from '../motion/monetization/monetiza
 import { newCampaignEntryId } from '../motion/campaignAttribution';
 import { openEntitlementModal, useCloudWebMode } from '../motion/entitlementModalBus';
 import { captureChatSubmission } from '../motion/chatOwner';
-import { subscribePrivateStorageInvalidation } from '../motion/swrCache';
+import { captureGenerationScope } from '../motion/generationOwner';
+import { getPrivateStorageEpoch, getPrivateSwrIdentity, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, waitForPrivateOwnerVerification } from '../motion/swrCache';
 import type { GameCard } from '../../../shared/game-contract';
 import type { SuperAgentActionCard } from '../../../shared/super-agent';
 import { RemixGateCard, remixDrawGate, type RemixGate } from './GameRemixGate';
@@ -89,15 +90,24 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
   // error, so nothing from it shows up later, here or after coming back.
   const runRef = useRef(0);
   useEffect(() => () => {
+    // Activity hides the picker while the owner is checked. Hiding it for another page still stops the run.
+    if (isVerifyingPrivateOwner()) return;
     runRef.current++;
     abortRef.current?.abort();
     setDrawing('idle');
   }, []);
+  // Unlike other effects, insertion cleanup still runs when a hidden picker is removed.
+  useInsertionEffect(() => () => {
+    runRef.current++;
+    abortRef.current?.abort();
+  }, []);
   const shownGameRef = useRef(gameId);
+  const verifyRun = useRef<(() => Promise<boolean>) | null>(null);
   const stopRun = useCallback(() => {
     runRef.current += 1;
     abortRef.current?.abort();
     abortRef.current = null;
+    verifyRun.current = null;
     setDrawing('idle');
     setGate(null);
     setFailure(null);
@@ -110,7 +120,13 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     stopRun();
   }, [gameId, stopRun]);
   // A drawing belongs to the account that asked for it.
-  useEffect(() => subscribePrivateStorageInvalidation(stopRun), [stopRun]);
+  useEffect(() => subscribePrivateStorageInvalidation(leaving => {
+    if (leaving || !getPrivateSwrIdentity() || !verifyRun.current) return stopRun();
+    const run = runRef.current;
+    void verifyRun.current().then(current => {
+      if (!current && run === runRef.current) stopRun();
+    });
+  }), [stopRun]);
   // Once a drawing is under way the popover gets out of the way by itself; progress and the result show in the panel.
   useEffect(() => {
     if (drawing !== 'busy' || !aiOpen) return;
@@ -156,8 +172,21 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     const askedFor = gameId;
     const run = ++runRef.current;
     const stale = () => runRef.current !== run;
+    const { hasLeft, isCurrent, verified } = captureGenerationScope(submission);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    let verification: Promise<boolean> | undefined;
+    const verify = () => verification ??= verified(controller.signal);
+    verifyRun.current = verify;
     let setup: Awaited<ReturnType<typeof remixDrawGate>>;
-    try { setup = await remixDrawGate(); } catch { if (!stale()) showFailure('failed'); return; }
+    try {
+      setup = await remixDrawGate().catch(async error => {
+        // Initial verification can invalidate the catalog read. Only retry eligibility.
+        if (error?.name !== 'AbortError' || !(await verify()) || stale()) throw error;
+        return remixDrawGate();
+      });
+    } catch { if (!stale()) showFailure('failed'); return; }
+    if (verification && !(await verification)) return;
     if (stale()) return;
     if (setup.gate) {
       if (setup.gate === 'sign_in' && cloudWeb) {
@@ -176,16 +205,21 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
     }
     if (!setup.model) { showFailure('no_model'); return; }
     const model = setup.model;
-    const controller = new AbortController();
-    abortRef.current = controller;
+    const active = () => !stale() && !controller.signal.aborted && isCurrent();
+    if (submission) submission.canDispatch = active;
     const lookName = look.ai ? look.ai.prompt : t(look.name);
     startedAtRef.current = Date.now();
     setNow(Date.now());
     setDrawing('busy');
     try {
       const result = await drawHero(model, heroPrompt(sentence, lookName, { view: template.heroAi?.view, subject: template.heroAi?.subject }), { signal: controller.signal, title: sentence.slice(0, 60), submission });
-      // Stopped, or the player moved to another game: the drawing is not used.
-      if (controller.signal.aborted || stale()) return;
+      // Keep the decoded picture and the busy state until the storage listener finishes checking the owner.
+      if (verification && !(await verification)) return;
+      // A session check can start during bitmap decoding without changing the storage epoch.
+      if (!stale() && !hasLeft() && isVerifyingPrivateOwner()) {
+        await waitForPrivateOwnerVerification(getPrivateStorageEpoch(), controller.signal);
+      }
+      if (!active()) return;
       addHeroToLibrary(template.id, result.hero, 'ai');
       setHero(result.hero, askedFor);
       setJustDrawn(true);
@@ -204,7 +238,10 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
       if (refusal?.kind === 'concurrency') { showFailure('concurrency'); return; }
       showFailure(reason === 'timeout' ? 'timeout' : 'failed');
     } finally {
-      if (abortRef.current === controller) abortRef.current = null;
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        verifyRun.current = null;
+      }
       if (!stale()) setDrawing(current => (current === 'busy' ? 'idle' : current));
     }
   }, [game, gameId, look.ai, look.name, setHero, showFailure, showGate, t, template.heroAi?.subject, template.heroAi?.view, template.id]);
@@ -344,14 +381,14 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
                     <span>{t('Carry on with the pictures I have')}</span>
                   </Button>
                 </div>
-              ) : drawing === 'busy' ? (
+              ) : drawing !== 'idle' ? (
                 <div className="om-remix-hero-progress" data-testid="remix-hero-drawing" role="status">
                   <p className="om-remix-notice">
                     <RiLoader4Line size={14} />
-                    <span>{t('Drawing your hero. About {seconds} seconds; keep playing meanwhile.', { seconds: HERO_AI_SECONDS })}</span>
+                    <span>{drawing === 'checking' ? t('Checking…') : t('Drawing your hero. About {seconds} seconds; keep playing meanwhile.', { seconds: HERO_AI_SECONDS })}</span>
                   </p>
-                  <p className="om-remix-hint">{t('Waited {seconds} s', { seconds: Math.max(0, Math.round((now - startedAtRef.current) / 1000)) })}</p>
-                  <Button variant="plain" type="button" className="om-remix-link" data-testid="remix-hero-cancel" onClick={() => abortRef.current?.abort()}>
+                  {drawing === 'busy' && <p className="om-remix-hint">{t('Waited {seconds} s', { seconds: Math.max(0, Math.round((now - startedAtRef.current) / 1000)) })}</p>}
+                  <Button variant="plain" type="button" className="om-remix-link" data-testid="remix-hero-cancel" onClick={stopRun}>
                     <span>{t('Stop drawing')}</span>
                   </Button>
                 </div>
@@ -380,7 +417,7 @@ export function GameHeroPicker({ gameId, template, selection, onChange, game, on
                     className="om-button h-auto om-remix-primary"
                     data-primary
                     data-testid="remix-hero-generate"
-                    disabled={!prompt.trim() || drawing !== 'idle'}
+                    disabled={!prompt.trim()}
                     onClick={() => {
                       reportGameRemixClick('hero_ai_generate', game ?? gameId);
                       if (onAskAgent) {
