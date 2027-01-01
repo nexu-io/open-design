@@ -181,8 +181,9 @@ export function useStudioDraftBoundary(pathname = window.location.pathname) {
   const ownerDrafts = useMemo(() => ({
     ownerEpoch,
     studioDrafts: { current: new Map<string, AssetDraft>() },
-    skillBriefs: { current: new Map<string, SkillParameters>() },
   }), [ownerEpoch]);
+  // The first lookup can retire a stored user before this tab has verified a workspace.
+  const skillBriefs = useMemo(() => ({ current: new Map<string, SkillParameters>() }), [ownerEpoch, userEpoch]);
   const previousPath = useRef(pathname);
   useLayoutEffect(() => {
     if (previousPath.current !== pathname) leaveSignedInPage();
@@ -192,7 +193,7 @@ export function useStudioDraftBoundary(pathname = window.location.pathname) {
     window.addEventListener('pagehide', leaveSignedInPage);
     return () => window.removeEventListener('pagehide', leaveSignedInPage);
   }, []);
-  const { studioDrafts, skillBriefs } = ownerDrafts;
+  const { studioDrafts } = ownerDrafts;
   const [studioVisit, setStudioVisit] = useState(0);
   // Opening a seeded Studio scene changes studioVisit but must preserve the library draft.
   const [assetLibraryEpoch, setAssetLibraryEpoch] = useState(0);
@@ -200,6 +201,6 @@ export function useStudioDraftBoundary(pathname = window.location.pathname) {
     studioDrafts.current.clear();
     setAssetLibraryEpoch(epoch => epoch + 1);
     setStudioVisit(visit => visit + 1);
-  }, retireUnclaimedStudioIntent), [studioDrafts, skillBriefs]);
-  return { ...ownerDrafts, userEpoch, studioVisit, setStudioVisit, assetLibraryEpoch };
+  }, retireUnclaimedStudioIntent), [studioDrafts]);
+  return { ...ownerDrafts, skillBriefs, userEpoch, studioVisit, setStudioVisit, assetLibraryEpoch };
 }

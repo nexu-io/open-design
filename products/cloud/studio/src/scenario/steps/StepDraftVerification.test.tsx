@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { Activity, act, useSyncExternalStore } from 'react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { beginPrivateOwnerVerification, dispatchPrivateAccountChanged, isVerifyingPrivateOwner, setPrivateSwrIdentity, subscribePrivateSwrIdentity } from '../../motion/swrCache';
 import { useScenarioRun, type UseScenarioRunResult } from '../useScenarioRun';
 import { BriefStep } from './BriefStep';
@@ -137,4 +137,67 @@ it.each([
   } finally {
     await mounted.unmount();
   }
+});
+
+describe.each(['pending', 'failed'])('switching runs with a %s write', timing => {
+  it.each([
+    ['brief', 'textarea[aria-label="Episode script"]', 'Save script version'],
+    ['product-images', '#media-prompt-product-images', 'blur'],
+    ['social', '[data-social-platform="x"] textarea', 'Save edits'],
+    ['social', '#quick-gen-prompt-social', 'Generate'],
+  ] as const)('keeps the %s edit with its own run (%s)', async (stepId, selector, action) => {
+    const scenarioId = stepId === 'brief' ? 'ai-influencer' : 'black-friday';
+    const run = makeBaseRun(scenarioId);
+    if (stepId === 'social') {
+      run.steps.social.iterations.push({
+        id: 'copy', number: 1, createdAt: 0, source: 'local', inputs: [],
+        outputs: [{ type: 'social', posts: [{ id: 'post', platform: 'x', text: 'Original', hashtags: [], mediaPoolItemIds: [], aspect: '16:9' }] }],
+      });
+      run.steps.social.activeIterationId = 'copy';
+    }
+    const { props } = createStepProps(scenarioId, stepId, { run });
+    const Step = stepId === 'brief' ? BriefStep : stepId === 'social' ? SocialPackStep : MediaStep;
+    const release = Promise.withResolvers<void>();
+    if (timing === 'failed') release.resolve();
+    const writes: unknown[] = [];
+    vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
+      const request = JSON.parse(String(init.body)).arguments.scenario;
+      if (request.command === 'get') return Response.json({ run: { ...run, id: request.runId } });
+      writes.push(request);
+      await release.promise;
+      throw new TypeError('Response lost');
+    });
+    function Editor({ id }: { id: string }) {
+      const api = useScenarioRun({ scenarioId, runId: id, active: true, locale: 'en',
+        t: msg => msg, onRunCreated: vi.fn(), onToast: vi.fn() });
+      return !api.loading && api.run && <Step {...props} run={api.run} state={api.run.steps[stepId]} api={api} renderExportMenu={() => null} />;
+    }
+    const mounted = await mountStep(<Editor id={run.id} />);
+    const field = () => mounted.container.querySelector<HTMLTextAreaElement>(selector)!;
+    const click = (label: string) => act(async () => {
+      const buttons = [...mounted.container.querySelectorAll('button')];
+      buttons.find(b => label === 'Generate' ? b.textContent.trim() === label : b.textContent.includes(label))!.click();
+    });
+    const openField = async () => {
+      if (!field()) await click(stepId === 'brief' ? 'Write or generate script' : 'Generate media');
+    };
+    const save = () => action === 'blur' ? act(async () => { field().focus(); field().blur(); }) : click(action);
+    try {
+      await openField();
+      await act(async () => setFieldValue(field(), 'Unsent'));
+      await save();
+      expect(writes).toHaveLength(1);
+      await mounted.rerender(<Editor id="22222222-2222-4222-8222-222222222222" />);
+      await openField();
+      await act(async () => release.resolve());
+      expect(field().value).not.toBe('Unsent');
+      await mounted.rerender(<Editor id={run.id} />);
+      await openField();
+      expect(field().value).toBe('Unsent');
+      await save();
+      expect(writes).toEqual([writes[0], writes[0]]);
+    } finally {
+      await mounted.unmount();
+    }
+  });
 });

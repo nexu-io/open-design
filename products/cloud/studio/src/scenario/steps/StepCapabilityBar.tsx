@@ -26,6 +26,7 @@ import {
   poolKindIcon,
   selectScenarioModels,
 } from './stepUtils';
+import { useStepEdits } from './useStepEdits';
 import { RiCloseLine, RiImageLine, RiLoader4Line, RiMovieLine, RiMusic2Line, RiPlugLine, RiRefreshLine, RiRobotLine, RiSparklingLine } from 'open-design-ui/icons';
 
 export function StepMediaOutputs({
@@ -110,13 +111,14 @@ export function StepCapabilityBar({
   compact = false,
   onAfterSync,
 }: StepCapabilityBarProps) {
+  const edits = useStepEdits(api, step.id);
   const { t, locale } = useI18n();
   const { info: integration } = useIntegrationInfo();
 
   const [quickOpen, setQuickOpen] = useState(false);
   const [modality, setModality] = useState<'image' | 'video' | 'audio'>(defaultModality);
   const [refIds, setRefIds] = useState<string[]>([]);
-  const [promptTouched, setPromptTouched] = useState(false);
+  const [promptTouched, setPromptTouched] = useState(edits.quickPrompt !== undefined);
   const [providerUnavailable, setProviderUnavailable] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [copyingMcp, setCopyingMcp] = useState(false);
@@ -137,7 +139,7 @@ export function StepCapabilityBar({
       .join(' — ');
   }, [run?.brief, stepPrompt]);
 
-  const [quickPrompt, setQuickPrompt] = useState(fallbackPrompt);
+  const [quickPrompt, setQuickPrompt] = useState(edits.quickPrompt ?? fallbackPrompt);
 
   const userSelectedModelRef = useRef(false);
 
@@ -295,6 +297,7 @@ export function StepCapabilityBar({
         prompt: trimmed,
         ...(modality !== 'audio' && activeRefIds.length ? { referencePoolItemIds: activeRefIds } : {}),
       });
+      if (edits.quickPrompt === quickPrompt) delete edits.quickPrompt;
       toast.showToast(
         t('Generation started. New outputs will appear in Assets.'),
         'info',
@@ -444,6 +447,7 @@ export function StepCapabilityBar({
                     : t('Describe the music or voiceover to generate')
               }
               onChange={e => {
+                edits.quickPrompt = e.target.value;
                 setPromptTouched(true);
                 setQuickPrompt(e.target.value);
               }}

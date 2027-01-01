@@ -102,6 +102,24 @@ afterEach(() => {
 });
 
 describe('AssetPoolPanel', () => {
+  it('restores a failed label when renaming the same asset again', async () => {
+    const props = baseProps({ items: [IMG_ITEM_1], onUpdateItem: vi.fn().mockRejectedValue(new Error('Offline')) });
+    await act(async () => root.render(<I18nProvider initialLocale="en"><AssetPoolPanel {...props} /></I18nProvider>));
+    const rename = async () => {
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Asset actions"]')!.click());
+      await act(async () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].find(item => item.textContent.trim() === 'Rename')!.click());
+      return container.querySelector<HTMLInputElement>('[aria-label="Rename asset"]')!;
+    };
+    const field = await rename();
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, 'New label');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => field.blur());
+    expect(props.onUpdateItem).toHaveBeenCalledWith(IMG_ITEM_1.id, { label: 'New label' });
+    expect((await rename()).value).toBe('New label');
+  });
+
   it('sorts pinned items first, applies immediate kind filters with live counts, and uses only ODUI buttons', async () => {
     const props = baseProps();
     await act(async () => {

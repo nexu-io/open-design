@@ -4,6 +4,7 @@ import type {
   ScenarioCommand,
   ScenarioRun,
   ScenarioStepState,
+  SocialPost,
   StepIteration,
 } from '../../../shared/scenario-runs';
 import type {
@@ -16,7 +17,31 @@ import type {
 import type { useToast } from '../hooks/useToast';
 import type { StudioDestination } from '../motion/creativeStudios';
 
+export type BriefEdit = {
+  values: Record<string, string | string[]>;
+  revision?: number;
+  conflicted?: boolean;
+  pending?: Promise<string | undefined>;
+};
+
+export type StepEdits = {
+  script?: string;
+  prompt?: string;
+  quickPrompt?: string;
+  posts?: SocialPost[];
+  title?: string;
+  requirements?: string;
+};
+
+export type ScenarioEdits = {
+  brief: BriefEdit;
+  steps: Record<string, StepEdits>;
+  labels: Map<string, string>;
+};
+
 export type ScenarioRunApi = {
+  edits?: ScenarioEdits;
+  revision?: number;
   draftRunId?: string;
   ensureRun(): Promise<ScenarioRun>;
   mutate<T = { run: ScenarioRun }>(intent: string, command: ScenarioCommand, args: Record<string, unknown>): Promise<T>;

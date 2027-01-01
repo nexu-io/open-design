@@ -347,7 +347,9 @@ function AccountWorkspace({
     onWorkspaceRun,
   });
 
-  const { scenario, run, loading, deferred, error, busy, draftRunId, ensureRun, mutate, refresh, startNewRun, isOtherWorkspace, reload } = runState;
+  const { scenario, run, loading, deferred, error, busy, draftRunId, edits, isSelected, ensureRun, mutate, refresh, startNewRun, isOtherWorkspace, reload } = runState;
+
+  const editorKey = run?.id === draftRunId ? 'blank' : run?.id ?? 'blank';
 
   const activeStep = useMemo(
     () =>
@@ -391,12 +393,12 @@ function AccountWorkspace({
       const leavingBrief = activeMode === 'manual' && activeStep.type === 'brief' && nextStepId !== activeStep.id;
       try {
         const savedRunId = leavingBrief && scenario.id === 'motion-full-chain' ? await briefSaveRef.current?.() : undefined;
-        onRoute({ run: savedRunId ?? run?.id ?? runId, step: nextStepId }, false);
+        if (isSelected()) onRoute({ run: savedRunId ?? run?.id ?? runId, step: nextStepId }, false);
       } catch (error) {
         if (!isScenarioConflictError(error)) toast.showToast(t('Could not save edits.'), 'error', 'feedback');
       }
     },
-    [activeMode, activeStep.id, activeStep.type, briefSaveRef, onRoute, run?.id, runId, scenario.id, t, toast],
+    [activeMode, activeStep.id, activeStep.type, briefSaveRef, isSelected, onRoute, run?.id, runId, scenario.id, t, toast],
   );
 
   // The studio saves its typed brief before the run or the view changes, so nothing typed is lost.
@@ -610,7 +612,7 @@ function AccountWorkspace({
       const settings = iteration.settings ?? {};
       const prompt = iteration.prompt ?? resolveStepPrompt(stepState);
       try {
-        await mutate(`retry:${stepId}:${iteration.id}:${Date.now()}`, 'generate', {
+        await mutate(`retry:${stepId}:${iteration.id}`, 'generate', {
           stepId,
           modality: iteration.job.modality,
           model: iteration.job.model,
@@ -702,16 +704,16 @@ function AccountWorkspace({
       }[],
     ): Promise<string[]> => {
       const res = await mutate<{ run: typeof run; poolItemIds: string[] }>(
-        `add-pool:${Date.now()}`,
+        'add-pool',
         'add_pool',
         { items },
       );
-      if (res.poolItemIds?.length) {
+      if (isSelected() && res.poolItemIds?.length) {
         highlight(res.poolItemIds);
       }
       return res.poolItemIds ?? [];
     },
-    [highlight, mutate],
+    [highlight, isSelected, mutate],
   );
 
   const handleUpdatePoolItem = useCallback(
@@ -919,8 +921,8 @@ function AccountWorkspace({
   );
 
   const stepApi = useMemo(
-    () => ({ ensureRun, mutate, refresh, busy, draftRunId }),
-    [busy, draftRunId, ensureRun, mutate, refresh],
+    () => ({ ensureRun, mutate, refresh, busy, draftRunId, edits, revision: run?.revision }),
+    [busy, draftRunId, edits, ensureRun, mutate, refresh, run?.revision],
   );
 
   const stepPool = useMemo(
@@ -1074,6 +1076,7 @@ function AccountWorkspace({
     >
       {activeMode !== 'studio' && (
         <ScenarioHeader
+          key={editorKey}
           scenario={scenario}
           run={run}
           runs={scenarioRuns}
@@ -1461,7 +1464,7 @@ function AccountWorkspace({
             ) : errorStateNode ? (
               errorStateNode
             ) : (
-              <div key={activeStep.id} className="om-scenario-step-frame" data-step-frame={activeStep.id}>
+              <div key={`${editorKey}:${activeStep.id}`} className="om-scenario-step-frame" data-step-frame={activeStep.id}>
                 <header className="om-scenario-step-header">
                   <div className="om-scenario-step-header-row">
                     <div className="om-scenario-step-title-line">
@@ -1619,6 +1622,8 @@ function AccountWorkspace({
         />
 
         <AssetPoolPanel
+          key={editorKey}
+          labelDrafts={edits?.labels}
           scenario={scenario}
           run={run}
           currentStep={activeStep}

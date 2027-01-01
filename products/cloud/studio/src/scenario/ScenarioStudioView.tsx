@@ -198,6 +198,7 @@ export function ScenarioStudioView({
   const rawUrlRef = useRef(quickUrl);
   rawUrlRef.current = quickUrl;
   const pendingProduct = useRef<StudioProduct | null>(null);
+  const [createdProduct, setCreatedProduct] = useState<{ runId: string; product: StudioProduct } | null>(null);
   const dirty = useRef(new Set<string>());
   const latest = useRef(values);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -558,6 +559,14 @@ export function ScenarioStudioView({
     }
   };
 
+  // Product replacement is the one handoff intended for the new run's pool.
+  useEffect(() => {
+    if (!createdProduct || createdProduct.runId !== run?.id) return;
+    setCreatedProduct(null);
+    setProduct(createdProduct.product);
+    productSync.current = syncProductPhotos(createdProduct.product);
+  }, [createdProduct, run?.id]);
+
   const applyFirstPreset = () => {
     const preset = presets[0];
     if (!preset) return;
@@ -590,13 +599,9 @@ export function ScenarioStudioView({
       setChangingSource(true);
       try {
         if (!(await productSyncRef.current()) || !(await flush())) return;
-        await onCreateProductDraft(patch);
         const nextProduct = pendingProduct.current;
-        setProduct(nextProduct);
-        if (nextProduct) {
-          productSync.current = syncProductPhotos(nextProduct);
-          await productSync.current;
-        }
+        const created = await onCreateProductDraft(patch);
+        if (nextProduct) setCreatedProduct({ runId: created.id, product: nextProduct });
         setVisualSeed(null);
         setSeedNotice(null);
         setPendingSource(null);

@@ -59,6 +59,37 @@ it('prevents pending draft reads, replacement and removal during verification', 
   expect(readAuthPendingDraft()).toEqual(saved);
 });
 
+it.each(['same owner', 'different user', 'signed out', 'guest sign-in'])('isolates Skills during the first account lookup (%s)', async result => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const root = createRoot(document.createElement('div'));
+  const storageArea = safeLocalStorage()!;
+  if (result !== 'guest sign-in') {
+    // The tab knows the stored scope, but has never verified it.
+    storageArea.setItem(PRIVATE_SCOPE_STORAGE_KEY, 'first:one');
+    simulateBrowserEvent(window, new StorageEvent('storage', {
+      key: PRIVATE_SCOPE_STORAGE_KEY, newValue: 'first:one', storageArea,
+    }));
+  }
+  let boundary!: ReturnType<typeof useStudioDraftBoundary>;
+  function Consumer() { boundary = useStudioDraftBoundary(); return null; }
+  const lookup = Promise.withResolvers<typeof owner | null>();
+  const ready = lookup.promise.then(identity => setPrivateSwrIdentity(identity));
+  try {
+    await act(async () => root.render(<Consumer />));
+    const { ownerEpoch, skillBriefs } = boundary;
+    const draft = { subject: 'Unsent', style: 'ink', aspect: '16:9', duration: 10,
+      reference: { assetId: 'asset', versionId: 'version', label: 'Vase' } } as const;
+    skillBriefs.current.set('skill', draft);
+    await act(async () => {
+      lookup.resolve(result === 'different user' ? other : result === 'signed out' ? null : owner);
+      await ready;
+    });
+    expect(boundary.ownerEpoch).toBe(ownerEpoch);
+    const keep = result === 'same owner' || result === 'guest sign-in';
+    expect(boundary.skillBriefs.current.get('skill')).toEqual(keep ? draft : undefined);
+  } finally { act(() => root.unmount()); }
+});
+
 it('keeps same-owner skill briefs and isolates old callbacks from the next workspace', async () => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const root = createRoot(document.createElement('div'));

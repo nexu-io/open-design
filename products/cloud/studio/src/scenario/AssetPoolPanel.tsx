@@ -48,6 +48,7 @@ export type AssetPoolPanelProps = {
   run: ScenarioRun | null;
   currentStep: ScenarioStepDefinition;
   items: PoolItem[];
+  labelDrafts?: Map<string, string>;
   highlightedIds: ReadonlySet<string>;
   open: boolean;
   onOpenChange(open: boolean): void;
@@ -147,6 +148,7 @@ function PoolPanel({
   run,
   currentStep,
   items,
+  labelDrafts,
   highlightedIds,
   open,
   onOpenChange,
@@ -194,6 +196,8 @@ function PoolPanel({
   const previewItem = items.find(item => item.id === previewItemId) ?? null;
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+  const localLabels = useRef(new Map<string, string>());
+  const labels = labelDrafts ?? localLabels.current;
   const [draftPickIds, setDraftPickIds] = useState<string[]>([]);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedExportIds, setSelectedExportIds] = useState<string[]>([]);
@@ -558,7 +562,7 @@ function PoolPanel({
   const beginRename = (item: PoolItem) => {
     skipRenameBlurRef.current = false;
     setRenamingId(item.id);
-    setRenameDraft(item.label);
+    setRenameDraft(labels.get(item.id) ?? item.label);
   };
 
   const commitRename = async (item: PoolItem) => {
@@ -568,9 +572,13 @@ function PoolPanel({
     }
     const trimmed = renameDraft.trim();
     setRenamingId(null);
-    if (!trimmed || trimmed === item.label) return;
+    if (!trimmed || trimmed === item.label) {
+      labels.delete(item.id);
+      return;
+    }
     try {
       await onUpdateItem(item.id, { label: trimmed });
+      if (labels.get(item.id) === renameDraft) labels.delete(item.id);
     } catch (err) {
       if (!isScenarioConflictError(err)) {
         toast.showToast(
@@ -1330,7 +1338,10 @@ function PoolPanel({
                           aria-label={t('Rename asset')}
                           value={renameDraft}
                           maxLength={200}
-                          onChange={event => setRenameDraft(event.target.value)}
+                          onChange={event => {
+                            labels.set(item.id, event.target.value);
+                            setRenameDraft(event.target.value);
+                          }}
                           onBlur={() => void commitRename(item)}
                           onKeyDown={event => {
                             if (event.key === 'Enter') {
@@ -1338,6 +1349,7 @@ function PoolPanel({
                               void commitRename(item);
                             } else if (event.key === 'Escape') {
                               event.preventDefault();
+                              labels.delete(item.id);
                               skipRenameBlurRef.current = true;
                               setRenamingId(null);
                             }
