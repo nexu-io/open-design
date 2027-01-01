@@ -125,8 +125,9 @@ export function ScenarioAgentModeView({
 }: ScenarioAgentModeViewProps) {
   const { t, locale } = useI18n();
 
+  const { edit, flushBrief, scheduleAutosave } = useBriefAutosave(scenario.briefFields, api, briefSaveRef);
   const [values, setValues] = useState<Record<string, string | string[]>>(() =>
-    initialBriefValues(scenario.briefFields, run?.brief, locale),
+    initialBriefValues(scenario.briefFields, { ...run?.brief, ...edit.values }, locale),
   );
   const [moreExpanded, setMoreExpanded] = useState(false);
   const [promptPreviewOpen, setPromptPreviewOpen] = useState(false);
@@ -159,7 +160,6 @@ export function ScenarioAgentModeView({
     setVideoFailedId(null);
   }, [scenario.id]);
 
-  const dirtyFieldsRef = useRef<Set<string>>(new Set());
   const activeFieldRef = useRef<string | null>(null);
   const latestValuesRef = useRef(values);
   latestValuesRef.current = values;
@@ -173,14 +173,13 @@ export function ScenarioAgentModeView({
     const scenarioChanged = prevScenarioIdRef.current !== scenario.id;
     const prevRunId = prevRunIdRef.current;
     const switchedToDifferentRun =
-      prevRunId !== runId && (prevRunId !== null || runId === null);
+      prevRunId !== runId && !(prevRunId === null && runId === api.draftRunId);
 
     prevScenarioIdRef.current = scenario.id;
     prevRunIdRef.current = runId;
 
     if (scenarioChanged || switchedToDifferentRun) {
-      dirtyFieldsRef.current.clear();
-      const reset = initialBriefValues(scenario.briefFields, run?.brief, locale);
+      const reset = initialBriefValues(scenario.briefFields, { ...run?.brief, ...edit.values }, locale);
       latestValuesRef.current = reset;
       setValues(reset);
       setMoreExpanded(false);
@@ -195,7 +194,7 @@ export function ScenarioAgentModeView({
       const next = { ...prev };
       let changed = false;
       for (const field of scenario.briefFields) {
-        if (dirtyFieldsRef.current.has(field.id) || activeFieldRef.current === field.id) continue;
+        if (field.id in edit.values || activeFieldRef.current === field.id) continue;
         const remote = run.brief[field.id];
         if (remote === undefined) continue;
         const prevSerialized = JSON.stringify(prev[field.id] ?? '');
@@ -212,39 +211,28 @@ export function ScenarioAgentModeView({
     });
   }, [run?.brief, run?.revision, scenario.briefFields]);
 
-  const { flushBrief, scheduleAutosave } = useBriefAutosave(
-    scenario.briefFields, api.mutate, dirtyFieldsRef, latestValuesRef, briefSaveRef,
-  );
-
   const updateField = (fieldId: string, value: string | string[]) => {
-    dirtyFieldsRef.current.add(fieldId);
     const next = { ...latestValuesRef.current, [fieldId]: value };
     latestValuesRef.current = next;
     setValues(next);
-    scheduleAutosave();
+    scheduleAutosave({ [fieldId]: value });
   };
 
   const presets = useMemo(() => briefPresetsFor(scenario.id, locale), [scenario.id, locale]);
 
   const handleApplyPreset = (preset: BriefPreset) => {
     const merged = initialBriefValues(scenario.briefFields, preset.values, locale);
-    for (const field of scenario.briefFields) {
-      dirtyFieldsRef.current.add(field.id);
-    }
     latestValuesRef.current = merged;
     setValues(merged);
-    scheduleAutosave();
+    scheduleAutosave(merged);
     toast.showToast(t('Example applied'), 'info', 'feedback');
   };
 
   const handleClearAll = () => {
     const cleared = initialBriefValues(scenario.briefFields, {}, locale);
-    for (const field of scenario.briefFields) {
-      dirtyFieldsRef.current.add(field.id);
-    }
     latestValuesRef.current = cleared;
     setValues(cleared);
-    scheduleAutosave();
+    scheduleAutosave(cleared);
   };
 
   const hasAnyText = useMemo(
@@ -627,6 +615,8 @@ export function ScenarioAgentModeView({
 
         <div className="om-agent-section" data-agent-section="assets">
           <AssetPoolPanel
+            key={runId === api.draftRunId ? 'blank' : runId ?? 'blank'}
+            labelDrafts={api.edits?.labels}
             scenario={scenario}
             run={run}
             currentStep={activeStep}

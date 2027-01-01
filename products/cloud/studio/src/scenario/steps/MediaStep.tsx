@@ -50,6 +50,7 @@ import {
   selectScenarioModels,
   triggerUrlDownload,
 } from './stepUtils';
+import { useStepEdits } from './useStepEdits';
 import { RiArrowDownSLine, RiDownload2Line, RiErrorWarningLine, RiExternalLinkLine, RiFolderOpenLine, RiLoader4Line, RiMovieLine, RiPlugLine, RiSparklingLine, RiStopFill, RiUpload2Line } from 'open-design-ui/icons';
 
 function AudioPreviewCard({ src }: { src: string }) {
@@ -84,6 +85,7 @@ export function MediaStep(props: StepProps) {
     renderCapabilityBar,
   } = props;
 
+  const edits = useStepEdits(api, step.id);
   const { t, locale } = useI18n();
   const [downloadedOutput, setDownloadedOutput] = useState(false);
   const modality: 'image' | 'video' | 'audio' =
@@ -123,8 +125,8 @@ export function MediaStep(props: StepProps) {
     return resolveScenarioStepPrompt(scenario, step, run?.brief ?? {}, state.draft, locale);
   }, [isSpeechMode, upstreamScript, scenario, step, run?.brief, state.draft, locale]);
 
-  const [prompt, setPrompt] = useState(seededPrompt);
-  const promptEdit = useRef<{ saving: boolean } | null>(null);
+  const [prompt, setPrompt] = useState(edits.prompt ?? seededPrompt);
+  const promptEdit = useRef<{ saving: boolean } | null>(edits.prompt === undefined ? null : { saving: false });
 
   const userSelectedModelRef = useRef(false);
 
@@ -132,6 +134,7 @@ export function MediaStep(props: StepProps) {
   useEffect(() => {
     if (promptSource.current.stepId === step.id && promptSource.current.activeSceneId === activeSceneId) return;
     promptSource.current = { stepId: step.id, activeSceneId };
+    delete edits.prompt;
     promptEdit.current = null;
     userSelectedModelRef.current = false;
     setPrompt(seededPrompt);
@@ -297,6 +300,7 @@ export function MediaStep(props: StepProps) {
         },
       });
       if (promptEdit.current === edited) promptEdit.current = null;
+      if (edits.prompt === nextPrompt) delete edits.prompt;
     } catch {
       if (edited) edited.saving = false;
     }
@@ -697,6 +701,7 @@ export function MediaStep(props: StepProps) {
                 variant="ghost"
                 size="xs"
                 onClick={() => {
+                  delete edits.prompt;
                   promptEdit.current = null;
                   setPrompt(upstreamScript);
                 }}
@@ -712,6 +717,7 @@ export function MediaStep(props: StepProps) {
             value={prompt}
             placeholder={t(currentScene?.hint ?? 'Describe what to generate.')}
             onChange={e => {
+              edits.prompt = e.target.value;
               promptEdit.current = { saving: false };
               setPrompt(e.target.value);
             }}

@@ -167,11 +167,35 @@ describe('useScenarioRun', () => {
     expect(container.textContent).toBe(switched ? '1/0' : '3/0');
   });
 
+  it('allows fresh edits after guest sign-in without reviving the previous writer', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse({ run: makeRun() }));
+    let latest!: UseScenarioRunResult;
+    function Harness() {
+      latest = useScenarioRun({ scenarioId: 'black-friday', runId: null, active: true, locale: 'en',
+        resumeLatest: false, t: msg => msg, onRunCreated: vi.fn(), onToast: vi.fn() });
+      return null;
+    }
+    await act(async () => root.render(<Harness />));
+    const previous = latest.mutate;
+    try {
+      setPrivateSwrIdentity({ userId: 'first', workspaceId: 'one' });
+      await act(async () => root.render(<Harness />));
+      await act(async () => { await expect(previous('old', 'update_brief')).rejects.toMatchObject({ name: 'AbortError' }); });
+      await act(async () => { await latest.mutate('fresh', 'update_brief', { brief: { idea: 'Fresh' } }); });
+      expect(fetch.mock.calls.map(([, init]) => parsePhase1Call(init).command)).toEqual(['create', 'update_brief']);
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
+  });
+
   it.each(['blank draft', 'new run', 'brief flush'])('does not publish a pending %s over an explicitly selected run', async action => {
     const flush = Promise.withResolvers<string | undefined>();
     const create = Promise.withResolvers<Response>();
-    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) =>
-      parsePhase1Call(init).command === 'create' ? create.promise : jsonResponse({ run: makeRun({ id: RUN_ID_2 }) }));
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const { command, args } = parsePhase1Call(init);
+      if (command === 'create') return create.promise;
+      return jsonResponse({ run: makeRun({ id: String(args.runId) }) });
+    });
     const onRunCreated = vi.fn();
     let latest!: UseScenarioRunResult;
     function Harness({ runId }: { runId: string | null }) {
@@ -189,11 +213,18 @@ describe('useScenarioRun', () => {
     await act(async () => {
       flush.resolve(undefined);
       create.resolve(jsonResponse({ run: makeRun({ id: RUN_ID_1 }) }));
-      await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+      if (action === 'blank draft') await expect(pending).resolves.toMatchObject({ run: { id: RUN_ID_1 } });
+      else await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
     });
     expect(onRunCreated).not.toHaveBeenCalled();
     expect(latest.run?.id).toBe(RUN_ID_2);
-    expect(fetch.mock.calls.map(([, init]) => parsePhase1Call(init).command)).toEqual(action === 'brief flush' ? ['get'] : ['create', 'get']);
+    const calls = fetch.mock.calls.map(([, init]) => parsePhase1Call(init));
+    if (action === 'blank draft') {
+      expect(calls.map(call => call.command)).toEqual(['create', 'get', 'update_brief']);
+      expect(calls[2].args).toMatchObject({ runId: RUN_ID_1, expectedRevision: 1, brief: { idea: 'Private' } });
+    } else {
+      expect(calls.map(call => call.command)).toEqual(action === 'brief flush' ? ['get'] : ['create', 'get']);
+    }
   });
 
   it('retries an accepted generation after visiting another run without submitting a second job', async () => {
@@ -250,7 +281,97 @@ describe('useScenarioRun', () => {
     }
   });
 
-  it('uses a new brief request ID after refreshing a save whose response was lost', async () => {
+  it.each([
+    'add_iteration', 'update_step', 'create_page', 'embed_image', 'link_design', 'create_motion', 'link_motion',
+    'add_pool', 'update_pool', 'remove_pool', 'update_run', 'update_brief', 'cancel', 'promote', 'generate',
+  ] as const)('replays the original %s receipt after a lost response and refresh', async command => {
+    const run = makeRun();
+    const writes: Record<string, unknown>[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const request = parsePhase1Call(init);
+      if (request.command === 'get') return jsonResponse({ run });
+      const args = request.args;
+      writes.push(args);
+      if (writes.length === 1) {
+        run.revision++;
+        throw new TypeError('Response lost');
+      }
+      if (args.requestId === writes[0].requestId) {
+        if (args.expectedRevision !== writes[0].expectedRevision) return jsonResponse({ error: 'INVALID_ARGUMENT: changed revision' }, 400);
+      } else run.revision++;
+      return jsonResponse({ run });
+    });
+    let latest!: UseScenarioRunResult;
+    renderHook({ scenarioId: 'black-friday', runId: run.id, active: true, locale: 'en', t: msg => msg,
+      onRunCreated: vi.fn(), onToast: vi.fn() }, value => { latest = value; });
+    await act(async () => {});
+    const save = () => latest.mutate('save', command, { stepId: 'brief' });
+    await act(async () => { await expect(save()).rejects.toThrow('Response lost'); });
+    await act(async () => { await latest.refresh(); });
+    await act(async () => { await save(); });
+    expect(writes[0]).toMatchObject({ expectedRevision: 1, requestId: expect.stringMatching(/^mut-/) });
+    expect(writes[1]).toEqual(writes[0]);
+    expect(run.revision).toBe(2);
+  });
+
+  it('keeps an unresolved generation when a different prompt conflicts', async () => {
+    const run = makeRun();
+    const writes: Record<string, unknown>[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const { command, args } = parsePhase1Call(init);
+      if (command === 'get') return jsonResponse({ run });
+      writes.push(args);
+      if (writes.length === 1) {
+        run.revision++;
+        throw new TypeError('Response lost');
+      }
+      if (args.prompt === 'Backpack') return jsonResponse({ error: 'SCENARIO_CONFLICT: stale' }, 400);
+      return jsonResponse({ run });
+    });
+    let latest!: UseScenarioRunResult;
+    renderHook({ scenarioId: 'black-friday', runId: run.id, active: true, locale: 'en', t: msg => msg,
+      onRunCreated: vi.fn(), onToast: vi.fn() }, value => { latest = value; });
+    await act(async () => {});
+    const generate = (prompt: string) => latest.mutate('generate', 'generate', { prompt });
+    await act(async () => { await expect(generate('Tote')).rejects.toThrow('Response lost'); });
+    await act(async () => { await expect(generate('Backpack')).rejects.toMatchObject({ code: 'SCENARIO_CONFLICT' }); });
+    await act(async () => { await generate('Tote'); });
+    expect(writes[1].requestId).not.toBe(writes[0].requestId);
+    expect(writes[2]).toEqual(writes[0]);
+  });
+
+  it.each([
+    ['page', 'update_step', 'create_page'], ['media', 'add_pool', 'add_iteration'],
+    ['pool', 'add_pool', 'add_pool'], ['script', 'add_iteration', 'add_iteration'],
+  ] as const)('keeps chained %s writes on the outgoing run and advances only its revision', async (intent, first, second) => {
+    const release = Promise.withResolvers<void>();
+    const writes: Record<string, unknown>[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const { command, args } = parsePhase1Call(init);
+      if (command === 'get') return jsonResponse({ run: makeRun({ id: String(args.runId), revision: args.runId === RUN_ID_1 ? 1 : 7 }) });
+      writes.push(args);
+      await release.promise;
+      return jsonResponse({ run: makeRun({ revision: writes.length + 1 }) });
+    });
+    let latest!: UseScenarioRunResult;
+    function Harness({ runId }: { runId: string }) {
+      latest = useScenarioRun({ scenarioId: 'black-friday', runId, active: true, locale: 'en',
+        t: msg => msg, onRunCreated: vi.fn(), onToast: vi.fn() });
+      return null;
+    }
+    await act(async () => root.render(<Harness runId={RUN_ID_1} />));
+    const { mutate } = latest;
+    let pending!: Promise<unknown>;
+    await act(async () => {
+      pending = mutate(intent, first, {}).then(() => mutate(intent, second, {}));
+    });
+    await act(async () => root.render(<Harness runId={RUN_ID_2} />));
+    await act(async () => { release.resolve(); await pending; });
+    expect(writes.map(write => [write.runId, write.expectedRevision])).toEqual([[RUN_ID_1, 1], [RUN_ID_1, 2]]);
+    expect(latest.run).toMatchObject({ id: RUN_ID_2, revision: 7 });
+  });
+
+  it('uses a new brief request ID when explicitly saving against a refreshed base', async () => {
     const run = makeRun();
     const saves: Record<string, unknown>[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
@@ -270,7 +391,7 @@ describe('useScenarioRun', () => {
     renderHook({ scenarioId: 'black-friday', runId: RUN_ID_1, active: true, locale: 'en', t: msg => msg,
       onRunCreated: vi.fn(), onToast: vi.fn() }, value => { latest = value; });
     await act(async () => {});
-    const save = () => latest.mutate('brief-autosave', 'update_brief', { brief: { productName: 'Tote' } });
+    const save = () => latest.mutate('brief-autosave', 'update_brief', { brief: { productName: 'Tote' }, expectedRevision: latest.run?.revision });
     await act(async () => { await expect(save()).rejects.toThrow('Response lost'); });
     await act(async () => { await latest.refresh(); });
     await act(async () => { await save(); });
@@ -440,11 +561,11 @@ describe('useScenarioRun', () => {
     expect(onRunCreated).toHaveBeenLastCalledWith(RUN_ID_2, false);
   });
 
-  it('refetches latest run, shows conflict toast, reuses requestId on retry, and rethrows SCENARIO_CONFLICT', async () => {
+  it('refetches latest run, shows conflict toast, starts a new request on retry, and rethrows SCENARIO_CONFLICT', async () => {
     const initialRun = makeRun({ id: RUN_ID_1, revision: 2 });
     const latestRun = makeRun({ id: RUN_ID_1, revision: 4, title: 'Changed elsewhere' });
     const finalRun = makeRun({ id: RUN_ID_1, revision: 5, title: 'My rename' });
-    const seenRequestIds: string[] = [];
+    const seenRequests: Record<string, unknown>[] = [];
     let updateAttempts = 0;
 
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
@@ -454,7 +575,7 @@ describe('useScenarioRun', () => {
       }
       if (parsed.command === 'update_run') {
         updateAttempts += 1;
-        seenRequestIds.push(String(parsed.args.requestId));
+        seenRequests.push(parsed.args);
         if (updateAttempts === 1) {
           return jsonResponse(
             { error: 'SCENARIO_CONFLICT: Expected revision 2, currentRevision is 4' },
@@ -504,12 +625,12 @@ describe('useScenarioRun', () => {
     expect(latest.run?.revision).toBe(4);
     expect(latest.run?.title).toBe('Changed elsewhere');
 
-    // Retrying the same intent reuses the exact same requestId with the refreshed revision.
+    // A conflict rejected the first write. The next click uses the refreshed base.
     await act(async () => {
       await latest.mutate('rename-run', 'update_run', { changes: { title: 'My rename' } });
     });
-    expect(seenRequestIds).toHaveLength(2);
-    expect(seenRequestIds[0]).toBe(seenRequestIds[1]);
+    expect(seenRequests.map(request => request.expectedRevision)).toEqual([2, 4]);
+    expect(seenRequests[1].requestId).not.toBe(seenRequests[0].requestId);
     expect(latest.run?.revision).toBe(5);
   });
 

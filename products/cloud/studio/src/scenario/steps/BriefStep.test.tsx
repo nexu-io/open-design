@@ -518,6 +518,82 @@ describe('BriefStep', () => {
     }
   });
 
+  it.each([
+    ['create', 1], ['create', 10], ['create', 80], ['update_brief', 10], ['debounce', 10], ['failed update', 10], ['offline', 10], ['refresh', 10],
+  ] as const)('saves the outgoing brief when switching during %s (%i characters)', async (phase, length) => {
+    vi.useFakeTimers();
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'one' });
+    const draft = makeBaseRun('black-friday');
+    const selected = { ...draft, id: '22222222-2222-4222-8222-222222222222', revision: 7, brief: { productName: 'Saved' } };
+    const release = Promise.withResolvers<void>();
+    let offline = phase === 'offline';
+    const created = vi.fn();
+    const writes: { runId: string; expectedRevision: number }[] = [];
+    const commands: string[] = [];
+    vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
+      const request = JSON.parse(String(init.body)).arguments.scenario;
+      commands.push(request.command);
+      const run = request.runId === selected.id ? selected : draft;
+      if (request.command === phase) await release.promise;
+      if (request.command === 'update_brief') {
+        if (offline || (phase === 'failed update' && commands.length === 2)) throw new TypeError('Offline');
+        writes.push(request);
+        if (request.expectedRevision !== run.revision) return Response.json({ error: 'SCENARIO_CONFLICT: stale' }, { status: 400 });
+        run.brief = { ...run.brief, ...request.brief };
+        run.revision++;
+      }
+      return Response.json({ run });
+    });
+    const { props } = createStepProps('black-friday', 'brief', { run: null });
+    const briefSaveRef: BriefSaveRef = { current: null };
+    let api!: UseScenarioRunResult;
+    function Editor({ runId }: { runId: string | null }) {
+      api = useScenarioRun({ scenarioId: 'black-friday', runId, active: true, locale: 'en', resumeLatest: false,
+        t: msg => msg, onRunCreated: created, onToast: vi.fn(), briefSaveRef });
+      return api.loading ? null : <BriefStep {...props} renderExportMenu={() => null} run={api.run} api={api} briefSaveRef={briefSaveRef} />;
+    }
+    const blank = phase === 'create';
+    const mounted = await mountStep(<Editor runId={blank ? null : draft.id} />);
+    const field = () => mounted.container.querySelector<HTMLInputElement>('#brief-black-friday-productName')!;
+    const type = (text: string) => act(async () => setFieldValue(field(), text));
+    try {
+      if (phase !== 'debounce' && phase !== 'refresh') {
+        await type('Initial');
+        await act(async () => { await vi.advanceTimersByTimeAsync(850); });
+        expect(commands.at(-1)).toBe(blank ? 'create' : 'update_brief');
+      }
+      const text = 'x'.repeat(length);
+      await type(text);
+      if (phase === 'refresh') {
+        draft.revision = 2;
+        await act(async () => { await api.refresh(); });
+      }
+      await mounted.rerender(<Editor runId={selected.id} />);
+      expect(field().value).toBe('Saved');
+      await act(async () => { release.resolve(); await vi.advanceTimersByTimeAsync(1000); });
+      expect(created).not.toHaveBeenCalled();
+      expect(api.run?.id).toBe(selected.id);
+      expect(field().value).toBe('Saved');
+      expect(selected.brief.productName).toBe('Saved');
+      if (!offline && phase !== 'refresh') expect(draft.brief.productName).toBe(text);
+      offline = false;
+      await mounted.rerender(<Editor runId={draft.id} />);
+      expect(field().value).toBe(text);
+      if (phase === 'refresh') {
+        expect(writes.map(write => write.expectedRevision)).toEqual([1]);
+        expect(draft.brief.productName).toBeUndefined();
+        return;
+      }
+      await act(async () => { await vi.advanceTimersByTimeAsync(850); });
+      expect(draft.brief.productName).toBe(text);
+      expect(writes.map(write => [write.runId, write.expectedRevision])).toEqual(writes.map((_, i) => [draft.id, i + 1]));
+    } finally {
+      await mounted.unmount();
+      setPrivateSwrIdentity(null);
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('retries the outgoing blank draft with its original create ID without replacing the selected run', async () => {
     vi.useFakeTimers();
     const draft = makeBaseRun('black-friday');
