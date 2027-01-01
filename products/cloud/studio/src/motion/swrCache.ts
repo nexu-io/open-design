@@ -27,6 +27,7 @@ const accountChangeListeners = new Set<() => void>();
 const privateCacheListeners = new Set<() => void>();
 const privateStorageListeners = new Set<(leavingAccount: boolean) => void>();
 let privateStorageEpoch = 0;
+let workspaceHydrationEpoch = -1;
 let privateAccountLeaveEpoch = 0;
 let observedLogout: string | null | undefined;
 let lastAccountChange: string | null = null;
@@ -60,6 +61,10 @@ export function getPrivateStorageEpoch(): number {
 export function getPrivateAccountLeaveEpoch(): number {
   getPrivateSwrIdentity();
   return privateAccountLeaveEpoch;
+}
+
+export function isWorkspaceHydration(epoch: number): boolean {
+  return epoch === privateStorageEpoch && epoch === workspaceHydrationEpoch && observedLogout === logoutRevision();
 }
 
 export function subscribePrivateStorageInvalidation(listener: (leavingAccount: boolean) => void): () => void {
@@ -275,6 +280,10 @@ export function setPrivateSwrIdentity(identity: PrivateIdentity, signedOut = fal
   // A scope that only disappears can be an expired session, so the caller has to confirm a sign-out.
   const leavingUser = signedOut
     || (currentScope !== null && nextScope !== null && extractPrivateScopeUserId(currentScope) !== nextUser);
+  // Record the exact boundary for upload Retry without relaxing any cache or leave invalidation.
+  if (!signedOut && nextUser && currentScope === `${nextUser}:default` && observedLogout === logoutRevision()) {
+    workspaceHydrationEpoch = privateStorageEpoch + 1;
+  }
   invalidatePrivateAccountCaches(false, true, currentScope !== null, wasVerified && currentScope !== null, nextUser, leavingUser);
   notifyPrivateIdentityChanged();
   return true;

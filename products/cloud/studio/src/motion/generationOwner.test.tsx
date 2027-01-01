@@ -23,7 +23,7 @@ const job = { id: 'accepted', state: 'queued' };
 const models = ['image', 'video'].map(modality => ({
   id: 'account:' + modality, provider: 'account', modelId: modality, modality, mode: 'text-to-' + modality, label: modality, source: 'live',
 }));
-const delivered = vi.fn(), failed = vi.fn();
+const delivered = vi.fn(), failed = vi.fn(), setDraft = vi.fn();
 let root: Root;
 let lookup: PromiseWithResolvers<void>, accepted: PromiseWithResolvers<void>;
 let actions: string[], owners: string[];
@@ -86,18 +86,22 @@ function verify(userId = 'first', workspaceId = 'personal') {
   bindChatAccount({ state: 'signed-in', userId, activeWorkspace: { id: workspaceId } } as Parameters<typeof bindChatAccount>[0]);
 }
 
-it.each(['image', 'video'] as const)('delivers one accepted %s job through the initial account summary', async modality => {
+async function renderAsset(modality: 'image' | 'video') {
   await act(async () => root.render(<I18nProvider initialLocale="en">
     <WorkspaceChromeContext.Provider value={{} as WorkspaceChrome}>
       <AssetComposer active draft={{ modality, model: 'account:' + modality, prompt: 'Forest', references: [] }}
-        setDraft={vi.fn()} agentReferences={[]} setAgentReferences={vi.fn()} jobs={[]} mode="direct" onMode={vi.fn()}
+        setDraft={setDraft} agentReferences={[]} setAgentReferences={vi.fn()} jobs={[]} mode="direct" onMode={vi.fn()}
         taskIds={{}} history={{ tasks: [], loading: false, onRetry: vi.fn(), onSelect: vi.fn() }} selectingTask={false}
         onNew={vi.fn()} onChatChanged={vi.fn()} onChatStarted={vi.fn()} onCancel={vi.fn()} onView={vi.fn()}
         onReference={vi.fn()} onCreated={delivered} onError={failed} onClose={vi.fn()} />
     </WorkspaceChromeContext.Provider>
   </I18nProvider>));
+  return document.querySelector<HTMLButtonElement>('.om-creation-submit-button')!;
+}
+
+it.each(['image', 'video'] as const)('delivers one accepted %s job through the initial account summary', async modality => {
+  const submit = await renderAsset(modality);
   expect(getPrivateSwrIdentity()).toBeNull();
-  const submit = document.querySelector<HTMLButtonElement>('.om-creation-submit-button')!;
   expect(submit.disabled).toBe(false);
   await act(async () => submit.click());
   expect(actions).toEqual([]);
@@ -109,22 +113,73 @@ it.each(['image', 'video'] as const)('delivers one accepted %s job through the i
   expect(failed).not.toHaveBeenCalled();
 });
 
-it('delivers one Home sound job through the initial account summary', async () => {
+async function renderSound(home: boolean) {
   const studio = makeStudio('music', accountMusic.id);
-  studio.homeMediaControls = { mode: 'Audio generation', feature: 'music', scrollRef: { current: null } };
+  if (home) studio.homeMediaControls = { mode: 'Audio generation', feature: 'music', scrollRef: { current: null } };
   await act(async () => root.render(<I18nProvider initialLocale="en">
     <WorkspaceChromeContext.Provider value={{} as WorkspaceChrome}>
       <HomeSoundComposer active studio={studio} draft={{ modality: 'audio', prompt: 'Forest', references: [] }}
-        setDraft={vi.fn()} onCreated={delivered} onError={failed} onPickReference={vi.fn()} onUploadReference={vi.fn()} />
+        setDraft={setDraft} onCreated={delivered} onError={failed} onPickReference={vi.fn()} onUploadReference={vi.fn()} />
     </WorkspaceChromeContext.Provider>
   </I18nProvider>));
-  await act(async () => document.querySelector<HTMLButtonElement>('.om-dock-actions button')!.click());
+  return document.querySelector<HTMLButtonElement>(home ? '.om-dock-actions button' : '.om-creation-submit-button')!;
+}
+
+it('delivers one Home sound job through the initial account summary', async () => {
+  const submit = await renderSound(true);
+  await act(async () => submit.click());
   await act(async () => lookup.resolve());
   await act(async () => accepted.resolve());
   expect(getPrivateSwrIdentity()).toBe('first:personal');
   expect(owners).toEqual(['first:personal']);
   expect(delivered).toHaveBeenCalledExactlyOnceWith(job);
   expect(failed).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['image', 'second', 'personal'], ['video', 'first', 'team'], ['sound', 'second', 'personal'], ['Home sound', 'first', 'team'],
+] as const)('keeps the %s prompt for a fresh click if the first owner arrives during a failed lookup', async (kind, user, workspace) => {
+  const submit = kind === 'image' || kind === 'video' ? await renderAsset(kind) : await renderSound(kind === 'Home sound');
+  expect(getPrivateSwrIdentity()).toBeNull();
+  setDraft.mockClear();
+  await act(async () => submit.click());
+  await act(async () => verify(user, workspace));
+  await act(async () => lookup.reject(new TypeError('Offline')));
+  expect(actions).toEqual([]);
+  expect(failed).toHaveBeenCalledOnce();
+  expect(setDraft).not.toHaveBeenCalled();
+  expect(submit.disabled).toBe(false);
+  expect(document.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.value).toBe('Forest');
+  await act(async () => submit.click());
+  await act(async () => accepted.resolve());
+  expect(owners).toEqual([user + ':' + workspace]);
+  expect(delivered).toHaveBeenCalledOnce();
+});
+
+it('generates once if the page confirms the exact private identity present before a failed lookup', async () => {
+  setPrivateSwrIdentity({ userId: 'first', workspaceId: 'personal' });
+  const submit = await renderAsset('image');
+  await act(async () => submit.click());
+  await act(async () => verify());
+  await act(async () => lookup.reject(new TypeError('Offline')));
+  await act(async () => accepted.resolve());
+  expect(owners).toEqual(['first:personal']);
+  expect(delivered).toHaveBeenCalledExactlyOnceWith(job);
+  expect(failed).not.toHaveBeenCalled();
+});
+
+it('does not generate after signing out during a failed lookup', async () => {
+  const submit = await renderAsset('image');
+  await act(async () => submit.click());
+  await act(async () => {
+    verify();
+    bindChatAccount(null);
+    dispatchPrivateAccountChanged(true);
+    lookup.reject(new TypeError('Offline'));
+  });
+  expect(actions).toEqual([]);
+  expect(submit.disabled).toBe(false);
+  expect(document.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.value).toBe('Forest');
 });
 
 it.each(['different first owner', 'account', 'workspace', 'sign-out', 'missed logout', 'logout during verification'])('rejects a late asset response after %s', async change => {
@@ -199,14 +254,20 @@ it.each(['same owner', 'Stop', 'account', 'workspace', 'unmount', 'game change']
   } else expect(delivered).not.toHaveBeenCalled();
 });
 
-it.each(['eligibility', 'generation', 'polling', 'balance refresh'])('applies one drawing across an account update during %s', async phase => {
+it.each(['eligibility', 'delayed binding', 'generation', 'polling', 'balance refresh'])('applies one drawing across an account update during %s', async phase => {
   if (phase === 'balance refresh') verify();
   const pending = Promise.withResolvers<void>();
-  if (phase === 'eligibility') catalog = pending.promise;
+  if (phase === 'eligibility' || phase === 'delayed binding') catalog = pending.promise;
   if (phase === 'polling') status = pending.promise;
   mockCanvas();
   await draw();
   await act(async () => lookup.resolve());
+  if (phase === 'delayed binding') {
+    await act(async () => { setPrivateSwrIdentity({ userId: 'first', workspaceId: 'personal' }); });
+    await act(async () => pending.resolve());
+    expect(actions).toEqual([]);
+    await act(async () => verify());
+  }
   if (phase === 'eligibility') {
     await act(async () => verify());
     await act(async () => pending.resolve());
@@ -225,6 +286,25 @@ it.each(['eligibility', 'generation', 'polling', 'balance refresh'])('applies on
   expect(delivered).toHaveBeenCalledOnce();
   expect(actions).toEqual(['generate', 'status']);
   expect(delivered).toHaveBeenCalledWith(expect.objectContaining({ hero: 'data:image/png;base64,AAAA' }));
+});
+
+it.each(['Stop', 'game change', 'unmount', 'account', 'workspace'])('cancels verification during eligibility on %s', async change => {
+  const pending = Promise.withResolvers<void>();
+  catalog = pending.promise;
+  await draw();
+  await act(async () => lookup.resolve());
+  await act(async () => { setPrivateSwrIdentity({ userId: 'first', workspaceId: 'personal' }); });
+  await act(async () => {
+    if (change === 'Stop') button('cancel').click();
+    if (change === 'game change') root.render(picker('another-game'));
+    if (change === 'unmount') root.render(null);
+    if (change === 'account') verify('second');
+    if (change === 'workspace') verify('first', 'team');
+  });
+  if (change !== 'unmount') expect(button('generate').disabled).toBe(false);
+  await act(async () => verify());
+  await act(async () => pending.resolve());
+  expect(actions).toEqual([]);
 });
 
 it.each(['Stop', 'game change', 'unmount', 'different first owner', 'sign-out'])('does not send a drawing after %s during owner lookup', async change => {

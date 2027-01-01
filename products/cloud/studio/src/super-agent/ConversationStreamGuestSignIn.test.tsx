@@ -1355,7 +1355,7 @@ it.each(['text', 'mode', 'attachment', 'template', 'unchanged'])('checks %s whil
   }
 });
 
-it('uploads the original three files once when Retry failed is clicked after an offline account lookup', async () => {
+it.each(['during lookup', 'once', 'three times'])('uploads the original three files only on Retry after the account refreshes %s', async refresh => {
   const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
   resetAccountSummaryCacheForTest();
   cloudState.guest = false;
@@ -1366,8 +1366,14 @@ it('uploads the original three files once when Retry failed is clicked after an 
   });
   const files = ['one', 'two', 'three'].map(name => new File([name], name));
   const uploads: RequestInit[] = [];
+  const bind = () => bindChatAccount({
+    state: 'signed-in', userId: 'first', activeWorkspace: { id: 'shared' },
+  } as Parameters<typeof bindChatAccount>[0]);
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
-    if (String(url).includes('/account/summary')) throw new TypeError('Offline');
+    if (String(url).includes('/account/summary')) {
+      if (refresh === 'during lookup') bind();
+      throw new TypeError('Offline');
+    }
     if (!String(url).endsWith('/super-agent/uploads')) return Response.json({ items: [] });
     uploads.push(init);
     const title = new Headers(init.headers).get('x-file-name');
@@ -1379,9 +1385,11 @@ it('uploads the original three files once when Retry failed is clicked after an 
   Object.defineProperty(input, 'files', { value: files });
   await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
   expect(container!.querySelectorAll('.om-sa-upload-status-item-retry')).toHaveLength(3);
-  await act(async () => bindChatAccount({
-    state: 'signed-in', userId: 'first', activeWorkspace: { id: 'shared' },
-  } as Parameters<typeof bindChatAccount>[0]));
+  if (refresh !== 'during lookup') await act(async () => bind());
+  if (refresh === 'three times') {
+    await act(async () => bind());
+    await act(async () => bind());
+  }
   expect(uploads).toHaveLength(0);
   await act(async () => container!.querySelector<HTMLButtonElement>('.om-sa-upload-status-retry')!.click());
   expect(uploads).toHaveLength(3);

@@ -1,11 +1,14 @@
 import { captureChatSubmission as capture, owners } from './chatOwnerBinding';
-import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch } from './swrCache';
+import {
+  getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity,
+  isCurrentPrivateStorageEpoch, isWorkspaceHydration, logoutRevision,
+} from './swrCache';
 import type { ChatOwner, ChatSubmission } from '../../../shared/chat-submission';
 import type { CloudAccountSummary } from './cloudAccountTypes';
 
 type OwnerHint = Partial<ChatOwner> & { incompleteScope?: string; changed?: boolean };
 
-async function resolveOwner(known: OwnerHint, observed?: () => ChatOwner | undefined, refresh = false) {
+async function resolveOwner(known: OwnerHint, fallback?: (refreshed?: ChatOwner) => ChatOwner | undefined, refresh = false) {
   const { readHostedAccountSummary } = await import('./AccountSettings');
   const read = async () => {
     const account = await readHostedAccountSummary(false, !refresh);
@@ -27,14 +30,15 @@ async function resolveOwner(known: OwnerHint, observed?: () => ChatOwner | undef
   try {
     return await read();
   } catch {
-    // Auto-send cannot borrow a page identity published after the click.
-    if (!observed) return;
-    // A retry can refresh the account cache, but cannot prove who clicked before the failure.
-    const original = observed();
-    await read().catch(() => {
+    if (!fallback) return;
+    let refreshed;
+    try {
+      refreshed = await read();
+    } catch {
       console.warn('Could not refresh the account after a failed chat identity read');
-    });
-    return original;
+      return fallback();
+    }
+    return refreshed && fallback(refreshed);
   }
 }
 
@@ -63,27 +67,48 @@ export type StudioSubmission = ChatSubmission & { retryOwner?: () => Promise<Cha
 
 function captureSubmission(observeOnly: boolean, handoff: boolean) {
   const known: OwnerHint = {};
-  const submission: StudioSubmission | undefined = capture(observeOnly, observed =>
-    resolveOwner(known, handoff ? undefined : observed));
+  const submission: StudioSubmission | undefined = capture(observeOnly, () =>
+    resolveOwner(known, handoff ? undefined : fallback));
   if (!submission?.initial) return submission;
+
+  const { binding, session } = submission;
+  const storage = getPrivateStorageEpoch();
+  const leave = getPrivateAccountLeaveEpoch();
+  const identity = getPrivateSwrIdentity();
+  const logout = logoutRevision();
+  const stillBound = () => {
+    const page = capture(true);
+    return page?.session === session && page?.binding === binding;
+  };
+
+  // The first bind mutates the click's binding. It can only confirm an identity
+  // already present at the click, never supply a missing one after a failed read.
+  function fallback(refreshed?: ChatOwner) {
+    const owner = binding.owner ?? refreshed;
+    if (!owner?.workspace || !stillBound() || !isCurrentPrivateStorageEpoch(storage) || logout !== logoutRevision()) return;
+    if (identity !== `${owner.user}:${owner.workspace}` || owner.workspace === 'default') return;
+    if (refreshed && (refreshed.user !== owner.user || refreshed.workspace !== owner.workspace)) return;
+    return owner;
+  }
 
   // Only a manual upload retry may complete a cold lookup. Keep the selection's
   // lifetime and any partial identity, even if the page has since hydrated.
-  const { binding, session } = submission;
-  const leave = getPrivateAccountLeaveEpoch();
-  const identity = getPrivateSwrIdentity();
   submission.retryOwner = async () => {
     if (known.changed) return;
     const owner = binding.owner ?? await resolveOwner(known, undefined, true);
-    const page = capture(true);
-    if (!owner || page?.session !== session || page?.binding !== binding) return;
-    if (leave !== getPrivateAccountLeaveEpoch() || !isCurrentPrivateStorageEpoch(getPrivateStorageEpoch())) return;
+    if (!owner || !stillBound() || !isCurrentPrivateStorageEpoch(getPrivateStorageEpoch())) return;
     const matches = (hint: Partial<ChatOwner>) =>
       (!hint.user || hint.user === owner.user) && (!hint.workspace || hint.workspace === owner.workspace);
     if (!matches(known) || (binding.owner && !matches(binding.owner))) return;
     const scope = `${owner.user}:${owner.workspace}`;
     const current = getPrivateSwrIdentity();
-    if (identity && identity !== scope) return;
+    // Only the first transition from this user's placeholder to a real workspace
+    // may cross a leave epoch. A different workspace and back must still fail.
+    const placeholder = `${owner.user}:default`;
+    const departures = getPrivateAccountLeaveEpoch() - leave;
+    const hydrated = current === scope && (!identity || identity === placeholder)
+      && departures <= 1 && isWorkspaceHydration(storage + (identity ? 1 : 2));
+    if (!hydrated && (departures || logout !== logoutRevision() || (identity && identity !== scope))) return;
     if (current && current !== scope && current !== known.incompleteScope) return;
     return owner;
   };
