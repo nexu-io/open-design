@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ScenarioBriefField } from '../../../shared/scenarios';
 import { ScenarioApiError } from './scenarioClient';
 import type { BriefEdit, BriefSaveRef, ScenarioRunApi } from './stepContract';
@@ -19,15 +19,27 @@ export function cleanBriefForSave(fields: readonly ScenarioBriefField[], values:
   return cleaned;
 }
 
+function sameValue(a: string | string[] | undefined, b: string | string[] | undefined) {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+export function briefChanged(edit: BriefEdit, original: BriefValues, latest: BriefValues, patch: BriefValues) {
+  return Object.keys(patch).some(id => {
+    const base = id in edit.values && id in edit.base ? edit.base[id] : original[id];
+    return !sameValue(latest[id], base) && !sameValue(latest[id], patch[id]);
+  });
+}
+
 export function useBriefAutosave(
   fields: readonly ScenarioBriefField[],
-  { mutate, revision, edits }: ScenarioRunApi,
+  { mutate, run, edits }: ScenarioRunApi,
   briefSaveRef?: BriefSaveRef,
 ) {
-  const local = useRef<BriefEdit>({ values: {} });
+  const local = useRef<BriefEdit>({ values: {}, base: {} });
+  const [failed, setFailed] = useState(false);
   const edit = edits?.brief ?? local.current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flushBrief = useCallback(() => {
+  const flushBrief = useCallback((explicit = true) => {
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
@@ -35,52 +47,65 @@ export function useBriefAutosave(
     if (edit.pending) return edit.pending;
     if (!Object.keys(edit.values).length) return Promise.resolve(undefined);
 
+    if (edit.conflict) {
+      if (!explicit) return Promise.reject(edit.conflict);
+      for (const id of Object.keys(edit.values)) edit.base[id] = run?.brief[id];
+      edit.conflict = undefined;
+    }
     const save = async () => {
       let savedRunId: string | undefined;
       while (true) {
         const dirty = fields.filter(field => field.id in edit.values);
         if (!dirty.length) break;
         const patch = cleanBriefForSave(dirty, edit.values);
-        const result = await mutate('brief-autosave', 'update_brief', {
-          brief: patch,
-          ...(edit.revision === undefined ? {} : { expectedRevision: edit.revision }),
-        });
+        const result = await mutate('brief-autosave', 'update_brief', { brief: patch });
         savedRunId = result?.run?.id ?? savedRunId;
         const current = cleanBriefForSave(dirty, edit.values);
         for (const { id } of dirty) {
-          if (JSON.stringify(current[id]) === JSON.stringify(patch[id])) delete edit.values[id];
+          if (sameValue(current[id], patch[id])) {
+            delete edit.values[id];
+            delete edit.base[id];
+          } else {
+            // Text typed during this write starts from the value we just saved.
+            edit.base[id] = patch[id];
+          }
         }
-        // Only our own accepted write advances the base of edits made during the save.
-        edit.revision = Object.keys(edit.values).length ? result.run.revision : undefined;
       }
+      setFailed(false);
       return savedRunId;
     };
     edit.pending = save().catch(error => {
-      if (error instanceof ScenarioApiError && error.code === 'SCENARIO_CONFLICT') edit.conflicted = true;
+      if (error instanceof ScenarioApiError && error.code === 'SCENARIO_CONFLICT') edit.conflict = error;
+      setFailed(true);
       throw error;
     }).finally(() => { edit.pending = undefined; });
     return edit.pending;
-  }, [edit, fields, mutate]);
+  }, [edit, fields, mutate, run]);
 
   const flushInBackground = useCallback(() => {
-    void flushBrief().catch(() => {
+    void flushBrief(false).catch(() => {
       // Keep failed edits dirty so the next save can retry them.
     });
   }, [flushBrief]);
 
   const scheduleAutosave = useCallback((patch: BriefValues) => {
-    if (!Object.keys(edit.values).length || edit.conflicted) {
-      edit.revision = revision;
-      edit.conflicted = false;
+    for (const id of Object.keys(patch)) {
+      // A refresh can confirm a write whose response never arrived.
+      if (!(id in edit.values) || edit.conflict || sameValue(run?.brief[id], edit.values[id])) {
+        if (run) edit.base[id] = run.brief[id];
+        else delete edit.base[id];
+      }
     }
+    edit.conflict = undefined;
+    setFailed(false);
     Object.assign(edit.values, patch);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flushInBackground, AUTOSAVE_DELAY_MS);
-  }, [edit, flushInBackground, revision]);
+  }, [edit, flushInBackground, run]);
 
   useEffect(() => {
     if (!briefSaveRef) return;
-    briefSaveRef.current = () => edit.pending ?? (Object.keys(edit.values).length ? flushBrief() : undefined);
+    briefSaveRef.current = () => edit.pending ?? (Object.keys(edit.values).length ? flushBrief(false) : undefined);
     return () => { briefSaveRef.current = null; };
   }, [briefSaveRef, edit, flushBrief]);
 
@@ -92,5 +117,5 @@ export function useBriefAutosave(
     return () => background.current();
   }, [edit]);
 
-  return { edit, flushBrief, flushInBackground, scheduleAutosave };
+  return { edit, failed: failed || Boolean(edit.conflict), flushBrief, flushInBackground, scheduleAutosave };
 }

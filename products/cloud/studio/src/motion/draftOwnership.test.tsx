@@ -59,7 +59,13 @@ it('prevents pending draft reads, replacement and removal during verification', 
   expect(readAuthPendingDraft()).toEqual(saved);
 });
 
-it.each(['same owner', 'different user', 'signed out', 'guest sign-in'])('isolates Skills during the first account lookup (%s)', async result => {
+it.each([
+  ['same owner', owner],
+  ['different workspace', { ...owner, workspaceId: 'two' }],
+  ['different user', other],
+  ['signed out', null],
+  ['guest sign-in', owner],
+] as const)('isolates Skills during the first account lookup (%s)', async (result, identity) => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const root = createRoot(document.createElement('div'));
   const storageArea = safeLocalStorage()!;
@@ -81,7 +87,7 @@ it.each(['same owner', 'different user', 'signed out', 'guest sign-in'])('isolat
       reference: { assetId: 'asset', versionId: 'version', label: 'Vase' } } as const;
     skillBriefs.current.set('skill', draft);
     await act(async () => {
-      lookup.resolve(result === 'different user' ? other : result === 'signed out' ? null : owner);
+      lookup.resolve(identity);
       await ready;
     });
     expect(boundary.ownerEpoch).toBe(ownerEpoch);

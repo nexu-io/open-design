@@ -11,7 +11,7 @@ import type { ScenarioRunApi } from './stepContract';
 import { clearAdsStudioSeed, saveRunVisualSeed, setAdsStudioSeed } from './adsStudioSeed';
 import { parseQuickProductUrl } from './studioShowcaseData';
 import { restoredStudioStyle } from './studioBriefState';
-import { saveProduct } from './productLibrary';
+import { saveProduct, type StudioProduct } from './productLibrary';
 import { scenarioStudio } from './scenarioStudios';
 
 vi.mock('./adsTracking', () => ({ reportAdsClick: vi.fn(), reportAdsReferenceUpload: vi.fn() }));
@@ -162,16 +162,17 @@ describe('Studio source and style persistence', () => {
     const newPool = vi.fn(async () => []);
     saveProduct({ id: 'replacement', name: 'Replacement', description: '', url: '', createdAt: 1,
       images: [{ assetId: 'a', versionId: 'v', name: 'Photo' }] });
-    function show(current: ScenarioRun, add: typeof oldPool) {
+    function show(current: ScenarioRun, add: typeof oldPool, product?: StudioProduct) {
+      const edits = { brief: { values: {}, base: {} }, product, steps: {}, labels: new Map() };
       root.render(<I18nProvider initialLocale="en"><ScenarioStudioView scenario={scenario} run={current}
-        api={{ ...api, ensureRun: async () => current }} toast={toast} poolItems={[]}
+        api={{ ...api, edits, ensureRun: async () => current }} toast={toast} poolItems={[]}
         onAddPoolItems={add} onRemovePoolItem={remove} onCreateProductDraft={createDraft}
         onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onCopyAgentPrompt={vi.fn()}
         onExportBundle={vi.fn()} exportingBundle={false} onOpenMcp={vi.fn()} /></I18nProvider>);
     }
-    createDraft.mockImplementationOnce(async brief => {
+    createDraft.mockImplementationOnce(async (brief, product) => {
       const created = fixture('replacement', brief);
-      show(created, newPool);
+      show(created, newPool, product);
       return created;
     });
     await act(async () => show(original, oldPool));

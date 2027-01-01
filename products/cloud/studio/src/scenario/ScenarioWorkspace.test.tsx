@@ -13,6 +13,7 @@ import { clearAdsStudioSeed, peekAdsStudioSeed, saveRunVisualSeed, setAdsStudioS
 import { IterationHistory } from './IterationHistory';
 import { ScenarioHub } from './ScenarioHub';
 import { buildShowcaseSlides } from './ScenarioStage';
+import { saveProduct } from './productLibrary';
 import { ScenarioWorkspace } from './ScenarioWorkspace';
 import { clearScenarioListCache } from './scenarioClient';
 
@@ -84,6 +85,36 @@ afterEach(() => {
 });
 
 describe('ScenarioWorkspace', () => {
+  it('adds replacement photos to the new draft when its route arrives after creation', async () => {
+    saveProduct({ id: 'replacement', name: 'Replacement', description: '', url: '', createdAt: 1,
+      images: [{ assetId: ITER_2, versionId: ITER_3, name: 'Photo' }] });
+    const original = makeRun();
+    const created = makeRun({ id: ITER_1, brief: { productName: 'Replacement' } });
+    const additions: unknown[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const request = JSON.parse(String(init?.body ?? '{}')).arguments?.scenario;
+      if (request?.command === 'list') return jsonResponse({ runs: [], nextOffset: null });
+      if (request?.command === 'add_pool') additions.push(request);
+      return jsonResponse({ run: request?.command === 'create' || request?.runId === created.id ? created : original });
+    });
+    const onRoute = vi.fn();
+    const open = (runId: string) => act(async () => {
+      root.render(<I18nProvider initialLocale="en"><ScenarioWorkspace scenarioId="black-friday" runId={runId} stepId={null} active
+        onRoute={onRoute} onExplore={vi.fn()} onOpenHub={vi.fn()} onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn(async () => true)}
+        onOpenModelHub={vi.fn()} onOpenBlackFriday={vi.fn()} onOpenTemplateLibrary={vi.fn()} onOpenStudioScene={vi.fn()} onOpenProviders={vi.fn()} onOpenMcp={vi.fn()} /></I18nProvider>);
+    });
+    await open(original.id);
+    await act(async () => container.querySelector<HTMLButtonElement>('[data-product-state=empty]')!.click());
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-product-item=replacement]')!.click());
+    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Keep old draft & create new')!.click());
+    expect(onRoute).toHaveBeenCalledWith({ run: created.id }, false);
+    expect(container.querySelector('[data-product-state]')).toBeNull();
+    await open(created.id);
+    expect(additions).toEqual([expect.objectContaining({ runId: created.id, items: [
+      expect.objectContaining({ ref: { type: 'asset', assetId: ITER_2, versionId: ITER_3 } }),
+    ] })]);
+  });
+
   it('renders Black Friday steps in order, updates route on stepper click, exports bundle on Export all click, and renders toasts in feedback layer', async () => {
     const run = makeRun();
     const commands: string[] = [];

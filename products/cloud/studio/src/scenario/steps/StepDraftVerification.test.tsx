@@ -159,7 +159,7 @@ describe.each(['pending', 'failed'])('switching runs with a %s write', timing =>
     const Step = stepId === 'brief' ? BriefStep : stepId === 'social' ? SocialPackStep : MediaStep;
     const release = Promise.withResolvers<void>();
     if (timing === 'failed') release.resolve();
-    const writes: unknown[] = [];
+    const writes: { requestId: string }[] = [];
     vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
       const request = JSON.parse(String(init.body)).arguments.scenario;
       if (request.command === 'get') return Response.json({ run: { ...run, id: request.runId } });
@@ -195,7 +195,13 @@ describe.each(['pending', 'failed'])('switching runs with a %s write', timing =>
       await openField();
       expect(field().value).toBe('Unsent');
       await save();
-      expect(writes).toEqual([writes[0], writes[0]]);
+      expect(writes).toHaveLength(2);
+      if (action === 'blur') {
+        expect(writes[1].requestId).not.toBe(writes[0].requestId);
+        expect(writes[1]).toEqual({ ...writes[0], requestId: expect.any(String) });
+      } else {
+        expect(writes[1]).toEqual(writes[0]);
+      }
     } finally {
       await mounted.unmount();
     }

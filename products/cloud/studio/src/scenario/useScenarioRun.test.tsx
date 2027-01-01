@@ -284,7 +284,7 @@ describe('useScenarioRun', () => {
   it.each([
     'add_iteration', 'update_step', 'create_page', 'embed_image', 'link_design', 'create_motion', 'link_motion',
     'add_pool', 'update_pool', 'remove_pool', 'update_run', 'update_brief', 'cancel', 'promote', 'generate',
-  ] as const)('replays the original %s receipt after a lost response and refresh', async command => {
+  ] as const)('uses the correct %s request after a lost response and refresh', async command => {
     const run = makeRun();
     const writes: Record<string, unknown>[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
@@ -310,8 +310,14 @@ describe('useScenarioRun', () => {
     await act(async () => { await latest.refresh(); });
     await act(async () => { await save(); });
     expect(writes[0]).toMatchObject({ expectedRevision: 1, requestId: expect.stringMatching(/^mut-/) });
-    expect(writes[1]).toEqual(writes[0]);
-    expect(run.revision).toBe(2);
+    if (['update_step', 'update_pool', 'remove_pool', 'update_run', 'update_brief', 'cancel', 'promote'].includes(command)) {
+      expect(writes[1].requestId).not.toBe(writes[0].requestId);
+      expect(writes[1].expectedRevision).toBe(2);
+      expect(run.revision).toBe(3);
+    } else {
+      expect(writes[1]).toEqual(writes[0]);
+      expect(run.revision).toBe(2);
+    }
   });
 
   it('keeps an unresolved generation when a different prompt conflicts', async () => {
@@ -399,8 +405,30 @@ describe('useScenarioRun', () => {
     expect(saves[1].requestId).not.toBe(saves[0].requestId);
   });
 
-  it('loads a saved run again after a visit to a blank draft', async () => {
-    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse({ run: makeRun() }));
+  it.each(['create', 'export'])('reuses an unresolved %s request for the same input', async command => {
+    const requests: unknown[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const request = parsePhase1Call(init);
+      if (request.command === 'get') return jsonResponse({ run: makeRun() });
+      requests.push(request);
+      if (requests.length === 1) throw new TypeError('Response lost');
+      return jsonResponse({ run: makeRun({ id: RUN_ID_2 }) });
+    });
+    let latest!: UseScenarioRunResult;
+    renderHook({ scenarioId: 'black-friday', runId: RUN_ID_1, active: true, locale: 'en',
+      t: msg => msg, onRunCreated: vi.fn(), onToast: vi.fn() }, value => { latest = value; });
+    await act(async () => {});
+    const submit = () => command === 'create' ? latest.startNewRun() : latest.mutate('export-bundle', 'export', {});
+    await act(async () => { await expect(submit()).rejects.toThrow('Response lost'); });
+    await act(async () => { await submit(); });
+    expect(requests).toEqual([requests[0], requests[0]]);
+  });
+
+  it('reads a saved run again after visiting a blank draft without replacing a newer revision', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const { command } = parsePhase1Call(init);
+      return jsonResponse({ run: makeRun({ revision: command === 'get' ? 1 : 2 }) });
+    });
     let latest!: UseScenarioRunResult;
     const stable = { t: (msg: string) => msg, onRunCreated: vi.fn(), onToast: vi.fn() };
     function Harness({ runId }: { runId: string | null }) {
@@ -410,11 +438,17 @@ describe('useScenarioRun', () => {
     const open = (runId: string | null) => act(async () => { root.render(<Harness runId={runId} />); });
     await open(RUN_ID_1);
     expect(latest.run?.id).toBe(RUN_ID_1);
+    const saved = latest;
+    await act(async () => { await latest.mutate('rename', 'update_run', { changes: { title: 'New' } }); });
     await open(null);
     expect(latest.run).toBeNull();
+    expect(latest.edits).not.toBe(saved.edits);
+    expect(saved.isSelected()).toBe(false);
     await open(RUN_ID_1);
-    expect(latest).toMatchObject({ run: { id: RUN_ID_1 }, loading: false });
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(saved.isSelected()).toBe(true);
+    expect(latest.edits).toBe(saved.edits);
+    expect(latest).toMatchObject({ run: { id: RUN_ID_1, revision: 2 }, loading: false });
+    expect(fetch.mock.calls.map(([, init]) => parsePhase1Call(init).command)).toEqual(['get', 'update_run', 'get']);
   });
 
   it('surfaces a newly failed media job once without repeating the toast on refresh', async () => {

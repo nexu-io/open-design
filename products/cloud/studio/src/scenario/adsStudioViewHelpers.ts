@@ -36,8 +36,6 @@ export function stepOutputs(
   return { items: shown, posts: ordered, scripts: ordered.length ? [] : scripts };
 }
 
-export const AUTOSAVE_DELAY_MS = 800;
-
 export const STYLE_VISUAL_META: Record<string, { thumb: string }> = {
   'bf-bold': { thumb: curatedAdArtwork.kineticSneakerImg },
   'bf-luxury': { thumb: curatedAdArtwork.ambrePerfumeImg },
