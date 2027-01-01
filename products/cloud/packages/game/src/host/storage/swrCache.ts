@@ -45,6 +45,7 @@ export function installCache(account: GameHost["account"], signal: AbortSignal) 
 
 // Game receives the resolved owner directly from the shell, without Studio's verification phase.
 export const isVerifyingPrivateOwner = () => false;
+export const waitForPrivateOwnerVerification = () => Promise.resolve();
 export const getPrivateAccountLeaveEpoch = () => accountLeaveEpoch;
 export const getPrivateCacheEpoch = () => epoch;
 // Mounted cache invalidation only happens on owner changes and mount boundaries.

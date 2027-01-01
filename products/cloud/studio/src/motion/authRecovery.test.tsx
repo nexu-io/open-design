@@ -134,6 +134,52 @@ describe('authRecovery (A01 / A03)', () => {
     });
   });
 
+  it.each(['before expiry', 'timer fires', 'late click'])('respects the stored draft deadline (%s)', async scenario => {
+    vi.useFakeTimers();
+    try {
+      const draft = saveAuthPendingDraft({ action: 'create_project', instruction: 'Saved project' });
+      const resume = vi.fn(() => true);
+      vi.setSystemTime(draft.savedAt + PENDING_DRAFT_TTL_MS - 1);
+      await act(async () => root.render(
+        <I18nProvider initialLocale="en"><AuthRecoveryNotice onResumePendingDraft={resume} /></I18nProvider>,
+      ));
+      const button = host.querySelector<HTMLButtonElement>('[data-kind="pending_draft"] button')!;
+      expect(button.textContent).toContain('Continue');
+      if (scenario === 'timer fires') {
+        await act(async () => vi.advanceTimersByTimeAsync(1));
+      } else {
+        if (scenario === 'late click') vi.setSystemTime(draft.savedAt + PENDING_DRAFT_TTL_MS + 1);
+        await act(async () => { button.click(); button.click(); });
+      }
+      if (scenario === 'before expiry') expect(resume).toHaveBeenCalledExactlyOnceWith(draft);
+      else expect(resume).not.toHaveBeenCalled();
+      expect(host.querySelector('[data-kind="pending_draft"]')).toBeNull();
+      expect(safeSessionStorage()!.getItem(AUTH_PENDING_DRAFT_KEY)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['Continue', 'Dismiss'])('hides a stale notice on %s without deleting a newer draft', async action => {
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'w' });
+    try {
+      const draft = saveAuthPendingDraft({ action: 'create_project' }, 'first:w');
+      const resume = vi.fn(() => true);
+      await act(async () => root.render(
+        <I18nProvider initialLocale="en"><AuthRecoveryNotice onResumePendingDraft={resume} /></I18nProvider>,
+      ));
+      const button = [...host.querySelectorAll('button')].find(b => b.textContent === action)!;
+      const replacement = JSON.stringify({ ...draft, idempotencyKey: 'new', recoveryOwner: 'first:w' });
+      safeSessionStorage()!.setItem(AUTH_PENDING_DRAFT_KEY, replacement);
+      await act(async () => button.click());
+      expect(resume).not.toHaveBeenCalled();
+      expect(host.querySelector('[data-kind="pending_draft"]')).toBeNull();
+      expect(safeSessionStorage()!.getItem(AUTH_PENDING_DRAFT_KEY)).toBe(replacement);
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
+  });
+
   it('classifies 401 auth_required and 503 auth_unavailable distinctly', () => {
     expect(classifyAuthHttpError(401, { code: 'UNAUTHORIZED', errorCode: 'auth_required' })?.kind).toBe('auth_required');
     expect(classifyAuthHttpError(503, { code: 'AUTH_UNAVAILABLE', errorCode: 'auth_unavailable' })?.kind).toBe('auth_unavailable');

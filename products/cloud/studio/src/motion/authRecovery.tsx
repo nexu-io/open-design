@@ -92,14 +92,17 @@ export function AuthRecoveryNotice({
     return draft;
   });
   const pendingDraft = recovery ? storedDraft : opening?.draft ?? storedDraft;
-  const openingDeadline = opening ? opening.draft.savedAt + PENDING_DRAFT_TTL_MS : null;
   useEffect(() => {
-    if (openingDeadline === null || !onDismissOpening) return;
-    const remaining = openingDeadline - Date.now();
-    if (remaining <= 0) return onDismissOpening();
-    const timer = window.setTimeout(onDismissOpening, remaining);
+    const draft = opening?.draft ?? storedDraft;
+    if (!draft || draft.autoResume) return;
+    // Re-read storage so an old timer cannot discard a replacement draft.
+    const expire = opening ? onDismissOpening : () => setPendingDraft(readAuthPendingDraft());
+    if (!expire) return;
+    const remaining = draft.savedAt + PENDING_DRAFT_TTL_MS - Date.now();
+    if (remaining <= 0) return expire();
+    const timer = window.setTimeout(expire, remaining);
     return () => window.clearTimeout(timer);
-  }, [openingDeadline, onDismissOpening]);
+  }, [opening, storedDraft, onDismissOpening]);
   const submitting = useRef(false);
   const [resuming, setResuming] = useState(false);
 
@@ -211,16 +214,17 @@ export function AuthRecoveryNotice({
 
   const handleResumeDraft = useCallback(async () => {
     if (!pendingDraft || submitting.current || !matchesAuthReturnPath(pendingDraft.returnTo)) return;
-    // Background timers can run late. Check the deadline again before any write.
-    if ((openingDeadline !== null && Date.now() >= openingDeadline) ||
-        (opening && !isCurrentPrivateStorageEpoch(opening.epoch))) return onDismissOpening?.();
     const current = opening ? () => isCurrentPrivateStorageEpoch(opening.epoch) : capturePendingDraft(pendingDraft.idempotencyKey);
-    if (!current()) return;
+    const dismissStaleDraft = () => setPendingDraft(draft => draft === pendingDraft ? null : draft);
+    // Background timers can run late. Check the deadline again before any write.
+    if (!current() || Date.now() >= pendingDraft.savedAt + PENDING_DRAFT_TTL_MS) {
+      return opening ? onDismissOpening?.() : dismissStaleDraft();
+    }
     submitting.current = true;
     setResuming(true);
     try {
       const ok = onResumePendingDraft ? await onResumePendingDraft(pendingDraft) : true;
-      if (!current()) return;
+      if (!current()) return dismissStaleDraft();
       if (ok && opening) onDismissOpening?.();
       else if (ok) {
         clearAuthPendingDraft();
@@ -230,13 +234,13 @@ export function AuthRecoveryNotice({
       submitting.current = false;
       setResuming(false);
     }
-  }, [pendingDraft, opening, openingDeadline, onDismissOpening, onResumePendingDraft]);
+  }, [pendingDraft, opening, onDismissOpening, onResumePendingDraft]);
 
   const handleDiscardDraft = useCallback(() => {
     if (opening) return onDismissOpening?.();
-    clearAuthPendingDraft();
+    if (pendingDraft && readAuthPendingDraft()?.idempotencyKey === pendingDraft.idempotencyKey) clearAuthPendingDraft();
     setPendingDraft(null);
-  }, [opening, onDismissOpening]);
+  }, [pendingDraft, opening, onDismissOpening]);
 
   // The composer can retry the account read directly without restarting the workspace.
   if (accountRetryVisible && recovery?.accountSummary && recovery.kind === 'auth_unavailable') {

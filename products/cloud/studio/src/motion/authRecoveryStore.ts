@@ -571,7 +571,7 @@ function storedPendingDraft(nowMs: number): StoredDraft | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredDraft>;
     if (!parsed || typeof parsed !== 'object' || typeof parsed.idempotencyKey !== 'string') return null;
-    if (typeof parsed.savedAt !== 'number' || nowMs - parsed.savedAt > PENDING_DRAFT_TTL_MS) {
+    if (typeof parsed.savedAt !== 'number' || nowMs - parsed.savedAt >= PENDING_DRAFT_TTL_MS) {
       studioSessionStorage()?.removeItem(AUTH_PENDING_DRAFT_KEY);
       return null;
     }

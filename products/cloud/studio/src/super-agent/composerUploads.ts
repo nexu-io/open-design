@@ -1,6 +1,6 @@
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
-import { captureChatSubmission } from '../motion/chatOwner';
-import type { ChatSubmission } from '../../../shared/chat-submission';
+import { captureChatSubmission, type StudioSubmission } from '../motion/chatOwner';
+import { isKnownCloudGuest } from '../utils/cloudRuntime';
 import type { Translate } from '../i18n/I18n';
 import { uploadSuperAgentFile } from './superAgentClient';
 
@@ -13,7 +13,7 @@ type MinimalFsEntry = {
 };
 
 /** A file to upload with its path inside the picked or dropped folder (its name when it was not in one). */
-type PendingUpload = { file: File; path: string; submission?: ChatSubmission };
+type PendingUpload = { file: File; path: string; submission?: StudioSubmission };
 type UploadBatchItemStatus = 'uploaded' | 'failed' | 'skipped';
 export type UploadBatchItem = {
   key: string;
@@ -93,16 +93,26 @@ export async function collectDroppedFiles(dataTransfer: DataTransfer | null): Pr
 
 type BatchEntry = { upload: PendingUpload; key?: string };
 export type UploadRequest =
-  | { files: File[] | FileList | null; submission?: ChatSubmission; dropped?: Awaited<ReturnType<typeof collectDroppedFiles>> }
+  | { files: File[] | FileList | null; submission?: StudioSubmission; dropped?: Awaited<ReturnType<typeof collectDroppedFiles>> }
   | { retry: UploadBatchItem[]; targetKey?: string };
 
 export function selectUploads(request: UploadRequest): BatchEntry[] {
   if ('retry' in request) {
-    return request.retry.flatMap(item =>
-      item.status === 'failed' && item.upload && (!request.targetKey || request.targetKey === item.key)
-        ? [{ key: item.key, upload: item.upload }]
-        : [],
-    );
+    const page = captureChatSubmission(true);
+    const retries = new Map<StudioSubmission, StudioSubmission>();
+    return request.retry.flatMap(({ key, status, upload }) => {
+      if (status !== 'failed' || !upload || (request.targetKey && request.targetKey !== key)) return [];
+      const original = upload.submission;
+      if (original && (original.session !== page?.session || isKnownCloudGuest())) return [];
+      if (!original?.unconfirmed || !original.retryOwner) return [{ key, upload }];
+      // Share one new lookup across the selected files without changing automatic retries.
+      let submission = retries.get(original);
+      if (!submission) {
+        submission = { ...original, unconfirmed: false, initial: original.retryOwner() };
+        retries.set(original, submission);
+      }
+      return [{ key, upload: { ...upload, submission } }];
+    });
   }
   const files = request.dropped?.uploads ?? (request.files ? pendingUploads(request.files, request.submission) : []);
   return files.map(upload => ({ upload }));

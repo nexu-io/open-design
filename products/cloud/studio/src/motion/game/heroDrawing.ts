@@ -203,6 +203,7 @@ export async function resumePicture(jobId: string, options: { signal?: AbortSign
 
 async function finishJob(first: GenerationJob, startedAt: number, signal?: AbortSignal, submission?: ChatSubmission): Promise<DrawnPicture> {
   let job = first;
+  if (signal?.aborted) throw new HeroDrawError('cancelled');
   while (job.state === 'queued' || job.state === 'running') {
     if (Date.now() - startedAt > HERO_DRAW_TIMEOUT_MS) throw new HeroDrawError('timeout', undefined, false, undefined, undefined, job.id);
     try {
@@ -220,6 +221,7 @@ async function finishJob(first: GenerationJob, startedAt: number, signal?: Abort
       // submitting another one.
       throw new HeroDrawError('failed', error instanceof Error ? error.message : undefined, false, undefined, undefined, job.id);
     }
+    if (signal?.aborted) throw new HeroDrawError('cancelled');
   }
   // A job cancelled after its picture was made but before it was saved still holds the picture: save it, do not redraw.
   if (job.state === 'cancelled' && job.savePending) throw new HeroDrawError('failed', job.error, false, undefined, job.id);
