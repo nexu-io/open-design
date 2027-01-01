@@ -200,12 +200,22 @@ export function useScenarioRun({
     setBusy(new Set(busyCountsRef.current.keys()));
   }, []);
 
-  // Reset per-scenario draft request state when switching scenarios.
+  // Reconnecting Activity and publishing our own run ID both continue the current draft.
+  const requestScope = useRef({ scenarioId, runId });
   useEffect(() => {
+    const previous = requestScope.current;
+    requestScope.current = { scenarioId, runId };
+    if (previous.scenarioId === scenarioId && (previous.runId === runId || runId === runRef.current?.id)) return;
     createRequestIdRef.current = makeScenarioRequestId('create');
     intentRequestsRef.current.clear();
     ensurePromiseRef.current = null;
-  }, [scenarioId]);
+    newRunPromiseRef.current = null;
+  }, [scenarioId, runId]);
+
+  const assertDraft = useCallback((requestId: string) => {
+    assertOwner();
+    if (requestId !== createRequestIdRef.current) throw new DOMException('The draft changed.', 'AbortError');
+  }, [assertOwner]);
 
   const startNewRun = useCallback((options?: { brief?: Record<string, string> }): Promise<ScenarioRun> => {
     if (newRunPromiseRef.current) return newRunPromiseRef.current;
@@ -213,15 +223,16 @@ export function useScenarioRun({
     beginBusy(intent);
     const create = async () => {
       assertOwner();
+      const draftId = createRequestIdRef.current;
       await briefSaveRef?.current?.();
-      assertOwner();
+      assertDraft(draftId);
       const res = await scenarioClient.create({
         requestId: makeScenarioRequestId('new'),
         ...(options?.brief ? { brief: options.brief } : {}),
         scenarioId,
         locale,
       });
-      assertOwner();
+      assertDraft(draftId);
       createRequestIdRef.current = makeScenarioRequestId('create');
       intentRequestsRef.current.clear();
       ensurePromiseRef.current = null;
@@ -230,12 +241,13 @@ export function useScenarioRun({
       onRunCreatedRef.current(res.run.id, false);
       return res.run;
     };
-    newRunPromiseRef.current = create().finally(() => {
-      newRunPromiseRef.current = null;
+    const promise = create().finally(() => {
+      if (newRunPromiseRef.current === promise) newRunPromiseRef.current = null;
       endBusy(intent);
     });
-    return newRunPromiseRef.current;
-  }, [applyRun, assertOwner, beginBusy, endBusy, briefSaveRef, locale, scenarioId]);
+    newRunPromiseRef.current = promise;
+    return promise;
+  }, [applyRun, assertDraft, assertOwner, beginBusy, endBusy, briefSaveRef, locale, scenarioId]);
 
   const startNewRunRef = useRef(startNewRun);
   startNewRunRef.current = startNewRun;
@@ -342,26 +354,27 @@ export function useScenarioRun({
     if (ensurePromiseRef.current) {
       return ensurePromiseRef.current;
     }
+    const requestId = createRequestIdRef.current;
     const promise = (async () => {
       beginBusy('ensure-run');
       try {
         const res = await scenarioClient.create({
-          requestId: createRequestIdRef.current,
+          requestId,
           scenarioId,
           locale,
         });
-        assertOwner();
+        assertDraft(requestId);
         applyRun(res.run, false);
         onRunCreatedRef.current(res.run.id, true);
         return res.run;
       } finally {
-        ensurePromiseRef.current = null;
+        if (requestId === createRequestIdRef.current) ensurePromiseRef.current = null;
         endBusy('ensure-run');
       }
     })();
     ensurePromiseRef.current = promise;
     return promise;
-  }, [applyRun, assertOwner, beginBusy, endBusy, locale, scenarioId]);
+  }, [applyRun, assertDraft, assertOwner, beginBusy, endBusy, locale, scenarioId]);
 
   const refresh = useCallback((options?: { throwOnError?: boolean }): Promise<void> => {
     if (refreshPromiseRef.current) {

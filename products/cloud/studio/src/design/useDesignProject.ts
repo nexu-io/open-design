@@ -90,7 +90,7 @@ export function useDesignProject(projectId: string): DesignProjectState {
       // Unsaved edits live in the editor. Keep it through a temporary failure and let polling try again.
       if (err instanceof DesignApiError && (err.status === 403 || err.status === 404)) setProject(null);
       else refreshFailedRef.current = revRef.current !== null;
-      const unavailable = isDeferredP2Error(err);
+      const unavailable = revRef.current === null && isDeferredP2Error(err);
       setDeferred(unavailable);
       setError(unavailable ? null : err instanceof Error ? err.message : 'Failed to load design project');
     } finally {

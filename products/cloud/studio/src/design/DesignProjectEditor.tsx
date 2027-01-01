@@ -1,4 +1,4 @@
-import { getPrivateUserLeaveEpoch, subscribePrivateStorageInvalidation } from '../motion/swrCache';
+import { getPrivateStorageEpoch, getPrivateUserLeaveEpoch, subscribePrivateStorageInvalidation, waitForPrivateOwnerVerification } from '../motion/swrCache';
 import { captureChatSubmission } from '../motion/chatOwner';
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import { presenterScript } from './presenterScript';
@@ -52,6 +52,7 @@ type PreviewBox = PickedElement['box'];
 type AnnotationScope = { offset: PreviewPoint; clip: PreviewBox };
 type TrackedScope = { id: string; containers?: PreviewPoint['containers']; point?: PreviewPoint };
 type PendingDraft = {
+  text?: string;
   element?: PickedElement;
   region?: { x: number; y: number; width: number; height: number };
   annotation?: ReviewAnnotation;
@@ -324,6 +325,7 @@ function designToolToExternalTool(tool: AnnotationTool): 'select' | 'region' | '
 }
 
 type SourceFile = { path: string; revision: string; content: string };
+type SourceDraft = SourceFile & { session: symbol };
 
 export function DesignProjectEditor(props: DesignProjectEditorProps) {
   const userEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateUserLeaveEpoch);
@@ -386,7 +388,7 @@ function ProjectEditor({
   const commentSlideLookups = useRef(new Map<string, Promise<number | undefined>>());
   const commentFocusRequest = useRef(0);
   const [pendingDraft, setPendingDraft] = useState<PendingDraft | null>(null);
-  const [commentText, setCommentText] = useState('');
+  const commentText = pendingDraft?.text ?? '';
   const [submittingComment, setSubmittingComment] = useState(false);
   const [chatSubmission, setChatSubmission] = useState<'attach' | 'send' | 'comments' | null>(null);
   const attachingChat = chatSubmission !== null;
@@ -395,7 +397,7 @@ function ProjectEditor({
   const [loadedFile, setLoadedFile] = useState<SourceFile | null>(null);
   const fileContent = loadedFile?.path === activeFile ? loadedFile.content : '';
   const [codeLoading, setCodeLoading] = useState(false);
-  const [codeDraft, setCodeDraft] = useState<SourceFile | null>(null);
+  const [codeDraft, setCodeDraft] = useState<SourceDraft | null>(null);
   const codeEditing = codeDraft?.path === activeFile;
   const [codeConflict, setCodeConflict] = useState(false);
   const [savingCode, setSavingCode] = useState(false);
@@ -458,7 +460,6 @@ function ProjectEditor({
         ? { ...request.draft.scroll, containers: point.containers }
         : request.draft.scroll,
     });
-    setCommentText('');
   }, [clearDrawingRequest]);
   const captureResolversRef = useRef<Map<string, (dataUrl: string | null) => void>>(new Map());
   const consoleSeqRef = useRef(0);
@@ -712,7 +713,6 @@ function ProjectEditor({
           ? data.scroll
           : previewScrollRef.current;
         setPendingDraft({ element: picked, pinX: pt.x, pinY: pt.y, scroll });
-        setCommentText('');
       } else if (data.type === 'om:preview-console' && typeof data.text === 'string') {
         const level = data.level === 'warn' ? 'warn' : data.level === 'log' ? 'log' : 'error';
         onConsoleEntryRef.current?.({
@@ -777,7 +777,7 @@ function ProjectEditor({
       showToast(t('Project renamed'), 'info', 'feedback');
     } catch (err) {
       if (!sameWorkspace()) return;
-      setTitleDraft(project.title);
+      setTitleDraft(current => current === titleDraft ? project.title : current);
       showToast(err instanceof Error ? err.message : t('Could not rename project'), 'error', 'feedback');
     }
   };
@@ -785,6 +785,7 @@ function ProjectEditor({
   const saveCode = async (overrideRevision?: string) => {
     if (!project || !sameWorkspace() || !activeFile || savingCode || reloadingCode) return;
     if (!codeDraft || codeDraft.path !== activeFile || !codeDraft.revision) return;
+    const epoch = getPrivateStorageEpoch();
     setSavingCode(true);
     try {
       const { project: updated } = await designClient.writeFiles(project.id, {
@@ -793,12 +794,13 @@ function ProjectEditor({
         summary: `Manual edit to ${activeFile}`,
         source: 'manual',
       });
+      await waitForPrivateOwnerVerification(epoch);
       if (!sameWorkspace()) return;
       setProject(updated);
-      setLoadedFile({ ...codeDraft, revision: updated.revision });
-      // Text typed while saving is based on the version just saved.
+      setLoadedFile(current => current?.path === codeDraft.path ? { ...codeDraft, revision: updated.revision } : current);
+      // Only uninterrupted edits build on this save. Reopening the same path starts from its own read.
       setCodeDraft(current => current === codeDraft ? null
-        : current?.path === codeDraft.path ? { ...current, revision: updated.revision } : current);
+        : current?.session === codeDraft.session ? { ...current, revision: updated.revision } : current);
       setCodeConflict(false);
       await refresh();
       showToast(t('Saved new version'), 'info', 'feedback');
@@ -829,7 +831,7 @@ function ProjectEditor({
       if (targetFile !== activeFile) setActiveFile(targetFile);
       const source = { path: file.path, content: file.content, revision: file.revision ?? latest.revision };
       setLoadedFile(source);
-      setCodeDraft(source);
+      setCodeDraft({ ...source, session: Symbol() });
       setCodeConflict(false);
     } catch (err) {
       if (fileReadSeqRef.current === seq) {
@@ -867,7 +869,6 @@ function ProjectEditor({
     if (historical) {
       clearDrawingRequest();
       setPendingDraft(null);
-      setCommentText('');
       setDragStart(null);
       setDragCurrent(null);
       setPenPoints([]);
@@ -1077,8 +1078,7 @@ function ProjectEditor({
       });
       if (!sameWorkspace()) return;
       onAttachToChat(attachment, sendImmediately, ...(submission ? [submission] : []));
-      setPendingDraft(null);
-      setCommentText('');
+      setPendingDraft(current => current === pendingDraft ? null : current);
       updateAnnotationTool('none');
     } finally {
       setChatSubmission(null);
@@ -1150,8 +1150,7 @@ function ProjectEditor({
       setComments(res.comments);
       setSelectedCommentId(res.comment.id);
       setCommentFilter(filter => filter === 'resolved' ? 'open' : filter);
-      setPendingDraft(null);
-      setCommentText('');
+      setPendingDraft(current => current === pendingDraft ? null : current);
       updateAnnotationTool('none');
       setSidebarOpen(true);
       setSidebarTab('comments');
@@ -1820,7 +1819,7 @@ function ProjectEditor({
       {error && (
         <div className="om-design-banner" role="status" data-testid="design-refresh-failed">
           <span>{error}</span>
-          <Button type="button" size="xs" variant="secondary" disabled={!inWorkspace} onClick={() => void refresh()}>{t('Retry')}</Button>
+          <Button type="button" size="xs" variant="plain" className="om-design-tonal-btn" disabled={!inWorkspace} onClick={() => void refresh()}>{t('Retry')}</Button>
         </div>
       )}
 
@@ -2396,7 +2395,7 @@ function ProjectEditor({
                             autoFocus
                             placeholder={embedded ? t('Add a note for Super Agent (optional)…') : t('Describe the change for your Agent…')}
                             value={commentText}
-                            onChange={e => setCommentText(e.target.value)}
+                            onChange={e => setPendingDraft({ ...pendingDraft, text: e.target.value })}
                             onKeyDown={e => {
                               if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
                                 if (embedded && onAttachToChat) {
@@ -2526,7 +2525,11 @@ function ProjectEditor({
                       </Button>
                       <Button type="button" size="xs" variant="secondary" icon={<RiEditLine size={14} />}
                         disabled={!inWorkspace || codeLoading || loadedFile?.path !== activeFile || loadedFile.revision !== project.revision}
-                        onClick={() => { setCodeDraft(loadedFile); setCodeConflict(false); }}>
+                        onClick={() => {
+                          if (!loadedFile) return;
+                          setCodeDraft({ ...loadedFile, session: Symbol() });
+                          setCodeConflict(false);
+                        }}>
                         {t('Edit source')}
                       </Button>
                     </>

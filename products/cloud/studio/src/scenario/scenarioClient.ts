@@ -13,7 +13,7 @@ import {
   type StepIteration,
 } from '../../../shared/scenario-runs';
 import type { ScenarioDefinition, ScenarioId, scenarioCategories, socialPlatforms } from '../../../shared/scenarios';
-import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from '../motion/swrCache';
+import { getPrivateCacheEpoch, getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, subscribePrivateCacheInvalidation, waitForPrivateOwnerVerification } from '../motion/swrCache';
 import { isClientCacheEnabled } from '../utils/clientCacheMode';
 import { getCachedCloudDisklessMode, isKnownCloudGuest, setCloudAuthHint } from '../utils/cloudRuntime';
 import { studioApiFetch } from '../utils/studioApiFetch';
@@ -74,7 +74,12 @@ export async function scenarioRequest<T>(command: ScenarioCommand, args: Record<
   if (command !== 'catalog' && command !== 'list' && command !== 'get') {
     clearScenarioListCache();
   }
+  // A balance refresh invalidates reads. A submitted write still belongs to its original workspace.
   const accountEpoch = getPrivateCacheEpoch();
+  const writeEpoch = typeof args.requestId === 'string' ? getPrivateStorageEpoch() : null;
+  if (writeEpoch !== null && !isCurrentPrivateStorageEpoch(writeEpoch)) {
+    throw new DOMException('The active workspace changed.', 'AbortError');
+  }
   const response = await fetch(`${MOTION_API_BASE}/phase1/call`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -92,7 +97,9 @@ export async function scenarioRequest<T>(command: ScenarioCommand, args: Record<
   } catch {
     payload = null;
   }
-  if (accountEpoch !== getPrivateCacheEpoch()) throw new DOMException('The active workspace changed.', 'AbortError');
+  if (writeEpoch !== null) await waitForPrivateOwnerVerification(writeEpoch);
+  const current = writeEpoch !== null ? isCurrentPrivateStorageEpoch(writeEpoch) : accountEpoch === getPrivateCacheEpoch();
+  if (!current) throw new DOMException('The active workspace changed.', 'AbortError');
   if (!response.ok) {
     if (response.status === 401 && getCachedCloudDisklessMode()) {
       setCloudAuthHint('guest');
