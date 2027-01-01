@@ -53,7 +53,7 @@ it('keeps the first guest login even on manual retry after a conflict', async ()
 });
 
 it.each([['first', 'shared'], ['second', 'shared'], ['first', 'other']])(
-  'keeps the first observed account when a cold read fails and recovers as %s/%s', async (user, workspace) => {
+  'requires a fresh click when the first owner appeared during a failed read and recovery returns %s/%s', async (user, workspace) => {
     const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
     resetAccountSummaryCacheForTest();
     const first = Promise.withResolvers<Response>();
@@ -66,11 +66,36 @@ it.each([['first', 'shared'], ['second', 'shared'], ['first', 'other']])(
     bind('first', 'shared');
     bind(user, workspace);
     first.reject(new TypeError('Offline'));
-    await startSuperAgentTurn('chat', turn, draft);
+    await expect(startSuperAgentTurn('chat', turn, draft)).rejects.toThrow('Could not update account');
+    expect(fetch.mock.calls.filter(([, init]) => init.method === 'POST')).toHaveLength(0);
+    await startSuperAgentTurn('chat', turn, captureChatSubmission());
     const writes = fetch.mock.calls.filter(([, init]) => init.method === 'POST');
     expect(writes).toHaveLength(1);
     const headers = new Headers(writes[0][1].headers);
-    expect([headers.get('x-studio-draft-user-id'), headers.get('x-studio-draft-workspace-id')]).toEqual(['first', 'shared']);
+    expect([headers.get('x-studio-draft-user-id'), headers.get('x-studio-draft-workspace-id')]).toEqual([user, workspace]);
+  },
+);
+
+it.each(['same', 'account', 'workspace', 'sign-out', 'return'])(
+  'uses a private identity known before a failed read only while uninterrupted (%s)', async change => {
+    const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+    resetAccountSummaryCacheForTest();
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+    const lookup = Promise.withResolvers<Response>();
+    const fetch = vi.fn(async (_url: string, init: RequestInit) => init.method === 'POST' ? Response.json({}) : lookup.promise);
+    vi.stubGlobal('fetch', fetch);
+    const draft = captureChatSubmission();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    if (change === 'sign-out') bindChatAccount(null);
+    if (change === 'return') bind('second', 'shared');
+    bind(change === 'account' ? 'second' : 'first', change === 'workspace' ? 'other' : 'shared');
+    lookup.reject(new TypeError('Offline'));
+    const send = startSuperAgentTurn('chat', turn, draft);
+    if (change === 'same') await send;
+    else await expect(send).rejects.toThrow('Could not update account');
+    const writes = fetch.mock.calls.filter(([, init]) => init.method === 'POST');
+    expect(writes).toHaveLength(change === 'same' ? 1 : 0);
+    if (change === 'same') expect(new Headers(writes[0][1].headers).get('x-studio-draft-workspace-id')).toBe('shared');
   },
 );
 
@@ -146,7 +171,8 @@ it('rejects a cloud turn when a successful account response lacks an owner', asy
   expect(read).toHaveBeenCalledWith(expect.stringContaining('/account/summary'), expect.objectContaining({ method: 'GET' }));
 });
 
-it.each(['same', 'account', 'workspace', 'sign-out', 'return', 'different user', 'during lookup', 'storage'] as const)(
+it.each(['same', 'hydrated', 'already pending', 'account', 'workspace', 'sign-out', 'return', 'account return',
+  'different user', 'during lookup', 'storage', 'other workspace first', 'hydrated then switched'] as const)(
   'retries a missing workspace only on an explicit click with no known owner change (%s)', async change => {
     const { selectUploads, uploadBatch } = await import('./composerUploads');
     const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
@@ -164,12 +190,27 @@ it.each(['same', 'account', 'workspace', 'sign-out', 'return', 'different user',
       return Response.json({ authenticated: true, user, activeWorkspace: { id: 'shared' } });
     }).mockResolvedValueOnce(Response.json({ authenticated: true, user: { id: 'first' } }));
     vi.stubGlobal('fetch', fetch);
+    if (change === 'already pending') setPrivateSwrIdentity({ userId: 'first', workspaceId: 'default' });
     const entries = selectUploads({ files });
     const { failed } = await uploadBatch(entries, options);
     expect(failed).toHaveLength(3);
     // A page summary without a workspace publishes the default storage key.
     if (change === 'same' || change === 'storage') {
       setPrivateSwrIdentity({ userId: 'first', workspaceId: change === 'same' ? 'default' : 'other' });
+    }
+    if (change === 'account return') {
+      bind('first', 'shared');
+      bind('second', 'shared');
+      bind('first', 'shared');
+    }
+    if (['hydrated', 'already pending', 'other workspace first', 'hydrated then switched'].includes(change)) {
+      setPrivateSwrIdentity({ userId: 'first', workspaceId: change === 'other workspace first' ? 'other' : 'default' });
+      setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+      bind('first', 'shared');
+      if (change === 'hydrated then switched') {
+        setPrivateSwrIdentity({ userId: 'first', workspaceId: 'other' });
+        setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+      }
     }
     if (change === 'sign-out') bindChatAccount(null);
     if (change === 'account' || change === 'workspace' || change === 'return') {
@@ -185,8 +226,12 @@ it.each(['same', 'account', 'workspace', 'sign-out', 'return', 'different user',
       bind('first', 'shared');
       await uploadBatch(selectUploads({ retry: failed }), options);
     }
-    expect(writes).toHaveLength(change === 'same' ? 1 : 0);
-    if (change === 'same') expect(writes[0].body).toBe(files[1]);
+    const allowed = ['same', 'hydrated', 'already pending'].includes(change);
+    expect(writes).toHaveLength(allowed ? 1 : 0);
+    if (allowed) {
+      expect(writes[0].body).toBe(files[1]);
+      expect(new Headers(writes[0].headers).get('x-studio-draft-workspace-id')).toBe('shared');
+    }
   },
 );
 

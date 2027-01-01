@@ -22,12 +22,11 @@ export function createChatOwners() {
   let binding: Binding = {};
   let session = { revision: 0 };
   return {
-    capture(guest = false, resolve?: (observed: () => ChatOwner | undefined) => Promise<ChatOwner | undefined>): ChatSubmission {
+    capture(guest = false, resolve?: () => Promise<ChatOwner | undefined>): ChatSubmission {
       // Start a cold read at the user action, before waiting for an upload, save or queue.
       if (binding.owner || !resolve || guest) return { binding, session };
       // The click's own response can arrive after a newer account has already been published.
-      const scope = binding;
-      const initial = resolve(() => scope.owner).catch(() => {
+      const initial = resolve().catch(() => {
         console.warn('Could not read the current account for chat submission');
         return undefined;
       });
@@ -39,8 +38,9 @@ export function createChatOwners() {
         if (binding.owner) binding = {};
         return;
       }
-      if (binding.owner) binding = {};
       session.revision++;
+      if (binding.owner?.user === user && binding.owner.workspace === workspace) return;
+      if (binding.owner) binding = {};
       binding.owner = { user, workspace };
     },
   };

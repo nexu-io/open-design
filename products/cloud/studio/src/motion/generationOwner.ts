@@ -20,10 +20,11 @@ export function captureGenerationScope(submission?: ChatSubmission) {
     hasLeft: () => ownerEpoch !== getPrivateAccountLeaveEpoch(),
     isCurrent: () => isCurrentPrivateStorageEpoch(epoch) || verified(),
     // Storage listeners run before the page binds the summary. Wait for the click's own lookup.
-    verified: async (signal?: AbortSignal) => {
+    verified: async (signal: AbortSignal) => {
       const owner = await (submission?.initial ?? submission?.binding.owner);
-      // After dispatch the lookup is already settled, but the page may still be binding that owner.
-      if (signal && !signal.aborted && owner && scope?.hydrated(owner) && !captureChatSubmission(true)?.binding.owner) {
+      if (!owner || signal.aborted) return false;
+      // Storage can precede the page binding during eligibility as well as after dispatch.
+      if (scope?.hydrated(owner) && !captureChatSubmission(true)?.binding.owner) {
         await new Promise<void>(resolve => {
           const finish = () => {
             off();
@@ -34,7 +35,7 @@ export function captureGenerationScope(submission?: ChatSubmission) {
           signal.addEventListener('abort', finish, { once: true });
         });
       }
-      return verified(owner);
+      return !signal.aborted && verified(owner);
     },
   };
 }
