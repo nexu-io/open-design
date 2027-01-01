@@ -27,6 +27,10 @@ const OVERRIDES: Record<string, number> = {
   // 32k matches what issue #29 reports as the working ceiling.
   'mimo-v2.5-pro': 32768,
 
+  // BuildItOmi's Arka is not tracked by LiteLLM.
+  // Output limit: https://api.builditomi.com/v1/catalog
+  'arka-1.3-max': 65536,
+
   // DeepSeek v4 models not tracked by LiteLLM as of 2026-05-07.
   // Spec: https://platform.deepseek.com/docs/model-cards
   'deepseek-v4-pro': 384000,

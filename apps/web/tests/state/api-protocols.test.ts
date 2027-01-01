@@ -43,4 +43,20 @@ describe('apiProtocols table consistency', () => {
     expect(atlasCloudProvider?.preferredModels).toContain('qwen/qwen3.5-flash');
     expect(atlasCloudProvider?.preferredModels).toContain('deepseek-ai/deepseek-v4-flash');
   });
+
+  it('keeps the BuildItOmi preset wired to OpenAI-compatible chat models', () => {
+    const builditomiProvider = KNOWN_PROVIDERS.find(
+      (provider) => provider.baseUrl === 'https://api.builditomi.com/v1',
+    );
+
+    expect(builditomiProvider).toMatchObject({
+      label: 'BuildItOmi',
+      protocol: 'openai',
+      preferredModels: ['arka-1.3-max'],
+      apiKeyConsoleLink: {
+        host: 'arka.builditomi.com',
+        url: 'https://arka.builditomi.com/keys',
+      },
+    });
+  });
 });
