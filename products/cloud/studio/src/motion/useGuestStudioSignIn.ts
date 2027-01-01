@@ -1,4 +1,4 @@
-import type { GenerationJob } from '../../../shared/gateway';
+import { resumableJob, type GenerationJob } from '../../../shared/gateway';
 import { hostedPopupApi } from '../utils/hostedPopup';
 import { confirmedSubmission } from './chatOwner';
 import { useAccountSummary } from './AccountSettings';
@@ -239,7 +239,17 @@ export function trackStudioResume(
   };
 }
 
-export type InterruptedBatch = { ids: string[]; saveJobId?: string; snapshot: string; canDispatch: () => boolean };
+export type InterruptedBatch = {
+  ids: string[];
+  recoveryJobId?: string;
+  homeJobs?: GenerationJob[];
+  snapshot: string;
+  canDispatch: () => boolean;
+};
+
+export function needsJobRecovery(job: GenerationJob) {
+  return Boolean(job.savePending || (job.remoteId && resumableJob(job)));
+}
 
 export function useStudioGeneration(cloudWeb: boolean, modality: string) {
   const { account, error, refresh } = useAccountSummary({ eager: cloudWeb });
@@ -271,10 +281,11 @@ export function useStudioGeneration(cloudWeb: boolean, modality: string) {
       const unfinished = stoppedAt >= 0 ? ids.slice(stoppedAt) : [];
       const stopped = results[stoppedAt];
       const job = stopped?.status === 'fulfilled' ? stopped.value.job : undefined;
-      // A retained picture still belongs to its original request. Only replace an ended job with no output.
-      if (job && !job.savePending) unfinished[0] = crypto.randomUUID();
+      // Keep the original request while its output can still be checked or saved.
+      const recoveryJobId = job && needsJobRecovery(job) ? job.id : undefined;
+      if (job && !recoveryJobId) unfinished[0] = crypto.randomUUID();
       const pending = submission && stoppedAt >= 0
-        ? { ids: unfinished, saveJobId: job?.savePending ? job.id : undefined, snapshot, canDispatch: submission.canDispatch }
+        ? { ids: unfinished, recoveryJobId, snapshot, canDispatch: submission.canDispatch }
         : undefined;
       return { createdJobs, rejectedReasons, pending };
     },

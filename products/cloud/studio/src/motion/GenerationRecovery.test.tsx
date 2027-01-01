@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import type { GenerationJob } from '../../../shared/gateway';
 import { account, loginRedirect, signedIn } from '../../tests/guestLoginTestHarness';
 import { useMediaThreads } from '../composer/mediaThreads';
+import HomeMediaComposer from '../super-agent/HomeMediaComposer';
 import MediaConversation from '../super-agent/MediaConversation';
 import { GenerationSurface } from '../router/GenerationSurface';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
@@ -21,11 +22,12 @@ import { beginPrivateOwnerVerification, getPrivateStorageEpoch, setPrivateSwrIde
 import { useStudioDraftBoundary } from './useStudioDraftBoundary';
 import { readWorkspacePage } from './workspacePageRouting';
 
-const { generate, save, jobs, summary } = vi.hoisted(() => ({ generate: vi.fn(), save: vi.fn(), jobs: vi.fn(), summary: vi.fn() }));
+const { generate, resume, save, jobs, summary } = vi.hoisted(() => ({ generate: vi.fn(), resume: vi.fn(), save: vi.fn(), jobs: vi.fn(), summary: vi.fn() }));
 vi.mock('./WorkspaceFrame', () => ({ useWorkspaceChrome: () => ({}), useOptionalWorkspaceChrome: () => ({}) }));
 vi.mock('./assetClient', () => ({
   assetRequest: async (request: { action: string }, ...args: unknown[]) => {
     if (request.action === 'generate') return generate(request, ...args);
+    if (request.action === 'resume') return resume(request);
     if (request.action === 'retry_save') return save(request);
     if (request.action === 'jobs') return jobs();
     return { assets: [], total: 0, nextOffset: null };
@@ -67,6 +69,7 @@ beforeEach(() => {
   setCloudAuthHint('authenticated');
   summary.mockReset().mockResolvedValue({ ...account, state: 'signed-in', authenticated: true, plan: 'plus' });
   jobs.mockReset().mockResolvedValue({ jobs: [] });
+  resume.mockReset();
   save.mockReset();
   generate.mockReset().mockResolvedValue({ job: { id: 'new-job' } });
   document.body.append(host);
@@ -171,6 +174,7 @@ const recovered: GenerationJob = {
   model: { id: 'opendesign:image', provider: 'opendesign', modelId: 'image', label: 'Image', modality: 'image', source: 'live', mode: 'text-to-image' },
   createdAt: 1, updatedAt: 2, saveToLibrary: true, phase: 'save_failed', assets: [], requestHash: '',
 };
+const remote: GenerationJob = { ...recovered, phase: 'failed', savePending: false, remoteId: 'original' };
 const saved: GenerationJob = { ...recovered, state: 'completed', phase: 'completed', savePending: false, updatedAt: 4, libraryAssets: [{ assetId: 'asset', versionId: 'version' }] };
 
 function HomeThread() {
@@ -182,21 +186,113 @@ function HomeThread() {
   return media.threads[0] && <MediaConversation thread={media.threads[0]} media={media} active renderAgent={() => null} />;
 }
 
-async function recoverSecond(count: number, { job = recovered, home = false } = {}) {
+async function recoverSecond(count: number, { job = recovered, home = false, direct = false } = {}) {
   await prepareBatch(count, home ? 'media-thread/image/text-to-image' : undefined);
   const uuid = vi.spyOn(crypto, 'randomUUID');
-  generate.mockResolvedValueOnce({ job: { ...saved, id: 'first' } }).mockRejectedValueOnce(new Error('Response lost'))
-    .mockResolvedValueOnce({ job });
+  generate.mockResolvedValueOnce({ job: { ...saved, id: 'first' } });
+  if (!direct) generate.mockRejectedValueOnce(new Error('Response lost'));
+  generate.mockResolvedValueOnce({ job });
   if (home) await act(async () => root.render(<GenerationSurface><HomeThread /></GenerationSurface>));
   else await renderBatch();
   const ids = uuid.mock.results.map(result => result.value);
   const first = ids.indexOf(requestIds()[0]);
   const batch = ids.slice(first, first + count);
   expect(requestIds()).toEqual(batch.slice(0, 2));
+  if (direct) return batch;
   await click('Retry');
   expect(requestIds()).toEqual([batch[0], batch[1], batch[1]]);
   return batch;
 }
+
+it.each([[false, false], [false, true], [true, false], [true, true]] as const)(
+  'counts a successful original task check toward the batch (Home thread: %s, direct: %s)', async (home, direct) => {
+    const [first, second, third, fourth] = await recoverSecond(4, { job: remote, home, direct });
+    resume.mockResolvedValueOnce({ job: saved });
+    await click('Check original task');
+    await click('Retry');
+    expect(new Set(requestIds()).size).toBe(4);
+    expect(requestIds()).toEqual([first, second, ...(direct ? [] : [second]), third, fourth]);
+    expect(button('Retry')).toBeUndefined();
+  },
+);
+
+it.each([false, true])('waits for a final failure before replacing the original task (Home thread: %s)', async home => {
+  const [first, second, third, fourth] = await recoverSecond(4, { job: remote, home, direct: true });
+  const check = Promise.withResolvers<unknown>();
+  resume.mockReturnValueOnce(check.promise);
+  await click('Check original task');
+  const generateButton = home ? host.querySelector<HTMLButtonElement>('.om-sa-send-btn')! : submit();
+  expect(generateButton.disabled).toBe(true);
+  expect(button('Retry')?.disabled).toBe(true);
+  await act(async () => generateButton.click());
+  await click('Retry');
+  expect(requestIds()).toEqual([first, second]);
+  await act(async () => check.resolve({ job: { ...remote, remoteTerminal: true, updatedAt: 3 } }));
+  await click('Retry');
+  expect(requestIds()).toEqual([first, second, requestIds()[2], third, fourth]);
+  expect(new Set(requestIds()).size).toBe(5);
+});
+
+async function renderHomeBatch(count: number) {
+  await prepareBatch(count, 'home-image/text-to-image');
+  const onJobs = vi.fn();
+  generate.mockImplementation(({ requestId }) => ({ job: { ...saved, id: requestId } }));
+  await act(async () => root.render(<GenerationSurface>
+    <HomeMediaComposer kind="image" active guest={false} scrollRef={{ current: null }} onJobs={onJobs} onChange={vi.fn()} />
+  </GenerationSurface>));
+  return onJobs;
+}
+
+it('offers Retry saving on Home when replay recovers the first image', async () => {
+  generate.mockRejectedValueOnce(new Error('Response lost')).mockResolvedValueOnce({ job: { ...recovered, id: 'first' } });
+  const onJobs = await renderHomeBatch(4);
+  const [first] = requestIds();
+  await click('Retry');
+  expect(requestIds()).toEqual([first, first]);
+  expect(onJobs).not.toHaveBeenCalled();
+  expect(button('Retry saving')).toBeDefined();
+  save.mockResolvedValueOnce({ job: { ...saved, id: 'first' } });
+  await click('Retry saving');
+  expect(save).toHaveBeenCalledWith({ action: 'retry_save', jobId: 'first', requestId: 'save-first' });
+  await click('Retry');
+  expect(requestIds()).toHaveLength(5);
+  expect(new Set(requestIds()).size).toBe(4);
+  expect(onJobs).toHaveBeenCalledOnce();
+  expect(onJobs.mock.calls[0][0].map((job: GenerationJob) => job.id)).toEqual(['first', ...requestIds().slice(2)]);
+  expect(button('Retry')).toBeUndefined();
+});
+
+it.each([2, 4])('keeps all %i images together when checking the second job on Home', async count => {
+  const first = { ...saved, id: 'first' };
+  generate.mockResolvedValueOnce({ job: first }).mockResolvedValueOnce({ job: remote });
+  const onJobs = await renderHomeBatch(count);
+  expect(onJobs).not.toHaveBeenCalled();
+  resume.mockResolvedValueOnce({ job: saved });
+  await click('Check original task');
+  if (count > 2) await click('Retry');
+  expect(new Set(requestIds()).size).toBe(count);
+  expect(onJobs).toHaveBeenCalledOnce();
+  expect(onJobs.mock.calls[0][0]).toHaveLength(count);
+  expect(onJobs.mock.calls[0][0].slice(0, 2)).toEqual([first, saved]);
+  expect(host.querySelector('textarea')?.value).toBe('');
+  expect(button('Retry')).toBeUndefined();
+});
+
+it.each(['account', 'workspace', 'sign-out'])('drops a pending Home check after a change of %s', async change => {
+  generate.mockResolvedValueOnce({ job: { ...saved, id: 'first' } }).mockResolvedValueOnce({ job: remote });
+  const onJobs = await renderHomeBatch(2);
+  const check = Promise.withResolvers<unknown>();
+  resume.mockReturnValueOnce(check.promise);
+  await click('Check original task');
+  await act(async () => {
+    if (change === 'sign-out') setPrivateSwrIdentity(null, true);
+    else setPrivateSwrIdentity({ ...signedIn, [change === 'account' ? 'userId' : 'workspaceId']: 'other' });
+  });
+  await act(async () => check.resolve({ job: saved }));
+  expect(onJobs).not.toHaveBeenCalled();
+  expect(button('Retry')).toBeUndefined();
+  expect(new Set(requestIds()).size).toBe(2);
+});
 
 it.each([false, true])('only generates the two remaining images after saving the recovered second job (save fails once: %s)', async fails => {
   const [first, second, third, fourth] = await recoverSecond(4);

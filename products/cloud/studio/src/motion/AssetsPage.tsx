@@ -694,7 +694,10 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     } catch (error) { onError((error as Error).message.startsWith('SAVE_NOT_AVAILABLE:') ? t('The retained files are missing, changed or unreadable. Saving cannot be retried. No new generation was requested.') : (error as Error).message); }
   };
   const registerGeneratedJob = (job: GenerationJob, { announce = true, batch = [job], submittedDraft }: { announce?: boolean; batch?: GenerationJob[]; submittedDraft?: AssetDraft } = {}) => {
-    if (studio?.homeMediaControls?.onJobs) return studio.homeMediaControls.onJobs(batch, submittedDraft);
+    if (studio?.homeMediaControls?.onJobs) {
+      setSessionJobIds([]);
+      return studio.homeMediaControls.onJobs(batch, submittedDraft);
+    }
     updateJobs(mergeAssetJobs(knownJobs.current, [job])); setTaskIds(current => ({ ...current, direct: job.id }));
     mediaReporter?.created(job);
     setSessionJobIds(prev => prev.includes(job.id) ? prev : [...prev, job.id]);
@@ -1148,6 +1151,10 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       startDraft(mode === 'agent' ? draft : { modality: draft.modality, prompt: '', references: [] }, mode);
     }, onChatChanged: chatChanged,
     onChatStarted: id => setTaskIds(current => ({ ...current, agent: id })),
+    onHomeRecovery: studio?.homeMediaControls?.onJobs && !studio.homeMediaControls.threadJobs ? job => {
+      updateJobs(mergeAssetJobs(knownJobs.current, [job]));
+      setSessionJobIds([job.id]);
+    } : undefined,
     onCancel: cancelJob, onRetrySave: retrySave, onResume: resumeJob, onRetryJob: retryFailedJob, onView: viewJob, uploadingReferences, onUploadReference: studioForm ? role => {
       if (hostedGuest) return openEntitlementModal({ mode: 'guest', hookId: 'studio_generate' });
       const input = referenceUpload.current;
