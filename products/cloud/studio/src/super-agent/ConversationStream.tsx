@@ -126,7 +126,8 @@ import {
 } from '../motion/game/gameSuperAgent';
 import { prepareRemixTemplate } from '../motion/game/prepareRemixTemplate';
 import { reportGameCreate, type LeaderboardOrigin } from '../motion/game/gameTracking';
-import { openGameShareFromRemix } from './GameShareGuide';
+import { openGameShareFromRemix } from './gameShareTrigger';
+import './gameShareGuide.css';
 import { gatewayRequest } from '../motion/gatewayClient';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { inspectBridgeAgent, notifyRuntimesChanged } from '../motion/useAgentRuntimes';
@@ -594,20 +595,6 @@ export function ConversationStream({
   const [mentionMenuOpen, setMentionMenuOpen] = useState(false);
   const [mentionMenuMounted, setMentionMenuMounted] = useState(false);
   useEffect(() => {
-    if (!active) return;
-    const warm = () => { void warmModule(() => import('./ComposerMentionMenu')); };
-    const win = window as Window & {
-      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-      cancelIdleCallback?: (id: number) => void;
-    };
-    if (typeof win.requestIdleCallback === 'function') {
-      const id = win.requestIdleCallback(warm, { timeout: 1500 });
-      return () => win.cancelIdleCallback?.(id);
-    }
-    const timer = window.setTimeout(warm, 800);
-    return () => window.clearTimeout(timer);
-  }, [active]);
-  useEffect(() => {
     if (!mentionMenuOpen || mentionMenuMounted) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
@@ -663,6 +650,20 @@ export function ConversationStream({
   const activeMode = findSuperAgentMode(activeModeId);
   const starterStudio = resolvePromptStarterStudio(activeMode?.id, modeOptions.audioType);
   const isHomeComposer = !chat && !effectivePendingSubmission && starterStudio === 'default';
+  useEffect(() => {
+    if (!active || isHomeComposer) return;
+    const warm = () => { void warmModule(() => import('./ComposerMentionMenu')); };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(warm, { timeout: 1500 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warm, 800);
+    return () => window.clearTimeout(timer);
+  }, [active, isHomeComposer]);
   const media = useMediaThreads(active && isHomeComposer);
   const mediaThread = !chat && starterStudio === 'default' && !cloudGuest ? media.active : undefined;
   const effectiveScopeKey = mediaThread ? `media:${mediaThread.id}` : composerScopeKey !== undefined

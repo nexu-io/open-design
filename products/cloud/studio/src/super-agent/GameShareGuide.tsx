@@ -12,6 +12,8 @@ import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, subscribePrivateS
 import guideHandUrl from '../motion/game/art/guide-hand.webp';
 import { reportGameClick } from '../motion/game/gameTracking';
 import { isTrackingV2Protocol, trackV2ElementClicked, trackV2ElementViewed } from '../motion/trackingV2';
+import { isForwardedShareClick } from './gameShareTrigger';
+export { openGameShareFromRemix } from './gameShareTrigger';
 import './gameShareGuide.css';
 import { RiCloseLine } from 'open-design-ui/icons';
 
@@ -27,18 +29,6 @@ export const SHARE_GUIDE_ROTATE_MS = 4000;
 
 let memorySeen: string[] | null = null;
 subscribePrivateStorageInvalidation(() => { memorySeen = null; });
-const forwardedShareClicks = new WeakSet<HTMLButtonElement>();
-
-/** Opens the share control from a remix action that already reported its click. */
-export function openGameShareFromRemix(trigger: HTMLButtonElement | null | undefined) {
-  if (!trigger) return;
-  forwardedShareClicks.add(trigger);
-  try {
-    trigger.click();
-  } finally {
-    forwardedShareClicks.delete(trigger);
-  }
-}
 
 function readSeen(): string[] {
   if (memorySeen) return memorySeen;
@@ -171,7 +161,7 @@ export function GameShareGuide({ gameId, eligible, children }: {
   const handleShareClick = useCallback((event: ReactMouseEvent<HTMLSpanElement>) => {
     // The share panel renders through a portal, so its clicks also reach this handler; count only the button.
     if (!active || !(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
-    if (!(event.target instanceof HTMLButtonElement && forwardedShareClicks.has(event.target))) {
+    if (!isForwardedShareClick(event.target)) {
       if (isTrackingV2Protocol()) {
         const workId = sanitizeV2EntityId(gameId);
         trackV2ElementClicked(

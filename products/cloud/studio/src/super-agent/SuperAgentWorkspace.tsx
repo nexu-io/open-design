@@ -825,7 +825,7 @@ export function SuperAgentWorkspace({
   const [requestedMineGame, setRequestedMineGame] = useState<GameCard | null>(null);
   const [takingOverExternalGame, setTakingOverExternalGame] = useState(false);
   const hasLoadedListRef = useRef(Boolean(initialCachedConversations));
-  const lastActivationRefreshRef = useRef(0);
+  const lastResourceRefresh = useRef<number | null>(null);
   const lastHookRefreshRef = useRef<number | null>(null);
   const prevActivationCloudGuestRef = useRef(cloudGuest);
   const [activeChat, setActiveChat] = useState<SuperAgentChat | null>(initialCachedChat);
@@ -1505,23 +1505,30 @@ export function SuperAgentWorkspace({
       }
       return;
     }
-    if (cloudGuest) {
-      lastActivationRefreshRef.current = 0;
-      setResourcesCatalog(null);
-      return;
-    }
-    const stale = lastActivationRefreshRef.current === 0 || now - lastActivationRefreshRef.current > 15_000;
+    if (cloudGuest) return;
     refreshConversations();
-    if (stale) {
-      lastActivationRefreshRef.current = now;
-      refreshResources();
-    }
     if (now - lastHookRefreshRef.current > 15_000) {
       lastHookRefreshRef.current = now;
       refreshAgents();
       refreshRuntimes({ force: false });
     }
-  }, [active, cloudGuest, refreshConversations, refreshResources, refreshAgents, refreshRuntimes]);
+  }, [active, cloudGuest, refreshConversations, refreshAgents, refreshRuntimes]);
+
+  // The blank composer does not consume the catalog. Refresh on first use
+  // without restarting sidebar or runtime requests when the viewer opens.
+  const needsCatalog = Boolean(chatId || effectiveActiveChat || requestedMode || viewerOpen);
+  useEffect(() => {
+    lastResourceRefresh.current = null;
+    setResourcesCatalog(cloudGuest ? null : peekCachedWorkspaceResources({ limit: 48 }) ?? null);
+  }, [chatOwner, cloudGuest]);
+
+  useEffect(() => {
+    if (!active || cloudGuest || !needsCatalog) return;
+    const now = Date.now();
+    if (lastResourceRefresh.current !== null && now - lastResourceRefresh.current <= 15_000) return;
+    lastResourceRefresh.current = now;
+    refreshResources();
+  }, [active, cloudGuest, chatOwner, needsCatalog, refreshResources]);
 
   // Apply chat snapshot and sync tabs / agent choices
   const upsertGlobalConversation = agentTasks?.upsertConversation;
@@ -1817,7 +1824,6 @@ export function SuperAgentWorkspace({
       setRequestedMineGame(null);
       hasLoadedListRef.current = false;
       refreshConversations();
-      refreshResources();
       if (chatId) {
         exitingStaleChat = true;
         onChatIdChange(null, true);

@@ -550,6 +550,32 @@ async function renderNewConversation(chatId: string | null, changeChat: (...args
   await flush();
 }
 
+it('defers the workspace catalog until a chat opens on the same mount', async () => {
+  clearSuperAgentCache();
+  const requests = () => vi.mocked(globalThis.fetch).mock.calls
+    .filter(([url]) => String(url) === `${SUPER_AGENT_API}/resources?limit=48`);
+  const changeChat = vi.fn();
+  await renderNewConversation(null, changeChat);
+  expect(requests()).toHaveLength(0);
+  await renderNewConversation(CHAT_ID, changeChat);
+  expect(requests()).toHaveLength(1);
+});
+
+it('warms the home mention menu on focus instead of idle', async () => {
+  const idle: IdleRequestCallback[] = [];
+  vi.stubGlobal('requestIdleCallback', (callback: IdleRequestCallback) => idle.push(callback));
+  vi.stubGlobal('cancelIdleCallback', vi.fn());
+  onTestFinished(() => vi.unstubAllGlobals());
+  const warm = vi.spyOn(await import('../utils/chunkLoadRecovery'), 'warmModule').mockResolvedValue();
+  await renderNewConversation(null, vi.fn());
+  await act(async () => {
+    for (const callback of idle.slice()) callback({ didTimeout: false, timeRemaining: () => 50 });
+  });
+  expect(warm).not.toHaveBeenCalled();
+  await act(async () => getComposerEditor(container).focus());
+  expect(warm).toHaveBeenCalled();
+});
+
 describe('project conversation drafts', () => {
   const owner = { userId: 'alice', workspaceId: 'one' };
   const secondId = '22222222-2222-4222-8222-222222222222';
