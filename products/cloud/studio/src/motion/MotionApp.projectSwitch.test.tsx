@@ -14,6 +14,7 @@ import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { writeWorkspaceHistory } from '../utils/workspaceHistory';
 import { MotionApp } from './MotionApp';
 import { motionProjectUrl } from './StudioProjectsSection';
+import * as workspaceFrame from './WorkspaceFrame';
 
 vi.mock('./MotionProjectEditor', () => ({ preloadMotionProjectEditor: vi.fn() }));
 vi.mock('./ArtifactViewer', () => ({ ArtifactViewer: EditProbe }));
@@ -225,6 +226,20 @@ it('returns to the draft on timeout and ignores the late switch', async () => {
   }
   expect(a.files['index.html']).toBe('Slow draft');
   expect(previews).toEqual([first]);
+});
+
+it.each([false, true])('opens the onNavigate target when history catches up before lookup completes: %s', async catchesUp => {
+  const frame = vi.spyOn(workspaceFrame, 'WorkspaceFrame');
+  onTestFinished(() => { frame.mockRestore(); });
+  const { host, finish, previews } = await openFirst();
+  const target = motionProjectUrl(second);
+  await act(async () => frame.mock.lastCall![0].onNavigate!(target));
+  expect(previews).toEqual([first, second]);
+  expect(location.pathname).toBe('/editor/' + first);
+  if (catchesUp) history.replaceState(history.state, '', target);
+  await act(async () => finish());
+  expect(location.pathname).toBe('/editor/' + second);
+  expect(host.querySelector('[data-viewer-project]')?.textContent).toBe('Second');
 });
 
 it.each([`/editor?session=${first}`, `/editor#project/${first}`])('discards a late lookup from %s in the same turn as navigation', async link => {

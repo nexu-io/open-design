@@ -84,6 +84,15 @@ export function MotionApp() {
   return <MotionAppContent />;
 }
 
+function lookupTarget(projectId: string | null, sessionId: string | null) {
+  if (projectId !== null) return `project:${projectId}`;
+  return sessionId === null ? null : `session:${sessionId}`;
+}
+
+function locationTarget() {
+  return lookupTarget(requestedProject(location.search, location.hash, location.pathname), new URLSearchParams(location.search).get('session'));
+}
+
 function MotionAppContent() {
   const { t } = useI18n();
   const host = useStudioHost();
@@ -217,13 +226,14 @@ function MotionAppContent() {
   useEffect(() => {
     if (ready || settingsPage || resolvingDynamicCreate) return;
     const controller = new AbortController();
-    // History can move before React cleans up a lookup, including session and hash links.
+    // onNavigate can start a lookup before history reaches its target.
+    const initial = locationTarget();
+    const target = lookupTarget(projectId, sessionId);
     const superseded = () => {
       if (controller.signal.aborted) return true;
-      if (projectId === null && sessionId === null) return false;
-      const currentProject = requestedProject(location.search, location.hash, location.pathname);
-      if (projectId !== null || currentProject !== null) return currentProject !== projectId;
-      return new URLSearchParams(location.search).get('session') !== sessionId;
+      if (target === null) return false;
+      const current = locationTarget();
+      return current !== initial && current !== target;
     };
     let previewLease: PreparedPreviewLease | undefined;
     setRouteError(null);
