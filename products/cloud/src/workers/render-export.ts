@@ -80,6 +80,11 @@ import {
   injectStudioRenderParityIntoHydratedDir,
 } from './render-env.ts';
 import {
+  RenderEgressDnsCache,
+  startRenderEgressProxy,
+  type RenderEgressProxyHandle,
+} from './render-egress-proxy.ts';
+import {
   processBakeCatalogFilmstripsJob,
   type BakeCatalogFilmstripsDeps,
 } from './catalog-filmstrip-bake.ts';
@@ -253,6 +258,8 @@ export interface RenderExportDeps {
   readonly fetchImpl?: typeof fetch;
   readonly renderCatalogCompositionsFn?: BakeCatalogFilmstripsDeps['renderCompositionsFn'];
   readonly recordGameTrailerFn?: RecordGameTrailerFn;
+  readonly egressDnsCache?: RenderEgressDnsCache;
+  readonly startEgressProxyFn?: typeof startRenderEgressProxy;
   readonly runRenderCommand?: (
     runtimeRoot: string,
     projectDir: string,
@@ -1283,6 +1290,7 @@ export async function processExportRenderJob(
   const startedMs = Date.now();
   const surface = normalizeStabilitySurface(deps.surface);
   let unsubscribeCancel: (() => Promise<void>) | null = null;
+  let egressProxy: RenderEgressProxyHandle | null = null;
   let claimed = false;
   let isSynthetic = payload.isSynthetic === true;
   let cancelReason: MotionExportCancelReason = 'user_cancelled';
@@ -1385,6 +1393,7 @@ export async function processExportRenderJob(
       workType: 'motion' as const,
       surface: caller === 'external_client' ? ('external_mcp' as const) : ('cloud_web' as const),
       traceId,
+      ...(isSynthetic ? { isSynthetic: true } : {}),
     };
 
     deps.cloudTracking.trackExportFinished(
@@ -1605,15 +1614,23 @@ export async function processExportRenderJob(
 
     abortController.signal.throwIfAborted();
 
-    // 4. Build strict stripped env (NO secrets!) and spawn hyperframes render.
+    // 4. Start per-job pinned-IP egress guard proxy, build strict stripped env (NO secrets!), and spawn hyperframes render.
     failureStage = 'render';
     failureCode = 'EXPORT_RENDER_FAILED';
     await checkpointStage('rendering', 15);
+
+    const startProxy = deps.startEgressProxyFn ?? startRenderEgressProxy;
+    egressProxy = await startProxy({
+      dnsCache: deps.egressDnsCache,
+      logger: deps.logger,
+      jobId,
+    });
 
     const renderEnv = buildRenderSubprocessEnv({
       ephemeralHomeDir,
       ephemeralTmpDir,
       fontCacheDir: path.join(ephemeralHomeDir, 'fonts'),
+      egressProxyUrl: egressProxy.url,
       sourceEnv: deps.sourceEnv,
     });
     assertRenderSubprocessEnvClean(renderEnv);
@@ -2057,6 +2074,16 @@ export async function processExportRenderJob(
     }
     throw error;
   } finally {
+    if (egressProxy) {
+      const proxyStats = egressProxy.getStats();
+      if (proxyStats.blockedRequests > 0 || proxyStats.dnsRateLimited > 0) {
+        deps.logger.warn('Render egress guard proxy summary', {
+          jobId,
+          ...proxyStats,
+        });
+      }
+      await egressProxy.close().catch(() => {});
+    }
     if (unsubscribeCancel) {
       await unsubscribeCancel().catch(() => {});
     }
@@ -2132,6 +2159,7 @@ export async function processRenderThumbnailJob(
   const ephemeralTmpDir = path.join(thumbRootDir, 'tmp');
   const outputPngPath = path.join(thumbRootDir, 'thumb.png');
   const runtimeRoot = deps.runtimeRoot ?? pluginRoot;
+  let egressProxy: RenderEgressProxyHandle | null = null;
 
   try {
     await Promise.all([
@@ -2190,10 +2218,18 @@ export async function processRenderThumbnailJob(
       onlyReferencedMedia: true,
     });
 
+    const startProxy = deps.startEgressProxyFn ?? startRenderEgressProxy;
+    egressProxy = await startProxy({
+      dnsCache: deps.egressDnsCache,
+      logger: deps.logger,
+      jobId: `thumb:${payload.projectId}:${payload.cacheKey}`,
+    });
+
     const renderEnv = buildRenderSubprocessEnv({
       ephemeralHomeDir,
       ephemeralTmpDir,
       fontCacheDir: path.join(ephemeralHomeDir, 'fonts'),
+      egressProxyUrl: egressProxy.url,
       sourceEnv: deps.sourceEnv,
     });
     assertRenderSubprocessEnvClean(renderEnv);
@@ -2226,6 +2262,17 @@ export async function processRenderThumbnailJob(
     await deps.storage.putObject(destKey, pngBytes, 'image/png', pngBytes.byteLength);
     return { key: destKey, bytes: pngBytes.byteLength };
   } finally {
+    if (egressProxy) {
+      const proxyStats = egressProxy.getStats();
+      if (proxyStats.blockedRequests > 0 || proxyStats.dnsRateLimited > 0) {
+        deps.logger.warn('Thumbnail render egress guard proxy summary', {
+          projectId: payload.projectId,
+          cacheKey: payload.cacheKey,
+          ...proxyStats,
+        });
+      }
+      await egressProxy.close().catch(() => {});
+    }
     await rm(thumbRootDir, { recursive: true, force: true }).catch(() => {});
   }
 }

@@ -107,7 +107,7 @@ export async function prepareLegacyVideo(
   payload: Record<string, unknown>,
   hydrateVideoModel: (modelId: string) => Promise<Model | undefined>,
 ): Promise<Record<string, unknown>> {
-  if (!input.inputs.length) return payload;
+  if (!input.inputs.length || !Array.isArray(payload.images) || !payload.images.length) return payload;
   const rawVideoImages = payload.images as AmrVideoImageWireInput[];
   const modelForValidation: Partial<Model> = input.model ?? {};
   const hasRawFrame = rawVideoImages.some((i) => i.role === 'first_frame' || i.role === 'last_frame');
@@ -199,5 +199,6 @@ export function adaptAmrVideoPayloadFromRejection(
     stripKey('generate_audio');
   }
 
+  if (Array.isArray(payload.videos) && payload.videos.length && !next.videos) return null;
   return changed ? next : null;
 }

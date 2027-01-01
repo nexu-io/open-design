@@ -1,3 +1,4 @@
+import { NavBadge } from '../components/ui/NavBadge';
 import { activeSignupGrant, signupGrantImageModel, type SignupGrantOffer, type SignupGrantUsage } from '../../../shared/signup-grant';
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
@@ -9,7 +10,6 @@ import { cn } from '../components/ui/cn';
 import { FieldInput, FieldTrigger } from '../components/ui/FormField';
 import { MenuPanel } from '../components/ui/MenuPanel';
 import { Popover } from '../components/ui/Popover';
-import { Select } from '../components/ui/Select';
 import { MediaModelPopover, type ImageDockSettings } from './MediaModelPopover';
 import { ModelPickerRow, ModelPickerSearch, ModelPickerTierTag, ModelPickerYearEndBar } from './ModelPickerMenu';
 import { SelectArrow } from '../components/ui/SelectArrow';
@@ -123,7 +123,7 @@ function grantBadgeLabel(model: Model | undefined, offer: SignupGrantOffer | und
 
 function GrantBadge() {
   const { t } = useI18n();
-  return <span className="om-image-menu-badge" data-tone="free" data-testid="picker-free-badge">{t('Free', undefined, 'signup grant')}</span>;
+  return <NavBadge label="Free" size="xs" testId="picker-free-badge">{t('Free', undefined, 'signup grant')}</NavBadge>;
 }
 
 /** Library creation outside a Studio: one model list across ready providers (unified with MediaModelPopover). */
@@ -507,7 +507,7 @@ export function CreationModelPicker({ runnableModels, signupOffer, models, provi
                 active={chosen && !tierState.locked}
                 locked={tierState.locked}
                 mainClassName="om-picker-option"
-                trailing={hasGrantBadge(model, tierState) ? <GrantBadge /> : rowBadge || (badge ? <span className="om-image-menu-badge" data-tone={badge === 'New' ? 'new' : 'top'}>{t(badge)}</span> : undefined)}
+                trailing={hasGrantBadge(model, tierState) ? <GrantBadge /> : rowBadge || (badge ? <NavBadge label={badge} size="xs" /> : undefined)}
                 onSelect={() => {
                   close();
                   if (tierState.locked && onLockedModelClick) {
@@ -667,6 +667,7 @@ export function CreationModelPicker({ runnableModels, signupOffer, models, provi
   }
 
   if (isDock && imageDock) {
+    const modality = (selected ?? models[0])?.modality ?? 'image';
     const tierFor = (model: Model) => imageDock.preview ? undefined : modelTierState(model);
     // Automatic selection must not silently change the active provider or bypass its plan gate.
     const automatic = providerModels.find(model => model.id === imageDock.automatic?.id && !tierFor(model)?.locked);
@@ -680,8 +681,8 @@ export function CreationModelPicker({ runnableModels, signupOffer, models, provi
       <MediaModelPopover
         open={imageDock.open}
         onOpenChange={setMenuOpen}
-        title={t('Image model')}
-        modality="image"
+        title={t(modality === 'audio' ? 'Audio models' : modality === 'video' ? 'Video model' : 'Image model')}
+        modality={modality}
         list={visibleModels}
         providers={providers}
         defaultRouteModel={automatic}
@@ -692,7 +693,7 @@ export function CreationModelPicker({ runnableModels, signupOffer, models, provi
           total: providerModels.length,
           label: imageDock.preview ? model => model.label : label,
           filtering: Boolean(needle),
-          search: providerModels.length > 6 && search(t('Search models…'), t('Search models')),
+          search: !imageDock.compact && providerModels.length > 6 && search(t('Search models…'), t('Search models')),
           badge: (!imageDock.preview || hasGrantBadge(selected, selectedTierState)) && accountBadge,
           description: imageDock.preview ? undefined : accountLabel,
           tier: model => {

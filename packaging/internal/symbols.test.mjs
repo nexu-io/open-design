@@ -81,7 +81,7 @@ test('matches a staged exception to the original TypeScript with no message, loc
   } finally { Error.stackTraceLimit = limit; }
 
   const instance = { root: dir.path, target: 'a'.repeat(64), platform: 'win32', arch: 'x64', chip: 'x64',
-    channel: 'test', version: '1.0.0-beta.7', hourlyLimit: 10 };
+    channel: 'test', version: '1.0.0-beta.10', hourlyLimit: 10 };
   // Staging can exhaust the first SQLite lock budget on slow Windows disks.
   // Replay from empty state since commands mutate memory before persisting.
   // Keep the SQLite lock files so retries don't repeat their cold creation.

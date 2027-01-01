@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { Redis, type RedisOptions } from 'ioredis';
+import { EventBusChannel } from './event-bus-channel.ts';
 import { CloudError } from '../contracts/errors.ts';
-import type { RenderWorkerHealth } from '../contracts/events.ts';
+import type { EventBus, EventBusListener, RenderWorkerHealth } from '../contracts/events.ts';
 import { observeDependencyOp } from '../observability/metrics.ts';
 import { isSha256Hex, isUuid } from '../../shared/project-validation.ts';
 
@@ -163,22 +164,36 @@ export class HotTextCache {
 // RedisEventBus (Ref-counted Cross-Instance Pub/Sub + Worker Health Heartbeat)
 // ---------------------------------------------------------------------------
 
-export type EventBusListener = (payload: unknown, channel: string) => void;
+export type { EventBusListener } from '../contracts/events.ts';
 
-export class RedisEventBus {
+export class RedisEventBus implements EventBus {
   private readonly pub: Redis;
   private readonly sub: Redis;
-  private readonly channels = new Map<string, {
-    ready: Promise<unknown>;
-    listeners: Map<EventBusListener, number>;
-  }>();
+  private readonly channels = new Map<string, EventBusChannel>();
   private readonly reconnectListeners = new Set<() => void>();
   private subscriberWasReady = false;
+  private subscriberOffline = true;
+  private readonly deferredSubscriptions = new Map<string, PromiseWithResolvers<unknown>>();
 
   constructor(redisUrl: string) {
     this.pub = createRedisClient(redisUrl, 'command');
     this.sub = createRedisClient(redisUrl, 'pubsub');
+    const disconnect = () => {
+      this.subscriberOffline = true;
+      for (const [channel, bucket] of this.channels) {
+        if (!bucket.listeners.size) this.channels.delete(channel);
+      }
+    };
+    this.sub.on('close', disconnect);
+    this.sub.on('error', disconnect);
+    this.sub.on('end', disconnect);
     this.sub.on('ready', () => {
+      this.subscriberOffline = false;
+      // ioredis restores previous subscriptions. Only issue new ones that survived the outage.
+      for (const [channel, ack] of this.deferredSubscriptions) {
+        this.deferredSubscriptions.delete(channel);
+        ack.resolve(this.subscribeChannel(channel));
+      }
       // ioredis subscribes the channels again after a reconnect, but messages published while it was
       // disconnected are gone; listeners use this to read what they missed.
       if (this.subscriberWasReady) {
@@ -216,38 +231,42 @@ export class RedisEventBus {
     return observeDependencyOp('redis', 'publish', () => this.pub.publish(channel, serialized));
   }
 
-  async subscribe(channel: string, listener: EventBusListener): Promise<() => Promise<void>> {
+  private subscribeChannel(channel: string): Promise<unknown> {
+    if (!this.subscriberOffline) return observeDependencyOp('redis', 'subscribe', () => this.sub.subscribe(channel));
+    // Do not put transient requests in ioredis's uncancellable offline queue.
+    const ack = Promise.withResolvers<unknown>();
+    this.deferredSubscriptions.set(channel, ack);
+    return ack.promise;
+  }
+
+  async subscribe(
+    channel: string, listener: EventBusListener, { signal }: { signal?: AbortSignal } = {},
+  ): Promise<() => Promise<void>> {
+    signal?.throwIfAborted();
     let bucket = this.channels.get(channel);
     if (!bucket) {
-      bucket = {
-        ready: observeDependencyOp('redis', 'subscribe', () => this.sub.subscribe(channel)),
-        listeners: new Map(),
-      };
+      const ready = this.subscribeChannel(channel);
+      let pruneTimer: NodeJS.Timeout | undefined;
+      bucket = new EventBusChannel(async state => {
+        const current = this.channels.get(channel);
+        if (current && current !== bucket) return;
+        if (state === 'pending' && current && !this.subscriberOffline) {
+          // Allow immediate retries to share an outstanding ACK, even if Redis never answers.
+          pruneTimer ??= setTimeout(() => {
+            pruneTimer = undefined;
+            if (this.channels.get(channel) === current && !current.listeners.size) this.channels.delete(channel);
+          }, 1000).unref();
+          return;
+        }
+        clearTimeout(pruneTimer);
+        this.channels.delete(channel);
+        this.deferredSubscriptions.delete(channel);
+        // A pruned channel can still receive a late ACK. Never unsubscribe its replacement.
+        if (state === 'acknowledged') await observeDependencyOp('redis', 'unsubscribe', () => this.sub.unsubscribe(channel));
+      }, ready);
       this.channels.set(channel, bucket);
     }
-    const listeners = bucket.listeners;
-    listeners.set(listener, (listeners.get(listener) ?? 0) + 1);
-    try {
-      await bucket.ready;
-    } catch (error) {
-      if (this.channels.get(channel) === bucket) this.channels.delete(channel);
-      throw error;
-    }
-
-    let released = false;
-    return async () => {
-      if (released) return;
-      released = true;
-      const remaining = listeners.get(listener)! - 1;
-      if (remaining) listeners.set(listener, remaining);
-      else listeners.delete(listener);
-      if (!listeners.size && this.channels.get(channel) === bucket) {
-        // Issue UNSUBSCRIBE before yielding so a new subscriber's SUBSCRIBE
-        // follows it on this same Redis connection and waits for its own ACK.
-        this.channels.delete(channel);
-        await observeDependencyOp('redis', 'unsubscribe', () => this.sub.unsubscribe(channel));
-      }
-    };
+    return bucket.subscribe(listener, signal);
   }
 
   /** Calls `listener` each time the subscriber connection is ready again after a disconnect. */
@@ -303,6 +322,8 @@ export class RedisEventBus {
   }
 
   async close(): Promise<void> {
+    for (const ack of this.deferredSubscriptions.values()) ack.reject(new Error('Redis event bus closed'));
+    this.deferredSubscriptions.clear();
     this.channels.clear();
     await Promise.allSettled([this.sub.quit(), this.pub.quit()]);
   }

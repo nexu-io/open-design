@@ -130,6 +130,12 @@ export function applyRemoteAuthState(tags: readonly string[], hasAuth: boolean):
   });
 }
 
+/** The remote preview host rejects a local parent. Tell Studio that this origin belongs to another Studio. */
+export function markRemotePreviewOrigin(tags: readonly string[]): string[] {
+  return tags.map(tag => /^<meta\b[^>]*\bname\s*=\s*["']openmotion-preview-origin["']/i.test(tag)
+    ? tag.replace(/^<meta\b/i, '<meta data-remote-dev') : tag);
+}
+
 /**
  * Rewrite upstream `Set-Cookie` headers so cookies issued by an HTTPS remote environment
  * are accepted and persisted by the browser on `http://127.0.0.1:<port>`.

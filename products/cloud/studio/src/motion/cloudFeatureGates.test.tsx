@@ -12,7 +12,7 @@ import { MotionApp } from './MotionApp';
 import { useWorkspaceChrome } from './WorkspaceFrame';
 import { trackMotion } from './tracking';
 import { preloadAllWorkspacePages } from '../router/lazyPages';
-import { AssetsPage } from './AssetsPage';
+import { AssetsPage, preloadAssetsPageSubsurfaces } from './AssetsPage';
 import { CaptionsPanel } from './CaptionsPanel';
 import { TimelineCaptionActions } from './TimelineCaptionActions';
 import { TimelineCaptionsMenu } from './TimelineCaptionsMenu';
@@ -107,7 +107,7 @@ let root: Root;
 let container: HTMLDivElement;
 let fetcher: Mock<(input: string, init?: RequestInit) => Promise<Response>>;
 
-beforeAll(() => preloadAllWorkspacePages());
+beforeAll(() => Promise.all([preloadAllWorkspacePages(), preloadAssetsPageSubsurfaces()]));
 
 beforeEach(() => {
   localStorage.clear();
@@ -295,10 +295,14 @@ describe('Cloud Phase 1 feature gates', () => {
     vi.stubGlobal('innerWidth', width);
     vi.stubGlobal('innerHeight', height);
     await mountApp('/apps/drama-ad');
+    await act(() => vi.dynamicImportSettled());
     expect(container.textContent).toContain('Generate turnarounds & queue');
     expect(document.querySelector('[data-testid="floating-help-widget"]')).toBeNull();
-    await act(async () => container.querySelector<HTMLButtonElement>('.od-wa-queue-toggle')!.click());
-    expect(container.textContent).toContain('Export for editors');
+    expect(container.querySelector('.od-wa-queue-toggle')).toBeNull();
+    const exportButton = [...container.querySelectorAll('.od-wa-pane-queue button')]
+      .find(button => button.textContent?.trim() === 'Choose files for ZIP');
+    expect(exportButton).toBeDefined();
+    expect(container.querySelector('.od-wa-stage')).not.toBeNull();
     if (width !== 390) {
       expect(container.querySelector('.om-app-sidebar-foot')?.textContent).toContain('Help');
       await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Collapse sidebar"]')!.click());

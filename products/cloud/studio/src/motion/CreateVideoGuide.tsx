@@ -1,5 +1,5 @@
 import { Button } from 'open-design-ui/button';
-import { useId, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useI18n } from '../i18n/I18n';
 import { GuideVideo } from './GuideVideo';
 import references from './scene-art/create-video-references.webp';
@@ -20,11 +20,55 @@ function GuideStep({ number, title, description, children }: {
   </li>;
 }
 
+/** Measure the gallery container's content-box dimensions to match CSS @container sizing. */
+function readContentBoxSize(host: HTMLElement, entry?: ResizeObserverEntry): { width: number; height: number } {
+  const box = entry?.contentBoxSize ? (Array.isArray(entry.contentBoxSize) ? entry.contentBoxSize[0] : entry.contentBoxSize) : undefined;
+  if (box && box.inlineSize > 0 && box.blockSize > 0) {
+    return { width: box.inlineSize, height: box.blockSize };
+  }
+  const style = typeof getComputedStyle === 'function' ? getComputedStyle(host) : null;
+  const padX = style ? (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0) : 0;
+  const padY = style ? (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0) : 0;
+  return {
+    width: Math.max(0, host.clientWidth - padX),
+    height: Math.max(0, host.clientHeight - padY),
+  };
+}
+
+/** Classify the video guide layout from the actual gallery panel content-box dimensions (no container-type:size CLS). */
+export function resolveVideoGuideLayout(width: number, height: number): { layout: 'fit' | 'stack'; compact: boolean } {
+  const stack = width <= 625 || height < 356 || (width < 850 && height < 425);
+  return { layout: stack ? 'stack' : 'fit', compact: !stack && height < 500 };
+}
+
 export function CreateVideoGuide({ active, onPrompt }: {
   active: boolean; onPrompt: (prompt: string) => void;
 }) {
   const { t } = useI18n();
   const headingId = useId();
+  const guideRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const guide = guideRef.current;
+    const host = guide?.parentElement;
+    if (!guide || !host) return;
+
+    const syncLayout = (entry?: ResizeObserverEntry) => {
+      const { width, height } = readContentBoxSize(host, entry);
+      if (width <= 0 || height <= 0) return;
+      const { layout, compact } = resolveVideoGuideLayout(width, height);
+      guide.dataset.guideLayout = layout;
+      guide.dataset.guideCompact = compact ? 'true' : 'false';
+      guide.style.setProperty('--guide-vh', `${Math.round(height)}px`);
+    };
+
+    syncLayout();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(entries => syncLayout(entries[0]));
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
   const mentions: Record<string, string> = {
     '{character}': `@${t('Character reference')}`,
     '{scene}': `@${t('Scene reference')}`,
@@ -32,7 +76,7 @@ export function CreateVideoGuide({ active, onPrompt }: {
   const parts = t('The camera orbits {character} as raindrops hang over the nighttime city in {scene}.').split(/(\{character\}|\{scene\})/);
   const prompt = parts.map(part => mentions[part] ?? part).join('');
 
-  return <section className={styles.guide} aria-labelledby={headingId}>
+  return <section ref={guideRef} className={styles.guide} aria-labelledby={headingId}>
     <h2 id={headingId}>{t('Shoot an AI blockbuster in 3 steps')}</h2>
     <p className={styles.subtitle}>{t('Turn reference materials into moving images and bring your ideas to life.')}</p>
     <ol className={styles.steps}>

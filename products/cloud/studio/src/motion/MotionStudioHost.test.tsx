@@ -205,7 +205,7 @@ it('keeps project switching, templates, history actions and native export in the
   expect(document.querySelector('button.om-app-brand')?.getAttribute('aria-label')).toContain('OpenDesign');
   expect(document.querySelector('.om-app-brand [role=img]')?.getAttribute('aria-label')).toBe('OpenDesign');
   expect(document.querySelector('.om-app-brand .motion-brand-lockup--responsive')).not.toBeNull();
-  expect(document.querySelector('.om-app-brand .om-beta-badge')?.textContent).toBe('Beta');
+  expect(document.querySelector('.om-app-brand .om-beta-badge')?.textContent).toBe('BETA');
   await act(async () => [...document.querySelectorAll<HTMLButtonElement>('.om-app-sidebar button')].find(el => el.textContent?.trim() === translate('zh-CN', 'Explore'))!.click());
   await act(async () => button('Browse templates').click());
   expect(container.querySelectorAll('[role="dialog"]')).toHaveLength(1);
@@ -374,7 +374,7 @@ it.each([true, false])('preserves the desktop sidebar when opening and dismissin
   }
 });
 
-it.each([[1440, '灵感探索'], [800, '探索'], [1440, '返回'], [800, '返回']] as const)('leaves settings without replacing the current editor at %ipx via %s', async (width, label) => {
+it.each([[1440, '探索'], [800, '探索'], [1440, '返回'], [800, '返回']] as const)('leaves settings without replacing the current editor at %ipx via %s', async (width, label) => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
   render();
   const editorUrl = location.href;
@@ -396,7 +396,7 @@ it.each([[1440, '灵感探索'], [800, '探索'], [1440, '返回'], [800, '返�
       const openBtn = container.querySelector<HTMLButtonElement>('[aria-label="打开侧边栏"]');
       openBtn?.click();
       await new Promise(resolve => setTimeout(resolve, 0));
-      [...document.querySelectorAll<HTMLButtonElement>('.om-home-topnav button, .om-app-sidebar button')].find(el => el.textContent?.trim() === label || el.getAttribute('aria-label') === label || el.textContent?.trim() === '灵感探索')!.click();
+      [...document.querySelectorAll<HTMLButtonElement>('.om-home-topnav button, .om-app-sidebar button')].find(el => el.textContent?.trim() === label || el.getAttribute('aria-label') === label)!.click();
     }
   });
   expect(container.querySelector('[data-testid="settings-center"]')).toBeNull();

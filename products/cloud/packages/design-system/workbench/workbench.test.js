@@ -42,6 +42,7 @@ test('dark Studio floating surfaces use the More menu fill and keep hover distin
   assert.equal(dark['editor-menu-bg'], 'var(--motion-dark-card-bg)');
   assert.notEqual(original.shared['dark-card-bg'], dark.hover);
   assert.match(adapter, /--motion-floating-surface:\s*var\(--motion-editor-menu-bg\);/);
+  assert.match(adapter, /:root\[data-motion-ui\]\[data-motion-studio\]:not\(\[data-theme="paper"\],\s*\[data-theme="light"\]\)\s+\[data-theme="dark"\]/);
 });
 
 test('shared values update both generated contracts while preserving source metadata and themes', async t => {

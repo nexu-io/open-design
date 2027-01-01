@@ -1,5 +1,5 @@
 import type { SignupGrantState } from './signup-grant.ts';
-import type { AssetReferenceRole, LibraryGeneration } from './asset-library.ts';
+import type { AssetReference, AssetReferenceRole, LibraryGeneration } from './asset-library.ts';
 import type { ModelAudioKind } from './audio-kind.ts';
 import type { GenerationOptions } from './generation-options.ts';
 import { openDesignImageReferenceCap } from './opendesign-models.ts';
@@ -89,6 +89,7 @@ export type GenerateInput = { modality: Modality; prompt: string; model?: string
   usage?: { compositionId?: string; elementId?: string; property?: string } };
 export type GeneratedAsset = { path: string; mimeType: string; bytes: number; available?: boolean };
 export type GenerationJob = { id: string; projectId?: string; library?: LibraryGeneration & { assetId: string; createNew?: boolean }; libraryAssets?: { assetId: string; versionId: string }[]; state: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
+  imageReferences?: (AssetReference & { isVideo?: boolean })[];
   /** New generation results also belong to the local workspace library. */
   saveToLibrary?: boolean;
   /** Existing outputs are eligible for retry_save without another generation. */
@@ -218,6 +219,23 @@ export function modelReferenceLimit(model: Model): number {
 export function accountResumableMedia(job: GenerationJob): boolean {
   return job.model.provider === 'account' && ['image', 'video', 'audio'].includes(job.modality);
 }
+
+/** Stable input rejections can also arrive without HTTP status on a terminal task. */
+export const MEDIA_VALIDATION_CODES: ReadonlySet<string> = new Set([
+  'invalid_request', 'string_too_long', 'string_too_short', 'prompt_too_long', 'validation_error',
+  'validation_failed', 'schema_validation_failed', 'request_validation_error', 'unprocessable_entity', 'http_422',
+]);
+
+// A generic wrapper must not hide a 422. Specific policy, quota and uncertain
+// outcome codes keep their own handling even on an unexpected HTTP status.
+export function isMediaValidation422(status?: number, code?: string): boolean {
+  return status === 422 && (!code || [
+    'provider_error', 'upstream_error', 'remote_task_failed', 'invalid_request',
+    'invalid_parameters', 'invalid_parameter', 'invalid_input', 'invalid_argument',
+    'invalid_prompt', 'missing_prompt', 'bad_request',
+  ].includes(code));
+}
+
 export const AUDIO_SAVE_PENDING_MESSAGE =
   'Original task checked. The result is ready but could not be saved. Retry saving.';
 export const SETTLED_AUDIO_MESSAGE =

@@ -14,11 +14,13 @@ import type { AssetReference } from '../../shared/asset-library.ts';
 import { AUDIO_SAVE_PENDING_MESSAGE } from '../../shared/gateway.ts';
 import { normalizeClientApp, normalizeStudio, normalizeWorkType, normalizeWorkspaceType, sanitizeV2EntityId, sanitizeV2UpstreamErrorCode } from '../../tracking/v2/contract.ts';
 import type { V2FailureCategory, V2GenerationFailureCode, V2GenerationFailureStage, V2Modality } from '../../tracking/v2/enums.ts';
+import { mediaSubmissionFailure } from '../../tracking/v2/media-failure.ts';
 import type { CloudTrackingHandle } from '../cloud-tracking.ts';
 import { defaultVisibilityForWorkspace } from '../auth/resource-visibility.ts';
 import {
   GatewayError,
   hasSpendableWalletBalance,
+  isFundedFreeWorkspace,
   type GatewayTaskOutput,
   type GatewayTaskPollResult,
   type GatewayUploadedInput,
@@ -104,6 +106,7 @@ import {
   isMediaJobCancelledError,
   MediaJobCancelledError,
   resolveCloudMediaPollTimeoutMs,
+  type BalanceCircuitBlock,
   type MediaDownloadSemaphore,
   type MediaQueueCoordinationStore,
 } from './media-queue-coordination.ts';
@@ -257,6 +260,30 @@ async function delayWithSignal(ms: number, signal: AbortSignal): Promise<void> {
     signal.addEventListener('abort', onAbort, { once: true });
   });
 }
+
+function isModelWalletBlock(block: BalanceCircuitBlock): boolean {
+  // Account-wide quota and past-due blocks can carry a generic 402 code.
+  return !block.accountWide && isWalletInsufficientBalanceCode(block.errorCode);
+}
+
+async function walletBlockResolved(
+  { gateway, logger }: Pick<MediaGenerateDeps, 'gateway' | 'logger'>,
+  ctx: GatewayCallContext,
+  block: BalanceCircuitBlock,
+): Promise<boolean> {
+  if (!isModelWalletBlock(block)) return false;
+  if (!ctx.externalWorkspaceId?.trim() || !gateway.getBillingSummary) return false;
+  // A top-up may have cleared the API circuit while this model block is still live.
+  // Keep the block for other jobs unless they independently confirm spendable wallet funds.
+  const billing = await gateway.getBillingSummary(ctx, { refresh: true }).catch(() => {
+    if (!ctx.signal.aborted) logger.warn('Wallet refresh failed during media cooldown', { workspaceId: ctx.workspaceId });
+    return null;
+  });
+  ctx.signal.throwIfAborted();
+  if (!billing || billing.unavailable || billing.hasWalletBalance !== true) return false;
+  return billing.mediaEntitlement === 'included' || isFundedFreeWorkspace(billing);
+}
+
 async function writeGatewayOutputToFile(
   gateway: PlatformModelGateway,
   callCtx: GatewayCallContext,
@@ -414,6 +441,9 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       }
     }
   };
+
+  const upstreamTrackingCode = (upstreamCode?: string, gatewayCode?: string) =>
+    mediaSubmissionFailure(upstreamCode, gatewayCode)?.failureCode ?? upstreamCode;
 
   const emitMediaResult = (
     jobState: 'completed' | 'failed' | 'cancelled',
@@ -843,12 +873,19 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
         && !spec.requireSignupGrant
         && deps.coordination
       ) {
-        const balanceBlock = await deps.coordination.getBalanceBlock({
+        const balanceScope = {
           workspaceId,
           actorId: balanceActorId,
           modality: spec.modality,
           modelId: spec.modelId,
-        });
+        };
+        let balanceBlock = await deps.coordination.getBalanceBlock(balanceScope);
+        if (balanceBlock && await walletBlockResolved(deps, callCtx, balanceBlock)) {
+          // A concurrent worker can record an account restriction while AMR refreshes the wallet.
+          const latest = await deps.coordination.getBalanceBlock(balanceScope);
+          callCtx.signal.throwIfAborted();
+          balanceBlock = latest && isModelWalletBlock(latest) ? null : latest;
+        }
         if (balanceBlock) {
           submitRefused = true;
           throw new GatewayError(balanceBlock.errorCode, balanceBlock.errorMessage, {
@@ -1207,7 +1244,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
           emitMediaResult('failed', 0, {
             errorCode,
             stage: 'upstream',
-            upstreamErrorCode: pollResult.error?.upstreamCode,
+            upstreamErrorCode: upstreamTrackingCode(pollResult.error?.upstreamCode, errorCode),
             errorMessage,
             outcomeUnknown,
           });
@@ -1327,7 +1364,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
           emitMediaResult('failed', 0, {
             errorCode,
             stage: 'upstream',
-            upstreamErrorCode: pollResult.error?.upstreamCode,
+            upstreamErrorCode: upstreamTrackingCode(pollResult.error?.upstreamCode, errorCode),
             errorMessage,
             outcomeUnknown,
           });
@@ -1952,7 +1989,10 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
           emitMediaResult('failed', 0, {
             errorCode: finalCode,
             stage: currentStage,
-            upstreamErrorCode: rawUpstreamCode,
+            // A local crash or worker cap has no upstream response to attribute.
+            upstreamErrorCode: claimedFromRunning && error instanceof GatewayError && error.status !== undefined
+              ? upstreamTrackingCode(rawUpstreamCode, error.code)
+              : rawUpstreamCode,
             gateway: error instanceof GatewayError ? error : undefined,
             errorMessage,
             error,

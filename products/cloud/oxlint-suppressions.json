@@ -6418,9 +6418,6 @@
     },
     "od/no-raw-fetch": {
       "count": 3
-    },
-    "od/no-swallowed-catch": {
-      "count": 2
     }
   },
   "studio/src/motion/AgentRuntimeSettings.test.tsx": {
@@ -6521,9 +6518,6 @@
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
-    },
-    "unicorn/no-useless-fallback-in-spread": {
-      "count": 2
     }
   },
   "studio/src/motion/AssetConversation.tsx": {
@@ -7093,7 +7087,7 @@
       "count": 1
     },
     "od/no-product-token": {
-      "count": 9
+      "count": 8
     },
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -7109,7 +7103,7 @@
   },
   "studio/src/motion/McpHostedGameGuide.tsx": {
     "od/no-product-token": {
-      "count": 7
+      "count": 5
     }
   },
   "studio/src/motion/McpManualConfiguration.tsx": {
@@ -7516,9 +7510,6 @@
     }
   },
   "studio/src/motion/SoundComposer.tsx": {
-    "no-unused-vars": {
-      "count": 1
-    },
     "od/no-shell-imports-product": {
       "count": 1
     },
@@ -10583,11 +10574,6 @@
       "count": 1
     }
   },
-  "studio/src/super-agent/DockableModeComposer.tsx": {
-    "od/no-swallowed-catch": {
-      "count": 1
-    }
-  },
   "studio/src/super-agent/ExecutionTimeline.test.tsx": {
     "no-unsafe-optional-chaining": {
       "count": 1
@@ -11301,7 +11287,7 @@
       "count": 1
     }
   },
-  "studio/src/utils/chunkLoadRecovery.ts": {
+  "shared/chunkLoadRecovery.ts": {
     "od/no-product-token": {
       "count": 1
     },

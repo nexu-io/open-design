@@ -79,9 +79,14 @@ function openmotionBootLoadingPlugin() {
           minify: true,
           format: 'iife',
           write: false,
-          loader: { '.svg': 'dataurl' },
+          // Embed the wordmark in the shell only. The script reuses that image.
+          loader: { '.svg': 'file' },
+          outdir: 'boot',
+          assetNames: '[name]',
+          publicPath: '/design-system/brand',
         });
-        const code = result.outputFiles[0].text.replace(/<\/script>/gi, '<\\/script>');
+        const wordmark = result.outputFiles.find(file => file.path.endsWith('loading-wordmark.svg'))!;
+        const code = result.outputFiles.find(file => file.path.endsWith('.js'))!.text.replace(/<\/script>/gi, '<\\/script>');
         scriptHashes = [
           shellScript('theme'), shellScript('desktop'), code,
           presenterScript, videoEscapeScript, guideBridgeScript(false), guideBridgeScript(true),
@@ -127,8 +132,6 @@ function openmotionBootLoadingPlugin() {
         );
         const styles = await esbuild({
           stdin: {
-            // The pixel-scan script already embeds its wordmark. Keep the CSS
-            // fallback on the package-owned asset path instead of duplicating it.
             contents: prunedTokensCss + '\n' + loadingCss.replaceAll("url('./brand/", "url('/design-system/brand/"),
             loader: 'css',
           },
@@ -141,6 +144,7 @@ function openmotionBootLoadingPlugin() {
         return html
           .replace('<link rel="stylesheet" href="/design-system/tokens.css" />', '<!-- openmotion:boot-css -->')
           .replace('<link rel="stylesheet" href="/design-system/loading.css" />', '')
+          .replace('src="/design-system/brand/loading-wordmark.svg"', `src="data:image/svg+xml;base64,${Buffer.from(wordmark.contents).toString('base64')}"`)
           .replace(tag, () => `<script>${code}</script>`);
       },
     },
@@ -227,35 +231,43 @@ function openmotionPreloadMainPlugin() {
         locales[localeCode][namespace] = `/${entry.fileName}`;
       }
 
+      const meta = findChunk('meta', '/openmotion-i18n/meta.js');
+      const coreKeys = findChunk('core-keys', '/openmotion-i18n/core-keys.js');
       const agentChunk: [string, string] = ['SuperAgentWorkspace', '/studio/src/super-agent/SuperAgentWorkspace.tsx'];
+      const topNavChunk: [string, string] = ['HomeTopNav', '/studio/src/motion/HomeTopNav.tsx'];
       const manifest = {
         agent: buildRouteSpec([agentChunk], [findAsset('game-reference', '.webp')]),
         explore: buildRouteSpec(
           [
             ['ExploreStudios', '/studio/src/motion/ExploreStudios.tsx'],
-            ['HomeTopNav', '/studio/src/motion/HomeTopNav.tsx'],
+            topNavChunk,
             ['HomeLanding', '/studio/src/motion/HomeLanding.tsx'],
           ],
-          [findAsset('yearend-arcade-pov-violet', '.webp')],
+          [],
         ),
         design: buildRouteSpec(
           [
             ['DesignScenePage', '/studio/src/design/scenes/DesignScenePage.tsx'],
-            ['HomeTopNav', '/studio/src/motion/HomeTopNav.tsx'],
+            topNavChunk,
           ],
           [findAsset('studio-glass-sculpture', '.avif')],
         ),
-        game: buildRouteSpec(
-          [
-            agentChunk,
-            ['HomeTopNav', '/studio/src/motion/HomeTopNav.tsx'],
-          ],
-          [],
-        ),
+        game: buildRouteSpec([agentChunk, topNavChunk], []),
+        messageIndex: {
+          meta: meta && `/${meta.fileName}`,
+          coreKeys: coreKeys && `/${coreKeys.fileName}`,
+        },
         workflowApps: buildRouteSpec(
           [['WorkflowAppPage', '/studio/src/apps/WorkflowAppPage.tsx']],
           [],
         ),
+        odi: buildRouteSpec([['ChannelSettings', '/studio/src/motion/ChannelSettings.tsx']], []),
+        assets: buildRouteSpec([['AssetsPage', '/studio/src/motion/AssetsPage.tsx']], []),
+        mcp: buildRouteSpec([['McpConnectionPage', '/studio/src/motion/McpConnectionPage.tsx']], []),
+        ads: buildRouteSpec([['ScenarioHub', '/studio/src/scenario/ScenarioHub.tsx']], []),
+        tv: buildRouteSpec([['TvStudioPage', '/studio/src/motion/TvStudioPage.tsx']], []),
+        motion: buildRouteSpec([['MotionStudioPage', '/studio/src/motion/MotionStudioPage.tsx'], topNavChunk], []),
+        create: buildRouteSpec([['CreativeWorkspace', '/studio/src/motion/CreativeWorkspace.tsx'], topNavChunk], []),
         ...(Object.keys(locales).length > 0 ? { locales } : {}),
       };
 
@@ -449,6 +461,7 @@ export default defineConfig({
             return 'studio-bootstrap';
           }
           // Keep standalone vendor runtimes and event schemas out of shared navigation helpers.
+          if (id.endsWith('/studio/src/icons/RemixIcons.tsx')) return 'studio-icons';
           if (id.includes('/node_modules/cn/')) return 'vendor-cn';
           if (id.includes('/node_modules/@powerformer/lens/') && !id.includes('/plugins/')) return 'vendor-lens';
           if (id.endsWith('/tracking/events.ts') || id.endsWith('/tracking/tool-field-enums.ts')) {

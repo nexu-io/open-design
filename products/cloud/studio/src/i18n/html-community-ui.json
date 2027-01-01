@@ -1,5 +1,6 @@
 {
   "zh-CN": {
+    "Connect to the cloud MCP endpoint at {endpoint}. If needed, open the browser so I can sign in with OAuth.": "连接到云端 MCP 端点 {endpoint}。如需登录，请打开浏览器，让我通过 OAuth 登录。",
     "Private preview unavailable.": "无法打开私密预览。",
     "Allow pop-ups and try again.": "请允许弹出窗口后重试。",
     "About this HTML work & FAQ": "作品介绍与常见问题",
@@ -371,6 +372,7 @@
     "Uploaded files ({count})": "已上传文件（{count}）"
   },
   "ja": {
+    "Connect to the cloud MCP endpoint at {endpoint}. If needed, open the browser so I can sign in with OAuth.": "クラウド MCP エンドポイント {endpoint} に接続してください。必要に応じて、OAuth でログインできるようブラウザーを開いてください。",
     "Private preview unavailable.": "非公開プレビューを開けません。",
     "Allow pop-ups and try again.": "ポップアップを許可して再試行してください。",
     "About this HTML work & FAQ": "作品紹介とよくある質問",
@@ -742,6 +744,7 @@
     "Uploaded files ({count})": "アップロードされたファイル（{count}）"
   },
   "ko": {
+    "Connect to the cloud MCP endpoint at {endpoint}. If needed, open the browser so I can sign in with OAuth.": "클라우드 MCP 엔드포인트 {endpoint}에 연결하세요. 필요한 경우 OAuth로 로그인할 수 있도록 브라우저를 열어 주세요.",
     "Private preview unavailable.": "비공개 미리보기를 열 수 없습니다.",
     "Allow pop-ups and try again.": "팝업을 허용하고 다시 시도하세요.",
     "About this HTML work & FAQ": "작품 소개 및 자주 묻는 질문",
@@ -1113,6 +1116,7 @@
     "Uploaded files ({count})": "업로드된 파일 ({count})"
   },
   "de": {
+    "Connect to the cloud MCP endpoint at {endpoint}. If needed, open the browser so I can sign in with OAuth.": "Verbinde dich mit dem Cloud-MCP-Endpunkt {endpoint}. Öffne bei Bedarf den Browser, damit ich mich über OAuth anmelden kann.",
     "Private preview unavailable.": "Private Vorschau nicht verfügbar.",
     "Allow pop-ups and try again.": "Erlaube Pop-ups und versuche es erneut.",
     "About this HTML work & FAQ": "Über dieses HTML-Projekt und häufige Fragen",
@@ -1484,6 +1488,7 @@
     "Uploaded files ({count})": "Hochgeladene Dateien ({count})"
   },
   "fr": {
+    "Connect to the cloud MCP endpoint at {endpoint}. If needed, open the browser so I can sign in with OAuth.": "Connecte-toi au point de terminaison MCP cloud {endpoint}. Si nécessaire, ouvre le navigateur pour que je puisse me connecter via OAuth.",
     "Private preview unavailable.": "Aperçu privé indisponible.",
     "Allow pop-ups and try again.": "Autorisez les fenêtres contextuelles et réessayez.",
     "About this HTML work & FAQ": "Présentation de cette création HTML et FAQ",
@@ -1855,6 +1860,7 @@
     "Uploaded files ({count})": "Fichiers téléversés ({count})"
   },
   "ru": {
+    "Connect to the cloud MCP endpoint at {endpoint}. If needed, open the browser so I can sign in with OAuth.": "Подключись к облачной точке MCP {endpoint}. Если потребуется, открой браузер, чтобы я мог войти через OAuth.",
     "Private preview unavailable.": "Приватный просмотр недоступен.",
     "Allow pop-ups and try again.": "Разрешите всплывающие окна и повторите попытку.",
     "About this HTML work & FAQ": "Об этой HTML-работе и частые вопросы",
@@ -2226,6 +2232,7 @@
     "Uploaded files ({count})": "Загруженные файлы ({count})"
   },
   "es": {
+    "Connect to the cloud MCP endpoint at {endpoint}. If needed, open the browser so I can sign in with OAuth.": "Conéctate al endpoint de MCP en la nube {endpoint}. Si es necesario, abre el navegador para que pueda iniciar sesión con OAuth.",
     "Private preview unavailable.": "Vista previa privada no disponible.",
     "Allow pop-ups and try again.": "Permite las ventanas emergentes e inténtalo de nuevo.",
     "About this HTML work & FAQ": "Acerca de esta obra HTML y preguntas frecuentes",
@@ -2597,6 +2604,7 @@
     "Uploaded files ({count})": "Archivos subidos ({count})"
   },
   "pt-BR": {
+    "Connect to the cloud MCP endpoint at {endpoint}. If needed, open the browser so I can sign in with OAuth.": "Conecte-se ao endpoint MCP na nuvem {endpoint}. Se necessário, abra o navegador para que eu possa entrar com OAuth.",
     "Private preview unavailable.": "Prévia privada indisponível.",
     "Allow pop-ups and try again.": "Permita pop-ups e tente novamente.",
     "About this HTML work & FAQ": "Sobre esta criação HTML e perguntas frequentes",
@@ -2968,6 +2976,7 @@
     "Uploaded files ({count})": "Arquivos enviados ({count})"
   },
   "it": {
+    "Connect to the cloud MCP endpoint at {endpoint}. If needed, open the browser so I can sign in with OAuth.": "Connettiti all’endpoint MCP cloud {endpoint}. Se necessario, apri il browser per consentirmi di accedere con OAuth.",
     "Private preview unavailable.": "Anteprima privata non disponibile.",
     "Allow pop-ups and try again.": "Consenti i popup e riprova.",
     "About this HTML work & FAQ": "Informazioni sul progetto HTML e domande frequenti",
@@ -3339,6 +3348,7 @@
     "Uploaded files ({count})": "File caricati ({count})"
   },
   "tr": {
+    "Connect to the cloud MCP endpoint at {endpoint}. If needed, open the browser so I can sign in with OAuth.": "Buluttaki {endpoint} MCP uç noktasına bağlan. Gerekirse OAuth ile oturum açabilmem için tarayıcıyı aç.",
     "Private preview unavailable.": "Özel önizleme kullanılamıyor.",
     "Allow pop-ups and try again.": "Açılır pencerelere izin verip tekrar deneyin.",
     "About this HTML work & FAQ": "Bu HTML çalışması ve sık sorulan sorular",

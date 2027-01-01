@@ -45,6 +45,15 @@ export function supportsDramaProductReference(
   return model.modality === 'video' && modelReferenceLimit(model) >= 2 && supportsDramaReference(model);
 }
 
+/** Check every image in the actual generation order, including any product or edit source. */
+export function supportsDramaImageReferences(
+  model: Model | undefined,
+  photos: readonly { readonly mimeType: string; readonly sizeBytes: number }[],
+): boolean {
+  return !photos.length || (model?.modality === 'image' && photos.length <= modelReferenceLimit(model)
+    && photos.every(photo => supportsDramaProductReference(model, photo)));
+}
+
 /** Reference order is cast, optional standalone product, then the fixed set. */
 export function supportsDramaSceneReference(
   model: Model | undefined, hasDirectProduct = false,

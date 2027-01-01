@@ -1,3 +1,4 @@
+import { usePendingAction } from './usePendingAction';
 import { Button } from 'open-design-ui/button';
 import { useEffect, useRef, useState } from 'react';
 import { Tab, TabPanel, Tabs, TabsIndicator, TabsList } from '../components/ui/Tabs';
@@ -25,6 +26,9 @@ function FeatureModuleCarousel({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [manualCopy, setManualCopy] = useState<string | null>(null);
   const [videoErrors, setVideoErrors] = useState<Record<string, boolean>>({});
+  const [inView, setInView] = useState(() => typeof IntersectionObserver === 'undefined');
+  const moduleHostRef = useRef<HTMLDivElement>(null);
+  const copyAction = usePendingAction();
   const latestCopy = useRef(0);
   const slides = module.slides;
   const total = slides.length;
@@ -33,10 +37,25 @@ function FeatureModuleCarousel({
   const nextSlide = slides[(index + 1) % total];
   const currentText = localizedMcpExample(current.content, t);
   const reducedMotion = typeof window !== 'undefined' && (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false);
-  const playVideo = enabled && !reducedMotion && Boolean(current.video) && !videoErrors[current.id];
+  const activeInView = enabled && inView;
+  const playVideo = activeInView && !reducedMotion && Boolean(current.video) && !videoErrors[current.id];
 
   useEffect(() => {
-    if (!enabled || hovered || keyboardFocus || reducedMotion) return;
+    const host = moduleHostRef.current;
+    if (!host || typeof IntersectionObserver === 'undefined') {
+      setInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      entries => setInView(entries.some(entry => entry.isIntersecting)),
+      { rootMargin: '120px 0px' },
+    );
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!activeInView || hovered || keyboardFocus || reducedMotion) return;
     let intervalId = 0;
     const delayId = window.setTimeout(() => {
       intervalId = window.setInterval(() => {
@@ -47,7 +66,7 @@ function FeatureModuleCarousel({
       window.clearTimeout(delayId);
       window.clearInterval(intervalId);
     };
-  }, [enabled, hovered, keyboardFocus, moduleIndex, reducedMotion, total]);
+  }, [activeInView, hovered, keyboardFocus, moduleIndex, reducedMotion, total]);
 
   useEffect(() => {
     if (!copiedId) return;
@@ -73,6 +92,7 @@ function FeatureModuleCarousel({
   }
 
   return (
+    <div ref={moduleHostRef}>
     <Tabs
       value={current.id}
       onValueChange={value => {
@@ -106,7 +126,7 @@ function FeatureModuleCarousel({
           aria-label={t('Previous showcase')}
           onClick={() => step(-1)}
         >
-          <img key={prevSlide.id} src={prevSlide.image} alt="" decoding="async" />
+          <img key={prevSlide.id} src={prevSlide.image} alt="" loading="lazy" decoding="async" />
         </Button>
 
         <div className="om-mcp-carousel-shell">
@@ -135,7 +155,7 @@ function FeatureModuleCarousel({
                 onError={() => setVideoErrors(prev => ({ ...prev, [current.id]: true }))}
               />
             ) : (
-              <img className="om-mcp-carousel-img" src={current.image} alt={currentText.title} decoding="async" />
+              <img className="om-mcp-carousel-img" src={current.image} alt={currentText.title} loading="lazy" decoding="async" />
             )}
             <div className="om-mcp-carousel-content">
               <div className="om-mcp-carousel-top">
@@ -152,9 +172,10 @@ function FeatureModuleCarousel({
                     variant="plain"
                     className="om-mcp-carousel-primary"
                     data-copied={copiedId === current.id || undefined}
-                    onClick={() => void handleCopy()}
+                    icon={<RiFileCopyLine size={15} />}
+                    loading={copyAction.pending !== null}
+                    onClick={() => void copyAction.run('prompt', handleCopy)}
                   >
-                    <RiFileCopyLine size={15} />
                     <span>{t(copiedId === current.id ? 'Copied' : 'Copy instruction')}</span>
                   </Button>
                 </div>
@@ -186,11 +207,12 @@ function FeatureModuleCarousel({
           aria-label={t('Next showcase')}
           onClick={() => step(1)}
         >
-          <img key={nextSlide.id} src={nextSlide.image} alt="" decoding="async" />
+          <img key={nextSlide.id} src={nextSlide.image} alt="" loading="lazy" decoding="async" />
         </Button>
       </TabPanel>
       {manualCopy && <div className="om-mcp-carousel-copy-fallback"><McpCopyFallback instruction={manualCopy} /></div>}
     </Tabs>
+    </div>
   );
 }
 

@@ -2,6 +2,7 @@
  * Failure and upstream error classification helpers for Cloud Pilot media tracking (OPEND-7848).
  */
 import { sanitizeDiagnosticErrorSummary } from '../../../shared/cloud-tracking-bridge.ts';
+import { isMediaValidation422, MEDIA_VALIDATION_CODES } from '../../../shared/gateway.ts';
 import { CONCURRENCY_GATE_ERROR_CODES } from '../../../shared/monetization-gate.ts';
 import { sanitizeV2UpstreamErrorCode } from '../../../tracking/v2/contract.ts';
 import type {
@@ -10,6 +11,7 @@ import type {
   V2GenerationFailureStage,
   V2Outcome,
 } from '../../../tracking/v2/enums.ts';
+import { mediaSubmissionFailure } from '../../../tracking/v2/media-failure.ts';
 import { policyRejectionFailure, type PolicyRejectionPhase } from '../../../tracking/v2/policy-rejection.ts';
 import {
   PAID_MEDIA_APPROVAL_ERROR_CODES,
@@ -71,7 +73,7 @@ const BACKEND_INFRA_UNAVAILABLE_CODES = new Set([
   'wallet_unavailable', 'wallet_admission_unavailable', 'billing_unavailable', 'billing_service_unavailable',
   'entitlement_unavailable', 'entitlement_check_unavailable', 'grant_service_unavailable', 'signup_grant_service_unavailable',
   'workspace_task_lease_unavailable', 'paid_media_quote_unavailable', 'media_submit_unconfirmed',
-  'request_state_unknown', 'media_execution_unknown', 'audio_outcome_unknown',
+  'media_execution_unknown', 'audio_outcome_unknown',
   'media_unavailable', 'catalog_unavailable', 'generation_queue_unavailable', 'media_worker_unavailable',
   'pricing_unavailable', 'auth_unavailable', 'identity_unavailable', 'agent_turn_check_unavailable',
   'exact_price_required', 'generation_dispatch_failed',
@@ -109,14 +111,14 @@ const RISK_POLICY_CODES = new Set([
 ]);
 
 const INVALID_INPUT_CODES = new Set([
-  'invalid_request', 'invalid_parameters', 'invalid_input', 'invalid_filename',
+  'invalid_parameters', 'invalid_input', 'invalid_filename',
   'invalid_argument', 'invalid_arguments', 'invalid_batch', 'invalid_batch_count',
-  'invalid_prompt', 'missing_prompt', 'validation_failed', 'schema_validation_failed',
+  'invalid_prompt', 'missing_prompt', ...MEDIA_VALIDATION_CODES,
   'capability_model_incompatible', 'media_request_invalid', 'media_client_error',
   'media_conflict', 'quote_confirmation_required', 'reference_image_not_found',
   'asset_too_large', 'reference_too_large', 'reference_invalid_format',
   'unsupported_media_type', 'media_model_not_found', 'model_not_found',
-  'invalid_model', 'unknown_model', 'capability_not_found', 'prompt_too_long',
+  'invalid_model', 'unknown_model', 'capability_not_found',
 ]);
 
 const USER_RATE_LIMIT_CODES = new Set([
@@ -183,6 +185,11 @@ function readExplicitStage(obj: Record<string, unknown> | null): V2GenerationFai
   return undefined;
 }
 
+function isSpecificPilotCode(code: string): boolean {
+  return !PILOT_WRAPPER_ERROR_CODES.has(code) && !GENERIC_UPSTREAM_WRAPPER_CODES.has(code)
+    && !['internal_error', 'service_unavailable', 'media_conflict', 'version_conflict', 'http_409', 'http_503'].includes(code);
+}
+
 function extractLeadingTextCode(rawErrorText: string): string | undefined {
   if (!rawErrorText) return undefined;
   const trimmed = rawErrorText.trim();
@@ -190,9 +197,15 @@ function extractLeadingTextCode(rawErrorText: string): string | undefined {
   if (bracketCandidate) {
     return sanitizeV2UpstreamErrorCode(bracketCandidate);
   }
-  const match = LEADING_STRUCTURED_CODE_RE.exec(trimmed);
-  const candidate = match?.[1];
-  return candidate ? sanitizeV2UpstreamErrorCode(candidate) : undefined;
+  const candidate = LEADING_STRUCTURED_CODE_RE.exec(trimmed)?.[1];
+  if (candidate) return sanitizeV2UpstreamErrorCode(candidate);
+  // A media_error marker can itself carry a concrete code instead of a wrapper category.
+  const marker = AMR_MEDIA_ERROR_RE.exec(trimmed);
+  if (marker?.index === 0 && marker[1].includes('_')) {
+    const code = sanitizeV2UpstreamErrorCode(marker[1]);
+    if (code && isSpecificPilotCode(code)) return code;
+  }
+  return undefined;
 }
 
 function extractStructuredCodes(record: Record<string, unknown> | null): {
@@ -235,6 +248,34 @@ function extractStructuredCodes(record: Record<string, unknown> | null): {
   return { primaryCode, explicitUpstreamCode, allCodes };
 }
 
+// Pilot can wrap the response as a job error, a JSON body, or a tool error string.
+// Use the same evidence for both failure_code and upstream_error_code.
+function pilotSubmissionFailure(
+  record: Record<string, unknown> | null,
+  codes: readonly string[],
+  leadingTextCode: string | undefined,
+  rawErrorText: string,
+) {
+  const error = asNestedRecord(record, 'error');
+  const details = asNestedRecord(record, 'details');
+  const body = asNestedRecord(record, 'body') ?? asNestedRecord(error, 'body') ?? asNestedRecord(details, 'body');
+  const structured = mediaSubmissionFailure(
+    ...codes, error?.code, error?.errorCode, error?.error_code, record?.error,
+    details?.legacyCode, details?.upstream_error_code, error?.upstreamErrorCode,
+    asNestedRecord(body, 'error')?.code, body?.error, body?.code, body?.error_code,
+    record?.errorCategory, record?.category,
+  );
+  if (structured) return structured;
+  // Only scan prose when neither structured fields nor the leading code identifies the failure.
+  if (codes.some(isSpecificPilotCode)) return undefined;
+  if (leadingTextCode && isSpecificPilotCode(leadingTextCode)) return mediaSubmissionFailure(leadingTextCode);
+  for (const text of [record?.body, error?.body, details?.body, rawErrorText, error?.message, record?.errorMessage]) {
+    if (typeof text !== 'string') continue;
+    const match = /\b(?:upstream_request_state_unknown|request_state_unknown|server_busy)\b/i.exec(text.slice(0, 4096));
+    if (match) return mediaSubmissionFailure(match[0]);
+  }
+}
+
 function resolvePaidMediaApprovalError(
   outputObj: Record<string, unknown> | null,
   rawErrorText: string,
@@ -265,6 +306,8 @@ export function extractPilotUpstreamErrorCode(
   ) {
     return undefined;
   }
+  const submission = pilotSubmissionFailure(record, allCodes, leadingTextCode, rawErrorText);
+  if (submission) return submission.failureCode;
   if (explicitUpstreamCode && !PILOT_INTERNAL_ERROR_CODES.has(explicitUpstreamCode)) {
     return explicitUpstreamCode;
   }
@@ -309,7 +352,7 @@ export function classifyPilotMediaFailure(
     AMR_MEDIA_ERROR_RE.exec(rawErrorText)?.[1] ??
     ''
   ).toLowerCase();
-  const { primaryCode, allCodes } = extractStructuredCodes(outputObj);
+  const { primaryCode, explicitUpstreamCode, allCodes } = extractStructuredCodes(outputObj);
   const leadingTextCode = extractLeadingTextCode(rawErrorText);
   const codeSet = new Set<string>(allCodes);
   if (leadingTextCode) codeSet.add(leadingTextCode);
@@ -434,6 +477,9 @@ export function classifyPilotMediaFailure(
     return { outcome: 'failure', failureStage: 'download', failureCode: 'download_failed', failureCategory: 'infra' };
   }
 
+  const submission = pilotSubmissionFailure(outputObj, allCodes, leadingTextCode, rawErrorText);
+  if (submission) return { outcome: 'failure', failureStage: explicitStage ?? 'upstream', ...submission };
+
   // Control-plane / runtime-authority / wallet-admission / benefit-grants / media service outages
   // MUST run before HTTP 402 / balance / entitlement substring heuristics (e.g.
   // `api_wallet_admission_unavailable` can carry HTTP 402, and `entitlement_check_unavailable`
@@ -544,6 +590,7 @@ export function classifyPilotMediaFailure(
     explicitCategory === 'invalid_request' ||
     explicitCategory === 'invalid_input' ||
     hasAnyCode(INVALID_INPUT_CODES) ||
+    isMediaValidation422(httpStatus, explicitUpstreamCode ?? explicitCode) ||
     lower.includes('invalid_parameters') ||
     lower.includes('asset_too_large') ||
     lower.includes('reference_too_large') ||

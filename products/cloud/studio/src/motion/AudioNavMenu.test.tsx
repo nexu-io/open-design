@@ -142,10 +142,13 @@ describe('AudioNavMenu', () => {
       'Dubbing',
     ]);
 
+    const byteplusIcon = host.querySelector(`[data-audio-model="${byteplusVoice.id}"] .om-audio-menu-model-icon img`);
+    expect(byteplusIcon?.getAttribute('src')).toContain('bytedance-color.svg');
+
     // Voice changer renders two original circular avatars flanking a waveform.
     const voiceCard = host.querySelector<HTMLButtonElement>('[data-audio-card="voice-changer"]')!;
     expect(voiceCard.querySelectorAll('.om-audio-demo-avatar img')).toHaveLength(2);
-    expect(voiceCard.querySelector('.om-audio-menu-soon')?.textContent).toBe('Soon');
+    expect(voiceCard.querySelector('[data-nav-badge="SOON"]')?.textContent).toBe('SOON');
 
     await act(async () => voiceCard.click());
     expect(onSelect).toHaveBeenLastCalledWith(
@@ -201,7 +204,7 @@ describe('AudioNavMenu', () => {
     expect(host.querySelector('[data-audio-card="voice-changer"] strong')?.textContent).toBe('变声');
     expect(host.querySelector('[data-audio-card="dubbing"] strong')?.textContent).toBe('翻译配音');
     expect(host.querySelector('.om-audio-menu-spotlight')?.textContent).toContain('立即体验');
-    expect(host.querySelector('.om-audio-menu-spotlight .om-audio-menu-new-pill')?.textContent).toBe('新');
+    expect(host.querySelector('.om-audio-menu-spotlight [data-nav-badge="NEW"]')?.textContent).toBe('NEW');
   });
 
   it('keeps audio-nav-menu-ui.json complete across all supported non-English locales', () => {

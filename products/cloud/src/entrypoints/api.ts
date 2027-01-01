@@ -12,7 +12,8 @@ import {
   resumeWorkspaceMediaJob,
   retrySaveWorkspaceMediaJob,
 } from './media-job-lifecycle.ts';
-import { canUseGameMediaSdk, resolveGameMediaWorkbench } from './media-workbench.ts';
+import type { MediaWorkbenchRoute } from '../../shared/media-workbench.ts';
+import { dramaAdSdkProduct, mediaSdkProduct, mediaWorkbenchRoute } from './media-workbench.ts';
 import { mediaGenerationIdentity, splitCloudModelIdentity } from './media-job-request.ts';
 import { serializeJob, serializeListedJob } from './media-job-response.ts';
 import { sanitizeTelemetryIdentifier } from '../services/media-job-telemetry.ts';
@@ -289,6 +290,7 @@ import {
   mountHtmlCommunityApiRoutes,
   mountHtmlCommunityShareRoutes,
   resolveHtmlCommunityLegacyRedirect,
+  resolveHtmlExploreSeoOrigin,
 } from '../routes/html-community/mount.ts';
 import { reviewerPreviewRoutes } from '../routes/html-community/reviewer-preview.ts';
 import { reviewPath, type ReviewTarget } from '../services/html-community/reviewer-preview.ts';
@@ -376,6 +378,7 @@ import {
 } from '../../gateway/cloud/pilot/models.ts';
 import { ShelfLibraryFileStore, type LibraryFileStore } from '../services/shelf-asset-store.ts';
 import { resolveQueuedCapPerWorkspace } from '../workers/media-queue-policy.ts';
+import { lintProjectInMemory } from '../studio/engine/lint-project.ts';
 import { PREVIEW_BRIDGE_ASSET_RE, PREVIEW_BRIDGE_PATH } from '../studio/engine/preview-bridge.ts';
 import { BROWSER_EXPORT_VENDOR_PATH } from '../studio/routes/preview.ts';
 import { isAssetLease, renewAssetLease, resolveAssetWorkspace } from '../auth/preview-asset-lease.ts';
@@ -402,6 +405,7 @@ import type { NodeLensClient } from '@powerformer/lens/node';
 import { createLogger, sanitizeLogErrorMessage, type CreateLoggerOptions, type Logger } from '../infra/logger.ts';
 import {
   createCloudNodeLens,
+  createIdentityFetch,
   lensLogContextProvider,
   lensRequestContextProvider,
 } from '../infra/node-lens.ts';
@@ -447,6 +451,7 @@ import { ShutdownCoordinator, closeHttpServerWithDrain, retireDrainingSockets } 
 import { StorageService } from '../infra/storage.ts';
 import { parseStudioCspExtraFrameOrigins } from '../infra/studio-csp.ts';
 import { applyIsolatedPreviewHeaders, buildStudioDocumentSecurityHeaders, normalizeCspOrigin, oneTapGuestProbeMeta, studioDocumentPolicies, hostedPopupMeta, hostedPopupOrigin } from './studio-document-headers.ts';
+import { createStudioAssetFallback } from './studio-asset-fallback.ts';
 import { missingStudioBuildAssetResponse } from './studio-build-assets.ts';
 export { buildStudioDocumentSecurityHeaders };
 import {
@@ -475,6 +480,7 @@ type CloudDesignCreateCall = Parameters<NonNullable<PilotGamesPort['createDesign
 import { createArchivesRouter, emitMotionArchiveExportFinished } from '../routes/archives.ts';
 import { mountCloudBridgeRoutes } from '../routes/cloud-bridge.ts';
 import { mountAssetRoutes } from '../routes/assets.ts';
+import { mountMediaThreadRoutes } from '../routes/media-threads.ts';
 import { injectServerProductLibraryMeta, mountStudioProductRoutes } from '../routes/studio-products.ts';
 import { mountWorkflowAppsApi } from '../services/workflow-app-runtime.ts';
 import { createCatalogRoutes } from '../routes/catalog.ts';
@@ -1157,7 +1163,7 @@ async function readGsapFile(runtimeRoot: string, fileName = 'gsap.min.js'): Prom
 // Media Generation Job Port (PG `jobs` + BullMQ `media-generate` + Cancel Bus)
 // ---------------------------------------------------------------------------
 
-type CloudMediaSubmissionContext = MediaJobSubmissionContext & { readonly mediaWorkbench?: 'game' };
+type CloudMediaSubmissionContext = MediaJobSubmissionContext & { readonly mediaWorkbench?: MediaWorkbenchRoute };
 
 function createCloudMediaJobsPort(deps: {
   unifiedCloud: boolean;
@@ -1323,6 +1329,7 @@ function createCloudMediaJobsPort(deps: {
 
     const rawRefs = Array.isArray(input.references) ? input.references : [];
     const capabilityId = typeof input.capabilityId === 'string' ? input.capabilityId.trim() : '';
+    let capabilityOptions: Record<string, unknown> | undefined;
     if (capabilityId) {
       // Same static rules as the local gateway; model choice stays with the cloud catalog.
       const capability = findCapability(capabilityId);
@@ -1347,6 +1354,9 @@ function createCloudMediaJobsPort(deps: {
           applied: false,
           details: { reason: /^([A-Z_]+):/.exec(message)?.[1] ?? 'CAPABILITY_INPUT_INVALID' },
         });
+      }
+      if (Object.keys(options).length > 0) {
+        capabilityOptions = options;
       }
       if (capability.executor.kind === 'dedicated-model' || capability.executor.kind === 'prompt-preset') {
         parameters = buildCapabilityParameters(capability, options, parameters);
@@ -1469,8 +1479,12 @@ function createCloudMediaJobsPort(deps: {
     // Only projectless requests from older standalone Game clients lack an explicit workbench.
     const workbench = context?.mediaWorkbench ??
       (!deps.unifiedCloud && deps.gameProduct && !rawProjectId ? 'game' : undefined);
-    const mediaSdkEnabled = canUseGameMediaSdk(resolvedProjectAttribution, workbench)
-      && await deps.gateway.resolveMediaSdk?.(gatewayCallContextFromAuth(auth)) === true;
+    // A workflow is not a standalone Game composer, even when it has no project.
+    const product = context?.workflowApp === 'drama-ad'
+      ? dramaAdSdkProduct(deps.unifiedCloud, rawProjectId, modality)
+      : mediaSdkProduct(deps.unifiedCloud, resolvedProjectAttribution, workbench);
+    const mediaSdkEnabled = product !== undefined
+      && await deps.gateway.resolveMediaSdk?.(gatewayCallContextFromAuth(auth), product) === true;
     parameters = runMediaGenerationPreflight({
       sdkMode: mediaSdkEnabled ? (quoting ? 'quote' : 'submit') : undefined,
       modelForValidation, matchedCatalogModel, catalogModels, parameters, prompt, resolvedRefs,
@@ -1514,6 +1528,7 @@ function createCloudMediaJobsPort(deps: {
       modelId,
       modelProvider: modelProvider || 'opendesign_gateway',
       ...(capabilityId ? { capabilityId } : {}),
+      ...(capabilityOptions ? { capabilityOptions } : {}),
       billingRoute: 'platform',
       attemptNo: 1,
       caller,
@@ -1993,7 +2008,27 @@ export function createMcpDomainPorts(deps: {
   return {
     componentFiles: deps.files,
     projects: {
-      async getProject(auth, args) {
+      async lintProject(auth, { projectId, compositionPath: path }) {
+        const compositionPath = path === undefined ? undefined : normalizeSafeProjectPath(path);
+        if (compositionPath && !/\.html?$/i.test(compositionPath)) {
+          throw new CloudError('INVALID_ARGUMENT', 'Lint an HTML composition.', { status: 400 });
+        }
+        const project = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
+        const virtual = await deps.files.loadVirtualProject(auth, projectId);
+        const current = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
+        if (virtual.revision !== project.revision || current.revision !== project.revision ||
+            current.currentVersionId !== project.currentVersionId) {
+          throw new CloudError('VERSION_CONFLICT', 'The project changed during lint. Read it again.', { status: 409 });
+        }
+        const lint = await lintProjectInMemory(virtual, { compositionPath });
+        return {
+          projectId, revision: current.revision, currentVersionId: current.currentVersionId,
+          ...(compositionPath ? { compositionPath } : {}),
+          ok: !lint.blocksRender, blocksRender: lint.blocksRender,
+          errors: lint.errorCount, warnings: lint.warningCount, diagnostics: lint.diagnostics,
+        };
+      },
+      async getProject(auth, args, meta) {
         const projectId = typeof args.projectId === 'string' ? args.projectId : undefined;
         if (args.file && !projectId) throw new CloudError('INVALID_ARGUMENT', 'A file read requires an explicit projectId.', { status: 400 });
         if (args.inspect && (!projectId || args.file || args.workId || args.exportJobId)) {
@@ -2020,14 +2055,18 @@ export function createMcpDomainPorts(deps: {
           };
         }
 
-        let project = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
-        if (typeof args.expectedRevision === 'string' && project.revision !== args.expectedRevision) {
-          throw new CloudError('VERSION_CONFLICT', 'Project revision does not match expectedRevision', {
-            status: 409,
-            applied: false,
-            details: { currentRevision: project.revision, currentVersionId: project.currentVersionId },
-          });
-        }
+        const readProject = async () => {
+          const project = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
+          if (typeof args.expectedRevision === 'string' && project.revision !== args.expectedRevision) {
+            throw new CloudError('VERSION_CONFLICT', 'Project revision does not match expectedRevision', {
+              status: 409,
+              applied: false,
+              details: { currentRevision: project.revision, currentVersionId: project.currentVersionId },
+            });
+          }
+          return project;
+        };
+        let project = await readProject();
 
         if (args.inspect) {
           const query = args.inspect as { compositionPath: string; offset?: number; limit?: number };
@@ -2057,14 +2096,16 @@ export function createMcpDomainPorts(deps: {
           }
           project = head; // A retained export or pagination snapshot can advance the version ID with identical bytes.
         }
-        const projectState = {
-          projectId, sessionId: project.sessionId, project, revision: project.revision,
-          currentVersionId: project.currentVersionId,
-          version: { versionId: project.currentVersionId, versionNumber: project.currentVersionNumber },
-        };
         let exportJob: Record<string, unknown> | undefined;
         if (typeof args.exportJobId === 'string') {
-          const job = await deps.exports.getExport(auth, args.exportJobId, { projectId });
+          const waitMs = typeof args.waitMs === 'number' && args.waitMs > 0 ? args.waitMs : 0;
+          const job = waitMs
+            ? await deps.exports.waitForExport(auth, args.exportJobId, {
+                projectId, waitMs, ...(meta?.signal && { signal: meta.signal }),
+              })
+            : await deps.exports.getExport(auth, args.exportJobId, { projectId });
+          // A long wait may span edits. Refresh the guards before reading the file inventory.
+          if (waitMs) project = await readProject();
           let downloadUrl: string | undefined;
           if (job.state === 'completed') {
             const presigned = await deps.exports
@@ -2075,6 +2116,11 @@ export function createMcpDomainPorts(deps: {
           exportJob = { ...job, ...(downloadUrl ? { downloadUrl } : {}) };
         }
 
+        const projectState = {
+          projectId, sessionId: project.sessionId, project, revision: project.revision,
+          currentVersionId: project.currentVersionId,
+          version: { versionId: project.currentVersionId, versionNumber: project.currentVersionNumber },
+        };
         let inlineWork: Record<string, unknown> | undefined;
         if (typeof args.workId === 'string') {
           const round = await deps.workRounds.get(auth, project.id, args.workId);
@@ -2884,7 +2930,7 @@ export function createPhase1CallHandler(deps: Phase1CallHandlerDeps) {
       }
     }
 
-    const mediaWorkbench = resolveGameMediaWorkbench(auth, body);
+    const mediaWorkbench = mediaWorkbenchRoute(auth, body);
     const result = await deps.dispatch(toolName, body.arguments ?? {}, {
       ...(mediaWorkbench ? { mediaWorkbench } : {}),
       auth,
@@ -3804,12 +3850,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   const amrIdentity =
     deps.amrIdentity ??
     (config.AUTH_MODE === 'oidc'
-      ? amrIdentityClientFromAppConfig(
-          config,
-          authCache,
-          logger,
-          lens.createFetch({ spanNamePrefix: 'amr-identity' }),
-        )
+      ? amrIdentityClientFromAppConfig(config, authCache, logger, createIdentityFetch(lens))
       : undefined);
 
   const bridgeAmrPilotAuth = amrPilotAuthFromConfig(
@@ -4638,9 +4679,11 @@ export function createApiApp(deps: CreateApiAppDeps): {
     previewOrigin: previewHostIsolationEnabled && previewOriginUrl ? previewOriginUrl.origin : null,
   });
 
+  const archive = config.STUDIO_ASSET_ARCHIVE_ENABLED ? createStudioAssetFallback(storage, logger) : null;
   const handleStaticPath = async (c: Context) => {
+    const pathname = new URL(c.req.url).pathname;
     const response = await serveStaticAsset(
-      new URL(c.req.url).pathname,
+      pathname,
       runtimeRoot,
       c.req.method === 'HEAD',
       {
@@ -4649,6 +4692,9 @@ export function createApiApp(deps: CreateApiAppDeps): {
         acceptEncoding: c.req.header('accept-encoding'),
       },
     );
+    if (archive && response?.status === 404) {
+      return await archive(pathname, c.req.method, c.req.raw.headers) ?? response;
+    }
     if (response) return response;
     return c.notFound();
   };
@@ -4912,6 +4958,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
       headers: geoHeaders,
       traceId: c.req.header(V2_HEADER_NAMES.traceId) ?? c.req.header('x-request-id') ?? null,
       surface: 'cloud_web',
+      isSynthetic: c.get('isSynthetic'),
       doNotTrack: c.req.header('dnt') === '1' || c.req.header('sec-gpc') === '1',
     });
     return c.json({ ok: true, accepted: acceptedCount > 0, acceptedCount }, 202);
@@ -4942,7 +4989,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
         !cloudTracking.isEnabled() ||
         c.req.header('dnt') === '1' ||
         c.req.header('sec-gpc') === '1' ||
-        !cloudTracking.allowsBrowserOrigin(origin ?? c.req.header('host') ?? requestOrigin)
+        !cloudTracking.allowsBrowserOrigin(origin ?? c.req.header('host') ?? requestOrigin, { recordMetric: false })
       ) {
         return c.body(null, 204);
       }
@@ -5528,6 +5575,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   app.route('/', createArchivesRouter({ archives, cloudTracking, workUsableMilestones, logger, lens }));
   if (imageUpload) app.put(imageUploadPath, c => imageUpload.put(c.req.raw));
   mountAssetRoutes(app, { auth: authWithWelcome, assetService: assets });
+  mountMediaThreadRoutes(app, { auth: authWithWelcome, db });
   mountStudioProductRoutes(app, { config, authenticate: authWithWelcome, db });
   const workflowAppsRuntime = mountWorkflowAppsApi(app, { config, authenticate: authWithWelcome, db, assets, mediaJobs, listModels: (auth) => gateway.listMediaModels(gatewayCallContextFromAuth(auth)), storage, logger, startBackgroundLoop: Boolean(deps.startWorkflowAppRunner) });
   app.route('/', createLibraryUsageRoutes({ db, guard: assets.libraryQuota, auth: authWithWelcome }));
@@ -5545,6 +5593,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   const accountRoutes = createAccountRoutes({
     logger,
     config,
+    cloudTools,
     authStore,
     gateway,
     amrIdentity,
@@ -6399,7 +6448,8 @@ export function createApiApp(deps: CreateApiAppDeps): {
       let localizedHtml = localizeStudioDocument(rawHtml, pathname, config.APP_PUBLIC_ORIGIN, c.req.header('accept-language'));
       let htmlRobotsHeaders: Record<string, string> = {};
       if (htmlCommunityEnabled) {
-        const seo = await applyHtmlCommunitySeoToDocument({ service: htmlCommunityService, html: localizedHtml, pathname, appPublicOrigin: config.APP_PUBLIC_ORIGIN });
+        const seoOrigin = resolveHtmlExploreSeoOrigin(config, c.req.raw);
+        const seo = await applyHtmlCommunitySeoToDocument({ service: htmlCommunityService, html: localizedHtml, pathname, appPublicOrigin: seoOrigin });
         if (seo instanceof Response) return page.finish(seo);
         localizedHtml = seo.html;
         if (seo.notFound) notFoundRoute = true;

@@ -64,7 +64,7 @@ export function createMergedSiteTestApp(
   env: Record<string, string | undefined> = {},
   authStore?: AuthStore,
   authCache?: AuthKeyValueCache,
-  overrides?: Pick<CreateApiAppDeps, 'lens' | 'logger' | 'oidc'>,
+  overrides?: Pick<CreateApiAppDeps, 'lens' | 'logger' | 'oidc'> & Partial<Pick<CreateApiAppDeps, 'storage'>>,
 ) {
   const eventBus = { publish: async () => {}, subscribe: () => () => {}, checkHealth: async () => true };
   return createApiApp({

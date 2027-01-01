@@ -52,6 +52,7 @@ import {
   type GatewayTaskOutput,
   type GatewayTaskPollResult,
   type LinkModelEntry,
+  type MediaSdkProduct,
   type PlatformModelGateway,
   type TranscriptSegment,
 } from './model-gateway.ts';
@@ -226,8 +227,8 @@ export class OpenDesignModelGateway implements PlatformModelGateway {
       })(ctx));
   }
 
-  resolveMediaSdk(ctx: GatewayCallContext): Promise<boolean> {
-    return resolveVelaRollout(ctx, this.apiUrl, url => this.requestJson(url, {
+  resolveMediaSdk(ctx: GatewayCallContext, product: MediaSdkProduct = 'game'): Promise<boolean> {
+    return resolveVelaRollout(ctx, product, this.apiUrl, url => this.requestJson(url, {
       method: 'GET', headers: this.buildHeaders(ctx), signal: ctx.signal, redirect: 'error',
     }, Math.min(2_000, this.requestTimeoutMs)));
   }

@@ -326,6 +326,8 @@ function getReverseIndex(locale: Locale): Map<string, string> | undefined {
 }
 
 const singular: Record<string, string> = {
+  '{count} clips': '{count} clip',
+  '{count} of your tasks await approval': '{count} of your tasks awaits approval',
   '{count} renders': '{count} render', '{count} layers': '{count} layer',
   '{count} works': '{count} work',
   '{count} images': '{count} image',

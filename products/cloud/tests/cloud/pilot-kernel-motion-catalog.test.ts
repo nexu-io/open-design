@@ -1,10 +1,24 @@
 import assert from 'node:assert/strict';
+import { getEventListeners, once } from 'node:events';
+import { serve } from '@hono/node-server';
+import { setImmediate } from 'node:timers/promises';
+import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { readFileSync } from 'node:fs';
-import { describe, it } from 'node:test';
+import { describe, it, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { AuthContext } from '../../src/contracts/auth.ts';
+import type { EventBus } from '../../src/contracts/events.ts';
+import { EventBusChannel } from '../../src/infra/event-bus-channel.ts';
+import { createMemorySuperAgentClusterHub } from '../../src/services/super-agent-cluster.ts';
 import { PAT_SCOPES } from '../../src/contracts/auth.ts';
 import { parseConfig, type AppConfig } from '../../src/infra/config.ts';
+import { createMcpDomainPorts } from '../../src/entrypoints/api.ts';
+import { ExportService, type ExportServiceDeps, type ExportJobRecord } from '../../src/services/export-service.ts';
+import { InMemoryVirtualProject } from '../../src/studio/virtual-project-store.ts';
+import { InMemoryMcpSessionStore, McpStreamableHttpHandler } from '../../src/mcp/http-transport.ts';
+import { createPerRequestMcpServer } from '../../src/mcp/server.ts';
+import { normalizeMotionInspection } from '../../src/mcp/tool-arguments.ts';
+import { ToolInputError } from '../../shared/tool-input-error.ts';
 import { McpToolDispatcher } from '../../src/mcp/tool-dispatcher.ts';
 import { PILOT_RESERVED_MEDIA_TOOL_NAMES, PILOT_TURN_TOOL_NAMES, pilotTurnTools } from '../../src/mcp/pilot-turn-tools.ts';
 import { designCatalog } from '../../shared/design-catalog.ts';
@@ -77,12 +91,15 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
       );
     }
 
-    // Zero overlapping Pilot built-in media/job tools or local-only automation leak into Pilot turns.
+    // Zero overlapping Pilot built-in media/job/image-search tools or local-only automation leak into Pilot turns.
     for (const forbidden of [
       'opendesign_discover',
       'opendesign_capability_run',
       'opendesign_job_read',
       'opendesign_job_write',
+      'opendesign_image_search',
+      'opendesign_image_import',
+      'opendesign_web_search',
       'opendesign_automation',
     ]) {
       assert.equal(PILOT_TURN_TOOL_NAMES.has(forbidden), false, `${forbidden} must not be exposed on Pilot turns`);
@@ -102,6 +119,345 @@ describe('Cloud Kernel v2 Motion Consolidation & Stateless Design Catalog', () =
 
     const report = evaluateKernelGates(tools);
     assert.equal(report.ok, true, JSON.stringify(report.violations));
+  });
+
+  it('validates Motion waits and preserves the project response and presigned download', async () => {
+    const auth = makePilotAuth();
+    const projectId = 'p1';
+    const exportJobId = 'job1';
+    const job = { id: exportJobId, state: 'completed', archive: { state: 'queued' } };
+    const downloadUrl = 'https://example.test/video.mp4';
+    const calls: unknown[] = [];
+    let revision = 'a'.repeat(64);
+    const ports = createMcpDomainPorts({
+      workspace: { getProject: async () => ({ id: projectId, revision, currentVersionId: 'v1' }) },
+      files: { listFiles: async () => [] },
+      assetNames: { readAssetNames: async () => ({ assetNames: {} }) },
+      exports: {
+        getExport: async (...args: unknown[]) => { calls.push(['get', ...args]); return job; },
+        waitForExport: async (...args: unknown[]) => {
+          calls.push(['wait', ...args]);
+          revision = 'b'.repeat(64);
+          return job;
+        },
+        presignExportFile: async (...args: unknown[]) => { calls.push(['sign', ...args]); return { url: downloadUrl }; },
+      },
+    } as unknown as Parameters<typeof createMcpDomainPorts>[0]);
+    const dispatcher = new McpToolDispatcher(makeStatelessCloudConfig(), ports);
+    const read = (args: Record<string, unknown>) => dispatcher.dispatch('opendesign_project_read',
+      { studio: 'motion', action: 'get', projectId, ...args }, { auth, supportsMcpAppsUi: false });
+
+    for (const args of [
+      { waitMs: 1 }, { waitMs: 1, exportJobId: ' ' }, { waitMs: 1, action: 'versions', exportJobId },
+      { waitMs: -1, exportJobId }, { waitMs: 0.5, exportJobId }, { waitMs: 'slow', exportJobId },
+    ]) {
+      const response = await read(args);
+      assert.equal(response.isError, true, JSON.stringify(args));
+      assert.match(JSON.stringify(response.structuredContent), /INVALID_ARGUMENT/);
+    }
+    assert.equal(calls.length, 0);
+    for (const waitMs of [undefined, 0, 250, 90_000]) {
+      const result = await read({ exportJobId, ...(waitMs === undefined ? {} : { waitMs }) });
+      assert.notEqual(result.isError, true, JSON.stringify(result.structuredContent));
+      assert.deepEqual(result.structuredContent?.exportJob, { ...job, downloadUrl });
+      assert.equal(result.structuredContent?.revision, revision);
+      assert.deepEqual(calls.splice(0), [
+        [waitMs ? 'wait' : 'get', auth, exportJobId, waitMs ? { projectId, waitMs } : { projectId }],
+        ['sign', auth, exportJobId, { disposition: 'inline' }],
+      ]);
+    }
+    revision = 'a'.repeat(64);
+    const conflict = await read({ exportJobId, waitMs: 1, expectedRevision: revision });
+    assert.match(JSON.stringify(conflict.structuredContent), /VERSION_CONFLICT/);
+  });
+
+  it('normalizes both lint path spellings and rejects an explicit blank path before reading the project', async () => {
+    const projectId = 'p1';
+    const revision = 'a'.repeat(64);
+    const virtual = new InMemoryVirtualProject({
+      projectId, projectName: 'Test', revision, files: [],
+      textContents: { 'index.html': '<!doctype html><html><body><div id="root" data-composition-id="root" data-width="1920" data-height="1080" data-duration="5" data-no-timeline></div></body></html>' },
+    });
+    let reads = 0;
+    const ports = createMcpDomainPorts({
+      workspace: { getProject: async () => ({ revision, currentVersionId: 'v1' }) },
+      files: { loadVirtualProject: async () => { reads++; return virtual; } },
+    } as unknown as Parameters<typeof createMcpDomainPorts>[0]);
+    const dispatcher = new McpToolDispatcher(makeStatelessCloudConfig(), ports);
+    const verify = (params: Record<string, string>) => dispatcher.dispatch('opendesign_verify',
+      { studio: 'motion', projectId, verifier: 'lint', params }, { auth: makePilotAuth(), supportsMcpAppsUi: false });
+    assert.equal((await verify({})).structuredContent?.ok, true);
+    for (const key of ['compositionPath', 'composition_path']) {
+      const result = await verify({ [key]: ' missing.html ' });
+      assert.equal(result.structuredContent?.ok, false);
+      assert.equal(result.structuredContent?.compositionPath, 'missing.html');
+      assert.match(JSON.stringify(result.structuredContent?.diagnostics), /missing_entry_html/);
+      const blank = { [key]: '   ' };
+      assert.throws(() => normalizeMotionInspection(blank), ToolInputError);
+      const rejected = await verify(blank);
+      assert.equal(rejected.isError, true);
+      assert.match(JSON.stringify(rejected.structuredContent), /INVALID_ARGUMENT/);
+    }
+    assert.equal(reads, 3);
+  });
+
+  for (const reason of ['abort', 'timeout', 'MCP cancellation', 'HTTP disconnect']) {
+    it(`releases export subscriptions on ${reason} while the post-subscribe DB read is stalled`, async t => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      const auth = makePilotAuth();
+      const projectId = 'p1';
+      const exportJobId = '44444444-4444-4444-8444-444444444444';
+      const released = t.mock.fn(async () => {});
+      const removeReconnect = t.mock.fn();
+      const eventBus: ExportServiceDeps['eventBus'] = {
+        publish: async () => 0, subscribe: async () => released, onReconnect: () => removeReconnect,
+      };
+      const service = new ExportService({ eventBus } as ExportServiceDeps);
+      const running = { id: exportJobId, projectId, state: 'running' } as ExportJobRecord;
+      const stalled = Promise.withResolvers<ExportJobRecord>();
+      const read = t.mock.method(service, 'getExport', () => stalled.promise);
+      read.mock.mockImplementationOnce(async () => running);
+      const ports = createMcpDomainPorts({
+        workspace: { getProject: async () => ({ id: projectId, revision: 'a'.repeat(64), currentVersionId: 'v1' }) },
+        files: { listFiles: async () => [] },
+        assetNames: { readAssetNames: async () => ({ assetNames: {} }) },
+        exports: service,
+      } as unknown as Parameters<typeof createMcpDomainPorts>[0]);
+      const config = makeStatelessCloudConfig();
+      const dispatcher = new McpToolDispatcher(config, ports);
+      const args = { studio: 'motion', action: 'get', projectId, exportJobId, waitMs: 25 };
+      const controller = new AbortController();
+      let response: ReturnType<McpToolDispatcher['dispatch']> | undefined;
+      const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'opendesign_project_read', arguments: args } } as const;
+      if (reason === 'HTTP disconnect') {
+        const handler = new McpStreamableHttpHandler({ config, dispatcher, sessionStore: new InMemoryMcpSessionStore() });
+        const pending = handler.handle(new Request('https://cloud.opendesign.test/mcp', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(call), signal: controller.signal,
+        }), auth);
+        await setImmediate();
+        controller.abort();
+        await pending;
+      } else if (reason === 'MCP cancellation') {
+        const server = createPerRequestMcpServer({ publicOrigin: config.APP_PUBLIC_ORIGIN, auth, dispatcher, sessionState: null });
+        const [client, transport] = InMemoryTransport.createLinkedPair();
+        await server.connect(transport);
+        t.after(() => server.close());
+        await client.start();
+        await client.send(call);
+        await setImmediate();
+        await client.send({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1 } });
+      } else {
+        response = dispatcher.dispatch('opendesign_project_read', args, { auth, supportsMcpAppsUi: false, signal: controller.signal });
+        await setImmediate();
+        if (reason === 'abort') controller.abort();
+        else t.mock.timers.tick(25);
+      }
+      await setImmediate();
+      assert.equal(read.mock.callCount(), 2);
+      assert.equal(released.mock.callCount(), 1);
+      assert.equal(removeReconnect.mock.callCount(), 1);
+      assert.equal(getEventListeners(controller.signal, 'abort').length, 0);
+      if (response) assert.deepEqual((await response).structuredContent?.exportJob, running);
+      stalled.reject(new Error('late database failure'));
+    });
+  }
+
+  async function startHttpExportWaits(t: TestContext, eventBus?: EventBus, waitMs = 45_000) {
+    const auth = makePilotAuth();
+    const projectId = 'p1';
+    const exportJobId = '44444444-4444-4444-8444-444444444444';
+    const subscribed = Promise.withResolvers<void>();
+    const released = t.mock.fn(async () => {});
+    let subscriptions = 0;
+    const subscribe = async () => {
+      if (++subscriptions === 2) subscribed.resolve();
+      return released;
+    };
+    const service = new ExportService({ eventBus: { subscribe } } as unknown as ExportServiceDeps);
+    const wait = t.mock.method(service, 'waitForExport');
+    t.mock.method(service, 'getExport', async () => ({ id: exportJobId, projectId, state: 'running' } as ExportJobRecord));
+    const ports = createMcpDomainPorts({
+      workspace: { getProject: async (_auth: AuthContext, id: string) => ({
+        id, sessionId: 'session-' + id, revision: 'a'.repeat(64), currentVersionId: 'v1',
+      }) },
+      files: { listFiles: async () => [] },
+      assetNames: { readAssetNames: async () => ({ assetNames: {} }) },
+      exports: service,
+    } as unknown as Parameters<typeof createMcpDomainPorts>[0]);
+    const config = makeStatelessCloudConfig();
+    const dispatcher = new McpToolDispatcher(config, ports);
+    const sessionStore = new InMemoryMcpSessionStore();
+    const startReplica = async () => {
+      const handler = new McpStreamableHttpHandler({
+        config, dispatcher, sessionStore, eventBus, extraAllowedHosts: ['127.0.0.1'],
+      });
+      const server = serve({ hostname: '127.0.0.1', port: 0, fetch: req => handler.handle(req, auth) });
+      t.after(() => { server.close(); });
+      await once(server, 'listening');
+      const address = server.address();
+      assert.ok(address && typeof address !== 'string');
+      const post = (body: unknown, sessionId?: string) => fetch(`http://127.0.0.1:${address.port}/mcp`, {
+        method: 'POST', signal: t.signal, body: JSON.stringify(body),
+        headers: { 'content-type': 'application/json', ...(sessionId && { 'mcp-session-id': sessionId }) },
+      });
+      const remove = (sessionId: string) => fetch(`http://127.0.0.1:${address.port}/mcp`, {
+        method: 'DELETE', signal: t.signal, headers: { 'mcp-session-id': sessionId },
+      });
+      return { handler, post, remove };
+    };
+    const { handler, post, remove } = await startReplica();
+    const initialize = async () => {
+      const res = await post({ jsonrpc: '2.0', id: 0, method: 'initialize', params: {
+        protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' },
+      } });
+      const id = res.headers.get('mcp-session-id');
+      assert.ok(id, await res.text());
+      return id;
+    };
+    const session = await initialize();
+    const other = await initialize();
+    const call = (id: string | number) => ({ jsonrpc: '2.0', id, method: 'tools/call', params: {
+      name: 'opendesign_project_read', arguments: { studio: 'motion', action: 'get', projectId, exportJobId, waitMs },
+    } });
+    const cancel = (requestId: string | number) => ({ jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId } });
+    const pending = post([call(1), call('1')], session);
+    const earlyResponse = await Promise.race([subscribed.promise, pending]);
+    if (earlyResponse) assert.fail(await earlyResponse.text());
+    const signals = wait.mock.calls.map(call => call.arguments[2]?.signal);
+    return { handler, post, remove, startReplica, signals, session, sessionStore, other, cancel, pending, released };
+  }
+
+  it('orders overlapping selections by request start and never writes back a deleted session', async () => {
+    const store = new InMemoryMcpSessionStore();
+    const auth = makePilotAuth();
+    const sessionId = 'mcp';
+    await store.set({
+      sessionId, workspaceId: auth.workspaceId, userId: auth.userId, protocolVersion: '2025-11-25',
+      supportsMcpAppsUi: false, createdAt: Date.now(), lastSeenAt: Date.now(),
+    });
+    const older = await store.beginRequest(sessionId, auth);
+    const newer = await store.beginRequest(sessionId, auth);
+    assert.ok(older && newer);
+    await store.beginRequest(sessionId, auth); // A ping must not supersede either selection.
+    await store.bindSelection(newer, { projectId: 'p2', sessionId: 'second' });
+    await store.bindSelection(older, { projectId: 'p1', sessionId: 'first' });
+    assert.equal((await store.get(sessionId))?.boundProjectId, 'p2');
+    assert.equal((await store.get(sessionId))?.boundSessionId, 'second');
+    const late = await store.beginRequest(sessionId, auth);
+    assert.ok(late);
+    await store.delete(sessionId);
+    await store.bindSelection(late, { projectId: 'p3', sessionId: 'third' });
+    assert.equal(await store.beginRequest(sessionId, auth), null);
+  });
+
+  for (const remote of [false, true]) {
+    it(`deleting a session ${remote ? 'on another replica' : 'locally'} ends export waits and keeps ping at 404`,
+      { timeout: 5000 }, async t => {
+        const f = await startHttpExportWaits(t, remote ? createMemorySuperAgentClusterHub().eventBus : undefined, 1000);
+        const replica = remote ? await f.startReplica() : f;
+        assert.equal((await replica.remove(f.session)).status, 204);
+        assert.equal(await f.sessionStore.get(f.session), null);
+        await f.pending;
+        assert.equal((await f.post({ jsonrpc: '2.0', id: 3, method: 'ping' }, f.session)).status, 404);
+        assert.deepEqual(f.signals.map(signal => signal?.aborted), [true, true]);
+        assert.equal(f.released.mock.callCount(), 2);
+      });
+  }
+
+  it('catches deletion on another replica before the cancellation subscription is ready', { timeout: 5000 }, async t => {
+    const ack = Promise.withResolvers<void>();
+    const f = await startHttpExportWaits(t, {
+      subscribe: async () => { await ack.promise; return async () => {}; },
+      publish: async () => 0,
+    }, 1000);
+    const replica = await f.startReplica();
+    assert.equal((await replica.remove(f.session)).status, 204);
+    ack.resolve();
+    await f.pending;
+    assert.deepEqual(f.signals.map(signal => signal?.aborted), [true, true]);
+  });
+
+  it('preserves a newer selection across cross-replica cancellation and export status polls', { timeout: 5000 }, async t => {
+    const f = await startHttpExportWaits(t, createMemorySuperAgentClusterHub().eventBus);
+    const replica = await f.startReplica();
+    const read = (projectId: string, exportJobId?: string) => f.post({
+      jsonrpc: '2.0', id: 2, method: 'tools/call', params: {
+        name: 'opendesign_project_read', arguments: { studio: 'motion', action: 'get', projectId, exportJobId },
+      },
+    }, f.session);
+    const binding = async () => (await f.sessionStore.get(f.session))?.boundProjectId;
+    assert.equal((await read('p2')).status, 200);
+    assert.equal(await binding(), 'p2');
+    assert.equal((await replica.post([f.cancel(1), f.cancel('1')], f.session)).status, 202);
+    await f.pending;
+    assert.equal(await binding(), 'p2');
+    assert.equal((await read('p1', '44444444-4444-4444-8444-444444444444')).status, 200);
+    assert.equal(await binding(), 'p2');
+  });
+
+  it('cancels individual export waits across HTTP POSTs in the owning MCP session', { timeout: 5000 }, async t => {
+    const { handler, post, signals, session, other, cancel, pending, released } = await startHttpExportWaits(t);
+    assert.equal((await post(cancel(1), other)).status, 202);
+    assert.deepEqual(signals.map(signal => signal?.aborted), [false, false]);
+    assert.equal((await post(cancel(1), session)).status, 202);
+    assert.deepEqual(signals.map(signal => signal?.aborted), [true, false]);
+    assert.equal(released.mock.callCount(), 1);
+    assert.equal((await post([cancel(1), cancel('1')], session)).status, 202);
+    assert.equal(signals[1]?.aborted, true);
+    assert.equal(released.mock.callCount(), 2);
+    const response = await pending;
+    assert.equal(response.status, 200);
+    assert.equal((await response.json() as unknown[]).length, 2);
+    assert.equal(handler['inFlight'].size, 0);
+  });
+
+  it('routes cancellation across HTTP replicas only for the owned session and exact request ID', { timeout: 5000 }, async t => {
+    const { eventBus } = createMemorySuperAgentClusterHub();
+    const subscribe = t.mock.method(eventBus, 'subscribe');
+    const publish = t.mock.method(eventBus, 'publish');
+    const { startReplica, signals, session, other, cancel, pending, released } = await startHttpExportWaits(t, eventBus);
+    const replicaB = await startReplica();
+    const forbidden = await replicaB.handler.handle(new Request('https://cloud.opendesign.test/mcp', {
+      method: 'POST', headers: { 'content-type': 'application/json', 'mcp-session-id': session },
+      body: JSON.stringify(cancel(1)),
+    }), makePilotAuth({ userId: 'other-user' }));
+    assert.equal(forbidden.status, 404);
+    assert.equal(publish.mock.callCount(), 0);
+    assert.equal((await replicaB.post(cancel(1), other)).status, 202);
+    assert.deepEqual(signals.map(signal => signal?.aborted), [false, false]);
+    assert.equal((await replicaB.post(cancel(1), session)).status, 202);
+    assert.deepEqual(signals.map(signal => signal?.aborted), [true, false]);
+    assert.equal(released.mock.callCount(), 1);
+    assert.equal(subscribe.mock.callCount(), 1);
+    const [channel] = subscribe.mock.calls[0].arguments;
+    assert.equal(await eventBus.publish(channel, { requestId: 'unrelated' }), 1);
+    assert.equal((await replicaB.post(cancel('1'), session)).status, 202);
+    assert.equal(signals[1]?.aborted, true);
+    assert.equal(released.mock.callCount(), 2);
+    assert.equal((await pending).status, 200);
+    assert.equal(await eventBus.publish(channel, { requestId: '1' }), 0);
+  });
+
+  it('detaches pending session subscriptions when local cancellation races Redis ACK and publish fails', { timeout: 5000 }, async t => {
+    const ack = Promise.withResolvers<void>();
+    const close = t.mock.fn(async () => {});
+    const channel = new EventBusChannel(close, ack.promise);
+    const publish = t.mock.fn(async () => { throw new Error('offline'); });
+    const eventBus: EventBus = {
+      subscribe: (_channel, listener, options) => channel.subscribe(listener, options?.signal),
+      publish,
+    };
+    const { post, session, cancel, pending, released } = await startHttpExportWaits(t, eventBus);
+    assert.equal(channel.listeners.size, 1);
+    assert.equal((await post([cancel(1), cancel('1')], session)).status, 202);
+    assert.equal((await pending).status, 200);
+    assert.equal(released.mock.callCount(), 2);
+    assert.equal(publish.mock.callCount(), 2);
+    assert.equal(channel.listeners.size, 0);
+    assert.equal(channel['pending']?.size, 0);
+    ack.resolve();
+    await setImmediate();
+    assert.deepEqual(close.mock.calls.map(call => call.arguments), [['pending'], ['acknowledged']]);
   });
 
   it('serves stateless read-only Design Catalog entries via opendesign_catalog without APP_DATA_DIR', async () => {

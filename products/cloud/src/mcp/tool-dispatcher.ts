@@ -1,6 +1,6 @@
 import { imageToolReferenceRanges } from '../../shared/capability-registry.ts';
 import { compactModelParameterSummary, imageToolModel } from '../../shared/generation-options.ts';
-import { validateMediaQuote } from './media-quote-schema.ts';
+import { billingQuoteArgs, validateMediaQuote } from './media-quote-schema.ts';
 import { imageUploadActions } from '../../shared/mcp-image-upload.ts';
 import { requireToolScopes } from './tool-scopes.ts';
 import { dispatchExternalSocialCatalogTool, type SocialCatalogMcpPort } from './social-template-catalog.ts';
@@ -76,6 +76,7 @@ import type { CloudTrackingHandle } from '../cloud-tracking.ts';
 import type { CloudTrackingBridgeActor } from '../../shared/cloud-tracking-bridge.ts';
 import { identifyHost, type HostContext } from '../../tracking/host.ts';
 import type { MediaGenerationEntrySurface } from '../../tracking/tool-fields.ts';
+import type { MediaWorkbenchRoute } from '../../shared/media-workbench.ts';
 import type { MediaJobSubmissionContext } from '../routes/models.ts';
 import {
   elapsedSecondsSince,
@@ -132,7 +133,20 @@ import {
 // Injected Domain Service Ports (Wired to Wave 2B Services in Wave 2C)
 // ---------------------------------------------------------------------------
 
+export interface MotionProjectLintResult {
+  readonly projectId: string;
+  readonly revision: string;
+  readonly currentVersionId: string | null;
+  readonly compositionPath?: string;
+  readonly ok: boolean;
+  readonly blocksRender: boolean;
+  readonly errors: number;
+  readonly warnings: number;
+  readonly diagnostics: readonly import('@hyperframes/lint').HyperframeLintFinding[];
+}
+
 export interface McpToolCallMeta {
+  readonly signal?: AbortSignal;
   readonly clientName?: string;
   readonly synthetic?: boolean;
 }
@@ -153,7 +167,8 @@ export interface McpDomainPorts extends AccountPlanSource {
   htmlCommunity?: import('../services/html-community/service.ts').HtmlCommunityService;
   componentFiles?: MotionComponentFiles;
   projects?: {
-    getProject(auth: AuthContext, args: Record<string, unknown>): Promise<Record<string, unknown>>;
+    lintProject?(auth: AuthContext, args: { projectId: string; compositionPath?: string }): Promise<MotionProjectLintResult>;
+    getProject(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
     createProject(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
     editProject(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
     openPreview(auth: AuthContext, args: Record<string, unknown>, meta?: McpToolCallMeta): Promise<Record<string, unknown>>;
@@ -181,7 +196,7 @@ export interface McpDomainPorts extends AccountPlanSource {
       options: {
         compatAlias: boolean;
         entrySurface?: MediaGenerationEntrySurface;
-        mediaWorkbench?: 'game';
+        mediaWorkbench?: MediaWorkbenchRoute;
         hostContext?: HostContext;
         isSynthetic?: boolean;
       },
@@ -293,7 +308,8 @@ export interface McpDomainPorts extends AccountPlanSource {
 }
 
 export interface McpDispatchContext {
-  mediaWorkbench?: 'game';
+  signal?: AbortSignal;
+  mediaWorkbench?: MediaWorkbenchRoute;
   auth: AuthContext;
   boundSessionId?: string;
   boundProjectId?: string;
@@ -362,6 +378,10 @@ export class McpToolDispatcher {
     this.billingHandler = new McpBillingHandler({
       config,
       gateway: ports.gateway,
+      estimateMedia: async (auth, request) => {
+        const args = billingQuoteArgs(request);
+        return args ? this.handleMediaUse(auth, args) : {};
+      },
       cloudTracking: options?.cloudTracking,
       authCache: options?.authCache,
     });
@@ -555,6 +575,7 @@ export class McpToolDispatcher {
       if (!this.ports.gateway?.getBillingSummary) return stopped;
       const job = result?.job as { id?: string; jobId?: string; modality?: string } | undefined;
       const guidance = await this.billingHandler.buildAndTrackGuidance(ctx, 'insufficient_balance', {
+        request: argsObj.action === 'generate' ? argsObj : job,
         modality: job?.modality ?? requestedModality ?? 'all', studioId: 'assets', jobId: job?.id ?? job?.jobId,
       }).catch(() => {
         this.logger?.warn('mcp_balance_guidance_unavailable');
@@ -754,11 +775,15 @@ export class McpToolDispatcher {
           }
           accepted = true;
           const rawResult = await prepared.execute(ctx.auth, this.ports, ctx.boundSessionId, {
+            signal: ctx.signal,
             clientName: ctx.clientName ?? ctx.clientInfo?.name,
             ...(ctx.synthetic ? { synthetic: true } : {}),
           });
+          // Export status polls and waits observe a job without selecting its project.
+          const exportStatus = name === 'opendesign_project_read' && typeof motionInput.exportJobId === 'string';
           if (
-            typeof rawResult.projectId === 'string'
+            !exportStatus && !ctx.signal?.aborted
+            && typeof rawResult.projectId === 'string'
             && typeof rawResult.sessionId === 'string'
             && ctx.onBindSelection
           ) {
@@ -1085,6 +1110,7 @@ export class McpToolDispatcher {
 
       // Update Redis-backed session selection binding if projectId & sessionId were returned.
       if (
+        !ctx.signal?.aborted &&
         typeof result.projectId === 'string' &&
         typeof result.sessionId === 'string' &&
         ctx.onBindSelection
@@ -1148,6 +1174,7 @@ export class McpToolDispatcher {
         const billingReason = classifyMcpBillingErrorCode(error.code) ?? (error.status === 402 ? 'insufficient_balance' : null);
         if (billingReason) {
           const guidance = await this.billingHandler.buildAndTrackGuidance(ctx, billingReason, {
+            request: externalMediaCall && argsObj.action === 'generate' ? argsObj : undefined,
             modality: typeof argsObj.modality === 'string' ? argsObj.modality : 'all',
             studioId: typeof argsObj.studio === 'string' ? argsObj.studio : 'assets',
           });
@@ -1604,7 +1631,7 @@ export class McpToolDispatcher {
     args: Record<string, unknown>,
     compatAlias: boolean,
     hostContext?: HostContext,
-    meta?: { clientName?: string; traceId?: string; isSynthetic?: boolean; mediaWorkbench?: 'game' },
+    meta?: { clientName?: string; traceId?: string; isSynthetic?: boolean; mediaWorkbench?: MediaWorkbenchRoute },
   ): Promise<Record<string, unknown>> {
     const action = String(args.action ?? '');
 

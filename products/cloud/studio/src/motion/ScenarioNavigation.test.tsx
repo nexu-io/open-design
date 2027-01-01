@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { scenarioDefinitions, type ScenarioId } from '../../../shared/scenarios';
 import { I18nProvider } from '../i18n/I18n';
+import * as mediaThreads from '../composer/mediaThreads';
 import { AppSidebar, type AppNavigationProps } from './AppSidebar';
 import { selectMegaMenuRecentRuns } from './ScenarioMegaMenu';
 import { WorkspaceChromeContext, type WorkspaceChrome } from './WorkspaceChromeContext';
@@ -149,6 +150,33 @@ it.each([false, true])('uses the legacy Short Drama action until OpenTV is confi
   expect(onOpenShortDrama).toHaveBeenCalledOnce();
 });
 
+it('selects only the current destination even when an old media fragment remains', async () => {
+  const active: mediaThreads.MediaThread = {
+    id: 'image-1', title: 'Media task', turns: [{ kind: 'image', scene: 'text-to-image', ids: ['job-1'] }],
+  };
+  vi.spyOn(mediaThreads, 'useMediaThreads');
+  vi.mocked(mediaThreads.useMediaThreads, { partial: true }).mockReturnValue({ active, threads: [active], jobs: new Map() });
+  const mediaLink = () => container.querySelector<HTMLAnchorElement>('a[href="/agent#media-image-1"]')!;
+
+  await renderNav({ currentPage: 'agent' }, true);
+  expect(mediaLink().getAttribute('aria-current')).toBe('page');
+  expect(container.querySelector('.om-app-sidebar-new-task[aria-current="page"]')).toBeNull();
+  await renderNav({ currentPage: 'agent', activeChatId: 'chat-1' }, true);
+  expect(mediaLink().hasAttribute('aria-current')).toBe(false);
+  await renderNav({ currentPage: 'explore' }, true);
+  expect(mediaLink().hasAttribute('aria-current')).toBe(false);
+
+  const previousUrl = location.href;
+  try {
+    history.replaceState(history.state, '', '/explore?embed=1&sidebar=0&hostChrome=1');
+    await renderNav({ currentPage: 'agent' }, true);
+    const link = container.querySelector<HTMLAnchorElement>('a[href$="#media-image-1"]')!;
+    expect(link.getAttribute('href')).toBe('/agent?embed=1&sidebar=0&hostChrome=1#media-image-1');
+  } finally {
+    history.replaceState(history.state, '', previousUrl);
+  }
+});
+
 it('selects only Film & Drama after leaving Motion Studio', async () => {
   const props = { currentPage: null, onOpenShortDrama: vi.fn() };
   await renderNav({ ...props, motionActive: true }, true);
@@ -172,7 +200,7 @@ it('opens Super Agent creation modes and launches game creation from the navigat
   const cards = [...menu.querySelectorAll<HTMLButtonElement>('.om-scene-tile')];
   const more = [...menu.querySelectorAll<HTMLButtonElement>('.om-agent-nav-list button')];
   expect(cards.map(card => card.querySelector('strong')?.textContent)).toEqual(['Build a game', 'Generate image', 'Generate video', 'Create audio']);
-  expect(cards[0].querySelector('[data-nav-badge="New"]')?.textContent).toBe('New');
+  expect(cards[0].querySelector('[data-nav-badge="NEW"]')?.textContent).toBe('NEW');
   expect(more.map(row => row.textContent)).toEqual(['Coding', 'Cinema Video', 'Create slides', 'Build a website']);
   await act(async () => cards[2].click());
   expect(props.onOpenAgentStart).toHaveBeenLastCalledWith('motion');
@@ -186,7 +214,7 @@ it('opens Super Agent creation modes and launches game creation from the navigat
 
   await act(async () => trigger.click());
   const spotlight = document.querySelector<HTMLButtonElement>('.om-creative-menu-agent .om-audio-menu-spotlight')!;
-  expect(spotlight.querySelector('[data-nav-badge="New"]')?.textContent).toBe('New');
+  expect(spotlight.querySelector('[data-nav-badge="NEW"]')?.textContent).toBe('NEW');
   expect(spotlight.querySelector('strong')?.textContent).toBe('Build a minigame in minutes');
   await act(async () => spotlight.click());
   expect(props.onOpenAgentStart).toHaveBeenLastCalledWith('game');
@@ -226,6 +254,7 @@ it('lists the four active cloud studios in the collapsed Studios flyout without 
     expect(buttons.find(btn => btn.textContent?.includes(studio)), studio).toBeTruthy();
   }
   const flyoutMotion = buttons.find(btn => btn.textContent?.includes('Motion Studio'))!;
+  expect(flyoutMotion.querySelector('[data-nav-badge]')).toBeNull();
   await act(async () => flyoutMotion.click());
   expect(props.onChooseStudio).toHaveBeenCalledWith(expect.objectContaining({ id: 'motion' }));
 });
@@ -266,10 +295,10 @@ it('lists the active cloud studios in order: Marketing & Ads, Film & Drama, Moti
   expect(sidebarButton('3D')).toBeUndefined();
 });
 
-it('localizes the workspace sidebar studios and Generate media order in zh-CN and en', async () => {
-  for (const [locale, expectedStudios, expectedMediaSection, expectedMedia] of [
-    ['en', ['Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio'], 'Generate', ['Video', 'Image', 'Audio']],
-    ['zh-CN', ['营销广告', '影视漫剧', '视频工作室', '设计工作室', '游戏工作室'], '快速生成', ['视频', '图片', '音频']],
+it('localizes workspace studios without duplicate media shortcuts in the sidebar', async () => {
+  for (const [locale, expectedStudios] of [
+    ['en', ['Marketing & Ads', 'Film & Drama', 'Motion Studio', 'Design Studio', 'Game Studio']],
+    ['zh-CN', ['营销广告', '影视漫剧', '视频工作室', '设计工作室', '游戏工作室']],
   ] as const) {
     await act(async () => {
       root!.render(
@@ -282,14 +311,18 @@ it('localizes the workspace sidebar studios and Generate media order in zh-CN an
       await Promise.resolve();
     });
     const sections = [...container.querySelectorAll<HTMLElement>('.om-app-sidebar-section[role="group"]')];
+    expect(sections, locale).toHaveLength(1);
+    const filmBadge = sections[0].querySelector('[data-studio="tv"] [data-nav-badge="NEW"]')!;
+    const odiBadge = container.querySelector('.om-app-sidebar-odi [data-nav-badge="NEW"]')!;
+    expect(filmBadge.className).toBe(odiBadge.className);
+    expect(filmBadge.getAttribute('data-size')).toBe(odiBadge.getAttribute('data-size'));
+    expect(filmBadge.hasAttribute('data-entrance')).toBe(false);
     const studiosLabels = [...sections[0].querySelectorAll<HTMLElement>('.om-app-sidebar-item-label')].map(el => el.textContent?.trim());
-    const mediaHeading = sections[1].querySelector<HTMLElement>('.om-app-sidebar-section-title')?.textContent?.trim();
-    const mediaLabelsRendered = [...sections[1].querySelectorAll<HTMLElement>('.om-app-sidebar-item-label')].map(el => el.textContent?.trim());
     expect(studiosLabels, locale).toEqual([...expectedStudios]);
-    expect(mediaHeading, locale).toBe(expectedMediaSection);
-    expect(mediaLabelsRendered, locale).toEqual([...expectedMedia]);
+    expect(container.querySelector('.om-app-sidebar-nav [data-modality]'), locale).toBeNull();
+    expect(container.querySelector('.om-app-sidebar-nav + .om-app-sidebar-tasks'), locale).not.toBeNull();
     expect(
-      [...sections[0].querySelectorAll('[data-badge]')].map(node => [node.getAttribute('data-studio'), node.getAttribute('data-badge')]),
+      [...sections[0].querySelectorAll('[data-nav-badge]')].map(node => [node.closest('[data-studio]')?.getAttribute('data-studio'), node.textContent]),
       locale,
     ).toEqual([['tv', 'NEW']]);
   }
