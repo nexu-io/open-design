@@ -208,6 +208,22 @@ export const KNOWN_PROVIDERS: KnownProvider[] = [
     },
   },
   {
+    label: 'GMI Cloud',
+    protocol: 'openai',
+    baseUrl: 'https://api.gmi-serving.com/v1',
+    preferredModels: [
+      'deepseek-ai/DeepSeek-V4-Pro',
+      'openai/gpt-6.3-astra',
+      'google/gemini-3.1-pro-preview',
+      'moonshotai/kimi-k3',
+      'xai/grok4.7',
+    ],
+    apiKeyConsoleLink: {
+      host: 'console.gmicloud.ai',
+      url: 'https://console.gmicloud.ai/?utm_source=open_design&utm_medium=provider_preset&utm_campaign=gmi_byok',
+    },
+  },
+  {
     label: 'OpenRouter',
     protocol: 'openai',
     baseUrl: 'https://openrouter.ai/api/v1',
@@ -527,6 +543,7 @@ const BYOK_PROVIDER_PRESET_SPECS = [
   { id: 'anthropic', title: 'Anthropic', providerLabel: 'Anthropic (Claude)' },
   { id: 'openai', title: 'OpenAI', providerLabel: 'OpenAI' },
   { id: 'atlascloud', title: 'Atlas Cloud', providerLabel: 'Atlas Cloud' },
+  { id: 'gmi', title: 'GMI Cloud', providerLabel: 'GMI Cloud' },
   { id: 'google-ai-studio', title: 'Google Gemini', providerLabel: 'Google Gemini' },
   { id: 'ollama', title: 'Ollama Cloud', providerLabel: 'Ollama Cloud (managed)' },
   { id: 'azure', title: 'Azure OpenAI', providerLabel: 'Azure OpenAI' },
