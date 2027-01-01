@@ -134,7 +134,7 @@ describe('byok-opencode runtime config', () => {
         [BYOK_OPENCODE_PROVIDER_ID]: {
           npm: '@ai-sdk/openai-compatible',
           options: {
-            baseURL: 'https://api.deepseek.com',
+            baseURL: 'https://api.deepseek.com/v1',
             apiKey: `{env:${BYOK_OPENCODE_API_KEY_ENV}}`,
           },
         },
@@ -145,6 +145,46 @@ describe('byok-opencode runtime config', () => {
       'deepseek-v4-pro',
     )?.config).toMatchObject({
       provider: { [BYOK_OPENCODE_PROVIDER_ID]: { npm: '@ai-sdk/openai' } },
+    });
+  });
+
+  it.each([
+    {
+      name: 'appends /v1 to a versionless gateway origin, like the connection test',
+      baseUrl: 'https://api.deeprelay.ai',
+      expectedBaseUrl: 'https://api.deeprelay.ai/v1',
+    },
+    {
+      name: 'appends /v1 below a versionless gateway path',
+      baseUrl: 'https://gateway.example.com/openai',
+      expectedBaseUrl: 'https://gateway.example.com/openai/v1',
+    },
+    {
+      name: 'keeps an existing /v1 segment anywhere in the path',
+      baseUrl: 'https://api.deepinfra.com/v1/openai',
+      expectedBaseUrl: 'https://api.deepinfra.com/v1/openai',
+    },
+    {
+      name: 'keeps a /v1beta segment',
+      baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      expectedBaseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    },
+    {
+      name: 'keeps an already versioned /v1 base URL unchanged',
+      baseUrl: 'https://provider.example/v1',
+      expectedBaseUrl: 'https://provider.example/v1',
+    },
+  ])('normalizes OpenAI-protocol base URLs like the connection test: $name', ({ baseUrl, expectedBaseUrl }) => {
+    expect(buildOpenCodeByokProviderConfig(
+      { protocol: 'openai', apiKey: 'sk-gateway', baseUrl },
+      'gateway-model',
+    )?.config).toMatchObject({
+      provider: {
+        [BYOK_OPENCODE_PROVIDER_ID]: {
+          npm: '@ai-sdk/openai-compatible',
+          options: { baseURL: expectedBaseUrl },
+        },
+      },
     });
   });
 
