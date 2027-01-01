@@ -177,6 +177,14 @@ function createStore(storageKey: string, cloudMode: boolean) {
       } catch { persistLocal = false; }
     }
   }
+  function keepConfirmedImages(remote: MediaThread, local: MediaThread, confirmedTurns: number) {
+    // Resuming an image batch extends a turn without increasing the turn count.
+    remote.turns = remote.turns.map((turn, index) => {
+      const saved = local.turns[index];
+      return index < confirmedTurns && turn.kind === 'image' && saved?.kind === turn.kind && saved.scene === turn.scene
+        && turn.ids.length < saved.ids.length && turn.ids.every((id, i) => id === saved.ids[i]) ? saved : turn;
+    });
+  }
   function applyServerThreads(serverList: MediaThreadRecord[]) {
     const byId = new Map<string, MediaThread>();
     for (const item of serverList) {
@@ -199,25 +207,23 @@ function createStore(storageKey: string, cloudMode: boolean) {
       } else if (remote && local.turns.length > remote.turns.length && local.turns.length <= confirmedTurns) {
         byId.set(local.id, local);
       } else if (remote && confirmedTurns) {
-        // Resuming an image batch extends a turn without increasing the turn count.
-        remote.turns = remote.turns.map((turn, index) => {
-          const saved = local.turns[index];
-          return index < confirmedTurns && turn.kind === 'image' && saved?.kind === turn.kind && saved.scene === turn.scene
-            && turn.ids.length < saved.ids.length && turn.ids.every((id, i) => id === saved.ids[i]) ? saved : turn;
-        });
+        keepConfirmedImages(remote, local, confirmedTurns);
       }
     }
     save(sortMediaThreads([...byId.values()]));
   }
   function reconcileSingleThread(serverThread: MediaThreadRecord) {
     if (deletedIds.has(serverThread.id)) return;
-    confirmedTurnCounts.set(serverThread.id, Math.max(confirmedTurnCounts.get(serverThread.id) ?? 0, serverThread.turns.length));
+    const confirmedTurns = confirmedTurnCounts.get(serverThread.id) ?? 0;
+    confirmedTurnCounts.set(serverThread.id, Math.max(confirmedTurns, serverThread.turns.length));
     const current = threads.find(item => item.id === serverThread.id);
     if (current && current.turns.length >= serverThread.turns.length && (unsyncedAppends.get(serverThread.id)?.length ?? 0) > 0) {
       return;
     }
+    const remote = serverThread as MediaThread;
+    if (current && confirmedTurns) keepConfirmedImages(remote, current, confirmedTurns);
     const next = sortMediaThreads([
-      serverThread as MediaThread,
+      remote,
       ...threads.filter(item => item.id !== serverThread.id),
     ]);
     save(next);

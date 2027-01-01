@@ -96,7 +96,7 @@ export function useScenarioBundleExport({
       });
       try {
         const res = await mutate<{ bundle: ScenarioBundleReceipt }>(
-          `export-bundle:${Date.now()}`,
+          'export-bundle',
           'export',
           {
             locale,

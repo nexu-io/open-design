@@ -921,8 +921,8 @@ function AccountWorkspace({
   );
 
   const stepApi = useMemo(
-    () => ({ ensureRun, mutate, refresh, busy, draftRunId, edits, revision: run?.revision }),
-    [busy, draftRunId, edits, ensureRun, mutate, refresh, run?.revision],
+    () => ({ ensureRun, mutate, refresh, busy, draftRunId, edits, run }),
+    [busy, draftRunId, edits, ensureRun, mutate, refresh, run],
   );
 
   const stepPool = useMemo(
@@ -1156,7 +1156,7 @@ function AccountWorkspace({
               exportState={scopedExportState}
               exportingBundle={exportingBundle}
               agentUnavailableReason={agentUnavailableReason}
-              onCreateProductDraft={brief => startNewRun({ brief })}
+              onCreateProductDraft={(brief, product) => startNewRun({ brief, product })}
               onSwitchToManual={() => handleModeChange('manual')}
               onOpenStepInManual={handleOpenStepInManual}
               onRetryStep={handleRetryStep}

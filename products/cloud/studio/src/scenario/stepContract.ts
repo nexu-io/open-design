@@ -14,13 +14,14 @@ import type {
   ScenarioStepDefinition,
   ScenarioWorkspaceMode,
 } from '../../../shared/scenarios';
+import type { StudioProduct } from './productLibrary';
 import type { useToast } from '../hooks/useToast';
 import type { StudioDestination } from '../motion/creativeStudios';
 
 export type BriefEdit = {
   values: Record<string, string | string[]>;
-  revision?: number;
-  conflicted?: boolean;
+  base: Partial<ScenarioRun['brief']>;
+  conflict?: Error;
   pending?: Promise<string | undefined>;
 };
 
@@ -35,13 +36,14 @@ export type StepEdits = {
 
 export type ScenarioEdits = {
   brief: BriefEdit;
+  product?: StudioProduct;
   steps: Record<string, StepEdits>;
   labels: Map<string, string>;
 };
 
 export type ScenarioRunApi = {
   edits?: ScenarioEdits;
-  revision?: number;
+  run?: ScenarioRun | null;
   draftRunId?: string;
   ensureRun(): Promise<ScenarioRun>;
   mutate<T = { run: ScenarioRun }>(intent: string, command: ScenarioCommand, args: Record<string, unknown>): Promise<T>;
