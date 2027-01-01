@@ -49,6 +49,7 @@
 .om-app-sidebar-slot[data-collapsed='true'] {
   flex-basis: 0;
   width: 0;
+  border-right-width: 0;
   border-right-color: transparent;
 }
 
@@ -540,14 +541,6 @@ button.om-app-brand {
   font-size: var(--motion-text-sm);
 }
 
-.om-app-sidebar-badge {
-  flex-shrink: 0;
-  border: 0;
-  padding: 1px var(--motion-space-6);
-  font-size: var(--motion-text-step-10);
-  line-height: 1.4;
-}
-
 .om-app-sidebar-tasks {
   display: flex;
   flex-direction: column;
@@ -826,11 +819,11 @@ button.om-app-brand {
     padding-block-start: 0;
   }
 }
-.om-app-stage-body .om-super-agent-host:not([hidden]) .om-super-agent:not([data-viewer-open]) .om-sa-stream[data-mode] .om-sa-messages:has(.om-sa-mode-showcase) {
+.om-app-stage-body .om-super-agent-host:not([hidden]) .om-super-agent:not([data-viewer-open]) .om-sa-stream[data-mode] .om-sa-messages {
   padding-block-start: calc(var(--stage-inset, 0px) + var(--sa-messages-pad-y));
 }
 /* Keep Create's scroll viewport below the floating controls, including its sticky search and tabs. */
-.om-super-agent-host:not([hidden]) .om-sa-messages:has(.om-sa-home) {
+.om-super-agent-host:not([hidden]) .om-sa-stream:not([data-mode]) .om-sa-messages:has(.om-sa-home) {
   margin-block-start: var(--stage-inset, 0px);
 }
 
@@ -1237,6 +1230,8 @@ button.om-app-brand {
   border-radius: var(--motion-radius-md);
   padding-inline-end: var(--motion-space-4);
   overflow: hidden;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 30px;
   transition: background var(--motion-duration-fast) var(--motion-ease-out);
 }
 

@@ -249,7 +249,13 @@ export function SidebarLoginBonusCard({
           <h3 className={styles.title}>{t('Sign in for ~5 free images')}</h3>
           {families && <p className={styles.subtitle}>{t('Supports {models}', { models: families })}</p>}
         </div>
-        <Button variant="plain" type="button" className={styles.cta} onClick={handleGuestSignIn}>
+        <Button
+          variant="plain"
+          type="button"
+          className={styles.cta}
+          data-sidebar-upgrade-control="true"
+          onClick={handleGuestSignIn}
+        >
           <span>{t('Go to sign in')}</span><RemixIcon name="arrow-right-line" size={13} className={styles.ctaArrow} />
         </Button>
       </section>
@@ -319,6 +325,7 @@ export function SidebarLoginBonusCard({
         variant="plain"
         type="button"
         className={styles.dismissBtn}
+        data-sidebar-upgrade-control="true"
         aria-label={t('Dismiss')}
         onClick={handleDismissActiveCard}
         icon={<RemixIcon name="close-line" size={14} />}
@@ -343,7 +350,13 @@ export function SidebarLoginBonusCard({
           )}
         </p>
       </div>
-      <Button variant="plain" type="button" className={styles.cta} onClick={handleActivateTrial}>
+      <Button
+        variant="plain"
+        type="button"
+        className={styles.cta}
+        data-sidebar-upgrade-control="true"
+        onClick={handleActivateTrial}
+      >
         <span>{t('Try free image')}</span>
         <RiArrowRightLine size={13} className={styles.ctaArrow} />
       </Button>

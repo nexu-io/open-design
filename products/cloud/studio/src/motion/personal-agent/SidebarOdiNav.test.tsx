@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PersonalAgentStateSnapshot } from '../../../../shared/personal-agent';
+import { writeStorage } from '../../gameHostBoundary/storage';
 import { I18nProvider } from '../../i18n/I18n';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../../utils/cloudRuntime';
 import { clearPrivateSwrCache, dispatchPrivateAccountChanged, setPrivateSwrIdentity } from '../swrCache';
@@ -17,6 +18,7 @@ import {
   publishPersonalAgentPresence,
   resetPersonalAgentPresenceForTests,
 } from './personalAgentPresence';
+import { dismissOdiNewBadge } from './odiNewBadge';
 import { SidebarOdiNav } from './SidebarOdiNav';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -90,6 +92,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   clearPrivateSwrCache();
+  writeStorage('local', 'odi:first-turn-sent:user-alice:ws-alice', null);
   resetPersonalAgentPresenceForTests();
   resetTrackingV2ForTests();
   setCachedCloudDisklessMode(false);
@@ -154,8 +157,70 @@ it('plays Odi only on mouse hover and respects reduced motion and paused status'
   expect(container.querySelector('.om-app-sidebar-odi-pause')).not.toBeNull();
 });
 
+it('replays the NEW sweep on each page entry or sidebar expansion, without restarting on ordinary renders', async () => {
+  setPrivateSwrIdentity({ userId: 'badge-demo', workspaceId: 'ws' });
+  const render = (visible: boolean, pathname: string) => act(async () => {
+    root.render(
+      <I18nProvider initialLocale="en">
+        <SidebarOdiNav
+          pathname={pathname} visible={visible} odiActive={pathname === '/odi'} conversations={[]}
+          openSettings={() => {}} navigateAndClose={fn => fn()} scheduleCloseFlyout={() => {}}
+        />
+      </I18nProvider>,
+    );
+  });
+  const badge = () => container.querySelector('[data-nav-badge="NEW"]')!;
+  await render(false, '/odi');
+  expect(badge().getAttribute('data-entrance')).toBeNull();
+  await render(true, '/odi');
+  const first = badge();
+  expect(first.getAttribute('data-entrance')).toBe('sweep');
+  await render(true, '/odi');
+  expect(badge()).toBe(first);
+  await render(true, '/assets');
+  const second = badge();
+  expect(second).not.toBe(first);
+  expect(second.getAttribute('data-entrance')).toBe('sweep');
+  await render(true, '/odi');
+  expect(badge()).not.toBe(second);
+  expect(badge().getAttribute('data-entrance')).toBe('sweep');
+  await render(false, '/odi');
+  expect(badge().getAttribute('data-entrance')).toBeNull();
+  await render(true, '/odi');
+  expect(badge().getAttribute('data-entrance')).toBe('sweep');
+});
+
+it('prioritizes live activity over NEW and restores the badge when idle', async () => {
+  const renderNav = async (conversations: { state: string }[]) => {
+    await act(async () => {
+      root.render(
+        <I18nProvider initialLocale="en">
+          <SidebarOdiNav odiActive={false} conversations={conversations} openSettings={() => {}} navigateAndClose={fn => fn()} scheduleCloseFlyout={() => {}} />
+        </I18nProvider>,
+      );
+    });
+  };
+  await renderNav([]);
+  const button = container.querySelector('.om-app-sidebar-odi')!;
+  expect(button.querySelector('[data-nav-badge]')?.textContent).toBe('NEW');
+  for (const state of ['running', 'waiting']) {
+    await renderNav([{ state }]);
+    expect(button.getAttribute('data-odi-status')).toBe(state);
+    expect(button.querySelector('[data-nav-badge]')).toBeNull();
+    expect(button.querySelector('.om-app-sidebar-odi-dot')).not.toBeNull();
+  }
+  await renderNav([]);
+  const snapshot = makeSnapshot();
+  snapshot.workspaceSummary.unreadProactiveCount = 2;
+  act(() => publishPersonalAgentPresence(snapshot));
+  expect(button.querySelector('.om-app-sidebar-odi-count')?.textContent).toBe('2');
+  expect(button.querySelector('[data-nav-badge]')).toBeNull();
+  act(() => publishPersonalAgentPresence(makeSnapshot()));
+  expect(button.querySelector('[data-nav-badge]')?.textContent).toBe('NEW');
+});
+
 describe('SidebarOdiNav signed-out indicator (OPEND-8930)', () => {
-  it('hides the green ready dot when authRequired is published or in known cloud-guest state, and restores it after sign-in', async () => {
+  it('hides the ready indicator for guests and restores it after sign-in', async () => {
     setCachedCloudDisklessMode(true);
     setCloudAuthHint('guest');
 
@@ -176,6 +241,7 @@ describe('SidebarOdiNav signed-out indicator (OPEND-8930)', () => {
     const btn = container.querySelector<HTMLButtonElement>('.om-app-sidebar-odi');
     expect(btn).not.toBeNull();
     expect(btn!.getAttribute('data-odi-status')).toBe('signed_out');
+    expect(btn!.querySelector('[data-nav-badge]')).toBeNull();
     expect(container.querySelector('.om-app-sidebar-odi-dot')).toBeNull();
 
     // Even outside cloud-diskless guest hint, explicit authRequired from PersonalAgentPanel suppresses the green dot.
@@ -185,9 +251,10 @@ describe('SidebarOdiNav signed-out indicator (OPEND-8930)', () => {
       publishPersonalAgentAuthRequired(true);
     });
     expect(btn!.getAttribute('data-odi-status')).toBe('signed_out');
+    expect(btn!.querySelector('[data-nav-badge]')).toBeNull();
     expect(container.querySelector('.om-app-sidebar-odi-dot')).toBeNull();
 
-    // Once signed in and snapshot is published, the ready dot returns.
+    // The new badge replaces only the idle ready dot until a turn succeeds.
     await act(async () => {
       setCloudAuthHint('authenticated');
       setPrivateSwrIdentity({ userId: 'user-alice', workspaceId: 'ws-alice' });
@@ -196,6 +263,10 @@ describe('SidebarOdiNav signed-out indicator (OPEND-8930)', () => {
       publishPersonalAgentPresence(customSnap, []);
     });
     expect(btn!.getAttribute('data-odi-status')).toBe('ready');
+    expect(btn!.querySelector('[data-nav-badge]')?.textContent).toBe('NEW');
+    expect(container.querySelector('.om-app-sidebar-odi-dot')).toBeNull();
+    act(() => dismissOdiNewBadge());
+    expect(btn!.querySelector('[data-nav-badge]')).toBeNull();
     expect(container.querySelector('.om-app-sidebar-odi-dot')).not.toBeNull();
     expect(btn!.textContent).toContain('Alice Odi');
 
@@ -213,6 +284,7 @@ describe('SidebarOdiNav signed-out indicator (OPEND-8930)', () => {
       dispatchPrivateAccountChanged(true);
     });
     expect(btn!.getAttribute('data-odi-status')).toBe('signed_out');
+    expect(btn!.querySelector('[data-nav-badge]')).toBeNull();
     expect(container.querySelector('.om-app-sidebar-odi-dot')).toBeNull();
     expect(btn!.textContent).not.toContain('Alice Odi');
 
@@ -222,6 +294,7 @@ describe('SidebarOdiNav signed-out indicator (OPEND-8930)', () => {
       dispatchPrivateAccountChanged(false);
     });
     expect(btn!.getAttribute('data-odi-status')).toBe('ready');
+    expect(btn!.querySelector('[data-nav-badge]')).toBeNull();
     expect(container.querySelector('.om-app-sidebar-odi-dot')).not.toBeNull();
   });
 
@@ -254,7 +327,7 @@ describe('SidebarOdiNav signed-out indicator (OPEND-8930)', () => {
     expect(btn?.querySelector('.om-app-sidebar-odi-icon svg > path')?.getAttribute('fill')).toBe('none');
     expect(btn?.querySelector('.om-app-sidebar-odi-icon svg > path:last-child')?.getAttribute('fill')).toBe('light-dark(var(--motion-asset-logo-ink), currentColor)');
     expect(btn?.querySelector('mask')).toBeNull();
-    expect(container.querySelector('.om-app-sidebar-odi-dot')).not.toBeNull();
+    expect(btn?.querySelector('[data-nav-badge]')?.textContent).toBe('NEW');
   });
 
   it('tracks nav_odi and nav_channels sidebar clicks in Tracking v2', async () => {

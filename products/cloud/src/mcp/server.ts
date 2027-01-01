@@ -9,7 +9,7 @@ import { externalGameTools } from '../../shared/external-game-mcp.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
 import { withQuoteAction } from './media-quote-schema.ts';
 import { assetUseTool } from '../../shared/cloud-asset-tools.ts';
-import { CLIENT_CAPABILITIES_META_KEY, Server, inputRequired } from '@modelcontextprotocol/server';
+import { CLIENT_CAPABILITIES_META_KEY, Server, inputRequired, type RequestId } from '@modelcontextprotocol/server';
 import { createToolRegistry } from '../../shared/mcp-registry.ts';
 import { cloudMcpLocalMigrationInstructions, cloudMcpPostAuthorizationInstructions } from '../../shared/integration.ts';
 import { wechatGameTool, gameCustomizeTool } from '../../shared/game-tools.ts';
@@ -52,6 +52,7 @@ export interface CreatePerRequestMcpServerOptions {
   auth: AuthContext;
   sessionState: McpSessionState | null;
   dispatcher: McpToolDispatcher;
+  trackRequest?: (id: RequestId) => { signal: AbortSignal; release: () => void };
   publicOrigin: string;
   product?: string;
   logger?: Logger;
@@ -171,8 +172,9 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
   ]);
   // A cloud Pilot turn gets the 11 cloud-safe Kernel v2 workspace tools (Game, Design, Motion, Catalog, Workspace
   // Assets, Presentation, and Publish). The conversation's project table decides which games/designs those tools may
-  // touch (OPEND-6489). Pilot owns the 4 built-in media/job tools (`opendesign_discover`, `opendesign_capability_run`,
-  // `opendesign_job_read`, `opendesign_job_write`), which are strictly excluded here to avoid `mcp__app__*` collisions.
+  // touch (OPEND-6489). Pilot owns the 7 built-in media/job/search tools (`opendesign_discover`,
+  // `opendesign_capability_run`, `opendesign_job_read`, `opendesign_job_write`, `opendesign_image_search`,
+  // `opendesign_image_import`, `opendesign_web_search`), which are strictly excluded here to avoid `mcp__app__*` collisions.
   const pilotTurn = options.auth.authMethod === 'pilot_turn' ? options.auth.pilotTurn : undefined;
   const tools = options.hostedOpenGame
     ? discoverExternalTools(options.auth, htmlAgent)
@@ -188,7 +190,7 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
         envLine,
         'Motion tools read Skills and templates and create, edit, preview and export Motion video projects in this workspace.',
         'Game and Design tools act only on projects mounted in this conversation, read-only for referenced projects, and read the Shelf revisions named by the X-Shelf-Revisions header.',
-        'Workspace asset and presentation tools inspect/index library assets and return Studio preview handoffs; multimodal generation and async job tools are provided natively by the session runtime.',
+        'Workspace asset and presentation tools inspect/index library assets and return Studio preview handoffs; multimodal generation, async job, web search, and internet/stock image search & import tools are provided natively by the session runtime.',
       ]
     : options.hostedOpenGame ? [envLine, ...tools.map(tool => tool.description)] : [
         registry.instructions,
@@ -225,7 +227,7 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
     };
   });
 
-  server.setRequestHandler('tools/call', async (request, { mcpReq }) => {
+  server.setRequestHandler('tools/call', async (request, { mcpReq, http }) => {
     const startedNs = process.hrtime.bigint();
     let args = request.params.arguments ?? {};
     const name = publicToolName(request.params.name);
@@ -288,11 +290,16 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
         return formatErrorResult(new CloudError('NOT_FOUND', 'Unknown hosted OpenGame tool.', { applied: false }));
       }
     }
+    const tracked = options.trackRequest?.(mcpReq.id);
+    const signals = [mcpReq.signal];
+    if (http?.req) signals.push(http.req.signal);
+    if (tracked) signals.push(tracked.signal);
     const result = await options.dispatcher.dispatch(
       request.params.name,
       args,
       {
         auth: options.auth,
+        signal: AbortSignal.any(signals),
         clientName: options.sessionState?.clientInfo?.name,
         boundSessionId: options.sessionState?.boundSessionId,
         boundProjectId: options.sessionState?.boundProjectId,
@@ -305,7 +312,7 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
         ...(gameTool ? { externalGame: { definition: gameTool, call: options.externalGameTool } } : {}),
         ...(options.shelfRevisions ? { shelfRevisions: options.shelfRevisions } : {}),
       },
-    );
+    ).finally(tracked?.release);
     const approval = publishApprovalMcpResult(result.structuredContent, (mcpReq.envelope as Record<string, unknown> | undefined)?.[CLIENT_CAPABILITIES_META_KEY]);
     if (approval?.resultType === 'input_required') {
       const { message, url } = approval.inputRequests.publish_approval.params;

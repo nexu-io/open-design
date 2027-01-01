@@ -1120,7 +1120,7 @@
 }
 
 /* --- Design Template Detail Modal (Motion-aligned) --- */
-.om-design-tpl-detail-popup {
+.om-media-detail-popup.om-design-tpl-detail-popup {
   position: fixed;
   inset: var(--om-desktop-safe-top, 0px) 0 0 0;
   height: calc(100dvh - var(--om-desktop-safe-top, 0px));

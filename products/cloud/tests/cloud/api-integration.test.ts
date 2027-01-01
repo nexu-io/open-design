@@ -28,8 +28,9 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import sharp from 'sharp';
+import { apiUrl } from '../../shared/api-paths.ts';
 import { cloudPhase1Tools } from '../../shared/cloud-phase1-tools.ts';
-import { isIntegrationInfo } from '../../shared/integration.ts';
+import { isIntegrationInfo, type IntegrationInfo } from '../../shared/integration.ts';
 import {
   InMemoryAuthCache,
   InMemoryAuthStore,
@@ -2940,6 +2941,30 @@ describe('Cloud API Entrypoint — Auth Isolation & First-Access Welcome Bootstr
     assert.equal(mcp.status, 401, 'the turn token is checked, not refused as an external Agent');
     assert.notEqual((await mcp.json()).code, 'EXTERNAL_AGENT_UNAVAILABLE');
   });
+
+  for (const enabled of [true, false]) {
+    it(`keeps integration tool names consistent with HTML Explore ${enabled ? 'on' : 'off'}`, async () => {
+      const unexpectedTicketAccess = () => { throw new Error('Discovery should not access upload tickets'); };
+      const { app } = createApiFixture({
+        config: { HTML_COMMUNITY_ENABLED: String(enabled), S3_BUCKET: 'test-bucket' },
+        deps: { chatTickets: { set: unexpectedTicketAccess, get: unexpectedTicketAccess, getdel: unexpectedTicketAccess } },
+      });
+
+      async function toolNames(path: string) {
+        const res = await app.request(path);
+        assert.equal(res.status, 200, path);
+        const info: IntegrationInfo = await res.json();
+        assert.ok(isIntegrationInfo(info));
+        return info.tools.map(tool => tool.name);
+      }
+
+      const publicTools = await toolNames('/connect/integration');
+      assert.equal(publicTools.includes('opendesign_publish'), enabled);
+      assert.deepEqual(await toolNames(apiUrl('account/integration')), publicTools);
+      assert.deepEqual(await toolNames(apiUrl('integration')), publicTools);
+    });
+  }
+
   it('enforces AUTH_MODE=oidc on protected APIs, rejects browser cookie on /mcp, and accepts PAT Bearer', async () => {
     const fixture = createApiFixture({ config: { AUTH_MODE: 'oidc' } });
     const { app, authStore, pgClient } = fixture;
@@ -3846,22 +3871,22 @@ describe('Cloud API Entrypoint — Static Assets, Read-Only GSAP & API 404 vs SP
     if (studioBuilt) {
       const spaHtml = await spaRes.text();
       assert.match(spaHtml, /<html lang="en"/);
-      assert.match(spaHtml, /<title>OpenDesign — AI Game &amp; Video Studio<\/title>/);
+      assert.match(spaHtml, /<title>OpenDesign — AI Creative Suite<\/title>/);
       assert.match(spaHtml, /<meta property="og:locale" content="en_US" \/>/);
       const descriptions = [...spaHtml.matchAll(/<meta (?:name|property)="(?:description|og:description|twitter:description)" content="([^"]+)"/g)];
       assert.equal(descriptions.length, 3);
       assert.equal(new Set(descriptions.map(([, description]) => description)).size, 1);
-      assert.match(descriptions[0][1], /^AI Game &amp; Video Studio/);
+      assert.match(descriptions[0][1], /^AI Creative Suite/);
       assert.doesNotMatch(spaHtml, /open.source|开源/i);
       // Unsupported browser languages (e.g. Thai) fall back to English; supported Chinese serves zh-CN (OPEND-8526).
       const thaiHtml = await (await app.request('/explore', { headers: { 'Accept-Language': 'th-TH,th;q=0.9' } })).text();
       assert.match(thaiHtml, /<html lang="en"/);
       assert.match(thaiHtml, /<meta property="og:locale" content="en_US" \/>/);
-      assert.match(thaiHtml, /<meta property="og:description" content="AI Game &amp; Video Studio/);
+      assert.match(thaiHtml, /<meta property="og:description" content="Browse community templates,/);
       const zhHtml = await (await app.request('/explore', { headers: { 'Accept-Language': 'zh-CN,zh;q=0.9' } })).text();
       assert.match(zhHtml, /<html lang="zh-CN"/);
       assert.match(zhHtml, /<meta property="og:locale" content="zh_CN" \/>/);
-      assert.match(zhHtml, /<meta property="og:description" content="AI 游戏与视频创作工作室/);
+      assert.match(zhHtml, /<meta property="og:description" content="浏览社区设计模板/);
       assert.match(spaHtml, /<link rel="preconnect" href="https:\/\/r\.open-design\.ai" crossorigin>/);
       await assertStudioFeatureMeta(spaHtml, createApiFixture);
       const withTv = createApiFixture({ config: {

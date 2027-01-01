@@ -6583,6 +6583,7 @@ server.listen(port, '127.0.0.1', () => {
     let browser:Browser|undefined,profile:string|undefined;
     const store = new WorkspaceStore(path.dirname(this.root));
     const server=createServer((req,res)=>{
+      if(req.method==='CONNECT'||/^[a-z][a-z0-9+.-]*:\/\//i.test(req.url??'')){res.writeHead(403,{'Cache-Control':'no-store',Connection:'close'});res.end('Blocked');return;}
       const url=new URL(req.url??'/','http://localhost');
       if (/^\/motion-api\/assets\/[^/]+\/versions\/[^/]+\/(?:media|file)$/.test(url.pathname)) {
         if (req.method === 'OPTIONS') {
@@ -6610,6 +6611,7 @@ server.listen(port, '127.0.0.1', () => {
       if(req.method!=='GET'||!playPrefix||!url.pathname.startsWith(`${playPrefix}${id}/play/`)){res.writeHead(404);res.end();return;}
       void gameHttp(req,res,url,path.dirname(this.root),async()=>({})).catch(()=>{res.writeHead(500);res.end();});
     });
+    server.on('connect',(_req,socket)=>{if(!socket.destroyed&&socket.writable)socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');else if(!socket.destroyed)socket.destroy();});
     const closeRooms=attachGameRooms(server,path.dirname(this.root));const phaseDone=trailerPhaseClock(recording?.onPhase);
     await this.acquireBrowserSlot();phaseDone('browser_slot');
     try {
@@ -6619,7 +6621,7 @@ server.listen(port, '127.0.0.1', () => {
       await new Promise<void>((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
       const address=server.address();if(!address||typeof address==='string')throw new GameError('Local game server failed to listen');
       const origin=`http://127.0.0.1:${address.port}`;
-      browser = await launchGameBrowser(puppeteer, { executablePath, userDataDir: profile, tmpDir: recording?.tmpDir, timeout: 20000, defaultViewport: viewport });phaseDone('browser_launch');
+      browser = await launchGameBrowser(puppeteer, { executablePath, userDataDir: profile, tmpDir: recording?.tmpDir, timeout: 20000, defaultViewport: viewport, allowedOrigin: origin });phaseDone('browser_launch');
       const timeouts = gameReadinessTimeouts(game, expectations.waitForReadyMs);
       const waitForReadyMs = timeouts.waitForReadyMs;
       const rootTimeoutMs = timeouts.rootTimeoutMs;

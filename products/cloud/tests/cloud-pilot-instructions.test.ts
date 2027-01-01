@@ -255,7 +255,9 @@ describe('Pilot generalized System Prompt (L1 + Cloud L2)', () => {
     const l2 = buildCloudHostEnvironment();
     assert.ok(PILOT_INSTRUCTIONS_VERSION >= 31);
     assert.match(l2, /exact full filename or relative path/i);
-    assert.match(l2, /server_busy.*provider_error/i);
+    assert.match(l2, /Never resubmit uncertain jobs/);
+    assert.match(l2, /server_busy.*provider_error.*429\/5xx.*temporary/i);
+    assert.match(l2, /quote amounts in two-decimal USD \(\$X\.XX\), never raw credits/);
     assert.match(l2, /permanently unavailable/i);
   });
 
@@ -289,5 +291,82 @@ describe('Pilot generalized System Prompt (L1 + Cloud L2)', () => {
     assert.match(l2, /`opendesign_asset_read` is workspace-wide and omits `projectId`/);
     assert.match(l2, /pass a target project in `params\.projectId` only on project-targeting `opendesign_asset_write` actions/i);
     assert.match(l2, /motion project takes `title` and `requirements` \(or `prompt`\), or `templateId` to clone a template/i);
+  });
+
+  it('bounds web search and grounds claims in returned evidence (OPEND-10196)', () => {
+    const rule = buildCloudHostEnvironment().split('\n').find(line => line.includes('**Web search**'));
+    assert.ok(rule);
+    assert.match(rule, /`opendesign_web_search` only for requested searches or fact checks/);
+    assert.match(rule, /0 calls if absent or user forbids web access/);
+    assert.match(rule, /short entity names.*At most 2 calls per turn/);
+    assert.match(rule, /Stop on error or unavailability, no retries/);
+    assert.match(rule, /Answer when evidence suffices.*Only for off-topic or background-only first hits, refine once then stop/);
+    assert.match(rule, /only facts directly supported by this turn's snippets, each with `\[title\]\(url\)`/);
+    assert.match(rule, /Preserve disagreements.*gaps unverified this turn, never fill from memory/);
+    assert.match(rule, /unread URLs say you cannot open live pages, only see snippets.*pasted text or a screenshot/);
+    assert.match(rule, /Never offer to open links or describe, summarize or quote .*layout, titles, copy, link labels or policies from memory/);
+    assert.doesNotMatch(rule, /known purpose|general purpose if known/);
+    assert.match(rule, /No `bash` or script lookups for search, Q&A or URL questions/);
+    assert.match(rule, /only URLs supplied this turn for cloning, visual inspiration or product marketing if network allowed/);
+    assert.match(rule, /For image files use `opendesign_image_search`/);
+    assert.doesNotMatch(rule, /after reading the page|<=5|topic=/);
+  });
+
+  it('enforces cloud web/stock image search & project import guardrails across L2 and skills-v2 (OPEND-7028)', () => {
+    const l2 = buildCloudHostEnvironment();
+    const full = buildPilotInstructions();
+    const prototypeSkill = readFileSync(path.resolve(import.meta.dirname, '../skills-v2/prototype/SKILL.md'), 'utf8');
+    const pptSkill = readFileSync(path.resolve(import.meta.dirname, '../skills-v2/ppt/SKILL.md'), 'utf8');
+    const posterSkill = readFileSync(path.resolve(import.meta.dirname, '../skills-v2/poster/SKILL.md'), 'utf8');
+    const materialsRef = readFileSync(
+      path.resolve(import.meta.dirname, '../skills-v2/media/references/materials.md'),
+      'utf8',
+    );
+
+    assert.ok(PILOT_INSTRUCTIONS_VERSION >= 49);
+    assert.ok(Buffer.byteLength(full, 'utf8') < PILOT_INSTRUCTIONS_MAX_BYTES);
+
+    // Casual chat & factual/live Q&A stay exempt from project creation and Choice Cards in L1
+    const l1 = buildBusinessInstructions();
+    assert.match(l1, /casual chat, Q&A, consultation\/inspection and ask-first stay exempt/);
+    assert.match(l1, /Answer casual chat, Q&A.*without creating\/editing projects, Choice Cards, or spending/i);
+
+    // Backward-compatible tool presence guard & offline/no-network zero-call redline
+    assert.match(l2, /only when `opendesign_image_search` and `opendesign_image_import` are in this turn's tools/i);
+    assert.match(l2, /make \*\*0\*\* calls if absent or if the user forbids web\/network search/i);
+
+    // 4-way visual routing (reuse -> specific -> general -> capability_run / SVG)
+    assert.match(l2, /`scene="specific"`.*named landmarks, real products\/brands, or real people/i);
+    assert.match(l2, /never.*fake specific real subjects with AI generation or unrelated stock/i);
+    assert.match(l2, /`scene="general"` for generic photography/i);
+    assert.match(l2, /<=10` slots\/call/);
+
+    // Visual contact-sheet + license verification, local assets/stock/ paths, credits.json, attribution, 2-retry cap, dual viewports
+    assert.match(l2, /`#1\.\.#N` contact-sheet thumbnails \+ metadata before `opendesign_image_import`/i);
+    assert.match(l2, /`verified_free`\/`verified_attribution`.*`official_source_confirmed=true`/i);
+    assert.match(l2, /never blind-pick `#1`/i);
+    assert.match(l2, /`assets\/stock\/\.\.\.` relative paths \(never external hotlinks/i);
+    assert.match(l2, /`assets\/stock\/credits\.json`/);
+    assert.match(l2, /`attribution_required: true`/);
+    assert.match(l2, /cap per-slot retries at \*\*2\*\*.*`exhausted_slots`/i);
+    assert.match(l2, /follow runtime check limits when testing `1280×768` and `390×844`/);
+
+    // Portable skills-v2 guidance stays aligned without hardcoding opendesign_* tool literals
+    for (const [label, doc] of [
+      ['prototype/SKILL.md', prototypeSkill],
+      ['ppt/SKILL.md', pptSkill],
+      ['poster/SKILL.md', posterSkill],
+      ['media/references/materials.md', materialsRef],
+    ] as const) {
+      assert.match(doc, /`scene="specific"`/, `${label} must specify specific real-subject channel`);
+      assert.match(doc, /`scene="general"`/, `${label} must specify general stock channel`);
+      assert.match(doc, /`assets\/stock\/\.\.\.`/, `${label} must require local assets/stock/... relative paths`);
+      assert.match(doc, /`assets\/stock\/credits\.json`/, `${label} must preserve assets/stock/credits.json`);
+      assert.match(doc, /`attribution_required`/, `${label} must disclose attribution_required sources in reply`);
+      assert.match(doc, /2 times|\*\*2\*\*/, `${label} must cap per-slot retries at 2`);
+      assert.match(doc, /forbids web\/network search/i, `${label} must enforce offline zero-call boundary`);
+      assert.doesNotMatch(doc, /\bopendesign_[a-z0-9_]+\b/i, `${label} must stay host-portable`);
+    }
+    assert.match(pptSkill, /`1280×768`.*`390×844`/);
   });
 });

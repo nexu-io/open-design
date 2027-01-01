@@ -4,6 +4,7 @@ import { DEFAULT_PERSONAL_AGENT_NAME } from '../../shared/personal-agent.ts';
 import type { PublicBase } from '../../shared/public-base.ts';
 import type { CloudTrackingHandle, V2ServerActorContext } from '../cloud-tracking.ts';
 import type { SafeDownloadOptions } from './attachment-downloader.ts';
+import { MAX_TURN_JOB_COVER_IMAGE_BYTES } from './codecs/turn-job-media.ts';
 import {
   buildOpenDesignCtaLinks,
   buildOpenDesignMinimalPortals,
@@ -293,18 +294,35 @@ export async function resolveMediaForReply(
     try {
       const loaded = await deps.runner.readArtifactBytes(owner, chatId, art);
       if (!loaded || loaded.bytes.byteLength === 0 || loaded.bytes.byteLength > MAX_MEDIA_BYTES) continue;
-      const kind: OutboundMediaItem['kind'] = art.kind === 'asset-video' || art.kind === 'motion-export'
-        ? 'video'
-        : art.kind === 'asset-audio'
-          ? 'audio'
-          : art.kind === 'asset-image' || /^image\/(?!svg\+xml)/i.test(loaded.mimeType)
-            ? 'image'
-            : 'file';
+      const kind: OutboundMediaItem['kind'] =
+        art.kind === 'asset-video' || art.kind === 'motion-export' || /^video\//i.test(loaded.mimeType)
+          ? 'video'
+          : art.kind === 'asset-audio' || /^audio\//i.test(loaded.mimeType)
+            ? 'audio'
+            : art.kind === 'asset-image' || /^image\/(?!svg\+xml)/i.test(loaded.mimeType)
+              ? 'image'
+              : 'file';
+      const durationMs =
+        typeof art.durationSec === 'number' && Number.isFinite(art.durationSec) && art.durationSec > 0
+          ? Math.round(art.durationSec * 1000)
+          : undefined;
+      const validCover =
+        kind === 'video'
+        && loaded.coverImageBytes
+        && loaded.coverImageBytes.byteLength > 0
+        && loaded.coverImageBytes.byteLength <= MAX_TURN_JOB_COVER_IMAGE_BYTES;
       media.push({
         kind,
         filename: loaded.filename,
         mimeType: loaded.mimeType,
         bytes: loaded.bytes,
+        ...(durationMs !== undefined ? { durationMs } : {}),
+        ...(validCover
+          ? {
+              coverImageBytes: loaded.coverImageBytes,
+              ...(loaded.coverImageMimeType ? { coverImageMimeType: loaded.coverImageMimeType } : {}),
+            }
+          : {}),
       });
     } catch {
       // fail-open: skip unreadable artifacts without failing the text reply

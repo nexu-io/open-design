@@ -92,7 +92,7 @@ it('projects the public image offer and refreshes the exact workspace gift over 
     c.set('auth', auth);
     await next();
   });
-  app.route(accountPaths.root, createAccountRoutes({ config, authStore, gateway }));
+  app.route(accountPaths.root, createAccountRoutes({ config, cloudTools: [], authStore, gateway }));
   const guest = await app.request(accountPaths.signupOffer);
   assert.equal(guest.status, 200);
   assert.equal(guest.headers.get('cache-control'), 'no-store');

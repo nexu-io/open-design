@@ -1,0 +1,515 @@
+{
+  "/create/text-to-video": {
+    "en": [
+      "AI Text to Video Generator | OpenDesign",
+      "Turn text prompts into high-definition AI videos with selectable models, aspect ratios, and durations in OpenDesign.",
+      "AI text to video, AI video generator, prompt to video, multi-model video generator, OpenDesign"
+    ],
+    "zh-CN": [
+      "AI 文生视频工具 | OpenDesign",
+      "在 OpenDesign 中选择多款旗舰视频模型、画幅与时长，将文字提示词直接生成高清 AI 视频。",
+      "AI 文生视频, AI 视频生成, 提示词生视频, 多模型视频工具, OpenDesign"
+    ],
+    "ja": [
+      "AI テキストから動画生成 | OpenDesign",
+      "モデル・アスペクト比・尺を自由に選び、テキストプロンプトから高精細な AI 動画を OpenDesign で生成できます。",
+      "AI テキストから動画, AI 動画生成, プロンプト動画生成, OpenDesign"
+    ],
+    "ko": [
+      "AI 텍스트 투 비디오 생성기 | OpenDesign",
+      "OpenDesign에서 원하는 모델, 화면 비율, 길이를 선택해 텍스트 프롬프트만으로 고화질 AI 영상을 생성하세요.",
+      "AI 텍스트 투 비디오, AI 영상 생성기, 프롬프트 영상, OpenDesign"
+    ],
+    "de": [
+      "KI Text-zu-Video-Generator | OpenDesign",
+      "Verwandle Text-Prompts mit wählbaren Modellen, Seitenverhältnissen und Längen in hochauflösende KI-Videos in OpenDesign.",
+      "KI Text zu Video, KI Videogenerator, Prompt zu Video, OpenDesign"
+    ],
+    "fr": [
+      "Générateur Texte vers Vidéo IA | OpenDesign",
+      "Transformez vos prompts texte en vidéos IA haute définition en choisissant le modèle, le format et la durée dans OpenDesign.",
+      "Texte vers vidéo IA, générateur de vidéos IA, prompt vers vidéo, OpenDesign"
+    ],
+    "ru": [
+      "ИИ-генератор видео по тексту | OpenDesign",
+      "Превращайте текстовые промпты в HD-видео с выбором модели, соотношения сторон и длительности в OpenDesign.",
+      "Текст в видео ИИ, генератор видео ИИ, промпт в видео, OpenDesign"
+    ],
+    "es": [
+      "Generador de Texto a Vídeo IA | OpenDesign",
+      "Convierte prompts de texto en vídeos IA en alta definición eligiendo modelo, relación de aspecto y duración en OpenDesign.",
+      "Texto a vídeo IA, generador de vídeo IA, prompt a vídeo, OpenDesign"
+    ],
+    "pt-BR": [
+      "Gerador de Texto para Vídeo IA | OpenDesign",
+      "Transforme prompts de texto em vídeos de IA em alta definição escolhendo modelo, proporção e duração no OpenDesign.",
+      "Texto para vídeo IA, gerador de vídeo IA, prompt para vídeo, OpenDesign"
+    ],
+    "it": [
+      "Generatore Testo in Video IA | OpenDesign",
+      "Trasforma prompt testuali in video IA ad alta definizione scegliendo modello, formato e durata direttamente in OpenDesign.",
+      "Testo in video IA, generatore video IA, prompt in video, OpenDesign"
+    ],
+    "tr": [
+      "AI Metinden Video Üretici | OpenDesign",
+      "OpenDesign içinde seçilebilir modeller, en-boy oranları ve sürelerle metin istemlerini yüksek çözünürlüklü AI videolara dönüştürün.",
+      "AI metinden video, AI video üretici, istemden video, OpenDesign"
+    ]
+  },
+  "/create/image-to-video": {
+    "en": [
+      "AI Image to Video Generator | OpenDesign",
+      "Animate still images, illustrations, and product shots into smooth motion videos with camera and motion control in OpenDesign.",
+      "AI image to video, animate image with AI, photo to video generator, OpenDesign"
+    ],
+    "zh-CN": [
+      "AI 图生视频工具 | OpenDesign",
+      "在 OpenDesign 中将静态图片、插画与商品图转化为丝滑流畅的动态视频，支持镜头运镜与运动控制。",
+      "AI 图生视频, 图片转视频, 静态图变动画, AI 视频运镜, OpenDesign"
+    ],
+    "ja": [
+      "AI 画像から動画生成 | OpenDesign",
+      "静止画やイラスト、商品写真をカメラ・モーション制御付きで滑らかな AI 動画へアニメーション化できます。",
+      "AI 画像から動画, 画像アニメーション, 写真から動画生成, OpenDesign"
+    ],
+    "ko": [
+      "AI 이미지 투 비디오 생성기 | OpenDesign",
+      "정지 이미지, 일러스트, 제품 사진을 카메라 및 모션 제어와 함께 부드러운 AI 영상으로 변환하세요.",
+      "AI 이미지 투 비디오, 사진 영상 변환, 이미지 애니메이션, OpenDesign"
+    ],
+    "de": [
+      "KI Bild-zu-Video-Generator | OpenDesign",
+      "Animiere Standbilder, Illustrationen und Produktfotos mit Kamera- und Bewegungssteuerung zu flüssigen Videos in OpenDesign.",
+      "KI Bild zu Video, Bild animieren KI, Foto zu Video, OpenDesign"
+    ],
+    "fr": [
+      "Générateur Image vers Vidéo IA | OpenDesign",
+      "Animez images fixes, illustrations et photos produit en vidéos fluides avec contrôle de caméra et de mouvement dans OpenDesign.",
+      "Image vers vidéo IA, animer une image, photo vers vidéo, OpenDesign"
+    ],
+    "ru": [
+      "ИИ-генератор видео из изображения | OpenDesign",
+      "Оживляйте статичные изображения, иллюстрации и фото товаров в плавные видеоролики с управлением камерой и движением в OpenDesign.",
+      "Изображение в видео ИИ, оживить фото, картинка в видео, OpenDesign"
+    ],
+    "es": [
+      "Generador de Imagen a Vídeo IA | OpenDesign",
+      "Anima imágenes fijas, ilustraciones y fotos de producto en vídeos fluidos con control de cámara y movimiento en OpenDesign.",
+      "Imagen a vídeo IA, animar imagen con IA, foto a vídeo, OpenDesign"
+    ],
+    "pt-BR": [
+      "Gerador de Imagem para Vídeo IA | OpenDesign",
+      "Anime imagens estáticas, ilustrações e fotos de produto em vídeos fluidos com controle de câmera e movimento no OpenDesign.",
+      "Imagem para vídeo IA, animar imagem com IA, foto para vídeo, OpenDesign"
+    ],
+    "it": [
+      "Generatore Immagine in Video IA | OpenDesign",
+      "Anima immagini statiche, illustrazioni e scatti di prodotto in video fluidi con controllo camera e movimento in OpenDesign.",
+      "Immagine in video IA, animare foto con IA, foto in video, OpenDesign"
+    ],
+    "tr": [
+      "AI Görselden Video Üretici | OpenDesign",
+      "Sabit görselleri, illüstrasyonları ve ürün çekimlerini kamera ve hareket kontrolüyle OpenDesign içinde akıcı videolara dönüştürün.",
+      "AI görselden video, görsel canlandırma, fotoğraftan video, OpenDesign"
+    ]
+  },
+  "/audio/music": {
+    "en": [
+      "AI Music Generator — Custom Tracks Online | OpenDesign",
+      "Generate custom background music, loops, and soundtracks for videos and games from text prompts in OpenDesign.",
+      "AI music generator, text to music, custom video soundtrack, AI background music, OpenDesign"
+    ],
+    "zh-CN": [
+      "AI 音乐生成 — 定制视频与游戏配乐 | OpenDesign",
+      "在 OpenDesign 中通过文字提示词生成背景音乐、循环乐段与定制配乐，适配视频与游戏项目。",
+      "AI 音乐生成, 文字生成音乐, 视频背景音乐, 游戏配乐生成, OpenDesign"
+    ],
+    "ja": [
+      "AI 音楽生成 — カスタムトラック作成 | OpenDesign",
+      "動画やゲーム向けの BGM、ループ音源、オリジナルサウンドトラックをプロンプトから OpenDesign で生成できます。",
+      "AI 音楽生成, テキストから音楽, 動画 BGM 作成, OpenDesign"
+    ],
+    "ko": [
+      "AI 음악 생성기 — 맞춤형 배경음악 제작 | OpenDesign",
+      "텍스트 프롬프트만으로 영상과 게임에 사용할 배경음악, 루프, 맞춤형 사운드트랙을 OpenDesign에서 생성하세요.",
+      "AI 음악 생성, 텍스트 투 뮤직, 영상 배경음악, 게임 사운드트랙, OpenDesign"
+    ],
+    "de": [
+      "KI-Musikgenerator — Eigene Tracks online erstellen | OpenDesign",
+      "Erstelle Hintergrundmusik, Loops und individuelle Soundtracks für Videos und Spiele per Text-Prompt in OpenDesign.",
+      "KI Musikgenerator, Text zu Musik, Video-Soundtrack, OpenDesign"
+    ],
+    "fr": [
+      "Générateur de Musique IA — Pistes sur mesure | OpenDesign",
+      "Générez des musiques de fond, boucles et bandes-son sur mesure pour vos vidéos et jeux à partir de texte dans OpenDesign.",
+      "Générateur de musique IA, texte vers musique, bande-son vidéo, OpenDesign"
+    ],
+    "ru": [
+      "ИИ-генератор музыки — Треки и саундтреки онлайн | OpenDesign",
+      "Создавайте фоновую музыку, лупы и саундтреки для видео и игр по текстовому описанию прямо в OpenDesign.",
+      "ИИ генератор музыки, текст в музыку, музыка для видео, OpenDesign"
+    ],
+    "es": [
+      "Generador de Música IA — Pistas a Medida | OpenDesign",
+      "Genera música de fondo, bucles y bandas sonoras a medida para vídeos y juegos desde texto en OpenDesign.",
+      "Generador de música IA, texto a música, banda sonora para vídeo, OpenDesign"
+    ],
+    "pt-BR": [
+      "Gerador de Música IA — Trilhas Personalizadas | OpenDesign",
+      "Gere músicas de fundo, loops e trilhas personalizadas para vídeos e jogos a partir de texto no OpenDesign.",
+      "Gerador de música IA, texto para música, trilha sonora para vídeo, OpenDesign"
+    ],
+    "it": [
+      "Generatore di Musica IA — Tracce Personalizzate | OpenDesign",
+      "Genera musica di sottofondo, loop e colonne sonore personalizzate per video e giochi da prompt testuali in OpenDesign.",
+      "Generatore musica IA, testo in musica, colonna sonora video, OpenDesign"
+    ],
+    "tr": [
+      "AI Müzik Üretici — Özel Parçalar Oluşturun | OpenDesign",
+      "Videolar ve oyunlar için metin istemlerinden arka plan müzikleri, döngüler ve özel müzikler OpenDesign içinde üretin.",
+      "AI müzik üretici, metinden müzik, video arka plan müziği, OpenDesign"
+    ]
+  },
+  "/audio/speech": {
+    "en": [
+      "AI Text to Speech — Natural Voiceovers | OpenDesign",
+      "Convert scripts into natural, expressive multilingual voiceovers for explainer videos, shorts, and games in OpenDesign.",
+      "AI text to speech, AI voiceover generator, multilingual TTS, narration generator, OpenDesign"
+    ],
+    "zh-CN": [
+      "AI 文字转语音 — 自然多语种配音 | OpenDesign",
+      "在 OpenDesign 中将脚本文案转化为自然富有表现力的多语种配音，适用于解说视频、短视频与游戏旁白。",
+      "AI 文字转语音, AI 配音工具, 多语种 TTS, 视频旁白生成, OpenDesign"
+    ],
+    "ja": [
+      "AI テキスト読み上げ — 自然な多言語ナレーション | OpenDesign",
+      "解説動画、ショート動画、ゲーム向けに台本を自然で表現力豊かな多言語ナレーションへ OpenDesign で変換できます。",
+      "AI テキスト読み上げ, AI ナレーション, 多言語 TTS, OpenDesign"
+    ],
+    "ko": [
+      "AI 텍스트 음성 변환 — 자연스러운 다국어 보이스오버 | OpenDesign",
+      "설명 영상, 쇼츠, 게임을 위해 스크립트를 자연스럽고 생생한 다국어 보이스오버로 변환하세요.",
+      "AI 텍스트 음성 변환, AI 보이스오버, 다국어 TTS, 내레이션 생성, OpenDesign"
+    ],
+    "de": [
+      "KI Text-zu-Sprache — Natürliche Voiceovers | OpenDesign",
+      "Verwandle Skripte in natürliche, ausdrucksstarke mehrsprachige Voiceovers für Erklärvideos, Shorts und Spiele in OpenDesign.",
+      "KI Text zu Sprache, KI Voiceover, mehrsprachiges TTS, OpenDesign"
+    ],
+    "fr": [
+      "Synthèse Vocale IA — Voix off naturelles | OpenDesign",
+      "Convertissez vos scripts en voix off multilingues naturelles et expressives pour vidéos explicatives, shorts et jeux dans OpenDesign.",
+      "Synthèse vocale IA, générateur de voix off, TTS multilingue, OpenDesign"
+    ],
+    "ru": [
+      "ИИ-озвучка текста — Естественные голоса | OpenDesign",
+      "Превращайте сценарии в естественную выразительную многоязычную озвучку для эксплейнеров, Shorts и игр в OpenDesign.",
+      "Текст в речь ИИ, генератор озвучки, многоязычный TTS, OpenDesign"
+    ],
+    "es": [
+      "Texto a Voz IA — Locuciones Naturales | OpenDesign",
+      "Convierte guiones en locuciones multilingües naturales y expresivas para vídeos explicativos, shorts y juegos en OpenDesign.",
+      "Texto a voz IA, generador de locuciones, TTS multilingüe, OpenDesign"
+    ],
+    "pt-BR": [
+      "Texto para Fala IA — Narrações Naturais | OpenDesign",
+      "Converta roteiros em narrações multilíngues naturais e expressivas para vídeos explicativos, shorts e jogos no OpenDesign.",
+      "Texto para fala IA, gerador de narração, TTS multilíngue, OpenDesign"
+    ],
+    "it": [
+      "Sintesi Vocale IA — Voiceover Naturali | OpenDesign",
+      "Trasforma gli script in voiceover multilingue naturali ed espressivi per video esplicativi, shorts e giochi in OpenDesign.",
+      "Sintesi vocale IA, generatore voiceover, TTS multilingue, OpenDesign"
+    ],
+    "tr": [
+      "AI Metinden Sese — Doğal Seslendirmeler | OpenDesign",
+      "Açıklayıcı videolar, kısa videolar ve oyunlar için senaryoları OpenDesign içinde doğal ve çok dilli seslendirmelere dönüştürün.",
+      "AI metinden sese, AI seslendirme üretici, çok dilli TTS, OpenDesign"
+    ]
+  },
+  "/audio/voice-clone": {
+    "en": [
+      "AI Voice Cloning — Custom Voices | OpenDesign",
+      "Create consistent custom voice profiles from short audio samples for brand narration and video localization in OpenDesign.",
+      "AI voice cloning, custom AI voice, voice clone tool, brand narration voice, OpenDesign"
+    ],
+    "zh-CN": [
+      "AI 声音克隆 — 定制专属音色 | OpenDesign",
+      "在 OpenDesign 中仅需简短音频样本即可创建稳定的定制声线，用于品牌旁白与视频多语种本地化。",
+      "AI 声音克隆, 音色克隆, 定制 AI 声音, 品牌配音, OpenDesign"
+    ],
+    "ja": [
+      "AI ボイスクローン — カスタム音声作成 | OpenDesign",
+      "短い音声サンプルから一貫したカスタム音声プロファイルを作成し、ブランドナレーションや動画ローカライズに活用できます。",
+      "AI ボイスクローン, カスタム AI 音声, ナレーション音声, OpenDesign"
+    ],
+    "ko": [
+      "AI 보이스 클로닝 — 맞춤형 음성 생성 | OpenDesign",
+      "짧은 오디오 샘플만으로 일관된 맞춤형 음성 프로필을 만들어 브랜드 내레이션과 영상 현지화에 활용하세요.",
+      "AI 보이스 클로닝, 음성 복제, 맞춤형 AI 음성, OpenDesign"
+    ],
+    "de": [
+      "KI-Stimmenklonen — Individuelle Stimmen | OpenDesign",
+      "Erstelle aus kurzen Audioproben konsistente Stimmprofile für Markensprecher und Video-Lokalisierung in OpenDesign.",
+      "KI Stimmenklonen, eigene KI-Stimme, Voice Clone Tool, OpenDesign"
+    ],
+    "fr": [
+      "Clonage Vocal IA — Voix personnalisées | OpenDesign",
+      "Créez des profils vocaux sur mesure et cohérents à partir de courts extraits audio pour la narration de marque et la localisation vidéo.",
+      "Clonage vocal IA, voix IA personnalisée, outil voice clone, OpenDesign"
+    ],
+    "ru": [
+      "ИИ-клонирование голоса — Персональные голоса | OpenDesign",
+      "Создавайте стабильные голосовые профили из коротких аудиозаписей для брендовой озвучки и локализации видео в OpenDesign.",
+      "Клонирование голоса ИИ, персональный ИИ-голос, локализация видео, OpenDesign"
+    ],
+    "es": [
+      "Clonación de Voz IA — Voces Personalizadas | OpenDesign",
+      "Crea perfiles de voz personalizados y consistentes desde breves muestras de audio para narración de marca y localización de vídeo en OpenDesign.",
+      "Clonación de voz IA, voz IA personalizada, narración de marca, OpenDesign"
+    ],
+    "pt-BR": [
+      "Clonagem de Voz IA — Vozes Personalizadas | OpenDesign",
+      "Crie perfis de voz personalizados e consistentes a partir de pequenas amostras de áudio para narração de marca e localização de vídeos.",
+      "Clonagem de voz IA, voz IA personalizada, narração de marca, OpenDesign"
+    ],
+    "it": [
+      "Clonazione Vocale IA — Voci Personalizzate | OpenDesign",
+      "Crea profili vocali coerenti e su misura da brevi campioni audio per narrazione di brand e localizzazione video in OpenDesign.",
+      "Clonazione vocale IA, voce IA personalizzata, narrazione brand, OpenDesign"
+    ],
+    "tr": [
+      "AI Ses Klonlama — Özel Ses Profilleri | OpenDesign",
+      "Kısa ses örneklerinden marka anlatımı ve video yerelleştirme için tutarlı özel ses profilleri oluşturun.",
+      "AI ses klonlama, özel yapay zekâ sesi, marka seslendirme, OpenDesign"
+    ]
+  },
+  "/audio/voice-changer": {
+    "en": [
+      "AI Voice Changer — Transform Audio Voices | OpenDesign",
+      "Transform recorded speech into different voice styles, tones, and characters while preserving timing and emotion in OpenDesign.",
+      "AI voice changer, voice style transfer, audio voice converter, character voice AI, OpenDesign"
+    ],
+    "zh-CN": [
+      "AI 变声工具 — 保留情绪与节奏的语音转换 | OpenDesign",
+      "在 OpenDesign 中将录制的人声转换为不同音色、语气与角色声线，同时完整保留原有节奏与情感表达。",
+      "AI 变声, 语音风格转换, 角色配音转换, 音频变声器, OpenDesign"
+    ],
+    "ja": [
+      "AI ボイスチェンジャー — 音声スタイル変換 | OpenDesign",
+      "タイミングや感情表現を保ったまま、録音した音声を多彩な声質・トーン・キャラクターボイスへ OpenDesign で変換できます。",
+      "AI ボイスチェンジャー, 音声変換, キャラクターボイス AI, OpenDesign"
+    ],
+    "ko": [
+      "AI 보이스 체인저 — 오디오 음성 스타일 변환 | OpenDesign",
+      "타이밍과 감정을 유지한 채 녹음된 음성을 다양한 목소리 스타일, 톤, 캐릭터 보이스로 변환하세요.",
+      "AI 보이스 체인저, 음성 변환기, 캐릭터 보이스 AI, OpenDesign"
+    ],
+    "de": [
+      "KI-Stimmenverzerrer — Stimmen & Klangfarben wandeln | OpenDesign",
+      "Verwandle aufgenommene Sprache in andere Stimmstile, Klangfarben und Charaktere – bei vollem Erhalt von Timing und Emotion.",
+      "KI Stimmenverzerrer, Stimmkonverter, Charakterstimme KI, OpenDesign"
+    ],
+    "fr": [
+      "Modificateur de Voix IA — Transformez vos voix | OpenDesign",
+      "Transformez une voix enregistrée en différents styles, tons et personnages tout en conservant le rythme et l’émotion dans OpenDesign.",
+      "Modificateur de voix IA, changement de voix, voix de personnage IA, OpenDesign"
+    ],
+    "ru": [
+      "ИИ-изменение голоса — Смена тембра и стиля | OpenDesign",
+      "Преобразуйте записанную речь в разные голоса, интонации и персонажей, сохраняя ритм и эмоции оригинала в OpenDesign.",
+      "ИИ изменение голоса, смена голоса онлайн, голос персонажа ИИ, OpenDesign"
+    ],
+    "es": [
+      "Cambiador de Voz IA — Transforma Voces de Audio | OpenDesign",
+      "Transforma grabaciones de voz en distintos estilos, tonos y personajes conservando el ritmo y la emoción originales en OpenDesign.",
+      "Cambiador de voz IA, transformador de voz, voz de personaje IA, OpenDesign"
+    ],
+    "pt-BR": [
+      "Modificador de Voz IA — Transforme Vozes em Áudio | OpenDesign",
+      "Transforme falas gravadas em diferentes estilos, tons e personagens preservando o ritmo e a emoção originais no OpenDesign.",
+      "Modificador de voz IA, conversor de voz, voz de personagem IA, OpenDesign"
+    ],
+    "it": [
+      "Cambia Voce IA — Trasforma Stili Vocali | OpenDesign",
+      "Trasforma il parlato registrato in diversi stili vocali, toni e personaggi mantenendo intatti tempi ed espressività in OpenDesign.",
+      "Cambia voce IA, trasferimento stile vocale, voce personaggio IA, OpenDesign"
+    ],
+    "tr": [
+      "AI Ses Değiştirici — Konuşma Seslerini Dönüştür | OpenDesign",
+      "Zamanlama ve duyguyu koruyarak kaydedilmiş konuşmaları farklı ses stillerine, tonlara ve karakterlere dönüştürün.",
+      "AI ses değiştirici, ses stili dönüştürme, karakter sesi AI, OpenDesign"
+    ]
+  },
+  "/assets": {
+    "en": [
+      "My Assets | OpenDesign",
+      "Manage your generated images, videos, audio tracks, and uploaded media across projects in OpenDesign.",
+      "OpenDesign assets, media library, cloud creative assets"
+    ],
+    "zh-CN": [
+      "我的资产库 | OpenDesign",
+      "在 OpenDesign 中集中管理跨项目生成的图片、视频、音频与上传的媒体素材。",
+      "OpenDesign 资产库, 媒体素材管理, 云端创作素材"
+    ],
+    "ja": [
+      "マイアセット | OpenDesign",
+      "プロジェクト横断で生成した画像・動画・音声トラックやアップロード済みメディアを OpenDesign で一元管理できます。",
+      "OpenDesign アセット, メディアライブラリ, クラウド素材管理"
+    ],
+    "ko": [
+      "내 에셋 | OpenDesign",
+      "프로젝트 전반에서 생성한 이미지, 영상, 오디오 트랙과 업로드한 미디어를 OpenDesign에서 한눈에 관리하세요.",
+      "OpenDesign 에셋, 미디어 라이브러리, 클라우드 크리에이티브 에셋"
+    ],
+    "de": [
+      "Meine Assets | OpenDesign",
+      "Verwalte deine generierten Bilder, Videos, Audiospuren und hochgeladenen Medien projektübergreifend in OpenDesign.",
+      "OpenDesign Assets, Mediathek, Cloud-Kreativ-Assets"
+    ],
+    "fr": [
+      "Mes ressources | OpenDesign",
+      "Gérez vos images, vidéos, pistes audio générées et médias importés dans tous vos projets OpenDesign.",
+      "Ressources OpenDesign, médiathèque, actifs créatifs cloud"
+    ],
+    "ru": [
+      "Мои материалы | OpenDesign",
+      "Управляйте сгенерированными изображениями, видео, аудиодорожками и загруженными медиафайлами во всех проектах OpenDesign.",
+      "Материалы OpenDesign, медиатека, облачные ассеты"
+    ],
+    "es": [
+      "Mis recursos | OpenDesign",
+      "Gestiona tus imágenes, vídeos, pistas de audio generadas y archivos multimedia subidos entre proyectos en OpenDesign.",
+      "Recursos OpenDesign, biblioteca multimedia, activos creativos en la nube"
+    ],
+    "pt-BR": [
+      "Meus ativos | OpenDesign",
+      "Gerencie imagens, vídeos, faixas de áudio geradas e mídias enviadas em todos os seus projetos no OpenDesign.",
+      "Ativos OpenDesign, biblioteca de mídia, ativos criativos na nuvem"
+    ],
+    "it": [
+      "I miei asset | OpenDesign",
+      "Gestisci immagini, video, tracce audio generate e file multimediali caricati nei tuoi progetti OpenDesign.",
+      "Asset OpenDesign, libreria media, asset creativi cloud"
+    ],
+    "tr": [
+      "Varlıklarım | OpenDesign",
+      "Projeleriniz genelinde oluşturulan görselleri, videoları, ses parçalarını ve yüklediğiniz medyaları OpenDesign içinde yönetin.",
+      "OpenDesign varlıkları, medya kütüphanesi, bulut yaratıcı varlıklar"
+    ]
+  },
+  "/mcp-setup": {
+    "en": [
+      "MCP Setup — Connect Coding Agents | OpenDesign",
+      "Configure OpenDesign Cloud MCP to connect Codex, Claude Code, Cursor, and other coding agents directly to your workspace.",
+      "OpenDesign MCP, Cloud MCP setup, Codex MCP, Claude Code MCP, Cursor MCP"
+    ],
+    "zh-CN": [
+      "MCP 配置 — 连接编程智能体 | OpenDesign",
+      "配置 OpenDesign Cloud MCP，将 Codex、Claude Code、Cursor 等编程智能体直接接入你的云端工作台。",
+      "OpenDesign MCP, Cloud MCP 配置, Codex MCP, Claude Code MCP, Cursor MCP"
+    ],
+    "ja": [
+      "MCP セットアップ — コーディングエージェント連携 | OpenDesign",
+      "OpenDesign Cloud MCP を設定し、Codex、Claude Code、Cursor などのコーディングエージェントをワークスペースに直接接続できます。",
+      "OpenDesign MCP, Cloud MCP 設定, Codex MCP, Claude Code MCP, Cursor MCP"
+    ],
+    "ko": [
+      "MCP 설정 — 코딩 에이전트 연결 | OpenDesign",
+      "OpenDesign Cloud MCP를 구성해 Codex, Claude Code, Cursor 등 코딩 에이전트를 워크스페이스에 바로 연결하세요.",
+      "OpenDesign MCP, Cloud MCP 설정, Codex MCP, Claude Code MCP, Cursor MCP"
+    ],
+    "de": [
+      "MCP-Einrichtung — Coding-Agents verbinden | OpenDesign",
+      "Konfiguriere OpenDesign Cloud MCP, um Codex, Claude Code, Cursor und weitere Coding-Agents direkt mit deinem Workspace zu verbinden.",
+      "OpenDesign MCP, Cloud MCP Einrichtung, Codex MCP, Claude Code MCP, Cursor MCP"
+    ],
+    "fr": [
+      "Configuration MCP — Connecter vos agents de code | OpenDesign",
+      "Configurez OpenDesign Cloud MCP pour connecter Codex, Claude Code, Cursor et d’autres agents de code directement à votre espace de travail.",
+      "OpenDesign MCP, configuration Cloud MCP, Codex MCP, Claude Code MCP, Cursor MCP"
+    ],
+    "ru": [
+      "Настройка MCP — Подключение кодинг-агентов | OpenDesign",
+      "Настройте OpenDesign Cloud MCP, чтобы подключить Codex, Claude Code, Cursor и другие кодинг-агенты напрямую к рабочему пространству.",
+      "OpenDesign MCP, настройка Cloud MCP, Codex MCP, Claude Code MCP, Cursor MCP"
+    ],
+    "es": [
+      "Configuración MCP — Conecta Agentes de Código | OpenDesign",
+      "Configura OpenDesign Cloud MCP para conectar Codex, Claude Code, Cursor y otros agentes de código directamente a tu espacio de trabajo.",
+      "OpenDesign MCP, configuración Cloud MCP, Codex MCP, Claude Code MCP, Cursor MCP"
+    ],
+    "pt-BR": [
+      "Configuração MCP — Conecte Agentes de Código | OpenDesign",
+      "Configure o OpenDesign Cloud MCP para conectar Codex, Claude Code, Cursor e outros agentes de código diretamente ao seu workspace.",
+      "OpenDesign MCP, configuração Cloud MCP, Codex MCP, Claude Code MCP, Cursor MCP"
+    ],
+    "it": [
+      "Configurazione MCP — Collega Coding Agent | OpenDesign",
+      "Configura OpenDesign Cloud MCP per collegare Codex, Claude Code, Cursor e altri coding agent direttamente al tuo workspace.",
+      "OpenDesign MCP, configurazione Cloud MCP, Codex MCP, Claude Code MCP, Cursor MCP"
+    ],
+    "tr": [
+      "MCP Kurulumu — Kodlama Ajanlarını Bağlayın | OpenDesign",
+      "Codex, Claude Code, Cursor ve diğer kodlama ajanlarını doğrudan çalışma alanınıza bağlamak için OpenDesign Cloud MCP kurulumunu yapın.",
+      "OpenDesign MCP, Cloud MCP kurulumu, Codex MCP, Claude Code MCP, Cursor MCP"
+    ]
+  },
+  "/settings/general": {
+    "en": [
+      "Workspace Settings | OpenDesign",
+      "Manage language, theme, workspace preferences, and account settings in OpenDesign.",
+      "OpenDesign settings, workspace preferences"
+    ],
+    "zh-CN": [
+      "工作台设置 | OpenDesign",
+      "在 OpenDesign 中管理界面语言、深浅色主题、工作区偏好与账号设置。",
+      "OpenDesign 设置, 工作区偏好设置"
+    ],
+    "ja": [
+      "ワークスペース設定 | OpenDesign",
+      "OpenDesign の表示言語、テーマ、ワークスペース環境設定、アカウント設定を管理できます。",
+      "OpenDesign 設定, ワークスペース設定"
+    ],
+    "ko": [
+      "워크스페이스 설정 | OpenDesign",
+      "OpenDesign에서 언어, 테마, 워크스페이스 환경설정 및 계정 설정을 관리하세요.",
+      "OpenDesign 설정, 워크스페이스 환경설정"
+    ],
+    "de": [
+      "Workspace-Einstellungen | OpenDesign",
+      "Verwalte Sprache, Design-Theme, Workspace-Präferenzen und Kontoeinstellungen in OpenDesign.",
+      "OpenDesign Einstellungen, Workspace-Präferenzen"
+    ],
+    "fr": [
+      "Paramètres de l’espace de travail | OpenDesign",
+      "Gérez la langue, le thème, les préférences d’espace de travail et les paramètres de compte dans OpenDesign.",
+      "Paramètres OpenDesign, préférences espace de travail"
+    ],
+    "ru": [
+      "Настройки рабочего пространства | OpenDesign",
+      "Управляйте языком интерфейса, темой, параметрами рабочего пространства и настройками аккаунта в OpenDesign.",
+      "Настройки OpenDesign, параметры рабочего пространства"
+    ],
+    "es": [
+      "Configuración del espacio de trabajo | OpenDesign",
+      "Gestiona el idioma, el tema, las preferencias del espacio de trabajo y la configuración de cuenta en OpenDesign.",
+      "Configuración OpenDesign, preferencias del espacio de trabajo"
+    ],
+    "pt-BR": [
+      "Configurações do Workspace | OpenDesign",
+      "Gerencie idioma, tema, preferências do workspace e configurações da conta no OpenDesign.",
+      "Configurações OpenDesign, preferências do workspace"
+    ],
+    "it": [
+      "Impostazioni Workspace | OpenDesign",
+      "Gestisci lingua, tema, preferenze del workspace e impostazioni dell’account in OpenDesign.",
+      "Impostazioni OpenDesign, preferenze workspace"
+    ],
+    "tr": [
+      "Çalışma Alanı Ayarları | OpenDesign",
+      "OpenDesign içinde dil, tema, çalışma alanı tercihleri ve hesap ayarlarını yönetin.",
+      "OpenDesign ayarları, çalışma alanı tercihleri"
+    ]
+  }
+}

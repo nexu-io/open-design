@@ -318,8 +318,12 @@ export function MenuSubmenu({
   const resolvedContainer = inlinePortal ? undefined : (container ?? defaultPortal);
   const triggerContent = (
     <>
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {detail ? <span className="om-menu-detail shrink-0">{detail}</span> : null}
+      <span className={detail ? "shrink-0 whitespace-nowrap" : "min-w-0 flex-1 truncate"}>{label}</span>
+      {detail ? (
+        <span className="om-menu-detail min-w-0 flex-1 justify-end overflow-hidden">
+          <span className="min-w-0 truncate">{detail}</span>
+        </span>
+      ) : null}
     </>
   );
 

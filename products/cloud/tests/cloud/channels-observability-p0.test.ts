@@ -7,6 +7,7 @@ import type { CloudTrackingBridgeActor, CloudTrackingBridgeHooks } from '../../s
 import { VERSION } from '../../shared/version.ts';
 import { clearCloudTrackingActorCacheForTests, getCloudTrackingBridge, installCloudTrackingBridgeHooks, runWithCloudTrackingActor } from '../../gateway/cloud-tracking-context.ts';
 import { createCloudTracking } from '../../src/cloud-tracking.ts';
+import { getChannelAdapter } from '../../src/channels/adapters/index.ts';
 import { createCloudChannelAdapters } from '../../src/channels/cloud-adapters.ts';
 import { createCloudChannelBridgeMethods } from '../../src/channels/cloud-bridge-turn.ts';
 import { createTurnJobConsumerHandler } from '../../src/channels/cloud-turn-job-bridge.ts';
@@ -112,7 +113,7 @@ function makeChannel(overrides: Partial<DecryptedChannel> = {}): DecryptedChanne
     credentialsKeyVersion: 1,
     credentialsEncrypted: 'v1:placeholder',
     webhookSecretHash: null,
-    botIdentity: null,
+    botIdentity: overrides.botIdentity ?? null,
     status: overrides.status ?? 'disconnected',
     lastError: null,
     lastConnectedAt: null,
@@ -1957,5 +1958,542 @@ describe('OPEND-9855 Odi & Channels Observability (P0-2 Tracking v2 + P0-3 Prome
       /opengame_odi_brain_llm_duration_seconds_count\{outcome="timeout"\} 1\b/,
     );
     assert.doesNotMatch(rendered, /unlisted_custom_tool/);
+  });
+
+  it('stops adapter reconnect loops on permanent credential errors while keeping backoff retries on transient 5xx/429 failures', async () => {
+    const OriginalSetTimeout = globalThis.setTimeout;
+    globalThis.setTimeout = ((fn: (...args: unknown[]) => void, ms?: number, ...args: unknown[]) =>
+      OriginalSetTimeout(fn, typeof ms === 'number' && ms >= 1000 ? 15 : ms, ...args)) as typeof setTimeout;
+
+    try {
+      // 1. Feishu: "app_id is invalid" stops after 1 endpoint call; HTTP 503 keeps retrying.
+      let feishuPermCalls = 0;
+      const feishuPermStatuses: Array<{ status: string; error?: string | null }> = [];
+      const feishuBad = makeChannel({
+        id: 'ch-feishu-perm',
+        platform: 'feishu',
+        transport: 'feishu_ws',
+        botIdentity: { botId: 'bot-existing' },
+      });
+      const feishuPermTransport = await getChannelAdapter('feishu').startTransport!(
+        feishuBad,
+        {
+          onInbound: async () => {},
+          onStatus: async (status, error) => {
+            feishuPermStatuses.push({ status, error });
+          },
+        },
+        {
+          fetchImpl: async (url) => {
+            const u = String(url);
+            if (u.includes('/callback/ws/endpoint')) {
+              feishuPermCalls += 1;
+              return Response.json({ code: 10003, msg: 'app_id is invalid' }, { status: 200 });
+            }
+            return Response.json({ code: 10003, msg: 'app_id is invalid' }, { status: 200 });
+          },
+        },
+      );
+      await new Promise((r) => OriginalSetTimeout(r, 60));
+      await feishuPermTransport.stop();
+      assert.equal(feishuPermCalls, 1, 'Feishu adapter must stop reconnecting on permanent app_id is invalid');
+      assert.ok(feishuPermStatuses.some((s) => s.status === 'error' && s.error?.includes('app_id is invalid')));
+
+      let feishuTransientCalls = 0;
+      const feishuTransientTransport = await getChannelAdapter('feishu').startTransport!(
+        makeChannel({ id: 'ch-feishu-503', platform: 'feishu', transport: 'feishu_ws' }),
+        { onInbound: async () => {} },
+        {
+          fetchImpl: async (url) => {
+            if (String(url).includes('/callback/ws/endpoint')) {
+              feishuTransientCalls += 1;
+            }
+            return new Response('Service Unavailable', { status: 503 });
+          },
+        },
+      );
+      await new Promise((r) => OriginalSetTimeout(r, 60));
+      await feishuTransientTransport.stop();
+      assert.ok(feishuTransientCalls >= 2, `Feishu adapter must retry transient 503, saw ${feishuTransientCalls}`);
+
+      // 2. Discord: GET /gateway/bot 401: Unauthorized stops after 1 call; HTTP 503 keeps retrying.
+      let discordPermCalls = 0;
+      const discordPermTransport = await getChannelAdapter('discord').startTransport!(
+        makeChannel({
+          id: 'ch-discord-401',
+          platform: 'discord',
+          transport: 'discord_gateway',
+          credentials: { botToken: 'bad-discord-token' },
+        }),
+        { onInbound: async () => {} },
+        {
+          fetchImpl: async () => {
+            discordPermCalls += 1;
+            return Response.json({ message: '401: Unauthorized', code: 0 }, { status: 401 });
+          },
+        },
+      );
+      await new Promise((r) => OriginalSetTimeout(r, 60));
+      await discordPermTransport.stop();
+      assert.equal(discordPermCalls, 1, 'Discord adapter must stop reconnecting on 401: Unauthorized');
+
+      let discordTransientCalls = 0;
+      const discordTransientTransport = await getChannelAdapter('discord').startTransport!(
+        makeChannel({
+          id: 'ch-discord-503',
+          platform: 'discord',
+          transport: 'discord_gateway',
+          credentials: { botToken: 'good-discord-token' },
+        }),
+        { onInbound: async () => {} },
+        {
+          fetchImpl: async () => {
+            discordTransientCalls += 1;
+            return new Response('Bad Gateway', { status: 502 });
+          },
+        },
+      );
+      await new Promise((r) => OriginalSetTimeout(r, 60));
+      await discordTransientTransport.stop();
+      assert.ok(discordTransientCalls >= 2, `Discord adapter must retry transient 502, saw ${discordTransientCalls}`);
+
+      // 3. Slack: apps.connections.open invalid_auth stops after 1 call; ratelimited keeps retrying.
+      let slackPermCalls = 0;
+      const slackPermTransport = await getChannelAdapter('slack').startTransport!(
+        makeChannel({
+          id: 'ch-slack-auth',
+          platform: 'slack',
+          transport: 'slack_socket_mode',
+          credentials: { botToken: 'xoxb-bad', appToken: 'xapp-bad' },
+        }),
+        { onInbound: async () => {} },
+        {
+          fetchImpl: async (url) => {
+            if (String(url).endsWith('/apps.connections.open')) {
+              slackPermCalls += 1;
+              return Response.json({ ok: false, error: 'invalid_auth' }, { status: 200 });
+            }
+            return Response.json({ ok: false, error: 'invalid_auth' }, { status: 200 });
+          },
+        },
+      );
+      await new Promise((r) => OriginalSetTimeout(r, 60));
+      await slackPermTransport.stop();
+      assert.equal(slackPermCalls, 1, 'Slack adapter must stop reconnecting on invalid_auth');
+
+      let slackTransientCalls = 0;
+      const slackTransientTransport = await getChannelAdapter('slack').startTransport!(
+        makeChannel({
+          id: 'ch-slack-429',
+          platform: 'slack',
+          transport: 'slack_socket_mode',
+          credentials: { botToken: 'xoxb-ok', appToken: 'xapp-ok' },
+        }),
+        { onInbound: async () => {} },
+        {
+          fetchImpl: async (url) => {
+            if (String(url).endsWith('/apps.connections.open')) {
+              slackTransientCalls += 1;
+              return Response.json({ ok: false, error: 'ratelimited' }, { status: 429 });
+            }
+            return Response.json({ ok: true, user_id: 'U1' }, { status: 200 });
+          },
+        },
+      );
+      await new Promise((r) => OriginalSetTimeout(r, 60));
+      await slackTransientTransport.stop();
+      assert.ok(slackTransientCalls >= 2, `Slack adapter must retry transient 429 ratelimited, saw ${slackTransientCalls}`);
+    } finally {
+      globalThis.setTimeout = OriginalSetTimeout;
+    }
+  });
+
+  it('circuit-breaks permanent credential failures in gateway-manager without polluting event="error", releases lease, and recovers on credential change or reload', async () => {
+    const OriginalWebSocket = globalThis.WebSocket;
+    class FakeConnectWebSocket extends EventTarget {
+      static OPEN = 1;
+      readyState = 1;
+      constructor(_url: string) {
+        super();
+        queueMicrotask(() => {
+          this.dispatchEvent(new Event('open'));
+        });
+      }
+      send() {}
+      close() {
+        this.readyState = 3;
+      }
+    }
+    globalThis.WebSocket = FakeConnectWebSocket as unknown as typeof WebSocket;
+
+    const feishuChannel = makeChannel({
+      id: '88888888-8888-4888-8888-888888888881',
+      platform: 'feishu',
+      transport: 'feishu_ws',
+      botIdentity: { botId: 'bot-feishu-1' },
+      credentials: { appId: 'cli_invalid', appSecret: 'sec_invalid' },
+    });
+    const feishuBotDisabledChannel = makeChannel({
+      id: '88888888-8888-4888-8888-888888888884',
+      platform: 'feishu',
+      transport: 'feishu_ws',
+      botIdentity: null,
+      credentials: { appId: 'cli_no_bot', appSecret: 'sec_no_bot' },
+    });
+    const feishuHttp401Channel = makeChannel({
+      id: '88888888-8888-4888-8888-888888888885',
+      platform: 'feishu',
+      transport: 'feishu_ws',
+      botIdentity: { botId: 'bot-feishu-401' },
+      credentials: { appId: 'cli_401', appSecret: 'sec_401' },
+    });
+    const discordChannel = makeChannel({
+      id: '88888888-8888-4888-8888-888888888882',
+      platform: 'discord',
+      transport: 'discord_gateway',
+      credentials: { botToken: 'bad-discord-tok' },
+    });
+    const store = createMinimalChannelStore([
+      feishuChannel,
+      feishuBotDisabledChannel,
+      feishuHttp401Channel,
+      discordChannel,
+    ]);
+    const coordinator = createLocalChannelCoordinator();
+    const leaseReleased: string[] = [];
+    const trackedCoordinator = {
+      ...coordinator,
+      releaseLease: async (channelId: string) => {
+        leaseReleased.push(channelId);
+        return coordinator.releaseLease(channelId);
+      },
+    };
+
+    let currentNowMs = 1_000_000;
+    let feishuEndpointCalls = 0;
+    let feishuNoBotEndpointCalls = 0;
+    let feishu401EndpointCalls = 0;
+    let discordGatewayCalls = 0;
+    let discordExternalFixed = false;
+
+    const gw = createChannelGatewayManager({
+      store,
+      coordinator: trackedCoordinator,
+      credentialCircuitCooldownMs: 60_000,
+      nowMs: () => currentNowMs,
+      router: createChannelRouter({
+        store,
+        coordinator: trackedCoordinator,
+        runner: {
+          runTurn: async () => ({ chatId: 'c', state: 'idle', assistantText: '', artifacts: [], approvals: [] }),
+          stopTurn: async () => {},
+          answerApproval: async () => ({ chatId: 'c', state: 'idle', assistantText: '', artifacts: [], approvals: [] }),
+          getChat: async () => null,
+        },
+        publicOrigin: 'https://cloud.opendesign.local',
+      }),
+      fetchImpl: async (url, init) => {
+        const u = String(url);
+        if (u.includes('/callback/ws/endpoint')) {
+          const body = JSON.parse(String(init?.body ?? '{}')) as { AppID?: string };
+          if (body.AppID === 'cli_no_bot') {
+            feishuNoBotEndpointCalls += 1;
+            return Response.json({ code: 1000040343, msg: 'system busy' }, { status: 200 });
+          }
+          if (body.AppID === 'cli_401') {
+            feishu401EndpointCalls += 1;
+            return Response.json({ code: 1, msg: 'auth failed' }, { status: 401 });
+          }
+          feishuEndpointCalls += 1;
+          if (body.AppID === 'cli_valid') {
+            return Response.json({
+              code: 0,
+              data: { URL: 'wss://feishu.example.test/ws?service_id=1', ClientConfig: { PingInterval: 90 } },
+            });
+          }
+          return Response.json({ code: 10003, msg: 'app_id is invalid' }, { status: 200 });
+        }
+        if (u.includes('/tenant_access_token/')) {
+          const body = JSON.parse(String(init?.body ?? '{}')) as { app_id?: string };
+          if (body.app_id === 'cli_no_bot') {
+            return Response.json({ code: 0, tenant_access_token: 'tok-nobot', expire: 7200 });
+          }
+          return Response.json({ code: 10003, msg: 'app_id is invalid' }, { status: 200 });
+        }
+        if (u.includes('/bot/v3/info')) {
+          return Response.json({ code: 100028, msg: 'app do not have bot' }, { status: 400 });
+        }
+        if (u.endsWith('/gateway/bot')) {
+          discordGatewayCalls += 1;
+          if (discordExternalFixed) {
+            return Response.json({ url: 'wss://discord.example.test' });
+          }
+          return Response.json({ message: '401: Unauthorized', code: 0 }, { status: 401 });
+        }
+        return Response.json({ code: 0 });
+      },
+    });
+
+    try {
+      // 1. First reconcile hits all permanent credential errors -> circuit-breaks all, releases leases, records credential_invalid (0 event="error").
+      await gw.reconcile();
+      assert.equal(feishuEndpointCalls, 1);
+      assert.equal(feishuNoBotEndpointCalls, 0, 'testConnection detecting FEISHU_BOT_NOT_ENABLED must fail fast before /callback/ws/endpoint');
+      assert.equal(feishu401EndpointCalls, 1);
+      assert.equal(discordGatewayCalls, 1);
+      assert.equal(gw.activeCount(), 0);
+      assert.ok(leaseReleased.includes(feishuChannel.id), 'Feishu lease must be released on credential circuit-break');
+      assert.ok(leaseReleased.includes(feishuBotDisabledChannel.id), 'Feishu bot-disabled lease must be released');
+      assert.ok(leaseReleased.includes(feishuHttp401Channel.id), 'Feishu HTTP 401 generic-msg lease must be released');
+      assert.ok(leaseReleased.includes(discordChannel.id), 'Discord lease must be released on credential circuit-break');
+
+      const storedFeishu = await store.getByIdPublic(feishuChannel.id);
+      const storedDiscord = await store.getByIdPublic(discordChannel.id);
+      assert.equal(storedFeishu?.status, 'error');
+      assert.ok(storedFeishu?.lastError?.includes('app_id is invalid'));
+      assert.equal(storedDiscord?.status, 'error');
+      assert.ok(storedDiscord?.lastError?.includes('401: Unauthorized'));
+
+      assert.equal(await getMetricValue('opengame_channel_gateway_events_total', { platform: 'feishu', event: 'credential_invalid' }), 3);
+      assert.equal(await getMetricValue('opengame_channel_gateway_events_total', { platform: 'feishu', event: 'error' }), 0);
+      assert.equal(await getMetricValue('opengame_channel_gateway_events_total', { platform: 'discord', event: 'credential_invalid' }), 1);
+      assert.equal(await getMetricValue('opengame_channel_gateway_events_total', { platform: 'discord', event: 'error' }), 0);
+
+      // 2. Subsequent reconcile() cycles within cooldown MUST skip circuit-broken channels with zero extra calls or lease churn.
+      const leaseCountBefore = await getMetricValue('opengame_channel_gateway_events_total', { platform: 'feishu', event: 'lease_acquired' });
+      await gw.reconcile();
+      await gw.reconcile();
+      assert.equal(feishuEndpointCalls, 1);
+      assert.equal(feishu401EndpointCalls, 1);
+      assert.equal(discordGatewayCalls, 1);
+      assert.equal(
+        await getMetricValue('opengame_channel_gateway_events_total', { platform: 'feishu', event: 'lease_acquired' }),
+        leaseCountBefore,
+      );
+
+      // 3. Updating Feishu credentials changes configSignature -> next reconcile() clears circuit breaker and connects!
+      await store.update(
+        { workspaceId: feishuChannel.workspaceId, ownerId: feishuChannel.ownerId },
+        feishuChannel.id,
+        { credentials: { appId: 'cli_valid', appSecret: 'sec_valid' } },
+      );
+      await gw.reconcile();
+      await new Promise((r) => setTimeout(r, 20));
+      assert.equal(feishuEndpointCalls, 2);
+      assert.equal(gw.activeCount(), 1);
+      assert.equal(gw.getConnectedCountsByPlatform().feishu, 1);
+      assert.equal(discordGatewayCalls, 1, 'Unchanged Discord channel must remain circuit-broken within cooldown');
+
+      // 4. Cooldown expiry allows half-open self-healing probe when external portal is fixed without DB changes.
+      discordExternalFixed = true;
+      currentNowMs += 61_000;
+      await gw.reconcile();
+      assert.equal(discordGatewayCalls, 2);
+      assert.equal(gw.activeCount(), 2);
+    } finally {
+      await gw.close();
+      globalThis.WebSocket = OriginalWebSocket;
+    }
+  });
+
+  it('never mis-circuit-breaks transient 5xx responses with auth-like bodies and triggers reload on service.testSaved() recovery', async () => {
+    const slackChannel = makeChannel({
+      id: '88888888-8888-4888-8888-888888888886',
+      platform: 'slack',
+      transport: 'slack_socket_mode',
+      credentials: { botToken: 'xoxb-ok', appToken: 'xapp-ok' },
+    });
+    const store = createMinimalChannelStore([slackChannel]);
+    const coordinator = createLocalChannelCoordinator();
+    const publishedSync: Array<{ channelId: string; action: string }> = [];
+    const trackedCoordinator = {
+      ...coordinator,
+      publishSync: async (msg: Parameters<typeof coordinator.publishSync>[0]) => {
+        publishedSync.push({ channelId: msg.channelId, action: msg.action });
+        return coordinator.publishSync(msg);
+      },
+    };
+
+    const gw = createChannelGatewayManager({
+      store,
+      coordinator: trackedCoordinator,
+      router: createChannelRouter({
+        store,
+        coordinator: trackedCoordinator,
+        runner: {
+          runTurn: async () => ({ chatId: 'c', state: 'idle', assistantText: '', artifacts: [], approvals: [] }),
+          stopTurn: async () => {},
+          answerApproval: async () => ({ chatId: 'c', state: 'idle', assistantText: '', artifacts: [], approvals: [] }),
+          getChat: async () => null,
+        },
+        publicOrigin: 'https://cloud.opendesign.local',
+      }),
+      fetchImpl: async (url) => {
+        if (String(url).endsWith('/apps.connections.open')) {
+          return Response.json({ ok: false, error: 'invalid_auth' }, { status: 503 });
+        }
+        return Response.json({ ok: true, user_id: 'U1' }, { status: 200 });
+      },
+    });
+
+    try {
+      // HTTP 503 with auth-like JSON body must NOT circuit-break; stays in running with event="error".
+      await gw.reconcile();
+      assert.equal(gw.activeCount(), 1);
+      assert.equal(await getMetricValue('opengame_channel_gateway_events_total', { platform: 'slack', event: 'credential_invalid' }), 0);
+      assert.equal(await getMetricValue('opengame_channel_gateway_events_total', { platform: 'slack', event: 'error' }), 1);
+
+      // Feishu HTTP 503 on tenant_access_token with auth-like msg ("invalid param") must also fail-open and NOT circuit-break.
+      let feishu503EndpointHits = 0;
+      const feishu503Channel = makeChannel({
+        id: '88888888-8888-4888-8888-888888888887',
+        platform: 'feishu',
+        transport: 'feishu_ws',
+        botIdentity: null,
+        credentials: { appId: 'cli_503', appSecret: 'sec_503' },
+      });
+      const feishu503Transport = await getChannelAdapter('feishu').startTransport!(
+        feishu503Channel,
+        { onInbound: async () => {} },
+        {
+          fetchImpl: async (url) => {
+            if (String(url).includes('/callback/ws/endpoint')) {
+              feishu503EndpointHits += 1;
+              return new Response('Service Unavailable', { status: 503 });
+            }
+            return Response.json({ code: 10003, msg: 'invalid param' }, { status: 503 });
+          },
+        },
+      );
+      await feishu503Transport.stop();
+      assert.equal(feishu503EndpointHits, 1, 'Transient HTTP 503 during Feishu testConnection must not short-circuit /callback/ws/endpoint');
+
+      // service.testSaved() succeeding on an enabled channel in error state publishes a reload sync event.
+      await store.updateRuntimeState(slackChannel.id, { status: 'error', lastError: 'old error' });
+      const svc = createChannelService({
+        store,
+        coordinator: trackedCoordinator,
+        router: createChannelRouter({
+          store,
+          coordinator: trackedCoordinator,
+          runner: {
+            runTurn: async () => ({ chatId: 'c', state: 'idle', assistantText: '', artifacts: [], approvals: [] }),
+            stopTurn: async () => {},
+            answerApproval: async () => ({ chatId: 'c', state: 'idle', assistantText: '', artifacts: [], approvals: [] }),
+            getChat: async () => null,
+          },
+          publicOrigin: 'https://cloud.opendesign.local',
+        }),
+        publicOrigin: 'https://cloud.opendesign.local',
+        fetchImpl: async (url) => {
+          if (String(url).endsWith('/auth.test')) {
+            return Response.json({ ok: true, user_id: 'U1', user: 'odi', team: 'Team' });
+          }
+          return Response.json({ ok: true, url: 'wss://slack.example.test/ws' });
+        },
+        cloudMode: true,
+      });
+      const testRes = await svc.testSaved(
+        { workspaceId: slackChannel.workspaceId, ownerId: slackChannel.ownerId },
+        slackChannel.id,
+      );
+      assert.equal(testRes.ok, true);
+      assert.ok(
+        publishedSync.some((m) => m.channelId === slackChannel.id && m.action === 'reload'),
+        'service.testSaved() recovery on enabled error channel must publish reload sync',
+      );
+    } finally {
+      await gw.close();
+    }
+  });
+
+  it('circuit-breaks post-connect Discord fatal close (4014) without emitting disconnected/error noise', async () => {
+    const OriginalWebSocket = globalThis.WebSocket;
+    const sockets: EventTarget[] = [];
+    class FakeDiscordPostConnectSocket extends EventTarget {
+      static OPEN = 1;
+      readyState = 1;
+      constructor(_url: string) {
+        super();
+        sockets.push(this);
+        queueMicrotask(() => {
+          this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ op: 10, d: { heartbeat_interval: 60000 } }) }));
+        });
+      }
+      send() {}
+      close() {
+        this.readyState = 3;
+      }
+    }
+    globalThis.WebSocket = FakeDiscordPostConnectSocket as unknown as typeof WebSocket;
+
+    const discordChannel = makeChannel({
+      id: '88888888-8888-4888-8888-888888888883',
+      platform: 'discord',
+      transport: 'discord_gateway',
+      credentials: { botToken: 'tok-intents-missing' },
+    });
+    const store = createMinimalChannelStore([discordChannel]);
+    const coordinator = createLocalChannelCoordinator();
+    let gatewayLookups = 0;
+
+    const gw = createChannelGatewayManager({
+      store,
+      coordinator,
+      router: createChannelRouter({
+        store,
+        coordinator,
+        runner: {
+          runTurn: async () => ({ chatId: 'c', state: 'idle', assistantText: '', artifacts: [], approvals: [] }),
+          stopTurn: async () => {},
+          answerApproval: async () => ({ chatId: 'c', state: 'idle', assistantText: '', artifacts: [], approvals: [] }),
+          getChat: async () => null,
+        },
+        publicOrigin: 'https://cloud.opendesign.local',
+      }),
+      fetchImpl: async () => {
+        gatewayLookups += 1;
+        return Response.json({ url: 'wss://discord.example.test' });
+      },
+    });
+
+    try {
+      await gw.reconcile();
+      assert.equal(gw.activeCount(), 1);
+      assert.equal(gatewayLookups, 1);
+
+      const ws = sockets[0]!;
+      ws.dispatchEvent(new MessageEvent('message', {
+        data: JSON.stringify({
+          op: 0,
+          s: 1,
+          t: 'READY',
+          d: { session_id: 's1', user: { id: 'bot-1', username: 'Bot' } },
+        }),
+      }));
+      await new Promise((r) => setTimeout(r, 10));
+      assert.equal(gw.getConnectedCountsByPlatform().discord, 1);
+
+      // Simulate Discord closing with 4014 Disallowed intent after connect.
+      const closeEvt = new Event('close') as Event & { code?: number; reason?: string };
+      closeEvt.code = 4014;
+      closeEvt.reason = 'Disallowed intent';
+      ws.dispatchEvent(closeEvt);
+      await new Promise((r) => setTimeout(r, 20));
+
+      assert.equal(gw.activeCount(), 0, 'Post-connect 4014 must tear down running entry and release lease');
+      assert.equal(gw.getConnectedCountsByPlatform().discord, 0);
+      assert.equal(await getMetricValue('opengame_channel_gateway_events_total', { platform: 'discord', event: 'credential_invalid' }), 1);
+      assert.equal(await getMetricValue('opengame_channel_gateway_events_total', { platform: 'discord', event: 'error' }), 0);
+      assert.equal(await getMetricValue('opengame_channel_gateway_events_total', { platform: 'discord', event: 'disconnected' }), 0);
+
+      // Next reconcile must NOT restart it.
+      await gw.reconcile();
+      assert.equal(gatewayLookups, 1);
+      assert.equal(gw.activeCount(), 0);
+    } finally {
+      await gw.close();
+      globalThis.WebSocket = OriginalWebSocket;
+    }
   });
 });

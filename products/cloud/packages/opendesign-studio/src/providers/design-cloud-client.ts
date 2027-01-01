@@ -387,14 +387,17 @@ export async function getDesignAuthSession(): Promise<DesignAuthSession | null> 
 
 type WorkspaceResponse = { context: { workspaceId: string; workspaceMemberId?: string } | null };
 
-export async function resolveDesignCloudRuntime(options?: { force?: boolean }) {
-  const payload = await getOrFetchDesignSession(
-    () => json<CachedDesignSessionPayload>('/api/design/session'),
-    { force: options?.force },
-  );
-  if (!payload.authenticated) return null;
-  const active =
-    payload.workspaces?.find(w => w.workspaceId === payload.activeWorkspaceId) ?? payload.workspaces?.[0] ?? null;
+export async function resolveDesignCloudRuntime(options?: {
+  force?: boolean;
+  expectedUserId?: string;
+  requireActiveWorkspace?: boolean;
+}) {
+  const load = () => json<CachedDesignSessionPayload>('/api/design/session');
+  // A late account-bound read must not seed the shared session cache after a switch.
+  const payload = options?.expectedUserId ? await load() : await getOrFetchDesignSession(load, { force: options?.force });
+  if (!payload.authenticated || (options?.expectedUserId && payload.user?.appUserId !== options.expectedUserId)) return null;
+  const selected = payload.workspaces?.find(w => w.workspaceId === payload.activeWorkspaceId);
+  const active = options?.expectedUserId || options?.requireActiveWorkspace ? selected : selected ?? payload.workspaces?.[0];
   return {
     session: { authenticated: true, mode: 'oidc' as const, pilotEnabled: false },
     workspaceId: active?.workspaceId ?? null,
@@ -611,18 +614,18 @@ export function createDesignCloudClient(workspaceId: string, dev?: { userId: str
       invalidateWorkspaceProjectsCache(workspaceId);
       return result;
     },
-    async trashProject(id: string) {
+    async trashProject(id: string, signal?: AbortSignal) {
       const result = await json<{ projectId: string; workspaceId: string; action: 'trash'; deletedAt: string }>(
-        project(id) + '/trash', 'POST', { workspaceId });
+        project(id) + '/trash', 'POST', { workspaceId }, signal);
       invalidateDesignProjectCache(workspaceId, id);
       invalidateWorkspaceProjectsCache(workspaceId);
       return result;
     },
     listTrashedProjects: async (signal?: AbortSignal) =>
       (await json<{ projects: DesignTrashedProjectSummary[] }>(scoped('/api/design/trash'), 'GET', undefined, signal)).projects,
-    async restoreProject(id: string, deletedAt: string) {
+    async restoreProject(id: string, deletedAt: string, signal?: AbortSignal) {
       const result = await json<{ projectId: string; workspaceId: string; action: 'restore'; deletedAt: null }>(
-        project(id) + '/restore', 'POST', { workspaceId, deletedAt });
+        project(id) + '/restore', 'POST', { workspaceId, deletedAt }, signal);
       invalidateDesignProjectCache(workspaceId, id);
       invalidateWorkspaceProjectsCache(workspaceId);
       return result;

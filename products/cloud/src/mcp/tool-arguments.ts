@@ -169,9 +169,12 @@ const inspectSchema = {
 export function normalizeMotionInspection(params: Args) {
   const input = normalizeArgument(inspectSchema, params, 'params') as Args;
   validateInput(inspectSchema, input, 'params', 'params');
+  const compositionPath = typeof input.compositionPath === 'string' ? input.compositionPath.trim() : undefined;
+  if (compositionPath === '') {
+    throw new ToolInputError('compositionPath must not be blank.', 'params.compositionPath', 'invalid_format');
+  }
   return {
-    compositionPath: typeof input.compositionPath === 'string' && input.compositionPath.trim()
-      ? input.compositionPath.trim() : 'index.html',
+    ...(compositionPath !== undefined ? { compositionPath } : {}),
     ...(typeof input.offset === 'number' ? { offset: input.offset } : {}),
     ...(typeof input.limit === 'number' ? { limit: input.limit } : {}),
   };

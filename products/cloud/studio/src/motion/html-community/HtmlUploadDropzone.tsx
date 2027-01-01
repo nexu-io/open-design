@@ -1,14 +1,13 @@
 import { Button } from 'open-design-ui/button';
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useRef } from 'react';
 import type { HtmlCommunityCategory } from '../../../../shared/html-community';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
-import { copyTextToClipboard } from '../../utils/clipboard';
 import { useIntegrationInfo } from '../useIntegrationInfo';
-import { buildHtmlCommunityMcpSnippets, type HtmlMcpTabId } from './htmlCommunityMcp';
+import type { HtmlMcpTabId } from './htmlCommunityMcp';
+import { useHtmlMcpTabs } from './useHtmlMcpTabs';
 import { extractDroppedFiles, type normalizePastedHtmlDocument } from './htmlDropIngestion';
 import { HtmlPastePreview } from './HtmlPastePreview';
-import { LiveCoverFrame } from './HtmlUploadMetadataForm';
 import { useHtmlCommunityLayout } from './htmlCommunityLayout';
 
 export type UploadSourceTab = 'files' | 'paste' | 'project' | 'mcp';
@@ -70,17 +69,8 @@ const AGENT_CONNECT_TABS: ReadonlyArray<readonly [HtmlMcpTabId, string, string]>
 function HtmlUploadMcpPanel() {
   const { t } = useI18n();
   const { info } = useIntegrationInfo();
-  const [activeMode, setActiveMode] = useState<HtmlMcpTabId>('remote');
-  const [copiedTarget, setCopiedTarget] = useState<'endpoint' | 'snippet' | null>(null);
-
-  const snippets = useMemo(() => buildHtmlCommunityMcpSnippets(info, null), [info]);
+  const { snippets, active: activeMode, select: setActiveMode, copiedTarget, copyValue } = useHtmlMcpTabs(info, null, true);
   const snippetText = snippets[activeMode];
-
-  const copyValue = async (target: 'endpoint' | 'snippet', value: string) => {
-    await copyTextToClipboard(value);
-    setCopiedTarget(target);
-    setTimeout(() => setCopiedTarget(prev => (prev === target ? null : prev)), 2000);
-  };
 
   return (
     <div className="om-html-alt-panel">
@@ -93,7 +83,7 @@ function HtmlUploadMcpPanel() {
           size="sm"
           variant="plain"
           className="om-html-warm-soft-btn shrink-0"
-          onClick={() => void copyValue('endpoint', snippets.endpoint)}
+          onClick={() => void copyValue('endpoint')}
         >
           <RemixIcon name={copiedTarget === 'endpoint' ? 'check-line' : 'link'} size={13} />
           <span>{t(copiedTarget === 'endpoint' ? 'Copied' : 'Copy endpoint URL')}</span>
@@ -109,10 +99,7 @@ function HtmlUploadMcpPanel() {
             variant="plain"
             className="om-html-mcp-tab"
             data-active={activeMode === id || undefined}
-            onClick={() => {
-              setActiveMode(id);
-              setCopiedTarget(null);
-            }}
+            onClick={() => setActiveMode(id)}
           >
             <RemixIcon name={iconName} size={13} />
             <span>{t(labelKey)}</span>
@@ -133,7 +120,7 @@ function HtmlUploadMcpPanel() {
           size="sm"
           variant="plain"
           className="om-html-warm-cta"
-          onClick={() => void copyValue('snippet', snippetText)}
+          onClick={() => void copyValue('snippet')}
         >
           <RemixIcon name={copiedTarget === 'snippet' ? 'check-line' : 'file-copy-line'} size={13} />
           <span>{t(copiedTarget === 'snippet' ? 'Copied' : 'Copy')}</span>

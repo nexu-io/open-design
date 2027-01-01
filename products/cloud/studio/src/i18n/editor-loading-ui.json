@@ -1,5 +1,9 @@
 {
   "zh-CN": {
+    "The preview document did not load.": "预览文档未加载。",
+    "The preview script did not start.": "预览脚本未启动。",
+    "Preview assets did not finish loading.": "预览素材未加载完成。",
+    "The player did not signal readiness.": "播放器未返回就绪信号。",
     "Preparing project assets": "正在准备项目素材",
     "Still loading media…": "仍在加载素材…",
     "Enter editor now": "先进入编辑器",
@@ -22,6 +26,10 @@
     "Reloading…": "正在重新加载…"
   },
   "ja": {
+    "The preview document did not load.": "プレビュー文書を読み込めませんでした。",
+    "The preview script did not start.": "プレビュースクリプトが起動しませんでした。",
+    "Preview assets did not finish loading.": "プレビュー素材の読み込みが完了しませんでした。",
+    "The player did not signal readiness.": "プレーヤーから準備完了の通知がありませんでした。",
     "Preparing project assets": "プロジェクト素材を準備中",
     "Still loading media…": "メディアを読み込み中…",
     "Enter editor now": "エディターを開く",
@@ -44,6 +52,10 @@
     "Reloading…": "再読み込み中…"
   },
   "ko": {
+    "The preview document did not load.": "미리보기 문서가 로드되지 않았습니다.",
+    "The preview script did not start.": "미리보기 스크립트가 시작되지 않았습니다.",
+    "Preview assets did not finish loading.": "미리보기 에셋 로딩이 완료되지 않았습니다.",
+    "The player did not signal readiness.": "플레이어에서 준비 완료 신호를 보내지 않았습니다.",
     "Preparing project assets": "프로젝트 에셋 준비 중",
     "Still loading media…": "미디어를 불러오는 중…",
     "Enter editor now": "지금 편집기로 이동",
@@ -66,6 +78,10 @@
     "Reloading…": "다시 불러오는 중…"
   },
   "de": {
+    "The preview document did not load.": "Das Vorschaudokument wurde nicht geladen.",
+    "The preview script did not start.": "Das Vorschauskript wurde nicht gestartet.",
+    "Preview assets did not finish loading.": "Die Vorschaumedien wurden nicht vollständig geladen.",
+    "The player did not signal readiness.": "Der Player hat keine Bereitschaft gemeldet.",
     "Preparing project assets": "Projektmedien werden vorbereitet",
     "Still loading media…": "Medien werden noch geladen…",
     "Enter editor now": "Jetzt zum Editor",
@@ -88,6 +104,10 @@
     "Reloading…": "Wird neu geladen…"
   },
   "fr": {
+    "The preview document did not load.": "Le document d’aperçu ne s’est pas chargé.",
+    "The preview script did not start.": "Le script d’aperçu n’a pas démarré.",
+    "Preview assets did not finish loading.": "Le chargement des ressources de l’aperçu est incomplet.",
+    "The player did not signal readiness.": "Le lecteur n’a pas indiqué qu’il était prêt.",
     "Preparing project assets": "Préparation des médias du projet",
     "Still loading media…": "Chargement des médias en cours…",
     "Enter editor now": "Accéder à l’éditeur",
@@ -110,6 +130,10 @@
     "Reloading…": "Rechargement…"
   },
   "ru": {
+    "The preview document did not load.": "Документ предпросмотра не загрузился.",
+    "The preview script did not start.": "Скрипт предпросмотра не запустился.",
+    "Preview assets did not finish loading.": "Ресурсы предпросмотра загрузились не полностью.",
+    "The player did not signal readiness.": "Плеер не сообщил о готовности.",
     "Preparing project assets": "Подготовка материалов проекта",
     "Still loading media…": "Загрузка материалов…",
     "Enter editor now": "Перейти в редактор",
@@ -132,6 +156,10 @@
     "Reloading…": "Перезагрузка…"
   },
   "es": {
+    "The preview document did not load.": "No se cargó el documento de vista previa.",
+    "The preview script did not start.": "No se inició el script de vista previa.",
+    "Preview assets did not finish loading.": "Los recursos de vista previa no terminaron de cargarse.",
+    "The player did not signal readiness.": "El reproductor no indicó que estuviera listo.",
     "Preparing project assets": "Preparando los recursos del proyecto",
     "Still loading media…": "Aún cargando medios…",
     "Enter editor now": "Entrar al editor ahora",
@@ -154,6 +182,10 @@
     "Reloading…": "Recargando…"
   },
   "pt-BR": {
+    "The preview document did not load.": "O documento de prévia não foi carregado.",
+    "The preview script did not start.": "O script de prévia não foi iniciado.",
+    "Preview assets did not finish loading.": "Os recursos da prévia não terminaram de carregar.",
+    "The player did not signal readiness.": "O player não indicou que estava pronto.",
     "Preparing project assets": "Preparando os recursos do projeto",
     "Still loading media…": "Ainda carregando mídia…",
     "Enter editor now": "Entrar no editor agora",
@@ -176,6 +208,10 @@
     "Reloading…": "Recarregando…"
   },
   "it": {
+    "The preview document did not load.": "Il documento di anteprima non è stato caricato.",
+    "The preview script did not start.": "Lo script di anteprima non si è avviato.",
+    "Preview assets did not finish loading.": "Il caricamento delle risorse di anteprima è incompleto.",
+    "The player did not signal readiness.": "Il lettore non ha segnalato di essere pronto.",
     "Preparing project assets": "Preparazione delle risorse del progetto",
     "Still loading media…": "Caricamento dei media in corso…",
     "Enter editor now": "Entra nell’editor ora",
@@ -198,6 +234,10 @@
     "Reloading…": "Ricaricamento…"
   },
   "tr": {
+    "The preview document did not load.": "Önizleme belgesi yüklenmedi.",
+    "The preview script did not start.": "Önizleme betiği başlamadı.",
+    "Preview assets did not finish loading.": "Önizleme varlıklarının yüklenmesi tamamlanmadı.",
+    "The player did not signal readiness.": "Oynatıcı hazır olduğunu bildirmedi.",
     "Preparing project assets": "Proje varlıkları hazırlanıyor",
     "Still loading media…": "Medya hâlâ yükleniyor…",
     "Enter editor now": "Editöre şimdi geç",

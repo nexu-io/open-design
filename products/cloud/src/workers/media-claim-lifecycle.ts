@@ -411,7 +411,9 @@ export async function claimOrTakeOverMediaJob(params: {
           eq(jobs.workspaceId, workspaceId),
           eq(jobs.state, candidate.state),
           eq(jobs.remoteId, candidate.remoteId),
-          candidate.state === 'cancelling' && candidate.claimToken !== null
+          // Recheck expiry in PostgreSQL. A JS Date loses sub-millisecond lease
+          // precision, and a heartbeat after the read must prevent takeover.
+          candidate.claimToken !== null
             ? lte(jobs.updatedAt, new Date(now.getTime() - staleClaimTimeoutMs))
             : eq(jobs.updatedAt, candidate.updatedAt),
           candidate.claimToken === null ? isNull(jobs.claimToken) : eq(jobs.claimToken, candidate.claimToken),

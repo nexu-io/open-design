@@ -357,6 +357,69 @@ describe('SimpleMarkdown collapsible code blocks', () => {
   });
 });
 
+describe('SimpleMarkdown web links', () => {
+  const bridge = 'https://en.wikipedia.org/wiki/Broken_Bridge_(Hangzhou)';
+  const example = 'https://example.com/a_(b)';
+  const http3 = 'https://en.wikipedia.org/wiki/HTTP/3';
+  const chineseBridge = 'https://zh.wikipedia.org/wiki/断桥_(杭州)';
+  const explicit = `${chineseBridge}（旧称）`;
+  const bare = (content: string, ...urls: string[]) => ({
+    content, visibleText: content, links: urls.map(url => ({ label: url, url })),
+  });
+
+  it.each([
+    bare(`来源：${bridge}`, bridge),
+    bare('(https://example.com)', 'https://example.com'),
+    bare(http3, http3),
+    { content: `[HTTP/3](${http3})`, visibleText: 'HTTP/3', links: [{ label: 'HTTP/3', url: http3 }] },
+    bare(`(see ${example}).`, example),
+    bare(`（见 ${example}）。`, example),
+    bare(`${example}(unfinished`, example),
+    bare(`来源：${bridge}（英文维基）`, bridge),
+    bare(`参考：${bridge}，以及说明`, bridge),
+    bare(`参考：${bridge}、${chineseBridge}`, bridge, chineseBridge),
+    bare('https://example.com/断桥【说明】', 'https://example.com/断桥'),
+    { content: `[Bridge](${bridge}).`, visibleText: 'Bridge.', links: [{ label: 'Bridge', url: bridge }] },
+    { content: '[Nested](https://example.com/a_(b(c))/d)', visibleText: 'Nested', links: [{ label: 'Nested', url: 'https://example.com/a_(b(c))/d' }] },
+    { content: `[断桥](${explicit})`, visibleText: '断桥', links: [{ label: '断桥', url: explicit }] },
+  ])('preserves link boundaries in $content', async ({ content, visibleText, links: expected }) => {
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    const onOpenWebUrl = vi.fn();
+    try {
+      await act(async () => root.render(<SimpleMarkdown content={content} onOpenWebUrl={onOpenWebUrl} />));
+      const links = host.querySelectorAll('a');
+      expect(links).toHaveLength(expected.length);
+      expect(host.textContent).toBe(visibleText);
+      expected.forEach(({ label, url }, index) => {
+        const href = new URL(url).href;
+        expect(links[index].getAttribute('href')).toBe(href);
+        expect(links[index].textContent).toBe(label);
+        links[index].click();
+        expect(onOpenWebUrl).toHaveBeenNthCalledWith(index + 1, href);
+      });
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+
+  it('keeps the full image URL and extension after balanced parentheses', async () => {
+    const src = 'https://example.com/Broken_Bridge_(Hangzhou).png';
+    const host = document.createElement('div');
+    const root = createRoot(host);
+    try {
+      await act(async () => root.render(<SimpleMarkdown content={`![Broken Bridge](${src})`} />));
+      const images = host.querySelectorAll('img');
+      expect(images).toHaveLength(1);
+      expect(images[0].getAttribute('src')).toBe(src);
+      expect(images[0].alt).toBe('Broken Bridge');
+      expect(host.textContent).toBe('');
+    } finally {
+      await act(async () => root.unmount());
+    }
+  });
+});
+
 describe('SimpleMarkdown nested inline formatting', () => {
   it('recursively renders inline code and emphasis inside bold, italic, and strikethrough spans without leaking raw backticks', async () => {
     const host = document.createElement('div');

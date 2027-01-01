@@ -10,6 +10,7 @@ import {
 import { OPENDESIGN_BRAND } from '../brand.ts';
 import { fetchWithRetryAfter } from '../crypto.ts';
 import { CHANNEL_STATIC_COPY, channelMessages } from '../i18n.ts';
+import { classifyPermanentGatewayCredentialError } from '../observability.ts';
 import type {
   ActiveChannelTransport,
   AdapterInboundCallbacks,
@@ -95,7 +96,13 @@ export async function getFeishuTenantToken(
     expire?: number;
   };
   if (!res.ok || data.code !== 0 || !data.tenant_access_token) {
-    throw new Error(data.msg || `Feishu auth failed (${res.status})`);
+    const authErr = new Error(data.msg || `Feishu auth failed (${res.status})`) as Error & {
+      status?: number;
+      providerCode?: number;
+    };
+    authErr.status = res.status;
+    if (typeof data.code === 'number') authErr.providerCode = data.code;
+    throw authErr;
   }
   if (!bypassCache) {
     const ttlMs = Math.max(120, Number(data.expire ?? 7200)) * 1000;
@@ -333,7 +340,19 @@ export const feishuAdapter: ChannelAdapter = {
         bot?: { app_name?: string; open_id?: string };
       };
       if (!res.ok || data.code !== 0) {
-        return { ok: false, error: data.msg || `Feishu bot info check failed (${res.status})` };
+        const rawErr = data.msg || `Feishu bot info check failed (${res.status})`;
+        const perm = classifyPermanentGatewayCredentialError(
+          {
+            message: typeof data.code === 'number' && data.code !== 0 ? `${rawErr} (code ${data.code})` : rawErr,
+            status: res.status,
+          },
+          { platform: 'feishu' },
+        );
+        return {
+          ok: false,
+          error: rawErr,
+          ...(perm ? { errorCode: perm.errorCode } : {}),
+        };
       }
       const botIdentity: ChannelBotIdentity = {
         ...(data.bot?.open_id ? { botId: data.bot.open_id } : {}),
@@ -347,7 +366,23 @@ export const feishuAdapter: ChannelAdapter = {
           : 'Feishu credentials verified.',
       };
     } catch (error) {
-      return { ok: false, error: error instanceof Error ? error.message : 'Feishu connection failed.' };
+      const rawErr = error instanceof Error ? error.message : 'Feishu connection failed.';
+      const errMeta = error && typeof error === 'object' ? (error as { status?: number; providerCode?: number }) : null;
+      const perm = classifyPermanentGatewayCredentialError(
+        {
+          message:
+            typeof errMeta?.providerCode === 'number' && errMeta.providerCode !== 0
+              ? `${rawErr} (code ${errMeta.providerCode})`
+              : rawErr,
+          status: errMeta?.status,
+        },
+        { platform: 'feishu' },
+      );
+      return {
+        ok: false,
+        error: rawErr,
+        ...(perm ? { errorCode: perm.errorCode } : {}),
+      };
     }
   },
 
@@ -390,6 +425,16 @@ export const feishuAdapter: ChannelAdapter = {
           if (check.ok && check.botIdentity?.botId) {
             botOpenId = check.botIdentity.botId;
             await callbacks.onStatus?.('connecting', null, check.botIdentity);
+          } else if (!check.ok && check.errorCode) {
+            const testPerm = classifyPermanentGatewayCredentialError(
+              { code: check.errorCode },
+              { platform: 'feishu' },
+            );
+            if (testPerm) {
+              const permErr = new Error(check.error || testPerm.reason) as Error & { code?: string };
+              permErr.code = testPerm.errorCode;
+              throw permErr;
+            }
           }
         }
         const endpointRes = await fetchImpl(`${base}/callback/ws/endpoint`, {
@@ -406,7 +451,20 @@ export const feishuAdapter: ChannelAdapter = {
           data?: { URL?: string; ClientConfig?: { PingInterval?: number; ReconnectInterval?: number } };
         };
         if (!endpointRes.ok || endpointData.code !== 0 || !endpointData.data?.URL) {
-          throw new Error(endpointData.msg || `Feishu WS endpoint failed (${endpointRes.status})`);
+          const rawMsg =
+            endpointData.msg
+            || (endpointRes.status === 401
+              ? 'Feishu WS endpoint unauthorized (401)'
+              : `Feishu WS endpoint failed (${endpointRes.status})`);
+          const message =
+            typeof endpointData.code === 'number'
+            && endpointData.code !== 0
+            && !rawMsg.includes(String(endpointData.code))
+              ? `${rawMsg} (code ${endpointData.code})`
+              : rawMsg;
+          const endpointErr = new Error(message) as Error & { status?: number };
+          endpointErr.status = endpointRes.status;
+          throw endpointErr;
         }
         const wsUrl = endpointData.data.URL;
         const parsedWs = new URL(wsUrl);
@@ -496,7 +554,26 @@ export const feishuAdapter: ChannelAdapter = {
         clearTimers();
         if (stopped || options?.signal?.aborted) return;
         const msg = error instanceof Error ? error.message : 'Feishu WebSocket connection failed';
-        await callbacks.onStatus?.('error', msg);
+        const httpStatus =
+          error && typeof error === 'object' && typeof (error as { status?: unknown }).status === 'number'
+            ? (error as { status: number }).status
+            : undefined;
+        const permanentCredErr = classifyPermanentGatewayCredentialError(error, {
+          platform: 'feishu',
+          httpStatus,
+        });
+        if (permanentCredErr) {
+          stopped = true;
+          await callbacks.onStatus?.('error', msg, undefined, {
+            ...(httpStatus !== undefined ? { httpStatus } : {}),
+            permanentCredentialError: permanentCredErr,
+          });
+          return;
+        }
+        await callbacks.onStatus?.('error', msg, undefined, {
+          ...(httpStatus !== undefined ? { httpStatus } : {}),
+          permanentCredentialError: null,
+        });
         reconnectTimer = setTimeout(() => {
           void connect();
         }, backoffMs);
@@ -556,7 +633,7 @@ export const feishuAdapter: ChannelAdapter = {
         return {};
       })) as { code?: number; msg?: string; data?: { message_id?: string } };
       if (res.ok && data.code === 0) {
-        await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
+        await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread, channel);
         return { messageId: data.data?.message_id };
       }
       if (res.status === 429) {
@@ -579,8 +656,6 @@ export const feishuAdapter: ChannelAdapter = {
           /* fail-open: fallback standalone image post is best-effort */
         });
       }
-      await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
-
       const fallbackLines: string[] = [];
       if (message.title) fallbackLines.push(message.title);
       if (message.subtitle) fallbackLines.push(message.subtitle);
@@ -629,10 +704,9 @@ export const feishuAdapter: ChannelAdapter = {
         }
         lastMessageId = fbData.data?.message_id;
       }
+      await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread, channel);
       return { messageId: lastMessageId };
     }
-
-    await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
 
     const chunks = chunkChannelText(message.text, 4000);
     for (const chunk of chunks) {
@@ -653,6 +727,7 @@ export const feishuAdapter: ChannelAdapter = {
       }
       lastMessageId = data.data?.message_id;
     }
+    await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread, channel);
     return { messageId: lastMessageId };
   },
 
@@ -681,10 +756,11 @@ export const feishuAdapter: ChannelAdapter = {
     if (uploadedFiles.length > 0) {
       const useReply = Boolean(message.replyToMessageId);
       const replyInThread = useReply && Boolean(message.threadId?.startsWith('omt_'));
+      const receiveIdType = message.contextMeta?.receiveIdType === 'open_id' ? 'open_id' : 'chat_id';
       const endpoint = useReply
         ? `${base}/open-apis/im/v1/messages/${encodeURIComponent(message.replyToMessageId!)}/reply`
-        : `${base}/open-apis/im/v1/messages?receive_id_type=chat_id`;
-      await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread);
+        : `${base}/open-apis/im/v1/messages?receive_id_type=${receiveIdType}`;
+      await sendFeishuFiles(endpoint, useReply, message.chatId, token, uploadedFiles, fetchImpl, replyInThread, channel);
     }
   },
 

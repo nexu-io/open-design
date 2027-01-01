@@ -28,7 +28,7 @@ npm run dev -- --target=https://<your-staging-host>
 
 Open `http://127.0.0.1:5173/explore`:
 - Vite hot-reloads edits in `studio/src/` immediately.
-- Cloud shell `<meta>` tags (`openmotion-runtime`, `openmotion-auth`, `cloud-features`, `openmotion-preview-origin`) are synced automatically from the target environment so local UI matches cloud behavior 1:1.
+- Cloud shell `<meta>` tags (`openmotion-runtime`, `openmotion-auth`, `cloud-features`, `openmotion-preview-origin`) are synced automatically from the target environment so local UI matches cloud behavior 1:1. Interactive Design previews are the exception: the remote preview host only accepts its own Studio, so a local Studio renders them in a `srcdoc` frame.
 - API requests (`/api`, `/motion-api`, `/cloud-api`, `/design-api`, `/auth`, WebSockets) proxy directly to the target environment with local `Origin`/`Referer` rewriting so cookie-authenticated writes pass CSRF checks without relaxing remote server security.
 
 ### Testing Signed-In Flows

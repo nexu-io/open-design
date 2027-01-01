@@ -1,97 +1,101 @@
-/* Fixed sidebar bottom-left monetization safe-zone card (Year-End Purple × Brand-Green Bolt).
+/* Fixed sidebar bottom-left monetization safe-zone card (Pricing 2026 Max Cool Spring-Green Bottom Glow).
  * Uses design-system tokens exclusively (zero literal colors, zero backdrop-filter). */
 
 .card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--motion-space-8);
+  gap: 0;
   width: 100%;
   box-sizing: border-box;
-  padding: var(--motion-space-10);
-  border-radius: var(--motion-radius-lg);
-  border: 0;
+  padding: var(--motion-space-12);
+  border-radius: var(--motion-radius-xl);
+  border: 1px solid var(--motion-border-subtle);
   background: color-mix(in srgb, var(--motion-text) 4%, var(--motion-panel));
+  background-clip: padding-box;
   color: var(--motion-text);
   overflow: hidden;
-  transition: background var(--motion-duration-fast) var(--motion-ease-out);
+  transition:
+    background var(--motion-duration-fast) var(--motion-ease-out),
+    border-color var(--motion-duration-fast) var(--motion-ease-out),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .card[data-campaign="year-end"] {
   border: 0;
-  background:
-    radial-gradient(
-      ellipse 120% 95% at 92% 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 30%, transparent) 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-violet) 14%, transparent) 44%,
-      transparent 78%
-    ),
-    var(--motion-yearend-arcade-ink-deep);
+  background: var(--motion-promo-max-card-bg);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-origin: border-box;
+  background-clip: border-box;
+  box-shadow: none;
 }
 
 :global([data-theme="paper"]) .card[data-campaign="year-end"] {
   border: 0;
-  background:
-    radial-gradient(
-      ellipse 115% 90% at 94% 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 15%, transparent) 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 7%, transparent) 48%,
-      transparent 80%
-    ),
-    var(--motion-bg);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-violet) 16%, transparent),
-    0 1px 2px color-mix(in srgb, var(--motion-strong) 4%, transparent);
+  background: var(--motion-promo-max-card-bg);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-origin: border-box;
+  background-clip: border-box;
+  box-shadow: none;
 }
 
 .card:hover {
   background: light-dark(color-mix(in srgb, var(--motion-text) 6%, var(--motion-panel)), var(--motion-hover));
 }
 
-.card[data-campaign="year-end"]:hover {
-  background:
-    radial-gradient(
-      ellipse 126% 100% at 92% 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 38%, transparent) 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-violet) 18%, transparent) 48%,
-      transparent 82%
-    ),
-    var(--motion-yearend-arcade-ink-deep);
+.card[data-campaign="year-end"]:hover,
+.card[data-campaign="year-end"]:focus-within {
+  border: 0;
+  background: var(--motion-promo-max-card-bg);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-origin: border-box;
+  background-clip: border-box;
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent),
+    0 6px 24px -4px color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent),
+    0 2px 14px -2px color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent),
+    inset 0 -1px 0 0 color-mix(in srgb, var(--motion-promo-green-glow) 20%, transparent);
 }
 
-:global([data-theme="paper"]) .card[data-campaign="year-end"]:hover {
-  background:
-    radial-gradient(
-      ellipse 122% 96% at 94% 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid) 20%, transparent) 0%,
-      color-mix(in srgb, var(--motion-yearend-arcade-orchid-bright) 10%, transparent) 50%,
-      transparent 82%
-    ),
-    var(--motion-bg);
+:global([data-theme="paper"]) .card[data-campaign="year-end"]:hover,
+:global([data-theme="paper"]) .card[data-campaign="year-end"]:focus-within {
+  border: 0;
+  background: var(--motion-promo-max-card-bg);
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  background-origin: border-box;
+  background-clip: border-box;
   box-shadow:
-    inset 0 0 0 1px color-mix(in srgb, var(--motion-yearend-arcade-violet) 24%, transparent),
-    0 2px 6px color-mix(in srgb, var(--motion-strong) 6%, transparent);
+    0 0 0 1px color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent),
+    0 6px 22px -4px color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent),
+    0 2px 12px -2px color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent),
+    inset 0 -1px 0 0 color-mix(in srgb, var(--motion-promo-green-light-glow) 20%, transparent);
 }
 
 .cardCollapsed {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--motion-space-4);
-  padding: var(--motion-space-4) var(--motion-space-10);
-  min-height: 36px;
+  padding: var(--motion-space-10) var(--motion-space-12);
   border-radius: var(--motion-radius-lg);
 }
 
-.compactLink {
+.compactLink,
+.headerLead {
   flex: 1 1 auto;
   min-width: 0;
-  height: 26px;
+  min-height: 22px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--motion-space-4);
   padding: 0;
   color: inherit;
   text-decoration: none;
+}
+
+.compactLink {
   cursor: pointer;
 }
 
@@ -116,13 +120,16 @@
 
 .compactLink .price,
 .compactLink .discountBadge,
-.compactLink .activeBadge {
+.compactLink .activeBadge,
+.headerLead .price,
+.headerLead .discountBadge,
+.headerLead .activeBadge {
   margin-inline-start: auto;
 }
 
 .header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: var(--motion-space-4);
   min-width: 0;
@@ -130,7 +137,7 @@
 
 .titleGroup {
   display: inline-flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--motion-space-4);
   min-width: 0;
   min-height: 20px;
@@ -153,28 +160,28 @@
   flex-shrink: 0;
   border: 0;
   background: transparent;
-  color: var(--motion-creation-home-accent);
+  color: var(--motion-promo-green-accent);
 }
 
 .card[data-campaign="year-end"] .icon {
   border: 0;
   background: transparent;
-  color: var(--motion-creation-home-accent);
+  color: var(--motion-promo-green-accent);
 }
 
 :global([data-theme="paper"]) .icon,
 :global([data-theme="paper"]) .card[data-campaign="year-end"] .icon {
-  color: var(--motion-success);
+  color: var(--motion-promo-green-accent);
 }
 
 .title {
   margin: 0;
   color: var(--motion-strong);
   font-family: var(--motion-font-sans);
-  font-size: var(--motion-text-sm);
-  font-weight: var(--motion-weight-semibold);
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-bold);
   line-height: 20px;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   white-space: normal;
   text-wrap: balance;
   overflow-wrap: break-word;
@@ -191,7 +198,7 @@
 }
 
 .card[data-campaign="year-end"] .title {
-  color: var(--motion-yearend-arcade-headline);
+  color: var(--motion-strong);
 }
 
 :global([data-theme="paper"]) .card[data-campaign="year-end"] .title {
@@ -213,21 +220,23 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 18px;
-  padding: 0 var(--motion-space-4);
-  border-radius: var(--motion-radius-sm);
-  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 15%, transparent);
-  color: var(--motion-yearend-arcade-badge-fg);
+  height: 17px;
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, var(--motion-promo-green-pill-border) 56%, transparent);
+  border-radius: var(--motion-radius-full);
+  background: var(--motion-promo-green-pill-bg);
+  color: var(--motion-promo-green-pill-fg);
   font-family: var(--motion-font-sans);
   font-size: var(--motion-text-step-10);
-  font-weight: var(--motion-weight-bold);
+  font-weight: var(--motion-weight-medium);
   line-height: 1;
   white-space: nowrap;
 }
 
 :global([data-theme="paper"]) .discountBadge {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-violet) 12%, transparent);
-  color: var(--motion-yearend-arcade-extrude-1);
+  background: var(--motion-promo-green-pill-bg);
+  border-color: var(--motion-promo-green-pill-border);
+  color: var(--motion-promo-green-pill-fg);
 }
 
 .activeBadge {
@@ -258,7 +267,7 @@
   border: 0;
   border-radius: var(--motion-radius-sm);
   background: transparent;
-  color: var(--motion-dim);
+  color: color-mix(in srgb, var(--motion-dim) 64%, transparent);
   cursor: pointer;
   transition:
     background var(--motion-duration-fast) var(--motion-ease-out),
@@ -266,24 +275,69 @@
 }
 
 .toggleBtn:hover {
-  background: light-dark(color-mix(in srgb, var(--motion-text) 8%, transparent), var(--motion-hover));
-  color: var(--motion-strong);
+  background: transparent !important;
+  color: var(--motion-strong) !important;
 }
 
 .toggleBtn:focus-visible {
   outline: 2px solid var(--motion-focus);
   outline-offset: 2px;
-  background: color-mix(in srgb, var(--motion-text) 10%, transparent);
+  background: transparent !important;
+}
+
+.toggleChevron {
+  display: block;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  transform: rotate(0deg);
+  will-change: transform;
 }
 
 .toggleChevronUp {
   transform: rotate(180deg);
 }
 
+.collapseGrid {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.collapseGrid[data-open='false'] {
+  grid-template-rows: 0fr;
+  pointer-events: none;
+}
+
+.collapseInner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.collapseContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-10);
+  padding-top: var(--motion-space-10);
+  padding-bottom: 0;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.collapseGrid[data-open='false'] .collapseContent {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0);
+  transition:
+    opacity 140ms ease-out,
+    transform 200ms ease-out;
+}
+
 .perks {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--motion-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -291,27 +345,30 @@
 
 .perk {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: var(--motion-space-6);
-  color: var(--motion-dim);
+  color: var(--motion-muted);
   font-family: var(--motion-font-sans);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-regular);
   line-height: 1.45;
+  letter-spacing: -0.01em;
   min-width: 0;
 }
 
-.dot {
-  width: 3px;
-  height: 3px;
-  flex-shrink: 0;
-  border-radius: var(--motion-radius-full);
-  background: color-mix(in srgb, var(--motion-dim) 70%, transparent);
-  transform: translateY(-2px);
+:global([data-theme="paper"]) .perk,
+:global([data-theme="light"]) .perk {
+  color: var(--motion-text);
 }
 
-.card[data-campaign="year-end"] .dot {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-orchid) 72%, transparent);
+.perkCheck {
+  flex: none;
+  margin-top: var(--motion-space-2);
+  color: var(--motion-dim);
+}
+
+.card[data-campaign="year-end"] .perkCheck {
+  color: var(--motion-promo-green-accent);
 }
 
 .perkText {
@@ -322,8 +379,14 @@
 }
 
 .perkText strong {
-  color: var(--motion-text);
-  font-weight: var(--motion-weight-medium);
+  color: inherit;
+  font-weight: var(--motion-weight-regular);
+}
+
+:global([data-theme="paper"]) .perkText strong,
+:global([data-theme="light"]) .perkText strong {
+  color: inherit;
+  font-weight: var(--motion-weight-regular);
 }
 
 .cta {
@@ -334,7 +397,7 @@
   width: 100%;
   min-height: var(--motion-control-sm);
   height: var(--motion-control-sm);
-  margin-top: var(--motion-space-2);
+  margin-top: 0;
   padding: 0 var(--motion-space-10);
   box-sizing: border-box;
   border: 1px solid color-mix(in srgb, var(--motion-accent) 24%, var(--motion-border));
@@ -342,7 +405,7 @@
   background: color-mix(in srgb, var(--motion-accent) 9%, var(--motion-raised));
   color: var(--motion-strong);
   font-family: var(--motion-font-sans);
-  font-size: var(--motion-text-sm);
+  font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-semibold);
   line-height: 1;
   letter-spacing: -0.01em;
@@ -367,30 +430,30 @@
   outline-offset: 2px;
 }
 
-/* Crisp pure-white primary CTA paired with the obsidian-violet campaign card */
+/* Crisp high-contrast monochrome primary CTA paired with the Pricing Max cool spring-green card */
 .ctaYearEnd {
   border: 0;
-  background: var(--motion-yearend-arcade-white);
-  color: var(--motion-yearend-arcade-ink-deep);
+  background: var(--motion-promo-mono-cta);
+  color: var(--motion-promo-mono-cta-ink);
   font-weight: var(--motion-weight-bold);
 }
 
 .ctaYearEnd:hover,
 .ctaYearEnd:focus-visible {
-  background: color-mix(in srgb, var(--motion-yearend-arcade-white) 88%, var(--motion-yearend-arcade-orchid-bright));
-  color: var(--motion-yearend-arcade-ink-deep);
+  background: var(--motion-promo-mono-cta-hover);
+  color: var(--motion-promo-mono-cta-ink);
   border: 0;
 }
 
 :global([data-theme="paper"]) .ctaYearEnd {
-  background: var(--motion-action);
-  color: var(--motion-on-action);
+  background: var(--motion-promo-mono-cta);
+  color: var(--motion-promo-mono-cta-ink);
 }
 
 :global([data-theme="paper"]) .ctaYearEnd:hover,
 :global([data-theme="paper"]) .ctaYearEnd:focus-visible {
-  background: var(--motion-action-hover);
-  color: var(--motion-on-action);
+  background: var(--motion-promo-mono-cta-hover);
+  color: var(--motion-promo-mono-cta-ink);
 }
 
 .ctaSecondary {
@@ -406,11 +469,12 @@
   color: var(--motion-strong);
 }
 
-/* The desktop rail needs room for the Image, Video, and Tasks links above the pinned card. */
-@media (max-height: 620px), (min-width: 768px) and (max-height: 840px) {
-  .card:not(.cardCollapsed) {
+/* The desktop rail needs room for navigation and tasks above the pinned card on very short viewports. */
+@media (max-height: 620px) {
+  .collapseContent {
     gap: var(--motion-space-6);
-    padding: var(--motion-space-8);
+    padding-top: var(--motion-space-8);
+    padding-bottom: 0;
   }
 
   .perks {
@@ -422,13 +486,12 @@
   }
 }
 
-:global(.om-app-sidebar-slot) .card {
-  padding-inline: var(--motion-space-6);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .card,
   .toggleBtn,
+  .toggleChevron,
+  .collapseGrid,
+  .collapseContent,
   .cta {
     transition: none;
   }
@@ -436,5 +499,5 @@
 
 :global(.om-app-sidebar-upgrade):not(:empty) {
   flex: none;
-  padding: var(--motion-space-8) var(--motion-space-8) var(--motion-space-4);
+  padding: var(--motion-space-8) var(--motion-space-8) var(--motion-space-8);
 }

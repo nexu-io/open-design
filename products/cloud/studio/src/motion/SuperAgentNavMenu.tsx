@@ -1,3 +1,4 @@
+import { NavBadge } from '../components/ui/NavBadge';
 import { Button } from 'open-design-ui/button';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
@@ -31,7 +32,7 @@ export function SuperAgentNavMenu({ onSelect, title }: { onSelect: (mode: SuperA
         <Button type="button" variant="plain" key={mode} className="om-scene-tile" onClick={() => onSelect(mode)}>
           <span className="om-scene-tile-art">
             <img src={poster} alt="" decoding="async" />
-            {mode === 'game' && <span className="om-badge" data-nav-badge="New" lang="en">New</span>}
+            {mode === 'game' && <NavBadge label="New" />}
           </span>
           <strong>{t(label)}</strong>
         </Button>
@@ -50,7 +51,7 @@ export function SuperAgentNavMenu({ onSelect, title }: { onSelect: (mode: SuperA
     </section>
     <Button type="button" variant="plain" className="om-audio-menu-spotlight" onClick={() => onSelect('game')}>
       <span className="om-audio-menu-spotlight-copy">
-        <span className="om-badge" data-nav-badge="New" lang="en">New</span>
+        <NavBadge label="New" />
         <strong className="om-audio-menu-spotlight-title">{t('Build a minigame in minutes')}</strong>
         <span className="om-audio-menu-spotlight-desc">{t('Turn one sentence into a game you can play in your browser')}</span>
       </span>

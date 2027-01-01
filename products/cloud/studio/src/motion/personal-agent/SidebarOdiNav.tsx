@@ -1,3 +1,4 @@
+import { NavBadge } from '../../components/ui/NavBadge';
 import { Button } from 'open-design-ui/button';
 import { useState } from 'react';
 import { OdiMark } from '../../../../packages/design-system/react/OdiMark';
@@ -10,11 +11,14 @@ import { useV2RouteContext } from '../../router/V2RouteContext';
 import { useIsKnownCloudGuest } from '../../utils/cloudRuntime';
 import { trackV2ElementClicked } from '../trackingV2';
 import type { SettingsSection } from '../workspacePageRouting';
+import { useOdiNewBadge } from './odiNewBadge';
 import { usePersonalAgentPresence } from './personalAgentPresence';
 import './sidebarOdi.css';
 
 export type SidebarOdiNavProps = {
   odiActive: boolean;
+  visible?: boolean;
+  pathname?: string;
   conversations: readonly { state?: string }[];
   onOpenOdi?: () => void;
   openSettings: (section: SettingsSection) => void;
@@ -24,6 +28,8 @@ export type SidebarOdiNavProps = {
 
 export function SidebarOdiNav({
   odiActive,
+  visible = true,
+  pathname,
   conversations,
   onOpenOdi,
   openSettings,
@@ -66,6 +72,8 @@ export function SidebarOdiNav({
           : odiUnreadBriefCount > 0
             ? 'updates'
             : 'ready';
+  const newBadgeKey = useOdiNewBadge();
+  const showNewBadge = odiStatus === 'ready' && newBadgeKey !== null;
   const odiTooltipLabel = odiStatus === 'signed_out'
     ? `${odiName} · ${t('Sign in required')}`
     : odiStatus === 'paused'
@@ -99,6 +107,7 @@ export function SidebarOdiNav({
         className="om-app-sidebar-item om-app-sidebar-odi"
         data-active={odiActive || undefined}
         data-odi-status={odiStatus}
+        aria-label={odiName}
         aria-current={odiActive ? 'page' : undefined}
         onPointerEnter={event => {
           setHovered(event.pointerType === 'mouse');
@@ -132,7 +141,8 @@ export function SidebarOdiNav({
           <OdiMark selected={odiActive} playing={hovered} paused={odiPaused} />
         </span>
         <span className="om-app-sidebar-item-label">{odiName}</span>
-        {odiStatus !== 'signed_out' && (
+        {showNewBadge && <NavBadge key={pathname} label="New" sweep={visible} />}
+        {odiStatus !== 'signed_out' && !showNewBadge && (
           <span className="om-app-sidebar-odi-status" data-status={odiStatus} aria-hidden="true">
             {odiStatus === 'paused' ? (
               <span className="om-app-sidebar-odi-pause">

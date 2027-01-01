@@ -66,7 +66,8 @@ import { gamesByDate } from './gameCatalogValidation';
 import { GameFeedStage, type GameReactionOrder } from './GameFeedStage';
 import { canPromptGameInteractionSignIn, isConfirmedCloudGuest, openGameInteractionSignIn, requireGameRemixSignIn } from './gameAuthPrompt';
 import { useGameFeedController, type FeedTransitionDirection } from './gameFeedEngine';
-import { bundledGames, communityGames, communityRemixPrompt, composeBrief, coverUrl, firstSendRequestId, formatPlays, gameApi, gameRemixIntent, gameSource, isIsolatedGameFrame, isPlayableRemixDraft, isTopEarningGame, mergeGameInteraction, applyScopedInteractionPatch, pickFavoritePatch, pickPlayPatch, pickReactionPatch, mergeCardFields, storedInstruction, genreCovers, genreLabels, settingCovers, styleCovers, genrePlaceholders, isLocalOnly, playableUrl, studioFrameUrl, recordsGamePlay, applyCloudInteractionPatches, rememberInstruction, settingLabels, styleLabels, TOP_EARNING_TAG, type GameInteractionPatch, type GameInteractionSummary } from './gameCatalog';
+import { communityGames, communityRemixPrompt, composeBrief, coverUrl, firstSendRequestId, formatPlays, gameApi, gameRemixIntent, gameSource, isIsolatedGameFrame, isPlayableRemixDraft, isTopEarningGame, mergeGameInteraction, applyScopedInteractionPatch, pickFavoritePatch, pickPlayPatch, pickReactionPatch, mergeCardFields, storedInstruction, genreCovers, genreLabels, settingCovers, styleCovers, genrePlaceholders, isLocalOnly, playableUrl, studioFrameUrl, recordsGamePlay, applyCloudInteractionPatches, rememberInstruction, settingLabels, styleLabels, TOP_EARNING_TAG, type GameInteractionPatch, type GameInteractionSummary } from './gameCatalogRuntime';
+import { loadBundledGames } from './loadBundledCatalog';
 import { buildGameSearchCreatePrompt, popularGameSearchTopics, searchGamesWithFallback } from './gameSearch';
 import { GameSearchRecovery } from './GameSearchRecovery';
 import { gameStatusBadge } from './gameStatusBadge';
@@ -265,7 +266,7 @@ export function GameStudio({
   const [submitting, setSubmitting] = useState(false);
   const isCloudMode = useCloudDisklessMode();
   const sharePlayStatsEnabled = useCloudFeatureEnabled('sharePlayStats');
-  const [games, setGames] = useState<GameCard[]>(() => cloud ? [] : bundledGames);
+  const [games, setGames] = useState<GameCard[]>([]);
   const [cloudInteractions, setCloudInteractions] = useState<Record<string, Partial<GameInteractionSummary>>>({});
   const hydratedInteractionIds = useRef(new Set<string>());
   // Authoritative write sequence per game id and owned field. A hydration response captured before a newer
@@ -530,14 +531,24 @@ export function GameStudio({
     setGames(catalog.games); setOffline(false);
     hydrateCloudInteractions([...communityGames, ...catalog.games]);
   }, error => {
-    setGames(current => current.some(game => game.source === 'mine') ? current : cloud ? [] : bundledGames);
     if (isDeferredP2Error(error)) {
       setDeferred(true);
       setOffline(false);
     } else {
       setOffline(true);
     }
-    hydrateCloudInteractions([...communityGames, ...bundledGames]);
+    if (cloud) {
+      hydrateCloudInteractions(communityGames);
+    } else {
+      void loadBundledGames().then(bundled => {
+        // A recovered server catalog is authoritative even without personal games.
+        if (!studioMountedRef.current || loaded.current) return;
+        setGames(current => current.some(game => game.source === 'mine') ? current : bundled);
+        hydrateCloudInteractions([...communityGames, ...bundled]);
+      }, () => {
+        hydrateCloudInteractions(communityGames);
+      });
+    }
   });
   useEffect(() => {
     const sentinel = filtersSentinel.current;

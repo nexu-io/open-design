@@ -1,13 +1,30 @@
 import { LEGACY_API_PREFIX } from '../../../shared/api-paths.ts';
 import { OPENDESIGN_BRAND } from '../brand.ts';
+import { fetchWithRetryAfter } from '../crypto.ts';
 import { CHANNEL_STATIC_COPY, channelMessages } from '../i18n.ts';
 import type { DecryptedChannel, OutboundChannelMessage } from '../types.ts';
 
 export type UploadedFeishuImage = { imageKey: string; alt: string };
+export type FeishuUploadFileType = 'mp4' | 'opus' | 'pdf' | 'doc' | 'xls' | 'ppt' | 'stream';
+export type FeishuFileMessageType = 'media' | 'audio' | 'file';
+
+export type UploadedFeishuFile = {
+  fileKey: string;
+  filename: string;
+  fileType: FeishuUploadFileType;
+  msgType: FeishuFileMessageType;
+  imageKey?: string;
+  fallbackSource?: {
+    bytes: Buffer;
+    filename: string;
+    mimeType: string;
+  };
+};
 
 const FEISHU_MAX_MARKDOWN_TABLES = 2;
 const FEISHU_MAX_TABLE_DATA_ROWS = 5;
 const FEISHU_MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+const FEISHU_MAX_FILE_BYTES = 30 * 1024 * 1024;
 
 const FEISHU_IMAGE_EXT_BY_MIME: Readonly<Record<string, string>> = {
   'image/png': '.png',
@@ -305,16 +322,121 @@ function feishuDefaultTitle(
   }
 }
 
-function resolveFeishuFileType(filename: string, mimeType: string): string {
-  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
-  const mime = (mimeType || '').toLowerCase();
-  if (ext === 'mp4' || mime.startsWith('video/mp4')) return 'mp4';
-  if (ext === 'opus' || mime.includes('opus')) return 'opus';
-  if (ext === 'pdf' || mime === 'application/pdf') return 'pdf';
-  if (ext === 'doc' || ext === 'docx' || mime.includes('word')) return 'doc';
-  if (ext === 'xls' || ext === 'xlsx' || mime.includes('spreadsheet') || mime.includes('excel')) return 'xls';
-  if (ext === 'ppt' || ext === 'pptx' || mime.includes('presentation') || mime.includes('powerpoint')) return 'ppt';
+function extractFileExtension(filename: string): string {
+  const trimmed = (filename || '').trim();
+  const dotIdx = trimmed.lastIndexOf('.');
+  if (dotIdx <= 0 || dotIdx === trimmed.length - 1) return '';
+  return trimmed.slice(dotIdx + 1).toLowerCase();
+}
+
+export function resolveFeishuFileType(filename: string, mimeType: string): FeishuUploadFileType {
+  const ext = extractFileExtension(filename);
+  const rawMime = (mimeType || '').toLowerCase();
+  const cleanMime = rawMime.split(';')[0]?.trim() ?? '';
+  if (ext === 'mp4' || cleanMime === 'video/mp4') return 'mp4';
+  if (ext === 'opus' || cleanMime === 'audio/opus' || (cleanMime === 'audio/ogg' && rawMime.includes('opus'))) {
+    return 'opus';
+  }
+  if (ext === 'pdf' || cleanMime === 'application/pdf') return 'pdf';
+  if (ext === 'doc' || ext === 'docx' || cleanMime.includes('word')) return 'doc';
+  if (ext === 'xls' || ext === 'xlsx' || cleanMime.includes('spreadsheet') || cleanMime.includes('excel')) return 'xls';
+  if (ext === 'ppt' || ext === 'pptx' || cleanMime.includes('presentation') || cleanMime.includes('powerpoint')) return 'ppt';
   return 'stream';
+}
+
+export function resolveFeishuFileMessageType(fileType: FeishuUploadFileType): FeishuFileMessageType {
+  if (fileType === 'mp4') return 'media';
+  if (fileType === 'opus') return 'audio';
+  return 'file';
+}
+
+const FEISHU_FILE_EXT_BY_MIME: Readonly<Record<string, string>> = {
+  ...FEISHU_IMAGE_EXT_BY_MIME,
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
+  'video/quicktime': '.mov',
+  'audio/opus': '.opus',
+  'audio/mpeg': '.mp3',
+  'audio/wav': '.wav',
+  'audio/mp4': '.m4a',
+  'audio/ogg': '.ogg',
+  'application/pdf': '.pdf',
+  'application/msword': '.doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': '.docx',
+  'application/vnd.ms-excel': '.xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+  'application/vnd.ms-powerpoint': '.ppt',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': '.pptx',
+};
+
+const FEISHU_DEFAULT_EXT_BY_FILE_TYPE: Readonly<Partial<Record<FeishuUploadFileType, string>>> = {
+  mp4: '.mp4',
+  opus: '.opus',
+  pdf: '.pdf',
+  doc: '.docx',
+  xls: '.xlsx',
+  ppt: '.pptx',
+};
+
+/**
+ * Feishu error codes that indicate auth/permission/rate-limit/size/target errors rather than
+ * media format incompatibility; retrying with a `stream` upload would either fail identically
+ * or waste bandwidth.
+ */
+const FEISHU_NON_FALLBACK_ERROR_CODES = new Set<number>([
+  99991661, // missing token
+  99991663, // invalid/expired tenant_access_token
+  99991664, // invalid app_access_token
+  99991668, // invalid user_access_token
+  99991671, // insufficient app permissions
+  99991672, // missing required API scope
+  99991400, // legacy rate limit
+  99991403, // forbidden
+  234006, // file exceeds 30MB size limit
+  234007, // bot disabled / app unavailable
+  230002, // bot not in chat
+  230006, // bot capability disabled
+  230011, // reply target not found or recalled
+  230013, // bot has no permission to send to target
+]);
+
+function shouldFallbackToStream(attempt: { status?: number; code?: number }): boolean {
+  // Never re-upload or send a second copy on transport/timeout errors (status undefined) or 5xx,
+  // where Feishu may have already accepted the first message, nor on auth/permission/rate-limit/target errors.
+  if (attempt.status === undefined) return false;
+  if (attempt.status >= 500 || attempt.status === 401 || attempt.status === 403 || attempt.status === 429) {
+    return false;
+  }
+  if (attempt.code !== undefined && FEISHU_NON_FALLBACK_ERROR_CODES.has(attempt.code)) {
+    return false;
+  }
+  return true;
+}
+
+function normalizeFeishuFileName(
+  filename: string,
+  fileType: FeishuUploadFileType,
+  mimeType: string,
+): string {
+  const trimmed = (filename || '').trim() || 'file';
+  if (fileType === 'mp4') {
+    if (/^[^.].*\.mp4$/i.test(trimmed)) return trimmed;
+    const stem = trimmed.replace(/^\.mp4$/i, '').trim();
+    return `${stem || 'video'}.mp4`;
+  }
+  if (fileType === 'opus') {
+    if (/^[^.].*\.opus$/i.test(trimmed)) return trimmed;
+    if (/\.ogg$/i.test(trimmed)) {
+      const stem = trimmed.slice(0, -4).trim();
+      return `${stem || 'audio'}.opus`;
+    }
+    const stem = trimmed.replace(/^\.opus$/i, '').trim();
+    return `${stem || 'audio'}.opus`;
+  }
+  if (extractFileExtension(trimmed)) return trimmed;
+  const cleanMime = (mimeType || '').split(';')[0]?.trim().toLowerCase() ?? '';
+  const inferredExt = FEISHU_FILE_EXT_BY_MIME[cleanMime] ?? FEISHU_DEFAULT_EXT_BY_FILE_TYPE[fileType] ?? '.bin';
+  return `${trimmed}${inferredExt}`;
 }
 
 export function buildFeishuCardPayload(
@@ -525,30 +647,98 @@ async function uploadFeishuImage(
   return data.data.image_key;
 }
 
+type FeishuFileUploadAttemptResult = {
+  ok: boolean;
+  fileKey?: string;
+  status?: number;
+  code?: number;
+  msg?: string;
+  canFallbackToStream?: boolean;
+};
+
 async function uploadFeishuFile(
   channel: DecryptedChannel,
   token: string,
   bytes: Buffer,
   filename: string,
   mimeType: string,
+  fileType: FeishuUploadFileType,
   fetchImpl: typeof fetch,
-): Promise<string | null> {
+  durationMs?: number,
+): Promise<FeishuFileUploadAttemptResult> {
+  if (bytes.byteLength === 0 || bytes.byteLength > FEISHU_MAX_FILE_BYTES) {
+    console.warn('[channels/feishu] File upload skipped due to invalid size', {
+      channelId: channel.id,
+      filename,
+      fileType,
+      bytes: bytes.byteLength,
+      maxBytes: FEISHU_MAX_FILE_BYTES,
+    });
+    return { ok: false, msg: 'invalid_size', canFallbackToStream: false };
+  }
+  const normalizedName = normalizeFeishuFileName(filename, fileType, mimeType);
   const base = feishuBaseUrl(channel.config.domain);
   const form = new FormData();
-  form.append('file_type', resolveFeishuFileType(filename, mimeType));
-  form.append('file_name', filename);
-  form.append('file', new Blob([new Uint8Array(bytes)], { type: mimeType || 'application/octet-stream' }), filename);
-  const res = await fetchImpl(`${base}/open-apis/im/v1/files`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}` },
-    body: form,
-  });
-  const data = (await res.json().catch(() => {
-    /* fail-open: non-JSON upload error falls back to null */
-    return {};
-  })) as { code?: number; data?: { file_key?: string } };
-  if (!res.ok || data.code !== 0 || !data.data?.file_key) return null;
-  return data.data.file_key;
+  form.append('file_type', fileType);
+  form.append('file_name', normalizedName);
+  if (
+    (fileType === 'mp4' || fileType === 'opus')
+    && typeof durationMs === 'number'
+    && Number.isFinite(durationMs)
+    && durationMs > 0
+  ) {
+    const roundedMs = Math.round(durationMs);
+    if (roundedMs > 0) {
+      form.append('duration', String(roundedMs));
+    }
+  }
+  form.append(
+    'file',
+    new Blob([new Uint8Array(bytes)], { type: mimeType || 'application/octet-stream' }),
+    normalizedName,
+  );
+  try {
+    const res = await fetchImpl(`${base}/open-apis/im/v1/files`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    const data = (await res.json().catch(() => {
+      /* fail-open: non-JSON upload error falls back to status check */
+      return {};
+    })) as { code?: number; msg?: string; data?: { file_key?: string } };
+    if (!res.ok || data.code !== 0 || !data.data?.file_key) {
+      console.warn('[channels/feishu] File upload failed', {
+        channelId: channel.id,
+        status: res.status,
+        code: data.code,
+        msg: data.msg,
+        fileType,
+        filename: normalizedName,
+        mimeType,
+        bytes: bytes.byteLength,
+      });
+      return {
+        ok: false,
+        status: res.status,
+        code: data.code,
+        msg: data.msg,
+        canFallbackToStream: shouldFallbackToStream({ status: res.status, code: data.code }),
+      };
+    }
+    return { ok: true, fileKey: data.data.file_key };
+  } catch (error) {
+    const errMsg = error instanceof Error ? error.message : String(error);
+    console.warn('[channels/feishu] File upload request error', {
+      channelId: channel.id,
+      fileType,
+      filename: normalizedName,
+      mimeType,
+      bytes: bytes.byteLength,
+      error: errMsg,
+    });
+    return { ok: false, msg: errMsg, canFallbackToStream: false };
+  }
 }
 
 export async function uploadFeishuMedia(
@@ -556,9 +746,9 @@ export async function uploadFeishuMedia(
   token: string,
   message: OutboundChannelMessage,
   fetchImpl: typeof fetch,
-): Promise<{ uploadedImages: UploadedFeishuImage[]; uploadedFiles: Array<{ fileKey: string; filename: string }> }> {
+): Promise<{ uploadedImages: UploadedFeishuImage[]; uploadedFiles: UploadedFeishuFile[] }> {
   const uploadedImages: UploadedFeishuImage[] = [];
-  const uploadedFiles: Array<{ fileKey: string; filename: string }> = [];
+  const uploadedFiles: UploadedFeishuFile[] = [];
   if (!message.media || message.media.length === 0) {
     return { uploadedImages, uploadedFiles };
   }
@@ -579,17 +769,154 @@ export async function uploadFeishuMedia(
       if (imageKey) {
         uploadedImages.push({ imageKey, alt: item.filename || 'Image' });
       }
-    } else {
-      const fileKey = await uploadFeishuFile(channel, token, item.bytes, item.filename, item.mimeType, fetchImpl).catch(() => {
-        /* fail-open: degrade gracefully to text/link reply if file upload fails */
-        return null;
+      continue;
+    }
+
+    const fileType = resolveFeishuFileType(item.filename, item.mimeType);
+    const primaryUpload = await uploadFeishuFile(
+      channel,
+      token,
+      item.bytes,
+      item.filename,
+      item.mimeType,
+      fileType,
+      fetchImpl,
+      item.durationMs,
+    );
+    if (primaryUpload.ok && primaryUpload.fileKey) {
+      const msgType = resolveFeishuFileMessageType(fileType);
+      let coverImageKey: string | undefined;
+      if (msgType === 'media' && item.coverImageBytes && item.coverImageBytes.byteLength > 0) {
+        const uploadedCoverKey = await uploadFeishuImage(
+          channel,
+          token,
+          item.coverImageBytes,
+          `${item.filename || 'video'}-cover`,
+          item.coverImageMimeType,
+          fetchImpl,
+        ).catch(() => {
+          /* fail-open: video message still delivers cleanly without custom cover image */
+          return null;
+        });
+        if (uploadedCoverKey) coverImageKey = uploadedCoverKey;
+      }
+      uploadedFiles.push({
+        fileKey: primaryUpload.fileKey,
+        filename: item.filename,
+        fileType,
+        msgType,
+        ...(coverImageKey ? { imageKey: coverImageKey } : {}),
+        ...(msgType !== 'file'
+          ? {
+              fallbackSource: {
+                bytes: item.bytes,
+                filename: item.filename,
+                mimeType: item.mimeType,
+              },
+            }
+          : {}),
       });
-      if (fileKey) {
-        uploadedFiles.push({ fileKey, filename: item.filename });
+      continue;
+    }
+
+    if (fileType !== 'stream' && primaryUpload.canFallbackToStream) {
+      const streamFallback = await uploadFeishuFile(
+        channel,
+        token,
+        item.bytes,
+        item.filename,
+        item.mimeType,
+        'stream',
+        fetchImpl,
+      );
+      if (streamFallback.ok && streamFallback.fileKey) {
+        console.warn('[channels/feishu] Degraded failed typed upload to stream file', {
+          channelId: channel.id,
+          filename: item.filename,
+          primaryFileType: fileType,
+          status: primaryUpload.status,
+          code: primaryUpload.code,
+          msg: primaryUpload.msg,
+        });
+        uploadedFiles.push({
+          fileKey: streamFallback.fileKey,
+          filename: item.filename,
+          fileType: 'stream',
+          msgType: 'file',
+        });
       }
     }
   }
   return { uploadedImages, uploadedFiles };
+}
+
+type FeishuMessageSendAttemptResult = {
+  ok: boolean;
+  messageId?: string;
+  status?: number;
+  code?: number;
+  msg?: string;
+  canFallbackToStream?: boolean;
+};
+
+function buildFeishuFileMessageContent(file: Pick<UploadedFeishuFile, 'fileKey' | 'msgType' | 'imageKey'>): string {
+  if (file.msgType === 'media') {
+    return JSON.stringify({
+      file_key: file.fileKey,
+      ...(file.imageKey ? { image_key: file.imageKey } : {}),
+    });
+  }
+  return JSON.stringify({ file_key: file.fileKey });
+}
+
+async function postFeishuFileMessage(
+  endpoint: string,
+  useReply: boolean,
+  chatId: string,
+  token: string,
+  msgType: FeishuFileMessageType,
+  content: string,
+  fetchImpl: typeof fetch,
+  replyInThread: boolean,
+): Promise<FeishuMessageSendAttemptResult> {
+  const body = useReply
+    ? {
+        msg_type: msgType,
+        content,
+        ...(replyInThread ? { reply_in_thread: true } : {}),
+      }
+    : {
+        receive_id: chatId,
+        msg_type: msgType,
+        content,
+      };
+  try {
+    const res = await fetchWithRetryAfter(fetchImpl, endpoint, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = (await res.json().catch(() => {
+      /* fail-open: non-JSON response handled via HTTP status below */
+      return {};
+    })) as { code?: number; msg?: string; data?: { message_id?: string } };
+    if (!res.ok || data.code !== 0) {
+      return {
+        ok: false,
+        status: res.status,
+        code: data.code,
+        msg: data.msg,
+        canFallbackToStream: shouldFallbackToStream({ status: res.status, code: data.code }),
+      };
+    }
+    return { ok: true, messageId: data.data?.message_id };
+  } catch (error) {
+    return {
+      ok: false,
+      msg: error instanceof Error ? error.message : String(error),
+      canFallbackToStream: false,
+    };
+  }
 }
 
 export async function sendFeishuFiles(
@@ -597,24 +924,76 @@ export async function sendFeishuFiles(
   useReply: boolean,
   chatId: string,
   token: string,
-  files: ReadonlyArray<{ fileKey: string; filename: string }>,
+  files: ReadonlyArray<UploadedFeishuFile>,
   fetchImpl: typeof fetch,
   replyInThread = false,
+  channel?: DecryptedChannel,
 ): Promise<void> {
   for (const file of files) {
-    const body = useReply
-      ? {
-          msg_type: 'file',
-          content: JSON.stringify({ file_key: file.fileKey }),
-          ...(replyInThread ? { reply_in_thread: true } : {}),
-        }
-      : { receive_id: chatId, msg_type: 'file', content: JSON.stringify({ file_key: file.fileKey }) };
-    await fetchImpl(endpoint, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    }).catch(() => {
-      /* fail-open: supplementary file message delivery is best-effort */
+    const primary = await postFeishuFileMessage(
+      endpoint,
+      useReply,
+      chatId,
+      token,
+      file.msgType,
+      buildFeishuFileMessageContent(file),
+      fetchImpl,
+      replyInThread,
+    );
+    if (primary.ok) continue;
+
+    console.warn('[channels/feishu] File message delivery failed', {
+      ...(channel?.id ? { channelId: channel.id } : {}),
+      chatId,
+      filename: file.filename,
+      fileType: file.fileType,
+      msgType: file.msgType,
+      status: primary.status,
+      code: primary.code,
+      msg: primary.msg,
     });
+
+    if (
+      file.msgType === 'file'
+      || !primary.canFallbackToStream
+      || !file.fallbackSource
+      || !channel
+    ) {
+      continue;
+    }
+
+    const fallbackUpload = await uploadFeishuFile(
+      channel,
+      token,
+      file.fallbackSource.bytes,
+      file.fallbackSource.filename,
+      file.fallbackSource.mimeType,
+      'stream',
+      fetchImpl,
+    );
+    if (!fallbackUpload.ok || !fallbackUpload.fileKey) continue;
+
+    const fallbackSend = await postFeishuFileMessage(
+      endpoint,
+      useReply,
+      chatId,
+      token,
+      'file',
+      JSON.stringify({ file_key: fallbackUpload.fileKey }),
+      fetchImpl,
+      replyInThread,
+    );
+    if (!fallbackSend.ok) {
+      console.warn('[channels/feishu] Fallback stream file delivery failed', {
+        channelId: channel.id,
+        chatId,
+        filename: file.fallbackSource.filename,
+        originalFileType: file.fileType,
+        originalMsgType: file.msgType,
+        status: fallbackSend.status,
+        code: fallbackSend.code,
+        msg: fallbackSend.msg,
+      });
+    }
   }
 }

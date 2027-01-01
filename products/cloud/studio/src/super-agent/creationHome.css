@@ -351,22 +351,28 @@
   border-radius: var(--motion-radius-editor-control);
 }
 
-@property --sa-game-cover-phase {
-  syntax: '<angle>';
-  inherits: false;
-  initial-value: 0deg;
-}
 @keyframes om-sa-game-cover-loop {
-  to { --sa-game-cover-phase: 360deg; }
+  0%, 100% {
+    translate: var(--sa-game-cover-offset) 0%;
+    scale: 1.045;
+  }
+  25% {
+    translate: calc(var(--sa-game-cover-offset) - 1.2%) -0.4%;
+    scale: 1.0575;
+  }
+  50% {
+    translate: var(--sa-game-cover-offset) -0.8%;
+    scale: 1.07;
+  }
+  75% {
+    translate: calc(var(--sa-game-cover-offset) + 1.2%) -0.4%;
+    scale: 1.0575;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .om-sa-game-feature .om-sa-starter-surface::before {
-    animation: om-sa-game-cover-loop 5s linear infinite;
+    animation: om-sa-game-cover-loop 5s ease-in-out infinite;
     transition: filter var(--motion-duration-normal) var(--motion-ease-out);
-    translate:
-      calc(var(--sa-game-cover-offset) - 1.2% * sin(var(--sa-game-cover-phase)))
-      calc(0.4% * (cos(var(--sa-game-cover-phase)) - 1));
-    scale: calc(1.045 + 0.025 * (0.5 - 0.5 * cos(var(--sa-game-cover-phase))));
   }
 }
 @container creation-home (min-width: 1050px) {

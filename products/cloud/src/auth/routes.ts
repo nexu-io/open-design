@@ -78,6 +78,7 @@ import {
   registerOAuthClient,
   renderOAuthConsentHtml,
   revokeOAuthToken,
+  unlistedOAuthCallback,
   validateAuthorizeRequest,
   type OAuth21Config,
 } from './oauth21.ts';
@@ -373,6 +374,13 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
   const journeyEmitter = (c: Context) => authJourney.createAuthJourneyEmitter(deps, c);
   const oauthCfg = deps.oauth21 ?? buildOAuth21Config(deps.config);
   const oauthLog = createLogger({ bindings: { component: 'oauth' } });
+  const warnUnlistedCallbacks = (stage: 'registration' | 'authorization', redirectUris: string[]) => {
+    const callbacks = redirectUris.flatMap(uri => {
+      const callback = unlistedOAuthCallback(uri);
+      return callback ? [{ scheme: callback.scheme.slice(0, 64), hostname: callback.hostname.slice(0, 200) }] : [];
+    });
+    if (callbacks.length) oauthLog.warn(`oauth ${stage} with unlisted desktop callback`, { callbacks });
+  };
   const secureCookie = isHttpsOrigin(deps.config.APP_PUBLIC_ORIGIN);
   const { motionLane } = deps;
   function accountSwitchScript(state: string, action: AccountSwitchAction): string {
@@ -2333,6 +2341,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       const registered = await registerOAuthClient(deps.store, body, {
         blockedHttpsHosts: oauthCfg.blockedHttpsHosts,
       });
+      warnUnlistedCallbacks('registration', registered.redirect_uris);
       oauthLog.info('oauth dcr client registered', {
         clientId: registered.client_id,
         clientName: registered.client_name,
@@ -2452,7 +2461,9 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     const consentToken = randomBase64Url(24);
     if (deps.cache) await storeOAuthConsentToken(deps.cache, consentToken, userId, workspaceId, validated, OAUTH_CONSENT_TTL_SEC);
 
+    warnUnlistedCallbacks('authorization', [validated.redirectUri]);
     const html = renderOAuthConsentHtml({
+      language: c.req.header('accept-language'),
       productName: deps.config.APP_PRODUCT === 'opengame' ? 'OpenDesign' : 'OpenMotion',
       clientName: validated.client.clientName,
       redirectUri: validated.redirectUri,
@@ -2573,6 +2584,9 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
     if (deps.cache) {
       const checkErr = await verifyAndConsumeOAuthConsentToken(deps.cache, fields.consent_token, auth.userId, validated);
       if (checkErr) return c.json({ error: checkErr.error, error_description: checkErr.description }, checkErr.status);
+    } else if (unlistedOAuthCallback(validated.redirectUri)) {
+      // Unlisted apps must always go through the consent page and its warning.
+      return c.json({ error: 'temporarily_unavailable', error_description: 'Consent verification unavailable' }, 503);
     }
 
     applyOAuthRedirectSecurityHeaders(c);
