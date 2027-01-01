@@ -194,6 +194,8 @@ it.each(['/settings/account', '/settings/account?utm_source=campaign'])('returns
 it('cold-loads whitelisted semantic SPA path URLs directly into the requested surface', async () => {
   history.replaceState(null, '', '/settings/providers');
   await mount(0);
+  // The route preload covers the shell. Let the deep-linked provider panel finish importing.
+  await act(async () => { await vi.dynamicImportSettled(); });
   expect(container.querySelector('.om-provider-settings')).not.toBeNull();
   expect(container.querySelector('.om-settings-sections [aria-current=page]')?.textContent).toContain('Model providers');
   expect(container.querySelector('.om-explore-host')).toBeNull();

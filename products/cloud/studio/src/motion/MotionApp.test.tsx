@@ -164,7 +164,7 @@ it.each([
   const root = createRoot(container);
   try {
     await act(async () => root.render(<I18nProvider initialLocale="en"><MotionApp /></I18nProvider>));
-    await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
+    await act(async () => { await vi.dynamicImportSettled(); });
     const main = container.querySelector('.om-settings-main')!;
     expect(main.querySelector('h1')?.textContent).toBe('Default models');
     expect(main.querySelector('[data-empty-models="true"]')).toBeNull();
