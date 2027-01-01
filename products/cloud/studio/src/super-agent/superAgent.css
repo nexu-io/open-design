@@ -11561,6 +11561,10 @@ button.om-sa-stream-title:hover:not(:disabled) {
   background: var(--motion-inset);
 }
 
+.om-sa-unconfirmed-result {
+  overflow-wrap: anywhere;
+}
+
 .om-sa-error-card {
   background: color-mix(in srgb, var(--motion-danger) 8%, var(--motion-inset));
 }

@@ -182,7 +182,7 @@ function probeCrossOriginImage(url: string, signal?: AbortSignal): Promise<Media
  */
 export async function probeMediaPreviewAvailability(
   url: string,
-  kind: 'asset-image' | 'asset-video',
+  kind: 'asset-image' | 'asset-video' | 'asset-audio' | 'asset-3d',
   signal?: AbortSignal,
 ): Promise<MediaPreviewProbeStatus> {
   if (signal?.aborted) return 'permanent_error';
@@ -206,7 +206,7 @@ export async function probeMediaPreviewAvailability(
 
     const contentType = (response.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
     if (contentType) {
-      const expectedPrefix = kind === 'asset-video' ? 'video/' : 'image/';
+      const expectedPrefix = kind === 'asset-3d' ? 'model/' : kind.slice('asset-'.length) + '/';
       if (!contentType.startsWith(expectedPrefix) && contentType !== 'application/octet-stream') {
         return 'retryable_error';
       }

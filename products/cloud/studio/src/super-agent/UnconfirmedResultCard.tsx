@@ -1,0 +1,58 @@
+import { useEffect, useState } from 'react';
+import { assetMediaUrl } from '../../../shared/asset-library';
+import type { SuperAgentArtifact } from '../../../shared/super-agent';
+import { useI18n } from '../i18n/I18n';
+import { RemixIcon } from '../icons/RemixIcons';
+import { isMediaArtifact } from './assetPresentation';
+import { probeMediaPreviewAvailability } from './imagePreviewReadiness';
+import { normalizeMediaUrl } from './MediaPreviewLightbox';
+
+export function UnconfirmedResultCard({ artifact }: { artifact: SuperAgentArtifact }) {
+  const { t } = useI18n();
+  const { assetId, versionId, kind } = artifact;
+  const archived = assetId && versionId ? normalizeMediaUrl(assetMediaUrl(assetId, versionId)) : null;
+  const file = normalizeMediaUrl(artifact.url || artifact.previewUrl);
+  const download = normalizeMediaUrl(artifact.downloadUrl);
+  const [previous, setPrevious] = useState<string | null>();
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setPrevious(undefined);
+    const check = async () => {
+      if (!isMediaArtifact(kind)) return;
+      // Prefer the immutable library version. A readable workspace path alone
+      // says nothing about whether the failed turn saved its replacement.
+      for (const url of new Set([archived, download, file])) {
+        if (!url || !/^\/(?![\/\\])/.test(url)) continue;
+        const status = await probeMediaPreviewAvailability(url, kind, signal);
+        if (signal.aborted) return;
+        if (status === 'ready') {
+          setPrevious(url);
+          return;
+        }
+      }
+      setPrevious(null);
+    };
+    void check();
+    return () => controller.abort();
+  }, [archived, download, file, kind]);
+
+  return (
+    <div className="om-sa-interrupted-card om-sa-unconfirmed-result" role="status">
+      <span className="om-sa-interrupted-icon" aria-hidden="true">
+        <RemixIcon name="error-warning-line" size={18} />
+      </span>
+      <div className="om-sa-interrupted-copy">
+        <strong>{t('Save not confirmed')}</strong>
+        <p className="om-muted">{artifact.title}</p>
+        {previous === null && <p>{t('File unavailable')}</p>}
+        {previous && (
+          <a className="om-sa-link" href={previous} target="_blank" rel="noopener noreferrer">
+            {t('Open previous version')}
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}

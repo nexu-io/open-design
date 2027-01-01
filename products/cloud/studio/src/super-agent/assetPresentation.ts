@@ -1,3 +1,4 @@
+import { PILOT_SAVE_UNCONFIRMED_MESSAGE } from '../../../shared/pilot-errors';
 import { motionExportOrderTimestampMs } from '../../../shared/export-spec';
 import { resolveMotionExportDownloadUrl, resolveMotionExportPlayUrl } from './motionExportUrls';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
@@ -327,6 +328,31 @@ export function dedupeTurnProjectArtifacts(artifacts: readonly SuperAgentArtifac
     result.push(winnerByKey.get(key)!.item);
   }
   return dedupeArchivedPilotMediaArtifacts(result);
+}
+
+// A failed turn still advances the cache key to settled-* and can retain an older
+// library ID. Separate those cards before matching archived assets by ID or filename.
+export function splitUnconfirmedResults(chat: SuperAgentChat) {
+  const unconfirmed: SuperAgentArtifact[] = [];
+  if (chat.state !== 'failed' || chat.error !== PILOT_SAVE_UNCONFIRMED_MESSAGE) {
+    return { artifacts: chat.artifacts, unconfirmed };
+  }
+  const turn = chat.messages.findLast(message => message.role === 'user');
+  if (!turn || (turn.turnOutcome && turn.turnOutcome !== 'failed')) {
+    return { artifacts: chat.artifacts, unconfirmed };
+  }
+  const artifacts = chat.artifacts.filter(artifact => {
+    if (!artifact.id.startsWith('pilot-asset:') || !isMediaArtifact(artifact.kind)
+      || artifact.updatedAt < turn.createdAt) return true;
+    const url = artifact.url || artifact.previewUrl;
+    if (url && URL.canParse(url, 'http://studio.local')) {
+      const version = new URL(url, 'http://studio.local').searchParams.get('v');
+      if (version && /^rev-\S+$/.test(version)) return true;
+    }
+    unconfirmed.push(artifact);
+    return false;
+  });
+  return { artifacts, unconfirmed };
 }
 
 export function presentChatArtifacts(artifacts: SuperAgentArtifact[], messages: SuperAgentChat['messages'] = []) {
