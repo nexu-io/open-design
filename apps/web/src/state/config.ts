@@ -208,6 +208,16 @@ export const KNOWN_PROVIDERS: KnownProvider[] = [
     },
   },
   {
+    label: 'BuildItOmi',
+    protocol: 'openai',
+    baseUrl: 'https://api.builditomi.com/v1',
+    preferredModels: ['arka-1.3-max'],
+    apiKeyConsoleLink: {
+      host: 'arka.builditomi.com',
+      url: 'https://arka.builditomi.com/keys',
+    },
+  },
+  {
     label: 'OpenRouter',
     protocol: 'openai',
     baseUrl: 'https://openrouter.ai/api/v1',
@@ -542,6 +552,7 @@ const BYOK_PROVIDER_PRESET_SPECS = [
   { id: 'stepfun', title: 'StepFun', providerLabel: 'StepFun' },
   { id: 'deepseek', title: 'DeepSeek', providerLabel: 'DeepSeek — OpenAI' },
   { id: 'openrouter', title: 'OpenRouter', providerLabel: 'OpenRouter' },
+  { id: 'builditomi', title: 'BuildItOmi', providerLabel: 'BuildItOmi' },
   { id: 'mistral', title: 'Mistral AI', providerLabel: 'Mistral AI' },
   { id: 'xai', title: 'xAI', providerLabel: 'xAI' },
   { id: 'together', title: 'Together AI', providerLabel: 'Together AI' },

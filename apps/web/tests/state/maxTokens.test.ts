@@ -23,6 +23,7 @@ describe('modelMaxTokensDefault', () => {
     // (not the LiteLLM path) supplied the answer.
     expect((litellmData.models as Record<string, number>)['mimo-v2.5-pro']).toBeUndefined();
     expect(modelMaxTokensDefault('mimo-v2.5-pro')).toBe(32768);
+    expect(modelMaxTokensDefault('arka-1.3-max')).toBe(65536);
   });
 
   it('returns DeepSeek v4 output caps from OVERRIDES (not in LiteLLM upstream)', () => {
