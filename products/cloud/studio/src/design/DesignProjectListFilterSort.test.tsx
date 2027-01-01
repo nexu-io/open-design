@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DesignProject } from '../../../shared/design-project';
 import { I18nProvider } from '../i18n/I18n';
 import * as trackingV2 from '../motion/trackingV2';
+import { captureDesignClicks } from './designClickTracking.test-utils';
 import { designClient } from './designClient';
 import { DesignProjectList } from './DesignProjectList';
 import { filterAndSortDesignProjects } from './DesignProjectListToolbar';
@@ -36,6 +37,8 @@ describe('DesignProjectList search, filter, and sort', () => {
   });
 
   afterEach(async () => {
+    trackingV2.resetTrackingV2ForTests();
+    vi.unstubAllGlobals();
     await act(async () => {
       root.unmount();
     });
@@ -62,6 +65,7 @@ describe('DesignProjectList search, filter, and sort', () => {
     const p2: DesignProject = { ...baseProject, id: 'p-2', title: 'Alpha Landing', scenario: 'prototype', source: 'blank', createdAt: 4000, updatedAt: 2000 };
     const p3: DesignProject = { ...baseProject, id: 'p-3', title: 'Mid Poster', scenario: 'poster', source: 'import', createdAt: 2000, updatedAt: 3000 };
 
+    const clicks = captureDesignClicks('/design/projects');
     const clickSpy = vi.spyOn(trackingV2, 'trackV2ElementClicked');
     vi.spyOn(designClient, 'listProjects').mockResolvedValue({ projects: [p1, p2, p3], total: 3 });
     vi.spyOn(designClient, 'detectEditors').mockResolvedValue({ editors: [] });
@@ -136,5 +140,11 @@ describe('DesignProjectList search, filter, and sort', () => {
       expect.objectContaining({ area: 'design_studio', element: 'filter_clear' }),
       { studio: 'design' },
     );
+    expect((await clicks()).map(event => [event.properties.element, event.work_type])).toEqual([
+      ['sort', 'design'],
+      ['filter', 'design'],
+      ['filter', 'design'],
+      ['filter_clear', 'design'],
+    ]);
   });
 });
