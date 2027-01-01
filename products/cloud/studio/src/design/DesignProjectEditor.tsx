@@ -3,7 +3,7 @@ import { captureChatSubmission } from '../motion/chatOwner';
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import { presenterScript } from './presenterScript';
 import { DesignDeployPopover } from './DesignDeployPopover';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { Activity, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { createPortal } from 'react-dom';
 import { Popover as ToolPopover } from '../components/ui/Popover';
@@ -1645,7 +1645,7 @@ function ProjectEditor({
     </div>
   ));
 
-  return (
+  const editor = (
     <div className="om-design-shell" data-design-editor={project.id} data-embedded={embedded || undefined}>
       {/* Standalone top header (omitted in Super Agent embedded mode where ArtifactBrowserPane owns the frame chrome) */}
       {!embedded && (
@@ -2597,4 +2597,13 @@ function ProjectEditor({
       {(!embedded || !onNotify) && <StudioToastViewport {...toast} />}
     </div>
   );
+  return <>
+    {!inWorkspace && <div className="motion-route-skeleton" role="status">
+      <div className="om-recovery-content">
+        <p>{t('Project not in current workspace')}</p>
+        <Button size="sm" type="button" variant="secondary" onClick={onBack}>{t('Back to Design Studio')}</Button>
+      </div>
+    </div>}
+    <Activity mode={inWorkspace ? 'visible' : 'hidden'}>{editor}</Activity>
+  </>;
 }

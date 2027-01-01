@@ -43,11 +43,14 @@ vi.mock(import('../router/RouteViewport'), async importOriginal => {
 
 const requests: string[] = [];
 let stored: Record<string, string>;
+let storedTitle: string;
 let secondRead: PromiseWithResolvers<void> | undefined;
 const writes: { path: string; owner: string | null; scope: string | null; body: Record<string, unknown> }[] = [];
 let user: string, team: string, expireAt: string;
 let expired: boolean;
 let memberships: string[] | undefined;
+const membershipCheck = vi.fn<() => Response | Promise<Response>>();
+const forbidden = (error: string) => Response.json({ code: 'WORKSPACE_FORBIDDEN', error }, { status: 403 });
 let failReads: number | 'network' | undefined;
 let saving: PromiseWithResolvers<void> | undefined;
 let root: ReturnType<typeof createRoot>;
@@ -60,6 +63,7 @@ const interceptor = frameFetch.interceptor;
 const button = (label: string) => [...host.querySelectorAll('button')].find(b => b.textContent.trim() === label);
 const click = (label: string) => act(async () => button(label)!.click());
 const source = () => host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Source editor"]');
+const editorDisplay = () => host.querySelector<HTMLElement>('[data-design-editor]')!.style.display;
 const title = () => host.querySelector<HTMLInputElement>('input[aria-label="Project title"]')!;
 const text = 'x'.repeat(4096);
 
@@ -67,10 +71,12 @@ beforeEach(async () => {
   vi.useFakeTimers();
   frameFetch.interceptor = { beforeAsyncRequest: async ({ window: frame }) => new frame.Response('<!doctype html>') };
   localStorage.clear();
+  storedTitle = project.title;
   stored = { 'index.html': 'FIRST', 'second.html': 'SECOND' };
   secondRead = failReads = saving = undefined;
   requests.length = 0;
   memberships = undefined;
+  membershipCheck.mockReset().mockImplementation(() => Response.json({ authenticated: true, user: { id: user }, activeWorkspaceId: 'one' }));
   user = 'first';
   team = 'one';
   expired = editing = false;
@@ -85,6 +91,9 @@ beforeEach(async () => {
     const path = new URL(String(input), location.href).pathname;
     const headers = { 'X-Studio-Owner': user + '-' + team };
     const denied = () => Response.json({ errorCode: 'auth_required', sessionExpired: true }, { status: 401 });
+    if (path === '/auth/me' && new Headers(init?.headers).get('X-OpenMotion-Workspace-Id') === 'one') {
+      return membershipCheck();
+    }
     if (path === '/auth/me' || path === '/auth/session' || path.endsWith('/account/summary')) return expired ? denied()
       : Response.json({ authenticated: true, user: { id: user }, activeWorkspace: { id: team }, workspaces: memberships?.map(id => ({ id })) }, { headers });
     if (path === MCP_STATUS_API) return Response.json({ publicEndpoint: '/mcp', tokens: [{ id: team, label: team + ' client' }] });
@@ -106,6 +115,7 @@ beforeEach(async () => {
         if (failReads === 'network') throw new TypeError('Failed to fetch');
         return Response.json({ error: 'Temporarily unavailable' }, { status: failReads, headers });
       }
+      if (path === designRoutes.project(id) && init?.method === 'PATCH') storedTitle = JSON.parse(String(init.body)).title;
       if (path === designRoutes.write(id)) {
         const body = JSON.parse(String(init?.body));
         if (saving) {
@@ -114,11 +124,11 @@ beforeEach(async () => {
           currentRevision = 'c'.repeat(64);
         }
         for (const file of body.files) stored[file.path] = file.content;
-        if (saving) return Response.json({ project: { ...project, revision: currentRevision } }, { headers });
+        if (saving) return Response.json({ project: { ...project, title: storedTitle, revision: currentRevision } }, { headers });
       }
       const file = path === designRoutes.file(id, 'second.html') ? 'second.html' : 'index.html';
       if (file === 'second.html') await secondRead?.promise;
-      return Response.json({ project: { ...project, revision: currentRevision }, versions: [], editors: [], comments: [], revision: currentRevision, versionId: 'v1', openComments: 0,
+      return Response.json({ project: { ...project, title: storedTitle, revision: currentRevision }, versions: [], editors: [], comments: [], revision: currentRevision, versionId: 'v1', openComments: 0,
         path: file, content: stored[file] }, { headers });
     }
     return Response.json({ projects: [], projectId: id, revision, sessionId: 'created' });
@@ -277,6 +287,103 @@ it.each([
   }
 });
 
+const resyncAccount = () => act(async () => { window.dispatchEvent(new Event('motion:account-resync')); });
+
+async function editDesignDraft(value: string) {
+  await click('Edit source');
+  const editor = source()!;
+  await act(async () => {
+    edit(editor, value);
+    edit(title(), 'Unpublished');
+  });
+  return editor;
+}
+
+it.each([
+  { kind: 'one-character', value: 'x' },
+  { kind: 'Unicode', value: 'Café 🧑🏽‍💻 e\u0301' },
+  { kind: '131,072-character', value: 'z'.repeat(131_072) },
+])('saves a $kind Design edit after the workspace list temporarily omits its team', async ({ value }) => {
+  const path = '/design/projects/' + id;
+  await openProjectRoute(path);
+  await click('Code');
+  await click('Edit source');
+  await act(async () => edit(source()!, 'Checkpoint'));
+  await click('Save version');
+  expect(stored['index.html']).toBe('Checkpoint');
+  const editor = await editDesignDraft(value);
+
+  memberships = ['two'];
+  await remoteSwitch('two');
+  await resyncAccount();
+  expect(location.pathname).toBe(path);
+  expect(source()).toBe(editor);
+  expect(editorDisplay()).toBe('none');
+  expect(host.textContent).toContain('Project not in current workspace');
+  await act(async () => { title().focus(); title().blur(); });
+  await click('Save version');
+  expect(writes).toHaveLength(1);
+  expect(stored['index.html']).toBe('Checkpoint');
+
+  memberships = ['one', 'two'];
+  await resyncAccount();
+  expect(editorDisplay()).toBe('none');
+  await remoteSwitch('one');
+  expect(location.pathname).toBe(path);
+  expect(source()).toBe(editor);
+  expect(editor.value).toBe(value);
+  expect(title().value).toBe('Unpublished');
+  expect(editorDisplay()).not.toBe('none');
+  await act(async () => { title().focus(); title().blur(); });
+  await click('Save version');
+  expect(writes).toMatchObject([
+    { path: designRoutes.write(id), owner: 'first-one', body: { files: [{ content: 'Checkpoint' }] } },
+    { path: designRoutes.project(id), owner: 'first-one', body: { title: 'Unpublished' } },
+    { path: designRoutes.write(id), owner: 'first-one', body: { files: [{ content: value }] } },
+  ]);
+  expect(storedTitle).toBe('Unpublished');
+  expect(stored['index.html']).toBe(value);
+});
+
+it('ignores an uncertain workspace selection and a denial that arrives after returning', async () => {
+  const path = '/studios/design/projects/' + id;
+  await openProjectRoute(path);
+  await click('Code');
+  await editDesignDraft(text);
+  memberships = ['two'];
+  membershipCheck.mockImplementation(() => forbidden('Workspace selection could not be verified.'));
+  await remoteSwitch('two');
+  expect(membershipCheck).toHaveBeenCalled();
+  expect(editorDisplay()).toBe('none');
+
+  const pending = Promise.withResolvers<Response>();
+  membershipCheck.mockClear().mockReturnValue(pending.promise);
+  await resyncAccount();
+  expect(membershipCheck).toHaveBeenCalled();
+  memberships = ['one', 'two'];
+  await remoteSwitch('one');
+  await act(async () => pending.resolve(forbidden('Workspace membership not found.')));
+  expect(location.pathname).toBe(path);
+  expect(source()?.value).toBe(text);
+  expect(writes).toEqual([]);
+});
+
+it.each(['sign-out', 'account change'])('clears a covered Design draft on %s even if the membership check failed', async change => {
+  await openProjectRoute('/design/projects/' + id);
+  await click('Code');
+  await editDesignDraft(text);
+  memberships = ['two'];
+  membershipCheck.mockRejectedValue(new TypeError('Failed to fetch'));
+  await remoteSwitch('two');
+  expect(editorDisplay()).toBe('none');
+  if (change === 'sign-out') expired = true;
+  else user = 'second';
+  await act(async () => { verifyPrivateSession(true); });
+  expect(source()).toBeNull();
+  expect(title()?.value).not.toBe('Unpublished');
+  expect(writes).toEqual([]);
+});
+
 it.each(['revocation', 'revocation while away', 'account change'])('leaves a Design project on %s', async change => {
   await openProjectRoute('/design/projects/' + id);
   await click('Code');
@@ -284,11 +391,16 @@ it.each(['revocation', 'revocation while away', 'account change'])('leaves a Des
   await act(async () => edit(source()!, text));
   if (change === 'revocation while away') {
     await remoteSwitch('two');
+    expect(membershipCheck).not.toHaveBeenCalled();
+    membershipCheck.mockImplementation(() => forbidden('You do not have access to the requested workspace.'));
     memberships = ['two'];
     await act(async () => { window.dispatchEvent(new Event('motion:account-resync')); });
   } else {
     if (change === 'account change') user = 'second';
-    else memberships = ['two'];
+    else {
+      memberships = ['two'];
+      membershipCheck.mockImplementation(() => forbidden('Workspace membership not found.'));
+    }
     await remoteSwitch('two');
   }
   await act(async () => { await vi.dynamicImportSettled(); });

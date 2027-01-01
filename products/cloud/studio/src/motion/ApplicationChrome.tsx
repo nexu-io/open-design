@@ -148,6 +148,26 @@ export function readWorkspaceHandoffTarget(
 
 let activeWorkspaceHandoffKey: string | null = null;
 
+async function workspaceAccessRevoked(workspaceId: string, signal: AbortSignal) {
+  try {
+    // An explicit selection checks membership without changing the session's active workspace.
+    const response = await fetch(apiPath('/auth/me'), {
+      headers: { 'X-OpenMotion-Workspace-Id': workspaceId },
+      cache: 'no-store', redirect: 'error', signal,
+    });
+    if (response.status !== 403) return false;
+    const failure = await response.json();
+    // WORKSPACE_FORBIDDEN also covers an unverifiable upstream selection.
+    return failure.code === 'WORKSPACE_FORBIDDEN' && (
+      failure.error === 'Workspace membership not found.' ||
+      failure.error === 'You do not have access to the requested workspace.'
+    );
+  } catch {
+    // Keep the draft covered until a later refresh can verify access.
+    return false;
+  }
+}
+
 const themeLabels = { light: 'Light', dark: 'Dark', system: 'System' } as const;
 /** Plans with nothing above them: the account menu shows no upgrade for these. Legacy `go max` / `go_max` count as Max. */
 const TOP_PLANS = new Set(['max', 'ultra', 'team', 'enterprise']);
@@ -296,19 +316,23 @@ export function ApplicationAccountMenu({
     const ownerId = previous.retained?.href === href ? previous.retained.id : previous.id;
     if (ownerId === currentId) return;
     const exitHref = workspaceSwitchExitHref(href);
-    // A remote switch keeps the project mounted. Check its original membership on later refreshes too.
-    if (account?.userId && account.userId === previous.userId && account.workspaces?.some(ws => ws.id === ownerId)) {
-      if (exitHref) lastWorkspace.current.retained = { href, id: ownerId };
-      return;
+    const sameUser = account?.userId === previous.userId;
+    if (sameUser) {
+      if (!exitHref) return;
+      lastWorkspace.current.retained = { href, id: ownerId };
+      if (account?.workspaces?.some(ws => ws.id === ownerId)) return;
     }
-    // Server recovered a revoked/removed workspace back to personal workspace (OPEND-8359).
+    const controller = new AbortController();
     void (async () => {
+      if (sameUser && !await workspaceAccessRevoked(ownerId, controller.signal)) return;
+      if (controller.signal.aborted || window.location.href !== href || manualSwitchInFlightRef.current) return;
       if (exitHref) {
         await navigateWorkspaceHistory(exitHref, true);
       }
       window.dispatchEvent(new Event('motion:account-changed'));
       notifyProvidersChanged();
     })();
+    return () => controller.abort();
   }, [signedIn, activeWorkspace?.id, account?.userId, account?.workspaces]);
   const performWorkspaceSwitch = async (
     workspaceId: string,
