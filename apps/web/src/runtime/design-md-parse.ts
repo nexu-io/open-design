@@ -338,7 +338,9 @@ function parseLayout(section: Section | undefined): ParsedLayout {
       .filter((l) => /^[-*]\s+/.test(l))
       .map((l) => l.replace(/^[-*]\s+/, ''))
       .filter((l) => {
-        const key = (l.match(/^\*\*(.+?)\*\*/) ?? [])[1]?.replace(/[:：]$/, '').toLowerCase() ?? '';
+        // Token labels come bold (`**Radius:**`) or plain (`Radius:`).
+        const label = (l.match(/^\*\*(.+?)\*\*/) ?? l.match(/^([^:：]+)[:：]/))?.[1] ?? '';
+        const key = label.replace(/[:：]$/, '').trim().toLowerCase();
         return !explicit.has(key);
       })
       .map(clean)

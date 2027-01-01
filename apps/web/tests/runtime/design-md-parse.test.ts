@@ -146,6 +146,25 @@ describe('parseDesignMd', () => {
     expect(parseDesignMd(md).layout.postureRules).toEqual([]);
   });
 
+  it('excludes plain-label layout tokens but keeps other bullets as posture rules', () => {
+    const md = [
+      '## Layout',
+      '',
+      '- Radius: 8px',
+      '- Border weight : 1px',
+      '- spacing：4px',
+      '- Spacing scale: 4, 8, 16',
+      '- Spacing stays generous around headlines',
+      '- Container: max 1200px',
+    ].join('\n');
+
+    expect(parseDesignMd(md).layout.postureRules).toEqual([
+      'Spacing scale: 4, 8, 16',
+      'Spacing stays generous around headlines',
+      'Container: max 1200px',
+    ]);
+  });
+
   it('returns empty modules for an empty document without throwing', () => {
     const parsed = parseDesignMd('');
     expect(parsed.colors).toEqual([]);
