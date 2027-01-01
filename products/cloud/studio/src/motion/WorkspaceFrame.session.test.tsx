@@ -34,6 +34,8 @@ const writes: { owner: string | null; body: unknown }[] = [];
 const owner = { userId: 'first', workspaceId: 'one' };
 let account: typeof owner;
 let secondRead: PromiseWithResolvers<void> | undefined;
+let failReads: number | 'network' | undefined;
+let saving: PromiseWithResolvers<void> | undefined;
 let root: ReturnType<typeof createRoot>;
 const host = document.createElement('div');
 const frameFetch = window.happyDOM.settings.fetch;
@@ -48,7 +50,7 @@ beforeEach(async () => {
   vi.useFakeTimers();
   frameFetch.interceptor = { beforeAsyncRequest: async ({ window: frame }) => new frame.Response('<!doctype html>') };
   account = owner;
-  secondRead = undefined;
+  secondRead = failReads = saving = undefined;
   writes.length = requests.length = 0;
   history.replaceState(null, '', '/assets');
   localStorage.clear();
@@ -64,7 +66,15 @@ beforeEach(async () => {
     if (path === MCP_TOKENS_API) return Response.json({ summary: { id: 'fixture' }, configs: { streamableHttpJson: 'fixture-json', claudeCli: 'fixture-cli' } });
     if (path.startsWith(DESIGN_API)) {
       requests.push(path);
+      if (failReads && path === designRoutes.project(id)) {
+        if (failReads === 'network') throw new TypeError('Failed to fetch');
+        return Response.json({ error: 'Temporarily unavailable' }, { status: failReads });
+      }
       if (init?.method && init.method !== 'GET') writes.push({ owner: getPrivateSwrIdentity(), body: JSON.parse(String(init.body)) });
+      if (init?.method && init.method !== 'GET' && saving) {
+        await saving.promise;
+        return Response.json({ project: { ...project, revision: 'c'.repeat(64) } });
+      }
       const second = path === designRoutes.file(id, 'second.html');
       if (second) await secondRead?.promise;
       return Response.json({ project, versions: [], editors: [], comments: [], revision, versionId: 'v1', openComments: 0,
@@ -196,4 +206,51 @@ it.each([false, true])('requires the selected file’s own source before editing
   await act(async () => edit(source()!, source()!.value + '!'));
   await click('Save version');
   expect(writes).toMatchObject([{ owner: 'first:one', body: { expectedRevision: revision, files: [{ path: 'second.html', content: 'SECOND!' }] } }]);
+});
+
+it.each([
+  ['session check', 503], ['session check', 'network'], ['workspace return', 503], ['workspace return', 'network'],
+] as const)('keeps unsaved Design work when the refresh after a %s fails (%s)', async (change, failure) => {
+  await draft();
+  failReads = failure;
+  if (change === 'session check') {
+    await act(async () => { beginPrivateOwnerVerification(); });
+    await act(async () => { setPrivateSwrIdentity(account); });
+  } else {
+    await switchTo('two');
+    await switchTo('one');
+  }
+  const notice = () => host.querySelector('[data-testid="design-refresh-failed"]');
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(notice()).not.toBeNull();
+  expectDraft();
+  await click('Retry');
+  expect(notice()).not.toBeNull();
+  failReads = undefined;
+  if (failure === 503) await click('Retry');
+  else await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(notice()).toBeNull();
+  expectDraft();
+  await click('Save version');
+  expect(writes).toMatchObject([{ owner: 'first:one', body: { expectedRevision: revision, files: [{ path: 'index.html', content: text }] } }]);
+});
+
+it.each([403, 404])('closes the Design editor when the project is no longer available (%s)', async status => {
+  await draft();
+  failReads = status;
+  await switchTo('two');
+  await switchTo('one');
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(source()).toBeNull();
+});
+
+it('saves text typed during a save against the version that save created', async () => {
+  await draft();
+  saving = Promise.withResolvers<void>();
+  await click('Save version');
+  await act(async () => { edit(source()!, text + '!'); });
+  await act(async () => { saving!.resolve(); });
+  expect(source()?.value).toBe(text + '!');
+  await click('Save version');
+  expect(writes.at(-1)).toMatchObject({ body: { expectedRevision: 'c'.repeat(64), files: [{ content: text + '!' }] } });
 });

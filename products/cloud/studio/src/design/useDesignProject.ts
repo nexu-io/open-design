@@ -4,7 +4,7 @@ import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { isDeferredP2Error } from '../motion/p2Deferred';
 import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, getPrivateUserLeaveEpoch, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, verifiedPrivateScope } from '../motion/swrCache';
 import { isKnownCloudGuest, useIsKnownCloudGuest } from '../utils/cloudRuntime';
-import { designClient } from './designClient';
+import { DesignApiError, designClient } from './designClient';
 
 export type DesignProjectState = {
   project: DesignProjectDetail | null;
@@ -58,6 +58,7 @@ export function useDesignProject(projectId: string): DesignProjectState {
   const commentsCountRef = useRef<number | null>(null);
   // When the project's preview address carries a signed token (cloud), when it was issued.
   const previewIssuedAtRef = useRef<number | null>(null);
+  const refreshFailedRef = useRef(false);
 
   const applyProject = useCallback((next: DesignProjectDetail) => {
     if (!sameWorkspace()) return;
@@ -83,8 +84,12 @@ export function useDesignProject(projectId: string): DesignProjectState {
       setVersions(Array.isArray(verRes?.versions) ? verRes.versions : []);
       setComments(Array.isArray(comRes?.comments) ? comRes.comments : []);
       setError(null);
+      refreshFailedRef.current = false;
     } catch (err) {
       if (!sameWorkspace()) return;
+      // Unsaved edits live in the editor. Keep it through a temporary failure and let polling try again.
+      if (err instanceof DesignApiError && (err.status === 403 || err.status === 404)) setProject(null);
+      else refreshFailedRef.current = revRef.current !== null;
       const unavailable = isDeferredP2Error(err);
       setDeferred(unavailable);
       setError(unavailable ? null : err instanceof Error ? err.message : 'Failed to load design project');
@@ -106,7 +111,7 @@ export function useDesignProject(projectId: string): DesignProjectState {
       const state = await designClient.getState(projectId);
       if (signal.aborted) return;
       const previewExpiring = previewIssuedAtRef.current !== null && Date.now() - previewIssuedAtRef.current > PREVIEW_ADDRESS_REFRESH_MS;
-      if (previewExpiring || state.revision !== revRef.current || state.versionId !== versionRef.current || state.openComments !== commentsCountRef.current) {
+      if (refreshFailedRef.current || previewExpiring || state.revision !== revRef.current || state.versionId !== versionRef.current || state.openComments !== commentsCountRef.current) {
         await loadAll(true);
       }
     },
