@@ -358,8 +358,6 @@ export function ModeResourceShowcase({
   const useOpenDesignCloudCatalog = mode.id === 'design' && opendesignCloudEnabled && modeOptions?.designFormat !== 'image';
   const sharePlayStatsEnabled = useCloudFeatureEnabled('sharePlayStats');
   const [gameCatalog, setGameCatalog] = useState<GameCard[]>(() => (cloud ? communityGames : [...communityGames, ...starterBundledGames]));
-  // External H5 single games stay isolated from Explore's template grid and only feed the dedicated leaderboard column.
-  const externalPlayableGames = useExternalPlayableGames(mode.id === 'game');
   const [loadingKind, setLoadingKind] = useState<string | null>(null);
 
   useEffect(() => {
@@ -382,7 +380,9 @@ export function ModeResourceShowcase({
   const gameDiscoveryAvailable = isCloudFeatureEnabled('gameStudio', cloud);
   const showGameTemplates = mode.id === 'game' && gameShowcaseTab === 'templates';
   const showGameNews = mode.id === 'game' && gameShowcaseTab === 'news';
-  const needsGameCatalog = gameShowcaseTab === 'leaderboards' || showGameNews || (showGameTemplates && activeFilter === 'community');
+  const showGameLeaderboards = mode.id === 'game' && gameShowcaseTab === 'leaderboards';
+  const externalPlayableGames = useExternalPlayableGames(active && showGameLeaderboards);
+  const needsGameCatalog = showGameLeaderboards || showGameNews || (showGameTemplates && activeFilter === 'community');
   // The Community tab carries a dot until it is opened once after new items arrive.
   const communityChrome = useOptionalWorkspaceChrome();
   const [communityUnseen, setCommunityUnseen] = useState(() => hasUnseenCommunityItemsHint());
@@ -1330,7 +1330,7 @@ export function ModeResourceShowcase({
     return (
       <div className="om-sa-game-showcase">
         {unifiedGameRail}
-        {gameShowcaseTab === 'leaderboards' && (
+        {showGameLeaderboards && (
           <div role="tabpanel" id={gameTabPanelId('leaderboards')} aria-labelledby={activeGameTabDomId}>
             <SectionErrorBoundary section="showcase-game-leaderboards" resetKey={locale}>
               <GameLeaderboards

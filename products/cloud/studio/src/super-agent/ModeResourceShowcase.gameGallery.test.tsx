@@ -2,12 +2,46 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
+import rawExternalFeed from '../../../shared/external-playable-games.json';
 import { I18nProvider } from '../i18n/I18n';
+import { EXTERNAL_PLAYABLE_FEED_ENDPOINT, seedExternalPlayableCatalogForTest } from '../motion/game/externalPlayableGames';
 import { bundledGames } from '../motion/game/gameCatalog';
 import { clearCommunityTabRequest, requestCommunityFeed } from '../motion/game/gameCommunityFeedData';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { ModeResourceShowcase, SUPER_AGENT_MODES } from './ModeResourceShowcase';
+
+it('loads external games only when the cloud game leaderboard opens', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const fetchFeed = vi.fn(async () => Response.json(rawExternalFeed));
+  vi.stubGlobal('fetch', async (url: string) => url === EXTERNAL_PLAYABLE_FEED_ENDPOINT
+    ? fetchFeed() : Response.json({ games: [], items: [] }));
+  setCachedCloudDisklessMode(true);
+  seedExternalPlayableCatalogForTest(null);
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  try {
+    await act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <ModeResourceShowcase mode={SUPER_AGENT_MODES.find(mode => mode.id === 'game')!}
+          attachments={[]} composer={null} onToggleAttachment={vi.fn()} onApplyTemplate={vi.fn()}
+          onPickPrompt={vi.fn()} onOpenAllResources={vi.fn()} onClose={vi.fn()} />
+      </I18nProvider>,
+    ));
+    expect(fetchFeed).not.toHaveBeenCalled();
+    const tab = [...host.querySelectorAll<HTMLButtonElement>('.om-sa-game-showcase-tabs button')]
+      .find(button => button.textContent === 'Leaderboards')!;
+    await act(async () => tab.click());
+    expect(fetchFeed).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[data-game-id^="ext-"]')).toBeTruthy();
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    seedExternalPlayableCatalogForTest(null);
+    setCachedCloudDisklessMode(null);
+    vi.unstubAllGlobals();
+  }
+});
 
 it('isolates a leaderboard crash from the game composer and tabs', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
