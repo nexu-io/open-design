@@ -42,6 +42,8 @@ let secondRead: PromiseWithResolvers<void> | undefined;
 const writes: { path: string; owner: string | null; scope: string | null; body: Record<string, unknown> }[] = [];
 let user: string, team: string, expireAt: string;
 let expired: boolean;
+let failReads: number | 'network' | undefined;
+let saving: PromiseWithResolvers<void> | undefined;
 let root: ReturnType<typeof createRoot>;
 let dispose: () => void;
 const head = document.head.innerHTML;
@@ -60,7 +62,7 @@ beforeEach(async () => {
   frameFetch.interceptor = { beforeAsyncRequest: async ({ window: frame }) => new frame.Response('<!doctype html>') };
   localStorage.clear();
   stored = { 'index.html': 'FIRST', 'second.html': 'SECOND' };
-  secondRead = undefined;
+  secondRead = failReads = saving = undefined;
   requests.length = 0;
   user = 'first';
   team = 'one';
@@ -92,8 +94,16 @@ beforeEach(async () => {
     }
     if (path.startsWith(DESIGN_API)) {
       requests.push(path);
+      if (failReads && path === designRoutes.project(id)) {
+        if (failReads === 'network') throw new TypeError('Failed to fetch');
+        return Response.json({ error: 'Temporarily unavailable' }, { status: failReads, headers });
+      }
       if (path === designRoutes.write(id)) {
         for (const file of JSON.parse(String(init?.body)).files) stored[file.path] = file.content;
+        if (saving) {
+          await saving.promise;
+          return Response.json({ project: { ...project, revision: 'c'.repeat(64) } }, { headers });
+        }
       }
       const file = path === designRoutes.file(id, 'second.html') ? 'second.html' : 'index.html';
       if (file === 'second.html') await secondRead?.promise;
@@ -351,4 +361,50 @@ it('reports a template that cannot be copied when its recovered action runs insi
     body: { templateId: 'fixture', projectType: 'template', requestId: 'request' },
   }]);
   expect(workspace.error).toBe('TEMPLATE_NOT_COPYABLE');
+});
+
+it.each([
+  ['session check', 503], ['session check', 'network'], ['workspace return', 503], ['workspace return', 'network'],
+] as const)('keeps unsaved Design work when the refresh after a %s fails (%s)', async (change, failure) => {
+  await draft();
+  failReads = failure;
+  if (change === 'session check') {
+    await act(async () => { verifyPrivateSession(true); });
+  } else {
+    await switchTo('two');
+    await switchTo('one');
+  }
+  const notice = () => host.querySelector('[data-testid="design-refresh-failed"]');
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(notice()).not.toBeNull();
+  expectDraft();
+  await click('Retry');
+  expect(notice()).not.toBeNull();
+  failReads = undefined;
+  if (failure === 503) await click('Retry');
+  else await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(notice()).toBeNull();
+  expectDraft();
+  await click('Save version');
+  expect(writes).toMatchObject([{ owner: 'first-one', body: { expectedRevision: revision, files: [{ path: 'index.html', content: text }] } }]);
+});
+
+it.each([403, 404])('closes the Design editor when the project is no longer available (%s)', async status => {
+  await draft();
+  failReads = status;
+  await switchTo('two');
+  await switchTo('one');
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(source()).toBeNull();
+});
+
+it('saves text typed during a save against the version that save created', async () => {
+  await draft();
+  saving = Promise.withResolvers<void>();
+  await click('Save version');
+  await act(async () => { edit(source()!, text + '!'); });
+  await act(async () => { saving!.resolve(); });
+  expect(source()?.value).toBe(text + '!');
+  await click('Save version');
+  expect(writes.at(-1)).toMatchObject({ body: { expectedRevision: 'c'.repeat(64), files: [{ content: text + '!' }] } });
 });

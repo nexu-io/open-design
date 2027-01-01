@@ -798,7 +798,9 @@ function ProjectEditor({
       if (!sameWorkspace()) return;
       setProject(updated);
       setLoadedFile({ ...codeDraft, revision: updated.revision });
-      setCodeDraft(current => current === codeDraft ? null : current);
+      // Text typed while saving is based on the version just saved.
+      setCodeDraft(current => current === codeDraft ? null
+        : current?.path === codeDraft.path ? { ...current, revision: updated.revision } : current);
       setCodeConflict(false);
       await refresh();
       showToast(t('Saved new version'), 'info', 'feedback');
@@ -1002,7 +1004,7 @@ function ProjectEditor({
     effectiveViewMode,
     hasPreviewSource: Boolean(src || srcDoc),
     loading,
-    error,
+    error: project ? null : error,
   });
 
   const captureDesignSnapshot = useCallback(async (signal?: AbortSignal): Promise<string | null> => {
@@ -1345,7 +1347,7 @@ function ProjectEditor({
       <Button size="sm" type="button" variant="secondary" onClick={onBack}>{t('Back to Design Studio')}</Button>
     </div>;
   }
-  if (error || !project) {
+  if (!project) {
     return (
       <div className="om-design-shell" data-embedded={embedded || undefined} style={{ alignItems: 'center', justifyContent: 'center', gap: 12 }}>
         <p>{error || t('Design project not found')}</p>
@@ -1816,6 +1818,12 @@ function ProjectEditor({
             </Popover.Root>
           </div>
         </header>
+      )}
+      {error && (
+        <div className="om-design-banner" role="status" data-testid="design-refresh-failed">
+          <span>{error}</span>
+          <Button type="button" size="xs" variant="secondary" disabled={!inWorkspace} onClick={() => void refresh()}>{t('Retry')}</Button>
+        </div>
       )}
 
       {exported && (
