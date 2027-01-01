@@ -203,14 +203,15 @@ export async function resumePicture(jobId: string, options: { signal?: AbortSign
 
 async function finishJob(first: GenerationJob, startedAt: number, signal?: AbortSignal, submission?: ChatSubmission): Promise<DrawnPicture> {
   let job = first;
-  if (signal?.aborted) throw new HeroDrawError('cancelled');
+  // Stop can race either response. Keep the accepted job or picture for the next theme attempt.
   while (job.state === 'queued' || job.state === 'running') {
+    if (signal?.aborted) throw new HeroDrawError('cancelled', undefined, false, undefined, undefined, job.id);
     if (Date.now() - startedAt > HERO_DRAW_TIMEOUT_MS) throw new HeroDrawError('timeout', undefined, false, undefined, undefined, job.id);
     try {
       await sleep(POLL_MS, signal);
-    } catch (error) {
+    } catch {
       void assetRequest({ action: 'cancel', jobId: job.id }).catch(() => undefined);
-      throw error;
+      throw new HeroDrawError('cancelled', undefined, false, undefined, undefined, job.id);
     }
     try {
       job = (await assetRequest<{ job: GenerationJob }>({
@@ -221,7 +222,6 @@ async function finishJob(first: GenerationJob, startedAt: number, signal?: Abort
       // submitting another one.
       throw new HeroDrawError('failed', error instanceof Error ? error.message : undefined, false, undefined, undefined, job.id);
     }
-    if (signal?.aborted) throw new HeroDrawError('cancelled');
   }
   // A job cancelled after its picture was made but before it was saved still holds the picture: save it, do not redraw.
   if (job.state === 'cancelled' && job.savePending) throw new HeroDrawError('failed', job.error, false, undefined, job.id);
@@ -232,6 +232,7 @@ async function finishJob(first: GenerationJob, startedAt: number, signal?: Abort
   const saved = job.libraryAssets?.[0];
   if (!saved) throw new HeroDrawError('unreadable');
   const ref = { assetId: saved.assetId, versionId: saved.versionId };
+  if (signal?.aborted) throw new HeroDrawError('cancelled', undefined, false, ref);
   // The picture exists (and was charged): any failure reading it back keeps its reference, so a retry reads it again.
   try {
     const response = await gameFetch(assetMediaUrl(saved.assetId, saved.versionId));

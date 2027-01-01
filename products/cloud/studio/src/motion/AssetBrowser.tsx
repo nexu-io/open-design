@@ -3,7 +3,7 @@ import './assetsLibraryPolish.css';
 import { Button } from 'open-design-ui/button';
 import { Popover } from '@base-ui/react/popover';
 import { CreationEmblem, creationKinds } from './AssetCreationVisuals';
-import { Children, useCallback, useEffect, useMemo, useRef, useState, type RefObject, type ReactNode } from 'react';
+import { Children, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type RefObject, type ReactNode } from 'react';
 import {
   assetVersion,
   type AssetReference,
@@ -25,7 +25,7 @@ import { POPUP_LAYER } from '../components/ui/Menu';
 import { Select } from '../components/ui/Select';
 import { SettingsDialog } from './settingsPrimitives';
 import { useCloudDisklessMode, useIsKnownCloudGuest } from '../utils/cloudRuntime';
-import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateCacheEpoch, subscribePrivateCacheInvalidation, subscribePrivateStorageInvalidation } from './swrCache';
 import { assetRequest } from './assetClient';
 import { newTrackingId } from './reporting';
 import { trackV2SearchFinished } from './trackingV2';
@@ -599,7 +599,12 @@ export function AssetBrowserContent({
     </div>
   </section>;
 }
-export function AssetPicker({
+export function AssetPicker(props: ComponentProps<typeof WorkspaceAssetPicker>) {
+  const ownerEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateAccountLeaveEpoch, () => 0);
+  return <WorkspaceAssetPicker key={ownerEpoch} {...props} />;
+}
+
+function WorkspaceAssetPicker({
   sidebarAnchor,
   dockAnchor,
   onClose,

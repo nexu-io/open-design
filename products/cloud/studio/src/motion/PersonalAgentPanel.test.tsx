@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { act, Activity } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { safeLocalStorage } from '../utils/safeStorage';
@@ -20,7 +20,7 @@ import {
 import { setNativeValue, jsonResponse, flushMicrotasks } from './personalAgent.test-utils';
 import { bindChatAccount } from './chatOwner';
 import { PersonalAgentPanel, preloadPersonalAgentDrawer } from './PersonalAgentPanel';
-import { clearPrivateSwrCache, dispatchPrivateAccountChanged, setPrivateSwrIdentity } from './swrCache';
+import { beginPrivateOwnerVerification, clearPrivateSwrCache, dispatchPrivateAccountChanged, setPrivateSwrIdentity } from './swrCache';
 import { configureTrackingV2, flushTrackingV2, resetTrackingV2ForTests } from './trackingV2';
 import {
   initBrowserObservability,
@@ -1494,7 +1494,7 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
     ]);
   });
 
-  it('clears stale Odi state and reloads fresh workspace data immediately on workspace switch (OPEND-9153)', async () => {
+  it.each([false, true])('clears stale Odi state and reloads fresh workspace data on workspace switch (hidden=%s, OPEND-9153)', async hidden => {
     let activeWorkspaceId = 'ws_alpha';
     const snapAlpha = makeSnapshot();
     snapAlpha.profile.name = 'Alpha Odi';
@@ -1527,13 +1527,14 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
       vi.fn(async () => jsonResponse(activeWorkspaceId === 'ws_alpha' ? snapAlpha : snapBeta)),
     );
 
-    await act(async () => {
-      root.render(
+    const show = (mode: 'visible' | 'hidden') => act(async () => root.render(
+      <Activity mode={mode}>
         <I18nProvider initialLocale="zh-CN">
           <PersonalAgentPanel />
-        </I18nProvider>,
-      );
-    });
+        </I18nProvider>
+      </Activity>,
+    ));
+    await show('visible');
     await flushMicrotasks();
     expect(container.textContent).toContain('Alpha workspace greeting from Odi.');
 
@@ -1545,11 +1546,16 @@ describe('PersonalAgentPanel pure-cloud UI and locale forwarding', () => {
     await flushMicrotasks();
     expect(container.querySelector('.om-pa-drawer-tab')).not.toBeNull();
 
+    if (hidden) {
+      await act(async () => beginPrivateOwnerVerification());
+      await show('hidden');
+    }
     activeWorkspaceId = 'ws_beta';
     await act(async () => {
       setPrivateSwrIdentity({ userId: 'user_1', workspaceId: 'ws_beta' });
       dispatchPrivateAccountChanged(false);
     });
+    if (hidden) await show('visible');
     await flushMicrotasks();
 
     expect(container.textContent).toContain('Beta workspace clean slate.');

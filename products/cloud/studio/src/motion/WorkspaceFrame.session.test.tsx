@@ -10,8 +10,9 @@ import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRunt
 import { acceptVerifiedSession, resetAccountSummaryCacheForTest } from './AccountSettings';
 import { AgentMcpTokensCard } from './AgentMcpTokensCard';
 import { clearAuthPendingDraft, readAuthPendingDraft, saveAuthPendingDraft } from './authRecoveryStore';
+import { clearPrivateAccountStorage, PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
 import { installPrivateSession, verifyPrivateSession } from './privateSession';
-import { beginPrivateOwnerVerification, clearPrivateSwrCache, getPrivateSwrIdentity } from './swrCache';
+import { beginPrivateOwnerVerification, checkMissedLogout, clearPrivateSwrCache, getPrivateSwrIdentity, setPrivateSwrIdentity } from './swrCache';
 import { WorkspaceFrame, useWorkspaceChrome } from './WorkspaceFrame';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -19,8 +20,8 @@ const id = '22222222-2222-4222-8222-222222222222';
 const revision = 'b'.repeat(64);
 const project = {
   id, title: 'Team project', scenario: 'prototype', entry: 'index.html', revision, openComments: 0,
-  versionId: 'v1', versionLabel: 'v1', files: [{ path: 'index.html', size: 12, sha256: revision, kind: 'html' }],
-  previewUrl: designRoutes.raw(id, 'index.html'),
+  versionId: 'v1', versionLabel: 'v1', previewUrl: designRoutes.raw(id, 'index.html'),
+  files: ['index.html', 'second.html'].map(path => ({ path, size: 12, sha256: revision, kind: 'html' })),
 };
 
 let workspace: ReturnType<typeof useWorkspaceChrome>['workspace'];
@@ -35,7 +36,10 @@ vi.mock('../router/RouteViewport', () => ({
   },
 }));
 
-const writes: { path: string; owner: string | null; body: Record<string, unknown> }[] = [];
+const requests: string[] = [];
+let stored: Record<string, string>;
+let secondRead: PromiseWithResolvers<void> | undefined;
+const writes: { path: string; owner: string | null; scope: string | null; body: Record<string, unknown> }[] = [];
 let user: string, team: string, expireAt: string;
 let expired: boolean;
 let root: ReturnType<typeof createRoot>;
@@ -43,10 +47,21 @@ let dispose: () => void;
 const head = document.head.innerHTML;
 const url = location.href;
 const host = document.createElement('div');
+const frameFetch = window.happyDOM.settings.fetch;
+const interceptor = frameFetch.interceptor;
 const button = (label: string) => [...host.querySelectorAll('button')].find(b => b.textContent.trim() === label);
 const click = (label: string) => act(async () => button(label)!.click());
+const source = () => host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Source editor"]');
+const title = () => host.querySelector<HTMLInputElement>('input[aria-label="Project title"]')!;
+const text = 'x'.repeat(4096);
 
 beforeEach(async () => {
+  vi.useFakeTimers();
+  frameFetch.interceptor = { beforeAsyncRequest: async ({ window: frame }) => new frame.Response('<!doctype html>') };
+  localStorage.clear();
+  stored = { 'index.html': 'FIRST', 'second.html': 'SECOND' };
+  secondRead = undefined;
+  requests.length = 0;
   user = 'first';
   team = 'one';
   expired = editing = false;
@@ -60,13 +75,13 @@ beforeEach(async () => {
     const path = new URL(String(input), location.href).pathname;
     const headers = { 'X-Studio-Owner': user + '-' + team };
     const denied = () => Response.json({ errorCode: 'auth_required', sessionExpired: true }, { status: 401 });
-    if (path === '/auth/me' || path.endsWith('/account/summary')) return expired ? denied()
+    if (path === '/auth/me' || path === '/auth/session' || path.endsWith('/account/summary')) return expired ? denied()
       : Response.json({ authenticated: true, user: { id: user }, activeWorkspace: { id: team } }, { headers });
     if (path === MCP_STATUS_API) return Response.json({ publicEndpoint: '/mcp', tokens: [{ id: team, label: team + ' client' }] });
     if (path === MCP_TOKENS_API) return Response.json({ summary: { id: 'fixture' }, configs: { streamableHttpJson: 'fixture-json', claudeCli: 'fixture-cli' } });
     if (init?.method && init.method !== 'GET' && /^\/motion-api\/(projects|sessions|design)\b/.test(path)) {
       const body = JSON.parse(String(init.body));
-      writes.push({ path, owner: new Headers(init.headers).get('X-Studio-Owner'), body });
+      writes.push({ path, scope: getPrivateSwrIdentity(), owner: new Headers(init.headers).get('X-Studio-Owner'), body });
       if (path === expireAt) {
         expired = true;
         return denied();
@@ -75,7 +90,16 @@ beforeEach(async () => {
         return Response.json({ error: 'TEMPLATE_NOT_COPYABLE' }, { status: 400 });
       }
     }
-    if (path.startsWith(DESIGN_API)) return Response.json({ project, versions: [], editors: [], comments: [], content: 'Original' }, { headers });
+    if (path.startsWith(DESIGN_API)) {
+      requests.push(path);
+      if (path === designRoutes.write(id)) {
+        for (const file of JSON.parse(String(init?.body)).files) stored[file.path] = file.content;
+      }
+      const file = path === designRoutes.file(id, 'second.html') ? 'second.html' : 'index.html';
+      if (file === 'second.html') await secondRead?.promise;
+      return Response.json({ project, versions: [], editors: [], comments: [], revision, versionId: 'v1', openComments: 0,
+        path: file, content: stored[file] }, { headers });
+    }
     return Response.json({ projects: [], projectId: id, revision, sessionId: 'created' });
   });
   dispose = installPrivateSession(acceptVerifiedSession);
@@ -101,7 +125,10 @@ afterEach(() => {
   setCachedCloudDisklessMode(null);
   document.head.innerHTML = head;
   history.replaceState(null, '', url);
+  setCloudAuthHint(null);
+  frameFetch.interceptor = interceptor;
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 function edit(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
@@ -109,25 +136,31 @@ function edit(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
   field.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-it('keeps unsaved Design work and the one-time copy control only within the same account', async () => {
+async function openCode() {
   editing = true;
   await mount();
-  await click('Issue MCP token');
   await click('Code');
+}
+
+async function draft() {
+  await openCode();
+  await click('Issue MCP token');
   await click('Edit source');
-  const source = () => host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Source editor"]');
-  const title = () => host.querySelector<HTMLInputElement>('input[aria-label="Project title"]')!;
-  const text = 'x'.repeat(4096);
   await act(async () => {
     edit(source()!, text);
     edit(title(), 'Unpublished');
   });
-  const expectDraft = () => {
-    expect(source()?.value).toBe(text);
-    expect(title().value).toBe('Unpublished');
-    expect(button('Copy MCP JSON')).toBeDefined();
-  };
   expectDraft();
+}
+
+function expectDraft() {
+  expect(source()?.value).toBe(text);
+  expect(title().value).toBe('Unpublished');
+  expect(button('Copy MCP JSON')).toBeDefined();
+}
+
+it('keeps unsaved Design work and the one-time copy control only within the same account', async () => {
+  await draft();
   await act(async () => { beginPrivateOwnerVerification(); });
   expect(host.querySelector<HTMLElement>('[data-design-editor]')!.style.display).toBe('none');
   team = 'two';
@@ -149,6 +182,119 @@ it('keeps unsaved Design work and the one-time copy control only within the same
   expect(source()).toBeNull();
   expect(title().value).toBe(project.title);
   expect(button('Copy MCP JSON')).toBeUndefined();
+});
+
+async function switchTo(workspaceId: string) {
+  await act(async () => { beginPrivateOwnerVerification(); });
+  team = workspaceId;
+  await act(async () => { verifyPrivateSession(true); });
+}
+
+// The other tab purges shared storage while this tab cannot receive storage events.
+function missedSwitch(workspaceId: string) {
+  team = workspaceId;
+  localStorage.setItem(PRIVATE_SCOPE_STORAGE_KEY, user + ':' + team);
+  clearPrivateAccountStorage(localStorage, true, false);
+}
+
+it.each(['local', 'remote', 'missed', 'missed round trip'])('keeps Design work and the one-time copy control across a %s workspace switch', async change => {
+  await draft();
+  requests.length = 0;
+  if (change === 'local') await switchTo('two');
+  else {
+    missedSwitch('two');
+    if (change === 'missed round trip') missedSwitch('one');
+    await act(async () => {
+      if (change === 'remote') {
+        window.dispatchEvent(new StorageEvent('storage', { key: PRIVATE_SCOPE_STORAGE_KEY, oldValue: 'first:one', newValue: 'first:two' }));
+      } else window.dispatchEvent(new Event('pageshow'));
+    });
+  }
+  expectDraft();
+  if (team === 'two') {
+    expect(host.textContent).toContain('two client');
+    await act(async () => { title().focus(); title().blur(); });
+    await click('Save version');
+    await act(() => vi.advanceTimersByTimeAsync(11000));
+    expect(requests).toEqual([]);
+    await switchTo('one');
+    expectDraft();
+  }
+  await click('Save version');
+  expect(writes).toMatchObject([{ owner: 'first-one', scope: 'first:one', body: { expectedRevision: revision, files: [{ path: 'index.html', content: text }] } }]);
+});
+
+it.each(['account', 'sign-out', 'missed sign-out', 'missed sign-out then switch', 'unknown revision', 'removed revision', 'unmarked switch'])('retires Design work and one-time results on %s', async change => {
+  await draft();
+  if (change === 'removed revision') await switchTo('two');
+  await act(async () => {
+    if (change === 'account') user = 'other';
+    if (change === 'sign-out') setPrivateSwrIdentity(null, true);
+    if (change.startsWith('missed sign-out')) clearPrivateAccountStorage(localStorage, true);
+    if (change === 'missed sign-out then switch') missedSwitch('two');
+    if (change === 'removed revision') localStorage.removeItem(STUDIO_LOGOUT_REVISION);
+    if (change === 'unmarked switch') {
+      team = 'two';
+      localStorage.setItem(PRIVATE_SCOPE_STORAGE_KEY, 'first:two');
+    }
+    if (change === 'unknown revision') localStorage.setItem(STUDIO_LOGOUT_REVISION, 'unknown');
+    if (change === 'account' || change === 'sign-out') verifyPrivateSession(true);
+    else checkMissedLogout();
+  });
+  expect(source()).toBeNull();
+  expect(title().value).toBe(project.title);
+  expect(button('Copy MCP JSON')).toBeUndefined();
+});
+
+it('waits for session verification when the cached workspace returns before the tab owner', async () => {
+  await draft();
+  await switchTo('two');
+  await act(async () => { setPrivateSwrIdentity({ userId: user, workspaceId: 'one' }); });
+  await click('Save version');
+  expect(writes).toEqual([]);
+  expectDraft();
+  await switchTo('one');
+  await click('Save version');
+  expect(writes).toMatchObject([{ owner: 'first-one', scope: 'first:one', body: { files: [{ content: text }] } }]);
+});
+
+it('never writes the first file into the second after an edit attempt in another workspace', async () => {
+  await openCode();
+  expect(host.textContent).toContain('FIRST');
+  await switchTo('two');
+  await click('second.html');
+  await click('Edit source');
+  const field = source();
+  if (field) await act(async () => edit(field, field.value + '!'));
+  await switchTo('one');
+  if (!field) {
+    await click('Edit source');
+    await act(async () => edit(source()!, source()!.value + '!'));
+  }
+  await click('Save version');
+  expect(stored).toEqual({ 'index.html': 'FIRST', 'second.html': 'SECOND!' });
+});
+
+it.each([false, true])('requires the selected file’s own source before editing and saving it (switch=%s)', async switching => {
+  await openCode();
+  expect(host.textContent).toContain('FIRST');
+  secondRead = Promise.withResolvers<void>();
+  if (switching) await switchTo('two');
+  await click('second.html');
+  if (switching) {
+    await click('Edit source');
+    expect(source()).toBeNull();
+    await switchTo('one');
+  }
+  await click('Edit source');
+  expect(source()).toBeNull();
+  await act(async () => secondRead!.resolve());
+  await click('Edit source');
+  expect(source()?.value).toBe('SECOND');
+  await act(async () => edit(source()!, source()!.value + '!'));
+  await click('Save version');
+  expect(writes).toMatchObject([{ owner: 'first-one', scope: 'first:one', body: { expectedRevision: revision, files: [{ path: 'second.html', content: 'SECOND!' }] } }]);
+  expect(stored).toEqual({ 'index.html': 'FIRST', 'second.html': 'SECOND!' });
 });
 
 it.each([

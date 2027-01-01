@@ -6,6 +6,7 @@ import { I18nProvider } from '../i18n/I18n';
 import { getRemixState, resetGameSkinsForTest } from '../motion/game/gameSkins';
 import { beginPrivateOwnerVerification, isVerifyingPrivateOwner, setPrivateSwrIdentity } from '../motion/swrCache';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { GameRemixHost } from './GameRemixHost';
 import { ArtifactBrowserPane } from './ArtifactBrowserPane';
 
 // Keep the real drawing and job recovery paths. Only replace bitmap processing in happy-dom.
@@ -52,16 +53,18 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function render(gameId = 'gold-miner', hidden = isVerifyingPrivateOwner()) {
+function render(gameId = 'gold-miner', hidden = isVerifyingPrivateOwner(), host = 'ArtifactBrowserPane') {
   const artifact = { id: 'game:' + gameId, projectId: gameId, kind: 'game-project' as const, title: gameId, createdAt: 1, updatedAt: 1 };
   return act(async () => root.render(<I18nProvider initialLocale="en">
     <Activity mode={hidden ? 'hidden' : 'visible'}>
       <div id="editor">
-        <ArtifactBrowserPane studioMode="game" chatId={null} artifacts={[artifact]} activeTabId={artifact.id}
+        {host === 'GameRemixHost'
+          ? <GameRemixHost artifact={artifact} isTrial previewing canRemix reloadKey={0}>{null}</GameRemixHost>
+          : <ArtifactBrowserPane studioMode="game" chatId={null} artifacts={[artifact]} activeTabId={artifact.id}
           openTabIds={[artifact.id]} expanded={false} workspaceItems={[]} onUseGameInAgent={noop}
           onSelectTab={noop} onCloseTab={noop} onNewTab={noop} onOpenWebUrl={noop} onOpenArtifact={noop}
           onOpenResource={noop} onToggleExpand={noop} onClosePane={noop} onAttachArtifact={noop}
-          onOpenInDesignStudio={noop} onOpenInMotionStudio={noop} onOpenInAssets={noop} onOpenInBrandKit={noop} />
+          onOpenInDesignStudio={noop} onOpenInMotionStudio={noop} onOpenInAssets={noop} onOpenInBrandKit={noop} />}
       </div>
     </Activity>
   </I18nProvider>));
@@ -78,7 +81,7 @@ async function generate() {
   await click('generate');
 }
 
-async function unfinishedTheme(failure: 'part' | 'read' | 'save' | 'running', pendingRead?: PromiseWithResolvers<void>) {
+function mockDrawing(third: (action: string) => Promise<Response | undefined>, failRead?: () => Promise<void>) {
   const generated: { requestId: string; prompt: string; references?: unknown[] }[] = [];
   const recovery: string[] = [];
   let reads = 0;
@@ -93,24 +96,34 @@ async function unfinishedTheme(failure: 'part' | 'read' | 'save' | 'running', pe
       if (args.action === 'generate') generated.push(args);
       else recovery.push(args.action + ':' + args.jobId);
       const id = args.jobId ?? 'job-' + generated.length;
-      if (id === 'job-3' && args.action === 'generate') {
-        if (failure === 'running') return Response.json({ job: { id, state: 'running' } });
-        if (failure !== 'read') return Response.json({ job: { id, state: 'failed', savePending: failure === 'save' } });
+      if (id === 'job-3') {
+        const response = await third(args.action);
+        if (response) return response;
       }
-      if (args.action === 'status' && recovery.length === 1) throw new TypeError('offline');
       return Response.json({ job: { id, state: 'completed', libraryAssets: [{ assetId: id, versionId: 'v1' }] } });
     }
-    if (path.includes('/assets/job-3/') && ++reads === 1 && failure === 'read') {
-      await pendingRead?.promise;
+    if (path.includes('/assets/job-3/') && ++reads === 1 && failRead) {
+      await failRead();
       return new Response(null, { status: 503 });
     }
     return Response.json({});
   });
+  const ids = () => new Set(generated.map(call => call.requestId));
+  return { ids, generated, recovery, reads: () => reads };
+}
+
+async function unfinishedTheme(failure: 'part' | 'read' | 'save' | 'running', pendingRead?: PromiseWithResolvers<void>) {
+  const batch = mockDrawing(async action => {
+    if (action === 'generate') {
+      if (failure === 'running') return Response.json({ job: { id: 'job-3', state: 'running' } });
+      if (failure !== 'read') return Response.json({ job: { id: 'job-3', state: 'failed', savePending: failure === 'save' } });
+    }
+    if (action === 'status' && batch.recovery.length === 1) throw new TypeError('offline');
+  }, failure === 'read' ? async () => pendingRead?.promise : undefined);
   await render();
   await generate();
   if (failure === 'running') await act(() => vi.advanceTimersByTimeAsync(1500));
-  const ids = () => new Set(generated.map(call => call.requestId));
-  expect(ids().size).toBe(3);
+  expect(batch.ids().size).toBe(3);
   await click('ai-close');
   if (pendingRead) {
     await hideForVerification();
@@ -119,7 +132,7 @@ async function unfinishedTheme(failure: 'part' | 'read' | 'save' | 'running', pe
     await render();
   }
   expect(theme('failed-inline')?.textContent).toContain('2 of 3 pictures are drawn and kept');
-  return { ids, generated, recovery, reads: () => reads };
+  return batch;
 }
 
 async function hideForVerification() {
@@ -185,3 +198,36 @@ it('omits Retry when leaving the page has discarded the batch', async () => {
   expect(theme('retry-popover')).toBeNull();
   expect(batch.ids().size).toBe(3);
 });
+
+for (const host of ['ArtifactBrowserPane', 'GameRemixHost']) {
+  for (const action of ['generate', 'status']) {
+    it.each(['completed', 'save-pending', 'running', 'cancelled'])(
+      host + ' recovers a %s picture after Stop during ' + action, async state => {
+        const response = Promise.withResolvers<void>();
+        const id = 'job-3';
+        let waiting = false;
+        const batch = mockDrawing(async request => {
+          if (request !== action) return request === 'generate' ? Response.json({ job: { id, state: 'running' } }) : undefined;
+          if (waiting) return;
+          waiting = true;
+          await response.promise;
+          if (state === 'save-pending') return Response.json({ job: { id, state: 'failed', savePending: true } });
+          if (state !== 'completed') return Response.json({ job: { id, state } });
+        });
+        await render('gold-miner', false, host);
+        await generate();
+        if (action === 'status') await act(() => vi.advanceTimersByTimeAsync(1500));
+        expect(waiting).toBe(true);
+        await click('cancel');
+        await act(async () => response.resolve());
+        expect(theme('drawn')).toBeNull();
+        expect((theme('prompt') as HTMLInputElement).value).toBe(prompt);
+        await click('generate');
+        expect(batch.ids().size).toBe(state === 'cancelled' ? 4 : 3);
+        if (state === 'save-pending') expect(batch.recovery.at(-1)).toBe('retry_save:job-3');
+        if (state === 'running') expect(batch.recovery.filter(call => call === 'status:job-3')).toHaveLength(action === 'status' ? 2 : 1);
+        expect(Object.values(getRemixState().aiThemes)).toMatchObject([{ prompt }]);
+      },
+    );
+  }
+}

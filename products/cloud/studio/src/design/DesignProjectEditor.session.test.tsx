@@ -30,7 +30,7 @@ it('ignores a save body decoded after confirmed logout even if the headers arriv
   vi.stubGlobal('fetch', async (path: string) => {
     if (path === '/auth/me') return Response.json({ errorCode: 'auth_required' }, { status: 401 });
     if (path === designRoutes.write(id)) return saved;
-    return Response.json({ project, versions: [], editors: [], comments: [], content: '<h1>A</h1>' }, { headers });
+    return Response.json({ project, versions: [], editors: [], comments: [], path: project.entry, revision, content: '<h1>A</h1>' }, { headers });
   });
   const dispose = installPrivateSession(vi.fn());
   const host = document.body.appendChild(document.createElement('div'));

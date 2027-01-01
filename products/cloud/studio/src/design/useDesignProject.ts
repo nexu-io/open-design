@@ -1,9 +1,10 @@
-import { getPrivateAccountLeaveEpoch, getPrivateSwrIdentity, isCurrentPrivateAccount, subscribePrivateStorageInvalidation, verifiedPrivateScope } from '../motion/swrCache';
-import { isCurrentPrivateView, isVerifiedPrivateWorkspace, privateSessionEnabled, readPrivateView, subscribePrivateView } from '../motion/privateSession';
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { DesignComment, DesignEditorApp, DesignProjectDetail, DesignVersion } from '../../../shared/design-project';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { isDeferredP2Error } from '../motion/p2Deferred';
+import { isCurrentPrivateView, isVerifiedPrivateWorkspace, privateSessionEnabled, readPrivateView, subscribePrivateView } from '../motion/privateSession';
+import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, getPrivateUserLeaveEpoch, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, verifiedPrivateScope } from '../motion/swrCache';
+import { isKnownCloudGuest, useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import { designClient } from './designClient';
 
 export type DesignProjectState = {
@@ -32,23 +33,28 @@ const PREVIEW_ADDRESS_REFRESH_MS = 30 * 60_000;
 
 export function useDesignProject(projectId: string): DesignProjectState {
   const view = useSyncExternalStore(subscribePrivateView, readPrivateView);
-  const { guest } = view;
+  const guest = useIsKnownCloudGuest() || view.guest;
   const epoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateAccountLeaveEpoch);
-  const origin = useRef({ view, epoch, scope: getPrivateSwrIdentity() });
-  // The first project response can bind a cold tab. A later workspace cannot adopt its edits.
+  const checking = useSyncExternalStore(subscribePrivateSwrIdentity, isVerifyingPrivateOwner);
+  const scope = useSyncExternalStore(subscribePrivateSwrIdentity, getPrivateSwrIdentity);
+  // A new editor can mount under a cover while the view still carries the previous label.
+  const visibleView = checking || view.masked ? undefined : view;
+  const origin = useRef({ view: visibleView, epoch, scope, userEpoch: getPrivateUserLeaveEpoch() });
+  // Allow a cold tab to bind once. After leaving, only a verified return can resume this project.
   if (epoch === origin.current.epoch) {
-    if (origin.current.view.owner === undefined) origin.current.view = view;
-    origin.current.scope ??= getPrivateSwrIdentity();
+    if (origin.current.view?.owner === undefined) origin.current.view = visibleView;
+    origin.current.scope ??= scope;
   }
   const sameWorkspace = useCallback(() => {
     const start = origin.current;
-    const current = getPrivateAccountLeaveEpoch();
-    if (readPrivateView().masked || !isCurrentPrivateView(start.view) || !isCurrentPrivateAccount(current)) return false;
-    if (start.epoch === current) return true;
-    return privateSessionEnabled() ? !!start.view.owner && isVerifiedPrivateWorkspace()
-      : !!start.scope && start.scope === verifiedPrivateScope();
+    if (!start.view || readPrivateView().masked || !isCurrentPrivateView(start.view)) return false;
+    if (start.userEpoch !== getPrivateUserLeaveEpoch() || isKnownCloudGuest()
+      || !isCurrentPrivateStorageEpoch(getPrivateStorageEpoch())) return false;
+    if (start.epoch === getPrivateAccountLeaveEpoch()) return !start.scope || start.scope === getPrivateSwrIdentity();
+    return !!start.scope && start.scope === verifiedPrivateScope()
+      && (!privateSessionEnabled() || (!!start.view.owner && isVerifiedPrivateWorkspace()));
   }, []);
-  const active = sameWorkspace();
+  const active = !guest && !checking && sameWorkspace();
   const [project, setProject] = useState<DesignProjectDetail | null>(null);
   const [versions, setVersions] = useState<DesignVersion[]>([]);
   const [comments, setComments] = useState<DesignComment[]>([]);
@@ -63,7 +69,6 @@ export function useDesignProject(projectId: string): DesignProjectState {
   const previewIssuedAtRef = useRef<number | null>(null);
 
   const applyProject = useCallback((next: DesignProjectDetail) => {
-    // A save can finish decoding after logout, even with previously accepted headers.
     if (!sameWorkspace()) return;
     revRef.current = next.revision;
     versionRef.current = next.versionId;

@@ -1,7 +1,7 @@
 import { OdiGuestLoginModal } from './personal-agent/OdiGuestLoginModal';
 import { type DrawerIntent, type GuestSettings, useOdiGuestLogin } from './personal-agent/useOdiGuestLogin';
 import { RouteBriefsContext, useUnsentContent, type OdiDraft, type RouteBriefs } from './unsentContent';
-import { Suspense, useCallback, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useCallback, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { recordPerformanceMetric } from '../../../packages/observability/browser';
 import type { ChannelPlatform, ChannelSummary } from '../../../shared/channels';
 import {
@@ -21,9 +21,11 @@ import { gatewayRequest, type CloudApiError, type GatewayRequestOptions } from '
 import { isOdSilentSignInPending } from './odSilentSignIn';
 import { trackV2ElementClicked } from './trackingV2';
 import {
+  getPrivateAccountLeaveEpoch,
   getPrivateSwrIdentity,
   isPrivateAccountSignOutDispatch,
   subscribePrivateAccountChanged,
+  subscribePrivateStorageInvalidation,
   subscribePrivateSwrIdentity,
 } from './swrCache';
 import { OdiMaterialProvider } from './personal-agent/OdiMaterial';
@@ -66,7 +68,8 @@ export type PersonalAgentPanelProps = {
 };
 
 export function PersonalAgentPanel(props: PersonalAgentPanelProps = {}) {
-  return <OdiMaterialProvider><PersonalAgentContent {...props} /></OdiMaterialProvider>;
+  const ownerEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateAccountLeaveEpoch, () => 0);
+  return <OdiMaterialProvider key={ownerEpoch}><PersonalAgentContent {...props} /></OdiMaterialProvider>;
 }
 
 function PersonalAgentContent({

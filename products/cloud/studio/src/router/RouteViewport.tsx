@@ -24,6 +24,7 @@ import type { McpEntry } from '../motion/pageTracking';
 import { SettingsSurfaceBoundary } from '../motion/SettingsSurfaceBoundary';
 import type { SkillParameters } from '../motion/skillCatalog';
 import type { SoundTabId } from '../motion/soundTabs';
+import { privateSessionEnabled } from '../motion/privateSession';
 import { getPrivateAccountLeaveEpoch } from '../motion/swrCache';
 import { queueSuperAgentHandoff } from '../motion/superAgentHandoff';
 import {
@@ -481,7 +482,8 @@ export function RouteViewport({
         <div className={`om-assets-host om-scenario-host${designWorkflowEntry ? '' : ' om-route-surface'}`} style={{ padding: 0 }}>
           <RouteSurface surface="scenario">
             <LazyScenarioWorkspace
-              key={`${page.scenario}:${designWorkflowEntry}`}
+              // Only the session guard can verify a return to a retained workflow's owner.
+              key={`${page.scenario}:${designWorkflowEntry}:${privateSessionEnabled() ? 0 : assetLibraryEpoch}`}
               scenarioId={page.scenario}
               designEntry={designWorkflowEntry}
               runId={page.scenarioRun}
