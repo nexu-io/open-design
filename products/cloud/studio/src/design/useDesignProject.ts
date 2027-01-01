@@ -17,6 +17,8 @@ export type DesignProjectState = {
   error: string | null;
   deferred: boolean;
   active: boolean;
+  /** Another workspace is open. Account checks and sign-in have their own covers. */
+  elsewhere: boolean;
   sameWorkspace: () => boolean;
   refresh: () => Promise<void>;
   setProject: (next: DesignProjectDetail) => void;
@@ -55,6 +57,7 @@ export function useDesignProject(projectId: string): DesignProjectState {
       && (!privateSessionEnabled() || (!!start.view.owner && isVerifiedPrivateWorkspace()));
   }, []);
   const active = !guest && !checking && sameWorkspace();
+  const elsewhere = !active && !guest && !checking && !view.masked;
   const [project, setProject] = useState<DesignProjectDetail | null>(null);
   const [versions, setVersions] = useState<DesignVersion[]>([]);
   const [comments, setComments] = useState<DesignComment[]>([]);
@@ -130,7 +133,7 @@ export function useDesignProject(projectId: string): DesignProjectState {
 
   return {
     project, versions, currentVersionId: project?.versionId ?? null, comments, editors, loading, error, deferred,
-    active, sameWorkspace, refresh: () => loadAll(true),
+    active, elsewhere, sameWorkspace, refresh: () => loadAll(true),
     setProject: applyProject,
     setComments: next => { if (sameWorkspace()) setComments(next); },
   };

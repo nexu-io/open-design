@@ -195,6 +195,7 @@ it('keeps unsaved Design work and the one-time copy control only within the same
   await draft();
   await act(async () => { beginPrivateOwnerVerification(); });
   expect(host.querySelector<HTMLElement>('[data-design-editor]')!.style.display).toBe('none');
+  expect(host.textContent).not.toContain('Project not in current workspace');
   team = 'two';
   await act(async () => { verifyPrivateSession(true); });
   expect(host.textContent).toContain('two client');

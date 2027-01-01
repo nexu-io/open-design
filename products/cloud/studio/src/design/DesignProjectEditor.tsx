@@ -362,7 +362,7 @@ function ProjectEditor({
   const { info: integrationInfo } = useIntegrationInfo();
   const promptOptions = { integration: integrationInfo, language: locale !== 'en' ? locale : null };
   const toast = useToast();
-  const { project, versions, currentVersionId, comments, editors, loading, error, deferred, active: inWorkspace, sameWorkspace, refresh, setProject, setComments } = useDesignProject(projectId);
+  const { project, versions, currentVersionId, comments, editors, loading, error, deferred, active: inWorkspace, elsewhere, sameWorkspace, refresh, setProject, setComments } = useDesignProject(projectId);
 
   const [titleDraft, setTitleDraft] = useState('');
   const [visibilityBusy, setVisibilityBusy] = useState(false);
@@ -2598,12 +2598,12 @@ function ProjectEditor({
     </div>
   );
   return <>
-    {!inWorkspace && <div className="motion-route-skeleton" role="status">
+    {elsewhere && <div className="motion-route-skeleton" role="status">
       <div className="om-recovery-content">
         <p>{t('Project not in current workspace')}</p>
         <Button size="sm" type="button" variant="secondary" onClick={onBack}>{t('Back to Design Studio')}</Button>
       </div>
     </div>}
-    <Activity mode={inWorkspace ? 'visible' : 'hidden'}>{editor}</Activity>
+    <Activity mode={elsewhere ? 'hidden' : 'visible'}>{editor}</Activity>
   </>;
 }
