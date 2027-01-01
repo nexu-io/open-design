@@ -338,7 +338,7 @@ using `Authorization: Bearer <OD_API_TOKEN>`.
 
 The Sealos App Store template runs the published OpenDesign Docker image with persistent workspace storage and Basic Auth on the public proxy. For custom public or shared Docker deployments, follow the reverse-proxy and `OPEN_DESIGN_ALLOWED_ORIGINS` guidance in [`deploy/README.md`](deploy/README.md#local-compose).
 
-### 🧑‍💻 Run from source
+### 💻 Run from source
 
 ```bash
 git clone https://github.com/nexu-io/open-design.git

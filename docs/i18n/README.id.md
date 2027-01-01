@@ -330,7 +330,7 @@ memakai `Authorization: Bearer <OD_API_TOKEN>`.
 
 Template Sealos App Store menjalankan image Docker OpenDesign yang dipublikasikan dengan penyimpanan workspace persisten dan Basic Auth pada proxy publik. Untuk deployment Docker publik atau bersama yang kustom, ikuti panduan reverse-proxy dan `OPEN_DESIGN_ALLOWED_ORIGINS` di [`deploy/README.md`](../../deploy/README.md#local-compose).
 
-### 🧑‍💻 Jalankan dari source
+### 💻 Jalankan dari source
 
 ```bash
 git clone https://github.com/nexu-io/open-design.git
