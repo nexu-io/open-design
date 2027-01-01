@@ -9,9 +9,9 @@ import { I18nProvider } from '../i18n/I18n';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { acceptVerifiedSession, resetAccountSummaryCacheForTest } from './AccountSettings';
 import { AgentMcpTokensCard } from './AgentMcpTokensCard';
-import { clearAuthPendingDraft, readAuthPendingDraft } from './authRecoveryStore';
+import { clearAuthPendingDraft, readAuthPendingDraft, saveAuthPendingDraft } from './authRecoveryStore';
 import { installPrivateSession, verifyPrivateSession } from './privateSession';
-import { beginPrivateOwnerVerification, clearPrivateSwrCache } from './swrCache';
+import { beginPrivateOwnerVerification, clearPrivateSwrCache, getPrivateSwrIdentity } from './swrCache';
 import { WorkspaceFrame, useWorkspaceChrome } from './WorkspaceFrame';
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -83,10 +83,10 @@ beforeEach(async () => {
   await act(async () => { verifyPrivateSession(); });
 });
 
-async function mount() {
+async function mount(sessionId?: string) {
   await act(async () => root.render(
     <I18nProvider initialLocale="en">
-      <WorkspaceFrame waitForSaves={async () => {}}>{null}</WorkspaceFrame>
+      <WorkspaceFrame waitForSaves={async () => {}} sessionId={sessionId}>{null}</WorkspaceFrame>
     </I18nProvider>,
   ));
 }
@@ -194,4 +194,15 @@ it.each([
     expect(writes[0].body).toMatchObject({ templateId: 'fixture', projectType: 'template' });
     expect(workspace.error).toBe('TEMPLATE_NOT_COPYABLE');
   }
+});
+
+it('reports a template that cannot be copied when its recovered action runs inside a session', async () => {
+  saveAuthPendingDraft({ action: 'use_template', templateId: 'fixture', idempotencyKey: 'request' }, getPrivateSwrIdentity());
+  await mount('target');
+  await click('Continue');
+  expect(writes).toMatchObject([{
+    path: '/motion-api/sessions/target/artifacts',
+    body: { templateId: 'fixture', projectType: 'template', requestId: 'request' },
+  }]);
+  expect(workspace.error).toBe('TEMPLATE_NOT_COPYABLE');
 });

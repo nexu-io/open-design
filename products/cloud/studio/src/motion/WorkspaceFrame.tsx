@@ -610,7 +610,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     if (!matchesAuthReturnPath(draft.returnTo)) return false;
     if (draft.action === 'use_template' && draft.templateId) {
       return sessionId
-        ? workspace.createArtifact(sessionId, draft.templateId, draft.idempotencyKey)
+        ? workspace.createArtifact(sessionId, draft.templateId, draft.idempotencyKey, 'template')
         : workspace.startSession(draft.instruction, draft.templateId, 'motion', draft.idempotencyKey);
     }
     if (draft.action === 'create_artifact') {
@@ -636,7 +636,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     }
     if (draft.templateId) {
       return sessionId
-        ? workspace.createArtifact(sessionId, draft.templateId, draft.idempotencyKey)
+        ? workspace.createArtifact(sessionId, draft.templateId, draft.idempotencyKey, 'template')
         : workspace.startSession(draft.instruction, draft.templateId, 'motion', draft.idempotencyKey);
     }
     if (draft.instruction) {
