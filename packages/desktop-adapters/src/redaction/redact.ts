@@ -10,6 +10,8 @@ const REDACTION_PATTERNS: readonly (readonly [RegExp, string])[] = [
   ],
   [/\\\\[^\s"'`\\]+\\[^\s"'`]+/g, "[REDACTED_UNC_PATH]"],
   [/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [REDACTED_TOKEN]"],
+  [/\bsk-(?:ant-|proj-|live-|test-)?[A-Za-z0-9_-]{16,}\b/g, "[REDACTED_API_KEY]"],
+  [/\bom_(?:oat|rt)_[A-Za-z0-9._-]{10,}\b/g, "[REDACTED_OD_TOKEN]"],
   [/\bgh[pousr]_[A-Za-z0-9_]{12,}\b/g, "[REDACTED_GH_TOKEN]"],
   [/\bAKIA[0-9A-Z]{16}\b/g, "[REDACTED_AWS_KEY]"],
   [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, "[REDACTED_JWT]"],
@@ -21,6 +23,18 @@ export function redactSensitiveText(input: string): string {
     output = output.replace(pattern, replacement);
   }
   return output;
+}
+
+/**
+ * Redacts secrets/paths BEFORE truncating so secrets split at a slice boundary
+ * cannot evade regex redaction and `[REDACTED_*]` expansion cannot exceed `maxChars`.
+ */
+export function truncateRedacted(input: string, maxChars: number): string {
+  const redacted = redactSensitiveText(input);
+  if (maxChars <= 0) return "";
+  if (redacted.length <= maxChars) return redacted;
+  if (maxChars <= 1) return redacted.slice(0, maxChars);
+  return `${redacted.slice(0, maxChars - 1)}…`;
 }
 
 export interface RedactedErrorRecord {

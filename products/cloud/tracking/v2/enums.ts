@@ -452,6 +452,14 @@ export const V2_ELEMENTS = [
   'nav_odi', 'nav_channels', 'channel_connect_cta', 'channel_bot_test', 'channel_bot_save', 'channel_pair_confirm', 'channel_unbind', 'odi_approval_confirm', 'odi_approval_reject', 'odi_artifact_download', 'odi_open_channels',
   'scene_select', 'scene_clear', 'send_button', 'send_enter',
   'add_reference', 'inline_text_edit', 'visual_save',
+  'nav_local_agents', 'local_agent_panel', 'local_agent_tab', 'local_agent_select',
+  'local_agent_rescan', 'local_mcp_connect', 'local_mcp_disconnect', 'local_mcp_connect_result',
+  'local_byok_text_test', 'local_byok_text_save', 'local_byok_text_delete',
+  'local_byok_media_test', 'local_byok_media_save', 'local_byok_media_delete', 'local_byok_media_routing',
+  'local_legacy_import',
+  'local_mcp_approval_card', 'local_mcp_approval_decide', 'local_mcp_approval_result',
+  'local_agent_turn_send', 'local_agent_turn_completed', 'local_agent_turn_failed', 'local_agent_turn_cancelled',
+  'local_switch_cloud_modal', 'local_switch_cloud_confirm',
 ] as const;
 export type V2Element = string;
 
@@ -516,6 +524,13 @@ export const V2_OPTION_VALUES = [
   'explain', 'launch', 'social', 'logo', 'type', 'prompt', 'prompt_edited', 'random_inspiration', 'random_inspiration_edited', 'starter_prompt', 'starter_prompt_edited', 'use_template', 'use_template_edited', 'paste', 'unknown',
   '3d', 'audio', 'png', 'jpg', 'resend_turn', 'preview', 'source', 'files', 'inline_text', 'visual', 'direct', 'agent',
   'asset_image', 'asset_video', 'asset_audio', 'asset_3d', 'motion_export', 'game_zip', 'brand_kit_zip', 'workspace_file', 'kit_zip', 'zip', 'pdf', 'pptx', 'open_design',
+  'claude', 'codex', 'pi_byok', 'agents', 'text', 'media', 'legacy',
+  'in_client', 'browser', 'success', 'failure',
+  'openai', 'anthropic', 'google', 'azure', 'ollama',
+  'minimax', 'volcengine', 'openrouter', 'nanobanana', 'custom_image',
+  'byok_first', 'cloud_only',
+  'scan_success', 'scan_failure', 'paste_success', 'paste_failure', 'dismiss',
+  'approve', 'decline', 'confirm', 'cancel',
 ] as const;
 export type V2OptionValue = string;
 

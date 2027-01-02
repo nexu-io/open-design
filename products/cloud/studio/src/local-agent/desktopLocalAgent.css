@@ -1,0 +1,282 @@
+/* Desktop Local Agent — Studio Settings Page
+ * Strictly consumes shared --motion-* semantic design tokens for light/dark parity.
+ */
+
+.om-dla-page {
+  min-width: 0;
+  padding-bottom: var(--motion-space-48);
+}
+
+.om-dla-page h1,
+.om-dla-page h2,
+.om-dla-page h3,
+.om-dla-page p {
+  margin: 0;
+}
+
+.om-dla-tab-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-32);
+  padding-top: var(--motion-space-24);
+  min-width: 0;
+}
+
+.om-dla-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--motion-space-24);
+}
+
+.om-dla-head-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-8);
+  flex: 1;
+  min-width: 0;
+}
+
+.om-dla-head-copy p {
+  line-height: var(--motion-leading-body);
+}
+
+.om-dla-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-10);
+  flex-shrink: 0;
+  padding-top: var(--motion-space-2);
+}
+
+/* Transparent structural section — avoids box-in-box nesting around card lists/grids. */
+.om-dla-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-16);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Single-surface elevated card for standalone forms and routing controls. */
+.om-dla-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-20);
+  padding: var(--motion-space-20) var(--motion-space-24);
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-panel);
+  border: 1px solid var(--motion-border-subtle);
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.om-dla-section-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--motion-space-16);
+}
+
+.om-dla-section-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-6);
+  flex: 1;
+  min-width: 0;
+}
+
+.om-dla-section-copy p {
+  line-height: var(--motion-leading-body);
+}
+
+.om-dla-provider-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-16);
+}
+
+.om-dla-provider-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-16);
+  padding: var(--motion-space-16) var(--motion-space-20);
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-panel);
+  border: 1px solid var(--motion-border-subtle);
+  min-width: 0;
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-dla-provider-row:hover {
+  border-color: var(--motion-border);
+}
+
+[data-motion-studio] .om-dla-page .om-badge {
+  padding: var(--motion-space-4) var(--motion-space-8);
+  line-height: 1;
+}
+
+[data-motion-studio] .om-badge.om-dla-badge-warn {
+  color: var(--motion-warning);
+  background: var(--motion-warning-soft);
+  border-color: transparent;
+}
+
+.om-dla-provider-lead {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-12);
+  min-width: 0;
+  flex: 1;
+}
+
+.om-dla-provider-meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-4);
+  min-width: 0;
+}
+
+.om-dla-provider-title {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  flex-wrap: wrap;
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-semibold);
+  color: var(--motion-strong);
+}
+
+.om-dla-provider-sub {
+  font-size: var(--motion-text-sm);
+  color: var(--motion-muted);
+  line-height: 1.45;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.om-dla-row-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-8);
+  flex-shrink: 0;
+}
+
+.om-dla-routing-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-18);
+  width: 100%;
+}
+
+.om-dla-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--motion-space-16);
+  row-gap: var(--motion-space-18);
+  width: 100%;
+}
+
+.om-dla-form-grid--three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--motion-space-16);
+  row-gap: var(--motion-space-16);
+}
+
+.om-dla-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-8);
+  min-width: 0;
+}
+
+.om-dla-field-label {
+  font-size: var(--motion-text-xs);
+  font-weight: var(--motion-weight-medium);
+  color: var(--motion-muted);
+}
+
+.om-dla-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--motion-space-16);
+  flex-wrap: wrap;
+}
+
+.om-dla-textarea {
+  width: 100%;
+  min-height: 108px;
+  padding: var(--motion-space-12);
+  border: 1px solid var(--motion-border);
+  border-radius: var(--motion-radius-md);
+  background: var(--motion-bg);
+  color: var(--motion-text);
+  font-family: var(--motion-font-mono);
+  font-size: var(--motion-text-xs);
+  line-height: 1.5;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.om-dla-media-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--motion-space-16);
+  row-gap: var(--motion-space-20);
+}
+
+.om-dla-media-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--motion-space-14);
+  padding: var(--motion-space-18) var(--motion-space-20);
+  border-radius: var(--motion-radius-lg);
+  background: var(--motion-panel);
+  border: 1px solid var(--motion-border-subtle);
+  min-width: 0;
+  transition: border-color var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.om-dla-media-card:hover {
+  border-color: var(--motion-border);
+}
+
+.om-dla-media-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--motion-space-12);
+}
+
+.om-dla-media-card-head strong {
+  font-size: var(--motion-text-md);
+  font-weight: var(--motion-weight-semibold);
+  color: var(--motion-strong);
+  line-height: 1.35;
+}
+
+.om-dla-modalities {
+  display: flex;
+  align-items: center;
+  gap: var(--motion-space-6);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 760px) {
+  .om-dla-head {
+    flex-direction: column;
+    gap: var(--motion-space-12);
+  }
+
+  .om-dla-form-grid,
+  .om-dla-form-grid--three,
+  .om-dla-media-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

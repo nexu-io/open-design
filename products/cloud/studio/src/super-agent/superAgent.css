@@ -404,10 +404,10 @@
   white-space: nowrap;
   border: 0;
   border-radius: var(--motion-radius-full);
-  padding: 1px var(--motion-space-6);
+  padding: var(--motion-space-2) var(--motion-space-6);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-medium);
-  line-height: 1.45;
+  line-height: 1;
   background: color-mix(in srgb, var(--motion-text) 7%, transparent);
   color: var(--motion-muted);
 }
@@ -1564,13 +1564,14 @@ button.om-sa-stream-title:hover:not(:disabled) {
   justify-content: flex-start;
   align-items: center;
   gap: var(--motion-space-6);
-  padding: 3px var(--motion-space-6);
+  padding: var(--motion-space-5) var(--motion-space-6);
   border: 0;
   border-radius: var(--motion-radius-sm);
   background: transparent;
   text-align: left;
   cursor: pointer;
   font-size: var(--motion-text-xs);
+  line-height: 1;
   color: var(--motion-muted);
   transition: background var(--motion-duration-fast) var(--motion-ease-out);
 }
@@ -1746,12 +1747,13 @@ button.om-sa-stream-title:hover:not(:disabled) {
   align-items: center;
   flex-shrink: 0;
   gap: 4px;
-  padding: 2px var(--motion-space-8);
+  padding: var(--motion-space-4) var(--motion-space-8);
   border-radius: var(--motion-radius-sm);
   background: var(--motion-accent-soft);
   color: var(--motion-accent);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-semibold);
+  line-height: 1;
 }
 
 .om-sa-tool-body {
@@ -7782,13 +7784,14 @@ button.om-sa-stream-title:hover:not(:disabled) {
 .om-sa-exit-pill {
   display: inline-flex;
   align-items: center;
-  padding: 1px var(--motion-space-6);
+  padding: var(--motion-space-2) var(--motion-space-6);
   border-radius: var(--motion-radius-xs);
   border: 0;
   background: color-mix(in srgb, var(--motion-danger) 12%, transparent);
   color: var(--motion-danger);
   font-family: var(--motion-font-mono);
   font-size: var(--motion-text-xs);
+  line-height: 1;
   flex-shrink: 0;
 }
 
@@ -7953,11 +7956,12 @@ button.om-sa-stream-title:hover:not(:disabled) {
   gap: var(--motion-space-8);
   flex: 1 1 auto;
   min-width: 0;
-  padding: 6px var(--motion-space-6);
+  padding: var(--motion-space-6) var(--motion-space-6);
   border: 0;
   border-radius: var(--motion-radius-md);
   background: transparent;
   font-size: var(--motion-text-xs);
+  line-height: 1;
   color: var(--motion-muted);
   transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
 }
@@ -8003,6 +8007,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   border-radius: var(--motion-radius-md);
   background: transparent;
   font-size: var(--motion-text-xs);
+  line-height: 1;
   color: var(--motion-muted);
   white-space: nowrap;
   flex-shrink: 0;
@@ -8064,9 +8069,10 @@ button.om-sa-stream-title:hover:not(:disabled) {
   flex: 1 1 auto;
   min-width: 0;
   justify-content: flex-start;
-  padding: 5px var(--motion-space-4);
+  padding: var(--motion-space-6) var(--motion-space-4);
   border: 0;
   font-size: var(--motion-text-xs);
+  line-height: 1;
   color: var(--motion-text);
   background: transparent;
 }
@@ -8256,12 +8262,13 @@ button.om-sa-stream-title:hover:not(:disabled) {
   gap: var(--motion-space-6);
   max-width: 100%;
   min-width: 0;
-  padding: 4px var(--motion-space-6);
+  padding: var(--motion-space-5) var(--motion-space-6);
   border: 0;
   border-radius: var(--motion-radius-md);
   background: transparent;
   color: var(--motion-dim);
   font-size: 11px;
+  line-height: 1;
   transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
 }
 
@@ -8957,6 +8964,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   color: var(--motion-text);
   font-size: var(--motion-text-xs);
   font-weight: var(--motion-weight-medium);
+  line-height: 1;
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
@@ -11419,7 +11427,9 @@ button.om-sa-stream-title:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   gap: var(--motion-space-6);
+  padding: var(--motion-space-4) var(--motion-space-8);
   border: 0;
+  line-height: 1;
   background: var(--motion-inset);
   color: var(--motion-muted);
 }
@@ -11848,6 +11858,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   color: var(--motion-strong);
   font-size: var(--motion-text-sm);
   font-weight: var(--motion-weight-medium);
+  line-height: 1;
   white-space: nowrap;
   flex-shrink: 0;
   box-sizing: border-box;
@@ -11909,6 +11920,7 @@ button.om-sa-stream-title:hover:not(:disabled) {
   white-space: normal;
   overflow-wrap: anywhere;
   height: auto;
+  line-height: 1.35;
   padding-block: var(--motion-space-6);
 }
 

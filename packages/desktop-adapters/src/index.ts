@@ -27,7 +27,7 @@ export type {
   SanitizedArgvResult,
 } from "./os-security/protocol-guard.js";
 
-export { fireAndLog, redactError, redactSensitiveText } from "./redaction/redact.js";
+export { fireAndLog, redactError, redactSensitiveText, truncateRedacted } from "./redaction/redact.js";
 
 export { type DesktopOptions, desktopOptions, usableDownloadFolder } from "./storage/desktop-options.js";
 export { SafeJsonFile, JsonStorageError } from "./storage/safe-json-file.js";
@@ -104,3 +104,56 @@ export { backupPath, prepareAgentDirectory } from "./storage/agent-config.js";
 export { changeAgent, drainAgentChanges, hasAgentChanges, inspect, stopAgentCleanup, type Action } from "./storage/agent-change.js";
 export { agentPaths, checkBackups, recoveryWarning } from "./storage/agent-recovery.js";
 export { mediaObservation, mediaOutcome } from "./os-security/media-outcome.js";
+
+export { applyProxyEnv, mergeLoopbackNoProxy, readLocalAgentEnv, LEGACY_ENV_KEY_NAMES } from "./os-security/local-agent-env.js";
+export type { LocalAgentEnvSnapshot } from "./os-security/local-agent-env.js";
+export { buildSecretBinding, createElectronLocalAgentVault, LocalAgentSecretVault, maskSecret } from "./os-security/secret-vault.js";
+export type { SealedSecretValue, SecretVaultKind, UnsealedSecretValue } from "./os-security/secret-vault.js";
+
+export { LocalAgentStore } from "./storage/local-agent-store.js";
+export type {
+  LocalAgentSettingsRow,
+  StoredByokMediaRow,
+  StoredByokTextRow,
+  StoredOAuthTokenRow,
+} from "./storage/local-agent-store.js";
+export {
+  defaultLegacyDataDirs,
+  parseLegacyImportPayload,
+  readEnvMediaKey,
+  scanLegacyConfigs,
+} from "./storage/legacy-config-reader.js";
+export type {
+  LegacyImportedMediaCredential,
+  LegacyImportedTextCredential,
+  LegacyScanFullResult,
+} from "./storage/legacy-config-reader.js";
+
+export {
+  BYOK_MEDIA_PRESET_MAP,
+  BYOK_MEDIA_PROVIDER_PRESETS,
+  BYOK_TEXT_PRESET_MAP,
+  BYOK_TEXT_PROVIDER_PRESETS,
+  getMediaPreset,
+} from "./local-agent/presets.js";
+export type { ByokMediaProviderPreset, ByokTextProviderPreset } from "./local-agent/presets.js";
+export {
+  generateByokMedia,
+  testByokMediaConnection,
+  testByokTextConnection,
+} from "./local-agent/byok-media.js";
+export type { ByokMediaGenerateRequest, ByokMediaGenerateResult } from "./local-agent/byok-media.js";
+export type { HttpTransportFetch } from "./local-agent/http-client.js";
+export { CloudMcpOAuthClient } from "./local-agent/oauth-mcp.js";
+export type { CloudMcpAuthorizeRequest, CloudMcpOAuthClientOptions, OAuthMetadata } from "./local-agent/oauth-mcp.js";
+export { LocalMcpRelayServer } from "./local-agent/mcp-relay.js";
+export type { ActiveTurnContext, LocalMcpRelayOptions, LocalMediaCredentialLookup, McpToolSchema } from "./local-agent/mcp-relay.js";
+export {
+  buildConversationHistoryDigest,
+  buildLocalAgentInstructions,
+} from "./local-agent/instructions.js";
+export type { LocalAgentInstructionContext } from "./local-agent/instructions.js";
+export { classifyClaudeToolCategory, parseClaudeInitModels, probeClaudeCli } from "./local-agent/providers/claude.js";
+export { mergeCodexConfigToml, parseCodexJsonlItem, parseCodexModelList, probeCodexCli } from "./local-agent/providers/codex.js";
+export { LocalAgentRuntime } from "./local-agent/service.js";
+export type { AbortTurnInput, LegacyImportResult, LocalAgentRuntimeOptions, SendMessageInput } from "./local-agent/service.js";

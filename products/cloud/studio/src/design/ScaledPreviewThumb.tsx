@@ -7,6 +7,8 @@ import { findScrollContainer, observeScrollActivity } from '../utils/scrollActiv
 import {
   offscreenDistance, releaseThumbSlot, requestThumbSlot, retryThumbSlot, updateThumbSlotHover,
 } from './previewThumbSlots';
+import { DesignApiError, designClient } from './designClient';
+import { withPreviewBase } from './previewBridge';
 
 export { MAX_ACTIVE_THUMBS } from './previewThumbSlots';
 
@@ -297,6 +299,55 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
 
   const shouldMount = wantMount && slotGranted;
 
+  // The remote preview host permits signed CORS reads (`Access-Control-Allow-Origin: *`)
+  // but excludes local HTTP Vite dev origins from `frame-ancestors`.
+  const devSignedThumbUrl = useMemo(() => {
+    if (
+      !import.meta.env.DEV
+      || import.meta.env.MODE === 'test'
+      || !shouldMount
+      || !thumbSrc
+      || typeof window === 'undefined'
+      || window.location.protocol !== 'http:'
+      || !['127.0.0.1', 'localhost', '[::1]'].includes(window.location.hostname)
+      || !/^https:\/\//i.test(thumbSrc)
+      || !isDesignPreviewUrl(thumbSrc)
+    ) {
+      return '';
+    }
+    return thumbSrc;
+  }, [shouldMount, thumbSrc]);
+
+  const [devThumbDoc, setDevThumbDoc] = useState<{ url: string; html: string } | null>(null);
+  useEffect(() => {
+    if (!devSignedThumbUrl) {
+      setDevThumbDoc(null);
+      return;
+    }
+    setLoaded(false);
+    const controller = new AbortController();
+    void designClient.readSignedPreview(devSignedThumbUrl, controller.signal)
+      .then(source => {
+        if (controller.signal.aborted) return;
+        setDevThumbDoc({ url: devSignedThumbUrl, html: withPreviewBase(source, new URL('.', devSignedThumbUrl).href) });
+      })
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        // fail-open: dev-only signed CORS thumbnail fetch can expire or fail transiently; renew on 401/403
+        if (error instanceof DesignApiError && (error.status === 401 || error.status === 403)) {
+          authExpiredRef.current = true;
+          if (authNotifiedSrcRef.current !== thumbSrc) {
+            authNotifiedSrcRef.current = thumbSrc;
+            onAuthExpiredRef.current?.();
+          }
+        }
+        setDevThumbDoc(null);
+      });
+    return () => controller.abort();
+  }, [devSignedThumbUrl, thumbSrc]);
+  const devThumbSrcDoc = devSignedThumbUrl && devThumbDoc?.url === devSignedThumbUrl ? devThumbDoc.html : undefined;
+  const canRenderIframe = shouldMount && (!devSignedThumbUrl || devThumbSrcDoc !== undefined);
+
   useEffect(() => {
     if (!shouldMount) {
       disposedForSrcRef.current = null;
@@ -392,14 +443,16 @@ export const ScaledPreviewThumb = memo(function ScaledPreviewThumb({
       <span className="om-design-thumb-skeleton-layer" data-hidden={loaded ? 'true' : undefined} aria-hidden="true">
         {brandedFallback ? <CoverPlaceholder fill /> : <Skeleton className="om-design-thumb-skeleton" animated={false} />}
       </span>
-      {shouldMount && (
+      {canRenderIframe && (
         <div className="om-design-thumb-art">
           <iframe
             key={iframeEpoch}
             ref={iframeRef}
             title={title}
-            src={thumbSrc}
+            src={devSignedThumbUrl ? undefined : thumbSrc}
+            srcDoc={devThumbSrcDoc}
             sandbox="allow-scripts"
+            referrerPolicy={devSignedThumbUrl ? 'no-referrer' : undefined}
             scrolling="no"
             tabIndex={-1}
             onLoad={handleIframeLoad}

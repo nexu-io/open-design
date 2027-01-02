@@ -30,6 +30,9 @@ import { IconButton } from 'open-design-ui/icon-button';
 import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowRightLine, RiArrowRightUpLine, RiArrowUpLine, RiCheckboxBlankFill, RiClapperboardLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiEyeLine, RiFileCopyLine, RiFolderLine, RiGitForkLine, RiLayoutColumnLine, RiLayoutLine, RiLoader4Line, RiLockLine, RiMovieLine, RiPlugLine, RiRefreshLine, RiRobotLine, RiShieldCheckLine, RiSideBarLine, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
 import { startTransition, Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { PILOT_AGENT_ID, PILOT_RUNTIME_ID, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
+import { DESKTOP_LOCAL_RUNTIME_ID, isDesktopLocalRuntimeId } from '../local-agent/desktopLocalAgentRuntime';
+import { isLocalAgentChatId } from '../local-agent/localAgentProjection';
+import { useLocalAgentCopy } from '../local-agent/useLocalAgentCopy';
 import { designRoutes, findDesignScenario } from '../../../shared/design-project';
 import { isTvStudioArtifact } from '../../../shared/tv-studio-host';
 import { designClient } from '../design/designClient';
@@ -1069,12 +1072,14 @@ export function ConversationStream({
 
   const activeRuntime = useMemo(() => {
     if (!runtimes?.length) return undefined;
-    return runtimes.find(rt => rt.id === selection.runtimeId)
-      ?? runtimes.find(rt => rt.status === 'online')
-      ?? runtimes[0];
+    const selected = runtimes.find(rt => rt.id === selection.runtimeId);
+    if (selected) return selected;
+    return runtimes.find(rt => rt.status === 'online' && rt.id !== DESKTOP_LOCAL_RUNTIME_ID)
+      ?? runtimes.find(rt => rt.id !== DESKTOP_LOCAL_RUNTIME_ID);
   }, [runtimes, selection.runtimeId]);
 
-  const cloud = useCloudDisklessMode() || activeRuntime?.id === PILOT_RUNTIME_ID;
+  const cloudDisklessMode = useCloudDisklessMode();
+  const cloud = !isDesktopLocalRuntimeId(activeRuntime?.id) && (cloudDisklessMode || activeRuntime?.id === PILOT_RUNTIME_ID);
   const effectiveAgents = activeRuntime ? activeRuntime.agents : agents;
   const runtimeOnline = !activeRuntime || (activeRuntime.status !== 'offline' && activeRuntime.status !== 'disabled');
 
@@ -1558,12 +1563,21 @@ export function ConversationStream({
   const waitingForBriefRuntime = Boolean(pendingGameBrief.current && selection.runtimeId !== PILOT_RUNTIME_ID);
   const mediaMode = isHomeComposer && creationType !== 'agent';
   const isInstantPreviewMode = isInstantStarterChat(chat);
-  const instantStarterMatch = resolveEligibleInstantStarterMatch({
-    hasChat: Boolean(chat), editingQueuedId, attachmentsCount: attachments.length, localMotionFilesCount: localMotionFiles.length,
-    inlineMentionsCount: inlineMentions.length, hasBrowserAnnotation, hasGameTemplate: Boolean(modeOptions.gameTemplate),
-    selectedStarterId, hasRunner: Boolean(onRunInstantStarter), exampleDraft: exampleDraftRef.current, text, studio: starterStudio, locale, t,
-  });
-  const signInToSend = !sessionRetry && cloudGuest && !editingQueuedId && !instantStarterMatch;
+  const { t: tLocal } = useLocalAgentCopy();
+  const isDesktopLocalSelected =
+    isDesktopLocalRuntimeId(selection.runtimeId)
+    || isDesktopLocalRuntimeId(activeRuntime?.id)
+    || isLocalAgentChatId(chat?.id);
+  const allowCloudUploads = !isDesktopLocalSelected;
+  const instantStarterMatch = isDesktopLocalSelected
+    ? null
+    : resolveEligibleInstantStarterMatch({
+        hasChat: Boolean(chat), editingQueuedId, attachmentsCount: attachments.length, localMotionFilesCount: localMotionFiles.length,
+        inlineMentionsCount: inlineMentions.length, hasBrowserAnnotation, hasGameTemplate: Boolean(modeOptions.gameTemplate),
+        selectedStarterId, hasRunner: Boolean(onRunInstantStarter), exampleDraft: exampleDraftRef.current, text, studio: starterStudio, locale, t,
+      });
+  const signInToSend =
+    !sessionRetry && cloudGuest && !isDesktopLocalSelected && !editingQueuedId && !instantStarterMatch;
   const canSubmit = !sessionRetry && hasDraft && !signInToSend && !waitingForBriefRuntime && !sending && !effectivePendingSubmission && !uploading && !stopping && !scaffoldingGame && !hasPendingApproval && !loading && (Boolean(editingQueuedId) || Boolean(instantStarterMatch) || isInstantPreviewMode || runnableEngines.length > 0);
   const [startingSignIn, setStartingSignIn] = useState(false);
   const cloudGuestRef = useRef(cloudGuest); cloudGuestRef.current = cloudGuest;
@@ -1666,6 +1680,14 @@ export function ConversationStream({
   const codingConversation = activeMode?.id === 'coding' || chat?.intent === 'coding';
 
   const engineChoices = useMemo(() => {
+    if (isDesktopLocalRuntimeId(activeRuntime?.id)) {
+      return effectiveAgents.map(agent => ({
+        id: agent.id as SuperAgentEngine,
+        label: agent.label,
+        agent: agent as LocalAgent | undefined,
+        ready: Boolean(runtimeOnline && agent.installed && agent.auth !== 'signed-out'),
+      }));
+    }
     if (activeRuntime?.kind === 'remote-service' || cloud) {
       if (effectiveAgents.length === 0) {
         return [{
@@ -1698,7 +1720,7 @@ export function ConversationStream({
       agent: agent as LocalAgent | undefined,
       ready: Boolean(runtimeOnline && agent.installed && agent.auth !== 'signed-out'),
     }));
-  }, [activeRuntime?.kind, cloud, effectiveAgents, runtimeOnline, selection.engine, t]);
+  }, [activeRuntime?.id, activeRuntime?.kind, cloud, effectiveAgents, runtimeOnline, selection.engine, t]);
 
   const browsingChoice = engineChoices.find(item => item.id === browsingEngine) ?? engineChoices[0];
 
@@ -1706,7 +1728,7 @@ export function ConversationStream({
   // in the background when Super Agent becomes active so switching agents in the picker is instant.
   useEffect(() => {
     if (!active) return;
-    if (activeRuntime?.kind === 'remote-service') return;
+    if (activeRuntime?.kind === 'remote-service' || isDesktopLocalRuntimeId(activeRuntime?.id)) return;
     if (activeRuntime?.kind === 'local-bridge' && activeRuntime.status !== 'online') return;
     const runtimeKey = activeRuntime?.id ?? 'local';
     const candidates = engineChoices
@@ -1735,7 +1757,7 @@ export function ConversationStream({
 
   useEffect(() => {
     if (!modelMenuOpen) return;
-    if (activeRuntime?.kind === 'remote-service') return;
+    if (activeRuntime?.kind === 'remote-service' || isDesktopLocalRuntimeId(activeRuntime?.id)) return;
     if (activeRuntime?.kind === 'local-bridge' && activeRuntime.status !== 'online') return;
     const target = browsingChoice?.agent;
     const inspectKey = `${activeRuntime?.id ?? 'local'}:${browsingChoice?.id ?? ''}`;
@@ -2083,7 +2105,7 @@ export function ConversationStream({
       onAttachmentsChange(next);
     }
     const prevAutoKey = autoSampleKeyRef.current;
-    const ref = meta?.referenceImage ?? null;
+    const ref = allowCloudUploads ? (meta?.referenceImage ?? null) : null;
     if (!ref) {
       sampleUploadAbortRef.current?.abort();
       sampleUploadAbortRef.current = null;
@@ -2168,7 +2190,7 @@ export function ConversationStream({
       }
     })();
     pendingSampleUploadRef.current = uploadTask;
-  }, [onAttachmentsChange, onError, onResourcesUploaded, t, updateModeOptions]);
+  }, [allowCloudUploads, onAttachmentsChange, onError, onResourcesUploaded, t, updateModeOptions]);
 
   const switchActiveMode = (value: string) => {
     const mode = findSuperAgentMode(value);
@@ -2319,7 +2341,7 @@ export function ConversationStream({
       const snapText = snap.text || text;
       const snapHasMentions = snap.segments.some(seg => seg.type === 'mention');
 
-      if (await tryRunInstantStarterSubmit({
+      if (!isDesktopLocalSelected && await tryRunInstantStarterSubmit({
         hasChat: Boolean(chat), editingQueuedId, attachments: attachmentsRef.current, localMotionFilesCount: localMotionFiles.length, hasBrowserAnnotation, hasGameTemplate: Boolean(modeOptionsRef.current.gameTemplate), selectedStarterId,
         exampleDraft: exampleDraftRef.current, snap, snapText, snapHasMentions, starterStudio, locale, t, isHomeComposer, routeCtx, isInstantPreviewMode, activeChoiceCardDraft: activeChoiceCardDraftRef.current,
         onRunInstantStarter, onResolveInstantHandoff, onHandoffInstantStarter, resourceKey, maxTurnAttachments: MAX_TURN_ATTACHMENTS,
@@ -2354,7 +2376,8 @@ export function ConversationStream({
         agents: effectiveAgents,
         engine: selection.engine,
       });
-      const canScaffoldGame = !editingQueuedId && submitMode?.id === 'game' && !chat?.messages.length;
+      const canScaffoldGame =
+        !isDesktopLocalSelected && !editingQueuedId && submitMode?.id === 'game' && !chat?.messages.length;
       const copyParamsDiffer = Boolean(attachedCopy && gameOptionsDifferFrom(activeModeOptions, attachedCopy));
       const copyPlan = planRemixCopySend({
         hasCopy: Boolean(attachedCopy),
@@ -2783,7 +2806,8 @@ export function ConversationStream({
       const selectedMotionTemplate = motionStarterTemplate ?? cappedAttachments.find(att => att.kind === 'motion-template');
 
       if (
-        !editingQueuedId
+        !isDesktopLocalSelected
+        && !editingQueuedId
         && !chat?.messages.length
         && engineReadyForScaffold
         && !isExplicitNoCreateAdvisoryPrompt(snapText)
@@ -2828,7 +2852,8 @@ export function ConversationStream({
           // Fall back cleanly to Agent tool creation when offline or mocked.
         }
       } else if (
-        !editingQueuedId
+        !isDesktopLocalSelected
+        && !editingQueuedId
         && !chat?.messages.length
         && engineReadyForScaffold
         && !isExplicitNoCreateAdvisoryPrompt(snapText)
@@ -3085,6 +3110,10 @@ export function ConversationStream({
 
   const { stageGuestFiles, clearStagedGuestFiles } = usePendingGuestUploads(cloudGuest, awaitingCloudIdentity, files => void runUploads({ files }, 'picker')); clearStagedGuestFilesRef.current = clearStagedGuestFiles;
   const runUploads = async (request: UploadRequest, source: 'picker' | 'handoff' | 'draft' | 'drop' | 'paste' = 'picker') => {
+    if (!allowCloudUploads) {
+      onNotify?.(t('File uploads are not supported while using Local Agent yet.'), 'info');
+      return;
+    }
     if (activeUploadIdRef.current !== null) return;
     const all = selectUploads(request);
     const retry = 'retry' in request;
@@ -3516,7 +3545,7 @@ export function ConversationStream({
       onDrop={event => {
         event.preventDefault();
         setDragging(false);
-        if (mediaMode || loading || hasPendingApproval) return;
+        if (!allowCloudUploads || mediaMode || loading || hasPendingApproval) return;
         const sessionAtDrop = uploadSessionRef.current;
         void collectDroppedFiles(event.dataTransfer).then(dropped => {
           if (uploadSessionRef.current !== sessionAtDrop) return;
@@ -4695,6 +4724,9 @@ export function ConversationStream({
                   if (starterTemplate) return t('Describe what to change…');
                   if (modeOptions.gameTemplate || remixBorderGlow) return t('Describe what to change, or send as is.');
                   if (isRunning) {
+                    if (isDesktopLocalSelected) {
+                      return tLocal('Local agent is running. Stop the current run before sending a follow-up…');
+                    }
                     return followUpBehavior === 'queue'
                       ? t('Queue a follow-up message…')
                       : t('Send a follow-up to steer the current run…');
@@ -4765,7 +4797,7 @@ export function ConversationStream({
                 }}
                 onCancelEdit={editingQueuedId ? handleCancelEditQueued : undefined}
                 onPasteFiles={files => {
-                  if (!loading && !hasPendingApproval) void runUploads({ files }, 'paste');
+                  if (allowCloudUploads && !loading && !hasPendingApproval) void runUploads({ files }, 'paste');
                 }}
                 onRestoreMentions={restored => {
                   clearStarterForTemplate(restored);
@@ -4784,7 +4816,7 @@ export function ConversationStream({
 
           <div className="om-sa-composer-bar">
             <div className="om-sa-composer-tools">
-              {!showMotionMedia && (
+              {!showMotionMedia && allowCloudUploads && (
                 <Button
                   variant="plain"
                   className="om-sa-composer-icon-btn"

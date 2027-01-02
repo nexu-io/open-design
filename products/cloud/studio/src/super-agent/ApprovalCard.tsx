@@ -5,6 +5,8 @@ import { describeSuperAgentApproval, type SuperAgentApproval } from '../../../sh
 import { sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
+import { isLocalMcpApprovalId } from '../local-agent/localAgentProjection';
+import { useLocalAgentCopy } from '../local-agent/useLocalAgentCopy';
 import { trackV2ElementClicked } from '../motion/trackingV2';
 
 function approvalKindIcon(kind: SuperAgentApproval['kind']): string {
@@ -30,9 +32,14 @@ export function ApprovalCard({
   onApprove: (approvalId: string, accepted: boolean, alwaysAllow?: boolean) => void;
 }) {
   const { t } = useI18n();
+  const { t: tLocal } = useLocalAgentCopy();
+  const isLocalMcp = isLocalMcpApprovalId(approval.id);
+  const tr = isLocalMcp ? tLocal : t;
   const display = useMemo(() => describeSuperAgentApproval(approval), [approval]);
-  const heading = display.headingFallback ? t(display.headingFallback) : t(display.headingKey);
-  const summaryText = display.summaryText ?? t(display.summaryKey, display.summaryVars);
+  const heading = display.headingFallback ? tr(display.headingFallback) : tr(display.headingKey);
+  const summaryText = display.summaryText ? tr(display.summaryText) : tr(display.summaryKey, display.summaryVars);
+  const approveLabel = isLocalMcp ? tLocal('Authorize & continue') : t('Approve');
+  const declineLabel = isLocalMcp ? tLocal('Continue without MCP') : t('Decline');
 
   return (
     <section className="om-sa-approval" aria-label={heading}>
@@ -70,20 +77,22 @@ export function ApprovalCard({
           data-primary
           disabled={sending}
           onClick={() => {
-            trackV2ElementClicked(
-              {
-                page: 'chat',
-                area: 'agent_approval',
-                element: 'approve_action',
-                option_value: sanitizeSnakeEnum(approval.kind),
-              },
-              { studio: 'super_agent' },
-            );
+            if (!isLocalMcp) {
+              trackV2ElementClicked(
+                {
+                  page: 'chat',
+                  area: 'agent_approval',
+                  element: 'approve_action',
+                  option_value: sanitizeSnakeEnum(approval.kind),
+                },
+                { studio: 'super_agent' },
+              );
+            }
             onApprove(approval.id, true);
           }}
         >
           <RiCheckLine size={15} />
-          <span>{t('Approve')}</span>
+          <span>{approveLabel}</span>
         </Button>
         {!approval.singleUse && (
           <Button
@@ -112,19 +121,21 @@ export function ApprovalCard({
           data-quiet
           disabled={sending}
           onClick={() => {
-            trackV2ElementClicked(
-              {
-                page: 'chat',
-                area: 'agent_approval',
-                element: 'reject_action',
-                option_value: sanitizeSnakeEnum(approval.kind),
-              },
-              { studio: 'super_agent' },
-            );
+            if (!isLocalMcp) {
+              trackV2ElementClicked(
+                {
+                  page: 'chat',
+                  area: 'agent_approval',
+                  element: 'reject_action',
+                  option_value: sanitizeSnakeEnum(approval.kind),
+                },
+                { studio: 'super_agent' },
+              );
+            }
             onApprove(approval.id, false);
           }}
         >
-          <span>{t('Decline')}</span>
+          <span>{declineLabel}</span>
         </Button>
       </div>
     </section>

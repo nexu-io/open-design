@@ -2,6 +2,7 @@ import { Button } from 'open-design-ui/button';
 import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { activeSignupGrant } from '../../../shared/signup-grant';
 import { PILOT_RUNTIME_ID, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
+import { isDesktopLocalRuntimeId } from '../local-agent/desktopLocalAgentRuntime';
 import { useExternalAgentSetupAvailable } from '../utils/cloudFeatures';
 import { agentSupportsOpenMotionTools, type AgentModel, type LocalAgent } from '../../../shared/local-agents';
 import type { SuperAgentEngine } from '../../../shared/super-agent';
@@ -197,9 +198,12 @@ export function AgentModelPicker({
     ? matchSupportedReasoning(selectedModelReasoning, selection.reasoning)
     : explicitReasoning;
 
-  // The cloud offers one runtime with one Agent, so only its models are shown (OPEND-5964).
+  // The cloud offers one runtime with one Agent, so only its models are shown (OPEND-5964),
+  // unless the desktop Local Agent daemon is connected alongside it.
   const externalAgentSetup = useExternalAgentSetupAvailable();
-  const cloud = activeRuntime?.id === PILOT_RUNTIME_ID || !externalAgentSetup;
+  const hasDesktopLocalRuntime = Boolean(runtimes?.some(rt => isDesktopLocalRuntimeId(rt.id)));
+  const isDesktopLocalSelected = isDesktopLocalRuntimeId(activeRuntime?.id);
+  const cloud = !isDesktopLocalSelected && (activeRuntime?.id === PILOT_RUNTIME_ID || !externalAgentSetup);
   const { openGate, trackGate } = useCloudModelGate({
     studioId, onGuestPick, onOpenChange, onRefreshRuntimes, emptyModelGrant: activeRuntime?.emptyModelGrant,
     locale, account, cloudWeb,
@@ -311,7 +315,7 @@ export function AgentModelPicker({
   const previews = activeRailChoice?.ready ? locked.filter(model => matchesChatModel(model, query)) : [];
   const footerPlan = previews[0]?.minPlan;
   const mixedPlans = !onGuestPick && previews.some(model => model.minPlan !== footerPlan);
-  const showYearEnd = campaign && !emptyGrant && !locked.length && !query && runtimeOnline && activeRailChoice?.ready;
+  const showYearEnd = campaign && !isDesktopLocalSelected && !emptyGrant && !locked.length && !query && runtimeOnline && activeRailChoice?.ready;
   const markMixedPlanCheckoutReturn = useCheckoutReturnRefresh('creative_studio', 'model_picker_upgrade', { studioId, modality: 'all' }, { enabled: mixedPlans && !isUltra && !isTeamNonOwner && !cloudWeb });
   const canBookmarkCurrent = Boolean(!query && currentEngineChoice?.ready && selectedModelMeta);
 
@@ -425,7 +429,7 @@ export function AgentModelPicker({
       }
     >
       <div className="om-sa-model-menu" data-has-thinking={hasThinkingColumn || undefined}>
-        {!cloud && runtimes && (runtimes.length > 1 || (activeRuntime && activeRuntime.kind !== 'local-direct')) && (
+        {(!cloud || hasDesktopLocalRuntime) && runtimes && (runtimes.length > 1 || (activeRuntime && activeRuntime.kind !== 'local-direct')) && (
           <div className="om-sa-runtime-pills" role="group" aria-label={t('Execution runtime')}>
             {runtimes.map(rt => {
               const isRtActive = activeRuntime?.id === rt.id;
@@ -653,7 +657,7 @@ export function AgentModelPicker({
                     ) : (
                       <div className="om-sa-model-unavailable">
                         <p className="om-muted">
-                          {!externalAgentSetup || (cloud && !runtimeOnline)
+                          {(!externalAgentSetup && !isDesktopLocalSelected) || (cloud && !runtimeOnline)
                             ? t('Cloud models are temporarily unavailable.')
                             : !runtimeOnline
                             ? t('This runtime is currently offline.')
@@ -672,7 +676,7 @@ export function AgentModelPicker({
                             <span>{t('Retry')}</span>
                           </Button>
                         )}
-                        {externalAgentSetup && <Button
+                        {(externalAgentSetup || isDesktopLocalSelected) && <Button
                           variant="plain"
                           type="button"
                           className="om-sa-model-empty-cta"
@@ -923,7 +927,7 @@ export function AgentModelPicker({
         )}
 
         {!cloud && <div className="om-sa-model-menu-foot">
-          <Button
+          {externalAgentSetup && !isDesktopLocalRuntimeId(activeRuntime?.id) && <Button
             variant="plain"
             type="button"
             className="om-sa-model-foot-btn"
@@ -935,7 +939,7 @@ export function AgentModelPicker({
             <RiComputerLine size={14} />
             <span>{t('Connected Computers')}</span>
             <RiArrowRightUpLine size={13} />
-          </Button>
+          </Button>}
           <Button
             variant="plain"
             type="button"

@@ -13,6 +13,7 @@ import { attachLinks } from "./deep-links.js";
 import { armStartup, configureDesktopPaths } from "./startup.js";
 import { supportMenu } from "./support-menu.js";
 import { attachLocalAgents } from "./agent-connect.js";
+import { createLocalAgentDaemonController } from "./local-agent-daemon.js";
 import { app, BrowserWindow, dialog, net, shell } from "electron";
 import { processFault } from "@open-design/desktop-core";
 import { TelemetryGate, activationRequest, checkBackups, fireAndLog, locateUpdateBackup, sanitizeProcessArgv } from "@open-design/desktop-adapters";
@@ -50,6 +51,33 @@ function launchDesktop(): void {
   const startup = armStartup(root, app.getVersion());
   const attachWindowState = createWindowState(root);
   const runtime = bootstrapDesktopShell(root, undefined, { reports, startup });
+  let localDaemon: ReturnType<typeof createLocalAgentDaemonController> | null = null;
+  if (!runtime.getState().boot.safeModeActive) {
+    try {
+      localDaemon = createLocalAgentDaemonController(root, runtime);
+    } catch (error) {
+      // Fail-open for Cloud Mode: Local Agent storage/daemon errors must never brick desktop launch.
+      reports?.record("main.startup", error);
+      console.error("[local-agent] Failed to initialize daemon; continuing in Cloud Mode.", error);
+    }
+  }
+  const baseDispatch = runtime.dispatch.bind(runtime);
+  runtime.dispatch = (input) => {
+    const prev = runtime.getState().session;
+    const effects = baseDispatch(input);
+    const next = runtime.getState().session;
+    if (
+      localDaemon &&
+      (prev.activeAccountId !== next.activeAccountId ||
+        prev.phase !== next.phase ||
+        input.type === "ACCOUNT_SWITCH" ||
+        input.type === "SESSION_DRAIN_COMPLETE" ||
+        input.type === "SESSION_HYDRATED")
+    ) {
+      localDaemon.notifySessionChanged();
+    }
+    return effects;
+  };
   if (runtime.shellStore.openReport.quarantinedFromPath) app.once("ready", notifyDatabaseRecovery);
   // Multiple failed child processes still represent a single failed launch.
   let crashedBeforeGui = false;
@@ -135,6 +163,7 @@ function launchDesktop(): void {
     });
     attachContextMenu(win, zh, cloud === "production" ? runtime.manifest.storageOrigins : []);
     const jobs = cloud === "production" && !!bundledReportSource && !safeMode;
+    localDaemon?.attachWindow(win, zh);
     installMenu(win, login, zh, [...supportMenu(win, zh, runtime), ...attachLocalAgents(win, zh, runtime, ready)],
       ready, [...cloudMenu(win, zh, selection), preferencesMenu(win, zh, forcedOff, reports, jobs)], runtime);
     const open = attachStudio(win, zh, () => {

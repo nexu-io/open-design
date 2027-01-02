@@ -147,6 +147,13 @@
       }
     },
     {
+      "files": ["studio/src/local-agent/desktopLocalAgentClient.ts"],
+      "rules": {
+        "od/no-raw-fetch": "off",
+        "od/no-window-bus": "off"
+      }
+    },
+    {
       "files": ["packages/opendesign-studio/**"],
       "rules": {
         "od/no-api-path-literal": "off",

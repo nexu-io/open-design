@@ -53,6 +53,13 @@ export function resetAgentRuntimesCacheForTest(): void {
   invalidateAgentRuntimesCache();
 }
 
+export function peekCachedAgentRuntimes(cloudGuest: boolean): AgentRuntimeDirectory | null {
+  if (cachedRuntimes && cachedRuntimes.cloudGuest === cloudGuest) {
+    return cachedRuntimes.data;
+  }
+  return null;
+}
+
 function loadAgentRuntimes(cloudGuest: boolean): Promise<AgentRuntimeDirectory | null> {
   ensureModuleRuntimesInvalidation();
   if (cachedRuntimes && cachedRuntimes.cloudGuest === cloudGuest && Date.now() - cachedRuntimes.at < RUNTIMES_FRESH_MS) {
@@ -132,12 +139,13 @@ export const openAgentRuntimesSettings = () => {
 
 export function useAgentRuntimes() {
   const cloudGuest = useIsKnownCloudGuest();
-  const [data, setData] = useState<AgentRuntimeDirectory | null>(null);
+  const initialCached = peekCachedAgentRuntimes(cloudGuest);
+  const [data, setData] = useState<AgentRuntimeDirectory | null>(() => initialCached);
   const [error, setError] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !initialCached);
   const [revision, setRevision] = useState(0);
-  const hasDataRef = useRef(false);
-  const dataRef = useRef<AgentRuntimeDirectory | null>(null);
+  const hasDataRef = useRef(Boolean(initialCached));
+  const dataRef = useRef<AgentRuntimeDirectory | null>(initialCached);
   const pendingPromiseRef = useRef<Promise<AgentRuntimeDirectory | null> | null>(null);
   const cloudGuestRef = useRef(cloudGuest);
   cloudGuestRef.current = cloudGuest;
@@ -175,6 +183,21 @@ export function useAgentRuntimes() {
     let active = true;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     setError(false);
+    const freshCached =
+      cachedRuntimes
+      && cachedRuntimes.cloudGuest === cloudGuest
+      && Date.now() - cachedRuntimes.at < RUNTIMES_FRESH_MS
+        ? cachedRuntimes.data
+        : null;
+    if (freshCached) {
+      if (dataRef.current !== freshCached) {
+        hasDataRef.current = true;
+        dataRef.current = freshCached;
+        setData(freshCached);
+      }
+      setLoading(false);
+      return;
+    }
     setLoading(!hasDataRef.current);
 
     const runFetch = (allowRetry: boolean) => {

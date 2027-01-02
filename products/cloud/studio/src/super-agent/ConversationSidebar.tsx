@@ -101,7 +101,7 @@ export function ConversationRowContent({ item, resultRead }: { item: SuperAgentC
 
 export function ConversationActionMenu({ pinned, onTogglePin, onRename, onDelete }: {
   pinned?: boolean;
-  onTogglePin: () => void;
+  onTogglePin?: () => void;
   onRename: () => void;
   onDelete: () => void;
 }) {
@@ -123,12 +123,14 @@ export function ConversationActionMenu({ pinned, onTogglePin, onRename, onDelete
         />
       }
     >
-      <MenuItem onClick={onTogglePin}>
-        <span className="om-menu-label">
-          <RemixIcon name={pinned ? 'poker-diamonds-fill' : 'poker-diamonds-line'} size={15} />
-          {t(pinned ? 'Unpin conversation' : 'Pin conversation')}
-        </span>
-      </MenuItem>
+      {onTogglePin && (
+        <MenuItem onClick={onTogglePin}>
+          <span className="om-menu-label">
+            <RemixIcon name={pinned ? 'poker-diamonds-fill' : 'poker-diamonds-line'} size={15} />
+            {t(pinned ? 'Unpin conversation' : 'Pin conversation')}
+          </span>
+        </MenuItem>
+      )}
       <MenuItem onClick={onRename}>
         <span className="om-menu-label">
           <RemixIcon name="edit-line" size={15} />

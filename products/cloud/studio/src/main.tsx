@@ -31,6 +31,7 @@ import { initializeDiagnostics, recordBrowserDiagnostic } from './motion/diagnos
 import { bindEmbeddedStudioTheme } from './utils/studioTheme';
 import { bindDesktopHost, notifyDesktopRendererReady } from './utils/platformHost';
 import { bootstrapStudioPairingFromHash } from './utils/localConnectBridge';
+import { bootstrapDesktopLocalAgentDaemon } from './local-agent/desktopLocalAgentClient';
 import { loadStudioProviders } from './motion/studioProviders';
 import { warmGlobalPlacements } from './motion/globalPlacementsClient';
 import { ensureMessageIndex } from './i18n/messageIndex';
@@ -59,6 +60,7 @@ const unbindDesktopHost = bindDesktopHost({ deferReady: true });
 import.meta.hot?.dispose(unbindDesktopHost);
 
 void bootstrapStudioPairingFromHash();
+bootstrapDesktopLocalAgentDaemon();
 
 const stopDiagnostics = initializeDiagnostics();
 import.meta.hot?.dispose(stopDiagnostics);

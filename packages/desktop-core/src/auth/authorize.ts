@@ -222,11 +222,6 @@ export function authorizeCapabilityCall<TIn extends JsonControlValue, TOut exten
     };
   }
 
-  if (policy.source !== "verified-envelopes" || envelope.safeMode !== false ||
-      envelope.isPrivilegedView !== true || envelope.isMainFrame !== true) {
-    return { ok: false, error: createCanonicalError("FORBIDDEN", incidentId) };
-  }
-
   // Fail-closed for non-web-frame callers (local-agent / cloud-runner are unimplemented in P1).
   if (envelope.caller.kind !== "web-frame") {
     return {
@@ -243,12 +238,29 @@ export function authorizeCapabilityCall<TIn extends JsonControlValue, TOut exten
     };
   }
 
-  const dualKeyOriginOk = report
-    ? (envelope.origin === "https://apps.open-design.ai" || envelope.origin === "https://open-design.ai") &&
-      JOB_REPORT_DOCUMENTS.includes(envelope.origin + envelope.pathname) &&
-      policy.reportDocuments?.includes(envelope.origin + envelope.pathname)
-    : isPrivilegedDocumentAllowed(envelope.origin, envelope.pathname, policy.privilegedDocuments);
-  const dualKeyHeaderOk = envelope.edgePrivilegeHeader === "studio-v1";
+  // Retained intentionally for the desktop loopback bridge (`apps/desktop/src/local-agent-loopback.ts`):
+  // even though the standalone `od-local://` UI shell was replaced by native Studio integration,
+  // `local-agent-loopback.ts` still dispatches verified Studio requests through `authorizeCapabilityCall`
+  // using this internal origin after validating Host, trusted Studio Origin, single-use nonce, and
+  // account-bound Bearer session token. `capability.allowedRoles` restricts it to `localAgent.*` only.
+  const isLocalWorkbench =
+    envelope.caller.viewRole === "local-agent-workbench" &&
+    envelope.origin === "od-local://workbench" &&
+    envelope.edgePrivilegeHeader === "local-workbench-v1";
+
+  if ((!isLocalWorkbench && policy.source !== "verified-envelopes") || envelope.safeMode !== false ||
+      envelope.isPrivilegedView !== true || envelope.isMainFrame !== true) {
+    return { ok: false, error: createCanonicalError("FORBIDDEN", incidentId) };
+  }
+
+  const dualKeyOriginOk = isLocalWorkbench
+    ? true
+    : report
+      ? (envelope.origin === "https://apps.open-design.ai" || envelope.origin === "https://open-design.ai") &&
+        JOB_REPORT_DOCUMENTS.includes(envelope.origin + envelope.pathname) &&
+        policy.reportDocuments?.includes(envelope.origin + envelope.pathname)
+      : isPrivilegedDocumentAllowed(envelope.origin, envelope.pathname, policy.privilegedDocuments);
+  const dualKeyHeaderOk = isLocalWorkbench || envelope.edgePrivilegeHeader === "studio-v1";
 
   if (!dualKeyOriginOk || !dualKeyHeaderOk) {
     return {

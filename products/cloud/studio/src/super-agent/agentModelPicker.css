@@ -370,6 +370,7 @@
   background: color-mix(in srgb, var(--motion-text) 8%, transparent);
   color: var(--motion-text);
   font-size: var(--motion-text-xs);
+  line-height: 1;
   font-weight: var(--motion-weight-medium);
   transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
 }
@@ -718,6 +719,7 @@
   background: transparent;
   color: var(--motion-muted);
   font-size: var(--motion-text-xs);
+  line-height: 1;
   font-weight: var(--motion-weight-medium);
   white-space: nowrap;
   transition: background var(--motion-duration-fast) var(--motion-ease-out), color var(--motion-duration-fast) var(--motion-ease-out);
@@ -846,6 +848,7 @@
   background: transparent;
   color: var(--motion-muted);
   font-size: var(--motion-text-xs);
+  line-height: 1;
   font-weight: var(--motion-weight-medium);
   max-width: 180px;
 }
