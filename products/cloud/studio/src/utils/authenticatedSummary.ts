@@ -1,6 +1,6 @@
-import type { CloudSummaryApiResponse } from './cloudAccountTypes';
+import type { CloudSummaryApiResponse } from '../motion/cloudAccountTypes';
 
-// The game package bundles these checks without the account offer and sign-in code.
+// The game package bundles these checks, so they stay out of motion/ and its sign-in code.
 export function cleanId(id: unknown): id is string {
   return typeof id === 'string' && id.length > 0 && !/[\p{Cc}\p{Cf}\p{Z}]/u.test(id);
 }

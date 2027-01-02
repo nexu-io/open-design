@@ -1,4 +1,4 @@
-import { isAuthenticatedSummary } from '../motion/authenticatedSummary';
+import { isAuthenticatedSummary } from '../utils/authenticatedSummary';
 import { currentReturnToPath } from '../motion/authRecoveryStore';
 import { captureChatSubmission } from '../motion/chatOwner';
 import type { CloudSummaryApiResponse } from '../motion/cloudAccountTypes';

@@ -5,7 +5,7 @@ import { getCachedCloudDisklessMode, isKnownCloudGuest } from '../utils/cloudRun
 import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
 import { IncrementalSha256 } from '../utils/streamingSha256';
 import { confirmPrivateResponseOwner, getPrivateAccountLeaveEpoch, getPrivateSwrIdentity, retirePrivateResponseOwner } from './swrCache';
-import { cleanId, isAuthenticatedSummary } from './authenticatedSummary';
+import { cleanId, isAuthenticatedSummary } from '../utils/authenticatedSummary';
 import { InvalidAccountSummary } from './normalizeAccountSummary';
 import type { CloudSummaryApiResponse } from './cloudAccountTypes';
 

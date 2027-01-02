@@ -2,7 +2,7 @@ import type { CloudAccountSummary, CloudSummaryApiResponse, CloudWorkspaceSummar
 import { parseImageResolutionLimits } from '../../../shared/image-resolution-cap';
 import { parseSignupGrant, parseSignupGrantUsage } from '../../../shared/signup-grant';
 import { DEFAULT_CONSOLE_URL } from './accountOffer';
-import { cleanId, isAuthenticatedSummary } from './authenticatedSummary';
+import { cleanId, isAuthenticatedSummary } from '../utils/authenticatedSummary';
 
 function normalizeBalance(value: string | number | null | undefined): string | null | undefined {
   if (value === undefined || value === null) return value;
