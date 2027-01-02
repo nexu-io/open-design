@@ -1389,7 +1389,7 @@ export function ScenarioWorkspace({
                       )
                     }
                   >
-                    <div className="om-scenario-card-popover-body">
+                    <fieldset disabled={activeStep.type === 'brief' && busy.has('brief-restore')} className="om-scenario-card-popover-body">
                       {stepVersionsCount > 0 ? (
                         <IterationHistory
                           embedded
@@ -1413,7 +1413,7 @@ export function ScenarioWorkspace({
                           <p className="om-muted">{t('No outputs')}</p>
                         </div>
                       )}
-                    </div>
+                    </fieldset>
                   </Popover>
 
                   <Popover
@@ -1430,6 +1430,7 @@ export function ScenarioWorkspace({
                         size="xs"
                         type="button"
                         hidden={!capabilityMounted}
+                        disabled={activeStep.type === 'brief' && busy.has('brief-restore')}
                         className="om-scenario-card-tool-btn size-ctl-sm"
                         data-card-tool="agent"
                         data-tool-status={stepPendingJobs > 0 ? 'running' : undefined}
