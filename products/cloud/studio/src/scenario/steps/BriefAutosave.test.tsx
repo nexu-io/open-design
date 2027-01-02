@@ -125,8 +125,11 @@ it('saves the displayed value when a local edit returns to its original text', a
     await page.change('Remote');
     await page.type('Original');
     await page.refresh();
+    // The first click reports the competing value. The second one replaces it.
     await page.click('Save version');
-    expect(page.requests.map(request => request.command)).toEqual(['get', 'get', 'update_brief', 'add_iteration']);
+    expect((await page.stored()).brief.productName).toBe('Remote');
+    await page.click('Save version');
+    expect(page.requests.map(request => request.command)).toEqual(['get', 'get', 'update_brief', 'get', 'update_brief', 'add_iteration']);
     const run = await page.stored();
     expect(run.brief.productName).toBe('Original');
     expect(run.steps.brief.iterations[0].outputs[0]).toMatchObject({ values: { productName: 'Original' } });

@@ -80,12 +80,17 @@ async function open(kind: keyof typeof editors, blank = false) {
     kind === 'step' ? '#brief-black-friday-productName' : `${tag}[aria-label="Core idea"]`)!;
   return {
     writes, messages, network, field, unmount: mounted.unmount,
-    saved: () => run.brief[fieldId],
+    saved: (id: string = fieldId) => run.brief[id],
     remote: (value: string, id: string = fieldId) => {
       run = { ...run, revision: run.revision + 1, brief: { ...run.brief, [id]: value } };
     },
     type: (value: string) => act(async () => setFieldValue(field(), value)),
     refresh: () => act(async () => api.refresh()),
+    click: (label: string) => act(async () => {
+      const button = [...mounted.container.querySelectorAll('button')].find(item => `${item.textContent} ${item.ariaLabel}`.includes(label))!;
+      button.click();
+      await vi.advanceTimersByTimeAsync(0);
+    }),
     /** What changing the draft or mode does first. */
     leave: () => act(async () => { await (kind === 'studio' ? flushStudio!() : briefSaveRef.current!()?.catch(() => {})); }),
     wait: () => act(async () => { await vi.advanceTimersByTimeAsync(1_000); }),
@@ -252,6 +257,71 @@ describe.each(Object.keys(editors) as (keyof typeof editors)[])('%s brief editor
     expect(page.saved()).toBe('Remote');
   });
 
+  it.each(['', 'A', '草稿 ✨', 'x'.repeat(4_000)])('saves an edit after another editor changes a different field (%#)', async value => {
+    for (const close of [false, true]) {
+      const page = await open(kind);
+      await page.type(value);
+      page.remote('Other', 'offer');
+      await page.wait();
+      if (!close) await page.wait();
+      await page.unmount();
+      await page.wait();
+      expect(page.saved()).toBe(value);
+      expect(page.saved('offer')).toBe('Other');
+    }
+  });
+
+  it.each([
+    [false, false], [false, true], [true, false], [true, true],
+  ])('keeps text typed after a save whose response was lost (saved again=%s, new draft=%s)', async (again, blank) => {
+    const page = await open(kind, blank);
+    page.network.lost = 'after';
+    await page.type('First');
+    await page.wait();
+    page.network.lost = false;
+    await page.type('Newer');
+    if (again) await page.wait();
+    await page.refresh();
+    await page.unmount();
+    await page.wait();
+    expect(page.saved()).toBe('Newer');
+  });
+
+  it('keeps a value restored by another editor after a lost response', async () => {
+    const page = await open(kind);
+    page.network.lost = 'after';
+    await page.type('First');
+    await page.wait();
+    page.network.lost = false;
+    page.remote('Remote');
+    page.remote('First');
+    await page.type('Newer');
+    await page.refresh();
+    await page.leave();
+    expect(page.field().value).toBe('Newer');
+    await page.unmount();
+    await page.wait();
+    expect(page.saved()).toBe('First');
+  });
+
+  it('saves other fields while one field waits for a decision', async () => {
+    const page = await open(kind);
+    await page.type('Local');
+    page.remote('Remote');
+    await page.wait();
+    page.remote('Other', 'offer');
+    await page.refresh();
+    await page.wait();
+    await page.leave();
+    expect(page.saved()).toBe('Remote');
+    expect(page.field().value).toBe('Local');
+    await page.type('Mine');
+    await page.unmount();
+    await page.wait();
+    expect(page.saved()).toBe('Mine');
+    expect(page.saved('offer')).toBe('Other');
+  });
+
   it('keeps a competing value when opening a new draft after the conflict', async () => {
     const page = await open(kind);
     page.network.lost = 'before';
@@ -271,4 +341,20 @@ describe.each(Object.keys(editors) as (keyof typeof editors)[])('%s brief editor
     expect(page.saved()).toBe('Mine');
     await page.unmount();
   });
+});
+
+it('reports a competing value before Save version replaces it', async () => {
+  const page = await open('step');
+  page.network.lost = 'before';
+  await page.type('Local');
+  await page.wait();
+  page.network.lost = false;
+  page.remote('Remote');
+  await page.refresh();
+  await page.click('Save version');
+  expect(page.saved()).toBe('Remote');
+  expect(page.messages).toContain('This workflow changed elsewhere. Showing the latest version.');
+  await page.click('Save version');
+  expect(page.saved()).toBe('Local');
+  await page.unmount();
 });

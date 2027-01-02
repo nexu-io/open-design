@@ -387,22 +387,33 @@ export function ScenarioWorkspace({
     async (nextStepId: string) => {
       const leavingBrief = activeMode === 'manual' && activeStep.type === 'brief' && nextStepId !== activeStep.id;
       try {
-        const savedRunId = leavingBrief && scenario.id === 'motion-full-chain' ? await briefSaveRef.current?.() : undefined;
+        const savedRunId = leavingBrief ? await briefSaveRef.current?.() : undefined;
         onRoute({ run: savedRunId ?? run?.id ?? runId, step: nextStepId }, false);
       } catch (error) {
         if (!isScenarioConflictError(error)) toast.showToast(t('Could not save edits.'), 'error', 'feedback');
       }
     },
-    [activeMode, activeStep.id, activeStep.type, briefSaveRef, onRoute, run?.id, runId, scenario.id, t, toast],
+    [activeMode, activeStep.id, activeStep.type, briefSaveRef, onRoute, run?.id, runId, t, toast],
   );
 
   // The studio saves its typed brief before the run or the view changes, so nothing typed is lost.
   const studioFlushRef = useRef<(() => Promise<boolean>) | null>(null);
   const flushStudio = useCallback(async () => (studioFlushRef.current ? studioFlushRef.current() : true), []);
 
+  const flushEditor = useCallback(async () => {
+    if (studioFlushRef.current) return studioFlushRef.current();
+    try {
+      await briefSaveRef.current?.();
+      return true;
+    } catch (error) {
+      if (!isScenarioConflictError(error)) toast.showToast(t('Could not save edits.'), 'error', 'feedback');
+      return false;
+    }
+  }, [briefSaveRef, t, toast]);
+
   const handleModeChange = useCallback(
     async (next: ScenarioWorkspaceMode) => {
-      if (!(await flushStudio())) return;
+      if (!(await flushEditor())) return;
       setActiveMode(next);
       onRoute(
         {
@@ -413,11 +424,12 @@ export function ScenarioWorkspace({
         false,
       );
     },
-    [activeStep.id, onRoute, run?.id, runId],
+    [activeStep.id, flushEditor, onRoute, run?.id, runId],
   );
 
   const handleOpenStepInManual = useCallback(
-    (targetStepId: string) => {
+    async (targetStepId: string) => {
+      if (!(await flushEditor())) return;
       setActiveMode('manual');
       onRoute(
         {
@@ -428,7 +440,7 @@ export function ScenarioWorkspace({
         false,
       );
     },
-    [onRoute, run?.id, runId],
+    [flushEditor, onRoute, run?.id, runId],
   );
 
   const loadScenarioRuns = useCallback(() => {
@@ -444,10 +456,10 @@ export function ScenarioWorkspace({
   }, [scenarioId]);
 
   const handleSelectRun = useCallback(async (selectedRunId: string) => {
-    if (!(await flushStudio())) return;
+    if (!(await flushEditor())) return;
     writeSavedOutputsPanelPref(selectedRunId, true);
     onRoute({ run: selectedRunId, step: null }, false);
-  }, [flushStudio, onRoute]);
+  }, [flushEditor, onRoute]);
 
   const handleNewRun = useCallback(async () => {
     if (!(await flushStudio())) return;
