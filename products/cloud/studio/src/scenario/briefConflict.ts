@@ -3,80 +3,109 @@ import type { ScenarioRun } from '../../../shared/scenario-runs';
 import { ScenarioApiError } from './scenarioClient';
 import { makeScenarioRequestId } from './useScenarioRun';
 
+type Patch = Record<string, unknown>;
+
 function serialized(value: unknown): string {
   return value == null || value === '' || (Array.isArray(value) && !value.length) ? '' : JSON.stringify(value);
 }
 
 /**
  * Remembers what each unsaved brief field was edited from. A refresh can load another editor's change
- * before the edit is saved, and only the user may replace that change.
+ * before the edit is saved, and only the user may replace that change. Other fields keep saving.
  */
 export class BriefConflict {
-  run: ScenarioRun | null = null;
-  /** The saved values changed elsewhere. Nothing is sent again until the user edits or saves. */
-  held = false;
-  private runId: string | null = null;
-  private revision = 1;
+  private run: ScenarioRun | null = null;
   private base = new Map<string, string>();
+  /** Fields whose competing value was already reported to the user. */
+  private reported = new Set<string>();
+  /** Saves without a confirmed response, with the revision they were sent at. */
+  private sent: { revision: number; patch: Patch }[] = [];
 
   constructor(private dirty: RefObject<Set<string>>) {}
 
-  private start(run: ScenarioRun | null) {
-    this.runId = run?.id ?? null;
-    // A draft without a run is created at revision 1.
-    this.revision = run?.revision ?? 1;
-    this.base = new Map([...this.dirty.current].map(id => [id, serialized(run?.brief[id])]));
+  observe(run: ScenarioRun | null) {
+    if (this.run && run && this.run.id !== run.id) this.reset();
+    this.run = run;
+    if (!run) return;
+    for (const { revision, patch } of this.sent) {
+      // Exactly one revision later with the same values is this editor's save with a lost response.
+      if (run.revision !== revision + 1 || Object.keys(patch).some(id => serialized(patch[id]) !== serialized(run.brief[id]))) continue;
+      for (const id of Object.keys(patch)) if (this.base.has(id)) this.base.set(id, serialized(patch[id]));
+    }
+    this.sent = this.sent.filter(({ revision }) => revision >= run.revision);
+    // The conflict was about another field.
+    for (const id of this.reported) if (!this.changed(id)) this.reported.delete(id);
   }
 
-  edited() {
-    const dirty = this.dirty.current;
-    const otherRun = this.runId !== null && this.runId !== this.run?.id;
-    if (this.held || otherRun || !this.base.size) this.start(this.run);
-    this.held = false;
-    for (const id of dirty) if (!this.base.has(id)) this.base.set(id, serialized(this.run?.brief[id]));
-  }
-
-  /** Drops fields whose earlier save was stored although its response was lost. */
-  settle(local: Record<string, unknown>) {
-    for (const id of [...this.dirty.current]) {
-      if (!this.changed(id) || serialized(this.run?.brief[id]) !== serialized(local[id])) continue;
-      this.dirty.current.delete(id);
-      this.base.delete(id);
+  edited(ids: readonly string[]) {
+    for (const id of ids) {
+      // Typing after the report replaces the competing value.
+      if (!this.base.has(id) || this.reported.delete(id)) this.base.set(id, serialized(this.run?.brief[id]));
     }
   }
 
   private changed(id: string): boolean {
-    return this.run !== null && (this.runId === null || this.runId === this.run.id)
-      && this.base.has(id) && this.base.get(id) !== serialized(this.run.brief[id]);
+    return this.run !== null && this.base.has(id) && this.base.get(id) !== serialized(this.run.brief[id]);
   }
 
-  /** When a waiting field changed elsewhere, a new request at the old revision reports the conflict. */
-  request(): { expectedRevision: number; requestId: string } | undefined {
-    if (!this.held && ![...this.dirty.current].some(id => this.changed(id))) return undefined;
-    return { expectedRevision: this.revision, requestId: makeScenarioRequestId('brief') };
+  /** Nothing can be saved until the user edits a field or repeats an explicit action. */
+  get waiting(): boolean {
+    return [...this.dirty.current].every(id => this.changed(id) && this.reported.has(id));
+  }
+
+  /**
+   * The fields to save next. Competing values are left out while anything else can be saved, and are then
+   * sent at an old revision so that the server reports the conflict. An explicit action repeated after
+   * the report keeps the local text.
+   */
+  next(local: Patch, explicit: boolean): { ids: string[]; request?: { expectedRevision: number; requestId: string } } {
+    for (const id of [...this.dirty.current]) {
+      if (!this.changed(id) || serialized(this.run?.brief[id]) !== serialized(local[id])) continue;
+      this.dirty.current.delete(id);
+      this.forget(id);
+    }
+    const dirty = [...this.dirty.current];
+    const ids = dirty.filter(id => !this.changed(id) || (explicit && this.reported.has(id)));
+    if (ids.length || !dirty.length) return { ids };
+    return { ids: dirty, request: { expectedRevision: Math.max(1, this.run!.revision - 1), requestId: makeScenarioRequestId('brief') } };
+  }
+
+  sending(patch: Patch) {
+    this.sent.push({ revision: this.run?.revision ?? 1, patch });
+  }
+
+  saved(patch: Patch, run: ScenarioRun | undefined) {
+    this.sent = this.sent.filter(entry => entry.patch !== patch);
+    // The next save can start before React renders this response. A repeated request can return an older run.
+    if (run && (!this.run || (this.run.id === run.id && this.run.revision < run.revision))) this.run = run;
+    for (const id of Object.keys(patch)) {
+      this.forget(id);
+      if (this.dirty.current.has(id)) this.base.set(id, serialized(patch[id]));
+    }
+  }
+
+  failed(patch: Patch, error: unknown) {
+    if (!(error instanceof ScenarioApiError) || error.code !== 'SCENARIO_CONFLICT') return;
+    this.sent = this.sent.filter(entry => entry.patch !== patch);
+    for (const id of Object.keys(patch)) this.reported.add(id);
+  }
+
+  private forget(id: string) {
+    this.base.delete(id);
+    this.reported.delete(id);
   }
 
   reset() {
-    this.held = false;
     this.base.clear();
-  }
-
-  saved(run: ScenarioRun | undefined) {
-    this.reset();
-    // The next save can start before React renders this response. A repeated request can return an older run.
-    if (run && (this.run?.id !== run.id || this.run.revision < run.revision)) this.run = run;
-    if (run && this.dirty.current.size) this.start(run);
-  }
-
-  failed(error: unknown) {
-    if (error instanceof ScenarioApiError && error.code === 'SCENARIO_CONFLICT') this.held = true;
+    this.reported.clear();
+    this.sent = [];
   }
 }
 
 export function useBriefConflict(run: ScenarioRun | null, dirty: RefObject<Set<string>>): BriefConflict {
   const ref = useRef<BriefConflict | null>(null);
   ref.current ??= new BriefConflict(dirty);
-  ref.current.run = run;
+  ref.current.observe(run);
   // Restoring a version or opening another run drops the waiting edits.
   if (!dirty.current.size) ref.current.reset();
   return ref.current;

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { Activity, act } from 'react';
+import { Activity, act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl } from '../../../shared/api-paths';
@@ -247,6 +247,59 @@ describe('ScenarioWorkspace', () => {
       .map(el => el.textContent)
       .join('\n');
     expect(feedbackText).toContain('Copied. Paste into your Agent.');
+  });
+
+  it.each(['offer', 'productName'])('keeps both editors\' brief changes when switching steps after %s changed elsewhere', async remoteField => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let run = makeRun();
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        if (String(input).includes('/motion-api/integration')) return jsonResponse({});
+        const args = JSON.parse(String(init?.body ?? '{}')).arguments?.scenario;
+        if (args?.command === 'update_brief') {
+          if (args.expectedRevision !== run.revision) return jsonResponse({ error: 'SCENARIO_CONFLICT: changed elsewhere' }, 409);
+          run = { ...run, revision: run.revision + 1, brief: { ...run.brief, ...args.brief } };
+        }
+        return jsonResponse({ run, runs: [] });
+      });
+      const nextStep = findScenario('black-friday')!.steps[1].id;
+      function Page() {
+        const [step, setStep] = useState<string | null | undefined>('brief');
+        return <I18nProvider initialLocale="en">
+          <ScenarioWorkspace scenarioId="black-friday" runId={RUN_ID} stepId={step ?? null} mode="manual" active
+            onRoute={route => setStep(route.step)} onExplore={vi.fn()} onOpenHub={vi.fn()} onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn(async () => true)}
+            onOpenModelHub={vi.fn()} onOpenBlackFriday={vi.fn()} onOpenTemplateLibrary={vi.fn()} onOpenStudioScene={vi.fn()}
+            onOpenProviders={vi.fn()} onOpenMcp={vi.fn()} />
+          <button id="next-step" onClick={() => container.querySelector<HTMLButtonElement>('.om-scenario-primary-cta')!.click()} />
+          <button id="first-step" onClick={() => setStep('brief')} />
+        </I18nProvider>;
+      }
+      const click = (id: string) => act(async () => {
+        container.querySelector<HTMLButtonElement>(id)!.click();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      const field = () => container.querySelector<HTMLInputElement>('#brief-black-friday-productName');
+      await act(async () => root.render(<Page />));
+      await act(async () => setFieldValue(field()!, 'Local'));
+      run = { ...run, revision: run.revision + 1, brief: { ...run.brief, [remoteField]: 'Remote' } };
+      await act(async () => { await vi.advanceTimersByTimeAsync(810); });
+      await click('#next-step');
+      if (remoteField === 'productName') {
+        // The competing value stays saved, and the editor stays open with the local text.
+        expect(run.brief.productName).toBe('Remote');
+        expect(field()?.value).toBe('Local');
+        await act(async () => setFieldValue(field()!, 'Mine'));
+        await click('#next-step');
+      }
+      expect(field()).toBeNull();
+      expect(container.querySelector(`[data-step-id="${nextStep}"], .om-scenario-stage`)).toBeTruthy();
+      await click('#first-step');
+      const local = remoteField === 'offer' ? 'Local' : 'Mine';
+      expect(field()?.value).toBe(local);
+      expect(run.brief).toEqual(remoteField === 'offer' ? { productName: local, offer: 'Remote' } : { productName: local });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('validates the image-to-video first frame before Next and lets both asset pickers reopen', async () => {

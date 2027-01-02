@@ -32,7 +32,8 @@ export function useBriefAutosave(
   const conflict = useBriefConflict(run, dirtyFields);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<Promise<string | undefined> | null>(null);
-  const flushBrief = useCallback((keepLocal = false) => {
+  /** An explicit action reports a conflict once. Repeating the action then keeps the local text. */
+  const flushBrief = useCallback((explicit = false) => {
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
@@ -43,43 +44,43 @@ export function useBriefAutosave(
     const save = async () => {
       let savedRunId: string | undefined;
       while (dirtyFields.current.size) {
-        conflict.settle(cleanBriefForSave(fields, latestValues.current));
-        const dirty = fields.filter(field => dirtyFields.current.has(field.id));
+        const { ids, request } = conflict.next(cleanBriefForSave(fields, latestValues.current), explicit);
+        const dirty = fields.filter(field => ids.includes(field.id));
         if (!dirty.length) break;
         const patch = cleanBriefForSave(dirty, latestValues.current);
-        const request = keepLocal ? undefined : conflict.request();
-        keepLocal = false;
-        const result = await mutate('brief-autosave', 'update_brief', { brief: patch, ...request });
-        savedRunId = result?.run?.id ?? savedRunId;
-        const current = cleanBriefForSave(dirty, latestValues.current);
-        for (const { id } of dirty) {
-          if (JSON.stringify(current[id]) === JSON.stringify(patch[id])) dirtyFields.current.delete(id);
+        if (!request) conflict.sending(patch);
+        try {
+          const result = await mutate('brief-autosave', 'update_brief', { brief: patch, ...request });
+          savedRunId = result?.run?.id ?? savedRunId;
+          const current = cleanBriefForSave(dirty, latestValues.current);
+          for (const { id } of dirty) {
+            if (JSON.stringify(current[id]) === JSON.stringify(patch[id])) dirtyFields.current.delete(id);
+          }
+          conflict.saved(patch, result?.run);
+        } catch (error) {
+          conflict.failed(patch, error);
+          throw error;
         }
-        conflict.saved(result?.run);
       }
       return savedRunId;
     };
-    pending.current = save()
-      .catch((error: unknown) => {
-        conflict.failed(error);
-        throw error;
-      })
-      .finally(() => { pending.current = null; });
+    pending.current = save().finally(() => { pending.current = null; });
     return pending.current;
   }, [dirtyFields, fields, latestValues, mutate, conflict]);
 
-  /** Saves for an explicit action. A conflict is reported once, and repeating the action keeps the local text. */
-  const saveBrief = useCallback(() => flushBrief(conflict.held), [flushBrief, conflict]);
-
   const flushInBackground = useCallback(() => {
-    if (conflict.held) return;
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+    if (conflict.waiting) return;
     void flushBrief().catch(() => {
       // Keep failed edits dirty so the next save can retry them.
     });
   }, [flushBrief, conflict]);
 
-  const scheduleAutosave = useCallback(() => {
-    conflict.edited();
+  const scheduleAutosave = useCallback((...editedFields: string[]) => {
+    conflict.edited(editedFields);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flushInBackground, AUTOSAVE_DELAY_MS);
   }, [flushInBackground, conflict]);
@@ -97,9 +98,18 @@ export function useBriefAutosave(
     if (dirtyFields.current.size) timer.current = setTimeout(() => flushInBackgroundRef.current(), AUTOSAVE_DELAY_MS);
     return () => {
       if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
       if (!isVerifyingPrivateOwner()) flushInBackgroundRef.current();
     };
   }, [dirtyFields]);
 
-  return { flushBrief, saveBrief, flushInBackground, scheduleAutosave };
+  // After a conflict, the refreshed run shows which edits can still be saved.
+  const revision = run?.revision;
+  useEffect(() => {
+    if (dirtyFields.current.size && !timer.current && !conflict.waiting) {
+      timer.current = setTimeout(() => flushInBackgroundRef.current(), AUTOSAVE_DELAY_MS);
+    }
+  }, [conflict, dirtyFields, revision]);
+
+  return { flushBrief, flushInBackground, scheduleAutosave };
 }
