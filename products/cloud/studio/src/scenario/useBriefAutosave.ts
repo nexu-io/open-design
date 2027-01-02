@@ -32,7 +32,7 @@ export function useBriefAutosave(
   const resume = useBriefResume(run, dirtyFields);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<Promise<string | undefined> | null>(null);
-  const flushBrief = useCallback((baseRevision?: number) => {
+  const flushBrief = useCallback(() => {
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
@@ -46,16 +46,16 @@ export function useBriefAutosave(
         const dirty = fields.filter(field => dirtyFields.current.has(field.id));
         if (!dirty.length) break;
         const patch = cleanBriefForSave(dirty, latestValues.current);
-        resume.sending(patch);
+        const expectedRevision = resume.expectedRevision();
         const result = await mutate('brief-autosave', 'update_brief', {
-          brief: patch, ...(baseRevision !== undefined && { expectedRevision: baseRevision }),
+          brief: patch, ...(expectedRevision !== undefined && { expectedRevision }),
         });
-        baseRevision = undefined;
         savedRunId = result?.run?.id ?? savedRunId;
         const current = cleanBriefForSave(dirty, latestValues.current);
         for (const { id } of dirty) {
           if (JSON.stringify(current[id]) === JSON.stringify(patch[id])) dirtyFields.current.delete(id);
         }
+        resume.saved(result?.run);
       }
       return savedRunId;
     };
@@ -68,16 +68,17 @@ export function useBriefAutosave(
     return pending.current;
   }, [dirtyFields, fields, latestValues, mutate, resume]);
 
-  const flushInBackground = useCallback((baseRevision?: number) => {
-    void flushBrief(baseRevision).catch(() => {
+  const flushInBackground = useCallback(() => {
+    if (resume.held) return;
+    void flushBrief().catch(() => {
       // Keep failed edits dirty so the next save can retry them.
     });
-  }, [flushBrief]);
+  }, [flushBrief, resume]);
 
   const scheduleAutosave = useCallback(() => {
     resume.edited();
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => flushInBackground(), AUTOSAVE_DELAY_MS);
+    timer.current = setTimeout(flushInBackground, AUTOSAVE_DELAY_MS);
   }, [flushInBackground, resume]);
 
   useEffect(() => {
@@ -88,21 +89,15 @@ export function useBriefAutosave(
 
   const flushInBackgroundRef = useRef(flushInBackground);
   flushInBackgroundRef.current = flushInBackground;
-  const fieldsRef = useRef(fields);
-  fieldsRef.current = fields;
   useEffect(() => {
     // Activity can disconnect a dirty editor before the debounce fires.
-    if (dirtyFields.current.size) {
-      timer.current = setTimeout(() => {
-        const revision = resume.resume(cleanBriefForSave(fieldsRef.current, latestValues.current));
-        if (revision !== null) flushInBackgroundRef.current(revision);
-      }, AUTOSAVE_DELAY_MS);
-    }
+    if (dirtyFields.current.size) timer.current = setTimeout(() => flushInBackgroundRef.current(), AUTOSAVE_DELAY_MS);
     return () => {
       if (timer.current) clearTimeout(timer.current);
-      if (!isVerifyingPrivateOwner() && !resume.held) flushInBackgroundRef.current();
+      if (isVerifyingPrivateOwner()) resume.hidden();
+      else flushInBackgroundRef.current();
     };
-  }, [dirtyFields, latestValues, resume]);
+  }, [dirtyFields, resume]);
 
   return { flushBrief, flushInBackground, scheduleAutosave };
 }

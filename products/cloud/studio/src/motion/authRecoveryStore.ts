@@ -5,6 +5,7 @@ export { matchesAuthReturnPath };
 import { claimGuestAction, revokeGuestAction, takeGuestLoginReturn } from './guestAction';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { studioPathname } from '../utils/publicBase';
+import { getCachedCloudDisklessMode, isCloudDisklessModeProbePending } from '../utils/cloudRuntime';
 
 if (typeof window !== 'undefined') takeGuestLoginReturn();
 
@@ -163,7 +164,9 @@ export function savePersistedStudioDraft(key: string, draft: unknown): void {
     // An unowned history prompt must never enter the guest sign-in handoff.
     const epoch = (draft as { privateEpoch?: number } | null)?.privateEpoch;
     if (epoch !== undefined && (!isCurrentPrivateDraft(epoch) || !isCurrentPrivateStorageEpoch(getPrivateStorageEpoch()))) return;
-    if (!hasMeaningfulStudioDraft(draft) || (epoch !== undefined && !verifiedPrivateScope())) {
+    // Local Studio has no account to confirm.
+    const hosted = getCachedCloudDisklessMode() || isCloudDisklessModeProbePending();
+    if (!hasMeaningfulStudioDraft(draft) || (hosted && epoch !== undefined && !verifiedPrivateScope())) {
       if (!(key in current)) return;
       delete current[key];
     } else {

@@ -426,7 +426,7 @@ export function ScenarioStudioView({
 
   const pendingSave = useRef<Promise<boolean> | null>(null);
   const resume = useBriefResume(run, dirty);
-  const flush = useCallback((baseRevision?: number): Promise<boolean> => {
+  const flush = useCallback((): Promise<boolean> => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     if (pendingSave.current) return pendingSave.current.then(ok => (ok && dirty.current.size ? flushRef.current() : ok));
     if (!dirty.current.size) return Promise.resolve(true);
@@ -434,12 +434,12 @@ export function ScenarioStudioView({
       try {
         while (dirty.current.size) {
           const patch = Object.fromEntries([...dirty.current].map(id => [id, latest.current[id] ?? '']));
-          resume.sending(patch);
-          await api.mutate('studio-brief', 'update_brief', {
-            brief: patch, ...(baseRevision !== undefined && { expectedRevision: baseRevision }),
+          const expectedRevision = resume.expectedRevision();
+          const result = await api.mutate('studio-brief', 'update_brief', {
+            brief: patch, ...(expectedRevision !== undefined && { expectedRevision }),
           });
-          baseRevision = undefined;
           for (const id of Object.keys(patch)) if (latest.current[id] === patch[id]) dirty.current.delete(id);
+          resume.saved(result?.run);
         }
         setSaveState('saved');
         return true;
@@ -468,15 +468,12 @@ export function ScenarioStudioView({
   }, [onRegisterFlush, t, toast]);
   useEffect(() => {
     if (dirty.current.size) {
-      timer.current = setTimeout(() => {
-        const revision = resume.resume(latest.current);
-        if (revision !== null) void flushRef.current(revision);
-        else if (!dirty.current.size) setSaveState('saved');
-      }, AUTOSAVE_DELAY_MS);
+      timer.current = setTimeout(() => { if (!resume.held) void flushRef.current(); }, AUTOSAVE_DELAY_MS);
     }
     return () => {
       if (timer.current) clearTimeout(timer.current);
-      if (dirty.current.size && !isVerifyingPrivateOwner() && !resume.held) void flushRef.current();
+      if (isVerifyingPrivateOwner()) resume.hidden();
+      else if (dirty.current.size && !resume.held) void flushRef.current();
     };
   }, [resume]);
 
