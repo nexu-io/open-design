@@ -4,7 +4,10 @@ import { DEFAULT_PERSONAL_AGENT_NAME } from '../../shared/personal-agent.ts';
 import { sanitizeV2EntityId } from '../../tracking/v2/contract.ts';
 import type { V2AttachmentKind } from '../../tracking/v2/enums.ts';
 import type { V2ServerActorContext } from '../cloud-tracking.ts';
-import { recordChannelInbound } from '../observability/metrics.ts';
+import {
+  normalizeChannelMetricPlatform,
+  recordChannelInbound,
+} from '../observability/metrics.ts';
 import { getChannelAdapter } from './adapters/index.ts';
 import { downloadInboundAttachment } from './attachment-downloader.ts';
 import { OPENDESIGN_BRAND } from './brand.ts';
@@ -872,6 +875,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
         const actor = await resolveDirectActor();
         const durationMs = Math.max(0, Date.now() - directTurnStartedMs);
         const trackedChatIdForV2 = sanitizeV2EntityId(result.chatId) ?? `ch:${channel.id}`;
+        const channelPlatform = normalizeChannelMetricPlatform(channel.platform);
         if (result.state === 'failed') {
           const failure = classifyOdiOrChannelTurnFailure(result.error ?? 'Direct channel turn failed', {
             platform: channel.platform,
@@ -893,6 +897,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
             attachment_count: uploadedAttachments.length,
             ...(directAttachmentKinds ? { attachment_kinds: directAttachmentKinds } : {}),
             model_id: directModelId,
+            channel_platform: channelPlatform,
           });
         } else if (result.state === 'cancelled') {
           deps.cloudTracking.trackTurnFinished(actor, {
@@ -909,6 +914,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
             attachment_count: uploadedAttachments.length,
             ...(directAttachmentKinds ? { attachment_kinds: directAttachmentKinds } : {}),
             model_id: directModelId,
+            channel_platform: channelPlatform,
           });
         } else {
           deps.cloudTracking.trackTurnFinished(actor, {
@@ -925,6 +931,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
             attachment_count: uploadedAttachments.length,
             ...(directAttachmentKinds ? { attachment_kinds: directAttachmentKinds } : {}),
             model_id: directModelId,
+            channel_platform: channelPlatform,
           });
         }
       }
@@ -962,6 +969,7 @@ export function createChannelRouter(deps: ChannelRouterDeps) {
           attachment_count: uploadedAttachments.length,
           ...(directAttachmentKinds ? { attachment_kinds: directAttachmentKinds } : {}),
           model_id: directModelId,
+          channel_platform: normalizeChannelMetricPlatform(channel.platform),
         });
       }
       return handleTurnError({
