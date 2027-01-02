@@ -39,7 +39,12 @@ import { pilotTurnIdentity, type PilotTurnTokenAccess } from './turn-identity.ts
 import { projectMountPath } from '../../../shared/agent-projects.ts';
 import { attachedProjectTarget, type AttachmentTarget, type PilotHandover } from './attachments.ts';
 import { designCatalog } from '../../../shared/design-catalog.ts';
-import { clampPilotApprovalTimeoutMs, type PilotControlledInputOptions, type PilotSendInputOptions } from './client.ts';
+import {
+  clampPilotApprovalTimeoutMs,
+  type ObservedUserAttachment,
+  type PilotControlledInputOptions,
+  type PilotSendInputOptions,
+} from './client.ts';
 import {
   createPilotEventTranslator,
   type PilotEventSink,
@@ -162,6 +167,8 @@ export type PilotTurnDeps = {
   attachments?: {
     /** Whether the turn has a stored file to copy for the Agent. */
     readonly hasFiles: boolean;
+    /** Lightweight metadata for user-uploaded original files attached to this turn (OPEND-7933). */
+    readonly observedUploads?: readonly ObservedUserAttachment[];
     /** The Shelf project of the conversation's own attachments, for a conversation without a game (OPEND-6562). */
     conversationProject(): Promise<string>;
     handOver(target: AttachmentTarget | undefined): Promise<PilotHandover>;
@@ -846,6 +853,45 @@ function validMediaPolicy(policy: PilotMediaPolicy | undefined): PilotMediaPolic
 }
 const MEDIA_POLICY_RANK = { auto: 0, ask: 1, forbid: 2 } as const;
 
+function selectNewTurnObservedUploads(
+  chat: SuperAgentChat,
+  currentUserMessageId: string | undefined,
+  observedUploads: readonly ObservedUserAttachment[] | undefined,
+  log: Log,
+): ObservedUserAttachment[] {
+  try {
+    if (!observedUploads?.length) return [];
+    const currentIdx = currentUserMessageId
+      ? chat.messages.findIndex(msg => msg.id === currentUserMessageId)
+      : -1;
+    const priorMessages = currentIdx >= 0 ? chat.messages.slice(0, currentIdx) : [];
+    const priorUploadIds = new Set<string>();
+    for (const msg of priorMessages) {
+      if (msg.role !== 'user' || !Array.isArray(msg.attachments)) continue;
+      for (const att of msg.attachments) {
+        if (att && att.rootKey === 'upload' && typeof att.id === 'string' && att.id) {
+          priorUploadIds.add(att.id);
+        }
+      }
+    }
+    const fresh: ObservedUserAttachment[] = [];
+    const seen = new Set<string>();
+    for (const item of observedUploads) {
+      if (!item || typeof item.id !== 'string' || !item.id) continue;
+      if (priorUploadIds.has(item.id) || seen.has(item.id)) continue;
+      seen.add(item.id);
+      fresh.push(item);
+    }
+    return fresh;
+  } catch (error) {
+    log('Could not prepare user attachment telemetry; continuing turn', {
+      chatId: chat.id,
+      error: (error as Error)?.message,
+    });
+    return [];
+  }
+}
+
 export async function runPilotTurn(
   turn: PilotTurn,
   input: PilotTurnInput,
@@ -994,6 +1040,20 @@ export async function runPilotTurn(
     let stoppedByTransport = false;
     let attempted = false;
     const { mediaProduct } = control;
+    let observedAttachments: ObservedUserAttachment[] = [];
+    try {
+      observedAttachments = selectNewTurnObservedUploads(
+        chat,
+        turn.turnUserMessageId,
+        deps.attachments?.observedUploads,
+        log,
+      );
+    } catch (error) {
+      log('Could not read user attachment telemetry; continuing turn', {
+        chatId: chat.id,
+        error: (error as Error)?.message,
+      });
+    }
     const sharedOptions = {
       ...(mediaProduct ? { mediaProduct } : {}),
       observationContext: {
@@ -1001,6 +1061,7 @@ export async function runPilotTurn(
         ...(workId ? { workId } : {}),
         ...(turnId ? { turnId } : {}),
         ...(owner ? { workspaceId: owner.workspaceId, userId: owner.userId } : {}),
+        ...(observedAttachments.length ? { attachments: observedAttachments } : {}),
       },
       ...(modelSwitch ? { model: modelSwitch } : {}),
       beforeSendAttempt: async () => {

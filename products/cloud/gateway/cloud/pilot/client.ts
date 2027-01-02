@@ -31,13 +31,37 @@ type PilotRouting = {
   mediaProduct?: 'game' | 'design';
 };
 
-export type PilotSendInputOptions = SendInputOptions & PilotRouting & {
+export type ObservedUserAttachmentCategory =
+  | 'image'
+  | 'video'
+  | 'audio'
+  | 'document'
+  | 'archive'
+  | 'other';
+
+export type ObservedUserAttachment = {
+  readonly id: string;
+  readonly name: string;
+  readonly mimeType: string;
+  readonly category: ObservedUserAttachmentCategory;
+  readonly sizeBytes: number;
+  readonly sha256?: string;
+  readonly storageRef: string;
+};
+
+export type PilotObservationContext = NonNullable<SendInputOptions['observationContext']> & {
+  readonly attachments?: readonly ObservedUserAttachment[];
+};
+
+export type PilotSendInputOptions = Omit<SendInputOptions, 'observationContext'> & PilotRouting & {
+  observationContext?: PilotObservationContext;
   mediaPolicy?: PilotMediaPolicy;
   /** Gateway-only guard, run by the SDK ticket supplier before each HTTP attempt, never serialized. */
   beforeSendAttempt?: () => Promise<boolean>;
 };
 
-export type PilotControlledInputOptions = ControlledInputOptions & PilotRouting & {
+export type PilotControlledInputOptions = Omit<ControlledInputOptions, 'observationContext'> & PilotRouting & {
+  observationContext?: PilotObservationContext;
   /** Gateway-only guard, run by the SDK ticket supplier before each HTTP attempt, never serialized. */
   beforeSendAttempt?: () => Promise<boolean>;
 };

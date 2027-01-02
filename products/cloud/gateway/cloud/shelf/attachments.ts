@@ -64,9 +64,18 @@ function shelfFailure(error: unknown): Error {
   return new CloudTurnError(503, 'attachments_unavailable', ATTACHMENT_MESSAGES.unavailable);
 }
 
+const SHELF_SHA256_ETAG_RE = /^"?sha256:([0-9a-f]{64})"?$/i;
+
+/** Extracts a verified lowercase SHA-256 digest from a Shelf file ETag, if present. */
+export function sha256FromShelfEtag(etag: string | undefined): string | undefined {
+  if (typeof etag !== 'string') return undefined;
+  const match = SHELF_SHA256_ETAG_RE.exec(etag.trim());
+  return match ? match[1].toLowerCase() : undefined;
+}
+
 export type ShelfAttachmentStore = AttachmentStore & {
-  /** Where a stored file is and its size, or null when Shelf does not have it. */
-  find(file: AttachmentFile, location?: AttachmentLocation): Promise<(ShelfLocation & { size: number }) | null>;
+  /** Where a stored file is, its size, and its Shelf ETag when available, or null when Shelf does not have it. */
+  find(file: AttachmentFile, location?: AttachmentLocation): Promise<(ShelfLocation & { size: number; etag?: string }) | null>;
   /**
    * Copies files into a game's project, or a conversation's attachments project, at
    * `gameAttachmentPath(<path, or their own path>)`, so the Agent of a session that mounts that project can read
@@ -139,7 +148,7 @@ export function shelfAttachmentStore(input: {
       try {
         const target = await locate(file, location);
         const meta = await client.stat(target);
-        return meta ? { ...target, size: meta.size } : null;
+        return meta ? { ...target, size: meta.size, ...(meta.etag ? { etag: meta.etag } : {}) } : null;
       } catch (error) {
         const failure = shelfFailure(error);
         if (failure.message === 'UPLOAD_NOT_FOUND') return null;
