@@ -20,11 +20,13 @@ export function privateAccountIdentity(value: CloudAccountSummary, previousScope
 
 export class InvalidAccountSummary extends Error {}
 
+const cleanId = (id: unknown) => typeof id === 'string' && !!id && id === id.trim();
+
 export function isAuthenticatedSummary(raw: CloudSummaryApiResponse) {
-  // A missing ID can still show the account menu. A blank or non-string one is not a real account.
-  const malformed = [raw?.user?.id, raw?.activeWorkspace?.id].some((id: unknown) => id && (typeof id !== 'string' || !id.trim()));
-  return raw?.authenticated === true && !!raw.user && typeof raw.user === 'object' && !Array.isArray(raw.user) && !malformed
-    && (raw.state === undefined || raw.state === 'signed-in');
+  const id = raw?.user?.id;
+  // A missing ID can still show the account menu. A padded or non-string one is not a real account.
+  return raw?.authenticated === true && !!raw.user && typeof raw.user === 'object' && !Array.isArray(raw.user)
+    && (!id || cleanId(id)) && (raw.state === undefined || raw.state === 'signed-in');
 }
 
 export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAccountSummary {
@@ -33,6 +35,8 @@ export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAcco
   const guest = raw?.authenticated === false && (raw.state === undefined || raw.state === 'signed-out');
   const legacy = raw?.authenticated === undefined && (raw?.state === 'signed-in' || raw?.state === 'signed-out');
   if (!authenticated && !guest && !legacy) throw new InvalidAccountSummary('Could not update account');
+  // A malformed workspace is incomplete, but its user still limits who may see a waiting draft.
+  const activeWorkspace = raw.activeWorkspace && !cleanId(raw.activeWorkspace.id) ? { ...raw.activeWorkspace, id: '' } : raw.activeWorkspace;
   const consoleUrl = raw.consoleUrl || DEFAULT_CONSOLE_URL;
   if (raw.state) {
     return {
@@ -61,7 +65,7 @@ export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAcco
       authMethod: raw.authMethod,
       upgradeHandoffEnabled: raw.upgradeHandoffEnabled,
       patAuthEnabled: Boolean(raw.patAuthEnabled),
-      activeWorkspace: raw.activeWorkspace,
+      activeWorkspace,
       workspaces: raw.workspaces,
       modelGateway: raw.modelGateway,
     };
@@ -89,7 +93,7 @@ export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAcco
     authMethod: raw.authMethod,
     upgradeHandoffEnabled: raw.upgradeHandoffEnabled,
     patAuthEnabled: Boolean(raw.patAuthEnabled),
-    activeWorkspace: raw.activeWorkspace ?? null,
+    activeWorkspace: activeWorkspace ?? null,
     workspaces: Array.isArray(raw.workspaces) ? raw.workspaces : [],
     mediaEntitlement: raw.billing?.mediaEntitlement,
     signupGrant: parseSignupGrant(raw.billing?.signupGrant),
