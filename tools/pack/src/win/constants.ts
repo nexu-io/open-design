@@ -20,6 +20,8 @@ export const ELECTRON_BUILDER_FILE_PATTERNS = [
   "!**/node_modules/better-sqlite3/build/Release/obj/**",
   "!**/node_modules/better-sqlite3/deps",
   "!**/node_modules/better-sqlite3/deps/**",
+  "!**/node_modules/better-sqlite3/prebuilds",
+  "!**/node_modules/better-sqlite3/prebuilds/**",
 ] as const;
 export const NSIS_INSTALLER_LANGUAGE_BY_WEB_LOCALE = {
   en: "en_US",
