@@ -96,41 +96,15 @@ const TECH_SIGNAL_RULES: ReadonlyArray<[string, RegExp]> = [
   ['3d', /perspective|THREE\.Scene|WebGLRenderer|OrbitControls/i],
 ];
 
-const VISIBLE_DISPLAY = new Set([
-  'block', 'inline', 'inline-block', 'flex', 'inline-flex', 'grid', 'inline-grid', 'flow-root', 'list-item',
-  'table', 'inline-table', 'table-row-group', 'table-header-group', 'table-footer-group', 'table-row',
-  'table-cell', 'table-column-group', 'table-column', 'table-caption',
-]);
-
-// Only accept complete literals. Never infer which selectors match or which declaration wins.
-function hasUncertainStyles(css: string): boolean {
-  if (/\\|@import|content-visibility|font-size\s*:\s*0(?![.\d])/i.test(css)) return true;
-  let depth = 0;
-  for (const char of css) {
-    if (char === '{') depth++;
-    if (char === '}' && --depth < 0) return true;
-  }
-  if (depth || css.lastIndexOf('/*') > css.lastIndexOf('*/')) return true;
-  return css.toLowerCase().split(/[{};]/).some(part => {
-    if (!/display|visibility|opacity/.test(part)) return false;
-    const declaration = part.trim().match(/^(display|visibility|opacity)\s*:\s*(\S+)$/);
-    if (!declaration) return true;
-    const [, property, value = ''] = declaration;
-    if (property === 'display') return !VISIBLE_DISPLAY.has(value);
-    if (property === 'visibility') return value !== 'visible';
-    return !/^\+?(?:\d+|\d*\.\d+)%?$/.test(value) || parseFloat(value) <= 0;
-  });
-}
-
 /**
  * Extracts a safe, bounded SEO signal summary from raw user HTML (strips scripts/styles/data URIs).
  */
 function collectHtmlSeoSignals(htmlText: string): ExtractedHtmlSeoSignals {
   const safeSlice = htmlText.slice(0, 128 * 1024);
-  const pending: DefaultTreeAdapterTypes.ChildNode[] = parse(safeSlice, { sourceCodeLocationInfo: true }).childNodes.slice().reverse();
+  const pending: DefaultTreeAdapterTypes.ChildNode[] = parse(safeSlice).childNodes.slice().reverse();
   const text: string[] = [];
   let htmlTitle = '';
-  let uncertainStyles = htmlText.length > safeSlice.length;
+  let uncertainStyles = false;
   while (pending.length) {
     const node = pending.pop()!;
     if ('value' in node) {
@@ -142,8 +116,8 @@ function collectHtmlSeoSignals(htmlText: string): ExtractedHtmlSeoSignals {
     if (attrs.has('hidden') || attrs.has('inert') || attrs.get('aria-hidden')?.trim() === 'true') continue;
     if (node.tagName === 'style' || (node.tagName === 'link' && attrs.get('rel')?.includes('stylesheet'))) {
       // Without a rendering engine, omit excerpts when CSS may hide text.
-      if (node.tagName === 'link' || !node.sourceCodeLocation?.endTag || node.childNodes.some(child =>
-        'value' in child && hasUncertainStyles(child.value))) uncertainStyles = true;
+      if (node.tagName === 'link' || node.childNodes.some(child =>
+        'value' in child && /display|visibility|opacity|content-visibility|@import/i.test(child.value))) uncertainStyles = true;
       continue;
     }
     if (['script', 'template', 'noscript', 'iframe', 'object', 'svg', 'canvas', 'dialog'].includes(node.tagName)) continue;

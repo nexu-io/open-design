@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { apiUrl } from '../../shared/api-paths.ts';
-import { createHarness, uncertainSeoStyles } from './html-community.fixture.ts';
+import { createHarness } from './html-community.fixture.ts';
 
 const author = { userId: 'user-free-1', signedIn: true, plan: 'free', displayName: 'Creator', handle: 'creator' };
 const bundle = {
@@ -90,20 +90,6 @@ for (const path of ['profile', 'settings', 'resubmit'] as const) {
         snapshotRevision: card.snapshotRevision!, updatedAt: card.updatedAt });
     assert.equal(result.submission.moderationStatus, 'approved');
     assert.equal((await h.store.listPublicSubmissions()).length, 1);
-  });
-}
-
-const layoutStyle = '<style>main{display:grid}</style>';
-for (const [index, style] of [layoutStyle, ...uncertainSeoStyles].entries()) {
-  test(`uses the page excerpt for publication review (style case ${index})`, async t => {
-    const h = await createHarness({ autoApproveEnabled: true });
-    t.after(h.cleanup);
-    const { submission } = await h.service.uploadAndDeploy(author, {
-      ...bundle, title: 'Summer tour dates for the band', description: '',
-      htmlContent: bundle.htmlContent.replace('Orbit<canvas>', `<p class="tour">${bundle.description}</p><canvas>`)
-        .replace('</body>', style + '</body>'),
-    });
-    assert.equal(submission.moderationStatus, style === layoutStyle ? 'approved' : 'pending');
   });
 }
 

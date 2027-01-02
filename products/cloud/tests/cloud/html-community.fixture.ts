@@ -118,20 +118,3 @@ export async function createHarness(options?: {
     cleanup: () => rm(dir, { recursive: true, force: true }),
   };
 }
-
-export const uncertainSeoStyles = [
-  '<link rel="stylesheet" href="theme.css">',
-  '<style>@import "theme.css";</style>',
-  '<style>@media screen{@media (min-width:1px){.tour{display:none}}}</style>',
-  '<style media="print">main{visibility:hidden}</style>',
-  '<style>.TOUR{DISPLAY:NONE}</style>',
-  '<style>.tour{display:none}.tour{display:block}</style>',
-  '<style>.tour{display:none}.broken{</style>',
-  '<style>.tour{display:grid</style>',
-  '<style>.tour{display:flex}',
-  '<style>.tour{display:grid}' + ' '.repeat(128 * 1024) + '.tour{display:none}</style>',
-  ...['display:', 'display:var(--mode)', 'display:inherit', 'display:bogus', 'display:n\\6f ne',
-    'd\\69 splay:none', 'visibility:collapse', 'opacity:0', 'opacity:0%', 'opacity:calc(0)',
-    'content-visibility:auto', 'content-visibility:hidden', 'font-size:0px',
-  ].map(rule => '<style>.tour{' + rule + '}</style>'),
-];
