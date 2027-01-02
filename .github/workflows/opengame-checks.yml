@@ -185,6 +185,30 @@ jobs:
               | sed -E 's/^::(error|warning) file=/::\1 file=products\/cloud\/packages\/workflow-apps-web\//'
           fi
 
+  game:
+    name: Game package checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: products/cloud/.node-version
+          package-manager-cache: false
+      - name: Test the Game package and its hosted build
+        run: |
+          # The package imports design-system and shared sources that use root dependencies.
+          npm ci --no-fund --no-audit --ignore-scripts
+          npm --prefix packages/game ci --no-fund --no-audit --ignore-scripts
+          npm run test:game
+          npm run build:game:hosted
+          node --test packages/game/hosted.test.mjs
+
   migrations:
     name: Design and TV migrations
     runs-on: ubuntu-24.04
