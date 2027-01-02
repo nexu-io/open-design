@@ -22,7 +22,7 @@ import { bindChatAccount } from './chatOwner';
 import { remixTemplateFor } from './game/gameSkinTemplates';
 import { getRemixState, resetGameSkinsForTest } from './game/gameSkins';
 import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
-import { useOwnerVerification, useStudioDraftBoundary } from './useStudioDraftBoundary';
+import { useGenerationSubmit, useOwnerVerification, useStudioDraftBoundary } from './useStudioDraftBoundary';
 import { beginPrivateOwnerVerification, checkMissedLogout, dispatchPrivateAccountChanged, getPrivateSwrIdentity, setPrivateSwrIdentity } from './swrCache';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -183,6 +183,41 @@ it('delivers one image when the same user’s default workspace finishes loading
   await act(async () => accepted.resolve());
   expect(owners).toEqual(['first:personal']);
   expect(delivered).toHaveBeenCalledExactlyOnceWith(job);
+});
+
+it.each(['same workspace', 'account switch', 'workspace switch', 'different first workspace'])('keeps an in-flight generation only for its bound owner (%s)', async change => {
+  setPrivateSwrIdentity({ userId: 'first', workspaceId: 'default' });
+  // The chat binding already knows the workspace, so the click needs no lookup.
+  bindChatAccount({ state: 'signed-in', userId: 'first', activeWorkspace: { id: 'personal' } } as Parameters<typeof bindChatAccount>[0]);
+  const submit = await renderAsset('image');
+  await act(async () => submit.click());
+  expect(owners).toEqual(['first:personal']);
+  expect(submit.disabled).toBe(true);
+  await act(async () => verify('first', change === 'different first workspace' ? 'team' : 'personal'));
+  expect(submit.disabled).toBe(change !== 'different first workspace');
+  if (change === 'account switch' || change === 'workspace switch') {
+    await act(async () => change === 'account switch' ? verify('second') : verify('first', 'team'));
+    expect(submit.disabled).toBe(false);
+  }
+  await act(async () => accepted.resolve());
+  if (change === 'same workspace') expect(delivered).toHaveBeenCalledExactlyOnceWith(job);
+  else expect(delivered).not.toHaveBeenCalled();
+  expect(submit.disabled).toBe(false);
+});
+
+it('keeps a pending media cancel busy through hydration without releasing its result', async () => {
+  setPrivateSwrIdentity({ userId: 'first', workspaceId: 'default' });
+  let submit!: ReturnType<typeof useGenerationSubmit>;
+  function Media() { submit = useGenerationSubmit(true); return null; }
+  await act(async () => root.render(<Media />));
+  let cancel!: NonNullable<ReturnType<typeof submit.beginGeneration>>;
+  await act(async () => { cancel = submit.beginGeneration()!; });
+  await act(async () => verify());
+  expect(submit.busy).toBe(true);
+  expect(cancel.isCurrent()).toBe(false);
+  await act(async () => verify('first', 'team'));
+  expect(submit.busy).toBe(false);
+  cancel.finish();
 });
 
 it('generates once if the page confirms the exact private identity present before a failed lookup', async () => {

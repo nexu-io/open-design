@@ -90,11 +90,13 @@ function captureSubmission(observeOnly: boolean, handoff: boolean) {
     if (!identity || !owner || ownerState(owner) === true) return owner;
     known.changed = true;
   });
-  if (!submission?.initial) return submission;
+  if (!submission) return;
 
   const { binding, session } = submission;
-  const storage = getPrivateStorageEpoch();
   const identity = getPrivateSwrIdentity();
+  // A bound generation can start while the page still has the default workspace.
+  if (!submission.initial && (!binding.owner || identity !== `${binding.owner.user}:default`)) return submission;
+  const storage = getPrivateStorageEpoch();
   const logout = logoutRevision();
 
   // After a failed read, a background retry alone must never send the prompt.
@@ -128,14 +130,15 @@ function captureSubmission(observeOnly: boolean, handoff: boolean) {
     return !candidate && live !== scope ? 'pending' : true;
   }
 
+  submission.workspaceHydrated = owner => storage !== getPrivateStorageEpoch()
+    && getPrivateSwrIdentity() === `${owner.user}:${owner.workspace}` && ownerState(owner) === true;
+  if (!submission.initial) return submission;
   submission.canRestoreDraft = () => ownerState();
   submission.retryOwner = async () => {
     if (ownerState() === false) return;
     const owner = binding.owner ?? await resolveOwner(known, undefined, true);
     if (owner && ownerState(owner) === true) return owner;
   };
-  submission.workspaceHydrated = owner => storage !== getPrivateStorageEpoch()
-    && getPrivateSwrIdentity() === `${owner.user}:${owner.workspace}` && ownerState(owner) === true;
   return submission;
 }
 

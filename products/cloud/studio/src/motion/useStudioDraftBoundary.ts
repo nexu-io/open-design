@@ -1,7 +1,7 @@
 import { useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import type { SkillParameters } from './skillCatalog';
-import { captureChatSubmission } from './chatOwner';
+import { captureChatSubmission, type StudioSubmission } from './chatOwner';
 import { captureGenerationScope } from './generationOwner';
 import { libraryUploadRejection } from './assetUploadError';
 import type { AssetDraft } from './AssetComposer';
@@ -102,7 +102,7 @@ export function useGenerationSubmit(homeMedia = false) {
       setBusy(false);
     };
   }, [homeMedia]);
-  const beginGeneration = (submission?: ChatSubmission, retry = false, resumedBatch = false) => {
+  const beginGeneration = (submission?: StudioSubmission, retry = false, resumedBatch = false) => {
     const attempt = retry ? generation.current : { pending: false, resumedBatch };
     if (!attempt || generation.current?.pending || !isCurrentPrivateStorageEpoch(draftEpoch)) return;
     attempt.pending = true;
@@ -113,8 +113,8 @@ export function useGenerationSubmit(homeMedia = false) {
     let interrupted = false;
     const stopWatching = subscribePrivateSwrIdentity(() => {
       if (isVerifyingPrivateOwner()) interrupted = true;
-      // The first summary publishes storage before it binds the submission.
-      if (!scope.hasLeft() || isWorkspaceHydration(draftEpoch + 1, logout)) return;
+      // Actions without a submission (such as Cancel) can only check the storage transition.
+      if (!scope.hasLeft() || (!submission?.workspaceHydrated && isWorkspaceHydration(draftEpoch, logout))) return;
       stopWatching();
       if (generation.current !== attempt) return;
       generation.current = null;
