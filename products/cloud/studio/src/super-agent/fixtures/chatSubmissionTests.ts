@@ -17,6 +17,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { SUPER_AGENT_API, type SuperAgentChat, type SuperAgentTurnInput } from '../../../../shared/super-agent';
 import { setCachedCloudDisklessMode } from '../../utils/cloudRuntime';
+import { SA_GUEST_SEND_DRAFT_KEY } from '../../motion/authRecoveryStore';
 import { PRIVATE_SCOPE_STORAGE_KEY } from '../../motion/privateAccountStorage';
 import { dispatchPrivateAccountChanged, setPrivateSwrIdentity, subscribePrivateAccountChanged } from '../../motion/swrCache';
 import { bindChatAccount } from '../../motion/chatOwner';
@@ -795,31 +796,51 @@ export function registerChatSubmissionTests(
     }
   });
 
+  const incomplete = (activeWorkspace?: unknown) => () =>
+    Response.json({ authenticated: true, user: { id: 'first' }, activeWorkspace });
+  const offline = () => { throw new TypeError('Offline'); };
+  const unreadableSummary = () => new Response('{');
+  const pendingLookups = [
+    { scenario: 'network error then good', sequence: [offline] },
+    { scenario: 'missing workspace', sequence: [incomplete()] },
+    { scenario: 'null workspace', sequence: [incomplete(null)] },
+    { scenario: 'empty workspace', sequence: [incomplete({})] },
+    { scenario: 'empty workspace id', sequence: [incomplete({ id: '' })] },
+    { scenario: 'unreadable then incomplete', sequence: [unreadableSummary, incomplete(), offline, incomplete({})] },
+    { scenario: 'offline then incomplete', sequence: [offline, incomplete(null), unreadableSummary, incomplete()] },
+    { scenario: 'incomplete then offline', sequence: [incomplete({}), offline, incomplete(null), unreadableSummary] },
+    { scenario: 'another user', sequence: [incomplete(), offline], user: 'second' },
+    { scenario: 'another workspace', sequence: [incomplete(), unreadableSummary], workspace: 'other' },
+    { scenario: 'sign-out', sequence: [incomplete()], logout: true },
+  ];
   it.each(['Home', 'chat'].flatMap(route => [
-    { route, scenario: 'unreadable in a guarded tab', body: '{', saved: true, guarded: true },
+    ...[undefined, 'default', 'shared'].flatMap(identity => pendingLookups.map(test => ({
+      ...test, route, identity, scenario: `${identity ?? 'cold'} / ${test.scenario}`,
+    }))),
+    { route, scenario: 'unreadable in a guarded tab', body: '{', identity: 'shared', guarded: true },
     { route, scenario: 'HTML', body: '<html>Offline</html>' },
     { route, scenario: 'truncated JSON', body: '{"authenticated":', long: true },
-    { route, scenario: 'empty body with saved owner', body: '', saved: true },
-    { route, scenario: '204 with saved owner', status: 204, saved: true, long: true },
-    { route, scenario: 'unreadable before account change', body: '{', saved: true, user: 'second' },
-    { route, scenario: 'unreadable before workspace change', body: '{', saved: true, workspace: 'other' },
+    { route, scenario: 'empty body with saved owner', body: '', identity: 'shared' },
+    { route, scenario: '204 with saved owner', status: 204, identity: 'shared', long: true },
+    { route, scenario: 'unreadable before account change', body: '{', identity: 'shared', user: 'second' },
+    { route, scenario: 'unreadable before workspace change', body: '{', identity: 'shared', workspace: 'other' },
     { route, scenario: 'unreadable before logout', body: '{', logout: true },
-    { route, scenario: 'unreadable before 401', body: '{', saved: true, logout: 401 },
+    { route, scenario: 'unreadable before 401', body: '{', identity: 'shared', logout: 401 },
     { route, scenario: 'replacement text during verification', body: '{', replace: true },
     { route, scenario: 'refresh after failure' },
     { route, scenario: 'two failures', twice: true, long: true },
-    { route, scenario: 'two failures with stored scope', twice: true, saved: true },
+    { route, scenario: 'two failures with stored scope', twice: true, identity: 'shared' },
     { route, scenario: 'overlapping refresh', overlap: true },
     { route, scenario: 'replacement text', overlap: true, long: true, replace: true },
     { route, scenario: 'account change', user: 'second' },
     { route, scenario: 'workspace change', workspace: 'other' },
   ]))('recovers a failed initial account lookup only on explicit Send in $route ($scenario)', async ({
-    route, twice, long, overlap, replace, user, workspace, body, status, saved, logout, guarded,
+    route, twice, long, overlap, replace, user, workspace, body, status, logout, sequence, identity, guarded,
   }) => {
     const existing = route === 'chat';
     const { resetAccountSummaryCacheForTest, useAccountSummary } = await import('../../motion/AccountSettings');
     resetAccountSummaryCacheForTest();
-    setPrivateSwrIdentity(saved ? { userId: 'first', workspaceId: 'shared' } : null);
+    setPrivateSwrIdentity(identity ? { userId: 'first', workspaceId: identity } : null);
     setCachedCloudDisklessMode(true);
     const accountRoot = createRoot(document.createElement('div'));
     let refresh!: ReturnType<typeof useAccountSummary>['refresh'];
@@ -837,6 +858,7 @@ export function registerChatSubmissionTests(
     const chatPath = path + '/' + chat.id;
     const first = Promise.withResolvers<Response>();
     let reads = 0;
+    let pending: (() => Response) | undefined = sequence?.[1];
     let account = { id: 'first', workspace: 'shared' };
     const posts: { url: string; user: string | null; workspace: string | null; turn: SuperAgentTurnInput }[] = [];
     const fallback = globalThis.fetch;
@@ -844,7 +866,7 @@ export function registerChatSubmissionTests(
       const url = String(input);
       if (url.endsWith('/account/summary')) {
         if (++reads === 1) return first.promise;
-        if (logout && reads === 2) return logout === 401 ? new Response(null, { status: 401 }) : Response.json({ authenticated: false });
+        if (pending) return pending();
         if (twice && reads === 2) return new Response(null, { status: 503 });
         return Response.json({ authenticated: true, user: { id: account.id }, activeWorkspace: { id: account.workspace } });
       }
@@ -860,7 +882,7 @@ export function registerChatSubmissionTests(
     if (guarded) onTestFinished(installPrivateSession(() => {}));
     const editor = () => getComposerEditor(getContainer());
     const send = () => act(async () => getContainer().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
-    const prompt = 'Draw a purple fox.'.repeat(long ? 250 : 1);
+    const prompt = sequence ? 'x'.repeat(4499) : 'Draw a purple fox.'.repeat(long ? 250 : 1);
     await act(async () => accountRoot.render(createElement(Account)));
     await harness.render(existing ? chat.id : null);
     await typeInComposer(editor(), prompt);
@@ -869,31 +891,48 @@ export function registerChatSubmissionTests(
     expect(editor().textContent).toBe('');
     if (overlap) await act(async () => { await refresh(); });
     const unreadable = body !== undefined || status === 204;
-    await act(async () => first.resolve(new Response(body, { status: status ?? (unreadable ? 200 : 503) })));
-    if (unreadable) {
+    const initial = sequence?.[0] ?? (() => new Response(body, { status: status ?? (unreadable ? 200 : 503) }));
+    await act(async () => first.resolve(Promise.resolve().then(initial)));
+    if (!unreadable && !sequence) expect(reads).toBe(2);
+    const expectPrivate = () => {
       expect(getContainer().textContent).not.toContain(prompt);
+      expect(readStorage('session', workspaceRetryKey) ?? '').not.toContain(prompt);
+      expect(readStorage('session', SA_GUEST_SEND_DRAFT_KEY) ?? '').not.toContain(prompt);
       expect(posts).toEqual([]);
-    } else {
-      expect(reads).toBe(2);
-      expect(editor().textContent).toBe(prompt);
+    };
+    if (overlap) expect(editor().textContent).toBe(prompt);
+    else expectPrivate();
+    for (const response of sequence?.slice(1) ?? []) {
+      pending = response;
+      await act(async () => { await refresh(); });
+      expectPrivate();
     }
-    if (logout) await act(async () => { await refresh(); });
+    if (logout) {
+      pending = () => logout === 401 ? new Response(null, { status: 401 }) : Response.json({ authenticated: false });
+      await act(async () => { await refresh(); });
+      expectPrivate();
+    }
+    pending = undefined;
     if (replace) await typeInComposer(editor(), 'New idea', { clear: true });
     account = { id: user ?? 'first', workspace: workspace ?? 'shared' };
-    await act(async () => { await refresh(); });
-    await act(async () => { await refresh(); });
-    expect(posts).toEqual([]);
-    if (user || workspace || logout) {
-      expect(getContainer().textContent).not.toContain(prompt);
-      await send();
+    // The original 503 cases also learned 'shared' from the background read.
+    const boundWorkspace = identity === 'shared' || !sequence;
+    const discarded = user || logout || (workspace && boundWorkspace);
+    for (let i = 0; i < 3; i++) {
+      await act(async () => { await refresh(); });
+      if (discarded) expectPrivate();
+      else expect(editor().textContent).toBe(replace ? 'New idea' : prompt);
       expect(posts).toEqual([]);
-      expect(readStorage('session', workspaceRetryKey) ?? '').not.toContain(prompt);
+    }
+    if (discarded) {
+      await send();
+      expectPrivate();
       return;
     }
-    expect(editor().textContent).toBe(replace ? 'New idea' : prompt);
+    if (existing) expect(harness.onChatIdChange).not.toHaveBeenCalledWith(null, true);
     await send();
     expect(posts).toMatchObject([{
-      url: existing ? chatPath + '/turn' : path, user: 'first', workspace: 'shared',
+      url: existing ? chatPath + '/turn' : path, user: 'first', workspace: account.workspace,
       turn: { text: replace ? 'New idea' : prompt, requestId: expect.any(String) },
     }]);
   });

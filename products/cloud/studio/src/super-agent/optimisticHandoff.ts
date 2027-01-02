@@ -236,6 +236,7 @@ export function useExternalPendingSubmission(params: {
     );
     // A new page identity cannot see the click until its independent read agrees.
     const entry = queued ?? pendingExternalHandoff;
+    if (entry?.payload.submission?.unconfirmed) return null;
     if (entry?.payload.submission?.initial && entry.initialIdentity !== identity) return null;
     if (queued) {
       return handoffToPendingSubmission({

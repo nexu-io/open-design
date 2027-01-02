@@ -1,20 +1,19 @@
 import { captureChatSubmission as capture, owners } from './chatOwnerBinding';
 import {
-  getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity,
-  isCurrentPrivateStorageEpoch, isWorkspaceHydration, logoutRevision,
+  getPrivateStorageEpoch, getPrivateSwrIdentity,
+  isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, isWorkspaceHydration, logoutRevision,
 } from './swrCache';
 import type { ChatOwner, ChatSubmission } from '../../../shared/chat-submission';
 import type { CloudAccountSummary } from './cloudAccountTypes';
 
-type OwnerHint = Partial<ChatOwner> & { incompleteScope?: string; changed?: boolean; unreadable?: boolean };
+type OwnerHint = Partial<ChatOwner> & { changed?: boolean };
 
-async function resolveOwner(known: OwnerHint, fallback?: (refreshed?: ChatOwner) => ChatOwner | undefined, refresh = false) {
+async function resolveOwner(known: OwnerHint, fallback?: () => ChatOwner | undefined, refresh = false) {
   const { InvalidAccountSummary, readHostedAccountSummary } = await import('./AccountSettings');
   const read = async () => {
+    // An unreadable success cannot authorize a write, even with a saved workspace.
     const account = await readHostedAccountSummary(false, !refresh).catch(error => {
       if (!(error instanceof InvalidAccountSummary)) throw error;
-      // A malformed success cannot authorize a write, even with a saved workspace.
-      known.unreadable = true;
     });
     if (account?.state === 'signed-out') known.changed = true;
     if (account?.state !== 'signed-in' || !account.userId) return;
@@ -29,21 +28,17 @@ async function resolveOwner(known: OwnerHint, fallback?: (refreshed?: ChatOwner)
       known.workspace = workspace;
       return { user: account.userId, workspace };
     }
-    // privateAccountIdentity uses this placeholder until a workspace is available.
-    known.incompleteScope = `${account.userId}:default`;
   };
   try {
     return await read();
   } catch {
     if (!fallback) return;
-    let refreshed;
     try {
-      refreshed = await read();
+      if (!await read()) return;
     } catch {
       console.warn('Could not refresh the account after a failed chat identity read');
-      return fallback();
     }
-    return refreshed && fallback(refreshed);
+    return fallback();
   }
 }
 
@@ -79,73 +74,55 @@ function captureSubmission(observeOnly: boolean, handoff: boolean) {
   const submission: StudioSubmission | undefined = capture(observeOnly, async () => {
     const owner = await resolveOwner(known, handoff ? undefined : fallback);
     // A returning tab already knows which account the click belonged to.
-    if (!identity || !owner || confirmedOwner(owner)) return owner;
+    if (!identity || !owner || ownerState(owner) === true) return owner;
     known.changed = true;
   });
   if (!submission?.initial) return submission;
 
   const { binding, session } = submission;
   const storage = getPrivateStorageEpoch();
-  const leave = getPrivateAccountLeaveEpoch();
   const identity = getPrivateSwrIdentity();
   const logout = logoutRevision();
-  const stillBound = () => {
-    const page = capture(true);
-    return page?.session === session && page?.binding === binding;
-  };
 
-  // The first bind mutates the click's binding. It can only confirm an identity
-  // already present at the click, never supply a missing one after a failed read.
-  function fallback(refreshed?: ChatOwner) {
-    const owner = binding.owner ?? refreshed;
-    if (!owner?.workspace || !stillBound() || !isCurrentPrivateStorageEpoch(storage) || logout !== logoutRevision()) return;
-    if (identity !== `${owner.user}:${owner.workspace}` || owner.workspace === 'default') return;
-    if (refreshed && (refreshed.user !== owner.user || refreshed.workspace !== owner.workspace)) return;
-    return owner;
-  }
-
-  // A background read can rule out restoring a draft even when it could not authorize the send.
-  submission.canRestoreDraft = () => {
-    if (known.changed) return false;
+  // After a failed read, a background retry alone must never send the prompt.
+  function fallback() {
     const owner = binding.owner;
-    if (!owner) {
-      if (!stillBound() || !isCurrentPrivateStorageEpoch(storage) || logout !== logoutRevision()) return false;
-      return known.unreadable ? 'pending' : true;
-    }
-    return getPrivateSwrIdentity() === `${owner.user}:${owner.workspace}` && !!confirmedOwner(owner);
-  };
-
-  // Only a manual upload retry may complete a cold lookup.
-  submission.retryOwner = async () => {
-    if (known.changed) return;
-    return confirmedOwner(binding.owner ?? await resolveOwner(known, undefined, true));
-  };
-
-  // Only the first transition from this user's placeholder to a real workspace
-  // may cross a leave epoch. A different workspace and back must still fail.
-  function workspaceHydrated(owner: ChatOwner) {
-    return (!identity || identity === `${owner.user}:default`)
-      && getPrivateSwrIdentity() === `${owner.user}:${owner.workspace}`
-      && getPrivateAccountLeaveEpoch() <= leave + 1
-      && isWorkspaceHydration(storage + (identity ? 1 : 2), logout);
+    if (owner?.workspace && owner.workspace !== 'default' && identity === `${owner.user}:${owner.workspace}`
+      && storage === getPrivateStorageEpoch()) return owner;
   }
-  submission.workspaceHydrated = owner => workspaceHydrated(owner) && stillBound()
-    && isCurrentPrivateStorageEpoch(getPrivateStorageEpoch());
 
-  function confirmedOwner(owner?: ChatOwner) {
-    if (!owner || !stillBound() || !isCurrentPrivateStorageEpoch(getPrivateStorageEpoch())) return;
+  // A fresh read can authorize its own request. Only the page binding can reveal a draft.
+  function ownerState(candidate?: ChatOwner) {
+    const page = capture(true);
+    const current = getPrivateStorageEpoch();
+    const verifying = isVerifyingPrivateOwner();
+    if (known.changed || page?.session !== session || page?.binding !== binding
+      || (!verifying && !isCurrentPrivateStorageEpoch(current))) return false;
+    const uninterrupted = storage === current ? logout === logoutRevision() : isWorkspaceHydration(storage, logout);
+    if (!uninterrupted) return false;
+    if (verifying) return 'pending';
+
+    const owner = candidate ?? binding.owner;
+    if (!owner?.workspace) return 'pending';
     const matches = (hint: Partial<ChatOwner>) =>
       (!hint.user || hint.user === owner.user) && (!hint.workspace || hint.workspace === owner.workspace);
-    if (!matches(known) || (binding.owner && !matches(binding.owner))) return;
-    if (workspaceHydrated(owner)) return owner;
-    if (getPrivateAccountLeaveEpoch() !== leave || logout !== logoutRevision()) return;
+    if (!matches(known) || (binding.owner && !matches(binding.owner))) return false;
+
     const scope = `${owner.user}:${owner.workspace}`;
-    const current = getPrivateSwrIdentity();
-    if (identity === `${owner.user}:default` && current === identity) return owner;
-    if (identity && identity !== scope) return;
-    if (current && current !== scope && current !== known.incompleteScope) return;
-    return owner;
+    const live = getPrivateSwrIdentity();
+    const compatible = (value: string | null) => !value || value === scope || value === `${owner.user}:default`;
+    if (!compatible(identity) || !compatible(live)) return false;
+    return !candidate && live !== scope ? 'pending' : true;
   }
+
+  submission.canRestoreDraft = () => ownerState();
+  submission.retryOwner = async () => {
+    if (ownerState() === false) return;
+    const owner = binding.owner ?? await resolveOwner(known, undefined, true);
+    if (owner && ownerState(owner) === true) return owner;
+  };
+  submission.workspaceHydrated = owner => storage !== getPrivateStorageEpoch()
+    && getPrivateSwrIdentity() === `${owner.user}:${owner.workspace}` && ownerState(owner) === true;
   return submission;
 }
 

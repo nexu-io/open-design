@@ -1,13 +1,16 @@
 import { useEffect, useEffectEvent, useRef, type RefObject } from 'react';
 import type { StudioSubmission } from '../motion/chatOwner';
+import type { ComposerDraft } from './ConversationStream';
 
-// A failed Home read can precede the first verified account. Sign-out in that
-// window retires the session even when the studio's verified owner never changed.
-export function expiredHandoff(submission?: StudioSubmission) {
-  return submission?.unconfirmed && (submission.canDispatch?.(submission) === false || submission.canRestoreDraft?.() === false);
+// Dispatch requires a verified owner. A draft may wait privately for that verification.
+export function draftStatus(submission?: StudioSubmission) {
+  if (!submission?.unconfirmed) return true;
+  return submission.canRestoreDraft?.() ?? (submission.canDispatch?.(submission) !== false);
 }
 
-import type { ComposerDraft } from './ConversationStream';
+export function expiredHandoff(submission?: StudioSubmission) {
+  return draftStatus(submission) === false;
+}
 
 type SubmittedDraft = ComposerDraft & { scopeKey: string; editingQueuedId?: string | null };
 
@@ -18,7 +21,9 @@ export function useComposerDraftRestore(
 ) {
   const pending = useRef<SubmittedDraft | null>(null);
   const restore = (draft: SubmittedDraft) => {
-    if (draft.submission?.ownerMismatch || expiredHandoff(draft.submission) || scope.current !== draft.scopeKey) return;
+    // Workspace verification can change the scope. An unconfirmed draft checks its route and owner when applied.
+    if (draft.submission?.ownerMismatch || expiredHandoff(draft.submission)
+      || (!draft.submission?.unconfirmed && scope.current !== draft.scopeKey)) return;
     if (mounted.current) apply(draft);
     else pending.current = draft;
   };
