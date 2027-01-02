@@ -6,7 +6,7 @@ import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
 import { draftStatus, expiredHandoff, useComposerDraftRestore } from './composerDraft';
 import { useGuestChatOwner } from './useGuestChatOwner';
 import { isExactTurnRetry, type ChatSend, type ChatQueueEdit } from './chatSend';
-import { draftRoute, holdRejectedDraft, moveWaitingDrafts, restoreRejectedChatDraft, takeWaitingDraft, waitForDraftOwner } from './rejectedChatDraft';
+import { canSendWaitingDraft, draftRoute, holdRejectedDraft, moveWaitingDrafts, peekWaitingDraft, removeWaitingDraft, restoreRejectedChatDraft, waitForDraftOwner, type WaitingDraft } from './rejectedChatDraft';
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import { clearQueueRetry } from '../utils/chatConflict';
 import { captureChatSubmission } from '../motion/chatOwner';
@@ -300,6 +300,7 @@ export function ConversationStream({
   routedChatId,
   composerScopeKey,
   composerRoute,
+  homeTask,
   draftStudio = null,
   draftOwner,
   draftAccountUserId,
@@ -403,6 +404,7 @@ export function ConversationStream({
   /** Monotonic task scope key from the workspace; stays unchanged when a blank draft materializes in-place. */
   composerScopeKey?: number;
   composerRoute?: number;
+  homeTask?: symbol;
   draftStudio?: DraftStudio | null;
   draftOwner?: string;
   draftAccountUserId?: string | null;
@@ -663,7 +665,7 @@ export function ConversationStream({
   // Workspace verification can reset the editor without changing the route.
   const route = mediaThread ? effectiveScopeKey : composerRoute ?? effectiveScopeKey;
   const waitingRoute = mediaThread ? effectiveScopeKey : draftRoute(activeUploadChatId, draftStudio);
-  const previousScope = useRef({ key: effectiveScopeKey, route, waitingRoute });
+  const previousScope = useRef({ key: effectiveScopeKey, route, waitingRoute, homeTask, activeUploadChatId });
   const [previewingChipKey, setPreviewingChipKey] = useState<string | null>(null);
   const mediaModelsRef = useRef<Model[]>([]);
   const mediaRoutesRef = useRef<GatewayStatus['routes']>({});
@@ -805,6 +807,11 @@ export function ConversationStream({
   }, [selection.engine]);
 
   const appliedDraftSeedRef = useRef<number | null>(null); const clearStarterContextRef = useRef<() => void>(() => {}); const clearStagedGuestFilesRef = useRef<() => void>(() => {});
+  const restoredWaiting = useRef<WaitingDraft | undefined>(undefined);
+  const dismissWaitingDraft = () => {
+    if (restoredWaiting.current) removeWaitingDraft(restoredWaiting.current);
+    restoredWaiting.current = undefined;
+  };
   const draftSubmission = useRef<ChatSubmission | undefined>(undefined);
   const pendingDraftRequestIdRef = useRef<(Omit<SuperAgentDraftSeed, 'id'> & { route: string; modelChanged?: boolean }) | null>(null);
   const pendingGameBrief = useRef<{ text: string; requestId: string } | null>(null);
@@ -846,6 +853,7 @@ export function ConversationStream({
   }, [abortPendingUploads]);
 
   const applySeed = useCallback((draftSeed: Omit<SuperAgentDraftSeed, 'id'>) => {
+    restoredWaiting.current = undefined;
     if (draftSeed.attachments && !draftSeed.composerDraft) onAttachmentsChange(draftSeed.attachments);
     draftSubmission.current = draftSeed.submission;
     seededThisCommitRef.current = true;
@@ -878,7 +886,7 @@ export function ConversationStream({
     if (!draftSeed || appliedDraftSeedRef.current === draftSeed.id) return;
     appliedDraftSeedRef.current = draftSeed.id;
     if (draftSeed.submission?.unconfirmed) {
-      waitForDraftOwner(waitingRoute, draftSeed);
+      waitForDraftOwner(waitingRoute, draftSeed, homeTask);
       return;
     }
     if (draftSeed.restoreOnly) {
@@ -886,17 +894,20 @@ export function ConversationStream({
       const current = attachmentsRef.current;
       const sameAttachments = current.length === draftSeed.attachments?.length
         && current.every((item, i) => item === draftSeed.attachments?.[i]);
-      if (composerRef.current?.getSnapshot().text || (current.length && !sameAttachments)) return;
+      if (composerRef.current?.getSnapshot().text || (current.length && !sameAttachments)) {
+        if (draftSeed.retryTurn) waitForDraftOwner(waitingRoute, draftSeed, homeTask);
+        return;
+      }
     }
     applySeed(draftSeed);
-  }, [draftSeed, applySeed, waitingRoute]);
+  }, [draftSeed, applySeed, waitingRoute, homeTask]);
 
   useEffect(() => {
     const previous = previousScope.current;
-    previousScope.current = { key: effectiveScopeKey, route, waitingRoute };
+    previousScope.current = { key: effectiveScopeKey, route, waitingRoute, homeTask, activeUploadChatId };
     // The first successful Home send gives the same composer a permanent chat ID.
-    if (previous.route === route && previous.waitingRoute !== waitingRoute && activeUploadChatId) {
-      moveWaitingDrafts(previous.waitingRoute, waitingRoute);
+    if (previous.route === route && !previous.activeUploadChatId && activeUploadChatId) {
+      moveWaitingDrafts(previous.waitingRoute, waitingRoute, previous.homeTask);
     }
     if (previous.key === effectiveScopeKey) return;
     invalidatePendingUploads(previous.route === route);
@@ -923,7 +934,7 @@ export function ConversationStream({
       attachmentsRef.current = [];
       onAttachmentsChange([]);
     }
-  }, [effectiveScopeKey, route, waitingRoute, activeUploadChatId, invalidatePendingUploads, onAttachmentsChange]);
+  }, [effectiveScopeKey, route, waitingRoute, homeTask, activeUploadChatId, invalidatePendingUploads, onAttachmentsChange]);
 
   useEffect(() => {
     if (!active) {
@@ -1394,7 +1405,16 @@ export function ConversationStream({
     const previous = previousDraft.current;
     previousDraft.current = { draftKey, draftOwner, draftAccountUserId: resolvedDraftAccountUserId, effectiveScopeKey, attachments };
     const expired = expiredHandoff(draftSubmission.current);
-    if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner && !expired) return;
+    const waiting = restoredWaiting.current;
+    if (previous.effectiveScopeKey === effectiveScopeKey && previous.draftOwner === draftOwner && !expired) {
+      if (waiting) {
+        const original = waiting.seed.composerDraft ?? waiting.seed;
+        const resources = original.attachments ?? [];
+        if (text !== original.text || resources.length !== attachments.length
+          || resources.some((item, i) => resourceKey(item) !== resourceKey(attachments[i]))) dismissWaitingDraft();
+      }
+      return;
+    }
     const drafts = studioDrafts.current;
     const starter = pendingStarter.current;
     pendingStarter.current = null;
@@ -1415,6 +1435,8 @@ export function ConversationStream({
       restoredStudioRef.current = true;
       return;
     }
+    // The list already owns an unchanged draft. Do not also park it in the outgoing editor.
+    restoredWaiting.current = undefined;
     if (previous.draftOwner !== draftOwner) {
       setEditingQueuedId(null);
       resetSelection({ discardPending: true });
@@ -1446,7 +1468,7 @@ export function ConversationStream({
       detachedComposerSnapshotRef.current = null;
       if (composerRef.current) composerOwnerKeyRef.current = draftKey;
       return;
-    } else if (previous.draftKey && !editingQueuedId) {
+    } else if (previous.draftKey && !editingQueuedId && !waiting) {
       const content = readOutgoingDraftContent(previous.draftKey);
       const snapshot = captureComposerDraft(content, previous.attachments);
       if (!(previous.draftKey.startsWith('chat:') || previous.draftKey.startsWith('media:')) || hasUnsentDraft(snapshot)) drafts.set(previous.draftKey, {
@@ -2295,6 +2317,7 @@ export function ConversationStream({
 
   const handleCancelEditQueued = () => {
     if (editingQueuedId) clearQueueRetry(editingQueuedId);
+    dismissWaitingDraft();
     setEditingQueuedId(null);
     setText('');
     setSegments([]);
@@ -2308,6 +2331,7 @@ export function ConversationStream({
   };
 
   const clearComposerAfterSubmit = (options?: { clearAttachments?: boolean; resetMode?: boolean }) => {
+    dismissWaitingDraft();
     invalidatePendingUploads();
     setText('');
     setSegments([]);
@@ -2336,18 +2360,19 @@ export function ConversationStream({
   useEffect(() => {
     const editor = composerRef.current?.getSnapshot();
     if (!readyForRecovery || occupied || !editor || editor.text || editor.mentions.length || attachmentsRef.current.length) return;
-    const draft = takeWaitingDraft(waitingRoute);
+    const draft = peekWaitingDraft(waitingRoute, homeTask);
     if (!draft) return;
     if (draft.editingQueuedId !== undefined) setEditingQueuedId(draft.editingQueuedId);
     applySeed(draft.seed);
-  }, [publication, waitingRoute, readyForRecovery, occupied, applySeed]);
+    restoredWaiting.current = draft;
+  }, [publication, waitingRoute, homeTask, readyForRecovery, occupied, applySeed]);
 
   const restoreComposerDraft = useComposerDraftRestore(mountedRef, effectiveScopeKeyRef, snapshot => {
     if (snapshot.submission?.unconfirmed) {
       if (mountedRef.current && previousScope.current.route === route) draftSubmission.current = snapshot.submission;
       waitForDraftOwner(waitingRoute, {
         text: snapshot.text, submission: snapshot.submission, composerDraft: snapshot,
-      }, snapshot.editingQueuedId);
+      }, homeTask, snapshot.editingQueuedId);
       return;
     }
     if (!mountedRef.current || previousDraft.current.draftOwner !== draftOwner) return;
@@ -2386,6 +2411,7 @@ export function ConversationStream({
     overrideBehavior?: SuperAgentFollowUpMode, turnRequestId?: string, automatic = false, guestSubmission?: ChatSubmission, resumedId?: string,
   ) => {
     if (!canSubmit || submittingRef.current || isVerifyingPrivateOwner()) return;
+    if (restoredWaiting.current && (automatic || !canSendWaitingDraft(restoredWaiting.current, waitingRoute))) return;
     submittingRef.current = true;
     const scopeAtStart = effectiveScopeKeyRef.current;
     const submittedDraftRequest = pendingDraftRequestIdRef.current;
@@ -3562,6 +3588,7 @@ export function ConversationStream({
       onBrowseEngine={setBrowsingEngine}
       onChangeSelection={next => {
         clearPendingAutoSend();
+        dismissWaitingDraft();
         const pending = pendingDraftRequestIdRef.current;
         if (pending?.retryTurn && (next.engine !== selection.engine || next.model !== selection.model
           || next.reasoning !== selection.reasoning || (next.runtimeId ?? selection.runtimeId) !== selection.runtimeId)) {

@@ -34,7 +34,6 @@ import type { StepProps } from '../stepContract';
 import { BindingSlot } from './BindingSlot';
 import { StepCapabilityBar, StepMediaOutputs } from './StepCapabilityBar';
 import { copyText, extractErrorMessage, isScenarioConflictError } from './stepUtils';
-import { useStepEdits } from './useStepEdits';
 import { RiAddLine, RiApps2Line, RiArrowDownSLine, RiArrowRightLine, RiArrowRightSLine, RiCheckLine, RiDownload2Line, RiExternalLinkLine, RiFileImageLine, RiGridLine, RiLayoutLine, RiLink, RiPlugLine, RiRefreshLine, RiSparklingLine } from 'open-design-ui/icons';
 
 function targetToValue(target: HtmlImageTarget): string {
@@ -137,7 +136,6 @@ export function WebPageStep({
   renderIterations,
   renderCapabilityBar,
 }: StepProps) {
-  const edits = useStepEdits(api, step.id);
   const { t, locale } = useI18n();
   const { info: integration } = useIntegrationInfo();
 
@@ -164,8 +162,8 @@ export function WebPageStep({
   const savedDraftPrompt = typeof state.draft.prompt === 'string' && state.draft.prompt.trim()
     ? state.draft.prompt
     : '';
-  const [pagePrompt, setPagePrompt] = useState(() => edits.prompt ?? (savedDraftPrompt || defaultPagePrompt));
-  const [promptTouched, setPromptTouched] = useState(edits.prompt !== undefined || Boolean(savedDraftPrompt));
+  const [pagePrompt, setPagePrompt] = useState(() => savedDraftPrompt || defaultPagePrompt);
+  const [promptTouched, setPromptTouched] = useState(Boolean(savedDraftPrompt));
 
   useEffect(() => {
     if (!promptTouched) {
@@ -292,8 +290,7 @@ export function WebPageStep({
         await api.mutate(`page-prompt:${step.id}`, 'update_step', {
           stepId: step.id,
           draft: { prompt: trimmedPrompt },
-        });
-        if (edits.prompt === pagePrompt) delete edits.prompt;
+        }).catch(() => {});
       }
       const res = await api.mutate<{ run: ScenarioRun; project: DesignProjectDetail }>(
         `create-page:${step.id}:starter`,
@@ -620,7 +617,6 @@ export function WebPageStep({
             placeholder={defaultPagePrompt}
             onChange={e => {
               setPromptTouched(true);
-              edits.prompt = e.target.value;
               setPagePrompt(e.target.value);
             }}
           />
@@ -643,10 +639,12 @@ export function WebPageStep({
                     icon={(activeChip ? <RiCheckLine size={13} /> : <RiAddLine size={13} />)}
                     onClick={() => {
                       setPromptTouched(true);
-                      edits.prompt = pagePrompt.includes(addition)
-                        ? pagePrompt.replace(addition, '').replace(/\s{2,}/g, ' ').trim()
-                        : pagePrompt.trim() ? `${pagePrompt.trim()} ${addition}` : addition;
-                      setPagePrompt(edits.prompt);
+                      setPagePrompt(prev => {
+                        if (prev.includes(addition)) {
+                          return prev.replace(addition, '').replace(/\s{2,}/g, ' ').trim();
+                        }
+                        return prev.trim() ? `${prev.trim()} ${addition}` : addition;
+                      });
                     }}
                   >
                     {isZh ? chip.zh : chip.en}

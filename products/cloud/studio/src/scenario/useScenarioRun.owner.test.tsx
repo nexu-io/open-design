@@ -6,26 +6,22 @@ import * as session from '../motion/privateSession';
 import { jsonResponse, makeRun, RUN_ID } from './scenarioWorkspaceTestFixtures';
 import { useScenarioRun, type UseScenarioRunResult } from './useScenarioRun';
 
-it.each(['create', 'add_iteration', 'replay'])('keeps the accepted %s request when its workspace changes before acknowledgement', async action => {
+it.each(['create', 'add_iteration', 'replay', 'generate'] as const)('rejects a late %s response after a workspace switch', async action => {
   const command = action === 'replay' ? 'add_iteration' : action;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const root = createRoot(document.createElement('div'));
   let owner = 'first';
   vi.spyOn(session, 'readPrivateView').mockImplementation(() => ({ owner, revision: 0, masked: false, guest: false }));
+  const retry = action === 'replay' || action === 'generate';
   const ids: string[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
     const request = JSON.parse(String(init?.body)).arguments.scenario;
     if (request.command === command) {
       ids.push(request.requestId);
-      if (action === 'replay') {
-        if (ids.length === 1) throw new TypeError('Response lost');
-        return jsonResponse({ run: makeRun(), iteration: { id: 'saved' } });
-      }
-      if (ids.length === 1) owner = 'other';
-    } else if (action === 'replay' && request.command === 'get' && ids.length === 2) {
-      owner = 'other';
+      if (retry && ids.length === 1) throw new TypeError('Response lost');
+      if (ids.length === (retry ? 2 : 1)) owner = 'other';
     }
-    return jsonResponse({ run: makeRun() });
+    return jsonResponse({ run: makeRun({ revision: ids.length ? 2 : 1 }) });
   });
   let api!: UseScenarioRunResult;
   function Editor() {
@@ -33,15 +29,17 @@ it.each(['create', 'add_iteration', 'replay'])('keeps the accepted %s request wh
       active: false, resumeLatest: false, locale: 'en', t: msg => msg, onRunCreated: vi.fn(), onToast: vi.fn() });
     return null;
   }
-  const save = () => command === 'create' ? api.startNewRun() : api.mutate('script', 'add_iteration', { stepId: 'script' });
+  const save = () => command === 'create' ? api.startNewRun() : api.mutate('script', command, { stepId: 'script' });
   try {
     await act(async () => root.render(<Editor />));
-    if (action === 'replay') await act(async () => { await expect(save()).rejects.toThrow('Response lost'); });
+    if (retry) await act(async () => { await expect(save()).rejects.toThrow('Response lost'); });
     await act(async () => { await expect(save()).rejects.toMatchObject({ name: 'AbortError' }); });
+    expect(api.run?.revision).toBe(command === 'create' ? undefined : 1);
     owner = 'first';
     await act(async () => { await save(); });
     expect(ids[0]).toBeTruthy();
-    expect(ids).toEqual(action === 'replay' ? [ids[0], ids[0], ids[0]] : [ids[0], ids[0]]);
+    if (command === 'create') expect(ids[1]).not.toBe(ids[0]);
+    else expect(ids).toEqual(retry ? [ids[0], ids[0], ids[0]] : [ids[0], ids[0]]);
   } finally {
     await act(async () => root.unmount());
     vi.restoreAllMocks();

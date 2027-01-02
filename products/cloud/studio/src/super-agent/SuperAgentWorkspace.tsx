@@ -873,12 +873,15 @@ export function SuperAgentWorkspace({
   // Account refreshes and guest-to-signed-in hydration keep live and parked studio drafts.
   // Retire drafts only when leaving a verified account/workspace (sign-out or workspace switch).
   const draftOwner = chatOwner === 'local' ? 'local' : `cloud:${getPrivateAccountLeaveEpoch()}`;
-  const composerScopeRef = useRef({ chatId, homeVisit, blankResetSeq, studio, active, draftOwner, key: 0, route: 0 });
+  const composerScopeRef = useRef({ chatId, homeVisit, blankResetSeq, studio, active, draftOwner, key: 0, route: 0, homeTask: undefined as symbol | undefined });
   const prev = composerScopeRef.current;
   // A mode-picker switch or Clear mode within feature modes keeps the current editor.
   // Leaving Create or a vertical studio parks its draft and invalidates uploads.
   const modeSwitch = active && prev.active && prev.studio === null && (studio === null || studio === 'create');
-  const reset = prev.homeVisit !== homeVisit || prev.blankResetSeq !== blankResetSeq || prev.draftOwner !== draftOwner;
+  const newTask = prev.homeVisit !== homeVisit || prev.blankResetSeq !== blankResetSeq;
+  const reset = newTask || prev.draftOwner !== draftOwner;
+  // Only the fresh task filters older Home drafts. Reopening Home offers them again.
+  const homeTask = !active || chatId || prev.studio !== studio ? undefined : newTask ? Symbol() : prev.homeTask;
   const scopeChanged = reset || prev.chatId !== chatId || (!modeSwitch && prev.studio !== studio);
   const ownerOnly = prev.draftOwner !== draftOwner && prev.chatId === chatId && prev.homeVisit === homeVisit
     && prev.blankResetSeq === blankResetSeq && prev.studio === studio && active && prev.active;
@@ -892,8 +895,8 @@ export function SuperAgentWorkspace({
   useLayoutEffect(() => {
     if (scopeChanged) pendingMaterializedRef.current = null;
     if (scopeChanged || !active) pendingCreatedChatIdRef.current = null;
-    composerScopeRef.current = { chatId, homeVisit, blankResetSeq, studio, active, draftOwner, key: composerScopeKey, route: composerRoute };
-  }, [chatId, homeVisit, blankResetSeq, studio, active, draftOwner, composerScopeKey, composerRoute, scopeChanged]);
+    composerScopeRef.current = { chatId, homeVisit, blankResetSeq, studio, active, draftOwner, key: composerScopeKey, route: composerRoute, homeTask };
+  }, [chatId, homeVisit, blankResetSeq, studio, active, draftOwner, composerScopeKey, composerRoute, homeTask, scopeChanged]);
   const [loadingChat, setLoadingChat] = useState(() => Boolean(active && chatId && !initialCachedChat));
   const [loadFailed, setLoadFailed] = useState(false);
   const [loadFailureStatus, setLoadFailureStatus] = useState<number | null>(null);
@@ -4736,7 +4739,7 @@ export function SuperAgentWorkspace({
     if (payload.submission?.unconfirmed) {
       setPendingAutoSends(current => current.filter(entry => entry !== pendingAutoSend));
       if (pendingAutoSend.scopeKey !== composerRoute || (existingChatId && existingChatId !== chatId)) return;
-      waitForDraftOwner(returnRoute, { ...buildHandoffDraftSeed(0, payload), attachments: payload.attachments });
+      waitForDraftOwner(returnRoute, { ...buildHandoffDraftSeed(0, payload), attachments: payload.attachments }, homeTask);
       showToast(t('Could not update account'), 'error');
       return;
     }
@@ -4837,7 +4840,7 @@ export function SuperAgentWorkspace({
       } catch (error) {
         if (error instanceof AcceptedChatOutsideScope) return;
         if (payload.submission?.unconfirmed) {
-          waitForDraftOwner(returnRoute, { ...buildHandoffDraftSeed(0, payload), attachments: handoffAttachments });
+          waitForDraftOwner(returnRoute, { ...buildHandoffDraftSeed(0, payload), attachments: handoffAttachments }, homeTask);
           if (scopeStillOwned()) showToast(t('Could not update account'), 'error');
           return;
         }
@@ -4869,7 +4872,7 @@ export function SuperAgentWorkspace({
     active, chatId, cloud, cloudGuest, loadFailed, pendingAutoSend, sending, agentsLoaded, agentDir, agents,
     runtimesDir, runtimesError, agentStatus.ready, activeChat, conversations, launchHostAgent,
     availableRuntimes, selection.runtimeId, selection.engine, selection.model, selection.reasoning,
-    turnModel, effectivePermissionMode, applyChatSnapshot, createChat, onChatIdChange, composerRoute, returnRoute, restoreRejectedDraft, setPendingAutoSends, showConflict, showToast, t,
+    turnModel, effectivePermissionMode, applyChatSnapshot, createChat, onChatIdChange, composerRoute, returnRoute, homeTask, restoreRejectedDraft, setPendingAutoSends, showConflict, showToast, t,
   ]);
 
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -5224,7 +5227,7 @@ export function SuperAgentWorkspace({
           <ConversationStream catalogComposerRef={catalogComposerRef} active={active} onHasDraftChange={setHasComposerDraft} chat={presentedChat}
             externalPendingSubmission={externalPendingSubmission}
             routedChatId={chatId}
-            composerScopeKey={composerScopeKey} composerRoute={composerRoute}
+            composerScopeKey={composerScopeKey} composerRoute={composerRoute} homeTask={homeTask}
             draftStudio={studio} draftOwner={draftOwner}
             draftAccountUserId={chatOwner === 'local' ? 'local' : (!cloudGuest && activeTvAccount?.state === 'signed-in' && activeTvAccount.userId?.trim()) || null}
             homeVisit={homeVisit}

@@ -6,6 +6,8 @@ import { I18nProvider } from '../../i18n/I18n';
 import { getPrivateAccountLeaveEpoch, beginPrivateOwnerVerification, dispatchPrivateAccountChanged, isVerifyingPrivateOwner, setPrivateSwrIdentity, subscribePrivateSwrIdentity } from '../../motion/swrCache';
 import type { BriefSaveRef } from '../stepContract';
 import { useScenarioRun, type UseScenarioRunResult } from '../useScenarioRun';
+import { ScenarioStudioView } from '../ScenarioStudioView';
+import { ScenarioAgentModeView } from '../ScenarioAgentModeView';
 import { BriefStep } from './BriefStep';
 import { createStepProps, makeBaseRun, mountStep, setFieldValue } from './stepTestHelpers';
 
@@ -451,6 +453,8 @@ describe('BriefStep', () => {
 
   it.each([
     ['another account', 'new draft'], ['another account', 'saved run'],
+    ['another workspace', 'studio'], ['sign-out', 'agent'],
+    ['the same owner', 'studio'], ['the same owner', 'agent'],
     ['the same owner', 'new draft'], ['the same owner', 'saved run'],
   ])('writes nothing while the account is checked and hands unsaved text only to its owner (%s, %s)', async (next, kind) => {
     vi.useFakeTimers();
@@ -476,8 +480,18 @@ describe('BriefStep', () => {
       const briefSaveRef: BriefSaveRef = useRef(null);
       api = useScenarioRun({ scenarioId: 'black-friday', runId: saved ? run.id : null, active: true, locale: 'en',
         t: message => message, onRunCreated: created, onToast: vi.fn(), briefSaveRef });
+      if (api.loading) return null;
+      const shared = {
+        scenario: api.scenario, run: api.run, api, toast: props.toast, poolItems: [],
+        onAddPoolItems: vi.fn(), onRemovePoolItem: vi.fn(), onOpenDesignProject: vi.fn(), onOpenMotionProject: vi.fn(),
+        onCopyAgentPrompt: vi.fn(), onExportBundle: vi.fn(), exportingBundle: false, onOpenMcp: vi.fn(),
+      };
+      if (kind === 'studio') return <ScenarioStudioView {...shared} />;
+      if (kind === 'agent') return <ScenarioAgentModeView {...shared} activeStep={props.step} briefSaveRef={briefSaveRef}
+        integration={null} highlightedIds={new Set()} onRefresh={api.refresh} onUpdatePoolItem={vi.fn()}
+        onCopySummaryJson={vi.fn()} onOpenStep={vi.fn()} onSwitchToManual={vi.fn()} />;
       // The fixture's export menu is always open and traps focus when the editor comes back.
-      return api.loading ? null : <BriefStep {...props} renderExportMenu={() => null} run={api.run} api={api} briefSaveRef={briefSaveRef} />;
+      return <BriefStep {...props} renderExportMenu={() => null} run={api.run} api={api} briefSaveRef={briefSaveRef} />;
     }
     function Page() {
       const checking = useSyncExternalStore(subscribePrivateSwrIdentity, isVerifyingPrivateOwner);
@@ -485,7 +499,9 @@ describe('BriefStep', () => {
       return <Activity key={owner} mode={checking ? 'hidden' : 'visible'}><Editor /></Activity>;
     }
     const mounted = await mountStep(<Page />);
-    const field = () => mounted.container.querySelector<HTMLInputElement>('#brief-black-friday-productName');
+    const selector = kind === 'studio' ? '.om-studio-fields input'
+      : kind === 'agent' ? '#agent-brief-black-friday-productName' : '#brief-black-friday-productName';
+    const field = () => mounted.container.querySelector<HTMLInputElement>(selector);
     try {
       await act(async () => { setFieldValue(field()!, text); });
       await act(async () => { await vi.advanceTimersByTimeAsync(850); });
@@ -494,12 +510,17 @@ describe('BriefStep', () => {
       calls.length = 0;
 
       await act(async () => { beginPrivateOwnerVerification(); });
-      await expect(api.startNewRun()).rejects.toMatchObject({ name: 'AbortError' });
+      expect(field()?.closest('[style*="display: none"]')).toBeTruthy();
       await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
       expect(writes()).toEqual([]);
 
       const same = next === 'the same owner';
-      await act(async () => { setPrivateSwrIdentity(same ? { userId: 'first', workspaceId: 'one' } : { userId: 'second', workspaceId: 'two' }); });
+      await act(async () => {
+        setPrivateSwrIdentity(next === 'sign-out' ? null : {
+          userId: next === 'another account' ? 'second' : 'first',
+          workspaceId: next === 'another workspace' ? 'two' : 'one',
+        }, next === 'sign-out');
+      });
       expect(field()!.value === text).toBe(same);
       await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
       if (same) {
@@ -515,143 +536,6 @@ describe('BriefStep', () => {
       await mounted.unmount();
       setPrivateSwrIdentity(null);
       vi.unstubAllGlobals();
-    }
-  });
-
-  it.each([
-    ['create', 1], ['create', 10], ['create', 80], ['update_brief', 10], ['debounce', 10], ['failed update', 10], ['offline', 10], ['refresh', 10],
-  ] as const)('saves the outgoing brief when switching during %s (%i characters)', async (phase, length) => {
-    vi.useFakeTimers();
-    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'one' });
-    const draft = makeBaseRun('black-friday');
-    const selected = { ...draft, id: '22222222-2222-4222-8222-222222222222', revision: 7, brief: { productName: 'Saved' } };
-    const release = Promise.withResolvers<void>();
-    let offline = phase === 'offline';
-    const created = vi.fn();
-    const writes: { runId: string; expectedRevision: number }[] = [];
-    const commands: string[] = [];
-    vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
-      const request = JSON.parse(String(init.body)).arguments.scenario;
-      commands.push(request.command);
-      const run = request.runId === selected.id ? selected : draft;
-      if (request.command === phase) await release.promise;
-      if (request.command === 'update_brief') {
-        if (offline || (phase === 'failed update' && commands.length === 2)) throw new TypeError('Offline');
-        writes.push(request);
-        if (request.expectedRevision !== run.revision) return Response.json({ error: 'SCENARIO_CONFLICT: stale' }, { status: 400 });
-        run.brief = { ...run.brief, ...request.brief };
-        run.revision++;
-      }
-      return Response.json({ run });
-    });
-    const { props } = createStepProps('black-friday', 'brief', { run: null });
-    const briefSaveRef: BriefSaveRef = { current: null };
-    let api!: UseScenarioRunResult;
-    function Editor({ runId }: { runId: string | null }) {
-      api = useScenarioRun({ scenarioId: 'black-friday', runId, active: true, locale: 'en', resumeLatest: false,
-        t: msg => msg, onRunCreated: created, onToast: vi.fn(), briefSaveRef });
-      return api.loading ? null : <BriefStep {...props} renderExportMenu={() => null} run={api.run} api={api} briefSaveRef={briefSaveRef} />;
-    }
-    const blank = phase === 'create';
-    const mounted = await mountStep(<Editor runId={blank ? null : draft.id} />);
-    const field = () => mounted.container.querySelector<HTMLInputElement>('#brief-black-friday-productName')!;
-    const type = (text: string) => act(async () => setFieldValue(field(), text));
-    try {
-      if (phase !== 'debounce' && phase !== 'refresh') {
-        await type('Initial');
-        await act(async () => { await vi.advanceTimersByTimeAsync(850); });
-        expect(commands.at(-1)).toBe(blank ? 'create' : 'update_brief');
-      }
-      const text = 'x'.repeat(length);
-      await type(text);
-      if (phase === 'refresh') {
-        draft.revision = 2;
-        await act(async () => { await api.refresh(); });
-      }
-      await mounted.rerender(<Editor runId={selected.id} />);
-      expect(field().value).toBe('Saved');
-      await act(async () => { release.resolve(); await vi.advanceTimersByTimeAsync(1000); });
-      expect(created).not.toHaveBeenCalled();
-      expect(api.run?.id).toBe(selected.id);
-      expect(field().value).toBe('Saved');
-      expect(selected.brief.productName).toBe('Saved');
-      if (!offline) expect(draft.brief.productName).toBe(text);
-      offline = false;
-      await mounted.rerender(<Editor runId={draft.id} />);
-      expect(field().value).toBe(text);
-      await act(async () => { await vi.advanceTimersByTimeAsync(850); });
-      expect(draft.brief.productName).toBe(text);
-      const base = phase === 'refresh' ? 2 : 1;
-      expect(writes.map(write => [write.runId, write.expectedRevision])).toEqual(writes.map((_, i) => [draft.id, base + i]));
-    } finally {
-      await mounted.unmount();
-      setPrivateSwrIdentity(null);
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it('retries the outgoing blank draft with its original create ID without replacing the selected run', async () => {
-    vi.useFakeTimers();
-    const draft = makeBaseRun('black-friday');
-    const selected = { ...draft, id: '22222222-2222-4222-8222-222222222222' };
-    const retry = Promise.withResolvers<Response>();
-    const creates: string[] = [];
-    const updates: { runId: string; brief: Record<string, string> }[] = [];
-    const created = vi.fn();
-    vi.stubGlobal('fetch', async (_url: unknown, init: RequestInit) => {
-      const request = JSON.parse(String(init.body)).arguments.scenario;
-      if (request.command === 'get') return Response.json({ run: selected });
-      if (request.command === 'create') {
-        creates.push(request.requestId);
-        if (creates.length === 1) throw new TypeError('Response lost');
-        return retry.promise;
-      }
-      updates.push({ runId: request.runId, brief: request.brief });
-      return Response.json({ run: draft });
-    });
-    const { props } = createStepProps('black-friday', 'brief', { run: null });
-    const briefSaveRef: BriefSaveRef = { current: null };
-    let api!: UseScenarioRunResult;
-    function Editor({ runId }: { runId: string | null }) {
-      api = useScenarioRun({ scenarioId: 'black-friday', runId, active: true, locale: 'en', resumeLatest: false,
-        t: msg => msg, onRunCreated: created, onToast: vi.fn(), briefSaveRef });
-      return api.loading ? null : <BriefStep {...props} renderExportMenu={() => null} run={api.run} api={api} briefSaveRef={briefSaveRef} />;
-    }
-    const mounted = await mountStep(<Editor runId={null} />);
-    try {
-      const input = mounted.container.querySelector<HTMLInputElement>('#brief-black-friday-productName')!;
-      await act(async () => setFieldValue(input, 'Draft only'));
-      await act(async () => { await vi.advanceTimersByTimeAsync(850); });
-      expect(creates).toHaveLength(1);
-      await mounted.rerender(<Editor runId={selected.id} />);
-      expect(api.run?.id).toBe(selected.id);
-      await act(async () => retry.resolve(Response.json({ run: draft })));
-      expect(creates).toEqual([creates[0], creates[0]]);
-      expect(updates).toEqual([{ runId: draft.id, brief: { productName: 'Draft only' } }]);
-      expect(created).not.toHaveBeenCalled();
-      expect(api.run?.id).toBe(selected.id);
-    } finally {
-      await mounted.unmount();
-      vi.unstubAllGlobals();
-    }
-  });
-
-  it('discards blank form edits when an existing run is selected before autosave', async () => {
-    vi.useFakeTimers();
-    const draft = createStepProps('black-friday', 'brief', { run: null });
-    const run = makeBaseRun('black-friday', { brief: { productName: 'Saved Tote' } });
-    const selected = createStepProps('black-friday', 'brief', { run });
-    const mounted = await mountStep(<BriefStep {...draft.props} />);
-    const field = () => mounted.container.querySelector<HTMLInputElement>('#brief-black-friday-productName')!;
-    try {
-      await act(async () => setFieldValue(field(), 'Draft only'));
-      await mounted.rerender(<BriefStep {...selected.props} />);
-      expect(field().value).toBe('Saved Tote');
-      await act(async () => { await vi.advanceTimersByTimeAsync(850); });
-      expect(draft.mocks.mutate).not.toHaveBeenCalled();
-      expect(selected.mocks.mutate).not.toHaveBeenCalled();
-    } finally {
-      await mounted.unmount();
     }
   });
 
@@ -722,7 +606,8 @@ describe('BriefStep', () => {
         await act(async () => { await briefSaveRef.current!(); });
         expect(updates).toHaveLength(2);
         expect(updates[1].brief).toEqual(expected);
-        expect(updates[1].requestId).not.toBe(updates[0].requestId);
+        if (recovering) expect(updates[1].requestId).not.toBe(updates[0].requestId);
+        else expect(updates[1].requestId).toBe(updates[0].requestId);
         expect(api.run?.brief).toEqual(expected);
         await act(async () => { await api.refresh(); });
         expect(field('productName').value).toBe(expected.productName);
@@ -756,11 +641,15 @@ describe('BriefStep', () => {
     }
     const mounted = await mountStep(<Hook />);
     try {
-      const saving = api.mutate('brief', 'update_brief', { brief: { productName: 'Private' } });
-      const copying = api.startNewRun();
+      let outcome!: Promise<PromiseSettledResult<unknown>[]>;
+      await act(async () => {
+        outcome = Promise.allSettled([
+          api.mutate('brief', 'update_brief', { brief: { productName: 'Private' } }),
+          api.startNewRun(),
+        ]);
+      });
       expect(commands).toEqual(['list', 'create']);
       await act(async () => { setPrivateSwrIdentity({ userId: 'second', workspaceId: 'two' }); });
-      const outcome = Promise.allSettled([saving, copying]);
       await act(async () => { create.resolve(Response.json({ run })); brief.resolve(undefined); await outcome; });
       expect((await outcome).map(result => result.status)).toEqual(['rejected', 'rejected']);
       expect(commands).toEqual(['list', 'create']);

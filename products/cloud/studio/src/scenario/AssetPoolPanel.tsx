@@ -1,3 +1,4 @@
+import { usePoolOwner, usePoolUpload } from './poolUploadScope';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
@@ -15,12 +16,11 @@ import { Popover } from '../components/ui/Popover';
 import { Skeleton } from '../components/ui/Skeleton';
 import { designClient } from '../design/designClient';
 import type { useToast } from '../hooks/useToast';
-import { assetUploadFormatsHint } from '../i18n/assetUploadMessages';
+import { assetUploadFormatsHint, assetUploadMessage, recordAssetUploadFailure, type AssetUploadSummary } from '../i18n/assetUploadMessages';
+import { isVerifyingPrivateOwner } from '../motion/swrCache';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { AssetPicker } from '../motion/AssetBrowser';
-import { usePoolOwner } from './poolUploadScope';
-import { usePoolUploads } from './usePoolUploads';
 import { useOptionalWorkspaceChrome } from '../motion/WorkspaceChromeContext';
 import { downloadText } from './scenarioClient';
 import { PoolItemPreviewDialog, PoolThumb, resolvePoolTextContent } from './PoolItemPreview';
@@ -48,7 +48,6 @@ export type AssetPoolPanelProps = {
   run: ScenarioRun | null;
   currentStep: ScenarioStepDefinition;
   items: PoolItem[];
-  labelDrafts?: Map<string, string>;
   highlightedIds: ReadonlySet<string>;
   open: boolean;
   onOpenChange(open: boolean): void;
@@ -76,6 +75,7 @@ export type AssetPoolPanelProps = {
   toast: Pick<ReturnType<typeof useToast>, 'showToast'>;
 };
 
+const MAX_POOL_ADD_BATCH = 50;
 
 type KindFilter = 'all' | PoolKind;
 type PoolFilters = { kind: KindFilter; steps: string[] };
@@ -139,16 +139,14 @@ function usePoolLayoutMode(): LayoutMode {
 
 export function AssetPoolPanel(props: AssetPoolPanelProps) {
   const owner = usePoolOwner();
-  return <PoolPanel key={owner} {...props} owner={owner} />;
+  return <PoolPanel key={owner} {...props} />;
 }
 
 function PoolPanel({
-  owner,
   scenario,
   run,
   currentStep,
   items,
-  labelDrafts,
   highlightedIds,
   open,
   onOpenChange,
@@ -169,7 +167,7 @@ function PoolPanel({
   exportingBundle = false,
   onCopySummaryJson,
   toast,
-}: AssetPoolPanelProps & { owner: number }) {
+}: AssetPoolPanelProps) {
   const { t } = useI18n();
   const uploadHintId = useId();
   const uploadHint = assetUploadFormatsHint(t);
@@ -180,7 +178,8 @@ function PoolPanel({
   const [pickFilters, setPickFilters] = useState(EMPTY_POOL_FILTERS);
   const { kind: kindFilter, steps: stepFilters } = pickRequest ? pickFilters : browseFilters;
   const setFilters = pickRequest ? setPickFilters : setBrowseFilters;
-  const { captureImport, uploading, uploadFilesToPool } = usePoolUploads(owner, onAddItems, toast);
+  const { capture, isCurrent } = usePoolUpload();
+  const [uploading, setUploading] = useState(false);
   const [importingProjects, setImportingProjects] = useState(false);
   const [fileDragActive, setFileDragActive] = useState(false);
   const [assetPickerOpen, setAssetPickerOpen] = useState(false);
@@ -196,8 +195,6 @@ function PoolPanel({
   const previewItem = items.find(item => item.id === previewItemId) ?? null;
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
-  const localLabels = useRef(new Map<string, string>());
-  const labels = labelDrafts ?? localLabels.current;
   const [draftPickIds, setDraftPickIds] = useState<string[]>([]);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedExportIds, setSelectedExportIds] = useState<string[]>([]);
@@ -339,6 +336,88 @@ function PoolPanel({
 
   const clearAllFilters = () => setFilters(EMPTY_POOL_FILTERS);
 
+  const addItemsBatched = useCallback(
+    async (
+      entries: {
+        ref: PoolRef;
+        label?: string;
+        tags?: string[];
+        stepId?: string | null;
+        source: PoolItem['source'];
+      }[],
+    ): Promise<string[]> => {
+      const ids: string[] = [];
+      for (let i = 0; i < entries.length; i += MAX_POOL_ADD_BATCH) {
+        if (!isCurrent()) return ids;
+        const chunk = entries.slice(i, i + MAX_POOL_ADD_BATCH);
+        const added = await onAddItems(chunk);
+        ids.push(...added);
+      }
+      return ids;
+    },
+    [isCurrent, onAddItems],
+  );
+
+  // A cold upload can confirm its owner before the pool write. Use the confirmed writer
+  // only after the original selection has passed its ownership check.
+  const addUploaded = useRef(addItemsBatched);
+  addUploaded.current = addItemsBatched;
+  const uploadFilesToPool = async (files: File[]) => {
+    if (uploading || files.length === 0) return;
+
+    setUploading(true);
+    try {
+      const toAdd: { ref: PoolRef; label: string; stepId: null; source: 'upload' }[] = [];
+      const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
+
+      const scope = capture();
+      for (const file of files) {
+        try {
+          const uploaded = await scope.upload(file);
+          if (!uploaded) return;
+          toAdd.push({
+            ref: {
+              type: 'asset',
+              assetId: uploaded.id,
+              versionId: uploaded.currentVersionId,
+            },
+            label: uploaded.name || file.name,
+            stepId: null,
+            source: 'upload',
+          });
+        } catch (error) {
+          recordAssetUploadFailure(summary, file, error);
+        }
+      }
+      if (!scope.isCurrent()) return;
+
+      if (toAdd.length > 0) {
+        await addUploaded.current(toAdd);
+        if (!scope.isCurrent()) return;
+        summary.uploaded = toAdd.length;
+      }
+      if (summary.failed || summary.unknown) {
+        toast.showToast(assetUploadMessage(summary), 'error', 'feedback');
+      } else {
+        toast.showToast(
+          t('Added {count} file(s) to assets', { count: toAdd.length }),
+          'info',
+          'feedback',
+        );
+      }
+    } catch (err) {
+      if (isCurrent() && !isScenarioConflictError(err)) {
+        toast.showToast(
+          err instanceof Error ? err.message : t('Could not add uploaded files'),
+          'error',
+          'feedback',
+        );
+      }
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const handleFileUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     event.target.value = '';
@@ -350,7 +429,6 @@ function PoolPanel({
   ) => {
     if (picked.length === 0) return;
     setAssetPickerBusy(true);
-    const { current, addItemsBatched } = captureImport();
     try {
       await addItemsBatched(
         picked.map(({ reference, asset }) => ({
@@ -364,7 +442,7 @@ function PoolPanel({
           source: 'workspace',
         })),
       );
-      if (!current()) return;
+      if (!isCurrent()) return;
       setAssetPickerOpen(false);
       toast.showToast(
         picked.length === 1
@@ -374,7 +452,7 @@ function PoolPanel({
         'feedback',
       );
     } catch (err) {
-      if (current() && !isScenarioConflictError(err)) {
+      if (isCurrent() && !isScenarioConflictError(err)) {
         toast.showToast(
           err instanceof Error ? err.message : t('Could not add asset'),
           'error',
@@ -389,7 +467,6 @@ function PoolPanel({
   const handleImportDesignProjects = async (projects: DesignProject[]) => {
     if (projects.length === 0) return;
     setImportingProjects(true);
-    const { current, addItemsBatched } = captureImport();
     try {
       await addItemsBatched(
         projects.map(project => ({
@@ -404,7 +481,7 @@ function PoolPanel({
           source: 'workspace',
         })),
       );
-      if (!current()) return;
+      if (!isCurrent()) return;
       setDesignPickerOpen(false);
       toast.showToast(
         projects.length === 1
@@ -414,7 +491,7 @@ function PoolPanel({
         'feedback',
       );
     } catch (err) {
-      if (current() && !isScenarioConflictError(err)) {
+      if (isCurrent() && !isScenarioConflictError(err)) {
         toast.showToast(
           err instanceof Error ? err.message : t('Could not add Design project'),
           'error',
@@ -429,7 +506,6 @@ function PoolPanel({
   const handleImportMotionProjects = async (projects: { id: string; title: string }[]) => {
     if (projects.length === 0) return;
     setImportingProjects(true);
-    const { current, addItemsBatched } = captureImport();
     try {
       await addItemsBatched(
         projects.map(project => ({
@@ -443,7 +519,7 @@ function PoolPanel({
           source: 'workspace',
         })),
       );
-      if (!current()) return;
+      if (!isCurrent()) return;
       setMotionPickerOpen(false);
       toast.showToast(
         projects.length === 1
@@ -453,7 +529,7 @@ function PoolPanel({
         'feedback',
       );
     } catch (err) {
-      if (current() && !isScenarioConflictError(err)) {
+      if (isCurrent() && !isScenarioConflictError(err)) {
         toast.showToast(
           err instanceof Error ? err.message : t('Could not add Motion project'),
           'error',
@@ -562,7 +638,7 @@ function PoolPanel({
   const beginRename = (item: PoolItem) => {
     skipRenameBlurRef.current = false;
     setRenamingId(item.id);
-    setRenameDraft(labels.get(item.id) ?? item.label);
+    setRenameDraft(item.label);
   };
 
   const commitRename = async (item: PoolItem) => {
@@ -570,15 +646,12 @@ function PoolPanel({
       skipRenameBlurRef.current = false;
       return;
     }
+    if (isVerifyingPrivateOwner()) return;
     const trimmed = renameDraft.trim();
     setRenamingId(null);
-    if (!trimmed || trimmed === item.label) {
-      labels.delete(item.id);
-      return;
-    }
+    if (!trimmed || trimmed === item.label) return;
     try {
       await onUpdateItem(item.id, { label: trimmed });
-      if (labels.get(item.id) === renameDraft) labels.delete(item.id);
     } catch (err) {
       if (!isScenarioConflictError(err)) {
         toast.showToast(
@@ -740,19 +813,19 @@ function PoolPanel({
             </MenuItem>
             <MenuItem
               icon={<RiFolderOpenLine size={14} />}
-              onClick={() => setAssetPickerOpen(true)}
+              onClick={() => setAssetPickerOpen(isCurrent())}
             >
               {t('Import from workspace…')}
             </MenuItem>
             <MenuItem
               icon={<RiLayoutLine size={14} />}
-              onClick={() => setDesignPickerOpen(true)}
+              onClick={() => setDesignPickerOpen(isCurrent())}
             >
               {t('Import Design pages…')}
             </MenuItem>
             <MenuItem
               icon={<RiMovieLine size={14} />}
-              onClick={() => setMotionPickerOpen(true)}
+              onClick={() => setMotionPickerOpen(isCurrent())}
             >
               {t('Import Motion projects…')}
             </MenuItem>
@@ -1235,7 +1308,7 @@ function PoolPanel({
                 size="xs"
                 type="button"
                 icon={<RiFolderOpenLine size={14} />}
-                onClick={() => setAssetPickerOpen(true)}
+                onClick={() => setAssetPickerOpen(isCurrent())}
               >
                 {t('Pick from workspace')}
               </Button>
@@ -1338,10 +1411,7 @@ function PoolPanel({
                           aria-label={t('Rename asset')}
                           value={renameDraft}
                           maxLength={200}
-                          onChange={event => {
-                            labels.set(item.id, event.target.value);
-                            setRenameDraft(event.target.value);
-                          }}
+                          onChange={event => setRenameDraft(event.target.value)}
                           onBlur={() => void commitRename(item)}
                           onKeyDown={event => {
                             if (event.key === 'Enter') {
@@ -1349,7 +1419,6 @@ function PoolPanel({
                               void commitRename(item);
                             } else if (event.key === 'Escape') {
                               event.preventDefault();
-                              labels.delete(item.id);
                               skipRenameBlurRef.current = true;
                               setRenamingId(null);
                             }

@@ -76,8 +76,9 @@ export async function scenarioRequest<T>(command: ScenarioCommand, args: Record<
   }
   // A balance refresh invalidates reads. A submitted write still belongs to its original workspace.
   const accountEpoch = getPrivateCacheEpoch();
-  const writeEpoch = typeof args.requestId === 'string' ? getPrivateStorageEpoch() : null;
-  if (writeEpoch !== null && !isCurrentPrivateStorageEpoch(writeEpoch)) {
+  const storageEpoch = getPrivateStorageEpoch();
+  const write = typeof args.requestId === 'string';
+  if (!isCurrentPrivateStorageEpoch(storageEpoch)) {
     throw new DOMException('The active workspace changed.', 'AbortError');
   }
   const response = await fetch(`${MOTION_API_BASE}/phase1/call`, {
@@ -97,8 +98,8 @@ export async function scenarioRequest<T>(command: ScenarioCommand, args: Record<
   } catch {
     payload = null;
   }
-  if (writeEpoch !== null) await waitForPrivateOwnerVerification(writeEpoch);
-  const current = writeEpoch !== null ? isCurrentPrivateStorageEpoch(writeEpoch) : accountEpoch === getPrivateCacheEpoch();
+  if (write) await waitForPrivateOwnerVerification(storageEpoch);
+  const current = write ? isCurrentPrivateStorageEpoch(storageEpoch) : accountEpoch === getPrivateCacheEpoch();
   if (!current) throw new DOMException('The active workspace changed.', 'AbortError');
   if (!response.ok) {
     if (response.status === 401 && getCachedCloudDisklessMode()) {

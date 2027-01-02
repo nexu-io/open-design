@@ -1,15 +1,8 @@
-import { createContext, useContext, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
-import { captureUploadOwner } from '../motion/libraryUploadBatch';
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import { captureScenarioUpload } from './scenarioUpload';
 import {
   getPrivateAccountLeaveEpoch, isCurrentPrivateAccount, subscribePrivateStorageInvalidation,
 } from '../motion/swrCache';
-
-export function guardPoolWrite(mounted: RefObject<boolean>) {
-  const owner = getPrivateAccountLeaveEpoch();
-  return () => {
-    if (!mounted.current || !isCurrentPrivateAccount(owner)) throw new DOMException('The workspace changed.', 'AbortError');
-  };
-}
 
 const PoolScope = createContext<{
   signal: RefObject<AbortSignal | null>;
@@ -20,14 +13,17 @@ export function usePoolOwner() {
   return useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateAccountLeaveEpoch);
 }
 
-// The editor can outlive its workspace. Check both the draft and the selection before each file.
-export function useCapturePoolUpload() {
+// A retained editor may belong to a different workspace than a new file selection.
+export function usePoolUpload() {
   const scope = useContext(PoolScope);
-  return () => {
-    const signal = scope?.signal.current ?? undefined;
-    const active = captureUploadOwner();
-    const current = () => !signal?.aborted && active() && (scope?.sameWorkspace?.() ?? true);
-    return { signal, current };
+  const owner = usePoolOwner();
+  const sameWorkspace = scope?.sameWorkspace;
+  const isCurrent = useCallback(() => isCurrentPrivateAccount(owner) && (sameWorkspace?.() ?? true), [owner, sameWorkspace]);
+  return {
+    owner,
+    sameWorkspace: sameWorkspace?.() ?? true,
+    isCurrent,
+    capture: () => captureScenarioUpload(isCurrent, scope?.signal.current ?? undefined),
   };
 }
 

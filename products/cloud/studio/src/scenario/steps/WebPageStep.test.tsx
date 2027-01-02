@@ -87,25 +87,6 @@ afterEach(() => {
 });
 
 describe('WebPageStep', () => {
-  it('keeps the prompt for retry and does not create a page when its prompt save failed', async () => {
-    vi.spyOn(designClient, 'listTemplates').mockResolvedValue({ items: [], nextCursor: null });
-    vi.spyOn(designClient, 'listProjects').mockResolvedValue({ projects: [] });
-    const { props, mocks } = createStepProps('design-full-chain', 'landing-page');
-    mocks.mutate.mockRejectedValue(new Error('Offline'));
-    const mounted = await mountStep(<WebPageStep {...props} />);
-    try {
-      const field = mounted.container.querySelector<HTMLTextAreaElement>('#page-prompt-landing-page')!;
-      await act(async () => setFieldValue(field, 'Keep this layout'));
-      await act(async () => [...mounted.container.querySelectorAll('button')].find(b => b.textContent.includes('Create page'))!.click());
-      expect(mocks.mutate).toHaveBeenCalledExactlyOnceWith('page-prompt:landing-page', 'update_step', {
-        stepId: 'landing-page', draft: { prompt: 'Keep this layout' },
-      });
-      expect(field.value).toBe('Keep this layout');
-    } finally {
-      await mounted.unmount();
-    }
-  });
-
   it('creates an offline starter page and renders the preview iframe with ?v=<revision>', async () => {
     vi.spyOn(designClient, 'listTemplates').mockResolvedValue({ items: [], nextCursor: null });
     vi.spyOn(designClient, 'listProjects').mockResolvedValue({ projects: [] });

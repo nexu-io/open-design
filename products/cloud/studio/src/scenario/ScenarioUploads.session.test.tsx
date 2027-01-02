@@ -5,9 +5,10 @@ import { expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
 import { installPrivateSession, readPrivateView, verifyPrivateSession } from '../motion/privateSession';
 import { acceptVerifiedSession, resetAccountSummaryCacheForTest } from '../motion/AccountSettings';
-import { setPrivateSwrIdentity } from '../motion/swrCache';
-import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { beginPrivateOwnerVerification, setPrivateSwrIdentity } from '../motion/swrCache';
+import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import * as assetClient from '../motion/assetClient';
+import * as productStore from './productStore';
 import { AssetPoolPanel } from './AssetPoolPanel';
 import { ScenarioStudioView } from './ScenarioStudioView';
 import { MediaStep } from './steps/MediaStep';
@@ -115,7 +116,9 @@ it.each(['pool', 'drop', 'media', 'product'] as const)('binds %s tickets and ass
     await act(async () => verifyPrivateSession(true));
     expect(readPrivateView().owner).toBe(next);
   };
+  let runWorkspace: string;
   const open = async (runId: string) => {
+    runWorkspace = workspace;
     await act(async () => root.render(<I18nProvider initialLocale="en">
       <ScenarioWorkspace scenarioId="black-friday" runId={runId} stepId="product-images" mode={source === 'product' ? 'studio' : 'manual'} active
         onRoute={vi.fn()} onExplore={vi.fn()} onOpenHub={vi.fn()} onOpenDesignProject={vi.fn()}
@@ -134,6 +137,8 @@ it.each(['pool', 'drop', 'media', 'product'] as const)('binds %s tickets and ass
     }
     if (source === 'product') {
       await act(async () => document.querySelector<HTMLButtonElement>('[data-product-state]')!.click());
+      const item = document.querySelector('[data-product-item]');
+      expect.soft(item?.getAttribute('data-product-item')).toBe(runWorkspace === workspace ? workspace : undefined);
       await act(async () => document.querySelector<HTMLButtonElement>('[data-product-add]')!.click());
     }
     const selector = source === 'pool' ? 'input.om-scenario-hidden-file-input' :
@@ -143,6 +148,9 @@ it.each(['pool', 'drop', 'media', 'product'] as const)('binds %s tickets and ass
     await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
   };
   try {
+    vi.spyOn(productStore, 'refreshStudioProducts').mockImplementation(async () => [
+      { id: workspace, name: workspace, url: '', description: '', images: [], createdAt: 1 },
+    ]);
     await verify('personal');
     await open(RUN_ID);
     const openMediaPicker = async () => {
@@ -154,6 +162,11 @@ it.each(['pool', 'drop', 'media', 'product'] as const)('binds %s tickets and ass
       expect(document.querySelector('.om-asset-picker-dialog')).not.toBeNull();
     }
     await verify('team');
+    if (source === 'pool') {
+      const pick = [...container.querySelectorAll('button')].find(button => button.textContent === 'Pick from workspace');
+      await act(async () => pick!.click());
+      expect.soft(document.querySelector('.om-asset-picker-dialog')).toBeNull();
+    }
     if (source === 'media') {
       expect.soft(document.querySelector('.om-asset-picker-dialog')).toBeNull();
       await openMediaPicker();
@@ -185,6 +198,7 @@ it.each(['pool', 'drop', 'media', 'product'] as const)('binds %s tickets and ass
     resetAccountSummaryCacheForTest();
     setPrivateSwrIdentity(null);
     setCachedCloudDisklessMode(null);
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
     container.remove();
   }
@@ -203,7 +217,7 @@ it('retires the product dialog when verification hides the workflow during a wor
   ));
   vi.stubGlobal('fetch', async () => Response.json({ products: [] }));
   try {
-    setPrivateSwrIdentity({ userId: 'one', workspaceId: 'personal' });
+    await act(async () => { setPrivateSwrIdentity({ userId: 'one', workspaceId: 'personal' }); });
     await render(false);
     await act(async () => container.querySelector<HTMLButtonElement>('[data-product-state=empty]')!.click());
     expect(document.querySelector('[data-product-add]')).not.toBeNull();
@@ -219,21 +233,31 @@ it('retires the product dialog when verification hides the workflow during a wor
   }
 });
 
-it.each(['pool', 'drop', 'media', 'product'])('stops a %s upload batch when its workspace leaves', async kind => {
+const batches = ['pool', 'drop', 'media', 'product'].flatMap(kind =>
+  ['same owner', 'workspace switch', 'failed upload after switch', 'guest sign-in'].map(outcome => ({ kind, outcome })));
+it.each(batches)('resumes a $kind upload batch only in its verified workspace ($outcome)', async ({ kind, outcome }) => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const guest = outcome === 'guest sign-in';
+  const same = outcome === 'same owner';
+  const failed = outcome === 'failed upload after switch';
   const { props, mocks } = createStepProps('black-friday', 'product-images', { active: false });
   const { scenario, step, run, api, toast } = props;
+  mocks.mutate.mockResolvedValue({ run, poolItemIds: ['one', 'two'] });
   const add = vi.fn(async () => []);
   const first = Promise.withResolvers<void>();
   const upload = vi.spyOn(assetClient, 'uploadLibraryAsset').mockImplementation(async file => {
     await first.promise;
-    return { id: 'photo', currentVersionId: 'v1', name: file.name, modality: 'image', createdAt: 1, updatedAt: 1, versions: [] };
+    if (failed) throw new Error('Upload failed');
+    return { id: file.name, currentVersionId: 'v1', name: file.name, modality: 'image', createdAt: 1, updatedAt: 1, versions: [] };
   });
   const container = document.body.appendChild(document.createElement('div'));
   const root = createRoot(container);
   vi.stubGlobal('fetch', async () => Response.json({ products: [] }));
   try {
-    setPrivateSwrIdentity({ userId: 'one', workspaceId: 'personal' });
+    if (guest) {
+      setCachedCloudDisklessMode(true);
+      setCloudAuthHint('guest');
+    } else setPrivateSwrIdentity({ userId: 'one', workspaceId: 'personal' });
     await act(async () => root.render(<I18nProvider initialLocale="en">
       {kind === 'pool' && <AssetPoolPanel scenario={scenario} run={run} currentStep={step} items={[]} highlightedIds={new Set()}
         open onOpenChange={vi.fn()} pickRequest={null} onConfirmPick={vi.fn()} onCancelPick={vi.fn()} onAddItems={add}
@@ -263,15 +287,32 @@ it.each(['pool', 'drop', 'media', 'product'])('stops a %s upload batch when its 
     }
     expect(upload).toHaveBeenCalledOnce();
     await act(async () => {
-      setPrivateSwrIdentity({ userId: 'one', workspaceId: 'team' });
+      if (guest) {
+        acceptVerifiedSession({ authenticated: true, user: { id: 'one' },
+          activeWorkspace: { id: 'team', slug: 'team', name: 'Team', role: 'editor' } }, true);
+      } else if (failed) setPrivateSwrIdentity({ userId: 'one', workspaceId: 'team' });
+      else beginPrivateOwnerVerification();
       first.resolve();
     });
     expect(upload).toHaveBeenCalledOnce();
     expect(add).not.toHaveBeenCalled();
     expect(mocks.mutate).not.toHaveBeenCalled();
+    await act(async () => {
+      setPrivateSwrIdentity({ userId: 'one', workspaceId: same ? 'personal' : 'team' });
+    });
+    if (failed) expect(toast.showToast).not.toHaveBeenCalled();
+    expect(upload).toHaveBeenCalledTimes(same ? 2 : 1);
+    expect(add).toHaveBeenCalledTimes(same && (kind === 'drop' || kind === 'pool') ? 1 : 0);
+    expect(mocks.mutate).toHaveBeenCalledTimes(same && kind === 'media' ? 2 : 0);
+    if (kind === 'product') expect(document.querySelectorAll('.om-studio-product-strip-item')).toHaveLength(same ? 2 : 0);
   } finally {
     act(() => root.unmount());
     container.remove();
+    if (guest) {
+      resetAccountSummaryCacheForTest();
+      setCloudAuthHint(null);
+      setCachedCloudDisklessMode(null);
+    }
     setPrivateSwrIdentity(null);
     vi.restoreAllMocks();
     vi.unstubAllGlobals();

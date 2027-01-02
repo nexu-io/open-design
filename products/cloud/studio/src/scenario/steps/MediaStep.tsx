@@ -1,4 +1,4 @@
-import { captureChatSubmission } from '../../motion/chatOwner';
+import { usePoolUpload } from '../poolUploadScope';
 import { Button } from 'open-design-ui/button';
 import { useEffect, useId, useImperativeHandle, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { assetDownloadUrl, assetMediaUrl, assetUploadAccept, type AssetReference, type LibraryAsset } from '../../../../shared/asset-library';
@@ -13,13 +13,11 @@ import { FilterChip } from '../../components/ui/FilterChip';
 import { FieldTextarea } from '../../components/ui/FormField';
 import { Popover } from '../../components/ui/Popover';
 import { Skeleton } from '../../components/ui/Skeleton';
-import { assetUploadFormatsHint, assetUploadMessage } from '../../i18n/assetUploadMessages';
+import { assetUploadFormatsHint, assetUploadMessage, recordAssetUploadFailure, type AssetUploadSummary } from '../../i18n/assetUploadMessages';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { AssetAudioPreview } from '../../motion/AssetAudioPreview';
 import { AssetPicker } from '../../motion/AssetBrowser';
-import { uploadLibraryBatch } from '../../motion/libraryUploadBatch';
-import { uploadLibraryAsset } from '../../motion/assetClient';
 import { needsImage, sceneDestination, studioScenes } from '../../motion/creativeStudios';
 import { DurationControl } from '../../motion/GenerationParameters';
 import { MediaModelPopover } from '../../motion/MediaModelPopover';
@@ -35,7 +33,6 @@ import {
 import { useBlackFridayActive } from '../../motion/campaignAttribution';
 import { handleMediaStepGateError } from './MediaStepMonetization';
 import { useMediaCatalog } from '../../motion/useMediaCatalog';
-import { useCapturePoolUpload, usePoolOwner } from '../poolUploadScope';
 import { ScenarioApiError } from '../scenarioClient';
 import type { StepProps } from '../stepContract';
 import { BindingSlot } from './BindingSlot';
@@ -49,10 +46,8 @@ import {
   jobStateLabel,
   pickDefaultScenarioModelId,
   selectScenarioModels,
-  showGenerationResult,
   triggerUrlDownload,
 } from './stepUtils';
-import { useStepEdits } from './useStepEdits';
 import { RiArrowDownSLine, RiDownload2Line, RiErrorWarningLine, RiExternalLinkLine, RiFolderOpenLine, RiLoader4Line, RiMovieLine, RiPlugLine, RiSparklingLine, RiStopFill, RiUpload2Line } from 'open-design-ui/icons';
 
 function AudioPreviewCard({ src }: { src: string }) {
@@ -87,7 +82,6 @@ export function MediaStep(props: StepProps) {
     renderCapabilityBar,
   } = props;
 
-  const edits = useStepEdits(api, step.id);
   const { t, locale } = useI18n();
   const [downloadedOutput, setDownloadedOutput] = useState(false);
   const modality: 'image' | 'video' | 'audio' =
@@ -127,8 +121,8 @@ export function MediaStep(props: StepProps) {
     return resolveScenarioStepPrompt(scenario, step, run?.brief ?? {}, state.draft, locale);
   }, [isSpeechMode, upstreamScript, scenario, step, run?.brief, state.draft, locale]);
 
-  const [prompt, setPrompt] = useState(edits.prompt ?? seededPrompt);
-  const promptEdit = useRef<{ saving: boolean } | null>(edits.prompt === undefined ? null : { saving: false });
+  const [prompt, setPrompt] = useState(seededPrompt);
+  const promptEdit = useRef<{ saving: boolean } | null>(null);
 
   const userSelectedModelRef = useRef(false);
 
@@ -136,7 +130,6 @@ export function MediaStep(props: StepProps) {
   useEffect(() => {
     if (promptSource.current.stepId === step.id && promptSource.current.activeSceneId === activeSceneId) return;
     promptSource.current = { stepId: step.id, activeSceneId };
-    delete edits.prompt;
     promptEdit.current = null;
     userSelectedModelRef.current = false;
     setPrompt(seededPrompt);
@@ -274,12 +267,11 @@ export function MediaStep(props: StepProps) {
   // Generation / upload / workspace picker state
   const [providerUnavailable, setProviderUnavailable] = useState(false);
   const [generating, setGenerating] = useState(false);
-  const captureUpload = useCapturePoolUpload();
   const [uploading, setUploading] = useState(false);
-  const workspaceEpoch = usePoolOwner();
+  const { capture, isCurrent, owner: workspaceEpoch } = usePoolUpload();
   const [pickerOwner, setPickerOwner] = useState<number | null>(null);
   const openPicker = () => {
-    if (captureUpload().current()) setPickerOwner(workspaceEpoch);
+    if (isCurrent()) setPickerOwner(workspaceEpoch);
   };
   const [pickingAsset, setPickingAsset] = useState(false);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
@@ -307,7 +299,6 @@ export function MediaStep(props: StepProps) {
         },
       });
       if (promptEdit.current === edited) promptEdit.current = null;
-      if (edits.prompt === nextPrompt) delete edits.prompt;
     } catch {
       if (edited) edited.saving = false;
     }
@@ -334,7 +325,7 @@ export function MediaStep(props: StepProps) {
     try {
       if (!model) throw new Error('Selected model is not available.');
       const validatedParams = prepareScenarioMediaParameters(model, chosenParams, targetRefs.some(id => pool.byId.get(id)?.kind === 'image'));
-      const { iteration: generated } = await api.mutate<{ iteration: StepIteration }>(`generate:${step.id}`, 'generate', {
+      await api.mutate(`generate:${step.id}`, 'generate', {
         stepId: step.id,
         modality,
         model: targetModel,
@@ -345,7 +336,7 @@ export function MediaStep(props: StepProps) {
         ...(targetRefs.length ? { referencePoolItemIds: targetRefs } : {}),
         ...(targetScene ? { scene: targetScene } : {}),
       });
-      showGenerationResult(generated?.job, toast, t);
+      toast.showToast(t('Generation started'), 'info', 'feedback');
     } catch (error) {
       if (handleMediaStepGateError(error, modality, model?.provider, scenario)) return;
       if (error instanceof ScenarioApiError && error.code === 'PROVIDER_UNAVAILABLE') {
@@ -383,14 +374,18 @@ export function MediaStep(props: StepProps) {
     setUploading(true);
     try {
       const uploaded: LibraryAsset[] = [];
-      const { current, signal } = captureUpload();
-      if (!current()) return;
-      const submission = captureChatSubmission();
-      const summary = await uploadLibraryBatch(files, current, {
-        upload: file => uploadLibraryAsset(file, { submission, signal, modality: modality === 'video' ? 'video' : undefined }),
-        onUploaded: asset => uploaded.push(asset),
-      });
-      if (!summary || !current()) return;
+      const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
+      const scope = capture();
+      for (const file of files) {
+        try {
+          const asset = await scope.upload(file, modality === 'video' ? 'video' : undefined);
+          if (!asset) return;
+          uploaded.push(asset);
+        } catch (error) {
+          recordAssetUploadFailure(summary, file, error);
+        }
+      }
+      if (!scope.isCurrent()) return;
       if (modality !== 'image') summary.imageFormatHelp = false;
       if (!uploaded.length) {
         toast.showToast(assetUploadMessage(summary), 'error', 'feedback');
@@ -408,7 +403,7 @@ export function MediaStep(props: StepProps) {
           })),
         },
       );
-      if (!current()) return;
+      if (!scope.isCurrent()) return;
       await api.mutate(`upload-iter:${step.id}`, 'add_iteration', {
         stepId: step.id,
         iteration: {
@@ -418,6 +413,7 @@ export function MediaStep(props: StepProps) {
       });
       pool.highlight(addRes.poolItemIds);
       if (summary.failed || summary.unknown) {
+        summary.uploaded = uploaded.length;
         toast.showToast(assetUploadMessage(summary), 'error', 'feedback');
       } else {
         toast.showToast(t('Uploaded {count} files', { count: uploaded.length }), 'info', 'feedback');
@@ -432,8 +428,7 @@ export function MediaStep(props: StepProps) {
   };
 
   const handleWorkspacePick = async (ref: AssetReference, asset: LibraryAsset) => {
-    const { current } = captureUpload();
-    if (!current()) return;
+    if (!isCurrent()) return;
     setPickingAsset(true);
     try {
       const addRes = await api.mutate<{ run: ScenarioRun; poolItemIds: string[] }>(
@@ -448,7 +443,7 @@ export function MediaStep(props: StepProps) {
           }],
         },
       );
-      if (!current()) return;
+      if (!isCurrent()) return;
       await api.mutate(`workspace-iter:${step.id}:${asset.id}`, 'add_iteration', {
         stepId: step.id,
         iteration: {
@@ -706,7 +701,6 @@ export function MediaStep(props: StepProps) {
                 variant="ghost"
                 size="xs"
                 onClick={() => {
-                  delete edits.prompt;
                   promptEdit.current = null;
                   setPrompt(upstreamScript);
                 }}
@@ -722,7 +716,6 @@ export function MediaStep(props: StepProps) {
             value={prompt}
             placeholder={t(currentScene?.hint ?? 'Describe what to generate.')}
             onChange={e => {
-              edits.prompt = e.target.value;
               promptEdit.current = { saving: false };
               setPrompt(e.target.value);
             }}
