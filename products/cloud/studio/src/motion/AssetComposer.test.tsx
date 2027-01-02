@@ -3,7 +3,9 @@ import { generate, loadGateway, gatewayRequest, chrome, translate, model, root, 
   props, openImageSettings, imageOptions, cloudState, cloudVideo } from './assetComposerTestSetup';
 import { findMediaStudio, findTechniqueStudio } from '../../../shared/studio-catalog';
 import { act, useState, type ComponentProps } from 'react';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
+import { bindChatAccount, generationSubmission } from './chatOwner';
+import * as gates from './monetization/monetizationGateBus';
 import { trackMotion } from './tracking';
 import { captureGuestComposerEvents } from './guestComposerTrackingTestUtils';
 import { validProperties, uuid } from '../../../tracking/core';
@@ -39,6 +41,35 @@ it('restores native and custom parameters without submitting until explicitly re
   expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', model: model.id, prompt: 'Continue the original', parameters: props.draft.parameters }));
   expect(created).toHaveBeenCalledWith({ id: 'new-job' });
 });
+it.each(['image', 'sound'])('keeps the original %s generation owner on automatic recovery', async kind => {
+  const gate = vi.spyOn(gates, 'handleMonetizationGateError').mockReturnValue(null);
+  onTestFinished(() => { gate.mockRestore(); bindChatAccount(null); setCachedCloudDisklessMode(null); });
+  const bind = (userId: string) => bindChatAccount({
+    state: 'signed-in', userId, activeWorkspace: { id: 'team' },
+  } as Parameters<typeof bindChatAccount>[0]);
+  generate.mockRejectedValueOnce(new Error('Insufficient balance')).mockResolvedValueOnce({ job: { id: 'retried' } });
+  if (kind === 'sound') {
+    const { HomeSoundComposer } = await import('./HomeSoundComposer');
+    const { makeStudio, accountMusic } = await import('./soundStudioTestFixtures');
+    const studio = makeStudio('music', accountMusic.id);
+    studio.homeMediaControls = { mode: 'Audio generation', feature: 'music', scrollRef: { current: null } };
+    await act(async () => root.render(<HomeSoundComposer {...props} studio={studio}
+      draft={{ prompt: 'Test prompt', modality: 'audio', references: [] }} />));
+  } else {
+    await act(async () => root.render(<AssetComposer {...props} />));
+  }
+  setCachedCloudDisklessMode(true);
+  bind('first');
+  const selector = kind === 'sound' ? '.om-dock-actions button' : '.om-creation-submit-button';
+  await act(async () => container.querySelector<HTMLButtonElement>(selector)!.click());
+  bind('second');
+  await act(async () => { await gate.mock.calls[0][1]?.onRecovered?.(); });
+  expect(generate).toHaveBeenCalledTimes(2);
+  for (const [request] of generate.mock.calls) {
+    expect(request[generationSubmission].binding.owner).toEqual({ user: 'first', workspace: 'team' });
+  }
+});
+
 it('does not silently replace the historical model with an available default', async () => {
   await act(async () => root.render(<AssetComposer {...props} draft={{ ...props.draft, model: 'missing:model' }} />));
   expect(container.textContent).toContain('This task’s model is unavailable');

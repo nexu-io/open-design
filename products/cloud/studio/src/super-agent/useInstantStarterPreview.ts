@@ -1,9 +1,10 @@
+import { captureChatSubmission } from '../motion/chatOwner';
+import type { ChatSend } from './chatSend';
+import type { InstantHandoffExtras } from './instantStarterComposer';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
-  SuperAgentArtifact,
   SuperAgentChat,
   SuperAgentContextTag,
-  SuperAgentPromptSegment,
   SuperAgentResourceAttachment,
 } from '../../../shared/super-agent';
 import { generateRandomUuid } from '../../../tracking/v2/contract.ts';
@@ -37,20 +38,6 @@ export type InstantPreviewState = {
   originScene?: V2PageScene;
 };
 
-type InstantSendFn = (
-  text: string,
-  meta?: {
-    segments?: SuperAgentPromptSegment[];
-    contextTags?: SuperAgentContextTag[];
-    mode?: SuperAgentCreationModeId;
-    overrideAttachments?: SuperAgentResourceAttachment[];
-    initialArtifact?: Partial<SuperAgentArtifact>;
-    hiddenInstructions?: string;
-    interactionTrack?: 'direct' | 'creative-align';
-    supportsChoiceCard?: boolean;
-  },
-) => Promise<boolean>;
-
 export function useInstantStarterPreview(params: {
   locale: string;
   t: Translate;
@@ -59,7 +46,7 @@ export function useInstantStarterPreview(params: {
   requestedMode: SuperAgentCreationModeId | null;
   chatId: string | null;
   activeChat: SuperAgentChat | null;
-  handleSendRef: { readonly current: InstantSendFn | null };
+  handleSendRef: { readonly current: ChatSend | null };
   setOpenTabIds: React.Dispatch<React.SetStateAction<string[]>>;
   setActiveTabId: React.Dispatch<React.SetStateAction<string>>;
   newViewerTabId: string;
@@ -207,11 +194,9 @@ export function useInstantStarterPreview(params: {
 
   const handleHandoffInstantStarter = useCallback(async (
     handoff: InstantStarterHandoff,
-    extras?: {
-      extraAttachments?: SuperAgentResourceAttachment[];
-      segments?: SuperAgentPromptSegment[];
-    },
+    extras?: InstantHandoffExtras,
   ): Promise<boolean> => {
+    const submission = extras?.submission ?? captureChatSubmission();
     const bundledGame = handoff.gameTemplateId ? findStarterBundledGame(handoff.gameTemplateId) : undefined;
     let copiedGame: GameCard | undefined;
     if (bundledGame) {
@@ -257,6 +242,7 @@ export function useInstantStarterPreview(params: {
     const send = handleSendRef.current;
     if (!send) return false;
     return send(handoff.prompt, {
+      submission,
       ...(handoff.modeId ? { mode: handoff.modeId } : {}),
       ...(handoff.contextInstructions ? { hiddenInstructions: handoff.contextInstructions } : {}),
       ...(extras?.segments?.length ? { segments: extras.segments } : {}),

@@ -376,7 +376,7 @@ export function MonetizationGateModal() {
     });
   }, [gate, readiness, account, campaign]);
 
-  const runOnRecovered = useCallback(async (target: MonetizationGateRequest) => {
+  const runOnRecovered = useCallback(async (target: MonetizationGateRequest, source?: 'retry') => {
     const scheduleClose = () => {
       if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = window.setTimeout(() => {
@@ -391,7 +391,7 @@ export function MonetizationGateModal() {
     setResumeError(null);
     setRetryingResume(true);
     try {
-      await target.onRecovered();
+      await (source ? target.onRecovered(source) : target.onRecovered());
       if (activeGateRef.current === target) {
         scheduleClose();
       }
@@ -955,7 +955,7 @@ export function MonetizationGateModal() {
                     type="button"
                     className="om-mg-inline-btn"
                     disabled={retryingResume}
-                    onClick={() => void runOnRecovered(gate)}
+                    onClick={() => void runOnRecovered(gate, 'retry')}
                   >
                     {t('Try again')}
                   </Button>

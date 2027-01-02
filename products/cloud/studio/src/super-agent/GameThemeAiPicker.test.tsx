@@ -77,7 +77,7 @@ describe('Draw a theme with AI', () => {
     onChangeSelection.mockClear();
     container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
   });
-  afterEach(() => { act(() => root.unmount()); container.remove(); vi.unstubAllGlobals(); });
+  afterEach(() => { act(() => root.unmount()); container.remove(); setPrivateSwrIdentity(null); vi.unstubAllGlobals(); });
 
   it('sits after the theme cards, offers four examples and says it uses the account credits for three pictures', async () => {
     render();
@@ -92,6 +92,7 @@ describe('Draw a theme with AI', () => {
   });
 
   it('shows the sign-in card first, keeps the description and everything picked, and draws once the card resumes', async () => {
+    setPrivateSwrIdentity(null);
     draw.gate = 'sign_in';
     render();
     await askForTheme(0);
@@ -100,6 +101,8 @@ describe('Draw a theme with AI', () => {
     expect(q('remix-theme-gate')!.textContent).toContain('Cyberpunk night market');
     expect(draw.calls).toHaveLength(0);
     draw.gate = null;
+    await act(async () => { setPrivateSwrIdentity({ userId: 'player', workspaceId: 'team' }); });
+    expect(q('remix-theme-gate')?.textContent).toContain('Cyberpunk night market');
     await click(q('handoff-card'));
     await flush();
     expect(draw.calls.map(call => call.description)).toEqual(['Cyberpunk night market']);

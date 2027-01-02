@@ -1,3 +1,4 @@
+import { captureChatSubmission } from '../motion/chatOwner';
 import type { Dispatch, SetStateAction } from 'react';
 import { assetVersion } from '../../../shared/asset-library';
 import { inferUploadMimeType } from '../hooks/cloudDirectUpload';
@@ -35,7 +36,7 @@ export async function readDramaPhoto(file: File, signal: AbortSignal): Promise<D
   if (!isValidReference(inferUploadMimeType(file), file.size)) return { status: 'invalid' };
   try {
     const asset = await uploadLibraryAsset(file, {
-      signal,
+      signal, submission: captureChatSubmission(),
       stageFallback: stageDramaProductPhoto,
     });
     const version = assetVersion(asset);

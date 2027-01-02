@@ -212,6 +212,7 @@ import {
 } from '../auth/session.ts';
 import { htmlProbe } from '../auth/journey.ts';
 import { intersectScopesWithRole, timingSafeStringEqual } from '../auth/store.ts';
+import { studioOwner, studioOwnerHeaders } from '../auth/studio-owner.ts';
 import { PILOT_TURN_SCOPES, optionalBrowserAuth, preventAuthStorage, resolveOptionalTrackingAuth } from '../auth/middleware.ts';
 import { trackingTurnRuns, trackingWorks, workFeedback } from '../db/schema/tracking-v2.ts';
 import {
@@ -4002,6 +4003,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   // Mount Lens correlation + OTLP SERVER span middleware first so every downstream log,
   // error, BullMQ enqueue, and internal HTTP call shares trace_id / span_id / session_id / request_id.
   app.use('*', lens.honoMiddleware());
+  app.use('*', studioOwner);
   app.use('/mcp', gameRequestContext);
   app.use(phaseOneCallPath, gameRequestContext);
 
@@ -5851,15 +5853,13 @@ export function createApiApp(deps: CreateApiAppDeps): {
           ? amrPilotPatSession(auth.tokenId!, authCache, authStore, bridgeAmrPilotAuth, { patAuthEnabled: config.PAT_AUTH_ENABLED })
           : undefined
       : undefined;
-    // Forward Lens correlation response headers directly onto Node's ServerResponse because
-    // `RESPONSE_ALREADY_SENT` bypasses Hono's response header emission.
+    // The raw bridge bypasses Hono's response headers, including ownership and Lens correlation.
     if (!outgoing.headersSent) {
+      studioOwnerHeaders(auth, (name, value) => outgoing.setHeader(name, value));
       const propHeaders = lens.getPropagationHeaders();
       for (const headerName of ['traceparent', 'x-request-id'] as const) {
         const value = propHeaders[headerName];
-        if (value && !outgoing.getHeader(headerName)) {
-          outgoing.setHeader(headerName, value);
-        }
+        if (value && !outgoing.getHeader(headerName)) outgoing.setHeader(headerName, value);
       }
     }
     await lens.startSpan('cloud-bridge.handle', async (span) => {

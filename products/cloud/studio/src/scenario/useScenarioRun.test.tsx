@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
-import { act, useEffect } from 'react';
+import { Activity, act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import type { ScenarioRun, ScenarioRunSummary } from '../../../shared/scenario-runs';
+import { beginPrivateOwnerVerification, setPrivateSwrIdentity } from '../motion/swrCache';
+import { scenarioClient } from './scenarioClient';
 import { findScenario } from '../../../shared/scenarios';
 import {
   useScenarioRun,
@@ -114,6 +116,107 @@ afterEach(() => {
 });
 
 describe('useScenarioRun', () => {
+  it.each(['mutation', 'refresh', 'stale refresh after mutation', 'owner change'])('reconciles a hidden %s on owner verification', async action => {
+    vi.useFakeTimers();
+    const response = Promise.withResolvers<Response>();
+    const stale = action === 'stale refresh after mutation' ? Promise.withResolvers<Response>() : null;
+    const commands: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const { command } = parsePhase1Call(init);
+      commands.push(command);
+      if (commands.length === 2 && stale) return stale.promise;
+      if (commands.length === (stale ? 3 : 2)) return response.promise;
+      return jsonResponse({ run: makeRun({ revision: command === 'sync' ? 3 : 1 }) });
+    });
+    let latest!: UseScenarioRunResult;
+    function Harness() {
+      latest = useScenarioRun({ scenarioId: 'black-friday', runId: RUN_ID_1, active: true, locale: 'en',
+        t: msg => msg, onRunCreated: vi.fn(), onToast: vi.fn() });
+      return <div>{latest.run?.revision}/{latest.pendingJobs}</div>;
+    }
+    const render = (mode: 'hidden' | 'visible', owner = 1) => act(async () => {
+      root.render(<Activity key={owner} mode={mode}><Harness /></Activity>);
+    });
+    await render('visible');
+    expect(container.textContent).toBe('1/0');
+    const earlierRead = stale && latest.refresh();
+    let pending!: Promise<unknown>;
+    await act(async () => {
+      pending = action === 'refresh' ? latest.refresh() : latest.mutate('brief', 'update_brief');
+    });
+    const started = ['get', ...(stale ? ['get'] : []), action === 'refresh' ? 'get' : 'update_brief'];
+    expect(commands).toEqual(started);
+    await render('hidden');
+    const run = makeRun({ revision: 2 });
+    run.steps['product-images'].iterations.push({
+      id: ITER_ID_1, number: 1, createdAt: 0, source: 'generated', inputs: [], outputs: [],
+      job: { jobId: 'job-1', state: 'running', modality: 'image', model: 'fixture' },
+    });
+    await act(async () => {
+      response.resolve(jsonResponse({ run }));
+      await pending;
+      stale?.resolve(jsonResponse({ run: makeRun() }));
+      await earlierRead;
+      await vi.advanceTimersByTimeAsync(2500);
+    });
+    expect(commands).toEqual(started);
+    const switched = action === 'owner change';
+    await render('visible', switched ? 2 : 1);
+    expect(container.textContent).toBe(switched ? '1/0' : '2/1');
+    await act(async () => { await vi.advanceTimersByTimeAsync(2500); });
+    expect(commands.slice(started.length)).toEqual([switched ? 'get' : 'sync']);
+    expect(container.textContent).toBe(switched ? '1/0' : '3/0');
+  });
+
+  it('allows fresh edits after guest sign-in without reviving the previous writer', async () => {
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse({ run: makeRun() }));
+    let latest!: UseScenarioRunResult;
+    function Harness() {
+      latest = useScenarioRun({ scenarioId: 'black-friday', runId: null, active: true, locale: 'en',
+        resumeLatest: false, t: msg => msg, onRunCreated: vi.fn(), onToast: vi.fn() });
+      return null;
+    }
+    await act(async () => root.render(<Harness />));
+    const previous = latest.mutate;
+    try {
+      setPrivateSwrIdentity({ userId: 'first', workspaceId: 'one' });
+      await act(async () => root.render(<Harness />));
+      await act(async () => { await expect(previous('old', 'update_brief')).rejects.toMatchObject({ name: 'AbortError' }); });
+      await act(async () => { await latest.mutate('fresh', 'update_brief', { brief: { idea: 'Fresh' } }); });
+      expect(fetch.mock.calls.map(([, init]) => parsePhase1Call(init).command)).toEqual(['create', 'update_brief']);
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
+  });
+
+  it('blocks stale callbacks while checking the workspace and after it changes', async () => {
+    const owner = { userId: 'first', workspaceId: 'one' };
+    setPrivateSwrIdentity(owner);
+    const fetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse({ run: makeRun() }));
+    let editor!: UseScenarioRunResult;
+    try {
+      renderHook({ scenarioId: 'black-friday', runId: RUN_ID_1, active: true, locale: 'en',
+        t: msg => msg, onRunCreated: vi.fn(), onToast: vi.fn() }, value => { editor = value; });
+      await act(async () => {});
+      expect(editor.run?.id).toBe(RUN_ID_1);
+      const { mutate, refresh, startNewRun } = editor;
+      fetch.mockClear();
+      beginPrivateOwnerVerification();
+      await expect(scenarioClient.get(RUN_ID_1)).rejects.toMatchObject({ name: 'AbortError' });
+      for (const checking of [true, false]) {
+        if (!checking) setPrivateSwrIdentity({ ...owner, workspaceId: 'two' });
+        await act(async () => {
+          await refresh();
+          await expect(mutate('generate', 'generate', { prompt: 'Private' })).rejects.toMatchObject({ name: 'AbortError' });
+          await expect(startNewRun()).rejects.toMatchObject({ name: 'AbortError' });
+        });
+        expect(fetch).not.toHaveBeenCalled();
+      }
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
+  });
+
   it('surfaces a newly failed media job once without repeating the toast on refresh', async () => {
     let responseRun = makeRun();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse({ run: responseRun }));
@@ -329,6 +432,53 @@ describe('useScenarioRun', () => {
     expect(seenRequestIds).toHaveLength(2);
     expect(seenRequestIds[0]).toBe(seenRequestIds[1]);
     expect(latest.run?.revision).toBe(5);
+  });
+
+  it.each(['first', 'second'])('does not send a waiting Restore after switching workspace to user %s', async userId => {
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'one' });
+    const network = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse({ run: makeRun() }));
+    let editor!: UseScenarioRunResult;
+    try {
+      renderHook({ scenarioId: 'black-friday', runId: RUN_ID_1, active: true, locale: 'en',
+        t: msg => msg, onRunCreated: vi.fn(), onToast: vi.fn() }, value => { editor = value; });
+      await act(async () => {});
+      await act(async () => {
+        const restore = editor.mutate('brief-restore', 'update_brief', { brief: { productName: 'Private' } });
+        setPrivateSwrIdentity({ userId, workspaceId: 'two' });
+        await expect(restore).rejects.toMatchObject({ name: 'AbortError' });
+      });
+      expect(network.mock.calls.map(([, init]) => parsePhase1Call(init).command)).toEqual(['get']);
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
+  });
+
+  it('does not sync generated assets into a retained draft from another workspace', async () => {
+    vi.useFakeTimers();
+    const run = makeRun();
+    run.steps['product-images'].iterations.push({
+      id: ITER_ID_1, number: 1, createdAt: Date.now(), source: 'generated', inputs: [], outputs: [],
+      job: { jobId: 'job-1', state: 'running', modality: 'image', model: 'test-model' },
+    });
+    const network = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse({ run }));
+    let latest!: UseScenarioRunResult;
+    setPrivateSwrIdentity({ userId: 'one', workspaceId: 'personal' });
+    try {
+      renderHook({
+        scenarioId: 'black-friday', runId: run.id, active: true, locale: 'en', t: msg => msg,
+        onRunCreated: vi.fn(), onToast: vi.fn(),
+      }, value => { latest = value; });
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(latest.pendingJobs).toBe(1);
+      setPrivateSwrIdentity({ userId: 'one', workspaceId: 'team' });
+      await act(async () => {
+        await latest.refresh();
+        await vi.advanceTimersByTimeAsync(2500);
+      });
+      expect(network.mock.calls.map(([, init]) => parsePhase1Call(init).command)).toEqual(['get']);
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
   });
 
   it('polls sync every 2500ms while pendingJobs > 0 and stops when hidden or completed', async () => {

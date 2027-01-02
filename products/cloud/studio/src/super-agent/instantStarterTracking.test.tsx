@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { bindChatAccount } from '../motion/chatOwner';
+import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -471,13 +473,20 @@ describe('instant starter Tracking v2 funnel', () => {
       expect(firstOk).toBe(false);
       expect(sendSpy).not.toHaveBeenCalled();
 
+      setCachedCloudDisklessMode(true);
+      const bind = (userId: string, id: string) => bindChatAccount({
+        state: 'signed-in', userId, activeWorkspace: { id },
+      } as Parameters<typeof bindChatAccount>[0]);
+      bind('first', 'shared');
       let ok = false;
       await act(async () => {
-        ok = await latestHook!.streamProps.onHandoffInstantStarter({
+        const pending = latestHook!.streamProps.onHandoffInstantStarter({
           prompt: 'Customize gold miner theme',
           modeId: 'game',
           gameTemplateId: 'gold-miner',
         });
+        bind('second', 'next');
+        ok = await pending;
       });
       expect(ok).toBe(true);
       expect(remixSpy).toHaveBeenCalledTimes(2);
@@ -487,6 +496,7 @@ describe('instant starter Tracking v2 funnel', () => {
       expect(sendSpy).toHaveBeenCalledWith(
         'Customize gold miner theme',
         expect.objectContaining({
+          submission: expect.objectContaining({ binding: { owner: { user: 'first', workspace: 'shared' } } }),
           mode: 'game',
           overrideAttachments: expect.arrayContaining([
             expect.objectContaining({ kind: 'game-project', id: 'user-copy-gold-miner-99' }),
@@ -499,6 +509,8 @@ describe('instant starter Tracking v2 funnel', () => {
         }),
       );
     } finally {
+      bindChatAccount(null);
+      setCachedCloudDisklessMode(null);
       remixSpy.mockRestore();
       cloudCardSpy.mockRestore();
     }

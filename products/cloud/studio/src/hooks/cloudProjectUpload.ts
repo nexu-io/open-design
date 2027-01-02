@@ -1,3 +1,4 @@
+import { chatHeaders, type ChatSubmission } from '../../../shared/chat-submission';
 import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch } from "../motion/swrCache";
 import { MAX_ASSET_BYTES } from "../../../shared/asset-limits";
 import { computeFileSha256 } from "../utils/streamingSha256";
@@ -74,6 +75,23 @@ export interface CloudFileUploadResult {
   category?: "too_large" | "unreadable" | "other";
 }
 
+export function projectUploadRejection(file: File): CloudFileUploadResult | undefined {
+  if (file.size === 0) {
+    return {
+      status: "failed",
+      reason: "This file is empty. Choose a file with content.",
+      category: "unreadable",
+    };
+  }
+  if (file.size > MAX_ASSET_BYTES) {
+    return {
+      status: "failed",
+      reason: "Upload rejected: payload too large. Choose smaller files.",
+      category: "too_large",
+    };
+  }
+}
+
 function multipartStorageKey(projectId: string, targetPath: string, file: File): string {
   return `${MULTIPART_STORAGE_PREFIX}${projectId}:${targetPath}:${file.name}:${file.size}:${file.lastModified}`;
 }
@@ -86,6 +104,7 @@ async function waitForMediaCommitJob(
   fileName: string,
   onProgress?: (update: CloudFileUploadProgress) => void,
   signal?: AbortSignal,
+  ownerHeaders?: Record<string, string>,
 ): Promise<{ state: "completed" | "failed" | "timeout"; projectPath?: string; sha256?: string; error?: string }> {
   if (signal?.aborted) {
     return { state: "failed", error: "Upload cancelled" };
@@ -166,6 +185,7 @@ async function waitForMediaCommitJob(
   }
 
   const poll = await pollUploadConfirmation({
+    ownerHeaders,
     uploadId,
     body: { name: fileName, requestId },
     deadline,
@@ -203,6 +223,7 @@ async function waitForMediaCommitJob(
  * Never falls back to `/api/projects/:id/upload` (K8s Ingress caps body size at 16m).
  */
 export async function uploadCloudProjectFile(params: {
+  submission?: ChatSubmission;
   projectId: string;
   file: File;
   targetPath: string;
@@ -219,20 +240,11 @@ export async function uploadCloudProjectFile(params: {
     signal,
   } = params;
 
-  if (file.size === 0) {
-    return {
-      status: "failed",
-      reason: "This file is empty. Choose a file with content.",
-      category: "unreadable",
-    };
-  }
-  if (file.size > MAX_ASSET_BYTES) {
-    return {
-      status: "failed",
-      reason: "Upload rejected: payload too large. Choose smaller files.",
-      category: "too_large",
-    };
-  }
+  const rejection = projectUploadRejection(file);
+  if (rejection) return rejection;
+  const ownerHeaders = await chatHeaders(params.submission).catch(() => null);
+  if (!ownerHeaders) return { status: "failed", reason: "Could not update account", category: "other" };
+  if (signal?.aborted) return { status: "failed", reason: "Upload cancelled." };
 
   const requestId = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
     ? crypto.randomUUID()
@@ -266,7 +278,7 @@ export async function uploadCloudProjectFile(params: {
   if (shouldUseMultipart) {
     const saved = currentStorageOwner() ? readSavedMultipartSession(storageKey) : null;
     if (saved && saved.targetPath) {
-      const probe = await probeMultipartResumeSession(saved.uploadId, signal);
+      const probe = await probeMultipartResumeSession(saved.uploadId, signal, ownerHeaders);
       if (probe.status === "aborted") {
         return { status: "failed", reason: "Upload cancelled.", diagnostic: "Aborted during multipart resume" };
       }
@@ -300,7 +312,7 @@ export async function uploadCloudProjectFile(params: {
           ...(shouldUseMultipart ? { multipart: true, partSize: MULTIPART_DEFAULT_PART_BYTES } : {}),
           requestId,
         },
-        signal,
+        signal, ownerHeaders,
       );
     } catch (error) {
       return {
@@ -368,6 +380,7 @@ export async function uploadCloudProjectFile(params: {
   if (isMultipartMode && uploadId) {
     onProgress?.({ phase: "uploading", progress: 0, stage: "uploading_parts" });
     const mpOutcome = await uploadMultipartPartsResumable({
+      ownerHeaders,
       uploadId,
       file,
       partSize: multipartPartSize,
@@ -416,7 +429,7 @@ export async function uploadCloudProjectFile(params: {
         requestId,
         ...(expectedSha256 ? { expectedSha256 } : {}),
       },
-      signal,
+      signal, ownerHeaders,
     );
   } catch (error) {
     return {
@@ -460,7 +473,7 @@ export async function uploadCloudProjectFile(params: {
     requestId,
     file.name,
     onProgress,
-    signal,
+    signal, ownerHeaders,
   );
   if (outcome.state === "completed") {
     return {

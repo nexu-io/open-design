@@ -15,6 +15,7 @@ import { WorkspaceResourceActions } from './WorkspaceResourceActions';
 import { BackToExploreButton } from './BackToExploreButton';
 import { AssetsPage } from './AssetsPage';
 import { findCinemaTemplate, type CinemaTemplate } from './cinemaTemplates';
+import type { BatchDelivery } from './useGuestStudioSignIn';
 import type { AssetDraft } from './AssetComposer';
 import { useMediaCatalog } from './useMediaCatalog';
 import { guestMediaCatalog } from './guestMediaCatalog';
@@ -24,6 +25,7 @@ import { isFeatureScene, mediaEditorDestination, mediaLabels, scenesForStudio, s
 import { DesignSceneTabs, type DesignTabId } from '../design/scenes/DesignSceneTabs';
 import { SoundSceneTabs } from './SoundSceneTabs';
 import { findSoundTab, isSfxModel, type SoundLiveTabId, type SoundTabId } from './soundTabs';
+import { getPrivateStorageEpoch } from './swrCache';
 import { clearGuestStudioAutoSubmit, readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
 import { applyStudioUrlPrefill, clearStudioUrlPrefillParams, readStudioUrlPrefill } from './studioUrlPrefill';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
@@ -57,7 +59,9 @@ export type StudioCreation = {
   dockSceneSwitcher?: ReactNode;
   homeMediaControls?: {
     scrollRef: RefObject<HTMLDivElement | null>; mode: ReactNode; feature: ReactNode;
-    onJobs?: (jobs: import('../../../shared/gateway').GenerationJob[], submittedDraft?: AssetDraft) => void;
+    threadJobs?: ReadonlyMap<string, import('../../../shared/gateway').GenerationJob>;
+    mergeThreadJobs?: (jobs: import('../../../shared/gateway').GenerationJob[]) => void;
+    onJobs?: (jobs: import('../../../shared/gateway').GenerationJob[], submittedDraft?: AssetDraft, delivery?: BatchDelivery) => void;
   };
   setSceneTabsHost?: (element: HTMLDivElement | null) => void;
 };
@@ -157,7 +161,7 @@ export function CreativeWorkspace({ destination, soundTab, studioTab, communityH
       ...reference,
       reference: { ...reference.reference, role: 'first_frame' },
     };
-    drafts.current.set(key, { ...previous, modality: 'video', prompt: previous?.prompt ?? '', references: [firstFrameRef] });
+    drafts.current.set(key, { ...previous, privateEpoch: getPrivateStorageEpoch(), modality: 'video', prompt: previous?.prompt ?? '', references: [firstFrameRef] });
     onOpenStudio(next);
   } : undefined;
   const reuseInScene = (sceneId: StudioScene['id'], nextDraft: AssetDraft, model: string | null = null) => {

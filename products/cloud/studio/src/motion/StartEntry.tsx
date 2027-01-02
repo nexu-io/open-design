@@ -13,6 +13,7 @@ import { onTrackingV2Activated, trackV2ElementClicked, trackV2ElementViewed } fr
 import { mapCreativePageToV2Page } from '../router/routeRegistry';
 import { useV2RouteContext } from '../router/V2RouteContext';
 import { isEmbeddedAuthEnabled } from '../utils/cloudRuntime';
+import { hostedPopupApi } from '../utils/hostedPopup';
 import { isDesktopApp } from '../utils/platformHost';
 import { prefetchShowcase } from './signInShowcaseLoader';
 import styles from './StartEntry.module.css';
@@ -125,6 +126,7 @@ export function StartEntry({ account, trackingPage, openAccount }: { account: Ac
   }
 
   async function start(event: MouseEvent) {
+    if (busy) return;
     const interactionMethod = event.detail === 0 ? 'keyboard' : 'pointer';
     if (authorizing) {
       if (activationUrl) {
@@ -180,13 +182,15 @@ export function StartEntry({ account, trackingPage, openAccount }: { account: Ac
     }
   }
 
+  // Firefox blurs a disabled trigger before showModal can remember the keyboard opener.
+  const openingDialog = busy && Boolean(hostedPopupApi) && !isDesktopApp();
   return (
     <>
       <Popover.Root modal={false} open={showWaitingHint}>
         <Popover.Trigger
           render={
             <Button ref={triggerRef} onPointerEnter={warm} onFocus={warm} onPointerDown={warm}
-              variant="plain" type="button" className="om-header-action" disabled={busy || syncing} onClick={event => void start(event)}>
+              variant="plain" type="button" className="om-header-action" aria-disabled={openingDialog || undefined} disabled={(busy && !openingDialog) || syncing} onClick={event => void start(event)}>
               <RiSparklingFill className={styles.icon} size={14} />
               <span>{t(syncing ? 'Finishing sign-in' : activationUrl ? 'Continue in browser' : authorizing ? 'Signing in…' : 'Sign in')}</span>
             </Button>

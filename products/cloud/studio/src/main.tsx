@@ -43,6 +43,13 @@ import { ensureLocaleNamespaces, readLocale } from './i18n/I18n';
 import { readPublicBase } from '../../shared/public-base';
 import { studioPathname } from './utils/publicBase';
 
+import { installPrivateSession } from './motion/privateSession';
+import { acceptVerifiedSession } from './motion/AccountSettings';
+import { SessionLoading } from './motion/SessionLoading';
+
+const uninstallSession = installPrivateSession(acceptVerifiedSession);
+import.meta.hot?.dispose(uninstallSession);
+
 consumeBillingReturn(clearUpgradeIntent);
 warmCloudDisklessMode();
 
@@ -163,6 +170,7 @@ function mountStudio() {
     <StrictMode>
       <ShowThemeToggle.Provider value>
         <MotionAppShell initialRouteLocale={initialModelHubLocale}>
+          <SessionLoading />
           <StudioRouterProvider>
             <MotionApp />
           </StudioRouterProvider>

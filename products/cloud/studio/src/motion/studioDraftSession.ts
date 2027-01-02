@@ -7,7 +7,7 @@ import {
 import { clearAdsHeroGuestDraft, clearAdsStudioSeed, RUN_VISUAL_PREFIX } from '../scenario/adsStudioSeed';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
-import { checkMissedLogout, getPrivateSwrIdentity, subscribePrivateStorageInvalidation } from './swrCache';
+import { checkMissedLogout, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, subscribePrivateStorageInvalidation } from './swrCache';
 
 export const STUDIO_DRAFTS_STORAGE_KEY = CARRY_STUDIO_DRAFTS_KEY;
 export const ODI_LOGIN_INTENT_KEY = 'om:odi-login-intent';
@@ -19,6 +19,15 @@ const storeCleanups = new Set<() => void>();
 /** For stores that outlive React. They register themselves, so this module does not load them. */
 export function onStudioDraftsRetired(listener: () => void) {
   storeCleanups.add(listener);
+}
+
+export function needsStudioDraftAccount() {
+  try {
+    return Boolean(safeSessionStorage()?.getItem(STUDIO_DRAFTS_STORAGE_KEY));
+  } catch {
+    // fail-open: Unreadable storage cannot supply a private draft.
+    return false;
+  }
 }
 
 export function subscribeStudioDraftReset(listener: () => void, onDeparture: () => void) {
@@ -84,6 +93,7 @@ function discardSession(storage: Storage) {
 
 /** Also check ownership on cold loads, when the previous document missed storage events. */
 export function studioSessionStorage(): Storage | null {
+  if (!isCurrentPrivateStorageEpoch(getPrivateStorageEpoch())) return null;
   const storage = safeSessionStorage();
   if (!storage) return null;
   const shared = safeLocalStorage();

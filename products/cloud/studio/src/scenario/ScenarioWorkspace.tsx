@@ -1,11 +1,9 @@
+import { readPrivateView, subscribePrivateView } from '../motion/privateSession';
+import { PoolUploadScope, usePoolOwner } from './poolUploadScope';
 import { buildScenarioRunProgress, type ScenarioLifecycleStatus } from '../../../shared/scenario-delivery';
 import { peekAdsStudioSeed, writeSavedOutputsPanelPref } from './adsStudioSeed';
 import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
+  useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from 'react';
@@ -31,15 +29,18 @@ import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
+import { getPrivateUserLeaveEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity } from '../motion/swrCache';
 import { useIntegrationInfo } from '../motion/useIntegrationInfo';
 import { FirstExportUpsellBar } from '../motion/monetization/FirstExportUpsellBar';
 import { handleScenarioRetryGateError } from './steps/MediaStepMonetization';
 import { useOptionalWorkspaceChrome } from '../motion/WorkspaceChromeContext';
+import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
+import { chatConflict } from '../utils/chatConflict';
+import type { ChatSubmission } from '../../../shared/chat-submission';
 import { handleMonetizationGateError } from '../motion/monetization/monetizationGateBus';
-import { buildSuperAgentHandoff } from '../../../shared/capability-hub';
 import { startBackgroundSuperAgentTask } from '../super-agent/backgroundSuperAgentTask';
 import { resolveScenarioMonetizationStudioId } from './adsMonetization';
-import { buildScenarioHandoffPromptAndTitle } from './scenarioLaunch';
+import { buildScenarioAgentHandoff } from './scenarioLaunch';
 import { ScenarioStudioView } from './ScenarioStudioView';
 import { ScenarioAgentModeView } from './ScenarioAgentModeView';
 import { AssetPoolPanel, type PoolPickRequest } from './AssetPoolPanel';
@@ -75,26 +76,24 @@ import { RiArrowLeftLine, RiArrowRightLine, RiDownload2Line, RiErrorWarningLine,
 
 export type { ScenarioWorkspaceProps };
 
-export function ScenarioWorkspace({
-  scenarioId,
-  designEntry = false,
-  runId,
-  stepId,
-  mode: routedMode,
-  active,
-  onRoute,
-  onExplore,
-  onOpenHub,
-  breadcrumb,
-  onOpenDesignProject,
-  onOpenMotionProject,
+export function ScenarioWorkspace(props: ScenarioWorkspaceProps) {
+  const { revision } = useSyncExternalStore(subscribePrivateView, readPrivateView);
+  const userEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateUserLeaveEpoch);
+  const [draft, setDraft] = useState(0);
+  return <AccountWorkspace key={`${userEpoch}:${revision}:${draft}`} {...props} onWorkspaceRun={() => setDraft(count => count + 1)} />;
+}
+
+function AccountWorkspace({
+  scenarioId, designEntry = false, runId, stepId, mode: routedMode, active,
+  onRoute, onExplore, onOpenHub, breadcrumb,
+  onOpenDesignProject, onOpenMotionProject,
   onOpenModelHub,
   onOpenBlackFriday,
   onOpenTemplateLibrary,
   onOpenStudioScene,
   onOpenProviders,
-  onOpenMcp,
-}: ScenarioWorkspaceProps) {
+  onOpenMcp, onWorkspaceRun,
+}: ScenarioWorkspaceProps & { onWorkspaceRun: () => void }) {
   const { t, locale } = useI18n();
   const toast = useToast();
   const { info: integration, failed: integrationFailed } = useIntegrationInfo();
@@ -124,9 +123,15 @@ export function ScenarioWorkspace({
       : 1280,
   );
   const [highlightedIds, setHighlightedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const workspaceEpoch = usePoolOwner();
   const [scenarioRuns, setScenarioRuns] = useState<ScenarioRunSummary[]>([]);
   const [hasMoreScenarioRuns, setHasMoreScenarioRuns] = useState(false);
   const [runsLoading, setRunsLoading] = useState(false);
+  useLayoutEffect(() => {
+    setScenarioRuns([]);
+    setHasMoreScenarioRuns(false);
+    setRunsLoading(false);
+  }, [workspaceEpoch]);
   const [runHistoryOpen, setRunHistoryOpen] = useState(false);
   const [pickRequest, setPickRequest] = useState<PoolPickRequest | null>(null);
   const [outputHost, setOutputHost] = useState<HTMLDivElement | null>(null);
@@ -339,9 +344,10 @@ export function ScenarioWorkspace({
     onNewPoolItems: highlight,
     briefSaveRef,
     resumeLatest: !designEntry && !seededEntry,
+    onWorkspaceRun,
   });
 
-  const { scenario, run, loading, deferred, error, busy, ensureRun, mutate, refresh, startNewRun, reload } = runState;
+  const { scenario, run, loading, deferred, error, busy, ensureRun, mutate, refresh, startNewRun, isOtherWorkspace, reload } = runState;
 
   const activeStep = useMemo(
     () =>
@@ -384,22 +390,33 @@ export function ScenarioWorkspace({
     async (nextStepId: string) => {
       const leavingBrief = activeMode === 'manual' && activeStep.type === 'brief' && nextStepId !== activeStep.id;
       try {
-        const savedRunId = leavingBrief && scenario.id === 'motion-full-chain' ? await briefSaveRef.current?.() : undefined;
+        const savedRunId = leavingBrief ? await briefSaveRef.current?.() : undefined;
         onRoute({ run: savedRunId ?? run?.id ?? runId, step: nextStepId }, false);
       } catch (error) {
         if (!isScenarioConflictError(error)) toast.showToast(t('Could not save edits.'), 'error', 'feedback');
       }
     },
-    [activeMode, activeStep.id, activeStep.type, briefSaveRef, onRoute, run?.id, runId, scenario.id, t, toast],
+    [activeMode, activeStep.id, activeStep.type, briefSaveRef, onRoute, run?.id, runId, t, toast],
   );
 
   // The studio saves its typed brief before the run or the view changes, so nothing typed is lost.
   const studioFlushRef = useRef<(() => Promise<boolean>) | null>(null);
   const flushStudio = useCallback(async () => (studioFlushRef.current ? studioFlushRef.current() : true), []);
 
+  const flushEditor = useCallback(async () => {
+    if (studioFlushRef.current) return studioFlushRef.current();
+    try {
+      await briefSaveRef.current?.();
+      return true;
+    } catch (error) {
+      if (!isScenarioConflictError(error)) toast.showToast(t('Could not save edits.'), 'error', 'feedback');
+      return false;
+    }
+  }, [briefSaveRef, t, toast]);
+
   const handleModeChange = useCallback(
     async (next: ScenarioWorkspaceMode) => {
-      if (!(await flushStudio())) return;
+      if (!(await flushEditor())) return;
       setActiveMode(next);
       onRoute(
         {
@@ -410,11 +427,12 @@ export function ScenarioWorkspace({
         false,
       );
     },
-    [activeStep.id, onRoute, run?.id, runId],
+    [activeStep.id, flushEditor, onRoute, run?.id, runId],
   );
 
   const handleOpenStepInManual = useCallback(
-    (targetStepId: string) => {
+    async (targetStepId: string) => {
+      if (!(await flushEditor())) return;
       setActiveMode('manual');
       onRoute(
         {
@@ -425,7 +443,7 @@ export function ScenarioWorkspace({
         false,
       );
     },
-    [onRoute, run?.id, runId],
+    [flushEditor, onRoute, run?.id, runId],
   );
 
   const loadScenarioRuns = useCallback(() => {
@@ -441,13 +459,13 @@ export function ScenarioWorkspace({
   }, [scenarioId]);
 
   const handleSelectRun = useCallback(async (selectedRunId: string) => {
-    if (!(await flushStudio())) return;
+    if (!isOtherWorkspace() && !(await flushEditor())) return;
     writeSavedOutputsPanelPref(selectedRunId, true);
     onRoute({ run: selectedRunId, step: null }, false);
-  }, [flushStudio, onRoute]);
+  }, [flushEditor, isOtherWorkspace, onRoute]);
 
   const handleNewRun = useCallback(async () => {
-    if (!(await flushStudio())) return;
+    if (!isOtherWorkspace() && !(await flushStudio())) return;
     try {
       await startNewRun();
       toast.showToast(t('Started a new draft'), 'info', 'feedback');
@@ -460,7 +478,7 @@ export function ScenarioWorkspace({
         );
       }
     }
-  }, [flushStudio, startNewRun, t, toast]);
+  }, [flushStudio, isOtherWorkspace, startNewRun, t, toast]);
 
   const handleRenameRun = useCallback(
     async (title: string) => {
@@ -559,7 +577,7 @@ export function ScenarioWorkspace({
 
   const scenarioStudioId = resolveScenarioMonetizationStudioId(scenario.id, designEntry);
   const handleRunInSuperAgent = useCallback(
-    async (idea?: string): Promise<{ chatId: string; runId: string | null } | null> => {
+    async (idea?: string, submission?: ChatSubmission): Promise<{ chatId: string; runId: string | null } | null> => {
       if (agentIntegrationBlocked) return null;
       let ensuredRun: ScenarioRun;
       try {
@@ -568,31 +586,27 @@ export function ScenarioWorkspace({
         toast.showToast(error instanceof Error ? error.message : t('Could not save or read the workflow. Super Agent was not started.'), 'error', 'feedback');
         return null;
       }
-      const instructions = scenarioConcisePrompt(scenario, ensuredRun, { locale, integration });
-      const { prompt: promptText, title: taskTitle } = buildScenarioHandoffPromptAndTitle({ scenario, run: ensuredRun, idea, t });
-      const payload = {
-        ...buildSuperAgentHandoff(
-          { kind: 'workflow', id: scenario.id, title: t(scenario.title), subtitle: t(scenario.subtitle), category: scenario.category, ...(ensuredRun ? { runId: ensuredRun.id } : {}) },
-          { prompt: promptText, hiddenInstructions: instructions, locale, autoSend: true, newChat: true },
-        ),
-        sourceStudio: scenarioStudioId,
-      };
+      const { payload, title } = buildScenarioAgentHandoff({
+        scenario, run: ensuredRun, idea, t, locale, integration, sourceStudio: scenarioStudioId, submission,
+      });
       try {
         const started = await startBackgroundSuperAgentTask(
-          { ...payload, title: taskTitle },
+          { ...payload, title },
           { cloudMode: integration?.deployment?.type === 'cloud' },
         );
         if (started.ok) return { chatId: started.chat.id, runId: ensuredRun?.id ?? null };
         chrome?.openInSuperAgent?.(payload);
         return null;
       } catch (error) {
-        if (!handleMonetizationGateError(error, { pageName: 'creative_studio', studioId: scenarioStudioId, modality: 'all' })) toast.showToast(error instanceof Error && error.message ? error.message : t('Could not start Super Agent'), 'error', 'feedback');
+        if (error instanceof AcceptedChatOutsideScope) return null;
+        if (!handleMonetizationGateError(error, { pageName: 'creative_studio', studioId: scenarioStudioId, modality: 'all' })) {
+          toast.showToast(chatConflict(error, t) ?? (error instanceof Error && error.message ? t(error.message) : t('Could not start Super Agent')), 'error', 'feedback');
+        }
         return null;
       }
     },
     [agentIntegrationBlocked, chrome, ensureRun, integration, locale, scenario, scenarioStudioId, t, toast],
   );
-  const handleCopyAgentHandoff = useCallback(() => handleCopyAgentPrompt(), [handleCopyAgentPrompt]);
 
   const {
     exportingBundle,
@@ -602,13 +616,19 @@ export function ScenarioWorkspace({
     handleDownloadCurrentBundle,
   } = useScenarioBundleExport({ run, scenario, studioId: scenarioStudioId, locale, mutate, toast });
 
+  // Retry normally starts new work. If verification interrupts it, keep that click's intent.
+  const interruptedRetries = useRef(new Map<string, string>());
   const retryGenerationIteration = useCallback(
     async (stepId: string, stepState: ScenarioStepState, iteration: StepIteration) => {
       if (!iteration.job) return;
       const settings = iteration.settings ?? {};
       const prompt = iteration.prompt ?? resolveStepPrompt(stepState);
+      const intent = interruptedRetries.current.get(iteration.id) ?? `retry:${stepId}:${iteration.id}:${Date.now()}`;
+      const stop = subscribePrivateSwrIdentity(() => {
+        if (isVerifyingPrivateOwner()) interruptedRetries.current.set(iteration.id, intent);
+      });
       try {
-        await mutate(`retry:${stepId}:${iteration.id}:${Date.now()}`, 'generate', {
+        await mutate(intent, 'generate', {
           stepId,
           modality: iteration.job.modality,
           model: iteration.job.model,
@@ -618,12 +638,15 @@ export function ScenarioWorkspace({
           ...(typeof settings.scene === 'string' ? { scene: settings.scene } : {}),
           ...(iteration.inputs.length > 0 ? { referencePoolItemIds: iteration.inputs } : {}),
         });
+        interruptedRetries.current.delete(iteration.id);
         toast.showToast(t('Generation started'), 'info', 'feedback');
       } catch (err) {
         if (handleScenarioRetryGateError(err, iteration.job, scenario)) return;
         if (!isScenarioConflictError(err)) {
           toast.showToast(err instanceof Error ? err.message : t('Could not retry generation'), 'error', 'feedback');
         }
+      } finally {
+        stop();
       }
     },
     [mutate, scenario, t, toast],
@@ -1053,6 +1076,7 @@ export function ScenarioWorkspace({
       : workspaceProgress.hasActivity;
 
   return (
+    <PoolUploadScope sameWorkspace={runState.sameWorkspace}>
     <section
       ref={workspaceRef}
       className="om-scenario-workspace"
@@ -1092,7 +1116,7 @@ export function ScenarioWorkspace({
           poolCount={poolItems.length}
           onTogglePool={togglePoolOpen}
           onTogglePoolCollapsed={togglePoolCollapsed}
-          onCopyAgentHandoff={() => void handleCopyAgentHandoff()}
+          onCopyAgentHandoff={() => void handleCopyAgentPrompt()}
           onExportBundle={() => void handleExportBundle()}
           onViewOutputs={handleViewOutputs}
           lifecycleStatus={syncedLifecycle}
@@ -1645,6 +1669,7 @@ export function ScenarioWorkspace({
       </div>
 
       <ScenarioRunHistoryDialog
+        key={workspaceEpoch}
         scenario={scenario}
         open={runHistoryOpen}
         onOpenChange={setRunHistoryOpen}
@@ -1669,5 +1694,6 @@ export function ScenarioWorkspace({
 
       <StudioToastViewport {...toast} />
     </section>
+    </PoolUploadScope>
   );
 }

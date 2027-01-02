@@ -148,6 +148,26 @@ export function readWorkspaceHandoffTarget(
 
 let activeWorkspaceHandoffKey: string | null = null;
 
+async function workspaceAccessRevoked(workspaceId: string, signal: AbortSignal) {
+  try {
+    // An explicit selection checks membership without changing the session's active workspace.
+    const response = await fetch(apiPath('/auth/me'), {
+      headers: { 'X-OpenMotion-Workspace-Id': workspaceId },
+      cache: 'no-store', redirect: 'error', signal,
+    });
+    if (response.status !== 403) return false;
+    const failure = await response.json();
+    // WORKSPACE_FORBIDDEN also covers an unverifiable upstream selection.
+    return failure.code === 'WORKSPACE_FORBIDDEN' && (
+      failure.error === 'Workspace membership not found.' ||
+      failure.error === 'You do not have access to the requested workspace.'
+    );
+  } catch {
+    // Keep the draft covered until a later refresh can verify access.
+    return false;
+  }
+}
+
 const themeLabels = { light: 'Light', dark: 'Dark', system: 'System' } as const;
 /** Plans with nothing above them: the account menu shows no upgrade for these. Legacy `go max` / `go_max` count as Max. */
 const TOP_PLANS = new Set(['max', 'ultra', 'team', 'enterprise']);
@@ -279,28 +299,41 @@ export function ApplicationAccountMenu({
   const activeWorkspace = signedIn ? account?.activeWorkspace ?? null : null;
   const workspaces = signedIn ? (account?.workspaces ?? (activeWorkspace ? [activeWorkspace] : [])) : [];
   const canInviteMembers = Boolean(activeWorkspace) && canInviteWorkspaceMembers(signedIn, activeWorkspace);
-  const lastObservedWorkspaceIdRef = useRef<string | null>(null);
+  const lastWorkspace = useRef<{
+    id: string; userId?: string; retained?: { href: string; id: string };
+  } | null>(null);
   const manualSwitchInFlightRef = useRef(false);
   useEffect(() => {
     const currentId = activeWorkspace?.id ?? null;
     if (!signedIn || !currentId) {
-      lastObservedWorkspaceIdRef.current = null;
+      lastWorkspace.current = null;
       return;
     }
-    const previousId = lastObservedWorkspaceIdRef.current;
-    lastObservedWorkspaceIdRef.current = currentId;
-    if (!previousId || previousId === currentId || manualSwitchInFlightRef.current) return;
-    // Server recovered a revoked/removed workspace back to personal workspace (OPEND-8359):
-    // leave any stale workspace-scoped entity route cleanly and notify mounted surfaces.
-    const exitHref = typeof window !== 'undefined' ? workspaceSwitchExitHref(window.location.href) : null;
+    const previous = lastWorkspace.current;
+    lastWorkspace.current = { id: currentId, userId: account?.userId };
+    if (!previous || manualSwitchInFlightRef.current) return;
+    const href = window.location.href;
+    const ownerId = previous.retained?.href === href ? previous.retained.id : previous.id;
+    if (ownerId === currentId) return;
+    const exitHref = workspaceSwitchExitHref(href);
+    const sameUser = account?.userId === previous.userId;
+    if (sameUser) {
+      if (!exitHref) return;
+      lastWorkspace.current.retained = { href, id: ownerId };
+      if (account?.workspaces?.some(ws => ws.id === ownerId)) return;
+    }
+    const controller = new AbortController();
     void (async () => {
+      if (sameUser && !await workspaceAccessRevoked(ownerId, controller.signal)) return;
+      if (controller.signal.aborted || window.location.href !== href || manualSwitchInFlightRef.current) return;
       if (exitHref) {
         await navigateWorkspaceHistory(exitHref, true);
       }
       window.dispatchEvent(new Event('motion:account-changed'));
       notifyProvidersChanged();
     })();
-  }, [signedIn, activeWorkspace?.id]);
+    return () => controller.abort();
+  }, [signedIn, activeWorkspace?.id, account?.userId, account?.workspaces]);
   const performWorkspaceSwitch = async (
     workspaceId: string,
     options: { expectedWorkspaceId?: string; isHandoff?: boolean } = {},
@@ -328,7 +361,7 @@ export function ApplicationAccountMenu({
           await navigateWorkspaceHistory(exitHref, true);
         }
         if (conflict?.activeWorkspace?.id) {
-          lastObservedWorkspaceIdRef.current = conflict.activeWorkspace.id;
+          lastWorkspace.current = { id: conflict.activeWorkspace.id, userId: account?.userId };
           syncHostedActiveWorkspace(conflict.activeWorkspace);
         }
         window.dispatchEvent(new Event('motion:account-resync'));
@@ -353,7 +386,7 @@ export function ApplicationAccountMenu({
         await navigateWorkspaceHistory(exitHref, true);
       }
       if (nextWorkspace) {
-        lastObservedWorkspaceIdRef.current = nextWorkspace.id;
+        lastWorkspace.current = { id: nextWorkspace.id, userId: account?.userId };
         syncHostedActiveWorkspace(nextWorkspace);
         if (options.isHandoff && !workspaces.some(w => w.id === nextWorkspace.id)) {
           void refresh(true, true);

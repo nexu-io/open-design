@@ -1,6 +1,7 @@
-import { getPrivateAccountLeaveEpoch } from '../motion/swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateUserLeaveEpoch, isCurrentPrivateStorageEpoch } from '../motion/swrCache';
+import { isVerifiedPrivateWorkspace, readPrivateView } from '../motion/privateSession';
 import { isDeferredP2Error } from '../motion/p2Deferred';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState } from 'react';
 import {
   findScenario,
   scenarioDefinitions,
@@ -83,6 +84,7 @@ export type UseScenarioRunOptions = {
   onNewPoolItems?: (ids: string[]) => void;
   briefSaveRef?: BriefSaveRef;
   resumeLatest?: boolean;
+  onWorkspaceRun?: () => void;
 };
 
 export type UseScenarioRunResult = ScenarioRunApi & {
@@ -92,6 +94,8 @@ export type UseScenarioRunResult = ScenarioRunApi & {
   deferred: boolean;
   error: string | null;
   pendingJobs: number;
+  sameWorkspace: () => boolean;
+  isOtherWorkspace: () => boolean;
   startNewRun: (options?: { brief?: Record<string, string> }) => Promise<ScenarioRun>;
   reload: () => void;
 };
@@ -116,6 +120,7 @@ export function useScenarioRun({
   onNewPoolItems,
   briefSaveRef,
   resumeLatest = true,
+  onWorkspaceRun,
 }: UseScenarioRunOptions): UseScenarioRunResult {
   const scenario = useMemo(
     () => findScenario(scenarioId) ?? scenarioDefinitions[0],
@@ -131,8 +136,31 @@ export function useScenarioRun({
 
   const runRef = useRef<ScenarioRun | null>(null);
   const mountedRef = useRef(true);
-  // Both brief editors flush on unmount, including when the workspace is retired.
   const ownerEpoch = useRef(getPrivateAccountLeaveEpoch());
+  const userEpoch = useRef(getPrivateUserLeaveEpoch());
+  const account = useRef(readPrivateView());
+  if (account.current.owner === undefined && ownerEpoch.current === getPrivateAccountLeaveEpoch()) {
+    account.current = readPrivateView();
+  }
+  // Guest sign-in can keep the editor, but a queued write still belongs to its original session.
+  const storageEpoch = getPrivateStorageEpoch();
+  const sameWorkspace = useCallback(() => {
+    const { owner, revision, masked } = readPrivateView();
+    if (masked || revision !== account.current.revision || userEpoch.current !== getPrivateUserLeaveEpoch()) return false;
+    if (account.current.owner && account.current.owner !== owner) return false;
+    // A verified return permits fresh edits. A storage marker alone cannot.
+    return ownerEpoch.current === getPrivateAccountLeaveEpoch() || (!!account.current.owner && isVerifiedPrivateWorkspace());
+  }, []);
+  const isCurrentOwner = useCallback(() =>
+    sameWorkspace() && isCurrentPrivateStorageEpoch(storageEpoch), [sameWorkspace, storageEpoch]);
+  const isOtherWorkspace = useCallback(() => {
+    const { owner, revision } = readPrivateView();
+    return !!account.current.owner && account.current.owner !== owner && revision === account.current.revision
+      && userEpoch.current === getPrivateUserLeaveEpoch() && isVerifiedPrivateWorkspace() && isCurrentPrivateStorageEpoch(storageEpoch);
+  }, [storageEpoch]);
+  const assertOwner = useCallback(() => {
+    if (!isCurrentOwner()) throw new DOMException('The active workspace changed.', 'AbortError');
+  }, [isCurrentOwner]);
   const ensurePromiseRef = useRef<Promise<ScenarioRun> | null>(null);
   const newRunPromiseRef = useRef<Promise<ScenarioRun> | null>(null);
   const createRequestIdRef = useRef<string>(makeScenarioRequestId('create'));
@@ -141,6 +169,8 @@ export function useScenarioRun({
   const syncInFlightRef = useRef(false);
   const refreshPromiseRef = useRef<Promise<void> | null>(null);
 
+  const onWorkspaceRunRef = useRef(onWorkspaceRun);
+  onWorkspaceRunRef.current = onWorkspaceRun;
   const onRunCreatedRef = useRef(onRunCreated);
   onRunCreatedRef.current = onRunCreated;
   const onToastRef = useRef(onToast);
@@ -150,7 +180,8 @@ export function useScenarioRun({
   const tRef = useRef(t);
   tRef.current = t;
 
-  useEffect(() => {
+  // Activity disconnects passive effects during verification, but the editor still owns pending results.
+  useInsertionEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
@@ -199,7 +230,7 @@ export function useScenarioRun({
   }, []);
 
   // Reset per-scenario draft request state when switching scenarios.
-  useEffect(() => {
+  useInsertionEffect(() => {
     createRequestIdRef.current = makeScenarioRequestId('create');
     intentRequestsRef.current.clear();
     ensurePromiseRef.current = null;
@@ -210,13 +241,25 @@ export function useScenarioRun({
     const intent = 'create-new-run';
     beginBusy(intent);
     const create = async () => {
-      await briefSaveRef?.current?.();
+      // Only a new blank draft can start outside the retained editor's workspace.
+      const fresh = !options?.brief && isOtherWorkspace();
+      if (!fresh) {
+        assertOwner();
+        await briefSaveRef?.current?.();
+        assertOwner();
+      }
       const res = await scenarioClient.create({
         requestId: makeScenarioRequestId('new'),
         ...(options?.brief ? { brief: options.brief } : {}),
         scenarioId,
         locale,
       });
+      if (fresh) {
+        if (!isOtherWorkspace()) throw new DOMException('The active workspace changed.', 'AbortError');
+        onRunCreatedRef.current(res.run.id, false);
+        return res.run;
+      }
+      assertOwner();
       createRequestIdRef.current = makeScenarioRequestId('create');
       intentRequestsRef.current.clear();
       ensurePromiseRef.current = null;
@@ -230,14 +273,34 @@ export function useScenarioRun({
       endBusy(intent);
     });
     return newRunPromiseRef.current;
-  }, [applyRun, beginBusy, endBusy, briefSaveRef, locale, scenarioId]);
+  }, [applyRun, assertOwner, beginBusy, endBusy, briefSaveRef, isOtherWorkspace, locale, scenarioId]);
 
   const startNewRunRef = useRef(startNewRun);
   startNewRunRef.current = startNewRun;
 
-  // Initial load & runId changes.
+  // The first successful load binds the editor. Opening a different workspace's run
+  // needs a new editor so the old form cannot flush into it.
+  const workspaceBound = useRef(false);
+  const leaveWorkspaceDraft = useCallback((nextRunId: string | null) => {
+    if (!workspaceBound.current) {
+      workspaceBound.current = true;
+      account.current = readPrivateView();
+      ownerEpoch.current = getPrivateAccountLeaveEpoch();
+    }
+    if (sameWorkspace() || (runRef.current?.id ?? null) === nextRunId) return false;
+    onWorkspaceRunRef.current?.();
+    return true;
+  }, [sameWorkspace]);
+
+  // Reconnecting Activity must not replace an unsaved blank form with the latest run.
+  const loadedRef = useRef<string | null>(null);
   useEffect(() => {
+    const key = JSON.stringify([scenarioId, runId, resumeLatest, reloadToken]);
+    if (loadedRef.current === key) return;
+    loadedRef.current = null;
     if (!runId && !resumeLatest) {
+      if (leaveWorkspaceDraft(null)) return;
+      loadedRef.current = key;
       applyRun(null, false);
       setError(null);
       setLoading(false);
@@ -259,7 +322,8 @@ export function useScenarioRun({
       try {
         if (runId) {
           const res = await scenarioClient.get(runId);
-          if (cancelled) return;
+          if (cancelled || leaveWorkspaceDraft(runId)) return;
+          loadedRef.current = key;
           applyRun(res.run, false);
           setLoading(false);
           return;
@@ -271,7 +335,8 @@ export function useScenarioRun({
         const latest = listed.runs[0];
         if (latest && latest.archivedAt === null && Date.now() - latest.updatedAt <= FOURTEEN_DAYS_MS) {
           const res = await scenarioClient.get(latest.id);
-          if (cancelled) return;
+          if (cancelled || leaveWorkspaceDraft(runId)) return;
+          loadedRef.current = key;
           applyRun(res.run, false);
           setLoading(false);
           onRunCreatedRef.current(res.run.id, true);
@@ -296,6 +361,8 @@ export function useScenarioRun({
           return;
         }
 
+        if (leaveWorkspaceDraft(null)) return;
+        loadedRef.current = key;
         // Draft mode: run stays null until first mutation.
         applyRun(null, false);
         setLoading(false);
@@ -318,10 +385,10 @@ export function useScenarioRun({
     return () => {
       cancelled = true;
     };
-  }, [applyRun, reloadToken, resumeLatest, runId, scenarioId]);
+  }, [applyRun, leaveWorkspaceDraft, reloadToken, resumeLatest, runId, scenarioId]);
 
   const ensureRun = useCallback(async (): Promise<ScenarioRun> => {
-    if (ownerEpoch.current !== getPrivateAccountLeaveEpoch()) throw new DOMException('The active workspace changed.', 'AbortError');
+    assertOwner();
     if (runRef.current && runRef.current.scenarioId === scenarioId) {
       return runRef.current;
     }
@@ -336,6 +403,7 @@ export function useScenarioRun({
           scenarioId,
           locale,
         });
+        assertOwner();
         applyRun(res.run, false);
         onRunCreatedRef.current(res.run.id, true);
         return res.run;
@@ -346,7 +414,7 @@ export function useScenarioRun({
     })();
     ensurePromiseRef.current = promise;
     return promise;
-  }, [applyRun, beginBusy, endBusy, locale, scenarioId]);
+  }, [applyRun, assertOwner, beginBusy, endBusy, locale, scenarioId]);
 
   const refresh = useCallback((options?: { throwOnError?: boolean }): Promise<void> => {
     if (refreshPromiseRef.current) {
@@ -354,13 +422,13 @@ export function useScenarioRun({
       return options?.throwOnError ? refreshPromiseRef.current : refreshPromiseRef.current.catch(() => {});
     }
     const current = runRef.current;
-    if (!current) return Promise.resolve();
+    if (!current || !isCurrentOwner()) return Promise.resolve();
     const promise = (async () => {
       try {
         const hasPending = countPendingJobs(current) > 0;
         const res = hasPending ? await scenarioClient.sync(current.id) : await scenarioClient.get(current.id);
-        if (!mountedRef.current) return;
-        if (runRef.current?.id === res.run.id) {
+        if (!mountedRef.current || !isCurrentOwner()) return;
+        if (runRef.current?.id === res.run.id && res.run.revision >= runRef.current.revision) {
           applyRun(res.run, true);
         }
       } finally {
@@ -370,7 +438,7 @@ export function useScenarioRun({
     refreshPromiseRef.current = promise;
     // fail-open: Passive refresh stays quiet; task reconciliation sets throwOnError to surface failed reads.
     return options?.throwOnError ? promise : promise.catch(() => {});
-  }, [applyRun]);
+  }, [applyRun, isCurrentOwner]);
 
   const mutate = useCallback(
     async <T = { run: ScenarioRun }>(
@@ -381,7 +449,9 @@ export function useScenarioRun({
       beginBusy(intent);
       try {
         const current = await ensureRun();
-        if (ownerEpoch.current !== getPrivateAccountLeaveEpoch()) throw new DOMException('The active workspace changed.', 'AbortError');
+        assertOwner();
+        // Navigation flushes the brief, but must stop a pending pool import.
+        if (command === 'add_pool' && !mountedRef.current) throw new DOMException('The editor closed.', 'AbortError');
         const signature = stableArgsSignature(command, args);
         let requestId = typeof args.requestId === 'string' && args.requestId ? args.requestId : '';
         if (!requestId) {
@@ -404,6 +474,7 @@ export function useScenarioRun({
         }
 
         const result = await scenarioRequest<T>(command, payload);
+        assertOwner();
         intentRequestsRef.current.delete(intent);
         if (result && typeof result === 'object' && 'run' in result) {
           const nextRun = (result as { run?: ScenarioRun }).run;
@@ -413,12 +484,12 @@ export function useScenarioRun({
         }
         return result;
       } catch (err) {
-        if (err instanceof ScenarioApiError && err.code === 'SCENARIO_CONFLICT') {
+        if (isCurrentOwner() && err instanceof ScenarioApiError && err.code === 'SCENARIO_CONFLICT') {
           const current = runRef.current;
           if (current) {
             try {
               const latest = await scenarioClient.get(current.id);
-              if (mountedRef.current && runRef.current?.id === latest.run.id) {
+              if (mountedRef.current && isCurrentOwner() && runRef.current?.id === latest.run.id) {
                 applyRun(latest.run, true);
               }
             } catch {
@@ -438,7 +509,7 @@ export function useScenarioRun({
         endBusy(intent);
       }
     },
-    [applyRun, beginBusy, endBusy, ensureRun],
+    [applyRun, assertOwner, beginBusy, endBusy, ensureRun, isCurrentOwner],
   );
 
   const pendingJobs = useMemo(() => countPendingJobs(run), [run]);
@@ -452,11 +523,11 @@ export function useScenarioRun({
     let cancelled = false;
 
     const tick = async () => {
-      if (cancelled || syncInFlightRef.current || document.visibilityState !== 'visible') return;
+      if (cancelled || !isCurrentOwner() || syncInFlightRef.current || document.visibilityState !== 'visible') return;
       syncInFlightRef.current = true;
       try {
         const res = await scenarioClient.sync(activeRunId);
-        if (!cancelled && mountedRef.current && runRef.current?.id === res.run.id) {
+        if (!cancelled && mountedRef.current && isCurrentOwner() && runRef.current?.id === res.run.id) {
           const prev = runRef.current;
           if (
             res.run.revision !== prev.revision ||
@@ -502,7 +573,7 @@ export function useScenarioRun({
       stopPolling();
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [active, activeRunId, applyRun, pendingJobs]);
+  }, [active, activeRunId, applyRun, isCurrentOwner, pendingJobs]);
 
   // Cross-tab refresh on window focus and tab visibility restore.
   useEffect(() => {
@@ -536,6 +607,8 @@ export function useScenarioRun({
     deferred,
     error,
     pendingJobs,
+    sameWorkspace,
+    isOtherWorkspace,
     busy,
     ensureRun,
     mutate,

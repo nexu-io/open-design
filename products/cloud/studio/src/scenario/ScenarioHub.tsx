@@ -1,3 +1,4 @@
+import { captureChatSubmission } from '../motion/chatOwner';
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type ClipboardEvent, type DragEvent, type RefObject } from 'react';
 import {
   findScenario,
@@ -331,7 +332,7 @@ export function ScenarioHub({
     const previewUrl = URL.createObjectURL(file);
     setHeroPhoto({ previewUrl, uploaded: null, uploading: true, name: displayName });
     try {
-      const asset = await uploadLibraryAsset(file);
+      const asset = await uploadLibraryAsset(file, { submission: captureChatSubmission() });
       setHeroPhoto(prev =>
         prev && prev.previewUrl === previewUrl
           ? {

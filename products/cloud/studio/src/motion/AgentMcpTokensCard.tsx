@@ -1,6 +1,6 @@
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
-import { useRef, useState } from 'react';
+import { useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   MCP_STATUS_API,
   MCP_TOKENS_API,
@@ -12,7 +12,8 @@ import { Select } from '../components/ui/Select';
 import type { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { RiDeleteBinLine, RiFileCopyLine, RiPlugLine, RiShieldCheckLine, RiTerminalBoxLine } from 'open-design-ui/icons';
-import { useMountEffect } from '../hooks/useMountEffect';
+import { useOneTimeCredential } from './useOneTimeCredential';
+import { getPrivateStorageEpoch, subscribePrivateStorageInvalidation } from './swrCache';
 import { usePendingAction } from './usePendingAction';
 import { SettingsError } from './settingsPrimitives';
 import { copyTextToClipboard } from '../utils/clipboard';
@@ -37,13 +38,15 @@ export function AgentMcpTokensCard({
   const latestRead = useRef(0);
   const creating = pending === 'create';
   const copyDisabled = copy.pending !== null || pending?.startsWith('revoke:');
-  const [created, setCreated] = useState<CreatedMcpToken | null>(null);
+  const [created, setCreated, isCurrent] = useOneTimeCredential<CreatedMcpToken>();
+  const epoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateStorageEpoch);
 
   async function loadStatus(manual = false) {
+    if (epoch !== getPrivateStorageEpoch()) return;
     const request = ++latestRead.current;
     try {
       const response = await fetch(MCP_STATUS_API);
-      if (request !== latestRead.current) return;
+      if (request !== latestRead.current || epoch !== getPrivateStorageEpoch()) return;
       if (response.status === 403) {
         setManagementRestricted(true);
         setCreated(null);
@@ -52,7 +55,7 @@ export function AgentMcpTokensCard({
         return;
       }
       const data = response.ok ? await response.json() as Partial<McpHttpStatus> : null;
-      if (request !== latestRead.current) return;
+      if (request !== latestRead.current || epoch !== getPrivateStorageEpoch()) return;
       if (!data || typeof data.publicEndpoint !== 'string' || !Array.isArray(data.tokens)) {
         throw new Error('Invalid MCP status');
       }
@@ -60,23 +63,30 @@ export function AgentMcpTokensCard({
       setManagementRestricted(false);
       setFailed(false);
     } catch {
-      if (request !== latestRead.current) return;
+      if (request !== latestRead.current || epoch !== getPrivateStorageEpoch()) return;
       setFailed(true);
       if (manual) showToast(t('Could not load settings'), 'error');
     }
   }
 
-  useMountEffect(() => {
+  const refreshStatus = useEffectEvent(() => {
+    setStatus(null);
+    setFailed(false);
+    setManagementRestricted(false);
     void loadStatus();
     return () => { latestRead.current++; };
   });
+  useLayoutEffect(() => refreshStatus(), [epoch]);
 
   async function copyText(text: string) {
     try {
+      if (!isCurrent()) return;
       if (!await copyTextToClipboard(text)) throw new Error('Clipboard unavailable');
+      if (!isCurrent()) return;
       showToast(t('Copied to clipboard'), 'info');
       setPostCopyCount(count => count + 1);
     } catch {
+      if (!isCurrent()) return;
       showToast(t('Could not copy. Select and copy the text manually.'), 'error');
     }
   }
@@ -91,15 +101,18 @@ export function AgentMcpTokensCard({
           scope,
         }),
       });
+      if (!isCurrent() || epoch !== getPrivateStorageEpoch()) return;
       if (response.status === 403) setManagementRestricted(true);
       if (!response.ok) throw new Error();
       const next = (await response.json()) as CreatedMcpToken;
+      if (!isCurrent() || epoch !== getPrivateStorageEpoch()) return;
       if (!next?.summary?.id || !next.configs?.streamableHttpJson || !next.configs.claudeCli) throw new Error();
       setCreated(next);
       setLabel('');
       showToast(t('MCP access token ready. Copy it now — it is shown once.'), 'info');
       await loadStatus();
     } catch {
+      if (!isCurrent()) return;
       showToast(t('Could not create MCP token'), 'error');
     }
   }
@@ -109,6 +122,7 @@ export function AgentMcpTokensCard({
       const response = await fetch(`${MCP_TOKENS_API}/${encodeURIComponent(id)}`, {
         method: 'DELETE',
       });
+      if (!isCurrent() || epoch !== getPrivateStorageEpoch()) return;
       if (response.status === 403) setManagementRestricted(true);
       if (!response.ok) {
         throw new Error('Could not revoke MCP token');
@@ -119,6 +133,7 @@ export function AgentMcpTokensCard({
       showToast(t('MCP access token revoked'), 'info');
       await loadStatus();
     } catch {
+      if (!isCurrent()) return;
       showToast(t('Could not revoke MCP token'), 'error');
     }
   }

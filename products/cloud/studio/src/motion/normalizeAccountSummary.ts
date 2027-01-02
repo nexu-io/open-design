@@ -1,26 +1,57 @@
-import type { CloudAccountSummary, CloudSummaryApiResponse } from './cloudAccountTypes';
+import type { CloudAccountSummary, CloudSummaryApiResponse, CloudWorkspaceSummary } from './cloudAccountTypes';
 import { parseImageResolutionLimits } from '../../../shared/image-resolution-cap';
 import { parseSignupGrant, parseSignupGrantUsage } from '../../../shared/signup-grant';
 import { DEFAULT_CONSOLE_URL } from './accountOffer';
+import { cleanId, isAuthenticatedSummary } from '../utils/authenticatedSummary';
 
 function normalizeBalance(value: string | number | null | undefined): string | null | undefined {
   if (value === undefined || value === null) return value;
   return typeof value === 'number' ? String(value) : value;
 }
 
+function privateUserId(id: unknown) {
+  return cleanId(id) && !/@|%40/.test(id) ? id : undefined;
+}
+
+// An incomplete workspace still restricts a waiting draft to its user.
+export function normalizeActiveWorkspace(workspace: CloudWorkspaceSummary) {
+  return cleanId(workspace.id) ? workspace : { ...workspace, id: '' };
+}
+
 // Keep incomplete account summaries displayable without binding private data to an email.
-export function privateAccountIdentity(value: CloudAccountSummary) {
-  const id = value.userId;
-  if (value.state !== 'signed-in' || typeof id !== 'string' || !id.trim() || /@|%40/.test(id)) return null;
-  return { userId: id, workspaceId: value.activeWorkspace?.id ?? 'default' };
+export function privateAccountIdentity(value: CloudAccountSummary, previousScope: string | null | undefined) {
+  const userId = privateUserId(value.userId);
+  if (value.state !== 'signed-in' || !userId) return null;
+  const workspaceId = value.activeWorkspace?.id;
+  if (cleanId(workspaceId)) return { userId, workspaceId };
+  // The default is only safe when this account has no known, more specific workspace.
+  if (previousScope?.startsWith(`${userId}:`) && previousScope !== `${userId}:default`) return null;
+  return { userId, workspaceId: 'default' };
+}
+
+export class InvalidAccountSummary extends Error {
+  // Set when only the workspace is unusable. The user still limits who may see a waiting draft.
+  constructor(message: string, readonly userId?: string) { super(message); }
+}
+
+export function isCacheableSummary(raw: CloudSummaryApiResponse) {
+  return isAuthenticatedSummary(raw) && !!privateUserId(raw.user?.id);
 }
 
 export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAccountSummary {
+  // The gateway returns an empty object when it cannot read the response body.
+  const authenticated = isAuthenticatedSummary(raw);
+  const guest = raw?.authenticated === false && (raw.state === undefined || raw.state === 'signed-out');
+  const legacy = raw?.authenticated === undefined && (raw?.state === 'signed-in' || raw?.state === 'signed-out');
+  if (!authenticated && !guest && !legacy) throw new InvalidAccountSummary('Could not update account');
+  // Both formats can show the account menu without identifying a private owner.
+  const userId = privateUserId(raw.user?.id);
+  const activeWorkspace = raw.activeWorkspace && normalizeActiveWorkspace(raw.activeWorkspace);
   const consoleUrl = raw.consoleUrl || DEFAULT_CONSOLE_URL;
   if (raw.state) {
     return {
       state: raw.state,
-      userId: raw.user?.id,
+      userId,
       appUserId: raw.user?.appUserId ?? null,
       consoleUrl,
       user: raw.user
@@ -44,16 +75,15 @@ export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAcco
       authMethod: raw.authMethod,
       upgradeHandoffEnabled: raw.upgradeHandoffEnabled,
       patAuthEnabled: Boolean(raw.patAuthEnabled),
-      activeWorkspace: raw.activeWorkspace,
+      activeWorkspace,
       workspaces: raw.workspaces,
       modelGateway: raw.modelGateway,
     };
   }
-  const authenticated = Boolean(raw.authenticated && raw.user);
   const plan = raw.billing?.plan ?? raw.user?.planTier ?? undefined;
   return {
     state: authenticated ? 'signed-in' : 'signed-out',
-    userId: raw.user?.id,
+    userId,
     appUserId: raw.user?.appUserId ?? null,
     consoleUrl,
     user: raw.user
@@ -73,7 +103,7 @@ export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAcco
     authMethod: raw.authMethod,
     upgradeHandoffEnabled: raw.upgradeHandoffEnabled,
     patAuthEnabled: Boolean(raw.patAuthEnabled),
-    activeWorkspace: raw.activeWorkspace ?? null,
+    activeWorkspace: activeWorkspace ?? null,
     workspaces: Array.isArray(raw.workspaces) ? raw.workspaces : [],
     mediaEntitlement: raw.billing?.mediaEntitlement,
     signupGrant: parseSignupGrant(raw.billing?.signupGrant),

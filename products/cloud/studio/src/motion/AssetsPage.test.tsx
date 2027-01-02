@@ -1,8 +1,13 @@
 // @vitest-environment happy-dom
 import { registerFrameUploadCases } from './assetFrameUploadTestCases';
-import { act, type ReactNode } from 'react';
+import { Activity, act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { beginPrivateOwnerVerification, refreshPrivateSwrAfterSignIn, setPrivateSwrIdentity } from './swrCache';
+import { SkillsPage } from './SkillsPage';
+import { findTechniqueStudio } from '../../../shared/studio-catalog';
+import { useStudioDraftBoundary } from './useStudioDraftBoundary';
+import { AssetPicker } from './AssetBrowser';
 import { AssetsPage, preloadAssetsPageSubsurfaces } from './AssetsPage';
 import type { AssetDraft } from './AssetComposer';
 import { assetRequest, uploadLibraryAsset } from './assetClient';
@@ -32,7 +37,7 @@ vi.mock('./AssetTaskHistory', () => ({ AssetTaskMenu: () => null }));
 vi.mock('./assetClient', () => ({ assetRequest: vi.fn(), uploadLibraryAsset: vi.fn() }));
 let accountState = 'signed-in';
 vi.mock('./videoLastFrame', () => ({ captureVideoLastFrame: vi.fn(async () => new File(['jpg'], 'clip-last-frame.jpg', { type: 'image/jpeg' })) }));
-vi.mock('./gatewayClient', () => ({ gatewayRequest: async (path: string) => path === 'settings/account' ? { state: accountState } : { conversations: [] } }));
+vi.mock('./gatewayClient', () => ({ gatewayRequest: async (path: string) => path === 'settings/account' || path === 'account/summary' ? { state: accountState } : { conversations: [] } }));
 vi.mock('./game/gameCatalogRuntime', async importOriginal => {
   const actual = await importOriginal<typeof import('./game/gameCatalogRuntime')>();
   return { ...actual, gameApi: { ...actual.gameApi, catalog: vi.fn(async () => ({ games: [] })) } };
@@ -99,6 +104,22 @@ async function uploadBatch(count: number) {
   Object.defineProperty(input, 'files', { configurable: true, value: files });
   await act(async () => input.dispatchEvent(new Event('change', { bubbles: true }))); await flush();
 }
+
+it('skips the owner lookup for an empty library file', async () => {
+  setCachedCloudDisklessMode(true);
+  try {
+    await render();
+    const capture = vi.spyOn(await import('./chatOwner'), 'captureChatSubmission');
+    const input = container.querySelector<HTMLInputElement>('input[type=file][multiple]')!;
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([], 'empty.png')] });
+    await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+    await flush();
+    expect(capture).not.toHaveBeenCalled();
+  } finally {
+    setCachedCloudDisklessMode(null);
+  }
+});
+
 it('offers sign-in on an empty local library while keeping upload available and removing the header AI Create button', async () => {
   accountState = 'signed-out';
   records.clear();
@@ -3053,7 +3074,7 @@ it('offers a secondary Explore inspiration CTA in the cloud Library guest empty 
   }
 });
 
-it('uploads a reference clip unchanged in home video creation and enforces the clip limit', async () => {
+async function renderHomeVideo() {
   const { mediaEditorDestination } = await import('./creativeStudios');
   const model = {
     id: 'opendesign:doubao-seedance-2-0-260128', provider: 'opendesign', modelId: 'doubao-seedance-2-0-260128', label: 'Seedance 2.0',
@@ -3061,12 +3082,80 @@ it('uploads a reference clip unchanged in home video creation and enforces the c
   };
   const catalog = { models: [model], status: { routes: {}, providers: [{ id: 'opendesign', label: 'OpenDesign Cloud', available: true }] } };
   const remember = vi.fn();
-  await act(async () => root.render(<AssetsPage active studio={{
+  const editor = <AssetsPage active studio={{
     destination: mediaEditorDestination('text-to-video', model.id),
     catalog: { catalog, failed: false, retry: vi.fn() }, remember, chooseModel: vi.fn(),
     homeMediaControls: { mode: 'Video generation', feature: 'All-in-one', scrollRef: { current: null } },
-  }} />));
+  }} />;
+  const renderMode = (mode: 'visible' | 'hidden') => act(async () => root.render(<Activity mode={mode}>{editor}</Activity>));
+  await renderMode('visible');
   await flush();
+  return { remember, renderMode };
+}
+
+it.each(['page', 'picker'])('drops the old asset list and selection when the %s resumes in another workspace', async surface => {
+  const owner = { userId: 'first', workspaceId: 'one' };
+  setPrivateSwrIdentity(owner);
+  const view = surface === 'page' ? <AssetsPage active /> : <AssetPicker onClose={vi.fn()} onPick={vi.fn()} />;
+  const show = (mode: 'hidden' | 'visible') => act(async () => root.render(<Activity mode={mode}>{view}</Activity>));
+  try {
+    await show('visible');
+    await flush();
+    await click('Picture A');
+    expect(button('Picture A')).toBeDefined();
+    await act(async () => { beginPrivateOwnerVerification(); });
+    await show('hidden');
+    records.delete('A');
+    await act(async () => { setPrivateSwrIdentity({ ...owner, workspaceId: 'two' }); });
+    await show('visible');
+    expect(button('Picture A')).toBeUndefined();
+    await flush();
+    expect(document.body.textContent).not.toContain('Picture A');
+    expect(button('Picture B')).toBeDefined();
+  } finally {
+    await act(async () => { setPrivateSwrIdentity(null); });
+  }
+});
+
+it('stops home video uploads on verification even when the mode is already hidden', async () => {
+  const owner = { userId: 'first', workspaceId: 'team' };
+  setPrivateSwrIdentity(owner);
+  try {
+    const { renderMode, remember } = await renderHomeVideo();
+    const file = new File(['clip'], 'ref.mp4', { type: 'video/mp4' });
+    const pending = deferred<LibraryAsset>();
+    vi.mocked(uploadLibraryAsset).mockReturnValueOnce(pending.promise);
+    await act(async () => { lastComposerOnUploadFiles!([file], 'drop'); });
+    expect(uploadLibraryAsset).toHaveBeenCalledOnce();
+    await renderMode('hidden');
+    await act(async () => { beginPrivateOwnerVerification(); });
+    const input = container.querySelector<HTMLInputElement>('input[data-reference-upload="true"]')!;
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+    await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(uploadLibraryAsset).toHaveBeenCalledOnce();
+    await act(async () => { setPrivateSwrIdentity(owner); });
+    await renderMode('visible');
+    expect(lastComposerUploadingReferences).toBe(false);
+    await act(async () => pending.resolve({ ...fixture('late'), modality: 'video' }));
+    expect(remember.mock.lastCall?.[0].references).toEqual([]);
+    expect(uploadLibraryAsset).toHaveBeenCalledOnce();
+
+    // A normal mode switch must still accept a new upload for the verified owner.
+    const fresh = deferred<LibraryAsset>();
+    vi.mocked(uploadLibraryAsset).mockReturnValueOnce(fresh.promise);
+    await act(async () => { lastComposerOnUploadFiles!([file], 'drop'); });
+    await renderMode('hidden');
+    await act(async () => fresh.resolve({ ...fixture('fresh'), modality: 'video' }));
+    await renderMode('visible');
+    expect(remember.mock.lastCall?.[0].references).toMatchObject([{ reference: { assetId: 'fresh' } }]);
+    expect(lastComposerUploadingReferences).toBe(false);
+  } finally {
+    setPrivateSwrIdentity(null);
+  }
+});
+
+it('uploads a reference clip unchanged in home video creation and enforces the clip limit', async () => {
+  const { remember } = await renderHomeVideo();
   expect(lastComposerLayout).toBe('dock');
   const input = container.querySelector<HTMLInputElement>('input[data-reference-upload="true"]')!;
   expect(input.accept).toContain('video/mp4');
@@ -3080,4 +3169,63 @@ it('uploads a reference clip unchanged in home video creation and enforces the c
   vi.mocked(uploadLibraryAsset).mockClear();
   await act(async () => { lastComposerOnUploadFiles!([file], 'drop'); });
   expect(uploadLibraryAsset).not.toHaveBeenCalled();
+});
+
+it.each([false, true])('keeps a creator seeded by a library asset only for a known owner (verified %s)', async verified => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
+  const owner = { userId: 'first', workspaceId: 'team' };
+  const field = () => container.querySelector<HTMLInputElement>('[aria-label="Creation draft"]');
+  records.get('A')!.versions[0].prompt = 'Private image';
+  try {
+    if (verified) setPrivateSwrIdentity(owner);
+    await render();
+    await openCreator();
+    expect(field()?.dataset.prompt).toBe('Private image');
+    await act(async () => {
+      if (verified) refreshPrivateSwrAfterSignIn(owner);
+      else setPrivateSwrIdentity(owner);
+    });
+    expect(field()?.dataset.prompt).toBe(verified ? 'Private image' : undefined);
+  } finally {
+    await act(async () => { setPrivateSwrIdentity(null); });
+  }
+});
+
+it('drops an unverified asset selection on first sign-in', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
+  try {
+    await act(async () => root.render(<AssetPicker onClose={vi.fn()} onPick={vi.fn()} />));
+    await flush();
+    await click('Picture A');
+    records.delete('A');
+    await act(async () => { setPrivateSwrIdentity({ userId: 'first', workspaceId: 'team' }); });
+    await flush();
+    expect(document.body.textContent).not.toContain('Picture A');
+    expect(button('Picture B')).toBeDefined();
+  } finally {
+    await act(async () => { setPrivateSwrIdentity(null); });
+  }
+});
+
+it('retires a Skills brief populated from a private asset before first sign-in', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
+  const studio = findTechniqueStudio('shorts')!;
+  const id = studio.techniques[0];
+  let boundary!: ReturnType<typeof useStudioDraftBoundary>;
+  function Page() {
+    boundary = useStudioDraftBoundary();
+    return <SkillsPage studio={studio} briefs={boundary.skillBriefs.current} skillId={id} onSkillChange={vi.fn()} />;
+  }
+  try {
+    await act(async () => root.render(<Page />));
+    await click('Choose an asset');
+    await click('Picture A');
+    await click('Use selected version');
+    expect(boundary.skillBriefs.current.get(id)?.reference?.assetId).toBe('A');
+    await act(async () => { setPrivateSwrIdentity({ userId: 'first', workspaceId: 'team' }); });
+    expect(boundary.skillBriefs.current.has(id)).toBe(false);
+    expect(container.textContent).not.toContain('Picture A');
+  } finally {
+    await act(async () => { setPrivateSwrIdentity(null); });
+  }
 });

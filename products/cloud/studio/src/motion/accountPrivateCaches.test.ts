@@ -1,16 +1,20 @@
 // @vitest-environment happy-dom
+import { apiUrl } from '../../../shared/api-paths';
+import { studioApiFetch } from '../utils/studioApiFetch';
+import { simulateBrowserEvent } from '../utils/motionLaneTestUtils';
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   peekCachedAssetHistory, peekCachedAssetList, runCachedAssetHistory, runCachedAssetList, saveCachedAssetHistory,
 } from './assetCache';
 import {
-  clearPrivateSwrCache, getPrivateCacheEpoch, getPrivateSwrIdentity, readSwrCache, setPrivateSwrIdentity, setSwrCacheEnabledForTests, writeSwrCache,
+  beginPrivateOwnerVerification, clearPrivateSwrCache, getPrivateCacheEpoch, getPrivateSwrIdentity, readSwrCache, setPrivateSwrIdentity, setSwrCacheEnabledForTests, writeSwrCache,
 } from './swrCache';
-import { armGuestStudioAutoSubmit, hasPendingGuestStudioAutoSubmit, readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
+import { armGuestStudioAutoSubmit, hadAuthenticatedSession, hasPendingGuestStudioAutoSubmit, readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
 import { TV_DRAFT_RECORD_KEY } from '../../../shared/tv-draft-storage';
 import { clearPrivateAccountStorage, PRIVATE_SCOPE_STORAGE_KEY } from './privateAccountStorage';
-import { getHostedAccountState, signOutHostedAccount } from './AccountSettings';
+import { installPrivateSession, readPrivateView } from './privateSession';
+import { acceptVerifiedSession, getHostedAccountState, resetAccountSummaryCacheForTest, signOutHostedAccount, syncHostedActiveWorkspace } from './AccountSettings';
 import { loadCoveredTemplates } from './useCoveredTemplates';
 import { motionApi } from './useWorkspace';
 import { loadGateway, peekCachedGateway } from './gatewayClient';
@@ -18,7 +22,7 @@ import {
   acquireSharedPreviewGrant, bindPreviewLease, preparePreviewLease,
 } from '../player/lib/previewLease';
 import {
-  listSuperAgentChats, peekCachedSuperAgentChatList, peekCachedSuperAgentExternalTasks, seedCachedSuperAgentChat,
+  createSuperAgentChat, listSuperAgentChats, peekCachedSuperAgentChatList, peekCachedSuperAgentExternalTasks, seedCachedSuperAgentChat,
   peekCachedSuperAgentChat,
 } from '../super-agent/superAgentClient';
 import { setCachedCloudDisklessMode, setCloudAuthHint, isKnownCloudGuest } from '../utils/cloudRuntime';
@@ -305,11 +309,76 @@ describe('private account cache invalidation', () => {
     expect(hasPendingGuestStudioAutoSubmit(key)).toBe(false);
   });
 
+  it('does not send a fallback turn when the session changes during chat creation', async () => {
+    const response = Promise.withResolvers<Response>();
+    fetchMock.mockReturnValueOnce(response.promise);
+    const pending = createSuperAgentChat({ turn: { requestId: 'pending', text: 'unsent' } });
+    beginPrivateOwnerVerification();
+    response.resolve(Response.json({ conversation: chat }));
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    await expect(createSuperAgentChat({ turn: { requestId: 'late', text: 'unsent' } })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['switch', 'logout', 'queued logout after re-login', 'queued switch back'])('keeps newer Film & Drama text on a delayed remote %s', mode => {
     const newer = '[["homeDraft.user-b","Written after the switch"]]';
     localStorage.setItem(TV_DRAFT_RECORD_KEY, newer);
     sendStorage(PRIVATE_SCOPE_STORAGE_KEY, mode.includes('switch') ? 'user-b:workspace-b' : null, mode.startsWith('queued'));
     expect(localStorage.getItem(TV_DRAFT_RECORD_KEY)).toBe(newer);
+  });
+
+  it.each(['logout', 'account switch'])('keeps both workspaces through a 401 and same-user login until %s', async leave => {
+    const saved = JSON.stringify([
+      ['homeDraft.["user-a","workspace-a"]', 'in A'], ['homeDraft.["user-a","workspace-b"]', 'in B'],
+    ]);
+    const account = (id: string) => Response.json({ authenticated: true, user: { id }, activeWorkspaceId: 'workspace-a' });
+    const dispose = installPrivateSession(acceptVerifiedSession);
+    try {
+      fetchMock.mockResolvedValueOnce(account('user-a'));
+      await studioApiFetch(apiUrl('account/summary'));
+      safeLocalStorage()!.setItem(TV_DRAFT_RECORD_KEY, saved);
+      expect(hadAuthenticatedSession()).toBe(true);
+      fetchMock.mockResolvedValueOnce(Response.json({ errorCode: 'auth_required' }, { status: 401 }));
+      simulateBrowserEvent(document, new Event('visibilitychange'));
+      await vi.waitFor(() => expect(readPrivateView().guest).toBe(true));
+      expect(getHostedAccountState()).toBe('signed-out');
+      expect(getPrivateSwrIdentity()).toBeNull();
+      expect(hadAuthenticatedSession()).toBe(false);
+      expect(safeLocalStorage()!.getItem(TV_DRAFT_RECORD_KEY)).toBe(saved);
+      fetchMock.mockResolvedValueOnce(account('user-a'));
+      await studioApiFetch(apiUrl('account/summary'));
+      expect(getPrivateSwrIdentity()).toBe('user-a:workspace-a');
+      expect(safeLocalStorage()!.getItem(TV_DRAFT_RECORD_KEY)).toBe(saved);
+      if (leave === 'logout') await signOutHostedAccount({ skipProviderRefresh: true });
+      else {
+        fetchMock.mockResolvedValueOnce(account('user-b'));
+        await studioApiFetch(apiUrl('account/summary'));
+      }
+      expect(safeLocalStorage()!.getItem(TV_DRAFT_RECORD_KEY)).toBeNull();
+    } finally {
+      dispose();
+      resetAccountSummaryCacheForTest();
+    }
+  });
+
+  it('rejects a summary started before a successful workspace switch', async () => {
+    const old = Promise.withResolvers<Response>();
+    const summary = () => Response.json({ authenticated: true, user: { id: 'user-a' }, activeWorkspace: { id: 'workspace-a' } });
+    fetchMock.mockResolvedValueOnce(summary()).mockReturnValueOnce(old.promise);
+    const dispose = installPrivateSession(acceptVerifiedSession);
+    try {
+      await studioApiFetch(apiUrl('account/summary'));
+      const late = studioApiFetch(apiUrl('account/summary?refresh=true')).catch(error => error);
+      syncHostedActiveWorkspace({ id: 'workspace-b', slug: 'b', name: 'B', role: 'owner' });
+      expect(getPrivateSwrIdentity()).toBe('user-a:workspace-b');
+      old.resolve(summary());
+      const result = await late;
+      expect(getPrivateSwrIdentity()).toBe('user-a:workspace-b');
+      expect(result).toMatchObject({ name: 'AbortError' });
+    } finally {
+      dispose();
+      resetAccountSummaryCacheForTest();
+    }
   });
 
   it('removes Film & Drama text in the tab that leaves the account', () => {

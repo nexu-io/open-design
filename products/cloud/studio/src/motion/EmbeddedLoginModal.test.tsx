@@ -633,6 +633,29 @@ it('asks the browser to pan when only the visual viewport shrinks and the dialog
   expect(document.activeElement).toBe(field);
 });
 
+it('keeps the legacy embedded login open after a backdrop click', async () => {
+  const onClose = vi.fn();
+  await render({ onClose });
+  const dialog = host.querySelector('dialog')!;
+  vi.spyOn(dialog, 'getBoundingClientRect').mockReturnValue(new DOMRect(50, 50, 400, 400));
+  const point = (target: Element, type: string, x: number) =>
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: 80, pointerId: 1, button: 0 }));
+  await act(async () => {
+    point(dialog.querySelector('input')!, 'pointerdown', 120);
+    point(dialog, 'click', 5);
+    point(dialog, 'pointerdown', 55);
+    point(dialog, 'click', 55);
+    point(dialog, 'pointerdown', 5);
+    point(dialog, 'click', 100);
+  });
+  expect(onClose).not.toHaveBeenCalled();
+  await act(async () => {
+    point(dialog, 'pointerdown', 5);
+    point(dialog, 'click', 5);
+  });
+  expect(onClose).not.toHaveBeenCalled();
+});
+
 it('preserves GUEST_STUDIO_AUTOSUBMIT_KEY and runs onAuthSuccess once for explicit studio_generate sign-in', async () => {
   const onCompleted = vi.fn();
   const onAuthSuccess = vi.fn();

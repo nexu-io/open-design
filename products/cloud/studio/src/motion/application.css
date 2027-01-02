@@ -1483,3 +1483,10 @@
 .om-app-collapsed-bar:has([data-media-tabs]:not(:empty)) .om-app-collapsed-bar-left > :is(.om-app-brand, .om-app-collapsed-title, .om-app-collapsed-divider) {
   display: none;
 }
+
+/* Keep the editor mounted, including its unsaved source. Hide portals and native dialogs too.
+   The unused ID outranks any component's own display rule. */
+body:not(#_):has(> [data-session-check]) > :not([data-session-check]),
+body:not(#_):has(> [data-session-check]) dialog {
+  display: none;
+}

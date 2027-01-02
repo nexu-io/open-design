@@ -42,6 +42,7 @@ export async function startBackgroundSuperAgentTask(
               attachments: payload.attachments ?? [],
             },
           },
+      payload.submission,
     );
     return { ok: true, chat: conversation };
   }
@@ -71,6 +72,6 @@ export async function startBackgroundSuperAgentTask(
       permissionMode,
       attachments: payload.attachments ?? [],
     },
-  });
+  }, payload.submission);
   return { ok: true, chat: conversation };
 }

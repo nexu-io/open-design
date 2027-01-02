@@ -6,8 +6,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { buildCapabilityPrompt } from '../../../shared/capability-registry';
 import type { GenerationJob } from '../../../shared/gateway';
 import { assetRequest } from '../motion/assetClient';
+import { bindChatAccount, generationSubmission } from '../motion/chatOwner';
 import { gatewayRequest } from '../motion/gatewayClient';
-import { clearPrivateSwrCache } from '../motion/swrCache';
+import { beginPrivateOwnerVerification, clearPrivateSwrCache, setPrivateSwrIdentity } from '../motion/swrCache';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { mediaAgentInstructions, mediaThreadSummary, useMediaThreads, navigateMedia, type MediaTool } from '../composer/mediaThreads';
 import MediaConversation, { mediaColumns } from './MediaConversation';
@@ -56,6 +57,102 @@ afterEach(async () => {
   writeStorage('local', 'od.media.threads.v1/test/ws-1', null);
   writeStorage('local', 'od.media.threads.v1/test/', null);
   vi.clearAllMocks();
+});
+
+it('keeps the Generate again click owner while preparing the retry', async () => {
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, [job('original', 'failed')], tool));
+  const bind = (userId: string) => bindChatAccount({
+    state: 'signed-in', userId, activeWorkspace: { id: 'shared' },
+  } as Parameters<typeof bindChatAccount>[0]);
+  setCachedCloudDisklessMode(true);
+  bind('first');
+  try {
+    vi.mocked(assetRequest).mockResolvedValueOnce({ job: job('retry') });
+    const retry = Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Generate again')!;
+    await act(async () => {
+      retry.click();
+      bind('second');
+    });
+    expect(assetRequest).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      action: 'generate', [generationSubmission]: expect.objectContaining({ binding: { owner: { user: 'first', workspace: 'shared' } } }),
+    }), 'design');
+  } finally { bindChatAccount(null); }
+});
+
+it('blocks media retries and thread edits until the owner is verified', async () => {
+  const owner = { userId: 'test', workspaceId: 'ws-1' };
+  setPrivateSwrIdentity(owner);
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, [job('original', 'failed')], tool));
+  const retry = Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Generate again')!;
+  await act(async () => {
+    beginPrivateOwnerVerification();
+    retry.click();
+    media.rename('original', 'Private title');
+    media.append('original', [job('late')], tool);
+    media.remove('original');
+  });
+  expect(assetRequest).not.toHaveBeenCalled();
+  expect(media.threads).toEqual([]);
+  await act(async () => { setPrivateSwrIdentity(owner); });
+  expect(media.active?.title).toBeUndefined();
+  expect(media.active?.turns).toHaveLength(1);
+  expect(assetRequest).not.toHaveBeenCalled();
+  vi.mocked(assetRequest).mockResolvedValueOnce({ job: job('fresh') });
+  await act(async () => retry.click());
+  expect(media.active?.turns[1].ids).toEqual(['fresh']);
+});
+
+it('does not send queued thread changes under an unverified session', async () => {
+  const owner = { userId: 'test', workspaceId: 'ws-1' };
+  setPrivateSwrIdentity(owner);
+  setCachedCloudDisklessMode(true);
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, [job('original', 'completed')], tool));
+  vi.mocked(gatewayRequest).mockClear();
+  await act(async () => {
+    media.append(undefined, [job('queued', 'completed')], tool, { navigate: false });
+    media.remove('original');
+    beginPrivateOwnerVerification();
+  });
+  expect(gatewayRequest).not.toHaveBeenCalled();
+  await act(async () => { setPrivateSwrIdentity(owner); });
+  expect(media.threads.some(thread => thread.id === 'original')).toBe(true);
+});
+
+it('reconciles Generate again once when the result arrives during verification', async () => {
+  const owner = { userId: 'test', workspaceId: 'ws-1' };
+  setPrivateSwrIdentity(owner);
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, [job('original', 'failed')], tool));
+  const result = Promise.withResolvers<unknown>();
+  vi.mocked(assetRequest).mockReturnValueOnce(result.promise);
+  const retry = Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Generate again')!;
+  await act(async () => retry.click());
+  expect(assetRequest).toHaveBeenCalledOnce();
+  await act(async () => beginPrivateOwnerVerification());
+  await act(async () => result.resolve({ job: job('retry') }));
+  expect(media.active?.turns).toHaveLength(1);
+  await act(async () => { setPrivateSwrIdentity(owner); });
+  expect(media.active?.turns.map(turn => turn.ids)).toEqual([['original'], ['retry']]);
+  expect(assetRequest).toHaveBeenCalledOnce();
+  expect(retry.disabled).toBe(false);
+});
+
+it('drops a Generate again request if verification starts during preparation', async () => {
+  const owner = { userId: 'test', workspaceId: 'ws-1' };
+  setPrivateSwrIdentity(owner);
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, [job('original', 'failed')], tool));
+  const retry = Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Generate again')!;
+  await act(async () => {
+    retry.click();
+    beginPrivateOwnerVerification();
+    setPrivateSwrIdentity(owner);
+  });
+  expect(assetRequest).not.toHaveBeenCalled();
+  expect(retry.disabled).toBe(false);
 });
 
 it('fits landscape pairs and up to four square or portrait results', () => {
@@ -315,6 +412,53 @@ it('unwraps feature preset directions and restores capability options on Edit ag
   expect(host.querySelector<HTMLElement>('[data-editor]')?.dataset.capabilityOptions).toBe(
     JSON.stringify({ shots: '4', style: 'match' }),
   );
+});
+
+it.each([2, 3, 4])('keeps all %i acknowledged downloads when a poll predates the resumed batch', async count => {
+  setCachedCloudDisklessMode(true);
+  const batch = Array.from({ length: count }, (_, i) => job('image-' + i, 'completed'));
+  const ids = batch.map(item => item.id);
+  const thread = (ids: string[]) => ({ id: ids[0], turns: [{ ...tool, ids }] });
+  const poll = Promise.withResolvers<unknown>();
+  vi.mocked(gatewayRequest)
+    .mockResolvedValueOnce({ thread: thread(ids.slice(0, 1)) })
+    .mockReturnValueOnce(poll.promise)
+    .mockResolvedValueOnce({ thread: thread(ids) });
+  vi.mocked(assetRequest).mockResolvedValueOnce({ jobs: batch.slice(0, 1) });
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, batch.slice(0, 1), tool));
+  const refresh = media.refresh();
+  await act(async () => media.append(undefined, batch.slice(1), { ...tool, previousIds: [ids[0]] }));
+  expect(media.hasPendingCloudSync()).toBe(false);
+  expect(host.querySelectorAll('.mc-result > a[download]')).toHaveLength(count);
+  await act(async () => {
+    poll.resolve({ threads: [thread(ids.slice(0, 1))] });
+    await refresh;
+  });
+  expect(host.querySelectorAll('.mc-result > a[download]')).toHaveLength(count);
+  expect(media.active?.turns).toEqual(thread(ids).turns);
+});
+
+it.each(['rename', 'pin'])('keeps all acknowledged downloads after a delayed %s', async action => {
+  setCachedCloudDisklessMode(true);
+  const batch = ['a', 'b', 'c', 'd'].map(id => job(id, 'completed'));
+  const initial = { id: 'a', turns: [{ ...tool, ids: ['a', 'b'] }] };
+  const resumed = { id: 'a', turns: [{ ...tool, ids: ['a', 'b', 'c', 'd'] }] };
+  const patch = Promise.withResolvers<unknown>();
+  vi.mocked(gatewayRequest)
+    .mockResolvedValueOnce({ thread: initial })
+    .mockReturnValueOnce(patch.promise)
+    .mockResolvedValueOnce({ thread: resumed });
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, batch.slice(0, 2), tool));
+  await act(async () => action === 'rename' ? media.rename('a', 'New title') : media.togglePin('a', true));
+  await act(async () => media.append(undefined, batch.slice(2), { ...tool, previousIds: ['a', 'b'] }));
+  expect(media.hasPendingCloudSync()).toBe(false);
+  expect(host.querySelectorAll('.mc-result > a[download]')).toHaveLength(4);
+  const changes = action === 'rename' ? { title: 'New title' } : { pinned: true };
+  await act(async () => patch.resolve({ thread: { ...initial, ...changes } }));
+  expect(host.querySelectorAll('.mc-result > a[download]')).toHaveLength(4);
+  expect(media.active).toMatchObject({ ...resumed, ...changes });
 });
 
 it('records background jobs without navigating away when navigate is false and recovers from transient cloud POST/DELETE/deep-link failures', async () => {

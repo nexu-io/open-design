@@ -1,3 +1,5 @@
+import { useGenerationSubmit, usePrivateDraftReady } from './useStudioDraftBoundary';
+import { GenerationAccountRetry } from './GenerationAccountRetry';
 import { RemixIcon } from '../icons/RemixIcons';
 import { DockableModeComposer } from '../composer/DockableModeComposer';
 import { HomeMediaPrompt } from '../composer/HomeMediaPrompt';
@@ -6,10 +8,10 @@ import { useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import { trackedDraftField } from '../utils/desktopDrafts';
 import { applySubmittedDraft } from './useComposerGrant';
 import { CloudEmptyModelsNotice, isCloudEmptyCatalog, isUnifiedCloudGateway } from './ProviderSetupNotice';
-import { upgradePlan, useAccountSummary } from './AccountSettings';
+import { upgradePlan } from './AccountSettings';
 import { openEntitlementModal, useCloudWebMode } from './entitlementModalBus';
 import { clearGuestStudioAutoSubmit, savePersistedStudioDraft } from './authRecoveryStore';
-import { useGuestStudioAutoSubmit, useGuestStudioSignIn } from './useGuestStudioSignIn';
+import { useStudioGeneration, trackStudioResume, useGuestStudioAutoSubmit, useGuestStudioSignIn } from './useGuestStudioSignIn';
 import { StudioFreeGateCard } from './monetization/StudioFreeGateCard';
 import { needsUnifiedCloudMediaUpgrade } from './imageMenuModels';
 import { getStudioRandomInspirations, pickNextRandomInspiration, resolvePromptStarterStudio } from '../super-agent/studioPromptStarters';
@@ -32,16 +34,18 @@ import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
 import { chosenParameterKeys, withCapabilityChoice } from './studioDraftChoices';
 import type { AssetDraft } from './AssetComposer';
+import type { ChatSubmission } from '../../../shared/chat-submission';
+import { captureChatSubmission, generationSubmission } from './chatOwner';
 import { requestStudioGeneration } from './studioAssetGeneration';
 import type { StudioCreation } from './CreativeWorkspace';
 import { GenerationModelPickers, CreationModelPicker } from './GenerationModelPickers';
 import { emptyParameters, requestParameters, type ParameterDraft } from './GenerationParameters';
 import { setPendingAttribution } from './entitlementAttribution';
-import { handleMonetizationGateError } from './monetization/monetizationGateBus';
+import { openBalanceGate, handleMonetizationGateError } from './monetization/monetizationGateBus';
 import { openModelPickerPricing } from './ModelPickerMenu';
 import * as tracking from './pageTracking';
 import { send } from './reporting';
-import { trackV2ElementClicked, trackV2ElementViewed, trackV2ElementViewedWithEntryId } from './trackingV2';
+import { trackV2ElementClicked, trackV2ElementViewedWithEntryId } from './trackingV2';
 import { normalizeHookId, sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
 import { SoundAdvancedParameters, SoundParameters, soundParameterSummary } from './SoundParameters';
 import {
@@ -58,7 +62,6 @@ import { useWorkspaceChrome } from './WorkspaceFrame';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { RiLoader4Line, RiSettings3Line, RiSparklingFill } from 'open-design-ui/icons';
 
-import { getPrivateCacheEpoch } from './swrCache';
 import { INPUT_LABEL, INPUT_PLACEHOLDER, SUBMIT_LABEL, resolveSoundModels } from './soundComposerOptions';
 import { SoundPromptMeta } from './SoundPromptMeta';
 export { resolveSoundModels } from './soundComposerOptions';
@@ -119,17 +122,14 @@ export function SoundComposer({
   const minReferences = activeCapability?.input.minReferences ?? 0;
   const maxReferences = activeCapability?.input.maxReferences ?? 0;
   const promptRequired = activeCapability ? activeCapability.input.promptRequired : true;
-  const [busy, setBusy] = useState(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
+  const { busy, setBusy, mounted, submitRef, beginGeneration } = useGenerationSubmit(Boolean(home));
 
   const cloudWeb = useCloudWebMode();
+  const draftReady = usePrivateDraftReady(cloudWeb, draft.privateEpoch);
   const knownCloudGuest = useIsKnownCloudGuest();
-  const { account } = useAccountSummary({ eager: cloudWeb });
-  const cloudGuestSubmit = cloudWeb && (knownCloudGuest || studio.guestPreview || account?.state === 'signed-out');
+  const generation = useStudioGeneration(cloudWeb, 'audio');
+  const { account } = generation;
+  const cloudGuestSubmit = cloudWeb && (knownCloudGuest || studio.guestPreview || generation.account?.state === 'signed-out');
   const unifiedCloudOnly = isUnifiedCloudGateway(gateway?.status.providers);
   const cloudProvider = unifiedCloudOnly ? gateway?.status.providers[0] : undefined;
   const cloudMediaLocked = needsUnifiedCloudMediaUpgrade(gateway?.status.providers);
@@ -219,17 +219,19 @@ export function SoundComposer({
   const promptTooLong = draft.prompt.length > promptMaxLength;
   const promptReady = Boolean(draft.prompt.trim()) || !promptRequired;
   const referencesReady = draft.references.length >= minReferences && (maxReferences === 0 || draft.references.length <= maxReferences);
-  const canSubmit = !busy && (!home || (promptReady && referencesReady && !promptTooLong)) && (cloudGuestSubmit || Boolean(selected && !accountNotIncluded && promptReady && referencesReady));
+  const canSubmit = draftReady && !busy && (cloudGuestSubmit || !generation.blocked) && (!home || (promptReady && referencesReady && !promptTooLong)) && (cloudGuestSubmit || Boolean(selected && !accountNotIncluded && promptReady && referencesReady));
 
   const cjkLocale = locale === 'zh-CN' || locale === 'ja';
   const tags = tabId === 'sfx' ? SOUND_SFX_TAGS : SOUND_MUSIC_TAGS;
   const showStarterChips = effectiveTab === 'music' || effectiveTab === 'sfx' || effectiveTab === 'speech';
 
-  const submitRef = useRef<(autoRetry?: boolean) => Promise<void>>(async () => {});
-  const submit = async (autoRetry = false) => {
+  const submit = async (autoRetry?: { submission?: ChatSubmission }, resumed = false): Promise<void> => {
+    if (!draftReady || generation.blocked) return;
     if (!selected || accountNotIncluded || !promptReady || promptTooLong || !referencesReady || busy) return;
-    setBusy(true);
-    const submitEpoch = getPrivateCacheEpoch();
+    const submission = autoRetry ? autoRetry.submission : generation.submission ?? captureChatSubmission();
+    const started = beginGeneration(submission, Boolean(autoRetry));
+    if (!started) return;
+    const { isCurrent, ownerUnknown, waitForOwner, onRecovered, draftEpoch, finish } = started;
     // Keep sources for other audio tools without sending unsupported inputs.
     const references = home && maxReferences === 0 ? [] : draft.references;
     const studioContext = { studio: studio.destination.studio.id, scene: effectiveTab, model: selected.id, ...(activeCapability ? { capabilityId: activeCapability.id } : {}) };
@@ -253,7 +255,8 @@ export function SoundComposer({
         ? buildCapabilityPrompt(activeCapability.id, draft.prompt, effectiveCapabilityOptions, runtimeCapabilities) || activeCapability.title
         : draft.prompt;
       const result = await requestStudioGeneration(studio, {
-        action: 'generate',
+        ...(submission ? { [generationSubmission]: submission } : {}),
+        action: 'generate', draftEpoch,
         requestId: crypto.randomUUID(),
         modality: 'audio',
         prompt: submittedPrompt,
@@ -264,22 +267,23 @@ export function SoundComposer({
         ...(Object.keys(effectiveCapabilityOptions).length ? { capabilityOptions: effectiveCapabilityOptions } : {}),
         references: references.map(item => item.reference),
       });
-      if (getPrivateCacheEpoch() === submitEpoch) {
-        // Deliver even when hidden inside React <Activity> so mode switching never drops accepted jobs.
-        const accepted = result.job.state !== 'failed' && result.job.state !== 'cancelled';
-        const clearHomeMedia = Boolean(studio?.homeMediaControls && accepted);
-        setDraft(current => applySubmittedDraft(
-          current,
-          draft,
-          { model: selected.id, parameters: submitParams },
-          clearHomeMedia,
-          clearHomeMedia,
-        ));
-        if (studio?.homeMediaControls?.onJobs) onCreated(result.job, draft);
-        else onCreated(result.job);
-      }
+      await waitForOwner();
+      if (!isCurrent()) return;
+      // Deliver even when hidden inside React <Activity> so mode switching never drops accepted jobs.
+      const accepted = result.job.state !== 'failed' && result.job.state !== 'cancelled';
+      const clearHomeMedia = Boolean(studio?.homeMediaControls && accepted);
+      setDraft(current => applySubmittedDraft(
+        current,
+        draft,
+        { model: selected.id, parameters: submitParams },
+        clearHomeMedia,
+        clearHomeMedia,
+      ));
+      if (studio?.homeMediaControls?.onJobs) onCreated(result.job, draft);
+      else onCreated(result.job);
       tracking.reportAssetGenerationSubmit('audio', 'success', references.length, false, studioContext);
     } catch (error) {
+      if (!isCurrent() && !ownerUnknown()) return;
       tracking.reportAssetGenerationSubmit('audio', 'failure', references.length, false, studioContext);
       if (autoRetry) throw error;
       const gate = handleMonetizationGateError(
@@ -289,30 +293,24 @@ export function SoundComposer({
           studioId,
           modality: 'audio',
           provider: selected.provider,
-          onRecovered: () => {
-            if (!mounted.current) return;
-            return submitRef.current(true);
-          },
+          onRecovered: resumed ? undefined : onRecovered,
         },
         { openModal: mounted.current },
       );
       if (!gate && mounted.current) onError((error as Error).message);
     } finally {
-      setBusy(false);
+      finish();
     }
   };
   submitRef.current = submit;
   const soundDraftKey = studio.draftKey ?? `sound/${effectiveTab}`;
   useGuestStudioAutoSubmit({
     draftKey: soundDraftKey, snapshot: JSON.stringify([draft, effectiveTab, modelId]),
-    ready: Boolean(active && !cloudGuestSubmit && canSubmit && selected),
+    ready: Boolean(active && !generation.blocked && !cloudGuestSubmit && !cloudUpgradeNeeded && canSubmit && selected),
     modelId: selected?.id,
-    onTrack: (key, selectedId) => {
-      trackV2ElementViewed({
-        page: 'studio', scene: 'audio', area: 'onboarding', element: 'handoff', hook_id: 'onboarding_signin',
-      }, { ...v2SoundCtx, viewKey: `guest_sound_autosubmit:${key}:${selectedId}` });
-    },
-    onSubmit: () => submitRef.current(),
+    onTrack: trackStudioResume('sound', { page: 'studio', scene: 'audio' }, v2SoundCtx),
+    onSubmit: () => generation.resume(accountBalanceLow,
+      () => openBalanceGate({ reason: 'insufficient_balance', pageName: 'creative_studio', studioId, modality: 'audio' }), resumed => submit(undefined, resumed)),
   });
   const { signInInFlightRef, runGuestSignIn } = useGuestStudioSignIn({
     active, isGuest: cloudGuestSubmit, draftKey: soundDraftKey, cloudWeb, mountedRef: mounted,
@@ -917,6 +915,7 @@ export function SoundComposer({
         {sourceControls}
         {!hasPicker && modelPicker}
         {notices}
+        {active && !cloudGuestSubmit && generation.retryAccount && <GenerationAccountRetry refresh={generation.retryAccount} />}
         {entitlementGate}
         <DockableModeComposer home scrollRef={home.scrollRef} templateRevision={0}
           preview={draft.prompt.trim() || promptInput.placeholder}
@@ -976,6 +975,7 @@ export function SoundComposer({
       </div>
 
       <div className="om-creation-submit om-sound-submit">
+        {active && !cloudGuestSubmit && generation.retryAccount && <GenerationAccountRetry refresh={generation.retryAccount} />}
         {entitlementGate}
         <Button
           type="button"

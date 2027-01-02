@@ -141,18 +141,19 @@ export function StepCapabilityBar({
 
   const userSelectedModelRef = useRef(false);
 
+  const quickSource = useRef({ stepId: step.id, defaultModality, modality });
   useEffect(() => {
+    const previous = quickSource.current;
+    quickSource.current = { stepId: step.id, defaultModality, modality };
+    if (previous.modality !== modality) userSelectedModelRef.current = false;
+    if (previous.stepId === step.id && previous.defaultModality === defaultModality) return;
     setQuickOpen(false);
     setModality(defaultModality);
     setRefIds([]);
     setPromptTouched(false);
     setProviderUnavailable(false);
     userSelectedModelRef.current = false;
-  }, [step.id, defaultModality]);
-
-  useEffect(() => {
-    userSelectedModelRef.current = false;
-  }, [step.id, modality]);
+  }, [step.id, defaultModality, modality]);
 
   useEffect(() => {
     if (!promptTouched) {
@@ -183,10 +184,11 @@ export function StepCapabilityBar({
     open: modelMenuOpen,
   });
   useEffect(() => {
+    if (!catalog) return;
     if (!userSelectedModelRef.current || !availableModels.some(m => m.id === selectedModelId)) {
       setSelectedModelId(defaultModelId);
     }
-  }, [availableModels, selectedModelId, defaultModelId]);
+  }, [catalog, availableModels, selectedModelId, defaultModelId]);
 
   useEffect(() => {
     if (availableModels.length > 0) {

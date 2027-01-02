@@ -1,3 +1,4 @@
+import { usePoolOwner, usePoolUpload } from './poolUploadScope';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
@@ -16,10 +17,10 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { designClient } from '../design/designClient';
 import type { useToast } from '../hooks/useToast';
 import { assetUploadFormatsHint, assetUploadMessage, recordAssetUploadFailure, type AssetUploadSummary } from '../i18n/assetUploadMessages';
+import { isVerifyingPrivateOwner } from '../motion/swrCache';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { AssetPicker } from '../motion/AssetBrowser';
-import { uploadLibraryAsset } from '../motion/assetClient';
 import { useOptionalWorkspaceChrome } from '../motion/WorkspaceChromeContext';
 import { downloadText } from './scenarioClient';
 import { PoolItemPreviewDialog, PoolThumb, resolvePoolTextContent } from './PoolItemPreview';
@@ -136,7 +137,12 @@ function usePoolLayoutMode(): LayoutMode {
   return mode;
 }
 
-export function AssetPoolPanel({
+export function AssetPoolPanel(props: AssetPoolPanelProps) {
+  const owner = usePoolOwner();
+  return <PoolPanel key={owner} {...props} />;
+}
+
+function PoolPanel({
   scenario,
   run,
   currentStep,
@@ -172,6 +178,7 @@ export function AssetPoolPanel({
   const [pickFilters, setPickFilters] = useState(EMPTY_POOL_FILTERS);
   const { kind: kindFilter, steps: stepFilters } = pickRequest ? pickFilters : browseFilters;
   const setFilters = pickRequest ? setPickFilters : setBrowseFilters;
+  const { capture, isCurrent } = usePoolUpload();
   const [uploading, setUploading] = useState(false);
   const [importingProjects, setImportingProjects] = useState(false);
   const [fileDragActive, setFileDragActive] = useState(false);
@@ -341,15 +348,20 @@ export function AssetPoolPanel({
     ): Promise<string[]> => {
       const ids: string[] = [];
       for (let i = 0; i < entries.length; i += MAX_POOL_ADD_BATCH) {
+        if (!isCurrent()) return ids;
         const chunk = entries.slice(i, i + MAX_POOL_ADD_BATCH);
         const added = await onAddItems(chunk);
         ids.push(...added);
       }
       return ids;
     },
-    [onAddItems],
+    [isCurrent, onAddItems],
   );
 
+  // A cold upload can confirm its owner before the pool write. Use the confirmed writer
+  // only after the original selection has passed its ownership check.
+  const addUploaded = useRef(addItemsBatched);
+  addUploaded.current = addItemsBatched;
   const uploadFilesToPool = async (files: File[]) => {
     if (uploading || files.length === 0) return;
 
@@ -358,9 +370,11 @@ export function AssetPoolPanel({
       const toAdd: { ref: PoolRef; label: string; stepId: null; source: 'upload' }[] = [];
       const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
 
+      const scope = capture();
       for (const file of files) {
         try {
-          const uploaded = await uploadLibraryAsset(file);
+          const uploaded = await scope.upload(file);
+          if (!uploaded) return;
           toAdd.push({
             ref: {
               type: 'asset',
@@ -375,9 +389,11 @@ export function AssetPoolPanel({
           recordAssetUploadFailure(summary, file, error);
         }
       }
+      if (!scope.isCurrent()) return;
 
       if (toAdd.length > 0) {
-        await addItemsBatched(toAdd);
+        await addUploaded.current(toAdd);
+        if (!scope.isCurrent()) return;
         summary.uploaded = toAdd.length;
       }
       if (summary.failed || summary.unknown) {
@@ -390,7 +406,7 @@ export function AssetPoolPanel({
         );
       }
     } catch (err) {
-      if (!isScenarioConflictError(err)) {
+      if (isCurrent() && !isScenarioConflictError(err)) {
         toast.showToast(
           err instanceof Error ? err.message : t('Could not add uploaded files'),
           'error',
@@ -426,6 +442,7 @@ export function AssetPoolPanel({
           source: 'workspace',
         })),
       );
+      if (!isCurrent()) return;
       setAssetPickerOpen(false);
       toast.showToast(
         picked.length === 1
@@ -435,7 +452,7 @@ export function AssetPoolPanel({
         'feedback',
       );
     } catch (err) {
-      if (!isScenarioConflictError(err)) {
+      if (isCurrent() && !isScenarioConflictError(err)) {
         toast.showToast(
           err instanceof Error ? err.message : t('Could not add asset'),
           'error',
@@ -464,6 +481,7 @@ export function AssetPoolPanel({
           source: 'workspace',
         })),
       );
+      if (!isCurrent()) return;
       setDesignPickerOpen(false);
       toast.showToast(
         projects.length === 1
@@ -473,7 +491,7 @@ export function AssetPoolPanel({
         'feedback',
       );
     } catch (err) {
-      if (!isScenarioConflictError(err)) {
+      if (isCurrent() && !isScenarioConflictError(err)) {
         toast.showToast(
           err instanceof Error ? err.message : t('Could not add Design project'),
           'error',
@@ -501,6 +519,7 @@ export function AssetPoolPanel({
           source: 'workspace',
         })),
       );
+      if (!isCurrent()) return;
       setMotionPickerOpen(false);
       toast.showToast(
         projects.length === 1
@@ -510,7 +529,7 @@ export function AssetPoolPanel({
         'feedback',
       );
     } catch (err) {
-      if (!isScenarioConflictError(err)) {
+      if (isCurrent() && !isScenarioConflictError(err)) {
         toast.showToast(
           err instanceof Error ? err.message : t('Could not add Motion project'),
           'error',
@@ -627,6 +646,7 @@ export function AssetPoolPanel({
       skipRenameBlurRef.current = false;
       return;
     }
+    if (isVerifyingPrivateOwner()) return;
     const trimmed = renameDraft.trim();
     setRenamingId(null);
     if (!trimmed || trimmed === item.label) return;
@@ -793,19 +813,19 @@ export function AssetPoolPanel({
             </MenuItem>
             <MenuItem
               icon={<RiFolderOpenLine size={14} />}
-              onClick={() => setAssetPickerOpen(true)}
+              onClick={() => setAssetPickerOpen(isCurrent())}
             >
               {t('Import from workspace…')}
             </MenuItem>
             <MenuItem
               icon={<RiLayoutLine size={14} />}
-              onClick={() => setDesignPickerOpen(true)}
+              onClick={() => setDesignPickerOpen(isCurrent())}
             >
               {t('Import Design pages…')}
             </MenuItem>
             <MenuItem
               icon={<RiMovieLine size={14} />}
-              onClick={() => setMotionPickerOpen(true)}
+              onClick={() => setMotionPickerOpen(isCurrent())}
             >
               {t('Import Motion projects…')}
             </MenuItem>
@@ -1288,7 +1308,7 @@ export function AssetPoolPanel({
                 size="xs"
                 type="button"
                 icon={<RiFolderOpenLine size={14} />}
-                onClick={() => setAssetPickerOpen(true)}
+                onClick={() => setAssetPickerOpen(isCurrent())}
               >
                 {t('Pick from workspace')}
               </Button>

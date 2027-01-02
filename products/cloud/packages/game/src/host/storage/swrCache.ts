@@ -43,6 +43,9 @@ export function installCache(account: GameHost["account"], signal: AbortSignal) 
   }, { once: true });
 }
 
+// Game receives the resolved owner directly from the shell, without Studio's verification phase.
+export const isVerifyingPrivateOwner = () => false;
+export const waitForPrivateOwnerVerification = () => Promise.resolve();
 export const getPrivateAccountLeaveEpoch = () => accountLeaveEpoch;
 export const getPrivateCacheEpoch = () => epoch;
 // Mounted cache invalidation only happens on owner changes and mount boundaries.
@@ -50,6 +53,7 @@ export const getPrivateStorageEpoch = getPrivateCacheEpoch;
 export const isCurrentPrivateStorageEpoch = (captured: number) => captured === epoch;
 export const getPrivateSwrIdentity = () => storageOwner(getGameHost().account);
 export const subscribePrivateAccountChanged = (listener: () => void) => getGameHost().account.subscribe(listener);
+export const subscribePrivateSwrIdentity = subscribePrivateAccountChanged;
 
 export function subscribePrivateCacheInvalidation(listener: () => void) {
   return subscribePrivateStorageInvalidation(() => listener());

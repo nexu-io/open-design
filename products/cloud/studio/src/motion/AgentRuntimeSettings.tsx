@@ -14,6 +14,7 @@ import { Select } from '../components/ui/Select';
 import type { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
+import { useOneTimeCredential } from './useOneTimeCredential';
 import { AgentAutomationCard } from './AgentAutomationCard';
 import { AgentMcpTokensCard } from './AgentMcpTokensCard';
 import { SettingsError, SettingsLoading } from './settingsPrimitives';
@@ -22,6 +23,7 @@ import {
   createBridgeToken,
   deleteAgentService,
   inspectBridgeAgent,
+  notifyRuntimesChanged,
   revokeBridgeToken,
   setDefaultRuntime,
   testAgentService,
@@ -45,7 +47,7 @@ export function AgentRuntimeSettings({
   const { t } = useI18n();
   const [machineLabel, setMachineLabel] = useState('');
   const [generating, setGenerating] = useState(false);
-  const [bundle, setBundle] = useState<BridgeSetupBundle | null>(null);
+  const [bundle, setBundle, isCurrent] = useOneTimeCredential<BridgeSetupBundle>();
   const [scriptTab, setScriptTab] = useState<ScriptTab>('curl');
   const [copiedCommand, setCopiedCommand] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -91,11 +93,14 @@ export function AgentRuntimeSettings({
     setGenerating(true);
     try {
       const next = await createBridgeToken(machineLabel.trim() || undefined);
+      if (!isCurrent()) return;
+      notifyRuntimesChanged();
       setBundle(next);
       setMachineLabel('');
       showToast(t('Command ready. Copy and run it in Terminal.'), 'info');
       onRefresh();
     } catch (err) {
+      if (!isCurrent()) return;
       showToast(err instanceof Error ? err.message : t('Could not generate connect command'), 'error');
     } finally {
       setGenerating(false);

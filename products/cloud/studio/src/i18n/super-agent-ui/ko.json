@@ -895,6 +895,7 @@
   "Queue message": "대기열에 추가",
   "Queued message updated": "대기 중인 메시지를 업데이트했습니다",
   "Queued for next turn": "대기열에 추가됨 (현재 작업 완료 후 실행)",
+  "This message is no longer queued. Your edits are in the composer. Nothing was sent.": "이 메시지는 더 이상 대기열에 없습니다. 수정한 내용은 입력란에 남아 있으며 전송되지 않았습니다.",
   "Could not update queued message": "대기 중인 메시지를 업데이트할 수 없습니다",
   "Could not delete queued message": "대기 중인 메시지를 삭제할 수 없습니다",
   "Could not send queued message": "대기 중인 메시지를 보낼 수 없습니다",

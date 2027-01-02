@@ -1,4 +1,5 @@
-import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, subscribePrivateStorageInvalidation } from '../motion/swrCache';
+import { captureChatResponseScope } from '../utils/chatResponseScope';
+import { isVerifyingPrivateOwner, subscribePrivateStorageInvalidation } from '../motion/swrCache';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
@@ -8,10 +9,12 @@ import { buildScenarioRunProgress, type ScenarioLifecycleStatus, type ScenarioSt
 import { FieldInput } from '../components/ui/FormField';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem } from '../components/ui/Menu';
 import type { useToast } from '../hooks/useToast';
+import { captureChatSubmission } from '../motion/chatOwner';
+import { usePoolUpload } from './poolUploadScope';
+import { useBriefConflict } from './briefConflict';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { useUnsentContent } from '../motion/unsentContent';
-import { uploadLibraryAsset } from '../motion/assetClient';
 import { prepareReferenceImage, ReferenceImageError } from '../motion/compressReferenceImage';
 import { assetUploadMessage, recordAssetUploadFailure, type AssetUploadSummary } from '../i18n/assetUploadMessages';
 import { mediaEditorDestination, type StudioDestination } from '../motion/creativeStudios';
@@ -80,7 +83,7 @@ export type ScenarioStudioViewProps = {
   onOpenDesignProject(id: string): void; onOpenMotionProject(id: string): Promise<boolean>;
   onOpenStudioScene?(target: StudioDestination, prompt: string): void;
   onCopyAgentPrompt(customPrompt?: string): Promise<boolean>;
-  onRunInSuperAgent?(idea?: string): Promise<{ chatId: string; runId: string | null } | null>;
+  onRunInSuperAgent?(idea?: string, submission?: ReturnType<typeof captureChatSubmission>): Promise<{ chatId: string; runId: string | null } | null>;
   onOpenAgentChat?(chatId: string): void;
   onExportBundle(options?: PoolExportOptions): Promise<ScenarioBundleReceipt | null>;
   onDownloadBundle?(): Promise<void>; exportState?: ScenarioStudioExportState | null; exportingBundle: boolean;
@@ -158,10 +161,11 @@ export function ScenarioStudioView({
   const usesProduct = studioUsesProduct(briefFieldIds);
   const urlSamples = quickUrlSamples[scenario.id] ?? [];
 
-  const productFor = (brief: Record<string, string | string[]> | undefined) => findStudioProduct(briefText(brief, 'productName'));
+  const { capture, sameWorkspace } = usePoolUpload();
+  const productFor = (brief: Record<string, string | string[]> | undefined) => sameWorkspace ? findStudioProduct(briefText(brief, 'productName')) : null;
   const [product, setProduct] = useState<StudioProduct | null>(() => usesProduct ? productFor(run?.brief) : null);
   useEffect(() => subscribePrivateStorageInvalidation(() => setProduct(null)), []);
-  useLibraryProduct(usesProduct ? briefText(run?.brief, 'productName') : '', match => setProduct(current => current ?? match));
+  useLibraryProduct(usesProduct && sameWorkspace ? briefText(run?.brief, 'productName') : '', match => setProduct(current => current ?? match));
 
   const fieldIds = useMemo(() => scenario.briefFields.map(field => field.id), [scenario]);
   const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fieldIds.map(id => [id, briefText(run?.brief, id)])));
@@ -421,30 +425,42 @@ export function ScenarioStudioView({
   }, [runBrief]);
 
   const pendingSave = useRef<Promise<boolean> | null>(null);
-  const flush = useCallback((): Promise<boolean> => {
+  const conflict = useBriefConflict(run, dirty);
+  // An explicit action reports a conflict once. Repeating the action then keeps the local text.
+  const flush = useCallback((explicit = false): Promise<boolean> => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     if (pendingSave.current) return pendingSave.current.then(ok => (ok && dirty.current.size ? flushRef.current() : ok));
     if (!dirty.current.size) return Promise.resolve(true);
     const save = async () => {
+      let patch: Record<string, string> = {};
       try {
         while (dirty.current.size) {
-          const patch = Object.fromEntries([...dirty.current].map(id => [id, latest.current[id] ?? '']));
-          await api.mutate('studio-brief', 'update_brief', { brief: patch });
-          for (const id of Object.keys(patch)) if (latest.current[id] === patch[id]) dirty.current.delete(id);
+          const { ids, request } = conflict.next(latest.current, explicit);
+          if (!ids.length) break;
+          patch = Object.fromEntries(ids.map(id => [id, latest.current[id] ?? '']));
+          if (!request) conflict.sending(patch);
+          const result = await api.mutate('studio-brief', 'update_brief', { brief: patch, ...request });
+          for (const id of ids) if (latest.current[id] === patch[id]) dirty.current.delete(id);
+          conflict.saved(patch, result?.run);
         }
         setSaveState('saved');
         return true;
-      } catch {
+      } catch (error) {
+        conflict.failed(patch, error);
         setSaveState('error');
         return false;
       }
     };
     pendingSave.current = save().finally(() => { pendingSave.current = null; });
     return pendingSave.current;
-  }, [api]);
+  }, [api, conflict]);
 
   const flushRef = useRef(flush);
   flushRef.current = flush;
+  const autosave = useCallback(() => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (!conflict.waiting) void flushRef.current();
+  }, [conflict]);
   useEffect(() => {
     onRegisterFlush?.(async () => {
       if (urlEdited.current && rawUrlRef.current.trim() !== (latest.current.pageUrl ?? '')) {
@@ -456,18 +472,33 @@ export function ScenarioStudioView({
     });
     return () => onRegisterFlush?.(null);
   }, [onRegisterFlush, t, toast]);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); if (dirty.current.size) void flushRef.current(); }, []);
+  useEffect(() => {
+    if (dirty.current.size) {
+      timer.current = setTimeout(autosave, AUTOSAVE_DELAY_MS);
+    }
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+      if (!isVerifyingPrivateOwner()) autosave();
+    };
+  }, [autosave]);
+  // After a conflict, the refreshed run shows which edits can still be saved.
+  const revision = run?.revision;
+  useEffect(() => {
+    if (dirty.current.size && !timer.current && !conflict.waiting) timer.current = setTimeout(autosave, AUTOSAVE_DELAY_MS);
+  }, [autosave, conflict, revision]);
 
   const update = (patch: Record<string, string>) => {
     setSaveState('saving');
     for (const id of Object.keys(patch)) {
       if (briefFieldIds.has(id)) dirty.current.add(id);
     }
+    conflict.edited(Object.keys(patch).filter(id => briefFieldIds.has(id)));
     const next = { ...latest.current, ...patch };
     latest.current = next;
     setValues(next);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void flush(), AUTOSAVE_DELAY_MS);
+    timer.current = setTimeout(autosave, AUTOSAVE_DELAY_MS);
   };
 
   useEffect(() => {
@@ -827,13 +858,9 @@ export function ScenarioStudioView({
     if (retryingStepId) return;
     setRetryingStepId(stepId);
     try {
-      if (onRetryStep) {
-        await onRetryStep(stepId, iteration);
-      } else if (onOpenStepInManual) {
-        onOpenStepInManual(stepId);
-      } else if (onSwitchToManual) {
-        onSwitchToManual();
-      }
+      if (onRetryStep) await onRetryStep(stepId, iteration);
+      else if (onOpenStepInManual) onOpenStepInManual(stepId);
+      else onSwitchToManual?.();
     } finally {
       setRetryingStepId(null);
     }
@@ -859,17 +886,18 @@ export function ScenarioStudioView({
       toast.showToast(t('Fill in {field} first', { field: t('Product or source URL') }), 'error', 'feedback');
       return;
     }
+    const submission = onRunInSuperAgent && captureChatSubmission();
     setMaking(true);
     try {
       if (!(await productSyncRef.current())) return;
-      if (!(await flush())) {
+      if (!(await flush(true))) {
         toast.showToast(t('Could not save brief revision.'), 'error', 'feedback');
         return;
       }
       if (onRunInSuperAgent) {
-        const storageEpoch = getPrivateStorageEpoch();
-        const started = await onRunInSuperAgent(latest.current.idea);
-        if (started && isCurrentPrivateStorageEpoch(storageEpoch)) {
+        const scope = captureChatResponseScope(submission);
+        const started = await onRunInSuperAgent(latest.current.idea, submission);
+        if (started && scope.current()) {
           reportAdsClick('ads_workbench', 'create_asset', { sceneId: scenario.id });
           const task: AgentTask = { chatId: started.chatId, runId: started.runId, state: 'running' };
           if (!runIdRef.current || !task.runId || runIdRef.current === task.runId) {
@@ -905,6 +933,7 @@ export function ScenarioStudioView({
 
   const uploadFiles = async (files: File[]) => {
     if (!files.length) return;
+    const scope = capture();
     setUploading(true);
     try {
       await api.ensureRun();
@@ -930,7 +959,8 @@ export function ScenarioStudioView({
           }
         }
         try {
-          const asset = await uploadLibraryAsset(ready);
+          const asset = await scope.upload(ready);
+          if (!asset) return;
           uploadSummary.uploaded += 1;
           items.push({
             ref: { type: 'asset', assetId: asset.id, versionId: asset.currentVersionId },
@@ -946,6 +976,7 @@ export function ScenarioStudioView({
           }
         }
       }
+      if (!scope.isCurrent()) return;
       if (failedNames.length > 0) {
         const detail = uploadSummary.reasons.size > 0 || uploadSummary.unknown > 0
           ? assetUploadMessage(uploadSummary, t)
@@ -957,6 +988,9 @@ export function ScenarioStudioView({
       }
       reportAdsReferenceUpload(files.length, items.length);
       if (items.length) await onAddPoolItems(items);
+    } catch (error) {
+      if (!scope.isCurrent() || error instanceof DOMException && error.name === 'AbortError') return;
+      toast.showToast(t('Could not add uploaded files'), 'error', 'feedback');
     } finally {
       setUploading(false);
     }
@@ -2487,7 +2521,7 @@ export function ScenarioStudioView({
                 <div className="om-ads-save-pill om-ads-save-pill--rail" role="status" aria-live="polite" data-brief-save="error">
                   <i className="om-ads-save-dot" aria-hidden="true" />
                   <span>{isZh ? '草稿保存失败，尚未保存的修改仍保留在此页' : 'Draft save failed. Unsaved edits remain on this page.'}</span>
-                  <Button variant="plain" size="sm" onClick={() => void flush()}>{t('Retry')}</Button>
+                  <Button variant="plain" size="sm" onClick={() => void flush(true)}>{t('Retry')}</Button>
                 </div>
               )}
               {pendingSource && (

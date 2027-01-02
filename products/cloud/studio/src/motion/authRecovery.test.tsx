@@ -32,12 +32,14 @@ import {
 } from './authRecoveryStore';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
-import { safeSessionStorage } from '../utils/safeStorage';
 import { normalizeRoutePathForTelemetry, sendAuthReturnStabilitySignal } from './authReturnMonitoring';
 import { resetMotionTrackingForTests, setMotionTrackingEnabled } from './tracking';
 import { startPublishSignIn } from '../gameHostBoundary/account';
 import * as tracertClient from './tracertClient';
-import { getPrivateStorageEpoch, setPrivateSwrIdentity } from './swrCache';
+import { dispatchPrivateAccountChanged, getPrivateStorageEpoch, setPrivateSwrIdentity } from './swrCache';
+import { simulateBrowserEvent } from '../utils/motionLaneTestUtils';
+import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
+import { PRIVATE_SCOPE_STORAGE_KEY } from './privateAccountStorage';
 import { WORKSPACE_LOCATION_CHANGED } from '../utils/workspaceHistory';
 import { assetRequest } from './assetClient';
 import { AssetBrowserContent, useAssetBrowser } from './AssetBrowser';
@@ -132,6 +134,52 @@ describe('authRecovery (A01 / A03)', () => {
     });
   });
 
+  it.each(['before expiry', 'timer fires', 'late click'])('respects the stored draft deadline (%s)', async scenario => {
+    vi.useFakeTimers();
+    try {
+      const draft = saveAuthPendingDraft({ action: 'create_project', instruction: 'Saved project' });
+      const resume = vi.fn(() => true);
+      vi.setSystemTime(draft.savedAt + PENDING_DRAFT_TTL_MS - 1);
+      await act(async () => root.render(
+        <I18nProvider initialLocale="en"><AuthRecoveryNotice onResumePendingDraft={resume} /></I18nProvider>,
+      ));
+      const button = host.querySelector<HTMLButtonElement>('[data-kind="pending_draft"] button')!;
+      expect(button.textContent).toContain('Continue');
+      if (scenario === 'timer fires') {
+        await act(async () => vi.advanceTimersByTimeAsync(1));
+      } else {
+        if (scenario === 'late click') vi.setSystemTime(draft.savedAt + PENDING_DRAFT_TTL_MS + 1);
+        await act(async () => { button.click(); button.click(); });
+      }
+      if (scenario === 'before expiry') expect(resume).toHaveBeenCalledExactlyOnceWith(draft);
+      else expect(resume).not.toHaveBeenCalled();
+      expect(host.querySelector('[data-kind="pending_draft"]')).toBeNull();
+      expect(safeSessionStorage()!.getItem(AUTH_PENDING_DRAFT_KEY)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(['Continue', 'Dismiss'])('hides a stale notice on %s without deleting a newer draft', async action => {
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'w' });
+    try {
+      const draft = saveAuthPendingDraft({ action: 'create_project' }, 'first:w');
+      const resume = vi.fn(() => true);
+      await act(async () => root.render(
+        <I18nProvider initialLocale="en"><AuthRecoveryNotice onResumePendingDraft={resume} /></I18nProvider>,
+      ));
+      const button = [...host.querySelectorAll('button')].find(b => b.textContent === action)!;
+      const replacement = JSON.stringify({ ...draft, idempotencyKey: 'new', recoveryOwner: 'first:w' });
+      safeSessionStorage()!.setItem(AUTH_PENDING_DRAFT_KEY, replacement);
+      await act(async () => button.click());
+      expect(resume).not.toHaveBeenCalled();
+      expect(host.querySelector('[data-kind="pending_draft"]')).toBeNull();
+      expect(safeSessionStorage()!.getItem(AUTH_PENDING_DRAFT_KEY)).toBe(replacement);
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
+  });
+
   it('classifies 401 auth_required and 503 auth_unavailable distinctly', () => {
     expect(classifyAuthHttpError(401, { code: 'UNAUTHORIZED', errorCode: 'auth_required' })?.kind).toBe('auth_required');
     expect(classifyAuthHttpError(503, { code: 'AUTH_UNAVAILABLE', errorCode: 'auth_unavailable' })?.kind).toBe('auth_unavailable');
@@ -189,6 +237,85 @@ describe('authRecovery (A01 / A03)', () => {
     expect(host.querySelector('[data-kind="auth_required"]')).toBeNull();
     expect(window.localStorage.getItem(HOME_DRAFT_STORAGE_KEY)).toBe('My unsaved prompt');
     expect(readAuthPendingDraft()?.templateId).toBe('tpl-hero');
+  });
+
+  it('keeps the expired request private through Sign in again and offers the same request after verification', async () => {
+    history.replaceState(null, '', '/');
+    setPrivateSwrIdentity(null);
+    const login = vi.fn(), resume = vi.fn(() => true);
+    try {
+      await act(async () => root.render(<I18nProvider initialLocale="en">
+        <AuthRecoveryNotice onLoginNavigate={login} onResumePendingDraft={resume} />
+      </I18nProvider>));
+      await act(async () => {
+        saveAuthPendingDraft({ action: 'start_session', instruction: 'Unsent brief', idempotencyKey: 'expired' }, 'first:known');
+        notifyAuthRecovery({ kind: 'auth_required', status: 401, message: 'Session expired', sessionExpired: true, hasDraft: true });
+      });
+      // WorkspaceFrame remounts this notice when the 401 retires the signed-in editor.
+      await act(async () => root.render(<I18nProvider initialLocale="en">
+        <AuthRecoveryNotice key="after-expiry" onLoginNavigate={login} onResumePendingDraft={resume} />
+      </I18nProvider>));
+      expect(host.textContent).toContain('Sign in again');
+      await act(async () => host.querySelector<HTMLButtonElement>('[data-kind="auth_required"] button')!.click());
+      expect(login).toHaveBeenCalledOnce();
+      expect(readAuthPendingDraft()).toBeNull();
+      await act(async () => {
+        setPrivateSwrIdentity({ userId: 'first', workspaceId: 'known' });
+        dispatchPrivateAccountChanged(false);
+      });
+      expect(resume).not.toHaveBeenCalled();
+      await act(async () => host.querySelector<HTMLButtonElement>('[data-kind="pending_draft"] button')!.click());
+      expect(resume).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ instruction: 'Unsent brief', idempotencyKey: 'expired' }));
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
+  });
+
+  it.each(['guest', 'interrupted', 'same owner', 'redirect'])('offers manual recovery only after a verified login (%s)', async scenario => {
+    history.replaceState(null, '', '/');
+    setPrivateSwrIdentity(null);
+    const login = vi.fn(), resume = vi.fn(() => true);
+    const notice = (signedIn: boolean) => <I18nProvider initialLocale="en">
+      <AuthRecoveryNotice signedIn={signedIn} onLoginNavigate={login} onResumePendingDraft={resume} />
+    </I18nProvider>;
+    const draft = { action: 'start_session', instruction: 'guest-text', idempotencyKey: 'guest-request' } as const;
+    try {
+      await act(async () => root.render(notice(false)));
+      await act(async () => {
+        saveAuthPendingDraft(draft, scenario === 'same owner' ? 'first:w' : null);
+        notifyAuthRecovery({ kind: 'auth_required', status: 401, message: 'Sign in', hasDraft: true });
+      });
+      if (scenario === 'redirect' || scenario === 'interrupted') {
+        await act(async () => host.querySelector<HTMLButtonElement>('[data-kind="auth_required"] button')!.click());
+        expect(login).toHaveBeenCalledOnce();
+      }
+      if (scenario === 'redirect') {
+        await act(async () => root.render(null));
+        await act(async () => root.render(notice(false)));
+      } else {
+        safeLocalStorage()!.setItem(PRIVATE_SCOPE_STORAGE_KEY, 'first:w');
+        await act(async () => { simulateBrowserEvent(window, new StorageEvent('storage', {
+          key: PRIVATE_SCOPE_STORAGE_KEY, newValue: 'first:w', storageArea: safeLocalStorage(),
+        })); });
+      }
+      expect(host.querySelector('[data-kind="pending_draft"]')).toBeNull();
+      await act(async () => {
+        setPrivateSwrIdentity({ userId: 'first', workspaceId: 'w' });
+        root.render(notice(true));
+      });
+      expect(resume).not.toHaveBeenCalled();
+      const button = host.querySelector<HTMLButtonElement>('[data-kind="pending_draft"] button');
+      if (scenario === 'guest' || scenario === 'interrupted') {
+        expect(button).toBeNull();
+        expect(safeSessionStorage()!.getItem(AUTH_PENDING_DRAFT_KEY)).toBeNull();
+      } else {
+        expect(button?.textContent).toContain('Continue');
+        await act(async () => button!.click());
+        expect(resume).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(draft));
+      }
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
   });
 
   it('shows non-destructive retry banner on 503 auth_unavailable without prompting re-login', async () => {
@@ -689,4 +816,22 @@ describe('authRecovery (A01 / A03)', () => {
       history.replaceState(null, '', original);
     }
   });
+});
+
+it('saves a prompt with library references in local Studio but not for an unconfirmed hosted account', () => {
+  const draft = { privateEpoch: getPrivateStorageEpoch(), modality: 'image', prompt: 'Paper boat',
+    references: [{ reference: { assetId: 'asset', versionId: 'version' }, name: 'Boat' }] };
+  try {
+    setCachedCloudDisklessMode(false);
+    savePersistedStudioDraft('image:default', draft);
+    savePersistedStudioDraft('image:default', { ...draft, prompt: 'Paper boat at night' });
+    expect(readPersistedStudioDrafts<typeof draft>()['image:default'])
+      .toEqual({ modality: 'image', prompt: 'Paper boat at night', references: draft.references });
+    setCachedCloudDisklessMode(true);
+    savePersistedStudioDraft('image:default', draft);
+    expect(readPersistedStudioDrafts()['image:default']).toBeUndefined();
+  } finally {
+    setCachedCloudDisklessMode(null);
+    clearPersistedStudioDraft('image:default');
+  }
 });

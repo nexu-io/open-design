@@ -1,10 +1,19 @@
 // @vitest-environment happy-dom
-import { installMotionLane } from '../utils/motionLaneTestUtils';
+import { apiUrl } from '../../../shared/api-paths';
+import { studioApiFetch } from '../utils/studioApiFetch';
+import { installMotionLane, simulateBrowserEvent } from '../utils/motionLaneTestUtils';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { beforeEach, afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { observeStudioSavedAt } from '../utils/studioSaveState';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { beginGuestRecoveryLogin, readAuthPendingDraft, saveAuthPendingDraft, clearAuthPendingDraft } from './authRecoveryStore';
+import { safeLocalStorage } from '../utils/safeStorage';
+import { PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
+import { acceptVerifiedSession, resetAccountSummaryCacheForTest } from './AccountSettings';
+import { installPrivateSession, readPrivateView, verifyPrivateSession } from './privateSession';
+import { startAccountLogin } from './accountLogin';
+import { beginPrivateOwnerVerification, setPrivateSwrIdentity } from './swrCache';
 import { useWorkspace } from './useWorkspace';
 import { notifyProjectActivity } from './workspaceRefresh';
 import { I18nProvider, useI18n } from '../i18n/I18n';
@@ -874,4 +883,190 @@ it('preserves existing projects when a rename PATCH response omits the catalog p
   expect(ok).toBe(true);
   expect(Array.isArray(workspace.projects)).toBe(true);
   expect(workspace.projects.map(project => project.id)).toEqual([first]);
+});
+
+it.each(['pending', 'switch', 'replacement'])('rechecks the session draft after delayed saves (%s)', async state => {
+  setPrivateSwrIdentity({ userId: 'first' });
+  onTestFinished(() => { setPrivateSwrIdentity(null); clearAuthPendingDraft(); });
+  const saves = Promise.withResolvers<void>();
+  await mount(() => saves.promise);
+  const draft = saveAuthPendingDraft({ action: 'start_session', instruction: 'unsent' });
+  await act(async () => {
+    const creating = workspace.startSession(draft.instruction, undefined, 'motion', draft.idempotencyKey);
+    if (state === 'replacement') saveAuthPendingDraft({ action: 'start_session', instruction: 'new' });
+    else beginPrivateOwnerVerification();
+    if (state === 'switch') setPrivateSwrIdentity({ userId: 'second' });
+    saves.resolve();
+    await creating;
+  });
+  expect(writes()).toHaveLength(0);
+});
+
+it.each([200, 401])('does not clear or replace a newer draft after an old session response (%s)', async statusCode => {
+  const response = Promise.withResolvers<Response>();
+  const sent = Promise.withResolvers<void>();
+  await mount(async () => {});
+  onTestFinished(() => clearAuthPendingDraft());
+  fetcher.mockImplementationOnce(() => { sent.resolve(); return response.promise; });
+  await act(async () => {
+    const creating = workspace.startSession('old');
+    await sent.promise;
+    saveAuthPendingDraft({ action: 'start_session', instruction: 'new' });
+    response.resolve(Response.json(statusCode === 401 ? { errorCode: 'auth_required' } : { sessionId: 'old' }, { status: statusCode }));
+    await creating;
+  });
+  expect(readAuthPendingDraft()?.instruction).toBe('new');
+  expect(navigate).not.toHaveBeenCalled();
+});
+
+it('ignores an in-flight 401 during verification without losing the original draft', async () => {
+  const owner = { userId: 'first', workspaceId: 'original' };
+  setPrivateSwrIdentity(owner);
+  onTestFinished(() => { setPrivateSwrIdentity(null); clearAuthPendingDraft(); });
+  await mount(async () => {});
+  const draft = saveAuthPendingDraft({ action: 'start_session', instruction: 'unsent' });
+  fetcher.mockImplementationOnce(async () => {
+    beginPrivateOwnerVerification();
+    return Response.json({ errorCode: 'auth_required' }, { status: 401 });
+  });
+  await act(async () => { await workspace.startSession(draft.instruction); });
+  expect(writes()).toHaveLength(1);
+  expect(readAuthPendingDraft()).toBeNull();
+  setPrivateSwrIdentity(owner);
+  expect(readAuthPendingDraft()).toEqual(draft);
+});
+
+it.each(['same owner', 'different user', 'different workspace', 'guest', 'guest with draft', 'guest remote', 'guest missed logout', 'project', 'project status'])(
+  'recovers the current request after its own 401 only for its owner (%s)', async scenario => {
+    const owner = { userId: 'original', workspaceId: 'known' };
+    const guest = scenario.startsWith('guest');
+    setPrivateSwrIdentity(guest ? null : owner);
+    onTestFinished(() => { setPrivateSwrIdentity(null); clearAuthPendingDraft(); });
+    await mount(async () => {});
+    const instruction = 'Unsent launch brief';
+    const project = scenario.startsWith('project');
+    const requestId = guest && scenario !== 'guest with draft' ? undefined : 'original-request';
+    if (!project && requestId) saveAuthPendingDraft({ action: 'start_session', instruction, idempotencyKey: requestId });
+    const original = fetcher.getMockImplementation()!;
+    const statusDenied = scenario === 'project status';
+    const denied = () => Response.json({ errorCode: 'auth_required' }, { status: 401 });
+    if (statusDenied) fetcher.mockImplementationOnce(async () => denied());
+    else fetcher.mockImplementation(async (url: string, init?: RequestInit) => init?.method === 'POST' ? denied() : original(url, init));
+    await act(async () => {
+      const result = project ? await workspace.create(instruction, requestId) : await workspace.startSession(instruction);
+      expect(result).toBe(false);
+    });
+    expect(writes()).toHaveLength(statusDenied ? 0 : 1);
+    const sent = statusDenied ? { requestId } : JSON.parse(writes()[0][1]!.body as string);
+    if (!guest) expect(readAuthPendingDraft()).toBeNull();
+    if (guest && scenario !== 'guest remote') {
+      setCachedCloudDisklessMode(true);
+      onTestFinished(() => { setCachedCloudDisklessMode(null); });
+      await act(async () => { await startAccountLogin({ hookId: 'header_signin', entryId: 'login' }); });
+      expect(navigate).toHaveBeenCalledOnce();
+    }
+    if (scenario === 'guest missed logout') safeLocalStorage()!.setItem(STUDIO_LOGOUT_REVISION, 'missed');
+    if (scenario === 'guest remote') {
+      safeLocalStorage()!.setItem(PRIVATE_SCOPE_STORAGE_KEY, 'other:known');
+      await act(async () => { simulateBrowserEvent(window, new StorageEvent('storage', {
+        key: PRIVATE_SCOPE_STORAGE_KEY, newValue: 'other:known', storageArea: safeLocalStorage(),
+      })); });
+    }
+    const next = ['different user', 'guest missed logout', 'guest remote'].includes(scenario) ? { ...owner, userId: 'other' }
+      : scenario === 'different workspace' ? { ...owner, workspaceId: 'other' } : owner;
+    await act(async () => { setPrivateSwrIdentity(next); });
+    if (next !== owner) {
+      expect(readAuthPendingDraft()).toBeNull();
+      expect(writes()).toHaveLength(statusDenied ? 0 : 1);
+      return;
+    }
+    expect(readAuthPendingDraft()).toMatchObject({
+      instruction, idempotencyKey: project ? sent.requestId : sent.id, action: project ? 'create_project' : 'start_session',
+    });
+    expect(readAuthPendingDraft()?.autoResume).not.toBe(true);
+  },
+);
+
+it.each(['expired', 'unavailable', 'superseded', 'hidden', 'replacement', 'conflict'])(
+  'never replays a submission while the tab checks the session (%s)', async mode => {
+    setCachedCloudDisklessMode(true);
+    const dispose = installPrivateSession(acceptVerifiedSession);
+    onTestFinished(() => {
+      dispose();
+      resetAccountSummaryCacheForTest();
+      setPrivateSwrIdentity(null);
+      clearAuthPendingDraft();
+      setCachedCloudDisklessMode(null);
+    });
+    const account = (id: string) => Response.json({ authenticated: true, user: { id }, activeWorkspace: { id: 'one' } });
+    const expired = () => Response.json({ errorCode: 'auth_required', sessionExpired: true }, { status: 401 });
+    fetcher.mockResolvedValueOnce(account('first'));
+    await studioApiFetch(apiUrl('account/summary'));
+    await mount(async () => {});
+    if (mode === 'hidden') vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    const probe = Promise.withResolvers<Response>();
+    const replaced = mode === 'replacement' || mode === 'conflict';
+    fetcher.mockResolvedValueOnce(mode === 'conflict'
+      ? Response.json({ errorCode: 'studio_owner_changed' }, { status: 409 }) : expired())
+      .mockReturnValueOnce(mode === 'expired' ? Promise.resolve(expired()) : probe.promise);
+    await act(async () => {
+      const submission = workspace.startSession('Unsent film');
+      if (mode !== 'expired') {
+        await vi.waitFor(() => expect(readPrivateView().masked).toBe(true));
+        expect(fetcher.mock.calls.some(([url]) => url === '/auth/me')).toBe(true);
+        if (mode === 'superseded') {
+          fetcher.mockResolvedValueOnce(expired());
+          verifyPrivateSession(true);
+        }
+        probe.resolve(mode === 'unavailable' ? new Response(null, { status: 503 }) : replaced ? account('other') : expired());
+      }
+      expect(await submission).toBe(false);
+    });
+    if (!replaced && mode !== 'unavailable') await vi.waitFor(() => expect(readPrivateView().guest).toBe(true));
+    expect(readAuthPendingDraft()).toBeNull();
+    fetcher.mockResolvedValueOnce(account('first'));
+    await act(async () => { await studioApiFetch(apiUrl('account/summary')); });
+    if (replaced) expect(readAuthPendingDraft()).toBeNull();
+    else {
+      expect(readAuthPendingDraft()).toMatchObject({ instruction: 'Unsent film', action: 'start_session' });
+      expect(readAuthPendingDraft()?.autoResume).not.toBe(true);
+    }
+    expect(writes()).toHaveLength(1);
+  },
+);
+
+it.each(['project', 'session', 'artifact', 'first artifact'])('keeps the %s target if the status check expires before the write', async kind => {
+  const owner = { userId: 'original', workspaceId: 'known' };
+  setPrivateSwrIdentity(owner);
+  onTestFinished(() => { setPrivateSwrIdentity(null); clearAuthPendingDraft(); });
+  await mount(async () => {}, first);
+  if (kind === 'first artifact') fetcher.mockResolvedValueOnce(Response.json({ sessionId: 'created' }));
+  fetcher.mockResolvedValueOnce(Response.json({ errorCode: 'auth_required' }, { status: 401 }));
+  await act(async () => {
+    if (kind === 'project') await workspace.open('projects', second);
+    else if (kind === 'session') await workspace.openSession('target');
+    else if (kind === 'artifact') await workspace.createArtifact('target');
+    else await workspace.startSession('Brief', 'template', 'motion', 'request');
+  });
+  expect(writes()).toHaveLength(kind === 'first artifact' ? 1 : 0);
+  expect(readAuthPendingDraft()).toBeNull();
+  await act(async () => { setPrivateSwrIdentity(owner); });
+  const draft = readAuthPendingDraft();
+  if (kind === 'project') expect(draft).toMatchObject({ action: 'open_editor', projectId: second });
+  else if (kind === 'first artifact') expect(draft).toMatchObject({ action: 'create_artifact', sessionId: 'created', templateId: 'template', idempotencyKey: 'request' });
+  else {
+    expect(draft).toMatchObject({ action: kind === 'session' ? 'open_editor' : 'create_artifact', sessionId: 'target' });
+    expect(draft?.projectId).toBeUndefined();
+  }
+});
+
+it('never hands a private target without a verified scope to the next guest login', async () => {
+  setPrivateSwrIdentity(null);
+  onTestFinished(() => { setPrivateSwrIdentity(null); clearAuthPendingDraft(); });
+  await mount(async () => {});
+  fetcher.mockResolvedValueOnce(Response.json({ errorCode: 'auth_required', sessionExpired: true }, { status: 401 }));
+  await act(async () => { await workspace.openSession('private-session', second); });
+  expect(beginGuestRecoveryLogin()).toBe(false);
+  await act(async () => { setPrivateSwrIdentity({ userId: 'other', workspaceId: 'known' }); });
+  expect(readAuthPendingDraft()).toBeNull();
 });

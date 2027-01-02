@@ -895,6 +895,7 @@
   "Queue message": "Mesajı sıraya al",
   "Queued message updated": "Kuyruktaki mesaj güncellendi",
   "Queued for next turn": "Sonraki adım için sıraya alındı",
+  "This message is no longer queued. Your edits are in the composer. Nothing was sent.": "Bu mesaj artık kuyrukta değil. Düzenlemeleriniz metin kutusunda duruyor. Hiçbir şey gönderilmedi.",
   "Could not update queued message": "Kuyruktaki mesaj güncellenemedi",
   "Could not delete queued message": "Kuyruktaki mesaj silinemedi",
   "Could not send queued message": "Kuyruktaki mesaj gönderilemedi",
