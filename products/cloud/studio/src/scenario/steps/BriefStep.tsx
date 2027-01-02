@@ -185,7 +185,7 @@ export function BriefStep({
   const handleSaveRevision = async () => {
     setSavingRevision(true);
     try {
-      await flushBriefSave();
+      await flushBriefSave(true);
       const cleaned = cleanBriefForSave(scenario.briefFields, latestValuesRef.current);
       await api.mutate('brief-revision', 'add_iteration', {
         stepId: step.id,

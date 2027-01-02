@@ -212,7 +212,7 @@ export function ScenarioAgentModeView({
     });
   }, [run?.brief, run?.revision, scenario.briefFields]);
 
-  const { flushBrief, scheduleAutosave } = useBriefAutosave(
+  const { saveBrief, scheduleAutosave } = useBriefAutosave(
     scenario.briefFields, api.mutate, dirtyFieldsRef, latestValuesRef, run, briefSaveRef,
   );
 
@@ -326,7 +326,7 @@ export function ScenarioAgentModeView({
     if (copying) return;
     setCopying(true);
     try {
-      await flushBrief();
+      await saveBrief();
       const currentIdeaText =
         typeof latestValuesRef.current.idea === 'string' ? latestValuesRef.current.idea : '';
       await onCopyAgentPrompt(currentIdeaText);
