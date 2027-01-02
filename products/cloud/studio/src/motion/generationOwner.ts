@@ -1,3 +1,4 @@
+import { extractPrivateScopeUserId } from '../../../shared/workspace-switch-guard';
 import { captureChatResponseScope } from '../utils/chatResponseScope';
 import { captureChatSubmission, onceChatAccountBound, type StudioSubmission } from './chatOwner';
 import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch } from './swrCache';
@@ -7,7 +8,7 @@ import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdent
 export function captureGenerationScope(submission?: StudioSubmission) {
   // A balance refresh invalidates cached reads without changing the draft owner.
   const epoch = getPrivateStorageEpoch();
-  const ownerEpoch = getPrivateAccountLeaveEpoch();
+  let ownerEpoch = getPrivateAccountLeaveEpoch();
   const hydrated = submission && getPrivateSwrIdentity() === null
     ? captureChatResponseScope(submission).hydrated : submission?.workspaceHydrated;
   const verified = (owner = submission?.binding.owner) => {
@@ -17,7 +18,16 @@ export function captureGenerationScope(submission?: StudioSubmission) {
       && current.binding.owner.workspace === owner.workspace;
   };
   return {
-    hasLeft: () => ownerEpoch !== getPrivateAccountLeaveEpoch(),
+    hasLeft: () => {
+      const current = getPrivateAccountLeaveEpoch();
+      if (ownerEpoch === current) return false;
+      // The user's default workspace resolving to its real one is not a departure.
+      const identity = getPrivateSwrIdentity();
+      const user = extractPrivateScopeUserId(identity);
+      if (!identity || !user || !submission?.workspaceHydrated?.({ user, workspace: identity.slice(user.length + 1) })) return true;
+      ownerEpoch = current;
+      return false;
+    },
     isCurrent: () => isCurrentPrivateStorageEpoch(epoch) || verified(),
     // Storage listeners run before the page binds the summary. Wait for the click's own lookup.
     verified: async (signal: AbortSignal) => {
